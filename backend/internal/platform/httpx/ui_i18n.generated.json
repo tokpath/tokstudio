@@ -314,6 +314,15 @@
     "6 digit atau huruf besar. Input huruf kecil ditukar kepada huruf besar.",
     "ตัวเลขหรือตัวอักษรพิมพ์ใหญ่ 6 ตัว อักษรพิมพ์เล็กจะถูกแปลงเป็นพิมพ์ใหญ่"
   ],
+  "8位数字或大写字母。": [
+    "8位数字或大写字母。",
+    "8 digits or uppercase letters.",
+    "数字または英大文字の8文字。",
+    "8 символов: цифры или заглавные латинские буквы.",
+    "8 अंकों या अंग्रेज़ी के बड़े अक्षरों का कोड।",
+    "8 aksara berupa angka atau huruf besar.",
+    "8 อักขระ ใช้ตัวเลขหรือตัวอักษรภาษาอังกฤษพิมพ์ใหญ่"
+  ],
   "<为本次请求生成唯一编号>": [
     "<为本次请求生成唯一编号>",
     "<unique ID for this request>",
@@ -5867,6 +5876,15 @@
     "Anda sedang melihat kempen pelan yang dikongsi. Log masuk untuk mengesahkan pengundang langsung, tarikh kempen dan ketersediaan yang tinggal.",
     "คุณกำลังดูแคมเปญแพ็กเกจที่แชร์ ลงชื่อเข้าใช้เพื่อตรวจสอบผู้เชิญโดยตรง วันที่แคมเปญ และสิทธิ์ที่เหลือ"
   ],
+  "你的套餐即将自动续费，当前可用资金不足。请在续费前补足资金。": [
+    "你的套餐即将自动续费，当前可用资金不足。请在续费前补足资金。",
+    "Your plan is due to renew automatically soon, and your available funds are insufficient. Please add enough funds before renewal.",
+    "まもなくプランが自動更新されますが、利用可能な残高が不足しています。更新前に不足分を補ってください。",
+    "Скоро ваш пакет будет автоматически продлён, но доступных средств недостаточно. Пополните баланс до продления.",
+    "आपका प्लान जल्द ही अपने-आप रिन्यू होगा और उपलब्ध राशि पर्याप्त नहीं है। रिन्यूअल से पहले पर्याप्त राशि जोड़ें।",
+    "Pelan anda akan diperbaharui secara automatik tidak lama lagi dan dana yang tersedia tidak mencukupi. Sila tambah dana sebelum pembaharuan.",
+    "แพ็กเกจของคุณใกล้ถึงกำหนดต่ออายุอัตโนมัติ และเงินที่ใช้ได้ในขณะนี้ไม่เพียงพอ โปรดเติมเงินให้พอก่อนถึงกำหนด"
+  ],
   "你的邀请链接": [
     "你的邀请链接",
     "Your invite link",
@@ -5875,6 +5893,15 @@
     "आपका आमंत्रण लिंक",
     "Pautan jemputan anda",
     "ลิงก์เชิญของคุณ"
+  ],
+  "你的验证码是": [
+    "你的验证码是",
+    "Your verification code is",
+    "確認コード",
+    "Ваш код подтверждения",
+    "आपका सत्यापन कोड",
+    "Kod pengesahan anda",
+    "รหัสยืนยันของคุณ"
   ],
   "佣金付款记账": [
     "佣金付款记账",
@@ -12041,6 +12068,15 @@
     "Hantar e-mel ujian",
     "ส่งอีเมลทดสอบ"
   ],
+  "发送站内通知": [
+    "发送站内通知",
+    "Send in-app notification",
+    "アプリ内通知を送信",
+    "Отправить уведомление в приложении",
+    "ऐप में सूचना भेजें",
+    "Hantar pemberitahuan dalam aplikasi",
+    "ส่งการแจ้งเตือนในระบบ"
+  ],
   "发送邮件邀请": [
     "发送邮件邀请",
     "Send email invitation",
@@ -12049,6 +12085,15 @@
     "ईमेल आमंत्रण भेजें",
     "Hantar jemputan e-mel",
     "ส่งคำเชิญทางอีเมล"
+  ],
+  "发送验证码": [
+    "发送验证码",
+    "Send verification code",
+    "確認コードを送信",
+    "Отправить код подтверждения",
+    "सत्यापन कोड भेजें",
+    "Hantar kod pengesahan",
+    "ส่งรหัสยืนยัน"
   ],
   "取得原文件": [
     "取得原文件",
@@ -16307,6 +16352,15 @@
     "Selesaikan pembayaran untuk pesanan ini",
     "ชำระเงินสำหรับคำสั่งซื้อนี้ให้เสร็จ"
   ],
+  "完成注册": [
+    "完成注册",
+    "Complete registration",
+    "登録を完了",
+    "Завершить регистрацию",
+    "पंजीकरण पूरा करें",
+    "Selesaikan pendaftaran",
+    "ลงทะเบียนให้เสร็จสิ้น"
+  ],
   "完成购买": [
     "完成购买",
     "Completed purchase",
@@ -19006,6 +19060,15 @@
     "भेजा गया",
     "Dihantar",
     "ส่งแล้ว"
+  ],
+  "已发送验证码，请在5分钟内使用": [
+    "已发送验证码，请在5分钟内使用",
+    "Verification code sent. Use it within 5 minutes.",
+    "確認コードを送信しました。5分以内に使用してください。",
+    "Код подтверждения отправлен. Используйте его в течение 5 минут.",
+    "सत्यापन कोड भेज दिया गया है। इसे 5 मिनट के भीतर इस्तेमाल करें।",
+    "Kod pengesahan telah dihantar. Gunakannya dalam masa 5 minit.",
+    "ส่งรหัสยืนยันแล้ว โปรดใช้ภายใน 5 นาที"
   ],
   "已取得 KOL 资格": [
     "已取得 KOL 资格",
@@ -27431,6 +27494,15 @@
     "Tiada parameter tambahan diperlukan",
     "ไม่มีพารามิเตอร์จำเป็นเพิ่มเติม"
   ],
+  "日常通知在站内查看。自动续费资金不足时会向已验证邮箱发送提醒。需要重新授权的事项会提供确认操作。": [
+    "日常通知在站内查看。自动续费资金不足时会向已验证邮箱发送提醒。需要重新授权的事项会提供确认操作。",
+    "View routine notifications here. If you have insufficient funds for automatic renewal, we'll email your verified address. You can review and confirm any changes that require new authorization.",
+    "通常のお知らせはここで確認できます。自動更新に必要な残高が不足している場合は、確認済みのメールアドレスに通知します。再承認が必要な変更は内容を確認して承認できます。",
+    "Обычные уведомления доступны здесь. Если для автопродления не хватает средств, мы напишем на подтверждённый адрес. Изменения, требующие нового разрешения, можно проверить и подтвердить.",
+    "सामान्य सूचनाएँ यहाँ देखें। ऑटो-रिन्यूअल के लिए पर्याप्त राशि न होने पर हम आपके सत्यापित ईमेल पते पर सूचना भेजेंगे। जिन बदलावों के लिए दोबारा अनुमति चाहिए, उनकी समीक्षा करके पुष्टि कर सकते हैं।",
+    "Lihat pemberitahuan biasa di sini. Jika dana untuk pembaharuan automatik tidak mencukupi, kami akan menghantar peringatan ke alamat e-mel anda yang disahkan. Anda boleh menyemak dan mengesahkan perubahan yang memerlukan kebenaran baharu.",
+    "ดูการแจ้งเตือนทั่วไปได้ที่นี่ หากเงินไม่พอสำหรับการต่ออายุอัตโนมัติ เราจะแจ้งไปยังอีเมลที่ยืนยันแล้ว คุณสามารถตรวจสอบและยืนยันการเปลี่ยนแปลงที่ต้องอนุญาตใหม่ได้"
+  ],
   "日期按当前设备时区统计，包含结束当天；今天截至查询时刻。": [
     "日期按当前设备时区统计，包含结束当天；今天截至查询时刻。",
     "Dates use your device time zone and include the end date. Today ends at the time of the query.",
@@ -34640,6 +34712,15 @@
     "Berkuat kuasa dari",
     "มีผลตั้งแต่"
   ],
+  "生效时间过近，请选择稍后的时间。": [
+    "生效时间过近，请选择稍后的时间。",
+    "The effective time is too close. Choose a later time.",
+    "適用時刻が近すぎます。もう少し先の時刻を選択してください。",
+    "Время вступления в силу слишком близко. Выберите более позднее время.",
+    "लागू होने का समय बहुत नज़दीक है। थोड़ा बाद का समय चुनें।",
+    "Masa kuat kuasa terlalu hampir. Pilih masa yang lebih lewat.",
+    "เวลาเริ่มมีผลใกล้เกินไป โปรดเลือกเวลาที่ช้ากว่านี้"
+  ],
   "用于余额和佣金提现": [
     "用于余额和佣金提现",
     "Enable balance and commission withdrawals",
@@ -36170,6 +36251,15 @@
     "Sahkan punca telah diselesaikan dan sambung tugas asal. Pengecam urusan asal dikekalkan untuk mengelakkan pemprosesan berganda.",
     "ยืนยันว่าแก้ไขสาเหตุแล้วและดำเนินงานเดิมต่อ ระบบคงหมายเลขรายการเดิมไว้เพื่อป้องกันการประมวลผลซ้ำ"
   ],
+  "确认归属并发送验证码": [
+    "确认归属并发送验证码",
+    "Confirm operator and send code",
+    "所属を確認してコードを送信",
+    "Подтвердить оператора и отправить код",
+    "संचालक की पुष्टि करें और कोड भेजें",
+    "Sahkan pengendali dan hantar kod",
+    "ยืนยันผู้ดำเนินงานและส่งรหัส"
+  ],
   "确认归属并注册": [
     "确认归属并注册",
     "Confirm operator and register",
@@ -36754,6 +36844,15 @@
     "ऐप में",
     "Dalam aplikasi",
     "ในแอป"
+  ],
+  "站内通知已发布": [
+    "站内通知已发布",
+    "In-app notification published",
+    "アプリ内通知を公開しました",
+    "Уведомление опубликовано в приложении",
+    "ऐप में सूचना प्रकाशित हुई",
+    "Pemberitahuan dalam aplikasi telah diterbitkan",
+    "เผยแพร่การแจ้งเตือนในระบบแล้ว"
   ],
   "端口": [
     "端口",
@@ -38725,6 +38824,15 @@
     "नवीनीकरण के लिए अपर्याप्त निधि",
     "Dana tidak mencukupi untuk pembaharuan",
     "เงินไม่เพียงพอสำหรับต่ออายุ"
+  ],
+  "续费资金不足提醒": [
+    "续费资金不足提醒",
+    "Upcoming renewal needs funds",
+    "次回の自動更新に必要な残高が不足しています",
+    "Для предстоящего продления не хватает средств",
+    "आगामी रिन्यूअल के लिए राशि कम है",
+    "Dana untuk pembaharuan akan datang tidak mencukupi",
+    "เงินไม่พอสำหรับการต่ออายุที่กำลังจะมาถึง"
   ],
   "维护上游路由": [
     "维护上游路由",
@@ -41516,14 +41624,14 @@
     "Masukkan {label} yang sah",
     "กรอก {label} ที่ถูกต้อง"
   ],
-  "请填写有效的三位 ISO 币种和未来生效时间。": [
-    "请填写有效的三位 ISO 币种和未来生效时间。",
-    "Enter a valid three-letter ISO currency and a future effective time.",
-    "有効な3文字のISO通貨コードと将来の有効化時刻を入力してください。",
-    "Укажите действующий трёхбуквенный код валюты ISO и будущее время вступления в силу.",
-    "मान्य तीन-अक्षर वाला ISO मुद्रा कोड और भविष्य का प्रभावी समय दर्ज करें।",
-    "Masukkan kod mata wang ISO tiga huruf yang sah dan masa kuat kuasa pada masa hadapan.",
-    "กรอกรหัสสกุลเงิน ISO สามตัวอักษรที่ถูกต้องและเวลาที่จะเริ่มมีผลในอนาคต"
+  "请填写有效的三位 ISO 结算币种代码。": [
+    "请填写有效的三位 ISO 结算币种代码。",
+    "Enter a valid three-letter ISO settlement currency code.",
+    "有効な3文字のISO決済通貨コードを入力してください。",
+    "Введите действительный трёхбуквенный код ISO для валюты расчётов.",
+    "निपटान मुद्रा का मान्य तीन-अक्षर वाला ISO कोड दर्ज करें।",
+    "Masukkan kod ISO tiga huruf yang sah untuk mata wang penyelesaian.",
+    "กรอกรหัส ISO สามตัวอักษรที่ถูกต้องของสกุลเงินที่ใช้ชำระบัญชี"
   ],
   "请填写有效的提现兑换比例。": [
     "请填写有效的提现兑换比例。",
@@ -41533,6 +41641,15 @@
     "वैध निकासी विनिमय दर दर्ज करें।",
     "Masukkan kadar pertukaran pengeluaran yang sah.",
     "กรอกอัตราแลกเปลี่ยนการถอนเงินที่ถูกต้อง"
+  ],
+  "请填写有效的生效时间。": [
+    "请填写有效的生效时间。",
+    "Enter a valid date and time for the settings to take effect.",
+    "有効な適用日時を入力してください。",
+    "Укажите допустимую дату и время вступления настроек в силу.",
+    "सेटिंग लागू होने की मान्य तारीख और समय दर्ज करें।",
+    "Masukkan tarikh dan masa yang sah untuk tetapan berkuat kuasa.",
+    "กรอกวันที่และเวลาที่ถูกต้องเพื่อให้การตั้งค่าเริ่มมีผล"
   ],
   "请填写有效邮箱": [
     "请填写有效邮箱",
@@ -42208,6 +42325,15 @@
     "अधिकतम एक वर्ष चुनें। शुरुआत तिथि आज के बाद नहीं हो सकती।",
     "Pilih sehingga satu tahun. Tarikh mula tidak boleh selepas hari ini.",
     "เลือกได้ไม่เกินหนึ่งปี วันที่เริ่มต้นต้องไม่หลังจากวันนี้"
+  ],
+  "请选择生效时间。": [
+    "请选择生效时间。",
+    "Choose when the settings take effect.",
+    "適用日時を選択してください。",
+    "Выберите время вступления настроек в силу.",
+    "सेटिंग लागू होने का समय चुनें।",
+    "Pilih masa tetapan mula berkuat kuasa.",
+    "เลือกเวลาที่การตั้งค่าจะเริ่มมีผล"
   ],
   "请选择经营方能够办理的提现网络。": [
     "请选择经营方能够办理的提现网络。",
@@ -44126,6 +44252,15 @@
     "Masukkan alamat e-mel akaun anda untuk mendapatkan pautan tetapan semula kata laluan.",
     "กรอกอีเมลของบัญชีเพื่อรับลิงก์รีเซ็ตรหัสผ่าน"
   ],
+  "输入注册邮箱，我们会发送验证码。": [
+    "输入注册邮箱，我们会发送验证码。",
+    "Enter the email you registered with to receive a verification code.",
+    "登録時のメールアドレスを入力すると、確認コードが届きます。",
+    "Введите адрес, указанный при регистрации, чтобы получить код подтверждения.",
+    "सत्यापन कोड पाने के लिए पंजीकृत ईमेल पता दर्ज करें।",
+    "Masukkan e-mel yang didaftarkan untuk menerima kod pengesahan.",
+    "กรอกอีเมลที่ใช้ลงทะเบียนเพื่อรับรหัสยืนยัน"
+  ],
   "输入类型": [
     "输入类型",
     "Input types",
@@ -44467,6 +44602,24 @@
     "संपादन पर लौटें",
     "Kembali untuk mengedit",
     "กลับไปแก้ไข"
+  ],
+  "返回修改注册信息": [
+    "返回修改注册信息",
+    "Edit registration details",
+    "登録情報の編集に戻る",
+    "Изменить регистрационные данные",
+    "पंजीकरण की जानकारी बदलें",
+    "Ubah butiran pendaftaran",
+    "กลับไปแก้ไขข้อมูลการลงทะเบียน"
+  ],
+  "返回修改邮箱": [
+    "返回修改邮箱",
+    "Edit email address",
+    "メールアドレスの編集に戻る",
+    "Изменить адрес почты",
+    "ईमेल पता बदलें",
+    "Ubah alamat e-mel",
+    "กลับไปแก้ไขอีเมล"
   ],
   "返回全部记录": [
     "返回全部记录",
@@ -46979,6 +47132,24 @@
     "Pengesahan e-mel selesai.",
     "ยืนยันอีเมลเสร็จแล้ว"
   ],
+  "邮箱验证码": [
+    "邮箱验证码",
+    "Email verification code",
+    "メール確認コード",
+    "Код подтверждения из письма",
+    "ईमेल सत्यापन कोड",
+    "Kod pengesahan e-mel",
+    "รหัสยืนยันอีเมล"
+  ],
+  "邮箱：{email}": [
+    "邮箱：{email}",
+    "Email: {email}",
+    "メールアドレス：{email}",
+    "Электронная почта: {email}",
+    "ईमेल: {email}",
+    "E-mel: {email}",
+    "อีเมล: {email}"
+  ],
   "部分付款": [
     "部分付款",
     "Partially paid",
@@ -47842,6 +48013,15 @@
     "नया टॉप-अप शुरू करें",
     "Mulakan tambah nilai baharu",
     "เริ่มเติมเงินใหม่"
+  ],
+  "重新发送验证码": [
+    "重新发送验证码",
+    "Resend verification code",
+    "確認コードを再送",
+    "Отправить код повторно",
+    "सत्यापन कोड फिर भेजें",
+    "Hantar semula kod pengesahan",
+    "ส่งรหัสยืนยันอีกครั้ง"
   ],
   "重新打开 GKash 付款": [
     "重新打开 GKash 付款",
@@ -49409,6 +49589,51 @@
     "Sahkan alamat e-mel baharu",
     "ยืนยันที่อยู่อีเมลใหม่"
   ],
+  "验证码5分钟内有效。若非本人操作，请忽略。": [
+    "验证码5分钟内有效。若非本人操作，请忽略。",
+    "The code is valid for 5 minutes. If you did not make this request, ignore this email.",
+    "コードは5分間有効です。お心当たりがない場合は、このメールを無視してください。",
+    "Код действует 5 минут. Если вы не отправляли запрос, проигнорируйте это письмо.",
+    "कोड 5 मिनट तक मान्य है। अगर आपने यह अनुरोध नहीं किया है, तो इस ईमेल को अनदेखा करें।",
+    "Kod ini sah selama 5 minit. Abaikan e-mel ini jika anda tidak membuat permintaan ini.",
+    "รหัสใช้ได้ 5 นาที หากคุณไม่ได้ส่งคำขอนี้ โปรดละเว้นอีเมลฉบับนี้"
+  ],
+  "验证码仍有效，请在到期后重发。": [
+    "验证码仍有效，请在到期后重发。",
+    "The verification code is still valid. Request a new code after it expires.",
+    "確認コードはまだ有効です。有効期限が切れてから再送信してください。",
+    "Код подтверждения ещё действует. Запросите новый код после истечения срока действия.",
+    "सत्यापन कोड अभी मान्य है। उसकी समय-सीमा समाप्त होने पर नया कोड माँगें।",
+    "Kod pengesahan masih sah. Minta kod baharu selepas tempohnya tamat.",
+    "รหัสยืนยันยังใช้ได้ โปรดขอรหัสใหม่หลังจากรหัสเดิมหมดอายุ"
+  ],
+  "验证码剩余 {time}": [
+    "验证码剩余 {time}",
+    "Code expires in {time}",
+    "確認コードの有効期限まで {time}",
+    "Код действует ещё {time}",
+    "कोड की शेष अवधि {time}",
+    "Kod tamat tempoh dalam {time}",
+    "รหัสหมดอายุในอีก {time}"
+  ],
+  "验证码已过期，请重新发送。": [
+    "验证码已过期，请重新发送。",
+    "The code has expired. Request a new one.",
+    "確認コードの有効期限が切れました。再送してください。",
+    "Срок действия кода истёк. Запросите новый код.",
+    "कोड की समय-सीमा समाप्त हो गई है। नया कोड मँगवाएँ।",
+    "Kod telah tamat tempoh. Minta kod baharu.",
+    "รหัสหมดอายุแล้ว โปรดขอรหัสใหม่"
+  ],
+  "验证码无效或已过期。": [
+    "验证码无效或已过期。",
+    "The verification code is invalid or has expired.",
+    "確認コードが無効か、有効期限が切れています。",
+    "Код подтверждения недействителен или срок его действия истёк.",
+    "सत्यापन कोड अमान्य है या उसकी समय-सीमा समाप्त हो गई है।",
+    "Kod pengesahan tidak sah atau telah tamat tempoh.",
+    "รหัสยืนยันไม่ถูกต้องหรือหมดอายุแล้ว"
+  ],
   "验证能力": [
     "验证能力",
     "Verify capabilities",
@@ -49561,6 +49786,15 @@
     "डिफ़ॉल्ट रूप से इस संचालक के सक्रिय स्वामियों को सूचित करें। आप विशिष्ट कर्मचारी भी चुन सकते हैं। ऐप सूचनाएँ हमेशा रखी जाती हैं; सत्यापित ईमेल पतों पर ईमेल भी मिलता है।",
     "Secara lalai, beritahu pemilik aktif pengendali ini. Anda juga boleh memilih kakitangan tertentu. Pemberitahuan dalam aplikasi sentiasa dikekalkan; alamat e-mel yang disahkan juga menerima e-mel.",
     "ค่าเริ่มต้นแจ้งเจ้าของที่ใช้งานอยู่ของผู้ดำเนินงานรายนี้ คุณสามารถเลือกพนักงานเฉพาะรายได้ การแจ้งเตือนในแอปจะเก็บไว้เสมอ และที่อยู่อีเมลที่ยืนยันแล้วจะได้รับอีเมลด้วย"
+  ],
+  "默认通过站内通知提醒本经营方在岗负责人，也可指定通知人员。": [
+    "默认通过站内通知提醒本经营方在岗负责人，也可指定通知人员。",
+    "In-app alerts go to this operator's active owners by default. You can choose other recipients.",
+    "既定では、この運営者の在任中の責任者にアプリ内で通知します。通知先を指定することもできます。",
+    "По умолчанию уведомления в приложении получают действующие руководители этой организации. Получателей можно указать вручную.",
+    "ऐप में अलर्ट डिफ़ॉल्ट रूप से इस ऑपरेटर के सक्रिय प्रभारियों को भेजे जाते हैं। आप प्राप्तकर्ता चुन सकते हैं।",
+    "Amaran dalam aplikasi dihantar kepada pemilik aktif pengendali ini secara lalai. Anda juga boleh memilih penerima lain.",
+    "ตามค่าเริ่มต้น ระบบจะแจ้งเตือนผู้รับผิดชอบที่ยังปฏิบัติหน้าที่ของผู้ดำเนินการรายนี้ในระบบ คุณสามารถระบุผู้รับเองได้"
   ],
   "（{count}笔）": [
     "（{count}笔）",

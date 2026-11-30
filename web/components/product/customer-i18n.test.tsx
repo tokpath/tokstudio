@@ -11,7 +11,6 @@ import { apiExample } from "./customer-models";
 import { fundingPreview } from "./customer-finance";
 
 vi.mock("./workspace-shell", () => ({ WorkspaceShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
-vi.mock("./notification-preferences", () => ({ NotificationPreferences: () => null }));
 
 function LocaleControls() {
   const { setLocale } = useI18n();

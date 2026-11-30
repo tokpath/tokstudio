@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"testing"
 	"time"
 
@@ -22,7 +21,7 @@ import (
 
 // This helper attaches to its parent's isolated, already-migrated schema. It
 // executes the actual discovery/lease/maintenance/notification worker loop in a
-// separate OS process. The synthetic mailbox records SMTP submission only.
+// separate OS process. The synthetic mailbox detects unexpected SMTP submission.
 func TestRestrictionReviewWorkerProcessHelper(t *testing.T) {
 	schema := os.Getenv("TOKENHUB_REVIEW_WORKER_SCHEMA")
 	if schema == "" {
@@ -64,35 +63,30 @@ func TestRestrictionReviewWorkerProcessHelper(t *testing.T) {
 		a.RunWorker(ctx, 2, func(kind string, _ error) { t.Log("worker dependency requires review:", kind) })
 	}()
 	defer func() { cancel(); <-done }()
-	expected, e := strconv.Atoi(os.Getenv("TOKENHUB_REVIEW_WORKER_EXPECT_SENT"))
-	if e != nil {
-		t.Fatal("expected submission count required")
-	}
 	jobID := os.Getenv("TOKENHUB_REVIEW_WORKER_JOB")
 	for {
 		var job jobs.Job
 		if e = gdb.Where("id=?", jobID).First(&job).Error; e != nil {
 			t.Fatal(e)
 		}
-		var accepted int64
-		if e = gdb.Table("operations_deliveries d").Joins("JOIN operations_notifications n ON n.id=d.notification_id").Where("n.business_key LIKE 'restriction-review:%' AND d.state='accepted'").Count(&accepted).Error; e != nil {
+		var inbox int64
+		if e = gdb.Table("operations_deliveries d").Joins("JOIN operations_notifications n ON n.id=d.notification_id").Where("n.business_key LIKE 'restriction-review:%' AND d.state='suppressed' AND d.error_code='in_app_only'").Count(&inbox).Error; e != nil {
 			t.Fatal(e)
 		}
-		if job.Status == "completed" && accepted == 1 {
+		if job.Status == "completed" && inbox == 1 {
 			cancel()
 			<-done
 			box.mu.Lock()
 			sent := len(box.messages)
 			box.mu.Unlock()
-			if sent != expected {
-				t.Fatal("independent worker submitted duplicate or missing mail", sent, expected)
+			if sent != 0 {
+				t.Fatal("independent worker unexpectedly submitted mail", sent)
 			}
-			t.Logf("independent worker: maintenance=%s status=%s accepted=%d new_submissions=%d", jobID, job.Status, accepted, sent)
 			return
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatal("independent worker did not finish restriction review", job.Status, accepted)
+			t.Fatal("independent worker did not finish restriction review", job.Status, inbox)
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -122,35 +116,34 @@ func TestPostgresRestrictionReviewIndependentWorkerAndRestartReplay(t *testing.T
 	if e = os.WriteFile(configPath, configuration, 0600); e != nil {
 		t.Fatal(e)
 	}
-	run := func(job string, expectedSent int) {
+	run := func(job string) {
 		t.Helper()
 		command := exec.Command(os.Args[0], "-test.run=^TestRestrictionReviewWorkerProcessHelper$", "-test.timeout=35s", "-test.v")
-		command.Env = append(os.Environ(), "TOKENHUB_REVIEW_WORKER_SCHEMA="+schema, "TOKENHUB_REVIEW_WORKER_CONFIG="+configPath, "TOKENHUB_REVIEW_WORKER_JOB="+job, "TOKENHUB_REVIEW_WORKER_EXPECT_SENT="+strconv.Itoa(expectedSent))
+		command.Env = append(os.Environ(), "TOKENHUB_REVIEW_WORKER_SCHEMA="+schema, "TOKENHUB_REVIEW_WORKER_CONFIG="+configPath, "TOKENHUB_REVIEW_WORKER_JOB="+job)
 		output, e := command.CombinedOutput()
 		if e != nil {
 			t.Fatalf("independent worker: %v %s", e, output)
 		}
 		t.Log(string(output))
 	}
-	run(original.ID, 1)
+	run(original.ID)
 	notices := reviewNotices(t, f, op)
 	if len(notices) != 1 || notices[0].Severity != "warning" {
 		t.Fatal("worker failed to persist exact review warning", notices)
 	}
 	// A replacement process receives a separately leased retry of the same
-	// business scan. The original notification and SMTP acceptance must stand.
+	// business scan. The original inbox notification must stand.
 	replay, e := f.a.Jobs.Enqueue(ctx, jobs.Input{Queue: "portal-maintenance", Kind: "restriction_reviews", BusinessKey: "independent-review-replay:" + uuid.NewString(), Payload: original.Payload, MaxAttempts: 12})
 	if e != nil {
 		t.Fatal(e)
 	}
-	run(replay.ID, 0)
+	run(replay.ID)
 	final := reviewNotices(t, f, op)
 	if len(final) != 1 || final[0].ID != notices[0].ID {
 		t.Fatal("replacement process duplicated the review notification", final)
 	}
 	delivery, e := f.a.Operations.GetDelivery(ctx, nil, final[0].ID)
-	if e != nil || delivery.State != "accepted" || delivery.Attempts != 1 {
-		t.Fatal("replacement process repeated accepted SMTP submission", delivery, e)
+	if e != nil || delivery.State != "suppressed" || delivery.Attempts != 0 {
+		t.Fatal("replacement process queued restriction review mail", delivery, e)
 	}
-	t.Logf("A112 independent OS worker evidence: notification=%s original_job=%s replay_job=%s accepted_once=true", final[0].ID, original.ID, replay.ID)
 }

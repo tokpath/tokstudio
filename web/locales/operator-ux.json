@@ -2437,5 +2437,53 @@
     "hi": "इस आपूर्तिकर्ता का सदस्यता कनेक्शन कॉन्फ़िगर नहीं है।",
     "ms": "Sambungan langganan untuk pembekal ini belum dikonfigurasi.",
     "th": "ยังไม่ได้ตั้งค่าการเชื่อมต่อแบบสมัครใช้บริการสำหรับผู้ให้บริการรายนี้"
+  },
+  "日常通知在站内查看。自动续费资金不足时会向已验证邮箱发送提醒。需要重新授权的事项会提供确认操作。": {
+    "en": "View routine notifications here. If you have insufficient funds for automatic renewal, we'll email your verified address. You can review and confirm any changes that require new authorization.",
+    "ja": "通常のお知らせはここで確認できます。自動更新に必要な残高が不足している場合は、確認済みのメールアドレスに通知します。再承認が必要な変更は内容を確認して承認できます。",
+    "ru": "Обычные уведомления доступны здесь. Если для автопродления не хватает средств, мы напишем на подтверждённый адрес. Изменения, требующие нового разрешения, можно проверить и подтвердить.",
+    "hi": "सामान्य सूचनाएँ यहाँ देखें। ऑटो-रिन्यूअल के लिए पर्याप्त राशि न होने पर हम आपके सत्यापित ईमेल पते पर सूचना भेजेंगे। जिन बदलावों के लिए दोबारा अनुमति चाहिए, उनकी समीक्षा करके पुष्टि कर सकते हैं।",
+    "ms": "Lihat pemberitahuan biasa di sini. Jika dana untuk pembaharuan automatik tidak mencukupi, kami akan menghantar peringatan ke alamat e-mel anda yang disahkan. Anda boleh menyemak dan mengesahkan perubahan yang memerlukan kebenaran baharu.",
+    "th": "ดูการแจ้งเตือนทั่วไปได้ที่นี่ หากเงินไม่พอสำหรับการต่ออายุอัตโนมัติ เราจะแจ้งไปยังอีเมลที่ยืนยันแล้ว คุณสามารถตรวจสอบและยืนยันการเปลี่ยนแปลงที่ต้องอนุญาตใหม่ได้"
+  },
+  "默认通过站内通知提醒本经营方在岗负责人，也可指定通知人员。": {
+    "en": "In-app alerts go to this operator's active owners by default. You can choose other recipients.",
+    "ja": "既定では、この運営者の在任中の責任者にアプリ内で通知します。通知先を指定することもできます。",
+    "ru": "По умолчанию уведомления в приложении получают действующие руководители этой организации. Получателей можно указать вручную.",
+    "hi": "ऐप में अलर्ट डिफ़ॉल्ट रूप से इस ऑपरेटर के सक्रिय प्रभारियों को भेजे जाते हैं। आप प्राप्तकर्ता चुन सकते हैं।",
+    "ms": "Amaran dalam aplikasi dihantar kepada pemilik aktif pengendali ini secara lalai. Anda juga boleh memilih penerima lain.",
+    "th": "ตามค่าเริ่มต้น ระบบจะแจ้งเตือนผู้รับผิดชอบที่ยังปฏิบัติหน้าที่ของผู้ดำเนินการรายนี้ในระบบ คุณสามารถระบุผู้รับเองได้"
+  },
+  "发送站内通知": {
+    "en": "Send in-app notification",
+    "ja": "アプリ内通知を送信",
+    "ru": "Отправить уведомление в приложении",
+    "hi": "ऐप में सूचना भेजें",
+    "ms": "Hantar pemberitahuan dalam aplikasi",
+    "th": "ส่งการแจ้งเตือนในระบบ"
+  },
+  "站内通知已发布": {
+    "en": "In-app notification published",
+    "ja": "アプリ内通知を公開しました",
+    "ru": "Уведомление опубликовано в приложении",
+    "hi": "ऐप में सूचना प्रकाशित हुई",
+    "ms": "Pemberitahuan dalam aplikasi telah diterbitkan",
+    "th": "เผยแพร่การแจ้งเตือนในระบบแล้ว"
+  },
+  "续费资金不足提醒": {
+    "en": "Upcoming renewal needs funds",
+    "ja": "次回の自動更新に必要な残高が不足しています",
+    "ru": "Для предстоящего продления не хватает средств",
+    "hi": "आगामी रिन्यूअल के लिए राशि कम है",
+    "ms": "Dana untuk pembaharuan akan datang tidak mencukupi",
+    "th": "เงินไม่พอสำหรับการต่ออายุที่กำลังจะมาถึง"
+  },
+  "你的套餐即将自动续费，当前可用资金不足。请在续费前补足资金。": {
+    "en": "Your plan is due to renew automatically soon, and your available funds are insufficient. Please add enough funds before renewal.",
+    "ja": "まもなくプランが自動更新されますが、利用可能な残高が不足しています。更新前に不足分を補ってください。",
+    "ru": "Скоро ваш пакет будет автоматически продлён, но доступных средств недостаточно. Пополните баланс до продления.",
+    "hi": "आपका प्लान जल्द ही अपने-आप रिन्यू होगा और उपलब्ध राशि पर्याप्त नहीं है। रिन्यूअल से पहले पर्याप्त राशि जोड़ें।",
+    "ms": "Pelan anda akan diperbaharui secara automatik tidak lama lagi dan dana yang tersedia tidak mencukupi. Sila tambah dana sebelum pembaharuan.",
+    "th": "แพ็กเกจของคุณใกล้ถึงกำหนดต่ออายุอัตโนมัติ และเงินที่ใช้ได้ในขณะนี้ไม่เพียงพอ โปรดเติมเงินให้พอก่อนถึงกำหนด"
   }
 }

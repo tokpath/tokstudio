@@ -36,7 +36,7 @@ func TestBrandNotificationUsesIndependentMailWhenPlatformMailIsUnavailable(t *te
 	sender := &brandSender{}
 	s.Mail = sender
 	ctx := context.Background()
-	if _, err := s.Emit(ctx, nil, Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "receipt:brand-mail", Category: "mandatory", Severity: "info", Title: "Receipt", Body: "Review receipt"}); err != nil {
+	if err := s.NotifyAdvanceRenewalShortfall(ctx, nil, upcomingFundingFixture(operator, customer)); err != nil {
 		t.Fatal(err)
 	}
 	deliveries, err := s.RunNotifications(ctx, 1)

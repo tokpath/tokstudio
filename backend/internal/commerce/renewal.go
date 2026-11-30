@@ -234,20 +234,12 @@ func (s *Service) RenewSubscription(ctx context.Context, tx *gorm.DB, id string)
 			out.Status = "notification_required"
 			return nil
 		}
-		usd, err := s.account(ctx, tx, r.OperatorID, r.CustomerID, "customer:money")
-		if err != nil {
+		if err = s.org.RequireCustomerAction(ctx, tx, r.CustomerID, r.OperatorID, string(organization.Renewal)); err != nil {
 			return err
 		}
-		fromMoney := minimum(usd.Available(), current.PriceMoney)
-		remainder := current.PriceMoney.Sub(fromMoney)
-		fromCommission := ledger.Zero()
-		if remainder.Sign() > 0 && r.AllowCommission {
-			commission, err := s.account(ctx, tx, r.OperatorID, r.CustomerID, "commission:available")
-			if err != nil {
-				return err
-			}
-			fromCommission = minimum(commission.Available(), remainder)
-			remainder = remainder.Sub(fromCommission)
+		fromMoney, fromCommission, remainder, err := s.renewalFunding(ctx, tx, Subscription(r), current.PriceMoney)
+		if err != nil {
+			return err
 		}
 		if remainder.Sign() > 0 {
 			if r.Status == "needs_funds" {
@@ -288,6 +280,46 @@ func (s *Service) RenewSubscription(ctx context.Context, tx *gorm.DB, id string)
 	})
 	return
 }
+
+// UpcomingRenewalNeedsFunds checks the current quote under the existing consent
+// without holding or debiting money. The actual renewal calculates funds the same way.
+func (s *Service) UpcomingRenewalNeedsFunds(ctx context.Context, tx *gorm.DB, subscription Subscription, current PackageQuote) (bool, error) {
+	authorized, err := s.GetQuote(ctx, tx, subscription.AuthorizedQuoteID)
+	if err != nil || RequiresRenewalConfirmation(authorized, current) {
+		return false, err
+	}
+	_, _, missing, err := s.renewalFunding(ctx, tx, subscription, current.PriceMoney)
+	return missing.Sign() > 0, err
+}
+
+func (s *Service) renewalFunding(ctx context.Context, tx *gorm.DB, r Subscription, price ledger.Decimal) (money, commission, missing ledger.Decimal, err error) {
+	wallet, err := s.account(ctx, tx, r.OperatorID, r.CustomerID, "customer:money")
+	if err != nil {
+		return money, commission, missing, err
+	}
+	money = minimum(wallet.Available(), price)
+	missing = price.Sub(money)
+	if missing.Sign() <= 0 || !r.AllowCommission {
+		return money, commission, missing, nil
+	}
+	wallet, err = s.account(ctx, tx, r.OperatorID, r.CustomerID, "commission:available")
+	if err != nil {
+		return money, commission, missing, err
+	}
+	available := wallet.Available()
+	if funding, ok := s.commissionFunding.(interface {
+		CommissionSpendable(context.Context, *gorm.DB, string, string) (ledger.Decimal, error)
+	}); ok {
+		spendable, err := funding.CommissionSpendable(ctx, tx, r.OperatorID, r.CustomerID)
+		if err != nil {
+			return money, commission, missing, err
+		}
+		available = minimum(available, spendable)
+	}
+	commission = minimum(available, missing)
+	return money, commission, missing.Sub(commission), nil
+}
+
 func minimum(a, b ledger.Decimal) ledger.Decimal {
 	if a.Cmp(b) < 0 {
 		return a

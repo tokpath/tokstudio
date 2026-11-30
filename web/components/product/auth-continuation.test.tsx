@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthPage } from "./auth";
@@ -7,10 +7,13 @@ import { AuthPage } from "./auth";
 const route = vi.hoisted(() => ({ search: "", push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: route.push }), useSearchParams: () => new URLSearchParams(route.search) }));
 vi.mock("./context", () => ({ useProduct: () => ({ context: { brand: { name: "当前品牌" }, operator: { name: "当前经营方" } } }) }));
-const response = (data: unknown) => new Response(JSON.stringify(data), { status: 200 });
+const response = (data: unknown, init?: ResponseInit) => new Response(JSON.stringify(data), init);
+const codeDelivery = { server_time: "2026-11-24T08:00:00Z", expires_at: "2026-11-24T08:05:00Z", message: "已发送验证码，请在5分钟内使用" };
+const registerCode = { ...codeDelivery, registration_id: "registration-one", verification_required: true };
+const resetCode = { ...codeDelivery, id: "reset-one", status: "accepted" };
 const session = { kind: "customer", customer: { id: "customer-one", email: "customer@example.test", display_name: "客户" }, brand: { id: "brand-one", name: "当前品牌", api_base_url: "https://brand.test/v1", theme: {} }, operator: { id: "operator-one", name: "当前经营方", kind: "platform", brand_id: "brand-one" }, csrf_token: "csrf" };
-function mount(mode: "login" | "register" | "verify") { const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return render(<QueryClientProvider client={cache}><AuthPage mode={mode} /></QueryClientProvider>); }
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); route.search = ""; route.push.mockReset(); });
+function mount(mode: Parameters<typeof AuthPage>[0]["mode"]) { const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return render(<QueryClientProvider client={cache}><AuthPage mode={mode} /></QueryClientProvider>); }
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); route.search = ""; route.push.mockReset(); });
 
 it("normalizes six-character codes without losing leading zeroes or truncating an old long code",async()=>{
   route.search="invite=ab12c3";
@@ -20,35 +23,133 @@ it("normalizes six-character codes without losing leading zeroes or truncating a
   });vi.stubGlobal("fetch",fetch);mount("register");
   const input=screen.getByLabelText("邀请码（可选）") as HTMLInputElement;
   expect(input.value).toBe("AB12C3");
-  await waitFor(()=>expect((screen.getByRole("button",{name:"确认归属并注册"}) as HTMLButtonElement).disabled).toBe(false));
+  await waitFor(()=>expect((screen.getByRole("button",{name:"确认归属并发送验证码"}) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.change(input,{target:{value:"0a1b2c"}});expect(input.value).toBe("0A1B2C");
-  await waitFor(()=>expect((screen.getByRole("button",{name:"确认归属并注册"}) as HTMLButtonElement).disabled).toBe(false));
+  await waitFor(()=>expect((screen.getByRole("button",{name:"确认归属并发送验证码"}) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.change(input,{target:{value:"AB12C3XXXXXXXXXXXXXXXXXX"}});
   expect(input.value).toBe("AB12C3XXXXXXXXXXXXXXXXXX");
-  await waitFor(()=>expect((screen.getByRole("button",{name:"确认归属并注册"}) as HTMLButtonElement).disabled).toBe(true));
+  await waitFor(()=>expect((screen.getByRole("button",{name:"确认归属并发送验证码"}) as HTMLButtonElement).disabled).toBe(true));
   expect(fetch.mock.calls.every(([path])=>String(path).includes("invite_code="))).toBe(true);
 });
 
-it("carries a whitelisted plan and promotion through registration without changing invitation ownership", async () => {
+it("registers on the same page with a pasted code and carries the whitelisted continuation to login", async () => {
   const next = "/workspace/plans?plan=plan-one&kol_activity=kol-one&invite=forged";
   route.search = new URLSearchParams({ next }).toString();
-  const calls: RequestInit[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => { calls.push(init!); return response({ registration_id: "registration-one", verification_required: true, message: "验证邮件已进入发送队列，请通过邮件完成注册" }); }));
+  const calls: { path: string; body: unknown }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ path: String(path), body: JSON.parse(String(init?.body)) });
+    return response(String(path).endsWith("/registrations") ? registerCode : { id: "customer-one", status: "verified" });
+  }));
   mount("register");
   fireEvent.change(screen.getByLabelText("显示名称"), { target: { value: "新客户" } });
   fireEvent.change(screen.getByLabelText("邮箱", { exact: true }), { target: { value: "customer@example.test" } });
   fireEvent.change(screen.getByLabelText("密码", { exact: true }), { target: { value: "customer-password" } });
-  fireEvent.click(screen.getByRole("button", { name: "确认归属并注册" }));
-  await waitFor(() => expect(calls).toHaveLength(1));
-  expect(JSON.parse(String(calls[0].body))).toEqual({ email: "customer@example.test", password: "customer-password", display_name: "新客户", next: "/workspace/plans?plan=plan-one&kol_activity=kol-one" });
+  fireEvent.click(screen.getByRole("button", { name: "确认归属并发送验证码" }));
+  const input = await screen.findByLabelText("邮箱验证码") as HTMLInputElement;
+  expect(screen.getByRole("status").textContent).toBe(codeDelivery.message);
+  expect(calls[0]).toEqual({ path: "/api/v1/auth/registrations", body: { email: "customer@example.test", password: "customer-password", display_name: "新客户", next: "/workspace/plans?plan=plan-one&kol_activity=kol-one" } });
+  const confirm = screen.getByRole("button", { name: "完成注册" }) as HTMLButtonElement;
+  expect(confirm.disabled).toBe(true);
+  fireEvent.change(input, { target: { value: " 0a12 b34c\n" } });
+  expect(input.value).toBe("0A12B34C");
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  const link = await screen.findByRole("link", { name: "前往登录" });
+  expect(calls).toHaveLength(2);
+  expect(calls[1]).toEqual({ path: "/api/v1/auth/verify", body: { registration_id: "registration-one", code: "0A12B34C" } });
+  expect(new URL(link.getAttribute("href")!, "https://brand.test").searchParams.get("next")).toBe("/workspace/plans?plan=plan-one&kol_activity=kol-one");
 });
 
-it("retains the email's continuation when verification finishes on another device", async () => {
+it("keeps the existing token confirmation route for email changes", async () => {
   route.search = new URLSearchParams({ token: "opaque-mail-token", next: "/workspace/models?model=public-model" }).toString();
-  vi.stubGlobal("fetch", vi.fn(async () => response({ id: "customer-one", status: "verified" })));
+  const fetch = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => response({ id: "customer-one", status: "email_changed" }));
+  vi.stubGlobal("fetch", fetch);
   mount("verify"); fireEvent.click(screen.getByRole("button", { name: "验证邮箱" }));
   const link = await screen.findByRole("link", { name: "前往登录" });
+  expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ token: "opaque-mail-token" });
   expect(new URL(link.getAttribute("href")!, "https://brand.test").searchParams.get("next")).toBe("/workspace/models?model=public-model");
+});
+
+it("restores a pending registration after a same-tab reload without retaining the password or code", async () => {
+  route.search = new URLSearchParams({ next: "/workspace/models?model=public-model" }).toString();
+  const calls: Record<string, string>[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
+    calls.push(JSON.parse(String(init?.body)));
+    return response(String(path).endsWith("/registrations") ? registerCode : { id: "customer-one", status: "verified" });
+  }));
+  const before = mount("register");
+  fireEvent.change(screen.getByLabelText("显示名称"), { target: { value: "新客户" } });
+  fireEvent.change(screen.getByLabelText("邮箱", { exact: true }), { target: { value: "customer@example.test" } });
+  fireEvent.change(screen.getByLabelText("密码", { exact: true }), { target: { value: "customer-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "确认归属并发送验证码" }));
+  fireEvent.change(await screen.findByLabelText("邮箱验证码"), { target: { value: "0A12B34C" } });
+  before.unmount();
+
+  const stored = sessionStorage.getItem("tokstudio:email-code:register");
+  expect(stored).toContain("registration-one");
+  expect(stored).not.toContain("customer-password");
+  expect(stored).not.toContain("0A12B34C");
+  route.search = "";
+  mount("register");
+  expect(screen.getByText("邮箱：customer@example.test")).toBeTruthy();
+  const code = screen.getByLabelText("邮箱验证码") as HTMLInputElement;
+  expect(code.value).toBe("");
+  fireEvent.change(code, { target: { value: "0A12B34C" } });
+  fireEvent.click(screen.getByRole("button", { name: "完成注册" }));
+  const link = await screen.findByRole("link", { name: "前往登录" });
+  expect(new URL(link.getAttribute("href")!, "https://brand.test").searchParams.get("next")).toBe("/workspace/models?model=public-model");
+  expect(calls).toHaveLength(2);
+  expect(calls[1]).toEqual({ registration_id: "registration-one", code: "0A12B34C" });
+  expect(sessionStorage.length).toBe(0);
+});
+
+it("resends password codes at the server deadline, handles a 429 and completes with the latest code", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.setSystemTime(new Date("2030-01-01T00:00:00Z"));
+  const posts: { path: string; body: unknown }[] = [];
+  let resends = 0;
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    posts.push({ path: String(path), body });
+    if (String(path).endsWith("/complete")) {
+      if (body.code === "INVALID0") return response({ error: { code: "invalid_verification_code", message: "验证码无效", request_id: "invalid", retryable: false } }, { status: 400 });
+      return response({ id: "reset-one", status: "password_changed" });
+    }
+    if (String(path).endsWith("/resend")) {
+      if (++resends === 1) return response({ error: { code: "verification_resend_not_ready", message: "验证码尚未过期", request_id: "early", retryable: false } }, { status: 429, headers: { "Retry-After": "2" } });
+      return response({ ...resetCode, server_time: "2026-11-24T08:05:02Z", expires_at: "2026-11-24T08:10:02Z" });
+    }
+    return response(resetCode);
+  }));
+  mount("forgot");
+  fireEvent.change(screen.getByLabelText("邮箱", { exact: true }), { target: { value: "customer@example.test" } });
+  fireEvent.click(screen.getByRole("button", { name: "发送验证码", exact: true }));
+  const input = await screen.findByLabelText("邮箱验证码") as HTMLInputElement;
+  expect(screen.getByText("验证码剩余 5:00")).toBeTruthy();
+  const resend = screen.getByRole("button", { name: "重新发送验证码" }) as HTMLButtonElement;
+  expect(resend.disabled).toBe(true);
+  fireEvent.change(input, { target: { value: "INVALID0" } });
+  fireEvent.change(screen.getByLabelText("密码", { exact: true }), { target: { value: "new-customer-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "更新密码" }));
+  await screen.findByText("验证码无效");
+  expect(input.disabled).toBe(false);
+
+  await act(() => vi.advanceTimersByTimeAsync(300_000));
+  expect(screen.getByText("验证码已过期，请重新发送。")).toBeTruthy();
+  fireEvent.click(resend);
+  await screen.findByText("验证码尚未过期");
+  expect(resend.disabled).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  expect(resend.disabled).toBe(false);
+  fireEvent.click(resend);
+  await screen.findByText("验证码剩余 5:00");
+  expect(input.value).toBe("");
+  expect(posts.filter(item => item.path.endsWith("/resend")).map(item => item.body)).toEqual([{ id: "reset-one" }, { id: "reset-one" }]);
+
+  fireEvent.change(input, { target: { value: "0A12B34C" } });
+  fireEvent.click(screen.getByRole("button", { name: "更新密码" }));
+  await screen.findByRole("link", { name: "重新登录" });
+  expect(posts.at(-1)).toEqual({ path: "/api/v1/auth/password-resets/complete", body: { id: "reset-one", code: "0A12B34C", password: "new-customer-password" } });
 });
 
 it.each(["/workspace/models?model=public-model", "//evil.test", "/\\evil.test"])("redirects login only to a whitelisted internal task: %s", async next => {

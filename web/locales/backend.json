@@ -831,6 +831,46 @@
     "ms": "Hanya melaraskan kebenaran kapasiti jualan dan amaran pengendali sasaran. Panggilan tidak boleh diteruskan jika baki perolehan prabayar tidak mencukupi.",
     "th": "ปรับเฉพาะการอนุญาตความสามารถในการขายและการแจ้งเตือนของผู้ดำเนินงานเป้าหมาย ไม่สามารถเรียกใช้ต่อได้หากยอดคงเหลือสำหรับการจัดซื้อแบบชำระล่วงหน้าไม่เพียงพอ"
   },
+  "已发送验证码，请在5分钟内使用": {
+    "en": "Verification code sent. Use it within 5 minutes.",
+    "ja": "確認コードを送信しました。5分以内に使用してください。",
+    "ru": "Код подтверждения отправлен. Используйте его в течение 5 минут.",
+    "hi": "सत्यापन कोड भेज दिया गया है। इसे 5 मिनट के भीतर इस्तेमाल करें।",
+    "ms": "Kod pengesahan telah dihantar. Gunakannya dalam masa 5 minit.",
+    "th": "ส่งรหัสยืนยันแล้ว โปรดใช้ภายใน 5 นาที"
+  },
+  "验证码无效或已过期。": {
+    "en": "The verification code is invalid or has expired.",
+    "ja": "確認コードが無効か、有効期限が切れています。",
+    "ru": "Код подтверждения недействителен или срок его действия истёк.",
+    "hi": "सत्यापन कोड अमान्य है या उसकी समय-सीमा समाप्त हो गई है।",
+    "ms": "Kod pengesahan tidak sah atau telah tamat tempoh.",
+    "th": "รหัสยืนยันไม่ถูกต้องหรือหมดอายุแล้ว"
+  },
+  "验证码仍有效，请在到期后重发。": {
+    "en": "The verification code is still valid. Request a new code after it expires.",
+    "ja": "確認コードはまだ有効です。有効期限が切れてから再送信してください。",
+    "ru": "Код подтверждения ещё действует. Запросите новый код после истечения срока действия.",
+    "hi": "सत्यापन कोड अभी मान्य है। उसकी समय-सीमा समाप्त होने पर नया कोड माँगें।",
+    "ms": "Kod pengesahan masih sah. Minta kod baharu selepas tempohnya tamat.",
+    "th": "รหัสยืนยันยังใช้ได้ โปรดขอรหัสใหม่หลังจากรหัสเดิมหมดอายุ"
+  },
+  "你的验证码是": {
+    "en": "Your verification code is",
+    "ja": "確認コード",
+    "ru": "Ваш код подтверждения",
+    "hi": "आपका सत्यापन कोड",
+    "ms": "Kod pengesahan anda",
+    "th": "รหัสยืนยันของคุณ"
+  },
+  "验证码5分钟内有效。若非本人操作，请忽略。": {
+    "en": "The code is valid for 5 minutes. If you did not make this request, ignore this email.",
+    "ja": "コードは5分間有効です。お心当たりがない場合は、このメールを無視してください。",
+    "ru": "Код действует 5 минут. Если вы не отправляли запрос, проигнорируйте это письмо.",
+    "hi": "कोड 5 मिनट तक मान्य है। अगर आपने यह अनुरोध नहीं किया है, तो इस ईमेल को अनदेखा करें।",
+    "ms": "Kod ini sah selama 5 minit. Abaikan e-mel ini jika anda tidak membuat permintaan ini.",
+    "th": "รหัสใช้ได้ 5 นาที หากคุณไม่ได้ส่งคำขอนี้ โปรดละเว้นอีเมลฉบับนี้"
+  },
   "验证邮箱并完成注册": {
     "en": "Verify email and complete registration",
     "ja": "メールを確認して登録を完了",

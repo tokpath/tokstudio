@@ -15,8 +15,12 @@ import (
 const MoneyUnit = "MONEY"
 
 var (
-	ErrMonetaryLocked   = errors.New("monetary foundation is permanently locked")
-	ErrMonetaryNotReady = errors.New("monetary foundation is not effective")
+	ErrMonetaryLocked                = errors.New("monetary foundation is permanently locked")
+	ErrMonetaryNotReady              = errors.New("monetary foundation is not effective")
+	ErrMonetaryCurrency              = errors.New("invalid monetary settlement currency")
+	ErrMonetaryRatio                 = errors.New("invalid monetary base ATG ratio")
+	ErrMonetaryEffectiveTimeRequired = errors.New("monetary effective time is required")
+	ErrMonetaryEffectiveTimeElapsed  = errors.New("monetary effective time has elapsed")
 )
 
 // MoneyUnit names the one system settlement asset. Currency is immutable once
@@ -76,11 +80,17 @@ type MonetaryInput struct {
 // ConfigureMonetary must be called only after a platform-owner check, in the
 // same transaction. The row lock and DB clock serialize cancellation and expiry.
 func ConfigureMonetary(ctx context.Context, tx *gorm.DB, actor string, in MonetaryInput) (MonetarySettings, error) {
-	if !in.Confirmed || actor == "" || in.Currency != strings.ToUpper(in.Currency) || len(in.Currency) != 3 || in.AtgPerUnit.Sign() <= 0 || !in.AtgPerUnit.Valid() {
+	if !in.Confirmed || actor == "" {
 		return MonetarySettings{}, ErrAmount
 	}
-	if _, e := currency.ParseISO(in.Currency); e != nil || in.Currency == "XXX" || in.Currency == "XTS" {
-		return MonetarySettings{}, ErrAmount
+	if _, e := currency.ParseISO(in.Currency); e != nil || in.Currency != strings.ToUpper(in.Currency) || in.Currency == "XXX" || in.Currency == "XTS" {
+		return MonetarySettings{}, ErrMonetaryCurrency
+	}
+	if in.AtgPerUnit.Sign() <= 0 || !in.AtgPerUnit.Valid() {
+		return MonetarySettings{}, ErrMonetaryRatio
+	}
+	if in.EffectiveAt.IsZero() {
+		return MonetarySettings{}, ErrMonetaryEffectiveTimeRequired
 	}
 	var row MonetarySettings
 	if e := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, "id='platform'").Error; e != nil {
@@ -96,8 +106,8 @@ func ConfigureMonetary(ctx context.Context, tx *gorm.DB, actor string, in Moneta
 	if row.Version != in.ExpectedVersion || row.EffectiveAt != nil {
 		return row, ErrConflict
 	}
-	if in.EffectiveAt.IsZero() || !in.EffectiveAt.After(now) {
-		return row, ErrAmount
+	if !in.EffectiveAt.After(now) {
+		return row, ErrMonetaryEffectiveTimeElapsed
 	}
 	row.Currency, row.AtgPerUnit = in.Currency, in.AtgPerUnit
 	at := in.EffectiveAt.UTC()

@@ -1,0 +1,294 @@
+package portal
+
+import (
+	"errors"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
+	"github.com/tokpath/tokstudio/backend/internal/platform/crypto"
+	"gorm.io/gorm"
+)
+
+func (a *Application) register(c *gin.Context) {
+	var in struct {
+		Email       string `json:"email"`
+		Password    string `json:"password"`
+		DisplayName string `json:"display_name"`
+		InviteCode  string `json:"invite_code"`
+		Next        string `json:"next"`
+	}
+	if !body(c, &in) {
+		return
+	}
+	email, err := organization.NormalizeEmail(in.Email)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	in.Email, in.Next = email, safeCustomerNext(in.Next)
+	if !a.verificationMailAvailable(c, "registration") {
+		return
+	}
+	ctx, brandID := c.Request.Context(), brand(c).ID
+	raw, err := a.command(c, "registration-code:"+brandID, in, func(tx *gorm.DB) (any, error) {
+		latest, err := lockVerificationRecipient(tx, brandID, "registration", email)
+		if err != nil {
+			return nil, err
+		}
+		if remaining := time.Until(latest.ExpiresAt); remaining > 0 && latest.CompletedAt == nil {
+			return nil, &verificationResendTooSoon{remaining: remaining}
+		}
+		if err = a.allowVerificationSend(c, tx, "registration", email); err != nil {
+			return nil, err
+		}
+		ch, err := a.Organization.BeginRegistration(ctx, tx, organization.RegistrationIntentRequest{
+			BrandID: brandID, Email: email, Password: in.Password, InviteCode: in.InviteCode, VerificationLifetime: verificationCodeLifetime,
+		})
+		if err != nil {
+			return nil, err
+		}
+		v := emailVerification{ID: ch.Intent.ID, BrandID: brandID, Kind: "registration", Email: email, DisplayName: in.DisplayName, Generation: 1, ExpiresAt: ch.Intent.ExpiresAt, CreatedAt: time.Now().UTC()}
+		if err = tx.Create(&v).Error; err != nil {
+			return nil, err
+		}
+		var previousID string
+		if latest.ID != "" && latest.CompletedAt == nil {
+			previous, err := registrationCode(tx, latest)
+			if err != nil {
+				return nil, err
+			}
+			previousID = previous.IntentID
+			if err = retireVerificationCodes(tx, latest); err != nil {
+				return nil, err
+			}
+		}
+		return a.sendRegistrationCode(c, tx, v, ch, previousID)
+	})
+	verificationCodeSent(c, raw, err)
+}
+
+func (a *Application) resendRegistration(c *gin.Context) {
+	var in struct {
+		RegistrationID string `json:"registration_id"`
+	}
+	if !body(c, &in) || !a.verificationMailAvailable(c, "registration") {
+		return
+	}
+	ctx, brandID := c.Request.Context(), brand(c).ID
+	raw, err := a.command(c, "registration-resend:"+brandID, in, func(tx *gorm.DB) (any, error) {
+		v, err := a.beginVerificationResend(c, tx, in.RegistrationID, "registration")
+		if err != nil {
+			return nil, err
+		}
+		previous, err := registrationCode(tx, v)
+		if err != nil {
+			return nil, err
+		}
+		ch, err := a.Organization.RenewRegistration(ctx, tx, previous.IntentID, verificationCodeLifetime)
+		if err != nil {
+			return nil, err
+		}
+		if err = rotateEmailVerification(tx, &v, ch.Intent.ExpiresAt); err != nil {
+			return nil, err
+		}
+		return a.sendRegistrationCode(c, tx, v, ch, previous.IntentID)
+	})
+	verificationCodeSent(c, raw, err)
+}
+
+func registrationCode(tx *gorm.DB, v emailVerification) (emailVerificationCode, error) {
+	var code emailVerificationCode
+	err := tx.Take(&code, "verification_id=? AND generation=? AND kind='registration'", v.ID, v.Generation).Error
+	return code, err
+}
+
+func (a *Application) sendRegistrationCode(c *gin.Context, tx *gorm.DB, v emailVerification, ch organization.VerificationChallenge, previousID string) (gin.H, error) {
+	ctx := c.Request.Context()
+	var err error
+	if previousID == "" {
+		_, err = a.Incentives.PrepareRegistrationPromise(ctx, tx, ch.Intent)
+	} else {
+		err = a.Incentives.ReplaceExpiredRegistrationPromise(ctx, tx, previousID, ch.Intent)
+	}
+	if err != nil {
+		return nil, err
+	}
+	op, err := a.Organization.GetOperator(ctx, tx, ch.Intent.OperatorID)
+	if err != nil {
+		return nil, err
+	}
+	code := emailVerificationCode{Kind: "registration", IntentID: ch.Intent.ID}
+	if err = a.issueVerificationCode(c, tx, v, code, ch.VerificationToken, "验证邮箱并完成注册"); err != nil {
+		return nil, err
+	}
+	return gin.H{"registration_id": v.ID, "verification_required": true, "expires_at": v.ExpiresAt, "operator": a.operatorDTO(ctx, op)}, nil
+}
+
+func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, id, raw string) (any, error) {
+	v, code, err := a.matchVerificationCode(tx, brand(c).ID, "registration", id, raw)
+	if err != nil || code.ID == "" {
+		return nil, err
+	}
+	ctx := c.Request.Context()
+	proof, err := crypto.Open(a.Config.AppKey, code.ProofCipher)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = a.Organization.VerifyRegistration(ctx, tx, code.IntentID, proof); err != nil {
+		return nil, verificationCodeError(err)
+	}
+	result, err := a.Organization.CompleteRegistration(ctx, tx, organization.CompleteRegistrationInput{IntentID: code.IntentID, VerificationToken: proof, DisplayName: v.DisplayName}, a.Incentives)
+	if err != nil {
+		return nil, verificationCodeError(err)
+	}
+	now := time.Now().UTC()
+	if err = consumeVerificationCode(tx, code, now); err != nil {
+		return nil, err
+	}
+	if err = tx.Model(&v).Update("completed_at", now).Error; err != nil {
+		return nil, err
+	}
+	return commandResult(result.Customer.ID, "verified"), nil
+}
+
+func (a *Application) passwordReset(c *gin.Context) {
+	var in struct {
+		Email string `json:"email"`
+	}
+	if !body(c, &in) {
+		return
+	}
+	email, err := organization.NormalizeEmail(in.Email)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	in.Email = email
+	if !a.verificationMailAvailable(c, "password_reset") {
+		return
+	}
+	brandID := brand(c).ID
+	raw, err := a.command(c, "password-reset-code:"+brandID, in, func(tx *gorm.DB) (any, error) {
+		latest, err := lockVerificationRecipient(tx, brandID, "password_reset", email)
+		if err != nil {
+			return nil, err
+		}
+		// An existing request also has an opaque record when no account exists.
+		if latest.ExpiresAt.After(time.Now()) {
+			return passwordResetCodeResult(latest), nil
+		}
+		if err = a.allowVerificationSend(c, tx, "password_reset", email); err != nil {
+			return nil, err
+		}
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		v := emailVerification{ID: uuid.NewString(), BrandID: brandID, Kind: "password_reset", Email: email, Generation: 1, ExpiresAt: now.Add(verificationCodeLifetime), CreatedAt: now}
+		if err = tx.Create(&v).Error; err != nil {
+			return nil, err
+		}
+		return passwordResetCodeResult(v), a.sendPasswordResetCodes(c, tx, v)
+	})
+	verificationCodeSent(c, raw, err)
+}
+
+func (a *Application) resendPasswordReset(c *gin.Context) {
+	var in struct {
+		ID string `json:"id"`
+	}
+	if !body(c, &in) || !a.verificationMailAvailable(c, "password_reset") {
+		return
+	}
+	raw, err := a.command(c, "password-reset-resend:"+brand(c).ID, in, func(tx *gorm.DB) (any, error) {
+		v, err := a.beginVerificationResend(c, tx, in.ID, "password_reset")
+		if err != nil {
+			return nil, err
+		}
+		expiresAt := time.Now().UTC().Truncate(time.Microsecond).Add(verificationCodeLifetime)
+		if err = rotateEmailVerification(tx, &v, expiresAt); err != nil {
+			return nil, err
+		}
+		return passwordResetCodeResult(v), a.sendPasswordResetCodes(c, tx, v)
+	})
+	verificationCodeSent(c, raw, err)
+}
+
+func passwordResetCodeResult(v emailVerification) gin.H {
+	return gin.H{"id": v.ID, "status": "accepted", "expires_at": v.ExpiresAt}
+}
+
+func (a *Application) sendPasswordResetCodes(c *gin.Context, tx *gorm.DB, v emailVerification) error {
+	if v.BrandID == a.Installation.BrandID {
+		var staff Staff
+		err := tx.Take(&staff, "email=? AND status='active'", v.Email).Error
+		if err == nil {
+			code := emailVerificationCode{Kind: "staff_password_reset", IntentID: staff.ID, CredentialVersion: staff.Version}
+			if err = a.issueVerificationCode(c, tx, v, code, "", "重置经营人员密码"); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+	}
+	ch, err := a.Organization.BeginPasswordReset(c.Request.Context(), tx, v.BrandID, v.Email)
+	if errors.Is(err, organization.ErrNotFound) || errors.Is(err, organization.ErrInvalidCredentials) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	code := emailVerificationCode{Kind: "password_reset", IntentID: ch.Intent.ID}
+	return a.issueVerificationCode(c, tx, v, code, ch.VerificationToken, "重置客户登录密码")
+}
+
+func (a *Application) completePasswordResetCode(c *gin.Context, tx *gorm.DB, id, raw, password string) (any, error) {
+	v, code, err := a.matchVerificationCode(tx, brand(c).ID, "password_reset", id, raw)
+	if err != nil || code.ID == "" {
+		return nil, err
+	}
+	status := "password_changed"
+	if code.Kind == "staff_password_reset" {
+		if v.BrandID != a.Installation.BrandID {
+			return nil, errInvalidVerificationCode
+		}
+		if err = a.resetStaffPassword(tx, code.IntentID, code.CredentialVersion, password); err != nil {
+			return nil, verificationCodeError(err)
+		}
+		status = "password_reset"
+	} else {
+		ctx := c.Request.Context()
+		proof, err := crypto.Open(a.Config.AppKey, code.ProofCipher)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = a.Organization.VerifyEmail(ctx, tx, code.IntentID, proof); err != nil {
+			return nil, verificationCodeError(err)
+		}
+		if err = a.Organization.CompletePasswordReset(ctx, tx, code.IntentID, proof, password); err != nil {
+			return nil, verificationCodeError(err)
+		}
+	}
+	if err = consumeVerificationCode(tx, code, time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	return commandResult(v.ID, status), nil
+}
+
+func verificationCodeError(err error) error {
+	if errors.Is(err, organization.ErrInvalidVerification) {
+		return errInvalidVerificationCode
+	}
+	return err
+}
+
+func (a *Application) verificationMailAvailable(c *gin.Context, kind string) bool {
+	if a.Mail.AvailableForBrand(brand(c).ID) {
+		return true
+	}
+	message := "验证邮件尚未配置"
+	if kind == "registration" {
+		message = "当前经营方尚未配置验证邮件，请联系经营方"
+	}
+	fail(c, 409, "pending_configuration", message, false)
+	return false
+}

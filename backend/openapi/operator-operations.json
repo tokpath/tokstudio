@@ -2045,7 +2045,7 @@
       }
     ],
     "include_version": false,
-    "label": "发送业务通知",
+    "label": "发送站内通知",
     "method": "POST",
     "name": "announce",
     "path": "/v1/operators/{operatorId}/notifications",

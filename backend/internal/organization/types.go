@@ -143,7 +143,10 @@ type Ownership struct {
 	EndedAt           *time.Time `json:"ended_at,omitempty"`
 	EvidenceReference string     `json:"evidence_reference"`
 }
-type RegistrationIntentRequest struct{ BrandID, Email, InviteCode, Password string }
+type RegistrationIntentRequest struct {
+	BrandID, Email, InviteCode, Password string
+	VerificationLifetime                 time.Duration
+}
 type RegistrationIntent struct {
 	ID           string     `json:"id"`
 	BrandID      string     `json:"brand_id"`

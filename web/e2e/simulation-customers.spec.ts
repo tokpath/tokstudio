@@ -23,6 +23,19 @@ async function post(page: Page, path: string, data: unknown, key = randomUUID())
   const me = await get(page, "/auth/me");
   return page.request.post("/api/v1" + path, { headers: { "X-CSRF-Token": me.csrf_token, "Idempotency-Key": key, Origin: new URL(page.url()).origin }, data });
 }
+async function emailCode(email: string, subject: string) {
+  let code = "";
+  await expect.poll(() => {
+    try {
+      const mailbox = JSON.parse(readFileSync(join(dirname(fixturePath!), "mailbox.json"), "utf8"));
+      const messages = Array.isArray(mailbox) ? mailbox : mailbox.messages;
+      const message = messages.find((item: { to: string; subject: string }) => item.to === email && item.subject === subject);
+      code = message?.text.match(/^[0-9A-Z]{8}$/m)?.[0] || "";
+      return !!code && !message.text.includes("token=");
+    } catch { return false; }
+  }, { timeout: 40_000 }).toBe(true);
+  return code;
+}
 async function createKey(page: Page, name: string, budget: string) {
   await page.goto("/workspace/keys");
   await page.getByRole("button", { name: "创建 Key", exact: true }).click();
@@ -85,40 +98,49 @@ async function resourceAction(page: Page, name: string, fields: Record<string, s
   return { status: http.status(), body };
 }
 
-test("new customer verifies actual email, preserves selected invitation and cannot re-register into another channel", async ({ browser }, testInfo) => {
+test("new customer uses emailed registration and recovery codes and preserves their selected invitation", async ({ browser }, testInfo) => {
   test.setTimeout(150_000);
   const root = fixture(), f = root.personas.customers;
   const email = f.new_email.replace("@", `+${randomUUID().slice(0,8)}@`);
-  const context = await browser.newContext(); const page = await context.newPage();
+  const context = await browser.newContext({ locale: "zh-CN" }); const page = await context.newPage();
   try {
     await page.goto("/register?invite=INVALID-SYNTHETIC-CODE");
-    await expect(page.getByRole("button", { name: "确认归属并注册", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "确认归属并发送验证码", exact: true })).toBeDisabled();
     await page.getByLabel("邀请码（可选）", { exact: true }).fill(f.kol.invite_code);
     await expect(page.getByText(/邀请人：合成直属 KOL/)).toBeVisible();
     await page.getByLabel("显示名称", { exact: true }).fill("真实浏览器注册的合成客户");
     await page.getByLabel("邮箱", { exact: true }).fill(email);
     await page.getByLabel("密码", { exact: true }).fill(f.new_password);
     const registration = page.waitForResponse(response => response.url().endsWith("/api/v1/auth/registrations") && response.request().method() === "POST");
-    await page.getByRole("button", { name: "确认归属并注册", exact: true }).click();
-    expect((await registration).status()).toBe(200);
-    let link = "";
-    await expect.poll(() => {
-      try {
-        const mailbox = JSON.parse(readFileSync(join(dirname(fixturePath!), "mailbox.json"), "utf8"));
-        const messages = Array.isArray(mailbox) ? mailbox : mailbox.messages;
-        const message = messages.find((item: { to: string; text: string }) => item.to === email && item.text.includes("token="));
-        link = message?.text.match(/https?:\/\/[^\s]+token=[^\s]+/)?.[0] || "";
-        return !!link;
-      } catch { return false; }
-    }, { timeout: 40_000 }).toBe(true);
-    const verifyURL = new URL(link);
-    await page.goto(verifyURL.pathname + verifyURL.search);
-    for (let i = 0; i < 2; i++) {
-      const verified = page.waitForResponse(response => response.url().endsWith("/api/v1/auth/verify") && response.request().method() === "POST");
-      await page.getByRole("button", { name: "验证邮箱", exact: true }).click();
-      expect((await verified).status()).toBe(200);
-    }
-    await login(page, { email, password: f.new_password });
+    await page.getByRole("button", { name: "确认归属并发送验证码", exact: true }).click();
+    const registered = await registration;
+    expect(registered.status()).toBe(200);
+    const { registration_id } = await registered.json();
+    await expect(page.getByText("已发送验证码，请在5分钟内使用", { exact: true })).toBeVisible();
+    const code = await emailCode(email, "验证邮箱并完成注册");
+    await page.getByLabel("邮箱验证码", { exact: true }).fill(code);
+    const verified = page.waitForResponse(response => response.url().endsWith("/api/v1/auth/verify") && response.request().method() === "POST");
+    await page.getByRole("button", { name: "完成注册", exact: true }).click();
+    const verifiedHTTP = await verified;
+    expect(verifiedHTTP.status()).toBe(200);
+    const { id: customerID } = await verifiedHTTP.json();
+    const replay = await page.request.post("/api/v1/auth/verify", { headers: { "Idempotency-Key": verifiedHTTP.request().headers()["idempotency-key"], Origin: new URL(page.url()).origin }, data: { registration_id, code } });
+    expect(replay.status()).toBe(200);
+    expect(await replay.json()).toMatchObject({ id: customerID });
+    const newPassword = `New-${randomUUID().slice(0, 16)}`;
+    await page.goto("/forgot-password");
+    await page.getByLabel("邮箱", { exact: true }).fill(email);
+    const requested = page.waitForResponse(response => response.url().endsWith("/api/v1/auth/password-resets") && response.request().method() === "POST");
+    await page.getByRole("button", { name: "发送验证码", exact: true }).click();
+    expect((await requested).status()).toBe(200);
+    await expect(page.getByText("已发送验证码，请在5分钟内使用", { exact: true })).toBeVisible();
+    await page.getByLabel("邮箱验证码", { exact: true }).fill(await emailCode(email, "重置客户登录密码"));
+    await page.getByLabel("密码", { exact: true }).fill(newPassword);
+    const reset = page.waitForResponse(response => response.url().endsWith("/api/v1/auth/password-resets/complete") && response.request().method() === "POST");
+    await page.getByRole("button", { name: "更新密码", exact: true }).click();
+    expect((await reset).status()).toBe(200);
+    await expect(page.getByRole("link", { name: "重新登录", exact: true })).toBeVisible();
+    await login(page, { email, password: newPassword });
     const me = await get(page, "/auth/me"); expect(me.operator.id).toBe(f.operator_id);
     await page.goto(`/register?invite=${f.other_channel_code}`);
     const unchanged = await get(page, "/auth/me"); expect(unchanged.operator.id).toBe(f.operator_id);
@@ -127,7 +149,7 @@ test("new customer verifies actual email, preserves selected invitation and cann
     const duplicate = await post(page, "/auth/registrations", { email, password: f.new_password, display_name: "不得重复注册", invite_code: f.other_channel_code });
     expect([403, 409]).toContain(duplicate.status());
     await page.screenshot({ path: testInfo.outputPath("registered-ordinary-customer.png"), fullPage: true });
-    await testInfo.attach("registration-facts", { body: JSON.stringify({ customer_id: me.customer.id, operator_id: me.operator.id, verified_twice_without_duplicate: true, duplicate_cross_channel_status: duplicate.status() }), contentType: "application/json" });
+    await testInfo.attach("registration-facts", { body: JSON.stringify({ customer_id: me.customer.id, operator_id: me.operator.id, verified_twice_without_duplicate: true, reset_with_email_code: true, duplicate_cross_channel_status: duplicate.status() }), contentType: "application/json" });
   } finally { await context.close(); }
 });
 
@@ -243,24 +265,22 @@ test("KOL activity, explicit combination, paid entitlement, shared Key budget, t
     expect(cannotEraseCommission.status).toBe(409);
     expect((await get(kol, "/me/credits")).commission_money.available).toBe(retainedCommission.commission_money.available);
     await buyer.goto("/workspace/notifications");
-    await buyer.getByLabel("本人授权营销邮件（可随时撤回）", { exact: true }).uncheck();
-    const pref = buyer.waitForResponse(response => response.url().endsWith("/api/v1/me/notifications/preferences") && response.request().method() === "POST");
-    await buyer.getByRole("button", { name: "保存邮件授权", exact: true }).click(); expect((await pref).status()).toBe(200);
-    expect((await get(buyer, "/me/notifications/preferences")).marketing).toBe(false);
+    await expect(buyer.getByText(/日常通知在站内查看/)).toBeVisible();
+    await expect(buyer.getByRole("button", { name: "保存邮件授权", exact: true })).toHaveCount(0);
     await staff.goto(`/manage/${f.operator_id}/notifications`);
-    await staff.getByRole("button", { name: "发送业务通知", exact: true }).click();
+    await staff.getByRole("button", { name: "发送站内通知", exact: true }).click();
     const noticePanel = staff.getByRole("dialog").last();
     const recipient = noticePanel.locator('[data-command-field="recipient_id"]');
     await expect(recipient.getByRole("combobox")).toBeEnabled();
     await recipient.getByRole("combobox").fill(f.buyer.email);
     await staff.getByRole("option").filter({ hasText: f.buyer.email }).click();
     await noticePanel.getByLabel("通知类别", { exact: false }).and(noticePanel.locator("input,select,textarea")).selectOption("mandatory");
-    const necessaryTitle = "已退订营销后仍收到的必要履约通知 " + randomUUID().slice(0,8);
+    const necessaryTitle = "站内履约通知 " + randomUUID().slice(0,8);
     await noticePanel.getByLabel("标题", { exact: false }).and(noticePanel.locator("input,select,textarea")).fill(necessaryTitle);
     await noticePanel.getByLabel("通知正文", { exact: false }).and(noticePanel.locator("input,select,textarea")).fill("合成订单履约核对通知，必要业务授权保留。");
     const noticed = staff.waitForResponse(response => response.url().endsWith(`/api/v1/operators/${f.operator_id}/notifications`) && response.request().method() === "POST");
-    await noticePanel.getByRole("button", { name: "发送业务通知", exact: true }).click();
-    const noticedHTTP = await noticed; expect(noticedHTTP.status()).toBe(200); const notice = await noticedHTTP.json();
+    await noticePanel.getByRole("button", { name: "发送站内通知", exact: true }).click();
+    const noticedHTTP = await noticed; expect(noticedHTTP.status()).toBe(200); const notice = await noticedHTTP.json(); expect(notice.status).toBe("published");
     await noticePanel.getByRole("button", { name: "关闭办理面板", exact: true }).click();
     await buyer.reload(); await expect(buyer.getByRole("heading", { name: necessaryTitle, exact: true })).toBeVisible();
     const notifications = await get(buyer, "/me/notifications"); expect(notifications.items.find((item: { id: string }) => item.id === notice.id).necessary).toBe(true);

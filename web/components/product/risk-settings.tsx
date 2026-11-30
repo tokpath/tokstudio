@@ -68,7 +68,7 @@ function RiskCard({ operatorID, row }: { operatorID: string; row: Entity }) {
         <label className="block text-sm font-medium">{t("提醒阈值（ATG）")}<Input className="mt-2 block max-w-xs" inputMode="decimal" value={warning} onChange={event => change(() => setWarning(event.target.value))} /></label>
         <p className="text-xs leading-6 text-ink-mute">{t("达到或低于提醒阈值时通知，达到或低于 0 时显示严重。初始阈值为 100 ATG，请按采购规模和补货时间调整。")}</p>
         <details className="rounded-control border border-hairline p-4"><summary className="cursor-pointer text-sm font-medium">{t("通知设置")}</summary><div className="mt-4 space-y-4">
-          <p className="text-xs leading-6 text-ink-secondary">{t("默认通知本经营方在岗负责人；也可指定通知人员。站内通知始终保留，邮箱已验证时同时发送邮件。")}</p>
+          <p className="text-xs leading-6 text-ink-secondary">{t("默认通过站内通知提醒本经营方在岗负责人，也可指定通知人员。")}</p>
           <fieldset className="space-y-2"><legend className="mb-2 text-sm">{t("通知人员")}</legend>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={recipients.length === 0} onChange={() => change(() => setRecipients([]))} />{t("跟随本经营方负责人")}</label>
             {choices.map(choice => <label key={choice.value} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={recipients.includes(choice.value)} onChange={event => change(() => setRecipients(event.target.checked ? [...recipients, choice.value] : recipients.filter(id => id !== choice.value)))} />{choice.label}</label>)}

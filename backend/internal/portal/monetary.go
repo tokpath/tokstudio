@@ -2,11 +2,14 @@ package portal
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
-	"strings"
 )
 
 func (a *Application) requireMonetaryOwner(ctx context.Context, tx *gorm.DB, actor string) error {
@@ -50,8 +53,39 @@ func (a *Application) monetaryCommand(c *gin.Context) {
 		jsonResponse(c, raw, e)
 		return
 	}
-	var in ledger.MonetaryInput
-	if !body(c, &in) {
+	var fields struct {
+		Currency        json.RawMessage `json:"currency"`
+		AtgPerUnit      json.RawMessage `json:"atg_per_unit"`
+		EffectiveAt     json.RawMessage `json:"effective_at"`
+		ExpectedVersion int64           `json:"expected_version"`
+		Confirmed       bool            `json:"confirmed"`
+	}
+	if !body(c, &fields) {
+		return
+	}
+	in := ledger.MonetaryInput{ExpectedVersion: fields.ExpectedVersion, Confirmed: fields.Confirmed}
+	if e := json.Unmarshal(fields.Currency, &in.Currency); e != nil {
+		handleError(c, ledger.ErrMonetaryCurrency)
+		return
+	}
+	if e := json.Unmarshal(fields.AtgPerUnit, &in.AtgPerUnit); e != nil {
+		handleError(c, ledger.ErrMonetaryRatio)
+		return
+	}
+	var effectiveAt string
+	if len(fields.EffectiveAt) > 0 {
+		if e := json.Unmarshal(fields.EffectiveAt, &effectiveAt); e != nil {
+			fail(c, 400, "invalid_monetary_effective_time", "请填写有效的生效时间。", false)
+			return
+		}
+	}
+	if strings.TrimSpace(effectiveAt) == "" {
+		handleError(c, ledger.ErrMonetaryEffectiveTimeRequired)
+		return
+	}
+	var e error
+	if in.EffectiveAt, e = time.Parse(time.RFC3339, effectiveAt); e != nil {
+		fail(c, 400, "invalid_monetary_effective_time", "请填写有效的生效时间。", false)
 		return
 	}
 	raw, e := a.command(c, "monetary:configure", in, func(tx *gorm.DB) (any, error) {
@@ -73,7 +107,7 @@ func (a *Application) monetaryTransactionGuard(c *gin.Context) {
 	resource := c.Param("resource")
 	if resource == "" {
 		path := c.FullPath()
-		if path == "/v1/auth/registrations" || path == "/v1/auth/verify" {
+		if path == "/v1/auth/registrations" || path == "/v1/auth/registrations/resend" || path == "/v1/auth/verify" {
 			resource = "registration"
 		}
 		parts := strings.Split(path, "/")

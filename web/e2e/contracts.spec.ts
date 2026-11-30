@@ -59,11 +59,15 @@ test("explicit dark mode keeps a branded white website readable", async ({ page 
 
 test("registration uses the final explicit invitation and blocks invalid fallback", async ({ page }) => {
   await api(page); let submitted: Record<string, unknown> | undefined;
-  await page.route("**/api/v1/auth/registrations", async route => { submitted = route.request().postDataJSON(); expect(route.request().headers()["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/); await route.fulfill({ json: { registration_id: "reg-1", verification_required: true, message: "请查收验证邮件" } }); });
+  await page.route("**/api/v1/auth/registrations", async route => { submitted = route.request().postDataJSON(); expect(route.request().headers()["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/); await route.fulfill({ json: { registration_id: "reg-1", verification_required: true, message: "已发送验证码，请在5分钟内使用", expires_at: "2026-11-24T08:05:00Z", server_time: "2026-11-24T08:00:00Z" } }); });
+  await page.route("**/api/v1/auth/verify", async route => {
+    expect(route.request().postDataJSON()).toEqual({ registration_id: "reg-1", code: "0A12B34C" });
+    await route.fulfill({ json: { id: "customer-1", status: "verified" } });
+  });
   await page.goto("/register?invite_code=BAD001");
   await expect(page.getByRole("alert").filter({ hasText: "邀请码不可用" })).toBeVisible();
   await expect(page.getByText("实际经营方：", { exact: false })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "确认归属并注册" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "确认归属并发送验证码" })).toBeDisabled();
   await page.getByRole("button", { name: "显式移除邀请码，改为品牌直属注册" }).click();
   await expect(page.getByText("实际经营方：山海直属", { exact: false })).toBeVisible();
   await expect(page.locator("form").getByText("经营方：山海直属", { exact: false })).toBeVisible();
@@ -72,15 +76,19 @@ test("registration uses the final explicit invitation and blocks invalid fallbac
   await expect(page.getByText("实际经营方：新经营方", { exact: false })).toBeVisible();
   await expect(page.locator("form").getByText("经营方：新经营方", { exact: false })).toBeVisible();
   await expect(page.getByText("实际经营方：星河渠道", { exact: false })).toHaveCount(0);
-  const password = page.getByLabel("密码", { exact: true }), register = page.getByRole("button", { name: "确认归属并注册" });
+  const password = page.getByLabel("密码", { exact: true }), register = page.getByRole("button", { name: "确认归属并发送验证码" });
   await password.fill("1234567890");
   await register.click();
   await expect(page.getByRole("alert").filter({ hasText: "密码须为 10–30 位" })).toBeVisible();
   expect(submitted).toBeUndefined();
   await password.fill("Abcdefghi1");
   await register.click();
-  await expect(page.getByText("请查收验证邮件")).toBeVisible();
+  await expect(page.getByText("已发送验证码，请在5分钟内使用")).toBeVisible();
   expect(submitted).toMatchObject({ invite_code: "NEW002", password: "Abcdefghi1" });
+  await page.reload();
+  await page.getByLabel("邮箱验证码", { exact: true }).fill(" 0a12 b34c ");
+  await page.getByRole("button", { name: "完成注册", exact: true }).click();
+  await expect(page.getByRole("link", { name: "前往登录", exact: true })).toBeVisible();
 });
 
 test("customer amounts stay precise and a created key secret disappears when closed", async ({ page }) => {

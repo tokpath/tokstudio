@@ -255,7 +255,7 @@ func (a *Application) emailChange(c *gin.Context) {
 		if e != nil {
 			return nil, e
 		}
-		e = a.queueChallenge(c.Request.Context(), tx, c, ch, "email_change", "")
+		e = a.queueEmailChange(tx, c, ch)
 		return commandResult(ch.Intent.ID, "verification_queued"), e
 	})
 	jsonResponse(c, raw, e)

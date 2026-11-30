@@ -228,7 +228,7 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		p["search_supported"], p["status_supported"], p["next_cursor"] = true, true, next
 		p["columns"] = []gin.H{col("recipient_id", "收件人", "text"), col("category", "通知类别", "text"), col("state", "邮件状态", "status"), col("read_status", "阅读状态", "status"), col("created_at", "发送时间", "datetime")}
 		readAll := operation{Name: "read_all", Label: "全部标为已读", Method: "POST", Path: base + "/read-all", Fields: []field{}, Description: "只把发给你的未读通知标成已读。发给其他人的通知不会改变。", Confirmation: "确认把发给你的未读通知全部标为已读？"}
-		p["operations"] = []operation{{Name: "announce", Label: "发送业务通知", Method: "POST", Path: base, Fields: []field{jsonField("收件人、通知类别、标题和正文")}}, readAll}
+		p["operations"] = []operation{{Name: "announce", Label: "发送站内通知", Method: "POST", Path: base, Fields: []field{jsonField("收件人、通知类别、标题和正文")}}, readAll}
 		p["row_operations"] = []operation{{Name: "read", Label: "标为已读", Method: "POST", Path: base + "/{id}/read", Fields: []field{}}, {Name: "retry", Label: "重试原通知", Method: "POST", Path: base + "/{id}/retry", Fields: []field{}}}
 		if a.Organization.RequirePermission(ctx, nil, actor, op.ID, "operations.manage") != nil {
 			p["title"] = "我的通知"
@@ -382,7 +382,9 @@ func (a *Application) operatorOperationsCommand(c *gin.Context, op organization.
 			handleError(c, e)
 			return true
 		}
-		c.JSON(200, commandResult(out.ID, "queued"))
+		result := commandResult(out.ID, "published")
+		result["message"] = "站内通知已发布"
+		c.JSON(200, result)
 		return true
 	case "exports":
 		raw, ok := decodeConfiguration(c)

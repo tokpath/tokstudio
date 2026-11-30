@@ -120,15 +120,19 @@ func TestPortalLocaleThroughRealAuthAndVerificationMail(t *testing.T) {
 			}
 			status, body, _ = f.call(t, "POST", "/v1/auth/registrations", map[string]any{"email": locale + "@locale.example.test", "password": "customer-password-test", "display_name": "客户"}, uuid.NewString())
 			mustOK(t, status, body)
+			if body["message"] != httpx.LocalizedText(locale, verificationSentMessage) || locale != "zh" && body["message"] == verificationSentMessage {
+				t.Fatalf("registration code acknowledgement missing locale %q: %v", locale, body)
+			}
 			if err := f.a.RunMailJobs(context.Background(), "locale-mail", 1); err != nil {
 				t.Fatal(err)
 			}
 			f.box.mu.Lock()
 			message := f.box.messages[len(f.box.messages)-1]
 			f.box.mu.Unlock()
-			if message.Subject != httpx.LocalizedText(locale, "验证邮箱并完成注册") || !strings.Contains(message.Text, "/verify-email?token=") || !strings.Contains(message.Text, httpx.LocalizedText(locale, "\n链接过期后请重新发起。若非本人操作，请忽略。")) {
-				t.Fatal("verification language or opaque verification link changed")
+			if message.Subject != httpx.LocalizedText(locale, "验证邮箱并完成注册") || strings.Contains(message.Text, "?token=") || !strings.Contains(message.Text, httpx.LocalizedText(locale, "验证码5分钟内有效。若非本人操作，请忽略。")) {
+				t.Fatal("verification language or email code format changed")
 			}
+			mailVerificationCode(t, message)
 		})
 	}
 }

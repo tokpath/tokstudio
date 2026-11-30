@@ -9,7 +9,7 @@ import (
 )
 
 func TestNotificationSystemGeneratedUsesTrustedNamespaces(t *testing.T) {
-	for _, prefix := range []string{"commerce:", "incentive:", "catalog:", "renewal-notice:", "replenishment:", "risk:", restrictionReviewKey, "remediation:", "price-check:"} {
+	for _, prefix := range []string{"commerce:", "incentive:", "catalog:", "renewal-notice:", renewalFundsKey, "replenishment:", "risk:", restrictionReviewKey, "remediation:", "price-check:"} {
 		t.Run(prefix, func(t *testing.T) {
 			if !(Notification{BusinessKey: prefix + "domain-event", Title: "operator-authored-looking text"}).SystemGenerated() {
 				t.Fatal("trusted domain namespace was not recognized")
@@ -28,7 +28,7 @@ func TestNotificationSystemGeneratedUsesTrustedNamespaces(t *testing.T) {
 
 func TestAnnouncementRejectsReservedSystemNamespaces(t *testing.T) {
 	s := &Service{}
-	for _, prefix := range []string{"commerce:", "incentive:", "catalog:", "renewal-notice:", "replenishment:", "risk:", restrictionReviewKey, "remediation:", "price-check:"} {
+	for _, prefix := range []string{"commerce:", "incentive:", "catalog:", "renewal-notice:", renewalFundsKey, "replenishment:", "risk:", restrictionReviewKey, "remediation:", "price-check:"} {
 		for _, key := range []string{prefix, prefix + "operator-chosen-key"} {
 			_, err := s.Announce(context.Background(), "actor", Notification{BusinessKey: key})
 			if !errors.Is(err, ErrInvalid) {

@@ -25,6 +25,7 @@ type Notification struct {
 	Title       string     `json:"title"`
 	Body        string     `json:"body"`
 	Reference   string     `json:"reference"`
+	EmailKey    string     `json:"-"`
 	Fingerprint string     `json:"-"`
 	CreatedAt   time.Time  `json:"created_at"`
 	ReadAt      *time.Time `json:"read_at,omitempty"`
@@ -40,7 +41,7 @@ func (n Notification) SystemGenerated() bool {
 }
 
 func systemNotificationNamespace(key string) string {
-	for _, prefix := range []string{"commerce:", "incentive:", "catalog:", "renewal-notice:", "renewal-pause:", "replenishment:", "risk:", restrictionReviewKey, "remediation:", "price-check:"} {
+	for _, prefix := range []string{"commerce:", "incentive:", "catalog:", "renewal-notice:", "renewal-pause:", renewalFundsKey, "replenishment:", "risk:", restrictionReviewKey, "remediation:", "price-check:"} {
 		if strings.HasPrefix(key, prefix) {
 			return prefix
 		}
@@ -62,16 +63,28 @@ func (Preference) TableName() string { return "operations_preferences" }
 // Emit is a trusted domain hook. User-facing announcements must use Announce.
 // Sensitive request content and credentials must never be passed into a notice.
 func (s *Service) Emit(ctx context.Context, tx *gorm.DB, in Notification) (Notification, error) {
+	return s.emit(ctx, tx, in, "")
+}
+
+func (s *Service) emit(ctx context.Context, tx *gorm.DB, in Notification, emailKey string) (Notification, error) {
 	var out Notification
 	if !validID(in.OperatorID) || !validID(in.RecipientID) || in.BusinessKey == "" || len(in.BusinessKey) > 200 || strings.TrimSpace(in.Title) == "" || len(in.Title) > 300 || len(in.Body) > 16000 || (in.Category != "mandatory" && in.Category != "usage" && in.Category != "marketing") || (in.Severity != "info" && in.Severity != "warning" && in.Severity != "critical") {
 		return out, ErrInvalid
 	}
 	fp := hash([]string{in.Category, in.Severity, in.Title, in.Body, in.Reference})
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
-		if e := lock(t, in.OperatorID+in.RecipientID+in.BusinessKey); e != nil {
+		lockKey := in.OperatorID + in.RecipientID + in.BusinessKey
+		q := t.Where("operator_id=? AND recipient_id=?", in.OperatorID, in.RecipientID)
+		if emailKey != "" {
+			lockKey = in.RecipientID + emailKey
+			q = q.Where("(business_key=? OR email_key=?)", in.BusinessKey, emailKey)
+		} else {
+			q = q.Where("business_key=?", in.BusinessKey)
+		}
+		if e := lock(t, lockKey); e != nil {
 			return e
 		}
-		q := t.Where("operator_id=? AND recipient_id=? AND business_key=?", in.OperatorID, in.RecipientID, in.BusinessKey).Limit(1).Find(&out)
+		q = q.Limit(1).Find(&out)
 		if q.Error != nil {
 			return q.Error
 		}
@@ -85,9 +98,19 @@ func (s *Service) Emit(ctx context.Context, tx *gorm.DB, in Notification) (Notif
 		if e != nil {
 			return e
 		}
-		pref := Preference{Marketing: false, UsageEmail: true}
-		if e = t.Where("operator_id=? AND recipient_id=?", in.OperatorID, in.RecipientID).Limit(1).Find(&pref).Error; e != nil {
-			return e
+		in.EmailKey = ""
+		code := "in_app_only"
+		if emailKey != "" {
+			allowed, err := reserveRenewalEmail(t, in.RecipientID, emailKey)
+			if err != nil {
+				return err
+			}
+			if allowed {
+				in.EmailKey = emailKey
+				code = ""
+			} else {
+				code = "renewal_cycle_already_accepted"
+			}
 		}
 		in.ID = uuid.NewString()
 		in.Fingerprint = fp
@@ -98,11 +121,9 @@ func (s *Service) Emit(ctx context.Context, tx *gorm.DB, in Notification) (Notif
 			return e
 		}
 		state := "pending"
-		code := ""
 		cipher := ""
-		if (in.Category == "marketing" && !pref.Marketing) || (in.Category == "usage" && !pref.UsageEmail) {
+		if code != "" {
 			state = "suppressed"
-			code = "preference"
 		} else if !recipient.EmailVerified || !mail.ValidAddress(recipient.Email) {
 			state = "needs_attention"
 			code = "verified_email_required"
@@ -120,6 +141,34 @@ func (s *Service) Emit(ctx context.Context, tx *gorm.DB, in Notification) (Notif
 	})
 	return out, e
 }
+
+// A transferred subscription can publish a notice in its new operator's inbox.
+// Only a delivery that has yet to be accepted can move with the customer.
+func reserveRenewalEmail(t *gorm.DB, recipient, key string) (bool, error) {
+	var previous Notification
+	q := t.Where("recipient_id=? AND email_key=?", recipient, key).Limit(1).Find(&previous)
+	if q.Error != nil || q.RowsAffected == 0 {
+		return q.Error == nil, q.Error
+	}
+	var d Delivery
+	if err := t.Table("operations_deliveries").Clauses(clause.Locking{Strength: "UPDATE"}).Where("notification_id=?", previous.ID).Take(&d).Error; err != nil {
+		return false, err
+	}
+	if d.State == "accepted" {
+		return false, nil
+	}
+	if d.State == "processing" && d.LeaseUntil != nil && time.Now().Before(*d.LeaseUntil) {
+		// Retry after the old sender has recorded its result or the lease expires.
+		return false, ErrNotReady
+	}
+	if err := t.Model(&Notification{}).Where("id=?", previous.ID).Update("email_key", "").Error; err != nil {
+		return false, err
+	}
+	return true, t.Table("operations_deliveries").Where("notification_id=?", previous.ID).Updates(map[string]any{
+		"state": "suppressed", "error_code": "recipient_scope_changed", "lease_until": nil, "message_ciphertext": "",
+	}).Error
+}
+
 func (s *Service) Announce(ctx context.Context, actor string, in Notification) (Notification, error) {
 	if systemNotificationNamespace(in.BusinessKey) != "" {
 		return Notification{}, ErrInvalid
@@ -518,51 +567,37 @@ func (s *Service) RunNotifications(ctx context.Context, limit int) ([]Delivery, 
 	out := []Delivery{}
 	for _, j := range jobs {
 		var msg mail.Message
-		callErr := s.open(j.MessageCiphertext, &msg)
-		suppressed := false
-		suppressionCode := "preference"
+		var n Notification
+		callErr := s.DB.WithContext(ctx).First(&n, "id=?", j.NotificationID).Error
+		suppressionCode := ""
 		if callErr == nil {
-			// Preferences and the verified address can change while queued.
-			var n Notification
-			callErr = s.DB.WithContext(ctx).First(&n, "id=?", j.NotificationID).Error
-			if callErr == nil && strings.HasPrefix(n.BusinessKey, restrictionReviewKey) {
-				var current bool
-				current, callErr = s.restrictionReviewCurrent(ctx, n)
-				if callErr == nil && !current {
-					suppressed = true
-					suppressionCode = "review_resolved_or_access_changed"
-				}
-			}
-			if callErr == nil && !suppressed {
-				recipient, resolveErr := s.self(ctx, s.DB, n.RecipientID, n.OperatorID)
-				callErr = resolveErr
-				pref := Preference{UsageEmail: true}
-				if callErr == nil {
-					callErr = s.DB.WithContext(ctx).Where("operator_id=? AND recipient_id=?", n.OperatorID, n.RecipientID).Limit(1).Find(&pref).Error
-				}
-				suppressed = (n.Category == "marketing" && !pref.Marketing) || (n.Category == "usage" && !pref.UsageEmail)
-				if callErr == nil && (!recipient.EmailVerified || !mail.ValidAddress(recipient.Email)) {
-					callErr = ErrNotReady
-				}
-				msg.To = recipient.Email
-				msg.Brand = recipient.Brand
-				msg.BrandID = recipient.BrandID
-			}
+			suppressionCode = n.emailSuppression(time.Now().UTC())
 		}
-		if callErr == nil && !suppressed {
-			if !mail.AvailableForBrand(s.Mail, msg.BrandID) {
+		if callErr == nil && suppressionCode == "" {
+			callErr = s.open(j.MessageCiphertext, &msg)
+		}
+		if callErr == nil && suppressionCode == "" {
+			// Resolve again before transmission because ownership and addresses can change.
+			recipient, err := s.self(ctx, s.DB, n.RecipientID, n.OperatorID)
+			switch {
+			case errors.Is(err, ErrForbidden), errors.Is(err, organization.ErrForbidden):
+				suppressionCode = "recipient_scope_changed"
+			case err != nil:
+				callErr = err
+			case !recipient.EmailVerified || !mail.ValidAddress(recipient.Email) || !mail.AvailableForBrand(s.Mail, recipient.BrandID):
 				callErr = ErrNotReady
-			} else {
+			default:
+				msg.To, msg.Brand, msg.BrandID = recipient.Email, recipient.Brand, recipient.BrandID
 				work, cancel := context.WithTimeout(ctx, 25*time.Second)
 				callErr = s.Mail.Send(work, msg)
 				cancel()
 			}
 		}
 		d := Delivery{NotificationID: j.NotificationID, State: "accepted", Attempts: j.Attempts + 1}
-		updates := map[string]any{"attempts": d.Attempts, "lease_until": nil, "error_code": ""}
-		if suppressed {
-			d.State = "suppressed"
-			updates["error_code"] = suppressionCode
+		updates := map[string]any{"lease_until": nil}
+		if suppressionCode != "" {
+			d.State, d.ErrorCode, d.Attempts = "suppressed", suppressionCode, j.Attempts
+			updates["message_ciphertext"] = ""
 		} else if callErr == nil {
 			at := time.Now().UTC()
 			d.AcceptedAt = &at
@@ -581,9 +616,8 @@ func (s *Service) RunNotifications(ctx context.Context, limit int) ([]Delivery, 
 				power = 10
 			}
 			updates["next_attempt_at"] = time.Now().UTC().Add(time.Minute * time.Duration(1<<power))
-			updates["error_code"] = d.ErrorCode
 		}
-		updates["state"] = d.State
+		updates["state"], updates["attempts"], updates["error_code"] = d.State, d.Attempts, d.ErrorCode
 		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		dbErr := s.DB.WithContext(persist).Table("operations_deliveries").Where("notification_id=? AND state='processing'", j.NotificationID).Updates(updates).Error
 		cancel()
@@ -602,6 +636,9 @@ func (s *Service) RetryDelivery(ctx context.Context, actor, operator, id string)
 		var n Notification
 		if e := t.First(&n, "id=? AND operator_id=?", id, operator).Error; e != nil {
 			return e
+		}
+		if n.emailSuppression(time.Now().UTC()) != "" {
+			return ErrConflict
 		}
 		recipient, e := s.self(ctx, t, n.RecipientID, n.OperatorID)
 		if e != nil {

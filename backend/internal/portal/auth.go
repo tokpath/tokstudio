@@ -110,10 +110,7 @@ func navigationPermissions(domain []string, kind organization.OperatorKind) []st
 	return out
 }
 func (a *Application) throttle(ctx context.Context, scope string) error {
-	var count int
-	e := a.DB.WithContext(ctx).Raw(`INSERT INTO portal_security_attempts(key,window_start,attempts) VALUES (?,now(),1)
- ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN portal_security_attempts.window_start<now()-interval '10 minutes' THEN 1 ELSE portal_security_attempts.attempts+1 END,
- window_start=CASE WHEN portal_security_attempts.window_start<now()-interval '10 minutes' THEN now() ELSE portal_security_attempts.window_start END RETURNING attempts`, pc.HashToken(scope)).Scan(&count).Error
+	count, e := authAttempts(a.DB.WithContext(ctx), scope)
 	if e != nil {
 		return e
 	}
@@ -121,6 +118,14 @@ func (a *Application) throttle(ctx context.Context, scope string) error {
 		return errors.New("authentication rate exceeded")
 	}
 	return nil
+}
+
+func authAttempts(tx *gorm.DB, scope string) (int, error) {
+	var count int
+	err := tx.Raw(`INSERT INTO portal_security_attempts(key,window_start,attempts) VALUES (?,now(),1)
+ ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN portal_security_attempts.window_start<now()-interval '10 minutes' THEN 1 ELSE portal_security_attempts.attempts+1 END,
+ window_start=CASE WHEN portal_security_attempts.window_start<now()-interval '10 minutes' THEN now() ELSE portal_security_attempts.window_start END RETURNING attempts`, pc.HashToken(scope)).Scan(&count).Error
+	return count, err
 }
 func (a *Application) login(c *gin.Context) {
 	var in struct{ Kind, Email, Password string }
@@ -229,92 +234,43 @@ type queuedMessage struct {
 }
 
 func (queuedMessage) TableName() string { return "portal_messages" }
-func (a *Application) queueChallenge(ctx context.Context, tx *gorm.DB, c *gin.Context, ch organization.VerificationChallenge, kind, name string, continuations ...string) error {
+func (a *Application) queueEmailChange(tx *gorm.DB, c *gin.Context, ch organization.VerificationChallenge) error {
 	proof, e := pc.RandomToken("verify_")
 	if e != nil {
 		return e
 	}
 	now := time.Now().UTC()
-	record := challenge{ID: uuid.NewString(), IntentID: ch.Intent.ID, BrandID: ch.Intent.BrandID, Kind: kind, DisplayName: name, ProofHash: pc.HashToken(proof), ExpiresAt: ch.Intent.ExpiresAt, CreatedAt: now}
+	record := challenge{ID: uuid.NewString(), IntentID: ch.Intent.ID, BrandID: ch.Intent.BrandID, Kind: "email_change", ProofHash: pc.HashToken(proof), ExpiresAt: ch.Intent.ExpiresAt, CreatedAt: now}
 	if e = tx.Create(&record).Error; e != nil {
 		return e
 	}
 	// The opaque browser token carries only this portal challenge and its proof;
 	// organization verification material is encrypted exclusively in the mailbox.
 	token := record.ID + "." + proof + "." + ch.VerificationToken
-	path := "/verify-email"
-	title := "验证邮箱并完成注册"
-	if kind == "password_reset" {
-		path = "/reset-password"
-		title = "重置客户登录密码"
-	}
-	if kind == "email_change" {
-		title = "验证新的邮箱地址"
-	}
 	scheme := "https"
 	if !a.Config.IsProduction() && c.Request.TLS == nil {
 		scheme = "http"
 	}
-	link := scheme + "://" + a.requestHost(c) + path + "?token=" + url.QueryEscape(token)
-	if kind == "registration" && len(continuations) > 0 {
-		if next := safeCustomerNext(continuations[0]); next != "" {
-			link += "&next=" + url.QueryEscape(next)
-		}
-	}
+	link := scheme + "://" + a.requestHost(c) + "/verify-email?token=" + url.QueryEscape(token)
 	locale := httpx.RequestLocale(c.Request)
-	title = httpx.LocalizedText(locale, title)
+	title := httpx.LocalizedText(locale, "验证新的邮箱地址")
 	message := mail.Message{ID: uuid.NewString(), To: ch.Intent.Email, BrandID: ch.Intent.BrandID, Brand: brand(c).Name, Subject: title, Text: title + ":\n" + link + httpx.LocalizedText(locale, "\n链接过期后请重新发起。若非本人操作，请忽略。")}
+	return a.enqueueMail(tx, record.ID, "verification", ch.Intent.ExpiresAt, message)
+}
+
+func (a *Application) enqueueMail(tx *gorm.DB, subjectID, kind string, expiresAt time.Time, message mail.Message) error {
 	raw, _ := json.Marshal(message)
 	cipher, e := pc.Seal(a.Config.AppKey, string(raw))
 	if e != nil {
 		return e
 	}
-	msg := queuedMessage{ID: message.ID, SubjectID: record.ID, Ciphertext: cipher, Status: "pending", ExpiresAt: ch.Intent.ExpiresAt, CreatedAt: now}
+	msg := queuedMessage{ID: message.ID, SubjectID: subjectID, Ciphertext: cipher, Status: "pending", ExpiresAt: expiresAt, CreatedAt: time.Now().UTC()}
 	if e = tx.Create(&msg).Error; e != nil {
 		return e
 	}
 	payload, _ := json.Marshal(map[string]string{"message_id": msg.ID})
-	_, e = a.Jobs.EnqueueTx(tx, jobs.Input{Queue: "portal-mail", Kind: "verification", BusinessKey: msg.ID, Payload: payload, MaxAttempts: 12})
+	_, e = a.Jobs.EnqueueTx(tx, jobs.Input{Queue: "portal-mail", Kind: kind, BusinessKey: msg.ID, Payload: payload, MaxAttempts: 12})
 	return e
-}
-func (a *Application) register(c *gin.Context) {
-	var in struct {
-		Email       string `json:"email"`
-		Password    string `json:"password"`
-		DisplayName string `json:"display_name"`
-		InviteCode  string `json:"invite_code"`
-		Next        string `json:"next"`
-	}
-	if !body(c, &in) {
-		return
-	}
-	in.Next = safeCustomerNext(in.Next)
-	if !a.Mail.AvailableForBrand(brand(c).ID) {
-		fail(c, 409, "pending_configuration", "当前经营方尚未配置验证邮件，请联系经营方", false)
-		return
-	}
-	if a.throttle(c.Request.Context(), "register:"+c.ClientIP()) != nil {
-		fail(c, 429, "auth_rate", "请求过于频繁，请稍后重试", false)
-		return
-	}
-	raw, e := a.command(c, "registration:"+brand(c).ID, in, func(tx *gorm.DB) (any, error) {
-		ch, e := a.Organization.BeginRegistration(c.Request.Context(), tx, organization.RegistrationIntentRequest{BrandID: brand(c).ID, Email: in.Email, Password: in.Password, InviteCode: in.InviteCode})
-		if e != nil {
-			return nil, e
-		}
-		if _, e = a.Incentives.PrepareRegistrationPromise(c.Request.Context(), tx, ch.Intent); e != nil {
-			return nil, e
-		}
-		if e = a.queueChallenge(c.Request.Context(), tx, c, ch, "registration", in.DisplayName, in.Next); e != nil {
-			return nil, e
-		}
-		op, e := a.Organization.GetOperator(c.Request.Context(), tx, ch.Intent.OperatorID)
-		if e != nil {
-			return nil, e
-		}
-		return gin.H{"registration_id": ch.Intent.ID, "verification_required": true, "message": "验证邮件已进入发送队列，请通过邮件完成注册", "operator": a.operatorDTO(c.Request.Context(), op)}, nil
-	})
-	jsonResponse(c, raw, e)
 }
 func (a *Application) verifiedChallenge(c *gin.Context, tx *gorm.DB, token, kind string) (challenge, string, error) {
 	var ch challenge
@@ -333,11 +289,25 @@ func (a *Application) verifiedChallenge(c *gin.Context, tx *gorm.DB, token, kind
 	return ch, parts[2], nil
 }
 func (a *Application) verify(c *gin.Context) {
-	var in struct{ Token string }
+	var in struct {
+		Token          string `json:"token,omitempty"`
+		RegistrationID string `json:"registration_id,omitempty"`
+		Code           string `json:"code,omitempty"`
+	}
 	if !body(c, &in) {
 		return
 	}
-	raw, e := a.command(c, "verify:"+brand(c).ID, in, func(tx *gorm.DB) (any, error) {
+	var input any = in
+	if in.Token != "" && in.RegistrationID == "" && in.Code == "" {
+		input = struct{ Token string }{Token: in.Token}
+	}
+	raw, e := a.command(c, "verify:"+brand(c).ID, input, func(tx *gorm.DB) (any, error) {
+		if in.Token == "" {
+			return a.completeRegistrationCode(c, tx, in.RegistrationID, in.Code)
+		}
+		if in.RegistrationID != "" || in.Code != "" {
+			return nil, organization.ErrInvalidInput
+		}
 		ch, proof, e := a.verifiedChallenge(c, tx, in.Token, "")
 		if e != nil {
 			return nil, e
@@ -366,50 +336,29 @@ func (a *Application) verify(c *gin.Context) {
 		}
 		return commandResult(result.Customer.ID, "verified"), nil
 	})
-	jsonResponse(c, raw, e)
-}
-func (a *Application) passwordReset(c *gin.Context) {
-	var in struct{ Email string }
-	if !body(c, &in) {
-		return
-	}
-	if _, ok := key(c); !ok {
-		return
-	}
-	if !a.Mail.AvailableForBrand(brand(c).ID) {
-		fail(c, 409, "pending_configuration", "验证邮件尚未配置", false)
-		return
-	}
-	if a.throttle(c.Request.Context(), "reset:"+c.ClientIP()) != nil {
-		fail(c, 429, "auth_rate", "请求过于频繁", false)
-		return
-	}
-	raw, e := a.command(c, "password-reset:"+brand(c).ID, in, func(tx *gorm.DB) (any, error) {
-		if brand(c).ID == a.Installation.BrandID {
-			if e := a.queueStaffPasswordReset(c, tx, in.Email); e != nil {
-				return nil, e
-			}
-		}
-		ch, e := a.Organization.BeginPasswordReset(c.Request.Context(), tx, brand(c).ID, in.Email)
-		if errors.Is(e, organization.ErrNotFound) || errors.Is(e, organization.ErrInvalidCredentials) {
-			return commandResult(uuid.NewString(), "accepted"), nil
-		}
-		if e != nil {
-			return nil, e
-		}
-		if e = a.queueChallenge(c.Request.Context(), tx, c, ch, "password_reset", ""); e != nil {
-			return nil, e
-		}
-		return commandResult(ch.Intent.ID, "accepted"), nil
-	})
-	jsonResponse(c, raw, e)
+	verificationCompleted(c, raw, e)
 }
 func (a *Application) passwordResetComplete(c *gin.Context) {
-	var in struct{ Token, Password string }
+	var in struct {
+		Token    string `json:"token,omitempty"`
+		ID       string `json:"id,omitempty"`
+		Code     string `json:"code,omitempty"`
+		Password string `json:"password"`
+	}
 	if !body(c, &in) {
 		return
 	}
-	raw, e := a.command(c, "password-complete:"+brand(c).ID, in, func(tx *gorm.DB) (any, error) {
+	var input any = in
+	if in.Token != "" && in.ID == "" && in.Code == "" {
+		input = struct{ Token, Password string }{Token: in.Token, Password: in.Password}
+	}
+	raw, e := a.command(c, "password-complete:"+brand(c).ID, input, func(tx *gorm.DB) (any, error) {
+		if in.Token == "" {
+			return a.completePasswordResetCode(c, tx, in.ID, in.Code, in.Password)
+		}
+		if in.ID != "" || in.Code != "" {
+			return nil, organization.ErrInvalidInput
+		}
 		ch, proof, e := a.verifiedChallenge(c, tx, in.Token, "")
 		if e != nil {
 			return nil, e
@@ -434,7 +383,7 @@ func (a *Application) passwordResetComplete(c *gin.Context) {
 		}
 		return commandResult(ch.ID, "password_changed"), nil
 	})
-	jsonResponse(c, raw, e)
+	verificationCompleted(c, raw, e)
 }
 
 // RunMailJobs performs network delivery outside the claim/completion transaction.
@@ -461,29 +410,32 @@ func (a *Application) RunMailJobs(ctx context.Context, owner string, limit int) 
 			if e == nil {
 				e = a.DB.WithContext(ctx).First(&msg, "id=?", payload.MessageID).Error
 			}
-			if e == nil && time.Now().After(msg.ExpiresAt) {
-				e = a.Jobs.Complete(ctx, job.ID, owner, job.Fence)
-				continue
-			}
-			if e == nil {
+			deliver := e == nil && msg.Status == "pending" && msg.ExpiresAt.After(time.Now())
+			if deliver {
 				var plain string
 				plain, e = pc.Open(a.Config.AppKey, msg.Ciphertext)
 				if e == nil {
 					e = json.Unmarshal([]byte(plain), &message)
 				}
+				if e == nil {
+					mailCtx, cancel := context.WithDeadline(ctx, msg.ExpiresAt)
+					e = a.Mail.Send(mailCtx, message)
+					cancel()
+				}
 			}
-			if e == nil {
-				e = a.Mail.Send(ctx, message)
-			}
-			if e != nil {
+			if e != nil && (msg.ExpiresAt.IsZero() || msg.ExpiresAt.After(time.Now())) {
 				_ = a.Jobs.Fail(ctx, job.ID, owner, job.Fence, "mail delivery unavailable")
 				continue
+			}
+			outcome := map[string]any{"status": "expired", "ciphertext": ""}
+			if deliver && e == nil {
+				outcome["status"], outcome["delivered_at"] = "accepted", time.Now().UTC()
 			}
 			e = a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 				if e := a.Jobs.CompleteTx(tx, job.ID, owner, job.Fence); e != nil {
 					return e
 				}
-				return tx.Model(&queuedMessage{}).Where("id=?", msg.ID).Updates(map[string]any{"status": "accepted", "delivered_at": time.Now(), "ciphertext": ""}).Error
+				return tx.Model(&queuedMessage{}).Where("id=? AND status='pending'", msg.ID).Updates(outcome).Error
 			})
 			if e != nil {
 				return e

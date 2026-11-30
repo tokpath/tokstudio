@@ -145,28 +145,18 @@ func TestPostgresStaffPasswordRecoveryWithoutIdentitySelection(t *testing.T) {
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	status, out, _ := f.call(t, "POST", "/v1/auth/password-resets", map[string]string{"email": "owner@example.test"}, "")
 	mustOK(t, status, out)
+	id := out["id"].(string)
 	if e := f.a.RunMailJobs(context.Background(), "staff-reset-mail", 5); e != nil {
 		t.Fatal(e)
 	}
 	f.box.mu.Lock()
 	messages := append([]mail.Message{}, f.box.messages...)
 	f.box.mu.Unlock()
-	var token string
-	for _, message := range messages {
-		for _, line := range strings.Split(message.Text, "\n") {
-			if strings.HasPrefix(line, "http") {
-				u, e := url.Parse(line)
-				if e == nil {
-					token = u.Query().Get("token")
-				}
-			}
-		}
-	}
-	if token == "" {
-		t.Fatal("staff-only account did not receive reset mail")
+	if len(messages) != 1 {
+		t.Fatalf("expected one staff-only reset mail, got %d", len(messages))
 	}
 	key := uuid.NewString()
-	input := map[string]string{"token": token, "password": "recovered-password-test"}
+	input := map[string]string{"id": id, "code": mailVerificationCode(t, messages[0]), "password": "recovered-password-test"}
 	status, out, _ = f.call(t, "POST", "/v1/auth/password-resets/complete", input, key)
 	mustOK(t, status, out)
 	status, out, _ = f.call(t, "GET", "/v1/auth/me", nil, "")
@@ -178,7 +168,7 @@ func TestPostgresStaffPasswordRecoveryWithoutIdentitySelection(t *testing.T) {
 	mustOK(t, status, out)
 	status, out, _ = f.call(t, "POST", "/v1/auth/password-resets/complete", input, "")
 	if status != 400 {
-		t.Fatal("reset link reusable", status, out)
+		t.Fatal("reset code reusable", status, out)
 	}
 	f.login(t, "staff", "owner@example.test", "recovered-password-test")
 }
@@ -283,32 +273,27 @@ func TestPostgresOEMPasswordRecoveryIsLimitedToItsBrandCustomer(t *testing.T) {
 	}
 	status, out, _ = f.callOnHost(t, host, "POST", "/v1/auth/registrations", map[string]string{"email": email, "password": original, "display_name": "OEM customer"}, "")
 	mustOK(t, status, out)
+	registrationID := out["registration_id"].(string)
 	if err = f.a.RunMailJobs(ctx, "oem-registration", 5); err != nil {
 		t.Fatal(err)
 	}
-	readToken := func(message mail.Message) string {
+	readCode := func(message mail.Message) string {
 		t.Helper()
-		for _, line := range strings.Split(message.Text, "\n") {
-			if strings.HasPrefix(line, "http") {
-				link, err := url.Parse(line)
-				if err != nil || link.Host != host || message.BrandID != oem.Brand.ID || message.To != email {
-					t.Fatalf("mail attribution: brand=%s recipient=%s error=%v", message.BrandID, message.To, err)
-				}
-				return link.Query().Get("token")
-			}
+		if message.BrandID != oem.Brand.ID || message.To != email {
+			t.Fatalf("mail attribution: brand=%s recipient=%s", message.BrandID, message.To)
 		}
-		t.Fatal("mail has no verification link")
-		return ""
+		return mailVerificationCode(t, message)
 	}
 	f.box.mu.Lock()
 	message := f.box.messages[len(f.box.messages)-1]
 	f.box.messages = nil
 	f.box.mu.Unlock()
-	status, out, _ = f.callOnHost(t, host, "POST", "/v1/auth/verify", map[string]string{"token": readToken(message)}, "")
+	status, out, _ = f.callOnHost(t, host, "POST", "/v1/auth/verify", map[string]string{"registration_id": registrationID, "code": readCode(message)}, "")
 	mustOK(t, status, out)
 	f.login(t, "staff", email, "owner-password-test")
 	status, out, _ = f.callOnHost(t, host, "POST", "/v1/auth/password-resets", map[string]string{"email": email}, "")
 	mustOK(t, status, out)
+	passwordResetID := out["id"].(string)
 	if err = f.a.RunMailJobs(ctx, "oem-password-reset", 5); err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +303,7 @@ func TestPostgresOEMPasswordRecoveryIsLimitedToItsBrandCustomer(t *testing.T) {
 	if len(messages) != 1 {
 		t.Fatal("expected one customer reset message", len(messages))
 	}
-	input := map[string]string{"token": readToken(messages[0]), "password": updated}
+	input := map[string]string{"id": passwordResetID, "code": readCode(messages[0]), "password": updated}
 	status, out, _ = f.call(t, "POST", "/v1/auth/password-resets/complete", input, "")
 	if status != 400 {
 		t.Fatal("OEM reset was accepted by platform", status, out)

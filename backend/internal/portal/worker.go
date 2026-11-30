@@ -178,7 +178,7 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
-	subscriptions, e := a.Commerce.DueRenewalsPage(ctx, nil, time.Now().UTC(), 72*time.Hour, cursor, 100)
+	subscriptions, e := a.Commerce.DueRenewalsPage(ctx, nil, time.Now().UTC(), renewalNoticeWindow, cursor, 100)
 	if e != nil {
 		return e
 	}

@@ -2535,6 +2535,102 @@
     "ms": "Sahkan pengendali dan daftar",
     "th": "ยืนยันผู้ดำเนินงานและลงทะเบียน"
   },
+  "确认归属并发送验证码": {
+    "en": "Confirm operator and send code",
+    "ja": "所属を確認してコードを送信",
+    "ru": "Подтвердить оператора и отправить код",
+    "hi": "संचालक की पुष्टि करें और कोड भेजें",
+    "ms": "Sahkan pengendali dan hantar kod",
+    "th": "ยืนยันผู้ดำเนินงานและส่งรหัส"
+  },
+  "输入注册邮箱，我们会发送验证码。": {
+    "en": "Enter the email you registered with to receive a verification code.",
+    "ja": "登録時のメールアドレスを入力すると、確認コードが届きます。",
+    "ru": "Введите адрес, указанный при регистрации, чтобы получить код подтверждения.",
+    "hi": "सत्यापन कोड पाने के लिए पंजीकृत ईमेल पता दर्ज करें।",
+    "ms": "Masukkan e-mel yang didaftarkan untuk menerima kod pengesahan.",
+    "th": "กรอกอีเมลที่ใช้ลงทะเบียนเพื่อรับรหัสยืนยัน"
+  },
+  "发送验证码": {
+    "en": "Send verification code",
+    "ja": "確認コードを送信",
+    "ru": "Отправить код подтверждения",
+    "hi": "सत्यापन कोड भेजें",
+    "ms": "Hantar kod pengesahan",
+    "th": "ส่งรหัสยืนยัน"
+  },
+  "验证码已过期，请重新发送。": {
+    "en": "The code has expired. Request a new one.",
+    "ja": "確認コードの有効期限が切れました。再送してください。",
+    "ru": "Срок действия кода истёк. Запросите новый код.",
+    "hi": "कोड की समय-सीमा समाप्त हो गई है। नया कोड मँगवाएँ।",
+    "ms": "Kod telah tamat tempoh. Minta kod baharu.",
+    "th": "รหัสหมดอายุแล้ว โปรดขอรหัสใหม่"
+  },
+  "邮箱：{email}": {
+    "en": "Email: {email}",
+    "ja": "メールアドレス：{email}",
+    "ru": "Электронная почта: {email}",
+    "hi": "ईमेल: {email}",
+    "ms": "E-mel: {email}",
+    "th": "อีเมล: {email}"
+  },
+  "邮箱验证码": {
+    "en": "Email verification code",
+    "ja": "メール確認コード",
+    "ru": "Код подтверждения из письма",
+    "hi": "ईमेल सत्यापन कोड",
+    "ms": "Kod pengesahan e-mel",
+    "th": "รหัสยืนยันอีเมล"
+  },
+  "8位数字或大写字母。": {
+    "en": "8 digits or uppercase letters.",
+    "ja": "数字または英大文字の8文字。",
+    "ru": "8 символов: цифры или заглавные латинские буквы.",
+    "hi": "8 अंकों या अंग्रेज़ी के बड़े अक्षरों का कोड।",
+    "ms": "8 aksara berupa angka atau huruf besar.",
+    "th": "8 อักขระ ใช้ตัวเลขหรือตัวอักษรภาษาอังกฤษพิมพ์ใหญ่"
+  },
+  "完成注册": {
+    "en": "Complete registration",
+    "ja": "登録を完了",
+    "ru": "Завершить регистрацию",
+    "hi": "पंजीकरण पूरा करें",
+    "ms": "Selesaikan pendaftaran",
+    "th": "ลงทะเบียนให้เสร็จสิ้น"
+  },
+  "重新发送验证码": {
+    "en": "Resend verification code",
+    "ja": "確認コードを再送",
+    "ru": "Отправить код повторно",
+    "hi": "सत्यापन कोड फिर भेजें",
+    "ms": "Hantar semula kod pengesahan",
+    "th": "ส่งรหัสยืนยันอีกครั้ง"
+  },
+  "验证码剩余 {time}": {
+    "en": "Code expires in {time}",
+    "ja": "確認コードの有効期限まで {time}",
+    "ru": "Код действует ещё {time}",
+    "hi": "कोड की शेष अवधि {time}",
+    "ms": "Kod tamat tempoh dalam {time}",
+    "th": "รหัสหมดอายุในอีก {time}"
+  },
+  "返回修改注册信息": {
+    "en": "Edit registration details",
+    "ja": "登録情報の編集に戻る",
+    "ru": "Изменить регистрационные данные",
+    "hi": "पंजीकरण की जानकारी बदलें",
+    "ms": "Ubah butiran pendaftaran",
+    "th": "กลับไปแก้ไขข้อมูลการลงทะเบียน"
+  },
+  "返回修改邮箱": {
+    "en": "Edit email address",
+    "ja": "メールアドレスの編集に戻る",
+    "ru": "Изменить адрес почты",
+    "hi": "ईमेल पता बदलें",
+    "ms": "Ubah alamat e-mel",
+    "th": "กลับไปแก้ไขอีเมล"
+  },
   "发送找回邮件": {
     "en": "Send recovery email",
     "ja": "再設定メールを送信",

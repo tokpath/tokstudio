@@ -123,20 +123,21 @@ func opsFixture(t *testing.T) (*Service, *operationAuth, *operationSender, strin
 	store := &operationBlobs{data: map[string][]byte{}}
 	return &Service{DB: db, EncryptionKey: "synthetic-operations-key", Authorize: a, Recipients: operationRecipients{operator, customer}, Mail: sender, InvoiceStore: store, ExportStore: store}, a, sender, operator, customer
 }
-func TestNotificationQueueRecoveryConsentAndScope(t *testing.T) {
-	s, _, sender, operator, customer := opsFixture(t)
+func TestRenewalMailQueueRecoveryAndNoticeScope(t *testing.T) {
+	s, auth, sender, operator, customer := opsFixture(t)
 	ctx := context.Background()
-	n := Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "receipt:stable-id", Category: "mandatory", Severity: "info", Title: "Receipt verified", Body: "Review your order", Reference: "order:one"}
-	notice, e := s.Emit(ctx, nil, n)
+	key := renewalFundsKey + "failed:" + renewalCycleKey(uuid.NewString(), time.Now())
+	n := Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "commerce:" + uuid.NewString(), Category: "mandatory", Severity: "info", Title: "Renewal needs funds"}
+	notice, e := s.emit(ctx, nil, n, key)
 	if e != nil {
 		t.Fatal(e)
 	}
-	replay, e := s.Emit(ctx, nil, n)
+	replay, e := s.emit(ctx, nil, n, key)
 	if e != nil || notice.ID != replay.ID {
 		t.Fatal("notification identity changed")
 	}
 	n.Body = "changed"
-	if _, e = s.Emit(ctx, nil, n); !errors.Is(e, ErrConflict) {
+	if _, e = s.emit(ctx, nil, n, key); !errors.Is(e, ErrConflict) {
 		t.Fatal("notice facts overwritten")
 	}
 	if _, e = s.ListNotifications(ctx, uuid.NewString(), operator, nil, 20); !errors.Is(e, ErrForbidden) {
@@ -160,23 +161,38 @@ func TestNotificationQueueRecoveryConsentAndScope(t *testing.T) {
 	if _, e = s.SetPreferences(ctx, customer, operator, true, true); e != nil {
 		t.Fatal(e)
 	}
-	n.BusinessKey = "marketing:once"
-	n.Category = "marketing"
-	_, e = s.Emit(ctx, nil, n)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if _, e = s.SetPreferences(ctx, customer, operator, false, true); e != nil {
-		t.Fatal(e)
-	}
-	before := sender.calls.Load()
-	jobs, e = s.RunNotifications(ctx, 20)
-	if e != nil || len(jobs) != 1 || jobs[0].State != "suppressed" || sender.calls.Load() != before {
-		t.Fatal("queued marketing ignored new optout")
+	for _, category := range []string{"mandatory", "marketing", "usage"} {
+		ordinary, err := s.Announce(ctx, auth.actor, Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "announcement:" + category, Category: category, Severity: "critical", Title: n.Title, Body: n.Body, EmailKey: key})
+		if err != nil || ordinary.EmailKey != "" {
+			t.Fatal("manual notice selected an email channel", ordinary, err)
+		}
+		delivery, err := s.GetDelivery(ctx, nil, ordinary.ID)
+		if err != nil || delivery.State != "suppressed" || delivery.ErrorCode != "in_app_only" {
+			t.Fatal("ordinary notice attempted to queue email", delivery, err)
+		}
+		// A legacy pending delivery must be suppressed before reading its ciphertext.
+		if err = s.DB.Table("operations_deliveries").Where("notification_id=?", ordinary.ID).Updates(map[string]any{"state": "pending", "message_ciphertext": "unreadable legacy value"}).Error; err != nil {
+			t.Fatal(err)
+		}
+		before := sender.calls.Load()
+		jobs, err = s.RunNotifications(ctx, 20)
+		if err != nil || len(jobs) != 1 || jobs[0].ErrorCode != "in_app_only" || jobs[0].Attempts != 0 || sender.calls.Load() != before {
+			t.Fatal("queued ordinary mail ignored channel policy", jobs, err)
+		}
+		if err = s.DB.Table("operations_deliveries").Where("notification_id=?", ordinary.ID).Update("state", "needs_attention").Error; err != nil {
+			t.Fatal(err)
+		}
+		if err = s.RetryDelivery(ctx, auth.actor, operator, ordinary.ID); !errors.Is(err, ErrConflict) {
+			t.Fatal("manual retry enabled in-app-only email", err)
+		}
 	}
 	if e = s.ReadNotification(ctx, customer, operator, notice.ID); e != nil {
 		t.Fatal(e)
 	}
+}
+
+func upcomingFundingFixture(operator, customer string) commerce.Subscription {
+	return commerce.Subscription{ID: uuid.NewString(), OperatorID: operator, CustomerID: customer, NextDueAt: time.Now().Add(time.Hour)}
 }
 
 type metricSource struct {
@@ -457,15 +473,15 @@ func TestExternalSMTPSubmissionFailureAndDurableRecovery(t *testing.T) {
 		return result
 	}
 	control(`{"fail_count":1}`)
-	n, e := s.Emit(context.Background(), nil, Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "smtp:actual-data", Category: "mandatory", Severity: "info", Title: "Synthetic receipt confirmation", Body: "No real funds moved in this protocol test.", Reference: "receipt:synthetic"})
-	if e != nil {
+	if e = s.NotifyAdvanceRenewalShortfall(t.Context(), nil, upcomingFundingFixture(operator, customer)); e != nil {
 		t.Fatal(e)
 	}
 	attempts, e := s.RunNotifications(context.Background(), 10)
 	if e != nil || len(attempts) != 1 || attempts[0].State != "pending" {
 		t.Fatalf("SMTP451 became accepted %+v %v", attempts, e)
 	}
-	if e = s.DB.Table("operations_deliveries").Where("notification_id=?", n.ID).Updates(map[string]any{"state": "processing", "lease_until": time.Now().Add(-time.Minute)}).Error; e != nil {
+	notificationID := attempts[0].NotificationID
+	if e = s.DB.Table("operations_deliveries").Where("notification_id=?", notificationID).Updates(map[string]any{"state": "processing", "lease_until": time.Now().Add(-time.Minute)}).Error; e != nil {
 		t.Fatal(e)
 	}
 	attempts, e = s.RunNotifications(context.Background(), 10)
@@ -474,7 +490,7 @@ func TestExternalSMTPSubmissionFailureAndDurableRecovery(t *testing.T) {
 	}
 	state := control(`{}`)
 	raw, _ := json.Marshal(state["accepted"])
-	if !strings.Contains(string(raw), n.ID+"@example.test") {
+	if !strings.Contains(string(raw), notificationID+"@example.test") {
 		t.Fatal("standalone SMTP did not accept stable Message-ID")
 	}
 }

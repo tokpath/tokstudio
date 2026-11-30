@@ -193,27 +193,26 @@ func (f *testApp) registered(t *testing.T, email string) {
 	t.Helper()
 	status, out, _ := f.call(t, "POST", "/v1/auth/registrations", map[string]any{"email": email, "password": "customer-password-test", "display_name": "Customer"}, "")
 	mustOK(t, status, out)
+	id := out["registration_id"].(string)
 	if e := f.a.RunMailJobs(context.Background(), "mail-test", 1); e != nil {
 		t.Fatal(e)
 	}
 	f.box.mu.Lock()
 	message := f.box.messages[len(f.box.messages)-1]
 	f.box.mu.Unlock()
-	var token string
+	status, out, _ = f.call(t, "POST", "/v1/auth/verify", map[string]string{"registration_id": id, "code": mailVerificationCode(t, message)}, "")
+	mustOK(t, status, out)
+}
+
+func mailVerificationCode(t *testing.T, message mail.Message) string {
+	t.Helper()
 	for _, line := range strings.Split(message.Text, "\n") {
-		if strings.HasPrefix(line, "http") {
-			u, e := url.Parse(line)
-			if e != nil {
-				t.Fatal(e)
-			}
-			token = u.Query().Get("token")
+		if validVerificationCode(line) {
+			return line
 		}
 	}
-	if token == "" {
-		t.Fatal("missing verification message")
-	}
-	status, out, _ = f.call(t, "POST", "/v1/auth/verify", map[string]string{"token": token}, "")
-	mustOK(t, status, out)
+	t.Fatal("missing code in verification email")
+	return ""
 }
 func TestPostgresBrowserIdentityCSRFAndScope(t *testing.T) {
 	f := setupPortal(t)

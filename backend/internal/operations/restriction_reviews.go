@@ -3,7 +3,6 @@ package operations
 import (
 	"context"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/organization"
@@ -20,7 +19,6 @@ const restrictionReviewKey = "restriction-review:"
 type RestrictionReviewDirectory interface {
 	ScopeFreezesDueForReview(context.Context, *gorm.DB, string, time.Time) ([]organization.ScopeFreeze, error)
 	ScopeFreezeReviewStaff(context.Context, *gorm.DB, string, string, bool) ([]string, error)
-	ScopeFreezeReviewCurrent(context.Context, *gorm.DB, string, string, string, string, string, int64) (bool, error)
 }
 
 type RestrictionReview struct {
@@ -109,36 +107,4 @@ func (s *Service) RunRestrictionReviews(ctx context.Context, operator string) ([
 		return nil
 	})
 	return out, e
-}
-
-func (s *Service) restrictionReviewCurrent(ctx context.Context, n Notification) (bool, error) {
-	if s.Restrictions == nil {
-		return false, ErrNotReady
-	}
-	parts := strings.Split(strings.TrimPrefix(n.Reference, restrictionReviewKey), ":")
-	if !strings.HasPrefix(n.Reference, restrictionReviewKey) || len(parts) != 4 {
-		return false, ErrInvalid
-	}
-	version, e := strconv.ParseInt(parts[3], 10, 64)
-	if e != nil {
-		return false, ErrInvalid
-	}
-	if !strings.HasPrefix(n.BusinessKey, n.Reference+":") {
-		return false, ErrInvalid
-	}
-	sequence, e := strconv.ParseInt(strings.TrimPrefix(n.BusinessKey, n.Reference+":"), 10, 64)
-	if e != nil || sequence < 1 {
-		return false, ErrInvalid
-	}
-	var state RestrictionReview
-	q := s.DB.WithContext(ctx).Where("operator_id=? AND scope_kind=? AND scope_id=? AND action=?", n.OperatorID, parts[0], parts[1], parts[2]).Limit(1).Find(&state)
-	if q.Error != nil {
-		return false, q.Error
-	}
-	// Keep every reminder in the inbox audit trail, but an SMTP outage must not
-	// turn recovery into a backlog of superseded hourly warnings.
-	if q.RowsAffected == 0 || state.FreezeVersion != version || state.Sequence != sequence || state.Status != n.Severity {
-		return false, nil
-	}
-	return s.Restrictions.ScopeFreezeReviewCurrent(ctx, s.DB, n.OperatorID, n.RecipientID, parts[0], parts[1], parts[2], version)
 }

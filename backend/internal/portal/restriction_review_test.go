@@ -13,7 +13,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 	"gorm.io/gorm"
 )
 
@@ -102,7 +101,7 @@ func reviewNotices(t *testing.T, f *testApp, operator string) []operations.Notif
 	return notices
 }
 
-func TestPostgresRestrictionReviewDueEscalationExactScopeAndLatestMailOnly(t *testing.T) {
+func TestPostgresRestrictionReviewDueEscalationAndExactInboxScope(t *testing.T) {
 	f := setupPortal(t)
 	ctx := context.Background()
 	platform, platformOwner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
@@ -178,10 +177,10 @@ func TestPostgresRestrictionReviewDueEscalationExactScopeAndLatestMailOnly(t *te
 		t.Fatal("hourly reminder missing", states, e)
 	}
 	deliveries, e := f.a.Operations.RunNotifications(ctx, 100)
-	if e != nil || len(deliveries) != 8 {
+	if e != nil || len(deliveries) != 0 {
 		t.Fatal(deliveries, e)
 	}
-	accepted, suppressed := 0, 0
+	reminded := 0
 	for _, n := range reviewNotices(t, f, channel.Operator.ID) {
 		if n.RecipientID == finance.ID || n.RecipientID == platformOwner {
 			t.Fatal("review escaped current security authority", n)
@@ -190,20 +189,15 @@ func TestPostgresRestrictionReviewDueEscalationExactScopeAndLatestMailOnly(t *te
 		if e != nil {
 			t.Fatal(e)
 		}
-		if strings.HasSuffix(n.BusinessKey, ":3") {
-			if d.State != "accepted" || n.Severity != "critical" {
-				t.Fatal("current escalation not submitted", n, d)
-			}
-			accepted++
-		} else {
-			if d.State != "suppressed" || d.ErrorCode != "review_resolved_or_access_changed" {
-				t.Fatal("SMTP recovery submitted superseded hourly warning", n, d)
-			}
-			suppressed++
+		if d.State != "suppressed" || d.ErrorCode != "in_app_only" || d.Attempts != 0 {
+			t.Fatal("restriction review attempted email", n, d)
+		}
+		if strings.HasSuffix(n.BusinessKey, ":3") && n.Severity == "critical" {
+			reminded++
 		}
 	}
-	if accepted != 2 || suppressed != 3 {
-		t.Fatal(accepted, suppressed)
+	if reminded != 2 {
+		t.Fatal("hourly critical reminder did not reach both inboxes", reminded)
 	}
 	if e = f.a.Organization.RequireUnfrozen(ctx, nil, channel.Operator.BrandID, channel.Operator.ID, childCustomer, "model_usage"); !errors.Is(e, organization.ErrFrozen) {
 		t.Fatal("overdue reminder silently released restriction", e)
@@ -220,12 +214,11 @@ func TestPostgresRestrictionReviewDueEscalationExactScopeAndLatestMailOnly(t *te
 		t.Fatal("released decision kept notifying", states, e)
 	}
 	if ds, e := f.a.Operations.RunNotifications(ctx, 100); e != nil || len(ds) != 0 {
-		t.Fatal("accepted mail submitted twice", ds, e)
+		t.Fatal("released review queued email", ds, e)
 	}
-	t.Log("real PostgreSQL: due warning, daily critical, hourly reminder, unchanged restrictions, exact brand/operator/customer scopes and five concurrent replays; SMTP recovery submitted only the latest two local critical emails")
 }
 
-func TestPostgresRestrictionReviewQueuedReleaseRescheduleRevocationAndTakeover(t *testing.T) {
+func TestPostgresRestrictionReviewReleaseRescheduleRevocationAndTakeover(t *testing.T) {
 	for _, change := range []string{"release", "reschedule", "permission_revoked", "takeover"} {
 		t.Run(change, func(t *testing.T) {
 			f := setupPortal(t)
@@ -255,8 +248,8 @@ func TestPostgresRestrictionReviewQueuedReleaseRescheduleRevocationAndTakeover(t
 				}
 			}
 			ds, e := f.a.Operations.RunNotifications(ctx, 10)
-			if e != nil || len(ds) != 1 || ds[0].State != "suppressed" {
-				t.Fatal("queued stale decision submitted after scope/version/access changed", ds, e)
+			if e != nil || len(ds) != 0 {
+				t.Fatal("scope change triggered email", ds, e)
 			}
 			if len(f.box.messages) != 0 {
 				t.Fatal("obsolete review email reached sender")
@@ -291,52 +284,25 @@ func TestPostgresRestrictionReviewQueuedReleaseRescheduleRevocationAndTakeover(t
 	}
 }
 
-type reviewRetrySender struct {
-	fail bool
-	ids  []string
-}
-
-func (s *reviewRetrySender) Send(_ context.Context, m mail.Message) error {
-	s.ids = append(s.ids, m.ID)
-	if s.fail {
-		return errors.New("synthetic SMTP temporary failure")
-	}
-	return nil
-}
-
-func TestPostgresRestrictionReviewSubmissionRetriesOriginalNotification(t *testing.T) {
+func TestPostgresRestrictionReviewStaysInAppDuringMailRetry(t *testing.T) {
 	f := setupPortal(t)
 	ctx := context.Background()
 	op := f.a.Installation.OperatorID
 	reviewDecision(t, f, f.a.Installation.OwnerStaffID, op, "operator", op, "model_usage", -time.Hour)
-	sender := &reviewRetrySender{fail: true}
-	f.a.Mail.SetSender(sender)
 	if _, e := f.a.Operations.RunRestrictionReviews(ctx, op); e != nil {
 		t.Fatal(e)
 	}
 	n := reviewNotices(t, f, op)[0]
-	ds, e := f.a.Operations.RunNotifications(ctx, 10)
-	if e != nil || len(ds) != 1 || ds[0].State != "pending" || ds[0].Attempts != 1 {
-		t.Fatal(ds, e)
+	if _, e := f.a.Operations.RunRestrictionReviews(ctx, op); e != nil || len(reviewNotices(t, f, op)) != 1 {
+		t.Fatal("maintenance retry duplicated the original notice", e)
 	}
-	if _, e = f.a.Operations.RunRestrictionReviews(ctx, op); e != nil || len(reviewNotices(t, f, op)) != 1 {
-		t.Fatal("maintenance retry created a new mail intent", e)
-	}
-	if ds, e = f.a.Operations.RunNotifications(ctx, 10); e != nil || len(ds) != 0 {
-		t.Fatal("mail backoff bypassed", ds, e)
-	}
-	sender.fail = false
-	if e = f.a.DB.Table("operations_deliveries").Where("notification_id=?", n.ID).Update("next_attempt_at", gorm.Expr("clock_timestamp()-interval '1 second'")).Error; e != nil {
+	if e := f.a.DB.Table("operations_deliveries").Where("notification_id=?", n.ID).Update("state", "needs_attention").Error; e != nil {
 		t.Fatal(e)
 	}
-	ds, e = f.a.Operations.RunNotifications(ctx, 10)
-	if e != nil || len(ds) != 1 || ds[0].State != "accepted" || ds[0].Attempts != 2 || ds[0].NotificationID != n.ID {
-		t.Fatal("submission retry did not keep the original durable identity", ds, e)
+	if e := f.a.Operations.RetryDelivery(ctx, f.a.Installation.OwnerStaffID, op, n.ID); !errors.Is(e, operations.ErrConflict) {
+		t.Fatal("legacy restriction review was allowed to retry by email", e)
 	}
-	if len(sender.ids) != 2 || sender.ids[0] != n.ID || sender.ids[1] != n.ID {
-		t.Fatal("Message-ID changed across retry", sender.ids)
-	}
-	if ds, e = f.a.Operations.RunNotifications(ctx, 10); e != nil || len(ds) != 0 {
-		t.Fatal("accepted mail retried", ds, e)
+	if ds, e := f.a.Operations.RunNotifications(ctx, 10); e != nil || len(ds) != 0 {
+		t.Fatal("mail worker submitted restriction review", ds, e)
 	}
 }

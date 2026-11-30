@@ -101,25 +101,91 @@ func (s *Service) BeginRegistration(ctx context.Context, tx *gorm.DB, in Registr
 		if err != nil {
 			return err
 		}
-		var count int64
-		if err = tx.Table("organization_customer_identities").Where("brand_id = ? AND email_normalized = ?", in.BrandID, email).Count(&count).Error; err != nil {
+		if err = requireUnregisteredEmail(tx, in.BrandID, email); err != nil {
 			return err
 		}
-		if count > 0 {
-			return ErrEmailAlreadyRegistered
-		}
-		raw, err := token()
-		if err != nil {
-			return err
-		}
-		r := intentRow{ID: newID(), BrandID: in.BrandID, OperatorID: a.Operator.ID, EmailNormalized: email, InviteCodeID: a.InviteCodeID, InviterID: a.InviterID, VerificationHash: tokenHash(raw), PasswordHash: passwordHash, Purpose: "registration", Status: "pending", ExpiresAt: s.now().Add(30 * time.Minute), CreatedAt: s.now()}
-		if err = tx.Create(&r).Error; err != nil {
-			return err
-		}
-		out = VerificationChallenge{Intent: r.DTO(), VerificationToken: raw}
-		return nil
+		r := intentRow{BrandID: in.BrandID, OperatorID: a.Operator.ID, EmailNormalized: email, InviteCodeID: a.InviteCodeID, InviterID: a.InviterID, PasswordHash: passwordHash}
+		out, err = s.createRegistrationIntent(tx, r, in.VerificationLifetime)
+		return err
 	})
 	return
+}
+
+// RenewRegistration replaces an expired, unverified intent with a fresh proof
+// for the same credentials and confirmed attribution.
+func (s *Service) RenewRegistration(ctx context.Context, tx *gorm.DB, intentID string, lifetime time.Duration) (out VerificationChallenge, err error) {
+	if !validID(intentID) {
+		return out, ErrInvalidVerification
+	}
+	err = s.withTx(ctx, tx, func(tx *gorm.DB) error {
+		var old intentRow
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Take(&old, "id = ?", intentID).Error; err != nil {
+			return err
+		}
+		if old.Purpose != "registration" || old.Status != "pending" || old.PasswordHash == "" || old.ExpiresAt.After(s.now()) {
+			return ErrInvalidVerification
+		}
+		if err := s.confirmRegistrationAttribution(ctx, tx, old); err != nil {
+			return err
+		}
+		if err := requireUnregisteredEmail(tx, old.BrandID, old.EmailNormalized); err != nil {
+			return err
+		}
+		r := intentRow{BrandID: old.BrandID, OperatorID: old.OperatorID, EmailNormalized: old.EmailNormalized, InviteCodeID: old.InviteCodeID, InviterID: old.InviterID, PasswordHash: old.PasswordHash}
+		if err := tx.Model(&old).Update("password_hash", "").Error; err != nil {
+			return err
+		}
+		out, err = s.createRegistrationIntent(tx, r, lifetime)
+		return err
+	})
+	return
+}
+
+func requireUnregisteredEmail(tx *gorm.DB, brandID, email string) error {
+	var count int64
+	if err := tx.Table("organization_customer_identities").Where("brand_id = ? AND email_normalized = ?", brandID, email).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return ErrEmailAlreadyRegistered
+	}
+	return nil
+}
+
+func (s *Service) createRegistrationIntent(tx *gorm.DB, r intentRow, lifetime time.Duration) (VerificationChallenge, error) {
+	if lifetime <= 0 {
+		lifetime = 30 * time.Minute
+	}
+	raw, err := token()
+	if err != nil {
+		return VerificationChallenge{}, err
+	}
+	r.ID, r.Purpose, r.Status, r.VerificationHash = newID(), "registration", "pending", tokenHash(raw)
+	r.CreatedAt = s.now().Truncate(time.Microsecond)
+	r.ExpiresAt = r.CreatedAt.Add(lifetime)
+	if err = tx.Create(&r).Error; err != nil {
+		return VerificationChallenge{}, err
+	}
+	return VerificationChallenge{Intent: r.DTO(), VerificationToken: raw}, nil
+}
+
+func (s *Service) confirmRegistrationAttribution(ctx context.Context, tx *gorm.DB, r intentRow) error {
+	code := ""
+	if r.InviteCodeID != nil {
+		var c codeRow
+		if err := tx.First(&c, "id = ?", *r.InviteCodeID).Error; err != nil {
+			return err
+		}
+		code = c.Code
+	}
+	a, err := s.ResolveRegistrationIntent(ctx, tx, r.BrandID, code)
+	if err != nil {
+		return err
+	}
+	if a.Operator.ID != r.OperatorID || !sameOptionalID(a.InviterID, r.InviterID) {
+		return ErrStaleOwnership
+	}
+	return nil
 }
 
 func (s *Service) lockedProof(tx *gorm.DB, intentID, raw string) (intentRow, error) {
@@ -181,20 +247,8 @@ func (s *Service) CompleteRegistration(ctx context.Context, tx *gorm.DB, in Comp
 		}
 		// Recheck the exact displayed attribution. A takeover, disabled code or
 		// changed business status invalidates the old intent rather than reassigning it.
-		code := ""
-		if r.InviteCodeID != nil {
-			var c codeRow
-			if err = tx.First(&c, "id = ?", *r.InviteCodeID).Error; err != nil {
-				return err
-			}
-			code = c.Code
-		}
-		a, err := s.ResolveRegistrationIntent(ctx, tx, r.BrandID, code)
-		if err != nil {
+		if err = s.confirmRegistrationAttribution(ctx, tx, r); err != nil {
 			return err
-		}
-		if a.Operator.ID != r.OperatorID || !sameOptionalID(a.InviterID, r.InviterID) {
-			return ErrStaleOwnership
 		}
 		// Lock the responsible operator against business closure / takeover.
 		var op operatorRow
@@ -204,12 +258,8 @@ func (s *Service) CompleteRegistration(ctx context.Context, tx *gorm.DB, in Comp
 		if err = s.RequireBusiness(ctx, tx, r.OperatorID, Registration); err != nil {
 			return err
 		}
-		a, err = s.ResolveRegistrationIntent(ctx, tx, r.BrandID, code)
-		if err != nil {
+		if err = s.confirmRegistrationAttribution(ctx, tx, r); err != nil {
 			return err
-		}
-		if a.Operator.ID != r.OperatorID || !sameOptionalID(a.InviterID, r.InviterID) {
-			return ErrStaleOwnership
 		}
 		var now time.Time
 		if err = tx.Raw(`SELECT clock_timestamp()`).Scan(&now).Error; err != nil {

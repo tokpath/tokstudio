@@ -8,6 +8,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
+	"maps"
 	"testing"
 	"time"
 )
@@ -36,6 +37,29 @@ func TestPostgresMonetaryOwnerScheduleCancelAndPermanentLock(t *testing.T) {
 		t.Fatal("missing risk acknowledgement accepted", status, out)
 	}
 	in["confirmed"] = true
+	for _, invalid := range []struct {
+		field string
+		value any
+		code  string
+	}{
+		{"currency", "QQQ", "invalid_monetary_currency"},
+		{"atg_per_unit", "0", "invalid_monetary_ratio"},
+		{"atg_per_unit", "0.0000000000000000001", "invalid_monetary_ratio"},
+		{"effective_at", nil, "monetary_effective_time_required"},
+		{"effective_at", "invalid date", "invalid_monetary_effective_time"},
+		{"effective_at", at.Add(-time.Hour), "monetary_effective_time_elapsed"},
+	} {
+		input := maps.Clone(in)
+		if invalid.value == nil {
+			delete(input, invalid.field)
+		} else {
+			input[invalid.field] = invalid.value
+		}
+		status, out, _ = f.call(t, "POST", "/v1/monetary/settings", input, "")
+		if status != 400 || out["error"].(map[string]any)["code"] != invalid.code {
+			t.Fatalf("%s: got %d %v", invalid.code, status, out)
+		}
+	}
 	key := uuid.NewString()
 	status, out, _ = f.call(t, "POST", "/v1/monetary/settings", in, key)
 	mustOK(t, status, out)

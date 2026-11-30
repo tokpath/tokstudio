@@ -46,8 +46,8 @@ func TestManagedNotificationsSearchPaginationReadStateAndAuthorization(t *testin
 			t.Fatal("duplicate notification across pages")
 		}
 	}
-	rows, _, err = s.ListOperatorNotifications(ctx, auth.actor, operator, "", "Notice 0", "pending", 50)
-	if err != nil || len(rows) != 1 || rows[0].ID != target.ID || rows[0].ReadAt == nil || rows[0].Body != "Readable content" || rows[0].RecipientID != customer {
+	rows, _, err = s.ListOperatorNotifications(ctx, auth.actor, operator, "", "Notice 0", "suppressed", 50)
+	if err != nil || len(rows) != 1 || rows[0].ID != target.ID || rows[0].ReadAt == nil || rows[0].Body != "Readable content" || rows[0].RecipientID != customer || rows[0].ErrorCode != "in_app_only" {
 		t.Fatal(rows, err)
 	}
 	rows, _, err = s.ListOperatorNotifications(ctx, auth.actor, uuid.NewString(), "", "", "", 50)
@@ -166,7 +166,7 @@ func TestRemoveUnusedContentRepositoryWithExistingData(t *testing.T) {
 	if err := db.Exec(`INSERT INTO operations_retention_access(id,item_id,actor_id,action,reason,at) VALUES (?,?,?,'hold','synthetic',?)`, uuid.NewString(), item, recipient, time.Now()).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Create(&Notification{ID: notice, OperatorID: op, RecipientID: recipient, BusinessKey: "keep", Category: "mandatory", Severity: "info", Title: "Receipt", Body: "Keep this fact", Reference: "order", Fingerprint: "synthetic", CreatedAt: time.Now()}).Error; err != nil {
+	if err := db.Omit("EmailKey").Create(&Notification{ID: notice, OperatorID: op, RecipientID: recipient, BusinessKey: "keep", Category: "mandatory", Severity: "info", Title: "Receipt", Body: "Keep this fact", Reference: "order", Fingerprint: "synthetic", CreatedAt: time.Now()}).Error; err != nil {
 		t.Fatal(err)
 	}
 	data, err := migrations.ReadFile("migrate/0005_remove_unused_content_repository.sql")

@@ -46,7 +46,9 @@ export const APIErrorSchema = z.object({ error: z.object({ code: z.string(), mes
 export type APIErrorBody = z.infer<typeof APIErrorSchema>;
 export const CommandResultSchema = z.object({ id: ID, status: z.string(), version: z.number().int().optional(), message: z.string().optional(),access_url:z.string().optional(),email:z.string().optional(),requires_password_change:z.boolean().optional(),order:z.lazy(()=>OrderSchema).optional() });
 export type CommandResult = z.infer<typeof CommandResultSchema>;
-export const RegistrationResultSchema = z.object({ registration_id: ID, verification_required: z.boolean(), message: z.string(), operator: OperatorSchema.optional() });
+const VerificationCodeDeliverySchema = z.object({ message: z.string(), expires_at: z.iso.datetime({ offset: true }), server_time: z.iso.datetime({ offset: true }) });
+export const RegistrationResultSchema = VerificationCodeDeliverySchema.extend({ registration_id: ID, verification_required: z.boolean(), operator: OperatorSchema.optional() });
+export const PasswordResetCodeResultSchema = VerificationCodeDeliverySchema.extend({ id: ID, status: z.literal("accepted") });
 export const BalanceSchema = z.object({ available: Decimal, held: Decimal });
 export const CreditsSchema = z.object({
   customer_atg: BalanceSchema.extend({ purchased_remaining: Decimal, gift_remaining: Decimal, expired: Decimal.optional() }),

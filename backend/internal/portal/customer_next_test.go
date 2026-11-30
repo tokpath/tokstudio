@@ -3,7 +3,6 @@ package portal
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"strings"
 	"testing"
 )
@@ -29,36 +28,23 @@ func TestSafeCustomerNext(t *testing.T) {
 	}
 }
 
-func TestPortalRegistrationContinuationTravelsInVerifiedMail(t *testing.T) {
+func TestPortalRegistrationContinuationStaysOutOfVerificationMail(t *testing.T) {
 	f := setupPortal(t)
 	f.openRegistration(t)
 	for i, next := range []string{"/workspace/plans?plan=plan-one&kol_activity=kol-one&invite=forged", "//evil.test/workspace/plans"} {
 		status, out, _ := f.call(t, "POST", "/v1/auth/registrations", map[string]any{"email": fmt.Sprintf("continuation-%d@example.test", i), "password": "customer-password-test", "display_name": "Customer", "next": next}, "")
 		mustOK(t, status, out)
+		id := out["registration_id"].(string)
 		if err := f.a.RunMailJobs(context.Background(), "continuation-mail", 1); err != nil {
 			t.Fatal(err)
 		}
 		f.box.mu.Lock()
 		message := f.box.messages[len(f.box.messages)-1]
 		f.box.mu.Unlock()
-		var link *url.URL
-		for _, line := range strings.Split(message.Text, "\n") {
-			if strings.HasPrefix(line, "http") {
-				var err error
-				link, err = url.Parse(line)
-				if err != nil {
-					t.Fatal(err)
-				}
-			}
+		if strings.Contains(message.Text, "http") || strings.Contains(message.Text, next) || strings.Contains(message.Text, id) {
+			t.Fatal("verification email exposed a link or browser continuation")
 		}
-		if link == nil || link.Query().Get("token") == "" {
-			t.Fatal("verification mail missing its token")
-		}
-		if got, want := link.Query().Get("next"), safeCustomerNext(next); got != want {
-			t.Fatalf("mail continuation %q, want %q", got, want)
-		}
-		// Verification needs no browser-local storage or session from registration.
-		status, out, _ = f.call(t, "POST", "/v1/auth/verify", map[string]string{"token": link.Query().Get("token")}, "")
+		status, out, _ = f.call(t, "POST", "/v1/auth/verify", map[string]string{"registration_id": id, "code": mailVerificationCode(t, message)}, "")
 		mustOK(t, status, out)
 	}
 }

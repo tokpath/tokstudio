@@ -1633,7 +1633,7 @@
     "/v1/auth/registrations": {
       "post": {
         "operationId": "post__v1_auth_registrations",
-        "summary": "Begin registration and enqueue actual verification email",
+        "summary": "Begin registration and enqueue its email verification code",
         "tags": [
           "Authentication"
         ],
@@ -1715,11 +1715,20 @@
             }
           },
           "429": {
-            "description": "Request budget, rate, or concurrency limit",
+            "description": "Request budget, rate, or concurrency limit. A still-active registration or recovery code blocks new issuance with verification_resend_not_ready.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the active code expires, when it is too early to resend.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -1747,10 +1756,147 @@
         }
       }
     },
+    "/v1/auth/registrations/resend": {
+      "post": {
+        "operationId": "post__v1_auth_registrations_resend",
+        "summary": "Send a replacement code for an expired registration verification",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit. A still-active registration or recovery code blocks new issuance with verification_resend_not_ready.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the active code expires, when it is too early to resend.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Reserves the reward for the same confirmed registration attribution and replaces the expired code.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "registration_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "registration_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/verify": {
       "post": {
         "operationId": "post__v1_auth_verify",
-        "summary": "Verify registration or email change token",
+        "summary": "Complete registration with a code or verify an issued email-change link",
         "tags": [
           "Authentication"
         ],
@@ -1772,7 +1918,7 @@
             }
           },
           "400": {
-            "description": "Invalid input or missing idempotency key",
+            "description": "Invalid input or missing idempotency key. Wrong, expired, already used or locked codes return invalid_verification_code.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1852,21 +1998,44 @@
             }
           }
         },
+        "description": "Submit the registration ID and its code for new registrations. The token form is for email-change links and any unexpired legacy registration links.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "registration_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "code": {
+                        "$ref": "#/components/schemas/EmailVerificationCode"
+                      }
+                    },
+                    "required": [
+                      "registration_id",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "token": {
+                        "type": "string",
+                        "writeOnly": true
+                      }
+                    },
+                    "required": [
+                      "token"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "token"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -1876,7 +2045,7 @@
     "/v1/auth/password-resets": {
       "post": {
         "operationId": "post__v1_auth_password_resets",
-        "summary": "Queue password reset without disclosing account existence",
+        "summary": "Enqueue a recovery code without disclosing account existence",
         "tags": [
           "Authentication"
         ],
@@ -1892,7 +2061,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CommandResult"
+                  "$ref": "#/components/schemas/PasswordResetCodeResult"
                 }
               }
             }
@@ -1978,7 +2147,7 @@
             }
           }
         },
-        "description": "Customer recovery uses the account and mail service of the requested brand. Staff recovery is available through the official platform brand.",
+        "description": "Customer recovery uses the account and mail service of the requested brand. Staff recovery uses the platform brand. Distinct customer and staff accounts at the same email address receive separate codes. Repeated requests return the current verification until expiry.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1993,6 +2162,143 @@
                 },
                 "required": [
                   "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/password-resets/resend": {
+      "post": {
+        "operationId": "post__v1_auth_password_resets_resend",
+        "summary": "Send replacement recovery codes after expiry",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetCodeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit. A still-active registration or recovery code blocks new issuance with verification_resend_not_ready.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the active code expires, when it is too early to resend.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "description": "The same response applies to email addresses with and without eligible accounts.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "id"
                 ],
                 "additionalProperties": false
               }
@@ -2026,7 +2332,7 @@
             }
           },
           "400": {
-            "description": "Invalid input or missing idempotency key",
+            "description": "Invalid input or missing idempotency key. Wrong, expired, already used or locked codes return invalid_verification_code.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2106,25 +2412,52 @@
             }
           }
         },
+        "description": "Use the code for the customer or staff identity in the email. The token form accepts an unexpired legacy recovery link.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "code": {
+                        "$ref": "#/components/schemas/EmailVerificationCode"
+                      },
+                      "password": {
+                        "$ref": "#/components/schemas/NewPassword"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "code",
+                      "password"
+                    ],
+                    "additionalProperties": false
                   },
-                  "password": {
-                    "$ref": "#/components/schemas/NewPassword"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "token": {
+                        "type": "string",
+                        "writeOnly": true
+                      },
+                      "password": {
+                        "$ref": "#/components/schemas/NewPassword"
+                      }
+                    },
+                    "required": [
+                      "token",
+                      "password"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "token",
-                  "password"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -7066,7 +7399,7 @@
     "/v1/me/notifications/preferences": {
       "get": {
         "operationId": "get__v1_me_notifications_preferences",
-        "summary": "Read current notification preferences",
+        "summary": "Read stored legacy notification preferences",
         "tags": [
           "Customer browser API"
         ],
@@ -7167,11 +7500,12 @@
               }
             }
           }
-        }
+        },
+        "deprecated": true
       },
       "post": {
         "operationId": "post__v1_me_notifications_preferences",
-        "summary": "Update voluntary marketing and usage email preferences",
+        "summary": "Store legacy notification preferences without changing delivery channels",
         "tags": [
           "Customer browser API"
         ],
@@ -7289,7 +7623,8 @@
               }
             }
           }
-        }
+        },
+        "deprecated": true
       }
     },
     "/v1/me/notifications/read-all": {
@@ -18175,7 +18510,7 @@
       },
       "post": {
         "operationId": "post__v1_operators_operatorId_notifications",
-        "summary": "发送业务通知",
+        "summary": "发送站内通知",
         "tags": [
           "Operator browser API"
         ],
@@ -40099,15 +40434,25 @@
       "RegistrationResult": {
         "type": "object",
         "properties": {
+          "message": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Expiration of the issued email code."
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Current server time at this response, including idempotent replays."
+          },
           "registration_id": {
             "type": "string",
             "minLength": 1
           },
           "verification_required": {
             "type": "boolean"
-          },
-          "message": {
-            "type": "string"
           },
           "operator": {
             "type": "object",
@@ -40211,9 +40556,45 @@
           }
         },
         "required": [
+          "message",
+          "expires_at",
+          "server_time",
           "registration_id",
-          "verification_required",
-          "message"
+          "verification_required"
+        ],
+        "additionalProperties": true
+      },
+      "PasswordResetCodeResult": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Expiration of the issued email code."
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Current server time at this response, including idempotent replays."
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "const": "accepted",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "expires_at",
+          "server_time",
+          "id",
+          "status"
         ],
         "additionalProperties": true
       },
@@ -50770,7 +51151,7 @@
           "next": {
             "type": "string",
             "maxLength": 2048,
-            "description": "Optional continuation to /workspace/models, /workspace/plans or /workspace/playground. The server retains only allowed model/plan/kol_activity parameters in the verification email; invitation ownership is separate."
+            "description": "Optional browser continuation to /workspace/models, /workspace/plans or /workspace/playground. The verification email contains the code only; the browser retains the continuation independently from registration attribution."
           }
         },
         "required": [
@@ -51225,6 +51606,12 @@
           "expected_version"
         ],
         "additionalProperties": false
+      },
+      "EmailVerificationCode": {
+        "type": "string",
+        "pattern": "^[0-9A-Z]{8}$",
+        "writeOnly": true,
+        "description": "Single-use email verification code. Expires 5 minutes after issuance."
       },
       "ModelReferenceDefaults": {
         "type": "object",

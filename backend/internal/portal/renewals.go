@@ -15,6 +15,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+const renewalNoticeWindow = 72 * time.Hour
+
 type renewalNotice struct {
 	SubscriptionID, QuoteID string
 	CycleDueAt              time.Time
@@ -88,6 +90,22 @@ func (a *Application) runRenewal(ctx context.Context, p workerPayload) error {
 			now := time.Now().UTC()
 			if e = tx.Model(&renewalNotice{}).Where("subscription_id=? AND quote_id=? AND cycle_due_at=?", s.ID, quote.ID, s.NextDueAt).Update("accepted_at", now).Error; e != nil {
 				return e
+			}
+		}
+		now := time.Now().UTC()
+		if s.Status == "active" && now.Before(s.NextDueAt) && !s.NextDueAt.After(now.Add(renewalNoticeWindow)) {
+			if e = a.Organization.RequireCustomerAction(ctx, tx, s.CustomerID, s.OperatorID, string(organization.Renewal)); e != nil {
+				if businessUnavailable(e) {
+					return nil
+				}
+				return e
+			}
+			needsFunds, e := a.Commerce.UpcomingRenewalNeedsFunds(ctx, tx, s, quote)
+			if e != nil {
+				return e
+			}
+			if needsFunds {
+				return a.Operations.NotifyAdvanceRenewalShortfall(ctx, tx, s)
 			}
 		}
 		return nil

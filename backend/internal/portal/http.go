@@ -95,7 +95,14 @@ func handleError(c *gin.Context, err error) {
 		return
 	}
 	status, code, msg, retry := 500, "internal_error", "处理失败，请沿用本次操作编号重试", true
+	var resendTooSoon *verificationResendTooSoon
 	switch {
+	case errors.Is(err, errInvalidVerificationCode):
+		status, code, msg, retry = 400, "invalid_verification_code", "验证码无效或已过期。", false
+	case errors.As(err, &resendTooSoon):
+		status, code, msg, retry = 429, "verification_resend_not_ready", "验证码仍有效，请在到期后重发。", false
+	case errors.Is(err, errVerificationRate):
+		status, code, msg, retry = 429, "auth_rate", "请求过于频繁，请稍后重试", false
 	case errors.Is(err, subscriptionauth.ErrOAuthNotConfigured):
 		status, code, msg, retry = 409, "subscription_oauth_not_configured", "此供应商的订阅连接尚未配置。", false
 	case errors.Is(err, subscriptionauth.ErrCredential):
@@ -130,6 +137,14 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 409, "mail_unavailable", "邮件服务尚未就绪，请由当前品牌负责人检查配置；使用默认服务时请等待平台配置。", false
 	case errors.Is(err, ledger.ErrMonetaryLocked):
 		status, code, msg, retry = 409, "monetary_locked", "清算币种和 ATG 基础比例已正式生效，永久锁定；暂停营业也不能修改。", false
+	case errors.Is(err, ledger.ErrMonetaryCurrency):
+		status, code, msg, retry = 400, "invalid_monetary_currency", "请填写有效的三位 ISO 结算币种代码。", false
+	case errors.Is(err, ledger.ErrMonetaryRatio):
+		status, code, msg, retry = 400, "invalid_monetary_ratio", "ATG 比例须为正数，整数最多 20 位，小数最多 18 位。", false
+	case errors.Is(err, ledger.ErrMonetaryEffectiveTimeRequired):
+		status, code, msg, retry = 400, "monetary_effective_time_required", "请选择生效时间。", false
+	case errors.Is(err, ledger.ErrMonetaryEffectiveTimeElapsed):
+		status, code, msg, retry = 400, "monetary_effective_time_elapsed", "生效时间过近，请选择稍后的时间。", false
 	case errors.Is(err, ledger.ErrMonetaryNotReady):
 		status, code, msg, retry = 409, "monetary_not_ready", "全系统清算币种和 ATG 基础比例尚未正式生效，请由平台负责人完成营业前设置。", false
 	case errors.Is(err, branding.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, organization.ErrNotFound), errors.Is(err, commerce.ErrNotFound):
@@ -338,8 +353,10 @@ func (a *Application) Router() *gin.Engine {
 	v.POST("/auth/google/finish", a.originGuard, a.googleFinish)
 	v.GET("/subscription-oauth/:kind/callback", a.loadIdentity(false), a.subscriptionOAuthCallback)
 	v.POST("/auth/registrations", a.originGuard, a.monetaryTransactionGuard, a.register)
+	v.POST("/auth/registrations/resend", a.originGuard, a.monetaryTransactionGuard, a.resendRegistration)
 	v.POST("/auth/verify", a.originGuard, a.monetaryTransactionGuard, a.verify)
 	v.POST("/auth/password-resets", a.originGuard, a.passwordReset)
+	v.POST("/auth/password-resets/resend", a.originGuard, a.resendPasswordReset)
 	v.POST("/auth/password-resets/complete", a.originGuard, a.passwordResetComplete)
 	v.POST("/auth/staff-password", a.loadIdentity(true), a.requireCSRF, a.changeStaffPassword)
 	v.POST("/auth/language", a.loadIdentity(true), a.requireCSRF, a.mailLanguage)

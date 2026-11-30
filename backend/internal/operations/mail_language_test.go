@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -66,19 +65,22 @@ func TestNotificationMailLanguagePreservesConsentScopeAndAuthoredContent(t *test
 		if err != nil || !pref.Marketing || pref.UsageEmail || pref.Language != locale {
 			t.Fatal("language changed consent", pref, err)
 		}
-		source := Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "commerce:" + locale, Category: "mandatory", Severity: "info", Title: "邮件服务测试", Body: "这是一封测试邮件。收到此邮件，说明当前品牌的邮件服务已能向你的邮箱发送邮件。"}
-		notice, err := s.Emit(ctx, nil, source)
-		if err != nil {
+		subscription := upcomingFundingFixture(operator, customer)
+		if err := s.NotifyAdvanceRenewalShortfall(ctx, nil, subscription); err != nil {
 			t.Fatal(err)
 		}
-		if notice.Title != source.Title || notice.Body != source.Body {
-			t.Fatal("stored notification source changed", notice)
+		var notice Notification
+		if err := s.DB.First(&notice, "reference=?", "subscription:"+subscription.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		if notice.Title != "续费资金不足提醒" {
+			t.Fatal("stored notification source changed", notice.Title)
 		}
 		if deliveries, err := s.RunNotifications(ctx, 1); err != nil || len(deliveries) != 1 || deliveries[0].State != "accepted" {
 			t.Fatal(deliveries, err)
 		}
 		got := box.messages[len(box.messages)-1]
-		if got.Subject != httpx.LocalizedText(locale, source.Title) || got.Text != httpx.LocalizedText(locale, source.Body) {
+		if got.Subject != httpx.LocalizedText(locale, notice.Title) || got.Text != httpx.LocalizedText(locale, notice.Body) {
 			t.Fatal(locale, got)
 		}
 	}
@@ -91,13 +93,14 @@ func TestNotificationMailLanguagePreservesConsentScopeAndAuthoredContent(t *test
 		t.Fatal(pref, err)
 	}
 	authored := "付款已完成。This is operator-authored text."
-	if _, err = s.Emit(ctx, nil, Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "notice:authored", Category: "mandatory", Severity: "info", Title: "付款已完成", Body: authored}); err != nil {
+	notice, err := s.Emit(ctx, nil, Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "notice:authored", Category: "mandatory", Severity: "info", Title: "付款已完成", Body: authored})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.RunNotifications(ctx, 1); err != nil {
-		t.Fatal(err)
+	if notice.Title != "付款已完成" || notice.Body != authored {
+		t.Fatal("authored content translated", notice)
 	}
-	if got := box.messages[len(box.messages)-1]; got.Subject != "付款已完成" || !strings.Contains(got.Text, authored) {
-		t.Fatal("authored content translated", got)
+	if deliveries, err := s.RunNotifications(ctx, 1); err != nil || len(deliveries) != 0 {
+		t.Fatal("authored notice sent by email", deliveries, err)
 	}
 }

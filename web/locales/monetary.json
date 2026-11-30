@@ -2039,13 +2039,37 @@
     "ms": "Sila semak maklumat yang dimasukkan.",
     "th": "โปรดตรวจสอบข้อมูลที่กรอก"
   },
-  "请填写有效的三位 ISO 币种和未来生效时间。": {
-    "en": "Enter a valid three-letter ISO currency and a future effective time.",
-    "ja": "有効な3文字のISO通貨コードと将来の有効化時刻を入力してください。",
-    "ru": "Укажите действующий трёхбуквенный код валюты ISO и будущее время вступления в силу.",
-    "hi": "मान्य तीन-अक्षर वाला ISO मुद्रा कोड और भविष्य का प्रभावी समय दर्ज करें।",
-    "ms": "Masukkan kod mata wang ISO tiga huruf yang sah dan masa kuat kuasa pada masa hadapan.",
-    "th": "กรอกรหัสสกุลเงิน ISO สามตัวอักษรที่ถูกต้องและเวลาที่จะเริ่มมีผลในอนาคต"
+  "请填写有效的三位 ISO 结算币种代码。": {
+    "en": "Enter a valid three-letter ISO settlement currency code.",
+    "ja": "有効な3文字のISO決済通貨コードを入力してください。",
+    "ru": "Введите действительный трёхбуквенный код ISO для валюты расчётов.",
+    "hi": "निपटान मुद्रा का मान्य तीन-अक्षर वाला ISO कोड दर्ज करें।",
+    "ms": "Masukkan kod ISO tiga huruf yang sah untuk mata wang penyelesaian.",
+    "th": "กรอกรหัส ISO สามตัวอักษรที่ถูกต้องของสกุลเงินที่ใช้ชำระบัญชี"
+  },
+  "请选择生效时间。": {
+    "en": "Choose when the settings take effect.",
+    "ja": "適用日時を選択してください。",
+    "ru": "Выберите время вступления настроек в силу.",
+    "hi": "सेटिंग लागू होने का समय चुनें।",
+    "ms": "Pilih masa tetapan mula berkuat kuasa.",
+    "th": "เลือกเวลาที่การตั้งค่าจะเริ่มมีผล"
+  },
+  "请填写有效的生效时间。": {
+    "en": "Enter a valid date and time for the settings to take effect.",
+    "ja": "有効な適用日時を入力してください。",
+    "ru": "Укажите допустимую дату и время вступления настроек в силу.",
+    "hi": "सेटिंग लागू होने की मान्य तारीख और समय दर्ज करें।",
+    "ms": "Masukkan tarikh dan masa yang sah untuk tetapan berkuat kuasa.",
+    "th": "กรอกวันที่และเวลาที่ถูกต้องเพื่อให้การตั้งค่าเริ่มมีผล"
+  },
+  "生效时间过近，请选择稍后的时间。": {
+    "en": "The effective time is too close. Choose a later time.",
+    "ja": "適用時刻が近すぎます。もう少し先の時刻を選択してください。",
+    "ru": "Время вступления в силу слишком близко. Выберите более позднее время.",
+    "hi": "लागू होने का समय बहुत नज़दीक है। थोड़ा बाद का समय चुनें।",
+    "ms": "Masa kuat kuasa terlalu hampir. Pilih masa yang lebih lewat.",
+    "th": "เวลาเริ่มมีผลใกล้เกินไป โปรดเลือกเวลาที่ช้ากว่านี้"
   },
   "ATG 比例须为正数，整数最多 20 位，小数最多 18 位。": {
     "en": "The ATG ratio must be positive, with up to 20 integer digits and 18 decimal places.",

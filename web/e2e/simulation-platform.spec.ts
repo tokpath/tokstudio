@@ -332,16 +332,20 @@ test("owner invites an employee, saves fine permissions, configures risk and sen
     expect((await page.request.get(`${base}/alerts`)).status()).toBe(404);
 
     await page.goto(`/manage/${p.operator_id}/notifications`);
-    dialog = await panel(page, "发送业务通知");
+    dialog = await panel(page, "发送站内通知");
     const title = `仿真业务通知-${randomUUID()}`;
+    const noticeBody = "平台模型和品牌配置实际仿真完成，本通知关联真实业务记录。";
     const recipient = dialog.locator('[data-command-field="recipient_id"]');
     await chooseControl(recipient.getByRole("combobox"), p.customer.id);
     await dialog.getByRole("combobox", { name: "通知类别", exact: false }).selectOption("mandatory");
-    await control(dialog, "标题", false).fill(title); await control(dialog, "通知正文", false).fill("平台模型和品牌配置实际仿真完成，本通知关联真实业务记录。");
-    await submit(page, dialog, "发送业务通知", `${base}/notifications`); await close(dialog);
+    await control(dialog, "标题", false).fill(title); await control(dialog, "通知正文", false).fill(noticeBody);
+    await submit(page, dialog, "发送站内通知", `${base}/notifications`); await close(dialog);
     await login(customer, p.customer, "customer"); await customer.goto("/workspace/notifications");
     await expect(customer.getByText(title, { exact: true })).toBeVisible();
     const notification = customer.locator("section.rounded-card").filter({ has: customer.getByRole("heading", { name: title, exact: true }) });
+    await expect(notification.getByText(noticeBody, { exact: true })).toBeVisible();
+    await expect(notification.getByText("站内", { exact: true })).toBeVisible();
+    await expect(notification.getByText(/^邮件/)).toHaveCount(0);
     const readPending = customer.waitForResponse(response => response.url().includes("/api/v1/me/notifications/") && response.url().endsWith("/read") && response.request().method() === "POST");
     await notification.getByRole("button", { name: "标为已读", exact: true }).click();
     expect((await readPending).status()).toBe(200);

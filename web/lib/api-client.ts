@@ -3,7 +3,7 @@ import { APIErrorSchema } from "./contracts";
 import { getClientLocale } from "./i18n";
 
 export class APIError extends Error {
-  constructor(public code: string, message: string, public requestId: string, public retryable: boolean, public nextAction?: string, public status?: number) { super(message); this.name = "APIError"; }
+  constructor(public code: string, message: string, public requestId: string, public retryable: boolean, public nextAction?: string, public status?: number, public retryAfterAt?: number) { super(message); this.name = "APIError"; }
 }
 
 let csrfToken: string | undefined;
@@ -32,7 +32,13 @@ async function readResponse<Output>(response: Response, schema: z.ZodType<Output
   catch { throw new APIError("invalid_response", "服务返回了无法识别的结果，请稍后查询操作状态。", response.headers.get("X-Request-ID") || "", true, undefined, response.status); }
   if (!response.ok) {
     const parsed = APIErrorSchema.safeParse(body);
-    if (parsed.success) { const e = parsed.data.error; throw new APIError(e.code, e.message, e.request_id, e.retryable, e.next_action, response.status); }
+    if (parsed.success) {
+      const e = parsed.data.error;
+      const retryAfter = response.headers.get("Retry-After");
+      const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : NaN;
+      const retryAfterAt = Number.isSafeInteger(seconds) ? Date.now() + seconds * 1000 : undefined;
+      throw new APIError(e.code, e.message, e.request_id, e.retryable, e.next_action, response.status, retryAfterAt);
+    }
     throw new APIError("service_error", response.status === 401 ? "请先登录。" : "服务暂时无法完成操作，请稍后重试。", response.headers.get("X-Request-ID") || "", response.status >= 500, undefined, response.status);
   }
   const result = schema.safeParse(body);

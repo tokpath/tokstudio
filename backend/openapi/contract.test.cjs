@@ -44,6 +44,28 @@ test('user and channel invite responses share the six-character uppercase format
  for(const name of ['Referral','ChannelInvitation']) assert.equal(resolve(schemas[name].properties.invite_code).pattern,'^[0-9A-Z]{6}$');
 });
 
+test('registration and password recovery expose code expiry and explicit resend operations', () => {
+  const { paths, components: { schemas } } = document;
+  const code = schemas.EmailVerificationCode;
+  assert.equal(code.pattern, '^[0-9A-Z]{8}$');
+  assert.equal(code.writeOnly, true);
+  for (const [path, id] of [['registrations', 'registration_id'], ['password-resets', 'id']]) {
+    const initial = paths['/v1/auth/' + path].post;
+    const resend = paths['/v1/auth/' + path + '/resend'].post;
+    assert.deepEqual(resend.requestBody.content['application/json'].schema.required, [id]);
+    for (const operation of [initial, resend]) {
+      const delivery = resolve(operation.responses['200'].content['application/json'].schema);
+      for (const key of [id, 'expires_at', 'server_time', 'message']) assert.ok(delivery.required.includes(key));
+    }
+    assert.equal(resend.responses['429'].headers['Retry-After'].schema.type, 'integer');
+  }
+  for (const path of ['verify', 'password-resets/complete']) {
+    const alternatives = paths['/v1/auth/' + path].post.requestBody.content['application/json'].schema.oneOf;
+    assert.equal(alternatives.find(option => option.properties.code).properties.code.$ref, '#/components/schemas/EmailVerificationCode');
+    assert.equal(alternatives.find(option => option.properties.token).properties.token.writeOnly, true);
+  }
+});
+
 test('channel invitations require exact channel customer access and expose a typed brand link',()=>{
  const invitation=document.paths['/v1/operators/{operatorId}/customer-invitation'].get;
  assert.equal(invitation['x-required-permission'],'customers.read');

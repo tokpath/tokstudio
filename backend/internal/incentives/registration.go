@@ -2,6 +2,7 @@ package incentives
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 
@@ -227,28 +228,13 @@ func (s *Service) ReleaseExpiredRegistrationPromises(ctx context.Context, tx *go
 			return err
 		}
 		for _, p := range rows {
-			if err = s.LockBusiness(ctx, tx, p.OperatorID); err != nil {
+			released, err := s.releaseExpiredRegistrationPromise(ctx, tx, p.OperatorID, p.IntentID)
+			if err != nil {
 				return err
 			}
-			var current promiseRow
-			if err = tx.First(&current, "intent_id=?", p.IntentID).Error; err != nil {
-				return err
+			if released {
+				count++
 			}
-			if current.Status != "reserved" {
-				continue
-			}
-			if p.CoverageReference != "" {
-				if s.rewardCoverage == nil {
-					return ErrNotReady
-				}
-				if err = s.rewardCoverage.ReleaseRegistration(ctx, tx, RegistrationPromise(p)); err != nil {
-					return err
-				}
-			}
-			if err = tx.Model(&promiseRow{}).Where("intent_id=?", p.IntentID).Update("status", "released").Error; err != nil {
-				return err
-			}
-			count++
 		}
 		return nil
 	})
@@ -256,4 +242,53 @@ func (s *Service) ReleaseExpiredRegistrationPromises(ctx context.Context, tx *go
 		count = 0
 	}
 	return
+}
+
+// ReplaceExpiredRegistrationPromise releases an old reservation before funding
+// the next intent, including when the scheduled release has yet to run.
+func (s *Service) ReplaceExpiredRegistrationPromise(ctx context.Context, tx *gorm.DB, previousID string, next organization.RegistrationIntent) error {
+	return s.within(ctx, tx, func(tx *gorm.DB) error {
+		var previous promiseRow
+		q := tx.Where("intent_id=? AND status='reserved'", previousID).Limit(1).Find(&previous)
+		if q.Error != nil {
+			return q.Error
+		}
+		if q.RowsAffected != 0 {
+			if previous.OperatorID != next.OperatorID {
+				operators := []string{previous.OperatorID, next.OperatorID}
+				sort.Strings(operators)
+				for _, id := range operators {
+					if err := s.LockBusiness(ctx, tx, id); err != nil {
+						return err
+					}
+				}
+			}
+			if _, err := s.releaseExpiredRegistrationPromise(ctx, tx, previous.OperatorID, previousID); err != nil {
+				return err
+			}
+		}
+		_, err := s.PrepareRegistrationPromise(ctx, tx, next)
+		return err
+	})
+}
+
+func (s *Service) releaseExpiredRegistrationPromise(ctx context.Context, tx *gorm.DB, operatorID, intentID string) (bool, error) {
+	if err := s.LockBusiness(ctx, tx, operatorID); err != nil {
+		return false, err
+	}
+	var p promiseRow
+	q := tx.Where("intent_id=? AND operator_id=? AND status='reserved' AND expires_at<=clock_timestamp()", intentID, operatorID).Limit(1).Find(&p)
+	if q.Error != nil || q.RowsAffected == 0 {
+		return false, q.Error
+	}
+	if p.CoverageReference != "" {
+		if s.rewardCoverage == nil {
+			return false, ErrNotReady
+		}
+		if err := s.rewardCoverage.ReleaseRegistration(ctx, tx, RegistrationPromise(p)); err != nil {
+			return false, err
+		}
+	}
+	err := tx.Model(&p).Where("intent_id=?", intentID).Update("status", "released").Error
+	return err == nil, err
 }

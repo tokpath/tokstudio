@@ -44,7 +44,28 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
  for(const o of ops){
   const expected=o.resource==='domains' && ['enable','disable'].includes(o.name) ? 'domains.manage' : (o.resource==='procurement' && ['fund','offline_purchase'].includes(o.name) || o.resource==='refunds' && o.name==='execute_api' || o.resource==='orders' && o.name==='fulfill_supply') ? 'payments.manage' : o.resource==='requests' && o.name==='correct_charge' ? 'refunds.manage' : mutationPermissions.get(o.resource)||permissions.get(o.resource);
   if(!expected||o.permission!==expected)throw new Error('Stale permission metadata for '+o.resource+'/'+o.name+': expected '+expected);
-  let body=obj({},[]);if(!['procurement','payment-methods'].includes(o.resource)&&o.fields.some(f=>f.kind==='json')){body=ref(o.resource==='catalog'?'CatalogWrite':o.resource==='routes'?'RouteConfiguration':o.resource==='providers'?'SupplierModelWrite':'PricingWrite')}else{for(const f of o.fields){const value=leaf(f,o.resource);if(f.visible_when){value['x-visible-when']=f.visible_when;value['x-required-when-visible']=!!f.required}insert(body,f.name.split('.'),value,!!f.required&&!f.visible_when);if(f.required&&f.visible_when&&o.fields.some(candidate=>candidate.name===f.visible_when.field)){const match={},required={};insert(match,f.visible_when.field.split('.'),{enum:f.visible_when.values},true);insert(required,f.name.split('.'),{},true);body.allOf??=[];body.allOf.push({if:f.visible_when.not?{not:conditionShape(match)}:conditionShape(match),then:conditionShape(required)})}}if(o.include_version)insert(body,['version'],integer,true)}
+  const inputs=o.fields.filter(field=>field.kind!=='read_only');
+  let body=obj({},[]);
+  if(!['procurement','payment-methods'].includes(o.resource)&&inputs.some(f=>f.kind==='json')){
+   body=ref(o.resource==='catalog'?'CatalogWrite':o.resource==='routes'?'RouteConfiguration':o.resource==='providers'?'SupplierModelWrite':'PricingWrite');
+  }else{
+   for(const f of inputs){
+    const value=leaf(f,o.resource);
+    if(f.visible_when){
+     value['x-visible-when']=f.visible_when;
+     value['x-required-when-visible']=!!f.required;
+    }
+    insert(body,f.name.split('.'),value,!!f.required&&!f.visible_when);
+    if(f.required&&f.visible_when&&inputs.some(candidate=>candidate.name===f.visible_when.field)){
+     const match={},required={};
+     insert(match,f.visible_when.field.split('.'),{enum:f.visible_when.values},true);
+     insert(required,f.name.split('.'),{},true);
+     body.allOf??=[];
+     body.allOf.push({if:f.visible_when.not?{not:conditionShape(match)}:conditionShape(match),then:conditionShape(required)});
+    }
+   }
+   if(o.include_version)insert(body,['version'],integer,true);
+  }
   if(o.resource==='payments'&&o.name==='receipt'){body.properties.gross_money={...decimal,deprecated:true,description:'Accepted alias for settlement_amount. If both are supplied they must agree.'};body.required=body.required.filter(key=>key!=='settlement_amount');body.anyOf=[{required:['settlement_amount']},{required:['gross_money']}];}
   if(o.resource==='marketing'&&o.name==='grant_kol')body.properties.evidence.pattern='\\S';
   if(o.resource==='invoices'&&['register','reject','void'].includes(o.name)){body.properties.state={type:'string',const:{register:'issued',reject:'rejected',void:'voided'}[o.name]};}

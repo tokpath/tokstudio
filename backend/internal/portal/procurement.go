@@ -258,6 +258,7 @@ func (a *Application) procurementResource(c *gin.Context, op organization.Operat
 			v["record_kind"] = "authorization"
 			if q, err := a.Cooperation.GetPurchaseQuote(ctx, nil, actor, op.ID, auth.QuoteID); err == nil {
 				v["name"] = q.Name
+				v["gift_tiers"] = q.GiftTiers
 				v["exit_policy_summary"] = cooperation.ProcurementExitTermsSummary(q.ExitTerms)
 			}
 			a.procurementPartyNames(ctx, v, auth.SupplierID, auth.BuyerID)

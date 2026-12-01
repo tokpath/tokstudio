@@ -99,9 +99,12 @@ func TestPostgresProcurementFiltersEntireScopeBeforePaging(t *testing.T) {
 }
 
 func TestPostgresProcurementOfflineReceiptCreatesAndDeliversOneOrder(t *testing.T) {
-	f := setupPortal(t)
+	f := setupPortalMonetary(t, false)
 	ctx := context.Background()
 	parent, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
+	if err := f.a.DB.Exec("UPDATE ledger_monetary_settings SET atg_per_unit=2.5,effective_at=clock_timestamp()-interval '1 minute'").Error; err != nil {
+		t.Fatal(err)
+	}
 	child, e := f.a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: owner, ParentOperatorID: parent, Kind: organization.Channel, Name: "offline buyer"})
 	if e != nil {
 		t.Fatal(e)
@@ -137,7 +140,7 @@ func TestPostgresProcurementOfflineReceiptCreatesAndDeliversOneOrder(t *testing.
 		t.Fatal("one payment created multiple orders", out, again)
 	}
 	position, e := f.a.Cooperation.Position(ctx, nil, child.Operator.ID)
-	if e != nil || position.Quantity.String() != "2010" || position.Cost.String() != "2000" {
+	if e != nil || position.Quantity.String() != "5025" || position.Cost.String() != "2000" {
 		t.Fatal(position, e)
 	}
 	status, page, _ := f.call(t, "GET", "/v1/operators/"+parent+"/procurement?view=supplier&section=quotes", nil, "")

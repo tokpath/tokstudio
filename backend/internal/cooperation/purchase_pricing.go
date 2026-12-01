@@ -1,8 +1,9 @@
 package cooperation
 
 import (
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"math/big"
+
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 )
 
 // GiftPercent uses percentage points: "1" means 1%. Each band applies only
@@ -40,10 +41,10 @@ func CalculatePurchase(tiers []PurchaseGiftTier, amount ledger.Decimal, base led
 	if err := ValidatePurchaseTiers(tiers); err != nil {
 		return out, err
 	}
-	if !amount.Valid() || amount.Sign() <= 0 || !base.AtgPerUnit.Valid() || base.AtgPerUnit.Sign() <= 0 {
-		return out, ledger.ErrAmount
+	paid, rest, err := base.PurchasedATG(amount)
+	if err != nil {
+		return out, err
 	}
-	paid, rest := ledger.Quantize(new(big.Rat).Mul(amount.Rat(), base.AtgPerUnit.Rat()))
 	out.PaidATG, out.PaidRemainder = paid, rest.RatString()
 	gift := new(big.Rat)
 	for i, t := range tiers {
@@ -60,7 +61,7 @@ func CalculatePurchase(tiers []PurchaseGiftTier, amount ledger.Decimal, base led
 	gift.Mul(gift, base.AtgPerUnit.Rat())
 	out.GiftATG, rest = ledger.Quantize(gift)
 	out.GiftRemainder = rest.RatString()
-	if out.PaidATG.Sign() <= 0 || !out.PaidATG.Valid() || !out.GiftATG.Valid() || !out.PaidATG.Add(out.GiftATG).Valid() {
+	if !out.GiftATG.Valid() || !out.PaidATG.Add(out.GiftATG).Valid() {
 		return out, ledger.ErrAmount
 	}
 	return out, nil

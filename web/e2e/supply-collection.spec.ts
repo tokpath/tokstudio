@@ -16,7 +16,7 @@ test("supplier records a cash payment without bank accounts, evidence or an exte
   await expect(page.getByRole("link", { name: "采购与供货", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "按金额采购", exact: true }).click();
   const purchase = page.getByRole("dialog").last();
-  await purchase.getByLabel("本次采购结算币种", { exact: true }).fill("1000");
+  await purchase.locator('[data-command-field="amount_money"]').getByRole("textbox").fill("1000");
   await purchase.getByRole("checkbox").check();
   const created = page.waitForResponse(response => response.url().endsWith("/purchase") && response.request().method() === "POST");
   await purchase.getByRole("button", { name: "按金额采购", exact: true }).click();

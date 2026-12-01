@@ -90,7 +90,7 @@
   {
     "resource": "plans",
     "confirmation": "",
-    "description": "填写售价、购买与赠送额度和有效期，分别控制新购与续费。保存即发布，已有订单仍按成交时条款履约。",
+    "description": "填写售价、赠送额度和有效期。购买额度按售价和全系统 ATG 基础比例自动计算。保存即发布，已有订单按成交时条款履约。",
     "fields": [
       {
         "name": "package_id",
@@ -105,15 +105,16 @@
       },
       {
         "name": "price_money",
-        "label": "售价 清算币种",
+        "label": "售价 结算币种",
         "kind": "decimal",
         "required": true
       },
       {
         "name": "paid_atg",
         "label": "购买额度 ATG",
-        "kind": "decimal",
-        "required": true
+        "kind": "read_only",
+        "derived_from": "price_money",
+        "help": "按售价乘以全系统 ATG 基础比例自动计算。"
       },
       {
         "name": "gift_atg",

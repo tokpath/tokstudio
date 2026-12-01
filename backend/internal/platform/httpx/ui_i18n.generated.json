@@ -14957,6 +14957,15 @@
     "Masukkan harga, kredit dibeli dan bonus serta tempoh sah. Urus pembelian baharu dan pembaharuan secara berasingan. Menyimpan menerbitkan pakej; pesanan sedia ada mengekalkan terma yang dipersetujui.",
     "ป้อนราคา เครดิตที่ซื้อและเครดิตแถม และระยะเวลาใช้งาน จัดการการซื้อใหม่และการต่ออายุแยกกัน การบันทึกจะเผยแพร่แพ็กเกจ คำสั่งซื้อเดิมคงเงื่อนไขที่ตกลงไว้"
   ],
+  "填写售价、赠送额度和有效期。购买额度按售价和全系统 ATG 基础比例自动计算。保存即发布，已有订单按成交时条款履约。": [
+    "填写售价、赠送额度和有效期。购买额度按售价和全系统 ATG 基础比例自动计算。保存即发布，已有订单按成交时条款履约。",
+    "Enter the price, gift credits, and validity period. Purchased credits are calculated from the price and the system-wide base ATG rate. Saving publishes the package. Existing orders follow the terms accepted at purchase.",
+    "販売価格、ボーナスクレジット、有効期間を入力してください。購入クレジットは販売価格とシステム共通のATG基本比率から自動計算します。保存すると公開されます。既存の注文には購入時の条件が適用されます。",
+    "Укажите цену, подарочные кредиты и срок действия. Купленные кредиты рассчитываются автоматически по цене и единому базовому коэффициенту ATG. При сохранении пакет публикуется. Действующие заказы исполняются по условиям, принятым при покупке.",
+    "कीमत, उपहार क्रेडिट और वैधता अवधि दर्ज करें। खरीदे गए क्रेडिट की गणना कीमत और पूरे सिस्टम की आधार ATG दर से अपने आप होती है। सहेजने पर पैकेज प्रकाशित हो जाता है। मौजूदा ऑर्डर पर खरीद के समय स्वीकार की गई शर्तें लागू होती हैं।",
+    "Masukkan harga, kredit hadiah dan tempoh sah. Kredit dibeli dikira secara automatik berdasarkan harga dan kadar asas ATG seluruh sistem. Menyimpan akan menerbitkan pakej. Pesanan sedia ada mengikut terma yang dipersetujui semasa pembelian.",
+    "กรอกราคาขาย เครดิตของขวัญ และระยะเวลาที่ใช้ได้ เครดิตที่ซื้อคำนวณอัตโนมัติจากราคาขายและอัตราพื้นฐาน ATG ของทั้งระบบ แพ็กเกจจะเผยแพร่เมื่อบันทึก คำสั่งซื้อเดิมใช้เงื่อนไขที่ตกลงกันขณะซื้อ"
+  ],
   "填写实际付出的原币金额。账上仍按申请时已经固定的实付净额入账。": [
     "填写实际付出的原币金额。账上仍按申请时已经固定的实付净额入账。",
     "Enter the amount actually sent in the original currency. The books still use the net fixed when the application was submitted.",
@@ -16001,6 +16010,15 @@
     "Nama pakej",
     "ชื่อแพ็กเกจ"
   ],
+  "套餐售价必须大于 0。": [
+    "套餐售价必须大于 0。",
+    "The package price must be greater than zero.",
+    "パッケージ販売価格は0より大きくしてください。",
+    "Цена пакета должна быть больше нуля.",
+    "पैकेज की कीमत शून्य से ज़्यादा होनी चाहिए।",
+    "Harga pakej mestilah lebih besar daripada sifar.",
+    "ราคาขายแพ็กเกจต้องมากกว่าศูนย์"
+  ],
   "套餐基础总额度": [
     "套餐基础总额度",
     "Base plan credits",
@@ -16153,6 +16171,15 @@
     "पैकेज खरीद ऑर्डर",
     "Pesanan pembelian pakej",
     "คำสั่งซื้อแพ็กเกจ"
+  ],
+  "套餐购买额度需要按当前基础比例重新发布，请联系经营方。": [
+    "套餐购买额度需要按当前基础比例重新发布，请联系经营方。",
+    "The operator needs to republish this package using the current base rate. Contact the operator for help.",
+    "事業者が現在の基本比率でこのパッケージを再公開する必要があります。事業者にお問い合わせください。",
+    "Оператору нужно заново опубликовать пакет с действующим базовым коэффициентом. Обратитесь к оператору.",
+    "संचालक को मौजूदा आधार दर के अनुसार यह पैकेज फिर से प्रकाशित करना होगा। सहायता के लिए संचालक से संपर्क करें।",
+    "Pengendali perlu menerbitkan semula pakej ini menggunakan kadar asas semasa. Hubungi pengendali untuk mendapatkan bantuan.",
+    "ผู้ดำเนินการต้องเผยแพร่แพ็กเกจนี้อีกครั้งโดยใช้อัตราพื้นฐานปัจจุบัน โปรดติดต่อผู้ดำเนินการ"
   ],
   "套餐赠送": [
     "套餐赠送",
@@ -24397,6 +24424,24 @@
     "नाम या ID से खोजें",
     "Cari mengikut nama atau ID",
     "ค้นหาตามชื่อหรือ ID"
+  ],
+  "按售价乘以全系统 ATG 基础比例自动计算。": [
+    "按售价乘以全系统 ATG 基础比例自动计算。",
+    "Calculated automatically by multiplying the package price by the system-wide base ATG rate.",
+    "販売価格にシステム共通のATG基本比率を掛けて自動計算します。",
+    "Автоматически рассчитывается умножением цены пакета на единый базовый коэффициент ATG.",
+    "पैकेज की कीमत को पूरे सिस्टम की आधार ATG दर से गुणा करके अपने आप गणना होती है।",
+    "Dikira secara automatik dengan mendarab harga pakej dengan kadar asas ATG seluruh sistem.",
+    "คำนวณอัตโนมัติจากราคาขายแพ็กเกจคูณอัตราพื้นฐาน ATG ของทั้งระบบ"
+  ],
+  "按售价自动计算，每 1 {currency} 购买 {ratio} ATG。": [
+    "按售价自动计算，每 1 {currency} 购买 {ratio} ATG。",
+    "Calculated from the package price at {ratio} ATG per 1 {currency}.",
+    "販売価格から自動計算します。1 {currency} あたり {ratio} ATGです。",
+    "Рассчитывается по цене пакета из расчёта {ratio} ATG за 1 {currency}.",
+    "पैकेज की कीमत से, हर 1 {currency} पर {ratio} ATG की दर से गणना होती है।",
+    "Dikira daripada harga pakej pada kadar {ratio} ATG bagi setiap 1 {currency}.",
+    "คำนวณจากราคาขายแพ็กเกจในอัตรา {ratio} ATG ต่อ 1 {currency}"
   ],
   "按固定金额收取手续费": [
     "按固定金额收取手续费",
@@ -34721,14 +34766,14 @@
     "Senarai ini dikemas kini secara automatik selepas pengaktifan",
     "รายการนี้อัปเดตอัตโนมัติหลังมีผล"
   ],
-  "生效后币种和基础比例永久锁定，暂停营业也无法修改。该比例只用于购买 ATG 换算和采购阶梯赠送；套餐等明确配置的 ATG 数量不会自动改变。外币支付按单报价，账务继续按实际原币记录。": [
-    "生效后币种和基础比例永久锁定，暂停营业也无法修改。该比例只用于购买 ATG 换算和采购阶梯赠送；套餐等明确配置的 ATG 数量不会自动改变。外币支付按单报价，账务继续按实际原币记录。",
-    "The currency and base ratio lock permanently when they take effect, even if business is suspended. The ratio applies to ATG purchases and tiered procurement bonuses. Explicit ATG amounts, such as those in packages, stay fixed. Foreign-currency payments are quoted per order, and accounting records use the actual original currency.",
-    "適用後、通貨と基本比率は永久に固定され、営業を停止しても変更できません。この比率はATG購入時の換算と調達の段階別ボーナスに使います。パッケージなどで明示したATG数量は固定です。外貨決済は注文ごとに見積もり、会計は実際の原通貨で記録します。",
-    "Валюта и базовый коэффициент фиксируются навсегда с момента вступления в силу, даже при приостановке работы. Коэффициент применяется к покупке ATG и ступенчатым бонусам закупки. Явно заданные объёмы ATG, например в пакетах, остаются фиксированными. Валютная котировка рассчитывается для отдельного платежа, а учёт ведётся в фактической исходной валюте.",
-    "प्रभावी होने पर मुद्रा और आधार अनुपात स्थायी रूप से लॉक हो जाते हैं, कारोबार रुकने पर भी। अनुपात ATG खरीद और खरीद के स्तर-आधारित बोनस पर लागू होता है। पैकेज जैसी स्पष्ट रूप से तय ATG मात्राएँ स्थिर रहती हैं। विदेशी मुद्रा का भाव हर भुगतान के लिए अलग तय होता है और लेखा वास्तविक मूल मुद्रा में दर्ज होता है।",
-    "Mata wang dan nisbah asas dikunci secara kekal apabila berkuat kuasa, termasuk semasa operasi digantung. Nisbah terpakai pada pembelian ATG dan bonus perolehan bertingkat. Kuantiti ATG yang ditetapkan, seperti dalam pakej, kekal. Bayaran mata wang asing disebut harga bagi setiap pesanan dan direkod dalam mata wang asal sebenar.",
-    "สกุลเงินและอัตราส่วนพื้นฐานจะถูกล็อกถาวรเมื่อมีผล แม้ระงับการดำเนินงาน อัตราส่วนนี้ใช้กับการซื้อ ATG และโบนัสจัดซื้อตามขั้น จำนวน ATG ที่ระบุไว้ในแพ็กเกจจะคงเดิม การชำระเงินต่างสกุลเสนอราคาเป็นรายคำสั่งซื้อและบันทึกบัญชีตามสกุลเงินจริง"
+  "生效后币种和基础比例永久锁定，暂停营业也无法修改。套餐和采购的购买额度按结算币种金额乘以基础比例，采购阶梯赠送也使用这一比例。外币支付按单报价，账务按实际原币记录。": [
+    "生效后币种和基础比例永久锁定，暂停营业也无法修改。套餐和采购的购买额度按结算币种金额乘以基础比例，采购阶梯赠送也使用这一比例。外币支付按单报价，账务按实际原币记录。",
+    "The currency and base rate lock permanently when they take effect, even if business is suspended. For packages and procurement, purchased credits equal the amount in the settlement currency times the base rate. Tiered procurement bonuses use the same rate. Foreign-currency payments are quoted per order and recorded in their original currency.",
+    "適用後、通貨と基本比率は永久に固定され、営業を停止しても変更できません。パッケージと調達の購入クレジットは、決済通貨の金額に基本比率を掛けて算出します。調達の段階別ボーナスにも同じ比率を使います。外貨決済は注文ごとに見積もり、実際の通貨で記帳します。",
+    "Валюта и базовый коэффициент фиксируются навсегда с момента вступления в силу, даже при приостановке работы. Для пакетов и закупок купленные кредиты рассчитываются умножением суммы в валюте расчётов на базовый коэффициент. Ступенчатые бонусы закупки используют тот же коэффициент. Курс для платежей в иностранной валюте рассчитывается по каждому заказу, а учёт ведётся в исходной валюте.",
+    "लागू होने पर मुद्रा और आधार दर स्थायी रूप से लॉक हो जाती हैं, कारोबार रुकने पर भी। पैकेज और खरीद के लिए खरीदे गए क्रेडिट की गणना निपटान मुद्रा की राशि को आधार दर से गुणा करके होती है। खरीद के स्तर-आधारित बोनस में भी यही दर लगती है। विदेशी मुद्रा भुगतान की दर हर ऑर्डर के लिए तय होती है और लेखा मूल मुद्रा में दर्ज होता है।",
+    "Mata wang dan kadar asas dikunci secara kekal apabila berkuat kuasa, termasuk semasa operasi digantung. Kredit dibeli bagi pakej dan perolehan dikira dengan mendarab jumlah dalam mata wang penyelesaian dengan kadar asas. Bonus perolehan bertingkat menggunakan kadar yang sama. Bayaran mata wang asing disebut harga bagi setiap pesanan dan direkod dalam mata wang asal.",
+    "สกุลเงินและอัตราพื้นฐานจะถูกล็อกถาวรเมื่อมีผล แม้ระงับการดำเนินงาน เครดิตที่ซื้อในแพ็กเกจและการจัดซื้อคำนวณจากยอดเงินในสกุลเงินที่ใช้ชำระบัญชีคูณด้วยอัตราพื้นฐาน โบนัสจัดซื้อตามขั้นใช้อัตราเดียวกัน การชำระเงินต่างสกุลเสนอราคาเป็นรายคำสั่งซื้อและบันทึกในสกุลเงินเดิม"
   ],
   "生效待复核": [
     "生效待复核",
@@ -41687,6 +41732,15 @@
     "Masukkan kod ISO tiga huruf yang sah untuk mata wang penyelesaian.",
     "กรอกรหัส ISO สามตัวอักษรที่ถูกต้องของสกุลเงินที่ใช้ชำระบัญชี"
   ],
+  "请填写有效的套餐售价。": [
+    "请填写有效的套餐售价。",
+    "Enter a valid package price.",
+    "有効なパッケージ販売価格を入力してください。",
+    "Введите допустимую цену пакета.",
+    "पैकेज की मान्य कीमत दर्ज करें।",
+    "Masukkan harga pakej yang sah.",
+    "กรอกราคาขายแพ็กเกจที่ถูกต้อง"
+  ],
   "请填写有效的提现兑换比例。": [
     "请填写有效的提现兑换比例。",
     "Enter a valid withdrawal exchange rate.",
@@ -41704,6 +41758,15 @@
     "सेटिंग लागू होने की मान्य तारीख और समय दर्ज करें।",
     "Masukkan tarikh dan masa yang sah untuk tetapan berkuat kuasa.",
     "กรอกวันที่และเวลาที่ถูกต้องเพื่อให้การตั้งค่าเริ่มมีผล"
+  ],
+  "请填写有效的采购金额。": [
+    "请填写有效的采购金额。",
+    "Enter a valid procurement amount.",
+    "有効な調達金額を入力してください。",
+    "Введите допустимую сумму закупки.",
+    "खरीद की मान्य राशि दर्ज करें।",
+    "Masukkan jumlah perolehan yang sah.",
+    "กรอกยอดจัดซื้อที่ถูกต้อง"
   ],
   "请填写有效邮箱": [
     "请填写有效邮箱",
@@ -43478,6 +43541,15 @@
     "Kredit dibeli dalam ATG",
     "เครดิตที่ซื้อเป็น ATG"
   ],
+  "购买额度需按现行比例重新发布。": [
+    "购买额度需按现行比例重新发布。",
+    "Republish this package to apply the current base rate to its purchased credits.",
+    "現在の基本比率を購入クレジットに適用するには、このパッケージを再公開してください。",
+    "Опубликуйте пакет заново, чтобы применить действующий базовый коэффициент к купленным кредитам.",
+    "खरीदे गए क्रेडिट पर मौजूदा आधार दर लागू करने के लिए यह पैकेज फिर से प्रकाशित करें।",
+    "Terbitkan semula pakej ini untuk mengenakan kadar asas semasa pada kredit dibelinya.",
+    "เผยแพร่แพ็กเกจนี้อีกครั้งเพื่อใช้อัตราพื้นฐานปัจจุบันกับเครดิตที่ซื้อ"
+  ],
   "费用与结算核实依据": [
     "费用与结算核实依据",
     "Fee and settlement evidence",
@@ -43856,6 +43928,15 @@
     "Baki bonus",
     "ยอดของแถมคงเหลือ"
   ],
+  "赠送只计算落在本阶区间的金额，填 1 表示 1%，最后一阶没有上限。": [
+    "赠送只计算落在本阶区间的金额，填 1 表示 1%，最后一阶没有上限。",
+    "Each tier's bonus applies to the amount within that tier. Enter 1 for 1%. The last tier has no upper limit.",
+    "各段階のボーナスは、その範囲内の金額に適用されます。1%の場合は1を入力してください。最終段階に上限はありません。",
+    "Бонус каждого уровня применяется к сумме в пределах этого уровня. Введите 1 для 1%. Последний уровень не имеет верхней границы.",
+    "हर स्तर का बोनस उसी स्तर की सीमा में आने वाली राशि पर लागू होता है। 1% के लिए 1 दर्ज करें। अंतिम स्तर की कोई ऊपरी सीमा नहीं है।",
+    "Bonus setiap peringkat terpakai pada jumlah dalam julat peringkat itu. Masukkan 1 untuk 1%. Peringkat terakhir tiada had atas.",
+    "โบนัสแต่ละขั้นคิดจากยอดเงินในช่วงของขั้นนั้น กรอก 1 สำหรับ 1% ขั้นสุดท้ายไม่มีเพดาน"
+  ],
   "赠送库存": [
     "赠送库存",
     "Gift inventory",
@@ -43954,6 +44035,15 @@
     "ATG में बोनस क्रेडिट",
     "Kredit bonus dalam ATG",
     "เครดิตแถมเป็น ATG"
+  ],
+  "赠送额度须为非负十进制数，最多 18 位小数。": [
+    "赠送额度须为非负十进制数，最多 18 位小数。",
+    "Gift credits must be a nonnegative decimal with up to 18 decimal places.",
+    "ボーナスクレジットは0以上の数で、小数部は18桁までです。",
+    "Объём подарочных кредитов должен быть неотрицательным числом с максимум 18 знаками после запятой.",
+    "उपहार क्रेडिट की मात्रा ऋणात्मक नहीं हो सकती और उसमें अधिकतम 18 दशमलव अंक हो सकते हैं।",
+    "Kredit hadiah mestilah nombor perpuluhan bukan negatif dengan sehingga 18 tempat perpuluhan.",
+    "เครดิตของขวัญต้องเป็นเลขทศนิยมที่ไม่ติดลบและมีทศนิยมไม่เกิน 18 ตำแหน่ง"
   ],
   "起始时间": [
     "起始时间",
@@ -48463,6 +48553,15 @@
     "राशि समर्थित सीमा से अधिक है।",
     "Jumlah melebihi julat yang disokong.",
     "ยอดเกินช่วงที่รองรับ"
+  ],
+  "金额过小，换算后不足最小 ATG 单位。": [
+    "金额过小，换算后不足最小 ATG 单位。",
+    "The amount converts to less than the smallest ATG unit.",
+    "金額が小さく、換算後にATGの最小単位に達しません。",
+    "Сумма после пересчёта меньше минимальной единицы ATG.",
+    "बदलने पर राशि ATG की सबसे छोटी इकाई से कम होती है।",
+    "Jumlah selepas penukaran lebih kecil daripada unit ATG minimum.",
+    "ยอดเงินเมื่อแปลงแล้วน้อยกว่าหน่วย ATG ที่เล็กที่สุด"
   ],
   "金额须为精确十进制字符串。": [
     "金额须为精确十进制字符串。",

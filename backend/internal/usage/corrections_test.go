@@ -17,7 +17,7 @@ import (
 
 func correctionFixture(t *testing.T) (fixture, *incentives.Service, Request) {
 	t.Helper()
-	f := setup(t, "0.01", nil)
+	f := setupWithMonetaryRatio(t, "0.01", nil, "0.00625")
 	if err := f.db.Exec(paymentmethods.Schema()).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func correctionFixture(t *testing.T) (fixture, *incentives.Service, Request) {
 	c := commerce.New(f.db)
 	c.SetSalesCoverage(f.coop)
 	c.SetMarketing(inc)
-	q, e := c.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, Name: "Mixed paid and gift", TermsReference: "correction-terms", Timezone: "UTC", PriceMoney: d("80"), PaidATG: d("0.5"), GiftATG: d("0.2"), Period: ledger.Month, NewPurchaseEnabled: true})
+	q, e := c.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, Name: "Mixed paid and gift", TermsReference: "correction-terms", Timezone: "UTC", PriceMoney: d("80"), GiftATG: d("0.2"), Period: ledger.Month, NewPurchaseEnabled: true})
 	if e != nil {
 		t.Fatal(e)
 	}

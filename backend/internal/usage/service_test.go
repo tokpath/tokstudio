@@ -60,6 +60,11 @@ type fixture struct {
 
 func setup(t *testing.T, credits string, limit *ledger.Decimal, capabilityOverride ...modelruntime.Capability) fixture {
 	t.Helper()
+	return setupWithMonetaryRatio(t, credits, limit, "1", capabilityOverride...)
+}
+
+func setupWithMonetaryRatio(t *testing.T, credits string, limit *ledger.Decimal, ratio string, capabilityOverride ...modelruntime.Capability) fixture {
+	t.Helper()
 	db := dbtest.New(t)
 	apply := func(_ string, f fs.FS) {
 		entries, e := fs.ReadDir(f, ".")
@@ -78,6 +83,9 @@ func setup(t *testing.T, credits string, limit *ledger.Decimal, capabilityOverri
 	}
 	apply(organization.Migrations())
 	apply(ledger.Migrations())
+	if e := db.Exec("UPDATE ledger_monetary_settings SET atg_per_unit=?,effective_at=clock_timestamp()-interval '1 minute' WHERE id='platform'", ratio).Error; e != nil {
+		t.Fatal(e)
+	}
 	apply(commerce.Migrations())
 	apply(cooperation.Migrations())
 	apply(Migrations())

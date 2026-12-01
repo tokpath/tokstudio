@@ -35,7 +35,7 @@ func (f fixture) channel(t *testing.T) (fixture, string) {
 			t.Fatal(e)
 		}
 	}
-	q, e := f.commerce.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: c.Operator.ID, Name: "Channel monthly", TermsReference: "channel-terms-v1", Timezone: "UTC", PriceMoney: d("100"), PaidATG: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
+	q, e := f.commerce.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: c.Operator.ID, Name: "Channel monthly", TermsReference: "channel-terms-v1", Timezone: "UTC", PriceMoney: d("100"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -268,7 +268,7 @@ func TestPostgresTakeoverTransfersWalletQualificationsCommissionsAndPendingWithd
 	if result, e := brand.commerce.RenewSubscription(brand.ctx, nil, sub.ID); e != nil || result.Status != "cancelled" {
 		t.Fatalf("renewal auto-accepted new terms=%+v %v", result, e)
 	}
-	replacement, e := brand.commerce.PublishPackage(brand.ctx, nil, commerce.PublishPackageInput{ActorStaffID: brand.owner, OperatorID: brand.operator, PackageID: brand.quote.PackageID, ExpectedVersion: brand.quote.Version, Name: "Brand monthly renewal", PriceMoney: brand.quote.PriceMoney, PaidATG: brand.quote.PaidATG, GiftATG: brand.quote.GiftATG, Period: brand.quote.Period, Timezone: brand.quote.Timezone, TermsSummary: brand.quote.TermsSummary, NewPurchaseEnabled: true, RenewalEnabled: true})
+	replacement, e := brand.commerce.PublishPackage(brand.ctx, nil, commerce.PublishPackageInput{ActorStaffID: brand.owner, OperatorID: brand.operator, PackageID: brand.quote.PackageID, ExpectedVersion: brand.quote.Version, Name: "Brand monthly renewal", PriceMoney: brand.quote.PriceMoney, GiftATG: brand.quote.GiftATG, Period: brand.quote.Period, Timezone: brand.quote.Timezone, TermsSummary: brand.quote.TermsSummary, NewPurchaseEnabled: true, RenewalEnabled: true})
 	if e != nil {
 		t.Fatal(e)
 	}

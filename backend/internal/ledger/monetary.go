@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"errors"
+	"math/big"
 	"strings"
 	"time"
 
@@ -160,4 +161,17 @@ type MonetarySnapshot struct {
 
 func (m MonetarySettings) Snapshot() MonetarySnapshot {
 	return MonetarySnapshot{m.Currency, m.AtgPerUnit, m.Version}
+}
+
+// PurchasedATG converts a positive settlement amount using the accepted base
+// ratio. The returned remainder preserves the portion below one ledger atom.
+func (m MonetarySnapshot) PurchasedATG(amount Decimal) (Decimal, *big.Rat, error) {
+	if amount.Sign() <= 0 || !amount.Valid() || m.AtgPerUnit.Sign() <= 0 || !m.AtgPerUnit.Valid() {
+		return Zero(), nil, ErrAmount
+	}
+	quantity, remainder := Quantize(new(big.Rat).Mul(amount.Rat(), m.AtgPerUnit.Rat()))
+	if quantity.Sign() <= 0 || !quantity.Valid() {
+		return Zero(), nil, ErrAmount
+	}
+	return quantity, remainder, nil
 }

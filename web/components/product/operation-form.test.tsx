@@ -4,7 +4,7 @@ import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {afterEach,expect,it,vi} from "vitest";
 import {OperationForm} from "./operation-form";
 import { MonetaryProvider } from "./monetary";
-import type {Operation,Entity,JSONValue} from "@/lib/contracts";
+import type {Operation,Entity,JSONValue,Monetary} from "@/lib/contracts";
 afterEach(()=>{cleanup();sessionStorage.clear();vi.unstubAllGlobals();vi.restoreAllMocks();vi.useRealTimers()});
 function show(operation:Operation,row?:Entity){const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<QueryClientProvider client={cache}><MonetaryProvider value={{currency:"USD",atg_per_unit:"1",status:"locked",version:1}}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/")?undefined:"operator-one"} operation={operation} row={row}/></MonetaryProvider></QueryClientProvider>)}
 
@@ -169,7 +169,10 @@ it("groups registration validity with gifts and confirmation with commissions", 
   expect(qualification?.textContent).not.toContain("消费确认等待天数");
 });
 
-function mount(operation:Operation,props:Partial<React.ComponentProps<typeof OperationForm>>={}){const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<QueryClientProvider client={cache}><MonetaryProvider value={{currency:"USD",atg_per_unit:"1",status:"locked",version:1}}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/")?undefined:"operator-one"} operation={operation} {...props}/></MonetaryProvider></QueryClientProvider>)}
+function mount(operation: Operation, props: Partial<React.ComponentProps<typeof OperationForm>> = {}, monetary: Monetary = { currency: "USD", atg_per_unit: "1", status: "locked", version: 1 }) {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={cache}><MonetaryProvider value={monetary}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/") ? undefined : "operator-one"} operation={operation} {...props} /></MonetaryProvider></QueryClientProvider>);
+}
 function priceOperation(configuration:JSONValue):Operation{return {name:"price",label:"发布价格版本",method:"POST",path:"/api/v1/operators/operator-one/pricing",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true,default_value:configuration}]};}
 function priceConfig():JSONValue{return {action:"price",evidence:"verified-notice",price:{id:"price-new",model_id:"model-one",scope:{kind:"retail",seller_id:"operator-one"},layer:"regular",effective_at:"2026-12-01T00:00:00Z",rule:{mode:"manual",components:[{key:"input_tokens",unit:"token",per:"1000000",rate:"1.000000000000000001"}]},published:true},provider_extension:{exact:"0.000000000000000000000001"}};}
 function referenceFetch(){return vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/")?{items:[{value:"model-one",label:"业务模型一"}]}:{id:"saved",status:"published"}),{status:200}));}
@@ -587,6 +590,82 @@ it("accepts the ledger's exact eighteenth decimal place and rejects a nineteenth
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({amount_money:"0.000000000000000001"});
 });
 
+const planOperation: Operation = { name: "publish", label: "创建套餐", method: "POST", path: "/api/v1/operators/operator-one/plans", fields: [
+  { name: "package_id", label: "套餐", kind: "hidden" },
+  { name: "name", label: "套餐名称", kind: "text", required: true },
+  { name: "price_money", label: "售价 结算币种", kind: "decimal", required: true },
+  { name: "paid_atg", label: "购买额度 ATG", kind: "read_only", derived_from: "price_money", help: "按售价乘以全系统 ATG 基础比例自动计算。" },
+  { name: "gift_atg", label: "赠送额度 ATG", kind: "decimal", default_value: "0" },
+  { name: "expected_version", label: "当前版本", kind: "hidden", default_value: 0 },
+] };
+const packageMoney: Monetary = { currency: "CNY", atg_per_unit: "2.5", status: "locked", version: 3 };
+
+it("creates a package with a precise read-only purchase amount and submits the price and editable gift", async () => {
+  const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ id: "plan-one", status: "published" }));
+  vi.stubGlobal("fetch", fetch);
+  mount(planOperation, { initialValues: { name: "新套餐", paid_atg: "999" } }, packageMoney);
+  const purchase = screen.getByRole<HTMLInputElement>("textbox", { name: "购买额度 ATG" });
+  expect(purchase.readOnly).toBe(true);
+  expect(purchase.name).toBe("");
+  expect(purchase.value).toBe("");
+  fireEvent.change(screen.getByLabelText("售价 CNY", { exact: true }), { target: { value: "3.000000000000000001" } });
+  expect(purchase.value).toBe("7.500000000000000002");
+  expect(screen.getByText("按售价自动计算，每 1 CNY 购买 2.5 ATG。")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("赠送额度 ATG", { exact: true }), { target: { value: "0.000000000000000001" } });
+  expect(purchase.value).toBe("7.500000000000000002");
+  fireEvent.click(screen.getByRole("button", { name: "创建套餐", exact: true }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ name: "新套餐", price_money: "3.000000000000000001", gift_atg: "0.000000000000000001", expected_version: 0 });
+});
+
+it("recalculates the purchase amount when editing a package with a saved legacy quantity", async () => {
+  const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ id: "plan-one", status: "published" }));
+  vi.stubGlobal("fetch", fetch);
+  const fields = planOperation.fields.map(field => field.name === "paid_atg" ? { name: field.name, label: field.label, kind: "decimal" as const, required: true } : field);
+  const row = { id: "plan-one", version: 7, values: { package_id: "plan-one", name: "旧套餐", price_money: "4", paid_atg: "600", gift_atg: "1" } };
+  mount({ ...planOperation, label: "编辑套餐", fields }, { row }, packageMoney);
+  const purchase = screen.getByRole<HTMLInputElement>("textbox", { name: "购买额度 ATG" });
+  expect(purchase.readOnly).toBe(true);
+  expect(purchase.value).toBe("10");
+  fireEvent.change(screen.getByLabelText("售价 CNY", { exact: true }), { target: { value: "12.34" } });
+  expect(purchase.value).toBe("30.85");
+  fireEvent.click(screen.getByRole("button", { name: "编辑套餐", exact: true }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ package_id: "plan-one", name: "旧套餐", price_money: "12.34", gift_atg: "1", expected_version: 7 });
+});
+
+it.each(["scheduled", "unconfigured"] as const)("requires a locked monetary rate to calculate or publish a package when status is %s", status => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  mount(planOperation, { initialValues: { name: "新套餐", price_money: "4" } }, { ...packageMoney, status, effective_at: "2000-01-01T00:00:00Z" });
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "购买额度 ATG" }).value).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "创建套餐", exact: true }));
+  expect(screen.getByRole("alert").textContent).toContain("ATG 基础比例尚未正式生效");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("clears the read-only amount for invalid prices and checks the total ledger limit", () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  mount(planOperation, { initialValues: { name: "新套餐", price_money: "20" } }, { ...packageMoney, atg_per_unit: "0.25" });
+  const price = screen.getByLabelText("售价 CNY", { exact: true });
+  const purchase = screen.getByRole<HTMLInputElement>("textbox", { name: "购买额度 ATG" });
+  const publish = screen.getByRole("button", { name: "创建套餐", exact: true });
+  expect(purchase.value).toBe("5");
+  for (const value of ["0", "invalid", "0.000000000000000001", "0.0000000000000000001", "100000000000000000000"]) {
+    fireEvent.change(price, { target: { value } });
+    expect(purchase.value).toBe("");
+    fireEvent.click(publish);
+    expect(screen.getByRole("alert")).toBeTruthy();
+  }
+  fireEvent.change(price, { target: { value: "4" } });
+  fireEvent.change(screen.getByLabelText("赠送额度 ATG", { exact: true }), { target: { value: "99999999999999999999" } });
+  expect(purchase.value).toBe("1");
+  fireEvent.click(publish);
+  expect(screen.getByRole("alert").textContent).toContain("金额超出支持范围。");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it("permits signed ledger thresholds for actual risk metrics",async()=>{
   const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"rule",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
   mount({name:"risk_rule",label:"保存风险阈值",method:"POST",path:"/api/v1/operators/operator-one/alerts",fields:[{name:"warning",label:"预警阈值",kind:"decimal",required:true,default_value:"-1.000000000000000001"},{name:"critical",label:"严重阈值",kind:"decimal",required:true,default_value:"-2.000000000000000001"}]});
@@ -596,14 +675,17 @@ it("permits signed ledger thresholds for actual risk metrics",async()=>{
 
 it("preserves a procurement authorization identity and CAS while linked quotes, buyers and merchants change",async()=>{
   const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>{
-    const path=String(input);const items=path.includes("purchase-quotes")?[{value:"quote-new",label:"当前可用报价",defaults:{quote_id:"quote-new",supplier_id:"supplier-new",id:"quote-record",expected_version:90,version:91,enabled:true}}]:path.includes("merchants")?[{value:"merchant-new",label:"已保存商户",defaults:{id:"merchant-record",expected_version:99,enabled:true}}]:[{value:"buyer-new",label:"直属下级"}];
+    const path=String(input);const items=path.includes("purchase-quotes")?[{value:"quote-new",label:"当前可用报价",defaults:{quote_id:"quote-new",supplier_id:"supplier-new",gift_tiers:[{from_money:"0",gift_percent:"3"}],id:"quote-record",expected_version:90,version:91,enabled:true}}]:path.includes("merchants")?[{value:"merchant-new",label:"已保存商户",defaults:{id:"merchant-record",expected_version:99,enabled:true}}]:[{value:"buyer-new",label:"直属下级"}];
     return new Response(JSON.stringify(path.includes("/references/")?{items}:{id:"authorization-original",status:"saved"}),{status:200});
   });vi.stubGlobal("fetch",fetch);
-  mount({name:"authorization",label:"保存采购授权",method:"POST",path:"/api/v1/operators/operator-one/procurement",fields:[{name:"id",label:"授权编号",kind:"hidden",required:true},{name:"quote_id",label:"采购报价",kind:"text",required:true,lookup_url:"/api/v1/operators/operator-one/references/purchase-quotes"},{name:"supplier_id",label:"直接上级",kind:"text",required:true},{name:"merchant_id",label:"付款商户",kind:"text",lookup_url:"/api/v1/operators/operator-one/references/merchants"},{name:"buyer_id",label:"直属下级",kind:"text",lookup_url:"/api/v1/operators/operator-one/references/buyers"},{name:"enabled",label:"启用授权",kind:"boolean"},{name:"expected_version",label:"授权版本",kind:"hidden",default_value:0}]},{row:{id:"authorization-original",version:7,values:{id:"authorization-original",quote_id:"quote-old",supplier_id:"supplier-old",merchant_id:"merchant-old",enabled:false}}});
+  mount({name:"authorization",label:"保存采购授权",method:"POST",path:"/api/v1/operators/operator-one/procurement",fields:[{name:"id",label:"授权编号",kind:"hidden",required:true},{name:"quote_id",label:"采购报价",kind:"text",required:true,lookup_url:"/api/v1/operators/operator-one/references/purchase-quotes"},{name:"supplier_id",label:"直接上级",kind:"text",required:true},{name:"merchant_id",label:"付款商户",kind:"text",lookup_url:"/api/v1/operators/operator-one/references/merchants"},{name:"buyer_id",label:"直属下级",kind:"text",lookup_url:"/api/v1/operators/operator-one/references/buyers"},{name:"amount_money",label:"每次采购结算币种",kind:"decimal",required:true},{name:"trigger_available_atg",label:"触发库存 ATG",kind:"decimal",required:true},{name:"enabled",label:"启用授权",kind:"boolean"},{name:"expected_version",label:"授权版本",kind:"hidden",default_value:0}]},{row:{id:"authorization-original",version:7,values:{id:"authorization-original",quote_id:"quote-old",supplier_id:"supplier-old",merchant_id:"merchant-old",amount_money:"10",trigger_available_atg:"2",gift_tiers:[{from_money:"0",gift_percent:"0"}],enabled:false}}});
+  expect(screen.getByText("购买 10 ATG + 赠送 0 ATG = 合计 10 ATG")).toBeTruthy();
   for(const [label,value]of [["采购报价","quote-new"],["付款商户","merchant-new"],["直属下级","buyer-new"]]){const select=screen.getByRole("combobox",{name:label});await waitFor(()=>expect((select as HTMLSelectElement).disabled).toBe(false));fireEvent.change(select,{target:{value}});}
   expect((screen.getByLabelText("直接上级",{exact:false})as HTMLInputElement).value).toBe("supplier-new");
+  expect(screen.getByText("购买 10 ATG + 赠送 0.3 ATG = 合计 10.3 ATG")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("触发库存 ATG", { exact: true }), { target: { value: "3" } });
   fireEvent.click(screen.getByRole("button",{name:"保存采购授权",exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
-  expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body))).toEqual({id:"authorization-original",quote_id:"quote-new",supplier_id:"supplier-new",merchant_id:"merchant-new",buyer_id:"buyer-new",enabled:false,expected_version:7});
+  expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body))).toEqual({id:"authorization-original",quote_id:"quote-new",supplier_id:"supplier-new",merchant_id:"merchant-new",buyer_id:"buyer-new",amount_money:"10",trigger_available_atg:"3",enabled:false,expected_version:7});
 });
 
 it.each(["/api/v1/operators/operator-one/marketing", "/api/v1/me/activities"])("uses campaign CAS only for the campaign selector and keeps linked plan gifts out of %s",async path=>{
@@ -696,6 +778,34 @@ it("buys any procurement amount using the quote preview and sends only that amou
   fireEvent.click(screen.getByRole("button",{name:"按金额采购",exact:true}));
   await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({amount_money:"2500"});
+});
+it("previews offline procurement from the principal and sends only principal and receipt data", async () => {
+  const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ id: "purchase-one", status: "completed" }));
+  vi.stubGlobal("fetch", fetch);
+  const row = { id: "quote-one", values: { gift_tiers: [{ from_money: "0", gift_percent: "10" }] } };
+  mount({ name: "offline_purchase", label: "登记线下采购", method: "POST", path: "/api/v1/operators/operator-one/procurement/{id}/offline_purchase", fields: [
+    { name: "receipt_id", label: "本方已核实的整笔收款", kind: "text", required: true, default_value: "receipt-one" },
+    { name: "amount_money", label: "采购本金 结算币种", kind: "decimal", required: true },
+    { name: "external_method_id", label: "本次线下收款方式", kind: "select", options: [{ value: "method-one", label: "线下转账" }], default_value: "method-one", required: true },
+  ] }, { row }, packageMoney);
+  fireEvent.change(screen.getByLabelText("采购本金 CNY", { exact: true }), { target: { value: "20" } });
+  expect(screen.getByText("购买 50 ATG + 赠送 5 ATG = 合计 55 ATG")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "登记线下采购", exact: true }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ amount_money: "20", receipt_id: "receipt-one", external_method_id: "method-one" });
+});
+it("waits for server-confirmed monetary activation before previewing or submitting procurement", () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const row = { id: "quote-one", values: { gift_tiers: [{ from_money: "0", gift_percent: "0" }] } };
+  mount({ name: "purchase", label: "按金额采购", method: "POST", path: "/api/v1/operators/operator-one/procurement/{id}/purchase", fields: [
+    { name: "amount_money", label: "本次采购结算币种", kind: "decimal", required: true, default_value: "20" },
+  ] }, { row }, { ...packageMoney, status: "scheduled", effective_at: "2000-01-01T00:00:00Z" });
+  expect(screen.getByText("基础比例尚未生效，暂不提供采购换算。")).toBeTruthy();
+  expect(screen.queryByText("购买 50 ATG + 赠送 0 ATG = 合计 50 ATG")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "按金额采购", exact: true }));
+  expect(screen.getByRole("alert").textContent).toContain("基础比例尚未生效");
+  expect(fetch).not.toHaveBeenCalled();
 });
 it("switches brand email inheritance without requiring or submitting hidden SMTP fields", async () => {
  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"oem",status:"configured"}),{status:200}));vi.stubGlobal("fetch",fetch);

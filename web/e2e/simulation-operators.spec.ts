@@ -270,7 +270,7 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
     await channel.screenshot({ path: info.outputPath("operator-channel-coverage-readonly.png"), fullPage: true });
     if (!journal.plan) {
       await channel.goto(`/manage/${f.channel_id}/plans`);
-      save("plan", await operation(channel, "创建套餐", { name: "星河 UI 开业套餐", price_money: "10", paid_atg: "20", gift_atg: "5", period: "month", terms_summary: "星河渠道客户支持与服务约定", new_purchase_enabled: true, renewal_enabled: false }, `${channelBase}/plans`));
+      save("plan", await operation(channel, "创建套餐", { name: "星河 UI 开业套餐", price_money: "10", gift_atg: "5", period: "month", terms_summary: "星河渠道客户支持与服务约定", new_purchase_enabled: true, renewal_enabled: false }, `${channelBase}/plans`));
     }
     if (!journal.business_open) {
       for (const feature of ["new_purchase", "model_usage"]) {
@@ -286,7 +286,7 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
     }
     if (!journal.oem_plan) {
       await oem.goto(`/manage/${f.oem_id}/plans`);
-      save("oem_plan", await operation(oem, "创建套餐", { name: "山海品牌直营套餐", price_money: "15", paid_atg: "30", gift_atg: "5", period: "month", terms_summary: "山海品牌直营客户支持与服务约定", new_purchase_enabled: true, renewal_enabled: false }, `${oemBase}/plans`));
+      save("oem_plan", await operation(oem, "创建套餐", { name: "山海品牌直营套餐", price_money: "15", gift_atg: "5", period: "month", terms_summary: "山海品牌直营客户支持与服务约定", new_purchase_enabled: true, renewal_enabled: false }, `${oemBase}/plans`));
     }
     if (!journal.oem_business_open) {
       for (const feature of ["registration", "new_purchase", "model_usage"]) {

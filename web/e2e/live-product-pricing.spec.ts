@@ -10,6 +10,7 @@ async function submit(page:Page, panel:Locator, label:string, path:string) {
   await panel.getByRole("button",{name:label,exact:true}).click();
   const response=await waiting, data=await response.json();
   expect(response.status(),JSON.stringify(data)).toBe(200);
+  if(path.endsWith("/plans")) expect(response.request().postDataJSON()).not.toHaveProperty("paid_atg");
   await panel.getByRole("button",{name:"关闭办理面板",exact:true}).click();
   return data;
 }
@@ -70,12 +71,16 @@ test("operators prepare multimodal prices and manage packages without notificati
   await page.getByRole("button",{name:"创建套餐",exact:true}).click();
   panel=page.getByRole("dialog").last();
   await expect(panel.locator('[data-command-field="package_id"],[data-command-field="timezone"],[data-command-field="renewal_enabled"]')).toHaveCount(0);
-  for(const [key,value] of Object.entries({name,price_money:"80",paid_atg:"80",gift_atg:"20"})) await panel.locator(`[data-command-field="${key}"] input`).fill(value);
+  for(const [key,value] of Object.entries({name,price_money:"80",gift_atg:"20"})) await panel.locator(`[data-command-field="${key}"] input`).fill(value);
+  await expect(panel.locator('[data-command-field="paid_atg"] input[readonly]')).toHaveValue("80");
   const created=await submit(page,panel,"创建套餐",`${base}/plans`);
   const plan=page.locator("section.th-card").filter({has:page.getByRole("heading",{name,exact:true})});
   await expect(plan.getByText("无需续费",{exact:true})).toBeVisible();
   await plan.getByRole("button",{name:"编辑套餐",exact:true}).click();
   panel=page.getByRole("dialog").last();
+  await expect(panel.locator('[data-command-field="paid_atg"] input[readonly]')).toHaveValue("80");
+  await panel.locator('[data-command-field="price_money"] input').fill("80.123456789012345678");
+  await expect(panel.locator('[data-command-field="paid_atg"] input[readonly]')).toHaveValue("80.123456789012345678");
   await panel.locator('[data-command-field="period"] select').selectOption("month");
   await panel.locator('[data-command-field="renewal_enabled"]').getByRole("radio",{name:"是",exact:true}).check();
   const edited=await submit(page,panel,"编辑套餐",`${base}/plans`);

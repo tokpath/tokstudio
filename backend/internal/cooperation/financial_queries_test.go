@@ -8,7 +8,7 @@ import (
 
 func TestFinancialProcurementUsesHistoricalCostAndDirectSupplyOnly(t *testing.T) {
 	f := setup(t)
-	f.purchase(t, "first", "80", "80", "20")
+	f.purchase(t, "first", "80", "20")
 	h, e := f.s.ReserveProcurement(f.ctx, nil, f.channel, "report-consumption", amount("30"), time.Now().Add(time.Minute))
 	if e != nil {
 		t.Fatal(e)
@@ -16,7 +16,7 @@ func TestFinancialProcurementUsesHistoricalCostAndDirectSupplyOnly(t *testing.T)
 	if _, e = f.s.SettleProcurement(f.ctx, nil, f.channel, "report-consumption", h.ID, amount("30"), time.Now()); e != nil {
 		t.Fatal(e)
 	}
-	f.purchase(t, "second", "60", "100", "0")
+	f.purchase(t, "second", "60", "40")
 	e = f.db.Transaction(func(tx *gorm.DB) error {
 		_, e := f.s.ReverseProcurementUsage(f.ctx, tx, f.channel, "report-consumption", "report-correction", f.owner, "verified incorrect meter", amount("10"), time.Now())
 		return e

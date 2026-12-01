@@ -29,6 +29,8 @@ type quoteRow struct {
 	ExpiresAt, CreatedAt                                         time.Time
 }
 
+const packagePurchaseOutOfDateMessage = "套餐购买额度需要按当前基础比例重新发布，请联系经营方。"
+
 func (quoteRow) TableName() string { return "portal_order_quotes" }
 
 type checkoutRow struct {
@@ -91,6 +93,13 @@ func (a *Application) quote(c *gin.Context) {
 		q, e := a.Commerce.GetQuote(ctx, tx, *p.CurrentQuoteID)
 		if e != nil {
 			return nil, e
+		}
+		base, e := ledger.RequireMonetary(ctx, tx)
+		if e != nil {
+			return nil, e
+		}
+		if !q.PurchaseAmountMatches(base.Snapshot()) {
+			return nil, commerce.ErrPackagePurchaseOutOfDate
 		}
 		selection, _ := json.Marshal(incentives.ActivitySelection{MerchantCampaignID: in.OperatorActivityID, KOLCampaignID: in.KOLActivityID})
 		m, e := a.Incentives.PreviewQuote(ctx, tx, id.Customer.Customer.ID, id.Customer.Ownership.OperatorID, q.ID, selection)
@@ -229,7 +238,7 @@ func (a *Application) fulfillCustomerOrder(ctx context.Context, tx *gorm.DB, o c
 	if q.Error != nil || !cr.AutoRenew {
 		return q.Error
 	}
-	_, e := a.Commerce.EnableAutoRenewal(ctx, tx, o.CustomerID, o.ID, "customer explicit order consent:"+o.BusinessKey, cr.AllowCommission)
+	_, e := a.Commerce.EnableCheckoutAutoRenewal(ctx, tx, o.CustomerID, o.ID, "customer explicit order consent:"+o.BusinessKey, cr.AllowCommission)
 	return e
 }
 func paymentValue(ctx context.Context, tx *gorm.DB, currency string, due ledger.Decimal) (payments.Money, payments.Valuation, error) {
@@ -937,6 +946,7 @@ func (a *Application) topup(c *gin.Context) {
 }
 func (a *Application) subscriptions(c *gin.Context) {
 	id := subject(c)
+	ctx := c.Request.Context()
 	const pageSize = 20
 	rows, e := a.Commerce.ListCustomerDeliveries(c.Request.Context(), nil, id.Customer.Customer.ID, c.Query("cursor"), pageSize+1)
 	if e != nil {
@@ -949,8 +959,15 @@ func (a *Application) subscriptions(c *gin.Context) {
 		next = commerce.NextOrderCursor(rows[len(rows)-1].Order)
 	}
 	renewalOpen := true
+	var monetary ledger.MonetarySnapshot
 	if len(rows) > 0 {
-		e = a.Organization.RequireBusiness(c.Request.Context(), nil, id.Customer.Ownership.OperatorID, organization.Renewal)
+		base, err := ledger.GetMonetary(ctx, a.DB)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		monetary = base.Snapshot()
+		e = a.Organization.RequireBusiness(ctx, nil, id.Customer.Ownership.OperatorID, organization.Renewal)
 		if e != nil && !businessUnavailable(e) {
 			handleError(c, e)
 			return
@@ -1012,6 +1029,11 @@ func (a *Application) subscriptions(c *gin.Context) {
 							out["auto_renew_available"] = pkg.RenewalEnabled && current.Period != ledger.Lifetime
 							out["renewal_quote"] = renewalQuoteView(pkg, current)
 							out["requires_confirmation"] = commerce.RequiresRenewalConfirmation(original, current)
+							if row.Subscription == nil && !current.PurchaseAmountMatches(monetary) {
+								out["auto_renew_available"], out["requires_confirmation"] = false, false
+								out["renewal_unavailable_reason"] = packagePurchaseOutOfDateMessage
+								delete(out, "renewal_quote")
+							}
 						}
 					}
 				}
@@ -1046,6 +1068,11 @@ func (a *Application) subscriptions(c *gin.Context) {
 						if err == nil && commerce.RequiresRenewalConfirmation(authorized, current) {
 							out["requires_confirmation"] = true
 						}
+						if (current.ID != s.AuthorizedQuoteID || s.Status == "cancelled") && !current.PurchaseAmountMatches(monetary) {
+							out["auto_renew_available"], out["requires_confirmation"] = false, false
+							out["renewal_unavailable_reason"] = packagePurchaseOutOfDateMessage
+							delete(out, "renewal_quote")
+						}
 					}
 				}
 			}
@@ -1075,13 +1102,16 @@ func (a *Application) subscriptions(c *gin.Context) {
 					handleError(c, err)
 					return
 				}
-				out["auto_renew_available"], out["requires_confirmation"] = true, true
-				out["renewal_quote"] = renewalQuoteView(imported, current)
-				if subscription := row.Subscription; subscription != nil && subscription.AuthorizedQuoteID == current.ID {
-					out["requires_confirmation"] = subscription.Status == "needs_confirmation"
-					delete(out, "changed_terms")
+				subscription := row.Subscription
+				accepted := subscription != nil && subscription.Status != "cancelled" && subscription.AuthorizedQuoteID == current.ID
+				if accepted || current.PurchaseAmountMatches(monetary) {
+					out["auto_renew_available"], out["requires_confirmation"] = true, true
+					out["renewal_quote"] = renewalQuoteView(imported, current)
+					if accepted {
+						out["requires_confirmation"] = subscription.Status == "needs_confirmation"
+						delete(out, "changed_terms")
+					}
 				}
-
 			}
 		}
 		if row.RenewalManagedElsewhere {
@@ -1174,7 +1204,7 @@ func (a *Application) renewal(c *gin.Context) {
 			if current.Period == ledger.Lifetime {
 				return nil, commerce.ErrOrderState
 			}
-			out, err := a.Commerce.EnableAutoRenewal(ctx, tx, id.Customer.Customer.ID, c.Param("id"), "customer explicitly enabled renewal", in.AllowCommission)
+			out, err := a.Commerce.EnableAutoRenewal(ctx, tx, id.Customer.Customer.ID, c.Param("id"), "customer explicitly enabled renewal", in.AllowCommission, current.ID)
 			if err != nil {
 				return nil, err
 			}

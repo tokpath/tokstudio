@@ -13,7 +13,7 @@ import { Check, CheckCircle2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useDeferredValue, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { request } from "@/lib/api-client";
 import { CommandResultSchema, Decimal, SignedDecimal, JSONValueSchema, type CommandField, type Entity, type Operation, type JSONValue } from "@/lib/contracts";
-import { compareDecimal } from "@/lib/decimal";
+import { compareDecimal, formatLedgerAtoms, ledgerAmountLimit, ledgerAtoms, purchasedCreditAtoms } from "@/lib/decimal";
 import { paymentDeadlinePassed } from "@/lib/customer-order-status";
 import { localizeNumberText } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
@@ -48,6 +48,27 @@ function fieldString(field: CommandField, value: unknown): string {
 }
 function secretField(field: CommandField): boolean { return field.kind === "password" || /secret|private_key|api_v3_key|credentials.*api_key/.test(field.name); }
 function fieldName(field: CommandField): string { return field.name.split(".").at(-1)!; }
+const planPurchaseField: CommandField = {
+  name: "paid_atg", label: "购买额度 ATG", kind: "read_only", derived_from: "price_money",
+  help: "按售价乘以全系统 ATG 基础比例自动计算。",
+};
+const monetaryNotReady = "全系统清算币种和 ATG 基础比例尚未正式生效，请由平台负责人完成营业前设置。";
+
+function planPurchasedAtoms(amount: string, rate: string): bigint {
+  const money = ledgerAtoms(amount, "请填写有效的套餐售价。");
+  if (money <= 0n) throw new Error("套餐售价必须大于 0。");
+  return purchasedCreditAtoms(money, rate).paid;
+}
+
+function commandFieldsFor(operation: Operation) {
+  if (!/\/plans(?:\/|$)/.test(operation.path) || !operation.fields.some(field => field.name === "price_money")) return operation.fields;
+  if (operation.fields.some(field => field.name === planPurchaseField.name && field.kind === "read_only" && field.derived_from === "price_money")) return operation.fields;
+  return operation.fields.flatMap(field => {
+    if (field.name === planPurchaseField.name) return [];
+    return field.name === "price_money" ? [field, planPurchaseField] : [field];
+  });
+}
+
 function primaryReference(operation: Operation, field: CommandField): boolean {
   const path = operation.path.split("?")[0];
   return (field.name === "id" && /\/(payment-methods|providers)$/.test(path)) || (field.name === "package_id" && /\/plans$/.test(path)) || (field.name === "campaign_id" && /\/(marketing|activities)$/.test(path));
@@ -127,7 +148,10 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
   const monetary = useMonetary();
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
   const path = operation.path.replaceAll("{id}", encodeURIComponent(row?.id || "")).replaceAll("{operator_id}", encodeURIComponent(operatorID || ""));
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(operation.fields.map(field => [field.name, initial(field, operation, row, initialValues, operatorID)])));
+  const commandFields = commandFieldsFor(operation);
+  const writableFields = commandFields.filter(field => field.kind !== "read_only");
+  const packagePricing = commandFields.some(field => field.name === planPurchaseField.name && field.kind === "read_only" && field.derived_from === "price_money");
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(writableFields.map(field => [field.name, initial(field, operation, row, initialValues, operatorID)])));
   const [files, setFiles] = useState<Record<string, File>>({});
   const [referenceLabels, setReferenceLabels] = useState<Record<string, string>>(() => row?.presentation?.labels || {});
   const [referenceValues,setReferenceValues]=useState<Record<string,Record<string,unknown>>>({});
@@ -146,6 +170,10 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
   // queryable without trapping the user in an ambiguous checkout response.
   const procurementPayment = /\/procurement\/[^/]+\/(checkout|query_payment)$/.test(path);
   const procurementOpenPath = procurementPayment ? path.replace(/\/(checkout|query_payment)$/, "/open_payment") : undefined;
+  const procurementPurchase = /\/procurement\/[^/]+\/(purchase|offline_purchase)$/.test(path);
+  const replenishment = operation.name === "authorization" && /\/procurement$/.test(path);
+  const selectedQuote = referenceValues.quote_id;
+  const replenishmentTiers = selectedQuote && selectedQuote.quote_id === values.quote_id ? selectedQuote.gift_tiers : row?.values.quote_id === values.quote_id ? row?.values.gift_tiers : undefined;
   const topup = path === "/api/v1/me/topups";
   const autoOpenPayment = topup || procurementPayment && operation.name === "checkout";
   const canLeave = procurementPayment || /\/(catalog|providers|routes)$/.test(operation.path);
@@ -154,7 +182,7 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
   const dismissLocked = busy || evidencePending || (command.unresolved && !canLeave);
   const disabled = frozen || evidencePending;
   const scoped = operatorID ? path.startsWith(`/api/v1/operators/${encodeURIComponent(operatorID)}/`) : path.startsWith("/api/v1/me/");
-  const fields = operation.fields.filter(field => visible(field, values, row));
+  const fields = commandFields.filter(field => visible(field, values, row));
   const collectionMethod=fields.find(field=>["merchant_id","external_method_id"].includes(field.name));
   const feeChoice=collectionMethod?.options?.find(option=>option.value===values[collectionMethod.name])?.fee_rule || (collectionMethod && referenceValues[collectionMethod.name]?.method_id===values[collectionMethod.name] ? referenceValues[collectionMethod.name]?.fee_rule : undefined);
   const feeParsed=FeeRuleSchema.safeParse(feeChoice),feeRule=feeParsed.success?feeParsed.data:undefined;
@@ -203,7 +231,7 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
       if (operation.confirmation && !confirmed) throw new Error("请阅读并确认本次办理影响后提交。");
       const payload: Record<string, JSONValue> = {};
       const activeFiles: Record<string, File> = {};
-      for (const field of operation.fields) {
+      for (const field of writableFields) {
         if (!matchesVisibility(field, values, row)) continue;
         currentField = field.name;
         const value = values[field.name] || "";
@@ -232,7 +260,19 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
         else { if (field.kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new ConfigurationError("请填写有效的{label}", "", { label: field.label }); parsed = value; }
         assign(payload, field.name, parsed);
       }
-      if (operation.name === "purchase" && /\/procurement\//.test(operation.path)) calculatePurchase(row?.values.gift_tiers, values.amount_money, monetary.atg_per_unit);
+      if (packagePricing) {
+        currentField = "price_money";
+        if (monetary.status !== "locked") throw new Error(monetaryNotReady);
+        const paid = planPurchasedAtoms(values.price_money, monetary.atg_per_unit);
+        currentField = "gift_atg";
+        const gift = ledgerAtoms(values.gift_atg || "0", "赠送额度须为非负十进制数，最多 18 位小数。");
+        if (paid + gift >= ledgerAmountLimit) throw new Error("金额超出支持范围。");
+      }
+      if (procurementPurchase) {
+        currentField = "amount_money";
+        if (monetary.status !== "locked") throw new Error("基础比例尚未生效，暂不提供采购换算。");
+        calculatePurchase(row?.values.gift_tiers, values.amount_money, monetary.atg_per_unit);
+      }
       if (receiptAmounts && receiptFeeConfirmed && Decimal.safeParse(receiptGross).success && Decimal.safeParse(values.fee_money).success && compareDecimal(values.fee_money, receiptGross) > 0) {
         currentField = "fee_money";
         throw new Error("己方收款手续费不能超过收款总额。");
@@ -268,12 +308,13 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
     {procurementPayment && (command.unresolved || command.result) && row ? <ProcurementPayment path={path} orderID={row.id} initialOrder={command.result?.order} gkashOpenPath={procurementOpenPath} automaticGkash={gkash.state} creatingOrder={command.busy} onChangeMethod={operation.name === "checkout" ? () => command.reset() : undefined} error={command.error} onClose={onClose || onAbandon} /> : <><form ref={formRef} onSubmit={submit} noValidate className="space-y-7">
       {!command.result && /\/exits\/[^/]+\/verify_manual$/.test(operation.path) && !!nested(row?.values,"proof.recipient_reference") && <Notice><p>{t("已核实的原付款方资料：{account}", {account:String(nested(row?.values,"proof.recipient_reference"))})}</p></Notice>}
       {!command.result && groups.map(name => { const collapsible = ["补充约定（可选）","额外权限（可选）"].includes(name); const Container = collapsible ? "details" : "section"; return <Container key={name} className="space-y-4">{collapsible && <summary className="cursor-pointer text-sm font-medium">{t(name)}</summary>}{!collapsible && !(fields.length === 1 && fields[0].kind === "json") && <div><h3 className="text-sm font-semibold">{t(name)}</h3>{!simpleProduct && <p className="mt-1 text-xs leading-6 text-ink-mute">{t(groupIntro(name, fields.filter(field => fieldGroup(field) === name)))}</p>}</div>}<div className="grid gap-5 sm:grid-cols-2">{fields.filter(field => fieldGroup(field) === name).map(field => <div key={field.name} data-command-field={field.name} className={field.kind === "json" || field.kind === "textarea" || field.name === "metric" && /\/alerts(?:\/|$)/.test(operation.path) || (field.kind === "csv" || field.name === "grants") && field.options ? "min-w-0 sm:col-span-2" : "min-w-0"}>
-        {field.name === "gift_tiers" ? <PurchaseTiersEditor value={values[field.name] || ""} disabled={disabled} change={value => change(field.name,value)} /> : field.kind === "json" && schema ? <ConfigurationEditor onPendingChange={setConfigurationPending} schema={schema} allowFollow={workspace?.operator.kind !== "platform"} allowDownstream={workspace?.operator.kind !== "channel"} modelProfiles={row?.values.billing} operatorID={operatorID} value={values[field.name] || ""} disabled={disabled || configurationPending || lockedFields.includes(field.name)} change={value => change(field.name, value)} /> : <Field field={{ ...field, lookup_url: field.name === "supplier_model_id" && field.lookup_url && /\/supplier-costs$/.test(operation.path) ? `${field.lookup_url}?provider_id=${encodeURIComponent(values.provider_id || "")}` : field.name === "kol_campaign_id" && field.lookup_url && row?.values.package_id ? `${field.lookup_url}&package_id=${encodeURIComponent(String(row.values.package_id))}` : field.lookup_url, help: businessFieldHelp(field.name === "warning" && /\/coverage(?:[?]|$)/.test(operation.path) ? "coverage.warning" : field.name, field.help, field.lookup_url) }} onLabel={label => setReferenceLabels(previous => previous[field.name] === label ? previous : { ...previous, [field.name]: label })} primaryReference={primaryReference(operation, field)} value={values[field.name] || ""} disabled={disabled || lockedFields.includes(field.name)} invalid={invalidField === field.name} change={value => change(field.name, value)} onChoice={defaults => { if (disabled) return; setReferenceValues(previous=>({...previous,[field.name]:defaults})); setConfirmed(false); setValues(previous => { const next = { ...previous }; for (const [name, value] of Object.entries(defaults)) { const target = operation.fields.find(item => item.name === name); if (target && !secretField(target) && value !== undefined && value !== null && !lockedFields.includes(name)) next[name] = fieldString(target, value); } return next; }); }} onFile={file => { if (disabled) return; setConfirmed(false); setFiles(previous => ({ ...previous, [field.name]: file })); }} />}
-        {lockedFields.includes(field.name) && <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-mute"><LockKeyhole className="size-3" aria-hidden="true" />{t("已按当前业务对象带入")}</p>}
+        {field.kind === "read_only" ? <CalculatedPurchaseField field={field} amount={values[field.derived_from || ""] || ""} /> : field.name === "gift_tiers" ? <PurchaseTiersEditor value={values[field.name] || ""} disabled={disabled} change={value => change(field.name,value)} /> : field.kind === "json" && schema ? <ConfigurationEditor onPendingChange={setConfigurationPending} schema={schema} allowFollow={workspace?.operator.kind !== "platform"} allowDownstream={workspace?.operator.kind !== "channel"} modelProfiles={row?.values.billing} operatorID={operatorID} value={values[field.name] || ""} disabled={disabled || configurationPending || lockedFields.includes(field.name)} change={value => change(field.name, value)} /> : <Field field={{ ...field, lookup_url: field.name === "supplier_model_id" && field.lookup_url && /\/supplier-costs$/.test(operation.path) ? `${field.lookup_url}?provider_id=${encodeURIComponent(values.provider_id || "")}` : field.name === "kol_campaign_id" && field.lookup_url && row?.values.package_id ? `${field.lookup_url}&package_id=${encodeURIComponent(String(row.values.package_id))}` : field.lookup_url, help: businessFieldHelp(field.name === "warning" && /\/coverage(?:[?]|$)/.test(operation.path) ? "coverage.warning" : field.name, field.help, field.lookup_url) }} onLabel={label => setReferenceLabels(previous => previous[field.name] === label ? previous : { ...previous, [field.name]: label })} primaryReference={primaryReference(operation, field)} value={values[field.name] || ""} disabled={disabled || lockedFields.includes(field.name)} invalid={invalidField === field.name} change={value => change(field.name, value)} onChoice={defaults => { if (disabled) return; setReferenceValues(previous=>({...previous,[field.name]:defaults})); setConfirmed(false); setValues(previous => { const next = { ...previous }; for (const [name, value] of Object.entries(defaults)) { const target = writableFields.find(item => item.name === name); if (target && !secretField(target) && value !== undefined && value !== null && !lockedFields.includes(name)) next[name] = fieldString(target, value); } return next; }); }} onFile={file => { if (disabled) return; setConfirmed(false); setFiles(previous => ({ ...previous, [field.name]: file })); }} />}
+        {field.kind !== "read_only" && lockedFields.includes(field.name) && <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-mute"><LockKeyhole className="size-3" aria-hidden="true" />{t("已按当前业务对象带入")}</p>}
         {invalidField === field.name && validationError && <p className="mt-2 text-xs text-danger">{validationError instanceof ConfigurationError ? validationError.localized(locale) : t(validationError)}</p>}
       </div>)}</div>{originalReceiptAmounts && fields.some(field => field.name === "original_amount" && fieldGroup(field) === name) && <ReceiptAmounts gross={values.original_amount || ""} fee={values.original_fee_amount || ""} confirmed={!!values.original_fee_amount?.trim()} currency={values.currency || String(row?.values.currency || "") || t("原币")} original />}{receiptAmounts && fields.some(field => ["settlement_amount", "gross_money", "fee_money"].includes(field.name) && fieldGroup(field) === name) && <ReceiptAmounts gross={receiptGross} fee={values.fee_money || ""} confirmed={receiptFeeConfirmed} />}</Container>; })}
       {!command.result && evidenceField && operatorID && <FinanceEvidenceUpload operatorID={operatorID} disabled={frozen} onPendingChange={setEvidencePending} attach={reference => change(evidenceField.name, [values[evidenceField.name],reference].filter(Boolean).join("\n"))} />}
-      {!command.result && operation.name === "purchase" && /\/procurement\//.test(operation.path) && <PurchasePreview tiers={row?.values.gift_tiers} amount={values.amount_money || ""} />}
+      {!command.result && procurementPurchase && <PurchasePreview tiers={row?.values.gift_tiers} amount={values.amount_money || ""} />}
+      {!command.result && replenishment && Array.isArray(replenishmentTiers) && <PurchasePreview tiers={replenishmentTiers} amount={values.amount_money || ""} />}
       {!command.result && (!simpleProduct || operation.confirmation) && <div className="th-review"><h3 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-brand-emphasis" aria-hidden="true" />{t("提交前核对")}</h3>{operation.name === "waive_balance_close" ? <p className="mt-3 text-sm text-ink-secondary">{t("已确认放弃的支付余额")} <strong className="ml-2 font-semibold text-ink">{localizeNumberText(values.waive_balance_money, locale)} {monetary.currency}</strong></p> : <Review fields={fields} values={values} files={files} referenceLabels={referenceLabels} />}<p className="mt-3 text-xs leading-6 text-ink-mute">{t("本次操作将保存在当前经营范围。服务器核实成功后，最新结果会同步到业务记录。")}</p>{operation.confirmation && <label className="mt-4 flex items-start gap-3 border-t border-hairline pt-4 text-sm leading-7"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-2 size-4 shrink-0" disabled={disabled} />{t(operation.confirmation)}</label>}</div>}
       <div ref={feedbackRef} className="space-y-4">
       {(validationError || command.error || command.unresolved) && <>
@@ -286,6 +327,26 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
       </div>
     </form>{command.result?.order && <PaymentAction order={command.result.order} automaticGkash={gkash.state} creatingOrder={command.busy} onChangeMethod={operation.name === "checkout" ? () => command.reset() : undefined} onRestartOrder={topup ? () => { setConfirmed(false); command.reset(); } : undefined} />}</>}</>;
   return embedded ? <section className="min-w-0">{content}</section> : <Card className="my-5">{content}</Card>;
+}
+
+function CalculatedPurchaseField({ field, amount }: { field: CommandField; amount: string }) {
+  const { t } = useI18n();
+  const monetary = useMonetary();
+  const id = useId();
+  const helpID = `${id}-help`;
+  let value = "";
+  let help = t("按售价自动计算，每 1 {currency} 购买 {ratio} ATG。", { currency: monetary.currency, ratio: monetary.atg_per_unit });
+  if (monetary.status !== "locked") help = t(monetaryNotReady);
+  else if (amount) {
+    try { value = formatLedgerAtoms(planPurchasedAtoms(amount, monetary.atg_per_unit)); }
+    catch (error) { help = t(error instanceof Error ? error.message : "请填写有效的套餐售价。"); }
+  }
+
+  return <div className="text-sm">
+    <label htmlFor={id} className="flex min-h-7 items-center max-sm:min-h-11">{t(field.label)}</label>
+    <Input id={id} className="mt-2 bg-canvas font-mono" value={value} readOnly placeholder="—" aria-describedby={helpID} />
+    <p className="mt-2 text-xs leading-5 text-ink-mute" id={helpID} aria-live="polite">{help}</p>
+  </div>;
 }
 
 function AccessHandoff({ url, email, password, requiresPasswordChange }: { url: string; email?: string; password?: string; requiresPasswordChange?: boolean }) {
@@ -394,7 +455,7 @@ function ReferenceField({ field, value, disabled, invalid, change, choose, onLab
     // dependent relationship fields, never another record's CAS or enabled flag.
     const permitted = new Set([field.name]);
     if (["merchant_id","external_method_id"].includes(field.name)) ["method_id","fee_rule"].forEach(key=>permitted.add(key));
-    if (field.name === "quote_id" && /\/purchase-quotes$/.test(path)) permitted.add("supplier_id");
+    if (field.name === "quote_id" && /\/purchase-quotes$/.test(path)) ["supplier_id", "gift_tiers"].forEach(key => permitted.add(key));
     if (field.name === "order_id" && /\/orders$/.test(path)) permitted.add("customer_id");
     if (fieldName(field) === "receipt_id" && /\/receipts$/.test(path)) ["amount_money", "currency", "issuer_id"].forEach(key => permitted.add(key));
     if (field.name === "lines.0.order_id" && /\/invoice-orders$/.test(path)) ["issuer_id", "supplier_id"].forEach(key => permitted.add(key));

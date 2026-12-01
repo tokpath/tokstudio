@@ -288,6 +288,11 @@ func (a *Application) plans(c *gin.Context) {
 		handleError(c, e)
 		return
 	}
+	monetary, e := ledger.GetMonetary(ctx, a.DB)
+	if e != nil {
+		handleError(c, e)
+		return
+	}
 	pkgs, e := a.Commerce.ListPackages(ctx, nil, op.ID)
 	if e != nil {
 		handleError(c, e)
@@ -298,16 +303,17 @@ func (a *Application) plans(c *gin.Context) {
 		if p.CurrentQuoteID == nil {
 			continue
 		}
-		q, e := a.Commerce.GetQuote(c.Request.Context(), nil, *p.CurrentQuoteID)
+		q, e := a.Commerce.GetQuote(ctx, nil, *p.CurrentQuoteID)
 		if e != nil {
 			handleError(c, e)
 			return
 		}
+		saleable := monetary.Status == "locked" && q.PurchaseAmountMatches(monetary.Snapshot())
 		status := "disabled"
-		if gates.NewPurchase && p.NewPurchaseEnabled {
+		if saleable && gates.NewPurchase && p.NewPurchaseEnabled {
 			status = "active"
 		}
-		items = append(items, gin.H{"id": p.ID, "name": p.Name, "price_money": q.PriceMoney, "purchase_atg": q.PaidATG, "gift_atg": q.GiftATG, "validity": validity(q.Period), "auto_renew_available": gates.Renewal && p.RenewalEnabled && q.Period != ledger.Lifetime, "status": status, "version": q.Version, "quote_id": q.ID, "terms_summary": commerce.PackageTermsSummary(q), "description": commerce.PackageTermsSummary(q)})
+		items = append(items, gin.H{"id": p.ID, "name": p.Name, "price_money": q.PriceMoney, "purchase_atg": q.PaidATG, "gift_atg": q.GiftATG, "validity": validity(q.Period), "auto_renew_available": saleable && gates.Renewal && p.RenewalEnabled && q.Period != ledger.Lifetime, "status": status, "version": q.Version, "quote_id": q.ID, "terms_summary": commerce.PackageTermsSummary(q), "description": commerce.PackageTermsSummary(q)})
 	}
 	c.JSON(200, gin.H{"items": items})
 }

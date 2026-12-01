@@ -131,7 +131,7 @@ func TestExternalFourSalesChainsKeepPricesFundsSourcesAndCommissionsSeparate(t *
 		}
 	}
 	for _, ch := range []chain{oem, direct, nested} {
-		if _, e = f.coop.DeliverPurchase(f.ctx, nil, cooperation.PurchaseInput{BuyerID: ch.op, SupplierID: ch.parent, OrderID: "funded-stock-" + ch.op, ReceiptReference: "verified-bank-" + ch.op, ActorID: ch.owner, PaidMoney: d(ch.cost), PaidATG: d("800"), GiftATG: d("200"), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: time.Now()}); e != nil {
+		if _, e = f.coop.DeliverPurchase(f.ctx, nil, cooperation.PurchaseInput{BuyerID: ch.op, SupplierID: ch.parent, OrderID: "funded-stock-" + ch.op, ReceiptReference: "verified-bank-" + ch.op, ActorID: ch.owner, PaidMoney: d(ch.cost), GiftATG: d("1000").Sub(d(ch.cost)), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: time.Now()}); e != nil {
 			t.Fatal(e)
 		}
 	}
@@ -181,7 +181,7 @@ func TestExternalFourSalesChainsKeepPricesFundsSourcesAndCommissionsSeparate(t *
 					t.Fatalf("zero threshold KOL qualification %v %+v", e, q)
 				}
 			}
-			q, e := c.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: ch.owner, OperatorID: ch.op, Name: "Chain package", TermsReference: "fixed-order-terms", Timezone: "UTC", PriceMoney: d("60"), PaidATG: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true})
+			q, e := c.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: ch.owner, OperatorID: ch.op, Name: "Chain package", TermsReference: "fixed-order-terms", Timezone: "UTC", PriceMoney: d("60"), GiftATG: d("40"), Period: ledger.Month, NewPurchaseEnabled: true})
 			if e != nil {
 				t.Fatal(e)
 			}

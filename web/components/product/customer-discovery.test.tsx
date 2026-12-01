@@ -159,6 +159,17 @@ it("loads the invited operator's plans and carries the campaign into registratio
   await screen.findAllByText("Invited operator");
 });
 
+it("keeps disabled plans out of the public catalog and explains a stale purchase link", async () => {
+  scenario.customer = false;
+  window.history.replaceState({}, "", "/plans?plan=outdated-plan");
+  vi.stubGlobal("fetch", vi.fn(async () => response({ items: [plan, { ...plan, id: "outdated-plan", name: "旧额度套餐", status: "disabled" }] })));
+  show(<PlansPage />);
+  await screen.findByRole("heading", { name: plan.name });
+  expect(screen.queryByRole("heading", { name: "旧额度套餐" })).toBeNull();
+  expect(screen.getAllByRole("link", { name: "选择套餐，核对成交条款" })).toHaveLength(1);
+  expect(screen.getByText("链接中的套餐当前不可购买，请选择目录中的可用套餐。")).toBeTruthy();
+});
+
 it("keeps the linked model in the browser experience without sending a request", async () => {
   window.history.replaceState({}, "", "/workspace/playground?model=selected%2Fmodel");
   const fetch = vi.fn(async () => response({ items: models }));

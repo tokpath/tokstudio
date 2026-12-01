@@ -329,6 +329,19 @@ test('contracts are private multipart uploads and renewal consent can identify t
   assert.ok(document.components.schemas.Quote.properties.terms_summary);
 });
 
+test('package publication accepts a price and displays purchased ATG as a derived field', () => {
+  const input = body('plans');
+  assert.ok(input.required.includes('price_money'));
+  assert.ok(input.properties.gift_atg);
+  assert.equal(input.properties.paid_atg, undefined);
+  const field = metadata.find(item => item.resource === 'plans').fields.find(item => item.name === 'paid_atg');
+  assert.equal(field.kind, 'read_only');
+  assert.equal(field.derived_from, 'price_money');
+  const fieldSchema = document.components.schemas.Field;
+  assert.ok(fieldSchema.properties.kind.enum.includes('read_only'));
+  assert.equal(fieldSchema.properties.derived_from.type, 'string');
+});
+
 test('procurement uses progressive bonus bands and one whole external payment per order', () => {
   const schemas = document.components.schemas;
   const quote = schemas.Operator_procurement_quote;

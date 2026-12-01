@@ -80,11 +80,11 @@ func takeoverFixture(t *testing.T) (fixture, fixture, commerce.Order, usage.KeyS
 	if _, e = brand.s.Incentives.SetPolicy(brand.ctx, nil, owner, created.Operator.ID, incentives.PolicyInput{ThresholdMoney: d("100"), DirectRate: d("0.15"), IndirectRate: d("0.05"), ConfirmationSeconds: 3600, RewardValiditySeconds: 86400, KOLCrossActivityLimit: 10}); e != nil {
 		t.Fatal(e)
 	}
-	// Verified wholesale fact: paid 60 USD for 100 purchased + 100 gift ATG.
-	if _, e = brand.s.Cooperation.DeliverPurchase(brand.ctx, nil, cooperation.PurchaseInput{BuyerID: created.Operator.ID, SupplierID: brand.operator, OrderID: uuid.NewString(), ReceiptReference: "verified-wholesale-bank-fact", ActorID: brand.owner, PaidMoney: d("60"), PaidATG: d("100"), GiftATG: d("100"), ExitTerms: json.RawMessage(`{"version":1,"voluntary_refund":false,"method":"non_refundable","terms_reference":"signed-wholesale-v1"}`), At: time.Now().UTC()}); e != nil {
+	// Verified wholesale fact: paid 60 USD for 60 purchased + 140 gift ATG.
+	if _, e = brand.s.Cooperation.DeliverPurchase(brand.ctx, nil, cooperation.PurchaseInput{BuyerID: created.Operator.ID, SupplierID: brand.operator, OrderID: uuid.NewString(), ReceiptReference: "verified-wholesale-bank-fact", ActorID: brand.owner, PaidMoney: d("60"), GiftATG: d("140"), ExitTerms: json.RawMessage(`{"version":1,"voluntary_refund":false,"method":"non_refundable","terms_reference":"signed-wholesale-v1"}`), At: time.Now().UTC()}); e != nil {
 		t.Fatal(e)
 	}
-	quote, e := brand.s.Commerce.PublishPackage(brand.ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: created.Operator.ID, Name: "Channel monthly", TermsReference: "channel-terms", Timezone: "UTC", PriceMoney: d("80"), PaidATG: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
+	quote, e := brand.s.Commerce.PublishPackage(brand.ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: created.Operator.ID, Name: "Channel monthly", TermsReference: "channel-terms", Timezone: "UTC", PriceMoney: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
 	if e != nil {
 		t.Fatal(e)
 	}

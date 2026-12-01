@@ -338,17 +338,17 @@ func TestPostgresCustomerCanFindAndCancelOlderRenewalWhilePaused(t *testing.T) {
 	status, me, _ := f.call(t, "GET", "/v1/auth/me", nil, "")
 	mustOK(t, status, me)
 	customer := me["customer"].(map[string]any)["id"].(string)
-	original, err := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: op, Name: "Monthly audit plan", PriceMoney: ledger.FromInt64(10), PaidATG: ledger.FromInt64(100), Period: ledger.Month, Timezone: "UTC", NewPurchaseEnabled: true, RenewalEnabled: true})
+	original, err := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: op, Name: "Monthly audit plan", PriceMoney: ledger.FromInt64(10), Period: ledger.Month, Timezone: "UTC", NewPurchaseEnabled: true, RenewalEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	later, err := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: op, Name: "Lifetime audit plan", PriceMoney: ledger.FromInt64(10), PaidATG: ledger.FromInt64(100), Period: ledger.Lifetime, Timezone: "UTC", NewPurchaseEnabled: true})
+	later, err := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: op, Name: "Lifetime audit plan", PriceMoney: ledger.FromInt64(10), Period: ledger.Lifetime, Timezone: "UTC", NewPurchaseEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC().Add(-time.Hour)
 	expiry := now.AddDate(0, 1, 0)
-	order := commerce.Order{ID: uuid.NewString(), OperatorID: op, OriginalOperatorID: op, OriginalOwnershipVersion: 1, BrandID: f.a.Installation.BrandID, CustomerID: customer, BusinessKey: uuid.NewString(), Fingerprint: "audit37 projection", OwnershipVersion: 1, Kind: "package", QuoteID: &original.ID, DueMoney: ledger.FromInt64(10), PaidATG: ledger.FromInt64(100), InternalStatus: "none", CoverageStatus: "none", Status: "completed", Period: ledger.Month, Timezone: "UTC", ExpiresAt: expiry, CreatedAt: now, CompletedAt: &now}
+	order := commerce.Order{ID: uuid.NewString(), OperatorID: op, OriginalOperatorID: op, OriginalOwnershipVersion: 1, BrandID: f.a.Installation.BrandID, CustomerID: customer, BusinessKey: uuid.NewString(), Fingerprint: "audit37 projection", OwnershipVersion: 1, Kind: "package", QuoteID: &original.ID, DueMoney: original.PriceMoney, PaidATG: original.PaidATG, InternalStatus: "none", CoverageStatus: "none", Status: "completed", Period: ledger.Month, Timezone: "UTC", ExpiresAt: expiry, CreatedAt: now, CompletedAt: &now}
 	d := commerce.Delivery{ID: uuid.NewString(), OrderID: order.ID, EffectiveAt: now, ExpiresAt: &expiry, DeliveredAt: now}
 	if err = f.a.DB.Table("commerce_orders").Create(&order).Error; err != nil {
 		t.Fatal(err)

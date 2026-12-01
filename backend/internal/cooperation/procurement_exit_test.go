@@ -16,7 +16,7 @@ func (allowRemoval) RequireProcurementRemoval(context.Context, *gorm.DB, string,
 }
 func TestPostgresRemovalSeparatesConsumptionAndBookCost(t *testing.T) {
 	f := setup(t)
-	f.purchase(t, "first", "80", "80", "20")
+	f.purchase(t, "first", "80", "20")
 	h, e := f.s.ReserveProcurement(f.ctx, nil, f.channel, "usage-first", amount("30"), time.Now().Add(time.Minute))
 	if e != nil {
 		t.Fatal(e)
@@ -25,7 +25,7 @@ func TestPostgresRemovalSeparatesConsumptionAndBookCost(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	f.purchase(t, "second", "60", "100", "0")
+	f.purchase(t, "second", "60", "40")
 	var removal ProcurementRemoval
 	e = f.db.Transaction(func(tx *gorm.DB) error {
 		var e error
@@ -68,7 +68,7 @@ func TestPostgresRemovalSeparatesConsumptionAndBookCost(t *testing.T) {
 }
 func TestPostgresReversalRestoresOriginalCostAfterDifferentPricePurchase(t *testing.T) {
 	f := setup(t)
-	f.purchase(t, "original", "80", "80", "20")
+	f.purchase(t, "original", "80", "20")
 	h, e := f.s.ReserveProcurement(f.ctx, nil, f.channel, "corrected-request", amount("30"), time.Now().Add(time.Minute))
 	if e != nil {
 		t.Fatal(e)
@@ -77,7 +77,7 @@ func TestPostgresReversalRestoresOriginalCostAfterDifferentPricePurchase(t *test
 	if e != nil {
 		t.Fatal(e)
 	}
-	f.purchase(t, "later", "60", "100", "0")
+	f.purchase(t, "later", "60", "40")
 	reverse := func(key, q string) (ProcurementReversal, error) {
 		var result ProcurementReversal
 		e := f.db.Transaction(func(tx *gorm.DB) error {

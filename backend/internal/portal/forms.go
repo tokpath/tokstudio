@@ -27,7 +27,8 @@ func businessFields(o operation) []field {
 		renewal := defaultField("renewal_enabled", "允许到期续费", "boolean", false)
 		renewal.VisibleWhen = &fieldVisibility{Field: "period", Values: []string{"month", "quarter", "year"}}
 		renewal.Help = "仅允许客户自行授权续费，不会替客户开启。停止新购与停止续费分别控制，已购权益保持原条款。"
-		return []field{optional("package_id", "套餐", "hidden"), f("name", "套餐名称", "text"), f("price_money", "售价 结算币种", "decimal"), f("paid_atg", "购买额度 ATG", "decimal"), defaultField("gift_atg", "赠送额度 ATG", "decimal", "0"), period, packageTermsField(), defaultField("new_purchase_enabled", "允许新购", "boolean", true), renewal, version}
+		purchased := field{Name: "paid_atg", Label: "购买额度 ATG", Kind: "read_only", DerivedFrom: "price_money", Help: "按售价乘以全系统 ATG 基础比例自动计算。"}
+		return []field{optional("package_id", "套餐", "hidden"), f("name", "套餐名称", "text"), f("price_money", "售价 结算币种", "decimal"), purchased, defaultField("gift_atg", "赠送额度 ATG", "decimal", "0"), period, packageTermsField(), defaultField("new_purchase_enabled", "允许新购", "boolean", true), renewal, version}
 	case "operators":
 		return []field{selectField("kind", "合作类型", "oem|独立OEM品牌", "channel|同品牌渠道"), f("name", "经营方名称", "text"), f("legal_name", "实际经营主体", "text"), cooperationBrandNameField(), optional("supply_terms", "合作约定说明（可选）", "textarea"), optional("contract_attachment_id", "已上传合作合同（可选）", "text")}
 	case "commissions":

@@ -30,6 +30,8 @@ var (
 	ErrReceiptRestricted = errors.New("commerce: original receipt needs dispute or refund review before a new allocation")
 )
 
+var ErrPackagePurchaseOutOfDate = errors.New("commerce: package purchase amount requires republication")
+
 type Package struct {
 	SourceOperatorID   *string   `json:"source_operator_id,omitempty"`
 	SourcePackageID    *string   `json:"source_package_id,omitempty"`
@@ -55,6 +57,8 @@ type PackageQuote struct {
 	TermsReference string         `json:"terms_reference"`
 	TermsSummary   string         `json:"terms_summary"`
 	CreatedAt      time.Time      `json:"created_at"`
+
+	PaidATGRemainder string `json:"-"`
 }
 type PublishPackageInput struct {
 	ActorStaffID       string         `json:"actor_staff_id"`
@@ -66,11 +70,13 @@ type PublishPackageInput struct {
 	Timezone           string         `json:"timezone"`
 	ExpectedVersion    int64          `json:"expected_version"`
 	PriceMoney         ledger.Decimal `json:"price_money"`
-	PaidATG            ledger.Decimal `json:"paid_atg"`
 	GiftATG            ledger.Decimal `json:"gift_atg"`
 	Period             ledger.Period  `json:"period"`
 	NewPurchaseEnabled bool           `json:"new_purchase_enabled"`
 	RenewalEnabled     bool           `json:"renewal_enabled"`
+
+	// Deprecated: the amount is calculated from PriceMoney and the effective ratio.
+	PaidATG ledger.Decimal `json:"-"`
 }
 type Order struct {
 	MonetarySnapshot         ledger.MonetarySnapshot `json:"monetary_snapshot" gorm:"serializer:json;type:jsonb"`

@@ -134,12 +134,12 @@ func (s *demoBuilder) operator(parent, actor, email, name string, kind organizat
 		return created, owner, e
 	}
 	terms := json.RawMessage(`{"version":1,"voluntary_refund":false,"method":"non_refundable","terms_reference":"TEST DATA ONLY"}`)
-	paid, quantity := ledger.FromInt64(800), ledger.FromInt64(1000)
+	paid := ledger.FromInt64(800)
 	if kind == organization.OEM {
 		// Cover the OEM channel's opening procurement and retain room to sell.
-		paid, quantity = ledger.FromInt64(1600), ledger.FromInt64(2000)
+		paid = ledger.FromInt64(1600)
 	}
-	_, e = s.a.Cooperation.DeliverPurchase(s.ctx, s.tx, cooperation.PurchaseInput{BuyerID: created.Operator.ID, SupplierID: parent, OrderID: uuid.NewString(), ReceiptReference: demoEvidence, ActorID: actor, PaidMoney: paid, PaidATG: quantity, ExitTerms: terms, At: time.Now()})
+	_, e = s.a.Cooperation.DeliverPurchase(s.ctx, s.tx, cooperation.PurchaseInput{BuyerID: created.Operator.ID, SupplierID: parent, OrderID: uuid.NewString(), ReceiptReference: demoEvidence, ActorID: actor, PaidMoney: paid, ExitTerms: terms, At: time.Now()})
 	if e != nil {
 		return created, owner, e
 	}
@@ -163,11 +163,11 @@ func (s *demoBuilder) setup(operator, actor string) (commerce.PackageQuote, ince
 	if e != nil {
 		return commerce.PackageQuote{}, policy, e
 	}
-	quote, e := s.a.Commerce.PublishPackage(s.ctx, s.tx, commerce.PublishPackageInput{ActorStaffID: actor, OperatorID: operator, Name: "测试 · 月度体验包", TermsReference: demoEvidence, Timezone: "Asia/Shanghai", PriceMoney: d("80"), PaidATG: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
+	quote, e := s.a.Commerce.PublishPackage(s.ctx, s.tx, commerce.PublishPackageInput{ActorStaffID: actor, OperatorID: operator, Name: "测试 · 月度体验包", TermsReference: demoEvidence, Timezone: "Asia/Shanghai", PriceMoney: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
 	if e != nil {
 		return quote, policy, e
 	}
-	_, e = s.a.Commerce.PublishPackage(s.ctx, s.tx, commerce.PublishPackageInput{ActorStaffID: actor, OperatorID: operator, Name: "测试 · 长期备用包", TermsReference: demoEvidence, Timezone: "Asia/Shanghai", PriceMoney: d("20"), PaidATG: d("20"), GiftATG: d("2"), Period: ledger.Lifetime, NewPurchaseEnabled: true})
+	_, e = s.a.Commerce.PublishPackage(s.ctx, s.tx, commerce.PublishPackageInput{ActorStaffID: actor, OperatorID: operator, Name: "测试 · 长期备用包", TermsReference: demoEvidence, Timezone: "Asia/Shanghai", PriceMoney: d("20"), GiftATG: d("2"), Period: ledger.Lifetime, NewPurchaseEnabled: true})
 	if e != nil {
 		return quote, policy, e
 	}

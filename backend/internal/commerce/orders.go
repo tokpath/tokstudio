@@ -91,6 +91,14 @@ func (s *Service) CreateOrder(ctx context.Context, tx *gorm.DB, in CreateOrderIn
 		if baseErr != nil {
 			return baseErr
 		}
+		if kind == "package" {
+			if base.Status != "locked" {
+				return ledger.ErrMonetaryNotReady
+			}
+			if !quote.PurchaseAmountMatches(base.Snapshot()) {
+				return ErrPackagePurchaseOutOfDate
+			}
+		}
 		o := Order{MonetarySnapshot: base.Snapshot(), ID: uuid.NewString(), OperatorID: in.OperatorID, BrandID: own.BrandID, CustomerID: in.CustomerID, OwnershipVersion: own.Version, BusinessKey: in.BusinessKey, Fingerprint: fingerprint(in), Kind: kind, QuoteID: &quote.ID, DueMoney: quote.PriceMoney, PaidATG: quote.PaidATG, PackageGiftATG: quote.GiftATG, InternalMoney: in.InternalMoney, CommissionMoney: in.CommissionMoney, InternalStatus: "none", CoverageStatus: "none", Status: "pending", Period: quote.Period, Timezone: quote.Timezone, SubscriptionID: in.SubscriptionID, CycleDueAt: in.CycleDueAt, ExpiresAt: s.now().Add(validity(in.Validity)), CreatedAt: s.now()}
 		o.OriginalOperatorID = o.OperatorID
 		o.OriginalOwnershipVersion = o.OwnershipVersion

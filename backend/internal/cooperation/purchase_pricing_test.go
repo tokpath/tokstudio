@@ -3,11 +3,12 @@ package cooperation
 import (
 	"encoding/json"
 	"errors"
+	"testing"
+	"time"
+
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"testing"
-	"time"
 )
 
 func tierFixture() []PurchaseGiftTier {
@@ -30,6 +31,29 @@ func TestPurchaseProgressiveTiers(t *testing.T) {
 		t.Fatal("fractional calculation evidence lost", r, e)
 	}
 }
+
+func TestPostgresDirectProcurementUsesEffectiveRatioOnRetry(t *testing.T) {
+	f := setupMonetary(t, "CNY", "1.25")
+	in := PurchaseInput{BuyerID: f.channel, SupplierID: f.platform, OrderID: "verified-legacy-open", ReceiptReference: "verified:purchase", ActorID: f.owner, PaidMoney: amount("3.123456789012345679"), PaidATG: amount("789"), GiftATG: amount("1"), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: time.Now().UTC()}
+	lot, err := f.s.DeliverPurchase(f.ctx, nil, in)
+	if err != nil || lot.PaidATG.String() != "3.904320986265432098" || lot.GiftATG.String() != "1" || lot.PaidATGRemainder != "3/4000000000000000000" {
+		t.Fatal("opening inventory was not derived from the verified amount", lot, err)
+	}
+	in.PaidATG = amount("555")
+	replay, err := f.s.DeliverPurchase(f.ctx, nil, in)
+	if err != nil || replay.ID != lot.ID || replay.PaidATGRemainder != lot.PaidATGRemainder {
+		t.Fatal("ignored purchase amount changed the delivery or lost its precision evidence", replay, err)
+	}
+	in.PaidMoney = amount("5")
+	if _, err = f.s.DeliverPurchase(f.ctx, nil, in); !errors.Is(err, ErrConflict) {
+		t.Fatal("a different verified amount reused the recorded delivery", err)
+	}
+	position, err := f.s.Position(f.ctx, nil, f.channel)
+	if err != nil || position.Quantity.Cmp(lot.Remaining) != 0 || position.Cost.Cmp(lot.PaidMoney) != 0 {
+		t.Fatal("retries duplicated the opening inventory", position, err)
+	}
+}
+
 func TestPostgresPurchaseOneWholePaymentAndOfflineDelivery(t *testing.T) {
 	f, _, _, _ := replenishmentFixture(t, "")
 	q, e := f.s.PublishPurchaseQuote(f.ctx, nil, f.owner, PurchaseQuote{SupplierID: f.platform, BuyerID: f.channel, GiftTiers: tierFixture(), Enabled: true})

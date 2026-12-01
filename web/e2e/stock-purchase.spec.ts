@@ -16,12 +16,14 @@ test("unconfigured channel can buy stock and sees preparation and blocked-quote 
   await page.screenshot({path:info.outputPath("stock-purchase-before-models.png"),fullPage:true});
   await page.getByRole("button",{name:"按金额采购",exact:true}).click();
   const panel=page.getByRole("dialog").last();
-  await panel.getByLabel("本次采购结算币种",{exact:true}).fill("1000");
+  await panel.locator('[data-command-field="amount_money"]').getByRole("textbox").fill("1000");
+  await expect(panel.getByText("购买 1000 ATG + 赠送 0 ATG = 合计 1000 ATG",{exact:true})).toBeVisible();
   await panel.getByRole("checkbox").check();
   const saved=page.waitForResponse(response=>response.url().endsWith("/purchase")&&response.request().method()==="POST");
   await panel.getByRole("button",{name:"按金额采购",exact:true}).click();
   const response=await saved;
   expect(response.status()).toBe(200);
+  expect(response.request().postDataJSON()).toEqual({amount_money:"1000"});
   expect((await response.json()).status).toBe("awaiting_payment");
   await panel.getByRole("button",{name:"关闭办理面板",exact:true}).click();
   await page.getByRole("tab",{name:"采购订单",exact:true}).click();

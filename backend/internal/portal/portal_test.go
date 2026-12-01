@@ -726,8 +726,11 @@ func TestPostgresClosingRequiresOriginalOrderResolutionAndExactBalanceConsent(t 
 }
 
 func TestPostgresPublicContextAndManagementActions(t *testing.T) {
-	f := setupPortal(t)
+	f := setupPortalMonetary(t, false)
 	ctx := context.Background()
+	if err := f.a.DB.Exec("UPDATE ledger_monetary_settings SET atg_per_unit=2.5,effective_at=clock_timestamp()-interval '1 minute'").Error; err != nil {
+		t.Fatal(err)
+	}
 	status, out, _ := f.call(t, "GET", "/v1/public/context", nil, "")
 	mustOK(t, status, out)
 	if out["operator"].(map[string]any)["id"] != f.a.Installation.OperatorID {
@@ -751,9 +754,9 @@ func TestPostgresPublicContextAndManagementActions(t *testing.T) {
 	if status != 404 {
 		t.Fatal("removed approval inbox remains available", status, out)
 	}
-	// Ordinary package UI submits explicit fields, without constructing JSON.
+	// Legacy callers can still include paid_atg. The effective rate determines the quote.
 	action := uuid.NewString()
-	in := map[string]any{"name": "HTTP real package", "price_money": "12.34567890123456789", "paid_atg": "40", "gift_atg": "2", "period": "month", "timezone": "UTC", "terms_reference": "published terms", "new_purchase_enabled": true, "renewal_enabled": true, "expected_version": 0}
+	in := map[string]any{"name": "HTTP real package", "price_money": "12.345678901234567891", "paid_atg": "40", "gift_atg": "2", "period": "month", "timezone": "UTC", "terms_reference": "published terms", "new_purchase_enabled": true, "renewal_enabled": true, "expected_version": 0}
 	status, out, _ = f.call(t, "POST", scope+"/plans", in, action)
 	mustOK(t, status, out)
 	packageID := out["id"].(string)
@@ -768,12 +771,24 @@ func TestPostgresPublicContextAndManagementActions(t *testing.T) {
 	}
 	status, out, _ = f.call(t, "GET", scope+"/plans", nil, "")
 	mustOK(t, status, out)
+	v := out["items"].([]any)[0].(map[string]any)["values"].(map[string]any)
+	if v["paid_atg"] != "30.864197253086419727" || v["gift_atg"] != "2" || v["purchase_amount_out_of_date"] != nil {
+		t.Fatal("publication did not use the exact calculated purchase amount", v)
+	}
 	operations := out["operations"].([]any)
 	fields := operations[0].(map[string]any)["fields"].([]any)
-	for _, field := range fields {
-		if field.(map[string]any)["kind"] == "json" {
+	var purchased map[string]any
+	for _, raw := range fields {
+		field := raw.(map[string]any)
+		if field["kind"] == "json" {
 			t.Fatal("ordinary package UI still asks for JSON")
 		}
+		if field["name"] == "paid_atg" {
+			purchased = field
+		}
+	}
+	if purchased["kind"] != "read_only" || purchased["derived_from"] != "price_money" || purchased["required"] == true {
+		t.Fatal("purchase amount is not declared read-only and derived", purchased)
 	}
 	status, out, _ = f.call(t, "POST", scope+"/invoices", map[string]any{"instructions": "Invoice processing within three working days", "expected_version": 0}, "")
 	mustOK(t, status, out)

@@ -193,6 +193,9 @@ type fixture struct {
 func setup(t *testing.T) fixture {
 	t.Helper()
 	db := integrationDB(t)
+	if err := db.Exec("UPDATE ledger_monetary_settings SET atg_per_unit=1.25,effective_at=clock_timestamp()-interval '1 minute' WHERE id='platform'").Error; err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	org := organization.New(db)
 	owner := uuid.NewString()
@@ -227,7 +230,7 @@ func setup(t *testing.T) fixture {
 	s.SetCommissionFunding(commissionFundingDouble{})
 	cap := &capacityDouble{}
 	s.SetSalesCoverage(cap)
-	quote, err := s.PublishPackage(ctx, nil, PublishPackageInput{ActorStaffID: owner, OperatorID: p.Operator.ID, Name: "Monthly", TermsReference: "terms-v1", Timezone: "UTC", PriceMoney: d("80"), PaidATG: d("100"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
+	quote, err := s.PublishPackage(ctx, nil, PublishPackageInput{ActorStaffID: owner, OperatorID: p.Operator.ID, Name: "Monthly", TermsReference: "terms-v1", Timezone: "UTC", PriceMoney: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +330,7 @@ func TestPostgresDirectReceiptDeliveryFailureRetryAndImmutableQuote(t *testing.T
 	if err != nil || len(grants) != 0 {
 		t.Fatalf("partial grant persisted: %+v %v", grants, err)
 	}
-	_, err = f.s.PublishPackage(f.ctx, nil, PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, PackageID: f.quote.PackageID, ExpectedVersion: 1, Name: "Monthly", TermsReference: "terms-v2", Timezone: "UTC", PriceMoney: d("120"), PaidATG: d("90"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
+	_, err = f.s.PublishPackage(f.ctx, nil, PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, PackageID: f.quote.PackageID, ExpectedVersion: 1, Name: "Monthly", TermsReference: "terms-v2", Timezone: "UTC", PriceMoney: d("120"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -745,7 +748,7 @@ func TestPostgresRenewalNoticeConsentFundingAndUniqueCycle(t *testing.T) {
 	if _, err = f.s.RenewSubscription(f.ctx, nil, sub.ID); !errors.Is(err, ErrRenewalNotDue) {
 		t.Fatalf("duplicate cycle renewed: %v", err)
 	}
-	worse, err := f.s.PublishPackage(f.ctx, nil, PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, PackageID: f.quote.PackageID, ExpectedVersion: 1, Name: "Monthly", TermsReference: "terms-v1", Timezone: "UTC", PriceMoney: d("100"), PaidATG: d("200"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
+	worse, err := f.s.PublishPackage(f.ctx, nil, PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, PackageID: f.quote.PackageID, ExpectedVersion: 1, Name: "Monthly", TermsReference: "terms-v1", Timezone: "UTC", PriceMoney: d("100"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}

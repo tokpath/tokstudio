@@ -100,6 +100,7 @@ func (ProcurementPosition) TableName() string { return "cooperation_procurement_
 type ProcurementLot struct {
 	ID, BuyerID, OrderID, ReceiptReference string
 	PaidMoney, PaidATG, GiftATG, Remaining ledger.Decimal
+	PaidATGRemainder                       string `json:"-"`
 	PaidConsumed, GiftConsumed             ledger.Decimal
 	PaidRemoved, GiftRemoved               ledger.Decimal
 	Fingerprint                            string
@@ -111,9 +112,10 @@ func (ProcurementLot) TableName() string { return "cooperation_procurement_lots"
 
 type PurchaseInput struct {
 	BuyerID, SupplierID, OrderID, ReceiptReference, ActorID string
-	PaidMoney, PaidATG, GiftATG                             ledger.Decimal
-	ExitTerms                                               json.RawMessage
-	At                                                      time.Time
+	// PaidATG is used only for fulfillment of an accepted purchase order.
+	PaidMoney, PaidATG, GiftATG ledger.Decimal
+	ExitTerms                   json.RawMessage
+	At                          time.Time
 }
 
 func (s *Service) Position(ctx context.Context, tx *gorm.DB, buyer string) (ProcurementPosition, error) {
@@ -139,14 +141,18 @@ func (s *Service) HasProcurementStock(ctx context.Context, tx *gorm.DB, buyers [
 	return count == int64(len(buyers)), err
 }
 
-// DeliverPurchase consumes an already verified full payment fact. The application
-// validates its allocation to the immutable wholesale quote in the same transaction.
+// DeliverPurchase records an independently verified purchase using the effective
+// base ratio. Ordinary wholesale orders are delivered from their accepted snapshots.
 func (s *Service) DeliverPurchase(ctx context.Context, tx *gorm.DB, in PurchaseInput) (ProcurementLot, error) {
+	return s.deliverPurchase(ctx, tx, in, true)
+}
+
+func (s *Service) deliverPurchase(ctx context.Context, tx *gorm.DB, in PurchaseInput, derivePaidAmount bool) (ProcurementLot, error) {
 	var terms ProcurementExitTerms
 	if json.Unmarshal(in.ExitTerms, &terms) != nil || terms.VoluntaryRefund || terms.Method != "" && terms.Method != "non_refundable" {
 		return ProcurementLot{}, ErrExitTerms
 	}
-	if in.OrderID == "" || in.ReceiptReference == "" || in.ActorID == "" || in.At.IsZero() || !json.Valid(in.ExitTerms) || in.PaidMoney.Sign() < 0 || in.PaidATG.Sign() < 0 || in.GiftATG.Sign() < 0 || in.PaidATG.Add(in.GiftATG).Sign() <= 0 || (in.PaidMoney.Sign() > 0 && in.PaidATG.Sign() <= 0) {
+	if in.OrderID == "" || in.ReceiptReference == "" || in.ActorID == "" || in.At.IsZero() || in.PaidMoney.Sign() < 0 || !in.PaidMoney.Valid() || in.GiftATG.Sign() < 0 || !in.GiftATG.Valid() {
 		return ProcurementLot{}, ledger.ErrAmount
 	}
 	var result ProcurementLot
@@ -163,6 +169,9 @@ func (s *Service) DeliverPurchase(ctx context.Context, tx *gorm.DB, in PurchaseI
 		}
 		e = t.First(&result, "order_id=?", in.OrderID).Error
 		if e == nil {
+			if derivePaidAmount {
+				in.PaidATG = result.PaidATG
+			}
 			if result.Fingerprint != hash(in) {
 				return ErrConflict
 			}
@@ -170,6 +179,28 @@ func (s *Service) DeliverPurchase(ctx context.Context, tx *gorm.DB, in PurchaseI
 		}
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e
+		}
+		var paidRemainder string
+		if derivePaidAmount {
+			in.PaidATG = ledger.Zero()
+			if in.PaidMoney.Sign() > 0 {
+				base, e := ledger.RequireMonetary(ctx, t)
+				if e != nil {
+					return e
+				}
+				paid, remainder, e := base.Snapshot().PurchasedATG(in.PaidMoney)
+				if e != nil {
+					return e
+				}
+				in.PaidATG = paid
+				if remainder.Sign() != 0 {
+					paidRemainder = remainder.RatString()
+				}
+			}
+		}
+		qty := in.PaidATG.Add(in.GiftATG)
+		if in.PaidATG.Sign() < 0 || !qty.Valid() || qty.Sign() <= 0 || in.PaidMoney.Sign() > 0 && in.PaidATG.Sign() <= 0 {
+			return ledger.ErrAmount
 		}
 		p, e := s.Position(ctx, t, in.BuyerID)
 		if errors.Is(e, gorm.ErrRecordNotFound) {
@@ -191,7 +222,6 @@ func (s *Service) DeliverPurchase(ctx context.Context, tx *gorm.DB, in PurchaseI
 		if e != nil {
 			return e
 		}
-		qty := in.PaidATG.Add(in.GiftATG)
 		position, e := (ledger.Position{Quantity: p.Quantity, Cost: p.Cost}).Receive(qty, in.PaidMoney)
 		if e != nil {
 			return e
@@ -203,7 +233,7 @@ func (s *Service) DeliverPurchase(ctx context.Context, tx *gorm.DB, in PurchaseI
 		if e = t.Model(&ProcurementPosition{}).Where("buyer_id=?", in.BuyerID).Updates(map[string]any{"quantity": position.Quantity, "cost": position.Cost, "version": gorm.Expr("version+1")}).Error; e != nil {
 			return e
 		}
-		result = ProcurementLot{ID: uuid.NewString(), BuyerID: in.BuyerID, OrderID: in.OrderID, ReceiptReference: in.ReceiptReference, PaidMoney: in.PaidMoney, PaidATG: in.PaidATG, GiftATG: in.GiftATG, Remaining: qty, Fingerprint: hash(in), ExitTerms: in.ExitTerms, DeliveredAt: in.At}
+		result = ProcurementLot{ID: uuid.NewString(), BuyerID: in.BuyerID, OrderID: in.OrderID, ReceiptReference: in.ReceiptReference, PaidMoney: in.PaidMoney, PaidATG: in.PaidATG, PaidATGRemainder: paidRemainder, GiftATG: in.GiftATG, Remaining: qty, Fingerprint: hash(in), ExitTerms: in.ExitTerms, DeliveredAt: in.At}
 		return t.Create(&result).Error
 	})
 	return result, err

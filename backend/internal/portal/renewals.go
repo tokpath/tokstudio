@@ -9,6 +9,7 @@ import (
 
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
@@ -60,11 +61,20 @@ func (a *Application) runRenewal(ctx context.Context, p workerPayload) error {
 		if pkg.CurrentQuoteID == nil || !pkg.RenewalEnabled {
 			return nil
 		}
-		ready = true
 		quote, e := a.Commerce.GetQuote(ctx, tx, *pkg.CurrentQuoteID)
 		if e != nil {
 			return e
 		}
+		if quote.ID != s.AuthorizedQuoteID {
+			base, err := ledger.RequireMonetary(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if !quote.PurchaseAmountMatches(base.Snapshot()) {
+				return nil
+			}
+		}
+		ready = true
 		var notice renewalNotice
 		q := tx.Where("subscription_id=? AND quote_id=? AND cycle_due_at=?", s.ID, quote.ID, s.NextDueAt).Limit(1).Find(&notice)
 		if q.Error != nil {

@@ -20,7 +20,7 @@ func (a *Application) Check(ctx context.Context, tx *gorm.DB, op organization.Op
 	if connection == nil {
 		connection = a.DB
 	}
-	_, err := ledger.RequireMonetary(ctx, connection)
+	monetary, err := ledger.RequireMonetary(ctx, connection)
 	if err != nil && !errors.Is(err, ledger.ErrMonetaryNotReady) {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func (a *Application) Check(ctx context.Context, tx *gorm.DB, op organization.Op
 
 	switch feature {
 	case organization.NewPurchase, organization.Renewal:
-		quantity, err := a.minimumSaleATG(ctx, tx, op.ID, feature)
+		quantity, err := a.minimumSaleATG(ctx, tx, op.ID, feature, monetary)
 		if err != nil {
 			return nil, err
 		}
@@ -104,7 +104,7 @@ func (a *Application) Check(ctx context.Context, tx *gorm.DB, op organization.Op
 	return requirements, nil
 }
 
-func (a *Application) minimumSaleATG(ctx context.Context, tx *gorm.DB, operator string, feature organization.BusinessFeature) (ledger.Decimal, error) {
+func (a *Application) minimumSaleATG(ctx context.Context, tx *gorm.DB, operator string, feature organization.BusinessFeature, monetary ledger.MonetarySettings) (ledger.Decimal, error) {
 	packages, err := a.Commerce.ListPackages(ctx, tx, operator)
 	if err != nil {
 		return ledger.Zero(), err
@@ -119,6 +119,9 @@ func (a *Application) minimumSaleATG(ctx context.Context, tx *gorm.DB, operator 
 			return ledger.Zero(), err
 		}
 		if feature == organization.Renewal && quote.Period == ledger.Lifetime {
+			continue
+		}
+		if feature == organization.NewPurchase && monetary.Status == "locked" && !quote.PurchaseAmountMatches(monetary.Snapshot()) {
 			continue
 		}
 		quantity := quote.PaidATG.Add(quote.GiftATG)

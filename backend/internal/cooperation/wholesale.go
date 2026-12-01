@@ -331,7 +331,7 @@ func (s *Service) FulfillPurchase(ctx context.Context, tx *gorm.DB, orderID, act
 		if e != nil {
 			return e
 		}
-		lot, e = s.DeliverPurchase(ctx, t, PurchaseInput{BuyerID: o.BuyerID, SupplierID: o.SupplierID, OrderID: o.ID, ReceiptReference: "purchase-order:" + o.ID, ActorID: actor, PaidMoney: o.DueMoney, PaidATG: o.PaidATG, GiftATG: o.GiftATG, ExitTerms: o.ExitTerms, At: now})
+		lot, e = s.deliverPurchase(ctx, t, PurchaseInput{BuyerID: o.BuyerID, SupplierID: o.SupplierID, OrderID: o.ID, ReceiptReference: "purchase-order:" + o.ID, ActorID: actor, PaidMoney: o.DueMoney, PaidATG: o.PaidATG, GiftATG: o.GiftATG, ExitTerms: o.ExitTerms, At: now}, false)
 		if e != nil {
 			return e
 		}

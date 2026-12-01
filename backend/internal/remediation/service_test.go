@@ -109,7 +109,7 @@ func setup(t *testing.T) fixture {
 	if _, e = inc.SetPolicy(ctx, nil, owner, p.Operator.ID, incentives.PolicyInput{ThresholdMoney: d("100"), DirectRate: d("0.15"), IndirectRate: d("0.05"), ConfirmationSeconds: 3600, RewardValiditySeconds: 86400, KOLCrossActivityLimit: 10}); e != nil {
 		t.Fatal(e)
 	}
-	quote, e := com.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: p.Operator.ID, Name: "80+20 monthly", TermsReference: "fixture terms", Timezone: "UTC", PriceMoney: d("80"), PaidATG: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
+	quote, e := com.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: p.Operator.ID, Name: "80+20 monthly", TermsReference: "fixture terms", Timezone: "UTC", PriceMoney: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -167,7 +167,7 @@ func (f fixture) pay(t *testing.T, leg RefundLeg) {
 // unrelated to any cash the customer has previously deposited into the wallet.
 func (f fixture) undeliveredOrder(t *testing.T, key, amount string) commerce.Order {
 	t.Helper()
-	q, err := f.s.Commerce.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, Name: key, TermsReference: "test purchase", Timezone: "UTC", PriceMoney: d(amount), PaidATG: d(amount), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
+	q, err := f.s.Commerce.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, Name: key, TermsReference: "test purchase", Timezone: "UTC", PriceMoney: d(amount), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}

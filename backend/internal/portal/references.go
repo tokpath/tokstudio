@@ -597,7 +597,11 @@ func (a *Application) references(c *gin.Context) {
 		}
 		for _, r := range rows {
 			if r.Enabled && len(r.GiftTiers) > 0 && (r.ValidUntil == nil || time.Now().Before(*r.ValidUntil)) {
-				add(r.ID, humanJoin(r.Name, "1 "+monetary.Currency+" = "+monetary.AtgPerUnit.String()+" ATG + 阶梯赠送"), gin.H{"quote_id": r.ID, "supplier_id": r.SupplierID, "gift_tiers": r.GiftTiers})
+				label := r.Name
+				if monetary.Status == "locked" {
+					label = humanJoin(label, "1 "+monetary.Currency+" = "+monetary.AtgPerUnit.String()+" ATG + 阶梯赠送")
+				}
+				add(r.ID, label, gin.H{"quote_id": r.ID, "supplier_id": r.SupplierID, "gift_tiers": r.GiftTiers})
 			}
 		}
 	case "campaigns":

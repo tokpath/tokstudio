@@ -13,7 +13,7 @@ import (
 )
 
 func (s *Service) PublishPackage(ctx context.Context, tx *gorm.DB, in PublishPackageInput) (out PackageQuote, err error) {
-	if !validID(in.OperatorID) || strings.TrimSpace(in.Name) == "" || len(in.TermsSummary) > 10000 || in.PriceMoney.Sign() <= 0 || in.PaidATG.Sign() <= 0 || in.GiftATG.Sign() < 0 || !in.PriceMoney.Valid() || !in.PaidATG.Valid() || !in.GiftATG.Valid() {
+	if !validID(in.OperatorID) || strings.TrimSpace(in.Name) == "" || len(in.TermsSummary) > 10000 || in.PriceMoney.Sign() <= 0 || in.GiftATG.Sign() < 0 || !in.PriceMoney.Valid() || !in.GiftATG.Valid() {
 		return out, ErrInvalidInput
 	}
 	if in.Period == ledger.Lifetime && in.RenewalEnabled {
@@ -28,6 +28,14 @@ func (s *Service) PublishPackage(ctx context.Context, tx *gorm.DB, in PublishPac
 		}
 		if e := s.org.RequireNoTakeover(ctx, tx, in.OperatorID); e != nil {
 			return e
+		}
+		base, err := ledger.RequireMonetary(ctx, tx)
+		if err != nil {
+			return err
+		}
+		paid, paidRemainder, err := packagePurchaseAmount(base.Snapshot(), in.PriceMoney, in.GiftATG)
+		if err != nil {
+			return err
 		}
 		var p packageRow
 		var before any
@@ -79,7 +87,7 @@ func (s *Service) PublishPackage(ctx context.Context, tx *gorm.DB, in PublishPac
 			terms = DefaultPackageTerms + "\n" + terms
 		}
 		quoteID := uuid.NewString()
-		q := quoteRow{ID: quoteID, PackageID: p.ID, OperatorID: in.OperatorID, Version: version, PriceMoney: in.PriceMoney, PaidATG: in.PaidATG, GiftATG: in.GiftATG, Period: in.Period, Timezone: in.Timezone, TermsReference: fmt.Sprintf("package-terms:%s:v%d", p.ID, version), TermsSummary: terms, CreatedAt: s.now()}
+		q := quoteRow{ID: quoteID, PackageID: p.ID, OperatorID: in.OperatorID, Version: version, PriceMoney: in.PriceMoney, PaidATG: paid, PaidATGRemainder: paidRemainder, GiftATG: in.GiftATG, Period: in.Period, Timezone: in.Timezone, TermsReference: fmt.Sprintf("package-terms:%s:v%d", p.ID, version), TermsSummary: terms, CreatedAt: s.now()}
 		if err := tx.Create(&q).Error; err != nil {
 			return err
 		}
@@ -91,6 +99,32 @@ func (s *Service) PublishPackage(ctx context.Context, tx *gorm.DB, in PublishPac
 	})
 	return
 }
+
+func packagePurchaseAmount(base ledger.MonetarySnapshot, price, gift ledger.Decimal) (ledger.Decimal, string, error) {
+	paid, remainder, err := base.PurchasedATG(price)
+	if err != nil || !paid.Add(gift).Valid() {
+		return ledger.Zero(), "", ErrInvalidInput
+	}
+	return paid, remainder.RatString(), nil
+}
+
+// PurchaseAmountMatches reports whether an existing quote can be used for a new purchase.
+func (q PackageQuote) PurchaseAmountMatches(base ledger.MonetarySnapshot) bool {
+	paid, _, err := packagePurchaseAmount(base, q.PriceMoney, q.GiftATG)
+	return err == nil && paid.Cmp(q.PaidATG) == 0
+}
+
+func requirePackagePurchaseAmount(ctx context.Context, tx *gorm.DB, q PackageQuote) error {
+	base, err := ledger.RequireMonetary(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if !q.PurchaseAmountMatches(base.Snapshot()) {
+		return ErrPackagePurchaseOutOfDate
+	}
+	return nil
+}
+
 func (s *Service) GetQuote(ctx context.Context, tx *gorm.DB, id string) (PackageQuote, error) {
 	if !validID(id) {
 		return PackageQuote{}, ErrInvalidInput

@@ -113,7 +113,7 @@ func setupExitAcceptance(t *testing.T) exitFixture {
 		t.Fatal(e)
 	}
 	for _, pair := range [][2]string{{oem.Operator.ID, platform}, {channel.Operator.ID, oem.Operator.ID}} {
-		if _, e = a.Cooperation.DeliverPurchase(ctx, nil, cooperation.PurchaseInput{BuyerID: pair[0], SupplierID: pair[1], OrderID: uuid.NewString(), ReceiptReference: "synthetic opening stock", ActorID: owner, PaidMoney: ledger.FromInt64(100), PaidATG: ledger.FromInt64(700), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: time.Now()}); e != nil {
+		if _, e = a.Cooperation.DeliverPurchase(ctx, nil, cooperation.PurchaseInput{BuyerID: pair[0], SupplierID: pair[1], OrderID: uuid.NewString(), ReceiptReference: "synthetic opening stock", ActorID: owner, PaidMoney: ledger.FromInt64(200), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: time.Now()}); e != nil {
 			t.Fatal(e)
 		}
 	}
@@ -140,7 +140,7 @@ func setupExitAcceptance(t *testing.T) exitFixture {
 			name = "渠道不限时套餐"
 			price = 20
 		}
-		quote, e := a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: channel.Operator.ID, Name: name, PriceMoney: ledger.FromInt64(price), PaidATG: ledger.FromInt64(price), GiftATG: ledger.FromInt64(20), Period: period, Timezone: "Asia/Shanghai", NewPurchaseEnabled: true, RenewalEnabled: period != ledger.Lifetime})
+		quote, e := a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: channel.Operator.ID, Name: name, PriceMoney: ledger.FromInt64(price), GiftATG: ledger.FromInt64(20), Period: period, Timezone: "Asia/Shanghai", NewPurchaseEnabled: true, RenewalEnabled: period != ledger.Lifetime})
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -212,7 +212,7 @@ func TestPostgresTakeoverCopiedPlansAndRenewalConsentHTTP(t *testing.T) {
 	status, p, _ = f.call(t, "POST", path+"/refresh", map[string]any{}, "")
 	mustOK(t, status, p)
 	snap := p["snapshot"].(map[string]any)
-	if snap["cash_money"] != "25" || snap["service_atg"] != "140" || len(snap["packages"].([]any)) != 2 {
+	if snap["cash_money"] != "25" || snap["service_atg"] != "740" || len(snap["packages"].([]any)) != 2 {
 		t.Fatal("rights summary", snap)
 	}
 	assertTakeoverWorkspaceState(t, f, s.channel, "awaiting_approval")
@@ -312,7 +312,7 @@ func TestPostgresTakeoverCopiedPlansAndRenewalConsentHTTP(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	reopened, e := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: s.oem, PackageID: copied.ID, ExpectedVersion: quote.Version, Name: copied.Name, PriceMoney: quote.PriceMoney, PaidATG: quote.PaidATG, GiftATG: quote.GiftATG, Period: quote.Period, Timezone: quote.Timezone, RenewalEnabled: true})
+	reopened, e := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: s.oem, PackageID: copied.ID, ExpectedVersion: quote.Version, Name: copied.Name, PriceMoney: quote.PriceMoney, GiftATG: quote.GiftATG, Period: quote.Period, Timezone: quote.Timezone, RenewalEnabled: true})
 	if e != nil {
 		t.Fatal(e)
 	}

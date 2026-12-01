@@ -10,17 +10,17 @@ import (
 )
 
 func TestPostgresRenewalFundingNoticesFollowAvailableMoneyOncePerStage(t *testing.T) {
-	f, customer, orders := pooledInvoiceFixture(t)
+	price := ledger.FromInt64(40)
+	f, customer, orders := pooledInvoiceFixtureWithBalance(t, price)
 	ctx := t.Context()
 	op, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
 	old, err := f.a.Commerce.GetQuote(ctx, nil, *orders[0].QuoteID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	price := ledger.FromInt64(20)
 	quote, err := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{
 		OperatorID: op, ActorStaffID: owner, PackageID: old.PackageID, ExpectedVersion: old.Version,
-		Name: "Purchase A", PriceMoney: price, PaidATG: old.PaidATG, GiftATG: old.GiftATG, Period: old.Period,
+		Name: "Purchase A", PriceMoney: price, GiftATG: old.GiftATG, Period: old.Period,
 		Timezone: old.Timezone, TermsReference: old.TermsReference, TermsSummary: old.TermsSummary, NewPurchaseEnabled: true, RenewalEnabled: true,
 	})
 	if err != nil {

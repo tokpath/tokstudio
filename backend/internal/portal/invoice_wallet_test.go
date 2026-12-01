@@ -14,6 +14,11 @@ import (
 // unrelated withdrawal. There are no recharge lots to satisfy these actions.
 func pooledInvoiceFixture(t *testing.T) (*testApp, string, []commerce.Order) {
 	t.Helper()
+	return pooledInvoiceFixtureWithBalance(t, ledger.FromInt64(20))
+}
+
+func pooledInvoiceFixtureWithBalance(t *testing.T, balance ledger.Decimal) (*testApp, string, []commerce.Order) {
+	t.Helper()
 	f := setupPortal(t)
 	f.openRegistration(t)
 	f.registered(t, "pooled-invoice@example.test")
@@ -26,14 +31,14 @@ func pooledInvoiceFixture(t *testing.T) (*testApp, string, []commerce.Order) {
 	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET new_purchase=true WHERE operator_id=?", op).Error; err != nil {
 		t.Fatal(err)
 	}
-	money := ledger.MustDecimal("100")
+	money := ledger.FromInt64(80).Add(balance)
 	zero := ledger.Zero()
 	now := time.Now().UTC()
 	topup, err := f.a.Commerce.CreateTopUpOrder(ctx, nil, commerce.CreateTopUpInput{OperatorID: op, CustomerID: customer, BusinessKey: "pooled-topup", ExpectedOwnershipVersion: 1, AmountMoney: money})
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipt, err := f.a.Commerce.RecordReceipt(ctx, nil, commerce.VerifiedReceipt{OperatorID: op, Provider: "isolated_fixture", ProviderReceiptID: "pooled-topup", PayerReference: "synthetic payer", RecipientReference: "synthetic merchant", GrossMoney: money, NetMoney: &money, FeeMoney: &zero, FeeStatus: "confirmed", Currency: "USD", OriginalAmount: "100", VerificationEvidence: "synthetic cash receipt", ValuationEvidence: "USD", VerifiedBy: owner, PaidAt: &now, ObservedAt: now})
+	receipt, err := f.a.Commerce.RecordReceipt(ctx, nil, commerce.VerifiedReceipt{OperatorID: op, Provider: "isolated_fixture", ProviderReceiptID: "pooled-topup", PayerReference: "synthetic payer", RecipientReference: "synthetic merchant", GrossMoney: money, NetMoney: &money, FeeMoney: &zero, FeeStatus: "confirmed", Currency: "USD", OriginalAmount: money.String(), VerificationEvidence: "synthetic cash receipt", ValuationEvidence: "USD", VerifiedBy: owner, PaidAt: &now, ObservedAt: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +50,7 @@ func pooledInvoiceFixture(t *testing.T) (*testApp, string, []commerce.Order) {
 	}
 	orders := []commerce.Order{}
 	for _, name := range []string{"Purchase A", "Purchase B"} {
-		q, err := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: op, Name: name, PriceMoney: ledger.MustDecimal("40"), PaidATG: ledger.MustDecimal("40"), GiftATG: ledger.MustDecimal("10"), Period: ledger.Month, Timezone: "UTC", NewPurchaseEnabled: true, TermsReference: "isolated test"})
+		q, err := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: op, Name: name, PriceMoney: ledger.MustDecimal("40"), GiftATG: ledger.MustDecimal("10"), Period: ledger.Month, Timezone: "UTC", NewPurchaseEnabled: true, TermsReference: "isolated test"})
 		if err != nil {
 			t.Fatal(err)
 		}

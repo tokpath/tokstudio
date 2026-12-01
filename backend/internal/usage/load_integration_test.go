@@ -98,7 +98,7 @@ func TestExternalConcurrentCallingAndSalesSoak(t *testing.T) {
 	c := commerce.New(f.db)
 	c.SetSalesCoverage(f.coop)
 	c.SetMarketing(inc)
-	q, e := c.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, Name: "Load package", TermsReference: "load-terms", Timezone: "UTC", PriceMoney: d("1"), PaidATG: d("800"), GiftATG: d("200"), Period: ledger.Month, NewPurchaseEnabled: true})
+	q, e := c.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, Name: "Load package", TermsReference: "load-terms", Timezone: "UTC", PriceMoney: d("1"), GiftATG: d("999.99375"), Period: ledger.Month, NewPurchaseEnabled: true})
 	if e != nil {
 		t.Fatal(e)
 	}

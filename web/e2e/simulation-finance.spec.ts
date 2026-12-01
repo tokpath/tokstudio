@@ -137,7 +137,7 @@ test("finance records a whole payment, customer downloads vouchers, and private 
     expect(report.costs.payment_fees_money, "customer withdrawal fee is not a merchant expense").toBe(String(startingFees));
 
     const planName = `合成购买套餐 ${randomUUID().slice(0, 8)}`;
-    const planResponse = await owner.request.post(`${base}/plans`, { headers: ownerHeaders(), data: { name: planName, price_money: "40", paid_atg: "40", gift_atg: "0", period: "lifetime", timezone: "UTC", terms_summary: "合成服务约定", new_purchase_enabled: true, renewal_enabled: false, expected_version: 0 } });
+    const planResponse = await owner.request.post(`${base}/plans`, { headers: ownerHeaders(), data: { name: planName, price_money: "40", gift_atg: "0", period: "lifetime", timezone: "UTC", terms_summary: "合成服务约定", new_purchase_enabled: true, renewal_enabled: false, expected_version: 0 } });
     const plan = await planResponse.json();
     expect(planResponse.status(), JSON.stringify(plan)).toBe(200);
     const customerSession = await (await customer.request.get("/api/v1/auth/me")).json();

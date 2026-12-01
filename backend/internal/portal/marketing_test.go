@@ -38,7 +38,7 @@ func TestMarketingWorkspacePublishesNamedActivityWithoutBudget(t *testing.T) {
 	if v["direct_percent"] != "15" || v["direct_rate"] != nil {
 		t.Fatalf("percentage conversion: %+v", v)
 	}
-	status, out, _ = f.call(t, "POST", base+"/plans", map[string]any{"name": "Starter", "price_money": "100", "paid_atg": "100", "gift_atg": "20", "period": "lifetime", "new_purchase_enabled": true, "renewal_enabled": false, "expected_version": 0}, "")
+	status, out, _ = f.call(t, "POST", base+"/plans", map[string]any{"name": "Starter", "price_money": "100", "gift_atg": "20", "period": "lifetime", "new_purchase_enabled": true, "renewal_enabled": false, "expected_version": 0}, "")
 	mustOK(t, status, out)
 	packageID := out["id"].(string)
 	status, out, _ = f.call(t, "POST", base+"/marketing", map[string]any{

@@ -1,5 +1,5 @@
 import { translate, type Locale } from "@/lib/i18n";
-import { Decimal } from "@/lib/contracts";
+import { Decimal, type Plan } from "@/lib/contracts";
 
 // Funding suggestions only distribute a server quote. They never calculate a
 // price, grant, eligibility threshold, or whether an order has been paid.
@@ -32,6 +32,9 @@ export function fundingPreview(amount: string, balance: string, commission: stri
     if (b + c > total) return { error: t("支付来源合计超过本次应付，请调整分配。") };
     return { external: decimal(total - b - c) };
   } catch { return { error: t("请输入非负十进制 结算币种 金额，最多 24 位小数。") }; }
+}
+export function isPurchasablePlan(plan: Plan) {
+  return ["active", "published", "available", "ready"].includes(plan.status);
 }
 export const planPeriods: Record<string, string> = { unlimited: "不限时", month: "一个日历月", quarter: "三个日历月", year: "十二个日历月" };
 export const budgetPeriods = { lifetime: "不限时累计", month: "自然月", quarter: "自然季", year: "自然年" };

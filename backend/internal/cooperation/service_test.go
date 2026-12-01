@@ -87,9 +87,9 @@ func setupThroughProcurementMigration(t *testing.T, currency, ratio, last string
 	s.Rates = fixedRates{big.NewRat(1, 1)}
 	return fixture{ctx, db, s, org, l, p.Operator.ID, c.Operator.ID, owner}
 }
-func (f fixture) purchase(t *testing.T, key, usd, paid, gift string) ProcurementLot {
+func (f fixture) purchase(t *testing.T, key, usd, gift string) ProcurementLot {
 	t.Helper()
-	lot, e := f.s.DeliverPurchase(f.ctx, nil, PurchaseInput{BuyerID: f.channel, SupplierID: f.platform, OrderID: key, ReceiptReference: "verified:" + key, ActorID: f.owner, PaidMoney: amount(usd), PaidATG: amount(paid), GiftATG: amount(gift), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: time.Now().UTC()})
+	lot, e := f.s.DeliverPurchase(f.ctx, nil, PurchaseInput{BuyerID: f.channel, SupplierID: f.platform, OrderID: key, ReceiptReference: "verified:" + key, ActorID: f.owner, PaidMoney: amount(usd), GiftATG: amount(gift), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: time.Now().UTC()})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -97,7 +97,7 @@ func (f fixture) purchase(t *testing.T, key, usd, paid, gift string) Procurement
 }
 func TestPostgresProcurementActualSettlementAndSourceConservation(t *testing.T) {
 	f := setup(t)
-	f.purchase(t, "p1", "80", "80", "20")
+	f.purchase(t, "p1", "80", "20")
 	h, e := f.s.ReserveProcurement(f.ctx, nil, f.channel, "r1", amount("30"), time.Now().Add(time.Minute))
 	if e != nil {
 		t.Fatal(e)
@@ -113,7 +113,7 @@ func TestPostgresProcurementActualSettlementAndSourceConservation(t *testing.T) 
 	if e != nil || again.CostMoney.Cmp(r.CostMoney) != 0 {
 		t.Fatalf("idempotent settlement: %+v %v", again, e)
 	}
-	f.purchase(t, "p2", "60", "100", "0")
+	f.purchase(t, "p2", "60", "40")
 	p, e := f.s.Position(f.ctx, nil, f.channel)
 	if e != nil {
 		t.Fatal(e)
@@ -176,7 +176,7 @@ func TestPostgresProcurementShortfallBelongsToDirectSupplier(t *testing.T) {
 		{oemID, f.platform, "60", "24", "41", "36", "5"},
 	} {
 		orderID := uuid.NewString()
-		if _, err := f.s.DeliverPurchase(f.ctx, nil, PurchaseInput{BuyerID: tc.buyer, SupplierID: tc.supplier, OrderID: orderID, ReceiptReference: "verified:" + orderID, ActorID: f.owner, PaidMoney: amount(tc.stock), PaidATG: amount(tc.stock), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: now}); err != nil {
+		if _, err := f.s.DeliverPurchase(f.ctx, nil, PurchaseInput{BuyerID: tc.buyer, SupplierID: tc.supplier, OrderID: orderID, ReceiptReference: "verified:" + orderID, ActorID: f.owner, PaidMoney: amount(tc.stock), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: now}); err != nil {
 			t.Fatal(err)
 		}
 		expires := now.Add(time.Minute)
@@ -217,7 +217,11 @@ func TestPostgresProcurementShortfallMigrationKeepsOriginalResponsibility(t *tes
 	f := setupThroughProcurementMigration(t, "USD", "1", "0014_monetary_purchase_snapshot.sql")
 	oemID, channelID := createOEMChain(t, f)
 	now := time.Now().UTC()
-	if _, err := f.s.DeliverPurchase(f.ctx, nil, PurchaseInput{BuyerID: channelID, SupplierID: oemID, OrderID: "old-stock", ReceiptReference: "verified:old-stock", ActorID: f.owner, PaidMoney: amount("100"), PaidATG: amount("100"), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: now}); err != nil {
+	if err := f.db.Transaction(func(tx *gorm.DB) error {
+		// The historical lot schema predates the purchase precision column.
+		_, err := f.s.DeliverPurchase(f.ctx, tx.Omit("PaidATGRemainder"), PurchaseInput{BuyerID: channelID, SupplierID: oemID, OrderID: "old-stock", ReceiptReference: "verified:old-stock", ActorID: f.owner, PaidMoney: amount("100"), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: now})
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	h, err := f.s.ReserveProcurement(f.ctx, nil, channelID, "old-request", amount("30"), now.Add(time.Minute))
@@ -250,7 +254,7 @@ func TestPostgresProcurementNoStockKeepsShortfallFinal(t *testing.T) {
 	if err != nil || !r.Deducted.IsZero() || r.Shortfall.String() != "1" || r.ShortfallOperatorID == nil || *r.ShortfallOperatorID != f.platform {
 		t.Fatalf("unexpected settlement: %+v %v", r, err)
 	}
-	f.purchase(t, "new-stock", "10", "10", "0")
+	f.purchase(t, "new-stock", "10", "0")
 	if r, err = f.s.SettleProcurement(f.ctx, nil, f.channel, "no-estimate", "", amount("1"), now.Add(time.Second)); err != nil || !r.Deducted.IsZero() || r.Shortfall.String() != "1" {
 		t.Fatalf("retry changed settlement: %+v %v", r, err)
 	}
@@ -262,7 +266,7 @@ func TestPostgresProcurementNoStockKeepsShortfallFinal(t *testing.T) {
 
 func TestPostgresConcurrentProcurementSettlementsShareAvailableATG(t *testing.T) {
 	f := setup(t)
-	f.purchase(t, "stock", "100", "100", "0")
+	f.purchase(t, "stock", "100", "0")
 	now := time.Now().UTC()
 	type outcome struct {
 		settlement ProcurementSettlement
@@ -303,7 +307,7 @@ func TestPostgresConcurrentProcurementSettlementsShareAvailableATG(t *testing.T)
 
 func TestPostgresConcurrentSalesAndOversellNeverCreatesProcurementCredit(t *testing.T) {
 	f := setup(t)
-	f.purchase(t, "p", "100", "100", "0")
+	f.purchase(t, "p", "100", "0")
 	var successes atomic.Int64
 	var wg sync.WaitGroup
 	unexpected := make(chan error, 20)
@@ -347,7 +351,7 @@ func TestPostgresConcurrentSalesAndOversellNeverCreatesProcurementCredit(t *test
 func TestPostgresCoverageCountsValidUnheldRightsAndPendingOnlyOnce(t *testing.T) {
 	f := setup(t)
 	f.s.Rates = fixedRates{big.NewRat(3, 5)}
-	f.purchase(t, "p", "100", "100", "0")
+	f.purchase(t, "p", "100", "0")
 	customer := uuid.NewString()
 	g, e := f.l.IssueGrant(f.ctx, nil, ledger.GrantInput{OperatorID: f.channel, CustomerID: customer, OrderID: "delivered", BusinessKey: "rights", ActorID: f.owner, Reason: "test liability", PaidMoney: amount("80"), Sources: []ledger.GrantSource{{Kind: "paid", Amount: amount("100")}, {Kind: "package_gift", Amount: amount("20")}}, EffectiveAt: time.Now().Add(-time.Minute)})
 	if e != nil {

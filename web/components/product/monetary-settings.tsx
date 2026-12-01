@@ -82,7 +82,7 @@ export function MonetarySettings({ canManage }: { canManage: boolean }) {
       <Button disabled={busy || settings.isPending}>{t("核对并查看风险说明")}</Button>
     </form>}
     {canManage && draft && reviewing && !locked && <div className="mt-5 space-y-4">
-      <Notice><p>{t("请再次确认：{currency}，每 1 单位购买 {ratio} ATG，生效于：", { currency: draft.input.currency, ratio: draft.input.atg_per_unit })} <When value={draft.input.effective_at} /></p><p>{t("生效后币种和基础比例永久锁定，暂停营业也无法修改。该比例只用于购买 ATG 换算和采购阶梯赠送；套餐等明确配置的 ATG 数量不会自动改变。外币支付按单报价，账务继续按实际原币记录。")}</p></Notice>
+      <Notice><p>{t("请再次确认：{currency}，每 1 单位购买 {ratio} ATG，生效于：", { currency: draft.input.currency, ratio: draft.input.atg_per_unit })} <When value={draft.input.effective_at} /></p><p>{t("生效后币种和基础比例永久锁定，暂停营业也无法修改。套餐和采购的购买额度按结算币种金额乘以基础比例，采购阶梯赠送也使用这一比例。外币支付按单报价，账务按实际原币记录。")}</p></Notice>
       <Notice>{t("请核对已录入的套餐、报价和费率：其中金额将按本次选定币种解释，ATG 数量保持原值；系统不会按外汇汇率换算已有配置。生效前资金与模型调用业务尚未开放，生效后规则永久锁定。")}</Notice>
       <label className="flex items-start gap-2 text-sm leading-6"><input type="checkbox" checked={accepted} disabled={busy} onChange={event => setAccepted(event.target.checked)} />{t("我已核对并理解永久锁定及换算规则")}</label>
       <div className="flex flex-wrap gap-3"><Button disabled={save.busy || (!save.unresolved && !accepted)} onClick={confirm}>{t(save.unresolved ? "重试原操作" : "确认预约生效")}</Button><Button variant="outline" disabled={busy} onClick={edit}>{t("返回修改")}</Button></div>

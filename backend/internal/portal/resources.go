@@ -20,6 +20,7 @@ type field struct {
 	Name        string           `json:"name"`
 	Label       string           `json:"label"`
 	Kind        string           `json:"kind"`
+	DerivedFrom string           `json:"derived_from,omitempty"`
 	Required    bool             `json:"required,omitempty"`
 	Help        string           `json:"help,omitempty"`
 	Options     []gin.H          `json:"options,omitempty"`
@@ -513,8 +514,13 @@ func (a *Application) operatorResource(c *gin.Context) {
 		}
 		p["columns"] = []gin.H{col("email", "邮箱", "text"), col("name", "名称", "text"), col("registered_at", "注册", "datetime")}
 	case "plans":
+		monetary, e := ledger.GetMonetary(ctx, a.DB)
+		if e != nil {
+			handleError(c, e)
+			return
+		}
 		rows := []commerce.Package{}
-		e := a.DB.WithContext(ctx).Table("commerce_packages").Where("operator_id=?", op.ID).Order("created_at,id").Find(&rows).Error
+		e = a.DB.WithContext(ctx).Table("commerce_packages").Where("operator_id=?", op.ID).Order("created_at,id").Find(&rows).Error
 		if e != nil {
 			handleError(c, e)
 			return
@@ -539,12 +545,15 @@ func (a *Application) operatorResource(c *gin.Context) {
 				for k, value := range values(q) {
 					v[k] = value
 				}
+				if monetary.Status == "locked" && !q.PurchaseAmountMatches(monetary.Snapshot()) {
+					v["purchase_amount_out_of_date"] = true
+				}
 				ver = q.Version
 			}
 			items = append(items, entity(row.ID, "configured", ver, v))
 		}
 		p["columns"] = []gin.H{col("name", "名称", "text"), col("price_money", "价格", "money"), col("paid_atg", "购买", "atg"), col("gift_atg", "赠送", "atg"), col("period", "有效期", "text"), col("terms_summary", "服务约定", "text"), col("new_purchase_enabled", "新购", "boolean"), col("renewal_enabled", "续费", "boolean")}
-		p["operations"] = []operation{{Name: "publish", Label: "创建套餐", Method: "POST", Path: base, Description: "填写售价、购买与赠送额度和有效期，分别控制新购与续费。保存即发布，已有订单仍按成交时条款履约。", Fields: []field{jsonField("name、package_id、price_money、paid_atg、gift_atg、period、terms_summary、new_purchase_enabled、renewal_enabled、expected_version")}}}
+		p["operations"] = []operation{{Name: "publish", Label: "创建套餐", Method: "POST", Path: base, Description: "填写售价、赠送额度和有效期。购买额度按售价和全系统 ATG 基础比例自动计算。保存即发布，已有订单按成交时条款履约。", Fields: []field{jsonField("")}}}
 	case "orders":
 		p["search_supported"], p["status_supported"] = true, true
 		rows, e := a.salesOrders(ctx, op.ID, c.Query("cursor"), c.Query("q"), c.Query("status"), 51, false)

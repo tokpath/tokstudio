@@ -147,6 +147,8 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 400, "monetary_effective_time_elapsed", "生效时间过近，请选择稍后的时间。", false
 	case errors.Is(err, ledger.ErrMonetaryNotReady):
 		status, code, msg, retry = 409, "monetary_not_ready", "全系统清算币种和 ATG 基础比例尚未正式生效，请由平台负责人完成营业前设置。", false
+	case errors.Is(err, commerce.ErrPackagePurchaseOutOfDate):
+		status, code, msg, retry = 409, "package_purchase_out_of_date", packagePurchaseOutOfDateMessage, false
 	case errors.Is(err, branding.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, organization.ErrNotFound), errors.Is(err, commerce.ErrNotFound):
 		status, code, msg, retry = 404, "not_found", "记录不存在或不属于当前范围", false
 	case errors.Is(err, catalog.ErrResolutionPrice):

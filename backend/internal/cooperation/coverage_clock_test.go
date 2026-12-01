@@ -11,7 +11,7 @@ import (
 
 func TestPostgresSaleCoverageSeesRightsEffectiveOnDatabaseClock(t *testing.T) {
 	f := setup(t)
-	f.purchase(t, "database-clock-inventory", "100", "100", "0")
+	f.purchase(t, "database-clock-inventory", "100", "0")
 	e := f.db.Transaction(func(tx *gorm.DB) error {
 		at, e := businessTime(f.ctx, tx)
 		if e != nil {

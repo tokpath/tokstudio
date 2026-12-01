@@ -75,7 +75,7 @@ func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]an
 	if err = f.a.DB.Table("branding_domains").Create(&domain).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.a.Cooperation.DeliverPurchase(ctx, nil, cooperation.PurchaseInput{BuyerID: oem.Operator.ID, SupplierID: platform, OrderID: uuid.NewString(), ReceiptReference: "synthetic-operator-opening-inventory", ActorID: platformOwner, PaidMoney: d("800"), PaidATG: d("1000"), ExitTerms: json.RawMessage(`{"version":1,"voluntary_refund":false,"method":"non_refundable","terms_reference":"synthetic-opening"}`), At: now}); err != nil {
+	if _, err = f.a.Cooperation.DeliverPurchase(ctx, nil, cooperation.PurchaseInput{BuyerID: oem.Operator.ID, SupplierID: platform, OrderID: uuid.NewString(), ReceiptReference: "synthetic-operator-opening-inventory", ActorID: platformOwner, PaidMoney: d("1000"), ExitTerms: json.RawMessage(`{"version":1,"voluntary_refund":false,"method":"non_refundable","terms_reference":"synthetic-opening"}`), At: now}); err != nil {
 		t.Fatal(err)
 	}
 	if err = f.a.Catalog.SetAuthorization(ctx, platform, oem.Operator.ID, model, true, 0); err != nil {

@@ -76,7 +76,7 @@ func TestPostgresSubscriptionReservationTopUpIsAtomicAcrossProcurementEdges(t *t
 			}
 		}
 		if _, err = f.coop.DeliverPurchase(f.ctx, nil, cooperation.PurchaseInput{BuyerID: child.id, SupplierID: parent.id,
-			OrderID: uuid.NewString(), ReceiptReference: "verified:" + child.id, ActorID: child.owner, PaidMoney: d("100"), PaidATG: d("200"),
+			OrderID: uuid.NewString(), ReceiptReference: "verified:" + child.id, ActorID: child.owner, PaidMoney: d("100"), GiftATG: d("100"),
 			ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: time.Now()}); err != nil {
 			t.Fatal(err)
 		}

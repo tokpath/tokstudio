@@ -21,7 +21,7 @@ import { AlertText, Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, 
 import { ContextHelp, CopyButton, DetailPairs, useCustomerPendingGuard, useOrderDeadlineClock } from "./customer-ui";
 import { CursorControls, useCursor } from "./customer-records";
 import { FieldHelp } from "./field-help";
-import { fundingPreview, fundingSuggestion, planPeriods, totalCredits } from "./customer-finance";
+import { fundingPreview, fundingSuggestion, isPurchasablePlan, planPeriods, totalCredits } from "./customer-finance";
 import { GkashPay, useGkashLaunch, type GkashLaunchState } from "./gkash-pay";
 import { CustomerOrderRefunds } from "./customer-refunds";
 import { closePaymentWindow, customerGkashOpenPath, paymentWindowState, reservePaymentWindow, shouldRefreshPayment, watchPaymentWindow } from "@/lib/payment-window";
@@ -33,7 +33,7 @@ export function CustomerPlans({ initialPlan }: { initialPlan?: string }) {
   const catalog = useQuery({ queryKey: ["purchase-plans"], queryFn: () => request("/api/v1/me/plans/catalog", collection(PlanSchema)) });
   const paging = useCursor("subscriptions");
   const subscriptions = useQuery({ queryKey: ["subscriptions", paging.cursor, paging.search], queryFn: ({ signal }) => request(paging.path("/api/v1/me/plans"), collection(SubscriptionSchema), { signal }), refetchOnWindowFocus: true });
-  const purchasable = (catalog.data?.items || []).filter(item => ["active", "published", "available", "ready"].includes(item.status));
+  const purchasable = (catalog.data?.items || []).filter(isPurchasablePlan);
   const currentPlan = purchasable.find(item => item.id === selected), pendingPlan = useRef<Plan | undefined>(undefined);
   if (!purchaseLocked) pendingPlan.current = currentPlan;
   const plan = purchaseLocked ? pendingPlan.current : currentPlan;

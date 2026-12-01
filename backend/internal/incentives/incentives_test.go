@@ -175,6 +175,9 @@ func setup(t *testing.T) fixture {
 
 func setupOnDB(t *testing.T, db *gorm.DB) fixture {
 	t.Helper()
+	if err := db.Exec("UPDATE ledger_monetary_settings SET atg_per_unit=0.8,effective_at=clock_timestamp()-interval '1 minute' WHERE id='platform'").Error; err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	org := organization.New(db)
 	owner := uuid.NewString()
@@ -196,7 +199,7 @@ func setupOnDB(t *testing.T, db *gorm.DB) fixture {
 	cap := &coverageDouble{}
 	store.SetSalesCoverage(cap)
 	store.SetMarketing(s)
-	quote, err := store.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: platform.Operator.ID, Name: "Monthly", TermsReference: "terms-v1", Timezone: "UTC", PriceMoney: d("100"), PaidATG: d("80"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true})
+	quote, err := store.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: owner, OperatorID: platform.Operator.ID, Name: "Monthly", TermsReference: "terms-v1", Timezone: "UTC", PriceMoney: d("100"), GiftATG: d("20"), Period: ledger.Month, NewPurchaseEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -903,16 +906,17 @@ func TestPostgresSubAtomCommissionCarryAndCorrectionAreConserved(t *testing.T) {
 	}
 	a := f.register(t, "a@example.test", "")
 	b := f.register(t, "b@example.test", a.InviteCode)
-	quote, err := f.commerce.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, PackageID: f.quote.PackageID, ExpectedVersion: 1, Name: "Micro", TermsReference: "terms-v1", Timezone: "UTC", PriceMoney: d("0.00000000000000001"), PaidATG: d("1"), Period: ledger.Month, NewPurchaseEnabled: true})
+	quote, err := f.commerce.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, PackageID: f.quote.PackageID, ExpectedVersion: 1, Name: "Micro", TermsReference: "terms-v1", Timezone: "UTC", PriceMoney: d("0.00000000000000001"), Period: ledger.Month, NewPurchaseEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.quote = quote
 	f.buy(t, b.Customer.ID, "micro-order", "0.00000000000000001", ActivitySelection{})
 	var original ledger.GrantEvent
-	for i := 0; i < 10; i++ {
-		events := f.consume(t, b.Customer.ID, "0.1")
-		if i == 0 {
+	atom := d("0.000000000000000001")
+	for consumed := ledger.Zero(); consumed.Cmp(quote.PaidATG) < 0; consumed = consumed.Add(atom) {
+		events := f.consume(t, b.Customer.ID, atom.String())
+		if consumed.IsZero() {
 			original = events[0]
 		}
 	}

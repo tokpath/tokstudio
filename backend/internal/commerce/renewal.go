@@ -2,6 +2,7 @@ package commerce
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -12,7 +13,23 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-func (s *Service) EnableAutoRenewal(ctx context.Context, tx *gorm.DB, customerID, orderID, evidence string, allowCommission bool) (out Subscription, err error) {
+func (s *Service) EnableAutoRenewal(ctx context.Context, tx *gorm.DB, customerID, orderID, evidence string, allowCommission bool, quoteID ...string) (Subscription, error) {
+	if len(quoteID) > 1 {
+		return Subscription{}, ErrInvalidInput
+	}
+	var selected string
+	if len(quoteID) == 1 {
+		selected = quoteID[0]
+	}
+	return s.enableAutoRenewal(ctx, tx, customerID, orderID, selected, evidence, allowCommission, false)
+}
+
+// EnableCheckoutAutoRenewal records consent already captured by the completed order's checkout.
+func (s *Service) EnableCheckoutAutoRenewal(ctx context.Context, tx *gorm.DB, customerID, orderID, evidence string, allowCommission bool) (Subscription, error) {
+	return s.enableAutoRenewal(ctx, tx, customerID, orderID, "", evidence, allowCommission, true)
+}
+
+func (s *Service) enableAutoRenewal(ctx context.Context, tx *gorm.DB, customerID, orderID, selectedQuoteID, evidence string, allowCommission, checkoutConsent bool) (out Subscription, err error) {
 	if !validID(customerID) || !validID(orderID) || strings.TrimSpace(evidence) == "" {
 		return out, ErrInvalidInput
 	}
@@ -47,9 +64,37 @@ func (s *Service) EnableAutoRenewal(ctx context.Context, tx *gorm.DB, customerID
 			out = Subscription(existing)
 			return nil
 		}
+		if selectedQuoteID != "" {
+			selected, err := s.GetQuote(ctx, tx, selectedQuoteID)
+			if err != nil {
+				return err
+			}
+			if selected.OperatorID != o.OperatorID || quote.OperatorID == o.OperatorID && selected.PackageID != quote.PackageID {
+				return ErrScope
+			}
+			p, err := s.GetPackage(ctx, tx, o.OperatorID, selected.PackageID)
+			if err != nil {
+				return err
+			}
+			if p.CurrentQuoteID == nil || *p.CurrentQuoteID != selected.ID {
+				return ErrConflict
+			}
+			if !p.RenewalEnabled {
+				return organization.ErrBusinessClosed
+			}
+			if selected.Period == ledger.Lifetime {
+				return ErrOrderState
+			}
+			quote = selected
+		}
+		if !checkoutConsent {
+			if err := requirePackagePurchaseAmount(ctx, tx, quote); err != nil {
+				return err
+			}
+		}
 		r := subscriptionRow{ID: uuid.NewString(), OperatorID: o.OperatorID, CustomerID: customerID, PackageID: quote.PackageID, SourceOrderID: orderID, AuthorizedQuoteID: quote.ID, AuthorizationEvidence: evidence, AllowCommission: allowCommission, Status: "active", NextDueAt: *d.ExpiresAt, Version: 1, CreatedAt: s.now()}
 		r.OriginalOperatorID = o.OriginalOperatorID
-		if o.OriginalOperatorID != "" && o.OriginalOperatorID != o.OperatorID {
+		if selectedQuoteID == "" && o.OriginalOperatorID != "" && o.OriginalOperatorID != o.OperatorID {
 			r.Status = "needs_confirmation"
 		}
 		if err = tx.Create(&r).Error; err != nil {
@@ -123,6 +168,11 @@ func (s *Service) ConfirmRenewal(ctx context.Context, tx *gorm.DB, customerID, i
 		}
 		if quote.Period == ledger.Lifetime {
 			return ErrOrderState
+		}
+		if quoteID != r.AuthorizedQuoteID || r.Status == "cancelled" {
+			if err := requirePackagePurchaseAmount(ctx, tx, quote); err != nil {
+				return err
+			}
 		}
 		r.AuthorizedQuoteID = quoteID
 		r.PackageID = quote.PackageID
@@ -219,6 +269,15 @@ func (s *Service) RenewSubscription(ctx context.Context, tx *gorm.DB, id string)
 		if err != nil {
 			return err
 		}
+		if current.ID != authorized.ID {
+			if err := requirePackagePurchaseAmount(ctx, tx, current); err != nil {
+				if !errors.Is(err, ErrPackagePurchaseOutOfDate) {
+					return err
+				}
+				out.Status = "package_purchase_out_of_date"
+				return nil
+			}
+		}
 		if RequiresRenewalConfirmation(authorized, current) {
 			if r.Status == "needs_confirmation" {
 				out.Status = "needs_confirmation"
@@ -287,6 +346,14 @@ func (s *Service) UpcomingRenewalNeedsFunds(ctx context.Context, tx *gorm.DB, su
 	authorized, err := s.GetQuote(ctx, tx, subscription.AuthorizedQuoteID)
 	if err != nil || RequiresRenewalConfirmation(authorized, current) {
 		return false, err
+	}
+	if current.ID != authorized.ID {
+		if err := requirePackagePurchaseAmount(ctx, s.dbFor(ctx, tx), current); err != nil {
+			if errors.Is(err, ErrPackagePurchaseOutOfDate) {
+				return false, nil
+			}
+			return false, err
+		}
 	}
 	_, _, missing, err := s.renewalFunding(ctx, tx, subscription, current.PriceMoney)
 	return missing.Sign() > 0, err

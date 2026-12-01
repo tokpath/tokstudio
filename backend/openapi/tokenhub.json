@@ -3552,7 +3552,7 @@
             }
           },
           "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "description": "Business state, configuration, version, or unknown outcome requires review. An outdated package quote returns package_purchase_out_of_date when the purchase or new renewal agreement requires a republished quote.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5249,7 +5249,7 @@
             }
           },
           "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "description": "Business state, configuration, version, or unknown outcome requires review. An outdated package quote returns package_purchase_out_of_date when the purchase or new renewal agreement requires a republished quote.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6171,7 +6171,7 @@
             }
           },
           "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "description": "Business state, configuration, version, or unknown outcome requires review. An outdated package quote returns package_purchase_out_of_date when the purchase or new renewal agreement requires a republished quote.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12389,7 +12389,7 @@
             }
           }
         },
-        "description": "填写售价、购买与赠送额度和有效期，分别控制新购与续费。保存即发布，已有订单仍按成交时条款履约。 Requires sales.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session.",
+        "description": "填写售价、赠送额度和有效期。购买额度按售价和全系统 ATG 基础比例自动计算。保存即发布，已有订单按成交时条款履约。 Requires sales.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session.",
         "x-required-permission": "sales.manage"
       }
     },
@@ -40919,7 +40919,8 @@
           },
           "purchase_atg": {
             "type": "string",
-            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$",
+            "description": "Purchased ATG from the published quote. New package quotes calculate this value from the settlement-currency list price and the effective global ATG ratio."
           },
           "gift_atg": {
             "type": "string",
@@ -41732,7 +41733,8 @@
           },
           "purchase_atg": {
             "type": "string",
-            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$",
+            "description": "Purchased ATG from the reviewed package list price. Activity discounts change the order payment amount and preserve this quantity."
           },
           "plan_gift_atg": {
             "type": "string",
@@ -45552,8 +45554,12 @@
               "json",
               "file",
               "csv",
-              "hidden"
+              "hidden",
+              "read_only"
             ]
+          },
+          "derived_from": {
+            "type": "string"
           },
           "lookup_url": {
             "type": "string"
@@ -46698,8 +46704,12 @@
                     "json",
                     "file",
                     "csv",
-                    "hidden"
+                    "hidden",
+                    "read_only"
                   ]
+                },
+                "derived_from": {
+                  "type": "string"
                 },
                 "lookup_url": {
                   "type": "string"
@@ -48559,8 +48569,12 @@
                           "json",
                           "file",
                           "csv",
-                          "hidden"
+                          "hidden",
+                          "read_only"
                         ]
+                      },
+                      "derived_from": {
+                        "type": "string"
                       },
                       "lookup_url": {
                         "type": "string"
@@ -49069,8 +49083,12 @@
                           "json",
                           "file",
                           "csv",
-                          "hidden"
+                          "hidden",
+                          "read_only"
                         ]
+                      },
+                      "derived_from": {
+                        "type": "string"
                       },
                       "lookup_url": {
                         "type": "string"
@@ -52525,11 +52543,7 @@
           },
           "price_money": {
             "$ref": "#/components/schemas/LedgerDecimal",
-            "description": "售价 清算币种"
-          },
-          "paid_atg": {
-            "$ref": "#/components/schemas/LedgerDecimal",
-            "description": "购买额度 ATG"
+            "description": "售价 结算币种"
           },
           "gift_atg": {
             "$ref": "#/components/schemas/LedgerDecimal",
@@ -52575,7 +52589,6 @@
         "required": [
           "name",
           "price_money",
-          "paid_atg",
           "gift_atg",
           "period",
           "new_purchase_enabled",

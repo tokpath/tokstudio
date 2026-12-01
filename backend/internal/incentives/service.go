@@ -219,11 +219,12 @@ func (s *Service) policyAt(tx *gorm.DB, operator string, at time.Time) (Policy, 
 	return Policy(r), nil
 }
 func (s *Service) CurrentPolicy(ctx context.Context, tx *gorm.DB, operator string) (Policy, error) {
-	instant, err := s.BusinessInstant(ctx, tx)
-	if err != nil {
+	db := s.dbFor(ctx, tx)
+	var now time.Time
+	if err := db.Raw("SELECT clock_timestamp()").Scan(&now).Error; err != nil {
 		return Policy{}, err
 	}
-	return s.policyAt(s.dbFor(ctx, tx), operator, instant.At)
+	return s.policyAt(db, operator, now)
 }
 func (s *Service) ensureQualification(tx *gorm.DB, operator, customer string) (Qualification, error) {
 	r := qualificationRow{OperatorID: operator, CustomerID: customer}

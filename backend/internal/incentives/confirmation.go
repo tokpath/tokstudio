@@ -293,7 +293,7 @@ func (s *Service) maybeQualify(ctx context.Context, tx *gorm.DB, operator, custo
 	if p.EffectiveAt.After(acquired) {
 		acquired = p.EffectiveAt
 	}
-	if err = tx.Model(&qualificationRow{}).Where("operator_id=? AND customer_id=? AND acquired_at IS NULL", operator, customer).Updates(map[string]any{"acquired_at": acquired, "acquired_policy_id": p.ID}).Error; err != nil {
+	if err = tx.Model(&qualificationRow{}).Where("operator_id=? AND customer_id=? AND acquired_at IS NULL", operator, customer).Updates(map[string]any{"acquired_at": acquired, "acquired_policy_id": p.ID, "acquisition_source": "automatic"}).Error; err != nil {
 		return err
 	}
 	return s.event(tx, operator, customer, "qualification.acquired", map[string]any{"customer_id": customer, "policy_id": p.ID, "acquired_at": acquired})

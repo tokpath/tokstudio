@@ -5885,6 +5885,15 @@
     "Pelan anda akan diperbaharui secara automatik tidak lama lagi dan dana yang tersedia tidak mencukupi. Sila tambah dana sebelum pembaharuan.",
     "แพ็กเกจของคุณใกล้ถึงกำหนดต่ออายุอัตโนมัติ และเงินที่ใช้ได้ในขณะนี้ไม่เพียงพอ โปรดเติมเงินให้พอก่อนถึงกำหนด"
   ],
+  "你的经营方已授予 KOL 资格，请查看资格及推广规则。": [
+    "你的经营方已授予 KOL 资格，请查看资格及推广规则。",
+    "Your operator has granted you KOL qualification. Review your qualification and the promotion rules.",
+    "ご利用中の事業者から KOL 資格が付与されました。資格とプロモーションのルールをご確認ください。",
+    "Ваш оператор предоставил вам статус KOL. Проверьте свой статус и правила продвижения.",
+    "आपके संचालक ने आपको KOL पात्रता दी है। अपनी पात्रता और प्रमोशन के नियम देखें।",
+    "Pengendali anda telah memberikan kelayakan KOL kepada anda. Semak kelayakan anda dan peraturan promosi.",
+    "ผู้ดำเนินงานของคุณได้มอบสิทธิ์ KOL ให้คุณแล้ว โปรดตรวจสอบสิทธิ์และกฎการโปรโมต"
+  ],
   "你的邀请链接": [
     "你的邀请链接",
     "Your invite link",
@@ -17486,6 +17495,15 @@
     "Invois pelanggan",
     "ใบกำกับสินค้าของลูกค้า"
   ],
+  "客户可免消费门槛取得 KOL 资格。系统会记录授予原因、操作人和生效时间。": [
+    "客户可免消费门槛取得 KOL 资格。系统会记录授予原因、操作人和生效时间。",
+    "The customer can qualify as a KOL without meeting the spending threshold. The system records the reason, staff member, and effective time.",
+    "この顧客は利用額の基準を満たさずに KOL 資格を取得できます。付与理由、担当者、発効日時が記録されます。",
+    "Клиент может получить статус KOL без достижения порога расходов. Система запишет причину, сотрудника и время вступления в силу.",
+    "ग्राहक खर्च की सीमा पूरी किए बिना KOL पात्रता पा सकता है। सिस्टम कारण, ज़िम्मेदार कर्मचारी और प्रभावी समय दर्ज करता है।",
+    "Pelanggan boleh menerima kelayakan KOL tanpa memenuhi ambang perbelanjaan. Sistem merekodkan sebab, kakitangan dan masa berkuat kuasa.",
+    "ลูกค้าสามารถรับสิทธิ์ KOL โดยไม่ต้องมียอดใช้จ่ายถึงเกณฑ์ ระบบจะบันทึกเหตุผล ผู้ดำเนินการ และเวลาที่มีผล"
+  ],
   "客户填写的收款资料": [
     "客户填写的收款资料",
     "Recipient details customers provide",
@@ -24793,6 +24811,24 @@
     "दूसरा नाम या क्षमता आज़माएँ।",
     "Cuba nama atau keupayaan lain.",
     "ลองชื่อหรือความสามารถอื่น"
+  ],
+  "授予 KOL 资格": [
+    "授予 KOL 资格",
+    "Grant KOL qualification",
+    "KOL 資格を付与",
+    "Предоставить статус KOL",
+    "KOL पात्रता दें",
+    "Berikan kelayakan KOL",
+    "มอบสิทธิ์ KOL"
+  ],
+  "授予原因": [
+    "授予原因",
+    "Reason for granting qualification",
+    "資格を付与する理由",
+    "Причина предоставления статуса",
+    "पात्रता देने का कारण",
+    "Sebab pemberian kelayakan",
+    "เหตุผลที่มอบสิทธิ์"
   ],
   "授权 / 撤销下级模型权限": [
     "授权 / 撤销下级模型权限",
@@ -36332,6 +36368,15 @@
     "Sahkan penerbitan mengikut kelayakan dan had konsesi semasa. Kempen hanya terpakai kepada pelanggan yang layak dan dijemput secara langsung.",
     "ยืนยันการเผยแพร่ตามสิทธิ์และวงเงินส่วนลดปัจจุบัน แคมเปญใช้ได้เฉพาะลูกค้าที่ได้รับเชิญโดยตรงและมีสิทธิ์"
   ],
+  "确认授予当前客户 KOL 资格？资格立即生效，仅适用于之后的消费，并遵守当前推广功能状态。": [
+    "确认授予当前客户 KOL 资格？资格立即生效，仅适用于之后的消费，并遵守当前推广功能状态。",
+    "Grant KOL qualification to this customer? It takes effect immediately, applies only to subsequent spending, and follows the current promotion status.",
+    "この顧客に KOL 資格を付与しますか？資格は直ちに発効し、以後の利用にのみ適用されます。現在のプロモーション機能の状態が適用されます。",
+    "Предоставить этому клиенту статус KOL? Он вступает в силу сразу, применяется только к последующим расходам и учитывает текущее состояние функции продвижения.",
+    "इस ग्राहक को KOL पात्रता दें? यह तुरंत प्रभावी होगी, केवल आगे के खर्च पर लागू होगी और प्रमोशन की मौजूदा स्थिति के अधीन होगी।",
+    "Berikan kelayakan KOL kepada pelanggan ini? Kelayakan berkuat kuasa serta-merta, terpakai hanya pada perbelanjaan selepas itu dan tertakluk pada status promosi semasa.",
+    "ยืนยันการมอบสิทธิ์ KOL ให้ลูกค้ารายนี้หรือไม่ สิทธิ์มีผลทันที ใช้กับการใช้จ่ายหลังจากนี้เท่านั้น และเป็นไปตามสถานะการโปรโมตปัจจุบัน"
+  ],
   "确认接管": [
     "确认接管",
     "Confirm takeover",
@@ -37996,6 +38041,15 @@
     "संचालक बनाया गया। आपूर्ति संबंध पहले से सक्रिय है। स्वामी को आमंत्रित करें, फिर मूल्य, भुगतान और लॉन्च जाँच कॉन्फ़िगर करें।",
     "Pengendali dicipta. Hubungan bekalan sudah aktif. Jemput pemilik, kemudian konfigurasikan harga, pembayaran dan semakan pelancaran.",
     "สร้างผู้ดำเนินงานแล้ว ความสัมพันธ์การจัดหามีผลแล้ว โปรดเชิญผู้รับผิดชอบ จากนั้นตั้งค่าราคา การชำระเงิน และการตรวจสอบก่อนเปิดบริการ"
+  ],
+  "经营方已授予 KOL 资格": [
+    "经营方已授予 KOL 资格",
+    "KOL qualification granted by the operator",
+    "事業者が KOL 資格を付与しました",
+    "Оператор предоставил статус KOL",
+    "संचालक ने KOL पात्रता दी",
+    "Kelayakan KOL diberikan oleh pengendali",
+    "ผู้ดำเนินงานได้มอบสิทธิ์ KOL แล้ว"
   ],
   "经营方已暂停自动续费。暂停期间不会续费扣款，你仍可关闭已有授权。": [
     "经营方已暂停自动续费。暂停期间不会续费扣款，你仍可关闭已有授权。",

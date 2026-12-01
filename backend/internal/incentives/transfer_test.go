@@ -55,6 +55,11 @@ func TestPostgresTakeoverTransfersWalletQualificationsCommissionsAndPendingWithd
 	channel, code := brand.channel(t)
 	a := channel.register(t, "kol-channel@example.test", code)
 	b := channel.register(t, "customer-channel@example.test", a.InviteCode)
+	manualCustomer := channel.register(t, "manual-kol-channel@example.test", code)
+	manual, err := channel.s.GrantQualification(channel.ctx, nil, channel.owner, channel.operator, manualCustomer.Customer.ID, "channel promotion partnership")
+	if err != nil || manual.AcquiredAt == nil || manual.AcquisitionSource != "manual" {
+		t.Fatal("missing manual qualification before takeover", manual, err)
+	}
 	channel.qualify(t, a.Customer.ID, "qualification")
 	campaign, err := channel.s.PublishCampaign(channel.ctx, nil, CampaignInput{ActorStaffID: channel.owner, OperatorID: channel.operator, PackageID: channel.quote.PackageID, Kind: "merchant", Name: "Channel promotion", Eligibility: "any", StartsAt: time.Now().Add(-time.Hour), EndsAt: time.Now().Add(time.Hour), GiftATG: d("1"), PerCustomerLimit: 1, Enabled: true})
 	if err != nil {
@@ -106,7 +111,7 @@ func TestPostgresTakeoverTransfersWalletQualificationsCommissionsAndPendingWithd
 	if e != nil {
 		t.Fatal(e)
 	}
-	in := TransferInput{FromOperatorID: channel.operator, ToOperatorID: brand.operator, TakeoverID: uuid.NewString(), ActorID: brand.owner, Evidence: "approved full channel takeover", Customers: map[string]int64{a.Customer.ID: 1, b.Customer.ID: 1}, AccountIDs: map[string]string{}, HoldIDs: map[string]string{}}
+	in := TransferInput{FromOperatorID: channel.operator, ToOperatorID: brand.operator, TakeoverID: uuid.NewString(), ActorID: brand.owner, Evidence: "approved full channel takeover", Customers: map[string]int64{a.Customer.ID: 1, b.Customer.ID: 1, manualCustomer.Customer.ID: manualCustomer.Ownership.Version}, AccountIDs: map[string]string{}, HoldIDs: map[string]string{}}
 	e = channel.db.Transaction(func(tx *gorm.DB) error { return channel.commerce.PreflightTransferResponsibility(channel.ctx, tx, in) })
 	if !errors.Is(e, commerce.ErrTransferBlocked) {
 		t.Fatalf("unfinished payment silently skipped: %v", e)
@@ -218,6 +223,14 @@ func TestPostgresTakeoverTransfersWalletQualificationsCommissionsAndPendingWithd
 	qAfter, e := brand.s.GetQualification(brand.ctx, nil, brand.operator, a.Customer.ID)
 	if e != nil || qAfter.AcquiredAt == nil || !qAfter.AcquiredAt.Equal(*qBefore.AcquiredAt) || qAfter.PendingOffsetMoney.Cmp(d("1")) != 0 {
 		t.Fatalf("qualification history=%+v %v", qAfter, e)
+	}
+	manualAfter, e := brand.s.GrantQualification(brand.ctx, nil, brand.owner, brand.operator, manualCustomer.Customer.ID, "duplicate after transfer")
+	if e != nil || manualAfter.AcquiredAt == nil || !manualAfter.AcquiredAt.Equal(*manual.AcquiredAt) || manualAfter.AcquisitionSource != "manual" || manualAfter.OriginalOperatorID != channel.operator {
+		t.Fatal("manual qualification history changed in takeover", manualAfter, e)
+	}
+	var manualGrants []Event
+	if e = brand.db.Where("kind=? AND aggregate_id=?", manualQualificationEvent, manualCustomer.Customer.ID).Find(&manualGrants).Error; e != nil || len(manualGrants) != 1 || manualGrants[0].OperatorID != channel.operator {
+		t.Fatal("manual grant audit changed during takeover", manualGrants, e)
 	}
 	instant, e := brand.s.BusinessInstant(brand.ctx, nil)
 	if e != nil {

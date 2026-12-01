@@ -69,7 +69,7 @@ func (s *Service) NotificationEventAudience(ctx context.Context, tx *gorm.DB, in
 		if event.Kind == "withdrawal.unpaid_verified" {
 			reason = strings.TrimSpace(withdrawal.PaymentEvidence)
 		}
-	case event.Kind == "qualification.acquired" || event.Kind == "commission.function_changed" || event.Kind == "commission.pending_offset_recovered":
+	case event.Kind == "qualification.acquired" || event.Kind == manualQualificationEvent || event.Kind == "commission.function_changed" || event.Kind == "commission.pending_offset_recovered":
 		ids[event.AggregateID] = true
 	case event.Kind == "consumption.corrected" || event.Kind == "confirmation.dispute_changed" || event.Kind == "commission.source_restricted" || event.Kind == "commission.source_released":
 		var confirmation confirmationRow

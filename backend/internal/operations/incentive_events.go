@@ -24,6 +24,7 @@ var incentiveMessages = map[string][2]string{
 	"withdrawal.unpaid_verified":           {"佣金提现已拒绝", "这笔提现申请已被拒绝，占用已释放。"},
 	"withdrawal.policy_changed":            {"提现办理规则已更新", "本经营方后续提现办理规则已更新，已申请条款保持原快照。"},
 	"qualification.acquired":               {"推广资格已取得", "已确认金额达到本经营方资格条件，请查看资格及推广规则。"},
+	"qualification.manually_granted":       {"推广资格已取得", "你的经营方已授予 KOL 资格，请查看资格及推广规则。"},
 	"commission.function_changed":          {"推广功能状态已变更", "推广功能状态已记录变更。此前正确佣金继续按原规则结清。"},
 	"commission.pending_offset_recovered":  {"佣金待抵扣已处理", "新确认佣金已按规则抵扣待处理金额，请查看佣金明细。"},
 	"consumption.corrected":                {"消费账务已冲正", "已通过关联调整修正原消费，请查看账单、资格及佣金净额。"},

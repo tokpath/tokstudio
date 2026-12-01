@@ -21,7 +21,15 @@ export function isForeignResourceList(path: string, owner: string): boolean {
   return path !== owner && /^\/(manage|workspace)\//.test(path);
 }
 
-const sectionPages = new Set(["procurement", "payments", "receipt-valuations", "commissions", "withdrawals", "invoices", "procurement-invoices"]);
+export function resourceListLocation(controlledView?: string): string {
+  if (typeof window === "undefined") return "";
+  const { pathname, search } = window.location;
+  if (controlledView === undefined) return pathname;
+  const section = new URLSearchParams(search).get("section") || "";
+  return `${pathname}?section=${encodeURIComponent(section)}`;
+}
+
+const parentSectionResources = new Set(["payments", "receipt-valuations", "commissions", "withdrawals", "invoices", "procurement-invoices"]);
 
 // A new page starts empty. section stays only for pages that use it, such as
 // 待核实收款. A search already on this page, including a refreshed link, stays.
@@ -29,7 +37,8 @@ export function arrivingListState(resource: string, controlledView: string | und
   const read = readResourceListState();
   if (!fromAnotherPage) return withControlledView(read, controlledView);
   const name = resource.split("/")[0];
-  return withControlledView({ q: "", status: "", view: "", cursor: "", history: [], ...(sectionPages.has(name) && read.section ? { section: read.section } : {}) }, controlledView);
+  const section = name === "procurement" || parentSectionResources.has(name) ? read.section : undefined;
+  return withControlledView({ q: "", status: "", view: "", cursor: "", history: [], ...(section ? { section } : {}) }, controlledView);
 }
 
 export function readResourceListState(): ResourceListState {
@@ -39,15 +48,16 @@ export function readResourceListState(): ResourceListState {
   return { ...(params.get("include_auxiliary") === "true" ? {include_auxiliary:"true"} : {}), ...(params.has("section") ? {section:params.get("section") || "orders"} : {}), q: params.get("q") || "", status: params.get("status") || "", view: params.get("view") || "", cursor: params.get("cursor") || "", history: params.getAll("previous") };
 }
 
-export function updateResourceListURL(state: ResourceListState) {
+export function updateResourceListURL(state: ResourceListState, resourceName: string) {
   if (typeof window === "undefined" || !/^\/(manage|workspace)\//.test(window.location.pathname)) return;
   const url = new URL(window.location.href);
   for (const key of ["q", "status", "view", "section", "cursor", "include_auxiliary"] as const) {
+    if (key === "section" && parentSectionResources.has(resourceName)) continue;
     if (state[key]) url.searchParams.set(key, state[key]); else url.searchParams.delete(key);
   }
   url.searchParams.delete("previous");
   state.history.forEach(cursor => url.searchParams.append("previous", cursor));
-  window.history.replaceState(window.history.state, "", url);
+  if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
 }
 
 export function subjectURL(operatorID: string, resource: string, id: string, returnTo?: string): string {

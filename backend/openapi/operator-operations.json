@@ -549,6 +549,25 @@
   },
   {
     "resource": "marketing",
+    "confirmation": "确认授予当前客户 KOL 资格？资格立即生效，仅适用于之后的消费，并遵守当前推广功能状态。",
+    "description": "客户可免消费门槛取得 KOL 资格。系统会记录授予原因、操作人和生效时间。",
+    "fields": [
+      {
+        "name": "evidence",
+        "label": "授予原因",
+        "kind": "textarea",
+        "required": true
+      }
+    ],
+    "include_version": false,
+    "label": "授予 KOL 资格",
+    "method": "POST",
+    "name": "grant_kol",
+    "path": "/v1/operators/{operatorId}/marketing/customers/{id}/kol-qualification",
+    "permission": "marketing.manage"
+  },
+  {
+    "resource": "marketing",
     "confirmation": "",
     "description": "只开放所选活动这一对组合。已开放的活动列在当前活动详情中；选择同一活动并关闭允许，即可取消组合。",
     "fields": [

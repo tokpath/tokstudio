@@ -57,6 +57,28 @@ it("switches platform/OEM/channel themes without leaking workspace appearance in
   expect(document.body.classList.contains("product-theme-root")).toBe(false);
 });
 
+it("refreshes the staff session when entering or changing spaces, without reloading it on each subpage", async () => {
+  const view = mount(staff());
+  const sessionReads = () => vi.mocked(fetch).mock.calls.filter(([path]) => String(path).endsWith("/auth/me")).length;
+  await waitFor(() => expect(view.cache.isFetching({ queryKey: ["session"] })).toBe(0));
+  expect(sessionReads()).toBe(1);
+
+  state.path = "/manage/oem/commissions";
+  view.refresh();
+  expect(sessionReads()).toBe(1);
+
+  state.path = "/manage/channel/customers";
+  view.refresh();
+  await waitFor(() => expect(sessionReads()).toBe(2));
+  await waitFor(() => expect(view.cache.isFetching({ queryKey: ["session"] })).toBe(0));
+
+  state.path = "/models";
+  view.refresh();
+  state.path = "/manage/channel/gifts";
+  view.refresh();
+  await waitFor(() => expect(sessionReads()).toBe(3));
+});
+
 it("updates the whole page and portalled panels immediately after saving appearance", async () => {
   let session = staff();
   const view = mount(session, <AppearanceForm operatorID="oem" row={{ id: "oem", version: 1, values: { ...oem.theme, effective_theme: oem.theme } }} operation={{ name: "theme", label: "编辑网站外观", path: "/api/v1/operators/oem/branding", method: "POST", fields: [] }} onBlockedChange={() => {}} />);

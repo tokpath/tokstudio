@@ -24,6 +24,7 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const cache = useQueryClient();
   const insideWorkspace = pathname.startsWith("/workspace") || pathname.startsWith("/manage/");
+  const routeOperator = pathname.startsWith("/manage/") ? pathname.split("/")[2] : undefined;
   const context = useQuery({ queryKey: ["public-context"], queryFn: () => request("/api/v1/public/context", PublicContextSchema), refetchInterval: query => monetaryRefetchInterval(query.state.data?.monetary) });
   const monetaryStatus = context.data?.monetary.status, previousMonetaryStatus = useRef(monetaryStatus);
   useEffect(() => {
@@ -32,7 +33,15 @@ export function ProductProvider({ children }: { children: ReactNode }) {
     if (previousMonetaryStatus.current === "scheduled" && monetaryStatus === "locked") void cache.invalidateQueries({ predicate: query => !["public-context", "session"].includes(String(query.queryKey[0])) });
     previousMonetaryStatus.current = monetaryStatus;
   }, [cache, monetaryStatus]);
-  const session = useQuery({ queryKey: ["session"], refetchInterval:q=>q.state.data?.kind==="staff"?30_000:false, queryFn: async () => { const value = await request("/api/v1/auth/me", SessionSchema); setCSRFToken(value.kind !== "anonymous" ? value.csrf_token : undefined); return value; } });
+  const session = useQuery<Session>({
+    queryKey: ["session"],
+    refetchInterval: query => query.state.data?.kind === "staff" ? 30_000 : false,
+    queryFn: async ({ signal }) => {
+      const value = await request("/api/v1/auth/me", SessionSchema, { signal });
+      setCSRFToken(value.kind !== "anonymous" ? value.csrf_token : undefined);
+      return value;
+    },
+  });
   useEffect(() => {
     let hiddenAt = 0;
     const onChange = () => {
@@ -43,12 +52,14 @@ export function ProductProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", onChange);
     return () => document.removeEventListener("visibilitychange", onChange);
   }, []);
-  useEffect(() => { if (pathname.startsWith("/manage/")) void cache.invalidateQueries({queryKey:["session"]}); },[cache,pathname]);
+  useEffect(() => {
+    if (routeOperator) void cache.invalidateQueries({ queryKey: ["session"], exact: true }, { cancelRefetch: false });
+  }, [cache, routeOperator]);
   const transitions=session.data?.kind==="staff"?JSON.stringify(session.data.workspaces.map(w=>[w.operator.id,w.transition?.state])):"";
   const previousTransitions=useRef(transitions);
   useEffect(()=>{if(previousTransitions.current&&previousTransitions.current!==transitions) void cache.invalidateQueries({predicate:q=>!["session","public-context"].includes(String(q.queryKey[0]))});previousTransitions.current=transitions;},[cache,transitions]);
   const current = session.data;
-  const activeStaffWorkspace = current?.kind === "staff" ? current.workspaces.find(item => pathname === `/manage/${item.operator.id}` || pathname.startsWith(`/manage/${item.operator.id}/`)) : undefined;
+  const activeStaffWorkspace = current?.kind === "staff" ? current.workspaces.find(item => encodeURIComponent(item.operator.id) === routeOperator) : undefined;
   const mailRecipient = current?.kind === "customer" ? current.customer.id : current?.kind === "staff" ? current.staff.id : undefined;
   const mailOperator = current?.kind === "customer" ? current.operator.id : activeStaffWorkspace?.operator.id;
   useEffect(() => {

@@ -12194,5 +12194,53 @@
     "hi": "डेबिट और क्रेडिट का संतुलन",
     "ms": "Imbangan debit dan kredit",
     "th": "สมดุลเดบิตและเครดิต"
+  },
+  "授予 KOL 资格": {
+    "en": "Grant KOL qualification",
+    "ja": "KOL 資格を付与",
+    "ru": "Предоставить статус KOL",
+    "hi": "KOL पात्रता दें",
+    "ms": "Berikan kelayakan KOL",
+    "th": "มอบสิทธิ์ KOL"
+  },
+  "授予原因": {
+    "en": "Reason for granting qualification",
+    "ja": "資格を付与する理由",
+    "ru": "Причина предоставления статуса",
+    "hi": "पात्रता देने का कारण",
+    "ms": "Sebab pemberian kelayakan",
+    "th": "เหตุผลที่มอบสิทธิ์"
+  },
+  "客户可免消费门槛取得 KOL 资格。系统会记录授予原因、操作人和生效时间。": {
+    "en": "The customer can qualify as a KOL without meeting the spending threshold. The system records the reason, staff member, and effective time.",
+    "ja": "この顧客は利用額の基準を満たさずに KOL 資格を取得できます。付与理由、担当者、発効日時が記録されます。",
+    "ru": "Клиент может получить статус KOL без достижения порога расходов. Система запишет причину, сотрудника и время вступления в силу.",
+    "hi": "ग्राहक खर्च की सीमा पूरी किए बिना KOL पात्रता पा सकता है। सिस्टम कारण, ज़िम्मेदार कर्मचारी और प्रभावी समय दर्ज करता है।",
+    "ms": "Pelanggan boleh menerima kelayakan KOL tanpa memenuhi ambang perbelanjaan. Sistem merekodkan sebab, kakitangan dan masa berkuat kuasa.",
+    "th": "ลูกค้าสามารถรับสิทธิ์ KOL โดยไม่ต้องมียอดใช้จ่ายถึงเกณฑ์ ระบบจะบันทึกเหตุผล ผู้ดำเนินการ และเวลาที่มีผล"
+  },
+  "确认授予当前客户 KOL 资格？资格立即生效，仅适用于之后的消费，并遵守当前推广功能状态。": {
+    "en": "Grant KOL qualification to this customer? It takes effect immediately, applies only to subsequent spending, and follows the current promotion status.",
+    "ja": "この顧客に KOL 資格を付与しますか？資格は直ちに発効し、以後の利用にのみ適用されます。現在のプロモーション機能の状態が適用されます。",
+    "ru": "Предоставить этому клиенту статус KOL? Он вступает в силу сразу, применяется только к последующим расходам и учитывает текущее состояние функции продвижения.",
+    "hi": "इस ग्राहक को KOL पात्रता दें? यह तुरंत प्रभावी होगी, केवल आगे के खर्च पर लागू होगी और प्रमोशन की मौजूदा स्थिति के अधीन होगी।",
+    "ms": "Berikan kelayakan KOL kepada pelanggan ini? Kelayakan berkuat kuasa serta-merta, terpakai hanya pada perbelanjaan selepas itu dan tertakluk pada status promosi semasa.",
+    "th": "ยืนยันการมอบสิทธิ์ KOL ให้ลูกค้ารายนี้หรือไม่ สิทธิ์มีผลทันที ใช้กับการใช้จ่ายหลังจากนี้เท่านั้น และเป็นไปตามสถานะการโปรโมตปัจจุบัน"
+  },
+  "经营方已授予 KOL 资格": {
+    "en": "KOL qualification granted by the operator",
+    "ja": "事業者が KOL 資格を付与しました",
+    "ru": "Оператор предоставил статус KOL",
+    "hi": "संचालक ने KOL पात्रता दी",
+    "ms": "Kelayakan KOL diberikan oleh pengendali",
+    "th": "ผู้ดำเนินงานได้มอบสิทธิ์ KOL แล้ว"
+  },
+  "你的经营方已授予 KOL 资格，请查看资格及推广规则。": {
+    "en": "Your operator has granted you KOL qualification. Review your qualification and the promotion rules.",
+    "ja": "ご利用中の事業者から KOL 資格が付与されました。資格とプロモーションのルールをご確認ください。",
+    "ru": "Ваш оператор предоставил вам статус KOL. Проверьте свой статус и правила продвижения.",
+    "hi": "आपके संचालक ने आपको KOL पात्रता दी है। अपनी पात्रता और प्रमोशन के नियम देखें।",
+    "ms": "Pengendali anda telah memberikan kelayakan KOL kepada anda. Semak kelayakan anda dan peraturan promosi.",
+    "th": "ผู้ดำเนินงานของคุณได้มอบสิทธิ์ KOL ให้คุณแล้ว โปรดตรวจสอบสิทธิ์และกฎการโปรโมต"
   }
 }

@@ -157,6 +157,7 @@ function OpeningChecklist({ operatorID, row }: { operatorID: string; row: Entity
 const SubjectContextSchema = z.object({ subject: EntitySchema, sections: z.array(z.object({
   resource: z.string(), title: z.string(), page: ResourcePageSchema,
   filters: z.object({ statuses: z.array(z.string()).optional(), units: z.array(z.string()).optional() }).optional(),
+  manual_kol_granted_at: z.string().optional(),
 })), next_actions: z.array(z.string()).optional(), subject_operations: z.array(OperationSchema).optional() });
 type SectionListState = { filters: CustomerContextFilterValues; query: string; cursor: string; history: string[] };
 const emptySectionList: SectionListState = { filters: emptyCustomerContextFilters, query: "", cursor: "", history: [] };
@@ -238,6 +239,10 @@ function OperatorSubjectContent({ operatorID, resource, row, close, fullPage = f
             </h3>
             <p className="mt-1 text-xs leading-6 text-ink-mute">{t(currentSection.page.description)}
             </p>
+            {section?.manual_kol_granted_at && <p className="mt-2 flex flex-wrap gap-x-3 text-sm text-ink-secondary">
+              <span>{t("经营方已授予 KOL 资格")}</span>
+              <span>{t("生效时间")} <When value={section.manual_kol_granted_at} /></span>
+            </p>}
           </div>
           {currentSection.filters && <CustomerContextFilters key={`${endpoint}:${currentResource}`} resource={currentResource} choices={currentSection.filters} value={list.filters} disabled={blocked} fetching={hasSectionQuery && paged.isFetching} onApply={(filters, query) => {
             if (query === list.query && !list.cursor) {

@@ -21,10 +21,11 @@ import (
 // do not broaden membership or financial permissions, and never accept a client
 // supplied customer/operator relationship as proof of ownership.
 type workspaceSection struct {
-	Resource string                  `json:"resource"`
-	Title    string                  `json:"title"`
-	Page     gin.H                   `json:"page"`
-	Filters  *customerSectionFilters `json:"filters,omitempty"`
+	Resource           string                  `json:"resource"`
+	Title              string                  `json:"title"`
+	Page               gin.H                   `json:"page"`
+	Filters            *customerSectionFilters `json:"filters,omitempty"`
+	ManualKOLGrantedAt *time.Time              `json:"manual_kol_granted_at,omitempty"`
 }
 type workspaceContext struct {
 	SubjectOperations []operation        `json:"subject_operations,omitempty"`
@@ -221,7 +222,8 @@ func (a *Application) customerContext(c *gin.Context) {
 			if err != nil {
 				return err
 			}
-			function := promotionFunctionOperation("/api/v1/operators/"+op.ID+"/marketing", customerID)
+			base := "/api/v1/operators/" + op.ID + "/marketing"
+			function := promotionFunctionOperation(base, customerID)
 			for i := range function.Fields {
 				if function.Fields[i].Name == "status" {
 					function.Fields[i].Default = promotion.Status
@@ -230,9 +232,16 @@ func (a *Application) customerContext(c *gin.Context) {
 					function.Fields[i].Default = promotion.ReleaseBlocked
 				}
 			}
-			p["operations"] = []operation{function}
+			operations := []operation{function}
+			if customer.Status == "active" && qualification.AcquiredAt == nil {
+				operations = append(operations, grantKOLQualificationOperation(base, customerID))
+			}
+			p["operations"] = operations
 			p["summary"] = append(p["summary"].([]gin.H), gin.H{"label": "推广功能", "value": map[string]string{"active": "正常应计", "suspended": "暂停应计（可恢复）", "terminated": "永久停止（不可恢复）"}[promotion.Status]})
 			a.appendContextSection(c, &out, "commissions", "推广收益", p)
+			if qualification.AcquisitionSource == "manual" {
+				out.Sections[len(out.Sections)-1].ManualKOLGrantedAt = qualification.AcquiredAt
+			}
 		}
 		for _, section := range []struct {
 			resource, wallet, title, holdLabel string

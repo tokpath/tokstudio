@@ -1,20 +1,27 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { afterEach, expect, it, vi } from "vitest";
+import { useInsertionEffect } from "react";
 import type { ResourcePage, Session } from "@/lib/contracts";
 import { OperatorCommissionsScreen } from "./operator-commissions";
 
 let permissions = ["*"];
 vi.mock("./context", () => ({ useProduct: () => ({ session: {kind:"staff",staff:{id:"staff-one",email:"finance@example.test",display_name:"Finance"},workspaces:[{operator:{id:"operator-one",kind:"oem",brand_id:"brand-one",name:"OEM"},permissions}]} as Session }) }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); permissions = ["*"]; window.history.replaceState(null,"","/"); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); permissions = ["*"]; window.history.replaceState(null,"","/"); });
 const page = (name:string, extra:Partial<ResourcePage> = {}):ResourcePage => ({title:name,description:"",items:[{id:name,status:"effective",values:{name}}],columns:[],operations:[],row_operations:[],...extra});
 const response = (value:unknown) => new Response(JSON.stringify(value),{status:200,headers:{"Content-Type":"application/json"}});
-function mount(record?:string) {
-  const cache = new QueryClient({defaultOptions:{queries:{retry:false}}});
-  const content = (value?:string) => <QueryClientProvider client={cache}><OperatorCommissionsScreen operatorID="operator-one" record={value}/></QueryClientProvider>;
-  const view = render(content(record));
-  return (value?:string) => view.rerender(content(value));
+function CommitAddress({ url }: { url?: string }) {
+  // Next updates location in an insertion effect, after the new list renders.
+  useInsertionEffect(() => { if (url) window.history.replaceState(null, "", url); }, [url]);
+  return null;
+}
+function mount(record?:string, search?:string) {
+  const cache = new QueryClient({defaultOptions:{queries:{retry:false,staleTime:60_000}}});
+  const content = (value?:string, params?:string, url?:string) => <QueryClientProvider client={cache}><SearchParamsContext.Provider value={params === undefined ? null : new URLSearchParams(params)}><CommitAddress url={url}/><OperatorCommissionsScreen operatorID="operator-one" record={value}/></SearchParamsContext.Provider></QueryClientProvider>;
+  const view = render(content(record, search));
+  return (value?:string, params?:string, url?:string) => view.rerender(content(value, params, url));
 }
 
 it("shows only referral rules and payout applications and clears old filters",async()=>{
@@ -59,6 +66,45 @@ it("leaves linked application context when returning to all applications on the 
   rerender();await screen.findByText("All payouts");
   expect(calls.at(-1)).not.toContain("record=");
   expect(screen.queryByText("正在办理关联事项")).toBeNull();
+});
+
+it("keeps canonical tab URLs and reuses both reads when traversing history", async () => {
+  window.history.replaceState(null, "", "/manage/operator-one/commissions?section=rules");
+  const replace = vi.spyOn(window.history, "replaceState");
+  const fetch = vi.fn(async (input: RequestInfo | URL) => response(page(String(input).includes("withdrawals") ? "Payout application" : "Referral rule")));
+  vi.stubGlobal("fetch", fetch);
+  mount();
+  await screen.findByText("Referral rule");
+  expect(replace).not.toHaveBeenCalled();
+
+  fireEvent.mouseEnter(screen.getByRole("tab", { name: "提现申请" }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole("tab", { name: "提现申请" }));
+  await screen.findByText("Payout application");
+  expect(window.location.search).toBe("?section=requests");
+
+  window.history.back();
+  await screen.findByText("Referral rule");
+  expect(window.location.search).toBe("?section=rules");
+  window.history.forward();
+  await screen.findByText("Payout application");
+  expect(window.location.search).toBe("?section=requests");
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/v1/operators/operator-one/commissions", "/api/v1/operators/operator-one/withdrawals?view=requests"]);
+});
+
+it("keeps the new tab and filters when the router commits the address after rendering", async () => {
+  window.history.replaceState(null, "", "/manage/operator-one/commissions?section=requests&record=payout-one&q=old-customer");
+  const fetch = vi.fn(async (input: RequestInfo | URL) => response(page(String(input).includes("withdrawals") ? "Payout application" : "Referral rule")));
+  vi.stubGlobal("fetch", fetch);
+  const show = mount("payout-one", window.location.search);
+  await screen.findByText("Payout application");
+  expect(screen.getByText("正在办理关联事项")).toBeTruthy();
+
+  show(undefined, "section=rules", "/manage/operator-one/commissions?section=rules");
+  await screen.findByText("Referral rule");
+  expect(screen.queryByText("正在办理关联事项")).toBeNull();
+  expect(window.location.search).toBe("?section=rules");
+  expect(fetch.mock.calls.filter(([path]) => String(path).includes("/commissions"))).toEqual([["/api/v1/operators/operator-one/commissions", expect.anything()]]);
 });
 
 it("keeps an uncertain payout action mounted when switching tabs and retries the original action",async()=>{

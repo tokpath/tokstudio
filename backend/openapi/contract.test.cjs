@@ -123,6 +123,24 @@ test('marketing uses named offers and usage limits while KOL only concedes commi
   assert.equal(policy.properties.direct_rate, undefined);
 });
 
+test('manual KOL qualification requires staff marketing authority and a reason for the exact customer', () => {
+  const path = 'marketing/customers/{id}/kol-qualification';
+  const grant = operation(path);
+  const input = body(path);
+  assert.equal(grant['x-required-permission'], 'marketing.manage');
+  assert.deepEqual(grant.security, [{ BrowserSession: [] }]);
+  assert.deepEqual(grant.parameters.filter(p => p.in === 'path').map(p => [p.name, p.schema.format]), [['operatorId', 'uuid'], ['id', 'uuid']]);
+  assert.ok(grant.parameters.some(p => p.$ref === '#/components/parameters/IdempotencyKey'));
+  assert.ok(grant.parameters.some(p => p.$ref === '#/components/parameters/CSRF'));
+  assert.deepEqual(input.required, ['evidence']);
+  assert.deepEqual(Object.keys(input.properties), ['evidence']);
+  assert.doesNotMatch('  ', new RegExp(input.properties.evidence.pattern));
+  assert.equal(document.paths['/v1/me/' + path], undefined);
+  const section = document.components.schemas.OperatorContext.properties.sections.items;
+  assert.equal(section.properties.manual_kol_granted_at.format, 'date-time');
+  assert.ok(!section.required.includes('manual_kol_granted_at'));
+});
+
 test('workflow target templates become query parameters without inventing path parameters', () => {
   for (const resource of ['coverage']) {
     const action = operation(resource);

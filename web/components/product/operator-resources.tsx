@@ -19,7 +19,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { pricingRefetchInterval } from "./pricing-refresh";
 import { X, ArrowUpRight, Search, SlidersHorizontal } from "lucide-react";
 import { request } from "@/lib/api-client";
-import { CommandResultSchema, CreditsSchema, Decimal, ResourcePageSchema, type Entity, type Operation, type JSONValue, type ResourcePage, type SubscriptionVendor } from "@/lib/contracts";
+import { CommandResultSchema, CreditsSchema, Decimal, type Entity, type Operation, type JSONValue, type ResourcePage, type SubscriptionVendor } from "@/lib/contracts";
 import { compareDecimal } from "@/lib/decimal";
 import { customerOrderStatus, customerOrderStatusLabels } from "@/lib/customer-order-status";
 import { customerOrderRecordHref } from "@/lib/customer-order-navigation";
@@ -41,11 +41,12 @@ import { FinanceEvidenceLinks } from "./finance-evidence";
 import { ProcurementCards } from "./procurement-cards";
 import { ModelPricingCard, PackageCard, priceDraft } from "./pricing-cards";
 import { Card } from "@/components/ui/card";
-import { arrivingListState, isForeignResourceList, resourceListPage, updateResourceListURL, subjectURL, type ResourceFilter } from "./operator-list-state";
+import { arrivingListState, isForeignResourceList, resourceListLocation, resourceListPage, updateResourceListURL, subjectURL, type ResourceFilter } from "./operator-list-state";
 import { FieldHelp } from "./field-help";
 import { businessFieldHelp } from "./business-field-help";
 import { readableResourceValue, resourceColumnVisible } from "@/lib/resource-presentation";
 import { OperatorNotificationGroups } from "./operator-notifications";
+import { resourcePageQuery, resourceViewerKey } from "./resource-page-query";
 
 function BalanceMinimumSetting({ operation }: { operation: Operation }) {
   const { t } = useI18n();
@@ -122,50 +123,41 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
   const { session } = useProduct();
   const owner = resourceListPage(operatorID, resource, customer);
   const routerPath = usePathname();
-  // The first render can still see the previous page's address. Do not copy
-  // its search text onto this page, and do not write until the address matches.
+  // Next can commit the new URL after this render. Wait for both its pathname
+  // and, in a tab owned by another screen, the section before using the filters.
   const initialPath = typeof window === "undefined" ? "" : window.location.pathname;
   const carried = useRef(isForeignResourceList(initialPath, owner));
-  const [loadedPath, setLoadedPath] = useState(initialPath);
+  const [loadedLocation, setLoadedLocation] = useState(() => resourceListLocation(controlledView));
   const [filters, setFilters] = useState(() => arrivingListState(resource, controlledView, carried.current));
   const [query, setQuery] = useState(filters.q);
-  const [appliedPath, setAppliedPath] = useState("");
+  const [appliedLocation, setAppliedLocation] = useState("");
   const searchDescription = useId();
-  const scope = operatorID ? `/api/v1/operators/${encodeURIComponent(operatorID)}` : "/api/v1/me";
   const resourceName = resource.split("/")[0];
   useLayoutEffect(() => {
     if (typeof window === "undefined") return;
-    const path = window.location.pathname;
-    if (isForeignResourceList(path, owner)) return;
-    if (path !== loadedPath || carried.current) {
+    if (isForeignResourceList(window.location.pathname, owner)) return;
+    const address = resourceListLocation(controlledView);
+    if (address !== loadedLocation || carried.current) {
       const next = arrivingListState(resource, controlledView, carried.current);
       carried.current = false;
-      if (path !== loadedPath) setLoadedPath(path);
+      setLoadedLocation(address);
       setFilters(next);
       setQuery(next.q);
       return;
     }
-    if (appliedPath !== path) setAppliedPath(path);
-  }, [appliedPath, controlledView, filters, loadedPath, owner, resource, routerPath]);
+    if (appliedLocation !== address) setAppliedLocation(address);
+  }, [appliedLocation, controlledView, filters, loadedLocation, owner, resource, routerPath]);
   useLayoutEffect(() => {
     // Write only after the address and filters belong to this page. Doing it
     // in the same pass as a path correction would copy the previous search.
     if (typeof window === "undefined" || carried.current) return;
-    if (window.location.pathname !== owner || loadedPath !== owner) return;
-    updateResourceListURL(filters);
-  }, [filters, loadedPath, owner]);
-  const parameters = new URLSearchParams();
-  if (resourceName === "ledger" && filters.include_auxiliary === "true") parameters.set("include_auxiliary", "true");
-  if (filters.cursor) parameters.set("cursor", filters.cursor);
-  if (filters.q) parameters.set("q", filters.q);
-  if (filters.view) parameters.set("view", filters.view);
-  if (filters.status) parameters.set("status", filters.status);
-  if (record) parameters.set("record", record);
-  else if(resourceName === "procurement") parameters.set("section",filters.section || "orders");
+    if (window.location.pathname !== owner || resourceListLocation(controlledView) !== loadedLocation) return;
+    updateResourceListURL(controlledView === undefined ? filters : { ...filters, view: "" }, resourceName);
+  }, [controlledView, filters, loadedLocation, owner, resourceName]);
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
   const canRead = customer ? session?.kind === "customer" : canReadResource(workspace, resourceName);
-  const keyFor = (state: typeof filters) => ["resource", scope, resource, state.cursor, state.q, state.view, state.status, state.section, state.include_auxiliary || "", record || ""];
-  const data = useQuery({ queryKey: keyFor(filters), queryFn: ({ signal }) => request(`${scope}/${resource}${parameters.size ? `?${parameters}` : ""}`, ResourcePageSchema, { signal }), enabled: canRead && appliedPath !== "" && appliedPath === loadedPath, refetchInterval: query => resourceName === "pricing" ? pricingRefetchInterval(query.state.data) : ["domains", "jobs"].includes(resourceName) ? 15_000 : false });
+  const viewer = resourceViewerKey(session, workspace);
+  const data = useQuery({ ...resourcePageQuery(operatorID, resource, filters, viewer, record), enabled: canRead && appliedLocation !== "" && appliedLocation === loadedLocation, refetchInterval: query => resourceName === "pricing" ? pricingRefetchInterval(query.state.data) : ["domains", "jobs"].includes(resourceName) ? 15_000 : false });
   const topupRows = customer && resourceName === "topups" ? data.data?.items : undefined;
   const now = useOrderDeadlineClock(topupRows?.map(row => String(row.values.expires_at ?? "")) || []);
   if (!canRead) return <Empty title={t("没有查看权限")}>{t("此页面需要当前经营方明确授予相应权限。")}</Empty>;
@@ -191,7 +183,7 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
     const updated = { ...filters, ...next, cursor: "", history: [] };
     // Explicit searches must read again, including unchanged conditions and a
     // previously cached target page. Invalidate only that target, not old filters.
-    void cache.invalidateQueries({ queryKey: keyFor(updated), exact: true });
+    void cache.invalidateQueries({ queryKey: resourcePageQuery(operatorID, resource, updated, viewer, record).queryKey, exact: true });
     setFilters(updated);
   };
   const statuses = [...new Set([...(resourceName==="procurement" ? (filters.section==="quotes" ? ["quote","disabled","expired","archived"] : filters.section==="automatic" ? ["authorization","prepared","awaiting_manual_payment","outcome_unknown","verified_payment_delivery_pending","completed","failed_unpaid","cancelled_unpaid"] : ["awaiting_payment","paid","completed","closed","exception"]) : resourceFilterStatuses[resourceName] || []), ...page.items.flatMap(item => item.status ? [item.status] : []), filters.status].filter(Boolean))];

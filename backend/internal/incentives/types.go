@@ -75,6 +75,7 @@ type Qualification struct {
 	ConfirmedMoney     ledger.Decimal `json:"confirmed_money"`
 	AcquiredAt         *time.Time     `json:"acquired_at"`
 	AcquiredPolicyID   *string        `json:"acquired_policy_id"`
+	AcquisitionSource  string         `json:"acquisition_source"`
 	PendingOffsetMoney ledger.Decimal `json:"pending_offset_money"`
 }
 type FunctionState struct {

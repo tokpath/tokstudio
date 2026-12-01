@@ -295,6 +295,7 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 func (a *Application) operatorRoutes(r *gin.RouterGroup) {
 	r.GET("/customer-invitation", a.channelCustomerInvitation)
 	r.GET("/customer-context/:id", a.customerContext)
+	r.POST("/marketing/customers/:id/kol-qualification", a.grantCustomerKOLQualification)
 	r.GET("/order-context/:id", a.orderContext)
 	r.POST("/order-context/:id/allocate", a.allocateOrderReceipt)
 	r.GET("/refunds/:id/destination", a.staffRefundDestination)

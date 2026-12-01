@@ -181,14 +181,17 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
   const [choosing, setChoosing] = useState(false), [choiceError, setChoiceError] = useState<unknown>();
   const choiceSequence = useRef(0);
   const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/references/${node.lookup}`;
+  const pricingReference = node.lookup === "pricing-models";
   const needsBuyer = node.lookup === "models" && referenceContext?.action === "authorization", buyerID = needsBuyer ? String(referenceContext?.buyer_id || "") : "";
   const ready = !needsBuyer || !!buyerID;
   const modelID = node.lookup === "supplier-models" ? String(referenceContext?.public_model_id || "") : "";
   const extra = `${node.lookupPurpose ? `&purpose=${node.lookupPurpose}` : ""}${modelID ? `&public_model_id=${encodeURIComponent(modelID)}` : ""}`;
   const data = useQuery({ queryKey: ["references", path, deferred, cursor, buyerID, extra], enabled: ready, queryFn: ({ signal }) => request(`${path}?q=${encodeURIComponent(deferred)}&cursor=${encodeURIComponent(cursor)}${extra}${needsBuyer ? `&buyer_id=${encodeURIComponent(buyerID)}` : ""}`, ReferenceSchema, { signal }) });
   const selected = useReferenceLabel(path, value, ready && !data.data?.items.some(item => item.value === value), buyerID, extra);
-  const currentLabel = !value ? "" : value === "*" ? t("全部已授权模型（跟随上级）") : data.data?.items.find(item => item.value === value)?.label || selected.data?.items.find(item => item.value === value)?.label || selectedLabel || t(selected.isPending ? "正在读取关联记录名称…" : "已选择关联记录");
-  const options: RecordChoice[] = (data.data?.items || []).map(item => ({ value: item.value, label: item.label, defaults: item.defaults }));
+  const currentLabel = !value ? "" : value === "*" ? t("全部已授权模型（跟随上级）") : data.data?.items.find(item => item.value === value)?.label || selected.data?.items.find(item => item.value === value)?.label || selectedLabel || (pricingReference ? value : t(selected.isPending ? "正在读取关联记录名称…" : "已选择关联记录"));
+  const waitingForSearch = pricingReference && search !== deferred;
+  const results = waitingForSearch ? undefined : data.data;
+  const nextCursor = results?.next_cursor;
   async function selectChoice(choice: RecordChoice | null) {
     setChoiceError(undefined);
     if (!choice || node.lookupPurpose !== "routing") {
@@ -207,6 +210,15 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
     finally { if (sequence === choiceSequence.current) { setChoosing(false); pendingChanged(false); } }
   }
   return <div className="min-w-0 text-sm"><div className="flex min-h-7 items-center max-sm:min-h-11"><span className="text-ink-secondary">{t(node.label)}</span>{node.required && <span className="ml-1 text-danger" aria-hidden="true">*</span>}{node.help && <FieldHelp title={t(node.label)}>{t(node.help)}</FieldHelp>}</div>
-    <RecordPicker label={label} required={node.required} disabled={disabled || choosing} ready={ready} value={value} displayLabel={currentLabel} options={options} placeholder={ready ? t("按名称或业务编号搜索") : t("请先选择被授权的直属下级")} emptyLabel={ready ? t("请选择实际业务记录") : t("请先选择被授权的直属下级")} wildcardLabel={node.wildcard && asObject(referenceContext?.rule).mode === "follow" ? t("全部已授权模型（跟随上级）") : undefined} loading={data.isPending || choosing} error={choiceError || (data.isError ? data.error : undefined)} onRetry={() => { setChoiceError(undefined); void data.refetch(); }} moreLabel={data.data?.next_cursor ? t("更多记录") : undefined} onMore={data.data?.next_cursor ? () => setCursor(data.data!.next_cursor!) : undefined} onQuery={next => { setSearch(next); setCursor(""); }} onChoose={choice => void selectChoice(choice)} />
+    <RecordPicker label={label} required={node.required} disabled={disabled || choosing} ready={ready} value={value} displayLabel={currentLabel} options={results?.items ?? []}
+      placeholder={ready ? t("按名称或业务编号搜索") : t("请先选择被授权的直属下级")}
+      emptyLabel={pricingReference ? t("不选择关联记录") : ready ? t("请选择实际业务记录") : t("请先选择被授权的直属下级")}
+      explicitChoiceMessage={pricingReference ? t("请选择实际业务记录") : undefined}
+      wildcardLabel={node.wildcard && asObject(referenceContext?.rule).mode === "follow" ? t("全部已授权模型（跟随上级）") : undefined}
+      loading={waitingForSearch || data.isPending || choosing} loadingLabel={pricingReference ? t("正在加载当前记录…") : undefined}
+      error={choiceError || (!waitingForSearch && data.isError ? data.error : undefined)}
+      onRetry={() => { setChoiceError(undefined); void data.refetch(); }}
+      moreLabel={nextCursor ? t("更多记录") : undefined} onMore={nextCursor ? () => setCursor(nextCursor) : undefined}
+      onQuery={next => { setSearch(next); setCursor(""); }} onChoose={choice => void selectChoice(choice)} />
   </div>;
 }

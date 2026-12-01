@@ -229,6 +229,11 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
     let payWindow: ReturnType<typeof reservePaymentWindow> = null;
     try {
       if (operation.confirmation && !confirmed) throw new Error("请阅读并确认本次办理影响后提交。");
+      const unselected = event.currentTarget.querySelector("[data-record-picker-draft]:enabled");
+      if (unselected) {
+        currentField = unselected.closest<HTMLElement>("[data-command-field]")?.dataset.commandField;
+        throw new ConfigurationError("请选择实际业务记录", unselected.closest<HTMLElement>("[data-config-path]")?.dataset.configPath);
+      }
       const payload: Record<string, JSONValue> = {};
       const activeFiles: Record<string, File> = {};
       for (const field of writableFields) {

@@ -510,7 +510,9 @@ export function OperatorPanel({ title, description, open, close, blocked = false
   return <PanelLockContext.Provider value={updateLock}><Dialog.Root open={open} onOpenChange={value => { if (!value && !locked) close(); }}>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim backdrop-blur-[3px]" />
-      <Dialog.Content className="th-operation-panel fixed inset-y-0 right-0 z-50 w-full overflow-y-auto border-l border-hairline p-5 focus:outline-none sm:max-w-4xl sm:p-8" onEscapeKeyDown={event => { if (locked) event.preventDefault(); }} onPointerDownOutside={event => { if (locked || recordPickerEvent(event)) event.preventDefault(); }} onInteractOutside={event => { if (locked || recordPickerEvent(event)) event.preventDefault(); }}>
+      <Dialog.Content className="th-operation-panel fixed inset-y-0 right-0 z-50 w-full overflow-y-auto border-l border-hairline p-5 focus:outline-none sm:max-w-4xl sm:p-8"
+        onEscapeKeyDown={event => { if (locked || (event.target instanceof Element && event.target.hasAttribute("data-record-picker-escape"))) event.preventDefault(); }}
+        onPointerDownOutside={event => { if (locked || recordPickerEvent(event)) event.preventDefault(); }} onInteractOutside={event => { if (locked || recordPickerEvent(event)) event.preventDefault(); }}>
         <div className="mb-6 flex items-start justify-between gap-5 border-b border-hairline pb-5">
           <div className="min-w-0">
             <Dialog.Title className="text-2xl font-semibold tracking-tight">{title}

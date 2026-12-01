@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { z } from "zod";
@@ -19,7 +19,7 @@ export const ReferenceSchema = z.object({
 export type RecordChoice = z.infer<typeof RecordChoiceSchema>;
 
 // One field searches and chooses. Typing asks for matches; choosing a row keeps its id.
-export function RecordPicker({ label, required, invalid, disabled, ready = true, value, displayLabel, options, placeholder, emptyLabel, wildcardLabel, loading, error, onRetry, moreLabel, onMore, onQuery, onChoose }: {
+export function RecordPicker({ label, required, invalid, disabled, ready = true, value, displayLabel, options, placeholder, emptyLabel, wildcardLabel, explicitChoiceMessage, loading, loadingLabel = placeholder, error, onRetry, moreLabel, onMore, onQuery, onChoose }: {
   label: string;
   required?: boolean;
   invalid?: boolean;
@@ -31,7 +31,9 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
   placeholder: string;
   emptyLabel: string;
   wildcardLabel?: string;
+  explicitChoiceMessage?: string;
   loading?: boolean;
+  loadingLabel?: string;
   error?: unknown;
   onRetry?: () => void;
   moreLabel?: string;
@@ -47,17 +49,26 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [box, setBox] = useState<{ top: number; left: number; width: number }>();
+  const [activeValue, setActiveValue] = useState<string>();
   const picked = useRef("");
-  const waiting = !!loading && options.length === 0 && !value;
+  const explicitChoice = !!explicitChoiceMessage;
+  const waiting = !explicitChoice && !!loading && options.length === 0 && !value;
   const inactive = !!disabled || !ready || waiting;
   const shown = draft ?? displayLabel;
+  const unselected = explicitChoice && draft !== null && draft !== displayLabel;
   const rows: RecordChoice[] = [
     ...(wildcardLabel ? [{ value: "*", label: wildcardLabel }] : []),
-    ...(value && value !== "*" && !options.some(item => item.value === value) && displayLabel ? [{ value, label: displayLabel }] : []),
+    ...(!explicitChoice && value && value !== "*" && !options.some(item => item.value === value) && displayLabel ? [{ value, label: displayLabel }] : []),
     ...options.filter(item => item.value !== "*"),
   ];
+  const emptyChoice = { value: "", label: emptyLabel };
+  const choices = explicitChoice ? [...rows, emptyChoice] : [emptyChoice, ...rows];
+  const activeIndex = choices.findIndex(item => item.value === activeValue);
+  const choiceId = (index: number) => `${listId}-${index}`;
+  const draftId = `${listId}-draft`;
 
   useEffect(() => {
+    if (explicitChoice) return;
     if (!draft) { picked.current = ""; return; }
     if (picked.current === draft) return;
     const match = rows.find(item => item.value === draft || item.label === draft);
@@ -66,7 +77,7 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
     chooseRef.current(match);
     setDraft(null);
     setOpen(false);
-  }, [draft, rows, value]);
+  }, [draft, explicitChoice, rows, value]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +91,7 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
       const target = event.target as Node;
       if (root.current?.contains(target) || list.current?.contains(target)) return;
       setOpen(false);
-      setDraft(null);
+      if (!explicitChoice) setDraft(null);
     };
     place();
     window.addEventListener("scroll", place, true);
@@ -91,7 +102,7 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
       window.removeEventListener("resize", place);
       document.removeEventListener("pointerdown", close);
     };
-  }, [open]);
+  }, [explicitChoice, open, unselected]);
 
   // The menu is portaled onto document.body, outside the dialog. A modal dialog
   // cancels wheel and touch moves that reach document, so this list could not scroll.
@@ -109,35 +120,72 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
 
   function reveal() {
     if (inactive) return;
-    setDraft("");
-    onQuery("");
+    if (!explicitChoice) setDraft("");
+    setActiveValue(undefined);
+    onQuery(explicitChoice ? draft ?? "" : "");
     setOpen(true);
   }
   function type(next: string) {
-    setDraft(next);
+    const clearSelection = explicitChoice && !next && !!value;
+    setDraft(clearSelection ? null : next);
     onQuery(next);
     setOpen(true);
+    setActiveValue(undefined);
+    if (explicitChoice) {
+      if (clearSelection) onChoose(null);
+      return;
+    }
     const match = rows.find(item => item.value === next || item.label === next);
     if (match) { onChoose(match); setDraft(null); setOpen(false); }
   }
-  function choose(choice: RecordChoice | null) {
-    onChoose(choice);
+  function choose(choice: RecordChoice) {
+    onChoose(choice === emptyChoice ? null : choice);
     setDraft(null);
     setOpen(false);
   }
+  function handleKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") {
+      setOpen(false);
+      setDraft(null);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (!explicitChoice || !open) return;
+      const choice = choices[activeIndex] ?? rows.find(item => item.value === draft || item.label === draft);
+      if (choice) choose(choice);
+    } else if (explicitChoice && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      if (!open) { reveal(); return; }
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      const index = activeIndex < 0 && direction < 0 ? choices.length - 1 : Math.max(0, Math.min(choices.length - 1, activeIndex + direction));
+      setActiveValue(choices[index].value);
+      document.getElementById(choiceId(index))?.scrollIntoView?.({ block: "nearest" });
+    }
+  }
 
-  const menu = open && box ? <ul ref={list} id={listId} role="listbox" aria-label={label} data-record-picker-menu="" style={{ top: box.top, left: box.left, width: box.width, pointerEvents: "auto" }} className="pointer-events-auto fixed z-[80] max-h-60 overflow-auto overscroll-contain rounded-control border border-hairline bg-canvas-raised py-1 text-sm shadow-lg">
-    <li><button type="button" role="option" aria-selected={value === ""} className="block min-h-11 w-full px-3 text-left text-ink-secondary hover:bg-canvas" onMouseDown={event => event.preventDefault()} onClick={() => choose(null)}>{emptyLabel}</button></li>
-    {rows.map(item => <li key={item.value}><button type="button" role="option" aria-selected={item.value === value} className="block min-h-11 w-full px-3 text-left hover:bg-canvas" onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}>{item.label}</button></li>)}
-    {loading && <li className="px-3 py-2 text-xs text-ink-mute">{placeholder}</li>}
+  const menu = open && box ? <ul ref={list} id={listId} role="listbox" aria-label={label} aria-busy={explicitChoice && loading || undefined} data-record-picker-menu="" style={{ top: box.top, left: box.left, width: box.width, pointerEvents: "auto" }} className="pointer-events-auto fixed z-[80] max-h-60 overflow-auto overscroll-contain rounded-control border border-hairline bg-canvas-raised py-1 text-sm shadow-lg">
+    {choices.map((item, index) => <li key={item === emptyChoice ? `${listId}-empty` : item.value}>
+      <button id={choiceId(index)} type="button" tabIndex={explicitChoice ? -1 : undefined} role="option" aria-selected={item.value === value} className={`block min-h-11 w-full px-3 text-left hover:bg-canvas ${item === emptyChoice ? "text-ink-secondary" : ""} ${index === activeIndex ? "bg-canvas" : ""}`} onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}>{item.label}</button>
+    </li>)}
+    {loading && <li className="px-3 py-2 text-xs text-ink-mute">{loadingLabel}</li>}
     {onMore && moreLabel && <li className="px-2 py-1"><Button type="button" size="sm" variant="outline" disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={onMore}>{moreLabel}</Button></li>}
   </ul> : null;
 
   return <div ref={root} className="relative mt-2 min-w-0">
     <div className={`flex min-h-11 items-center rounded-control border ${invalid ? "border-danger" : "border-hairline"} bg-canvas-raised ${inactive ? "opacity-60" : ""}`}>
-      <input role="combobox" aria-label={label} aria-expanded={open} aria-controls={listId} aria-autocomplete="list" aria-invalid={invalid || undefined} className="min-h-11 min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-mute" value={shown} required={required} disabled={inactive} placeholder={placeholder} onFocus={reveal} onChange={event => type(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") { setOpen(false); setDraft(null); } }} />
-      <button type="button" tabIndex={-1} aria-hidden className="grid h-11 w-11 place-items-center text-ink-mute" disabled={inactive} onMouseDown={event => event.preventDefault()} onClick={() => open ? (setOpen(false), setDraft(null)) : reveal()}><ChevronDown size={16} /></button>
+      <input role="combobox" aria-label={label} aria-expanded={open} aria-controls={listId} aria-autocomplete="list" aria-invalid={invalid || undefined}
+        aria-activedescendant={open && activeIndex >= 0 ? choiceId(activeIndex) : undefined} aria-describedby={unselected ? draftId : undefined}
+        data-record-picker-draft={unselected ? "" : undefined} data-record-picker-escape={explicitChoice && (open || draft !== null) ? "" : undefined}
+        className={`min-h-11 min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-mute ${explicitChoice ? "focus:placeholder:text-transparent" : ""}`} value={shown} required={required} disabled={inactive} placeholder={placeholder}
+        onFocus={reveal} onClick={() => { if (explicitChoice && !open) reveal(); }}
+        onBlur={event => { if (explicitChoice && !list.current?.contains(event.relatedTarget)) setOpen(false); }}
+        onChange={event => type(event.target.value)} onKeyDown={handleKey} />
+      <button type="button" tabIndex={-1} aria-hidden className="grid h-11 w-11 place-items-center text-ink-mute" disabled={inactive} onMouseDown={event => event.preventDefault()} onClick={() => {
+        if (!open) reveal();
+        else { setOpen(false); if (!explicitChoice) setDraft(null); }
+      }}><ChevronDown size={16} /></button>
     </div>
+    {unselected && <p id={draftId} className="mt-1 text-xs text-ink-mute">{explicitChoiceMessage}</p>}
     {menu && createPortal(menu, document.body)}
     {!!error && onRetry && <div className="mt-2"><ErrorPanel compact error={error} retry={onRetry} /></div>}
   </div>;

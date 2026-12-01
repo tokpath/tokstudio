@@ -117,6 +117,7 @@ func (a *Application) platformRequestsResource(c *gin.Context, op organization.O
 	p["columns"] = []gin.H{
 		col("customer_id", "客户", "text"),
 		col("model_id", "公开模型", "text"),
+		col("source", "来源", "text"),
 		col("status", "请求状态", "status"),
 		col("reason", "失败原因", "text"),
 		{"key": "estimate_atg", "label": "预估占用", "kind": "atg", "help": "调用前锁定的应收上限。高于实际用量计价说明占用偏保守，低于实际用量计价说明预估没有盖住真实应收。"},

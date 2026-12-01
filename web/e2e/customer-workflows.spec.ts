@@ -6,6 +6,21 @@ const amount = "10.000000000000000001";
 const plan = { id: "plan-one", name: "通用套餐", price_money: amount, purchase_atg: "20", gift_atg: "2", validity: "month", auto_renew_available: true, status: "active", version: 1 };
 const quote = { id: "quote-one", plan_id: plan.id, plan_name: plan.name, operator_name: operator.name, amount_money: amount, purchase_atg: "20", plan_gift_atg: "2", operator_gift_atg: "0", kol_gift_atg: "0", total_atg: "22", validity: "month", terms_version: "terms-one", expires_at: "2099-10-18T00:00:00Z", warnings: [] };
 const order = { id: "order-one", status: "fulfilled", kind: "package", operator_name: operator.name, amount_money: amount, paid_money: amount, plan_name: plan.name, created_at: "2026-10-18T00:00:00Z", delivered_at: "2026-10-18T00:01:00Z" };
+const speechCharge = "0.000000000000000001";
+const speechModel = { id: "public-speech", name: "公开语音模型", capabilities: ["speech"], status: "active", prices: [{ component: "characters", amount_atg: speechCharge, unit: "character" }] };
+const experienceKey = {
+  id: "8f26b046-e31f-4b13-b9b9-6ec8d6db0963",
+  name: "语音应用",
+  prefix: "th_lab_speech",
+  status: "active",
+  model_ids: [speechModel.id],
+  budget: { limit_atg: "5", period: "lifetime", timezone: "UTC", spent_atg: "0", held_atg: "0", overage_atg: "0", window_start: null, window_end: null },
+  rate_limit_rpm: null,
+  concurrency_limit: null,
+  version: 1,
+  created_at: "2026-10-18T00:00:00Z",
+};
+const speechInput = "你好，欢迎使用模型。";
 
 async function customerAPI(page: Page) {
   await page.route("**/api/v1/**", async route => {
@@ -20,6 +35,19 @@ async function customerAPI(page: Page) {
     else if (path === "/api/v1/me/orders/order-one") data = order;
     await route.fulfill({ json: data });
   });
+}
+
+async function speechExperienceAPI(page: Page, keys = [experienceKey]) {
+  await customerAPI(page);
+  await page.route("**/api/v1/me/models", route => route.fulfill({ json: { items: [speechModel] } }));
+  await page.route("**/api/v1/me/keys", route => route.fulfill({ json: { items: keys } }));
+}
+
+async function prepareSpeechExperience(page: Page) {
+  await page.goto("/workspace/playground", { waitUntil: "domcontentloaded" });
+  await page.getByRole("combobox", { name: "公开模型", exact: true }).selectOption(speechModel.id);
+  await page.getByRole("combobox", { name: "能力", exact: true }).selectOption("speech");
+  await page.getByLabel("合成语音文本").fill(speechInput);
 }
 
 for (const navigationMode of ["native", "fallback"] as const) test(`unknown checkout locks the plan, logout and browser Back, then recovers the original order (${navigationMode})`, async ({ page }) => {
@@ -74,19 +102,102 @@ for (const navigationMode of ["native", "fallback"] as const) test(`unknown chec
   await expect(page).toHaveURL(/\/workspace\/keys$/);
 });
 
-test("speech experience sends the spoken text and links to the same usage record", async ({ page }) => {
+test("overview puts API Key management before model integration and usage", async ({ page }) => {
   await customerAPI(page);
+  await page.goto("/workspace", { waitUntil: "domcontentloaded" });
+  const actions = page.getByRole("main").getByRole("link", { name: /^(创建 API Key|选择模型并接入|查看用量账单)/ });
+  await expect(actions).toHaveText([/^创建 API Key/, /^选择模型并接入/, /^查看用量账单/]);
+});
+
+test("playground without an active Key directs the customer to Key management", async ({ page }) => {
+  await speechExperienceAPI(page, [{ ...experienceKey, status: "disabled" }]);
+  await prepareSpeechExperience(page);
+  await expect(page.getByText("没有可用的 API Key。请创建或启用一个 Key 后再体验。")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "API Key", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "确认计费并发送" })).toBeDisabled();
+  await page.getByRole("link", { name: "管理 API Key", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\/keys$/);
+});
+
+test("speech experience sends the explicit Key and spoken text and links to the same usage record", async ({ page }) => {
+  const excludedKey = { ...experienceKey, id: "6aa52782-dc45-4c68-88b6-7f00bb53f127", name: "仅允许文本", model_ids: ["public-chat"] };
+  await speechExperienceAPI(page, [excludedKey, experienceKey]);
   const requests: { key: string; body: unknown }[] = [];
-  await page.route("**/api/v1/me/models", route => route.fulfill({ json: { items: [{ id: "public-speech", name: "公开语音模型", capabilities: ["speech"], status: "active", prices: [{ component: "characters", amount_atg: "0.000000000000000001", unit: "character" }] }] } }));
-  await page.route("**/api/v1/me/playground", async route => { requests.push({ key: route.request().headers()["idempotency-key"], body: route.request().postDataJSON() }); await route.fulfill({ json: { request_id: "speech-request", status: "succeeded", charged_atg: "0.000000000000000001", media_kind: "audio", result_url: "/api/v1/me/requests/speech-request/result", result_expires_at: "2099-10-18T01:00:00Z" } }); });
-  await page.goto("/workspace/playground");
-  await page.getByRole("combobox", { name: "公开模型", exact: true }).selectOption("public-speech");
-  await page.getByRole("combobox", { name: "能力", exact: true }).selectOption("speech");
-  await page.getByLabel("合成语音文本").fill("你好，欢迎使用模型。");
-  await page.getByRole("button", { name: "确认计费并发送" }).click();
-  await expect(page.getByLabel("0.000000000000000001 ATG", { exact: true }).first()).toBeVisible();
+  const result = { request_id: "speech-request", status: "completed", charged_atg: speechCharge, media_kind: "audio", result_url: "/api/v1/me/requests/speech-request/result", result_expires_at: "2099-10-18T01:00:00Z" };
+  await page.route("**/api/v1/me/playground", async route => {
+    requests.push({ key: route.request().headers()["idempotency-key"], body: route.request().postDataJSON() });
+    await route.fulfill({ json: result });
+  });
+  await page.route("**/api/v1/me/requests/speech-request", route => route.fulfill({ json: {
+    ...result, id: result.request_id, model_id: speechModel.id, key_name: experienceKey.name, source: "playground", held_atg: "0", created_at: "2026-10-18T00:00:00Z",
+  } }));
+  await prepareSpeechExperience(page);
+  const key = page.getByRole("combobox", { name: "API Key", exact: true });
+  const send = page.getByRole("button", { name: "确认计费并发送" });
+  await expect(key).toHaveValue("");
+  await expect(key.getByRole("option", { name: /仅允许文本/ })).toHaveCount(0);
+  await expect(send).toBeDisabled();
+  await key.selectOption(experienceKey.id);
+  await send.click();
+  await expect(page.getByText("本次实际扣费")).toBeVisible();
+  await expect(page.getByLabel(`${speechCharge} ATG`, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(`使用 Key · ${experienceKey.name}`)).toBeVisible();
   await expect(page.getByRole("link", { name: "核对费用与任务状态" })).toHaveAttribute("href", "/workspace/requests?record=speech-request");
   expect(requests).toHaveLength(1);
-  expect(requests[0].body).toEqual({ model: "public-speech", capability: "speech", input: "你好，欢迎使用模型。" });
+  expect(requests[0].body).toEqual({ key_id: experienceKey.id, model: speechModel.id, capability: "speech", input: speechInput });
   expect(requests[0].key).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test("playground permits navigation during submission and checks the original request without another POST", async ({ page }) => {
+  await speechExperienceAPI(page);
+  const submits: string[] = [];
+  const lookups: { method: string; key: string | null; idempotency: string | null }[] = [];
+  let releasePost = () => {};
+  const delayedPost = new Promise<void>(resolve => { releasePost = () => resolve(); });
+  let admitted = false;
+  const result = { request_id: "pending-speech", status: "executing", charged_atg: "0" };
+  const usage = {
+    id: result.request_id, model_id: speechModel.id, key_name: experienceKey.name, source: "playground",
+    status: result.status, charged_atg: "0", held_atg: speechCharge, created_at: "2026-10-18T00:00:00Z",
+  };
+  await page.route("**/api/v1/me/playground", async route => {
+    submits.push(route.request().headers()["idempotency-key"]);
+    await delayedPost;
+    await route.abort("connectionreset");
+  });
+  await page.route(url => url.pathname === "/api/v1/me/playground/request", route => {
+    const { searchParams } = new URL(route.request().url());
+    lookups.push({ method: route.request().method(), key: searchParams.get("key_id"), idempotency: searchParams.get("idempotency_key") });
+    return admitted ? route.fulfill({ json: result }) : route.fulfill({
+      status: 404, json: { error: { code: "not_found", message: "原请求尚未找到", request_id: "lookup-trace", retryable: false } },
+    });
+  });
+  await page.route("**/api/v1/me/requests/pending-speech", route => route.fulfill({ json: usage }));
+  await page.route("**/api/v1/me/requests", route => route.fulfill({ json: { items: [usage] } }));
+  try {
+    await prepareSpeechExperience(page);
+    await page.getByRole("combobox", { name: "API Key", exact: true }).selectOption(experienceKey.id);
+    await page.getByRole("button", { name: "确认计费并发送" }).click();
+    await expect.poll(() => submits.length).toBe(1);
+    await page.getByRole("navigation", { name: "工作台", exact: true }).getByRole("link", { name: "API Key", exact: true }).click();
+    await expect(page).toHaveURL(/\/workspace\/keys$/);
+    releasePost();
+    await page.goBack({ waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/workspace\/playground\?model=public-speech$/);
+    await expect(page.getByText("暂未查到原请求，受理结果仍待核实。请稍后再查。")).toBeVisible();
+    const check = page.getByRole("button", { name: "核实原请求", exact: true });
+    await expect(check).toBeEnabled();
+    admitted = true;
+    await check.click();
+    await expect(page.getByText("目前已扣费（仍在处理中）")).toBeVisible();
+    await page.getByRole("link", { name: "核对费用与任务状态" }).click();
+    await expect(page).toHaveURL(/\/workspace\/requests\?record=pending-speech$/);
+    expect(submits).toHaveLength(1);
+    expect(lookups).toEqual([
+      { method: "GET", key: experienceKey.id, idempotency: submits[0] },
+      { method: "GET", key: experienceKey.id, idempotency: submits[0] },
+    ]);
+  } finally {
+    releasePost();
+  }
 });

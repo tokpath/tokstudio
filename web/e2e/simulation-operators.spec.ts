@@ -336,7 +336,7 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
     }
     if (!journal.customer_key) {
       await customer.goto("/workspace/keys"); await customer.getByRole("button", { name: "创建 Key", exact: true }).click();
-      await control(customer, "名称", true).fill("接管前连续使用的应用"); await control(customer, "ATG 预算上限", true).fill("10");
+      await control(customer, "名称", true).fill("接管前连续使用的应用"); await control(customer, "ATG 预算上限", true).fill("20");
       const pending = customer.waitForResponse(r => new URL(r.url()).pathname === "/api/v1/me/keys" && r.request().method() === "POST");
       await customer.getByRole("button", { name: "创建 Key", exact: true }).last().click(); const response = await pending, key = await response.json(); expect(response.status()).toBe(200);
       continuitySecret = key.secret;
@@ -348,12 +348,15 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
       await customer.goto("/workspace/playground");
       await customer.getByRole("combobox", { name: /^公开模型/ }).selectOption(f.model_id);
       await customer.getByRole("combobox", { name: /^能力/ }).selectOption("chat");
+      await customer.getByRole("combobox", { name: "API Key", exact: true }).selectOption(journal.customer_key.id);
       await control(customer, "本次输入", true).fill("Synthetic channel operation journey, preserve the account after takeover.");
       const pending = customer.waitForResponse(r => new URL(r.url()).pathname === "/api/v1/me/playground" && r.request().method() === "POST");
       await customer.getByRole("button", { name: "确认计费并发送", exact: true }).click();
-      const response = await pending, data = await response.json(); expect(response.status(), JSON.stringify(data)).toBe(200);
+      const response = await pending, data = await response.json();
+      expect([200, 202], JSON.stringify(data)).toContain(response.status());
+      expect(response.request().postDataJSON().key_id).toBe(journal.customer_key.id);
       save("customer_call", { request_id: data.request_id, status: data.status, charged_atg: data.charged_atg });
-      await expect(customer.getByText("本次实际扣费", { exact: true })).toBeVisible();
+      await expect(customer.getByText("本次实际扣费", { exact: true })).toBeVisible({ timeout: 30_000 });
       await customer.screenshot({ path: info.outputPath("operator-customer-real-model-call.png"), fullPage: true });
     }
     const keysBefore = await (await workspaceAPI(customer, "/api/v1/me/keys")).json();
@@ -361,6 +364,7 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
     expect(originalKey).toBeTruthy(); save("customer_key", { id: originalKey.id, name: originalKey.name, budget: originalKey.budget });
     const records = await (await workspaceAPI(customer, "/api/v1/me/requests")).json();
     const record = records.items.find((r: any) => r.id === journal.customer_call.request_id);
+    expect(record).toMatchObject({ key_name: originalKey.name, source: "playground" });
     expect(record.components.every((c: any) => c.component === "precision_carry" || c.price_description === "4000 / 1000000 token"), JSON.stringify(record.components)).toBe(true);
     expect(record.charged_atg).toBe("0.068"); save("customer_bill", record);
     const credits = await (await workspaceAPI(customer, "/api/v1/me/credits")).json();
@@ -409,7 +413,7 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
     await customer.reload(); const me = await (await workspaceAPI(customer, "/api/v1/auth/me")).json(); expect(me.operator.id).toBe(f.oem_id);
     const after = await (await workspaceAPI(customer, "/api/v1/me/credits")).json(); expect(after.customer_atg.available).toBe(credits.customer_atg.available); expect(after.money_balance.available).toBe(credits.money_balance.available);
     const retainedKeys = await (await workspaceAPI(customer, "/api/v1/me/keys")).json();
-    expect(retainedKeys.items.find((key: any) => key.id === journal.customer_key.id)?.budget.limit_atg).toBe("10");
+    expect(retainedKeys.items.find((key: any) => key.id === journal.customer_key.id)?.budget.limit_atg).toBe(journal.customer_key.budget.limit_atg);
     await oem.goto(`/manage/${f.oem_id}/customers`); await expect(oem.getByText("星河真实流程客户", { exact: true })).toBeVisible();
     await oem.goto(`/manage/${f.oem_id}/takeovers`); await oem.screenshot({ path: info.outputPath("operator-takeover-responsibility-preserved.png"), fullPage: true });
     save("takeover_preserved", { current_operator_id: me.operator.id, customer_atg: after.customer_atg.available, customer_money: after.money_balance.available });

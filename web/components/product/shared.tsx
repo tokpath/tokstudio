@@ -33,12 +33,12 @@ export function AlertText({ children, className = "text-sm text-danger" }: { chi
   const ref = useScrollIntoView<HTMLParagraphElement>(children);
   return <p ref={ref} role="alert" className={className}>{children}</p>;
 }
-export function ErrorPanel({ error, retry, compact = false }: { error: unknown; retry?: () => void; compact?: boolean }) {
+export function ErrorPanel({ error, retry, compact = false, requestIdLabel = "请求编号" }: { error: unknown; retry?: () => void; compact?: boolean; requestIdLabel?: string }) {
   const { t } = useI18n();
   const e = error instanceof Error ? error : new Error("暂时无法完成请求。");
   const api = error instanceof APIError ? error : undefined;
   const ref = useScrollIntoView<HTMLDivElement>(e.message);
-  return <div ref={ref} role="alert" className={`rounded-card border border-danger/30 bg-canvas-raised ${compact ? "p-3" : "p-5"}`}><p className="whitespace-pre-line text-sm font-medium text-danger">{t(e.message)}</p>{api?.nextAction && <p className="mt-2 text-sm text-ink-secondary">{t(api.nextAction)}</p>}{api?.requestId && <p className="mt-2 font-mono text-xs text-ink-mute">{t("请求编号")} {api.requestId} · {api.code}</p>}{retry && <Button type="button" variant="outline" size="sm" className="mt-3" onClick={retry}>{t("重试读取")}</Button>}</div>;
+  return <div ref={ref} role="alert" className={`rounded-card border border-danger/30 bg-canvas-raised ${compact ? "p-3" : "p-5"}`}><p className="whitespace-pre-line text-sm font-medium text-danger">{t(e.message)}</p>{api?.nextAction && <p className="mt-2 text-sm text-ink-secondary">{t(api.nextAction)}</p>}{api?.requestId && <p className="mt-2 break-all font-mono text-xs text-ink-mute">{t(requestIdLabel)} {api.requestId} · {api.code}</p>}{retry && <Button type="button" variant="outline" size="sm" className="mt-3" onClick={retry}>{t("重试读取")}</Button>}</div>;
 }
 export function Notice({ children }: { children: ReactNode }) { return <div className="rounded-control border-l-2 border-brand/40 bg-brand-soft/30 px-4 py-3 text-sm leading-7 text-ink-secondary">{children}</div>; }
 export function Stat({ label, value, unit, detail, help }: { label: string; value: string; unit?: string; detail?: string; help?:string }) { const { t } = useI18n(); return <Card className="min-w-0"><p className="text-xs font-medium text-ink-secondary">{t(label)}{help && <FieldHelp title={t(label)}>{t(help)}</FieldHelp>}</p><p className="mt-3 break-words text-[28px] font-semibold tracking-tight">{unit ? <Money value={value} unit={unit} /> : value}</p>{detail && <p className="mt-3 text-xs leading-6 text-ink-mute">{t(detail)}</p>}</Card>; }

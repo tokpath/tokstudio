@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"time"
 
@@ -28,6 +29,7 @@ func Migrations() (string, fs.FS) { f, _ := fs.Sub(migrations, "migrate"); retur
 
 var (
 	ErrKey               = errors.New("API key is invalid or unavailable")
+	ErrModelNotAllowed   = fmt.Errorf("API key does not permit this model: %w", ErrKey)
 	ErrBudget            = errors.New("API key budget is exhausted")
 	ErrRate              = errors.New("API key request rate is exceeded")
 	ErrConcurrency       = errors.New("API key concurrency is exceeded")
@@ -100,6 +102,14 @@ type SupplyHold struct {
 	HoldID  string         `json:"hold_id,omitempty"`
 	Maximum ledger.Decimal `json:"maximum"`
 }
+
+type RequestSource string
+
+const (
+	SourceAPI        RequestSource = "api"
+	SourcePlayground RequestSource = "playground"
+)
+
 type Request struct {
 	ID                  string                 `json:"id"`
 	CustomerID          string                 `json:"customer_id"`
@@ -107,6 +117,7 @@ type Request struct {
 	BrandID             string                 `json:"brand_id"`
 	OwnershipVersion    int64                  `json:"ownership_version"`
 	KeyID               string                 `json:"key_id"`
+	Source              RequestSource          `json:"source" gorm:"default:api"`
 	BusinessKey         string                 `json:"business_key"`
 	Fingerprint         string                 `json:"-"`
 	ModelID             string                 `json:"model_id"`

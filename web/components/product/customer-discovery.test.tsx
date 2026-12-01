@@ -13,7 +13,7 @@ import { PlansPage, purchaseURL } from "./public";
 import { Playground } from "./playground";
 
 const scenario = vi.hoisted(() => ({ customer: true }));
-vi.mock("./context", () => ({ useProduct: () => ({ context: { brand: { id: "brand", name: "Synthetic Brand", api_base_url: "https://brand.example.test/v1" }, operator: { id: "operator", name: "Original operator" } }, session: scenario.customer ? { kind: "customer", brand: { api_base_url: "https://brand.example.test/v1" }, operator: { id: "operator", name: "Original operator" } } : { kind: "anonymous" } }) }));
+vi.mock("./context", () => ({ useProduct: () => ({ context: { brand: { id: "brand", name: "Synthetic Brand", api_base_url: "https://brand.example.test/v1" }, operator: { id: "operator", name: "Original operator" } }, session: scenario.customer ? { kind: "customer", customer: { id: "customer" }, brand: { id: "brand", api_base_url: "https://brand.example.test/v1" }, operator: { id: "operator", name: "Original operator" } } : { kind: "anonymous" } }) }));
 const models: Model[] = [
   { id: "selected/model", name: "Selected model", capabilities: ["chat"], status: "active", prices: [{ component: "input", amount_atg: "0.000000000000000001", unit: "token" }] },
   { id: "second-model", name: "Second model", capabilities: ["image"], status: "active", prices: [] },
@@ -172,7 +172,9 @@ it("keeps disabled plans out of the public catalog and explains a stale purchase
 
 it("keeps the linked model in the browser experience without sending a request", async () => {
   window.history.replaceState({}, "", "/workspace/playground?model=selected%2Fmodel");
-  const fetch = vi.fn(async () => response({ items: models }));
+  const fetch = vi.fn(async (path: string) => path === "/api/v1/me/keys"
+    ? response({ items: [{ id: "synthetic-key", name: "Synthetic app", prefix: "app", status: "active", model_ids: ["selected/model"] }] })
+    : response({ items: models }));
   vi.stubGlobal("fetch", fetch);
   const { cache } = show(<Playground />);
   expect((await screen.findByLabelText("公开模型", { exact: true }) as HTMLSelectElement).value).toBe("selected/model");
@@ -180,7 +182,7 @@ it("keeps the linked model in the browser experience without sending a request",
   act(() => { cache.setQueryData(["my-models"], { items: models.slice(1) }); });
   expect((screen.getByLabelText("公开模型", { exact: true }) as HTMLSelectElement).value).toBe("selected/model");
   await waitFor(() => expect((screen.getByRole("button", { name: "确认计费并发送" }) as HTMLButtonElement).disabled).toBe(true));
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls.map(([path]) => path).sort()).toEqual(["/api/v1/me/keys", "/api/v1/me/models"]);
 });
 
 

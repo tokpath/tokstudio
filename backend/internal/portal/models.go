@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
@@ -377,7 +378,7 @@ func (a *Application) requestDTO(ctx context.Context, r usage.Request) (gin.H, e
 	if key, e := a.Usage.GetKey(ctx, r.CustomerID, r.KeyID); e == nil {
 		name = key.Name
 	}
-	out := gin.H{"id": r.ID, "model_id": r.ModelID, "key_name": name, "status": r.Status, "actual_atg": r.ActualATG, "charged_atg": r.ChargedATG, "corrected_atg": r.CorrectedATG, "corrected_charged_atg": r.CorrectedChargedATG, "net_actual_atg": r.ActualATG.Sub(r.CorrectedATG), "net_charged_atg": r.ChargedATG.Sub(r.CorrectedChargedATG), "held_atg": held, "created_at": r.AcceptedAt, "reason": r.Reason}
+	out := gin.H{"id": r.ID, "model_id": r.ModelID, "key_name": name, "source": r.Source, "status": r.Status, "actual_atg": r.ActualATG, "charged_atg": r.ChargedATG, "corrected_atg": r.CorrectedATG, "corrected_charged_atg": r.CorrectedChargedATG, "net_actual_atg": r.ActualATG.Sub(r.CorrectedATG), "net_charged_atg": r.ChargedATG.Sub(r.CorrectedChargedATG), "held_atg": held, "created_at": r.AcceptedAt, "reason": r.Reason}
 	if r.DeliveredAt != nil {
 		out["delivered_at"] = r.DeliveredAt
 	}
@@ -451,18 +452,27 @@ func (a *Application) cancelRequest(c *gin.Context) {
 	c.JSON(200, commandResult(r.ID, "cancellation_requested"))
 }
 func (a *Application) playground(c *gin.Context) {
+	businessKey, ok := key(c)
+	if !ok {
+		return
+	}
 	raw, e := modelBody(c, modelruntime.Transcription)
 	if e != nil {
 		handleError(c, modelruntime.ErrInvalidRequest)
 		return
 	}
-	var in struct{ Model, Capability, Input, Voice, ResponseFormat, Seconds, File, Filename string }
+	var in struct{ KeyID, Model, Capability, Input, Voice, ResponseFormat, Seconds, File, Filename string }
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
 		handleError(c, modelruntime.ErrInvalidRequest)
 		return
 	}
 	decode := func(k string, v *string) { _ = json.Unmarshal(fields[k], v) }
+	decode("key_id", &in.KeyID)
+	if _, e = uuid.Parse(in.KeyID); e != nil {
+		fail(c, http.StatusBadRequest, "playground_key_required", "请选择用于网页体验的 API Key。", false)
+		return
+	}
 	decode("model", &in.Model)
 	decode("capability", &in.Capability)
 	decode("input", &in.Input)
@@ -477,32 +487,6 @@ func (a *Application) playground(c *gin.Context) {
 	}
 	if op == "video" {
 		op = modelruntime.Video
-	}
-	ctx := c.Request.Context()
-	operator, err := a.Organization.GetOperator(ctx, nil, subject(c).Customer.Ownership.OperatorID)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	models, err := a.callableCatalog(ctx, operator)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	found := false
-	for _, model := range models {
-		if model.ID != in.Model || model.Status != "available" {
-			continue
-		}
-		for _, cap := range model.Capabilities {
-			if cap.Operation == op {
-				found = true
-			}
-		}
-	}
-	if !found {
-		handleError(c, modelruntime.ErrUnsupported)
-		return
 	}
 	obj := map[string]any{"model": in.Model}
 	switch op {
@@ -548,7 +532,7 @@ func (a *Application) playground(c *gin.Context) {
 			return
 		}
 		for name, value := range parameters {
-			if contains([]string{"model", "messages", "input", "prompt", "file", "filename", "image", "images", "stream"}, name) {
+			if contains([]string{"key_id", "model", "messages", "input", "prompt", "file", "filename", "image", "images", "stream"}, name) {
 				handleError(c, modelruntime.ErrUnsupported)
 				return
 			}
@@ -568,34 +552,33 @@ func (a *Application) playground(c *gin.Context) {
 		handleError(c, e)
 		return
 	}
-	k, e := a.Usage.PlaygroundKey(c.Request.Context(), subject(c).Customer.Customer.ID, "UTC")
+	out, e := a.Usage.ExecutePlayground(c.Request.Context(), subject(c).Customer.Customer.ID, brand(c).ID, in.KeyID, businessKey, input)
+	switch {
+	case errors.Is(e, usage.ErrModelNotAllowed):
+		fail(c, http.StatusForbidden, "playground_model_not_allowed", "所选 API Key 的模型范围不包含此模型。", false)
+	case errors.Is(e, usage.ErrKey):
+		fail(c, http.StatusBadRequest, "playground_key_unavailable", "所选 API Key 不可用，请选择当前账号的有效 Key。", false)
+	case errors.Is(e, catalog.ErrModelNotVisible):
+		handleError(c, modelruntime.ErrUnsupported)
+	case e != nil:
+		handleError(c, e)
+	default:
+		status := http.StatusOK
+		switch out.Request.Status {
+		case "accepted", "executing", "submitted", "awaiting_usage":
+			status = http.StatusAccepted
+		}
+		a.writePlaygroundResult(c, status, out.Request, out.Result)
+	}
+}
+
+func (a *Application) playgroundRequest(c *gin.Context) {
+	r, e := a.Usage.GetPlaygroundRequest(c.Request.Context(), subject(c).Customer.Customer.ID, brand(c).ID, c.Query("key_id"), c.Query("idempotency_key"))
 	if e != nil {
 		handleError(c, e)
 		return
 	}
-	businessKey, _ := key(c)
-	out, e := a.Usage.Execute(c.Request.Context(), k, businessKey, input, nil)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	result := gin.H{"request_id": out.Request.ID, "status": out.Request.Status, "charged_atg": out.Request.ChargedATG, "reason": out.Request.Reason}
-	playgroundOutput(result, op, out.Result.Output)
-	if strings.HasPrefix(out.Result.ContentType, "audio/") {
-		result["media_kind"] = "audio"
-	} else if op == modelruntime.Video {
-		result["media_kind"] = "video"
-	}
-	meta, e := a.Usage.ResultMetadata(c.Request.Context(), k.CustomerID, out.Request.ID)
-	if e != nil && !errors.Is(e, context.Canceled) {
-		handleError(c, e)
-		return
-	}
-	if meta != nil {
-		result["result_url"] = "/api/v1/me/requests/" + out.Request.ID + "/result"
-		result["result_expires_at"] = meta.ExpiresAt
-	}
-	c.JSON(200, result)
+	a.writePlaygroundResult(c, http.StatusOK, r, modelruntime.Result{})
 }
 
 func videoProtocolStatus(status string) string {

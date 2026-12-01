@@ -81,7 +81,7 @@ func (s *Service) ReplayResponseTurn(ctx context.Context, key Key, businessKey s
 	var result Execution
 	err := s.DB.WithContext(ctx).Table("usage_requests r").Select("r.*").
 		Joins("JOIN usage_keys k ON k.id=r.key_id AND k.status='active' AND k.token_hash=?", key.TokenHash).
-		Where("r.key_id=? AND r.customer_id=? AND r.brand_id=? AND r.business_key=?", key.ID, key.CustomerID, key.BrandID, businessKey).
+		Where("r.key_id=? AND r.source=? AND r.customer_id=? AND r.brand_id=? AND r.business_key=?", key.ID, SourceAPI, key.CustomerID, key.BrandID, businessKey).
 		Take(&result.Request).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return result, false, nil

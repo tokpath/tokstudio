@@ -20,7 +20,7 @@ const operatorCases: RouteCase[] = operatorSections.flatMap(section => section.i
   evidence: ["overview", "coverage", "reports"].includes(resource),
 })));
 const customerAPI: Record<string, string[]> = {
-  "": ["credits", "keys", "plans", "requests"], models: ["/api/v1/public/models"], playground: ["models"], keys: ["keys"], requests: ["requests"], plans: ["plans/catalog", "plans"], orders: ["orders"], referrals: ["referrals"], commissions: ["commissions", "credits"], notifications: ["notifications", "notifications/preferences"],
+  "": ["credits", "keys", "plans", "requests"], models: ["/api/v1/public/models"], playground: ["models", "keys"], keys: ["keys"], requests: ["requests"], plans: ["plans/catalog", "plans"], orders: ["orders"], referrals: ["referrals"], commissions: ["commissions", "credits"], notifications: ["notifications", "notifications/preferences"],
 };
 const customerCases: RouteCase[] = customerSections.flatMap(section => section.items.map(([resource, label]) => ({
   path: `/workspace${resource ? `/${resource}` : ""}`,

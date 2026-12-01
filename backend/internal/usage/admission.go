@@ -45,10 +45,10 @@ func Estimate(q catalog.ModelQuote, r modelruntime.Request) (ledger.Decimal, err
 // and reserves the customer estimate and each level's procurement estimate.
 // No network model request happens until this transaction commits.
 func (s *Service) Admit(ctx context.Context, authenticated Key, businessKey string, r modelruntime.Request) (Request, bool, error) {
-	return s.admit(ctx, nil, authenticated, businessKey, r, time.Time{})
+	return s.admit(ctx, nil, authenticated, SourceAPI, businessKey, r, time.Time{})
 }
 
-func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, businessKey string, r modelruntime.Request, at time.Time) (Request, bool, error) {
+func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, source RequestSource, businessKey string, r modelruntime.Request, at time.Time) (Request, bool, error) {
 	ctx, span := otel.Tracer("tokenhub/usage").Start(ctx, "usage.admit")
 	defer span.End()
 	var committedWork trace.Span
@@ -85,8 +85,11 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, bus
 			}
 		}
 		var k Key
-		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&k, "id=? AND customer_id=?", authenticated.ID, authenticated.CustomerID).Error; e != nil {
+		if e = t.Omit("secret_ciphertext").Clauses(clause.Locking{Strength: "UPDATE"}).First(&k, "id=? AND customer_id=? AND kind='api'", authenticated.ID, authenticated.CustomerID).Error; errors.Is(e, gorm.ErrRecordNotFound) {
 			return ErrKey
+		}
+		if e != nil {
+			return e
 		}
 		// Separate shared-resource queueing from the work performed after the
 		// business fences are acquired. This child span excludes commit time.
@@ -98,7 +101,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, bus
 		if k.Status != "active" || k.TokenHash != authenticated.TokenHash || k.BrandID != authenticated.BrandID {
 			return ErrKey
 		}
-		e = t.First(&out, "key_id=? AND business_key=?", k.ID, businessKey).Error
+		e = t.First(&out, "key_id=? AND source=? AND business_key=?", k.ID, source, businessKey).Error
 		if e == nil {
 			if out.Fingerprint != fp {
 				return ErrConflict
@@ -133,7 +136,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, bus
 				}
 			}
 			if !allowed {
-				return ErrKey
+				return ErrModelNotAllowed
 			}
 		}
 		now := at
@@ -187,7 +190,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, bus
 				return ErrBudget
 			}
 		}
-		out = Request{ID: r.ID, CustomerID: k.CustomerID, OperatorID: ownership.OperatorID, BrandID: k.BrandID, OwnershipVersion: ownership.Version, KeyID: k.ID, BusinessKey: businessKey, Fingerprint: fp, ModelID: r.PublicModel, Operation: r.Operation, Streaming: r.Stream, Status: "accepted", AcceptedAt: now, UsageDeadline: now.Add(s.UsageTimeout), WindowStart: window.Start, WindowEnd: window.End, EstimateATG: estimate}
+		out = Request{ID: r.ID, CustomerID: k.CustomerID, OperatorID: ownership.OperatorID, BrandID: k.BrandID, OwnershipVersion: ownership.Version, KeyID: k.ID, Source: source, BusinessKey: businessKey, Fingerprint: fp, ModelID: r.PublicModel, Operation: r.Operation, Streaming: r.Stream, Status: "accepted", AcceptedAt: now, UsageDeadline: now.Add(s.UsageTimeout), WindowStart: window.Start, WindowEnd: window.End, EstimateATG: estimate}
 		if r.Async {
 			if !r.Operation.IsImage() || r.Stream {
 				return modelruntime.ErrUnsupported

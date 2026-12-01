@@ -68,16 +68,22 @@ async function purchase(page: Page, plan: string, operatorActivity?: string, kol
   await expect(page.getByText("服务额度已到账，可以开始使用。", { exact: true })).toBeVisible();
   return { order, quote };
 }
-async function playground(page: Page, model: string) {
+async function playground(page: Page, model: string, key: { id: string; name: string }) {
   await page.goto("/workspace/playground");
   await page.getByRole("combobox", { name: "公开模型", exact: true }).selectOption(model);
   await page.getByRole("combobox", { name: "能力", exact: true }).selectOption("chat");
+  await page.getByRole("combobox", { name: "API Key", exact: true }).selectOption(key.id);
   await page.getByLabel("本次输入", { exact: true }).fill("Synthetic customer simulation, count actual HTTP model usage.");
   const response = page.waitForResponse(response => response.url().endsWith("/api/v1/me/playground") && response.request().method() === "POST");
   await page.getByRole("button", { name: "确认计费并发送", exact: true }).click();
-  const http = await response; expect(http.status()).toBe(200); const result = await http.json();
-  expect(Number(result.charged_atg)).toBeGreaterThan(0);
+  const http = await response; const result = await http.json();
+  expect([200, 202], JSON.stringify(result)).toContain(http.status());
+  expect(http.request().postDataJSON().key_id).toBe(key.id);
   await expect(page.getByRole("heading", { name: "本次体验结果", exact: true })).toBeVisible();
+  await expect.poll(async () => {
+    const record = await get(page, `/me/requests/${result.request_id}`);
+    return { keyName: record.key_name, source: record.source, charged: Number(record.charged_atg) > 0 };
+  }, { timeout: 25_000 }).toEqual({ keyName: key.name, source: "playground", charged: true });
   return result;
 }
 async function resourceAction(page: Page, name: string, fields: Record<string, string>, path: string) {
@@ -232,7 +238,7 @@ test("KOL activity, explicit combination, paid entitlement, shared Key budget, t
     const keysAfterEdit = await get(buyer, "/me/keys"); expect(keysAfterEdit.items.find((item: { id: string }) => item.id === tight.key.id).budget.spent_atg).toBe(priorBudget);
     const refused = await invoke(tight.secret, randomUUID()); expect([402, 403, 409, 429]).toContain(refused.status());
     expect((await get(buyer, "/me/credits")).customer_atg.available).toBe(sharedAfter.customer_atg.available);
-    const experience = await playground(buyer, f.model_id);
+    const experience = await playground(buyer, f.model_id, key.key);
     await expect.poll(async () => (await get(kol, "/me/credits")).commission_money.frozen, { timeout: 25_000 }).toBe("0");
     const released = await get(kol, "/me/credits"); expect(Number(released.commission_money.available)).toBeGreaterThan(0);
     const commissions = await get(kol, "/me/commissions"), indirect = await get(upstream, "/me/commissions");
@@ -319,7 +325,8 @@ test("ordinary inviter cannot publish KOL promotion and gets no commission from 
     expect([403, 409]).toContain(invalid.status());
     const { quote } = await purchase(child, f.plan_id);
     expect(quote.total_atg).toBe("100");
-    const used = await playground(child, f.model_id);
+    const key = await createKey(child, "普通受邀客户应用", "5");
+    const used = await playground(child, f.model_id, key.key);
     const commissions = await get(ordinary, "/me/commissions"); expect(commissions.items).toHaveLength(0);
     const wallet = await get(ordinary, "/me/credits"); expect(wallet.commission_money.available).toBe("0"); expect(wallet.commission_money.frozen).toBe("0");
     await expect.poll(async () => Number((await get(child, "/me/credits")).qualification.confirmed_money), { timeout: 20_000 }).toBeGreaterThan(0);

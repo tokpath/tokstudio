@@ -6900,7 +6900,7 @@
     "/v1/me/playground": {
       "post": {
         "operationId": "post__v1_me_playground",
-        "summary": "Execute through own private playground key and shared credits",
+        "summary": "Run a model with the customer’s selected API key",
         "tags": [
           "Customer browser API"
         ],
@@ -6926,10 +6926,38 @@
                   "$ref": "#/components/schemas/PlaygroundResult"
                 }
               }
+            },
+            "headers": {
+              "X-TokenHub-Request-ID": {
+                "description": "Stable request ID used by the usage record.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The request is admitted and still processing.",
+            "headers": {
+              "X-TokenHub-Request-ID": {
+                "description": "Stable request ID used by the usage record.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaygroundResult"
+                }
+              }
             }
           },
           "400": {
-            "description": "Invalid input or missing idempotency key",
+            "description": "Invalid input or Idempotency-Key. A missing or malformed key_id returns playground_key_required. An unavailable, inactive, or foreign key returns playground_key_unavailable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6949,7 +6977,7 @@
             }
           },
           "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action. A model outside the selected key’s permissions returns playground_model_not_allowed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6970,16 +6998,6 @@
           },
           "409": {
             "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -7016,9 +7034,186 @@
               "schema": {
                 "$ref": "#/components/schemas/PlaygroundInput"
               }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "ID of an active regular API key owned by the signed-in customer."
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "capability": {
+                    "enum": [
+                      "image_edit",
+                      "transcription"
+                    ]
+                  },
+                  "input": {
+                    "type": "string"
+                  },
+                  "voice": {
+                    "type": "string"
+                  },
+                  "response_format": {
+                    "type": "string"
+                  },
+                  "seconds": {
+                    "type": "string"
+                  },
+                  "parameters": {
+                    "type": "string",
+                    "contentMediaType": "application/json"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "key_id",
+                  "model",
+                  "capability",
+                  "file"
+                ],
+                "additionalProperties": false
+              }
             }
           }
-        }
+        },
+        "description": "The selected key’s model permissions, budget, rate and concurrency limits apply. An admitted request returns its stable request ID and current status. If the response is interrupted, look up the original request using the selected key ID and the original Idempotency-Key."
+      }
+    },
+    "/v1/me/playground/request": {
+      "get": {
+        "operationId": "get__v1_me_playground_request",
+        "summary": "Look up an admitted playground request",
+        "tags": [
+          "Customer browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "query",
+            "required": true,
+            "description": "The API key ID submitted with the original playground request.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "idempotency_key",
+            "in": "query",
+            "required": true,
+            "description": "The Idempotency-Key header value of the original playground request.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaygroundResult"
+                }
+              }
+            },
+            "headers": {
+              "X-TokenHub-Request-ID": {
+                "description": "Stable request ID used by the usage record.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Both key_id and idempotency_key must be valid UUIDs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No admitted playground request matches these identifiers in the signed-in customer’s scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Read the original playground request in the signed-in customer’s scope, including after the selected key is disabled or deleted. The response includes available temporary output and its expiry. After expiry, the response still returns the original request ID, status and charge."
       }
     },
     "/v1/me/notifications/unread-count": {
@@ -42240,6 +42435,13 @@
           "key_name": {
             "type": "string"
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "api",
+              "playground"
+            ]
+          },
           "status": {
             "type": "string"
           },
@@ -51626,6 +51828,11 @@
       "PlaygroundInput": {
         "type": "object",
         "properties": {
+          "key_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID of an active regular API key owned by the signed-in customer."
+          },
           "model": {
             "type": "string"
           },
@@ -51635,6 +51842,7 @@
               "responses",
               "embedding",
               "image",
+              "image_edit",
               "speech",
               "transcription",
               "video"
@@ -51667,9 +51875,17 @@
                 }
               ]
             }
+          },
+          "file": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "filename": {
+            "type": "string"
           }
         },
         "required": [
+          "key_id",
           "model",
           "capability"
         ],

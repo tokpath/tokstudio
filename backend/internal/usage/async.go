@@ -145,7 +145,7 @@ func (s *Service) RequestForKey(ctx context.Context, key Key, id string) (Reques
 	if e != nil {
 		return request, e
 	}
-	if request.KeyID != key.ID || request.BrandID != key.BrandID {
+	if request.KeyID != key.ID || request.BrandID != key.BrandID || request.Source != SourceAPI {
 		return Request{}, ErrKey
 	}
 	return request, nil

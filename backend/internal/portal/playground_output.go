@@ -3,11 +3,38 @@ package portal
 import (
 	"encoding/base64"
 	"encoding/json"
-	"github.com/gin-gonic/gin"
-	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"net/http"
 	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"github.com/tokpath/tokstudio/backend/internal/usage"
 )
+
+func (a *Application) writePlaygroundResult(c *gin.Context, status int, r usage.Request, result modelruntime.Result) {
+	out := gin.H{"request_id": r.ID, "status": r.Status, "charged_atg": r.ChargedATG, "reason": r.Reason}
+	if r.Status == "completed" {
+		ctx := c.Request.Context()
+		if meta, err := a.Usage.ResultMetadata(ctx, r.CustomerID, r.ID); err == nil && meta != nil {
+			out["result_url"] = "/api/v1/me/requests/" + r.ID + "/result"
+			out["result_expires_at"] = meta.ExpiresAt
+			if len(result.Output) == 0 && len(result.Binary) == 0 && r.Operation != modelruntime.Speech && r.Operation != modelruntime.Video {
+				result, _ = a.Usage.ReadResult(ctx, r.CustomerID, r.ID)
+			}
+			if result.ContentType == "" {
+				result.ContentType = meta.ContentType
+			}
+		}
+		playgroundOutput(out, r.Operation, result.Output)
+		if strings.HasPrefix(result.ContentType, "audio/") {
+			out["media_kind"] = "audio"
+		} else if r.Operation == modelruntime.Video {
+			out["media_kind"] = "video"
+		}
+	}
+	c.Header("X-TokenHub-Request-ID", r.ID)
+	c.JSON(status, out)
+}
 
 // A browser preview is only the current result. Provider URLs are not embedded
 // into the page; base64 images must decode to a supported raster image.

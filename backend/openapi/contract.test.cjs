@@ -11,6 +11,31 @@ const resolve = value => value.$ref ? document.components.schemas[value.$ref.spl
 const operation = (resource, method = 'post') => document.paths[`/v1/operators/{operatorId}/${resource}`][method];
 const body = resource => resolve(operation(resource).requestBody.content['application/json'].schema);
 
+test('playground submits with the selected API key and looks up the original admitted request', () => {
+  const submit = document.paths['/v1/me/playground'].post;
+  const lookup = document.paths['/v1/me/playground/request'].get;
+  const payloads = submit.requestBody.content;
+  for (const type of ['application/json', 'multipart/form-data']) {
+    const schema = resolve(payloads[type].schema);
+    assert.ok(schema.required.includes('key_id'));
+    assert.equal(schema.properties.key_id.format, 'uuid');
+  }
+  assert.ok(submit.parameters.some(p => p.$ref === '#/components/parameters/IdempotencyKey'));
+  for (const op of [submit, lookup]) {
+    assert.deepEqual(op.security, [{ BrowserSession: [] }]);
+    assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/PlaygroundResult');
+    assert.equal(op.responses['200'].headers['X-TokenHub-Request-ID'].schema.format, 'uuid');
+  }
+  assert.equal(submit.responses['202'].content['application/json'].schema.$ref, '#/components/schemas/PlaygroundResult');
+  assert.deepEqual(lookup.parameters.map(p => [p.name, p.in, p.required, p.schema.format]), [
+    ['key_id', 'query', true, 'uuid'],
+    ['idempotency_key', 'query', true, 'uuid'],
+  ]);
+  assert.equal(lookup.requestBody, undefined);
+  assert.equal(lookup.responses['404'].content['application/json'].schema.$ref, '#/components/schemas/APIError');
+  assert.deepEqual(document.components.schemas.Request.properties.source.enum, ['api', 'playground']);
+});
+
 test('brand mail contracts cover platform SMTP and OEM inheritance with brand-scoped authority', () => {
   const op = operation('mail');
   assert.equal(op['x-required-permission'], 'branding.manage');

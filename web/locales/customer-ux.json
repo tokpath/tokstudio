@@ -366,5 +366,341 @@
     "hi": "इस वास्तविक भुगतान के लिए बैंक या भुगतान चैनल द्वारा जारी अद्वितीय लेनदेन संदर्भ दर्ज करें। एक ही भुगतान दो बार दर्ज न करें। यह अनुबंध संख्या से अलग है और वास्तविक प्रमाण का सत्यापन अभी भी आवश्यक है।",
     "ms": "Masukkan rujukan transaksi unik yang dikeluarkan bank atau saluran pembayaran untuk pembayaran sebenar ini. Jangan daftarkan pembayaran yang sama dua kali. Ia berasingan daripada nombor kontrak, dan bukti sebenar masih tertakluk kepada pengesahan.",
     "th": "ระบุเลขอ้างอิงธุรกรรมที่ไม่ซ้ำกันซึ่งธนาคารหรือช่องทางชำระเงินออกให้สำหรับการชำระเงินจริงครั้งนี้ ห้ามบันทึกการชำระเดียวกันซ้ำ เลขนี้แยกจากเลขสัญญา และหลักฐานจริงยังต้องตรวจสอบ"
+  },
+  "API Key": {
+    "en": "API Key",
+    "ja": "API キー",
+    "ru": "Ключ API",
+    "hi": "API कुंजी",
+    "ms": "Kunci API",
+    "th": "คีย์ API"
+  },
+  "API 调用": {
+    "en": "API call",
+    "ja": "API 呼び出し",
+    "ru": "Вызов API",
+    "hi": "API कॉल",
+    "ms": "Panggilan API",
+    "th": "การเรียก API"
+  },
+  "调用来源": {
+    "en": "Request source",
+    "ja": "呼び出し元",
+    "ru": "Источник запроса",
+    "hi": "अनुरोध का स्रोत",
+    "ms": "Sumber permintaan",
+    "th": "แหล่งที่มาของคำขอ"
+  },
+  "选择 API Key": {
+    "en": "Select an API key",
+    "ja": "API キーを選択",
+    "ru": "Выберите ключ API",
+    "hi": "API कुंजी चुनें",
+    "ms": "Pilih kunci API",
+    "th": "เลือกคีย์ API"
+  },
+  "原先选择的 Key": {
+    "en": "Previously selected key",
+    "ja": "前に選択したキー",
+    "ru": "Ранее выбранный ключ",
+    "hi": "पहले चुनी गई कुंजी",
+    "ms": "Kunci yang dipilih sebelum ini",
+    "th": "คีย์ที่เลือกไว้ก่อนหน้านี้"
+  },
+  "没有可用的 API Key。请创建或启用一个 Key 后再体验。": {
+    "en": "Create or enable an API key to use the playground.",
+    "ja": "モデルを体験するには、API キーを作成するか有効にしてください。",
+    "ru": "Создайте или включите ключ API, чтобы попробовать модель.",
+    "hi": "मॉडल आज़माने के लिए API कुंजी बनाएँ या चालू करें।",
+    "ms": "Cipta atau aktifkan kunci API untuk mencuba model.",
+    "th": "สร้างหรือเปิดใช้คีย์ API เพื่อทดลองโมเดล"
+  },
+  "没有有效的 Key 允许访问此模型。请调整模型范围或选择其他模型。": {
+    "en": "No active key allows this model. Update a key’s model permissions or choose another model.",
+    "ja": "このモデルを利用できる有効なキーがありません。キーのモデル権限を変更するか、別のモデルを選択してください。",
+    "ru": "Ни один активный ключ не имеет доступа к этой модели. Измените список разрешённых моделей для ключа или выберите другую модель.",
+    "hi": "किसी सक्रिय कुंजी को इस मॉडल की अनुमति नहीं है। कुंजी की मॉडल अनुमतियाँ बदलें या दूसरा मॉडल चुनें।",
+    "ms": "Tiada kunci aktif yang membenarkan model ini. Ubah keizinan model pada kunci atau pilih model lain.",
+    "th": "ไม่มีคีย์ที่ใช้งานอยู่ซึ่งเข้าถึงโมเดลนี้ได้ ปรับสิทธิ์ของคีย์หรือเลือกโมเดลอื่น"
+  },
+  "体验使用所选 Key 的模型权限、预算、频率和并发限制。费用计入该 Key。": {
+    "en": "The selected key’s model permissions, budget, rate limits, and concurrency limits apply. Charges count toward that key.",
+    "ja": "選択したキーのモデル権限、予算、レート制限、同時実行数の上限が適用され、料金もそのキーに計上されます。",
+    "ru": "Действуют разрешения на модели, бюджет, частота и лимит одновременных запросов выбранного ключа. Расходы учитываются по этому ключу.",
+    "hi": "चुनी गई कुंजी की मॉडल अनुमतियाँ, बजट, दर और समवर्ती अनुरोधों की सीमाएँ लागू होती हैं। शुल्क उसी कुंजी में दर्ज होता है।",
+    "ms": "Keizinan model, bajet, had kadar dan had serentak kunci yang dipilih akan digunakan. Caj dikira pada kunci itu.",
+    "th": "ระบบใช้สิทธิ์เข้าถึงโมเดล งบประมาณ ขีดจำกัดความถี่ และจำนวนคำขอพร้อมกันของคีย์ที่เลือก พร้อมบันทึกค่าใช้จ่ายในคีย์นั้น"
+  },
+  "此 Key 的预算上限为 0 ATG，只能发送无需预占额度的请求。": {
+    "en": "This key has a budget limit of 0 ATG. It can send requests that require no credit hold.",
+    "ja": "このキーの予算上限は 0 ATG です。クレジットの一時確保が不要なリクエストを送信できます。",
+    "ru": "Лимит бюджета этого ключа составляет 0 ATG. Можно отправлять запросы, которые не требуют резервирования средств.",
+    "hi": "इस कुंजी की बजट सीमा 0 ATG है। इससे ऐसे अनुरोध भेज सकते हैं जिनके लिए क्रेडिट आरक्षित करने की ज़रूरत नहीं है।",
+    "ms": "Had bajet kunci ini ialah 0 ATG. Kunci ini boleh menghantar permintaan yang tidak memerlukan pegangan kredit.",
+    "th": "คีย์นี้มีวงเงิน 0 ATG ส่งได้เฉพาะคำขอที่ไม่ต้องกันเครดิตไว้ล่วงหน้า"
+  },
+  "所选模型暂不可用，请选择其他模型。": {
+    "en": "The selected model is unavailable. Choose another model.",
+    "ja": "選択したモデルは現在利用できません。別のモデルを選択してください。",
+    "ru": "Выбранная модель сейчас недоступна. Выберите другую модель.",
+    "hi": "चुना गया मॉडल उपलब्ध नहीं है। दूसरा मॉडल चुनें।",
+    "ms": "Model yang dipilih tidak tersedia. Pilih model lain.",
+    "th": "โมเดลที่เลือกไม่พร้อมใช้งาน โปรดเลือกโมเดลอื่น"
+  },
+  "所选 API Key 已不可用，请重新选择或前往 Key 管理。": {
+    "en": "The selected API key is unavailable. Choose another key or open key management.",
+    "ja": "選択した API キーは利用できません。別のキーを選択するか、キー管理を開いてください。",
+    "ru": "Выбранный ключ API недоступен. Выберите другой ключ или откройте раздел управления ключами.",
+    "hi": "चुनी गई API कुंजी उपलब्ध नहीं है। दूसरी कुंजी चुनें या कुंजी प्रबंधन खोलें।",
+    "ms": "Kunci API yang dipilih tidak tersedia. Pilih kunci lain atau buka pengurusan kunci.",
+    "th": "คีย์ API ที่เลือกไม่พร้อมใช้งาน โปรดเลือกคีย์อื่นหรือไปที่หน้าจัดการคีย์"
+  },
+  "所选 API Key 无权调用此模型，请调整模型范围或选择其他 Key。": {
+    "en": "The selected API key lacks access to this model. Update its model permissions or choose another key.",
+    "ja": "選択した API キーにはこのモデルを利用する権限がありません。モデル権限を変更するか、別のキーを選択してください。",
+    "ru": "У выбранного ключа API нет доступа к этой модели. Измените список разрешённых моделей или выберите другой ключ.",
+    "hi": "चुनी गई API कुंजी को इस मॉडल की अनुमति नहीं है। इसकी मॉडल अनुमतियाँ बदलें या दूसरी कुंजी चुनें।",
+    "ms": "Kunci API yang dipilih tidak mempunyai akses kepada model ini. Ubah keizinan modelnya atau pilih kunci lain.",
+    "th": "คีย์ API ที่เลือกไม่มีสิทธิ์ใช้โมเดลนี้ โปรดปรับสิทธิ์เข้าถึงโมเดลหรือเลือกคีย์อื่น"
+  },
+  "请选择用于网页体验的 API Key。": {
+    "en": "Select an API key for the playground.",
+    "ja": "モデル体験に使用する API キーを選択してください。",
+    "ru": "Выберите ключ API для тестирования моделей.",
+    "hi": "मॉडल आज़माने के लिए API कुंजी चुनें।",
+    "ms": "Pilih kunci API untuk mencuba model.",
+    "th": "โปรดเลือกคีย์ API สำหรับทดลองโมเดล"
+  },
+  "无法读取 API Key，请重试或前往 Key 管理。": {
+    "en": "Could not load API keys. Retry or open key management.",
+    "ja": "API キーを読み込めませんでした。再試行するか、キー管理を開いてください。",
+    "ru": "Не удалось загрузить ключи API. Повторите попытку или откройте раздел управления ключами.",
+    "hi": "API कुंजियाँ लोड नहीं हो सकीं। फिर कोशिश करें या कुंजी प्रबंधन खोलें।",
+    "ms": "Kunci API tidak dapat dimuatkan. Cuba lagi atau buka pengurusan kunci.",
+    "th": "โหลดคีย์ API ไม่สำเร็จ โปรดลองอีกครั้งหรือไปที่หน้าจัดการคีย์"
+  },
+  "所选 API Key 已达到使用上限。": {
+    "en": "The selected API key has reached its usage limit.",
+    "ja": "選択した API キーが使用上限に達しました。",
+    "ru": "Выбранный ключ API достиг лимита использования.",
+    "hi": "चुनी गई API कुंजी उपयोग की सीमा तक पहुँच गई है।",
+    "ms": "Kunci API yang dipilih telah mencapai had penggunaan.",
+    "th": "คีย์ API ที่เลือกถึงขีดจำกัดการใช้งานแล้ว"
+  },
+  "可用调用额度不足，请查看额度或购买套餐。": {
+    "en": "There are insufficient credits for the request. Check your balance or purchase a plan.",
+    "ja": "リクエストに必要なクレジットが不足しています。残高を確認するか、プランを購入してください。",
+    "ru": "Недостаточно средств для запроса. Проверьте остаток или приобретите пакет.",
+    "hi": "अनुरोध के लिए पर्याप्त क्रेडिट नहीं हैं। शेष राशि देखें या प्लान खरीदें।",
+    "ms": "Kredit untuk permintaan ini tidak mencukupi. Semak baki anda atau beli pelan.",
+    "th": "เครดิตไม่เพียงพอสำหรับคำขอ โปรดตรวจสอบยอดคงเหลือหรือซื้อแพ็กเกจ"
+  },
+  "本次体验状态": {
+    "en": "Request status",
+    "ja": "今回のリクエスト状況",
+    "ru": "Статус запроса",
+    "hi": "अनुरोध की स्थिति",
+    "ms": "Status permintaan",
+    "th": "สถานะคำขอ"
+  },
+  "HTTP 追踪编号": {
+    "en": "HTTP trace ID",
+    "ja": "HTTP トレース ID",
+    "ru": "Идентификатор трассировки HTTP",
+    "hi": "HTTP ट्रेस ID",
+    "ms": "ID jejak HTTP",
+    "th": "รหัสติดตาม HTTP"
+  },
+  "核实原请求": {
+    "en": "Check the original request",
+    "ja": "元のリクエストを確認",
+    "ru": "Проверить исходный запрос",
+    "hi": "मूल अनुरोध जाँचें",
+    "ms": "Semak permintaan asal",
+    "th": "ตรวจสอบคำขอเดิม"
+  },
+  "正在核实原请求…": {
+    "en": "Checking the original request…",
+    "ja": "元のリクエストを確認中…",
+    "ru": "Проверяем исходный запрос…",
+    "hi": "मूल अनुरोध की जाँच हो रही है…",
+    "ms": "Sedang menyemak permintaan asal…",
+    "th": "กำลังตรวจสอบคำขอเดิม…"
+  },
+  "提交结果待核实，可以查询原请求。": {
+    "en": "The submission outcome is unconfirmed. Check the original request.",
+    "ja": "送信結果は未確認です。元のリクエストを照会できます。",
+    "ru": "Результат отправки пока не подтверждён. Проверьте исходный запрос.",
+    "hi": "अनुरोध भेजने का परिणाम अभी अपुष्ट है। मूल अनुरोध जाँचें।",
+    "ms": "Hasil penghantaran belum disahkan. Semak permintaan asal.",
+    "th": "ยังไม่ทราบผลการส่ง คุณสามารถตรวจสอบคำขอเดิมได้"
+  },
+  "暂未查到原请求，受理结果仍待核实。请稍后再查。": {
+    "en": "The original request has not appeared yet. Its acceptance is still unconfirmed. Check again later.",
+    "ja": "元のリクエストはまだ見つからず、受付状況は未確認です。後でもう一度確認してください。",
+    "ru": "Исходный запрос пока не найден. Принятие запроса ещё не подтверждено. Проверьте позже.",
+    "hi": "मूल अनुरोध अभी नहीं मिला है। उसका स्वीकार होना अभी अपुष्ट है। बाद में फिर जाँचें।",
+    "ms": "Permintaan asal belum ditemui. Penerimaannya masih belum disahkan. Semak lagi nanti.",
+    "th": "ยังไม่พบคำขอเดิมและยังไม่ทราบว่าได้รับคำขอแล้วหรือไม่ โปรดตรวจสอบอีกครั้งในภายหลัง"
+  },
+  "暂时无法核实原请求，请稍后再查。": {
+    "en": "The original request could not be checked. Try again later.",
+    "ja": "元のリクエストを確認できませんでした。後でもう一度お試しください。",
+    "ru": "Не удалось проверить исходный запрос. Повторите попытку позже.",
+    "hi": "मूल अनुरोध की जाँच नहीं हो सकी। बाद में फिर कोशिश करें।",
+    "ms": "Permintaan asal tidak dapat disemak. Cuba lagi nanti.",
+    "th": "ยังตรวจสอบคำขอเดิมไม่ได้ โปรดลองอีกครั้งในภายหลัง"
+  },
+  "可以离开此页并返回核实。若另行发送新请求，原请求仍可能受理并计费。": {
+    "en": "You can leave this page and return to check. If you send a new request, the original may still be accepted and incur charges.",
+    "ja": "このページを離れた後も、戻って確認できます。新しいリクエストを送っても、元のリクエストが受理され課金される可能性があります。",
+    "ru": "Вы можете уйти с этой страницы и вернуться для проверки. При отправке нового запроса исходный всё ещё может быть принят и оплачен.",
+    "hi": "आप इस पेज से जाकर बाद में जाँचने के लिए लौट सकते हैं। नया अनुरोध भेजने पर भी मूल अनुरोध स्वीकार किया जा सकता है और उस पर शुल्क लग सकता है।",
+    "ms": "Anda boleh meninggalkan halaman ini dan kembali untuk menyemak. Jika anda menghantar permintaan baharu, permintaan asal mungkin masih diterima dan dikenakan caj.",
+    "th": "คุณออกจากหน้านี้และกลับมาตรวจสอบได้ หากส่งคำขอใหม่ คำขอเดิมอาจยังได้รับการดำเนินการและมีค่าใช้จ่าย"
+  },
+  "刷新暂存结果": {
+    "en": "Refresh temporary result",
+    "ja": "一時保存の結果を更新",
+    "ru": "Обновить временный результат",
+    "hi": "अस्थायी परिणाम रीफ़्रेश करें",
+    "ms": "Muat semula hasil sementara",
+    "th": "รีเฟรชผลลัพธ์ชั่วคราว"
+  },
+  "模型暂时不可用，请稍后重试。": {
+    "en": "The model is temporarily unavailable. Try again later.",
+    "ja": "モデルは一時的に利用できません。後でもう一度お試しください。",
+    "ru": "Модель временно недоступна. Повторите попытку позже.",
+    "hi": "मॉडल अस्थायी रूप से उपलब्ध नहीं है। बाद में फिर कोशिश करें।",
+    "ms": "Model tidak tersedia buat sementara waktu. Cuba lagi nanti.",
+    "th": "โมเดลไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งในภายหลัง"
+  },
+  "本次请求未发送至模型。": {
+    "en": "The request never reached the model.",
+    "ja": "リクエストはモデルに送信されませんでした。",
+    "ru": "Запрос не был отправлен модели.",
+    "hi": "अनुरोध मॉडल को नहीं भेजा गया।",
+    "ms": "Permintaan tidak dihantar kepada model.",
+    "th": "ระบบไม่ได้ส่งคำขอนี้ไปยังโมเดล"
+  },
+  "本次请求已取消。": {
+    "en": "This request was canceled.",
+    "ja": "このリクエストはキャンセルされました。",
+    "ru": "Запрос отменён.",
+    "hi": "यह अनुरोध रद्द कर दिया गया।",
+    "ms": "Permintaan ini telah dibatalkan.",
+    "th": "ยกเลิกคำขอนี้แล้ว"
+  },
+  "本次请求在发送至模型前已取消。": {
+    "en": "The request was canceled before it was sent to the model.",
+    "ja": "モデルに送信する前にリクエストがキャンセルされました。",
+    "ru": "Запрос отменён до отправки модели.",
+    "hi": "यह अनुरोध मॉडल को भेजे जाने से पहले रद्द कर दिया गया।",
+    "ms": "Permintaan dibatalkan sebelum dihantar kepada model.",
+    "th": "คำขอนี้ถูกยกเลิกก่อนส่งไปยังโมเดล"
+  },
+  "模型服务当前请求过多，请稍后重试。": {
+    "en": "The model service is receiving too many requests. Try again later.",
+    "ja": "モデルサービスへのリクエストが集中しています。後でもう一度お試しください。",
+    "ru": "Сервис модели получает слишком много запросов. Повторите попытку позже.",
+    "hi": "मॉडल सेवा को अभी बहुत अधिक अनुरोध मिल रहे हैं। बाद में फिर कोशिश करें।",
+    "ms": "Perkhidmatan model menerima terlalu banyak permintaan. Cuba lagi nanti.",
+    "th": "บริการโมเดลได้รับคำขอมากเกินไป โปรดลองอีกครั้งในภายหลัง"
+  },
+  "模型服务未返回可确认的结果。": {
+    "en": "The model service did not return a verifiable result.",
+    "ja": "モデルサービスから確認可能な結果が返りませんでした。",
+    "ru": "Сервис модели не вернул результат, который можно подтвердить.",
+    "hi": "मॉडल सेवा से ऐसा परिणाम नहीं मिला जिसकी पुष्टि हो सके।",
+    "ms": "Perkhidmatan model tidak mengembalikan hasil yang boleh disahkan.",
+    "th": "บริการโมเดลไม่ได้ส่งผลลัพธ์ที่ตรวจสอบได้กลับมา"
+  },
+  "无法核实本次请求的输入用量。": {
+    "en": "The request’s input usage could not be verified.",
+    "ja": "今回のリクエストの入力使用量を確認できませんでした。",
+    "ru": "Не удалось подтвердить объём входных данных запроса.",
+    "hi": "इस अनुरोध के इनपुट उपयोग की पुष्टि नहीं हो सकी।",
+    "ms": "Penggunaan input permintaan ini tidak dapat disahkan.",
+    "th": "ไม่สามารถยืนยันปริมาณการใช้งานส่วนอินพุตของคำขอนี้ได้"
+  },
+  "模型当前不支持所选能力。": {
+    "en": "The model currently does not support the selected capability.",
+    "ja": "現在、このモデルは選択した機能に対応していません。",
+    "ru": "Модель пока не поддерживает выбранную возможность.",
+    "hi": "मॉडल फ़िलहाल चुनी हुई क्षमता का समर्थन नहीं करता।",
+    "ms": "Model belum menyokong keupayaan yang dipilih.",
+    "th": "โมเดลยังไม่รองรับความสามารถที่เลือก"
+  },
+  "模型未能处理本次输入，请检查输入内容。": {
+    "en": "The model could not process the input. Check what you entered.",
+    "ja": "モデルは入力を処理できませんでした。入力内容を確認してください。",
+    "ru": "Модель не смогла обработать входные данные. Проверьте содержимое запроса.",
+    "hi": "मॉडल इनपुट को संसाधित नहीं कर सका। दर्ज किया गया इनपुट जाँचें।",
+    "ms": "Model tidak dapat memproses input. Semak kandungan yang dimasukkan.",
+    "th": "โมเดลประมวลผลข้อมูลที่ส่งไม่ได้ โปรดตรวจสอบข้อมูลที่ป้อน"
+  },
+  "模型服务响应超时。": {
+    "en": "The model service timed out.",
+    "ja": "モデルサービスの応答がタイムアウトしました。",
+    "ru": "Истекло время ожидания ответа сервиса модели.",
+    "hi": "मॉडल सेवा के जवाब का समय समाप्त हो गया।",
+    "ms": "Masa menunggu respons perkhidmatan model telah tamat.",
+    "th": "หมดเวลารอการตอบกลับจากบริการโมเดล"
+  },
+  "模型请求结果仍待核实。": {
+    "en": "The model request outcome is still unconfirmed.",
+    "ja": "モデルリクエストの結果は確認待ちです。",
+    "ru": "Результат запроса к модели ещё не подтверждён.",
+    "hi": "मॉडल अनुरोध का परिणाम अभी अपुष्ट है।",
+    "ms": "Hasil permintaan model masih belum disahkan.",
+    "th": "ผลของคำขอไปยังโมเดลยังอยู่ระหว่างการตรวจสอบ"
+  },
+  "本次实际用量待核实。": {
+    "en": "Actual usage is awaiting verification.",
+    "ja": "実際の使用量は確認待ちです。",
+    "ru": "Фактическое использование ожидает подтверждения.",
+    "hi": "वास्तविक उपयोग के सत्यापन की प्रतीक्षा है।",
+    "ms": "Penggunaan sebenar masih menunggu pengesahan.",
+    "th": "ปริมาณการใช้งานจริงอยู่ระหว่างการตรวจสอบ"
+  },
+  "未能核实本次实际用量，请以账单记录为准。": {
+    "en": "Actual usage could not be verified. Check the billing record for the settlement.",
+    "ja": "実際の使用量を確認できませんでした。精算内容は利用明細で確認してください。",
+    "ru": "Не удалось подтвердить фактическое использование. Сведения о расчёте смотрите в счёте.",
+    "hi": "वास्तविक उपयोग की पुष्टि नहीं हो सकी। निपटान के लिए बिलिंग रिकॉर्ड देखें।",
+    "ms": "Penggunaan sebenar tidak dapat disahkan. Semak rekod pengebilan untuk penyelesaian.",
+    "th": "ยืนยันปริมาณการใช้งานจริงไม่ได้ โปรดตรวจสอบรายการเรียกเก็บเงินเพื่อดูยอดที่สรุป"
+  },
+  "在核实期限内未确认用量。本次未扣费，预占已释放。": {
+    "en": "Usage could not be verified by the deadline. No charge was made and the hold was released.",
+    "ja": "期限までに使用量を確認できませんでした。請求は発生せず、一時確保したクレジットは解放されました。",
+    "ru": "К сроку проверки использование не удалось подтвердить. Плата не списана, резерв снят.",
+    "hi": "समय सीमा तक उपयोग की पुष्टि नहीं हो सकी। कोई शुल्क नहीं लगा और आरक्षित क्रेडिट जारी कर दिए गए।",
+    "ms": "Penggunaan tidak dapat disahkan sebelum tarikh akhir. Tiada caj dikenakan dan pegangan telah dilepaskan.",
+    "th": "ยืนยันปริมาณการใช้งานไม่ได้ภายในกำหนด ระบบไม่ได้เรียกเก็บเงินและคืนเครดิตที่กันไว้แล้ว"
+  },
+  "本次用量超出已确认的计量范围。": {
+    "en": "This request’s usage exceeded the verified metering range.",
+    "ja": "今回の使用量は確認済みの計量範囲を超えました。",
+    "ru": "Использование по этому запросу превысило подтверждённый диапазон измерения.",
+    "hi": "इस अनुरोध का उपयोग सत्यापित मापन सीमा से अधिक था।",
+    "ms": "Penggunaan permintaan ini melebihi julat pemeteran yang disahkan.",
+    "th": "ปริมาณการใช้งานของคำขอนี้เกินช่วงการวัดที่ยืนยันไว้"
+  },
+  "结果暂存服务不可用，请在用量账单查看本次费用。": {
+    "en": "Temporary result storage is unavailable. Check your usage bill for the charge.",
+    "ja": "結果の一時保存サービスは利用できません。料金は利用明細で確認してください。",
+    "ru": "Временное хранилище результатов недоступно. Проверьте начисление в счёте за использование.",
+    "hi": "अस्थायी परिणाम संग्रह उपलब्ध नहीं है। शुल्क देखने के लिए उपयोग का बिल देखें।",
+    "ms": "Storan hasil sementara tidak tersedia. Semak bil penggunaan untuk cajnya.",
+    "th": "บริการจัดเก็บผลลัพธ์ชั่วคราวไม่พร้อมใช้งาน โปรดตรวจสอบค่าใช้จ่ายในรายการเรียกเก็บเงิน"
+  },
+  "请在用量账单查看本次请求的状态及费用。": {
+    "en": "Check your usage bill for this request’s status and charge.",
+    "ja": "このリクエストの状況と料金は利用明細で確認してください。",
+    "ru": "Статус и стоимость этого запроса смотрите в счёте за использование.",
+    "hi": "इस अनुरोध की स्थिति और शुल्क उपयोग के बिल में देखें।",
+    "ms": "Semak status dan caj permintaan ini dalam bil penggunaan.",
+    "th": "ดูสถานะและค่าใช้จ่ายของคำขอนี้ในรายการเรียกเก็บเงิน"
   }
 }

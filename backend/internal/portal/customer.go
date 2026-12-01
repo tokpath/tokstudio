@@ -76,6 +76,7 @@ func (a *Application) customerRoutes(r *gin.RouterGroup) {
 	r.GET("/requests/:id/result", a.requestResult)
 	r.POST("/requests/:id/cancel", a.cancelRequest)
 	r.POST("/playground", a.playground)
+	r.GET("/playground/request", a.playgroundRequest)
 	r.GET("/referrals", a.referrals)
 	r.GET("/commissions", a.commissions)
 	r.GET("/:resource/workspace", a.customerWorkspace)

@@ -2,60 +2,105 @@ package usage
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
-	platformcrypto "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"gorm.io/gorm"
 )
 
-// PlaygroundKey is an authenticated-session capability. Its random token is
-// discarded and the API-key authenticator excludes this kind entirely.
-func (s *Service) PlaygroundKey(ctx context.Context, customer, timezone string) (Key, error) {
-	var out Key
-	at := s.wallNow()
-	if _, e := ledger.BudgetWindow(at, at, ledger.Lifetime, timezone); e != nil {
-		return out, e
+const playgroundResponseWait = time.Second
+
+// ExecutePlayground authenticates a key selection through the browser session's
+// customer and brand. It does not need to read or decrypt the key's secret.
+func (s *Service) ExecutePlayground(ctx context.Context, customer, brand, keyID, businessKey string, input modelruntime.Request) (Execution, error) {
+	ctx, span := otel.Tracer("tokenhub/usage").Start(ctx, "model.execute_playground")
+	defer span.End()
+	if s.Runtime == nil {
+		return Execution{}, ErrNotReady
 	}
-	e := s.within(ctx, nil, func(t *gorm.DB) error {
-		if e := t.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "playground-key:"+customer).Error; e != nil {
-			return e
-		}
-		e := t.First(&out, "customer_id=? AND kind='playground'", customer).Error
-		if e == nil {
-			if out.Status != "active" {
-				return ErrKey
-			}
-			return nil
-		}
-		if !errors.Is(e, gorm.ErrRecordNotFound) {
-			return e
-		}
-		c, e := s.Organization.GetCustomer(ctx, t, customer)
-		if e != nil {
-			return e
-		}
-		if c.Status != "active" {
-			return ErrKey
-		}
-		secret, e := platformcrypto.RandomToken("web_")
-		if e != nil {
-			return e
-		}
-		now, e := s.businessTime(t)
-		if e != nil {
-			return e
-		}
-		rpm, concurrency := int64(30), int64(3)
-		out = Key{ID: uuid.NewString(), CustomerID: customer, BrandID: c.BrandID, Name: "网页体验", Kind: "playground", Prefix: "web", TokenHash: platformcrypto.HashToken(secret), Status: "active", ModelIDs: json.RawMessage("null"), Period: ledger.Lifetime, Timezone: timezone, RateLimitRPM: &rpm, ConcurrencyLimit: &concurrency, Version: 1, CreatedAt: now, UpdatedAt: now}
-		return t.Create(&out).Error
-	})
-	return out, e
+	id, err := uuid.Parse(keyID)
+	if err != nil {
+		return Execution{}, ErrKey
+	}
+	var key Key
+	err = s.DB.WithContext(ctx).Omit("secret_ciphertext").Take(&key,
+		"id=? AND customer_id=? AND brand_id=? AND kind='api' AND status='active'", id.String(), customer, brand).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return Execution{}, ErrKey
+	}
+	if err != nil {
+		return Execution{}, err
+	}
+	request, created, err := s.admit(ctx, nil, key, SourcePlayground, businessKey, input, time.Time{})
+	if err != nil {
+		return Execution{}, err
+	}
+	span.SetAttributes(attribute.String("tokenhub.request_id", request.ID), attribute.String("tokenhub.model_id", request.ModelID), attribute.String("tokenhub.operation", string(request.Operation)), attribute.Bool("tokenhub.replay", !created))
+	accepted := Execution{Request: request, Replay: !created}
+	if !created {
+		return accepted, nil
+	}
+
+	// The browser can close as soon as admission commits. Only the caller
+	// that created the record may dispatch it, and its business deadline still applies.
+	dispatchCtx, cancelDispatch := context.WithDeadline(context.WithoutCancel(ctx), request.UsageDeadline)
+	finished := make(chan Execution, 1)
+	go func() {
+		defer cancelDispatch()
+		finished <- s.dispatchPlayground(dispatchCtx, request, input)
+	}()
+	wait := time.NewTimer(playgroundResponseWait)
+	defer wait.Stop()
+	select {
+	case out := <-finished:
+		return out, nil
+	case <-wait.C:
+		return accepted, nil
+	case <-ctx.Done():
+		return accepted, nil
+	}
 }
-func (s *Service) GetKey(ctx context.Context, customer, id string) (Key, error) {
-	var out Key
-	e := s.DB.WithContext(ctx).First(&out, "id=? AND customer_id=? AND kind='api'", id, customer).Error
-	return out, e
+
+func (s *Service) dispatchPlayground(ctx context.Context, request Request, input modelruntime.Request) (out Execution) {
+	var runErr error
+	defer func() {
+		panicked := recover() != nil
+		if panicked {
+			// Panic details may include supplier or request content. Leave the
+			// dispatch record for the normal usage reconciliation deadline.
+			slog.ErrorContext(ctx, "playground_dispatch_panicked", "request_id", request.ID)
+		}
+		if !panicked && runErr == nil {
+			return
+		}
+		readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), playgroundResponseWait)
+		defer cancel()
+		out = Execution{Request: request}
+		if current, err := s.GetRequest(readCtx, request.CustomerID, request.ID); err == nil {
+			out.Request = current
+		}
+	}()
+	out, runErr = s.executeAdmitted(ctx, request, input, nil, false)
+	return out
+}
+
+// GetPlaygroundRequest recovers the committed record even if its key was
+// disabled after admission. The lookup does not claim or reconcile work.
+func (s *Service) GetPlaygroundRequest(ctx context.Context, customer, brand, keyID, businessKey string) (Request, error) {
+	id, err := uuid.Parse(keyID)
+	if err != nil {
+		return Request{}, modelruntime.ErrInvalidRequest
+	}
+	if _, err = uuid.Parse(businessKey); err != nil {
+		return Request{}, modelruntime.ErrInvalidRequest
+	}
+	var row Request
+	err = s.DB.WithContext(ctx).Select("id,customer_id,operation,status,charged_atg,reason").Take(&row,
+		"key_id=? AND source=? AND business_key=? AND customer_id=? AND brand_id=?", id.String(), SourcePlayground, businessKey, customer, brand).Error
+	return row, err
 }

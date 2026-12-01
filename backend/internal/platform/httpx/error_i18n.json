@@ -424,6 +424,30 @@
       "Pelan dengan nama ini sudah wujud.",
       "มีแพ็กเกจชื่อนี้อยู่แล้ว"
     ],
+    "playground_key_required": [
+      "Select an API key for the playground.",
+      "プレイグラウンドで使う API キーを選択してください。",
+      "Выберите ключ API для тестирования моделей.",
+      "प्लेग्राउंड के लिए एक API कुंजी चुनें।",
+      "Pilih kunci API untuk ruang uji.",
+      "เลือกคีย์ API สำหรับพื้นที่ทดลอง"
+    ],
+    "playground_key_unavailable": [
+      "The selected API key is unavailable. Select an active key from this account.",
+      "選択した API キーは使用できません。このアカウントの有効なキーを選択してください。",
+      "Выбранный ключ API недоступен. Выберите активный ключ этого аккаунта.",
+      "चुनी गई API कुंजी उपलब्ध नहीं है। इस खाते की एक सक्रिय कुंजी चुनें।",
+      "Kunci API yang dipilih tidak tersedia. Pilih kunci aktif daripada akaun ini.",
+      "คีย์ API ที่เลือกใช้งานไม่ได้ โปรดเลือกคีย์ที่ใช้งานได้จากบัญชีนี้"
+    ],
+    "playground_model_not_allowed": [
+      "The selected API key does not allow this model.",
+      "選択した API キーではこのモデルを利用できません。",
+      "Выбранный ключ API не разрешает использовать эту модель.",
+      "चुनी गई API कुंजी इस मॉडल की अनुमति नहीं देती।",
+      "Kunci API yang dipilih tidak membenarkan model ini.",
+      "คีย์ API ที่เลือกไม่อนุญาตให้ใช้โมเดลนี้"
+    ],
     "preview_changed": [
       "The preview has changed. Reload and confirm the updated result.",
       "プレビューが変更されています。再読み込みして最新の結果を確認してください。",

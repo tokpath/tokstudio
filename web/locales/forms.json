@@ -3555,14 +3555,6 @@
     "ms": ". Hantarkannya melalui API menggunakan halaman integrasi.",
     "th": ". โปรดส่งผ่าน API โดยใช้หน้าเชื่อมต่อ"
   },
-  "提交结果待核实，输入已锁定。重试将沿用同一幂等编号和原内容，不会创建另一笔请求。": {
-    "en": "The submission result is awaiting verification, and input is locked. Retrying uses the same idempotency ID and original content without creating another request.",
-    "ja": "送信結果を確認中のため入力をロックしています。再試行では同じ冪等 ID と元の内容を使用し、別のリクエストは作成しません。",
-    "ru": "Результат отправки ожидает проверки, ввод заблокирован. Повтор использует тот же ключ идемпотентности и исходные данные без создания нового запроса.",
-    "hi": "सबमिशन परिणाम सत्यापन की प्रतीक्षा में है और इनपुट लॉक है। पुनः प्रयास उसी आइडेम्पोटेंसी ID और मूल सामग्री का उपयोग करता है, दूसरा अनुरोध नहीं बनाता।",
-    "ms": "Hasil penyerahan menunggu pengesahan, dan input dikunci. Percubaan semula menggunakan ID idempotensi dan kandungan asal yang sama tanpa mencipta permintaan lain.",
-    "th": "ผลการส่งอยู่ระหว่างตรวจสอบและข้อมูลถูกล็อก การลองอีกครั้งใช้ ID สำหรับ idempotency เดิมและเนื้อหาเดิมโดยไม่สร้างคำขอใหม่"
-  },
   "点击发送会按实际用量计费。当前内容只用于本次体验，不建立长期会话历史。": {
     "en": "Sending incurs charges based on actual usage. Content is used only for this request and does not create a long-term conversation history.",
     "ja": "送信すると実際の使用量に応じて課金されます。内容は今回の体験にのみ使用し、長期的な会話履歴は作成しません。",
@@ -3578,14 +3570,6 @@
     "hi": "स्वीकार और निष्पादन जारी है…",
     "ms": "Menerima dan melaksanakan…",
     "th": "กำลังรับและดำเนินการ…"
-  },
-  "核实或重试原请求": {
-    "en": "Verify or retry the original request",
-    "ja": "元のリクエストを確認・再試行",
-    "ru": "Проверить или повторить исходный запрос",
-    "hi": "मूल अनुरोध सत्यापित करें या फिर प्रयास करें",
-    "ms": "Sahkan atau cuba semula permintaan asal",
-    "th": "ตรวจสอบหรือลองคำขอเดิมอีกครั้ง"
   },
   "确认计费并发送": {
     "en": "Confirm charges and send",

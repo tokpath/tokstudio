@@ -238,6 +238,11 @@ func (s *Service) AuthenticateKey(ctx context.Context, brand, secret string) (Ke
 	}
 	return k, nil
 }
+func (s *Service) GetKey(ctx context.Context, customer, id string) (Key, error) {
+	var out Key
+	e := s.DB.WithContext(ctx).First(&out, "id=? AND customer_id=? AND kind='api'", id, customer).Error
+	return out, e
+}
 func (s *Service) sealSecret(secret string) (string, error) {
 	if s.EncryptionKey == "" {
 		return "", ErrKey

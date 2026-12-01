@@ -404,6 +404,15 @@
     "API Base URL",
     "API Base URL"
   ],
+  "API Key": [
+    "API Key",
+    "API Key",
+    "API キー",
+    "Ключ API",
+    "API कुंजी",
+    "Kunci API",
+    "คีย์ API"
+  ],
   "API Key 不可用或不属于当前品牌": [
     "API Key 不可用或不属于当前品牌",
     "The API key is unavailable or belongs to another brand",
@@ -448,6 +457,15 @@
     "API एंडपॉइंट अभी कॉन्फ़िगर नहीं है। आप अभी मॉडल देख सकते हैं और Key बना सकते हैं, फिर संचालक द्वारा एंडपॉइंट कॉन्फ़िगर करने के बाद एकीकरण कर सकते हैं।",
     "Titik akhir API belum dikonfigurasi. Anda boleh melayari model dan mencipta Key sekarang, kemudian mengintegrasikan selepas pengendali mengkonfigurasi titik akhir.",
     "ยังไม่ได้ตั้งค่าปลายทาง API คุณดูโมเดลและสร้าง Key ได้ตอนนี้ แล้วเชื่อมต่อหลังผู้ดำเนินงานตั้งค่าปลายทาง"
+  ],
+  "API 调用": [
+    "API 调用",
+    "API call",
+    "API 呼び出し",
+    "Вызов API",
+    "API कॉल",
+    "Panggilan API",
+    "การเรียก API"
   ],
   "API入口": [
     "API入口",
@@ -826,6 +844,15 @@
     "Google ने प्राधिकरण कोड नहीं लौटाया। साइन इन पृष्ठ से फिर शुरू करें।",
     "Google tidak mengembalikan kod kebenaran. Mulakan semula dari halaman log masuk.",
     "Google ไม่ส่งรหัสอนุญาตกลับมา โปรดเริ่มอีกครั้งจากหน้าลงชื่อเข้าใช้"
+  ],
+  "HTTP 追踪编号": [
+    "HTTP 追踪编号",
+    "HTTP trace ID",
+    "HTTP トレース ID",
+    "Идентификатор трассировки HTTP",
+    "HTTP ट्रेस ID",
+    "ID jejak HTTP",
+    "รหัสติดตาม HTTP"
   ],
   "HTTPS 服务地址": [
     "HTTPS 服务地址",
@@ -5615,6 +5642,15 @@
     "Di bawah ambang",
     "ต่ำกว่าเกณฑ์"
   ],
+  "体验使用所选 Key 的模型权限、预算、频率和并发限制。费用计入该 Key。": [
+    "体验使用所选 Key 的模型权限、预算、频率和并发限制。费用计入该 Key。",
+    "The selected key’s model permissions, budget, rate limits, and concurrency limits apply. Charges count toward that key.",
+    "選択したキーのモデル権限、予算、レート制限、同時実行数の上限が適用され、料金もそのキーに計上されます。",
+    "Действуют разрешения на модели, бюджет, частота и лимит одновременных запросов выбранного ключа. Расходы учитываются по этому ключу.",
+    "चुनी गई कुंजी की मॉडल अनुमतियाँ, बजट, दर और समवर्ती अनुरोधों की सीमाएँ लागू होती हैं। शुल्क उसी कुंजी में दर्ज होता है।",
+    "Keizinan model, bajet, had kadar dan had serentak kunci yang dipilih akan digunakan. Caj dikira pada kunci itu.",
+    "ระบบใช้สิทธิ์เข้าถึงโมเดล งบประมาณ ขีดจำกัดความถี่ และจำนวนคำขอพร้อมกันของคีย์ที่เลือก พร้อมบันทึกค่าใช้จ่ายในคีย์นั้น"
+  ],
   "体验模型": [
     "体验模型",
     "Try a model",
@@ -9962,6 +9998,15 @@
     "Muat semula",
     "รีเฟรช"
   ],
+  "刷新暂存结果": [
+    "刷新暂存结果",
+    "Refresh temporary result",
+    "一時保存の結果を更新",
+    "Обновить временный результат",
+    "अस्थायी परिणाम रीफ़्रेश करें",
+    "Muat semula hasil sementara",
+    "รีเฟรชผลลัพธ์ชั่วคราว"
+  ],
   "刷新订单记录": [
     "刷新订单记录",
     "Refresh order record",
@@ -10798,6 +10843,15 @@
     "मूल भुगतान निर्देश समाप्त कर दिया गया है और उसका इतिहास सुरक्षित है। शेष मूल राशि अभी देय है। भविष्य के भुगतान के लिए गंतव्य और वित्तीय प्राधिकरण की फिर पुष्टि आवश्यक है।",
     "Arahan pembayaran asal telah ditamatkan dan sejarahnya dikekalkan. Baki prinsipal masih perlu dibayar. Pembayaran masa depan memerlukan pengesahan semula destinasi dan kebenaran kewangan.",
     "ยุติคำสั่งชำระเงินเดิมและเก็บประวัติแล้ว เงินต้นที่เหลือยังต้องชำระ การชำระในอนาคตต้องยืนยันปลายทางและการอนุญาตทางการเงินอีกครั้ง"
+  ],
+  "原先选择的 Key": [
+    "原先选择的 Key",
+    "Previously selected key",
+    "前に選択したキー",
+    "Ранее выбранный ключ",
+    "पहले चुनी गई कुंजी",
+    "Kunci yang dipilih sebelum ini",
+    "คีย์ที่เลือกไว้ก่อนหน้านี้"
   ],
   "原准确资产代码": [
     "原准确资产代码",
@@ -12878,6 +12932,15 @@
     "Beli pakej secara langsung, atau tambah nilai baki mata wang penyelesaian dahulu.",
     "ซื้อแพ็กเกจโดยตรงหรือเติมยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีก่อน"
   ],
+  "可以离开此页并返回核实。若另行发送新请求，原请求仍可能受理并计费。": [
+    "可以离开此页并返回核实。若另行发送新请求，原请求仍可能受理并计费。",
+    "You can leave this page and return to check. If you send a new request, the original may still be accepted and incur charges.",
+    "このページを離れた後も、戻って確認できます。新しいリクエストを送っても、元のリクエストが受理され課金される可能性があります。",
+    "Вы можете уйти с этой страницы и вернуться для проверки. При отправке нового запроса исходный всё ещё может быть принят и оплачен.",
+    "आप इस पेज से जाकर बाद में जाँचने के लिए लौट सकते हैं। नया अनुरोध भेजने पर भी मूल अनुरोध स्वीकार किया जा सकता है और उस पर शुल्क लग सकता है।",
+    "Anda boleh meninggalkan halaman ini dan kembali untuk menyemak. Jika anda menghantar permintaan baharu, permintaan asal mungkin masih diterima dan dikenakan caj.",
+    "คุณออกจากหน้านี้และกลับมาตรวจสอบได้ หากส่งคำขอใหม่ คำขอเดิมอาจยังได้รับการดำเนินการและมีค่าใช้จ่าย"
+  ],
   "可以绑多个，并给每条写下优先级和熔断数字。": [
     "可以绑多个，并给每条写下优先级和熔断数字。",
     "Bind more than one, and set a priority and circuit-breaker numbers on each.",
@@ -13075,6 +13138,15 @@
     "उपलब्ध वैकल्पिक एंडपॉइंट",
     "Titik akhir alternatif tersedia",
     "ปลายทางสำรองที่ใช้ได้"
+  ],
+  "可用调用额度不足，请查看额度或购买套餐。": [
+    "可用调用额度不足，请查看额度或购买套餐。",
+    "There are insufficient credits for the request. Check your balance or purchase a plan.",
+    "リクエストに必要なクレジットが不足しています。残高を確認するか、プランを購入してください。",
+    "Недостаточно средств для запроса. Проверьте остаток или приобретите пакет.",
+    "अनुरोध के लिए पर्याप्त क्रेडिट नहीं हैं। शेष राशि देखें या प्लान खरीदें।",
+    "Kredit untuk permintaan ini tidak mencukupi. Semak baki anda atau beli pelan.",
+    "เครดิตไม่เพียงพอสำหรับคำขอ โปรดตรวจสอบยอดคงเหลือหรือซื้อแพ็กเกจ"
   ],
   "可用资产不足，请检查相关余额或额度。": [
     "可用资产不足，请检查相关余额或额度。",
@@ -14596,6 +14668,15 @@
     "नई विंडो में ऑर्डर रिकॉर्ड जाँचें",
     "Semak rekod pesanan dalam tetingkap baharu",
     "ตรวจสอบระเบียนคำสั่งซื้อในหน้าต่างใหม่"
+  ],
+  "在核实期限内未确认用量。本次未扣费，预占已释放。": [
+    "在核实期限内未确认用量。本次未扣费，预占已释放。",
+    "Usage could not be verified by the deadline. No charge was made and the hold was released.",
+    "期限までに使用量を確認できませんでした。請求は発生せず、一時確保したクレジットは解放されました。",
+    "К сроку проверки использование не удалось подтвердить. Плата не списана, резерв снят.",
+    "समय सीमा तक उपयोग की पुष्टि नहीं हो सकी। कोई शुल्क नहीं लगा और आरक्षित क्रेडिट जारी कर दिए गए।",
+    "Penggunaan tidak dapat disahkan sebelum tarikh akhir. Tiada caj dikenakan dan pegangan telah dilepaskan.",
+    "ยืนยันปริมาณการใช้งานไม่ได้ภายในกำหนด ระบบไม่ได้เรียกเก็บเงินและคืนเครดิตที่กันไว้แล้ว"
   ],
   "在此审批并付款。佣金最低提现额度在邀请与分佣规则中设置。提现手续费由申请人承担，审批为单人。": [
     "在此审批并付款。佣金最低提现额度在邀请与分佣规则中设置。提现手续费由申请人承担，审批为单人。",
@@ -23489,6 +23570,33 @@
     "Semua pelanggan yang layak",
     "ลูกค้าที่มีสิทธิ์ทั้งหมด"
   ],
+  "所选 API Key 已不可用，请重新选择或前往 Key 管理。": [
+    "所选 API Key 已不可用，请重新选择或前往 Key 管理。",
+    "The selected API key is unavailable. Choose another key or open key management.",
+    "選択した API キーは利用できません。別のキーを選択するか、キー管理を開いてください。",
+    "Выбранный ключ API недоступен. Выберите другой ключ или откройте раздел управления ключами.",
+    "चुनी गई API कुंजी उपलब्ध नहीं है। दूसरी कुंजी चुनें या कुंजी प्रबंधन खोलें।",
+    "Kunci API yang dipilih tidak tersedia. Pilih kunci lain atau buka pengurusan kunci.",
+    "คีย์ API ที่เลือกไม่พร้อมใช้งาน โปรดเลือกคีย์อื่นหรือไปที่หน้าจัดการคีย์"
+  ],
+  "所选 API Key 已达到使用上限。": [
+    "所选 API Key 已达到使用上限。",
+    "The selected API key has reached its usage limit.",
+    "選択した API キーが使用上限に達しました。",
+    "Выбранный ключ API достиг лимита использования.",
+    "चुनी गई API कुंजी उपयोग की सीमा तक पहुँच गई है।",
+    "Kunci API yang dipilih telah mencapai had penggunaan.",
+    "คีย์ API ที่เลือกถึงขีดจำกัดการใช้งานแล้ว"
+  ],
+  "所选 API Key 无权调用此模型，请调整模型范围或选择其他 Key。": [
+    "所选 API Key 无权调用此模型，请调整模型范围或选择其他 Key。",
+    "The selected API key lacks access to this model. Update its model permissions or choose another key.",
+    "選択した API キーにはこのモデルを利用する権限がありません。モデル権限を変更するか、別のキーを選択してください。",
+    "У выбранного ключа API нет доступа к этой модели. Измените список разрешённых моделей или выберите другой ключ.",
+    "चुनी गई API कुंजी को इस मॉडल की अनुमति नहीं है। इसकी मॉडल अनुमतियाँ बदलें या दूसरी कुंजी चुनें।",
+    "Kunci API yang dipilih tidak mempunyai akses kepada model ini. Ubah keizinan modelnya atau pilih kunci lain.",
+    "คีย์ API ที่เลือกไม่มีสิทธิ์ใช้โมเดลนี้ โปรดปรับสิทธิ์เข้าถึงโมเดลหรือเลือกคีย์อื่น"
+  ],
   "所选 结算币种 支付余额超过当前可用金额。": [
     "所选 结算币种 支付余额超过当前可用金额。",
     "The selected settlement currency balance exceeds the available amount.",
@@ -23515,6 +23623,15 @@
     "चुना गया मॉडल अब इस कैटलॉग में नहीं है। स्पष्ट रूप से दूसरा मॉडल चुनें; यह अपने आप नहीं बदला जाएगा।",
     "Model yang dipilih tiada lagi dalam katalog ini. Pilih model lain secara jelas; ia tidak akan diganti secara automatik.",
     "โมเดลที่เลือกไม่อยู่ในแค็ตตาล็อกนี้แล้ว โปรดเลือกโมเดลอื่นอย่างชัดเจน ระบบจะไม่แทนที่โดยอัตโนมัติ"
+  ],
+  "所选模型暂不可用，请选择其他模型。": [
+    "所选模型暂不可用，请选择其他模型。",
+    "The selected model is unavailable. Choose another model.",
+    "選択したモデルは現在利用できません。別のモデルを選択してください。",
+    "Выбранная модель сейчас недоступна. Выберите другую модель.",
+    "चुना गया मॉडल उपलब्ध नहीं है। दूसरा मॉडल चुनें।",
+    "Model yang dipilih tidak tersedia. Pilih model lain.",
+    "โมเดลที่เลือกไม่พร้อมใช้งาน โปรดเลือกโมเดลอื่น"
   ],
   "所选活动未开放组合，请只保留一种。": [
     "所选活动未开放组合，请只保留一种。",
@@ -25505,14 +25622,14 @@
     "Hantar permintaan pengeluaran",
     "ส่งคำขอถอนเงิน"
   ],
-  "提交结果待核实，输入已锁定。重试将沿用同一幂等编号和原内容，不会创建另一笔请求。": [
-    "提交结果待核实，输入已锁定。重试将沿用同一幂等编号和原内容，不会创建另一笔请求。",
-    "The submission result is awaiting verification, and input is locked. Retrying uses the same idempotency ID and original content without creating another request.",
-    "送信結果を確認中のため入力をロックしています。再試行では同じ冪等 ID と元の内容を使用し、別のリクエストは作成しません。",
-    "Результат отправки ожидает проверки, ввод заблокирован. Повтор использует тот же ключ идемпотентности и исходные данные без создания нового запроса.",
-    "सबमिशन परिणाम सत्यापन की प्रतीक्षा में है और इनपुट लॉक है। पुनः प्रयास उसी आइडेम्पोटेंसी ID और मूल सामग्री का उपयोग करता है, दूसरा अनुरोध नहीं बनाता।",
-    "Hasil penyerahan menunggu pengesahan, dan input dikunci. Percubaan semula menggunakan ID idempotensi dan kandungan asal yang sama tanpa mencipta permintaan lain.",
-    "ผลการส่งอยู่ระหว่างตรวจสอบและข้อมูลถูกล็อก การลองอีกครั้งใช้ ID สำหรับ idempotency เดิมและเนื้อหาเดิมโดยไม่สร้างคำขอใหม่"
+  "提交结果待核实，可以查询原请求。": [
+    "提交结果待核实，可以查询原请求。",
+    "The submission outcome is unconfirmed. Check the original request.",
+    "送信結果は未確認です。元のリクエストを照会できます。",
+    "Результат отправки пока не подтверждён. Проверьте исходный запрос.",
+    "अनुरोध भेजने का परिणाम अभी अपुष्ट है। मूल अनुरोध जाँचें।",
+    "Hasil penghantaran belum disahkan. Semak permintaan asal.",
+    "ยังไม่ทราบผลการส่ง คุณสามารถตรวจสอบคำขอเดิมได้"
   ],
   "提交结果待确认，请重试原操作，避免重复生成。": [
     "提交结果待确认，请重试原操作，避免重复生成。",
@@ -27530,6 +27647,24 @@
     "Bukti kelayakan ini tidak dapat disahkan untuk akaun asal. Beri kebenaran dengan akaun itu atau tambah akaun baharu.",
     "ตรวจสอบไม่ได้ว่าข้อมูลรับรองนี้เป็นของบัญชีเดิม โปรดอนุญาตด้วยบัญชีเดิมหรือเพิ่มบัญชีใหม่"
   ],
+  "无法核实本次请求的输入用量。": [
+    "无法核实本次请求的输入用量。",
+    "The request’s input usage could not be verified.",
+    "今回のリクエストの入力使用量を確認できませんでした。",
+    "Не удалось подтвердить объём входных данных запроса.",
+    "इस अनुरोध के इनपुट उपयोग की पुष्टि नहीं हो सकी।",
+    "Penggunaan input permintaan ini tidak dapat disahkan.",
+    "ไม่สามารถยืนยันปริมาณการใช้งานส่วนอินพุตของคำขอนี้ได้"
+  ],
+  "无法读取 API Key，请重试或前往 Key 管理。": [
+    "无法读取 API Key，请重试或前往 Key 管理。",
+    "Could not load API keys. Retry or open key management.",
+    "API キーを読み込めませんでした。再試行するか、キー管理を開いてください。",
+    "Не удалось загрузить ключи API. Повторите попытку или откройте раздел управления ключами.",
+    "API कुंजियाँ लोड नहीं हो सकीं। फिर कोशिश करें या कुंजी प्रबंधन खोलें।",
+    "Kunci API tidak dapat dimuatkan. Cuba lagi atau buka pengurusan kunci.",
+    "โหลดคีย์ API ไม่สำเร็จ โปรดลองอีกครั้งหรือไปที่หน้าจัดการคีย์"
+  ],
   "无法连接邮件服务器，请核对 SMTP 主机、端口和网络连接。": [
     "无法连接邮件服务器，请核对 SMTP 主机、端口和网络连接。",
     "Cannot connect to the mail server. Check the SMTP host, port and network connection.",
@@ -28007,6 +28142,15 @@
     "Permintaan tidak dapat diselesaikan sekarang.",
     "ไม่สามารถดำเนินการตามคำขอได้ในขณะนี้"
   ],
+  "暂时无法核实原请求，请稍后再查。": [
+    "暂时无法核实原请求，请稍后再查。",
+    "The original request could not be checked. Try again later.",
+    "元のリクエストを確認できませんでした。後でもう一度お試しください。",
+    "Не удалось проверить исходный запрос. Повторите попытку позже.",
+    "मूल अनुरोध की जाँच नहीं हो सकी। बाद में फिर कोशिश करें।",
+    "Permintaan asal tidak dapat disemak. Cuba lagi nanti.",
+    "ยังตรวจสอบคำขอเดิมไม่ได้ โปรดลองอีกครั้งในภายหลัง"
+  ],
   "暂未上架模型": [
     "暂未上架模型",
     "No models listed yet",
@@ -28015,6 +28159,15 @@
     "अभी कोई मॉडल सूचीबद्ध नहीं",
     "Belum ada model disenaraikan",
     "ยังไม่มีโมเดลในรายการ"
+  ],
+  "暂未查到原请求，受理结果仍待核实。请稍后再查。": [
+    "暂未查到原请求，受理结果仍待核实。请稍后再查。",
+    "The original request has not appeared yet. Its acceptance is still unconfirmed. Check again later.",
+    "元のリクエストはまだ見つからず、受付状況は未確認です。後でもう一度確認してください。",
+    "Исходный запрос пока не найден. Принятие запроса ещё не подтверждено. Проверьте позже.",
+    "मूल अनुरोध अभी नहीं मिला है। उसका स्वीकार होना अभी अपुष्ट है। बाद में फिर जाँचें।",
+    "Permintaan asal belum ditemui. Penerimaannya masih belum disahkan. Semak lagi nanti.",
+    "ยังไม่พบคำขอเดิมและยังไม่ทราบว่าได้รับคำขอแล้วหรือไม่ โปรดตรวจสอบอีกครั้งในภายหลัง"
   ],
   "暂缓佣金解冻与使用": [
     "暂缓佣金解冻与使用",
@@ -28889,6 +29042,15 @@
     "Bukti bagi keputusan yang tidak diketahui",
     "หลักฐานกรณีไม่ทราบผล"
   ],
+  "未能核实本次实际用量，请以账单记录为准。": [
+    "未能核实本次实际用量，请以账单记录为准。",
+    "Actual usage could not be verified. Check the billing record for the settlement.",
+    "実際の使用量を確認できませんでした。精算内容は利用明細で確認してください。",
+    "Не удалось подтвердить фактическое использование. Сведения о расчёте смотрите в счёте.",
+    "वास्तविक उपयोग की पुष्टि नहीं हो सकी। निपटान के लिए बिलिंग रिकॉर्ड देखें।",
+    "Penggunaan sebenar tidak dapat disahkan. Semak rekod pengebilan untuk penyelesaian.",
+    "ยืนยันปริมาณการใช้งานจริงไม่ได้ โปรดตรวจสอบรายการเรียกเก็บเงินเพื่อดูยอดที่สรุป"
+  ],
   "未记录": [
     "未记录",
     "Not recorded",
@@ -29375,6 +29537,15 @@
     "Masa kuat kuasa penilaian ini",
     "เวลาที่มูลค่าครั้งนี้มีผล"
   ],
+  "本次体验状态": [
+    "本次体验状态",
+    "Request status",
+    "今回のリクエスト状況",
+    "Статус запроса",
+    "अनुरोध की स्थिति",
+    "Status permintaan",
+    "สถานะคำขอ"
+  ],
   "本次体验结果": [
     "本次体验结果",
     "Results of this request",
@@ -29590,6 +29761,15 @@
     "इस बार भुगतान की गई वास्तविक निपटान मुद्रा",
     "mata wang penyelesaian sebenar yang dibayar kali ini",
     "ยอดที่ชำระจริงครั้งนี้ในสกุลเงินที่ใช้ชำระบัญชี"
+  ],
+  "本次实际用量待核实。": [
+    "本次实际用量待核实。",
+    "Actual usage is awaiting verification.",
+    "実際の使用量は確認待ちです。",
+    "Фактическое использование ожидает подтверждения.",
+    "वास्तविक उपयोग के सत्यापन की प्रतीक्षा है।",
+    "Penggunaan sebenar masih menunggu pengesahan.",
+    "ปริมาณการใช้งานจริงอยู่ระหว่างการตรวจสอบ"
   ],
   "本次实际结清 结算币种": [
     "本次实际结清 结算币种",
@@ -29843,6 +30023,15 @@
     "Berkuat kuasa kali ini",
     "มีผลครั้งนี้"
   ],
+  "本次用量超出已确认的计量范围。": [
+    "本次用量超出已确认的计量范围。",
+    "This request’s usage exceeded the verified metering range.",
+    "今回の使用量は確認済みの計量範囲を超えました。",
+    "Использование по этому запросу превысило подтверждённый диапазон измерения.",
+    "इस अनुरोध का उपयोग सत्यापित मापन सीमा से अधिक था।",
+    "Penggunaan permintaan ini melebihi julat pemeteran yang disahkan.",
+    "ปริมาณการใช้งานของคำขอนี้เกินช่วงการวัดที่ยืนยันไว้"
+  ],
   "本次由所选内部资金支付，无须进入外部通道。": [
     "本次由所选内部资金支付，无须进入外部通道。",
     "The selected internal funds cover this purchase. No external payment is needed.",
@@ -29951,6 +30140,15 @@
     "Pesanan ini",
     "คำสั่งซื้อครั้งนี้"
   ],
+  "本次请求在发送至模型前已取消。": [
+    "本次请求在发送至模型前已取消。",
+    "The request was canceled before it was sent to the model.",
+    "モデルに送信する前にリクエストがキャンセルされました。",
+    "Запрос отменён до отправки модели.",
+    "यह अनुरोध मॉडल को भेजे जाने से पहले रद्द कर दिया गया।",
+    "Permintaan dibatalkan sebelum dihantar kepada model.",
+    "คำขอนี้ถูกยกเลิกก่อนส่งไปยังโมเดล"
+  ],
   "本次请求如何计费": [
     "本次请求如何计费",
     "How this request was charged",
@@ -29959,6 +30157,24 @@
     "इस अनुरोध का शुल्क कैसे लगा",
     "Cara permintaan ini dicaj",
     "คำขอนี้คิดค่าบริการอย่างไร"
+  ],
+  "本次请求已取消。": [
+    "本次请求已取消。",
+    "This request was canceled.",
+    "このリクエストはキャンセルされました。",
+    "Запрос отменён.",
+    "यह अनुरोध रद्द कर दिया गया।",
+    "Permintaan ini telah dibatalkan.",
+    "ยกเลิกคำขอนี้แล้ว"
+  ],
+  "本次请求未发送至模型。": [
+    "本次请求未发送至模型。",
+    "The request never reached the model.",
+    "リクエストはモデルに送信されませんでした。",
+    "Запрос не был отправлен модели.",
+    "अनुरोध मॉडल को नहीं भेजा गया।",
+    "Permintaan tidak dihantar kepada model.",
+    "ระบบไม่ได้ส่งคำขอนี้ไปยังโมเดล"
   ],
   "本次输入": [
     "本次输入",
@@ -31292,6 +31508,15 @@
     "Sahkan dana, liputan dan kelayakan pesanan asal sebelum mencuba semula. Syarat pembayaran tidak boleh dipintas.",
     "ตรวจสอบเงิน ความครอบคลุม และคุณสมบัติของคำสั่งซื้อเดิมก่อนลองอีกครั้ง ห้ามข้ามเงื่อนไขการชำระเงิน"
   ],
+  "核实原请求": [
+    "核实原请求",
+    "Check the original request",
+    "元のリクエストを確認",
+    "Проверить исходный запрос",
+    "मूल अनुरोध जाँचें",
+    "Semak permintaan asal",
+    "ตรวจสอบคำขอเดิม"
+  ],
   "核实原路退款结果": [
     "核实原路退款结果",
     "Check original refund status",
@@ -31354,15 +31579,6 @@
     "अलग बोनस सत्यापित करके दें",
     "Sahkan dan berikan bonus berasingan",
     "ตรวจสอบและให้ของแถมแยกต่างหาก"
-  ],
-  "核实或重试原请求": [
-    "核实或重试原请求",
-    "Verify or retry the original request",
-    "元のリクエストを確認・再試行",
-    "Проверить или повторить исходный запрос",
-    "मूल अनुरोध सत्यापित करें या फिर प्रयास करें",
-    "Sahkan atau cuba semula permintaan asal",
-    "ตรวจสอบหรือลองคำขอเดิมอีกครั้ง"
   ],
   "核实手续费与结算": [
     "核实手续费与结算",
@@ -32039,6 +32255,15 @@
     "Respons model",
     "คำตอบจากโมเดล"
   ],
+  "模型当前不支持所选能力。": [
+    "模型当前不支持所选能力。",
+    "The model currently does not support the selected capability.",
+    "現在、このモデルは選択した機能に対応していません。",
+    "Модель пока не поддерживает выбранную возможность.",
+    "मॉडल फ़िलहाल चुनी हुई क्षमता का समर्थन नहीं करता।",
+    "Model belum menyokong keupayaan yang dipilih.",
+    "โมเดลยังไม่รองรับความสามารถที่เลือก"
+  ],
   "模型授权": [
     "模型授权",
     "Model authorization",
@@ -32056,6 +32281,51 @@
     "स्ट्रीमिंग समर्थित",
     "Penstriman disokong",
     "รองรับการสตรีม"
+  ],
+  "模型暂时不可用，请稍后重试。": [
+    "模型暂时不可用，请稍后重试。",
+    "The model is temporarily unavailable. Try again later.",
+    "モデルは一時的に利用できません。後でもう一度お試しください。",
+    "Модель временно недоступна. Повторите попытку позже.",
+    "मॉडल अस्थायी रूप से उपलब्ध नहीं है। बाद में फिर कोशिश करें।",
+    "Model tidak tersedia buat sementara waktu. Cuba lagi nanti.",
+    "โมเดลไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งในภายหลัง"
+  ],
+  "模型服务响应超时。": [
+    "模型服务响应超时。",
+    "The model service timed out.",
+    "モデルサービスの応答がタイムアウトしました。",
+    "Истекло время ожидания ответа сервиса модели.",
+    "मॉडल सेवा के जवाब का समय समाप्त हो गया।",
+    "Masa menunggu respons perkhidmatan model telah tamat.",
+    "หมดเวลารอการตอบกลับจากบริการโมเดล"
+  ],
+  "模型服务当前请求过多，请稍后重试。": [
+    "模型服务当前请求过多，请稍后重试。",
+    "The model service is receiving too many requests. Try again later.",
+    "モデルサービスへのリクエストが集中しています。後でもう一度お試しください。",
+    "Сервис модели получает слишком много запросов. Повторите попытку позже.",
+    "मॉडल सेवा को अभी बहुत अधिक अनुरोध मिल रहे हैं। बाद में फिर कोशिश करें।",
+    "Perkhidmatan model menerima terlalu banyak permintaan. Cuba lagi nanti.",
+    "บริการโมเดลได้รับคำขอมากเกินไป โปรดลองอีกครั้งในภายหลัง"
+  ],
+  "模型服务未返回可确认的结果。": [
+    "模型服务未返回可确认的结果。",
+    "The model service did not return a verifiable result.",
+    "モデルサービスから確認可能な結果が返りませんでした。",
+    "Сервис модели не вернул результат, который можно подтвердить.",
+    "मॉडल सेवा से ऐसा परिणाम नहीं मिला जिसकी पुष्टि हो सके।",
+    "Perkhidmatan model tidak mengembalikan hasil yang boleh disahkan.",
+    "บริการโมเดลไม่ได้ส่งผลลัพธ์ที่ตรวจสอบได้กลับมา"
+  ],
+  "模型未能处理本次输入，请检查输入内容。": [
+    "模型未能处理本次输入，请检查输入内容。",
+    "The model could not process the input. Check what you entered.",
+    "モデルは入力を処理できませんでした。入力内容を確認してください。",
+    "Модель не смогла обработать входные данные. Проверьте содержимое запроса.",
+    "मॉडल इनपुट को संसाधित नहीं कर सका। दर्ज किया गया इनपुट जाँचें।",
+    "Model tidak dapat memproses input. Semak kandungan yang dimasukkan.",
+    "โมเดลประมวลผลข้อมูลที่ส่งไม่ได้ โปรดตรวจสอบข้อมูลที่ป้อน"
   ],
   "模型的零售或供货价格尚未齐全。": [
     "模型的零售或供货价格尚未齐全。",
@@ -32101,6 +32371,15 @@
     "मॉडल बिलिंग टेम्पलेट",
     "Templat pengebilan model",
     "เทมเพลตการเรียกเก็บเงินของโมเดล"
+  ],
+  "模型请求结果仍待核实。": [
+    "模型请求结果仍待核实。",
+    "The model request outcome is still unconfirmed.",
+    "モデルリクエストの結果は確認待ちです。",
+    "Результат запроса к модели ещё не подтверждён.",
+    "मॉडल अनुरोध का परिणाम अभी अपुष्ट है।",
+    "Hasil permintaan model masih belum disahkan.",
+    "ผลของคำขอไปยังโมเดลยังอยู่ระหว่างการตรวจสอบ"
   ],
   "模型调用": [
     "模型调用",
@@ -32417,6 +32696,15 @@
     "Mengesahkan transaksi asal…",
     "กำลังตรวจสอบธุรกรรมเดิม…"
   ],
+  "正在核实原请求…": [
+    "正在核实原请求…",
+    "Checking the original request…",
+    "元のリクエストを確認中…",
+    "Проверяем исходный запрос…",
+    "मूल अनुरोध की जाँच हो रही है…",
+    "Sedang menyemak permintaan asal…",
+    "กำลังตรวจสอบคำขอเดิม…"
+  ],
   "正在核实报价…": [
     "正在核实报价…",
     "Verifying quote…",
@@ -32605,6 +32893,15 @@
     "यह Key कार्रवाई पूरी हुई। पूरा गुप्त मान केवल एक बार दिखाया जाता है; नई Key पाने के लिए सूची से रीसेट करें।",
     "Tindakan Key ini selesai. Rahsia penuh dipaparkan sekali sahaja; tetapkan semula daripada senarai untuk mendapatkan Key baharu.",
     "การดำเนินการ Key นี้เสร็จแล้ว ข้อมูลลับทั้งหมดแสดงเพียงครั้งเดียว โปรดรีเซ็ตจากรายการเพื่อรับคีย์ใหม่"
+  ],
+  "此 Key 的预算上限为 0 ATG，只能发送无需预占额度的请求。": [
+    "此 Key 的预算上限为 0 ATG，只能发送无需预占额度的请求。",
+    "This key has a budget limit of 0 ATG. It can send requests that require no credit hold.",
+    "このキーの予算上限は 0 ATG です。クレジットの一時確保が不要なリクエストを送信できます。",
+    "Лимит бюджета этого ключа составляет 0 ATG. Можно отправлять запросы, которые не требуют резервирования средств.",
+    "इस कुंजी की बजट सीमा 0 ATG है। इससे ऐसे अनुरोध भेज सकते हैं जिनके लिए क्रेडिट आरक्षित करने की ज़रूरत नहीं है।",
+    "Had bajet kunci ini ialah 0 ATG. Kunci ini boleh menghantar permintaan yang tidak memerlukan pegangan kredit.",
+    "คีย์นี้มีวงเงิน 0 ATG ส่งได้เฉพาะคำขอที่ไม่ต้องกันเครดิตไว้ล่วงหน้า"
   ],
   "此上游最大同时在途（0不限）": [
     "此上游最大同时在途（0不限）",
@@ -33290,6 +33587,15 @@
     "Tiada model sepadan",
     "ไม่มีโมเดลที่ตรงกัน"
   ],
+  "没有可用的 API Key。请创建或启用一个 Key 后再体验。": [
+    "没有可用的 API Key。请创建或启用一个 Key 后再体验。",
+    "Create or enable an API key to use the playground.",
+    "モデルを体験するには、API キーを作成するか有効にしてください。",
+    "Создайте или включите ключ API, чтобы попробовать модель.",
+    "मॉडल आज़माने के लिए API कुंजी बनाएँ या चालू करें।",
+    "Cipta atau aktifkan kunci API untuk mencuba model.",
+    "สร้างหรือเปิดใช้คีย์ API เพื่อทดลองโมเดล"
+  ],
   "没有导出权限": [
     "没有导出权限",
     "No export permission",
@@ -33325,6 +33631,15 @@
     "कोई मेल खाता अनुरोध नहीं",
     "Tiada permintaan sepadan",
     "ไม่มีคำขอที่ตรงกัน"
+  ],
+  "没有有效的 Key 允许访问此模型。请调整模型范围或选择其他模型。": [
+    "没有有效的 Key 允许访问此模型。请调整模型范围或选择其他模型。",
+    "No active key allows this model. Update a key’s model permissions or choose another model.",
+    "このモデルを利用できる有効なキーがありません。キーのモデル権限を変更するか、別のモデルを選択してください。",
+    "Ни один активный ключ не имеет доступа к этой модели. Измените список разрешённых моделей для ключа или выберите другую модель.",
+    "किसी सक्रिय कुंजी को इस मॉडल की अनुमति नहीं है। कुंजी की मॉडल अनुमतियाँ बदलें या दूसरा मॉडल चुनें।",
+    "Tiada kunci aktif yang membenarkan model ini. Ubah keizinan model pada kunci atau pilih model lain.",
+    "ไม่มีคีย์ที่ใช้งานอยู่ซึ่งเข้าถึงโมเดลนี้ได้ ปรับสิทธิ์ของคีย์หรือเลือกโมเดลอื่น"
   ],
   "没有查看权限": [
     "没有查看权限",
@@ -38528,6 +38843,15 @@
     "Hasil sementara dan keselamatan permintaan",
     "ผลลัพธ์ชั่วคราวและความปลอดภัยของคำขอ"
   ],
+  "结果暂存服务不可用，请在用量账单查看本次费用。": [
+    "结果暂存服务不可用，请在用量账单查看本次费用。",
+    "Temporary result storage is unavailable. Check your usage bill for the charge.",
+    "結果の一時保存サービスは利用できません。料金は利用明細で確認してください。",
+    "Временное хранилище результатов недоступно. Проверьте начисление в счёте за использование.",
+    "अस्थायी परिणाम संग्रह उपलब्ध नहीं है। शुल्क देखने के लिए उपयोग का बिल देखें।",
+    "Storan hasil sementara tidak tersedia. Semak bil penggunaan untuk cajnya.",
+    "บริการจัดเก็บผลลัพธ์ชั่วคราวไม่พร้อมใช้งาน โปรดตรวจสอบค่าใช้จ่ายในรายการเรียกเก็บเงิน"
+  ],
   "结果未知，保留占用": [
     "结果未知，保留占用",
     "Unknown result — keep reservation",
@@ -41633,6 +41957,15 @@
     "Semak dan pindahkan hak pelanggan pada halaman pengambilalihan saluran. Dana diurus di luar sistem.",
     "ตรวจทานและโอนสิทธิของลูกค้าในหน้ารับช่วงช่องทาง เงินจัดการนอกระบบ"
   ],
+  "请在用量账单查看本次请求的状态及费用。": [
+    "请在用量账单查看本次请求的状态及费用。",
+    "Check your usage bill for this request’s status and charge.",
+    "このリクエストの状況と料金は利用明細で確認してください。",
+    "Статус и стоимость этого запроса смотрите в счёте за использование.",
+    "इस अनुरोध की स्थिति और शुल्क उपयोग के बिल में देखें।",
+    "Semak status dan caj permintaan ini dalam bil penggunaan.",
+    "ดูสถานะและค่าใช้จ่ายของคำขอนี้ในรายการเรียกเก็บเงิน"
+  ],
   "请填写{label}": [
     "请填写{label}",
     "Enter {label}",
@@ -42452,6 +42785,15 @@
     "Pilih masa tetapan mula berkuat kuasa.",
     "เลือกเวลาที่การตั้งค่าจะเริ่มมีผล"
   ],
+  "请选择用于网页体验的 API Key。": [
+    "请选择用于网页体验的 API Key。",
+    "Select an API key for the playground.",
+    "モデル体験に使用する API キーを選択してください。",
+    "Выберите ключ API для тестирования моделей.",
+    "मॉडल आज़माने के लिए API कुंजी चुनें।",
+    "Pilih kunci API untuk mencuba model.",
+    "โปรดเลือกคีย์ API สำหรับทดลองโมเดล"
+  ],
   "请选择经营方能够办理的提现网络。": [
     "请选择经营方能够办理的提现网络。",
     "Select the withdrawal networks the operator can process.",
@@ -42793,6 +43135,15 @@
     "उपयोग विवरण",
     "Butiran penggunaan",
     "รายละเอียดการใช้งาน"
+  ],
+  "调用来源": [
+    "调用来源",
+    "Request source",
+    "呼び出し元",
+    "Источник запроса",
+    "अनुरोध का स्रोत",
+    "Sumber permintaan",
+    "แหล่งที่มาของคำขอ"
   ],
   "调用类型": [
     "调用类型",
@@ -45763,6 +46114,15 @@
     "भुगतान विधि चुनने के बाद ग्राहक को उस विधि के प्राप्तकर्ता विवरण देने होंगे। मौजूदा अनुरोध सबमिशन के समय के विवरण रखता है।",
     "Selepas kaedah pembayaran dipilih, pelanggan mesti memberikan butiran penerima kaedah tersebut. Permintaan sedia ada mengekalkan butiran semasa ia dihantar.",
     "หลังเลือกวิธีชำระเงิน ลูกค้าต้องระบุรายละเอียดผู้รับเงินที่วิธีนั้นกำหนด คำขอที่มีอยู่ยังคงข้อมูล ณ เวลาที่ส่ง"
+  ],
+  "选择 API Key": [
+    "选择 API Key",
+    "Select an API key",
+    "API キーを選択",
+    "Выберите ключ API",
+    "API कुंजी चुनें",
+    "Pilih kunci API",
+    "เลือกคีย์ API"
   ],
   "选择 API 密钥或订阅账号池连接供应商模型，随后在路由配置中绑定公开模型。": [
     "选择 API 密钥或订阅账号池连接供应商模型，随后在路由配置中绑定公开模型。",

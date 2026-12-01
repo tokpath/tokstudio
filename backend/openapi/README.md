@@ -22,4 +22,6 @@ The typed workspace also returns permitted operations and row actions for a part
 
 The model protocol accepts only configured verified capabilities and parameters. OpenAI-shaped response bodies vary by capability; streamed responses use SSE and binary media uses its actual content type. The gateway does not claim all OpenAI features or capabilities are available. Configuration and protocol-fixture success do not establish live provider or merchant acceptance.
 
+Browser playground calls supply the customer’s selected active API key ID as `key_id` and use that key’s model permissions and usage limits. After an interrupted response, `GET /v1/me/playground/request` reads the original admitted playground request using `key_id` and the original `idempotency_key`. After admission, the stable request ID also links to the usage record and any available temporary output.
+
 `--check` generates in memory, validates local references, path parameters and mutation permissions, compares exact bytes, and exits nonzero for missing or stale output without writing files. The contract tests cover target placement, nullable theme inheritance, multipart Logo upload, real CAS revisions and the operator context DTOs. Provider materials and fixture evidence are explicitly separate from live acceptance.

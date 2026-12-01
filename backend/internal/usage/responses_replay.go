@@ -86,7 +86,7 @@ func (s *Service) canReadResponseReplay(request Request) bool {
 }
 
 func isResponseTurn(request Request) bool {
-	return request.Operation == modelruntime.Responses && request.Streaming && strings.HasPrefix(request.BusinessKey, "responses-ws:")
+	return request.Source == SourceAPI && request.Operation == modelruntime.Responses && request.Streaming && strings.HasPrefix(request.BusinessKey, "responses-ws:")
 }
 
 func (s *Service) readCachedResponseTurn(ctx context.Context, requestID string) (modelruntime.Result, bool) {

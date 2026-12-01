@@ -110,7 +110,7 @@ func (s *Service) SubmitImageBatch(ctx context.Context, key Key, businessKey str
 		for position, item := range input.Items {
 			req := item.Request
 			req.Async = true
-			accepted, created, err := s.admit(ctx, tx, key, "image-batch:"+batch.ID+":"+strconv.Itoa(position), req, batch.CreatedAt)
+			accepted, created, err := s.admit(ctx, tx, key, SourceAPI, "image-batch:"+batch.ID+":"+strconv.Itoa(position), req, batch.CreatedAt)
 			if err != nil {
 				return err
 			}

@@ -86,10 +86,10 @@ func retailFulfillmentCosts(t *gorm.DB, operator string, from, to time.Time, out
  FROM usage_requests r
  JOIN cooperation_procurement_settlements p ON p.request_id=r.id::text AND p.buyer_id=r.operator_id
  LEFT JOIN LATERAL (
-   SELECT sum((source->>'amount')::numeric) AS gift_atg
-   FROM jsonb_array_elements(NULLIF(r.settlement#>'{customer,events}','null')) event
-   CROSS JOIN LATERAL jsonb_array_elements(NULLIF(event->'sources','null')) source
-   WHERE source->>'kind'<>'paid'
+   SELECT sum((credit_source.detail->>'amount')::numeric) AS gift_atg
+   FROM jsonb_array_elements(NULLIF(r.settlement#>'{customer,events}','null')) AS grant_event(detail)
+   CROSS JOIN LATERAL jsonb_array_elements(NULLIF(grant_event.detail->'sources','null')) AS credit_source(detail)
+   WHERE credit_source.detail->>'kind'<>'paid'
  ) g ON r.actual_atg>0
  WHERE r.operator_id=? AND r.status='completed' AND r.completed_at>=? AND r.completed_at<? AND p.cost_money>0
  GROUP BY r.actual_atg`, operator, from, to).Scan(&groups).Error; e != nil {

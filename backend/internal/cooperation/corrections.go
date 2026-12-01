@@ -45,7 +45,7 @@ func (s *Service) ReverseProcurementUsage(ctx context.Context, tx *gorm.DB, buye
 			return nil
 		}
 		var original ProcurementSettlement
-		if e := t.First(&original, "buyer_id=? AND request_id=?", buyer, requestID).Error; e != nil {
+		if e := procurementSettlementByRequest(t, requestID, buyer).First(&original).Error; e != nil {
 			return e
 		}
 		if original.Deducted.Sign() <= 0 {

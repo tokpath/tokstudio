@@ -103,6 +103,8 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 429, "verification_resend_not_ready", "验证码仍有效，请在到期后重发。", false
 	case errors.Is(err, errVerificationRate):
 		status, code, msg, retry = 429, "auth_rate", "请求过于频繁，请稍后重试", false
+	case errors.Is(err, errTemporaryUnavailable):
+		status, code, msg, retry = 503, "temporary_storage_unavailable", "临时服务不可用，请稍后重试。", true
 	case errors.Is(err, subscriptionauth.ErrOAuthNotConfigured):
 		status, code, msg, retry = 409, "subscription_oauth_not_configured", "此供应商的订阅连接尚未配置。", false
 	case errors.Is(err, subscriptionauth.ErrCredential):

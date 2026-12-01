@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { request } from "@/lib/api-client";
-import { ResourcePageSchema, type Session } from "@/lib/contracts";
+import { collection, KeySchema, ModelSchema, ResourcePageSchema, type Session } from "@/lib/contracts";
 import { canReadResource } from "@/lib/navigation";
 import type { ResourceListState } from "./operator-list-state";
 
@@ -18,6 +18,10 @@ export function resourcePageQuery(operatorID: string | undefined, resource: stri
   const resourceName = resource.split("/")[0];
   const parameters = new URLSearchParams();
   if (resourceName === "ledger" && filters.include_auxiliary === "true") parameters.set("include_auxiliary", "true");
+  if (resourceName === "requests" && !filters.q && !record) {
+    if (filters.from) parameters.set("from", filters.from);
+    if (filters.to) parameters.set("to", filters.to);
+  }
   if (filters.cursor) parameters.set("cursor", filters.cursor);
   if (filters.q) parameters.set("q", filters.q);
   if (filters.view) parameters.set("view", filters.view);
@@ -38,4 +42,12 @@ export function prefetchOperatorResource(cache: QueryClient, session: StaffSessi
   if (!viewer.length) return;
   const filters = { q: "", status: "", cursor: "", view };
   void cache.prefetchQuery(resourcePageQuery(workspace.operator.id, resource, filters, viewer));
+}
+
+export function customerKeyList(session?: Session) {
+  return queryOptions({ queryKey: ["keys", resourceViewerKey(session)], queryFn: ({ signal }) => request("/api/v1/me/keys", collection(KeySchema), { signal }) });
+}
+
+export function publicModelList() {
+  return queryOptions({ queryKey: ["public-models"], queryFn: ({ signal }) => request("/api/v1/public/models", collection(ModelSchema), { signal }) });
 }

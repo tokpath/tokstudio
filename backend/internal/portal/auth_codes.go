@@ -40,7 +40,7 @@ func (a *Application) register(c *gin.Context) {
 		if remaining := time.Until(latest.ExpiresAt); remaining > 0 && latest.CompletedAt == nil {
 			return nil, &verificationResendTooSoon{remaining: remaining}
 		}
-		if err = a.allowVerificationSend(c, tx, "registration", email); err != nil {
+		if err = a.allowVerificationSend(c, "registration", email); err != nil {
 			return nil, err
 		}
 		ch, err := a.Organization.BeginRegistration(ctx, tx, organization.RegistrationIntentRequest{
@@ -49,20 +49,16 @@ func (a *Application) register(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
-		v := emailVerification{ID: ch.Intent.ID, BrandID: brandID, Kind: "registration", Email: email, DisplayName: in.DisplayName, Generation: 1, ExpiresAt: ch.Intent.ExpiresAt, CreatedAt: time.Now().UTC()}
+		v := emailVerification{ID: ch.Intent.ID, BrandID: brandID, Kind: "registration", Email: email, DisplayName: in.DisplayName, IntentID: &ch.Intent.ID, CreatedAt: time.Now().UTC()}
+		if err = a.startVerificationGeneration(ctx, &v, ch.Intent.ExpiresAt); err != nil {
+			return nil, err
+		}
 		if err = tx.Create(&v).Error; err != nil {
 			return nil, err
 		}
 		var previousID string
-		if latest.ID != "" && latest.CompletedAt == nil {
-			previous, err := registrationCode(tx, latest)
-			if err != nil {
-				return nil, err
-			}
-			previousID = previous.IntentID
-			if err = retireVerificationCodes(tx, latest); err != nil {
-				return nil, err
-			}
+		if latest.IntentID != nil && latest.CompletedAt == nil {
+			previousID = *latest.IntentID
 		}
 		return a.sendRegistrationCode(c, tx, v, ch, previousID)
 	})
@@ -82,26 +78,24 @@ func (a *Application) resendRegistration(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
-		previous, err := registrationCode(tx, v)
+		if v.IntentID == nil {
+			return nil, errInvalidVerificationCode
+		}
+		previousID := *v.IntentID
+		ch, err := a.Organization.RenewRegistration(ctx, tx, previousID, verificationCodeLifetime)
 		if err != nil {
 			return nil, err
 		}
-		ch, err := a.Organization.RenewRegistration(ctx, tx, previous.IntentID, verificationCodeLifetime)
-		if err != nil {
+		v.IntentID = &ch.Intent.ID
+		if err = a.startVerificationGeneration(ctx, &v, ch.Intent.ExpiresAt); err != nil {
 			return nil, err
 		}
-		if err = rotateEmailVerification(tx, &v, ch.Intent.ExpiresAt); err != nil {
+		if err = tx.Model(&v).Select("generation_id", "intent_id", "expires_at", "purge_after").Updates(&v).Error; err != nil {
 			return nil, err
 		}
-		return a.sendRegistrationCode(c, tx, v, ch, previous.IntentID)
+		return a.sendRegistrationCode(c, tx, v, ch, previousID)
 	})
 	verificationCodeSent(c, raw, err)
-}
-
-func registrationCode(tx *gorm.DB, v emailVerification) (emailVerificationCode, error) {
-	var code emailVerificationCode
-	err := tx.Take(&code, "verification_id=? AND generation=? AND kind='registration'", v.ID, v.Generation).Error
-	return code, err
 }
 
 func (a *Application) sendRegistrationCode(c *gin.Context, tx *gorm.DB, v emailVerification, ch organization.VerificationChallenge, previousID string) (gin.H, error) {
@@ -126,9 +120,9 @@ func (a *Application) sendRegistrationCode(c *gin.Context, tx *gorm.DB, v emailV
 	return gin.H{"registration_id": v.ID, "verification_required": true, "expires_at": v.ExpiresAt, "operator": a.operatorDTO(ctx, op)}, nil
 }
 
-func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, id, raw string) (any, error) {
-	v, code, err := a.matchVerificationCode(tx, brand(c).ID, "registration", id, raw)
-	if err != nil || code.ID == "" {
+func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, id, raw string, input any, verification *emailVerification, consumed *emailVerificationCode) (any, error) {
+	v, code, err := a.matchVerificationCode(c, tx, "registration", id, raw, input)
+	if err != nil {
 		return nil, err
 	}
 	ctx := c.Request.Context()
@@ -144,12 +138,10 @@ func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, id, 
 		return nil, verificationCodeError(err)
 	}
 	now := time.Now().UTC()
-	if err = consumeVerificationCode(tx, code, now); err != nil {
-		return nil, err
-	}
 	if err = tx.Model(&v).Update("completed_at", now).Error; err != nil {
 		return nil, err
 	}
+	*verification, *consumed = v, code
 	return commandResult(result.Customer.ID, "verified"), nil
 }
 
@@ -175,15 +167,18 @@ func (a *Application) passwordReset(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
+		if err = a.allowVerificationSend(c, "password_reset", email); err != nil {
+			return nil, err
+		}
 		// An existing request also has an opaque record when no account exists.
 		if latest.ExpiresAt.After(time.Now()) {
 			return passwordResetCodeResult(latest), nil
 		}
-		if err = a.allowVerificationSend(c, tx, "password_reset", email); err != nil {
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		v := emailVerification{ID: uuid.NewString(), BrandID: brandID, Kind: "password_reset", Email: email, CreatedAt: now}
+		if err = a.startVerificationGeneration(c.Request.Context(), &v, now.Add(verificationCodeLifetime)); err != nil {
 			return nil, err
 		}
-		now := time.Now().UTC().Truncate(time.Microsecond)
-		v := emailVerification{ID: uuid.NewString(), BrandID: brandID, Kind: "password_reset", Email: email, Generation: 1, ExpiresAt: now.Add(verificationCodeLifetime), CreatedAt: now}
 		if err = tx.Create(&v).Error; err != nil {
 			return nil, err
 		}
@@ -205,7 +200,10 @@ func (a *Application) resendPasswordReset(c *gin.Context) {
 			return nil, err
 		}
 		expiresAt := time.Now().UTC().Truncate(time.Microsecond).Add(verificationCodeLifetime)
-		if err = rotateEmailVerification(tx, &v, expiresAt); err != nil {
+		if err = a.startVerificationGeneration(c.Request.Context(), &v, expiresAt); err != nil {
+			return nil, err
+		}
+		if err = tx.Model(&v).Select("generation_id", "expires_at", "purge_after").Updates(&v).Error; err != nil {
 			return nil, err
 		}
 		return passwordResetCodeResult(v), a.sendPasswordResetCodes(c, tx, v)
@@ -241,9 +239,9 @@ func (a *Application) sendPasswordResetCodes(c *gin.Context, tx *gorm.DB, v emai
 	return a.issueVerificationCode(c, tx, v, code, ch.VerificationToken, "重置客户登录密码")
 }
 
-func (a *Application) completePasswordResetCode(c *gin.Context, tx *gorm.DB, id, raw, password string) (any, error) {
-	v, code, err := a.matchVerificationCode(tx, brand(c).ID, "password_reset", id, raw)
-	if err != nil || code.ID == "" {
+func (a *Application) completePasswordResetCode(c *gin.Context, tx *gorm.DB, id, raw, password string, input any, verification *emailVerification, consumed *emailVerificationCode) (any, error) {
+	v, code, err := a.matchVerificationCode(c, tx, "password_reset", id, raw, input)
+	if err != nil {
 		return nil, err
 	}
 	status := "password_changed"
@@ -268,9 +266,7 @@ func (a *Application) completePasswordResetCode(c *gin.Context, tx *gorm.DB, id,
 			return nil, verificationCodeError(err)
 		}
 	}
-	if err = consumeVerificationCode(tx, code, time.Now().UTC()); err != nil {
-		return nil, err
-	}
+	*verification, *consumed = v, code
 	return commandResult(v.ID, status), nil
 }
 

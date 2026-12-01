@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -10,6 +11,50 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/payments"
 )
+
+func TestPostgresKVoucherIntentWakesListenerAfterCommit(t *testing.T) {
+	f := setupPortal(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	wake := make(chan struct{}, 1)
+	done := make(chan error, 1)
+	go func() { done <- f.a.listenKVoucherChecks(ctx, wake) }()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	select {
+	case <-wake:
+	case <-time.After(5 * time.Second):
+		t.Fatal("listener did not subscribe")
+	}
+	if wait, err := f.a.nextKVoucherCheck(ctx); err != nil || wait != kvoucherFallbackInterval {
+		t.Fatal("empty queue did not use sparse fallback", wait, err)
+	}
+	op, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
+	merchant, err := f.a.Payments.SaveMerchant(ctx, owner, payments.Merchant{ID: uuid.NewString(), OperatorID: op, Driver: "kvoucher", Enabled: true, Credentials: map[string]string{"kvoucher_api_key": "key", "kvoucher_api_secret": "secret", "currency": "USD"}}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx := f.a.DB.Begin()
+	defer tx.Rollback()
+	if err = tx.Exec(`INSERT INTO payments_intents(merchant_id,order_id,operator_id,fingerprint,state,order_ciphertext,provider_id,created_at,updated_at)
+ VALUES(?,?,?,'fixture','created','sealed','42',now(),now())`, merchant.ID, uuid.NewString(), op).Error; err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-wake:
+		t.Fatal("lookup was woken before the intent committed")
+	case <-time.After(50 * time.Millisecond):
+	}
+	if err = tx.Commit().Error; err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-wake:
+	case <-time.After(5 * time.Second):
+		t.Fatal("committed intent did not wake the worker")
+	}
+}
 
 func TestKVoucherWaitingErrorsDoNotStopTheBatch(t *testing.T) {
 	if !paymentStillWaiting(payments.ErrNotFinal) || !paymentStillWaiting(payments.ErrUnpaid) || !paymentStillWaiting(payments.ErrProvider) || !paymentStillWaiting(payments.ErrAwaitingSettlement) || paymentStillWaiting(errors.New("database down")) {
@@ -67,6 +112,16 @@ func TestPostgresOpenKVoucherChecksSkipFreshClosedAndManualOrders(t *testing.T) 
 	}
 	if len(rows) != 2 {
 		t.Fatalf("%+v", rows)
+	}
+	if claimed, err := f.a.openKVoucherChecks(t.Context(), 10); err != nil || len(claimed) != 0 {
+		t.Fatalf("a second worker took an in-flight lookup: %+v %v", claimed, err)
+	}
+	if err := f.a.DB.Exec(`UPDATE payments_intents SET kvoucher_next_check_at=clock_timestamp()-interval '1 second'
+ WHERE merchant_id=? AND order_id=?`, kvoucher.ID, ready).Error; err != nil {
+		t.Fatal(err)
+	}
+	if resumed, err := f.a.openKVoucherChecks(t.Context(), 10); err != nil || len(resumed) != 1 || resumed[0].OrderID != ready {
+		t.Fatalf("a replacement worker could not reclaim the original intent: %+v %v", resumed, err)
 	}
 	seen := map[string]bool{}
 	for i := 0; i < 11; i++ {

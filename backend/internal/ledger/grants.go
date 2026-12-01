@@ -257,7 +257,7 @@ func (s *Service) ReserveCredits(ctx context.Context, tx *gorm.DB, in CreditRese
 		e := t.Where("operator_id=? AND business_key=?", in.OperatorID, in.BusinessKey).First(&old).Error
 		if e == nil {
 			var parts []HoldAllocation
-			if e = t.Where("hold_id=?", old.ID).Find(&parts).Error; e != nil {
+			if e = t.Where("hold_id=? AND hold_created_at=?", old.ID, old.CreatedAt).Find(&parts).Error; e != nil {
 				return e
 			}
 			sum := Zero()
@@ -377,7 +377,7 @@ func (s *Service) settleCredits(ctx context.Context, tx *gorm.DB, operator, cust
 			if hold.Status != "active" {
 				return ErrHoldState
 			}
-			if e = t.Where("hold_id=?", holdID).Find(&held).Error; e != nil {
+			if e = t.Where("hold_id=? AND hold_created_at=?", holdID, hold.CreatedAt).Find(&held).Error; e != nil {
 				return e
 			}
 		}

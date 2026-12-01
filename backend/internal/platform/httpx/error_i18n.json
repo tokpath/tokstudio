@@ -1,5 +1,13 @@
 {
   "codes": {
+    "temporary_storage_unavailable": [
+      "The service is temporarily unavailable. Try again shortly.",
+      "サービスを一時的に利用できません。少し時間をおいて再試行してください。",
+      "Сервис временно недоступен. Повторите попытку чуть позже.",
+      "सेवा अस्थायी रूप से उपलब्ध नहीं है। थोड़ी देर बाद फिर कोशिश करें।",
+      "Perkhidmatan tidak tersedia buat sementara waktu. Cuba lagi sebentar nanti.",
+      "บริการไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งในภายหลัง"
+    ],
     "asset_dimension": [
       "The image dimensions do not meet the upload requirements.",
       "画像サイズがアップロード要件を満たしていません。",

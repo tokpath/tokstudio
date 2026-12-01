@@ -17,6 +17,10 @@ func scopeFreezeSpace(q *gorm.DB, operator string) *gorm.DB {
  (f.scope_kind='brand' AND EXISTS(SELECT 1 FROM organization_brands b WHERE b.id=f.scope_id AND b.owner_operator_id=?)))`, operator, operator, operator)
 }
 
+func (s *Service) ScopeFreezeReviewCandidates(ctx context.Context, tx *gorm.DB, operator string) *gorm.DB {
+	return scopeFreezeSpace(s.dbFor(ctx, tx).Table("organization_scope_freezes f"), operator).Where("f.enabled")
+}
+
 // ScopeFreezesDueForReview is a trusted worker query, not a directory endpoint.
 // Lock the actual decisions until notifications commit, so a concurrent release
 // or reschedule cannot be followed by a notice based on a stale decision.
@@ -25,8 +29,7 @@ func (s *Service) ScopeFreezesDueForReview(ctx context.Context, tx *gorm.DB, ope
 		return nil, ErrInvalidInput
 	}
 	rows := []ScopeFreeze{}
-	e := scopeFreezeSpace(tx.WithContext(ctx).Table("organization_scope_freezes f").Select("f.*"), operator).
-		Where("f.enabled AND f.review_due_at<=?", at).
+	e := s.ScopeFreezeReviewCandidates(ctx, tx, operator).Select("f.*").Where("f.review_due_at<=?", at).
 		Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: "f"}}).
 		Order("f.scope_kind,f.scope_id,f.action").Find(&rows).Error
 	return rows, e

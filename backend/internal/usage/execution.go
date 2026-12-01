@@ -39,6 +39,7 @@ type AttemptRecord struct {
 	OutputDelivered                       bool
 	StartedAt                             time.Time
 	CompletedAt                           *time.Time
+	RequestAcceptedAt                     *time.Time `json:"-"`
 }
 
 func (AttemptRecord) TableName() string { return "usage_attempts" }
@@ -81,7 +82,7 @@ func (s *Service) ReplayResponseTurn(ctx context.Context, key Key, businessKey s
 	var result Execution
 	err := s.DB.WithContext(ctx).Table("usage_requests r").Select("r.*").
 		Joins("JOIN usage_keys k ON k.id=r.key_id AND k.status='active' AND k.token_hash=?", key.TokenHash).
-		Where("r.key_id=? AND r.source=? AND r.customer_id=? AND r.brand_id=? AND r.business_key=?", key.ID, SourceAPI, key.CustomerID, key.BrandID, businessKey).
+		Where("(r.id,r.accepted_at)=(SELECT id,accepted_at FROM usage_request_identities WHERE key_id=? AND source=? AND business_key=?) AND r.customer_id=? AND r.brand_id=?", key.ID, SourceAPI, businessKey, key.CustomerID, key.BrandID).
 		Take(&result.Request).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return result, false, nil
@@ -119,7 +120,7 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 	}
 	// Persist dispatch intent before external work. A process loss after this
 	// point never causes an automatic second generation of the same request.
-	claim := s.DB.WithContext(ctx).Model(&Request{}).Where("id=? AND status='accepted' AND cancel_requested=false", req.ID).
+	claim := s.DB.WithContext(ctx).Model(&Request{}).Where("id=? AND accepted_at=? AND status='accepted' AND cancel_requested=false", req.ID, req.AcceptedAt).
 		Updates(map[string]any{"status": "executing", "async_input": ""})
 	if claim.Error != nil {
 		return out, claim.Error
@@ -143,7 +144,7 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 	// active request. The monitor reads only status, never model content.
 	monitorDone := make(chan struct{})
 	defer close(monitorDone)
-	go func(requestID string) {
+	go func(requestID string, acceptedAt time.Time) {
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		for {
@@ -157,13 +158,13 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 					CancelRequested bool
 					Status          string
 				}
-				if s.DB.WithContext(executionCtx).Model(&Request{}).Select("cancel_requested,status").Where("id=?", requestID).Take(&state).Error == nil && (state.CancelRequested || terminal(state.Status)) {
+				if s.DB.WithContext(executionCtx).Model(&Request{}).Select("cancel_requested,status").Where("id=? AND accepted_at=?", requestID, acceptedAt).Take(&state).Error == nil && (state.CancelRequested || terminal(state.Status)) {
 					cancel()
 					return
 				}
 			}
 		}
-	}(req.ID)
+	}(req.ID, req.AcceptedAt)
 	var acceptedQuote catalog.ModelQuote
 	if e = json.Unmarshal(req.PriceSnapshot, &acceptedQuote); e != nil {
 		return out, e
@@ -192,7 +193,7 @@ routes:
 				SubscriptionKind: upstream.SubscriptionKind, SubscriptionOutputLimit: upstream.SubscriptionOutputLimit,
 			}
 			row := AttemptRecord{SupplierModelID: upstream.SupplierModelID, ID: attempt.ID, RequestID: req.ID, UpstreamID: upstream.ID,
-				ProviderID: upstream.ProviderID, State: "dispatching", CostStatus: "pending", StartedAt: s.wallNow()}
+				ProviderID: upstream.ProviderID, State: "dispatching", CostStatus: "pending", StartedAt: s.wallNow(), RequestAcceptedAt: &req.AcceptedAt}
 			if attempt.SubscriptionKind != "" {
 				row.CostStatus = "subscription"
 				row.CostObservation = json.RawMessage(`{"source":"subscription"}`)
@@ -300,7 +301,7 @@ routes:
 		if reason == "" {
 			reason = "upstream_outcome_pending"
 		}
-		e = s.DB.WithContext(finishCtx).Model(&Request{}).Where("id=? AND status='executing'", req.ID).Updates(map[string]any{"status": state, "reason": reason}).Error
+		e = s.DB.WithContext(finishCtx).Model(&Request{}).Where("id=? AND accepted_at=? AND status='executing'", req.ID, req.AcceptedAt).Updates(map[string]any{"status": state, "reason": reason}).Error
 		if e == nil {
 			out.Request, e = s.GetRequest(finishCtx, req.CustomerID, req.ID)
 		}
@@ -347,7 +348,7 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, attempt model
 				stamp, cancel := context.WithTimeout(context.WithoutCancel(c), 5*time.Second)
 				defer cancel()
 				// A later attempt record can stamp delivery if this write fails.
-				_ = s.DB.WithContext(stamp).Model(&Request{}).Where("id=? AND delivered_at IS NULL", req.ID).Update("delivered_at", s.wallNow()).Error
+				_ = s.DB.WithContext(stamp).Model(&Request{}).Where("id=? AND accepted_at=? AND delivered_at IS NULL", req.ID, req.AcceptedAt).Update("delivered_at", s.wallNow()).Error
 			}
 		}
 		return nil
@@ -387,11 +388,11 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, attempt model
 func (s *Service) RecordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result) error {
 	return s.within(ctx, nil, func(t *gorm.DB) error {
 		var request Request
-		if e := t.First(&request, "id=?", requestID).Error; e != nil {
+		if e := t.First(&request, requestByID, requestID).Error; e != nil {
 			return e
 		}
 		var row AttemptRecord
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, "id=? AND request_id=?", attemptID, requestID).Error; e != nil {
+		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, "id=? AND request_id=? AND request_accepted_at=?", attemptID, requestID, request.AcceptedAt).Error; e != nil {
 			return e
 		}
 		if row.State == "completed" && !result.Usage.Reliable {
@@ -454,11 +455,11 @@ func (s *Service) RecordAttempt(ctx context.Context, requestID, attemptID string
 				}
 			}
 		}
-		if e := t.Model(&AttemptRecord{}).Where("id=?", row.ID).Updates(updates).Error; e != nil {
+		if e := t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Updates(updates).Error; e != nil {
 			return e
 		}
 		if result.OutputDelivered && request.DeliveredAt == nil {
-			if e := t.Model(&Request{}).Where("id=? AND delivered_at IS NULL", requestID).Update("delivered_at", now).Error; e != nil {
+			if e := t.Model(&Request{}).Where("id=? AND accepted_at=? AND delivered_at IS NULL", requestID, request.AcceptedAt).Update("delivered_at", now).Error; e != nil {
 				return e
 			}
 		}
@@ -593,7 +594,7 @@ func (s *Service) readObjectResult(ctx context.Context, id string) (modelruntime
 }
 func (s *Service) GetRequest(ctx context.Context, customer, id string) (Request, error) {
 	var row Request
-	e := s.DB.WithContext(ctx).Omit("async_input").First(&row, "id=? AND customer_id=?", id, customer).Error
+	e := s.DB.WithContext(ctx).Omit("async_input").First(&row, requestByID+" AND customer_id=?", id, customer).Error
 	return row, e
 }
 func (s *Service) ListRequests(ctx context.Context, customer string, limit int, before *time.Time) ([]Request, error) {
@@ -611,14 +612,14 @@ func (s *Service) ListRequests(ctx context.Context, customer string, limit int, 
 func (s *Service) RequestCancellation(ctx context.Context, customer, id string) (Request, error) {
 	var row Request
 	e := s.within(ctx, nil, func(t *gorm.DB) error {
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, "id=? AND customer_id=?", id, customer).Error; e != nil {
+		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, requestByID+" AND customer_id=?", id, customer).Error; e != nil {
 			return e
 		}
 		if terminal(row.Status) {
 			return nil
 		}
 		row.CancelRequested = true
-		return t.Model(&Request{}).Where("id=?", id).Update("cancel_requested", true).Error
+		return t.Model(&Request{}).Where("id=? AND accepted_at=?", id, row.AcceptedAt).Update("cancel_requested", true).Error
 	})
 	return row, e
 }
@@ -626,38 +627,52 @@ func (s *Service) DeleteExpiredResults(ctx context.Context) (int64, error) {
 	return s.purgeExpiredResults(ctx, s.wallNow(), 100)
 }
 func (s *Service) purgeExpiredResults(ctx context.Context, at time.Time, limit int) (int64, error) {
-	if s.ResultStore == nil {
-		return 0, ErrNotReady
-	}
 	var count int64
+	var after resultRow
+	var cleanupErr error
 	// Delete object first; an S3 outage keeps the durable reference for retry.
 	// Each transaction handles one item so a slow object does not lock a batch.
-	for count < int64(limit) {
-		found := false
+	for range limit {
+		found, removed := false, false
 		e := s.DB.WithContext(ctx).Transaction(func(t *gorm.DB) error {
+			query := t.Where("expires_at<=?", at)
+			if after.RequestID != "" {
+				query = query.Where("(expires_at,request_id)>(?,?)", after.ExpiresAt, after.RequestID)
+			}
 			var row resultRow
-			e := t.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).Where("expires_at<=?", at).Order("expires_at,request_id").First(&row).Error
+			e := query.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).Order("expires_at,request_id").First(&row).Error
 			if errors.Is(e, gorm.ErrRecordNotFound) {
 				return nil
 			}
 			if e != nil {
 				return e
 			}
+			if s.ResultStore == nil {
+				return ErrNotReady
+			}
 			found = true
+			after = row
 			if e = s.ResultStore.Delete(ctx, row.ObjectKey); e != nil {
+				cleanupErr = errors.Join(cleanupErr, e)
+				return nil
+			}
+			if e = t.Delete(&row).Error; e != nil {
 				return e
 			}
-			return t.Delete(&row).Error
+			removed = true
+			return nil
 		})
 		if e != nil {
-			return count, e
+			return count, errors.Join(cleanupErr, e)
 		}
 		if !found {
 			break
 		}
-		count++
+		if removed {
+			count++
+		}
 	}
-	return count, nil
+	return count, cleanupErr
 }
 
 func validObservedMoney(m modelruntime.Money) bool {

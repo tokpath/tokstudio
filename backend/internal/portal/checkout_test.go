@@ -249,8 +249,23 @@ func TestPostgresExternalPackageCheckoutWithOneConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.useSinglePaymentConnection(t)
-	status, quote, _ := f.call(t, "POST", "/v1/me/orders/quotes", map[string]any{"plan_id": plan.PackageID}, uuid.NewString())
+	previewKey := uuid.NewString()
+	previewInput := map[string]any{"plan_id": plan.PackageID}
+	status, quote, _ := f.call(t, "POST", "/v1/me/orders/quotes", previewInput, previewKey)
 	mustOK(t, status, quote)
+	status, previewReplay, _ := f.call(t, "POST", "/v1/me/orders/quotes", previewInput, previewKey)
+	mustOK(t, status, previewReplay)
+	if previewReplay["id"] != quote["id"] || previewReplay["expires_at"] != quote["expires_at"] {
+		t.Fatal("quote retry did not preserve the original preview", quote, previewReplay)
+	}
+	status, _, _ = f.call(t, "POST", "/v1/me/orders/quotes", map[string]any{"plan_id": uuid.NewString()}, previewKey)
+	if status != http.StatusConflict {
+		t.Fatal("conflicting preview key was accepted", status)
+	}
+	var previews int64
+	if err = f.a.DB.Model(&commandRow{}).Where("scope LIKE 'quote:%'").Count(&previews).Error; err != nil || previews != 0 {
+		t.Fatal("a quote preview left a persistent command", previews, err)
+	}
 	funding := map[string]string{"fee_rule_id": ruleID}
 	input := map[string]any{"quote_id": quote["id"], "terms_version": quote["terms_version"], "funding": funding}
 	orderKey := uuid.NewString()
@@ -279,6 +294,18 @@ func TestPostgresExternalPackageCheckoutWithOneConnection(t *testing.T) {
 	status, order, _ := f.call(t, "POST", "/v1/me/orders", input, orderKey)
 	mustOK(t, status, order)
 	assertKVoucherPaymentSummary(t, order, false, 0)
+	if err = f.a.Redis.Del(ctx, f.a.temporaryKey("order-quote", quote["id"].(string))).Err(); err != nil {
+		t.Fatal(err)
+	}
+	status, replacement, _ := f.call(t, "POST", "/v1/me/orders/quotes", previewInput, previewKey)
+	mustOK(t, status, replacement)
+	if replacement["id"] == quote["id"] {
+		t.Fatal("expired preview ID was reused")
+	}
+	status, _, _ = f.call(t, "POST", "/v1/me/orders", input, uuid.NewString())
+	if status != http.StatusNotFound {
+		t.Fatal("expired preview allowed a new order", status)
+	}
 	status, replay, _ := f.call(t, "POST", "/v1/me/orders", input, orderKey)
 	mustOK(t, status, replay)
 	if replay["id"] != order["id"] || calls.Load() != 1 {

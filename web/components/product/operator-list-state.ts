@@ -1,4 +1,4 @@
-export type ResourceFilter = { q: string; status: string; view: string; section?: string; include_auxiliary?: string };
+export type ResourceFilter = { q: string; status: string; view: string; section?: string; include_auxiliary?: string; from?: string; to?: string };
 export type ResourceListState = ResourceFilter & { cursor: string; history: string[] };
 
 export function withControlledView(state: ResourceListState, controlledView?: string): ResourceListState {
@@ -45,17 +45,32 @@ export function readResourceListState(): ResourceListState {
   let params = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
   const returnTo = params.get("returnTo");
   if (typeof window !== "undefined" && params.has("record") && returnTo?.startsWith(window.location.pathname + "?")) params = new URLSearchParams(returnTo.slice(returnTo.indexOf("?") + 1));
-  return { ...(params.get("include_auxiliary") === "true" ? {include_auxiliary:"true"} : {}), ...(params.has("section") ? {section:params.get("section") || "orders"} : {}), q: params.get("q") || "", status: params.get("status") || "", view: params.get("view") || "", cursor: params.get("cursor") || "", history: params.getAll("previous") };
+  const cursor = params.get("cursor") || "";
+  const storedPage = typeof window === "undefined" ? undefined : window.history.state?.tokenhubAuditPage;
+  const history = storedPage && storedPage.href === window.location.href && storedPage.cursor === cursor && Array.isArray(storedPage.previous)
+    ? storedPage.previous as string[]
+    : params.getAll("previous");
+  return { ...(params.get("from") ? {from:params.get("from")!} : {}), ...(params.get("to") ? {to:params.get("to")!} : {}), ...(params.get("include_auxiliary") === "true" ? {include_auxiliary:"true"} : {}), ...(params.has("section") ? {section:params.get("section") || "orders"} : {}), q: params.get("q") || "", status: params.get("status") || "", view: params.get("view") || "", cursor, history };
 }
 
 export function updateResourceListURL(state: ResourceListState, resourceName: string) {
   if (typeof window === "undefined" || !/^\/(manage|workspace)\//.test(window.location.pathname)) return;
   const url = new URL(window.location.href);
-  for (const key of ["q", "status", "view", "section", "cursor", "include_auxiliary"] as const) {
+  for (const key of ["q", "status", "view", "section", "cursor", "include_auxiliary", "from", "to"] as const) {
+    if ((key === "from" || key === "to") && resourceName !== "requests") continue;
     if (key === "section" && parentSectionResources.has(resourceName)) continue;
     if (state[key]) url.searchParams.set(key, state[key]); else url.searchParams.delete(key);
   }
   url.searchParams.delete("previous");
+  if (resourceName === "requests" && window.location.pathname.startsWith("/manage/")) {
+    // A busy operator can page through thousands of requests. Only the current
+    // cursor belongs in the shareable URL; retain the back stack in this tab.
+    const saved = window.history.state?.tokenhubAuditPage;
+    if (url.href !== window.location.href || saved?.href !== url.href || saved.previous.length !== state.history.length) {
+      window.history.replaceState({ ...window.history.state, tokenhubAuditPage: { href: url.href, cursor: state.cursor, previous: state.history } }, "", url);
+    }
+    return;
+  }
   state.history.forEach(cursor => url.searchParams.append("previous", cursor));
   if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
 }

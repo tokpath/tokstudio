@@ -70,7 +70,7 @@ func TestRestrictionReviewWorkerProcessHelper(t *testing.T) {
 			t.Fatal(e)
 		}
 		var inbox int64
-		if e = gdb.Table("operations_deliveries d").Joins("JOIN operations_notifications n ON n.id=d.notification_id").Where("n.business_key LIKE 'restriction-review:%' AND d.state='suppressed' AND d.error_code='in_app_only'").Count(&inbox).Error; e != nil {
+		if e = gdb.Table("operations_notifications n").Joins("LEFT JOIN operations_deliveries d ON n.id=d.notification_id").Where("n.business_key LIKE 'restriction-review:%' AND d.notification_id IS NULL").Count(&inbox).Error; e != nil {
 			t.Fatal(e)
 		}
 		if job.Status == "completed" && inbox == 1 {

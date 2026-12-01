@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"github.com/tokpath/tokstudio/backend/internal/platform/pagecursor"
 	"gorm.io/gorm"
 )
 
@@ -37,6 +38,16 @@ type OperationalUsage struct {
 }
 
 func (s *Service) OperationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int) ([]OperationalUsage, error) {
+	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, false, "", nil)
+}
+
+// OperationalRequestPage is the staff audit view. Exports keep their original
+// chronological order and independently authorized reporting period.
+func (s *Service) OperationalRequestPage(ctx context.Context, operator string, from, to time.Time, limit int, id string, before *pagecursor.Position) ([]OperationalUsage, error) {
+	return s.operationalRequests(ctx, nil, operator, "", from, to, limit, true, id, before)
+}
+
+func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int, newest bool, id string, before *pagecursor.Position) ([]OperationalUsage, error) {
 	if _, e := uuid.Parse(operator); e != nil {
 		return nil, e
 	}
@@ -50,14 +61,26 @@ func (s *Service) OperationalRequests(ctx context.Context, tx *gorm.DB, operator
 	}
 	out := []OperationalUsage{}
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
+		if id != "" {
+			parsed, err := uuid.Parse(id)
+			if err != nil {
+				return nil
+			}
+			var accepted time.Time
+			row := t.Table("usage_request_identities").Select("accepted_at").Where("id=?", parsed).Limit(1).Scan(&accepted)
+			if row.Error != nil || row.RowsAffected == 0 {
+				return row.Error
+			}
+			from, to = accepted, accepted.Add(time.Microsecond)
+		}
 		fields := `r.id,r.customer_id,r.model_id,r.operation,r.source,r.status,r.reason,r.actual_atg::text,r.charged_atg::text,r.corrected_atg::text,r.corrected_charged_atg::text,(r.actual_atg-r.corrected_atg)::text AS net_actual_atg,(r.charged_atg-r.corrected_charged_atg)::text AS net_charged_atg,r.merchant_shortfall::text,r.accepted_at`
 		q := t.Table("usage_requests r").Where("r.operator_id=? AND r.accepted_at>=? AND r.accepted_at<?", operator, from, to)
 		if operator == s.Catalog.PlatformOperatorID {
 			fields += `,r.estimate_atg::text,0::text AS fulfillment_cost_money,COALESCE(a.pending,0) AS unverified_attempts,
 			 COALESCE((SELECT string_agg(DISTINCT p.name||' · '||a.name, '、')
 			 FROM usage_attempts u JOIN tokenhub_subscription_accounts a ON a.id=u.definition->>'subscription_account_id'
-			 JOIN tokenhub_provider_credentials p ON p.id=a.pool_id WHERE u.request_id=r.id AND u.cost_status='subscription'),'') AS subscription_accounts`
-			q = q.Joins(`LEFT JOIN LATERAL (SELECT count(*) FILTER(WHERE cost_status='pending')pending FROM usage_attempts WHERE request_id=r.id)a ON true`)
+			 JOIN tokenhub_provider_credentials p ON p.id=a.pool_id WHERE u.request_id=r.id AND u.request_accepted_at=r.accepted_at AND u.cost_status='subscription'),'') AS subscription_accounts`
+			q = q.Joins(`LEFT JOIN LATERAL (SELECT count(*) FILTER(WHERE cost_status='pending')pending FROM usage_attempts WHERE request_id=r.id AND request_accepted_at=r.accepted_at)a ON true`)
 		} else {
 			// A downstream merchant can export its own historical procurement
 			// cost, never the platform's provider cost or another supply edge.
@@ -68,7 +91,17 @@ func (s *Service) OperationalRequests(ctx context.Context, tx *gorm.DB, operator
 		if customer != "" {
 			q = q.Where("r.customer_id=?", customer)
 		}
-		if err := q.Order("r.accepted_at,r.id").Limit(limit).Scan(&out).Error; err != nil {
+		if id != "" {
+			q = q.Where("r.id=?", id)
+		}
+		if before != nil {
+			q = q.Where("(r.accepted_at,r.id) < (?,?)", before.At, before.ID)
+		}
+		order := "r.accepted_at,r.id"
+		if newest {
+			order = "r.accepted_at DESC,r.id DESC"
+		}
+		if err := q.Order(order).Limit(limit).Scan(&out).Error; err != nil {
 			return err
 		}
 		if operator != s.Catalog.PlatformOperatorID || len(out) == 0 {
@@ -82,9 +115,9 @@ func (s *Service) OperationalRequests(ctx context.Context, tx *gorm.DB, operator
 		}
 		var costs []struct{ RequestID, Currency, Amount, Kind string }
 		if err := t.Raw(`SELECT request_id,currency,sum(amount)::text AS amount,kind FROM (
-   SELECT request_id,reference_cost_currency AS currency,reference_cost_amount AS amount,'reference' AS kind FROM usage_attempts WHERE request_id IN ? AND reference_cost_amount IS NOT NULL
-   UNION ALL SELECT request_id,reported_cost_currency,reported_cost_amount,'reported' FROM usage_attempts WHERE request_id IN ? AND reported_cost_amount IS NOT NULL
-  ) costs GROUP BY request_id,currency,kind ORDER BY request_id,currency,kind`, ids, ids).Scan(&costs).Error; err != nil {
+   SELECT request_id,reference_cost_currency AS currency,reference_cost_amount AS amount,'reference' AS kind FROM usage_attempts WHERE request_accepted_at>=? AND request_accepted_at<? AND request_id IN ? AND reference_cost_amount IS NOT NULL
+   UNION ALL SELECT request_id,reported_cost_currency,reported_cost_amount,'reported' FROM usage_attempts WHERE request_accepted_at>=? AND request_accepted_at<? AND request_id IN ? AND reported_cost_amount IS NOT NULL
+  ) costs GROUP BY request_id,currency,kind ORDER BY request_id,currency,kind`, from, to, ids, from, to, ids).Scan(&costs).Error; err != nil {
 			return err
 		}
 		for _, c := range costs {

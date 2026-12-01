@@ -101,7 +101,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 		if k.Status != "active" || k.TokenHash != authenticated.TokenHash || k.BrandID != authenticated.BrandID {
 			return ErrKey
 		}
-		e = t.First(&out, "key_id=? AND source=? AND business_key=?", k.ID, source, businessKey).Error
+		e = t.First(&out, requestByBusinessKey, k.ID, source, businessKey).Error
 		if e == nil {
 			if out.Fingerprint != fp {
 				return ErrConflict

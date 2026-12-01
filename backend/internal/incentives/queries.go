@@ -3,7 +3,7 @@ package incentives
 import (
 	"context"
 	"encoding/json"
-	"strings"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,9 +12,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// PreviewQuote uses a savepoint to exercise the same eligibility calculations
-// as an order and then rolls back all trial counters and snapshots.
-// The returned Reference is empty: a preview is never a reward promise.
+// PreviewQuote uses the order's eligibility and pricing rules without reserving
+// places or creating a snapshot.
 func (s *Service) PreviewQuote(ctx context.Context, tx *gorm.DB, customer, operator, quoteID string, selection json.RawMessage) (out commerce.MarketingQuote, err error) {
 	err = s.within(ctx, tx, func(tx *gorm.DB) error {
 		own, err := s.org.CurrentOwnership(ctx, tx, customer)
@@ -31,24 +30,51 @@ func (s *Service) PreviewQuote(ctx context.Context, tx *gorm.DB, customer, opera
 		if quote.OperatorID != operator {
 			return ErrNotEligible
 		}
-		id := uuid.NewString()
-		point := "incentives_preview_" + strings.ReplaceAll(id, "-", "")
-		if err = tx.SavePoint(point).Error; err != nil {
-			return err
-		}
-		o := commerce.Order{ID: id, CustomerID: customer, OperatorID: operator, BrandID: own.BrandID, OwnershipVersion: own.Version, QuoteID: &quote.ID, DueMoney: quote.PriceMoney, PaidATG: quote.PaidATG, PackageGiftATG: quote.GiftATG}
-		out, err = s.Quote(ctx, tx, o, selection)
-		rollback := tx.RollbackTo(point).Error
-		if rollback != nil {
-			return rollback
-		}
-		if err != nil {
-			return err
-		}
-		out.Reference = ""
-		return nil
+		o := commerce.Order{ID: uuid.Nil.String(), CustomerID: customer, OperatorID: operator, BrandID: own.BrandID, OwnershipVersion: own.Version, QuoteID: &quote.ID, DueMoney: quote.PriceMoney, PaidATG: quote.PaidATG, PackageGiftATG: quote.GiftATG}
+		out, err = s.quote(ctx, tx, o, selection, false)
+		return err
 	})
 	return
+}
+
+// Project the due confirmations that checkout would advance. Qualification is
+// permanent once reached, so each due boundary is checked before the final time.
+func (s *Service) previewKOL(ctx context.Context, tx *gorm.DB, operator, customer string, at time.Time) error {
+	if err := s.requireKOLScope(ctx, tx, operator, customer); err != nil {
+		return err
+	}
+	state, err := s.stateAt(tx, operator, customer, at)
+	if err != nil {
+		return err
+	}
+	if state.Status != "active" {
+		return ErrNotEligible
+	}
+	var current qualificationRow
+	if err = tx.Where("operator_id=? AND customer_id=?", operator, customer).Limit(1).Find(&current).Error; err != nil {
+		return err
+	}
+	if current.AcquiredAt != nil {
+		if current.AcquiredAt.After(at) {
+			return ErrNotEligible
+		}
+		return nil
+	}
+	var due []confirmationRow
+	if err = tx.Select("confirm_at", "business_sequence").Where("operator_id=? AND customer_id=? AND status='pending' AND confirm_at<=?", operator, customer, at).Order("confirm_at,business_sequence").Find(&due).Error; err != nil {
+		return err
+	}
+	for _, event := range due {
+		_, qualified, err := s.qualifyingPolicy(tx, operator, customer, event.ConfirmAt, &BusinessInstant{At: event.ConfirmAt, Sequence: event.BusinessSequence})
+		if err != nil || qualified {
+			return err
+		}
+	}
+	_, qualified, err := s.qualifyingPolicy(tx, operator, customer, at, &BusinessInstant{At: at, Sequence: math.MaxInt64})
+	if err != nil || qualified {
+		return err
+	}
+	return ErrNotEligible
 }
 
 type ActivityOffer struct {
@@ -98,13 +124,13 @@ func (s *Service) EligibleActivities(ctx context.Context, tx *gorm.DB, operator,
 			Kind            string
 			OwnerCustomerID *string
 		}
-		instant, err := s.BusinessInstant(ctx, tx)
-		if err != nil {
+		var at time.Time
+		if err = tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
 			return err
 		}
 		q := tx.Table("incentives_campaign_versions v").Select("v.*,c.kind,c.owner_customer_id").
 			Joins("JOIN incentives_campaigns c ON c.id=v.campaign_id AND c.current_version=v.version").
-			Where("c.operator_id=? AND v.package_id=? AND v.enabled AND v.starts_at<=? AND v.ends_at>?", operator, packageID, instant.At, instant.At)
+			Where("c.operator_id=? AND v.package_id=? AND v.enabled AND v.starts_at<=? AND v.ends_at>?", operator, packageID, at, at)
 		if direct == "" {
 			q = q.Where("c.kind='merchant'")
 		} else {
@@ -239,7 +265,12 @@ func (s *Service) FunctionStateForOperator(ctx context.Context, tx *gorm.DB, act
 	if own.OperatorID != operator {
 		return FunctionState{}, ErrNotEligible
 	}
-	return s.stateAt(s.dbFor(ctx, tx), operator, customer, time.Now().UTC())
+	db := s.dbFor(ctx, tx)
+	var at time.Time
+	if err := db.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+		return FunctionState{}, err
+	}
+	return s.stateAt(db, operator, customer, at)
 }
 
 func (s *Service) PromotionOverview(ctx context.Context, tx *gorm.DB, operator, customer string) (out PromotionOverview, err error) {

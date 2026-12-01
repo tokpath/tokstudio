@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
+	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -274,6 +275,12 @@ type ProcurementSettlement struct {
 
 func (ProcurementSettlement) TableName() string { return "cooperation_procurement_settlements" }
 
+func procurementSettlementByRequest(t *gorm.DB, request, buyer string) *gorm.DB {
+	return t.Where(`request_id=? AND buyer_id=? AND created_at=(
+ SELECT created_at FROM cooperation_procurement_settlement_identities WHERE request_id=? AND buyer_id=?
+)`, request, buyer, request, buyer)
+}
+
 type SourceConsumption struct {
 	LotID   string         `json:"lot_id"`
 	PaidATG ledger.Decimal `json:"paid_atg"`
@@ -289,7 +296,7 @@ func (s *Service) SettleProcurement(ctx context.Context, tx *gorm.DB, buyer, req
 		if e := s.Lock(ctx, t, buyer); e != nil {
 			return e
 		}
-		e := t.First(&result, "request_id=? AND buyer_id=?", request, buyer).Error
+		e := procurementSettlementByRequest(t, request, buyer).First(&result).Error
 		if e == nil {
 			previousHoldID := ""
 			if result.HoldID != nil {
@@ -301,6 +308,9 @@ func (s *Service) SettleProcurement(ctx context.Context, tx *gorm.DB, buyer, req
 			return nil
 		}
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
+			return e
+		}
+		if e = db.EnsureHistoricalMonth(t, at, "procurement"); e != nil {
 			return e
 		}
 		p, e := s.Position(ctx, t, buyer)

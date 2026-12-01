@@ -65,7 +65,7 @@ func (s *Service) HoldDetails(ctx context.Context, tx *gorm.DB, operator, id str
 		if e := t.First(&hold, "id=? AND operator_id=?", id, operator).Error; e != nil {
 			return e
 		}
-		return t.Where("hold_id=?", id).Order("account_id").Find(&allocations).Error
+		return t.Where("hold_id=? AND hold_created_at=?", id, hold.CreatedAt).Order("account_id").Find(&allocations).Error
 	})
 	return hold, allocations, err
 }

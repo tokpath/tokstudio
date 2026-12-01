@@ -250,7 +250,7 @@ func (s CommerceCatalog) ClaimRoute(ctx context.Context, upstream, attempt, requ
 		var old routeLease
 		e := t.First(&old, "attempt_id=?", attempt).Error
 		if e == nil {
-			if old.UpstreamID != upstream || old.RequestID != request || old.FinishedAt != nil {
+			if old.UpstreamID != upstream || old.RequestID != request || old.FinishedAt != nil || !old.ExpiresAt.After(now) {
 				return ErrRouteUnavailable
 			}
 			return nil
@@ -300,6 +300,9 @@ func (s CommerceCatalog) ObserveRoute(ctx context.Context, attempt string, resul
 			return e
 		}
 		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&lease, "attempt_id=?", attempt).Error; e != nil {
+			if errors.Is(e, gorm.ErrRecordNotFound) {
+				return nil
+			}
 			return e
 		}
 		if lease.FinishedAt != nil {
@@ -359,13 +362,16 @@ func (s CommerceCatalog) ObserveRoute(ctx context.Context, attempt string, resul
 					h.Epoch++
 				}
 			}
-		}
-		h.UpdatedAt = now
-		if e = t.Save(&h).Error; e != nil {
-			return e
+			h.UpdatedAt = now
+			if e = t.Save(&h).Error; e != nil {
+				return e
+			}
 		}
 		if e = t.Model(&routeLease{}).Where("attempt_id=?", attempt).Update("finished_at", now).Error; e != nil {
 			return e
+		}
+		if good && !lease.Probe && previous == h.Circuit {
+			return nil
 		}
 		data, _ := json.Marshal(map[string]any{"reliable": result.Usage.Reliable, "successful": good, "unknown_usage": unknown, "previous_circuit": previous, "circuit": h.Circuit, "epoch": h.Epoch, "latency_micros": latency})
 		return t.Exec("INSERT INTO tokenhub_route_events(id,upstream_id,kind,reference,data) VALUES(?,?,?,?,?::jsonb)", uuid.NewString(), lease.UpstreamID, "attempt_observed", attempt, string(data)).Error

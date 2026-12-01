@@ -5,8 +5,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
+	"github.com/tokpath/tokstudio/backend/internal/platform/pagecursor"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
 	"gorm.io/gorm"
 )
@@ -76,28 +78,84 @@ func (a *Application) staffMembershipAction(c *gin.Context, op organization.Oper
 	})
 	jsonResponse(c, raw, e)
 }
+
+// UTC calendar subtraction clamps March 31 to the last day of February.
+func auditMonthStart(end time.Time) time.Time {
+	end = end.UTC()
+	last := time.Date(end.Year(), end.Month(), 0, end.Hour(), end.Minute(), end.Second(), end.Nanosecond(), time.UTC)
+	return time.Date(last.Year(), last.Month(), min(last.Day(), end.Day()), end.Hour(), end.Minute(), end.Second(), end.Nanosecond(), time.UTC)
+}
+
 func (a *Application) platformRequestsResource(c *gin.Context, op organization.Operator, actor string, p gin.H) {
-	from, to := time.Now().Add(-24*time.Hour), time.Now()
-	var e error
-	if c.Query("from") != "" {
-		from, e = time.Parse(time.RFC3339, c.Query("from"))
-		if e != nil {
+	now := time.Now().UTC()
+	asOf := now
+	raw := c.Query("cursor")
+	var position *pagecursor.Position
+	stamp, token, hasCursor := strings.Cut(raw, "~")
+	filter := op.ID + "|" + actor + "|" + c.Query("from") + "|" + c.Query("to") + "|" + c.Query("q") + "|" + c.Query("record")
+	if raw != "" {
+		var err error
+		asOf, err = time.Parse(time.RFC3339Nano, stamp)
+		if !hasCursor || err != nil || asOf.After(now) {
+			handleError(c, organization.ErrInvalidInput)
+			return
+		}
+		position, err = pagecursor.Decode(token, filter, string(a.Config.AppKey)+stamp)
+		if err != nil || position == nil {
+			handleError(c, organization.ErrInvalidInput)
+			return
+		}
+		if _, err = uuid.Parse(position.ID); err != nil {
 			handleError(c, organization.ErrInvalidInput)
 			return
 		}
 	}
-	if c.Query("to") != "" {
-		to, e = time.Parse(time.RFC3339, c.Query("to"))
-		if e != nil {
+	// Anchor the upper bound for stable paging. An old bookmark cannot move the
+	// current lower boundary backwards. Exact-ID lookup resolves its own month.
+	from, to := auditMonthStart(now), asOf
+	if value := c.Query("from"); value != "" {
+		at, err := time.Parse(time.RFC3339, value)
+		if err != nil {
 			handleError(c, organization.ErrInvalidInput)
 			return
 		}
+		if at.After(from) {
+			from = at
+		}
 	}
-	rows, e := a.Usage.OperationalRequests(c.Request.Context(), nil, op.ID, "", from, to, 100)
-	if e != nil {
-		handleError(c, e)
-		return
+	if value := c.Query("to"); value != "" {
+		at, err := time.Parse(time.RFC3339, value)
+		if err != nil {
+			handleError(c, organization.ErrInvalidInput)
+			return
+		}
+		if at.Before(to) {
+			to = at
+		}
 	}
+	lookup := strings.TrimSpace(c.Query("record"))
+	if lookup == "" {
+		lookup = strings.TrimSpace(c.Query("q"))
+	}
+	if lookup != "" {
+		from, to = auditMonthStart(asOf), asOf
+	}
+	var rows []usage.OperationalUsage
+	if from.Before(to) {
+		var err error
+		rows, err = a.Usage.OperationalRequestPage(c.Request.Context(), op.ID, from, to, 51, lookup, position)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+	}
+	if len(rows) > 50 {
+		rows = rows[:50]
+		last := rows[49]
+		stamp = asOf.Format(time.RFC3339Nano)
+		p["next_cursor"] = stamp + "~" + pagecursor.Encode(last.AcceptedAt, last.ID, filter, string(a.Config.AppKey)+stamp)
+	}
+	p["search_supported"] = true
 	items := []any{}
 	canCorrect := a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, "refunds.manage") == nil
 	for _, r := range rows {
@@ -112,9 +170,10 @@ func (a *Application) platformRequestsResource(c *gin.Context, op organization.O
 		p["row_operations"] = []operation{chargeCorrectionOperation(op.ID)}
 	}
 	p["title"] = "请求与成本证据"
-	p["description"] = "当前平台经营范围最近24小时的前100条业务事实；查看更长范围请使用受权导出。预估占用是调用前锁定的应收上限，实际用量计价是按真实用量和受理时销售价算出的应收。对照这两列可判断预估偏高或偏低。无正文、明文Key或供应商凭据。未知供应成本单列。"
+	p["description"] = "按 UTC 筛选最近一个日历月的调用，最新在前。输入完整请求编号可查询历史调用。"
 	p["items"] = items
 	p["columns"] = []gin.H{
+		col("id", "请求编号", "text"),
 		col("customer_id", "客户", "text"),
 		col("model_id", "公开模型", "text"),
 		col("source", "来源", "text"),

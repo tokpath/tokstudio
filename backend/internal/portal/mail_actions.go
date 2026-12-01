@@ -76,8 +76,8 @@ func (a *Application) testMail(c *gin.Context) {
 	if !body(c, &in) {
 		return
 	}
-	if a.throttle(c.Request.Context(), "mail-test:"+op.ID+":"+actor) != nil {
-		fail(c, 429, "auth_rate", "请求过于频繁", false)
+	if err := a.throttle(c.Request.Context(), "mail-test:"+op.ID+":"+actor); err != nil {
+		handleError(c, err)
 		return
 	}
 	brand, err := a.Organization.GetBrand(c.Request.Context(), nil, op.BrandID)

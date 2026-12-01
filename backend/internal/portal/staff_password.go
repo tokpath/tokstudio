@@ -23,8 +23,8 @@ func (a *Application) changeStaffPassword(c *gin.Context) {
 	if !body(c, &in) {
 		return
 	}
-	if a.throttle(c.Request.Context(), "staff-password:"+id.Staff.ID) != nil {
-		fail(c, 429, "auth_rate", "请求过于频繁", false)
+	if err := a.throttle(c.Request.Context(), "staff-password:"+id.Staff.ID); err != nil {
+		handleError(c, err)
 		return
 	}
 	raw, e := a.command(c, "staff-password:"+id.Staff.ID, in, func(tx *gorm.DB) (any, error) {

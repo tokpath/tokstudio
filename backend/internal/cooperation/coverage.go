@@ -134,6 +134,18 @@ func (s *Service) Coverage(ctx context.Context, tx *gorm.DB, operator string, at
 	return out, err
 }
 
+// ReadCoverage is for monitoring. It does not reserve stock or update the
+// liability rate observations maintained by business transactions.
+func (s *Service) ReadCoverage(ctx context.Context, tx *gorm.DB, operator string, at time.Time) (CoverageSnapshot, error) {
+	var out CoverageSnapshot
+	err := s.within(ctx, tx, func(t *gorm.DB) error {
+		var err error
+		out, _, err = s.measureCoverage(ctx, t, operator, at, true)
+		return err
+	})
+	return out, err
+}
+
 // SaleFits checks the same quantity and direct rate as a new order reservation.
 func (s *Service) SaleFits(ctx context.Context, tx *gorm.DB, operator string, at time.Time, quantity ledger.Decimal) (bool, error) {
 	var fits bool
@@ -160,6 +172,10 @@ func saleFits(snapshot CoverageSnapshot, rates CoverageRates, quantity ledger.De
 }
 
 func (s *Service) coverage(ctx context.Context, t *gorm.DB, operator string, at time.Time) (CoverageSnapshot, CoverageRates, error) {
+	return s.measureCoverage(ctx, t, operator, at, false)
+}
+
+func (s *Service) measureCoverage(ctx context.Context, t *gorm.DB, operator string, at time.Time, readOnly bool) (CoverageSnapshot, CoverageRates, error) {
 	out := CoverageSnapshot{OperatorID: operator, Status: "ready", CatalogVersion: 1}
 	rates := CoverageRates{}
 	op, e := s.Organization.GetOperator(ctx, t, operator)
@@ -173,7 +189,15 @@ func (s *Service) coverage(ctx context.Context, t *gorm.DB, operator string, at 
 	if s.Rates == nil {
 		return out, rates, ErrCoverage
 	}
-	rates, e = s.Rates.CoverageRates(ctx, t, operator, at)
+	readRates := s.Rates.CoverageRates
+	if readOnly {
+		if reader, ok := s.Rates.(interface {
+			ReadCoverageRates(context.Context, *gorm.DB, string, time.Time) (CoverageRates, error)
+		}); ok {
+			readRates = reader.ReadCoverageRates
+		}
+	}
+	rates, e = readRates(ctx, t, operator, at)
 	if e != nil {
 		return out, rates, e
 	}

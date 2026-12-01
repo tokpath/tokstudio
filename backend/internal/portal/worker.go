@@ -15,6 +15,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
+	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -39,8 +40,16 @@ type workerPayload struct {
 }
 
 func (a *Application) schedule(ctx context.Context, kind, subject string, p workerPayload, interval time.Duration) error {
-	raw, _ := json.Marshal(p)
 	id := kind + ":" + subject
+	due, err := a.workerCandidate(ctx, `SELECT NOT EXISTS (
+ SELECT 1 FROM portal_schedules s WHERE s.id=? AND
+ (s.next_due_at>statement_timestamp() OR EXISTS (
+  SELECT 1 FROM durable_jobs j WHERE j.id=s.last_job_id AND j.status NOT IN ('completed','dead')
+ )))`, id)
+	if err != nil || !due {
+		return err
+	}
+	raw, _ := json.Marshal(p)
 	return a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var now time.Time
 		if e := tx.Raw("SELECT clock_timestamp()").Row().Scan(&now); e != nil {
@@ -58,10 +67,10 @@ func (a *Application) schedule(ctx context.Context, kind, subject string, p work
 		}
 		if s.LastJobID != nil {
 			status, e := a.Jobs.StatusTx(tx, *s.LastJobID)
-			if e != nil {
+			if e != nil && !errors.Is(e, gorm.ErrRecordNotFound) {
 				return e
 			}
-			if status != "completed" && status != "dead" {
+			if e == nil && status != "completed" && status != "dead" {
 				return nil
 			}
 		}
@@ -81,20 +90,16 @@ func (a *Application) progress(ctx context.Context, id string) (string, error) {
 	e := a.DB.WithContext(ctx).Table("portal_worker_progress").Where("id=?", id).Limit(1).Find(&row).Error
 	return row.Cursor, e
 }
-func (a *Application) setProgress(ctx context.Context, id, cursor string) error {
-	return a.DB.WithContext(ctx).Exec("INSERT INTO portal_worker_progress(id,cursor) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET cursor=EXCLUDED.cursor", id, cursor).Error
+func (a *Application) setProgress(ctx context.Context, id, previous, cursor string) error {
+	if cursor == previous {
+		return nil
+	}
+	return a.DB.WithContext(ctx).Exec(`INSERT INTO portal_worker_progress(id,cursor) VALUES(?,?)
+ ON CONFLICT(id) DO UPDATE SET cursor=EXCLUDED.cursor
+ WHERE portal_worker_progress.cursor IS DISTINCT FROM EXCLUDED.cursor`, id, cursor).Error
 }
 func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
-	for _, kind := range []string{"registration_release", "unpaid_orders", "kvoucher_payments", "incentive_events", "remediation_events", "catalog_changes", "retention"} {
-		interval := time.Minute
-		if kind == "kvoucher_payments" {
-			interval = 5 * time.Second
-		}
-		if e := a.schedule(ctx, kind, "global", workerPayload{}, interval); e != nil {
-			return e
-		}
-	}
-	if e := a.queueCommerceNotifications(ctx); e != nil {
+	if e := a.discoverGlobalWorkerTasks(ctx); e != nil {
 		return e
 	}
 	domains, domainErr := a.Branding.PendingDomainChecks(ctx)
@@ -116,20 +121,15 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 	}
 	next := ""
 	for _, op := range operators {
-		for _, kind := range []string{"risks", "restriction_reviews", "invoice_review"} {
-			if kind == "risks" && op.Kind == organization.Platform {
-				continue
-			}
-			if e = a.schedule(ctx, kind, op.ID, workerPayload{OperatorID: op.ID}, time.Minute); e != nil {
-				return e
-			}
+		if e = a.discoverOperatorWorkerTasks(ctx, op); e != nil {
+			return e
 		}
 		next = op.ID
 	}
 	if len(operators) < 100 {
 		next = ""
 	}
-	if e = a.setProgress(ctx, "operators", next); e != nil {
+	if e = a.setProgress(ctx, "operators", cursor, next); e != nil {
 		return e
 	}
 	cursor, e = a.progress(ctx, "customers")
@@ -150,7 +150,7 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 	if len(customers) < 100 {
 		next = ""
 	}
-	if e = a.setProgress(ctx, "customers", next); e != nil {
+	if e = a.setProgress(ctx, "customers", cursor, next); e != nil {
 		return e
 	}
 	cursor, e = a.progress(ctx, "expiry")
@@ -171,7 +171,7 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 	if len(expiring) < 100 {
 		next = ""
 	}
-	if e = a.setProgress(ctx, "expiry", next); e != nil {
+	if e = a.setProgress(ctx, "expiry", cursor, next); e != nil {
 		return e
 	}
 	cursor, e = a.progress(ctx, "renewals")
@@ -192,7 +192,7 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 	if len(subscriptions) < 100 {
 		next = ""
 	}
-	if e = a.setProgress(ctx, "renewals", next); e != nil {
+	if e = a.setProgress(ctx, "renewals", cursor, next); e != nil {
 		return e
 	}
 	cursor, e = a.progress(ctx, "usage")
@@ -217,7 +217,7 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 	if len(requests) < 100 {
 		next = ""
 	}
-	if e = a.setProgress(ctx, "usage", next); e != nil {
+	if e = a.setProgress(ctx, "usage", cursor, next); e != nil {
 		return e
 	}
 	cursor, e = a.progress(ctx, "deliveries")
@@ -238,7 +238,7 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 	if len(orders) < 100 {
 		next = ""
 	}
-	if e = a.setProgress(ctx, "deliveries", next); e != nil {
+	if e = a.setProgress(ctx, "deliveries", cursor, next); e != nil {
 		return e
 	}
 	cursor, e = a.progress(ctx, "registration_rewards")
@@ -259,7 +259,7 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 	if len(promises) < 100 {
 		next = ""
 	}
-	return a.setProgress(ctx, "registration_rewards", next)
+	return a.setProgress(ctx, "registration_rewards", cursor, next)
 }
 func (a *Application) queueCommerceNotifications(ctx context.Context) error {
 	return a.queueEventNotifications(ctx, "commerce_events", "portal-commerce-notifications", "commerce_notification", operations.HasCommerceNotification)
@@ -316,10 +316,9 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 		reconcileErr := a.reconcileExpiredPayments(ctx)
 		return errors.Join(reconcileErr, a.expireUnpaidOrders(ctx, 50))
 	case "kvoucher_payments":
-		if err := a.Payments.RefreshQuoteRates(ctx); err != nil {
-			return err
-		}
-		return a.reconcileOpenKVoucher(ctx, 10)
+		// Pending jobs created by the previous scheduler remain runnable.
+		_, e := a.reconcileOpenKVoucher(ctx, 10)
+		return e
 	case "registration_reward":
 		return a.Incentives.DeliverRegistrationRewards(ctx, nil, p.ID)
 	case "remediation_events":
@@ -401,14 +400,10 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 		_, e := a.Operations.ReviewInvoices(ctx, p.OperatorID, 50)
 		return e
 	case "retention":
-		_, resultsErr := a.Operations.RunRetention(ctx, time.Now().UTC(), 100)
-		accountErr := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			if e := tx.Model(&queuedMessage{}).Where("expires_at<=? AND ciphertext<>''", time.Now()).Updates(map[string]any{"ciphertext": "", "status": "expired"}).Error; e != nil {
-				return e
-			}
-			return tx.Where("expires_at<=?", time.Now()).Delete(&browserSession{}).Error
-		})
-		return errors.Join(resultsErr, accountErr)
+		_, e := a.runRetentionTick(ctx)
+		return e
+	case "partition_maintenance":
+		return db.EnsureMonthlyPartitions(ctx, a.DB)
 	}
 	return errors.New("unknown maintenance kind")
 }
@@ -466,6 +461,24 @@ func (a *Application) runPortalJobs(ctx context.Context, queue, owner string, li
 	return nil
 }
 
+func pollWorker(ctx context.Context, minimum, maximum time.Duration, run func() bool) {
+	delay := minimum
+	for ctx.Err() == nil {
+		if run() {
+			delay = minimum
+		} else {
+			delay = min(2*delay, maximum)
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+	}
+}
+
 // RunWorker runs the new application's queues. External I/O is performed only
 // by APIs with their own durable intent/claim or by the currently leased job.
 func (a *Application) RunWorker(ctx context.Context, concurrency int, onError func(string, error)) {
@@ -482,73 +495,96 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 	}
 	var workers sync.WaitGroup
 	for i := 0; i < min(concurrency, 4); i++ {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
+		workers.Go(func() {
 			owner := "image-worker:" + uuid.NewString()
-			ticker := time.NewTicker(time.Second)
-			defer ticker.Stop()
-			for ctx.Err() == nil {
-				report("image_task", a.runPortalJobs(ctx, imageTaskQueue, owner, 1))
-				select {
-				case <-ctx.Done():
-					return
-				case <-ticker.C:
+			pollWorker(ctx, time.Second, 2*time.Second, func() bool {
+				queues, err := a.Jobs.ReadyQueues(ctx, imageTaskQueue)
+				report("image_task", err)
+				if err != nil || !queues[imageTaskQueue] {
+					return false
 				}
-			}
-		}()
+				report("image_task", a.runPortalJobs(ctx, imageTaskQueue, owner, 1))
+				return true
+			})
+		})
 	}
 	if a.ModelPricing != nil {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
-			ticker := time.NewTicker(5 * time.Second)
-			defer ticker.Stop()
-			for {
+		workers.Go(func() {
+			pollWorker(ctx, 5*time.Second, 5*time.Second, func() bool {
 				report("model_pricing", a.ModelPricing.RunSync(ctx))
-				select {
-				case <-ctx.Done():
-					return
-				case <-ticker.C:
-				}
-			}
-		}()
+				return false
+			})
+		})
 	}
+	kvoucherWake := make(chan struct{}, 1)
+	workers.Go(func() {
+		pollWorker(ctx, 5*time.Second, time.Minute, func() bool {
+			report("kvoucher_wakeup", a.listenKVoucherChecks(ctx, kvoucherWake))
+			return false
+		})
+	})
+	workers.Go(func() { a.runKVoucherChecks(ctx, kvoucherWake, report) })
+	workers.Go(func() {
+		pollWorker(ctx, time.Minute, time.Minute, func() bool {
+			report("risk_checks", a.runRiskChecks(ctx))
+			return false
+		})
+	})
+	workers.Go(func() {
+		pollWorker(ctx, time.Minute, time.Minute, func() bool {
+			report("payment_quote_rates", a.Payments.RefreshQuoteRates(ctx))
+			return false
+		})
+	})
+	workers.Go(func() {
+		pollWorker(ctx, 2*time.Second, time.Minute, func() bool {
+			work, cancel := context.WithTimeout(ctx, 45*time.Second)
+			more, err := a.runRetentionTick(work)
+			cancel()
+			report("retention", a.recordWorkerScan(ctx, "retention", "global", workerPayload{}, err))
+			return more
+		})
+	})
 
+	const queues = "portal-mail,portal-delivery,portal-price-check,portal-maintenance,portal-commerce-notifications,portal-incentive-notifications"
 	for i := 0; i < concurrency; i++ {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
+		workers.Go(func() {
 			owner := "worker:" + uuid.NewString()
-			for {
-				if ctx.Err() != nil {
-					return
+			pollWorker(ctx, time.Second, 5*time.Second, func() bool {
+				ready, err := a.Jobs.ReadyQueues(ctx, queues)
+				if err != nil {
+					report("job_discovery", err)
+					return false
 				}
-				report("mail", a.RunMailJobs(ctx, owner, 1))
-				report("delivery", a.RunDeliveryJobs(ctx, owner, 1))
-				report("price_checks", a.RunPriceChecks(ctx, owner, 1))
-				report("maintenance", a.RunMaintenanceJobs(ctx, owner, 1))
-				report("commerce_notification", a.runPortalJobs(ctx, "portal-commerce-notifications", owner, 1))
-				report("incentive_notification", a.runPortalJobs(ctx, "portal-incentive-notifications", owner, 1))
-				if _, e := a.Payments.RunPending(ctx, 1); e != nil {
-					report("payments", e)
+				if ready["portal-mail"] {
+					report("mail", a.RunMailJobs(ctx, owner, 1))
 				}
-				if _, e := a.Operations.RunNotifications(ctx, 1); e != nil {
-					report("notifications", e)
+				if ready["portal-delivery"] {
+					report("delivery", a.RunDeliveryJobs(ctx, owner, 1))
 				}
-				if _, e := a.Operations.RunExports(ctx, 1); e != nil {
-					report("exports", e)
+				if ready["portal-price-check"] {
+					report("price_checks", a.RunPriceChecks(ctx, owner, 1))
 				}
-				if _, e := a.AutoReplenishments.Run(ctx, 1); e != nil {
-					report("replenishment", e)
+				if ready["portal-maintenance"] {
+					report("maintenance", a.RunMaintenanceJobs(ctx, owner, 1))
 				}
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(time.Second):
+				if ready["portal-commerce-notifications"] {
+					report("commerce_notification", a.runPortalJobs(ctx, "portal-commerce-notifications", owner, 1))
 				}
-			}
-		}()
+				if ready["portal-incentive-notifications"] {
+					report("incentive_notification", a.runPortalJobs(ctx, "portal-incentive-notifications", owner, 1))
+				}
+				payments, err := a.Payments.RunPending(ctx, 1)
+				report("payments", err)
+				notifications, err := a.Operations.RunNotifications(ctx, 1)
+				report("notifications", err)
+				exports, err := a.Operations.RunExports(ctx, 1)
+				report("exports", err)
+				replenishments, err := a.AutoReplenishments.Run(ctx, 1)
+				report("replenishment", err)
+				return len(ready)+len(payments)+len(notifications)+len(exports)+len(replenishments) > 0
+			})
+		})
 	}
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()

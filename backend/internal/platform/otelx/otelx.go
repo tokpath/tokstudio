@@ -4,6 +4,7 @@ package otelx
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"time"
 
@@ -27,7 +28,14 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 
 	var exp sdktrace.SpanExporter
 	if otlpEndpoint != "" {
-		exp, err = otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(otlpEndpoint), otlptracehttp.WithInsecure())
+		endpoint, parseErr := url.Parse(otlpEndpoint)
+		if parseErr != nil || endpoint.Host == "" || (endpoint.Scheme != "http" && endpoint.Scheme != "https") {
+			return nil, fmt.Errorf("OTLP endpoint requires an absolute HTTP or HTTPS URL")
+		}
+		if endpoint.Path == "" || endpoint.Path == "/" {
+			endpoint.Path = "/v1/traces"
+		}
+		exp, err = otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(endpoint.String()))
 		if err != nil {
 			return nil, fmt.Errorf("otlp exporter: %w", err)
 		}

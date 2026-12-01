@@ -188,14 +188,7 @@ func (s *Service) AllowCombination(ctx context.Context, tx *gorm.DB, actor, oper
 	})
 }
 func (s *Service) eligibleKOL(ctx context.Context, tx *gorm.DB, operator, customer string, at time.Time) (Qualification, error) {
-	own, err := s.org.CurrentOwnership(ctx, tx, customer)
-	if err != nil {
-		return Qualification{}, err
-	}
-	if own.OperatorID != operator {
-		return Qualification{}, ErrNotEligible
-	}
-	if err = s.org.RequireUnfrozen(ctx, tx, own.BrandID, operator, customer, string(organization.Activity)); err != nil {
+	if err := s.requireKOLScope(ctx, tx, operator, customer); err != nil {
 		return Qualification{}, err
 	}
 	if err := s.advance(ctx, tx, operator, customer, at); err != nil {
@@ -215,9 +208,24 @@ func (s *Service) eligibleKOL(ctx context.Context, tx *gorm.DB, operator, custom
 	return q, nil
 }
 
+func (s *Service) requireKOLScope(ctx context.Context, tx *gorm.DB, operator, customer string) error {
+	own, err := s.org.CurrentOwnership(ctx, tx, customer)
+	if err != nil {
+		return err
+	}
+	if own.OperatorID != operator {
+		return ErrNotEligible
+	}
+	return s.org.RequireUnfrozen(ctx, tx, own.BrandID, operator, customer, string(organization.Activity))
+}
+
 // Quote implements commerce.Marketing, reserving activity places and recording gifts and discounts
 // alongside the order and preserving the original two-hop identities/rates.
 func (s *Service) Quote(ctx context.Context, tx *gorm.DB, o commerce.Order, selection json.RawMessage) (out commerce.MarketingQuote, err error) {
+	return s.quote(ctx, tx, o, selection, true)
+}
+
+func (s *Service) quote(ctx context.Context, tx *gorm.DB, o commerce.Order, selection json.RawMessage, reserve bool) (out commerce.MarketingQuote, err error) {
 	if tx == nil {
 		return out, ErrInvalidInput
 	}
@@ -233,8 +241,10 @@ func (s *Service) Quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 		}
 	}
 	err = s.within(ctx, tx, func(tx *gorm.DB) error {
-		if err := s.LockBusiness(ctx, tx, o.OperatorID); err != nil {
-			return err
+		if reserve {
+			if err := s.LockBusiness(ctx, tx, o.OperatorID); err != nil {
+				return err
+			}
 		}
 		if chosen.MerchantCampaignID != "" || chosen.KOLCampaignID != "" {
 			if err := s.org.RequireCustomerAction(ctx, tx, o.CustomerID, o.OperatorID, string(organization.Activity)); err != nil {
@@ -244,19 +254,25 @@ func (s *Service) Quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 				return err
 			}
 		}
-		instant, err := s.BusinessInstant(ctx, tx)
-		if err != nil {
+		var at time.Time
+		if reserve {
+			instant, err := s.BusinessInstant(ctx, tx)
+			if err != nil {
+				return err
+			}
+			at = instant.At
+		} else if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
 			return err
 		}
-		policy, err := s.policyAt(tx, o.OperatorID, instant.At)
+		policy, err := s.policyAt(tx, o.OperatorID, at)
 		if err != nil {
 			return err
 		}
 		if o.CommissionMoney.Sign() > 0 {
-			if err = s.advance(ctx, tx, o.OperatorID, o.CustomerID, instant.At); err != nil {
+			if err = s.advance(ctx, tx, o.OperatorID, o.CustomerID, at); err != nil {
 				return err
 			}
-			state, err := s.stateAt(tx, o.OperatorID, o.CustomerID, instant.At)
+			state, err := s.stateAt(tx, o.OperatorID, o.CustomerID, at)
 			if err != nil {
 				return err
 			}
@@ -275,7 +291,7 @@ func (s *Service) Quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 		if err != nil {
 			return err
 		}
-		snap := snapshotRow{OrderID: o.ID, OperatorID: o.OperatorID, CustomerID: o.CustomerID, PolicyID: policy.ID, DirectRate: policy.DirectRate, IndirectRate: policy.IndirectRate, GiftRemainder: "0", Status: "reserved", CreatedAt: instant.At}
+		snap := snapshotRow{OrderID: o.ID, OperatorID: o.OperatorID, CustomerID: o.CustomerID, PolicyID: policy.ID, DirectRate: policy.DirectRate, IndirectRate: policy.IndirectRate, GiftRemainder: "0", Status: "reserved", CreatedAt: at}
 		if len(chain) > 0 {
 			v := chain[0].InviterID
 			snap.DirectCustomerID = &v
@@ -313,7 +329,7 @@ func (s *Service) Quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 			if err = tx.First(&v, "campaign_id=? AND version=?", c.ID, c.CurrentVersion).Error; err != nil {
 				return err
 			}
-			if !v.Enabled || v.PackageID != quote.PackageID || instant.At.Before(v.StartsAt) || !instant.At.Before(v.EndsAt) {
+			if !v.Enabled || v.PackageID != quote.PackageID || at.Before(v.StartsAt) || !at.Before(v.EndsAt) {
 				return ErrNotEligible
 			}
 			switch v.Eligibility {
@@ -350,7 +366,12 @@ func (s *Service) Quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 				if c.OwnerCustomerID == nil || snap.DirectCustomerID == nil || *c.OwnerCustomerID != *snap.DirectCustomerID {
 					return ErrNotEligible
 				}
-				if _, err = s.eligibleKOL(ctx, tx, o.OperatorID, *c.OwnerCustomerID, instant.At); err != nil {
+				if reserve {
+					_, err = s.eligibleKOL(ctx, tx, o.OperatorID, *c.OwnerCustomerID, at)
+				} else {
+					err = s.previewKOL(ctx, tx, o.OperatorID, *c.OwnerCustomerID, at)
+				}
+				if err != nil {
 					return err
 				}
 				if v.ConcessionRate.Cmp(policy.DirectRate) > 0 {
@@ -365,13 +386,17 @@ func (s *Service) Quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 				snap.KOLCampaignID = &c.ID
 				snap.KOLVersionID = &v.ID
 				snap.KOLCustomerID = c.OwnerCustomerID
-				if err = s.reserveKOLCross(tx, o.OperatorID, *c.OwnerCustomerID, o.CustomerID, policy.KOLCrossActivityLimit); err != nil {
+				if err = s.checkKOLCross(tx, o.OperatorID, *c.OwnerCustomerID, o.CustomerID, policy.KOLCrossActivityLimit, reserve); err != nil {
 					return err
 				}
 			}
-			if err = s.reserveCampaign(tx, Campaign(c), CampaignVersion(v), o.CustomerID, gift, discount); err != nil {
+			if err = s.checkCampaign(tx, Campaign(c), CampaignVersion(v), o.CustomerID, gift, discount, reserve); err != nil {
 				return err
 			}
+		}
+		if !reserve {
+			out = commerce.MarketingQuote{FinalMoney: price, MerchantGiftATG: snap.MerchantGiftATG, KOLGiftATG: snap.KOLGiftATG}
+			return nil
 		}
 		if err = tx.Create(&snap).Error; err != nil {
 			return err
@@ -414,35 +439,41 @@ func (s *Service) requireFirstPurchase(ctx context.Context, tx *gorm.DB, o comme
 	return err
 }
 
-func (s *Service) reserveCampaign(tx *gorm.DB, c Campaign, v CampaignVersion, customer string, gift, discount ledger.Decimal) error {
+func (s *Service) checkCampaign(tx *gorm.DB, c Campaign, v CampaignVersion, customer string, gift, discount ledger.Decimal, reserve bool) error {
 	if v.TotalUseLimit > 0 && c.ReservedUses+c.UsedUses+1 > v.TotalUseLimit {
 		return ErrLimit
 	}
-	if err := tx.Exec(`INSERT INTO incentives_campaign_customer_counts(campaign_id,customer_id) VALUES(?,?) ON CONFLICT DO NOTHING`, c.ID, customer).Error; err != nil {
-		return err
-	}
 	var counter struct{ Reserved, Used int64 }
-	if err := tx.Table("incentives_campaign_customer_counts").Where("campaign_id=? AND customer_id=?", c.ID, customer).First(&counter).Error; err != nil {
+	if err := tx.Table("incentives_campaign_customer_counts").Where("campaign_id=? AND customer_id=?", c.ID, customer).Limit(1).Find(&counter).Error; err != nil {
 		return err
 	}
 	if counter.Reserved+counter.Used+1 > v.PerCustomerLimit {
 		return ErrLimit
+	}
+	if !reserve {
+		return nil
+	}
+	if err := tx.Exec(`INSERT INTO incentives_campaign_customer_counts(campaign_id,customer_id) VALUES(?,?) ON CONFLICT DO NOTHING`, c.ID, customer).Error; err != nil {
+		return err
 	}
 	if err := tx.Exec(`UPDATE incentives_campaign_customer_counts SET reserved=reserved+1 WHERE campaign_id=? AND customer_id=?`, c.ID, customer).Error; err != nil {
 		return err
 	}
 	return tx.Model(&campaignRow{}).Where("id=?", c.ID).Updates(map[string]any{"reserved_uses": c.ReservedUses + 1, "reserved_gift_atg": c.ReservedGiftATG.Add(gift), "reserved_discount_money": c.ReservedDiscountMoney.Add(discount)}).Error
 }
-func (s *Service) reserveKOLCross(tx *gorm.DB, operator, kol, customer string, limit int) error {
-	if err := tx.Exec(`INSERT INTO incentives_kol_customer_counts(operator_id,kol_customer_id,customer_id) VALUES(?,?,?) ON CONFLICT DO NOTHING`, operator, kol, customer).Error; err != nil {
-		return err
-	}
+func (s *Service) checkKOLCross(tx *gorm.DB, operator, kol, customer string, limit int, reserve bool) error {
 	var counter struct{ Reserved, Used int64 }
-	if err := tx.Table("incentives_kol_customer_counts").Where("operator_id=? AND kol_customer_id=? AND customer_id=?", operator, kol, customer).First(&counter).Error; err != nil {
+	if err := tx.Table("incentives_kol_customer_counts").Where("operator_id=? AND kol_customer_id=? AND customer_id=?", operator, kol, customer).Limit(1).Find(&counter).Error; err != nil {
 		return err
 	}
 	if limit > 0 && counter.Reserved+counter.Used+1 > int64(limit) {
 		return ErrLimit
+	}
+	if !reserve {
+		return nil
+	}
+	if err := tx.Exec(`INSERT INTO incentives_kol_customer_counts(operator_id,kol_customer_id,customer_id) VALUES(?,?,?) ON CONFLICT DO NOTHING`, operator, kol, customer).Error; err != nil {
+		return err
 	}
 	return tx.Exec(`UPDATE incentives_kol_customer_counts SET reserved=reserved+1 WHERE operator_id=? AND kol_customer_id=? AND customer_id=?`, operator, kol, customer).Error
 }

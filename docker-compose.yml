@@ -19,7 +19,7 @@ x-application-env: &application-env
   TOKENHUB_S3_ACCESS_KEY: ${TOKENHUB_S3_ACCESS_KEY:-minioadmin}
   TOKENHUB_S3_SECRET_KEY: ${TOKENHUB_S3_SECRET_KEY:-minioadmin}
   TOKENHUB_S3_FORCE_PATH_STYLE: "true"
-  TOKENHUB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  TOKENHUB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
   TOKENHUB_LOG_LEVEL: info
 
 services:

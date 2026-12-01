@@ -31,6 +31,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 	"github.com/tokpath/tokstudio/backend/internal/remediation"
+	"github.com/tokpath/tokstudio/backend/internal/usage"
 	"gorm.io/gorm"
 )
 
@@ -70,13 +71,17 @@ func setupPortal(t *testing.T) *testApp {
 }
 func setupPortalMonetary(t *testing.T, active bool) *testApp {
 	t.Helper()
+	redisURL := os.Getenv("TOKENHUB_TEST_REDIS_URL")
+	if redisURL == "" {
+		t.Skip("TOKENHUB_TEST_REDIS_URL required for the portal's temporary operations")
+	}
 	gin.SetMode(gin.TestMode)
 	gdb := dbtest.New(t)
 	if e := db.Apply(gdb, AllMigrations()); e != nil {
 		t.Fatal(e)
 	}
 	cfg := Config{Config: &config.Config{Env: "development", PublicBaseURL: "http://127.0.0.1", WebOrigin: "http://127.0.0.1", EncryptionKey: strings.Repeat("k", 32)}, OfficialHost: "127.0.0.1", AppKey: strings.Repeat("k", 32), BootstrapEmail: "owner@example.test", BootstrapPassword: "owner-password-test", BootstrapName: "Owner", BrandName: "Test Brand", OperatorName: "Test Operator", LegalName: "Test Legal", TestLoopback: true}
-	cfg.RedisURL = os.Getenv("TOKENHUB_TEST_REDIS_URL")
+	cfg.RedisURL = redisURL
 	cfg.S3Endpoint = os.Getenv("TOKENHUB_TEST_S3_ENDPOINT")
 	cfg.S3Region = os.Getenv("TOKENHUB_TEST_S3_REGION")
 	cfg.S3Bucket = os.Getenv("TOKENHUB_TEST_S3_BUCKET")
@@ -608,6 +613,77 @@ func TestPostgresDurableScheduleSerializesCyclesAndRecordsFailures(t *testing.T)
 		t.Fatal("worker discovery does not match migrated schema", e)
 	}
 }
+
+func TestPostgresIdleDiscoveryOnlySchedulesPartitionMaintenance(t *testing.T) {
+	f := setupPortal(t)
+	ctx := t.Context()
+	if err := f.a.DiscoverWorkerTasks(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"retention", "kvoucher_payments", "risks"} {
+		if err := f.a.recordWorkerScan(ctx, kind, "global", workerPayload{}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var kinds []string
+	if err := f.a.DB.Model(&jobs.Job{}).Pluck("kind", &kinds).Error; err != nil || len(kinds) != 1 || kinds[0] != "partition_maintenance" {
+		t.Fatal("idle discovery enqueued application work", kinds, err)
+	}
+	var cursorRows int64
+	if err := f.a.DB.Table("portal_worker_progress").Count(&cursorRows).Error; err != nil || cursorRows != 0 {
+		t.Fatal("idle discovery persisted empty cursors", cursorRows, err)
+	}
+	if err := f.a.DB.Exec("INSERT INTO portal_worker_progress(id,cursor) VALUES('operators','')").Error; err != nil {
+		t.Fatal(err)
+	}
+	var first, second string
+	if err := f.a.DB.Raw("SELECT xmin::text||':'||xmax::text FROM portal_worker_progress WHERE id='operators'").Row().Scan(&first); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.DiscoverWorkerTasks(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.DB.Raw("SELECT xmin::text||':'||xmax::text FROM portal_worker_progress WHERE id='operators'").Row().Scan(&second); err != nil || second != first {
+		t.Fatal("unchanged worker cursor was rewritten", first, second, err)
+	}
+}
+
+func TestPostgresRetentionKeepsLiveRouteLeases(t *testing.T) {
+	f := setupPortal(t)
+	ctx := t.Context()
+	gdb := f.a.DB
+	now := time.Now().UTC()
+	old := now.Add(-48 * time.Hour)
+	statement := func(query string, args ...any) {
+		t.Helper()
+		if err := gdb.Exec(query, args...).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	statement(`INSERT INTO tokenhub_public_models VALUES('retention-model','{}',1)`)
+	statement(`INSERT INTO tokenhub_upstreams VALUES('retention-route','retention-model','test','{}',1)`)
+	key := usage.Key{ID: uuid.NewString(), CustomerID: uuid.NewString(), BrandID: f.a.Installation.BrandID, Name: "fixture", Kind: "api", TokenHash: "fixture", Status: "active", Period: ledger.Lifetime, Timezone: "UTC", Version: 1}
+	if err := gdb.Create(&key).Error; err != nil {
+		t.Fatal(err)
+	}
+	request := usage.Request{ID: uuid.NewString(), CustomerID: key.CustomerID, OperatorID: f.a.Installation.OperatorID, BrandID: key.BrandID, OwnershipVersion: 1, KeyID: key.ID, BusinessKey: "route-retention", ModelID: "retention-model", Operation: modelruntime.Chat, Status: "awaiting_usage", AcceptedAt: old, UsageDeadline: old.Add(15 * time.Minute), WindowStart: old, SupplyHolds: json.RawMessage(`[]`), PriceSnapshot: json.RawMessage(`{}`), Candidates: json.RawMessage(`[]`)}
+	if err := gdb.Create(&request).Error; err != nil {
+		t.Fatal(err)
+	}
+	const lease = `INSERT INTO tokenhub_route_leases(attempt_id,upstream_id,request_id,epoch,probe,limits,started_at,expires_at,finished_at)
+ VALUES(?,'retention-route',?,0,false,'{}',?,?,?)`
+	statement(lease, "expired", uuid.NewString(), old, old, old)
+	statement(lease, "in-flight", request.ID, old, old, nil)
+	statement(lease, "recent", uuid.NewString(), now, now.Add(time.Minute), nil)
+	if _, err := f.a.runRetentionTick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var remaining []string
+	if err := gdb.Table("tokenhub_route_leases").Order("attempt_id").Pluck("attempt_id", &remaining).Error; err != nil || strings.Join(remaining, ",") != "in-flight,recent" {
+		t.Fatal("retention deleted a needed lease or kept an expired one", remaining, err)
+	}
+}
+
 func TestPostgresLifecycleKeepsStoppedAssetsAndRequiresExplicitATGWaiver(t *testing.T) {
 	f := setupPortal(t)
 	f.openRegistration(t)

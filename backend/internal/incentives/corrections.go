@@ -24,7 +24,7 @@ func (s *Service) ReverseEvent(ctx context.Context, tx *gorm.DB, in CorrectionIn
 			return err
 		}
 		var original confirmationRow
-		if err := tx.First(&original, "operator_id=? AND source_event_id=? AND kind IN ('usage','expiry')", in.OperatorID, in.OriginalEventID).Error; err != nil {
+		if err := confirmationBySource(tx, in.OriginalEventID).First(&original, "operator_id=? AND kind IN ('usage','expiry')", in.OperatorID).Error; err != nil {
 			return err
 		}
 		var prior struct {

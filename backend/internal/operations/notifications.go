@@ -99,7 +99,7 @@ func (s *Service) emit(ctx context.Context, tx *gorm.DB, in Notification, emailK
 			return e
 		}
 		in.EmailKey = ""
-		code := "in_app_only"
+		code := ""
 		if emailKey != "" {
 			allowed, err := reserveRenewalEmail(t, in.RecipientID, emailKey)
 			if err != nil {
@@ -119,6 +119,9 @@ func (s *Service) emit(ctx context.Context, tx *gorm.DB, in Notification, emailK
 		out = in
 		if e = t.Create(&out).Error; e != nil {
 			return e
+		}
+		if emailKey == "" {
+			return nil
 		}
 		state := "pending"
 		cipher := ""
@@ -340,7 +343,7 @@ func (s *Service) ListNotificationGroups(ctx context.Context, actor, operator, c
 		}
 		filter, args := notificationListFilter(search, state)
 		var counts struct{ TotalCount, UnreadCount int }
-		if err := t.Raw("SELECT count(*) AS total_count,count(*) FILTER(WHERE n.read_at IS NULL) AS unread_count FROM operations_notifications n JOIN operations_deliveries d ON d.notification_id=n.id WHERE n.operator_id=? AND n.recipient_id=?"+filter, append([]any{operator, actor}, args...)...).Scan(&counts).Error; err != nil {
+		if err := t.Raw("SELECT count(*) AS total_count,count(*) FILTER(WHERE n.read_at IS NULL) AS unread_count FROM operations_notifications n LEFT JOIN operations_deliveries d ON d.notification_id=n.id WHERE n.operator_id=? AND n.recipient_id=?"+filter, append([]any{operator, actor}, args...)...).Scan(&counts).Error; err != nil {
 			return err
 		}
 		personal = NotificationGroup{FilterSearch: search, FilterState: state, Kind: "personal", Key: "personal", Notices: []NotificationNotice{}, TotalCount: counts.TotalCount, UnreadCount: counts.UnreadCount}
@@ -359,7 +362,7 @@ func (s *Service) ListNotificationGroups(ctx context.Context, actor, operator, c
 		keys := []eventKey{}
 		eventSQL := `SELECT groups.*, first_notice.title, first_notice.body, first_notice.category FROM (
 SELECT n.business_key, MIN(n.created_at) AS created_at, COUNT(*) AS total_count, COUNT(*) FILTER (WHERE n.read_at IS NULL) AS unread_count
-FROM operations_notifications n JOIN operations_deliveries d ON d.notification_id=n.id
+FROM operations_notifications n LEFT JOIN operations_deliveries d ON d.notification_id=n.id
 WHERE n.operator_id=?` + filter + `
 GROUP BY n.business_key
 HAVING COUNT(*) FILTER (WHERE n.recipient_id<>?)>0
@@ -457,7 +460,7 @@ func notificationListFilter(search, state string) (string, []any) {
 	clause := ""
 	args := []any{}
 	if state != "" {
-		clause += " AND d.state=?"
+		clause += " AND COALESCE(d.state,'suppressed')=?"
 		args = append(args, state)
 	}
 	if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
@@ -472,9 +475,9 @@ func (s *Service) notificationNotices(t *gorm.DB, operator, where string, args [
 		CreatedAt                                                                                            time.Time
 		ReadAt                                                                                               *time.Time
 	}{}
-	query := `SELECT n.id, n.recipient_id, '' AS recipient_name, '' AS recipient_email, n.business_key, n.title, n.body, n.category, n.reference, n.created_at, n.read_at, d.state
+	query := `SELECT n.id, n.recipient_id, '' AS recipient_name, '' AS recipient_email, n.business_key, n.title, n.body, n.category, n.reference, n.created_at, n.read_at, COALESCE(d.state,'suppressed') AS state
 FROM operations_notifications n
-JOIN operations_deliveries d ON d.notification_id=n.id
+LEFT JOIN operations_deliveries d ON d.notification_id=n.id
 WHERE n.operator_id=? AND ` + where
 	if err := t.Raw(query, append([]any{operator}, args...)...).Scan(&rows).Error; err != nil {
 		return nil, err
@@ -513,12 +516,12 @@ func (s *Service) ListOperatorNotifications(ctx context.Context, actor, operator
 		if e := s.require(ctx, t, actor, operator, "operations.manage"); e != nil {
 			return e
 		}
-		q := t.Table("operations_notifications n").Select("n.*,d.state,d.attempts,d.error_code,d.accepted_at,d.next_attempt_at").Joins("JOIN operations_deliveries d ON d.notification_id=n.id").Where("n.operator_id=?", operator)
+		q := t.Table("operations_notifications n").Select("n.*,COALESCE(d.state,'suppressed') AS state,COALESCE(d.attempts,0) AS attempts,COALESCE(d.error_code,'in_app_only') AS error_code,d.accepted_at,COALESCE(d.next_attempt_at,n.created_at) AS next_attempt_at").Joins("LEFT JOIN operations_deliveries d ON d.notification_id=n.id").Where("n.operator_id=?", operator)
 		if cursor != "" {
 			q = q.Where("(n.created_at,n.id)<(?,?::uuid)", position.At, position.ID)
 		}
 		if state != "" {
-			q = q.Where("d.state=?", state)
+			q = q.Where("COALESCE(d.state,'suppressed')=?", state)
 		}
 		if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
 			q = q.Where("strpos(lower(n.title||' '||n.body||' '||n.reference),?)>0", term)
@@ -602,6 +605,7 @@ func (s *Service) RunNotifications(ctx context.Context, limit int) ([]Delivery, 
 			at := time.Now().UTC()
 			d.AcceptedAt = &at
 			updates["accepted_at"] = at
+			updates["message_ciphertext"] = ""
 		} else {
 			d.State = "pending"
 			d.ErrorCode = "submission_failed"
@@ -671,7 +675,10 @@ func (s *Service) RetryDelivery(ctx context.Context, actor, operator, id string)
 func (s *Service) GetDelivery(ctx context.Context, tx *gorm.DB, notificationID string) (Delivery, error) {
 	var out Delivery
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
-		return t.Table("operations_deliveries").Select("notification_id,state,attempts,error_code,accepted_at,next_attempt_at,lease_until").Where("notification_id=?", notificationID).Take(&out).Error
+		return t.Table("operations_notifications n").
+			Select("n.id AS notification_id,COALESCE(d.state,'suppressed') AS state,COALESCE(d.attempts,0) AS attempts,COALESCE(d.error_code,'in_app_only') AS error_code,d.accepted_at,COALESCE(d.next_attempt_at,n.created_at) AS next_attempt_at,d.lease_until").
+			Joins("LEFT JOIN operations_deliveries d ON d.notification_id=n.id").
+			Where("n.id=? AND (d.notification_id IS NOT NULL OR n.email_key='')", notificationID).Take(&out).Error
 	})
 	return out, e
 }

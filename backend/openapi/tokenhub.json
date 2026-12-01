@@ -1095,7 +1095,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1322,7 +1322,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1734,7 +1734,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1860,7 +1860,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1870,7 +1870,7 @@
             }
           }
         },
-        "description": "Reserves the reward for the same confirmed registration attribution and replaces the expired code.",
+        "description": "Available for 24 hours after the code expires. Reserves the reward for the same confirmed registration attribution and issues a new code.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1988,7 +1988,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2137,7 +2137,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2274,7 +2274,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2284,7 +2284,7 @@
             }
           }
         },
-        "description": "The same response applies to email addresses with and without eligible accounts.",
+        "description": "Available for 24 hours after the code expires. The same response applies to email addresses with and without eligible accounts.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2402,7 +2402,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2559,7 +2559,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3542,7 +3542,7 @@
             }
           },
           "404": {
-            "description": "Not found in authenticated scope",
+            "description": "Not found in authenticated scope. A new order requires an active checkout quote. Reuse the original Idempotency-Key to recover a committed order after its quote expires.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3582,7 +3582,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5279,7 +5279,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9686,7 +9686,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18137,7 +18137,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Successful response. An existing-account manual invitation includes its access_url during the 72-hour validity window and until acceptance.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18217,7 +18217,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21860,7 +21860,7 @@
             "name": "q",
             "in": "query",
             "required": false,
-            "description": "Server-side search only when the response declares search_supported; matching occurs within the authorized scope before pagination.",
+            "description": "Complete request UUID for exact historical lookup.",
             "schema": {
               "type": "string"
             }
@@ -21887,7 +21887,25 @@
             "name": "record",
             "in": "query",
             "required": false,
-            "description": "Exact refund case context when following an authorized business record.",
+            "description": "Exact historical request UUID in the authorized operator scope.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive RFC 3339 start within the recent UTC calendar month.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Exclusive RFC 3339 end within the recent UTC calendar month.",
             "schema": {
               "type": "string"
             }
@@ -21985,7 +22003,7 @@
             }
           }
         },
-        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists."
+        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists. Lists at most 50 calls per page, newest first, in the current operator scope. The default range is the preceding calendar month in UTC. A complete request UUID in q or record looks up a historical call outside this window."
       }
     },
     "/v1/operators/{operatorId}/jobs": {
@@ -31062,7 +31080,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Successful response. An existing-account manual invitation includes its access_url during the 72-hour validity window and until acceptance.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31142,7 +31160,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -36280,7 +36298,7 @@
             }
           },
           "503": {
-            "description": "Dependency or verified route unavailable",
+            "description": "Dependency or verified route unavailable. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -41910,7 +41928,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "Temporary checkout quote ID scoped to the signed-in customer. It is valid until expires_at, 15 minutes after preview."
           },
           "plan_id": {
             "type": "string",

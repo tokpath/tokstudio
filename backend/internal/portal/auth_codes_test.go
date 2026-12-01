@@ -3,6 +3,7 @@ package portal
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -41,13 +42,24 @@ func TestPostgresRegistrationCodeExpiresAndCanBeResent(t *testing.T) {
 	bad := "00000000"
 	guess := map[string]string{"registration_id": id, "code": bad}
 	guessKey := uuid.NewString()
+	status, out, _ = f.call(t, "POST", verifyPath, guess, guessKey)
+	assertVerificationError(t, status, out, http.StatusBadRequest, "invalid_verification_code")
+	status, out, _ = f.call(t, "POST", verifyPath, map[string]string{"registration_id": id, "code": "00000001"}, guessKey)
+	assertVerificationError(t, status, out, http.StatusConflict, "version_conflict")
 	for _, key := range []string{guessKey, guessKey, "", "", "", ""} {
 		status, out, _ = f.call(t, "POST", verifyPath, guess, key)
 		assertVerificationError(t, status, out, http.StatusBadRequest, "invalid_verification_code")
 	}
 	var verification emailVerification
-	if err := f.a.DB.Take(&verification, "id=?", id).Error; err != nil || verification.FailedAttempts != 5 {
-		t.Fatalf("wrong code attempts were not counted once per operation: %d %v", verification.FailedAttempts, err)
+	if err := f.a.DB.Take(&verification, "id=?", id).Error; err != nil {
+		t.Fatal(err)
+	}
+	if count, err := f.a.Redis.HGet(t.Context(), f.a.verificationCacheKey(verification), "attempts").Int(); err != nil || count != 5 {
+		t.Fatalf("wrong code attempts were not counted once per operation: %d %v", count, err)
+	}
+	var guesses int64
+	if err := f.a.DB.Model(&commandRow{}).Where("scope LIKE 'verify:%'").Count(&guesses).Error; err != nil || guesses != 0 {
+		t.Fatal("invalid verification wrote a durable receipt", guesses, err)
 	}
 	status, out, _ = f.call(t, "POST", verifyPath, map[string]string{"registration_id": id, "code": old}, "")
 	assertVerificationError(t, status, out, http.StatusBadRequest, "invalid_verification_code")
@@ -115,6 +127,13 @@ func TestPostgresRegistrationCodeExpiresAndCanBeResent(t *testing.T) {
 	if out["status"] != "verified" {
 		t.Fatal(out)
 	}
+	var completedVerification emailVerification
+	if err := f.a.DB.Take(&completedVerification, "id=?", latestID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if exists, err := f.a.Redis.HExists(t.Context(), f.a.verificationCacheKey(completedVerification), "registration").Result(); err != nil || exists {
+		t.Fatal("committed registration left an active code", exists, err)
+	}
 	status, out, _ = f.call(t, "POST", verifyPath, confirmation, confirmKey)
 	mustOK(t, status, out)
 	status, out, _ = f.call(t, "POST", verifyPath, confirmation, "")
@@ -124,6 +143,47 @@ func TestPostgresRegistrationCodeExpiresAndCanBeResent(t *testing.T) {
 	if out["customer"].(map[string]any)["display_name"] != input["display_name"] || out["operator"].(map[string]any)["id"] != f.a.Installation.OperatorID {
 		t.Fatal("registration lost the confirmed identity or operator", out)
 	}
+}
+
+type failedVerificationMail struct{}
+
+func (failedVerificationMail) Send(context.Context, mail.Message) error {
+	return errors.New("test SMTP unavailable")
+}
+
+func TestPostgresVerificationMailFailureRetriesOriginalPayload(t *testing.T) {
+	f := setupPortal(t)
+	f.openRegistration(t)
+	ctx := t.Context()
+	issue := map[string]string{"email": "smtp-retry@example.test", "password": "customer-password-test", "display_name": "SMTP retry"}
+	const path = "/v1/auth/registrations"
+	issueKey := uuid.NewString()
+	status, issued, _ := f.call(t, "POST", path, issue, issueKey)
+	mustOK(t, status, issued)
+	id := issued["registration_id"].(string)
+	code := f.queuedCodes(t, id)["registration"]
+	f.a.Mail.SetSender(failedVerificationMail{})
+	if err := f.a.RunMailJobs(ctx, "smtp-offline", 1); err != nil {
+		t.Fatal(err)
+	}
+	status, replay, _ := f.call(t, "POST", path, issue, issueKey)
+	mustOK(t, status, replay)
+	if replay["registration_id"] != id || f.queuedCodes(t, id)["registration"] != code {
+		t.Fatal("retry changed the committed mail or OTP")
+	}
+	if err := f.a.DB.Exec(`UPDATE durable_jobs SET available_at=clock_timestamp()
+		WHERE queue='portal-mail' AND payload->>'verification_id'=?`, id).Error; err != nil {
+		t.Fatal(err)
+	}
+	f.a.Mail.SetSender(f.box)
+	if err := f.a.RunMailJobs(ctx, "smtp-recovered", 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.box.messages) != 1 || mailVerificationCode(t, f.box.messages[0]) != code {
+		t.Fatal("recovered SMTP did not deliver the original code")
+	}
+	status, out, _ := f.call(t, "POST", "/v1/auth/verify", map[string]string{"registration_id": id, "code": code}, "")
+	mustOK(t, status, out)
 }
 
 func TestPostgresPasswordResetCodesKeepCustomerAndStaffSeparate(t *testing.T) {
@@ -198,8 +258,12 @@ func TestPostgresPasswordResetCodesKeepCustomerAndStaffSeparate(t *testing.T) {
 	}
 	status, out = complete(unknownID, customerCode, customerPassword)
 	assertVerificationError(t, status, out, http.StatusBadRequest, "invalid_verification_code")
-	status, out = complete(id, customerCode, customerPassword)
-	mustOK(t, status, out)
+	reset := map[string]string{"id": id, "code": customerCode, "password": customerPassword}
+	resetKey := uuid.NewString()
+	for i := 0; i < 2; i++ {
+		status, out, _ := f.call(t, "POST", resetPath+"/complete", reset, resetKey)
+		mustOK(t, status, out)
+	}
 	f.login(t, "customer", known["email"], customerPassword)
 	f.login(t, "staff", known["email"], "owner-password-test")
 	status, out = complete(id, staffCode, staffPassword)
@@ -276,15 +340,30 @@ func assertVerificationError(t *testing.T, status int, body map[string]any, expe
 
 func (f *testApp) queuedCodes(t *testing.T, id string) map[string]string {
 	t.Helper()
-	var rows []struct{ Kind, Ciphertext string }
-	err := f.a.DB.Raw(`SELECT c.kind,m.ciphertext FROM portal_email_verification_codes c
-	 JOIN portal_messages m ON m.subject_id=c.id WHERE c.verification_id=? AND m.status='pending'`, id).Scan(&rows).Error
+	var rows []struct{ Kind, MessageID string }
+	err := f.a.DB.Raw(`SELECT j.payload->>'code_kind' AS kind,j.payload->>'message_id' AS message_id
+		FROM durable_jobs j JOIN portal_email_verifications v ON v.id::text=j.payload->>'verification_id'
+		AND v.generation_id::text=j.payload->>'generation_id'
+		WHERE v.id=? AND j.queue='portal-mail' AND j.status='pending'`, id).Scan(&rows).Error
 	if err != nil {
 		t.Fatal(err)
 	}
 	codes := make(map[string]string, len(rows))
 	for _, row := range rows {
-		plain, err := crypto.Open(f.a.Config.AppKey, row.Ciphertext)
+		var sealed string
+		key := f.a.temporaryKey("otp-mail", row.MessageID)
+		found, err := f.a.readTemporary(t.Context(), key, &sealed)
+		if err != nil || !found {
+			t.Fatal("queued counterparty mail missing from temporary storage", err)
+		}
+		if ttl, err := f.a.Redis.PTTL(t.Context(), key).Result(); err != nil || ttl <= 0 || ttl > verificationCodeLifetime {
+			t.Fatal("queued mail has no bounded lifetime", ttl, err)
+		}
+		var durable int64
+		if err := f.a.DB.Model(&queuedMessage{}).Where("id=?", row.MessageID).Count(&durable).Error; err != nil || durable != 0 {
+			t.Fatal("verification mail was written to PostgreSQL", durable, err)
+		}
+		plain, err := crypto.Open(f.a.Config.AppKey, sealed)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -170,8 +170,13 @@ func TestRenewalMailQueueRecoveryAndNoticeScope(t *testing.T) {
 		if err != nil || delivery.State != "suppressed" || delivery.ErrorCode != "in_app_only" {
 			t.Fatal("ordinary notice attempted to queue email", delivery, err)
 		}
+		var rows int64
+		if err = s.DB.Table("operations_deliveries").Where("notification_id=?", ordinary.ID).Count(&rows).Error; err != nil || rows != 0 {
+			t.Fatal("ordinary notice created a delivery row", rows, err)
+		}
 		// A legacy pending delivery must be suppressed before reading its ciphertext.
-		if err = s.DB.Table("operations_deliveries").Where("notification_id=?", ordinary.ID).Updates(map[string]any{"state": "pending", "message_ciphertext": "unreadable legacy value"}).Error; err != nil {
+		if err = s.DB.Exec(`INSERT INTO operations_deliveries(notification_id,state,message_ciphertext,next_attempt_at)
+ VALUES(?,'pending','unreadable legacy value',clock_timestamp())`, ordinary.ID).Error; err != nil {
 			t.Fatal(err)
 		}
 		before := sender.calls.Load()

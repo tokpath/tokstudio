@@ -36,6 +36,10 @@ func TestPostgresFixedRiskDefaultsRunWithoutOpeningSettings(t *testing.T) {
 	if err = s.DB.Find(&notices).Error; err != nil || len(notices) != 1 || notices[0].RecipientID != owner || notices[0].Severity != "warning" {
 		t.Fatal(notices, err)
 	}
+	var before, after string
+	if err = s.DB.Raw("SELECT xmin::text||':'||xmax::text FROM operations_risk_states WHERE rule_id=?", sales.ID).Row().Scan(&before); err != nil {
+		t.Fatal(err)
+	}
 	_, err = s.RunRisks(ctx, operator)
 	if err != nil {
 		t.Fatal(err)
@@ -44,6 +48,9 @@ func TestPostgresFixedRiskDefaultsRunWithoutOpeningSettings(t *testing.T) {
 	s.DB.Model(&Notification{}).Count(&count)
 	if count != 1 {
 		t.Fatal("duplicate", count)
+	}
+	if err = s.DB.Raw("SELECT xmin::text||':'||xmax::text FROM operations_risk_states WHERE rule_id=?", sales.ID).Row().Scan(&after); err != nil || before != after {
+		t.Fatal("stable risk result rewrote its state", before, after, err)
 	}
 	// Warning age does not invent a critical event; zero is the critical boundary.
 	s.DB.Model(&RiskState{}).Where("rule_id=?", sales.ID).Update("opened_at", time.Now().Add(-48*time.Hour))

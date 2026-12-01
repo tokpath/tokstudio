@@ -111,7 +111,7 @@ func (s *Service) reserveSubscriptionRoute(ctx context.Context, t *gorm.DB, out 
 	if err != nil {
 		return err
 	}
-	return t.Model(&Request{}).Where("id=?", out.ID).Updates(map[string]any{
+	return t.Model(&Request{}).Where("id=? AND accepted_at=?", out.ID, out.AcceptedAt).Updates(map[string]any{
 		"estimate_atg": out.EstimateATG, "customer_hold_id": out.CustomerHoldID, "supply_holds": out.SupplyHolds,
 	}).Error
 }

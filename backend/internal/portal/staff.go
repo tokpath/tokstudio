@@ -3,7 +3,7 @@ package portal
 import (
 	"encoding/json"
 	"errors"
-	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -11,9 +11,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/incentives"
-	"github.com/tokpath/tokstudio/backend/internal/jobs"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	pc "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
+	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 	"gorm.io/gorm"
 )
@@ -119,27 +119,57 @@ func (a *Application) inviteStaff(c *gin.Context, op organization.Operator, acto
 		token := record.ID + "." + proof + "." + inv.Token
 		link := origin + "/staff-invitation?token=" + url.QueryEscape(token)
 		if in.DeliveryMode == "manual" {
-			return gin.H{"id": inv.ID, "status": "invitation_created", "email": inv.Email, "access_url": link, "message": "此邮箱已有经营人员账号，原密码保持不变。请将邀请链接交给本人，72 小时内使用原密码接受邀请"}, nil
+			if err := a.writeTemporarySecret(ctx, a.temporaryKey("staff-invite-link", record.ID), link, inv.ExpiresAt); err != nil {
+				return nil, err
+			}
+			return gin.H{"id": inv.ID, "status": "invitation_created", "email": inv.Email, "link_ref": record.ID, "message": "此邮箱已有经营人员账号，原密码保持不变。请将邀请链接交给本人，72 小时内使用原密码接受邀请"}, nil
 		}
 		b, e := a.Organization.GetBrand(ctx, tx, op.BrandID)
 		if e != nil {
 			return nil, e
 		}
 		message := mail.Message{ID: uuid.NewString(), To: inv.Email, BrandID: op.BrandID, Brand: b.Name, Subject: httpx.LocalizedText(httpx.RequestLocale(c.Request), "经营人员邀请"), Text: strings.ReplaceAll(httpx.LocalizedText(httpx.RequestLocale(c.Request), "您受邀加入 {name}。请使用此邮箱接受邀请："), "{name}", op.Name) + "\n" + link}
-		encoded, _ := json.Marshal(message)
-		cipher, e := pc.Seal(a.Config.AppKey, string(encoded))
-		if e != nil {
-			return nil, e
-		}
-		row := queuedMessage{ID: message.ID, SubjectID: record.ID, Ciphertext: cipher, Status: "pending", ExpiresAt: inv.ExpiresAt, CreatedAt: time.Now().UTC()}
-		if e = tx.Create(&row).Error; e != nil {
-			return nil, e
-		}
-		payload, _ := json.Marshal(map[string]string{"message_id": message.ID})
-		_, e = a.Jobs.EnqueueTx(tx, jobs.Input{Queue: "portal-mail", Kind: "staff_invitation", BusinessKey: message.ID, Payload: payload, MaxAttempts: 12})
-		return commandResult(inv.ID, "invitation_queued"), e
+		return commandResult(inv.ID, "invitation_queued"), a.enqueueMail(tx, record.ID, "staff_invitation", inv.ExpiresAt, message)
 	})
-	jsonResponse(c, raw, e)
+	a.staffInvitationResponse(c, raw, e)
+}
+
+func (a *Application) staffInvitationResponse(c *gin.Context, raw json.RawMessage, err error) {
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	var result gin.H
+	if err = json.Unmarshal(raw, &result); err != nil {
+		handleError(c, err)
+		return
+	}
+	if id, ok := result["link_ref"].(string); ok {
+		delete(result, "link_ref")
+		ctx := c.Request.Context()
+		var available challenge
+		err = a.DB.WithContext(ctx).Select("id").Take(&available,
+			"id=? AND kind='staff_invitation_manual' AND completed_at IS NULL AND expires_at>clock_timestamp()", id).Error
+		if err == nil {
+			var link string
+			var found bool
+			link, found, err = a.readTemporarySecret(ctx, a.temporaryKey("staff-invite-link", id))
+			if err == nil && found {
+				result["access_url"] = link
+			}
+		}
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			handleError(c, err)
+			return
+		}
+		if result["access_url"] == nil {
+			result["message"] = "此邀请链接已失效。若对方尚未加入，请重新邀请。"
+		}
+	}
+	if message, ok := result["message"].(string); ok {
+		result["message"] = httpx.LocalizedText(httpx.RequestLocale(c.Request), message)
+	}
+	c.JSON(http.StatusOK, result)
 }
 
 func expireReplacedOwnerInvitations(tx *gorm.DB, operatorID string) error {
@@ -163,11 +193,12 @@ func (a *Application) acceptStaff(c *gin.Context) {
 	if !body(c, &in) {
 		return
 	}
-	if a.throttle(c.Request.Context(), "staff-accept:"+c.ClientIP()) != nil {
-		fail(c, 429, "auth_rate", "请求过于频繁", false)
+	if err := a.throttle(c.Request.Context(), "staff-accept:"+c.ClientIP()); err != nil {
+		handleError(c, err)
 		return
 	}
 	ctx := c.Request.Context()
+	var manualChallengeID string
 	raw, e := a.command(c, "staff-accept:"+brand(c).ID, in, func(tx *gorm.DB) (any, error) {
 		ch, proof, e := a.verifiedChallenge(c, tx, in.Token, "")
 		if e != nil {
@@ -213,8 +244,14 @@ func (a *Application) acceptStaff(c *gin.Context) {
 		if e = tx.Model(&challenge{}).Where("id=?", ch.ID).Update("completed_at", time.Now()).Error; e != nil {
 			return nil, e
 		}
+		if ch.Kind == "staff_invitation_manual" {
+			manualChallengeID = ch.ID
+		}
 		return commandResult(staff.ID, "staff_invitation_accepted"), nil
 	})
+	if e == nil && manualChallengeID != "" {
+		a.deleteTemporary(ctx, a.temporaryKey("staff-invite-link", manualChallengeID))
+	}
 	jsonResponse(c, raw, e)
 }
 func (a *Application) publishKOL(c *gin.Context) {

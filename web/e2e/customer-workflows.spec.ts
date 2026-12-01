@@ -201,3 +201,23 @@ test("playground permits navigation during submission and checks the original re
     releasePost();
   }
 });
+
+test("copies an API key after an asynchronous reveal using the browser clipboard", async ({ page }) => {
+  await speechExperienceAPI(page);
+  let received!: () => void;
+  const requestStarted = new Promise<void>(resolve => { received = resolve; });
+  let release!: () => void;
+  const waitForServer = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/me/keys/*/secret", async route => {
+    received();
+    await waitForServer;
+    await route.fulfill({ json: { secret: "th_browser_clipboard_fixture" } });
+  });
+  await page.goto("/workspace/keys");
+  const copy = page.getByRole("button", { name: "复制密钥", exact: true });
+  await copy.click();
+  await requestStarted;
+  release();
+  await expect(copy.locator("svg.lucide-check")).toBeVisible();
+  await expect(page.locator('input[value="th_browser_clipboard_fixture"]')).toHaveCount(0);
+});

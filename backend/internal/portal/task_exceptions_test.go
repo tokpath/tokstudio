@@ -38,6 +38,29 @@ func (f *testApp) taskScheduleFixture(t *testing.T, subject string, job jobs.Job
 	}
 }
 
+func TestPostgresCompletedMaintenancePruningPreservesOutcomeAndException(t *testing.T) {
+	f := setupPortal(t)
+	old := time.Now().UTC().AddDate(0, 0, -35)
+	plain := f.taskFixture(t, "portal-maintenance", "retention", "retention:subject:1", "completed", false, old, `{}`)
+	exhausted := f.taskFixture(t, "portal-maintenance", "retention", "retention:subject:2", "completed", true, old.Add(time.Minute), `{}`)
+	checkpoint := f.taskFixture(t, "portal-maintenance", "retention", "retention:subject:3", "completed", false, old.Add(2*time.Minute), `{}`)
+	current := f.taskFixture(t, "portal-maintenance", "retention", "retention:subject:4", "pending", false, old.Add(3*time.Minute), `{}`)
+	business := f.taskFixture(t, "portal-maintenance", "package_change", "package_change:subject:1", "completed", false, old, `{}`)
+	f.taskScheduleFixture(t, "subject", current, `{}`)
+	completed := []string{plain.ID, exhausted.ID, checkpoint.ID, business.ID}
+	if err := f.a.DB.Model(&jobs.Job{}).Where("id IN ?", completed).Update("completed_at", old).Error; err != nil {
+		t.Fatal(err)
+	}
+	removed, err := f.a.pruneCompletedMaintenanceJobs(t.Context(), time.Now().UTC().AddDate(0, 0, -30), 10)
+	if err != nil || removed != 1 {
+		t.Fatal("maintenance cleanup removed an unsafe range", removed, err)
+	}
+	var found int64
+	if err = f.a.DB.Model(&jobs.Job{}).Where("id=?", plain.ID).Count(&found).Error; err != nil || found != 0 {
+		t.Fatal("old completed scan was retained", found, err)
+	}
+}
+
 func TestPostgresTaskExceptionsGroupCurrentFailuresAndGuardRecovery(t *testing.T) {
 	f := setupPortal(t)
 	ctx, now := t.Context(), time.Now().UTC().Truncate(time.Microsecond).Add(-time.Hour)

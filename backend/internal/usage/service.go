@@ -149,6 +149,10 @@ type Request struct {
 	CompletedAt         *time.Time             `json:"completed_at,omitempty"`
 }
 
+// Resolve the immutable partition key in the same statement as the body read.
+const requestByID = "(id,accepted_at) = (SELECT id,accepted_at FROM usage_request_identities WHERE id=?)"
+const requestByBusinessKey = "(id,accepted_at) = (SELECT id,accepted_at FROM usage_request_identities WHERE key_id=? AND source=? AND business_key=?)"
+
 func (Request) TableName() string { return "usage_requests" }
 func terminal(status string) bool {
 	return status == "completed" || status == "failed" || status == "free" || status == "cancelled"

@@ -34,10 +34,22 @@ type CatalogRates struct {
 }
 
 func (r CatalogRates) CoverageRates(ctx context.Context, tx *gorm.DB, operator string, at time.Time) (CoverageRates, error) {
+	return r.coverageRates(ctx, tx, operator, at, true)
+}
+
+func (r CatalogRates) ReadCoverageRates(ctx context.Context, tx *gorm.DB, operator string, at time.Time) (CoverageRates, error) {
+	return r.coverageRates(ctx, tx, operator, at, false)
+}
+
+func (r CatalogRates) coverageRates(ctx context.Context, tx *gorm.DB, operator string, at time.Time, observing bool) (CoverageRates, error) {
 	out := CoverageRates{Children: map[string]*big.Rat{}, ChildrenProvisional: map[string]bool{}}
 	c := r.Catalog.WithDB(tx)
 	c.Operators = CatalogDirectory{r.Organization, tx}
-	version, e := c.LockRevision(ctx)
+	readRevision := c.Revision
+	if observing {
+		readRevision = c.LockRevision
+	}
+	version, e := readRevision(ctx)
 	if e != nil {
 		return out, e
 	}
@@ -65,7 +77,7 @@ func (r CatalogRates) CoverageRates(ctx context.Context, tx *gorm.DB, operator s
 		out.Direct = direct
 	}
 	out.DirectProvisional = !complete
-	out.DirectLiability, e = observedCoverageRate(tx, operator, operator, direct, complete, at, now)
+	out.DirectLiability, e = observedCoverageRate(tx, operator, operator, direct, complete, at, now, observing)
 	if e != nil {
 		return out, e
 	}
@@ -78,11 +90,20 @@ func (r CatalogRates) CoverageRates(ctx context.Context, tx *gorm.DB, operator s
 		if e != nil {
 			return out, e
 		}
-		out.Children[p.ID], e = observedCoverageRate(tx, operator, p.ID, factor, complete, at, now)
+		out.Children[p.ID], e = observedCoverageRate(tx, operator, p.ID, factor, complete, at, now, observing)
 		if e != nil {
 			return out, e
 		}
 		out.ChildrenProvisional[p.ID] = !complete
+	}
+	if !observing {
+		current, e := c.Revision(ctx)
+		if e != nil {
+			return out, e
+		}
+		if current != version {
+			return out, catalog.ErrCatalogVersion
+		}
 	}
 	return out, nil
 }
@@ -99,7 +120,7 @@ func (coverageRateObservation) TableName() string { return "cooperation_coverage
 // CatalogRates holds the shared catalog revision lock. Complete current prices
 // replace the observation; incomplete configuration keeps known responsibility
 // and reserves at least one upstream ATG per downstream ATG, never zero.
-func observedCoverageRate(tx *gorm.DB, operator, beneficiary string, known *big.Rat, complete bool, at, now time.Time) (*big.Rat, error) {
+func observedCoverageRate(tx *gorm.DB, operator, beneficiary string, known *big.Rat, complete bool, at, now time.Time, observing bool) (*big.Rat, error) {
 	var prior coverageRateObservation
 	found := tx.Where("operator_id=? AND beneficiary_id=?", operator, beneficiary).Limit(1).Find(&prior)
 	if found.Error != nil {
@@ -113,7 +134,7 @@ func observedCoverageRate(tx *gorm.DB, operator, beneficiary string, known *big.
 			return nil, ErrCoverage
 		}
 	}
-	if known != nil && !at.After(now) && (previous == nil || !at.Before(prior.UpdatedAt)) && (complete || previous == nil || known.Cmp(previous) > 0) {
+	if observing && known != nil && !at.After(now) && (previous == nil || !at.Before(prior.UpdatedAt)) && (complete || previous == nil || known.Cmp(previous) > 0) {
 		row := coverageRateObservation{operator, beneficiary, known.Num().String(), known.Denom().String(), at}
 		if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "operator_id"}, {Name: "beneficiary_id"}}, DoUpdates: clause.AssignmentColumns([]string{"numerator", "denominator", "updated_at"})}).Create(&row).Error; err != nil {
 			return nil, err

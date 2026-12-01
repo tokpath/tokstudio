@@ -249,7 +249,7 @@ func (r *Replenisher) prepare(ctx context.Context, a ReplenishmentAuthorization)
 		if e != nil {
 			return e
 		}
-		coverage, e := r.Cooperation.Coverage(ctx, t, a.BuyerID, now)
+		coverage, e := r.Cooperation.ReadCoverage(ctx, t, a.BuyerID, now)
 		if e != nil {
 			return e
 		}
@@ -316,13 +316,17 @@ func (r *Replenisher) Run(ctx context.Context, limit int) ([]ReplenishmentAttemp
 		limit = 20
 	}
 	authorizations := []ReplenishmentAuthorization{}
-	if e := r.Cooperation.DB.WithContext(ctx).Where("enabled").Order("last_checked_at,buyer_id").Limit(limit).Find(&authorizations).Error; e != nil {
+	if e := r.Cooperation.DB.WithContext(ctx).Raw(`WITH due AS (
+ SELECT a.id FROM cooperation_replenishment_authorizations a
+ WHERE a.enabled AND (a.updated_at>a.last_checked_at OR a.last_checked_at<=statement_timestamp()-interval '30 seconds')
+ AND NOT EXISTS (SELECT 1 FROM cooperation_replenishment_attempts j WHERE j.buyer_id=a.buyer_id
+  AND j.state NOT IN ('completed','cancelled_unpaid','failed_unpaid'))
+ ORDER BY a.last_checked_at,a.buyer_id LIMIT ? FOR UPDATE OF a SKIP LOCKED
+) UPDATE cooperation_replenishment_authorizations a SET last_checked_at=clock_timestamp()
+ FROM due WHERE a.id=due.id RETURNING a.*`, limit).Scan(&authorizations).Error; e != nil {
 		return nil, e
 	}
 	for _, a := range authorizations {
-		if e := r.Cooperation.DB.WithContext(ctx).Model(&ReplenishmentAuthorization{}).Where("id=?", a.ID).Update("last_checked_at", gorm.Expr("clock_timestamp()")).Error; e != nil {
-			return nil, e
-		}
 		if _, e := r.prepare(ctx, a); e != nil {
 			if e = r.noticePreparationFailure(ctx, a, e); e != nil {
 				return nil, e
@@ -331,7 +335,15 @@ func (r *Replenisher) Run(ctx context.Context, limit int) ([]ReplenishmentAttemp
 	}
 	jobs := []ReplenishmentAttempt{}
 	e := r.Cooperation.DB.WithContext(ctx).Transaction(func(t *gorm.DB) error {
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).Where("state NOT IN ('completed','cancelled_unpaid','failed_unpaid') AND (lease_until IS NULL OR lease_until<clock_timestamp())").Order("updated_at,id").Limit(limit).Find(&jobs).Error; e != nil {
+		if e := t.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).Where(`state NOT IN ('completed','cancelled_unpaid','failed_unpaid')
+ AND (lease_until IS NULL OR lease_until<clock_timestamp())
+ AND (state='prepared' OR error_code='' OR updated_at<=statement_timestamp()-interval '30 seconds'
+  OR EXISTS (SELECT 1 FROM cooperation_purchase_orders p WHERE p.id=cooperation_replenishment_attempts.purchase_order_id
+   AND (p.status IN ('completed','closed') OR p.status='paid' AND cooperation_replenishment_attempts.error_code<>'verified_payment_delivery_pending'))
+  OR EXISTS (SELECT 1 FROM cooperation_purchase_orders p JOIN payments_verified_facts f
+   ON f.order_id=p.id::text AND f.operator_id=p.supplier_id::text AND f.kind='receipt'
+   WHERE p.id=cooperation_replenishment_attempts.purchase_order_id
+   AND f.receipt_id IS NOT NULL AND f.observed_at>cooperation_replenishment_attempts.updated_at))`).Order("updated_at,id").Limit(limit).Find(&jobs).Error; e != nil {
 			return e
 		}
 		for i := range jobs {

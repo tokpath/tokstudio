@@ -6,8 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Code2, KeyRound, Search } from "lucide-react";
-import { request } from "@/lib/api-client";
-import { collection, ModelSchema, type Model } from "@/lib/contracts";
+import type { Model } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,12 +14,12 @@ import { useProduct } from "./context";
 import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, When } from "./shared";
 import { ContextHelp, CopyButton } from "./customer-ui";
 import { FieldHelp } from "./field-help";
+import { publicModelList } from "./resource-page-query";
 import { KeyEditor } from "./customer-keys";
 
 export function usePublicModels() {
   return useQuery({
-    queryKey: ["public-models"],
-    queryFn: ({ signal }) => request("/api/v1/public/models", collection(ModelSchema), { signal }),
+    ...publicModelList(),
     refetchOnWindowFocus: "always",
     refetchInterval: query => {
       const now = Date.now();

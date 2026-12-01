@@ -40,7 +40,7 @@ func (s *Service) RunImageTask(ctx context.Context, request Request) error {
 		return err
 	}
 	var payload Request
-	err := s.DB.WithContext(ctx).Select("async_input").Take(&payload, "id=? AND status='accepted'", request.ID).Error
+	err := s.DB.WithContext(ctx).Select("async_input").Take(&payload, "id=? AND accepted_at=? AND status='accepted'", request.ID, request.AcceptedAt).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil
 	}
@@ -63,7 +63,7 @@ func (s *Service) RunImageTask(ctx context.Context, request Request) error {
 
 func (s *Service) reconcileImageTask(ctx context.Context, request Request) error {
 	var attempt AttemptRecord
-	err := s.DB.WithContext(ctx).Select("usage").Where("request_id=? AND state='completed' AND usage->>'reliable'='true'", request.ID).
+	err := s.DB.WithContext(ctx).Select("usage").Where("request_id=? AND request_accepted_at=? AND state='completed' AND usage->>'reliable'='true'", request.ID, request.AcceptedAt).
 		Order("started_at DESC").Take(&attempt).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil

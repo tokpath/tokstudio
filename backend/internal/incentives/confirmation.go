@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"gorm.io/gorm"
 )
 
@@ -26,7 +27,7 @@ func (s *Service) AccrueGrantEvent(ctx context.Context, tx *gorm.DB, in GrantEve
 			return err
 		}
 		var prior confirmationRow
-		q := tx.Where("source_event_id=?", in.EventID).Limit(1).Find(&prior)
+		q := confirmationBySource(tx, in.EventID).Limit(1).Find(&prior)
 		if q.Error != nil {
 			return q.Error
 		}
@@ -54,6 +55,9 @@ func (s *Service) AccrueGrantEvent(ctx context.Context, tx *gorm.DB, in GrantEve
 		}
 		if occurred.After(instant.At.Add(time.Second)) {
 			return ErrInvalidInput
+		}
+		if err := db.EnsureHistoricalMonth(tx, occurred, "incentives"); err != nil {
+			return err
 		}
 		policy, err := s.policyForCustomerAt(tx, in.OperatorID, in.CustomerID, occurred)
 		if err != nil {
@@ -93,7 +97,7 @@ func (s *Service) AccrueGrantEvent(ctx context.Context, tx *gorm.DB, in GrantEve
 					}
 					return err
 				}
-				amount, err := s.commissionAmount(tx, in.OperatorID, in.OrderID, *hop.customer, e.ID, hop.number, in.PaidMoney, hop.rate)
+				amount, err := s.commissionAmount(tx, in.OperatorID, in.OrderID, *hop.customer, e.ID, e.OccurredAt, hop.number, in.PaidMoney, hop.rate)
 				if err != nil {
 					return err
 				}
@@ -124,6 +128,12 @@ func (s *Service) AccrueGrantEvent(ctx context.Context, tx *gorm.DB, in GrantEve
 	})
 }
 
+func confirmationBySource(tx *gorm.DB, eventID string) *gorm.DB {
+	return tx.Where(`source_event_id=? AND occurred_at=(
+ SELECT occurred_at FROM incentives_confirmation_identities WHERE source_event_id=?
+)`, eventID, eventID)
+}
+
 type commissionCarry struct {
 	OperatorID, OrderID, BeneficiaryID            string
 	Hop                                           int
@@ -131,7 +141,7 @@ type commissionCarry struct {
 	RemainderRat                                  string
 }
 
-func (s *Service) commissionAmount(tx *gorm.DB, operator, order, customer, eventID string, hop int, base, rate ledger.Decimal) (ledger.Decimal, error) {
+func (s *Service) commissionAmount(tx *gorm.DB, operator, order, customer, eventID string, occurredAt time.Time, hop int, base, rate ledger.Decimal) (ledger.Decimal, error) {
 	var carry commissionCarry
 	q := tx.Table("incentives_commission_carries").Where("order_id=? AND beneficiary_id=? AND hop=?", order, customer, hop).Limit(1).Find(&carry)
 	if q.Error != nil {
@@ -146,7 +156,7 @@ func (s *Service) commissionAmount(tx *gorm.DB, operator, order, customer, event
 	if amount.Sign() < 0 || !amount.Valid() || !nextBase.Valid() {
 		return ledger.Zero(), ErrConflict
 	}
-	if err := tx.Exec(`INSERT INTO incentives_commission_bases(event_id,order_id,beneficiary_id,hop,base_money) VALUES(?,?,?,?,?)`, eventID, order, customer, hop, base).Error; err != nil {
+	if err := tx.Exec(`INSERT INTO incentives_commission_bases(event_id,order_id,beneficiary_id,hop,base_money,occurred_at) VALUES(?,?,?,?,?,?)`, eventID, order, customer, hop, base, occurredAt).Error; err != nil {
 		return ledger.Zero(), err
 	}
 	err := tx.Exec(`INSERT INTO incentives_commission_carries(operator_id,order_id,beneficiary_id,hop,base_money,credited_money,reversed_money,rate,remainder_rat) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(order_id,beneficiary_id,hop) DO UPDATE SET base_money=EXCLUDED.base_money,credited_money=EXCLUDED.credited_money,remainder_rat=EXCLUDED.remainder_rat`, operator, order, customer, hop, nextBase, carry.CreditedMoney.Add(amount), carry.ReversedMoney, rate, remainder.RatString()).Error
@@ -201,7 +211,7 @@ func (s *Service) advance(ctx context.Context, tx *gorm.DB, operator, customer s
 		if err = tx.Model(&qualificationRow{}).Where("operator_id=? AND customer_id=?", operator, e.CustomerID).Update("confirmed_money", next).Error; err != nil {
 			return err
 		}
-		if err = tx.Model(&e).Update("status", "confirmed").Error; err != nil {
+		if err = tx.Model(&e).Where("occurred_at=?", e.OccurredAt).Update("status", "confirmed").Error; err != nil {
 			return err
 		}
 		if err = s.maybeQualify(ctx, tx, operator, e.CustomerID, e.ConfirmAt); err != nil {
@@ -219,7 +229,10 @@ func (s *Service) advance(ctx context.Context, tx *gorm.DB, operator, customer s
 	}
 	// A previously disputed release can mature after its source was confirmed.
 	var entries []commissionRow
-	if err := tx.Where(`operator_id=? AND beneficiary_id=? AND status='frozen' AND confirm_at<=? AND event_id IN (SELECT id FROM incentives_confirmation_events WHERE status='confirmed')`, operator, customer, asOf).Order("confirm_at,id").Find(&entries).Error; err != nil {
+	if err := tx.Where(`operator_id=? AND beneficiary_id=? AND status='frozen' AND confirm_at<=?
+ AND 'confirmed'=(SELECT source.status FROM incentives_confirmation_events source
+  WHERE (source.id,source.occurred_at)=(SELECT id,occurred_at FROM incentives_confirmation_identities
+   WHERE id=incentives_commission_entries.event_id))`, operator, customer, asOf).Order("confirm_at,id").Find(&entries).Error; err != nil {
 		return err
 	}
 	for _, e := range entries {
@@ -240,25 +253,11 @@ func (s *Service) maybeQualify(ctx context.Context, tx *gorm.DB, operator, custo
 	if q.AcquiredAt != nil {
 		return nil
 	}
-	p, err := s.policyForCustomerAt(tx, operator, customer, at)
-	if err != nil {
+	p, qualified, err := s.qualifyingPolicy(tx, operator, customer, at, nil)
+	if err != nil || !qualified {
 		return err
 	}
 	threshold := p.QualificationThreshold()
-	if threshold == nil {
-		return nil
-	}
-	var knownPendingCorrections ledger.Decimal
-	if err = tx.Model(&confirmationRow{}).Select("COALESCE(SUM(paid_money),0)").Where("operator_id=? AND customer_id=? AND kind='correction' AND status='pending' AND confirm_at<=? AND occurred_at<=?", operator, customer, at, at).Scan(&knownPendingCorrections).Error; err != nil {
-		return err
-	}
-	var confirmedAtTime ledger.Decimal
-	if err = tx.Model(&confirmationRow{}).Select("COALESCE(SUM(paid_money),0)").Where("operator_id=? AND customer_id=? AND status='confirmed' AND confirm_at<=? AND (kind<>'correction' OR occurred_at<=?)", operator, customer, at, at).Scan(&confirmedAtTime).Error; err != nil {
-		return err
-	}
-	if confirmedAtTime.Add(knownPendingCorrections).Cmp(*threshold) < 0 {
-		return nil
-	}
 	c, err := s.org.GetCustomer(ctx, tx, customer)
 	if err != nil {
 		return err
@@ -297,6 +296,23 @@ func (s *Service) maybeQualify(ctx context.Context, tx *gorm.DB, operator, custo
 		return err
 	}
 	return s.event(tx, operator, customer, "qualification.acquired", map[string]any{"customer_id": customer, "policy_id": p.ID, "acquired_at": acquired})
+}
+
+func (s *Service) qualifyingPolicy(tx *gorm.DB, operator, customer string, at time.Time, through *BusinessInstant) (Policy, bool, error) {
+	p, err := s.policyForCustomerAt(tx, operator, customer, at)
+	threshold := p.QualificationThreshold()
+	if err != nil || threshold == nil {
+		return p, false, err
+	}
+	q := tx.Model(&confirmationRow{}).Where("operator_id=? AND customer_id=? AND confirm_at<=? AND (kind<>'correction' OR occurred_at<=?)", operator, customer, at, at)
+	if through == nil {
+		q = q.Where("(status='confirmed' OR (status='pending' AND kind='correction'))")
+	} else {
+		q = q.Where("(status='confirmed' OR (status='pending' AND (kind='correction' OR (confirm_at,business_sequence)<=(?,?))))", through.At, through.Sequence)
+	}
+	var amount ledger.Decimal
+	err = q.Select("COALESCE(SUM(paid_money),0)").Scan(&amount).Error
+	return p, err == nil && amount.Cmp(*threshold) >= 0, err
 }
 
 func (s *Service) settleAvailableOffsets(ctx context.Context, tx *gorm.DB, operator, customer string) error {
@@ -357,7 +373,7 @@ func (s *Service) releaseCommission(ctx context.Context, tx *gorm.DB, e Commissi
 	}
 	amount := e.AmountMoney.Sub(e.ReversedMoney)
 	if amount.IsZero() {
-		return tx.Model(&commissionRow{}).Where("id=?", e.ID).Update("status", "reversed").Error
+		return tx.Model(&commissionRow{}).Where("id=? AND created_at=?", e.ID, e.CreatedAt).Update("status", "reversed").Error
 	}
 	q, err := s.ensureQualification(tx, e.OperatorID, e.BeneficiaryID)
 	if err != nil {
@@ -411,7 +427,8 @@ func (s *Service) releaseCommission(ctx context.Context, tx *gorm.DB, e Commissi
 	if _, err = s.ledger.Post(ctx, tx, ledger.Posting{OperatorID: e.OperatorID, BusinessKey: "commission-release:" + e.ID, Kind: "commission_release", SourceID: e.ID, ActorID: "system:confirmation", Reason: "confirmed commission; pending recovery settled first", Lines: lines}); err != nil {
 		return err
 	}
-	return tx.Model(&commissionRow{}).Where("id=?", e.ID).Updates(map[string]any{"status": "available", "offset_money": offset}).Error
+	return tx.Model(&commissionRow{}).Where("id=? AND created_at=?", e.ID, e.CreatedAt).
+		Updates(map[string]any{"status": "available", "offset_money": offset}).Error
 }
 func (s *Service) consumeOffsets(tx *gorm.DB, operator, customer string, amount ledger.Decimal) error {
 	var rows []struct {

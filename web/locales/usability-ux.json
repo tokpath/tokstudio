@@ -575,6 +575,14 @@
     "ms": "E-mel ini sudah mempunyai akaun kakitangan pengendali, dan kata laluannya tidak berubah. Berikan pautan jemputan kepada pemegang akaun supaya mereka boleh menerimanya dalam 72 jam menggunakan kata laluan sedia ada.",
     "th": "อีเมลนี้มีบัญชีพนักงานของผู้ดำเนินงานอยู่แล้วและรหัสผ่านไม่เปลี่ยนแปลง ส่งลิงก์คำเชิญให้เจ้าของบัญชียอมรับภายใน 72 ชั่วโมงด้วยรหัสผ่านเดิม"
   },
+  "此邀请链接已失效。若对方尚未加入，请重新邀请。": {
+    "en": "This invitation link is no longer valid. Send a new invitation if the recipient has yet to join.",
+    "ja": "この招待リンクは無効です。相手がまだ参加していない場合は、招待を送り直してください。",
+    "ru": "Эта ссылка-приглашение больше не действует. Если получатель ещё не присоединился, отправьте новое приглашение.",
+    "hi": "यह आमंत्रण लिंक अब मान्य नहीं है। अगर प्राप्तकर्ता अभी तक शामिल नहीं हुआ है, तो नया आमंत्रण भेजें।",
+    "ms": "Pautan jemputan ini sudah tidak sah. Hantar jemputan baharu jika penerima belum menyertai.",
+    "th": "ลิงก์คำเชิญนี้ใช้ไม่ได้แล้ว หากผู้รับยังไม่ได้เข้าร่วม โปรดส่งคำเชิญใหม่"
+  },
   "。请使用此邮箱接受邀请：\n": {
     "en": ". Use this email to accept the invitation:\n",
     "ja": "。このメールアドレスで招待を承諾してください：\n",
@@ -8441,5 +8449,21 @@
     "hi": "परिवर्तन के बाद इस खाते की शेष राशि",
     "ms": "Baki akaun ini selepas perubahan",
     "th": "ยอดคงเหลือของบัญชีนี้หลังรายการ"
+  },
+  "无法读取密钥，请重试。": {
+    "en": "Could not retrieve the key. Try again.",
+    "ja": "キーを取得できません。もう一度お試しください。",
+    "ru": "Не удалось получить ключ. Повторите попытку.",
+    "hi": "कुंजी प्राप्त नहीं हो सकी। फिर से प्रयास करें।",
+    "ms": "Kunci tidak dapat diperoleh. Cuba lagi.",
+    "th": "ไม่สามารถเรียกคีย์ได้ โปรดลองอีกครั้ง"
+  },
+  "按 UTC 筛选最近一个日历月的调用，最新在前。输入完整请求编号可查询历史调用。": {
+    "en": "Requests from the past calendar month (UTC), newest first. Enter a full request ID to look up an older call.",
+    "ja": "UTC の直近1か月の呼び出しを新しい順に表示します。過去の呼び出しはリクエスト ID 全体で検索できます。",
+    "ru": "Вызовы за последний календарный месяц по UTC, сначала новые. Для поиска более раннего вызова введите полный ID запроса.",
+    "hi": "पिछले एक कैलेंडर माह (UTC) के अनुरोध, नवीनतम पहले। पुराना अनुरोध खोजने के लिए उसकी पूरी आईडी दर्ज करें।",
+    "ms": "Panggilan dalam sebulan kalendar terakhir (UTC), yang terbaru dahulu. Masukkan ID permintaan penuh untuk mencari panggilan lama.",
+    "th": "แสดงคำขอในช่วงหนึ่งเดือนปฏิทินล่าสุดตาม UTC โดยเรียงจากใหม่ไปเก่า ระบุรหัสคำขอเต็มเพื่อค้นหาคำขอเก่า"
   }
 }

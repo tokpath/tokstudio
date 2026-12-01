@@ -51,6 +51,10 @@ func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
 	if e != nil || len(rows) != 1 {
 		t.Fatal(rows, e)
 	}
+	var originalVersion string
+	if e = db.Raw("SELECT xmin::text FROM model_pricing_rows").Row().Scan(&originalVersion); e != nil {
+		t.Fatal(e)
+	}
 	pinned, e := s.Snapshot(ctx, "openai", "gpt-test", time.Now())
 	if e != nil {
 		t.Fatal(e)
@@ -85,7 +89,10 @@ func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
 	if e = s.RunSync(ctx); e != nil || requests.Load() != 3 {
 		t.Fatal("24h automatic sync did not run", requests.Load(), e)
 	}
-
+	var currentVersion string
+	if e = db.Raw("SELECT xmin::text FROM model_pricing_rows").Row().Scan(&currentVersion); e != nil || originalVersion != currentVersion {
+		t.Fatal("identical sheet rewrote its price rows", originalVersion, currentVersion, e)
+	}
 }
 func TestPostgresActualCostRegistrationStaysSimpleAndScoped(t *testing.T) {
 	db := dbtest.New(t)

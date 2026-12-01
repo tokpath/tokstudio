@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import { request } from "@/lib/api-client";
 import { collection, NotificationSchema, CommandResultSchema } from "@/lib/contracts";
 import { safeAssetURL } from "@/lib/decimal";
-import { WorkspaceShell } from "./workspace-shell";
 import { CustomerKeys } from "./customer-keys";
 import { CustomerPlans } from "./customer-plans";
 import { CustomerModels } from "./customer-models";
@@ -40,7 +39,7 @@ export function CustomerPage({ section, initialPlan }: { section: string; initia
     case "withdrawals": case "refunds": case "invoices": case "account": case "credit-sources": content = <ResourceScreen resource={`${section}/workspace`} customer />; break;
     default: content = <Empty title={t("页面不存在")}><Link href="/workspace" className="underline">{t("返回概览")}</Link></Empty>;
   }
-  return <WorkspaceShell>{content}</WorkspaceShell>;
+  return content;
 }
 function CustomerTopups() {
   const [record, setRecord] = useCustomerOrderRecord();

@@ -59,8 +59,9 @@ func (a *Application) taskExceptions(ctx context.Context, cursor string, limit i
 	 WHERE j.status<>'completed' AND j.exhausted_at IS NOT NULL
 	 AND NOT EXISTS (SELECT 1 FROM portal_schedules s WHERE j.queue='portal-maintenance'
 	  AND regexp_replace(j.business_key, ':[0-9]+$', '')=s.id)
-	 AND NOT (j.queue='portal-mail' AND EXISTS (SELECT 1 FROM portal_messages m
-	  WHERE m.id::text=j.payload->>'message_id' AND (m.expires_at<=now() OR m.status='accepted')))
+	 AND NOT (j.queue='portal-mail' AND (COALESCE((j.payload->>'expires_at')::timestamptz<=now(),false)
+	  OR EXISTS (SELECT 1 FROM portal_messages m
+	   WHERE m.id::text=j.payload->>'message_id' AND (m.expires_at<=now() OR m.status='accepted'))))
 	) SELECT * FROM (
 	 SELECT id,queue,kind,payload,max_attempts,last_error,exhausted_at,current_job_id,current_status FROM exceptions
 	 UNION ALL

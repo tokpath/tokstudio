@@ -129,23 +129,25 @@ func (s *Service) RunSync(ctx context.Context) error {
 			return nil
 		}
 		var cfg Settings
-		if e := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&cfg, "id='platform'").Error; e != nil {
+		if e := tx.First(&cfg, "id='platform'").Error; e != nil {
 			return e
 		}
 		now := time.Now().UTC()
-		if !cfg.SyncRequested && (cfg.LastSuccessAt != nil && now.Before(cfg.LastSuccessAt.Add(24*time.Hour))) {
+		if !cfg.syncDue(now) {
 			return nil
 		}
-		if !cfg.SyncRequested && cfg.LastAttemptAt != nil && now.Before(cfg.LastAttemptAt.Add(5*time.Minute)) {
-			return nil
+		if e := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&cfg, "id='platform'").Error; e != nil {
+			return e
 		}
 		source := "https://getbifrost.ai/datasheet"
 		if s.AllowTestLoopback && s.TestSourceURL != "" {
 			source = s.TestSourceURL
 		}
 		payload, e := s.fetch(ctx, source)
+		digest := sha256.Sum256(payload)
+		version := hex.EncodeToString(digest[:])
 		var rows []tables.TableModelPricing
-		if e == nil {
+		if e == nil && version != cfg.SheetVersion {
 			rows, e = parseSheet(ctx, payload)
 		}
 		if e != nil {
@@ -153,8 +155,9 @@ func (s *Service) RunSync(ctx context.Context) error {
 			// make every process retry it once per request.
 			return tx.Model(&Settings{}).Where("id='platform'").Updates(map[string]any{"last_attempt_at": now, "last_error": "价目同步失败，系统将自动重试。已有价目继续使用。", "sync_requested": false}).Error
 		}
-		digest := sha256.Sum256(payload)
-		version := hex.EncodeToString(digest[:])
+		if version == cfg.SheetVersion {
+			return tx.Model(&Settings{}).Where("id='platform'").Updates(map[string]any{"last_attempt_at": now, "last_success_at": now, "last_error": "", "sync_requested": false}).Error
+		}
 		if e = tx.Exec("DELETE FROM model_pricing_rows").Error; e != nil {
 			return e
 		}
@@ -171,6 +174,11 @@ func (s *Service) RunSync(ctx context.Context) error {
 		}
 		return tx.Model(&Settings{}).Where("id='platform'").Updates(map[string]any{"sheet_version": version, "last_attempt_at": now, "last_success_at": now, "last_error": "", "sync_requested": false}).Error
 	})
+}
+
+func (s Settings) syncDue(now time.Time) bool {
+	return s.SyncRequested || (s.LastSuccessAt == nil || !now.Before(s.LastSuccessAt.Add(24*time.Hour))) &&
+		(s.LastAttemptAt == nil || !now.Before(s.LastAttemptAt.Add(5*time.Minute)))
 }
 func parseSheet(ctx context.Context, raw []byte) ([]tables.TableModelPricing, error) {
 	var entries map[string]json.RawMessage

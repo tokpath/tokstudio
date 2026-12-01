@@ -99,9 +99,9 @@ func increaseHoldAllocations(t *gorm.DB, hold Hold, current []HoldAllocation, ac
 		if err := t.Model(&Account{}).Where("id=?", account.ID).Updates(map[string]any{"held": account.Held.Add(increment.Amount), "version": gorm.Expr("version+1")}).Error; err != nil {
 			return err
 		}
-		allocation := HoldAllocation{HoldID: hold.ID, AccountID: account.ID, Amount: totals[account.ID]}
+		allocation := HoldAllocation{HoldID: hold.ID, AccountID: account.ID, Amount: totals[account.ID], HoldCreatedAt: hold.CreatedAt}
 		if err := t.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "hold_id"}, {Name: "account_id"}},
+			Columns:   []clause.Column{{Name: "hold_id"}, {Name: "hold_created_at"}, {Name: "account_id"}},
 			DoUpdates: clause.AssignmentColumns([]string{"amount"}),
 		}).Create(&allocation).Error; err != nil {
 			return err

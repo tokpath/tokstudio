@@ -4022,6 +4022,15 @@
     "Penyimpanan dan perlindungan data sementara",
     "การเก็บรักษาและคุ้มครองข้อมูลชั่วคราว"
   ],
+  "临时服务不可用，请稍后重试。": [
+    "临时服务不可用，请稍后重试。",
+    "The service is temporarily unavailable. Try again shortly.",
+    "サービスを一時的に利用できません。少し時間をおいて再試行してください。",
+    "Сервис временно недоступен. Повторите попытку чуть позже.",
+    "सेवा अस्थायी रूप से उपलब्ध नहीं है। थोड़ी देर बाद फिर कोशिश करें।",
+    "Perkhidmatan tidak tersedia buat sementara waktu. Cuba lagi sebentar nanti.",
+    "บริการไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งในภายหลัง"
+  ],
   "临时结果已到期或暂不可回读，请查看保留状态": [
     "临时结果已到期或暂不可回读，请查看保留状态",
     "Temporary result expired or cannot currently be retrieved. Check retention status.",
@@ -24371,6 +24380,15 @@
     "Setiap token",
     "ต่อโทเคน"
   ],
+  "按 UTC 筛选最近一个日历月的调用，最新在前。输入完整请求编号可查询历史调用。": [
+    "按 UTC 筛选最近一个日历月的调用，最新在前。输入完整请求编号可查询历史调用。",
+    "Requests from the past calendar month (UTC), newest first. Enter a full request ID to look up an older call.",
+    "UTC の直近1か月の呼び出しを新しい順に表示します。過去の呼び出しはリクエスト ID 全体で検索できます。",
+    "Вызовы за последний календарный месяц по UTC, сначала новые. Для поиска более раннего вызова введите полный ID запроса.",
+    "पिछले एक कैलेंडर माह (UTC) के अनुरोध, नवीनतम पहले। पुराना अनुरोध खोजने के लिए उसकी पूरी आईडी दर्ज करें।",
+    "Panggilan dalam sebulan kalendar terakhir (UTC), yang terbaru dahulu. Masukkan ID permintaan penuh untuk mencari panggilan lama.",
+    "แสดงคำขอในช่วงหนึ่งเดือนปฏิทินล่าสุดตาม UTC โดยเรียงจากใหม่ไปเก่า ระบุรหัสคำขอเต็มเพื่อค้นหาคำขอเก่า"
+  ],
   "按供货覆盖计算": [
     "按供货覆盖计算",
     "Based on supply coverage",
@@ -27664,6 +27682,15 @@
     "API कुंजियाँ लोड नहीं हो सकीं। फिर कोशिश करें या कुंजी प्रबंधन खोलें।",
     "Kunci API tidak dapat dimuatkan. Cuba lagi atau buka pengurusan kunci.",
     "โหลดคีย์ API ไม่สำเร็จ โปรดลองอีกครั้งหรือไปที่หน้าจัดการคีย์"
+  ],
+  "无法读取密钥，请重试。": [
+    "无法读取密钥，请重试。",
+    "Could not retrieve the key. Try again.",
+    "キーを取得できません。もう一度お試しください。",
+    "Не удалось получить ключ. Повторите попытку.",
+    "कुंजी प्राप्त नहीं हो सकी। फिर से प्रयास करें।",
+    "Kunci tidak dapat diperoleh. Cuba lagi.",
+    "ไม่สามารถเรียกคีย์ได้ โปรดลองอีกครั้ง"
   ],
   "无法连接邮件服务器，请核对 SMTP 主机、端口和网络连接。": [
     "无法连接邮件服务器，请核对 SMTP 主机、端口和网络连接。",
@@ -33109,6 +33136,15 @@
     "यह खाता पहले से पूल में है।",
     "Akaun ini sudah berada dalam kumpulan.",
     "บัญชีนี้อยู่ในกลุ่มแล้ว"
+  ],
+  "此邀请链接已失效。若对方尚未加入，请重新邀请。": [
+    "此邀请链接已失效。若对方尚未加入，请重新邀请。",
+    "This invitation link is no longer valid. Send a new invitation if the recipient has yet to join.",
+    "この招待リンクは無効です。相手がまだ参加していない場合は、招待を送り直してください。",
+    "Эта ссылка-приглашение больше не действует. Если получатель ещё не присоединился, отправьте новое приглашение.",
+    "यह आमंत्रण लिंक अब मान्य नहीं है। अगर प्राप्तकर्ता अभी तक शामिल नहीं हुआ है, तो नया आमंत्रण भेजें।",
+    "Pautan jemputan ini sudah tidak sah. Hantar jemputan baharu jika penerima belum menyertai.",
+    "ลิงก์คำเชิญนี้ใช้ไม่ได้แล้ว หากผู้รับยังไม่ได้เข้าร่วม โปรดส่งคำเชิญใหม่"
   ],
   "此邮箱已在当前品牌注册，请登录原账号；邀请码不能改变已有归属": [
     "此邮箱已在当前品牌注册，请登录原账号；邀请码不能改变已有归属",

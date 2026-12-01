@@ -4,16 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/cooperation"
-	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
@@ -23,15 +20,7 @@ import (
 	"gorm.io/gorm"
 )
 
-type quoteRow struct {
-	ID, CustomerID, OperatorID, PackageID, QuoteID, TermsVersion string
-	Selection, Preview                                           json.RawMessage
-	ExpiresAt, CreatedAt                                         time.Time
-}
-
 const packagePurchaseOutOfDateMessage = "套餐购买额度需要按当前基础比例重新发布，请联系经营方。"
-
-func (quoteRow) TableName() string { return "portal_order_quotes" }
 
 type checkoutRow struct {
 	FeeQuote                   json.RawMessage `gorm:"type:jsonb"`
@@ -65,61 +54,6 @@ func (a *Application) offers(c *gin.Context) {
 	}
 	c.JSON(200, gin.H{"items": items})
 }
-func (a *Application) quote(c *gin.Context) {
-	var in struct {
-		PlanID             string `json:"plan_id"`
-		OperatorActivityID string `json:"operator_activity_id"`
-		KOLActivityID      string `json:"kol_activity_id"`
-	}
-	if !body(c, &in) {
-		return
-	}
-	id := subject(c)
-	ctx := c.Request.Context()
-	raw, e := a.command(c, "quote:"+id.Customer.Customer.ID, in, func(tx *gorm.DB) (any, error) {
-		if e := a.Organization.RequireBusiness(ctx, tx, id.Customer.Ownership.OperatorID, organization.NewPurchase); e != nil {
-			return nil, e
-		}
-		if e := a.Organization.RequireCustomerAction(ctx, tx, id.Customer.Customer.ID, id.Customer.Ownership.OperatorID, "new_purchase"); e != nil {
-			return nil, e
-		}
-		p, e := a.Commerce.GetPackage(ctx, tx, id.Customer.Ownership.OperatorID, in.PlanID)
-		if e != nil {
-			return nil, e
-		}
-		if !p.NewPurchaseEnabled || p.CurrentQuoteID == nil {
-			return nil, commerce.ErrOrderState
-		}
-		q, e := a.Commerce.GetQuote(ctx, tx, *p.CurrentQuoteID)
-		if e != nil {
-			return nil, e
-		}
-		base, e := ledger.RequireMonetary(ctx, tx)
-		if e != nil {
-			return nil, e
-		}
-		if !q.PurchaseAmountMatches(base.Snapshot()) {
-			return nil, commerce.ErrPackagePurchaseOutOfDate
-		}
-		selection, _ := json.Marshal(incentives.ActivitySelection{MerchantCampaignID: in.OperatorActivityID, KOLCampaignID: in.KOLActivityID})
-		m, e := a.Incentives.PreviewQuote(ctx, tx, id.Customer.Customer.ID, id.Customer.Ownership.OperatorID, q.ID, selection)
-		if e != nil {
-			return nil, e
-		}
-		op, e := a.Organization.GetOperator(ctx, tx, q.OperatorID)
-		if e != nil {
-			return nil, e
-		}
-		now := time.Now().UTC()
-		terms := fmt.Sprintf("%s:%d", q.ID, q.Version)
-		qid := uuid.NewString()
-		dto := gin.H{"id": qid, "plan_id": p.ID, "plan_name": p.Name, "operator_name": op.Name, "amount_money": m.FinalMoney, "purchase_atg": q.PaidATG, "plan_gift_atg": q.GiftATG, "operator_gift_atg": m.MerchantGiftATG, "kol_gift_atg": m.KOLGiftATG, "total_atg": q.PaidATG.Add(q.GiftATG).Add(m.MerchantGiftATG).Add(m.KOLGiftATG), "validity": validity(q.Period), "terms_version": terms, "terms_summary": commerce.PackageTermsSummary(q), "expires_at": now.Add(15 * time.Minute), "warnings": []string{"报价预览不会预留活动名额；提交时将重新验证资格及覆盖"}}
-		preview, _ := json.Marshal(dto)
-		e = tx.Create(&quoteRow{ID: qid, CustomerID: id.Customer.Customer.ID, OperatorID: q.OperatorID, PackageID: p.ID, QuoteID: q.ID, TermsVersion: terms, Selection: selection, Preview: preview, ExpiresAt: now.Add(15 * time.Minute), CreatedAt: now}).Error
-		return dto, e
-	})
-	jsonResponse(c, raw, e)
-}
 func (a *Application) createOrder(c *gin.Context) {
 	var in struct {
 		QuoteID      string `json:"quote_id"`
@@ -140,33 +74,26 @@ func (a *Application) createOrder(c *gin.Context) {
 	ctx := c.Request.Context()
 	businessKey, _ := key(c)
 	raw, e := a.command(c, "order:"+id.Customer.Customer.ID, in, func(tx *gorm.DB) (any, error) {
-		var qr quoteRow
-		if e := tx.First(&qr, "id=? AND customer_id=? AND operator_id=? AND expires_at>?", in.QuoteID, id.Customer.Customer.ID, id.Customer.Ownership.OperatorID, time.Now()).Error; e != nil {
-			return nil, e
-		}
-		if qr.TermsVersion != in.TermsVersion {
-			return nil, commerce.ErrConflict
-		}
-		p, e := a.Commerce.GetPackage(ctx, tx, qr.OperatorID, qr.PackageID)
+		qr, e := a.readCheckoutQuote(ctx, id.Customer, in.QuoteID)
 		if e != nil {
 			return nil, e
 		}
-		if p.CurrentQuoteID == nil || *p.CurrentQuoteID != qr.QuoteID {
+		if qr.Preview.TermsVersion != in.TermsVersion {
 			return nil, commerce.ErrConflict
 		}
-		var expected struct {
-			Amount       ledger.Decimal `json:"amount_money"`
-			MerchantGift ledger.Decimal `json:"operator_gift_atg"`
-			KOLGift      ledger.Decimal `json:"kol_gift_atg"`
-		}
-		if e = json.Unmarshal(qr.Preview, &expected); e != nil {
-			return nil, e
-		}
-		order, e := a.Commerce.CreateOrder(ctx, tx, commerce.CreateOrderInput{CustomerID: id.Customer.Customer.ID, OperatorID: qr.OperatorID, QuoteID: qr.QuoteID, BusinessKey: businessKey, ExpectedOwnershipVersion: id.Customer.Ownership.Version, InternalMoney: in.Funding.MoneyBalance, CommissionMoney: in.Funding.CommissionMoney, ActivitySelection: qr.Selection, Validity: commerce.UnpaidPaymentWindow})
+		p, e := a.Commerce.GetPackage(ctx, tx, qr.OperatorID, qr.Preview.PlanID)
 		if e != nil {
 			return nil, e
 		}
-		if order.DueMoney.Cmp(expected.Amount) != 0 || order.MerchantGiftATG.Cmp(expected.MerchantGift) != 0 || order.KOLGiftATG.Cmp(expected.KOLGift) != 0 {
+		if p.CurrentQuoteID == nil || *p.CurrentQuoteID != qr.PublishedQuoteID {
+			return nil, commerce.ErrConflict
+		}
+		expected := qr.Preview
+		order, e := a.Commerce.CreateOrder(ctx, tx, commerce.CreateOrderInput{CustomerID: id.Customer.Customer.ID, OperatorID: qr.OperatorID, QuoteID: qr.PublishedQuoteID, BusinessKey: businessKey, ExpectedOwnershipVersion: id.Customer.Ownership.Version, InternalMoney: in.Funding.MoneyBalance, CommissionMoney: in.Funding.CommissionMoney, ActivitySelection: qr.Selection, Validity: commerce.UnpaidPaymentWindow})
+		if e != nil {
+			return nil, e
+		}
+		if order.DueMoney.Cmp(expected.AmountMoney) != 0 || order.MerchantGiftATG.Cmp(expected.OperatorGiftATG) != 0 || order.KOLGiftATG.Cmp(expected.KOLGiftATG) != 0 {
 			return nil, commerce.ErrConflict
 		}
 		ext := order.DueMoney.Sub(order.InternalMoney).Sub(order.CommissionMoney)
@@ -728,10 +655,7 @@ func (a *Application) expireUnpaidOrders(ctx context.Context, limit int) error {
 		limit = 50
 	}
 	var rows []struct{ ID, CustomerID string }
-	if err := a.DB.WithContext(ctx).Table("commerce_orders AS o").Select("o.id, o.customer_id").
-		Where("o.status='pending' AND o.external_allocated_money=0 AND o.internal_status<>'captured' AND o.expires_at<=clock_timestamp()").
-		Where("NOT EXISTS (SELECT 1 FROM payments_verified_facts f WHERE f.order_id=o.id::text AND f.operator_id=o.operator_id::text AND f.kind='receipt')").
-		Where("NOT EXISTS (SELECT 1 FROM payments_intents i JOIN payments_merchants m ON m.id=i.merchant_id WHERE i.order_id=o.id::text AND i.operator_id=o.operator_id::text AND m.driver<>'manual' AND i.state NOT IN ('failed','closed'))").
+	if err := a.expiredUnpaidOrders(ctx).Select("o.id, o.customer_id").
 		Order("o.expires_at, o.id").Limit(limit).Find(&rows).Error; err != nil {
 		return err
 	}
@@ -760,17 +684,29 @@ func (a *Application) expireUnpaidOrders(ctx context.Context, limit int) error {
 	return nil
 }
 
+func (a *Application) expiredUnpaidOrders(ctx context.Context) *gorm.DB {
+	return a.DB.WithContext(ctx).Table("commerce_orders AS o").
+		Where("o.status='pending' AND o.external_allocated_money=0 AND o.internal_status<>'captured' AND o.expires_at<=statement_timestamp()").
+		Where("NOT EXISTS (SELECT 1 FROM payments_verified_facts f WHERE f.order_id=o.id::text AND f.operator_id=o.operator_id::text AND f.kind='receipt')").
+		Where("NOT EXISTS (SELECT 1 FROM payments_intents i JOIN payments_merchants m ON m.id=i.merchant_id WHERE i.order_id=o.id::text AND i.operator_id=o.operator_id::text AND m.driver<>'manual' AND i.state NOT IN ('failed','closed'))")
+}
+
+const expiredOnlinePayments = `SELECT i.merchant_id,i.order_id FROM payments_intents i
+ JOIN payments_merchants m ON m.id=i.merchant_id AND m.driver IN ('stripe','wechat')
+ JOIN commerce_orders o ON o.id::text=i.order_id AND o.operator_id::text=i.operator_id
+ WHERE o.status='pending' AND o.expires_at<=statement_timestamp()
+ AND i.state IN ('created','outcome_unknown') AND COALESCE(i.provider_id,'')<>''
+ AND i.updated_at<=statement_timestamp()-interval '1 minute'`
+
+func (a *Application) hasUnpaidOrderWork(ctx context.Context) (bool, error) {
+	return a.workerCandidate(ctx, "SELECT EXISTS (?) OR EXISTS ("+expiredOnlinePayments+")", a.expiredUnpaidOrders(ctx).Select("1"))
+}
+
 // Query expired online attempts in bounded batches. The provider must attest
 // that an attempt is closed before expiry can release the order's reservations.
 func (a *Application) reconcileExpiredPayments(ctx context.Context) error {
 	var due []struct{ OperatorID, MerchantID, OrderID string }
-	err := a.DB.WithContext(ctx).Raw(`WITH due AS (
- SELECT i.merchant_id,i.order_id FROM payments_intents i
- JOIN payments_merchants m ON m.id=i.merchant_id AND m.driver IN ('stripe','wechat')
- JOIN commerce_orders o ON o.id::text=i.order_id AND o.operator_id::text=i.operator_id
- WHERE o.status='pending' AND o.expires_at<=clock_timestamp()
- AND i.state IN ('created','outcome_unknown') AND COALESCE(i.provider_id,'')<>''
- AND i.updated_at<=clock_timestamp()-interval '1 minute'
+	err := a.DB.WithContext(ctx).Raw(`WITH due AS (` + expiredOnlinePayments + `
  ORDER BY i.updated_at,i.order_id LIMIT 10 FOR UPDATE OF i SKIP LOCKED
 ) UPDATE payments_intents i SET updated_at=clock_timestamp() FROM due
  WHERE i.merchant_id=due.merchant_id AND i.order_id=due.order_id
@@ -796,40 +732,59 @@ func (a *Application) reconcileExpiredPayments(ctx context.Context) error {
 // A live payment stays unpaid until that channel actually confirms it.
 // The short delay leaves time for the payment page to be shown first: the
 // sandbox can already return a code at the moment the order is created.
-type kvoucherCheckout struct{ OperatorID, MerchantID, OrderID string }
+type kvoucherCheckout struct {
+	OperatorID, MerchantID, OrderID string
+	NextCheckAt                     time.Time
+}
+
+const kvoucherIntentCandidates = `FROM payments_intents i
+ JOIN payments_merchants m ON m.id=i.merchant_id AND m.driver='kvoucher'
+ WHERE i.state IN ('created','outcome_unknown') AND COALESCE(i.provider_id,'')<>''
+ AND (EXISTS(SELECT 1 FROM commerce_orders o LEFT JOIN portal_order_checkout c ON c.order_id=o.id WHERE o.id::text=i.order_id AND ((o.status='pending' AND o.external_allocated_money=0) OR c.merchant_id::text<>i.merchant_id))
+ OR EXISTS(SELECT 1 FROM cooperation_purchase_orders p LEFT JOIN portal_procurement_checkouts c ON c.order_id=p.id WHERE p.id::text=i.order_id AND ((p.status='awaiting_payment' AND p.allocated_money=0) OR c.merchant_id::text<>i.merchant_id)))`
 
 func (a *Application) openKVoucherChecks(ctx context.Context, limit int) ([]kvoucherCheckout, error) {
 	if limit < 1 || limit > 20 {
 		limit = 10
 	}
 	var rows []kvoucherCheckout
-	// Claim before the network call. Unfinished/failed reads rotate to the back
-	// of the queue; old and expired-but-unresolved payments remain eligible.
+	// Reserving the next check time before calling the provider also recovers a
+	// check interrupted by worker exit. Expired but unresolved payment intents
+	// remain eligible and no checkout is created by this path.
 	err := a.DB.WithContext(ctx).Raw(`WITH due AS (
- SELECT i.merchant_id,i.order_id FROM payments_intents i
- JOIN payments_merchants m ON m.id=i.merchant_id AND m.driver='kvoucher'
- WHERE i.state IN ('created','outcome_unknown') AND COALESCE(i.provider_id,'')<>''
- AND i.updated_at<=clock_timestamp()-interval '15 seconds'
- AND (EXISTS(SELECT 1 FROM commerce_orders o LEFT JOIN portal_order_checkout c ON c.order_id=o.id WHERE o.id::text=i.order_id AND ((o.status='pending' AND o.external_allocated_money=0) OR c.merchant_id::text<>i.merchant_id))
- OR EXISTS(SELECT 1 FROM cooperation_purchase_orders p LEFT JOIN portal_procurement_checkouts c ON c.order_id=p.id WHERE p.id::text=i.order_id AND ((p.status='awaiting_payment' AND p.allocated_money=0) OR c.merchant_id::text<>i.merchant_id)))
- ORDER BY i.updated_at,i.order_id LIMIT ? FOR UPDATE OF i SKIP LOCKED
-) UPDATE payments_intents i SET updated_at=clock_timestamp() FROM due
+ SELECT i.merchant_id,i.order_id `+kvoucherIntentCandidates+`
+ AND COALESCE(i.kvoucher_next_check_at,i.updated_at)<=statement_timestamp()
+ AND i.updated_at<=statement_timestamp()-interval '15 seconds'
+ ORDER BY COALESCE(i.kvoucher_next_check_at,i.updated_at),i.merchant_id,i.order_id LIMIT ? FOR UPDATE OF i SKIP LOCKED
+) UPDATE payments_intents i SET kvoucher_next_check_at=statement_timestamp()+interval '1 minute' FROM due
  WHERE i.merchant_id=due.merchant_id AND i.order_id=due.order_id
- RETURNING i.operator_id,i.merchant_id,i.order_id`, limit).Scan(&rows).Error
+ RETURNING i.operator_id,i.merchant_id,i.order_id,i.kvoucher_next_check_at AS next_check_at`, limit).Scan(&rows).Error
 	return rows, err
 }
-func (a *Application) reconcileOpenKVoucher(ctx context.Context, limit int) error {
+func (a *Application) reconcileOpenKVoucher(ctx context.Context, limit int) (int, error) {
 	rows, err := a.openKVoucherChecks(ctx, limit)
 	if err != nil {
-		return err
+		return 0, err
 	}
+	var reconcileErr error
 	for _, row := range rows {
-		_, err = a.Payments.Reconcile(ctx, row.OperatorID, row.MerchantID, row.OrderID)
-		if err != nil && !paymentStillWaiting(err) {
-			return err
+		work, cancel := context.WithTimeout(ctx, 4*time.Second)
+		_, err = a.Payments.Reconcile(work, row.OperatorID, row.MerchantID, row.OrderID)
+		cancel()
+		if err == nil || errors.Is(err, payments.ErrPaymentClosed) {
+			continue
+		}
+		if errors.Is(err, payments.ErrNotFinal) || errors.Is(err, payments.ErrUnpaid) {
+			// An ordinary wait should remain responsive. Transient dependency
+			// failures keep the longer reservation as their retry delay.
+			err = a.DB.WithContext(ctx).Exec(`UPDATE payments_intents SET kvoucher_next_check_at=statement_timestamp()+interval '15 seconds'
+ WHERE merchant_id=? AND order_id=? AND kvoucher_next_check_at=? AND state IN ('created','outcome_unknown')`, row.MerchantID, row.OrderID, row.NextCheckAt).Error
+		}
+		if err != nil && !paymentStillWaiting(err) && !errors.Is(err, context.DeadlineExceeded) {
+			reconcileErr = errors.Join(reconcileErr, err)
 		}
 	}
-	return nil
+	return len(rows), reconcileErr
 }
 func paymentStillWaiting(err error) bool {
 	return errors.Is(err, payments.ErrNotFinal) || errors.Is(err, payments.ErrUnpaid) || errors.Is(err, payments.ErrProvider) || errors.Is(err, payments.ErrOutcomeUnknown) || errors.Is(err, payments.ErrNotConfigured) || errors.Is(err, payments.ErrAwaitingSettlement)

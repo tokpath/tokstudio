@@ -75,14 +75,25 @@ func (s *Service) EnsureRiskRules(ctx context.Context, tx *gorm.DB, operator str
 		if !scope.Eligible {
 			return ErrForbidden
 		}
-		for _, metric := range RiskMetrics {
-			r := RiskRule{OperatorID: operator, ID: uuid.NewString(), Name: RiskMetricName(metric) + "预警", Metric: metric, Warning: ledger.FromInt64(100), Critical: ledger.Zero(), Direction: "below", Recipients: json.RawMessage(`[]`), EscalationRecipients: json.RawMessage(`[]`), ReminderSeconds: 3600, EscalateSeconds: 3600, Enabled: true, Version: 1, UpdatedBy: uuid.Nil.String(), UpdatedAt: time.Now().UTC()}
-			if err := t.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "operator_id"}, {Name: "metric"}}, DoNothing: true}).Create(&r).Error; err != nil {
-				return err
-			}
-		}
-		return nil
+		return ensureRiskRules(t, operator)
 	})
+}
+
+func ensureRiskRules(t *gorm.DB, operator string) error {
+	var existing []string
+	if err := t.Model(&RiskRule{}).Where("operator_id=?", operator).Pluck("metric", &existing).Error; err != nil {
+		return err
+	}
+	for _, metric := range RiskMetrics {
+		if slices.Contains(existing, metric) {
+			continue
+		}
+		rule := RiskRule{OperatorID: operator, ID: uuid.NewString(), Name: RiskMetricName(metric) + "预警", Metric: metric, Warning: ledger.FromInt64(100), Critical: ledger.Zero(), Direction: "below", Recipients: json.RawMessage(`[]`), EscalationRecipients: json.RawMessage(`[]`), ReminderSeconds: 3600, EscalateSeconds: 3600, Enabled: true, Version: 1, UpdatedBy: uuid.Nil.String(), UpdatedAt: time.Now().UTC()}
+		if err := t.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "operator_id"}, {Name: "metric"}}, DoNothing: true}).Create(&rule).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RiskMetricName keeps the default rule name and notifications understandable
@@ -225,16 +236,25 @@ func (s *Service) RunRisks(ctx context.Context, operator string) ([]RiskState, e
 		if !scope.Eligible {
 			return nil
 		}
-		if e = s.EnsureRiskRules(ctx, t, operator); e != nil {
-			return e
-		}
-		now := time.Now().UTC()
-		metrics, e := s.Source.Metrics(ctx, t, operator, now)
-		if e != nil {
+		if e = ensureRiskRules(t, operator); e != nil {
 			return e
 		}
 		rules := []RiskRule{}
 		if e = t.Where("operator_id=? AND enabled", operator).Order("id").Find(&rules).Error; e != nil {
+			return e
+		}
+		if len(rules) == 0 {
+			return nil
+		}
+		readMetrics := s.Source.Metrics
+		if source, ok := s.Source.(interface {
+			RiskMetrics(context.Context, *gorm.DB, string, time.Time) (map[string]ledger.Decimal, error)
+		}); ok {
+			readMetrics = source.RiskMetrics
+		}
+		now := time.Now().UTC()
+		metrics, e := readMetrics(ctx, t, operator, now)
+		if e != nil {
 			return e
 		}
 		for _, r := range rules {
@@ -251,6 +271,7 @@ func (s *Service) RunRisks(ctx context.Context, operator string) ([]RiskState, e
 				state = RiskState{OperatorID: operator, RuleID: r.ID, Status: "normal"}
 			}
 			previous := state.Status
+			previousValue := state.Value
 			next := RiskLevel(r, v)
 			if next != "normal" && previous == "normal" {
 				state.Incident++
@@ -295,8 +316,10 @@ func (s *Service) RunRisks(ctx context.Context, operator string) ([]RiskState, e
 			if next == "normal" {
 				state.OpenedAt = nil
 			}
-			if e = t.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "operator_id"}, {Name: "rule_id"}}, UpdateAll: true}).Create(&state).Error; e != nil {
-				return e
+			if q.RowsAffected == 0 || notify || previousValue.Cmp(v) != 0 {
+				if e = t.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "operator_id"}, {Name: "rule_id"}}, UpdateAll: true}).Create(&state).Error; e != nil {
+					return e
+				}
 			}
 			out = append(out, state)
 		}

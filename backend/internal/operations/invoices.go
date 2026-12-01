@@ -250,6 +250,17 @@ func (i Invoice) HasIssuedDocument() bool {
 	return i.InvoiceReference != "" && (i.State == "issued" || i.State == "review_required" || i.State == "voided")
 }
 
+func dueInvoiceReviews(db *gorm.DB, operator string) *gorm.DB {
+	return db.Model(&Invoice{}).Where("operator_id=? AND state='issued' AND last_reviewed_at<=statement_timestamp()-interval '15 minutes'", operator)
+}
+
+func (s *Service) HasDueInvoiceReviews(ctx context.Context, operator string) (bool, error) {
+	var due bool
+	db := s.DB.WithContext(ctx)
+	err := db.Raw("SELECT EXISTS (?)", dueInvoiceReviews(db, operator).Select("1")).Scan(&due).Error
+	return due, err
+}
+
 // ReviewInvoices flags external refunds/corrections without changing tax facts.
 // An issued invoice remains reserved until a documented void is registered.
 func (s *Service) ReviewInvoices(ctx context.Context, operator string, limit int) (int, error) {
@@ -262,22 +273,21 @@ func (s *Service) ReviewInvoices(ctx context.Context, operator string, limit int
 	count := 0
 	e := s.within(ctx, nil, func(t *gorm.DB) error {
 		rows := []Invoice{}
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).Where("operator_id=? AND state='issued'", operator).Order("last_reviewed_at,id").Limit(limit).Find(&rows).Error; e != nil {
+		if e := dueInvoiceReviews(t, operator).Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).Order("last_reviewed_at,id").Limit(limit).Find(&rows).Error; e != nil {
 			return e
 		}
 		for _, r := range rows {
-			if e := t.Model(&Invoice{}).Where("id=?", r.ID).Update("last_reviewed_at", gorm.Expr("clock_timestamp()")).Error; e != nil {
-				return e
-			}
 			valid, e := s.invoiceOrdersValid(ctx, t, r)
 			if e != nil {
 				return e
 			}
+			updates := map[string]any{"last_reviewed_at": gorm.Expr("clock_timestamp()")}
 			if !valid {
-				if e := t.Model(&Invoice{}).Where("id=?", r.ID).Update("state", "review_required").Error; e != nil {
-					return e
-				}
+				updates["state"] = "review_required"
 				count++
+			}
+			if e := t.Model(&Invoice{}).Where("id=?", r.ID).Updates(updates).Error; e != nil {
+				return e
 			}
 		}
 		return nil

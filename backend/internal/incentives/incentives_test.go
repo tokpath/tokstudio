@@ -2,6 +2,7 @@ package incentives
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -372,7 +373,17 @@ func TestPostgresCampaignCombinationLocksOriginalRatiosAndTwoHopScope(t *testing
 	if _, err = f.org.SetBusinessStatus(f.ctx, nil, organization.SetBusinessStatusInput{ActorStaffID: f.owner, OperatorID: f.operator, Feature: organization.Activity, Enabled: true, ExpectedVersion: activityState.Version, EvidenceReference: "reopen campaign participation"}, ready{}); err != nil {
 		t.Fatal(err)
 	}
-	preview, err := f.s.PreviewQuote(f.ctx, nil, c.Customer.ID, f.operator, f.quote.ID, raw)
+	var preview commerce.MarketingQuote
+	var offers []ActivityOffer
+	err = f.db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		preview, err = f.s.PreviewQuote(f.ctx, tx, c.Customer.ID, f.operator, f.quote.ID, raw)
+		if err != nil {
+			return err
+		}
+		offers, err = f.s.EligibleActivities(f.ctx, tx, f.operator, c.Customer.ID, f.quote.PackageID)
+		return err
+	}, &sql.TxOptions{ReadOnly: true})
 	if err != nil || preview.Reference != "" || preview.KOLGiftATG.Cmp(d("10")) != 0 {
 		t.Fatalf("preview=%+v %v", preview, err)
 	}
@@ -380,8 +391,7 @@ func TestPostgresCampaignCombinationLocksOriginalRatiosAndTwoHopScope(t *testing
 	if err = f.db.First(&campaignBefore, "id=?", kol.CampaignID).Error; err != nil || campaignBefore.ReservedUses != 0 || !campaignBefore.ReservedGiftATG.IsZero() {
 		t.Fatalf("preview occupied campaign responsibility: %+v %v", campaignBefore, err)
 	}
-	offers, err := f.s.EligibleActivities(f.ctx, nil, f.operator, c.Customer.ID, f.quote.PackageID)
-	if err != nil || len(offers) != 2 {
+	if len(offers) != 2 {
 		t.Fatalf("offers=%+v %v", offers, err)
 	}
 	for _, offer := range offers {

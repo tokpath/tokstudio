@@ -14,7 +14,7 @@ import { request } from "@/lib/api-client";
 import { canReadResource, customerSections, operatorLanding, sectionForResource, visibleOperatorSections } from "@/lib/navigation";
 import { Empty, ErrorPanel, Loading, Notice } from "./shared";
 import { UnreadBadge, useUnreadNotifications } from "./notification-count";
-import { prefetchOperatorResource } from "./resource-page-query";
+import { customerKeyList, publicModelList, prefetchOperatorResource } from "./resource-page-query";
 
 const icons = { overview: LayoutDashboard, models: BookOpen, keys: KeyRound, usage: ChartNoAxesCombined, funds: CreditCard, promotion: Gift, account: CircleUserRound, customers: Users, products: Package, marketing: Gift, finance: CreditCard, cooperation: Handshake, reports: ChartNoAxesCombined, settings: Settings2, technology: TerminalSquare };
 const kindNames: Record<string, string> = { platform: "平台经营空间", oem: "OEM 经营空间", channel: "渠道经营空间" };
@@ -40,7 +40,7 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
   const sections = workspace ? visibleOperatorSections(workspace) : customerSections.map(section => section.id === "promotion" && !credits.data?.qualification.qualified_at ? { ...section, items: section.items.filter(([item]) => item !== "activities") } : section);
   const base = operatorID ? `/manage/${encodeURIComponent(operatorID)}` : "/workspace";
   const navigating = destination !== path;
-  const sidebarPath = destination.startsWith(`${base}/`) ? destination : path;
+  const sidebarPath = destination === base || destination.startsWith(`${base}/`) ? destination : path;
   const resource = sidebarPath.slice(base.length).replace(/^\//, "").split("/")[0];
   const contentResource = path.slice(base.length).replace(/^\//, "").split("/")[0];
   const onStaffNotifications = Boolean(workspace) && resource === "notifications";
@@ -59,14 +59,19 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
     });
   }
   function intentFor(item: string, prepare = true): LinkIntent {
-    if (!workspace || session?.kind !== "staff") return {};
+    if (!session || session.kind === "anonymous") return {};
     const href = hrefFor(item);
     const sameCommissionPage = () => item === "commissions" && window.location.pathname === `${base}/commissions`;
     const prefetch = () => {
       if (href === window.location.pathname + window.location.search) return;
       if (!sameCommissionPage()) router.prefetch(href);
-      const payoutsOnly = item === "commissions" && !canReadResource(workspace, item);
-      prefetchOperatorResource(cache, session, workspace, payoutsOnly ? "withdrawals" : item, payoutsOnly ? "requests" : "");
+      if (workspace && session.kind === "staff") {
+        const payoutsOnly = item === "commissions" && !canReadResource(workspace, item);
+        prefetchOperatorResource(cache, session, workspace, payoutsOnly ? "withdrawals" : item, payoutsOnly ? "requests" : "");
+      } else if (session.kind === "customer") {
+        if (item === "keys" || item === "") void cache.prefetchQuery(customerKeyList(session));
+        if (item === "models") void cache.prefetchQuery(publicModelList());
+      }
     };
     return {
       prefetch: false,

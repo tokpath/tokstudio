@@ -189,6 +189,18 @@ func (s CommerceCatalog) requirePriceNotice(ctx context.Context, v PriceVersion)
 	return nil
 }
 
+func (c ChangeController) dueChanges(ctx context.Context) *gorm.DB {
+	return c.Catalog.DB.WithContext(ctx).Model(&CatalogChange{}).Where(`state='announcing'
+ OR (state='announced' AND (kind='price' OR effective_at<=?))
+ OR (state='applied' AND EXISTS(SELECT 1 FROM tokenhub_catalog_change_audiences a WHERE a.change_id=tokenhub_catalog_changes.id AND NOT a.done))`, c.now())
+}
+
+func (c ChangeController) HasDueChanges(ctx context.Context) (bool, error) {
+	var due bool
+	err := c.Catalog.DB.WithContext(ctx).Raw("SELECT EXISTS (?)", c.dueChanges(ctx).Select("1")).Scan(&due).Error
+	return due, err
+}
+
 // Run completes notice fanout, then applies a change once the operator's time
 // has arrived. That time is not postponed when notices take longer than expected.
 // Accepted request snapshots are untouched.
@@ -200,7 +212,7 @@ func (c ChangeController) Run(ctx context.Context, limit int) ([]CatalogChange, 
 		limit = 20
 	}
 	rows := []CatalogChange{}
-	if e := c.Catalog.DB.WithContext(ctx).Where("state IN ('announcing','announced') OR (state='applied' AND EXISTS(SELECT 1 FROM tokenhub_catalog_change_audiences a WHERE a.change_id=tokenhub_catalog_changes.id AND NOT a.done))").Order("last_checked_at,id").Limit(limit).Find(&rows).Error; e != nil {
+	if e := c.dueChanges(ctx).Order("last_checked_at,id").Limit(limit).Find(&rows).Error; e != nil {
 		return nil, e
 	}
 	for i := range rows {

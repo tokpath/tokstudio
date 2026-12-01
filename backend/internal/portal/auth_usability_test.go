@@ -116,7 +116,9 @@ func TestPostgresManualStaffOnboardingAndInitialPassword(t *testing.T) {
 	}
 	input["role"] = "owner"
 	input["initial_password"] = "replacement-password-test"
-	status, out, _ = f.call(t, "POST", "/v1/operators/"+op+"/operators/"+child.Operator.ID+"/invite_owner", input, "")
+	invitePath := "/v1/operators/" + op + "/operators/" + child.Operator.ID + "/invite_owner"
+	inviteKey := uuid.NewString()
+	status, out, _ = f.call(t, "POST", invitePath, input, inviteKey)
 	mustOK(t, status, out)
 	if out["status"] != "invitation_created" || out["requires_password_change"] == true {
 		t.Fatal("existing account replaced", out)
@@ -125,12 +127,26 @@ func TestPostgresManualStaffOnboardingAndInitialPassword(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	var stored commandRow
+	if e = f.a.DB.Take(&stored, "scope=? AND business_key=?", "first-owner-invite:"+child.Operator.ID, inviteKey).Error; e != nil || strings.Contains(string(stored.Response), "access_url") || strings.Contains(string(stored.Response), link.Query().Get("token")) {
+		t.Fatal("invitation link was persisted in the command receipt", e)
+	}
+	status, replay, _ = f.call(t, "POST", invitePath, input, inviteKey)
+	mustOK(t, status, replay)
+	if replay["access_url"] != out["access_url"] {
+		t.Fatal("manual invite retry changed the link")
+	}
 	status, out, _ = f.call(t, "POST", "/v1/auth/staff-invitations/accept", map[string]string{"token": link.Query().Get("token"), "password": "replacement-password-test"}, "")
 	if status != 401 {
 		t.Fatal(status, out)
 	}
 	status, out, _ = f.call(t, "POST", "/v1/auth/staff-invitations/accept", map[string]string{"token": link.Query().Get("token"), "password": "private-password-test"}, "")
 	mustOK(t, status, out)
+	status, replay, _ = f.call(t, "POST", invitePath, input, inviteKey)
+	mustOK(t, status, replay)
+	if replay["access_url"] != nil || replay["message"] != "此邀请链接已失效。若对方尚未加入，请重新邀请。" {
+		t.Fatal("used link remained visible in its command receipt", replay)
+	}
 	if e = f.a.Organization.RequirePermission(ctx, nil, staffID, child.Operator.ID, "*"); e != nil {
 		t.Fatal(e)
 	}

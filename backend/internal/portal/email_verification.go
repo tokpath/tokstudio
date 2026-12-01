@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
+	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
@@ -23,6 +26,7 @@ import (
 
 const (
 	verificationCodeLifetime = 5 * time.Minute
+	verificationResendWindow = 24 * time.Hour
 	verificationCodeAttempts = 5
 	verificationCodeAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	verificationSentMessage  = "已发送验证码，请在5分钟内使用"
@@ -39,21 +43,19 @@ func (*verificationResendTooSoon) Error() string { return "verification code has
 
 type emailVerification struct {
 	ID, BrandID, Kind, Email, DisplayName string
-	Generation, FailedAttempts            int
+	GenerationID                          string
+	IntentID                              *string
 	ExpiresAt, CreatedAt                  time.Time
+	PurgeAfter                            time.Time
 	CompletedAt                           *time.Time
 }
 
 func (emailVerification) TableName() string { return "portal_email_verifications" }
 
 type emailVerificationCode struct {
-	ID, VerificationID, Kind, IntentID, CodeHash, ProofCipher string
-	Generation                                                int
-	CredentialVersion                                         int64
-	UsedAt                                                    *time.Time
+	MessageID, Kind, IntentID, CodeHash, ProofCipher string
+	CredentialVersion                                int64
 }
-
-func (emailVerificationCode) TableName() string { return "portal_email_verification_codes" }
 
 func randomVerificationCode() (string, error) {
 	var code [8]byte
@@ -95,7 +97,7 @@ func (a *Application) verificationCodeHash(id, code string) string {
 }
 
 func (a *Application) issueVerificationCode(c *gin.Context, tx *gorm.DB, v emailVerification, code emailVerificationCode, proof, title string) error {
-	code.ID, code.VerificationID, code.Generation = uuid.NewString(), v.ID, v.Generation
+	code.MessageID = uuid.NewString()
 	if proof != "" {
 		var err error
 		code.ProofCipher, err = crypto.Seal(a.Config.AppKey, proof)
@@ -103,7 +105,11 @@ func (a *Application) issueVerificationCode(c *gin.Context, tx *gorm.DB, v email
 			return err
 		}
 	}
-	// Keep past digests so a replacement cannot match a previously issued code.
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+	defer cancel()
+	// Keep only keyed digests for the bounded resend window so a replacement
+	// cannot match a code from another generation of the same verification.
+	seenKey := a.temporaryKey("otp-issued", v.ID)
 	var raw string
 	for {
 		var err error
@@ -112,20 +118,24 @@ func (a *Application) issueVerificationCode(c *gin.Context, tx *gorm.DB, v email
 			return err
 		}
 		code.CodeHash = a.verificationCodeHash(v.ID, raw)
-		var count int64
-		if err = tx.Model(&emailVerificationCode{}).Where("verification_id=? AND code_hash=?", v.ID, code.CodeHash).Count(&count).Error; err != nil {
-			return err
+		fresh, err := reserveVerificationDigest.Run(ctx, a.Redis, []string{seenKey}, code.CodeHash, time.Until(v.PurgeAfter).Milliseconds()).Int()
+		if err != nil {
+			return errTemporaryUnavailable
 		}
-		if count == 0 {
+		if fresh == 1 {
 			break
 		}
 	}
-	if err := tx.Create(&code).Error; err != nil {
+	encoded, err := json.Marshal(code)
+	if err != nil {
 		return err
+	}
+	if n, err := appendVerificationCode.Run(ctx, a.Redis, []string{a.verificationCacheKey(v)}, code.Kind, encoded).Int(); err != nil || n != 1 {
+		return errTemporaryUnavailable
 	}
 	locale := httpx.RequestLocale(c.Request)
 	message := mail.Message{
-		ID: uuid.NewString(), To: v.Email, BrandID: v.BrandID, Brand: brand(c).Name,
+		ID: code.MessageID, To: v.Email, BrandID: v.BrandID, Brand: brand(c).Name,
 		Subject: httpx.LocalizedText(locale, title),
 		Text: httpx.LocalizedText(locale, "你的验证码是") + "\n\n" + raw + "\n\n" +
 			httpx.LocalizedText(locale, "验证码5分钟内有效。若非本人操作，请忽略。"),
@@ -134,24 +144,52 @@ func (a *Application) issueVerificationCode(c *gin.Context, tx *gorm.DB, v email
 	if code.Kind == "staff_password_reset" {
 		jobKind = code.Kind
 	}
-	return a.enqueueMail(tx, code.ID, jobKind, v.ExpiresAt, message)
+	return a.enqueueVerificationMail(ctx, tx, v, code, jobKind, message)
 }
 
-func (a *Application) allowVerificationSend(c *gin.Context, tx *gorm.DB, kind, email string) error {
-	scope := "verification:" + brand(c).ID + ":" + kind
-	for _, limit := range []struct {
-		key string
-		max int
-	}{{":ip:" + c.ClientIP(), 20}, {":email:" + email, 5}} {
-		count, err := authAttempts(tx, scope+limit.key)
-		if err != nil {
-			return err
-		}
-		if count > limit.max {
-			return errVerificationRate
-		}
+var reserveVerificationDigest = redis.NewScript(`
+local added = redis.call('SADD', KEYS[1], ARGV[1])
+redis.call('PEXPIRE', KEYS[1], ARGV[2])
+return added`)
+
+var appendVerificationCode = redis.NewScript(`
+if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+return redis.call('HSETNX', KEYS[1], ARGV[1], ARGV[2])`)
+
+var countWrongVerification = redis.NewScript(`
+if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+if redis.call('HSETNX', KEYS[1], ARGV[1], ARGV[2]) == 1 then
+  redis.call('HINCRBY', KEYS[1], 'attempts', 1)
+end
+return 1`)
+
+func (a *Application) verificationCacheKey(v emailVerification) string {
+	return a.temporaryKey("otp", v.GenerationID)
+}
+
+func (a *Application) startVerificationGeneration(ctx context.Context, v *emailVerification, expiresAt time.Time) error {
+	ttl := time.Until(expiresAt).Truncate(time.Millisecond)
+	if a.Redis == nil || ttl <= 0 {
+		return errTemporaryUnavailable
+	}
+	v.GenerationID, v.ExpiresAt = uuid.NewString(), expiresAt
+	v.PurgeAfter = expiresAt.Add(verificationResendWindow)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	_, err := a.Redis.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+		pipe.HSet(ctx, a.verificationCacheKey(*v), "attempts", 0)
+		pipe.PExpire(ctx, a.verificationCacheKey(*v), ttl)
+		return nil
+	})
+	if err != nil {
+		return errTemporaryUnavailable
 	}
 	return nil
+}
+
+func (a *Application) allowVerificationSend(c *gin.Context, kind, email string) error {
+	scope := "verification:" + brand(c).ID + ":" + kind
+	return a.limitAuth(c.Request.Context(), []string{scope + ":ip:" + c.ClientIP(), scope + ":email:" + email}, 20, 5)
 }
 
 func findEmailVerification(tx *gorm.DB, id, brandID, kind string) (emailVerification, error) {
@@ -160,7 +198,7 @@ func findEmailVerification(tx *gorm.DB, id, brandID, kind string) (emailVerifica
 	if err != nil {
 		return v, errInvalidVerificationCode
 	}
-	err = tx.Take(&v, "id=? AND brand_id=? AND kind=?", parsed.String(), brandID, kind).Error
+	err = tx.Take(&v, "id=? AND brand_id=? AND kind=? AND purge_after>clock_timestamp()", parsed.String(), brandID, kind).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) || v.CompletedAt != nil {
 		return v, errInvalidVerificationCode
 	}
@@ -173,7 +211,7 @@ func lockVerificationRecipient(tx *gorm.DB, brandID, kind, email string) (emailV
 	if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", lock).Error; err != nil {
 		return latest, err
 	}
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("brand_id=? AND kind=? AND email=?", brandID, kind, email).Order("expires_at DESC, id DESC").Limit(1).Find(&latest).Error
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("brand_id=? AND kind=? AND email=? AND purge_after>clock_timestamp()", brandID, kind, email).Order("expires_at DESC, id DESC").Limit(1).Find(&latest).Error
 	return latest, err
 }
 
@@ -193,64 +231,77 @@ func (a *Application) beginVerificationResend(c *gin.Context, tx *gorm.DB, id, k
 	if latest.ID != v.ID || latest.CompletedAt != nil {
 		return v, errInvalidVerificationCode
 	}
-	return latest, a.allowVerificationSend(c, tx, kind, latest.Email)
+	return latest, a.allowVerificationSend(c, kind, latest.Email)
 }
 
-func rotateEmailVerification(tx *gorm.DB, v *emailVerification, expiresAt time.Time) error {
-	if err := retireVerificationCodes(tx, *v); err != nil {
-		return err
-	}
-	v.Generation++
-	v.ExpiresAt, v.FailedAttempts = expiresAt, 0
-	return tx.Model(v).Select("generation", "expires_at", "failed_attempts").Updates(v).Error
-}
-
-func retireVerificationCodes(tx *gorm.DB, v emailVerification) error {
-	previous := tx.Model(&emailVerificationCode{}).Where("verification_id=? AND generation=?", v.ID, v.Generation)
-	if err := retireVerificationMail(tx, previous.Select("id")); err != nil {
-		return err
-	}
-	return tx.Model(&emailVerificationCode{}).Where("verification_id=? AND generation=?", v.ID, v.Generation).Update("proof_cipher", "").Error
-}
-
-func retireVerificationMail(tx *gorm.DB, subjects any) error {
-	return tx.Model(&queuedMessage{}).Where("subject_id IN (?) AND status='pending'", subjects).Updates(map[string]any{
-		"status": "expired", "ciphertext": "", "expires_at": gorm.Expr("LEAST(expires_at, clock_timestamp())"),
-	}).Error
-}
-
-// A missing code with no error denotes a bad guess that must be committed with
-// the idempotent operation, even though the eventual HTTP response is an error.
-func (a *Application) matchVerificationCode(tx *gorm.DB, brandID, kind, id, raw string) (emailVerification, emailVerificationCode, error) {
+func (a *Application) matchVerificationCode(c *gin.Context, tx *gorm.DB, kind, id, raw string, input any) (emailVerification, emailVerificationCode, error) {
 	if !validVerificationCode(raw) {
 		return emailVerification{}, emailVerificationCode{}, errInvalidVerificationCode
 	}
-	v, err := findEmailVerification(tx.Clauses(clause.Locking{Strength: "UPDATE"}), id, brandID, kind)
+	v, err := findEmailVerification(tx.Clauses(clause.Locking{Strength: "UPDATE"}), id, brand(c).ID, kind)
 	if err != nil {
 		return v, emailVerificationCode{}, err
 	}
-	if !v.ExpiresAt.After(time.Now()) || v.FailedAttempts >= verificationCodeAttempts {
+	if !v.ExpiresAt.After(time.Now()) {
 		return v, emailVerificationCode{}, errInvalidVerificationCode
 	}
-	var codes []emailVerificationCode
-	if err = tx.Where("verification_id=? AND generation=? AND used_at IS NULL", v.ID, v.Generation).Find(&codes).Error; err != nil {
-		return v, emailVerificationCode{}, err
+	if a.Redis == nil {
+		return v, emailVerificationCode{}, errTemporaryUnavailable
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+	defer cancel()
+	cacheKey := a.verificationCacheKey(v)
+	guessField := "guess:" + c.GetHeader("Idempotency-Key")
+	fingerprint := a.temporaryFingerprint("otp-guess", input)
+	fields := []string{"attempts", guessField, kind}
+	if kind == "password_reset" {
+		fields = append(fields, "staff_password_reset")
+	}
+	values, err := a.Redis.HMGet(ctx, cacheKey, fields...).Result()
+	if err != nil {
+		return v, emailVerificationCode{}, errTemporaryUnavailable
+	}
+	if prior, ok := values[1].(string); ok {
+		if prior != fingerprint {
+			return v, emailVerificationCode{}, commerce.ErrConflict
+		}
+		return v, emailVerificationCode{}, errInvalidVerificationCode
+	}
+	attempts, ok := values[0].(string)
+	count, err := strconv.Atoi(attempts)
+	if !ok || err != nil || count >= verificationCodeAttempts {
+		return v, emailVerificationCode{}, errInvalidVerificationCode
 	}
 	hash := a.verificationCodeHash(v.ID, raw)
-	for _, code := range codes {
+	for _, value := range values[2:] {
+		if value == nil {
+			continue
+		}
+		var code emailVerificationCode
+		if text, ok := value.(string); !ok || json.Unmarshal([]byte(text), &code) != nil {
+			return v, emailVerificationCode{}, errTemporaryUnavailable
+		}
 		if subtle.ConstantTimeCompare([]byte(hash), []byte(code.CodeHash)) == 1 {
 			return v, code, nil
 		}
 	}
-	err = tx.Model(&v).Update("failed_attempts", v.FailedAttempts+1).Error
-	return v, emailVerificationCode{}, err
+	if err = countWrongVerification.Run(ctx, a.Redis, []string{cacheKey}, guessField, fingerprint).Err(); err != nil {
+		return v, emailVerificationCode{}, errTemporaryUnavailable
+	}
+	return v, emailVerificationCode{}, errInvalidVerificationCode
 }
 
-func consumeVerificationCode(tx *gorm.DB, code emailVerificationCode, now time.Time) error {
-	if err := tx.Model(&code).Updates(map[string]any{"used_at": now, "proof_cipher": ""}).Error; err != nil {
-		return err
+func (a *Application) consumeVerificationCode(ctx context.Context, v emailVerification, code emailVerificationCode) {
+	if code.MessageID == "" || a.Redis == nil {
+		return
 	}
-	return retireVerificationMail(tx, []string{code.ID})
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	_, _ = a.Redis.Pipelined(ctx, func(pipe redis.Pipeliner) error {
+		pipe.HDel(ctx, a.verificationCacheKey(v), code.Kind)
+		pipe.Del(ctx, a.temporaryKey("otp-mail", code.MessageID))
+		return nil
+	})
 }
 
 func verificationCodeSent(c *gin.Context, raw json.RawMessage, err error) {

@@ -157,6 +157,12 @@ func (s CommerceCatalog) LockRevision(ctx context.Context) (uint64, error) {
 	e := s.DB.WithContext(ctx).Table("tokenhub_catalog_revisions").Clauses(clause.Locking{Strength: "SHARE"}).Where("id='global'").Take(&row).Error
 	return row.Version, e
 }
+
+func (s CommerceCatalog) Revision(ctx context.Context) (uint64, error) {
+	var row struct{ Version uint64 }
+	err := s.DB.WithContext(ctx).Table("tokenhub_catalog_revisions").Where("id='global'").Take(&row).Error
+	return row.Version, err
+}
 func (s CommerceCatalog) mutate(ctx context.Context, fn func(CommerceCatalog) error) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row struct{ Version uint64 }

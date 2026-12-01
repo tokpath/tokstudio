@@ -10,7 +10,8 @@ export function useUnreadNotifications(path?: string) {
     queryKey: ["notification-unread", path],
     queryFn: () => request(path!, UnreadCountSchema),
     enabled: Boolean(path),
-    refetchInterval: 5_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
   return query.data?.count ?? 0;
 }

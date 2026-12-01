@@ -54,14 +54,25 @@ func (m *Metrics) HTTP() gin.HandlerFunc {
 		default:
 			method = "OTHER"
 		}
-		ctx, span := otel.Tracer("tokenhub/http").Start(ctx, method+" "+route, trace.WithSpanKind(trace.SpanKindServer), trace.WithAttributes(attribute.String("http.request.method", method), attribute.String("http.route", route), attribute.String("request.id", requestID)))
+		probe := route == "/metrics" || route == "/readyz" || route == "/healthz"
+		options := []trace.SpanStartOption{trace.WithTimestamp(start), trace.WithSpanKind(trace.SpanKindServer), trace.WithAttributes(attribute.String("http.request.method", method), attribute.String("http.route", route), attribute.String("request.id", requestID))}
+		var span trace.Span
+		if !probe {
+			ctx, span = otel.Tracer("tokenhub/http").Start(ctx, method+" "+route, options...)
+			defer span.End()
+		}
 		c.Request = c.Request.WithContext(ctx)
-		defer span.End()
 		c.Next()
 		status := c.Writer.Status()
-		span.SetAttributes(attribute.Int("http.response.status_code", status))
-		if status >= 500 {
-			span.SetStatus(codes.Error, "server error")
+		if probe && status >= 400 {
+			_, span = otel.Tracer("tokenhub/http").Start(ctx, method+" "+route, options...)
+			defer span.End()
+		}
+		if span != nil {
+			span.SetAttributes(attribute.Int("http.response.status_code", status))
+			if status >= 500 {
+				span.SetStatus(codes.Error, "server error")
+			}
 		}
 		if route != "/metrics" {
 			m.requests.WithLabelValues(method, route, strconv.Itoa(status/100)+"xx").Inc()

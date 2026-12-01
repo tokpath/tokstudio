@@ -28,9 +28,10 @@ type Hold struct {
 func (Hold) TableName() string { return "ledger_holds" }
 
 type HoldAllocation struct {
-	HoldID    string  `json:"hold_id"`
-	AccountID string  `json:"account_id"`
-	Amount    Decimal `json:"amount"`
+	HoldID        string    `json:"hold_id"`
+	AccountID     string    `json:"account_id"`
+	Amount        Decimal   `json:"amount"`
+	HoldCreatedAt time.Time `json:"-"`
 }
 
 func (HoldAllocation) TableName() string { return "ledger_hold_allocations" }
@@ -105,7 +106,8 @@ func (s *Service) Reserve(ctx context.Context, tx *gorm.DB, r Reservation) (Hold
 			if e := t.Model(&Account{}).Where("id=?", a.ID).Updates(map[string]any{"held": a.Held.Add(l.Amount), "version": gorm.Expr("version+1")}).Error; e != nil {
 				return e
 			}
-			if e := t.Create(&HoldAllocation{h.ID, a.ID, l.Amount}).Error; e != nil {
+			allocation := HoldAllocation{HoldID: h.ID, AccountID: a.ID, Amount: l.Amount, HoldCreatedAt: h.CreatedAt}
+			if e := t.Create(&allocation).Error; e != nil {
 				return e
 			}
 		}
@@ -117,7 +119,8 @@ func (s *Service) Reserve(ctx context.Context, tx *gorm.DB, r Reservation) (Hold
 // lockHold locks accounts first, then the hold, consistently across capture/release.
 func lockHold(t *gorm.DB, operator, id string, extra []string) (Hold, []HoldAllocation, map[string]Account, error) {
 	var allocations []HoldAllocation
-	if e := t.Where("hold_id=?", id).Order("account_id").Find(&allocations).Error; e != nil {
+	if e := t.Where("hold_id=? AND hold_created_at=(SELECT created_at FROM ledger_holds WHERE id=?)", id, id).
+		Order("account_id").Find(&allocations).Error; e != nil {
 		return Hold{}, nil, nil, e
 	}
 	ids := append([]string{}, extra...)

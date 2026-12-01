@@ -15,7 +15,7 @@ import (
 // generation when submission, polling or a previous worker outcome is unknown.
 func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) {
 	var request Request
-	if e := s.DB.WithContext(ctx).First(&request, "id=?", id).Error; e != nil {
+	if e := s.DB.WithContext(ctx).First(&request, requestByID, id).Error; e != nil {
 		return request, e
 	}
 	completed := request.Status == "completed"
@@ -41,7 +41,7 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 		return request, ErrInProgress
 	}
 	var row AttemptRecord
-	if e := s.DB.WithContext(ctx).Where("request_id=? AND task_id<>''", id).Order("started_at DESC").First(&row).Error; e != nil {
+	if e := s.DB.WithContext(ctx).Where("request_id=? AND request_accepted_at=? AND task_id<>''", id, request.AcceptedAt).Order("started_at DESC").First(&row).Error; e != nil {
 		return request, e
 	}
 	attempt, input, e := s.lifecycleAttempt(request, row, modelruntime.VideoRetrieve)
@@ -131,7 +131,7 @@ func (s *Service) DownloadAsync(ctx context.Context, customer, id string) (model
 		return result, e
 	}
 	var row AttemptRecord
-	if e = s.DB.WithContext(ctx).Where("request_id=? AND task_id<>''", id).Order("started_at DESC").First(&row).Error; e != nil {
+	if e = s.DB.WithContext(ctx).Where("request_id=? AND request_accepted_at=? AND task_id<>''", id, request.AcceptedAt).Order("started_at DESC").First(&row).Error; e != nil {
 		return modelruntime.Result{}, e
 	}
 	a, input, e := s.lifecycleAttempt(request, row, modelruntime.VideoDownload)

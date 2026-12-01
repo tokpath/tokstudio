@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { Entity, ResourcePage, Session } from "@/lib/contracts";
 import { ResourceCollection, ResourceScreen, recordTitle } from "./operator-resources";
 import { OperatorOverview, OperatorWorkflowScreen } from "./operator-workflows";
-import { arrivingListState, readResourceListState, subjectReturnURL, subjectURL } from "./operator-list-state";
+import { arrivingListState, readResourceListState, subjectReturnURL, subjectURL, updateResourceListURL } from "./operator-list-state";
 
 let permissions = ["*"];
 let operatorKind: "platform" | "oem" | "channel" = "oem";
@@ -316,4 +316,14 @@ it("translates built-in payment identities without translating authored business
  expect(recordTitle(method,"payment-methods","en")).toBe("Bank transfer");
  expect(recordTitle(method,"payment-methods","ja")).toBe("銀行振込");
  expect(recordTitle({id:"two",values:{name:"银行转账"}},"plans","en")).toBe("银行转账");
+});
+
+it("keeps the request audit URL bounded while preserving the current tab's previous pages", () => {
+  window.history.replaceState(null, "", "/manage/operator-one/requests");
+  const state = { ...readResourceListState(), from: "2026-11-01T12:00:00Z", cursor: "current", history: Array.from({ length: 150 }, (_, page) => "cursor-" + page) };
+  updateResourceListURL(state, "requests");
+  expect(window.location.search).not.toContain("previous");
+  expect(readResourceListState()).toEqual(state);
+  window.history.replaceState(null, "", window.location.href);
+  expect(readResourceListState()).toEqual({ ...state, history: [] });
 });

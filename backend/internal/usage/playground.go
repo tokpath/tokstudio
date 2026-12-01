@@ -101,6 +101,6 @@ func (s *Service) GetPlaygroundRequest(ctx context.Context, customer, brand, key
 	}
 	var row Request
 	err = s.DB.WithContext(ctx).Select("id,customer_id,operation,status,charged_atg,reason").Take(&row,
-		"key_id=? AND source=? AND business_key=? AND customer_id=? AND brand_id=?", id.String(), SourcePlayground, businessKey, customer, brand).Error
+		requestByBusinessKey+" AND customer_id=? AND brand_id=?", id.String(), SourcePlayground, businessKey, customer, brand).Error
 	return row, err
 }

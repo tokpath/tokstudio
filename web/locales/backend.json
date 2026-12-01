@@ -847,6 +847,14 @@
     "ms": "Kod pengesahan tidak sah atau telah tamat tempoh.",
     "th": "รหัสยืนยันไม่ถูกต้องหรือหมดอายุแล้ว"
   },
+  "临时服务不可用，请稍后重试。": {
+    "en": "The service is temporarily unavailable. Try again shortly.",
+    "ja": "サービスを一時的に利用できません。少し時間をおいて再試行してください。",
+    "ru": "Сервис временно недоступен. Повторите попытку чуть позже.",
+    "hi": "सेवा अस्थायी रूप से उपलब्ध नहीं है। थोड़ी देर बाद फिर कोशिश करें।",
+    "ms": "Perkhidmatan tidak tersedia buat sementara waktu. Cuba lagi sebentar nanti.",
+    "th": "บริการไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งในภายหลัง"
+  },
   "验证码仍有效，请在到期后重发。": {
     "en": "The verification code is still valid. Request a new code after it expires.",
     "ja": "確認コードはまだ有効です。有効期限が切れてから再送信してください。",

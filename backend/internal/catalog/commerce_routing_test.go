@@ -20,6 +20,17 @@ func TestPostgresRoutingCapacityCircuitRecoveryAndLateObservation(t *testing.T) 
 		t.Fatal(e)
 	}
 	u := rows[0]
+	good := modelruntime.Result{State: "completed", Usage: modelruntime.Usage{Reliable: true}}
+	if e = c.ClaimRoute(ctx, u.ID, "normal-success", "request", time.Now().Add(time.Minute)); e != nil {
+		t.Fatal(e)
+	}
+	if e = c.ObserveRoute(ctx, "normal-success", good); e != nil {
+		t.Fatal(e)
+	}
+	var ordinaryEvents int64
+	if e = c.DB.Table("tokenhub_route_events").Where("reference='normal-success'").Count(&ordinaryEvents).Error; e != nil || ordinaryEvents != 0 {
+		t.Fatal("ordinary completion duplicated the usage attempt as a route event", ordinaryEvents, e)
+	}
 	var wg sync.WaitGroup
 	results := make(chan string, 12)
 	errs := make(chan error, 12)
@@ -50,7 +61,6 @@ func TestPostgresRoutingCapacityCircuitRecoveryAndLateObservation(t *testing.T) 
 		t.Fatalf("healthy route admitted %d", len(ids))
 	}
 	bad := modelruntime.Result{State: "completed", Usage: modelruntime.Usage{Reliable: false}}
-	good := modelruntime.Result{State: "completed", Usage: modelruntime.Usage{Reliable: true}}
 	if e = c.ObserveRoute(ctx, ids[0], bad); e != nil {
 		t.Fatal(e)
 	}
@@ -112,6 +122,10 @@ func TestPostgresRoutingCapacityCircuitRecoveryAndLateObservation(t *testing.T) 
 	view, _ = c.AdminRouting(ctx, "platform", "model")
 	if view.Health[0].Circuit != "closed" || view.Health[0].OpenUntil != nil {
 		t.Fatal("verified recovery failed")
+	}
+	var evidence int64
+	if e = c.DB.Table("tokenhub_route_events").Where("kind='attempt_observed'").Count(&evidence).Error; e != nil || evidence != 4 {
+		t.Fatal("failure and recovery probe evidence was lost", evidence, e)
 	}
 	if e = c.DB.Exec("DELETE FROM tokenhub_route_events").Error; e == nil {
 		t.Fatal("health evidence could be deleted")

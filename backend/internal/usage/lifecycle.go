@@ -62,6 +62,6 @@ func (s *Service) ClosureRequirements(ctx context.Context, t *gorm.DB, customer 
 		t = s.DB
 	}
 	var counts struct{ InFlight, Pending int64 }
-	e := t.WithContext(ctx).Model(&Request{}).Select("count(*) FILTER(WHERE status IN ('accepted','executing','submitted')) AS in_flight,count(*) FILTER(WHERE status='awaiting_usage') AS pending").Where("customer_id=?", customer).Scan(&counts).Error
+	e := t.WithContext(ctx).Model(&Request{}).Select("count(*) FILTER(WHERE status IN ('accepted','executing','submitted')) AS in_flight,count(*) FILTER(WHERE status='awaiting_usage') AS pending").Where("customer_id=? AND status IN ('accepted','executing','submitted','awaiting_usage')", customer).Scan(&counts).Error
 	return []organization.Requirement{{Code: "in_flight", Description: "accepted model requests must finish", Ready: counts.InFlight == 0}, {Code: "pending_usage", Description: "usage verification must settle or expire free", Ready: counts.Pending == 0}}, e
 }

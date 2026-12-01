@@ -60,7 +60,7 @@ func (a *Application) riskWorkspace(c *gin.Context, op organization.Operator, ac
 		handleError(c, err)
 		return
 	}
-	coverage, err := a.Cooperation.Coverage(ctx, nil, op.ID, time.Now())
+	coverage, err := a.Cooperation.ReadCoverage(ctx, nil, op.ID, time.Now())
 	unavailable := errors.Is(err, cooperation.ErrCoverage) || errors.Is(err, catalog.ErrPriceUnavailable) || errors.Is(err, catalog.ErrUnboundedCoverage)
 	if err != nil && !unavailable {
 		handleError(c, err)

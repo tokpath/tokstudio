@@ -79,7 +79,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, usa
 	}
 	e = s.within(ctx, tx, func(t *gorm.DB) error {
 		var observed Request
-		if e := t.First(&observed, "id=?", requestID).Error; e != nil {
+		if e := t.First(&observed, requestByID, requestID).Error; e != nil {
 			return e
 		}
 		if _, e = s.Organization.LockOwnership(ctx, t, observed.CustomerID, observed.OperatorID, observed.OwnershipVersion); e != nil {
@@ -95,7 +95,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, usa
 		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&key, "id=?", observed.KeyID).Error; e != nil {
 			return e
 		}
-		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=?", requestID).Error; e != nil {
+		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=? AND accepted_at=?", requestID, observed.AcceptedAt).Error; e != nil {
 			return e
 		}
 		_, work := otel.Tracer("tokenhub/usage").Start(ctx, "usage.settle.after_locks")
@@ -210,7 +210,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, usa
 		if responseTurn != nil {
 			out.CompletedAt = &responseTurn.completedAt
 		}
-		if e = t.Save(&out).Error; e != nil {
+		if e = t.Where("accepted_at=?", out.AcceptedAt).Save(&out).Error; e != nil {
 			return e
 		}
 		expired, e := s.Ledger.ExpireCredits(ctx, t, out.OperatorID, out.CustomerID, now)
@@ -249,7 +249,7 @@ func (s *Service) release(t *gorm.DB, ctx context.Context, out *Request, reason,
 	out.Reason = reason
 	out.AsyncInput = ""
 	out.CompletedAt = &now
-	if e := t.Save(out).Error; e != nil {
+	if e := t.Where("accepted_at=?", out.AcceptedAt).Save(out).Error; e != nil {
 		return e
 	}
 	expired, e := s.Ledger.ExpireCredits(ctx, t, out.OperatorID, out.CustomerID, now)
@@ -261,7 +261,7 @@ func (s *Service) release(t *gorm.DB, ctx context.Context, out *Request, reason,
 func (s *Service) ResolveTimeout(ctx context.Context, id string) (Request, error) {
 	var out Request
 	e := s.within(ctx, nil, func(t *gorm.DB) error {
-		if e := t.First(&out, "id=?", id).Error; e != nil {
+		if e := t.First(&out, requestByID, id).Error; e != nil {
 			return e
 		}
 		if terminal(out.Status) {
@@ -287,7 +287,7 @@ func (s *Service) ResolveTimeout(ctx context.Context, id string) (Request, error
 		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&k, "id=?", out.KeyID).Error; e != nil {
 			return e
 		}
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=?", id).Error; e != nil {
+		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=? AND accepted_at=?", id, out.AcceptedAt).Error; e != nil {
 			return e
 		}
 		if terminal(out.Status) {
@@ -297,7 +297,7 @@ func (s *Service) ResolveTimeout(ctx context.Context, id string) (Request, error
 			return e
 		}
 		var attempts []AttemptRecord
-		if e := t.Where("request_id=?", id).Find(&attempts).Error; e != nil {
+		if e := t.Where("request_id=? AND request_accepted_at=?", id, out.AcceptedAt).Find(&attempts).Error; e != nil {
 			return e
 		}
 		for _, attempt := range attempts {
@@ -315,7 +315,7 @@ func (s *Service) ResolveTimeout(ctx context.Context, id string) (Request, error
 func (s *Service) failUndispatched(ctx context.Context, id string, reasons ...string) (Request, error) {
 	var out Request
 	e := s.within(ctx, nil, func(t *gorm.DB) error {
-		if e := t.First(&out, "id=?", id).Error; e != nil {
+		if e := t.First(&out, requestByID, id).Error; e != nil {
 			return e
 		}
 		if terminal(out.Status) {
@@ -334,11 +334,11 @@ func (s *Service) failUndispatched(ctx context.Context, id string, reasons ...st
 		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&k, "id=?", out.KeyID).Error; e != nil {
 			return e
 		}
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=?", id).Error; e != nil {
+		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=? AND accepted_at=?", id, out.AcceptedAt).Error; e != nil {
 			return e
 		}
 		var count int64
-		query := t.Model(&AttemptRecord{}).Where("request_id=?", id)
+		query := t.Model(&AttemptRecord{}).Where("request_id=? AND request_accepted_at=?", id, out.AcceptedAt)
 		reason := "route_capacity_or_health_unavailable"
 		if len(reasons) > 0 {
 			reason = reasons[0]

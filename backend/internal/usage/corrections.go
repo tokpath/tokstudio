@@ -29,7 +29,7 @@ type ChargeCorrection struct {
 	Fingerprint string          `json:"-"`
 	AmountATG   ledger.Decimal  `json:"amount_atg"`
 	ReturnedATG ledger.Decimal  `json:"returned_atg"`
-	PaidMoney     ledger.Decimal  `json:"paid_money"`
+	PaidMoney   ledger.Decimal  `json:"paid_money"`
 	Reversals   json.RawMessage `gorm:"type:jsonb" json:"reversals"`
 	Evidence    string          `json:"evidence"`
 	ActorID     string          `json:"actor_id"`
@@ -51,7 +51,7 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 			return e
 		}
 		var req Request
-		if e := t.First(&req, "id=?", in.RequestID).Error; e != nil {
+		if e := t.First(&req, requestByID, in.RequestID).Error; e != nil {
 			return e
 		}
 		own, e := s.Organization.CurrentOwnership(ctx, t, req.CustomerID)
@@ -71,7 +71,7 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&key, "id=?", req.KeyID).Error; e != nil {
 			return e
 		}
-		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&req, "id=?", req.ID).Error; e != nil {
+		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&req, "id=? AND accepted_at=?", req.ID, req.AcceptedAt).Error; e != nil {
 			return e
 		}
 		e = t.First(&out, "request_id=? AND business_key=?", in.RequestID, in.BusinessKey).Error
@@ -143,7 +143,7 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 		if e = t.Create(&out).Error; e != nil {
 			return e
 		}
-		return t.Model(&Request{}).Where("id=?", req.ID).Updates(map[string]any{"corrected_atg": req.CorrectedATG.Add(in.AmountATG), "corrected_charged_atg": targetReturned}).Error
+		return t.Model(&Request{}).Where("id=? AND accepted_at=?", req.ID, req.AcceptedAt).Updates(map[string]any{"corrected_atg": req.CorrectedATG.Add(in.AmountATG), "corrected_charged_atg": targetReturned}).Error
 	})
 	return out, e
 }

@@ -137,3 +137,35 @@ it("refreshes the Key list when a completed creation cannot redisplay its one-ti
   expect((screen.getByRole("button", { name: "重置密钥" }) as HTMLButtonElement).disabled).toBe(false);
   expect(attempts).toBe(2);
 });
+
+it("begins a clipboard write during the click while the key is still in flight", async () => {
+  let deliver!: (value: Response) => void;
+  const pending = new Promise<Response>(resolve => { deliver = resolve; });
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL) =>
+    String(path).endsWith("/secret") ? pending : response({ items: [apiKey] })));
+  vi.stubGlobal("ClipboardItem", class {
+    constructor(public data: Record<string, Promise<Blob>>) {}
+  });
+  const write = vi.fn(async (items: Array<{ data: Record<string, Promise<Blob>> }>) => {
+    await items[0].data["text/plain"];
+  });
+  Object.assign(navigator, { clipboard: { write } });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "复制密钥" }));
+  expect(write).toHaveBeenCalledTimes(1);
+  deliver(response({ secret: "th_delayed_fixture" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "复制密钥" }).hasAttribute("disabled")).toBe(false));
+  expect(screen.queryByDisplayValue("th_delayed_fixture")).toBeNull();
+});
+
+it("offers selectable text when the browser denies copying, and removes it on close", async () => {
+  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("NotAllowedError")) } });
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL) =>
+    response(String(path).endsWith("/secret") ? { secret: "th_manual_fixture" } : { items: [apiKey] })));
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "复制密钥" }));
+  await screen.findByDisplayValue("th_manual_fixture");
+  expect(screen.getByRole("alert").textContent).toContain("手动复制");
+  fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+  expect(screen.queryByDisplayValue("th_manual_fixture")).toBeNull();
+});

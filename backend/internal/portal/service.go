@@ -116,6 +116,9 @@ func New(ctx context.Context, c Config, gdb *gorm.DB) (*Application, error) {
 	if err := db.Readiness(ctx, gdb, AllMigrations()); err != nil {
 		return nil, err
 	}
+	if err := db.EnsureMonthlyPartitions(ctx, gdb); err != nil {
+		return nil, err
+	}
 	return newApplication(ctx, c, gdb)
 }
 

@@ -96,7 +96,7 @@ func (d DomainSource) Metrics(ctx context.Context, tx *gorm.DB, operator string,
 			settlementCount++
 		}
 	}
-	coverage, e := d.Cooperation.Coverage(ctx, tx, operator, at)
+	coverage, e := d.Cooperation.ReadCoverage(ctx, tx, operator, at)
 	if e != nil {
 		return nil, e
 	}
@@ -109,6 +109,17 @@ func (d DomainSource) Metrics(ctx context.Context, tx *gorm.DB, operator string,
 		oversellUsed = ledger.Zero()
 	}
 	return map[string]ledger.Decimal{"sales_space_atg": coverage.Space, "procurement_available_atg": coverage.ProcurementAvailable, "oversell_used_atg": oversellUsed, "pending_usage": ledger.FromInt64(pending), "unverified_costs": ledger.FromInt64(unverified), "pending_receipt_facts": ledger.FromInt64(int64(len(funds))), "awaiting_settlement_receipts": ledger.FromInt64(settlementCount)}, nil
+}
+
+func (d DomainSource) RiskMetrics(ctx context.Context, tx *gorm.DB, operator string, at time.Time) (map[string]ledger.Decimal, error) {
+	if d.Cooperation == nil {
+		return nil, ErrNotReady
+	}
+	coverage, err := d.Cooperation.ReadCoverage(ctx, tx, operator, at)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]ledger.Decimal{"sales_space_atg": coverage.Space, "procurement_available_atg": coverage.ProcurementAvailable}, nil
 }
 func jsonRows[T any](rows []T) ([]json.RawMessage, error) {
 	out := make([]json.RawMessage, 0, len(rows))

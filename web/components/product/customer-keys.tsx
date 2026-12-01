@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { AlertText, Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, When, useCommand } from "./shared";
 import { ContextHelp, CopyButton, useCustomerPendingGuard } from "./customer-ui";
+import { customerKeyList } from "./resource-page-query";
 import { useProduct } from "./context";
 import { FieldHelp } from "./field-help";
 import { budgetPeriods } from "./customer-finance";
@@ -23,12 +24,12 @@ export function CustomerKeys() {
   const baseURL = session?.kind === "customer" ? session.brand.api_base_url : context?.brand.api_base_url;
   const [editing, setEditing] = useState<APIKey | null | undefined>();
   const [acting, setActing] = useState<string>();
-  const data = useQuery({ queryKey: ["keys"], queryFn: () => request("/api/v1/me/keys", collection(KeySchema)) });
+  const data = useQuery(customerKeyList(session));
   return <><Heading title="API Key" description={t("为应用创建访问凭据，按需设置预算和模型范围。")} actions={editing === undefined && <Button disabled={!!acting} onClick={() => setEditing(null)}><KeyRound />{t("创建 Key")}</Button>} />
     {!baseURL && <div className="mb-5"><Notice>{t("品牌 API 入口尚未配置，请联系经营方完成域名接入。")}</Notice></div>}
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-secondary"><span className="inline-flex items-center gap-1.5">{t("所有 Key 使用同一个账号额度池")}<FieldHelp title={t("Key 预算如何生效")}><p>{t("例如：账号有 100 ATG，给某个 Key 设置每月 20 ATG 预算，该 Key 当月最多使用 20 ATG；创建时不会划走这 20 ATG，其他 Key 仍共享账号可用额度。")}</p><p>{t("调整预算、停用或重置密钥都不清零当前已用与预占。停用后不再受理新请求，已受理请求继续结算。")}</p></FieldHelp></span><Link href="/workspace/models" className="inline-flex items-center gap-2 text-brand-emphasis">{t("复制 Base URL 与接入代码")}<ArrowRight className="h-4 w-4" /></Link></div>
     {editing !== undefined && <KeyEditor key={editing?.id || "new"} existing={editing || undefined} close={() => setEditing(undefined)} />}
-    {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={t("为第一个应用创建 Key")}><p>{t("完整密钥可以随时从列表复制。你可以随时停用、重置或调整预算。")}</p>{editing === undefined && <Button className="mt-5" onClick={() => setEditing(null)}>{t("创建第一个 Key")}</Button>}</Empty> : <div className="space-y-4">{data.data.items.map(apiKey => <Card key={apiKey.id}><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex flex-wrap items-center gap-3"><h2 className="font-semibold">{apiKey.name}</h2><Status value={apiKey.status} /></div><p className="mt-2 flex items-center gap-2 font-mono text-xs text-ink-mute"><span className="break-all">{apiKey.prefix}…</span>{["active", "disabled"].includes(apiKey.status) && <KeyCopy keyID={apiKey.id} />}</p></div>{["active", "disabled"].includes(apiKey.status) && <Button size="sm" variant="outline" disabled={editing !== undefined || !!acting} onClick={() => setEditing(apiKey)}>{t("编辑配置")}</Button>}</div><div className="my-4 grid gap-x-6 gap-y-4 border-t border-hairline pt-4 md:grid-cols-3"><div><p className="mb-2 text-xs text-ink-mute">{t("{period}预算上限", { period: t(budgetPeriods[apiKey.budget.period]) })}</p><p className="text-sm font-medium">{apiKey.budget.limit_atg !== null ? <Money value={apiKey.budget.limit_atg} /> : t("使用账号有效额度，不额外限额")}</p><details className="mt-2 text-xs text-ink-mute"><summary className="cursor-pointer">{t("预算周期详情")}</summary><p className="mt-2 leading-6">{apiKey.budget.timezone}{apiKey.budget.window_end && <> {t("· 本窗口至")} <When value={apiKey.budget.window_end} /></>}</p></details></div><div><p className="mb-2 text-xs text-ink-mute">{t("当前窗口")}</p><p className="text-sm">{t("已用")} <Money value={apiKey.budget.spent_atg} /></p><p className="mt-2 text-xs text-ink-secondary">{t("在途预占")} <Money value={apiKey.budget.held_atg} /></p>{compareDecimal(apiKey.budget.overage_atg, "0") > 0 && <p className="mt-2 text-xs text-hold">{t("实际超额")} <Money value={apiKey.budget.overage_atg} /></p>}</div><div><p className="mb-2 text-xs text-ink-mute">{t("访问范围")}</p><p className="break-words text-sm">{apiKey.model_ids === null ? t("全部当前已授权并上架模型") : apiKey.model_ids.length ? t("已限定 {count} 个模型", { count: apiKey.model_ids.length }) : t("未允许任何模型")}</p>{!!apiKey.model_ids?.length && <details className="mt-2 text-xs text-ink-mute"><summary className="cursor-pointer">{t("查看模型范围")}</summary><p className="mt-2 break-all leading-6">{apiKey.model_ids.join(", ")}</p></details>}<p className="mt-2 text-xs text-ink-mute">{apiKey.rate_limit_rpm === null ? t("不额外限频") : t("{value0} 次/分钟", { value0: apiKey.rate_limit_rpm })} · {apiKey.concurrency_limit === null ? t("不额外限并发") : t("{value0} 并发", { value0: apiKey.concurrency_limit })}</p></div></div><div className="flex flex-wrap items-start justify-between gap-3"><p className="text-xs text-ink-mute">{t("创建于")} <When value={apiKey.created_at} /></p>{apiKey.status === "deleted" ? <p className="text-xs text-ink-mute">{t("密钥已永久失效，历史继续保留")}</p> : ["active", "disabled"].includes(apiKey.status) ? <KeyActions apiKey={apiKey} disabled={editing !== undefined || (!!acting && acting !== apiKey.id)} onActiveChange={setActing} /> : <Button variant="outline" size="sm" onClick={() => void data.refetch()} disabled={data.isFetching}>{t("状态待核实，刷新记录")}</Button>}</div></Card>)}</div>}
+    {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={t("为第一个应用创建 Key")}><p>{t("完整密钥可以随时从列表复制。你可以随时停用、重置或调整预算。")}</p>{editing === undefined && <Button className="mt-5" onClick={() => setEditing(null)}>{t("创建第一个 Key")}</Button>}</Empty> : <div className="space-y-4">{data.data.items.map(apiKey => <Card key={apiKey.id}><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex flex-wrap items-center gap-3"><h2 className="font-semibold">{apiKey.name}</h2><Status value={apiKey.status} /></div><p className="mt-2 flex items-center gap-2 font-mono text-xs text-ink-mute"><span className="break-all">{apiKey.prefix}…</span>{["active", "disabled"].includes(apiKey.status) && <KeyCopy key={apiKey.version} keyID={apiKey.id} />}</p></div>{["active", "disabled"].includes(apiKey.status) && <Button size="sm" variant="outline" disabled={editing !== undefined || !!acting} onClick={() => setEditing(apiKey)}>{t("编辑配置")}</Button>}</div><div className="my-4 grid gap-x-6 gap-y-4 border-t border-hairline pt-4 md:grid-cols-3"><div><p className="mb-2 text-xs text-ink-mute">{t("{period}预算上限", { period: t(budgetPeriods[apiKey.budget.period]) })}</p><p className="text-sm font-medium">{apiKey.budget.limit_atg !== null ? <Money value={apiKey.budget.limit_atg} /> : t("使用账号有效额度，不额外限额")}</p><details className="mt-2 text-xs text-ink-mute"><summary className="cursor-pointer">{t("预算周期详情")}</summary><p className="mt-2 leading-6">{apiKey.budget.timezone}{apiKey.budget.window_end && <> {t("· 本窗口至")} <When value={apiKey.budget.window_end} /></>}</p></details></div><div><p className="mb-2 text-xs text-ink-mute">{t("当前窗口")}</p><p className="text-sm">{t("已用")} <Money value={apiKey.budget.spent_atg} /></p><p className="mt-2 text-xs text-ink-secondary">{t("在途预占")} <Money value={apiKey.budget.held_atg} /></p>{compareDecimal(apiKey.budget.overage_atg, "0") > 0 && <p className="mt-2 text-xs text-hold">{t("实际超额")} <Money value={apiKey.budget.overage_atg} /></p>}</div><div><p className="mb-2 text-xs text-ink-mute">{t("访问范围")}</p><p className="break-words text-sm">{apiKey.model_ids === null ? t("全部当前已授权并上架模型") : apiKey.model_ids.length ? t("已限定 {count} 个模型", { count: apiKey.model_ids.length }) : t("未允许任何模型")}</p>{!!apiKey.model_ids?.length && <details className="mt-2 text-xs text-ink-mute"><summary className="cursor-pointer">{t("查看模型范围")}</summary><p className="mt-2 break-all leading-6">{apiKey.model_ids.join(", ")}</p></details>}<p className="mt-2 text-xs text-ink-mute">{apiKey.rate_limit_rpm === null ? t("不额外限频") : t("{value0} 次/分钟", { value0: apiKey.rate_limit_rpm })} · {apiKey.concurrency_limit === null ? t("不额外限并发") : t("{value0} 并发", { value0: apiKey.concurrency_limit })}</p></div></div><div className="flex flex-wrap items-start justify-between gap-3"><p className="text-xs text-ink-mute">{t("创建于")} <When value={apiKey.created_at} /></p>{apiKey.status === "deleted" ? <p className="text-xs text-ink-mute">{t("密钥已永久失效，历史继续保留")}</p> : ["active", "disabled"].includes(apiKey.status) ? <KeyActions apiKey={apiKey} disabled={editing !== undefined || (!!acting && acting !== apiKey.id)} onActiveChange={setActing} /> : <Button variant="outline" size="sm" onClick={() => void data.refetch()} disabled={data.isFetching}>{t("状态待核实，刷新记录")}</Button>}</div></Card>)}</div>}
     <div className="mt-6"><ContextHelp title={t("预算、重置和在途请求如何处理")}><p>{t("月、季、年预算按经营时区的自然周期重置；不限时累计预算不重置。套餐则从每次交付时起按日历期间生效，两者不会互相续期。")}</p><p>{t("调整预算、停用或重置密钥都不清零当前已用与预占。停用后不再受理新请求，已受理请求继续结算。请求预占与最终扣费可在用量账单核对。")}</p><Link href="/workspace/requests" className="text-brand-emphasis underline">{t("查看请求与用量")}</Link></ContextHelp></div>
   </>;
 }
@@ -72,7 +73,42 @@ function KeyCopy({ keyID }: { keyID: string }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string>();
-  return <span className="inline-flex items-center gap-2"><button type="button" aria-label={t("复制密钥")} className="inline-flex size-7 shrink-0 items-center justify-center rounded-control text-ink-secondary hover:bg-canvas hover:text-ink" onClick={async () => { setError(undefined); try { const value = await request(`/api/v1/me/keys/${encodeURIComponent(keyID)}/secret`, KeyRevealSchema); await navigator.clipboard.writeText(value.secret); setCopied(true); } catch (reason) { setCopied(false); setError(reason instanceof Error ? reason.message : t("复制失败，请选中文本手动复制。")); } }}>{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}</button>{error && <span role="alert" className="text-xs text-danger">{t(error)}</span>}</span>;
+  const [manual, setManual] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  async function copy() {
+    if (busy) return;
+    setBusy(true);
+    setCopied(false);
+    setError(undefined);
+    setManual(undefined);
+    const secret = request(`/api/v1/me/keys/${encodeURIComponent(keyID)}/secret`, KeyRevealSchema);
+    try {
+      // WebKit requires the write itself to begin during the click. Its data
+      // may arrive later, after the authenticated reveal request finishes.
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        const blob = secret.then(value => new Blob([value.secret], { type: "text/plain" }));
+        void blob.catch(() => {}); // A denied write may never consume the item.
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+      } else {
+        await navigator.clipboard.writeText((await secret).secret);
+      }
+      setCopied(true);
+    } catch {
+      try {
+        setManual((await secret).secret);
+        setError(t("复制失败，请选中文本手动复制。"));
+      } catch (reason) {
+        setError(reason instanceof APIError ? t(reason.message) : t("无法读取密钥，请重试。"));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <span className="inline-flex flex-wrap items-center gap-2">
+    <button type="button" disabled={busy} aria-label={t("复制密钥")} className="inline-flex size-7 shrink-0 items-center justify-center rounded-control text-ink-secondary hover:bg-canvas hover:text-ink" onClick={() => void copy()}>{copied ? <Check size={15} /> : <Copy size={15} />}</button>
+    {error && <span role="alert" className="text-xs text-danger">{error}</span>}
+    {manual && <><input readOnly aria-label={t("复制密钥")} value={manual} onFocus={event => event.currentTarget.select()} className="rounded-control border bg-canvas p-1 font-mono text-xs" /><button type="button" onClick={() => { setManual(undefined); setError(undefined); }}>{t("关闭")}</button></>}
+  </span>;
 }
 function Secret({ secret }: { secret: string }) {
   const { t } = useI18n();

@@ -110,22 +110,7 @@ func navigationPermissions(domain []string, kind organization.OperatorKind) []st
 	return out
 }
 func (a *Application) throttle(ctx context.Context, scope string) error {
-	count, e := authAttempts(a.DB.WithContext(ctx), scope)
-	if e != nil {
-		return e
-	}
-	if count > 20 {
-		return errors.New("authentication rate exceeded")
-	}
-	return nil
-}
-
-func authAttempts(tx *gorm.DB, scope string) (int, error) {
-	var count int
-	err := tx.Raw(`INSERT INTO portal_security_attempts(key,window_start,attempts) VALUES (?,now(),1)
- ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN portal_security_attempts.window_start<now()-interval '10 minutes' THEN 1 ELSE portal_security_attempts.attempts+1 END,
- window_start=CASE WHEN portal_security_attempts.window_start<now()-interval '10 minutes' THEN now() ELSE portal_security_attempts.window_start END RETURNING attempts`, pc.HashToken(scope)).Scan(&count).Error
-	return count, err
+	return a.limitAuth(ctx, []string{scope}, 20)
 }
 func (a *Application) login(c *gin.Context) {
 	var in struct{ Kind, Email, Password string }
@@ -137,8 +122,8 @@ func (a *Application) login(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if a.throttle(ctx, "login:"+c.ClientIP()+":"+email) != nil {
-		fail(c, 429, "auth_rate", "登录尝试过多，请稍后重试", false)
+	if err := a.throttle(ctx, "login:"+c.ClientIP()+":"+email); err != nil {
+		handleError(c, err)
 		return
 	}
 	if in.Kind == "" {
@@ -260,16 +245,15 @@ func (a *Application) queueEmailChange(tx *gorm.DB, c *gin.Context, ch organizat
 
 func (a *Application) enqueueMail(tx *gorm.DB, subjectID, kind string, expiresAt time.Time, message mail.Message) error {
 	raw, _ := json.Marshal(message)
-	cipher, e := pc.Seal(a.Config.AppKey, string(raw))
-	if e != nil {
+	if e := a.writeTemporarySecret(tx.Statement.Context, a.temporaryKey("portal-mail", message.ID), string(raw), expiresAt); e != nil {
 		return e
 	}
-	msg := queuedMessage{ID: message.ID, SubjectID: subjectID, Ciphertext: cipher, Status: "pending", ExpiresAt: expiresAt, CreatedAt: time.Now().UTC()}
-	if e = tx.Create(&msg).Error; e != nil {
+	msg := queuedMessage{ID: message.ID, SubjectID: subjectID, Status: "pending", ExpiresAt: expiresAt, CreatedAt: time.Now().UTC()}
+	if e := tx.Create(&msg).Error; e != nil {
 		return e
 	}
 	payload, _ := json.Marshal(map[string]string{"message_id": msg.ID})
-	_, e = a.Jobs.EnqueueTx(tx, jobs.Input{Queue: "portal-mail", Kind: kind, BusinessKey: msg.ID, Payload: payload, MaxAttempts: 12})
+	_, e := a.Jobs.EnqueueTx(tx, jobs.Input{Queue: "portal-mail", Kind: kind, BusinessKey: msg.ID, Payload: payload, MaxAttempts: 12})
 	return e
 }
 func (a *Application) verifiedChallenge(c *gin.Context, tx *gorm.DB, token, kind string) (challenge, string, error) {
@@ -301,9 +285,11 @@ func (a *Application) verify(c *gin.Context) {
 	if in.Token != "" && in.RegistrationID == "" && in.Code == "" {
 		input = struct{ Token string }{Token: in.Token}
 	}
+	var verified emailVerification
+	var used emailVerificationCode
 	raw, e := a.command(c, "verify:"+brand(c).ID, input, func(tx *gorm.DB) (any, error) {
 		if in.Token == "" {
-			return a.completeRegistrationCode(c, tx, in.RegistrationID, in.Code)
+			return a.completeRegistrationCode(c, tx, in.RegistrationID, in.Code, input, &verified, &used)
 		}
 		if in.RegistrationID != "" || in.Code != "" {
 			return nil, organization.ErrInvalidInput
@@ -336,6 +322,9 @@ func (a *Application) verify(c *gin.Context) {
 		}
 		return commandResult(result.Customer.ID, "verified"), nil
 	})
+	if e == nil {
+		a.consumeVerificationCode(c.Request.Context(), verified, used)
+	}
 	verificationCompleted(c, raw, e)
 }
 func (a *Application) passwordResetComplete(c *gin.Context) {
@@ -352,9 +341,11 @@ func (a *Application) passwordResetComplete(c *gin.Context) {
 	if in.Token != "" && in.ID == "" && in.Code == "" {
 		input = struct{ Token, Password string }{Token: in.Token, Password: in.Password}
 	}
+	var verified emailVerification
+	var used emailVerificationCode
 	raw, e := a.command(c, "password-complete:"+brand(c).ID, input, func(tx *gorm.DB) (any, error) {
 		if in.Token == "" {
-			return a.completePasswordResetCode(c, tx, in.ID, in.Code, in.Password)
+			return a.completePasswordResetCode(c, tx, in.ID, in.Code, in.Password, input, &verified, &used)
 		}
 		if in.ID != "" || in.Code != "" {
 			return nil, organization.ErrInvalidInput
@@ -383,6 +374,9 @@ func (a *Application) passwordResetComplete(c *gin.Context) {
 		}
 		return commandResult(ch.ID, "password_changed"), nil
 	})
+	if e == nil {
+		a.consumeVerificationCode(c.Request.Context(), verified, used)
+	}
 	verificationCompleted(c, raw, e)
 }
 
@@ -401,19 +395,32 @@ func (a *Application) RunMailJobs(ctx context.Context, owner string, limit int) 
 			return nil
 		}
 		for _, job := range rows {
-			var payload struct {
-				MessageID string `json:"message_id"`
-			}
+			var payload portalMailPayload
 			var msg queuedMessage
 			var message mail.Message
 			e = json.Unmarshal(job.Payload, &payload)
+			if e == nil && payload.VerificationID != "" {
+				if e = a.runVerificationMail(ctx, owner, job, payload); e != nil && !errors.Is(e, jobs.ErrLeaseLost) {
+					return e
+				}
+				continue
+			}
 			if e == nil {
 				e = a.DB.WithContext(ctx).First(&msg, "id=?", payload.MessageID).Error
 			}
 			deliver := e == nil && msg.Status == "pending" && msg.ExpiresAt.After(time.Now())
 			if deliver {
 				var plain string
-				plain, e = pc.Open(a.Config.AppKey, msg.Ciphertext)
+				if msg.Ciphertext != "" {
+					// Already queued messages issued before the temporary store migration.
+					plain, e = pc.Open(a.Config.AppKey, msg.Ciphertext)
+				} else {
+					var found bool
+					plain, found, e = a.readTemporarySecret(ctx, a.temporaryKey("portal-mail", msg.ID))
+					if e == nil && !found {
+						e = errTemporaryUnavailable
+					}
+				}
 				if e == nil {
 					e = json.Unmarshal([]byte(plain), &message)
 				}
@@ -440,6 +447,7 @@ func (a *Application) RunMailJobs(ctx context.Context, owner string, limit int) 
 			if e != nil {
 				return e
 			}
+			a.deleteTemporary(ctx, a.temporaryKey("portal-mail", msg.ID))
 		}
 	}
 	return nil

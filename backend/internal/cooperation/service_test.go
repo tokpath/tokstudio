@@ -214,7 +214,8 @@ func TestPostgresProcurementShortfallBelongsToDirectSupplier(t *testing.T) {
 }
 
 func TestPostgresProcurementShortfallMigrationKeepsOriginalResponsibility(t *testing.T) {
-	f := setupThroughProcurementMigration(t, "USD", "1", "0014_monetary_purchase_snapshot.sql")
+	const lastLegacy = "0014_monetary_purchase_snapshot.sql"
+	f := setupThroughProcurementMigration(t, "USD", "1", lastLegacy)
 	oemID, channelID := createOEMChain(t, f)
 	now := time.Now().UTC()
 	if err := f.db.Transaction(func(tx *gorm.DB) error {
@@ -234,12 +235,21 @@ func TestPostgresProcurementShortfallMigrationKeepsOriginalResponsibility(t *tes
 		t.Fatal(err)
 	}
 	_, files := Migrations()
-	sql, err := fs.ReadFile(files, "0015_procurement_actual_settlement.sql")
+	entries, err := fs.ReadDir(files, ".")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = f.db.Exec(string(sql)).Error; err != nil {
-		t.Fatal(err)
+	for _, entry := range entries {
+		if entry.Name() <= lastLegacy {
+			continue
+		}
+		body, err := fs.ReadFile(files, entry.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = f.db.Exec(string(body)).Error; err != nil {
+			t.Fatalf("apply %s: %v", entry.Name(), err)
+		}
 	}
 	r, err := f.s.SettleProcurement(f.ctx, nil, channelID, "old-request", h.ID, amount("40"), now.Add(time.Second))
 	if err != nil || r.Deducted.String() != "30" || r.Shortfall.String() != "10" || r.SupplierID != oemID || r.ShortfallOperatorID == nil || *r.ShortfallOperatorID != f.platform {

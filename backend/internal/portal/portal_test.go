@@ -297,11 +297,19 @@ func TestPostgresRegistrationIdempotencyFinalInviteAndRecovery(t *testing.T) {
 	if first["registration_id"] != second["registration_id"] {
 		t.Fatal("replayed registration duplicated")
 	}
-	var n int64
-	f.a.DB.Model(&queuedMessage{}).Count(&n)
-	if n != 1 {
-		t.Fatal("mail duplicated", n)
+	var queued int64
+	if err := f.a.DB.Model(&jobs.Job{}).Where("queue=? AND payload->>'verification_id'=?", "portal-mail", first["registration_id"]).Count(&queued).Error; err != nil || queued != 1 {
+		t.Fatalf("expected one verification delivery for the replayed registration, got %d: %v", queued, err)
 	}
+	for range 2 {
+		if err := f.a.RunMailJobs(context.Background(), "mail-test", 10); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(f.box.messages) != 1 || f.box.messages[0].To != input["email"] {
+		t.Fatalf("expected one delivered registration email, got %d", len(f.box.messages))
+	}
+	mailVerificationCode(t, f.box.messages[0])
 	input["display_name"] = "Changed"
 	status, out, _ = f.call(t, "POST", "/v1/auth/registrations", input, key)
 	if status != 409 {

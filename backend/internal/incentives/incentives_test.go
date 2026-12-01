@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -92,32 +91,34 @@ func integrationDBBefore(t *testing.T, before string) *gorm.DB {
 	_, c := commerce.Migrations()
 	_, methods := paymentmethods.Migrations()
 	_, i := Migrations()
-	for moduleIndex, m := range []fs.FS{o, l, c, methods, i} {
-		entries, err := fs.ReadDir(m, ".")
+	for _, migrations := range []fs.FS{o, l, c, methods} {
+		applyFixtureMigrations(t, db, migrations, "", "")
+	}
+	applyFixtureMigrations(t, db, i, "", before)
+	return db
+}
+
+// Apply the selected migration range in filename order. The start is inclusive
+// and the end is exclusive, with empty bounds selecting all remaining files.
+func applyFixtureMigrations(t *testing.T, db *gorm.DB, migrations fs.FS, from, before string) {
+	t.Helper()
+	entries, err := fs.ReadDir(migrations, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".sql") || name < from || (before != "" && name >= before) {
+			continue
+		}
+		body, err := fs.ReadFile(migrations, name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		names := []string{}
-		for _, e := range entries {
-			if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") {
-				names = append(names, e.Name())
-			}
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			if moduleIndex == 4 && before != "" && name >= before {
-				continue
-			}
-			body, err := fs.ReadFile(m, name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err = db.Transaction(func(tx *gorm.DB) error { return tx.Exec(string(body)).Error }); err != nil {
-				t.Fatalf("migration %s: %v", name, err)
-			}
+		if err = db.Transaction(func(tx *gorm.DB) error { return tx.Exec(string(body)).Error }); err != nil {
+			t.Fatalf("migration %s: %v", name, err)
 		}
 	}
-	return db
 }
 
 // These adapters isolate incentive contracts; production coverage is supplied

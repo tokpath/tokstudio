@@ -329,16 +329,18 @@ func TestPostgresConcurrentMonthlyRequestAndAttemptWrites(t *testing.T) {
 
 func beforeMonthlyPartitions(t *testing.T) []db.ModuleMigrations {
 	t.Helper()
-	omit := map[string]map[string]bool{
-		"usage":       {"0016_attempt_request_time.sql": true, "0018_request_locator.sql": true},
-		"ledger":      {"0010_hold_allocation_time.sql": true},
-		"incentives":  {"0020_commission_basis_time.sql": true},
-		"cooperation": {"0017_procurement_settlement_locator.sql": true},
+	first := map[string]string{
+		"usage":       "0016_attempt_request_time.sql",
+		"ledger":      "0010_hold_allocation_time.sql",
+		"incentives":  "0020_commission_basis_time.sql",
+		"cooperation": "0017_procurement_settlement_locator.sql",
+		"portal":      "0090_monthly_partition_support.sql",
 	}
 	modules := AllMigrations()
 	for i := range modules {
 		module := &modules[i]
-		if _, needed := omit[module.Module]; !needed && module.Module != "portal" {
+		boundary, needed := first[module.Module]
+		if !needed {
 			continue
 		}
 		files, err := fs.ReadDir(module.FS, ".")
@@ -348,7 +350,10 @@ func beforeMonthlyPartitions(t *testing.T) []db.ModuleMigrations {
 		legacy := fstest.MapFS{}
 		for _, file := range files {
 			name := file.Name()
-			if file.IsDir() || omit[module.Module][name] || (module.Module == "portal" && strings.HasPrefix(name, "009")) {
+			if name >= boundary {
+				break
+			}
+			if file.IsDir() {
 				continue
 			}
 			content, err := fs.ReadFile(module.FS, name)

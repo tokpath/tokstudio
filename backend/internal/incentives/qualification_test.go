@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"testing"
 	"time"
 
@@ -198,13 +197,7 @@ func TestPostgresQualificationSourceMigrationPreservesAcquisitionHistory(t *test
 		t.Fatal(err)
 	}
 	_, migrations := Migrations()
-	body, err := fs.ReadFile(migrations, migration)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = f.db.Exec(string(body)).Error; err != nil {
-		t.Fatal(err)
-	}
+	applyFixtureMigrations(t, f.db, migrations, migration, "")
 	current, err := f.s.GetQualification(f.ctx, nil, f.operator, q.ID)
 	if err != nil || current.AcquiredAt == nil || !current.AcquiredAt.Equal(q.RegisteredAt) || current.AcquiredPolicyID == nil || *current.AcquiredPolicyID != p.ID || current.AcquisitionSource != "automatic" || current.ConfirmedMoney.Cmp(d("80")) != 0 {
 		t.Fatal("migration rewrote existing acquisition", current, err)

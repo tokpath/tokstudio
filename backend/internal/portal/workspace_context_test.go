@@ -308,10 +308,15 @@ func seedCustomerContextFilters(t *testing.T, f *testApp, order commerce.Order, 
 	key := usage.Key{ID: uuid.NewString(), CustomerID: customer, BrandID: brand, Kind: "api", Name: "synthetic fixture", Prefix: "synthetic", TokenHash: uuid.NewString(), Status: "active", Period: "lifetime", Timezone: "UTC", Version: 1, CreatedAt: at, UpdatedAt: at}
 	insert(&key)
 	request := usage.Request{ID: uuid.NewString(), CustomerID: customer, OperatorID: op, BrandID: brand, OwnershipVersion: order.OwnershipVersion, KeyID: key.ID, BusinessKey: "request-filter", Fingerprint: "synthetic", ModelID: "public-chat-filter", Operation: "chat", Status: "accepted", AcceptedAt: at, UsageDeadline: at.Add(time.Hour), WindowStart: at, SupplyHolds: json.RawMessage(`[]`), PriceSnapshot: json.RawMessage(`{}`), Candidates: json.RawMessage(`[]`)}
-	insert(&request)
 	oldRequest := request
 	oldRequest.ID, oldRequest.BusinessKey, oldRequest.AcceptedAt = uuid.NewString(), "older-request-filter", at.Add(-time.Minute)
-	insert(&oldRequest)
+	// Prepare both UTC months used by the lower-bound fixture.
+	for _, row := range []*usage.Request{&request, &oldRequest} {
+		if err := db.Exec(`SELECT tokenhub_create_month_partition('usage_requests', date_trunc('month', CAST(? AS timestamptz) AT TIME ZONE 'UTC')::date)`, row.AcceptedAt).Error; err != nil {
+			t.Fatal(err)
+		}
+		insert(row)
+	}
 
 	amount := ledger.FromInt64(1)
 	policy, err := f.a.Incentives.SetWithdrawalPolicy(t.Context(), nil, f.a.Installation.OwnerStaffID, op, incentives.WithdrawalPolicy{PayoutKind: "bank_cn", MinimumMoney: amount, MethodReference: "synthetic bank rules"}, 0)

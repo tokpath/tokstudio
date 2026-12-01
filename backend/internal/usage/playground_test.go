@@ -14,6 +14,7 @@ import (
 )
 
 func TestPostgresPlaygroundRequestSourceMigration(t *testing.T) {
+	const sourceMigration = "0015_request_source.sql"
 	gdb := dbtest.New(t)
 	ledgerModule, ledgerFiles := ledger.Migrations()
 	usageModule, usageFiles := Migrations()
@@ -23,8 +24,8 @@ func TestPostgresPlaygroundRequestSourceMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
-		if entry.Name() == "0015_request_source.sql" {
-			continue
+		if entry.Name() >= sourceMigration {
+			break
 		}
 		data, err := fs.ReadFile(usageFiles, entry.Name())
 		if err != nil {

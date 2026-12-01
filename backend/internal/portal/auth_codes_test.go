@@ -5,14 +5,51 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 )
+
+func TestRedisAuthenticationRateLimitsExpire(t *testing.T) {
+	url := os.Getenv("TOKENHUB_TEST_REDIS_URL")
+	if url == "" {
+		t.Skip("TOKENHUB_TEST_REDIS_URL required for admission rate limits")
+	}
+	options, err := redis.ParseURL(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := redis.NewClient(options)
+	t.Cleanup(func() { client.Close() })
+	a := Application{Redis: client, Installation: Installation{BrandID: uuid.NewString()}, Config: Config{AppKey: strings.Repeat("k", 32)}}
+	ctx := t.Context()
+	for i := 0; i < 5; i++ {
+		if err = a.limitAuth(ctx, []string{"ip", "customer"}, 20, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = a.limitAuth(ctx, []string{"ip", "customer"}, 20, 5); !errors.Is(err, errVerificationRate) {
+		t.Fatal("recipient exceeded its send cap", err)
+	}
+	for i := 0; i < 15; i++ {
+		if err = a.limitAuth(ctx, []string{"ip", uuid.NewString()}, 20, 5); err != nil {
+			t.Fatal("rejected email charged the shared IP budget", err)
+		}
+	}
+	if err = a.limitAuth(ctx, []string{"ip", "other"}, 20, 5); !errors.Is(err, errVerificationRate) {
+		t.Fatal("IP exceeded its send cap", err)
+	}
+	key := a.temporaryKey("auth-rate", a.temporaryFingerprint("auth-rate", "ip"))
+	if ttl, err := client.PTTL(ctx, key).Result(); err != nil || ttl <= 0 || ttl > authRateWindow {
+		t.Fatal("authentication rate window is unbounded", ttl, err)
+	}
+}
 
 func TestPostgresRegistrationCodeExpiresAndCanBeResent(t *testing.T) {
 	f := setupPortal(t)

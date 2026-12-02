@@ -36,6 +36,7 @@ var credentialNameSchema string
 //go:embed commerce_schema_09_subscription_vendors.sql
 //go:embed commerce_schema_10_subscription_connections.sql
 //go:embed commerce_schema_11_subscription_text_only.sql
+//go:embed commerce_schema_12_price_notification_audiences.sql
 var commerceMigrationFS embed.FS
 
 //go:embed commerce_schema_03_supplier_models.sql
@@ -65,10 +66,13 @@ var subscriptionConnectionsSchema string
 //go:embed commerce_schema_11_subscription_text_only.sql
 var subscriptionTextOnlySchema string
 
+//go:embed commerce_schema_12_price_notification_audiences.sql
+var priceNotificationAudiencesSchema string
+
 func CommerceMigrations() (string, fs.FS) { return "catalog_v2", commerceMigrationFS }
 
 func CommerceSchema() string {
-	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema
+	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema
 }
 
 var ErrCatalogForbidden = errors.New("catalog action outside operator authority")
@@ -764,6 +768,10 @@ func requestSupported(capabilities []modelruntime.Capability, r modelruntime.Req
 	return false
 }
 func (s CommerceCatalog) EffectivePriceVersions(ctx context.Context, scope PriceScope, model string, at time.Time) ([]PriceVersion, error) {
+	return s.effectivePriceVersions(ctx, scope, model, at, "")
+}
+
+func (s CommerceCatalog) effectivePriceVersions(ctx context.Context, scope PriceScope, model string, at time.Time, excludeID string) ([]PriceVersion, error) {
 	var rows []catalogJSONRow
 	// Keep the newest active regular version for each applicable model, plus
 	// active promotions so the resolver can still detect an overlap.
@@ -772,13 +780,13 @@ FROM (SELECT DISTINCT public_model_id FROM (VALUES (?::text), ('*')) AS inputs(p
 CROSS JOIN LATERAL (
  SELECT p.id,p.definition FROM tokenhub_model_price_versions p
  WHERE p.scope_key=? AND p.public_model_id=models.public_model_id AND p.layer='regular' AND p.effective_at<=?
- AND (p.ends_at IS NULL OR p.ends_at>?) AND p.definition->>'published'='true'
+ AND (p.ends_at IS NULL OR p.ends_at>?) AND p.definition->>'published'='true' AND p.id<>?
  ORDER BY p.effective_at DESC LIMIT 1
 ) regular
 UNION ALL
 SELECT id,definition FROM tokenhub_model_price_versions
  WHERE scope_key=? AND public_model_id IN ? AND layer='promotion' AND effective_at<=?
- AND ends_at>? AND definition->>'published'='true'`, model, scope.Key(), at, at, scope.Key(), []string{model, "*"}, at, at).Scan(&rows).Error
+ AND ends_at>? AND definition->>'published'='true' AND id<>?`, model, scope.Key(), at, at, excludeID, scope.Key(), []string{model, "*"}, at, at, excludeID).Scan(&rows).Error
 	if e != nil {
 		return nil, e
 	}

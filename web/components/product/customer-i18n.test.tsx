@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { I18nProvider, useI18n } from "@/components/i18n";
@@ -22,8 +22,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it("switches a customer form and its validation through all supported languages while retaining authored input", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 })));
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<I18nProvider><QueryClientProvider client={cache}><LocaleControls /><CustomerKeys /></QueryClientProvider></I18nProvider>);
+  render(<I18nProvider><QueryClientProvider client={cache}><CustomerKeys /></QueryClientProvider></I18nProvider>);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
+  const drawer = screen.getByRole("dialog", { name: "创建新的 API Key" });
+  const language = within(drawer).getByRole("combobox", { name: "显示语言" });
   const nameInput = screen.getByLabelText("名称", { exact: true }) as HTMLInputElement;
   fireEvent.change(nameInput, { target: { value: "用户命名的生产应用" } });
   fireEvent.change(screen.getByLabelText("ATG 预算上限"), { target: { value: "0.000000000000000001" } });
@@ -31,7 +33,8 @@ it("switches a customer form and its validation through all supported languages 
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   const validation = "请检查预算金额；请求和并发上限须为正整数，留空表示不额外限制。";
   for (const locale of locales) {
-    fireEvent.click(screen.getByRole("button", { name: locale, exact: true }));
+    fireEvent.change(language, { target: { value: locale } });
+    expect(screen.getByRole("dialog", { name: translate(locale, "创建新的 API Key") })).toBe(drawer);
     const currentName = screen.getByLabelText(translate(locale, "名称"), { exact: true }) as HTMLInputElement;
     expect(currentName).toBe(nameInput);
     expect(currentName.value).toBe("用户命名的生产应用");

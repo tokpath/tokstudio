@@ -58,3 +58,33 @@ func TestPostgresCatalogNoticeAudienceIsCurrentScopedStableAndDeduplicated(t *te
 		t.Fatalf("suspended recipient remains=%v %v", remaining, e)
 	}
 }
+
+func TestPostgresPriceNotificationAudiencesExcludeUnrelatedRoles(t *testing.T) {
+	w := world(t)
+	customer := w.register(t, w.platform.Brand.ID, "price-audience@example.test", "").Customer.ID
+	memberRoles := map[string]string{uuid.NewString(): "custom", uuid.NewString(): "readonly", uuid.NewString(): "finance"}
+	var buyer string
+	for id, role := range memberRoles {
+		membership := Membership{ID: uuid.NewString(), OperatorID: w.platform.Operator.ID, StaffID: id, Role: role, Status: "active", CreatedAt: time.Now().Add(-time.Hour)}
+		if err := w.db.Table("organization_staff_memberships").Create(&membership).Error; err != nil {
+			t.Fatal(err)
+		}
+		if role == "custom" {
+			buyer = id
+			if err := w.db.Table("organization_staff_grants").Create(map[string]any{"membership_id": membership.ID, "action": "cooperation.manage"}).Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	cutoff := time.Now().Add(time.Minute)
+	customers, err := w.s.CatalogCustomerNotificationAudienceAt(w.ctx, nil, w.platform.Operator.ID, "", cutoff, 20)
+	if err != nil || !slices.Equal(customers, []string{customer}) {
+		t.Fatal("retail notice must be customer-only", customers, err)
+	}
+	buyers, err := w.s.CatalogSupplyNotificationAudienceAt(w.ctx, nil, w.platform.Operator.ID, "", cutoff, 20)
+	expected := []string{w.platformOwner, buyer}
+	slices.Sort(expected)
+	if err != nil || !slices.Equal(buyers, expected) {
+		t.Fatal("wholesale notice must reach staff with procurement authority", buyers, err)
+	}
+}

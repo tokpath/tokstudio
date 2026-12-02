@@ -22,13 +22,18 @@ import (
 
 const shortResultRetention = 5 * time.Minute
 
+// ErrClientDisconnected closes the result stream while the admitted request continues.
+var ErrClientDisconnected = errors.New("client disconnected")
+
 type AttemptRecord struct {
 	SupplierModelID                       string
 	CostObservation                       json.RawMessage `gorm:"type:jsonb"`
 	ReferenceCostCurrency                 string
 	ReferenceCostAmount                   *string
+	ReferenceCostRecordedAt               *time.Time
 	ReportedCostCurrency                  string
 	ReportedCostAmount                    *string
+	ReportedCostRecordedAt                *time.Time
 	ID, RequestID, UpstreamID, ProviderID string
 	Definition                            json.RawMessage `gorm:"type:jsonb"`
 	State, ProviderRequestID, TaskID      string
@@ -73,6 +78,11 @@ func (s *Service) Execute(ctx context.Context, key Key, businessKey string, inpu
 		return Execution{}, e
 	}
 	span.SetAttributes(attribute.String("tokenhub.request_id", req.ID), attribute.String("tokenhub.model_id", req.ModelID), attribute.String("tokenhub.operation", string(req.Operation)), attribute.Bool("tokenhub.replay", !created))
+	if !terminal(req.Status) {
+		// A committed admission has its own usage deadline and must finish
+		// independently of the connection that submitted it.
+		ctx = context.WithoutCancel(ctx)
+	}
 	return s.executeAdmitted(ctx, req, input, emit, !created)
 }
 
@@ -120,7 +130,9 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 	}
 	// Persist dispatch intent before external work. A process loss after this
 	// point never causes an automatic second generation of the same request.
-	claim := s.DB.WithContext(ctx).Model(&Request{}).Where("id=? AND accepted_at=? AND status='accepted' AND cancel_requested=false", req.ID, req.AcceptedAt).
+	executionCtx, cancel := context.WithDeadline(ctx, req.UsageDeadline)
+	defer cancel()
+	claim := s.DB.WithContext(executionCtx).Model(&Request{}).Where("id=? AND accepted_at=? AND status='accepted'", req.ID, req.AcceptedAt).
 		Updates(map[string]any{"status": "executing", "async_input": ""})
 	if claim.Error != nil {
 		return out, claim.Error
@@ -129,42 +141,10 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 		return out, ErrInProgress
 	}
 	input.ID = req.ID
-	if input.Operation.IsImage() && input.Stream {
-		// A client leaving the response stream does not abandon the accepted
-		// generation. The request deadline and explicit cancellation still apply.
-		ctx = context.WithoutCancel(ctx)
-	}
 	var candidates []catalog.UpstreamModel
 	if e = json.Unmarshal(req.Candidates, &candidates); e != nil {
 		return out, e
 	}
-	executionCtx, cancel := context.WithDeadline(ctx, req.UsageDeadline)
-	defer cancel()
-	// Cancellation is persisted so a different API instance can cancel the
-	// active request. The monitor reads only status, never model content.
-	monitorDone := make(chan struct{})
-	defer close(monitorDone)
-	go func(requestID string, acceptedAt time.Time) {
-		ticker := time.NewTicker(time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-monitorDone:
-				return
-			case <-executionCtx.Done():
-				return
-			case <-ticker.C:
-				var state struct {
-					CancelRequested bool
-					Status          string
-				}
-				if s.DB.WithContext(executionCtx).Model(&Request{}).Select("cancel_requested,status").Where("id=? AND accepted_at=?", requestID, acceptedAt).Take(&state).Error == nil && (state.CancelRequested || terminal(state.Status)) {
-					cancel()
-					return
-				}
-			}
-		}
-	}(req.ID, req.AcceptedAt)
 	var acceptedQuote catalog.ModelQuote
 	if e = json.Unmarshal(req.PriceSnapshot, &acceptedQuote); e != nil {
 		return out, e
@@ -315,8 +295,8 @@ routes:
 			return out, e
 		}
 	}
-	// Reliable usage can be charged on an interrupted stream. The HTTP handler
-	// still receives its original runtime error and never sends a replacement.
+	// Verified usage from a provider interruption can still settle. Preserve
+	// the runtime error so the transport can report it to a connected client.
 	return out, lastErr
 }
 
@@ -325,24 +305,25 @@ func retainsImage(req Request) bool {
 }
 
 func (s *Service) executeAttempt(ctx context.Context, req Request, attempt modelruntime.Attempt, input modelruntime.Request, emit modelruntime.Emit, providerID string) (modelruntime.Result, error, error) {
-	delivered := false
-	detached := false
+	observed, delivered, detached := false, false, false
 	wrapped := func(c context.Context, event modelruntime.Event) error {
 		if emit == nil {
 			return modelruntime.ErrInvalidRequest
 		}
 		event.RequestID = attempt.RequestID
-		if detached {
-			return nil
-		}
-		if e := emit(c, event); e != nil {
-			if !input.Operation.IsImage() {
-				return e
+		if !detached {
+			if e := emit(c, event); e != nil {
+				if !errors.Is(e, ErrClientDisconnected) {
+					return e
+				}
+				detached = true
 			}
-			detached = true
+		}
+		if len(event.Data) == 0 {
 			return nil
 		}
-		if !delivered && len(event.Data) > 0 {
+		observed = true
+		if !detached && !delivered {
 			delivered = true
 			if input.Operation.IsImage() {
 				stamp, cancel := context.WithTimeout(context.WithoutCancel(c), 5*time.Second)
@@ -363,11 +344,10 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, attempt model
 	}
 	span.SetAttributes(attribute.String("tokenhub.outcome", result.State), attribute.Bool("tokenhub.usage_reliable", result.Usage.Reliable))
 	span.End()
-	result.OutputDelivered = result.OutputDelivered || delivered ||
+	// Provider output informs settlement even after the response connection
+	// closes. Only data passed to the client records a streamed delivery time.
+	result.OutputDelivered = result.OutputDelivered || observed ||
 		err == nil && (result.State == "completed" || result.State == "submitted" && result.TaskID != "")
-	if input.Operation.IsImage() && input.Stream && detached && !delivered {
-		result.OutputDelivered = false
-	}
 	if retainsImage(req) && result.Usage.Reliable && (result.State == "completed" || result.OutputDelivered) && len(result.Output) > 0 {
 		storeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		ready := s.wallNow()
@@ -380,12 +360,16 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, attempt model
 	// Keep attempt recording independent of caller cancellation.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	return result, err, s.RecordAttempt(recordCtx, attempt.RequestID, attempt.ID, result)
+	return result, err, s.recordAttempt(recordCtx, attempt.RequestID, attempt.ID, result, delivered || !input.Stream && result.OutputDelivered)
 }
 
 // RecordAttempt books every reliably observed vendor cost independently of
 // customer success. Unknown costs remain pending instead of appearing as zero.
 func (s *Service) RecordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result) error {
+	return s.recordAttempt(ctx, requestID, attemptID, result, result.OutputDelivered)
+}
+
+func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result, delivered bool) error {
 	return s.within(ctx, nil, func(t *gorm.DB) error {
 		var request Request
 		if e := t.First(&request, requestByID, requestID).Error; e != nil {
@@ -395,8 +379,20 @@ func (s *Service) RecordAttempt(ctx context.Context, requestID, attemptID string
 		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, "id=? AND request_id=? AND request_accepted_at=?", attemptID, requestID, request.AcceptedAt).Error; e != nil {
 			return e
 		}
-		if row.State == "completed" && !result.Usage.Reliable {
+		// A follow-up query that never left the worker is not evidence that the
+		// original task was never dispatched.
+		if result.State == "not_dispatched" && row.State != "dispatching" {
 			return nil
+		}
+		costUpdates, err := s.attemptCostUpdates(t, row, result)
+		if err != nil {
+			return err
+		}
+		if row.State == "completed" && !result.Usage.Reliable {
+			if len(costUpdates) == 0 {
+				return nil
+			}
+			return t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Updates(costUpdates).Error
 		}
 		if result.TaskID == "" {
 			result.TaskID = row.TaskID
@@ -419,52 +415,87 @@ func (s *Service) RecordAttempt(ctx context.Context, requestID, attemptID string
 			raw, _ := json.Marshal(result.Usage)
 			updates["usage"] = raw
 		}
-		if result.State == "not_dispatched" {
-			result.Cost = &modelruntime.CostObservation{Source: "not_dispatched"}
-		}
-		// Observations are source facts, never automatic financial postings. A
-		// reference and a reported amount may coexist without being added together.
-		if row.CostStatus == "pending" && result.Cost != nil {
-			raw, _ := json.Marshal(result.Cost)
-			updates["cost_observation"] = raw
-			known := result.State == "not_dispatched"
-			for _, item := range []struct {
-				Prefix string
-				Money  *modelruntime.Money
-			}{
-				{"reference_cost", result.Cost.ReferenceCost}, {"reported_cost", result.Cost.ReportedCost},
-			} {
-				if item.Money == nil {
-					continue
-				}
-				if !validObservedMoney(*item.Money) {
-					return ErrConflict
-				}
-				updates[item.Prefix+"_currency"] = item.Money.Currency
-				updates[item.Prefix+"_amount"] = item.Money.Amount
-				known = true
-			}
-			if known {
-				updates["cost_status"] = "confirmed"
-				if row.CostRecordedAt == nil {
-					at, err := s.businessTime(t)
-					if err != nil {
-						return err
-					}
-					updates["cost_recorded_at"] = at
-				}
-			}
+		for field, value := range costUpdates {
+			updates[field] = value
 		}
 		if e := t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Updates(updates).Error; e != nil {
 			return e
 		}
-		if result.OutputDelivered && request.DeliveredAt == nil {
+		if delivered && request.DeliveredAt == nil {
 			if e := t.Model(&Request{}).Where("id=? AND accepted_at=? AND delivered_at IS NULL", requestID, request.AcceptedAt).Update("delivered_at", now).Error; e != nil {
 				return e
 			}
 		}
 		return s.Catalog.WithDB(t).ObserveRoute(ctx, attemptID, result)
 	})
+}
+
+// A later retrieval may supply a source the original submission did not. Keep
+// the first reliable amount and observation time for each source independently.
+func (s *Service) attemptCostUpdates(t *gorm.DB, row AttemptRecord, result modelruntime.Result) (map[string]any, error) {
+	if row.CostStatus == "subscription" || row.State == "not_dispatched" {
+		return nil, nil
+	}
+	observation := result.Cost
+	if result.State == "not_dispatched" {
+		observation = &modelruntime.CostObservation{Source: "not_dispatched"}
+	}
+	if observation == nil {
+		return nil, nil
+	}
+	combined := *observation
+	if len(row.CostObservation) > 0 && row.ReferenceCostAmount != nil {
+		var previous modelruntime.CostObservation
+		if json.Unmarshal(row.CostObservation, &previous) == nil {
+			combined.Version = previous.Version
+		}
+	}
+	updates := map[string]any{}
+	recorded := []string{}
+	for _, source := range []struct {
+		prefix, currency string
+		stored           *string
+		observed         **modelruntime.Money
+	}{
+		{"reference_cost", row.ReferenceCostCurrency, row.ReferenceCostAmount, &combined.ReferenceCost},
+		{"reported_cost", row.ReportedCostCurrency, row.ReportedCostAmount, &combined.ReportedCost},
+	} {
+		if source.stored != nil {
+			*source.observed = &modelruntime.Money{Currency: source.currency, Amount: *source.stored}
+			continue
+		}
+		if money := *source.observed; money != nil {
+			if !validObservedMoney(*money) {
+				return nil, ErrConflict
+			}
+			updates[source.prefix+"_currency"], updates[source.prefix+"_amount"] = money.Currency, money.Amount
+			recorded = append(recorded, source.prefix+"_recorded_at")
+		}
+	}
+	if len(recorded) == 0 && row.CostStatus != "pending" {
+		return nil, nil
+	}
+	if combined.ReportedCost != nil {
+		combined.Source = "provider_reported"
+	} else if combined.ReferenceCost != nil {
+		combined.Source = "bifrost_calculated"
+	}
+	raw, _ := json.Marshal(combined)
+	updates["cost_observation"] = raw
+	if len(recorded) > 0 || result.State == "not_dispatched" {
+		at, err := s.businessTime(t)
+		if err != nil {
+			return nil, err
+		}
+		updates["cost_status"] = "confirmed"
+		for _, field := range recorded {
+			updates[field] = at
+		}
+		if row.CostRecordedAt == nil {
+			updates["cost_recorded_at"] = at
+		}
+	}
+	return updates, nil
 }
 func (s *Service) StoreResult(ctx context.Context, r Request, result modelruntime.Result) error {
 	if r.Status != "completed" || r.CompletedAt == nil {
@@ -608,20 +639,6 @@ func (s *Service) ListRequests(ctx context.Context, customer string, limit int, 
 	var rows []Request
 	e := q.Order("accepted_at DESC,id DESC").Limit(limit).Find(&rows).Error
 	return rows, e
-}
-func (s *Service) RequestCancellation(ctx context.Context, customer, id string) (Request, error) {
-	var row Request
-	e := s.within(ctx, nil, func(t *gorm.DB) error {
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, requestByID+" AND customer_id=?", id, customer).Error; e != nil {
-			return e
-		}
-		if terminal(row.Status) {
-			return nil
-		}
-		row.CancelRequested = true
-		return t.Model(&Request{}).Where("id=? AND accepted_at=?", id, row.AcceptedAt).Update("cancel_requested", true).Error
-	})
-	return row, e
 }
 func (s *Service) DeleteExpiredResults(ctx context.Context) (int64, error) {
 	return s.purgeExpiredResults(ctx, s.wallNow(), 100)

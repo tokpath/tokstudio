@@ -10,7 +10,7 @@ import { CustomerKeys } from "./customer-keys";
 import { CustomerPlans } from "./customer-plans";
 import { CustomerModels } from "./customer-models";
 import { CustomerOverview } from "./customer-overview";
-import { CustomerOrders, CustomerRequests, CursorControls, OrderDetailDrawer, RecordSearch, useCursor, useCustomerOrderRecord } from "./customer-records";
+import { CustomerOrders, CustomerRequests, CursorControls, OrderDetailDrawer, RecordSearch, useCursor, useCustomerRecord } from "./customer-records";
 import { CustomerReferrals, CustomerCommissions } from "./customer-referrals";
 import { CustomerActivities } from "./customer-activities";
 import { ResourceScreen } from "./management";
@@ -42,7 +42,7 @@ export function CustomerPage({ section, initialPlan }: { section: string; initia
   return content;
 }
 function CustomerTopups() {
-  const [record, setRecord] = useCustomerOrderRecord();
+  const [record, setRecord] = useCustomerRecord();
   const createTopup = useSearchParams()?.get("create") === "1" && !record;
   return <>
     <ResourceScreen resource="topups/workspace" customer createTopup={createTopup} onCreateTopupOpen={() => {

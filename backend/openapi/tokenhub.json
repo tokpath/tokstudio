@@ -6642,141 +6642,6 @@
         }
       }
     },
-    "/v1/me/requests/{id}/cancel": {
-      "post": {
-        "operationId": "post__v1_me_requests_id_cancel",
-        "summary": "Request cancellation; does not promise upstream refund",
-        "tags": [
-          "Customer browser API"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/CSRF"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {},
-                "required": [],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/me/requests/{id}/result": {
       "get": {
         "operationId": "get__v1_me_requests_id_result",
@@ -21851,25 +21716,7 @@
             "name": "cursor",
             "in": "query",
             "required": false,
-            "description": "Opaque page cursor",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "description": "Complete request UUID for exact historical lookup.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "description": "Exact business status only when the response declares status_supported; applied in the authorized scope before pagination.",
+            "description": "Use next_cursor from the same staff identity, operator and exact filters.",
             "schema": {
               "type": "string"
             }
@@ -21878,36 +21725,122 @@
             "name": "view",
             "in": "query",
             "required": false,
-            "description": "Only workspace-provided view values are accepted.",
+            "description": "Choose call records or the platform-wide supplier evidence workspace.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "requests",
+                "supplier-costs"
+              ],
+              "default": "requests"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "In requests, filter by request status. In supplier-costs, filter by evidence status or use has_reference to include every attempt with a reference amount, including attempts that also have a supplier report.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "accepted",
+                "executing",
+                "submitted",
+                "awaiting_usage",
+                "completed",
+                "failed",
+                "free",
+                "cancelled",
+                "reported",
+                "has_reference",
+                "reference_only",
+                "awaiting_evidence",
+                "missing_evidence",
+                "not_dispatched",
+                "subscription"
+              ]
             }
           },
           {
             "name": "record",
             "in": "query",
             "required": false,
-            "description": "Exact historical request UUID in the authorized operator scope.",
+            "description": "Exact historical request UUID in requests. In supplier-costs, accepts a request UUID or an upstream attempt UUID. Lookup uses the original acceptance month and takes precedence over q.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Same exact UUID lookup as record when record is omitted.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "description": "Inclusive RFC 3339 start within the recent UTC calendar month.",
+            "description": "Inclusive start on the selected time basis. Exact ID lookup resolves the original acceptance month independently of this date.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "date-time"
             }
           },
           {
             "name": "to",
             "in": "query",
             "required": false,
-            "description": "Exclusive RFC 3339 end within the recent UTC calendar month.",
+            "description": "Exclusive end on the selected time basis, capped at the cursor snapshot. Exact ID lookup resolves the original acceptance month independently of this date.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "supplier",
+            "in": "query",
+            "required": false,
+            "description": "Supplier-costs view only. Exact supplier provider ID, up to 128 bytes.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "description": "Supplier-costs view only. With status reported, matches the supplier-reported currency. With has_reference or reference_only, matches the reference currency.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2,12}$"
+            }
+          },
+          {
+            "name": "basis",
+            "in": "query",
+            "required": false,
+            "description": "Supplier-costs view only. The default basis is request acceptance time. Use recorded with accepted_month and either status reported or status has_reference to filter by the corresponding evidence recording time.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recorded"
+              ]
+            }
+          },
+          {
+            "name": "accepted_month",
+            "in": "query",
+            "required": false,
+            "description": "UTC request acceptance month required with basis=recorded. Selects the acceptance partition while from and to select the evidence recording window.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
             }
           }
         ],
@@ -22003,7 +21936,8 @@
             }
           }
         },
-        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists. Lists at most 50 calls per page, newest first, in the current operator scope. The default range is the preceding calendar month in UTC. A complete request UUID in q or record looks up a historical call outside this window."
+        "description": "Platform operator only. Requires staff membership with platform.manage. Each page contains at most 50 rows, newest first. The requests view lists the platform operator’s own calls and their usage and ATG charges. Charge correction additionally requires refunds.manage. The supplier-costs view lists attempts across operating scopes. Its rows contain supplier and model information, original request IDs, statuses, timestamps and separate original-currency cost evidence. The default range is one UTC calendar month before the cursor snapshot. Supplier evidence and awaiting-usage requests can use a historical window of up to one UTC calendar month ending at the selected end time. Explicit starts earlier than the default window for other calls are clamped to that window.",
+        "x-required-permission": "platform.manage"
       }
     },
     "/v1/operators/{operatorId}/jobs": {
@@ -22788,25 +22722,7 @@
             "name": "cursor",
             "in": "query",
             "required": false,
-            "description": "Opaque page cursor",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "description": "Server-side search only when the response declares search_supported; matching occurs within the authorized scope before pagination.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "description": "Exact business status only when the response declares status_supported; applied in the authorized scope before pagination.",
+            "description": "Use next_cursor from the same staff identity, operator and exact filters.",
             "schema": {
               "type": "string"
             }
@@ -22815,18 +22731,77 @@
             "name": "view",
             "in": "query",
             "required": false,
-            "description": "Only workspace-provided view values are accepted.",
+            "description": "Choose all statements, metered API statements or subscription statements.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "all",
+                "api-billed",
+                "subscription-billed"
+              ],
+              "default": "all"
             }
           },
           {
             "name": "record",
             "in": "query",
             "required": false,
-            "description": "Exact refund case context when following an authorized business record.",
+            "description": "Exact statement UUID. Resolves the statement independently of the date range and time basis. The view, currency and supplier filters still apply.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive start on the selected time basis. Optional date filters use a window of up to one UTC calendar month ending at to.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Exclusive end on the selected time basis, capped at the cursor snapshot. Omitting dates and basis lists all registered history as of that snapshot.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "supplier",
+            "in": "query",
+            "required": false,
+            "description": "Exact supplier provider ID, up to 128 bytes.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "description": "Exact original statement currency.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2,12}$"
+            }
+          },
+          {
+            "name": "basis",
+            "in": "query",
+            "required": false,
+            "description": "The default date basis is statement registration time. Use service to select statements whose service periods overlap the requested window. The default service window is one UTC calendar month ending at the selected end.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service"
+              ]
             }
           }
         ],
@@ -22922,7 +22897,8 @@
             }
           }
         },
-        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists."
+        "description": "Platform operator only. Requires staff membership with platform.manage for both the list and exact record lookup. Lists at most 50 registered supplier statements per page by registration time, newest first. Both metered and subscription statements show the actual bill amount in its original currency, service period and supplier. An exact metered statement lookup also compares Bifrost USD reference estimates, supplier-reported costs grouped by original currency and the count of attempts missing evidence during the statement’s service period. Those amounts are separate from the registered bill amount. An exact subscription statement shows its bill, statement reference and account coverage where supplied.",
+        "x-required-permission": "platform.manage"
       },
       "post": {
         "operationId": "post__v1_operators_operatorId_supplier_costs",
@@ -23980,7 +23956,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded. A public model that offers Responses instead of Chat Completions can accept supported Chat requests through an eligible Codex or Grok subscription pool. Restrictions on the upstream fields still apply."
+        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded. A public model that offers Responses instead of Chat Completions can accept supported Chat requests through an eligible Codex or Grok subscription pool. Restrictions on the upstream fields still apply."
       }
     },
     "/v1/responses": {
@@ -24139,7 +24115,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       },
       "get": {
         "operationId": "get__v1_responses",
@@ -24248,7 +24224,7 @@
             }
           }
         },
-        "description": "Send flat JSON response.create events. Each inference turn checks budget, reserves credits and settles verified Responses usage. Closing the socket does not cancel accepted turns. The latest completed response in a stream can supply context on this connection. Use the same event_id or idempotency_key and payload to retrieve a retained terminal response after reconnecting.",
+        "description": "Send flat JSON response.create events. Each inference turn checks budget, reserves credits and settles verified Responses usage. Closing the socket stops response delivery. Accepted turns continue processing and settle on verified usage. The latest completed response in a stream can supply context on this connection. Use the same event_id or idempotency_key and payload to retrieve a retained terminal response after reconnecting.",
         "x-websocket-client-message": {
           "type": "object",
           "properties": {
@@ -24456,7 +24432,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/images/generations": {
@@ -24631,7 +24607,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/audio/speech": {
@@ -24801,7 +24777,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/audio/transcriptions": {
@@ -24987,7 +24963,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/videos": {
@@ -25225,7 +25201,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/messages": {
@@ -25677,7 +25653,7 @@
             }
           }
         },
-        "description": "Available for public Responses models routed through an eligible Codex or Grok subscription pool. The response uses the Anthropic Messages format and billing uses verified upstream Responses usage. The request must fit the upstream connection parameters. Codex can accept max_tokens only when it covers the verified model output limit. Reuse an optional Idempotency-Key to replay the same request without another charge."
+        "description": "Available for public Responses models routed through an eligible Codex or Grok subscription pool. The response uses the Anthropic Messages format and billing uses verified upstream Responses usage. The request must fit the upstream connection parameters. Codex can accept max_tokens only when it covers the verified model output limit. Reuse an optional Idempotency-Key to replay the same request without another charge. An admitted call continues processing and verifies usage if the client disconnects."
       }
     },
     "/v1/images/edits": {
@@ -26009,7 +25985,8 @@
               }
             }
           }
-        }
+        },
+        "description": "An admitted edit continues processing if the client disconnects. Fees are based on verified usage."
       }
     },
     "/v1/images/generations/async": {
@@ -27617,9 +27594,6 @@
                           "reason": {
                             "type": "string"
                           },
-                          "cancel_requested": {
-                            "type": "boolean"
-                          },
                           "charged_atg": {
                             "$ref": "#/components/schemas/LedgerDecimal"
                           }
@@ -27629,7 +27603,6 @@
                           "request_id",
                           "status",
                           "reason",
-                          "cancel_requested",
                           "charged_atg"
                         ],
                         "additionalProperties": false
@@ -27643,193 +27616,6 @@
                     "object",
                     "data",
                     "has_more"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/images/batches/{id}/cancel": {
-      "post": {
-        "operationId": "post__v1_images_batches_id_cancel",
-        "summary": "Request cancellation of unfinished image items",
-        "tags": [
-          "Model API"
-        ],
-        "security": [
-          {
-            "ModelKey": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "object": {
-                      "const": "image.batch"
-                    },
-                    "model": {
-                      "type": "string"
-                    },
-                    "task_name": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "enum": [
-                        "queued",
-                        "in_progress",
-                        "completed",
-                        "partial_failed",
-                        "cancelled",
-                        "failed"
-                      ]
-                    },
-                    "created_at": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "delivered_at": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "item_count": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "success_count": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "fail_count": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "cancelled_count": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "estimate_atg": {
-                      "$ref": "#/components/schemas/LedgerDecimal"
-                    },
-                    "charged_atg": {
-                      "$ref": "#/components/schemas/LedgerDecimal"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "object",
-                    "model",
-                    "task_name",
-                    "status",
-                    "created_at",
-                    "delivered_at",
-                    "item_count",
-                    "success_count",
-                    "fail_count",
-                    "cancelled_count",
-                    "estimate_atg",
-                    "charged_atg"
                   ],
                   "additionalProperties": false
                 }
@@ -28904,137 +28690,6 @@
                     "status",
                     "model",
                     "created_at"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "delete__v1_videos_id_",
-        "summary": "Request cancellation of own original asynchronous task",
-        "tags": [
-          "Model API"
-        ],
-        "security": [
-          {
-            "ModelKey": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string"
-                    },
-                    "cancel_requested": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "status",
-                    "cancel_requested"
                   ],
                   "additionalProperties": false
                 }
@@ -50853,6 +50508,34 @@
                 "currency": {
                   "type": "string"
                 },
+                "supplier_reported_cost": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "supplier_reference_cost": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "supplier_actual_cost": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "subscription_actual_cost": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "supplier_reported_count": {
+                  "type": "integer"
+                },
+                "supplier_reference_count": {
+                  "type": "integer"
+                },
+                "supplier_actual_count": {
+                  "type": "integer"
+                },
+                "subscription_actual_count": {
+                  "type": "integer"
+                },
                 "income": {
                   "type": "string",
                   "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -50871,34 +50554,126 @@
                 },
                 "pending_receipt_fees": {
                   "type": "integer"
-                },
-                "supplier_reported_cost": {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-                },
-                "supplier_reference_cost": {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-                },
-                "supplier_actual_cost": {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-                },
-                "subscription_actual_cost": {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                 }
               },
               "required": [
                 "currency",
+                "supplier_reported_cost",
+                "supplier_reference_cost",
+                "supplier_actual_cost",
                 "income",
                 "expense",
                 "receipt_fees",
                 "net_receipts",
-                "pending_receipt_fees",
-                "supplier_reported_cost",
-                "supplier_reference_cost",
-                "supplier_actual_cost"
+                "pending_receipt_fees"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "supplier_cost_months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "month": {
+                  "type": "string"
+                },
+                "accepted_month": {
+                  "type": "string"
+                },
+                "totals": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "currency": {
+                        "type": "string"
+                      },
+                      "supplier_reported_cost": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "supplier_reference_cost": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "supplier_actual_cost": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "subscription_actual_cost": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "supplier_reported_count": {
+                        "type": "integer"
+                      },
+                      "supplier_reference_count": {
+                        "type": "integer"
+                      },
+                      "supplier_actual_count": {
+                        "type": "integer"
+                      },
+                      "subscription_actual_count": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "currency",
+                      "supplier_reported_cost",
+                      "supplier_reference_cost",
+                      "supplier_actual_cost"
+                    ],
+                    "additionalProperties": true
+                  }
+                }
+              },
+              "required": [
+                "month",
+                "totals"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "supplier_evidence_periods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "month": {
+                  "type": "string"
+                },
+                "supplier": {
+                  "type": "string"
+                },
+                "supplier_name": {
+                  "type": "string"
+                },
+                "missing_evidence": {
+                  "type": "integer"
+                },
+                "reference_only": {
+                  "type": "integer"
+                },
+                "reported": {
+                  "type": "integer"
+                },
+                "awaiting_evidence": {
+                  "type": "integer"
+                },
+                "missing_days": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "month",
+                "supplier",
+                "supplier_name",
+                "missing_evidence",
+                "reference_only",
+                "reported",
+                "awaiting_evidence",
+                "missing_days"
               ],
               "additionalProperties": true
             }

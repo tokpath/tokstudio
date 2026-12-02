@@ -4247,46 +4247,6 @@
     "ms": "Membaca hasil yang sama tidak memanggil model lagi atau menambah fi model.",
     "th": "การอ่านผลลัพธ์เดิมไม่เรียกใช้โมเดลอีกหรือเพิ่มค่าโมเดล"
   },
-  "申请取消原请求": {
-    "en": "Request cancellation",
-    "ja": "元のリクエストの取消を申請",
-    "ru": "Запросить отмену",
-    "hi": "रद्दीकरण का अनुरोध करें",
-    "ms": "Mohon pembatalan",
-    "th": "ขอยกเลิก"
-  },
-  "确认取消此请求？取消按已发生且可核实的用量结算；提交取消申请后仍需等待任务确认。": {
-    "en": "Cancel this request? Charges are settled for verifiable usage already incurred. After submitting, wait for the task to confirm cancellation.",
-    "ja": "このリクエストを取り消しますか？発生済みかつ確認可能な利用量は精算されます。申請後もタスクによる取消確認を待つ必要があります。",
-    "ru": "Отменить запрос? Проверяемое уже выполненное использование подлежит оплате. После отправки заявки дождитесь подтверждения отмены задачей.",
-    "hi": "यह अनुरोध रद्द करें? पहले से हुए सत्यापन योग्य उपयोग का शुल्क निपटाया जाता है। सबमिट करने के बाद कार्य द्वारा रद्दीकरण की पुष्टि की प्रतीक्षा करें।",
-    "ms": "Batalkan permintaan ini? Caj diselesaikan untuk penggunaan yang boleh disahkan dan telah berlaku. Selepas menghantar, tunggu tugas mengesahkan pembatalan.",
-    "th": "ยกเลิกคำขอนี้หรือไม่ จะชำระค่าการใช้งานที่เกิดขึ้นและตรวจสอบได้ หลังส่งคำขอให้รอให้งานยืนยันการยกเลิก"
-  },
-  "正在申请…": {
-    "en": "Requesting…",
-    "ja": "申請中…",
-    "ru": "Отправка заявки…",
-    "hi": "अनुरोध भेजा जा रहा है…",
-    "ms": "Memohon…",
-    "th": "กำลังขอ…"
-  },
-  "重试原取消操作": {
-    "en": "Retry original cancellation",
-    "ja": "元の取消操作を再試行",
-    "ru": "Повторить исходную отмену",
-    "hi": "मूल रद्दीकरण का फिर प्रयास करें",
-    "ms": "Cuba semula pembatalan asal",
-    "th": "ลองยกเลิกรายการเดิมอีกครั้ง"
-  },
-  "确认取消请求": {
-    "en": "Confirm request cancellation",
-    "ja": "リクエストの取消を確認",
-    "ru": "Подтвердить отмену запроса",
-    "hi": "अनुरोध रद्दीकरण की पुष्टि करें",
-    "ms": "Sahkan pembatalan permintaan",
-    "th": "ยืนยันการขอยกเลิก"
-  },
   "收起": {
     "en": "Hide",
     "ja": "閉じる",
@@ -4294,14 +4254,6 @@
     "hi": "छिपाएँ",
     "ms": "Sembunyikan",
     "th": "ซ่อน"
-  },
-  "取消申请已提交，最终费用与状态以原请求记录为准。": {
-    "en": "Cancellation requested. Final charges and status are determined by the original request record.",
-    "ja": "取消を申請しました。最終料金と状態は元のリクエスト記録に従います。",
-    "ru": "Заявка на отмену отправлена. Итоговая стоимость и статус определяются записью исходного запроса.",
-    "hi": "रद्दीकरण अनुरोधित है। अंतिम शुल्क और स्थिति मूल अनुरोध रिकॉर्ड से तय होते हैं।",
-    "ms": "Pembatalan dimohon. Caj akhir dan status ditentukan oleh rekod permintaan asal.",
-    "th": "ส่งคำขอยกเลิกแล้ว ยอดเรียกเก็บและสถานะสุดท้ายขึ้นอยู่กับระเบียนคำขอเดิม"
   },
   "邀请与收益": {
     "en": "Referrals & earnings",

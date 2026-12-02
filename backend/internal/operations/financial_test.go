@@ -22,6 +22,7 @@ func TestFinancialExportSeparatesNativeCostsAndOmitsProfit(t *testing.T) {
 		{Currency: "USD", SupplierReferenceCost: ledger.MustDecimal("2.5")},
 		{Currency: "EUR", SupplierActualCost: ledger.MustDecimal("3"), SubscriptionActualCost: ledger.MustDecimal("20")},
 		{Currency: "CNY", Income: ledger.MustDecimal("100"), Expense: ledger.MustDecimal("7"), SupplierReportedCost: ledger.MustDecimal("9")},
+		{Currency: "JPY", SupplierReportedCount: 1},
 	}}
 	raw, err := json.Marshal(report)
 	if err != nil {
@@ -50,5 +51,8 @@ func TestFinancialExportSeparatesNativeCostsAndOmitsProfit(t *testing.T) {
 	}
 	if found["Bifrost 参考成本（观察）:USD"] != "\"2.5\"" || found["登记实际账单成本:EUR"] != "\"3\"" || found["订阅实际账单:EUR"] != "\"20\"" || found["供应商报告成本（观察）:CNY"] != "\"9\"" {
 		t.Fatal("original cost currency or basis lost", found)
+	}
+	if found["供应商报告成本（观察）:JPY"] != "\"0\"" || found["Bifrost 参考成本（观察）:JPY"] != "" {
+		t.Fatal("zero and absent supplier amounts were not distinguished", found)
 	}
 }

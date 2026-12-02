@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-type testNoticeAudience struct{}
+type testNoticeAudience struct{ descendants map[string][]string }
 
 func TestPostgresPriceRevisionKeepsTheOperatorEffectiveTime(t *testing.T) {
 	s := newCommerceTestStore(t)
@@ -57,8 +57,8 @@ func TestPostgresPriceRevisionKeepsTheOperatorEffectiveTime(t *testing.T) {
 	}
 }
 
-func (testNoticeAudience) CatalogNotificationOperators(_ context.Context, _ *gorm.DB, operator string) ([]string, error) {
-	return []string{operator}, nil
+func (a testNoticeAudience) CatalogNotificationOperators(_ context.Context, _ *gorm.DB, operator string) ([]string, error) {
+	return append([]string{operator}, a.descendants[operator]...), nil
 }
 func (testNoticeAudience) CatalogNotificationAudience(_ context.Context, _ *gorm.DB, _, cursor string, _ int) ([]string, error) {
 	if cursor != "" {
@@ -67,9 +67,23 @@ func (testNoticeAudience) CatalogNotificationAudience(_ context.Context, _ *gorm
 	return []string{"test-recipient"}, nil
 }
 
+func (a testNoticeAudience) CatalogCustomerNotificationAudienceAt(ctx context.Context, tx *gorm.DB, operator, cursor string, _ time.Time, limit int) ([]string, error) {
+	if cursor == "" {
+		return []string{"test-customer"}, nil
+	}
+	return nil, nil
+}
+
+func (a testNoticeAudience) CatalogSupplyNotificationAudienceAt(ctx context.Context, tx *gorm.DB, operator, cursor string, _ time.Time, limit int) ([]string, error) {
+	if cursor == "" {
+		return []string{"test-staff"}, nil
+	}
+	return nil, nil
+}
+
 type testCatalogNoticeSink struct{ fail bool }
 
-func (s *testCatalogNoticeSink) RecordCatalogNotice(ctx context.Context, tx *gorm.DB, c CatalogChange, operator, recipient string) error {
+func (s *testCatalogNoticeSink) RecordCatalogNotice(ctx context.Context, tx *gorm.DB, c CatalogChange, operator, recipient string, _ *CatalogPriceNotice) error {
 	if s.fail {
 		return errors.New("synthetic notification transaction failure")
 	}
@@ -108,6 +122,9 @@ func applyTestAuthorizationChange(t *testing.T, s CommerceCatalog, actor, buyer,
 func TestPostgresCatalogPriceRequiresActualAdvanceNotice(t *testing.T) {
 	s := newCommerceTestStore(t)
 	seedCommerceModel(t, s)
+	if err := s.SetListing(t.Context(), "platform", "model", true, 0); err != nil {
+		t.Fatal(err)
+	}
 	c, now, sink := testController(t, s, "platform")
 	// Keep a sub-microsecond remainder so the database/JSON precision boundary
 	// is exercised on every platform instead of depending on the host clock.
@@ -197,6 +214,10 @@ func TestPostgresModelChangeRollsBackWhenCoverageCannotBeVerified(t *testing.T) 
 	}
 	if _, e = c.Run(context.Background(), 20); e != nil {
 		t.Fatal(e)
+	}
+	var notices int64
+	if e = s.DB.Table("test_catalog_announcements").Where("change_id=?", change.ID).Count(&notices).Error; e != nil || notices != 1 {
+		t.Fatal("model change notices must fan out before the effective time", notices, e)
 	}
 	*now = effective
 	c.ValidateChange = nil

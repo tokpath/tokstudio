@@ -18,11 +18,17 @@ func (a *Application) publishRemediationEvent(ctx context.Context, tx *gorm.DB, 
 		return a.publishTakeoverEvent(ctx, tx, e)
 	}
 	severity := "info"
-	title, body := "资金处理状态已更新", "请在本经营空间的资金处理记录核对最新状态与责任。"
+	var title, body string
 	switch e.Action {
 	case "refund.requested":
 		title = "退款申请已建立"
 		body = "已按原始来源保留退款责任，请在退款明细查看审批与执行进度。"
+	case "refund.rejected":
+		title = "退款申请已拒绝"
+		body = "本次申请已结束，请在退款明细查看处理结果。"
+	case "refund.cancelled":
+		title = "退款申请已取消"
+		body = "本次申请已结束，请在退款明细查看资金处理结果。"
 	case "refund.outcome_unknown":
 		title = "退款结果仍待核实"
 		body = "原退款结果尚未确定，相关占用保留，系统不会据此重新发起一笔付款。"
@@ -41,6 +47,21 @@ func (a *Application) publishRemediationEvent(ctx context.Context, tx *gorm.DB, 
 		severity = "warning"
 		title = "原退款执行已封存"
 		body = "原付款指令已终止并保留历史事实，剩余本金仍待支付。后续付款须重新确认目的地并由财务核实授权。"
+	case "refund.merchant_fee_confirmed":
+		title = "退款手续费记账"
+		body = "请在本经营空间的资金处理记录核对最新状态与责任。"
+	case "chargeback.recorded":
+		severity = "warning"
+		title = "收款争议需要处理"
+		body = "请在收款争议记录中核对付款、处理期限和下一步。"
+	case "chargeback.resolved":
+		title = "收款争议已结案"
+		body = "请在收款争议记录中核对处理结果及相关资金变化。"
+	case "chargeback.cash_recovered":
+		title = "争议资金已追回"
+		body = "请在收款争议记录中核对已追回款项。"
+	default:
+		return nil
 	}
 	recipients, e2 := a.Organization.OperatorNotificationStaff(ctx, tx, e.OperatorID)
 	if e2 != nil {
@@ -50,6 +71,9 @@ func (a *Application) publishRemediationEvent(ctx context.Context, tx *gorm.DB, 
 		if _, e2 = a.Operations.Emit(ctx, tx, operations.Notification{OperatorID: e.OperatorID, RecipientID: recipient, BusinessKey: "remediation:" + e.ID, Category: "mandatory", Severity: severity, Title: title, Body: body, Reference: e.SubjectID}); e2 != nil {
 			return e2
 		}
+	}
+	if e.Action == "refund.requested" {
+		return nil
 	}
 	// Only a case's verified customer may receive a customer notice. Looking up
 	// the current ownership routes historical responsibility notices after takeover

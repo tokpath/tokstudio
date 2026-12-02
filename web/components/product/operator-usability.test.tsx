@@ -303,12 +303,57 @@ it("saves the balance withdrawal minimum on its own page", async () => {
   await waitFor(() => expect(posts).toEqual([{ minimum_money: "9" }]));
 });
 
-it("names the platform when an OEM task requires platform-only tooling", async () => {
+it("shows OEM usage observations without exposing platform tooling or creating a manual task", async () => {
  permissions = ["overview.read"];
  vi.stubGlobal("fetch", vi.fn(async () => response(page([{ id: "metric", values: { metric: "pending_usage", value: "1" } }]))));
  show(<OperatorOverview operatorID="operator-one" />);
- await screen.findByText("请联系平台处理此事项。");
+ await screen.findByText("用量待核实请求");
+ expect(screen.getByText("1 个请求")).toBeTruthy();
+ expect(screen.queryByRole("link", { name: /用量待核实请求/ })).toBeNull();
  expect(screen.queryByRole("link", { name: "排查未决模型请求" })).toBeNull();
+});
+
+it("restores supplier evidence filters and pages within the linked period", async () => {
+  operatorKind = "platform";
+  const filters = "view=supplier-costs&status=reported&basis=recorded&currency=USD&accepted_month=2026-09&from=2026-10-01T00%3A00%3A00Z&to=2026-10-05T00%3A00%3A00Z";
+  window.history.replaceState(null, "", `/manage/operator-one/requests?${filters}`);
+  const requests: URL[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), window.location.origin);
+    requests.push(url);
+    const next = url.searchParams.has("cursor");
+    return response(page([{ id: next ? "attempt-two" : "attempt-one", status: "reported", values: { reported_amount: "0", reported_currency: "USD" } }], { next_cursor: next ? undefined : "second" }));
+  }));
+  show(<ResourceScreen operatorID="operator-one" resource="requests" />);
+  await screen.findByText("attempt-one");
+  expect(screen.getByText("按金额记录时间查询")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+  await screen.findByText("attempt-two");
+  expect(requests[1].searchParams.get("accepted_month")).toBe("2026-09");
+  expect(requests[1].searchParams.get("currency")).toBe("USD");
+  expect(requests[1].searchParams.get("status")).toBe("reported");
+  expect(requests[1].searchParams.get("to")).toBe("2026-10-05T00:00:00Z");
+  fireEvent.click(screen.getByRole("button", { name: "上一页" }));
+  await screen.findByText("attempt-one");
+  expect(window.location.search).toContain("accepted_month=2026-09");
+});
+
+it("loads usage-based statement evidence only when its details are opened", async () => {
+  operatorKind = "platform";
+  window.history.replaceState(null, "", "/manage/operator-one/supplier-costs");
+  const entry = { id: "statement-original", status: "recorded", values: { provider_name: "供应商甲", model_name: "供应商整体", amount: "0", currency: "EUR", starts_at: "2026-10-01T00:00:00Z", ends_at: "2026-11-01T00:00:00Z", created_at: "2026-11-02T00:00:00Z" } };
+  const fetch = vi.fn(async (input: RequestInfo | URL) => response(page([String(input).includes("record=statement-original") ? { ...entry, values: { ...entry.values, reference_amount: "4", reference_currency: "USD", supplier_reported_costs: [{ amount: "0", currency: "CNY" }, { amount: "7", currency: "USD" }] } } : entry])));
+  vi.stubGlobal("fetch", fetch);
+  show(<ResourceScreen operatorID="operator-one" resource="supplier-costs" />);
+  await screen.findByLabelText("0 EUR");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText("7 USD")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "查看详情" }));
+  const statement = await screen.findByRole("dialog");
+  expect(await within(statement).findByLabelText("7 USD")).toBeTruthy();
+  expect(within(statement).getByLabelText("0 CNY")).toBeTruthy();
+  expect(within(statement).getByLabelText("0 EUR")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 it("translates built-in payment identities without translating authored business names",()=>{

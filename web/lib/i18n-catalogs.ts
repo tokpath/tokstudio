@@ -10,10 +10,11 @@ import forms from "@/locales/forms.json";
 import backend from "@/locales/backend.json";
 import errors from "@/locales/errors.json";
 import monetary from "@/locales/monetary.json";
+import supplierCostAudit from "@/locales/supplier-cost-audit.json";
 
 import type { Locale, LocaleDictionary, Message } from "./i18n";
 
-export const catalogs = { common, customer, operator, forms, backend, errors, help, customerUx, operatorUx, discoveryUx, usabilityUx, monetary };
+export const catalogs = { common, customer, operator, forms, backend, errors, help, customerUx, operatorUx, discoveryUx, usabilityUx, monetary, supplierCostAudit };
 export const messages: Record<string, Message> = Object.assign({}, ...Object.values(catalogs));
 
 const dictionaries = new Map<Locale, LocaleDictionary>();

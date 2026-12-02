@@ -173,7 +173,14 @@ test("playground permits navigation during submission and checks the original re
     });
   });
   await page.route("**/api/v1/me/requests/pending-speech", route => route.fulfill({ json: usage }));
-  await page.route("**/api/v1/me/requests", route => route.fulfill({ json: { items: [usage] } }));
+  await page.route(url => url.pathname === "/api/v1/me/requests", route => {
+    const { searchParams } = new URL(route.request().url());
+    if (searchParams.get("cursor") === "page-two") {
+      const prior = Array.from({ length: 12 }, (_, index) => ({ ...usage, id: `completed-${index}`, status: "completed", held_atg: "0" }));
+      return route.fulfill({ json: { items: [...prior, usage] } });
+    }
+    return route.fulfill({ json: { items: [usage], next_cursor: searchParams.has("q") ? "page-two" : "" } });
+  });
   try {
     await prepareSpeechExperience(page);
     await page.getByRole("combobox", { name: "API Key", exact: true }).selectOption(experienceKey.id);
@@ -192,6 +199,32 @@ test("playground permits navigation during submission and checks the original re
     await expect(page.getByText("目前已扣费（仍在处理中）")).toBeVisible();
     await page.getByRole("link", { name: "核对费用与任务状态" }).click();
     await expect(page).toHaveURL(/\/workspace\/requests\?record=pending-speech$/);
+    const drawer = page.getByRole("dialog", { name: "本次请求如何计费" });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("heading", { name: "本次请求如何计费" })).toBeFocused();
+    await expect(drawer.getByRole("button", { name: /取消原请求/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL(/\/workspace\/requests$/);
+
+    const search = page.getByRole("searchbox", { name: "搜索明细" });
+    await search.fill(speechModel.id);
+    await page.getByRole("button", { name: "查询", exact: true }).click();
+    await page.getByRole("button", { name: "下一页" }).click();
+    await expect(page.getByText("第 2 页")).toBeVisible();
+    const detail = page.getByRole("button", { name: "费用明细与结果" }).last();
+    await detail.scrollIntoViewIfNeeded();
+    const scroll = await page.evaluate(() => window.scrollY);
+    expect(scroll).toBeGreaterThan(0);
+    await detail.click();
+    await expect(page).toHaveURL(/\/workspace\/requests\?record=pending-speech$/);
+    await expect(drawer.getByRole("heading", { name: "本次请求如何计费" })).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
+    await drawer.getByRole("button", { name: "收起详情" }).click();
+    await expect(detail).toBeFocused();
+    await expect(search).toHaveValue(speechModel.id);
+    await expect(page.getByText("第 2 页")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
     expect(submits).toHaveLength(1);
     expect(lookups).toEqual([
       { method: "GET", key: experienceKey.id, idempotency: submits[0] },

@@ -1,4 +1,108 @@
 {
+  "以下已上架模型的调用价格发生变更。请在模型目录查看适用价格与生效时间。已受理请求继续按原快照结算。\n{models}": {
+    "en": "Usage prices are changing for the listed models below. See the model catalog for applicable prices and effective times. Accepted requests use their original pricing terms.\n{models}",
+    "ja": "以下の掲載モデルの利用料金が変更されます。適用料金と適用日時はモデルカタログで確認できます。受理済みのリクエストには受理時の料金が適用されます。\n{models}",
+    "ru": "Меняются тарифы на использование перечисленных ниже моделей. Действующие тарифы и время их вступления в силу указаны в каталоге моделей. Принятые запросы рассчитываются по исходным условиям.\n{models}",
+    "hi": "नीचे सूचीबद्ध मॉडलों के उपयोग मूल्य बदल रहे हैं। लागू मूल्य और उनके प्रभावी होने का समय मॉडल कैटलॉग में देखें। पहले से स्वीकार किए गए अनुरोधों पर उनकी मूल मूल्य शर्तें लागू रहेंगी।\n{models}",
+    "ms": "Harga penggunaan bagi model yang disenaraikan di bawah berubah. Lihat katalog model untuk harga yang terpakai dan waktu berkuat kuasa. Permintaan yang telah diterima mengikut terma harga asalnya.\n{models}",
+    "th": "ราคาการใช้งานของโมเดลที่เปิดให้ใช้ด้านล่างกำลังเปลี่ยนแปลง ดูราคาที่ใช้และเวลาที่มีผลในแค็ตตาล็อกโมเดล คำขอที่รับแล้วจะคิดค่าบริการตามเงื่อนไขราคาเดิม\n{models}"
+  },
+  "以下模型的供货价格发生变更。请在采购与合作页面查看适用价格与生效时间。已受理请求继续按原快照结算。\n{models}": {
+    "en": "Supply prices are changing for the models below. See Procurement and Partnerships for applicable prices and effective times. Accepted requests use their original pricing terms.\n{models}",
+    "ja": "以下のモデルの供給価格が変更されます。適用価格と適用日時は調達と提携のページで確認できます。受理済みのリクエストには受理時の価格が適用されます。\n{models}",
+    "ru": "Меняются цены поставки перечисленных ниже моделей. Применимые цены и время их вступления в силу указаны в разделе закупок и сотрудничества. Принятые запросы рассчитываются по исходным условиям.\n{models}",
+    "hi": "नीचे दिए गए मॉडलों के आपूर्ति मूल्य बदल रहे हैं। लागू मूल्य और उनके प्रभावी होने का समय खरीद और साझेदारी पृष्ठ पर देखें। पहले से स्वीकार किए गए अनुरोधों पर उनकी मूल मूल्य शर्तें लागू रहेंगी।\n{models}",
+    "ms": "Harga bekalan bagi model di bawah berubah. Lihat Perolehan dan Kerjasama untuk harga yang terpakai dan waktu berkuat kuasa. Permintaan yang telah diterima mengikut terma harga asalnya.\n{models}",
+    "th": "ราคาจัดหาสำหรับโมเดลด้านล่างกำลังเปลี่ยนแปลง ดูราคาที่ใช้และเวลาที่มีผลในหน้าการจัดหาและความร่วมมือ คำขอที่รับแล้วจะคิดค่าบริการตามเงื่อนไขราคาเดิม\n{models}"
+  },
+  "首次常规定价立即发布。已有价格的调整按填写时间生效，系统按实际影响生成站内通知。": {
+    "en": "The first regular price is published immediately. Revisions take effect at the chosen time, and in-app notices go to those affected.",
+    "ja": "初回の通常価格はすぐに公開されます。価格変更は指定日時に適用され、影響を受ける利用者にサイト内通知が送られます。",
+    "ru": "Первая обычная цена публикуется сразу. Изменения вступают в силу в выбранное время, а уведомления внутри сервиса получают затронутые пользователи.",
+    "hi": "पहला नियमित मूल्य तुरंत प्रकाशित होता है। संशोधन चुने गए समय पर लागू होते हैं और प्रभावित लोगों को ऐप में सूचित किया जाता है।",
+    "ms": "Harga biasa pertama diterbitkan serta-merta. Perubahan berkuat kuasa pada waktu yang dipilih dan notis dalam aplikasi dihantar kepada pihak yang terkesan.",
+    "th": "ราคาปกติครั้งแรกเผยแพร่ทันที การเปลี่ยนราคาจะมีผลตามเวลาที่เลือกและส่งการแจ้งเตือนในระบบให้ผู้ที่ได้รับผลกระทบ"
+  },
+  "退款申请已拒绝": {
+    "en": "Refund request declined",
+    "ja": "返金申請が却下されました",
+    "ru": "Запрос на возврат отклонён",
+    "hi": "धनवापसी का अनुरोध अस्वीकार हुआ",
+    "ms": "Permohonan bayaran balik ditolak",
+    "th": "คำขอคืนเงินถูกปฏิเสธ"
+  },
+  "本次申请已结束，请在退款明细查看处理结果。": {
+    "en": "This request is closed. See the refund details for the outcome.",
+    "ja": "この申請は終了しました。結果は返金明細で確認できます。",
+    "ru": "Запрос закрыт. Результат указан в деталях возврата.",
+    "hi": "यह अनुरोध बंद हो गया है। परिणाम धनवापसी के विवरण में देखें।",
+    "ms": "Permohonan ini telah ditutup. Lihat butiran bayaran balik untuk hasilnya.",
+    "th": "คำขอนี้ปิดแล้ว ดูผลการดำเนินการในรายละเอียดการคืนเงิน"
+  },
+  "退款申请已取消": {
+    "en": "Refund request cancelled",
+    "ja": "返金申請が取り消されました",
+    "ru": "Запрос на возврат отменён",
+    "hi": "धनवापसी का अनुरोध रद्द हुआ",
+    "ms": "Permohonan bayaran balik dibatalkan",
+    "th": "คำขอคืนเงินถูกยกเลิก"
+  },
+  "本次申请已结束，请在退款明细查看资金处理结果。": {
+    "en": "This request is closed. See the refund details for how the funds were handled.",
+    "ja": "この申請は終了しました。資金の処理結果は返金明細で確認できます。",
+    "ru": "Запрос закрыт. Сведения об обработке средств указаны в деталях возврата.",
+    "hi": "यह अनुरोध बंद हो गया है। धनराशि के निपटान की जानकारी धनवापसी के विवरण में देखें।",
+    "ms": "Permohonan ini telah ditutup. Lihat butiran bayaran balik untuk cara dana tersebut dikendalikan.",
+    "th": "คำขอนี้ปิดแล้ว ดูผลการจัดการเงินในรายละเอียดการคืนเงิน"
+  },
+  "收款争议需要处理": {
+    "en": "Payment dispute requires action",
+    "ja": "入金に関する異議申し立てへの対応が必要です",
+    "ru": "Спор по платежу требует действий",
+    "hi": "भुगतान विवाद पर कार्रवाई आवश्यक है",
+    "ms": "Pertikaian pembayaran memerlukan tindakan",
+    "th": "ข้อพิพาทการชำระเงินต้องได้รับการดำเนินการ"
+  },
+  "请在收款争议记录中核对付款、处理期限和下一步。": {
+    "en": "Check the disputed payment, deadline, and next steps in the dispute record.",
+    "ja": "異議申し立ての記録で、対象の支払い、対応期限、次の手順を確認してください。",
+    "ru": "Проверьте платёж, срок ответа и дальнейшие действия в записи спора.",
+    "hi": "विवाद के रिकॉर्ड में संबंधित भुगतान, समयसीमा और अगले चरण देखें।",
+    "ms": "Semak pembayaran yang dipertikaikan, tarikh akhir dan langkah seterusnya dalam rekod pertikaian.",
+    "th": "ตรวจสอบการชำระเงินที่เป็นข้อพิพาท กำหนดเวลา และขั้นตอนถัดไปในบันทึกข้อพิพาท"
+  },
+  "收款争议已结案": {
+    "en": "Payment dispute closed",
+    "ja": "入金に関する異議申し立てが終了しました",
+    "ru": "Спор по платежу закрыт",
+    "hi": "भुगतान विवाद बंद हो गया है",
+    "ms": "Pertikaian pembayaran telah ditutup",
+    "th": "ข้อพิพาทการชำระเงินปิดแล้ว"
+  },
+  "请在收款争议记录中核对处理结果及相关资金变化。": {
+    "en": "Check the outcome and any related changes to funds in the dispute record.",
+    "ja": "異議申し立ての記録で、処理結果と関連する資金の変動を確認してください。",
+    "ru": "Проверьте результат и связанные изменения по средствам в записи спора.",
+    "hi": "विवाद के रिकॉर्ड में परिणाम और धनराशि में हुए संबंधित बदलाव देखें।",
+    "ms": "Semak hasil dan sebarang perubahan dana yang berkaitan dalam rekod pertikaian.",
+    "th": "ตรวจสอบผลและการเปลี่ยนแปลงของเงินที่เกี่ยวข้องในบันทึกข้อพิพาท"
+  },
+  "争议资金已追回": {
+    "en": "Disputed funds recovered",
+    "ja": "異議申し立ての対象資金が回収されました",
+    "ru": "Средства по спору возвращены",
+    "hi": "विवादित धनराशि वापस मिली",
+    "ms": "Dana yang dipertikaikan telah diperoleh semula",
+    "th": "ได้รับเงินที่เป็นข้อพิพาทคืนแล้ว"
+  },
+  "请在收款争议记录中核对已追回款项。": {
+    "en": "Check the recovered amount in the dispute record.",
+    "ja": "異議申し立ての記録で回収済みの金額を確認してください。",
+    "ru": "Проверьте возвращённую сумму в записи спора.",
+    "hi": "वापस मिली धनराशि विवाद के रिकॉर्ड में देखें।",
+    "ms": "Semak amaun yang diperoleh semula dalam rekod pertikaian.",
+    "th": "ตรวจสอบจำนวนเงินที่ได้รับคืนในบันทึกข้อพิพาท"
+  },
   "平台逐一核实资产、网络、合约和确认阈值后发布。经营方只能选择已生效组合；停用阻止新付款，原交易仍按历史快照核实。": {
     "en": "The platform verifies each asset, network, contract, and confirmation threshold before publishing. Operators may select only effective combinations. Disabling prevents new payments; existing transactions retain historical verification snapshots.",
     "ja": "プラットフォームが資産・ネットワーク・コントラクト・確認閾値を検証して公開します。事業者は有効な組み合わせのみ選択可能です。停止後は新規支払いを禁止し、既存取引は過去のスナップショットで確認します。",

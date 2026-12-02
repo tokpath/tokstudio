@@ -20,7 +20,7 @@ var exportColumns = map[string][]exportColumn{
 	"financial":   {{"section", "分类"}, {"metric", "指标"}, {"value", "数值"}, {"unit", "单位"}},
 	"orders":      {{"created_at", "创建时间"}, {"legal_name", "实际经营方"}, {"service_operator_name", "当前服务方"}, {"customer_name", "客户"}, {"kind", "业务类型"}, {"status", "状态"}, {"due_money", "应付 清算币种"}, {"paid_atg", "购买 ATG"}, {"gift_atg", "赠送 ATG"}, {"external_allocated_money", "外部收款 清算币种"}, {"internal_money", "清算币种 余额支付"}, {"commission_money", "佣金支付"}, {"completed_at", "交付时间"}, {"id", "记录编号"}},
 	"payments":    {{"paid_at", "实际付款时间"}, {"counterparty_name", "客户或采购方"}, {"provider", "收款方式"}, {"currency", "实际币种"}, {"original_amount", "原币收款总额（扣手续费前）"}, {"original_fee_amount", "原币己方手续费"}, {"received_amount", "实际到账金额"}, {"received_currency", "实际到账币种"}, {"gross_money", "关联订单金额（含经营方手续费）"}, {"payment_fee_money", "已收支付手续费 清算币种"}, {"allocated_money", "已关联 清算币种"}, {"id", "记录编号"}},
-	"requests":    {{"accepted_at", "受理时间"}, {"customer_name", "客户"}, {"model_id", "模型"}, {"operation", "调用类型"}, {"source", "来源"}, {"status", "状态"}, {"net_charged_atg", "净扣费 ATG"}, {"net_actual_atg", "实际消耗 ATG"}, {"corrected_charged_atg", "已冲正 ATG"}, {"merchant_shortfall", "经营方承担 ATG"}, {"fulfillment_cost_money", "履约成本 清算币种"}, {"supplier_reference_costs", "供应商参考成本（原币）"}, {"supplier_reported_costs", "供应商报告成本（原币）"}, {"unverified_attempts", "成本待核实次数"}, {"id", "记录编号"}},
+	"requests":    {{"accepted_at", "受理时间"}, {"customer_name", "客户"}, {"model_id", "模型"}, {"operation", "调用类型"}, {"source", "来源"}, {"status", "状态"}, {"net_charged_atg", "净扣费 ATG"}, {"net_actual_atg", "实际消耗 ATG"}, {"corrected_charged_atg", "已冲正 ATG"}, {"merchant_shortfall", "经营方承担 ATG"}, {"fulfillment_cost_money", "履约成本 清算币种"}, {"supplier_reference_costs", "供应商参考成本（原币）"}, {"supplier_reported_costs", "供应商报告成本（原币）"}, {"unverified_attempts", "缺少金额证据的尝试"}, {"id", "记录编号"}},
 	"procurement": {{"created_at", "创建时间"}, {"supplier_name", "供货方"}, {"buyer_name", "采购方"}, {"name", "报价名称"}, {"status", "状态"}, {"due_money", "应付 清算币种"}, {"allocated_money", "已收款 清算币种"}, {"paid_atg", "购买 ATG"}, {"gift_atg", "赠送 ATG"}, {"completed_at", "交付时间"}, {"id", "记录编号"}},
 	"ledger":      {{"created_at", "入账时间"}, {"owner_id", "主体编号"}, {"kind", "账务事项"}, {"purpose", "账户用途"}, {"unit", "单位"}, {"amount", "变动金额"}, {"balance_after", "变动后余额"}, {"journal_id", "账务记录编号"}, {"source_id", "来源记录编号"}},
 }
@@ -61,7 +61,7 @@ func financialExportRows(r FinancialReport) ([]json.RawMessage, error) {
 	add("销售与调用", "净扣费", r.Usage.NetChargedATG, "ATG")
 	add("销售与调用", "承担的采购差额", r.Procurement.ProcurementShortfallATG, "ATG")
 	add("清算币种业务事实", "收入合计", r.Revenue.TotalMoney, r.SettlementCurrency)
-	add("清算币种业务事实", "成本合计", r.Costs.TotalMoney, r.SettlementCurrency)
+	add("清算币种业务事实", "结算币种业务成本", r.Costs.TotalMoney, r.SettlementCurrency)
 	add("资金收支", "已核实流入", r.Cash.RecordedInMoney, r.SettlementCurrency)
 	add("资金收支", "已核实流出", r.Cash.RecordedOutMoney, r.SettlementCurrency)
 	add("清算币种业务事实", "全部履约成本", r.Costs.FulfillmentMoney, r.SettlementCurrency)
@@ -86,7 +86,9 @@ func financialExportRows(r FinancialReport) ([]json.RawMessage, error) {
 	add("期末余额与服务责任", "未交付订单资金", r.Liabilities.UnfulfilledOrderFundsMoney, r.SettlementCurrency)
 	add("期末余额与服务责任", "未履约供货预收款", r.Liabilities.WholesalePrepaymentMoney, r.SettlementCurrency)
 	add("期末余额与服务责任", "供货退款待付", r.Liabilities.SupplierPayableMoney, r.SettlementCurrency)
-	add("待处理事项", "未核实供应成本", r.Costs.PendingSupplierCosts, "笔")
+	if r.Costs.PendingSupplierCosts > 0 {
+		add("供应商账期证据", "供应商成本缺少金额证据", r.Costs.PendingSupplierCosts, "次尝试")
+	}
 	add("待处理事项", "待确认手续费", r.Costs.PendingFees, "笔")
 	add("待处理事项", "待处理退款", r.Refunds.PendingExecutions, "笔")
 	add("待处理事项", "退款差额待处理", r.Refunds.MismatchCount, "笔")
@@ -99,10 +101,20 @@ func financialExportRows(r FinancialReport) ([]json.RawMessage, error) {
 		add("原币收支", "已知原币收款手续费", c.ReceiptFees, c.Currency)
 		add("原币收支", "已知原币净到账", c.NetReceipts, c.Currency)
 		add("原币收支", "原币收款手续费待确认", c.PendingReceiptFees, "笔")
-		add("原币供应商成本", "供应商报告成本（观察）", c.SupplierReportedCost, c.Currency)
-		add("原币供应商成本", "Bifrost 参考成本（观察）", c.SupplierReferenceCost, c.Currency)
-		add("原币供应商成本", "登记实际账单成本", c.SupplierActualCost, c.Currency)
-		add("原币供应商成本", "订阅实际账单", c.SubscriptionActualCost, c.Currency)
+		for _, source := range []struct {
+			label  string
+			amount ledger.Decimal
+			count  int64
+		}{
+			{"供应商报告成本（观察）", c.SupplierReportedCost, c.SupplierReportedCount},
+			{"Bifrost 参考成本（观察）", c.SupplierReferenceCost, c.SupplierReferenceCount},
+			{"登记实际账单成本", c.SupplierActualCost, c.SupplierActualCount},
+			{"订阅实际账单", c.SubscriptionActualCost, c.SubscriptionActualCount},
+		} {
+			if source.count > 0 || !source.amount.IsZero() {
+				add("原币供应商成本", source.label, source.amount, c.Currency)
+			}
+		}
 	}
 	add("统计范围", "清算币种", r.SettlementCurrency, "")
 	add("统计范围", "开始时间", r.From.Format("2006-01-02T15:04:05Z07:00"), "")

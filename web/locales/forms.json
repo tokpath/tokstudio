@@ -2407,6 +2407,22 @@
     "ms": "E-mel",
     "th": "อีเมล"
   },
+  "显示密码": {
+    "en": "Show password",
+    "ja": "パスワードを表示",
+    "ru": "Показать пароль",
+    "hi": "पासवर्ड दिखाएँ",
+    "ms": "Tunjukkan kata laluan",
+    "th": "แสดงรหัสผ่าน"
+  },
+  "隐藏密码": {
+    "en": "Hide password",
+    "ja": "パスワードを非表示",
+    "ru": "Скрыть пароль",
+    "hi": "पासवर्ड छिपाएँ",
+    "ms": "Sembunyikan kata laluan",
+    "th": "ซ่อนรหัสผ่าน"
+  },
   "密码": {
     "en": "Password",
     "ja": "パスワード",
@@ -3755,13 +3771,13 @@
     "ms": "Halaman hanya menyimpan konteks yang diperlukan untuk permintaan semasa dan tidak mencipta sejarah jangka panjang selepas anda keluar. Tarikh akhir penyimpanan hasil tak segerak berasal daripada rekod tugas; dapatkannya segera.",
     "th": "หน้านี้เก็บเฉพาะบริบทที่จำเป็นสำหรับคำขอปัจจุบันและไม่สร้างประวัติระยะยาวหลังคุณออก กำหนดเวลาจัดเก็บผลลัพธ์แบบอะซิงโครนัสมาจากบันทึกงาน โปรดรับผลลัพธ์โดยเร็ว"
   },
-  "结果不明时继续核实原任务；取消或中断按已发生且可确认的用量结算，可在请求明细申请取消。": {
-    "en": "If the outcome is unclear, keep checking the original task. Cancellation or interruption is settled on verified usage already incurred; request cancellation from the request details.",
-    "ja": "結果が不明な場合は元のタスクを引き続き確認してください。取消・中断時は確認できる発生済み使用量で精算し、取消はリクエスト詳細から申請できます。",
-    "ru": "Если результат неизвестен, продолжайте проверять исходную задачу. При отмене или прерывании оплачивается подтверждённое использование; отмену можно запросить в деталях запроса.",
-    "hi": "परिणाम अस्पष्ट होने पर मूल कार्य जाँचना जारी रखें। रद्दीकरण या बाधा का निपटान पहले हुए सत्यापित उपयोग पर होता है; अनुरोध विवरण से रद्दीकरण माँगें।",
-    "ms": "Jika hasil tidak jelas, terus semak tugas asal. Pembatalan atau gangguan diselesaikan berdasarkan penggunaan yang telah berlaku dan disahkan; mohon pembatalan daripada butiran permintaan.",
-    "th": "หากผลไม่ชัดเจน ให้ตรวจสอบงานเดิมต่อไป การยกเลิกหรือขัดจังหวะคิดค่าบริการตามการใช้งานที่เกิดขึ้นแล้วและตรวจสอบได้ โดยขอยกเลิกจากรายละเอียดคำขอ"
+  "离开页面后，已受理请求仍会继续处理，并按可核实的实际用量结算。": {
+    "en": "Accepted requests continue processing after you leave the page. Charges are based on actual verified usage.",
+    "ja": "ページを離れた後も受理済みのリクエストは処理が続きます。料金は確認できた実際の利用量に基づきます。",
+    "ru": "Принятые запросы продолжают выполняться после ухода со страницы. Оплата рассчитывается по фактическому подтверждённому использованию.",
+    "hi": "पृष्ठ छोड़ने के बाद भी स्वीकार किए गए अनुरोधों पर प्रक्रिया जारी रहती है। शुल्क सत्यापित वास्तविक उपयोग पर आधारित है।",
+    "ms": "Permintaan yang telah diterima terus diproses selepas anda meninggalkan halaman. Caj berdasarkan penggunaan sebenar yang disahkan.",
+    "th": "คำขอที่รับแล้วจะดำเนินการต่อหลังจากคุณออกจากหน้านี้ ระบบคิดค่าบริการตามการใช้งานจริงที่ตรวจสอบได้"
   },
   "查看之前的请求元数据与暂存结果": {
     "en": "View previous request metadata and temporary results",

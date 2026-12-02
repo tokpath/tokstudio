@@ -158,7 +158,7 @@ for(const pathname of ['/v1/me/orders/{id}/payment/open','/v1/operators/{operato
 for (const pathname of ['/v1/me/orders/{id}/payment/open', '/v1/me/orders/{id}/payment-method']) {
   paths[pathname].post.responses['409'].description += '. Expired orders return order_expired. A new payment requires a new order.';
 }
-add('get','/v1/me/requests/{id}','Own usage, exact billing components and source allocation','Request');add('post','/v1/me/requests/{id}/cancel','Request cancellation; does not promise upstream refund','CommandResult',obj({}));const result=add('get','/v1/me/requests/{id}/result','Read own private temporary result; expired result returns410',{});result.responses['200'].content={'application/json':{schema:{}},'application/octet-stream':{schema:{type:'string',contentEncoding:'binary'}}};
+add('get','/v1/me/requests/{id}','Own usage, exact billing components and source allocation','Request');const result=add('get','/v1/me/requests/{id}/result','Read own private temporary result; expired result returns410',{});result.responses['200'].content={'application/json':{schema:{}},'application/octet-stream':{schema:{type:'string',contentEncoding:'binary'}}};
 const playground = add('post','/v1/me/playground','Run a model with the customer’s selected API key','PlaygroundResult','PlaygroundInput');
 playground.description = 'The selected key’s model permissions, budget, rate and concurrency limits apply. An admitted request returns its stable request ID and current status. If the response is interrupted, look up the original request using the selected key ID and the original Idempotency-Key.';
 playground.requestBody.content['multipart/form-data'] = {schema:obj({
@@ -211,10 +211,50 @@ const contractFile=add('get','/v1/operators/{operatorId}/contracts/{id}/content'
 const resources=['receipt-valuations','gifts','overview','customers','plans','orders','payments','payment-methods','payment-quotes','pricing','marketing','commissions','ledger','operators','contracts','procurement','procurement-invoices','coverage','alerts','takeovers','exits','branding','domains','channel-themes','staff','restrictions','notifications','business-status','refunds','withdrawals','disputes','invoices','reconciliation','reports','exports','providers','catalog','routes','requests','jobs','mail','bifrost','supplier-costs'];
 for(const resource of resources){const op=add('get',`/v1/operators/{operatorId}/${resource}`,'Read exact operator '+resource+' workspace','ResourcePage');op.description='Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists.';op.parameters.push(query('cursor','Opaque page cursor'),query('q','Server-side search only when the response declares search_supported; matching occurs within the authorized scope before pagination.'),query('status','Exact business status only when the response declares status_supported; applied in the authorized scope before pagination.'),query('view','Only workspace-provided view values are accepted.'),...(resource==='procurement'?[query('section','orders, quotes or automatic; filters are applied before pagination.')]:[]),query('record','Exact refund case context when following an authorized business record.'))}
 const requestReview = paths['/v1/operators/{operatorId}/requests'].get;
-requestReview.description += ' Lists at most 50 calls per page, newest first, in the current operator scope. The default range is the preceding calendar month in UTC. A complete request UUID in q or record looks up a historical call outside this window.';
-requestReview.parameters.find(parameter => parameter.name === 'record').description = 'Exact historical request UUID in the authorized operator scope.';
-requestReview.parameters.find(parameter => parameter.name === 'q').description = 'Complete request UUID for exact historical lookup.';
-requestReview.parameters.push(query('from','Inclusive RFC 3339 start within the recent UTC calendar month.'),query('to','Exclusive RFC 3339 end within the recent UTC calendar month.'));
+const auditCursor = query('cursor', 'Use next_cursor from the same staff identity, operator and exact filters.');
+const auditSupplier = { ...query('supplier', 'Exact supplier provider ID, up to 128 bytes.'), schema: { ...str, maxLength: 128 } };
+const auditCurrency = { ...str, pattern: '^[A-Z]{2,12}$' };
+requestReview['x-required-permission'] = 'platform.manage';
+requestReview.description = [
+  'Platform operator only. Requires staff membership with platform.manage. Each page contains at most 50 rows, newest first.',
+  'The requests view lists the platform operator’s own calls and their usage and ATG charges. Charge correction additionally requires refunds.manage.',
+  'The supplier-costs view lists attempts across operating scopes. Its rows contain supplier and model information, original request IDs, statuses, timestamps and separate original-currency cost evidence.',
+  'The default range is one UTC calendar month before the cursor snapshot. Supplier evidence and awaiting-usage requests can use a historical window of up to one UTC calendar month ending at the selected end time. Explicit starts earlier than the default window for other calls are clamped to that window.',
+].join(' ');
+requestReview.parameters = [
+  ...requestReview.parameters.filter(parameter => parameter.in === 'path'),
+  auditCursor,
+  { ...query('view', 'Choose call records or the platform-wide supplier evidence workspace.'), schema: { ...str, enum: ['requests', 'supplier-costs'], default: 'requests' } },
+  { ...query('status', 'In requests, filter by request status. In supplier-costs, filter by evidence status or use has_reference to include every attempt with a reference amount, including attempts that also have a supplier report.'), schema: { ...str, enum: ['accepted', 'executing', 'submitted', 'awaiting_usage', 'completed', 'failed', 'free', 'cancelled', 'reported', 'has_reference', 'reference_only', 'awaiting_evidence', 'missing_evidence', 'not_dispatched', 'subscription'] } },
+  { ...query('record', 'Exact historical request UUID in requests. In supplier-costs, accepts a request UUID or an upstream attempt UUID. Lookup uses the original acceptance month and takes precedence over q.'), schema: uuid },
+  { ...query('q', 'Same exact UUID lookup as record when record is omitted.'), schema: uuid },
+  { ...query('from', 'Inclusive start on the selected time basis. Exact ID lookup resolves the original acceptance month independently of this date.'), schema: timestamp },
+  { ...query('to', 'Exclusive end on the selected time basis, capped at the cursor snapshot. Exact ID lookup resolves the original acceptance month independently of this date.'), schema: timestamp },
+  { ...auditSupplier, description: 'Supplier-costs view only. Exact supplier provider ID, up to 128 bytes.' },
+  { ...query('currency', 'Supplier-costs view only. With status reported, matches the supplier-reported currency. With has_reference or reference_only, matches the reference currency.'), schema: auditCurrency },
+  { ...query('basis', 'Supplier-costs view only. The default basis is request acceptance time. Use recorded with accepted_month and either status reported or status has_reference to filter by the corresponding evidence recording time.'), schema: { ...str, enum: ['recorded'] } },
+  { ...query('accepted_month', 'UTC request acceptance month required with basis=recorded. Selects the acceptance partition while from and to select the evidence recording window.'), schema: { ...str, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } },
+];
+
+const supplierStatements = paths['/v1/operators/{operatorId}/supplier-costs'].get;
+supplierStatements['x-required-permission'] = 'platform.manage';
+supplierStatements.description = [
+  'Platform operator only. Requires staff membership with platform.manage for both the list and exact record lookup.',
+  'Lists at most 50 registered supplier statements per page by registration time, newest first. Both metered and subscription statements show the actual bill amount in its original currency, service period and supplier.',
+  'An exact metered statement lookup also compares Bifrost USD reference estimates, supplier-reported costs grouped by original currency and the count of attempts missing evidence during the statement’s service period. Those amounts are separate from the registered bill amount.',
+  'An exact subscription statement shows its bill, statement reference and account coverage where supplied.',
+].join(' ');
+supplierStatements.parameters = [
+  ...supplierStatements.parameters.filter(parameter => parameter.in === 'path'),
+  auditCursor,
+  { ...query('view', 'Choose all statements, metered API statements or subscription statements.'), schema: { ...str, enum: ['all', 'api-billed', 'subscription-billed'], default: 'all' } },
+  { ...query('record', 'Exact statement UUID. Resolves the statement independently of the date range and time basis. The view, currency and supplier filters still apply.'), schema: uuid },
+  { ...query('from', 'Inclusive start on the selected time basis. Optional date filters use a window of up to one UTC calendar month ending at to.'), schema: timestamp },
+  { ...query('to', 'Exclusive end on the selected time basis, capped at the cursor snapshot. Omitting dates and basis lists all registered history as of that snapshot.'), schema: timestamp },
+  auditSupplier,
+  { ...query('currency', 'Exact original statement currency.'), schema: auditCurrency },
+  { ...query('basis', 'The default date basis is statement registration time. Use service to select statements whose service periods overlap the requested window. The default service window is one UTC calendar month ending at the selected end.'), schema: { ...str, enum: ['service'] } },
+];
 
 paths['/v1/operators/{operatorId}/payment-quotes'].get.description='Platform only. Configure exchange rate sources used for payment quotes; OEM and channel workspaces have no access.';
 paths['/v1/operators/{operatorId}/mail'].get.description='Platform or OEM only. Channels automatically use their brand’s email service and have no mail workspace.';
@@ -230,7 +270,7 @@ for (const [path, summary, parameters] of [
   voucher.responses['200'].content = {'text/csv':{schema:{type:'string'}}};
 }
 const modelBodies={chat:{model:str,messages:array({type:'object',additionalProperties:true}),stream:bool,max_completion_tokens:integer,tools:array({type:'object',additionalProperties:true})},responses:{model:str,input:{},stream:bool,max_output_tokens:integer},embeddings:{model:str,input:{anyOf:[str,array(str)]},encoding_format:{enum:['float','base64']}},image:{model:str,prompt:str,n:{type:'integer',minimum:1,maximum:10},size:str,quality:str,response_format:str,stream:bool,partial_images:integer},speech:{model:str,input:str,voice:str,response_format:str,stream:bool},transcription:{model:str,file:{type:'string',contentEncoding:'binary'},language:str,response_format:str},video:{model:str,prompt:str,seconds:str,size:str}};
-for(const[url,kind,required]of[['chat/completions','chat',['model','messages']],['responses','responses',['model','input']],['embeddings','embeddings',['model','input']],['images/generations','image',['model','prompt']],['audio/speech','speech',['model','input','voice']],['audio/transcriptions','transcription',['model','file']],['videos','video',['model','prompt']]]){const s=obj(modelBodies[kind],required);s.additionalProperties=true;const op=add('post','/v1/'+url,'Execute verified '+kind+' capability',{},s,'model');op.description='OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded.';op.parameters=op.parameters.map(x=>x.$ref?.endsWith('IdempotencyKey')?{name:'Idempotency-Key',in:'header',required:false,schema:{type:'string',maxLength:150}}:x);op.responses['200'].headers={'X-TokenHub-Request-ID':{description:'Platform request ID used by the customer usage and billing records.',schema:uuid}};op.responses['200'].content={'application/json':{schema:{}},'text/event-stream':{schema:{type:'string'},example:'data: {"choices":[{"delta":{"content":"..."}}]}\n\ndata: [DONE]\n\n'}};if(['speech','video'].includes(kind))op.responses['200'].content['application/octet-stream']={schema:{type:'string',contentEncoding:'binary'}};if(kind==='video')op.responses['202']={description:'One durable asynchronous task, never fabricated completed usage',content:json(obj({id:str,object:{const:'video'},status:str,model:str,created_at:integer,delivered_at:{anyOf:[timestamp,{type:'null'}]}}))};if(['transcription','video'].includes(kind))op.requestBody.content['multipart/form-data']={schema:s}}
+for(const[url,kind,required]of[['chat/completions','chat',['model','messages']],['responses','responses',['model','input']],['embeddings','embeddings',['model','input']],['images/generations','image',['model','prompt']],['audio/speech','speech',['model','input','voice']],['audio/transcriptions','transcription',['model','file']],['videos','video',['model','prompt']]]){const s=obj(modelBodies[kind],required);s.additionalProperties=true;const op=add('post','/v1/'+url,'Execute verified '+kind+' capability',{},s,'model');op.description='OpenAI-shaped call for a capability this public model offers. Customer parameters are forwarded unchanged. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded.';op.parameters=op.parameters.map(x=>x.$ref?.endsWith('IdempotencyKey')?{name:'Idempotency-Key',in:'header',required:false,schema:{type:'string',maxLength:150}}:x);op.responses['200'].headers={'X-TokenHub-Request-ID':{description:'Platform request ID used by the customer usage and billing records.',schema:uuid}};op.responses['200'].content={'application/json':{schema:{}},'text/event-stream':{schema:{type:'string'},example:'data: {"choices":[{"delta":{"content":"..."}}]}\n\ndata: [DONE]\n\n'}};if(['speech','video'].includes(kind))op.responses['200'].content['application/octet-stream']={schema:{type:'string',contentEncoding:'binary'}};if(kind==='video')op.responses['202']={description:'One durable asynchronous task, never fabricated completed usage',content:json(obj({id:str,object:{const:'video'},status:str,model:str,created_at:integer,delivered_at:{anyOf:[timestamp,{type:'null'}]}}))};if(['transcription','video'].includes(kind))op.requestBody.content['multipart/form-data']={schema:s}}
 const chat = paths['/v1/chat/completions'].post;
 chat.description += ' A public model that offers Responses instead of Chat Completions can accept supported Chat requests through an eligible Codex or Grok subscription pool. Restrictions on the upstream fields still apply.';
 const messageContent = {type:'object',additionalProperties:true};
@@ -239,7 +279,7 @@ const messages = add('post','/v1/messages','Execute an Anthropic Messages reques
  system:{anyOf:[str,array(messageContent)]},stream:bool,tools:array(messageContent),tool_choice:messageContent,
  thinking:messageContent,output_config:messageContent,output_format:messageContent,temperature:{type:'number'},top_p:{type:'number'},
 },['model','messages','max_tokens']),'model');
-messages.description = 'Available for public Responses models routed through an eligible Codex or Grok subscription pool. The response uses the Anthropic Messages format and billing uses verified upstream Responses usage. The request must fit the upstream connection parameters. Codex can accept max_tokens only when it covers the verified model output limit. Reuse an optional Idempotency-Key to replay the same request without another charge.';
+messages.description = 'Available for public Responses models routed through an eligible Codex or Grok subscription pool. The response uses the Anthropic Messages format and billing uses verified upstream Responses usage. The request must fit the upstream connection parameters. Codex can accept max_tokens only when it covers the verified model output limit. Reuse an optional Idempotency-Key to replay the same request without another charge. An admitted call continues processing and verifies usage if the client disconnects.';
 messages.security = [{ModelKey:[]},{MessagesKey:[]}];
 const modelIdempotency = {name:'Idempotency-Key',in:'header',required:false,schema:{type:'string',maxLength:150}};
 messages.parameters = [modelIdempotency];
@@ -268,6 +308,7 @@ for(const [endpoint, edit, async] of [['edits',true,false],['generations/async',
   delete op.responses['200'];
   op.responses['202']={description:'Image task accepted',headers:{...imageHeaders,Location:{schema:str},'Retry-After':{schema:integer}},content:json(imageTask)};
  }else{
+  op.description='An admitted edit continues processing if the client disconnects. Fees are based on verified usage.';
   op.responses['200'].headers=imageHeaders;
   op.responses['200'].content={...json({}),'text/event-stream':{schema:str}};
  }
@@ -277,7 +318,7 @@ imageStatus.description='Use the original API Key and the task ID or X-TokenHub-
 imageStatus.responses['410']={description:'Temporary result expired',content:json('APIError')};
 imageStatus.responses['503']={description:'Result temporarily unavailable inside the retention window',content:json('APIError')};
 const responsesSocket = add('get','/v1/responses','Open a Responses WebSocket connection',{},null,'model');
-responsesSocket.description = 'Send flat JSON response.create events. Each inference turn checks budget, reserves credits and settles verified Responses usage. Closing the socket does not cancel accepted turns. The latest completed response in a stream can supply context on this connection. Use the same event_id or idempotency_key and payload to retrieve a retained terminal response after reconnecting.';
+responsesSocket.description = 'Send flat JSON response.create events. Each inference turn checks budget, reserves credits and settles verified Responses usage. Closing the socket stops response delivery. Accepted turns continue processing and settle on verified usage. The latest completed response in a stream can supply context on this connection. Use the same event_id or idempotency_key and payload to retrieve a retained terminal response after reconnecting.';
 delete responsesSocket.responses['200'];
 responsesSocket.responses['101'] = {description:'WebSocket connection accepted'};
 responsesSocket.responses['426'] = {description:'WebSocket upgrade required',content:json('APIError')};
@@ -294,7 +335,7 @@ const batchStatus = obj({
  created_at:integer,delivered_at:timestamp,item_count:integer,success_count:integer,fail_count:integer,cancelled_count:integer,
  estimate_atg:decimal,charged_atg:decimal,
 });
-const batchItem = obj({custom_id:str,request_id:uuid,status:str,reason:str,cancel_requested:bool,charged_atg:decimal});
+const batchItem = obj({custom_id:str,request_id:uuid,status:str,reason:str,charged_atg:decimal});
 const batchImageReference = obj({
  file_uri:{...str,format:'uri'},data:{...str,contentEncoding:'base64'},mime_type:str,
 },[]);
@@ -319,8 +360,6 @@ add('get',batchPath+'/{id}','Read the status, estimate and settled charge of an 
 add('get',batchPath+'/{id}/items','List original requests and charges inside an image batch',obj({
  object:{const:'list'},data:array(batchItem),has_more:{const:false},
 }),null,'model');
-const cancelBatch = add('post',batchPath+'/{id}/cancel','Request cancellation of unfinished image items',batchStatus,null,'model');
-cancelBatch.parameters = cancelBatch.parameters.filter(p=>!p.$ref);
 const batchContent = add('get',batchPath+'/{id}/items/{custom_id}/content','Download one private image from a batch item',{},null,'model');
 batchContent.parameters.push({name:'image_index',in:'query',schema:{...integer,default:0}});
 const binaryFile = {schema:{type:'string',contentEncoding:'binary'}};
@@ -338,11 +377,10 @@ videoGenerate.parameters = videoSubmit.parameters;
 videoGenerate.requestBody = videoSubmit.requestBody;
 videoGenerate.responses = videoSubmit.responses;
 add('post','/v1/me/refunds/legs/{id}/responsible-destination','Customer explicitly authorizes the remaining refund through the current responsible operator','CommandResult','DestinationProposal');
-add('get','/v1/videos/{id}','Query own original asynchronous task without resubmission',obj({id:str,object:{const:'video'},status:str,model:str,created_at:integer,delivered_at:{anyOf:[timestamp,{type:'null'}]},reason:str},['id','object','status','model','created_at']),null,'model');const download=add('get','/v1/videos/{id}/content','Download own completed private temporary video',{},null,'model');download.responses['200'].content={'application/octet-stream':{schema:{type:'string',contentEncoding:'binary'}}};add('delete','/v1/videos/{id}','Request cancellation of own original asynchronous task',obj({id:str,status:str,cancel_requested:bool}),null,'model');
+add('get','/v1/videos/{id}','Query own original asynchronous task without resubmission',obj({id:str,object:{const:'video'},status:str,model:str,created_at:integer,delivered_at:{anyOf:[timestamp,{type:'null'}]},reason:str},['id','object','status','model','created_at']),null,'model');const download=add('get','/v1/videos/{id}/content','Download own completed private temporary video',{},null,'model');download.responses['200'].content={'application/octet-stream':{schema:{type:'string',contentEncoding:'binary'}}};
 const hook=add('post','/v1/payments/webhooks/{merchantId}','Persist and verify original signed provider callback before recoverable receipt handling',{},null,'webhook');hook.description='Provider-specific raw request body and headers. Stripe HMAC, Alipay RSA2, WeChat RSA/AES-GCM are verified by configured real driver. Duplicate stable external fact IDs are idempotent. This is not a browser command and does not accept browser CSRF or synthetic success flags.';hook.requestBody={required:true,content:{'application/json':{schema:{}},'application/x-www-form-urlencoded':{schema:{type:'object',additionalProperties:true}}}};
 const kvoucherHook=add('post','/v1/payments/webhooks/kvoucher/{operatorId}','Verify a KVoucher merchant webhook and record the order hint',{},null,'webhook');kvoucherHook.description='One URL per operator. Signature is HMAC-SHA256 over the raw body using the hex SHA-256 of the webhook secret registered for that operator. Retrieving the reload code records the receipt; a Gkash return URL is not payment evidence. Each checkout freezes the actual MYR amount using the channel quote where available, otherwise the configured reference source. Verified receipts always retain the actual MYR amount. Missing, expired or mismatched quote relations require settlement confirmation and never imply full payment of the order.';kvoucherHook.requestBody={required:true,content:{'application/json':{schema:{}}}};
 paths['/v1/operators/{operatorId}/takeovers'].get.responses['200'].content=json('Takeovers');
- paths['/v1/videos/{id}'].delete.parameters=paths['/v1/videos/{id}'].delete.parameters.filter(p=>!p.$ref);
  require(path.join(root,'backend/openapi/operator-inputs.cjs'))({root,schemas,paths,add,obj,str,bool,integer,uuid,decimal,priceDecimal,ref,array,json});
 for (const pathname of ['/v1/auth/login', '/v1/auth/registrations', '/v1/auth/registrations/resend', '/v1/auth/verify', '/v1/auth/password-resets', '/v1/auth/password-resets/resend', '/v1/auth/password-resets/complete', '/v1/auth/staff-password', '/v1/auth/staff-invitations/accept', '/v1/me/account/email-changes', '/v1/me/orders/quotes', '/v1/me/orders', '/v1/operators/{operatorId}/staff', '/v1/operators/{operatorId}/operators/{id}/invite_owner', '/v1/operators/{operatorId}/mail/test']) {
   paths[pathname].post.responses['503'].description += '. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.';

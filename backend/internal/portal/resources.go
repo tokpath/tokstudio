@@ -478,7 +478,7 @@ func (a *Application) operatorResource(c *gin.Context) {
 		a.subscriptionPoolsResource(c, op)
 		return
 	case "supplier-costs":
-		a.actualCostResource(c, p, base)
+		a.actualCostResource(c, op, actor, p, base)
 		return
 	case "mail":
 		a.mailResource(c, op, p, base)

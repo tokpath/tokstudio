@@ -69,8 +69,8 @@ it("retains unknown Key creation through disabled close and edit actions and ret
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   await screen.findByRole("button", { name: "重试本次操作" });
   expect(screen.getByLabelText("名称", { exact: true }).matches(":disabled")).toBe(true);
-  expect((screen.getByRole("button", { name: "关闭", exact: true }) as HTMLButtonElement).disabled).toBe(true);
-  expect((screen.getByRole("button", { name: "编辑配置" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "关闭办理面板" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "编辑配置", hidden: true }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "重试本次操作" }));
   await screen.findByText("synthetic_recovered_secret");
   expect(calls).toHaveLength(2);
@@ -98,21 +98,40 @@ it("does not replace an unresolved reset with a second destructive action", asyn
   expect(JSON.parse(String(calls[0].body))).toEqual({ version: 3 });
 });
 
-it("uses the returned version when saving the same open Key editor again", async () => {
-  const versions: number[] = [];
+it("keeps the Key editor drawer locked through an exact retry and uses the returned version", async () => {
+  const versions: number[] = [], keys: (string | null)[] = [];
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
-    if (init?.method === "PATCH") { const body = JSON.parse(String(init.body)); versions.push(body.version); return response({ ...apiKey, name: body.name, version: body.version + 1 }); }
+    if (init?.method === "PATCH") {
+      const body = JSON.parse(String(init.body));
+      versions.push(body.version);
+      keys.push(new Headers(init.headers).get("Idempotency-Key"));
+      if (versions.length === 1) throw new TypeError("lost response after save");
+      return response({ ...apiKey, name: body.name, version: body.version + 1 });
+    }
     return response({ items: String(path).endsWith("/models") ? [] : [apiKey] });
   }));
   show();
-  fireEvent.click(await screen.findByRole("button", { name: "编辑配置" }));
+  const trigger = await screen.findByRole("button", { name: "编辑配置" });
+  fireEvent.click(trigger);
+  const drawer = screen.getByRole("dialog", { name: "编辑 Key 配置" });
+  expect(drawer.className).toContain("right-0");
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "第一次调整" } });
   fireEvent.click(screen.getByRole("button", { name: "保存配置", exact: true }));
+  const retry = await screen.findByRole("button", { name: "重试本次操作" });
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "编辑 Key 配置" })).toBe(drawer);
+  expect((screen.getByRole("button", { name: "关闭办理面板" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(retry);
   await screen.findByText("配置已保存，Key 历史和预算记录继续保留。");
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
   await waitFor(() => expect((screen.getByRole("button", { name: "保存配置", exact: true }) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "第二次调整" } });
   fireEvent.click(screen.getByRole("button", { name: "保存配置", exact: true }));
-  await waitFor(() => expect(versions).toEqual([3, 4]));
+  await waitFor(() => expect(versions).toEqual([3, 3, 4]));
+  await waitFor(() => expect((screen.getByRole("button", { name: "关闭办理面板" }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "关闭办理面板" }));
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
 
 it("refreshes the Key list when a completed creation cannot redisplay its one-time secret", async () => {

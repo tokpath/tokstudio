@@ -99,7 +99,7 @@ it("keeps inline Key creation and model selection through an unknown result and 
 it("updates the campaign preview and retries original terms after an unknown publication", async () => {
   const calls: RequestInit[] = [], published = vi.fn();
   vi.stubGlobal("fetch", vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => { calls.push(init!); if (calls.length === 1) throw new TypeError("lost connection"); return response({ id: "original-campaign", status: "published" }); }));
-  show(<ActivityForm item={null} plans={[plan]} maximum="0.3" close={vi.fn()} published={published} />);
+  show(<ActivityForm item={null} plans={[plan]} maximum="0.3" close={vi.fn()} published={published} drawerReturnFocus={() => null} />);
   expect(screen.queryByLabelText("活动赠送预算 ATG", { exact: true })).toBeNull();
   fireEvent.change(screen.getByLabelText("本人让利百分点", { exact: true }), { target: { value: "10" } });
   const preview = screen.getByLabelText("活动效果预览");
@@ -111,6 +111,8 @@ it("updates the campaign preview and retries original terms after an unknown pub
   await screen.findByRole("button", { name: "重试原活动发布" });
   expect(screen.getByLabelText("本人让利百分点", { exact: true }).matches(":disabled")).toBe(true);
   expect((screen.getByRole("button", { name: "取消编辑" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "创建推广活动" }).className).toContain("right-0");
   fireEvent.click(screen.getByRole("button", { name: "重试原活动发布" }));
   await waitFor(() => expect(published).toHaveBeenCalledWith("original-campaign", "plan-one"));
   expect(JSON.parse(String(calls[0].body)).configuration).toMatchObject({ concession_rate: "0.1", package_id: "plan-one" });
@@ -127,6 +129,7 @@ it("provides a share link after publication without changing the original invita
   }));
   show(<CustomerActivities />);
   fireEvent.click(await screen.findByRole("button", { name: "创建推广活动" }));
+  expect(screen.getByRole("dialog", { name: "创建推广活动" }).className).toContain("right-0");
   fireEvent.change(screen.getByLabelText("本人让利百分点", { exact: true }), { target: { value: "10" } });
   fireEvent.click(screen.getByLabelText("我确认活动让利、期限和使用上限，发布后仅对有效直属受邀客户生效。"));
   fireEvent.click(screen.getByRole("button", { name: "确认发布活动" }));

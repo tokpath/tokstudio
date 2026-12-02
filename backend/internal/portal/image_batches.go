@@ -28,7 +28,6 @@ func (a *Application) imageBatchRoutes(r *gin.RouterGroup) {
 	r.GET("/:id/items", a.listImageBatchItems)
 	r.GET("/:id/items/:custom_id/content", a.imageBatchItemContent)
 	r.GET("/:id/download", a.downloadImageBatch)
-	r.POST("/:id/cancel", a.cancelImageBatch)
 }
 
 type imageBatchReference struct {
@@ -137,9 +136,6 @@ func imageBatchView(batch usage.ImageBatch) gin.H {
 		case "cancelled":
 			cancelled++
 		case "accepted":
-			if item.CancelRequested {
-				running++
-			}
 		default:
 			running++
 		}
@@ -214,23 +210,10 @@ func (a *Application) listImageBatchItems(c *gin.Context) {
 	data := make([]gin.H, 0, len(batch.Items))
 	for _, item := range batch.Items {
 		data = append(data, gin.H{"custom_id": item.CustomID, "request_id": item.RequestID,
-			"status": videoProtocolStatus(item.Status), "cancel_requested": item.CancelRequested,
+			"status": videoProtocolStatus(item.Status),
 			"reason": item.Reason, "charged_atg": item.ChargedATG.String()})
 	}
 	c.JSON(http.StatusOK, gin.H{"object": "list", "data": data, "has_more": false})
-}
-
-func (a *Application) cancelImageBatch(c *gin.Context) {
-	key, ok := a.apiKey(c)
-	if !ok {
-		return
-	}
-	batch, err := a.Usage.CancelImageBatch(c.Request.Context(), key, c.Param("id"))
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, imageBatchView(batch))
 }
 
 type batchImageFile struct {

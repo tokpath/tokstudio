@@ -100,9 +100,18 @@ func (d DomainSource) Metrics(ctx context.Context, tx *gorm.DB, operator string,
 	if e != nil {
 		return nil, e
 	}
-	pending, unverified, e := d.Usage.OperationalPending(ctx, tx, operator)
+	from := usage.ReviewWindowStart(at)
+	pending, e := d.Usage.PendingUsageCount(ctx, tx, operator, from, at)
 	if e != nil {
 		return nil, e
+	}
+	periods, e := d.Usage.SupplierEvidencePeriods(ctx, tx, operator, from, at)
+	if e != nil {
+		return nil, e
+	}
+	var unverified int64
+	for _, period := range periods {
+		unverified += period.MissingEvidence
 	}
 	oversellUsed := coverage.Required.Add(coverage.Pending).Sub(coverage.ProcurementAvailable)
 	if oversellUsed.Sign() < 0 {

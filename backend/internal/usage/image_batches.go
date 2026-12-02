@@ -45,16 +45,15 @@ type ImageBatch struct {
 func (ImageBatch) TableName() string { return "usage_image_batches" }
 
 type ImageBatchItem struct {
-	BatchID         string
-	CustomID        string
-	Position        int
-	RequestID       string
-	Status          string
-	Reason          string
-	CancelRequested bool
-	EstimateATG     ledger.Decimal
-	ChargedATG      ledger.Decimal
-	CompletedAt     *time.Time
+	BatchID     string
+	CustomID    string
+	Position    int
+	RequestID   string
+	Status      string
+	Reason      string
+	EstimateATG ledger.Decimal
+	ChargedATG  ledger.Decimal
+	CompletedAt *time.Time
 }
 
 func (ImageBatchItem) TableName() string { return "usage_image_batch_items" }
@@ -200,7 +199,7 @@ func (s *Service) imageBatchItems(ctx context.Context, ids []string) (map[string
 	}
 	var rows []ImageBatchItem
 	err := s.DB.WithContext(ctx).Table("usage_image_batch_items i").
-		Select("i.*,r.status,r.reason,r.cancel_requested,r.estimate_atg,r.charged_atg,r.completed_at").
+		Select("i.*,r.status,r.reason,r.estimate_atg,r.charged_atg,r.completed_at").
 		Joins("JOIN usage_request_identities locator ON locator.id=i.request_id").
 		Joins("JOIN usage_requests r ON r.id=locator.id AND r.accepted_at=locator.accepted_at").
 		Where("i.batch_id IN ?", ids).Order("i.position").Scan(&rows).Error
@@ -208,19 +207,4 @@ func (s *Service) imageBatchItems(ctx context.Context, ids []string) (map[string
 		items[row.BatchID] = append(items[row.BatchID], row)
 	}
 	return items, err
-}
-
-func (s *Service) CancelImageBatch(ctx context.Context, key Key, id string) (ImageBatch, error) {
-	if _, err := uuid.Parse(id); err != nil {
-		return ImageBatch{}, modelruntime.ErrInvalidRequest
-	}
-	if err := s.DB.WithContext(ctx).Exec(`UPDATE usage_requests r SET cancel_requested=true
-		FROM usage_image_batches b JOIN usage_image_batch_items i ON i.batch_id=b.id
-		JOIN usage_request_identities locator ON locator.id=i.request_id
-		WHERE b.id=? AND b.key_id=? AND b.customer_id=? AND b.brand_id=?
-		AND r.id=locator.id AND r.accepted_at=locator.accepted_at AND r.status IN ('accepted','executing','submitted','awaiting_usage')`,
-		id, key.ID, key.CustomerID, key.BrandID).Error; err != nil {
-		return ImageBatch{}, err
-	}
-	return s.ReadImageBatch(ctx, key, id)
 }

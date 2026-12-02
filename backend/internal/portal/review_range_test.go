@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/usage"
 )
 
 func TestAuditMonthClampsInUTC(t *testing.T) {
@@ -19,7 +20,7 @@ func TestAuditMonthClampsInUTC(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := auditMonthStart(at).Format(time.RFC3339); got != want {
+		if got := usage.ReviewWindowStart(at).Format(time.RFC3339); got != want {
 			t.Errorf("%s: got %s, want %s", end, got, want)
 		}
 	}
@@ -47,7 +48,7 @@ func TestPostgresRequestReviewPagesAndHistoricLookup(t *testing.T) {
 		add(uuid.NewString(), op, now.Add(-time.Hour))
 	}
 	old := uuid.NewString()
-	oldAt := auditMonthStart(now).Add(-time.Hour)
+	oldAt := usage.ReviewWindowStart(now).Add(-time.Hour)
 	if err := f.a.DB.Exec("SELECT tokenhub_create_month_partition('usage_requests', ?::date)", oldAt.Format("2006-01")+"-01").Error; err != nil {
 		t.Fatal(err)
 	}

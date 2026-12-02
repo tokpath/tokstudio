@@ -51,27 +51,29 @@ type PaymentFinancialFacts struct {
 }
 
 type FinancialReport struct {
-	OperatorID             string                        `json:"operator_id"`
-	From                   time.Time                     `json:"from"`
-	To                     time.Time                     `json:"to"`
-	CapturedAt             time.Time                     `json:"captured_at"`
-	Status                 string                        `json:"status"`
-	Sales                  commerce.FinancialSnapshot    `json:"sales"`
-	Procurement            cooperation.FinancialSnapshot `json:"procurement"`
-	Usage                  usage.FinancialSnapshot       `json:"usage"`
-	Refunds                RefundFinancialFacts          `json:"refunds"`
-	Payments               PaymentFinancialFacts         `json:"payments"`
-	Revenue                FinancialRevenue              `json:"revenue"`
-	Costs                  FinancialCosts                `json:"costs"`
-	Cash                   FinancialCash                 `json:"cash"`
-	Liabilities            FinancialLiabilities          `json:"liabilities"`
-	SettlementCurrency     string                        `json:"settlement_currency"`
-	OriginalCurrencyTotals []OriginalCurrencyTotal       `json:"original_currency_totals"`
-	TakeoverFlows          []ledger.PurposeFlow          `json:"takeover_flows"`
-	TakeoverBalances       []ledger.PurposeBalance       `json:"takeover_balances"`
-	ClosingBalances        []ledger.PurposeBalance       `json:"closing_balances"`
-	CurrentHeld            []ledger.PurposeBalance       `json:"current_held"`
-	Notes                  []string                      `json:"notes"`
+	OperatorID              string                         `json:"operator_id"`
+	From                    time.Time                      `json:"from"`
+	To                      time.Time                      `json:"to"`
+	CapturedAt              time.Time                      `json:"captured_at"`
+	Status                  string                         `json:"status"`
+	Sales                   commerce.FinancialSnapshot     `json:"sales"`
+	Procurement             cooperation.FinancialSnapshot  `json:"procurement"`
+	Usage                   usage.FinancialSnapshot        `json:"usage"`
+	Refunds                 RefundFinancialFacts           `json:"refunds"`
+	Payments                PaymentFinancialFacts          `json:"payments"`
+	Revenue                 FinancialRevenue               `json:"revenue"`
+	Costs                   FinancialCosts                 `json:"costs"`
+	Cash                    FinancialCash                  `json:"cash"`
+	Liabilities             FinancialLiabilities           `json:"liabilities"`
+	SettlementCurrency      string                         `json:"settlement_currency"`
+	OriginalCurrencyTotals  []OriginalCurrencyTotal        `json:"original_currency_totals"`
+	SupplierCostMonths      []SupplierCostMonth            `json:"supplier_cost_months,omitempty"`
+	SupplierEvidencePeriods []usage.SupplierEvidencePeriod `json:"supplier_evidence_periods,omitempty"`
+	TakeoverFlows           []ledger.PurposeFlow           `json:"takeover_flows"`
+	TakeoverBalances        []ledger.PurposeBalance        `json:"takeover_balances"`
+	ClosingBalances         []ledger.PurposeBalance        `json:"closing_balances"`
+	CurrentHeld             []ledger.PurposeBalance        `json:"current_held"`
+	Notes                   []string                       `json:"notes"`
 }
 type FinancialRevenue struct {
 	CollectionFeesMoney         ledger.Decimal `json:"collection_fees_money"`
@@ -163,7 +165,8 @@ func (d DomainSource) FinancialReport(ctx context.Context, t *gorm.DB, op string
 	if e != nil {
 		return out, e
 	}
-	out = composeFinancial(op, l, c, p, u, r, op == d.Usage.Catalog.PlatformOperatorID)
+	platform := op == d.Usage.Catalog.PlatformOperatorID
+	out = composeFinancial(op, l, c, p, u, r, platform)
 	out.SettlementCurrency = monetary.Currency
 	received, closing, e := settlementCurrencyReceiptCash(ctx, t, op, monetary.Currency, from, to)
 	if e != nil {
@@ -171,7 +174,15 @@ func (d DomainSource) FinancialReport(ctx context.Context, t *gorm.DB, op string
 	}
 	out.Cash.RecordedInMoney = out.Cash.RecordedInMoney.Add(received)
 	out.Cash.ClosingRecordedNetMoney = out.Cash.ClosingRecordedNetMoney.Add(closing)
-	out.OriginalCurrencyTotals, e = originalCurrencyFacts(ctx, t, op, from, to, u, op == d.Usage.Catalog.PlatformOperatorID)
+	var supplierTotals []OriginalCurrencyTotal
+	if platform {
+		supplierTotals, out.SupplierCostMonths, e = supplierCostFacts(ctx, t, from, to, u)
+		if e != nil {
+			return out, e
+		}
+		out.SupplierEvidencePeriods = u.SupplierEvidencePeriods
+	}
+	out.OriginalCurrencyTotals, e = originalCurrencyFacts(ctx, t, op, from, to, supplierTotals)
 	if e != nil {
 		return out, e
 	}
@@ -298,7 +309,7 @@ func composeFinancial(op string, l ledger.FinancialSnapshot, c commerce.Financia
 	out.Liabilities.OutstandingGrantATG = l.OutstandingGrantATG
 	out.Revenue.TotalMoney = out.Revenue.PaidInvocationMoney.Add(out.Revenue.ExpiredUnusedPaidMoney).Add(out.Revenue.WholesaleConsumedMoney).Add(out.Revenue.WithdrawalFeesRetainedMoney).Add(out.Revenue.CollectionFeesMoney)
 	out.Costs.TotalMoney = out.Costs.FulfillmentMoney.Add(out.Costs.CommissionMoney).Add(out.Costs.PaymentFeesMoney).Add(out.Costs.ExceptionLossMoney)
-	if out.Costs.PendingFees > 0 || out.Costs.PendingSupplierCosts > 0 {
+	if out.Costs.PendingFees > 0 {
 		out.Status = "pending_costs"
 	}
 	if r.PendingExecutions+r.MismatchCount > 0 {

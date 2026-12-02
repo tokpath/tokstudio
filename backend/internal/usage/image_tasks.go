@@ -31,10 +31,6 @@ func (s *Service) RunImageTask(ctx context.Context, request Request) error {
 	if request.Status != "accepted" {
 		return s.reconcileImageTask(ctx, request)
 	}
-	if request.CancelRequested {
-		_, err := s.failUndispatched(ctx, request.ID, "request_cancelled_before_dispatch")
-		return err
-	}
 	if !s.wallNow().Before(request.UsageDeadline) {
 		_, err := s.ResolveTimeout(ctx, request.ID)
 		return err

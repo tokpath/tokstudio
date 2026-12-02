@@ -41,7 +41,7 @@ func (n Notification) SystemGenerated() bool {
 }
 
 func systemNotificationNamespace(key string) string {
-	for _, prefix := range []string{"commerce:", "incentive:", "catalog:", "renewal-notice:", "renewal-pause:", renewalFundsKey, "replenishment:", "risk:", restrictionReviewKey, "remediation:", "price-check:"} {
+	for _, prefix := range []string{"commerce:", "incentive:", "catalog:", "renewal-notice:", "renewal-pause:", "package-change:", renewalFundsKey, "replenishment:", "risk:", restrictionReviewKey, "remediation:", "price-check:"} {
 		if strings.HasPrefix(key, prefix) {
 			return prefix
 		}
@@ -216,7 +216,7 @@ func (s *Service) ListNotifications(ctx context.Context, actor, operator string,
 		if _, e := s.self(ctx, t, actor, operator); e != nil {
 			return e
 		}
-		q := t.Where("operator_id=? AND recipient_id=?", operator, actor)
+		q := t.Where("operator_id=? AND recipient_id=? AND hidden_at IS NULL", operator, actor)
 		if before != nil {
 			q = q.Where("created_at<?", before.UTC())
 		}
@@ -230,7 +230,7 @@ func (s *Service) UnreadNotificationCount(ctx context.Context, actor, operator s
 		if _, e := s.self(ctx, t, actor, operator); e != nil {
 			return e
 		}
-		return t.Model(&Notification{}).Where("operator_id=? AND recipient_id=? AND read_at IS NULL", operator, actor).Count(&count).Error
+		return t.Model(&Notification{}).Where("operator_id=? AND recipient_id=? AND read_at IS NULL AND hidden_at IS NULL", operator, actor).Count(&count).Error
 	})
 	return count, err
 }
@@ -239,7 +239,7 @@ func (s *Service) ReadNotification(ctx context.Context, actor, operator, id stri
 		if _, e := s.self(ctx, t, actor, operator); e != nil {
 			return e
 		}
-		r := t.Model(&Notification{}).Where("id=? AND operator_id=? AND recipient_id=?", id, operator, actor).Update("read_at", time.Now().UTC())
+		r := t.Model(&Notification{}).Where("id=? AND operator_id=? AND recipient_id=? AND hidden_at IS NULL", id, operator, actor).Update("read_at", time.Now().UTC())
 		if r.Error != nil {
 			return r.Error
 		}
@@ -259,7 +259,7 @@ func (s *Service) ReadAllNotifications(ctx context.Context, actor, operator stri
 		if _, e := s.self(ctx, t, actor, operator); e != nil {
 			return e
 		}
-		r := t.Model(&Notification{}).Where("operator_id=? AND recipient_id=? AND read_at IS NULL", operator, actor).Update("read_at", time.Now().UTC())
+		r := t.Model(&Notification{}).Where("operator_id=? AND recipient_id=? AND read_at IS NULL AND hidden_at IS NULL", operator, actor).Update("read_at", time.Now().UTC())
 		if r.Error != nil {
 			return r.Error
 		}
@@ -368,7 +368,7 @@ GROUP BY n.business_key
 HAVING COUNT(*) FILTER (WHERE n.recipient_id<>?)>0
 ) groups JOIN LATERAL (
  SELECT title,body,category FROM operations_notifications first
- WHERE first.operator_id=? AND first.business_key=groups.business_key
+ WHERE first.operator_id=? AND first.business_key=groups.business_key AND first.hidden_at IS NULL
  ORDER BY first.created_at,first.id LIMIT 1
 ) first_notice ON true`
 		eventArgs := append([]any{operator}, args...)
@@ -457,7 +457,7 @@ func (s *Service) ListNotificationNotices(ctx context.Context, actor, operator, 
 }
 
 func notificationListFilter(search, state string) (string, []any) {
-	clause := ""
+	clause := " AND n.hidden_at IS NULL"
 	args := []any{}
 	if state != "" {
 		clause += " AND COALESCE(d.state,'suppressed')=?"
@@ -516,7 +516,7 @@ func (s *Service) ListOperatorNotifications(ctx context.Context, actor, operator
 		if e := s.require(ctx, t, actor, operator, "operations.manage"); e != nil {
 			return e
 		}
-		q := t.Table("operations_notifications n").Select("n.*,COALESCE(d.state,'suppressed') AS state,COALESCE(d.attempts,0) AS attempts,COALESCE(d.error_code,'in_app_only') AS error_code,d.accepted_at,COALESCE(d.next_attempt_at,n.created_at) AS next_attempt_at").Joins("LEFT JOIN operations_deliveries d ON d.notification_id=n.id").Where("n.operator_id=?", operator)
+		q := t.Table("operations_notifications n").Select("n.*,COALESCE(d.state,'suppressed') AS state,COALESCE(d.attempts,0) AS attempts,COALESCE(d.error_code,'in_app_only') AS error_code,d.accepted_at,COALESCE(d.next_attempt_at,n.created_at) AS next_attempt_at").Joins("LEFT JOIN operations_deliveries d ON d.notification_id=n.id").Where("n.operator_id=? AND n.hidden_at IS NULL", operator)
 		if cursor != "" {
 			q = q.Where("(n.created_at,n.id)<(?,?::uuid)", position.At, position.ID)
 		}

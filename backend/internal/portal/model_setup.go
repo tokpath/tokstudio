@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelpricing"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 	"runtime/debug"
+	"time"
 )
 
 func (a *Application) modelSettingsResource(c *gin.Context, p gin.H, base string) {
@@ -42,11 +42,44 @@ func (a *Application) modelSettingsCommand(c *gin.Context, op organization.Opera
 	})
 	jsonResponse(c, raw, e)
 }
-func (a *Application) actualCostResource(c *gin.Context, p gin.H, base string) {
-	rows, e := a.ModelPricing.Actuals(c.Request.Context(), c.Query("record"))
+func (a *Application) actualCostResource(c *gin.Context, op organization.Operator, actor string, p gin.H, base string) {
+	cursor, e := a.readAuditCursor(c, op.ID, actor, "supplier-costs")
 	if e != nil {
 		handleError(c, e)
 		return
+	}
+	filter := modelpricing.ActualCostFilter{ID: c.Query("record"), Kind: c.Query("view"), Currency: c.Query("currency"), Supplier: c.Query("supplier"), Limit: auditPageSize + 1}
+	basis := c.Query("basis")
+	filter.ServicePeriod = basis == "service"
+	if len(filter.Supplier) > 128 || filter.Currency != "" && !auditCurrency.MatchString(filter.Currency) || basis != "" && !filter.ServicePeriod {
+		handleError(c, organization.ErrInvalidInput)
+		return
+	}
+	filter.To = cursor.AsOf
+	if filter.ServicePeriod || c.Query("from") != "" || c.Query("to") != "" {
+		filter.From, filter.To, e = auditRange(c, cursor.AsOf, true)
+		if e != nil {
+			handleError(c, e)
+			return
+		}
+	}
+	if filter.ID != "" {
+		filter.From, filter.To = time.Time{}, time.Time{}
+		filter.ServicePeriod = false
+	}
+	filter.RegisteredBefore = cursor.AsOf
+	if cursor.Before != nil {
+		filter.Before, filter.BeforeID = cursor.Before.At, cursor.Before.ID
+	}
+	rows, e := a.ModelPricing.ActualsPage(c.Request.Context(), filter)
+	if e != nil {
+		handleError(c, e)
+		return
+	}
+	if len(rows) > auditPageSize {
+		rows = rows[:auditPageSize]
+		last := rows[auditPageSize-1]
+		p["next_cursor"] = a.nextAuditCursor(cursor, last.CreatedAt, last.ID)
 	}
 	items := []any{}
 	credentials, e := a.Catalog.AdminCredentials(c.Request.Context(), a.Installation.OperatorID)
@@ -72,40 +105,43 @@ func (a *Application) actualCostResource(c *gin.Context, p gin.H, base string) {
 
 	for _, row := range rows {
 		item := entity(row.ID, "recorded", int64(row.Version), row)
-		var totals struct {
-			Cost    ledger.Decimal
-			Pending int64
-		}
-		q := a.DB.WithContext(c.Request.Context()).Table("usage_attempts").Where("provider_id=? AND started_at>=? AND started_at<?", row.ProviderID, row.StartsAt, row.EndsAt)
-		if row.SupplierModelID != "" {
-			q = q.Where("supplier_model_id=?", row.SupplierModelID)
-		}
-		if row.SubscriptionKind == "" {
-			e = q.Select("ROUND(COALESCE(sum(reference_cost_amount) FILTER(WHERE reference_cost_currency='USD'),0),18)::text AS cost,count(*) FILTER (WHERE cost_status='pending') AS pending").Scan(&totals).Error
-		}
-		if e != nil {
-			handleError(c, e)
-			return
-		}
 		values := item["values"].(gin.H)
-		values["provider_name"] = names[row.ProviderID]
+		providerName := names[row.ProviderID]
+		if providerName == "" {
+			providerName = row.ProviderID
+		}
+		values["provider_name"] = providerName
 		if row.SubscriptionKind != "" {
 			values["model_name"] = "订阅计费"
 		} else if row.SupplierModelID == "" {
 			values["model_name"] = "供应商整体"
 		} else {
-			values["model_name"] = modelNames[row.SupplierModelID]
+			name := modelNames[row.SupplierModelID]
+			if name == "" {
+				name = row.SupplierModelID
+			}
+			values["model_name"] = name
 		}
-		item["presentation"] = gin.H{"title": humanJoin(names[row.ProviderID], fmt.Sprint(values["model_name"]))}
-		if row.SubscriptionKind == "" {
-			values["reference_currency"] = "USD"
-			values["reference_amount"] = totals.Cost
-			values["pending_count"] = totals.Pending
+		item["presentation"] = gin.H{"title": humanJoin(providerName, fmt.Sprint(values["model_name"]))}
+		if filter.ID != "" && row.SubscriptionKind == "" {
+			observations, err := a.Usage.SupplierStatementEvidence(c.Request.Context(), op.ID, row.ProviderID, row.SupplierModelID, row.StartsAt, row.EndsAt)
+			if err != nil {
+				handleError(c, err)
+				return
+			}
+			if observations.ReferenceAmount != nil {
+				values["reference_currency"], values["reference_amount"] = "USD", *observations.ReferenceAmount
+			}
+			if len(observations.ReportedCosts) > 0 {
+				values["supplier_reported_costs"] = observations.ReportedCosts
+			}
+			values["pending_count"] = observations.MissingEvidence
 		}
 		items = append(items, item)
 	}
 	p["title"] = "真实上游成本"
 	p["description"] = "按账单原币登记供应商实际费用。按量线路可对照 Bifrost 参考成本，订阅账号池按服务期间登记实际账单。"
+	p["views"] = []gin.H{{"value": "all", "label": "全部账单"}, {"value": "api-billed", "label": "按量账单"}, {"value": "subscription-billed", "label": "订阅账单"}}
 	p["items"] = items
 	p["columns"] = []gin.H{col("provider_name", "供应商", "text"), col("model_name", "供应商模型", "text"), col("starts_at", "期间开始", "datetime"), col("ends_at", "期间结束", "datetime"), col("reference_currency", "参考币种", "text"), col("reference_amount", "Bifrost 参考成本", "decimal"), col("currency", "账单币种", "text"), col("amount", "登记实际成本", "decimal"), col("pending_count", "未取得核算金额的调用", "text"), col("statement_reference", "订阅账单编号", "text"), col("account_coverage", "覆盖账号", "text"), col("note", "备注", "text")}
 	supplier := f("provider_id", "供应商", "text")

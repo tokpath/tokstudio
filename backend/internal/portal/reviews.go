@@ -1,6 +1,8 @@
 package portal
 
 import (
+	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -79,83 +81,123 @@ func (a *Application) staffMembershipAction(c *gin.Context, op organization.Oper
 	jsonResponse(c, raw, e)
 }
 
-// UTC calendar subtraction clamps March 31 to the last day of February.
-func auditMonthStart(end time.Time) time.Time {
-	end = end.UTC()
-	last := time.Date(end.Year(), end.Month(), 0, end.Hour(), end.Minute(), end.Second(), end.Nanosecond(), time.UTC)
-	return time.Date(last.Year(), last.Month(), min(last.Day(), end.Day()), end.Hour(), end.Minute(), end.Second(), end.Nanosecond(), time.UTC)
+const auditPageSize = 50
+
+var auditCurrency = regexp.MustCompile(`^[A-Z]{2,12}$`)
+
+type auditCursor struct {
+	AsOf   time.Time
+	Scope  string
+	Before *pagecursor.Position
 }
 
-func (a *Application) platformRequestsResource(c *gin.Context, op organization.Operator, actor string, p gin.H) {
+func (a *Application) readAuditCursor(c *gin.Context, operator, actor, resource string) (auditCursor, error) {
+	filters := url.Values{"operator": {operator}, "actor": {actor}, "resource": {resource}}
+	for _, key := range []string{"from", "to", "q", "record", "status", "view", "supplier", "currency", "basis", "accepted_month"} {
+		filters.Set(key, c.Query(key))
+	}
 	now := time.Now().UTC()
-	asOf := now
+	out := auditCursor{AsOf: now, Scope: filters.Encode()}
 	raw := c.Query("cursor")
-	var position *pagecursor.Position
+	if raw == "" {
+		return out, nil
+	}
 	stamp, token, hasCursor := strings.Cut(raw, "~")
-	filter := op.ID + "|" + actor + "|" + c.Query("from") + "|" + c.Query("to") + "|" + c.Query("q") + "|" + c.Query("record")
-	if raw != "" {
-		var err error
-		asOf, err = time.Parse(time.RFC3339Nano, stamp)
-		if !hasCursor || err != nil || asOf.After(now) {
-			handleError(c, organization.ErrInvalidInput)
-			return
+	at, err := time.Parse(time.RFC3339Nano, stamp)
+	if !hasCursor || err != nil || at.After(now) {
+		return out, organization.ErrInvalidInput
+	}
+	position, err := pagecursor.Decode(token, out.Scope, string(a.Config.AppKey)+stamp)
+	if err != nil || position == nil {
+		return out, organization.ErrInvalidInput
+	}
+	if _, err = uuid.Parse(position.ID); err != nil {
+		return out, organization.ErrInvalidInput
+	}
+	out.AsOf, out.Before = at, position
+	return out, nil
+}
+
+func (a *Application) nextAuditCursor(cursor auditCursor, at time.Time, id string) string {
+	stamp := cursor.AsOf.Format(time.RFC3339Nano)
+	return stamp + "~" + pagecursor.Encode(at, id, cursor.Scope, string(a.Config.AppKey)+stamp)
+}
+
+func auditRange(c *gin.Context, asOf time.Time, historical bool) (time.Time, time.Time, error) {
+	to := asOf
+	if value := c.Query("to"); value != "" {
+		at, err := time.Parse(time.RFC3339Nano, value)
+		if err != nil {
+			return time.Time{}, time.Time{}, organization.ErrInvalidInput
 		}
-		position, err = pagecursor.Decode(token, filter, string(a.Config.AppKey)+stamp)
-		if err != nil || position == nil {
-			handleError(c, organization.ErrInvalidInput)
-			return
-		}
-		if _, err = uuid.Parse(position.ID); err != nil {
-			handleError(c, organization.ErrInvalidInput)
-			return
+		if at.Before(to) {
+			to = at
 		}
 	}
-	// Anchor the upper bound for stable paging. An old bookmark cannot move the
-	// current lower boundary backwards. Exact-ID lookup resolves its own month.
-	from, to := auditMonthStart(now), asOf
+	from := usage.ReviewWindowStart(asOf)
+	if historical {
+		from = usage.ReviewWindowStart(to)
+	}
 	if value := c.Query("from"); value != "" {
-		at, err := time.Parse(time.RFC3339, value)
-		if err != nil {
-			handleError(c, organization.ErrInvalidInput)
-			return
+		at, err := time.Parse(time.RFC3339Nano, value)
+		if err != nil || historical && at.Before(from) {
+			return time.Time{}, time.Time{}, organization.ErrInvalidInput
 		}
 		if at.After(from) {
 			from = at
 		}
 	}
-	if value := c.Query("to"); value != "" {
-		at, err := time.Parse(time.RFC3339, value)
-		if err != nil {
-			handleError(c, organization.ErrInvalidInput)
-			return
-		}
-		if at.Before(to) {
-			to = at
-		}
+	return from, to, nil
+}
+
+func (a *Application) platformRequestsResource(c *gin.Context, op organization.Operator, actor string, p gin.H) {
+	view, status := c.Query("view"), c.Query("status")
+	if view != "" && view != "requests" && view != "supplier-costs" {
+		handleError(c, organization.ErrInvalidInput)
+		return
+	}
+	cursor, err := a.readAuditCursor(c, op.ID, actor, "requests")
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	from, to, err := auditRange(c, cursor.AsOf, view == "supplier-costs" || status == "awaiting_usage")
+	if err != nil {
+		handleError(c, err)
+		return
 	}
 	lookup := strings.TrimSpace(c.Query("record"))
 	if lookup == "" {
 		lookup = strings.TrimSpace(c.Query("q"))
 	}
 	if lookup != "" {
-		from, to = auditMonthStart(asOf), asOf
+		from, to = usage.ReviewWindowStart(cursor.AsOf), cursor.AsOf
+	}
+	p["views"] = []gin.H{{"value": "requests", "label": "调用请求"}, {"value": "supplier-costs", "label": "供应商成本证据"}}
+	p["search_supported"], p["status_supported"] = true, true
+	if view == "supplier-costs" {
+		a.supplierEvidenceResource(c, op, p, cursor, from, to, lookup)
+		return
+	}
+	switch status {
+	case "", "accepted", "executing", "submitted", "awaiting_usage", "completed", "failed", "free", "cancelled":
+	default:
+		handleError(c, organization.ErrInvalidInput)
+		return
 	}
 	var rows []usage.OperationalUsage
 	if from.Before(to) {
-		var err error
-		rows, err = a.Usage.OperationalRequestPage(c.Request.Context(), op.ID, from, to, 51, lookup, position)
+		rows, err = a.Usage.OperationalRequestPage(c.Request.Context(), op.ID, from, to, auditPageSize+1, lookup, status, cursor.Before)
 		if err != nil {
 			handleError(c, err)
 			return
 		}
 	}
-	if len(rows) > 50 {
-		rows = rows[:50]
-		last := rows[49]
-		stamp = asOf.Format(time.RFC3339Nano)
-		p["next_cursor"] = stamp + "~" + pagecursor.Encode(last.AcceptedAt, last.ID, filter, string(a.Config.AppKey)+stamp)
+	if len(rows) > auditPageSize {
+		rows = rows[:auditPageSize]
+		last := rows[auditPageSize-1]
+		p["next_cursor"] = a.nextAuditCursor(cursor, last.AcceptedAt, last.ID)
 	}
-	p["search_supported"] = true
 	items := []any{}
 	canCorrect := a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, "refunds.manage") == nil
 	for _, r := range rows {
@@ -186,8 +228,56 @@ func (a *Application) platformRequestsResource(c *gin.Context, op organization.O
 		col("supplier_reference_costs", "参考成本（原币）", "text"),
 		col("supplier_reported_costs", "供应商报告成本（原币）", "text"),
 		col("subscription_accounts", "订阅计费", "text"),
-		col("unverified_attempts", "成本证据状态", "status"),
+		col("unverified_attempts", "缺少金额证据的尝试", "text"),
+		col("usage_deadline", "到期时间", "datetime"),
 		col("accepted_at", "受理时间", "datetime"),
+	}
+	a.resourceResponse(c, p)
+}
+
+func (a *Application) supplierEvidenceResource(c *gin.Context, op organization.Operator, p gin.H, cursor auditCursor, from, to time.Time, lookup string) {
+	filter := usage.SupplierEvidenceFilter{Lookup: lookup, Status: c.Query("status"), Supplier: c.Query("supplier"), Currency: c.Query("currency")}
+	basis := c.Query("basis")
+	filter.Recorded = basis == "recorded"
+	if len(filter.Supplier) > 128 || filter.Currency != "" && !auditCurrency.MatchString(filter.Currency) ||
+		basis != "" && !filter.Recorded || filter.Recorded && filter.Status != "has_reference" && filter.Status != "reported" {
+		handleError(c, organization.ErrInvalidInput)
+		return
+	}
+	if filter.Recorded {
+		month, err := time.Parse("2006-01", c.Query("accepted_month"))
+		if err != nil || month.After(cursor.AsOf) {
+			handleError(c, organization.ErrInvalidInput)
+			return
+		}
+		filter.AcceptedMonth = month
+	}
+	items := []any{}
+	if from.Before(to) {
+		rows, err := a.Usage.SupplierEvidencePage(c.Request.Context(), op.ID, from, to, auditPageSize+1, filter, cursor.Before)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		if len(rows) > auditPageSize {
+			rows = rows[:auditPageSize]
+			last := rows[auditPageSize-1]
+			p["next_cursor"] = a.nextAuditCursor(cursor, last.OrderAt, last.ID)
+		}
+		for _, row := range rows {
+			item := entity(row.ID, row.Status, 0, row)
+			item["presentation"] = gin.H{"title": row.ProviderName, "subtitle": row.SupplierModel}
+			items = append(items, item)
+		}
+	}
+	p["title"] = "请求与成本证据"
+	p["description"] = "每行是一笔上游尝试。查询范围最多一个 UTC 日历月，可用完整请求或尝试编号查询历史记录。"
+	p["items"] = items
+	p["columns"] = []gin.H{
+		col("id", "尝试编号", "text"), col("original_request_id", "原请求编号", "text"),
+		col("request_status", "请求状态", "status"), col("reference_amount", "参考成本（原币）", "text"),
+		col("reported_amount", "供应商报告成本（原币）", "text"), col("accepted_at", "受理时间", "datetime"),
+		col("reference_recorded_at", "参考金额记录时间", "datetime"), col("reported_recorded_at", "报告金额记录时间", "datetime"),
 	}
 	a.resourceResponse(c, p)
 }

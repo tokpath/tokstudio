@@ -5,16 +5,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
+	"github.com/tokpath/tokstudio/backend/internal/usage"
 	"gorm.io/gorm"
 )
 
@@ -194,9 +195,10 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		return true
 	case "overview":
 		var metrics map[string]ledger.Decimal
+		at := time.Now().UTC().Truncate(time.Microsecond)
 		e := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			var e error
-			metrics, e = a.Operations.Source.Metrics(ctx, tx, op.ID, time.Now())
+			metrics, e = a.Operations.Source.Metrics(ctx, tx, op.ID, at)
 			return e
 		})
 		if e != nil {
@@ -204,7 +206,11 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 			return true
 		}
 		for name, v := range metrics {
-			items = append(items, entity(name, "calculated", 1, gin.H{"metric": name, "value": v}))
+			values := gin.H{"metric": name, "value": v}
+			if name == "pending_usage" || name == "unverified_costs" {
+				values["review_from"], values["review_to"] = usage.ReviewWindowStart(at), at
+			}
+			items = append(items, entity(name, "calculated", 1, values))
 		}
 		p["title"] = "经营事实报表"
 		p["columns"] = []gin.H{col("metric", "事实指标", "text"), col("value", "精确值", "decimal")}

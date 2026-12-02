@@ -1,4 +1,7 @@
-export type ResourceFilter = { q: string; status: string; view: string; section?: string; include_auxiliary?: string; from?: string; to?: string };
+import { isAuditList } from "./request-audit";
+
+const auditRangeKeys = ["from", "to", "supplier", "currency", "basis", "accepted_month"] as const;
+export type ResourceFilter = { q: string; status: string; view: string; section?: string; include_auxiliary?: string } & Partial<Record<typeof auditRangeKeys[number], string>>;
 export type ResourceListState = ResourceFilter & { cursor: string; history: string[] };
 
 export function withControlledView(state: ResourceListState, controlledView?: string): ResourceListState {
@@ -50,19 +53,20 @@ export function readResourceListState(): ResourceListState {
   const history = storedPage && storedPage.href === window.location.href && storedPage.cursor === cursor && Array.isArray(storedPage.previous)
     ? storedPage.previous as string[]
     : params.getAll("previous");
-  return { ...(params.get("from") ? {from:params.get("from")!} : {}), ...(params.get("to") ? {to:params.get("to")!} : {}), ...(params.get("include_auxiliary") === "true" ? {include_auxiliary:"true"} : {}), ...(params.has("section") ? {section:params.get("section") || "orders"} : {}), q: params.get("q") || "", status: params.get("status") || "", view: params.get("view") || "", cursor, history };
+  const audit = Object.fromEntries(auditRangeKeys.flatMap(key => params.get(key) ? [[key, params.get(key)]] : []));
+  return { ...audit, ...(params.get("include_auxiliary") === "true" ? {include_auxiliary:"true"} : {}), ...(params.has("section") ? {section:params.get("section") || "orders"} : {}), q: params.get("q") || "", status: params.get("status") || "", view: params.get("view") || "", cursor, history };
 }
 
 export function updateResourceListURL(state: ResourceListState, resourceName: string) {
   if (typeof window === "undefined" || !/^\/(manage|workspace)\//.test(window.location.pathname)) return;
   const url = new URL(window.location.href);
-  for (const key of ["q", "status", "view", "section", "cursor", "include_auxiliary", "from", "to"] as const) {
-    if ((key === "from" || key === "to") && resourceName !== "requests") continue;
+  const keys = ["q", "status", "view", "section", "cursor", "include_auxiliary", ...(isAuditList(resourceName) ? auditRangeKeys : [])] as const;
+  for (const key of keys) {
     if (key === "section" && parentSectionResources.has(resourceName)) continue;
     if (state[key]) url.searchParams.set(key, state[key]); else url.searchParams.delete(key);
   }
   url.searchParams.delete("previous");
-  if (resourceName === "requests" && window.location.pathname.startsWith("/manage/")) {
+  if (isAuditList(resourceName) && window.location.pathname.startsWith("/manage/")) {
     // A busy operator can page through thousands of requests. Only the current
     // cursor belongs in the shareable URL; retain the back stack in this tab.
     const saved = window.history.state?.tokenhubAuditPage;

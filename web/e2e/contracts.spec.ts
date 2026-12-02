@@ -82,6 +82,13 @@ test("registration uses the final explicit invitation and blocks invalid fallbac
   await expect(page.getByRole("alert").filter({ hasText: "密码须为 10–30 位" })).toBeVisible();
   expect(submitted).toBeUndefined();
   await password.fill("Abcdefghi1");
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "显示密码" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue("Abcdefghi1");
+  await page.getByRole("button", { name: "隐藏密码" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  expect(submitted).toBeUndefined();
   await register.click();
   await expect(page.getByText("已发送验证码，请在5分钟内使用")).toBeVisible();
   expect(submitted).toMatchObject({ invite_code: "NEW002", password: "Abcdefghi1" });

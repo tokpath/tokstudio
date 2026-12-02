@@ -246,10 +246,16 @@ func TestPostgresPreparedPricesRevalueExistingStockAndKeepKnownCommitments(t *te
 	if err := f.a.DB.Where("price_id=? AND operator_id=?", "catalog:"+change.ID, s.oem).First(&check).Error; err != nil || check.Status != "gap" {
 		t.Fatal("gap not recorded", check, err)
 	}
+	for range 2 {
+		if _, err := f.a.Operations.RunRisks(ctx, s.oem); err != nil {
+			t.Fatal(err)
+		}
+	}
 	var notices int64
-	f.a.DB.Table("operations_notifications").Where("operator_id=? AND title=?", s.oem, "调价后的责任覆盖需要处理").Count(&notices)
-	if notices == 0 {
-		t.Fatal("responsible operator was not alerted")
+	if err := f.a.DB.Raw(`SELECT count(DISTINCT n.business_key) FROM operations_notifications n
+ JOIN operations_risk_rules r ON n.reference='risk:' || r.id::text AND r.operator_id=n.operator_id
+ WHERE n.operator_id=? AND r.metric='sales_space_atg' AND n.severity='critical'`, s.oem).Scan(&notices).Error; err != nil || notices != 1 {
+		t.Fatal("the existing sales-space incident should alert exactly once", notices, err)
 	}
 	status, out = s.buy(t, 1)
 	if status != 409 {

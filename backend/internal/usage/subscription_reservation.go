@@ -63,7 +63,7 @@ func (s *Service) reserveSubscriptionRoute(ctx context.Context, t *gorm.DB, out 
 	if err != nil {
 		return err
 	}
-	if out.Status != "executing" || out.CancelRequested || !out.UsageDeadline.After(now) {
+	if out.Status != "executing" || !out.UsageDeadline.After(now) {
 		return catalog.ErrRouteUnavailable
 	}
 	if estimate.Cmp(out.EstimateATG) > 0 {

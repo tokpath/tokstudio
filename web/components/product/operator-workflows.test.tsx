@@ -290,10 +290,15 @@ it("edits a directly managed channel coverage policy with that row's actual vers
   await waitFor(() => expect(submitted).toEqual({ allowance: "12.000000000000000001", warning: "2.5", expected_version: 7 }));
 });
 
-it("retains unresolved financial facts and validates the selected calendar date range", async () => {
-  staff(["reports.view"]);
+it("preserves cost evidence and validates the selected calendar date range", async () => {
+  staff(["reports.view", "requests.read", "supplier-costs.read"], "platform");
   const report = {
-    operator_id: "operator-one", from: "2026-10-01T00:00:00Z", to: "2026-10-18T00:00:00Z", captured_at: "2026-10-18T00:00:00Z", status: "pending_verification", settlement_currency: "CNY", original_currency_totals: [{currency:"EUR",income:"12",expense:"3",receipt_fees:"0.5",net_receipts:"11.5",pending_receipt_fees:1,supplier_reported_cost:"2",supplier_reference_cost:"0",supplier_actual_cost:"5"}],
+    operator_id: "operator-one", from: "2026-10-01T00:00:00Z", to: "2026-10-18T00:00:00Z", captured_at: "2026-10-18T00:00:00Z", status: "pending_verification", settlement_currency: "CNY", original_currency_totals: [{currency:"EUR",income:"12",expense:"3",receipt_fees:"0.5",net_receipts:"11.5",pending_receipt_fees:1,supplier_reported_cost:"0",supplier_reference_cost:"0",supplier_actual_cost:"5",supplier_reference_count:1,supplier_reported_count:0,supplier_actual_count:1}],
+    supplier_cost_months: [
+      { month: "2026-10-01T00:00:00Z", accepted_month: "2026-09-01T00:00:00Z", totals: [{currency:"EUR",supplier_reported_cost:"0",supplier_reference_cost:"0",supplier_actual_cost:"0",supplier_reference_count:1,supplier_reported_count:0,supplier_actual_count:0}] },
+      { month: "2026-10-01T00:00:00Z", totals: [{currency:"EUR",supplier_reported_cost:"0",supplier_reference_cost:"0",supplier_actual_cost:"5",supplier_reference_count:0,supplier_reported_count:0,supplier_actual_count:1}] },
+    ],
+    supplier_evidence_periods: [{ month: "2026-10-01T00:00:00Z", supplier: "supplier-one", supplier_name: "测试供应商", missing_evidence: 2, reference_only: 1, reported: 0, awaiting_evidence: 0, missing_days: 2 }],
     sales:{completed_sales:2,sales_money:"20",wallet_top_ups:1,wallet_top_up_money:"5",pending_deliveries:0},procurement:{purchase_orders:1,purchases_money:"4",wholesale_orders:1,wholesale_sales_money:"30"},usage:{completed_requests:4,charged_atg:"8",net_charged_atg:"7",correction_atg:"1",shortfall_atg:"0"},
     revenue: { paid_invocation_money: "1", expired_unused_paid_money: "2", wholesale_consumed_money: "3", withdrawal_fees_retained_money: "4", total_money: "10" },
     costs: { fulfillment_money: "5", retail_gift_subset_money: "1", commission_money: "2", payment_fees_money: "3", exception_loss_money: "3.000000000000000001", total_money: "13.000000000000000001", pending_fees: 1, pending_supplier_costs: 2 },
@@ -309,7 +314,16 @@ it("retains unresolved financial facts and validates the selected calendar date 
   expect(screen.getByLabelText("12 EUR")).toBeTruthy();
   expect(screen.getByLabelText("5 EUR")).toBeTruthy();
   expect(screen.getByLabelText("13.000000000000000001 CNY")).toBeTruthy();
-  expect(screen.getByText("未核实供应成本 · 2", { exact: false })).toBeTruthy();
+  expect(screen.getByText("无金额证据")).toBeTruthy();
+  expect(screen.getByText("结算币种业务成本")).toBeTruthy();
+  const recordedZero = new URL(screen.getByLabelText("0 EUR").closest("a")!.href);
+  expect(recordedZero.searchParams.get("accepted_month")).toBe("2026-09");
+  expect(recordedZero.searchParams.get("basis")).toBe("recorded");
+  const group = new URL((screen.getByRole("link", { name: "缺少金额证据 2 次尝试" }) as HTMLAnchorElement).href);
+  expect(group.searchParams.get("supplier")).toBe("supplier-one");
+  expect(group.searchParams.get("status")).toBe("missing_evidence");
+  expect(group.searchParams.get("from")).toBe("2026-10-01T00:00:00.000Z");
+  expect(screen.getByRole("link", { name: "集中核对账单" }).getAttribute("href")).toContain("basis=service");
   expect(screen.queryByRole("link", { name: "处理退款未决" })).toBeNull();
   fireEvent.change(screen.getByLabelText("开始日期"), {target:{value:"2026-01-01"}});
   fireEvent.change(screen.getByLabelText("结束日期"), {target:{value:"2026-01-31"}});

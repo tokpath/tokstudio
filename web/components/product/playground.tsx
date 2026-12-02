@@ -384,7 +384,7 @@ function ExperienceAside({ model, modelID }: { model?: Model; modelID: string })
       <span>{t("结果暂存与请求安全")}</span>
       <FieldHelp title={t("结果暂存与请求安全")}>
         <p>{t("网页仅保留当前体验所需的上下文，离开后不建立长期历史。异步结果保留期限由任务记录返回，请及时获取。")}</p>
-        <p>{t("结果不明时继续核实原任务；取消或中断按已发生且可确认的用量结算，可在请求明细申请取消。")}</p>
+        <p>{t("离开页面后，已受理请求仍会继续处理，并按可核实的实际用量结算。")}</p>
       </FieldHelp>
     </div>
     <Link href="/workspace/requests" className="inline-block text-sm text-brand-emphasis underline">{t("查看之前的请求元数据与暂存结果")}</Link>

@@ -35,19 +35,20 @@ type OperationalUsage struct {
 	UnverifiedAttempts     *int64               `json:"unverified_attempts,omitempty"`
 	SubscriptionAccounts   string               `json:"subscription_accounts,omitempty"`
 	AcceptedAt             time.Time            `json:"accepted_at"`
+	UsageDeadline          *time.Time           `json:"usage_deadline,omitempty"`
 }
 
 func (s *Service) OperationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int) ([]OperationalUsage, error) {
-	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, false, "", nil)
+	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, false, "", "", nil)
 }
 
 // OperationalRequestPage is the staff audit view. Exports keep their original
 // chronological order and independently authorized reporting period.
-func (s *Service) OperationalRequestPage(ctx context.Context, operator string, from, to time.Time, limit int, id string, before *pagecursor.Position) ([]OperationalUsage, error) {
-	return s.operationalRequests(ctx, nil, operator, "", from, to, limit, true, id, before)
+func (s *Service) OperationalRequestPage(ctx context.Context, operator string, from, to time.Time, limit int, id, status string, before *pagecursor.Position) ([]OperationalUsage, error) {
+	return s.operationalRequests(ctx, nil, operator, "", from, to, limit, true, id, status, before)
 }
 
-func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int, newest bool, id string, before *pagecursor.Position) ([]OperationalUsage, error) {
+func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int, newest bool, id, status string, before *pagecursor.Position) ([]OperationalUsage, error) {
 	if _, e := uuid.Parse(operator); e != nil {
 		return nil, e
 	}
@@ -74,13 +75,16 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 			from, to = accepted, accepted.Add(time.Microsecond)
 		}
 		fields := `r.id,r.customer_id,r.model_id,r.operation,r.source,r.status,r.reason,r.actual_atg::text,r.charged_atg::text,r.corrected_atg::text,r.corrected_charged_atg::text,(r.actual_atg-r.corrected_atg)::text AS net_actual_atg,(r.charged_atg-r.corrected_charged_atg)::text AS net_charged_atg,r.merchant_shortfall::text,r.accepted_at`
+		if newest {
+			fields += `,CASE WHEN r.status IN ('accepted','executing','submitted','awaiting_usage') THEN r.usage_deadline END AS usage_deadline`
+		}
 		q := t.Table("usage_requests r").Where("r.operator_id=? AND r.accepted_at>=? AND r.accepted_at<?", operator, from, to)
 		if operator == s.Catalog.PlatformOperatorID {
 			fields += `,r.estimate_atg::text,0::text AS fulfillment_cost_money,COALESCE(a.pending,0) AS unverified_attempts,
 			 COALESCE((SELECT string_agg(DISTINCT p.name||' · '||a.name, '、')
 			 FROM usage_attempts u JOIN tokenhub_subscription_accounts a ON a.id=u.definition->>'subscription_account_id'
 			 JOIN tokenhub_provider_credentials p ON p.id=a.pool_id WHERE u.request_id=r.id AND u.request_accepted_at=r.accepted_at AND u.cost_status='subscription'),'') AS subscription_accounts`
-			q = q.Joins(`LEFT JOIN LATERAL (SELECT count(*) FILTER(WHERE cost_status='pending')pending FROM usage_attempts WHERE request_id=r.id AND request_accepted_at=r.accepted_at)a ON true`)
+			q = q.Joins(`LEFT JOIN LATERAL (SELECT count(*) FILTER(WHERE (` + supplierEvidenceState + `)='missing_evidence')pending FROM usage_attempts a WHERE a.request_id=r.id AND a.request_accepted_at=r.accepted_at)a ON true`)
 		} else {
 			// A downstream merchant can export its own historical procurement
 			// cost, never the platform's provider cost or another supply edge.
@@ -93,6 +97,9 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 		}
 		if id != "" {
 			q = q.Where("r.id=?", id)
+		}
+		if status != "" {
+			q = q.Where("r.status=?", status)
 		}
 		if before != nil {
 			q = q.Where("(r.accepted_at,r.id) < (?,?)", before.At, before.ID)
@@ -133,21 +140,15 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 	})
 	return out, e
 }
-func (s *Service) OperationalPending(ctx context.Context, tx *gorm.DB, operator string) (int64, int64, error) {
+func (s *Service) PendingUsageCount(ctx context.Context, tx *gorm.DB, operator string, from, to time.Time) (int64, error) {
 	if _, e := uuid.Parse(operator); e != nil {
-		return 0, 0, e
+		return 0, e
 	}
-	var v struct{ Pending, Unverified int64 }
+	var count int64
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
-		if err := t.Model(&Request{}).Where("operator_id=? AND status IN ('accepted','executing','submitted','awaiting_usage')", operator).Count(&v.Pending).Error; err != nil {
-			return err
-		}
-		if operator != s.Catalog.PlatformOperatorID {
-			return nil
-		}
-		return t.Model(&AttemptRecord{}).Where("cost_status='pending'").Count(&v.Unverified).Error
+		return t.Model(&Request{}).Where("operator_id=? AND accepted_at>=? AND accepted_at<? AND status='awaiting_usage'", operator, from, to).Count(&count).Error
 	})
-	return v.Pending, v.Unverified, e
+	return count, e
 }
 
 // PurgeExpiredResults deletes only temporary encrypted output, never metering or

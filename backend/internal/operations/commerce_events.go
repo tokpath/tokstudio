@@ -28,14 +28,10 @@ type CommerceNotifications struct {
 }
 
 var commerceMessages = map[string][2]string{
-	"order.created":                 {"订单已创建", "请查看订单详情核对当前付款和交付状态。"},
 	"order.closed":                  {"订单已关闭", "订单已关闭；已核实但未匹配的款项会单独处理。"},
-	"order.receipt_allocated":       {"收款已关联订单", "已核实收款已关联订单，请查看订单详情确认剩余应付与交付状态。"},
 	"order.delivered":               {"订单权益已交付", "订单权益已交付，请查看资产明细与有效期。"},
 	"manual_gift.delivered":         {"独立赠送已发放", "独立赠送已发放，请在资产来源核对金额与有效期；不计作充值或有偿消费。"},
-	"renewal.authorized":            {"自动续费已授权", "自动续费授权已记录，可在续费设置中关闭。"},
 	"renewal.cancelled":             {"自动续费已关闭", "已关闭后续自动续费；当前权益继续按原期限有效。"},
-	"renewal.reconfirmed":           {"续费条件已确认", "新的续费条件已确认，请在续费详情核对。"},
 	"renewal.confirmation_required": {"续费条件需要重新确认", "续费条件发生变更，确认前不会按变更后的条件自动扣款。"},
 	renewalInsufficientFunds:        {"续费资金不足", "自动续费因可用资金不足暂停，请查看续费详情。"},
 }
@@ -52,6 +48,18 @@ func (c CommerceNotifications) EnqueueCommerceEvent(ctx context.Context, tx *gor
 	message, ok := commerceMessages[e.Kind]
 	if !ok {
 		return nil
+	}
+	if e.Kind == "renewal.cancelled" {
+		var cancellation struct {
+			Evidence string `json:"evidence"`
+		}
+		if err := json.Unmarshal(e.Payload, &cancellation); err != nil {
+			return ErrInvalid
+		}
+		if strings.TrimSpace(cancellation.Evidence) == "" {
+			// The customer already sees their own cancellation in the subscription.
+			return nil
+		}
 	}
 	customer, operator, reference, err := c.Audience.EventAudience(ctx, tx, e)
 	if err != nil {

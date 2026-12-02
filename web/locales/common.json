@@ -495,14 +495,6 @@
     "ms": "Diterima",
     "th": "รับแล้ว"
   },
-  "取消待确认": {
-    "en": "Cancellation awaiting confirmation",
-    "ja": "取消確認待ち",
-    "ru": "Отмена ожидает подтверждения",
-    "hi": "रद्दीकरण की पुष्टि लंबित",
-    "ms": "Pembatalan menunggu pengesahan",
-    "th": "รอยืนยันการยกเลิก"
-  },
   "已提交核实": {
     "en": "Verification requested",
     "ja": "確認依頼済み",

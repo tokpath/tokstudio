@@ -132,7 +132,6 @@ type Request struct {
 	WindowStart         time.Time              `json:"window_start"`
 	WindowEnd           *time.Time             `json:"window_end,omitempty"`
 	BudgetLimit         *ledger.Decimal        `json:"budget_limit,omitempty"`
-	CancelRequested     bool                   `json:"cancel_requested"`
 	EstimateATG         ledger.Decimal         `json:"estimate_atg"`
 	CorrectedATG        ledger.Decimal         `json:"corrected_atg"`
 	CorrectedChargedATG ledger.Decimal         `json:"corrected_charged_atg"`

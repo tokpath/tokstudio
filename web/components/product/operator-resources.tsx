@@ -41,12 +41,13 @@ import { FinanceEvidenceLinks } from "./finance-evidence";
 import { ProcurementCards } from "./procurement-cards";
 import { ModelPricingCard, PackageCard, priceDraft } from "./pricing-cards";
 import { Card } from "@/components/ui/card";
-import { arrivingListState, isForeignResourceList, resourceListLocation, resourceListPage, updateResourceListURL, subjectURL, type ResourceFilter } from "./operator-list-state";
+import { arrivingListState, isForeignResourceList, resourceListLocation, resourceListPage, updateResourceListURL, subjectReturnURL, subjectURL, type ResourceFilter } from "./operator-list-state";
 import { FieldHelp } from "./field-help";
 import { businessFieldHelp } from "./business-field-help";
 import { readableResourceValue, resourceColumnVisible } from "@/lib/resource-presentation";
 import { OperatorNotificationGroups } from "./operator-notifications";
 import { resourcePageQuery, resourceViewerKey } from "./resource-page-query";
+import { isAuditList, requestStatuses, supplierEvidenceLabels } from "./request-audit";
 
 function BalanceMinimumSetting({ operation }: { operation: Operation }) {
   const { t } = useI18n();
@@ -134,12 +135,14 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
   const [appliedLocation, setAppliedLocation] = useState("");
   const searchDescription = useId();
   const resourceName = resource.split("/")[0];
+  const auditList = isAuditList(resourceName);
+  const supplierEvidence = resourceName === "requests" && filters.view === "supplier-costs";
   useLayoutEffect(() => {
     if (typeof window === "undefined") return;
     if (isForeignResourceList(window.location.pathname, owner)) return;
     const address = resourceListLocation(controlledView);
     if (address !== loadedLocation || carried.current) {
-      const next = arrivingListState(resource, controlledView, carried.current);
+      const next = arrivingListState(resource, controlledView, carried.current && !auditList);
       carried.current = false;
       setLoadedLocation(address);
       setFilters(next);
@@ -148,7 +151,19 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
       return;
     }
     if (appliedLocation !== address) setAppliedLocation(address);
-  }, [appliedLocation, controlledView, filters, loadedLocation, owner, resource, routerPath]);
+  }, [appliedLocation, auditList, controlledView, filters, loadedLocation, owner, resource, routerPath]);
+  useEffect(() => {
+    if (!auditList) return;
+    const restore = () => {
+      if (window.location.pathname !== owner) return;
+      const next = arrivingListState(resource, controlledView, false);
+      setFilters(next);
+      setQuery(next.q);
+      setAuditDates({ from: next.from || "", to: next.to || "" });
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [auditList, controlledView, owner, resource]);
   useLayoutEffect(() => {
     // Write only after the address and filters belong to this page. Doing it
     // in the same pass as a path correction would copy the previous search.
@@ -188,20 +203,42 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
     void cache.invalidateQueries({ queryKey: resourcePageQuery(operatorID, resource, updated, viewer, record).queryKey, exact: true });
     setFilters(updated);
   };
-  const statuses = [...new Set([...(resourceName==="procurement" ? (filters.section==="quotes" ? ["quote","disabled","expired","archived"] : filters.section==="automatic" ? ["authorization","prepared","awaiting_manual_payment","outcome_unknown","verified_payment_delivery_pending","completed","failed_unpaid","cancelled_unpaid"] : ["awaiting_payment","paid","completed","closed","exception"]) : resourceFilterStatuses[resourceName] || []), ...page.items.flatMap(item => item.status ? [item.status] : []), filters.status].filter(Boolean))];
+  const statuses = resourceName === "requests" ? supplierEvidence ? Object.keys(supplierEvidenceLabels) : requestStatuses : [...new Set([...(resourceName==="procurement" ? (filters.section==="quotes" ? ["quote","disabled","expired","archived"] : filters.section==="automatic" ? ["authorization","prepared","awaiting_manual_payment","outcome_unknown","verified_payment_delivery_pending","completed","failed_unpaid","cancelled_unpaid"] : ["awaiting_payment","paid","completed","closed","exception"]) : resourceFilterStatuses[resourceName] || []), ...page.items.flatMap(item => item.status ? [item.status] : []), filters.status].filter(Boolean))];
+  const clearAuditFilters = { from: undefined, to: undefined, supplier: undefined, currency: undefined, basis: undefined, accepted_month: undefined };
+  const switchView = (view: string) => {
+    if (auditList) {
+      setQuery("");
+      setAuditDates({ from: "", to: "" });
+      apply({ ...clearAuditFilters, view, status: "", q: "" });
+      return;
+    }
+    apply({ view, ...(resourceName === "procurement" ? { section: "orders", status: "" } : {}) });
+  };
+  const changeStatus = (status: string) => {
+    const keepBasis = status === "reported" || status === "has_reference";
+    apply({ status, ...(supplierEvidence && !keepBasis ? { currency: undefined, basis: undefined, accepted_month: undefined } : {}) });
+  };
+  const hasAuditFilters = auditList && (filters.from || filters.to || filters.supplier || filters.currency || filters.basis);
+  const searchPlaceholder = supplierEvidence ? "请求或尝试编号" : resourceName === "requests" ? "请求编号" : resourceName === "notifications" ? "搜索通知标题、正文或关联事项" : resourceName === "customers" ? "搜索客户名称或邮箱" : resourceName === "procurement-invoices" ? "搜索供货方、发票编号或采购订单编号" : resourceName === "invoices" ? customer ? "搜索发票编号或购买订单编号" : "搜索申请人、邮箱、发票编号或购买订单编号" : resourceName === "gifts" ? "搜索赠送编号、客户邮箱、客户名称或赠送说明" : resourceName === "ledger" ? "搜索主体名称、邮箱、账户用途或单位" : "搜索业务编号、名称或关联记录";
   return <>
-    {record && <div className="mb-5"><Notice><div className="flex flex-wrap items-center justify-between gap-3"><span>{t("正在办理关联事项")}</span><Link className="text-brand-emphasis underline" href={operatorID ? operatorResourcePath(operatorID, resource) : `/workspace/${resource}`}>{t("返回全部记录")}</Link></div></Notice></div>}
-    {controlledView === undefined && page.views && <div aria-label={t("业务视图")} className="mb-5 flex flex-wrap gap-2">{page.views.map(item => <Button key={item.value} variant={(filters.view || page.views?.[0]?.value) === item.value ? "default" : "outline"} onClick={() => apply({ view: item.value, ...(resourceName==="procurement" ? {section:"orders",status:""} : {}) })}>{t(item.label)}</Button>)}</div>}
-    <ResourceCollection page={page} operatorID={operatorID} resource={resource} supplierPool={supplierPool} customer={customer} embedded={embedded} layout={layout} onInspect={onInspect} inspectionLinks={inspectionLinks} createTopup={createTopup} onCreateTopupOpen={onCreateTopupOpen} businessView={filters.view || page.views?.[0]?.value} procurementSection={record ? (page.items[0]?.values.record_kind==="quote" ? "quotes" : ["authorization","replenishment_attempt"].includes(String(page.items[0]?.values.record_kind)) ? "automatic" : "orders") : filters.section || "orders"} onProcurementSection={section=>apply({section,status:""})} record={record} toolbar={serverSearch || statusFilter ? <div className="min-w-0 flex-1 basis-[32rem]"><form onSubmit={event => { event.preventDefault(); apply({ q: query.trim(), ...(resourceName === "requests" ? auditDates : {}) }); }}>
-      <div className="flex flex-wrap items-center gap-2">{serverSearch && <div className="relative min-w-48 flex-1"><Search size={15} aria-hidden className="absolute left-3 top-3.5 text-ink-mute" /><Input aria-label={t("搜索记录")} aria-describedby={searchDescription} placeholder={resourceName === "requests" ? t("请求编号") : resourceName === "notifications" ? t("搜索通知标题、正文或关联事项") : resourceName === "customers" ? t("搜索客户名称或邮箱") : resourceName === "procurement-invoices" ? t("搜索供货方、发票编号或采购订单编号") : resourceName === "invoices" ? t(customer ? "搜索发票编号或购买订单编号" : "搜索申请人、邮箱、发票编号或购买订单编号") : resourceName === "gifts" ? t("搜索赠送编号、客户邮箱、客户名称或赠送说明") : resourceName === "ledger" ? t("搜索主体名称、邮箱、账户用途或单位") : t("搜索业务编号、名称或关联记录")} value={query} onChange={event => setQuery(event.target.value)} className="pl-9" /></div>}
-      {resourceName === "requests" && !query.trim() && (["from", "to"] as const).map(key => <label key={key} className="text-xs text-ink-secondary">{t(key === "from" ? "开始时间" : "结束时间（不含）")} (UTC)
+    {record && <div className="mb-5"><Notice><div className="flex flex-wrap items-center justify-between gap-3"><span>{t("正在办理关联事项")}</span><Link className="text-brand-emphasis underline" href={operatorID ? auditList ? subjectReturnURL(operatorID, resource) : operatorResourcePath(operatorID, resource) : `/workspace/${resource}`}>{t("返回全部记录")}</Link></div></Notice></div>}
+    {controlledView === undefined && page.views && <div aria-label={t("业务视图")} className="mb-5 flex flex-wrap gap-2">{page.views.map(item => <Button key={item.value} variant={(filters.view || page.views?.[0]?.value) === item.value ? "default" : "outline"} onClick={() => switchView(item.value)}>{t(item.label)}</Button>)}</div>}
+    <ResourceCollection page={page} operatorID={operatorID} resource={resource} supplierPool={supplierPool} customer={customer} embedded={embedded} layout={layout} onInspect={onInspect} inspectionLinks={inspectionLinks} createTopup={createTopup} onCreateTopupOpen={onCreateTopupOpen} businessView={filters.view || page.views?.[0]?.value} procurementSection={record ? (page.items[0]?.values.record_kind==="quote" ? "quotes" : ["authorization","replenishment_attempt"].includes(String(page.items[0]?.values.record_kind)) ? "automatic" : "orders") : filters.section || "orders"} onProcurementSection={section=>apply({section,status:""})} record={record} toolbar={serverSearch || statusFilter || auditList ? <div className="min-w-0 flex-1 basis-[32rem]"><form onSubmit={event => { event.preventDefault(); apply({ q: query.trim(), ...(auditList ? auditDates : {}) }); }}>
+      <div className="flex flex-wrap items-center gap-2">{serverSearch && <div className="relative min-w-48 flex-1"><Search size={15} aria-hidden className="absolute left-3 top-3.5 text-ink-mute" /><Input aria-label={t("搜索记录")} aria-describedby={searchDescription} placeholder={t(searchPlaceholder)} value={query} onChange={event => setQuery(event.target.value)} className="pl-9" /></div>}
+      {auditList && !record && !query.trim() && (["from", "to"] as const).map(key => <label key={key} className="text-xs text-ink-secondary">{t(key === "from" ? "开始时间" : "结束时间（不含）")} (UTC)
         <Input type="datetime-local" value={auditDates[key].slice(0, 16)} min={key === "to" ? auditDates.from.slice(0, 16) : undefined} max={key === "from" && auditDates.to ? auditDates.to.slice(0, 16) : new Date().toISOString().slice(0, 16)} onChange={event => {
           const value = event.currentTarget.value;
           setAuditDates(current => ({ ...current, [key]: value ? value + ":00Z" : "" }));
         }} /></label>)}
       {resourceName === "ledger" && filters.view !== "journals" && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={filters.include_auxiliary === "true"} onChange={event => apply({ include_auxiliary: event.target.checked ? "true" : "" })} />{t("包含记账辅助账户")}</label>}
-      {statusFilter && <label className="flex items-center gap-2 text-xs text-ink-secondary"><span>{t("状态")}</span><select className="min-h-11 rounded-control border border-hairline bg-canvas-raised px-3 text-sm" aria-label={t("筛选状态")} value={filters.status} onChange={event => apply({ status: event.target.value })}><option value="">{t("全部状态")}</option>{statuses.map(status => <option key={status} value={status}>{t(resourceFilterStatusLabel(resourceName, status))}</option>)}</select></label>}
-      {serverSearch && <Button variant="outline" type="submit" disabled={data.isPending} aria-busy={data.isFetching}>{t("查询")}</Button>}{(serverSearch && filters.q || statusFilter && filters.status || resourceName === "requests" && (filters.from || filters.to)) && <Button variant="ghost" type="button" onClick={() => { setQuery(""); setAuditDates({from:"", to:""}); apply({ q: "", status: "", from: undefined, to: undefined }); }}>{t("清除")}</Button>}</div>
+      {statusFilter && <label className="flex items-center gap-2 text-xs text-ink-secondary"><span>{t(supplierEvidence ? "成本证据状态" : "状态")}</span><select className="min-h-11 rounded-control border border-hairline bg-canvas-raised px-3 text-sm" aria-label={t("筛选状态")} value={filters.status} onChange={event => changeStatus(event.target.value)}><option value="">{t("全部状态")}</option>{statuses.map(status => <option key={status} value={status}>{t(supplierEvidence ? supplierEvidenceLabels[status] : resourceFilterStatusLabel(resourceName, status))}</option>)}</select></label>}
+      {(serverSearch || auditList) && !record && <Button variant="outline" type="submit" disabled={data.isPending} aria-busy={data.isFetching}>{t("查询")}</Button>}{(serverSearch && filters.q || statusFilter && filters.status || hasAuditFilters) && <Button variant="ghost" type="button" onClick={() => { setQuery(""); setAuditDates({from:"", to:""}); apply({ ...clearAuditFilters, q: "", status: "" }); }}>{t("清除")}</Button>}</div>
+      {auditList && <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-ink-secondary">
+        <span>{t(filters.basis === "recorded" ? "按金额记录时间查询" : filters.basis === "service" ? "按账单服务期间查询" : resourceName === "supplier-costs" ? "按账单登记时间查询" : "按请求受理时间查询")}</span>
+        {filters.accepted_month && <span>{t("受理月份 {month}", { month: filters.accepted_month })}</span>}
+        {filters.currency && <span>{filters.currency}</span>}
+        {filters.supplier && <span>{t("已按供应商筛选")}</span>}
+      </div>}
       {serverSearch && <p id={searchDescription} className="mt-2 text-xs leading-6 text-ink-mute">{t("在当前权限范围内检索记录，结果按当前列表规则分页。")}</p>}
     </form></div> : undefined} />
     {!["alerts","business-status","branding","channel-themes","domains"].includes(resourceName) && !(resourceName === "balance-withdrawals" && (filters.view || page.views?.[0]?.value) === "minimum") && <div className="mt-5 flex items-center justify-between gap-3"><p className="text-xs text-ink-mute">{t("当前页 {count} 条", { count: resourceName === "refunds" && page.items.some(item => item.values.record_kind === "case") ? page.items.filter(item => item.values.record_kind === "case").length : page.items.length })}{page.next_cursor ? t(" · 还有后续记录") : ""}</p><div className="flex gap-2">{filters.history.length > 0 && <Button variant="outline" onClick={() => setFilters(current => { const history = [...current.history]; return { ...current, cursor: history.pop() || "", history }; })}>{t("上一页")}</Button>}{page.next_cursor && <Button variant="outline" onClick={() => setFilters(current => ({ ...current, history: [...current.history, current.cursor], cursor: page.next_cursor || "" }))}>{t("下一页")}</Button>}</div></div>}
@@ -351,10 +388,22 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
   const kinds = [...new Set(page.items.map(row => row.values.record_kind).filter((value): value is string => typeof value === "string"))];
   const procurementGroups: Record<string, string[]> = { orders: ["order"], quotes: ["quote"], automatic: ["authorization", "replenishment_attempt"] };
   const rows = resourceName === "procurement" ? page.items.filter(row => procurementGroups[procurementTab].includes(String(row.values.record_kind))) : recordKind ? page.items.filter(row => row.values.record_kind === recordKind) : page.items;
-  const columnsFor = (items: Entity[]) => page.columns.filter(column => resourceColumnVisible(column.key, resourceName) && !["id", "status", "name", "display_name", "record_kind"].includes(column.key) && items.some(row => hasResourceValue(row.values[column.key])));
+  const supplierEvidence = resourceName === "requests" && businessView === "supplier-costs";
+  const columnsFor = (items: Entity[]) => page.columns.filter(column => resourceColumnVisible(column.key, resourceName) && !["id", "status", "name", "display_name", "record_kind"].includes(column.key) && (supplierEvidence && ["reported_amount", "reference_amount"].includes(column.key) || items.some(row => hasResourceValue(row.values[column.key]))));
   const populatedColumns = columnsFor(rows);
   const procurementHold = (row: Entity) => resourceName === "procurement" && ["awaiting_payment", "paid"].includes(row.status || "");
   const identity = (row: Entity) => <div className="min-w-32"><p className="font-medium">{recordTitle(row, resourceName, locale)}</p>{row.presentation?.subtitle && <p className="mt-1 text-xs text-ink-mute">{row.presentation.subtitle}</p>}</div>;
+  const renderValue = (row: Entity, column: ResourcePage["columns"][number]) => {
+    if (resourceName === "catalog" && column.key === "capabilities") return <PublicModelCapabilities value={row.values.capabilities} />;
+    if (resourceName === "catalog" && column.key === "enabled" && operatorID) return <PublicModelSwitch row={row} operatorID={operatorID} />;
+    if (supplierEvidence && column.key === "reference_amount") return <AuditMoney row={row} source="reference" />;
+    if (supplierEvidence && column.key === "reported_amount") return <AuditMoney row={row} source="reported" />;
+    if (supplierEvidence && column.key === "original_request_id") return <code className="break-all text-xs">{String(row.values.original_request_id || "")}</code>;
+    const value = <ResourceValue value={readableResourceValue(row, column.key, locale)} kind={column.kind} field={column.key} settlementCurrency={recordSettlementCurrency(row)} />;
+    if (column.key === "reserved_atg" && procurementHold(row)) return <span className="inline-flex rounded-md bg-danger/10 px-2 py-1 font-semibold text-danger">{value}</span>;
+    if (column.key === "reserved_note" && procurementHold(row)) return <span className="font-medium text-danger">{value}</span>;
+    return value;
+  };
   const renderTable = (items: Entity[]) => resourceName === "jobs" ? <Table rows={items} getID={row => row.id} emptyTitle="当前没有后台任务异常" empty={t("需要人工关注的失败任务会显示在这里，恢复成功后自动移除。")} columns={[
     { label: "任务名称", cell: row => <span className="font-medium">{recordTitle(row, resourceName, locale)}</span> },
     { label: "影响对象", cell: row => row.values.impact_name ? String(row.values.impact_name) : t(String(row.values.impact_scope || "关联业务")) },
@@ -363,10 +412,10 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     { label: "操作", cell: row => row.values.recovery_note ? <span className="text-sm text-ink-secondary">{t(String(row.values.recovery_note))}</span> : actions(row) },
   ]} /> : resourceName === "procurement" ? <ProcurementCards rows={items} title={row => recordTitle(row, resourceName, locale)} actions={actions} /> : resourceName === "supplier-costs" ? <Table rows={items} getID={row => row.id} columns={[
     {label:"供应商与期间",cell:row=><div className="min-w-48 max-w-72"><p className="font-medium">{String(row.values.provider_name || "")}</p><p className="mt-1 text-xs text-ink-secondary">{row.values.subscription_kind ? t("订阅计费") : row.values.model_name === "供应商整体" ? t("供应商整体") : String(row.values.model_name || "")}</p><p className="mt-2 text-xs text-ink-mute"><When value={String(row.values.starts_at)} /> — <When value={String(row.values.ends_at)} /></p>{row.values.statement_reference && <p className="mt-2 text-xs text-ink-secondary">{t("订阅账单编号")} {String(row.values.statement_reference)}</p>}{row.values.account_coverage && <p className="mt-1 text-xs text-ink-secondary">{t("覆盖账号")} {String(row.values.account_coverage)}</p>}{row.values.note && <p className="mt-2 line-clamp-2 text-xs leading-5 text-ink-secondary">{String(row.values.note)}</p>}</div>},
-    {label:t("供应商参考成本"),align:"right",cell:(row:Entity)=>row.values.subscription_kind ? <span>—</span> : <div className="min-w-24"><Money value={String(row.values.reference_amount || "0")} unit={String(row.values.reference_currency || "USD")} />{Number(row.values.pending_count)>0 && <p className="mt-2 text-xs text-hold">{t("{count} 次调用缺少核算金额",{count:Number(row.values.pending_count)})}</p>}</div>},
     {label:t("供应商实际账单"),align:"right",cell:(row:Entity)=><Money value={String(row.values.amount || "0")} unit={String(row.values.currency || "")} />},
+    {label:t("登记时间"),cell:row=><When value={String(row.values.created_at)} />},
     {label:"办理",cell:row=><div className="min-w-28">{actions(row)}</div>},
-  ]} /> : <Table rows={items} getID={row => row.id} emptyTitle={resourceName === "reconciliation" ? "没有差额" : undefined} empty={t(resourceName === "reconciliation" ? "此筛选范围内没有待办或已结案差额。" : "当前筛选下没有记录。可查询其他编号或继续办理新事项。")} columns={[{ label: t("名称与事项"), cell: identity }, ...columnsFor(items).filter(column => column.key !== "state").map(column => ({ label: column.label, help: businessFieldHelp(`${resourceName}.${column.key}`, column.help), align: ["money", "atg", "decimal"].includes(column.kind) ? "right" as const : undefined, cell: (row: Entity) => { if ((resourceName === "catalog" || resourceName === "providers") && column.key === "capabilities") return <PublicModelCapabilities value={row.values.capabilities} />; if (resourceName === "catalog" && column.key === "enabled" && operatorID) return <PublicModelSwitch row={row} operatorID={operatorID} />; const value = <ResourceValue value={readableResourceValue(row, column.key, locale)} kind={column.kind} field={column.key} settlementCurrency={recordSettlementCurrency(row)} />; if (column.key === "reserved_atg" && procurementHold(row)) return <span className="inline-flex rounded-md bg-danger/10 px-2 py-1 font-semibold text-danger">{value}</span>; if (column.key === "reserved_note" && procurementHold(row)) return <span className="font-medium text-danger">{value}</span>; return value; } })), { label: t(resourceName === "notifications" ? "邮件状态" : "状态"), cell: (row: Entity) => row.status ? <Status value={row.status} labels={recordStatusLabels(resourceName)} /> : <span>—</span> }, { label: t("办理"), cell: (row: Entity) => actions(row) }]} />;
+  ]} /> : <Table rows={items} getID={row => row.id} emptyTitle={resourceName === "reconciliation" ? "没有差额" : undefined} empty={t(resourceName === "reconciliation" ? "此筛选范围内没有待办或已结案差额。" : "当前筛选下没有记录。可查询其他编号或继续办理新事项。")} columns={[{ label: t("名称与事项"), cell: identity }, ...columnsFor(items).filter(column => column.key !== "state").map(column => ({ label: column.label, help: businessFieldHelp(`${resourceName}.${column.key}`, column.help), align: ["money", "atg", "decimal"].includes(column.kind) ? "right" as const : undefined, cell: (row: Entity) => renderValue(row, column) })), { label: t(supplierEvidence ? "成本证据状态" : resourceName === "notifications" ? "邮件状态" : "状态"), cell: (row: Entity) => row.status ? <Status value={row.status} labels={supplierEvidence ? supplierEvidenceLabels : recordStatusLabels(resourceName)} /> : <span>—</span> }, { label: t("办理"), cell: (row: Entity) => actions(row) }]} />;
   const renderRefund = (row: Entity, children: Entity[]) => <section key={row.id} className="rounded-card border border-hairline bg-canvas-raised p-5"><div className="flex flex-wrap items-start justify-between gap-3">{identity(row)}{row.status && <Status value={row.status} labels={refundStatusLabels} />}</div><div className="my-4 grid gap-4 sm:grid-cols-3"><div><p className="mb-1 text-xs text-ink-mute">{t("退款责任")}</p><ResourceValue value={row.values.amount_money} kind="money" /></div><div><p className="mb-1 text-xs text-ink-mute">{t("已真实清偿")}</p><ResourceValue value={sumResourceAmounts(children, "settled_money")} kind="money" /></div><div><p className="mb-1 text-xs text-ink-mute">{t("仍待付款")}</p><ResourceValue value={sumResourceAmounts(children, "remaining_money")} kind="money" /></div></div><p className="mb-4 text-sm text-ink-secondary">{t(refundNextStep(row, children))}</p>{actions(row)}{record && refundSources(row.id)}</section>;
   const refundCases = resourceName === "refunds" ? rows.filter(row => row.values.record_kind === "case") : [];
   const linkedRefundIDs = new Set(refundCases.flatMap(row => { const legs = rows.filter(leg => leg.values.record_kind === "leg" && leg.values.case_id === row.id); return [row.id, ...legs.map(leg => leg.id), ...rows.filter(payment => legs.some(leg => payment.values.leg_id === leg.id)).map(payment => payment.id)]; }));
@@ -435,8 +484,9 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     </OperatorPanel>}
     {invoiceID && <InvoiceFiles scope={`${scope}/${resourceName}`} invoiceID={invoiceID} upload={!customer && resourceName === "invoices"} close={() => setInvoiceID("")} />}
     {facts && <OperatorPanel open title={recordTitle(facts, resourceName, locale)} description={t("记录 {id}", { id: facts.id })} close={() => setFacts(undefined)}>
-      <div className="mb-5 space-y-3"><OriginalRecordID id={facts.id} />{facts.status && <Status value={facts.status} labels={recordStatusLabels(resourceName)} />}
+      <div className="mb-5 space-y-3"><OriginalRecordID id={facts.id} />{facts.status && <Status value={facts.status} labels={supplierEvidence ? supplierEvidenceLabels : recordStatusLabels(resourceName)} />}
       </div>
+      {resourceName === "supplier-costs" && operatorID && <SupplierStatementComparison operatorID={operatorID} row={facts} />}
       <dl className="grid gap-5 sm:grid-cols-2">{page.columns.filter(column => column.key !== "id" && (column.key === "status" || hasResourceValue(facts.values[column.key]))).map(column => <div key={column.key} className="min-w-0">
         <dt className="mb-2 text-xs text-ink-mute">{t(column.label)}{businessFieldHelp(`${resourceName}.${column.key}`, column.help) && <FieldHelp title={t(column.label)}>{t(businessFieldHelp(`${resourceName}.${column.key}`, column.help)!)}</FieldHelp>}
         </dt>
@@ -544,6 +594,35 @@ function recordSettlementCurrency(row: Entity): string | undefined {
   return snapshot && typeof snapshot === "object" && !Array.isArray(snapshot) && typeof snapshot.currency === "string" ? snapshot.currency : undefined;
 }
 
+function AuditMoney({ row, source }: { row: Entity; source: "reference" | "reported" }) {
+  const { t } = useI18n();
+  const amount = row.values[`${source}_amount`], currency = row.values[`${source}_currency`];
+  if (typeof amount !== "string" || typeof currency !== "string" || !currency) return <span className="text-ink-mute">{t("无金额证据")}</span>;
+  return <Money value={amount} unit={currency} />;
+}
+
+function SupplierStatementComparison({ operatorID, row }: { operatorID: string; row: Entity }) {
+  const { t } = useI18n();
+  const { session } = useProduct();
+  const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
+  const detail = useQuery({
+    ...resourcePageQuery(operatorID, "supplier-costs", { q: "", status: "", view: "", cursor: "" }, resourceViewerKey(session, workspace), row.id),
+    enabled: canReadResource(workspace, "supplier-costs") && !row.values.subscription_kind,
+  });
+  const evidence = detail.data?.items[0];
+  const bill = evidence ?? row;
+  const rawReported = evidence?.values.supplier_reported_costs;
+  const reported = Array.isArray(rawReported) ? rawReported.flatMap(value => value && typeof value === "object" && !Array.isArray(value) && typeof value.amount === "string" && typeof value.currency === "string" ? [{ amount: value.amount, currency: value.currency }] : []) : [];
+  return <div className="mb-6 space-y-4 rounded-control border border-hairline p-4">
+    <div><p className="text-xs text-ink-mute">{t("供应商实际账单")}</p><Money value={String(bill.values.amount)} unit={String(bill.values.currency)} /></div>
+    {!row.values.subscription_kind && (detail.isPending ? <Loading /> : detail.isError ? <ErrorPanel error={detail.error} retry={() => void detail.refetch()} compact /> : evidence && <>
+      <div><p className="text-xs text-ink-mute">{t("供应商参考成本")}</p><AuditMoney row={evidence} source="reference" /></div>
+      <div><p className="text-xs text-ink-mute">{t("供应商报告成本")}</p>{reported.length ? <div className="flex flex-wrap gap-x-4 gap-y-2">{reported.map(cost => <Money key={cost.currency} value={cost.amount} unit={cost.currency} />)}</div> : <span className="text-ink-mute">{t("无金额证据")}</span>}</div>
+      {Number(evidence.values.pending_count) > 0 && <p className="text-xs text-hold">{t("{count} 次尝试缺少金额证据", { count: Number(evidence.values.pending_count) })}</p>}
+    </>)}
+  </div>;
+}
+
 export function ResourceValue({ value, kind = "text", field, settlementCurrency }: { value?: JSONValue; kind?: string; field?: string; settlementCurrency?: string }) {
   const { t, locale } = useI18n();
   const monetary = useMonetary();
@@ -616,7 +695,7 @@ export function resourceValueText(value: JSONValue | undefined, field: string | 
   if (field && ["mode_label", "configuration_note", "scope_label", "metric_name", "direction_name", "api_entry_note", "reserved_note", "payment_hold", "applicant_kind"].includes(field)) return translate(locale,value);
   if (field === "action") return translate(locale, ({registration:"注册",new_purchase:"新购",renewal:"续费",model_usage:"模型调用",activity:"营销活动",withdrawal:"佣金提现",balance_withdrawal:"余额提现",customer_login:"登录",all_new_business:"所有新增业务"} as Record<string,string>)[value] || value);
   if (field && enumLabelsByField[field]?.[value]) return translate(locale, enumLabelsByField[field][value]);
-  if (field && ["status", "state", "fee_status"].includes(field)) return translate(locale, statusLabels[value] || value);
+  if (field && ["status", "state", "fee_status", "request_status"].includes(field)) return translate(locale, statusLabels[value] || value);
   if (field === "purpose" && value.startsWith("customer:atg:")) return `${translate(locale, "客户 ATG 权益")} · ${value.slice("customer:atg:".length)}`;
   if (field === "payout_kind_label") return translate(locale, value);
   if (field && ["status", "state", "fee_status", "kind", "purpose", "method", "mode", "metric", "type", "capability", "reason"].includes(field)) return translate(locale, systemValueLabels[value] || factLabels[value] || value);
@@ -930,8 +1009,17 @@ const savedFactLabels: Record<string, string> = {
   "charged_atg": "实扣ATG",
   "supplier_reference_costs": "供应商参考成本",
   "supplier_reported_costs": "供应商报告成本",
-  "unverified_attempts": "成本证据状态",
+  "unverified_attempts": "缺少金额证据的尝试",
+  "cost_evidence_status": "成本证据状态",
+  "original_request_id": "原请求编号",
+  "request_status": "请求状态",
+  "supplier_model": "供应商模型",
+  "reference_recorded_at": "参考金额记录时间",
+  "reported_recorded_at": "报告金额记录时间",
+  "reference_amount": "参考成本（原币）",
+  "reported_amount": "供应商报告成本（原币）",
   "accepted_at": "受理时间",
+  "usage_deadline": "到期时间",
   "rule_id": "风险规则",
   "opened_at": "本次风险开始",
   "last_notified_at": "最近通知",
@@ -996,6 +1084,7 @@ const savedFactLabels: Record<string, string> = {
 };
 
 const enumLabelsByField: Record<string, Record<string, string>> = {
+  cost_evidence_status: supplierEvidenceLabels,
   "domain": { ledger: "账本", commerce: "订单与交付", cooperation: "采购与供货" },
   "classification": {
     "invalid_payment": "付款无效，按来源纠正",

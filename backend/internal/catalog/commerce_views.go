@@ -48,7 +48,7 @@ func (s CommerceCatalog) PublicCatalog(ctx context.Context, operator string, at 
 		if !m.Enabled {
 			view.Status = "disabled"
 		}
-		view.UpcomingChanges, e = s.PublicChanges(ctx, operator, m.ID, at)
+		view.UpcomingChanges, e = s.publicChanges(ctx, operator, m, scopes, at)
 		if e != nil {
 			return nil, e
 		}
@@ -81,27 +81,9 @@ func (s CommerceCatalog) PublicCatalog(ctx context.Context, operator string, at 
 				view.Capabilities = capabilities
 			}
 		}
-		factor, e := price.Factor()
+		view.Prices, e = publicPriceComponents(m, price)
 		if e != nil {
 			return nil, e
-		}
-		labels := map[string]string{}
-		for _, component := range m.BillingComponents() {
-			labels[component.Key] = component.Label
-		}
-		for _, c := range price.Components {
-			if _, active := labels[c.Key]; !active {
-				continue
-			}
-			rate, e := PriceDecimal(c.Rate)
-			if e != nil {
-				return nil, e
-			}
-			amount, e := exactPublicDecimal(new(big.Rat).Mul(rate, factor))
-			if e != nil {
-				return nil, e
-			}
-			view.Prices = append(view.Prices, PublicPriceComponent{Label: labels[c.Key], Component: c.Key, AmountATG: amount, Per: c.Per, Unit: c.Unit})
 		}
 		out = append(out, view)
 	}
@@ -332,13 +314,21 @@ func (p plannedPriceSource) EffectivePriceVersions(ctx context.Context, scope Pr
 	}
 	return rows, nil
 }
-func publicPriceComponents(price ResolvedPrice) ([]PublicPriceComponent, error) {
+func publicPriceComponents(model PublicModel, price ResolvedPrice) ([]PublicPriceComponent, error) {
 	out := []PublicPriceComponent{}
 	factor, e := price.Factor()
 	if e != nil {
 		return nil, e
 	}
+	labels := map[string]string{}
+	for _, component := range model.BillingComponents() {
+		labels[component.Key] = component.Label
+	}
 	for _, c := range price.Components {
+		label, active := labels[c.Key]
+		if !active {
+			continue
+		}
 		rate, e := PriceDecimal(c.Rate)
 		if e != nil {
 			return nil, e
@@ -347,7 +337,7 @@ func publicPriceComponents(price ResolvedPrice) ([]PublicPriceComponent, error) 
 		if e != nil {
 			return nil, e
 		}
-		out = append(out, PublicPriceComponent{Component: c.Key, AmountATG: amount, Per: c.Per, Unit: c.Unit})
+		out = append(out, PublicPriceComponent{Label: label, Component: c.Key, AmountATG: amount, Per: c.Per, Unit: c.Unit})
 	}
 	return out, nil
 }
@@ -355,36 +345,66 @@ func publicPriceComponents(price ResolvedPrice) ([]PublicPriceComponent, error) 
 // PublicChanges exposes effective retail terms only. Supply rates, routing,
 // provider identities and technical evidence never enter the customer preview.
 func (s CommerceCatalog) PublicChanges(ctx context.Context, operator, model string, at time.Time) ([]PublicCatalogChange, error) {
-	rows := []CatalogChange{}
-	e := s.DB.WithContext(ctx).Table("tokenhub_catalog_changes c").Select("c.*").Joins("JOIN tokenhub_catalog_change_audiences a ON a.change_id=c.id AND a.operator_id=?", operator).Where("c.resource_id IN ? AND (c.effective_at>? OR c.kind='emergency_model_disable' AND c.created_at>?)", []string{model, "*"}, at, at.Add(-24*time.Hour)).Order("c.effective_at,c.id").Limit(100).Find(&rows).Error
+	models, e := s.publicDirectory(ctx, operator, []string{model})
+	if e != nil {
+		return nil, e
+	}
+	if len(models) == 0 {
+		return []PublicCatalogChange{}, nil
+	}
+	scopes, e := s.supplyScopes(ctx, operator)
+	if e != nil {
+		return nil, e
+	}
+	return s.publicChanges(ctx, operator, models[0], scopes, at)
+}
+
+func (s CommerceCatalog) publicChanges(ctx context.Context, operator string, model PublicModel, supply []PriceScope, at time.Time) ([]PublicCatalogChange, error) {
+	retail := PriceScope{Kind: "retail", SellerID: operator}
+	scopeKeys := []string{retail.Key()}
+	for _, scope := range supply {
+		scopeKeys = append(scopeKeys, scope.Key())
+	}
+	var rows []CatalogChange
+	// An active regular price can still be hidden by a promotion. Include
+	// current versions so their later retail impact can be previewed.
+	e := s.DB.WithContext(ctx).Table("tokenhub_catalog_changes c").Select("c.*").
+		Joins("JOIN tokenhub_catalog_change_audiences a ON a.change_id=c.id AND a.operator_id=?", operator).
+		Where("c.resource_id IN ? AND c.state IN ('announcing','announced','applied')", []string{model.ID, "*"}).
+		Where("c.kind<>'price' OR ? AND (a.retail_models IS NULL OR a.retail_models @> jsonb_build_array(?::text))", model.Enabled, model.ID).
+		Where(`c.effective_at>? OR c.kind='emergency_model_disable' AND c.created_at>? OR
+ c.kind='price' AND c.payload->>'id' IN (SELECT DISTINCT ON (p.scope_key,p.public_model_id,p.layer) p.id
+ FROM tokenhub_model_price_versions p WHERE p.scope_key IN ? AND p.public_model_id IN ? AND p.effective_at<=?
+ AND (p.ends_at IS NULL OR p.ends_at>?) AND p.definition->>'published'='true'
+ ORDER BY p.scope_key,p.public_model_id,p.layer,p.effective_at DESC)`, at, at.Add(-24*time.Hour), scopeKeys, []string{model.ID, "*"}, at, at).
+		Order("c.effective_at,c.id").Limit(100).Find(&rows).Error
 	if e != nil {
 		return nil, e
 	}
 	out := []PublicCatalogChange{}
 	for _, c := range rows {
-		v := PublicCatalogChange{ID: c.ID, Kind: c.Kind, ModelID: model, EffectiveAt: c.EffectiveAt, Status: c.State}
-		if c.State == "applied" && c.EffectiveAt.After(at) {
-			v.Status = "scheduled"
-		}
-		if c.Kind == "price" && (c.State == "announcing" || c.State == "announced" || c.State == "applied") {
+		v := PublicCatalogChange{ID: c.ID, Kind: c.Kind, ModelID: model.ID, EffectiveAt: c.EffectiveAt, Status: c.State}
+		if c.Kind == "price" {
 			var price PriceVersion
 			if json.Unmarshal(c.Payload, &price) != nil {
 				return nil, ErrInvalidInput
 			}
 			price.Published = true
-			// The JSON price retains nanoseconds while PostgreSQL timestamps
-			// have microsecond precision. Preview at the actual price boundary,
-			// otherwise rounding down can resolve the previous price instead.
-			v.EffectiveAt = price.EffectiveAt
-			resolved, e := (PriceResolver{Source: plannedPriceSource{Base: s, Plan: &price}}).Resolve(ctx, PriceScope{Kind: "retail", SellerID: operator}, model, price.EffectiveAt)
-			if e == nil {
-				v.Prices, e = publicPriceComponents(resolved)
-				if e != nil {
-					return nil, e
-				}
+			impact, e := s.priceImpact(ctx, model, retail, supply, price)
+			if e != nil {
+				return nil, e
 			}
+			if impact.ModelID == "" || !impact.EffectiveAt.After(at) {
+				continue
+			}
+			v.EffectiveAt = impact.EffectiveAt
+			v.Prices = impact.Prices
+		}
+		if c.State == "applied" && v.EffectiveAt.After(at) {
+			v.Status = "scheduled"
 		}
 		out = append(out, v)
 	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].EffectiveAt.Before(out[j].EffectiveAt) })
 	return out, nil
 }

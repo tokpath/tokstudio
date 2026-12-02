@@ -11,18 +11,20 @@ import (
 )
 
 type FinancialSnapshot struct {
-	CompletedRequests             int64                   `json:"completed_requests"`
-	PaidInvocationMoney           ledger.Decimal          `json:"paid_invocation_money"`
-	CorrectionPaidMoney           ledger.Decimal          `json:"correction_paid_money"`
-	ChargedATG                    ledger.Decimal          `json:"charged_atg"`
-	NetChargedATG                 ledger.Decimal          `json:"net_charged_atg"`
-	ActualATG                     ledger.Decimal          `json:"actual_atg"`
-	CorrectionATG                 ledger.Decimal          `json:"correction_atg"`
-	ShortfallATG                  ledger.Decimal          `json:"shortfall_atg"`
-	OwnRetailFulfillmentCostMoney ledger.Decimal          `json:"own_retail_fulfillment_cost_money"`
-	OwnRetailGiftCostMoney        ledger.Decimal          `json:"own_retail_gift_cost_money"`
-	SupplierCosts                 []SupplierCurrencyCosts `json:"supplier_costs"`
-	PendingSupplierCosts          int64                   `json:"pending_supplier_costs"`
+	CompletedRequests             int64                    `json:"completed_requests"`
+	PaidInvocationMoney           ledger.Decimal           `json:"paid_invocation_money"`
+	CorrectionPaidMoney           ledger.Decimal           `json:"correction_paid_money"`
+	ChargedATG                    ledger.Decimal           `json:"charged_atg"`
+	NetChargedATG                 ledger.Decimal           `json:"net_charged_atg"`
+	ActualATG                     ledger.Decimal           `json:"actual_atg"`
+	CorrectionATG                 ledger.Decimal           `json:"correction_atg"`
+	ShortfallATG                  ledger.Decimal           `json:"shortfall_atg"`
+	OwnRetailFulfillmentCostMoney ledger.Decimal           `json:"own_retail_fulfillment_cost_money"`
+	OwnRetailGiftCostMoney        ledger.Decimal           `json:"own_retail_gift_cost_money"`
+	SupplierCosts                 []SupplierCurrencyCosts  `json:"supplier_costs"`
+	SupplierCostMonths            []SupplierCurrencyCosts  `json:"-"`
+	SupplierEvidencePeriods       []SupplierEvidencePeriod `json:"-"`
+	PendingSupplierCosts          int64                    `json:"pending_supplier_costs"`
 }
 
 // FinancialFacts recognizes retail at completion and corrections when posted.
@@ -61,12 +63,16 @@ func (s *Service) FinancialFacts(ctx context.Context, tx *gorm.DB, operator stri
 		out.ShortfallATG = out.ShortfallATG.Sub(correction.Amount.Sub(correction.Returned))
 		if operator == s.Catalog.PlatformOperatorID {
 			var err error
-			out.SupplierCosts, err = supplierCurrencyCosts(ctx, t, from, to)
+			out.SupplierCosts, out.SupplierCostMonths, err = supplierCurrencyCosts(ctx, t, from, to)
 			if err != nil {
 				return err
 			}
-			if e := t.Model(&AttemptRecord{}).Where("cost_status='pending'").Count(&out.PendingSupplierCosts).Error; e != nil {
-				return e
+			out.SupplierEvidencePeriods, err = s.SupplierEvidencePeriods(ctx, t, operator, from, to)
+			if err != nil {
+				return err
+			}
+			for _, period := range out.SupplierEvidencePeriods {
+				out.PendingSupplierCosts += period.MissingEvidence
 			}
 		}
 		return nil
@@ -113,16 +119,35 @@ func retailFulfillmentCosts(t *gorm.DB, operator string, from, to time.Time, out
 // SupplierCurrencyCosts keeps independent cost bases side by side. These
 // observations are not expenses and are never summed across currencies.
 type SupplierCurrencyCosts struct {
-	Currency      string         `json:"currency"`
-	ReferenceCost ledger.Decimal `json:"reference_cost"`
-	ReportedCost  ledger.Decimal `json:"reported_cost"`
+	Currency       string         `json:"currency"`
+	ReferenceCost  ledger.Decimal `json:"reference_cost"`
+	ReportedCost   ledger.Decimal `json:"reported_cost"`
+	ReferenceCount int64          `json:"reference_count"`
+	ReportedCount  int64          `json:"reported_count"`
+	Month          *time.Time     `json:"-"`
+	AcceptedMonth  *time.Time     `json:"-"`
 }
 
-func supplierCurrencyCosts(ctx context.Context, tx *gorm.DB, from, to time.Time) ([]SupplierCurrencyCosts, error) {
-	out := []SupplierCurrencyCosts{}
-	err := tx.WithContext(ctx).Raw(`SELECT currency,ROUND(sum(reference_cost),18)::text AS reference_cost,ROUND(sum(reported_cost),18)::text AS reported_cost FROM (
- SELECT reference_cost_currency AS currency,reference_cost_amount AS reference_cost,0::numeric AS reported_cost FROM usage_attempts WHERE reference_cost_amount IS NOT NULL AND cost_recorded_at>=? AND cost_recorded_at<?
- UNION ALL SELECT reported_cost_currency,0::numeric,reported_cost_amount FROM usage_attempts WHERE reported_cost_amount IS NOT NULL AND cost_recorded_at>=? AND cost_recorded_at<?
- ) costs GROUP BY currency ORDER BY currency`, from, to, from, to).Scan(&out).Error
-	return out, err
+func supplierCurrencyCosts(ctx context.Context, tx *gorm.DB, from, to time.Time) ([]SupplierCurrencyCosts, []SupplierCurrencyCosts, error) {
+	var rows []SupplierCurrencyCosts
+	err := tx.WithContext(ctx).Raw(`SELECT currency,month,accepted_month,
+ ROUND(COALESCE(sum(amount) FILTER(WHERE kind='reference'),0),18)::text AS reference_cost,
+ ROUND(COALESCE(sum(amount) FILTER(WHERE kind='reported'),0),18)::text AS reported_cost,
+ count(*) FILTER(WHERE kind='reference') AS reference_count,
+ count(*) FILTER(WHERE kind='reported') AS reported_count FROM (
+ SELECT reference_cost_currency AS currency,date_trunc('month',`+referenceRecordedAt+`,'UTC') AS month,date_trunc('month',request_accepted_at,'UTC') AS accepted_month,reference_cost_amount AS amount,'reference' AS kind FROM usage_attempts a WHERE reference_cost_amount IS NOT NULL AND `+referenceRecordedAt+`>=? AND `+referenceRecordedAt+`<?
+ UNION ALL SELECT reported_cost_currency,date_trunc('month',`+reportedRecordedAt+`,'UTC'),date_trunc('month',request_accepted_at,'UTC'),reported_cost_amount,'reported' FROM usage_attempts a WHERE reported_cost_amount IS NOT NULL AND `+reportedRecordedAt+`>=? AND `+reportedRecordedAt+`<?
+ ) costs GROUP BY GROUPING SETS ((currency),(month,accepted_month,currency)) ORDER BY month NULLS FIRST,accepted_month,currency`, from, to, from, to).Scan(&rows).Error
+	if err != nil {
+		return nil, nil, err
+	}
+	totals, months := []SupplierCurrencyCosts{}, []SupplierCurrencyCosts{}
+	for _, row := range rows {
+		if row.Month == nil {
+			totals = append(totals, row)
+		} else {
+			months = append(months, row)
+		}
+	}
+	return totals, months, nil
 }

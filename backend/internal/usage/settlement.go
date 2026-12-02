@@ -350,11 +350,7 @@ func (s *Service) failUndispatched(ctx context.Context, id string, reasons ...st
 		if count != 0 {
 			return ErrInProgress
 		}
-		status := "failed"
-		if out.CancelRequested && reason == "request_cancelled_before_dispatch" {
-			status = "cancelled"
-		}
-		return s.release(t, ctx, &out, reason, status)
+		return s.release(t, ctx, &out, reason, "failed")
 	})
 	return out, e
 }

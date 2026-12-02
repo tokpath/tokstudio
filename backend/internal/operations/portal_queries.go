@@ -31,7 +31,7 @@ func (s *Service) ListNotificationsPage(ctx context.Context, actor, operator, cu
 		if _, e := s.self(ctx, tx, actor, operator); e != nil {
 			return e
 		}
-		q := tx.Where("operator_id=? AND recipient_id=?", operator, actor)
+		q := tx.Where("operator_id=? AND recipient_id=? AND hidden_at IS NULL", operator, actor)
 		if cursor != "" {
 			q = q.Where("(created_at,id)<(?,?)", c.At, c.ID)
 		}

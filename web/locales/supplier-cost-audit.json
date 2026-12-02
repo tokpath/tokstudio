@@ -1,0 +1,426 @@
+{
+  "Bifrost 参考成本（观察）": {
+    "en": "Bifrost reference cost (observed)",
+    "ja": "Bifrost 参考コスト（観測）",
+    "ru": "Справочная стоимость Bifrost (наблюдение)",
+    "hi": "Bifrost संदर्भ लागत (अवलोकित)",
+    "ms": "Kos rujukan Bifrost (diperhati)",
+    "th": "ต้นทุนอ้างอิง Bifrost (ค่าที่สังเกต)"
+  },
+  "{count} 个请求": {
+    "en": "{count} requests",
+    "ja": "{count} 件のリクエスト",
+    "ru": "Запросы: {count}",
+    "hi": "{count} अनुरोध",
+    "ms": "{count} permintaan",
+    "th": "คำขอ {count} รายการ"
+  },
+  "{count} 次尝试": {
+    "en": "{count} attempts",
+    "ja": "{count} 回の試行",
+    "ru": "Попытки: {count}",
+    "hi": "{count} प्रयास",
+    "ms": "{count} percubaan",
+    "th": "การลอง {count} ครั้ง"
+  },
+  "{count} 次尝试缺少金额证据": {
+    "en": "{count} attempts without amount evidence",
+    "ja": "金額の証拠がない試行 {count} 件",
+    "ru": "Попыток без сведений о сумме: {count}",
+    "hi": "{count} प्रयासों में राशि का प्रमाण नहीं है",
+    "ms": "{count} percubaan tanpa bukti amaun",
+    "th": "การลอง {count} ครั้งขาดหลักฐานยอดเงิน"
+  },
+  "仅有参考金额": {
+    "en": "Reference amount only",
+    "ja": "参考金額のみ",
+    "ru": "Только справочная сумма",
+    "hi": "केवल संदर्भ राशि",
+    "ms": "Amaun rujukan sahaja",
+    "th": "มีเฉพาะยอดอ้างอิง"
+  },
+  "供应商原币成本": {
+    "en": "Supplier costs by original currency",
+    "ja": "サプライヤー費用（原通貨別）",
+    "ru": "Затраты на поставщиков в исходных валютах",
+    "hi": "मूल मुद्रा के अनुसार आपूर्तिकर्ता लागत",
+    "ms": "Kos pembekal mengikut mata wang asal",
+    "th": "ต้นทุนผู้ให้บริการตามสกุลเงินเดิม"
+  },
+  "供应商参考成本（原币）": {
+    "en": "Supplier reference cost (original currency)",
+    "ja": "サプライヤー参考コスト（原通貨）",
+    "ru": "Справочная стоимость поставщика (исходная валюта)",
+    "hi": "आपूर्तिकर्ता संदर्भ लागत (मूल मुद्रा)",
+    "ms": "Kos rujukan pembekal (mata wang asal)",
+    "th": "ต้นทุนอ้างอิงของผู้ให้บริการ (สกุลเงินเดิม)"
+  },
+  "供应商已报告": {
+    "en": "Supplier reported",
+    "ja": "サプライヤー報告済み",
+    "ru": "Поставщик указал сумму",
+    "hi": "आपूर्तिकर्ता ने रिपोर्ट किया",
+    "ms": "Dilaporkan oleh pembekal",
+    "th": "ผู้ให้บริการรายงานแล้ว"
+  },
+  "供应商成本缺少金额证据": {
+    "en": "Supplier costs without amount evidence",
+    "ja": "金額の証拠がないサプライヤー費用",
+    "ru": "Затраты на поставщиков без сведений о сумме",
+    "hi": "बिना राशि प्रमाण की आपूर्तिकर्ता लागत",
+    "ms": "Kos pembekal tanpa bukti amaun",
+    "th": "ต้นทุนผู้ให้บริการที่ขาดหลักฐานยอดเงิน"
+  },
+  "供应商成本证据": {
+    "en": "Supplier cost evidence",
+    "ja": "サプライヤー費用の証拠",
+    "ru": "Сведения о затратах на поставщиков",
+    "hi": "आपूर्तिकर्ता लागत का प्रमाण",
+    "ms": "Bukti kos pembekal",
+    "th": "หลักฐานต้นทุนผู้ให้บริการ"
+  },
+  "供应商报告成本（观察）": {
+    "en": "Supplier-reported cost (observed)",
+    "ja": "サプライヤー報告コスト（観測）",
+    "ru": "Стоимость по данным поставщика (наблюдение)",
+    "hi": "आपूर्तिकर्ता द्वारा रिपोर्ट की गई लागत (अवलोकित)",
+    "ms": "Kos dilaporkan oleh pembekal (diperhati)",
+    "th": "ต้นทุนที่ผู้ให้บริการรายงาน (ค่าที่สังเกต)"
+  },
+  "供应商账期证据": {
+    "en": "Supplier evidence by period",
+    "ja": "請求期間別サプライヤー証拠",
+    "ru": "Сведения о поставщиках по расчётным периодам",
+    "hi": "अवधि के अनुसार आपूर्तिकर्ता प्रमाण",
+    "ms": "Bukti pembekal mengikut tempoh",
+    "th": "หลักฐานผู้ให้บริการตามรอบบัญชี"
+  },
+  "全部账单": {
+    "en": "All statements",
+    "ja": "すべての請求明細",
+    "ru": "Все счета",
+    "hi": "सभी बिल विवरण",
+    "ms": "Semua penyata",
+    "th": "ใบแจ้งหนี้ทั้งหมด"
+  },
+  "原币供应商成本": {
+    "en": "Supplier costs in original currencies",
+    "ja": "サプライヤー費用（原通貨）",
+    "ru": "Расходы на поставщиков в исходных валютах",
+    "hi": "मूल मुद्राओं में आपूर्तिकर्ता लागत",
+    "ms": "Kos pembekal dalam mata wang asal",
+    "th": "ต้นทุนผู้ให้บริการในสกุลเงินเดิม"
+  },
+  "原请求编号": {
+    "en": "Original request ID",
+    "ja": "元のリクエスト ID",
+    "ru": "Идентификатор исходного запроса",
+    "hi": "मूल अनुरोध आईडी",
+    "ms": "ID permintaan asal",
+    "th": "รหัสคำขอเดิม"
+  },
+  "参考和报告金额各按首次记录时间统计，实际账单按登记时间统计。各来源按原币列示。": {
+    "en": "Reference and reported amounts use their own first recorded times. Actual statements use their registration time. Amounts are shown in their original currencies.",
+    "ja": "参考金額と報告金額はそれぞれの初回記録時点、実際の請求明細は登録時点で集計します。金額は原通貨で表示します。",
+    "ru": "Справочные и отчётные суммы учитываются по времени первой записи каждой из них. Фактические счета учитываются по времени регистрации. Суммы приведены в исходных валютах.",
+    "hi": "संदर्भ और रिपोर्ट की गई राशियाँ अपने पहले रिकॉर्ड के समय पर गिनी जाती हैं। वास्तविक बिल पंजीकरण के समय पर गिने जाते हैं। राशियाँ मूल मुद्राओं में दिखाई जाती हैं।",
+    "ms": "Amaun rujukan dan amaun dilaporkan menggunakan masa pertama setiap amaun direkod. Penyata sebenar menggunakan masa pendaftaran. Amaun dipaparkan dalam mata wang asal.",
+    "th": "ยอดอ้างอิงและยอดที่รายงานนับตามเวลาบันทึกครั้งแรกของแต่ละยอด ใบแจ้งหนี้จริงนับตามเวลาลงทะเบียน แสดงยอดในสกุลเงินเดิม"
+  },
+  "参考金额与同币种供应商报告金额按服务期间列示，金额覆盖以供应商账单为准。": {
+    "en": "Reference amounts and supplier reports in the statement currency are shown for the service period. The supplier statement defines its own coverage.",
+    "ja": "参考金額と請求通貨でのサプライヤー報告額はサービス期間ごとに表示します。請求対象の範囲はサプライヤーの明細に従います。",
+    "ru": "Справочные суммы и суммы по данным поставщика в валюте счёта приведены за период оказания услуг. Охват определяется самим счётом поставщика.",
+    "hi": "संदर्भ राशियाँ और बिल की मुद्रा में आपूर्तिकर्ता की रिपोर्ट सेवा अवधि के लिए दिखाई जाती हैं। राशि का कवरेज आपूर्तिकर्ता के बिल से तय होता है।",
+    "ms": "Amaun rujukan dan laporan pembekal dalam mata wang penyata dipaparkan bagi tempoh perkhidmatan. Liputan amaun ditentukan oleh penyata pembekal.",
+    "th": "แสดงยอดอ้างอิงและยอดที่ผู้ให้บริการรายงานในสกุลเงินของใบแจ้งหนี้ตามช่วงให้บริการ ขอบเขตยอดเงินเป็นไปตามใบแจ้งหนี้ของผู้ให้บริการ"
+  },
+  "参考金额记录时间": {
+    "en": "Reference amount recorded at",
+    "ja": "参考金額の記録時刻",
+    "ru": "Время записи справочной суммы",
+    "hi": "संदर्भ राशि दर्ज करने का समय",
+    "ms": "Masa amaun rujukan direkod",
+    "th": "เวลาบันทึกยอดอ้างอิง"
+  },
+  "受理月份": {
+    "en": "Request acceptance month",
+    "ja": "リクエスト受付月",
+    "ru": "Месяц приёма запроса",
+    "hi": "अनुरोध स्वीकार करने का महीना",
+    "ms": "Bulan penerimaan permintaan",
+    "th": "เดือนที่รับคำขอ"
+  },
+  "受理月份 {month}": {
+    "en": "Accepted in {month}",
+    "ja": "受付月 {month}",
+    "ru": "Месяц приёма: {month}",
+    "hi": "स्वीकृति का महीना {month}",
+    "ms": "Diterima pada {month}",
+    "th": "รับคำขอในเดือน {month}"
+  },
+  "各币种原始收支": {
+    "en": "Receipts and payments by original currency",
+    "ja": "原通貨別の入出金",
+    "ru": "Поступления и выплаты по исходным валютам",
+    "hi": "मूल मुद्रा के अनुसार प्राप्तियाँ और भुगतान",
+    "ms": "Terimaan dan bayaran mengikut mata wang asal",
+    "th": "รายรับและรายจ่ายตามสกุลเงินเดิม"
+  },
+  "同币种供应商报告成本": {
+    "en": "Supplier-reported cost in the statement currency",
+    "ja": "請求通貨でのサプライヤー報告コスト",
+    "ru": "Стоимость по данным поставщика в валюте счёта",
+    "hi": "बिल की मुद्रा में आपूर्तिकर्ता की रिपोर्ट की गई लागत",
+    "ms": "Kos dilaporkan pembekal dalam mata wang penyata",
+    "th": "ต้นทุนที่ผู้ให้บริการรายงานในสกุลเงินของใบแจ้งหนี้"
+  },
+  "尝试编号": {
+    "en": "Attempt ID",
+    "ja": "試行 ID",
+    "ru": "Идентификатор попытки",
+    "hi": "प्रयास आईडी",
+    "ms": "ID percubaan",
+    "th": "รหัสการลอง"
+  },
+  "履约成本 清算币种": {
+    "en": "Fulfillment cost in settlement currency",
+    "ja": "決済通貨建ての履行コスト",
+    "ru": "Затраты на выполнение в валюте расчётов",
+    "hi": "निपटान मुद्रा में पूर्ति लागत",
+    "ms": "Kos pemenuhan dalam mata wang penyelesaian",
+    "th": "ต้นทุนการให้บริการในสกุลเงินที่ใช้ชำระบัญชี"
+  },
+  "已按供应商筛选": {
+    "en": "Filtered by supplier",
+    "ja": "サプライヤーで絞り込み中",
+    "ru": "Применён фильтр по поставщику",
+    "hi": "आपूर्तिकर्ता के अनुसार फ़िल्टर किया गया",
+    "ms": "Ditapis mengikut pembekal",
+    "th": "กรองตามผู้ให้บริการแล้ว"
+  },
+  "所选期间没有供应商金额记录。": {
+    "en": "No supplier amounts were recorded in the selected period.",
+    "ja": "選択した期間に記録されたサプライヤー金額はありません。",
+    "ru": "За выбранный период суммы поставщиков не зарегистрированы.",
+    "hi": "चुनी हुई अवधि में कोई आपूर्तिकर्ता राशि दर्ज नहीं हुई।",
+    "ms": "Tiada amaun pembekal direkodkan dalam tempoh yang dipilih.",
+    "th": "ไม่มีการบันทึกยอดของผู้ให้บริการในช่วงที่เลือก"
+  },
+  "报告金额记录时间": {
+    "en": "Reported amount recorded at",
+    "ja": "報告金額の記録時刻",
+    "ru": "Время записи суммы по отчёту",
+    "hi": "रिपोर्ट की गई राशि दर्ज करने का समय",
+    "ms": "Masa amaun dilaporkan direkod",
+    "th": "เวลาบันทึกยอดที่รายงาน"
+  },
+  "按供应商和请求受理的 UTC 月份汇总尝试。多天缺少金额证据的账期集中核对。": {
+    "en": "Attempts are grouped by supplier and UTC acceptance month. Review periods with missing amounts across multiple days together.",
+    "ja": "試行はサプライヤーと UTC の受付月別に集計します。複数日にわたり金額の証拠が不足する期間はまとめて確認します。",
+    "ru": "Попытки сгруппированы по поставщикам и месяцам приёма запросов в UTC. Периоды без сведений о суммах в течение нескольких дней сверяются целиком.",
+    "hi": "प्रयास आपूर्तिकर्ता और अनुरोध स्वीकृति के UTC महीने के अनुसार समूहित हैं। कई दिनों तक राशि का प्रमाण न होने वाली अवधियों की एक साथ जाँच करें।",
+    "ms": "Percubaan dikumpulkan mengikut pembekal dan bulan penerimaan UTC. Semak bersama tempoh yang tiada bukti amaun pada beberapa hari.",
+    "th": "รวมการลองตามผู้ให้บริการและเดือนที่รับคำขอในเวลา UTC ตรวจสอบเป็นรอบเมื่อขาดหลักฐานยอดเงินหลายวัน"
+  },
+  "按供应商账期保留原尝试。": {
+    "en": "Original attempts are retained by supplier period.",
+    "ja": "元の試行はサプライヤーの請求期間ごとに保持します。",
+    "ru": "Исходные попытки сохраняются по расчётным периодам поставщика.",
+    "hi": "मूल प्रयास आपूर्तिकर्ता की बिलिंग अवधि के अनुसार रखे जाते हैं।",
+    "ms": "Percubaan asal disimpan mengikut tempoh pembekal.",
+    "th": "เก็บการลองเดิมตามรอบบัญชีของผู้ให้บริการ"
+  },
+  "按请求受理时间查询": {
+    "en": "Filter by request acceptance time",
+    "ja": "リクエスト受付時刻で絞り込み",
+    "ru": "Фильтр по времени приёма запроса",
+    "hi": "अनुरोध स्वीकृति समय के अनुसार फ़िल्टर करें",
+    "ms": "Tapis mengikut masa penerimaan permintaan",
+    "th": "กรองตามเวลารับคำขอ"
+  },
+  "按账单服务期间查询": {
+    "en": "Filter by statement service period",
+    "ja": "請求明細のサービス期間で絞り込み",
+    "ru": "Фильтр по периоду оказания услуг в счёте",
+    "hi": "बिल की सेवा अवधि के अनुसार फ़िल्टर करें",
+    "ms": "Tapis mengikut tempoh perkhidmatan penyata",
+    "th": "กรองตามช่วงให้บริการในใบแจ้งหนี้"
+  },
+  "按账单登记时间查询": {
+    "en": "Filter by statement registration time",
+    "ja": "請求明細の登録時刻で絞り込み",
+    "ru": "Фильтр по времени регистрации счёта",
+    "hi": "बिल पंजीकरण समय के अनुसार फ़िल्टर करें",
+    "ms": "Tapis mengikut masa pendaftaran penyata",
+    "th": "กรองตามเวลาลงทะเบียนใบแจ้งหนี้"
+  },
+  "按量账单": {
+    "en": "Usage-based statements",
+    "ja": "従量制の請求明細",
+    "ru": "Счета по фактическому использованию",
+    "hi": "उपयोग आधारित बिल",
+    "ms": "Penyata berasaskan penggunaan",
+    "th": "ใบแจ้งหนี้ตามปริมาณการใช้งาน"
+  },
+  "按金额记录时间查询": {
+    "en": "Filter by amount recording time",
+    "ja": "金額の記録時刻で絞り込み",
+    "ru": "Фильтр по времени записи суммы",
+    "hi": "राशि दर्ज करने के समय के अनुसार फ़िल्टर करें",
+    "ms": "Tapis mengikut masa amaun direkod",
+    "th": "กรองตามเวลาบันทึกยอดเงิน"
+  },
+  "无账单记录": {
+    "en": "No statement recorded",
+    "ja": "請求明細の登録なし",
+    "ru": "Счёт не зарегистрирован",
+    "hi": "कोई बिल दर्ज नहीं है",
+    "ms": "Tiada penyata direkodkan",
+    "th": "ไม่มีการบันทึกใบแจ้งหนี้"
+  },
+  "无金额证据": {
+    "en": "No amount evidence",
+    "ja": "金額の証拠なし",
+    "ru": "Нет сведений о сумме",
+    "hi": "राशि का प्रमाण नहीं है",
+    "ms": "Tiada bukti amaun",
+    "th": "ไม่มีหลักฐานยอดเงิน"
+  },
+  "有参考金额": {
+    "en": "Reference amount available",
+    "ja": "参考金額あり",
+    "ru": "Есть справочная сумма",
+    "hi": "संदर्भ राशि उपलब्ध है",
+    "ms": "Amaun rujukan tersedia",
+    "th": "มียอดอ้างอิง"
+  },
+  "未派发": {
+    "en": "Not dispatched",
+    "ja": "未送信",
+    "ru": "Не отправлено",
+    "hi": "प्रेषित नहीं किया गया",
+    "ms": "Belum dihantar",
+    "th": "ยังไม่ได้ส่ง"
+  },
+  "来源": {
+    "en": "Source",
+    "ja": "ソース",
+    "ru": "Источник",
+    "hi": "स्रोत",
+    "ms": "Sumber",
+    "th": "แหล่งที่มา"
+  },
+  "次尝试": {
+    "en": "attempts",
+    "ja": "回の試行",
+    "ru": "попытки",
+    "hi": "प्रयास",
+    "ms": "percubaan",
+    "th": "ครั้งที่ลอง"
+  },
+  "每行是一笔上游尝试。查询范围最多一个 UTC 日历月，可用完整请求或尝试编号查询历史记录。": {
+    "en": "Each row is one upstream attempt. A query covers up to one UTC calendar month. Use the full request or attempt ID to find older records.",
+    "ja": "各行は上流への 1 回の試行です。検索範囲は UTC の暦月 1 か月までです。過去の記録は完全なリクエスト ID または試行 ID で検索できます。",
+    "ru": "В каждой строке указана одна попытка обращения к поставщику. Запрос охватывает не более одного календарного месяца UTC. Старые записи можно найти по полному идентификатору запроса или попытки.",
+    "hi": "हर पंक्ति एक अपस्ट्रीम प्रयास है। खोज की अवधि अधिकतम एक UTC कैलेंडर महीना है। पुराने रिकॉर्ड के लिए पूरी अनुरोध या प्रयास आईडी का उपयोग करें।",
+    "ms": "Setiap baris ialah satu percubaan huluan. Carian meliputi sehingga satu bulan kalendar UTC. Gunakan ID permintaan atau percubaan yang lengkap bagi rekod lama.",
+    "th": "แต่ละแถวคือการลองส่งไปยังผู้ให้บริการต้นทางหนึ่งครั้ง ค้นหาได้สูงสุดหนึ่งเดือนปฏิทิน UTC ใช้รหัสคำขอหรือรหัสการลองแบบเต็มเพื่อค้นหารายการเก่า"
+  },
+  "登记实际账单成本": {
+    "en": "Registered actual statement cost",
+    "ja": "登録済み実請求額",
+    "ru": "Зарегистрированные затраты по фактическому счёту",
+    "hi": "पंजीकृत वास्तविक बिल लागत",
+    "ms": "Kos penyata sebenar yang didaftarkan",
+    "th": "ต้นทุนใบแจ้งหนี้จริงที่ลงทะเบียน"
+  },
+  "等待上游结果": {
+    "en": "Awaiting upstream outcome",
+    "ja": "上流の結果待ち",
+    "ru": "Ожидается результат поставщика",
+    "hi": "अपस्ट्रीम परिणाम की प्रतीक्षा है",
+    "ms": "Menunggu hasil huluan",
+    "th": "รอผลจากผู้ให้บริการต้นทาง"
+  },
+  "系统结算有可靠用量的原请求。": {
+    "en": "The system settles the original request when reliable usage is available.",
+    "ja": "信頼できる使用量が判明すると、元のリクエストをシステムが精算します。",
+    "ru": "Система рассчитывает исходный запрос при наличии надёжных данных об использовании.",
+    "hi": "भरोसेमंद उपयोग डेटा मिलने पर सिस्टम मूल अनुरोध का निपटान करता है।",
+    "ms": "Sistem menyelesaikan permintaan asal apabila penggunaan yang dipercayai tersedia.",
+    "th": "ระบบชำระรายการคำขอเดิมเมื่อมีข้อมูลการใช้งานที่เชื่อถือได้"
+  },
+  "结算币种业务成本": {
+    "en": "Operating costs in settlement currency",
+    "ja": "決済通貨建ての事業コスト",
+    "ru": "Операционные затраты в валюте расчётов",
+    "hi": "निपटान मुद्रा में परिचालन लागत",
+    "ms": "Kos operasi dalam mata wang penyelesaian",
+    "th": "ต้นทุนดำเนินงานในสกุลเงินที่ใช้ชำระบัญชี"
+  },
+  "缺少金额证据": {
+    "en": "Missing amount evidence",
+    "ja": "金額の証拠が不足",
+    "ru": "Нет сведений о сумме",
+    "hi": "राशि का प्रमाण अनुपलब्ध",
+    "ms": "Bukti amaun belum tersedia",
+    "th": "ขาดหลักฐานยอดเงิน"
+  },
+  "缺少金额证据的尝试": {
+    "en": "Attempts without amount evidence",
+    "ja": "金額の証拠がない試行",
+    "ru": "Попытки без сведений о сумме",
+    "hi": "राशि के प्रमाण के बिना प्रयास",
+    "ms": "Percubaan tanpa bukti amaun",
+    "th": "การลองที่ไม่มีหลักฐานยอดเงิน"
+  },
+  "订阅账单": {
+    "en": "Subscription statements",
+    "ja": "サブスクリプションの請求明細",
+    "ru": "Счета за подписку",
+    "hi": "सब्सक्रिप्शन बिल",
+    "ms": "Penyata langganan",
+    "th": "ใบแจ้งหนี้การสมัครใช้บริการ"
+  },
+  "订阅账单计费": {
+    "en": "Billed by subscription statement",
+    "ja": "サブスクリプション明細で請求",
+    "ru": "Оплачивается по счёту за подписку",
+    "hi": "सब्सक्रिप्शन बिल के अनुसार शुल्क",
+    "ms": "Dibilkan melalui penyata langganan",
+    "th": "คิดค่าบริการตามใบแจ้งหนี้การสมัครใช้บริการ"
+  },
+  "请求或尝试编号": {
+    "en": "Request or attempt ID",
+    "ja": "リクエストまたは試行 ID",
+    "ru": "Идентификатор запроса или попытки",
+    "hi": "अनुरोध या प्रयास आईडी",
+    "ms": "ID permintaan atau percubaan",
+    "th": "รหัสคำขอหรือการลอง"
+  },
+  "调用请求": {
+    "en": "Model requests",
+    "ja": "モデルリクエスト",
+    "ru": "Запросы к моделям",
+    "hi": "मॉडल अनुरोध",
+    "ms": "Permintaan model",
+    "th": "คำขอใช้งานโมเดล"
+  },
+  "账期核对": {
+    "en": "Period reconciliation",
+    "ja": "請求期間の照合",
+    "ru": "Сверка за период",
+    "hi": "अवधि का मिलान",
+    "ms": "Penyelarasan tempoh",
+    "th": "กระทบยอดตามรอบบัญชี"
+  },
+  "集中核对账单": {
+    "en": "Reconcile supplier statements",
+    "ja": "サプライヤーの請求明細をまとめて照合",
+    "ru": "Сверить счета поставщика",
+    "hi": "आपूर्तिकर्ता के बिलों का मिलान करें",
+    "ms": "Selaraskan penyata pembekal",
+    "th": "กระทบยอดใบแจ้งหนี้ผู้ให้บริการ"
+  }
+}

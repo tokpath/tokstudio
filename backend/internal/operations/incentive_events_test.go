@@ -49,32 +49,61 @@ func TestIncentiveRelayUsesDurableFactsAndSafeAudience(t *testing.T) {
 	if _, e = inc.SetPolicy(ctx, nil, a.actor, op, incentives.PolicyInput{Evidence: "sensitive raw bank proof never send", ThresholdMoney: ledger.FromInt64(10), RewardValiditySeconds: 3600}); e != nil {
 		t.Fatal(e)
 	}
+	state, e := org.GetBusinessStatus(ctx, nil, op)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = org.SetBusinessStatus(ctx, nil, organization.SetBusinessStatusInput{ActorStaffID: a.actor, OperatorID: op, Feature: organization.Registration, Enabled: true, ExpectedVersion: state.Version, EvidenceReference: "notice test"}, nil); e != nil {
+		t.Fatal(e)
+	}
+	challenge, e := org.BeginRegistration(ctx, nil, organization.RegistrationIntentRequest{BrandID: platform.Brand.ID, Email: "notice-customer@example.test", Password: "notice-test-password"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = org.VerifyEmail(ctx, nil, challenge.Intent.ID, challenge.VerificationToken); e != nil {
+		t.Fatal(e)
+	}
+	registration, e := org.CompleteRegistration(ctx, nil, organization.CompleteRegistrationInput{IntentID: challenge.Intent.ID, VerificationToken: challenge.VerificationToken})
+	if e != nil {
+		t.Fatal(e)
+	}
+	customer := registration.Customer.ID
+	if _, e = inc.GrantQualification(ctx, nil, a.actor, op, customer, "sensitive manual qualification proof"); e != nil {
+		t.Fatal(e)
+	}
 	s.Authorize = org
 	s.Recipients = nil
 	sink := IncentiveNotifications{Operations: s, Audience: inc}
+	var policy incentives.Event
+	if e = s.DB.First(&policy, "kind='policy.changed'").Error; e != nil {
+		t.Fatal(e)
+	}
+	if e = inc.PublishEvent(ctx, nil, policy.ID, sink); e != nil {
+		t.Fatalf("routine policy event should be acknowledged without selecting recipients: %v", e)
+	}
 	var event incentives.Event
-	if e = s.DB.First(&event).Error; e != nil {
+	if e = s.DB.First(&event, "kind='qualification.manually_granted'").Error; e != nil {
 		t.Fatal(e)
 	}
 	if e := inc.PublishEvent(ctx, nil, event.ID, sink); !errors.Is(e, ErrNotReady) {
 		t.Fatalf("partial relay committed without recipient verification: %v", e)
 	}
 	var published int64
-	if e = s.DB.Model(&incentives.Event{}).Where("published_at IS NOT NULL").Count(&published).Error; e != nil || published != 0 {
+	if e = s.DB.Model(&incentives.Event{}).Where("id=? AND published_at IS NOT NULL", event.ID).Count(&published).Error; e != nil || published != 0 {
 		t.Fatalf("failed notice lost original retryable event: %d %v", published, e)
 	}
-	s.Recipients = operationRecipients{operator: op, customer: a.actor}
+	s.Recipients = operationRecipients{operator: op, customer: customer}
 	if e := inc.PublishEvent(ctx, nil, event.ID, sink); e != nil {
 		t.Fatalf("durable relay failed: %v", e)
 	}
 	if e := inc.PublishEvent(ctx, nil, event.ID, sink); e != nil {
 		t.Fatalf("published event replay failed: %v", e)
 	}
-	notices, e := s.ListNotifications(ctx, a.actor, op, nil, 20)
+	notices, e := s.ListNotifications(ctx, customer, op, nil, 20)
 	if e != nil || len(notices) != 1 {
 		t.Fatal(notices, e)
 	}
-	if strings.Contains(notices[0].Body, "sensitive") || notices[0].RecipientID != a.actor || notices[0].Title != "推广经营规则已更新" {
+	if strings.Contains(notices[0].Body, "sensitive") || notices[0].RecipientID != customer || notices[0].Title != "推广资格已取得" {
 		t.Fatalf("raw evidence leaked or audience changed: %+v", notices)
 	}
 	event.Kind = "commission.source_restricted"

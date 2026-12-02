@@ -421,10 +421,54 @@ func actualCostError(err error) error {
 	return err
 }
 func (s *Service) Actuals(ctx context.Context, id string) ([]ActualCost, error) {
+	return s.ActualsPage(ctx, ActualCostFilter{ID: id, Limit: 100})
+}
+
+type ActualCostFilter struct {
+	ID, Currency, Supplier, Kind string
+	From, To, Before             time.Time
+	RegisteredBefore             time.Time
+	ServicePeriod                bool
+	BeforeID                     string
+	Limit                        int
+}
+
+func (s *Service) ActualsPage(ctx context.Context, filter ActualCostFilter) ([]ActualCost, error) {
 	var out []ActualCost
-	q := s.DB.WithContext(ctx).Order("created_at DESC,id DESC").Limit(100)
-	if id != "" {
-		q = q.Where("id=?", id)
+	q := s.DB.WithContext(ctx).Order("created_at DESC,id DESC").Limit(filter.Limit)
+	if filter.ID != "" {
+		q = q.Where("id=?", filter.ID)
+	}
+	if filter.Currency != "" {
+		q = q.Where("currency=?", filter.Currency)
+	}
+	if filter.Supplier != "" {
+		q = q.Where("provider_id=?", filter.Supplier)
+	}
+	switch filter.Kind {
+	case "", "all":
+	case "api-billed":
+		q = q.Where("subscription_kind=''")
+	case "subscription-billed":
+		q = q.Where("subscription_kind<>''")
+	default:
+		return nil, ErrInput
+	}
+	if filter.ServicePeriod {
+		q = q.Where("ends_at>? AND starts_at<?", filter.From, filter.To)
+	} else {
+		if !filter.From.IsZero() {
+			q = q.Where("created_at>=?", filter.From)
+		}
+		if !filter.To.IsZero() {
+			q = q.Where("created_at<?", filter.To)
+		}
+	}
+	if !filter.RegisteredBefore.IsZero() {
+		q = q.Where("created_at<?", filter.RegisteredBefore)
+	}
+	if filter.BeforeID != "" {
+		q = q.Where("(created_at,id)<(?,?)", filter.Before, filter.BeforeID)
 	}
 	e := q.Find(&out).Error
 	return out, e

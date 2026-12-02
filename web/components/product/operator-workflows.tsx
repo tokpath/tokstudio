@@ -21,6 +21,7 @@ import { OperatorInvoicesScreen } from "./operator-invoices";
 import { OperatorCommissionsScreen } from "./operator-commissions";
 import { ReadinessAction, ReadinessSchema } from "./readiness";
 import { CustomerContextFilters, emptyCustomerContextFilters, type CustomerContextFilterValues } from "./customer-context-filters";
+import { auditListHref } from "./request-audit";
 
 export function OperatorWorkflowScreen({ operatorID, resource, record, supplierPool }: { operatorID: string; resource: string; record?: string; supplierPool?: SupplierPoolSelection }) {
   const { t } = useI18n();
@@ -62,7 +63,7 @@ export function OperatorOverview({ operatorID }: { operatorID: string }) {
   ].filter(task => canReadResource(workspace, task.resource) && ["owner", "finance", "support"].includes(focus) && task.rows.length > 0);
   const metrics: Record<string, string> = Object.fromEntries((overview.data?.items || []).flatMap(item => typeof item.values.metric === "string" && SignedDecimal.safeParse(item.values.value).success ? [[item.values.metric, item.values.value as string]] : []));
   const metricVisible = (metric: typeof metricDefinitions[number]) => focus === "finance" ? ["receipt-valuations", "payments", "refunds"].includes(metric.resource) : focus === "technology" ? metric.resource === "requests" : focus !== "support";
-  const applicableMetrics = metricDefinitions.filter(metric => metricVisible(metric) && (!isPlatform || !upstreamMetricKeys.has(metric.key)));
+  const applicableMetrics = metricDefinitions.filter(metric => metricVisible(metric) && (!isPlatform || !upstreamMetricKeys.has(metric.key)) && (isPlatform || metric.key !== "unverified_costs"));
   const outstanding = applicableMetrics.filter(metric => metric.task && metrics[metric.key] && !/^0(?:\.0+)?$/.test(metrics[metric.key]));
   const unknownTasks = overview.data && applicableMetrics.some(metric => metric.task && metrics[metric.key] === undefined);
   const activeRisks = (risks.data?.items || []).filter(row => ["warning", "critical"].includes(row.status || "") && (!isPlatform || !upstreamMetricKeys.has(String(row.values.metric))));
@@ -71,6 +72,15 @@ export function OperatorOverview({ operatorID }: { operatorID: string }) {
   const focusTitles: Record<string, string> = { owner: "经营总览与待办", finance: "今天需要核实的资金事项", technology: "今天需要处理的服务异常", support: "今天需要跟进的客户事项", operations: "今天需要处理的经营事项" };
   const focusResources: Record<string, string[]> = { owner: ["customers", "plans", "payments", isPlatform ? "providers" : "procurement"], finance: ["payments", "refunds", "reconciliation", "withdrawals", "invoices"], technology: ["requests", "providers", "routes", "jobs"], support: ["customers", "orders", "refunds", "restrictions"], operations: ["customers", "plans", "marketing", "coverage", "alerts", isPlatform ? "providers" : "procurement"] };
   const destination = (resource: string) => operatorResourcePath(operatorID, resource === "receipt-valuations" ? "payments?section=pending" : resource);
+  const reviewLink = (key: string) => {
+    if (!canReadResource(workspace, "requests")) return undefined;
+    const row = overview.data?.items.find(item => item.values.metric === key);
+    const from = row?.values.review_from, to = row?.values.review_to;
+    if (typeof from !== "string" || typeof to !== "string") return undefined;
+    if (key === "pending_usage") return auditListHref(operatorID, "requests", { from, to }, { status: "awaiting_usage" });
+    if (key === "unverified_costs") return auditListHref(operatorID, "requests", { from, to }, { view: "supplier-costs", status: "missing_evidence" });
+    return undefined;
+  };
   return <>
     <Heading eyebrow={t("经营工作台")} title={t(focusTitles[focus])} description={t("{operator}的待办、营业项目和服务责任。所有数据均来自当前空间已授权的经营范围。", { operator: workspace?.operator.name || t("当前经营方") })} actions={<span className="rounded-full border border-hairline bg-canvas-raised px-3 py-2 text-xs text-ink-mute">{workspace?.transition ? t(workspace.transition.state === "completed" ? "经营已结束" : "接管中") : workspace?.operator.kind === "platform" ? t("平台经营") : workspace?.operator.kind === "oem" ? t("OEM 独立经营") : t("渠道独立经营")}
     </span>} />
@@ -110,12 +120,14 @@ export function OperatorOverview({ operatorID }: { operatorID: string }) {
     </div>
     {overview.data && applicableMetrics.some(metric => metric.unit) && <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{applicableMetrics.filter(metric => metric.unit).map(metric => <div key={metric.key}><Stat label={t(metric.label)} value={metrics[metric.key] ?? t("尚未核实")} unit={metrics[metric.key] !== undefined ? metric.unit : undefined} detail={metrics[metric.key] !== undefined ? undefined : t("尚未取得可核实的指标，请到履约与超卖或采购页面查询原始责任。")} /><FieldHelp title={t(metric.label)}>{t(metric.detail)}</FieldHelp></div>)}
     </div>}
-    {overview.data && applicableMetrics.filter(metric => !metric.unit && metrics[metric.key] !== undefined).length > 0 && <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{applicableMetrics.filter(metric => !metric.unit && metrics[metric.key] !== undefined).map(metric => <div key={metric.key} className="rounded-control border border-hairline px-4 py-3">
-      <p className="text-xs text-ink-mute">{t(metric.label)}
-      </p>
-      <p className="mt-2 text-lg font-semibold">{metrics[metric.key]} <span className="text-xs font-normal text-ink-mute">{t("笔")}</span>
-      </p>
-    </div>)}
+    {overview.data && applicableMetrics.filter(metric => !metric.unit && metrics[metric.key] !== undefined).length > 0 && <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{applicableMetrics.filter(metric => !metric.unit && metrics[metric.key] !== undefined).map(metric => {
+      const href = reviewLink(metric.key);
+      const count = metrics[metric.key];
+      const value = metric.key === "pending_usage" ? t("{count} 个请求", { count }) : metric.key === "unverified_costs" ? t("{count} 次尝试", { count }) : `${count} ${t("笔")}`;
+      const content = <><p className="text-xs text-ink-secondary">{t(metric.label)}</p><p className="mt-2 text-lg font-semibold">{value}</p></>;
+      const style = "rounded-control border border-hairline px-4 py-3";
+      return href ? <Link key={metric.key} className={style + " hover:border-brand-emphasis"} href={href}>{content}</Link> : <div key={metric.key} className={style}>{content}</div>;
+    })}
     </div>}
     <Card className="mt-6">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
@@ -335,8 +347,8 @@ const metricDefinitions: { key: string; label: string; unit?: string; detail: st
   { key: "oversell_used_atg", label: "已使用超卖空间", unit: "ATG", detail: "只影响销售承载，不代表可以欠款调用。", resource: "coverage" },
   { key: "pending_receipt_facts", label: "实际款待核实与入账", detail: "先核实已收款原事实，避免让客户重复付款。", task: "处理实际款入账", resource: "receipt-valuations" },
   { key: "awaiting_settlement_receipts", label: "收款待核实结算金额", detail: "核实实际收款事实及订单结算金额。", task: "核实收款结算金额", resource: "receipt-valuations" },
-  { key: "pending_usage", label: "用量待核实请求", detail: "先查询原请求结果，再核实占用与结算。", task: "排查未决模型请求", resource: "requests" },
-  { key: "unverified_costs", label: "供应成本待核实", detail: "保留未决成本，不将未知金额计作零成本。", task: "核实供应商成本", resource: "requests" },
+  { key: "pending_usage", label: "用量待核实请求", detail: "系统结算有可靠用量的原请求。", resource: "requests" },
+  { key: "unverified_costs", label: "供应商成本缺少金额证据", detail: "按供应商账期保留原尝试。", resource: "requests" },
 ];
 const cardResources = new Set(["plans", "marketing", "business-status", "payment-methods"]);
 type Workflow = { eyebrow: string; title: string; description: string; steps: [string, string][]; links: string[] };

@@ -13,16 +13,26 @@ import (
 // OriginalCurrencyTotal preserves distinct bases. Income and expense are actual
 // external transfers, not recognized revenue or inferred settlement equivalents.
 type OriginalCurrencyTotal struct {
-	Currency               string         `json:"currency"`
-	Income                 ledger.Decimal `json:"income"`
-	Expense                ledger.Decimal `json:"expense"`
-	ReceiptFees            ledger.Decimal `json:"receipt_fees"`
-	NetReceipts            ledger.Decimal `json:"net_receipts"`
-	PendingReceiptFees     int64          `json:"pending_receipt_fees"`
-	SupplierReportedCost   ledger.Decimal `json:"supplier_reported_cost"`
-	SupplierReferenceCost  ledger.Decimal `json:"supplier_reference_cost"`
-	SupplierActualCost     ledger.Decimal `json:"supplier_actual_cost"`
-	SubscriptionActualCost ledger.Decimal `json:"subscription_actual_cost"`
+	Currency                string         `json:"currency"`
+	Income                  ledger.Decimal `json:"income"`
+	Expense                 ledger.Decimal `json:"expense"`
+	ReceiptFees             ledger.Decimal `json:"receipt_fees"`
+	NetReceipts             ledger.Decimal `json:"net_receipts"`
+	PendingReceiptFees      int64          `json:"pending_receipt_fees"`
+	SupplierReportedCost    ledger.Decimal `json:"supplier_reported_cost"`
+	SupplierReferenceCost   ledger.Decimal `json:"supplier_reference_cost"`
+	SupplierActualCost      ledger.Decimal `json:"supplier_actual_cost"`
+	SubscriptionActualCost  ledger.Decimal `json:"subscription_actual_cost"`
+	SupplierReportedCount   int64          `json:"supplier_reported_count"`
+	SupplierReferenceCount  int64          `json:"supplier_reference_count"`
+	SupplierActualCount     int64          `json:"supplier_actual_count"`
+	SubscriptionActualCount int64          `json:"subscription_actual_count"`
+}
+
+type SupplierCostMonth struct {
+	Month         time.Time               `json:"month"`
+	AcceptedMonth *time.Time              `json:"accepted_month,omitempty"`
+	Totals        []OriginalCurrencyTotal `json:"totals"`
 }
 
 // A posted receipt supersedes its provider observation. Before posting, a
@@ -43,7 +53,7 @@ func settlementCurrencyReceiptCash(ctx context.Context, tx *gorm.DB, op, currenc
 	return
 }
 
-func originalCurrencyFacts(ctx context.Context, tx *gorm.DB, op string, from, to time.Time, u usage.FinancialSnapshot, platform bool) ([]OriginalCurrencyTotal, error) {
+func originalCurrencyFacts(ctx context.Context, tx *gorm.DB, op string, from, to time.Time, supplierTotals []OriginalCurrencyTotal) ([]OriginalCurrencyTotal, error) {
 	totals := map[string]OriginalCurrencyTotal{}
 	type transfer struct {
 		Currency        string
@@ -87,36 +97,98 @@ func originalCurrencyFacts(ctx context.Context, tx *gorm.DB, op string, from, to
 		// Income is already the actual net received; do not deduct fees again.
 		totals[f.Currency] = r
 	}
-	if platform {
-		for _, c := range u.SupplierCosts {
-			r := totals[c.Currency]
-			r.Currency = c.Currency
-			r.SupplierReferenceCost = c.ReferenceCost
-			r.SupplierReportedCost = c.ReportedCost
-			totals[c.Currency] = r
-		}
-		var actuals []struct {
-			Currency     string
-			Amount       ledger.Decimal
-			Subscription ledger.Decimal
-		}
-		if err = tx.WithContext(ctx).Table("model_actual_costs").
-			Select("currency,COALESCE(sum(amount) FILTER(WHERE subscription_kind=''),0)::text AS amount,COALESCE(sum(amount) FILTER(WHERE subscription_kind<>''),0)::text AS subscription").
-			Where("created_at>=? AND created_at<?", from, to).Group("currency").Scan(&actuals).Error; err != nil {
-			return nil, err
-		}
-		for _, c := range actuals {
-			r := totals[c.Currency]
-			r.Currency = c.Currency
-			r.SupplierActualCost = c.Amount
-			r.SubscriptionActualCost = c.Subscription
-			totals[c.Currency] = r
-		}
+	for _, c := range supplierTotals {
+		r := totals[c.Currency]
+		r.Currency = c.Currency
+		r.SupplierReferenceCost, r.SupplierReferenceCount = c.SupplierReferenceCost, c.SupplierReferenceCount
+		r.SupplierReportedCost, r.SupplierReportedCount = c.SupplierReportedCost, c.SupplierReportedCount
+		r.SupplierActualCost, r.SupplierActualCount = c.SupplierActualCost, c.SupplierActualCount
+		r.SubscriptionActualCost, r.SubscriptionActualCount = c.SubscriptionActualCost, c.SubscriptionActualCount
+		totals[c.Currency] = r
 	}
+	return sortCurrencyTotals(totals), nil
+}
+
+func sortCurrencyTotals(totals map[string]OriginalCurrencyTotal) []OriginalCurrencyTotal {
 	out := make([]OriginalCurrencyTotal, 0, len(totals))
 	for _, r := range totals {
 		out = append(out, r)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Currency < out[j].Currency })
-	return out, nil
+	return out
+}
+
+func supplierCostFacts(ctx context.Context, tx *gorm.DB, from, to time.Time, u usage.FinancialSnapshot) ([]OriginalCurrencyTotal, []SupplierCostMonth, error) {
+	var actuals []struct {
+		Currency          string
+		Month             *time.Time
+		Amount            ledger.Decimal
+		Subscription      ledger.Decimal
+		AmountCount       int64
+		SubscriptionCount int64
+	}
+	err := tx.WithContext(ctx).Raw(`SELECT currency,month,
+ COALESCE(sum(amount) FILTER(WHERE subscription_kind=''),0)::text AS amount,
+ COALESCE(sum(amount) FILTER(WHERE subscription_kind<>''),0)::text AS subscription,
+ count(*) FILTER(WHERE subscription_kind='') AS amount_count,
+ count(*) FILTER(WHERE subscription_kind<>'') AS subscription_count
+ FROM (SELECT currency,date_trunc('month',created_at,'UTC') AS month,amount,subscription_kind FROM model_actual_costs WHERE created_at>=? AND created_at<?) bills
+ GROUP BY GROUPING SETS ((currency),(month,currency))`, from, to).Scan(&actuals).Error
+	if err != nil {
+		return nil, nil, err
+	}
+	type period struct{ month, acceptedMonth time.Time }
+	totals := map[period]map[string]OriginalCurrencyTotal{}
+	currencies := func(month, acceptedMonth *time.Time) map[string]OriginalCurrencyTotal {
+		key := period{}
+		if month != nil {
+			key.month = month.UTC()
+		}
+		if acceptedMonth != nil {
+			key.acceptedMonth = acceptedMonth.UTC()
+		}
+		if totals[key] == nil {
+			totals[key] = map[string]OriginalCurrencyTotal{}
+		}
+		return totals[key]
+	}
+	for _, costs := range [][]usage.SupplierCurrencyCosts{u.SupplierCosts, u.SupplierCostMonths} {
+		for _, c := range costs {
+			rows := currencies(c.Month, c.AcceptedMonth)
+			r := rows[c.Currency]
+			r.Currency = c.Currency
+			r.SupplierReferenceCost, r.SupplierReferenceCount = c.ReferenceCost, c.ReferenceCount
+			r.SupplierReportedCost, r.SupplierReportedCount = c.ReportedCost, c.ReportedCount
+			rows[c.Currency] = r
+		}
+	}
+	for _, bill := range actuals {
+		rows := currencies(bill.Month, nil)
+		r := rows[bill.Currency]
+		r.Currency = bill.Currency
+		r.SupplierActualCost, r.SupplierActualCount = bill.Amount, bill.AmountCount
+		r.SubscriptionActualCost, r.SubscriptionActualCount = bill.Subscription, bill.SubscriptionCount
+		rows[bill.Currency] = r
+	}
+	months := []SupplierCostMonth{}
+	for period, rows := range totals {
+		if !period.month.IsZero() {
+			item := SupplierCostMonth{Month: period.month, Totals: sortCurrencyTotals(rows)}
+			if !period.acceptedMonth.IsZero() {
+				item.AcceptedMonth = &period.acceptedMonth
+			}
+			months = append(months, item)
+		}
+	}
+	sort.Slice(months, func(i, j int) bool {
+		a, b := months[i], months[j]
+		if !a.Month.Equal(b.Month) {
+			return a.Month.After(b.Month)
+		}
+		if a.AcceptedMonth == nil || b.AcceptedMonth == nil {
+			return a.AcceptedMonth != nil
+		}
+		return a.AcceptedMonth.After(*b.AcceptedMonth)
+	})
+	return sortCurrencyTotals(totals[period{}]), months, nil
 }

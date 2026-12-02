@@ -3,6 +3,7 @@ import { request } from "@/lib/api-client";
 import { collection, KeySchema, ModelSchema, ResourcePageSchema, type Session } from "@/lib/contracts";
 import { canReadResource } from "@/lib/navigation";
 import type { ResourceListState } from "./operator-list-state";
+import { isAuditList } from "./request-audit";
 
 type StaffSession = Extract<Session, { kind: "staff" }>;
 type StaffWorkspace = StaffSession["workspaces"][number];
@@ -18,9 +19,14 @@ export function resourcePageQuery(operatorID: string | undefined, resource: stri
   const resourceName = resource.split("/")[0];
   const parameters = new URLSearchParams();
   if (resourceName === "ledger" && filters.include_auxiliary === "true") parameters.set("include_auxiliary", "true");
-  if (resourceName === "requests" && !filters.q && !record) {
-    if (filters.from) parameters.set("from", filters.from);
-    if (filters.to) parameters.set("to", filters.to);
+  if (isAuditList(resourceName)) {
+    for (const key of ["supplier", "currency", "basis", "accepted_month"] as const) {
+      if (filters[key]) parameters.set(key, filters[key]);
+    }
+    if (!filters.q && !record) {
+      if (filters.from) parameters.set("from", filters.from);
+      if (filters.to) parameters.set("to", filters.to);
+    }
   }
   if (filters.cursor) parameters.set("cursor", filters.cursor);
   if (filters.q) parameters.set("q", filters.q);

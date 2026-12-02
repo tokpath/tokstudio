@@ -111,6 +111,27 @@ func TestPostgresTakeoverPreservesHistoricalExportsAndPendingNotifications(t *te
 		if _, err := a.Incentives.SetPolicy(ctx, nil, owner, platform, incentives.PolicyInput{ThresholdMoney: ledger.FromInt64(100), RewardValiditySeconds: 86400}); err != nil {
 			t.Fatal(err)
 		}
+		platformStatus, err := a.Organization.GetBusinessStatus(ctx, nil, platform)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = a.Organization.SetBusinessStatus(ctx, nil, organization.SetBusinessStatusInput{ActorStaffID: owner, OperatorID: platform, Feature: organization.Registration, Enabled: true, ExpectedVersion: platformStatus.Version, EvidenceReference: "notification isolation test"}, exitReadiness{}); err != nil {
+			t.Fatal(err)
+		}
+		registration, err := a.Organization.BeginRegistration(ctx, nil, organization.RegistrationIntentRequest{BrandID: a.Installation.BrandID, Email: "notification-isolation@example.test", Password: "isolation-test-password"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = a.Organization.VerifyEmail(ctx, nil, registration.Intent.ID, registration.VerificationToken); err != nil {
+			t.Fatal(err)
+		}
+		customer, err := a.Organization.CompleteRegistration(ctx, nil, organization.CompleteRegistrationInput{IntentID: registration.Intent.ID, VerificationToken: registration.VerificationToken})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.Incentives.GrantQualification(ctx, nil, owner, platform, customer.Customer.ID, "isolated platform qualification"); err != nil {
+			t.Fatal(err)
+		}
 		for range 2 {
 			if err := a.queueIncentiveNotifications(ctx); err != nil {
 				t.Fatal(err)
@@ -127,10 +148,13 @@ func TestPostgresTakeoverPreservesHistoricalExportsAndPendingNotifications(t *te
 		for _, notice := range notices {
 			titles[notice.Title]++
 		}
-		for _, title := range []string{"推广资格已取得", "余额提现已申请", "余额提现已取消"} {
+		for _, title := range []string{"推广资格已取得", "余额提现已取消"} {
 			if titles[title] != 1 {
 				t.Fatalf("missing or duplicated transferred notice %s: %v", title, titles)
 			}
+		}
+		if titles["余额提现已申请"] != 0 {
+			t.Fatal("routine receipt appeared in the replaced operator's inbox", titles)
 		}
 		var misplaced, pending, healthy int64
 		if err := a.DB.Model(&operations.Notification{}).Where("recipient_id=? AND operator_id<>? AND business_key LIKE 'incentive:%'", s.customer, s.oem).Count(&misplaced).Error; err != nil || misplaced != 0 {
@@ -139,7 +163,7 @@ func TestPostgresTakeoverPreservesHistoricalExportsAndPendingNotifications(t *te
 		if err := a.DB.Model(&incentives.Event{}).Where("published_at IS NULL").Count(&pending).Error; err != nil || pending != 2 {
 			t.Fatal("valid events stuck behind failed events", pending, err)
 		}
-		if err := a.DB.Model(&operations.Notification{}).Where("operator_id=? AND title=?", platform, "推广经营规则已更新").Count(&healthy).Error; err != nil || healthy != 1 {
+		if err := a.DB.Model(&operations.Notification{}).Where("operator_id=? AND title=?", platform, "推广资格已取得").Count(&healthy).Error; err != nil || healthy != 1 {
 			t.Fatal("another brand's notice was blocked", healthy, err)
 		}
 		var jobs int64

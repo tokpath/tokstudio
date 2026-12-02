@@ -1,4 +1,4 @@
-export const pendingRequestStatuses = ["accepted", "executing", "submitted", "awaiting_usage", "cancellation_requested"];
+export const pendingRequestStatuses = ["accepted", "executing", "submitted", "awaiting_usage"];
 
 const reasonLabels: Record<string, string> = {
   route_capacity_or_health_unavailable: "模型暂时不可用，请稍后重试。",

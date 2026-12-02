@@ -67,12 +67,13 @@ test("customer Key edits retain authored input, precise money, and the existing 
   });
   await page.goto("/workspace/keys"); await page.getByRole("button", { name: text("zh", "编辑配置"), exact: true }).click();
   await page.getByLabel("名称", { exact: true }).fill("查看详情"); await page.getByLabel("ATG 预算上限", { exact: true }).fill("7.000000000000000001");
+  const selector = page.getByRole("dialog").getByTestId("language-selector");
   for (const locale of ["en", "ja", "ru", "hi", "ms", "th", "zh"] as const) {
-    await page.getByTestId("language-selector").selectOption(locale);
+    await selector.selectOption(locale);
     await expect(page.getByLabel(text(locale, "名称"), { exact: true })).toHaveValue("查看详情");
     await expect(page.getByLabel(text(locale, "ATG 预算上限"), { exact: true })).toHaveValue("7.000000000000000001");
-    await expect(page.getByRole("heading", { name: existingKey.name, exact: true })).toBeVisible();
-    const editor = page.getByRole("region", { name: text(locale, "编辑 Key 配置"), exact: true });
+    const editor = page.getByRole("dialog", { name: text(locale, "编辑 Key 配置"), exact: true });
+    await expect(editor.getByText(existingKey.name, { exact: true })).toBeVisible();
     const helpTitle = text(locale, "Key 预算如何生效");
     const trigger = editor.getByRole("button", { name: translate(locale, "了解{title}", { title: helpTitle }), exact: true });
     await trigger.click();
@@ -86,7 +87,7 @@ test("customer Key edits retain authored input, precise money, and the existing 
     await expect(page.getByLabel(text(locale, "名称"), { exact: true })).toHaveValue("查看详情");
     await expect(page.getByLabel(text(locale, "ATG 预算上限"), { exact: true })).toHaveValue("7.000000000000000001");
   }
-  await page.getByTestId("language-selector").selectOption("ru");
+  await selector.selectOption("ru");
   await page.getByRole("button", { name: text("ru", "保存配置"), exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].path).toBe(`/api/v1/me/keys/${existingKey.id}`);

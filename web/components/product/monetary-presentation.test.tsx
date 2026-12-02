@@ -21,11 +21,11 @@ it("uses the global currency for settlement amounts even when a receipt has an o
   expect(screen.queryByLabelText("3 USD")).toBeNull();
 });
 
-it("keeps supplier reference and actual costs in their independent currencies", () => {
+it("shows only the registered statement amount in the original currency in the list", () => {
   show(<ResourceCollection page={{ ...page, items: [{ id: "cost", values: { provider_name: "Supplier", model_name: "Model", reference_amount: "4", reference_currency: "USD", amount: "5", currency: "MYR" } }] }} resource="supplier-costs" />);
-  expect(screen.getByLabelText("4 USD")).toBeTruthy();
   expect(screen.getByLabelText("5 MYR")).toBeTruthy();
-  expect(screen.queryByLabelText("4 CNY")).toBeNull();
+  expect(screen.queryByLabelText("4 USD")).toBeNull();
+  expect(screen.queryByLabelText("5 CNY")).toBeNull();
 });
 
 it("shows the frozen currency on operator order amounts", () => {

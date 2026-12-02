@@ -256,6 +256,9 @@ func (a *Application) executeSocketTurn(ctx context.Context, socket *responsesSo
 	}
 	disconnected := false
 	execution, err := a.Usage.Execute(ctx, key, turn.businessKey, turn.input, func(_ context.Context, chunk modelruntime.Event) error {
+		if disconnected {
+			return usage.ErrClientDisconnected
+		}
 		var event map[string]json.RawMessage
 		if json.Unmarshal(chunk.Data, &event) != nil || event == nil {
 			return modelruntime.ErrInvalidRequest
@@ -264,8 +267,9 @@ func (a *Application) executeSocketTurn(ctx context.Context, socket *responsesSo
 		case `"response.completed"`, `"response.incomplete"`:
 			// Send the terminal event after the request has settled.
 		default:
-			if !disconnected {
-				disconnected = socket.write(event, turn, chunk.RequestID) != nil
+			if socket.write(event, turn, chunk.RequestID) != nil {
+				disconnected = true
+				return usage.ErrClientDisconnected
 			}
 		}
 		return nil

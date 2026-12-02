@@ -33,7 +33,6 @@ func (a *Application) modelRoutes(r *gin.RouterGroup) {
 	r.GET("/images/tasks/:id", a.imageTaskStatus)
 	r.GET("/videos/:id", a.videoStatus)
 	r.GET("/videos/:id/content", a.videoContent)
-	r.DELETE("/videos/:id", a.videoCancel)
 }
 func (a *Application) apiKey(c *gin.Context) (usage.Key, bool) {
 	header := c.GetHeader("Authorization")
@@ -168,6 +167,9 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 		}
 		if async {
 			request, err := a.Usage.SubmitImage(c.Request.Context(), k, businessKey, input)
+			if c.Request.Context().Err() != nil {
+				return
+			}
 			if err != nil {
 				handleError(c, err)
 				return
@@ -179,10 +181,17 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 			c.JSON(http.StatusAccepted, imageTaskView(request))
 			return
 		}
-		streamed := false
+		streamed, disconnected := false, false
 		var emit modelruntime.Emit
 		if input.Stream {
 			emit = func(ctx context.Context, event modelruntime.Event) error {
+				if disconnected || c.Request.Context().Err() != nil {
+					disconnected = true
+					return usage.ErrClientDisconnected
+				}
+				if err := ctx.Err(); err != nil {
+					return err
+				}
 				if !streamed {
 					c.Header("Content-Type", "text/event-stream")
 					c.Header("Cache-Control", "no-cache, no-transform")
@@ -191,20 +200,18 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 					c.Status(200)
 					streamed = true
 				}
-				if c.Request.Context().Err() != nil {
-					return c.Request.Context().Err()
-				}
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
 				if e := writeModelEvent(c, event.Type, event.Data); e != nil {
-					return e
+					disconnected = true
+					return usage.ErrClientDisconnected
 				}
 				c.Writer.Flush()
 				return nil
 			}
 		}
 		out, e := a.Usage.Execute(c.Request.Context(), k, businessKey, input, emit)
+		if disconnected || c.Request.Context().Err() != nil {
+			return
+		}
 		if streamed {
 			if e != nil {
 				message := "请求中断或用量待核实，请查询原请求"
@@ -356,18 +363,6 @@ func (a *Application) videoContent(c *gin.Context) {
 	}
 	c.Data(200, result.ContentType, result.Binary)
 }
-func (a *Application) videoCancel(c *gin.Context) {
-	r, ok := a.modelRequestForKey(c)
-	if !ok {
-		return
-	}
-	r, e := a.Usage.RequestCancellation(c.Request.Context(), r.CustomerID, r.ID)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	c.JSON(200, gin.H{"id": r.ID, "status": r.Status, "cancel_requested": r.CancelRequested})
-}
 func (a *Application) requestDTO(ctx context.Context, r usage.Request) (gin.H, error) {
 	held := ledger.Zero()
 	switch r.Status {
@@ -442,14 +437,6 @@ func (a *Application) requestResult(c *gin.Context) {
 		return
 	}
 	c.Data(200, "application/json", result.Output)
-}
-func (a *Application) cancelRequest(c *gin.Context) {
-	r, e := a.Usage.RequestCancellation(c.Request.Context(), subject(c).Customer.Customer.ID, c.Param("id"))
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	c.JSON(200, commandResult(r.ID, "cancellation_requested"))
 }
 func (a *Application) playground(c *gin.Context) {
 	businessKey, ok := key(c)
@@ -553,6 +540,9 @@ func (a *Application) playground(c *gin.Context) {
 		return
 	}
 	out, e := a.Usage.ExecutePlayground(c.Request.Context(), subject(c).Customer.Customer.ID, brand(c).ID, in.KeyID, businessKey, input)
+	if c.Request.Context().Err() != nil {
+		return
+	}
 	switch {
 	case errors.Is(e, usage.ErrModelNotAllowed):
 		fail(c, http.StatusForbidden, "playground_model_not_allowed", "所选 API Key 的模型范围不包含此模型。", false)

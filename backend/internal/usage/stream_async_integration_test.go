@@ -4,17 +4,52 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/google/uuid"
 	"net/url"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/modelpricing"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
+
+func TestPostgresDisconnectBeforeFirstEventSettlesVerifiedPartialOutput(t *testing.T) {
+	f := setup(t, "100", nil)
+	client, disconnect := context.WithCancel(f.ctx)
+	defer disconnect()
+	upstreamFailure := errors.New("supplier closed after confirmed usage")
+	deliveries := 0
+	f.s.Runtime = subscriptionTestRuntime(func(upstream context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
+		disconnect()
+		if upstream.Err() != nil {
+			t.Fatal("client disconnect interrupted the admitted request")
+		}
+		for _, data := range []string{`{"delta":"confirmed partial output"}`, `{"delta":"more output"}`} {
+			if err := emit(upstream, modelruntime.Event{Data: json.RawMessage(data)}); err != nil {
+				return modelruntime.Result{}, err
+			}
+		}
+		return modelruntime.Result{State: "failed", ErrorCode: "upstream_error", Usage: measured("10", "7")}, upstreamFailure
+	})
+	out, err := f.s.Execute(client, f.key.Key, "partial-disconnect", request(t, true), func(context.Context, modelruntime.Event) error {
+		deliveries++
+		return ErrClientDisconnected
+	})
+	if !errors.Is(err, upstreamFailure) || out.Request.Status != "completed" || out.Request.ChargedATG.String() != "0.017" {
+		t.Fatalf("verified partial output did not settle: status=%s charge=%s err=%v", out.Request.Status, out.Request.ChargedATG, err)
+	}
+	if deliveries != 1 || out.Request.DeliveredAt != nil {
+		t.Fatalf("closed stream recorded delivery: writes=%d delivered_at=%v", deliveries, out.Request.DeliveredAt)
+	}
+	_, _ = f.s.Execute(f.ctx, f.key.Key, "partial-disconnect", request(t, true), func(context.Context, modelruntime.Event) error { return nil })
+	var attempts int64
+	if err := f.db.Model(&AttemptRecord{}).Where("request_id=?", out.Request.ID).Count(&attempts).Error; err != nil || attempts != 1 {
+		t.Fatal("partial request regenerated", attempts, err)
+	}
+}
 
 func externalRuntime(t *testing.T, f fixture) string {
 	t.Helper()
@@ -49,11 +84,11 @@ func TestExternalStreamingBillsReliableDisconnectedUsageAndNeverRegenerates(t *t
 		t.Skip("separately deployed model mock required")
 	}
 	for _, tc := range []struct {
-		name, model                   string
-		disconnectAfterUsage, charged bool
+		name, model               string
+		disconnectClient, charged bool
 	}{
 		{"success", "test-chat", false, true},
-		{"client_disconnect_after_metering", "test-chat", true, true},
+		{"client_disconnect_before_metering", "test-chat", true, true},
 		{"provider_disconnect_after_output", "test-chat-stream-drop", false, false},
 		{"provider_omits_usage", "test-chat-usage-missing", false, false},
 	} {
@@ -78,21 +113,26 @@ func TestExternalStreamingBillsReliableDisconnectedUsageAndNeverRegenerates(t *t
 				t.Fatal(err)
 			}
 			output := 0
-			clientGone := errors.New("test downstream disconnected after receiving output")
-			result, err := f.s.Execute(f.ctx, f.key.Key, "stream", request(t, true), func(_ context.Context, event modelruntime.Event) error {
-				if tc.disconnectAfterUsage && event.Usage != nil {
-					return clientGone
-				}
+			client, disconnect := context.WithCancel(f.ctx)
+			defer disconnect()
+			result, err := f.s.Execute(client, f.key.Key, "stream", request(t, true), func(_ context.Context, event modelruntime.Event) error {
 				if len(event.Data) > 0 {
 					output++
+					if tc.disconnectClient {
+						if event.Usage != nil {
+							t.Fatal("fixture supplied usage before the disconnect")
+						}
+						disconnect()
+						return ErrClientDisconnected
+					}
 				}
 				return nil
 			})
 			if output == 0 {
 				t.Fatal("no real upstream output reached the customer", err)
 			}
-			if tc.disconnectAfterUsage && !errors.Is(err, clientGone) {
-				t.Fatal("downstream disconnect not preserved", err)
+			if tc.disconnectClient && (err != nil || output != 1) {
+				t.Fatal("client disconnect interrupted upstream execution or continued delivery", output, err)
 			}
 			if tc.charged {
 				if result.Request.Status != "completed" || result.Request.ChargedATG.String() != "0.017" {

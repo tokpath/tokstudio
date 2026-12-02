@@ -32,6 +32,7 @@ func TestPostgresUpgradeMonthlyPartitions(t *testing.T) {
 	}
 	platform, buyer, brand, customer, key := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	request, attempt, hold, journal := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	cancelled, settled := uuid.NewString(), uuid.NewString()
 	entry, event, source, commission := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	boundary := time.Now().UTC().AddDate(0, -4, 0)
 	next := time.Date(boundary.Year(), boundary.Month(), 1, 0, 0, 0, 0, time.UTC)
@@ -70,6 +71,10 @@ func TestPostgresUpgradeMonthlyPartitions(t *testing.T) {
  VALUES (?,?,?,'key','test','unique-hash','active','lifetime','UTC',1,?,?)`, key, customer, brand, prior, prior)
 
 	mustPartitionExec(t, gdb, insertPartitionRequestSQL, request, customer, buyer, brand, key, "unchanged", prior, next, prior)
+	mustPartitionExec(t, gdb, insertPartitionRequestSQL, cancelled, customer, buyer, brand, key, "historic-cancellation", prior, next, prior)
+	mustPartitionExec(t, gdb, "UPDATE usage_requests SET status='cancelled', reason='request_cancelled_before_dispatch', cancel_requested=true WHERE id=?", cancelled)
+	mustPartitionExec(t, gdb, insertPartitionRequestSQL, settled, customer, buyer, brand, key, "historic-charge", prior, next, prior)
+	mustPartitionExec(t, gdb, "UPDATE usage_requests SET status='completed', actual_atg=1, charged_atg=1, completed_at=? WHERE id=?", prior, settled)
 	mustPartitionExec(t, gdb, `INSERT INTO usage_attempts(id,request_id,upstream_id,provider_id,definition,state,started_at,reported_cost_currency,reported_cost_amount)
  VALUES (?,?,'upstream','provider','{}','completed',?,'EUR',0.125)`, attempt, request, next)
 	mustPartitionExec(t, gdb, `INSERT INTO usage_results(request_id,content_type,object_key,digest,state,expires_at,created_at)
@@ -91,11 +96,32 @@ func TestPostgresUpgradeMonthlyPartitions(t *testing.T) {
 	mustPartitionExec(t, gdb, `INSERT INTO incentives_commission_bases(event_id,order_id,beneficiary_id,hop,base_money)
  VALUES (?,?,?,1,2)`, event, order, customer)
 
+	if err := db.Apply(gdb, migrationsBefore(t, map[string]string{"usage": "0020_drop_request_cancel_flag.sql"})); err != nil {
+		t.Fatal(err)
+	}
+	var wasRequested bool
+	if err := gdb.Raw("SELECT cancel_requested FROM usage_requests WHERE id=? AND accepted_at=?", cancelled, prior).Scan(&wasRequested).Error; err != nil || !wasRequested {
+		t.Fatalf("pre-upgrade cancellation flag missing in the partition: %v, %v", wasRequested, err)
+	}
 	if err := db.Apply(gdb, AllMigrations()); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Readiness(ctx, gdb, AllMigrations()); err != nil {
 		t.Fatal(err)
+	}
+	var legacyColumns int64
+	if err := gdb.Raw(`SELECT count(*) FROM pg_attribute
+ WHERE attrelid IN (SELECT relid FROM pg_partition_tree('usage_requests'))
+ AND attname='cancel_requested' AND NOT attisdropped`).Scan(&legacyColumns).Error; err != nil || legacyColumns != 0 {
+		t.Fatalf("request cancellation flag survived on %d tables: %v", legacyColumns, err)
+	}
+	var historicalStatus string
+	if err := gdb.Raw(`SELECT status || ':' || reason FROM usage_requests WHERE id=? AND accepted_at=?`, cancelled, prior).Scan(&historicalStatus).Error; err != nil || historicalStatus != "cancelled:request_cancelled_before_dispatch" {
+		t.Fatalf("historical cancellation status changed: %q, %v", historicalStatus, err)
+	}
+	var charged ledger.Decimal
+	if err := gdb.Raw("SELECT charged_atg FROM usage_requests WHERE id=? AND accepted_at=? AND status='completed'", settled, prior).Scan(&charged).Error; err != nil || charged.Cmp(ledger.FromInt64(1)) != 0 {
+		t.Fatalf("historical charge changed: %s, %v", charged, err)
 	}
 
 	for _, row := range []struct {
@@ -329,13 +355,17 @@ func TestPostgresConcurrentMonthlyRequestAndAttemptWrites(t *testing.T) {
 
 func beforeMonthlyPartitions(t *testing.T) []db.ModuleMigrations {
 	t.Helper()
-	first := map[string]string{
+	return migrationsBefore(t, map[string]string{
 		"usage":       "0016_attempt_request_time.sql",
 		"ledger":      "0010_hold_allocation_time.sql",
 		"incentives":  "0020_commission_basis_time.sql",
 		"cooperation": "0017_procurement_settlement_locator.sql",
 		"portal":      "0090_monthly_partition_support.sql",
-	}
+	})
+}
+
+func migrationsBefore(t *testing.T, first map[string]string) []db.ModuleMigrations {
+	t.Helper()
 	modules := AllMigrations()
 	for i := range modules {
 		module := &modules[i]

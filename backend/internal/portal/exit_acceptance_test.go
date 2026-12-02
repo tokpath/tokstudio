@@ -221,7 +221,7 @@ func TestPostgresTakeoverCopiedPlansAndRenewalConsentHTTP(t *testing.T) {
 	assertTakeoverWorkspaceState(t, f, s.channel, "completed")
 	// An unrelated missing business record must not block valid notifications
 	// from this takeover or any other order in the same scheduled batch.
-	broken := commerce.Event{ID: uuid.NewString(), OperatorID: s.channel, AggregateID: uuid.NewString(), Kind: "order.created", Payload: json.RawMessage(`{}`), CreatedAt: time.Now().Add(-time.Hour)}
+	broken := commerce.Event{ID: uuid.NewString(), OperatorID: s.channel, AggregateID: uuid.NewString(), Kind: "order.delivered", Payload: json.RawMessage(`{}`), CreatedAt: time.Now().Add(-time.Hour)}
 	if err := f.a.DB.Create(&broken).Error; err != nil {
 		t.Fatal(err)
 	}

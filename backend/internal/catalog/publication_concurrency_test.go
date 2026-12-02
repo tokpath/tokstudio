@@ -13,22 +13,29 @@ type blockedPublicationSink struct {
 	entered, release chan struct{}
 }
 
-func (s blockedPublicationSink) RecordCatalogNotice(ctx context.Context, tx *gorm.DB, c CatalogChange, operator, recipient string) error {
+func (s blockedPublicationSink) RecordCatalogNotice(ctx context.Context, tx *gorm.DB, c CatalogChange, operator, recipient string, price *CatalogPriceNotice) error {
 	close(s.entered)
 	select {
 	case <-s.release:
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	return s.CatalogNoticeSink.RecordCatalogNotice(ctx, tx, c, operator, recipient)
+	return s.CatalogNoticeSink.RecordCatalogNotice(ctx, tx, c, operator, recipient, price)
 }
 func TestPublicationAndAdmissionsDoNotWaitForNotificationFanout(t *testing.T) {
 	s := newCommerceTestStore(t)
 	seedCommerceModel(t, s)
 	c, now, sink := testController(t, s, "platform")
+	if err := s.SetListing(t.Context(), "platform", "model", true, 0); err != nil {
+		t.Fatal(err)
+	}
+	scope := PriceScope{Kind: "retail", SellerID: "platform"}
+	if err := s.PublishPrice(t.Context(), "platform", priceAt(uuid.NewString(), scope, now.Add(-time.Hour), "1"), c.ValidateCoverage); err != nil {
+		t.Fatal(err)
+	}
 	blocked := blockedPublicationSink{CatalogNoticeSink: sink, entered: make(chan struct{}), release: make(chan struct{})}
 	c.Notices = blocked
-	price := priceAt(uuid.NewString(), PriceScope{Kind: "retail", SellerID: "platform"}, now.Add(time.Minute), "2")
+	price := priceAt(uuid.NewString(), scope, now.Add(time.Minute), "2")
 	change, err := c.SchedulePrice(t.Context(), "platform", price, "")
 	if err != nil {
 		t.Fatal(err)

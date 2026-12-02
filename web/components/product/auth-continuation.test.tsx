@@ -15,6 +15,24 @@ const session = { kind: "customer", customer: { id: "customer-one", email: "cust
 function mount(mode: Parameters<typeof AuthPage>[0]["mode"]) { const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return render(<QueryClientProvider client={cache}><AuthPage mode={mode} /></QueryClientProvider>); }
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); route.search = ""; route.push.mockReset(); });
 
+it.each(["login", "register", "reset"] as const)("toggles the %s password without submitting or losing its value", mode => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  if (mode === "reset") route.search = "token=opaque-reset-token";
+  mount(mode);
+  const input = screen.getByLabelText("密码", { exact: true }) as HTMLInputElement;
+  expect(input.type).toBe("password");
+  expect(input.autocomplete).toBe(mode === "login" ? "current-password" : "new-password");
+  fireEvent.change(input, { target: { value: "synthetic-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "显示密码" }));
+  expect(input.type).toBe("text");
+  expect(input.value).toBe("synthetic-password");
+  fireEvent.click(screen.getByRole("button", { name: "隐藏密码" }));
+  expect(input.type).toBe("password");
+  expect(input.value).toBe("synthetic-password");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it("normalizes six-character codes without losing leading zeroes or truncating an old long code",async()=>{
   route.search="invite=ab12c3";
   const fetch=vi.fn(async(input:RequestInfo|URL)=>{
@@ -129,7 +147,11 @@ it("resends password codes at the server deadline, handles a 429 and completes w
   const resend = screen.getByRole("button", { name: "重新发送验证码" }) as HTMLButtonElement;
   expect(resend.disabled).toBe(true);
   fireEvent.change(input, { target: { value: "INVALID0" } });
-  fireEvent.change(screen.getByLabelText("密码", { exact: true }), { target: { value: "new-customer-password" } });
+  const password = screen.getByLabelText("密码", { exact: true }) as HTMLInputElement;
+  fireEvent.change(password, { target: { value: "new-customer-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "显示密码" }));
+  expect(password.type).toBe("text");
+  fireEvent.click(screen.getByRole("button", { name: "隐藏密码" }));
   fireEvent.click(screen.getByRole("button", { name: "更新密码" }));
   await screen.findByText("验证码无效");
   expect(input.disabled).toBe(false);

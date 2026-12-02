@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -69,8 +70,83 @@ func (f *testApp) modelTaskClient(t *testing.T, email string) (customer, secret 
 	return customer, key["secret"].(string)
 }
 
+func TestPostgresHTTPDisconnectSettlesAdmittedCall(t *testing.T) {
+	dispatched := make(chan struct{})
+	finishProvider := make(chan struct{})
+	notifyDispatch := sync.OnceFunc(func() { close(dispatched) })
+	release := sync.OnceFunc(func() { close(finishProvider) })
+	defer release()
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		notifyDispatch()
+		select {
+		case <-r.Context().Done():
+			return
+		case <-finishProvider:
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"fixture","object":"chat.completion","created":123,"model":"test-chat","choices":[{"index":0,"message":{"role":"assistant","content":"completed after disconnect"},"finish_reason":"stop"}],"usage":{"prompt_tokens":8,"completion_tokens":3,"total_tokens":11}}`)
+	}))
+	t.Cleanup(upstream.Close)
+
+	f := setupPortal(t)
+	model := f.configureExternalCatalog(t, upstream.URL, modelruntime.Chat)
+	customer, secret := f.modelTaskClient(t, "http-disconnect@model-task.test")
+	deadline, stop := context.WithTimeout(t.Context(), 10*time.Second)
+	defer stop()
+	client, disconnect := context.WithCancel(deadline)
+	defer disconnect()
+	go func() {
+		select {
+		case <-dispatched:
+			disconnect()
+		case <-deadline.Done():
+		}
+	}()
+
+	body := fmt.Sprintf(`{"model":%q,"messages":[{"role":"user","content":"finish this request"}],"max_tokens":20}`, model)
+	req, err := http.NewRequestWithContext(client, "POST", f.server.URL+"/v1/chat/completions", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+secret)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", "http-disconnect")
+	res, err := http.DefaultClient.Do(req)
+	if res != nil {
+		res.Body.Close()
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected the client to leave an admitted call: %v", err)
+	}
+	release()
+
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		rows, err := f.a.Usage.ListRequests(deadline, customer, 2, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) == 1 && rows[0].Status == "completed" {
+			if rows[0].ChargedATG.String() != "0.011" {
+				t.Fatalf("unexpected charge after disconnect: %s", rows[0].ChargedATG)
+			}
+			return
+		}
+		select {
+		case <-deadline.Done():
+			t.Fatalf("admitted request did not settle after disconnect: %+v", rows)
+		case <-ticker.C:
+		}
+	}
+}
+
 func TestPostgresResponsesWebSocketSettlesAndReplaysTurns(t *testing.T) {
 	var calls atomic.Int64
+	thirdDispatched := make(chan struct{})
+	finishThird := make(chan struct{})
+	resumeThird := sync.OnceFunc(func() { close(finishThird) })
+	defer resumeThird()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		call := calls.Add(1)
 		var body map[string]json.RawMessage
@@ -84,6 +160,14 @@ func TestPostgresResponsesWebSocketSettlesAndReplaysTurns(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprintf(w, "data: "+`{"type":"response.created","response":{"object":"response","id":"response-%d","created_at":123,"model":"test-chat","status":"in_progress","output":[]}}`+"\n\n", call)
+		if call == 3 {
+			close(thirdDispatched)
+			select {
+			case <-r.Context().Done():
+				return
+			case <-finishThird:
+			}
+		}
 		fmt.Fprint(w, "data: "+`{"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"upstream reply"}`+"\n\n")
 		fmt.Fprintf(w, "data: "+`{"type":"response.completed","response":{"object":"response","id":"response-%d","created_at":123,"model":"test-chat","status":"completed","output":[{"id":"msg_test","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"upstream reply","annotations":[]}]}],"usage":{"input_tokens":8,"output_tokens":3,"total_tokens":11,"input_tokens_details":{"cached_tokens":2}}}}`+"\n\n", call)
 	}))
@@ -157,6 +241,39 @@ func TestPostgresResponsesWebSocketSettlesAndReplaysTurns(t *testing.T) {
 			t.Fatalf("did not settle verified token usage %+v %v", bill, err)
 		}
 	}
+
+	thirdInput := map[string]string{"type": "response.create", "model": model, "input": "first prompt for a disconnected turn", "event_id": "turn-3"}
+	if err := reconnected.WriteJSON(thirdInput); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-thirdDispatched:
+	case <-time.After(10 * time.Second):
+		t.Fatal("original turn did not reach the supplier")
+	}
+	requests, err := f.a.Usage.ListRequests(t.Context(), customer, 1, nil)
+	if err != nil || len(requests) != 1 || requests[0].Status != "executing" {
+		t.Fatalf("missing admitted turn before disconnect: %+v %v", requests, err)
+	}
+	thirdRequestID := requests[0].ID
+	_ = reconnected.Close()
+	resumeThird()
+
+	replaySocket := dial()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		replay := run(replaySocket, thirdInput)
+		if replay.Type == "response.completed" {
+			if replay.RequestID != thirdRequestID || calls.Load() != 3 {
+				t.Fatalf("disconnected turn was regenerated: %+v calls=%d", replay, calls.Load())
+			}
+			return
+		}
+		if replay.Error.Code != "in_progress" || time.Now().After(deadline) {
+			t.Fatalf("disconnected turn did not complete: %+v", replay)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func TestPostgresImageBatchAPIProvidesPrivateItemsAndArchive(t *testing.T) {
@@ -202,14 +319,23 @@ func TestPostgresImageBatchAPIProvidesPrivateItemsAndArchive(t *testing.T) {
 	if status != http.StatusAccepted || !strings.HasPrefix(path, "/v1/images/batches/") || !bytes.Contains(raw, []byte(`"delivered_at"`)) {
 		t.Fatalf("batch failed to accept %d %s", status, raw)
 	}
+	if status, _, _ := call("POST", path+"/cancel", nil); status != http.StatusNotFound {
+		t.Fatalf("image batch still exposes cancellation: %d", status)
+	}
 	_, _, raw = call("GET", path+"/items", nil)
 	var items struct {
 		Data []struct {
 			RequestID string `json:"request_id"`
 		}
 	}
-	if json.Unmarshal(raw, &items) != nil || len(items.Data) != 1 || items.Data[0].RequestID == "" {
+	if json.Unmarshal(raw, &items) != nil || len(items.Data) != 1 || items.Data[0].RequestID == "" || bytes.Contains(raw, []byte(`"cancel_requested"`)) {
 		t.Fatalf("batch lacks an original usage request %s", raw)
+	}
+	if status, _, _ := call("DELETE", "/v1/videos/"+items.Data[0].RequestID, nil); status != http.StatusNotFound {
+		t.Fatalf("video resource still exposes cancellation: %d", status)
+	}
+	if status, _, _ := f.call(t, "POST", "/v1/me/requests/"+items.Data[0].RequestID+"/cancel", nil, ""); status != http.StatusNotFound {
+		t.Fatalf("customer resource still exposes cancellation: %d", status)
 	}
 	request, err := f.a.Usage.GetRequest(t.Context(), customer, items.Data[0].RequestID)
 	if err != nil {

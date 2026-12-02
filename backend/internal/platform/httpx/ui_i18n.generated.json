@@ -566,6 +566,15 @@
     "Kos rujukan Bifrost",
     "ต้นทุนอ้างอิง Bifrost"
   ],
+  "Bifrost 参考成本（观察）": [
+    "Bifrost 参考成本（观察）",
+    "Bifrost reference cost (observed)",
+    "Bifrost 参考コスト（観測）",
+    "Справочная стоимость Bifrost (наблюдение)",
+    "Bifrost संदर्भ लागत (अवलोकित)",
+    "Kos rujukan Bifrost (diperhati)",
+    "ต้นทุนอ้างอิง Bifrost (ค่าที่สังเกต)"
+  ],
   "Bifrost 参考计价模型": [
     "Bifrost 参考计价模型",
     "Bifrost pricing reference",
@@ -2330,6 +2339,15 @@
     "{count} Key aktif dengan bajet aplikasi berasingan",
     "Key ที่ใช้งานอยู่ {count} รายการพร้อมงบประมาณแอปพลิเคชันแยกกัน"
   ],
+  "{count} 个请求": [
+    "{count} 个请求",
+    "{count} requests",
+    "{count} 件のリクエスト",
+    "Запросы: {count}",
+    "{count} अनुरोध",
+    "{count} permintaan",
+    "คำขอ {count} รายการ"
+  ],
   "{count} 字节": [
     "{count} 字节",
     "{count} bytes",
@@ -2347,6 +2365,24 @@
     "{count} रिकॉर्ड लोड हुए",
     "{count} rekod dimuatkan",
     "โหลดแล้ว {count} ระเบียน"
+  ],
+  "{count} 次尝试": [
+    "{count} 次尝试",
+    "{count} attempts",
+    "{count} 回の試行",
+    "Попытки: {count}",
+    "{count} प्रयास",
+    "{count} percubaan",
+    "การลอง {count} ครั้ง"
+  ],
+  "{count} 次尝试缺少金额证据": [
+    "{count} 次尝试缺少金额证据",
+    "{count} attempts without amount evidence",
+    "金額の証拠がない試行 {count} 件",
+    "Попыток без сведений о сумме: {count}",
+    "{count} प्रयासों में राशि का प्रमाण नहीं है",
+    "{count} percubaan tanpa bukti amaun",
+    "การลอง {count} ครั้งขาดหลักฐานยอดเงิน"
   ],
   "{count} 次调用缺少核算金额": [
     "{count} 次调用缺少核算金额",
@@ -4310,6 +4346,15 @@
     "Sebab pertikaian",
     "เหตุผลข้อพิพาท"
   ],
+  "争议资金已追回": [
+    "争议资金已追回",
+    "Disputed funds recovered",
+    "異議申し立ての対象資金が回収されました",
+    "Средства по спору возвращены",
+    "विवादित धनराशि वापस मिली",
+    "Dana yang dipertikaikan telah diperoleh semula",
+    "ได้รับเงินที่เป็นข้อพิพาทคืนแล้ว"
+  ],
   "事实已核实，责任待清偿": [
     "事实已核实，责任待清偿",
     "Facts verified, obligation outstanding",
@@ -4714,6 +4759,15 @@
     "केवल वे कार्य दिखते हैं जो स्वचालित पुनः प्रयास समाप्त होने के बाद भी ठीक नहीं हुए हैं। एक ही विषय की नियमित जाँच एक साथ दिखाई जाती है और सफल होने पर हट जाती है। कार्य फिर शुरू करने से पहले कारण ठीक करें।",
     "Hanya tugas yang masih gagal selepas percubaan semula automatik habis dipaparkan. Semakan berkala bagi perkara yang sama digabungkan dan dikeluarkan selepas berjaya. Selesaikan punca sebelum menyambung tugas.",
     "แสดงเฉพาะงานที่ยังไม่สำเร็จหลังใช้การลองใหม่อัตโนมัติครบแล้ว การตรวจสอบเรื่องเดียวกันจะรวมเป็นรายการเดียวและหายไปเมื่อทำงานสำเร็จ โปรดแก้ไขสาเหตุก่อนเริ่มงานต่อ"
+  ],
+  "仅有参考金额": [
+    "仅有参考金额",
+    "Reference amount only",
+    "参考金額のみ",
+    "Только справочная сумма",
+    "केवल संदर्भ राशि",
+    "Amaun rujukan sahaja",
+    "มีเฉพาะยอดอ้างอิง"
   ],
   "仅注销清算中可执行。将真实撤销全部未使用购买与赠送ATG，不触碰结算币种或佣金。该放弃将保留不可变证据。": [
     "仅注销清算中可执行。将真实撤销全部未使用购买与赠送ATG，不触碰结算币种或佣金。该放弃将保留不可变证据。",
@@ -5327,6 +5381,15 @@
     "Pengambilalihan boleh diteruskan setelah perkara ini diselesaikan. Kerja yang sedang berjalan disemak semula secara automatik.",
     "เมื่อแก้ไขรายการเหล่านี้แล้ว การรับช่วงจะดำเนินต่อได้ ระบบจะตรวจสอบงานที่กำลังดำเนินการอีกครั้งโดยอัตโนมัติ"
   ],
+  "以下已上架模型的调用价格发生变更。请在模型目录查看适用价格与生效时间。已受理请求继续按原快照结算。\n{models}": [
+    "以下已上架模型的调用价格发生变更。请在模型目录查看适用价格与生效时间。已受理请求继续按原快照结算。\n{models}",
+    "Usage prices are changing for the listed models below. See the model catalog for applicable prices and effective times. Accepted requests use their original pricing terms.\n{models}",
+    "以下の掲載モデルの利用料金が変更されます。適用料金と適用日時はモデルカタログで確認できます。受理済みのリクエストには受理時の料金が適用されます。\n{models}",
+    "Меняются тарифы на использование перечисленных ниже моделей. Действующие тарифы и время их вступления в силу указаны в каталоге моделей. Принятые запросы рассчитываются по исходным условиям.\n{models}",
+    "नीचे सूचीबद्ध मॉडलों के उपयोग मूल्य बदल रहे हैं। लागू मूल्य और उनके प्रभावी होने का समय मॉडल कैटलॉग में देखें। पहले से स्वीकार किए गए अनुरोधों पर उनकी मूल मूल्य शर्तें लागू रहेंगी।\n{models}",
+    "Harga penggunaan bagi model yang disenaraikan di bawah berubah. Lihat katalog model untuk harga yang terpakai dan waktu berkuat kuasa. Permintaan yang telah diterima mengikut terma harga asalnya.\n{models}",
+    "ราคาการใช้งานของโมเดลที่เปิดให้ใช้ด้านล่างกำลังเปลี่ยนแปลง ดูราคาที่ใช้และเวลาที่มีผลในแค็ตตาล็อกโมเดล คำขอที่รับแล้วจะคิดค่าบริการตามเงื่อนไขราคาเดิม\n{models}"
+  ],
   "以下明细保留原始受理和扣减事实，纠正不会覆盖原记录。": [
     "以下明细保留原始受理和扣减事实，纠正不会覆盖原记录。",
     "Details below retain the original acceptance and debit facts. Corrections do not overwrite the original record.",
@@ -5335,6 +5398,15 @@
     "नीचे का विवरण मूल स्वीकृति और डेबिट तथ्य रखता है। सुधार मूल रिकॉर्ड को नहीं मिटाते।",
     "Butiran di bawah mengekalkan fakta penerimaan dan debit asal. Pembetulan tidak menulis ganti rekod asal.",
     "รายละเอียดด้านล่างเก็บข้อเท็จจริงการรับคำขอและการหักเดิม การแก้ไขไม่เขียนทับระเบียนเดิม"
+  ],
+  "以下模型的供货价格发生变更。请在采购与合作页面查看适用价格与生效时间。已受理请求继续按原快照结算。\n{models}": [
+    "以下模型的供货价格发生变更。请在采购与合作页面查看适用价格与生效时间。已受理请求继续按原快照结算。\n{models}",
+    "Supply prices are changing for the models below. See Procurement and Partnerships for applicable prices and effective times. Accepted requests use their original pricing terms.\n{models}",
+    "以下のモデルの供給価格が変更されます。適用価格と適用日時は調達と提携のページで確認できます。受理済みのリクエストには受理時の価格が適用されます。\n{models}",
+    "Меняются цены поставки перечисленных ниже моделей. Применимые цены и время их вступления в силу указаны в разделе закупок и сотрудничества. Принятые запросы рассчитываются по исходным условиям.\n{models}",
+    "नीचे दिए गए मॉडलों के आपूर्ति मूल्य बदल रहे हैं। लागू मूल्य और उनके प्रभावी होने का समय खरीद और साझेदारी पृष्ठ पर देखें। पहले से स्वीकार किए गए अनुरोधों पर उनकी मूल मूल्य शर्तें लागू रहेंगी।\n{models}",
+    "Harga bekalan bagi model di bawah berubah. Lihat Perolehan dan Kerjasama untuk harga yang terpakai dan waktu berkuat kuasa. Permintaan yang telah diterima mengikut terma harga asalnya.\n{models}",
+    "ราคาจัดหาสำหรับโมเดลด้านล่างกำลังเปลี่ยนแปลง ดูราคาที่ใช้และเวลาที่มีผลในหน้าการจัดหาและความร่วมมือ คำขอที่รับแล้วจะคิดค่าบริการตามเงื่อนไขราคาเดิม\n{models}"
   ],
   "以原订单资金状态为准": [
     "以原订单资金状态为准",
@@ -6641,6 +6713,15 @@
     "Nama protokol pembekal",
     "ชื่อโปรโตคอลผู้จัดหา"
   ],
+  "供应商原币成本": [
+    "供应商原币成本",
+    "Supplier costs by original currency",
+    "サプライヤー費用（原通貨別）",
+    "Затраты на поставщиков в исходных валютах",
+    "मूल मुद्रा के अनुसार आपूर्तिकर्ता लागत",
+    "Kos pembekal mengikut mata wang asal",
+    "ต้นทุนผู้ให้บริการตามสกุลเงินเดิม"
+  ],
   "供应商参考成本": [
     "供应商参考成本",
     "Supplier reference cost",
@@ -6649,6 +6730,15 @@
     "आपूर्तिकर्ता संदर्भ लागत",
     "Kos rujukan pembekal",
     "ต้นทุนอ้างอิงของผู้ให้บริการ"
+  ],
+  "供应商参考成本（原币）": [
+    "供应商参考成本（原币）",
+    "Supplier reference cost (original currency)",
+    "サプライヤー参考コスト（原通貨）",
+    "Справочная стоимость поставщика (исходная валюта)",
+    "आपूर्तिकर्ता संदर्भ लागत (मूल मुद्रा)",
+    "Kos rujukan pembekal (mata wang asal)",
+    "ต้นทุนอ้างอิงของผู้ให้บริการ (สกุลเงินเดิม)"
   ],
   "供应商可以持续一段一段返回内容时再勾选。": [
     "供应商可以持续一段一段返回内容时再勾选。",
@@ -6685,6 +6775,15 @@
     "आपूर्तिकर्ता Key एन्क्रिप्ट हैं; केवल संदर्भ और संस्करण लौटते हैं। प्लेटफ़ॉर्म अपस्ट्रीम सेवाएँ प्रबंधित करता है; OEM और चैनल अधिकृत सार्वजनिक मॉडल उपयोग करते हैं।",
     "Key pembekal disulitkan; hanya rujukan dan versi dikembalikan. Platform mengurus perkhidmatan huluan; OEM dan saluran menggunakan model awam yang dibenarkan.",
     "Key ผู้จัดหาถูกเข้ารหัส ส่งกลับเฉพาะการอ้างอิงและเวอร์ชัน แพลตฟอร์มจัดการบริการต้นทาง ส่วน OEM และช่องทางใช้โมเดลสาธารณะที่ได้รับอนุญาต"
+  ],
+  "供应商已报告": [
+    "供应商已报告",
+    "Supplier reported",
+    "サプライヤー報告済み",
+    "Поставщик указал сумму",
+    "आपूर्तिकर्ता ने रिपोर्ट किया",
+    "Dilaporkan oleh pembekal",
+    "ผู้ให้บริการรายงานแล้ว"
   ],
   "供应商引用": [
     "供应商引用",
@@ -6776,6 +6875,24 @@
     "Penyeimbangan kos pembekal",
     "บัญชีปรับสมดุลต้นทุนผู้จัดหา"
   ],
+  "供应商成本缺少金额证据": [
+    "供应商成本缺少金额证据",
+    "Supplier costs without amount evidence",
+    "金額の証拠がないサプライヤー費用",
+    "Затраты на поставщиков без сведений о сумме",
+    "बिना राशि प्रमाण की आपूर्तिकर्ता लागत",
+    "Kos pembekal tanpa bukti amaun",
+    "ต้นทุนผู้ให้บริการที่ขาดหลักฐานยอดเงิน"
+  ],
+  "供应商成本证据": [
+    "供应商成本证据",
+    "Supplier cost evidence",
+    "サプライヤー費用の証拠",
+    "Сведения о затратах на поставщиков",
+    "आपूर्तिकर्ता लागत का प्रमाण",
+    "Bukti kos pembekal",
+    "หลักฐานต้นทุนผู้ให้บริการ"
+  ],
   "供应商报价": [
     "供应商报价",
     "Provider price",
@@ -6802,6 +6919,15 @@
     "आपूर्तिकर्ता द्वारा रिपोर्ट की गई लागत (मूल मुद्रा)",
     "Kos dilaporkan pembekal (mata wang asal)",
     "ต้นทุนที่ผู้ให้บริการรายงาน (สกุลเงินเดิม)"
+  ],
+  "供应商报告成本（观察）": [
+    "供应商报告成本（观察）",
+    "Supplier-reported cost (observed)",
+    "サプライヤー報告コスト（観測）",
+    "Стоимость по данным поставщика (наблюдение)",
+    "आपूर्तिकर्ता द्वारा रिपोर्ट की गई लागत (अवलोकित)",
+    "Kos dilaporkan oleh pembekal (diperhati)",
+    "ต้นทุนที่ผู้ให้บริการรายงาน (ค่าที่สังเกต)"
   ],
   "供应商支持的能力": [
     "供应商支持的能力",
@@ -6928,6 +7054,15 @@
     "आपूर्तिकर्ता उपयोग लागत",
     "Kos penggunaan pembekal",
     "ต้นทุนการใช้งานผู้จัดหา"
+  ],
+  "供应商账期证据": [
+    "供应商账期证据",
+    "Supplier evidence by period",
+    "請求期間別サプライヤー証拠",
+    "Сведения о поставщиках по расчётным периодам",
+    "अवधि के अनुसार आपूर्तिकर्ता प्रमाण",
+    "Bukti pembekal mengikut tempoh",
+    "หลักฐานผู้ให้บริการตามรอบบัญชี"
   ],
   "供应商连接": [
     "供应商连接",
@@ -8548,6 +8683,15 @@
     "सभी रिकॉर्ड",
     "Semua rekod",
     "บันทึกทั้งหมด"
+  ],
+  "全部账单": [
+    "全部账单",
+    "All statements",
+    "すべての請求明細",
+    "Все счета",
+    "सभी बिल विवरण",
+    "Semua penyata",
+    "ใบแจ้งหนี้ทั้งหมด"
   ],
   "公布推荐规则，保留每笔佣金依据": [
     "公布推荐规则，保留每笔佣金依据",
@@ -11033,6 +11177,15 @@
     "Mata wang pembayaran",
     "สกุลเงินที่ชำระ"
   ],
+  "原币供应商成本": [
+    "原币供应商成本",
+    "Supplier costs in original currencies",
+    "サプライヤー費用（原通貨）",
+    "Расходы на поставщиков в исходных валютах",
+    "मूल मुद्राओं में आपूर्तिकर्ता लागत",
+    "Kos pembekal dalam mata wang asal",
+    "ต้นทุนผู้ให้บริการในสกุลเงินเดิม"
+  ],
   "原币净到账金额＝原币收款总额－原币手续费；订单交付按已核实结算金额计算。": [
     "原币净到账金额＝原币收款总额－原币手续费；订单交付按已核实结算金额计算。",
     "Original currency net receipt = gross receipt minus the original currency fee. Order delivery uses the verified settlement amount.",
@@ -11429,6 +11582,15 @@
     "Permintaan asal masih diproses; semak statusnya",
     "คำขอเดิมยังดำเนินการอยู่ โปรดตรวจสอบสถานะ"
   ],
+  "原请求编号": [
+    "原请求编号",
+    "Original request ID",
+    "元のリクエスト ID",
+    "Идентификатор исходного запроса",
+    "मूल अनुरोध आईडी",
+    "ID permintaan asal",
+    "รหัสคำขอเดิม"
+  ],
   "原责任经营方": [
     "原责任经营方",
     "Original responsible operator",
@@ -11735,6 +11897,15 @@
     "Pembekal harga rujukan",
     "ผู้จัดหาในราคาอ้างอิง"
   ],
+  "参考和报告金额各按首次记录时间统计，实际账单按登记时间统计。各来源按原币列示。": [
+    "参考和报告金额各按首次记录时间统计，实际账单按登记时间统计。各来源按原币列示。",
+    "Reference and reported amounts use their own first recorded times. Actual statements use their registration time. Amounts are shown in their original currencies.",
+    "参考金額と報告金額はそれぞれの初回記録時点、実際の請求明細は登録時点で集計します。金額は原通貨で表示します。",
+    "Справочные и отчётные суммы учитываются по времени первой записи каждой из них. Фактические счета учитываются по времени регистрации. Суммы приведены в исходных валютах.",
+    "संदर्भ और रिपोर्ट की गई राशियाँ अपने पहले रिकॉर्ड के समय पर गिनी जाती हैं। वास्तविक बिल पंजीकरण के समय पर गिने जाते हैं। राशियाँ मूल मुद्राओं में दिखाई जाती हैं।",
+    "Amaun rujukan dan amaun dilaporkan menggunakan masa pertama setiap amaun direkod. Penyata sebenar menggunakan masa pendaftaran. Amaun dipaparkan dalam mata wang asal.",
+    "ยอดอ้างอิงและยอดที่รายงานนับตามเวลาบันทึกครั้งแรกของแต่ละยอด ใบแจ้งหนี้จริงนับตามเวลาลงทะเบียน แสดงยอดในสกุลเงินเดิม"
+  ],
   "参考币种": [
     "参考币种",
     "Reference currency",
@@ -11779,6 +11950,24 @@
     "संदर्भ मूल्य मॉडल",
     "Model harga rujukan",
     "โมเดลราคาอ้างอิง"
+  ],
+  "参考金额与同币种供应商报告金额按服务期间列示，金额覆盖以供应商账单为准。": [
+    "参考金额与同币种供应商报告金额按服务期间列示，金额覆盖以供应商账单为准。",
+    "Reference amounts and supplier reports in the statement currency are shown for the service period. The supplier statement defines its own coverage.",
+    "参考金額と請求通貨でのサプライヤー報告額はサービス期間ごとに表示します。請求対象の範囲はサプライヤーの明細に従います。",
+    "Справочные суммы и суммы по данным поставщика в валюте счёта приведены за период оказания услуг. Охват определяется самим счётом поставщика.",
+    "संदर्भ राशियाँ और बिल की मुद्रा में आपूर्तिकर्ता की रिपोर्ट सेवा अवधि के लिए दिखाई जाती हैं। राशि का कवरेज आपूर्तिकर्ता के बिल से तय होता है।",
+    "Amaun rujukan dan laporan pembekal dalam mata wang penyata dipaparkan bagi tempoh perkhidmatan. Liputan amaun ditentukan oleh penyata pembekal.",
+    "แสดงยอดอ้างอิงและยอดที่ผู้ให้บริการรายงานในสกุลเงินของใบแจ้งหนี้ตามช่วงให้บริการ ขอบเขตยอดเงินเป็นไปตามใบแจ้งหนี้ของผู้ให้บริการ"
+  ],
+  "参考金额记录时间": [
+    "参考金额记录时间",
+    "Reference amount recorded at",
+    "参考金額の記録時刻",
+    "Время записи справочной суммы",
+    "संदर्भ राशि दर्ज करने का समय",
+    "Masa amaun rujukan direkod",
+    "เวลาบันทึกยอดอ้างอิง"
   ],
   "双方接管合同编号": [
     "双方接管合同编号",
@@ -12257,15 +12446,6 @@
     "Batalkan tempahan yang belum dilaksanakan",
     "ยกเลิกการสำรองที่ยังไม่ดำเนินการ"
   ],
-  "取消待确认": [
-    "取消待确认",
-    "Cancellation awaiting confirmation",
-    "取消確認待ち",
-    "Отмена ожидает подтверждения",
-    "रद्दीकरण की पुष्टि लंबित",
-    "Pembatalan menunggu pengesahan",
-    "รอยืนยันการยกเลิก"
-  ],
   "取消接管": [
     "取消接管",
     "Cancel takeover",
@@ -12319,15 +12499,6 @@
     "अनुरोध रद्द करें",
     "Batalkan permintaan",
     "ยกเลิกคำขอ"
-  ],
-  "取消申请已提交，最终费用与状态以原请求记录为准。": [
-    "取消申请已提交，最终费用与状态以原请求记录为准。",
-    "Cancellation requested. Final charges and status are determined by the original request record.",
-    "取消を申請しました。最終料金と状態は元のリクエスト記録に従います。",
-    "Заявка на отмену отправлена. Итоговая стоимость и статус определяются записью исходного запроса.",
-    "रद्दीकरण अनुरोधित है। अंतिम शुल्क और स्थिति मूल अनुरोध रिकॉर्ड से तय होते हैं।",
-    "Pembatalan dimohon. Caj akhir dan status ditentukan oleh rekod permintaan asal.",
-    "ส่งคำขอยกเลิกแล้ว ยอดเรียกเก็บและสถานะสุดท้ายขึ้นอยู่กับระเบียนคำขอเดิม"
   ],
   "取消编辑": [
     "取消编辑",
@@ -12391,6 +12562,24 @@
     "स्वीकृति समय",
     "Diterima pada",
     "เวลารับคำขอ"
+  ],
+  "受理月份": [
+    "受理月份",
+    "Request acceptance month",
+    "リクエスト受付月",
+    "Месяц приёма запроса",
+    "अनुरोध स्वीकार करने का महीना",
+    "Bulan penerimaan permintaan",
+    "เดือนที่รับคำขอ"
+  ],
+  "受理月份 {month}": [
+    "受理月份 {month}",
+    "Accepted in {month}",
+    "受付月 {month}",
+    "Месяц приёма: {month}",
+    "स्वीकृति का महीना {month}",
+    "Diterima pada {month}",
+    "รับคำขอในเดือน {month}"
   ],
   "受邀人注册赠送 ATG": [
     "受邀人注册赠送 ATG",
@@ -13337,6 +13526,15 @@
     "Setiap mata wang dijumlahkan secara berasingan, tanpa penukaran atau penolakan. Kos pembekal yang dilaporkan, kos rujukan dan bil sebenar ditunjukkan secara bebas dan tidak boleh dijumlahkan sebagai satu kos.",
     "รวมยอดแต่ละสกุลแยกกันโดยไม่แปลงหรือหักลบ ต้นทุนที่ผู้ให้บริการรายงาน ต้นทุนอ้างอิง และใบแจ้งหนี้จริงแสดงแยกกันและห้ามนำมารวมเป็นต้นทุนเดียว"
   ],
+  "各币种原始收支": [
+    "各币种原始收支",
+    "Receipts and payments by original currency",
+    "原通貨別の入出金",
+    "Поступления и выплаты по исходным валютам",
+    "मूल मुद्रा के अनुसार प्राप्तियाँ और भुगतान",
+    "Terimaan dan bayaran mengikut mata wang asal",
+    "รายรับและรายจ่ายตามสกุลเงินเดิม"
+  ],
   "各币种原始收支与供应商成本": [
     "各币种原始收支与供应商成本",
     "Original cash flows and supplier costs by currency",
@@ -13741,6 +13939,15 @@
     "इस पैकेज की KOL गतिविधि",
     "Aktiviti KOL untuk pakej ini",
     "กิจกรรม KOL สำหรับแพ็กเกจนี้"
+  ],
+  "同币种供应商报告成本": [
+    "同币种供应商报告成本",
+    "Supplier-reported cost in the statement currency",
+    "請求通貨でのサプライヤー報告コスト",
+    "Стоимость по данным поставщика в валюте счёта",
+    "बिल की मुद्रा में आपूर्तिकर्ता की रिपोर्ट की गई लागत",
+    "Kos dilaporkan pembekal dalam mata wang penyata",
+    "ต้นทุนที่ผู้ให้บริการรายงานในสกุลเงินของใบแจ้งหนี้"
   ],
   "同时开放两类提现，使用上面的同一套手续费。经营方线下付款后登记完成，系统不会自动转账。": [
     "同时开放两类提现，使用上面的同一套手续费。经营方线下付款后登记完成，系统不会自动转账。",
@@ -18683,6 +18890,15 @@
     "Bilangan percubaan",
     "จำนวนครั้งที่พยายาม"
   ],
+  "尝试编号": [
+    "尝试编号",
+    "Attempt ID",
+    "試行 ID",
+    "Идентификатор попытки",
+    "प्रयास आईडी",
+    "ID percubaan",
+    "รหัสการลอง"
+  ],
   "展示原任务与有界重试。恢复保留原业务编号和单调fencing历史；外部支付未知结果必须查询原交易。": [
     "展示原任务与有界重试。恢复保留原业务编号和单调fencing历史；外部支付未知结果必须查询原交易。",
     "View original tasks and bounded retries. Recovery retains the original business ID and monotonic fencing history. Unknown external payment results must be checked against the original transaction.",
@@ -18700,6 +18916,15 @@
     "पूर्ति और अतिरिक्त बिक्री",
     "Pemenuhan & jualan berlebihan",
     "การปฏิบัติตามข้อตกลงและการขายเกิน"
+  ],
+  "履约成本 清算币种": [
+    "履约成本 清算币种",
+    "Fulfillment cost in settlement currency",
+    "決済通貨建ての履行コスト",
+    "Затраты на выполнение в валюте расчётов",
+    "निपटान मुद्रा में पूर्ति लागत",
+    "Kos pemenuhan dalam mata wang penyelesaian",
+    "ต้นทุนการให้บริการในสกุลเงินที่ใช้ชำระบัญชี"
   ],
   "履约成本 结算币种": [
     "履约成本 结算币种",
@@ -19564,6 +19789,15 @@
     "अस्वीकृत",
     "Ditolak",
     "ปฏิเสธแล้ว"
+  ],
+  "已按供应商筛选": [
+    "已按供应商筛选",
+    "Filtered by supplier",
+    "サプライヤーで絞り込み中",
+    "Применён фильтр по поставщику",
+    "आपूर्तिकर्ता के अनुसार फ़िल्टर किया गया",
+    "Ditapis mengikut pembekal",
+    "กรองตามผู้ให้บริการแล้ว"
   ],
   "已按原始来源保留退款责任，请在退款明细查看审批与执行进度。": [
     "已按原始来源保留退款责任，请在退款明细查看审批与执行进度。",
@@ -23624,6 +23858,15 @@
     "Komisen yang dipilih melebihi jumlah tersedia.",
     "ค่าคอมมิชชันที่เลือกเกินจำนวนที่ใช้ได้"
   ],
+  "所选期间没有供应商金额记录。": [
+    "所选期间没有供应商金额记录。",
+    "No supplier amounts were recorded in the selected period.",
+    "選択した期間に記録されたサプライヤー金額はありません。",
+    "За выбранный период суммы поставщиков не зарегистрированы.",
+    "चुनी हुई अवधि में कोई आपूर्तिकर्ता राशि दर्ज नहीं हुई।",
+    "Tiada amaun pembekal direkodkan dalam tempoh yang dipilih.",
+    "ไม่มีการบันทึกยอดของผู้ให้บริการในช่วงที่เลือก"
+  ],
   "所选模型已不在当前目录，请明确选择其他模型；系统不会自动替换。": [
     "所选模型已不在当前目录，请明确选择其他模型；系统不会自动替换。",
     "The selected model is no longer in this catalog. Choose another model explicitly; it will not be replaced automatically.",
@@ -24236,6 +24479,15 @@
     "Pratonton sebut harga tidak menempah tempat kempen; kelayakan dan liputan disemak semula semasa penyerahan.",
     "การดูตัวอย่างใบเสนอราคาไม่สำรองสิทธิ์แคมเปญ จะตรวจสอบสิทธิ์และความครอบคลุมอีกครั้งเมื่อส่ง"
   ],
+  "报告金额记录时间": [
+    "报告金额记录时间",
+    "Reported amount recorded at",
+    "報告金額の記録時刻",
+    "Время записи суммы по отчёту",
+    "रिपोर्ट की गई राशि दर्ज करने का समय",
+    "Masa amaun dilaporkan direkod",
+    "เวลาบันทึกยอดที่รายงาน"
+  ],
   "报表": [
     "报表",
     "Reports",
@@ -24388,6 +24640,24 @@
     "पिछले एक कैलेंडर माह (UTC) के अनुरोध, नवीनतम पहले। पुराना अनुरोध खोजने के लिए उसकी पूरी आईडी दर्ज करें।",
     "Panggilan dalam sebulan kalendar terakhir (UTC), yang terbaru dahulu. Masukkan ID permintaan penuh untuk mencari panggilan lama.",
     "แสดงคำขอในช่วงหนึ่งเดือนปฏิทินล่าสุดตาม UTC โดยเรียงจากใหม่ไปเก่า ระบุรหัสคำขอเต็มเพื่อค้นหาคำขอเก่า"
+  ],
+  "按供应商和请求受理的 UTC 月份汇总尝试。多天缺少金额证据的账期集中核对。": [
+    "按供应商和请求受理的 UTC 月份汇总尝试。多天缺少金额证据的账期集中核对。",
+    "Attempts are grouped by supplier and UTC acceptance month. Review periods with missing amounts across multiple days together.",
+    "試行はサプライヤーと UTC の受付月別に集計します。複数日にわたり金額の証拠が不足する期間はまとめて確認します。",
+    "Попытки сгруппированы по поставщикам и месяцам приёма запросов в UTC. Периоды без сведений о суммах в течение нескольких дней сверяются целиком.",
+    "प्रयास आपूर्तिकर्ता और अनुरोध स्वीकृति के UTC महीने के अनुसार समूहित हैं। कई दिनों तक राशि का प्रमाण न होने वाली अवधियों की एक साथ जाँच करें।",
+    "Percubaan dikumpulkan mengikut pembekal dan bulan penerimaan UTC. Semak bersama tempoh yang tiada bukti amaun pada beberapa hari.",
+    "รวมการลองตามผู้ให้บริการและเดือนที่รับคำขอในเวลา UTC ตรวจสอบเป็นรอบเมื่อขาดหลักฐานยอดเงินหลายวัน"
+  ],
+  "按供应商账期保留原尝试。": [
+    "按供应商账期保留原尝试。",
+    "Original attempts are retained by supplier period.",
+    "元の試行はサプライヤーの請求期間ごとに保持します。",
+    "Исходные попытки сохраняются по расчётным периодам поставщика.",
+    "मूल प्रयास आपूर्तिकर्ता की बिलिंग अवधि के अनुसार रखे जाते हैं।",
+    "Percubaan asal disimpan mengikut tempoh pembekal.",
+    "เก็บการลองเดิมตามรอบบัญชีของผู้ให้บริการ"
   ],
   "按供货覆盖计算": [
     "按供货覆盖计算",
@@ -24893,6 +25163,15 @@
     "E-mel tidak akan dihantar mengikut peraturan semasa",
     "จะไม่ส่งอีเมลตามกฎปัจจุบัน"
   ],
+  "按请求受理时间查询": [
+    "按请求受理时间查询",
+    "Filter by request acceptance time",
+    "リクエスト受付時刻で絞り込み",
+    "Фильтр по времени приёма запроса",
+    "अनुरोध स्वीकृति समय के अनुसार फ़िल्टर करें",
+    "Tapis mengikut masa penerimaan permintaan",
+    "กรองตามเวลารับคำขอ"
+  ],
   "按请求核对模型、Key 和费用，获取尚在保留期的异步结果。": [
     "按请求核对模型、Key 和费用，获取尚在保留期的异步结果。",
     "Check models, Keys and charges per request, and retrieve asynchronous results within their retention period.",
@@ -24919,6 +25198,24 @@
     "उसी आपूर्तिकर्ता, मॉडल और अवधि के लिए Bifrost USD संदर्भ लागत के साथ वास्तविक आपूर्तिकर्ता लागत इनवॉइस मुद्रा में दर्ज करें। वे रूपांतरण, घटाव या दोहराए कुल लागत के बिना अलग रहती हैं। वित्तीय रिपोर्ट दर्ज समय उपयोग करती हैं; सेवा अवधि का अंत शामिल नहीं है।",
     "Rekodkan kos pembekal sebenar dalam mata wang invois bersama kos rujukan Bifrost USD untuk pembekal, model dan tempoh yang sama. Kedua-duanya kekal berasingan, tanpa penukaran, penolakan atau jumlah kos berganda. Laporan kewangan menggunakan masa perekodan; penghujung tempoh perkhidmatan tidak termasuk.",
     "บันทึกต้นทุนจริงของผู้ให้บริการในสกุลเงินตามใบแจ้งหนี้ควบคู่กับต้นทุนอ้างอิง Bifrost USD ของผู้ให้บริการ โมเดล และช่วงเวลาเดียวกัน ทั้งสองแสดงแยกกันโดยไม่แปลง หักลบ หรือรวมต้นทุนซ้ำ รายงานการเงินใช้เวลาบันทึก และไม่นับเวลาสิ้นสุดช่วงบริการ"
+  ],
+  "按账单服务期间查询": [
+    "按账单服务期间查询",
+    "Filter by statement service period",
+    "請求明細のサービス期間で絞り込み",
+    "Фильтр по периоду оказания услуг в счёте",
+    "बिल की सेवा अवधि के अनुसार फ़िल्टर करें",
+    "Tapis mengikut tempoh perkhidmatan penyata",
+    "กรองตามช่วงให้บริการในใบแจ้งหนี้"
+  ],
+  "按账单登记时间查询": [
+    "按账单登记时间查询",
+    "Filter by statement registration time",
+    "請求明細の登録時刻で絞り込み",
+    "Фильтр по времени регистрации счёта",
+    "बिल पंजीकरण समय के अनुसार फ़िल्टर करें",
+    "Tapis mengikut masa pendaftaran penyata",
+    "กรองตามเวลาลงทะเบียนใบแจ้งหนี้"
   ],
   "按账本累计精度余数结算": [
     "按账本累计精度余数结算",
@@ -24947,6 +25244,15 @@
     "Semak bonus berperingkat, kredit diserahkan dan terma keluar untuk jumlah pembelian.",
     "ตรวจสอบโบนัสตามระดับ เครดิตที่จะส่งมอบ และเงื่อนไขการออกสำหรับจำนวนเงินจัดซื้อ"
   ],
+  "按量账单": [
+    "按量账单",
+    "Usage-based statements",
+    "従量制の請求明細",
+    "Счета по фактическому использованию",
+    "उपयोग आधारित बिल",
+    "Penyata berasaskan penggunaan",
+    "ใบแจ้งหนี้ตามปริมาณการใช้งาน"
+  ],
   "按量连接可选 Bifrost 参考价目。": [
     "按量连接可选 Bifrost 参考价目。",
     "Usage-based connections can use a Bifrost reference price.",
@@ -24955,6 +25261,15 @@
     "उपयोग-आधारित कनेक्शन Bifrost संदर्भ मूल्य इस्तेमाल कर सकते हैं।",
     "Sambungan mengikut penggunaan boleh menggunakan harga rujukan Bifrost.",
     "การเชื่อมต่อคิดตามการใช้งานสามารถเลือกราคาอ้างอิง Bifrost ได้"
+  ],
+  "按金额记录时间查询": [
+    "按金额记录时间查询",
+    "Filter by amount recording time",
+    "金額の記録時刻で絞り込み",
+    "Фильтр по времени записи суммы",
+    "राशि दर्ज करने के समय के अनुसार फ़िल्टर करें",
+    "Tapis mengikut masa amaun direkod",
+    "กรองตามเวลาบันทึกยอดเงิน"
   ],
   "按金额采购": [
     "按金额采购",
@@ -26567,6 +26882,24 @@
     "Penerimaan & peruntukan",
     "เงินรับและการจัดสรร"
   ],
+  "收款争议已结案": [
+    "收款争议已结案",
+    "Payment dispute closed",
+    "入金に関する異議申し立てが終了しました",
+    "Спор по платежу закрыт",
+    "भुगतान विवाद बंद हो गया है",
+    "Pertikaian pembayaran telah ditutup",
+    "ข้อพิพาทการชำระเงินปิดแล้ว"
+  ],
+  "收款争议需要处理": [
+    "收款争议需要处理",
+    "Payment dispute requires action",
+    "入金に関する異議申し立てへの対応が必要です",
+    "Спор по платежу требует действий",
+    "भुगतान विवाद पर कार्रवाई आवश्यक है",
+    "Pertikaian pembayaran memerlukan tindakan",
+    "ข้อพิพาทการชำระเงินต้องได้รับการดำเนินการ"
+  ],
   "收款事实、资金分配和权益发放分别核实。打开订单查看关联收款、付款证据与下一步办理。": [
     "收款事实、资金分配和权益发放分别核实。打开订单查看关联收款、付款证据与下一步办理。",
     "Verify receipt facts, fund allocation, and credit delivery separately. Open the order to see linked receipts, payment evidence, and next actions.",
@@ -27710,6 +28043,24 @@
     "Tiada pengundang pengguna",
     "ไม่มีผู้ใช้เป็นผู้เชิญ"
   ],
+  "无账单记录": [
+    "无账单记录",
+    "No statement recorded",
+    "請求明細の登録なし",
+    "Счёт не зарегистрирован",
+    "कोई बिल दर्ज नहीं है",
+    "Tiada penyata direkodkan",
+    "ไม่มีการบันทึกใบแจ้งหนี้"
+  ],
+  "无金额证据": [
+    "无金额证据",
+    "No amount evidence",
+    "金額の証拠なし",
+    "Нет сведений о сумме",
+    "राशि का प्रमाण नहीं है",
+    "Tiada bukti amaun",
+    "ไม่มีหลักฐานยอดเงิน"
+  ],
   "无需人工填写汇率。没有有效报价时暂停该方式的跨币种付款；通道自己的报价仍优先使用。": [
     "无需人工填写汇率。没有有效报价时暂停该方式的跨币种付款；通道自己的报价仍优先使用。",
     "No manual exchange rate is needed. Cross-currency payments pause when no valid quote is available. Provider quotes retain priority.",
@@ -27943,6 +28294,15 @@
     "प्रदर्शन नाम बहुत लंबा है।",
     "Nama paparan terlalu panjang.",
     "ชื่อที่แสดงยาวเกินไป"
+  ],
+  "显示密码": [
+    "显示密码",
+    "Show password",
+    "パスワードを表示",
+    "Показать пароль",
+    "पासवर्ड दिखाएँ",
+    "Tunjukkan kata laluan",
+    "แสดงรหัสผ่าน"
   ],
   "显示语言": [
     "显示语言",
@@ -28583,6 +28943,15 @@
     "Penggunaan berbayar disahkan selepas {days} hari, kemudian dikira untuk kelayakan dan melepaskan komisen.",
     "การใช้งานที่ชำระเงินจะได้รับการยืนยันหลัง {days} วัน จากนั้นจึงนับเป็นคุณสมบัติและปล่อยค่าคอมมิชชัน"
   ],
+  "有参考金额": [
+    "有参考金额",
+    "Reference amount available",
+    "参考金額あり",
+    "Есть справочная сумма",
+    "संदर्भ राशि उपलब्ध है",
+    "Amaun rujukan tersedia",
+    "มียอดอ้างอิง"
+  ],
   "有成本待核实，当前经营结果尚未最终确认。": [
     "有成本待核实，当前经营结果尚未最终确认。",
     "Some costs await verification; the operating result is not final.",
@@ -29032,6 +29401,15 @@
     "असत्यापित आपूर्तिकर्ता लागत: {costs} · लंबित शुल्क: {fees} · लंबित धनवापसी निष्पादन: {refunds} · धनवापसी अंतर: {mismatches}; शेष दायित्व",
     "Kos pembekal tidak disahkan: {costs} · Fi tertunda: {fees} · Pelaksanaan bayaran balik tertunda: {refunds} · Ketidakpadanan bayaran balik: {mismatches}; baki tanggungjawab",
     "ต้นทุนผู้จัดหาที่ยังไม่ตรวจสอบ: {costs} · ค่าธรรมเนียมค้าง: {fees} · การคืนเงินที่ยังดำเนินการไม่เสร็จ: {refunds} · ส่วนต่างการคืนเงิน: {mismatches}; ภาระที่เหลือ"
+  ],
+  "未派发": [
+    "未派发",
+    "Not dispatched",
+    "未送信",
+    "Не отправлено",
+    "प्रेषित नहीं किया गया",
+    "Belum dihantar",
+    "ยังไม่ได้ส่ง"
   ],
   "未登录": [
     "未登录",
@@ -30077,6 +30455,24 @@
     "mata wang penyelesaian yang dimohon kali ini",
     "จำนวนที่ขอครั้งนี้ในสกุลเงินที่ใช้ชำระบัญชี"
   ],
+  "本次申请已结束，请在退款明细查看处理结果。": [
+    "本次申请已结束，请在退款明细查看处理结果。",
+    "This request is closed. See the refund details for the outcome.",
+    "この申請は終了しました。結果は返金明細で確認できます。",
+    "Запрос закрыт. Результат указан в деталях возврата.",
+    "यह अनुरोध बंद हो गया है। परिणाम धनवापसी के विवरण में देखें।",
+    "Permohonan ini telah ditutup. Lihat butiran bayaran balik untuk hasilnya.",
+    "คำขอนี้ปิดแล้ว ดูผลการดำเนินการในรายละเอียดการคืนเงิน"
+  ],
+  "本次申请已结束，请在退款明细查看资金处理结果。": [
+    "本次申请已结束，请在退款明细查看资金处理结果。",
+    "This request is closed. See the refund details for how the funds were handled.",
+    "この申請は終了しました。資金の処理結果は返金明細で確認できます。",
+    "Запрос закрыт. Сведения об обработке средств указаны в деталях возврата.",
+    "यह अनुरोध बंद हो गया है। धनराशि के निपटान की जानकारी धनवापसी के विवरण में देखें।",
+    "Permohonan ini telah ditutup. Lihat butiran bayaran balik untuk cara dana tersebut dikendalikan.",
+    "คำขอนี้ปิดแล้ว ดูผลการจัดการเงินในรายละเอียดการคืนเงิน"
+  ],
   "本次申请总额": [
     "本次申请总额",
     "Amount requested this time",
@@ -30661,6 +31057,15 @@
     "शर्तों का संस्करण: ",
     "Versi terma: ",
     "เวอร์ชันเงื่อนไข: "
+  ],
+  "来源": [
+    "来源",
+    "Source",
+    "ソース",
+    "Источник",
+    "स्रोत",
+    "Sumber",
+    "แหล่งที่มา"
   ],
   "来源依据": [
     "来源依据",
@@ -32462,6 +32867,15 @@
     "permintaan",
     "คำขอ"
   ],
+  "次尝试": [
+    "次尝试",
+    "attempts",
+    "回の試行",
+    "попытки",
+    "प्रयास",
+    "percubaan",
+    "ครั้งที่ลอง"
+  ],
   "款项": [
     "款项",
     "Funds",
@@ -32785,15 +33199,6 @@
     "{brand} द्वारा कार्यभार ग्रहण जारी है; नया व्यवसाय रुका है",
     "Pengambilalihan oleh {brand} sedang berlangsung; perniagaan baharu dijeda",
     "{brand} กำลังรับช่วง หยุดธุรกิจใหม่แล้ว"
-  ],
-  "正在申请…": [
-    "正在申请…",
-    "Requesting…",
-    "申請中…",
-    "Отправка заявки…",
-    "अनुरोध भेजा जा रहा है…",
-    "Memohon…",
-    "กำลังขอ…"
   ],
   "正在自动重试": [
     "正在自动重试",
@@ -33541,6 +33946,15 @@
     "प्रत्येक खरीद लॉट और अनुबंधित निकास शर्तें",
     "Setiap kelompok perolehan dan terma keluar kontrak",
     "การจัดซื้อแต่ละชุดและเงื่อนไขการออกตามสัญญา"
+  ],
+  "每行是一笔上游尝试。查询范围最多一个 UTC 日历月，可用完整请求或尝试编号查询历史记录。": [
+    "每行是一笔上游尝试。查询范围最多一个 UTC 日历月，可用完整请求或尝试编号查询历史记录。",
+    "Each row is one upstream attempt. A query covers up to one UTC calendar month. Use the full request or attempt ID to find older records.",
+    "各行は上流への 1 回の試行です。検索範囲は UTC の暦月 1 か月までです。過去の記録は完全なリクエスト ID または試行 ID で検索できます。",
+    "В каждой строке указана одна попытка обращения к поставщику. Запрос охватывает не более одного календарного месяца UTC. Старые записи можно найти по полному идентификатору запроса или попытки.",
+    "हर पंक्ति एक अपस्ट्रीम प्रयास है। खोज की अवधि अधिकतम एक UTC कैलेंडर महीना है। पुराने रिकॉर्ड के लिए पूरी अनुरोध या प्रयास आईडी का उपयोग करें।",
+    "Setiap baris ialah satu percubaan huluan. Carian meliputi sehingga satu bulan kalendar UTC. Gunakan ID permintaan atau percubaan yang lengkap bagi rekod lama.",
+    "แต่ละแถวคือการลองส่งไปยังผู้ให้บริการต้นทางหนึ่งครั้ง ค้นหาได้สูงสุดหนึ่งเดือนปฏิทิน UTC ใช้รหัสคำขอหรือรหัสการลองแบบเต็มเพื่อค้นหารายการเก่า"
   ],
   "永久停止（不可恢复）": [
     "永久停止（不可恢复）",
@@ -35405,15 +35819,6 @@
     "Mohon invois",
     "ขอใบกำกับภาษี"
   ],
-  "申请取消原请求": [
-    "申请取消原请求",
-    "Request cancellation",
-    "元のリクエストの取消を申請",
-    "Запросить отмену",
-    "रद्दीकरण का अनुरोध करें",
-    "Mohon pembatalan",
-    "ขอยกเลิก"
-  ],
   "申请域名验证": [
     "申请域名验证",
     "Request domain verification",
@@ -35800,6 +36205,15 @@
     "वास्तविक भुगतान या प्राप्ति दर्ज करें",
     "Rekodkan pembayaran atau penerimaan sebenar",
     "บันทึกการชำระหรือรับเงินจริง"
+  ],
+  "登记实际账单成本": [
+    "登记实际账单成本",
+    "Registered actual statement cost",
+    "登録済み実請求額",
+    "Зарегистрированные затраты по фактическому счёту",
+    "पंजीकृत वास्तविक बिल लागत",
+    "Kos penyata sebenar yang didaftarkan",
+    "ต้นทุนใบแจ้งหนี้จริงที่ลงทะเบียน"
   ],
   "登记实际费用": [
     "登记实际费用",
@@ -36539,15 +36953,6 @@
     "Sahkan pembatalan; perniagaan saluran tidak akan dibuka semula secara automatik.",
     "ยืนยันการยกเลิก ช่องทางจะไม่เปิดธุรกิจอีกครั้งโดยอัตโนมัติ"
   ],
-  "确认取消此请求？取消按已发生且可核实的用量结算；提交取消申请后仍需等待任务确认。": [
-    "确认取消此请求？取消按已发生且可核实的用量结算；提交取消申请后仍需等待任务确认。",
-    "Cancel this request? Charges are settled for verifiable usage already incurred. After submitting, wait for the task to confirm cancellation.",
-    "このリクエストを取り消しますか？発生済みかつ確認可能な利用量は精算されます。申請後もタスクによる取消確認を待つ必要があります。",
-    "Отменить запрос? Проверяемое уже выполненное использование подлежит оплате. После отправки заявки дождитесь подтверждения отмены задачей.",
-    "यह अनुरोध रद्द करें? पहले से हुए सत्यापन योग्य उपयोग का शुल्क निपटाया जाता है। सबमिट करने के बाद कार्य द्वारा रद्दीकरण की पुष्टि की प्रतीक्षा करें।",
-    "Batalkan permintaan ini? Caj diselesaikan untuk penggunaan yang boleh disahkan dan telah berlaku. Selepas menghantar, tunggu tugas mengesahkan pembatalan.",
-    "ยกเลิกคำขอนี้หรือไม่ จะชำระค่าการใช้งานที่เกิดขึ้นและตรวจสอบได้ หลังส่งคำขอให้รอให้งานยืนยันการยกเลิก"
-  ],
   "确认取消订单": [
     "确认取消订单",
     "Confirm cancellation",
@@ -36556,15 +36961,6 @@
     "रद्दीकरण की पुष्टि करें",
     "Sahkan pembatalan",
     "ยืนยันการยกเลิก"
-  ],
-  "确认取消请求": [
-    "确认取消请求",
-    "Confirm request cancellation",
-    "リクエストの取消を確認",
-    "Подтвердить отмену запроса",
-    "अनुरोध रद्दीकरण की पुष्टि करें",
-    "Sahkan pembatalan permintaan",
-    "ยืนยันการขอยกเลิก"
   ],
   "确认取消这笔尚未分配收款的订单？取消后立即释放它占用的供货库存。": [
     "确认取消这笔尚未分配收款的订单？取消后立即释放它占用的供货库存。",
@@ -37124,6 +37520,15 @@
     "Fail invois (PDF/PNG/JPEG, sehingga 10 MiB)",
     "ไฟล์ใบแจ้งหนี้ (PDF/PNG/JPEG ไม่เกิน 10 MiB)"
   ],
+  "离开页面后，已受理请求仍会继续处理，并按可核实的实际用量结算。": [
+    "离开页面后，已受理请求仍会继续处理，并按可核实的实际用量结算。",
+    "Accepted requests continue processing after you leave the page. Charges are based on actual verified usage.",
+    "ページを離れた後も受理済みのリクエストは処理が続きます。料金は確認できた実際の利用量に基づきます。",
+    "Принятые запросы продолжают выполняться после ухода со страницы. Оплата рассчитывается по фактическому подтверждённому использованию.",
+    "पृष्ठ छोड़ने के बाद भी स्वीकार किए गए अनुरोधों पर प्रक्रिया जारी रहती है। शुल्क सत्यापित वास्तविक उपयोग पर आधारित है।",
+    "Permintaan yang telah diterima terus diproses selepas anda meninggalkan halaman. Caj berdasarkan penggunaan sebenar yang disahkan.",
+    "คำขอที่รับแล้วจะดำเนินการต่อหลังจากคุณออกจากหน้านี้ ระบบคิดค่าบริการตามการใช้งานจริงที่ตรวจสอบได้"
+  ],
   "私有下载地址": [
     "私有下载地址",
     "Private download URL",
@@ -37375,6 +37780,15 @@
     "HTTPS और रूटिंग सत्यापन की प्रतीक्षा में",
     "Menunggu pengesahan HTTPS dan penghalaan",
     "รอการตรวจสอบ HTTPS และเส้นทาง"
+  ],
+  "等待上游结果": [
+    "等待上游结果",
+    "Awaiting upstream outcome",
+    "上流の結果待ち",
+    "Ожидается результат поставщика",
+    "अपस्ट्रीम परिणाम की प्रतीक्षा है",
+    "Menunggu hasil huluan",
+    "รอผลจากผู้ให้บริการต้นทาง"
   ],
   "等待交付": [
     "等待交付",
@@ -37924,6 +38338,15 @@
     "आधिकारिक Bifrost मूल्य हर 24 घंटे अपने आप सिंक होते हैं। विफल प्रयास अंतिम सफल डेटा मिटाए बिना दोहराए जाते हैं। आप सिंक अनुरोध भी कर सकते हैं और परिणाम देखने के लिए पृष्ठ रीफ़्रेश कर सकते हैं।",
     "Harga rasmi Bifrost disegerakkan secara automatik setiap 24 jam. Percubaan gagal dicuba semula tanpa memadam data terakhir yang berjaya. Anda juga boleh meminta penyegerakan dan memuat semula halaman ini untuk melihat hasilnya.",
     "ราคา Bifrost ทางการซิงก์อัตโนมัติทุก 24 ชั่วโมง หากล้มเหลวจะลองอีกครั้งโดยไม่ลบข้อมูลล่าสุดที่สำเร็จ คุณสามารถขอซิงก์และรีเฟรชหน้านี้เพื่อดูผลได้"
+  ],
+  "系统结算有可靠用量的原请求。": [
+    "系统结算有可靠用量的原请求。",
+    "The system settles the original request when reliable usage is available.",
+    "信頼できる使用量が判明すると、元のリクエストをシステムが精算します。",
+    "Система рассчитывает исходный запрос при наличии надёжных данных об использовании.",
+    "भरोसेमंद उपयोग डेटा मिलने पर सिस्टम मूल अनुरोध का निपटान करता है।",
+    "Sistem menyelesaikan permintaan asal apabila penggunaan yang dipercayai tersedia.",
+    "ระบบชำระรายการคำขอเดิมเมื่อมีข้อมูลการใช้งานที่เชื่อถือได้"
   ],
   "系统自动处理调价通知、生效安排和承载重算。": [
     "系统自动处理调价通知、生效安排和承载重算。",
@@ -38834,15 +39257,6 @@
     "Masa tamat (tidak termasuk)",
     "เวลาสิ้นสุด (ไม่รวม)"
   ],
-  "结果不明时继续核实原任务；取消或中断按已发生且可确认的用量结算，可在请求明细申请取消。": [
-    "结果不明时继续核实原任务；取消或中断按已发生且可确认的用量结算，可在请求明细申请取消。",
-    "If the outcome is unclear, keep checking the original task. Cancellation or interruption is settled on verified usage already incurred; request cancellation from the request details.",
-    "結果が不明な場合は元のタスクを引き続き確認してください。取消・中断時は確認できる発生済み使用量で精算し、取消はリクエスト詳細から申請できます。",
-    "Если результат неизвестен, продолжайте проверять исходную задачу. При отмене или прерывании оплачивается подтверждённое использование; отмену можно запросить в деталях запроса.",
-    "परिणाम अस्पष्ट होने पर मूल कार्य जाँचना जारी रखें। रद्दीकरण या बाधा का निपटान पहले हुए सत्यापित उपयोग पर होता है; अनुरोध विवरण से रद्दीकरण माँगें।",
-    "Jika hasil tidak jelas, terus semak tugas asal. Pembatalan atau gangguan diselesaikan berdasarkan penggunaan yang telah berlaku dan disahkan; mohon pembatalan daripada butiran permintaan.",
-    "หากผลไม่ชัดเจน ให้ตรวจสอบงานเดิมต่อไป การยกเลิกหรือขัดจังหวะคิดค่าบริการตามการใช้งานที่เกิดขึ้นแล้วและตรวจสอบได้ โดยขอยกเลิกจากรายละเอียดคำขอ"
-  ],
   "结果尚未确认，请回查或重试原操作。": [
     "结果尚未确认，请回查或重试原操作。",
     "The result is unconfirmed. Check or retry the original operation.",
@@ -39013,6 +39427,15 @@
     "निपटान मुद्रा भुगतान शेष राशि टॉप-अप",
     "Tambah nilai baki pembayaran mata wang penyelesaian",
     "เติมยอดคงเหลือสำหรับชำระเงินในสกุลเงินที่ใช้ชำระบัญชี"
+  ],
+  "结算币种业务成本": [
+    "结算币种业务成本",
+    "Operating costs in settlement currency",
+    "決済通貨建ての事業コスト",
+    "Операционные затраты в валюте расчётов",
+    "निपटान मुद्रा में परिचालन लागत",
+    "Kos operasi dalam mata wang penyelesaian",
+    "ต้นทุนดำเนินงานในสกุลเงินที่ใช้ชำระบัญชี"
   ],
   "结算币种余额及占用须通过原路退款等真实结算归零": [
     "结算币种余额及占用须通过原路退款等真实结算归零",
@@ -39526,6 +39949,24 @@
     "गायब उपयोग शून्य के रूप में सत्यापित है",
     "Penggunaan yang tiada disahkan sebagai sifar",
     "ยืนยันว่าการใช้งานที่ขาดเป็นศูนย์"
+  ],
+  "缺少金额证据": [
+    "缺少金额证据",
+    "Missing amount evidence",
+    "金額の証拠が不足",
+    "Нет сведений о сумме",
+    "राशि का प्रमाण अनुपलब्ध",
+    "Bukti amaun belum tersedia",
+    "ขาดหลักฐานยอดเงิน"
+  ],
+  "缺少金额证据的尝试": [
+    "缺少金额证据的尝试",
+    "Attempts without amount evidence",
+    "金額の証拠がない試行",
+    "Попытки без сведений о сумме",
+    "राशि के प्रमाण के बिना प्रयास",
+    "Percubaan tanpa bukti amaun",
+    "การลองที่ไม่มีหลักฐานยอดเงิน"
   ],
   "网站": [
     "网站",
@@ -41093,6 +41534,15 @@
     "Pengebilan langganan",
     "การเรียกเก็บเงินแบบสมัครใช้บริการ"
   ],
+  "订阅账单": [
+    "订阅账单",
+    "Subscription statements",
+    "サブスクリプションの請求明細",
+    "Счета за подписку",
+    "सब्सक्रिप्शन बिल",
+    "Penyata langganan",
+    "ใบแจ้งหนี้การสมัครใช้บริการ"
+  ],
   "订阅账单编号": [
     "订阅账单编号",
     "Subscription bill reference",
@@ -41101,6 +41551,15 @@
     "सदस्यता बिल का संदर्भ",
     "Rujukan bil langganan",
     "เลขอ้างอิงบิลสมัครใช้บริการ"
+  ],
+  "订阅账单计费": [
+    "订阅账单计费",
+    "Billed by subscription statement",
+    "サブスクリプション明細で請求",
+    "Оплачивается по счёту за подписку",
+    "सब्सक्रिप्शन बिल के अनुसार शुल्क",
+    "Dibilkan melalui penyata langganan",
+    "คิดค่าบริการตามใบแจ้งหนี้การสมัครใช้บริการ"
   ],
   "订阅账号池": [
     "订阅账号池",
@@ -41975,6 +42434,33 @@
     "Semak dan urus hak pelanggan pada halaman Penutupan dan pengambilalihan. Dana diserahkan di luar talian.",
     "ตรวจทานและจัดการสิทธิของลูกค้าในหน้าการปิดกิจการและการรับช่วง เงินส่งมอบกันออฟไลน์"
   ],
+  "请在收款争议记录中核对付款、处理期限和下一步。": [
+    "请在收款争议记录中核对付款、处理期限和下一步。",
+    "Check the disputed payment, deadline, and next steps in the dispute record.",
+    "異議申し立ての記録で、対象の支払い、対応期限、次の手順を確認してください。",
+    "Проверьте платёж, срок ответа и дальнейшие действия в записи спора.",
+    "विवाद के रिकॉर्ड में संबंधित भुगतान, समयसीमा और अगले चरण देखें।",
+    "Semak pembayaran yang dipertikaikan, tarikh akhir dan langkah seterusnya dalam rekod pertikaian.",
+    "ตรวจสอบการชำระเงินที่เป็นข้อพิพาท กำหนดเวลา และขั้นตอนถัดไปในบันทึกข้อพิพาท"
+  ],
+  "请在收款争议记录中核对处理结果及相关资金变化。": [
+    "请在收款争议记录中核对处理结果及相关资金变化。",
+    "Check the outcome and any related changes to funds in the dispute record.",
+    "異議申し立ての記録で、処理結果と関連する資金の変動を確認してください。",
+    "Проверьте результат и связанные изменения по средствам в записи спора.",
+    "विवाद के रिकॉर्ड में परिणाम और धनराशि में हुए संबंधित बदलाव देखें।",
+    "Semak hasil dan sebarang perubahan dana yang berkaitan dalam rekod pertikaian.",
+    "ตรวจสอบผลและการเปลี่ยนแปลงของเงินที่เกี่ยวข้องในบันทึกข้อพิพาท"
+  ],
+  "请在收款争议记录中核对已追回款项。": [
+    "请在收款争议记录中核对已追回款项。",
+    "Check the recovered amount in the dispute record.",
+    "異議申し立ての記録で回収済みの金額を確認してください。",
+    "Проверьте возвращённую сумму в записи спора.",
+    "वापस मिली धनराशि विवाद के रिकॉर्ड में देखें।",
+    "Semak amaun yang diperoleh semula dalam rekod pertikaian.",
+    "ตรวจสอบจำนวนเงินที่ได้รับคืนในบันทึกข้อพิพาท"
+  ],
   "请在本经营空间的资金处理记录核对最新状态与责任。": [
     "请在本经营空间的资金处理记录核对最新状态与责任。",
     "Check the latest status and responsibilities in this workspace's fund processing records.",
@@ -42424,6 +42910,15 @@
     "चल रहे अनुरोधों के लिए आरक्षित",
     "Dirizabkan untuk permintaan yang sedang diproses",
     "สำรองสำหรับคำขอที่กำลังดำเนินการ"
+  ],
+  "请求或尝试编号": [
+    "请求或尝试编号",
+    "Request or attempt ID",
+    "リクエストまたは試行 ID",
+    "Идентификатор запроса или попытки",
+    "अनुरोध या प्रयास आईडी",
+    "ID permintaan atau percubaan",
+    "รหัสคำขอหรือการลอง"
   ],
   "请求来源与当前品牌域名不一致": [
     "请求来源与当前品牌域名不一致",
@@ -43217,6 +43712,15 @@
     "Keupayaan API",
     "ความสามารถ API"
   ],
+  "调用请求": [
+    "调用请求",
+    "Model requests",
+    "モデルリクエスト",
+    "Запросы к моделям",
+    "मॉडल अनुरोध",
+    "Permintaan model",
+    "คำขอใช้งานโมเดล"
+  ],
   "调用账单": [
     "调用账单",
     "Usage statements",
@@ -43585,6 +44089,15 @@
     "खाता प्रतिबंधों की समीक्षा",
     "Semakan sekatan akaun",
     "ทบทวนข้อจำกัดของบัญชี"
+  ],
+  "账期核对": [
+    "账期核对",
+    "Period reconciliation",
+    "請求期間の照合",
+    "Сверка за период",
+    "अवधि का मिलान",
+    "Penyelarasan tempoh",
+    "กระทบยอดตามรอบบัญชี"
   ],
   "账本": [
     "账本",
@@ -46007,6 +46520,15 @@
     "Rujukan bayaran balik atau nombor resit (pilihan)",
     "ข้อมูลอ้างอิงการคืนเงินหรือเลขที่ใบเสร็จ (ไม่บังคับ)"
   ],
+  "退款申请已取消": [
+    "退款申请已取消",
+    "Refund request cancelled",
+    "返金申請が取り消されました",
+    "Запрос на возврат отменён",
+    "धनवापसी का अनुरोध रद्द हुआ",
+    "Permohonan bayaran balik dibatalkan",
+    "คำขอคืนเงินถูกยกเลิก"
+  ],
   "退款申请已建立": [
     "退款申请已建立",
     "Refund request created",
@@ -46015,6 +46537,15 @@
     "धनवापसी अनुरोध बनाया गया",
     "Permintaan bayaran balik telah dicipta",
     "สร้างคำขอคืนเงินแล้ว"
+  ],
+  "退款申请已拒绝": [
+    "退款申请已拒绝",
+    "Refund request declined",
+    "返金申請が却下されました",
+    "Запрос на возврат отклонён",
+    "धनवापसी का अनुरोध अस्वीकार हुआ",
+    "Permohonan bayaran balik ditolak",
+    "คำขอคืนเงินถูกปฏิเสธ"
   ],
   "退款结果仍待核实": [
     "退款结果仍待核实",
@@ -48707,15 +49238,6 @@
     "Cuba semula pembatalan asal",
     "ลองยกเลิกรายการเดิมอีกครั้ง"
   ],
-  "重试原取消操作": [
-    "重试原取消操作",
-    "Retry original cancellation",
-    "元の取消操作を再試行",
-    "Повторить исходную отмену",
-    "मूल रद्दीकरण का फिर प्रयास करें",
-    "Cuba semula pembatalan asal",
-    "ลองยกเลิกรายการเดิมอีกครั้ง"
-  ],
   "重试原快照检查": [
     "重试原快照检查",
     "Retry original snapshot check",
@@ -49463,6 +49985,15 @@
     "Suhu",
     "อุณหภูมิ"
   ],
+  "隐藏密码": [
+    "隐藏密码",
+    "Hide password",
+    "パスワードを非表示",
+    "Скрыть пароль",
+    "पासवर्ड छिपाएँ",
+    "Sembunyikan kata laluan",
+    "ซ่อนรหัสผ่าน"
+  ],
   "集中查看需要审核的事项，进入对应记录办理。每项由一位有权限的人员审批。": [
     "集中查看需要审核的事项，进入对应记录办理。每项由一位有权限的人员审批。",
     "View matters needing review and open the exact record. One authorized person approves each item.",
@@ -49471,6 +50002,15 @@
     "समीक्षा आवश्यक मामले देखें और सटीक रिकॉर्ड खोलें। एक अधिकृत व्यक्ति प्रत्येक मद मंज़ूर करता है।",
     "Lihat perkara yang memerlukan semakan dan buka rekod tepat. Seorang individu yang dibenarkan meluluskan setiap item.",
     "ดูเรื่องที่ต้องตรวจทานและเปิดบันทึกที่ตรงกัน ผู้มีอำนาจหนึ่งคนอนุมัติแต่ละรายการ"
+  ],
+  "集中核对账单": [
+    "集中核对账单",
+    "Reconcile supplier statements",
+    "サプライヤーの請求明細をまとめて照合",
+    "Сверить счета поставщика",
+    "आपूर्तिकर्ता के बिलों का मिलान करें",
+    "Selaraskan penyata pembekal",
+    "กระทบยอดใบแจ้งหนี้ผู้ให้บริการ"
   ],
   "零售价使用客户 ATG，供货价使用采购 ATG。供应商成本由 Bifrost 独立核算。倍率不是利润率。": [
     "零售价使用客户 ATG，供货价使用采购 ATG。供应商成本由 Bifrost 独立核算。倍率不是利润率。",
@@ -50047,6 +50587,15 @@
     "Key बनाते समय आवश्यक। बाद में केवल नाम या सक्षम स्थिति बदलने के लिए इसे खाली छोड़ें; सहेजी गई Key वही रहेगी।",
     "Diperlukan semasa mencipta kunci. Biarkan kosong kemudian untuk menukar nama atau status pengaktifan sahaja; kunci yang disimpan kekal sama.",
     "ต้องระบุเมื่อสร้างคีย์ ครั้งถัดไปเว้นว่างเพื่อเปลี่ยนเฉพาะชื่อหรือสถานะเปิดใช้ โดยคีย์ที่บันทึกไว้ยังเหมือนเดิม"
+  ],
+  "首次常规定价立即发布。已有价格的调整按填写时间生效，系统按实际影响生成站内通知。": [
+    "首次常规定价立即发布。已有价格的调整按填写时间生效，系统按实际影响生成站内通知。",
+    "The first regular price is published immediately. Revisions take effect at the chosen time, and in-app notices go to those affected.",
+    "初回の通常価格はすぐに公開されます。価格変更は指定日時に適用され、影響を受ける利用者にサイト内通知が送られます。",
+    "Первая обычная цена публикуется сразу. Изменения вступают в силу в выбранное время, а уведомления внутри сервиса получают затронутые пользователи.",
+    "पहला नियमित मूल्य तुरंत प्रकाशित होता है। संशोधन चुने गए समय पर लागू होते हैं और प्रभावित लोगों को ऐप में सूचित किया जाता है।",
+    "Harga biasa pertama diterbitkan serta-merta. Perubahan berkuat kuasa pada waktu yang dipilih dan notis dalam aplikasi dihantar kepada pihak yang terkesan.",
+    "ราคาปกติครั้งแรกเผยแพร่ทันที การเปลี่ยนราคาจะมีผลตามเวลาที่เลือกและส่งการแจ้งเตือนในระบบให้ผู้ที่ได้รับผลกระทบ"
   ],
   "首次常规定价立即发布。已有价格的调整提交后立即通知，到点生效。": [
     "首次常规定价立即发布。已有价格的调整提交后立即通知，到点生效。",

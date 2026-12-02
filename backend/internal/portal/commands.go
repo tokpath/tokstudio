@@ -705,7 +705,7 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 			listingLabel = "上架与下架"
 		}
 		p["operations"] = []operation{
-			{Name: "price", Label: "设置模型价格", Method: "POST", Path: base, Description: "首次常规定价立即发布。已有价格的调整提交后立即通知，到点生效。", Fields: []field{jsonField("action:price、price:{scope,model_id,layer,rule,effective_at?,ends_at?}")}},
+			{Name: "price", Label: "设置模型价格", Method: "POST", Path: base, Description: "首次常规定价立即发布。已有价格的调整按填写时间生效，系统按实际影响生成站内通知。", Fields: []field{jsonField("action:price、price:{scope,model_id,layer,rule,effective_at?,ends_at?}")}},
 			{Name: "listing", Label: listingLabel, Method: "POST", Path: base, Description: "第一次上架或授权保存后立即生效。之后的变更请填写生效时间，提交后立即通知。", Fields: []field{jsonField("action:listing 或 authorization、model_id、buyer_id（授权时）、enabled、expected_version、effective_at")}},
 		}
 	default:

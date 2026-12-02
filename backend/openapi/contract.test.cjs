@@ -98,6 +98,39 @@ test('channel invitations require exact channel customer access and expose a typ
  for(const field of ['invite_code','invite_url','brand_name','enabled','registration_open']) assert.ok(schema.required.includes(field));
 });
 
+test('supplier cost drill-downs expose the exact scoped filters and statement detail', () => {
+  const requests = operation('requests', 'get');
+  const statements = operation('supplier-costs', 'get');
+  for (const op of [requests, statements]) {
+    assert.equal(op['x-required-permission'], 'platform.manage');
+    assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/ResourcePage');
+    const parameters = Object.fromEntries(op.parameters.filter(parameter => parameter.in === 'query').map(parameter => [parameter.name, parameter]));
+    for (const key of ['cursor', 'supplier', 'currency', 'view', 'record', 'basis', 'from', 'to']) assert.ok(parameters[key], key);
+    assert.equal(parameters.currency.schema.pattern, '^[A-Z]{2,12}$');
+    assert.equal(parameters.record.schema.format, 'uuid');
+    assert.equal(parameters.from.schema.format, 'date-time');
+    assert.equal(parameters.to.schema.format, 'date-time');
+  }
+
+  const queryOf = (op, name) => op.parameters.find(parameter => parameter.in === 'query' && parameter.name === name);
+  assert.deepEqual(queryOf(requests, 'view').schema.enum, ['requests', 'supplier-costs']);
+  assert.deepEqual(queryOf(requests, 'basis').schema.enum, ['recorded']);
+  assert.match(queryOf(requests, 'basis').description, /accepted_month.*reported.*has_reference/);
+  assert.match('2026-12', new RegExp(queryOf(requests, 'accepted_month').schema.pattern));
+  assert.doesNotMatch('2026-13', new RegExp(queryOf(requests, 'accepted_month').schema.pattern));
+  for (const status of ['awaiting_usage', 'missing_evidence', 'reported', 'has_reference', 'reference_only']) {
+    assert.ok(queryOf(requests, 'status').schema.enum.includes(status), status);
+  }
+  assert.match(requests.description, /own calls.*Charge correction additionally requires refunds.manage/);
+  assert.match(requests.description, /attempts across operating scopes/);
+
+  assert.deepEqual(queryOf(statements, 'view').schema.enum, ['all', 'api-billed', 'subscription-billed']);
+  assert.deepEqual(queryOf(statements, 'basis').schema.enum, ['service']);
+  assert.equal(queryOf(statements, 'q'), undefined);
+  assert.equal(queryOf(statements, 'status'), undefined);
+  assert.match(statements.description, /exact metered statement lookup.*supplier-reported costs grouped by original currency/);
+});
+
 test('receipt inputs record gross cash without routine merchant-fee entry',()=>{
  const receipt=body('payments');
  assert.equal(receipt.properties.net_money,undefined);

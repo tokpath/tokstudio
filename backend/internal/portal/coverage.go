@@ -9,8 +9,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
-	"github.com/tokpath/tokstudio/backend/internal/operations"
-	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -36,18 +34,14 @@ func (a *Application) pricePublished(ctx context.Context, tx *gorm.DB, v catalog
 	return e
 }
 func (a *Application) recheckPrice(ctx context.Context, tx *gorm.DB, v catalog.PriceVersion) (bool, error) {
-	// Traversal runs as a trusted system task. Results are presented only in the
-	// precise operator's own workspace; parent financial views do not expand.
+	// Traversal runs as a trusted system task, scoped to each operator's own
+	// coverage records. Current sales-space incidents are handled by risk rules.
 	pending := []string{a.Installation.OperatorID}
-	operators := []organization.Operator{}
+	operators := []string{}
 	for len(pending) > 0 {
 		id := pending[0]
 		pending = pending[1:]
-		op, e := a.Organization.GetOperator(ctx, tx, id)
-		if e != nil {
-			return false, e
-		}
-		operators = append(operators, op)
+		operators = append(operators, id)
 		children, e := a.Organization.Children(ctx, tx, id)
 		if e != nil {
 			return false, e
@@ -57,12 +51,12 @@ func (a *Application) recheckPrice(ctx context.Context, tx *gorm.DB, v catalog.P
 		}
 	}
 	allReady := true
-	for _, op := range operators {
-		point := "coverage_" + strings.ReplaceAll(op.ID, "-", "")
+	for _, operator := range operators {
+		point := "coverage_" + strings.ReplaceAll(operator, "-", "")
 		if e := tx.SavePoint(point).Error; e != nil {
 			return false, e
 		}
-		snapshot, e := a.Cooperation.Coverage(ctx, tx, op.ID, v.EffectiveAt)
+		snapshot, e := a.Cooperation.Coverage(ctx, tx, operator, v.EffectiveAt)
 		status, code := "ready", ""
 		if e != nil {
 			if rollback := tx.RollbackTo(point).Error; rollback != nil {
@@ -76,31 +70,9 @@ func (a *Application) recheckPrice(ctx context.Context, tx *gorm.DB, v catalog.P
 			code = "insufficient_sales_space"
 		}
 		raw, _ := json.Marshal(snapshot)
-		row := priceCheck{PriceID: v.ID, OperatorID: op.ID, Status: status, Snapshot: raw, ErrorCode: code, CheckedAt: time.Now().UTC()}
-		var prior priceCheck
-		if e := tx.Where("price_id=? AND operator_id=?", v.ID, op.ID).Limit(1).Find(&prior).Error; e != nil {
-			return false, e
-		}
+		row := priceCheck{PriceID: v.ID, OperatorID: operator, Status: status, Snapshot: raw, ErrorCode: code, CheckedAt: time.Now().UTC()}
 		if e := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "price_id"}, {Name: "operator_id"}}, DoUpdates: clause.AssignmentColumns([]string{"status", "snapshot", "error_code", "checked_at"})}).Create(&row).Error; e != nil {
 			return false, e
-		}
-		if status != "ready" || prior.Status != "" && prior.Status != "ready" {
-			recipients, e := a.Organization.OperatorNotificationStaff(ctx, tx, op.ID)
-			if e != nil {
-				return false, e
-			}
-			for _, recipient := range recipients {
-				title, description, severity := "调价后的责任覆盖需要处理", "请检查本经营方采购、价格与已售责任。已售权益保留；新承诺将按实时覆盖检查受限。", "warning"
-				if status == "ready" {
-					title = "责任覆盖已恢复"
-					description = "本经营方调价后的覆盖重算已恢复，请查看覆盖明细。"
-					severity = "info"
-				}
-				_, e = a.Operations.Emit(ctx, tx, operations.Notification{OperatorID: op.ID, RecipientID: recipient, BusinessKey: "price-check:" + v.ID + ":" + status, Category: "mandatory", Severity: severity, Title: title, Body: description, Reference: "price:" + v.ID})
-				if e != nil {
-					return false, e
-				}
-			}
 		}
 	}
 	return allReady, nil

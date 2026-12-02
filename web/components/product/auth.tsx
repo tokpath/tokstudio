@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { PublicContextSchema, RegistrationResultSchema, PasswordResetCodeResultSchema, LoginResultSchema, CommandResultSchema } from "@/lib/contracts";
@@ -16,7 +16,7 @@ import { SiteFooter, SiteIdentity } from "./site-identity";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowUpRight, KeyRound, Layers3, ReceiptText } from "lucide-react";
+import { ArrowUpRight, Eye, EyeOff, KeyRound, Layers3, ReceiptText } from "lucide-react";
 
 const emailCodePattern = /^[0-9A-Z]{8}$/;
 const codeDeliverySchema = z.union([RegistrationResultSchema, PasswordResetCodeResultSchema]);
@@ -223,7 +223,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
         </label>
         <p id="email-code-format" className="text-xs text-ink-mute">{t("8位数字或大写字母。")}</p>
       </>}
-      {(mode === "login" || needsNewPassword) && <label className="block text-sm">{t("密码")}<Input type="password" value={password} onChange={e => { setPassword(e.target.value); setPasswordError(false); setChoices([]); setKind(undefined); }} autoComplete={needsNewPassword ? "new-password" : "current-password"} aria-describedby={needsNewPassword ? "password-policy" : undefined} aria-invalid={passwordError || undefined} required disabled={inputsLocked} className="mt-2" /></label>}
+      {(mode === "login" || needsNewPassword) && <AuthPasswordInput key={mode} value={password} onChange={e => { setPassword(e.target.value); setPasswordError(false); setChoices([]); setKind(undefined); }} autoComplete={needsNewPassword ? "new-password" : "current-password"} aria-describedby={needsNewPassword ? "password-policy" : undefined} aria-invalid={passwordError || undefined} required disabled={inputsLocked} />}
       {needsNewPassword && <p id="password-policy" role={passwordError ? "alert" : undefined} className={passwordError ? "text-xs text-danger" : "text-xs text-ink-mute"}>{t(passwordPolicy)}</p>}
       {!delivery && mode === "register" && <div>
         <label className="block text-sm">{t("邀请码（可选）")}<Input autoCapitalize="characters" spellCheck={false} placeholder={t("例如 A1B2C3")} value={code} onChange={e => setCode(e.target.value.trim().toUpperCase())} autoComplete="off" disabled={inputsLocked} className="mt-2" /></label>
@@ -255,4 +255,22 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
   </Card></div></main>
   {mode === "register" && <SiteFooter operator={targetOperator} brandName={brandName} />}
   </>;
+}
+
+function AuthPasswordInput(props: ComponentProps<typeof Input>) {
+  const { t } = useI18n();
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const label = t(visible ? "隐藏密码" : "显示密码");
+  const Icon = visible ? EyeOff : Eye;
+  return <div>
+    <label htmlFor={id} className="block text-sm">{t("密码")}</label>
+    <div className="relative mt-2">
+      <Input {...props} id={id} type={visible ? "text" : "password"} className="pr-12" />
+      <Button type="button" size="icon" variant="ghost" className="absolute inset-y-0 right-0 h-11 w-11"
+        aria-controls={id} aria-label={label} title={label} disabled={props.disabled} onClick={() => setVisible(previous => !previous)}>
+        <Icon aria-hidden="true" className="h-4 w-4" />
+      </Button>
+    </div>
+  </div>;
 }

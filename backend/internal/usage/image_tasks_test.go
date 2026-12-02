@@ -214,7 +214,7 @@ func TestImagePreviewDisconnectKeepsReceiptAndVerifiedSettlement(t *testing.T) {
 	})
 	out, err := f.s.Execute(client, f.key.Key, "preview-disconnect", imageForTest(t, true), func(_ context.Context, _ modelruntime.Event) error {
 		if client.Err() != nil {
-			return client.Err()
+			return ErrClientDisconnected
 		}
 		disconnect()
 		return nil

@@ -305,8 +305,9 @@ func TestPostgresDirectReceiptDeliveryFailureRetryAndImmutableQuote(t *testing.T
 	f.s.databaseFulfillmentClock = false
 	f.s.now = func() time.Time { return base }
 	o := f.order(t, "direct", "0", "0")
-	r1 := f.receipt(t, "first", "30", "3", base)
-	r2 := f.receipt(t, "second", "80", "0", base)
+	paidAt := o.CreatedAt
+	r1 := f.receipt(t, "first", "30", "3", paidAt)
+	r2 := f.receipt(t, "second", "80", "0", paidAt)
 	if _, err := f.s.AllocateReceipt(f.ctx, nil, AllocateReceiptInput{ActorStaffID: f.owner, OperatorID: f.operator, BusinessKey: "first-allocation", ReceiptID: r1.ID, OrderID: o.ID, AmountMoney: d("30")}); !errors.Is(err, ErrWholePayment) {
 		t.Fatalf("partial payment accepted: %v", err)
 	}
@@ -369,11 +370,11 @@ func TestPostgresDirectReceiptDeliveryFailureRetryAndImmutableQuote(t *testing.T
 	if a := f.balance(t, "customer:money"); !a.Balance.IsZero() {
 		t.Fatalf("direct payment credited wallet: %s", a.Balance)
 	}
-	replay, err := f.s.RecordReceipt(f.ctx, nil, f.fact("first", "30", "3", base))
+	replay, err := f.s.RecordReceipt(f.ctx, nil, f.fact("first", "30", "3", paidAt))
 	if err != nil || replay.ID != r1.ID {
 		t.Fatalf("receipt replay=%+v %v", replay, err)
 	}
-	if _, err = f.s.RecordReceipt(f.ctx, nil, f.fact("first", "31", "3", base)); !errors.Is(err, ErrConflict) {
+	if _, err = f.s.RecordReceipt(f.ctx, nil, f.fact("first", "31", "3", paidAt)); !errors.Is(err, ErrConflict) {
 		t.Fatalf("receipt mutation accepted: %v", err)
 	}
 	if err = f.db.Exec(`UPDATE commerce_package_quotes SET price_money=1 WHERE id=?`, f.quote.ID).Error; err == nil {

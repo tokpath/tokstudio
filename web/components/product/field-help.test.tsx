@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { I18nProvider, useI18n } from "@/components/i18n";
 import { translate, type Locale } from "@/lib/i18n";
 import { FieldHelp } from "./field-help";
+import { CustomerDrawer } from "./customer-drawer";
 import { OperationForm } from "./operation-form";
 import { configDefaults, configurationSchema } from "./operation-config";
 import type { Entity, Operation } from "@/lib/contracts";
@@ -20,6 +21,34 @@ it.each(["zh", "en", "ja", "ru", "hi", "ms", "th"] as Locale[])("opens help with
  expect(submit).not.toHaveBeenCalled();expect(click).not.toHaveBeenCalled();fireEvent.keyDown(document.activeElement||document.body,{key:"Escape"});
  await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());await waitFor(()=>expect(document.activeElement).toBe(trigger));
  expect((screen.getByLabelText(translate(locale,"名称"))as HTMLInputElement).value).toBe("authored-name");expect(submit).not.toHaveBeenCalled();
+});
+it("consumes Escape before a pending enclosing dialog listener can dismiss the editor", async () => {
+  const close = vi.fn(), submit = vi.fn();
+  const enclosingEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && !event.defaultPrevented) {
+      event.preventDefault();
+      close();
+    }
+  };
+  document.addEventListener("keydown", enclosingEscape, true);
+  try {
+    render(<I18nProvider><CustomerDrawer title="编辑 Key 配置" close={close}>
+      <HelpForm submit={submit} click={vi.fn()} />
+    </CustomerDrawer></I18nProvider>);
+    const editor = screen.getByRole("dialog", { name: "编辑 Key 配置" });
+    const trigger = screen.getByRole("button", { name: "了解ATG 预算上限" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "ATG 预算上限" });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "ATG 预算上限" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(screen.getByRole("dialog", { name: "编辑 Key 配置" })).toBe(editor);
+    expect(close).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  } finally {
+    document.removeEventListener("keydown", enclosingEscape, true);
+  }
 });
 function show(operation:Operation,row?:Entity){const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<I18nProvider><Locales/><QueryClientProvider client={cache}><OperationForm operation={operation} operatorID="operator-one" row={row}/></QueryClientProvider></I18nProvider>)}
 const route:Operation={name:"route",label:"保存路由",method:"POST",path:"/api/v1/operators/operator-one/routes",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]};

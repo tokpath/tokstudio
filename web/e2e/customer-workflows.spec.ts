@@ -235,22 +235,50 @@ test("playground permits navigation during submission and checks the original re
   }
 });
 
-test("copies an API key after an asynchronous reveal using the browser clipboard", async ({ page }) => {
-  await speechExperienceAPI(page);
-  let received!: () => void;
-  const requestStarted = new Promise<void>(resolve => { received = resolve; });
-  let release!: () => void;
-  const waitForServer = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/api/v1/me/keys/*/secret", async route => {
-    received();
-    await waitForServer;
-    await route.fulfill({ json: { secret: "th_browser_clipboard_fixture" } });
+for (const permission of ["granted", "denied"] as const) {
+  test(permission === "granted" ? "copies an API key after an asynchronous reveal using the browser clipboard" : "offers manual API key copying after the browser denies clipboard access", async ({ page, context }) => {
+    await speechExperienceAPI(page);
+    const revealPath = `/api/v1/me/keys/${experienceKey.id}/secret`;
+    const secret = "th_browser_clipboard_fixture";
+    let reveals = 0;
+    let release!: () => void;
+    const waitForServer = new Promise<void>(resolve => { release = resolve; });
+    await page.route(url => url.pathname === revealPath, async route => {
+      expect(route.request().method()).toBe("GET");
+      reveals++;
+      await waitForServer;
+      await route.fulfill({ json: { secret } });
+    });
+    await page.goto("/workspace/keys");
+    const origin = new URL(page.url()).origin;
+    // Chromium denies permissions omitted from this origin override.
+    await context.grantPermissions(permission === "granted" ? ["clipboard-read", "clipboard-write"] : [], { origin });
+    await expect.poll(() => page.evaluate(async () =>
+      (await navigator.permissions.query({ name: "clipboard-write" as PermissionName })).state)).toBe(permission);
+
+    const copy = page.getByRole("button", { name: "复制密钥", exact: true });
+    const manual = page.getByRole("textbox", { name: "复制密钥", exact: true });
+    try {
+      const revealed = page.waitForRequest(request => new URL(request.url()).pathname === revealPath);
+      await copy.click();
+      await revealed;
+      await expect(copy).toBeDisabled();
+      release();
+      if (permission === "granted") {
+        await expect(copy.locator("svg.lucide-check")).toBeVisible();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(secret);
+        await expect(manual).toHaveCount(0);
+      } else {
+        await expect(manual).toHaveValue(secret);
+        await expect(copy.locator("svg.lucide-check")).toHaveCount(0);
+        await manual.focus();
+        expect(await manual.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, secret.length]);
+        await page.getByRole("button", { name: "关闭", exact: true }).click();
+        await expect(manual).toHaveCount(0);
+      }
+      expect(reveals).toBe(1);
+    } finally {
+      release();
+    }
   });
-  await page.goto("/workspace/keys");
-  const copy = page.getByRole("button", { name: "复制密钥", exact: true });
-  await copy.click();
-  await requestStarted;
-  release();
-  await expect(copy.locator("svg.lucide-check")).toBeVisible();
-  await expect(page.locator('input[value="th_browser_clipboard_fixture"]')).toHaveCount(0);
-});
+}

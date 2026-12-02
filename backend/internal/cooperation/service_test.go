@@ -423,7 +423,7 @@ func TestPostgresCoverageCountsValidUnheldRightsAndPendingOnlyOnce(t *testing.T)
 	}
 }
 
-func TestPostgresUnpaidPurchaseHoldsInventoryUntilCancelled(t *testing.T) {
+func TestPostgresUnpaidPurchaseKeepsOriginalWindowAndReleasesOnCancel(t *testing.T) {
 	f := setup(t)
 	invite, err := f.org.InviteStaff(f.ctx, nil, f.owner, f.channel, "unpaid-hold@example.test", "owner")
 	if err != nil {
@@ -433,16 +433,20 @@ func TestPostgresUnpaidPurchaseHoldsInventoryUntilCancelled(t *testing.T) {
 		t.Fatal(err)
 	}
 	until := time.Now().Add(time.Minute)
-	quote, err := f.s.PublishPurchaseQuote(f.ctx, nil, f.owner, PurchaseQuote{SupplierID: f.platform, BuyerID: f.channel, Name: "不限时占用", GiftTiers: []PurchaseGiftTier{{FromMoney: ledger.Zero(), GiftPercent: amount("1100")}}, ExitPolicy: "non_refundable", Enabled: true, ValidUntil: &until})
+	quote, err := f.s.PublishPurchaseQuote(f.ctx, nil, f.owner, PurchaseQuote{SupplierID: f.platform, BuyerID: f.channel, Name: "限时占用", GiftTiers: []PurchaseGiftTier{{FromMoney: ledger.Zero(), GiftPercent: amount("1100")}}, ExitPolicy: "non_refundable", Enabled: true, ValidUntil: &until})
 	if err != nil {
 		t.Fatal(err)
 	}
-	order, err := f.s.CreatePurchaseOrder(f.ctx, nil, f.owner, f.channel, quote.ID, "open-ended-hold", amount("10"))
+	order, err := f.s.CreatePurchaseOrder(f.ctx, nil, f.owner, f.channel, quote.ID, "windowed-hold", amount("10"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if order.ExpiresAt.Year() != 9999 || !order.ExpiresAt.Equal(openPurchaseDeadline) {
-		t.Fatal("unpaid purchase still has a payment deadline", order.ExpiresAt)
+	if order.ExpiresAt.Sub(order.CreatedAt) != 20*time.Minute || order.HoldExpiresAt.Sub(order.CreatedAt) != time.Hour {
+		t.Fatal("unexpected purchase window", order)
+	}
+	replay, err := f.s.CreatePurchaseOrder(f.ctx, nil, f.owner, f.channel, quote.ID, "windowed-hold", amount("10"))
+	if err != nil || replay.ID != order.ID || !replay.ExpiresAt.Equal(order.ExpiresAt) || !replay.HoldExpiresAt.Equal(order.HoldExpiresAt) {
+		t.Fatal("replay changed the accepted window", replay, err)
 	}
 	var commitment SalesCommitment
 	if err = f.db.Where("order_id=?", order.ID).First(&commitment).Error; err != nil || commitment.Status != "active" || commitment.ATG.Cmp(amount("120")) != 0 {
@@ -474,5 +478,41 @@ func TestPostgresUnpaidPurchaseHoldsInventoryUntilCancelled(t *testing.T) {
 	var still SalesCommitment
 	if err = f.db.Where("order_id=?", held.ID).First(&still).Error; err != nil || still.Status != "active" {
 		t.Fatal("paid order released inventory early", still, err)
+	}
+}
+
+func TestPostgresPurchaseWindowMigratesLegacyUnboundedOrders(t *testing.T) {
+	f := setupThroughProcurementMigration(t, "USD", "1", "0018_procurement_positive_fifo.sql")
+	quote, err := f.s.PublishPurchaseQuote(f.ctx, nil, f.owner, PurchaseQuote{SupplierID: f.platform, BuyerID: f.channel, GiftTiers: []PurchaseGiftTier{{}}, Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := PurchaseOrder{ID: uuid.NewString(), SupplierID: f.platform, BuyerID: f.channel, QuoteID: quote.ID, BusinessKey: "legacy-window", Fingerprint: "legacy", DueMoney: amount("10"), PaidATG: amount("10"), ExitTerms: quote.ExitTerms, TermsReference: quote.TermsReference, QuoteVersion: quote.Version, Status: "awaiting_payment", ExpiresAt: time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC), CreatedAt: time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Microsecond)}
+	if err = f.db.Omit("ClosedAt", "ClosureReason", "ClosureEvidence").Create(&legacy).Error; err != nil {
+		t.Fatal(err)
+	}
+	settled := legacy
+	settled.ID, settled.BusinessKey, settled.Status, settled.AllocatedMoney = uuid.NewString(), "legacy-settled", "completed", legacy.DueMoney
+	if err = f.db.Omit("ClosedAt", "ClosureReason", "ClosureEvidence").Create(&settled).Error; err != nil {
+		t.Fatal(err)
+	}
+	_, migrations := Migrations()
+	sql, err := fs.ReadFile(migrations, "0019_purchase_payment_window.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.db.Exec(string(sql)).Error; err != nil {
+		t.Fatal(err)
+	}
+	var order PurchaseOrder
+	if err = f.db.Where("id=?", legacy.ID).Take(&order).Error; err != nil {
+		t.Fatal(err)
+	}
+	if order.Status != "awaiting_payment" || !order.CreatedAt.Equal(legacy.CreatedAt) || order.ExpiresAt.Sub(order.CreatedAt) != 20*time.Minute || order.HoldExpiresAt.Sub(order.CreatedAt) != time.Hour {
+		t.Fatal("legacy order deadline did not use original acceptance", order)
+	}
+	var archived PurchaseOrder
+	if err = f.db.Where("id=?", settled.ID).Take(&archived).Error; err != nil || archived.Status != settled.Status || !archived.ExpiresAt.Equal(settled.ExpiresAt) {
+		t.Fatal("settled order commercial facts changed during migration", archived, err)
 	}
 }

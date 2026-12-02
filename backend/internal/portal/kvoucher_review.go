@@ -25,6 +25,7 @@ func (a *Application) kvoucherReviewResource(c *gin.Context, operator, actor, ba
  AND f.operator_id=i.operator_id AND f.order_id=i.order_id AND f.kind='receipt'`).
 		Joins(`LEFT JOIN payments_kvoucher_review_resolutions r ON r.merchant_id=i.merchant_id AND r.order_id=i.order_id AND r.terminal_status=i.kvoucher_terminal_status`).
 		Where("i.operator_id=? AND i.kvoucher_terminal_checked_at IS NOT NULL", operator).
+		Where("i.state<>'closed' OR i.kvoucher_terminal_status='refunded' OR f.id IS NOT NULL").
 		Where("r.order_id IS NULL OR (r.outcome='refunded' AND r.receipt_id IS NULL AND COALESCE(f.receipt_id,'')<>'')")
 	if search := strings.TrimSpace(c.Query("q")); search != "" {
 		q = q.Where("(i.order_id=? OR i.provider_id=?)", search, search)

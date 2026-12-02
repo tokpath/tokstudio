@@ -125,6 +125,42 @@ func TestPostgresFinanceReceiptLinksOneOrderAndDerivesOnlyKnownValues(t *testing
 	if status != 409 || out["error"].(map[string]any)["code"] != "receipt_amount_conflict" || out["error"].(map[string]any)["retryable"] != false {
 		t.Fatal("known mismatch reported as an uncertain execution", status, out)
 	}
+	input["order_id"], input["provider_receipt_id"] = uuid.NewString(), "unknown-order-kept-unmatched"
+	status, out, _ = f.call(t, "POST", base+"/payments", input, uuid.NewString())
+	mustOK(t, status, out)
+	unmatched, err = f.a.Commerce.GetReceipt(ctx, nil, operator, out["id"].(string))
+	if err != nil || unmatched.VerifiedOrderID != nil || !unmatched.AllocatedMoney.IsZero() {
+		t.Fatal("an order outside the collector's scope captured verified funds", unmatched, err)
+	}
+
+	deadline := time.Now().UTC().Add(-41 * time.Minute).Truncate(time.Microsecond)
+	recoverable, err := f.a.Commerce.CreateTopUpOrder(ctx, nil, commerce.CreateTopUpInput{OperatorID: operator, CustomerID: customer, BusinessKey: uuid.NewString(), ExpectedOwnershipVersion: 1, AmountMoney: ledger.FromInt64(10)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paidAt := deadline.Add(-time.Second)
+	verified, err := f.a.Commerce.RecordManualReceipt(ctx, nil, owner, commerce.VerifiedReceipt{OperatorID: operator, VerifiedOrderID: &recoverable.ID, ProviderReceiptID: "whole-verified-bank-receipt", Currency: "USD", OriginalAmount: "10", GrossMoney: ledger.FromInt64(10), PaidAt: &paidAt, FeeStatus: "pending", ValuationEvidence: "verified original amount"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.a.DB.Exec("UPDATE commerce_orders SET created_at=?,expires_at=? WHERE id IN ?", deadline.Add(-commerce.UnpaidPaymentWindow), deadline, []string{recoverable.ID, short.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err = f.a.DB.Exec("UPDATE commerce_receipts SET first_verified_at=?,allocation_ready_at=?,paid_at=? WHERE id IN ?", deadline.Add(time.Second), deadline.Add(time.Second), paidAt, []string{verified.ID, shortReceipt}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err = f.a.expireUnpaidOrders(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	if err = f.a.RunDeliveryJobs(ctx, "manual-verified-reservation-cutoff", 10); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := f.a.Commerce.GetOrder(ctx, nil, customer, recoverable.ID); err != nil || o.Status != "completed" || o.ClosedAt != nil {
+		t.Fatal("a whole timely bank receipt was treated as unpaid", o, err)
+	}
+	if o, err := f.a.Commerce.GetOrder(ctx, nil, customer, short.ID); err != nil || o.Status != "closed" || !o.ClosedForReservationExpiry || !o.ExternalAllocatedMoney.IsZero() {
+		t.Fatal("a partial verified receipt prolonged its reservation or was allocated", o, err)
+	}
 }
 
 func TestFinanceReceiptRequiresSingleTransferSettlementEvidence(t *testing.T) {

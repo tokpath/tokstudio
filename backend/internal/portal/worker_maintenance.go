@@ -23,7 +23,6 @@ func (a *Application) discoverGlobalWorkerTasks(ctx context.Context, includeEven
 			return a.workerCandidate(ctx, `SELECT EXISTS (SELECT 1 FROM incentives_registration_promises
  WHERE status='reserved' AND expires_at<=statement_timestamp())`)
 		}},
-		{"unpaid_orders", a.hasUnpaidOrderWork},
 		{"catalog_changes", a.CatalogChanges.HasDueChanges},
 	}
 	for _, check := range checks {

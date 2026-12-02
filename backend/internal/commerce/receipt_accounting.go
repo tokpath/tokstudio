@@ -206,3 +206,12 @@ func (s *Service) ConfirmReceiptObservation(ctx context.Context, tx *gorm.DB, op
 		return s.event(tx, operatorID, receiptID, "receipt.observation_confirmed", map[string]any{"observed_at": observedAt.UTC(), "evidence": evidence, "verified_by": verifiedBy})
 	})
 }
+
+// ConfirmReceiptAllocationReadiness records when the original payment first
+// had enough evidence to fund its order. Later evidence cannot move that time.
+func (s *Service) ConfirmReceiptAllocationReadiness(ctx context.Context, tx *gorm.DB, operator, receipt, order string, readyAt time.Time) error {
+	return s.within(ctx, tx, func(tx *gorm.DB) error {
+		return tx.Model(&receiptRow{}).Where("id=? AND operator_id=? AND verified_order_id=? AND allocation_ready_at IS NULL", receipt, operator, order).
+			Update("allocation_ready_at", readyAt).Error
+	})
+}

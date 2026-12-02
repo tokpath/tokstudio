@@ -45,8 +45,14 @@ func (a *Application) openProcurementKVoucherPayment(c *gin.Context, op organiza
 		if order.BuyerID != op.ID {
 			return "", "", organization.ErrForbidden
 		}
-		if order.Status != "awaiting_payment" || !order.AllocatedMoney.IsZero() {
-			return "", "", commerce.ErrOrderState
+		if err := requireOpenProcurementOrder(ctx, tx, order); err != nil {
+			return "", "", err
+		}
+		if received, err := procurementReceiptClaimed(ctx, tx, order.ID); err != nil || received {
+			if err != nil {
+				return "", "", err
+			}
+			return "", "", commerce.ErrPaymentUnknown
 		}
 		automatic, err := a.AutoReplenishments.UsesAutomaticPayment(ctx, tx, order.ID)
 		if err != nil {
@@ -155,6 +161,7 @@ func (s portalReceiptSink) ConfirmVerifiedReceiptObservation(ctx context.Context
  WHERE j.queue='portal-delivery' AND j.kind='receipt' AND j.business_key=? AND j.status IN ('pending','running','dead') AND j.attempts<?
  AND o.id=? AND o.operator_id=? AND o.status IN ('pending','closed') AND o.external_allocated_money=0
  AND r.id=? AND r.operator_id=o.operator_id AND r.paid_at IS NULL
+ AND clock_timestamp()<o.created_at+interval '1 hour' AND NOT o.closed_for_payment_terminal AND NOT o.closed_for_reservation_expiry
  AND ?::timestamptz>o.expires_at AND r.observed_at<=o.expires_at`,
 		jobs.MaxAttempts, receipt+":"+fact.OrderID, jobs.MaxAttempts, fact.OrderID, fact.OperatorID, receipt, previous).Error
 }

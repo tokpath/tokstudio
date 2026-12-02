@@ -101,9 +101,9 @@ func TestPostgresExpiredKOLCheckoutCanRepurchaseAndKeepsTimelyReceipt(t *testing
 	original := first["id"].(string)
 	assertOffer(false)
 
-	deadline := now.Truncate(time.Microsecond).Add(-time.Hour)
+	deadline := now.Truncate(time.Microsecond).Add(-time.Minute)
 	ageKVoucherCheckout(t, f, original, merchant, deadline)
-	if err := f.a.DB.Exec("UPDATE commerce_orders SET expires_at=? WHERE id=?", deadline, original).Error; err != nil {
+	if err := f.a.DB.Exec("UPDATE commerce_orders SET expires_at=?,created_at=? WHERE id=?", deadline, deadline.Add(-commerce.UnpaidPaymentWindow), original).Error; err != nil {
 		t.Fatal(err)
 	}
 	expired.Store(true)
@@ -117,8 +117,8 @@ func TestPostgresExpiredKOLCheckoutCanRepurchaseAndKeepsTimelyReceipt(t *testing
 	if err := f.a.expireUnpaidOrders(ctx, 10); err != nil {
 		t.Fatal(err)
 	}
-	if order, err := f.a.Commerce.GetOrder(ctx, nil, buyer, original); err != nil || order.Status != "pending" {
-		t.Fatal("channel expiry closed the reconcilable order", order.Status, err)
+	if order, err := f.a.Commerce.GetOrder(ctx, nil, buyer, original); err != nil || order.Status != "closed" || !order.ClosedForPaymentTerminal {
+		t.Fatal("proven channel expiry did not release the order before the hard deadline", order, err)
 	}
 	if receipt, err := payments.HasOrderReceipt(ctx, f.a.DB, op, original); err != nil || receipt {
 		t.Fatal("original unpaid order has a receipt", receipt, err)
@@ -150,13 +150,13 @@ func TestPostgresExpiredKOLCheckoutCanRepurchaseAndKeepsTimelyReceipt(t *testing
 		}
 	}
 	order, err := f.a.Commerce.GetOrder(ctx, nil, buyer, original)
-	if err != nil || order.Status != "exception" || order.ExceptionReason != commerce.CampaignFulfillmentConflictReason || order.ExternalAllocatedMoney.Cmp(price) != 0 {
-		t.Fatal("original payment should remain allocated for refund review", order, err)
+	if err != nil || order.Status != "closed" || !order.ExternalAllocatedMoney.IsZero() {
+		t.Fatal("original payment reopened the order or reused the activity reservation", order, err)
 	}
 	status, originalDetail, _ := f.call(t, "GET", "/v1/me/orders/"+original, nil, "")
 	mustOK(t, status, originalDetail)
-	if originalDetail["status"] != "exception" || originalDetail["paid_money"] != price.String() || originalDetail["receipt_voucher_available"] != true || originalDetail["payment_action"] != nil {
-		t.Fatal("the customer cannot see the paid original order", originalDetail)
+	if originalDetail["status"] != "expired" || originalDetail["has_verified_receipt"] != true || originalDetail["payment_action"] != nil {
+		t.Fatal("the customer cannot see the original receipt on the expired order", originalDetail)
 	}
 	var receiptIDs []string
 	if err := f.a.DB.Table("payments_verified_facts").Where("merchant_id=? AND order_id=? AND kind='receipt'", merchant, original).Pluck("receipt_id", &receiptIDs).Error; err != nil || len(receiptIDs) != 1 {
@@ -164,7 +164,7 @@ func TestPostgresExpiredKOLCheckoutCanRepurchaseAndKeepsTimelyReceipt(t *testing
 	}
 	receiptID := receiptIDs[0]
 	receipt, err := f.a.Commerce.GetReceipt(ctx, nil, op, receiptID)
-	if err != nil || receipt.AllocatedMoney.String() != "2.04" || receipt.PaymentFeeMoney.String() != "0.04" || !receipt.ObservedAt.Equal(verifiedAt) || receipt.PaidAt != nil {
+	if err != nil || !receipt.AllocatedMoney.IsZero() || receipt.PaymentFeeMoney.String() != "0.04" || !receipt.ObservedAt.Equal(verifiedAt) || receipt.PaidAt != nil {
 		t.Fatal("timely original receipt was lost or mutated", receipt, err)
 	}
 	var delivered []string
@@ -196,7 +196,7 @@ func TestPostgresExpiredKOLCheckoutCanRepurchaseAndKeepsTimelyReceipt(t *testing
 
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	refundPath := "/v1/operators/" + op + "/refunds"
-	status, refund, _ := f.call(t, "POST", refundPath, map[string]string{"action": "package_exception", "customer_id": buyer, "order_id": original, "reason": "unable_to_fulfill"}, "")
+	status, refund, _ := f.call(t, "POST", refundPath, map[string]string{"action": "unallocated", "receipt_id": receiptID, "amount_money": "2.04", "reason": "unable_to_fulfill"}, "")
 	mustOK(t, status, refund)
 	caseID := refund["id"].(string)
 	status, approved, _ := f.call(t, "POST", refundPath+"/"+caseID+"/review", map[string]string{"decision": "approve"}, "")

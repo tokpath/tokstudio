@@ -106,6 +106,7 @@ type workerDiscoveryCheck struct {
 
 func (a *Application) runWorkerDiscovery(ctx context.Context, wake *workerWake, report func(string, error)) {
 	checks := []workerDiscoveryCheck{
+		{name: "unpaid_orders", task: "unpaid_order_discovery", run: a.discoverUnpaidOrderWork, activeInterval: workerDiscoveryActive},
 		{name: "usage", task: "usage_discovery", run: a.discoverUsageWorkerTasks, activeInterval: workerDiscoveryActive},
 		{name: "commerce_events", task: "commerce_event_discovery", run: a.discoverCommerceNotifications, activeInterval: workerDiscoverySpacing},
 		{name: "incentive_events", task: "incentive_event_discovery", run: a.discoverIncentiveNotifications, activeInterval: workerDiscoverySpacing},

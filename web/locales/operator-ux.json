@@ -1,4 +1,28 @@
 {
+  "超时收款待核实": {
+    "en": "Late payment needs review",
+    "ja": "期限後の入金は要確認",
+    "ru": "Просроченный платёж требует проверки",
+    "hi": "देर से मिले भुगतान की जाँच बाकी है",
+    "ms": "Bayaran lewat perlu disemak",
+    "th": "การชำระเกินกำหนดรอตรวจสอบ"
+  },
+  "原订单已超出付款或保留期限。真实收款已保留，请核对原订单与付款凭证，并按异常收款处理。": {
+    "en": "The original order's payment or reservation deadline has passed. The receipt has been retained. Check the original order and proof of payment and handle it as a payment exception.",
+    "ja": "元の注文の支払期限または確保期限を過ぎています。実際の入金記録は保存されています。元の注文と支払証明を確認し、入金の個別対応を行ってください。",
+    "ru": "Срок оплаты или резервирования исходного заказа истёк. Поступление сохранено. Сверьте исходный заказ и подтверждение оплаты и обработайте платёж в порядке исключения.",
+    "hi": "मूल ऑर्डर की भुगतान या आरक्षण अवधि खत्म हो गई है। प्राप्त राशि का रिकॉर्ड सुरक्षित है। मूल ऑर्डर और भुगतान का प्रमाण देखें और इसे भुगतान अपवाद के रूप में संभालें।",
+    "ms": "Tarikh akhir pembayaran atau tempahan pesanan asal telah berlalu. Penerimaan sebenar telah disimpan. Semak pesanan asal dan bukti pembayaran lalu urus sebagai pengecualian pembayaran.",
+    "th": "พ้นกำหนดชำระเงินหรือระยะเวลากันสิทธิ์ของคำสั่งซื้อเดิมแล้ว ระบบเก็บข้อมูลเงินที่ได้รับจริงไว้ โปรดตรวจสอบคำสั่งซื้อเดิมและหลักฐานการชำระเงินแล้วจัดการเป็นกรณียกเว้น"
+  },
+  "尚无法核实付款是否在原订单的付款期限内。真实收款已保留，请核对原订单与付款凭证。": {
+    "en": "Payment within the original order's deadline cannot yet be verified. The receipt has been retained. Check the original order and proof of payment.",
+    "ja": "元の注文の支払期限内に支払われたかをまだ確認できません。実際の入金記録は保存されています。元の注文と支払証明を確認してください。",
+    "ru": "Пока не удалось подтвердить оплату в срок по исходному заказу. Поступление сохранено. Сверьте исходный заказ и подтверждение оплаты.",
+    "hi": "अभी सत्यापित नहीं हो पाया है कि भुगतान मूल ऑर्डर की समयसीमा में हुआ था। प्राप्त राशि का रिकॉर्ड सुरक्षित है। मूल ऑर्डर और भुगतान का प्रमाण जाँचें।",
+    "ms": "Pembayaran dalam tempoh pesanan asal masih belum dapat disahkan. Penerimaan sebenar telah disimpan. Semak pesanan asal dan bukti pembayaran.",
+    "th": "ยังยืนยันไม่ได้ว่าชำระเงินภายในกำหนดของคำสั่งซื้อเดิม ระบบเก็บข้อมูลเงินที่ได้รับจริงไว้ โปรดตรวจสอบคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
+  },
   "经营汇总": {
     "en": "Business summary",
     "ja": "事業サマリー",
@@ -2509,5 +2533,109 @@
     "hi": "आपका प्लान जल्द ही अपने-आप रिन्यू होगा और उपलब्ध राशि पर्याप्त नहीं है। रिन्यूअल से पहले पर्याप्त राशि जोड़ें।",
     "ms": "Pelan anda akan diperbaharui secara automatik tidak lama lagi dan dana yang tersedia tidak mencukupi. Sila tambah dana sebelum pembaharuan.",
     "th": "แพ็กเกจของคุณใกล้ถึงกำหนดต่ออายุอัตโนมัติ และเงินที่ใช้ได้ในขณะนี้ไม่เพียงพอ โปรดเติมเงินให้พอก่อนถึงกำหนด"
+  },
+  "每笔采购订单须在创建后 20 分钟内完成整笔付款。系统最多预占供货库存 1 小时用于核实原付款，足额核实后交付。关闭后收到的款项按异常办理。": {
+    "en": "Pay each procurement order in full within 20 minutes of creation. Stock is reserved for up to 1 hour while the original payment is verified. Delivery follows full verification. Payments received after closure require review.",
+    "ja": "仕入れ注文は作成から20分以内に全額をお支払いください。元の支払いの確認中は在庫を最長1時間確保し、全額確認後に納品します。注文終了後の入金は確認が必要です。",
+    "ru": "Оплатите заказ на закупку полностью в течение 20 минут после создания. Запас резервируется не более чем на 1 час для проверки исходного платежа. Поставка выполняется после подтверждения полной оплаты. Поступления после закрытия требуют проверки.",
+    "hi": "हर खरीद आदेश का पूरा भुगतान उसके बनने के 20 मिनट के भीतर करें। मूल भुगतान की जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है। पूरा भुगतान सत्यापित होने पर डिलीवरी होती है। बंद होने के बाद मिले भुगतान की समीक्षा ज़रूरी है।",
+    "ms": "Bayar setiap pesanan perolehan sepenuhnya dalam masa 20 minit selepas dibuat. Stok ditempah hingga 1 jam untuk mengesahkan bayaran asal. Penghantaran dibuat selepas bayaran penuh disahkan. Bayaran selepas penutupan perlu disemak.",
+    "th": "ชำระคำสั่งซื้อจัดหาเต็มจำนวนภายใน 20 นาทีหลังสร้าง ระบบจะกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิมและส่งมอบเมื่อยืนยันยอดเต็ม เงินที่ได้รับหลังปิดคำสั่งซื้อต้องได้รับการตรวจสอบ"
+  },
+  "付款限 20 分钟。无冲突的原通道确认拒绝或过期时立即释放，最多预占 1 小时核实付款。": {
+    "en": "Payment is due within 20 minutes. The hold releases immediately if the original channel confirms rejection or expiry and there is no conflicting payment evidence. Verification can reserve stock for up to 1 hour.",
+    "ja": "支払い期限は20分です。元の決済経路が拒否または期限切れを確認し、ほかに支払いの証拠がなければ、確保は直ちに解除されます。確認のための確保は最長1時間です。",
+    "ru": "Срок оплаты — 20 минут. Резерв снимается сразу, если исходный канал подтвердил отказ или истечение срока и нет противоречащих сведений об оплате. На проверку резервируется не более 1 часа.",
+    "hi": "भुगतान के लिए 20 मिनट हैं। मूल भुगतान चैनल अस्वीकृति या समाप्ति की पुष्टि करे और भुगतान का कोई विरोधी प्रमाण न हो, तो आरक्षण तुरंत हट जाता है। जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है।",
+    "ms": "Bayaran perlu dibuat dalam 20 minit. Tempahan dilepaskan serta-merta apabila saluran asal mengesahkan penolakan atau tamat tempoh dan tiada bukti bayaran yang bercanggah. Stok ditempah sehingga 1 jam untuk pengesahan.",
+    "th": "ต้องชำระเงินภายใน 20 นาที ระบบจะคืนสต็อกทันทีเมื่อช่องทางเดิมยืนยันว่าถูกปฏิเสธหรือหมดอายุและไม่มีหลักฐานการชำระเงินที่ขัดแย้งกัน ระบบกันสต็อกเพื่อตรวจสอบได้สูงสุด 1 ชั่วโมง"
+  },
+  "预占截止": {
+    "en": "Reservation deadline",
+    "ja": "在庫確保期限",
+    "ru": "Срок резерва",
+    "hi": "आरक्षण की समय सीमा",
+    "ms": "Tarikh akhir tempahan",
+    "th": "กำหนดสิ้นสุดการกันสต็อก"
+  },
+  "确认采购金额、分段赠送与退出条款。请在下单后 20 分钟内完成整笔付款。供货库存最多预占 1 小时用于核实原付款。": {
+    "en": "Confirm the purchase amount, tiered bonus, and exit terms. Pay in full within 20 minutes of placing the order. Stock is reserved for up to 1 hour to verify the original payment.",
+    "ja": "仕入れ金額、段階別ボーナス、終了条件を確認してください。注文から20分以内に全額をお支払いください。元の支払いの確認に、在庫を最長1時間確保します。",
+    "ru": "Подтвердите сумму закупки, ступенчатый бонус и условия выхода. Оплатите заказ полностью в течение 20 минут. Запас резервируется не более чем на 1 час для проверки исходного платежа.",
+    "hi": "खरीद राशि, स्तरवार बोनस और समाप्ति की शर्तों की पुष्टि करें। आदेश देने के 20 मिनट के भीतर पूरा भुगतान करें। मूल भुगतान की जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है।",
+    "ms": "Sahkan jumlah pembelian, bonus berperingkat dan syarat penamatan. Bayar sepenuhnya dalam masa 20 minit selepas pesanan dibuat. Stok ditempah sehingga 1 jam untuk mengesahkan bayaran asal.",
+    "th": "ยืนยันยอดจัดซื้อ โบนัสตามขั้น และเงื่อนไขการยุติ กรุณาชำระเต็มจำนวนภายใน 20 นาทีหลังสั่งซื้อ ระบบกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิม"
+  },
+  "真实收款已保留，请在收款记录按异常办理。原采购订单已关闭。": {
+    "en": "The receipt was recorded. Review it in the receipts workspace. The original procurement order is closed.",
+    "ja": "入金は記録されました。入金画面で確認してください。元の仕入れ注文は終了しています。",
+    "ru": "Поступление зафиксировано. Проверьте его в разделе поступлений. Исходный заказ на закупку закрыт.",
+    "hi": "प्राप्त भुगतान दर्ज है। प्राप्तियों में उसकी समीक्षा करें। मूल खरीद आदेश बंद है।",
+    "ms": "Terimaan telah direkodkan. Semaknya dalam ruang kerja terimaan. Pesanan perolehan asal telah ditutup.",
+    "th": "บันทึกเงินที่ได้รับแล้ว โปรดตรวจสอบในหน้ารายการรับเงิน คำสั่งซื้อจัดหาเดิมปิดแล้ว"
+  },
+  "付款已截止，系统仅核实原付款。": {
+    "en": "The payment deadline passed. Only the original payment is being verified.",
+    "ja": "支払い期限が過ぎました。元の支払いを確認しています。",
+    "ru": "Срок оплаты истёк. Проверяется исходный платёж.",
+    "hi": "भुगतान की समय सीमा बीत गई है। मूल भुगतान की जाँच चल रही है।",
+    "ms": "Tempoh bayaran telah tamat. Bayaran asal sedang disahkan.",
+    "th": "เลยกำหนดชำระเงินแล้ว ระบบกำลังตรวจสอบการชำระเงินเดิม"
+  },
+  "待整笔付款，未核实足额原付款时最多预占 1 小时。": {
+    "en": "Awaiting full payment. Stock is reserved for up to 1 hour while the original payment is verified.",
+    "ja": "全額の支払い待ちです。元の支払いを確認するため、在庫を最長1時間確保します。",
+    "ru": "Ожидается полная оплата. Запас резервируется не более чем на 1 час для проверки исходного платежа.",
+    "hi": "पूरे भुगतान की प्रतीक्षा है। मूल भुगतान की जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है।",
+    "ms": "Menunggu bayaran penuh. Stok ditempah sehingga 1 jam untuk mengesahkan bayaran asal.",
+    "th": "รอชำระเงินเต็มจำนวน ระบบกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิม"
+  },
+  "已核实付款，等待异常处理。": {
+    "en": "Payment verified. Review is pending.",
+    "ja": "支払いを確認しました。確認処理を待っています。",
+    "ru": "Оплата подтверждена. Требуется проверка.",
+    "hi": "भुगतान सत्यापित है। समीक्षा बाकी है।",
+    "ms": "Bayaran disahkan. Semakan sedang menunggu.",
+    "th": "ยืนยันการชำระเงินแล้ว อยู่ระหว่างรอตรวจสอบ"
+  },
+  "下单后 20 分钟内付款": {
+    "en": "Payment is due within 20 minutes",
+    "ja": "注文から20分以内に支払い",
+    "ru": "Оплата в течение 20 минут после заказа",
+    "hi": "आदेश के 20 मिनट के भीतर भुगतान",
+    "ms": "Bayar dalam 20 minit selepas membuat pesanan",
+    "th": "ชำระเงินภายใน 20 นาทีหลังสั่งซื้อ"
+  },
+  "供货订单列出每笔采购占用的库存。付款限 20 分钟，核实原付款最多预占 1 小时。": {
+    "en": "Supply orders show the stock held for each purchase. Payment is due within 20 minutes. Stock can remain reserved for up to 1 hour to verify the original payment.",
+    "ja": "供給注文には各仕入れで確保した在庫が表示されます。支払いは20分以内です。元の支払いの確認のため、在庫を最長1時間確保します。",
+    "ru": "Заказы на поставку показывают запас, зарезервированный для каждой закупки. Срок оплаты — 20 минут. Для проверки исходного платежа запас резервируется не более чем на 1 час.",
+    "hi": "आपूर्ति आदेश हर खरीद के लिए आरक्षित स्टॉक दिखाते हैं। भुगतान 20 मिनट में करना है। मूल भुगतान की जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है।",
+    "ms": "Pesanan bekalan menunjukkan stok yang ditempah untuk setiap pembelian. Bayaran perlu dibuat dalam 20 minit. Stok boleh ditempah sehingga 1 jam untuk mengesahkan bayaran asal.",
+    "th": "คำสั่งจัดส่งแสดงสต็อกที่กันไว้สำหรับแต่ละรายการ ต้องชำระเงินภายใน 20 นาที ระบบกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิม"
+  },
+  "采购订单显示付款和预占截止时间。新增采购请打开采购报价。": {
+    "en": "Procurement orders show the payment and reservation deadlines. Open procurement quotes to make a new purchase.",
+    "ja": "仕入れ注文には支払い期限と在庫確保期限が表示されます。新規に仕入れるには、仕入れ見積もりを開いてください。",
+    "ru": "В заказах на закупку указаны сроки оплаты и резерва. Для новой закупки откройте предложения.",
+    "hi": "खरीद आदेश भुगतान और आरक्षण की समय सीमाएँ दिखाते हैं। नई खरीद के लिए खरीद कोटेशन खोलें।",
+    "ms": "Pesanan perolehan menunjukkan tarikh akhir bayaran dan tempahan. Buka sebut harga perolehan untuk pembelian baharu.",
+    "th": "คำสั่งซื้อจัดหาแสดงกำหนดชำระเงินและกำหนดสิ้นสุดการกันสต็อก เปิดใบเสนอราคาจัดหาเพื่อซื้อใหม่"
+  },
+  "原采购订单已关闭。之后收到的款项由经营方按异常办理。": {
+    "en": "The original procurement order is closed. The operator reviews any payments received afterward.",
+    "ja": "元の仕入れ注文は終了しました。その後の入金は運営者が確認します。",
+    "ru": "Исходный заказ на закупку закрыт. Поступления после закрытия проверяет оператор.",
+    "hi": "मूल खरीद आदेश बंद है। इसके बाद मिले किसी भी भुगतान की समीक्षा संचालक करेगा।",
+    "ms": "Pesanan perolehan asal telah ditutup. Pengendali menyemak bayaran yang diterima selepas itu.",
+    "th": "คำสั่งซื้อจัดหาเดิมปิดแล้ว ผู้ประกอบการจะตรวจสอบเงินที่ได้รับหลังจากนั้น"
+  },
+  "原付款存在收款记录，系统正在核实。请勿重复付款。": {
+    "en": "A receipt exists for the original payment and is being verified. Please do not pay again.",
+    "ja": "元の支払いの入金記録を確認しています。再度の支払いはお控えください。",
+    "ru": "Есть запись о поступлении по исходному платежу. Идёт проверка. Не платите повторно.",
+    "hi": "मूल भुगतान की प्राप्ति का रिकॉर्ड है और उसकी जाँच चल रही है। दोबारा भुगतान न करें।",
+    "ms": "Terdapat rekod terimaan bagi bayaran asal dan ia sedang disahkan. Jangan bayar sekali lagi.",
+    "th": "มีบันทึกการรับเงินสำหรับการชำระเงินเดิมและกำลังตรวจสอบ โปรดอย่าชำระเงินซ้ำ"
   }
 }

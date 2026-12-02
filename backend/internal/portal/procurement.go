@@ -5,6 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
@@ -14,9 +19,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
-	"strconv"
-	"strings"
-	"time"
 )
 
 type procurementCheckout struct {
@@ -148,7 +150,14 @@ func (a *Application) procurementResource(c *gin.Context, op organization.Operat
 		if view == "buyer" {
 			v["purchase_notice"] = purchaseNotice
 		}
-		delete(v, "expires_at")
+		paymentEnded := !result.Now.Before(o.PaymentDeadline())
+		if o.Status != "awaiting_payment" && o.ExpiresAt.Year() >= 9999 {
+			delete(v, "expires_at")
+			delete(v, "hold_expires_at")
+		} else {
+			v["expires_at"] = o.PaymentDeadline()
+		}
+		v["payment_deadline_passed"] = paymentEnded
 		v["record_kind"] = "order"
 		v["exit_policy_summary"] = cooperation.ProcurementExitTermsSummary(o.ExitTerms)
 		a.procurementPartyNames(ctx, v, o.SupplierID, o.BuyerID)
@@ -161,7 +170,7 @@ func (a *Application) procurementResource(c *gin.Context, op organization.Operat
 		if purchaseOccupiesInventory(o) {
 			v["reserved_atg"] = held
 		}
-		v["reserved_note"] = purchaseHoldNote(o)
+		v["reserved_note"] = purchaseHoldNote(o, paymentEnded)
 		v["payment_hold"] = purchasePaymentHold(o)
 		automaticPayment, err := a.AutoReplenishments.UsesAutomaticPayment(ctx, nil, o.ID)
 		if err != nil {
@@ -169,7 +178,9 @@ func (a *Application) procurementResource(c *gin.Context, op organization.Operat
 			return
 		}
 		if automaticPayment && o.Status == "awaiting_payment" {
-			v["reserved_note"] = "自动补货按原授权付款，请在自动补货中查看原交易结果。"
+			if !paymentEnded {
+				v["reserved_note"] = "自动补货按原授权付款，请在自动补货中查看原交易结果。"
+			}
 		}
 		actions := []string{}
 		if o.Status == "awaiting_payment" || o.Status == "paid" {
@@ -206,7 +217,7 @@ func (a *Application) procurementResource(c *gin.Context, op organization.Operat
 						if intent.AllowsMethodChange() {
 							actions = append(actions, "checkout")
 						}
-						if intent.Driver == "kvoucher" && intent.Checkout != nil && o.AllocatedMoney.IsZero() {
+						if !paymentEnded && intent.Driver == "kvoucher" && intent.Checkout != nil && o.AllocatedMoney.IsZero() {
 							v["payment_order"] = procurementPaymentOrder(o, intent, *intent.Checkout, checkoutPaymentAction(intent, *intent.Checkout))
 						}
 					}
@@ -236,7 +247,7 @@ func (a *Application) procurementResource(c *gin.Context, op organization.Operat
 				}
 			}
 			if o.Status == "awaiting_payment" {
-				received, err := payments.HasOrderReceipt(ctx, a.DB, o.SupplierID, o.ID)
+				received, err := procurementReceiptClaimed(ctx, a.DB, o.ID)
 				if err != nil {
 					handleError(c, err)
 					return
@@ -244,9 +255,12 @@ func (a *Application) procurementResource(c *gin.Context, op organization.Operat
 				if received {
 					actions = []string{}
 					delete(v, "payment_order")
-					v["reserved_note"] = "通道已确认收到款项，系统正在核实并关联原订单。请勿重复付款。"
+					v["reserved_note"] = "原付款存在收款记录，系统正在核实。请勿重复付款。"
 				}
 			}
+		}
+		if paymentEnded {
+			actions = slices.DeleteFunc(actions, func(action string) bool { return action == "checkout" })
 		}
 		row := entity(o.ID, o.Status, 0, v)
 		row["allowed_actions"] = actions
@@ -289,9 +303,9 @@ func (a *Application) procurementResource(c *gin.Context, op organization.Operat
 	}
 	p["search_supported"], p["status_supported"], p["next_cursor"] = true, true, result.Next
 	p["title"] = "采购与供货"
-	p["description"] = "按全系统基础比例计算购买额度，赠送按本单金额分段累加。每单一笔线上或线下付款，足额核实后自动交付。待付款订单持续占用供货库存，取消后释放。"
+	p["description"] = "每笔采购订单须在创建后 20 分钟内完成整笔付款。系统最多预占供货库存 1 小时用于核实原付款，足额核实后交付。关闭后收到的款项按异常办理。"
 	p["summary"] = []gin.H{
-		{"label": "未付款占用", "value": unpaidHold.String(), "unit": "ATG", "detail": "这些订单没有付款截止时间。付清并交付，或取消尚未分配收款的订单后释放。"},
+		{"label": "未付款占用", "value": unpaidHold.String(), "unit": "ATG", "detail": "付款限 20 分钟。无冲突的原通道确认拒绝或过期时立即释放，最多预占 1 小时核实付款。"},
 		{"label": "待交付占用", "value": deliveryHold.String(), "unit": "ATG", "detail": "收款已经分配，库存仍占用到交付完成。"},
 		{"label": "正在占用的订单", "value": strconv.Itoa(holdingOrders), "detail": "未付款或已付款未交付的采购订单数量。"},
 	}
@@ -303,9 +317,9 @@ func (a *Application) procurementResource(c *gin.Context, op organization.Operat
 	if op.Kind == organization.Channel {
 		p["views"] = []gin.H{{"value": "buyer", "label": "我方采购"}}
 	}
-	p["columns"] = []gin.H{col("record_kind", "记录类型", "text"), col("name", "报价或订单名称", "text"), col("buyer_name", "采购方", "text"), col("supplier_name", "供货方", "text"), col("reserved_atg", "占用供货库存", "atg"), col("reserved_note", "占用说明", "text"), col("payment_hold", "付款期限", "text"), col("price_money", "成交结算币种", "money"), col("allocated_money", "已收款结算币种", "money"), col("gift_tiers", "分段赠送规则", "details"), col("paid_atg", "购买库存", "atg"), col("gift_atg", "赠送库存", "atg"), col("exit_policy_summary", "成交时的退出规则", "text"), col("terms_summary", "合作约定", "text"), col("contract_url", "合作合同", "link"), col("state", "执行状态", "status")}
+	p["columns"] = []gin.H{col("record_kind", "记录类型", "text"), col("name", "报价或订单名称", "text"), col("buyer_name", "采购方", "text"), col("supplier_name", "供货方", "text"), col("reserved_atg", "占用供货库存", "atg"), col("reserved_note", "占用说明", "text"), col("expires_at", "付款截止", "datetime"), col("hold_expires_at", "预占截止", "datetime"), col("price_money", "成交结算币种", "money"), col("allocated_money", "已收款结算币种", "money"), col("gift_tiers", "分段赠送规则", "details"), col("paid_atg", "购买库存", "atg"), col("gift_atg", "赠送库存", "atg"), col("exit_policy_summary", "成交时的退出规则", "text"), col("terms_summary", "合作约定", "text"), col("contract_url", "合作合同", "link"), col("state", "执行状态", "status")}
 	p["operations"] = []operation{{Name: "quote", Label: "向直属采购方发布供货报价", Description: "OEM 和渠道的剩余采购余额均不退。", Method: "POST", Path: base, Fields: []field{defaultField("action", "办理类型", "hidden", "quote"), f("buyer_id", "直属采购方", "text"), optional("name", "报价名称（留空自动命名）", "text"), defaultField("gift_tiers", "阶梯赠送", "json", []cooperation.PurchaseGiftTier{{FromMoney: ledger.Zero(), GiftPercent: ledger.Zero()}}), optional("terms_summary", "补充合作约定（可选）", "textarea"), supplyExitPolicyField(), optional("contract_attachment_id", "已上传合作合同（可选）", "text"), optional("valid_until", "报价截止时间", "datetime")}}, {Name: "authorization", Label: "设定有限自动补货授权", Method: "POST", Path: base, Fields: []field{defaultField("action", "办理类型", "hidden", "authorization"), f("quote_id", "已确认的供货报价", "text"), optional("supplier_id", "报价供货方", "hidden"), f("amount_money", "每次采购结算币种", "decimal"), f("trigger_available_atg", "采购可用库存低于ATG时触发", "decimal"), f("period_limit_money", "周期付款上限（含支付手续费）", "decimal"), selectField("period", "UTC自然周期", "month|月", "quarter|季", "year|年"), selectField("mode", "执行方式", "offline|仅建立待付订单", "automatic|已获授权Stripe自动扣款"), optional("merchant_id", "真实供货收款商户配置编号", "text"), optional("payment.payment_method", "Stripe已授权pm_编号", "password"), optional("payment.customer_ref", "Stripe已授权cus_编号", "password"), defaultField("consent_confirmed", "确认本次补货授权", "hidden", true), defaultField("enabled", "启用授权", "boolean", true), defaultField("expected_version", "当前授权版本", "hidden", 0)}, Confirmation: "我已确认每次采购金额、触发条件、阶梯赠送及周期总上限，并授权所选补货方式。付款结果未知时只核实原交易。"}}
-	p["row_operations"] = []operation{{Name: "purchase", Label: "按金额采购", Method: "POST", Path: base + "/{id}/purchase", Fields: []field{f("amount_money", "本次采购结算币种", "decimal")}, Confirmation: "确认本次金额、分段赠送数量与退出条款。每单一笔足额付款。创建后按购买加赠送数量占用供货库存，直到付清交付或取消，不增加可用采购库存。"}, {Name: "disable_quote", Label: "停止按此报价下单", Method: "POST", Path: base + "/{id}/disable_quote", Fields: []field{}, Confirmation: "停止后，采购方不能再按这条报价创建新订单。已经创建的订单仍按原条款办理。"}, {Name: "enable_quote", Label: "恢复按此报价下单", Method: "POST", Path: base + "/{id}/enable_quote", Fields: []field{}, Confirmation: "恢复后，采购方可以继续按这条报价创建新订单。"}, {Name: "checkout", Label: "发起真实付款", Method: "POST", Path: base + "/{id}/checkout", Fields: []field{f("merchant_id", "付款方式", "text")}, Description: "每单使用一个付款方式和一笔足额付款。付款结果未知时查询原交易，不能另付一笔。足额核实后自动交付。"}, {Name: "query_payment", Label: "查询原付款与交付", Method: "POST", Path: base + "/{id}/query_payment", Fields: []field{}}, {Name: "fund", Label: "关联线下收款并交付", Permission: "payments.manage", Method: "POST", Path: base + "/{id}/fund", Fields: []field{f("receipt_id", "本方已核实的整笔收款", "text")}, Description: "只能关联一笔未分配且金额与订单完全一致的收款，核实后自动交付。"}, {Name: "fulfill", Label: "重试实际库存交付", Method: "POST", Path: base + "/{id}/fulfill", Fields: []field{}}, {Name: "cancel", Label: "取消未付款订单", Method: "POST", Path: base + "/{id}/cancel", Fields: []field{}, Confirmation: "确认取消这笔尚未分配收款的订单？取消后立即释放它占用的供货库存。"}, {Name: "cancel_authorization", Label: "停止未来自动补货", Method: "POST", Path: base + "/{id}/cancel_authorization", IncludeVersion: true, Fields: []field{}}}
+	p["row_operations"] = []operation{{Name: "purchase", Label: "按金额采购", Method: "POST", Path: base + "/{id}/purchase", Fields: []field{f("amount_money", "本次采购结算币种", "decimal")}, Confirmation: "确认采购金额、分段赠送与退出条款。请在下单后 20 分钟内完成整笔付款。供货库存最多预占 1 小时用于核实原付款。"}, {Name: "disable_quote", Label: "停止按此报价下单", Method: "POST", Path: base + "/{id}/disable_quote", Fields: []field{}, Confirmation: "停止后，采购方不能再按这条报价创建新订单。已经创建的订单仍按原条款办理。"}, {Name: "enable_quote", Label: "恢复按此报价下单", Method: "POST", Path: base + "/{id}/enable_quote", Fields: []field{}, Confirmation: "恢复后，采购方可以继续按这条报价创建新订单。"}, {Name: "checkout", Label: "发起真实付款", Method: "POST", Path: base + "/{id}/checkout", Fields: []field{f("merchant_id", "付款方式", "text")}, Description: "每单使用一个付款方式和一笔足额付款。付款结果未知时查询原交易，不能另付一笔。足额核实后自动交付。"}, {Name: "query_payment", Label: "查询原付款与交付", Method: "POST", Path: base + "/{id}/query_payment", Fields: []field{}}, {Name: "fund", Label: "关联线下收款并交付", Permission: "payments.manage", Method: "POST", Path: base + "/{id}/fund", Fields: []field{f("receipt_id", "本方已核实的整笔收款", "text")}, Description: "只能关联一笔未分配且金额与订单完全一致的收款，核实后自动交付。"}, {Name: "fulfill", Label: "重试实际库存交付", Method: "POST", Path: base + "/{id}/fulfill", Fields: []field{}}, {Name: "cancel", Label: "取消未付款订单", Method: "POST", Path: base + "/{id}/cancel", Fields: []field{}, Confirmation: "确认取消这笔尚未分配收款的订单？取消后立即释放它占用的供货库存。"}, {Name: "cancel_authorization", Label: "停止未来自动补货", Method: "POST", Path: base + "/{id}/cancel_authorization", IncludeVersion: true, Fields: []field{}}}
 	p["row_operations"] = append(p["row_operations"].([]operation), operation{Name: "offline_purchase", Label: "登记线下采购", Permission: "payments.manage", Method: "POST", Path: base + "/{id}/offline_purchase", Fields: []field{f("receipt_id", "本方已核实的整笔收款", "text"), f("amount_money", "采购本金 结算币种", "decimal"), f("external_method_id", "本次线下收款方式", "select")}, Description: "选择实际收款方式并填写采购本金。本金加支付手续费必须等于这笔实际收款总额，仅本金计算购买和赠送 ATG。"})
 	methods, err := a.Payments.PublicMethods(ctx, op.ID)
 	if err != nil {
@@ -507,6 +521,14 @@ func (a *Application) procurementAction(c *gin.Context, op organization.Operator
 			handleError(c, e)
 			return
 		}
+		if e = a.DB.WithContext(ctx).Select("status").Where("id=? AND buyer_id=?", id, op.ID).Take(&order).Error; e != nil {
+			handleError(c, e)
+			return
+		}
+		if order.Status == "closed" {
+			c.JSON(200, gin.H{"id": id, "status": "recorded", "message": "真实收款已保留，请在收款记录按异常办理。原采购订单已关闭。"})
+			return
+		}
 		c.JSON(200, commandResult(id, "verified_pending_delivery"))
 		return
 	}
@@ -672,6 +694,10 @@ func (a *Application) procurementPayment(c *gin.Context, op organization.Operato
 		handleError(c, organization.ErrForbidden)
 		return
 	}
+	if e = requireOpenProcurementOrder(ctx, a.DB, o); e != nil {
+		handleError(c, e)
+		return
+	}
 	id = o.ID
 	var unpaidCheckout payments.IntentView
 	var previous procurementCheckout
@@ -709,10 +735,10 @@ func (a *Application) procurementPayment(c *gin.Context, op organization.Operato
 		if q.Error != nil {
 			return q.Error
 		}
-		if o.Status != "awaiting_payment" || !o.AllocatedMoney.IsZero() {
-			return commerce.ErrOrderState
+		if err := requireOpenProcurementOrder(ctx, tx, o); err != nil {
+			return err
 		}
-		if received, err := payments.HasOrderReceipt(ctx, tx, o.SupplierID, id); err != nil {
+		if received, err := procurementReceiptClaimed(ctx, tx, id); err != nil {
 			return err
 		} else if received {
 			return commerce.ErrPaymentUnknown
@@ -744,7 +770,7 @@ func (a *Application) procurementPayment(c *gin.Context, op organization.Operato
 		if e != nil {
 			return e
 		}
-		po := payments.Order{ID: id, OperatorID: o.SupplierID, MerchantID: in.MerchantID, Money: money, SettlementMoney: payments.Money{Currency: val.Currency, Amount: o.DueMoney}, AcceptedAt: o.CreatedAt, ExpiresAt: time.Now().UTC().Add(30 * time.Minute), Description: "TokenHub procurement " + id, NotifyURL: a.Config.PublicBaseURL + "/v1/payments/webhooks/" + in.MerchantID}
+		po := payments.Order{ID: id, OperatorID: o.SupplierID, MerchantID: in.MerchantID, Money: money, SettlementMoney: payments.Money{Currency: val.Currency, Amount: o.DueMoney}, AcceptedAt: o.CreatedAt, ExpiresAt: o.PaymentDeadline(), Description: "TokenHub procurement " + id, NotifyURL: a.Config.PublicBaseURL + "/v1/payments/webhooks/" + in.MerchantID}
 		fee, e := payments.CollectionFee(ctx, tx, o.SupplierID, in.MerchantID, in.FeeRuleID, o.DueMoney, val.Currency)
 		if e != nil {
 			return e
@@ -767,11 +793,17 @@ func (a *Application) procurementPayment(c *gin.Context, op organization.Operato
 		return
 	}
 	var po payments.Order
-	_ = json.Unmarshal(saved.PaymentOrder, &po)
+	if e = json.Unmarshal(saved.PaymentOrder, &po); e != nil {
+		handleError(c, e)
+		return
+	}
 	var checkout payments.Checkout
 	if original, err := a.Payments.PaymentIntent(ctx, po.OperatorID, po.MerchantID, id); err == nil && original.Checkout != nil {
 		checkout = *original.Checkout
 	} else {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			po.ExpiresAt = o.PaymentDeadline()
+		}
 		checkout, e = a.Payments.Create(ctx, po.OperatorID, po.MerchantID, po)
 	}
 	if e != nil {
@@ -789,6 +821,10 @@ func (a *Application) procurementPayment(c *gin.Context, op organization.Operato
 		handleError(c, e)
 		return
 	}
+	if e = requireOpenProcurementOrder(ctx, a.DB, o); e != nil {
+		handleError(c, e)
+		return
+	}
 	action := checkoutPaymentAction(intent, checkout)
 	if e := a.simplifyOfflineAction(ctx, po.OperatorID, intent.Driver, checkout.FeeQuote, action); e != nil {
 		handleError(c, e)
@@ -797,29 +833,21 @@ func (a *Application) procurementPayment(c *gin.Context, op organization.Operato
 	c.JSON(200, gin.H{"id": id, "status": checkout.State, "message": "Pay the original checkout, then verify actual receipt and delivery.", "order": procurementPaymentOrder(o, intent, checkout, action)})
 }
 func (a *Application) deliverProcurementReceipt(ctx context.Context, supplier, orderID, receiptID string) error {
+	var order cooperation.PurchaseOrder
 	err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if e := requireKVoucherDeliveryAllowed(ctx, tx, supplier, orderID, receiptID); e != nil {
-			return e
-		}
-		var o cooperation.PurchaseOrder
-		if e := tx.Where("id=? AND supplier_id=?", orderID, supplier).Take(&o).Error; e != nil {
-			return e
-		}
-		r, e := a.Commerce.GetReceipt(ctx, tx, o.SupplierID, receiptID)
-		if e != nil {
-			return e
-		}
-		if e = a.validateCollectionReceipt(ctx, tx, o.SupplierID, o.ID, &r); e != nil {
-			return e
-		}
-		_, e = a.Cooperation.ApplyVerifiedPurchaseReceipt(ctx, tx, a.Commerce, o.ID, receiptID, "verified-procurement:"+receiptID, r.GrossMoney.Sub(r.PaymentFeeMoney))
-		return e
+		var err error
+		order, err = a.applyVerifiedProcurementReceipt(ctx, tx, cooperation.PurchaseOrder{ID: orderID, SupplierID: supplier}, receiptID)
+		return err
 	})
-	if errors.Is(err, commerce.ErrDeliveryReview) {
+	if errors.Is(err, commerce.ErrDeliveryReview) || errors.Is(err, commerce.ErrLatePayment) || errors.Is(err, commerce.ErrWholePayment) {
+		// The actual receipt is already durable and remains unallocated for finance.
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	if order.Status != "paid" {
+		return nil
 	}
 	// Receipt allocation is durable. A delivery retry works against the paid order.
 	err = a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -833,6 +861,29 @@ func (a *Application) deliverProcurementReceipt(ctx context.Context, supplier, o
 		return nil
 	}
 	return err
+}
+
+func (a *Application) applyVerifiedProcurementReceipt(ctx context.Context, tx *gorm.DB, order cooperation.PurchaseOrder, receiptID string) (cooperation.PurchaseOrder, error) {
+	if err := requireKVoucherDeliveryAllowed(ctx, tx, order.SupplierID, order.ID, receiptID); err != nil {
+		return order, err
+	}
+	receipt, err := a.Commerce.GetReceipt(ctx, tx, order.SupplierID, receiptID)
+	if err != nil {
+		return order, err
+	}
+	if receipt.Provider == "manual" {
+		automatic, err := a.AutoReplenishments.UsesAutomaticPayment(ctx, tx, order.ID)
+		if err != nil {
+			return order, err
+		}
+		if automatic {
+			return order, commerce.ErrReceiptRestricted
+		}
+	}
+	if err = a.validateCollectionReceipt(ctx, tx, order.SupplierID, order.ID, &receipt); err != nil {
+		return order, err
+	}
+	return a.Cooperation.ApplyVerifiedPurchaseReceipt(ctx, tx, a.Commerce, order.ID, receiptID, "verified-procurement:"+receiptID, receipt.GrossMoney.Sub(receipt.PaymentFeeMoney))
 }
 
 func (a *Application) fulfillProcurementOrder(ctx context.Context, tx *gorm.DB, order cooperation.PurchaseOrder, actor string) error {
@@ -852,7 +903,8 @@ func procurementPaymentOrder(order cooperation.PurchaseOrder, intent payments.In
 		"monetary_snapshot": order.MonetarySnapshot, "id": order.ID, "status": checkout.State, "kind": "procurement",
 		"payment_state": intent.State, "method_change_allowed": intent.State == "created" && order.Status == "awaiting_payment" && order.AllocatedMoney.IsZero(),
 		"operator_name": order.SupplierID, "amount_money": order.DueMoney, "paid_money": order.AllocatedMoney,
-		"created_at": order.CreatedAt, "fee_quote": checkout.FeeQuote, "payment_action": action,
+		"created_at": order.CreatedAt, "expires_at": order.PaymentDeadline(), "hold_expires_at": order.HoldExpiresAt,
+		"fee_quote": checkout.FeeQuote, "payment_action": action,
 	}
 }
 
@@ -866,17 +918,21 @@ func (a *Application) procurementPartyNames(ctx context.Context, v gin.H, suppli
 }
 
 func purchaseOccupiesInventory(o cooperation.PurchaseOrder) bool {
-	return o.Status == "awaiting_payment" || o.Status == "paid"
+	return o.Status == "awaiting_payment" || o.Status == "paid" || o.Status == "exception" && o.AllocatedMoney.Sign() > 0
 }
 
-func purchaseHoldNote(o cooperation.PurchaseOrder) string {
+func purchaseHoldNote(o cooperation.PurchaseOrder, paymentEnded bool) string {
 	switch {
 	case o.Status == "awaiting_payment" && o.AllocatedMoney.Sign() > 0:
 		return "收款异常，等待核实处理"
+	case o.Status == "awaiting_payment" && paymentEnded:
+		return "付款已截止，系统仅核实原付款。"
 	case o.Status == "awaiting_payment":
-		return "待整笔付款，持续占用直到交付或取消"
+		return "待整笔付款，未核实足额原付款时最多预占 1 小时。"
 	case o.Status == "paid":
 		return "已付款，持续占用直到交付完成"
+	case o.Status == "exception" && o.AllocatedMoney.Sign() > 0:
+		return "已核实付款，等待异常处理。"
 	default:
 		return "已释放，不再占用供货库存"
 	}
@@ -885,7 +941,7 @@ func purchaseHoldNote(o cooperation.PurchaseOrder) string {
 func purchasePaymentHold(o cooperation.PurchaseOrder) string {
 	switch o.Status {
 	case "awaiting_payment":
-		return "不限时，直到付清或取消"
+		return "下单后 20 分钟内付款"
 	case "paid":
 		return "已付清，占用到交付完成"
 	default:
@@ -897,7 +953,7 @@ func (a *Application) purchasePaymentMayClose(ctx context.Context, tx *gorm.DB, 
 	if open, err := payments.HasOpenOnlinePayment(ctx, tx, order.SupplierID, order.ID); err != nil || open {
 		return false, err
 	}
-	if received, err := payments.HasOrderReceipt(ctx, tx, order.SupplierID, order.ID); err != nil || received {
+	if received, err := procurementReceiptClaimed(ctx, tx, order.ID); err != nil || received {
 		return false, err
 	}
 	driver, state, err := procurementPaymentState(ctx, tx, order)

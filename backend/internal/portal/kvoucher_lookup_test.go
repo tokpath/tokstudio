@@ -97,7 +97,7 @@ func TestPostgresOpenKVoucherChecksSkipFreshClosedAndManualOrders(t *testing.T) 
 	create := func(key string, status string, expires time.Time) string {
 		t.Helper()
 		id := uuid.NewString()
-		order := commerce.Order{ID: id, OperatorID: op, OriginalOperatorID: op, OriginalOwnershipVersion: 1, BrandID: f.a.Installation.BrandID, CustomerID: customerID, OwnershipVersion: 1, BusinessKey: key, Fingerprint: key, Kind: "package", DueMoney: ledger.MustDecimal("80"), PaidATG: ledger.MustDecimal("80"), PackageGiftATG: ledger.MustDecimal("20"), MerchantGiftATG: zero, KOLGiftATG: zero, InternalMoney: zero, CommissionMoney: zero, ExternalAllocatedMoney: zero, InternalStatus: "none", CoverageStatus: "none", Status: status, Period: ledger.Month, Timezone: "UTC", ExpiresAt: expires, CreatedAt: now.Add(-time.Hour)}
+		order := commerce.Order{ID: id, OperatorID: op, OriginalOperatorID: op, OriginalOwnershipVersion: 1, BrandID: f.a.Installation.BrandID, CustomerID: customerID, OwnershipVersion: 1, BusinessKey: key, Fingerprint: key, Kind: "package", DueMoney: ledger.MustDecimal("80"), PaidATG: ledger.MustDecimal("80"), PackageGiftATG: ledger.MustDecimal("20"), MerchantGiftATG: zero, KOLGiftATG: zero, InternalMoney: zero, CommissionMoney: zero, ExternalAllocatedMoney: zero, InternalStatus: "none", CoverageStatus: "none", Status: status, Period: ledger.Month, Timezone: "UTC", ExpiresAt: expires, CreatedAt: expires.Add(-commerce.UnpaidPaymentWindow)}
 		if err := f.a.DB.Table("commerce_orders").Create(&order).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -109,21 +109,32 @@ func TestPostgresOpenKVoucherChecksSkipFreshClosedAndManualOrders(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	ready := create("kvoucher-ready", "pending", now.Add(commerce.UnpaidPaymentWindow))
+	ready := create("kvoucher-ready", "pending", now.Add(commerce.UnpaidPaymentWindow-time.Minute))
 	fresh := create("kvoucher-fresh", "pending", now.Add(commerce.UnpaidPaymentWindow))
-	closed := create("kvoucher-closed", "closed", now.Add(commerce.UnpaidPaymentWindow))
+	closed := create("kvoucher-closed", "closed", now.Add(commerce.UnpaidPaymentWindow-time.Minute))
 	expired := create("kvoucher-expired", "pending", now.Add(-time.Minute))
-	bank := create("manual-bank", "pending", now.Add(commerce.UnpaidPaymentWindow))
+	pastHold := create("kvoucher-past-hold", "pending", now.Add(-41*time.Minute))
+	bank := create("manual-bank", "pending", now.Add(commerce.UnpaidPaymentWindow-time.Minute))
+	for _, orderID := range []string{closed, expired, pastHold} {
+		if err := f.a.DB.Create(&checkoutRow{OrderID: orderID, CustomerID: customerID, MerchantID: &manual.ID, CreatedAt: now}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
 	intent(kvoucher.ID, ready, now.Add(-time.Minute))
 	intent(kvoucher.ID, fresh, now)
 	intent(kvoucher.ID, closed, now.Add(-time.Minute))
 	intent(kvoucher.ID, expired, now.Add(-time.Minute))
+	intent(kvoucher.ID, pastHold, now.Add(-time.Minute))
 	intent(manual.ID, bank, now.Add(-time.Minute))
 	rows, err := f.a.openKVoucherChecks(t.Context(), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 2 {
+	found := map[string]bool{}
+	for _, row := range rows {
+		found[row.OrderID] = true
+	}
+	if len(rows) != 2 || !found[ready] || !found[expired] {
 		t.Fatalf("%+v", rows)
 	}
 	if claimed, err := f.a.openKVoucherChecks(t.Context(), 10); err != nil || len(claimed) != 0 {
@@ -138,8 +149,10 @@ func TestPostgresOpenKVoucherChecksSkipFreshClosedAndManualOrders(t *testing.T) 
 	}
 	seen := map[string]bool{}
 	for i := 0; i < 11; i++ {
-		id := create("old-unresolved-"+uuid.NewString(), "pending", now.Add(-time.Minute))
-		intent(kvoucher.ID, id, now.Add(-2*time.Hour))
+		id := create("unresolved-in-window-"+uuid.NewString(), "pending", now.Add(-time.Minute))
+		intent(kvoucher.ID, id, now.Add(-2*time.Minute))
+		old := create("old-unresolved-"+uuid.NewString(), "pending", now.Add(-2*time.Hour))
+		intent(kvoucher.ID, old, now.Add(-2*time.Hour))
 	}
 	for i := 0; i < 4; i++ {
 		batch, err := f.a.openKVoucherChecks(t.Context(), 3)
@@ -153,8 +166,8 @@ func TestPostgresOpenKVoucherChecksSkipFreshClosedAndManualOrders(t *testing.T) 
 			seen[row.OrderID] = true
 		}
 	}
-	if len(seen) != 11 {
-		t.Fatal("old or expired unresolved payments were omitted", len(seen))
+	if len(seen) != 11 || seen[pastHold] || seen[closed] {
+		t.Fatal("the active window did not drain in bounded batches", seen)
 	}
 
 }
@@ -174,7 +187,7 @@ func ageKVoucherCheckout(t *testing.T, f *testApp, id, merchant string, expires 
 	if err = json.Unmarshal([]byte(plain), &order); err != nil {
 		t.Fatal(err)
 	}
-	order.ExpiresAt, order.AcceptedAt = expires, expires.Add(-30*time.Minute)
+	order.ExpiresAt, order.AcceptedAt = expires, expires.Add(-commerce.UnpaidPaymentWindow)
 	if order.PaymentQuote != nil {
 		order.PaymentQuote.ExpiresAt, order.PaymentQuote.QuotedAt = expires, order.AcceptedAt
 	}
@@ -210,13 +223,14 @@ func TestPostgresKVoucherBackoffRespectsTheOriginalDeadline(t *testing.T) {
 		{5 * time.Minute, 15 * time.Second, false},
 		{5 * time.Minute, time.Minute, true},
 		{-5 * time.Minute, time.Minute, false},
-		{-2 * time.Hour, 5 * time.Minute, false},
-		{-7 * time.Hour, 30 * time.Minute, false},
-		{-2 * 24 * time.Hour, 2 * time.Hour, false},
-		{-8 * 24 * time.Hour, 12 * time.Hour, true},
+		{-39*time.Minute - 30*time.Second, 30 * time.Second, true},
 	} {
 		unavailable.Store(scenario.unavailable)
-		ageKVoucherCheckout(t, f, id, merchant, time.Now().UTC().Add(scenario.untilExpiry))
+		expires := time.Now().UTC().Add(scenario.untilExpiry)
+		if err := f.a.DB.Exec("UPDATE commerce_orders SET created_at=?,expires_at=? WHERE id=?", expires.Add(-commerce.UnpaidPaymentWindow), expires, id).Error; err != nil {
+			t.Fatal(err)
+		}
+		ageKVoucherCheckout(t, f, id, merchant, expires)
 		if checked, err := f.a.reconcileOpenKVoucher(t.Context(), 10); checked != 1 || err != nil {
 			t.Fatal(scenario, checked, err)
 		}
@@ -231,11 +245,16 @@ func TestPostgresKVoucherBackoffRespectsTheOriginalDeadline(t *testing.T) {
 			t.Fatal("another worker ignored the durable poll deadline", checked, err)
 		}
 	}
-	unavailable.Store(false)
-	status, receipt, _ := f.call(t, "POST", "/v1/me/orders/"+id+"/reconcile", map[string]any{}, uuid.NewString())
-	mustOK(t, status, receipt)
-	if receipt["status"] != "pending_payment" {
-		t.Fatal("the customer could not manually query during the 12-hour wait", receipt)
+	expires := time.Now().UTC().Add(-41 * time.Minute)
+	if err := f.a.DB.Exec("UPDATE commerce_orders SET created_at=?,expires_at=? WHERE id=?", expires.Add(-commerce.UnpaidPaymentWindow), expires, id).Error; err != nil {
+		t.Fatal(err)
+	}
+	ageKVoucherCheckout(t, f, id, merchant, expires)
+	if checked, err := f.a.reconcileOpenKVoucher(t.Context(), 10); checked != 0 || err != nil {
+		t.Fatal("upstream outage extended the original reservation window", checked, err)
+	}
+	if wait, err := f.a.nextKVoucherCheck(t.Context()); err != nil || wait != kvoucherFallbackInterval {
+		t.Fatal("the expired order kept a recurring check", wait, err)
 	}
 }
 
@@ -288,9 +307,9 @@ func TestPostgresKVoucherTimelyEvidenceRestartsOriginalDelivery(t *testing.T) {
 	mustOK(t, status, order)
 	id := order["id"].(string)
 	f.useSinglePaymentConnection(t)
-	deadline := time.Now().UTC().Truncate(time.Microsecond).Add(-8 * 24 * time.Hour)
+	deadline := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Minute)
 	ageKVoucherCheckout(t, f, id, merchant, deadline)
-	if err := f.a.DB.Exec("UPDATE commerce_orders SET expires_at=? WHERE id=?", deadline, id).Error; err != nil {
+	if err := f.a.DB.Exec("UPDATE commerce_orders SET expires_at=?,created_at=? WHERE id=?", deadline, deadline.Add(-commerce.UnpaidPaymentWindow), id).Error; err != nil {
 		t.Fatal(err)
 	}
 	ctx, op := t.Context(), f.a.Installation.OperatorID
@@ -344,13 +363,14 @@ func TestPostgresKVoucherTimelyEvidenceRestartsOriginalDelivery(t *testing.T) {
 
 func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *testing.T) {
 	var paid, terminal, rejected atomic.Bool
+	var verifiedAt atomic.Int64
 	terminal.Store(true)
 	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
 		if rejected.Load() {
 			return "rejected", time.Time{}
 		}
 		if paid.Load() {
-			return "pins_loaded", time.Time{}
+			return "pins_loaded", time.UnixMicro(verifiedAt.Load()).UTC()
 		}
 		if terminal.Load() {
 			return "refunded", time.Time{}
@@ -360,9 +380,9 @@ func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *tes
 	status, order, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, uuid.NewString())
 	mustOK(t, status, order)
 	id := order["id"].(string)
-	deadline := time.Now().UTC().Add(-time.Hour)
+	deadline := time.Now().UTC().Add(-5 * time.Minute)
 	ageKVoucherCheckout(t, f, id, merchant, deadline)
-	if err := f.a.DB.Exec("UPDATE commerce_orders SET expires_at=? WHERE id=?", deadline, id).Error; err != nil {
+	if err := f.a.DB.Exec("UPDATE commerce_orders SET created_at=?,expires_at=? WHERE id=?", deadline.Add(-commerce.UnpaidPaymentWindow), deadline, id).Error; err != nil {
 		t.Fatal(err)
 	}
 	ctx, op, owner := t.Context(), f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
@@ -405,13 +425,18 @@ func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *tes
 	status, result, _ := f.call(t, "POST", "/v1/operators/"+child.Operator.ID+"/procurement/"+purchase.ID+"/checkout", map[string]any{"merchant_id": merchant, "fee_rule_id": rule}, uuid.NewString())
 	mustOK(t, status, result)
 	terminal.Store(false)
-	ageKVoucherCheckout(t, f, purchase.ID, merchant, time.Now().UTC().Add(-8*time.Hour))
+	purchaseDeadline := time.Now().UTC().Add(-5 * time.Minute)
+	purchaseCreatedAt := purchaseDeadline.Add(-commerce.UnpaidPaymentWindow)
+	if err = f.a.DB.Exec("UPDATE cooperation_purchase_orders SET created_at=?,expires_at=? WHERE id=?", purchaseCreatedAt, purchaseDeadline, purchase.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	ageKVoucherCheckout(t, f, purchase.ID, merchant, purchaseDeadline)
 	if count, err := f.a.reconcileOpenKVoucher(ctx, 10); count != 1 || err != nil {
 		t.Fatal("expired procurement checkout was not found", count, err)
 	}
 	var nextWait float64
-	if err := f.a.DB.Raw(`SELECT EXTRACT(EPOCH FROM kvoucher_next_check_at-statement_timestamp()) FROM payments_intents WHERE merchant_id=? AND order_id=?`, merchant, purchase.ID).Row().Scan(&nextWait); err != nil || nextWait < 1798 || nextWait > 1800 {
-		t.Fatal("procurement used the lifetime business order deadline instead of its checkout deadline", nextWait, err)
+	if err := f.a.DB.Raw(`SELECT EXTRACT(EPOCH FROM kvoucher_next_check_at-statement_timestamp()) FROM payments_intents WHERE merchant_id=? AND order_id=?`, merchant, purchase.ID).Row().Scan(&nextWait); err != nil || nextWait < 58 || nextWait > 60 {
+		t.Fatal("procurement did not use the expired original payment window", nextWait, err)
 	}
 	terminal.Store(true)
 	acceptKVoucherTestWebhook(t, f, merchant, purchase.ID, "order.refunded")
@@ -452,12 +477,24 @@ func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *tes
 	if len(other["items"].([]any)) != 0 {
 		t.Fatal("the buyer could see the supplier's financial review", other)
 	}
+	verifiedAt.Store(purchaseDeadline.Add(-time.Minute).UnixMicro())
 	paid.Store(true)
 	acceptKVoucherTestWebhook(t, f, merchant, purchase.ID, "order.pins_loaded")
 	status, resolved, _ := f.call(t, "GET", base+"/payments?view=kvoucher-review&q="+purchase.ID, nil, "")
 	mustOK(t, status, resolved)
-	if len(resolved["items"].([]any)) != 0 {
-		t.Fatal("a newly verified receipt did not clear the original review", resolved)
+	if list := resolved["items"].([]any); len(list) != 1 || list[0].(map[string]any)["values"].(map[string]any)["channel_status"] != "已退款" {
+		t.Fatal("receipt verification lost the channel refund under review", resolved)
+	}
+	var receiptID string
+	if err = f.a.DB.Raw("SELECT receipt_id FROM payments_verified_facts WHERE merchant_id=? AND order_id=?", merchant, purchase.ID).Row().Scan(&receiptID); err != nil || receiptID == "" {
+		t.Fatal("the original receipt was not retained", receiptID, err)
+	}
+	if err = f.a.RunDeliveryJobs(ctx, "kvoucher-refund-review", 10); err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := f.a.Commerce.GetReceipt(ctx, nil, op, receiptID)
+	if err != nil || !receipt.AllocatedMoney.IsZero() {
+		t.Fatal("the receipt under refund review funded the purchase", receipt, err)
 	}
 	unpaid, err := f.a.Cooperation.CreatePurchaseOrder(ctx, nil, owner, child.Operator.ID, quote.ID, uuid.NewString(), ledger.FromInt64(2))
 	if err != nil {
@@ -467,6 +504,11 @@ func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *tes
 	mustOK(t, status, result)
 	rejected.Store(true)
 	acceptKVoucherTestWebhook(t, f, merchant, unpaid.ID, "order.rejected")
+	var purchaseStatus, commitmentStatus string
+	if err = f.a.DB.Raw(`SELECT o.status,c.status FROM cooperation_purchase_orders o JOIN cooperation_sales_commitments c
+ ON c.order_id=o.id WHERE o.id=?`, unpaid.ID).Row().Scan(&purchaseStatus, &commitmentStatus); err != nil || purchaseStatus != "closed" || commitmentStatus != "released" {
+		t.Fatal("the confirmed rejection kept its procurement reservation", purchaseStatus, commitmentStatus, err)
+	}
 	action := "/payments/" + unpaid.ID + ":" + merchant + "/confirm_kvoucher_unpaid"
 	proof := map[string]string{"reference": "provider-cancelled-without-collection", "evidence": "checked the original provider order and its settlement"}
 	status, _, _ = f.call(t, "POST", "/v1/operators/"+child.Operator.ID+action, proof, uuid.NewString())
@@ -475,7 +517,6 @@ func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *tes
 	}
 	status, result, _ = f.call(t, "POST", base+action, proof, uuid.NewString())
 	mustOK(t, status, result)
-	var purchaseStatus, commitmentStatus string
 	if err = f.a.DB.Raw(`SELECT o.status,c.status FROM cooperation_purchase_orders o JOIN cooperation_sales_commitments c
  ON c.order_id=o.id WHERE o.id=?`, unpaid.ID).Row().Scan(&purchaseStatus, &commitmentStatus); err != nil || purchaseStatus != "closed" || commitmentStatus != "released" {
 		t.Fatal("independently verified unpaid purchase kept its commitment", purchaseStatus, commitmentStatus, err)

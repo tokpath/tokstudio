@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"errors"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 )
 
 func TestPostgresKVoucherFormFailureRecoversOriginalOrder(t *testing.T) {
@@ -153,7 +155,7 @@ func TestPostgresKVoucherVerifiedReturnKeepsEvidenceWhenReceiptArrivesLater(t *t
 
 func TestPostgresKVoucherUnpaidReviewRetainsLaterTimelyReceipt(t *testing.T) {
 	var paid atomic.Bool
-	deadline := time.Now().UTC().Add(-time.Hour).Truncate(time.Microsecond)
+	deadline := time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond)
 	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
 		if paid.Load() {
 			return "pins_loaded", deadline.Add(-time.Second)
@@ -164,10 +166,14 @@ func TestPostgresKVoucherUnpaidReviewRetainsLaterTimelyReceipt(t *testing.T) {
 	mustOK(t, status, out)
 	id := out["id"].(string)
 	ageKVoucherCheckout(t, f, id, merchant, deadline)
-	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Update("expires_at", deadline).Error; err != nil {
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Updates(map[string]any{"expires_at": deadline, "created_at": deadline.Add(-commerce.UnpaidPaymentWindow)}).Error; err != nil {
 		t.Fatal(err)
 	}
-	acceptKVoucherTestWebhook(t, f, merchant, id, "order.rejected")
+	// A terminal observation recorded before automatic closure was introduced remains reviewable.
+	if err := f.a.DB.Exec(`UPDATE payments_intents SET kvoucher_terminal_status='rejected',
+ kvoucher_terminal_checked_at=clock_timestamp() WHERE order_id=? AND merchant_id=?`, id, merchant).Error; err != nil {
+		t.Fatal(err)
+	}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	operator := f.a.Installation.OperatorID
 	status, result, _ := f.call(t, "POST", "/v1/operators/"+operator+"/payments/"+id+":"+merchant+"/confirm_kvoucher_unpaid",
@@ -181,18 +187,185 @@ func TestPostgresKVoucherUnpaidReviewRetainsLaterTimelyReceipt(t *testing.T) {
 		}
 	}
 	var order commerce.Order
-	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Take(&order).Error; err != nil || order.Status != "completed" {
-		t.Fatal("timely payment did not recover its original order", order.Status, err)
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Take(&order).Error; err != nil || order.Status != "closed" || !order.ClosedForPaymentTerminal || !order.ExternalAllocatedMoney.IsZero() {
+		t.Fatal("contradictory late evidence reopened the original order", order.Status, err)
 	}
-	wallet, err := f.a.Ledger.FindAccount(t.Context(), nil, operator, order.CustomerID, "customer:money")
-	if err != nil || wallet.Balance.Cmp(ledger.FromInt64(2)) != 0 {
-		t.Fatal("duplicate late callbacks changed the credited balance", wallet.Balance, err)
+	var receipts []commerce.Receipt
+	if err := f.a.DB.Table("commerce_receipts").Where("verified_order_id=?", id).Find(&receipts).Error; err != nil || len(receipts) != 1 || !receipts[0].AllocatedMoney.IsZero() || !receipts[0].ObservedAt.Before(order.ExpiresAt) || !receipts[0].FirstVerifiedAt.After(*order.ClosedAt) {
+		t.Fatal("late notifications did not preserve one original unallocated receipt", receipts, err)
 	}
-	var facts, resolutions int64
-	if err = f.a.DB.Table("payments_verified_facts").Where("order_id=? AND kind='receipt'", id).Count(&facts).Error; err != nil || facts != 1 {
-		t.Fatal("late notifications did not preserve one original receipt", facts, err)
-	}
-	if err = f.a.DB.Table("payments_kvoucher_review_resolutions").Where("order_id=? AND outcome='unpaid'", id).Count(&resolutions).Error; err != nil || resolutions != 1 {
+	var resolutions int64
+	if err := f.a.DB.Table("payments_kvoucher_review_resolutions").Where("order_id=? AND outcome='unpaid'", id).Count(&resolutions).Error; err != nil || resolutions != 1 {
 		t.Fatal("late verification erased the earlier review evidence", resolutions, err)
+	}
+}
+
+func TestPostgresKVoucherOriginalReceiptAfterReservationStaysUnallocated(t *testing.T) {
+	var paid atomic.Bool
+	deadline := time.Now().UTC().Add(-45 * time.Minute).Truncate(time.Microsecond)
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
+		if paid.Load() {
+			return "pins_loaded", deadline.Add(-time.Second)
+		}
+		return "", time.Time{}
+	})
+	status, out, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, "")
+	mustOK(t, status, out)
+	id := out["id"].(string)
+	created := deadline.Add(-commerce.UnpaidPaymentWindow)
+	ageKVoucherCheckout(t, f, id, merchant, deadline)
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Updates(map[string]any{"expires_at": deadline, "created_at": created}).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := f.a.expireUnpaidOrders(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	paid.Store(true)
+	for range 2 {
+		acceptKVoucherTestWebhook(t, f, merchant, id, "order.pins_loaded")
+	}
+	var order commerce.Order
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Take(&order).Error; err != nil || order.Status != "closed" || !order.ClosedForReservationExpiry || order.ClosedForPaymentTerminal || !order.ExternalAllocatedMoney.IsZero() {
+		t.Fatal("late payment changed the hard-expired order", order, err)
+	}
+	var receipt commerce.Receipt
+	if err := f.a.DB.Table("commerce_receipts").Where("verified_order_id=?", id).Take(&receipt).Error; err != nil || receipt.ObservedAt.After(deadline) || receipt.FirstVerifiedAt.Before(created.Add(commerce.OrderReservationWindow)) || !receipt.AllocatedMoney.IsZero() {
+		t.Fatal("provider time was used as first verification or the original receipt was lost", receipt, err)
+	}
+	if err := f.a.deliverReceipt(ctx, order.OperatorID, receipt.ID, id); !errors.Is(err, commerce.ErrReservationExpired) {
+		t.Fatal("an explicit delivery retry bypassed the original reservation cutoff", err)
+	}
+	var facts, jobs int64
+	if err := f.a.DB.Table("payments_verified_facts").Where("order_id=? AND kind='receipt'", id).Count(&facts).Error; err != nil || facts != 1 {
+		t.Fatal("duplicate callbacks changed the original fact", facts, err)
+	}
+	if err := f.a.DB.Table("durable_jobs").Where("queue='portal-delivery' AND business_key=?", receipt.ID+":"+id).Count(&jobs).Error; err != nil || jobs != 0 {
+		t.Fatal("late receipt scheduled automated delivery", jobs, err)
+	}
+}
+
+func TestPostgresKVoucherTerminalWithReceiptClaimKeepsReservation(t *testing.T) {
+	var paid atomic.Bool
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
+		return "expired", time.Time{}
+	})
+	status, out, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, "")
+	mustOK(t, status, out)
+	id := out["id"].(string)
+	queueKVoucherTestWebhook(t, f, merchant, id, "order.payment_verified")
+	if _, err := f.a.Payments.Reconcile(t.Context(), f.a.Installation.OperatorID, merchant, id); !errors.Is(err, payments.ErrOutcomeUnknown) {
+		t.Fatal("terminal result with signed payment evidence was treated as verified unpaid", err)
+	}
+	var order commerce.Order
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Take(&order).Error; err != nil || order.Status != "pending" {
+		t.Fatal("conflicting channel evidence released the reservation early", order, err)
+	}
+}
+
+func TestPostgresKVoucherVerifiedReceiptSurvivesCutoffWithDeadDelivery(t *testing.T) {
+	var paid atomic.Bool
+	deadline := time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond)
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
+		if paid.Load() {
+			return "pins_loaded", deadline.Add(-time.Second)
+		}
+		return "", time.Time{}
+	})
+	status, out, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, "")
+	mustOK(t, status, out)
+	id := out["id"].(string)
+	ageKVoucherCheckout(t, f, id, merchant, deadline)
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Updates(map[string]any{"expires_at": deadline, "created_at": deadline.Add(-commerce.UnpaidPaymentWindow)}).Error; err != nil {
+		t.Fatal(err)
+	}
+	paid.Store(true)
+	acceptKVoucherTestWebhook(t, f, merchant, id, "order.pins_loaded")
+	var receiptID string
+	if err := f.a.DB.Raw("SELECT receipt_id FROM payments_verified_facts WHERE order_id=? AND kind='receipt'", id).Row().Scan(&receiptID); err != nil || receiptID == "" {
+		t.Fatal("the original payment must be persisted before moving past the cutoff", receiptID, err)
+	}
+	// Move the fixture past the cutoff while preserving the original order-to-payment timing.
+	for _, query := range []struct {
+		sql, key string
+	}{
+		{`UPDATE commerce_orders SET expires_at=expires_at-interval '41 minutes',created_at=created_at-interval '41 minutes' WHERE id=?`, id},
+		{`UPDATE payments_verified_facts SET first_verified_at=first_verified_at-interval '41 minutes',allocation_ready_at=allocation_ready_at-interval '41 minutes' WHERE order_id=?`, id},
+		{`UPDATE commerce_receipts SET first_verified_at=first_verified_at-interval '41 minutes',allocation_ready_at=allocation_ready_at-interval '41 minutes',observed_at=observed_at-interval '41 minutes' WHERE id=?`, receiptID},
+		{`UPDATE durable_jobs SET status='dead',attempts=max_attempts,exhausted_at=clock_timestamp() WHERE queue='portal-delivery' AND business_key=?`, receiptID + ":" + id},
+	} {
+		if err := f.a.DB.Exec(query.sql, query.key).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := t.Context()
+	if err := f.a.expireUnpaidOrders(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	var order commerce.Order
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Take(&order).Error; err != nil || order.Status != "paid" || order.ClosedAt != nil {
+		t.Fatal("an exhausted delivery obscured a verified whole payment", order, err)
+	}
+	if err := f.a.RunDeliveryJobs(ctx, "reservation-recovery", 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Take(&order).Error; err != nil || order.Status != "completed" {
+		t.Fatal("original collection did not recover its delivery", order, err)
+	}
+}
+
+func TestPostgresKVoucherLateTimingEvidenceCannotReopenReservation(t *testing.T) {
+	var paid atomic.Bool
+	var verifiedAt atomic.Int64
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
+		if timestamp := verifiedAt.Load(); timestamp != 0 {
+			return "pins_loaded", time.UnixMicro(timestamp)
+		}
+		return "", time.Time{}
+	})
+	status, out, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, "")
+	mustOK(t, status, out)
+	id := out["id"].(string)
+	deadline := time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond)
+	ageKVoucherCheckout(t, f, id, merchant, deadline)
+	if err := f.a.DB.Exec("UPDATE commerce_orders SET expires_at=?,created_at=? WHERE id=?", deadline, deadline.Add(-commerce.UnpaidPaymentWindow), id).Error; err != nil {
+		t.Fatal(err)
+	}
+	paid.Store(true)
+	acceptKVoucherTestWebhook(t, f, merchant, id, "order.pins_loaded")
+	var receipt commerce.Receipt
+	if err := f.a.DB.Table("commerce_receipts").Where("verified_order_id=?", id).Take(&receipt).Error; err != nil || receipt.AllocationReadyAt != nil {
+		t.Fatal("receipt without timely evidence was ready for allocation", receipt, err)
+	}
+	deadline = deadline.Add(-41 * time.Minute)
+	created := deadline.Add(-commerce.UnpaidPaymentWindow)
+	ageKVoucherCheckout(t, f, id, merchant, deadline)
+	if err := f.a.DB.Exec("UPDATE commerce_orders SET expires_at=?,created_at=? WHERE id=?", deadline, created, id).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range []string{
+		"UPDATE payments_verified_facts SET first_verified_at=first_verified_at-interval '41 minutes' WHERE order_id=?",
+		"UPDATE commerce_receipts SET first_verified_at=first_verified_at-interval '41 minutes' WHERE verified_order_id=?",
+	} {
+		if err := f.a.DB.Exec(query, id).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	verifiedAt.Store(deadline.Add(-time.Second).UnixMicro())
+	acceptKVoucherTestWebhook(t, f, merchant, id, "order.completed")
+	if err := f.a.DB.Table("commerce_receipts").Where("verified_order_id=?", id).Take(&receipt).Error; err != nil || receipt.AllocationReadyAt == nil ||
+		!receipt.FirstVerifiedAt.Before(created.Add(commerce.OrderReservationWindow)) || receipt.AllocationReadyAt.Before(created.Add(commerce.OrderReservationWindow)) {
+		t.Fatal("late evidence moved the original receipt's eligibility inside the reservation window", receipt, err)
+	}
+	ctx := t.Context()
+	if err := f.a.deliverReceipt(ctx, receipt.OperatorID, receipt.ID, id); !errors.Is(err, commerce.ErrReservationExpired) {
+		t.Fatal("delivery could use untimely evidence before the expiry worker closed the order", err)
+	}
+	if err := f.a.expireUnpaidOrders(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	var order commerce.Order
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Take(&order).Error; err != nil || order.Status != "closed" || !order.ClosedForReservationExpiry || !order.ExternalAllocatedMoney.IsZero() {
+		t.Fatal("late evidence prolonged the reservation or allocated funds", order, err)
 	}
 }

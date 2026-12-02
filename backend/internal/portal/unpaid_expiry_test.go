@@ -33,10 +33,10 @@ func TestPostgresExpiredUnpaidOrderReleasesAndRecordedPaymentStays(t *testing.T)
 	}
 	now := time.Now().UTC()
 	zero := ledger.MustDecimal("0")
-	create := func(key string, expires time.Time) string {
+	create := func(key string, created time.Time) string {
 		t.Helper()
 		id := uuid.NewString()
-		order := commerce.Order{ID: id, OperatorID: op, OriginalOperatorID: op, OriginalOwnershipVersion: 1, BrandID: f.a.Installation.BrandID, CustomerID: customerID, OwnershipVersion: 1, BusinessKey: key, Fingerprint: key, Kind: "package", DueMoney: ledger.MustDecimal("80"), PaidATG: ledger.MustDecimal("80"), PackageGiftATG: ledger.MustDecimal("20"), MerchantGiftATG: zero, KOLGiftATG: zero, InternalMoney: zero, CommissionMoney: zero, ExternalAllocatedMoney: zero, InternalStatus: "none", CoverageStatus: "none", Status: "pending", Period: ledger.Month, Timezone: "UTC", ExpiresAt: expires, CreatedAt: now.Add(-time.Hour)}
+		order := commerce.Order{ID: id, OperatorID: op, OriginalOperatorID: op, OriginalOwnershipVersion: 1, BrandID: f.a.Installation.BrandID, CustomerID: customerID, OwnershipVersion: 1, BusinessKey: key, Fingerprint: key, Kind: "package", DueMoney: ledger.MustDecimal("80"), PaidATG: ledger.MustDecimal("80"), PackageGiftATG: ledger.MustDecimal("20"), MerchantGiftATG: zero, KOLGiftATG: zero, InternalMoney: zero, CommissionMoney: zero, ExternalAllocatedMoney: zero, InternalStatus: "none", CoverageStatus: "none", Status: "pending", Period: ledger.Month, Timezone: "UTC", ExpiresAt: created.Add(commerce.UnpaidPaymentWindow), CreatedAt: created}
 		if err := f.a.DB.Table("commerce_orders").Create(&order).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -45,37 +45,37 @@ func TestPostgresExpiredUnpaidOrderReleasesAndRecordedPaymentStays(t *testing.T)
 		}
 		return id
 	}
-	expired := create("expired-unpaid", now.Add(-time.Minute))
-	open := create("still-open", now.Add(commerce.UnpaidPaymentWindow))
-	paid := create("receipt-recorded", now.Add(-time.Minute))
-	if err := f.a.DB.Table("payments_verified_facts").Create(map[string]any{"id": uuid.NewString(), "merchant_id": manual.ID, "operator_id": op, "order_id": paid, "kind": "receipt", "fingerprint": "recorded-payment", "fact": `{}`, "valuation": `{}`, "state": "verified", "observed_at": now}).Error; err != nil {
+	expired := create("expired-unpaid", now.Add(-70*time.Minute))
+	open := create("still-open", now)
+	awaitingValue := create("receipt-awaiting-value", now.Add(-65*time.Minute))
+	if err := f.a.DB.Table("payments_verified_facts").Create(map[string]any{"id": uuid.NewString(), "merchant_id": manual.ID, "operator_id": op, "order_id": awaitingValue, "kind": "receipt", "fingerprint": "recorded-payment", "fact": `{}`, "valuation": `null`, "state": "awaiting_settlement", "observed_at": now.Add(-55 * time.Minute), "first_verified_at": now.Add(-55 * time.Minute)}).Error; err != nil {
 		t.Fatal(err)
 	}
 	online, err := f.a.Payments.SaveMerchant(t.Context(), owner, payments.Merchant{ID: uuid.NewString(), OperatorID: op, Driver: "kvoucher", Enabled: true, Credentials: map[string]string{"kvoucher_api_key": "fixture", "kvoucher_api_secret": "fixture"}}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	neverStarted := create("online-never-started", now.Add(-30*time.Second))
+	neverStarted := create("online-never-started", now.Add(-25*time.Minute))
 	if err := f.a.DB.Model(&checkoutRow{}).Where("order_id=?", neverStarted).Update("merchant_id", online.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	protected := []string{}
-	failedOnline := create("online-proven-failed", now.Add(-2*time.Hour))
+	failedOnline := create("online-proven-failed", now.Add(-time.Minute))
 	if err := f.a.DB.Model(&checkoutRow{}).Where("order_id=?", failedOnline).Update("merchant_id", online.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := f.a.DB.Table("payments_intents").Create(map[string]any{"merchant_id": online.ID, "order_id": failedOnline, "operator_id": op, "fingerprint": failedOnline, "state": "failed", "order_ciphertext": "fixture", "created_at": now.Add(-time.Hour), "updated_at": now.Add(-time.Hour)}).Error; err != nil {
+	if err := f.a.DB.Table("payments_intents").Create(map[string]any{"merchant_id": online.ID, "order_id": failedOnline, "operator_id": op, "fingerprint": failedOnline, "state": "closed", "provider_id": "terminal-provider", "order_ciphertext": "fixture", "created_at": now.Add(-time.Minute), "updated_at": now.Add(-time.Minute)}).Error; err != nil {
 		t.Fatal(err)
 	}
-	for _, state := range []string{"executing", "created", "outcome_unknown", "awaiting_settlement", "verified"} {
-		id := create("online-"+state, now.Add(-2*time.Hour))
+	var unresolved []string
+	for _, state := range []string{"executing", "created", "outcome_unknown"} {
+		id := create("online-"+state, now.Add(-62*time.Minute))
 		if err := f.a.DB.Model(&checkoutRow{}).Where("order_id=?", id).Update("merchant_id", online.ID).Error; err != nil {
 			t.Fatal(err)
 		}
 		if err := f.a.DB.Table("payments_intents").Create(map[string]any{"merchant_id": online.ID, "order_id": id, "operator_id": op, "fingerprint": id, "state": state, "order_ciphertext": "fixture", "created_at": now.Add(-time.Hour), "updated_at": now.Add(-time.Hour)}).Error; err != nil {
 			t.Fatal(err)
 		}
-		protected = append(protected, id)
+		unresolved = append(unresolved, id)
 	}
 	if err := f.a.expireUnpaidOrders(t.Context(), 1); err != nil {
 		t.Fatal(err)
@@ -88,26 +88,19 @@ func TestPostgresExpiredUnpaidOrderReleasesAndRecordedPaymentStays(t *testing.T)
 		}
 		return status
 	}
-	// With a one-row batch the oldest proven failed payment is closed first;
-	// unresolved older intents must not occupy that slot.
-	if statusOf(failedOnline) != "closed" || statusOf(expired) != "pending" || statusOf(open) != "pending" || statusOf(paid) != "pending" {
-		t.Fatalf("failed=%s expired=%s open=%s paid=%s", statusOf(failedOnline), statusOf(expired), statusOf(open), statusOf(paid))
+	if statusOf(expired) != "closed" || statusOf(open) != "pending" || statusOf(awaitingValue) != "pending" {
+		t.Fatalf("expired=%s open=%s receipt=%s", statusOf(expired), statusOf(open), statusOf(awaitingValue))
 	}
 	if err := f.a.expireUnpaidOrders(t.Context(), 50); err != nil {
 		t.Fatal(err)
 	}
-	if statusOf(expired) != "closed" || statusOf(neverStarted) != "closed" {
-		t.Fatal("expiry left a demonstrably unpaid order open", statusOf(expired), statusOf(neverStarted))
+	if statusOf(failedOnline) != "closed" || statusOf(neverStarted) != "pending" {
+		t.Fatal("only a proven failure should close before the reservation cutoff", statusOf(failedOnline), statusOf(neverStarted))
 	}
-	for _, id := range protected {
-		if statusOf(id) != "pending" {
-			t.Fatal("unresolved online payment was closed")
-		}
-	}
-	for _, id := range []string{expired, failedOnline, neverStarted} {
+	for _, id := range append(unresolved, expired, awaitingValue) {
 		o, err := f.a.Commerce.GetOrder(t.Context(), nil, customerID, id)
-		if err != nil || !o.ClosedForPaymentExpiry {
-			t.Fatal("worker closure lost its expiry reason", o, err)
+		if err != nil || o.Status != "closed" || !o.ClosedForReservationExpiry || o.ClosedForPaymentTerminal {
+			t.Fatal("expired reservation was treated as a verified channel failure or stayed open", o, err)
 		}
 	}
 
@@ -134,7 +127,13 @@ func TestPostgresExpiredUnpaidOrderReleasesAndRecordedPaymentStays(t *testing.T)
 	if err := db.Apply(f.a.DB, AllMigrations()); err != nil {
 		t.Fatal(err)
 	}
-	for id, expected := range map[string]bool{expired: true, failedOnline: true, neverStarted: true, manualCancel: false, legacyExpiry: true} {
+	pool, err := f.a.DB.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.SetMaxIdleConns(0)
+	pool.SetMaxIdleConns(2)
+	for id, expected := range map[string]bool{manualCancel: false, legacyExpiry: true} {
 		o, err := f.a.Commerce.GetOrder(t.Context(), nil, customerID, id)
 		if err != nil || o.ClosedForPaymentExpiry != expected {
 			t.Fatal("upgrade did not backfill only expiry closures", o, err)
@@ -146,10 +145,10 @@ func TestPostgresExpiredUnpaidOrderReleasesAndRecordedPaymentStays(t *testing.T)
 		t.Fatal("expected a closure with only historical expiry evidence", oldWorker, err)
 	}
 	f.login(t, "customer", "expire-order@example.test", "customer-password-test")
-	for id, expected := range map[string]string{expired: "expired", failedOnline: "expired", neverStarted: "expired", manualCancel: "closed", legacyExpiry: "expired", rollout: "expired", paid: "pending", open: "pending"} {
+	for id, expected := range map[string]string{expired: "expired", failedOnline: "expired", neverStarted: "expired", manualCancel: "closed", legacyExpiry: "expired", rollout: "expired", awaitingValue: "expired", open: "pending"} {
 		status, order, _ := f.call(t, "GET", "/v1/me/orders/"+id, nil, "")
 		mustOK(t, status, order)
-		if order["status"] != expected || order["has_verified_receipt"] != (id == paid) || (id == paid && order["payment_action"] != nil) {
+		if order["status"] != expected || order["has_verified_receipt"] != (id == awaitingValue) || (id == awaitingValue && order["payment_action"] != nil) {
 			t.Fatalf("expected %s for %s, got %+v", expected, id, order)
 		}
 	}

@@ -23,6 +23,7 @@ var (
 	ErrOrderState                  = errors.New("commerce: order state does not permit this action")
 	ErrOrderExpired                = errors.New("commerce: order payment deadline has passed")
 	ErrLatePayment                 = errors.New("commerce: actual payment occurred after order expiry; receipt remains unallocated")
+	ErrReservationExpired          = fmt.Errorf("%w: payment was verified after the reservation ended; receipt remains unallocated", ErrLatePayment)
 	ErrTimingUnverified            = errors.New("commerce: timely payment cannot be proven; receipt remains unallocated")
 	ErrExcessAllocation            = errors.New("commerce: allocation exceeds receipt or order remainder")
 	ErrWholePayment                = errors.New("commerce: one whole external receipt is required per order")
@@ -86,44 +87,46 @@ type PublishPackageInput struct {
 	PaidATG ledger.Decimal `json:"-"`
 }
 type Order struct {
-	MonetarySnapshot         ledger.MonetarySnapshot `json:"monetary_snapshot" gorm:"serializer:json;type:jsonb"`
-	ID                       string                  `json:"id"`
-	OperatorID               string                  `json:"operator_id"`
-	OriginalOperatorID       string                  `json:"original_operator_id" gorm:"default:(-)"`
-	OriginalOwnershipVersion int64                   `json:"original_ownership_version" gorm:"default:(-)"`
-	BrandID                  string                  `json:"brand_id"`
-	CustomerID               string                  `json:"customer_id"`
-	BusinessKey              string                  `json:"business_key"`
-	Fingerprint              string                  `json:"-"`
-	OwnershipVersion         int64                   `json:"ownership_version"`
-	Kind                     string                  `json:"kind"`
-	QuoteID                  *string                 `json:"quote_id"`
-	DueMoney                 ledger.Decimal          `json:"due_money"`
-	PaidATG                  ledger.Decimal          `json:"paid_atg"`
-	PackageGiftATG           ledger.Decimal          `json:"package_gift_atg"`
-	MerchantGiftATG          ledger.Decimal          `json:"merchant_gift_atg"`
-	KOLGiftATG               ledger.Decimal          `json:"kol_gift_atg"`
-	InternalMoney            ledger.Decimal          `json:"internal_money"`
-	CommissionMoney          ledger.Decimal          `json:"commission_money"`
-	ExternalAllocatedMoney   ledger.Decimal          `json:"external_allocated_money"`
-	HoldID                   *string                 `json:"hold_id"`
-	InternalStatus           string                  `json:"internal_status"`
-	CoverageReference        string                  `json:"coverage_reference"`
-	CoverageVersion          int64                   `json:"coverage_version"`
-	CoverageStatus           string                  `json:"coverage_status"`
-	MarketingReference       string                  `json:"marketing_reference"`
-	CommissionSnapshot       json.RawMessage         `json:"commission_snapshot" gorm:"type:jsonb"`
-	Status                   string                  `json:"status"`
-	ExceptionReason          string                  `json:"exception_reason"`
-	Period                   ledger.Period           `json:"period"`
-	Timezone                 string                  `json:"timezone"`
-	SubscriptionID           *string                 `json:"subscription_id"`
-	CycleDueAt               *time.Time              `json:"cycle_due_at"`
-	ExpiresAt                time.Time               `json:"expires_at"`
-	ClosedAt                 *time.Time              `json:"closed_at"`
-	ClosedForPaymentExpiry   bool                    `json:"closed_for_payment_expiry,omitempty"`
-	CreatedAt                time.Time               `json:"created_at"`
-	CompletedAt              *time.Time              `json:"completed_at"`
+	MonetarySnapshot           ledger.MonetarySnapshot `json:"monetary_snapshot" gorm:"serializer:json;type:jsonb"`
+	ID                         string                  `json:"id"`
+	OperatorID                 string                  `json:"operator_id"`
+	OriginalOperatorID         string                  `json:"original_operator_id" gorm:"default:(-)"`
+	OriginalOwnershipVersion   int64                   `json:"original_ownership_version" gorm:"default:(-)"`
+	BrandID                    string                  `json:"brand_id"`
+	CustomerID                 string                  `json:"customer_id"`
+	BusinessKey                string                  `json:"business_key"`
+	Fingerprint                string                  `json:"-"`
+	OwnershipVersion           int64                   `json:"ownership_version"`
+	Kind                       string                  `json:"kind"`
+	QuoteID                    *string                 `json:"quote_id"`
+	DueMoney                   ledger.Decimal          `json:"due_money"`
+	PaidATG                    ledger.Decimal          `json:"paid_atg"`
+	PackageGiftATG             ledger.Decimal          `json:"package_gift_atg"`
+	MerchantGiftATG            ledger.Decimal          `json:"merchant_gift_atg"`
+	KOLGiftATG                 ledger.Decimal          `json:"kol_gift_atg"`
+	InternalMoney              ledger.Decimal          `json:"internal_money"`
+	CommissionMoney            ledger.Decimal          `json:"commission_money"`
+	ExternalAllocatedMoney     ledger.Decimal          `json:"external_allocated_money"`
+	HoldID                     *string                 `json:"hold_id"`
+	InternalStatus             string                  `json:"internal_status"`
+	CoverageReference          string                  `json:"coverage_reference"`
+	CoverageVersion            int64                   `json:"coverage_version"`
+	CoverageStatus             string                  `json:"coverage_status"`
+	MarketingReference         string                  `json:"marketing_reference"`
+	CommissionSnapshot         json.RawMessage         `json:"commission_snapshot" gorm:"type:jsonb"`
+	Status                     string                  `json:"status"`
+	ExceptionReason            string                  `json:"exception_reason"`
+	Period                     ledger.Period           `json:"period"`
+	Timezone                   string                  `json:"timezone"`
+	SubscriptionID             *string                 `json:"subscription_id"`
+	CycleDueAt                 *time.Time              `json:"cycle_due_at"`
+	ExpiresAt                  time.Time               `json:"expires_at"`
+	ClosedAt                   *time.Time              `json:"closed_at"`
+	ClosedForPaymentExpiry     bool                    `json:"closed_for_payment_expiry,omitempty"`
+	ClosedForReservationExpiry bool                    `json:"closed_for_reservation_expiry,omitempty"`
+	ClosedForPaymentTerminal   bool                    `json:"closed_for_payment_terminal,omitempty"`
+	CreatedAt                  time.Time               `json:"created_at"`
+	CompletedAt                *time.Time              `json:"completed_at"`
 }
 type CreateOrderInput struct {
 	CustomerID               string          `json:"customer_id"`
@@ -190,6 +193,9 @@ type ReceiptAllocationGuard interface {
 // Provider callbacks must be authenticated and queried before constructing it.
 // Manual facts must use RecordManualReceipt, which checks finance permission.
 type VerifiedReceipt struct {
+	AllocationReadyAt    *time.Time      `json:"-"`
+	FirstVerifiedAt      time.Time       `json:"-"`
+	VerifiedOrderID      *string         `json:"-"`
 	SettlementCurrency   string          `json:"received_currency,omitempty"`
 	SettlementNetAmount  *ledger.Decimal `json:"received_amount,omitempty"`
 	PaymentFeeMoney      ledger.Decimal  `json:"payment_fee_money"`
@@ -215,6 +221,9 @@ type VerifiedReceipt struct {
 	SettledAt            *time.Time      `json:"settled_at"`
 }
 type Receipt struct {
+	AllocationReadyAt    *time.Time      `json:"allocation_ready_at,omitempty"`
+	FirstVerifiedAt      time.Time       `json:"first_verified_at"`
+	VerifiedOrderID      *string         `json:"verified_order_id,omitempty" gorm:"type:uuid"`
 	SettlementCurrency   string          `json:"received_currency,omitempty"`
 	SettlementNetAmount  *ledger.Decimal `json:"received_amount,omitempty"`
 	PaymentFeeMoney      ledger.Decimal  `json:"payment_fee_money"`
@@ -277,7 +286,15 @@ type PaymentClosureProof struct {
 	VerifiedFullyRefunded bool   `json:"verified_fully_refunded"`
 	EvidenceReference     string `json:"evidence_reference"`
 	PaymentExpired        bool   `json:"payment_expired,omitempty"`
+	ReservationExpired    bool   `json:"reservation_expired,omitempty"`
+	PaymentTerminal       bool   `json:"payment_terminal,omitempty"`
 }
+
+func (o Order) ReceiptWithinReservation(firstVerifiedAt time.Time) bool {
+	return !o.ClosedForReservationExpiry && !firstVerifiedAt.IsZero() && firstVerifiedAt.Before(o.CreatedAt.Add(OrderReservationWindow)) &&
+		(!o.ClosedForPaymentTerminal || o.ClosedAt == nil || firstVerifiedAt.Before(*o.ClosedAt))
+}
+
 type Subscription struct {
 	ID                    string     `json:"id"`
 	OperatorID            string     `json:"operator_id"`

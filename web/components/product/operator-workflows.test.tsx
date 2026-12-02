@@ -17,6 +17,20 @@ function page(items: Entity[] = [], extra: Partial<ResourcePage> = {}): Resource
 function show(content: React.ReactNode) { const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return render(<QueryClientProvider client={cache}>{content}</QueryClientProvider>); }
 function response(data: unknown) { return new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } }); }
 
+it("shows a late receipt's original order and the existing refund entry", () => {
+  staff(["payments.read", "payments.manage", "refunds.read"]);
+  const originalOrderID = "9192aa1e-0b6f-4975-9435-6f58e8eaad17";
+  const late = { id: "receipt-one", status: "pending", values: { verified_order_id: originalOrderID, receipt_review_status: "late_payment_review" }, allowed_actions: [] };
+  show(<ResourceCollection embedded operatorID="operator-one" resource="payments" page={page([late], {
+    columns: [{ key: "verified_order_id", label: "原订单", kind: "text" }, { key: "receipt_review_status", label: "办理状态", kind: "status" }],
+    row_operations: [{ name: "allocate", label: "关联原订单", method: "POST", path: "/api/v1/operators/operator-one/payments/{id}/allocate", fields: [] }],
+  })} />);
+  expect(screen.getByText(originalOrderID)).toBeTruthy();
+  expect(screen.getByText("超时收款待核实")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "退款与冲正" }).getAttribute("href")).toBe("/manage/operator-one/refunds");
+  expect(screen.queryByRole("button", { name: "关联原订单" })).toBeNull();
+});
+
 it("exports through one content/date form and retries uncertain submission without changing the request", async () => {
   staff(["reports.export"]);
   const attempts: {body:unknown; key:string|null}[]=[];

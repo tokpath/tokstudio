@@ -27,6 +27,7 @@ var schema string
 //go:embed zzzzzzzzzzzzzz_kvoucher_checkout_claim.sql
 //go:embed zzzzzzzzzzzzzzz_kvoucher_terminal_status.sql
 //go:embed zzzzzzzzzzzzzzzz_kvoucher_review.sql
+//go:embed zzzzzzzzzzzzzzzzz_order_receipt_verification.sql
 var migrationFS embed.FS
 
 //go:embed zz_refund_executions.sql
@@ -83,10 +84,13 @@ var kvoucherTerminalSchema string
 //go:embed zzzzzzzzzzzzzzzz_kvoucher_review.sql
 var kvoucherReviewSchema string
 
+//go:embed zzzzzzzzzzzzzzzzz_order_receipt_verification.sql
+var receiptVerificationSchema string
+
 func Migrations() (string, fs.FS) { return "payments", migrationFS }
 
 func Schema() string {
-	return schema + "\n" + refundExecutionSchema + "\n" + refundFactBindingSchema + "\n" + supportedAssetSchema + "\n" + refundClosureSchema + "\n" + receiptValuationSchema + "\n" + receiptRecoverySchema + "\n" + nativeSettlementSchema + "\n" + paymentQuoteSchema + "\n" + sharedMethodsSchema + "\n" + methodCatalogSchema + "\n" + methodCapabilitiesSchema + "\n" + simpleWithdrawalsSchema + "\n" + fxRefreshIntervalSchema + "\n" + orderPaymentIndexesSchema + "\n" + refundCallbackRecoverySchema + "\n" + kvoucherCheckoutClaimSchema + "\n" + kvoucherTerminalSchema + "\n" + kvoucherReviewSchema
+	return schema + "\n" + refundExecutionSchema + "\n" + refundFactBindingSchema + "\n" + supportedAssetSchema + "\n" + refundClosureSchema + "\n" + receiptValuationSchema + "\n" + receiptRecoverySchema + "\n" + nativeSettlementSchema + "\n" + paymentQuoteSchema + "\n" + sharedMethodsSchema + "\n" + methodCatalogSchema + "\n" + methodCapabilitiesSchema + "\n" + simpleWithdrawalsSchema + "\n" + fxRefreshIntervalSchema + "\n" + orderPaymentIndexesSchema + "\n" + refundCallbackRecoverySchema + "\n" + kvoucherCheckoutClaimSchema + "\n" + kvoucherTerminalSchema + "\n" + kvoucherReviewSchema + "\n" + receiptVerificationSchema
 }
 
 type Authorizer interface {
@@ -98,6 +102,9 @@ type ReceiptSink interface {
 type CheckoutAcceptance interface {
 	RequireOpenCheckout(context.Context, *gorm.DB, Order) error
 }
+type PaymentClosureSink interface {
+	CloseUnpaidOrderAfterPayment(context.Context, *gorm.DB, Order) error
+}
 type ReceiptFeeSink interface {
 	ConfirmVerifiedReceiptFee(context.Context, *gorm.DB, string, Fact) error
 }
@@ -106,6 +113,9 @@ type ReceiptCorrectionSink interface {
 }
 type ReceiptObservationSink interface {
 	ConfirmVerifiedReceiptObservation(context.Context, *gorm.DB, string, time.Time, Fact) error
+}
+type ReceiptReadinessSink interface {
+	ConfirmVerifiedReceiptReadiness(context.Context, *gorm.DB, string, Fact) error
 }
 type RefundApproval interface {
 	RequireApprovedRefund(context.Context, *gorm.DB, string, Refund) error
@@ -288,6 +298,7 @@ type intentRow struct {
 	CheckoutClaimedAt, CheckoutIssueUntil                                                                *time.Time
 	CheckoutGeneration                                                                                   int64
 	KVoucherTerminalStatus                                                                               string `gorm:"column:kvoucher_terminal_status"`
+	KVoucherPaymentObserved                                                                              bool   `gorm:"column:kvoucher_payment_observed"`
 }
 
 // Create durably claims the logical operation before contacting the provider.
@@ -516,6 +527,11 @@ func (s *Service) ReceiveWebhook(ctx context.Context, merchant string, w Webhook
 	hash := fingerprint(json.RawMessage(w.Body))
 	raw, _ := json.Marshal(hint)
 	e = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if hint.Kind == "receipt" || hint.PaymentObserved {
+			if err := LockOrderPayment(tx, hint.OrderID); err != nil {
+				return err
+			}
+		}
 		receivedAt := w.ReceivedAt
 		if m.Driver == "kvoucher" && hint.PaymentObserved {
 			var err error
@@ -594,8 +610,12 @@ func (s *Service) recordLookupOutcome(ctx context.Context, m Merchant, o Order, 
 	}
 	var terminal kvoucherTerminalStatus
 	if m.Driver == "kvoucher" && errors.As(lookupErr, &terminal) {
-		if err := s.recordKVoucherTerminal(ctx, m, o, terminal); err != nil {
+		closed, err := s.recordKVoucherTerminal(ctx, m, o, terminal)
+		if err != nil {
 			return err
+		}
+		if closed {
+			return ErrPaymentClosed
 		}
 	}
 	return lookupErr
@@ -606,27 +626,47 @@ func (s *Service) recordClosedPayment(ctx context.Context, m Merchant, o Order) 
 		if err := s.lockReceiptAcceptance(ctx, tx, m.OperatorID, o.ID); err != nil {
 			return err
 		}
-		var receipts int64
-		if err := tx.Table("payments_verified_facts").Where("merchant_id=? AND order_id=? AND kind='receipt'", m.ID, o.ID).Count(&receipts).Error; err != nil {
+		claimed, err := hasReceiptClaim(ctx, tx, m.ID, o.ID)
+		if err != nil {
 			return err
 		}
-		if receipts > 0 {
+		if claimed {
 			return ErrConflict
 		}
-		// A delayed create response or a stale callback cannot overwrite a
-		// verified receipt or bind this result to a different provider order.
-		result := tx.Table("payments_intents").
-			Where("merchant_id=? AND operator_id=? AND order_id=? AND state IN ('executing','outcome_unknown','created','closed')", m.ID, m.OperatorID, o.ID).
-			Where("(COALESCE(provider_id,'')='' OR provider_id=?)", o.ProviderID).
-			Updates(map[string]any{"state": "closed", "provider_id": o.ProviderID, "updated_at": gorm.Expr("clock_timestamp()")})
-		if result.Error != nil {
-			return result.Error
-		}
-		if result.RowsAffected != 1 {
-			return ErrConflict
-		}
-		return nil
+		_, err = s.closeUnpaidPaymentTx(ctx, tx, m, o)
+		return err
 	})
+}
+
+func hasReceiptClaim(ctx context.Context, tx *gorm.DB, merchant, order string) (bool, error) {
+	var found bool
+	err := tx.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM payments_verified_facts
+ WHERE merchant_id=? AND order_id=? AND kind='receipt') OR EXISTS (SELECT 1 FROM payments_webhook_inbox
+		WHERE merchant_id=? AND hint->>'order_id'=? AND (hint->>'kind'='receipt' OR hint->>'payment_observed'='true'))`, merchant, order, merchant, order).Scan(&found).Error
+	return found, err
+}
+
+// The provider checks and domain closure are serialized with receipt ingress for the original order.
+func (s *Service) closeUnpaidPaymentTx(ctx context.Context, tx *gorm.DB, m Merchant, o Order) (bool, error) {
+	q := tx.Table("payments_intents").Where("merchant_id=? AND operator_id=? AND order_id=?", m.ID, m.OperatorID, o.ID).
+		Where("state IN ('executing','outcome_unknown','created','closed') AND (COALESCE(provider_id,'')='' OR provider_id=?)", o.ProviderID)
+	if m.Driver == "kvoucher" {
+		q = q.Where("NOT kvoucher_payment_observed AND kvoucher_terminal_status IN ('expired','rejected')")
+	}
+	result := q.Updates(map[string]any{"state": "closed", "provider_id": o.ProviderID, "updated_at": gorm.Expr("clock_timestamp()")})
+	if result.Error != nil {
+		return false, result.Error
+	}
+	if result.RowsAffected == 0 {
+		if m.Driver != "kvoucher" {
+			return false, ErrConflict
+		}
+		return false, nil
+	}
+	if sink, ok := s.Sink.(PaymentClosureSink); ok {
+		return true, sink.CloseUnpaidOrderAfterPayment(ctx, tx, o)
+	}
+	return true, nil
 }
 func (s *Service) ProcessInbox(ctx context.Context, merchant, eventID string) (Fact, error) {
 	m, e := s.merchantByID(ctx, merchant)
@@ -793,6 +833,8 @@ func (s *Service) RecordFact(ctx context.Context, m Merchant, o Order, incoming 
 			}
 			f = stored
 			f.proof = true
+			f.FirstVerifiedAt = row.FirstVerifiedAt
+			f.AllocationReadyAt = row.AllocationReadyAt
 			observedAt := recordFactObservation(o, incoming, f.ObservedAt)
 			if observedAt.Before(f.ObservedAt) && f.OccurredAt == nil {
 				previous := f.ObservedAt
@@ -863,18 +905,27 @@ func (s *Service) RecordFact(ctx context.Context, m Merchant, o Order, incoming 
 					}
 				}
 			}
-			if row.ReceiptID != "" {
-				return nil
-			}
 			if string(row.Valuation) != "null" && len(row.Valuation) > 0 {
 				var original MoneyValue
 				if json.Unmarshal(row.Valuation, &original) != nil {
 					return ErrInvalid
 				}
+				if row.ReceiptID != "" {
+					if err := recordReceiptReadiness(ctx, tx, o, &f, original); err != nil {
+						return err
+					}
+					if sink, ok := s.Sink.(ReceiptReadinessSink); ok && row.AllocationReadyAt == nil && f.AllocationReadyAt != nil {
+						return sink.ConfirmVerifiedReceiptReadiness(ctx, tx, row.ReceiptID, f)
+					}
+					return nil
+				}
 				if incoming.ExecutionValue != nil && (incoming.ExecutionValue.Currency != original.Currency || incoming.ExecutionValue.Amount.Cmp(original.Amount) != 0) {
 					return ErrConflict
 				}
 				pendingErr = s.attachReceiptDurably(ctx, tx, m, o, f, original)
+				return nil
+			}
+			if row.ReceiptID != "" {
 				return nil
 			}
 		} else {
@@ -883,8 +934,10 @@ func (s *Service) RecordFact(ctx context.Context, m Merchant, o Order, incoming 
 				return e
 			}
 			f.ObservedAt = recordFactObservation(o, incoming, now)
+			f.FirstVerifiedAt = now
+			f.initialVerification = true
 			raw, _ := json.Marshal(f)
-			if e := tx.Table("payments_verified_facts").Create(map[string]any{"id": f.ID, "merchant_id": m.ID, "operator_id": m.OperatorID, "order_id": o.ID, "kind": f.Kind, "fingerprint": hash, "fact": string(raw), "valuation": "null", "state": "awaiting_settlement", "observed_at": f.ObservedAt}).Error; e != nil {
+			if e := tx.Table("payments_verified_facts").Create(map[string]any{"id": f.ID, "merchant_id": m.ID, "operator_id": m.OperatorID, "order_id": o.ID, "kind": f.Kind, "fingerprint": hash, "fact": string(raw), "valuation": "null", "state": "awaiting_settlement", "observed_at": f.ObservedAt, "first_verified_at": now}).Error; e != nil {
 				return e
 			}
 			if f.Kind == "receipt" && m.Driver == "kvoucher" {

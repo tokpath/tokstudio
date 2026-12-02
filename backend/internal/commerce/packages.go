@@ -149,12 +149,14 @@ func RequiresRenewalConfirmation(old, next PackageQuote) bool {
 	return old.PackageID != next.PackageID || old.OperatorID != next.OperatorID || next.PriceMoney.Cmp(old.PriceMoney) > 0 || next.PaidATG.Add(next.GiftATG).Cmp(old.PaidATG.Add(old.GiftATG)) < 0 || next.PaidATG.Cmp(old.PaidATG) < 0 || rank[next.Period] < rank[old.Period] || old.Timezone != next.Timezone || packageTermsChanged(old, next)
 }
 
-// UnpaidPaymentWindow is how long a customer order may stay unpaid before the
-// maintenance worker closes it and releases the reserved sales capacity.
+// UnpaidPaymentWindow is the payment window of the original order.
 const UnpaidPaymentWindow = 20 * time.Minute
 
+// OrderReservationWindow is the maximum time to hold capacity before payment is verified.
+const OrderReservationWindow = time.Hour
+
 func validity(d time.Duration) time.Duration {
-	if d == 0 {
+	if d == 0 || d > UnpaidPaymentWindow {
 		return UnpaidPaymentWindow
 	}
 	return d

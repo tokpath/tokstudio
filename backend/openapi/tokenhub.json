@@ -6410,7 +6410,7 @@
             }
           }
         },
-        "description": "Send the current gkash_generation from the selected checkout. Each eligible action issues its form once. Reopening after the first form requires the original KVoucher order to report pending_payment and return a fresh Cart ID. A replay, stale generation or concurrent open returns payment_already_opened with no form. The current generation is included in either success response."
+        "description": "Send the current gkash_generation from the selected checkout within the original order payment period. Each eligible action issues its form once. Reopening after the first form requires the original KVoucher order to report pending_payment and return a fresh Cart ID. A replay, stale generation or concurrent open returns payment_already_opened with no form. The current generation is included in either success response."
       }
     },
     "/v1/operators/{operatorId}/procurement/{id}/open_payment": {
@@ -6501,7 +6501,7 @@
             }
           },
           "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "description": "Business state, configuration, version, or unknown outcome requires review. Expired orders return order_expired. A new payment requires a new order.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6551,7 +6551,7 @@
             }
           }
         },
-        "description": "Send the current gkash_generation from the selected checkout. Each eligible action issues its form once. Reopening after the first form requires the original KVoucher order to report pending_payment and return a fresh Cart ID. A replay, stale generation or concurrent open returns payment_already_opened with no form. The current generation is included in either success response."
+        "description": "Send the current gkash_generation from the selected checkout within the original order payment period. Each eligible action issues its form once. Reopening after the first form requires the original KVoucher order to report pending_payment and return a fresh Cart ID. A replay, stale generation or concurrent open returns payment_already_opened with no form. The current generation is included in either success response."
       }
     },
     "/v1/me/requests/{id}": {
@@ -30393,7 +30393,7 @@
             }
           },
           "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "description": "Business state, configuration, version, or unknown outcome requires review. payment_window_expired means payment or reservation expired. payment_timing_unverified means timely payment has yet to be verified. In either case the original receipt remains recorded for review.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31097,7 +31097,7 @@
             }
           },
           "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "description": "Business state, configuration, version, or unknown outcome requires review. Expired orders return order_expired.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31147,7 +31147,7 @@
             }
           }
         },
-        "description": "每单使用一个付款方式和一笔足额付款。付款结果未知时查询原交易，不能另付一笔。足额核实后自动交付。 Requires cooperation.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session.",
+        "description": "每单使用一个付款方式和一笔足额付款。付款结果未知时查询原交易，不能另付一笔。足额核实后自动交付。 Requires cooperation.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session. Payment ends 20 minutes after original order creation. The order can remain reserved for up to one hour from creation while the original payment is checked. The response order includes expires_at and hold_expires_at.",
         "x-required-permission": "cooperation.manage"
       }
     },
@@ -40075,6 +40075,19 @@
           "order": {
             "type": "object",
             "properties": {
+              "hold_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reservation_closed": {
+                "type": "boolean"
+              },
               "has_verified_receipt": {
                 "type": "boolean"
               },
@@ -41122,13 +41135,28 @@
       "Order": {
         "type": "object",
         "properties": {
+          "hold_expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest time to keep an order with no verified deliverable payment reserved, one hour after original order creation."
+          },
+          "reservation_closed": {
+            "type": "boolean",
+            "description": "The order was closed and its outstanding reservations were released after the cutoff or an earlier confirmed failure."
+          },
           "has_verified_receipt": {
             "type": "boolean",
             "description": "A verified receipt or receipt fact exists for this order, including amounts awaiting settlement or matching."
           },
           "can_reconcile_payment": {
             "type": "boolean",
-            "description": "The original online payment can still be checked with the provider after the payment deadline."
+            "description": "The customer can check the original online payment during the order reservation window."
           },
           "receipt_voucher_available": {
             "type": "boolean"
@@ -41261,7 +41289,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Unpaid orders with an elapsed payment deadline have status expired. Actual receipts continue to be verified against their original order."
+            "description": "Expired means payment is no longer available. Read reservation_closed to distinguish release of the reservation from the end of checkout."
           },
           "kind": {
             "type": "string"
@@ -41298,7 +41326,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Normal payment ends 20 minutes after original order creation. A specific payment quote may end earlier."
           },
           "plan_name": {
             "type": "string"

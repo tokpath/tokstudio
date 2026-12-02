@@ -4,14 +4,72 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"time"
 
+	"github.com/tokpath/tokstudio/backend/internal/commerce"
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
 type PendingReceiptObligation = ReceiptValuationView
+
+// RecoverTimelyOrderReceipt replays a verified, valued original payment whose
+// receipt write failed. Deadline checks use the stored first verification.
+func (s *Service) RecoverTimelyOrderReceipt(ctx context.Context, tx *gorm.DB, operator, orderID string, payBy, holdBy time.Time, due ledger.Decimal) error {
+	if tx == nil {
+		return ErrInvalid
+	}
+	if err := LockOrderPayment(tx, orderID); err != nil {
+		return err
+	}
+	var rows []receiptFactRow
+	if err := tx.WithContext(ctx).Table("payments_verified_facts").
+		Where("operator_id=? AND order_id=? AND kind='receipt' AND COALESCE(receipt_id,'')='' AND valuation_version>0 AND allocation_ready_at<?", operator, orderID, holdBy).
+		Order("first_verified_at,id").Find(&rows).Error; err != nil || len(rows) == 0 {
+		return err
+	}
+	if err := s.lockReceiptAcceptance(ctx, tx, operator, orderID); err != nil {
+		return err
+	}
+	service := s.WithDB(tx)
+	for _, row := range rows {
+		var f Fact
+		var value MoneyValue
+		if json.Unmarshal(row.Fact, &f) != nil || json.Unmarshal(row.Valuation, &value) != nil {
+			return ErrInvalid
+		}
+		timing := f.ObservedAt
+		if f.OccurredAt != nil {
+			timing = *f.OccurredAt
+		}
+		if timing.IsZero() || timing.After(payBy) || value.Amount.Cmp(due) < 0 {
+			continue
+		}
+		m, err := service.Merchant(ctx, operator, row.MerchantID)
+		if err != nil {
+			return err
+		}
+		o, err := service.loadOrder(ctx, m, orderID)
+		if err != nil {
+			return err
+		}
+		if o.FeeQuote != nil {
+			if value.Amount.Cmp(o.FeeQuote.TotalMoney) != 0 || value.Amount.Sub(o.FeeQuote.FeeMoney).Cmp(due) != 0 {
+				continue
+			}
+		} else if value.Amount.Cmp(due) != 0 {
+			continue
+		}
+		f.proof = true
+		f.FirstVerifiedAt = row.FirstVerifiedAt
+		f.AllocationReadyAt = row.AllocationReadyAt
+		if err = service.attachReceipt(ctx, tx, m, o, f, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func (s *Service) RecordedReceiptLinks(ctx context.Context, tx *gorm.DB, operator string, orderIDs []string) ([]ReceiptLink, error) {
 	out := []ReceiptLink{}

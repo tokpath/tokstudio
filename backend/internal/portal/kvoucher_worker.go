@@ -13,16 +13,26 @@ import (
 const kvoucherFallbackInterval = time.Minute
 
 type kvoucherCheckout struct {
-	OperatorID, MerchantID, OrderID, ProviderID string
-	NextCheckAt                                 time.Time
+	OperatorID, MerchantID, OrderID, ProviderID             string
+	NextCheckAt, ClaimedAt, PaymentExpiresAt, HoldExpiresAt time.Time
 }
 
 const kvoucherIntentCandidates = `FROM payments_intents i
  JOIN payments_merchants m ON m.id=i.merchant_id AND m.driver='kvoucher'
- WHERE i.state IN ('created','outcome_unknown','executing') AND COALESCE(i.provider_id,'')<>''
+ CROSS JOIN LATERAL (SELECT CASE WHEN pg_input_is_valid(i.order_id,'uuid') THEN i.order_id::uuid END AS id) original
+ LEFT JOIN commerce_orders o ON o.id=original.id AND i.operator_id IN (o.operator_id::text,o.original_operator_id::text)
+ LEFT JOIN portal_order_checkout c ON c.order_id=o.id
+ LEFT JOIN cooperation_purchase_orders p ON p.id=original.id AND p.supplier_id::text=i.operator_id
+ LEFT JOIN portal_procurement_checkouts pc ON pc.order_id=p.id
+ WHERE i.created_at>statement_timestamp()-interval '1 hour'
+ AND i.state IN ('created','outcome_unknown','executing') AND COALESCE(i.provider_id,'')<>''
  AND i.kvoucher_terminal_checked_at IS NULL
- AND (EXISTS(SELECT 1 FROM commerce_orders o LEFT JOIN portal_order_checkout c ON c.order_id=o.id WHERE o.id::text=i.order_id AND ((o.status='pending' AND o.external_allocated_money=0) OR c.merchant_id::text<>i.merchant_id))
- OR EXISTS(SELECT 1 FROM cooperation_purchase_orders p LEFT JOIN portal_procurement_checkouts c ON c.order_id=p.id WHERE p.id::text=i.order_id AND ((p.status='awaiting_payment' AND p.allocated_money=0) OR c.merchant_id::text<>i.merchant_id)))`
+ AND COALESCE(o.created_at,p.created_at)>statement_timestamp()-interval '1 hour'
+ AND ((o.status<>'closed' AND ((o.status='pending' AND o.external_allocated_money=0) OR c.merchant_id::text<>i.merchant_id))
+   OR (p.status<>'closed' AND ((p.status='awaiting_payment' AND p.allocated_money=0) OR pc.merchant_id::text<>i.merchant_id)))`
+
+const kvoucherEffectiveNextCheck = `GREATEST(COALESCE(i.kvoucher_next_check_at,i.updated_at),i.updated_at+
+ CASE WHEN i.state='executing' THEN interval '30 seconds' ELSE interval '15 seconds' END)`
 
 func (a *Application) openKVoucherChecks(ctx context.Context, limit int) ([]kvoucherCheckout, error) {
 	// A maximum batch needs 50 seconds of lookup and rescheduling time.
@@ -33,44 +43,44 @@ func (a *Application) openKVoucherChecks(ctx context.Context, limit int) ([]kvou
 	// The one-minute reservation recovers interrupted work. The initial delay
 	// also lets the payment page render before the sandbox can return a code.
 	err := a.DB.WithContext(ctx).Raw(`WITH due AS (
- SELECT i.merchant_id,i.order_id `+kvoucherIntentCandidates+`
- AND COALESCE(i.kvoucher_next_check_at,i.updated_at)<=statement_timestamp()
- AND i.updated_at<=statement_timestamp()-CASE WHEN i.state='executing' THEN interval '30 seconds' ELSE interval '15 seconds' END
- ORDER BY COALESCE(i.kvoucher_next_check_at,i.updated_at),i.merchant_id,i.order_id LIMIT ? FOR UPDATE OF i SKIP LOCKED
-) UPDATE payments_intents i SET kvoucher_next_check_at=clock_timestamp()+interval '1 minute' FROM due
+ SELECT i.merchant_id,i.order_id,COALESCE(o.created_at,p.created_at)+interval '1 hour' AS hold_expires_at,
+ LEAST(COALESCE(o.expires_at,p.expires_at),COALESCE(o.created_at,p.created_at)+interval '20 minutes') AS payment_expires_at `+kvoucherIntentCandidates+`
+ AND `+kvoucherEffectiveNextCheck+`<=statement_timestamp()
+ ORDER BY `+kvoucherEffectiveNextCheck+`,i.merchant_id,i.order_id LIMIT ? FOR UPDATE OF i SKIP LOCKED
+) UPDATE payments_intents i SET kvoucher_next_check_at=LEAST(clock_timestamp()+interval '1 minute',due.hold_expires_at) FROM due
  WHERE i.merchant_id=due.merchant_id AND i.order_id=due.order_id
- RETURNING i.operator_id,i.merchant_id,i.order_id,i.provider_id,i.kvoucher_next_check_at AS next_check_at`, limit).Scan(&rows).Error
+ RETURNING i.operator_id,i.merchant_id,i.order_id,i.provider_id,i.kvoucher_next_check_at AS next_check_at,
+ statement_timestamp() AS claimed_at,due.payment_expires_at,due.hold_expires_at`, limit).Scan(&rows).Error
 	return rows, err
 }
 
 func (a *Application) rescheduleKVoucherCheck(ctx context.Context, row kvoucherCheckout, deadline time.Time, waiting bool) error {
-	// If the snapshot could not be read, the reservation remains the retry time.
-	if deadline.IsZero() {
+	// Only an ordinary pending result during the payment window shortens the
+	// reserved retry delay. Network errors and expired checkouts keep it.
+	if deadline.IsZero() || !waiting {
 		return nil
 	}
-	return a.DB.WithContext(ctx).Exec(`WITH timing AS (
- SELECT statement_timestamp()-?::timestamptz AS overdue, ?::boolean AS waiting
-) UPDATE payments_intents i SET kvoucher_next_check_at=CASE
- WHEN overdue<interval '0 seconds' THEN statement_timestamp()+interval '15 seconds'
- WHEN overdue<interval '1 hour' THEN statement_timestamp()+interval '1 minute'
- WHEN overdue<interval '6 hours' THEN statement_timestamp()+interval '5 minutes'
- WHEN overdue<interval '24 hours' THEN statement_timestamp()+interval '30 minutes'
- WHEN overdue<interval '168 hours' THEN statement_timestamp()+interval '2 hours'
- ELSE statement_timestamp()+interval '12 hours' END
- FROM timing WHERE i.merchant_id=? AND i.order_id=? AND i.provider_id=? AND i.kvoucher_next_check_at=?
- AND (waiting OR overdue>=interval '0 seconds')
+	return a.DB.WithContext(ctx).Exec(`UPDATE payments_intents i
+ SET kvoucher_next_check_at=statement_timestamp()+interval '15 seconds'
+ WHERE i.merchant_id=? AND i.order_id=? AND i.provider_id=? AND i.kvoucher_next_check_at=?
+ AND statement_timestamp()<LEAST(?::timestamptz,?::timestamptz)
  AND i.state IN ('created','outcome_unknown','executing') AND i.kvoucher_terminal_checked_at IS NULL`,
-		deadline, waiting, row.MerchantID, row.OrderID, row.ProviderID, row.NextCheckAt).Error
+		row.MerchantID, row.OrderID, row.ProviderID, row.NextCheckAt, deadline, row.PaymentExpiresAt).Error
 }
 
 func (a *Application) reconcileOpenKVoucher(ctx context.Context, limit int) (int, error) {
+	started := time.Now()
 	rows, err := a.openKVoucherChecks(ctx, limit)
 	if err != nil {
 		return 0, err
 	}
 	var reconcileErr error
 	for _, row := range rows {
-		work, cancel := context.WithTimeout(ctx, 4*time.Second)
+		remaining := row.HoldExpiresAt.Sub(row.ClaimedAt) - time.Since(started)
+		if remaining <= 0 {
+			continue
+		}
+		work, cancel := context.WithTimeout(ctx, min(remaining, 4*time.Second))
 		deadline, err := a.Payments.ReconcileKVoucher(work, row.OperatorID, row.MerchantID, row.OrderID)
 		cancel()
 		if err == nil || errors.Is(err, payments.ErrPaymentClosed) {
@@ -91,9 +101,8 @@ func (a *Application) reconcileOpenKVoucher(ctx context.Context, limit int) (int
 func (a *Application) nextKVoucherCheck(ctx context.Context) (time.Duration, error) {
 	var next *time.Time
 	var now time.Time
-	err := a.DB.WithContext(ctx).Raw(`SELECT MIN(GREATEST(i.kvoucher_next_check_at,i.updated_at+
- CASE WHEN i.state='executing' THEN interval '30 seconds' ELSE interval '15 seconds' END)),
- statement_timestamp() `+kvoucherIntentCandidates).Row().Scan(&next, &now)
+	err := a.DB.WithContext(ctx).Raw(`SELECT MIN(`+kvoucherEffectiveNextCheck+`),statement_timestamp() `+kvoucherIntentCandidates).
+		Row().Scan(&next, &now)
 	if err != nil || next == nil {
 		return kvoucherFallbackInterval, err
 	}

@@ -10,6 +10,7 @@ export function resourceColumnVisible(key: string, resource?: string): boolean {
 
 /** Labels are display-only; never replace IDs in saved records or commands. */
 export function readableResourceValue(row: Entity, field: string, locale: Locale = "zh"): JSONValue | undefined {
+  if (field === "verified_order_id") return row.values[field];
   const label = row.presentation?.labels[field];
   if (label) return label;
   const value = row.values[field];

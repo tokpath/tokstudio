@@ -114,9 +114,12 @@ type kvoucherOrder struct {
 
 // Voucher order status can close the channel lookup while leaving the payment
 // and refund facts to be verified separately.
-type kvoucherTerminalStatus string
+type kvoucherTerminalStatus struct {
+	status          string
+	paymentObserved bool
+}
 
-func (status kvoucherTerminalStatus) Error() string { return "KVoucher order " + string(status) }
+func (status kvoucherTerminalStatus) Error() string { return "KVoucher order " + status.status }
 func (status kvoucherTerminalStatus) Unwrap() error { return ErrProvider }
 func (status kvoucherTerminalStatus) Is(target error) bool {
 	return target == ErrOutcomeUnknown
@@ -167,7 +170,17 @@ func (order kvoucherOrder) validateReference(o Order) error {
 func (order kvoucherOrder) terminalOutcome() error {
 	switch order.Status {
 	case "expired", "rejected", "refunded":
-		return kvoucherTerminalStatus(order.Status)
+		terminal := kvoucherTerminalStatus{status: order.Status, paymentObserved: order.Status == "refunded"}
+		var timeline []struct{ Status string }
+		if json.Unmarshal(order.Timeline, &timeline) == nil {
+			for _, entry := range timeline {
+				switch entry.Status {
+				case "payment_verified", "pins_loaded", "completed", "refunded":
+					terminal.paymentObserved = true
+				}
+			}
+		}
+		return terminal
 	}
 	return nil
 }
@@ -368,8 +381,9 @@ func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, e
 	case "order.payment_verified", "order.pins_loaded", "order.completed":
 		hint.Kind, hint.Final = "receipt", true
 		hint.PaymentObserved = true
-	case "order.rejected", "order.refunded":
+	case "order.expired", "order.rejected", "order.refunded":
 		hint.Kind = "kvoucher_terminal"
+		hint.PaymentObserved = event.Event == "order.refunded"
 	default:
 		// An order creation event only means the order exists. The sandbox may
 		// already return a code before the payer sees the amount.

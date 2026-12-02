@@ -12,14 +12,10 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-// openPurchaseDeadline means the purchase order itself has no payment deadline.
-// Receipt checks still need a concrete time, and any real payment falls before it.
-// The inventory reservation stays until the order is paid and delivered, or cancelled.
-var openPurchaseDeadline = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 
 type PurchaseQuote struct {
 	Name                 string             `json:"name"`
@@ -63,11 +59,24 @@ type PurchaseOrder struct {
 	TermsReference       string                  `json:"terms_reference"`
 	Status               string                  `json:"status"`
 	ExpiresAt            time.Time               `json:"expires_at"`
+	HoldExpiresAt        time.Time               `json:"hold_expires_at" gorm:"->"`
+	ClosedAt             *time.Time              `json:"closed_at,omitempty"`
+	ClosureReason        string                  `json:"closure_reason,omitempty"`
+	ClosureEvidence      string                  `json:"closure_evidence,omitempty"`
 	CreatedAt            time.Time               `json:"created_at"`
 	CompletedAt          *time.Time              `json:"completed_at"`
 }
 
 func (PurchaseOrder) TableName() string { return "cooperation_purchase_orders" }
+
+// PaymentDeadline caps payment on the original order, including during an upgrade.
+func (o PurchaseOrder) PaymentDeadline() time.Time {
+	deadline := o.CreatedAt.Add(commerce.UnpaidPaymentWindow)
+	if o.ExpiresAt.Before(deadline) {
+		return o.ExpiresAt
+	}
+	return deadline
+}
 
 type PurchaseAllocation struct {
 	ID, OrderID, ReceiptReservationID, ReceiptID, BusinessKey, Fingerprint string
@@ -222,7 +231,7 @@ func (s *Service) createPurchaseOrder(ctx context.Context, tx *gorm.DB, actor, b
 				return ErrCoverage
 			}
 		}
-		out = PurchaseOrder{MonetarySnapshot: base.Snapshot(), Name: q.Name, TermsSummary: q.TermsSummary, ContractAttachmentID: q.ContractAttachmentID, QuoteVersion: q.Version, ID: uuid.NewString(), SupplierID: q.SupplierID, BuyerID: buyer, QuoteID: q.ID, BusinessKey: key, Fingerprint: fp, DueMoney: amount, PaidATG: pricing.PaidATG, GiftATG: pricing.GiftATG, PricingSnapshot: pricingSnapshot, ExitTerms: q.ExitTerms, TermsReference: q.TermsReference, Status: "awaiting_payment", ExpiresAt: openPurchaseDeadline, CreatedAt: now}
+		out = PurchaseOrder{MonetarySnapshot: base.Snapshot(), Name: q.Name, TermsSummary: q.TermsSummary, ContractAttachmentID: q.ContractAttachmentID, QuoteVersion: q.Version, ID: uuid.NewString(), SupplierID: q.SupplierID, BuyerID: buyer, QuoteID: q.ID, BusinessKey: key, Fingerprint: fp, DueMoney: amount, PaidATG: pricing.PaidATG, GiftATG: pricing.GiftATG, PricingSnapshot: pricingSnapshot, ExitTerms: q.ExitTerms, TermsReference: q.TermsReference, Status: "awaiting_payment", ExpiresAt: now.Add(commerce.UnpaidPaymentWindow), HoldExpiresAt: now.Add(commerce.OrderReservationWindow), CreatedAt: now}
 		if e = t.Create(&out).Error; e != nil {
 			return e
 		}
@@ -249,6 +258,9 @@ func (s *Service) fundPurchase(ctx context.Context, tx *gorm.DB, collector *comm
 		return out, ledger.ErrAmount
 	}
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
+		if e := payments.LockOrderPayment(t, orderID); e != nil {
+			return e
+		}
 		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=?", orderID).Error; e != nil {
 			return e
 		}
@@ -278,10 +290,32 @@ func (s *Service) fundPurchase(ctx context.Context, tx *gorm.DB, collector *comm
 		if found.RowsAffected > 0 && existing.AmountMoney.Cmp(amount) == 0 && out.AllocatedMoney.Cmp(out.DueMoney) == 0 {
 			return nil
 		}
-		if out.Status != "awaiting_payment" || !out.AllocatedMoney.IsZero() || amount.Cmp(out.DueMoney) != 0 {
-			return ErrConflict
+		if out.Status == "closed" {
+			return commerce.ErrReservationExpired
 		}
-		reservation, e := collector.ReserveReceiptFunds(ctx, t, commerce.ReceiptFundsInput{OperatorID: out.SupplierID, ReceiptID: receiptID, DestinationID: out.ID, BusinessKey: "wholesale:" + out.ID + ":" + key, ActorID: actor, AmountMoney: amount, Deadline: out.ExpiresAt})
+		if out.Status != "awaiting_payment" || !out.AllocatedMoney.IsZero() || amount.Cmp(out.DueMoney) != 0 {
+			return commerce.ErrWholePayment
+		}
+		receipt, e := collector.GetReceipt(ctx, t, out.SupplierID, receiptID)
+		if e != nil {
+			return e
+		}
+		if receipt.VerifiedOrderID != nil && *receipt.VerifiedOrderID != out.ID {
+			return commerce.ErrReceiptRestricted
+		}
+		var readyAt time.Time
+		if receipt.VerifiedOrderID != nil && receipt.AllocationReadyAt != nil {
+			readyAt = *receipt.AllocationReadyAt
+		} else {
+			readyAt, e = businessTime(ctx, t)
+			if e != nil {
+				return e
+			}
+		}
+		if readyAt.IsZero() || !readyAt.Before(out.HoldExpiresAt) {
+			return commerce.ErrReservationExpired
+		}
+		reservation, e := collector.ReserveReceiptFunds(ctx, t, commerce.ReceiptFundsInput{OperatorID: out.SupplierID, ReceiptID: receiptID, DestinationID: out.ID, BusinessKey: "wholesale:" + out.ID + ":" + key, ActorID: actor, AmountMoney: amount, Deadline: out.PaymentDeadline()})
 		if e != nil {
 			return e
 		}
@@ -343,7 +377,7 @@ func (s *Service) FulfillPurchase(ctx context.Context, tx *gorm.DB, orderID, act
 	return lot, e
 }
 func (s *Service) ClosePurchase(ctx context.Context, tx *gorm.DB, actor, id string, proof commerce.PaymentClosureProof) error {
-	return s.closePurchase(ctx, tx, id, proof, func(t *gorm.DB, order PurchaseOrder) error {
+	return s.closePurchase(ctx, tx, id, "cancelled_unpaid", proof, func(t *gorm.DB, order PurchaseOrder) error {
 		if e := s.Organization.RequirePermission(ctx, t, actor, order.BuyerID, "cooperation.manage"); e != nil {
 			if supplierErr := s.Organization.RequirePermission(ctx, t, actor, order.SupplierID, "cooperation.manage"); supplierErr != nil {
 				return e
@@ -356,7 +390,11 @@ func (s *Service) ClosePurchase(ctx context.Context, tx *gorm.DB, actor, id stri
 // ClosePurchaseAfterPaymentReview lets the original collector act on verified
 // payment evidence without granting it general procurement authority.
 func (s *Service) ClosePurchaseAfterPaymentReview(ctx context.Context, tx *gorm.DB, actor, supplier, id string, proof commerce.PaymentClosureProof) error {
-	return s.closePurchase(ctx, tx, id, proof, func(t *gorm.DB, order PurchaseOrder) error {
+	reason := "payment_review"
+	if proof.PaymentTerminal {
+		reason = "provider_closed"
+	}
+	return s.closePurchase(ctx, tx, id, reason, proof, func(t *gorm.DB, order PurchaseOrder) error {
 		if order.SupplierID != supplier {
 			return organization.ErrForbidden
 		}
@@ -364,11 +402,34 @@ func (s *Service) ClosePurchaseAfterPaymentReview(ctx context.Context, tx *gorm.
 	})
 }
 
-func (s *Service) closePurchase(ctx context.Context, tx *gorm.DB, id string, proof commerce.PaymentClosureProof, authorize func(*gorm.DB, PurchaseOrder) error) error {
-	if (!proof.VerifiedUnpaid && !proof.VerifiedFullyRefunded) || proof.EvidenceReference == "" {
+// ClosePurchaseForPaymentWindow is called under the same order-payment lock
+// used to check for recorded receipts and any competing attempts.
+func (s *Service) ClosePurchaseForPaymentWindow(ctx context.Context, tx *gorm.DB, supplier, id string, proof commerce.PaymentClosureProof) error {
+	expired := proof.ReservationExpired && !proof.VerifiedUnpaid && !proof.PaymentTerminal
+	ended := proof.VerifiedUnpaid && proof.PaymentTerminal && !proof.ReservationExpired
+	if tx == nil || (!expired && !ended) || proof.VerifiedFullyRefunded {
+		return commerce.ErrPaymentUnknown
+	}
+	reason := "provider_closed"
+	if proof.ReservationExpired {
+		reason = "reservation_expired"
+	}
+	return s.closePurchase(ctx, tx, id, reason, proof, func(t *gorm.DB, order PurchaseOrder) error {
+		if order.SupplierID != supplier {
+			return organization.ErrForbidden
+		}
+		return nil
+	})
+}
+
+func (s *Service) closePurchase(ctx context.Context, tx *gorm.DB, id, reason string, proof commerce.PaymentClosureProof, authorize func(*gorm.DB, PurchaseOrder) error) error {
+	if (!proof.VerifiedUnpaid && !proof.VerifiedFullyRefunded && !proof.ReservationExpired) || strings.TrimSpace(proof.EvidenceReference) == "" {
 		return commerce.ErrPaymentUnknown
 	}
 	return s.within(ctx, tx, func(t *gorm.DB) error {
+		if e := payments.LockOrderPayment(t, id); e != nil {
+			return e
+		}
 		var o PurchaseOrder
 		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&o, "id=?", id).Error; e != nil {
 			return e
@@ -382,13 +443,20 @@ func (s *Service) closePurchase(ctx context.Context, tx *gorm.DB, id string, pro
 		if o.Status != "awaiting_payment" || o.AllocatedMoney.Sign() > 0 {
 			return commerce.ErrOrderState
 		}
+		now, e := businessTime(ctx, t)
+		if e != nil {
+			return e
+		}
+		if proof.ReservationExpired && (reason != "reservation_expired" || now.Before(o.HoldExpiresAt)) {
+			return commerce.ErrPaymentUnknown
+		}
 		if e := s.Lock(ctx, t, o.BuyerID); e != nil {
 			return e
 		}
-		if e := t.Model(&PurchaseOrder{}).Where("id=?", id).Update("status", "closed").Error; e != nil {
+		if e := t.Model(&PurchaseOrder{}).Where("id=?", id).Updates(map[string]any{"status": "closed", "closed_at": now, "closure_reason": reason, "closure_evidence": proof.EvidenceReference}).Error; e != nil {
 			return e
 		}
-		return t.Model(&SalesCommitment{}).Where("order_id=?", id).Updates(map[string]any{"status": "released", "updated_at": gorm.Expr("clock_timestamp()")}).Error
+		return t.Model(&SalesCommitment{}).Where("order_id=? AND status='active'", id).Updates(map[string]any{"status": "released", "updated_at": now}).Error
 	})
 }
 
@@ -448,6 +516,9 @@ func (s *Service) PurchaseFromReceipt(ctx context.Context, tx *gorm.DB, collecto
 		receipt, e := collector.GetReceipt(ctx, t, supplier, receiptID)
 		if e != nil {
 			return e
+		}
+		if receipt.VerifiedOrderID != nil {
+			return commerce.ErrReceiptRestricted
 		}
 		// Receipt identity is part of the command, so a changed receipt cannot replay
 		// an earlier purchase even if it has the same amount.
@@ -527,6 +598,12 @@ func (s *Service) CloseUndeliveredPurchase(ctx context.Context, tx *gorm.DB, sup
 			return commerce.ErrOrderState
 		}
 		o.Status = "closed"
+		now, e := businessTime(ctx, t)
+		if e != nil {
+			return e
+		}
+		o.ClosedAt = &now
+		o.ClosureReason = "refunded"
 		return t.Save(&o).Error
 	})
 }

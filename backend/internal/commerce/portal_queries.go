@@ -215,8 +215,13 @@ func (s *Service) OperatorReceipts(ctx context.Context, tx *gorm.DB, operator, c
 	}
 	q := s.dbFor(ctx, tx).Where("operator_id=?", operator).Order("id").Limit(limit)
 	if len(filters) > 0 && strings.TrimSpace(filters[0]) != "" {
-		term := "%" + strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(strings.TrimSpace(filters[0])) + "%"
-		q = q.Where("(id::text ILIKE ? OR provider ILIKE ? OR provider_receipt_id ILIKE ? OR payer_reference ILIKE ? OR recipient_reference ILIKE ? OR verification_evidence ILIKE ?)", term, term, term, term, term, term)
+		search := strings.TrimSpace(filters[0])
+		term := "%" + strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(search) + "%"
+		var order *string
+		if validID(search) {
+			order = &search
+		}
+		q = q.Where("(verified_order_id=? OR id::text ILIKE ? OR provider ILIKE ? OR provider_receipt_id ILIKE ? OR payer_reference ILIKE ? OR recipient_reference ILIKE ? OR verification_evidence ILIKE ?)", order, term, term, term, term, term, term)
 	}
 	if len(filters) > 1 && strings.TrimSpace(filters[1]) != "" {
 		q = q.Where("fee_status=?", strings.TrimSpace(filters[1]))

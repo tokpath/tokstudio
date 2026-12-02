@@ -683,6 +683,10 @@ func TestPostgresProcurementPaymentSwitchRequiresConfirmedUnpaid(t *testing.T) {
 			if err = f.a.DB.First(&saved, "order_id=?", order.ID).Error; err != nil || saved.MerchantID != offline.ID {
 				t.Fatal(saved, err)
 			}
+			var switched payments.Order
+			if err = json.Unmarshal(saved.PaymentOrder, &switched); err != nil || !switched.AcceptedAt.Equal(order.CreatedAt) || !switched.ExpiresAt.Equal(order.ExpiresAt) {
+				t.Fatal("changing the payment method reset the order window", switched, err)
+			}
 			original, err := f.a.Payments.PaymentIntent(ctx, op, merchant, order.ID)
 			if err != nil || original.State != "created" {
 				t.Fatal("old payment was not retained", original, err)

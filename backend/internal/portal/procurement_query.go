@@ -22,6 +22,7 @@ type procurementPage struct {
 	Next             string
 	Unpaid, Delivery ledger.Decimal
 	Holding          int
+	Now              time.Time
 }
 type procurementPageKey struct {
 	At time.Time `json:"at"`
@@ -118,8 +119,11 @@ func (a *Application) queryProcurement(c *gin.Context, actor, operator, side str
 	var sum struct {
 		Unpaid, Delivery ledger.Decimal
 		Holding          int
+		Now              time.Time
 	}
-	err = a.DB.WithContext(ctx).Table("cooperation_purchase_orders").Select("COALESCE(SUM(CASE WHEN status='awaiting_payment' THEN paid_atg+gift_atg ELSE 0 END),0) unpaid,COALESCE(SUM(CASE WHEN status='paid' THEN paid_atg+gift_atg ELSE 0 END),0) delivery,count(*) holding").Where(scope+"=? AND status IN ('awaiting_payment','paid')", operator).Scan(&sum).Error
-	out.Unpaid, out.Delivery, out.Holding = sum.Unpaid, sum.Delivery, sum.Holding
+	err = a.DB.WithContext(ctx).Table("cooperation_purchase_orders").Select(`COALESCE(SUM(CASE WHEN status='awaiting_payment' THEN paid_atg+gift_atg ELSE 0 END),0) unpaid,
+ COALESCE(SUM(CASE WHEN status IN ('paid','exception') THEN paid_atg+gift_atg ELSE 0 END),0) delivery,
+ count(*) holding,statement_timestamp() AS now`).Where(scope+"=? AND (status IN ('awaiting_payment','paid') OR (status='exception' AND allocated_money>0))", operator).Scan(&sum).Error
+	out.Unpaid, out.Delivery, out.Holding, out.Now = sum.Unpaid, sum.Delivery, sum.Holding, sum.Now
 	return
 }

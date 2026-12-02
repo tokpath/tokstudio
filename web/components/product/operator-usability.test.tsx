@@ -64,22 +64,24 @@ it("keeps the full order page and its original uncertain operation mounted for a
 
 it("shows which procurement order holds supplier inventory and who can release it", () => {
   show(<ResourceCollection operatorID="operator-one" resource="procurement" businessView="supplier" embedded page={page([
-    { id: "order-open", status: "awaiting_payment", values: { record_kind: "order", name: "月度采购", reserved_atg: "120", reserved_note: "未付款，持续占用直到付清或取消", payment_hold: "不限时，直到付清或取消" }, allowed_actions: ["cancel"] },
+    { id: "order-open", status: "awaiting_payment", values: { record_kind: "order", name: "月度采购", reserved_atg: "120", reserved_note: "待整笔付款，未核实足额原付款时最多预占 1 小时。", expires_at: "2026-12-02T12:20:00Z", hold_expires_at: "2026-12-02T13:00:00Z" }, allowed_actions: ["cancel"] },
     { id: "order-done", status: "completed", values: { record_kind: "order", name: "已完成采购", reserved_atg: "80", reserved_note: "已释放，不再占用供货库存", payment_hold: "订单已结束，不再等待付款" }, allowed_actions: [] },
   ], {
-    description: "固定报价保留成交与退出条款。未付款采购订单不设付款期限，按购买加赠送数量持续占用供货库存，付清交付或取消后释放。下表列出每一笔占用。自动扣款须另有真实支付授权；线下模式只自动建待付订单。",
-    summary: [{ label: "未付款占用", value: "120", unit: "ATG", detail: "这些订单没有付款截止时间。付清并交付，或取消尚未分配收款的订单后释放。" }, { label: "待交付占用", value: "0", unit: "ATG" }, { label: "正在占用的订单", value: "1" }],
+    description: "每笔采购订单须在创建后 20 分钟内完成整笔付款。系统最多预占供货库存 1 小时用于核实原付款，足额核实后交付。关闭后收到的款项按异常办理。",
+    summary: [{ label: "未付款占用", value: "120", unit: "ATG", detail: "付款限 20 分钟。无冲突的原通道确认拒绝或过期时立即释放，最多预占 1 小时核实付款。" }, { label: "待交付占用", value: "0", unit: "ATG" }, { label: "正在占用的订单", value: "1" }],
     columns: [{ key: "reserved_atg", label: "占用供货库存", kind: "atg" }, { key: "reserved_note", label: "占用说明", kind: "text" }, { key: "payment_hold", label: "付款期限", kind: "text" }],
     row_operations: [{ name: "cancel", label: "取消未付款订单", method: "POST", path: "/api/v1/operators/operator-one/procurement/{id}/cancel", fields: [{ name: "evidence", label: "取消原因", kind: "textarea", required: true }], confirmation: "确认取消这笔尚未分配收款的订单？取消后立即释放它占用的供货库存。" }],
   })} />);
   expect(screen.getByText("未付款占用")).toBeTruthy();
   expect(screen.getAllByLabelText("120 ATG")).toHaveLength(2);
-  const hold = screen.getByText("未付款，持续占用直到付清或取消");
+  const hold = screen.getByText("待整笔付款，未核实足额原付款时最多预占 1 小时。");
   expect(hold.parentElement?.className).toContain("text-danger");
   expect(screen.getByText("已释放，不再占用供货库存")).toBeTruthy();
+  expect(screen.getByText("付款截止")).toBeTruthy();
+  expect(screen.getByText("预占截止")).toBeTruthy();
   expect(screen.getByText("付款后自动发放采购额度；未付款订单可取消。")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "取消未付款订单" })).toHaveLength(1);
-  expect(screen.getByText("供货订单列出每一笔采购占用的库存。未付款订单不限时，直到付清或取消后才释放。")).toBeTruthy();
+  expect(screen.getByText("供货订单列出每笔采购占用的库存。付款限 20 分钟，核实原付款最多预占 1 小时。")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "发布供货报价" })).toBeNull();
 });
 

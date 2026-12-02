@@ -417,14 +417,6 @@ func (r *Replenisher) noticePreparationFailure(ctx context.Context, a Replenishm
 	})
 }
 func (r *Replenisher) process(ctx context.Context, j ReplenishmentAttempt) (state, provider, code string) {
-	if j.ErrorCode == "authorization_changed_before_submission" {
-		return "needs_attention", j.ProviderID, j.ErrorCode
-	}
-	var snapshot replenishmentSnapshot
-	if e := r.open(j.SnapshotCiphertext, &snapshot); e != nil {
-		return "needs_attention", j.ProviderID, "authorization_unreadable"
-	}
-	a := snapshot.Authorization
 	var order PurchaseOrder
 	if e := r.Cooperation.DB.WithContext(ctx).First(&order, "id=?", j.PurchaseOrderID).Error; e != nil {
 		return "needs_attention", j.ProviderID, "order_unavailable"
@@ -441,22 +433,30 @@ func (r *Replenisher) process(ctx context.Context, j ReplenishmentAttempt) (stat
 		}
 		return "completed", j.ProviderID, ""
 	}
+	if j.ErrorCode == "authorization_changed_before_submission" {
+		return "needs_attention", j.ProviderID, j.ErrorCode
+	}
+	var snapshot replenishmentSnapshot
+	if e := r.open(j.SnapshotCiphertext, &snapshot); e != nil {
+		return "needs_attention", j.ProviderID, "authorization_unreadable"
+	}
+	a := snapshot.Authorization
 	if a.Mode == "automatic" && a.MerchantID != nil {
-		if j.State == "prepared" {
-			now, clockErr := businessTime(ctx, r.Cooperation.DB)
-			if clockErr != nil {
-				return "needs_attention", j.ProviderID, "business_clock_unavailable"
-			}
+		now, clockErr := businessTime(ctx, r.Cooperation.DB)
+		if clockErr != nil {
+			return "needs_attention", j.ProviderID, "business_clock_unavailable"
+		}
+		if j.State == "prepared" && now.Before(order.PaymentDeadline()) {
 			base, baseErr := ledger.RequireMonetary(ctx, r.Cooperation.DB)
 			if baseErr != nil {
 				return "needs_attention", j.ProviderID, "monetary_not_ready"
 			}
-			checkout, e := r.Payments.Create(ctx, a.SupplierID, *a.MerchantID, payments.Order{FeeQuote: snapshot.Payment.FeeQuote, ID: order.ID, OperatorID: a.SupplierID, MerchantID: *a.MerchantID, SettlementMoney: payments.Money{Currency: base.Currency, Amount: order.DueMoney}, Money: payments.Money{Currency: base.Currency, Amount: order.DueMoney}, AcceptedAt: now, ExpiresAt: order.ExpiresAt, Description: "Authorized prepaid procurement", PaymentMethod: snapshot.Payment.PaymentMethod, CustomerRef: snapshot.Payment.CustomerRef, AuthorizationID: a.ConsentReference})
+			checkout, e := r.Payments.Create(ctx, a.SupplierID, *a.MerchantID, payments.Order{FeeQuote: snapshot.Payment.FeeQuote, ID: order.ID, OperatorID: a.SupplierID, MerchantID: *a.MerchantID, SettlementMoney: payments.Money{Currency: base.Currency, Amount: order.DueMoney}, Money: payments.Money{Currency: base.Currency, Amount: order.DueMoney}, AcceptedAt: order.CreatedAt, ExpiresAt: order.PaymentDeadline(), Description: "Authorized prepaid procurement", PaymentMethod: snapshot.Payment.PaymentMethod, CustomerRef: snapshot.Payment.CustomerRef, AuthorizationID: a.ConsentReference})
 			provider = checkout.ProviderID
 			if e != nil {
 				return "outcome_unknown", provider, "payment_requires_verification"
 			}
-		} else {
+		} else if j.State != "prepared" && now.Before(order.HoldExpiresAt) {
 			_, e := r.Payments.Reconcile(ctx, a.SupplierID, *a.MerchantID, order.ID)
 			if errors.Is(e, payments.ErrPaymentClosed) {
 				return "needs_attention", j.ProviderID, "payment_closed_without_receipt"
@@ -546,6 +546,13 @@ func (s *Service) PendingProcurement(ctx context.Context, tx *gorm.DB, buyer str
 // UsesAutomaticPayment keeps an order on the payment method already accepted
 // in its immutable replenishment authorization, even after later revisions.
 func (r *Replenisher) UsesAutomaticPayment(ctx context.Context, tx *gorm.DB, orderID string) (bool, error) {
+	merchant, err := r.AutomaticPaymentMerchant(ctx, tx, orderID)
+	return merchant != "", err
+}
+
+// AutomaticPaymentMerchant identifies the fixed merchant from the order's
+// immutable authorization snapshot, even if the authorization later changes.
+func (r *Replenisher) AutomaticPaymentMerchant(ctx context.Context, tx *gorm.DB, orderID string) (string, error) {
 	db := r.Cooperation.DB.WithContext(ctx)
 	if tx != nil {
 		db = tx.WithContext(ctx)
@@ -553,14 +560,17 @@ func (r *Replenisher) UsesAutomaticPayment(ctx context.Context, tx *gorm.DB, ord
 	var attempt ReplenishmentAttempt
 	found := db.Where("purchase_order_id=?", orderID).Limit(1).Find(&attempt)
 	if found.Error != nil {
-		return false, found.Error
+		return "", found.Error
 	}
 	if found.RowsAffected == 0 || attempt.ErrorCode == "authorization_changed_before_submission" {
-		return false, nil
+		return "", nil
 	}
 	var snapshot replenishmentSnapshot
 	if err := r.open(attempt.SnapshotCiphertext, &snapshot); err != nil {
-		return false, err
+		return "", err
 	}
-	return snapshot.Authorization.Mode == "automatic", nil
+	if snapshot.Authorization.Mode == "automatic" && snapshot.Authorization.MerchantID != nil {
+		return *snapshot.Authorization.MerchantID, nil
+	}
+	return "", nil
 }

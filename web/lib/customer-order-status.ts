@@ -2,7 +2,7 @@ import type { Order } from "./contracts";
 import { compareDecimal } from "./decimal";
 
 type CustomerOrderPayment = Partial<Pick<Order,
-  "status" | "paid_money" | "amount_money" | "has_verified_receipt" | "payment_state" | "expires_at" | "delivered_at"
+  "status" | "paid_money" | "amount_money" | "has_verified_receipt" | "payment_state" | "expires_at" | "delivered_at" | "reservation_closed"
 >>;
 
 export const customerOrderStatusLabels = { expired: "已过期" };
@@ -17,6 +17,7 @@ export function paymentDeadlinePassed(order: Partial<Pick<Order, "status" | "exp
 
 export function customerOrderStatus(order: CustomerOrderPayment, now: number) {
   const status = order.status || "";
+  if (order.reservation_closed) return status;
   const paidMoney = order.paid_money;
   const hasAllocatedPayment = paidMoney !== undefined && compareDecimal(paidMoney, "0") > 0;
   const hasReceipt = order.has_verified_receipt || hasAllocatedPayment || order.payment_state === "awaiting_settlement";

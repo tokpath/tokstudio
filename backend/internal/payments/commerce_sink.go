@@ -36,6 +36,13 @@ func (s CommerceSink) ConfirmVerifiedReceiptObservation(ctx context.Context, tx 
 	return s.Commerce.ConfirmReceiptObservation(ctx, tx, f.OperatorID, receipt, f.ObservedAt, string(f.Evidence), "adapter:"+f.Driver)
 }
 
+func (s CommerceSink) ConfirmVerifiedReceiptReadiness(ctx context.Context, tx *gorm.DB, receipt string, f Fact) error {
+	if s.Commerce == nil || f.AllocationReadyAt == nil || !f.Verified() {
+		return ErrInvalid
+	}
+	return s.Commerce.ConfirmReceiptAllocationReadiness(ctx, tx, f.OperatorID, receipt, f.OrderID, *f.AllocationReadyAt)
+}
+
 func (s CommerceSink) RecordVerifiedReceipt(ctx context.Context, tx *gorm.DB, m Merchant, o Order, f Fact, value MoneyValue) (string, error) {
 	if s.Commerce == nil || !f.Verified() {
 		return "", ErrNotConfigured
@@ -54,7 +61,7 @@ func (s CommerceSink) RecordVerifiedReceipt(ctx context.Context, tx *gorm.DB, m 
 	if o.FeeQuote != nil && value.Amount.Cmp(o.FeeQuote.TotalMoney) == 0 {
 		fee = o.FeeQuote.FeeMoney
 	}
-	receipt, e := s.Commerce.RecordReceipt(ctx, tx, commerce.VerifiedReceipt{PaymentFeeMoney: fee, OperatorID: f.OperatorID, Provider: f.Driver + ":" + m.ID, ProviderReceiptID: f.ProviderID, GrossMoney: value.Amount, FeeStatus: "pending", Currency: f.Money.Currency, OriginalAmount: f.Money.Amount.String(), RecipientReference: reference, PayerReference: payer, ValuationEvidence: string(valuation), VerificationEvidence: string(f.Evidence), VerifiedBy: verifiedBy, PaidAt: f.OccurredAt, ObservedAt: f.ObservedAt})
+	receipt, e := s.Commerce.RecordReceipt(ctx, tx, commerce.VerifiedReceipt{FirstVerifiedAt: f.FirstVerifiedAt, AllocationReadyAt: f.AllocationReadyAt, VerifiedOrderID: &f.OrderID, PaymentFeeMoney: fee, OperatorID: f.OperatorID, Provider: f.Driver + ":" + m.ID, ProviderReceiptID: f.ProviderID, GrossMoney: value.Amount, FeeStatus: "pending", Currency: f.Money.Currency, OriginalAmount: f.Money.Amount.String(), RecipientReference: reference, PayerReference: payer, ValuationEvidence: string(valuation), VerificationEvidence: string(f.Evidence), VerifiedBy: verifiedBy, PaidAt: f.OccurredAt, ObservedAt: f.ObservedAt})
 	if e != nil {
 		return "", e
 	}

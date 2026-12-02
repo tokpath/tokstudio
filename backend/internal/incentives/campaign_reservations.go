@@ -4,21 +4,13 @@ import (
 	"context"
 	"time"
 
+	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 )
 
-// A receipt with an unknown payment time can still fund the order. Use
-// confirmed payment time only, including when settlement is still pending.
-const campaignReceiptMayFundOrder = `EXISTS (SELECT 1 FROM payments_verified_facts f
- LEFT JOIN commerce_receipts r ON r.id=CASE WHEN pg_input_is_valid(f.receipt_id,'uuid') THEN f.receipt_id::uuid END
- WHERE f.kind='receipt' AND f.order_id=o.id::text
- AND f.operator_id IN (o.operator_id::text,o.original_operator_id::text)
- AND NOT COALESCE(COALESCE(r.paid_at,CASE WHEN pg_input_is_valid(f.fact->>'occurred_at','timestamptz')
-  THEN (f.fact->>'occurred_at')::timestamptz END)>o.expires_at,false))`
-
-const expiredCampaignOrder = `o.status='pending' AND o.expires_at<=?
- AND o.external_allocated_money=0 AND o.internal_status<>'captured' AND NOT ` + campaignReceiptMayFundOrder
+const expiredCampaignOrder = `o.status='pending' AND o.created_at<=?::timestamptz-interval '1 hour'
+ AND o.external_allocated_money=0 AND o.internal_status<>'captured' AND NOT EXISTS (SELECT 1 ` + commerce.RetailDeliverableReceiptSQL + `)`
 
 const reopenedCampaignReservation = `s.status='released' AND (
  o.status='paid' OR o.status='exception' AND o.exception_reason='timely_payment_requires_commitment_restoration')`
@@ -75,7 +67,7 @@ func (s *Service) HasExpiredCampaignReservations(ctx context.Context) (bool, err
 func (s *Service) ExpireCampaignReservations(ctx context.Context, limit int) error {
 	var candidates []struct{ OrderID, OperatorID string }
 	q := expiredCampaignReservations(s.dbFor(ctx, nil), gorm.Expr("statement_timestamp()"))
-	if err := q.Select("s.order_id,s.operator_id").Order("o.expires_at,s.order_id").Limit(limit).Scan(&candidates).Error; err != nil {
+	if err := q.Select("s.order_id,s.operator_id").Order("o.created_at,s.order_id").Limit(limit).Scan(&candidates).Error; err != nil {
 		return err
 	}
 	for _, candidate := range candidates {

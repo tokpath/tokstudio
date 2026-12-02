@@ -24,15 +24,22 @@ type ReceiptAcceptanceFence interface {
 
 // LockOrderPayment serializes checkout changes and closure against receipt recording.
 func LockOrderPayment(tx *gorm.DB, orderID string) error {
-	return tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "order-payment:"+orderID).Error
+	return tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", orderPaymentLockKey(orderID)).Error
 }
 
 // TryLockOrderPayment is for callers that already hold the business lock.
 // A payment command may hold this lock while waiting for that business lock.
 func TryLockOrderPayment(tx *gorm.DB, orderID string) (bool, error) {
 	var locked bool
-	err := tx.Raw("SELECT pg_try_advisory_xact_lock(hashtextextended(?,0))", "order-payment:"+orderID).Row().Scan(&locked)
+	err := tx.Raw("SELECT pg_try_advisory_xact_lock(hashtextextended(?,0))", orderPaymentLockKey(orderID)).Row().Scan(&locked)
 	return locked, err
+}
+
+func orderPaymentLockKey(orderID string) string {
+	if id, err := uuid.Parse(orderID); err == nil {
+		orderID = id.String()
+	}
+	return "order-payment:" + orderID
 }
 
 func (s *Service) lockReceiptAcceptance(ctx context.Context, tx *gorm.DB, operator, orderID string) error {
@@ -55,10 +62,11 @@ func (s *Service) lockReceiptAcceptance(ctx context.Context, tx *gorm.DB, operat
 }
 
 type receiptFactRow struct {
+	AllocationReadyAt                                                                         *time.Time
 	ID, MerchantID, OperatorID, OrderID, Kind, Fingerprint, ReceiptID, State, ValuationReason string
 	Fact, Valuation                                                                           []byte
 	ValuationVersion                                                                          int64
-	ObservedAt                                                                                time.Time
+	ObservedAt, FirstVerifiedAt                                                               time.Time
 }
 type ReceiptValuationView struct {
 	FactID     string     `json:"fact_id"`
@@ -145,6 +153,9 @@ func (s *Service) recordReceiptValuation(ctx context.Context, tx *gorm.DB, m Mer
 // The verified money and valuation commit even if later receipt matching fails.
 // Recovery retries this stored fact; it never asks the payer to pay again.
 func (s *Service) attachReceiptDurably(ctx context.Context, tx *gorm.DB, m Merchant, o Order, f Fact, value MoneyValue) error {
+	if err := recordReceiptReadiness(ctx, tx, o, &f, value); err != nil {
+		return err
+	}
 	e := tx.Transaction(func(t *gorm.DB) error { return s.attachReceipt(ctx, t, m, o, f, value) })
 	if e == nil {
 		return nil
@@ -156,6 +167,30 @@ func (s *Service) attachReceiptDurably(ctx context.Context, tx *gorm.DB, m Merch
 		return update
 	}
 	return e
+}
+
+func recordReceiptReadiness(ctx context.Context, tx *gorm.DB, o Order, f *Fact, value MoneyValue) error {
+	if f.Kind != "receipt" || f.AllocationReadyAt != nil || value.Amount.Cmp(o.Settlement().Amount) < 0 ||
+		(o.FeeQuote != nil && value.Amount.Cmp(o.FeeQuote.TotalMoney) != 0) {
+		return nil
+	}
+	timing := f.ObservedAt
+	if f.OccurredAt != nil {
+		timing = *f.OccurredAt
+	}
+	if timing.IsZero() || timing.After(o.ExpiresAt) {
+		return nil
+	}
+	readyAt := f.FirstVerifiedAt
+	if !f.initialVerification {
+		var err error
+		readyAt, err = databaseTime(ctx, tx)
+		if err != nil {
+			return err
+		}
+	}
+	f.AllocationReadyAt = &readyAt
+	return tx.Table("payments_verified_facts").Where("id=? AND allocation_ready_at IS NULL", f.ID).Update("allocation_ready_at", readyAt).Error
 }
 
 func (s *Service) PendingReceiptValuations(ctx context.Context, actor, operator, cursor string, limit int, filters ...string) ([]ReceiptValuationView, string, error) {
@@ -238,6 +273,8 @@ func (s *Service) ConfirmReceiptValuation(ctx context.Context, actor, operator, 
 			return ErrInvalid
 		}
 		f.proof = true
+		f.FirstVerifiedAt = row.FirstVerifiedAt
+		f.AllocationReadyAt = row.AllocationReadyAt
 		copy := *s
 		copy.DB = tx
 		m, e := copy.Merchant(ctx, operator, row.MerchantID)

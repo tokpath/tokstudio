@@ -99,7 +99,11 @@ func (s *Service) CreateOrder(ctx context.Context, tx *gorm.DB, in CreateOrderIn
 				return ErrPackagePurchaseOutOfDate
 			}
 		}
-		o := Order{MonetarySnapshot: base.Snapshot(), ID: uuid.NewString(), OperatorID: in.OperatorID, BrandID: own.BrandID, CustomerID: in.CustomerID, OwnershipVersion: own.Version, BusinessKey: in.BusinessKey, Fingerprint: fingerprint(in), Kind: kind, QuoteID: &quote.ID, DueMoney: quote.PriceMoney, PaidATG: quote.PaidATG, PackageGiftATG: quote.GiftATG, InternalMoney: in.InternalMoney, CommissionMoney: in.CommissionMoney, InternalStatus: "none", CoverageStatus: "none", Status: "pending", Period: quote.Period, Timezone: quote.Timezone, SubscriptionID: in.SubscriptionID, CycleDueAt: in.CycleDueAt, ExpiresAt: s.now().Add(validity(in.Validity)), CreatedAt: s.now()}
+		var now time.Time
+		if err := tx.Raw("SELECT clock_timestamp()").Scan(&now).Error; err != nil {
+			return err
+		}
+		o := Order{MonetarySnapshot: base.Snapshot(), ID: uuid.NewString(), OperatorID: in.OperatorID, BrandID: own.BrandID, CustomerID: in.CustomerID, OwnershipVersion: own.Version, BusinessKey: in.BusinessKey, Fingerprint: fingerprint(in), Kind: kind, QuoteID: &quote.ID, DueMoney: quote.PriceMoney, PaidATG: quote.PaidATG, PackageGiftATG: quote.GiftATG, InternalMoney: in.InternalMoney, CommissionMoney: in.CommissionMoney, InternalStatus: "none", CoverageStatus: "none", Status: "pending", Period: quote.Period, Timezone: quote.Timezone, SubscriptionID: in.SubscriptionID, CycleDueAt: in.CycleDueAt, ExpiresAt: now.Add(validity(in.Validity)), CreatedAt: now}
 		o.OriginalOperatorID = o.OperatorID
 		o.OriginalOwnershipVersion = o.OwnershipVersion
 		if s.marketing != nil {
@@ -204,7 +208,11 @@ func (s *Service) CreateTopUpOrder(ctx context.Context, tx *gorm.DB, in CreateTo
 		if baseErr != nil {
 			return baseErr
 		}
-		o := Order{MonetarySnapshot: base.Snapshot(), ID: uuid.NewString(), OperatorID: in.OperatorID, BrandID: own.BrandID, CustomerID: in.CustomerID, OwnershipVersion: own.Version, BusinessKey: in.BusinessKey, Fingerprint: fingerprint(in), Kind: "topup", DueMoney: in.AmountMoney, InternalStatus: "none", CoverageStatus: "none", Status: "pending", Period: ledger.Lifetime, Timezone: "UTC", ExpiresAt: s.now().Add(validity(in.Validity)), CreatedAt: s.now()}
+		var now time.Time
+		if err := tx.Raw("SELECT clock_timestamp()").Scan(&now).Error; err != nil {
+			return err
+		}
+		o := Order{MonetarySnapshot: base.Snapshot(), ID: uuid.NewString(), OperatorID: in.OperatorID, BrandID: own.BrandID, CustomerID: in.CustomerID, OwnershipVersion: own.Version, BusinessKey: in.BusinessKey, Fingerprint: fingerprint(in), Kind: "topup", DueMoney: in.AmountMoney, InternalStatus: "none", CoverageStatus: "none", Status: "pending", Period: ledger.Lifetime, Timezone: "UTC", ExpiresAt: now.Add(validity(in.Validity)), CreatedAt: now}
 		o.OriginalOperatorID = o.OperatorID
 		o.OriginalOwnershipVersion = o.OwnershipVersion
 		r := orderRow(o)
@@ -256,7 +264,7 @@ func (s *Service) GetOrder(ctx context.Context, tx *gorm.DB, customerID, orderID
 	return Order(r), classify(err)
 }
 func (s *Service) CloseOrder(ctx context.Context, tx *gorm.DB, customerID, orderID string, proof PaymentClosureProof) (out Order, err error) {
-	if (!proof.VerifiedUnpaid && !proof.VerifiedFullyRefunded) || strings.TrimSpace(proof.EvidenceReference) == "" {
+	if (!proof.VerifiedUnpaid && !proof.VerifiedFullyRefunded && !proof.ReservationExpired) || (proof.PaymentTerminal && !proof.VerifiedUnpaid) || strings.TrimSpace(proof.EvidenceReference) == "" {
 		return out, ErrPaymentUnknown
 	}
 	err = s.within(ctx, tx, func(tx *gorm.DB) error {
@@ -283,14 +291,12 @@ func (s *Service) CloseOrder(ctx context.Context, tx *gorm.DB, customerID, order
 		if o.Status != "pending" || o.ExternalAllocatedMoney.Sign() > 0 {
 			return ErrOrderState
 		}
-		if proof.PaymentExpired {
-			var expired bool
-			if err := tx.Raw("SELECT ?::timestamptz <= clock_timestamp()", o.ExpiresAt).Scan(&expired).Error; err != nil {
-				return err
-			}
-			if !expired {
-				return ErrOrderState
-			}
+		var now time.Time
+		if err := tx.Raw("SELECT clock_timestamp()").Scan(&now).Error; err != nil {
+			return err
+		}
+		if (proof.PaymentExpired && now.Before(o.ExpiresAt)) || (proof.ReservationExpired && now.Before(o.CreatedAt.Add(OrderReservationWindow))) {
+			return ErrOrderState
 		}
 		if o.InternalStatus == "held" && o.HoldID != nil {
 			if o.CommissionMoney.Sign() > 0 {
@@ -323,16 +329,17 @@ func (s *Service) CloseOrder(ctx context.Context, tx *gorm.DB, customerID, order
 				return err
 			}
 		}
-		now := s.now()
 		o.Status = "closed"
 		o.ClosedAt = &now
-		o.ClosedForPaymentExpiry = proof.PaymentExpired
+		o.ClosedForPaymentExpiry = proof.PaymentExpired || proof.ReservationExpired || proof.PaymentTerminal
+		o.ClosedForReservationExpiry = proof.ReservationExpired
+		o.ClosedForPaymentTerminal = proof.PaymentTerminal
 		r = orderRow(o)
 		if err := tx.Save(&r).Error; err != nil {
 			return err
 		}
 		out = o
-		return s.event(tx, o.OperatorID, o.ID, "order.closed", map[string]any{"evidence": proof.EvidenceReference, "before": before, "after": o})
+		return s.event(tx, o.OperatorID, o.ID, "order.closed", map[string]any{"evidence": proof.EvidenceReference, "proof": proof, "before": before, "after": o})
 	})
 	return
 }

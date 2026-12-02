@@ -772,7 +772,8 @@ func TestPostgresFirstPurchaseSlotSpansCampaignsAndIsReleasedOnCancel(t *testing
 	if err != nil || second.MerchantGiftATG.Cmp(d("7")) != 0 {
 		t.Fatal("cancel did not release the first purchase", second.MerchantGiftATG, err)
 	}
-	if err = f.db.Exec("UPDATE commerce_orders SET expires_at=clock_timestamp()-interval '1 minute' WHERE id=?", second.ID).Error; err != nil {
+	if err = f.db.Exec(`UPDATE commerce_orders SET expires_at=statement_timestamp()-interval '41 minutes',
+ created_at=statement_timestamp()-interval '61 minutes' WHERE id=?`, second.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if _, err = f.s.PreviewQuote(f.ctx, nil, customer, f.operator, f.quote.ID, quotes[0]); err != nil {

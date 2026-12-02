@@ -108,6 +108,11 @@ func (a *Application) discoverWorkerTasks(ctx context.Context, background bool) 
 	if e := a.discoverGlobalWorkerTasks(ctx, !background); e != nil {
 		return false, e
 	}
+	if !background {
+		if _, e := a.discoverUnpaidOrderWork(ctx); e != nil {
+			return false, e
+		}
+	}
 	domains, domainErr := a.Branding.PendingDomainChecks(ctx)
 	if domainErr != nil {
 		return false, domainErr
@@ -342,9 +347,9 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 		_, e := a.Incentives.ReleaseExpiredRegistrationPromises(ctx, nil, 100)
 		return e
 	case "unpaid_orders":
-		reconcileErr := a.reconcileExpiredPayments(ctx)
 		orderErr := a.expireUnpaidOrders(ctx, 50)
-		return errors.Join(reconcileErr, orderErr, a.Incentives.ExpireCampaignReservations(ctx, 50))
+		campaignErr := a.Incentives.ExpireCampaignReservations(ctx, 50)
+		return errors.Join(orderErr, campaignErr, a.reconcileExpiredPayments(ctx))
 	case "kvoucher_payments":
 		// Pending jobs created by the previous scheduler remain runnable.
 		_, e := a.reconcileOpenKVoucher(ctx, 10)
@@ -551,7 +556,7 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 					signalWorker(renewalsWake)
 				case imageTaskQueue:
 					imageWake.send(name)
-				case "usage", "commerce_events", "incentive_events", "remediation_events", "delivery_recovery", "registration_rewards":
+				case "unpaid_orders", "usage", "commerce_events", "incentive_events", "remediation_events", "delivery_recovery", "registration_rewards":
 					discoveryWake.send(name)
 				case "model_pricing":
 					signalWorker(pricingWake)

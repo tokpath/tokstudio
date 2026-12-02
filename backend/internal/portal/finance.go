@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
@@ -116,6 +117,28 @@ func manualReceiptFields() []field {
 	return []field{optional("order_id", "关联订单（可选）", "text"), optional("provider_receipt_id", "收款流水或收据号（可选）", "text"), f("currency", "真实收款币种", "text"), original, gross, f("settlement_evidence", "本笔交易与订单清算金额的核实依据", "textarea"), optional("recipient_reference", "收款方资料（可选）", "text"), optional("payer_reference", "付款方资料（可选）", "text"), f("paid_at", "真实付款时刻", "datetime"), optional("verification_evidence", "收款说明或凭证（可选）", "textarea")}
 }
 
+func manualReceiptOrder(ctx context.Context, tx *gorm.DB, operator, id string) (*string, error) {
+	uuidValue, err := uuid.Parse(strings.TrimSpace(id))
+	if err != nil {
+		return nil, nil
+	}
+	orderID := uuidValue.String()
+	if err := payments.LockOrderPayment(tx, orderID); err != nil {
+		return nil, err
+	}
+	var inScope bool
+	err = tx.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM commerce_orders WHERE id=? AND operator_id=?)
+ OR EXISTS (SELECT 1 FROM cooperation_purchase_orders WHERE id=? AND supplier_id=?)`, orderID, operator, orderID, operator).Scan(&inScope).Error
+	if err != nil || !inScope {
+		return nil, err
+	}
+	return &orderID, nil
+}
+
+func unmatchedManualReceipt(receipt string) gin.H {
+	return gin.H{"id": receipt, "status": "recorded", "message": "真实收款已登记，订单尚未关联；请在收款记录核对金额和原订单，原付款未知时先核实原交易"}
+}
+
 func (a *Application) allocateWholeRetailReceipt(ctx context.Context, tx *gorm.DB, actor, operator, receiptID, orderID, businessKey string) (commerce.Allocation, error) {
 	if err := payments.LockOrderPayment(tx, orderID); err != nil {
 		return commerce.Allocation{}, err
@@ -131,30 +154,25 @@ func (a *Application) allocateWholeRetailReceipt(ctx context.Context, tx *gorm.D
 	if err = a.validateCollectionReceipt(ctx, tx, operator, orderID, &receipt); err != nil {
 		return commerce.Allocation{}, err
 	}
-	if receipt.Provider == "manual" {
-		received, err := payments.HasOrderReceipt(ctx, tx, operator, orderID)
-		if err != nil {
-			return commerce.Allocation{}, err
-		}
-		if received {
-			return commerce.Allocation{}, commerce.ErrPaymentUnknown
-		}
-		var checkout checkoutRow
-		found := tx.WithContext(ctx).Where("order_id=?", order.ID).Limit(1).Find(&checkout)
-		if found.Error != nil {
-			return commerce.Allocation{}, found.Error
-		}
-		if checkout.MerchantID != nil {
-			merchant, err := a.Payments.WithDB(tx).Merchant(ctx, operator, *checkout.MerchantID)
-			if err != nil {
-				return commerce.Allocation{}, err
-			}
-			if merchant.Driver != "manual" {
-				return commerce.Allocation{}, commerce.ErrPaymentUnknown
-			}
-		}
+	if err = requireManualRetailReceiptRoute(ctx, tx, order, receipt); err != nil {
+		return commerce.Allocation{}, err
 	}
 	return a.Commerce.AllocateReceipt(ctx, tx, commerce.AllocateReceiptInput{ActorStaffID: actor, OperatorID: operator, BusinessKey: businessKey, ReceiptID: receiptID, OrderID: orderID, AmountMoney: order.DueMoney.Sub(order.InternalMoney).Sub(order.CommissionMoney)})
+}
+
+func requireManualRetailReceiptRoute(ctx context.Context, tx *gorm.DB, order commerce.Order, receipt commerce.Receipt) error {
+	if receipt.Provider != "manual" {
+		return nil
+	}
+	var allowed bool
+	if err := tx.WithContext(ctx).Table("commerce_orders o").Select(customerManualReceiptAllowed).
+		Where("o.id=? AND o.operator_id=?", order.ID, order.OperatorID).Scan(&allowed).Error; err != nil {
+		return err
+	}
+	if !allowed {
+		return commerce.ErrPaymentUnknown
+	}
+	return nil
 }
 
 // Receipt selection spans both types of sales order, but settlement always
@@ -197,7 +215,8 @@ func (a *Application) allocatePurchaseReceipt(ctx context.Context, tx *gorm.DB, 
 	if err := payments.LockOrderPayment(tx, orderID); err != nil {
 		return salesReceiptAllocation{}, err
 	}
-	received, err := payments.HasOrderReceipt(ctx, tx, operator, orderID)
+	var received bool
+	err := tx.WithContext(ctx).Table("cooperation_purchase_orders p").Select(procurementOnlineReceiptClaims).Where("p.id=?", orderID).Scan(&received).Error
 	if err != nil {
 		return salesReceiptAllocation{}, err
 	}

@@ -83,7 +83,7 @@ export async function openGkashPayment(order: PaymentOrder, path: string, reserv
   const orderID = order.id;
   if (paymentDeadlinePassed(order)) {
     closePaymentWindow(reserved ?? null);
-    throw new Error("付款期限已过。请新建订单付款。");
+    throw new Error("付款期限已过。如已付款，请保留付款凭证并核实原订单。");
   }
   if (focusPaymentWindow(orderID) || openingOrders.has(orderID)) {
     closePaymentWindow(reserved ?? null);
@@ -98,7 +98,7 @@ export async function openGkashPayment(order: PaymentOrder, path: string, reserv
     // Reopening may wait for both the original payment lookup and a new signature.
     const result = await request(path, GkashOpenResultSchema, { method: "POST", body, actionKey: newActionKey(), timeoutMs: 45_000 });
     if (result.id !== orderID) throw new Error("支付链接暂不可用，请刷新原订单或联系经营方。");
-    if (paymentDeadlinePassed(order)) throw new Error("付款期限已过。请新建订单付款。");
+    if (paymentDeadlinePassed(order)) throw new Error("付款期限已过。如已付款，请保留付款凭证并核实原订单。");
     if (result.status === "payment_already_opened") {
       markPaymentOpened(orderID);
       return result.message || "原 Gkash 付款页已打开过。请核实原付款状态。";

@@ -48,7 +48,8 @@ func TestPostgresCampaignReservationExpiresIndependentlyOfPayment(t *testing.T) 
 	}
 	age := func(order string) {
 		t.Helper()
-		if err := f.db.Exec("UPDATE commerce_orders SET expires_at=clock_timestamp()-interval '1 minute' WHERE id=?", order).Error; err != nil {
+		if err := f.db.Exec(`UPDATE commerce_orders SET expires_at=statement_timestamp()-interval '41 minutes',
+ created_at=statement_timestamp()-interval '61 minutes' WHERE id=?`, order).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -58,6 +59,13 @@ func TestPostgresCampaignReservationExpiresIndependentlyOfPayment(t *testing.T) 
 	}
 	if offer(customer, first) || offer(customer, second) || offer(other, first) {
 		t.Fatal("a live checkout lost a customer, cross-campaign or total reservation")
+	}
+	if err := f.db.Exec(`UPDATE commerce_orders SET expires_at=statement_timestamp()-interval '1 minute',
+ created_at=statement_timestamp()-interval '21 minutes' WHERE id=?`, original.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if offer(customer, first) || offer(customer, second) || offer(other, first) {
+		t.Fatal("ending the payment window released the activity place before the reservation cutoff")
 	}
 	age(original.ID)
 	if !offer(customer, first) || !offer(customer, second) || !offer(other, first) {
@@ -168,8 +176,8 @@ func TestPostgresCampaignReservationExpiresIndependentlyOfPayment(t *testing.T) 
 	if err = f.db.Table("payments_verified_facts").Where("order_id=? AND kind='receipt'", another.ID).Count(&receiptFacts).Error; err != nil || receiptFacts != 1 {
 		t.Fatal("campaign expiry changed the late payment evidence", receiptFacts, err)
 	}
-	if offer(customer, first) || offer(other, second) {
-		t.Fatal("a verified receipt waiting for settlement did not protect its reservation")
+	if !offer(customer, first) || !offer(other, second) {
+		t.Fatal("a verified receipt waiting for settlement prolonged an expired reservation")
 	}
 }
 
@@ -194,8 +202,8 @@ func TestPostgresTimelyCampaignPaymentRestoresOriginalPlaceAfterTemporaryHold(t 
 		return order
 	}
 	original := create("timely-late-notice")
-	deadline := now.Add(-time.Minute)
-	if err = f.db.Exec("UPDATE commerce_orders SET expires_at=?,created_at=? WHERE id=?", deadline, deadline.Add(-20*time.Minute), original.ID).Error; err != nil {
+	deadline := now.Add(-41 * time.Minute)
+	if err = f.db.Exec("UPDATE commerce_orders SET expires_at=?,created_at=? WHERE id=?", deadline, deadline.Add(-commerce.UnpaidPaymentWindow), original.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	input.CampaignID, input.ExpectedVersion, input.ConcessionRate = firstVersion.CampaignID, firstVersion.Version, d("0.05")
@@ -207,8 +215,11 @@ func TestPostgresTimelyCampaignPaymentRestoresOriginalPlaceAfterTemporaryHold(t 
 		t.Fatal("the replacement did not use the new version", replacement.KOLGiftATG)
 	}
 	paidAt, due, zero := deadline.Add(-time.Second), original.DueMoney, d("0")
-	receipt, err := f.commerce.RecordManualReceipt(f.ctx, nil, f.owner, commerce.VerifiedReceipt{OperatorID: f.operator, ProviderReceiptID: "confirmed-timely-payment", Currency: "USD", OriginalAmount: due.String(), GrossMoney: due, NetMoney: &due, FeeMoney: &zero, PaidAt: &paidAt, ObservedAt: now, ValuationEvidence: "verified original amount"})
+	receipt, err := f.commerce.RecordManualReceipt(f.ctx, nil, f.owner, commerce.VerifiedReceipt{OperatorID: f.operator, VerifiedOrderID: &original.ID, ProviderReceiptID: "confirmed-timely-payment", Currency: "USD", OriginalAmount: due.String(), GrossMoney: due, NetMoney: &due, FeeMoney: &zero, PaidAt: &paidAt, ObservedAt: now, ValuationEvidence: "verified original amount"})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.db.Exec("UPDATE commerce_receipts SET first_verified_at=?,allocation_ready_at=? WHERE id=?", deadline.Add(time.Second), deadline.Add(time.Second), receipt.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if _, err = f.commerce.AllocateReceipt(f.ctx, nil, commerce.AllocateReceiptInput{OperatorID: f.operator, BusinessKey: "link-timely-receipt", ReceiptID: receipt.ID, OrderID: original.ID, AmountMoney: due}); err != nil {

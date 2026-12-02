@@ -63,7 +63,7 @@ func (a *Application) kvoucherReviewAction(c *gin.Context, operator, actor, acti
 		}
 		evidence := proof.Reference + " | " + proof.Evidence
 		err = a.closeReviewedKVoucherOrder(ctx, tx, actor, review.Order, commerce.PaymentClosureProof{
-			VerifiedUnpaid: outcome == "unpaid", VerifiedFullyRefunded: outcome == "refunded", EvidenceReference: evidence,
+			VerifiedUnpaid: outcome == "unpaid", VerifiedFullyRefunded: outcome == "refunded", PaymentTerminal: outcome == "unpaid", EvidenceReference: evidence,
 		})
 		return commandResult(order, "recorded"), err
 	})
@@ -87,6 +87,15 @@ func (a *Application) closeReviewedKVoucherOrder(ctx context.Context, tx *gorm.D
 		return q.Error
 	}
 	if q.RowsAffected > 0 {
+		if proof.VerifiedUnpaid {
+			var claimed bool
+			if err := tx.Table("commerce_orders o").Select(customerOrderReceiptClaims).Where("o.id=?", original.ID).Scan(&claimed).Error; err != nil {
+				return err
+			}
+			if claimed {
+				return commerce.ErrPaymentUnknown
+			}
+		}
 		_, err := a.Commerce.CloseOrder(ctx, tx, retail.CustomerID, original.ID, proof)
 		return err
 	}
@@ -96,6 +105,15 @@ func (a *Application) closeReviewedKVoucherOrder(ctx context.Context, tx *gorm.D
 		Where("o.id=? AND o.supplier_id=? AND o.status='awaiting_payment' AND o.allocated_money=0", original.ID, original.OperatorID).Limit(1).Find(&supply)
 	if q.Error != nil || q.RowsAffected == 0 {
 		return q.Error
+	}
+	if proof.VerifiedUnpaid {
+		claimed, err := procurementReceiptClaimed(ctx, tx, original.ID)
+		if err != nil {
+			return err
+		}
+		if claimed {
+			return commerce.ErrPaymentUnknown
+		}
 	}
 	return a.Cooperation.ClosePurchaseAfterPaymentReview(ctx, tx, actor, original.OperatorID, original.ID, proof)
 }

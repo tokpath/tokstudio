@@ -3356,6 +3356,15 @@
     "Rekod berkaitan seterusnya",
     "ระเบียนที่เกี่ยวข้องหน้าถัดไป"
   ],
+  "下单后 20 分钟内付款": [
+    "下单后 20 分钟内付款",
+    "Payment is due within 20 minutes",
+    "注文から20分以内に支払い",
+    "Оплата в течение 20 минут после заказа",
+    "आदेश के 20 मिनट के भीतर भुगतान",
+    "Bayar dalam 20 minit selepas membuat pesanan",
+    "ชำระเงินภายใน 20 นาทีหลังสั่งซื้อ"
+  ],
   "下属经营方": [
     "下属经营方",
     "Downstream operators",
@@ -5084,6 +5093,15 @@
     "Pembayaran gagal, tidak dicaj",
     "การชำระเงินล้มเหลว ไม่มีการหักเงิน"
   ],
+  "付款已截止，系统仅核实原付款。": [
+    "付款已截止，系统仅核实原付款。",
+    "The payment deadline passed. Only the original payment is being verified.",
+    "支払い期限が過ぎました。元の支払いを確認しています。",
+    "Срок оплаты истёк. Проверяется исходный платёж.",
+    "भुगतान की समय सीमा बीत गई है। मूल भुगतान की जाँच चल रही है।",
+    "Tempoh bayaran telah tamat. Bayaran asal sedang disahkan.",
+    "เลยกำหนดชำระเงินแล้ว ระบบกำลังตรวจสอบการชำระเงินเดิม"
+  ],
   "付款币种": [
     "付款币种",
     "Payment currency",
@@ -5237,6 +5255,15 @@
     "Tarikh akhir pembayaran telah berlalu. Buat pesanan baharu untuk membayar.",
     "พ้นกำหนดชำระเงินแล้ว โปรดสร้างคำสั่งซื้อใหม่เพื่อชำระเงิน"
   ],
+  "付款期限已过，原订单仍在保留期内。若已付款，请保留付款凭证，勿重复付款。": [
+    "付款期限已过，原订单仍在保留期内。若已付款，请保留付款凭证，勿重复付款。",
+    "The payment deadline has passed and the original order is still reserved. If you paid, keep your proof of payment and avoid paying again.",
+    "支払期限を過ぎました。元の注文は引き続き確保されています。支払済みの場合は支払証明を保管し、再度支払わないでください。",
+    "Срок оплаты истёк, но резерв по исходному заказу ещё действует. Если вы заплатили, сохраните подтверждение и не платите повторно.",
+    "भुगतान की समयसीमा बीत गई है और मूल ऑर्डर का आरक्षण अभी जारी है। अगर आपने भुगतान किया है, तो प्रमाण रखें और दोबारा भुगतान न करें।",
+    "Tempoh pembayaran telah tamat dan pesanan asal masih ditempah. Jika anda sudah membayar, simpan bukti pembayaran dan elakkan membayar semula.",
+    "พ้นกำหนดชำระเงินแล้ว แต่ยังกันสิทธิ์ของคำสั่งซื้อเดิมไว้ หากชำระเงินแล้ว โปรดเก็บหลักฐานและอย่าชำระซ้ำ"
+  ],
   "付款期限已过，请先刷新原订单并核实收款状态，勿继续向原指引付款。已实际付款的款项仍按原订单处理。": [
     "付款期限已过，请先刷新原订单并核实收款状态，勿继续向原指引付款。已实际付款的款项仍按原订单处理。",
     "The payment deadline passed. Refresh the original order and verify receipts before paying; do not follow expired instructions. Funds already paid are still handled under this order.",
@@ -5344,6 +5371,15 @@
     "भुगतान का विवरण",
     "Pecahan pembayaran",
     "รายละเอียดการชำระเงิน"
+  ],
+  "付款限 20 分钟。无冲突的原通道确认拒绝或过期时立即释放，最多预占 1 小时核实付款。": [
+    "付款限 20 分钟。无冲突的原通道确认拒绝或过期时立即释放，最多预占 1 小时核实付款。",
+    "Payment is due within 20 minutes. The hold releases immediately if the original channel confirms rejection or expiry and there is no conflicting payment evidence. Verification can reserve stock for up to 1 hour.",
+    "支払い期限は20分です。元の決済経路が拒否または期限切れを確認し、ほかに支払いの証拠がなければ、確保は直ちに解除されます。確認のための確保は最長1時間です。",
+    "Срок оплаты — 20 минут. Резерв снимается сразу, если исходный канал подтвердил отказ или истечение срока и нет противоречащих сведений об оплате. На проверку резервируется не более 1 часа.",
+    "भुगतान के लिए 20 मिनट हैं। मूल भुगतान चैनल अस्वीकृति या समाप्ति की पुष्टि करे और भुगतान का कोई विरोधी प्रमाण न हो, तो आरक्षण तुरंत हट जाता है। जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है।",
+    "Bayaran perlu dibuat dalam 20 minit. Tempahan dilepaskan serta-merta apabila saluran asal mengesahkan penolakan atau tamat tempoh dan tiada bukti bayaran yang bercanggah. Stok ditempah sehingga 1 jam untuk pengesahan.",
+    "ต้องชำระเงินภายใน 20 นาที ระบบจะคืนสต็อกทันทีเมื่อช่องทางเดิมยืนยันว่าถูกปฏิเสธหรือหมดอายุและไม่มีหลักฐานการชำระเงินที่ขัดแย้งกัน ระบบกันสต็อกเพื่อตรวจสอบได้สูงสุด 1 ชั่วโมง"
   ],
   "付款页金额": [
     "付款页金额",
@@ -7261,6 +7297,15 @@
     "आपूर्ति ऑर्डर प्रत्येक खरीद का आरक्षित स्टॉक दिखाते हैं। अवैतनिक ऑर्डर की कोई समयसीमा नहीं है और वे केवल पूर्ण भुगतान या रद्दीकरण के बाद मुक्त होते हैं।",
     "Pesanan bekalan menyenaraikan inventori yang ditahan oleh setiap pembelian. Pesanan belum dibayar tiada had masa dan hanya dilepaskan selepas pembayaran penuh atau pembatalan.",
     "คำสั่งขายส่งแสดงสินค้าคงคลังที่กันไว้สำหรับการซื้อแต่ละครั้ง คำสั่งซื้อที่ยังไม่ชำระไม่มีจำกัดเวลา และปล่อยยอดที่กันไว้หลังชำระครบหรือยกเลิกเท่านั้น"
+  ],
+  "供货订单列出每笔采购占用的库存。付款限 20 分钟，核实原付款最多预占 1 小时。": [
+    "供货订单列出每笔采购占用的库存。付款限 20 分钟，核实原付款最多预占 1 小时。",
+    "Supply orders show the stock held for each purchase. Payment is due within 20 minutes. Stock can remain reserved for up to 1 hour to verify the original payment.",
+    "供給注文には各仕入れで確保した在庫が表示されます。支払いは20分以内です。元の支払いの確認のため、在庫を最長1時間確保します。",
+    "Заказы на поставку показывают запас, зарезервированный для каждой закупки. Срок оплаты — 20 минут. Для проверки исходного платежа запас резервируется не более чем на 1 час.",
+    "आपूर्ति आदेश हर खरीद के लिए आरक्षित स्टॉक दिखाते हैं। भुगतान 20 मिनट में करना है। मूल भुगतान की जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है।",
+    "Pesanan bekalan menunjukkan stok yang ditempah untuk setiap pembelian. Bayaran perlu dibuat dalam 20 minit. Stok boleh ditempah sehingga 1 jam untuk mengesahkan bayaran asal.",
+    "คำสั่งจัดส่งแสดงสต็อกที่กันไว้สำหรับแต่ละรายการ ต้องชำระเงินภายใน 20 นาที ระบบกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิม"
   ],
   "供货退款待付": [
     "供货退款待付",
@@ -10898,6 +10943,15 @@
     "Inventori pembekal yang ditahan",
     "สินค้าคงคลังของผู้จัดหาที่กันไว้"
   ],
+  "占用保留至": [
+    "占用保留至",
+    "Reservation held until",
+    "確保期限",
+    "Резерв до",
+    "आरक्षण की समयसीमा",
+    "Tempahan dikekalkan sehingga",
+    "กันสิทธิ์ไว้จนถึง"
+  ],
   "占用说明": [
     "占用说明",
     "Hold explanation",
@@ -11014,6 +11068,15 @@
     "मूल भुगतानकर्ता के स्पष्ट प्राधिकरण का प्रमाण",
     "Bukti kebenaran jelas daripada pembayar asal",
     "หลักฐานการอนุญาตอย่างชัดเจนของผู้ชำระเงินเดิม"
+  ],
+  "原付款存在收款记录，系统正在核实。请勿重复付款。": [
+    "原付款存在收款记录，系统正在核实。请勿重复付款。",
+    "A receipt exists for the original payment and is being verified. Please do not pay again.",
+    "元の支払いの入金記録を確認しています。再度の支払いはお控えください。",
+    "Есть запись о поступлении по исходному платежу. Идёт проверка. Не платите повторно.",
+    "मूल भुगतान की प्राप्ति का रिकॉर्ड है और उसकी जाँच चल रही है। दोबारा भुगतान न करें।",
+    "Terdapat rekod terimaan bagi bayaran asal dan ia sedang disahkan. Jangan bayar sekali lagi.",
+    "มีบันทึกการรับเงินสำหรับการชำระเงินเดิมและกำลังตรวจสอบ โปรดอย่าชำระเงินซ้ำ"
   ],
   "原付款币种": [
     "原付款币种",
@@ -11609,6 +11672,24 @@
     "Pembayaran asal menunggu pengesahan. Tindakan ini tidak dilakukan. Semak transaksi asal dahulu untuk mengelakkan pembayaran berganda.",
     "การชำระเงินเดิมรอการตรวจสอบ จึงยังไม่ได้ดำเนินการนี้ ตรวจสอบธุรกรรมเดิมก่อนเพื่อหลีกเลี่ยงการชำระซ้ำ"
   ],
+  "原订单已关闭，占用已释放。如已付款，请凭原订单编号和付款凭证联系经营方核实异常款项。": [
+    "原订单已关闭，占用已释放。如已付款，请凭原订单编号和付款凭证联系经营方核实异常款项。",
+    "The original order is closed and its reservation was released. If you paid, contact the operator with the original order number and proof of payment so they can review the payment exception.",
+    "元の注文は終了し、確保枠は解除されました。支払済みの場合は、元の注文番号と支払証明を添えて、入金の個別確認を運営者にご依頼ください。",
+    "Исходный заказ закрыт, резерв снят. Если вы заплатили, передайте оператору номер исходного заказа и подтверждение оплаты для проверки платежа.",
+    "मूल ऑर्डर बंद हो गया है और आरक्षण छोड़ दिया गया है। अगर आपने भुगतान किया है, तो मूल ऑर्डर नंबर और भुगतान के प्रमाण के साथ संचालक से संपर्क करें ताकि वह भुगतान की जाँच कर सके।",
+    "Pesanan asal telah ditutup dan tempahannya dilepaskan. Jika anda sudah membayar, hubungi pengendali dengan nombor pesanan asal dan bukti pembayaran untuk semakan pengecualian pembayaran.",
+    "ปิดคำสั่งซื้อเดิมและยกเลิกการกันสิทธิ์แล้ว หากชำระเงินแล้ว โปรดติดต่อผู้ดำเนินงานพร้อมหมายเลขคำสั่งซื้อเดิมและหลักฐานการชำระเงินเพื่อตรวจสอบรายการ"
+  ],
+  "原订单已超出付款或保留期限。真实收款已保留，请核对原订单与付款凭证，并按异常收款处理。": [
+    "原订单已超出付款或保留期限。真实收款已保留，请核对原订单与付款凭证，并按异常收款处理。",
+    "The original order's payment or reservation deadline has passed. The receipt has been retained. Check the original order and proof of payment and handle it as a payment exception.",
+    "元の注文の支払期限または確保期限を過ぎています。実際の入金記録は保存されています。元の注文と支払証明を確認し、入金の個別対応を行ってください。",
+    "Срок оплаты или резервирования исходного заказа истёк. Поступление сохранено. Сверьте исходный заказ и подтверждение оплаты и обработайте платёж в порядке исключения.",
+    "मूल ऑर्डर की भुगतान या आरक्षण अवधि खत्म हो गई है। प्राप्त राशि का रिकॉर्ड सुरक्षित है। मूल ऑर्डर और भुगतान का प्रमाण देखें और इसे भुगतान अपवाद के रूप में संभालें।",
+    "Tarikh akhir pembayaran atau tempahan pesanan asal telah berlalu. Penerimaan sebenar telah disimpan. Semak pesanan asal dan bukti pembayaran lalu urus sebagai pengecualian pembayaran.",
+    "พ้นกำหนดชำระเงินหรือระยะเวลากันสิทธิ์ของคำสั่งซื้อเดิมแล้ว ระบบเก็บข้อมูลเงินที่ได้รับจริงไว้ โปรดตรวจสอบคำสั่งซื้อเดิมและหลักฐานการชำระเงินแล้วจัดการเป็นกรณียกเว้น"
+  ],
   "原请求仍在处理中，请查询原请求状态": [
     "原请求仍在处理中，请查询原请求状态",
     "The original request is still processing; query its status",
@@ -11815,6 +11896,15 @@
     "मूल खरीद प्राप्ति ID",
     "ID penerimaan perolehan asal",
     "ID เงินรับจากการจัดซื้อเดิม"
+  ],
+  "原采购订单已关闭。之后收到的款项由经营方按异常办理。": [
+    "原采购订单已关闭。之后收到的款项由经营方按异常办理。",
+    "The original procurement order is closed. The operator reviews any payments received afterward.",
+    "元の仕入れ注文は終了しました。その後の入金は運営者が確認します。",
+    "Исходный заказ на закупку закрыт. Поступления после закрытия проверяет оператор.",
+    "मूल खरीद आदेश बंद है। इसके बाद मिले किसी भी भुगतान की समीक्षा संचालक करेगा।",
+    "Pesanan perolehan asal telah ditutup. Pengendali menyemak bayaran yang diterima selepas itu.",
+    "คำสั่งซื้อจัดหาเดิมปิดแล้ว ผู้ประกอบการจะตรวจสอบเงินที่ได้รับหลังจากนั้น"
   ],
   "原采购订单状态": [
     "原采购订单状态",
@@ -15830,6 +15920,15 @@
     "Salin ID",
     "คัดลอก ID"
   ],
+  "复制订单编号": [
+    "复制订单编号",
+    "Copy order number",
+    "注文番号をコピー",
+    "Копировать номер заказа",
+    "ऑर्डर नंबर कॉपी करें",
+    "Salin nombor pesanan",
+    "คัดลอกหมายเลขคำสั่งซื้อ"
+  ],
   "复制记录值": [
     "复制记录值",
     "Copy record value",
@@ -18638,6 +18737,15 @@
     "Menunggu pengesahan",
     "รอการตรวจสอบ"
   ],
+  "尚无法核实付款是否在原订单的付款期限内。真实收款已保留，请核对原订单与付款凭证。": [
+    "尚无法核实付款是否在原订单的付款期限内。真实收款已保留，请核对原订单与付款凭证。",
+    "Payment within the original order's deadline cannot yet be verified. The receipt has been retained. Check the original order and proof of payment.",
+    "元の注文の支払期限内に支払われたかをまだ確認できません。実際の入金記録は保存されています。元の注文と支払証明を確認してください。",
+    "Пока не удалось подтвердить оплату в срок по исходному заказу. Поступление сохранено. Сверьте исходный заказ и подтверждение оплаты.",
+    "अभी सत्यापित नहीं हो पाया है कि भुगतान मूल ऑर्डर की समयसीमा में हुआ था। प्राप्त राशि का रिकॉर्ड सुरक्षित है। मूल ऑर्डर और भुगतान का प्रमाण जाँचें।",
+    "Pembayaran dalam tempoh pesanan asal masih belum dapat disahkan. Penerimaan sebenar telah disimpan. Semak pesanan asal dan bukti pembayaran.",
+    "ยังยืนยันไม่ได้ว่าชำระเงินภายในกำหนดของคำสั่งซื้อเดิม ระบบเก็บข้อมูลเงินที่ได้รับจริงไว้ โปรดตรวจสอบคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
+  ],
   "尚无额度扣减来源记录。": [
     "尚无额度扣减来源记录。",
     "No credit allocation records yet.",
@@ -20122,6 +20230,15 @@
     "भुगतान सत्यापित",
     "Pembayaran disahkan",
     "ตรวจสอบการชำระเงินแล้ว"
+  ],
+  "已核实付款，等待异常处理。": [
+    "已核实付款，等待异常处理。",
+    "Payment verified. Review is pending.",
+    "支払いを確認しました。確認処理を待っています。",
+    "Оплата подтверждена. Требуется проверка.",
+    "भुगतान सत्यापित है। समीक्षा बाकी है।",
+    "Bayaran disahkan. Semakan sedang menunggu.",
+    "ยืนยันการชำระเงินแล้ว อยู่ระหว่างรอตรวจสอบ"
   ],
   "已核实供应成本结算币种": [
     "已核实供应成本结算币种",
@@ -22867,6 +22984,15 @@
     "एक पूर्ण भुगतान लंबित; डिलीवरी या रद्दीकरण तक आरक्षित",
     "Menunggu satu pembayaran penuh; dirizabkan sehingga penyerahan atau pembatalan",
     "รอชำระเต็มจำนวนหนึ่งครั้ง กันไว้จนกว่าจะส่งมอบหรือยกเลิก"
+  ],
+  "待整笔付款，未核实足额原付款时最多预占 1 小时。": [
+    "待整笔付款，未核实足额原付款时最多预占 1 小时。",
+    "Awaiting full payment. Stock is reserved for up to 1 hour while the original payment is verified.",
+    "全額の支払い待ちです。元の支払いを確認するため、在庫を最長1時間確保します。",
+    "Ожидается полная оплата. Запас резервируется не более чем на 1 час для проверки исходного платежа.",
+    "पूरे भुगतान की प्रतीक्षा है। मूल भुगतान की जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है।",
+    "Menunggu bayaran penuh. Stok ditempah sehingga 1 jam untuk mengesahkan bayaran asal.",
+    "รอชำระเงินเต็มจำนวน ระบบกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิม"
   ],
   "待服务ATG": [
     "待服务ATG",
@@ -34046,6 +34172,15 @@
     "Setiap kelompok perolehan dan terma keluar kontrak",
     "การจัดซื้อแต่ละชุดและเงื่อนไขการออกตามสัญญา"
   ],
+  "每笔采购订单须在创建后 20 分钟内完成整笔付款。系统最多预占供货库存 1 小时用于核实原付款，足额核实后交付。关闭后收到的款项按异常办理。": [
+    "每笔采购订单须在创建后 20 分钟内完成整笔付款。系统最多预占供货库存 1 小时用于核实原付款，足额核实后交付。关闭后收到的款项按异常办理。",
+    "Pay each procurement order in full within 20 minutes of creation. Stock is reserved for up to 1 hour while the original payment is verified. Delivery follows full verification. Payments received after closure require review.",
+    "仕入れ注文は作成から20分以内に全額をお支払いください。元の支払いの確認中は在庫を最長1時間確保し、全額確認後に納品します。注文終了後の入金は確認が必要です。",
+    "Оплатите заказ на закупку полностью в течение 20 минут после создания. Запас резервируется не более чем на 1 час для проверки исходного платежа. Поставка выполняется после подтверждения полной оплаты. Поступления после закрытия требуют проверки.",
+    "हर खरीद आदेश का पूरा भुगतान उसके बनने के 20 मिनट के भीतर करें। मूल भुगतान की जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है। पूरा भुगतान सत्यापित होने पर डिलीवरी होती है। बंद होने के बाद मिले भुगतान की समीक्षा ज़रूरी है।",
+    "Bayar setiap pesanan perolehan sepenuhnya dalam masa 20 minit selepas dibuat. Stok ditempah hingga 1 jam untuk mengesahkan bayaran asal. Penghantaran dibuat selepas bayaran penuh disahkan. Bayaran selepas penutupan perlu disemak.",
+    "ชำระคำสั่งซื้อจัดหาเต็มจำนวนภายใน 20 นาทีหลังสร้าง ระบบจะกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิมและส่งมอบเมื่อยืนยันยอดเต็ม เงินที่ได้รับหลังปิดคำสั่งซื้อต้องได้รับการตรวจสอบ"
+  ],
   "每行是一笔上游尝试。查询范围最多一个 UTC 日历月，可用完整请求或尝试编号查询历史记录。": [
     "每行是一笔上游尝试。查询范围最多一个 UTC 日历月，可用完整请求或尝试编号查询历史记录。",
     "Each row is one upstream attempt. A query covers up to one UTC calendar month. Use the full request or attempt ID to find older records.",
@@ -36863,6 +36998,15 @@
     "Gunakan pembayaran sebenar atau penerimaan manual yang disahkan; mencipta pesanan tidak menambah baki.",
     "ใช้การชำระเงินจริงหรือเงินรับที่ตรวจสอบด้วยตนเองแล้ว การสร้างคำสั่งซื้อไม่เพิ่มยอดคงเหลือ"
   ],
+  "真实收款已保留，请在收款记录按异常办理。原采购订单已关闭。": [
+    "真实收款已保留，请在收款记录按异常办理。原采购订单已关闭。",
+    "The receipt was recorded. Review it in the receipts workspace. The original procurement order is closed.",
+    "入金は記録されました。入金画面で確認してください。元の仕入れ注文は終了しています。",
+    "Поступление зафиксировано. Проверьте его в разделе поступлений. Исходный заказ на закупку закрыт.",
+    "प्राप्त भुगतान दर्ज है। प्राप्तियों में उसकी समीक्षा करें। मूल खरीद आदेश बंद है।",
+    "Terimaan telah direkodkan. Semaknya dalam ruang kerja terimaan. Pesanan perolehan asal telah ditutup.",
+    "บันทึกเงินที่ได้รับแล้ว โปรดตรวจสอบในหน้ารายการรับเงิน คำสั่งซื้อจัดหาเดิมปิดแล้ว"
+  ],
   "真实收款已登记，订单尚未关联；请在收款记录核对金额和原订单，原付款未知时先核实原交易": [
     "真实收款已登记，订单尚未关联；请在收款记录核对金额和原订单，原付款未知时先核实原交易",
     "The actual receipt has been recorded, but the order is not linked yet. Check the amount and original order in Receipts. Verify any unresolved original payment first.",
@@ -37582,6 +37726,15 @@
     "प्रदाता भुगतान की पुष्टि करें",
     "Sahkan pembayaran penyedia",
     "ยืนยันการชำระเงินกับผู้ให้บริการ"
+  ],
+  "确认采购金额、分段赠送与退出条款。请在下单后 20 分钟内完成整笔付款。供货库存最多预占 1 小时用于核实原付款。": [
+    "确认采购金额、分段赠送与退出条款。请在下单后 20 分钟内完成整笔付款。供货库存最多预占 1 小时用于核实原付款。",
+    "Confirm the purchase amount, tiered bonus, and exit terms. Pay in full within 20 minutes of placing the order. Stock is reserved for up to 1 hour to verify the original payment.",
+    "仕入れ金額、段階別ボーナス、終了条件を確認してください。注文から20分以内に全額をお支払いください。元の支払いの確認に、在庫を最長1時間確保します。",
+    "Подтвердите сумму закупки, ступенчатый бонус и условия выхода. Оплатите заказ полностью в течение 20 минут. Запас резервируется не более чем на 1 час для проверки исходного платежа.",
+    "खरीद राशि, स्तरवार बोनस और समाप्ति की शर्तों की पुष्टि करें। आदेश देने के 20 मिनट के भीतर पूरा भुगतान करें। मूल भुगतान की जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है।",
+    "Sahkan jumlah pembelian, bonus berperingkat dan syarat penamatan. Bayar sepenuhnya dalam masa 20 minit selepas pesanan dibuat. Stok ditempah sehingga 1 jam untuk mengesahkan bayaran asal.",
+    "ยืนยันยอดจัดซื้อ โบนัสตามขั้น และเงื่อนไขการยุติ กรุณาชำระเต็มจำนวนภายใน 20 นาทีหลังสั่งซื้อ ระบบกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิม"
   ],
   "确认阶梯报价": [
     "确认阶梯报价",
@@ -41363,6 +41516,15 @@
     "Hak daripada bayaran pesanan",
     "สิทธิ์จากการชำระคำสั่งซื้อ"
   ],
+  "订单保留期已结束。如已付款，请凭原订单编号和付款凭证联系经营方核实。": [
+    "订单保留期已结束。如已付款，请凭原订单编号和付款凭证联系经营方核实。",
+    "The order reservation period has ended. If you paid, contact the operator with the original order number and proof of payment.",
+    "注文の確保期間が終了しました。支払済みの場合は、元の注文番号と支払証明を添えて運営者にお問い合わせください。",
+    "Срок резервирования заказа истёк. Если вы заплатили, сообщите оператору номер исходного заказа и предоставьте подтверждение оплаты.",
+    "ऑर्डर की आरक्षण अवधि खत्म हो गई है। अगर आपने भुगतान किया है, तो मूल ऑर्डर नंबर और भुगतान के प्रमाण के साथ संचालक से संपर्क करें।",
+    "Tempoh tempahan pesanan telah tamat. Jika anda sudah membayar, hubungi pengendali dengan nombor pesanan asal dan bukti pembayaran.",
+    "สิ้นสุดระยะเวลาการกันสิทธิ์ของคำสั่งซื้อแล้ว หากชำระเงินแล้ว โปรดติดต่อผู้ดำเนินงานพร้อมหมายเลขคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
+  ],
   "订单关联业务": [
     "订单关联业务",
     "Order related records",
@@ -41389,6 +41551,15 @@
     "ऑर्डर कार्रवाइयाँ",
     "Tindakan pesanan",
     "การดำเนินการคำสั่งซื้อ"
+  ],
+  "订单占用已释放，已记录的款项将按异常收款处理。请凭原订单编号和付款凭证联系经营方。": [
+    "订单占用已释放，已记录的款项将按异常收款处理。请凭原订单编号和付款凭证联系经营方。",
+    "The order reservation was released. The recorded payment will be handled as a payment exception. Contact the operator with the original order number and proof of payment.",
+    "注文の確保枠は解除されました。記録された入金は個別対応となります。元の注文番号と支払証明を添えて運営者にお問い合わせください。",
+    "Резерв по заказу снят. Зарегистрированный платёж будет обработан в порядке исключения. Передайте оператору номер исходного заказа и подтверждение оплаты.",
+    "ऑर्डर का आरक्षण छोड़ दिया गया है। दर्ज भुगतान को अपवाद के रूप में संभाला जाएगा। मूल ऑर्डर नंबर और भुगतान के प्रमाण के साथ संचालक से संपर्क करें।",
+    "Tempahan pesanan telah dilepaskan. Bayaran yang direkodkan akan diurus sebagai pengecualian pembayaran. Hubungi pengendali dengan nombor pesanan asal dan bukti pembayaran.",
+    "ยกเลิกการกันสิทธิ์ของคำสั่งซื้อแล้ว รายการชำระเงินที่บันทึกไว้จะเข้าสู่การจัดการกรณียกเว้น โปรดติดต่อผู้ดำเนินงานพร้อมหมายเลขคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
   ],
   "订单实付金额": [
     "订单实付金额",
@@ -42559,6 +42730,15 @@
     "Gkash भुगतान पृष्ठ पर राशि की पुष्टि करके भुगतान करें, फिर इस ऑर्डर की जाँच के लिए लौटें।",
     "Sahkan amaun dan bayar pada halaman Gkash, kemudian kembali untuk menyemak pesanan ini.",
     "ตรวจสอบยอดและชำระเงินในหน้า Gkash แล้วกลับมาตรวจสอบคำสั่งซื้อเดิม"
+  ],
+  "请在下单后 20 分钟内付款。付款未核实的订单最迟保留至下单后 1 小时。": [
+    "请在下单后 20 分钟内付款。付款未核实的订单最迟保留至下单后 1 小时。",
+    "Pay within 20 minutes of placing the order. Orders with unverified payments are held for at most one hour from creation.",
+    "注文から20分以内にお支払いください。入金を確認できない注文の確保は、注文から最長1時間です。",
+    "Оплатите заказ в течение 20 минут после оформления. Заказы с неподтверждённой оплатой резервируются не дольше часа с момента создания.",
+    "ऑर्डर करने के 20 मिनट के भीतर भुगतान करें। जिन ऑर्डर का भुगतान सत्यापित नहीं हुआ है, उनका आरक्षण ऑर्डर बनते ही अधिकतम एक घंटे तक रहता है।",
+    "Bayar dalam masa 20 minit selepas membuat pesanan. Pesanan yang bayarannya belum disahkan dikekalkan selama maksimum satu jam dari masa dicipta.",
+    "โปรดชำระเงินภายใน 20 นาทีหลังสร้างคำสั่งซื้อ ระบบจะกันสิทธิ์สำหรับคำสั่งซื้อที่ยังไม่ได้ยืนยันการชำระเงินไม่เกิน 1 ชั่วโมงนับจากเวลาที่สร้าง"
   ],
   "请在停业与接管页面查看并办理客户权益承接。双方资金交接在线下处理。": [
     "请在停业与接管页面查看并办理客户权益承接。双方资金交接在线下处理。",
@@ -45097,6 +45277,15 @@
     "शुरुआत (UTC)",
     "Mula (UTC)",
     "เริ่ม (UTC)"
+  ],
+  "超时收款待核实": [
+    "超时收款待核实",
+    "Late payment needs review",
+    "期限後の入金は要確認",
+    "Просроченный платёж требует проверки",
+    "देर से मिले भुगतान की जाँच बाकी है",
+    "Bayaran lewat perlu disemak",
+    "การชำระเกินกำหนดรอตรวจสอบ"
   ],
   "超过 {from} 结算币种 的部分赠送 {percent}%": [
     "超过 {from} 结算币种 的部分赠送 {percent}%",
@@ -49094,6 +49283,15 @@
     "Pesanan perolehan telah dicipta. Semak status pembayaran dan penyerahan.",
     "สร้างคำสั่งซื้อจัดซื้อแล้ว โปรดตรวจสอบสถานะการชำระเงินและส่งมอบ"
   ],
+  "采购订单显示付款和预占截止时间。新增采购请打开采购报价。": [
+    "采购订单显示付款和预占截止时间。新增采购请打开采购报价。",
+    "Procurement orders show the payment and reservation deadlines. Open procurement quotes to make a new purchase.",
+    "仕入れ注文には支払い期限と在庫確保期限が表示されます。新規に仕入れるには、仕入れ見積もりを開いてください。",
+    "В заказах на закупку указаны сроки оплаты и резерва. Для новой закупки откройте предложения.",
+    "खरीद आदेश भुगतान और आरक्षण की समय सीमाएँ दिखाते हैं। नई खरीद के लिए खरीद कोटेशन खोलें।",
+    "Pesanan perolehan menunjukkan tarikh akhir bayaran dan tempahan. Buka sebut harga perolehan untuk pembelian baharu.",
+    "คำสั่งซื้อจัดหาแสดงกำหนดชำระเงินและกำหนดสิ้นสุดการกันสต็อก เปิดใบเสนอราคาจัดหาเพื่อซื้อใหม่"
+  ],
   "采购账面成本 结算币种": [
     "采购账面成本 结算币种",
     "Procurement book cost settlement currency",
@@ -50479,6 +50677,15 @@
     "आरक्षण, वास्तविक शुल्क और प्रतिधारण",
     "Rizab, caj sebenar dan penyimpanan",
     "ยอดสำรอง ยอดเรียกเก็บจริง และการเก็บรักษา"
+  ],
+  "预占截止": [
+    "预占截止",
+    "Reservation deadline",
+    "在庫確保期限",
+    "Срок резерва",
+    "आरक्षण की समय सीमा",
+    "Tarikh akhir tempahan",
+    "กำหนดสิ้นสุดการกันสต็อก"
   ],
   "预占是请求执行中的临时占用，实际结算后释放差额；重复查询或取得同一结果不会新增调用费。模型价格在受理时锁定，账单保留元数据及纠正关联。": [
     "预占是请求执行中的临时占用，实际结算后释放差额；重复查询或取得同一结果不会新增调用费。模型价格在受理时锁定，账单保留元数据及纠正关联。",

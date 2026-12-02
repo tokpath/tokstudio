@@ -220,28 +220,31 @@ type Hint struct {
 // Public fields are persisted evidence; construct facts only in a real driver or
 // the explicitly authorized manual verification service.
 type Fact struct {
+	AllocationReadyAt *time.Time `json:"-"`
 	// MerchantNet is the actual asset received by the operator, independently
 	// of the payer amount and of the customer's order entitlement.
-	MerchantNet    *Money                   `json:"merchant_net,omitempty"`
-	MerchantFee    *Money                   `json:"merchant_fee,omitempty"`
-	ID             string                   `json:"id"`
-	Kind           string                   `json:"kind"` // receipt | refund | chargeback
-	OperatorID     string                   `json:"operator_id"`
-	MerchantID     string                   `json:"merchant_id"`
-	Driver         string                   `json:"driver"`
-	OrderID        string                   `json:"order_id"`
-	ProviderID     string                   `json:"provider_id"`
-	Money          Money                    `json:"money"`
-	OccurredAt     *time.Time               `json:"occurred_at,omitempty"`
-	ObservedAt     time.Time                `json:"observed_at"`
-	Evidence       json.RawMessage          `json:"evidence"`
-	ExecutionValue *MoneyValue              `json:"execution_value,omitempty"`
-	ExternalRefund *ExternalRefundExecution `json:"external_refund,omitempty"`
-	RefundSource   *RefundSource            `json:"refund_source,omitempty"`
-	proof          bool
+	MerchantNet     *Money                   `json:"merchant_net,omitempty"`
+	MerchantFee     *Money                   `json:"merchant_fee,omitempty"`
+	ID              string                   `json:"id"`
+	Kind            string                   `json:"kind"` // receipt | refund | chargeback
+	OperatorID      string                   `json:"operator_id"`
+	MerchantID      string                   `json:"merchant_id"`
+	Driver          string                   `json:"driver"`
+	OrderID         string                   `json:"order_id"`
+	ProviderID      string                   `json:"provider_id"`
+	Money           Money                    `json:"money"`
+	OccurredAt      *time.Time               `json:"occurred_at,omitempty"`
+	ObservedAt      time.Time                `json:"observed_at"`
+	FirstVerifiedAt time.Time                `json:"-"`
+	Evidence        json.RawMessage          `json:"evidence"`
+	ExecutionValue  *MoneyValue              `json:"execution_value,omitempty"`
+	ExternalRefund  *ExternalRefundExecution `json:"external_refund,omitempty"`
+	RefundSource    *RefundSource            `json:"refund_source,omitempty"`
+	proof           bool
 	// An independent upper bound from authenticated provider evidence. The
 	// normal observation time is measured by the database when it saves a fact.
 	verifiedObservation time.Time
+	initialVerification bool
 }
 
 func (f Fact) Verified() bool {

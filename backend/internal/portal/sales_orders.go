@@ -64,7 +64,7 @@ func (a *Application) salesOrders(ctx context.Context, operator, cursor, search,
 	 UNION ALL
 	 SELECT o.id,o.created_at,o.status,'supply' AS kind,b.name AS counterparty,
 	 concat_ws(' ',o.id::text,o.name,o.status,'supply 供货采购',b.name) AS search_text,
-	 (o.status='awaiting_payment' AND o.allocated_money=0) AS collectable
+	 (o.status='awaiting_payment' AND o.allocated_money=0 AND o.hold_expires_at>statement_timestamp()) AS collectable
 	 FROM cooperation_purchase_orders o JOIN organization_operators b ON b.id=o.buyer_id
 	 WHERE o.supplier_id=?
 	) AS sales_orders`

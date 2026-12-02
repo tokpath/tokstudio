@@ -190,6 +190,7 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
       paid_money: paid.data,
       amount_money: amount.data,
       has_verified_receipt: row.values.has_verified_receipt === true,
+      reservation_closed: row.values.reservation_closed === true,
       payment_state: typeof row.values.payment_state === "string" ? row.values.payment_state : undefined,
     }, now);
     return status && status !== row.status ? { ...row, status } : row;
@@ -421,6 +422,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
   const linkedRefundIDs = new Set(refundCases.flatMap(row => { const legs = rows.filter(leg => leg.values.record_kind === "leg" && leg.values.case_id === row.id); return [row.id, ...legs.map(leg => leg.id), ...rows.filter(payment => legs.some(leg => payment.values.leg_id === leg.id)).map(payment => payment.id)]; }));
   const orphanRefunds = rows.filter(row => !linkedRefundIDs.has(row.id));
   const actions = (row: Entity) => <div className="flex flex-wrap items-center gap-1 text-brand-emphasis">
+    {resourceName === "payments" && row.values.receipt_review_status === "late_payment_review" && operatorID && canReadResource(workspace, "refunds") && <Button asChild variant="ghost" size="sm"><Link href={operatorResourcePath(operatorID, "refunds")}>{t("退款与冲正")}</Link></Button>}
     {customer && resourceName === "topups" && <Button asChild variant="ghost" size="sm"><Link href={customerOrderRecordHref("topup", row.id)}>{t("查看订单详情")}</Link></Button>}
     {showInspect && (inspectionLinks && operatorID && ["customers", "orders"].includes(resourceName) ? <Button asChild variant="ghost" size="sm"><Link href={subjectURL(operatorID, resourceName, row.id, typeof window !== "undefined" ? window.location.pathname + window.location.search : undefined)} onClick={event => { if (onInspect && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) { event.preventDefault(); inspect(row); } }}>{inspectLabel}<ArrowUpRight size={13} aria-hidden className="ml-1" /></Link></Button> : <Button type="button" variant="ghost" size="sm" onClick={() => inspect(row)}>{inspectLabel}<ArrowUpRight size={13} aria-hidden className="ml-1" /></Button>)}{editOperation && (!row.allowed_actions || row.allowed_actions.includes(editOperation.name)) && <Button type="button" variant="ghost" size="sm" onClick={() => selectOperation({ ...editOperation, label: editable.label }, row)}>{t(editable.label)}
     </Button>}{rowOperations(row).map(operation => <Button key={operation.name} type="button" variant="ghost" size="sm" onClick={() => selectOperation(operation, row)}>{t(operation.label)}
@@ -440,7 +442,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
       </p>}
       </Notice>
     </div>)}
-    {resourceName === "procurement" && <div className="mb-5"><div role="tablist" aria-label={t("采购办理事项")} className="flex flex-wrap gap-2">{[["orders", businessView === "supplier" ? "供货订单" : "采购订单"], ["quotes", businessView === "supplier" ? "供货报价" : "采购报价"], ["automatic", "自动补货"]].filter(([key]) => key !== "automatic" || businessView !== "supplier").map(([key, title]) => <Button key={key} role="tab" aria-selected={procurementTab === key} variant={procurementTab === key ? "default" : "outline"} onClick={() => setProcurementTab(key)}>{t(title)}</Button>)}</div><p className="mt-3 text-xs leading-6 text-ink-mute">{t(businessView === "supplier" ? "供货订单列出每一笔采购占用的库存。未付款订单不限时，直到付清或取消后才释放。" : procurementTab === "quotes" ? "选择已生效报价创建采购订单。创建后即占用供货库存，付款并交付后才增加采购余额。" : procurementTab === "automatic" ? "在此管理有限补货授权和原执行结果。结果未知时只查询原付款。" : "每一行显示这笔订单占用的供货库存。未付款不限时，直到付清或取消。需要新增采购时打开采购报价。")}</p></div>}
+    {resourceName === "procurement" && <div className="mb-5"><div role="tablist" aria-label={t("采购办理事项")} className="flex flex-wrap gap-2">{[["orders", businessView === "supplier" ? "供货订单" : "采购订单"], ["quotes", businessView === "supplier" ? "供货报价" : "采购报价"], ["automatic", "自动补货"]].filter(([key]) => key !== "automatic" || businessView !== "supplier").map(([key, title]) => <Button key={key} role="tab" aria-selected={procurementTab === key} variant={procurementTab === key ? "default" : "outline"} onClick={() => setProcurementTab(key)}>{t(title)}</Button>)}</div><p className="mt-3 text-xs leading-6 text-ink-mute">{t(businessView === "supplier" ? "供货订单列出每笔采购占用的库存。付款限 20 分钟，核实原付款最多预占 1 小时。" : procurementTab === "quotes" ? "选择已生效报价创建采购订单。创建后即占用供货库存，付款并交付后才增加采购余额。" : procurementTab === "automatic" ? "在此管理有限补货授权和原执行结果。结果未知时只查询原付款。" : "采购订单显示付款和预占截止时间。新增采购请打开采购报价。")}</p></div>}
     {operatorID && ["procurement", "operators"].includes(resourceName) && workspace?.permissions.some(permission => ["*", "cooperation.manage"].includes(permission)) && <p className="mb-4 text-sm"><Link className="text-brand-emphasis underline" href={`/manage/${encodeURIComponent(operatorID)}/contracts`}>{t("上传或查看可选合作合同")}</Link></p>}
     {resourceName !== "providers" && (toolbar || operations.length > 0 || customerPayout) && <div className="th-toolbar">{customerPayout && <CustomerWithdrawalBar wallet={payoutWallet} minimum={page.summary?.find(item => item.label === "最低提现额度")} />}{toolbar}
       <div className={`${customerPayout ? "ml-auto " : ""}flex flex-wrap items-center gap-2`}>{primaryOperations.map((operation, index) => resourceName === "mail" && operation.name === "test" ? <MailTestButton key={operation.name} path={operation.path} /> : <Button key={operation.name} type="button" variant={index === 0 && operation.name !== "instructions" ? "default" : "outline"} onClick={() => selectOperation(operation)}>{t(operation.label)}
@@ -485,6 +487,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     {invoiceID && <InvoiceFiles scope={`${scope}/${resourceName}`} invoiceID={invoiceID} upload={!customer && resourceName === "invoices"} close={() => setInvoiceID("")} />}
     {facts && <OperatorPanel open title={recordTitle(facts, resourceName, locale)} description={t("记录 {id}", { id: facts.id })} close={() => setFacts(undefined)}>
       <div className="mb-5 space-y-3"><OriginalRecordID id={facts.id} />{facts.status && <Status value={facts.status} labels={supplierEvidence ? supplierEvidenceLabels : recordStatusLabels(resourceName)} />}
+        {resourceName === "payments" && facts.values.receipt_review_status === "late_payment_review" && <Notice>{t("原订单已超出付款或保留期限。真实收款已保留，请核对原订单与付款凭证，并按异常收款处理。")}</Notice>}
       </div>
       {resourceName === "supplier-costs" && operatorID && <SupplierStatementComparison operatorID={operatorID} row={facts} />}
       <dl className="grid gap-5 sm:grid-cols-2">{page.columns.filter(column => column.key !== "id" && (column.key === "status" || hasResourceValue(facts.values[column.key]))).map(column => <div key={column.key} className="min-w-0">
@@ -628,6 +631,7 @@ export function ResourceValue({ value, kind = "text", field, settlementCurrency 
   const monetary = useMonetary();
   if (field === "unit" && value === "MONEY") return <span>{monetary.currency}</span>;
   if (value === null || value === undefined) return <span className="text-ink-mute">—</span>;
+  if (field === "receipt_review_status" && value === "late_payment_review") return <Status value="pending_verification" labels={{ pending_verification: "超时收款待核实" }} />;
   if (field === "gift_tiers") return <PurchaseTierSummary value={value} currency={settlementCurrency} />;
   if (field === "record_kind" && typeof value === "string") return <span>{recordKindLabel(value, locale)}</span>;
   if (kind === "link" && typeof value === "string" && (value.startsWith("/manage/") || value.startsWith("/api/v1/operators/"))) return <a className="text-brand-emphasis underline" href={value}>{field === "contract_url" ? t("查看私有合同") : value.includes("download") || value.endsWith("/content") ? t("下载私有文件") : t("进入业务办理")}
@@ -711,6 +715,7 @@ export function factLabel(key: string, locale: Locale): string {
 }
 
 const savedFactLabels: Record<string, string> = {
+  verified_order_id: "原订单", receipt_review_status: "办理状态",
   applicant:"申请人", applicant_kind:"申请类型", issuer_name:"实际供货开票方", buyer_operator_id:"采购经营方",
  "used_uses": "已用名额", "reserved_uses": "待付款占用", "total_use_limit": "活动总名额", "combined_campaign_names": "已开放组合的 KOL 活动", "direct_percent": "直接邀请佣金 %", "indirect_percent": "间接邀请佣金 %", "concession_percent": "让利百分点",
   "name": "名称",

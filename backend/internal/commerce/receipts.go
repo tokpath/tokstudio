@@ -20,6 +20,8 @@ func (s *Service) RecordManualReceipt(ctx context.Context, tx *gorm.DB, actorID 
 		}
 		fact.Provider = "manual"
 		fact.VerifiedBy = "staff:" + actorID
+		fact.FirstVerifiedAt = time.Time{}
+		fact.AllocationReadyAt = nil
 		if fact.SettlementNetAmount == nil && fact.OriginalFeeAmount == nil && fact.OriginalNetAmount == nil {
 			// Staff register the funds actually received offline. There is no
 			// provider settlement to infer from the order amount.
@@ -40,6 +42,9 @@ func (s *Service) RecordManualReceipt(ctx context.Context, tx *gorm.DB, actorID 
 // verified provider fact. It records gross customer value and merchant fees
 // once; fees never reduce the customer's agreed order entitlement.
 func (s *Service) RecordReceipt(ctx context.Context, tx *gorm.DB, f VerifiedReceipt) (out Receipt, err error) {
+	if f.VerifiedOrderID != nil && !validID(*f.VerifiedOrderID) {
+		return out, ErrInvalidInput
+	}
 	f.Currency = strings.ToUpper(strings.TrimSpace(f.Currency))
 	if _, e := currency.ParseISO(f.Currency); e != nil || f.Currency == "XXX" || f.Currency == "XTS" {
 		return out, ErrInvalidInput
@@ -130,7 +135,18 @@ func (s *Service) RecordReceipt(ctx context.Context, tx *gorm.DB, f VerifiedRece
 			out = Receipt(old)
 			return nil
 		}
-		r := receiptRow{PaymentFeeMoney: f.PaymentFeeMoney, OriginalFeeAmount: f.OriginalFeeAmount, OriginalNetAmount: f.OriginalNetAmount, ID: uuid.NewString(), OperatorID: f.OperatorID, Provider: f.Provider, ProviderReceiptID: f.ProviderReceiptID, Fingerprint: fp, GrossMoney: f.GrossMoney, NetMoney: f.NetMoney, FeeMoney: f.FeeMoney, FeeStatus: f.FeeStatus, Currency: f.Currency, OriginalAmount: f.OriginalAmount, Network: f.Network, RecipientReference: f.RecipientReference, PayerReference: f.PayerReference, ValuationEvidence: f.ValuationEvidence, VerificationEvidence: f.VerificationEvidence, VerifiedBy: f.VerifiedBy, PaidAt: f.PaidAt, ObservedAt: f.ObservedAt, SettledAt: f.SettledAt, CreatedAt: s.now()}
+		var now time.Time
+		if err := tx.Raw("SELECT clock_timestamp()").Scan(&now).Error; err != nil {
+			return err
+		}
+		if f.FirstVerifiedAt.IsZero() {
+			f.FirstVerifiedAt = now
+		}
+		r := receiptRow{FirstVerifiedAt: f.FirstVerifiedAt, VerifiedOrderID: f.VerifiedOrderID, PaymentFeeMoney: f.PaymentFeeMoney, OriginalFeeAmount: f.OriginalFeeAmount, OriginalNetAmount: f.OriginalNetAmount, ID: uuid.NewString(), OperatorID: f.OperatorID, Provider: f.Provider, ProviderReceiptID: f.ProviderReceiptID, Fingerprint: fp, GrossMoney: f.GrossMoney, NetMoney: f.NetMoney, FeeMoney: f.FeeMoney, FeeStatus: f.FeeStatus, Currency: f.Currency, OriginalAmount: f.OriginalAmount, Network: f.Network, RecipientReference: f.RecipientReference, PayerReference: f.PayerReference, ValuationEvidence: f.ValuationEvidence, VerificationEvidence: f.VerificationEvidence, VerifiedBy: f.VerifiedBy, PaidAt: f.PaidAt, ObservedAt: f.ObservedAt, SettledAt: f.SettledAt, CreatedAt: now}
+		r.AllocationReadyAt = f.AllocationReadyAt
+		if f.Provider == "manual" && f.PaidAt != nil && f.VerifiedOrderID != nil {
+			r.AllocationReadyAt = &now
+		}
 		if err := tx.Create(&r).Error; err != nil {
 			return err
 		}
@@ -244,11 +260,33 @@ func (s *Service) AllocateReceipt(ctx context.Context, tx *gorm.DB, in AllocateR
 		if receipt.OperatorID != in.OperatorID || o.OperatorID != in.OperatorID {
 			return ErrScope
 		}
+		firstVerifiedAt := receipt.FirstVerifiedAt
+		if receipt.VerifiedOrderID == nil {
+			if err := tx.Raw("SELECT clock_timestamp()").Scan(&firstVerifiedAt).Error; err != nil {
+				return err
+			}
+		} else if *receipt.VerifiedOrderID != o.ID {
+			return ErrScope
+		}
+		if !o.ReceiptWithinReservation(firstVerifiedAt) {
+			return ErrReservationExpired
+		}
 		if receipt.PaidAt != nil && receipt.PaidAt.After(o.ExpiresAt) {
 			return ErrLatePayment
 		}
 		if receipt.PaidAt == nil && receipt.ObservedAt.After(o.ExpiresAt) {
 			return ErrTimingUnverified
+		}
+		if receipt.VerifiedOrderID != nil {
+			var readyAt time.Time
+			if receipt.AllocationReadyAt != nil {
+				readyAt = *receipt.AllocationReadyAt
+			} else if err := tx.Raw("SELECT clock_timestamp()").Scan(&readyAt).Error; err != nil {
+				return err
+			}
+			if !o.ReceiptWithinReservation(readyAt) {
+				return ErrReservationExpired
+			}
 		}
 		if o.Status == "completed" {
 			return ErrOrderState

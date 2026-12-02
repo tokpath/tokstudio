@@ -63,9 +63,12 @@ function schema(zodSchema, depth = 0) {
   }
 }
 const schemas={};for(const[k,v]of Object.entries(out.exports))if(k.endsWith('Schema')||k==='Decimal'||k==='SignedDecimal')schemas[k.replace(/Schema$/,'')]=schema(v);
-schemas.Order.properties.status.description = 'Unpaid orders with an elapsed payment deadline have status expired. Actual receipts continue to be verified against their original order.';
+schemas.Order.properties.status.description = 'Expired means payment is no longer available. Read reservation_closed to distinguish release of the reservation from the end of checkout.';
+schemas.Order.properties.expires_at.description = 'Normal payment ends 20 minutes after original order creation. A specific payment quote may end earlier.';
+schemas.Order.properties.hold_expires_at.description = 'Latest time to keep an order with no verified deliverable payment reserved, one hour after original order creation.';
+schemas.Order.properties.reservation_closed.description = 'The order was closed and its outstanding reservations were released after the cutoff or an earlier confirmed failure.';
 schemas.Order.properties.has_verified_receipt.description = 'A verified receipt or receipt fact exists for this order, including amounts awaiting settlement or matching.';
-schemas.Order.properties.can_reconcile_payment.description = 'The original online payment can still be checked with the provider after the payment deadline.';
+schemas.Order.properties.can_reconcile_payment.description = 'The customer can check the original online payment during the order reservation window.';
 schemas.Plan.properties.purchase_atg.description = 'Purchased ATG from the published quote. New package quotes calculate this value from the settlement-currency list price and the effective global ATG ratio.';
 schemas.Quote.properties.purchase_atg.description = 'Purchased ATG from the reviewed package list price. Activity discounts change the order payment amount and preserve this quantity.';
 const ref=n=>({$ref:'#/components/schemas/'+n}),str={type:'string'},bool={type:'boolean'},uuid={type:'string',format:'uuid'},integer={type:'integer',minimum:0},decimal=ref('LedgerDecimal'),priceDecimal=ref('Decimal'),obj=(p,r=Object.keys(p))=>({type:'object',properties:p,required:r,additionalProperties:false}),array=s=>({type:'array',items:s}),collection=n=>obj({items:array(ref(n)),next_cursor:{type:['string','null']}},['items']);
@@ -159,9 +162,9 @@ schemas.Quote.properties.id.description = 'Temporary checkout quote ID scoped to
 paths['/v1/me/orders'].post.responses['404'].description += '. A new order requires an active checkout quote. Reuse the original Idempotency-Key to recover a committed order after its quote expires.';
 for(const pathname of ['/v1/me/orders/{id}/payment/open','/v1/operators/{operatorId}/procurement/{id}/open_payment']) {
   const open = add('post',pathname,'Open the original Gkash checkout','GkashOpenResult','GkashOpenRequest');
-  open.description = 'Send the current gkash_generation from the selected checkout. Each eligible action issues its form once. Reopening after the first form requires the original KVoucher order to report pending_payment and return a fresh Cart ID. A replay, stale generation or concurrent open returns payment_already_opened with no form. The current generation is included in either success response.';
+  open.description = 'Send the current gkash_generation from the selected checkout within the original order payment period. Each eligible action issues its form once. Reopening after the first form requires the original KVoucher order to report pending_payment and return a fresh Cart ID. A replay, stale generation or concurrent open returns payment_already_opened with no form. The current generation is included in either success response.';
 }
-for (const pathname of ['/v1/me/orders/{id}/payment/open', '/v1/me/orders/{id}/payment-method']) {
+for (const pathname of ['/v1/me/orders/{id}/payment/open', '/v1/me/orders/{id}/payment-method', '/v1/operators/{operatorId}/procurement/{id}/open_payment']) {
   paths[pathname].post.responses['409'].description += '. Expired orders return order_expired. A new payment requires a new order.';
 }
 add('get','/v1/me/requests/{id}','Own usage, exact billing components and source allocation','Request');const result=add('get','/v1/me/requests/{id}/result','Read own private temporary result; expired result returns410',{});result.responses['200'].content={'application/json':{schema:{}},'application/octet-stream':{schema:{type:'string',contentEncoding:'binary'}}};
@@ -392,6 +395,9 @@ const hook=add('post','/v1/payments/webhooks/{merchantId}','Persist and verify o
 const kvoucherHook=add('post','/v1/payments/webhooks/kvoucher/{operatorId}','Verify a KVoucher merchant webhook and record the order hint',{},null,'webhook');kvoucherHook.description='One URL per operator. Signature is HMAC-SHA256 over the raw body using the hex SHA-256 of the webhook secret registered for that operator. Retrieving the reload code records the receipt; a Gkash return URL is not payment evidence. Each checkout freezes the actual MYR amount using the channel quote where available, otherwise the configured reference source. Verified receipts always retain the actual MYR amount. Missing, expired or mismatched quote relations require settlement confirmation and never imply full payment of the order.';kvoucherHook.requestBody={required:true,content:{'application/json':{schema:{}}}};
 paths['/v1/operators/{operatorId}/takeovers'].get.responses['200'].content=json('Takeovers');
  require(path.join(root,'backend/openapi/operator-inputs.cjs'))({root,schemas,paths,add,obj,str,bool,integer,uuid,decimal,priceDecimal,ref,array,json});
+paths['/v1/operators/{operatorId}/procurement/{id}/checkout'].post.description += ' Payment ends 20 minutes after original order creation. The order can remain reserved for up to one hour from creation while the original payment is checked. The response order includes expires_at and hold_expires_at.';
+paths['/v1/operators/{operatorId}/procurement/{id}/checkout'].post.responses['409'].description += '. Expired orders return order_expired.';
+paths['/v1/operators/{operatorId}/payments/{id}/allocate'].post.responses['409'].description += '. payment_window_expired means payment or reservation expired. payment_timing_unverified means timely payment has yet to be verified. In either case the original receipt remains recorded for review.';
 for (const pathname of ['/v1/auth/login', '/v1/auth/registrations', '/v1/auth/registrations/resend', '/v1/auth/verify', '/v1/auth/password-resets', '/v1/auth/password-resets/resend', '/v1/auth/password-resets/complete', '/v1/auth/staff-password', '/v1/auth/staff-invitations/accept', '/v1/me/account/email-changes', '/v1/me/orders/quotes', '/v1/me/orders', '/v1/operators/{operatorId}/staff', '/v1/operators/{operatorId}/operators/{id}/invite_owner', '/v1/operators/{operatorId}/mail/test']) {
   paths[pathname].post.responses['503'].description += '. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.';
 }

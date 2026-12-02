@@ -167,16 +167,21 @@ func (a *Application) operatorCommand(c *gin.Context) {
 				businessKey, _ := key(c)
 				fact.ProviderReceiptID = payments.ManualReference("receipt", op.ID, businessKey)
 			}
-			if in.OrderID != "" {
-				if e = payments.LockOrderPayment(tx, in.OrderID); e != nil {
+			fact.VerifiedOrderID, e = manualReceiptOrder(ctx, tx, op.ID, in.OrderID)
+			if e != nil {
+				return nil, e
+			}
+			if fact.VerifiedOrderID != nil {
+				in.OrderID = *fact.VerifiedOrderID
+				if e = applyManualCollectionFee(ctx, tx, op.ID, in.OrderID, &fact); e != nil {
 					return nil, e
 				}
 			}
-			if e = applyManualCollectionFee(ctx, tx, op.ID, in.OrderID, &fact); e != nil {
-				return nil, e
-			}
 			out, e := a.Commerce.RecordManualReceipt(ctx, tx, actor, fact)
 			if e == nil && in.OrderID != "" {
+				if fact.VerifiedOrderID == nil {
+					return unmatchedManualReceipt(out.ID), nil
+				}
 				businessKey, _ := key(c)
 				var allocation salesReceiptAllocation
 				matching := tx.Transaction(func(match *gorm.DB) error {
@@ -185,7 +190,7 @@ func (a *Application) operatorCommand(c *gin.Context) {
 					return err
 				})
 				if matching != nil {
-					return gin.H{"id": out.ID, "status": "recorded", "message": "真实收款已登记，订单尚未关联；请在收款记录核对金额和原订单，原付款未知时先核实原交易"}, nil
+					return unmatchedManualReceipt(out.ID), nil
 				}
 				if allocation.DeliveryPending {
 					return gin.H{"id": out.ID, "status": "recorded", "message": "收款已关联，采购额度待交付；请在原订单重试交付。"}, nil

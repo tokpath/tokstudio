@@ -19,12 +19,13 @@ const customerOrderReceiptSQL = `EXISTS (SELECT 1 FROM payments_verified_facts f
 
 // An old worker may record its final closures while the new build rolls out.
 const customerOrderClosedForExpirySQL = `(commerce_orders.status='closed' AND (
- commerce_orders.closed_for_payment_expiry OR EXISTS (SELECT 1 FROM commerce_events e
+ commerce_orders.closed_for_payment_expiry OR commerce_orders.closed_for_reservation_expiry
+ OR commerce_orders.closed_for_payment_terminal OR EXISTS (SELECT 1 FROM commerce_events e
  WHERE e.aggregate_id=commerce_orders.id AND e.kind='order.closed'
  AND e.payload->>'evidence' IN ('` + paymentExpiryEvidence + `','` + legacyPaymentExpiryEvidence + `'))))`
 
-// The deadline ends customer checkout. The persisted order stays available
-// for outstanding payments and holds until reconciliation establishes closure.
+// The payment deadline ends checkout. The expiry worker releases remaining
+// reservations at the original order's cutoff or an earlier confirmed failure.
 const customerOrderStatusSQL = `CASE
  WHEN ` + customerOrderClosedForExpirySQL + ` THEN 'expired'
  WHEN commerce_orders.status='pending' AND commerce_orders.expires_at<=statement_timestamp()
@@ -33,12 +34,12 @@ const customerOrderStatusSQL = `CASE
  ELSE commerce_orders.status END`
 
 type customerOrderPayment struct {
-	OrderID, Status, PaymentState, PaymentDriver string
-	DeadlinePassed, HasVerifiedReceipt           bool
+	OrderID, Status, PaymentState, PaymentDriver         string
+	DeadlinePassed, ReservationEnded, HasVerifiedReceipt bool
 }
 
 func (p customerOrderPayment) canReconcile() bool {
-	if (p.Status != "pending" && p.Status != "expired") || p.PaymentDriver == "" || p.PaymentDriver == "manual" || p.HasVerifiedReceipt {
+	if p.ReservationEnded || (p.Status != "pending" && p.Status != "expired") || p.PaymentDriver == "" || p.PaymentDriver == "manual" || p.HasVerifiedReceipt {
 		return false
 	}
 	switch p.PaymentState {
@@ -62,6 +63,7 @@ func (a *Application) customerOrderPayments(ctx context.Context, customerID stri
 	err := a.DB.WithContext(ctx).Table("commerce_orders").
 		Select(`commerce_orders.id AS order_id, `+customerOrderStatusSQL+` AS status, `+customerOrderReceiptSQL+` AS has_verified_receipt,
  commerce_orders.expires_at<=statement_timestamp() AS deadline_passed,
+ (commerce_orders.status='closed' OR commerce_orders.created_at<=statement_timestamp()-interval '1 hour') AS reservation_ended,
  COALESCE(i.state,'') AS payment_state,
  CASE WHEN i.operator_id=commerce_orders.operator_id::text THEN COALESCE(m.driver,'') ELSE '' END AS payment_driver`).
 		Joins("LEFT JOIN portal_order_checkout c ON c.order_id=commerce_orders.id AND c.customer_id=commerce_orders.customer_id").

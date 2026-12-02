@@ -30,8 +30,9 @@ export function ProcurementCards({rows, title, actions}: {rows: Entity[]; title:
       </dl>}
       {snapshot && <p className="mt-4 text-xs text-ink-mute">{t("每 1 {currency} = {ratio} ATG（版本 {version}）", { currency, ratio: String(snapshot.atg_per_unit), version: String(snapshot.version) })}</p>}
       {authorization && <p className="mt-4 text-sm text-ink-secondary">{t(({month:"每月",quarter:"每季",year:"每年"} as Record<string,string>)[String(v.period)] || "每月")} · {t(v.mode === "automatic" ? "Stripe 自动扣款" : "自动建单，人工付款")}</p>}
+      {kind === "order" && typeof v.expires_at === "string" && typeof v.hold_expires_at === "string" && <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm"><div><dt className="text-xs text-ink-mute">{t("付款截止")}</dt><dd><When value={v.expires_at} /></dd></div><div><dt className="text-xs text-ink-mute">{t("预占截止")}</dt><dd><When value={v.hold_expires_at} /></dd></div></dl>}
       {v.reserved_note && <div className={row.status === "awaiting_payment" || row.status === "paid" ? "mt-4 text-sm text-danger" : "mt-4 text-xs text-ink-mute"}><p>{String(v.reserved_note)}</p>{String(v.reserved_atg || "0") !== "0" && <p className="mt-2">{t("占用供货库存")} <Money value={String(v.reserved_atg)} unit="ATG" /></p>}</div>}
-      {row.status === "awaiting_payment" && <p className="mt-4 text-sm text-hold">{t("付款后自动发放采购额度；未付款订单可取消。")}</p>}
+      {row.status === "awaiting_payment" && v.payment_deadline_passed !== true && <p className="mt-4 text-sm text-hold">{t("付款后自动发放采购额度；未付款订单可取消。")}</p>}
       {row.status === "paid" && <p className="mt-4 text-sm text-hold">{t("款项已确认，正在完成额度交付。")}</p>}
       {(v.terms_summary || v.contract_url) && <details className="mt-4 border-t border-hairline pt-3 text-sm"><summary className="cursor-pointer text-ink-secondary">{t("补充约定与合同")}</summary>{v.terms_summary && <p className="mt-3 whitespace-pre-wrap leading-7">{String(v.terms_summary)}</p>}{v.contract_url && <a className="mt-3 inline-block text-brand-emphasis underline" href={String(v.contract_url)} target="_blank" rel="noreferrer">{t("查看合同")}</a>}</details>}
       <div className="mt-5 space-y-3 border-t border-hairline pt-3">

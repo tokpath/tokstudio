@@ -142,7 +142,7 @@ func (s *Service) readKVoucherCheckout(ctx context.Context, tx *gorm.DB, id stri
 		return state, ErrNotFinal
 	}
 	if state.KVoucherTerminalStatus != "" {
-		return state, kvoucherTerminalStatus(state.KVoucherTerminalStatus)
+		return state, kvoucherTerminalStatus{status: state.KVoucherTerminalStatus}
 	}
 	state.now, err = databaseTime(ctx, tx)
 	if err != nil {

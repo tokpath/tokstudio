@@ -129,6 +129,7 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 			v["status"] = payment.Status
 			v["has_verified_receipt"] = payment.HasVerifiedReceipt
 			v["can_reconcile_payment"] = payment.canReconcile()
+			v["reservation_closed"] = o.Status == "closed" && payment.Status == "expired"
 			if payment.PaymentState != "" {
 				v["payment_state"] = payment.PaymentState
 			}
@@ -598,16 +599,25 @@ func (a *Application) operatorResource(c *gin.Context) {
 			rows = rows[:50]
 			p["next_cursor"] = rows[49].ID
 		}
+		windows, e := a.operatorReceiptOrderWindows(ctx, op.ID, rows)
+		if e != nil {
+			handleError(c, e)
+			return
+		}
 		for _, row := range rows {
 			item := entity(row.ID, row.FeeStatus, 1, row)
+			late := row.VerifiedOrderID != nil && windows[*row.VerifiedOrderID].needsLatePaymentReview(row)
+			if late {
+				item["values"].(gin.H)["receipt_review_status"] = "late_payment_review"
+			}
 			actions := []string{}
-			if row.AllocatedMoney.IsZero() {
+			if row.AllocatedMoney.IsZero() && !late {
 				actions = append(actions, "allocate")
 			}
 			item["allowed_actions"] = actions
 			items = append(items, item)
 		}
-		p["columns"] = []gin.H{col("id", "收款", "text"), col("provider", "通道", "text"), col("gross_money", "关联订单金额（含经营方手续费）", "money"), col("payment_fee_money", "已收支付手续费", "money"), col("fee_money", "己方收款手续费", "money"), col("received_amount", "实际到账金额", "text"), col("received_currency", "实际到账币种", "text"), col("allocated_money", "已分配", "money"), col("paid_at", "实际付款时间", "datetime")}
+		p["columns"] = []gin.H{col("id", "收款", "text"), col("verified_order_id", "原订单", "text"), col("receipt_review_status", "办理状态", "status"), col("provider", "通道", "text"), col("gross_money", "关联订单金额（含经营方手续费）", "money"), col("payment_fee_money", "已收支付手续费", "money"), col("fee_money", "己方收款手续费", "money"), col("received_amount", "实际到账金额", "text"), col("received_currency", "实际到账币种", "text"), col("allocated_money", "已分配", "money"), col("paid_at", "实际付款时间", "datetime")}
 		p["operations"] = []operation{{Name: "receipt", Label: "登记人工核实收款", Method: "POST", Path: base, Fields: []field{jsonField("provider、provider_receipt_id、gross_money、currency、original_amount、recipient_reference、payer_reference、verification_evidence、paid_at 等原始事实。")}}}
 		p["row_operations"] = []operation{{Name: "allocate", Label: "关联原订单", Method: "POST", Path: base + "/{id}/allocate", Fields: []field{f("order_id", "原订单", "text")}, Description: "整笔收款关联一个金额一致的订单，足额后自动交付。"}}
 	case "valuations":

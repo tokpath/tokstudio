@@ -81,6 +81,68 @@ func TestPostgresOfflineReplenishmentNeverGrantsUnverifiedCredit(t *testing.T) {
 		t.Fatal("offline order created procurement credit before payment")
 	}
 }
+
+type replenishmentPaymentCounter struct {
+	payments.Driver
+	creates, lookups int
+}
+
+func (d *replenishmentPaymentCounter) Create(context.Context, payments.Merchant, payments.Order) (payments.Checkout, error) {
+	d.creates++
+	return payments.Checkout{ProviderID: "procurement-window-fixture", State: "pending_payment"}, nil
+}
+
+func (d *replenishmentPaymentCounter) Lookup(context.Context, payments.Merchant, payments.Order) (payments.Fact, error) {
+	d.lookups++
+	return payments.Fact{}, payments.ErrUnpaid
+}
+
+func TestPostgresAutomaticProcurementStopsSubmissionAndLookupAtOriginalDeadlines(t *testing.T) {
+	f, r, m, q := replenishmentFixture(t, "")
+	policy := authorizeReplenishment(t, f, r, m, q, "automatic")
+	job, err := r.prepare(f.ctx, policy)
+	if err != nil || job == nil {
+		t.Fatal(job, err)
+	}
+	spy := &replenishmentPaymentCounter{Driver: r.Payments.Drivers[m.Driver]}
+	r.Payments.Drivers[m.Driver] = spy
+	setWindow := func(age time.Duration) {
+		t.Helper()
+		if err := f.db.Exec(`UPDATE cooperation_purchase_orders SET (created_at,expires_at)=(
+ SELECT at,at+interval '20 minutes' FROM (SELECT clock_timestamp()-(? * interval '1 second') AS at) clock)
+ WHERE id=?`, age.Seconds(), job.PurchaseOrderID).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	setWindow(21 * time.Minute)
+	if state, _, _ := r.process(f.ctx, *job); state != "awaiting_payment" || spy.creates != 0 {
+		t.Fatal("expired original allowed its first automatic submission", state, spy.creates)
+	}
+	setWindow(0)
+	if state, _, code := r.process(f.ctx, *job); state != "awaiting_payment" || spy.creates != 1 {
+		t.Fatal("fixture did not submit within the original payment window", state, code, spy.creates)
+	}
+	job.State = "awaiting_payment"
+	if state, _, _ := r.process(f.ctx, *job); state != "awaiting_payment" || spy.lookups != 1 {
+		t.Fatal("fixture did not reconcile within reservation", state, spy.lookups)
+	}
+	setWindow(61 * time.Minute)
+	if state, _, _ := r.process(f.ctx, *job); state != "awaiting_payment" || spy.lookups != 1 {
+		t.Fatal("expired reservation queried the provider", state, spy.lookups)
+	}
+	if err = f.db.Transaction(func(tx *gorm.DB) error {
+		return f.s.ClosePurchaseForPaymentWindow(f.ctx, tx, f.platform, job.PurchaseOrderID, commerce.PaymentClosureProof{
+			ReservationExpired: true, EvidenceReference: "test reservation elapsed",
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	job.ErrorCode = "authorization_changed_before_submission"
+	if state, _, _ := r.process(f.ctx, *job); state != "cancelled_unpaid" || spy.lookups != 1 || spy.creates != 1 {
+		t.Fatal("closed purchase kept its old replenishment job active", state, spy.creates, spy.lookups)
+	}
+}
+
 func labControl(t *testing.T, base, path string, v any) map[string]any {
 	t.Helper()
 	raw, _ := json.Marshal(v)

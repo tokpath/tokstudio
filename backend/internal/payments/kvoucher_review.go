@@ -29,31 +29,42 @@ func (s *Service) processKVoucherTerminalHint(ctx context.Context, driver Driver
 	if !ok {
 		return ErrNotFinal
 	}
-	if err = s.recordKVoucherTerminal(ctx, merchant, order, terminal); err != nil {
+	if _, err = s.recordKVoucherTerminal(ctx, merchant, order, terminal); err != nil {
 		return err
 	}
 	return s.finishPaymentInbox(ctx, merchant.ID, eventID)
 }
 
-func (s *Service) recordKVoucherTerminal(ctx context.Context, merchant Merchant, order Order, terminal kvoucherTerminalStatus) error {
-	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := LockOrderPayment(tx, order.ID); err != nil {
+func (s *Service) recordKVoucherTerminal(ctx context.Context, merchant Merchant, order Order, terminal kvoucherTerminalStatus) (bool, error) {
+	var closed bool
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := s.lockReceiptAcceptance(ctx, tx, merchant.OperatorID, order.ID); err != nil {
 			return err
 		}
 		result := tx.Exec(`UPDATE payments_intents
- SET provider_id=?, kvoucher_terminal_checked_at=CASE WHEN kvoucher_terminal_status IS DISTINCT FROM ?
+ SET provider_id=?, kvoucher_terminal_checked_at=CASE WHEN (kvoucher_terminal_status IS DISTINCT FROM ? AND kvoucher_terminal_status IS DISTINCT FROM 'refunded')
   THEN clock_timestamp() ELSE COALESCE(kvoucher_terminal_checked_at,clock_timestamp()) END,
- kvoucher_terminal_status=?
+ kvoucher_terminal_status=CASE WHEN kvoucher_terminal_status='refunded' THEN 'refunded' ELSE ? END,
+ kvoucher_payment_observed=kvoucher_payment_observed OR ?
  WHERE merchant_id=? AND operator_id=? AND order_id=? AND (COALESCE(provider_id,'')='' OR provider_id=?)`,
-			order.ProviderID, string(terminal), string(terminal), merchant.ID, merchant.OperatorID, order.ID, order.ProviderID)
+			order.ProviderID, terminal.status, terminal.status, terminal.paymentObserved, merchant.ID, merchant.OperatorID, order.ID, order.ProviderID)
 		if result.Error != nil {
 			return result.Error
 		}
 		if result.RowsAffected != 1 {
 			return ErrConflict
 		}
-		return nil
+		if terminal.status == "refunded" || terminal.paymentObserved {
+			return nil
+		}
+		hasClaim, err := hasReceiptClaim(ctx, tx, merchant.ID, order.ID)
+		if err != nil || hasClaim {
+			return err
+		}
+		closed, err = s.closeUnpaidPaymentTx(ctx, tx, merchant, order)
+		return err
 	})
+	return closed, err
 }
 
 // A fresh successful provider lookup can disprove a terminal observation from
@@ -61,6 +72,7 @@ func (s *Service) recordKVoucherTerminal(ctx context.Context, merchant Merchant,
 func clearDisprovedKVoucherTerminal(tx *gorm.DB, merchant Merchant, order Order) error {
 	return tx.Exec(`UPDATE payments_intents i SET kvoucher_terminal_status=NULL,kvoucher_terminal_checked_at=NULL
  WHERE i.merchant_id=? AND i.operator_id=? AND i.order_id=? AND i.kvoucher_terminal_checked_at IS NOT NULL
+ AND i.kvoucher_terminal_status<>'refunded'
  AND NOT EXISTS (SELECT 1 FROM payments_kvoucher_review_resolutions r WHERE r.merchant_id=i.merchant_id AND r.order_id=i.order_id)`,
 		merchant.ID, merchant.OperatorID, order.ID).Error
 }
@@ -122,7 +134,11 @@ func (s *Service) ResolveKVoucherReview(ctx context.Context, tx *gorm.DB, actor,
 	review.ReceiptID = fact.ReceiptID
 	switch outcome {
 	case "unpaid":
-		if q.RowsAffected != 0 || (row.KVoucherTerminalStatus != "expired" && row.KVoucherTerminalStatus != "rejected") {
+		claimed, err := hasReceiptClaim(ctx, tx, merchant, id)
+		if err != nil {
+			return review, err
+		}
+		if claimed || row.KVoucherPaymentObserved || (row.KVoucherTerminalStatus != "expired" && row.KVoucherTerminalStatus != "rejected") {
 			return review, ErrConflict
 		}
 	case "refunded":

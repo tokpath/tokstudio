@@ -298,7 +298,9 @@ func (a *Application) customerOrderDTO(ctx context.Context, o commerce.Order, pa
 		"id": o.ID, "status": payment.Status, "kind": o.Kind, "operator_name": op.Name,
 		"amount_money": o.DueMoney, "paid_money": o.ExternalAllocatedMoney,
 		"delivered_at": o.CompletedAt, "created_at": o.CreatedAt, "expires_at": o.ExpiresAt,
-		"purchase_atg": o.PaidATG, "gift_atg": o.PackageGiftATG.Add(o.MerchantGiftATG).Add(o.KOLGiftATG),
+		"hold_expires_at":    o.CreatedAt.Add(commerce.OrderReservationWindow),
+		"reservation_closed": o.Status == "closed" && payment.Status == "expired",
+		"purchase_atg":       o.PaidATG, "gift_atg": o.PackageGiftATG.Add(o.MerchantGiftATG).Add(o.KOLGiftATG),
 		"has_verified_receipt": payment.HasVerifiedReceipt, "can_reconcile_payment": payment.canReconcile(),
 		"cancel_allowed": false, "method_change_allowed": false,
 	}
@@ -672,91 +674,6 @@ func (a *Application) cancelOrder(c *gin.Context) {
 	c.JSON(200, dto)
 }
 
-// expireUnpaidOrders closes only demonstrably unpaid orders. Online outcomes
-// remain reserved and reconcilable after the checkout deadline.
-func (a *Application) expireUnpaidOrders(ctx context.Context, limit int) error {
-	if limit < 1 || limit > 100 {
-		limit = 50
-	}
-	var rows []struct{ ID, CustomerID string }
-	if err := a.expiredUnpaidOrders(ctx).Select("o.id, o.customer_id").
-		Order("o.expires_at, o.id").Limit(limit).Find(&rows).Error; err != nil {
-		return err
-	}
-	for _, row := range rows {
-		err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			if err := payments.LockOrderPayment(tx, row.ID); err != nil {
-				return err
-			}
-			o, err := a.Commerce.GetOrder(ctx, tx, row.CustomerID, row.ID)
-			if err != nil {
-				return err
-			}
-			// Checkout claims the intent under the same lock before contacting
-			// the provider. A selected merchant alone cannot have received money.
-			unpaid, err := customerOrderHasNoPayment(ctx, tx, o)
-			if err != nil || !unpaid {
-				return err
-			}
-			_, err = a.Commerce.CloseOrder(ctx, tx, row.CustomerID, row.ID, commerce.PaymentClosureProof{VerifiedUnpaid: true, PaymentExpired: true, EvidenceReference: paymentExpiryEvidence})
-			return err
-		})
-		if err != nil && !errors.Is(err, commerce.ErrOrderState) && !errors.Is(err, commerce.ErrPaymentUnknown) {
-			return err
-		}
-	}
-	return nil
-}
-
-func (a *Application) expiredUnpaidOrders(ctx context.Context) *gorm.DB {
-	return a.DB.WithContext(ctx).Table("commerce_orders AS o").
-		Where("o.status='pending' AND o.external_allocated_money=0 AND o.internal_status<>'captured' AND o.expires_at<=statement_timestamp()").
-		Where("NOT EXISTS (SELECT 1 FROM payments_verified_facts f WHERE f.order_id=o.id::text AND f.operator_id=o.operator_id::text AND f.kind='receipt')").
-		Where("NOT EXISTS (SELECT 1 FROM payments_intents i JOIN payments_merchants m ON m.id=i.merchant_id WHERE i.order_id=o.id::text AND i.operator_id=o.operator_id::text AND m.driver<>'manual' AND i.state NOT IN ('failed','closed'))")
-}
-
-const expiredOnlinePayments = `SELECT i.merchant_id,i.order_id FROM payments_intents i
- JOIN payments_merchants m ON m.id=i.merchant_id AND m.driver IN ('stripe','wechat')
- JOIN commerce_orders o ON o.id::text=i.order_id AND o.operator_id::text=i.operator_id
- WHERE o.status='pending' AND o.expires_at<=statement_timestamp()
- AND i.state IN ('created','outcome_unknown') AND COALESCE(i.provider_id,'')<>''
- AND i.updated_at<=statement_timestamp()-interval '1 minute'`
-
-func (a *Application) hasUnpaidOrderWork(ctx context.Context) (bool, error) {
-	ready, err := a.workerCandidate(ctx, "SELECT EXISTS (?) OR EXISTS ("+expiredOnlinePayments+")", a.expiredUnpaidOrders(ctx).Select("1"))
-	if err != nil || ready {
-		return ready, err
-	}
-	return a.Incentives.HasExpiredCampaignReservations(ctx)
-}
-
-// Query expired online attempts in bounded batches. The provider must attest
-// that an attempt is closed before expiry can release the order's reservations.
-func (a *Application) reconcileExpiredPayments(ctx context.Context) error {
-	var due []struct{ OperatorID, MerchantID, OrderID string }
-	err := a.DB.WithContext(ctx).Raw(`WITH due AS (` + expiredOnlinePayments + `
- ORDER BY i.updated_at,i.order_id LIMIT 10 FOR UPDATE OF i SKIP LOCKED
-) UPDATE payments_intents i SET updated_at=clock_timestamp() FROM due
- WHERE i.merchant_id=due.merchant_id AND i.order_id=due.order_id
- RETURNING i.operator_id,i.merchant_id,i.order_id`).Scan(&due).Error
-	if err != nil {
-		return err
-	}
-	var reconcileErr error
-	for _, intent := range due {
-		work, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_, err := a.Payments.Reconcile(work, intent.OperatorID, intent.MerchantID, intent.OrderID)
-		cancel()
-		if err != nil && !paymentStillWaiting(err) && !errors.Is(err, payments.ErrPaymentClosed) && !errors.Is(err, context.DeadlineExceeded) {
-			reconcileErr = errors.Join(reconcileErr, err)
-		}
-	}
-	return reconcileErr
-}
-
-func paymentStillWaiting(err error) bool {
-	return errors.Is(err, payments.ErrNotFinal) || errors.Is(err, payments.ErrUnpaid) || errors.Is(err, payments.ErrProvider) || errors.Is(err, payments.ErrOutcomeUnknown) || errors.Is(err, payments.ErrNotConfigured) || errors.Is(err, payments.ErrAwaitingSettlement)
-}
 func (a *Application) reconcileOrder(c *gin.Context) {
 	id := subject(c)
 	ctx := c.Request.Context()
@@ -1213,9 +1130,8 @@ func (s portalReceiptSink) RequireOpenCheckout(ctx context.Context, tx *gorm.DB,
 	if q.Error != nil {
 		return q.Error
 	}
-	// Procurement has its own order and accepted checkout.
 	if q.RowsAffected == 0 {
-		return nil
+		return s.Application.requireProcurementCheckout(ctx, tx, o)
 	}
 	if checkout.OperatorID != o.OperatorID || checkout.MerchantID == nil || *checkout.MerchantID != o.MerchantID {
 		return commerce.ErrOrderState
@@ -1256,10 +1172,19 @@ func (s portalReceiptSink) RecordVerifiedReceipt(ctx context.Context, tx *gorm.D
 	if e != nil {
 		return "", e
 	}
-	payload, _ := json.Marshal(map[string]string{"receipt_id": id, "order_id": o.ID, "operator_id": o.OperatorID})
-	_, e = s.Application.Jobs.EnqueueTx(tx, jobs.Input{Queue: "portal-delivery", Kind: "receipt", BusinessKey: id + ":" + o.ID, Payload: payload, MaxAttempts: 20})
-	return id, e
+	holdBy := o.AcceptedAt.Add(commerce.OrderReservationWindow)
+	if !f.FirstVerifiedAt.Before(holdBy) || (f.AllocationReadyAt != nil && !f.AllocationReadyAt.Before(holdBy)) {
+		return id, nil
+	}
+	return id, s.Application.enqueueReceiptDelivery(tx, o.OperatorID, o.ID, id, id+":"+o.ID)
 }
+
+func (a *Application) enqueueReceiptDelivery(tx *gorm.DB, operator, orderID, receiptID, key string) error {
+	payload, _ := json.Marshal(map[string]string{"receipt_id": receiptID, "order_id": orderID, "operator_id": operator})
+	_, err := a.Jobs.EnqueueTx(tx, jobs.Input{Queue: "portal-delivery", Kind: "receipt", BusinessKey: key, Payload: payload, MaxAttempts: 20})
+	return err
+}
+
 func (a *Application) RunDeliveryJobs(ctx context.Context, owner string, limit int) error {
 	rows, e := a.Jobs.Claim(ctx, "portal-delivery", owner, 30*time.Second, limit)
 	if e != nil {
@@ -1274,6 +1199,9 @@ func (a *Application) RunDeliveryJobs(ctx context.Context, owner string, limit i
 		e = json.Unmarshal(job.Payload, &p)
 		if e == nil {
 			e = a.deliverReceipt(ctx, p.OperatorID, p.ReceiptID, p.OrderID)
+		}
+		if errors.Is(e, commerce.ErrReservationExpired) {
+			e = nil
 		}
 		if e != nil {
 			_ = a.Jobs.Fail(ctx, job.ID, owner, job.Fence, "allocation or delivery requires retry/review")
@@ -1295,60 +1223,21 @@ func (a *Application) deliverReceipt(ctx context.Context, op, receiptID, orderID
 	if q.RowsAffected > 0 {
 		return a.deliverProcurementReceipt(ctx, op, orderID, receiptID)
 	}
-	var cr checkoutRow
-	if e := a.DB.WithContext(ctx).First(&cr, "order_id=?", orderID).Error; e != nil {
-		return e
-	}
 	var order commerce.Order
 	e := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		o, e := a.Commerce.GetOrder(ctx, tx, cr.CustomerID, orderID)
+		if err := payments.LockOrderPayment(tx, orderID); err != nil {
+			return err
+		}
+		customer, e := a.Commerce.PaymentOrderCustomer(ctx, tx, op, orderID)
+		if e != nil {
+			return e
+		}
+		o, e := a.Commerce.GetOrder(ctx, tx, customer, orderID)
 		if e != nil {
 			return e
 		}
 		order = o
-		if o.OperatorID != op {
-			return commerce.ErrScope
-		}
-		if o.Status != "completed" {
-			if e = requireKVoucherDeliveryAllowed(ctx, tx, op, orderID, receiptID); e != nil {
-				return e
-			}
-		}
-		r, e := a.Commerce.GetReceipt(ctx, tx, op, receiptID)
-		if e != nil {
-			return e
-		}
-		if e = a.validateCollectionReceipt(ctx, tx, op, orderID, &r); e != nil {
-			return e
-		}
-		due := o.DueMoney.Sub(o.InternalMoney).Sub(o.CommissionMoney).Sub(o.ExternalAllocatedMoney)
-		if due.IsZero() && o.ExternalAllocatedMoney.Sign() > 0 {
-			// Deliveries can retry after the original receipt was allocated.
-			// The collection fee is never a second payment.
-			var linked bool
-			if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM commerce_receipt_allocations
- WHERE operator_id=? AND order_id=? AND receipt_id=?)`, op, orderID, receiptID).Scan(&linked).Error; err != nil {
-				return err
-			}
-			if !linked {
-				return commerce.ErrWholePayment
-			}
-			return nil
-		}
-		amount := r.GrossMoney.Sub(r.AllocatedMoney)
-		if r.AllocatedMoney.IsZero() {
-			amount = amount.Sub(r.PaymentFeeMoney)
-		}
-		if amount.Sign() > 0 && due.Sign() <= 0 {
-			return commerce.ErrWholePayment
-		}
-		if amount.Cmp(due) > 0 {
-			amount = due
-		}
-		if amount.Sign() > 0 {
-			_, e = a.Commerce.AllocateReceipt(ctx, tx, commerce.AllocateReceiptInput{OperatorID: op, BusinessKey: "verified-payment:" + receiptID + ":" + orderID, ReceiptID: receiptID, OrderID: orderID, AmountMoney: amount})
-		}
-		return e
+		return a.applyCustomerReceipt(ctx, tx, op, o, receiptID)
 	})
 	if errors.Is(e, commerce.ErrDeliveryReview) {
 		return nil
@@ -1357,6 +1246,58 @@ func (a *Application) deliverReceipt(ctx context.Context, op, receiptID, orderID
 		return e
 	}
 	return a.deliverPaidCustomerOrder(ctx, order, "verified-payment-worker")
+}
+
+func (a *Application) applyCustomerReceipt(ctx context.Context, tx *gorm.DB, op string, o commerce.Order, receiptID string) error {
+	if o.OperatorID != op {
+		return commerce.ErrScope
+	}
+	if o.Status != "completed" {
+		if err := requireKVoucherDeliveryAllowed(ctx, tx, op, o.ID, receiptID); err != nil {
+			return err
+		}
+	}
+	r, err := a.Commerce.GetReceipt(ctx, tx, op, receiptID)
+	if err != nil {
+		return err
+	}
+	if r.VerifiedOrderID != nil && *r.VerifiedOrderID == o.ID && r.AllocatedMoney.IsZero() &&
+		(!o.ReceiptWithinReservation(r.FirstVerifiedAt) || (r.AllocationReadyAt != nil && !o.ReceiptWithinReservation(*r.AllocationReadyAt))) {
+		return commerce.ErrReservationExpired
+	}
+	if err = a.validateCollectionReceipt(ctx, tx, op, o.ID, &r); err != nil {
+		return err
+	}
+	due := o.DueMoney.Sub(o.InternalMoney).Sub(o.CommissionMoney).Sub(o.ExternalAllocatedMoney)
+	if due.IsZero() && o.ExternalAllocatedMoney.Sign() > 0 {
+		// A delivery retry must use the receipt already assigned to this order.
+		var linked bool
+		if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM commerce_receipt_allocations
+ WHERE operator_id=? AND order_id=? AND receipt_id=?)`, op, o.ID, receiptID).Scan(&linked).Error; err != nil {
+			return err
+		}
+		if !linked {
+			return commerce.ErrWholePayment
+		}
+		return nil
+	}
+	if err = requireManualRetailReceiptRoute(ctx, tx, o, r); err != nil {
+		return err
+	}
+	amount := r.GrossMoney.Sub(r.AllocatedMoney)
+	if r.AllocatedMoney.IsZero() {
+		amount = amount.Sub(r.PaymentFeeMoney)
+	}
+	if amount.Sign() > 0 && due.Sign() <= 0 {
+		return commerce.ErrWholePayment
+	}
+	if amount.Cmp(due) > 0 {
+		amount = due
+	}
+	if amount.Sign() > 0 {
+		_, err = a.Commerce.AllocateReceipt(ctx, tx, commerce.AllocateReceiptInput{OperatorID: op, BusinessKey: "verified-payment:" + receiptID + ":" + o.ID, ReceiptID: receiptID, OrderID: o.ID, AmountMoney: amount})
+	}
+	return err
 }
 func (a *Application) kvoucherWebhook(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)

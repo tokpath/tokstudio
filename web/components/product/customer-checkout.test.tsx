@@ -119,6 +119,24 @@ it("keeps payment instructions hidden for expired and refunded orders", () => {
   expect(screen.getByText(/此订单已结束/)).toBeTruthy();
 });
 
+it("distinguishes the payment deadline from a released reservation with funds on record", () => {
+  const expiredOrder = {
+    ...order, status: "expired", expires_at: new Date(Date.now() - 60_000).toISOString(),
+    hold_expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const { rerender } = mount(<PaymentAction order={expiredOrder} />);
+  expect(screen.getByText("占用保留至")).toBeTruthy();
+  expect(screen.getByText(/原订单仍在保留期内/)).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "重新选择套餐" })).toBeNull();
+  expect(screen.queryByText("完成本订单付款")).toBeNull();
+
+  rerender(<PaymentAction order={{ ...expiredOrder, reservation_closed: true, has_verified_receipt: true }} />);
+  expect(screen.queryByText("占用保留至")).toBeNull();
+  expect(screen.getByText(/已记录的款项将按异常收款处理/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "复制订单编号" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "重新选择套餐" })).toBeNull();
+});
+
 it("shows a localized activity conflict once and does not promise delivery", () => {
   const conflictingOrder = {
     ...order,

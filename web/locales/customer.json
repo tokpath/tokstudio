@@ -3167,6 +3167,62 @@
     "ms": "Tarikh akhir pembayaran telah berlalu. Jika anda sudah membayar, simpan bukti pembayaran dan semak pesanan asal.",
     "th": "พ้นกำหนดชำระเงินแล้ว หากชำระเงินแล้ว โปรดเก็บหลักฐานการชำระเงินและตรวจสอบคำสั่งซื้อเดิม"
   },
+  "付款期限已过，原订单仍在保留期内。若已付款，请保留付款凭证，勿重复付款。": {
+    "en": "The payment deadline has passed and the original order is still reserved. If you paid, keep your proof of payment and avoid paying again.",
+    "ja": "支払期限を過ぎました。元の注文は引き続き確保されています。支払済みの場合は支払証明を保管し、再度支払わないでください。",
+    "ru": "Срок оплаты истёк, но резерв по исходному заказу ещё действует. Если вы заплатили, сохраните подтверждение и не платите повторно.",
+    "hi": "भुगतान की समयसीमा बीत गई है और मूल ऑर्डर का आरक्षण अभी जारी है। अगर आपने भुगतान किया है, तो प्रमाण रखें और दोबारा भुगतान न करें।",
+    "ms": "Tempoh pembayaran telah tamat dan pesanan asal masih ditempah. Jika anda sudah membayar, simpan bukti pembayaran dan elakkan membayar semula.",
+    "th": "พ้นกำหนดชำระเงินแล้ว แต่ยังกันสิทธิ์ของคำสั่งซื้อเดิมไว้ หากชำระเงินแล้ว โปรดเก็บหลักฐานและอย่าชำระซ้ำ"
+  },
+  "订单保留期已结束。如已付款，请凭原订单编号和付款凭证联系经营方核实。": {
+    "en": "The order reservation period has ended. If you paid, contact the operator with the original order number and proof of payment.",
+    "ja": "注文の確保期間が終了しました。支払済みの場合は、元の注文番号と支払証明を添えて運営者にお問い合わせください。",
+    "ru": "Срок резервирования заказа истёк. Если вы заплатили, сообщите оператору номер исходного заказа и предоставьте подтверждение оплаты.",
+    "hi": "ऑर्डर की आरक्षण अवधि खत्म हो गई है। अगर आपने भुगतान किया है, तो मूल ऑर्डर नंबर और भुगतान के प्रमाण के साथ संचालक से संपर्क करें।",
+    "ms": "Tempoh tempahan pesanan telah tamat. Jika anda sudah membayar, hubungi pengendali dengan nombor pesanan asal dan bukti pembayaran.",
+    "th": "สิ้นสุดระยะเวลาการกันสิทธิ์ของคำสั่งซื้อแล้ว หากชำระเงินแล้ว โปรดติดต่อผู้ดำเนินงานพร้อมหมายเลขคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
+  },
+  "订单占用已释放，已记录的款项将按异常收款处理。请凭原订单编号和付款凭证联系经营方。": {
+    "en": "The order reservation was released. The recorded payment will be handled as a payment exception. Contact the operator with the original order number and proof of payment.",
+    "ja": "注文の確保枠は解除されました。記録された入金は個別対応となります。元の注文番号と支払証明を添えて運営者にお問い合わせください。",
+    "ru": "Резерв по заказу снят. Зарегистрированный платёж будет обработан в порядке исключения. Передайте оператору номер исходного заказа и подтверждение оплаты.",
+    "hi": "ऑर्डर का आरक्षण छोड़ दिया गया है। दर्ज भुगतान को अपवाद के रूप में संभाला जाएगा। मूल ऑर्डर नंबर और भुगतान के प्रमाण के साथ संचालक से संपर्क करें।",
+    "ms": "Tempahan pesanan telah dilepaskan. Bayaran yang direkodkan akan diurus sebagai pengecualian pembayaran. Hubungi pengendali dengan nombor pesanan asal dan bukti pembayaran.",
+    "th": "ยกเลิกการกันสิทธิ์ของคำสั่งซื้อแล้ว รายการชำระเงินที่บันทึกไว้จะเข้าสู่การจัดการกรณียกเว้น โปรดติดต่อผู้ดำเนินงานพร้อมหมายเลขคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
+  },
+  "原订单已关闭，占用已释放。如已付款，请凭原订单编号和付款凭证联系经营方核实异常款项。": {
+    "en": "The original order is closed and its reservation was released. If you paid, contact the operator with the original order number and proof of payment so they can review the payment exception.",
+    "ja": "元の注文は終了し、確保枠は解除されました。支払済みの場合は、元の注文番号と支払証明を添えて、入金の個別確認を運営者にご依頼ください。",
+    "ru": "Исходный заказ закрыт, резерв снят. Если вы заплатили, передайте оператору номер исходного заказа и подтверждение оплаты для проверки платежа.",
+    "hi": "मूल ऑर्डर बंद हो गया है और आरक्षण छोड़ दिया गया है। अगर आपने भुगतान किया है, तो मूल ऑर्डर नंबर और भुगतान के प्रमाण के साथ संचालक से संपर्क करें ताकि वह भुगतान की जाँच कर सके।",
+    "ms": "Pesanan asal telah ditutup dan tempahannya dilepaskan. Jika anda sudah membayar, hubungi pengendali dengan nombor pesanan asal dan bukti pembayaran untuk semakan pengecualian pembayaran.",
+    "th": "ปิดคำสั่งซื้อเดิมและยกเลิกการกันสิทธิ์แล้ว หากชำระเงินแล้ว โปรดติดต่อผู้ดำเนินงานพร้อมหมายเลขคำสั่งซื้อเดิมและหลักฐานการชำระเงินเพื่อตรวจสอบรายการ"
+  },
+  "占用保留至": {
+    "en": "Reservation held until",
+    "ja": "確保期限",
+    "ru": "Резерв до",
+    "hi": "आरक्षण की समयसीमा",
+    "ms": "Tempahan dikekalkan sehingga",
+    "th": "กันสิทธิ์ไว้จนถึง"
+  },
+  "复制订单编号": {
+    "en": "Copy order number",
+    "ja": "注文番号をコピー",
+    "ru": "Копировать номер заказа",
+    "hi": "ऑर्डर नंबर कॉपी करें",
+    "ms": "Salin nombor pesanan",
+    "th": "คัดลอกหมายเลขคำสั่งซื้อ"
+  },
+  "请在下单后 20 分钟内付款。付款未核实的订单最迟保留至下单后 1 小时。": {
+    "en": "Pay within 20 minutes of placing the order. Orders with unverified payments are held for at most one hour from creation.",
+    "ja": "注文から20分以内にお支払いください。入金を確認できない注文の確保は、注文から最長1時間です。",
+    "ru": "Оплатите заказ в течение 20 минут после оформления. Заказы с неподтверждённой оплатой резервируются не дольше часа с момента создания.",
+    "hi": "ऑर्डर करने के 20 मिनट के भीतर भुगतान करें। जिन ऑर्डर का भुगतान सत्यापित नहीं हुआ है, उनका आरक्षण ऑर्डर बनते ही अधिकतम एक घंटे तक रहता है।",
+    "ms": "Bayar dalam masa 20 minit selepas membuat pesanan. Pesanan yang bayarannya belum disahkan dikekalkan selama maksimum satu jam dari masa dicipta.",
+    "th": "โปรดชำระเงินภายใน 20 นาทีหลังสร้างคำสั่งซื้อ ระบบจะกันสิทธิ์สำหรับคำสั่งซื้อที่ยังไม่ได้ยืนยันการชำระเงินไม่เกิน 1 ชั่วโมงนับจากเวลาที่สร้าง"
+  },
   "原通道尚未确认这笔收款。付款期限已过。若已付款，请稍后刷新原订单。": {
     "en": "The original payment provider has yet to confirm receipt. The payment deadline has passed. If you already paid, refresh the original order later.",
     "ja": "元の決済サービスでは入金を確認できていません。支払期限を過ぎています。支払済みの場合は、しばらくしてから元の注文を更新してください。",

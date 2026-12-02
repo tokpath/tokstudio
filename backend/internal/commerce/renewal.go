@@ -210,12 +210,17 @@ func (s *Service) RecordRenewalNotice(ctx context.Context, tx *gorm.DB, id, quot
 		if q.PackageID != r.PackageID || q.OperatorID != r.OperatorID {
 			return ErrScope
 		}
+		if r.NoticeQuoteID != nil && *r.NoticeQuoteID == quoteID &&
+			r.NoticeCycleDueAt != nil && r.NoticeCycleDueAt.Equal(cycle) &&
+			r.NoticeDeliveredAt != nil && r.NoticeEvidence == evidence {
+			return nil
+		}
 		return tx.Model(&r).Updates(map[string]any{"notice_quote_id": quoteID, "notice_cycle_due_at": cycle.UTC(), "notice_delivered_at": s.now(), "notice_evidence": evidence, "version": r.Version + 1}).Error
 	})
 }
 
-func (s *Service) RenewSubscription(ctx context.Context, tx *gorm.DB, id string) (out RenewalResult, err error) {
-	if !validID(id) {
+func (s *Service) RenewSubscription(ctx context.Context, tx *gorm.DB, id string, expectedCycle ...time.Time) (out RenewalResult, err error) {
+	if !validID(id) || len(expectedCycle) > 1 {
 		return out, ErrInvalidInput
 	}
 	err = s.within(ctx, tx, func(tx *gorm.DB) error {
@@ -236,9 +241,21 @@ func (s *Service) RenewSubscription(ctx context.Context, tx *gorm.DB, id string)
 		if _, err = s.org.LockOwnership(ctx, tx, own.CustomerID, own.OperatorID, own.Version); err != nil {
 			return err
 		}
+		if err = s.org.LockCustomerResponsibility(ctx, tx, observed.CustomerID); err != nil {
+			return err
+		}
+		// Earned commission and competing orders use this same business lock.
+		// Read funds only after acquiring it so the next renewal sees the debit.
+		if err = s.lockBusinessScope(ctx, tx, observed.OperatorID); err != nil {
+			return err
+		}
 		var r subscriptionRow
 		if err = tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&r, "id=?", id).Error; err != nil {
 			return err
+		}
+		if len(expectedCycle) == 1 && !r.NextDueAt.Equal(expectedCycle[0]) {
+			out.Status = "superseded"
+			return nil
 		}
 		if r.Status == "cancelled" {
 			out.Status = "cancelled"
@@ -248,7 +265,13 @@ func (s *Service) RenewSubscription(ctx context.Context, tx *gorm.DB, id string)
 			out.Status = "needs_confirmation"
 			return nil
 		}
-		if s.now().Before(r.NextDueAt) {
+		now := s.now()
+		if len(expectedCycle) == 1 {
+			if err := tx.Raw("SELECT clock_timestamp()").Row().Scan(&now); err != nil {
+				return err
+			}
+		}
+		if now.Before(r.NextDueAt) {
 			return ErrRenewalNotDue
 		}
 		if err = s.org.RequireBusiness(ctx, tx, r.OperatorID, organization.Renewal); err != nil {
@@ -360,20 +383,19 @@ func (s *Service) UpcomingRenewalNeedsFunds(ctx context.Context, tx *gorm.DB, su
 }
 
 func (s *Service) renewalFunding(ctx context.Context, tx *gorm.DB, r Subscription, price ledger.Decimal) (money, commission, missing ledger.Decimal, err error) {
-	wallet, err := s.account(ctx, tx, r.OperatorID, r.CustomerID, "customer:money")
+	available, err := s.renewalWalletAvailable(ctx, tx, r, "customer:money")
 	if err != nil {
 		return money, commission, missing, err
 	}
-	money = minimum(wallet.Available(), price)
+	money = minimum(available, price)
 	missing = price.Sub(money)
 	if missing.Sign() <= 0 || !r.AllowCommission {
 		return money, commission, missing, nil
 	}
-	wallet, err = s.account(ctx, tx, r.OperatorID, r.CustomerID, "commission:available")
-	if err != nil {
+	available, err = s.renewalWalletAvailable(ctx, tx, r, "commission:available")
+	if err != nil || available.Sign() <= 0 {
 		return money, commission, missing, err
 	}
-	available := wallet.Available()
 	if funding, ok := s.commissionFunding.(interface {
 		CommissionSpendable(context.Context, *gorm.DB, string, string) (ledger.Decimal, error)
 	}); ok {
@@ -385,6 +407,16 @@ func (s *Service) renewalFunding(ctx context.Context, tx *gorm.DB, r Subscriptio
 	}
 	commission = minimum(available, missing)
 	return money, commission, missing.Sub(commission), nil
+}
+
+func (s *Service) renewalWalletAvailable(ctx context.Context, tx *gorm.DB, r Subscription, purpose string) (ledger.Decimal, error) {
+	var wallet ledger.Account
+	err := s.dbFor(ctx, tx).Take(&wallet, "operator_id=? AND owner_id=? AND purpose=? AND unit=?",
+		r.OperatorID, r.CustomerID, purpose, ledger.MoneyUnit).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ledger.Zero(), nil
+	}
+	return wallet.Available(), err
 }
 
 func minimum(a, b ledger.Decimal) ledger.Decimal {

@@ -26,16 +26,27 @@ type renewalNotice struct {
 }
 
 func (renewalNotice) TableName() string { return "portal_renewal_notices" }
+
 func (a *Application) runRenewal(ctx context.Context, p workerPayload) error {
+	return a.checkRenewal(ctx, renewalJobPayload{workerPayload: p})
+}
+
+func (a *Application) checkRenewal(ctx context.Context, p renewalJobPayload) error {
 	var subscription commerce.Subscription
-	ready := false
+	ready, due := false, false
 	e := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		s, e := a.Commerce.GetSubscription(ctx, tx, p.CustomerID, p.ID)
+		if errors.Is(e, commerce.ErrNotFound) {
+			return nil
+		}
 		if e != nil {
 			return e
 		}
 		subscription = s
-		if s.Status == "cancelled" || s.Status == "needs_confirmation" {
+		if s.Status != "active" && s.Status != "needs_funds" {
+			return nil
+		}
+		if !p.CycleDueAt.IsZero() && !s.NextDueAt.Equal(p.CycleDueAt) {
 			return nil
 		}
 		ownership, e := a.Organization.CurrentOwnership(ctx, tx, s.CustomerID)
@@ -48,7 +59,21 @@ func (a *Application) runRenewal(ctx context.Context, p workerPayload) error {
 		if _, e = a.Organization.LockOwnership(ctx, tx, s.CustomerID, s.OperatorID, ownership.Version); e != nil {
 			return e
 		}
+		var now time.Time
+		if e := tx.Raw("SELECT clock_timestamp()").Row().Scan(&now); e != nil {
+			return e
+		}
+		if (p.Stage == renewalAdvance && !now.Before(s.NextDueAt)) ||
+			(p.Stage != "" && s.NextDueAt.After(now.Add(renewalNoticeWindow))) {
+			return nil
+		}
 		if e = a.Organization.RequireBusiness(ctx, tx, s.OperatorID, organization.Renewal); e != nil {
+			if businessUnavailable(e) {
+				return nil
+			}
+			return e
+		}
+		if e = a.Organization.RequireCustomerAction(ctx, tx, s.CustomerID, s.OperatorID, string(organization.Renewal)); e != nil {
 			if businessUnavailable(e) {
 				return nil
 			}
@@ -75,6 +100,7 @@ func (a *Application) runRenewal(ctx context.Context, p workerPayload) error {
 			}
 		}
 		ready = true
+		due = !now.Before(s.NextDueAt)
 		var notice renewalNotice
 		q := tx.Where("subscription_id=? AND quote_id=? AND cycle_due_at=?", s.ID, quote.ID, s.NextDueAt).Limit(1).Find(&notice)
 		if q.Error != nil {
@@ -90,26 +116,20 @@ func (a *Application) runRenewal(ctx context.Context, p workerPayload) error {
 				return e
 			}
 		}
-		if notice.AcceptedAt == nil {
+		if notice.AcceptedAt == nil || s.NoticeQuoteID == nil || *s.NoticeQuoteID != quote.ID ||
+			s.NoticeCycleDueAt == nil || !s.NoticeCycleDueAt.Equal(s.NextDueAt) || s.NoticeDeliveredAt == nil || s.NoticeEvidence == "" {
 			// The existing authorization permits unchanged/improved terms.
 			// Publishing the in-app notice is sufficient; reading it or an
 			// external email delivery must not become another consent gate.
 			if e = a.Commerce.RecordRenewalNotice(ctx, tx, s.ID, quote.ID, s.NextDueAt, "in-app-published:"+notice.NotificationID); e != nil {
 				return e
 			}
-			now := time.Now().UTC()
-			if e = tx.Model(&renewalNotice{}).Where("subscription_id=? AND quote_id=? AND cycle_due_at=?", s.ID, quote.ID, s.NextDueAt).Update("accepted_at", now).Error; e != nil {
+			if e = tx.Model(&renewalNotice{}).Where("subscription_id=? AND quote_id=? AND cycle_due_at=? AND accepted_at IS NULL",
+				s.ID, quote.ID, s.NextDueAt).Update("accepted_at", gorm.Expr("clock_timestamp()")).Error; e != nil {
 				return e
 			}
 		}
-		now := time.Now().UTC()
-		if s.Status == "active" && now.Before(s.NextDueAt) && !s.NextDueAt.After(now.Add(renewalNoticeWindow)) {
-			if e = a.Organization.RequireCustomerAction(ctx, tx, s.CustomerID, s.OperatorID, string(organization.Renewal)); e != nil {
-				if businessUnavailable(e) {
-					return nil
-				}
-				return e
-			}
+		if p.Stage != renewalDue && s.Status == "active" && now.Before(s.NextDueAt) && !s.NextDueAt.After(now.Add(renewalNoticeWindow)) {
 			needsFunds, e := a.Commerce.UpcomingRenewalNeedsFunds(ctx, tx, s, quote)
 			if e != nil {
 				return e
@@ -123,11 +143,11 @@ func (a *Application) runRenewal(ctx context.Context, p workerPayload) error {
 	if e != nil {
 		return e
 	}
-	if !ready || time.Now().Before(subscription.NextDueAt) {
+	if !ready || p.Stage == renewalAdvance || (p.Stage != renewalDue && !due) {
 		return nil
 	}
-	_, e = a.Commerce.RenewSubscription(ctx, nil, subscription.ID)
-	if businessUnavailable(e) || errors.Is(e, commerce.ErrRenewalNotDue) {
+	_, e = a.Commerce.RenewSubscription(ctx, nil, subscription.ID, subscription.NextDueAt)
+	if businessUnavailable(e) || (p.Stage != renewalDue && errors.Is(e, commerce.ErrRenewalNotDue)) {
 		return nil
 	}
 	return e

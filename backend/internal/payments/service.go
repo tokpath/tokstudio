@@ -25,6 +25,7 @@ var schema string
 //go:embed zzzzzzzzzzzz_order_payment_indexes.sql
 //go:embed zzzzzzzzzzzzz_refund_callback_recovery.sql
 //go:embed zzzzzzzzzzzzzz_kvoucher_checkout_claim.sql
+//go:embed zzzzzzzzzzzzzzz_kvoucher_terminal_status.sql
 var migrationFS embed.FS
 
 //go:embed zz_refund_executions.sql
@@ -75,10 +76,13 @@ var refundCallbackRecoverySchema string
 //go:embed zzzzzzzzzzzzzz_kvoucher_checkout_claim.sql
 var kvoucherCheckoutClaimSchema string
 
+//go:embed zzzzzzzzzzzzzzz_kvoucher_terminal_status.sql
+var kvoucherTerminalSchema string
+
 func Migrations() (string, fs.FS) { return "payments", migrationFS }
 
 func Schema() string {
-	return schema + "\n" + refundExecutionSchema + "\n" + refundFactBindingSchema + "\n" + supportedAssetSchema + "\n" + refundClosureSchema + "\n" + receiptValuationSchema + "\n" + receiptRecoverySchema + "\n" + nativeSettlementSchema + "\n" + paymentQuoteSchema + "\n" + sharedMethodsSchema + "\n" + methodCatalogSchema + "\n" + methodCapabilitiesSchema + "\n" + simpleWithdrawalsSchema + "\n" + fxRefreshIntervalSchema + "\n" + orderPaymentIndexesSchema + "\n" + refundCallbackRecoverySchema + "\n" + kvoucherCheckoutClaimSchema
+	return schema + "\n" + refundExecutionSchema + "\n" + refundFactBindingSchema + "\n" + supportedAssetSchema + "\n" + refundClosureSchema + "\n" + receiptValuationSchema + "\n" + receiptRecoverySchema + "\n" + nativeSettlementSchema + "\n" + paymentQuoteSchema + "\n" + sharedMethodsSchema + "\n" + methodCatalogSchema + "\n" + methodCapabilitiesSchema + "\n" + simpleWithdrawalsSchema + "\n" + fxRefreshIntervalSchema + "\n" + orderPaymentIndexesSchema + "\n" + refundCallbackRecoverySchema + "\n" + kvoucherCheckoutClaimSchema + "\n" + kvoucherTerminalSchema
 }
 
 type Authorizer interface {
@@ -95,6 +99,9 @@ type ReceiptFeeSink interface {
 }
 type ReceiptCorrectionSink interface {
 	ConfirmVerifiedPaymentTime(context.Context, *gorm.DB, string, Fact) error
+}
+type ReceiptObservationSink interface {
+	ConfirmVerifiedReceiptObservation(context.Context, *gorm.DB, string, time.Time, Fact) error
 }
 type RefundApproval interface {
 	RequireApprovedRefund(context.Context, *gorm.DB, string, Refund) error
@@ -276,6 +283,7 @@ type intentRow struct {
 	CreatedAt, UpdatedAt                                                                                 time.Time
 	CheckoutClaimedAt, CheckoutIssueUntil                                                                *time.Time
 	CheckoutGeneration                                                                                   int64
+	KVoucherTerminalStatus                                                                               string `gorm:"column:kvoucher_terminal_status"`
 }
 
 // Create durably claims the logical operation before contacting the provider.
@@ -497,7 +505,15 @@ func (s *Service) ReceiveWebhook(ctx context.Context, merchant string, w Webhook
 	hash := fingerprint(json.RawMessage(w.Body))
 	raw, _ := json.Marshal(hint)
 	e = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		fields := map[string]any{"merchant_id": m.ID, "event_id": hint.EventID, "body_digest": hash, "hint": string(raw), "state": "pending", "received_at": w.ReceivedAt}
+		receivedAt := w.ReceivedAt
+		if m.Driver == "kvoucher" && hint.PaymentObserved {
+			var err error
+			receivedAt, err = databaseTime(ctx, tx)
+			if err != nil {
+				return err
+			}
+		}
+		fields := map[string]any{"merchant_id": m.ID, "event_id": hint.EventID, "body_digest": hash, "hint": string(raw), "state": "pending", "received_at": receivedAt}
 		result := tx.Table("payments_webhook_inbox").Clauses(clause.OnConflict{DoNothing: true}).Create(fields)
 		if result.Error != nil {
 			return result.Error
@@ -516,33 +532,61 @@ func (s *Service) ReceiveWebhook(ctx context.Context, merchant string, w Webhook
 	return hint, e
 }
 func (s *Service) Reconcile(ctx context.Context, operator, merchant, orderID string) (Fact, error) {
+	_, fact, err := s.reconcile(ctx, operator, merchant, orderID)
+	return fact, err
+}
+
+// ReconcileKVoucher checks the original payment and returns the deadline that
+// was saved with its checkout, including attempts replaced by another method.
+func (s *Service) ReconcileKVoucher(ctx context.Context, operator, merchant, orderID string) (time.Time, error) {
+	order, _, err := s.reconcile(ctx, operator, merchant, orderID)
+	return kvoucherCheckoutDeadline(order), err
+}
+
+func (s *Service) reconcile(ctx context.Context, operator, merchant, orderID string) (Order, Fact, error) {
 	m, e := s.Merchant(ctx, operator, merchant)
 	if e != nil {
-		return Fact{}, e
+		return Order{}, Fact{}, e
 	}
 	o, e := s.loadOrder(ctx, m, orderID)
 	if e != nil {
-		return Fact{}, e
+		return Order{}, Fact{}, e
 	}
 	m, e = s.historicalMerchant(ctx, m, o)
 	if e != nil {
-		return Fact{}, e
+		return o, Fact{}, e
 	}
 	d := s.Drivers[m.Driver]
 	if d == nil {
-		return Fact{}, ErrUnsupported
+		return o, Fact{}, ErrUnsupported
 	}
-	fact, e := d.Lookup(ctx, m, o)
-	if errors.Is(e, ErrPaymentClosed) {
+	fact, e := s.withKVoucherLookup(ctx, m, o, func(s *Service) (Fact, error) {
+		fact, err := s.lookupPayment(ctx, d, m, o)
+		if err != nil {
+			return Fact{}, s.recordLookupOutcome(ctx, m, o, err)
+		}
+		return fact, s.RecordFact(ctx, m, o, fact)
+	})
+	return o, fact, e
+}
+
+func (s *Service) recordLookupOutcome(ctx context.Context, m Merchant, o Order, lookupErr error) error {
+	if errors.Is(lookupErr, ErrPaymentClosed) {
 		if err := s.recordClosedPayment(ctx, m, o); err != nil {
-			return Fact{}, err
+			return err
 		}
 	}
-	if e != nil {
-		return Fact{}, e
+	var terminal kvoucherTerminalStatus
+	if m.Driver == "kvoucher" && errors.As(lookupErr, &terminal) {
+		if err := s.DB.WithContext(ctx).Exec(`UPDATE payments_intents
+ SET kvoucher_terminal_status=?,kvoucher_terminal_checked_at=clock_timestamp()
+ WHERE merchant_id=? AND operator_id=? AND order_id=? AND provider_id=?
+ AND state IN ('created','outcome_unknown') AND kvoucher_terminal_checked_at IS NULL`,
+			string(terminal), m.ID, m.OperatorID, o.ID, o.ProviderID).Error; err != nil {
+			return err
+		}
 	}
-	e = s.RecordFact(ctx, m, o, fact)
-	return fact, e
+	return lookupErr
 }
 
 func (s *Service) recordClosedPayment(ctx context.Context, m Merchant, o Order) error {
@@ -620,7 +664,7 @@ func (s *Service) ProcessInbox(ctx context.Context, merchant, eventID string) (F
 		}
 		return *result.Fact, s.finishPaymentInbox(ctx, merchant, eventID)
 	}
-	if hint.Kind != "receipt" && hint.Kind != "payment_closed" {
+	if hint.Kind != "receipt" && hint.Kind != "payment_closed" && (m.Driver != "kvoucher" || hint.Kind != "kvoucher_terminal") {
 		return Fact{}, ErrUnsupported
 	}
 	o, e := s.loadOrder(ctx, m, hint.OrderID)
@@ -630,7 +674,7 @@ func (s *Service) ProcessInbox(ctx context.Context, merchant, eventID string) (F
 	if o.ProviderID == "" {
 		o.ProviderID = hint.ProviderID
 	}
-	if hint.Kind == "payment_closed" && o.ProviderID != hint.ProviderID {
+	if (hint.Kind == "payment_closed" || m.Driver == "kvoucher") && o.ProviderID != hint.ProviderID {
 		return Fact{}, ErrConflict
 	}
 	m, e = s.historicalMerchant(ctx, m, o)
@@ -641,14 +685,29 @@ func (s *Service) ProcessInbox(ctx context.Context, merchant, eventID string) (F
 	if d == nil {
 		return Fact{}, ErrUnsupported
 	}
-	fact, e := d.Lookup(ctx, m, o)
+	return s.withKVoucherLookup(ctx, m, o, func(s *Service) (Fact, error) {
+		return s.processPaymentHint(ctx, d, m, o, hint, inbox.ReceivedAt)
+	})
+}
+
+func (s *Service) processPaymentHint(ctx context.Context, d Driver, m Merchant, o Order, hint Hint, receivedAt time.Time) (Fact, error) {
+	fact, e := s.lookupPayment(ctx, d, m, o)
 	if errors.Is(e, ErrPaymentClosed) && hint.Kind == "payment_closed" {
 		if e = s.recordClosedPayment(ctx, m, o); e != nil {
 			return Fact{}, e
 		}
-		return Fact{}, s.finishPaymentInbox(ctx, merchant, eventID)
+		return Fact{}, s.finishPaymentInbox(ctx, m.ID, hint.EventID)
 	}
 	if e != nil {
+		if m.Driver == "kvoucher" {
+			e = s.recordLookupOutcome(ctx, m, o, e)
+			var terminal kvoucherTerminalStatus
+			if errors.As(e, &terminal) {
+				// The signed hint and the channel's terminal status are both
+				// retained for review. New events and manual queries still run.
+				return Fact{}, s.finishPaymentInbox(ctx, m.ID, hint.EventID)
+			}
+		}
 		return Fact{}, e
 	}
 	if hint.Kind == "payment_closed" {
@@ -661,14 +720,18 @@ func (s *Service) ProcessInbox(ctx context.Context, merchant, eventID string) (F
 		fact.OccurredAt = hint.OccurredAt
 		fact.Evidence, _ = json.Marshal(map[string]any{"query": fact.Evidence, "authenticated_event": map[string]any{"event_id": hint.EventID, "occurred_at": hint.OccurredAt, "signature_verified": true}})
 	}
-	if hint.Final && inbox.ReceivedAt.Before(fact.ObservedAt) {
-		fact.ObservedAt = inbox.ReceivedAt
+	if hint.Final && receivedAt.Before(fact.ObservedAt) {
+		fact.ObservedAt = receivedAt
+		if m.Driver == "kvoucher" && hint.PaymentObserved && (fact.verifiedObservation.IsZero() || receivedAt.Before(fact.verifiedObservation)) {
+			fact.verifiedObservation = receivedAt
+			fact.Evidence, _ = json.Marshal(map[string]any{"query": fact.Evidence, "authenticated_event": map[string]any{"event_id": hint.EventID, "received_at": receivedAt, "signature_verified": true}})
+		}
 	}
 	e = s.RecordFact(ctx, m, o, fact)
 	if e != nil {
 		return fact, e
 	}
-	return fact, s.finishPaymentInbox(ctx, merchant, eventID)
+	return fact, s.finishPaymentInbox(ctx, m.ID, hint.EventID)
 }
 
 func (s *Service) finishPaymentInbox(ctx context.Context, merchant, eventID string) error {
@@ -715,6 +778,22 @@ func (s *Service) RecordFact(ctx context.Context, m Merchant, o Order, incoming 
 			}
 			f = stored
 			f.proof = true
+			observedAt := recordFactObservation(o, incoming, f.ObservedAt)
+			if observedAt.Before(f.ObservedAt) && f.OccurredAt == nil {
+				previous := f.ObservedAt
+				f.ObservedAt, f.Evidence = observedAt, incoming.Evidence
+				raw, _ := json.Marshal(f)
+				if e := tx.Table("payments_verified_facts").Where("id=?", f.ID).Updates(map[string]any{"observed_at": observedAt, "fact": string(raw)}).Error; e != nil {
+					return e
+				}
+				if row.ReceiptID != "" {
+					if sink, ok := s.Sink.(ReceiptObservationSink); ok {
+						if e := sink.ConfirmVerifiedReceiptObservation(ctx, tx, row.ReceiptID, previous, f); e != nil {
+							return e
+						}
+					}
+				}
+			}
 			if incoming.ExecutionValue != nil && f.ExecutionValue == nil && row.ValuationVersion == 0 {
 				if _, reason := receiptExecutionValue(o, incoming); reason != "" {
 					return ErrInvalid
@@ -754,7 +833,9 @@ func (s *Service) RecordFact(ctx context.Context, m Merchant, o Order, incoming 
 					}
 					f.MerchantNet = incoming.MerchantNet
 				}
-				f.Evidence = incoming.Evidence
+				if f.Driver != "kvoucher" {
+					f.Evidence = incoming.Evidence
+				}
 				raw, _ := json.Marshal(f)
 				if e := tx.Table("payments_verified_facts").Where("id=?", f.ID).Update("fact", string(raw)).Error; e != nil {
 					return e
@@ -786,9 +867,9 @@ func (s *Service) RecordFact(ctx context.Context, m Merchant, o Order, incoming 
 			if e != nil {
 				return e
 			}
-			f.ObservedAt = now
+			f.ObservedAt = recordFactObservation(o, incoming, now)
 			raw, _ := json.Marshal(f)
-			if e := tx.Table("payments_verified_facts").Create(map[string]any{"id": f.ID, "merchant_id": m.ID, "operator_id": m.OperatorID, "order_id": o.ID, "kind": f.Kind, "fingerprint": hash, "fact": string(raw), "valuation": "null", "state": "awaiting_settlement", "observed_at": now}).Error; e != nil {
+			if e := tx.Table("payments_verified_facts").Create(map[string]any{"id": f.ID, "merchant_id": m.ID, "operator_id": m.OperatorID, "order_id": o.ID, "kind": f.Kind, "fingerprint": hash, "fact": string(raw), "valuation": "null", "state": "awaiting_settlement", "observed_at": f.ObservedAt}).Error; e != nil {
 				return e
 			}
 		}
@@ -811,7 +892,11 @@ func (s *Service) RecordFact(ctx context.Context, m Merchant, o Order, incoming 
 			pendingErr = ErrAwaitingValuation
 			return nil
 		}
-		if e := s.recordReceiptValuation(ctx, tx, m, o, f, value, "automatic:"+f.ID, hash, "provider-confirmed payment time", value.EvidenceReference, "adapter:"+m.Driver); e != nil {
+		var timeEvidence string
+		if f.OccurredAt != nil {
+			timeEvidence = "provider-confirmed payment time"
+		}
+		if e := s.recordReceiptValuation(ctx, tx, m, o, f, value, "automatic:"+f.ID, hash, timeEvidence, value.EvidenceReference, "adapter:"+m.Driver); e != nil {
 			return e
 		}
 		pendingErr = s.attachReceiptDurably(ctx, tx, m, o, f, value)
@@ -821,6 +906,14 @@ func (s *Service) RecordFact(ctx context.Context, m Merchant, o Order, incoming 
 		return err
 	}
 	return pendingErr
+}
+
+func recordFactObservation(o Order, f Fact, observedAt time.Time) time.Time {
+	at := f.verifiedObservation
+	if !at.IsZero() && !at.Before(o.AcceptedAt) && at.Before(observedAt) {
+		return at.UTC().Truncate(time.Microsecond)
+	}
+	return observedAt
 }
 
 func (s *Service) attachReceipt(ctx context.Context, tx *gorm.DB, m Merchant, o Order, f Fact, v MoneyValue) error {

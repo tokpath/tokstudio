@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { FinanceReceiptsScreen, PaymentMethodsScreen } from "./finance-workspaces";
 import { FinanceEvidenceLinks, FinanceEvidenceUpload } from "./finance-evidence";
 
-vi.mock("./operator-resources",()=>({ResourceScreen:({resource}:{resource:string})=><div data-testid="resource">{resource}</div>}));
+vi.mock("./operator-resources",()=>({ResourceScreen:({resource,controlledView}:{resource:string;controlledView?:string})=><div data-testid="resource" data-view={controlledView}>{resource}</div>}));
 afterEach(()=>{cleanup();vi.unstubAllGlobals();window.history.replaceState({},"","/");});
 
 it("keeps pending receipts in the receipt workspace and resets unrelated filters when switching",async()=>{
@@ -17,6 +17,10 @@ it("keeps pending receipts in the receipt workspace and resets unrelated filters
   expect(window.location.search).toBe("");
   fireEvent.click(screen.getByRole("button",{name:"待核实收款"}));
   expect(window.location.search).toBe("?section=pending");
+  fireEvent.click(screen.getByRole("button", {name: "KVoucher 通道复核"}));
+  expect(screen.getByTestId("resource").textContent).toBe("payments");
+  expect(screen.getByTestId("resource").getAttribute("data-view")).toBe("kvoucher-review");
+  expect(window.location.search).toBe("?section=kvoucher-review");
 });
 
 it("offers payment channels without an exchange-rate configuration entry",()=>{

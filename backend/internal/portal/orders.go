@@ -726,66 +726,6 @@ func (a *Application) reconcileExpiredPayments(ctx context.Context) error {
 	return reconcileErr
 }
 
-// reconcileOpenKVoucher reads KVoucher again for checkouts that are still
-// waiting. The sandbox issues a test code without a real card payment, the
-// same way procurement does when someone asks for the original payment.
-// A live payment stays unpaid until that channel actually confirms it.
-// The short delay leaves time for the payment page to be shown first: the
-// sandbox can already return a code at the moment the order is created.
-type kvoucherCheckout struct {
-	OperatorID, MerchantID, OrderID string
-	NextCheckAt                     time.Time
-}
-
-const kvoucherIntentCandidates = `FROM payments_intents i
- JOIN payments_merchants m ON m.id=i.merchant_id AND m.driver='kvoucher'
- WHERE i.state IN ('created','outcome_unknown') AND COALESCE(i.provider_id,'')<>''
- AND (EXISTS(SELECT 1 FROM commerce_orders o LEFT JOIN portal_order_checkout c ON c.order_id=o.id WHERE o.id::text=i.order_id AND ((o.status='pending' AND o.external_allocated_money=0) OR c.merchant_id::text<>i.merchant_id))
- OR EXISTS(SELECT 1 FROM cooperation_purchase_orders p LEFT JOIN portal_procurement_checkouts c ON c.order_id=p.id WHERE p.id::text=i.order_id AND ((p.status='awaiting_payment' AND p.allocated_money=0) OR c.merchant_id::text<>i.merchant_id)))`
-
-func (a *Application) openKVoucherChecks(ctx context.Context, limit int) ([]kvoucherCheckout, error) {
-	if limit < 1 || limit > 20 {
-		limit = 10
-	}
-	var rows []kvoucherCheckout
-	// Reserving the next check time before calling the provider also recovers a
-	// check interrupted by worker exit. Expired but unresolved payment intents
-	// remain eligible and no checkout is created by this path.
-	err := a.DB.WithContext(ctx).Raw(`WITH due AS (
- SELECT i.merchant_id,i.order_id `+kvoucherIntentCandidates+`
- AND COALESCE(i.kvoucher_next_check_at,i.updated_at)<=statement_timestamp()
- AND i.updated_at<=statement_timestamp()-interval '15 seconds'
- ORDER BY COALESCE(i.kvoucher_next_check_at,i.updated_at),i.merchant_id,i.order_id LIMIT ? FOR UPDATE OF i SKIP LOCKED
-) UPDATE payments_intents i SET kvoucher_next_check_at=statement_timestamp()+interval '1 minute' FROM due
- WHERE i.merchant_id=due.merchant_id AND i.order_id=due.order_id
- RETURNING i.operator_id,i.merchant_id,i.order_id,i.kvoucher_next_check_at AS next_check_at`, limit).Scan(&rows).Error
-	return rows, err
-}
-func (a *Application) reconcileOpenKVoucher(ctx context.Context, limit int) (int, error) {
-	rows, err := a.openKVoucherChecks(ctx, limit)
-	if err != nil {
-		return 0, err
-	}
-	var reconcileErr error
-	for _, row := range rows {
-		work, cancel := context.WithTimeout(ctx, 4*time.Second)
-		_, err = a.Payments.Reconcile(work, row.OperatorID, row.MerchantID, row.OrderID)
-		cancel()
-		if err == nil || errors.Is(err, payments.ErrPaymentClosed) {
-			continue
-		}
-		if errors.Is(err, payments.ErrNotFinal) || errors.Is(err, payments.ErrUnpaid) {
-			// An ordinary wait should remain responsive. Transient dependency
-			// failures keep the longer reservation as their retry delay.
-			err = a.DB.WithContext(ctx).Exec(`UPDATE payments_intents SET kvoucher_next_check_at=statement_timestamp()+interval '15 seconds'
- WHERE merchant_id=? AND order_id=? AND kvoucher_next_check_at=? AND state IN ('created','outcome_unknown')`, row.MerchantID, row.OrderID, row.NextCheckAt).Error
-		}
-		if err != nil && !paymentStillWaiting(err) && !errors.Is(err, context.DeadlineExceeded) {
-			reconcileErr = errors.Join(reconcileErr, err)
-		}
-	}
-	return len(rows), reconcileErr
-}
 func paymentStillWaiting(err error) bool {
 	return errors.Is(err, payments.ErrNotFinal) || errors.Is(err, payments.ErrUnpaid) || errors.Is(err, payments.ErrProvider) || errors.Is(err, payments.ErrOutcomeUnknown) || errors.Is(err, payments.ErrNotConfigured) || errors.Is(err, payments.ErrAwaitingSettlement)
 }
@@ -1378,23 +1318,7 @@ func (a *Application) kvoucherWebhook(c *gin.Context) {
 		fail(c, 400, "invalid_webhook", "回调内容无效", false)
 		return
 	}
-	methods, e := a.Payments.PublicMethods(c.Request.Context(), c.Param("operatorId"))
-	if e != nil {
-		fail(c, 400, "invalid_webhook", "回调签名或商户配置无效", false)
-		return
-	}
-	merchant := ""
-	for _, method := range methods {
-		if method.Driver == "kvoucher" {
-			merchant = method.ID
-			break
-		}
-	}
-	if merchant == "" {
-		fail(c, 400, "invalid_webhook", "回调签名或商户配置无效", false)
-		return
-	}
-	_, e = a.Payments.ReceiveWebhook(c.Request.Context(), merchant, payments.Webhook{Headers: c.Request.Header.Clone(), Body: raw, ReceivedAt: time.Now().UTC()})
+	_, e = a.Payments.ReceiveKVoucherWebhook(c.Request.Context(), c.Param("operatorId"), payments.Webhook{Headers: c.Request.Header.Clone(), Body: raw, ReceivedAt: time.Now().UTC()})
 	if e != nil {
 		fail(c, 400, "invalid_webhook", "回调签名或商户配置无效", false)
 		return

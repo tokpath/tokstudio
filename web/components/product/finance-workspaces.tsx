@@ -8,24 +8,29 @@ import { ResourceScreen } from "./operator-resources";
 
 export function FinanceReceiptsScreen({ operatorID }: { operatorID: string }) {
   const { t } = useI18n();
-  const [pending, setPending] = useState(false);
+  type Section = "receipts" | "pending" | "kvoucher-review";
+  const [section, setSection] = useState<Section>("receipts");
   useEffect(() => {
-    const read = () => setPending(new URLSearchParams(window.location.search).get("section") === "pending");
+    const read = () => {
+      const section = new URLSearchParams(window.location.search).get("section");
+      setSection(section === "pending" || section === "kvoucher-review" ? section : "receipts");
+    };
     read(); window.addEventListener("popstate", read); return () => window.removeEventListener("popstate", read);
   }, []);
-  function select(value: boolean) {
-    setPending(value);
+  function select(value: Section) {
+    setSection(value);
     const url = new URL(window.location.href); url.search = "";
-    if (value) url.searchParams.set("section", "pending");
+    if (value !== "receipts") url.searchParams.set("section", value);
     window.history.pushState(window.history.state, "", url);
   }
   return <>
-    <Heading title={t("收款办理")} description={t("核实到账、关联订单并跟进交付。原币尚未核实的款项在同一处继续办理。")} />
-    <div className="mb-6 flex gap-2" aria-label={t("收款视图")}>
-      <Button variant={pending ? "outline" : "default"} onClick={() => select(false)}>{t("已入账收款")}</Button>
-      <Button variant={pending ? "default" : "outline"} onClick={() => select(true)}>{t("待核实收款")}</Button>
+    <Heading title={t("收款办理")} description={t(section === "kvoucher-review" ? "KVoucher 已返回终态。请按原订单和通道编号核对实际收款及退款。" : "核实到账、关联订单并跟进交付。原币尚未核实的款项在同一处继续办理。")} />
+    <div className="mb-6 flex flex-wrap gap-2" aria-label={t("收款视图")}>
+      <Button variant={section === "receipts" ? "default" : "outline"} onClick={() => select("receipts")}>{t("已入账收款")}</Button>
+      <Button variant={section === "pending" ? "default" : "outline"} onClick={() => select("pending")}>{t("待核实收款")}</Button>
+      <Button variant={section === "kvoucher-review" ? "default" : "outline"} onClick={() => select("kvoucher-review")}>{t("KVoucher 通道复核")}</Button>
     </div>
-    <ResourceScreen key={pending ? "pending" : "receipts"} resource={pending ? "receipt-valuations" : "payments"} operatorID={operatorID} embedded inspectionLinks />
+    <ResourceScreen key={section} resource={section === "pending" ? "receipt-valuations" : "payments"} controlledView={section === "kvoucher-review" ? section : undefined} operatorID={operatorID} embedded inspectionLinks />
   </>;
 }
 

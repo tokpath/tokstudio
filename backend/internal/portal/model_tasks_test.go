@@ -292,6 +292,39 @@ func TestPostgresImageBatchAPIProvidesPrivateItemsAndArchive(t *testing.T) {
 	f := setupPortal(t)
 	model := f.configureExternalCatalog(t, upstream.URL, modelruntime.Image)
 	customer, secret := f.modelTaskClient(t, "batch@model-task.test")
+	f.a.ModelPricing = nil
+	workerCtx, stopWorker := context.WithTimeout(t.Context(), 20*time.Second)
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		f.a.RunWorker(workerCtx, 4, func(task string, err error) { t.Log(task, err) })
+	}()
+	defer func() { stopWorker(); <-workerDone }()
+	waitFor := func(name string, condition func() bool) {
+		t.Helper()
+		ticker := time.NewTicker(25 * time.Millisecond)
+		defer ticker.Stop()
+		for !condition() {
+			select {
+			case <-workerCtx.Done():
+				t.Fatalf("worker did not %s before the fallback", name)
+			case <-ticker.C:
+			}
+		}
+	}
+	waitFor("reach readiness", func() bool {
+		if f.a.workerHeartbeat.Load() == 0 || f.a.workerRenewalHeartbeat.Load() == 0 {
+			return false
+		}
+		var listening bool
+		if err := f.a.DB.WithContext(workerCtx).Raw(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+ WHERE query='LISTEN "tokenhub_worker_'||md5(current_schema())||'"' AND wait_event='ClientRead')`).Row().Scan(&listening); err != nil {
+			t.Fatal(err)
+		}
+		return listening
+	})
+	// Allow the listener's initial discovery to finish before admitting work.
+	time.Sleep(2 * workerDiscoverySpacing)
 	call := func(method, path string, input any) (int, http.Header, []byte) {
 		t.Helper()
 		body, _ := json.Marshal(input)
@@ -337,13 +370,13 @@ func TestPostgresImageBatchAPIProvidesPrivateItemsAndArchive(t *testing.T) {
 	if status, _, _ := f.call(t, "POST", "/v1/me/requests/"+items.Data[0].RequestID+"/cancel", nil, ""); status != http.StatusNotFound {
 		t.Fatalf("customer resource still exposes cancellation: %d", status)
 	}
-	request, err := f.a.Usage.GetRequest(t.Context(), customer, items.Data[0].RequestID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = f.a.Usage.RunImageTask(t.Context(), request); err != nil {
-		t.Fatal(err)
-	}
+	waitFor("complete the image task", func() bool {
+		request, err := f.a.Usage.GetRequest(workerCtx, customer, items.Data[0].RequestID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return request.Status == "completed"
+	})
 	status, _, raw = call("GET", path, nil)
 	if status != http.StatusOK || !bytes.Contains(raw, []byte(`"charged_atg":"0.25"`)) {
 		t.Fatalf("batch did not show actual settlement %d %s", status, raw)

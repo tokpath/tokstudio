@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"gorm.io/gorm"
 )
 
 const kvoucherOfficialBase = "https://kvoucher.com/api/kv/merchant/v1"
@@ -93,10 +95,21 @@ type kvoucherOrder struct {
 	Status   string                     `json:"status"`
 	Currency string                     `json:"currency"`
 	Metadata map[string]json.RawMessage `json:"metadata"`
+	Timeline json.RawMessage            `json:"status_timeline"`
 	Items    []struct {
 		Denomination json.Number `json:"denomination"`
 		Qty          int         `json:"qty"`
 	} `json:"items"`
+}
+
+// Voucher order status can close the channel lookup while leaving the payment
+// and refund facts to be verified separately.
+type kvoucherTerminalStatus string
+
+func (status kvoucherTerminalStatus) Error() string { return "KVoucher order " + string(status) }
+func (status kvoucherTerminalStatus) Unwrap() error { return ErrProvider }
+func (status kvoucherTerminalStatus) Is(target error) bool {
+	return target == ErrOutcomeUnknown
 }
 
 func (k KVoucher) readOrder(ctx context.Context, m Merchant, providerID string) (kvoucherOrder, error) {
@@ -128,15 +141,7 @@ func (order kvoucherOrder) denominationFor(o Order) (ledger.Decimal, error) {
 	return amount, nil
 }
 
-// checkRetryOrder checks payment eligibility without fetching voucher stock.
-func (k KVoucher) checkRetryOrder(ctx context.Context, m Merchant, o Order) error {
-	order, e := k.readOrder(ctx, m, o.ProviderID)
-	if e != nil {
-		return e
-	}
-	if order.Status != "pending_payment" {
-		return ErrNotFinal
-	}
+func (order kvoucherOrder) validateReference(o Order) error {
 	if ref, exists := order.Metadata["order_ref"]; exists {
 		var orderRef string
 		if json.Unmarshal(ref, &orderRef) != nil || orderRef != o.ID {
@@ -145,6 +150,54 @@ func (k KVoucher) checkRetryOrder(ctx context.Context, m Merchant, o Order) erro
 	}
 	if order.Currency != "" && order.Currency != o.Money.Currency {
 		return ErrConflict
+	}
+	return nil
+}
+
+func (order kvoucherOrder) terminalOutcome() error {
+	switch order.Status {
+	case "expired", "rejected", "refunded":
+		return kvoucherTerminalStatus(order.Status)
+	}
+	return nil
+}
+
+func (order kvoucherOrder) firstPaymentVerification(o Order) time.Time {
+	var timeline []struct {
+		Status string `json:"status"`
+		At     string `json:"at"`
+	}
+	if json.Unmarshal(order.Timeline, &timeline) != nil {
+		return time.Time{}
+	}
+	var first time.Time
+	now := time.Now()
+	for _, entry := range timeline {
+		if entry.Status != "payment_verified" {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339Nano, entry.At)
+		if err == nil && !at.Before(o.AcceptedAt) && !at.After(now) && (first.IsZero() || at.Before(first)) {
+			first = at.UTC()
+		}
+	}
+	return first
+}
+
+// checkRetryOrder checks payment eligibility without fetching voucher stock.
+func (k KVoucher) checkRetryOrder(ctx context.Context, m Merchant, o Order) error {
+	order, e := k.readOrder(ctx, m, o.ProviderID)
+	if e != nil {
+		return e
+	}
+	if e = order.validateReference(o); e != nil {
+		return e
+	}
+	if e = order.terminalOutcome(); e != nil {
+		return e
+	}
+	if order.Status != "pending_payment" {
+		return ErrNotFinal
 	}
 	_, e = order.denominationFor(o)
 	return e
@@ -155,9 +208,14 @@ func (k KVoucher) Lookup(ctx context.Context, m Merchant, o Order) (Fact, error)
 	if e != nil {
 		return Fact{}, e
 	}
+	if e = order.validateReference(o); e != nil {
+		return Fact{}, e
+	}
+	if e = order.terminalOutcome(); e != nil {
+		return Fact{}, e
+	}
 	switch order.Status {
-	case "rejected", "refunded", "expired":
-		return Fact{}, ErrProvider
+	case "payment_verified", "pins_loaded", "completed":
 	case "pending_payment", "payment_submitted":
 		// A live Gkash payment moves the order out of these states before a code exists.
 		// The sandbox never does that: it issues a dummy code without a completed payment.
@@ -171,6 +229,8 @@ func (k KVoucher) Lookup(ctx context.Context, m Merchant, o Order) (Fact, error)
 			}
 			return Fact{}, ErrNotFinal
 		}
+	default:
+		return Fact{}, ErrNotFinal
 	}
 	amount, e := order.denominationFor(o)
 	if e != nil {
@@ -197,15 +257,79 @@ func (k KVoucher) Lookup(ctx context.Context, m Merchant, o Order) (Fact, error)
 	if e != nil || face.Cmp(amount) != 0 {
 		return Fact{}, ErrConflict
 	}
-	now := time.Now().UTC()
 	evidence := map[string]any{"kvoucher_order_id": order.ID.String(), "kvoucher_order_no": order.OrderNo, "status": order.Status, "pin_count": len(pins)}
 	gross := Money{Currency: "MYR", Amount: amount}
 
-	fact, err := receiptFact(m, o, order.ID.String(), gross, &now, evidence)
+	// The provider timeline proves that money had been received by the time
+	// it was verified. The underlying payment may have happened earlier.
+	verifiedAt := order.firstPaymentVerification(o)
+	if !verifiedAt.IsZero() {
+		evidence["provider_payment_verified_at"] = verifiedAt
+	}
+	fact, err := receiptFact(m, o, order.ID.String(), gross, nil, evidence)
+	fact.verifiedObservation = verifiedAt
 	// KVoucher is an agreed exception: receipt is the voucher asset itself.
 	// Its later redemption is outside this system, not an inferred cash payout.
 	fact.MerchantNet = &gross
 	return fact, err
+}
+
+// The voucher stock endpoint can issue a PIN. Use the same nonblocking lock
+// for background, manual, and callback verification of a provider order.
+func (s *Service) withKVoucherLookup(ctx context.Context, m Merchant, o Order, verify func(*Service) (Fact, error)) (Fact, error) {
+	if m.Driver != "kvoucher" || o.ProviderID == "" {
+		return verify(s)
+	}
+	var fact Fact
+	var outcome error
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var claimed bool
+		if err := tx.Raw("SELECT pg_try_advisory_xact_lock(hashtextextended(?,0))", "kvoucher-lookup:"+m.ID+":"+o.ProviderID).Row().Scan(&claimed); err != nil {
+			return err
+		}
+		if !claimed {
+			return ErrNotFinal
+		}
+		fact, outcome = verify(s.WithDB(tx))
+		return nil
+	})
+	if err != nil {
+		return Fact{}, err
+	}
+	return fact, outcome
+}
+
+func (s *Service) lookupPayment(ctx context.Context, d Driver, m Merchant, o Order) (Fact, error) {
+	k, ok := d.(KVoucher)
+	if !ok || o.ProviderID == "" {
+		return d.Lookup(ctx, m, o)
+	}
+	var saved struct{ Fact []byte }
+	q := s.DB.WithContext(ctx).Table("payments_verified_facts").Select("fact").
+		Where("kind='receipt' AND id=? AND merchant_id=? AND operator_id=? AND order_id=?", m.Driver+":"+m.ID+":receipt:"+o.ProviderID, m.ID, m.OperatorID, o.ID).
+		Limit(1).Find(&saved)
+	if q.Error != nil {
+		return Fact{}, q.Error
+	}
+	if q.RowsAffected == 0 {
+		return d.Lookup(ctx, m, o)
+	}
+	var fact Fact
+	if json.Unmarshal(saved.Fact, &fact) != nil {
+		return Fact{}, ErrInvalid
+	}
+	fact.proof = true
+	// The original voucher has already been retrieved. If the provider can
+	// establish earlier payment evidence, a read of the order is sufficient.
+	if fact.OccurredAt == nil && fact.ObservedAt.After(kvoucherCheckoutDeadline(o)) {
+		if order, err := k.readOrder(ctx, m, o.ProviderID); err == nil && order.validateReference(o) == nil {
+			if at := order.firstPaymentVerification(o); !at.IsZero() && at.Before(fact.ObservedAt) {
+				fact.verifiedObservation = at
+				fact.Evidence, _ = json.Marshal(map[string]any{"original": fact.Evidence, "provider_payment_verified_at": at})
+			}
+		}
+	}
+	return fact, nil
 }
 func (KVoucher) Refund(context.Context, Merchant, Refund) (RefundStatus, error) {
 	return RefundStatus{}, ErrUnsupported
@@ -229,11 +353,20 @@ func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, e
 	if json.Unmarshal(w.Body, &event) != nil || event.EventID == "" || event.Event == "" {
 		return Hint{}, ErrInvalid
 	}
-	hint := Hint{EventID: event.EventID, Kind: "receipt", ProviderID: event.Data.ID.String(), OrderID: event.Data.Metadata["order_ref"], SignatureVerified: true, Final: event.Event != "order.created" && event.Event != "test"}
-	// order.created only means the order exists. Sandbox can already return a
-	// code then, which would mark our order paid before the payer sees the amount.
-	if event.Event == "test" || event.Event == "order.created" {
+	hint := Hint{EventID: event.EventID, ProviderID: event.Data.ID.String(), OrderID: event.Data.Metadata["order_ref"], SignatureVerified: true}
+	switch event.Event {
+	case "order.payment_verified", "order.pins_loaded", "order.completed":
+		hint.Kind, hint.Final = "receipt", true
+		hint.PaymentObserved = true
+	case "order.rejected", "order.refunded":
+		hint.Kind = "kvoucher_terminal"
+	default:
+		// An order creation event only means the order exists. The sandbox may
+		// already return a code before the payer sees the amount.
 		hint.Kind = "test"
+	}
+	if hint.Kind != "test" && (hint.ProviderID == "" || hint.OrderID == "") {
+		return Hint{}, ErrInvalid
 	}
 	return hint, nil
 }
@@ -241,6 +374,10 @@ func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, e
 func (s *Service) EnsureKVoucherWebhook(ctx context.Context, m Merchant, publicBase string) (Merchant, error) {
 	if m.Driver != "kvoucher" || !m.Enabled {
 		return m, nil
+	}
+	m.Credentials = maps.Clone(m.Credentials)
+	if m.Credentials == nil {
+		m.Credentials = map[string]string{}
 	}
 	if strings.TrimSpace(m.Credentials["webhook_secret"]) == "" {
 		buf := make([]byte, 32)
@@ -254,27 +391,91 @@ func (s *Service) EnsureKVoucherWebhook(ctx context.Context, m Merchant, publicB
 		return m, ErrNotConfigured
 	}
 	target := base + "/v1/payments/webhooks/kvoucher/" + m.OperatorID
-	body := map[string]any{"url": target, "secret": m.Credentials["webhook_secret"], "events": []string{"order.created", "order.payment_verified", "order.pins_loaded", "order.completed"}, "description": "Tokpath " + m.OperatorID}
+	body := map[string]any{"url": target, "secret": m.Credentials["webhook_secret"], "events": []string{"order.payment_verified", "order.pins_loaded", "order.completed", "order.rejected", "order.refunded"}, "description": "Tokpath " + m.OperatorID}
 	k := KVoucher{HTTP: s.driverTransport()}
-	var raw []byte
-	var e error
-	if id := strings.TrimSpace(m.Credentials["webhook_id"]); id != "" {
-		body["is_active"] = true
-		raw, e = k.order(ctx, m, http.MethodPut, "/webhooks/"+url.PathEscape(id), body)
-	} else {
-		raw, e = k.order(ctx, m, http.MethodPost, "/webhooks", body)
+	id := strings.TrimSpace(m.Credentials["webhook_id"])
+	var err error
+	if id == "" {
+		// Older saves could register a webhook without retaining its ID.
+		id, err = k.findWebhook(ctx, m, target)
+		if err != nil {
+			return m, err
+		}
 	}
-	if e != nil {
-		return m, e
+	method, path := http.MethodPost, "/webhooks"
+	if id != "" {
+		body["is_active"] = true
+		method, path = http.MethodPut, "/webhooks/"+url.PathEscape(id)
+	}
+	raw, err := k.order(ctx, m, method, path, body)
+	if err != nil {
+		return m, err
 	}
 	var saved struct {
 		ID json.Number `json:"id"`
 	}
-	if json.Unmarshal(raw, &saved) != nil || saved.ID == "" {
+	if json.Unmarshal(raw, &saved) != nil || (id == "" && saved.ID == "") {
 		return m, ErrProvider
 	}
-	m.Credentials["webhook_id"] = saved.ID.String()
+	if id != "" && saved.ID != "" && saved.ID.String() != id {
+		return m, ErrConflict
+	}
+	if id == "" {
+		id = saved.ID.String()
+	}
+	m.Credentials["webhook_id"] = id
 	return m, nil
+}
+
+func (k KVoucher) findWebhook(ctx context.Context, m Merchant, target string) (string, error) {
+	type endpoint struct {
+		ID  json.Number `json:"id"`
+		URL string      `json:"url"`
+	}
+	for page := 1; page <= 10; page++ {
+		raw, err := k.order(ctx, m, http.MethodGet, "/webhooks?page="+strconv.Itoa(page)+"&per_page=100", nil)
+		if err != nil {
+			return "", err
+		}
+		var rows []endpoint
+		if json.Unmarshal(raw, &rows) != nil {
+			var list struct {
+				Webhooks []endpoint `json:"webhooks"`
+				Items    []endpoint `json:"items"`
+			}
+			if json.Unmarshal(raw, &list) != nil || (list.Webhooks == nil && list.Items == nil) {
+				return "", ErrProvider
+			}
+			rows = append(list.Webhooks, list.Items...)
+		}
+		for _, row := range rows {
+			if row.URL == target {
+				if row.ID == "" {
+					return "", ErrProvider
+				}
+				return row.ID.String(), nil
+			}
+		}
+		if len(rows) < 100 {
+			return "", nil
+		}
+	}
+	return "", ErrProvider
+}
+
+// ReceiveKVoucherWebhook matches the signature and original checkout within
+// the operator's configured connections, including retired connections.
+func (s *Service) ReceiveKVoucherWebhook(ctx context.Context, operator string, webhook Webhook) (Hint, error) {
+	var merchantIDs []string
+	if err := s.DB.WithContext(ctx).Table("payments_merchants").Where("operator_id=? AND driver='kvoucher'", operator).Pluck("id", &merchantIDs).Error; err != nil {
+		return Hint{}, err
+	}
+	for _, merchant := range merchantIDs {
+		if hint, err := s.ReceiveWebhook(ctx, merchant, webhook); err == nil {
+			return hint, nil
+		}
+	}
+	return Hint{}, ErrSignature
 }
 func (s *Service) driverTransport() *Transport {
 	for _, d := range s.Drivers {

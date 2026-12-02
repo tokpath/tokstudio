@@ -962,6 +962,24 @@
     "Had penggunaan KOL merentas kempen",
     "ขีดจำกัดจำนวนครั้ง KOL ข้ามแคมเปญ"
   ],
+  "KVoucher 已返回终态。请按原订单和通道编号核对实际收款及退款。": [
+    "KVoucher 已返回终态。请按原订单和通道编号核对实际收款及退款。",
+    "KVoucher has reported a final status. Use the original order and provider transaction ID to verify any payments and refunds.",
+    "KVoucher が最終ステータスを返しました。元の注文と決済事業者の取引 ID を使用して、実際の入金と返金を確認してください。",
+    "KVoucher сообщил окончательный статус. Сверьте фактические платежи и возвраты по исходному заказу и идентификатору операции у провайдера.",
+    "KVoucher ने अंतिम स्थिति बताई है। मूल ऑर्डर और प्रदाता की लेन-देन आईडी से वास्तविक भुगतान और रिफ़ंड की पुष्टि करें।",
+    "KVoucher telah melaporkan status akhir. Gunakan pesanan asal dan ID transaksi penyedia untuk mengesahkan bayaran dan bayaran balik sebenar.",
+    "KVoucher แจ้งสถานะสุดท้ายแล้ว ใช้คำสั่งซื้อเดิมและรหัสธุรกรรมของผู้ให้บริการเพื่อตรวจสอบการชำระเงินและการคืนเงินจริง"
+  ],
+  "KVoucher 通道复核": [
+    "KVoucher 通道复核",
+    "KVoucher payment review",
+    "KVoucher の決済確認",
+    "Проверка платежей KVoucher",
+    "KVoucher भुगतान समीक्षा",
+    "Semakan bayaran KVoucher",
+    "ตรวจสอบการชำระเงิน KVoucher"
+  ],
   "Key 与其他 Key 共享账号额度。": [
     "Key 与其他 Key 共享账号额度。",
     "This Key shares account credits with other Keys.",
@@ -21032,6 +21050,15 @@
     "Debit dipulangkan",
     "ยอดหักที่คืนแล้ว"
   ],
+  "已退款": [
+    "已退款",
+    "Refunded",
+    "返金済み",
+    "Возвращено",
+    "रिफ़ंड किया गया",
+    "Dibayar balik",
+    "คืนเงินแล้ว"
+  ],
   "已送达": [
     "已送达",
     "Delivered",
@@ -28834,6 +28861,15 @@
     "अंतिम सफल सिंक",
     "Penyegerakan berjaya terakhir",
     "ซิงก์สำเร็จล่าสุด"
+  ],
+  "最近核实时间": [
+    "最近核实时间",
+    "Last checked",
+    "最終確認日時",
+    "Последняя проверка",
+    "पिछली जाँच",
+    "Semakan terakhir",
+    "ตรวจสอบล่าสุด"
   ],
   "最近登记的订阅账单": [
     "最近登记的订阅账单",
@@ -47663,6 +47699,15 @@
     "Saluran",
     "ช่องทาง"
   ],
+  "通道交易编号": [
+    "通道交易编号",
+    "Provider transaction ID",
+    "決済事業者の取引 ID",
+    "Идентификатор операции провайдера",
+    "प्रदाता की लेन-देन आईडी",
+    "ID transaksi penyedia",
+    "รหัสธุรกรรมของผู้ให้บริการ"
+  ],
   "通道已确认收到款项，系统正在核实并关联原订单。请勿重复付款。": [
     "通道已确认收到款项，系统正在核实并关联原订单。请勿重复付款。",
     "The payment provider confirmed receipt. We are verifying and linking it to the original order. Please do not pay again.",
@@ -47716,6 +47761,15 @@
     "चैनल क्रेडेंशियल · {name}",
     "Kelayakan saluran · {name}",
     "ข้อมูลรับรองช่องทาง · {name}"
+  ],
+  "通道状态": [
+    "通道状态",
+    "Provider status",
+    "決済事業者のステータス",
+    "Статус у провайдера",
+    "प्रदाता की स्थिति",
+    "Status penyedia",
+    "สถานะจากผู้ให้บริการ"
   ],
   "通道结算到账": [
     "通道结算到账",

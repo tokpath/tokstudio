@@ -117,7 +117,7 @@ func (s *Service) RunPendingFacts(ctx context.Context, limit int) ([]InboxAttemp
 					e = ErrInvalid
 				} else {
 					fact.proof = true
-					if row.State == "awaiting_settlement" && row.ValuationReason == "payment_time_unverified" && m.Driver != "manual" {
+					if row.State == "awaiting_settlement" && row.ValuationReason == "payment_time_unverified" && m.Driver != "manual" && m.Driver != "kvoucher" {
 						driver := s.Drivers[m.Driver]
 						if driver == nil {
 							e = ErrUnsupported

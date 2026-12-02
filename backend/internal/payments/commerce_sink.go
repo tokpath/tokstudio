@@ -29,6 +29,13 @@ func (s CommerceSink) ConfirmVerifiedPaymentTime(ctx context.Context, tx *gorm.D
 	return e
 }
 
+func (s CommerceSink) ConfirmVerifiedReceiptObservation(ctx context.Context, tx *gorm.DB, receipt string, f Fact) error {
+	if s.Commerce == nil || !f.Verified() || f.ObservedAt.IsZero() {
+		return ErrInvalid
+	}
+	return s.Commerce.ConfirmReceiptObservation(ctx, tx, f.OperatorID, receipt, f.ObservedAt, string(f.Evidence), "adapter:"+f.Driver)
+}
+
 func (s CommerceSink) RecordVerifiedReceipt(ctx context.Context, tx *gorm.DB, m Merchant, o Order, f Fact, value MoneyValue) (string, error) {
 	if s.Commerce == nil || !f.Verified() {
 		return "", ErrNotConfigured

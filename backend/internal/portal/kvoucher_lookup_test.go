@@ -2,14 +2,27 @@ package portal
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
+	"github.com/tokpath/tokstudio/backend/internal/cooperation"
+	"github.com/tokpath/tokstudio/backend/internal/jobs"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/payments"
+	platformcrypto "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 )
 
 func TestPostgresKVoucherIntentWakesListenerAfterCommit(t *testing.T) {
@@ -144,4 +157,350 @@ func TestPostgresOpenKVoucherChecksSkipFreshClosedAndManualOrders(t *testing.T) 
 		t.Fatal("old or expired unresolved payments were omitted", len(seen))
 	}
 
+}
+
+func ageKVoucherCheckout(t *testing.T, f *testApp, id, merchant string, expires time.Time) {
+	t.Helper()
+	var cipher string
+	if err := f.a.DB.Raw(`SELECT order_ciphertext FROM payments_intents WHERE merchant_id=? AND order_id=?`, merchant, id).Row().Scan(&cipher); err != nil {
+		t.Fatal(err)
+	}
+	key := f.a.Payments.EncryptionKey
+	plain, err := platformcrypto.Open(key, cipher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order payments.Order
+	if err = json.Unmarshal([]byte(plain), &order); err != nil {
+		t.Fatal(err)
+	}
+	order.ExpiresAt, order.AcceptedAt = expires, expires.Add(-30*time.Minute)
+	if order.PaymentQuote != nil {
+		order.PaymentQuote.ExpiresAt, order.PaymentQuote.QuotedAt = expires, order.AcceptedAt
+	}
+	raw, err := json.Marshal(order)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cipher, err = platformcrypto.Seal(key, string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.a.DB.Exec(`UPDATE payments_intents SET order_ciphertext=?,updated_at=clock_timestamp()-interval '1 minute',kvoucher_next_check_at=NULL
+ WHERE merchant_id=? AND order_id=?`, cipher, merchant, id).Error; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPostgresKVoucherBackoffRespectsTheOriginalDeadline(t *testing.T) {
+	var paid, unavailable atomic.Bool
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
+		if unavailable.Load() {
+			return "provider-unavailable", time.Time{}
+		}
+		return "", time.Time{}
+	})
+	status, order, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, uuid.NewString())
+	mustOK(t, status, order)
+	id := order["id"].(string)
+	for _, scenario := range []struct {
+		untilExpiry, interval time.Duration
+		unavailable           bool
+	}{
+		{5 * time.Minute, 15 * time.Second, false},
+		{5 * time.Minute, time.Minute, true},
+		{-5 * time.Minute, time.Minute, false},
+		{-2 * time.Hour, 5 * time.Minute, false},
+		{-7 * time.Hour, 30 * time.Minute, false},
+		{-2 * 24 * time.Hour, 2 * time.Hour, false},
+		{-8 * 24 * time.Hour, 12 * time.Hour, true},
+	} {
+		unavailable.Store(scenario.unavailable)
+		ageKVoucherCheckout(t, f, id, merchant, time.Now().UTC().Add(scenario.untilExpiry))
+		if checked, err := f.a.reconcileOpenKVoucher(t.Context(), 10); checked != 1 || err != nil {
+			t.Fatal(scenario, checked, err)
+		}
+		var seconds float64
+		if err := f.a.DB.Raw(`SELECT EXTRACT(EPOCH FROM kvoucher_next_check_at-statement_timestamp()) FROM payments_intents WHERE merchant_id=? AND order_id=?`, merchant, id).Row().Scan(&seconds); err != nil {
+			t.Fatal(err)
+		}
+		if seconds < scenario.interval.Seconds()-2 || seconds > scenario.interval.Seconds() {
+			t.Fatalf("deadline offset %s scheduled in %f seconds, want %s", scenario.untilExpiry, seconds, scenario.interval)
+		}
+		if checked, err := f.a.reconcileOpenKVoucher(t.Context(), 10); checked != 0 || err != nil {
+			t.Fatal("another worker ignored the durable poll deadline", checked, err)
+		}
+	}
+	unavailable.Store(false)
+	status, receipt, _ := f.call(t, "POST", "/v1/me/orders/"+id+"/reconcile", map[string]any{}, uuid.NewString())
+	mustOK(t, status, receipt)
+	if receipt["status"] != "pending_payment" {
+		t.Fatal("the customer could not manually query during the 12-hour wait", receipt)
+	}
+}
+
+func queueKVoucherTestWebhook(t *testing.T, f *testApp, merchant, orderID, event string) string {
+	t.Helper()
+	op := f.a.Installation.OperatorID
+	m, err := f.a.Payments.Merchant(t.Context(), op, merchant)
+	if err != nil || m.Credentials["webhook_secret"] == "" {
+		t.Fatal("fixture has no webhook secret", err)
+	}
+	eventID := uuid.NewString()
+	body := fmt.Sprintf(`{"event_id":%q,"event":%q,"data":{"id":51,"metadata":{"order_ref":%q}}}`, eventID, event, orderID)
+	secret := sha256.Sum256([]byte(m.Credentials["webhook_secret"]))
+	mac := hmac.New(sha256.New, []byte(hex.EncodeToString(secret[:])))
+	_, _ = mac.Write([]byte(body))
+	req, err := http.NewRequestWithContext(t.Context(), "POST", f.server.URL+"/v1/payments/webhooks/kvoucher/"+op, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-KVoucher-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	resp, err := f.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatal("valid callback was rejected", resp.StatusCode)
+	}
+	return eventID
+}
+
+func acceptKVoucherTestWebhook(t *testing.T, f *testApp, merchant, orderID, event string) {
+	t.Helper()
+	eventID := queueKVoucherTestWebhook(t, f, merchant, orderID, event)
+	if _, err := f.a.Payments.ProcessInbox(t.Context(), merchant, eventID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPostgresKVoucherTimelyEvidenceRestartsOriginalDelivery(t *testing.T) {
+	var paid atomic.Bool
+	var verifiedAtMicros atomic.Int64
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
+		if timestamp := verifiedAtMicros.Load(); timestamp != 0 {
+			return "pins_loaded", time.UnixMicro(timestamp).In(time.FixedZone("provider +08", 8*60*60))
+		}
+		return "", time.Time{}
+	})
+	status, order, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, uuid.NewString())
+	mustOK(t, status, order)
+	id := order["id"].(string)
+	f.useSinglePaymentConnection(t)
+	deadline := time.Now().UTC().Truncate(time.Microsecond).Add(-8 * 24 * time.Hour)
+	ageKVoucherCheckout(t, f, id, merchant, deadline)
+	if err := f.a.DB.Exec("UPDATE commerce_orders SET expires_at=? WHERE id=?", deadline, id).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx, op := t.Context(), f.a.Installation.OperatorID
+	paid.Store(true)
+	if count, err := f.a.reconcileOpenKVoucher(ctx, 10); count != 1 || err != nil {
+		t.Fatal("an unresolved old checkout was not verified", count, err)
+	}
+	var receiptID string
+	if err := f.a.DB.Raw("SELECT receipt_id FROM payments_verified_facts WHERE merchant_id=? AND order_id=?", merchant, id).Row().Scan(&receiptID); err != nil || receiptID == "" {
+		t.Fatal("actual funds did not become a receipt", receiptID, err)
+	}
+	if err := f.a.RunDeliveryJobs(ctx, "kvoucher-unverified-timing", 10); err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := f.a.Commerce.GetReceipt(ctx, nil, op, receiptID)
+	if err != nil || !receipt.AllocatedMoney.IsZero() || receipt.PaidAt != nil || !receipt.ObservedAt.After(deadline) {
+		t.Fatal("recorded funds were allocated without timely evidence", receipt, err)
+	}
+	var job jobs.Job
+	if err = f.a.DB.Take(&job, "queue='portal-delivery' AND business_key=?", receiptID+":"+id).Error; err != nil || job.Attempts != 1 {
+		t.Fatal("initial delivery attempt was not tracked", job, err)
+	}
+	if err = f.a.DB.Exec(`UPDATE durable_jobs SET status='dead',attempts=max_attempts,exhausted_at=clock_timestamp() WHERE id=?`, job.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	verifiedAt := deadline.Add(-5 * time.Minute)
+	verifiedAtMicros.Store(verifiedAt.UnixMicro())
+	if err = f.a.DB.Exec("UPDATE payments_merchants SET enabled=false WHERE id=?", merchant).Error; err != nil {
+		t.Fatal(err)
+	}
+	acceptKVoucherTestWebhook(t, f, merchant, id, "order.pins_loaded")
+	if err = f.a.DB.Take(&job, "id=?", job.ID).Error; err != nil || job.Status != "pending" || job.Attempts != 20 || job.MaxAttempts <= job.Attempts || job.ExhaustedAt != nil {
+		t.Fatal("timely payment evidence did not revive the original job", job, err)
+	}
+	receipt, err = f.a.Commerce.GetReceipt(ctx, nil, op, receiptID)
+	if err != nil || !receipt.ObservedAt.Equal(verifiedAt) || receipt.PaidAt != nil {
+		t.Fatal("verification bound was lost or used as the actual payment time", receipt, err)
+	}
+	if err = f.a.RunDeliveryJobs(ctx, "kvoucher-confirmed-timing", 10); err != nil {
+		t.Fatal(err)
+	}
+	var delivered commerce.Order
+	if err = f.a.DB.Table("commerce_orders").Take(&delivered, "id=?", id).Error; err != nil || delivered.Status != "completed" {
+		t.Fatal("the timely original payment was not delivered", delivered.Status, err)
+	}
+	acceptKVoucherTestWebhook(t, f, merchant, id, "order.completed")
+	if err = f.a.DB.Take(&job, "id=?", job.ID).Error; err != nil || job.Status != "completed" || job.Attempts != 21 {
+		t.Fatal("a repeated callback revived completed delivery", job, err)
+	}
+}
+
+func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *testing.T) {
+	var paid, terminal atomic.Bool
+	terminal.Store(true)
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
+		if paid.Load() {
+			return "pins_loaded", time.Time{}
+		}
+		if terminal.Load() {
+			return "refunded", time.Time{}
+		}
+		return "", time.Time{}
+	})
+	status, order, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, uuid.NewString())
+	mustOK(t, status, order)
+	id := order["id"].(string)
+	deadline := time.Now().UTC().Add(-time.Hour)
+	ageKVoucherCheckout(t, f, id, merchant, deadline)
+	if err := f.a.DB.Exec("UPDATE commerce_orders SET expires_at=? WHERE id=?", deadline, id).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx, op, owner := t.Context(), f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
+	if count, err := f.a.reconcileOpenKVoucher(ctx, 10); count != 1 || err != nil {
+		t.Fatal(count, err)
+	}
+	if err := f.a.expireUnpaidOrders(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	var pending string
+	if err := f.a.DB.Raw("SELECT status FROM commerce_orders WHERE id=?", id).Row().Scan(&pending); err != nil || pending != "pending" {
+		t.Fatal("refund status became proof of no collection", pending, err)
+	}
+	if err := f.a.DB.Exec(`UPDATE payments_intents SET kvoucher_next_check_at=clock_timestamp()-interval '5 minutes' WHERE order_id=?`, id).Error; err != nil {
+		t.Fatal(err)
+	}
+	if count, err := f.a.reconcileOpenKVoucher(ctx, 10); count != 0 || err != nil {
+		t.Fatal("terminal attempt was still scheduled", count, err)
+	}
+	child, err := f.a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: owner, ParentOperatorID: op, Kind: organization.Channel, Name: "KVoucher review buyer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	invite, err := f.a.Organization.InviteStaff(ctx, nil, owner, child.Operator.ID, "owner@example.test", "owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.a.Organization.AcceptStaffInvitation(ctx, nil, invite.Token, organization.VerifiedStaff{ID: owner, Email: "owner@example.test", EmailVerified: true}); err != nil {
+		t.Fatal(err)
+	}
+	quote, err := f.a.Cooperation.PublishPurchaseQuote(ctx, nil, owner, cooperation.PurchaseQuote{SupplierID: op, BuyerID: child.Operator.ID, GiftTiers: []cooperation.PurchaseGiftTier{{}}, Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	purchase, err := f.a.Cooperation.CreatePurchaseOrder(ctx, nil, owner, child.Operator.ID, quote.ID, uuid.NewString(), ledger.FromInt64(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	status, result, _ := f.call(t, "POST", "/v1/operators/"+child.Operator.ID+"/procurement/"+purchase.ID+"/checkout", map[string]any{"merchant_id": merchant, "fee_rule_id": rule}, uuid.NewString())
+	mustOK(t, status, result)
+	terminal.Store(false)
+	ageKVoucherCheckout(t, f, purchase.ID, merchant, time.Now().UTC().Add(-8*time.Hour))
+	if count, err := f.a.reconcileOpenKVoucher(ctx, 10); count != 1 || err != nil {
+		t.Fatal("expired procurement checkout was not found", count, err)
+	}
+	var nextWait float64
+	if err := f.a.DB.Raw(`SELECT EXTRACT(EPOCH FROM kvoucher_next_check_at-statement_timestamp()) FROM payments_intents WHERE merchant_id=? AND order_id=?`, merchant, purchase.ID).Row().Scan(&nextWait); err != nil || nextWait < 1798 || nextWait > 1800 {
+		t.Fatal("procurement used the lifetime business order deadline instead of its checkout deadline", nextWait, err)
+	}
+	terminal.Store(true)
+	acceptKVoucherTestWebhook(t, f, merchant, purchase.ID, "order.refunded")
+	if err = f.a.DB.Exec(`INSERT INTO payments_intents(merchant_id,order_id,operator_id,fingerprint,state,order_ciphertext,provider_id,
+ created_at,updated_at,kvoucher_terminal_status,kvoucher_terminal_checked_at)
+ SELECT ?,gen_random_uuid()::text,?,'fixture','created','sealed',n::text,now(),now(),'rejected',now()-interval '1 day'
+ FROM generate_series(100,149) n`, merchant, op).Error; err != nil {
+		t.Fatal(err)
+	}
+	base := "/v1/operators/" + op
+	status, page, _ := f.call(t, "GET", base+"/payments?view=kvoucher-review", nil, "")
+	mustOK(t, status, page)
+	rows := page["items"].([]any)
+	if len(rows) != 50 || page["next_cursor"] == nil {
+		t.Fatal("terminal review is not bounded", len(rows), page["next_cursor"])
+	}
+	for n, original := range []string{purchase.ID, id} {
+		row := rows[n].(map[string]any)
+		entry := row["values"].(map[string]any)
+		link := "/manage/" + op + "/orders?record=" + original
+		if entry["order_id"] != original || entry["manage_url"] != link || entry["provider_id"] != "51" || len(row["allowed_actions"].([]any)) != 0 {
+			t.Fatal("review could not locate the affected original order", entry)
+		}
+		status, context, _ := f.call(t, "GET", base+"/order-context/"+original, nil, "")
+		mustOK(t, status, context)
+		if context["subject"].(map[string]any)["id"] != original {
+			t.Fatal("the original order link could not reach the scoped workspace", context)
+		}
+	}
+	status, next, _ := f.call(t, "GET", base+"/payments?view=kvoucher-review&cursor="+page["next_cursor"].(string), nil, "")
+	mustOK(t, status, next)
+	if len(next["items"].([]any)) != 2 {
+		t.Fatal("terminal review pagination duplicated or skipped rows", next)
+	}
+	status, other, _ := f.call(t, "GET", "/v1/operators/"+child.Operator.ID+"/payments?view=kvoucher-review&q="+purchase.ID, nil, "")
+	mustOK(t, status, other)
+	if len(other["items"].([]any)) != 0 {
+		t.Fatal("the buyer could see the supplier's financial review", other)
+	}
+	paid.Store(true)
+	acceptKVoucherTestWebhook(t, f, merchant, purchase.ID, "order.pins_loaded")
+	status, resolved, _ := f.call(t, "GET", base+"/payments?view=kvoucher-review&q="+purchase.ID, nil, "")
+	mustOK(t, status, resolved)
+	if len(resolved["items"].([]any)) != 0 {
+		t.Fatal("a newly verified receipt did not clear the original review", resolved)
+	}
+}
+
+func TestPostgresConcurrentKVoucherCallbackReusesBackgroundVerification(t *testing.T) {
+	var paid atomic.Bool
+	var calls atomic.Int32
+	started, release := make(chan struct{}), make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	defer unblock()
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
+		if calls.Add(1) == 1 {
+			close(started)
+			<-release
+		}
+		return "pins_loaded", time.Time{}
+	})
+	status, order, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, uuid.NewString())
+	mustOK(t, status, order)
+	id := order["id"].(string)
+	ageKVoucherCheckout(t, f, id, merchant, time.Now().UTC().Add(5*time.Minute))
+	eventID := queueKVoucherTestWebhook(t, f, merchant, id, "order.pins_loaded")
+	ctx, op := t.Context(), f.a.Installation.OperatorID
+	result := make(chan error, 1)
+	go func() {
+		_, err := f.a.reconcileOpenKVoucher(ctx, 10)
+		result <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("background provider lookup did not start")
+	}
+	if _, err := f.a.Payments.ProcessInbox(ctx, merchant, eventID); !errors.Is(err, payments.ErrNotFinal) {
+		t.Fatal("callback did not defer to in-flight verification", err)
+	}
+	if _, err := f.a.Payments.Reconcile(ctx, op, merchant, id); !errors.Is(err, payments.ErrNotFinal) {
+		t.Fatal("manual verification did not defer to in-flight verification", err)
+	}
+	unblock()
+	if err := <-result; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.a.Payments.ProcessInbox(ctx, merchant, eventID); err != nil {
+		t.Fatal(err)
+	}
+	if calls.Load() != 1 {
+		t.Fatal("another verifier queried a payment with an existing verified receipt", calls.Load())
+	}
 }

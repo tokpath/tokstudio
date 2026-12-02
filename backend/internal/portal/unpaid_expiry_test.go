@@ -259,12 +259,18 @@ func TestPostgresExpiredCustomerKVoucherOrderRequiresNewCheckout(t *testing.T) {
 	if err := f.a.DB.Raw("SELECT receipt_id FROM payments_verified_facts WHERE order_id=? AND kind='receipt'", id).Scan(&receiptID).Error; err != nil || receiptID == "" {
 		t.Fatal("late receipt was lost", receiptID, err)
 	}
-	if err := f.a.deliverReceipt(ctx, stale.OperatorID, receiptID, id); !errors.Is(err, commerce.ErrLatePayment) {
-		t.Fatal("original order accepted late funds for delivery", err)
+	if err := f.a.deliverReceipt(ctx, stale.OperatorID, receiptID, id); !errors.Is(err, commerce.ErrTimingUnverified) {
+		t.Fatal("a late lookup was treated as payment timing evidence", err)
 	}
 	receipt, err := f.a.Commerce.GetReceipt(ctx, nil, stale.OperatorID, receiptID)
-	if err != nil || !receipt.AllocatedMoney.IsZero() {
+	if err != nil || !receipt.AllocatedMoney.IsZero() || receipt.PaidAt != nil {
 		t.Fatal("late funds were allocated", receipt, err)
+	}
+	if _, err := f.a.Commerce.ConfirmReceiptPaymentTime(ctx, nil, receiptID, time.Now().UTC().Add(-10*time.Second), "independent proof of actual late payment", "provider:test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.deliverReceipt(ctx, stale.OperatorID, receiptID, id); !errors.Is(err, commerce.ErrLatePayment) {
+		t.Fatal("the original order accepted a confirmed late payment", err)
 	}
 	status, detail, _ = f.call(t, "GET", path, nil, "")
 	mustOK(t, status, detail)

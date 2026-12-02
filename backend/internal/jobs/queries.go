@@ -72,18 +72,4 @@ func (s *Service) StatusTx(tx *gorm.DB, id string) (string, error) {
 	return result.Status, e
 }
 
-// ReadyQueues avoids a claim transaction for queues without due jobs. Claim
-// still locks and fences the current candidates, since workers can race here.
-func (s *Service) ReadyQueues(ctx context.Context, queues string) (map[string]bool, error) {
-	var names []string
-	err := s.db.WithContext(ctx).Raw(`SELECT q.name FROM unnest(string_to_array(?, ',')) AS q(name)
- WHERE EXISTS (SELECT 1 FROM durable_jobs j WHERE j.queue=q.name AND j.status='pending' AND j.available_at<=statement_timestamp())
- OR EXISTS (SELECT 1 FROM durable_jobs j WHERE j.queue=q.name AND j.status='running' AND j.lease_until<=statement_timestamp())`, queues).Scan(&names).Error
-	ready := make(map[string]bool, len(names))
-	for _, name := range names {
-		ready[name] = true
-	}
-	return ready, err
-}
-
 var jobIDPattern = regexp.MustCompile(`^job_[0-9a-f]{32}$`)

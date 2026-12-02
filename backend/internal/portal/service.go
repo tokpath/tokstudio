@@ -81,7 +81,9 @@ type Staff struct {
 func (Staff) TableName() string { return "portal_staff" }
 
 type Application struct {
-	workerHeartbeat    atomic.Int64
+	workerHeartbeat        atomic.Int64
+	workerRenewalHeartbeat atomic.Int64
+
 	ModelPricing       *modelpricing.Service
 	DomainVerifier     branding.DomainVerifier
 	Metrics            *observability.Metrics

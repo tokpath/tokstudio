@@ -578,6 +578,10 @@ func (a *Application) operatorResource(c *gin.Context) {
 		a.paymentMethodRules(c, op, p, base)
 		return
 	case "payments":
+		if c.Query("view") == "kvoucher-review" {
+			a.kvoucherReviewResource(c, op.ID, p)
+			return
+		}
 		p["search_supported"], p["status_supported"] = true, true
 		rows, e := a.Commerce.OperatorReceipts(ctx, nil, op.ID, c.Query("cursor"), 51, c.Query("q"), c.Query("status"))
 		if e != nil {

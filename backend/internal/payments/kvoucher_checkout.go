@@ -88,6 +88,9 @@ func (s *Service) readKVoucherCheckout(ctx context.Context, tx *gorm.DB, id stri
 	default:
 		return state, ErrNotFinal
 	}
+	if state.KVoucherTerminalStatus != "" {
+		return state, kvoucherTerminalStatus(state.KVoucherTerminalStatus)
+	}
 	state.now, err = databaseTime(ctx, tx)
 	if err != nil {
 		return state, err
@@ -116,7 +119,14 @@ func (s *Service) readKVoucherCheckout(ctx context.Context, tx *gorm.DB, id stri
 }
 
 func kvoucherCheckoutOpenAt(order Order, now time.Time) bool {
-	return now.Before(order.ExpiresAt) && (order.PaymentQuote == nil || now.Before(order.PaymentQuote.ExpiresAt))
+	return now.Before(kvoucherCheckoutDeadline(order))
+}
+
+func kvoucherCheckoutDeadline(order Order) time.Time {
+	if order.PaymentQuote != nil && order.PaymentQuote.ExpiresAt.Before(order.ExpiresAt) {
+		return order.PaymentQuote.ExpiresAt
+	}
+	return order.ExpiresAt
 }
 
 // OpenKVoucherCheckout reserves the caller's action before asking KVoucher
@@ -210,7 +220,7 @@ func (s *Service) reissueKVoucherCheckout(ctx context.Context, state kvoucherChe
 		return Checkout{}, err
 	}
 	if err = k.checkRetryOrder(ctx, merchant, state.order); err != nil {
-		return Checkout{}, err
+		return Checkout{}, s.recordLookupOutcome(ctx, merchant, state.order, err)
 	}
 
 	validate := func(tx *gorm.DB) (kvoucherCheckoutState, error) {

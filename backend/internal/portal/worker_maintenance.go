@@ -14,7 +14,7 @@ func (a *Application) workerCandidate(ctx context.Context, query string, args ..
 	return ready, err
 }
 
-func (a *Application) discoverGlobalWorkerTasks(ctx context.Context) error {
+func (a *Application) discoverGlobalWorkerTasks(ctx context.Context, includeEvents bool) error {
 	checks := []struct {
 		kind  string
 		ready func(context.Context) (bool, error)
@@ -24,10 +24,6 @@ func (a *Application) discoverGlobalWorkerTasks(ctx context.Context) error {
  WHERE status='reserved' AND expires_at<=statement_timestamp())`)
 		}},
 		{"unpaid_orders", a.hasUnpaidOrderWork},
-		{"remediation_events", func(ctx context.Context) (bool, error) {
-			return a.workerCandidate(ctx, `SELECT EXISTS (SELECT 1 FROM remediation_events e
- WHERE NOT EXISTS (SELECT 1 FROM remediation_event_publications p WHERE p.event_id=e.id))`)
-		}},
 		{"catalog_changes", a.CatalogChanges.HasDueChanges},
 	}
 	for _, check := range checks {
@@ -44,7 +40,22 @@ func (a *Application) discoverGlobalWorkerTasks(ctx context.Context) error {
 	if err := a.schedule(ctx, "partition_maintenance", "global", workerPayload{}, 24*time.Hour); err != nil {
 		return err
 	}
-	return errors.Join(a.queueCommerceNotifications(ctx), a.queueIncentiveNotifications(ctx))
+	if includeEvents {
+		if _, err := a.discoverRemediationWorkerTasks(ctx); err != nil {
+			return err
+		}
+		return errors.Join(a.queueCommerceNotifications(ctx), a.queueIncentiveNotifications(ctx))
+	}
+	return nil
+}
+
+func (a *Application) discoverRemediationWorkerTasks(ctx context.Context) (bool, error) {
+	ready, err := a.workerCandidate(ctx, `SELECT EXISTS (SELECT 1 FROM remediation_events e
+ WHERE NOT EXISTS (SELECT 1 FROM remediation_event_publications p WHERE p.event_id=e.id))`)
+	if err != nil || !ready {
+		return false, err
+	}
+	return true, a.schedule(ctx, "remediation_events", "global", workerPayload{}, time.Minute)
 }
 
 func (a *Application) discoverOperatorWorkerTasks(ctx context.Context, op organization.Operator) error {

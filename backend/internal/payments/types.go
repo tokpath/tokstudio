@@ -213,6 +213,7 @@ type Hint struct {
 	OccurredAt        *time.Time `json:"occurred_at,omitempty"`
 	SignatureVerified bool       `json:"-"`
 	Final             bool       `json:"final"`
+	PaymentObserved   bool       `json:"payment_observed,omitempty"`
 }
 
 // Fact's private proof prevents a JSON payload from declaring itself verified.
@@ -238,6 +239,9 @@ type Fact struct {
 	ExternalRefund *ExternalRefundExecution `json:"external_refund,omitempty"`
 	RefundSource   *RefundSource            `json:"refund_source,omitempty"`
 	proof          bool
+	// An independent upper bound from authenticated provider evidence. The
+	// normal observation time is measured by the database when it saves a fact.
+	verifiedObservation time.Time
 }
 
 func (f Fact) Verified() bool {

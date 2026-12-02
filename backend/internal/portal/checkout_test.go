@@ -32,6 +32,11 @@ func setupCheckoutApp(t *testing.T, scenario string) (*testApp, string, string, 
 
 func setupCheckoutWithPaymentState(t *testing.T, scenario string, paid *atomic.Bool) (*testApp, string, string, *atomic.Int32) {
 	t.Helper()
+	return setupCheckoutWithLookup(t, scenario, paid, nil)
+}
+
+func setupCheckoutWithLookup(t *testing.T, scenario string, paid *atomic.Bool, lookup func() (string, time.Time)) (*testApp, string, string, *atomic.Int32) {
+	t.Helper()
 	f := setupPortal(t)
 	op, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
 	f.openRegistration(t)
@@ -50,6 +55,12 @@ func setupCheckoutWithPaymentState(t *testing.T, scenario string, paid *atomic.B
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/kv/merchant/v1/webhooks":
+			if r.Method == http.MethodGet {
+				_, _ = w.Write([]byte(`{"ok":true,"data":{"webhooks":[]}}`))
+			} else {
+				_, _ = w.Write([]byte(`{"ok":true,"data":{"webhook":{"id":7}}}`))
+			}
+		case "/api/kv/merchant/v1/webhooks/7":
 			_, _ = w.Write([]byte(`{"ok":true,"data":{"webhook":{"id":7}}}`))
 		case "/api/exchange-rates":
 			if scenario == "quote-failure" {
@@ -78,7 +89,22 @@ func setupCheckoutWithPaymentState(t *testing.T, scenario string, paid *atomic.B
 			if paid.Load() {
 				status = "pins_loaded"
 			}
-			_, _ = fmt.Fprintf(w, `{"ok":true,"data":{"order":{"id":51,"status":%q,"items":[{"denomination":8.33,"qty":1}]}}}`, status)
+			var timeline []map[string]any
+			if lookup != nil {
+				state, verifiedAt := lookup()
+				if state == "provider-unavailable" {
+					http.Error(w, "synthetic provider outage", http.StatusServiceUnavailable)
+					return
+				}
+				if state != "" {
+					status = state
+				}
+				if !verifiedAt.IsZero() {
+					timeline = append(timeline, map[string]any{"status": "payment_verified", "at": verifiedAt})
+				}
+			}
+			order := map[string]any{"id": 51, "status": status, "items": []map[string]any{{"denomination": 8.33, "qty": 1}}, "status_timeline": timeline}
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]any{"order": order}})
 		case "/api/kv/merchant/v1/stock/redeemed":
 			_, _ = w.Write([]byte(`{"ok":true,"data":{"items":[]}}`))
 		case "/api/kv/merchant/v1/stock/retrieve":

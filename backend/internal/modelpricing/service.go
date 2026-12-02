@@ -104,6 +104,11 @@ func (s *Service) RequestSync(ctx context.Context) error {
 	return s.DB.WithContext(ctx).Model(&Settings{}).Where("id='platform'").Update("sync_requested", true).Error
 }
 
+func (s *Service) NextSyncAt(ctx context.Context) (time.Time, error) {
+	cfg, err := s.Settings(ctx)
+	return cfg.nextSyncAt(), err
+}
+
 // priceRows exposes only the two ConfigStore methods used by Bifrost's
 // datasheet loader. It keeps TokenHub's storage independent of gateway settings.
 type priceRows struct {
@@ -177,8 +182,23 @@ func (s *Service) RunSync(ctx context.Context) error {
 }
 
 func (s Settings) syncDue(now time.Time) bool {
-	return s.SyncRequested || (s.LastSuccessAt == nil || !now.Before(s.LastSuccessAt.Add(24*time.Hour))) &&
-		(s.LastAttemptAt == nil || !now.Before(s.LastAttemptAt.Add(5*time.Minute)))
+	return !now.Before(s.nextSyncAt())
+}
+
+func (s Settings) nextSyncAt() time.Time {
+	if s.SyncRequested {
+		return time.Time{}
+	}
+	var next time.Time
+	if s.LastSuccessAt != nil {
+		next = s.LastSuccessAt.Add(24 * time.Hour)
+	}
+	if s.LastAttemptAt != nil {
+		if retry := s.LastAttemptAt.Add(5 * time.Minute); retry.After(next) {
+			next = retry
+		}
+	}
+	return next
 }
 func parseSheet(ctx context.Context, raw []byte) ([]tables.TableModelPricing, error) {
 	var entries map[string]json.RawMessage

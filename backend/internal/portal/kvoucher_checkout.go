@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
+	"github.com/tokpath/tokstudio/backend/internal/jobs"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
@@ -137,4 +139,22 @@ func checkoutPaymentAction(intent payments.IntentView, checkout payments.Checkou
 		action["currency"] = checkout.PayMoney.Currency
 	}
 	return action
+}
+
+func (s portalReceiptSink) ConfirmVerifiedReceiptObservation(ctx context.Context, tx *gorm.DB, receipt string, previous time.Time, fact payments.Fact) error {
+	if err := s.CommerceSink.ConfirmVerifiedReceiptObservation(ctx, tx, receipt, fact); err != nil {
+		return err
+	}
+	// Earlier proof can let a previously rejected delivery proceed. Resume the
+	// original job under the same identity. A running worker retains its lease.
+	return tx.Exec(`UPDATE durable_jobs j SET
+ status=CASE WHEN j.status='running' THEN 'running' ELSE 'pending' END,
+ available_at=clock_timestamp(),updated_at=clock_timestamp(),exhausted_at=NULL,
+ max_attempts=GREATEST(j.max_attempts,LEAST(j.attempts+3,?))
+ FROM commerce_orders o,commerce_receipts r
+ WHERE j.queue='portal-delivery' AND j.kind='receipt' AND j.business_key=? AND j.status IN ('pending','running','dead') AND j.attempts<?
+ AND o.id=? AND o.operator_id=? AND o.status IN ('pending','closed') AND o.external_allocated_money=0
+ AND r.id=? AND r.operator_id=o.operator_id AND r.paid_at IS NULL
+ AND ?::timestamptz>o.expires_at AND r.observed_at<=o.expires_at`,
+		jobs.MaxAttempts, receipt+":"+fact.OrderID, jobs.MaxAttempts, fact.OrderID, fact.OperatorID, receipt, previous).Error
 }

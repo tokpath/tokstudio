@@ -185,3 +185,24 @@ func (s *Service) ConfirmReceiptPaymentTime(ctx context.Context, tx *gorm.DB, re
 	})
 	return
 }
+
+// ConfirmReceiptObservation retains newly verified evidence that a known
+// receipt existed earlier. An observation only bounds the payment time.
+func (s *Service) ConfirmReceiptObservation(ctx context.Context, tx *gorm.DB, operatorID, receiptID string, observedAt time.Time, evidence, verifiedBy string) error {
+	if !validID(operatorID) || !validID(receiptID) || observedAt.IsZero() || evidence == "" || verifiedBy == "" || observedAt.After(s.now().Add(5*time.Minute)) {
+		return ErrInvalidInput
+	}
+	return s.within(ctx, tx, func(tx *gorm.DB) error {
+		var r receiptRow
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Take(&r, "id=? AND operator_id=?", receiptID, operatorID).Error; err != nil {
+			return err
+		}
+		if r.PaidAt != nil || !observedAt.Before(r.ObservedAt) {
+			return nil
+		}
+		if err := tx.Model(&r).Updates(map[string]any{"observed_at": observedAt.UTC(), "verification_evidence": evidence}).Error; err != nil {
+			return err
+		}
+		return s.event(tx, operatorID, receiptID, "receipt.observation_confirmed", map[string]any{"observed_at": observedAt.UTC(), "evidence": evidence, "verified_by": verifiedBy})
+	})
+}

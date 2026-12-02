@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -195,6 +196,43 @@ func TestKVoucherWebhookSignatureAndPaidRetrieval(t *testing.T) {
 	}
 }
 
+func TestKVoucherUpdatesExistingWebhookAndReturnsItsSigningCredentials(t *testing.T) {
+	const publicURL = "https://tokpath.example.test"
+	const target = publicURL + "/v1/payments/webhooks/kvoucher/operator"
+	var reads, updates atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /api/kv/merchant/v1/webhooks":
+			reads.Add(1)
+			_, _ = w.Write([]byte(`{"ok":true,"data":{"webhooks":[{"id":4,"url":"https://other.example.test/k"},{"id":7,"url":"` + target + `"}]}}`))
+		case "PUT /api/kv/merchant/v1/webhooks/7":
+			updates.Add(1)
+			var input struct {
+				URL, Secret string
+				Active      bool `json:"is_active"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input.URL != target || input.Secret == "" || !input.Active {
+				http.Error(w, "bad synthetic input", http.StatusBadRequest)
+				return
+			}
+			_, _ = w.Write([]byte(`{"ok":true,"data":{"webhook":{"id":7}}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	s := NewService(nil, "", nil, &Transport{Client: server.Client(), AllowTestLoopback: true}, nil)
+	m := Merchant{ID: "merchant", OperatorID: "operator", Driver: "kvoucher", Enabled: true, APIBaseURL: server.URL + "/api/kv/merchant/v1", Credentials: map[string]string{"kvoucher_api_key": "test-only", "kvoucher_api_secret": "test-only"}}
+	updated, err := s.EnsureKVoucherWebhook(t.Context(), m, publicURL)
+	if err != nil || updated.Credentials["webhook_id"] != "7" || updated.Credentials["webhook_secret"] == "" || m.Credentials["webhook_id"] != "" || m.Credentials["webhook_secret"] != "" {
+		t.Fatal("the existing hook or the caller's credential snapshot was lost", err)
+	}
+	second, err := s.EnsureKVoucherWebhook(t.Context(), updated, publicURL)
+	if err != nil || second.Credentials["webhook_secret"] != updated.Credentials["webhook_secret"] || reads.Load() != 1 || updates.Load() != 2 {
+		t.Fatal("saving a configured hook created or rotated a second hook", reads.Load(), updates.Load(), err)
+	}
+}
+
 func TestKVoucherSandboxBooksACodeBeforeTheGatewayLeavesPending(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -205,7 +243,10 @@ func TestKVoucherSandboxBooksACodeBeforeTheGatewayLeavesPending(t *testing.T) {
 	}{
 		{name: "sandbox pending", status: "pending_payment", sandbox: true, booked: true},
 		{name: "live pending", status: "pending_payment", want: ErrUnpaid},
+		{name: "live submitted", status: "payment_submitted", want: ErrNotFinal},
+		{name: "unknown", status: "unrecognized", want: ErrNotFinal},
 		{name: "expired", status: "expired", sandbox: true, want: ErrProvider},
+		{name: "channel refunded", status: "refunded", want: ErrOutcomeUnknown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var retrieved bool

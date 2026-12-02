@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
@@ -99,30 +98,37 @@ func (a *Application) setProgress(ctx context.Context, id, previous, cursor stri
  WHERE portal_worker_progress.cursor IS DISTINCT FROM EXCLUDED.cursor`, id, cursor).Error
 }
 func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
-	if e := a.discoverGlobalWorkerTasks(ctx); e != nil {
-		return e
+	_, err := a.discoverWorkerTasks(ctx, false)
+	return err
+}
+
+// The continuous worker checks signaled sources on their own schedules.
+// Explicit discovery still performs each check once.
+func (a *Application) discoverWorkerTasks(ctx context.Context, background bool) (bool, error) {
+	if e := a.discoverGlobalWorkerTasks(ctx, !background); e != nil {
+		return false, e
 	}
 	domains, domainErr := a.Branding.PendingDomainChecks(ctx)
 	if domainErr != nil {
-		return domainErr
+		return false, domainErr
 	}
 	for _, domain := range domains {
 		if e := a.schedule(ctx, "brand_domain", domain.ID, workerPayload{ID: domain.ID}, 5*time.Minute); e != nil {
-			return e
+			return false, e
 		}
 	}
 	cursor, e := a.progress(ctx, "operators")
 	if e != nil {
-		return e
+		return false, e
 	}
 	operators, e := a.Organization.OperatorPage(ctx, nil, cursor, 100)
 	if e != nil {
-		return e
+		return false, e
 	}
 	next := ""
 	for _, op := range operators {
 		if e = a.discoverOperatorWorkerTasks(ctx, op); e != nil {
-			return e
+			return false, e
 		}
 		next = op.ID
 	}
@@ -130,20 +136,20 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 		next = ""
 	}
 	if e = a.setProgress(ctx, "operators", cursor, next); e != nil {
-		return e
+		return false, e
 	}
 	cursor, e = a.progress(ctx, "customers")
 	if e != nil {
-		return e
+		return false, e
 	}
 	customers, e := a.Incentives.DueQualificationPage(ctx, cursor, 100)
 	if e != nil {
-		return e
+		return false, e
 	}
 	next = ""
 	for _, customer := range customers {
 		if e = a.schedule(ctx, "qualification", customer.OperatorID+":"+customer.CustomerID, workerPayload{OperatorID: customer.OperatorID, CustomerID: customer.CustomerID}, time.Minute); e != nil {
-			return e
+			return false, e
 		}
 		next = customer.CustomerID
 	}
@@ -151,20 +157,20 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 		next = ""
 	}
 	if e = a.setProgress(ctx, "customers", cursor, next); e != nil {
-		return e
+		return false, e
 	}
 	cursor, e = a.progress(ctx, "expiry")
 	if e != nil {
-		return e
+		return false, e
 	}
 	expiring, e := a.Ledger.ExpiringCustomerCreditsPage(ctx, nil, time.Now().UTC(), cursor, 100)
 	if e != nil {
-		return e
+		return false, e
 	}
 	next = ""
 	for _, customer := range expiring {
 		if e = a.schedule(ctx, "expiry", customer.OperatorID+":"+customer.CustomerID, workerPayload{OperatorID: customer.OperatorID, CustomerID: customer.CustomerID}, time.Minute); e != nil {
-			return e
+			return false, e
 		}
 		next = customer.OperatorID + ":" + customer.CustomerID
 	}
@@ -172,106 +178,119 @@ func (a *Application) DiscoverWorkerTasks(ctx context.Context) error {
 		next = ""
 	}
 	if e = a.setProgress(ctx, "expiry", cursor, next); e != nil {
-		return e
+		return false, e
 	}
-	cursor, e = a.progress(ctx, "renewals")
-	if e != nil {
-		return e
-	}
-	subscriptions, e := a.Commerce.DueRenewalsPage(ctx, nil, time.Now().UTC(), renewalNoticeWindow, cursor, 100)
-	if e != nil {
-		return e
-	}
-	next = ""
-	for _, s := range subscriptions {
-		if e = a.schedule(ctx, "renewal", s.ID, workerPayload{OperatorID: s.OperatorID, CustomerID: s.CustomerID, ID: s.ID}, time.Minute); e != nil {
-			return e
+	if !background {
+		if e := a.discoverRenewalTasks(ctx); e != nil {
+			return false, e
 		}
-		next = s.ID
 	}
-	if len(subscriptions) < 100 {
-		next = ""
-	}
-	if e = a.setProgress(ctx, "renewals", cursor, next); e != nil {
-		return e
-	}
-	cursor, e = a.progress(ctx, "usage")
-	if e != nil {
-		return e
-	}
-	requests, e := a.Usage.PendingRequestsPage(ctx, cursor, 100)
-	if e != nil {
-		return e
-	}
-	next = ""
-	for _, r := range requests {
-		kind := "usage"
-		if r.AsyncImage {
-			kind = "image_task"
+	if !background {
+		if _, e = a.discoverUsageWorkerTasks(ctx); e != nil {
+			return false, e
 		}
-		if e = a.schedule(ctx, kind, r.ID, workerPayload{ID: r.ID, CustomerID: r.CustomerID}, 15*time.Second); e != nil {
-			return e
+		if _, e = a.discoverDeliveryWorkerTasks(ctx); e != nil {
+			return false, e
 		}
-		next = r.ID
+		if _, e = a.discoverRegistrationRewards(ctx); e != nil {
+			return false, e
+		}
 	}
-	if len(requests) < 100 {
-		next = ""
-	}
-	if e = a.setProgress(ctx, "usage", cursor, next); e != nil {
-		return e
-	}
-	cursor, e = a.progress(ctx, "deliveries")
+	return len(operators) == 100 || len(customers) == 100 || len(expiring) == 100, nil
+}
+
+func (a *Application) discoverDeliveryWorkerTasks(ctx context.Context) (bool, error) {
+	cursor, e := a.progress(ctx, "deliveries")
 	if e != nil {
-		return e
+		return false, e
 	}
 	orders, e := a.Commerce.PendingDeliveriesPage(ctx, nil, cursor, 100)
 	if e != nil {
-		return e
+		return false, e
 	}
-	next = ""
+	next := ""
 	for _, o := range orders {
 		if e = a.schedule(ctx, "delivery", o.ID, workerPayload{ID: o.ID, CustomerID: o.CustomerID, OperatorID: o.OperatorID}, time.Minute); e != nil {
-			return e
+			return false, e
 		}
 		next = o.ID
 	}
 	if len(orders) < 100 {
 		next = ""
 	}
-	if e = a.setProgress(ctx, "deliveries", cursor, next); e != nil {
-		return e
-	}
-	cursor, e = a.progress(ctx, "registration_rewards")
+	return len(orders) == 100 || cursor != "", a.setProgress(ctx, "deliveries", cursor, next)
+}
+
+func (a *Application) discoverRegistrationRewards(ctx context.Context) (bool, error) {
+	cursor, e := a.progress(ctx, "registration_rewards")
 	if e != nil {
-		return e
+		return false, e
 	}
 	promises, e := a.Incentives.PendingRegistrationRewardsPage(ctx, nil, cursor, 100)
 	if e != nil {
-		return e
+		return false, e
 	}
-	next = ""
+	next := ""
 	for _, id := range promises {
 		if e = a.schedule(ctx, "registration_reward", id, workerPayload{ID: id}, time.Minute); e != nil {
-			return e
+			return false, e
 		}
 		next = id
 	}
 	if len(promises) < 100 {
 		next = ""
 	}
-	return a.setProgress(ctx, "registration_rewards", cursor, next)
+	return len(promises) == 100 || cursor != "", a.setProgress(ctx, "registration_rewards", cursor, next)
 }
+
+func (a *Application) discoverUsageWorkerTasks(ctx context.Context) (bool, error) {
+	cursor, e := a.progress(ctx, "usage")
+	if e != nil {
+		return false, e
+	}
+	requests, e := a.Usage.PendingRequestsPage(ctx, cursor, 100)
+	if e != nil {
+		return false, e
+	}
+	next := ""
+	for _, r := range requests {
+		kind := "usage"
+		if r.AsyncImage {
+			kind = "image_task"
+		}
+		if e = a.schedule(ctx, kind, r.ID, workerPayload{ID: r.ID, CustomerID: r.CustomerID}, 15*time.Second); e != nil {
+			return false, e
+		}
+		next = r.ID
+	}
+	if len(requests) < 100 {
+		next = ""
+	}
+	return len(requests) > 0 || cursor != "", a.setProgress(ctx, "usage", cursor, next)
+}
+
 func (a *Application) queueCommerceNotifications(ctx context.Context) error {
-	return a.queueEventNotifications(ctx, "commerce_events", "portal-commerce-notifications", "commerce_notification", operations.HasCommerceNotification)
+	_, err := a.discoverCommerceNotifications(ctx)
+	return err
 }
 
 func (a *Application) queueIncentiveNotifications(ctx context.Context) error {
+	_, err := a.discoverIncentiveNotifications(ctx)
+	return err
+}
+
+func (a *Application) discoverCommerceNotifications(ctx context.Context) (bool, error) {
+	return a.queueEventNotifications(ctx, "commerce_events", "portal-commerce-notifications", "commerce_notification", operations.HasCommerceNotification)
+}
+
+func (a *Application) discoverIncentiveNotifications(ctx context.Context) (bool, error) {
 	return a.queueEventNotifications(ctx, "incentives_events", "portal-incentive-notifications", "incentive_notification", operations.HasIncentiveNotification)
 }
 
 // The table and job names are fixed by the two callers above, never user input.
-func (a *Application) queueEventNotifications(ctx context.Context, table, queue, kind string, supported func(string) bool) error {
-	return a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+func (a *Application) queueEventNotifications(ctx context.Context, table, queue, kind string, supported func(string) bool) (bool, error) {
+	var more bool
+	err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var events []struct{ ID, OperatorID, Kind string }
 		if err := tx.Raw(fmt.Sprintf(`SELECT e.id,e.operator_id,e.kind FROM %s e
  WHERE e.published_at IS NULL
@@ -280,6 +299,7 @@ func (a *Application) queueEventNotifications(ctx context.Context, table, queue,
  ORDER BY e.created_at,e.id LIMIT 100 FOR UPDATE OF e SKIP LOCKED`, table), queue, kind).Scan(&events).Error; err != nil {
 			return err
 		}
+		more = len(events) == 100
 		var acknowledged []string
 		for _, event := range events {
 			if !supported(event.Kind) {
@@ -296,6 +316,7 @@ func (a *Application) queueEventNotifications(ctx context.Context, table, queue,
 		}
 		return nil
 	})
+	return more, err
 }
 
 func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
@@ -349,7 +370,7 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 	case "expiry":
 		return a.Usage.ExpireCustomerCredits(ctx, p.OperatorID, p.CustomerID)
 	case "renewal":
-		return a.runRenewal(ctx, p)
+		return a.runScheduledRenewal(ctx, job)
 	case "renewal_pause":
 		return a.runRenewalPause(ctx, p)
 	case "package_change":
@@ -494,27 +515,56 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 		}
 	}
 	var workers sync.WaitGroup
-	for i := 0; i < min(concurrency, 4); i++ {
-		workers.Go(func() {
-			owner := "image-worker:" + uuid.NewString()
-			pollWorker(ctx, time.Second, 2*time.Second, func() bool {
-				queues, err := a.Jobs.ReadyQueues(ctx, imageTaskQueue)
-				report("image_task", err)
-				if err != nil || !queues[imageTaskQueue] {
-					return false
+	generalWake, imageWake, discoveryWake := newWorkerWake(), newWorkerWake(), newWorkerWake()
+	pricingWake, renewalsWake := make(chan struct{}, 1), make(chan struct{}, 1)
+	generalQueues := a.generalWorkerQueues()
+	imageQueues := []workerQueue{{imageTaskQueue, "image_task", func(ctx context.Context, owner string) error {
+		return a.runPortalJobs(ctx, imageTaskQueue, owner, 1)
+	}}}
+	workers.Go(func() { a.runWorkerPool(ctx, "worker", concurrency, generalQueues, generalWake, report) })
+	workers.Go(func() { a.runWorkerPool(ctx, "image-worker", min(concurrency, 4), imageQueues, imageWake, report) })
+	workers.Go(func() { a.runWorkerDiscovery(ctx, discoveryWake, report) })
+	workers.Go(func() {
+		a.runRenewalChecks(ctx, renewalsWake, func(task string, err error) {
+			if err == nil {
+				a.workerRenewalHeartbeat.Store(time.Now().UnixNano())
+			}
+			report(task, err)
+		})
+	})
+	workers.Go(func() {
+		pollWorker(ctx, 5*time.Second, time.Minute, func() bool {
+			err := a.listenWorkerWakes(ctx, func(name string) {
+				switch name {
+				case "":
+					generalWake.send(name)
+					imageWake.send(name)
+					discoveryWake.send(name)
+					signalWorker(pricingWake)
+					signalWorker(renewalsWake)
+				case imageTaskQueue:
+					imageWake.send(name)
+				case "usage", "commerce_events", "incentive_events", "remediation_events", "delivery_recovery", "registration_rewards":
+					discoveryWake.send(name)
+				case "model_pricing":
+					signalWorker(pricingWake)
+				case "renewals":
+					signalWorker(renewalsWake)
+				default:
+					for _, queue := range generalQueues {
+						if name == queue.name {
+							generalWake.send(name)
+							return
+						}
+					}
 				}
-				report("image_task", a.runPortalJobs(ctx, imageTaskQueue, owner, 1))
-				return true
 			})
+			report("worker_wakeup", err)
+			return false
 		})
-	}
+	})
 	if a.ModelPricing != nil {
-		workers.Go(func() {
-			pollWorker(ctx, 5*time.Second, 5*time.Second, func() bool {
-				report("model_pricing", a.ModelPricing.RunSync(ctx))
-				return false
-			})
-		})
+		workers.Go(func() { a.runModelPricingSync(ctx, pricingWake, report) })
 	}
 	kvoucherWake := make(chan struct{}, 1)
 	workers.Go(func() {
@@ -546,59 +596,6 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 		})
 	})
 
-	const queues = "portal-mail,portal-delivery,portal-price-check,portal-maintenance,portal-commerce-notifications,portal-incentive-notifications"
-	for i := 0; i < concurrency; i++ {
-		workers.Go(func() {
-			owner := "worker:" + uuid.NewString()
-			pollWorker(ctx, time.Second, 5*time.Second, func() bool {
-				ready, err := a.Jobs.ReadyQueues(ctx, queues)
-				if err != nil {
-					report("job_discovery", err)
-					return false
-				}
-				if ready["portal-mail"] {
-					report("mail", a.RunMailJobs(ctx, owner, 1))
-				}
-				if ready["portal-delivery"] {
-					report("delivery", a.RunDeliveryJobs(ctx, owner, 1))
-				}
-				if ready["portal-price-check"] {
-					report("price_checks", a.RunPriceChecks(ctx, owner, 1))
-				}
-				if ready["portal-maintenance"] {
-					report("maintenance", a.RunMaintenanceJobs(ctx, owner, 1))
-				}
-				if ready["portal-commerce-notifications"] {
-					report("commerce_notification", a.runPortalJobs(ctx, "portal-commerce-notifications", owner, 1))
-				}
-				if ready["portal-incentive-notifications"] {
-					report("incentive_notification", a.runPortalJobs(ctx, "portal-incentive-notifications", owner, 1))
-				}
-				payments, err := a.Payments.RunPending(ctx, 1)
-				report("payments", err)
-				notifications, err := a.Operations.RunNotifications(ctx, 1)
-				report("notifications", err)
-				exports, err := a.Operations.RunExports(ctx, 1)
-				report("exports", err)
-				replenishments, err := a.AutoReplenishments.Run(ctx, 1)
-				report("replenishment", err)
-				return len(ready)+len(payments)+len(notifications)+len(exports)+len(replenishments) > 0
-			})
-		})
-	}
-	ticker := time.NewTicker(5 * time.Second)
-	defer ticker.Stop()
-	for {
-		e := a.DiscoverWorkerTasks(ctx)
-		report("discovery", e)
-		if e == nil {
-			a.workerHeartbeat.Store(time.Now().UnixNano())
-		}
-		select {
-		case <-ctx.Done():
-			workers.Wait()
-			return
-		case <-ticker.C:
-		}
-	}
+	<-ctx.Done()
+	workers.Wait()
 }

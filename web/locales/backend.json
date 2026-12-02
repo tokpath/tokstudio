@@ -1,4 +1,52 @@
 {
+  "KVoucher 通道复核": {
+    "en": "KVoucher payment review",
+    "ja": "KVoucher の決済確認",
+    "ru": "Проверка платежей KVoucher",
+    "hi": "KVoucher भुगतान समीक्षा",
+    "ms": "Semakan bayaran KVoucher",
+    "th": "ตรวจสอบการชำระเงิน KVoucher"
+  },
+  "KVoucher 已返回终态。请按原订单和通道编号核对实际收款及退款。": {
+    "en": "KVoucher has reported a final status. Use the original order and provider transaction ID to verify any payments and refunds.",
+    "ja": "KVoucher が最終ステータスを返しました。元の注文と決済事業者の取引 ID を使用して、実際の入金と返金を確認してください。",
+    "ru": "KVoucher сообщил окончательный статус. Сверьте фактические платежи и возвраты по исходному заказу и идентификатору операции у провайдера.",
+    "hi": "KVoucher ने अंतिम स्थिति बताई है। मूल ऑर्डर और प्रदाता की लेन-देन आईडी से वास्तविक भुगतान और रिफ़ंड की पुष्टि करें।",
+    "ms": "KVoucher telah melaporkan status akhir. Gunakan pesanan asal dan ID transaksi penyedia untuk mengesahkan bayaran dan bayaran balik sebenar.",
+    "th": "KVoucher แจ้งสถานะสุดท้ายแล้ว ใช้คำสั่งซื้อเดิมและรหัสธุรกรรมของผู้ให้บริการเพื่อตรวจสอบการชำระเงินและการคืนเงินจริง"
+  },
+  "通道交易编号": {
+    "en": "Provider transaction ID",
+    "ja": "決済事業者の取引 ID",
+    "ru": "Идентификатор операции провайдера",
+    "hi": "प्रदाता की लेन-देन आईडी",
+    "ms": "ID transaksi penyedia",
+    "th": "รหัสธุรกรรมของผู้ให้บริการ"
+  },
+  "通道状态": {
+    "en": "Provider status",
+    "ja": "決済事業者のステータス",
+    "ru": "Статус у провайдера",
+    "hi": "प्रदाता की स्थिति",
+    "ms": "Status penyedia",
+    "th": "สถานะจากผู้ให้บริการ"
+  },
+  "最近核实时间": {
+    "en": "Last checked",
+    "ja": "最終確認日時",
+    "ru": "Последняя проверка",
+    "hi": "पिछली जाँच",
+    "ms": "Semakan terakhir",
+    "th": "ตรวจสอบล่าสุด"
+  },
+  "已退款": {
+    "en": "Refunded",
+    "ja": "返金済み",
+    "ru": "Возвращено",
+    "hi": "रिफ़ंड किया गया",
+    "ms": "Dibayar balik",
+    "th": "คืนเงินแล้ว"
+  },
   "以下已上架模型的调用价格发生变更。请在模型目录查看适用价格与生效时间。已受理请求继续按原快照结算。\n{models}": {
     "en": "Usage prices are changing for the listed models below. See the model catalog for applicable prices and effective times. Accepted requests use their original pricing terms.\n{models}",
     "ja": "以下の掲載モデルの利用料金が変更されます。適用料金と適用日時はモデルカタログで確認できます。受理済みのリクエストには受理時の料金が適用されます。\n{models}",

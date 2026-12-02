@@ -62,6 +62,15 @@ func TestKVoucherCheckoutFormIsClaimedOnce(t *testing.T) {
 	assertView(o.ID, KVoucherFormReady, 0)
 
 	scope := func(context.Context, *gorm.DB, string) (string, string, error) { return m.OperatorID, m.ID, nil }
+	if err := db.Exec("UPDATE payments_intents SET kvoucher_terminal_status='refunded',kvoucher_terminal_checked_at=clock_timestamp() WHERE merchant_id=? AND order_id=?", m.ID, o.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if form, generation, err := s.OpenKVoucherCheckout(ctx, o.ID, 0, uuid.NewString(), scope); !errors.Is(err, ErrOutcomeUnknown) || generation != 0 || form.URL != "" {
+		t.Fatal("a channel terminal outcome left the original form issuable", generation, err)
+	}
+	if err := db.Exec("UPDATE payments_intents SET kvoucher_terminal_status=NULL,kvoucher_terminal_checked_at=NULL WHERE merchant_id=? AND order_id=?", m.ID, o.ID).Error; err != nil {
+		t.Fatal(err)
+	}
 	wrongOperator := func(context.Context, *gorm.DB, string) (string, string, error) { return "wrong-operator", m.ID, nil }
 	_, _, err := s.OpenKVoucherCheckout(ctx, o.ID, 0, uuid.NewString(), wrongOperator)
 	if !errors.Is(err, gorm.ErrRecordNotFound) {

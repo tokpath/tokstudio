@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"image"
 	"io"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/maximhq/bifrost/core/schemas"
 )
+
+var errMediaTemporarilyUnavailable = errors.New("temporary media download unavailable")
 
 func (b *Bifrost) fetchMedia(ctx context.Context, target string, limit int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -31,9 +34,12 @@ func (b *Bifrost) fetchMedia(ctx context.Context, target string, limit int64) ([
 	// Result links can be issued by a CDN and are fetched without credentials.
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, ErrUsageUnknown
+		return nil, errMediaTemporarilyUnavailable
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+		return nil, errMediaTemporarilyUnavailable
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, ErrUsageUnknown
 	}
@@ -42,7 +48,10 @@ func (b *Bifrost) fetchMedia(ctx context.Context, target string, limit int64) ([
 
 func readMediaBody(body io.Reader, limit int64) ([]byte, error) {
 	raw, err := io.ReadAll(io.LimitReader(body, limit+1))
-	if err != nil || len(raw) == 0 || int64(len(raw)) > limit {
+	if err != nil {
+		return nil, errMediaTemporarilyUnavailable
+	}
+	if len(raw) == 0 || int64(len(raw)) > limit {
 		return nil, ErrUsageUnknown
 	}
 	return raw, nil
@@ -68,7 +77,7 @@ func (b *Bifrost) retainImageResponse(ctx context.Context, response any) (any, e
 			}
 			raw, err = base64.StdEncoding.DecodeString(result.B64JSON)
 		} else {
-			raw, err = b.fetchMedia(ctx, result.URL, remaining)
+			raw, err = b.fetchRetainedImage(ctx, result.URL, remaining)
 		}
 		if err != nil || int64(len(raw)) > remaining {
 			return nil, ErrUsageUnknown
@@ -81,4 +90,21 @@ func (b *Bifrost) retainImageResponse(ctx context.Context, response any) (any, e
 		result.B64JSON, result.URL = base64.StdEncoding.EncodeToString(raw), ""
 	}
 	return &retained, nil
+}
+
+func (b *Bifrost) fetchRetainedImage(ctx context.Context, target string, limit int64) ([]byte, error) {
+	for attempt := 0; attempt < 3; attempt++ {
+		raw, err := b.fetchMedia(ctx, target, limit)
+		if !errors.Is(err, errMediaTemporarilyUnavailable) || attempt == 2 {
+			return raw, err
+		}
+		timer := time.NewTimer(time.Duration(attempt+1) * 250 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, err
+		case <-timer.C:
+		}
+	}
+	return nil, ErrUsageUnknown
 }

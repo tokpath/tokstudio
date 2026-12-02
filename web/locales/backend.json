@@ -1,4 +1,76 @@
 {
+  "通道核实流水或凭证编号": {
+    "en": "Provider reference or evidence ID",
+    "ja": "決済事業者の照会番号または証憑番号",
+    "ru": "Номер операции или документа провайдера",
+    "hi": "प्रदाता का संदर्भ या प्रमाण आईडी",
+    "ms": "Rujukan penyedia atau ID bukti",
+    "th": "เลขอ้างอิงของผู้ให้บริการหรือรหัสหลักฐาน"
+  },
+  "原交易核实依据": {
+    "en": "Evidence for the original transaction",
+    "ja": "元の取引の確認証憑",
+    "ru": "Подтверждение исходной операции",
+    "hi": "मूल लेन-देन का प्रमाण",
+    "ms": "Bukti transaksi asal",
+    "th": "หลักฐานการตรวจสอบธุรกรรมเดิม"
+  },
+  "确认未收款并结案": {
+    "en": "Confirm no payment and close review",
+    "ja": "入金がないことを確認して審査を終了",
+    "ru": "Подтвердить отсутствие оплаты и завершить проверку",
+    "hi": "भुगतान न मिलने की पुष्टि करके समीक्षा पूरी करें",
+    "ms": "Sahkan tiada bayaran dan tutup semakan",
+    "th": "ยืนยันว่าไม่ได้รับชำระและปิดการตรวจสอบ"
+  },
+  "已核实原通道没有收款，且不会再处理该付款。待付原订单可关闭并释放占用。": {
+    "en": "I verified that the original provider received no payment and will no longer process it. An unpaid original order can be closed and its holds released.",
+    "ja": "元の決済事業者が入金を受け取っておらず、今後も処理しないことを確認しました。未払いの元の注文を終了し、確保を解除できます。",
+    "ru": "Я подтвердил, что исходный провайдер не получил оплату и больше не будет её обрабатывать. Неоплаченный заказ можно закрыть и снять резервирование.",
+    "hi": "मैंने सत्यापित किया है कि मूल प्रदाता को भुगतान नहीं मिला और वह इसे आगे संसाधित नहीं करेगा। मूल बकाया ऑर्डर को बंद करके उसकी रोक हटाई जा सकती है।",
+    "ms": "Saya mengesahkan penyedia asal tidak menerima bayaran dan tidak akan memprosesnya lagi. Pesanan asal yang belum dibayar boleh ditutup dan sekatannya dilepaskan.",
+    "th": "ฉันยืนยันว่าผู้ให้บริการเดิมไม่ได้รับเงินและจะไม่ดำเนินการชำระเงินนี้ต่อ ระบบสามารถปิดคำสั่งซื้อเดิมที่ยังไม่ได้ชำระและปล่อยยอดที่กันไว้ได้"
+  },
+  "登记通道已退回的款项": {
+    "en": "Record refund already issued by provider",
+    "ja": "決済事業者による返金を登録",
+    "ru": "Зарегистрировать возврат, выполненный провайдером",
+    "hi": "प्रदाता द्वारा पहले ही लौटाया गया रिफ़ंड दर्ज करें",
+    "ms": "Rekod bayaran balik yang telah dibuat oleh penyedia",
+    "th": "บันทึกยอดที่ผู้ให้บริการคืนแล้ว"
+  },
+  "通道退款币种": {
+    "en": "Provider refund currency",
+    "ja": "決済事業者の返金通貨",
+    "ru": "Валюта возврата провайдера",
+    "hi": "प्रदाता रिफ़ंड की मुद्रा",
+    "ms": "Mata wang bayaran balik penyedia",
+    "th": "สกุลเงินที่ผู้ให้บริการคืน"
+  },
+  "通道实际退款金额": {
+    "en": "Amount actually refunded by provider",
+    "ja": "決済事業者が実際に返金した金額",
+    "ru": "Сумма, фактически возвращённая провайдером",
+    "hi": "प्रदाता द्वारा वास्तव में लौटाई गई राशि",
+    "ms": "Amaun sebenar yang dibayar balik oleh penyedia",
+    "th": "จำนวนเงินที่ผู้ให้บริการคืนจริง"
+  },
+  "通道完成退款时间": {
+    "en": "When the provider completed the refund",
+    "ja": "決済事業者が返金を完了した日時",
+    "ru": "Когда провайдер завершил возврат",
+    "hi": "प्रदाता ने रिफ़ंड कब पूरा किया",
+    "ms": "Masa penyedia menyelesaikan bayaran balik",
+    "th": "เวลาที่ผู้ให้บริการคืนเงินเสร็จ"
+  },
+  "已核实原通道向原付款人足额退回款项。此操作只登记原交易的真实退款。": {
+    "en": "I verified that the original provider refunded the original payer in full. This records the actual refund for that transaction.",
+    "ja": "元の決済事業者が元の支払者に全額返金したことを確認しました。この操作で元の取引の実際の返金を記録します。",
+    "ru": "Я подтвердил, что исходный провайдер полностью вернул средства исходному плательщику. Это действие регистрирует фактический возврат по исходной операции.",
+    "hi": "मैंने सत्यापित किया है कि मूल प्रदाता ने मूल भुगतानकर्ता को पूरी राशि लौटा दी है। इससे मूल लेन-देन का वास्तविक रिफ़ंड दर्ज होता है।",
+    "ms": "Saya mengesahkan penyedia asal telah memulangkan jumlah penuh kepada pembayar asal. Ini merekodkan bayaran balik sebenar bagi transaksi asal.",
+    "th": "ฉันยืนยันว่าผู้ให้บริการเดิมคืนเงินเต็มจำนวนให้ผู้ชำระเดิมแล้ว การดำเนินการนี้บันทึกการคืนเงินจริงของธุรกรรมเดิม"
+  },
   "KVoucher 通道复核": {
     "en": "KVoucher payment review",
     "ja": "KVoucher の決済確認",

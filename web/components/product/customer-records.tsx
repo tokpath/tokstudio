@@ -140,10 +140,19 @@ function CustomerStatement() {
 export function CustomerRequests() {
   const { t } = useI18n();
   const paging = useCursor("requests"), [selected, setSelected] = useCustomerRecord();
+  const cache = useQueryClient();
   const listHeading = useRef<HTMLDivElement>(null);
   const detailTrigger = useRef<{ id: string; button: HTMLButtonElement }>(null);
-  const data = useQuery({ queryKey: ["requests", paging.cursor, paging.search], queryFn: ({signal}) => request(paging.path("/api/v1/me/requests"), collection(RequestSchema), {signal}), refetchInterval: query => query.state.data?.items.some(item => inFlight.includes(item.status)) ? 5000 : false });
+  const latest = !paging.cursor && !paging.search;
   const detail = useQuery({ queryKey: ["request-detail", selected], queryFn: ({ signal }) => request(`/api/v1/me/requests/${encodeURIComponent(selected || "")}`, RequestSchema, { signal }), enabled: !!selected, refetchInterval: query => query.state.data && inFlight.includes(query.state.data.status) ? 3000 : false });
+  const data = useQuery({ queryKey: ["requests", paging.cursor, paging.search], queryFn: ({signal}) => request(paging.path("/api/v1/me/requests"), collection(RequestSchema), {signal}), refetchInterval: query => latest && query.state.data?.items.some(item => (item.id !== selected || detail.isError) && inFlight.includes(item.status)) ? 5000 : false });
+  useEffect(() => {
+    const current = detail.data;
+    if (!current || inFlight.includes(current.status)) return;
+    if (data.data?.items.some(item => item.id === current.id && inFlight.includes(item.status))) {
+      void cache.invalidateQueries({ queryKey: ["requests"] }, { cancelRefetch: false });
+    }
+  }, [cache, data.data, detail.data]);
   return <><div ref={listHeading} tabIndex={-1}><Heading title={t("用量与账单")} description={t("按请求核对模型、Key 和费用，获取尚在保留期的异步结果。")} actions={<Button variant="outline" onClick={() => void data.refetch()} disabled={data.isFetching}>{t("刷新记录")}</Button>} /></div><RecordSearch paging={paging} placeholder={t("搜索请求编号、模型 ID 或状态")} statuses={["completed", "accepted", "executing", "submitted", "awaiting_usage", "failed", "free", "cancelled"]} hint={t("查询全部调用；选择状态会替换当前关键词。")} />
     <CustomerStatement />
     {selected && <CustomerDrawer title={t("本次请求如何计费")} close={() => setSelected()} closeLabel={t("收起详情")}

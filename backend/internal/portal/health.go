@@ -3,12 +3,25 @@ package portal
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"gorm.io/gorm"
 )
+
+var expectedMigrationFingerprint = sync.OnceValues(func() (string, error) {
+	return db.MigrationFingerprint(AllMigrations())
+})
+
+func (a *Application) schemaReadiness(ctx context.Context) error {
+	expected, err := expectedMigrationFingerprint()
+	if err != nil {
+		return err
+	}
+	return db.ReadinessStamp(ctx, a.DB, expected)
+}
 
 // InternalRouter has no brand or business endpoints. Deployment keeps this
 // listener private; metrics additionally require a configured bearer or loopback.
@@ -17,7 +30,7 @@ func (a *Application) InternalRouter() *gin.Engine {
 	r.Use(gin.Recovery(), a.Metrics.HTTP())
 	r.GET("/healthz", func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) })
 	r.GET("/readyz", func(c *gin.Context) {
-		if db.Readiness(c.Request.Context(), a.DB, AllMigrations()) != nil {
+		if a.schemaReadiness(c.Request.Context()) != nil {
 			c.JSON(503, gin.H{"status": "schema_not_ready"})
 			return
 		}
@@ -41,6 +54,9 @@ func (a *Application) InternalRouter() *gin.Engine {
 // ReleaseCheck is a one-shot operational check. Long-running business
 // exceptions stay visible in the operator's worklists.
 func (a *Application) ReleaseCheck(ctx context.Context) error {
+	if err := db.Readiness(ctx, a.DB, AllMigrations()); err != nil {
+		return err
+	}
 	return a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var overdue bool
 		if err := tx.Raw(`SELECT EXISTS (

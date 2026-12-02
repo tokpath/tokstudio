@@ -143,6 +143,32 @@ func TestPostgresProcurementActualSettlementAndSourceConservation(t *testing.T) 
 	}
 }
 
+func TestPostgresProcurementSettlementLocksOnlyRequiredFIFOLots(t *testing.T) {
+	f := setup(t)
+	first := f.purchase(t, "prefix-first", "50", "50")
+	second := f.purchase(t, "prefix-second", "60", "40")
+	later := f.purchase(t, "prefix-later", "50", "0")
+	locked := f.db.Begin()
+	defer locked.Rollback()
+	if err := locked.Exec("SELECT id FROM cooperation_procurement_lots WHERE id=? FOR UPDATE", later.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	settled, err := f.s.SettleProcurement(ctx, nil, f.channel, "fifo-prefix", "", amount("120"), time.Now().UTC())
+	if err != nil {
+		t.Fatal("settlement tried to lock an unused inventory lot", err)
+	}
+	var allocations []SourceConsumption
+	if err = json.Unmarshal(settled.SourceAllocations, &allocations); err != nil || len(allocations) != 2 {
+		t.Fatalf("unexpected source allocations %s: %v", settled.SourceAllocations, err)
+	}
+	if allocations[0].LotID != first.ID || allocations[0].PaidATG.Cmp(amount("50")) != 0 || allocations[0].GiftATG.Cmp(amount("50")) != 0 ||
+		allocations[1].LotID != second.ID || allocations[1].PaidATG.Cmp(amount("12")) != 0 || allocations[1].GiftATG.Cmp(amount("8")) != 0 {
+		t.Fatal("FIFO prefix changed the original split", allocations)
+	}
+}
+
 func createOEMChain(t *testing.T, f fixture) (string, string) {
 	t.Helper()
 	oem, err := f.org.CreateOperator(f.ctx, nil, organization.CreateOperatorInput{ActorStaffID: f.owner, ParentOperatorID: f.platform, Kind: organization.OEM, Name: "OEM", BrandName: "OEM"})

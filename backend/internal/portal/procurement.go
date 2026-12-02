@@ -499,6 +499,10 @@ func (a *Application) procurementAction(c *gin.Context, op organization.Operator
 			c.JSON(200, gin.H{"id": id, "status": "payment_closed", "message": "原通道已关闭本次付款，未收到款项。"})
 			return
 		}
+		if errors.Is(e, payments.ErrUnpaid) {
+			c.JSON(200, commandResult(id, "pending_payment"))
+			return
+		}
 		if e != nil {
 			handleError(c, e)
 			return
@@ -642,7 +646,7 @@ func (a *Application) procurementAction(c *gin.Context, op organization.Operator
 				}
 				return commandResult(id, "completed"), nil
 			}
-			_, e = a.Cooperation.FulfillPurchase(ctx, tx, id, actor)
+			e = a.fulfillProcurementOrder(ctx, tx, o, actor)
 			return commandResult(id, "completed"), e
 		}
 		return nil, cooperation.ErrConflict
@@ -771,6 +775,12 @@ func (a *Application) procurementPayment(c *gin.Context, op organization.Operato
 		checkout, e = a.Payments.Create(ctx, po.OperatorID, po.MerchantID, po)
 	}
 	if e != nil {
+		if errors.Is(e, payments.ErrOutcomeUnknown) {
+			if original, err := a.Payments.PaymentIntent(ctx, po.OperatorID, po.MerchantID, id); err == nil && original.Driver == "kvoucher" {
+				c.JSON(200, commandResult(id, "pending_verification"))
+				return
+			}
+		}
 		handleError(c, e)
 		return
 	}
@@ -788,7 +798,7 @@ func (a *Application) procurementPayment(c *gin.Context, op organization.Operato
 }
 func (a *Application) deliverProcurementReceipt(ctx context.Context, supplier, orderID, receiptID string) error {
 	err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if e := payments.LockOrderPayment(tx, orderID); e != nil {
+		if e := requireKVoucherDeliveryAllowed(ctx, tx, supplier, orderID, receiptID); e != nil {
 			return e
 		}
 		var o cooperation.PurchaseOrder
@@ -805,11 +815,33 @@ func (a *Application) deliverProcurementReceipt(ctx context.Context, supplier, o
 		_, e = a.Cooperation.ApplyVerifiedPurchaseReceipt(ctx, tx, a.Commerce, o.ID, receiptID, "verified-procurement:"+receiptID, r.GrossMoney.Sub(r.PaymentFeeMoney))
 		return e
 	})
+	if errors.Is(err, commerce.ErrDeliveryReview) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 	// Receipt allocation is durable. A delivery retry works against the paid order.
-	_, err = a.Cooperation.FulfillPurchase(ctx, nil, orderID, "verified-procurement-worker")
+	err = a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var order cooperation.PurchaseOrder
+		if err := tx.Where("id=? AND supplier_id=?", orderID, supplier).Take(&order).Error; err != nil {
+			return err
+		}
+		return a.fulfillProcurementOrder(ctx, tx, order, "verified-procurement-worker")
+	})
+	if errors.Is(err, commerce.ErrDeliveryReview) {
+		return nil
+	}
+	return err
+}
+
+func (a *Application) fulfillProcurementOrder(ctx context.Context, tx *gorm.DB, order cooperation.PurchaseOrder, actor string) error {
+	if order.Status != "completed" {
+		if err := requireKVoucherDeliveryAllowed(ctx, tx, order.SupplierID, order.ID, ""); err != nil {
+			return err
+		}
+	}
+	_, err := a.Cooperation.FulfillPurchase(ctx, tx, order.ID, actor)
 	return err
 }
 

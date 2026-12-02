@@ -251,14 +251,11 @@ func (i Invoice) HasIssuedDocument() bool {
 }
 
 func dueInvoiceReviews(db *gorm.DB, operator string) *gorm.DB {
-	return db.Model(&Invoice{}).Where("operator_id=? AND state='issued' AND last_reviewed_at<=statement_timestamp()-interval '15 minutes'", operator)
+	return invoicesDueForReview(db).Where("operator_id=?", operator)
 }
 
-func (s *Service) HasDueInvoiceReviews(ctx context.Context, operator string) (bool, error) {
-	var due bool
-	db := s.DB.WithContext(ctx)
-	err := db.Raw("SELECT EXISTS (?)", dueInvoiceReviews(db, operator).Select("1")).Scan(&due).Error
-	return due, err
+func invoicesDueForReview(db *gorm.DB) *gorm.DB {
+	return db.Model(&Invoice{}).Where("state='issued' AND last_reviewed_at<=statement_timestamp()-interval '15 minutes'")
 }
 
 // ReviewInvoices flags external refunds/corrections without changing tax facts.

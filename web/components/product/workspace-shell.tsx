@@ -9,7 +9,7 @@ import { Bell, BookOpen, ChartNoAxesCombined, ChevronRight, CircleUserRound, Cre
 import { useProduct } from "./context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CreditsSchema } from "@/lib/contracts";
-import { authContinuation, safeCustomerNext } from "@/lib/customer-next";
+import { authContinuation, safeWorkspaceNext } from "@/lib/customer-next";
 import { request } from "@/lib/api-client";
 import { canReadResource, customerSections, operatorLanding, sectionForResource, visibleOperatorSections } from "@/lib/navigation";
 import { Empty, ErrorPanel, Loading, Notice } from "./shared";
@@ -30,7 +30,7 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
   const [destination, setDestination] = useOptimistic(path);
   const [mobileOpen, setMobileOpen] = useState(false), [continuation, setContinuation] = useState<string>(), [collapsedSection, setCollapsedSection] = useState<string>();
   const credits = useQuery({ queryKey: ["credits"], queryFn: () => request("/api/v1/me/credits", CreditsSchema), enabled: session?.kind === "customer" });
-  useEffect(() => { setMobileOpen(false); setCollapsedSection(undefined); setContinuation(safeCustomerNext(path + window.location.search)); }, [path]);
+  useEffect(() => { setMobileOpen(false); setCollapsedSection(undefined); setContinuation(safeWorkspaceNext(path + window.location.search)); }, [path, session?.kind]);
   if (sessionError) return <main className="mx-auto max-w-3xl p-8"><ErrorPanel error={sessionError} retry={reload} /></main>;
   if (!session) return <main className="mx-auto max-w-3xl px-5 py-16"><Loading /></main>;
   if (session.kind === "anonymous") return <main className="mx-auto max-w-xl px-5 py-20"><Empty title={t("登录后查看你的工作空间")}><Link href={authContinuation("/login", continuation)} className="text-brand-emphasis underline">{t("前往登录")}</Link></Empty></main>;

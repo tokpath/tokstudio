@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import type { APIKey } from "@/lib/contracts";
@@ -134,14 +134,15 @@ it("keeps the Key editor drawer locked through an exact retry and uses the retur
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
 
-it("refreshes the Key list when a completed creation cannot redisplay its one-time secret", async () => {
+it("locates a completed Key creation and allows copying the existing secret after a lost response", async () => {
   let attempts = 0;
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") {
       attempts++;
       if (attempts === 1) throw new TypeError("response lost after creation");
-      return new Response(JSON.stringify({ error: { code: "secret_already_displayed", message: "此 Key 操作已完成，完整密钥只显示一次", request_id: "key-create-replay", retryable: false } }), { status: 409 });
+      return new Response(JSON.stringify({ error: { code: "secret_already_displayed", message: "本次 Key 操作已完成。你可以复制当前密钥。", request_id: "key-create-replay", retryable: false, key_id: apiKey.id } }), { status: 409 });
     }
+    if (String(path).endsWith(`/${apiKey.id}/secret`)) return response({ secret: "th_recovered_fixture" });
     return response({ items: !String(path).endsWith("/models") && attempts > 0 ? [apiKey] : [] });
   }));
   show();
@@ -149,7 +150,10 @@ it("refreshes the Key list when a completed creation cannot redisplay its one-ti
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "新应用" } });
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   fireEvent.click(await screen.findByRole("button", { name: "重试本次操作" }));
-  await screen.findByText(/完整密钥不能再次显示/);
+  await screen.findByText("本次 Key 操作已完成。你可以复制当前密钥。");
+  const panel = screen.getByRole("dialog");
+  fireEvent.click(within(panel).getByRole("button", { name: "复制密钥" }));
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => String(path).endsWith(`/${apiKey.id}/secret`))).toBe(true));
   await screen.findByText("th_prefix…");
   expect(screen.queryByLabelText("名称", { exact: true })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "返回 Key 列表" }));

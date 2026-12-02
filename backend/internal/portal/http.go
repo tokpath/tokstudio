@@ -31,7 +31,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/paymentmethods"
 	"github.com/tokpath/tokstudio/backend/internal/payments"
 	pc "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
-	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 	"github.com/tokpath/tokstudio/backend/internal/platform/objectstore"
@@ -77,6 +76,13 @@ func messagesError(status int, message, requestID string) gin.H {
 }
 func handleError(c *gin.Context, err error) {
 	if err == nil {
+		return
+	}
+	var keyReplay *usage.KeyCommandReplay
+	if errors.As(err, &keyReplay) {
+		code := "secret_already_displayed"
+		message := httpx.LocalizedErrorMessage(httpx.RequestLocale(c.Request), code, "本次 Key 操作已完成。你可以复制当前密钥。")
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": gin.H{"code": code, "message": message, "retryable": false, "request_id": c.GetString("request_id"), "key_id": keyReplay.KeyID}})
 		return
 	}
 	var readiness *organization.ReadinessError
@@ -135,6 +141,8 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 409, "payment_checkout_cart_reused", "原通道暂未签发新的付款页。请稍后重试或核实原付款状态。", true
 	case errors.Is(err, mail.ErrSettings):
 		status, code, msg, retry = 400, "invalid_mail_settings", "邮件配置不完整或格式不正确，请核对 SMTP 主机、端口、发信地址及认证信息。", false
+	case errors.Is(err, mail.ErrCredentialRequired):
+		status, code, msg, retry = 400, "mail_credentials_required", "更换 SMTP 主机、端口、传输方式或用户名时，请重新填写对应的 SMTP 密码。", false
 	case errors.Is(err, mail.ErrUnavailable):
 		status, code, msg, retry = 409, "mail_unavailable", "邮件服务尚未就绪，请由当前品牌负责人检查配置；使用默认服务时请等待平台配置。", false
 	case errors.Is(err, ledger.ErrMonetaryLocked):
@@ -183,8 +191,6 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 409, "invoice_order_used", operations.ErrInvoiceOrderUsed.Error(), false
 	case errors.Is(err, modelpricing.ErrInput), errors.Is(err, ledger.ErrAmount), errors.Is(err, cooperation.ErrExitTerms), errors.Is(err, branding.ErrInvalidInput), errors.Is(err, remediation.ErrInvalid), errors.Is(err, operations.ErrInvalid), errors.Is(err, incentives.ErrInvalidInput), errors.Is(err, catalog.ErrInvalidInput), errors.Is(err, payments.ErrInvalid), errors.Is(err, organization.ErrInvalidInput), errors.Is(err, organization.ErrInvalidRelationship), errors.Is(err, commerce.ErrInvalidInput), errors.Is(err, modelruntime.ErrInvalidRequest), errors.Is(err, usage.ErrKey):
 		status, code, msg, retry = 400, "invalid_input", "输入不完整、不符合限制或身份凭据不可用", false
-	case errors.Is(err, usage.ErrSecretDisplayed):
-		status, code, msg, retry = 409, "secret_already_displayed", "此 Key 操作已完成；完整密钥只显示一次，请从列表重置以获得新密钥", false
 	case errors.Is(err, modelpricing.ErrVersion), errors.Is(err, cooperation.ErrConflict), errors.Is(err, organization.ErrConflict), errors.Is(err, remediation.ErrConflict), errors.Is(err, ledger.ErrConflict), errors.Is(err, catalog.ErrCatalogVersion), errors.Is(err, incentives.ErrConflict), errors.Is(err, payments.ErrConflict), errors.Is(err, operations.ErrConflict), errors.Is(err, commerce.ErrConflict), errors.Is(err, usage.ErrConflict), errors.Is(err, branding.ErrConflict):
 		status, code, msg, retry = 409, "version_conflict", "内容已变化或操作编号已被其它内容使用，请刷新后重新确认", false
 	case errors.Is(err, usage.ErrBudget):
@@ -324,7 +330,7 @@ func (a *Application) Router() *gin.Engine {
 	r.GET("/metrics", a.metricsAccess, a.Metrics.Handler())
 	r.GET("/healthz", func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) })
 	r.GET("/readyz", func(c *gin.Context) {
-		if err := db.Readiness(c.Request.Context(), a.DB, AllMigrations()); err != nil {
+		if err := a.schemaReadiness(c.Request.Context()); err != nil {
 			fail(c, 503, "schema_not_ready", "数据库版本未就绪，请执行显式迁移", true)
 			return
 		}
@@ -364,7 +370,7 @@ func (a *Application) Router() *gin.Engine {
 	v.POST("/auth/password-resets/complete", a.originGuard, a.passwordResetComplete)
 	v.POST("/auth/staff-password", a.loadIdentity(true), a.requireCSRF, a.changeStaffPassword)
 	v.POST("/auth/language", a.loadIdentity(true), a.requireCSRF, a.mailLanguage)
-	v.POST("/auth/logout", a.loadIdentity(true), a.requireCSRF, a.logout)
+	v.POST("/auth/logout", a.loadIdentity(false), a.logout)
 	me := v.Group("/me", a.loadIdentity(true), a.requireCustomer, a.requireCSRF, a.monetaryTransactionGuard)
 	a.customerRoutes(me)
 	staff := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.operatorTransitionGuard, a.monetaryTransactionGuard)
@@ -410,6 +416,10 @@ func (a *Application) resolveBrand(c *gin.Context) {
 	} else {
 		b, err = a.Branding.ResolveHost(c.Request.Context(), nil, host)
 	}
+	if err != nil && !errors.Is(err, branding.ErrNotFound) && !errors.Is(err, branding.ErrInvalidInput) && !errors.Is(err, organization.ErrNotFound) {
+		handleError(c, err)
+		return
+	}
 	if err != nil || b.Status != "active" {
 		fail(c, 404, "unknown_brand", "当前域名没有已验证并启用的品牌", false)
 		return
@@ -438,23 +448,22 @@ func (a *Application) csrf(token, brandID string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 func (a *Application) requireCSRF(c *gin.Context) {
-	if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
+	if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead || a.authorizeBrowserCommand(c) {
 		c.Next()
-		return
 	}
+}
+func (a *Application) authorizeBrowserCommand(c *gin.Context) bool {
 	a.originGuard(c)
 	if c.IsAborted() {
-		return
+		return false
 	}
 	id := subject(c)
 	if id == nil || subtle.ConstantTimeCompare([]byte(c.GetHeader("X-CSRF-Token")), []byte(a.csrf(id.Token, id.Session.BrandID))) != 1 {
 		fail(c, 403, "csrf_required", "会话校验失败，请刷新后重试", false)
-		return
+		return false
 	}
-	if _, ok := key(c); !ok {
-		return
-	}
-	c.Next()
+	_, ok := key(c)
+	return ok
 }
 func (a *Application) loadIdentity(required bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -468,7 +477,9 @@ func (a *Application) loadIdentity(required bool) gin.HandlerFunc {
 		var session browserSession
 		e = a.DB.WithContext(c.Request.Context()).First(&session, "token_hash=? AND brand_id=? AND expires_at>?", pc.HashToken(token), brand(c).ID, time.Now()).Error
 		if e != nil {
-			if required {
+			if !errors.Is(e, gorm.ErrRecordNotFound) {
+				handleError(c, e)
+			} else if required {
 				fail(c, 401, "session_expired", "会话已失效，请重新登录", false)
 			}
 			return
@@ -480,7 +491,11 @@ func (a *Application) loadIdentity(required bool) gin.HandlerFunc {
 			e = a.DB.WithContext(c.Request.Context()).First(&id.Staff, "id=? AND status='active' AND version=?", session.SubjectID, session.CredentialVersion).Error
 		}
 		if e != nil {
-			if required {
+			if !errors.Is(e, gorm.ErrRecordNotFound) && !errors.Is(e, organization.ErrNotFound) &&
+				!errors.Is(e, organization.ErrInvalidCredentials) && !errors.Is(e, organization.ErrFrozen) &&
+				!errors.Is(e, organization.ErrBusinessClosed) && !errors.Is(e, organization.ErrForbidden) {
+				handleError(c, e)
+			} else if required {
 				fail(c, 401, "session_expired", "会话已失效，请重新登录", false)
 			}
 			return

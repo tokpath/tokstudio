@@ -396,6 +396,12 @@ func (a *Application) staffScope(c *gin.Context, resource string) (organization.
 
 	}
 	e = a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, permission)
+	if errors.Is(e, organization.ErrForbidden) && resource == "overview" && c.Request.Method == "GET" {
+		e = a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, "reports.summary")
+		if e == nil {
+			c.Set("overview_summary_only", true)
+		}
+	}
 	if resource == "notifications" && (c.Request.Method == "GET" || c.Request.Method == "POST" && c.Param("action") == "read") {
 		_, e = a.Operations.UnreadNotificationCount(c.Request.Context(), actor, op.ID)
 	}
@@ -579,7 +585,7 @@ func (a *Application) operatorResource(c *gin.Context) {
 		return
 	case "payments":
 		if c.Query("view") == "kvoucher-review" {
-			a.kvoucherReviewResource(c, op.ID, p)
+			a.kvoucherReviewResource(c, op.ID, actor, base, p)
 			return
 		}
 		p["search_supported"], p["status_supported"] = true, true

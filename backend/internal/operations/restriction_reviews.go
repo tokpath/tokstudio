@@ -17,9 +17,46 @@ const restrictionReviewEscalation = 24 * time.Hour
 const restrictionReviewKey = "restriction-review:"
 
 type RestrictionReviewDirectory interface {
-	ScopeFreezeReviewCandidates(context.Context, *gorm.DB, string) *gorm.DB
+	DueScopeFreezeReviewOwners(context.Context, *gorm.DB) *gorm.DB
 	ScopeFreezesDueForReview(context.Context, *gorm.DB, string, time.Time) ([]organization.ScopeFreeze, error)
 	ScopeFreezeReviewStaff(context.Context, *gorm.DB, string, string, bool) ([]string, error)
+}
+
+type DueOperatorReview struct {
+	OperatorID           string
+	Restriction, Invoice bool
+}
+
+// DueOperatorReviewsPage finds due work before choosing the owning workspace.
+// Each scheduled worker still rechecks the current restriction or invoice.
+func (s *Service) DueOperatorReviewsPage(ctx context.Context, cursor string, limit int) ([]DueOperatorReview, error) {
+	if s.Restrictions == nil {
+		return nil, ErrNotReady
+	}
+	if limit < 1 || limit > 200 || cursor != "" && !validID(cursor) {
+		return nil, ErrInvalid
+	}
+	db := s.DB.WithContext(ctx)
+	restrictions := db.Table("(?) f", s.Restrictions.DueScopeFreezeReviewOwners(ctx, db)).Select("f.operator_id").
+		Where(`f.operator_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM operations_restriction_reviews r
+	 WHERE r.operator_id=f.operator_id AND r.scope_kind=f.scope_kind AND r.scope_id=f.scope_id AND r.action=f.action AND r.freeze_version=f.version
+	 AND r.last_notified_at>statement_timestamp()-make_interval(secs=>?)
+	 AND r.status=CASE WHEN f.review_due_at<=statement_timestamp()-make_interval(secs=>?) THEN 'critical' ELSE 'warning' END)`,
+			restrictionReviewReminder.Seconds(), restrictionReviewEscalation.Seconds())
+	invoices := invoicesDueForReview(db).Select("operator_id")
+	if cursor != "" {
+		restrictions = restrictions.Where("f.operator_id>?", cursor)
+		invoices = invoices.Where("operator_id>?", cursor)
+	}
+	restrictions = restrictions.Group("f.operator_id")
+	invoices = invoices.Group("operator_id")
+	var rows []DueOperatorReview
+	err := db.Raw(`SELECT operator_id, bool_or(restriction) AS restriction, bool_or(NOT restriction) AS invoice FROM (
+	 SELECT operator_id, true AS restriction FROM (?) due_restrictions
+	 UNION ALL
+	 SELECT operator_id, false AS restriction FROM (?) due_invoices
+	 ) due_work GROUP BY operator_id ORDER BY operator_id LIMIT ?`, restrictions, invoices, limit).Scan(&rows).Error
+	return rows, err
 }
 
 type RestrictionReview struct {
@@ -34,22 +71,6 @@ type RestrictionReview struct {
 }
 
 func (RestrictionReview) TableName() string { return "operations_restriction_reviews" }
-
-func (s *Service) HasDueRestrictionReviews(ctx context.Context, operator string) (bool, error) {
-	if s.Restrictions == nil {
-		return false, ErrNotReady
-	}
-	db := s.DB.WithContext(ctx)
-	candidates := s.Restrictions.ScopeFreezeReviewCandidates(ctx, db, operator).Select("1").Where(`f.review_due_at<=statement_timestamp()
- AND NOT EXISTS (SELECT 1 FROM operations_restriction_reviews r
- WHERE r.operator_id=? AND r.scope_kind=f.scope_kind AND r.scope_id=f.scope_id AND r.action=f.action AND r.freeze_version=f.version
- AND r.last_notified_at>statement_timestamp()-make_interval(secs=>?)
- AND r.status=CASE WHEN f.review_due_at<=statement_timestamp()-make_interval(secs=>?) THEN 'critical' ELSE 'warning' END)`,
-		operator, restrictionReviewReminder.Seconds(), restrictionReviewEscalation.Seconds())
-	var due bool
-	err := db.Raw("SELECT EXISTS (?)", candidates).Scan(&due).Error
-	return due, err
-}
 
 // RunRestrictionReviews records reminders and escalation independently of
 // numeric risk rules. The exact decision version and reminder sequence provide

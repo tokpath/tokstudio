@@ -69,6 +69,24 @@ func TestPostgresCustomerKeyConfigurationReplaysOriginalResponse(t *testing.T) {
 	}
 }
 
+func TestPostgresCustomerKeyReplayLocatesCompletedKey(t *testing.T) {
+	f, _ := customerKeyFixture(t)
+	key := uuid.NewString()
+	input := map[string]any{"name": "Recovered application", "budget": map[string]any{"period": "lifetime", "timezone": "UTC"}}
+	status, created, _ := f.call(t, "POST", "/v1/me/keys", input, key)
+	mustOK(t, status, created)
+	id := created["key"].(map[string]any)["id"].(string)
+	status, replay, _ := f.call(t, "POST", "/v1/me/keys", input, key)
+	if status != http.StatusConflict || replay["error"].(map[string]any)["key_id"] != id || replay["secret"] != nil {
+		t.Fatal("replay did not identify the completed Key without a secret", status, replay)
+	}
+	status, copied, _ := f.call(t, "GET", "/v1/me/keys/"+id+"/secret", nil, "")
+	mustOK(t, status, copied)
+	if copied["secret"] != created["secret"] {
+		t.Fatal("recovering a completed creation rotated its Key")
+	}
+}
+
 func TestPostgresCustomerKeyStateReplaysWithoutUndoingLaterActions(t *testing.T) {
 	f, created := customerKeyFixture(t)
 	id := created["id"].(string)

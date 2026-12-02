@@ -24,6 +24,7 @@ import { FieldHelp } from "./field-help";
 import { fundingPreview, fundingSuggestion, isPurchasablePlan, planPeriods, totalCredits } from "./customer-finance";
 import { GkashPay, useGkashLaunch, type GkashLaunchState } from "./gkash-pay";
 import { CustomerOrderRefunds } from "./customer-refunds";
+import { publicPlanList } from "./resource-page-query";
 import { closePaymentWindow, customerGkashOpenPath, paymentWindowState, reservePaymentWindow, shouldRefreshPayment, watchPaymentWindow } from "@/lib/payment-window";
 
 export function CustomerPlans({ initialPlan }: { initialPlan?: string }) {
@@ -133,7 +134,7 @@ export function Checkout({ quote, supportsRenewal, changeOffers, lock }: { quote
 function Renewal({ item }: { item: z.infer<typeof SubscriptionSchema> }) {
   const { t } = useI18n();
   const monetary = useMonetary();
-  const plans = useQuery({ queryKey: ["renewal-plans"], queryFn: () => request("/api/v1/public/plans", collection(PlanSchema)), enabled: !!item.requires_current_plan });
+  const plans = useQuery({ ...publicPlanList(), enabled: !!item.requires_current_plan });
   const [planID, setPlanID] = useState(""), [enabled, setEnabled] = useState(item.auto_renew), [commission, setCommission] = useState(item.allow_commission), [confirm, setConfirm] = useState(false);
   const command = useCommand(`/api/v1/me/plans/${item.id}/renewal`, CommandResultSchema, "PATCH");
   const blockedNavigation = useCustomerPendingGuard(command.busy || command.unresolved);

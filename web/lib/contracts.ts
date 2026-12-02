@@ -42,7 +42,7 @@ export const SessionSchema = z.discriminatedUnion("kind", [
 ]);
 export const LoginResultSchema = z.union([SessionSchema, z.object({kind:z.literal("workspace_choice"),choices:z.array(z.enum(["customer","staff"]))})]);
 export type Session = z.infer<typeof SessionSchema>;
-export const APIErrorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), request_id: z.string(), retryable: z.boolean(), next_action: z.string().optional() }) });
+export const APIErrorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), request_id: z.string(), retryable: z.boolean(), next_action: z.string().optional(), key_id: z.string().optional() }) });
 export type APIErrorBody = z.infer<typeof APIErrorSchema>;
 export const CommandResultSchema = z.object({ id: ID, status: z.string(), version: z.number().int().optional(), message: z.string().optional(),access_url:z.string().optional(),email:z.string().optional(),requires_password_change:z.boolean().optional(),order:z.lazy(()=>OrderSchema).optional() });
 export type CommandResult = z.infer<typeof CommandResultSchema>;

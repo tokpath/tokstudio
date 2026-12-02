@@ -49,6 +49,13 @@ type KeySecret struct {
 	Key    Key    `json:"key"`
 	Secret string `json:"secret"`
 }
+
+// KeyCommandReplay identifies a completed command without replaying its secret.
+type KeyCommandReplay struct{ KeyID string }
+
+func (*KeyCommandReplay) Error() string { return ErrSecretDisplayed.Error() }
+func (*KeyCommandReplay) Unwrap() error { return ErrSecretDisplayed }
+
 type keyCommand struct {
 	CustomerID, BusinessKey, KeyID, Action, Fingerprint string
 	CreatedAt                                           time.Time
@@ -89,7 +96,7 @@ func (s *Service) CreateKey(ctx context.Context, customer, businessKey string, i
 			if command.Fingerprint != s.fingerprint(in) || command.Action != "create" {
 				return ErrConflict
 			}
-			return ErrSecretDisplayed
+			return &KeyCommandReplay{KeyID: command.KeyID}
 		}
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e
@@ -194,7 +201,7 @@ func (s *Service) ResetKey(ctx context.Context, customer, id, businessKey string
 			if old.KeyID != id || old.Action != "reset" {
 				return ErrConflict
 			}
-			return ErrSecretDisplayed
+			return &KeyCommandReplay{KeyID: old.KeyID}
 		}
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e

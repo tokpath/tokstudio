@@ -158,9 +158,13 @@ type IntentView struct {
 	Checkout               *Checkout             `json:"checkout,omitempty"`
 	KVoucherFormState      string                `json:"-"`
 	KVoucherFormGeneration int64                 `json:"-"`
+	KVoucherTerminalStatus string                `json:"-"`
 }
 
 func (i IntentView) AllowsMethodChange() bool {
+	if i.KVoucherTerminalStatus != "" && i.State != "closed" {
+		return false
+	}
 	return i.State == "created" || i.State == "failed" || i.State == "closed"
 }
 
@@ -191,6 +195,7 @@ func (s *Service) PaymentIntent(ctx context.Context, operator, merchant, order s
 	view.Driver = snapshot.PaymentDriver
 	view.FeeQuote = snapshot.FeeQuote
 	view.KVoucherFormGeneration = row.CheckoutGeneration
+	view.KVoucherTerminalStatus = row.KVoucherTerminalStatus
 	_, supportedCurrency := fiatMinorDigits(snapshot.Money.Currency)
 	if s.Drivers[view.Driver] == nil || !supportedCurrency {
 		return view, nil
@@ -204,7 +209,7 @@ func (s *Service) PaymentIntent(ctx context.Context, operator, merchant, order s
 		if checkout.Problem == CheckoutAmountMismatch {
 			view.Problem = checkout.Problem
 		}
-		if row.State == "created" {
+		if row.State == "created" && row.KVoucherTerminalStatus == "" {
 			if view.Driver == "kvoucher" {
 				view.KVoucherFormState = saved.kvoucherFormState(row.CheckoutClaimedAt)
 				if row.CheckoutIssueUntil != nil && time.Now().Before(*row.CheckoutIssueUntil) {

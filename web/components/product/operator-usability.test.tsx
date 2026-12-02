@@ -131,13 +131,16 @@ it("prioritizes finance work from authorized order and refund sources", async ()
   const calls: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input); calls.push(url);
-    return response(url.endsWith("/orders") ? page([{ id: "pending-order", status: "partial", values: {} }]) : url.endsWith("/refunds") ? page([{ id: "pending-case", status: "paying", values: { record_kind: "case" } }, { id: "refund-leg", status: "unknown", values: { record_kind: "leg", case_id: "pending-case" } }]) : page([]));
+    return response(url.endsWith("/overview") ? page([
+      { id: "pending_order_work", values: { metric: "pending_order_work", value: "1" } },
+      { id: "pending_refund_work", values: { metric: "pending_refund_work", value: "1" } },
+    ]) : page([]));
   }));
   show(<OperatorOverview operatorID="operator-one" />);
   await screen.findByRole("link", { name: /跟进订单收款与交付/ });
   expect(screen.getByRole("link", { name: /跟进未结退款事项/ }).getAttribute("href")).toBe("/manage/operator-one/refunds");
   expect(screen.getByRole("heading", { name: "今天需要核实的资金事项" })).toBeTruthy();
-  expect(calls.some(url => url.endsWith("/withdrawals") || url.endsWith("/requests"))).toBe(false);
+  expect(calls).toEqual(["/api/v1/operators/operator-one/overview"]);
 });
 
 it("keeps search authoritative across pages without saving filter presets", async () => {

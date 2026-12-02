@@ -31,7 +31,7 @@ func (s *Service) finishResponseTurn(ctx context.Context, request Request, resul
 	// timestamp for object storage, the fallback cache and the settled turn.
 	storeErr := s.storeResponseTurn(ctx, request, result, completedAt)
 	outcome := responseTurnOutcome{completedAt: completedAt, stored: storeErr == nil}
-	settled, err := s.settle(ctx, nil, request.ID, result.Usage, &outcome)
+	settled, err := s.settle(ctx, nil, request.ID, &result.Usage, &outcome)
 	if err != nil {
 		return settled, err
 	}

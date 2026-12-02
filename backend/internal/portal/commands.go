@@ -427,6 +427,10 @@ func (a *Application) operatorRowCommand(c *gin.Context) {
 		a.confirmReceiptValuation(c, op, actor)
 		return
 	}
+	if resource == "payments" && (action == "confirm_kvoucher_unpaid" || action == "confirm_kvoucher_refund") {
+		a.kvoucherReviewAction(c, op.ID, actor, action)
+		return
+	}
 	if resource == "catalog" && action == "availability" {
 		a.publicModelAvailability(c, op)
 		return
@@ -499,7 +503,7 @@ func (a *Application) operatorRowCommand(c *gin.Context) {
 			if err := tx.Where("id=? AND supplier_id=?", c.Param("id"), op.ID).Take(&supply).Error; err != nil {
 				return nil, err
 			}
-			_, err := a.Cooperation.FulfillPurchase(ctx, tx, supply.ID, actor)
+			err := a.fulfillProcurementOrder(ctx, tx, supply, actor)
 			return commandResult(supply.ID, "completed"), err
 		})
 		jsonResponse(c, raw, e)

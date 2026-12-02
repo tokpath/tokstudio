@@ -3,6 +3,7 @@ package portal
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -63,7 +64,14 @@ func TestPostgresBrandMailWorkspaceBoundariesAndReadiness(t *testing.T) {
 		t.Fatal("custom form inherited platform identity", fields)
 	}
 	post(oem.ID, map[string]any{"mode": "custom", "enabled": true, "host": "smtp.oem.example", "port": 465, "username": "oem-account", "password": "oem-secret", "from": "oem@example.test", "security": "tls"})
-	status, result, _ := f.call(t, "GET", "/v1/operators/"+channel.ID+"/mail", nil, "")
+	move := map[string]any{"mode": "custom", "enabled": true, "host": "smtp.next.example", "port": 465, "username": "oem-account", "from": "oem@example.test", "security": "tls"}
+	status, result, _ := f.call(t, "POST", "/v1/operators/"+oem.ID+"/mail", move, "")
+	if status != http.StatusBadRequest || result["error"].(map[string]any)["code"] != "mail_credentials_required" || first(get(oem.ID, "mail"))["host"] != "smtp.oem.example" {
+		t.Fatal("SMTP endpoint changed without replacing its saved credential", status, result)
+	}
+	move["password"] = "replacement-secret"
+	post(oem.ID, move)
+	status, result, _ = f.call(t, "GET", "/v1/operators/"+channel.ID+"/mail", nil, "")
 	if status != 403 {
 		t.Fatal("channel mail workspace still exposed", status, result)
 	}

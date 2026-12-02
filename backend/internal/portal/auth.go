@@ -103,7 +103,7 @@ func navigationPermissions(domain []string, kind organization.OperatorKind) []st
 			continue
 		}
 
-		if allowed[permissionFor(resource)] || resource == "orders" && allowed["payments.manage"] || resource == "refunds" && allowed["payments.manage"] || resource == "takeovers" && allowed["ledger.read"] {
+		if allowed[permissionFor(resource)] || resource == "overview" && allowed["reports.summary"] || resource == "orders" && allowed["payments.manage"] || resource == "refunds" && allowed["payments.manage"] || resource == "takeovers" && allowed["ledger.read"] {
 			out = append(out, resource+".read")
 		}
 	}
@@ -187,6 +187,21 @@ func (a *Application) login(c *gin.Context) {
 }
 func (a *Application) logout(c *gin.Context) {
 	id := subject(c)
+	if id == nil {
+		a.originGuard(c)
+		if c.IsAborted() {
+			return
+		}
+		if _, ok := key(c); !ok {
+			return
+		}
+		a.setCookie(c, "", time.Now().Add(-time.Hour))
+		c.JSON(200, commandResult("session", "logged_out"))
+		return
+	}
+	if !a.authorizeBrowserCommand(c) {
+		return
+	}
 	e := a.DB.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
 		if id.Session.Kind == "customer" {
 			if err := a.Organization.Logout(c.Request.Context(), tx, id.Token); err != nil {

@@ -164,15 +164,38 @@ func completeRefundProof(p *ExecutionProof, due ledger.Decimal, currency string)
 // RecordManualRefund records a transfer which finance has actually verified.
 // An application or an intention to transfer is never settlement evidence.
 func (s *Service) RecordManualRefund(ctx context.Context, actor, op, legID string, proof ExecutionProof) (RefundLeg, error) {
+	return s.recordManualRefund(ctx, nil, actor, op, legID, proof, false)
+}
+
+// RecordKVoucherRefund settles a refund already completed by the original
+// channel. The review and receipt capacity apply to the same transaction.
+func (s *Service) RecordKVoucherRefund(ctx context.Context, tx *gorm.DB, actor, op, legID string, proof ExecutionProof) (RefundLeg, error) {
+	if tx == nil {
+		return RefundLeg{}, ErrInvalid
+	}
+	return s.recordManualRefund(ctx, tx, actor, op, legID, proof, true)
+}
+
+func (s *Service) recordManualRefund(ctx context.Context, tx *gorm.DB, actor, op, legID string, proof ExecutionProof, kvoucher bool) (RefundLeg, error) {
 	var out RefundLeg
 	var mismatch bool
-	e := s.within(ctx, nil, func(t *gorm.DB) error {
+	e := s.within(ctx, tx, func(t *gorm.DB) error {
 		if e := s.Organization.RequirePermission(ctx, t, actor, op, "refunds.manage"); e != nil {
 			return e
 		}
 		c, l, e := s.lockLeg(ctx, t, op, legID)
 		if e != nil {
 			return e
+		}
+		if kvoucher {
+			var verified bool
+			if e = t.Raw(`SELECT EXISTS(SELECT 1 FROM payments_kvoucher_review_resolutions
+ WHERE operator_id=? AND receipt_id=? AND outcome='refunded' AND reference=?)`, op, l.ReceiptID, proof.Reference).Scan(&verified).Error; e != nil {
+				return e
+			}
+			if !verified || l.SourceOperatorID != op {
+				return ErrReview
+			}
 		}
 		monetary, err := ledger.GetMonetary(ctx, t)
 		if err != nil {
@@ -184,17 +207,19 @@ func (s *Service) RecordManualRefund(ctx context.Context, actor, op, legID strin
 		// One payment records the transfer and finishes the application.
 		// Approval does not require a separate execution-intent step.
 		if l.State == "approved" && (c.State == "approved" || c.State == "paying") {
-			if required, e := s.externalDestinationRequired(ctx, t, l); e != nil {
-				return e
-			} else if required {
-				if _, e = s.requireAuthorizedDestination(ctx, t, l); e != nil {
+			if !kvoucher {
+				if required, e := s.externalDestinationRequired(ctx, t, l); e != nil {
+					return e
+				} else if required {
+					if _, e = s.requireAuthorizedDestination(ctx, t, l); e != nil {
+						return e
+					}
+				} else if e = s.requireOfflineRefund(ctx, t, l); e != nil {
 					return e
 				}
-			} else if e = s.requireOfflineRefund(ctx, t, l); e != nil {
-				return e
-			}
-			if e = s.RequireReceiptRefundExecution(ctx, t, l.SourceOperatorID, l.ReceiptID, l.ID); e != nil {
-				return e
+				if e = s.RequireReceiptRefundExecution(ctx, t, l.SourceOperatorID, l.ReceiptID, l.ID); e != nil {
+					return e
+				}
 			}
 			if l.ExecutionKey == "" {
 				l.ExecutionKey = proof.BusinessKey
@@ -226,13 +251,13 @@ func (s *Service) RecordManualRefund(ctx context.Context, actor, op, legID strin
 			}
 			verifiedClosed = true
 		}
-		if l.ExecutionMode != "manual" && !verifiedClosed {
+		if l.ExecutionMode != "manual" && !verifiedClosed && !kvoucher {
 			return ErrState
 		}
 		// Assumed obligations use the authorized responsible-payer verification path.
 		if required, e := s.externalDestinationRequired(ctx, t, l); e != nil {
 			return e
-		} else if required && !verifiedClosed {
+		} else if required && !verifiedClosed && !kvoucher {
 			return ErrReview
 		}
 		if proof.ExternalRefund != nil {
@@ -245,7 +270,7 @@ func (s *Service) RecordManualRefund(ctx context.Context, actor, op, legID strin
 			}
 			proof.Reference = payments.ManualReference("refund", l.ID, execution)
 		}
-		mismatch, e = s.recordPayment(ctx, t, &c, &l, actor, proof, verifiedClosed)
+		mismatch, e = s.recordPayment(ctx, t, &c, &l, actor, proof, verifiedClosed || kvoucher)
 		out = l
 		return e
 	})

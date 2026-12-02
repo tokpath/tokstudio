@@ -45,11 +45,24 @@ func campaignFulfillmentConflictRecorded(tx *gorm.DB, orderID string) (bool, err
 // granted. The original payment stays held until the refund is approved or the
 // request is cancelled.
 func (s *Service) MarkUndeliveredRefund(ctx context.Context, tx *gorm.DB, customerID, orderID string) (Order, error) {
+	return s.markUndeliveredRefund(ctx, tx, customerID, orderID, false)
+}
+
+// MarkUndeliveredChannelRefund also closes a verified return of a top-up whose
+// balance was never credited. Ordinary refund requests still exclude top-ups.
+func (s *Service) MarkUndeliveredChannelRefund(ctx context.Context, tx *gorm.DB, customerID, orderID string) (Order, error) {
+	return s.markUndeliveredRefund(ctx, tx, customerID, orderID, true)
+}
+
+func (s *Service) markUndeliveredRefund(ctx context.Context, tx *gorm.DB, customerID, orderID string, channelReturn bool) (Order, error) {
 	var out Order
 	err := s.within(ctx, tx, func(tx *gorm.DB) error {
 		o, err := s.lockUndeliveredPackage(ctx, tx, customerID, orderID)
 		if err != nil {
 			return err
+		}
+		if o.Kind == "topup" && !channelReturn {
+			return ErrOrderState
 		}
 		if o.ExceptionReason == deliveryRefundRequestedReason {
 			out = o
@@ -163,7 +176,7 @@ func (s *Service) lockUndeliveredPackage(ctx context.Context, tx *gorm.DB, custo
 		return Order{}, err
 	}
 	o := Order(row)
-	if o.Kind != "package" && o.Kind != "renewal" {
+	if o.Kind != "package" && o.Kind != "renewal" && o.Kind != "topup" {
 		return Order{}, ErrOrderState
 	}
 	var deliveries int64

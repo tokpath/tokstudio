@@ -17,9 +17,9 @@ import { FieldHelp } from "./field-help";
 import { publicModelList } from "./resource-page-query";
 import { KeyEditor } from "./customer-keys";
 
-export function usePublicModels() {
+export function usePublicModels(featured = false) {
   return useQuery({
-    ...publicModelList(),
+    ...publicModelList(featured),
     refetchOnWindowFocus: "always",
     refetchInterval: query => {
       const now = Date.now();

@@ -21,6 +21,36 @@ func (s imageTestStore) Put(_ context.Context, key string, data []byte, _ string
 	return nil
 }
 
+type retryImageStore struct {
+	imageTestStore
+	failures int
+	writes   int
+}
+
+func (s *retryImageStore) Put(ctx context.Context, key string, data []byte, contentType string, expiresAt time.Time) error {
+	s.writes++
+	if s.writes <= s.failures {
+		return objectstore.ErrUnavailable
+	}
+	return s.imageTestStore.Put(ctx, key, data, contentType, expiresAt)
+}
+
+type pausedImageStore struct {
+	imageTestStore
+	started chan struct{}
+	proceed chan struct{}
+}
+
+func (s *pausedImageStore) Put(ctx context.Context, key string, data []byte, contentType string, expiresAt time.Time) error {
+	close(s.started)
+	select {
+	case <-s.proceed:
+		return s.imageTestStore.Put(ctx, key, data, contentType, expiresAt)
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func (s imageTestStore) Get(_ context.Context, key string) ([]byte, error) {
 	if body, ok := s[key]; ok {
 		return append([]byte(nil), body...), nil
@@ -120,6 +150,147 @@ func TestAsyncImageWorkerSettlesWithoutCustomerPolling(t *testing.T) {
 	f.s.now = func() time.Time { return time.Now().Add(f.s.ResultRetention + time.Hour) }
 	if _, err = f.s.ReadResult(f.ctx, f.customer, accepted.ID); !errors.Is(err, ErrResultUnavailable) {
 		t.Fatal("expired image was still retrievable", err)
+	}
+}
+
+func TestPostgresAsyncImageChargesOnlyRecoverableOriginalResult(t *testing.T) {
+	for _, sample := range []struct {
+		name           string
+		invalidResult  bool
+		storageFailure int
+		wantStatus     string
+		wantCharge     string
+	}{
+		{"temporary storage failure", false, 1, "completed", "0.5"},
+		{"unusable upstream result", true, 0, "free", "0"},
+		{"storage down through deadline", false, 100, "free", "0"},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			f := setup(t, "10", nil, modelruntime.DefaultBilling(modelruntime.Image).Capability(modelruntime.Image, false))
+			store := &retryImageStore{imageTestStore: imageTestStore{}, failures: sample.storageFailure}
+			f.s.ResultStore = store
+			if sample.storageFailure > 1 {
+				f.s.UsageTimeout = time.Second
+			}
+			calls := 0
+			f.s.Runtime = subscriptionTestRuntime(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+				calls++
+				result := imageResultForTest()
+				result.Cost = &modelruntime.CostObservation{ReportedCost: &modelruntime.Money{Currency: "USD", Amount: "0.15"}}
+				if sample.invalidResult {
+					result.Output = nil
+					return result, modelruntime.ErrUsageUnknown
+				}
+				return result, nil
+			})
+			r, err := f.s.SubmitImage(f.ctx, f.key.Key, "verify-deliverable", imageForTest(t, false))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = f.s.RunImageTask(f.ctx, r); err != nil {
+				t.Fatal(err)
+			}
+			done, err := f.s.GetRequest(f.ctx, f.customer, r.ID)
+			if err != nil || calls != 1 || done.Status != sample.wantStatus || done.ChargedATG.String() != sample.wantCharge {
+				t.Fatalf("unexpected terminal image request: calls=%d status=%s charge=%s err=%v", calls, done.Status, done.ChargedATG, err)
+			}
+			result, readErr := f.s.ReadResult(f.ctx, f.customer, r.ID)
+			if sample.wantStatus == "completed" {
+				if readErr != nil || len(result.Output) == 0 || store.writes != 2 {
+					t.Fatalf("original image did not recover after storage retry: writes=%d err=%v", store.writes, readErr)
+				}
+			} else if !errors.Is(readErr, ErrResultUnavailable) || done.Reason != resultUnavailableReason {
+				t.Fatalf("missing image was not closed as unavailable: %s %v", done.Reason, readErr)
+			}
+			var attempt AttemptRecord
+			if err = f.db.Take(&attempt, "request_id=? AND request_accepted_at=?", r.ID, r.AcceptedAt).Error; err != nil || attempt.ReportedCostAmount == nil || *attempt.ReportedCostAmount != "0.15" {
+				t.Fatalf("supplier cost was not retained: %+v %v", attempt.ReportedCostAmount, err)
+			}
+			if err = f.s.RunImageTask(f.ctx, r); err != nil || calls != 1 {
+				t.Fatalf("original image was generated again: %d %v", calls, err)
+			}
+		})
+	}
+}
+
+func TestPostgresAsyncImageRecoveryDoesNotReleaseActiveStorage(t *testing.T) {
+	f := setup(t, "10", nil, modelruntime.DefaultBilling(modelruntime.Image).Capability(modelruntime.Image, false))
+	store := &pausedImageStore{imageTestStore: imageTestStore{}, started: make(chan struct{}), proceed: make(chan struct{})}
+	f.s.ResultStore = store
+	f.s.Runtime = subscriptionTestRuntime(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+		return imageResultForTest(), nil
+	})
+	r, err := f.s.SubmitImage(f.ctx, f.key.Key, "store-in-flight", imageForTest(t, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := make(chan error, 1)
+	go func() { worker <- f.s.RunImageTask(f.ctx, r) }()
+	defer func() {
+		if store.proceed != nil {
+			close(store.proceed)
+			<-worker
+		}
+	}()
+	select {
+	case <-store.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("image storage did not start")
+	}
+	if _, err = f.s.ReconcileSettlement(f.ctx, r.ID); !errors.Is(err, ErrInProgress) {
+		t.Fatalf("competing recovery did not wait for the active original upload: %v", err)
+	}
+	fresh, err := f.s.GetRequest(f.ctx, f.customer, r.ID)
+	if err != nil || fresh.Status != "executing" || fresh.SettlementAttemptID == nil {
+		t.Fatalf("active recovery changed the pending request: %+v %v", fresh, err)
+	}
+	close(store.proceed)
+	if err = <-worker; err != nil {
+		store.proceed = nil
+		t.Fatal(err)
+	}
+	store.proceed = nil
+	fresh, err = f.s.GetRequest(f.ctx, f.customer, r.ID)
+	if err != nil || fresh.Status != "completed" || fresh.ChargedATG.String() != "0.5" {
+		t.Fatalf("original request missed settlement after upload: %+v %v", fresh, err)
+	}
+}
+
+func TestPostgresAsyncImageRecoversOriginalObjectAfterMissingStorageAck(t *testing.T) {
+	f := setup(t, "10", nil, modelruntime.DefaultBilling(modelruntime.Image).Capability(modelruntime.Image, false))
+	f.s.ResultStore = imageTestStore{}
+	f.s.GrantObserver = &interruptedSettlementObserver{nextError: errInterruptedSettlement}
+	var generations int
+	f.s.Runtime = subscriptionTestRuntime(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+		generations++
+		return imageResultForTest(), nil
+	})
+	r, err := f.s.SubmitImage(f.ctx, f.key.Key, "original-object-recovery", imageForTest(t, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.s.RunImageTask(f.ctx, r); !errors.Is(err, errInterruptedSettlement) {
+		t.Fatalf("expected an interrupted settlement: %v", err)
+	}
+	// Leave the original encrypted bytes in the private store, as if its
+	// successful write never received a durable ready acknowledgement.
+	if err = f.db.Model(&resultRow{}).Where("request_id=?", r.ID).Update("state", "pending").Error; err != nil {
+		t.Fatal(err)
+	}
+	r, err = f.s.GetRequest(f.ctx, f.customer, r.ID)
+	if err != nil || r.Status != "executing" || r.SettlementAttemptID == nil {
+		t.Fatalf("lost verified evidence during interruption: %+v %v", r, err)
+	}
+	if err = f.s.RunImageTask(f.ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	r, err = f.s.GetRequest(f.ctx, f.customer, r.ID)
+	if err != nil || r.Status != "completed" || r.ChargedATG.String() != "0.5" || generations != 1 {
+		t.Fatalf("unexpected recovery: %s %s ATG, %d generations, error %v", r.Status, r.ChargedATG, generations, err)
+	}
+	read, err := f.s.ReadResult(f.ctx, f.customer, r.ID)
+	if err != nil || string(read.Output) != string(imageResultForTest().Output) {
+		t.Fatalf("could not retrieve the original image: %v", err)
 	}
 }
 

@@ -343,7 +343,29 @@ func (s *Service) FulfillPurchase(ctx context.Context, tx *gorm.DB, orderID, act
 	return lot, e
 }
 func (s *Service) ClosePurchase(ctx context.Context, tx *gorm.DB, actor, id string, proof commerce.PaymentClosureProof) error {
-	if !proof.VerifiedUnpaid || proof.EvidenceReference == "" {
+	return s.closePurchase(ctx, tx, id, proof, func(t *gorm.DB, order PurchaseOrder) error {
+		if e := s.Organization.RequirePermission(ctx, t, actor, order.BuyerID, "cooperation.manage"); e != nil {
+			if supplierErr := s.Organization.RequirePermission(ctx, t, actor, order.SupplierID, "cooperation.manage"); supplierErr != nil {
+				return e
+			}
+		}
+		return nil
+	})
+}
+
+// ClosePurchaseAfterPaymentReview lets the original collector act on verified
+// payment evidence without granting it general procurement authority.
+func (s *Service) ClosePurchaseAfterPaymentReview(ctx context.Context, tx *gorm.DB, actor, supplier, id string, proof commerce.PaymentClosureProof) error {
+	return s.closePurchase(ctx, tx, id, proof, func(t *gorm.DB, order PurchaseOrder) error {
+		if order.SupplierID != supplier {
+			return organization.ErrForbidden
+		}
+		return s.Organization.RequirePermission(ctx, t, actor, supplier, "payments.manage")
+	})
+}
+
+func (s *Service) closePurchase(ctx context.Context, tx *gorm.DB, id string, proof commerce.PaymentClosureProof, authorize func(*gorm.DB, PurchaseOrder) error) error {
+	if (!proof.VerifiedUnpaid && !proof.VerifiedFullyRefunded) || proof.EvidenceReference == "" {
 		return commerce.ErrPaymentUnknown
 	}
 	return s.within(ctx, tx, func(t *gorm.DB) error {
@@ -351,10 +373,8 @@ func (s *Service) ClosePurchase(ctx context.Context, tx *gorm.DB, actor, id stri
 		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&o, "id=?", id).Error; e != nil {
 			return e
 		}
-		if e := s.Organization.RequirePermission(ctx, t, actor, o.BuyerID, "cooperation.manage"); e != nil {
-			if supplierErr := s.Organization.RequirePermission(ctx, t, actor, o.SupplierID, "cooperation.manage"); supplierErr != nil {
-				return e
-			}
+		if e := authorize(t, o); e != nil {
+			return e
 		}
 		if o.Status == "closed" {
 			return nil

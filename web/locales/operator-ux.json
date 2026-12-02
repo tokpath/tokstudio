@@ -1,4 +1,28 @@
 {
+  "经营汇总": {
+    "en": "Business summary",
+    "ja": "事業サマリー",
+    "ru": "Сводка по работе",
+    "hi": "कारोबार का सारांश",
+    "ms": "Ringkasan perniagaan",
+    "th": "สรุปการดำเนินธุรกิจ"
+  },
+  "有效客户": {
+    "en": "Active customers",
+    "ja": "有効な顧客",
+    "ru": "Активные клиенты",
+    "hi": "सक्रिय ग्राहक",
+    "ms": "Pelanggan aktif",
+    "th": "ลูกค้าที่ใช้งานอยู่"
+  },
+  "允许新购的套餐": {
+    "en": "Plans open to new purchases",
+    "ja": "新規購入が可能なプラン",
+    "ru": "Тарифы, открытые для новых покупок",
+    "hi": "नई खरीद के लिए खुले प्लान",
+    "ms": "Pelan dibuka untuk pembelian baharu",
+    "th": "แพ็กเกจที่เปิดให้ซื้อใหม่"
+  },
   "图片编辑": {
     "en": "Image editing",
     "ja": "画像編集",

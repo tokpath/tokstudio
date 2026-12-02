@@ -20,10 +20,15 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-const shortResultRetention = 5 * time.Minute
+const (
+	shortResultRetention    = 5 * time.Minute
+	settlementRecoveryGrace = 10 * time.Second
+)
 
 // ErrClientDisconnected closes the result stream while the admitted request continues.
 var ErrClientDisconnected = errors.New("client disconnected")
+
+var errResultTooLarge = errors.New("temporary result exceeds storage limit")
 
 type AttemptRecord struct {
 	SupplierModelID                       string
@@ -51,6 +56,11 @@ func (AttemptRecord) TableName() string { return "usage_attempts" }
 
 func failureReason(result modelruntime.Result) string {
 	return modelruntime.SafeErrorCode(result.ErrorCode)
+}
+
+func definiteProviderRejection(result modelruntime.Result) bool {
+	return result.State == "failed" && !result.OutputDelivered && !result.Usage.Reliable && result.TaskID == "" &&
+		result.ProviderStatus >= 400 && result.ProviderStatus < 500 && result.ProviderStatus != 408
 }
 
 type resultRow struct {
@@ -140,6 +150,8 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 	if claim.RowsAffected == 0 {
 		return out, ErrInProgress
 	}
+	req.Status = "executing"
+	out.Request = req
 	input.ID = req.ID
 	var candidates []catalog.UpstreamModel
 	if e = json.Unmarshal(req.Candidates, &candidates); e != nil {
@@ -226,7 +238,7 @@ routes:
 				}
 				continue
 			}
-			if result.State == "not_dispatched" && !result.OutputDelivered && !result.Usage.Reliable {
+			if result.State == "not_dispatched" && !result.OutputDelivered && !result.Usage.Reliable || definiteProviderRejection(result) {
 				if !requiresSettlement {
 					last, lastErr = result, runtimeErr
 				}
@@ -288,7 +300,14 @@ routes:
 	}
 	out.Result = last
 	if e != nil {
+		out.Request = req
+		if fresh, readErr := s.GetRequest(finishCtx, req.CustomerID, req.ID); readErr == nil {
+			out.Request = fresh
+		}
 		return out, e
+	}
+	if req.AsyncImage && out.Request.Status == "free" && out.Request.Reason == resultUnavailableReason {
+		return out, nil
 	}
 	if out.Request.Status == "completed" && !retainsResponseTurn && !retainsImage(req) && (len(last.Output) > 0 || len(last.Binary) > 0) {
 		if e = s.StoreResult(finishCtx, out.Request, last); e != nil && req.Operation == modelruntime.Video {
@@ -305,7 +324,8 @@ func retainsImage(req Request) bool {
 }
 
 func (s *Service) executeAttempt(ctx context.Context, req Request, attempt modelruntime.Attempt, input modelruntime.Request, emit modelruntime.Emit, providerID string) (modelruntime.Result, error, error) {
-	observed, delivered, detached := false, false, false
+	observed, delivered, detached, streamedOutput := false, false, false, false
+	recoverStream := input.Stream && len(input.WebSocketInput) == 0
 	wrapped := func(c context.Context, event modelruntime.Event) error {
 		if emit == nil {
 			return modelruntime.ErrInvalidRequest
@@ -323,6 +343,9 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, attempt model
 			return nil
 		}
 		observed = true
+		if recoverStream && !detached && !streamedOutput {
+			streamedOutput = event.HasDeliverableOutput()
+		}
 		if !detached && !delivered {
 			delivered = true
 			if input.Operation.IsImage() {
@@ -348,28 +371,36 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, attempt model
 	// closes. Only data passed to the client records a streamed delivery time.
 	result.OutputDelivered = result.OutputDelivered || observed ||
 		err == nil && (result.State == "completed" || result.State == "submitted" && result.TaskID != "")
+	settlementEvidence := result.Usage.Reliable && (streamedOutput || req.AsyncImage && (result.State == "completed" || result.OutputDelivered))
+	if settlementEvidence {
+		_, quantityErr := quantities(result.Usage)
+		settlementEvidence = quantityErr == nil
+	}
+	// Preserve the provider's cost and trustworthy usage before trying the
+	// private result store. An image can only be charged once it is available.
+	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	recordErr := s.recordAttempt(recordCtx, attempt.RequestID, attempt.ID, result, delivered || !input.Stream && result.OutputDelivered, settlementEvidence)
+	cancel()
+	if recordErr != nil {
+		return result, err, recordErr
+	}
 	if retainsImage(req) && result.Usage.Reliable && (result.State == "completed" || result.OutputDelivered) && len(result.Output) > 0 {
-		storeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		ready := s.wallNow()
 		req.Status, req.CompletedAt = "completed", &ready
-		if storeErr := s.StoreResult(storeCtx, req, result); storeErr != nil && err == nil {
+		if storeErr := s.storeImageResult(ctx, req, result); storeErr != nil && err == nil {
 			err = storeErr
 		}
-		cancel()
 	}
-	// Keep attempt recording independent of caller cancellation.
-	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-	defer cancel()
-	return result, err, s.recordAttempt(recordCtx, attempt.RequestID, attempt.ID, result, delivered || !input.Stream && result.OutputDelivered)
+	return result, err, nil
 }
 
 // RecordAttempt books every reliably observed vendor cost independently of
 // customer success. Unknown costs remain pending instead of appearing as zero.
 func (s *Service) RecordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result) error {
-	return s.recordAttempt(ctx, requestID, attemptID, result, result.OutputDelivered)
+	return s.recordAttempt(ctx, requestID, attemptID, result, result.OutputDelivered, false)
 }
 
-func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result, delivered bool) error {
+func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result, delivered, settlementEvidence bool) error {
 	return s.within(ctx, nil, func(t *gorm.DB) error {
 		var request Request
 		if e := t.First(&request, requestByID, requestID).Error; e != nil {
@@ -401,6 +432,12 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 			result.ProviderRequestID = row.ProviderRequestID
 		}
 		now := s.wallNow()
+		if settlementEvidence {
+			now, err = s.businessTime(t)
+			if err != nil {
+				return err
+			}
+		}
 		updates := map[string]any{"state": result.State, "provider_request_id": result.ProviderRequestID, "task_id": result.TaskID, "error_code": modelruntime.SafeErrorCode(result.ErrorCode), "provider_status": modelruntime.SafeProviderStatus(result.ProviderStatus), "output_delivered": row.OutputDelivered || result.OutputDelivered, "completed_at": now}
 		if result.InputFacts != nil {
 			var definition modelruntime.Attempt
@@ -420,6 +457,14 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 		}
 		if e := t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Updates(updates).Error; e != nil {
 			return e
+		}
+		if settlementEvidence && now.Before(request.UsageDeadline) {
+			// The same row lock fences timeout release. A terminal request never
+			// gains a new settlement attempt, even when usage arrives later.
+			if e := t.Model(&Request{}).Where("id=? AND accepted_at=? AND status='executing' AND settlement_attempt_id IS NULL", requestID, request.AcceptedAt).
+				Updates(map[string]any{"settlement_attempt_id": attemptID, "settlement_recover_at": now.Add(settlementRecoveryGrace)}).Error; e != nil {
+				return e
+			}
 		}
 		if delivered && request.DeliveredAt == nil {
 			if e := t.Model(&Request{}).Where("id=? AND accepted_at=? AND delivered_at IS NULL", requestID, request.AcceptedAt).Update("delivered_at", now).Error; e != nil {
@@ -513,7 +558,7 @@ func (s *Service) storeTemporaryResult(ctx context.Context, r Request, result mo
 		return ErrNotReady
 	}
 	if len(result.Output)+len(result.Binary) > 32<<20 {
-		return errors.New("temporary result exceeds storage limit")
+		return errResultTooLarge
 	}
 	data := struct {
 		Output      json.RawMessage `json:"output,omitempty"`

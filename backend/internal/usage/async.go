@@ -111,13 +111,31 @@ func (s *Service) DownloadAsync(ctx context.Context, customer, id string) (model
 	if e != nil {
 		return modelruntime.Result{}, e
 	}
+	return s.downloadVideo(ctx, request)
+}
+
+// ReadCustomerResult returns the original output for the customer's workspace.
+// A video status receipt is not the video's playable content.
+func (s *Service) ReadCustomerResult(ctx context.Context, customer, id string) (modelruntime.Result, error) {
+	request, e := s.GetRequest(ctx, customer, id)
+	if e != nil {
+		return modelruntime.Result{}, e
+	}
+	if request.Operation == modelruntime.Video {
+		return s.downloadVideo(ctx, request)
+	}
+	return s.readRequestResult(ctx, request)
+}
+
+func (s *Service) downloadVideo(ctx context.Context, request Request) (modelruntime.Result, error) {
 	if request.Operation != modelruntime.Video || request.Status != "completed" {
 		return modelruntime.Result{}, ErrInProgress
 	}
+	id := request.ID
 	// A result record is the retention gate; a vendor retaining a task longer
 	// does not extend the retention promise displayed by this service.
 	var retained resultRow
-	if e = s.DB.WithContext(ctx).First(&retained, "request_id=? AND state='ready' AND expires_at>?", id, s.wallNow()).Error; e != nil {
+	if e := s.DB.WithContext(ctx).First(&retained, "request_id=? AND state='ready' AND expires_at>?", id, s.wallNow()).Error; e != nil {
 		if errors.Is(e, gorm.ErrRecordNotFound) {
 			if request.CompletedAt != nil && request.CompletedAt.Add(s.ResultRetention).After(s.wallNow()) {
 				return modelruntime.Result{}, ErrNotReady
@@ -126,7 +144,7 @@ func (s *Service) DownloadAsync(ctx context.Context, customer, id string) (model
 		}
 		return modelruntime.Result{}, e
 	}
-	result, e := s.ReadResult(ctx, customer, id)
+	result, e := s.readRequestResult(ctx, request)
 	if e != nil || len(result.Binary) > 0 {
 		return result, e
 	}

@@ -16,7 +16,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 //go:embed migrate/*.sql
@@ -387,7 +386,20 @@ func (s *Service) SettleProcurement(ctx context.Context, tx *gorm.DB, buyer, req
 			return e
 		}
 		var lots []ProcurementLot
-		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).Where("buyer_id=? AND remaining>0", buyer).Order("delivered_at,id").Find(&lots).Error; e != nil {
+		// Walk the buyer's positive lots in FIFO order and stop as soon as
+		// their total covers the deduction. The buyer lock fences changes.
+		if e = t.Raw(`WITH RECURSIVE fifo AS (
+ (SELECT id,delivered_at,remaining::numeric AS covered FROM cooperation_procurement_lots
+  WHERE buyer_id=? AND remaining>0 ORDER BY delivered_at,id LIMIT 1)
+ UNION ALL
+ SELECT next.id,next.delivered_at,fifo.covered+next.remaining FROM fifo
+ JOIN LATERAL (
+  SELECT id,delivered_at,remaining FROM cooperation_procurement_lots
+  WHERE buyer_id=? AND remaining>0 AND (delivered_at,id)>(fifo.delivered_at,fifo.id)
+  ORDER BY delivered_at,id LIMIT 1
+ ) next ON true WHERE fifo.covered<?
+ ) SELECT l.* FROM fifo JOIN cooperation_procurement_lots l ON l.id=fifo.id
+ ORDER BY l.delivered_at,l.id FOR UPDATE OF l`, buyer, buyer, deduct).Scan(&lots).Error; e != nil {
 			return e
 		}
 		left := deduct

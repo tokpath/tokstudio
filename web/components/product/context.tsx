@@ -6,7 +6,9 @@ import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode, 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { ThemeSchema, PublicContextSchema, SessionSchema, CommandResultSchema, type PublicContext, type Session } from "@/lib/contracts";
-import { request, setCSRFToken, warmConnection, newActionKey } from "@/lib/api-client";
+import { request, onBrowserSessionFailure, warmConnection, newActionKey } from "@/lib/api-client";
+import { applySessionIdentity, browserSessionChangeKey, recordBrowserSession } from "@/lib/browser-session";
+import { operatorQueryScope } from "@/lib/command-refresh";
 import { safeAssetURL } from "@/lib/decimal";
 import { brandForeground, resolveTheme } from "@/lib/theme";
 import { operatorLanding } from "@/lib/navigation";
@@ -36,12 +38,20 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   const session = useQuery<Session>({
     queryKey: ["session"],
     refetchInterval: query => query.state.data?.kind === "staff" ? 30_000 : false,
+    refetchOnWindowFocus: true,
     queryFn: async ({ signal }) => {
       const value = await request("/api/v1/auth/me", SessionSchema, { signal });
-      setCSRFToken(value.kind !== "anonymous" ? value.csrf_token : undefined);
+      if (!signal.aborted) applySessionIdentity(cache, value);
       return value;
     },
   });
+  useEffect(() => {
+    const refresh = () => void cache.invalidateQueries({ queryKey: ["session"], exact: true }, { cancelRefetch: false });
+    const sync = (event: StorageEvent) => { if (event.key === browserSessionChangeKey) refresh(); };
+    const unsubscribe = onBrowserSessionFailure(refresh);
+    window.addEventListener("storage", sync);
+    return () => { unsubscribe(); window.removeEventListener("storage", sync); };
+  }, [cache]);
   useEffect(() => {
     let hiddenAt = 0;
     const onChange = () => {
@@ -55,9 +65,17 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (routeOperator) void cache.invalidateQueries({ queryKey: ["session"], exact: true }, { cancelRefetch: false });
   }, [cache, routeOperator]);
-  const transitions=session.data?.kind==="staff"?JSON.stringify(session.data.workspaces.map(w=>[w.operator.id,w.transition?.state])):"";
-  const previousTransitions=useRef(transitions);
-  useEffect(()=>{if(previousTransitions.current&&previousTransitions.current!==transitions) void cache.invalidateQueries({predicate:q=>!["session","public-context"].includes(String(q.queryKey[0]))});previousTransitions.current=transitions;},[cache,transitions]);
+  const transitions = session.data?.kind === "staff" ? JSON.stringify(session.data.workspaces.map(w => [w.operator.id, w.transition?.state ?? null])) : "[]";
+  const previousTransitions = useRef<Map<string, string | null>>(new Map());
+  useEffect(() => {
+    const current = new Map<string, string | null>(JSON.parse(transitions));
+    const changed = new Set<string>();
+    for (const [operator, state] of current) {
+      if (previousTransitions.current.has(operator) && previousTransitions.current.get(operator) !== state) changed.add(encodeURIComponent(operator));
+    }
+    previousTransitions.current = current;
+    if (changed.size) void cache.invalidateQueries({ predicate: ({ queryKey }) => changed.has(operatorQueryScope(queryKey) || "") });
+  }, [cache, transitions]);
   const current = session.data;
   const activeStaffWorkspace = current?.kind === "staff" ? current.workspaces.find(item => encodeURIComponent(item.operator.id) === routeOperator) : undefined;
   const mailRecipient = current?.kind === "customer" ? current.customer.id : current?.kind === "staff" ? current.staff.id : undefined;
@@ -119,9 +137,9 @@ export function ProductProvider({ children }: { children: ReactNode }) {
 }
 function Logout() {
   const { t } = useI18n();
-  const command = useCommand("/api/v1/auth/logout", CommandResultSchema);
+  const command = useCommand("/api/v1/auth/logout", CommandResultSchema, "POST", { invalidateQueries: false });
  const queryClient = useQueryClient(), router = useRouter();
-  return <span><button className="rounded-control px-1 py-2 text-xs text-ink-mute transition-colors hover:text-ink" disabled={command.busy} onClick={async () => { if (!allowNavigation()) return; const result = await command.run({}); if (result) { setCSRFToken(); queryClient.removeQueries({ predicate: query => !["public-context", "session"].includes(String(query.queryKey[0])) }); queryClient.setQueryData(["session"], { kind: "anonymous" }); router.replace("/login"); } }}>{command.unresolved ? t("重试退出") : t("退出")}</button>{!!command.error && <span role="alert" className="ml-2 text-danger">{command.error instanceof Error ? t(command.error.message) : t("退出失败")}</span>}</span>;
+  return <span><button className="rounded-control px-1 py-2 text-xs text-ink-mute transition-colors hover:text-ink" disabled={command.busy} onClick={async () => { if (!allowNavigation()) return; const result = await command.run({}); if (result) { recordBrowserSession(queryClient, { kind: "anonymous" }); router.replace("/login"); } }}>{command.unresolved ? t("重试退出") : t("退出")}</button>{!!command.error && <span role="alert" className="ml-2 text-danger">{command.error instanceof Error ? t(command.error.message) : t("退出失败")}</span>}</span>;
 }
 
 function ThemeControl() {

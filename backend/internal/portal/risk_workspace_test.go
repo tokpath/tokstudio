@@ -34,6 +34,10 @@ func riskOperators(t *testing.T, f *testApp) map[organization.OperatorKind]strin
 func TestPostgresFixedRiskCardsScopeDefaultsAndSave(t *testing.T) {
 	f := setupPortal(t)
 	operators := riskOperators(t, f)
+	// The background evaluator initializes defaults even if nobody visits the page.
+	if err := f.a.runRiskChecks(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	for kind, operator := range operators {
 		base := "/v1/operators/" + operator + "/alerts"
@@ -45,10 +49,6 @@ func TestPostgresFixedRiskCardsScopeDefaultsAndSave(t *testing.T) {
 				}
 			}
 			continue
-		}
-		// The background evaluator initializes defaults even if nobody visits the page.
-		if _, err := f.a.Operations.RunRisks(t.Context(), operator); err != nil {
-			t.Fatal(err)
 		}
 		var count int64
 		f.a.DB.Model(&operations.RiskRule{}).Where("operator_id=?", operator).Count(&count)

@@ -2,6 +2,7 @@ package usage
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -121,10 +122,15 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 			byID[out[i].ID] = &out[i]
 		}
 		var costs []struct{ RequestID, Currency, Amount, Kind string }
-		if err := t.Raw(`SELECT request_id,currency,sum(amount)::text AS amount,kind FROM (
-   SELECT request_id,reference_cost_currency AS currency,reference_cost_amount AS amount,'reference' AS kind FROM usage_attempts WHERE request_accepted_at>=? AND request_accepted_at<? AND request_id IN ? AND reference_cost_amount IS NOT NULL
-   UNION ALL SELECT request_id,reported_cost_currency,reported_cost_amount,'reported' FROM usage_attempts WHERE request_accepted_at>=? AND request_accepted_at<? AND request_id IN ? AND reported_cost_amount IS NOT NULL
-  ) costs GROUP BY request_id,currency,kind ORDER BY request_id,currency,kind`, from, to, ids, from, to, ids).Scan(&costs).Error; err != nil {
+		// IDs come from the database's UUID column. Bind the whole array as one
+		// parameter so an export can use its full row limit with pgx's default protocol.
+		if err := t.Raw(`SELECT a.request_id,c.currency,sum(c.amount)::text AS amount,c.kind
+ FROM usage_attempts a CROSS JOIN LATERAL (VALUES
+  (a.reference_cost_currency,a.reference_cost_amount,'reference'),
+  (a.reported_cost_currency,a.reported_cost_amount,'reported')
+ ) c(currency,amount,kind)
+ WHERE a.request_accepted_at>=? AND a.request_accepted_at<? AND a.request_id=ANY(?::uuid[]) AND c.amount IS NOT NULL
+ GROUP BY a.request_id,c.currency,c.kind ORDER BY a.request_id,c.currency,c.kind`, from, to, "{"+strings.Join(ids, ",")+"}").Scan(&costs).Error; err != nil {
 			return err
 		}
 		for _, c := range costs {

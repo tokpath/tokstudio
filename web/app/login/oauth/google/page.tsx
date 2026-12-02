@@ -5,7 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { SessionSchema } from "@/lib/contracts";
 import { safeCustomerNext } from "@/lib/customer-next";
-import { newActionKey, request, setCSRFToken } from "@/lib/api-client";
+import { newActionKey, request } from "@/lib/api-client";
+import { recordBrowserSession } from "@/lib/browser-session";
 import { useI18n } from "@/components/i18n";
 import { ErrorPanel, Heading, Notice } from "@/components/product/shared";
 import { Card } from "@/components/ui/card";
@@ -31,8 +32,7 @@ function Callback() {
         return;
       }
       if (result.kind === "customer") {
-        queryClient.setQueryData(["session"], result);
-        setCSRFToken(result.csrf_token);
+        recordBrowserSession(queryClient, result);
         router.replace(safeCustomerNext(search.get("next")) || "/workspace");
       }
     }).catch(reason => { if (!cancelled) setError(reason); });

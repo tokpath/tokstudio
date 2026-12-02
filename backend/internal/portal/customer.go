@@ -195,7 +195,7 @@ func (a *Application) models(c *gin.Context) {
 		handleError(c, e)
 		return
 	}
-	models, e := a.callableCatalog(c.Request.Context(), op)
+	models, e := a.callableCatalog(c.Request.Context(), op, c.Query("featured") == "1")
 	if e != nil {
 		handleError(c, e)
 		return
@@ -241,8 +241,15 @@ var modelUnavailableReason = map[string]string{
 	"procurement_empty":   "供货链上的可用采购额度不足。",
 }
 
-func (a *Application) callableCatalog(ctx context.Context, op organization.Operator) ([]catalog.PublicCatalogModel, error) {
-	models, err := a.Catalog.PublicCatalog(ctx, op.ID, time.Now().UTC())
+func (a *Application) callableCatalog(ctx context.Context, op organization.Operator, featured bool) ([]catalog.PublicCatalogModel, error) {
+	var models []catalog.PublicCatalogModel
+	var err error
+	at := time.Now().UTC()
+	if featured {
+		models, err = a.Catalog.PublicCatalogPreview(ctx, op.ID, at)
+	} else {
+		models, err = a.Catalog.PublicCatalog(ctx, op.ID, at)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -293,27 +300,30 @@ func (a *Application) plans(c *gin.Context) {
 		handleError(c, e)
 		return
 	}
-	pkgs, e := a.Commerce.ListPackages(ctx, nil, op.ID)
+	var preview *ledger.MonetarySnapshot
+	if c.Query("featured") == "1" {
+		if monetary.Status != "locked" || !gates.NewPurchase {
+			c.JSON(200, gin.H{"items": []any{}})
+			return
+		}
+		snapshot := monetary.Snapshot()
+		preview = &snapshot
+	}
+	pkgs, e := a.Commerce.PublicPackageQuotes(ctx, op.ID, preview)
 	if e != nil {
 		handleError(c, e)
 		return
 	}
 	items := []any{}
 	for _, p := range pkgs {
-		if p.CurrentQuoteID == nil {
-			continue
-		}
-		q, e := a.Commerce.GetQuote(ctx, nil, *p.CurrentQuoteID)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
+		q := p.PackageQuote
 		saleable := monetary.Status == "locked" && q.PurchaseAmountMatches(monetary.Snapshot())
 		status := "disabled"
 		if saleable && gates.NewPurchase && p.NewPurchaseEnabled {
 			status = "active"
 		}
-		items = append(items, gin.H{"id": p.ID, "name": p.Name, "price_money": q.PriceMoney, "purchase_atg": q.PaidATG, "gift_atg": q.GiftATG, "validity": validity(q.Period), "auto_renew_available": saleable && gates.Renewal && p.RenewalEnabled && q.Period != ledger.Lifetime, "status": status, "version": q.Version, "quote_id": q.ID, "terms_summary": commerce.PackageTermsSummary(q), "description": commerce.PackageTermsSummary(q)})
+		terms := commerce.PackageTermsSummary(q)
+		items = append(items, gin.H{"id": q.PackageID, "name": p.Name, "price_money": q.PriceMoney, "purchase_atg": q.PaidATG, "gift_atg": q.GiftATG, "validity": validity(q.Period), "auto_renew_available": saleable && gates.Renewal && p.RenewalEnabled && q.Period != ledger.Lifetime, "status": status, "version": q.Version, "quote_id": q.ID, "terms_summary": terms, "description": terms})
 	}
 	c.JSON(200, gin.H{"items": items})
 }

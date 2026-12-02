@@ -22,6 +22,7 @@ import { OperatorCommissionsScreen } from "./operator-commissions";
 import { ReadinessAction, ReadinessSchema } from "./readiness";
 import { CustomerContextFilters, emptyCustomerContextFilters, type CustomerContextFilterValues } from "./customer-context-filters";
 import { auditListHref } from "./request-audit";
+import { resourceViewerKey } from "./resource-page-query";
 
 export function OperatorWorkflowScreen({ operatorID, resource, record, supplierPool }: { operatorID: string; resource: string; record?: string; supplierPool?: SupplierPoolSelection }) {
   const { t } = useI18n();
@@ -51,17 +52,24 @@ export function OperatorOverview({ operatorID }: { operatorID: string }) {
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
   const isPlatform = workspace?.operator.kind === "platform";
   const permissions = workspace?.permissions || [];
+  const summaryOnly = permissions.includes("reports.summary") && !permissions.includes("reports.view") && !permissions.includes("*");
   const focus = permissions.includes("*") || permissions.includes("business.manage") || permissions.includes("staff.manage") ? "owner" : permissions.some(permission => ["payments.manage", "refunds.manage", "withdrawals.manage", "invoices.manage"].includes(permission)) ? "finance" : permissions.some(permission => ["platform.manage", "catalog.manage", "providers.manage"].includes(permission)) ? "technology" : permissions.includes("support.manage") ? "support" : "operations";
-  const resources = ["overview", "business-status", "alerts", "orders", "refunds", "withdrawals", "balance-withdrawals"];
-  const sources = useQueries({ queries: resources.map((resource, index) => ({ queryKey: ["operator-home", operatorID, resource], queryFn: ({ signal }: { signal: AbortSignal }) => request(`/api/v1/operators/${encodeURIComponent(operatorID)}/${resource}`, ResourcePageSchema, { signal }), enabled: canReadResource(workspace, resource) && (index < 3 || ["owner", "finance", "support"].includes(focus)) })) });
-  const overview = sources[0], business = sources[1], risks = sources[2];
-  const businessTasks = [
-    { resource: "orders", source: sources[3], title: "跟进订单收款与交付", detail: "从原订单核对收款、分配和交付状态。", rows: (sources[3].data?.items || []).filter(row => ["pending", "awaiting_payment", "partial", "paid", "exception", "pending_payment", "partially_paid", "paid_pending_delivery"].includes(row.status || "")) },
-    { resource: "refunds", source: sources[4], title: "跟进未结退款事项", detail: "先核对审批与原退款结果，再按已授权动作办理。", rows: (sources[4].data?.items || []).filter(row => row.values.record_kind === "case" && !["completed", "rejected", "cancelled", "canceled"].includes(row.status || "")) },
-    { resource: "withdrawals", source: sources[5], title: "跟进佣金提现", detail: "已审批的申请登记实际付款后结束。已核实付款的申请不再留在待办。", rows: (sources[5].data?.items || []).filter(row => !["paid", "paid_out", "completed", "rejected", "cancelled", "canceled", "closed", "failed"].includes(row.status || "")) },
-    { resource: "balance-withdrawals", source: sources[6], title: "跟进余额提现", detail: "已审批的申请登记实际付款后结束。已核实付款的申请不再留在待办。", rows: (sources[6].data?.items || []).filter(row => !["paid", "paid_out", "completed", "rejected", "cancelled", "canceled", "closed", "failed"].includes(row.status || "")) },
-  ].filter(task => canReadResource(workspace, task.resource) && ["owner", "finance", "support"].includes(focus) && task.rows.length > 0);
+  const resources = ["overview", "business-status", "alerts"];
+  const [overview, business, risks] = useQueries({ queries: resources.map(resource => ({ queryKey: ["operator-home", operatorID, resource, resourceViewerKey(session, workspace)], queryFn: ({ signal }: { signal: AbortSignal }) => request(`/api/v1/operators/${encodeURIComponent(operatorID)}/${resource}`, ResourcePageSchema, { signal }), enabled: canReadResource(workspace, resource) && (!summaryOnly || resource === "overview") })) });
   const metrics: Record<string, string> = Object.fromEntries((overview.data?.items || []).flatMap(item => typeof item.values.metric === "string" && SignedDecimal.safeParse(item.values.value).success ? [[item.values.metric, item.values.value as string]] : []));
+  if (summaryOnly) return <>
+    <Heading title={t("经营汇总")} />
+    {overview.isPending ? <Loading /> : overview.isError ? <ErrorPanel error={overview.error} retry={() => void overview.refetch()} /> : <div className="grid gap-4 sm:grid-cols-2">
+      <Stat label={t("有效客户")} value={metrics.active_customers ?? t("尚未核实")} />
+      <Stat label={t("允许新购的套餐")} value={metrics.open_packages ?? t("尚未核实")} />
+    </div>}
+  </>;
+  const businessTasks = [
+    { resource: "orders", count: metrics.pending_order_work, title: "跟进订单收款与交付", detail: "从原订单核对收款、分配和交付状态。" },
+    { resource: "refunds", count: metrics.pending_refund_work, title: "跟进未结退款事项", detail: "先核对审批与原退款结果，再按已授权动作办理。" },
+    { resource: "withdrawals", count: metrics.pending_commission_withdrawal_work, title: "跟进佣金提现", detail: "已审批的申请登记实际付款后结束。已核实付款的申请不再留在待办。" },
+    { resource: "balance-withdrawals", count: metrics.pending_balance_withdrawal_work, title: "跟进余额提现", detail: "已审批的申请登记实际付款后结束。已核实付款的申请不再留在待办。" },
+  ].filter(task => canReadResource(workspace, task.resource) && ["owner", "finance", "support"].includes(focus) && task.count && task.count !== "0");
   const metricVisible = (metric: typeof metricDefinitions[number]) => focus === "finance" ? ["receipt-valuations", "payments", "refunds"].includes(metric.resource) : focus === "technology" ? metric.resource === "requests" : focus !== "support";
   const applicableMetrics = metricDefinitions.filter(metric => metricVisible(metric) && (!isPlatform || !upstreamMetricKeys.has(metric.key)) && (isPlatform || metric.key !== "unverified_costs"));
   const outstanding = applicableMetrics.filter(metric => metric.task && metrics[metric.key] && !/^0(?:\.0+)?$/.test(metrics[metric.key]));
@@ -97,9 +105,9 @@ export function OperatorOverview({ operatorID }: { operatorID: string }) {
           <ClipboardCheck size={19} className="text-brand-emphasis" />
           <h2 className="text-lg font-semibold">{t("待办事项")}</h2>
         </div>
-        <div className="space-y-3">{businessTasks.map(task => <TaskRow key={task.resource} title={task.title} description={t(task.detail)} count={t("{count} 条已读取", { count: task.rows.length })} href={destination(task.resource)} />)}{outstanding.map(metric => <TaskRow key={metric.key} title={metric.task!} description={t(metric.detail)} count={t("{count} 笔", { count: metrics[metric.key] })} href={canReadResource(workspace, metric.resource) ? destination(metric.resource) : undefined} unavailableHint={workspace && !canReadResource({ ...workspace, permissions: ["*"] }, metric.resource) ? "请联系平台处理此事项。" : undefined} />)}{!businessTasks.length && !outstanding.length && <p className="py-6 text-sm leading-7 text-ink-mute">{unknownTasks ? t("部分待办指标尚未核实，请到相应业务页继续查询。") : overview.data ? t("已读取范围内暂无未决待办。其他业务仍可从对应板块查询。") : t("当前权限未提供经营待办数据。可从下方已授权入口继续工作。")}
+        <div className="space-y-3">{businessTasks.map(task => <TaskRow key={task.resource} title={task.title} description={t(task.detail)} count={t("{count} 笔", { count: task.count })} href={destination(task.resource)} />)}{outstanding.map(metric => <TaskRow key={metric.key} title={metric.task!} description={t(metric.detail)} count={t("{count} 笔", { count: metrics[metric.key] })} href={canReadResource(workspace, metric.resource) ? destination(metric.resource) : undefined} unavailableHint={workspace && !canReadResource({ ...workspace, permissions: ["*"] }, metric.resource) ? "请联系平台处理此事项。" : undefined} />)}{!businessTasks.length && !outstanding.length && <p className="py-6 text-sm leading-7 text-ink-mute">{unknownTasks ? t("部分待办指标尚未核实，请到相应业务页继续查询。") : overview.data ? t("已读取范围内暂无未决待办。其他业务仍可从对应板块查询。") : t("当前权限未提供经营待办数据。可从下方已授权入口继续工作。")}
         </p>}
-        </div>{sources.slice(3).map((source, index) => source.isError && <div key={resources[index + 3]} className="mt-4"><ErrorPanel error={source.error} retry={() => void source.refetch()} compact /></div>)}
+        </div>
       </Card>
       {!isPlatform && <Card className="min-w-0">
         <div className="mb-5 flex items-center gap-3">

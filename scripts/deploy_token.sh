@@ -34,11 +34,36 @@ if [[ -f "$CADDY_SNIPPET" && -f "$NOVA_CADDY" ]]; then
   docker exec caddy caddy validate --config /etc/caddy/Caddyfile
   docker exec caddy caddy reload --config /etc/caddy/Caddyfile
 fi
+probe_dir="$(mktemp -d)"
+trap 'rm -rf "$probe_dir"' EXIT
+probe_200() {
+  local status
+  status="$(curl -sS --max-time 3 --noproxy "$TOKENHUB_OFFICIAL_HOST" \
+    --resolve "$TOKENHUB_OFFICIAL_HOST:443:127.0.0.1" \
+    -o "$probe_dir/$2" -w '%{http_code}' "$TOKENHUB_PUBLIC_BASE_URL$1")" && [[ "$status" == 200 ]]
+}
+check_public_routes() {
+  probe_200 /healthz health.json && probe_200 /readyz ready.json && probe_200 / home.html || return 1
+  python3 - "$probe_dir" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+directory = Path(sys.argv[1])
+try:
+    for filename, expected in [("health.json", "ok"), ("ready.json", "ready")]:
+        value = json.loads((directory / filename).read_text())
+        if not isinstance(value, dict) or value.get("status") != expected:
+            sys.exit(1)
+    home = (directory / "home.html").read_text()
+except (OSError, UnicodeError, ValueError):
+    sys.exit(1)
+sys.exit(0 if 'id="site-content"' in home and '/_next/' in home else 1)
+PY
+}
 ready=0
 for _ in $(seq 1 45); do
-  if curl -fsS --max-time 3 -H 'Host: test.tokpath.com' http://127.0.0.1/healthz >/dev/null &&
-     curl -fsS --max-time 3 -H 'Host: test.tokpath.com' http://127.0.0.1/readyz >/dev/null &&
-     "${COMPOSE[@]}" exec -T worker /worker --healthcheck; then
+  if check_public_routes && "${COMPOSE[@]}" exec -T worker /worker --healthcheck; then
     ready=1
     break
   fi

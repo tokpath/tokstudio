@@ -157,6 +157,14 @@ func (a *Application) nextRenewalCheck(ctx context.Context) (time.Duration, erro
 	return min(fallback, max(time.Second, next.Sub(now))), nil
 }
 
+// Coverage can recover without a change to the customer's wallet or mandate.
+// Restocking brings this check forward; other changes are found at the retry.
+func (a *Application) waitForRenewalCoverage(ctx context.Context, id string, cycle time.Time) error {
+	return a.DB.WithContext(ctx).Exec(`UPDATE portal_renewal_work
+ SET next_check_at=LEAST(next_check_at,clock_timestamp()+interval '15 minutes')
+ WHERE subscription_id=? AND cycle_due_at=? AND NOT due_pending`, id, cycle).Error
+}
+
 func (a *Application) runRenewalChecks(ctx context.Context, wake <-chan struct{}, report func(string, error)) {
 	for ctx.Err() == nil {
 		more, dispatchErr := a.dispatchRenewalTasks(ctx)

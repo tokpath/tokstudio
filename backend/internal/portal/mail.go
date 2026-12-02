@@ -61,7 +61,7 @@ func (a *Application) mailResource(c *gin.Context, op organization.Operator, p g
 	help := map[string]string{
 		"host":      "由邮箱或邮件服务商提供，例如 smtp.example.com；不是本网站域名。",
 		"port":      "使用邮件服务商提供的端口；常见为 587 配合 STARTTLS，或 465 配合 TLS。",
-		"password":  "填写邮件服务商提供的 SMTP 密码或授权码；留空保留本品牌已保存的密码。",
+		"password":  "更换 SMTP 主机、端口、传输方式或用户名时，请重新填写对应的 SMTP 密码。",
 		"from":      "必须是邮件服务商允许发送的邮箱。自有发信域名的 DNS 验证按服务商指引在外部完成。",
 		"from_name": "仅改变收件人看到的发信名称，不改变实际发信邮箱。留空自动使用品牌名称。",
 	}

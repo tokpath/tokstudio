@@ -273,9 +273,10 @@ type Delivery struct {
 // PaymentClosureProof comes from a successful provider/manual reconciliation.
 // Absence of a local callback is not proof that no money has been received.
 type PaymentClosureProof struct {
-	VerifiedUnpaid    bool   `json:"verified_unpaid"`
-	EvidenceReference string `json:"evidence_reference"`
-	PaymentExpired    bool   `json:"payment_expired,omitempty"`
+	VerifiedUnpaid        bool   `json:"verified_unpaid"`
+	VerifiedFullyRefunded bool   `json:"verified_fully_refunded"`
+	EvidenceReference     string `json:"evidence_reference"`
+	PaymentExpired        bool   `json:"payment_expired,omitempty"`
 }
 type Subscription struct {
 	ID                    string     `json:"id"`

@@ -493,7 +493,20 @@
           "Customer browser API"
         ],
         "security": [],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "featured",
+            "in": "query",
+            "required": false,
+            "description": "Set to 1 to return up to three models for the home page.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -614,7 +627,20 @@
           "Customer browser API"
         ],
         "security": [],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "featured",
+            "in": "query",
+            "required": false,
+            "description": "Set to 1 to return up to three plans currently eligible for a new purchase.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -1627,7 +1653,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Revokes the live session and clears its cookie. A retry after logout or expiry also clears the cookie and returns success. A live session requires its CSRF token."
       }
     },
     "/v1/auth/registrations": {
@@ -3217,7 +3244,7 @@
       },
       "post": {
         "operationId": "post__v1_me_keys",
-        "summary": "Create API key; full secret is displayed once",
+        "summary": "Create API key; the initial response contains the full secret",
         "tags": [
           "Customer browser API"
         ],
@@ -3745,7 +3772,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Returns paginated billing summaries. Open the individual request for billing components, credit sources, and temporary result availability."
       }
     },
     "/v1/me/commissions": {
@@ -11994,7 +12022,7 @@
             }
           }
         },
-        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists."
+        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists. A reports.summary grant permits only active customer and open plan counts. Pending business counts in the full overview follow the permissions of their source resource."
       }
     },
     "/v1/operators/{operatorId}/customers": {
@@ -39999,6 +40027,10 @@
               },
               "next_action": {
                 "type": "string"
+              },
+              "key_id": {
+                "type": "string",
+                "description": "Identifies the completed Key for secret_already_displayed when a create or reset request is replayed."
               }
             },
             "required": [

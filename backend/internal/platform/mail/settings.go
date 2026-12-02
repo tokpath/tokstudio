@@ -20,6 +20,7 @@ var migrationFS embed.FS
 
 var ErrUnavailable = errors.New("SMTP is unavailable")
 var ErrSettings = errors.New("invalid mail settings")
+var ErrCredentialRequired = errors.New("SMTP endpoint or account changed; enter its password again")
 
 func Available(sender Sender) bool {
 	if sender == nil {
@@ -187,16 +188,32 @@ func (s *Service) UpdateForBrand(ctx context.Context, in SettingsInput, brandID 
 		} else if err != nil {
 			return err
 		}
-		password := old.Password
-		if in.Password != nil {
-			password = *in.Password
+		opt := SMTPOptions{Host: strings.TrimSpace(in.Host), Port: in.Port, Username: strings.TrimSpace(in.Username), From: strings.TrimSpace(in.From), FromName: strings.TrimSpace(in.FromName), Security: in.Security, Production: s.fallback.Production}
+		noSettings := opt.Host == "" && opt.Port == 0 && opt.Username == "" && in.Password == nil && opt.From == "" && opt.FromName == "" && opt.Security == ""
+		if !in.Enabled && noSettings {
+			opt = old
 		}
-		opt := SMTPOptions{Host: strings.TrimSpace(in.Host), Port: in.Port, Username: strings.TrimSpace(in.Username), Password: password, From: strings.TrimSpace(in.From), FromName: strings.TrimSpace(in.FromName), Security: in.Security, Production: s.fallback.Production}
 		if opt.Security == "" {
 			opt.Security = "starttls"
 		}
 		if opt.Port == 0 {
 			opt.Port = 587
+		}
+		if old.Security == "" {
+			old.Security = "starttls"
+		}
+		if old.Port == 0 {
+			old.Port = 587
+		}
+		switch {
+		case in.Password != nil:
+			opt.Password = *in.Password
+		case opt.Username == "":
+			opt.Password = ""
+		case old.Password != "" && (!strings.EqualFold(opt.Host, old.Host) || opt.Port != old.Port || opt.Security != old.Security || opt.Username != old.Username):
+			return ErrCredentialRequired
+		default:
+			opt.Password = old.Password
 		}
 		if in.Enabled {
 			if _, err := NewSMTP(opt); err != nil {

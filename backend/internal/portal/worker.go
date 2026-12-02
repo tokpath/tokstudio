@@ -121,16 +121,24 @@ func (a *Application) discoverWorkerTasks(ctx context.Context, background bool) 
 	if e != nil {
 		return false, e
 	}
-	operators, e := a.Organization.OperatorPage(ctx, nil, cursor, 100)
+	operators, e := a.Operations.DueOperatorReviewsPage(ctx, cursor, 100)
 	if e != nil {
 		return false, e
 	}
 	next := ""
 	for _, op := range operators {
-		if e = a.discoverOperatorWorkerTasks(ctx, op); e != nil {
-			return false, e
+		payload := workerPayload{OperatorID: op.OperatorID}
+		if op.Restriction {
+			if e = a.schedule(ctx, "restriction_reviews", op.OperatorID, payload, time.Minute); e != nil {
+				return false, e
+			}
 		}
-		next = op.ID
+		if op.Invoice {
+			if e = a.schedule(ctx, "invoice_review", op.OperatorID, payload, time.Minute); e != nil {
+				return false, e
+			}
+		}
+		next = op.OperatorID
 	}
 	if len(operators) < 100 {
 		next = ""
@@ -381,6 +389,10 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 		if e != nil {
 			return e
 		}
+		if r.SettlementAttemptID != nil && (r.Status == "executing" || r.Status == "awaiting_usage") {
+			_, e = a.Usage.ReconcileSettlement(ctx, r.ID)
+			return e
+		}
 		if r.Status == "completed" && r.Operation == modelruntime.Video {
 			_, e = a.Usage.RefreshAsync(ctx, r.ID)
 			return e
@@ -397,10 +409,6 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 	case "image_task":
 		r, e := a.Usage.GetRequest(ctx, p.CustomerID, p.ID)
 		if e != nil {
-			return e
-		}
-		if !time.Now().Before(r.UsageDeadline) {
-			_, e = a.Usage.ResolveTimeout(ctx, r.ID)
 			return e
 		}
 		return a.Usage.RunImageTask(ctx, r)

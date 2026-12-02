@@ -76,7 +76,12 @@ func setupCheckoutWithLookup(t *testing.T, scenario string, paid *atomic.Bool, l
 			if scenario == "mismatch" {
 				currency = "USD"
 			}
-			cart := fmt.Sprintf("synthetic-cart-%d", 50+signedForms.Add(1))
+			attempt := signedForms.Add(1)
+			if scenario == "form-outage" && attempt == 1 {
+				http.Error(w, "synthetic form outage", http.StatusServiceUnavailable)
+				return
+			}
+			cart := fmt.Sprintf("synthetic-cart-%d", 50+attempt)
 			if scenario == "same-cart" {
 				cart = "synthetic-cart-51"
 			}

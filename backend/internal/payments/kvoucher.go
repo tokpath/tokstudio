@@ -47,6 +47,10 @@ func (k KVoucher) QuotePayment(ctx context.Context, m Merchant, o Order) (Paymen
 	return quoteMoneyRat(o, ratio, "KVoucher", origin+"/api/exchange-rates?base=MYR", time.Now().UTC())
 }
 func (k KVoucher) Create(ctx context.Context, m Merchant, o Order) (Checkout, error) {
+	return k.create(ctx, m, o, nil)
+}
+
+func (k KVoucher) create(ctx context.Context, m Merchant, o Order, saveOrder func(Checkout) error) (Checkout, error) {
 	if e := ready(m, k); e != nil {
 		return Checkout{}, e
 	}
@@ -78,14 +82,20 @@ func (k KVoucher) Create(ctx context.Context, m Merchant, o Order) (Checkout, er
 	if json.Unmarshal(created, &order) != nil || order.ID == "" {
 		return Checkout{}, ErrProvider
 	}
-	form, e := k.gkashCheckout(ctx, m, order.ID.String())
+	checkout := Checkout{ProviderID: order.ID.String(), State: "pending", Instructions: instructions, SettlementMoney: &settlement}
+	if saveOrder != nil {
+		if e = saveOrder(checkout); e != nil {
+			return checkout, e
+		}
+	}
+	form, e := k.gkashCheckout(ctx, m, checkout.ProviderID)
 	if e != nil {
-		return Checkout{}, e
+		return checkout, ErrOutcomeUnknown
 	}
 	if form.Money == nil || form.Money.Currency != "MYR" || form.Money.Validate() != nil {
 		return checkoutMismatch(ctx, k.Name(), o, order.ID.String(), form.Money)
 	}
-	checkout := Checkout{ProviderID: order.ID.String(), State: "pending", URL: form.Action, FormFields: form.Fields, Instructions: instructions, PayMoney: form.Money, SettlementMoney: &settlement}
+	checkout.URL, checkout.FormFields, checkout.PayMoney = form.Action, form.Fields, form.Money
 	return checkout, nil
 }
 

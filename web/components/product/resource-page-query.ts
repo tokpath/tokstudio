@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { request } from "@/lib/api-client";
-import { collection, KeySchema, ModelSchema, ResourcePageSchema, type Session } from "@/lib/contracts";
+import { collection, KeySchema, ModelSchema, PlanSchema, ResourcePageSchema, type Session } from "@/lib/contracts";
 import { canReadResource } from "@/lib/navigation";
 import type { ResourceListState } from "./operator-list-state";
 import { isAuditList } from "./request-audit";
@@ -54,6 +54,16 @@ export function customerKeyList(session?: Session) {
   return queryOptions({ queryKey: ["keys", resourceViewerKey(session)], queryFn: ({ signal }) => request("/api/v1/me/keys", collection(KeySchema), { signal }) });
 }
 
-export function publicModelList() {
-  return queryOptions({ queryKey: ["public-models"], queryFn: ({ signal }) => request("/api/v1/public/models", collection(ModelSchema), { signal }) });
+export function publicModelList(featured = false) {
+  const path = `/api/v1/public/models${featured ? "?featured=1" : ""}`;
+  return queryOptions({ queryKey: featured ? ["public-models", "featured"] : ["public-models"], queryFn: ({ signal }) => request(path, collection(ModelSchema), { signal }) });
+}
+
+export function publicPlanList({ invite, featured }: { invite?: string; featured?: boolean } = {}) {
+  const query = new URLSearchParams();
+  if (invite) query.set("invite_code", invite);
+  if (featured) query.set("featured", "1");
+  const queryKey = ["public-plans", ...(featured ? ["featured"] : []), ...(invite ? ["invite", invite] : [])];
+  const path = `/api/v1/public/plans${query.size ? `?${query}` : ""}`;
+  return queryOptions({ queryKey, queryFn: ({ signal }) => request(path, collection(PlanSchema), { signal }) });
 }

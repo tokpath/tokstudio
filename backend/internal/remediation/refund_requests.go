@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -120,6 +121,14 @@ type PackageExceptionInput struct {
 // RequestPackageException refunds a package or renewal that was paid but never
 // received ATG. A delivered grant cannot be turned back into money.
 func (s *Service) RequestPackageException(ctx context.Context, in PackageExceptionInput) (Case, error) {
+	return s.requestUndeliveredOrderRefund(ctx, in, false)
+}
+
+func (s *Service) RequestKVoucherOrderRefund(ctx context.Context, in PackageExceptionInput) (Case, error) {
+	return s.requestUndeliveredOrderRefund(ctx, in, true)
+}
+
+func (s *Service) requestUndeliveredOrderRefund(ctx context.Context, in PackageExceptionInput, channelReturn bool) (Case, error) {
 	var out Case
 	if in.Evidence == "" {
 		in.Evidence = in.Reason
@@ -154,7 +163,20 @@ func (s *Service) RequestPackageException(ctx context.Context, in PackageExcepti
 		if e != nil || found {
 			return e
 		}
-		o, e := s.Commerce.MarkUndeliveredRefund(ctx, t, in.CustomerID, in.OrderID)
+		var o commerce.Order
+		if channelReturn {
+			var verified bool
+			if e = t.Raw(`SELECT EXISTS(SELECT 1 FROM payments_kvoucher_review_resolutions
+ WHERE operator_id=? AND order_id=? AND outcome='refunded' AND receipt_id IS NOT NULL)`, in.OperatorID, in.OrderID).Scan(&verified).Error; e != nil {
+				return e
+			}
+			if !verified {
+				return ErrReview
+			}
+			o, e = s.Commerce.MarkUndeliveredChannelRefund(ctx, t, in.CustomerID, in.OrderID)
+		} else {
+			o, e = s.Commerce.MarkUndeliveredRefund(ctx, t, in.CustomerID, in.OrderID)
+		}
 		if e != nil {
 			return e
 		}

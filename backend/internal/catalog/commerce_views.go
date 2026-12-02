@@ -34,7 +34,15 @@ type PublicCatalogModel struct {
 // PublicCatalog contains retail prices and public limits only. Provider routes,
 // keys, supplier costs and verification evidence are never included.
 func (s CommerceCatalog) PublicCatalog(ctx context.Context, operator string, at time.Time, modelIDs ...string) ([]PublicCatalogModel, error) {
-	models, e := s.publicDirectory(ctx, operator, modelIDs)
+	return s.publicCatalog(ctx, operator, at, 0, modelIDs)
+}
+
+func (s CommerceCatalog) PublicCatalogPreview(ctx context.Context, operator string, at time.Time) ([]PublicCatalogModel, error) {
+	return s.publicCatalog(ctx, operator, at, 3, nil)
+}
+
+func (s CommerceCatalog) publicCatalog(ctx context.Context, operator string, at time.Time, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
+	models, e := s.publicDirectory(ctx, operator, modelIDs, limit)
 	if e != nil {
 		return nil, e
 	}
@@ -164,30 +172,42 @@ func capabilityPriced(cap modelruntime.Capability, retail ResolvedPrice, supply 
 	return true
 }
 
-func (s CommerceCatalog) publicDirectory(ctx context.Context, operator string, modelIDs []string) ([]PublicModel, error) {
-	var rows []catalogJSONRow
-	q := s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*").Joins("JOIN tokenhub_model_listings l ON l.public_model_id=m.id AND l.operator_id=? AND l.enabled", operator)
-	if len(modelIDs) > 0 {
-		q = q.Where("m.id IN ?", modelIDs)
-	}
-	if e := q.Order("m.id").Scan(&rows).Error; e != nil {
-		return nil, e
-	}
+func (s CommerceCatalog) publicDirectory(ctx context.Context, operator string, modelIDs []string, limit int) ([]PublicModel, error) {
 	out := []PublicModel{}
-	for _, row := range rows {
-		var m PublicModel
-		if e := json.Unmarshal(row.Definition, &m); e != nil {
+	after := ""
+	for {
+		var rows []catalogJSONRow
+		q := s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*").Joins("JOIN tokenhub_model_listings l ON l.public_model_id=m.id AND l.operator_id=? AND l.enabled", operator).Order("m.id")
+		if len(modelIDs) > 0 {
+			q = q.Where("m.id IN ?", modelIDs)
+		}
+		if limit > 0 {
+			q = q.Where("m.id>?", after).Limit(limit)
+		}
+		if e := q.Scan(&rows).Error; e != nil {
 			return nil, e
 		}
-		if e := s.requireModelAuthorization(ctx, operator, m, false); e != nil {
-			if errors.Is(e, ErrModelNotVisible) {
-				continue
+		for _, row := range rows {
+			var m PublicModel
+			if e := json.Unmarshal(row.Definition, &m); e != nil {
+				return nil, e
 			}
-			return nil, e
+			if e := s.requireModelAuthorization(ctx, operator, m, false); e != nil {
+				if errors.Is(e, ErrModelNotVisible) {
+					continue
+				}
+				return nil, e
+			}
+			out = append(out, m)
+			if limit > 0 && len(out) == limit {
+				return out, nil
+			}
 		}
-		out = append(out, m)
+		if limit == 0 || len(rows) < limit {
+			return out, nil
+		}
+		after = rows[len(rows)-1].ID
 	}
-	return out, nil
 }
 func exactPublicDecimal(value *big.Rat) (string, error) {
 	den := new(big.Int).Set(value.Denom())
@@ -345,7 +365,7 @@ func publicPriceComponents(model PublicModel, price ResolvedPrice) ([]PublicPric
 // PublicChanges exposes effective retail terms only. Supply rates, routing,
 // provider identities and technical evidence never enter the customer preview.
 func (s CommerceCatalog) PublicChanges(ctx context.Context, operator, model string, at time.Time) ([]PublicCatalogChange, error) {
-	models, e := s.publicDirectory(ctx, operator, []string{model})
+	models, e := s.publicDirectory(ctx, operator, []string{model}, 0)
 	if e != nil {
 		return nil, e
 	}

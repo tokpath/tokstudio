@@ -8,6 +8,7 @@ import (
 
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 )
 
@@ -30,6 +31,11 @@ func (s *Service) RequireReceiptAllocation(ctx context.Context, t *gorm.DB, op, 
 	}
 	if _, e := s.Commerce.LockReceipt(ctx, t, op, receipt); e != nil {
 		return e
+	}
+	if reported, e := payments.KVoucherRefundedReceipt(ctx, t, op, receipt); e != nil {
+		return e
+	} else if reported {
+		return commerce.ErrReceiptRestricted
 	}
 	var count int64
 	if e := t.Table("remediation_chargebacks").Where("operator_id=? AND receipt_id=? AND state='disputed' AND restrictions_applied_at IS NULL", op, receipt).Count(&count).Error; e != nil {
@@ -125,6 +131,11 @@ func (s *Service) RequireReceiptRefundExecution(ctx context.Context, t *gorm.DB,
 	}
 	if _, e := s.Commerce.LockReceipt(ctx, t, op, receipt); e != nil {
 		return e
+	}
+	if reported, e := payments.KVoucherRefundedReceipt(ctx, t, op, receipt); e != nil {
+		return e
+	} else if reported {
+		return ErrReview
 	}
 	var reservation capacity
 	if e := t.First(&reservation, "operator_id=? AND receipt_id=? AND reference=?", op, receipt, reference).Error; e != nil {

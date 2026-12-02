@@ -695,13 +695,13 @@
     "ms": "Rahsia disimpan — lihat panduan integrasi",
     "th": "บันทึกข้อมูลลับแล้ว — ดูคู่มือการเชื่อมต่อ"
   },
-  "本次 Key 操作已完成，完整密钥不能再次显示。请关闭本表单，从最新 Key 列表重置密钥并保存新值。": {
-    "en": "This Key operation is complete and the full secret cannot be shown again. Close this form, reset the Key from the latest list and save the new value.",
-    "ja": "今回の Key 操作は完了しており、完全なキーは再表示できません。このフォームを閉じ、最新の Key 一覧から再発行して新しい値を保存してください。",
-    "ru": "Операция завершена; полный ключ больше не показывается. Закройте форму, перевыпустите ключ из обновлённого списка и сохраните новое значение.",
-    "hi": "यह Key कार्रवाई पूरी है और पूरा गुप्त मान फिर नहीं दिखाया जा सकता। यह फ़ॉर्म बंद करें, नवीनतम सूची से Key रीसेट करें और नया मान सहेजें।",
-    "ms": "Operasi Key ini selesai dan rahsia penuh tidak boleh dipaparkan lagi. Tutup borang ini, tetapkan semula Key daripada senarai terkini dan simpan nilai baharu.",
-    "th": "การดำเนินการ Key นี้เสร็จแล้วและไม่สามารถแสดงข้อมูลลับทั้งหมดอีก โปรดปิดแบบฟอร์มนี้ รีเซ็ต Key จากรายการล่าสุด และบันทึกค่าใหม่"
+  "本次 Key 操作已完成。你可以复制当前密钥。": {
+    "en": "The Key operation is complete. You can copy the current secret.",
+    "ja": "キーの操作は完了しました。現在のキーをコピーできます。",
+    "ru": "Операция завершена. Вы можете скопировать текущий секретный ключ.",
+    "hi": "Key कार्रवाई पूरी हो गई है। आप मौजूदा गुप्त कुंजी कॉपी कर सकते हैं।",
+    "ms": "Operasi Key selesai. Anda boleh menyalin rahsia semasa.",
+    "th": "ดำเนินการกับ Key เสร็จแล้ว คุณสามารถคัดลอกคีย์ลับปัจจุบันได้"
   },
   "返回 Key 列表": {
     "en": "Back to Keys",

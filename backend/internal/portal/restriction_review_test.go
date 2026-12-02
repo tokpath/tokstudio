@@ -255,6 +255,10 @@ func TestPostgresRestrictionReviewReleaseRescheduleRevocationAndTakeover(t *test
 				t.Fatal("obsolete review email reached sender")
 			}
 			if change == "takeover" {
+				due, err := f.a.Operations.DueOperatorReviewsPage(ctx, "", 10)
+				if err != nil || len(due) != 1 || due[0].OperatorID != f.a.Installation.OperatorID || !due[0].Restriction {
+					t.Fatal("due discovery did not follow transferred responsibility", due, err)
+				}
 				states, e := f.a.Operations.RunRestrictionReviews(ctx, channel.Operator.ID)
 				if e != nil || len(states) != 0 {
 					t.Fatal("former channel retained customer review", states, e)

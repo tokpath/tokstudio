@@ -118,8 +118,84 @@ func Apply(gdb *gorm.DB, modules []ModuleMigrations) error {
 				return err
 			}
 		}
-		return nil
+		return publishReadinessStamp(tx, migrations, modules)
 	})
+}
+
+func migrationFingerprint(migrations map[string]appliedMigration) string {
+	keys := make([]string, 0, len(migrations))
+	for key := range migrations {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	digest := sha256.New()
+	for _, key := range keys {
+		row := migrations[key]
+		fmt.Fprintf(digest, "%q %q %q\n", row.Module, row.Version, row.Checksum)
+	}
+	return hex.EncodeToString(digest.Sum(nil))
+}
+
+func publishReadinessStamp(tx *gorm.DB, migrations []migration, modules []ModuleMigrations) error {
+	var hasTable bool
+	if err := tx.Raw(`SELECT to_regclass('schema_migration_readiness') IS NOT NULL`).Row().Scan(&hasTable); err != nil || !hasTable {
+		return err
+	}
+	// Re-read the ledger under the same singleton lock its invalidation trigger
+	// uses. A concurrent manual change cannot leave an outdated stamp ready.
+	var singleton bool
+	if err := tx.Raw(`SELECT id FROM schema_migration_readiness WHERE id=TRUE FOR UPDATE`).Row().Scan(&singleton); err != nil {
+		return err
+	}
+	applied, err := loadApplied(tx)
+	if err != nil {
+		return err
+	}
+	if err := verifyApplied(migrations, modules, applied, false); err != nil {
+		return err
+	}
+	for _, item := range migrations {
+		if _, found := applied[item.module+"/"+item.version]; !found {
+			return fmt.Errorf("%w: %s/%s", ErrMigrationMissing, item.module, item.version)
+		}
+	}
+	result := tx.Exec(`UPDATE schema_migration_readiness SET fingerprint=? WHERE id=TRUE`, migrationFingerprint(applied))
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return fmt.Errorf("%w: schema readiness stamp", ErrMigrationMissing)
+	}
+	return nil
+}
+
+// MigrationFingerprint identifies the exact full app plan for cheap ongoing
+// readiness checks. The full startup check still verifies each migration row.
+func MigrationFingerprint(modules []ModuleMigrations) (string, error) {
+	migrations, err := plan(modules)
+	if err != nil {
+		return "", err
+	}
+	expected := make(map[string]appliedMigration, len(migrations))
+	for _, item := range migrations {
+		expected[item.module+"/"+item.version] = appliedMigration{item.module, item.version, item.checksum}
+	}
+	return migrationFingerprint(expected), nil
+}
+
+// ReadinessStamp checks the active migration ledger version in one statement.
+func ReadinessStamp(ctx context.Context, gdb *gorm.DB, expected string) error {
+	var match bool
+	if err := gdb.WithContext(ctx).Raw(`SELECT EXISTS (
+ SELECT 1 FROM schema_identity i JOIN schema_migration_readiness s ON s.id=i.id
+ WHERE i.id=TRUE AND i.generation=? AND s.fingerprint=?
+ )`, SchemaGeneration, expected).Row().Scan(&match); err != nil {
+		return err
+	}
+	if !match {
+		return fmt.Errorf("%w: schema readiness stamp", ErrMigrationChanged)
+	}
+	return nil
 }
 
 func initializeGeneration(tx *gorm.DB) error {

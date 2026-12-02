@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ArrowUpRight, Code2, KeyRound, Layers3, ReceiptText, ShieldCheck } from "lucide-react";
 import { request } from "@/lib/api-client";
-import { collection, PlanSchema, PublicContextSchema, type Plan } from "@/lib/contracts";
+import { PublicContextSchema, type Plan } from "@/lib/contracts";
 import { useProduct } from "./context";
 import { Empty, ErrorPanel, Heading, Loading, Money, Notice } from "./shared";
 import { Card } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { ContextHelp, CopyButton } from "./customer-ui";
 import { capabilityLabels, ModelCatalog, usePublicModels } from "./customer-models";
 import { isPurchasablePlan, planPeriods, totalCredits } from "./customer-finance";
 import { FieldHelp } from "./field-help";
+import { publicPlanList } from "./resource-page-query";
 
 type CampaignLink = { plan?: string; activity?: string; invite?: string };
 export function purchaseURL(planID: string, customer: boolean, campaign?: CampaignLink) {
@@ -41,8 +42,8 @@ function PublicPlanCard({ plan, campaign }: { plan: Plan; campaign?: CampaignLin
 export function PublicHome() {
   const { t } = useI18n();
   const { context, session } = useProduct();
-  const models = usePublicModels();
-  const plans = useQuery({ queryKey: ["public-plans"], queryFn: () => request("/api/v1/public/plans", collection(PlanSchema)) });
+  const models = usePublicModels(true);
+  const plans = useQuery(publicPlanList({ featured: true }));
   const purchasable = (plans.data?.items || []).filter(isPurchasablePlan);
   return <main className="mx-auto max-w-[1360px] px-5 pb-16 pt-10 lg:px-8 lg:pt-12">
     <section className="th-hero">
@@ -50,7 +51,7 @@ export function PublicHome() {
       <div className="th-hero-console"><div className="th-console-content">
         <div className="flex items-center justify-between gap-3"><span className="th-eyebrow th-console-note">{t("YOUR MODEL WORKSPACE")}</span><ShieldCheck className="size-5 text-[#9dbdff]" /></div>
         <div className="th-console-endpoint"><div className="mb-4 flex items-center gap-2"><span className="rounded-md border border-[#4c6386] px-2 py-1 font-mono text-[10px] text-[#b8cfff]">API</span><span className="text-xs th-console-note">{t("品牌 API Base URL")}</span></div><code className="block break-all text-sm leading-7 text-[#edf4ff]">{context?.brand.api_base_url || t("品牌 API 入口待配置")}</code>{context?.brand.api_base_url && <div className="th-console-copy mt-4"><CopyButton value={context.brand.api_base_url} label={t("复制 Base URL")} /></div>}</div>
-        <ol className="space-y-5">{[{ title: "选择模型与套餐", copy: "同一账号额度适用于当前经营方开放的模型。" }, { title: "创建应用 Key", copy: "保存一次性密钥，按需限制预算与模型。" }, { title: "复制代码，核对消费", copy: "在接入页获取示例，运行后查看请求账单。" }].map((item, index) => <li key={item.title} className="flex items-start gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-lg border border-[#415777] font-mono text-xs text-[#b8cfff]">{index + 1}</span><div className="min-w-0"><p className="text-sm font-medium">{t(item.title)}</p><p className="mt-1 text-xs leading-6 th-console-note">{t(item.copy)}</p></div></li>)}</ol>
+        <ol className="space-y-5">{[{ title: "选择模型与套餐", copy: "同一账号额度适用于当前经营方开放的模型。" }, { title: "创建应用 Key", copy: "保存密钥，按需限制预算与模型。" }, { title: "复制代码，核对消费", copy: "在接入页获取示例，运行后查看请求账单。" }].map((item, index) => <li key={item.title} className="flex items-start gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-lg border border-[#415777] font-mono text-xs text-[#b8cfff]">{index + 1}</span><div className="min-w-0"><p className="text-sm font-medium">{t(item.title)}</p><p className="mt-1 text-xs leading-6 th-console-note">{t(item.copy)}</p></div></li>)}</ol>
         <Link href="/workspace/models" className="mt-6 flex items-center justify-between gap-3 border-t border-[#3a4b65] pt-5 text-sm text-[#c7d9ff]"><span className="flex items-center gap-2"><Code2 className="size-4" />{t("查看接入指南与代码")}</span><ArrowUpRight className="size-4 shrink-0" /></Link>
       </div></div>
     </section>
@@ -73,7 +74,7 @@ export function PlansPage() {
   useEffect(() => { const query = new URLSearchParams(window.location.search); setCampaign({ plan: query.get("plan") || undefined, activity: query.get("kol_activity") || undefined, invite: query.get("invite_code") || query.get("invite") || undefined }); }, []);
   const invitationQuery = campaign?.invite ? `?invite_code=${encodeURIComponent(campaign.invite)}` : "";
   const invitation = useQuery({ queryKey: ["public-plan-context", campaign?.invite], queryFn: () => request(`/api/v1/public/context${invitationQuery}`, PublicContextSchema), enabled: !!campaign?.invite && session?.kind !== "customer" });
-  const data = useQuery({ queryKey: ["public-plans", campaign?.invite || ""], queryFn: () => request(`/api/v1/public/plans${invitationQuery}`, collection(PlanSchema)), enabled: campaign !== undefined });
+  const data = useQuery({ ...publicPlanList({ invite: session?.kind === "customer" ? undefined : campaign?.invite }), enabled: campaign !== undefined });
   const operator = session?.kind === "customer" ? session.operator : invitation.data?.operator || context?.operator;
   const purchasable = (data.data?.items || []).filter(isPurchasablePlan);
   return <main className="mx-auto max-w-[1300px] px-5 py-12 lg:px-8"><Heading eyebrow={operator?.name} title={t("通用 ATG 套餐")} description={t("为当前经营方的开放模型购买通用服务额度。可直接购包，无须先充值。")} actions={<Button asChild variant="outline"><Link href="/models">{t("先查看模型与价格")}</Link></Button>} />{campaign?.activity && <div className="mb-5"><Notice><p>{t("你正在查看分享的套餐活动。登录后会核实直属邀请关系、期限与剩余名额。")}</p><p className="mt-2">{t("已有账号的经营方和邀请人不会因打开链接而改变。")}</p></Notice></div>}{operator && <div className="mb-6 rounded-control border border-hairline p-4 text-sm"><p>{t("实际经营方：")} <strong>{operator.name}</strong>{operator.legal_name ? ` · ${operator.legal_name}` : ""}<FieldHelp title={t("调用价格与服务范围")}><p>{t("收款并负责交付，价格包含相关税费。最终活动权益、有效期和支付方式在结算前统一确认。")}</p></FieldHelp></p></div>}{data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : !purchasable.length ? <Empty title={t("当前没有可购买的套餐")}>{t("经营方完成商品与收款配置后会在这里展示。")}</Empty> : <><div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{purchasable.map(plan => <PublicPlanCard key={plan.id} plan={plan} campaign={campaign} />)}</div>{campaign?.plan && !purchasable.some(item => item.id === campaign.plan) && <div className="mt-5"><Notice>{t("链接中的套餐当前不可购买，请选择目录中的可用套餐。")}</Notice></div>}</>}{invitation.isError && <div className="mt-5"><ErrorPanel error={invitation.error} retry={() => void invitation.refetch()} /></div>}<div className="mt-8 flex flex-wrap gap-6 text-sm text-ink-secondary"><div>{t("套餐怎样生效与到期")}<FieldHelp title={t("套餐怎样生效与到期")}><p>{t("足额付款并成功交付后生效。每份套餐独立计算有效期，月、季、年均从交付日起按日历期间计算。多份可并存，正常到期余量不结转。")}</p><p>{t("自动续费需要单独授权；提前用完不会提前自动续费，续费条件变差须重新确认。")}</p></FieldHelp></div><div>{t("付款、退款与使用记录")}<FieldHelp title={t("付款、退款与使用记录")}><p>{t("套餐不提供一般性退款；重复、错误交易、未交付或无法履约的问题通过异常流程办理。未使用且未占用的 结算币种 支付余额可申请退回。")}</p><p>{t("购买后在工作台创建 Key、获取接入代码，并在用量账单查看价格与费用依据。")}</p></FieldHelp></div></div></main>;

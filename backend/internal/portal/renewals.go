@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
+	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/operations"
@@ -147,6 +148,9 @@ func (a *Application) checkRenewal(ctx context.Context, p renewalJobPayload) err
 		return nil
 	}
 	_, e = a.Commerce.RenewSubscription(ctx, nil, subscription.ID, subscription.NextDueAt)
+	if errors.Is(e, cooperation.ErrCoverage) {
+		return a.waitForRenewalCoverage(ctx, subscription.ID, subscription.NextDueAt)
+	}
 	if businessUnavailable(e) || (p.Stage != renewalDue && errors.Is(e, commerce.ErrRenewalNotDue)) {
 		return nil
 	}

@@ -19,16 +19,20 @@ import (
 )
 
 type Metrics struct {
-	Registry *prometheus.Registry
-	requests *prometheus.CounterVec
-	duration *prometheus.HistogramVec
-	jobs     *prometheus.CounterVec
+	Registry            *prometheus.Registry
+	requests            *prometheus.CounterVec
+	duration            *prometheus.HistogramVec
+	jobs                *prometheus.CounterVec
+	verificationMail    *prometheus.CounterVec
+	verificationMailAge *prometheus.HistogramVec
 }
 
 func New() *Metrics {
 	r := prometheus.NewRegistry()
 	m := &Metrics{Registry: r, requests: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "tokenhub_http_requests_total", Help: "HTTP requests by registered route and outcome."}, []string{"method", "route", "status_class"}), duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "tokenhub_http_request_duration_seconds", Help: "HTTP request duration, including streamed response lifetime.", Buckets: []float64{.01, .05, .1, .5, 1, 5, 15, 60, 300}}, []string{"method", "route"}), jobs: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "tokenhub_worker_jobs_total", Help: "Durable worker job attempts by type and outcome."}, []string{"kind", "outcome"})}
-	r.MustRegister(m.requests, m.duration, m.jobs, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	m.verificationMail = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "tokenhub_verification_mail_total", Help: "Verification mail worker outcomes. Accepted means accepted by SMTP."}, []string{"outcome"})
+	m.verificationMailAge = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "tokenhub_verification_mail_age_seconds", Help: "Time from queue insertion to the observed verification mail outcome.", Buckets: []float64{1, 5, 15, 30, 60, 120, 240, 300, 600}}, []string{"outcome"})
+	r.MustRegister(m.requests, m.duration, m.jobs, m.verificationMail, m.verificationMailAge, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	return m
 }
 func (m *Metrics) Handler() gin.HandlerFunc {
@@ -92,4 +96,12 @@ func (m *Metrics) Job(kind string, failed bool) {
 		outcome = "retry_or_review"
 	}
 	m.jobs.WithLabelValues(kind, outcome).Inc()
+}
+
+func (m *Metrics) VerificationMail(outcome string, age time.Duration) {
+	switch outcome {
+	case "accepted", "expired_unsent", "superseded", "retry", "exhausted":
+		m.verificationMail.WithLabelValues(outcome).Inc()
+		m.verificationMailAge.WithLabelValues(outcome).Observe(max(0, age.Seconds()))
+	}
 }

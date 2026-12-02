@@ -256,7 +256,7 @@ func (s *Service) GetOrder(ctx context.Context, tx *gorm.DB, customerID, orderID
 	return Order(r), classify(err)
 }
 func (s *Service) CloseOrder(ctx context.Context, tx *gorm.DB, customerID, orderID string, proof PaymentClosureProof) (out Order, err error) {
-	if !proof.VerifiedUnpaid || strings.TrimSpace(proof.EvidenceReference) == "" {
+	if (!proof.VerifiedUnpaid && !proof.VerifiedFullyRefunded) || strings.TrimSpace(proof.EvidenceReference) == "" {
 		return out, ErrPaymentUnknown
 	}
 	err = s.within(ctx, tx, func(tx *gorm.DB) error {

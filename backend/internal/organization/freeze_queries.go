@@ -21,6 +21,17 @@ func (s *Service) ScopeFreezeReviewCandidates(ctx context.Context, tx *gorm.DB, 
 	return scopeFreezeSpace(s.dbFor(ctx, tx).Table("organization_scope_freezes f"), operator).Where("f.enabled")
 }
 
+// DueScopeFreezeReviewOwners starts at due restrictions and assigns each one to
+// the current service owner, including after a channel takeover.
+func (s *Service) DueScopeFreezeReviewOwners(ctx context.Context, tx *gorm.DB) *gorm.DB {
+	return s.dbFor(ctx, tx).Table("organization_scope_freezes f").
+		Select(`f.scope_kind,f.scope_id,f.action,f.version,f.review_due_at,
+		 CASE f.scope_kind WHEN 'operator' THEN f.scope_id WHEN 'customer' THEN o.operator_id ELSE b.owner_operator_id END AS operator_id`).
+		Joins("LEFT JOIN organization_service_ownerships o ON f.scope_kind='customer' AND o.customer_id=f.scope_id AND o.ended_at IS NULL").
+		Joins("LEFT JOIN organization_brands b ON f.scope_kind='brand' AND b.id=f.scope_id").
+		Where("f.enabled AND f.review_due_at<=statement_timestamp()")
+}
+
 // ScopeFreezesDueForReview is a trusted worker query, not a directory endpoint.
 // Lock the actual decisions until notifications commit, so a concurrent release
 // or reschedule cannot be followed by a notice based on a stale decision.

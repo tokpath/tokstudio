@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import { APIError, request, newActionKey } from "@/lib/api-client";
+import { refreshCommandQueries } from "@/lib/command-refresh";
 import { previewDecimal, formatDecimal } from "@/lib/decimal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -57,8 +58,18 @@ export function useCommand<Output>(path: string, schema: z.ZodType<Output>, meth
     if (!attempt.current || (!unresolved && attempt.current.fingerprint !== fingerprint)) attempt.current = { key: newActionKey(), fingerprint, body };
     const current = attempt.current;
     setBusy(true); setError(undefined);
-    try { const value = await request(path, schema, { method, body: current.body, actionKey: current.key, onUploadProgress: options?.onUploadProgress }); setResult(value); attempt.current = undefined; if (options?.invalidateQueries !== false) await cache.invalidateQueries(); return value; }
-    catch (e) { setError(e); if(e instanceof APIError && e.code==="channel_takeover_restricted") await cache.invalidateQueries(); return undefined; }
+    try {
+      const value = await request(path, schema, { method, body: current.body, actionKey: current.key, onUploadProgress: options?.onUploadProgress });
+      setResult(value);
+      attempt.current = undefined;
+      if (options?.invalidateQueries !== false) refreshCommandQueries(cache, path);
+      return value;
+    }
+    catch (e) {
+      setError(e);
+      if (e instanceof APIError && e.code === "channel_takeover_restricted") void cache.invalidateQueries({ queryKey: ["session"], exact: true });
+      return undefined;
+    }
     finally { setBusy(false); }
   }
   function reset() { attempt.current = undefined; setResult(undefined); setError(undefined); }

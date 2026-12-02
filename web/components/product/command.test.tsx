@@ -16,3 +16,21 @@ it("retries the same unknown operation with its exact body, then gives a new act
   expect(fetch.mock.calls[0][1].headers.get("Idempotency-Key")).toBe(fetch.mock.calls[1][1].headers.get("Idempotency-Key")); expect(fetch.mock.calls[1][1].body).toBe(fetch.mock.calls[0][1].body);
   await act(async () => { await result.current.run({ amount_money: "2" }); }); expect(fetch.mock.calls[2][1].headers.get("Idempotency-Key")).not.toBe(fetch.mock.calls[1][1].headers.get("Idempotency-Key"));
 });
+
+it("refreshes related queries within the affected operating space", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ id: "receipt-1", status: "recorded" })));
+  const cache = new QueryClient();
+  const operatorPayments = ["resource", "/api/v1/operators/one/payments"];
+  const operatorOverview = ["operator-home", "one", "overview"];
+  const otherPayments = ["resource", "/api/v1/operators/two/payments"];
+  const publicContext = ["public-context"];
+  for (const key of [operatorPayments, operatorOverview, otherPayments, publicContext]) cache.setQueryData(key, {});
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={cache}>{children}</QueryClientProvider>;
+  const command = renderHook(() => useCommand("/api/v1/operators/one/payments", CommandResultSchema), { wrapper });
+  await act(async () => { await command.result.current.run({}); });
+  expect(cache.getQueryState(operatorPayments)?.isInvalidated).toBe(true);
+  expect(cache.getQueryState(operatorOverview)?.isInvalidated).toBe(true);
+  expect(cache.getQueryState(otherPayments)?.isInvalidated).toBe(false);
+  expect(cache.getQueryState(publicContext)?.isInvalidated).toBe(false);
+  cache.clear();
+});

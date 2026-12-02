@@ -178,6 +178,7 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 			c.Header("Location", path)
 			c.Header("Retry-After", "3")
 			c.Header("X-TokenHub-Request-ID", request.ID)
+			c.Header("X-TokenHub-Request-Status", request.Status)
 			c.JSON(http.StatusAccepted, imageTaskView(request))
 			return
 		}
@@ -229,11 +230,15 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 			c.Writer.Flush()
 			return
 		}
+		if out.Request.ID != "" {
+			c.Header("X-TokenHub-Request-ID", out.Request.ID)
+			c.Header("X-TokenHub-Request-Status", out.Request.Status)
+			c.Set("request_id", out.Request.ID)
+		}
 		if e != nil {
 			handleError(c, e)
 			return
 		}
-		c.Header("X-TokenHub-Request-ID", out.Request.ID)
 		if len(out.Result.Binary) > 0 && (op != modelruntime.Video || len(out.Result.Output) == 0) {
 			c.Data(200, out.Result.ContentType, out.Result.Binary)
 			return
@@ -363,20 +368,29 @@ func (a *Application) videoContent(c *gin.Context) {
 	}
 	c.Data(200, result.ContentType, result.Binary)
 }
-func (a *Application) requestDTO(ctx context.Context, r usage.Request) (gin.H, error) {
+func requestSummaryDTO(r usage.Request, keyName *string) gin.H {
 	held := ledger.Zero()
 	switch r.Status {
 	case "accepted", "executing", "submitted", "awaiting_usage":
 		held = r.EstimateATG
 	}
 	name := "网页体验"
-	if key, e := a.Usage.GetKey(ctx, r.CustomerID, r.KeyID); e == nil {
-		name = key.Name
+	if keyName != nil {
+		name = *keyName
 	}
 	out := gin.H{"id": r.ID, "model_id": r.ModelID, "key_name": name, "source": r.Source, "status": r.Status, "actual_atg": r.ActualATG, "charged_atg": r.ChargedATG, "corrected_atg": r.CorrectedATG, "corrected_charged_atg": r.CorrectedChargedATG, "net_actual_atg": r.ActualATG.Sub(r.CorrectedATG), "net_charged_atg": r.ChargedATG.Sub(r.CorrectedChargedATG), "held_atg": held, "created_at": r.AcceptedAt, "reason": r.Reason}
 	if r.DeliveredAt != nil {
 		out["delivered_at"] = r.DeliveredAt
 	}
+	return out
+}
+
+func (a *Application) requestDTO(ctx context.Context, r usage.Request) (gin.H, error) {
+	var keyName *string
+	if key, e := a.Usage.GetKey(ctx, r.CustomerID, r.KeyID); e == nil {
+		keyName = &key.Name
+	}
+	out := requestSummaryDTO(r, keyName)
 	meta, e := a.Usage.ResultMetadata(ctx, r.CustomerID, r.ID)
 	if e != nil {
 		return nil, e
@@ -399,16 +413,11 @@ func (a *Application) requests(c *gin.Context) {
 	next := ""
 	if len(rows) > 50 {
 		rows = rows[:50]
-		next = usage.RequestCursor(rows[49])
+		next = usage.RequestCursor(rows[49].Request)
 	}
-	items := []any{}
+	items := make([]gin.H, 0, len(rows))
 	for _, r := range rows {
-		dto, e := a.requestDTO(c.Request.Context(), r)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		items = append(items, dto)
+		items = append(items, requestSummaryDTO(r.Request, r.KeyName))
 	}
 	c.JSON(200, gin.H{"items": items, "next_cursor": next})
 }
@@ -426,7 +435,7 @@ func (a *Application) requestDetail(c *gin.Context) {
 	c.JSON(200, dto)
 }
 func (a *Application) requestResult(c *gin.Context) {
-	result, e := a.Usage.ReadResult(c.Request.Context(), subject(c).Customer.Customer.ID, c.Param("id"))
+	result, e := a.Usage.ReadCustomerResult(c.Request.Context(), subject(c).Customer.Customer.ID, c.Param("id"))
 	if e != nil {
 		handleError(c, e)
 		return
@@ -604,7 +613,7 @@ func (a *Application) writeAPIModels(c *gin.Context, imagesOnly bool) {
 		handleError(c, e)
 		return
 	}
-	rows, e := a.callableCatalog(ctx, op)
+	rows, e := a.callableCatalog(ctx, op, false)
 	if e != nil {
 		handleError(c, e)
 		return

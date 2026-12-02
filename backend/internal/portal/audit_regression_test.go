@@ -325,6 +325,29 @@ func TestPostgresSuccessfulStreamReturnsBilledRequestNumber(t *testing.T) {
 	if len(items) != 1 || response.Header.Get("X-TokenHub-Request-ID") != items[0].(map[string]any)["id"] {
 		t.Fatal("stream header did not identify the billed request")
 	}
+	replay, err := http.NewRequestWithContext(ctx, "POST", req.URL.String(), strings.NewReader(string(body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay.Header = req.Header.Clone()
+	replayed, err := http.DefaultClient.Do(replay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer replayed.Body.Close()
+	var failed struct {
+		Error struct {
+			RequestID string `json:"request_id"`
+		}
+	}
+	if err = json.NewDecoder(replayed.Body).Decode(&failed); err != nil {
+		t.Fatal(err)
+	}
+	requestID := response.Header.Get("X-TokenHub-Request-ID")
+	if replayed.StatusCode != http.StatusGone || replayed.Header.Get("X-TokenHub-Request-Status") != "completed" ||
+		replayed.Header.Get("X-TokenHub-Request-ID") != requestID || failed.Error.RequestID != requestID {
+		t.Fatalf("stream replay lost original receipt: %d, %v", replayed.StatusCode, failed)
+	}
 }
 
 func TestPostgresCustomerCanFindAndCancelOlderRenewalWhilePaused(t *testing.T) {

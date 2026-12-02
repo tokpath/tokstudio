@@ -18,6 +18,7 @@ const (
 	KVoucherFormClaimed     = "claimed"
 	KVoucherFormUnavailable = "unavailable"
 	KVoucherFormPreparing   = "preparing"
+	KVoucherFormRecoverable = "recoverable"
 )
 
 var (
@@ -29,10 +30,14 @@ var (
 // have sent their original form to the payer through a normal order response.
 type storedCheckout struct {
 	Checkout
-	KVoucherSingleUse bool `json:"kvoucher_single_use,omitempty"`
+	KVoucherSingleUse   bool `json:"kvoucher_single_use,omitempty"`
+	KVoucherFormPending bool `json:"kvoucher_form_pending,omitempty"`
 }
 
 func (c storedCheckout) kvoucherFormState(claimedAt *time.Time) string {
+	if c.KVoucherFormPending {
+		return KVoucherFormRecoverable
+	}
 	if !c.KVoucherSingleUse || c.URL == "" || len(c.FormFields) == 0 {
 		return KVoucherFormUnavailable
 	}
@@ -40,6 +45,54 @@ func (c storedCheckout) kvoucherFormState(claimedAt *time.Time) string {
 		return KVoucherFormClaimed
 	}
 	return KVoucherFormReady
+}
+
+// Save the accepted provider order before another external request. A process
+// interruption can then be recovered by querying the original transaction.
+func (s *Service) saveKVoucherOrder(ctx context.Context, order Order, checkout Checkout) error {
+	checkout.PaymentQuote, checkout.FeeQuote = order.PaymentQuote, order.FeeQuote
+	checkout.PayMoney = &order.Money
+	orderCipher, err := s.seal(order)
+	if err != nil {
+		return err
+	}
+	checkoutCipher, err := s.seal(storedCheckout{Checkout: checkout, KVoucherFormPending: true})
+	if err != nil {
+		return err
+	}
+	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	result := s.DB.WithContext(persistCtx).Table("payments_intents").
+		Where("operator_id=? AND merchant_id=? AND order_id=? AND state='executing'", order.OperatorID, order.MerchantID, order.ID).
+		Updates(map[string]any{"provider_id": checkout.ProviderID, "order_ciphertext": orderCipher, "checkout_ciphertext": checkoutCipher, "updated_at": gorm.Expr("clock_timestamp()")})
+	if result.Error != nil || result.RowsAffected != 1 {
+		return ErrOutcomeUnknown
+	}
+	return nil
+}
+
+// Only a fresh provider confirmation that this original order is unpaid can
+// make a missing form reissuable. An executing attempt gets time to finish.
+func (s *Service) recoverKVoucherCheckout(ctx context.Context, merchant Merchant, order Order) error {
+	var row intentRow
+	const recoverable = `operator_id=? AND merchant_id=? AND order_id=? AND provider_id=?
+ AND (state='outcome_unknown' OR (state='executing' AND updated_at<=clock_timestamp()-interval '30 seconds'))
+ AND kvoucher_terminal_checked_at IS NULL AND clock_timestamp()<?`
+	query := s.DB.WithContext(ctx).Table("payments_intents").Where(recoverable, merchant.OperatorID, merchant.ID, order.ID, order.ProviderID, kvoucherCheckoutDeadline(order))
+	result := query.Select("checkout_ciphertext").Limit(1).Find(&row)
+	if result.Error != nil || result.RowsAffected == 0 || row.CheckoutCiphertext == "" {
+		return result.Error
+	}
+	var saved storedCheckout
+	if err := s.open(row.CheckoutCiphertext, &saved); err != nil {
+		return err
+	}
+	if !saved.KVoucherFormPending || saved.ProviderID != order.ProviderID {
+		return nil
+	}
+	return s.DB.WithContext(ctx).Table("payments_intents").Where(recoverable, merchant.OperatorID, merchant.ID, order.ID, order.ProviderID, kvoucherCheckoutDeadline(order)).
+		Where("checkout_ciphertext=?", row.CheckoutCiphertext).
+		Updates(map[string]any{"state": "created", "updated_at": gorm.Expr("clock_timestamp()")}).Error
 }
 
 func (c Checkout) withoutForm() Checkout {
@@ -161,7 +214,7 @@ func (s *Service) OpenKVoucherCheckout(ctx context.Context, id string, expectedG
 			updates["checkout_issue_until"] = nil
 			initial = state.saved.Checkout
 		} else {
-			if gkashCartHash(state.saved.FormFields) == "" {
+			if !state.saved.KVoucherFormPending && gkashCartHash(state.saved.FormFields) == "" {
 				return ErrCheckoutUnavailable
 			}
 			updates["checkout_issue_until"] = state.now.Add(time.Minute)
@@ -256,8 +309,8 @@ func (s *Service) reissueKVoucherCheckout(ctx context.Context, state kvoucherChe
 			return err
 		}
 		prior := current.saved.PayMoney
-		if form.Money == nil || prior == nil || form.Money.Currency != "MYR" || form.Money.Validate() != nil ||
-			prior.Currency != form.Money.Currency || prior.Amount.Cmp(form.Money.Amount) != 0 {
+		if form.Money == nil || form.Money.Currency != "MYR" || form.Money.Validate() != nil ||
+			(!current.saved.KVoucherFormPending && (prior == nil || prior.Currency != form.Money.Currency || prior.Amount.Cmp(form.Money.Amount) != 0)) {
 			return ErrCheckoutMismatch
 		}
 		cartHash := gkashCartHash(form.Fields)
@@ -284,18 +337,25 @@ func (s *Service) reissueKVoucherCheckout(ctx context.Context, state kvoucherChe
 		if result.RowsAffected != 1 {
 			return ErrCheckoutUnavailable
 		}
+		checkout = current.saved.Checkout
+		checkout.URL, checkout.FormFields, checkout.PayMoney = form.Action, form.Fields, form.Money
+		updates := map[string]any{"checkout_claimed_at": current.now, "checkout_issue_until": nil}
+		if current.saved.KVoucherFormPending {
+			cipher, err := s.seal(storedCheckout{Checkout: checkout, KVoucherSingleUse: true})
+			if err != nil {
+				return err
+			}
+			updates["checkout_ciphertext"] = cipher
+		}
 		result = tx.Table("payments_intents").
 			Where("operator_id=? AND merchant_id=? AND order_id=? AND checkout_generation=?", state.OperatorID, state.MerchantID, state.OrderID, generation).
-			Updates(map[string]any{"checkout_claimed_at": current.now, "checkout_issue_until": nil})
+			Updates(updates)
 		if result.Error != nil {
 			return result.Error
 		}
 		if result.RowsAffected != 1 {
 			return ErrCheckoutUnavailable
 		}
-		checkout = current.saved.Checkout
-		checkout.URL = form.Action
-		checkout.FormFields = form.Fields
 		return nil
 	})
 	if err != nil {

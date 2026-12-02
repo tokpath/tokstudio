@@ -223,6 +223,41 @@ func TestPostgresVerificationMailFailureRetriesOriginalPayload(t *testing.T) {
 	mustOK(t, status, out)
 }
 
+func TestPostgresVerificationMailReportsExpiredBeforeSend(t *testing.T) {
+	f := setupPortal(t)
+	f.openRegistration(t)
+	issue := map[string]string{"email": "smtp-expired@example.test", "password": "customer-password-test", "display_name": "Expired mail"}
+	status, issued, _ := f.call(t, "POST", "/v1/auth/registrations", issue, "")
+	mustOK(t, status, issued)
+	if err := f.a.DB.Exec(`UPDATE durable_jobs SET payload=jsonb_set(payload,'{expires_at}',to_jsonb(clock_timestamp()-interval '1 second'))
+		WHERE queue='portal-mail' AND payload->>'verification_id'=?`, issued["registration_id"]).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.RunMailJobs(t.Context(), "smtp-expired", 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.box.messages) != 0 {
+		t.Fatal("an expired code reached SMTP")
+	}
+	families, err := f.a.Metrics.Registry.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, family := range families {
+		if family.GetName() != "tokenhub_verification_mail_total" {
+			continue
+		}
+		for _, metric := range family.GetMetric() {
+			for _, label := range metric.GetLabel() {
+				if label.GetName() == "outcome" && label.GetValue() == "expired_unsent" && metric.GetCounter().GetValue() == 1 {
+					return
+				}
+			}
+		}
+	}
+	t.Fatal("expired verification mail was absent from worker metrics")
+}
+
 func TestPostgresPasswordResetCodesKeepCustomerAndStaffSeparate(t *testing.T) {
 	f := setupPortal(t)
 	f.openRegistration(t)

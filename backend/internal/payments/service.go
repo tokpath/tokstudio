@@ -26,6 +26,7 @@ var schema string
 //go:embed zzzzzzzzzzzzz_refund_callback_recovery.sql
 //go:embed zzzzzzzzzzzzzz_kvoucher_checkout_claim.sql
 //go:embed zzzzzzzzzzzzzzz_kvoucher_terminal_status.sql
+//go:embed zzzzzzzzzzzzzzzz_kvoucher_review.sql
 var migrationFS embed.FS
 
 //go:embed zz_refund_executions.sql
@@ -79,10 +80,13 @@ var kvoucherCheckoutClaimSchema string
 //go:embed zzzzzzzzzzzzzzz_kvoucher_terminal_status.sql
 var kvoucherTerminalSchema string
 
+//go:embed zzzzzzzzzzzzzzzz_kvoucher_review.sql
+var kvoucherReviewSchema string
+
 func Migrations() (string, fs.FS) { return "payments", migrationFS }
 
 func Schema() string {
-	return schema + "\n" + refundExecutionSchema + "\n" + refundFactBindingSchema + "\n" + supportedAssetSchema + "\n" + refundClosureSchema + "\n" + receiptValuationSchema + "\n" + receiptRecoverySchema + "\n" + nativeSettlementSchema + "\n" + paymentQuoteSchema + "\n" + sharedMethodsSchema + "\n" + methodCatalogSchema + "\n" + methodCapabilitiesSchema + "\n" + simpleWithdrawalsSchema + "\n" + fxRefreshIntervalSchema + "\n" + orderPaymentIndexesSchema + "\n" + refundCallbackRecoverySchema + "\n" + kvoucherCheckoutClaimSchema + "\n" + kvoucherTerminalSchema
+	return schema + "\n" + refundExecutionSchema + "\n" + refundFactBindingSchema + "\n" + supportedAssetSchema + "\n" + refundClosureSchema + "\n" + receiptValuationSchema + "\n" + receiptRecoverySchema + "\n" + nativeSettlementSchema + "\n" + paymentQuoteSchema + "\n" + sharedMethodsSchema + "\n" + methodCatalogSchema + "\n" + methodCapabilitiesSchema + "\n" + simpleWithdrawalsSchema + "\n" + fxRefreshIntervalSchema + "\n" + orderPaymentIndexesSchema + "\n" + refundCallbackRecoverySchema + "\n" + kvoucherCheckoutClaimSchema + "\n" + kvoucherTerminalSchema + "\n" + kvoucherReviewSchema
 }
 
 type Authorizer interface {
@@ -404,7 +408,13 @@ func (s *Service) Create(ctx context.Context, operator, merchant string, o Order
 	var checkout Checkout
 	callErr := quoteErr
 	if callErr == nil {
-		checkout, callErr = d.Create(ctx, m, o)
+		if k, ok := d.(KVoucher); ok {
+			checkout, callErr = k.create(ctx, m, o, func(partial Checkout) error {
+				return s.saveKVoucherOrder(ctx, o, partial)
+			})
+		} else {
+			checkout, callErr = d.Create(ctx, m, o)
+		}
 	}
 	// Provider checkout includes its own payer charges and may convert currency.
 	// The submitted order amount is not a promise of the final checkout amount.
@@ -435,7 +445,8 @@ func (s *Service) Create(ctx context.Context, operator, merchant string, o Order
 	if sealErr != nil {
 		return Checkout{}, sealErr
 	}
-	cipher, sealErr := s.seal(storedCheckout{Checkout: checkout, KVoucherSingleUse: m.Driver == "kvoucher" && callErr == nil})
+	cipher, sealErr := s.seal(storedCheckout{Checkout: checkout, KVoucherSingleUse: m.Driver == "kvoucher" && callErr == nil,
+		KVoucherFormPending: m.Driver == "kvoucher" && checkout.ProviderID != "" && errors.Is(callErr, ErrOutcomeUnknown)})
 	if sealErr != nil {
 		return Checkout{}, sealErr
 	}
@@ -571,6 +582,11 @@ func (s *Service) reconcile(ctx context.Context, operator, merchant, orderID str
 }
 
 func (s *Service) recordLookupOutcome(ctx context.Context, m Merchant, o Order, lookupErr error) error {
+	if m.Driver == "kvoucher" && errors.Is(lookupErr, ErrUnpaid) {
+		if err := s.recoverKVoucherCheckout(ctx, m, o); err != nil {
+			return err
+		}
+	}
 	if errors.Is(lookupErr, ErrPaymentClosed) {
 		if err := s.recordClosedPayment(ctx, m, o); err != nil {
 			return err
@@ -578,11 +594,7 @@ func (s *Service) recordLookupOutcome(ctx context.Context, m Merchant, o Order, 
 	}
 	var terminal kvoucherTerminalStatus
 	if m.Driver == "kvoucher" && errors.As(lookupErr, &terminal) {
-		if err := s.DB.WithContext(ctx).Exec(`UPDATE payments_intents
- SET kvoucher_terminal_status=?,kvoucher_terminal_checked_at=clock_timestamp()
- WHERE merchant_id=? AND operator_id=? AND order_id=? AND provider_id=?
- AND state IN ('created','outcome_unknown') AND kvoucher_terminal_checked_at IS NULL`,
-			string(terminal), m.ID, m.OperatorID, o.ID, o.ProviderID).Error; err != nil {
+		if err := s.recordKVoucherTerminal(ctx, m, o, terminal); err != nil {
 			return err
 		}
 	}
@@ -691,6 +703,9 @@ func (s *Service) ProcessInbox(ctx context.Context, merchant, eventID string) (F
 }
 
 func (s *Service) processPaymentHint(ctx context.Context, d Driver, m Merchant, o Order, hint Hint, receivedAt time.Time) (Fact, error) {
+	if hint.Kind == "kvoucher_terminal" {
+		return Fact{}, s.processKVoucherTerminalHint(ctx, d, m, o, hint.EventID)
+	}
 	fact, e := s.lookupPayment(ctx, d, m, o)
 	if errors.Is(e, ErrPaymentClosed) && hint.Kind == "payment_closed" {
 		if e = s.recordClosedPayment(ctx, m, o); e != nil {
@@ -871,6 +886,11 @@ func (s *Service) RecordFact(ctx context.Context, m Merchant, o Order, incoming 
 			raw, _ := json.Marshal(f)
 			if e := tx.Table("payments_verified_facts").Create(map[string]any{"id": f.ID, "merchant_id": m.ID, "operator_id": m.OperatorID, "order_id": o.ID, "kind": f.Kind, "fingerprint": hash, "fact": string(raw), "valuation": "null", "state": "awaiting_settlement", "observed_at": f.ObservedAt}).Error; e != nil {
 				return e
+			}
+			if f.Kind == "receipt" && m.Driver == "kvoucher" {
+				if e := clearDisprovedKVoucherTerminal(tx, m, o); e != nil {
+					return e
+				}
 			}
 		}
 		if f.Kind == "refund" {

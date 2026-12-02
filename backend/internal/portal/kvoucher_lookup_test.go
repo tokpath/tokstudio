@@ -343,9 +343,12 @@ func TestPostgresKVoucherTimelyEvidenceRestartsOriginalDelivery(t *testing.T) {
 }
 
 func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *testing.T) {
-	var paid, terminal atomic.Bool
+	var paid, terminal, rejected atomic.Bool
 	terminal.Store(true)
 	f, merchant, rule, _ := setupCheckoutWithLookup(t, "success", &paid, func() (string, time.Time) {
+		if rejected.Load() {
+			return "rejected", time.Time{}
+		}
 		if paid.Load() {
 			return "pins_loaded", time.Time{}
 		}
@@ -429,7 +432,8 @@ func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *tes
 		row := rows[n].(map[string]any)
 		entry := row["values"].(map[string]any)
 		link := "/manage/" + op + "/orders?record=" + original
-		if entry["order_id"] != original || entry["manage_url"] != link || entry["provider_id"] != "51" || len(row["allowed_actions"].([]any)) != 0 {
+		actions := row["allowed_actions"].([]any)
+		if entry["order_id"] != original || entry["manage_url"] != link || entry["provider_id"] != "51" || len(actions) != 1 || actions[0] != "confirm_kvoucher_refund" {
 			t.Fatal("review could not locate the affected original order", entry)
 		}
 		status, context, _ := f.call(t, "GET", base+"/order-context/"+original, nil, "")
@@ -454,6 +458,27 @@ func TestPostgresKVoucherTerminalReviewFindsRetailAndProcurementOriginals(t *tes
 	mustOK(t, status, resolved)
 	if len(resolved["items"].([]any)) != 0 {
 		t.Fatal("a newly verified receipt did not clear the original review", resolved)
+	}
+	unpaid, err := f.a.Cooperation.CreatePurchaseOrder(ctx, nil, owner, child.Operator.ID, quote.ID, uuid.NewString(), ledger.FromInt64(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, result, _ = f.call(t, "POST", "/v1/operators/"+child.Operator.ID+"/procurement/"+unpaid.ID+"/checkout", map[string]any{"merchant_id": merchant, "fee_rule_id": rule}, uuid.NewString())
+	mustOK(t, status, result)
+	rejected.Store(true)
+	acceptKVoucherTestWebhook(t, f, merchant, unpaid.ID, "order.rejected")
+	action := "/payments/" + unpaid.ID + ":" + merchant + "/confirm_kvoucher_unpaid"
+	proof := map[string]string{"reference": "provider-cancelled-without-collection", "evidence": "checked the original provider order and its settlement"}
+	status, _, _ = f.call(t, "POST", "/v1/operators/"+child.Operator.ID+action, proof, uuid.NewString())
+	if status != http.StatusNotFound {
+		t.Fatal("buyer acted on supplier's payment review", status)
+	}
+	status, result, _ = f.call(t, "POST", base+action, proof, uuid.NewString())
+	mustOK(t, status, result)
+	var purchaseStatus, commitmentStatus string
+	if err = f.a.DB.Raw(`SELECT o.status,c.status FROM cooperation_purchase_orders o JOIN cooperation_sales_commitments c
+ ON c.order_id=o.id WHERE o.id=?`, unpaid.ID).Row().Scan(&purchaseStatus, &commitmentStatus); err != nil || purchaseStatus != "closed" || commitmentStatus != "released" {
+		t.Fatal("independently verified unpaid purchase kept its commitment", purchaseStatus, commitmentStatus, err)
 	}
 }
 

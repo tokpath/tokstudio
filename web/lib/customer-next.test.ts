@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authContinuation, safeCustomerNext } from "./customer-next";
+import { authContinuation, safeCustomerNext, safeWorkspaceNext } from "./customer-next";
 
 describe("authentication continuation allowlist", () => {
   it.each([
@@ -16,5 +16,11 @@ describe("authentication continuation allowlist", () => {
     const parsed = new URL(url, "https://brand.test");
     expect(parsed.searchParams.get("next")).toBe("/workspace/plans?plan=plan-one&kol_activity=kol-one");
     expect(parsed.searchParams.get("invite")).toBe("original-inviter");
+  });
+  it("resumes a known workspace route with only its safe record and section", () => {
+    expect(safeWorkspaceNext("/workspace/requests?record=req-1&next=https://other.test")).toBe("/workspace/requests?record=req-1");
+    expect(safeWorkspaceNext("/manage/operator-one/payments?section=pending&record=receipt-1")).toBe("/manage/operator-one/payments?record=receipt-1&section=pending");
+    expect(safeWorkspaceNext("//other.test/manage/operator-one/payments")).toBeUndefined();
+    expect(safeWorkspaceNext("/manage/operator-one/unknown")).toBeUndefined();
   });
 });

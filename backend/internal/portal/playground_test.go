@@ -200,8 +200,20 @@ func TestPostgresPlaygroundSharesSelectedKeyAndRecoversSlowRequest(t *testing.T)
 	for id, source := range map[string]usage.RequestSource{requestID: usage.SourcePlayground, apiID: usage.SourceAPI} {
 		status, receipt, _ := f.call(t, "GET", "/v1/me/requests/"+id, nil, "")
 		mustOK(t, status, receipt)
-		if receipt["source"] != string(source) || receipt["key_name"] != selected.Name {
+		if receipt["source"] != string(source) || receipt["key_name"] != selected.Name || receipt["components"] == nil {
 			t.Fatalf("request history lost key or source: %v", receipt)
+		}
+	}
+	status, list, _ := f.call(t, "GET", "/v1/me/requests", nil, "")
+	mustOK(t, status, list)
+	items := list["items"].([]any)
+	if len(items) != 2 {
+		t.Fatal("billing list lost either request", list)
+	}
+	for _, item := range items {
+		row := item.(map[string]any)
+		if row["key_name"] != selected.Name || row["net_charged_atg"] != "0.015" || row["components"] != nil || row["allocations"] != nil || row["result_url"] != nil {
+			t.Fatal("billing list returned a misleading or non-summary record", row)
 		}
 	}
 	var count int64

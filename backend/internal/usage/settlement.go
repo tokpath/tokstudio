@@ -3,6 +3,7 @@ package usage
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math/big"
 
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
@@ -20,6 +21,8 @@ type Settlement struct {
 	Procurement []cooperation.ProcurementSettlement `json:"procurement"`
 	Usage       modelruntime.Usage                  `json:"usage"`
 }
+
+const resultUnavailableReason = "temporary_result_storage_unavailable"
 
 func quantities(u modelruntime.Usage) (map[string]string, error) {
 	if !u.Reliable || u.Source == "" || len(u.Measurements) == 0 {
@@ -60,10 +63,15 @@ func (s *Service) observe(ctx context.Context, t *gorm.DB, events []ledger.Grant
 // Settle uses the accepted price snapshot even after a price change or key
 // reset. All customer/procurement debits and incentive facts share one commit.
 func (s *Service) Settle(ctx context.Context, tx *gorm.DB, requestID string, usage modelruntime.Usage) (Request, error) {
-	return s.settle(ctx, tx, requestID, usage, nil)
+	return s.settle(ctx, tx, requestID, &usage, nil)
 }
 
-func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, usage modelruntime.Usage, responseTurn *responseTurnOutcome) (Request, error) {
+// ReconcileSettlement uses only the attempt recorded before the usage deadline.
+func (s *Service) ReconcileSettlement(ctx context.Context, requestID string) (Request, error) {
+	return s.settle(ctx, nil, requestID, nil, nil)
+}
+
+func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, measured *modelruntime.Usage, responseTurn *responseTurnOutcome) (Request, error) {
 	ctx, span := otel.Tracer("tokenhub/usage").Start(ctx, "usage.settle")
 	defer span.End()
 	var committedWork trace.Span
@@ -73,9 +81,12 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, usa
 		}
 	}()
 	var out Request
-	q, e := quantities(usage)
-	if e != nil {
-		return out, e
+	var q map[string]string
+	var e error
+	if measured != nil {
+		if q, e = quantities(*measured); e != nil {
+			return out, e
+		}
 	}
 	e = s.within(ctx, tx, func(t *gorm.DB) error {
 		var observed Request
@@ -112,11 +123,43 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, usa
 		if clockErr != nil {
 			return clockErr
 		}
-		if !now.Before(out.UsageDeadline) {
+		recorded := out.SettlementAttemptID != nil && responseTurn == nil
+		if !recorded && measured == nil {
+			return ErrInProgress
+		}
+		if !recorded && !now.Before(out.UsageDeadline) {
 			return s.release(t, ctx, &out, "usage_unverified_before_deadline", "free")
 		}
 		if responseTurn != nil && !responseTurn.stored {
-			return s.release(t, ctx, &out, "temporary_result_storage_unavailable", "free")
+			return s.release(t, ctx, &out, resultUnavailableReason, "free")
+		}
+		if out.AsyncImage {
+			var result resultRow
+			err := t.Select("request_id").Take(&result, "request_id=? AND state='ready' AND expires_at>?", requestID, now).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if measured == nil && now.Before(out.UsageDeadline) {
+					return ErrInProgress
+				}
+				return s.release(t, ctx, &out, resultUnavailableReason, "free")
+			}
+			if err != nil {
+				return err
+			}
+		}
+		var usage modelruntime.Usage
+		if recorded && (measured == nil || !now.Before(out.UsageDeadline)) {
+			var attempt AttemptRecord
+			if e = t.Select("usage").Take(&attempt, "id=? AND request_id=? AND request_accepted_at=?", *out.SettlementAttemptID, out.ID, out.AcceptedAt).Error; e != nil {
+				return e
+			}
+			if e = json.Unmarshal(attempt.Usage, &usage); e != nil {
+				return e
+			}
+			if q, e = quantities(usage); e != nil {
+				return e
+			}
+		} else {
+			usage = *measured
 		}
 		var quote catalog.ModelQuote
 		if e = json.Unmarshal(out.PriceSnapshot, &quote); e != nil {
@@ -292,6 +335,11 @@ func (s *Service) ResolveTimeout(ctx context.Context, id string) (Request, error
 		}
 		if terminal(out.Status) {
 			return nil
+		}
+		if out.SettlementAttemptID != nil {
+			settled, e := s.settle(ctx, t, id, nil, nil)
+			out = settled
+			return e
 		}
 		if e := s.release(t, ctx, &out, "usage_unverified_before_deadline", "free"); e != nil {
 			return e

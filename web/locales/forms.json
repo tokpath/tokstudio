@@ -1,4 +1,12 @@
 {
+  "更换 SMTP 主机、端口、传输方式或用户名时，请重新填写对应的 SMTP 密码。": {
+    "en": "Enter the SMTP password again when changing the host, port, transport security, or username.",
+    "ja": "SMTP のホスト、ポート、通信方式、ユーザー名を変更する場合は、対応するパスワードを再入力してください。",
+    "ru": "При изменении хоста, порта, способа защиты соединения или имени пользователя введите пароль SMTP заново.",
+    "hi": "SMTP होस्ट, पोर्ट, कनेक्शन सुरक्षा या उपयोगकर्ता नाम बदलते समय संबंधित SMTP पासवर्ड दोबारा दर्ज करें।",
+    "ms": "Masukkan semula kata laluan SMTP apabila menukar hos, port, keselamatan sambungan atau nama pengguna.",
+    "th": "เมื่อเปลี่ยนโฮสต์ พอร์ต วิธีรักษาความปลอดภัยการเชื่อมต่อ หรือชื่อผู้ใช้ โปรดกรอกรหัสผ่าน SMTP ที่เกี่ยวข้องอีกครั้ง"
+  },
   "对话": {
     "en": "Chat",
     "ja": "チャット",
@@ -2855,13 +2863,13 @@
     "ms": "Cipta Key aplikasi",
     "th": "สร้างคีย์แอปพลิเคชัน"
   },
-  "保存一次性密钥，按需限制预算与模型。": {
-    "en": "Save the key shown once, and set budget and model limits as needed.",
-    "ja": "一度だけ表示される秘密鍵を保存し、必要に応じて予算とモデルを制限します。",
-    "ru": "Сохраните ключ, показанный один раз, и при необходимости ограничьте бюджет и модели.",
-    "hi": "एक बार दिखने वाली Key सहेजें और आवश्यकतानुसार बजट और मॉडल सीमाएँ सेट करें।",
-    "ms": "Simpan Key yang dipaparkan sekali, dan tetapkan had bajet dan model mengikut keperluan.",
-    "th": "บันทึกคีย์ที่แสดงครั้งเดียว และตั้งงบประมาณกับขีดจำกัดโมเดลตามต้องการ"
+  "保存密钥，按需限制预算与模型。": {
+    "en": "Save your key and set budget and model limits as needed.",
+    "ja": "キーを保存し、必要に応じて予算とモデルを制限します。",
+    "ru": "Сохраните ключ и при необходимости ограничьте бюджет и модели.",
+    "hi": "अपनी Key सहेजें और आवश्यकतानुसार बजट और मॉडल सीमाएँ सेट करें।",
+    "ms": "Simpan Key anda dan tetapkan had bajet dan model mengikut keperluan.",
+    "th": "บันทึกคีย์และตั้งงบประมาณกับขีดจำกัดโมเดลตามต้องการ"
   },
   "复制代码，核对消费": {
     "en": "Copy code and review charges",

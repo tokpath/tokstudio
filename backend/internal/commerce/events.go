@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -74,6 +75,54 @@ func (s *Service) ListPackages(ctx context.Context, tx *gorm.DB, operatorID stri
 		out[i] = Package(r)
 	}
 	return out, nil
+}
+
+type PublicPackageQuote struct {
+	PackageQuote                       `gorm:"embedded"`
+	Name                               string
+	NewPurchaseEnabled, RenewalEnabled bool
+	PackageCreatedAt                   time.Time
+}
+
+// PublicPackageQuotes joins the current terms. A preview shows the first three
+// packages whose terms still qualify for a new purchase at the current ratio.
+func (s *Service) PublicPackageQuotes(ctx context.Context, operator string, preview *ledger.MonetarySnapshot) ([]PublicPackageQuote, error) {
+	if !validID(operator) {
+		return nil, ErrInvalidInput
+	}
+	out := []PublicPackageQuote{}
+	var after PublicPackageQuote
+	const previewSize = 3
+	for {
+		var rows []PublicPackageQuote
+		q := s.dbFor(ctx, nil).Table("commerce_packages p").Select("q.*, p.name, p.new_purchase_enabled, p.renewal_enabled, p.created_at AS package_created_at").
+			Joins("JOIN commerce_package_quotes q ON q.id=p.current_quote_id AND q.package_id=p.id").
+			Where("p.operator_id=? AND (p.new_purchase_enabled OR p.renewal_enabled)", operator).Order("p.created_at,p.id")
+		if preview != nil {
+			q = q.Where("p.new_purchase_enabled").Limit(previewSize)
+			if after.PackageID != "" {
+				q = q.Where("(p.created_at,p.id)>(?,?)", after.PackageCreatedAt, after.PackageID)
+			}
+		}
+		if err := q.Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		if preview == nil {
+			return rows, nil
+		}
+		for _, row := range rows {
+			if row.PurchaseAmountMatches(*preview) {
+				out = append(out, row)
+				if len(out) == previewSize {
+					return out, nil
+				}
+			}
+		}
+		if len(rows) < previewSize {
+			return out, nil
+		}
+		after = rows[len(rows)-1]
+	}
 }
 
 func (s *Service) CountCompletedOrders(ctx context.Context, tx *gorm.DB, customerID string) (int64, error) {

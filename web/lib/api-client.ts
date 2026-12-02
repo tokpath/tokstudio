@@ -3,12 +3,21 @@ import { APIErrorSchema } from "./contracts";
 import { getClientLocale } from "./i18n";
 
 export class APIError extends Error {
-  constructor(public code: string, message: string, public requestId: string, public retryable: boolean, public nextAction?: string, public status?: number, public retryAfterAt?: number) { super(message); this.name = "APIError"; }
+  constructor(public code: string, message: string, public requestId: string, public retryable: boolean, public nextAction?: string, public status?: number, public retryAfterAt?: number, public keyID?: string) { super(message); this.name = "APIError"; }
 }
 
 let csrfToken: string | undefined;
 export function setCSRFToken(token?: string) { csrfToken = token; }
 export function newActionKey() { return crypto.randomUUID(); }
+let recheckSession: (() => void) | undefined;
+export function onBrowserSessionFailure(callback: () => void) {
+  recheckSession = callback;
+  return () => { if (recheckSession === callback) recheckSession = undefined; };
+}
+function reportSessionFailure(path: string, status: number, code?: string) {
+  if (code === "csrf_required" || (status === 401 && (code === "session_expired" || code === "unauthenticated" ||
+    /^\/api\/v1\/(me\/|operators\/|monetary\/)/.test(path)))) recheckSession?.();
+}
 
 const requestTimeoutMs = 12_000;
 // Ordinary commands stay short so a dead connection is not left ambiguous.
@@ -26,19 +35,24 @@ export function warmConnection() {
   void ping().then(() => ping());
 }
 
-async function readResponse<Output>(response: Response, schema: z.ZodType<Output>): Promise<Output> {
+async function readResponse<Output>(response: Response, schema: z.ZodType<Output>, path: string): Promise<Output> {
   let body: unknown;
   try { body = await response.json(); }
-  catch { throw new APIError("invalid_response", "服务返回了无法识别的结果，请稍后查询操作状态。", response.headers.get("X-Request-ID") || "", true, undefined, response.status); }
+  catch {
+    reportSessionFailure(path, response.status);
+    throw new APIError("invalid_response", "服务返回了无法识别的结果，请稍后查询操作状态。", response.headers.get("X-Request-ID") || "", true, undefined, response.status);
+  }
   if (!response.ok) {
     const parsed = APIErrorSchema.safeParse(body);
     if (parsed.success) {
       const e = parsed.data.error;
+      reportSessionFailure(path, response.status, e.code);
       const retryAfter = response.headers.get("Retry-After");
       const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : NaN;
       const retryAfterAt = Number.isSafeInteger(seconds) ? Date.now() + seconds * 1000 : undefined;
-      throw new APIError(e.code, e.message, e.request_id, e.retryable, e.next_action, response.status, retryAfterAt);
+      throw new APIError(e.code, e.message, e.request_id, e.retryable, e.next_action, response.status, retryAfterAt, e.key_id);
     }
+    reportSessionFailure(path, response.status);
     throw new APIError("service_error", response.status === 401 ? "请先登录。" : "服务暂时无法完成操作，请稍后重试。", response.headers.get("X-Request-ID") || "", response.status >= 500, undefined, response.status);
   }
   const result = schema.safeParse(body);
@@ -49,7 +63,7 @@ async function readResponse<Output>(response: Response, schema: z.ZodType<Output
 export async function downloadCSV(path: string, filename: string) {
   if (!path.startsWith("/api/v1/")) throw new Error("Business API path must start with /api/v1/");
   const response = await fetch(path, { credentials: "same-origin", cache: "no-store", headers: { Accept: "text/csv", "Accept-Language": getClientLocale() }, signal: AbortSignal.timeout(requestTimeoutMs) });
-  if (!response.ok) await readResponse(response, z.unknown());
+  if (!response.ok) await readResponse(response, z.unknown(), path);
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;
@@ -78,7 +92,7 @@ function uploadWithProgress<Output>(path: string, schema: z.ZodType<Output>, opt
       const headers = new Headers();
       const requestId = xhr.getResponseHeader("X-Request-ID");
       if (requestId) headers.set("X-Request-ID", requestId);
-      readResponse(new Response(xhr.responseText, { status: xhr.status, headers }), schema).then(resolve, reject);
+      readResponse(new Response(xhr.responseText, { status: xhr.status, headers }), schema, path).then(resolve, reject);
     };
     xhr.send(options.body as XMLHttpRequestBodyInit);
   });
@@ -108,7 +122,7 @@ export async function request<Output>(path: string, schema: z.ZodType<Output>, o
     try {
       if (options.signal?.aborted) throw new DOMException("The operation was aborted.", "AbortError");
       const response = await fetch(path, { method, credentials: "include", cache: "no-store", headers, body: options.body !== undefined ? (multipart ? options.body as FormData : JSON.stringify(options.body)) : undefined, signal: controller.signal });
-      return await readResponse(response, schema);
+      return await readResponse(response, schema, path);
     } catch (error) {
       if (options.signal?.aborted) throw error;
       lastError = timedOut || !(error instanceof APIError) ? new APIError("network_unknown", "连接中断，操作结果尚未核实。请沿用本次操作重试或查询记录。", "", true) : error;

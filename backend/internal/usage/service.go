@@ -36,7 +36,7 @@ var (
 	ErrConflict          = errors.New("request or key operation conflicts with its original command")
 	ErrInProgress        = errors.New("the original request is already being processed")
 	ErrNotReady          = errors.New("model request dependencies are not ready")
-	ErrSecretDisplayed   = errors.New("key operation already completed; the full secret is only shown once")
+	ErrSecretDisplayed   = errors.New("key operation already completed")
 	ErrResultUnavailable = errors.New("the original request completed but its temporary result is unavailable")
 )
 
@@ -129,6 +129,8 @@ type Request struct {
 	Status              string                 `json:"status"`
 	AcceptedAt          time.Time              `json:"accepted_at"`
 	UsageDeadline       time.Time              `json:"usage_deadline"`
+	SettlementAttemptID *string                `json:"-"`
+	SettlementRecoverAt *time.Time             `json:"-"`
 	WindowStart         time.Time              `json:"window_start"`
 	WindowEnd           *time.Time             `json:"window_end,omitempty"`
 	BudgetLimit         *ledger.Decimal        `json:"budget_limit,omitempty"`

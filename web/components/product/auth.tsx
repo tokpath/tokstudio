@@ -6,10 +6,11 @@ import { type ComponentProps, type FormEvent, useEffect, useId, useRef, useState
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { PublicContextSchema, RegistrationResultSchema, PasswordResetCodeResultSchema, LoginResultSchema, CommandResultSchema } from "@/lib/contracts";
-import { authContinuation, safeCustomerNext } from "@/lib/customer-next";
-import { operatorLanding } from "@/lib/navigation";
+import { authContinuation, safeCustomerNext, safeWorkspaceNext } from "@/lib/customer-next";
+import { canReadResource, canUseInvoiceWorkspace, operatorLanding } from "@/lib/navigation";
 import { passwordPolicy, validNewPassword } from "@/lib/password";
-import { APIError, request, setCSRFToken } from "@/lib/api-client";
+import { APIError, request } from "@/lib/api-client";
+import { recordBrowserSession } from "@/lib/browser-session";
 import { useProduct } from "./context";
 import { ErrorPanel, Heading, Notice, useCommand } from "./shared";
 import { SiteFooter, SiteIdentity } from "./site-identity";
@@ -35,13 +36,14 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
   const router = useRouter(), search = useSearchParams(), queryClient = useQueryClient();
   const { context } = useProduct();
   const next = safeCustomerNext(search.get("next"));
+  const workspaceNext = safeWorkspaceNext(search.get("next"));
   const invite = search.get("invite_code") || search.get("invite") || undefined;
   const initialCode = (invite || "").trim().toUpperCase();
   const [editedCode, setEditedCode] = useState<{ initial: string; value: string }>();
   const code = editedCode?.initial === initialCode ? editedCode.value : initialCode;
   const setCode = (value: string) => setEditedCode({ initial: initialCode, value });
   const [kind, setKind] = useState<"customer" | "staff" | undefined>(undefined), [email, setEmail] = useState(""), [password, setPassword] = useState(""), [name, setName] = useState("");
-  const login = useCommand("/api/v1/auth/login", LoginResultSchema);
+  const login = useCommand("/api/v1/auth/login", LoginResultSchema, "POST", { invalidateQueries: false });
   const [choices, setChoices] = useState<string[]>([]);
   const codeDeliveryPath = mode === "register" ? "/api/v1/auth/registrations" : "/api/v1/auth/password-resets";
   const send = useCommand(codeDeliveryPath, codeDeliverySchema, "POST", { invalidateQueries: false });
@@ -162,12 +164,16 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
         const result = await login.run({ kind, email, password });
         if (result?.kind === "workspace_choice") { setChoices(result.choices); setKind(undefined); }
         if (result && result.kind !== "anonymous" && result.kind !== "workspace_choice") {
-          queryClient.removeQueries({ predicate: query => !["public-context", "session"].includes(String(query.queryKey[0])) });
-          queryClient.setQueryData(["session"], result);
-          setCSRFToken(result.csrf_token);
+          recordBrowserSession(queryClient, result);
         }
-        if (result?.kind === "customer") router.push(next || "/workspace");
-        else if (result?.kind === "staff") router.push(result.requires_password_change ? "/change-password" : result.workspaces.length ? operatorLanding(result.workspaces.find(item => item.operator.id === result.active_operator_id) || result.workspaces[0]) : "/login");
+        if (result?.kind === "customer") router.push(workspaceNext?.startsWith("/workspace") ? workspaceNext : "/workspace");
+        else if (result?.kind === "staff") {
+          const [, , operatorID, resource] = workspaceNext?.split("?")[0].split("/") || [];
+          const workspace = workspaceNext?.startsWith("/manage/") ? result.workspaces.find(item => item.operator.id === operatorID) : undefined;
+          const canResume = workspace && (canReadResource(workspace, resource) || resource === "invoices" && canUseInvoiceWorkspace(workspace) || resource === "commissions" && canReadResource(workspace, "withdrawals"));
+          const first = result.workspaces.find(item => item.operator.id === result.active_operator_id) || result.workspaces[0];
+          router.push(result.requires_password_change ? "/change-password" : canResume && workspaceNext ? workspaceNext : first ? operatorLanding(first) : "/login");
+        }
       } else if (mode === "verify" && token) {
         await verify.run({ token });
       } else if (mode === "reset" && token) {

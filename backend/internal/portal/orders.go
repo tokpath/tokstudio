@@ -154,6 +154,11 @@ func (a *Application) createOrder(c *gin.Context) {
 	c.JSON(200, dto)
 }
 func (a *Application) fulfillCustomerOrder(ctx context.Context, tx *gorm.DB, o commerce.Order, actor string) error {
+	if o.Status != "completed" && o.DueMoney.Sub(o.InternalMoney).Sub(o.CommissionMoney).Sign() > 0 {
+		if err := requireKVoucherDeliveryAllowed(ctx, tx, o.OperatorID, o.ID, ""); err != nil {
+			return err
+		}
+	}
 	if _, err := a.Commerce.Fulfill(ctx, tx, o.ID, actor); err != nil {
 		return err
 	}
@@ -1304,6 +1309,11 @@ func (a *Application) deliverReceipt(ctx context.Context, op, receiptID, orderID
 		if o.OperatorID != op {
 			return commerce.ErrScope
 		}
+		if o.Status != "completed" {
+			if e = requireKVoucherDeliveryAllowed(ctx, tx, op, orderID, receiptID); e != nil {
+				return e
+			}
+		}
 		r, e := a.Commerce.GetReceipt(ctx, tx, op, receiptID)
 		if e != nil {
 			return e
@@ -1340,6 +1350,9 @@ func (a *Application) deliverReceipt(ctx context.Context, op, receiptID, orderID
 		}
 		return e
 	})
+	if errors.Is(e, commerce.ErrDeliveryReview) {
+		return nil
+	}
 	if e != nil {
 		return e
 	}

@@ -196,10 +196,23 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 	case "overview":
 		var metrics map[string]ledger.Decimal
 		at := time.Now().UTC().Truncate(time.Microsecond)
+		summaryOnly := c.GetBool("overview_summary_only")
 		e := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if summaryOnly {
+				var summary struct{ ActiveCustomers, OpenPackages int64 }
+				err := tx.Raw(`SELECT
+				 (SELECT count(*) FROM organization_service_ownerships o JOIN organization_customers c ON c.id=o.customer_id
+				  WHERE o.operator_id=? AND o.ended_at IS NULL AND c.status='active') AS active_customers,
+				 (SELECT count(*) FROM commerce_packages WHERE operator_id=? AND new_purchase_enabled AND current_quote_id IS NOT NULL) AS open_packages`, op.ID, op.ID).Scan(&summary).Error
+				metrics = map[string]ledger.Decimal{"active_customers": ledger.FromInt64(summary.ActiveCustomers), "open_packages": ledger.FromInt64(summary.OpenPackages)}
+				return err
+			}
 			var e error
 			metrics, e = a.Operations.Source.Metrics(ctx, tx, op.ID, at)
-			return e
+			if e != nil {
+				return e
+			}
+			return a.overviewTaskCounts(c, tx, actor, op.ID, metrics)
 		})
 		if e != nil {
 			handleError(c, e)
@@ -215,6 +228,10 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		p["title"] = "经营事实报表"
 		p["columns"] = []gin.H{col("metric", "事实指标", "text"), col("value", "精确值", "decimal")}
 		p["description"] = "来自当前经营方真实账本、采购和请求事实；未知供应商成本单列，不作为零成本。"
+		if summaryOnly {
+			p["title"] = "经营汇总"
+			p["description"] = ""
+		}
 	case "notifications":
 		personal, events, next, e := a.Operations.ListNotificationGroups(ctx, actor, op.ID, c.Query("cursor"), c.Query("q"), c.Query("status"), 30)
 		if e != nil {

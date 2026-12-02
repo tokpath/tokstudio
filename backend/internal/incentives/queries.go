@@ -224,6 +224,13 @@ func (s *Service) CampaignsForOperator(ctx context.Context, tx *gorm.DB, actor, 
 }
 func (s *Service) managedCampaigns(tx *gorm.DB, rows []campaignRow) ([]ManagedCampaign, error) {
 	out := make([]ManagedCampaign, 0, len(rows))
+	if len(rows) == 0 {
+		return out, nil
+	}
+	var at time.Time
+	if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+		return nil, err
+	}
 	for _, r := range rows {
 		var version campaignVersionRow
 		if err := tx.First(&version, "campaign_id=? AND version=?", r.ID, r.CurrentVersion).Error; err != nil {
@@ -234,9 +241,34 @@ func (s *Service) managedCampaigns(tx *gorm.DB, rows []campaignRow) ([]ManagedCa
 				return nil, err
 			}
 		}
+		if err := projectCampaignReservations(tx, &r, at); err != nil {
+			return nil, err
+		}
 		out = append(out, ManagedCampaign{Campaign: Campaign(r), Version: CampaignVersion(version)})
 	}
 	return out, nil
+}
+
+func projectCampaignReservations(tx *gorm.DB, campaign *campaignRow, at time.Time) error {
+	q := campaignReservationProjection(tx, at, previewCampaignReservations)
+	amounts := "COALESCE(sum(s.merchant_gift_atg),0) AS reserved_gift_atg,COALESCE(sum(s.discount_money),0) AS reserved_discount_money"
+	if campaign.Kind == "kol" {
+		q = q.Where("s.kol_campaign_id=?", campaign.ID)
+		amounts = "COALESCE(sum(s.kol_gift_atg),0) AS reserved_gift_atg,0 AS reserved_discount_money"
+	} else {
+		q = q.Where("s.merchant_campaign_id=?", campaign.ID)
+	}
+	var reservation struct {
+		ReservedUses                           int64
+		ReservedGiftATG, ReservedDiscountMoney ledger.Decimal
+	}
+	if err := q.Select("count(*) AS reserved_uses," + amounts).Scan(&reservation).Error; err != nil {
+		return err
+	}
+	campaign.ReservedUses = reservation.ReservedUses
+	campaign.ReservedGiftATG = reservation.ReservedGiftATG
+	campaign.ReservedDiscountMoney = reservation.ReservedDiscountMoney
+	return nil
 }
 
 type PromotionOverview struct {

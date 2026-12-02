@@ -1085,6 +1085,7 @@ const savedFactLabels: Record<string, string> = {
 
 const enumLabelsByField: Record<string, Record<string, string>> = {
   cost_evidence_status: supplierEvidenceLabels,
+  exception_reason: { activity_place_already_used: "活动名额已被使用" },
   "domain": { ledger: "账本", commerce: "订单与交付", cooperation: "采购与供货" },
   "classification": {
     "invalid_payment": "付款无效，按来源纠正",

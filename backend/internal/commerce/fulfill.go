@@ -69,8 +69,17 @@ func (s *Service) Fulfill(ctx context.Context, tx *gorm.DB, orderID, actorID str
 		if o.Status != "paid" && o.Status != "exception" {
 			return ErrOrderState
 		}
-		if o.ExceptionReason == "delivery_refund_requested" {
-			return ErrOrderState
+		if o.ExceptionReason == deliveryRefundRequestedReason || o.ExceptionReason == CampaignFulfillmentConflictReason {
+			return ErrDeliveryReview
+		}
+		if o.Status == "exception" && o.ExceptionReason != "timely_payment_requires_commitment_restoration" {
+			conflict, err := campaignFulfillmentConflictRecorded(tx, o.ID)
+			if err != nil {
+				return err
+			}
+			if conflict {
+				return ErrDeliveryReview
+			}
 		}
 		if o.CoverageStatus == "released" {
 			if s.coverage == nil {

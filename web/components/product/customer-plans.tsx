@@ -185,6 +185,7 @@ export function PaymentAction({ order: initialOrder, onChangeMethod, gkashOpenPa
   const now = useOrderDeadlineClock([order.expires_at, action?.payment_quote?.expires_at]);
   const customerOrder = order.kind !== "procurement";
   const status = customerOrder ? customerOrderStatus(order, now) : order.status;
+  const exceptionNotice = status === "exception" ? order.payment_notice : undefined;
   const closed = closedOrderStates.includes(status);
   const expired = customerOrder && status === "expired";
   const delivered = !closed && (!!order.delivered_at || ["fulfilled", "completed"].includes(status));
@@ -198,21 +199,23 @@ export function PaymentAction({ order: initialOrder, onChangeMethod, gkashOpenPa
   const canReconcile = !delivered && (!closed || expired) && (order.can_reconcile_payment ?? (!checkoutUnavailable && !receiptPending && !closed));
   const topup = order.kind === "topup";
   const restartLabel = t(topup ? "重新充值" : "重新选择套餐");
-  const reconciliationMessage = reconcile.result && (paymentExpired && reconcile.result.status === "pending_payment"
+  const reconciliationMessage = !exceptionNotice && reconcile.result && (paymentExpired && reconcile.result.status === "pending_payment"
     ? "原通道尚未确认这笔收款。付款期限已过。若已付款，请稍后刷新原订单。"
     : reconcile.result.message || "已提交原通道核实，最新结果将更新到本订单记录。");
   return <div className="space-y-5"><div className="th-payment-summary"><div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{order.plan_name || (topup ? t("结算币种 支付余额充值") : t("本次订单"))}</h3><p className="mt-2 break-all font-mono text-xs text-ink-mute">{order.id}</p></div><Status value={status} labels={customerOrder ? customerOrderStatusLabels : undefined} /></div>{!expired && order.status !== "expired" && <ol aria-label={t("订单状态")} className="mb-6 grid grid-cols-3 gap-2 text-xs">{[{ label: t("订单已建立"), done: true }, { label: paid ? t("收款已核实") : t("等待足额核实"), done: paid }, { label: delivered ? t("资产已交付") : t("等待交付"), done: delivered }].map((step, i) => <li key={step.label} className={`border-t-2 pt-3 ${step.done ? "border-success text-success" : "border-hairline text-ink-mute"}`}>{i + 1} · {step.label}</li>)}</ol>}<DetailPairs items={[{ label: t("订单本金"), value: <span className="text-2xl font-semibold"><Money value={order.amount_money} unit={orderCurrency} /></span> }, { label: t("已核实本金"), value: <Money value={order.paid_money} unit={orderCurrency} /> }, { label: t("实际经营方"), value: order.operator_name }, { label: t("订单建立"), value: <When value={order.created_at} /> }, ...(order.monetary_snapshot ? [{ label: t("订单冻结基础比例"), value: t("每 1 {currency} = {ratio} ATG（版本 {version}）", { currency: order.monetary_snapshot.currency, ratio: order.monetary_snapshot.atg_per_unit, version: order.monetary_snapshot.version }) }] : []), ...(order.expires_at ? [{ label: t("付款截止"), value: <When value={order.expires_at} /> }] : []), ...(order.delivered_at ? [{ label: t("交付时间"), value: <When value={order.delivered_at} /> }] : []), ...(order.purchase_atg !== undefined ? [{ label: t("购买服务额度"), value: <Money value={order.purchase_atg} /> }] : []), ...(order.gift_atg !== undefined ? [{ label: t("赠送服务额度"), value: <Money value={order.gift_atg} /> }] : [])]} />
       {delivered ? <div className="mt-5 rounded-control bg-brand-soft/40 p-4 text-sm"><p className="font-medium text-success">{topup ? t("结算币种 余额已到账，可继续购买套餐。") : t("服务额度已到账，可以开始使用。")}</p><div className="mt-4 flex flex-wrap gap-3"><Button asChild><Link href={topup ? "/workspace/plans" : "/workspace/keys"}>{topup ? t("选择套餐") : t("创建或管理 Key")}<ArrowRight /></Link></Button><Button asChild variant="outline"><Link href="/workspace/models">{t("查看接入代码")}</Link></Button><Button asChild variant="outline"><Link href="/workspace/requests">{t("查看用量账单")}</Link></Button></div></div> : expired ? <div className="mt-5 space-y-4">
         <Notice>{t("付款期限已过。如已付款，请保留付款凭证并核实原订单。")}</Notice>
         {onRestartOrder ? <Button type="button" disabled={gkashBusy} onClick={onRestartOrder}>{restartLabel}<ArrowRight /></Button> : <Button asChild><Link href={topup ? "/workspace/topups?create=1" : "/workspace/plans#buy-plans"}>{restartLabel}<ArrowRight /></Link></Button>}
-      </div> : closed ? <div className="mt-5"><Notice>{t("此订单已结束。若已实际付款且仍未到账，请凭本订单联系经营方核实，勿重新向原订单转账。")}</Notice></div> : paid ? <div className="mt-5"><Notice>{t("已足额核实收款，正在处理资产交付。请保留本订单，经营方会继续办理，无须再次付款。")}</Notice></div>
+      </div> : closed ? <div className="mt-5"><Notice>{t("此订单已结束。若已实际付款且仍未到账，请凭本订单联系经营方核实，勿重新向原订单转账。")}</Notice></div>
+        : exceptionNotice ? <div className="mt-5"><Notice>{t(exceptionNotice)}</Notice></div>
+        : paid ? <div className="mt-5"><Notice>{t("已足额核实收款，正在处理资产交付。请保留本订单，经营方会继续办理，无须再次付款。")}</Notice></div>
         : status === "partially_paid" || receiptPending ? <p className="mt-5 text-sm leading-7 text-ink-secondary">{t(status === "partially_paid" ? "目前仅核实部分款项，请按原订单核对付款。" : "付款结果正在核实，请保留原订单及付款依据。")}</p>
         : paymentExpired ? <div className="mt-5"><Notice>{t("付款期限已过，请先刷新原订单并核实收款状态，勿继续向原指引付款。已实际付款的款项仍按原订单处理。")}</Notice></div>
         : <p className="mt-5 text-sm leading-7 text-ink-secondary">{t("订单尚未足额核实付款，完成支付后在此查看到账与交付。")}</p>}
     </div>
     {!!order.refunds?.length && <CustomerOrderRefunds refunds={order.refunds} currency={orderCurrency} />}
     {!paymentExpired && action?.kind === "offline" && order.fee_quote && <CollectionFeeBreakdown amount={order.fee_quote.amount_money} fee={order.fee_quote.fee_money} total={order.fee_quote.total_money} currency={order.fee_quote.currency}/>}
-    {order.payment_notice && <Notice>{t(order.payment_notice)}</Notice>}
+    {!exceptionNotice && order.payment_notice && <Notice>{t(order.payment_notice)}</Notice>}
     {!paymentExpired && !delivered && !paid && gkashFeedback?.message && <Notice>{t(gkashFeedback.message)}</Notice>}
     {!paymentExpired && !delivered && !paid && !!gkashFeedback?.error && <ErrorPanel error={gkashFeedback.error} />}
     {checkoutUnavailable && order.cancel_allowed && !receiptPending && !paid && !closed && !paymentExpired && <CancelUnpaidOrder orderID={order.id} onCancelled={setCancelled} />}

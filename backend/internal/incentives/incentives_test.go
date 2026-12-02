@@ -19,6 +19,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/paymentmethods"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -90,8 +91,9 @@ func integrationDBBefore(t *testing.T, before string) *gorm.DB {
 	_, l := ledger.Migrations()
 	_, c := commerce.Migrations()
 	_, methods := paymentmethods.Migrations()
+	_, p := payments.Migrations()
 	_, i := Migrations()
-	for _, migrations := range []fs.FS{o, l, c, methods} {
+	for _, migrations := range []fs.FS{o, l, c, methods, p} {
 		applyFixtureMigrations(t, db, migrations, "", "")
 	}
 	applyFixtureMigrations(t, db, i, "", before)
@@ -769,6 +771,15 @@ func TestPostgresFirstPurchaseSlotSpansCampaignsAndIsReleasedOnCancel(t *testing
 	second, err := order("other-activity", quotes[1])
 	if err != nil || second.MerchantGiftATG.Cmp(d("7")) != 0 {
 		t.Fatal("cancel did not release the first purchase", second.MerchantGiftATG, err)
+	}
+	if err = f.db.Exec("UPDATE commerce_orders SET expires_at=clock_timestamp()-interval '1 minute' WHERE id=?", second.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.s.PreviewQuote(f.ctx, nil, customer, f.operator, f.quote.ID, quotes[0]); err != nil {
+		t.Fatal("an elapsed order hid the first-purchase campaign", err)
+	}
+	if _, err = order("first-order-after-expiry", quotes[0]); err != nil {
+		t.Fatal("an elapsed order blocked the first purchase on another campaign", err)
 	}
 }
 

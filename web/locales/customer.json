@@ -3143,6 +3143,14 @@
     "ms": "Pembayaran penuh telah disahkan dan kredit sedang diserahkan. Simpan pesanan ini; pengendali akan terus memprosesnya. Tiada pembayaran lanjut diperlukan.",
     "th": "ตรวจสอบการชำระครบแล้วและกำลังส่งมอบเครดิต โปรดเก็บคำสั่งซื้อนี้ไว้ ผู้ดำเนินงานจะดำเนินการต่อ ไม่ต้องชำระเพิ่ม"
   },
+  "款项已记入原订单。该活动名额已被使用，请联系经营方处理原订单。": {
+    "en": "Your payment was posted to the original order. The promotion slot has already been used. Please contact the operator to resolve the order.",
+    "ja": "お支払いは元の注文に計上されました。キャンペーンの利用枠はすでに使われています。この注文について運営者にお問い合わせください。",
+    "ru": "Платёж зачислен по исходному заказу. Лимит участия в акции уже исчерпан. Обратитесь к оператору по этому заказу.",
+    "hi": "भुगतान मूल ऑर्डर में दर्ज है। इस ऑफ़र का कोटा पहले ही इस्तेमाल हो चुका है। मूल ऑर्डर के बारे में संचालक से संपर्क करें।",
+    "ms": "Pembayaran telah direkodkan pada pesanan asal. Kuota promosi ini telah digunakan. Hubungi pengendali untuk menyelesaikan pesanan asal.",
+    "th": "บันทึกการชำระเงินในคำสั่งซื้อเดิมแล้ว โควตาโปรโมชันนี้ถูกใช้ไปแล้ว โปรดติดต่อผู้ดำเนินงานโดยอ้างอิงคำสั่งซื้อเดิม"
+  },
   "付款期限已过，请先刷新原订单并核实收款状态，勿继续向原指引付款。已实际付款的款项仍按原订单处理。": {
     "en": "The payment deadline passed. Refresh the original order and verify receipts before paying; do not follow expired instructions. Funds already paid are still handled under this order.",
     "ja": "支払期限を過ぎています。元の注文を更新して入金状況を確認し、古い案内に従って支払わないでください。支払済みの資金は引き続き元の注文で処理されます。",

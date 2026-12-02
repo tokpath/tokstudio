@@ -4,7 +4,7 @@ import { useInsertionEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Entity, ResourcePage, Session } from "@/lib/contracts";
-import { ResourceCollection, ResourceScreen, recordTitle } from "./operator-resources";
+import { ResourceCollection, ResourceScreen, recordTitle, resourceValueText } from "./operator-resources";
 import { OperatorOverview, OperatorWorkflowScreen } from "./operator-workflows";
 import { arrivingListState, readResourceListState, subjectReturnURL, subjectURL, updateResourceListURL } from "./operator-list-state";
 
@@ -15,6 +15,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(
 function page(items: Entity[], extra: Partial<ResourcePage> = {}): ResourcePage { return { search_supported: true, status_supported: true, title: "业务记录", description: "", columns: [{ key: "id", label: "编号", kind: "text" }], items: items.map(item => ({...item,presentation:item.presentation || {title: item.id, labels:{}}})), operations: [], row_operations: [], ...extra }; }
 function show(children: React.ReactNode) { return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>); }
 function response(data: unknown) { return new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } }); }
+
+it("translates the activity delivery exception in order facts", () => {
+  expect(resourceValueText("activity_place_already_used", "exception_reason", "en")).toBe("Promotion slot already used");
+});
 
 it("opens a customer as a linked main page and restores the original search and pagination", async () => {
   window.history.replaceState(null, "", "/manage/operator-one/customers?q=lin&cursor=page-two&previous=");

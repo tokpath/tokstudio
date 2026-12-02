@@ -168,6 +168,23 @@ func (a *Application) fulfillCustomerOrder(ctx context.Context, tx *gorm.DB, o c
 	_, e := a.Commerce.EnableCheckoutAutoRenewal(ctx, tx, o.CustomerID, o.ID, "customer explicit order consent:"+o.BusinessKey, cr.AllowCommission)
 	return e
 }
+
+func (a *Application) deliverPaidCustomerOrder(ctx context.Context, o commerce.Order, actor string) error {
+	err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return a.fulfillCustomerOrder(ctx, tx, o, actor)
+	})
+	switch {
+	case errors.Is(err, commerce.ErrDeliveryReview):
+		return nil
+	case errors.Is(err, commerce.ErrCampaignFulfillmentConflict):
+		// The delivery transaction has rolled back all grant and funding
+		// mutations. Record the exception while retaining the prior allocation.
+		return a.Commerce.MarkCampaignFulfillmentConflict(ctx, o.CustomerID, o.ID)
+	default:
+		return err
+	}
+}
+
 func paymentValue(ctx context.Context, tx *gorm.DB, currency string, due ledger.Decimal) (payments.Money, payments.Valuation, error) {
 	settings, e := ledger.GetMonetary(ctx, tx)
 	if e != nil {
@@ -314,6 +331,8 @@ func (a *Application) customerOrderDTO(ctx context.Context, o commerce.Order, pa
 		dto["payment_notice"] = "原币实际款已保留，等待收款方核实本笔交易对应的订单清算金额，请勿重复付款。"
 	} else if payment.HasVerifiedReceipt && (payment.Status == "pending" || payment.Status == "expired") {
 		dto["payment_notice"] = "通道已确认收到款项，系统正在核实并关联原订单。请勿重复付款。"
+	} else if o.ExceptionReason == commerce.CampaignFulfillmentConflictReason {
+		dto["payment_notice"] = "款项已记入原订单。该活动名额已被使用，请联系经营方处理原订单。"
 	}
 	if payment.Status != "pending" || payment.DeadlinePassed || payment.HasVerifiedReceipt || !o.ExternalAllocatedMoney.IsZero() || o.InternalStatus == "captured" {
 		return dto, nil
@@ -699,7 +718,11 @@ const expiredOnlinePayments = `SELECT i.merchant_id,i.order_id FROM payments_int
  AND i.updated_at<=statement_timestamp()-interval '1 minute'`
 
 func (a *Application) hasUnpaidOrderWork(ctx context.Context) (bool, error) {
-	return a.workerCandidate(ctx, "SELECT EXISTS (?) OR EXISTS ("+expiredOnlinePayments+")", a.expiredUnpaidOrders(ctx).Select("1"))
+	ready, err := a.workerCandidate(ctx, "SELECT EXISTS (?) OR EXISTS ("+expiredOnlinePayments+")", a.expiredUnpaidOrders(ctx).Select("1"))
+	if err != nil || ready {
+		return ready, err
+	}
+	return a.Incentives.HasExpiredCampaignReservations(ctx)
 }
 
 // Query expired online attempts in bounded batches. The provider must attest
@@ -1288,11 +1311,24 @@ func (a *Application) deliverReceipt(ctx context.Context, op, receiptID, orderID
 		if e = a.validateCollectionReceipt(ctx, tx, op, orderID, &r); e != nil {
 			return e
 		}
+		due := o.DueMoney.Sub(o.InternalMoney).Sub(o.CommissionMoney).Sub(o.ExternalAllocatedMoney)
+		if due.IsZero() && o.ExternalAllocatedMoney.Sign() > 0 {
+			// Deliveries can retry after the original receipt was allocated.
+			// The collection fee is never a second payment.
+			var linked bool
+			if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM commerce_receipt_allocations
+ WHERE operator_id=? AND order_id=? AND receipt_id=?)`, op, orderID, receiptID).Scan(&linked).Error; err != nil {
+				return err
+			}
+			if !linked {
+				return commerce.ErrWholePayment
+			}
+			return nil
+		}
 		amount := r.GrossMoney.Sub(r.AllocatedMoney)
 		if r.AllocatedMoney.IsZero() {
 			amount = amount.Sub(r.PaymentFeeMoney)
 		}
-		due := o.DueMoney.Sub(o.InternalMoney).Sub(o.CommissionMoney).Sub(o.ExternalAllocatedMoney)
 		if amount.Sign() > 0 && due.Sign() <= 0 {
 			return commerce.ErrWholePayment
 		}
@@ -1307,9 +1343,7 @@ func (a *Application) deliverReceipt(ctx context.Context, op, receiptID, orderID
 	if e != nil {
 		return e
 	}
-	return a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		return a.fulfillCustomerOrder(ctx, tx, order, "verified-payment-worker")
-	})
+	return a.deliverPaidCustomerOrder(ctx, order, "verified-payment-worker")
 }
 func (a *Application) kvoucherWebhook(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)

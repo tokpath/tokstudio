@@ -7,6 +7,40 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+const campaignFulfillmentConflictEventCondition = "e.kind='" + campaignFulfillmentConflictEvent + "'"
+
+// MarkCampaignFulfillmentConflict preserves a timely allocated receipt that
+// cannot be delivered because the released activity place has since been used.
+func (s *Service) MarkCampaignFulfillmentConflict(ctx context.Context, customerID, orderID string) error {
+	return s.within(ctx, nil, func(tx *gorm.DB) error {
+		o, err := s.lockUndeliveredPackage(ctx, tx, customerID, orderID)
+		if err != nil {
+			return err
+		}
+		if o.ExternalAllocatedMoney.Sign() <= 0 || (o.Status != "paid" && o.Status != "exception") {
+			return ErrOrderState
+		}
+		recorded, err := campaignFulfillmentConflictRecorded(tx, o.ID)
+		if err != nil || recorded {
+			return err
+		}
+		if o.ExceptionReason == "" || o.ExceptionReason == "timely_payment_requires_commitment_restoration" {
+			o.Status = "exception"
+			o.ExceptionReason = CampaignFulfillmentConflictReason
+			if err := s.saveOrder(tx, o, nil); err != nil {
+				return err
+			}
+		}
+		return s.event(tx, o.OperatorID, o.ID, campaignFulfillmentConflictEvent, map[string]any{"order_id": o.ID})
+	})
+}
+
+func campaignFulfillmentConflictRecorded(tx *gorm.DB, orderID string) (bool, error) {
+	var found bool
+	err := tx.Raw("SELECT EXISTS (SELECT 1 FROM commerce_events e WHERE e.aggregate_id=? AND "+campaignFulfillmentConflictEventCondition+")", orderID).Scan(&found).Error
+	return found, err
+}
+
 // MarkUndeliveredRefund stops delivery of a paid package that has not been
 // granted. The original payment stays held until the refund is approved or the
 // request is cancelled.
@@ -17,7 +51,7 @@ func (s *Service) MarkUndeliveredRefund(ctx context.Context, tx *gorm.DB, custom
 		if err != nil {
 			return err
 		}
-		if o.ExceptionReason == "delivery_refund_requested" {
+		if o.ExceptionReason == deliveryRefundRequestedReason {
 			out = o
 			return nil
 		}
@@ -25,7 +59,7 @@ func (s *Service) MarkUndeliveredRefund(ctx context.Context, tx *gorm.DB, custom
 			return ErrOrderState
 		}
 		o.Status = "exception"
-		o.ExceptionReason = "delivery_refund_requested"
+		o.ExceptionReason = deliveryRefundRequestedReason
 		return s.saveOrder(tx, o, &out)
 	})
 	return out, err
@@ -38,8 +72,16 @@ func (s *Service) ClearUndeliveredRefund(ctx context.Context, tx *gorm.DB, custo
 		if err != nil {
 			return err
 		}
-		if o.ExceptionReason != "delivery_refund_requested" {
+		if o.ExceptionReason != deliveryRefundRequestedReason {
 			return nil
+		}
+		conflict, err := campaignFulfillmentConflictRecorded(tx, o.ID)
+		if err != nil {
+			return err
+		}
+		if conflict {
+			o.ExceptionReason = CampaignFulfillmentConflictReason
+			return s.saveOrder(tx, o, nil)
 		}
 		o.ExceptionReason = ""
 		o.Status = "paid"
@@ -61,7 +103,7 @@ func (s *Service) ReleaseUndeliveredPackage(ctx context.Context, tx *gorm.DB, cu
 		if err != nil {
 			return err
 		}
-		if o.ExceptionReason != "delivery_refund_requested" {
+		if o.ExceptionReason != deliveryRefundRequestedReason {
 			return ErrOrderState
 		}
 		if o.InternalStatus == "held" && o.HoldID != nil {

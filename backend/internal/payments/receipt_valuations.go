@@ -27,6 +27,14 @@ func LockOrderPayment(tx *gorm.DB, orderID string) error {
 	return tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "order-payment:"+orderID).Error
 }
 
+// TryLockOrderPayment is for callers that already hold the business lock.
+// A payment command may hold this lock while waiting for that business lock.
+func TryLockOrderPayment(tx *gorm.DB, orderID string) (bool, error) {
+	var locked bool
+	err := tx.Raw("SELECT pg_try_advisory_xact_lock(hashtextextended(?,0))", "order-payment:"+orderID).Row().Scan(&locked)
+	return locked, err
+}
+
 func (s *Service) lockReceiptAcceptance(ctx context.Context, tx *gorm.DB, operator, orderID string) error {
 	if e := LockOrderPayment(tx, orderID); e != nil {
 		return e

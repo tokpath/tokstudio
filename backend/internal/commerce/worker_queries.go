@@ -52,7 +52,9 @@ func (s *Service) PendingDeliveriesPage(ctx context.Context, tx *gorm.DB, cursor
 	if limit < 1 || limit > 200 || (cursor != "" && !validID(cursor)) {
 		return nil, ErrInvalidInput
 	}
-	q := s.dbFor(ctx, tx).Where("status IN ('paid','exception')")
+	q := s.dbFor(ctx, tx).Where("status IN ('paid','exception')").
+		Where("exception_reason NOT IN ?", []string{CampaignFulfillmentConflictReason, deliveryRefundRequestedReason}).
+		Where("NOT EXISTS (SELECT 1 FROM commerce_events e WHERE e.aggregate_id=commerce_orders.id AND " + campaignFulfillmentConflictEventCondition + ")")
 	if cursor != "" {
 		q = q.Where("id>?", cursor)
 	}

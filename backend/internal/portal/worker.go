@@ -335,7 +335,8 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 		return e
 	case "unpaid_orders":
 		reconcileErr := a.reconcileExpiredPayments(ctx)
-		return errors.Join(reconcileErr, a.expireUnpaidOrders(ctx, 50))
+		orderErr := a.expireUnpaidOrders(ctx, 50)
+		return errors.Join(reconcileErr, orderErr, a.Incentives.ExpireCampaignReservations(ctx, 50))
 	case "kvoucher_payments":
 		// Pending jobs created by the previous scheduler remain runnable.
 		_, e := a.reconcileOpenKVoucher(ctx, 10)
@@ -408,9 +409,7 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 		if e != nil {
 			return e
 		}
-		return a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			return a.fulfillCustomerOrder(ctx, tx, o, "system:delivery-recovery")
-		})
+		return a.deliverPaidCustomerOrder(ctx, o, "system:delivery-recovery")
 	case "risks":
 		_, e := a.Operations.RunRisks(ctx, p.OperatorID)
 		return e

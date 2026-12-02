@@ -1087,6 +1087,14 @@
     "ms": "Sebab pengecualian",
     "th": "เหตุผลข้อผิดพลาด"
   },
+  "活动名额已被使用": {
+    "en": "Promotion slot already used",
+    "ja": "キャンペーン利用枠を使用済み",
+    "ru": "Лимит участия в акции исчерпан",
+    "hi": "ऑफ़र का कोटा इस्तेमाल हो चुका है",
+    "ms": "Kuota promosi telah digunakan",
+    "th": "โควตาโปรโมชันถูกใช้ไปแล้ว"
+  },
   "核实依据": {
     "en": "Verification evidence",
     "ja": "確認根拠",

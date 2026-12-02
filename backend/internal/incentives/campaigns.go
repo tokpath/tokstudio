@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"math/big"
 	"strings"
@@ -240,6 +241,19 @@ func (s *Service) quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 			return out, ErrInvalidInput
 		}
 	}
+	var merchantID, kolID *string
+	if chosen.MerchantCampaignID != "" {
+		if !validID(chosen.MerchantCampaignID) {
+			return out, ErrInvalidInput
+		}
+		merchantID = &chosen.MerchantCampaignID
+	}
+	if chosen.KOLCampaignID != "" {
+		if !validID(chosen.KOLCampaignID) {
+			return out, ErrInvalidInput
+		}
+		kolID = &chosen.KOLCampaignID
+	}
 	err = s.within(ctx, tx, func(tx *gorm.DB) error {
 		if reserve {
 			if err := s.LockBusiness(ctx, tx, o.OperatorID); err != nil {
@@ -263,6 +277,15 @@ func (s *Service) quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 			at = instant.At
 		} else if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
 			return err
+		}
+		mode := previewCampaignReservations
+		if reserve {
+			mode = checkoutCampaignReservations
+			if merchantID != nil || kolID != nil {
+				if err := s.expireRelatedCampaignReservations(tx, o.OperatorID, o.CustomerID, merchantID, kolID, at); err != nil {
+					return err
+				}
+			}
 		}
 		policy, err := s.policyAt(tx, o.OperatorID, at)
 		if err != nil {
@@ -315,9 +338,6 @@ func (s *Service) quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 			if selected.id == "" {
 				continue
 			}
-			if !validID(selected.id) {
-				return ErrInvalidInput
-			}
 			var c campaignRow
 			var v campaignVersionRow
 			if err = tx.First(&c, "id=?", selected.id).Error; err != nil {
@@ -335,7 +355,7 @@ func (s *Service) quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 			switch v.Eligibility {
 			case "first_order":
 				if !firstPurchaseChecked {
-					if err := s.requireFirstPurchase(ctx, tx, o, "reserved", "fulfilled"); err != nil {
+					if err := s.requireFirstPurchase(ctx, tx, o, at, mode); err != nil {
 						return err
 					}
 					firstPurchaseChecked = true
@@ -386,12 +406,22 @@ func (s *Service) quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 				snap.KOLCampaignID = &c.ID
 				snap.KOLVersionID = &v.ID
 				snap.KOLCustomerID = c.OwnerCustomerID
-				if err = s.checkKOLCross(tx, o.OperatorID, *c.OwnerCustomerID, o.CustomerID, policy.KOLCrossActivityLimit, reserve); err != nil {
+				if err = s.checkKOLCross(tx, o.OperatorID, *c.OwnerCustomerID, o.CustomerID, policy.KOLCrossActivityLimit, at, mode); err != nil {
 					return err
 				}
+				if reserve {
+					if err = reserveKOLCross(tx, o.OperatorID, *c.OwnerCustomerID, o.CustomerID); err != nil {
+						return err
+					}
+				}
 			}
-			if err = s.checkCampaign(tx, Campaign(c), CampaignVersion(v), o.CustomerID, gift, discount, reserve); err != nil {
+			if err = s.checkCampaign(tx, Campaign(c), CampaignVersion(v), o.CustomerID, at, mode); err != nil {
 				return err
+			}
+			if reserve {
+				if err = reserveCampaign(tx, Campaign(c), o.CustomerID, gift, discount); err != nil {
+					return err
+				}
 			}
 		}
 		if !reserve {
@@ -411,48 +441,81 @@ func (s *Service) quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 	return
 }
 
-func firstPurchaseClaimed(tx *gorm.DB, o commerce.Order, states ...string) (bool, error) {
+func firstPurchaseClaimed(tx *gorm.DB, o commerce.Order, condition string, args ...any) (bool, error) {
 	var claimed bool
-	err := tx.Raw(`SELECT EXISTS (
-		SELECT 1 FROM incentives_order_snapshots s
-		LEFT JOIN incentives_campaign_versions m ON m.id=s.merchant_version_id
-		LEFT JOIN incentives_campaign_versions k ON k.id=s.kol_version_id
-		WHERE s.customer_id=? AND s.order_id<>? AND s.status IN ?
-		  AND (s.merchant_version_id IS NOT NULL OR s.kol_version_id IS NOT NULL)
-		  AND (m.eligibility='first_order' OR k.eligibility='first_order')
-	)`, o.CustomerID, o.ID, states).Scan(&claimed).Error
+	q := campaignOrders(tx).Select("1").
+		Joins("LEFT JOIN incentives_campaign_versions m ON m.id=s.merchant_version_id").
+		Joins("LEFT JOIN incentives_campaign_versions k ON k.id=s.kol_version_id").
+		Where("s.customer_id=? AND s.order_id<>?", o.CustomerID, o.ID).
+		Where("(m.eligibility='first_order' OR k.eligibility='first_order')").Where("("+condition+")", args...)
+	err := tx.Raw("SELECT EXISTS (?)", q).Scan(&claimed).Error
 	return claimed, err
 }
 
-func (s *Service) requireFirstPurchase(ctx context.Context, tx *gorm.DB, o commerce.Order, states ...string) error {
+func (s *Service) requireFirstPurchase(ctx context.Context, tx *gorm.DB, o commerce.Order, at time.Time, mode campaignReservationMode) error {
 	completed, err := s.commerce.CountCompletedOrders(ctx, tx, o.CustomerID)
 	if err != nil {
 		return err
 	}
 	if completed != 0 {
+		if mode == restoreCampaignReservations {
+			return commerce.ErrCampaignFulfillmentConflict
+		}
 		return ErrNotEligible
 	}
-	claimed, err := firstPurchaseClaimed(tx, o, states...)
+	condition, args := campaignReservationCondition(at, mode)
+	claimed, err := firstPurchaseClaimed(tx, o, "s.status='fulfilled' OR "+condition, args...)
 	if err == nil && claimed {
 		return ErrNotEligible
 	}
 	return err
 }
 
-func (s *Service) checkCampaign(tx *gorm.DB, c Campaign, v CampaignVersion, customer string, gift, discount ledger.Decimal, reserve bool) error {
-	if v.TotalUseLimit > 0 && c.ReservedUses+c.UsedUses+1 > v.TotalUseLimit {
-		return ErrLimit
+func checkUseLimit(used, reserved, limit int64, mode campaignReservationMode) error {
+	if limit == 0 || used+reserved < limit {
+		return nil
 	}
-	var counter struct{ Reserved, Used int64 }
+	if mode == restoreCampaignReservations && used >= limit {
+		return commerce.ErrCampaignFulfillmentConflict
+	}
+	return ErrLimit
+}
+
+func (s *Service) checkCampaign(tx *gorm.DB, c Campaign, v CampaignVersion, customer string, at time.Time, mode campaignReservationMode) error {
+	var counter struct{ Used, Reserved int64 }
 	if err := tx.Table("incentives_campaign_customer_counts").Where("campaign_id=? AND customer_id=?", c.ID, customer).Limit(1).Find(&counter).Error; err != nil {
 		return err
 	}
-	if counter.Reserved+counter.Used+1 > v.PerCustomerLimit {
-		return ErrLimit
+	totalReserved, customerReserved := c.ReservedUses, counter.Reserved
+	if mode != restoreCampaignReservations {
+		q := campaignReservationProjection(tx, at, mode)
+		if c.Kind == "kol" {
+			q = q.Where("s.kol_campaign_id=?", c.ID)
+		} else {
+			q = q.Where("s.merchant_campaign_id=?", c.ID)
+		}
+		if v.TotalUseLimit == 0 {
+			q = q.Where("s.customer_id=?", customer)
+		}
+		if mode == previewCampaignReservations {
+			totalReserved, customerReserved = 0, 0
+		}
+		var reservations struct{ Total, Customer int64 }
+		if err := q.Select("count(*) AS total,count(*) FILTER (WHERE s.customer_id=?) AS customer", customer).Scan(&reservations).Error; err != nil {
+			return err
+		}
+		totalReserved += reservations.Total
+		customerReserved += reservations.Customer
 	}
-	if !reserve {
-		return nil
+	totalErr := checkUseLimit(c.UsedUses, totalReserved, v.TotalUseLimit, mode)
+	customerErr := checkUseLimit(counter.Used, customerReserved, v.PerCustomerLimit, mode)
+	if totalErr == nil || errors.Is(customerErr, commerce.ErrCampaignFulfillmentConflict) {
+		return customerErr
 	}
+	return totalErr
+}
+
+func reserveCampaign(tx *gorm.DB, c Campaign, customer string, gift, discount ledger.Decimal) error {
 	if err := tx.Exec(`INSERT INTO incentives_campaign_customer_counts(campaign_id,customer_id) VALUES(?,?) ON CONFLICT DO NOTHING`, c.ID, customer).Error; err != nil {
 		return err
 	}
@@ -461,17 +524,31 @@ func (s *Service) checkCampaign(tx *gorm.DB, c Campaign, v CampaignVersion, cust
 	}
 	return tx.Model(&campaignRow{}).Where("id=?", c.ID).Updates(map[string]any{"reserved_uses": c.ReservedUses + 1, "reserved_gift_atg": c.ReservedGiftATG.Add(gift), "reserved_discount_money": c.ReservedDiscountMoney.Add(discount)}).Error
 }
-func (s *Service) checkKOLCross(tx *gorm.DB, operator, kol, customer string, limit int, reserve bool) error {
-	var counter struct{ Reserved, Used int64 }
+
+func (s *Service) checkKOLCross(tx *gorm.DB, operator, kol, customer string, limit int, at time.Time, mode campaignReservationMode) error {
+	if limit == 0 {
+		return nil
+	}
+	var counter struct{ Used, Reserved int64 }
 	if err := tx.Table("incentives_kol_customer_counts").Where("operator_id=? AND kol_customer_id=? AND customer_id=?", operator, kol, customer).Limit(1).Find(&counter).Error; err != nil {
 		return err
 	}
-	if limit > 0 && counter.Reserved+counter.Used+1 > int64(limit) {
-		return ErrLimit
+	reserved := counter.Reserved
+	if mode != restoreCampaignReservations {
+		q := campaignReservationProjection(tx, at, mode).Where("s.operator_id=? AND s.kol_customer_id=? AND s.customer_id=?", operator, kol, customer)
+		if mode == previewCampaignReservations {
+			reserved = 0
+		}
+		var count int64
+		if err := q.Count(&count).Error; err != nil {
+			return err
+		}
+		reserved += count
 	}
-	if !reserve {
-		return nil
-	}
+	return checkUseLimit(counter.Used, reserved, int64(limit), mode)
+}
+
+func reserveKOLCross(tx *gorm.DB, operator, kol, customer string) error {
 	if err := tx.Exec(`INSERT INTO incentives_kol_customer_counts(operator_id,kol_customer_id,customer_id) VALUES(?,?,?) ON CONFLICT DO NOTHING`, operator, kol, customer).Error; err != nil {
 		return err
 	}
@@ -511,73 +588,125 @@ func (s *Service) resolveCampaigns(ctx context.Context, tx *gorm.DB, o commerce.
 		}
 		restored := snap.Status == "released" && fulfill
 		if fulfill && (snap.MerchantVersionID != nil || snap.KOLVersionID != nil) {
-			var firstPurchase bool
-			if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM incentives_campaign_versions
-				WHERE (id=? OR id=?) AND eligibility='first_order')`, snap.MerchantVersionID, snap.KOLVersionID).Scan(&firstPurchase).Error; err != nil {
-				return err
-			}
-			if firstPurchase && restored {
-				if err := s.requireFirstPurchase(ctx, tx, o, "reserved", "fulfilled"); err != nil {
+			if restored {
+				if err := s.checkCampaignRestoration(ctx, tx, o, snap); err != nil {
 					return err
 				}
-			} else if firstPurchase {
-				claimed, err := firstPurchaseClaimed(tx, o, "fulfilled")
-				if err != nil {
+			} else {
+				var firstPurchase bool
+				if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM incentives_campaign_versions
+					WHERE (id=? OR id=?) AND eligibility='first_order')`, snap.MerchantVersionID, snap.KOLVersionID).Scan(&firstPurchase).Error; err != nil {
 					return err
 				}
-				if claimed {
-					return ErrNotEligible
+				if firstPurchase {
+					claimed, err := firstPurchaseClaimed(tx, o, "s.status='fulfilled'")
+					if err != nil {
+						return err
+					}
+					if claimed {
+						return ErrNotEligible
+					}
 				}
 			}
-		}
-		for _, item := range []struct {
-			id             *string
-			gift, discount ledger.Decimal
-		}{{snap.MerchantCampaignID, snap.MerchantGiftATG, snap.DiscountMoney}, {snap.KOLCampaignID, snap.KOLGiftATG, ledger.Zero()}} {
-			if item.id == nil {
-				continue
-			}
-			reservedDelta, usedDelta := int64(-1), int64(0)
-			giftReserved, discountReserved := item.gift.Neg(), item.discount.Neg()
-			if fulfill {
-				usedDelta = 1
-			}
-			if restored {
-				reservedDelta = 0
-				giftReserved = ledger.Zero()
-				discountReserved = ledger.Zero()
-			}
-			giftUsed, discountUsed := ledger.Zero(), ledger.Zero()
-			if fulfill {
-				giftUsed = item.gift
-				discountUsed = item.discount
-			}
-			if err := tx.Exec(`UPDATE incentives_campaigns SET reserved_uses=reserved_uses+?,used_uses=used_uses+?,reserved_gift_atg=reserved_gift_atg+?,used_gift_atg=used_gift_atg+?,reserved_discount_money=reserved_discount_money+?,used_discount_money=used_discount_money+? WHERE id=?`, reservedDelta, usedDelta, giftReserved, giftUsed, discountReserved, discountUsed, *item.id).Error; err != nil {
-				return err
-			}
-			if err := tx.Exec(`UPDATE incentives_campaign_customer_counts SET reserved=reserved+?,used=used+? WHERE campaign_id=? AND customer_id=?`, reservedDelta, usedDelta, *item.id, o.CustomerID).Error; err != nil {
-				return err
-			}
-		}
-		if snap.KOLCustomerID != nil {
-			rd, ud := int64(-1), int64(0)
-			if fulfill {
-				ud = 1
-			}
-			if restored {
-				rd = 0
-			}
-			if err := tx.Exec(`UPDATE incentives_kol_customer_counts SET reserved=reserved+?,used=used+? WHERE operator_id=? AND kol_customer_id=? AND customer_id=?`, rd, ud, o.OperatorID, *snap.KOLCustomerID, o.CustomerID).Error; err != nil {
-				return err
-			}
-		}
-		if err := tx.Model(&snap).Where("order_id=?", o.ID).Update("status", target).Error; err != nil {
-			return err
 		}
 		kind := "campaign.commitment_" + target
 		if restored {
 			kind = "campaign.late_commitment_restored"
 		}
-		return s.event(tx, o.OperatorID, o.ID, kind, map[string]any{"order_id": o.ID})
+		return s.updateCampaignCommitment(tx, snap, target, kind)
 	})
+}
+
+func (s *Service) checkCampaignRestoration(ctx context.Context, tx *gorm.DB, o commerce.Order, snap snapshotRow) error {
+	var at time.Time
+	if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+		return err
+	}
+	if err := s.expireRelatedCampaignReservations(tx, o.OperatorID, o.CustomerID, snap.MerchantCampaignID, snap.KOLCampaignID, at); err != nil {
+		return err
+	}
+	var held bool
+	if snap.KOLCustomerID != nil {
+		var policy policyRow
+		if err := tx.Select("kol_cross_activity_limit").First(&policy, "id=?", snap.PolicyID).Error; err != nil {
+			return err
+		}
+		err := s.checkKOLCross(tx, o.OperatorID, *snap.KOLCustomerID, o.CustomerID, policy.KOLCrossActivityLimit, at, restoreCampaignReservations)
+		if errors.Is(err, ErrLimit) {
+			held = true
+		} else if err != nil {
+			return err
+		}
+	}
+	var firstPurchase bool
+	for _, versionID := range []*string{snap.MerchantVersionID, snap.KOLVersionID} {
+		if versionID == nil {
+			continue
+		}
+		var version campaignVersionRow
+		if err := tx.First(&version, "id=?", *versionID).Error; err != nil {
+			return err
+		}
+		firstPurchase = firstPurchase || version.Eligibility == "first_order"
+		var campaign campaignRow
+		if err := tx.First(&campaign, "id=?", version.CampaignID).Error; err != nil {
+			return err
+		}
+		err := s.checkCampaign(tx, Campaign(campaign), CampaignVersion(version), o.CustomerID, at, restoreCampaignReservations)
+		if errors.Is(err, ErrLimit) {
+			held = true
+		} else if err != nil {
+			return err
+		}
+	}
+	if firstPurchase {
+		if err := s.requireFirstPurchase(ctx, tx, o, at, restoreCampaignReservations); err != nil {
+			return err
+		}
+	}
+	if held {
+		return ErrLimit
+	}
+	return nil
+}
+
+func (s *Service) updateCampaignCommitment(tx *gorm.DB, snap snapshotRow, target, kind string) error {
+	var reservedDelta, usedDelta int64
+	if snap.Status == "reserved" {
+		reservedDelta = -1
+	}
+	if target == "fulfilled" {
+		usedDelta = 1
+	}
+	for _, item := range []struct {
+		id             *string
+		gift, discount ledger.Decimal
+	}{{snap.MerchantCampaignID, snap.MerchantGiftATG, snap.DiscountMoney}, {snap.KOLCampaignID, snap.KOLGiftATG, ledger.Zero()}} {
+		if item.id == nil {
+			continue
+		}
+		giftReserved, discountReserved := ledger.Zero(), ledger.Zero()
+		if reservedDelta < 0 {
+			giftReserved, discountReserved = item.gift.Neg(), item.discount.Neg()
+		}
+		giftUsed, discountUsed := ledger.Zero(), ledger.Zero()
+		if usedDelta > 0 {
+			giftUsed, discountUsed = item.gift, item.discount
+		}
+		if err := tx.Exec(`UPDATE incentives_campaigns SET reserved_uses=reserved_uses+?,used_uses=used_uses+?,reserved_gift_atg=reserved_gift_atg+?,used_gift_atg=used_gift_atg+?,reserved_discount_money=reserved_discount_money+?,used_discount_money=used_discount_money+? WHERE id=?`, reservedDelta, usedDelta, giftReserved, giftUsed, discountReserved, discountUsed, *item.id).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`UPDATE incentives_campaign_customer_counts SET reserved=reserved+?,used=used+? WHERE campaign_id=? AND customer_id=?`, reservedDelta, usedDelta, *item.id, snap.CustomerID).Error; err != nil {
+			return err
+		}
+	}
+	if snap.KOLCustomerID != nil {
+		if err := tx.Exec(`UPDATE incentives_kol_customer_counts SET reserved=reserved+?,used=used+? WHERE operator_id=? AND kol_customer_id=? AND customer_id=?`, reservedDelta, usedDelta, snap.OperatorID, *snap.KOLCustomerID, snap.CustomerID).Error; err != nil {
+			return err
+		}
+	}
+	if err := tx.Model(&snap).Where("order_id=?", snap.OrderID).Update("status", target).Error; err != nil {
+		return err
+	}
+	return s.event(tx, snap.OperatorID, snap.OrderID, kind, map[string]any{"order_id": snap.OrderID})
 }

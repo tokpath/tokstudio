@@ -32930,6 +32930,15 @@
     "Pembayaran disahkan; penyerahan kredit sedang berlangsung.",
     "ยืนยันการชำระเงินแล้ว กำลังส่งมอบเครดิต"
   ],
+  "款项已记入原订单。该活动名额已被使用，请联系经营方处理原订单。": [
+    "款项已记入原订单。该活动名额已被使用，请联系经营方处理原订单。",
+    "Your payment was posted to the original order. The promotion slot has already been used. Please contact the operator to resolve the order.",
+    "お支払いは元の注文に計上されました。キャンペーンの利用枠はすでに使われています。この注文について運営者にお問い合わせください。",
+    "Платёж зачислен по исходному заказу. Лимит участия в акции уже исчерпан. Обратитесь к оператору по этому заказу.",
+    "भुगतान मूल ऑर्डर में दर्ज है। इस ऑफ़र का कोटा पहले ही इस्तेमाल हो चुका है। मूल ऑर्डर के बारे में संचालक से संपर्क करें।",
+    "Pembayaran telah direkodkan pada pesanan asal. Kuota promosi ini telah digunakan. Hubungi pengendali untuk menyelesaikan pesanan asal.",
+    "บันทึกการชำระเงินในคำสั่งซื้อเดิมแล้ว โควตาโปรโมชันนี้ถูกใช้ไปแล้ว โปรดติดต่อผู้ดำเนินงานโดยอ้างอิงคำสั่งซื้อเดิม"
+  ],
   "正在上传 {percent}%，请保持页面": [
     "正在上传 {percent}%，请保持页面",
     "Uploading {percent}%. Keep this page open.",
@@ -34405,6 +34414,15 @@
     "गतिविधि नाम (डिफ़ॉल्ट पैकेज नाम)",
     "Nama aktiviti (lalai kepada nama pakej)",
     "ชื่อกิจกรรม (ค่าเริ่มต้นคือชื่อแพ็กเกจ)"
+  ],
+  "活动名额已被使用": [
+    "活动名额已被使用",
+    "Promotion slot already used",
+    "キャンペーン利用枠を使用済み",
+    "Лимит участия в акции исчерпан",
+    "ऑफ़र का कोटा इस्तेमाल हो चुका है",
+    "Kuota promosi telah digunakan",
+    "โควตาโปรโมชันถูกใช้ไปแล้ว"
   ],
   "活动名额或客户使用次数已达上限": [
     "活动名额或客户使用次数已达上限",

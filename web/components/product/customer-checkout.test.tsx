@@ -119,6 +119,21 @@ it("keeps payment instructions hidden for expired and refunded orders", () => {
   expect(screen.getByText(/此订单已结束/)).toBeTruthy();
 });
 
+it("shows a localized activity conflict once and does not promise delivery", () => {
+  const conflictingOrder = {
+    ...order,
+    status: "exception",
+    paid_money: order.amount_money,
+    has_verified_receipt: true,
+    payment_action: undefined,
+    payment_notice: "款项已记入原订单。该活动名额已被使用，请联系经营方处理原订单。",
+  };
+  mount(<I18nProvider initialLocale="en"><PaymentAction order={conflictingOrder} /></I18nProvider>);
+  expect(screen.getAllByText(/Your payment was posted to the original order/)).toHaveLength(1);
+  expect(screen.queryByText(/credits are being delivered/)).toBeNull();
+  expect(screen.queryByText(translate("en", "完成本订单付款"))).toBeNull();
+});
+
 it("removes payment and method changes when a displayed package order reaches its deadline", async () => {
   vi.useFakeTimers();
   const expiring = {

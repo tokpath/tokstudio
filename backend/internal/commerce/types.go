@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
@@ -13,22 +14,28 @@ import (
 )
 
 var (
-	ErrInvalidInput      = errors.New("commerce: invalid input")
-	ErrNotFound          = errors.New("commerce: not found")
-	ErrConflict          = errors.New("commerce: idempotency or quote version conflict")
-	ErrScope             = errors.New("commerce: operating scope mismatch")
-	ErrNotReady          = errors.New("commerce: required business adapter is not configured")
-	ErrNotPaid           = errors.New("commerce: order is not fully funded")
-	ErrOrderState        = errors.New("commerce: order state does not permit this action")
-	ErrOrderExpired      = errors.New("commerce: order payment deadline has passed")
-	ErrLatePayment       = errors.New("commerce: actual payment occurred after order expiry; receipt remains unallocated")
-	ErrTimingUnverified  = errors.New("commerce: timely payment cannot be proven; receipt remains unallocated")
-	ErrExcessAllocation  = errors.New("commerce: allocation exceeds receipt or order remainder")
-	ErrWholePayment      = errors.New("commerce: one whole external receipt is required per order")
-	ErrPaymentUnknown    = errors.New("commerce: verified unpaid payment status is required before closure")
-	ErrRenewalNotDue     = errors.New("commerce: renewal is not due")
-	ErrReceiptRestricted = errors.New("commerce: original receipt needs dispute or refund review before a new allocation")
+	ErrInvalidInput                = errors.New("commerce: invalid input")
+	ErrNotFound                    = errors.New("commerce: not found")
+	ErrConflict                    = errors.New("commerce: idempotency or quote version conflict")
+	ErrScope                       = errors.New("commerce: operating scope mismatch")
+	ErrNotReady                    = errors.New("commerce: required business adapter is not configured")
+	ErrNotPaid                     = errors.New("commerce: order is not fully funded")
+	ErrOrderState                  = errors.New("commerce: order state does not permit this action")
+	ErrOrderExpired                = errors.New("commerce: order payment deadline has passed")
+	ErrLatePayment                 = errors.New("commerce: actual payment occurred after order expiry; receipt remains unallocated")
+	ErrTimingUnverified            = errors.New("commerce: timely payment cannot be proven; receipt remains unallocated")
+	ErrExcessAllocation            = errors.New("commerce: allocation exceeds receipt or order remainder")
+	ErrWholePayment                = errors.New("commerce: one whole external receipt is required per order")
+	ErrPaymentUnknown              = errors.New("commerce: verified unpaid payment status is required before closure")
+	ErrRenewalNotDue               = errors.New("commerce: renewal is not due")
+	ErrReceiptRestricted           = errors.New("commerce: original receipt needs dispute or refund review before a new allocation")
+	ErrCampaignFulfillmentConflict = errors.New("commerce: the original activity place has already been used")
+	ErrDeliveryReview              = fmt.Errorf("%w: delivery is held for review", ErrOrderState)
 )
+
+const CampaignFulfillmentConflictReason = "activity_place_already_used"
+const campaignFulfillmentConflictEvent = "order.activity_delivery_conflict"
+const deliveryRefundRequestedReason = "delivery_refund_requested"
 
 var ErrPackagePurchaseOutOfDate = errors.New("commerce: package purchase amount requires republication")
 

@@ -62,7 +62,7 @@ export function useCommand<Output>(path: string, schema: z.ZodType<Output>, meth
       const value = await request(path, schema, { method, body: current.body, actionKey: current.key, onUploadProgress: options?.onUploadProgress });
       setResult(value);
       attempt.current = undefined;
-      if (options?.invalidateQueries !== false) refreshCommandQueries(cache, path);
+      if (options?.invalidateQueries !== false) refreshCommandQueries(cache, path, window.location.pathname);
       return value;
     }
     catch (e) {

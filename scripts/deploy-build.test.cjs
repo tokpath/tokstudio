@@ -21,7 +21,38 @@ case " $* " in
   *" run --rm migrate "*) if [ "$DEPLOY_BUILD_FAILURE" = migrate ]; then exit 72; fi ;;
 esac`);
   mock('df', 'printf "Filesystem 1024-blocks Used Available Capacity Mounted\\nmock 20000000 1000000 19000000 5%% /\\n"');
-  mock('curl', 'exit 0');
+  mock('curl', `output= format= address= url=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) output=$2; shift ;;
+    -w) format=$2; shift ;;
+    --resolve) address=$2; shift ;;
+    --max-time|--noproxy) shift ;;
+    -sS) ;;
+    https://test.tokpath.com/*) url=$1 ;;
+    *) exit 70 ;;
+  esac
+  shift
+done
+[[ -n "$output" && "$format" == '%{http_code}' && "$address" == 'test.tokpath.com:443:127.0.0.1' ]] || exit 70
+status=200
+case "$url" in
+  */healthz)
+    body='{"status":"ok"}'
+    if [[ "$DEPLOY_BUILD_FAILURE" == redirect ]]; then status=308; fi ;;
+  */readyz)
+    body='{"status":"ready"}'
+    if [[ "$DEPLOY_BUILD_FAILURE" == readiness ]]; then body='{"status":"ok"}'; fi ;;
+  https://test.tokpath.com/)
+    body='<html><script src="/_next/main.js"></script><div id="site-content">TokenHub</div></html>'
+    if [[ "$DEPLOY_BUILD_FAILURE" == homepage ]]; then body='<html>Unexpected proxy page</html>'; fi ;;
+  *) exit 70 ;;
+esac
+printf '%s' "$body" > "$output"
+printf '%s' "$status"`);
+  // Check each deterministic probe result once and fast-forward the retry delay.
+  mock('seq', 'printf "%s\\n" 1');
+  mock('sleep', 'exit 0');
   const result = spawnSync('bash', [join(scripts, 'deploy_token.sh')], {
     encoding: 'utf8',
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOVA_CADDY: join(root, 'absent-caddy'), DEPLOY_BUILD_LOG: log, DEPLOY_BUILD_FAILURE: failure, TOKENHUB_RESET_PREVIEW_MINIO_VOLUME: '0' },
@@ -40,10 +71,24 @@ test('deployment builds once, migrates, then starts the already-built images', t
   assert.ok(migration > commands.indexOf(builds[0]));
   assert.ok(startup > migration);
   assert.equal(commands.some(line => line.includes(' up --build ')), false);
+  assert.ok(commands.findIndex(line => line.endsWith(' worker /worker --healthcheck')) > startup);
+  assert.ok(commands.at(-1).endsWith(' worker /worker --release-check'));
 });
 for (const failure of ['build', 'migrate']) test(`a failed ${failure} cannot replace running services`, t => {
   const { result, commands } = deployment(t, failure);
   assert.notEqual(result.status, 0);
   assert.equal(commands.some(line => line.includes(' up --no-build ')), false);
   assert.equal(commands.some(line => /volume rm|\bdown\b/.test(line)), false);
+});
+
+for (const [failure, description] of [
+  ['redirect', 'a health probe redirect'],
+  ['readiness', 'an incorrect readiness status in a 200 response'],
+  ['homepage', 'a proxy error page in a 200 response'],
+]) test(`deployment rejects ${description}`, t => {
+  const { result, commands } = deployment(t, failure);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /Preview did not become ready/);
+  assert.ok(commands.some(line => line.endsWith(' up --no-build -d')));
+  assert.equal(commands.some(line => / worker \/worker --(?:healthcheck|release-check)$/.test(line)), false);
 });

@@ -1,4 +1,5 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { Session } from "./contracts";
 
 const operatorGroups = [
   ["orders", "order-context", "customer-context", "payments", "receipt-valuations", "refunds", "withdrawals", "balance-withdrawals", "ledger", "reconciliation", "reports", "procurement", "coverage", "overview"],
@@ -44,20 +45,47 @@ function queryResource(key: QueryKey): string {
   return operatorAliases[String(kind)] || String(kind);
 }
 
-export function refreshCommandQueries(cache: QueryClient, path: string) {
-  const [space, identifier, resource] = path.split("?")[0].split("/").slice(3);
+export function refreshCommandQueries(cache: QueryClient, path: string, currentPath: string) {
+  const [space, identifier, resource, , action] = path.split("?")[0].split("/").slice(3);
   if (space === "operators" && resource) {
     const affected = resourcesAffected(resource, operatorGroups);
     if (affected.has("notifications")) affected.add("notification-unread");
     if (resource === "payment-methods" || resource === "coverage" || resource === "staff") affected.add("business-status");
     if (resource === "invoices" || resource === "procurement-invoices") affected.add("invoices");
+    if (resource === "supplier-costs") affected.add("subscription-pools");
+    if (resource === "requests" && action === "correct_charge") {
+      affected.add("ledger");
+      affected.add("commissions");
+    }
+    if (resource === "disputes") {
+      affected.add("ledger");
+      affected.add("reports");
+      if (action !== "recover") affected.add("commissions");
+      if (action === "restrict" || action === "resolve") {
+        for (const item of ["payments", "customers", "customer-context", "orders", "order-context"]) affected.add(item);
+      }
+    }
+    const takeoverExecuted = resource === "takeovers" && action === "execute";
+    if (takeoverExecuted) {
+      for (const item of ["customers", "customer-context", "orders", "order-context", "plans", "ledger", "commissions", "reports"]) affected.add(item);
+    }
     const refreshSession = ["staff", "branding", "channel-themes", "domains", "takeovers", "operators"].includes(resource);
     const refreshPublic = [...affected].some(item => ["branding", "channel-themes", "domains", "business-status", "mail", "plans", "pricing", "catalog", "providers", "routes", "payment-methods"].includes(item));
-    void cache.invalidateQueries({ predicate: ({ queryKey }) => {
+    const [, route, routeOperator, routeResource] = currentPath.split("/");
+    const session = cache.getQueryData<Session>(["session"]);
+    const currentResource = route === "manage" && routeOperator === identifier && session?.kind === "staff"
+      && session.workspaces.some(workspace => encodeURIComponent(workspace.operator.id) === identifier) ? routeResource : undefined;
+    void cache.invalidateQueries({ predicate: query => {
+      const { queryKey } = query;
       const [kind] = queryKey;
       if (kind === "session") return refreshSession;
       if (kind === "public-context" || kind === "public-plans" || kind === "public-models") return refreshPublic;
-      return operatorQueryScope(queryKey) === identifier && (affected.has(queryResource(queryKey)) || kind === "references" || kind === "reference-label");
+      if (operatorQueryScope(queryKey) !== identifier) return false;
+      const name = queryResource(queryKey);
+      // A completed takeover transfers responsibilities across the workspace.
+      // Inactive queries can read the transferred records when opened again.
+      return affected.has(name) || kind === "references" || kind === "reference-label"
+        || (query.isActive() ? name === currentResource : takeoverExecuted);
     } });
     return;
   }
@@ -65,6 +93,11 @@ export function refreshCommandQueries(cache: QueryClient, path: string) {
     if (identifier === "orders" && resource === "quotes") return;
     const affected = resourcesAffected(identifier, customerGroups);
     if (identifier === "orders" || identifier === "topups") affected.add("notification-unread");
+    if (identifier === "account" && resource === "waive-credits") {
+      affected.add("credits");
+      affected.add("subscriptions");
+      affected.add("credit-sources");
+    }
     void cache.invalidateQueries({ predicate: ({ queryKey }) => {
       if (queryKey[0] === "session") return affected.has("account");
       return !operatorQueryScope(queryKey) && affected.has(queryResource(queryKey));

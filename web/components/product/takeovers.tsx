@@ -17,7 +17,8 @@ export function TakeoversScreen({operatorID}:{operatorID:string}) {
  const workspace=session?.kind==="staff"?session.workspaces.find(w=>w.operator.id===operatorID):undefined;
  const canRead=canReadResource(workspace,"takeovers");
  const canManage=workspace?.operator.kind!=="channel" && !!workspace?.permissions.some(p=>p==="*"||p==="cooperation.manage");
- const query=useQuery({queryKey:["takeovers",operatorID],queryFn:()=>request(`${scope}/takeovers`,TakeoversSchema),enabled:canRead});
+ const endpoint=`${scope}/takeovers`;
+ const query=useQuery({queryKey:["takeovers",endpoint],queryFn:({signal})=>request(endpoint,TakeoversSchema,{signal}),enabled:canRead});
  const [creating,setCreating]=useState<string>(),[notifying,setNotifying]=useState(false);
  if(!canRead)return <Empty title={t("没有查看权限")}/>;
  if(query.isPending)return <Loading/>;

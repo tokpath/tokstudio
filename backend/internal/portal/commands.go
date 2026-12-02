@@ -167,12 +167,13 @@ func (a *Application) operatorCommand(c *gin.Context) {
 				businessKey, _ := key(c)
 				fact.ProviderReceiptID = payments.ManualReference("receipt", op.ID, businessKey)
 			}
-			fact.VerifiedOrderID, e = manualReceiptOrder(ctx, tx, op.ID, in.OrderID)
+			originalOrder, e := manualReceiptOrder(ctx, tx, op.ID, in.OrderID)
 			if e != nil {
 				return nil, e
 			}
-			if fact.VerifiedOrderID != nil {
-				in.OrderID = *fact.VerifiedOrderID
+			if originalOrder.ID != "" {
+				fact.VerifiedOrderID = &originalOrder.ID
+				in.OrderID = originalOrder.ID
 				if e = applyManualCollectionFee(ctx, tx, op.ID, in.OrderID, &fact); e != nil {
 					return nil, e
 				}
@@ -181,6 +182,12 @@ func (a *Application) operatorCommand(c *gin.Context) {
 			if e == nil && in.OrderID != "" {
 				if fact.VerifiedOrderID == nil {
 					return unmatchedManualReceipt(out.ID), nil
+				}
+				if originalOrder.ReservationClosed {
+					if out.VerifiedOrderID == nil || *out.VerifiedOrderID != originalOrder.ID {
+						return unmatchedManualReceipt(out.ID), nil
+					}
+					return gin.H{"id": out.ID, "status": "recorded", "message": "已登记本单真实收款，请在收款记录按异常办理。"}, nil
 				}
 				businessKey, _ := key(c)
 				var allocation salesReceiptAllocation

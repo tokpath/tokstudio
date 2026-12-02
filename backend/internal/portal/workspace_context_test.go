@@ -67,8 +67,11 @@ func TestPostgresWorkspaceContextScopePaginationAndPermissions(t *testing.T) {
 	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET new_purchase=true WHERE operator_id=?", op).Error; err != nil {
 		t.Fatal(err)
 	}
-	oldest := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
-	latest := oldest.Add(24 * time.Hour)
+	var latest time.Time
+	if err := f.a.DB.Raw("SELECT date_trunc('second', clock_timestamp())").Row().Scan(&latest); err != nil {
+		t.Fatal(err)
+	}
+	oldest := latest.Add(-time.Minute)
 	var order commerce.Order
 	var ownOrders []commerce.Order
 	for i := 0; i < 52; i++ {
@@ -80,7 +83,7 @@ func TestPostgresWorkspaceContextScopePaginationAndPermissions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		row, err := f.a.Commerce.CreateTopUpOrder(ctx, nil, commerce.CreateTopUpInput{CustomerID: cid, OperatorID: op, BusinessKey: fmt.Sprintf("context-%d", i), ExpectedOwnershipVersion: own.Version, AmountMoney: ledger.MustDecimal("10.123456789123456789"), Validity: time.Hour})
+		row, err := f.a.Commerce.CreateTopUpOrder(ctx, nil, commerce.CreateTopUpInput{CustomerID: cid, OperatorID: op, BusinessKey: fmt.Sprintf("context-%d", i), ExpectedOwnershipVersion: own.Version, AmountMoney: ledger.MustDecimal("10.123456789123456789")})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +91,8 @@ func TestPostgresWorkspaceContextScopePaginationAndPermissions(t *testing.T) {
 		if i == 0 || i == 50 {
 			row.CreatedAt = oldest // Equal timestamps split across the two pages.
 		}
-		if err = f.a.DB.Exec("UPDATE commerce_orders SET created_at=? WHERE id=?", row.CreatedAt, row.ID).Error; err != nil {
+		row.ExpiresAt = row.CreatedAt.Add(commerce.UnpaidPaymentWindow)
+		if err = f.a.DB.Exec("UPDATE commerce_orders SET created_at=?, expires_at=? WHERE id=?", row.CreatedAt, row.ExpiresAt, row.ID).Error; err != nil {
 			t.Fatal(err)
 		}
 		if cid == customer {

@@ -1,4 +1,28 @@
 {
+  "登记本单迟到收款": {
+    "en": "Record this order's late payment",
+    "ja": "この注文の期限後入金を記録",
+    "ru": "Зарегистрировать позднее поступление по заказу",
+    "hi": "इस ऑर्डर के लिए देर से मिला भुगतान दर्ज करें",
+    "ms": "Rekodkan bayaran lewat bagi pesanan ini",
+    "th": "บันทึกเงินที่ได้รับหลังครบกำหนดของคำสั่งซื้อนี้"
+  },
+  "仅登记已核实的线下实款与付款凭证，后续按异常收款处理。": {
+    "en": "Record the verified offline payment and proof of payment for exception handling.",
+    "ja": "確認済みのオフライン入金と支払証明を記録し、入金の個別対応に回します。",
+    "ru": "Зарегистрируйте подтверждённый офлайн-платёж и документ об оплате для обработки в порядке исключения.",
+    "hi": "सत्यापित ऑफ़लाइन भुगतान और उसका प्रमाण दर्ज करें। आगे इसे भुगतान अपवाद के रूप में संभाला जाएगा।",
+    "ms": "Rekodkan bayaran luar talian yang telah disahkan serta buktinya untuk pengendalian pengecualian.",
+    "th": "บันทึกยอดเงินนอกระบบที่ตรวจสอบแล้วพร้อมหลักฐานการชำระเงิน เพื่อดำเนินการเป็นกรณียกเว้น"
+  },
+  "已登记本单真实收款，请在收款记录按异常办理。": {
+    "en": "The payment for this order is recorded. Handle it as an exception in receipt records.",
+    "ja": "この注文の実際の入金を記録しました。入金記録で個別対応を行ってください。",
+    "ru": "Поступление по заказу зарегистрировано. Обработайте его в порядке исключения в журнале поступлений.",
+    "hi": "इस ऑर्डर के लिए प्राप्त राशि दर्ज हो गई है। प्राप्ति रिकॉर्ड में इसे अपवाद के रूप में संभालें।",
+    "ms": "Bayaran sebenar bagi pesanan ini telah direkodkan. Urus sebagai pengecualian dalam rekod penerimaan.",
+    "th": "บันทึกเงินที่ได้รับจริงสำหรับคำสั่งซื้อนี้แล้ว โปรดดำเนินการเป็นกรณียกเว้นในรายการรับเงิน"
+  },
   "超时收款待核实": {
     "en": "Late payment needs review",
     "ja": "期限後の入金は要確認",

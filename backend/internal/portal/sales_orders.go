@@ -57,7 +57,8 @@ func (a *Application) salesOrders(ctx context.Context, operator, cursor, search,
 	 SELECT o.id,o.created_at,o.status,o.kind,
 	 COALESCE(NULLIF(c.display_name,''),i.email_normalized,'') AS counterparty,
 	 concat_ws(' ',o.id::text,o.kind,o.status,c.display_name,i.email_normalized) AS search_text,
-	 (o.status='pending' AND o.external_allocated_money=0 AND o.due_money>o.internal_money+o.commission_money) AS collectable
+	 (o.status='pending' AND o.external_allocated_money=0 AND o.due_money>o.internal_money+o.commission_money
+	  AND o.created_at>statement_timestamp()-interval '1 hour') AS collectable
 	 FROM commerce_orders o JOIN organization_customers c ON c.id=o.customer_id
 	 LEFT JOIN organization_customer_identities i ON i.customer_id=c.id AND i.is_current=true
 	 WHERE o.operator_id=?

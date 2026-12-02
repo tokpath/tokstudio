@@ -330,7 +330,8 @@ func (a *Application) orderContext(c *gin.Context) {
 			return err
 		}
 		out.Subject = orderContextRow(order)
-		if a.Organization.RequirePermission(ctx, tx, actor, op.ID, "sales.manage") == nil {
+		reservationClosed := order.Status == "closed" && (order.ClosedForPaymentExpiry || order.ClosedForReservationExpiry || order.ClosedForPaymentTerminal)
+		if !reservationClosed && a.Organization.RequirePermission(ctx, tx, actor, op.ID, "sales.manage") == nil {
 			out.SubjectOperations = contextOrderOperations(op.ID)
 		}
 		switch order.Status {
@@ -341,7 +342,11 @@ func (a *Application) orderContext(c *gin.Context) {
 		case "fulfilled", "completed":
 			out.NextActions = append(out.NextActions, "权益已交付，可查看下方生效时间与额度来源。")
 		default:
-			out.NextActions = append(out.NextActions, "按原交易事实处理当前状态，避免再次收款。")
+			nextAction := "按原交易事实处理当前状态，避免再次收款。"
+			if reservationClosed {
+				nextAction = orderExceptionReceiptDescription
+			}
+			out.NextActions = append(out.NextActions, nextAction)
 		}
 		cursor := c.Query("cursor")
 		if (c.Query("section") == "" || c.Query("section") == "payments" || c.Query("section") == "receipt-valuations") && a.Organization.RequirePermission(ctx, tx, actor, op.ID, permissionFor("payments")) == nil {
@@ -349,7 +354,12 @@ func (a *Application) orderContext(c *gin.Context) {
 				commerce.Receipt
 				OrderAllocatedMoney ledger.Decimal `json:"order_allocated_money"`
 			}
-			q := tx.Table("commerce_receipts AS r").Select("r.*, x.order_allocated_money").Joins("JOIN (SELECT receipt_id, SUM(amount_money) AS order_allocated_money FROM commerce_receipt_allocations WHERE operator_id=? AND order_id=? GROUP BY receipt_id) x ON x.receipt_id=r.id", op.ID, orderID).Where("r.operator_id=?", op.ID)
+			q := tx.Table("commerce_receipts AS r").Select("r.*, COALESCE(x.order_allocated_money,0) AS order_allocated_money").Joins("LEFT JOIN (SELECT receipt_id, SUM(amount_money) AS order_allocated_money FROM commerce_receipt_allocations WHERE operator_id=? AND order_id=? GROUP BY receipt_id) x ON x.receipt_id=r.id", op.ID, orderID).Where("r.operator_id=?", op.ID)
+			if reservationClosed {
+				q = q.Where("(x.receipt_id IS NOT NULL OR r.verified_order_id=?)", orderID)
+			} else {
+				q = q.Where("x.receipt_id IS NOT NULL")
+			}
 			rows, err := contextRows[linkedReceipt](q, cursor)
 			if err != nil {
 				return err
@@ -360,7 +370,9 @@ func (a *Application) orderContext(c *gin.Context) {
 				return entity(r.ID, r.FeeStatus, 1, v)
 			})
 			p["operations"] = []operation{}
-			if order.Status == "pending" && order.ExternalAllocatedMoney.IsZero() {
+			if reservationClosed {
+				p["operations"] = []operation{orderExceptionReceiptOperation("/api/v1/operators/"+op.ID, order.ID)}
+			} else if order.Status == "pending" && order.ExternalAllocatedMoney.IsZero() {
 				p["operations"] = []operation{{Name: "receipt", Label: "登记本单线下收款", Method: "POST", Path: "/api/v1/operators/" + op.ID + "/payments", Fields: manualReceiptFields(), Permission: "payments.manage", Description: "核实到账后登记本单收款，系统自动关联并跟进交付。"}, {Name: "allocate_existing", Label: "关联已核实收款", Method: "POST", Path: "/api/v1/operators/" + op.ID + "/order-context/" + orderID + "/allocate", Fields: []field{f("receipt_id", "选择已核实收款", "text")}, Permission: "payments.manage", Description: "整笔关联一笔与本单外部应付金额相同的收款。"}}
 			}
 			a.appendContextSection(c, &out, "payments", "关联收款", p)

@@ -117,22 +117,31 @@ func manualReceiptFields() []field {
 	return []field{optional("order_id", "关联订单（可选）", "text"), optional("provider_receipt_id", "收款流水或收据号（可选）", "text"), f("currency", "真实收款币种", "text"), original, gross, f("settlement_evidence", "本笔交易与订单清算金额的核实依据", "textarea"), optional("recipient_reference", "收款方资料（可选）", "text"), optional("payer_reference", "付款方资料（可选）", "text"), f("paid_at", "真实付款时刻", "datetime"), optional("verification_evidence", "收款说明或凭证（可选）", "textarea")}
 }
 
-func manualReceiptOrder(ctx context.Context, tx *gorm.DB, operator, id string) (*string, error) {
+const orderExceptionReceiptDescription = "仅登记已核实的线下实款与付款凭证，后续按异常收款处理。"
+
+func orderExceptionReceiptOperation(basePath, orderID string) operation {
+	fields := manualReceiptFields()
+	fields[0] = defaultField("order_id", "原订单", "hidden", orderID)
+	for i := range fields {
+		if fields[i].Name == "settlement_amount" {
+			fields[i].Help = ""
+		}
+	}
+	return operation{Name: "receipt", Label: "登记本单迟到收款", Method: "POST", Path: basePath + "/payments",
+		Fields: fields, Permission: "payments.manage", Description: orderExceptionReceiptDescription}
+}
+
+func manualReceiptOrder(ctx context.Context, tx *gorm.DB, operator, id string) (receiptOrderWindow, error) {
 	uuidValue, err := uuid.Parse(strings.TrimSpace(id))
 	if err != nil {
-		return nil, nil
+		return receiptOrderWindow{}, nil
 	}
 	orderID := uuidValue.String()
 	if err := payments.LockOrderPayment(tx, orderID); err != nil {
-		return nil, err
+		return receiptOrderWindow{}, err
 	}
-	var inScope bool
-	err = tx.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM commerce_orders WHERE id=? AND operator_id=?)
- OR EXISTS (SELECT 1 FROM cooperation_purchase_orders WHERE id=? AND supplier_id=?)`, orderID, operator, orderID, operator).Scan(&inScope).Error
-	if err != nil || !inScope {
-		return nil, err
-	}
-	return &orderID, nil
+	windows, err := receiptOrderWindows(ctx, tx, operator, []string{orderID})
+	return windows[orderID], err
 }
 
 func unmatchedManualReceipt(receipt string) gin.H {

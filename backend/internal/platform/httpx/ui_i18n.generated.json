@@ -4832,6 +4832,15 @@
     "Untuk akaun baharu yang dibuka secara manual. Gunakan 10–30 aksara daripada sekurang-kurangnya dua jenis: digit, huruf besar Inggeris, huruf kecil Inggeris atau tanda baca ASCII. Kata laluan mesti ditukar pada log masuk pertama. Akaun sedia ada menerima jemputan dengan kata laluan semasa.",
     "สำหรับบัญชีใหม่ที่เปิดด้วยตนเอง ใช้ 10–30 อักขระอย่างน้อยสองประเภทจากตัวเลข ตัวอักษรอังกฤษพิมพ์ใหญ่ ตัวอักษรอังกฤษพิมพ์เล็ก หรือเครื่องหมาย ASCII ระบบจะให้เปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก บัญชีเดิมใช้รหัสผ่านปัจจุบันเพื่อตอบรับคำเชิญ"
   ],
+  "仅登记已核实的线下实款与付款凭证，后续按异常收款处理。": [
+    "仅登记已核实的线下实款与付款凭证，后续按异常收款处理。",
+    "Record the verified offline payment and proof of payment for exception handling.",
+    "確認済みのオフライン入金と支払証明を記録し、入金の個別対応に回します。",
+    "Зарегистрируйте подтверждённый офлайн-платёж и документ об оплате для обработки в порядке исключения.",
+    "सत्यापित ऑफ़लाइन भुगतान और उसका प्रमाण दर्ज करें। आगे इसे भुगतान अपवाद के रूप में संभाला जाएगा।",
+    "Rekodkan bayaran luar talian yang telah disahkan serta buktinya untuk pengendalian pengecualian.",
+    "บันทึกยอดเงินนอกระบบที่ตรวจสอบแล้วพร้อมหลักฐานการชำระเงิน เพื่อดำเนินการเป็นกรณียกเว้น"
+  ],
   "仅登记这笔真实原币收款对应的订单清算金额。收款方承担的手续费不减少订单交付额度。": [
     "仅登记这笔真实原币收款对应的订单清算金额。收款方承担的手续费不减少订单交付额度。",
     "Record only the order settlement amount verified for this original currency receipt. Fees paid by the recipient do not reduce order delivery.",
@@ -20816,6 +20825,15 @@
     "Niat direkodkan, menunggu pengesahan",
     "บันทึกเจตนาแล้ว รอตรวจสอบ"
   ],
+  "已登记本单真实收款，请在收款记录按异常办理。": [
+    "已登记本单真实收款，请在收款记录按异常办理。",
+    "The payment for this order is recorded. Handle it as an exception in receipt records.",
+    "この注文の実際の入金を記録しました。入金記録で個別対応を行ってください。",
+    "Поступление по заказу зарегистрировано. Обработайте его в порядке исключения в журнале поступлений.",
+    "इस ऑर्डर के लिए प्राप्त राशि दर्ज हो गई है। प्राप्ति रिकॉर्ड में इसे अपवाद के रूप में संभालें।",
+    "Bayaran sebenar bagi pesanan ini telah direkodkan. Urus sebagai pengecualian dalam rekod penerimaan.",
+    "บันทึกเงินที่ได้รับจริงสำหรับคำสั่งซื้อนี้แล้ว โปรดดำเนินการเป็นกรณียกเว้นในรายการรับเงิน"
+  ],
   "已真实清偿": [
     "已真实清偿",
     "Actually settled",
@@ -36493,6 +36511,15 @@
     "इस ऑर्डर का ऑफ़लाइन भुगतान दर्ज करें",
     "Rekodkan pembayaran luar talian pesanan ini",
     "บันทึกการชำระเงินออฟไลน์ของคำสั่งซื้อนี้"
+  ],
+  "登记本单迟到收款": [
+    "登记本单迟到收款",
+    "Record this order's late payment",
+    "この注文の期限後入金を記録",
+    "Зарегистрировать позднее поступление по заказу",
+    "इस ऑर्डर के लिए देर से मिला भुगतान दर्ज करें",
+    "Rekodkan bayaran lewat bagi pesanan ini",
+    "บันทึกเงินที่ได้รับหลังครบกำหนดของคำสั่งซื้อนี้"
   ],
   "登记本次实际结清": [
     "登记本次实际结清",

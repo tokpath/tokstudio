@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -198,6 +199,90 @@ func TestPostgresProcurementExpiryRacesWithOriginalAndLateReceipts(t *testing.T)
 				}
 			}
 			assertPurchaseCommitment(t, s, order.ID, "released")
+		})
+	}
+}
+
+func TestPostgresClosedSupplyOrderContextRecordsOnlyOriginalReceipt(t *testing.T) {
+	s := stockSetup(t)
+	a, ctx := s.f.a, t.Context()
+	base := "/v1/operators/" + s.oem
+	if err := a.DB.Exec("UPDATE organization_staff_memberships SET role='finance' WHERE staff_id=? AND operator_id=?", a.Installation.OwnerStaffID, s.oem).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, reason := range []string{"reservation_expired", "provider_closed"} {
+		t.Run(reason, func(t *testing.T) {
+			var order cooperation.PurchaseOrder
+			if reason == "reservation_expired" {
+				order = windowedProcurement(t, s, 61*time.Minute)
+				if err := a.expireProcurementOrder(ctx, order.ID); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				order = windowedProcurement(t, s, 0)
+				status, detail, _ := s.f.call(t, "GET", base+"/order-context/"+order.ID, nil, "")
+				mustOK(t, status, detail)
+				page := detail["sections"].([]any)[0].(map[string]any)["page"].(map[string]any)
+				operations := page["operations"].([]any)
+				if len(operations) != 2 || operations[1].(map[string]any)["name"] != "allocate_existing" {
+					t.Fatal("open supply order lost its normal receipt matching", page)
+				}
+				if err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+					return a.Cooperation.ClosePurchaseForPaymentWindow(ctx, tx, s.oem, order.ID, commerce.PaymentClosureProof{
+						VerifiedUnpaid: true, PaymentTerminal: true, EvidenceReference: "isolated provider-confirmed closure",
+					})
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			path := base + "/order-context/" + order.ID
+			status, detail, _ := s.f.call(t, "GET", path, nil, "")
+			mustOK(t, status, detail)
+			page := detail["sections"].([]any)[0].(map[string]any)["page"].(map[string]any)
+			operations := page["operations"].([]any)
+			if len(operations) != 1 || detail["subject_operations"] != nil {
+				t.Fatal("closed supply order offered normal matching or delivery", detail)
+			}
+			action := operations[0].(map[string]any)
+			fixedOrder := action["fields"].([]any)[0].(map[string]any)
+			if action["name"] != "receipt" || action["path"] != "/api"+base+"/payments" || action["permission"] != "payments.manage" || fixedOrder["name"] != "order_id" || fixedOrder["kind"] != "hidden" || fixedOrder["default_value"] != order.ID {
+				t.Fatal("exception receipt did not target its original order", action)
+			}
+
+			input, key := receiptForSalesOrder(order.ID, "100"), uuid.NewString()
+			status, response, _ := s.f.call(t, "POST", base+"/payments", input, key)
+			mustOK(t, status, response)
+			message, _ := response["message"].(string)
+			if response["status"] != "recorded" || !strings.Contains(message, "按异常办理") {
+				t.Fatal("closed original did not record the receipt as an exception", response)
+			}
+			receiptID := response["id"].(string)
+			status, replay, _ := s.f.call(t, "POST", base+"/payments", input, key)
+			mustOK(t, status, replay)
+			if replay["id"] != receiptID {
+				t.Fatal("exception receipt was recorded twice", response, replay)
+			}
+			status, _, _ = s.f.call(t, "POST", path+"/allocate", map[string]any{"receipt_id": receiptID}, uuid.NewString())
+			if status != http.StatusConflict {
+				t.Fatal("closed supply order accepted normal allocation", status)
+			}
+			receipt, err := a.Commerce.GetReceipt(ctx, nil, s.oem, receiptID)
+			if err != nil || receipt.VerifiedOrderID == nil || *receipt.VerifiedOrderID != order.ID || !receipt.AllocatedMoney.IsZero() || receipt.GrossMoney.String() != "100" || receipt.VerificationEvidence == "" || receipt.PaidAt == nil {
+				t.Fatal("late payment or its evidence was lost or allocated", receipt, err)
+			}
+			stored := readWindowedProcurement(t, s, order.ID)
+			var lots int64
+			if err = a.DB.Model(&cooperation.ProcurementLot{}).Where("order_id=?", order.ID).Count(&lots).Error; err != nil || lots != 0 || stored.Status != "closed" || stored.ClosureReason != reason || !stored.AllocatedMoney.IsZero() {
+				t.Fatal("exception receipt changed the order or inventory", stored, lots, err)
+			}
+			assertPurchaseCommitment(t, s, order.ID, "released")
+			status, detail, _ = s.f.call(t, "GET", path, nil, "")
+			mustOK(t, status, detail)
+			page = detail["sections"].([]any)[0].(map[string]any)["page"].(map[string]any)
+			items := page["items"].([]any)
+			if len(items) != 1 || items[0].(map[string]any)["id"] != receiptID {
+				t.Fatal("original order did not show the recorded receipt", page)
+			}
 		})
 	}
 }

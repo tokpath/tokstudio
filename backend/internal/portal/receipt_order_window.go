@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
+	"gorm.io/gorm"
 )
 
 type receiptOrderWindow struct {
@@ -33,11 +34,15 @@ func (a *Application) operatorReceiptOrderWindows(ctx context.Context, operator 
 			ids = append(ids, *receipt.VerifiedOrderID)
 		}
 	}
+	return receiptOrderWindows(ctx, a.DB, operator, ids)
+}
+
+func receiptOrderWindows(ctx context.Context, db *gorm.DB, operator string, ids []string) (map[string]receiptOrderWindow, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
 	var windows []receiptOrderWindow
-	err := a.DB.WithContext(ctx).Raw(`SELECT orders.*,hold_expires_at<=statement_timestamp() AS hold_elapsed FROM (
+	err := db.WithContext(ctx).Raw(`SELECT orders.*,hold_expires_at<=statement_timestamp() AS hold_elapsed FROM (
  SELECT id,expires_at AS payment_expires_at,created_at+interval '1 hour' AS hold_expires_at,
  status='closed' AND (closed_for_payment_expiry OR closed_for_reservation_expiry OR closed_for_payment_terminal) AS reservation_closed
  FROM commerce_orders WHERE operator_id=? AND id IN ?

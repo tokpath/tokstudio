@@ -295,25 +295,47 @@ func TestPostgresSalesInboxFiltersAndPagesAcrossBothOrderTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now().UTC()
+	var now time.Time
+	if err := f.a.DB.Raw("SELECT clock_timestamp()").Scan(&now).Error; err != nil {
+		t.Fatal(err)
+	}
+	var expiredOrders [2]string
 	for i := range 60 {
+		createdAt := now.Add(-time.Duration(i*2) * time.Second)
+		switch i {
+		case 58:
+			// The payment window is over, but an original receipt can still be matched.
+			createdAt = now.Add(-30 * time.Minute)
+		case 59:
+			createdAt = now.Add(-2 * time.Hour)
+		}
 		order, err := f.a.Commerce.CreateTopUpOrder(context.Background(), nil, commerce.CreateTopUpInput{OperatorID: op, CustomerID: customer, BusinessKey: uuid.NewString(), ExpectedOwnershipVersion: 1, AmountMoney: ledger.FromInt64(1)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err = f.a.DB.Table("commerce_orders").Where("id=?", order.ID).Update("created_at", now.Add(-time.Duration(i*2)*time.Minute)).Error; err != nil {
+		if err = f.a.DB.Table("commerce_orders").Where("id=?", order.ID).Updates(map[string]any{"created_at": createdAt, "expires_at": createdAt.Add(commerce.UnpaidPaymentWindow)}).Error; err != nil {
 			t.Fatal(err)
 		}
-		order2 := cooperation.PurchaseOrder{ID: uuid.NewString(), SupplierID: op, BuyerID: child.Operator.ID, QuoteID: quote.ID, BusinessKey: uuid.NewString(), Fingerprint: "synthetic", Name: "Paged order", QuoteVersion: 1, DueMoney: ledger.FromInt64(1), PaidATG: ledger.FromInt64(1), ExitTerms: json.RawMessage(`{}`), TermsReference: "synthetic", Status: "awaiting_payment", CreatedAt: now.Add(-time.Duration(i*2+1) * time.Minute), ExpiresAt: now.Add(time.Hour)}
+		supplyCreatedAt := createdAt.Add(-time.Second)
+		order2 := cooperation.PurchaseOrder{ID: uuid.NewString(), SupplierID: op, BuyerID: child.Operator.ID, QuoteID: quote.ID, BusinessKey: uuid.NewString(), Fingerprint: "synthetic", Name: "Paged order", QuoteVersion: 1, DueMoney: ledger.FromInt64(1), PaidATG: ledger.FromInt64(1), ExitTerms: json.RawMessage(`{}`), TermsReference: "synthetic", Status: "awaiting_payment", CreatedAt: supplyCreatedAt, ExpiresAt: supplyCreatedAt.Add(commerce.UnpaidPaymentWindow)}
 		if i == 59 {
 			order2.Name = "needle oldest supply order"
+			expiredOrders = [2]string{order.ID, order2.ID}
 		}
 		if err = f.a.DB.Create(&order2).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	for _, resource := range []string{"orders", "references/orders?purpose=collection"} {
+	for _, test := range []struct {
+		resource        string
+		total           int
+		includesExpired bool
+	}{
+		{"orders", 120, true},
+		{"references/orders?purpose=collection", 118, false},
+	} {
+		resource := test.resource
 		seen := map[string]bool{}
 		cursor := ""
 		for {
@@ -339,8 +361,13 @@ func TestPostgresSalesInboxFiltersAndPagesAcrossBothOrderTypes(t *testing.T) {
 				break
 			}
 		}
-		if len(seen) != 120 {
-			t.Fatal("combined pagination truncated", resource, len(seen))
+		if len(seen) != test.total {
+			t.Fatalf("%s returned %d orders, want %d", resource, len(seen), test.total)
+		}
+		for _, id := range expiredOrders {
+			if seen[id] != test.includesExpired {
+				t.Fatalf("%s included the expired order %s: %t, want %t", resource, id, seen[id], test.includesExpired)
+			}
 		}
 	}
 	status, out, _ := f.call(t, "GET", "/v1/operators/"+op+"/orders?q=needle&status=awaiting_payment", nil, "")

@@ -111,3 +111,96 @@ func TestLatePaymentErrorsReturnBusinessConflict(t *testing.T) {
 		}
 	}
 }
+
+func TestPostgresClosedRetailOrderRecordsLateOfflinePaymentForReview(t *testing.T) {
+	f := setupPortal(t)
+	ctx, op := t.Context(), f.a.Installation.OperatorID
+	f.openRegistration(t)
+	const email = "closed-order-receipt@example.test"
+	f.registered(t, email)
+	f.login(t, "customer", email, "customer-password-test")
+	status, me, _ := f.call(t, "GET", "/v1/auth/me", nil, "")
+	mustOK(t, status, me)
+	customer := me["customer"].(map[string]any)["id"].(string)
+	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET new_purchase=true WHERE operator_id=?", op).Error; err != nil {
+		t.Fatal(err)
+	}
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	for _, scenario := range []struct {
+		name  string
+		age   time.Duration
+		proof commerce.PaymentClosureProof
+	}{
+		{"reservation expired", 61 * time.Minute, commerce.PaymentClosureProof{ReservationExpired: true, EvidenceReference: "test: reservation expired"}},
+		{"terminal payment failure", 2 * time.Minute, commerce.PaymentClosureProof{VerifiedUnpaid: true, PaymentTerminal: true, EvidenceReference: "test: provider rejected payment"}},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			order, err := f.a.Commerce.CreateTopUpOrder(ctx, nil, commerce.CreateTopUpInput{CustomerID: customer, OperatorID: op, ExpectedOwnershipVersion: 1, AmountMoney: ledger.FromInt64(20), BusinessKey: uuid.NewString()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			created := order.CreatedAt.Add(-scenario.age)
+			if err = f.a.DB.Exec("UPDATE commerce_orders SET created_at=?, expires_at=? WHERE id=?", created, created.Add(commerce.UnpaidPaymentWindow), order.ID).Error; err != nil {
+				t.Fatal(err)
+			}
+			if _, err = f.a.Commerce.CloseOrder(ctx, nil, customer, order.ID, scenario.proof); err != nil {
+				t.Fatal(err)
+			}
+			base := "/v1/operators/" + op
+			orderPath := base + "/order-context/" + order.ID
+			paymentSection := func() map[string]any {
+				t.Helper()
+				status, workspace, _ := f.call(t, "GET", orderPath+"?section=payments", nil, "")
+				mustOK(t, status, workspace)
+				if actions, ok := workspace["subject_operations"].([]any); ok && len(actions) != 0 {
+					t.Fatal("closed order still offered delivery", actions)
+				}
+				for _, item := range workspace["sections"].([]any) {
+					section := item.(map[string]any)
+					if section["resource"] == "payments" {
+						return section["page"].(map[string]any)
+					}
+				}
+				t.Fatal("closed order did not expose its receipts")
+				return nil
+			}
+			actions := paymentSection()["operations"].([]any)
+			if len(actions) != 1 {
+				t.Fatal("unexpected actions for closed order", actions)
+			}
+			action := actions[0].(map[string]any)
+			if action["name"] != "receipt" || action["path"] != "/api"+base+"/payments" || action["description"] != orderExceptionReceiptDescription {
+				t.Fatal("closed order offered a normal payment action", action)
+			}
+			orderField := action["fields"].([]any)[0].(map[string]any)
+			if orderField["name"] != "order_id" || orderField["kind"] != "hidden" || orderField["default_value"] != order.ID {
+				t.Fatal("receipt form did not preserve the original order", orderField)
+			}
+			status, result, _ := f.call(t, "POST", base+"/payments", map[string]any{
+				"order_id": orderField["default_value"], "currency": "USD", "settlement_amount": "20", "original_amount": "20",
+				"paid_at": created.Add(time.Minute), "verification_evidence": "isolated evidence of actual late payment",
+			}, "")
+			mustOK(t, status, result)
+			receiptID := result["id"].(string)
+			if result["status"] != "recorded" || result["message"] != "已登记本单真实收款，请在收款记录按异常办理。" {
+				t.Fatal("recording did not show the exception outcome", result)
+			}
+			receipt, err := f.a.Commerce.GetReceipt(ctx, nil, op, receiptID)
+			if err != nil || receipt.VerifiedOrderID == nil || *receipt.VerifiedOrderID != order.ID || !receipt.AllocatedMoney.IsZero() {
+				t.Fatal("late payment was not preserved against the original order", receipt, err)
+			}
+			items := paymentSection()["items"].([]any)
+			if len(items) != 1 || items[0].(map[string]any)["id"] != receiptID {
+				t.Fatal("the order context could not find the recorded evidence", items)
+			}
+			status, denied, _ := f.call(t, "POST", orderPath+"/allocate", map[string]string{"receipt_id": receiptID}, "")
+			if status != http.StatusConflict || denied["error"].(map[string]any)["code"] != "payment_window_expired" {
+				t.Fatal("closed order accepted normal allocation of the late receipt", status, denied)
+			}
+			closed, err := f.a.Commerce.GetOrder(ctx, nil, customer, order.ID)
+			if err != nil || closed.Status != "closed" || !closed.ExternalAllocatedMoney.IsZero() {
+				t.Fatal("recording restored the closed order", closed, err)
+			}
+		})
+	}
+}

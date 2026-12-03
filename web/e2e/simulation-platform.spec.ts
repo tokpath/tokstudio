@@ -27,7 +27,7 @@ async function panel(page: Page, label: string, row?: Locator) {
   return dialog;
 }
 async function submit(page: Page, dialog: Locator, label: string, path: string): Promise<Response> {
-  const confirmation = dialog.locator('input[type="checkbox"]:not([id]):not([aria-label])');
+  const confirmation = dialog.locator('.th-review input[type="checkbox"]');
   if (await confirmation.count()) await confirmation.check();
   const pending = page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === "POST");
   await dialog.getByRole("button", { name: label, exact: true }).click();
@@ -152,18 +152,19 @@ test("technical administrator configures a real provider, verified model and rou
     await chooseControl(dialog.getByRole("combobox", { name: "公开模型", exact: true }), model);
     await submit(owner, dialog, "授权与上架", `${base}/pricing`); await close(dialog);
     for (const scope of [{ kind: "retail", seller_id: p.operator_id }, { kind: "supply", seller_id: p.operator_id, buyer_id: p.channel_id }]) {
-      dialog = await panel(owner, "设置模型价格");
+      const card = owner.locator("section.th-card").filter({ has: owner.getByRole("heading", { name: model, exact: true }) });
+      dialog = await panel(owner, "计费与价格", card);
       await expect(dialog.locator('[data-config-path="price.id"] input')).toHaveCount(0);
       await setPath(dialog, "price.scope.kind", scope.kind);
-      if ("buyer_id" in scope) await setPath(dialog, "price.scope.buyer_id", scope.buyer_id);
-      await setPath(dialog, "price.model_id", model);
+      if (scope.buyer_id) await chooseControl(dialog.locator('[data-config-path="price.scope.buyer_id"]').getByRole("combobox"), scope.buyer_id);
       for (const index of [0, 1, 2]) {
         await setPath(dialog, `price.rule.components.${index}.rate`, "1");
       }
-      const publication = await submit(owner, dialog, "设置模型价格", `${base}/pricing`);
+      const publication = await submit(owner, dialog, "保存计费与价格", `${base}/pricing`);
       const published = await publication.json();
-      const priceID = publication.request().postDataJSON().configuration.price.id;
-      expect(priceID).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      const configuration = publication.request().postDataJSON().configuration;
+      expect(configuration).toMatchObject({action:"model_pricing",model_id:model,price:{scope:{kind:scope.kind}}});
+      expect(configuration).not.toHaveProperty("billing");
       expect(published.id).toMatch(/^[0-9a-f-]{36}$/);
       await close(dialog);
     }
@@ -398,14 +399,15 @@ test("platform configures input and output modality billing, synchronizes Bifros
     await dialog.getByRole("checkbox", { name: "对话", exact: true }).check();
     await submit(page, dialog, "添加公开模型", `${base}/catalog`); await close(dialog);
     await page.goto(`/manage/${p.operator_id}/pricing`);
-    dialog = await panel(page, "设置计费模板");
-    await setPath(dialog, "model_id", model);
+    const card = page.locator("section.th-card").filter({ has: page.getByRole("heading", { name: model, exact: true }) });
+    dialog = await panel(page, "计费与价格", card);
     await dialog.locator('[data-config-path="billing.input"]').getByRole("radio", {name:"按模态组合",exact:true}).check();
     await dialog.getByRole("checkbox", {name:"输入计量 · 图片",exact:true}).check();
     await dialog.getByRole("combobox", {name:"输入计量 · 图片 · 计量方式",exact:true}).selectOption("megapixels");
     await dialog.locator('[data-config-path="billing.output"]').getByRole("radio", {name:"按模态组合",exact:true}).check();
-    const saved = await submit(page, dialog, "设置计费模板", `${base}/pricing`);
+    const saved = await submit(page, dialog, "保存计费与价格", `${base}/pricing`);
     expect(saved.request().postDataJSON().configuration.billing).toMatchObject({ input: [{ modality: "text", template: "tokens" }, { modality: "image", template: "megapixels" }], output: [{ modality: "text", template: "tokens" }] });
+    expect(saved.request().postDataJSON().configuration).not.toHaveProperty("price");
     await close(dialog);
 
     await page.goto(`/manage/${p.operator_id}/bifrost`);

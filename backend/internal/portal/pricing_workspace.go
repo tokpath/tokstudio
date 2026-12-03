@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 )
@@ -71,8 +72,9 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 	if e != nil {
 		return nil, e
 	}
-	changes, e := a.Catalog.CatalogChanges(ctx, op.ID)
-	if e != nil {
+	var changes []catalog.CatalogChange
+	if e = a.DB.WithContext(ctx).Where("operator_id=? AND resource_id IN ? AND state IN ?",
+		op.ID, append(modelIDs, "*"), []string{"announcing", "announced"}).Order("created_at DESC,id").Find(&changes).Error; e != nil {
 		return nil, e
 	}
 	children, e := a.Organization.Children(ctx, nil, op.ID)
@@ -100,15 +102,27 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 			return nil, e
 		}
 		v["billing_pending"] = prepared.Version != model.Version
-		v["billing"], v["pricing_components"] = prepared.Billing, prepared.BillingComponents()
+		v["billing"], v["pricing_components"] = workspaceBilling(prepared), prepared.BillingComponents()
+		v["current_billing"] = workspaceBilling(model)
 		v["current_pricing_components"] = model.BillingComponents()
 		v["model_version"] = model.Version
+		v["can_edit_billing"] = canEditTemplates
 		if canEditTemplates {
 			v["billing_effective_at_required"] = billingEffectiveAtRequired[model.ID]
 		}
 		v["capabilities"] = model.Capabilities
 		entries, pending := []gin.H{}, []gin.H{}
 		pricedScopes := map[string]bool{}
+		bookEntry := func(price catalog.PriceVersion, status string) gin.H {
+			name := "客户零售价"
+			if price.Scope.Kind == "supply" {
+				name = names[price.Scope.BuyerID]
+				if name == "" {
+					name = "直属下级"
+				}
+			}
+			return gin.H{"name": name, "status": status, "price": price}
+		}
 		for _, price := range books {
 			if price.ModelID != model.ID && price.ModelID != "*" {
 				continue
@@ -117,28 +131,19 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 			if price.EndsAt != nil && !now.Before(*price.EndsAt) {
 				continue
 			}
-			name := "客户零售价"
-			if price.Scope.Kind == "supply" {
-				name = names[price.Scope.BuyerID]
-				if name == "" {
-					name = "直属下级"
-				}
-			}
 			state := "active"
 			if price.EffectiveAt.After(now) {
 				state = "scheduled"
 			}
-			entries = append(entries, gin.H{"name": name, "status": state, "price": price})
+			entries = append(entries, bookEntry(price, state))
 		}
 		for _, change := range changes {
 			if change.ResourceID != model.ID && change.ResourceID != "*" {
 				continue
 			}
-			if change.State != "announcing" && change.State != "announced" {
-				continue
-			}
 			entry := gin.H{"kind": change.Kind, "status": change.State, "effective_at": change.EffectiveAt, "needs_attention": change.ErrorCode != ""}
-			if change.Kind == "listing" {
+			switch change.Kind {
+			case "listing":
 				var flag struct {
 					Enabled bool `json:"enabled"`
 				}
@@ -146,6 +151,21 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 					return nil, e
 				}
 				entry["enabled"] = flag.Enabled
+			case catalog.ModelPricingChangeKind:
+				price, err := change.ModelPricingPrice()
+				if err != nil {
+					return nil, err
+				}
+				if price.Scope.SellerID == op.ID {
+					operations, err := change.ModelPricingOperations()
+					if err != nil {
+						return nil, err
+					}
+					book := bookEntry(price, "scheduled")
+					book["change_kind"] = change.Kind
+					book["operations"] = operations
+					entries = append(entries, book)
+				}
 			}
 			pending = append(pending, entry)
 		}
@@ -157,20 +177,17 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 }
 
 func (a *Application) preparedPricingModel(ctx context.Context, current catalog.PublicModel) (catalog.PublicModel, error) {
-	var changes []catalog.CatalogChange
-	if e := a.DB.WithContext(ctx).Where("operator_id=? AND kind='model' AND resource_id=? AND state IN ('announcing','announced')", a.Installation.OperatorID, current.ID).Order("created_at DESC,id DESC").Limit(1).Find(&changes).Error; e != nil {
-		return current, e
+	return a.Catalog.PreparedBillingModel(ctx, current)
+}
+
+func workspaceBilling(model catalog.PublicModel) map[modelruntime.Operation]modelruntime.BillingProfile {
+	profiles := make(map[modelruntime.Operation]modelruntime.BillingProfile, len(model.Capabilities))
+	for _, ability := range model.Capabilities {
+		profile, exists := model.Billing[ability.Operation]
+		if !exists {
+			profile = modelruntime.DefaultBilling(ability.Operation)
+		}
+		profiles[ability.Operation] = profile
 	}
-	if len(changes) == 0 {
-		return current, nil
-	}
-	var pending catalog.PublicModel
-	if e := json.Unmarshal(changes[0].Payload, &pending); e != nil {
-		return current, e
-	}
-	if changes[0].ExpectedVersion != current.Version {
-		return current, nil
-	}
-	pending.Version = current.Version + 1
-	return pending, nil
+	return profiles
 }

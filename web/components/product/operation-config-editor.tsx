@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import type { JSONValue } from "@/lib/contracts";
 import { request } from "@/lib/api-client";
 import { subscriptionVendor } from "@/lib/subscription-vendors";
-import { configDefaults, groupResolutionPrices, nodeVisible, resolutionPriceable, retainKnownFields, type ConfigNode } from "./operation-config";
+import { configDefaults, groupResolutionPrices, isResolutionPriceComponent, nodeVisible, resolutionPriceable, retainKnownFields, type ConfigNode } from "./operation-config";
 import { RecordPicker, ReferenceSchema, type RecordChoice } from "./record-picker";
 import { BillingTemplateEditor } from "./billing-template-editor";
 
@@ -22,7 +22,7 @@ const asObject = (value: JSONValue | undefined): Record<string, JSONValue> => va
 const ReferencePending = createContext<(pending: boolean) => void>(() => {});
 const ConfigurationFieldError = createContext<{ path: string; message: string } | undefined>(undefined);
 
-export function ConfigurationEditor({ schema, value, disabled, change, operatorID, modelProfiles, allowFollow = true, allowDownstream = true, onPendingChange = () => {}, onBillingModelChange, fieldError }: {
+export function ConfigurationEditor({ schema, value, disabled, change, operatorID, modelProfiles, allowFollow = true, allowDownstream = true, allowResolutionChanges = true, onPendingChange = () => {}, onBillingModelChange, fieldError }: {
   schema: ConfigNode;
   value: string;
   disabled: boolean;
@@ -31,6 +31,7 @@ export function ConfigurationEditor({ schema, value, disabled, change, operatorI
   modelProfiles?: JSONValue;
   allowFollow?: boolean;
   allowDownstream?: boolean;
+  allowResolutionChanges?: boolean;
   onPendingChange?: (pending: boolean) => void;
   onBillingModelChange?: (effectiveAtRequired: boolean | undefined) => void;
   fieldError?: { path: string; message: string };
@@ -42,7 +43,7 @@ export function ConfigurationEditor({ schema, value, disabled, change, operatorI
   try { parsed = value ? JSON.parse(value) as JSONValue : emptyDefaults; if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("configuration object required"); }
   catch { parsed = {}; invalid = true; }
   return <ReferencePending.Provider value={onPendingChange}><ConfigurationFieldError.Provider value={fieldError}><div className="space-y-5">
-    {invalid ? <div className="rounded-control border border-danger/30 p-4 text-sm text-danger">{t("配置内容无法读取，请关闭后重新打开。")}</div> : <NodeEditor node={schema} value={parsed} disabled={disabled} operatorID={operatorID} referenceContext={{model_profiles:modelProfiles || {}, allow_follow:allowFollow, allow_downstream:allowDownstream}} onBillingModelChange={onBillingModelChange} change={next => change(JSON.stringify(retainKnownFields(next, schema)))} root />}
+    {invalid ? <div className="rounded-control border border-danger/30 p-4 text-sm text-danger">{t("配置内容无法读取，请关闭后重新打开。")}</div> : <NodeEditor node={schema} value={parsed} disabled={disabled} operatorID={operatorID} referenceContext={{model_profiles:modelProfiles || {}, allow_follow:allowFollow, allow_downstream:allowDownstream, allow_resolution_changes:allowResolutionChanges}} onBillingModelChange={onBillingModelChange} change={next => change(JSON.stringify(retainKnownFields(next, schema)))} root />}
   </div></ConfigurationFieldError.Provider></ReferencePending.Provider>;
 }
 
@@ -61,22 +62,24 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
       const resolutions = Array.isArray(price.resolutions) ? price.resolutions : [];
       const componentKey = String(price.key || "");
       const unit = String(price.unit || "");
-      const pricedBySize = resolutionPriceable(componentKey, unit);
-      const optionalRate = isCacheWritePriceComponent(componentKey);
+      const pricedBySize = !componentKey.includes(":") && resolutionPriceable(componentKey, unit);
+      const canChangeSizes = referenceContext?.allow_resolution_changes !== false;
+      const optionalRate = isCacheWritePriceComponent(componentKey) ? { required: false, help: cacheWriteFallbackHelp, hint: "留空时按缓存写入兜底规则计价。" }
+        : isResolutionPriceComponent(componentKey, unit) ? { required: false, hint: "留空时使用该计量项目的基础单价。" } : undefined;
       const units: Record<string, string> = { token: "Token", image: "张", megapixel: "百万像素", character: "字符", second: "秒" };
       return <fieldset className="rounded-control border border-hairline p-4">
         <legend className="px-2 text-sm font-semibold">{billingLabel(String(price.label || price.key || "计费项目"), t, componentKey)}</legend>
         <p className="mb-3 text-xs text-ink-mute">{t("每 {per} {unit}", { per: String(price.per || "1"), unit: t(units[unit] || unit) })}</p>
         <div className="grid gap-4 sm:grid-cols-2">{Object.entries(node.fields || {}).filter(([key, child]) => key !== "resolutions" && !child.readOnly).map(([key, child]) => <NodeEditor
           key={key}
-          node={key === "rate" && optionalRate ? { ...child, required: false, help: cacheWriteFallbackHelp, hint: "留空时按缓存写入兜底规则计价。" } : child}
+          node={key === "rate" && optionalRate ? { ...child, ...optionalRate } : child}
           value={price[key]}
           disabled={disabled}
           operatorID={operatorID}
           fieldPath={`${fieldPath}.${key}`}
           change={next => change({ ...price, [key]: next })}
         />)}</div>
-        {pricedBySize && <ResolutionPrices fieldPath={fieldPath} help={node.fields?.resolutions?.help} rows={resolutions} disabled={disabled} change={next => change({ ...price, resolutions: next })} />}
+        {pricedBySize && (canChangeSizes || resolutions.length > 0) && <ResolutionPrices fieldPath={fieldPath} help={node.fields?.resolutions?.help} rows={resolutions} disabled={disabled} canChangeSizes={canChangeSizes} change={next => change({ ...price, resolutions: next })} />}
       </fieldset>;
     }
     const data = asObject(value);
@@ -141,7 +144,7 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
   }
   if (node.kind === "array") {
     const items = Array.isArray(value) ? value : [];
-    if (node.item?.presentation === "price") return <section className="space-y-3"><h4 className="text-sm font-medium">{t(node.label)}</h4>{items.length ? items.map((item,index) => <NodeEditor key={index} node={node.item!} value={item} disabled={disabled} operatorID={operatorID} fieldPath={`${fieldPath}.${index}`} change={next => change(items.map((previous,i) => i===index ? next : previous))} />) : <p className="text-sm text-ink-mute">{t("先选择公开模型，系统会列出该模型的计费项目。")}</p>}</section>;
+    if (node.item?.presentation === "price") return <section className="space-y-3"><h4 className="text-sm font-medium">{t(node.label)}</h4>{items.length ? items.map((item,index) => <NodeEditor key={String(asObject(item).key || index)} node={node.item!} value={item} disabled={disabled} operatorID={operatorID} referenceContext={referenceContext} fieldPath={`${fieldPath}.${index}`} change={next => change(items.map((previous,i) => i===index ? next : previous))} />) : <p className="text-sm text-ink-mute">{t("先选择公开模型，系统会列出该模型的计费项目。")}</p>}</section>;
     if (node.options) {
       const known = node.options.map(([key]) => key);
       const selected = new Set(items.map(item => String(item)));
@@ -197,9 +200,30 @@ function CapabilityEditor({ node, value, label, fieldPath, help, disabled, chang
   </fieldset>;
 }
 
-function ResolutionPrices({ fieldPath, help, rows, disabled, change }: { fieldPath: string; help?: string; rows: JSONValue[]; disabled: boolean; change: (rows: JSONValue[]) => void }) {
+function ResolutionPrices({ fieldPath, help, rows, disabled, canChangeSizes, change }: {
+  fieldPath: string; help?: string; rows: JSONValue[]; disabled: boolean; canChangeSizes: boolean; change: (rows: JSONValue[]) => void;
+}) {
   const { t } = useI18n();
-  return <section className="mt-4 space-y-3 border-t border-hairline pt-4"><div className="flex flex-wrap items-center justify-between gap-3"><h5 className="text-sm font-medium">{t("分辨率价格（可选）")}{help && <FieldHelp title={t("分辨率价格（可选）")}>{t(help)}</FieldHelp>}</h5><Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => change([...rows, { size: "", rate: "" }])}><Plus aria-hidden="true" />{t("添加分辨率")}</Button></div>{rows.map((row, index) => { const item = asObject(row); const update = (key: string, next: string) => change(rows.map((previous, i) => i === index ? { ...asObject(previous), [key]: next } : previous)); return <div key={index} className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"><div data-config-path={`${fieldPath}.resolutions.${index}.size`}><label className="text-xs text-ink-secondary">{t("分辨率")}<Input aria-label={t("分辨率 {index}", { index: index + 1 })} className="mt-2" value={String(item.size || "")} disabled={disabled} placeholder="1024x1024" onChange={event => update("size", event.target.value)} /></label></div><div data-config-path={`${fieldPath}.resolutions.${index}.rate`}><label className="text-xs text-ink-secondary">{t("该分辨率的 ATG 单价")}<Input aria-label={t("该分辨率的 ATG 单价 {index}", { index: index + 1 })} className="mt-2" inputMode="decimal" value={String(item.rate || "")} disabled={disabled} onChange={event => update("rate", event.target.value)} /></label></div><Button type="button" variant="ghost" size="icon" aria-label={t("移除分辨率 {index}", { index: index + 1 })} disabled={disabled} onClick={() => change(rows.filter((_, i) => i !== index))}><Trash2 aria-hidden="true" /></Button></div>; })}</section>;
+  return <section className="mt-4 space-y-3 border-t border-hairline pt-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h5 className="text-sm font-medium">{t("分辨率价格（可选）")}{help && <FieldHelp title={t("分辨率价格（可选）")}>{t(help)}</FieldHelp>}</h5>
+      {canChangeSizes && <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => change([...rows, { size: "", rate: "" }])}><Plus aria-hidden="true" />{t("添加分辨率")}</Button>}
+    </div>
+    {rows.map((row, index) => {
+      const item = asObject(row);
+      const update = (key: string, next: string) => change(rows.map((previous, i) => i === index ? { ...asObject(previous), [key]: next } : previous));
+      const size = String(item.size || "");
+      return <div key={index} className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div data-config-path={`${fieldPath}.resolutions.${index}.size`}>
+          <label className="text-xs text-ink-secondary">{t("分辨率")}<Input aria-label={t("分辨率 {index}", { index: index + 1 })} className="mt-2" value={size} disabled={disabled} readOnly={!canChangeSizes} placeholder="1024x1024" onChange={event => update("size", event.target.value)} /></label>
+        </div>
+        <div data-config-path={`${fieldPath}.resolutions.${index}.rate`}>
+          <label className="text-xs text-ink-secondary">{t("该分辨率的 ATG 单价")}<Input aria-label={t("该分辨率的 ATG 单价 {index}", { index: index + 1 })} className="mt-2" inputMode="decimal" value={String(item.rate ?? "")} disabled={disabled} onChange={event => update("rate", event.target.value)} /></label>
+        </div>
+        {canChangeSizes && <Button type="button" variant="ghost" size="icon" aria-label={t("移除分辨率 {index}", { index: index + 1 })} disabled={disabled} onClick={() => change(rows.filter((_, i) => i !== index))}><Trash2 aria-hidden="true" /></Button>}
+      </div>;
+    })}
+  </section>;
 }
 
 function useReferenceLabel(path: string, value: string, enabled: boolean, buyerID = "", extra = "") {

@@ -40,8 +40,24 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
  const componentRates={...array(obj({key:str,unit:str,per:priceDecimal,rate:priceDecimal},['key','unit','per','rate'])),description:'Omit a cache-write price component to leave it unpriced. A rate of 0 is an explicit price. Confirmed writes use the matching lifetime price when present. Unmatched writes use the unified price, the highest configured lifetime price for this meter, or its regular input price, in that order. When the write quantity cannot be confirmed, regular input pricing applies.'};
  schemas.PriceRule=obj({mode:{enum:['manual','follow']},components:componentRates,multiplier:priceDecimal},['mode']);
  schemas.PriceVersion=obj({id:uuid,scope:ref('PriceScope'),model_id:str,layer:{enum:['regular','promotion']},effective_at:time,ends_at:{anyOf:[time,{type:'null'}]},rule:ref('PriceRule'),},['scope','model_id','layer','rule']);
+ const modelPricingBook=obj({
+  id:uuid, scope:ref('PriceScope'), layer:{enum:['regular','promotion']},
+  model_id:{...str,description:'If supplied, must match the top-level model_id.'},
+  effective_at:{...time,description:'If supplied, must match the top-level effective_at.'},
+  ends_at:{anyOf:[time,{type:'null'}]}, rule:ref('PriceRule'),
+ },['scope','layer','rule']);
+ const modelPricing={
+  ...obj({action:{const:'model_pricing'},model_id:str,expected_version:{...integer,minimum:1},
+   operations:{...array({enum:operations}),minItems:1,maxItems:operations.length,uniqueItems:true},
+   billing:ref('BillingProfile'),price:modelPricingBook,effective_at:time,evidence:str,
+  },['action','model_id','expected_version']),
+  anyOf:[{required:['billing']},{required:['price']}],
+  dependentRequired:{billing:['operations'],operations:['billing']},
+  description:'Publish the selected billing profile, one price book, or both for this model. A combined change takes effect in one transaction at one effective time. Optional cache-write prices retain the fallback behavior of the selected book. Editing the billing profile requires platform catalog management permission.',
+ };
  schemas.CatalogWrite=obj({model:ref('PublicModelInput'),expected_version:integer},['model','expected_version']);
  schemas.PricingWrite={oneOf:[
+  modelPricing,
   obj({action:{const:'billing'},model_id:str,operation:{enum:operations},billing:ref('BillingProfile'),expected_version:integer,effective_at:{...time,description:'Required when the model is enabled or any operator has an enabled listing. Omit to save immediately on a disabled model without an enabled listing.'}},['action','model_id','operation','billing','expected_version']),
   obj({action:{const:'price'},price:ref('PriceVersion')},['action','price']),
   obj({action:{const:'listing'},model_id:str,enabled:bool,expected_version:integer},['action','model_id','enabled','expected_version']),

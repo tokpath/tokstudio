@@ -714,21 +714,17 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 			handleError(c, e)
 			return true
 		}
-		p["description"] = "选择模型，设置客户零售价或直属下级供货价。首次常规定价立即发布，调价和限时促销需要填写生效时间。"
+		p["description"] = "选择模型和价本。具备权限的平台人员可同时调整计费模板，组合变更在同一时间生效。"
 		p["search_supported"] = true
 		p["columns"] = []gin.H{col("name", "模型", "text"), col("prices", "客户当前调用价", "text"), col("status", "状态", "status")}
 		listingLabel := "授权与上架"
 		if op.Kind == organization.Channel {
 			listingLabel = "上架与下架"
 		}
-		operations := []operation{
-			{Name: "price", Label: "设置模型价格", Method: "POST", Path: base, Description: "首次常规定价立即发布。已有价格的调整按填写时间生效，系统按实际影响生成站内通知。", Fields: []field{jsonField("action:price、price:{scope,model_id,layer,rule,effective_at?,ends_at?}")}},
+		p["operations"] = []operation{
+			{Name: "model_pricing", Label: "编辑计费与价格", Method: "POST", Path: base, Permission: "sales.manage", Description: "可单独发布计费模板或一个价本，也可一起发布。", Fields: []field{jsonField("action:model_pricing、model_id、expected_version、operations?、billing?、price?、effective_at?")}},
 			{Name: "listing", Label: listingLabel, Method: "POST", Path: base, Description: "第一次上架或授权保存后立即生效。之后的变更请填写生效时间，提交后立即通知。", Fields: []field{jsonField("action:listing 或 authorization、model_id、buyer_id（授权时）、enabled、expected_version、effective_at")}},
 		}
-		if canEditTemplates {
-			operations = append(operations, operation{Name: "template", Label: "设置计费模板", Method: "POST", Path: base, Description: "按能力分别设置输入与输出的计量方式，按模态组合且不重复计费。未启用且没有经营方上架的模型可留空，保存后立即生效。已启用或已上架模型的变更请填写生效时间，提交后立即通知。", Fields: []field{jsonField("action:billing、model_id、operation、billing、expected_version、effective_at?")}})
-		}
-		p["operations"] = operations
 	default:
 		return false
 	}
@@ -770,7 +766,7 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 				return nil, catalog.ErrCatalogVersion
 			}
 			if in.Model.Billing == nil {
-				prepared, err := a.preparedPricingModel(ctx, old)
+				prepared, err := cat.PreparedBillingModel(ctx, old)
 				if err != nil {
 					return nil, err
 				}
@@ -834,62 +830,37 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 		return commandResult(in.Route.PublicModelID, "saved"), e
 	case "pricing":
 		var in struct {
-			Action      string                      `json:"action"`
-			Operation   modelruntime.Operation      `json:"operation"`
-			Billing     modelruntime.BillingProfile `json:"billing"`
-			Price       catalog.PriceVersion        `json:"price"`
-			ModelID     string                      `json:"model_id"`
-			BuyerID     string                      `json:"buyer_id"`
-			Enabled     bool                        `json:"enabled"`
-			Expected    uint64                      `json:"expected_version"`
-			EffectiveAt time.Time                   `json:"effective_at"`
-			Evidence    string                      `json:"evidence"`
+			Action      string                       `json:"action"`
+			Operation   modelruntime.Operation       `json:"operation"`
+			Operations  []modelruntime.Operation     `json:"operations"`
+			Billing     *modelruntime.BillingProfile `json:"billing"`
+			Price       *catalog.PriceVersion        `json:"price"`
+			ModelID     string                       `json:"model_id"`
+			BuyerID     string                       `json:"buyer_id"`
+			Enabled     bool                         `json:"enabled"`
+			Expected    uint64                       `json:"expected_version"`
+			EffectiveAt time.Time                    `json:"effective_at"`
+			Evidence    string                       `json:"evidence"`
 		}
 		if json.Unmarshal(raw, &in) != nil {
 			return nil, catalog.ErrInvalidInput
 		}
 		switch in.Action {
+		case catalog.ModelPricingChangeKind:
+			request := catalog.ModelPricingPublication{ModelID: in.ModelID, ExpectedVersion: in.Expected,
+				Operations: in.Operations, EffectiveAt: in.EffectiveAt, Evidence: in.Evidence}
+			return a.publishModelPricing(ctx, tx, op, actor, controller, request, in.Billing, in.Price)
 		case "billing":
 			if !a.canEditBillingTemplates(ctx, tx, actor, op.ID) {
 				return nil, catalog.ErrCatalogForbidden
 			}
-			if !in.Billing.Valid(in.Operation) {
+			if in.Billing == nil {
 				return nil, catalog.ErrInvalidInput
 			}
-			m, e := cat.PublicModel(ctx, in.ModelID)
-			if e != nil {
-				return nil, e
-			}
-			if m.Version != in.Expected {
-				return nil, catalog.ErrCatalogVersion
-			}
-			prepared, e := a.preparedPricingModel(ctx, m)
-			if e != nil {
-				return nil, e
-			}
-			m = prepared
-			found := false
-			for _, cap := range m.Capabilities {
-				if cap.Operation == in.Operation {
-					found = true
-				}
-			}
-			if !found {
-				return nil, catalog.ErrInvalidInput
-			}
-			if m.Billing == nil {
-				m.Billing = map[modelruntime.Operation]modelruntime.BillingProfile{}
-			}
-			m.Billing[in.Operation] = in.Billing
-			if in.EffectiveAt.IsZero() {
-				e = cat.SavePublicModel(ctx, op.ID, m, in.Expected)
-				if e == nil || !errors.Is(e, catalog.ErrChangeNotice) {
-					return commandResult(m.ID, "saved"), e
-				}
-				return nil, catalog.ErrEffectiveTimeRequired
-			}
-			out, e := controller.SchedulePublicModel(ctx, op.ID, m, in.Expected, in.EffectiveAt, in.Evidence)
-			return commandResult(out.ID, out.State), e
+			return publishBillingTemplates(ctx, op.ID, controller, catalog.ModelPricingPublication{
+				ModelID: in.ModelID, ExpectedVersion: in.Expected, Operations: []modelruntime.Operation{in.Operation},
+				Billing: *in.Billing, EffectiveAt: in.EffectiveAt, Evidence: in.Evidence,
+			})
 		case "listing":
 			if in.Expected == 0 && in.Enabled && in.EffectiveAt.IsZero() {
 				if e := cat.SetListing(ctx, op.ID, in.ModelID, true, 0); e != nil {
@@ -920,47 +891,17 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 			out, e := controller.ScheduleAuthorization(ctx, op.ID, in.BuyerID, in.ModelID, in.Enabled, in.Expected, in.EffectiveAt, in.Evidence)
 			return commandResult(out.ID, out.State), e
 		case "price", "bootstrap_price":
-			if in.Price.Scope.SellerID == "" {
-				in.Price.Scope.SellerID = op.ID
+			if in.Price == nil {
+				return nil, catalog.ErrInvalidInput
 			}
-			if in.Price.Scope.SellerID != op.ID || in.Price.Scope.Kind == "supplier" {
-				return nil, catalog.ErrCatalogForbidden
+			price, err := operatorPrice(op, *in.Price)
+			if err != nil {
+				return nil, err
 			}
-			if in.Price.ID == "" {
-				in.Price.ID = uuid.NewString()
+			if !a.canEditBillingTemplates(ctx, tx, actor, op.ID) {
+				ctx = catalog.WithoutResolutionChanges(ctx)
 			}
-			if in.Price.Rule.Mode == "follow" {
-				if op.ParentOperatorID == nil {
-					return nil, catalog.ErrCatalogForbidden
-				}
-				in.Price.Rule.Follow = &catalog.PriceScope{Kind: "supply", SellerID: *op.ParentOperatorID, BuyerID: op.ID}
-			}
-			chosenTime := !in.Price.EffectiveAt.IsZero()
-			if in.Price.Layer == "promotion" && !chosenTime {
-				return nil, catalog.ErrEffectiveTimeRequired
-			}
-			hasPrice, e := cat.HasPriceHistory(ctx, in.Price.Scope, in.Price.ModelID)
-			if e != nil {
-				return nil, e
-			}
-			if !hasPrice && in.Price.Layer == "regular" {
-				in.Price.EffectiveAt = time.Now().UTC()
-			} else if !chosenTime {
-				return nil, catalog.ErrEffectiveTimeRequired
-			}
-			in.Price.Published = true
-			in.Price.NoticeID = ""
-			// First prices publish immediately. Revisions keep the operator's time
-			// and send notices before this request returns.
-			e = cat.PublishPrice(ctx, op.ID, in.Price, a.pricePublished)
-			if e == nil || !errors.Is(e, catalog.ErrChangeNotice) {
-				return commandResult(in.Price.ID, "published"), e
-			}
-			if !chosenTime {
-				return nil, catalog.ErrEffectiveTimeRequired
-			}
-			out, e := controller.SchedulePrice(ctx, op.ID, in.Price, in.Evidence)
-			return commandResult(out.ID, out.State), e
+			return a.publishModelPrice(ctx, op.ID, controller, price, in.Evidence)
 		}
 	}
 	return nil, catalog.ErrInvalidInput

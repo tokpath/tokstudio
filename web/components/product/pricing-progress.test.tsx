@@ -7,7 +7,7 @@ import { pricingRefetchInterval } from "./pricing-refresh";
 
 afterEach(cleanup);
 const pending = (enabled: boolean, needs_attention = false) => ({ kind: "listing", enabled, needs_attention, status: "announced", effective_at: "2030-01-01T00:00:00Z" });
-function show(row: Entity) { return render(<ModelPricingCard row={row} canPrice={false} canTemplate={false} onPrice={() => {}} onTemplate={() => {}} />); }
+function show(row: Entity) { return render(<ModelPricingCard row={row} />); }
 it("distinguishes a scheduled listing from a model that has never been listed", () => {
  show({ id: "GPT-6.1 Sol", status: "not_listed", values: { pending_changes: [pending(true)] } });
  expect(screen.getByText("上架待生效")).toBeTruthy();

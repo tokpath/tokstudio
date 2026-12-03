@@ -20,7 +20,7 @@ func TestResolutionPricesAttachSizesAndReuseAnExistingVariant(t *testing.T) {
 		{Key: "output_image_images:1024x1024", Unit: "image", Per: "1", Rate: "2"},
 		{Key: "output_image_images:512x512", Unit: "image", Per: "1", Rate: "3"},
 	}
-	changed, e := applyResolutionPrices(&model, components)
+	changed, e := applyResolutionPrices(&model, &components)
 	if e != nil || !changed {
 		t.Fatal(e, changed)
 	}
@@ -32,8 +32,34 @@ func TestResolutionPricesAttachSizesAndReuseAnExistingVariant(t *testing.T) {
 		t.Fatal(variants)
 	}
 	chat := PublicModel{Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
-	if _, e = applyResolutionPrices(&chat, []ComponentRate{{Key: "input:1024x1024", Unit: "token", Per: "1000000", Rate: "1"}}); !errors.Is(e, ErrInvalidInput) {
+	invalid := []ComponentRate{{Key: "input:1024x1024", Unit: "token", Per: "1000000", Rate: "1"}}
+	if _, e = applyResolutionPrices(&chat, &invalid); !errors.Is(e, ErrInvalidInput) {
 		t.Fatal(e)
+	}
+}
+
+func TestResolutionPriceIsSharedAcrossCapabilitiesAndLegacyIdentifiers(t *testing.T) {
+	model := PublicModel{Capabilities: []modelruntime.Capability{{Operation: modelruntime.Image}, {Operation: modelruntime.ImageEdit}}, Billing: map[modelruntime.Operation]modelruntime.BillingProfile{
+		modelruntime.Image:     {Output: []modelruntime.BillingItem{{Modality: "image", Template: "images", Variants: []modelruntime.BillingVariant{{ID: "large", Name: "Large", Size: "1024x1024"}}}}},
+		modelruntime.ImageEdit: {Output: []modelruntime.BillingItem{{Modality: "image", Template: "images", Variants: []modelruntime.BillingVariant{{ID: "large-edit", Name: "Large edit", Size: "1024x1024"}}}}},
+	}}
+	components := []ComponentRate{
+		{Key: "output_image_images:1024x1024", Unit: "image", Per: "1", Rate: "2"},
+		{Key: "output_image_images:512x512", Unit: "image", Per: "1", Rate: "3"},
+	}
+	changed, err := applyResolutionPrices(&model, &components)
+	if err != nil || !changed || len(components) != 3 {
+		t.Fatal(components, changed, err)
+	}
+	if components[0].Key != "output_image_images:large" || components[2].Key != "output_image_images:large-edit" || components[0].Rate != components[2].Rate {
+		t.Fatal("legacy identifiers did not share the physical size rate", components)
+	}
+	for _, capability := range model.Capabilities {
+		item := model.Billing[capability.Operation].Output[0]
+		id, err := item.SelectVariant([]byte(`{"size":"512x512"}`))
+		if err != nil || id != "512x512" {
+			t.Fatal(capability.Operation, id, err)
+		}
 	}
 }
 
@@ -60,6 +86,9 @@ func TestPublishingAResolutionPriceUpdatesAnOpenModel(t *testing.T) {
 		{Key: "output_image_images", Unit: "image", Per: "1", Rate: "1"},
 		{Key: "output_image_images:1024x1024", Unit: "image", Per: "1", Rate: "3"},
 	}}}
+	if e := store.PublishPrice(WithoutResolutionChanges(ctx), "platform", price, accept); !errors.Is(e, ErrResolutionPrice) {
+		t.Fatal("price-only permission registered a new size", e)
+	}
 	if e := store.PublishPrice(ctx, "platform", price, accept); e != nil {
 		t.Fatal(e)
 	}
@@ -70,6 +99,11 @@ func TestPublishingAResolutionPriceUpdatesAnOpenModel(t *testing.T) {
 	variants := saved.Billing[modelruntime.Image].Output[0].Variants
 	if len(variants) != 1 || variants[0].ID != "1024x1024" || variants[0].Size != "1024x1024" {
 		t.Fatal(variants)
+	}
+	existing := price
+	existing.ID, existing.Scope = uuid.NewString(), PriceScope{Kind: "supply", SellerID: "platform", BuyerID: "oem"}
+	if e := store.PublishPrice(WithoutResolutionChanges(ctx), "platform", existing, accept); e != nil {
+		t.Fatal("price-only permission could not price an existing size", e)
 	}
 	channel := PriceVersion{ID: uuid.NewString(), Scope: PriceScope{Kind: "retail", SellerID: "oem"}, ModelID: model.ID, Layer: "regular", EffectiveAt: time.Now().UTC(), Published: true, Rule: PriceRule{Mode: "manual", Components: []ComponentRate{
 		{Key: "output_image_images", Unit: "image", Per: "1", Rate: "2"},

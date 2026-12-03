@@ -134,7 +134,7 @@ func (a *Application) validateCatalogChange(ctx context.Context, tx *gorm.DB, ch
 		}
 	}
 	for _, op := range operators {
-		if change.Kind == "model" {
+		if change.Kind == "model" || change.Kind == catalog.ModelPricingChangeKind {
 			if e := a.validateServingModelPrices(ctx, tx, op, change.ResourceID, change.EffectiveAt); e != nil {
 				return e
 			}
@@ -147,7 +147,7 @@ func (a *Application) validateCatalogChange(ctx context.Context, tx *gorm.DB, ch
 	// Configuration may reveal a coverage gap after stock was purchased. Keep
 	// paid rights, allow setup to finish, alert the responsible operator and let
 	// admission/new-sale checks enforce real balances and remaining capacity.
-	if change.ID != "" {
+	if change.ID != "" && change.Kind != catalog.ModelPricingChangeKind {
 		return a.pricePublished(ctx, tx, catalog.PriceVersion{ID: "catalog:" + change.ID, EffectiveAt: change.EffectiveAt})
 	}
 	return nil

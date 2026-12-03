@@ -8610,6 +8610,134 @@
     "ms": "Kadar input biasa",
     "th": "อัตราอินพุตปกติ"
   },
+  "留空时使用该计量项目的基础单价。": {
+    "en": "Leave blank to use this meter’s base rate.",
+    "ja": "空欄の場合は、この計量項目の基本単価を使用します。",
+    "ru": "Оставьте поле пустым, чтобы применить базовый тариф этой единицы учёта.",
+    "hi": "इस मापन मद की आधार दर इस्तेमाल करने के लिए इसे खाली छोड़ें।",
+    "ms": "Biarkan kosong untuk menggunakan kadar asas bagi item ukuran ini.",
+    "th": "เว้นว่างเพื่อใช้อัตราพื้นฐานของรายการวัดนี้"
+  },
+  "计费与价格": {
+    "en": "Billing and pricing",
+    "ja": "計量と料金",
+    "ru": "Тарификация и цены",
+    "hi": "बिलिंग और मूल्य निर्धारण",
+    "ms": "Pengebilan dan harga",
+    "th": "การคิดค่าบริการและราคา"
+  },
+  "编辑计费与价格": {
+    "en": "Edit billing and pricing",
+    "ja": "計量と料金を編集",
+    "ru": "Изменить тарификацию и цены",
+    "hi": "बिलिंग और मूल्य निर्धारण संपादित करें",
+    "ms": "Edit pengebilan dan harga",
+    "th": "แก้ไขการคิดค่าบริการและราคา"
+  },
+  "价目": {
+    "en": "Price book",
+    "ja": "料金表",
+    "ru": "Прайс-лист",
+    "hi": "मूल्य सूची",
+    "ms": "Senarai harga",
+    "th": "รายการราคา"
+  },
+  "全模型默认跟随价": {
+    "en": "Default inherited pricing for all models",
+    "ja": "全モデルの既定の連動価格",
+    "ru": "Цены по умолчанию для всех моделей по прайсу поставщика",
+    "hi": "सभी मॉडलों के लिए डिफ़ॉल्ट आपूर्ति-आधारित मूल्य",
+    "ms": "Harga lalai ikut harga bekalan untuk semua model",
+    "th": "ราคาเริ่มต้นตามราคาจัดหาสำหรับทุกรุ่น"
+  },
+  "计费与价格已保存。": {
+    "en": "Billing and pricing saved.",
+    "ja": "計量と料金を保存しました。",
+    "ru": "Тарификация и цены сохранены.",
+    "hi": "बिलिंग और मूल्य निर्धारण सहेजे गए।",
+    "ms": "Pengebilan dan harga disimpan.",
+    "th": "บันทึกการคิดค่าบริการและราคาแล้ว"
+  },
+  "保存计费与价格": {
+    "en": "Save billing and pricing",
+    "ja": "計量と料金を保存",
+    "ru": "Сохранить тарификацию и цены",
+    "hi": "बिलिंग और मूल्य निर्धारण सहेजें",
+    "ms": "Simpan pengebilan dan harga",
+    "th": "บันทึกการคิดค่าบริการและราคา"
+  },
+  "现有计费模板": {
+    "en": "Existing billing templates",
+    "ja": "既存の計量テンプレート",
+    "ru": "Действующие шаблоны тарификации",
+    "hi": "मौजूदा बिलिंग टेम्पलेट",
+    "ms": "Templat pengebilan sedia ada",
+    "th": "เทมเพลตการคิดค่าบริการที่มีอยู่"
+  },
+  "适用能力": {
+    "en": "Applies to capabilities",
+    "ja": "適用する機能",
+    "ru": "Применить к возможностям",
+    "hi": "लागू क्षमताएँ",
+    "ms": "Keupayaan yang berkenaan",
+    "th": "ความสามารถที่ใช้กฎนี้"
+  },
+  "选中的能力共用下方计量规则。": {
+    "en": "Selected capabilities share the metering rules below.",
+    "ja": "選択した機能には以下の計量ルールが共通で適用されます。",
+    "ru": "Для выбранных возможностей действуют общие правила учёта ниже.",
+    "hi": "चुनी गई क्षमताएँ नीचे दिए गए मापन नियम साझा करती हैं।",
+    "ms": "Keupayaan yang dipilih berkongsi peraturan pengukuran di bawah.",
+    "th": "ความสามารถที่เลือกใช้กฎการวัดเดียวกันด้านล่าง"
+  },
+  "正在编辑待生效的计费与价格计划。": {
+    "en": "Editing a scheduled billing and pricing change.",
+    "ja": "適用予定の計量と料金の変更を編集中です。",
+    "ru": "Редактируется запланированное изменение тарификации и цен.",
+    "hi": "बिलिंग और मूल्य निर्धारण में निर्धारित बदलाव संपादित हो रहा है।",
+    "ms": "Sedang mengedit perubahan pengebilan dan harga yang dijadualkan.",
+    "th": "กำลังแก้ไขการเปลี่ยนแปลงการคิดค่าบริการและราคาที่กำหนดเวลาไว้"
+  },
+  "建议预留五分钟发送通知。": {
+    "en": "Allow five minutes for notifications to be sent.",
+    "ja": "通知の送信に備えて5分ほど余裕を設けることをお勧めします。",
+    "ru": "Рекомендуется оставить пять минут на отправку уведомлений.",
+    "hi": "सूचनाएँ भेजने के लिए पाँच मिनट का समय रखें।",
+    "ms": "Sebaiknya peruntukkan lima minit untuk menghantar pemberitahuan.",
+    "th": "แนะนำให้เผื่อเวลาห้านาทีสำหรับส่งการแจ้งเตือน"
+  },
+  "留空时，保存后立即生效。": {
+    "en": "Leave blank to take effect as soon as you save.",
+    "ja": "空欄の場合は保存後すぐに適用されます。",
+    "ru": "Оставьте поле пустым, чтобы изменения вступили в силу сразу после сохранения.",
+    "hi": "सहेजते ही लागू करने के लिए इसे खाली छोड़ें।",
+    "ms": "Biarkan kosong untuk berkuat kuasa sebaik sahaja disimpan.",
+    "th": "เว้นว่างเพื่อให้มีผลทันทีหลังบันทึก"
+  },
+  "选择模型和价本。具备权限的平台人员可同时调整计费模板，组合变更在同一时间生效。": {
+    "en": "Choose a model and price book. Authorized platform staff can also change the billing template. Combined changes take effect together.",
+    "ja": "モデルと料金表を選択します。権限のあるプラットフォーム担当者は計量テンプレートも変更できます。組み合わせた変更は同時に適用されます。",
+    "ru": "Выберите модель и прайс-лист. Сотрудники платформы с нужными правами могут также изменить шаблон тарификации. Совместные изменения вступают в силу одновременно.",
+    "hi": "मॉडल और मूल्य सूची चुनें। अधिकृत प्लेटफ़ॉर्म कर्मचारी बिलिंग टेम्पलेट भी बदल सकते हैं। संयुक्त बदलाव एक साथ लागू होते हैं।",
+    "ms": "Pilih model dan senarai harga. Kakitangan platform yang diberi kebenaran boleh menukar templat pengebilan juga. Perubahan gabungan berkuat kuasa serentak.",
+    "th": "เลือกรุ่นและรายการราคา เจ้าหน้าที่แพลตฟอร์มที่มีสิทธิ์สามารถแก้ไขเทมเพลตการคิดค่าบริการได้ด้วย การเปลี่ยนแปลงร่วมกันจะมีผลพร้อมกัน"
+  },
+  "可单独发布计费模板或一个价本，也可一起发布。": {
+    "en": "Publish a billing template, one price book, or both together.",
+    "ja": "計量テンプレートと料金表1つを個別に公開することも、同時に公開することもできます。",
+    "ru": "Опубликуйте шаблон тарификации, один прайс-лист или оба вместе.",
+    "hi": "बिलिंग टेम्पलेट, एक मूल्य सूची, या दोनों एक साथ प्रकाशित करें।",
+    "ms": "Terbitkan templat pengebilan, satu senarai harga atau kedua-duanya bersama.",
+    "th": "เผยแพร่เทมเพลตการคิดค่าบริการ รายการราคาหนึ่งรายการ หรือทั้งสองอย่างพร้อมกัน"
+  },
+  "该模型已有模板与价格的待生效计划，请先处理原计划。": {
+    "en": "A billing and pricing change is already scheduled for this model. Update the existing schedule first.",
+    "ja": "このモデルには計量と料金の変更が予約されています。先に既存の予定を編集してください。",
+    "ru": "Для этой модели уже запланировано изменение тарификации и цен. Сначала измените существующий план.",
+    "hi": "इस मॉडल के लिए बिलिंग और कीमत में बदलाव पहले से निर्धारित है। पहले मौजूदा योजना को संपादित करें।",
+    "ms": "Perubahan pengebilan dan harga sudah dijadualkan untuk model ini. Kemas kini jadual sedia ada dahulu.",
+    "th": "รุ่นนี้มีแผนเปลี่ยนแปลงการคิดค่าบริการและราคาอยู่แล้ว โปรดแก้ไขแผนเดิมก่อน"
+  },
   "Token 输入会自动列出普通输入和缓存读取两个单价。": {
     "en": "Token input has separate rates for regular input and cache reads.",
     "ja": "トークン入力には通常入力とキャッシュ読み取りの単価が個別に表示されます。",

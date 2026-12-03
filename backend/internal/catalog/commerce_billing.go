@@ -7,11 +7,25 @@ import (
 	"fmt"
 	"maps"
 	"math/big"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
+
+type resolutionChangesKey struct{}
+
+// WithoutResolutionChanges permits pricing of existing sizes while preventing
+// the price operation from adding sizes to the public measuring contract.
+func WithoutResolutionChanges(ctx context.Context) context.Context {
+	return context.WithValue(ctx, resolutionChangesKey{}, true)
+}
+
+func (s CommerceCatalog) canAddResolution(ctx context.Context, actor string) bool {
+	blocked, _ := ctx.Value(resolutionChangesKey{}).(bool)
+	return s.platform(actor) && !blocked
+}
 
 // EstimateCharge prices each cache-write-enabled token item's total once.
 // The actual split is unknown at admission, so all its tokens can take the
@@ -140,83 +154,124 @@ func (s CommerceCatalog) UpdateBilling(ctx context.Context, actor, id string, op
 	return s.SavePublicModel(ctx, actor, m, expected)
 }
 
-// applyResolutionPrices records each WxH price on the matching image or video
-// meter. A size that already exists keeps that variant's identifier.
-func applyResolutionPrices(model *PublicModel, components []ComponentRate) (bool, error) {
+// applyResolutionPrices records a size across every capability using the
+// meter. Legacy identifiers stay valid and share the supplied size price.
+func applyResolutionPrices(model *PublicModel, components *[]ComponentRate) (bool, error) {
 	if model.Billing == nil {
 		model.Billing = map[modelruntime.Operation]modelruntime.BillingProfile{}
 	}
 	changed := false
-	for i := range components {
-		parent, size, ok := modelruntime.SplitResolution(components[i].Key)
+	var aliases []ComponentRate
+	for i, component := range *components {
+		parent, size, ok := modelruntime.SplitResolution(component.Key)
 		if !ok {
 			continue
 		}
-		id, added, e := ensureModelSize(model, parent, size)
+		ids, added, e := ensureModelSize(model, parent, size)
 		if e != nil {
 			return false, e
 		}
-		if id != size {
-			components[i].Key = parent + ":" + id
+		(*components)[i].Key = parent + ":" + ids[0]
+		for _, id := range ids[1:] {
+			component.Key = parent + ":" + id
+			aliases = append(aliases, component)
 		}
 		changed = changed || added
 	}
+	*components = append(*components, aliases...)
 	return changed, nil
 }
-func ensureModelSize(model *PublicModel, parent, size string) (string, bool, error) {
+
+func ensureModelSize(model *PublicModel, parent, size string) ([]string, bool, error) {
+	type meter struct {
+		operation modelruntime.Operation
+		direction string
+		index     int
+	}
+	var missing []meter
+	var existing []modelruntime.BillingVariant
+	seen := map[modelruntime.Operation]bool{}
 	for _, capability := range model.Capabilities {
-		profile, ok := model.Billing[capability.Operation]
-		if !ok {
-			profile = modelruntime.DefaultBilling(capability.Operation)
+		operation := capability.Operation
+		if seen[operation] {
+			continue
 		}
+		seen[operation] = true
+		profile := model.billingProfile(operation)
 		for _, direction := range []string{"input", "output"} {
-			items := profile.Input
-			if direction == "output" {
-				items = profile.Output
-			}
-			for index := range items {
-				if items[index].Key(direction) != parent {
+			for index, item := range profile.Items(direction) {
+				if item.Key(direction) != parent {
 					continue
 				}
-				if items[index].Template == "tokens" || (items[index].Modality != "image" && items[index].Modality != "video") {
-					return "", false, ErrInvalidInput
+				if item.Template == "tokens" || item.Modality != "image" && item.Modality != "video" {
+					return nil, false, ErrInvalidInput
 				}
-				id, added, e := items[index].EnsureSize(size)
+				item.Variants = slices.Clone(item.Variants)
+				id, added, e := item.EnsureSize(size)
 				if e != nil {
-					return "", false, ErrInvalidInput
+					return nil, false, ErrInvalidInput
 				}
-				if direction == "output" {
-					profile.Output = items
-				} else {
-					profile.Input = items
+				if added {
+					missing = append(missing, meter{operation, direction, index})
+					continue
 				}
-				if !profile.Valid(capability.Operation) {
-					return "", false, ErrInvalidInput
+				for _, variant := range item.Variants {
+					if variant.ID != id {
+						continue
+					}
+					if variant.Size != size || len(existing) > 0 && existing[0].Quality != variant.Quality {
+						return nil, false, ErrInvalidInput
+					}
+					if !slices.ContainsFunc(existing, func(source modelruntime.BillingVariant) bool { return source.ID == id }) {
+						existing = append(existing, variant)
+					}
 				}
-				model.Billing[capability.Operation] = profile
-				return id, added, nil
 			}
 		}
 	}
-	return "", false, ErrInvalidInput
+	if len(existing) == 0 {
+		if len(missing) == 0 {
+			return nil, false, ErrInvalidInput
+		}
+		existing = append(existing, modelruntime.BillingVariant{ID: size, Name: size, Size: size})
+	}
+	for _, target := range missing {
+		profile := model.billingProfile(target.operation)
+		items := slices.Clone(profile.Items(target.direction))
+		items[target.index].Variants = append(slices.Clone(items[target.index].Variants), existing[0])
+		if target.direction == "output" {
+			profile.Output = items
+		} else {
+			profile.Input = items
+		}
+		if !profile.Valid(target.operation) {
+			return nil, false, ErrInvalidInput
+		}
+		model.Billing[target.operation] = profile
+	}
+	ids := make([]string, 0, len(existing))
+	for _, variant := range existing {
+		ids = append(ids, variant.ID)
+	}
+	return ids, len(missing) > 0, nil
 }
 func (s CommerceCatalog) syncResolutionPrices(ctx context.Context, actor string, v *PriceVersion) error {
 	model, e := s.PublicModel(ctx, v.ModelID)
 	if e != nil {
 		return e
 	}
-	var pending []CatalogChange
-	if e = s.DB.WithContext(ctx).Where("operator_id=? AND kind='model' AND resource_id=? AND expected_version=? AND state IN ('announcing','announced')", s.PlatformOperatorID, model.ID, model.Version).Order("created_at DESC,id DESC").Limit(1).Find(&pending).Error; e != nil {
+	pending, e := s.pendingBillingChange(ctx, model)
+	if e != nil {
 		return e
 	}
-	if len(pending) > 0 {
-		return s.preparePendingBillingPrice(ctx, actor, model, &pending[0], v)
+	if pending.ID != "" {
+		return s.preparePendingBillingPrice(ctx, actor, model, &pending, v)
 	}
-	changed, e := applyResolutionPrices(&model, v.Rule.Components)
+	changed, e := applyResolutionPrices(&model, &v.Rule.Components)
 	if e != nil || !changed {
 		return e
 	}
-	if !s.platform(actor) {
+	if !s.canAddResolution(ctx, actor) {
 		return ErrResolutionPrice
 	}
 	// The price publication is the notice. Resolution meters have to exist at
@@ -229,26 +284,35 @@ func (s CommerceCatalog) syncResolutionPrices(ctx context.Context, actor string,
 // and invalidate its pending change. Old meters retain their previous rates
 // until the runtime switches templates; only the selected profile is billed.
 func (s CommerceCatalog) preparePendingBillingPrice(ctx context.Context, actor string, current PublicModel, change *CatalogChange, price *PriceVersion) error {
-	var next PublicModel
-	if e := json.Unmarshal(change.Payload, &next); e != nil {
+	next, e := change.billingModel()
+	if e != nil {
 		return e
 	}
 	if next.Billing == nil {
 		next.Billing = current.Billing
 	}
-	changed, e := applyResolutionPrices(&next, price.Rule.Components)
+	changed, e := applyResolutionPrices(&next, &price.Rule.Components)
 	if e != nil {
 		return e
 	}
 	if changed {
-		if !s.platform(actor) {
+		if !s.canAddResolution(ctx, actor) {
 			return ErrResolutionPrice
 		}
-		raw, e := json.Marshal(next)
+		var payload any = next
+		if change.Kind == ModelPricingChangeKind {
+			terms, e := change.modelPricingTerms()
+			if e != nil {
+				return e
+			}
+			terms.Model = next
+			payload = terms
+		}
+		raw, e := json.Marshal(payload)
 		if e != nil {
 			return e
 		}
-		if e = s.DB.WithContext(ctx).Model(change).Updates(map[string]any{"payload": raw, "fingerprint": changeFingerprint("model", next.ID, raw)}).Error; e != nil {
+		if e = s.DB.WithContext(ctx).Model(change).Updates(map[string]any{"payload": raw, "fingerprint": changeFingerprint(change.Kind, next.ID, raw)}).Error; e != nil {
 			return e
 		}
 	}

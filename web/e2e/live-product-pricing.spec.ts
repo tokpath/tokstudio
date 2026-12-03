@@ -5,11 +5,12 @@ import { randomUUID } from "node:crypto";
 const fixturePath = process.env.TOKENHUB_FRONTEND_ACCEPTANCE_FILE;
 test.skip(!fixturePath, "Requires an isolated application and independent model/payment service");
 
-async function submit(page:Page, panel:Locator, label:string, path:string) {
+async function submit(page:Page, panel:Locator, label:string, path:string, inspect?: (body: unknown) => void) {
   const waiting=page.waitForResponse(response=>new URL(response.url()).pathname===path && response.request().method()==="POST",{timeout:15_000});
   await panel.getByRole("button",{name:label,exact:true}).click();
   const response=await waiting, data=await response.json();
   expect(response.status(),JSON.stringify(data)).toBe(200);
+  inspect?.(response.request().postDataJSON());
   if(path.endsWith("/plans")) expect(response.request().postDataJSON()).not.toHaveProperty("paid_atg");
   await panel.getByRole("button",{name:"关闭办理面板",exact:true}).click();
   return data;
@@ -31,40 +32,47 @@ test("operators prepare multimodal prices and manage packages without notificati
   let panel=page.getByRole("dialog").last();
   await panel.locator('[data-config-path="model.id"] input').fill(model);
   await panel.getByRole("checkbox",{name:"对话",exact:true}).check();
+  await panel.getByRole("checkbox",{name:"Responses",exact:true}).check();
   await submit(page,panel,"添加公开模型",`${base}/catalog`);
 
   await page.goto(`/manage/${f.operator_id}/pricing`);
   const card=page.locator("section.th-card").filter({has:page.getByRole("heading",{name:model,exact:true})});
   await expect(card).toBeVisible();
-  await card.getByRole("button",{name:"计费模板",exact:true}).click();
+  await expect(card.getByRole("button")).toHaveCount(1);
+  await card.getByRole("button",{name:"计费与价格",exact:true}).click();
   panel=page.getByRole("dialog").last();
   await expect(panel.locator('[data-config-path="evidence"]')).toHaveCount(0);
   await expect(panel.locator('[data-config-path="effective_at"]')).toHaveCount(1);
+  await panel.locator("summary").filter({hasText:"计费模板"}).click();
+  const capabilities=panel.getByRole("group",{name:"适用能力"});
+  await expect(capabilities.getByRole("checkbox",{name:"对话"})).toBeChecked();
+  await expect(capabilities.getByRole("checkbox",{name:"Responses"})).toBeChecked();
   await panel.locator('[data-config-path="billing.input"]').getByRole("radio",{name:"按模态组合",exact:true}).check();
   await panel.getByRole("checkbox",{name:"输入计量 · 图片",exact:true}).check();
   await panel.getByRole("combobox",{name:"输入计量 · 图片 · 计量方式",exact:true}).selectOption("megapixels");
   await panel.locator('[data-config-path="billing.output"]').getByRole("radio",{name:"按模态组合",exact:true}).check();
-  await submit(page,panel,"设置计费模板",`${base}/pricing`);
-
-  await card.getByRole("button",{name:"设置价格",exact:true}).click();
-  panel=page.getByRole("dialog").last();
   await expect(panel.locator('[data-config-path="price.notice_id"],[data-config-path="evidence"]')).toHaveCount(0);
-  await expect(panel.locator('[data-config-path="price.effective_at"]')).toHaveCount(1);
   await expect(panel.getByRole("option",{name:"跟随上级供货价",exact:true})).toHaveCount(0);
   const rates=panel.locator('[data-config-path^="price.rule.components."][data-config-path$=".rate"] input');
   await expect(rates).toHaveCount(4);
   for(const input of await rates.all()) await input.fill("0.5");
-  const first=await submit(page,panel,"设置模型价格",`${base}/pricing`);
-  expect(first.status).toBe("published");
+  const first=await submit(page,panel,"保存计费与价格",`${base}/pricing`,body=>expect(body).toMatchObject({configuration:{
+    action:"model_pricing",model_id:model,operations:["chat","responses"],
+    billing:{input:[{modality:"text",template:"tokens"},{modality:"image",template:"megapixels"}],output:[{modality:"text",template:"tokens"}]},
+    price:{rule:{components:[{key:"input_text_tokens",unit:"token"},{key:"cache_text",unit:"token"},{key:"input_image_megapixels",unit:"megapixel"},{key:"output_text_tokens",unit:"token"}]}},
+  }}));
   await expect(card.getByText("客户零售价 · 常规价格",{exact:true})).toBeVisible();
-  await card.getByRole("button",{name:"调整价格",exact:true}).click();
+  await card.getByRole("button",{name:"计费与价格",exact:true}).click();
   panel=page.getByRole("dialog").last();
   await expect(panel.locator('[data-config-path="price.rule.components.0.rate"] input')).toHaveValue("0.5");
   await panel.locator('[data-config-path="price.rule.components.0.rate"] input').fill("0.6");
   const soon=new Date(Date.now()+60_000);
-  await panel.locator('[data-config-path="price.effective_at"] input').fill(new Date(soon.getTime()-soon.getTimezoneOffset()*60000).toISOString().slice(0,16));
-  const revised=await submit(page,panel,"设置模型价格",`${base}/pricing`);
-  expect(revised.status).toBe("applied");
+  await panel.locator('[data-config-path="effective_at"] input').fill(new Date(soon.getTime()-soon.getTimezoneOffset()*60000).toISOString().slice(0,16));
+  const revised=await submit(page,panel,"保存计费与价格",`${base}/pricing`,body=>{
+    expect(body).toMatchObject({configuration:{action:"model_pricing",model_id:model,price:{rule:{components:[{rate:"0.6"},{rate:"0.5"},{rate:"0.5"},{rate:"0.5"}]}},effective_at:expect.any(String)}});
+    expect(body).not.toHaveProperty("configuration.billing");
+    expect(body).not.toHaveProperty("configuration.operations");
+  });
   await card.screenshot({path:info.outputPath("model-pricing.png")});
 
   await page.goto(`/manage/${f.operator_id}/plans`);

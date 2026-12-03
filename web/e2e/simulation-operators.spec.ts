@@ -184,13 +184,13 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
     }
     if (!journal.retail_price) {
       await channel.goto(`/manage/${f.channel_id}/pricing`);
-      await channel.getByRole("button", { name: "设置模型价格", exact: true }).click();
+      const card = channel.locator("section.th-card").filter({ has: channel.getByRole("heading", { name: f.model_id, exact: true }) });
+      await card.getByRole("button", { name: "计费与价格", exact: true }).click();
       const panel = channel.getByRole("dialog").last();
       await expect(panel.locator('[data-config-path="price.id"]')).toHaveCount(0);
-      await config(panel, "price.model_id", f.model_id);
-      await config(panel, "price.effective_at", localTime(new Date(Date.now() - 60_000)));
+      await config(panel, "effective_at", localTime(new Date(Date.now() - 60_000)));
       for (const input of await panel.locator('[data-config-path^="price.rule.components."][data-config-path$=".rate"] input').all()) await input.fill("4000");
-      const published = await submit(channel, "设置模型价格", `${channelBase}/pricing`);
+      const published = await submit(channel, "保存计费与价格", `${channelBase}/pricing`);
       expect(published.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
       save("retail_price", published);
     }
@@ -461,13 +461,14 @@ test("offline replenishment actually creates one unpaid order without creating i
       await config(buyer.getByRole("dialog").last(), "model_id", f.model_id); save("listed", await submit(buyer, "上架与下架", `${base}/pricing`));
     }
     if (!journal.price) {
-      await buyer.goto(`/manage/${f.other_channel_id}/pricing`); await buyer.getByRole("button", { name: "设置模型价格", exact: true }).click();
+      await buyer.goto(`/manage/${f.other_channel_id}/pricing`);
+      const card = buyer.locator("section.th-card").filter({ has: buyer.getByRole("heading", { name: f.model_id, exact: true }) });
+      await card.getByRole("button", { name: "计费与价格", exact: true }).click();
       const panel = buyer.getByRole("dialog").last();
       await expect(panel.locator('[data-config-path="price.id"]')).toHaveCount(0);
-      await config(panel, "price.model_id", f.model_id);
-      await config(panel, "price.effective_at", localTime(new Date(Date.now() - 60_000)));
+      await config(panel, "effective_at", localTime(new Date(Date.now() - 60_000)));
       for (const input of await panel.locator('[data-config-path^="price.rule.components."][data-config-path$=".rate"] input').all()) await input.fill("4000");
-      const published = await submit(buyer, "设置模型价格", `${base}/pricing`);
+      const published = await submit(buyer, "保存计费与价格", `${base}/pricing`);
       expect(published.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
       save("price", published);
     }

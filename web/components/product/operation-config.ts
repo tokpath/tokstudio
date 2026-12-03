@@ -26,7 +26,7 @@ export type ConfigNode = {
   nullable?: boolean;
   readOnly?: boolean;
   /** Capability cards explain call, billing, and verification before the rare limits. */
-  presentation?: "operations" | "supplier-operations" | "routes" | "price" | "billing";
+  presentation?: "operations" | "supplier-operations" | "routes" | "price" | "resolution-price" | "billing";
   /** Drawn by a custom editor. The value is still kept and submitted. */
   hidden?: boolean;
   /** Hide a field when a sibling has one of these values. Hidden fields are omitted on submit. */
@@ -53,10 +53,10 @@ const scope = (label: string, operatorID?: string) => object(label, {
   seller_id: { ...text("定价经营方（自动带入）"), default: operatorID, readOnly: true },
   buyer_id: { ...text("供货采购方"), lookupBy: {field:"kind",values:{supply:"buyers"}}, when: { field: "kind", values: ["supply"] } },
 });
-const resolutionPrice = object("分辨率价格", {
+const resolutionPrice: ConfigNode = { ...object("分辨率价格", {
   size: text("分辨率", true, "例如 1024x1024 或 1280x720"),
   rate: decimal("该分辨率的 ATG 单价"),
-});
+}), presentation: "resolution-price" };
 const component: ConfigNode = { ...object("计费项目", {
   key: { ...text("计费项目"), readOnly: true },
   label: { ...text("计费项目名称", false), readOnly: true },
@@ -69,6 +69,10 @@ const component: ConfigNode = { ...object("计费项目", {
 // Image and video meters can carry one rate per frame size. Audio seconds and token meters cannot.
 export function resolutionPriceable(key: string, unit: string) {
   return unit === "image" || unit === "megapixel" || (unit === "second" && key.includes("video"));
+}
+export function isResolutionPriceComponent(key: string, unit: string) {
+  const [parent, variant, ...rest] = key.split(":");
+  return !!variant && !rest.length && resolutionPriceable(parent, unit);
 }
 export function canonicalResolution(value: string): string | undefined {
   const match = /^(\d+)[xX](\d+)$/.exec(value.trim());
@@ -180,13 +184,15 @@ export function configurationSchema(operation: Operation, operatorID?: string, b
     expected_version: { ...integer("当前上架 / 授权版本（自动带入）", 0), required: true, readOnly: true },
     effective_at: scheduledEffectiveTime,
   });
+  const defaultFollow = operation.name === "default_price";
   if (/\/pricing$/.test(operation.path)) return object("模型价格", {
     action: { ...text("操作"), default: "price", readOnly: true },
     price: object("价目与适用范围", {
-      id: { ...text("本次价格版本标识"), generated: "uuid", readOnly: true }, model_id: { ...text("公开模型"), lookup: "models", wildcard: true }, scope: scope("本次定价范围", operatorID),
-      layer: select("价格类别", [["regular", "常规价格"], ["promotion", "限时促销价"]], "regular"), effective_at: scheduledEffectiveTime, ends_at: { ...datetime("促销结束时间", true), when: { field: "layer", values: ["promotion"] } },
+      id: { ...text("本次价格版本标识"), generated: "uuid", readOnly: true },
+      model_id: defaultFollow ? { ...text("公开模型"), default: "*", readOnly: true } : { ...text("公开模型"), lookup: "models", wildcard: true }, scope: scope("本次定价范围", operatorID),
+      layer: { ...select("价格类别", [["regular", "常规价格"], ["promotion", "限时促销价"]], "regular"), readOnly: defaultFollow }, effective_at: scheduledEffectiveTime, ends_at: { ...datetime("促销结束时间", true), when: { field: "layer", values: ["promotion"] } },
       rule: object("计价方式", {
-        mode: select("计价方式", [["manual", "设置单价"], ["follow", "跟随上级供货价"]], "manual"),
+        mode: { ...select("计价方式", [["manual", "设置单价"], ["follow", "跟随上级供货价"]], defaultFollow ? "follow" : "manual"), readOnly: defaultFollow },
         components: { ...array("组件价格", component), when: { field: "mode", values: ["manual"] } },
         multiplier: { ...{ ...decimal("上级供货价的倍率"), default: "1" }, when: { field: "mode", values: ["follow"] } },
       }, "零售价使用客户 ATG，供货价使用采购 ATG。供应商成本由 Bifrost 独立核算。倍率不是利润率。"),
@@ -260,7 +266,7 @@ export function prepareConfiguration(value: JSONValue, node: ConfigNode, path = 
   if (node.kind === "array") {
     if (!Array.isArray(value)) return fail("{path}应为列表");
     const items = value.flatMap((item, index) => {
-      if (node.item?.presentation === "price" && unsetCacheWriteRate(item)) return [];
+      if (unsetOptionalPriceRate(item, node.item?.presentation)) return [];
       return [prepareConfiguration(item, node.item!, `${path} ${index + 1}`, `${fieldPath}.${index}`, [...pathParts, { source: String(index + 1), separator: " ", literal: true }])];
     });
     if (node.options && items.every(item => typeof item === "string")) {
@@ -290,9 +296,11 @@ export function prepareConfiguration(value: JSONValue, node: ConfigNode, path = 
   return value;
 }
 
-function unsetCacheWriteRate(value: JSONValue) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.key !== "string" || !isCacheWritePriceComponent(value.key)) return false;
-  return value.rate == null || (typeof value.rate === "string" && !value.rate.trim());
+function unsetOptionalPriceRate(value: JSONValue, presentation?: ConfigNode["presentation"]) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const key = String(value.key || ""), unit = String(value.unit || "");
+  const optional = presentation === "resolution-price" || presentation === "price" && (isCacheWritePriceComponent(key) || isResolutionPriceComponent(key, unit));
+  return optional && (value.rate == null || (typeof value.rate === "string" && !value.rate.trim()));
 }
 
 export function presentSupplierConfiguration(value: JSONValue): JSONValue {

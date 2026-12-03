@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -43,6 +44,9 @@ func TestPostgresPendingBillingAcceptsResolutionPricesWithoutBreakingLiveMeters(
 		{Key: "input_image_megapixels:1024x1024", Unit: "megapixel", Per: "1", Rate: "4"},
 		{Key: "output_text_tokens", Unit: "token", Per: "1000000", Rate: "5"},
 	}}}
+	if _, err = c.SchedulePrice(WithoutResolutionChanges(ctx), "platform", price, ""); !errors.Is(err, ErrResolutionPrice) {
+		t.Fatal("price-only permission added a size to the planned template", err)
+	}
 	if _, err = c.SchedulePrice(ctx, "platform", price, ""); err != nil {
 		t.Fatal(err)
 	}

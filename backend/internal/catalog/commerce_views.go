@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math/big"
 	"sort"
 	"strings"
@@ -419,6 +420,16 @@ func (s CommerceCatalog) publicChanges(ctx context.Context, operator string, mod
 			}
 			v.EffectiveAt = impact.EffectiveAt
 			v.Prices = impact.Prices
+		} else if c.Kind == ModelPricingChangeKind {
+			if c.ExpectedVersion != model.Version {
+				continue
+			}
+			if model.Enabled {
+				v.Prices, e = s.previewModelPricing(ctx, model, retail, c)
+				if e != nil {
+					return nil, e
+				}
+			}
 		}
 		if c.State == "applied" && v.EffectiveAt.After(at) {
 			v.Status = "scheduled"
@@ -427,4 +438,58 @@ func (s CommerceCatalog) publicChanges(ctx context.Context, operator string, mod
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].EffectiveAt.Before(out[j].EffectiveAt) })
 	return out, nil
+}
+
+func (s CommerceCatalog) previewModelPricing(ctx context.Context, current PublicModel, retail PriceScope, change CatalogChange) ([]PublicPriceComponent, error) {
+	terms, err := change.modelPricingTerms()
+	if err != nil {
+		return nil, err
+	}
+	price := terms.Price
+	price.EffectiveAt = change.EffectiveAt
+	if err = s.validateModelPricingPriceID(ctx, price); errors.Is(err, ErrCatalogVersion) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	if err = s.validatePromotionWindow(ctx, price); errors.Is(err, errPromotionOverlap) {
+		// A later booking can conflict with the planned price. Keep the model
+		// notice visible while that plan awaits review.
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	planned := PriceResolver{Source: plannedPriceSource{Base: s, Plan: &price}}
+	after, err := planned.Resolve(ctx, retail, current.ID, change.EffectiveAt)
+	if errors.Is(err, ErrPriceUnavailable) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	nextPrices, err := publicPriceComponents(terms.Model, after)
+	if err != nil {
+		return nil, err
+	}
+	resolver := PriceResolver{Source: s}
+	before, err := resolver.Resolve(ctx, retail, current.ID, change.EffectiveAt)
+	if errors.Is(err, ErrPriceUnavailable) {
+		return nextPrices, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	currentPrices, err := publicPriceComponents(current, before)
+	if err != nil {
+		return nil, err
+	}
+	currentTerms, err := priceTerms(current, before, currentPrices)
+	if err != nil {
+		return nil, err
+	}
+	nextTerms, err := priceTerms(terms.Model, after, nextPrices)
+	if err != nil || maps.Equal(currentTerms, nextTerms) {
+		return nil, err
+	}
+	return nextPrices, nil
 }

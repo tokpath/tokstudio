@@ -27,8 +27,8 @@ export function billingLabel(value: string, t: Translator, component: string) {
     }
   }
   const parts = value.split(" · ");
-  const cacheWrite = component === "cache_write" || component.startsWith("cache_write_");
-  const authored = !cacheWrite && parts.length > 2 ? parts.splice(2).join(" · ") : undefined;
+  const cache = /^cache(?:_|$)/.test(component);
+  const authored = !cache && parts.length > 2 ? parts.splice(2).join(" · ") : undefined;
   const text = parts.map(part => part.split("、").map(name => t(name)).join("、")).join(" · ");
   return authored ? `${text} · ${authored}` : text;
 }

@@ -13764,11 +13764,11 @@
             }
           }
         },
-        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists. For platform staff with pricing and catalog permissions, model rows include values.billing_effective_at_required. It is true when the model is enabled or any operator has an enabled listing."
+        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists. Model rows expose can_edit_billing, current_billing, and billing (the profile being prepared). A pending combined publication appears as model_pricing. The operator sees only its own retail and direct supply price books. For platform staff with pricing and catalog permissions, values.billing_effective_at_required is true when the model is enabled or any operator has an enabled listing."
       },
       "post": {
         "operationId": "post__v1_operators_operatorId_pricing",
-        "summary": "设置模型价格",
+        "summary": "编辑计费与价格",
         "tags": [
           "Operator browser API"
         ],
@@ -13890,12 +13890,12 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Operator_pricing_price"
+                "$ref": "#/components/schemas/Operator_pricing_model_pricing"
               }
             }
           }
         },
-        "description": "选择模型和定价对象，填写 ATG 单价和生效时间。提交后立即通知。 Requires sales.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session. Billing template changes additionally require catalog.manage on the platform operator.",
+        "description": "可单独发布计费模板或一个价本，也可一起发布。 Requires sales.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session. model_pricing accepts one shared effective time for a profile change and one price book. Billing template changes additionally require catalog.manage on the platform operator.",
         "x-required-permission": "sales.manage"
       }
     },
@@ -41037,22 +41037,25 @@
                           "component": {
                             "type": "string"
                           },
+                          "label": {
+                            "type": "string"
+                          },
+                          "per": {
+                            "type": "string"
+                          },
                           "amount_atg": {
                             "type": "string",
                             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                           },
                           "unit": {
                             "type": "string"
-                          },
-                          "per": {
-                            "type": "string"
                           }
                         },
                         "required": [
                           "component",
+                          "per",
                           "amount_atg",
-                          "unit",
-                          "per"
+                          "unit"
                         ],
                         "additionalProperties": true
                       }
@@ -52664,6 +52667,123 @@
             "type": "object",
             "properties": {
               "action": {
+                "const": "model_pricing"
+              },
+              "model_id": {
+                "type": "string"
+              },
+              "expected_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "chat",
+                    "responses",
+                    "embedding",
+                    "image_generation",
+                    "image_edit",
+                    "speech",
+                    "transcription",
+                    "video_generation"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true
+              },
+              "billing": {
+                "$ref": "#/components/schemas/BillingProfile"
+              },
+              "price": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scope": {
+                    "$ref": "#/components/schemas/PriceScope"
+                  },
+                  "layer": {
+                    "enum": [
+                      "regular",
+                      "promotion"
+                    ]
+                  },
+                  "model_id": {
+                    "type": "string",
+                    "description": "If supplied, must match the top-level model_id."
+                  },
+                  "effective_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "If supplied, must match the top-level effective_at."
+                  },
+                  "ends_at": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule": {
+                    "$ref": "#/components/schemas/PriceRule"
+                  }
+                },
+                "required": [
+                  "scope",
+                  "layer",
+                  "rule"
+                ],
+                "additionalProperties": false
+              },
+              "effective_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "model_id",
+              "expected_version"
+            ],
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "required": [
+                  "billing"
+                ]
+              },
+              {
+                "required": [
+                  "price"
+                ]
+              }
+            ],
+            "dependentRequired": {
+              "billing": [
+                "operations"
+              ],
+              "operations": [
+                "billing"
+              ]
+            },
+            "description": "Publish the selected billing profile, one price book, or both for this model. A combined change takes effect in one transaction at one effective time. Optional cache-write prices retain the fallback behavior of the selected book. Editing the billing profile requires platform catalog management permission."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
                 "const": "billing"
               },
               "model_id": {
@@ -53057,7 +53177,7 @@
         ],
         "additionalProperties": false
       },
-      "Operator_pricing_price": {
+      "Operator_pricing_model_pricing": {
         "$ref": "#/components/schemas/PricingWrite"
       },
       "Operator_pricing_listing": {
@@ -55360,9 +55480,6 @@
             }
           }
         ]
-      },
-      "Operator_pricing_template": {
-        "$ref": "#/components/schemas/PricingWrite"
       },
       "Operator_bifrost_sync": {
         "type": "object",

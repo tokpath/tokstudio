@@ -346,20 +346,20 @@
   {
     "resource": "pricing",
     "confirmation": "",
-    "description": "选择模型和定价对象，填写 ATG 单价和生效时间。提交后立即通知。",
+    "description": "可单独发布计费模板或一个价本，也可一起发布。",
     "fields": [
       {
         "name": "configuration",
         "label": "配置 JSON",
         "kind": "json",
         "required": true,
-        "help": "action:price、price:{scope,model_id,layer,rule,effective_at,ends_at?}。生效时间必填。"
+        "help": "action:model_pricing、model_id、expected_version、operations?、billing?、price?、effective_at?"
       }
     ],
     "include_version": false,
-    "label": "设置模型价格",
+    "label": "编辑计费与价格",
     "method": "POST",
-    "name": "price",
+    "name": "model_pricing",
     "path": "/v1/operators/{operatorId}/pricing",
     "permission": "sales.manage"
   },
@@ -3362,25 +3362,6 @@
     "path": "/v1/operators/{operatorId}/mail",
     "permission": "branding.manage",
     "variant": "oem"
-  },
-  {
-    "resource": "pricing",
-    "name": "template",
-    "label": "设置计费模板",
-    "permission": "sales.manage",
-    "method": "POST",
-    "path": "/v1/operators/{operatorId}/pricing",
-    "fields": [
-      {
-        "name": "configuration",
-        "label": "计费模板",
-        "kind": "json",
-        "required": true
-      }
-    ],
-    "include_version": false,
-    "confirmation": "",
-    "description": "Platform only; also requires catalog.manage. Select one input and output measurement per modality. A model that is not yet open takes effect on save. Changes to an enabled or listed model need an effective time, and notices are sent on submit."
   },
   {
     "resource": "bifrost",

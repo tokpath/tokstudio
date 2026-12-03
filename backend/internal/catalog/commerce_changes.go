@@ -91,6 +91,15 @@ func (c ChangeController) schedule(ctx context.Context, actor, kind, resource, e
 	}
 	e = c.Catalog.mutate(ctx, func(tx CommerceCatalog) error {
 		now := c.now()
+		if kind == "model" {
+			current, err := tx.PublicModel(ctx, resource)
+			if err != nil {
+				return err
+			}
+			if err = tx.requireNoPendingModelPricing(ctx, current); err != nil {
+				return err
+			}
+		}
 		affected := []string{actor}
 		if kind == "model" || kind == "authorization" || kind == "price" && scope.Kind == "supply" {
 			start := actor
@@ -235,6 +244,12 @@ const catalogNoticeBatch = 200
 
 func (c ChangeController) noticePage(ctx context.Context, tx *gorm.DB, change CatalogChange, audience catalogChangeAudience) ([]catalogNoticeRecipient, error) {
 	var page []catalogNoticeRecipient
+	if change.Kind == ModelPricingChangeKind {
+		listed, _, err := c.Catalog.WithDB(tx).priceNoticeModels(ctx, audience.OperatorID, change.ResourceID, false)
+		if err != nil || len(listed) == 0 {
+			return nil, err
+		}
+	}
 	if change.Kind != "price" {
 		var ids []string
 		var err error
@@ -397,15 +412,17 @@ func (c ChangeController) Run(ctx context.Context, limit int) ([]CatalogChange, 
 			if change.Kind != "price" && c.now().Before(change.EffectiveAt) {
 				continue
 			}
+			var applied CatalogChange
 			e := c.Catalog.mutate(ctx, func(store CommerceCatalog) error {
 				var current CatalogChange
 				if e := store.DB.Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, "id=?", change.ID).Error; e != nil {
 					return e
 				}
 				if current.State != "announced" {
+					applied = current
 					return nil
 				}
-				if current.Kind != "price" && current.Evidence == "system:catalog-publication" && current.EffectiveAt.Before(c.now()) {
+				if (current.Kind == ModelPricingChangeKind || current.Kind != "price" && current.Evidence == "system:catalog-publication") && current.EffectiveAt.Before(c.now()) {
 					// Readiness may recover after the original activation time.
 					// Check the prices actually in force now, not an obsolete date.
 					current.EffectiveAt = c.now().Truncate(time.Microsecond)
@@ -429,6 +446,10 @@ func (c ChangeController) Run(ctx context.Context, limit int) ([]CatalogChange, 
 					if e := store.savePublicModel(applyCtx, current.OperatorID, m, current.ExpectedVersion); e != nil {
 						return e
 					}
+				case ModelPricingChangeKind:
+					if e := c.applyModelPricing(applyCtx, store, current); e != nil {
+						return e
+					}
 				case "listing", "authorization":
 					var flag catalogFlagChange
 					if json.Unmarshal(current.Payload, &flag) != nil {
@@ -446,7 +467,7 @@ func (c ChangeController) Run(ctx context.Context, limit int) ([]CatalogChange, 
 				default:
 					return ErrInvalidInput
 				}
-				if current.Kind != "price" {
+				if current.Kind != "price" && current.Kind != ModelPricingChangeKind {
 					if c.ValidateChange == nil {
 						return ErrChangeNotice
 					}
@@ -455,13 +476,18 @@ func (c ChangeController) Run(ctx context.Context, limit int) ([]CatalogChange, 
 					}
 				}
 				now := c.now()
-				return store.DB.Model(&current).Updates(map[string]any{"state": "applied", "applied_at": now, "effective_at": current.EffectiveAt, "error_code": ""}).Error
+				current.State, current.AppliedAt, current.ErrorCode = "applied", &now, ""
+				if e := store.DB.Model(&current).Updates(map[string]any{"state": current.State, "applied_at": now, "effective_at": current.EffectiveAt, "error_code": current.ErrorCode}).Error; e != nil {
+					return e
+				}
+				applied = current
+				return nil
 			})
 			if e != nil {
-				_ = c.Catalog.DB.WithContext(ctx).Model(&CatalogChange{}).Where("id=?", change.ID).Update("error_code", "application_requires_review").Error
+				_ = c.Catalog.DB.WithContext(ctx).Model(&CatalogChange{}).Where("id=? AND state='announced'", change.ID).Update("error_code", "application_requires_review").Error
 				change.ErrorCode = "application_requires_review"
 			} else {
-				change.State = "applied"
+				*change = applied
 			}
 		}
 	}

@@ -294,6 +294,17 @@ test('model selectors document revisions, direct-buyer scope and billing effecti
   assert.ok(operation('references/branding-brands', 'get').description.includes('channels are excluded'));
 });
 
+test('a model publication accepts a multi-capability profile and one price book with a shared effective time', () => {
+  const publication = resolve(body('pricing')).oneOf.find(schema => schema.properties.action.const === 'model_pricing');
+  assert.deepEqual(publication.required, ['action', 'model_id', 'expected_version']);
+  assert.deepEqual(publication.anyOf, [{required:['billing']}, {required:['price']}]);
+  assert.deepEqual(publication.dependentRequired, {billing:['operations'], operations:['billing']});
+  assert.equal(publication.properties.operations.uniqueItems, true);
+  assert.deepEqual(publication.properties.operations.items.enum, document.components.schemas.PublicCapability.properties.operation.enum);
+  assert.equal(publication.properties.effective_at.format, 'date-time');
+  assert.equal(publication.properties.price.properties.rule.$ref, '#/components/schemas/PriceRule');
+});
+
 test('technical capability names match actual runtime operations and output DTOs retain operator context', () => {
   const operations = document.components.schemas.SupplierCapability.properties.operation.enum;
   assert.ok(operations.includes('image_generation'));

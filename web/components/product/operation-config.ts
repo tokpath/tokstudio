@@ -6,6 +6,7 @@ export type ConfigNode = {
   label: string;
   kind: "text" | "textarea" | "decimal" | "integer" | "boolean" | "datetime" | "select" | "object" | "array" | "record";
   help?: string;
+  hint?: string;
   required?: boolean;
   default?: JSONValue;
   generated?: "uuid";
@@ -14,7 +15,7 @@ export type ConfigNode = {
   options?: [string, string][];
   when?: { field: string; values: string[] };
   lookup?: "models" | "credentials" | "buyers" | "suppliers" | "routes" | "supplier-models" | "pricing-models";
-  lookupPurpose?: "routing" | "listing";
+  lookupPurpose?: "routing" | "listing" | "billing";
   lookupBy?: { field: string; values: Record<string, "buyers" | "routes"> };
   lookupWhen?: { field: string; values: string[] };
   wildcard?: boolean;
@@ -112,7 +113,7 @@ function billingItem(direction:"input"|"output"):ConfigNode{return object("计�
 })}
 
 
-export function configurationSchema(operation: Operation, operatorID?: string): ConfigNode | undefined {
+export function configurationSchema(operation: Operation, operatorID?: string, billingEffectiveAtRequired?: boolean): ConfigNode | undefined {
   if (/\/catalog$/.test(operation.path)) return object("公开模型", {
     model: object("模型名称与能力", {
       id: text("公开模型标识", true, "客户请求和页面都使用这个标识，例如 demo-chat。创建后不能修改。"),
@@ -152,14 +153,19 @@ export function configurationSchema(operation: Operation, operatorID?: string): 
   });
   if (/\/pricing$/.test(operation.path) && operation.name === "template") return object("模型计费模板", {
     action: { ...text("操作"), default: "billing", readOnly: true },
-    model_id: { ...text("公开模型"), lookup: "models" },
+    model_id: { ...text("公开模型"), lookup: "models", lookupPurpose: "billing" },
     operation: select("调用能力", operations.filter(([key]) => key !== "video_retrieve" && key !== "video_download")),
     billing: { ...object("输入与输出计量", {
       input: array("输入计量项目", billingItem("input"), "同一能力的输入可以按模态分开定价，例如语音生成的输入文本、图片生成的输入图片。选择全部模态时，文本和图片共用一个 Token 单价，不能再单列图片。"),
       output: array("输出计量项目", billingItem("output"), "只配置需要计价的输出。语音合成按输入字符计价时，可以不再单列输出费用。图片和视频可以按分辨率分档。"),
     }, "同一份内容只采用一种计量方式。按模态组合时，系统必须能够可靠拆分用量。"), presentation: "billing" },
     expected_version: { ...integer("当前版本", 0), readOnly: true },
-    effective_at: scheduledEffectiveTime,
+    effective_at: {
+      ...datetime("生效时间", billingEffectiveAtRequired),
+      hint: billingEffectiveAtRequired === undefined ? undefined : billingEffectiveAtRequired
+        ? "已启用或已上架的模型需要填写生效时间。建议预留五分钟发送通知。"
+        : "留空时，计费模板保存后立即生效。",
+    },
   });
   if (/\/pricing$/.test(operation.path) && operation.name === "listing") return object("授权与上架", {
     action: select("办理事项", [["listing", "本经营方上架 / 下架"], ["authorization", "授权 / 撤销下级模型权限"]], "listing"),

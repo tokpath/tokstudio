@@ -249,7 +249,7 @@ test('permissions retain mutation authority for staff and organization creation'
   assert.ok(metadata.every(item => item.permission));
 });
 
-test('model selectors document actual CAS revisions and exact direct-buyer scope', () => {
+test('model selectors document revisions, direct-buyer scope and billing effective-time requirements', () => {
   const models = operation('references/models', 'get');
   assert.equal(models.parameters.find(parameter => parameter.name === 'buyer_id').in, 'query');
   assert.equal(models.parameters.find(parameter => parameter.name === 'buyer_id').schema.format, 'uuid');
@@ -258,10 +258,14 @@ test('model selectors document actual CAS revisions and exact direct-buyer scope
   assert.equal(defaults.properties.authorization_version.type, 'integer');
   assert.equal(defaults.required.includes('authorization_version'), false);
   assert.equal(defaults.properties.routing_version.type, 'integer');
-  assert.deepEqual(models.parameters.find(parameter => parameter.name === 'purpose').schema.enum, ['routing', 'listing']);
-  for (const property of ['model_enabled', 'can_enable', 'listing_enabled', 'authorization_enabled', 'pending_enabled']) {
+  assert.deepEqual(models.parameters.find(parameter => parameter.name === 'purpose').schema.enum, ['routing', 'listing', 'billing']);
+  for (const property of ['model_enabled', 'can_enable', 'listing_enabled', 'authorization_enabled', 'pending_enabled', 'billing_effective_at_required']) {
     assert.equal(defaults.properties[property].type, 'boolean');
   }
+  assert.equal(defaults.required.includes('billing_effective_at_required'), false);
+  const billing = resolve(body('pricing')).oneOf.find(schema => schema.properties.action.const === 'billing');
+  assert.equal(billing.properties.effective_at.format, 'date-time');
+  assert.equal(billing.required.includes('effective_at'), false);
   assert.ok(operation('references/branding-brands', 'get').description.includes('channels are excluded'));
 });
 

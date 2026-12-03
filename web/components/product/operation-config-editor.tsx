@@ -20,22 +20,36 @@ import { BillingTemplateEditor } from "./billing-template-editor";
 const control = "min-h-11 w-full min-w-0 rounded-control border border-hairline bg-canvas-raised px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand";
 const asObject = (value: JSONValue | undefined): Record<string, JSONValue> => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const ReferencePending = createContext<(pending: boolean) => void>(() => {});
+const ConfigurationFieldError = createContext<{ path: string; message: string } | undefined>(undefined);
 
-export function ConfigurationEditor({ schema, value, disabled, change, operatorID, modelProfiles, allowFollow = true, allowDownstream = true, onPendingChange = () => {} }: { schema: ConfigNode; value: string; disabled: boolean; change: (value: string) => void; operatorID?: string; modelProfiles?: JSONValue; allowFollow?: boolean; allowDownstream?: boolean; onPendingChange?: (pending: boolean) => void }) {
+export function ConfigurationEditor({ schema, value, disabled, change, operatorID, modelProfiles, allowFollow = true, allowDownstream = true, onPendingChange = () => {}, onBillingModelChange, fieldError }: {
+  schema: ConfigNode;
+  value: string;
+  disabled: boolean;
+  change: (value: string) => void;
+  operatorID?: string;
+  modelProfiles?: JSONValue;
+  allowFollow?: boolean;
+  allowDownstream?: boolean;
+  onPendingChange?: (pending: boolean) => void;
+  onBillingModelChange?: (effectiveAtRequired: boolean | undefined) => void;
+  fieldError?: { path: string; message: string };
+}) {
   const { t } = useI18n();
   const [emptyDefaults] = useState(() => configDefaults(schema) || {});
   let parsed: JSONValue;
   let invalid = false;
   try { parsed = value ? JSON.parse(value) as JSONValue : emptyDefaults; if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("configuration object required"); }
   catch { parsed = {}; invalid = true; }
-  return <ReferencePending.Provider value={onPendingChange}><div className="space-y-5">
-    {invalid ? <div className="rounded-control border border-danger/30 p-4 text-sm text-danger">{t("配置内容无法读取，请关闭后重新打开。")}</div> : <NodeEditor node={schema} value={parsed} disabled={disabled} operatorID={operatorID} referenceContext={{model_profiles:modelProfiles || {}, allow_follow:allowFollow, allow_downstream:allowDownstream}} change={next => change(JSON.stringify(retainKnownFields(next, schema)))} root />}
-  </div></ReferencePending.Provider>;
+  return <ReferencePending.Provider value={onPendingChange}><ConfigurationFieldError.Provider value={fieldError}><div className="space-y-5">
+    {invalid ? <div className="rounded-control border border-danger/30 p-4 text-sm text-danger">{t("配置内容无法读取，请关闭后重新打开。")}</div> : <NodeEditor node={schema} value={parsed} disabled={disabled} operatorID={operatorID} referenceContext={{model_profiles:modelProfiles || {}, allow_follow:allowFollow, allow_downstream:allowDownstream}} onBillingModelChange={onBillingModelChange} change={next => change(JSON.stringify(retainKnownFields(next, schema)))} root />}
+  </div></ConfigurationFieldError.Provider></ReferencePending.Provider>;
 }
 
-function NodeEditor({ node, value, change, disabled, context = "", root = false, fieldPath = "", operatorID, choose, referenceContext }: { node: ConfigNode; value: JSONValue | undefined; change: (value: JSONValue) => void; disabled: boolean; context?: string; root?: boolean; fieldPath?: string; operatorID?: string; choose?: (value: string, defaults: Record<string, unknown>) => void; referenceContext?: Record<string, JSONValue> }) {
+function NodeEditor({ node, value, change, disabled, context = "", root = false, fieldPath = "", operatorID, choose, referenceContext, onBillingModelChange }: { node: ConfigNode; value: JSONValue | undefined; change: (value: JSONValue) => void; disabled: boolean; context?: string; root?: boolean; fieldPath?: string; operatorID?: string; choose?: (value: string, defaults: Record<string, unknown>) => void; referenceContext?: Record<string, JSONValue>; onBillingModelChange?: (effectiveAtRequired: boolean | undefined) => void }) {
   const { t } = useI18n();
   const id = useId();
+  const fieldError = useContext(ConfigurationFieldError);
   const [modelMetadata,setModelMetadata]=useState<Record<string, JSONValue>>(() => asObject(referenceContext?.model_profiles));
   const help = businessFieldHelp(fieldPath, node.help, node.lookup);
   const label = context ? t("{label}（{context}）", { label: t(node.label), context }) : t(node.label);
@@ -71,6 +85,8 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
         const profiles=asObject(defaults?.billing as JSONValue);setModelMetadata(profiles);
         const op=Object.keys(profiles)[0] || "chat";next.operation=op;next.billing=profiles[op] || {input:[],output:[]};
         next.expected_version=typeof defaults?.expected_version === "number" ? defaults.expected_version : 0;
+        const requiresEffectiveAt = defaults?.billing_effective_at_required;
+        onBillingModelChange?.(typeof requiresEffectiveAt === "boolean" ? requiresEffectiveAt : undefined);
       }
       if (key === "operation" && data.action === "billing") next.billing=modelMetadata[String(selected)] || {input:[],output:[]};
       if (key === "credential_id") {
@@ -131,11 +147,14 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
   const idLocked = fieldPath === "model.id" && Number(referenceContext?.expected_version) > 0;
   let displayed = raw;
   if (node.kind === "datetime" && raw) { const date = new Date(raw); if (!Number.isNaN(date.getTime())) displayed = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+  const error = fieldError?.path === fieldPath ? fieldError.message : undefined;
+  const describedBy = [error && `${id}-error`, node.hint && `${id}-hint`].filter(Boolean).join(" ") || undefined;
   return <div data-config-path={fieldPath} className="min-w-0 text-sm"><div className="flex min-h-7 items-center max-sm:min-h-11"><label htmlFor={id} className="text-ink-secondary">{t(node.label)}</label>{node.required && <span className="ml-1 text-danger" aria-hidden="true">*</span>}{help && <FieldHelp title={t(node.label)}>{t(help)}</FieldHelp>}</div>
     {node.kind === "select" ? <select id={id} aria-label={label} className={`${control} mt-2`} value={raw} disabled={disabled} onChange={event => change(event.target.value)}><option value="">{t("请选择")}</option>{node.options?.map(([key, text]) => <option key={key} value={key}>{t(text)}</option>)}</select>
         : node.kind === "textarea" ? <textarea id={id} aria-label={label} className={`${control} mt-2 min-h-24`} value={raw} disabled={disabled} onChange={event => change(event.target.value)} />
-          : <Input id={id} aria-label={label} className="mt-2" type={node.kind === "datetime" ? "datetime-local" : "text"} inputMode={node.kind === "integer" ? "numeric" : node.kind === "decimal" ? "decimal" : undefined} value={displayed} disabled={disabled || idLocked} onChange={event => { const next = event.target.value; change(node.kind === "integer" && (node.signed ? /^-?\d+$/ : /^\d+$/).test(next) && Number.isSafeInteger(Number(next)) ? Number(next) : next); }} />}
-
+          : <Input id={id} aria-label={label} aria-invalid={error ? true : undefined} aria-describedby={describedBy} className="mt-2" type={node.kind === "datetime" ? "datetime-local" : "text"} inputMode={node.kind === "integer" ? "numeric" : node.kind === "decimal" ? "decimal" : undefined} value={displayed} required={node.kind === "datetime" && node.required} disabled={disabled || idLocked} onChange={event => { const next = event.target.value; change(node.kind === "integer" && (node.signed ? /^-?\d+$/ : /^\d+$/).test(next) && Number.isSafeInteger(Number(next)) ? Number(next) : next); }} />}
+    {error && <p id={`${id}-error`} role="alert" className="mt-2 text-xs text-danger">{error}</p>}
+    {node.hint && <p id={`${id}-hint`} className="mt-2 text-xs leading-5 text-ink-mute">{t(node.hint)}</p>}
   </div>;
 }
 

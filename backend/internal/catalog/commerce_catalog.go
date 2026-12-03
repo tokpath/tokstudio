@@ -213,6 +213,32 @@ func (s CommerceCatalog) EnabledRouteModelIDs(ctx context.Context) ([]string, er
 	e := s.DB.WithContext(ctx).Table("tokenhub_upstreams").Where("definition->>'enabled' = ?", "true").Distinct().Pluck("public_model_id", &ids).Error
 	return ids, e
 }
+
+// ModelChangeNoticeRequirements reports which models need a scheduled change.
+// An enabled listing at any operator matters even if the model is disabled.
+func (s CommerceCatalog) ModelChangeNoticeRequirements(ctx context.Context, models []PublicModel) (map[string]bool, error) {
+	required := make(map[string]bool, len(models))
+	var disabledIDs []string
+	for _, model := range models {
+		if model.Enabled {
+			required[model.ID] = true
+		} else {
+			disabledIDs = append(disabledIDs, model.ID)
+		}
+	}
+	if len(disabledIDs) == 0 {
+		return required, nil
+	}
+	var listedIDs []string
+	if err := s.DB.WithContext(ctx).Table("tokenhub_model_listings").Where("public_model_id IN ? AND enabled", disabledIDs).Distinct().Pluck("public_model_id", &listedIDs).Error; err != nil {
+		return nil, err
+	}
+	for _, id := range listedIDs {
+		required[id] = true
+	}
+	return required, nil
+}
+
 func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in PublicModel, expected uint64) error {
 	if !s.platform(actor) {
 		return ErrCatalogForbidden
@@ -235,11 +261,11 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 			return ErrInvalidInput
 		}
 		if !applying(ctx) {
-			var listed int64
-			if e = s.DB.WithContext(ctx).Table("tokenhub_model_listings").Where("public_model_id=? AND enabled", in.ID).Count(&listed).Error; e != nil {
+			required, e := s.ModelChangeNoticeRequirements(ctx, []PublicModel{old})
+			if e != nil {
 				return e
 			}
-			if old.Enabled || listed > 0 {
+			if required[old.ID] {
 				return ErrChangeNotice
 			}
 		}

@@ -169,10 +169,18 @@ func (a *Application) references(c *gin.Context) {
 			handleError(c, organization.ErrForbidden)
 			return
 		}
-		if !require("catalog.manage", "sales.manage") {
+		purpose := c.Query("purpose")
+		if purpose == "billing" {
+			if !a.canEditBillingTemplates(ctx, nil, actor, operator) {
+				handleError(c, organization.ErrForbidden)
+				return
+			}
+			if !require(permissionFor("pricing")) {
+				return
+			}
+		} else if !require("catalog.manage", "sales.manage") {
 			return
 		}
-		purpose := c.Query("purpose")
 		var models []catalog.PublicModel
 		var err error
 		if purpose == "listing" {
@@ -268,6 +276,14 @@ func (a *Application) references(c *gin.Context) {
 			}
 			sort.Slice(models, func(i, j int) bool { return models[i].ID < models[j].ID })
 		}
+		var billingEffectiveAtRequired map[string]bool
+		if purpose == "billing" {
+			billingEffectiveAtRequired, err = a.Catalog.ModelChangeNoticeRequirements(ctx, models)
+			if err != nil {
+				handleError(c, err)
+				return
+			}
+		}
 		for _, model := range models {
 			listing, authorization := listingByModel[model.ID], authorizationByModel[model.ID]
 			defaults := gin.H{"public_model_id": model.ID, "identity": model.Identity, "listing_version": listing.Version, "expected_version": model.Version}
@@ -299,6 +315,9 @@ func (a *Application) references(c *gin.Context) {
 				return
 			}
 			defaults["billing"], defaults["pricing_components"] = prepared.Billing, prepared.BillingComponents()
+			if billingEffectiveAtRequired != nil {
+				defaults["billing_effective_at_required"] = billingEffectiveAtRequired[model.ID]
+			}
 			if routing {
 				policy, err := a.Catalog.RoutingPolicy(ctx, model.ID)
 				if err != nil {

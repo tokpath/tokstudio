@@ -19682,6 +19682,15 @@
     "Diaktifkan",
     "เปิดใช้แล้ว"
   ],
+  "已启用或已上架的模型需要填写生效时间。建议预留五分钟发送通知。": [
+    "已启用或已上架的模型需要填写生效时间。建议预留五分钟发送通知。",
+    "Enabled or listed models require an effective time. Allowing five minutes for notifications is recommended.",
+    "有効化済み、または掲載中のモデルには適用開始日時の入力が必要です。通知のために 5 分ほど余裕を持たせることをおすすめします。",
+    "Для включённой или опубликованной модели укажите время вступления в силу. Рекомендуется оставить пять минут на отправку уведомлений.",
+    "सक्षम या सूचीबद्ध मॉडल के लिए लागू होने का समय दर्ज करें। सूचनाएँ भेजने के लिए पाँच मिनट का समय देना सुझाया जाता है।",
+    "Model yang telah didayakan atau disenaraikan memerlukan masa berkuat kuasa. Anda disarankan untuk memperuntukkan lima minit bagi penghantaran pemberitahuan.",
+    "โมเดลที่เปิดใช้งานหรือลงรายการแล้วต้องระบุเวลาที่มีผล แนะนำให้เผื่อเวลาห้านาทีสำหรับการส่งการแจ้งเตือน"
+  ],
   "已告知": [
     "已告知",
     "Notified",
@@ -25379,14 +25388,14 @@
     "Pada harga ATG yang dipersetujui",
     "ตามราคา ATG ที่ตกลง"
   ],
-  "按能力分别设置输入与输出的计量方式，按模态组合且不重复计费。尚未开放的模型保存后立即生效。已启用或已上架模型的变更请填写生效时间，提交后立即通知。": [
-    "按能力分别设置输入与输出的计量方式，按模态组合且不重复计费。尚未开放的模型保存后立即生效。已启用或已上架模型的变更请填写生效时间，提交后立即通知。",
-    "Set input and output measurements for each capability, combining modalities without double charging. A model that is not yet open takes effect on save. Changes to an enabled or listed model need an effective time, and notices are sent on submit.",
-    "機能ごとに入力・出力の計量方式を設定し、モダリティを組み合わせても重複課金しません。未公開のモデルは保存後すぐに有効になります。有効化済みまたは公開済みモデルの変更は適用日時を記入し、送信と同時に通知されます。",
-    "Настройте измерение ввода и вывода для каждой возможности, сочетая модальности без двойного начисления. Ещё не открытая модель действует сразу после сохранения. Изменение включённой или опубликованной модели требует время вступления в силу, уведомления отправляются при отправке.",
-    "प्रत्येक क्षमता के इनपुट और आउटपुट मापन सेट करें और दोहरे शुल्क के बिना माध्यम जोड़ें। अभी न खोला गया मॉडल सहेजने पर प्रभावी होता है। सक्षम या सूचीबद्ध मॉडल में बदलाव के लिए प्रभावी समय चाहिए और सबमिट पर सूचनाएँ भेजी जाती हैं।",
-    "Tetapkan pengukuran input dan output bagi setiap keupayaan, menggabungkan modaliti tanpa caj berganda. Model yang belum dibuka berkuat kuasa apabila disimpan. Perubahan kepada model yang diaktifkan atau disenaraikan memerlukan masa kuat kuasa, dan notis dihantar semasa penyerahan.",
-    "กำหนดวิธีวัดอินพุตและเอาต์พุตของแต่ละความสามารถ โดยรวมประเภทสื่อโดยไม่เรียกเก็บซ้ำ โมเดลที่ยังไม่เปิดใช้งานมีผลเมื่อบันทึก การเปลี่ยนโมเดลที่เปิดหรือแสดงในรายการแล้วต้องระบุเวลามีผล และจะส่งการแจ้งเตือนเมื่อส่งข้อมูล"
+  "按能力分别设置输入与输出的计量方式，按模态组合且不重复计费。未启用且没有经营方上架的模型可留空，保存后立即生效。已启用或已上架模型的变更请填写生效时间，提交后立即通知。": [
+    "按能力分别设置输入与输出的计量方式，按模态组合且不重复计费。未启用且没有经营方上架的模型可留空，保存后立即生效。已启用或已上架模型的变更请填写生效时间，提交后立即通知。",
+    "Set input and output measurements for each capability and combine modalities without double charging. If the model is disabled and has no listings, leave the effective time blank to apply the change on save. Changes to an enabled or listed model require an effective time. Notices are sent on submit.",
+    "機能ごとに入力と出力の計量方式を設定し、重複課金なしでモダリティを組み合わせます。無効で、どの事業者にも掲載されていないモデルは、適用開始日時を空欄にして保存するとすぐに変更が適用されます。有効化済み、または掲載中のモデルを変更する場合は適用開始日時を入力してください。送信と同時に通知されます。",
+    "Настройте учёт входных и выходных данных для каждой возможности, сочетая модальности без двойной оплаты. Если модель выключена и ни один оператор её не опубликовал, оставьте поле времени пустым, чтобы применить изменение при сохранении. Для изменения включённой или опубликованной модели укажите время вступления в силу. Уведомления отправляются сразу после подтверждения.",
+    "हर क्षमता के लिए इनपुट और आउटपुट का मापन तय करें और दोहरे शुल्क के बिना माध्यमों को मिलाएँ। अगर मॉडल अक्षम है और किसी ऑपरेटर ने उसे सूचीबद्ध नहीं किया है, तो सहेजते ही बदलाव लागू करने के लिए उसका समय खाली छोड़ें। सक्षम या सूचीबद्ध मॉडल में बदलाव के लिए लागू होने का समय दर्ज करें। सबमिट करते ही सूचनाएँ भेजी जाती हैं।",
+    "Tetapkan pengukuran input dan output bagi setiap keupayaan dan gabungkan modaliti tanpa caj berganda. Jika model dinyahdayakan dan tiada pengendali menyenaraikannya, biarkan masa berkuat kuasa kosong untuk menggunakan perubahan sebaik sahaja disimpan. Perubahan kepada model yang didayakan atau disenaraikan memerlukan masa berkuat kuasa. Pemberitahuan dihantar sebaik sahaja perubahan dihantar.",
+    "กำหนดวิธีวัดอินพุตและเอาต์พุตสำหรับแต่ละความสามารถและรวมประเภทสื่อโดยไม่เรียกเก็บซ้ำ หากโมเดลปิดใช้งานและไม่มีผู้ให้บริการลงรายการไว้ ให้เว้นเวลาที่มีผลว่างไว้เพื่อให้การเปลี่ยนแปลงมีผลทันทีเมื่อบันทึก การเปลี่ยนโมเดลที่เปิดใช้งานหรือลงรายการแล้วต้องระบุเวลาที่มีผล ระบบจะส่งการแจ้งเตือนทันทีเมื่อส่งข้อมูล"
   ],
   "按规则不再发送邮件": [
     "按规则不再发送邮件",
@@ -36286,6 +36295,15 @@
     "सहेजा गुप्त मान रखने के लिए खाली छोड़ें",
     "Biarkan kosong untuk mengekalkan rahsia yang disimpan",
     "เว้นว่างเพื่อเก็บข้อมูลลับที่บันทึกไว้"
+  ],
+  "留空时，计费模板保存后立即生效。": [
+    "留空时，计费模板保存后立即生效。",
+    "Leave this blank to apply the billing template immediately on save.",
+    "空欄のまま保存すると、課金テンプレートはすぐに適用されます。",
+    "Оставьте поле пустым, чтобы шаблон тарификации вступил в силу сразу после сохранения.",
+    "सहेजते ही बिलिंग टेम्पलेट लागू करने के लिए इसे खाली छोड़ें।",
+    "Biarkan kosong untuk mengenakan templat pengebilan serta-merta selepas disimpan.",
+    "เว้นว่างไว้เพื่อให้เทมเพลตการเรียกเก็บเงินมีผลทันทีเมื่อบันทึก"
   ],
   "留空表示不额外限制": [
     "留空表示不额外限制",

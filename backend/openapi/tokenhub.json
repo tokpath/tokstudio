@@ -10563,10 +10563,11 @@
               "type": "string",
               "enum": [
                 "routing",
-                "listing"
+                "listing",
+                "billing"
               ]
             },
-            "description": "routing includes current route bindings, order, strategy and routing_version for platform catalog managers. listing includes models eligible for activation, enabled listings or grants to the selected buyer that can be withdrawn, and the current operator’s pending changes for the selected action."
+            "description": "routing includes current route bindings, order, strategy and routing_version for platform catalog managers. listing includes models eligible for activation, enabled listings or grants to the selected buyer that can be withdrawn, and the current operator’s pending changes for the selected action. billing includes billing_effective_at_required and requires platform staff with pricing and catalog permissions."
           }
         ],
         "responses": {
@@ -13686,7 +13687,7 @@
             }
           }
         },
-        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists."
+        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists. For platform staff with pricing and catalog permissions, model rows include values.billing_effective_at_required. It is true when the model is enabled or any operator has an enabled listing."
       },
       "post": {
         "operationId": "post__v1_operators_operatorId_pricing",
@@ -13817,7 +13818,7 @@
             }
           }
         },
-        "description": "选择模型和定价对象，填写 ATG 单价和生效时间。提交后立即通知。 Requires sales.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session.",
+        "description": "选择模型和定价对象，填写 ATG 单价和生效时间。提交后立即通知。 Requires sales.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session. Billing template changes additionally require catalog.manage on the platform operator.",
         "x-required-permission": "sales.manage"
       }
     },
@@ -51889,6 +51890,50 @@
             "type": "boolean",
             "description": "With purpose=listing, the direction of an existing pending listing or grant for the selected buyer. Omitted when there is no pending change."
           },
+          "billing": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/BillingProfile"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pricing_components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "per": {
+                  "$ref": "#/components/schemas/Decimal"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "unit",
+                "per"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "billing_effective_at_required": {
+            "type": "boolean",
+            "description": "With purpose=billing, whether a billing template change needs a selected effective time. True when the model is enabled or any operator has an enabled listing."
+          },
           "routing_version": {
             "type": "integer",
             "minimum": 0
@@ -52478,6 +52523,11 @@
               "expected_version": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "effective_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Required when the model is enabled or any operator has an enabled listing. Omit to save immediately on a disabled model without an enabled listing."
               }
             },
             "required": [

@@ -10,8 +10,8 @@ import { YesNoChoice } from "./yes-no";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CheckCircle2, LockKeyhole, ShieldCheck } from "lucide-react";
-import { useDeferredValue, useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { type APIError, request } from "@/lib/api-client";
+import { useCallback, useDeferredValue, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { APIError, request } from "@/lib/api-client";
 import { refreshCommandQueries } from "@/lib/command-refresh";
 import { CommandResultSchema, Decimal, SignedDecimal, JSONValueSchema, type CommandField, type Entity, type Operation, type JSONValue } from "@/lib/contracts";
 import { compareDecimal, formatLedgerAtoms, ledgerAmountLimit, ledgerAtoms, purchasedCreditAtoms } from "@/lib/decimal";
@@ -157,6 +157,7 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
   const path = operation.path.replaceAll("{id}", encodeURIComponent(row?.id || "")).replaceAll("{operator_id}", encodeURIComponent(operatorID || ""));
   const modelListing = operation.name === "listing" && /\/pricing$/.test(path);
+  const modelTemplate = operation.name === "template" && /\/pricing$/.test(path);
   const commandFields = commandFieldsFor(operation);
   const writableFields = commandFields.filter(field => field.kind !== "read_only");
   const packagePricing = commandFields.some(field => field.name === planPurchaseField.name && field.kind === "read_only" && field.derived_from === "price_money");
@@ -170,12 +171,18 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
   const [validationError, setValidationError] = useState<string | ConfigurationError>();
   const [invalidField, setInvalidField] = useState<string>();
   const [invalidConfigPath, setInvalidConfigPath] = useState<string>();
+  const initialBillingEffectiveAtRequired = row?.values.billing_effective_at_required;
+  const [billingEffectiveAtRequired, setBillingEffectiveAtRequired] = useState(typeof initialBillingEffectiveAtRequired === "boolean" ? initialBillingEffectiveAtRequired : undefined);
   const formRef = useRef<HTMLFormElement>(null);
   const command = useCommand(path, CommandResultSchema, operation.method, modelListing ? { isUnresolved: listingResultUnresolved } : undefined);
+  const billingTimeRejected = modelTemplate && !command.unresolved && command.error instanceof APIError && command.error.code === "effective_time_required";
+  const commandError = billingTimeRejected ? undefined : command.error;
+  const validationMessage = validationError instanceof ConfigurationError ? validationError.localized(locale) : validationError && t(validationError);
+  const billingTimeError = modelTemplate && invalidConfigPath === "effective_at" ? validationMessage : undefined;
   const gkash = useGkashLaunch();
   const submitting = useRef(false);
   const refreshListingOnClose = useRef(false);
-  const feedbackRef = useScrollIntoView<HTMLDivElement>(validationError || command.error || (command.unresolved ? "pending" : "") || (command.result ? "done" : ""), "end");
+  const feedbackRef = useScrollIntoView<HTMLDivElement>((!billingTimeError && validationError) || commandError || (command.unresolved ? "pending" : "") || (command.result ? "done" : ""), "end");
   // Procurement payment retries refer to an existing durable order. Keep it
   // queryable without trapping the user in an ambiguous checkout response.
   const procurementPayment = /\/procurement\/[^/]+\/(checkout|query_payment)$/.test(path);
@@ -201,7 +208,7 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
   const simpleProduct = /\/domains\/[^/]+\/(verify|enable|disable)$/.test(operation.path) || finance || operation.name === "fee_rule" || /\/notifications\/read-all$/.test(operation.path) || /\/(pricing|plans|catalog|providers|routes|bifrost|business-status|staff|restrictions|notifications|marketing|commissions|gifts|activities|mail|operators|procurement|coverage|contracts|branding|channel-themes|domains)$/.test(operation.path);
   const fieldGroup = (field: CommandField) => (/\/staff(?:\/|$)/.test(operation.path) && field.name === "grants") ? "额外权限（可选）" : /\/notifications$/.test(operation.path) && ["severity","reference"].includes(field.name) ? "补充约定（可选）" : /\/commissions$/.test(operation.path) ? (["invitee_atg","inviter_atg","reward_validity_days"].includes(field.name) ? "注册赠送" : field.name === "threshold_money" ? "成为 KOL" : field.name === "minimum_money" ? "佣金提现" : "两级佣金") : /\/marketing$/.test(operation.path) && operation.name === "publish" ? (["starts_at","ends_at"].includes(field.name) ? "活动时间" : ["eligibility","per_customer_limit","total_use_limit"].includes(field.name) ? "参与范围与名额" : "优惠内容") : (/\/operators$/.test(operation.path) && ["supply_terms","contract_attachment_id"].includes(field.name) || /\/procurement$/.test(operation.path) && operation.name==="quote" && ["name","terms_summary","contract_attachment_id","valid_until"].includes(field.name)) ? "补充约定（可选）" : /\/plans$/.test(operation.path) ? (["new_purchase_enabled","renewal_enabled"].includes(field.name) ? "销售与续费" : field.name==="terms_summary" ? "补充说明" : "套餐内容") : group(field);
   const groups = Array.from(new Set(fields.map(fieldGroup)));
-  const schema = configurationSchema(operation, operatorID);
+  const schema = configurationSchema(operation, operatorID, billingEffectiveAtRequired);
   const objectName = row?.presentation?.title || row && ["display_name", "name", "plan_name", "customer_name", "title"].map(key => row.values[key]).find(value => typeof value === "string" && value);
   const receiptAmounts = /\/payments(?:\/[^/]+\/accounting)?$/.test(operation.path) && operation.fields.some(field => field.name === "fee_money");
   const receiptGross = values.settlement_amount ?? values.gross_money ?? String(row?.values.gross_money ?? "");
@@ -219,18 +226,29 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
     if (refreshListingOnClose.current) refreshCommandQueries(cache, path, window.location.pathname);
   }, [cache, path]);
   function leaveUnresolved() { command.reset(); (onAbandon || onClose)?.(); }
-  function focusField(name?: string, configPath?: string) {
+  const focusField = useCallback((name?: string, configPath?: string) => {
     const configTarget = configPath && Array.from(formRef.current?.querySelectorAll<HTMLElement>("[data-config-path]") || []).find(element => element.dataset.configPath === configPath);
     const target = Array.from(formRef.current?.querySelectorAll<HTMLElement>("[data-command-field]") || []).find(element => element.dataset.commandField === name);
     const destination = configTarget || target;
     (destination?.querySelector<HTMLElement>("input:not([type=hidden]):not(:disabled),select:not(:disabled),textarea:not(:disabled)") || destination?.querySelector<HTMLElement>("button:not(:disabled):not([aria-haspopup=dialog])"))?.focus();
     destination?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-  }
+  }, []);
+  const resetCommand = command.reset;
+  useEffect(() => {
+    if (!billingTimeRejected || command.busy) return;
+    // A model can be listed while this form is open. Keep the operator's draft.
+    setBillingEffectiveAtRequired(true);
+    setValidationError(new ConfigurationError("请选择生效时间。", "effective_at"));
+    setInvalidField("configuration");
+    setInvalidConfigPath("effective_at");
+    resetCommand();
+    focusField("configuration", "effective_at");
+  }, [billingTimeRejected, command.busy, resetCommand, focusField]);
   function change(name: string, value: string) {
     if (disabled || lockedFields.includes(name)) return;
     setValues(previous => ({ ...previous, [name]: value, ...(/\/supplier-costs$/.test(operation.path) && name === "provider_id" ? {supplier_model_id:"", subscription_kind:"", statement_reference:"", account_coverage:""} : {}) }));
     setConfirmed(false);
-    if (invalidField === name) { setInvalidField(undefined); setValidationError(undefined); }
+    if (invalidField === name) { setInvalidField(undefined); setInvalidConfigPath(undefined); setValidationError(undefined); }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -327,18 +345,21 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
     {procurementPayment && (command.unresolved || command.result) && row ? <ProcurementPayment path={path} orderID={row.id} initialOrder={command.result?.order} gkashOpenPath={procurementOpenPath} automaticGkash={gkash.state} creatingOrder={command.busy} onChangeMethod={operation.name === "checkout" ? () => command.reset() : undefined} error={command.error} onClose={onClose || onAbandon} /> : <><form ref={formRef} onSubmit={submit} noValidate className="space-y-7">
       {!command.result && /\/exits\/[^/]+\/verify_manual$/.test(operation.path) && !!nested(row?.values,"proof.recipient_reference") && <Notice><p>{t("已核实的原付款方资料：{account}", {account:String(nested(row?.values,"proof.recipient_reference"))})}</p></Notice>}
       {!command.result && groups.map(name => { const collapsible = ["补充约定（可选）","额外权限（可选）"].includes(name); const Container = collapsible ? "details" : "section"; return <Container key={name} className="space-y-4">{collapsible && <summary className="cursor-pointer text-sm font-medium">{t(name)}</summary>}{!collapsible && !(fields.length === 1 && fields[0].kind === "json") && <div><h3 className="text-sm font-semibold">{t(name)}</h3>{!simpleProduct && <p className="mt-1 text-xs leading-6 text-ink-mute">{t(groupIntro(name, fields.filter(field => fieldGroup(field) === name)))}</p>}</div>}<div className="grid gap-5 sm:grid-cols-2">{fields.filter(field => fieldGroup(field) === name).map(field => <div key={field.name} data-command-field={field.name} className={field.kind === "json" || field.kind === "textarea" || field.name === "metric" && /\/alerts(?:\/|$)/.test(operation.path) || (field.kind === "csv" || field.name === "grants") && field.options ? "min-w-0 sm:col-span-2" : "min-w-0"}>
-        {field.kind === "read_only" ? <CalculatedPurchaseField field={field} amount={values[field.derived_from || ""] || ""} /> : field.name === "gift_tiers" ? <PurchaseTiersEditor value={values[field.name] || ""} disabled={disabled} change={value => change(field.name,value)} /> : field.kind === "json" && schema ? <ConfigurationEditor onPendingChange={setConfigurationPending} schema={schema} allowFollow={workspace?.operator.kind !== "platform"} allowDownstream={workspace?.operator.kind !== "channel"} modelProfiles={row?.values.billing} operatorID={operatorID} value={values[field.name] || ""} disabled={disabled || configurationPending || lockedFields.includes(field.name)} change={value => change(field.name, value)} /> : <Field field={{ ...field, lookup_url: field.name === "supplier_model_id" && field.lookup_url && /\/supplier-costs$/.test(operation.path) ? `${field.lookup_url}?provider_id=${encodeURIComponent(values.provider_id || "")}` : field.name === "kol_campaign_id" && field.lookup_url && row?.values.package_id ? `${field.lookup_url}&package_id=${encodeURIComponent(String(row.values.package_id))}` : field.lookup_url, help: businessFieldHelp(field.name === "warning" && /\/coverage(?:[?]|$)/.test(operation.path) ? "coverage.warning" : field.name, field.help, field.lookup_url) }} onLabel={label => setReferenceLabels(previous => previous[field.name] === label ? previous : { ...previous, [field.name]: label })} primaryReference={primaryReference(operation, field)} value={values[field.name] || ""} disabled={disabled || lockedFields.includes(field.name)} invalid={invalidField === field.name} change={value => change(field.name, value)} onChoice={defaults => { if (disabled) return; setReferenceValues(previous=>({...previous,[field.name]:defaults})); setConfirmed(false); setValues(previous => { const next = { ...previous }; for (const [name, value] of Object.entries(defaults)) { const target = writableFields.find(item => item.name === name); if (target && !secretField(target) && value !== undefined && value !== null && !lockedFields.includes(name)) next[name] = fieldString(target, value); } return next; }); }} onFile={file => { if (disabled) return; setConfirmed(false); setFiles(previous => ({ ...previous, [field.name]: file })); }} />}
+        {field.kind === "read_only" ? <CalculatedPurchaseField field={field} amount={values[field.derived_from || ""] || ""} /> : field.name === "gift_tiers" ? <PurchaseTiersEditor value={values[field.name] || ""} disabled={disabled} change={value => change(field.name,value)} /> : field.kind === "json" && schema ? <ConfigurationEditor
+          onPendingChange={setConfigurationPending} schema={schema} allowFollow={workspace?.operator.kind !== "platform"} allowDownstream={workspace?.operator.kind !== "channel"}
+          modelProfiles={row?.values.billing} onBillingModelChange={setBillingEffectiveAtRequired} fieldError={billingTimeError && invalidField === field.name ? { path: "effective_at", message: billingTimeError } : undefined}
+          operatorID={operatorID} value={values[field.name] || ""} disabled={disabled || configurationPending || lockedFields.includes(field.name)} change={value => change(field.name, value)}
+        /> : <Field field={{ ...field, lookup_url: field.name === "supplier_model_id" && field.lookup_url && /\/supplier-costs$/.test(operation.path) ? `${field.lookup_url}?provider_id=${encodeURIComponent(values.provider_id || "")}` : field.name === "kol_campaign_id" && field.lookup_url && row?.values.package_id ? `${field.lookup_url}&package_id=${encodeURIComponent(String(row.values.package_id))}` : field.lookup_url, help: businessFieldHelp(field.name === "warning" && /\/coverage(?:[?]|$)/.test(operation.path) ? "coverage.warning" : field.name, field.help, field.lookup_url) }} onLabel={label => setReferenceLabels(previous => previous[field.name] === label ? previous : { ...previous, [field.name]: label })} primaryReference={primaryReference(operation, field)} value={values[field.name] || ""} disabled={disabled || lockedFields.includes(field.name)} invalid={invalidField === field.name} change={value => change(field.name, value)} onChoice={defaults => { if (disabled) return; setReferenceValues(previous=>({...previous,[field.name]:defaults})); setConfirmed(false); setValues(previous => { const next = { ...previous }; for (const [name, value] of Object.entries(defaults)) { const target = writableFields.find(item => item.name === name); if (target && !secretField(target) && value !== undefined && value !== null && !lockedFields.includes(name)) next[name] = fieldString(target, value); } return next; }); }} onFile={file => { if (disabled) return; setConfirmed(false); setFiles(previous => ({ ...previous, [field.name]: file })); }} />}
         {field.kind !== "read_only" && lockedFields.includes(field.name) && <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-mute"><LockKeyhole className="size-3" aria-hidden="true" />{t("已按当前业务对象带入")}</p>}
-        {invalidField === field.name && validationError && <p className="mt-2 text-xs text-danger">{validationError instanceof ConfigurationError ? validationError.localized(locale) : t(validationError)}</p>}
+        {invalidField === field.name && validationMessage && !billingTimeError && <p className="mt-2 text-xs text-danger">{validationMessage}</p>}
       </div>)}</div>{originalReceiptAmounts && fields.some(field => field.name === "original_amount" && fieldGroup(field) === name) && <ReceiptAmounts gross={values.original_amount || ""} fee={values.original_fee_amount || ""} confirmed={!!values.original_fee_amount?.trim()} currency={values.currency || String(row?.values.currency || "") || t("原币")} original />}{receiptAmounts && fields.some(field => ["settlement_amount", "gross_money", "fee_money"].includes(field.name) && fieldGroup(field) === name) && <ReceiptAmounts gross={receiptGross} fee={values.fee_money || ""} confirmed={receiptFeeConfirmed} />}</Container>; })}
       {!command.result && evidenceField && operatorID && <FinanceEvidenceUpload operatorID={operatorID} disabled={frozen} onPendingChange={setEvidencePending} attach={reference => change(evidenceField.name, [values[evidenceField.name],reference].filter(Boolean).join("\n"))} />}
       {!command.result && procurementPurchase && <PurchasePreview tiers={row?.values.gift_tiers} amount={values.amount_money || ""} />}
       {!command.result && replenishment && Array.isArray(replenishmentTiers) && <PurchasePreview tiers={replenishmentTiers} amount={values.amount_money || ""} />}
       {!command.result && (!simpleProduct || operation.confirmation) && <div className="th-review"><h3 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-brand-emphasis" aria-hidden="true" />{t("提交前核对")}</h3>{operation.name === "waive_balance_close" ? <p className="mt-3 text-sm text-ink-secondary">{t("已确认放弃的支付余额")} <strong className="ml-2 font-semibold text-ink">{localizeNumberText(values.waive_balance_money, locale)} {monetary.currency}</strong></p> : <Review fields={fields} values={values} files={files} referenceLabels={referenceLabels} />}<p className="mt-3 text-xs leading-6 text-ink-mute">{t("本次操作将保存在当前经营范围。服务器核实成功后，最新结果会同步到业务记录。")}</p>{operation.confirmation && <label className="mt-4 flex items-start gap-3 border-t border-hairline pt-4 text-sm leading-7"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-2 size-4 shrink-0" disabled={disabled} />{t(operation.confirmation)}</label>}</div>}
       <div ref={feedbackRef} className="space-y-4">
-      {(validationError || command.error || command.unresolved) && <>
-      {validationError && <div role="alert" className="rounded-control border border-danger/30 p-4 text-sm text-danger"><p>{validationError instanceof ConfigurationError ? validationError.localized(locale) : t(validationError)}</p>{invalidField && <button type="button" className="mt-2 underline underline-offset-4" onClick={() => focusField(invalidField, invalidConfigPath)}>{t("定位需要修改的字段")}</button>}</div>}
-      {!!command.error && <ErrorPanel error={command.error} />}
+      {validationMessage && !billingTimeError && <div role="alert" className="rounded-control border border-danger/30 p-4 text-sm text-danger"><p>{validationMessage}</p>{invalidField && <button type="button" className="mt-2 underline underline-offset-4" onClick={() => focusField(invalidField, invalidConfigPath)}>{t("定位需要修改的字段")}</button>}</div>}
+      {!!commandError && <ErrorPanel error={commandError} />}
       {command.unresolved && <Notice>
         <p className="font-medium text-ink">{t("本次办理结果待核实")}</p>
         <p>{modelListing ? t("重试会沿用原提交和操作编号。关闭后请先核对模型的上架或授权状态，再决定是否重新提交。") : canLeave ? t("可以重试原来的内容。写错了或改变主意时，放弃并关闭，回到列表后重新填写。如果列表里已经有这条记录，不要用同一个标识再添加一次。") : t("请保持此办理面板，查询业务记录或重试本次操作。重试会复用原提交内容与同一操作编号，避免重复办理。")}</p>
@@ -347,7 +368,6 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
           <details className="text-xs"><summary className="cursor-pointer">{t("查看核对编号")}</summary><span className="mt-1 block break-all font-mono">{command.actionKey}</span></details>
         </div>
       </Notice>}
-      </>}
       {command.result && <div role="status" className="rounded-control border border-success/30 bg-success/5 p-5"><CheckCircle2 className="mb-3 size-6 text-success" aria-hidden="true" /><h3 className="font-semibold">{operation.name === "reconcile" ? t("对账已完成") : t("{operation}已受理", { operation: t(operation.label) })}</h3><p className="mt-2 text-sm leading-7 text-ink-secondary">{t(command.result.message || "本次办理已保存。返回业务记录即可查看最新进展及后续可办理事项。")}</p>{command.result.access_url && <AccessHandoff url={command.result.access_url} email={command.result.email} password={values.initial_password} requiresPasswordChange={command.result.requires_password_change} />}</div>}
       <div className="th-form-actions"><Button type="submit" disabled={command.busy || configurationPending || evidencePending || !scoped || !!command.result}>{command.busy ? t("正在提交，请稍候…") : command.unresolved ? t("重试本次操作") : command.result ? t("本次操作已完成，关闭后查看最新记录") : t(operation.label)}</Button>{!command.result && !(modelListing && command.unresolved) && <p className="text-xs leading-6 text-ink-mute">{command.busy ? t("正在保存，请保持页面。") : command.unresolved ? (canLeave ? t("可以放弃并关闭，回到列表后重新填写。") : t("原提交内容已锁定，等待核实。")) : t(/\/(pricing|plans)$/.test(operation.path) ? "保存后系统会自动处理版本与通知，已购权益不重算。" : finance ? "保存后可查看最新办理结果。" : /\/domains(?:\/|$)/.test(operation.path) ? "域名状态以页面检查结果和平台启用结果为准。" : simpleProduct ? "保存后配置生效。" : "请先核对填写内容与实际凭证。")}</p>}</div>
       </div>

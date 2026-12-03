@@ -707,8 +707,9 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 		p["columns"] = []gin.H{col("strategy", "选路策略", "text"), col("supplier_models", "供应商模型", "text"), col("health_summary", "线路状态", "text")}
 		p["operations"] = []operation{{Name: "save", Label: "配置路由", Method: "POST", Path: base, Description: "选择公开模型和供应商模型，按列表顺序优先、最低延迟或预估最低成本选路。", Fields: []field{jsonField("route：public_model_id、strategy、bindings（供应商模型、启用，数组顺序即优先顺序）、expected_version")}}}
 	case "pricing":
+		canEditTemplates := a.canEditBillingTemplates(ctx, nil, actor, op.ID)
 		var e error
-		items, e = a.pricingWorkspaceItems(ctx, op, c.Query("q"))
+		items, e = a.pricingWorkspaceItems(ctx, op, c.Query("q"), canEditTemplates)
 		if e != nil {
 			handleError(c, e)
 			return true
@@ -720,16 +721,16 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 		if op.Kind == organization.Channel {
 			listingLabel = "上架与下架"
 		}
-		p["operations"] = []operation{
+		operations := []operation{
 			{Name: "price", Label: "设置模型价格", Method: "POST", Path: base, Description: "首次常规定价立即发布。已有价格的调整按填写时间生效，系统按实际影响生成站内通知。", Fields: []field{jsonField("action:price、price:{scope,model_id,layer,rule,effective_at?,ends_at?}")}},
 			{Name: "listing", Label: listingLabel, Method: "POST", Path: base, Description: "第一次上架或授权保存后立即生效。之后的变更请填写生效时间，提交后立即通知。", Fields: []field{jsonField("action:listing 或 authorization、model_id、buyer_id（授权时）、enabled、expected_version、effective_at")}},
 		}
+		if canEditTemplates {
+			operations = append(operations, operation{Name: "template", Label: "设置计费模板", Method: "POST", Path: base, Description: "按能力分别设置输入与输出的计量方式，按模态组合且不重复计费。未启用且没有经营方上架的模型可留空，保存后立即生效。已启用或已上架模型的变更请填写生效时间，提交后立即通知。", Fields: []field{jsonField("action:billing、model_id、operation、billing、expected_version、effective_at?")}})
+		}
+		p["operations"] = operations
 	default:
 		return false
-	}
-	if resource == "pricing" && op.ID == a.Installation.OperatorID && a.Organization.RequirePermission(ctx, nil, actor, op.ID, "catalog.manage") == nil {
-		operations := p["operations"].([]operation)
-		p["operations"] = append(operations, operation{Name: "template", Label: "设置计费模板", Method: "POST", Path: base, Description: "按能力分别设置输入与输出的计量方式，按模态组合且不重复计费。尚未开放的模型保存后立即生效。已启用或已上架模型的变更请填写生效时间，提交后立即通知。", Fields: []field{jsonField("action:billing、model_id、operation、billing、expected_version、effective_at")}})
 	}
 	p["items"] = items
 	a.resourceResponse(c, p)
@@ -849,7 +850,7 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 		}
 		switch in.Action {
 		case "billing":
-			if op.ID != a.Installation.OperatorID || a.Organization.RequirePermission(ctx, tx, actor, op.ID, "catalog.manage") != nil {
+			if !a.canEditBillingTemplates(ctx, tx, actor, op.ID) {
 				return nil, catalog.ErrCatalogForbidden
 			}
 			if !in.Billing.Valid(in.Operation) {

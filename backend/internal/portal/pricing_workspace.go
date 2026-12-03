@@ -8,7 +8,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
+	"gorm.io/gorm"
 )
+
+func (a *Application) canEditBillingTemplates(ctx context.Context, tx *gorm.DB, actor, operator string) bool {
+	return operator == a.Installation.OperatorID && a.Organization.RequirePermission(ctx, tx, actor, operator, "catalog.manage") == nil
+}
 
 // The workspace shows the operator's own retail and direct supply books. It
 // never exposes the parent's other prices, supplier costs or credentials.
@@ -34,7 +39,7 @@ ORDER BY effective_at DESC,id DESC`, operator, modelIDs, at, operator, modelIDs,
 	return out, nil
 }
 
-func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization.Operator, query string) ([]any, error) {
+func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization.Operator, query string, canEditTemplates bool) ([]any, error) {
 	now := time.Now().UTC()
 	models, e := a.Catalog.PricingModels(ctx, op.ID, query)
 	if e != nil {
@@ -42,6 +47,13 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 	}
 	if len(models) == 0 {
 		return []any{}, nil
+	}
+	var billingEffectiveAtRequired map[string]bool
+	if canEditTemplates {
+		billingEffectiveAtRequired, e = a.Catalog.ModelChangeNoticeRequirements(ctx, models)
+		if e != nil {
+			return nil, e
+		}
 	}
 	modelIDs := make([]string, 0, len(models))
 	for _, model := range models {
@@ -91,6 +103,9 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 		v["billing"], v["pricing_components"] = prepared.Billing, prepared.BillingComponents()
 		v["current_pricing_components"] = model.BillingComponents()
 		v["model_version"] = model.Version
+		if canEditTemplates {
+			v["billing_effective_at_required"] = billingEffectiveAtRequired[model.ID]
+		}
 		v["capabilities"] = model.Capabilities
 		entries, pending := []gin.H{}, []gin.H{}
 		pricedScopes := map[string]bool{}

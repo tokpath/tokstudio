@@ -234,6 +234,107 @@ it("requires an effective time for a price revision and scrolls its error into v
   }
 });
 
+const billingOperation: Operation = {
+  name: "template", label: "设置计费模板", method: "POST", path: "/api/v1/operators/operator-one/pricing",
+  fields: [{ name: "configuration", label: "配置 JSON", kind: "json", required: true }],
+};
+const chatBilling = { input: [{ modality: "all", template: "tokens" }], output: [] };
+
+function billingRow(effectiveAtRequired: boolean): Entity {
+  return { id: "model-one", version: 4, values: {
+    billing: { chat: chatBilling }, billing_effective_at_required: effectiveAtRequired,
+    configuration: { action: "billing", model_id: "model-one", operation: "chat", billing: chatBilling, expected_version: 4 },
+  } };
+}
+
+it("requires an explicit effective time on the card for an enabled or listed model", async () => {
+  const fetch = referenceFetch();
+  vi.stubGlobal("fetch", fetch);
+  mount(billingOperation, { row: billingRow(true) });
+  const time = screen.getByLabelText("生效时间") as HTMLInputElement;
+  const submit = screen.getByRole("button", { name: "设置计费模板", exact: true });
+  expect(time.required).toBe(true);
+  expect(time.value).toBe("");
+  expect(time.closest("[data-config-path]")?.textContent).toContain("建议预留五分钟");
+  fireEvent.click(submit);
+  expect(within(time.closest("[data-config-path]") as HTMLElement).getByRole("alert").textContent).toContain("生效时间");
+  expect(time.getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(time);
+  expect(fetch.mock.calls.some(call => call[1]?.method === "POST")).toBe(false);
+
+  const soon = new Date(Date.now() + 120_000);
+  const local = new Date(soon.getTime() - soon.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  fireEvent.change(time, { target: { value: local } });
+  fireEvent.click(submit);
+  await waitFor(() => expect(fetch.mock.calls.some(call => call[1]?.method === "POST")).toBe(true));
+  const payload = JSON.parse(String(fetch.mock.calls.find(call => call[1]?.method === "POST")?.[1]?.body));
+  expect(payload.configuration).toEqual({ action: "billing", model_id: "model-one", operation: "chat", billing: chatBilling, expected_version: 4, effective_at: new Date(local).toISOString() });
+});
+
+it("updates the time requirement when the billing template model is selected, cleared or replaced", async () => {
+  const choices = [
+    { value: "active-model", label: "开放模型", defaults: { billing: { chat: chatBilling }, expected_version: 8, billing_effective_at_required: true } },
+    { value: "draft-model", label: "草稿模型", defaults: { billing: { chat: chatBilling }, expected_version: 3, billing_effective_at_required: false } },
+  ];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") return Response.json({ id: "draft-model", status: "saved" });
+    const url = new URL(String(input), "http://test.local");
+    return Response.json({ items: url.searchParams.get("purpose") === "billing" ? choices : [] });
+  });
+  vi.stubGlobal("fetch", fetch);
+  mount(billingOperation);
+  const time = screen.getByLabelText("生效时间") as HTMLInputElement;
+  const model = screen.getByRole("combobox", { name: "公开模型" });
+  const submit = screen.getByRole("button", { name: "设置计费模板", exact: true });
+  expect(time.required).toBe(false);
+  await waitFor(() => expect((model as HTMLInputElement).disabled).toBe(false));
+  fireEvent.focus(model);
+  fireEvent.click(await screen.findByRole("option", { name: "开放模型", exact: true }));
+  expect(time.required).toBe(true);
+  expect(time.value).toBe("");
+  fireEvent.click(submit);
+  expect(screen.getByRole("alert").textContent).toContain("生效时间");
+  fireEvent.focus(model);
+  fireEvent.click(screen.getByRole("option", { name: "请选择实际业务记录", exact: true }));
+  expect(time.required).toBe(false);
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.focus(model);
+  fireEvent.click(screen.getByRole("option", { name: "草稿模型", exact: true }));
+  expect(time.required).toBe(false);
+  expect(time.closest("[data-config-path]")?.textContent).toContain("保存后立即生效");
+  fireEvent.click(submit);
+  await waitFor(() => expect(fetch.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1));
+  const payload = JSON.parse(String(fetch.mock.calls.find(call => call[1]?.method === "POST")?.[1]?.body));
+  expect(payload.configuration).toEqual({ action: "billing", model_id: "draft-model", operation: "chat", billing: chatBilling, expected_version: 3 });
+});
+
+it("keeps the billing draft and focuses the time field when the server reports a newly required time", async () => {
+  let writes = 0;
+  const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method !== "POST") return Response.json({ items: [] });
+    if (++writes === 1) return Response.json({ error: { code: "effective_time_required", message: "请填写生效时间。", request_id: "request-1", retryable: false } }, { status: 400 });
+    return Response.json({ id: "model-one", status: "announced" });
+  });
+  vi.stubGlobal("fetch", fetch);
+  mount(billingOperation, { row: billingRow(false) });
+  const time = screen.getByLabelText("生效时间") as HTMLInputElement;
+  const submit = screen.getByRole("button", { name: "设置计费模板", exact: true });
+  expect(time.required).toBe(false);
+  fireEvent.click(submit);
+  expect((await within(time.closest("[data-config-path]") as HTMLElement).findByRole("alert")).textContent).toContain("生效时间");
+  expect(time.required).toBe(true);
+  expect(document.activeElement).toBe(time);
+  fireEvent.click(submit);
+  expect(writes).toBe(1);
+
+  const local = "2099-01-01T09:00";
+  fireEvent.change(time, { target: { value: local } });
+  fireEvent.click(submit);
+  await waitFor(() => expect(writes).toBe(2));
+  const [first, second] = fetch.mock.calls.filter(call => call[1]?.method === "POST").map(call => JSON.parse(String(call[1]?.body)).configuration);
+  expect(second).toEqual({ ...first, effective_at: new Date(local).toISOString() });
+});
+
 it("locates an invalid unit price without submitting or rounding its amount",async()=>{
   const fetch=referenceFetch();vi.stubGlobal("fetch",fetch);mount(priceOperation(priceConfig()));
   const rate=screen.getByLabelText(/^ATG 单价/);

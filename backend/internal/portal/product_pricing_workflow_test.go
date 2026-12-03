@@ -224,6 +224,75 @@ func TestPostgresProductPricingNeedsNoManualPublicationPaperwork(t *testing.T) {
 	}
 }
 
+func TestPostgresBillingTemplateEffectiveTimeRequirements(t *testing.T) {
+	f := setupPortal(t)
+	ctx, op, owner := t.Context(), f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
+	base := "/v1/operators/" + op
+	const draft, paused = "draft-billing-model", "paused-billing-model"
+	for _, id := range []string{draft, paused} {
+		model := catalog.PublicModel{ID: id, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
+		if err := f.a.Catalog.SavePublicModel(ctx, op, model, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	enabled := f.configureExternalCatalog(t, f.server.URL)
+	if err := f.a.DB.Exec("DELETE FROM tokenhub_model_listings WHERE operator_id=? AND public_model_id=?", op, enabled).Error; err != nil {
+		t.Fatal(err)
+	}
+	downstream, err := f.a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: owner, ParentOperatorID: op, Kind: organization.OEM, Name: "Billing fixture", LegalName: "Billing fixture", BrandName: "Billing fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.DB.Exec("INSERT INTO tokenhub_model_listings (operator_id,public_model_id,enabled,version) VALUES (?,?,false,2),(?,?,true,1)", downstream.Operator.ID, draft, downstream.Operator.ID, paused).Error; err != nil {
+		t.Fatal(err)
+	}
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	for _, tc := range []struct {
+		name     string
+		model    string
+		required bool
+	}{
+		{"disabled without enabled listings", draft, false},
+		{"enabled without listings", enabled, true},
+		{"disabled with downstream listing", paused, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, surface := range []struct{ path, metadata string }{
+				{base + "/pricing?q=" + tc.model, "values"},
+				{base + "/references/models?purpose=billing&q=" + tc.model, "defaults"},
+			} {
+				status, out, _ := f.call(t, "GET", surface.path, nil, "")
+				mustOK(t, status, out)
+				items := out["items"].([]any)
+				if len(items) != 1 || items[0].(map[string]any)[surface.metadata].(map[string]any)["billing_effective_at_required"] != tc.required {
+					t.Fatalf("incorrect billing time requirement from %s: %v", surface.path, items)
+				}
+			}
+			model, err := f.a.Catalog.PublicModel(ctx, tc.model)
+			if err != nil {
+				t.Fatal(err)
+			}
+			profile := modelruntime.BillingProfile{
+				Input:  []modelruntime.BillingItem{{Modality: "text", Template: "characters"}},
+				Output: []modelruntime.BillingItem{{Modality: "text", Template: "tokens"}},
+			}
+			input := map[string]any{"action": "billing", "model_id": model.ID, "operation": "chat", "billing": profile, "expected_version": model.Version}
+			status, out, _ := f.call(t, "POST", base+"/pricing", map[string]any{"configuration": input}, "")
+			if tc.required {
+				if status != 400 || out["error"].(map[string]any)["code"] != "effective_time_required" {
+					t.Fatal("billing template edit must have an effective time", status, out)
+				}
+				return
+			}
+			mustOK(t, status, out)
+			updated, err := f.a.Catalog.PublicModel(ctx, model.ID)
+			if err != nil || out["status"] != "saved" || updated.Version != model.Version+1 || updated.Billing[modelruntime.Chat].Input[0].Template != "characters" {
+				t.Fatal("billing template was not saved immediately", out, updated, err)
+			}
+		})
+	}
+}
+
 func TestPostgresFirstListingImmediatelyUpdatesPricingAndCustomerModels(t *testing.T) {
 	f := setupPortal(t)
 	ctx, op := context.Background(), f.a.Installation.OperatorID

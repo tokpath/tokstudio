@@ -757,6 +757,16 @@ func (s CommerceCatalog) eligibleUpstreams(ctx context.Context, m PublicModel, i
 
 // SelectCapability returns the exact verified capability admitted for a request.
 func SelectCapability(u UpstreamModel, r modelruntime.Request) (modelruntime.Capability, error) {
+	// A Responses-only listing has historically bridged chat through its
+	// Codex/Grok pool. An unrelated metered route must not displace that
+	// connection just because it also offers Responses. Native examples add
+	// bridges only for the corresponding public protocol families.
+	if r.Operation == modelruntime.Responses && r.ClientProtocol != "" && u.SubscriptionKind != subscriptionauth.Codex && u.SubscriptionKind != subscriptionauth.Grok {
+		family := modelProtocolFamily(r.PublicModel, u)
+		if !(r.ClientProtocol == modelruntime.Messages && family == "anthropic" || r.ClientProtocol == modelruntime.Chat && family == "gemini") {
+			return modelruntime.Capability{}, modelruntime.ErrUnsupported
+		}
+	}
 	if u.SubscriptionKind != "" && modelruntime.ValidateSubscriptionRequest(u.SubscriptionKind, u.SubscriptionOutputLimit, r) != nil {
 		return modelruntime.Capability{}, modelruntime.ErrUnsupported
 	}

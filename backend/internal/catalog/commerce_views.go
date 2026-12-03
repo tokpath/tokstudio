@@ -158,25 +158,7 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 // model can be supplied over an OpenAI-compatible connection. Publish only
 // the customer protocol, never the supplier identity or endpoint.
 func nativeExampleProtocol(m PublicModel, u UpstreamModel, op, messagesOp modelruntime.Operation) string {
-	family := ""
-	for _, id := range []string{m.ID, u.Model} {
-		id = strings.ToLower(id)
-		name := id[strings.LastIndexByte(id, '/')+1:]
-		switch {
-		case strings.HasPrefix(name, "claude-"):
-			family = "anthropic"
-		case strings.HasPrefix(name, "gemini-"):
-			family = "gemini"
-		case strings.HasPrefix(name, "eleven_"), strings.HasPrefix(name, "scribe_v"):
-			family = "elevenlabs"
-		}
-		if family != "" {
-			break
-		}
-	}
-	if family == "" {
-		family = u.Provider
-	}
+	family := modelProtocolFamily(m.ID, u)
 	switch family {
 	case "anthropic":
 		// Messages uses the existing Responses price when the model offers
@@ -194,6 +176,21 @@ func nativeExampleProtocol(m PublicModel, u UpstreamModel, op, messagesOp modelr
 		}
 	}
 	return ""
+}
+
+func modelProtocolFamily(publicID string, u UpstreamModel) string {
+	for _, id := range []string{publicID, u.Model} {
+		name := strings.ToLower(id[strings.LastIndexByte(id, '/')+1:])
+		switch {
+		case strings.HasPrefix(name, "claude-"):
+			return "anthropic"
+		case strings.HasPrefix(name, "gemini-"):
+			return "gemini"
+		case strings.HasPrefix(name, "eleven_"), strings.HasPrefix(name, "scribe_v"):
+			return "elevenlabs"
+		}
+	}
+	return u.Provider
 }
 
 // Keep the existing Responses billing when that mode is routable. A listing

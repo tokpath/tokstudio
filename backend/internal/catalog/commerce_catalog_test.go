@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"strings"
@@ -85,6 +86,35 @@ func seedCommerceModel(t *testing.T, s CommerceCatalog) {
 	m.Enabled = true
 	if e := s.SavePublicModel(ctx, "platform", m, 1); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestMeteredResponsesRoutesForNativeExamples(t *testing.T) {
+	cap := modelruntime.DefaultBilling(modelruntime.Responses).Capability(modelruntime.Responses, false)
+	for _, tc := range []struct {
+		model, provider string
+		protocol        modelruntime.Operation
+		allowed         bool
+	}{
+		{"claude-opus", "openai", modelruntime.Messages, true},
+		{"alias", "anthropic", modelruntime.Messages, true},
+		{"gemini-flash", "openai", modelruntime.Chat, true},
+		{"alias", "gemini", modelruntime.Chat, true},
+		{"alias", "openai", modelruntime.Messages, false},
+		{"alias", "openai", modelruntime.Chat, false},
+	} {
+		r, err := modelruntime.DecodeProtocol("request", tc.protocol, []byte(fmt.Sprintf(`{"model":%q,"messages":[{"role":"user","content":"hello"}],"max_tokens":32}`, tc.model)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err = modelruntime.ResponsesFromClient(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = SelectCapability(UpstreamModel{Provider: tc.provider, Model: "proxy-model", Capabilities: []modelruntime.Capability{cap}}, r)
+		if (err == nil) != tc.allowed {
+			t.Fatalf("%s %s %s: %v", tc.model, tc.provider, tc.protocol, err)
+		}
 	}
 }
 

@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n";
 import { APIError, newActionKey, request } from "@/lib/api-client";
-import { collection, KeySchema, ModelSchema, PlaygroundResultSchema, RequestSchema, type Model } from "@/lib/contracts";
+import { collection, KeySchema, ModelSchema, PlaygroundResultSchema, RequestSchema, type Model, type PlaygroundResult } from "@/lib/contracts";
 import { customerRequestReason, customerRequestResultURL, pendingRequestStatuses } from "@/lib/customer-request";
 import { compareDecimal } from "@/lib/decimal";
 import { billingLabel } from "@/lib/model-billing";
@@ -16,9 +16,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { useProduct } from "./context";
 import { capabilityLabels, modelTerm } from "./customer-models";
+import { CustomerRequestResult } from "./customer-request-result";
 import { CopyButton } from "./customer-ui";
 import { FieldHelp } from "./field-help";
-import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, statusLabels, When } from "./shared";
+import { resourceViewerKey } from "./resource-page-query";
+import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, statusLabels } from "./shared";
 
 const modelStatuses = ["active", "published", "ready", "available"];
 const selectClass = "mt-2 h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3";
@@ -27,7 +29,6 @@ const keyPage = collection(KeySchema.pick({ id: true, name: true, prefix: true, 
 }));
 const attemptSchema = z.object({ keyID: z.string().min(1).max(128), actionKey: z.uuid(), modelID: z.string().min(1) });
 type Attempt = z.infer<typeof attemptSchema>;
-type Experience = z.infer<typeof PlaygroundResultSchema>;
 
 async function listKeys(signal: AbortSignal) {
   const keys = new Map<string, (z.infer<typeof keyPage>)["items"][number]>();
@@ -102,7 +103,7 @@ export function Playground() {
   const { session } = useProduct();
   if (session?.kind !== "customer") return <Loading />;
   const storageKey = `tokstudio:playground:${JSON.stringify([session.brand.id, session.customer.id])}`;
-  return <PlaygroundExperience key={storageKey} storageKey={storageKey} />;
+  return <PlaygroundExperience key={JSON.stringify([storageKey, session.operator?.id])} storageKey={storageKey} />;
 }
 
 function PlaygroundExperience({ storageKey }: { storageKey: string }) {
@@ -116,7 +117,7 @@ function PlaygroundExperience({ storageKey }: { storageKey: string }) {
   const [attempt, setAttempt] = useState<Attempt | null>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [response, setResponse] = useState<Experience>();
+  const [response, setResponse] = useState<PlaygroundResult>();
   const sending = useRef(false);
   useEffect(() => {
     setModelID(new URLSearchParams(window.location.search).get("model") || "");
@@ -242,7 +243,7 @@ function PlaygroundExperience({ storageKey }: { storageKey: string }) {
             <p className="mt-1 text-xs text-ink-mute">{t("与 API 共用账号额度和模型计费规则")}</p>
           </div>
         </div>
-        {result ? <ExperienceResult result={result} keyName={selectedKeyName} integrationLink={integrationLink} refreshOutput={lookup.refetch} startNewExperience={startNewExperience} />
+        {result ? <ExperienceResult key={result.request_id} result={result} keyName={selectedKeyName} integrationLink={integrationLink} refreshOutput={lookup.refetch} startNewExperience={startNewExperience} />
           : attempt ? <div className="space-y-5">
             <div role="status"><Notice>{busy ? t("受理与执行中…") : lookup.isFetching ? t("正在核实原请求…") : noRecord ? t("暂未查到原请求，受理结果仍待核实。请稍后再查。") : t("提交结果待核实，可以查询原请求。")}</Notice></div>
             {!busy && lookup.isError && !noRecord && <ExperienceError error={lookup.error} fallback="暂时无法核实原请求，请稍后再查。" />}
@@ -310,10 +311,11 @@ function PlaygroundExperience({ storageKey }: { storageKey: string }) {
   </>;
 }
 
-function ExperienceResult({ result, keyName, integrationLink, refreshOutput, startNewExperience }: { result: Experience; keyName?: string; integrationLink: string; refreshOutput: () => Promise<unknown>; startNewExperience: () => void }) {
+function ExperienceResult({ result, keyName, integrationLink, refreshOutput, startNewExperience }: { result: PlaygroundResult; keyName?: string; integrationLink: string; refreshOutput: () => Promise<unknown>; startNewExperience: () => void }) {
   const { t } = useI18n();
+  const { session } = useProduct();
   const task = useQuery({
-    queryKey: ["request-detail", result.request_id],
+    queryKey: ["request-detail", result.request_id, resourceViewerKey(session)],
     queryFn: ({ signal }) => request(`/api/v1/me/requests/${encodeURIComponent(result.request_id)}`, RequestSchema, { signal }),
     refetchInterval: query => pendingRequestStatuses.includes(query.state.data?.status ?? result.status) ? 3000 : false,
   });
@@ -321,11 +323,13 @@ function ExperienceResult({ result, keyName, integrationLink, refreshOutput, sta
   const pending = pendingRequestStatuses.includes(current.status);
   const reason = customerRequestReason(current.reason, current.status);
   const expiry = task.data?.result_expires_at ?? result.result_expires_at;
-  const resultURL = !expiry || Date.parse(expiry) > Date.now() ? customerRequestResultURL(result.request_id, task.data?.result_url ?? result.result_url) : undefined;
+  const resultURL = customerRequestResultURL(result.request_id, task.data?.result_url ?? result.result_url);
   const resolvedKeyName = task.data?.key_name || keyName;
-  const mediaKind = result.media_kind;
-  const awaitingOutput = pendingRequestStatuses.includes(result.status) && !!task.data && !pending;
-  const missingOutput = ["completed", "succeeded"].includes(result.status) && !result.result_url && !result.text && !result.images?.length;
+  const completed = ["completed", "succeeded"].includes(current.status);
+  const hasOutput = Boolean(result.text || result.images?.length || result.vector_summary);
+  const needsLookup = completed && !resultURL && !hasOutput && !(Date.parse(expiry ?? "") <= Date.now());
+  const awaitingOutput = needsLookup && pendingRequestStatuses.includes(result.status);
+  const missingOutput = needsLookup && ["completed", "succeeded"].includes(result.status);
   useEffect(() => {
     if (awaitingOutput) void refreshOutput();
   }, [awaitingOutput, refreshOutput]);
@@ -349,14 +353,7 @@ function ExperienceResult({ result, keyName, integrationLink, refreshOutput, sta
     </div>
     {pending && <Notice>{t("正在跟进原任务。可离开本页，稍后到用量账单查询；查询原任务不会再次调用模型。")}</Notice>}
     {reason && <Notice>{t(reason)}</Notice>}
-    {result.text && <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap rounded-control bg-canvas p-4 text-sm leading-7">{result.text}</pre>}
-    {result.images?.map((src, index) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src) ? <img key={index} src={src} alt={t("本次生成图像 {index}", { index: index + 1 })} className="max-h-[36rem] max-w-full rounded-control" /> : null)}
-    {resultURL && <div>
-      {mediaKind === "audio" && <audio controls src={resultURL} className="mb-4 w-full" />}
-      {mediaKind === "video" && <video controls src={resultURL} className="mb-4 max-h-[36rem] w-full" />}
-      <Button asChild variant="outline"><a href={resultURL} rel="noreferrer">{t("取得暂存结果")}<ArrowRight /></a></Button>
-      <p className="mt-3 text-xs leading-6 text-ink-mute">{expiry ? <>{t("保留至")} <When value={expiry} /></> : t("保留期限尚未返回，请尽快取得结果。")}</p>
-    </div>}
+    {(completed || hasOutput || resultURL || expiry) && <CustomerRequestResult requestID={result.request_id} resultURL={resultURL} expiresAt={expiry} initial={result} />}
     {task.isError && <ExperienceError error={task.error} retry={() => void task.refetch()} />}
     <div className="flex flex-wrap gap-3 border-t border-hairline pt-5">
       <Button asChild><Link href={`/workspace/requests?record=${encodeURIComponent(result.request_id)}`}>{t("核对费用与任务状态")}<ArrowRight /></Link></Button>

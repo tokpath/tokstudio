@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
@@ -127,6 +128,30 @@ func (s *Service) ReadCustomerResult(ctx context.Context, customer, id string) (
 	return s.readRequestResult(ctx, request)
 }
 
+// ReadCustomerResultPreview reads a retained result without invoking a provider.
+// Playable audio and video previews only need the retention record.
+func (s *Service) ReadCustomerResultPreview(ctx context.Context, customer, id string) (Request, *ResultInfo, modelruntime.Result, error) {
+	request, err := s.GetRequest(ctx, customer, id)
+	if err != nil {
+		return request, nil, modelruntime.Result{}, err
+	}
+	meta, err := s.resultMetadata(ctx, request)
+	if err != nil {
+		return request, nil, modelruntime.Result{}, err
+	}
+	if meta == nil {
+		return request, nil, modelruntime.Result{}, ErrResultUnavailable
+	}
+	if request.Operation == modelruntime.Video || request.Operation == modelruntime.Speech && strings.HasPrefix(meta.ContentType, "audio/") {
+		return request, meta, modelruntime.Result{}, nil
+	}
+	result, err := s.readRequestResult(ctx, request)
+	if err == nil && len(result.Output) == 0 && len(result.Binary) == 0 {
+		err = ErrResultUnavailable
+	}
+	return request, meta, result, err
+}
+
 func (s *Service) downloadVideo(ctx context.Context, request Request) (modelruntime.Result, error) {
 	if request.Operation != modelruntime.Video || request.Status != "completed" {
 		return modelruntime.Result{}, ErrInProgress
@@ -180,11 +205,16 @@ func (s *Service) ResultMetadata(ctx context.Context, customer, id string) (*Res
 	if e != nil {
 		return nil, e
 	}
+	return s.resultMetadata(ctx, request)
+}
+
+func (s *Service) resultMetadata(ctx context.Context, request Request) (*ResultInfo, error) {
 	if request.Status != "completed" || isResponseTurn(request) && !s.withinResponseReplayPeriod(request) {
 		return nil, nil
 	}
+	id := request.ID
 	var row resultRow
-	e = s.DB.WithContext(ctx).First(&row, "request_id=? AND state='ready' AND expires_at>?", id, s.wallNow()).Error
+	e := s.DB.WithContext(ctx).First(&row, "request_id=? AND state='ready' AND expires_at>?", id, s.wallNow()).Error
 	if errors.Is(e, gorm.ErrRecordNotFound) {
 		if s.canReadResponseReplay(request) {
 			cacheCtx, cancel := context.WithTimeout(ctx, 2*time.Second)

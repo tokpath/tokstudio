@@ -7,13 +7,14 @@ import { Playground } from "./playground";
 import { apiExample } from "./customer-models";
 
 const identity = vi.hoisted(() => ({ brandID: "brand", customerID: "customer" }));
-vi.mock("./context", () => ({ useProduct: () => ({ session: { kind: "customer", brand: { id: identity.brandID }, customer: { id: identity.customerID } } }) }));
+vi.mock("./context", () => ({ useProduct: () => ({ session: { kind: "customer", brand: { id: identity.brandID }, customer: { id: identity.customerID }, operator: { id: "operator" } } }) }));
 
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const failure = (code: string, message: string, status: number) => response({ error: { code, message, request_id: "req_http", retryable: false } }, status);
 const model = (operation: string) => ({ id: "public-model", name: "公开体验模型", capabilities: [operation], status: "active", prices: [] });
 const primaryKey = { id: "api-default", name: "Customer application", prefix: "app_k", status: "active", model_ids: null };
 const detail = { id: "request-one", model_id: "public-model", key_name: primaryKey.name, status: "completed", charged_atg: "0.01", held_atg: "0", created_at: "2026-10-18T00:00:00Z" };
+const retained = { result_url: "/api/v1/me/requests/request-one/result", result_expires_at: "2099-01-01T00:00:00Z" };
 function show() {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { ...render(<QueryClientProvider client={cache}><Playground /></QueryClientProvider>), cache };
@@ -23,6 +24,7 @@ function mockAPI(capability: string, handlers: {
   post?: (init: RequestInit) => Response | Promise<Response>;
   lookup?: (url: URL) => Response;
   detail?: () => Response;
+  preview?: () => Response;
 } = {}) {
   const fetch = vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(path), "https://example.test");
@@ -32,13 +34,15 @@ function mockAPI(capability: string, handlers: {
     if (url.pathname === "/api/v1/me/playground" && init?.method === "POST") {
       return handlers.post?.(init) || response({ request_id: detail.id, status: "completed", charged_atg: "0.01", text: "生成完成" });
     }
+    if (url.pathname === retained.result_url) return handlers.preview?.() || failure("result_unavailable", "结果不可用", 410);
     if (url.pathname.startsWith("/api/v1/me/requests/")) return handlers.detail?.() || response({ ...detail, id: url.pathname.split("/").at(-1) });
     throw new Error(`Unexpected endpoint: ${url.pathname}`);
   });
   vi.stubGlobal("fetch", fetch);
   const posts = () => fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => init!);
   const lookups = () => fetch.mock.calls.filter(([url]) => String(url).startsWith("/api/v1/me/playground/request?"));
-  return { fetch, posts, lookups };
+  const resultReads = () => fetch.mock.calls.filter(([url]) => String(url).startsWith(retained.result_url));
+  return { fetch, posts, lookups, resultReads };
 }
 const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "确认计费并发送" });
 const apiKey = () => screen.getByLabelText<HTMLSelectElement>("API Key", { exact: true });
@@ -65,10 +69,9 @@ afterEach(() => {
 });
 
 it("only sends speech after an explicit compatible Key selection", async () => {
-  const media = { result_url: "/api/v1/me/requests/request-one/result", result_expires_at: "2099-01-01T00:00:00Z" };
-  const { posts, fetch } = mockAPI("speech", {
-    post: () => response({ request_id: detail.id, status: "completed", charged_atg: "0.000000000000000001", media_kind: "audio", ...media }),
-    detail: () => response({ ...detail, ...media, charged_atg: "0.000000000000000001" }),
+  const { posts, fetch, resultReads } = mockAPI("speech", {
+    post: () => response({ request_id: detail.id, status: "completed", charged_atg: "0.000000000000000001", media_kind: "audio", ...retained }),
+    detail: () => response({ ...detail, ...retained, charged_atg: "0.000000000000000001" }),
   });
   show();
   await selectModel("speech");
@@ -84,7 +87,52 @@ it("only sends speech after an explicit compatible Key selection", async () => {
   expect(JSON.parse(String(posts()[0].body))).toEqual({ key_id: primaryKey.id, model: "public-model", capability: "speech", input: "你好" });
   expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/secret"))).toBe(false);
   expect(screen.getByRole("link", { name: "核对费用与任务状态" }).getAttribute("href")).toBe("/workspace/requests?record=request-one");
-  expect(screen.getByRole("link", { name: "取得暂存结果" }).getAttribute("href")).toBe(media.result_url);
+  const download = screen.getByRole("link", { name: "下载原始结果" });
+  expect(download.getAttribute("href")).toBe(retained.result_url);
+  expect(download.hasAttribute("download")).toBe(true);
+  const player = screen.getByLabelText<HTMLAudioElement>("音频预览");
+  expect(player.getAttribute("src")).toBe(retained.result_url);
+  expect(player.controls).toBe(true);
+  expect(player.autoplay).toBe(false);
+  expect(player.preload).toBe("none");
+  expect(resultReads()).toHaveLength(0);
+});
+
+it("renders a signed image URL immediately without fetching its result again", async () => {
+  const image = "https://images.example.test/preview.png?token=a%2Fb&signature=x%2By";
+  const { posts, lookups, resultReads } = mockAPI("image", {
+    post: () => response({ request_id: detail.id, status: detail.status, charged_atg: detail.charged_atg, images: [image], ...retained }),
+    detail: () => response({ ...detail, ...retained }),
+  });
+  show();
+  await selectModel("image");
+  await selectKey();
+  fireEvent.change(screen.getByLabelText("本次输入"), { target: { value: "生成日出图" } });
+  fireEvent.click(send());
+  const preview = await screen.findByRole("img", { name: "本次生成图像 1" });
+  expect(preview.getAttribute("src")).toBe(image);
+  expect(preview.getAttribute("referrerpolicy")).toBe("no-referrer");
+  expect(screen.getByRole("link", { name: "下载原始结果" }).getAttribute("href")).toBe(retained.result_url);
+  fireEvent.error(preview);
+  expect(screen.getByText("图像预览加载失败。")).toBeTruthy();
+  expect(posts()).toHaveLength(1);
+  expect(lookups()).toHaveLength(0);
+  expect(resultReads()).toHaveLength(0);
+});
+
+it("keeps a raster data image in its image tag and excludes unsafe provider URLs", async () => {
+  const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/lkAAAAASUVORK5CYII=";
+  const images = ["data:image/svg+xml;base64,PHN2Zz4=", "https://@images.example.test/image.png", image, "http://images.example.test/image.png"];
+  mockAPI("image", { post: () => response({ request_id: detail.id, status: detail.status, charged_atg: detail.charged_atg, images, ...retained }) });
+  show();
+  await selectModel("image");
+  await selectKey();
+  fireEvent.change(screen.getByLabelText("本次输入"), { target: { value: "生成图" } });
+  fireEvent.click(send());
+  const preview = await screen.findByRole("img", { name: "本次生成图像 1" });
+  expect(preview.getAttribute("src")).toBe(image);
+  expect(screen.getAllByRole("img")).toHaveLength(1);
+  for (const source of images) expect(screen.queryByText(source, { exact: false })).toBeNull();
 });
 
 it("lists only active Keys covering the model, including on later pages", async () => {
@@ -251,6 +299,28 @@ it("shows a pending request ID, then reads the same final charge and output", as
   expect(lookups()).toHaveLength(1);
 });
 
+it("reads a finished image task by its original request ID when the retained result appears", async () => {
+  let settled = false;
+  const source = "https://images.example.test/completed.png";
+  const { posts, lookups, resultReads } = mockAPI("image", {
+    post: () => response({ request_id: detail.id, status: "accepted", charged_atg: "0" }, 202),
+    detail: () => response(settled ? { ...detail, ...retained } : { ...detail, status: "executing", charged_atg: "0", held_atg: "1" }),
+    preview: () => response({ request_id: detail.id, status: detail.status, charged_atg: detail.charged_atg, images: [source], ...retained }),
+  });
+  const { cache } = show();
+  await selectModel("image");
+  await selectKey();
+  fireEvent.change(screen.getByLabelText("本次输入"), { target: { value: "生成图" } });
+  fireEvent.click(send());
+  await screen.findByText("执行中");
+  settled = true;
+  await act(async () => { await cache.invalidateQueries({ queryKey: ["request-detail", detail.id] }); });
+  expect((await screen.findByRole("img", { name: "本次生成图像 1" })).getAttribute("src")).toBe(source);
+  expect(posts()).toHaveLength(1);
+  expect(lookups()).toHaveLength(0);
+  expect(resultReads()).toEqual([[`${retained.result_url}?view=preview`, expect.objectContaining({ method: "GET", body: undefined })]]);
+});
+
 it("renders only customer-safe reasons and private result paths", async () => {
   const sensitive = "private upstream diagnostics";
   mockAPI("chat", {
@@ -262,7 +332,7 @@ it("renders only customer-safe reasons and private result paths", async () => {
   fireEvent.click(send());
   await screen.findByText("在核实期限内未确认用量。本次未扣费，预占已释放。");
   expect(screen.queryByText(sensitive)).toBeNull();
-  expect(screen.queryByRole("link", { name: "取得暂存结果" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "下载原始结果" })).toBeNull();
 });
 
 it("builds capability-specific API examples instead of sending every model to chat", () => {

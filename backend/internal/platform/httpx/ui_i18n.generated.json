@@ -3446,6 +3446,15 @@
     "Muat turun CSV",
     "ดาวน์โหลด CSV"
   ],
+  "下载原始结果": [
+    "下载原始结果",
+    "Download original result",
+    "元の結果をダウンロード",
+    "Скачать исходный результат",
+    "मूल परिणाम डाउनलोड करें",
+    "Muat turun hasil asal",
+    "ดาวน์โหลดผลลัพธ์ต้นฉบับ"
+  ],
   "下载对账单": [
     "下载对账单",
     "Download statement",
@@ -14255,6 +14264,15 @@
     "Vektor",
     "Embeddings"
   ],
+  "向量数量：{count}": [
+    "向量数量：{count}",
+    "Vectors: {count}",
+    "ベクトル数：{count}",
+    "Число векторов: {count}",
+    "वेक्टर की संख्या: {count}",
+    "Bilangan vektor: {count}",
+    "จำนวนเวกเตอร์: {count}"
+  ],
   "向量模型仅配置输入计量。": [
     "向量模型仅配置输入计量。",
     "Embedding models measure input only.",
@@ -14281,6 +14299,15 @@
     "एम्बेडिंग आयाम",
     "Dimensi vektor",
     "มิติของเวกเตอร์"
+  ],
+  "向量维度：{dimensions}": [
+    "向量维度：{dimensions}",
+    "Dimensions: {dimensions}",
+    "ベクトルの次元数：{dimensions}",
+    "Размерность векторов: {dimensions}",
+    "वेक्टर के आयाम: {dimensions}",
+    "Dimensi vektor: {dimensions}",
+    "มิติของเวกเตอร์: {dimensions}"
   ],
   "否": [
     "否",
@@ -14875,6 +14902,15 @@
     "छवि जनरेशन",
     "Penjanaan imej",
     "สร้างภาพ"
+  ],
+  "图像预览加载失败。": [
+    "图像预览加载失败。",
+    "Could not load the image preview.",
+    "画像のプレビューを読み込めませんでした。",
+    "Не удалось загрузить предпросмотр изображения.",
+    "चित्र का पूर्वावलोकन लोड नहीं हो सका।",
+    "Pratonton imej tidak dapat dimuatkan.",
+    "โหลดตัวอย่างรูปภาพไม่สำเร็จ"
   ],
   "图片": [
     "图片",
@@ -28241,6 +28277,24 @@
     "Tidak dapat memenuhi perkhidmatan",
     "ไม่สามารถให้บริการได้"
   ],
+  "无法播放此结果。": [
+    "无法播放此结果。",
+    "This result could not be played.",
+    "この結果を再生できませんでした。",
+    "Не удалось воспроизвести результат.",
+    "यह परिणाम चलाया नहीं जा सका।",
+    "Hasil ini tidak dapat dimainkan.",
+    "เล่นผลลัพธ์นี้ไม่ได้"
+  ],
+  "无法播放此结果。请下载原始结果。": [
+    "无法播放此结果。请下载原始结果。",
+    "This result could not be played. Download the original result.",
+    "この結果を再生できませんでした。元の結果をダウンロードしてください。",
+    "Не удалось воспроизвести результат. Скачайте исходный результат.",
+    "यह परिणाम चलाया नहीं जा सका। मूल परिणाम डाउनलोड करें।",
+    "Hasil ini tidak dapat dimainkan. Muat turun hasil asal.",
+    "เล่นผลลัพธ์นี้ไม่ได้ โปรดดาวน์โหลดผลลัพธ์ต้นฉบับ"
+  ],
   "无法核实{label}，请重新选择业务记录后重试。": [
     "无法核实{label}，请重新选择业务记录后重试。",
     "Unable to verify {label}. Select the business record again and retry.",
@@ -28673,6 +28727,24 @@
     "Selepas tempoh bertenang, terima satu permintaan baharu pada satu masa. Pulihkan trafik biasa selepas bilangan kejayaan berturut-turut ini dengan penggunaan disahkan; kegagalan memulakan tempoh bertenang lain. Memasukkan 0 menggunakan lalai sistem 2.",
     "หลังเวลาพักให้รับคำขอใหม่ครั้งละหนึ่งรายการ คืนการจราจรปกติหลังสำเร็จต่อเนื่องและยืนยันการใช้งานครบจำนวนนี้ หากล้มเหลวจะเริ่มเวลาพักใหม่ กรอก 0 เพื่อใช้ค่าเริ่มต้นของระบบ 2"
   ],
+  "暂存结果已过期。": [
+    "暂存结果已过期。",
+    "The stored result has expired.",
+    "一時保存された結果の保存期限が切れました。",
+    "Срок хранения временного результата истёк.",
+    "अस्थायी परिणाम की समयसीमा समाप्त हो गई है।",
+    "Tempoh simpanan hasil sementara telah tamat.",
+    "ผลลัพธ์ชั่วคราวหมดอายุแล้ว"
+  ],
+  "暂存结果已过期或不再可用。": [
+    "暂存结果已过期或不再可用。",
+    "The stored result has expired or is no longer available.",
+    "一時保存された結果は保存期限が切れたか、利用できなくなりました。",
+    "Срок хранения временного результата истёк или результат больше недоступен.",
+    "अस्थायी परिणाम की समयसीमा समाप्त हो गई है या वह अब उपलब्ध नहीं है।",
+    "Tempoh simpanan hasil sementara telah tamat atau hasil itu tidak lagi tersedia.",
+    "ผลลัพธ์ชั่วคราวหมดอายุหรือไม่สามารถเข้าถึงได้อีก"
+  ],
   "暂无停业或接管事项。": [
     "暂无停业或接管事项。",
     "No closure or takeover matters.",
@@ -28798,6 +28870,15 @@
     "मूल अनुरोध की जाँच नहीं हो सकी। बाद में फिर कोशिश करें।",
     "Permintaan asal tidak dapat disemak. Cuba lagi nanti.",
     "ยังตรวจสอบคำขอเดิมไม่ได้ โปรดลองอีกครั้งในภายหลัง"
+  ],
+  "暂时无法读取暂存结果，请重试。": [
+    "暂时无法读取暂存结果，请重试。",
+    "Could not load the stored result. Try again.",
+    "一時保存された結果を読み込めませんでした。もう一度お試しください。",
+    "Не удалось загрузить временный результат. Повторите попытку.",
+    "अस्थायी परिणाम लोड नहीं हो सका। फिर कोशिश करें।",
+    "Hasil sementara tidak dapat dimuatkan. Cuba lagi.",
+    "โหลดผลลัพธ์ชั่วคราวไม่สำเร็จ โปรดลองอีกครั้ง"
   ],
   "暂未上架模型": [
     "暂未上架模型",
@@ -33560,6 +33641,15 @@
     "Memuatkan pakej yang boleh diperbaharui…",
     "กำลังโหลดแพ็กเกจที่ต่ออายุได้…"
   ],
+  "正在读取暂存结果…": [
+    "正在读取暂存结果…",
+    "Loading the stored result…",
+    "一時保存された結果を読み込み中…",
+    "Загружаем временный результат…",
+    "अस्थायी परिणाम लोड हो रहा है…",
+    "Sedang memuatkan hasil sementara…",
+    "กำลังโหลดผลลัพธ์ชั่วคราว…"
+  ],
   "正在跟进原任务。可离开本页，稍后到用量账单查询；查询原任务不会再次调用模型。": [
     "正在跟进原任务。可离开本页，稍后到用量账单查询；查询原任务不会再次调用模型。",
     "Tracking the original task. You can leave and check usage billing later; checking the task does not call the model again.",
@@ -33784,6 +33874,15 @@
     "इस फ़िल्टर में कोई लंबित या निपटाया गया अंतर नहीं है।",
     "Tiada perbezaan terbuka atau selesai bagi penapis ini.",
     "ไม่มีผลต่างที่รอดำเนินการหรือปิดแล้วตามตัวกรองนี้"
+  ],
+  "此结果没有可预览的内容。": [
+    "此结果没有可预览的内容。",
+    "There is no preview available for this result.",
+    "この結果にはプレビューがありません。",
+    "Предпросмотр этого результата недоступен.",
+    "इस परिणाम का पूर्वावलोकन उपलब्ध नहीं है।",
+    "Pratonton tidak tersedia untuk hasil ini.",
+    "ผลลัพธ์นี้ไม่มีตัวอย่างให้ดู"
   ],
   "此能力只由平台维护": [
     "此能力只由平台维护",
@@ -41299,6 +41398,15 @@
     "वीडियो परिणाम डाउनलोड",
     "Muat turun hasil video",
     "ดาวน์โหลดผลลัพธ์วิดีโอ"
+  ],
+  "视频预览": [
+    "视频预览",
+    "Video preview",
+    "動画プレビュー",
+    "Предпросмотр видео",
+    "वीडियो का पूर्वावलोकन",
+    "Pratonton video",
+    "ตัวอย่างวิดีโอ"
   ],
   "角色": [
     "角色",
@@ -50677,6 +50785,15 @@
     "ऑडियो फ़ाइल",
     "Fail audio",
     "ไฟล์เสียง"
+  ],
+  "音频预览": [
+    "音频预览",
+    "Audio preview",
+    "音声プレビュー",
+    "Предпросмотр аудио",
+    "ऑडियो का पूर्वावलोकन",
+    "Pratonton audio",
+    "ตัวอย่างเสียง"
   ],
   "页面不存在": [
     "页面不存在",

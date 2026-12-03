@@ -36,6 +36,28 @@ test('playground submits with the selected API key and looks up the original adm
   assert.deepEqual(document.components.schemas.Request.properties.source.enum, ['api', 'playground']);
 });
 
+test('owned temporary result offers an optional playground preview alongside the original result', () => {
+  const result = document.paths['/v1/me/requests/{id}/result'].get;
+  assert.deepEqual(result.security, [{ BrowserSession: [] }]);
+  const view = result.parameters.find(parameter => parameter.name === 'view');
+  assert.equal(view.in, 'query');
+  assert.equal(view.required, false);
+  assert.deepEqual(view.schema.enum, ['preview']);
+  const content = result.responses['200'].content;
+  assert.deepEqual(content['application/json'].schema.anyOf, [{ $ref: '#/components/schemas/PlaygroundResult' }, {}]);
+  for (const mediaType of ['application/octet-stream', 'audio/*', 'video/*']) {
+    assert.equal(content[mediaType].schema.contentEncoding, 'binary');
+  }
+  assert.equal(result.responses['200'].headers['X-TokenHub-Request-ID'].schema.format, 'uuid');
+  assert.equal(result.responses['410'].content['application/json'].schema.$ref, '#/components/schemas/APIError');
+  const fields = document.components.schemas.PlaygroundResult.properties;
+  assert.equal(fields.images.maxItems, 4);
+  const summary = fields.vector_summary;
+  assert.deepEqual(summary.required, ['count']);
+  assert.deepEqual(summary.properties.count, { type: 'integer', minimum: 0 });
+  assert.deepEqual(summary.properties.dimensions, { type: 'integer', minimum: 1 });
+});
+
 test('brand mail contracts cover platform SMTP and OEM inheritance with brand-scoped authority', () => {
   const op = operation('mail');
   assert.equal(op['x-required-permission'], 'branding.manage');

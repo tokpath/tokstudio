@@ -6673,7 +6673,7 @@
     "/v1/me/requests/{id}/result": {
       "get": {
         "operationId": "get__v1_me_requests_id_result",
-        "summary": "Read own private temporary result; expired result returns410",
+        "summary": "Read or preview an owned private temporary result",
         "tags": [
           "Customer browser API"
         ],
@@ -6690,6 +6690,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "description": "Use preview for the structured browser preview. Omit to read the original result.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "preview"
+              ]
+            }
           }
         ],
         "responses": {
@@ -6697,12 +6709,40 @@
             "description": "Successful response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PlaygroundResult"
+                    },
+                    {}
+                  ]
+                }
               },
               "application/octet-stream": {
                 "schema": {
                   "type": "string",
                   "contentEncoding": "binary"
+                }
+              },
+              "audio/*": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
+                }
+              },
+              "video/*": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-TokenHub-Request-ID": {
+                "description": "Stable request ID returned with a preview.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
                 }
               }
             }
@@ -6787,7 +6827,8 @@
               }
             }
           }
-        }
+        },
+        "description": "With view=preview, returns the same result preview as the playground. Video and playable audio previews contain metadata and the original result link. With view omitted, returns the original model output or binary. Expired or unavailable temporary results return HTTP 410."
       }
     },
     "/v1/me/playground": {
@@ -49710,6 +49751,13 @@
           "status": {
             "type": "string"
           },
+          "charged_atg": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "reason": {
+            "type": "string"
+          },
           "text": {
             "type": "string"
           },
@@ -49717,7 +49765,9 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "maxItems": 4,
+            "description": "Previewable images using absolute HTTPS links or validated raster data URLs."
           },
           "media_kind": {
             "type": "string",
@@ -49726,6 +49776,24 @@
               "audio",
               "video"
             ]
+          },
+          "vector_summary": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dimensions": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "count"
+            ],
+            "additionalProperties": true,
+            "description": "Embedding result overview. Count is the number of returned entries. Dimensions is present when all entries contain numeric vectors of a known, uniform length."
           },
           "result_url": {
             "anyOf": [
@@ -49746,13 +49814,6 @@
                 "type": "null"
               }
             ]
-          },
-          "charged_atg": {
-            "type": "string",
-            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-          },
-          "reason": {
-            "type": "string"
           }
         },
         "required": [

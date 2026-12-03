@@ -11,7 +11,7 @@ import { ArrowRight, Search } from "lucide-react";
 import { downloadCSV, request } from "@/lib/api-client";
 import { collection, OrderSchema, RequestSchema } from "@/lib/contracts";
 import { compareDecimal } from "@/lib/decimal";
-import { customerRequestReason, customerRequestResultURL, pendingRequestStatuses as inFlight } from "@/lib/customer-request";
+import { customerRequestReason, pendingRequestStatuses as inFlight } from "@/lib/customer-request";
 import { customerOrderStatus, customerOrderStatusLabels, paymentDeadlinePassed } from "@/lib/customer-order-status";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,9 +19,12 @@ import { Input } from "@/components/ui/input";
 import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, statusLabels, Table, When } from "./shared";
 import { ContextHelp, CopyButton, DetailPairs, useOrderDeadlineClock } from "./customer-ui";
 import { CustomerDrawer } from "./customer-drawer";
+import { useProduct } from "./context";
 import { modelTerm } from "./customer-models";
 import { CancelUnpaidOrder, PaymentAction } from "./customer-plans";
+import { CustomerRequestResult } from "./customer-request-result";
 import { ReportPeriod, monthRange, type ReportRange } from "./report-period";
+import { resourceViewerKey } from "./resource-page-query";
 
 export function useCursor(namespace: string) {
   const cache = useQueryClient();
@@ -139,12 +142,14 @@ function CustomerStatement() {
 }
 export function CustomerRequests() {
   const { t } = useI18n();
+  const { session } = useProduct();
+  const viewer = resourceViewerKey(session);
   const paging = useCursor("requests"), [selected, setSelected] = useCustomerRecord();
   const cache = useQueryClient();
   const listHeading = useRef<HTMLDivElement>(null);
   const detailTrigger = useRef<{ id: string; button: HTMLButtonElement }>(null);
   const latest = !paging.cursor && !paging.search;
-  const detail = useQuery({ queryKey: ["request-detail", selected], queryFn: ({ signal }) => request(`/api/v1/me/requests/${encodeURIComponent(selected || "")}`, RequestSchema, { signal }), enabled: !!selected, refetchInterval: query => query.state.data && inFlight.includes(query.state.data.status) ? 3000 : false });
+  const detail = useQuery({ queryKey: ["request-detail", selected, viewer], queryFn: ({ signal }) => request(`/api/v1/me/requests/${encodeURIComponent(selected || "")}`, RequestSchema, { signal }), enabled: !!selected, refetchInterval: query => query.state.data && inFlight.includes(query.state.data.status) ? 3000 : false });
   const data = useQuery({ queryKey: ["requests", paging.cursor, paging.search], queryFn: ({signal}) => request(paging.path("/api/v1/me/requests"), collection(RequestSchema), {signal}), refetchInterval: query => latest && query.state.data?.items.some(item => (item.id !== selected || detail.isError) && inFlight.includes(item.status)) ? 5000 : false });
   useEffect(() => {
     const current = detail.data;
@@ -161,13 +166,12 @@ export function CustomerRequests() {
         detailTrigger.current = null;
         return trigger?.id === selected && trigger.button.isConnected ? trigger.button : listHeading.current;
       }}>
-      {detail.isPending ? <Loading /> : detail.isError ? <ErrorPanel error={detail.error} requestIdLabel="HTTP 追踪编号" retry={() => void detail.refetch()} /> : <RequestDetail item={detail.data} />}
+      {detail.isPending ? <Loading /> : detail.isError ? <ErrorPanel error={detail.error} requestIdLabel="HTTP 追踪编号" retry={() => void detail.refetch()} /> : <RequestDetail key={JSON.stringify([viewer, detail.data.id])} item={detail.data} />}
     </CustomerDrawer>}
     {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} requestIdLabel="HTTP 追踪编号" retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={paging.search ? t("没有找到匹配请求") : t("还没有模型调用")}>{paging.search ? t("检查请求编号或清除搜索后重试。") : <div className="mt-4 flex flex-wrap justify-center gap-3"><Button asChild variant="outline"><Link href="/workspace/models">{t("接入应用")}</Link></Button><Button asChild><Link href="/workspace/playground">{t("体验模型")}</Link></Button></div>}</Empty> : <div className="space-y-3">{data.data.items.map(item => <Card key={item.id} className={item.id === selected ? "border-brand" : ""}><div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><h2 className="break-all font-medium">{item.model_id}</h2><p className="mt-2 text-xs text-ink-secondary">{item.key_name} · {item.source && <>{t(item.source === "playground" ? "网页体验" : "API 调用")} · </>}<When value={item.created_at} /></p><p className="mt-2 break-all font-mono text-xs text-ink-mute">{item.id}</p></div><Status value={item.status} /></div><div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-hairline pt-4"><div className="flex flex-wrap gap-x-8 gap-y-3"><div><p className="mb-1 text-xs text-ink-mute">{t("实际净扣费")}</p><Money value={item.net_charged_atg ?? item.charged_atg} /></div><div><p className="mb-1 text-xs text-ink-mute">{t("在途预占")}</p><Money value={item.held_atg} /></div></div><Button size="sm" variant="outline" onClick={event => { detailTrigger.current = { id: item.id, button: event.currentTarget }; setSelected(item.id); }}>{t("费用明细与结果")}<ArrowRight /></Button></div>{item.reason && <p className="mt-3 text-xs leading-6 text-hold">{t(customerRequestReason(item.reason, item.status))}</p>}</Card>)}</div>}<CursorControls paging={paging} next={data.data?.next_cursor} /><div className="mt-6"><ContextHelp title={t("预占、实际费用与内容保留")}><p>{t("预占是请求执行中的临时占用，实际结算后释放差额；重复查询或取得同一结果不会新增调用费。模型价格在受理时锁定，账单保留元数据及纠正关联。")}</p><p>{t("不提供长期会话或请求内容存储。暂存结果请在显示期限内取得，到期清理不会撤销已正确发生的费用。")}</p></ContextHelp></div></>;
 }
 function RequestDetail({ item }: { item: ReturnType<typeof RequestSchema.parse> }) {
   const { t, locale } = useI18n();
-  const resultURL = customerRequestResultURL(item.id, item.result_url);
   const corrected = item.corrected_atg !== undefined && compareDecimal(item.corrected_atg, "0") > 0;
   return <div className="space-y-6"><div className="flex flex-wrap items-center justify-between gap-3"><Status value={item.status} /><CopyButton value={item.id} label={t("复制请求编号")} /></div><DetailPairs items={[{ label: t("请求编号"), value: <code className="break-all text-xs">{item.id}</code> }, { label: t("受理时间"), value: <When value={item.created_at} /> }, { label: t("公开模型"), value: item.model_id }, { label: t("使用 Key"), value: item.key_name }, ...(item.source ? [{ label: t("调用来源"), value: t(item.source === "playground" ? "网页体验" : "API 调用") }] : [])]} />{item.reason && <Notice>{t(customerRequestReason(item.reason, item.status))}</Notice>}
     <div className="grid gap-4 rounded-control bg-canvas p-5 sm:grid-cols-3"><div><p className="mb-2 text-xs text-ink-mute">{t("实际净扣费")}</p><p className="text-lg font-semibold"><Money value={item.net_charged_atg ?? item.charged_atg} /></p></div><div><p className="mb-2 text-xs text-ink-mute">{t("在途预占")}</p><Money value={item.held_atg} /></div><div><p className="mb-2 text-xs text-ink-mute">{t("实际用量计价")}</p>{item.net_actual_atg !== undefined || item.actual_atg !== undefined ? <Money value={item.net_actual_atg ?? item.actual_atg!} /> : <span className="text-sm text-ink-mute">{t("尚未结算")}</span>}</div></div>
@@ -175,6 +179,6 @@ function RequestDetail({ item }: { item: ReturnType<typeof RequestSchema.parse> 
     {corrected && <ContextHelp title={t("此请求有费用纠正，查看原始与净额")}><DetailPairs items={[{ label: t("原始用量计价"), value: <Money value={item.actual_atg || "0"} /> }, { label: t("原始实扣"), value: <Money value={item.charged_atg} /> }, { label: t("已纠正计价"), value: <Money value={item.corrected_atg!} /> }, { label: t("已返还实扣"), value: <Money value={item.corrected_charged_atg || "0"} /> }]} /><p>{t("以下明细保留原始受理和扣减事实，纠正不会覆盖原记录。")}</p></ContextHelp>}
     <section><h3 className="mb-3 text-sm font-semibold">{t("价格快照与计量")}</h3>{item.components?.length ? <Table rows={item.components} getID={component => component.component} columns={[{ label: t("计量组成"), cell: component => component.component === "precision_carry" ? t("累计精度调整") : component.label ? billingLabel(component.label, t) : modelTerm(component.component, t) }, { label: t("实际用量"), cell: component => `${localizeNumberText(component.quantity, locale)} ${modelTerm(component.unit, t)}` }, { label: t("受理时单价"), cell: component => (component.price_description ? t(component.price_description) : undefined) || (component.price_atg ? <Money value={component.price_atg} /> : t("未提供")) }, { label: t("金额"), cell: component => <Money value={component.amount_atg} /> }]} /> : <p className="text-sm text-ink-mute">{inFlight.includes(item.status) ? t("请求仍在处理，结算后展示计量及价格依据。") : t("该请求尚无计量明细。")}</p>}</section>
     <section><h3 className="mb-3 text-sm font-semibold">{t("扣减了哪些额度")}</h3>{item.allocations?.length ? <div className="space-y-3">{item.allocations.map((allocation, index) => { const orderID = allocation.source_name.startsWith("订单 ") ? allocation.source_name.slice(3) : undefined; return <div key={`${allocation.source_name}:${index}`} className="rounded-control border border-hairline p-4"><div className="flex flex-wrap justify-between gap-3"><p className="break-all text-sm">{orderID || allocation.source_name.startsWith("权益来源 ") ? t(allocation.source_name) : allocation.source_name}</p><Money value={allocation.amount_atg} /></div><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-secondary">{allocation.sources?.length ? allocation.sources.map((source, i) => <span key={i}>{t(creditSourceLabels[source.kind] || source.kind)} <Money value={source.amount_atg} /></span>) : <span>{allocation.kind.split(" + ").map(kind => t(creditSourceLabels[kind] || kind)).join(" + ")}</span>}<span>{t("有偿基数")} <Money value={allocation.paid_basis_money} unit="MONEY" /></span></div>{orderID && <Link href={`/workspace/orders?record=${encodeURIComponent(orderID)}`} className="mt-3 inline-block text-xs text-brand-emphasis underline">{t("查看来源订单与交付")}</Link>}</div>; })}</div> : <p className="text-sm text-ink-mute">{t("尚无额度扣减来源记录。")}</p>}</section>
-    {resultURL && <div className="rounded-control bg-brand-soft/30 p-5"><h3 className="mb-2 font-medium">{t("本次暂存结果")}</h3><p className="mb-4 text-xs text-ink-secondary">{t("保留至")} <When value={item.result_expires_at} />{t("，请及时获取。")}</p><Button asChild><a href={resultURL} rel="noreferrer">{t("取得暂存结果")}<ArrowRight /></a></Button><p className="mt-3 text-xs text-ink-mute">{t("读取同一结果不会重新调用模型或新增模型费用。")}</p></div>}
+    {(item.result_url || item.result_expires_at || ["completed", "succeeded"].includes(item.status)) && <CustomerRequestResult requestID={item.id} resultURL={item.result_url} expiresAt={item.result_expires_at} />}
   </div>;
 }

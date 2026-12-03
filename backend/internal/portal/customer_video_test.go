@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -47,19 +48,27 @@ func TestPostgresPlaygroundVideoResultReturnsOriginalBinary(t *testing.T) {
 	if err = f.a.Usage.StoreResult(ctx, request, modelruntime.Result{Output: json.RawMessage(`{"status":"completed"}`), TaskID: attempt.TaskID}); err != nil {
 		t.Fatal(err)
 	}
+	var downloads atomic.Int64
 	f.a.Usage.Runtime = playgroundRuntimeFunc(func(_ context.Context, a modelruntime.Attempt, r modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
+		downloads.Add(1)
 		if a.TaskID != "original-video" || r.Operation != modelruntime.VideoDownload {
 			t.Errorf("unexpected original task lifecycle operation: %s %s", a.TaskID, r.Operation)
 		}
 		return modelruntime.Result{Binary: []byte("synthetic video bytes"), ContentType: "video/mp4"}, nil
 	})
-	response, err := f.client.Get(f.server.URL + "/v1/me/requests/" + id + "/result")
+	path := "/v1/me/requests/" + id + "/result"
+	status, preview, _ := f.call(t, "GET", path+"?view=preview", nil, "")
+	mustOK(t, status, preview)
+	if preview["media_kind"] != "video" || preview["request_id"] != id || preview["result_url"] != "/api"+path || downloads.Load() != 0 {
+		t.Fatalf("video preview did not return the original result link without downloading: %v", preview)
+	}
+	response, err := f.client.Get(f.server.URL + path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer response.Body.Close()
 	output, err := io.ReadAll(response.Body)
-	if err != nil || response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "video/mp4" || string(output) != "synthetic video bytes" {
+	if err != nil || response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "video/mp4" || string(output) != "synthetic video bytes" || downloads.Load() != 1 {
 		t.Fatalf("workspace returned no playable data: status=%d type=%s error=%v", response.StatusCode, response.Header.Get("Content-Type"), err)
 	}
 }

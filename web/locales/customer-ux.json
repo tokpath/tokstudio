@@ -567,6 +567,110 @@
     "ms": "Muat semula hasil sementara",
     "th": "รีเฟรชผลลัพธ์ชั่วคราว"
   },
+  "下载原始结果": {
+    "en": "Download original result",
+    "ja": "元の結果をダウンロード",
+    "ru": "Скачать исходный результат",
+    "hi": "मूल परिणाम डाउनलोड करें",
+    "ms": "Muat turun hasil asal",
+    "th": "ดาวน์โหลดผลลัพธ์ต้นฉบับ"
+  },
+  "正在读取暂存结果…": {
+    "en": "Loading the stored result…",
+    "ja": "一時保存された結果を読み込み中…",
+    "ru": "Загружаем временный результат…",
+    "hi": "अस्थायी परिणाम लोड हो रहा है…",
+    "ms": "Sedang memuatkan hasil sementara…",
+    "th": "กำลังโหลดผลลัพธ์ชั่วคราว…"
+  },
+  "暂存结果已过期。": {
+    "en": "The stored result has expired.",
+    "ja": "一時保存された結果の保存期限が切れました。",
+    "ru": "Срок хранения временного результата истёк.",
+    "hi": "अस्थायी परिणाम की समयसीमा समाप्त हो गई है।",
+    "ms": "Tempoh simpanan hasil sementara telah tamat.",
+    "th": "ผลลัพธ์ชั่วคราวหมดอายุแล้ว"
+  },
+  "暂存结果已过期或不再可用。": {
+    "en": "The stored result has expired or is no longer available.",
+    "ja": "一時保存された結果は保存期限が切れたか、利用できなくなりました。",
+    "ru": "Срок хранения временного результата истёк или результат больше недоступен.",
+    "hi": "अस्थायी परिणाम की समयसीमा समाप्त हो गई है या वह अब उपलब्ध नहीं है।",
+    "ms": "Tempoh simpanan hasil sementara telah tamat atau hasil itu tidak lagi tersedia.",
+    "th": "ผลลัพธ์ชั่วคราวหมดอายุหรือไม่สามารถเข้าถึงได้อีก"
+  },
+  "暂时无法读取暂存结果，请重试。": {
+    "en": "Could not load the stored result. Try again.",
+    "ja": "一時保存された結果を読み込めませんでした。もう一度お試しください。",
+    "ru": "Не удалось загрузить временный результат. Повторите попытку.",
+    "hi": "अस्थायी परिणाम लोड नहीं हो सका। फिर कोशिश करें।",
+    "ms": "Hasil sementara tidak dapat dimuatkan. Cuba lagi.",
+    "th": "โหลดผลลัพธ์ชั่วคราวไม่สำเร็จ โปรดลองอีกครั้ง"
+  },
+  "此结果没有可预览的内容。": {
+    "en": "There is no preview available for this result.",
+    "ja": "この結果にはプレビューがありません。",
+    "ru": "Предпросмотр этого результата недоступен.",
+    "hi": "इस परिणाम का पूर्वावलोकन उपलब्ध नहीं है।",
+    "ms": "Pratonton tidak tersedia untuk hasil ini.",
+    "th": "ผลลัพธ์นี้ไม่มีตัวอย่างให้ดู"
+  },
+  "图像预览加载失败。": {
+    "en": "Could not load the image preview.",
+    "ja": "画像のプレビューを読み込めませんでした。",
+    "ru": "Не удалось загрузить предпросмотр изображения.",
+    "hi": "चित्र का पूर्वावलोकन लोड नहीं हो सका।",
+    "ms": "Pratonton imej tidak dapat dimuatkan.",
+    "th": "โหลดตัวอย่างรูปภาพไม่สำเร็จ"
+  },
+  "音频预览": {
+    "en": "Audio preview",
+    "ja": "音声プレビュー",
+    "ru": "Предпросмотр аудио",
+    "hi": "ऑडियो का पूर्वावलोकन",
+    "ms": "Pratonton audio",
+    "th": "ตัวอย่างเสียง"
+  },
+  "视频预览": {
+    "en": "Video preview",
+    "ja": "動画プレビュー",
+    "ru": "Предпросмотр видео",
+    "hi": "वीडियो का पूर्वावलोकन",
+    "ms": "Pratonton video",
+    "th": "ตัวอย่างวิดีโอ"
+  },
+  "无法播放此结果。": {
+    "en": "This result could not be played.",
+    "ja": "この結果を再生できませんでした。",
+    "ru": "Не удалось воспроизвести результат.",
+    "hi": "यह परिणाम चलाया नहीं जा सका।",
+    "ms": "Hasil ini tidak dapat dimainkan.",
+    "th": "เล่นผลลัพธ์นี้ไม่ได้"
+  },
+  "无法播放此结果。请下载原始结果。": {
+    "en": "This result could not be played. Download the original result.",
+    "ja": "この結果を再生できませんでした。元の結果をダウンロードしてください。",
+    "ru": "Не удалось воспроизвести результат. Скачайте исходный результат.",
+    "hi": "यह परिणाम चलाया नहीं जा सका। मूल परिणाम डाउनलोड करें।",
+    "ms": "Hasil ini tidak dapat dimainkan. Muat turun hasil asal.",
+    "th": "เล่นผลลัพธ์นี้ไม่ได้ โปรดดาวน์โหลดผลลัพธ์ต้นฉบับ"
+  },
+  "向量数量：{count}": {
+    "en": "Vectors: {count}",
+    "ja": "ベクトル数：{count}",
+    "ru": "Число векторов: {count}",
+    "hi": "वेक्टर की संख्या: {count}",
+    "ms": "Bilangan vektor: {count}",
+    "th": "จำนวนเวกเตอร์: {count}"
+  },
+  "向量维度：{dimensions}": {
+    "en": "Dimensions: {dimensions}",
+    "ja": "ベクトルの次元数：{dimensions}",
+    "ru": "Размерность векторов: {dimensions}",
+    "hi": "वेक्टर के आयाम: {dimensions}",
+    "ms": "Dimensi vektor: {dimensions}",
+    "th": "มิติของเวกเตอร์: {dimensions}"
+  },
   "模型暂时不可用，请稍后重试。": {
     "en": "The model is temporarily unavailable. Try again later.",
     "ja": "モデルは一時的に利用できません。後でもう一度お試しください。",

@@ -140,7 +140,13 @@ export type KeyInput = { name: string; model_ids: string[] | null; budget: { lim
 export type OrderInput = { quote_id: string; terms_version: string; funding: { money_balance: DecimalString; commission_money: DecimalString; external_method_id?: string }; auto_renew: boolean; allow_commission: boolean };
 
 export const OfferSchema = z.object({ id: ID, name: z.string(), kind: z.enum(["operator", "kol"]), description: z.string(), allow_combination: z.boolean(),compatible_campaign_ids:z.array(z.string()).optional() });
-export const PlaygroundResultSchema = z.object({ request_id: ID, status: z.string(), text: z.string().optional(),images:z.array(z.string()).optional(),media_kind:z.enum(["image","audio","video"]).optional(), result_url: z.string().nullable().optional(), result_expires_at: z.string().nullable().optional(), charged_atg: Decimal, reason: z.string().optional() });
+export const PlaygroundResultSchema = z.object({
+  request_id: ID, status: z.string(), charged_atg: Decimal, reason: z.string().optional(),
+  text: z.string().optional(), images: z.array(z.string()).optional(), media_kind: z.enum(["image", "audio", "video"]).optional(),
+  vector_summary: z.object({ count: z.number().int().nonnegative(), dimensions: z.number().int().positive().optional() }).optional(),
+  result_url: z.string().nullable().optional(), result_expires_at: z.string().nullable().optional(),
+});
+export type PlaygroundResult = z.infer<typeof PlaygroundResultSchema>;
 
 export const NotificationPreferencesSchema = z.object({ marketing: z.boolean(), usage_email: z.boolean() });
 

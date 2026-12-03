@@ -435,7 +435,18 @@ func (a *Application) requestDetail(c *gin.Context) {
 	c.JSON(200, dto)
 }
 func (a *Application) requestResult(c *gin.Context) {
-	result, e := a.Usage.ReadCustomerResult(c.Request.Context(), subject(c).Customer.Customer.ID, c.Param("id"))
+	ctx := c.Request.Context()
+	customerID, requestID := subject(c).Customer.Customer.ID, c.Param("id")
+	if c.Query("view") == "preview" {
+		request, meta, result, err := a.Usage.ReadCustomerResultPreview(ctx, customerID, requestID)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		writeResultPreview(c, http.StatusOK, request, meta, result)
+		return
+	}
+	result, e := a.Usage.ReadCustomerResult(ctx, customerID, requestID)
 	if e != nil {
 		handleError(c, e)
 		return

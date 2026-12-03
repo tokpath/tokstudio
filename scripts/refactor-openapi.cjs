@@ -167,7 +167,29 @@ for(const pathname of ['/v1/me/orders/{id}/payment/open','/v1/operators/{operato
 for (const pathname of ['/v1/me/orders/{id}/payment/open', '/v1/me/orders/{id}/payment-method', '/v1/operators/{operatorId}/procurement/{id}/open_payment']) {
   paths[pathname].post.responses['409'].description += '. Expired orders return order_expired. A new payment requires a new order.';
 }
-add('get','/v1/me/requests/{id}','Own usage, exact billing components and source allocation','Request');const result=add('get','/v1/me/requests/{id}/result','Read own private temporary result; expired result returns410',{});result.responses['200'].content={'application/json':{schema:{}},'application/octet-stream':{schema:{type:'string',contentEncoding:'binary'}}};
+add('get','/v1/me/requests/{id}','Own usage, exact billing components and source allocation','Request');
+const result = add('get','/v1/me/requests/{id}/result','Read or preview an owned private temporary result',{});
+result.description = 'With view=preview, returns the same result preview as the playground. Video and playable audio previews contain metadata and the original result link. With view omitted, returns the original model output or binary. Expired or unavailable temporary results return HTTP 410.';
+result.parameters.push({
+  ...query('view','Use preview for the structured browser preview. Omit to read the original result.'),
+  schema:{type:'string',enum:['preview']},
+});
+const originalResultBinary = {schema:{type:'string',contentEncoding:'binary'}};
+result.responses['200'].content = {
+  'application/json':{schema:{anyOf:[ref('PlaygroundResult'),{}]}},
+  'application/octet-stream':originalResultBinary,
+  'audio/*':originalResultBinary,
+  'video/*':originalResultBinary,
+};
+result.responses['200'].headers = {
+  'X-TokenHub-Request-ID':{description:'Stable request ID returned with a preview.',schema:uuid},
+};
+const previewFields = schemas.PlaygroundResult.properties;
+previewFields.images.maxItems = 4;
+previewFields.images.description = 'Previewable images using absolute HTTPS links or validated raster data URLs.';
+previewFields.vector_summary.description = 'Embedding result overview. Count is the number of returned entries. Dimensions is present when all entries contain numeric vectors of a known, uniform length.';
+previewFields.vector_summary.properties.count.minimum = 0;
+previewFields.vector_summary.properties.dimensions.minimum = 1;
 paths['/v1/me/requests'].get.description = 'Returns paginated billing summaries. Open the individual request for billing components, credit sources, and temporary result availability.';
 schemas.APIError.properties.error.properties.key_id.description = 'Identifies the completed Key for secret_already_displayed when a create or reset request is replayed.';
 paths['/v1/auth/logout'].post.description = 'Revokes the live session and clears its cookie. A retry after logout or expiry also clears the cookie and returns success. A live session requires its CSRF token.';

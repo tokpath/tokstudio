@@ -950,7 +950,7 @@ func (s CommerceCatalog) Quote(ctx context.Context, brand, operator string, r mo
 		}
 		q.Supplier = append(q.Supplier, price)
 	}
-	if _, e = retail.MaximumCharge(q.Bounds); e != nil {
+	if _, e = retail.EstimateCharge(initial.Capability.Billing, q.Bounds); e != nil {
 		return ModelQuote{}, e
 	}
 	scopes, e := s.supplyScopes(ctx, operator)
@@ -966,10 +966,10 @@ func (s CommerceCatalog) Quote(ctx context.Context, brand, operator string, r mo
 		if e = checkMeterPrices(price, initial.Capability); e != nil {
 			return ModelQuote{}, e
 		}
-		if _, e = price.MaximumCharge(q.Bounds); e != nil {
+		if _, e = price.EstimateCharge(initial.Capability.Billing, q.Bounds); e != nil {
 			return ModelQuote{}, e
 		}
-		if _, e = CoverageFactor(retail, price); e != nil {
+		if _, e = billingCoverageFactor(retail, price, initial.Capability.Billing); e != nil {
 			return ModelQuote{}, e
 		}
 		q.Supply = append(q.Supply, price)
@@ -984,6 +984,12 @@ func (s CommerceCatalog) Quote(ctx context.Context, brand, operator string, r mo
 
 func checkMeterPrices(price ResolvedPrice, capability modelruntime.Capability) error {
 	for _, rule := range capability.UsageRules {
+		if capability.Billing != nil && modelruntime.IsCacheWriteComponent(rule.Component) {
+			if rate, exists := price.matchingRate(rule.Component); exists && rate.Unit != rule.Unit {
+				return fmt.Errorf("%w: incompatible metering unit for %s", ErrPriceUnavailable, rule.Component)
+			}
+			continue
+		}
 		if !componentCovers(price.Components, rule.Component, rule.Unit) {
 			return fmt.Errorf("%w: unpriced metering component %s", ErrPriceUnavailable, rule.Component)
 		}
@@ -1019,6 +1025,11 @@ func (s CommerceCatalog) publishPrice(ctx context.Context, actor string, v Price
 	}
 	if e := ValidatePriceVersion(v); e != nil {
 		return e
+	}
+	for _, rate := range v.Rule.Components {
+		if modelruntime.IsCacheWriteComponent(rate.Key) && rate.Unit != "token" {
+			return ErrInvalidInput
+		}
 	}
 	if v.ModelID != "*" {
 		if _, e := s.PublicModel(ctx, v.ModelID); e != nil {

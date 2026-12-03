@@ -155,8 +155,8 @@ func (a *Application) validateCatalogChange(ctx context.Context, tx *gorm.DB, ch
 
 // A live retailer keeps its old measuring contract until both its retail book
 // and the supply chain can price the replacement. Disabled/unlisted services
-// can still be configured freely before opening. Cache writes need explicit
-// prices. Cache reads and size overrides retain their existing checks.
+// can still be configured freely before opening. Configured cache-write prices
+// use the token unit, and omitted prices use the accepted book's fallback.
 func (a *Application) validateServingModelPrices(ctx context.Context, tx *gorm.DB, operator, modelID string, at time.Time) error {
 	state, e := a.Organization.GetBusinessStatus(ctx, tx, operator)
 	if e != nil || !state.ModelUsage {
@@ -194,7 +194,13 @@ func (a *Application) validateServingModelPrices(ctx context.Context, tx *gorm.D
 				units[rate.Key] = rate.Unit
 			}
 			for _, meter := range model.BillingComponents() {
-				if strings.HasPrefix(meter.Key, "cache") && !modelruntime.IsCacheWriteComponent(meter.Key) {
+				if modelruntime.IsCacheWriteComponent(meter.Key) {
+					if unit, exists := units[meter.Key]; exists && unit != meter.Unit {
+						return catalog.ErrPriceUnavailable
+					}
+					continue
+				}
+				if strings.HasPrefix(meter.Key, "cache") {
 					continue
 				}
 				key, _, _ := strings.Cut(meter.Key, ":")

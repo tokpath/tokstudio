@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"math/big"
 	"strings"
 	"time"
@@ -104,25 +103,11 @@ func (s CommerceCatalog) liabilityRate(ctx context.Context, operator string, dow
 		if e != nil {
 			return nil, false, e
 		}
-		// A book can include cache-write rates prepared for a pending template.
-		// Only live write meters affect coverage, and each needs both book rates.
-		cacheWrites := map[string]bool{}
-		for _, meter := range m.BillingComponents() {
-			if !modelruntime.IsCacheWriteComponent(meter.Key) {
-				continue
-			}
-			lowerRate, lowerPriced := lower.matchingRate(meter.Key)
-			higherRate, higherPriced := higher.matchingRate(meter.Key)
-			if !lowerPriced || !higherPriced || lowerRate.Unit != meter.Unit || higherRate.Unit != meter.Unit {
-				if !partial {
-					return nil, false, fmt.Errorf("%w: unpriced metering component %s", ErrPriceUnavailable, meter.Key)
-				}
-				complete = false
-				continue
-			}
-			cacheWrites[meter.Key] = true
+		profiles := make([]modelruntime.BillingProfile, 0, len(m.Capabilities))
+		for _, capability := range m.Capabilities {
+			profiles = append(profiles, m.billingProfile(capability.Operation))
 		}
-		factor, e := coverageFactor(lower, higher, cacheWrites)
+		factor, e := coverageFactor(lower, higher, profiles)
 		if e != nil {
 			return nil, false, e
 		}

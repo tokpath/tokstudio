@@ -410,7 +410,14 @@ func CoverageFactor(retail, procurement ResolvedPrice) (*big.Rat, error) {
 	return coverageFactor(retail, procurement, nil)
 }
 
-func coverageFactor(retail, procurement ResolvedPrice, cacheWrites map[string]bool) (*big.Rat, error) {
+func billingCoverageFactor(retail, procurement ResolvedPrice, billing *modelruntime.BillingProfile) (*big.Rat, error) {
+	if billing == nil {
+		return CoverageFactor(retail, procurement)
+	}
+	return coverageFactor(retail, procurement, []modelruntime.BillingProfile{*billing})
+}
+
+func coverageFactor(retail, procurement ResolvedPrice, profiles []modelruntime.BillingProfile) (*big.Rat, error) {
 	if retail.ModelID != procurement.ModelID {
 		return nil, ErrInvalidInput
 	}
@@ -430,8 +437,34 @@ func coverageFactor(retail, procurement ResolvedPrice, cacheWrites map[string]bo
 		keys[component.Key] = true
 	}
 	max := new(big.Rat)
+	include := func(key string, retailRate, procurementRate ComponentRate) error {
+		if retailRate.Unit != procurementRate.Unit {
+			return fmt.Errorf("%w: incomparable component %s", ErrUnboundedCoverage, key)
+		}
+		pr, e := extremeRate(procurementRate, false)
+		if e != nil {
+			return e
+		}
+		pr.Mul(pr, pf)
+		if pr.Sign() == 0 {
+			return nil
+		}
+		rr, e := extremeRate(retailRate, true)
+		if e != nil {
+			return e
+		}
+		rr.Mul(rr, rf)
+		if rr.Sign() == 0 {
+			return fmt.Errorf("%w: %s", ErrUnboundedCoverage, key)
+		}
+		k := new(big.Rat).Quo(pr, rr)
+		if k.Cmp(max) > 0 {
+			max = k
+		}
+		return nil
+	}
 	for key := range keys {
-		if cacheWrites != nil && modelruntime.IsCacheWriteComponent(key) && !cacheWrites[key] {
+		if profiles != nil && modelruntime.IsCacheWriteComponent(key) {
 			continue
 		}
 		retailRate, e := pricedForCoverage(retail, key)
@@ -442,28 +475,35 @@ func coverageFactor(retail, procurement ResolvedPrice, cacheWrites map[string]bo
 		if e != nil {
 			return nil, e
 		}
-		if retailRate.Unit != procurementRate.Unit {
-			return nil, fmt.Errorf("%w: incomparable component %s", ErrUnboundedCoverage, key)
-		}
-		pr, e := extremeRate(procurementRate, false)
-		if e != nil {
+		if e = include(key, retailRate, procurementRate); e != nil {
 			return nil, e
 		}
-		pr.Mul(pr, pf)
-		if pr.Sign() == 0 {
-			continue
-		}
-		rr, e := extremeRate(retailRate, true)
-		if e != nil {
-			return nil, e
-		}
-		rr.Mul(rr, rf)
-		if rr.Sign() == 0 {
-			return nil, fmt.Errorf("%w: %s", ErrUnboundedCoverage, key)
-		}
-		k := new(big.Rat).Quo(pr, rr)
-		if k.Cmp(max) > 0 {
-			max = k
+	}
+	// A measured category can use a different rate on either book. Compare
+	// the rates each book would actually use for every possible classification.
+	for _, profile := range profiles {
+		for _, item := range profile.Input {
+			if len(item.CacheWrite) == 0 {
+				continue
+			}
+			retailPrices, e := retail.cacheWritePrices(item)
+			if e != nil {
+				return nil, e
+			}
+			procurementPrices, e := procurement.cacheWritePrices(item)
+			if e != nil {
+				return nil, e
+			}
+			for _, ttl := range item.CacheWrite {
+				key := item.CacheWriteKey(ttl)
+				if e = include(key, retailPrices.effective(key).rate, procurementPrices.effective(key).rate); e != nil {
+					return nil, e
+				}
+			}
+			key := unmatchedCacheWriteComponent(item.Key("input"))
+			if e = include(key, retailPrices.fallback.rate, procurementPrices.fallback.rate); e != nil {
+				return nil, e
+			}
 		}
 	}
 	return max, nil

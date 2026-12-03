@@ -1,7 +1,7 @@
 import { Decimal, SubscriptionVendorSchema, type JSONValue, type Operation } from "@/lib/contracts";
 import { compareDecimal } from "@/lib/decimal";
 import { translate, type Locale } from "@/lib/i18n";
-import { cacheWriteLifetimes } from "@/lib/model-billing";
+import { cacheWriteLifetimes, isCacheWritePriceComponent } from "@/lib/model-billing";
 
 export type ConfigNode = {
   label: string;
@@ -259,7 +259,10 @@ export function prepareConfiguration(value: JSONValue, node: ConfigNode, path = 
   }
   if (node.kind === "array") {
     if (!Array.isArray(value)) return fail("{path}应为列表");
-    const items = value.map((item, index) => prepareConfiguration(item, node.item!, `${path} ${index + 1}`, `${fieldPath}.${index}`, [...pathParts, { source: String(index + 1), separator: " ", literal: true }]));
+    const items = value.flatMap((item, index) => {
+      if (node.item?.presentation === "price" && unsetCacheWriteRate(item)) return [];
+      return [prepareConfiguration(item, node.item!, `${path} ${index + 1}`, `${fieldPath}.${index}`, [...pathParts, { source: String(index + 1), separator: " ", literal: true }])];
+    });
     if (node.options && items.every(item => typeof item === "string")) {
       const allowed = new Set(node.options.map(([key]) => key));
       return items.filter(item => allowed.has(String(item)));
@@ -287,6 +290,11 @@ export function prepareConfiguration(value: JSONValue, node: ConfigNode, path = 
   return value;
 }
 
+function unsetCacheWriteRate(value: JSONValue) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.key !== "string" || !isCacheWritePriceComponent(value.key)) return false;
+  return value.rate == null || (typeof value.rate === "string" && !value.rate.trim());
+}
+
 export function presentSupplierConfiguration(value: JSONValue): JSONValue {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const root = value as Record<string, JSONValue>, model = root.supplier_model as Record<string, JSONValue>;
@@ -311,9 +319,6 @@ export function validateModelConfiguration(value: JSONValue): void {
         if(modality==="all" && items.length>1)throw new ConfigurationError("统一 Token 与分模态计费不能在同一方向并用。",`${path}.modality`);
         const allowed=modality==="all"?["tokens"]:modality==="text"?["tokens","characters"]:modality==="image"?["tokens","images","megapixels"]:["tokens","seconds"];
         if(!["all","text","image","audio","video"].includes(modality) || !allowed.includes(String(item.template)))throw new ConfigurationError("请选择该模态支持的计量方式。",`${path}.template`);
-        if (direction === "input" && item.template === "tokens" && Array.isArray(item.cache_write) && !item.cache_write.length) {
-          throw new ConfigurationError("至少选择一种缓存时长。", `${path}.cache_write`);
-        }
         const variants=Array.isArray(item.variants)?item.variants as Record<string,JSONValue>[]:[];
         variants.forEach((variant,i)=>{if(!variant.size && !variant.quality)throw new ConfigurationError("规格至少填写尺寸或质量。",`${path}.variants.${i}.size`);});
       });

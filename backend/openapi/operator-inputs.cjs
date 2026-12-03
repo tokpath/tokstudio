@@ -6,11 +6,10 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
  schemas.PublicCapability=obj({operation:{enum:operations}},['operation']);
  schemas.SupplierCapability=obj({operation:{enum:operations},streaming:bool},['operation']);
  schemas.BillingVariant=obj({id:str,name:str,size:str,quality:str},['id','name']);
- const cacheWrite={description:'Optional on input token meters. Omit or use [] to include writes in regular input. Use ["all"] for a single write rate, or select lifetimes for separate rates.',oneOf:[
-  {const:['all']},{type:'array',uniqueItems:true,maxItems:4,items:{enum:['5m','30m','1h','12h']}},
- ]};
- schemas.BillingItem=obj({modality:{enum:['all','text','image','audio','video']},template:{enum:['tokens','images','megapixels','characters','seconds']},variants:array(ref('BillingVariant')),cache_write:cacheWrite},['modality','template']);
- schemas.BillingProfile=obj({input:{anyOf:[array(ref('BillingItem')),{type:'null'}]},output:{anyOf:[array(ref('BillingItem')),{type:'null'}]}},[]);
+ const cacheWrite={type:'array',uniqueItems:true,maxItems:5,items:{type:'string',enum:['all','5m','30m','1h','12h']},description:'Optional on input token meters. Use "all" for a unified write rate and select any desired lifetime rates independently. Omit or use [] to bill writes at the regular input rate.'};
+ const noCacheWrite={properties:{cache_write:{maxItems:0}}};
+ schemas.BillingItem={...obj({modality:{enum:['all','text','image','audio','video']},template:{enum:['tokens','images','megapixels','characters','seconds']},variants:array(ref('BillingVariant')),cache_write:cacheWrite},['modality','template']),if:{properties:{template:{const:'tokens'}}},else:noCacheWrite};
+ schemas.BillingProfile=obj({input:{anyOf:[array(ref('BillingItem')),{type:'null'}]},output:{anyOf:[array({allOf:[ref('BillingItem'),noCacheWrite]}),{type:'null'}]}},[]);
  schemas.PublicModelInput=obj({id:str,identity:str,display_name:str,enabled:bool,capabilities:array(ref('PublicCapability'))});
  schemas.RouteBindingInput=obj({id:str,supplier_model_id:str,enabled:bool},['supplier_model_id','enabled']);
  schemas.RouteConfiguration=obj({route:obj({public_model_id:str,strategy:{enum:['priority','lowest_latency','lowest_cost']},bindings:array(ref('RouteBindingInput'))},['public_model_id','bindings']),expected_version:integer},['route','expected_version']);
@@ -37,7 +36,10 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
  callback.parameters.push({name:'state',in:'query',required:true,schema:str},{name:'code',in:'query',schema:str},{name:'error',in:'query',schema:str});
  delete callback.responses['200'];
  callback.responses['303']={description:'Return to subscription pools with the result of the one-time authorization',headers:{Location:{schema:{type:'string',format:'uri-reference'}}}};
- schemas.PriceScope=obj({kind:{enum:['retail','supply']},seller_id:str,buyer_id:str},['kind']);schemas.PriceRule=obj({mode:{enum:['manual','follow']},components:array(obj({key:str,unit:str,per:priceDecimal,rate:priceDecimal},['key','unit','per','rate'])),multiplier:priceDecimal},['mode']);schemas.PriceVersion=obj({id:uuid,scope:ref('PriceScope'),model_id:str,layer:{enum:['regular','promotion']},effective_at:time,ends_at:{anyOf:[time,{type:'null'}]},rule:ref('PriceRule'),},['scope','model_id','layer','rule']);
+ schemas.PriceScope=obj({kind:{enum:['retail','supply']},seller_id:str,buyer_id:str},['kind']);
+ const componentRates={...array(obj({key:str,unit:str,per:priceDecimal,rate:priceDecimal},['key','unit','per','rate'])),description:'Omit a cache-write price component to leave it unpriced. A rate of 0 is an explicit price. Confirmed writes use the matching lifetime price when present. Unmatched writes use the unified price, the highest configured lifetime price for this meter, or its regular input price, in that order. When the write quantity cannot be confirmed, regular input pricing applies.'};
+ schemas.PriceRule=obj({mode:{enum:['manual','follow']},components:componentRates,multiplier:priceDecimal},['mode']);
+ schemas.PriceVersion=obj({id:uuid,scope:ref('PriceScope'),model_id:str,layer:{enum:['regular','promotion']},effective_at:time,ends_at:{anyOf:[time,{type:'null'}]},rule:ref('PriceRule'),},['scope','model_id','layer','rule']);
  schemas.CatalogWrite=obj({model:ref('PublicModelInput'),expected_version:integer},['model','expected_version']);
  schemas.PricingWrite={oneOf:[
   obj({action:{const:'billing'},model_id:str,operation:{enum:operations},billing:ref('BillingProfile'),expected_version:integer,effective_at:{...time,description:'Required when the model is enabled or any operator has an enabled listing. Omit to save immediately on a disabled model without an enabled listing.'}},['action','model_id','operation','billing','expected_version']),

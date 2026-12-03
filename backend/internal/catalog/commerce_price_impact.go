@@ -8,6 +8,8 @@ import (
 	"math/big"
 	"slices"
 	"time"
+
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
 // PriceImpact records the first time the selected version changes a model's
@@ -72,9 +74,12 @@ func (s excludedPriceSource) EffectivePriceVersions(ctx context.Context, scope P
 	return s.Catalog.effectivePriceVersions(ctx, scope, model, at, s.ID)
 }
 
-func priceTerms(model PublicModel, components []PublicPriceComponent) map[string]string {
+func priceTerms(model PublicModel, price ResolvedPrice, components []PublicPriceComponent) (map[string]string, error) {
 	terms := make(map[string]string, len(components))
 	for _, item := range components {
+		if modelruntime.IsCacheWriteComponent(item.Component) {
+			continue
+		}
 		amount, _ := new(big.Rat).SetString(item.AmountATG)
 		per, _ := new(big.Rat).SetString(item.Per)
 		terms[item.Component] = item.Unit + ":" + amount.Quo(amount, per).RatString()
@@ -87,7 +92,41 @@ func priceTerms(model PublicModel, components []PublicPriceComponent) map[string
 			terms[meter.Key] = terms[parent]
 		}
 	}
-	return terms
+	factor, err := price.Factor()
+	if err != nil {
+		return nil, err
+	}
+	for _, capability := range model.Capabilities {
+		profile := model.billingProfile(capability.Operation)
+		for _, item := range profile.Input {
+			input := item.Key("input")
+			if len(item.CacheWrite) == 0 || terms[input] == "" {
+				continue
+			}
+			prices, err := price.cacheWritePrices(item)
+			if err != nil {
+				return nil, err
+			}
+			store := func(key string, rate ComponentRate) error {
+				unit, err := extremeRate(rate, false)
+				if err != nil {
+					return err
+				}
+				terms[string(capability.Operation)+"|"+key] = rate.Unit + ":" + unit.Mul(unit, factor).RatString()
+				return nil
+			}
+			for _, ttl := range item.CacheWrite {
+				key := item.CacheWriteKey(ttl)
+				if err = store(key, prices.effective(key).rate); err != nil {
+					return nil, err
+				}
+			}
+			if err = store(unmatchedCacheWriteComponent(input), prices.fallback.rate); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return terms, nil
 }
 
 func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, scope PriceScope, scopes []PriceScope, candidate PriceVersion) (PriceImpact, error) {
@@ -116,8 +155,15 @@ func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, sco
 		if err != nil {
 			return PriceImpact{}, err
 		}
-		newTerms := priceTerms(model, afterTerms)
-		if maps.Equal(priceTerms(model, beforeTerms), newTerms) {
+		newTerms, err := priceTerms(model, after, afterTerms)
+		if err != nil {
+			return PriceImpact{}, err
+		}
+		oldTerms, err := priceTerms(model, before, beforeTerms)
+		if err != nil {
+			return PriceImpact{}, err
+		}
+		if maps.Equal(oldTerms, newTerms) {
 			return PriceImpact{}, nil
 		}
 		// Another scheduled version or promotion can mask the price at the
@@ -131,7 +177,11 @@ func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, sco
 			if err != nil {
 				return PriceImpact{}, err
 			}
-			if maps.Equal(priceTerms(model, priorTerms), newTerms) {
+			oldTerms, err = priceTerms(model, prior, priorTerms)
+			if err != nil {
+				return PriceImpact{}, err
+			}
+			if maps.Equal(oldTerms, newTerms) {
 				return PriceImpact{}, nil
 			}
 		}

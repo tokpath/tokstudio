@@ -238,10 +238,6 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		// BaseURL is the exact endpoint URL selected by the verified route.
 		bc.SetValue(schemas.BifrostContextKeyURLPath, a.BaseURL)
 	}
-	if cacheWrites {
-		endpoint, _ := bc.Value(schemas.BifrostContextKeyURLPath).(string)
-		r.requireCacheWriteEvidence = requiresCacheWriteEvidence(provider, endpoint)
-	}
 	var response any
 	var stream chan *schemas.BifrostStreamChunk
 	var failure *schemas.BifrostError
@@ -541,17 +537,6 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		return out, err
 	}
 	return b.finishResponse(ctx, response, a, r, out)
-}
-
-func requiresCacheWriteEvidence(provider schemas.ModelProvider, endpoint string) bool {
-	if provider == schemas.OpenRouter {
-		return true
-	}
-	if provider != schemas.OpenAI || endpoint == "" || endpoint == subscriptionauth.CodexResponsesURL {
-		return false
-	}
-	u, err := url.Parse(endpoint)
-	return err != nil || u.Scheme != "https" || !strings.EqualFold(u.Hostname(), "api.openai.com") || u.Port() != "" && u.Port() != "443"
 }
 
 func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r Request, out Result) (Result, error) {

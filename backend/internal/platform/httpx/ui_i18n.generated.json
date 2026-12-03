@@ -21032,6 +21032,15 @@
     "Sebut harga bekalan yang disahkan",
     "ใบเสนอราคาจัดหาที่ได้รับการยืนยัน"
   ],
+  "已确认的写入量按匹配时长计费。时长未知或未定价时，依次使用统一写入价、同项已配置的最高时长价、普通输入价。写入量无法确认时，按普通输入计费。": [
+    "已确认的写入量按匹配时长计费。时长未知或未定价时，依次使用统一写入价、同项已配置的最高时长价、普通输入价。写入量无法确认时，按普通输入计费。",
+    "Confirmed cache writes use the matching lifetime rate. If the lifetime is unknown or unpriced, the unified write rate applies first, then the highest configured lifetime rate for the same meter, then the regular input rate. If the write quantity cannot be confirmed, the regular input rate applies.",
+    "確認できたキャッシュ書き込み量には、該当する保持時間の単価を適用します。保持時間が不明か単価が未設定の場合は、統一書き込み単価、同じ計量項目で設定済みの最高の保持時間別単価、通常入力単価の順に適用します。書き込み量を確認できない場合は通常入力単価を適用します。",
+    "Подтверждённая запись в кеш оплачивается по тарифу соответствующего срока хранения. Если срок неизвестен или для него нет цены, последовательно применяются единый тариф на запись, наивысший заданный тариф по сроку для той же единицы учёта и тариф обычного ввода. Если объём записи не подтверждён, действует тариф обычного ввода.",
+    "सत्यापित कैश लेखन पर उसकी अवधि की दर लागू होती है। अवधि अज्ञात हो या उसकी दर तय न हो, तो क्रम से एकीकृत लेखन दर, उसी मापन मद की सबसे ऊँची तय अवधि दर और सामान्य इनपुट दर लागू होती हैं। लेखन की मात्रा सत्यापित न हो सके तो सामान्य इनपुट दर लागू होती है।",
+    "Penulisan cache yang disahkan menggunakan kadar bagi tempoh yang sepadan. Jika tempoh tidak diketahui atau tiada kadar, kadar penulisan tunggal digunakan dahulu, diikuti kadar tempoh tertinggi yang ditetapkan bagi item ukuran yang sama, kemudian kadar input biasa. Jika kuantiti penulisan tidak dapat disahkan, kadar input biasa dikenakan.",
+    "การเขียนแคชที่ยืนยันได้จะคิดตามราคาของอายุแคชที่ตรงกัน หากไม่ทราบอายุแคชหรือไม่ได้กำหนดราคา ระบบจะใช้ราคาเขียนแคชแบบเดียว ราคาสูงสุดของช่วงอายุแคชที่กำหนดไว้ในรายการวัดเดียวกัน หรือราคาอินพุตปกติ ตามลำดับ หากยืนยันปริมาณการเขียนไม่ได้ จะใช้ราคาอินพุตปกติ"
+  ],
   "已确认真实支出": [
     "已确认真实支出",
     "Confirmed actual spending",
@@ -28682,6 +28691,15 @@
     "Input tanpa cache",
     "ข้อมูลเข้าที่ไม่แคช"
   ],
+  "普通输入价": [
+    "普通输入价",
+    "Regular input rate",
+    "通常入力単価",
+    "Тариф обычного ввода",
+    "सामान्य इनपुट दर",
+    "Kadar input biasa",
+    "อัตราอินพุตปกติ"
+  ],
   "普通输出": [
     "普通输出",
     "Standard output",
@@ -29284,6 +29302,15 @@
     "मूल प्राप्ति का अधिकतम अनुपात (0 से 1)",
     "Nisbah maksimum penerimaan asal (0 hingga 1)",
     "สัดส่วนสูงสุดของเงินรับเดิม (0 ถึง 1)"
+  ],
+  "最高缓存写入档价": [
+    "最高缓存写入档价",
+    "Highest cache write tier rate",
+    "キャッシュ書き込みの最高段階単価",
+    "Наивысший тариф за запись в кеш",
+    "सबसे ऊँची कैश लेखन श्रेणी की दर",
+    "Kadar peringkat penulisan cache tertinggi",
+    "อัตราสูงสุดของระดับการเขียนแคช"
   ],
   "月": [
     "月",
@@ -36440,6 +36467,15 @@
     "Biarkan kosong untuk mengekalkan rahsia yang disimpan",
     "เว้นว่างเพื่อเก็บข้อมูลลับที่บันทึกไว้"
   ],
+  "留空时按缓存写入兜底规则计价。": [
+    "留空时按缓存写入兜底规则计价。",
+    "Leave blank to apply the cache write fallback rates.",
+    "空欄の場合はキャッシュ書き込みの代替料金ルールを適用します。",
+    "Оставьте поле пустым, чтобы применить резервный тариф записи в кеш.",
+    "कैश लेखन की वैकल्पिक दरें लागू करने के लिए इसे खाली छोड़ें।",
+    "Biarkan kosong untuk menggunakan kadar sandaran penulisan cache.",
+    "เว้นว่างเพื่อใช้อัตราสำรองสำหรับการเขียนแคช"
+  ],
   "留空时，计费模板保存后立即生效。": [
     "留空时，计费模板保存后立即生效。",
     "Leave this blank to apply the billing template immediately on save.",
@@ -40040,6 +40076,15 @@
     "Kadar tunggal",
     "ราคาเดียว"
   ],
+  "统一缓存写入价": [
+    "统一缓存写入价",
+    "Unified cache write rate",
+    "キャッシュ書き込みの統一単価",
+    "Единый тариф записи в кеш",
+    "एकीकृत कैश लेखन दर",
+    "Kadar tunggal penulisan cache",
+    "อัตราเดียวสำหรับการเขียนแคช"
+  ],
   "统计范围": [
     "统计范围",
     "Reporting scope",
@@ -40372,6 +40417,15 @@
     "कैश लेखन (5 मिनट)",
     "Penulisan cache (5 minit)",
     "เขียนแคช (5 นาที)"
+  ],
+  "缓存写入（未匹配档位）": [
+    "缓存写入（未匹配档位）",
+    "Cache write (no matching rate)",
+    "キャッシュ書き込み（該当単価なし）",
+    "Запись в кеш (нет подходящего тарифа)",
+    "कैश लेखन (कोई मेल खाती दर नहीं)",
+    "Penulisan cache (tiada kadar sepadan)",
+    "เขียนแคช (ไม่มีอัตราที่ตรงกัน)"
   ],
   "缓存读取": [
     "缓存读取",
@@ -40984,15 +41038,6 @@
     "कम से कम एक आपूर्तिकर्ता क्षमता चुनें।",
     "Pilih sekurang-kurangnya satu keupayaan pembekal.",
     "เลือกความสามารถของผู้จัดหาอย่างน้อยหนึ่งรายการ"
-  ],
-  "至少选择一种缓存时长。": [
-    "至少选择一种缓存时长。",
-    "Select at least one cache lifetime.",
-    "キャッシュ保持時間を1つ以上選択してください。",
-    "Выберите хотя бы один срок хранения кеша.",
-    "कैश की कम से कम एक अवधि चुनें।",
-    "Pilih sekurang-kurangnya satu tempoh cache.",
-    "เลือกอายุแคชอย่างน้อยหนึ่งช่วง"
   ],
   "至少配置一个输入或输出计量项目。": [
     "至少配置一个输入或输出计量项目。",

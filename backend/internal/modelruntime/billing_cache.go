@@ -4,26 +4,28 @@ import (
 	"encoding/json"
 	"math/big"
 	"strings"
+	"time"
 )
 
 type cacheWriteFacts struct {
-	total     *big.Rat
-	byTTL     map[string]*big.Rat
-	fullSplit bool
-	reported  bool
+	total *big.Rat
+	byTTL map[time.Duration]*big.Rat
 }
 
-var cacheWriteTTLFields = map[string]string{
-	"cached_write_tokens_5m":    "5m",
-	"cached_write_tokens_30m":   "30m",
-	"cached_write_tokens_1h":    "1h",
-	"cached_write_tokens_12h":   "12h",
-	"ephemeral_5m_input_tokens": "5m",
-	"ephemeral_1h_input_tokens": "1h",
-	"ttl_5m_tokens":             "5m",
-	"ttl_30m_tokens":            "30m",
-	"ttl_1h_tokens":             "1h",
-	"ttl_12h_tokens":            "12h",
+func cacheWriteDuration(field string) (time.Duration, bool) {
+	for _, format := range []struct{ prefix, suffix string }{
+		{"cached_write_tokens_", ""},
+		{"ttl_", "_tokens"},
+		{"ephemeral_", "_input_tokens"},
+	} {
+		value, hasPrefix := strings.CutPrefix(field, format.prefix)
+		value, hasSuffix := strings.CutSuffix(value, format.suffix)
+		if hasPrefix && hasSuffix {
+			duration, err := time.ParseDuration(value)
+			return duration, err == nil && duration > 0
+		}
+	}
+	return 0, false
 }
 
 func cacheTokenCount(details map[string]any, keys ...string) (*big.Rat, bool) {
@@ -40,33 +42,39 @@ func cacheTokenCount(details map[string]any, keys ...string) (*big.Rat, bool) {
 	return count, true
 }
 
-func readCacheWriteFacts(details map[string]any) cacheWriteFacts {
+func readCacheWriteFacts(details map[string]any, fromRaw bool) cacheWriteFacts {
 	total, valid := cacheTokenCount(details, "cached_write_tokens", "cache_write_tokens", "cache_creation_input_tokens")
 	if !valid {
 		return cacheWriteFacts{}
 	}
-	split := map[string]*big.Rat{}
-	unrecognized := new(big.Rat)
+	if total != nil && total.Sign() == 0 {
+		if fromRaw {
+			return cacheWriteFacts{total: total}
+		}
+		// Bifrost can serialize a missing write counter as zero.
+		total = nil
+	}
+	out := cacheWriteFacts{total: total}
+	split := map[time.Duration]*big.Rat{}
 	for _, key := range []string{"cached_write_token_details", "cache_write_tokens_details", "cache_creation"} {
 		if details[key] == nil {
 			continue
 		}
 		values, ok := details[key].(map[string]any)
 		if !ok {
-			return cacheWriteFacts{}
+			return out
 		}
 		for field, value := range values {
-			q, ok := numeric(value)
-			if !ok || !q.IsInt() {
-				return cacheWriteFacts{}
-			}
-			ttl, recognized := cacheWriteTTLFields[field]
+			ttl, recognized := cacheWriteDuration(field)
 			if !recognized {
-				unrecognized.Add(unrecognized, q)
 				continue
 			}
+			q, ok := numeric(value)
+			if !ok || !q.IsInt() {
+				return out
+			}
 			if previous := split[ttl]; previous != nil && previous.Cmp(q) != 0 {
-				return cacheWriteFacts{}
+				return out
 			}
 			split[ttl] = q
 		}
@@ -75,65 +83,46 @@ func readCacheWriteFacts(details map[string]any) cacheWriteFacts {
 	for _, q := range split {
 		sum.Add(sum, q)
 	}
-	reported := total != nil || len(split) > 0
 	if total == nil {
-		_, has5m := split["5m"]
-		_, has1h := split["1h"]
-		_, has30m := split["30m"]
-		_, has12h := split["12h"]
-		if unrecognized.Sign() > 0 || has5m != has1h || has30m != has12h {
-			return cacheWriteFacts{}
-		}
-		// Older providers may omit optional cache counts. A complete token
-		// usage object with neither writes nor write buckets has zero writes.
+		// A reported bucket establishes that quantity even if the provider
+		// omits aggregate writes or other buckets.
 		total = sum
 	}
-	if new(big.Rat).Add(sum, unrecognized).Cmp(total) > 0 {
-		return cacheWriteFacts{}
+	if sum.Cmp(total) > 0 {
+		return out
 	}
-	return cacheWriteFacts{total: total, byTTL: split, fullSplit: unrecognized.Sign() == 0 && sum.Cmp(total) == 0, reported: reported}
+	return cacheWriteFacts{total: total, byTTL: split}
 }
 
-func meterCacheWrites(item BillingItem, writes cacheWriteFacts, r Request, input *big.Rat, facts map[string]*big.Rat) bool {
+func meterCacheWrites(item BillingItem, writes cacheWriteFacts, r Request, input *big.Rat, facts map[string]*big.Rat) *big.Rat {
+	if writes.total == nil || writes.total.Sign() == 0 || input.Cmp(writes.total) < 0 {
+		return nil
+	}
 	if item.Modality != "all" {
 		kinds := sources(r).kinds()
-		if !member(kinds, item.Modality) {
-			return true
-		}
 		// Cache counters from these providers measure the entire prompt. A
 		// mixed prompt needs a modality split before writes can be attributed.
-		if len(kinds) > 1 && writes.total != nil && writes.total.Sign() > 0 {
-			return false
-		}
-	}
-	if writes.total == nil || input.Cmp(writes.total) < 0 {
-		return false
-	}
-	if writes.total.Sign() == 0 {
-		return true
-	}
-	if item.CacheWrite[0] == "all" {
-		facts[item.cacheWriteKey("all")] = writes.total
-	} else {
-		if !writes.fullSplit {
-			return false
-		}
-		measured := new(big.Rat)
-		for _, ttl := range item.CacheWrite {
-			if q := writes.byTTL[ttl]; q != nil {
-				facts[item.cacheWriteKey(ttl)] = q
-				measured.Add(measured, q)
-			}
-		}
-		if measured.Cmp(writes.total) != 0 {
-			return false
+		if len(kinds) != 1 || kinds[0] != item.Modality {
+			return nil
 		}
 	}
 	input.Sub(input, writes.total)
-	return true
+	if len(item.CacheWrite) == 1 && item.CacheWrite[0] == "all" {
+		facts[item.CacheWriteKey("all")] = writes.total
+		return nil
+	}
+	unmatched := new(big.Rat).Set(writes.total)
+	for _, ttl := range item.CacheWrite {
+		duration, _ := time.ParseDuration(ttl)
+		if q := writes.byTTL[duration]; q != nil {
+			facts[item.CacheWriteKey(ttl)] = q
+			unmatched.Sub(unmatched, q)
+		}
+	}
+	return unmatched
 }
 
-func nativeTokenDetails(body map[string]any, joinedChatFrames bool) map[string]any {
+func nativeTokenDetails(body map[string]any, joinedChatFrames bool, anthropic *anthropicCacheEvidence) map[string]any {
 	extra, _ := body["extra_fields"].(map[string]any)
 	if text, ok := extra["raw_response"].(string); ok && joinedChatFrames {
 		// Bifrost joins the finish and usage frames on its final Chat chunk.
@@ -150,7 +139,12 @@ func nativeTokenDetails(body map[string]any, joinedChatFrames bool) map[string]a
 		}
 		return nil
 	}
-	return standardTokenDetails(nativeBody(body))
+	native := nativeBody(body)
+	if details := standardTokenDetails(native); details != nil {
+		return details
+	}
+	anthropic.observe(native)
+	return nil
 }
 
 func standardTokenDetails(body map[string]any) map[string]any {
@@ -170,4 +164,66 @@ func standardTokenDetails(body map[string]any) map[string]any {
 		return details
 	}
 	return map[string]any{}
+}
+
+// Anthropic reports uncached input separately. Bifrost folds the cache counters
+// into input, using the write breakdown when the aggregate is zero or absent.
+type anthropicCacheEvidence struct {
+	input, writes, split *big.Rat
+	compaction           bool
+}
+
+func (e *anthropicCacheEvidence) observe(native map[string]any) {
+	switch native["type"] {
+	case "message_start":
+		native, _ = native["message"].(map[string]any)
+	case "message", "message_delta":
+	default:
+		return
+	}
+	usage, _ := native["usage"].(map[string]any)
+	if _, exists := usage["input_tokens"]; exists {
+		e.input, _ = cacheTokenCount(usage, "input_tokens")
+	}
+	if _, exists := usage["cache_creation_input_tokens"]; exists {
+		e.writes, _ = cacheTokenCount(usage, "cache_creation_input_tokens")
+	}
+	if raw, exists := usage["cache_creation"]; exists {
+		split, _ := raw.(map[string]any)
+		e.split = new(big.Rat)
+		for _, field := range []string{"ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens"} {
+			count, _ := cacheTokenCount(split, field)
+			if count != nil {
+				e.split.Add(e.split, count)
+			}
+		}
+	}
+	if iterations, _ := usage["iterations"].([]any); len(iterations) > 0 {
+		e.compaction = false
+		for _, raw := range iterations {
+			if iteration, ok := raw.(map[string]any); ok && iteration["type"] == "compaction" {
+				e.compaction = true
+				break
+			}
+		}
+	}
+}
+
+func (e anthropicCacheEvidence) correctWriteZero(tokens *tokenFacts) bool {
+	if e.writes == nil || e.writes.Sign() != 0 || e.split == nil || e.split.Sign() == 0 {
+		return true
+	}
+	if e.input == nil || e.compaction {
+		return false
+	}
+	verified := new(big.Rat).Add(e.input, tokens.cache)
+	if tokens.input.Cmp(verified) != 0 {
+		inferred := new(big.Rat).Add(verified, e.split)
+		if tokens.cacheWrites.total == nil || tokens.cacheWrites.total.Cmp(e.split) != 0 || tokens.input.Cmp(inferred) != 0 {
+			return false
+		}
+		tokens.input = verified
+	}
+	tokens.cacheWrites = cacheWriteFacts{total: new(big.Rat)}
+	return true
 }

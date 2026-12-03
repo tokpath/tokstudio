@@ -129,7 +129,7 @@ func TestPostgresCacheWriteCoverageUsesTheActiveTemplate(t *testing.T) {
 	if _, err = c.Run(ctx, 20); err != nil {
 		t.Fatal(err)
 	}
-	check("1/2", false)
+	check("25", true)
 
 	r.ID, r.EffectiveAt = "retail-with-write-rate", now.Add(time.Minute)
 	r.Rule.Components = append(r.Rule.Components, ComponentRate{Key: "cache_write_1h", Unit: "token", Per: "1000000", Rate: "10"})

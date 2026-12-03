@@ -332,6 +332,24 @@ test('ledger inputs retain 18-place precision while price inputs and output read
   assert.ok(signed.test('-0.123456789012345678'));
 });
 
+test('cache write price inputs accept both rate types and request charges identify the applied fallback', () => {
+  const schemas = document.components.schemas;
+  const cacheWrite = schemas.BillingItem.properties.cache_write;
+  assert.equal(cacheWrite.type, 'array');
+  assert.equal(cacheWrite.uniqueItems, true);
+  assert.equal(cacheWrite.maxItems, 5);
+  assert.deepEqual(cacheWrite.items.enum, ['all', '5m', '30m', '1h', '12h']);
+  assert.equal(schemas.BillingItem.else.properties.cache_write.maxItems, 0);
+  assert.equal(schemas.BillingProfile.properties.output.anyOf[0].items.allOf[1].properties.cache_write.maxItems, 0);
+  assert.match(schemas.PriceRule.properties.components.description, /Omit a cache-write price component/);
+  const charges = schemas.Request.properties.components.items;
+  assert.deepEqual(charges.properties.price_basis.enum, ['cache_write_unified', 'cache_write_highest_tier', 'cache_write_input']);
+  for (const field of ['price_basis', 'price_component', 'price_label']) {
+    assert.ok(charges.properties[field]);
+    assert.equal(charges.required.includes(field), false);
+  }
+});
+
 test('fixed replenishment settings expose two metrics and revision checks without rule creation fields', () => {
   assert.equal(operation('alerts')['x-required-permission'], 'operations.manage');
   const settings=document.components.schemas.Operator_alerts_risk_settings;

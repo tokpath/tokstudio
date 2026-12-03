@@ -63,6 +63,10 @@ function schema(zodSchema, depth = 0) {
   }
 }
 const schemas={};for(const[k,v]of Object.entries(out.exports))if(k.endsWith('Schema')||k==='Decimal'||k==='SignedDecimal')schemas[k.replace(/Schema$/,'')]=schema(v);
+const requestCharge = schemas.Request.properties.components.items.properties;
+requestCharge.price_component.description = 'For a fallback charge, the price component used to bill this measurement.';
+requestCharge.price_label.description = 'Display label of the price component used for a fallback charge.';
+requestCharge.price_basis.description = 'The rate used when there is no priced cache write lifetime for this measurement.';
 schemas.Order.properties.status.description = 'Expired means payment is no longer available. Read reservation_closed to distinguish release of the reservation from the end of checkout.';
 schemas.Order.properties.expires_at.description = 'Normal payment ends 20 minutes after original order creation. A specific payment quote may end earlier.';
 schemas.Order.properties.hold_expires_at.description = 'Latest time to keep an order with no verified deliverable payment reserved, one hour after original order creation.';

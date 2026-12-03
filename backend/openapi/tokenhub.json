@@ -42348,6 +42348,23 @@
                 "amount_atg": {
                   "type": "string",
                   "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "price_component": {
+                  "type": "string",
+                  "description": "For a fallback charge, the price component used to bill this measurement."
+                },
+                "price_label": {
+                  "type": "string",
+                  "description": "Display label of the price component used for a fallback charge."
+                },
+                "price_basis": {
+                  "type": "string",
+                  "enum": [
+                    "cache_write_unified",
+                    "cache_write_highest_tier",
+                    "cache_write_input"
+                  ],
+                  "description": "The rate used when there is no priced cache write lifetime for this measurement."
                 }
               },
               "required": [
@@ -52259,34 +52276,41 @@
             }
           },
           "cache_write": {
-            "description": "Optional on input token meters. Omit or use [] to include writes in regular input. Use [\"all\"] for a single write rate, or select lifetimes for separate rates.",
-            "oneOf": [
-              {
-                "const": [
-                  "all"
-                ]
-              },
-              {
-                "type": "array",
-                "uniqueItems": true,
-                "maxItems": 4,
-                "items": {
-                  "enum": [
-                    "5m",
-                    "30m",
-                    "1h",
-                    "12h"
-                  ]
-                }
-              }
-            ]
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "enum": [
+                "all",
+                "5m",
+                "30m",
+                "1h",
+                "12h"
+              ]
+            },
+            "description": "Optional on input token meters. Use \"all\" for a unified write rate and select any desired lifetime rates independently. Omit or use [] to bill writes at the regular input rate."
           }
         },
         "required": [
           "modality",
           "template"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "template": {
+              "const": "tokens"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "cache_write": {
+              "maxItems": 0
+            }
+          }
+        }
       },
       "BillingProfile": {
         "type": "object",
@@ -52309,7 +52333,18 @@
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/BillingItem"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingItem"
+                    },
+                    {
+                      "properties": {
+                        "cache_write": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  ]
                 }
               },
               {
@@ -52548,7 +52583,8 @@
                 "rate"
               ],
               "additionalProperties": false
-            }
+            },
+            "description": "Omit a cache-write price component to leave it unpriced. A rate of 0 is an explicit price. Confirmed writes use the matching lifetime price when present. Unmatched writes use the unified price, the highest configured lifetime price for this meter, or its regular input price, in that order. When the write quantity cannot be confirmed, regular input pricing applies."
           },
           "multiplier": {
             "$ref": "#/components/schemas/Decimal"

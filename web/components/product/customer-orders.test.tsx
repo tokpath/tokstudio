@@ -78,6 +78,30 @@ it("opens an in-flight usage record in a drawer and returns to the filtered page
   expect((screen.getByLabelText("搜索明细") as HTMLInputElement).value).toBe("public-model");
 });
 
+it("shows which price was applied to unmatched or unpriced cache writes in the usage detail", async () => {
+  window.history.replaceState(null, "", "/workspace/requests?record=request-one");
+  const settled = { ...retainedUsage, components: [
+    { component: "cache_write_fallback:input_text_tokens", label: "对话 · 输入文本 · 缓存写入（未匹配档位）", quantity: "2000", unit: "token",
+      price_basis: "cache_write_unified", price_component: "cache_write_text", price_label: "对话 · 输入文本 · 缓存写入", price_description: "0.1 / 1000 token", amount_atg: "0.2" },
+    { component: "cache_write_image_5m", label: "对话 · 输入图片 · 缓存写入（5 分钟）", quantity: "3000", unit: "token",
+      price_basis: "cache_write_highest_tier", price_component: "cache_write_image_1h", price_label: "对话 · 输入图片 · 缓存写入（1 小时）", price_description: "0.5 / 1000 token", amount_atg: "1.5" },
+    { component: "cache_write_fallback:input_audio_tokens", label: "对话 · 输入音频 · 缓存写入（未匹配档位）", quantity: "800", unit: "token",
+      price_basis: "cache_write_input", price_component: "input_audio_tokens", price_label: "对话 · 输入音频 · 普通输入", price_description: "1 / 1000 token", amount_atg: "0.8" },
+  ] };
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL) => response(String(path).includes("view=preview") ? previewResult
+    : String(path).endsWith("/request-one") ? settled : { items: [settled] })));
+  mount(<CustomerRequests />);
+  const dialog = await screen.findByRole("dialog", { name: "本次请求如何计费" });
+  const text = await within(dialog).findByRole("row", { name: /输入文本 · 缓存写入（未匹配档位）/ });
+  expect(within(text).getByText("统一缓存写入价 · 对话 · 输入文本 · 缓存写入")).toBeTruthy();
+  expect(within(text).getByText("0.1 / 1000 token")).toBeTruthy();
+  const image = within(dialog).getByRole("row", { name: /输入图片 · 缓存写入（5 分钟）/ });
+  expect(within(image).getByText("最高缓存写入档价 · 对话 · 输入图片 · 缓存写入（1 小时）")).toBeTruthy();
+  expect(within(image).getByText("0.5 / 1000 token")).toBeTruthy();
+  const audio = within(dialog).getByRole("row", { name: /输入音频 · 缓存写入（未匹配档位）/ });
+  expect(within(audio).getByText("普通输入价 · 对话 · 输入音频 · 普通输入")).toBeTruthy();
+});
+
 it("opens a direct usage link and restores focus to the list when its record is off-page", async () => {
   window.history.replaceState(null, "", "/workspace/requests?record=older-request&keep=1");
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL) => response(String(path).endsWith("/older-request")

@@ -37,6 +37,10 @@ func (p ResolvedPrice) EstimateCharge(billing *modelruntime.BillingProfile, quan
 		var selected string
 		for _, component := range item.Components("input") {
 			rate, ok := p.matchingRate(component.Key)
+			if !ok && modelruntime.IsCacheWriteComponent(component.Key) {
+				delete(reserved, component.Key)
+				continue
+			}
 			if !ok || rate.Unit != component.Unit {
 				return nil, fmt.Errorf("%w: unpriced metering component %s", ErrPriceUnavailable, component.Key)
 			}
@@ -91,10 +95,7 @@ func (m PublicModel) BillingComponents() []modelruntime.BillingComponent {
 	index := map[string]int{}
 	out := []modelruntime.BillingComponent{}
 	for _, capability := range m.Capabilities {
-		profile, ok := m.Billing[capability.Operation]
-		if !ok {
-			profile = modelruntime.DefaultBilling(capability.Operation)
-		}
+		profile := m.billingProfile(capability.Operation)
 		for _, component := range profile.Components(capability.Operation) {
 			if at, seen := index[component.Key]; seen {
 				out[at].Label = mergeBillingLabel(out[at].Label, component.Label)
@@ -105,6 +106,12 @@ func (m PublicModel) BillingComponents() []modelruntime.BillingComponent {
 		}
 	}
 	return out
+}
+func (m PublicModel) billingProfile(op modelruntime.Operation) modelruntime.BillingProfile {
+	if profile, exists := m.Billing[op]; exists {
+		return profile
+	}
+	return modelruntime.DefaultBilling(op)
 }
 func (s CommerceCatalog) UpdateBilling(ctx context.Context, actor, id string, op modelruntime.Operation, profile modelruntime.BillingProfile, expected uint64) error {
 	if !s.platform(actor) {
@@ -259,6 +266,12 @@ func (s CommerceCatalog) preparePendingBillingPrice(ctx context.Context, actor s
 	wanted, provided := map[string]bool{}, map[string]bool{}
 	for _, component := range current.BillingComponents() {
 		wanted[component.Key] = true
+	}
+	for _, component := range next.BillingComponents() {
+		if modelruntime.IsCacheWriteComponent(component.Key) {
+			// The new version can intentionally omit a shared optional write price.
+			delete(wanted, component.Key)
+		}
 	}
 	for _, component := range price.Rule.Components {
 		provided[component.Key] = true

@@ -19,6 +19,7 @@ type billingStream struct {
 	textCharacters   int64
 	outputModalities map[string]bool
 	chatInputDetails map[string]any
+	anthropicCache   anthropicCacheEvidence
 }
 
 func completedImageEvent(event *schemas.BifrostImageGenerationStreamResponse) bool {
@@ -102,7 +103,7 @@ func (s *billingStream) measure(ctx context.Context, b *Bifrost, chunk *schemas.
 				tokenEvidence = responseStreamTokenEvidence(responses)
 			}
 			chat := chunk.BifrostChatResponse
-			nativeDetails = nativeTokenDetails(body, chat != nil && chat.ExtraFields.RawResponseFormat == schemas.RawResponseFormatOpenAIChatCompletionChunk)
+			nativeDetails = nativeTokenDetails(body, chat != nil && chat.ExtraFields.RawResponseFormat == schemas.RawResponseFormatOpenAIChatCompletionChunk, &s.anthropicCache)
 			if r.Operation == Chat {
 				if nativeDetails != nil {
 					s.chatInputDetails = nativeDetails
@@ -111,7 +112,7 @@ func (s *billingStream) measure(ctx context.Context, b *Bifrost, chunk *schemas.
 			}
 		}
 		if tokenEvidence {
-			tokens = readTokenFacts(chunk, c, r, body, nativeDetails)
+			tokens = readTokenFacts(chunk, c, body, nativeDetails, s.anthropicCache)
 		}
 		body["_measured_output_characters"] = json.Number(strconv.FormatInt(s.textCharacters, 10))
 		return measureBilledUsage(chunk, c, r, body, tokens)

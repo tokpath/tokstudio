@@ -30,14 +30,16 @@ func extractBilledUsage(response any, c Capability, r Request) Usage {
 		return Usage{Source: "unknown"}
 	}
 	var nativeDetails map[string]any
+	var anthropic anthropicCacheEvidence
 	if c.Billing.hasCacheWrite() {
-		nativeDetails = nativeTokenDetails(body, false)
+		nativeDetails = nativeTokenDetails(body, false, &anthropic)
 	}
-	return measureBilledUsage(response, c, r, body, readTokenFacts(response, c, r, body, nativeDetails))
+	return measureBilledUsage(response, c, r, body, readTokenFacts(response, c, body, nativeDetails, anthropic))
 }
 
 func measureBilledUsage(response any, c Capability, r Request, body map[string]any, tokens tokenFacts) Usage {
 	facts := map[string]*big.Rat{}
+	var fallback map[string]string
 	for _, direction := range []string{"input", "output"} {
 		for _, item := range c.Billing.Items(direction) {
 			for _, component := range item.Components(direction) {
@@ -54,8 +56,14 @@ func measureBilledUsage(response any, c Capability, r Request, body map[string]a
 					}
 					total = new(big.Rat).Sub(total, cache)
 					facts[item.cacheReadKey()] = cache
-					if len(item.CacheWrite) > 0 && !meterCacheWrites(item, tokens.cacheWrites, r, total, facts) {
-						return Usage{Source: "unknown"}
+					if len(item.CacheWrite) > 0 {
+						unmatched := meterCacheWrites(item, tokens.cacheWrites, r, total, facts)
+						if unmatched != nil && unmatched.Sign() > 0 {
+							if fallback == nil {
+								fallback = map[string]string{}
+							}
+							fallback[item.Key(direction)] = unmatched.FloatString(0)
+						}
 					}
 				}
 				facts[item.Key(direction)] = total
@@ -163,7 +171,7 @@ func measureBilledUsage(response any, c Capability, r Request, body map[string]a
 		evidence[component.Key] = text
 	}
 	encoded, _ := json.Marshal(evidence)
-	return Usage{Reliable: true, Source: "normalized_quantities", Measurements: measurements, Evidence: encoded}
+	return Usage{Reliable: true, Source: "normalized_quantities", Measurements: measurements, Evidence: encoded, CacheWriteFallback: fallback}
 }
 func imageOutputFacts(item BillingItem, r Request, body map[string]any, facts map[string]*big.Rat) bool {
 	data, ok := outputImages(body)

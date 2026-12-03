@@ -1,5 +1,5 @@
 "use client";
-import { billingLabel } from "@/lib/model-billing";
+import { billingLabel, cacheWriteFallbackHelp, isCacheWritePriceComponent } from "@/lib/model-billing";
 import { useI18n } from "@/components/i18n";
 import { FieldHelp } from "./field-help";
 import { businessFieldHelp } from "./business-field-help";
@@ -59,8 +59,25 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
     if (node.presentation === "price") {
       const price = asObject(value);
       const resolutions = Array.isArray(price.resolutions) ? price.resolutions : [];
-      const pricedBySize = resolutionPriceable(String(price.key || ""), String(price.unit || ""));
-      return <fieldset className="rounded-control border border-hairline p-4"><legend className="px-2 text-sm font-semibold">{billingLabel(String(price.label || price.key || "计费项目"), t, String(price.key))}</legend><p className="mb-3 text-xs text-ink-mute">{t("每 {per} {unit}", { per: String(price.per || "1"), unit: t(({token:"Token",image:"张",megapixel:"百万像素",character:"字符",second:"秒"} as Record<string,string>)[String(price.unit)] || String(price.unit || "")) })}</p><div className="grid gap-4 sm:grid-cols-2">{Object.entries(node.fields || {}).filter(([key, child]) => key !== "resolutions" && !child.readOnly).map(([key, child]) => <NodeEditor key={key} node={child} value={price[key]} disabled={disabled} operatorID={operatorID} fieldPath={`${fieldPath}.${key}`} change={next => change({ ...price, [key]: next })} />)}</div>{pricedBySize && <ResolutionPrices fieldPath={fieldPath} help={node.fields?.resolutions?.help} rows={resolutions} disabled={disabled} change={next => change({ ...price, resolutions: next })} />}</fieldset>;
+      const componentKey = String(price.key || "");
+      const unit = String(price.unit || "");
+      const pricedBySize = resolutionPriceable(componentKey, unit);
+      const optionalRate = isCacheWritePriceComponent(componentKey);
+      const units: Record<string, string> = { token: "Token", image: "张", megapixel: "百万像素", character: "字符", second: "秒" };
+      return <fieldset className="rounded-control border border-hairline p-4">
+        <legend className="px-2 text-sm font-semibold">{billingLabel(String(price.label || price.key || "计费项目"), t, componentKey)}</legend>
+        <p className="mb-3 text-xs text-ink-mute">{t("每 {per} {unit}", { per: String(price.per || "1"), unit: t(units[unit] || unit) })}</p>
+        <div className="grid gap-4 sm:grid-cols-2">{Object.entries(node.fields || {}).filter(([key, child]) => key !== "resolutions" && !child.readOnly).map(([key, child]) => <NodeEditor
+          key={key}
+          node={key === "rate" && optionalRate ? { ...child, required: false, help: cacheWriteFallbackHelp, hint: "留空时按缓存写入兜底规则计价。" } : child}
+          value={price[key]}
+          disabled={disabled}
+          operatorID={operatorID}
+          fieldPath={`${fieldPath}.${key}`}
+          change={next => change({ ...price, [key]: next })}
+        />)}</div>
+        {pricedBySize && <ResolutionPrices fieldPath={fieldPath} help={node.fields?.resolutions?.help} rows={resolutions} disabled={disabled} change={next => change({ ...price, resolutions: next })} />}
+      </fieldset>;
     }
     const data = asObject(value);
     const update = (key: string, selected: JSONValue, defaults?: Record<string, unknown>) => {

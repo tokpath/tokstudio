@@ -37,16 +37,12 @@ func (a *Application) billingDetails(ctx context.Context, r usage.Request, out g
 	}
 	components := []any{}
 	displayed := ledger.Zero()
-	for _, rate := range quote.Retail.Components {
-		quantity, exists := measurements[rate.Key]
-		if !exists {
-			continue
-		}
+	componentRow := func(key, label, quantity, unit string, rate catalog.ComponentRate) (gin.H, error) {
 		single := quote.Retail
 		single.Components = []catalog.ComponentRate{rate}
 		exact, e := single.Charge(map[string]string{rate.Key: quantity})
 		if e != nil {
-			return e
+			return nil, e
 		}
 		amount, _ := ledger.Quantize(exact)
 		displayed = displayed.Add(amount)
@@ -54,7 +50,37 @@ func (a *Application) billingDetails(ctx context.Context, r usage.Request, out g
 		if quote.Retail.FactorNumerator != "1" || quote.Retail.FactorDenominator != "1" {
 			description += " × " + quote.Retail.FactorNumerator + "/" + quote.Retail.FactorDenominator
 		}
-		components = append(components, gin.H{"label": labels[rate.Key], "component": rate.Key, "quantity": quantity, "unit": units[rate.Key], "price_description": description, "amount_atg": amount})
+		return gin.H{"label": label, "component": key, "quantity": quantity, "unit": unit, "price_description": description, "amount_atg": amount}, nil
+	}
+	nominal, fallback, e := quote.Retail.CacheWriteFallbackCharges(quote.Billing.Billing, measurements, settlement.Usage.CacheWriteFallback)
+	if e != nil {
+		return e
+	}
+	for _, rate := range quote.Retail.Components {
+		quantity, exists := nominal[rate.Key]
+		if !exists {
+			continue
+		}
+		row, e := componentRow(rate.Key, labels[rate.Key], quantity, units[rate.Key], rate)
+		if e != nil {
+			return e
+		}
+		components = append(components, row)
+	}
+	for _, charge := range fallback {
+		label := labels[charge.Component]
+		if label == "" {
+			label = "缓存写入（未匹配档位）"
+			if input := labels[charge.InputComponent]; charge.InputComponent != "input" && input != "" {
+				label = input + " · " + label
+			}
+		}
+		row, e := componentRow(charge.Component, label, charge.Quantity, charge.Rate.Unit, charge.Rate)
+		if e != nil {
+			return e
+		}
+		row["price_component"], row["price_label"], row["price_basis"] = charge.Rate.Key, labels[charge.Rate.Key], charge.PriceBasis
+		components = append(components, row)
 	}
 	difference := r.ActualATG.Sub(displayed)
 	if !difference.IsZero() {

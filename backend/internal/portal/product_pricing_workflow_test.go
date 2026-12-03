@@ -13,7 +13,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
 
-func TestPostgresCacheWriteTemplateWaitsForAllConfiguredPrices(t *testing.T) {
+func TestPostgresCacheWriteTemplateCanActivateWithOptionalPrices(t *testing.T) {
 	f := setupPortal(t)
 	ctx, operator := t.Context(), f.a.Installation.OperatorID
 	modelID := f.configureExternalCatalog(t, f.server.URL)
@@ -24,7 +24,7 @@ func TestPostgresCacheWriteTemplateWaitsForAllConfiguredPrices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft.Billing[modelruntime.Chat].Input[0].CacheWrite = []string{"5m", "1h"}
+	draft.Billing[modelruntime.Chat].Input[0].CacheWrite = []string{"all", "5m", "1h"}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	changes := f.a.CatalogChanges
 	changes.Now = func() time.Time { return now }
@@ -46,12 +46,19 @@ func TestPostgresCacheWriteTemplateWaitsForAllConfiguredPrices(t *testing.T) {
 		t.Fatal(err)
 	}
 	live, err := f.a.Catalog.PublicModel(ctx, modelID)
-	if err != nil || live.Version != draft.Version {
-		t.Fatalf("template activated before pricing was complete: version %d, error %v", live.Version, err)
+	if err != nil || live.Version != draft.Version+1 {
+		t.Fatalf("template did not activate with base rates and an optional write price: version %d, error %v", live.Version, err)
 	}
 
+	live.Billing[modelruntime.Chat].Input[0].CacheWrite = []string{"all", "5m", "30m", "1h"}
+	if _, err = changes.SchedulePublicModel(ctx, operator, live, live.Version, now.Add(2*time.Minute), ""); err != nil {
+		t.Fatal(err)
+	}
 	price.ID, price.EffectiveAt = uuid.NewString(), now.Add(time.Minute)
-	price.Rule.Components = append(price.Rule.Components, catalog.ComponentRate{Key: "cache_write_1h", Unit: "token", Per: "1000000", Rate: "4"})
+	price.Rule.Components = []catalog.ComponentRate{
+		{Key: "cache_write_1h", Unit: "token", Per: "1000000", Rate: "4"},
+		{Key: "cache_write", Unit: "token", Per: "1000000", Rate: "0"},
+	}
 	if _, err = changes.SchedulePrice(ctx, operator, price, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +74,7 @@ func TestPostgresCacheWriteTemplateWaitsForAllConfiguredPrices(t *testing.T) {
 	for _, component := range models[0].Prices {
 		rates[component.Component] = component.AmountATG
 	}
-	if rates["cache_write_5m"] != "2" || rates["cache_write_1h"] != "4" || rates["cache"] != "0.001" || rates["input"] != "0.001" {
+	if rates["cache_write_5m"] != "" || rates["cache_write_1h"] != "4" || rates["cache_write"] != "0" || rates["cache"] != "0.001" || rates["input"] != "0.001" {
 		t.Fatalf("the live catalog prices were incomplete: %+v", rates)
 	}
 }

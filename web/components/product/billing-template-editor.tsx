@@ -4,7 +4,7 @@ import { useId, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n";
 import type { JSONValue } from "@/lib/contracts";
 import { FieldHelp } from "./field-help";
-import { cacheWriteLifetimes } from "@/lib/model-billing";
+import { cacheWriteFallbackHelp, cacheWriteLifetimes } from "@/lib/model-billing";
 
 type Meter = { modality: string; template: string; variants?: JSONValue[]; cache_write?: string[] };
 const modalities = [["text", "文本"], ["image", "图片"], ["audio", "音频"], ["video", "视频"]] as const;
@@ -20,27 +20,27 @@ function CacheWriteEditor({ index, modality, value, disabled, change }: {
   index: number; modality?: string; value?: string[]; disabled: boolean; change: (value?: string[]) => void;
 }) {
   const { t } = useI18n();
-  const id = useId();
-  const mode = value?.includes("all") ? "all" : value ? "lifetime" : "ordinary";
+  const lifetimeLabel = useId();
   const selected = new Set(value);
   const label = modality ? `${t(modality)} · ${t("缓存写入")}` : t("缓存写入");
-  return <fieldset className="mt-3 space-y-2 text-sm" disabled={disabled} data-config-path={`billing.input.${index}.cache_write`}>
-    <label htmlFor={id} className="block text-ink-secondary">{t("缓存写入")}</label>
-    <select id={id} aria-label={label} className="min-h-11 rounded-control border border-hairline bg-canvas-raised px-3" value={mode} onChange={event => {
-      const next = event.target.value;
-      change(next === "ordinary" ? undefined : next === "all" ? ["all"] : []);
-    }}>
-      <option value="ordinary">{t("计入普通输入")}</option>
-      <option value="all">{t("统一单价")}</option>
-      <option value="lifetime">{t("按缓存时长")}</option>
-    </select>
-    {mode === "lifetime" && <div className="flex flex-wrap gap-3">{cacheWriteLifetimes.map(([lifetime, name]) => <label key={lifetime} className="flex min-h-11 items-center gap-2 rounded-control border border-hairline px-3 text-sm">
-      <input type="checkbox" checked={selected.has(lifetime)} onChange={event => {
-        if (event.target.checked) selected.add(lifetime);
-        else selected.delete(lifetime);
-        change(cacheWriteLifetimes.map(([key]) => key).filter(key => selected.has(key)));
-      }} />{t(name)}
-    </label>)}</div>}
+  const toggle = (tier: string, checked: boolean) => {
+    const next = new Set(selected);
+    if (checked) next.add(tier);
+    else next.delete(tier);
+    const tiers = ["all", ...cacheWriteLifetimes.map(([key]) => key)].filter(key => next.has(key));
+    change(tiers.length ? tiers : undefined);
+  };
+  return <fieldset className="mt-4 space-y-2 text-sm" aria-label={label} disabled={disabled} data-config-path={`billing.input.${index}.cache_write`}>
+    <legend className="text-ink-secondary">{t("缓存写入")}<FieldHelp title={label}>{t(cacheWriteFallbackHelp)}</FieldHelp></legend>
+    <label className="flex min-h-11 w-fit items-center gap-2 rounded-control border border-hairline px-3">
+      <input type="checkbox" checked={selected.has("all")} onChange={event => toggle("all", event.target.checked)} />{t("统一单价")}
+    </label>
+    <div id={lifetimeLabel} className="text-ink-secondary">{t("按缓存时长")}</div>
+    <div className="flex flex-wrap gap-2" role="group" aria-labelledby={lifetimeLabel}>
+      {cacheWriteLifetimes.map(([lifetime, name]) => <label key={lifetime} className="flex min-h-11 items-center gap-2 rounded-control border border-hairline px-3">
+        <input type="checkbox" checked={selected.has(lifetime)} onChange={event => toggle(lifetime, event.target.checked)} />{t(name)}
+      </label>)}
+    </div>
   </fieldset>;
 }
 

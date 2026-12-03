@@ -11,7 +11,7 @@ type tokenFacts struct {
 	cacheWrites                 cacheWriteFacts
 }
 
-func readTokenFacts(response any, c Capability, r Request, body map[string]any, nativeDetails map[string]any) tokenFacts {
+func readTokenFacts(response any, c Capability, body map[string]any, nativeDetails map[string]any, anthropic anthropicCacheEvidence) tokenFacts {
 	op := c.Operation
 	input, output, cache := "/prompt_tokens", "/completion_tokens", "/prompt_tokens_details/cached_read_tokens"
 	if op != Chat && op != Embedding {
@@ -117,10 +117,9 @@ func readTokenFacts(response any, c Capability, r Request, body map[string]any, 
 			if read != nil {
 				out.cache = read
 			}
-			out.cacheWrites = readCacheWriteFacts(details)
-			if r.requireCacheWriteEvidence && out.cacheWrites.total != nil && out.cacheWrites.total.Sign() == 0 &&
-				(nativeDetails == nil || !out.cacheWrites.reported) {
-				out.cacheWrites = cacheWriteFacts{}
+			out.cacheWrites = readCacheWriteFacts(details, nativeDetails != nil)
+			if !anthropic.correctWriteZero(&out) {
+				return tokenFacts{}
 			}
 		} else {
 			out.cache = nil

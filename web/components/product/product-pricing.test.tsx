@@ -4,11 +4,14 @@ import { render, screen, within, fireEvent, cleanup, waitFor } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { BillingTemplateEditor } from "./billing-template-editor";
+import { ModelCatalog } from "./customer-models";
 import { CustomerPlans } from "./customer-plans";
 import { OperationForm } from "./operation-form";
 import { ConfigurationEditor } from "./operation-config-editor";
 import { configurationSchema, configDefaults } from "./operation-config";
-import type { JSONValue } from "@/lib/contracts";
+import { priceDraft } from "./pricing-cards";
+import { cacheWriteFallbackHelp } from "@/lib/model-billing";
+import type { Entity, JSONValue, Model } from "@/lib/contracts";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -44,7 +47,7 @@ it("lets operators combine input media without keeping an overlapping aggregate 
   expect(screen.queryByRole("checkbox",{name:"输入计量 · 图片"})).toBeNull();
 });
 
-it("edits cache write lifetimes and requires a selection before saving", async () => {
+it("preserves the saved unified cache write selection and submits additional lifetimes alongside it", async () => {
   const operation = { name: "template", label: "设置计费模板", method: "POST" as const, path: "/api/v1/operators/platform/pricing",
     fields: [{ name: "configuration", label: "计费模板", kind: "json" as const, required: true }] };
   const row = { id: "chat-model", version: 2, values: {
@@ -61,20 +64,16 @@ it("edits cache write lifetimes and requires a selection before saving", async (
     return Response.json({ id: row.id, status: "saved" });
   }));
   render(<QueryClientProvider client={cache}><OperationForm operation={operation} row={row} operatorID="platform" /></QueryClientProvider>);
-  const mode = screen.getByRole<HTMLSelectElement>("combobox", { name: "缓存写入" });
+  const cacheWrite = within(screen.getByRole("group", { name: "缓存写入" }));
   const submit = screen.getByRole("button", { name: "设置计费模板", exact: true });
-  expect(mode.value).toBe("all");
-  fireEvent.change(mode, { target: { value: "lifetime" } });
-  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "5 分钟" }).checked).toBe(false);
-  fireEvent.click(submit);
-  expect(screen.getByRole("alert").textContent).toContain("至少选择一种缓存时长。");
-  expect(posts).toEqual([]);
-  fireEvent.click(screen.getByRole("checkbox", { name: "12 小时" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "30 分钟" }));
+  expect(cacheWrite.getByRole<HTMLInputElement>("checkbox", { name: "统一单价" }).checked).toBe(true);
+  expect(cacheWrite.getAllByRole<HTMLInputElement>("checkbox").filter(input => input.checked)).toHaveLength(1);
+  fireEvent.click(cacheWrite.getByRole("checkbox", { name: "12 小时" }));
+  fireEvent.click(cacheWrite.getByRole("checkbox", { name: "30 分钟" }));
   fireEvent.click(submit);
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0]).toMatchObject({ configuration: { billing: {
-    input: [{ modality: "all", template: "tokens", cache_write: ["30m", "12h"] }], output: [{ modality: "all", template: "tokens" }],
+    input: [{ modality: "all", template: "tokens", cache_write: ["all", "30m", "12h"] }], output: [{ modality: "all", template: "tokens" }],
   } } });
 });
 
@@ -87,22 +86,73 @@ it("keeps cache write settings per input token modality and clears them when dis
     return <><BillingTemplateEditor value={value as Record<string, JSONValue>} disabled={false} change={setValue} variants={() => null} /><output data-testid="value">{JSON.stringify(value)}</output></>;
   }
   render(<Form />);
-  const textMode = screen.getByRole<HTMLSelectElement>("combobox", { name: "文本 · 缓存写入" });
-  const imageMode = screen.getByRole<HTMLSelectElement>("combobox", { name: "图片 · 缓存写入" });
-  expect(textMode.value).toBe("lifetime");
-  expect(imageMode.value).toBe("ordinary");
+  const text = within(screen.getByRole("group", { name: "文本 · 缓存写入" }));
+  const image = within(screen.getByRole("group", { name: "图片 · 缓存写入" }));
+  expect(text.getByRole<HTMLInputElement>("checkbox", { name: "5 分钟" }).checked).toBe(true);
+  expect(text.getByRole<HTMLInputElement>("checkbox", { name: "统一单价" }).checked).toBe(false);
+  expect(image.getAllByRole<HTMLInputElement>("checkbox").every(input => !input.checked)).toBe(true);
   const output = screen.getByText("输出计量", { exact: true }).closest("fieldset")!;
-  expect(within(output).queryByRole("combobox", { name: /缓存写入/ })).toBeNull();
-  fireEvent.change(imageMode, { target: { value: "all" } });
+  expect(within(output).queryByRole("group", { name: /缓存写入/ })).toBeNull();
+  fireEvent.click(image.getByRole("checkbox", { name: "统一单价" }));
   expect(JSON.parse(screen.getByTestId("value").textContent!).input).toEqual([
     { modality: "text", template: "tokens", cache_write: ["5m"] }, { modality: "image", template: "tokens", cache_write: ["all"] },
   ]);
-  fireEvent.change(textMode, { target: { value: "ordinary" } });
+  fireEvent.click(text.getByRole("checkbox", { name: "5 分钟" }));
   fireEvent.change(screen.getByRole("combobox", { name: "输入计量 · 图片 · 计量方式" }), { target: { value: "images" } });
-  expect(screen.queryByRole("combobox", { name: "图片 · 缓存写入" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "图片 · 缓存写入" })).toBeNull();
   expect(JSON.parse(screen.getByTestId("value").textContent!).input).toEqual([
     { modality: "text", template: "tokens" }, { modality: "image", template: "images" },
   ]);
+});
+
+it("edits saved write prices and keeps a zero rate when other write prices are cleared", async () => {
+  const operation = { name: "price", label: "发布价格版本", method: "POST" as const, path: "/api/v1/operators/platform/pricing",
+    fields: [{ name: "configuration", label: "模型价目", kind: "json" as const, required: true }] };
+  const components = [
+    { key: "input", label: "对话 · 普通输入", unit: "token", per: "1000" },
+    { key: "cache_read", label: "对话 · 缓存读取", unit: "token", per: "1000" },
+    { key: "cache_write", label: "对话 · 缓存写入", unit: "token", per: "1000" },
+    { key: "cache_write_5m", label: "对话 · 缓存写入（5 分钟）", unit: "token", per: "1000" },
+    { key: "cache_write_1h", label: "对话 · 缓存写入（1 小时）", unit: "token", per: "1000" },
+  ];
+  const row: Entity = { id: "chat-model", values: { pricing_components: components, priced_scopes: { "retail:platform:": true } } };
+  const saved = { model_id: row.id, scope: { kind: "retail", seller_id: "platform" }, layer: "regular", rule: { mode: "manual", components: [
+    { ...components[0], rate: "3.6" }, { ...components[1], rate: "0.2" }, { ...components[2], rate: "0.9" }, { ...components[3], rate: "0" },
+  ] } };
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const posts: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method !== "POST") return Response.json({ items: [] });
+    posts.push(JSON.parse(String(init.body)));
+    return Response.json({ id: row.id, status: "saved" });
+  }));
+  render(<QueryClientProvider client={cache}><OperationForm operation={operation} row={row} operatorID="platform" initialValues={{ configuration: priceDraft(row, saved) }} /></QueryClientProvider>);
+  const rate = (name: string) => within(screen.getByRole("group", { name })).getByRole<HTMLInputElement>("textbox", { name: "ATG 单价" });
+  expect(rate("对话 · 缓存写入").value).toBe("0.9");
+  expect(rate("对话 · 缓存写入（5 分钟）").value).toBe("0");
+  expect(rate("对话 · 缓存写入（1 小时）").value).toBe("");
+  fireEvent.change(rate("对话 · 缓存写入"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("生效时间"), { target: { value: "2030-01-02T03:04" } });
+  const ordinary = rate("对话 · 普通输入");
+  const submit = screen.getByRole("button", { name: "发布价格版本", exact: true });
+  fireEvent.change(ordinary, { target: { value: "" } });
+  fireEvent.click(submit);
+  expect(screen.getByRole("alert").textContent).toContain("ATG 单价");
+  expect(posts).toEqual([]);
+  fireEvent.change(ordinary, { target: { value: "3.6" } });
+  fireEvent.click(submit);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ configuration: { price: { rule: { components: [
+    { key: "input", rate: "3.6" }, { key: "cache_read", rate: "0.2" }, { key: "cache_write_5m", rate: "0" },
+  ] } } } });
+});
+
+it("explains cache write fallback rates only on models with a published cache write price", () => {
+  const normal: Model = { id: "normal", name: "normal", capabilities: ["chat"], status: "active",
+    prices: [{ component: "input", amount_atg: "1", per: "1000", unit: "token" }] };
+  const cached: Model = { ...normal, id: "with-cache", prices: [...normal.prices, { component: "cache_write_5m", amount_atg: "0", per: "1000", unit: "token" }] };
+  render(<ModelCatalog models={[normal, cached]} />);
+  expect(screen.getAllByText(cacheWriteFallbackHelp)).toHaveLength(1);
 });
 
 it("shows no renewal form for lifetime credits and binds changed-term consent to the displayed quote", async () => {

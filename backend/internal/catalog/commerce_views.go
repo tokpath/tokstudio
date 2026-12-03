@@ -154,7 +154,7 @@ func capabilityPriced(cap modelruntime.Capability, retail ResolvedPrice, supply 
 	if checkMeterPrices(retail, cap) != nil {
 		return false
 	}
-	if _, e := retail.MaximumCharge(cap.BillableBounds); e != nil {
+	if _, e := retail.EstimateCharge(cap.Billing, cap.BillableBounds); e != nil {
 		return false
 	}
 	for _, price := range supply {
@@ -162,10 +162,10 @@ func capabilityPriced(cap modelruntime.Capability, retail ResolvedPrice, supply 
 		if checkMeterPrices(price, cap) != nil {
 			return false
 		}
-		if _, e := price.MaximumCharge(cap.BillableBounds); e != nil {
+		if _, e := price.EstimateCharge(cap.Billing, cap.BillableBounds); e != nil {
 			return false
 		}
-		if _, e := CoverageFactor(retail, price); e != nil {
+		if _, e := billingCoverageFactor(retail, price, cap.Billing); e != nil {
 			return false
 		}
 	}

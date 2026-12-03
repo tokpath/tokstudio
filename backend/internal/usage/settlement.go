@@ -33,8 +33,12 @@ func quantities(u modelruntime.Usage) (map[string]string, error) {
 		if _, exists := out[m.Component]; exists {
 			return nil, modelruntime.ErrUsageUnknown
 		}
-		if _, e := catalog.PriceDecimal(m.Quantity); e != nil {
+		quantity, e := catalog.PriceDecimal(m.Quantity)
+		if e != nil {
 			return nil, e
+		}
+		if modelruntime.IsCacheWriteComponent(m.Component) && (m.Unit != "token" || !quantity.IsInt()) {
+			return nil, modelruntime.ErrUsageUnknown
 		}
 		out[m.Component] = m.Quantity
 	}
@@ -176,7 +180,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 				return modelruntime.ErrUsageUnknown
 			}
 		}
-		exact, e := quote.Retail.Charge(q)
+		exact, e := quote.Retail.ChargeUsage(quote.Billing.Billing, q, usage.CacheWriteFallback)
 		if e != nil {
 			return e
 		}
@@ -210,7 +214,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 			if hold == nil {
 				return ErrConflict
 			}
-			exact, e := price.Charge(q)
+			exact, e := price.ChargeUsage(quote.Billing.Billing, q, usage.CacheWriteFallback)
 			if e != nil {
 				return e
 			}

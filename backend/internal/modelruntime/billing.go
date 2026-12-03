@@ -19,7 +19,7 @@ type BillingItem struct {
 	Modality string           `json:"modality"`
 	Template string           `json:"template"`
 	Variants []BillingVariant `json:"variants,omitempty"`
-	// CacheWrite selects one rate for all writes or separate rates for the listed lifetimes.
+	// CacheWrite selects lifetime rates and may include an all-writes fallback rate.
 	CacheWrite []string `json:"cache_write,omitempty"`
 }
 type BillingProfile struct {
@@ -124,12 +124,12 @@ func (item BillingItem) validCacheWrite(direction string) bool {
 	if len(item.CacheWrite) == 0 {
 		return true
 	}
-	if direction != "input" || item.Template != "tokens" || len(item.CacheWrite) > len(cacheWriteLabels)-1 {
+	if direction != "input" || item.Template != "tokens" || len(item.CacheWrite) > len(cacheWriteLabels) {
 		return false
 	}
 	seen := map[string]bool{}
 	for _, ttl := range item.CacheWrite {
-		if cacheWriteLabels[ttl] == "" || seen[ttl] || ttl == "all" && len(item.CacheWrite) != 1 {
+		if cacheWriteLabels[ttl] == "" || seen[ttl] {
 			return false
 		}
 		seen[ttl] = true
@@ -174,7 +174,8 @@ func (item BillingItem) cacheReadKey() string {
 	return "cache_" + item.Modality
 }
 
-func (item BillingItem) cacheWriteKey(ttl string) string {
+// CacheWriteKey returns the billing component for a lifetime or for all writes.
+func (item BillingItem) CacheWriteKey(ttl string) string {
 	key := cacheWriteKey
 	if item.Modality != "all" {
 		key += "_" + item.Modality
@@ -256,7 +257,7 @@ func (item BillingItem) components(direction string, op Operation) []BillingComp
 			if op != "" {
 				writeLabel = capabilityName(op) + " · " + writeLabel
 			}
-			out = append(out, BillingComponent{item.cacheWriteKey(ttl), writeLabel, unit, per})
+			out = append(out, BillingComponent{item.CacheWriteKey(ttl), writeLabel, unit, per})
 		}
 	}
 	return out

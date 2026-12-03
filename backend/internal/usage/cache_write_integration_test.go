@@ -3,21 +3,27 @@ package usage
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
+	"github.com/tokpath/tokstudio/backend/internal/cooperation"
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 )
 
-func TestPostgresCacheWriteSettlementUsesRatesAcceptedBeforePriceChange(t *testing.T) {
-	f := setup(t, "10", nil)
+func setupCacheWriteModel(t *testing.T, f fixture, lifetimes ...string) string {
+	t.Helper()
 	profile := modelruntime.DefaultBilling(modelruntime.Chat)
-	profile.Input[0].CacheWrite = []string{"all"}
+	profile.Input[0].CacheWrite = lifetimes
 	m := catalog.PublicModel{
-		ID: "cache-write-model", Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}},
+		ID: "cache-write-model", Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat, Streaming: true}},
 		Billing: map[modelruntime.Operation]modelruntime.BillingProfile{modelruntime.Chat: profile},
 	}
 	if err := f.cat.SavePublicModel(f.ctx, f.operator, m, 0); err != nil {
@@ -39,10 +45,16 @@ func TestPostgresCacheWriteSettlementUsesRatesAcceptedBeforePriceChange(t *testi
 	if err = f.cat.SetListing(f.ctx, f.operator, m.ID, true, 0); err != nil {
 		t.Fatal(err)
 	}
+	return m.ID
+}
+
+func TestPostgresCacheWriteSettlementUsesRatesAcceptedBeforePriceChange(t *testing.T) {
+	f := setup(t, "10", nil)
+	modelID := setupCacheWriteModel(t, f, "all")
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	f.s.now = func() time.Time { return now }
 	price := catalog.PriceVersion{
-		ID: uuid.NewString(), Scope: catalog.PriceScope{Kind: "retail", SellerID: f.operator}, ModelID: m.ID,
+		ID: uuid.NewString(), Scope: catalog.PriceScope{Kind: "retail", SellerID: f.operator}, ModelID: modelID,
 		Layer: "regular", EffectiveAt: now.Add(-time.Minute), Published: true,
 		Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{
 			{Key: "input", Unit: "token", Per: "1", Rate: "0.001"},
@@ -55,11 +67,11 @@ func TestPostgresCacheWriteSettlementUsesRatesAcceptedBeforePriceChange(t *testi
 		_, err := f.coop.Coverage(ctx, tx, f.operator, v.EffectiveAt)
 		return err
 	}
-	if err = f.cat.PublishPrice(f.ctx, f.operator, price, validate); err != nil {
+	if err := f.cat.PublishPrice(f.ctx, f.operator, price, validate); err != nil {
 		t.Fatal(err)
 	}
 	r := request(t, false)
-	r.PublicModel = m.ID
+	r.PublicModel = modelID
 	old, created, err := f.s.Admit(f.ctx, f.key.Key, "before-price-change", r)
 	if err != nil || !created || old.EstimateATG.Cmp(d("0.622")) != 0 {
 		t.Fatalf("accepted request %+v, created %v, error %v", old, created, err)
@@ -88,5 +100,156 @@ func TestPostgresCacheWriteSettlementUsesRatesAcceptedBeforePriceChange(t *testi
 	var stored Settlement
 	if err = json.Unmarshal(actual.Settlement, &stored); err != nil || len(stored.Usage.Measurements) != 4 || stored.Usage.Measurements[2] != usage.Measurements[2] {
 		t.Fatalf("stored usage %+v, error %v", stored.Usage, err)
+	}
+}
+
+func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
+	f := setup(t, "100", nil)
+	modelID := setupCacheWriteModel(t, f, "all", "5m", "1h")
+	ctx := f.ctx
+	type party struct{ id, brand, owner, invite string }
+	newParty := func(parent party, kind organization.OperatorKind) party {
+		t.Helper()
+		created, err := f.org.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: parent.owner,
+			ParentOperatorID: parent.id, Kind: kind, Name: string(kind), BrandName: string(kind)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		child := party{created.Operator.ID, created.Brand.ID, uuid.NewString(), created.InviteCode}
+		email := string(kind) + "-cache-write@example.test"
+		invitation, err := f.org.InviteStaff(ctx, nil, parent.owner, child.id, email, "owner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.org.AcceptStaffInvitation(ctx, nil, invitation.Token, organization.VerifiedStaff{ID: child.owner, Email: email, EmailVerified: true}); err != nil {
+			t.Fatal(err)
+		}
+		for _, feature := range []organization.BusinessFeature{organization.Registration, organization.ModelUsage} {
+			status, err := f.org.GetBusinessStatus(ctx, nil, child.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = f.org.SetBusinessStatus(ctx, nil, organization.SetBusinessStatusInput{ActorStaffID: child.owner, OperatorID: child.id,
+				Feature: feature, Enabled: true, ExpectedVersion: status.Version, EvidenceReference: "test cache writes"}, ready{}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err = f.cat.SetAuthorization(ctx, parent.id, child.id, modelID, true, 0); err != nil {
+			t.Fatal(err)
+		}
+		if err = f.cat.SetListing(ctx, child.id, modelID, true, 0); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.coop.DeliverPurchase(ctx, nil, cooperation.PurchaseInput{BuyerID: child.id, SupplierID: parent.id,
+			OrderID: uuid.NewString(), ReceiptReference: "verified:" + child.id, ActorID: child.owner, PaidMoney: d("100"), ExitTerms: []byte(`{}`), At: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		return child
+	}
+	oem := newParty(party{id: f.operator, owner: f.owner}, organization.OEM)
+	channel := newParty(oem, organization.Channel)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	f.s.now = func() time.Time { return now }
+	validate := func(ctx context.Context, tx *gorm.DB, v catalog.PriceVersion) error {
+		_, err := f.coop.Coverage(ctx, tx, channel.id, v.EffectiveAt)
+		return err
+	}
+	parts := func(input, read, output string, writes ...catalog.ComponentRate) []catalog.ComponentRate {
+		return append([]catalog.ComponentRate{
+			{Key: "input", Unit: "token", Per: "1", Rate: input},
+			{Key: "cache", Unit: "token", Per: "1", Rate: read},
+			{Key: "output", Unit: "token", Per: "1", Rate: output},
+		}, writes...)
+	}
+	price := func(scope catalog.PriceScope, components []catalog.ComponentRate) catalog.PriceVersion {
+		return catalog.PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: modelID, Layer: "regular", EffectiveAt: now.Add(-time.Minute),
+			Published: true, Rule: catalog.PriceRule{Mode: "manual", Components: components}}
+	}
+	longRetail := catalog.ComponentRate{Key: "cache_write_1h", Unit: "token", Per: "1", Rate: "0.007"}
+	retail := price(catalog.PriceScope{Kind: "retail", SellerID: channel.id}, parts("0.003", "0.001", "0.002",
+		catalog.ComponentRate{Key: "cache_write", Unit: "token", Per: "1", Rate: "0.008"}, longRetail))
+	for _, book := range []catalog.PriceVersion{
+		price(catalog.PriceScope{Kind: "supply", SellerID: f.operator, BuyerID: oem.id}, parts("0.001", "0.0005", "0.001")),
+		price(catalog.PriceScope{Kind: "supply", SellerID: oem.id, BuyerID: channel.id}, parts("0.002", "0.001", "0.001",
+			catalog.ComponentRate{Key: "cache_write_5m", Unit: "token", Per: "1", Rate: "0.005"},
+			catalog.ComponentRate{Key: "cache_write_1h", Unit: "token", Per: "1", Rate: "0.009"})),
+		retail,
+	} {
+		if err := f.cat.PublishPrice(ctx, book.Scope.SellerID, book, validate); err != nil {
+			t.Fatal(err)
+		}
+	}
+	intent, err := f.org.BeginRegistration(ctx, nil, organization.RegistrationIntentRequest{BrandID: channel.brand, InviteCode: channel.invite,
+		Email: "cache-write-channel-customer@example.test", Password: "integration-strong-password"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.org.VerifyEmail(ctx, nil, intent.Intent.ID, intent.VerificationToken); err != nil {
+		t.Fatal(err)
+	}
+	registration, err := f.org.CompleteRegistration(ctx, nil, organization.CompleteRegistrationInput{IntentID: intent.Intent.ID, VerificationToken: intent.VerificationToken})
+	if err != nil || registration.Ownership.OperatorID != channel.id {
+		t.Fatal("customer registration", registration.Ownership.OperatorID, err)
+	}
+	customer := registration.Customer.ID
+	if _, err = f.l.IssueGrant(ctx, nil, ledger.GrantInput{OperatorID: channel.id, CustomerID: customer, OrderID: "cache-write-grant-order",
+		BusinessKey: "cache-write-grant", ActorID: channel.owner, Reason: "test funded credits", EffectiveAt: now.Add(-time.Minute),
+		Sources: []ledger.GrantSource{{Kind: "paid", Amount: d("100")}}, PaidMoney: d("100")}); err != nil {
+		t.Fatal(err)
+	}
+	key, err := f.s.CreateKey(ctx, customer, "cache-write-key", KeyInput{Name: "cache write", Period: ledger.Month, Timezone: "UTC"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	observed := modelruntime.Usage{Source: "provider_usage", Reliable: true, CacheWriteFallback: map[string]string{"input": "400"}, Measurements: []modelruntime.Measurement{
+		{Component: "input", Unit: "token", Quantity: "10"}, {Component: "cache", Unit: "token", Quantity: "5"},
+		{Component: "cache_write", Unit: "token", Quantity: "0"}, {Component: "cache_write_5m", Unit: "token", Quantity: "600"},
+		{Component: "cache_write_1h", Unit: "token", Quantity: "0"}, {Component: "output", Unit: "token", Quantity: "10"},
+	}}
+	f.s.GrantObserver = &interruptedSettlementObserver{nextError: errInterruptedSettlement}
+	f.s.Runtime = subscriptionTestRuntime(func(ctx context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
+		if err := emit(ctx, modelruntime.Event{Data: []byte(`{"choices":[{"delta":{"content":"answer"}}]}`)}); err != nil {
+			return modelruntime.Result{}, err
+		}
+		return modelruntime.Result{State: "completed", Usage: observed}, nil
+	})
+	raw := fmt.Sprintf(`{"model":%q,"messages":[{"role":"user","content":%q}],"max_tokens":10,"stream":true}`, modelID, strings.Repeat("x", 600))
+	input, err := modelruntime.DecodeProtocol("incoming", modelruntime.Chat, []byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.s.Execute(ctx, key.Key, "cache-write-recovery", input, func(context.Context, modelruntime.Event) error { return nil }); !errors.Is(err, errInterruptedSettlement) {
+		t.Fatal("expected settlement interruption", err)
+	}
+	var accepted Request
+	if err = f.db.First(&accepted, requestByBusinessKey, key.Key.ID, SourceAPI, "cache-write-recovery").Error; err != nil || accepted.SettlementAttemptID == nil || accepted.EstimateATG.String() != "9.812" {
+		t.Fatal("accepted request missing reservation or evidence", accepted.EstimateATG, accepted.SettlementAttemptID, err)
+	}
+	var holds []SupplyHold
+	if err = json.Unmarshal(accepted.SupplyHolds, &holds); err != nil || len(holds) != 2 || holds[0].BuyerID != channel.id || holds[0].Maximum.String() != "11.026" || holds[1].BuyerID != oem.id || holds[1].Maximum.String() != "1.234" {
+		t.Fatal("procurement reservations", holds, err)
+	}
+
+	changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, ValidateCoverage: validate, Now: f.s.now}
+	retail.ID, retail.EffectiveAt = uuid.NewString(), now.Add(20*time.Second)
+	retail.Rule.Components = parts("0.003", "0.001", "0.002", longRetail)
+	if _, err = changes.SchedulePrice(ctx, channel.id, retail, ""); err != nil {
+		t.Fatal(err)
+	}
+	now = accepted.UsageDeadline.Add(time.Second)
+	settled, err := f.s.ReconcileSettlement(ctx, accepted.ID)
+	if err != nil || settled.Status != "completed" || settled.ChargedATG.String() != "8.055" {
+		t.Fatal("retail recovery", settled.Status, settled.ChargedATG, err)
+	}
+	var result Settlement
+	if err := json.Unmarshal(settled.Settlement, &result); err != nil || result.Usage.CacheWriteFallback["input"] != "400" || len(result.Procurement) != 2 {
+		t.Fatal("settlement evidence", result, err)
+	}
+	if result.Procurement[0].BuyerID != channel.id || result.Procurement[0].Deducted.String() != "6.635" || result.Procurement[1].BuyerID != oem.id || result.Procurement[1].Deducted.String() != "1.0225" {
+		t.Fatal("procurement recoveries", result.Procurement)
+	}
+	again, err := f.s.ReconcileSettlement(ctx, accepted.ID)
+	if err != nil || again.ChargedATG.Cmp(settled.ChargedATG) != 0 {
+		t.Fatal("settlement replay", again.ChargedATG, err)
 	}
 }

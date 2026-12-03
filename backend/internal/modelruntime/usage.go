@@ -274,5 +274,26 @@ func CheckUsageBounds(c Capability, u Usage) error {
 	if len(seen) != len(c.BillableBounds) {
 		return ErrUsageUnknown
 	}
+	if len(u.CacheWriteFallback) > 0 {
+		if c.Billing == nil {
+			return ErrInvalidRequest
+		}
+		inputs := map[string]bool{}
+		for _, item := range c.Billing.Input {
+			if item.Template == "tokens" && len(item.CacheWrite) > 0 {
+				inputs[item.Key("input")] = true
+			}
+		}
+		for input, quantity := range u.CacheWriteFallback {
+			q, ok := new(big.Rat).SetString(quantity)
+			bound, bounded := new(big.Rat).SetString(c.BillableBounds[input])
+			if !inputs[input] || !ok || !q.IsInt() || q.Sign() <= 0 || !bounded {
+				return ErrInvalidRequest
+			}
+			if q.Cmp(bound) > 0 {
+				return ErrBoundExceeded
+			}
+		}
+	}
 	return nil
 }

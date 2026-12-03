@@ -95,8 +95,6 @@ type Request struct {
 	Input      json.RawMessage `json:"input"`
 	Params     json.RawMessage `json:"params"`
 	InputTypes []string        `json:"input_types"`
-	// Compatible endpoints can omit write counters even when they bill writes.
-	requireCacheWriteEvidence bool
 }
 
 // ResponsesContext expands a connection-local previous response for HTTP/SSE
@@ -174,7 +172,9 @@ type Usage struct {
 	Source       string          `json:"source"` // provider_usage | verified_output | unknown
 	Evidence     json.RawMessage `json:"evidence,omitempty"`
 	Measurements []Measurement   `json:"measurements,omitempty"`
-	Reliable     bool            `json:"reliable"`
+	// CacheWriteFallback records confirmed writes without a priced lifetime, keyed by input component.
+	CacheWriteFallback map[string]string `json:"cache_write_fallback,omitempty"`
+	Reliable           bool              `json:"reliable"`
 }
 type Result struct {
 	InputFacts        map[string]string `json:"input_facts,omitempty"`

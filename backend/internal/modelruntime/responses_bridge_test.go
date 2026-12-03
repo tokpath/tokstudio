@@ -76,7 +76,7 @@ func TestCodexResponsesBridgePreservesClientProtocolAndUsage(t *testing.T) {
 					t.Fatal(err)
 				}
 				profile := DefaultBilling(Responses)
-				profile.Input[0].CacheWrite = []string{"30m", "12h"}
+				profile.Input[0].CacheWrite = []string{"all", "30m"}
 				cap := profile.Capability(Responses, stream)
 				a := testAttempt("", cap)
 				a.SubscriptionKind, a.SubscriptionAccountID, a.SubscriptionOutputLimit = subscriptionauth.Codex, "account", 20
@@ -89,7 +89,8 @@ func TestCodexResponsesBridgePreservesClientProtocolAndUsage(t *testing.T) {
 				if err != nil || out.State != "completed" || !out.Usage.Reliable || out.Cost != nil {
 					t.Fatalf("bridge state=%s usage=%+v err=%v", out.State, out.Usage, err)
 				}
-				assertCacheUsage(t, out.Usage, map[string]int64{"input": 1, "cache": 2, "cache_write_30m": 1, "cache_write_12h": 2, "output": 3})
+				assertCacheUsage(t, out.Usage, map[string]int64{"input": 1, "cache": 2, "cache_write_30m": 1, "cache_write": 0, "output": 3})
+				assertCacheWriteFallback(t, out.Usage, "input", "2")
 				marker := sample.response
 				if stream {
 					marker = sample.streamEvent

@@ -16,8 +16,13 @@ import { When } from "./shared";
 
 type PlayableMedia = "audio" | "video";
 
-function previewImages(sources?: string[]): string[] {
+function previewImages(requestID: string, sources?: string[]): string[] {
   return (sources ?? []).slice(0, 4).filter(src => {
+    if (src.startsWith("/")) {
+      const localImage = /^(\/[^?]+)\?view=image&index=[0-3]$/.exec(src);
+      return Boolean(localImage && customerRequestResultURL(requestID, localImage[1]));
+    }
+
     const header = /^data:(image\/(?:png|jpeg|webp|gif));base64,/.exec(src);
     if (header) {
       const size = src.length - header[0].length;
@@ -65,7 +70,7 @@ export function CustomerRequestResult({ requestID, resultURL, expiresAt, initial
   const { session } = useProduct();
   const [requested, setRequested] = useState(false);
   const downloadURL = customerRequestResultURL(requestID, resultURL);
-  const initialImages = useMemo(() => previewImages(initial?.images), [initial?.images]);
+  const initialImages = useMemo(() => previewImages(requestID, initial?.images), [requestID, initial?.images]);
   const inlineURL = customerRequestResultURL(requestID, initial?.result_url);
   const hasInline = Boolean(initial?.text?.trim() || initialImages.length || initial?.vector_summary || playableMedia(initial, inlineURL));
   const shouldFetch = Boolean(downloadURL && !(Date.parse(expiresAt ?? "") <= Date.now()) && !hasInline && (initial || requested));
@@ -90,7 +95,7 @@ export function CustomerRequestResult({ requestID, resultURL, expiresAt, initial
   const unavailable = preview.error instanceof APIError && preview.error.status === 410;
   const loading = shouldFetch && (preview.isPending || preview.isFetching);
   const result = hasInline ? initial : fetched;
-  const storedImages = useMemo(() => previewImages(fetched?.images), [fetched?.images]);
+  const storedImages = useMemo(() => previewImages(requestID, fetched?.images), [requestID, fetched?.images]);
   const images = hasInline ? initialImages : storedImages;
   const mediaURL = customerRequestResultURL(requestID, result?.result_url) ?? downloadURL;
   const media = playableMedia(result, mediaURL);

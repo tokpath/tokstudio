@@ -93,8 +93,10 @@ it("opens a direct usage link and restores focus to the list when its record is 
   expect(window.location.search).toBe("?keep=1");
 });
 
-it("reads the requested image inside the usage drawer with an authenticated GET", async () => {
-  const image = "https://images.example.test/stored.png";
+it.each([
+  "https://images.example.test/stored.png",
+  `${previewResult.result_url}?view=image&index=0`,
+])("reads image metadata with an authenticated GET and loads %s through the image element", async image => {
   let finish!: (result: Response) => void;
   const pending = new Promise<Response>(resolve => { finish = resolve; });
   const fetch = vi.fn(async (path: RequestInfo | URL, _init?: RequestInit) => {
@@ -114,7 +116,7 @@ it("reads the requested image inside the usage drawer with an authenticated GET"
   expect(fetch.mock.calls.some(([path]) => String(path).includes("/result"))).toBe(false);
   fireEvent.click(get);
   await dialog.findByText("正在读取暂存结果…");
-  await act(() => { finish(response({ ...previewResult, images: [image] })); });
+  await act(() => { finish(response({ ...previewResult, media_kind: "image", images: [image] })); });
   expect((await dialog.findByRole("img", { name: "本次生成图像 1" })).getAttribute("src")).toBe(image);
   const reads = fetch.mock.calls.filter(([path]) => String(path).includes("/result"));
   expect(reads).toEqual([[`${previewResult.result_url}?view=preview`, expect.objectContaining({ method: "GET", credentials: "include", body: undefined })]]);
@@ -143,12 +145,21 @@ it("retries the same stored result and previews vector metadata", async () => {
   expect(reads).toBe(2);
 });
 
-it.each([410, 200])("explains the state of a stored result with preview response %i", async status => {
+it.each([
+  { status: 410, images: [] },
+  { status: 200, images: ["https://username:password@images.example.test/result.png", "//images.example.test/result.png", "javascript:alert(1)"] },
+  { status: 200, images: [
+    "/api/v1/me/requests/another-request/result?view=image&index=0",
+    `${previewResult.result_url}?view=image&index=4`,
+    `${previewResult.result_url}?view=image&index=0&view=preview`,
+    `${previewResult.result_url}?view=preview`,
+  ] },
+])("explains a stored result with status $status and unusable images $images", async ({ status, images }) => {
   window.history.replaceState(null, "", "/workspace/requests?record=request-one");
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL) => {
     if (String(path).endsWith("?view=preview")) return status === 410
       ? response({ error: { code: "result_unavailable", message: "expired", request_id: "trace", retryable: false } }, status)
-      : response({ ...previewResult, images: ["https://username:password@images.example.test/result.png", "//images.example.test/result.png", "javascript:alert(1)"] });
+      : response({ ...previewResult, images });
     return response(String(path).endsWith("/request-one") ? retainedUsage : { items: [retainedUsage] });
   }));
   mount(<CustomerRequests />);

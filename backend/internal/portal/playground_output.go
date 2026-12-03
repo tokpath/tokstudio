@@ -8,7 +8,9 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -17,6 +19,23 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/usage"
 	_ "golang.org/x/image/webp"
 )
+
+const (
+	maxPlaygroundPreviewImages  = 4
+	maxInlinePreviewBase64Bytes = 14 << 20
+)
+
+type playgroundPreview struct {
+	text    string
+	images  []playgroundPreviewImage
+	vectors gin.H
+}
+
+type playgroundPreviewImage struct {
+	url, encoded, mediaType string
+	encoding                *base64.Encoding
+	size                    int
+}
 
 func (a *Application) writePlaygroundResult(c *gin.Context, status int, r usage.Request, result modelruntime.Result) {
 	var meta *usage.ResultInfo
@@ -35,8 +54,10 @@ func writeResultPreview(c *gin.Context, status int, r usage.Request, meta *usage
 	out := gin.H{"request_id": r.ID, "status": r.Status, "charged_atg": r.ChargedATG, "reason": r.Reason}
 	if r.Status == "completed" {
 		contentType := result.ContentType
+		var resultURL string
 		if meta != nil {
-			out["result_url"] = "/api/v1/me/requests/" + r.ID + "/result"
+			resultURL = "/api/v1/me/requests/" + r.ID + "/result"
+			out["result_url"] = resultURL
 			out["result_expires_at"] = meta.ExpiresAt
 			if contentType == "" {
 				contentType = meta.ContentType
@@ -48,16 +69,55 @@ func writeResultPreview(c *gin.Context, status int, r usage.Request, meta *usage
 		case strings.HasPrefix(contentType, "audio/"), r.Operation == modelruntime.Speech && len(result.Binary) > 0:
 			out["media_kind"] = "audio"
 		default:
-			playgroundOutput(out, r.Operation, result.Output)
+			playgroundOutput(r.Operation, result.Output, maxPlaygroundPreviewImages, resultURL != "").write(out, resultURL)
 		}
 	}
 	c.Header("X-TokenHub-Request-ID", r.ID)
 	c.JSON(status, out)
 }
 
-func playgroundOutput(out gin.H, operation modelruntime.Operation, data []byte) {
-	if len(data) == 0 {
+func writeResultPreviewImage(c *gin.Context, r usage.Request, result modelruntime.Result, index int) {
+	images := playgroundOutput(r.Operation, result.Output, index+1, true).images
+	if index >= len(images) || images[index].encoding == nil {
+		handleError(c, usage.ErrResultUnavailable)
 		return
+	}
+	image := images[index]
+	c.Header("X-TokenHub-Request-ID", r.ID)
+	c.DataFromReader(http.StatusOK, int64(image.size), image.mediaType, base64.NewDecoder(image.encoding, strings.NewReader(image.encoded)), nil)
+}
+
+func (p playgroundPreview) write(out gin.H, resultURL string) {
+	if p.text != "" {
+		out["text"] = p.text
+	}
+	if p.vectors != nil {
+		out["vector_summary"] = p.vectors
+	}
+	images := make([]string, 0, len(p.images))
+	for index, image := range p.images {
+		switch {
+		case image.encoding == nil:
+			images = append(images, image.url)
+		case resultURL != "":
+			images = append(images, resultURL+"?view=image&index="+strconv.Itoa(index))
+		default:
+			raw, err := image.encoding.DecodeString(image.encoded)
+			if err == nil {
+				images = append(images, "data:"+image.mediaType+";base64,"+base64.StdEncoding.EncodeToString(raw))
+			}
+		}
+	}
+	if len(images) > 0 {
+		out["images"] = images
+		out["media_kind"] = "image"
+	}
+}
+
+func playgroundOutput(operation modelruntime.Operation, data []byte, imageLimit int, retained bool) playgroundPreview {
+	var preview playgroundPreview
+	if len(data) == 0 {
+		return preview
 	}
 	var value map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -65,17 +125,15 @@ func playgroundOutput(out gin.H, operation modelruntime.Operation, data []byte) 
 	if decoder.Decode(&value) != nil {
 		if operation == modelruntime.Transcription {
 			var text string
-			if json.Unmarshal(data, &text) == nil && text != "" {
-				out["text"] = text
+			if json.Unmarshal(data, &text) == nil {
+				preview.text = text
 			}
 		}
-		return
+		return preview
 	}
 	if operation == modelruntime.Embedding {
-		if summary := embeddingPreview(value["data"]); summary != nil {
-			out["vector_summary"] = summary
-		}
-		return
+		preview.vectors = embeddingPreview(value["data"])
+		return preview
 	}
 
 	if operation == modelruntime.Responses {
@@ -84,28 +142,28 @@ func playgroundOutput(out gin.H, operation modelruntime.Operation, data []byte) 
 		}
 	}
 
-	var texts, images []string
+	var texts []string
 	addText := func(raw any) {
 		if text, ok := raw.(string); ok && text != "" {
 			texts = append(texts, text)
 		}
 	}
 	addImage := func(rawURL, rawBase64 any) {
-		if len(images) >= 4 {
+		if len(preview.images) >= imageLimit {
 			return
 		}
 		encoded, _ := rawBase64.(string)
-		source := previewRasterImage(encoded)
-		if source == "" {
+		image := previewRasterImage(encoded, retained)
+		if image.encoding == nil {
 			address, _ := rawURL.(string)
 			if len(address) >= len("data:") && strings.EqualFold(address[:len("data:")], "data:") {
-				source = previewRasterImage(address)
+				image = previewRasterImage(address, retained)
 			} else {
-				source = previewHTTPSImage(address)
+				image.url = previewHTTPSImage(address)
 			}
 		}
-		if source != "" {
-			images = append(images, source)
+		if image.encoding != nil || image.url != "" {
+			preview.images = append(preview.images, image)
 		}
 	}
 	addImagePart := func(part map[string]any) {
@@ -168,13 +226,8 @@ func playgroundOutput(out gin.H, operation modelruntime.Operation, data []byte) 
 			addContent(value["segments"])
 		}
 	}
-	if len(texts) > 0 {
-		out["text"] = strings.Join(texts, "\n")
-	}
-	if len(images) > 0 {
-		out["images"] = images
-		out["media_kind"] = "image"
-	}
+	preview.text = strings.Join(texts, "\n")
+	return preview
 }
 
 func previewObject(value any) map[string]any {
@@ -199,7 +252,7 @@ func previewHTTPSImage(raw string) string {
 	return raw
 }
 
-func previewRasterImage(value string) string {
+func previewRasterImage(value string, retained bool) playgroundPreviewImage {
 	encoded := strings.TrimSpace(value)
 	var declared string
 	if header, payload, ok := strings.Cut(encoded, ","); ok {
@@ -208,35 +261,57 @@ func previewRasterImage(value string) string {
 		var isBase64 bool
 		declared, isBase64 = strings.CutSuffix(mediaType, ";base64")
 		if !isData || !isBase64 || !strings.HasPrefix(declared, "image/") {
-			return ""
+			return playgroundPreviewImage{}
 		}
 		if declared == "image/jpg" {
 			declared = "image/jpeg"
 		}
 		encoded = payload
 	}
-	if encoded == "" || len(encoded) > 14<<20 {
-		return ""
+	if encoded == "" || !retained && len(encoded) > maxInlinePreviewBase64Bytes {
+		return playgroundPreviewImage{}
 	}
-	raw, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
-		raw, err = base64.RawStdEncoding.DecodeString(encoded)
+	encoding, size := previewBase64Encoding(encoded)
+	if encoding == nil {
+		return playgroundPreviewImage{}
 	}
-	if err != nil {
-		return ""
-	}
-	config, format, err := image.DecodeConfig(bytes.NewReader(raw))
+	config, format, err := image.DecodeConfig(base64.NewDecoder(encoding, strings.NewReader(encoded)))
 	if err != nil || config.Width <= 0 || config.Height <= 0 {
-		return ""
+		return playgroundPreviewImage{}
 	}
 	switch format {
 	case "png", "jpeg", "webp", "gif":
 		mediaType := "image/" + format
 		if declared == "" || declared == mediaType {
-			return "data:" + mediaType + ";base64," + base64.StdEncoding.EncodeToString(raw)
+			return playgroundPreviewImage{encoded: encoded, mediaType: mediaType, encoding: encoding, size: size}
 		}
 	}
-	return ""
+	return playgroundPreviewImage{}
+}
+
+// Check the complete payload without allocating a decoded copy. The preview
+// JSON needs only the image header; the media request decodes the chosen image.
+func previewBase64Encoding(encoded string) (*base64.Encoding, int) {
+	var length, padding int
+	for i := range len(encoded) {
+		b := encoded[i]
+		switch {
+		case b == '\r' || b == '\n':
+		case b == '=':
+			padding++
+		case padding == 0 && (b >= 'A' && b <= 'Z' || b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '+' || b == '/'):
+			length++
+		default:
+			return nil, 0
+		}
+	}
+	if padding == 0 && length%4 != 1 {
+		return base64.RawStdEncoding, base64.RawStdEncoding.DecodedLen(length)
+	}
+	if padding > 0 && padding <= 2 && (length+padding)%4 == 0 {
+		return base64.StdEncoding, base64.StdEncoding.DecodedLen(length+padding) - padding
+	}
+	return nil, 0
 }
 
 func embeddingPreview(raw any) gin.H {

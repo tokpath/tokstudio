@@ -6695,12 +6695,24 @@
             "name": "view",
             "in": "query",
             "required": false,
-            "description": "Use preview for the structured browser preview. Omit to read the original result.",
+            "description": "Use preview for the structured browser preview or image for one retained raster image. Omit to read the original result.",
             "schema": {
               "type": "string",
               "enum": [
-                "preview"
+                "preview",
+                "image"
               ]
+            }
+          },
+          {
+            "name": "index",
+            "in": "query",
+            "required": false,
+            "description": "Zero-based position in the preview images array. Required with view=image. The position must identify a retained raster image.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
             }
           }
         ],
@@ -6735,11 +6747,35 @@
                   "type": "string",
                   "contentEncoding": "binary"
                 }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
+                }
               }
             },
             "headers": {
               "X-TokenHub-Request-ID": {
-                "description": "Stable request ID returned with a preview.",
+                "description": "Stable request ID returned with a preview or preview image.",
                 "schema": {
                   "type": "string",
                   "format": "uuid"
@@ -6828,7 +6864,7 @@
             }
           }
         },
-        "description": "With view=preview, returns the same result preview as the playground. Video and playable audio previews contain metadata and the original result link. With view omitted, returns the original model output or binary. Expired or unavailable temporary results return HTTP 410."
+        "description": "With view=preview, returns the same result preview as the playground. Video and playable audio previews contain metadata and the original result link. With view=image, reads an embedded raster image using its index in the preview. With view omitted, returns the original model output or binary. Expired or unavailable temporary results return HTTP 410."
       }
     },
     "/v1/me/playground": {
@@ -49767,7 +49803,7 @@
               "type": "string"
             },
             "maxItems": 4,
-            "description": "Previewable images using absolute HTTPS links or validated raster data URLs."
+            "description": "Previewable images using authenticated relative paths for retained raster images, absolute HTTPS links, or validated raster data URLs when temporary storage is unavailable."
           },
           "media_kind": {
             "type": "string",

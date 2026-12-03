@@ -42,10 +42,13 @@ test('owned temporary result offers an optional playground preview alongside the
   const view = result.parameters.find(parameter => parameter.name === 'view');
   assert.equal(view.in, 'query');
   assert.equal(view.required, false);
-  assert.deepEqual(view.schema.enum, ['preview']);
+  assert.deepEqual(view.schema.enum, ['preview', 'image']);
+  const index = result.parameters.find(parameter => parameter.name === 'index');
+  assert.equal(index.in, 'query');
+  assert.deepEqual(index.schema, { type: 'integer', minimum: 0, maximum: 3 });
   const content = result.responses['200'].content;
   assert.deepEqual(content['application/json'].schema.anyOf, [{ $ref: '#/components/schemas/PlaygroundResult' }, {}]);
-  for (const mediaType of ['application/octet-stream', 'audio/*', 'video/*']) {
+  for (const mediaType of ['application/octet-stream', 'audio/*', 'video/*', 'image/png', 'image/jpeg', 'image/webp', 'image/gif']) {
     assert.equal(content[mediaType].schema.contentEncoding, 'binary');
   }
   assert.equal(result.responses['200'].headers['X-TokenHub-Request-ID'].schema.format, 'uuid');

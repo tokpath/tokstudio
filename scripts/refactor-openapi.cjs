@@ -169,24 +169,28 @@ for (const pathname of ['/v1/me/orders/{id}/payment/open', '/v1/me/orders/{id}/p
 }
 add('get','/v1/me/requests/{id}','Own usage, exact billing components and source allocation','Request');
 const result = add('get','/v1/me/requests/{id}/result','Read or preview an owned private temporary result',{});
-result.description = 'With view=preview, returns the same result preview as the playground. Video and playable audio previews contain metadata and the original result link. With view omitted, returns the original model output or binary. Expired or unavailable temporary results return HTTP 410.';
-result.parameters.push({
-  ...query('view','Use preview for the structured browser preview. Omit to read the original result.'),
-  schema:{type:'string',enum:['preview']},
-});
+result.description = 'With view=preview, returns the same result preview as the playground. Video and playable audio previews contain metadata and the original result link. With view=image, reads an embedded raster image using its index in the preview. With view omitted, returns the original model output or binary. Expired or unavailable temporary results return HTTP 410.';
+result.parameters.push(
+  {...query('view','Use preview for the structured browser preview or image for one retained raster image. Omit to read the original result.'),schema:{type:'string',enum:['preview','image']}},
+  {...query('index','Zero-based position in the preview images array. Required with view=image. The position must identify a retained raster image.'),schema:{type:'integer',minimum:0,maximum:3}},
+);
 const originalResultBinary = {schema:{type:'string',contentEncoding:'binary'}};
 result.responses['200'].content = {
   'application/json':{schema:{anyOf:[ref('PlaygroundResult'),{}]}},
   'application/octet-stream':originalResultBinary,
   'audio/*':originalResultBinary,
   'video/*':originalResultBinary,
+  'image/png':originalResultBinary,
+  'image/jpeg':originalResultBinary,
+  'image/webp':originalResultBinary,
+  'image/gif':originalResultBinary,
 };
 result.responses['200'].headers = {
-  'X-TokenHub-Request-ID':{description:'Stable request ID returned with a preview.',schema:uuid},
+  'X-TokenHub-Request-ID':{description:'Stable request ID returned with a preview or preview image.',schema:uuid},
 };
 const previewFields = schemas.PlaygroundResult.properties;
 previewFields.images.maxItems = 4;
-previewFields.images.description = 'Previewable images using absolute HTTPS links or validated raster data URLs.';
+previewFields.images.description = 'Previewable images using authenticated relative paths for retained raster images, absolute HTTPS links, or validated raster data URLs when temporary storage is unavailable.';
 previewFields.vector_summary.description = 'Embedding result overview. Count is the number of returned entries. Dimensions is present when all entries contain numeric vectors of a known, uniform length.';
 previewFields.vector_summary.properties.count.minimum = 0;
 previewFields.vector_summary.properties.dimensions.minimum = 1;

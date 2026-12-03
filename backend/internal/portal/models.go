@@ -437,10 +437,25 @@ func (a *Application) requestDetail(c *gin.Context) {
 func (a *Application) requestResult(c *gin.Context) {
 	ctx := c.Request.Context()
 	customerID, requestID := subject(c).Customer.Customer.ID, c.Param("id")
-	if c.Query("view") == "preview" {
+	view := c.Query("view")
+	if view == "preview" || view == "image" {
+		var imageIndex int
+		if view == "image" {
+			index := c.Query("index")
+			var err error
+			imageIndex, err = strconv.Atoi(index)
+			if err != nil || imageIndex < 0 || imageIndex >= maxPlaygroundPreviewImages || index != strconv.Itoa(imageIndex) {
+				handleError(c, modelruntime.ErrInvalidRequest)
+				return
+			}
+		}
 		request, meta, result, err := a.Usage.ReadCustomerResultPreview(ctx, customerID, requestID)
 		if err != nil {
 			handleError(c, err)
+			return
+		}
+		if view == "image" {
+			writeResultPreviewImage(c, request, result, imageIndex)
 			return
 		}
 		writeResultPreview(c, http.StatusOK, request, meta, result)

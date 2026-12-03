@@ -8,15 +8,19 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"github.com/tokpath/tokstudio/backend/internal/usage"
 )
 
 func TestPlaygroundOutputPreviewsProviderImages(t *testing.T) {
@@ -60,6 +64,13 @@ func TestPlaygroundOutputPreviewsProviderImages(t *testing.T) {
 			images:    []string{dataURL, otherURL},
 		},
 		{
+			name:      "messages collects images with text",
+			raw:       fmt.Sprintf(`{"content":[{"type":"text","text":"caption"},{"type":"image","b64_json":%q}]}`, base64Image),
+			text:      "caption",
+			operation: modelruntime.Messages,
+			images:    []string{dataURL},
+		},
+		{
 			name:      "embedded data must be a verified raster with a matching image MIME",
 			raw:       fmt.Sprintf(`{"data":[{"b64_json":%q},{"b64_json":%q},{"b64_json":%q},{"url":"javascript:alert(1)"}]}`, "data:image/svg+xml;base64,"+base64Image, "data:image/jpeg;base64,"+base64Image, "iVBORw0KGgo="),
 			operation: modelruntime.Image,
@@ -72,12 +83,23 @@ func TestPlaygroundOutputPreviewsProviderImages(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			out := gin.H{}
-			playgroundOutput(out, test.operation, []byte(test.raw))
-			images, _ := out["images"].([]string)
-			text, _ := out["text"].(string)
-			if text != test.text || !slices.Equal(images, test.images) || (out["media_kind"] == "image") != (len(test.images) > 0) {
-				t.Fatalf("preview text=%q images=%v kind=%v", text, images, out["media_kind"])
+			const resultURL = "/api/v1/me/requests/fixture/result"
+			for _, url := range []string{"", resultURL} {
+				expected := slices.Clone(test.images)
+				if url != "" {
+					for index, source := range expected {
+						if strings.HasPrefix(source, "data:") {
+							expected[index] = fmt.Sprintf("%s?view=image&index=%d", url, index)
+						}
+					}
+				}
+				out := gin.H{}
+				playgroundOutput(test.operation, []byte(test.raw), maxPlaygroundPreviewImages, url != "").write(out, url)
+				images, _ := out["images"].([]string)
+				text, _ := out["text"].(string)
+				if text != test.text || !slices.Equal(images, expected) || (out["media_kind"] == "image") != (len(expected) > 0) {
+					t.Fatalf("preview text=%q images=%v kind=%v", text, images, out["media_kind"])
+				}
 			}
 		})
 	}
@@ -119,7 +141,7 @@ func TestPlaygroundOutputPreviewsTextAndVectorMetadata(t *testing.T) {
 		{modelruntime.Transcription, `"plain text"`, "plain text"},
 	} {
 		out := gin.H{}
-		playgroundOutput(out, test.operation, []byte(test.raw))
+		playgroundOutput(test.operation, []byte(test.raw), maxPlaygroundPreviewImages, false).write(out, "")
 		if out["text"] != test.text || len(out) != 1 {
 			t.Errorf("%s preview is %v, want %q", test.raw, out, test.text)
 		}
@@ -137,7 +159,7 @@ func TestPlaygroundOutputPreviewsTextAndVectorMetadata(t *testing.T) {
 		{`{"object":"list"}`, nil, nil},
 	} {
 		out := gin.H{}
-		playgroundOutput(out, modelruntime.Embedding, []byte(test.raw))
+		playgroundOutput(modelruntime.Embedding, []byte(test.raw), maxPlaygroundPreviewImages, false).write(out, "")
 		summary, _ := out["vector_summary"].(gin.H)
 		if summary["count"] != test.count || summary["dimensions"] != test.dimensions || out["text"] != nil {
 			t.Errorf("%s preview is %v, want count=%v dimensions=%v", test.raw, out, test.count, test.dimensions)
@@ -145,8 +167,46 @@ func TestPlaygroundOutputPreviewsTextAndVectorMetadata(t *testing.T) {
 	}
 }
 
+func TestPlaygroundRetainedImageCanExceedInlineLimit(t *testing.T) {
+	var picture bytes.Buffer
+	encoder := png.Encoder{CompressionLevel: png.NoCompression}
+	if err := encoder.Encode(&picture, image.NewNRGBA(image.Rect(0, 0, 2048, 1376))); err != nil {
+		t.Fatal(err)
+	}
+	encoded := base64.StdEncoding.EncodeToString(picture.Bytes())
+	if len(encoded) <= maxInlinePreviewBase64Bytes {
+		t.Fatalf("fixture needs a Base64 image beyond the inline limit, got %d bytes", len(encoded))
+	}
+	result := modelruntime.Result{Output: json.RawMessage(fmt.Sprintf(`{"data":[{"b64_json":%q}]}`, encoded))}
+	r := usage.Request{ID: uuid.NewString(), Status: "completed", Operation: modelruntime.Image}
+	retained := &usage.ResultInfo{ExpiresAt: time.Now().Add(time.Minute)}
+	resultURL := "/api/v1/me/requests/" + r.ID + "/result"
+	assertResponse := func(meta *usage.ResultInfo, images []string) {
+		t.Helper()
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		writeResultPreview(c, http.StatusOK, r, meta, result)
+		var body struct{ Images []string }
+		if recorder.Body.Len() > 1024 || json.Unmarshal(recorder.Body.Bytes(), &body) != nil || !slices.Equal(body.Images, images) {
+			t.Fatalf("unexpected image preview length=%d image count=%d, want %d images", recorder.Body.Len(), len(body.Images), len(images))
+		}
+	}
+	assertResponse(nil, nil)
+	assertResponse(retained, []string{resultURL + "?view=image&index=0"})
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	writeResultPreviewImage(c, r, result, 0)
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Content-Type") != "image/png" || !bytes.Equal(recorder.Body.Bytes(), picture.Bytes()) {
+		t.Fatalf("unexpected raster response status=%d type=%q size=%d", recorder.Code, recorder.Header().Get("Content-Type"), recorder.Body.Len())
+	}
+}
+
 func TestPostgresPlaygroundImagePreviewAndOriginalResult(t *testing.T) {
 	f := setupPortal(t)
+	if f.a.ObjectStore == nil {
+		f.a.Usage.ResultStore = &modelTaskTestStore{}
+	}
 	model := f.configureExternalCatalog(t, "http://127.0.0.1:19001", modelruntime.Image)
 	const owner = "image-preview@model-task.test"
 	_, secret := f.modelTaskClient(t, owner)
@@ -157,11 +217,16 @@ func TestPostgresPlaygroundImagePreviewAndOriginalResult(t *testing.T) {
 	}
 	var calls atomic.Int64
 	const imageURL = "https://example.test/image.png?token=%2B"
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	encoded := base64.RawStdEncoding.EncodeToString(picture.Bytes())
 	f.a.Usage.Runtime = playgroundRuntimeFunc(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
 		calls.Add(1)
 		return modelruntime.Result{
-			State: "completed", ContentType: "application/json",
-			Output: json.RawMessage(`{"data":[{"url":"` + imageURL + `"}],"extra":"original result"}`),
+			State:  "completed",
+			Output: json.RawMessage(fmt.Sprintf(`{"data":[{"url":%q},{"b64_json":%q}],"extra":"original result"}`, imageURL, encoded)),
 			Usage: modelruntime.Usage{Reliable: true, Source: "verified_output",
 				Measurements: []modelruntime.Measurement{{Component: "output_image_images", Unit: "image", Quantity: "1"}}},
 		}, nil
@@ -173,12 +238,13 @@ func TestPostgresPlaygroundImagePreviewAndOriginalResult(t *testing.T) {
 	mustOK(t, status, immediate)
 	id, _ := immediate["request_id"].(string)
 	path := "/v1/me/requests/" + id + "/result"
+	imagePath := path + "?view=image&index=1"
 	checkPreview := func(body map[string]any, header http.Header) {
 		t.Helper()
 		images, _ := body["images"].([]any)
 		if id == "" || body["request_id"] != id || body["status"] != "completed" || body["charged_atg"] != "0.25" ||
 			body["result_url"] != "/api"+path || body["result_expires_at"] == nil || header.Get("X-TokenHub-Request-ID") != id ||
-			body["media_kind"] != "image" || body["extra"] != nil || len(images) != 1 || images[0] != imageURL {
+			body["media_kind"] != "image" || body["extra"] != nil || len(images) != 2 || images[0] != imageURL || images[1] != "/api"+imagePath {
 			t.Fatalf("unexpected image preview %v", body)
 		}
 	}
@@ -190,17 +256,36 @@ func TestPostgresPlaygroundImagePreviewAndOriginalResult(t *testing.T) {
 		mustOK(t, status, preview)
 		checkPreview(preview, headers)
 	}
+	response, err := f.client.Get(f.server.URL + imagePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	media, err := io.ReadAll(response.Body)
+	response.Body.Close()
+	if err != nil || response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "image/png" ||
+		response.Header.Get("Cache-Control") != "no-store" || response.Header.Get("X-TokenHub-Request-ID") != id ||
+		response.ContentLength != int64(picture.Len()) || !bytes.Equal(media, picture.Bytes()) {
+		t.Fatalf("unexpected preview image status=%d type=%q size=%d: %v", response.StatusCode, response.Header.Get("Content-Type"), len(media), err)
+	}
+	status, failure, _ := f.call(t, "GET", path+"?view=image&index=0", nil, "")
+	mustPlaygroundError(t, status, failure, http.StatusGone, "result_unavailable")
+	status, failure, _ = f.call(t, "GET", path+"?view=image&index=4", nil, "")
+	mustPlaygroundError(t, status, failure, http.StatusBadRequest, "invalid_input")
+
 	status, original, _ := f.call(t, "GET", path, nil, "")
 	mustOK(t, status, original)
-	if original["data"] == nil || original["extra"] != "original result" || original["images"] != nil || calls.Load() != 1 {
+	items, _ := original["data"].([]any)
+	if len(items) != 2 || previewObject(items[1])["b64_json"] != encoded || original["extra"] != "original result" || original["images"] != nil || calls.Load() != 1 {
 		t.Fatalf("download or previews changed the original result or call count: %v, %d", original, calls.Load())
 	}
 
 	const foreign = "foreign-preview@model-task.test"
 	f.registered(t, foreign)
 	f.login(t, "customer", foreign, "customer-password-test")
-	status, failure, _ := f.call(t, "GET", path+"?view=preview", nil, "")
-	mustPlaygroundError(t, status, failure, http.StatusNotFound, "not_found")
+	for _, endpoint := range []string{path + "?view=preview", imagePath} {
+		status, failure, _ := f.call(t, "GET", endpoint, nil, "")
+		mustPlaygroundError(t, status, failure, http.StatusNotFound, "not_found")
+	}
 	f.login(t, "customer", owner, "customer-password-test")
 	var objectKey string
 	if err := f.a.DB.Table("usage_results").Select("object_key").Where("request_id=?", id).Scan(&objectKey).Error; err != nil || objectKey == "" {
@@ -214,6 +299,8 @@ func TestPostgresPlaygroundImagePreviewAndOriginalResult(t *testing.T) {
 	if err := f.a.DB.Exec("UPDATE usage_results SET expires_at=clock_timestamp()-interval '1 minute' WHERE request_id=?", id).Error; err != nil {
 		t.Fatal(err)
 	}
-	status, failure, _ = f.call(t, "GET", path+"?view=preview", nil, "")
-	mustPlaygroundError(t, status, failure, http.StatusGone, "result_unavailable")
+	for _, endpoint := range []string{path + "?view=preview", imagePath} {
+		status, failure, _ := f.call(t, "GET", endpoint, nil, "")
+		mustPlaygroundError(t, status, failure, http.StatusGone, "result_unavailable")
+	}
 }

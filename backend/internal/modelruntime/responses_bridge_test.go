@@ -30,7 +30,7 @@ func TestCodexResponsesBridgePreservesClientProtocolAndUsage(t *testing.T) {
 			`{"type":"response.content_part.added","item_id":"msg_test","output_index":0,"content_index":0,"part":{"type":"output_text","text":"","annotations":[]}}`,
 			`{"type":"response.output_text.delta","item_id":"msg_test","output_index":0,"content_index":0,"delta":"ok"}`,
 			`{"type":"response.output_text.done","item_id":"msg_test","output_index":0,"content_index":0,"text":"ok"}`,
-			`{"type":"response.completed","response":{"id":"resp_test","object":"response","created_at":123,"model":"upstream-exact-model","status":"completed","output":[{"id":"msg_test","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[]}]}],"usage":{"input_tokens":6,"input_tokens_details":{"cached_tokens":2},"output_tokens":3,"total_tokens":9}}}`,
+			`{"type":"response.completed","response":{"id":"resp_test","object":"response","created_at":123,"model":"upstream-exact-model","status":"completed","output":[{"id":"msg_test","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[]}]}],"usage":{"input_tokens":6,"input_tokens_details":{"cached_tokens":2,"cache_write_tokens":3,"cache_write_tokens_details":{"ttl_30m_tokens":1,"ttl_12h_tokens":2}},"output_tokens":3,"total_tokens":9}}}`,
 		} {
 			fmt.Fprintf(w, "data: %s\n\n", event)
 		}
@@ -75,7 +75,9 @@ func TestCodexResponsesBridgePreservesClientProtocolAndUsage(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				cap := DefaultBilling(Responses).Capability(Responses, stream)
+				profile := DefaultBilling(Responses)
+				profile.Input[0].CacheWrite = []string{"30m", "12h"}
+				cap := profile.Capability(Responses, stream)
 				a := testAttempt("", cap)
 				a.SubscriptionKind, a.SubscriptionAccountID, a.SubscriptionOutputLimit = subscriptionauth.Codex, "account", 20
 				var output strings.Builder
@@ -87,6 +89,7 @@ func TestCodexResponsesBridgePreservesClientProtocolAndUsage(t *testing.T) {
 				if err != nil || out.State != "completed" || !out.Usage.Reliable || out.Cost != nil {
 					t.Fatalf("bridge state=%s usage=%+v err=%v", out.State, out.Usage, err)
 				}
+				assertCacheUsage(t, out.Usage, map[string]int64{"input": 1, "cache": 2, "cache_write_30m": 1, "cache_write_12h": 2, "output": 3})
 				marker := sample.response
 				if stream {
 					marker = sample.streamEvent

@@ -142,12 +142,10 @@ func (s CommerceCatalog) saveSupplierModel(ctx context.Context, actor string, in
 	in.ProviderID = credential.ProviderID
 	in.SubscriptionKind = credential.SubscriptionKind
 	in.SubscriptionInputLimit, in.SubscriptionOutputLimit = 0, 0
+	in.BaseURL = strings.TrimSpace(in.BaseURL)
 	switch in.Provider {
 	case "openai", "anthropic", "gemini", "openrouter", "elevenlabs":
 	default:
-		return ErrInvalidInput
-	}
-	if in.BaseURL != "" && in.Provider != "openai" && in.Provider != "anthropic" && in.Provider != "openrouter" {
 		return ErrInvalidInput
 	}
 	in.CostProvider, in.CostModel = in.Provider, in.Model
@@ -165,7 +163,7 @@ func (s CommerceCatalog) saveSupplierModel(ctx context.Context, actor string, in
 	}
 	if in.BaseURL != "" {
 		u, e := url.Parse(in.BaseURL)
-		if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") {
+		if e != nil || u.Hostname() == "" || u.User != nil || u.ForceQuery || u.RawQuery != "" || strings.Contains(in.BaseURL, "#") || (u.Scheme != "https" && u.Scheme != "http") {
 			return ErrInvalidInput
 		}
 	}
@@ -243,7 +241,13 @@ func applySupplierModel(upstream *UpstreamModel, model SupplierModel, identity s
 	upstream.SubscriptionKind = model.SubscriptionKind
 	upstream.SubscriptionInputLimit = model.SubscriptionInputLimit
 	upstream.SubscriptionOutputLimit = model.SubscriptionOutputLimit
-	upstream.Endpoints = supplierEndpoints(model)
+	upstream.ProviderBaseURL = ""
+	if modelruntime.UsesNativeBaseURL(model.Provider) {
+		upstream.ProviderBaseURL = model.BaseURL
+		upstream.Endpoints = nil
+	} else {
+		upstream.Endpoints = supplierEndpoints(model)
+	}
 	upstream.Capabilities = model.Capabilities
 	upstream.SupplierModelID = model.ID
 }

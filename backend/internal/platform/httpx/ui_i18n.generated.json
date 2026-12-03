@@ -269,6 +269,24 @@
     "1 · Dipilih",
     "1 · เลือกแล้ว"
   ],
+  "1 小时": [
+    "1 小时",
+    "1 hour",
+    "1時間",
+    "1 час",
+    "1 घंटा",
+    "1 jam",
+    "1 ชั่วโมง"
+  ],
+  "12 小时": [
+    "12 小时",
+    "12 hours",
+    "12時間",
+    "12 часов",
+    "12 घंटे",
+    "12 jam",
+    "12 ชั่วโมง"
+  ],
   "2 · 在 API Key 页面创建密钥并保存到环境变量": [
     "2 · 在 API Key 页面创建密钥并保存到环境变量",
     "2 · Create a secret on the API Key page and store it in the environment variable",
@@ -304,6 +322,24 @@
     "3 · सार्वजनिक मॉडल चुनें",
     "3 · Pilih model awam",
     "3 · เลือกโมเดลสาธารณะ"
+  ],
+  "30 分钟": [
+    "30 分钟",
+    "30 minutes",
+    "30分",
+    "30 минут",
+    "30 मिनट",
+    "30 minit",
+    "30 นาที"
+  ],
+  "5 分钟": [
+    "5 分钟",
+    "5 minutes",
+    "5分",
+    "5 минут",
+    "5 मिनट",
+    "5 minit",
+    "5 นาที"
   ],
   "6位数字或大写字母，小写输入会自动转为大写。": [
     "6位数字或大写字母，小写输入会自动转为大写。",
@@ -1916,14 +1952,14 @@
     "Sumber ini tidak lagi tersedia.",
     "ทรัพยากรนี้ไม่พร้อมใช้งานแล้ว"
   ],
-  "Token 输入会自动列出普通输入和缓存读取两个单价；缓存写入归普通输入，不重复计费。": [
-    "Token 输入会自动列出普通输入和缓存读取两个单价；缓存写入归普通输入，不重复计费。",
-    "Token input automatically has separate rates for regular input and cache reads. Cache writes count as regular input, without double charging.",
-    "Token 入力には通常入力とキャッシュ読み取りの単価が自動で用意されます。キャッシュ書き込みは通常入力に含まれ、重複課金しません。",
-    "Для токенов ввода автоматически выделяются обычный ввод и чтение кеша. Запись в кеш относится к обычному вводу без двойного начисления.",
-    "टोकन इनपुट में नियमित इनपुट और कैश पठन की अलग दरें अपने आप होती हैं। कैश लेखन दोहरा शुल्क लिए बिना नियमित इनपुट गिना जाता है।",
-    "Input token secara automatik mempunyai kadar berasingan untuk input biasa dan bacaan cache. Tulisan cache dikira sebagai input biasa, tanpa caj berganda.",
-    "อินพุตโทเคนมีอัตราแยกสำหรับอินพุตปกติและการอ่านแคชโดยอัตโนมัติ การเขียนแคชนับเป็นอินพุตปกติโดยไม่เรียกเก็บซ้ำ"
+  "Token 输入会自动列出普通输入和缓存读取两个单价。": [
+    "Token 输入会自动列出普通输入和缓存读取两个单价。",
+    "Token input has separate rates for regular input and cache reads.",
+    "トークン入力には通常入力とキャッシュ読み取りの単価が個別に表示されます。",
+    "Для входных токенов отдельно указываются тарифы обычного ввода и чтения из кеша.",
+    "इनपुट टोकन के लिए सामान्य इनपुट और कैश रीड की दरें अलग-अलग दिखाई जाती हैं।",
+    "Input token memaparkan kadar berasingan untuk input biasa dan bacaan cache.",
+    "อินพุตโทเค็นจะแสดงราคาแยกสำหรับอินพุตปกติและการอ่านแคช"
   ],
   "Too many requests. Try again later.": [
     "请求过于频繁，请稍后重试。",
@@ -16955,15 +16991,6 @@
     "Rekod penuh tanggungjawab ·",
     "ข้อมูลภาระทั้งหมด ·"
   ],
-  "官方供应商通常留空。兼容服务填写供应商公布的 API Base URL，具体调用路径由系统生成。": [
-    "官方供应商通常留空。兼容服务填写供应商公布的 API Base URL，具体调用路径由系统生成。",
-    "Usually leave empty for official providers. For compatible services, enter the provider's API Base URL; the system builds request paths.",
-    "公式供給元は通常空欄にします。互換サービスでは API Base URL を入力します。呼出パスはシステムが生成します。",
-    "Для официальных поставщиков обычно оставьте пустым. Для совместимых сервисов укажите API Base URL; пути запросов создаст система.",
-    "आधिकारिक प्रदाताओं के लिए आमतौर पर खाली छोड़ें। संगत सेवाओं के लिए प्रदाता का API Base URL दर्ज करें; सिस्टम अनुरोध पथ बनाता है।",
-    "Biasanya biarkan kosong untuk penyedia rasmi. Untuk perkhidmatan serasi, masukkan API Base URL penyedia; sistem membina laluan permintaan.",
-    "โดยทั่วไปให้เว้นว่างสำหรับผู้ให้บริการทางการ สำหรับบริการที่เข้ากันได้ ให้ป้อน API Base URL ของผู้ให้บริการ แล้วระบบจะสร้างเส้นทางคำขอ"
-  ],
   "官方入口由部署配置维护。OEM 自行登记域名和配置 DNS；平台检查验证结果后启用，也可以停用域名。": [
     "官方入口由部署配置维护。OEM 自行登记域名和配置 DNS；平台检查验证结果后启用，也可以停用域名。",
     "The official address is maintained in deployment settings. OEMs register their domains and configure DNS; the platform reviews verification results and activates or disables domains.",
@@ -25423,6 +25450,15 @@
     "सहमत ATG मूल्य पर",
     "Pada harga ATG yang dipersetujui",
     "ตามราคา ATG ที่ตกลง"
+  ],
+  "按缓存时长": [
+    "按缓存时长",
+    "By cache lifetime",
+    "キャッシュ保持時間別",
+    "По сроку хранения кеша",
+    "कैश की अवधि के अनुसार",
+    "Mengikut tempoh cache",
+    "ตามอายุแคช"
   ],
   "按能力分别设置输入与输出的计量方式，按模态组合且不重复计费。未启用且没有经营方上架的模型可留空，保存后立即生效。已启用或已上架模型的变更请填写生效时间，提交后立即通知。": [
     "按能力分别设置输入与输出的计量方式，按模态组合且不重复计费。未启用且没有经营方上架的模型可留空，保存后立即生效。已启用或已上架模型的变更请填写生效时间，提交后立即通知。",
@@ -36377,6 +36413,15 @@
     "Biarkan kosong untuk menyimpan semua ATG. Mengisinya bermakna anda melepaskan baki ATG secara jelas. Baki bayaran diuruskan secara berasingan semasa penutupan akaun.",
     "เว้นว่างเพื่อเก็บ ATG ทั้งหมด การกรอกคือการยืนยันสละ ATG ที่เหลือ ยอดเงินชำระจะจัดการแยกต่างหากระหว่างปิดบัญชี"
   ],
+  "留空使用所选协议的官方地址。使用代理或兼容服务时，填写其 API Base URL，系统会生成具体调用路径。": [
+    "留空使用所选协议的官方地址。使用代理或兼容服务时，填写其 API Base URL，系统会生成具体调用路径。",
+    "Leave blank to use the official endpoint for the selected protocol. For a proxy or compatible service, enter its API Base URL. The system builds the request paths.",
+    "空欄の場合は、選択したプロトコルの公式エンドポイントを使用します。プロキシや互換サービスを使う場合は、その API Base URL を入力してください。リクエストパスは自動で生成されます。",
+    "Оставьте поле пустым, чтобы использовать официальный адрес выбранного протокола. Для прокси или совместимого сервиса укажите его API Base URL. Система сформирует пути запросов.",
+    "चुने हुए प्रोटोकॉल के आधिकारिक एंडपॉइंट का उपयोग करने के लिए इसे खाली छोड़ें। प्रॉक्सी या संगत सेवा के लिए उसका API Base URL दर्ज करें। सिस्टम अनुरोध के पथ बनाएगा।",
+    "Biarkan kosong untuk menggunakan titik akhir rasmi protokol yang dipilih. Untuk proksi atau perkhidmatan serasi, masukkan API Base URL perkhidmatan tersebut. Sistem akan membina laluan permintaan.",
+    "เว้นว่างเพื่อใช้ปลายทางอย่างเป็นทางการของโปรโตคอลที่เลือก หากใช้พร็อกซีหรือบริการที่เข้ากันได้ ให้ป้อน API Base URL ของบริการนั้น ระบบจะสร้างเส้นทางคำขอให้"
+  ],
   "留空使用默认值。上传图片后，保存外观才会在网站生效。": [
     "留空使用默认值。上传图片后，保存外观才会在网站生效。",
     "Leave fields empty to use defaults. Uploaded images take effect after you save the appearance.",
@@ -39986,6 +40031,15 @@
     "Gunakan token agregat apabila huluan hanya menyediakan jumlah token. Untuk modaliti berasingan, sahkan data penggunaan yang boleh dipercayai dan pilih satu pengukuran setiap satu untuk teks, imej, audio dan video.",
     "ใช้โทเคนรวมเมื่อต้นทางให้เพียงยอดโทเคนรวม หากแยกประเภทสื่อ ให้ตรวจสอบข้อมูลการใช้งานที่เชื่อถือได้และเลือกวิธีวัดอย่างละหนึ่งสำหรับข้อความ ภาพ เสียง และวิดีโอ"
   ],
+  "统一单价": [
+    "统一单价",
+    "Single rate",
+    "一律単価",
+    "Единый тариф",
+    "एक दर",
+    "Kadar tunggal",
+    "ราคาเดียว"
+  ],
   "统计范围": [
     "统计范围",
     "Reporting scope",
@@ -40282,6 +40336,42 @@
     "कैश लिखना",
     "Tulisan cache",
     "เขียนแคช"
+  ],
+  "缓存写入（1 小时）": [
+    "缓存写入（1 小时）",
+    "Cache write (1 hour)",
+    "キャッシュ書き込み（1時間）",
+    "Запись в кеш (1 час)",
+    "कैश लेखन (1 घंटा)",
+    "Penulisan cache (1 jam)",
+    "เขียนแคช (1 ชั่วโมง)"
+  ],
+  "缓存写入（12 小时）": [
+    "缓存写入（12 小时）",
+    "Cache write (12 hours)",
+    "キャッシュ書き込み（12時間）",
+    "Запись в кеш (12 часов)",
+    "कैश लेखन (12 घंटे)",
+    "Penulisan cache (12 jam)",
+    "เขียนแคช (12 ชั่วโมง)"
+  ],
+  "缓存写入（30 分钟）": [
+    "缓存写入（30 分钟）",
+    "Cache write (30 minutes)",
+    "キャッシュ書き込み（30分）",
+    "Запись в кеш (30 минут)",
+    "कैश लेखन (30 मिनट)",
+    "Penulisan cache (30 minit)",
+    "เขียนแคช (30 นาที)"
+  ],
+  "缓存写入（5 分钟）": [
+    "缓存写入（5 分钟）",
+    "Cache write (5 minutes)",
+    "キャッシュ書き込み（5分）",
+    "Запись в кеш (5 минут)",
+    "कैश लेखन (5 मिनट)",
+    "Penulisan cache (5 minit)",
+    "เขียนแคช (5 นาที)"
   ],
   "缓存读取": [
     "缓存读取",
@@ -40895,6 +40985,15 @@
     "Pilih sekurang-kurangnya satu keupayaan pembekal.",
     "เลือกความสามารถของผู้จัดหาอย่างน้อยหนึ่งรายการ"
   ],
+  "至少选择一种缓存时长。": [
+    "至少选择一种缓存时长。",
+    "Select at least one cache lifetime.",
+    "キャッシュ保持時間を1つ以上選択してください。",
+    "Выберите хотя бы один срок хранения кеша.",
+    "कैश की कम से कम एक अवधि चुनें।",
+    "Pilih sekurang-kurangnya satu tempoh cache.",
+    "เลือกอายุแคชอย่างน้อยหนึ่งช่วง"
+  ],
   "至少配置一个输入或输出计量项目。": [
     "至少配置一个输入或输出计量项目。",
     "Configure at least one input or output billing item.",
@@ -41452,6 +41551,15 @@
     "मूल्य निर्धारण विधि",
     "Kaedah penetapan harga",
     "วิธีกำหนดราคา"
+  ],
+  "计入普通输入": [
+    "计入普通输入",
+    "Include in regular input",
+    "通常の入力に含める",
+    "Учитывать в обычном вводе",
+    "सामान्य इनपुट में शामिल करें",
+    "Sertakan dalam input biasa",
+    "รวมในอินพุตปกติ"
   ],
   "计划变更 · {kind}": [
     "计划变更 · {kind}",

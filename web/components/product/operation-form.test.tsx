@@ -141,6 +141,48 @@ it("renames a supplier key without showing its ids or requiring a new secret", a
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ name: "OpenAI 备用", enabled: true, id: "credential-one", provider_id: "provider-one", expected_version: 4 });
 });
 
+it.each([["gemini", "Gemini", "gemini-2.5-flash"], ["elevenlabs", "ElevenLabs", "eleven_multilingual_v2"]])("saves, displays, and clears the API Base URL for %s", async (provider, providerLabel, model) => {
+  const choices = [{ value: "key-one", label: "测试供应商密钥", defaults: { provider_id: "provider-one" } }];
+  const posts: Array<{ configuration: { supplier_model: Record<string, JSONValue> } }> = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      const body = JSON.parse(String(init.body));
+      posts.push(body);
+      return Response.json({ id: body.configuration.supplier_model.id, status: "saved" });
+    }
+    return Response.json({ items: String(input).includes("/references/credentials") ? choices : [] });
+  }));
+  const operation: Operation = { name: "model", label: "添加供应商模型", method: "POST", path: "/api/v1/operators/operator-one/providers", fields: [
+    { name: "configuration", label: "供应商模型", kind: "json", required: true },
+  ] };
+  const first = show(operation);
+  const connection = screen.getByRole<HTMLInputElement>("combobox", { name: /^供应商连接/ });
+  await waitFor(() => expect(connection.disabled).toBe(false));
+  fireEvent.focus(connection);
+  fireEvent.click(await screen.findByRole("option", { name: choices[0].label }));
+  await waitFor(() => expect(connection.value).toBe(choices[0].label));
+  fireEvent.change(screen.getByRole("combobox", { name: /^接口协议/ }), { target: { value: provider } });
+  expect((screen.getByRole("option", { name: providerLabel }) as HTMLOptionElement).selected).toBe(true);
+  const baseURL = "https://upstream.example/proxy";
+  fireEvent.change(screen.getByRole("textbox", { name: /^API Base URL/ }), { target: { value: baseURL } });
+  fireEvent.change(screen.getByRole("textbox", { name: /^供应商模型名称/ }), { target: { value: model } });
+  fireEvent.click(screen.getByRole("checkbox", { name: provider === "gemini" ? "对话" : "语音生成", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "添加供应商模型", exact: true }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  const saved = posts[0].configuration.supplier_model;
+  expect(saved).toMatchObject({ provider, model, base_url: baseURL });
+  first.unmount();
+
+  show({ ...operation, label: "编辑供应商模型" }, { id: String(saved.id), version: 1, values: saved });
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: /^API Base URL/ });
+  expect(input.value).toBe(baseURL);
+  await waitFor(() => expect(input.disabled).toBe(false));
+  fireEvent.change(input, { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "编辑供应商模型", exact: true }));
+  await waitFor(() => expect(posts).toHaveLength(2));
+  expect(posts[1].configuration.supplier_model).not.toHaveProperty("base_url");
+});
+
 it("refuses a commission withdrawal minimum below one settlement unit before saving the rule", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);

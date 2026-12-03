@@ -4,12 +4,58 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"math/big"
 	"strings"
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
+
+// EstimateCharge prices each cache-write-enabled token item's total once.
+// The actual split is unknown at admission, so all its tokens can take the
+// highest per-token rate in this particular retail or supply book.
+func (p ResolvedPrice) EstimateCharge(billing *modelruntime.BillingProfile, quantities map[string]string) (*big.Rat, error) {
+	if billing == nil {
+		return p.Charge(quantities)
+	}
+	var reserved map[string]string
+	for _, item := range billing.Input {
+		if len(item.CacheWrite) == 0 {
+			continue
+		}
+		input := item.Key("input")
+		total, ok := quantities[input]
+		if !ok {
+			return nil, fmt.Errorf("missing usage %s", input)
+		}
+		if reserved == nil {
+			reserved = maps.Clone(quantities)
+		}
+		var highest *big.Rat
+		var selected string
+		for _, component := range item.Components("input") {
+			rate, ok := p.matchingRate(component.Key)
+			if !ok || rate.Unit != component.Unit {
+				return nil, fmt.Errorf("%w: unpriced metering component %s", ErrPriceUnavailable, component.Key)
+			}
+			unitRate, err := extremeRate(rate, false)
+			if err != nil {
+				return nil, err
+			}
+			if highest == nil || unitRate.Cmp(highest) > 0 {
+				selected, highest = component.Key, unitRate
+			}
+			reserved[component.Key] = "0"
+		}
+		reserved[selected] = total
+	}
+	if reserved != nil {
+		quantities = reserved
+	}
+	return p.Charge(quantities)
+}
 
 func activePrice(price ResolvedPrice, keys map[string]string) ResolvedPrice {
 	needed := map[string]bool{}

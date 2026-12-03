@@ -41,7 +41,7 @@ func estimateSupplyReservations(quote catalog.ModelQuote, r modelruntime.Request
 }
 
 func reservationCharge(price catalog.ResolvedPrice, q catalog.ModelQuote, r modelruntime.Request, quantities map[string]string) (*big.Rat, error) {
-	total, err := price.Charge(quantities)
+	total, err := price.EstimateCharge(q.Billing.Billing, quantities)
 	if err != nil || q.Billing.Billing == nil || !r.Operation.IsImage() && r.Operation != modelruntime.Video {
 		return total, err
 	}
@@ -71,7 +71,7 @@ func reservationCharge(price catalog.ResolvedPrice, q catalog.ModelQuote, r mode
 			}
 			candidate := r
 			candidate.Params, _ = json.Marshal(selector)
-			amount, err := price.Charge(reservationQuantities(q, candidate))
+			amount, err := price.EstimateCharge(q.Billing.Billing, reservationQuantities(q, candidate))
 			if err != nil {
 				return nil, err
 			}

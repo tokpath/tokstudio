@@ -95,6 +95,8 @@ type Request struct {
 	Input      json.RawMessage `json:"input"`
 	Params     json.RawMessage `json:"params"`
 	InputTypes []string        `json:"input_types"`
+	// Compatible endpoints can omit write counters even when they bill writes.
+	requireCacheWriteEvidence bool
 }
 
 // ResponsesContext expands a connection-local previous response for HTTP/SSE
@@ -140,6 +142,7 @@ type Attempt struct {
 	SubscriptionAccountID   string            `json:"subscription_account_id,omitempty"`
 	SubscriptionOutputLimit int64             `json:"subscription_output_limit,omitempty"`
 	BaseURL                 string            `json:"-"`
+	ProviderBaseURL         string            `json:"-"`
 	Deadline                time.Time         `json:"deadline"`
 	Capability              Capability        `json:"capability"`
 	TaskID                  string            `json:"task_id,omitempty"`

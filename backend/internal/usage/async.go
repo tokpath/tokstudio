@@ -89,6 +89,7 @@ func (s *Service) lifecycleAttempt(request Request, row AttemptRecord, operation
 	for _, u := range candidates {
 		if u.ID == row.UpstreamID {
 			attempt.BaseURL = u.Endpoints[operation]
+			attempt.ProviderBaseURL = u.ProviderBaseURL
 			found = true
 			break
 		}

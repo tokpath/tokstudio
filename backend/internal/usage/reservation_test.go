@@ -1,10 +1,11 @@
 package usage
 
 import (
-	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"math/big"
 	"testing"
+
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
 func quote(components ...catalog.ComponentRate) catalog.ModelQuote {
@@ -86,5 +87,41 @@ func TestImageReservationWithoutSizeCoversHighestConfiguredRate(t *testing.T) {
 		if err != nil || got.RatString() != sample.want {
 			t.Fatalf("reservation for %s = %v, %v", sample.params, got, err)
 		}
+	}
+}
+
+func TestCacheWriteReservationUsesHighestUnitRateInEachPriceBook(t *testing.T) {
+	profile := modelruntime.DefaultBilling(modelruntime.Chat)
+	profile.Input[0].CacheWrite = []string{"5m", "1h"}
+	price := func(buyer, input, read, shortWrite, longWrite, output string) catalog.ResolvedPrice {
+		return catalog.ResolvedPrice{
+			Scope: catalog.PriceScope{BuyerID: buyer}, FactorNumerator: "1", FactorDenominator: "1",
+			Components: []catalog.ComponentRate{
+				{Key: "input", Unit: "token", Rate: input, Per: "1"},
+				{Key: "cache", Unit: "token", Rate: read, Per: "1"},
+				{Key: "cache_write_5m", Unit: "token", Rate: shortWrite, Per: "2"},
+				{Key: "cache_write_1h", Unit: "token", Rate: longWrite, Per: "2"},
+				{Key: "output", Unit: "token", Rate: output, Per: "1"},
+			},
+		}
+	}
+	q := catalog.ModelQuote{
+		Billing: profile.Capability(modelruntime.Chat, false),
+		Retail:  price("", "0.001", "0.003", "0.005", "0.008", "0.001"),
+		Supply: []catalog.ResolvedPrice{
+			price("channel", "0.001", "0.001", "0.007", "0.004", "0.0001"),
+			price("oem", "0.001", "0.002", "0.0002", "0.0004", "0.0001"),
+		},
+	}
+	// The same 34 input tokens take the 1h write rate in retail, the 5m
+	// write rate in channel supply, and the read rate in OEM supply.
+	r := request(t, false)
+	retail, err := Estimate(q, r)
+	if err != nil || retail.Cmp(d("0.656")) != 0 {
+		t.Fatalf("retail reservation %s, error %v", retail, err)
+	}
+	holds, err := estimateSupplyReservations(q, r)
+	if err != nil || len(holds) != 2 || holds[0].BuyerID != "channel" || holds[0].Maximum.Cmp(d("0.171")) != 0 || holds[1].BuyerID != "oem" || holds[1].Maximum.Cmp(d("0.12")) != 0 {
+		t.Fatalf("supply reservations %+v, error %v", holds, err)
 	}
 }

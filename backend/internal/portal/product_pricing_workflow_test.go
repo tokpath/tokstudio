@@ -13,6 +13,65 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
 
+func TestPostgresCacheWriteTemplateWaitsForAllConfiguredPrices(t *testing.T) {
+	f := setupPortal(t)
+	ctx, operator := t.Context(), f.a.Installation.OperatorID
+	modelID := f.configureExternalCatalog(t, f.server.URL)
+	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET model_usage=true WHERE operator_id=?", operator).Error; err != nil {
+		t.Fatal(err)
+	}
+	draft, err := f.a.Catalog.PublicModel(ctx, modelID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft.Billing[modelruntime.Chat].Input[0].CacheWrite = []string{"5m", "1h"}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	changes := f.a.CatalogChanges
+	changes.Now = func() time.Time { return now }
+	plan, err := changes.SchedulePublicModel(ctx, operator, draft, draft.Version, now.Add(2*time.Minute), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	price := catalog.PriceVersion{
+		ID: uuid.NewString(), Scope: catalog.PriceScope{Kind: "retail", SellerID: operator}, ModelID: modelID,
+		Layer: "regular", EffectiveAt: now.Add(time.Minute), Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{
+			{Key: "cache_write_5m", Unit: "token", Per: "1000000", Rate: "2"},
+		}},
+	}
+	if _, err = changes.SchedulePrice(ctx, operator, price, ""); err != nil {
+		t.Fatal(err)
+	}
+	now = plan.EffectiveAt
+	if _, err = changes.Run(ctx, 20); err != nil {
+		t.Fatal(err)
+	}
+	live, err := f.a.Catalog.PublicModel(ctx, modelID)
+	if err != nil || live.Version != draft.Version {
+		t.Fatalf("template activated before pricing was complete: version %d, error %v", live.Version, err)
+	}
+
+	price.ID, price.EffectiveAt = uuid.NewString(), now.Add(time.Minute)
+	price.Rule.Components = append(price.Rule.Components, catalog.ComponentRate{Key: "cache_write_1h", Unit: "token", Per: "1000000", Rate: "4"})
+	if _, err = changes.SchedulePrice(ctx, operator, price, ""); err != nil {
+		t.Fatal(err)
+	}
+	now = price.EffectiveAt
+	if _, err = changes.Run(ctx, 20); err != nil {
+		t.Fatal(err)
+	}
+	models, err := f.a.Catalog.PublicCatalog(ctx, operator, now, modelID)
+	if err != nil || len(models) != 1 || models[0].Status != "available" {
+		t.Fatalf("the fully priced model is unavailable: %+v, error %v", models, err)
+	}
+	rates := map[string]string{}
+	for _, component := range models[0].Prices {
+		rates[component.Component] = component.AmountATG
+	}
+	if rates["cache_write_5m"] != "2" || rates["cache_write_1h"] != "4" || rates["cache"] != "0.001" || rates["input"] != "0.001" {
+		t.Fatalf("the live catalog prices were incomplete: %+v", rates)
+	}
+}
+
 func TestPostgresLegacyPackageRequiresRepublicationBeforeNewPurchase(t *testing.T) {
 	f := setupPortal(t)
 	ctx := t.Context()

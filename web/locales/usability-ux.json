@@ -1687,13 +1687,13 @@
     "ms": "Tempoh diproses",
     "th": "ระยะเวลาที่ประมวลผล"
   },
-  "官方供应商通常留空。兼容服务填写供应商公布的 API Base URL，具体调用路径由系统生成。": {
-    "en": "Usually leave empty for official providers. For compatible services, enter the provider's API Base URL; the system builds request paths.",
-    "ja": "公式供給元は通常空欄にします。互換サービスでは API Base URL を入力します。呼出パスはシステムが生成します。",
-    "ru": "Для официальных поставщиков обычно оставьте пустым. Для совместимых сервисов укажите API Base URL; пути запросов создаст система.",
-    "hi": "आधिकारिक प्रदाताओं के लिए आमतौर पर खाली छोड़ें। संगत सेवाओं के लिए प्रदाता का API Base URL दर्ज करें; सिस्टम अनुरोध पथ बनाता है।",
-    "ms": "Biasanya biarkan kosong untuk penyedia rasmi. Untuk perkhidmatan serasi, masukkan API Base URL penyedia; sistem membina laluan permintaan.",
-    "th": "โดยทั่วไปให้เว้นว่างสำหรับผู้ให้บริการทางการ สำหรับบริการที่เข้ากันได้ ให้ป้อน API Base URL ของผู้ให้บริการ แล้วระบบจะสร้างเส้นทางคำขอ"
+  "留空使用所选协议的官方地址。使用代理或兼容服务时，填写其 API Base URL，系统会生成具体调用路径。": {
+    "en": "Leave blank to use the official endpoint for the selected protocol. For a proxy or compatible service, enter its API Base URL. The system builds the request paths.",
+    "ja": "空欄の場合は、選択したプロトコルの公式エンドポイントを使用します。プロキシや互換サービスを使う場合は、その API Base URL を入力してください。リクエストパスは自動で生成されます。",
+    "ru": "Оставьте поле пустым, чтобы использовать официальный адрес выбранного протокола. Для прокси или совместимого сервиса укажите его API Base URL. Система сформирует пути запросов.",
+    "hi": "चुने हुए प्रोटोकॉल के आधिकारिक एंडपॉइंट का उपयोग करने के लिए इसे खाली छोड़ें। प्रॉक्सी या संगत सेवा के लिए उसका API Base URL दर्ज करें। सिस्टम अनुरोध के पथ बनाएगा।",
+    "ms": "Biarkan kosong untuk menggunakan titik akhir rasmi protokol yang dipilih. Untuk proksi atau perkhidmatan serasi, masukkan API Base URL perkhidmatan tersebut. Sistem akan membina laluan permintaan.",
+    "th": "เว้นว่างเพื่อใช้ปลายทางอย่างเป็นทางการของโปรโตคอลที่เลือก หากใช้พร็อกซีหรือบริการที่เข้ากันได้ ให้ป้อน API Base URL ของบริการนั้น ระบบจะสร้างเส้นทางคำขอให้"
   },
   "定价经营方（自动带入）": {
     "en": "Pricing operator (automatic)",
@@ -2646,14 +2646,6 @@
     "hi": "आकार या गुणवत्ता से भेद करें (वैकल्पिक)",
     "ms": "Bezakan mengikut saiz atau kualiti (pilihan)",
     "th": "แยกตามขนาดหรือคุณภาพ (ไม่บังคับ)"
-  },
-  "Token 输入会自动列出普通输入和缓存读取两个单价；缓存写入归普通输入，不重复计费。": {
-    "en": "Token input automatically has separate rates for regular input and cache reads. Cache writes count as regular input, without double charging.",
-    "ja": "Token 入力には通常入力とキャッシュ読み取りの単価が自動で用意されます。キャッシュ書き込みは通常入力に含まれ、重複課金しません。",
-    "ru": "Для токенов ввода автоматически выделяются обычный ввод и чтение кеша. Запись в кеш относится к обычному вводу без двойного начисления.",
-    "hi": "टोकन इनपुट में नियमित इनपुट और कैश पठन की अलग दरें अपने आप होती हैं। कैश लेखन दोहरा शुल्क लिए बिना नियमित इनपुट गिना जाता है।",
-    "ms": "Input token secara automatik mempunyai kadar berasingan untuk input biasa dan bacaan cache. Tulisan cache dikira sebagai input biasa, tanpa caj berganda.",
-    "th": "อินพุตโทเคนมีอัตราแยกสำหรับอินพุตปกติและการอ่านแคชโดยอัตโนมัติ การเขียนแคชนับเป็นอินพุตปกติโดยไม่เรียกเก็บซ้ำ"
   },
   "平台已停用": {
     "en": "Disabled by the platform",
@@ -8481,5 +8473,109 @@
     "hi": "पिछले एक कैलेंडर माह (UTC) के अनुरोध, नवीनतम पहले। पुराना अनुरोध खोजने के लिए उसकी पूरी आईडी दर्ज करें।",
     "ms": "Panggilan dalam sebulan kalendar terakhir (UTC), yang terbaru dahulu. Masukkan ID permintaan penuh untuk mencari panggilan lama.",
     "th": "แสดงคำขอในช่วงหนึ่งเดือนปฏิทินล่าสุดตาม UTC โดยเรียงจากใหม่ไปเก่า ระบุรหัสคำขอเต็มเพื่อค้นหาคำขอเก่า"
+  },
+  "计入普通输入": {
+    "en": "Include in regular input",
+    "ja": "通常の入力に含める",
+    "ru": "Учитывать в обычном вводе",
+    "hi": "सामान्य इनपुट में शामिल करें",
+    "ms": "Sertakan dalam input biasa",
+    "th": "รวมในอินพุตปกติ"
+  },
+  "统一单价": {
+    "en": "Single rate",
+    "ja": "一律単価",
+    "ru": "Единый тариф",
+    "hi": "एक दर",
+    "ms": "Kadar tunggal",
+    "th": "ราคาเดียว"
+  },
+  "按缓存时长": {
+    "en": "By cache lifetime",
+    "ja": "キャッシュ保持時間別",
+    "ru": "По сроку хранения кеша",
+    "hi": "कैश की अवधि के अनुसार",
+    "ms": "Mengikut tempoh cache",
+    "th": "ตามอายุแคช"
+  },
+  "5 分钟": {
+    "en": "5 minutes",
+    "ja": "5分",
+    "ru": "5 минут",
+    "hi": "5 मिनट",
+    "ms": "5 minit",
+    "th": "5 นาที"
+  },
+  "缓存写入（5 分钟）": {
+    "en": "Cache write (5 minutes)",
+    "ja": "キャッシュ書き込み（5分）",
+    "ru": "Запись в кеш (5 минут)",
+    "hi": "कैश लेखन (5 मिनट)",
+    "ms": "Penulisan cache (5 minit)",
+    "th": "เขียนแคช (5 นาที)"
+  },
+  "30 分钟": {
+    "en": "30 minutes",
+    "ja": "30分",
+    "ru": "30 минут",
+    "hi": "30 मिनट",
+    "ms": "30 minit",
+    "th": "30 นาที"
+  },
+  "缓存写入（30 分钟）": {
+    "en": "Cache write (30 minutes)",
+    "ja": "キャッシュ書き込み（30分）",
+    "ru": "Запись в кеш (30 минут)",
+    "hi": "कैश लेखन (30 मिनट)",
+    "ms": "Penulisan cache (30 minit)",
+    "th": "เขียนแคช (30 นาที)"
+  },
+  "1 小时": {
+    "en": "1 hour",
+    "ja": "1時間",
+    "ru": "1 час",
+    "hi": "1 घंटा",
+    "ms": "1 jam",
+    "th": "1 ชั่วโมง"
+  },
+  "缓存写入（1 小时）": {
+    "en": "Cache write (1 hour)",
+    "ja": "キャッシュ書き込み（1時間）",
+    "ru": "Запись в кеш (1 час)",
+    "hi": "कैश लेखन (1 घंटा)",
+    "ms": "Penulisan cache (1 jam)",
+    "th": "เขียนแคช (1 ชั่วโมง)"
+  },
+  "12 小时": {
+    "en": "12 hours",
+    "ja": "12時間",
+    "ru": "12 часов",
+    "hi": "12 घंटे",
+    "ms": "12 jam",
+    "th": "12 ชั่วโมง"
+  },
+  "缓存写入（12 小时）": {
+    "en": "Cache write (12 hours)",
+    "ja": "キャッシュ書き込み（12時間）",
+    "ru": "Запись в кеш (12 часов)",
+    "hi": "कैश लेखन (12 घंटे)",
+    "ms": "Penulisan cache (12 jam)",
+    "th": "เขียนแคช (12 ชั่วโมง)"
+  },
+  "至少选择一种缓存时长。": {
+    "en": "Select at least one cache lifetime.",
+    "ja": "キャッシュ保持時間を1つ以上選択してください。",
+    "ru": "Выберите хотя бы один срок хранения кеша.",
+    "hi": "कैश की कम से कम एक अवधि चुनें।",
+    "ms": "Pilih sekurang-kurangnya satu tempoh cache.",
+    "th": "เลือกอายุแคชอย่างน้อยหนึ่งช่วง"
+  },
+  "Token 输入会自动列出普通输入和缓存读取两个单价。": {
+    "en": "Token input has separate rates for regular input and cache reads.",
+    "ja": "トークン入力には通常入力とキャッシュ読み取りの単価が個別に表示されます。",
+    "ru": "Для входных токенов отдельно указываются тарифы обычного ввода и чтения из кеша.",
+    "hi": "इनपुट टोकन के लिए सामान्य इनपुट और कैश रीड की दरें अलग-अलग दिखाई जाती हैं।",
+    "ms": "Input token memaparkan kadar berasingan untuk input biasa dan bacaan cache.",
+    "th": "อินพุตโทเค็นจะแสดงราคาแยกสำหรับอินพุตปกติและการอ่านแคช"
   }
 }

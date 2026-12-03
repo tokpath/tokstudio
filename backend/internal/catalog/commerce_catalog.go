@@ -123,17 +123,19 @@ type UpstreamModel struct {
 	Model         string `json:"model"`
 	CredentialID  string `json:"credential_id"`
 	// Endpoints are exact verified URLs, not customer-controlled base URLs.
-	Endpoints               map[modelruntime.Operation]string `json:"endpoints,omitempty"`
-	Capabilities            []modelruntime.Capability         `json:"capabilities"`
-	Enabled                 bool                              `json:"enabled"`
-	Healthy                 bool                              `json:"healthy"`
-	Priority                int                               `json:"priority"`
-	Detached                bool                              `json:"route_detached,omitempty"`
-	SupplierModelID         string                            `json:"supplier_model_id,omitempty"`
-	SubscriptionKind        string                            `json:"subscription_kind,omitempty"`
-	SubscriptionInputLimit  int64                             `json:"subscription_input_limit,omitempty"`
-	SubscriptionOutputLimit int64                             `json:"subscription_output_limit,omitempty"`
-	Version                 uint64                            `json:"version"`
+	Endpoints map[modelruntime.Operation]string `json:"endpoints,omitempty"`
+	// ProviderBaseURL lets a native adapter derive operation-specific paths.
+	ProviderBaseURL         string                    `json:"provider_base_url,omitempty"`
+	Capabilities            []modelruntime.Capability `json:"capabilities"`
+	Enabled                 bool                      `json:"enabled"`
+	Healthy                 bool                      `json:"healthy"`
+	Priority                int                       `json:"priority"`
+	Detached                bool                      `json:"route_detached,omitempty"`
+	SupplierModelID         string                    `json:"supplier_model_id,omitempty"`
+	SubscriptionKind        string                    `json:"subscription_kind,omitempty"`
+	SubscriptionInputLimit  int64                     `json:"subscription_input_limit,omitempty"`
+	SubscriptionOutputLimit int64                     `json:"subscription_output_limit,omitempty"`
+	Version                 uint64                    `json:"version"`
 }
 type CredentialView struct {
 	ID               string `json:"id"`
@@ -961,6 +963,9 @@ func (s CommerceCatalog) Quote(ctx context.Context, brand, operator string, r mo
 			return ModelQuote{}, e
 		}
 		price = activePrice(price, q.Bounds)
+		if e = checkMeterPrices(price, initial.Capability); e != nil {
+			return ModelQuote{}, e
+		}
 		if _, e = price.MaximumCharge(q.Bounds); e != nil {
 			return ModelQuote{}, e
 		}

@@ -176,7 +176,10 @@ func finishSubscriptionResponse(ctx context.Context, stream <-chan *schemas.Bifr
 			}
 			event := chunk.BifrostResponsesStreamResponse
 			if event != nil && event.Response != nil && (event.Type == schemas.ResponsesStreamResponseTypeCompleted || event.Type == schemas.ResponsesStreamResponseTypeIncomplete) {
-				return event.Response, nil, nil
+				response := *event.Response
+				response.ExtraFields.RawResponse = event.ExtraFields.RawResponse
+				response.ExtraFields.RawResponseFormat = event.ExtraFields.RawResponseFormat
+				return &response, nil, nil
 			}
 		}
 	}

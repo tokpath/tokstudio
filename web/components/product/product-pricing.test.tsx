@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { BillingTemplateEditor } from "./billing-template-editor";
 import { CustomerPlans } from "./customer-plans";
+import { OperationForm } from "./operation-form";
 import { ConfigurationEditor } from "./operation-config-editor";
 import { configurationSchema, configDefaults } from "./operation-config";
 import type { JSONValue } from "@/lib/contracts";
@@ -41,6 +42,67 @@ it("lets operators combine input media without keeping an overlapping aggregate 
   fireEvent.click(within(input).getByRole("radio",{name:"统一 Token"}));
   expect(JSON.parse(screen.getByTestId("value").textContent!).input).toEqual([{modality:"all",template:"tokens"}]);
   expect(screen.queryByRole("checkbox",{name:"输入计量 · 图片"})).toBeNull();
+});
+
+it("edits cache write lifetimes and requires a selection before saving", async () => {
+  const operation = { name: "template", label: "设置计费模板", method: "POST" as const, path: "/api/v1/operators/platform/pricing",
+    fields: [{ name: "configuration", label: "计费模板", kind: "json" as const, required: true }] };
+  const row = { id: "chat-model", version: 2, values: {
+    billing_effective_at_required: false,
+    configuration: { action: "billing", model_id: "chat-model", operation: "chat", billing: {
+      input: [{ modality: "all", template: "tokens", cache_write: ["all"] }], output: [{ modality: "all", template: "tokens" }],
+    }, expected_version: 2 },
+  } };
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const posts: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method !== "POST") return Response.json({ items: [] });
+    posts.push(JSON.parse(String(init.body)));
+    return Response.json({ id: row.id, status: "saved" });
+  }));
+  render(<QueryClientProvider client={cache}><OperationForm operation={operation} row={row} operatorID="platform" /></QueryClientProvider>);
+  const mode = screen.getByRole<HTMLSelectElement>("combobox", { name: "缓存写入" });
+  const submit = screen.getByRole("button", { name: "设置计费模板", exact: true });
+  expect(mode.value).toBe("all");
+  fireEvent.change(mode, { target: { value: "lifetime" } });
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "5 分钟" }).checked).toBe(false);
+  fireEvent.click(submit);
+  expect(screen.getByRole("alert").textContent).toContain("至少选择一种缓存时长。");
+  expect(posts).toEqual([]);
+  fireEvent.click(screen.getByRole("checkbox", { name: "12 小时" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "30 分钟" }));
+  fireEvent.click(submit);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ configuration: { billing: {
+    input: [{ modality: "all", template: "tokens", cache_write: ["30m", "12h"] }], output: [{ modality: "all", template: "tokens" }],
+  } } });
+});
+
+it("keeps cache write settings per input token modality and clears them when disabled", () => {
+  function Form() {
+    const [value, setValue] = useState<JSONValue>({
+      input: [{ modality: "text", template: "tokens", cache_write: ["5m"] }, { modality: "image", template: "tokens" }],
+      output: [{ modality: "text", template: "tokens" }],
+    });
+    return <><BillingTemplateEditor value={value as Record<string, JSONValue>} disabled={false} change={setValue} variants={() => null} /><output data-testid="value">{JSON.stringify(value)}</output></>;
+  }
+  render(<Form />);
+  const textMode = screen.getByRole<HTMLSelectElement>("combobox", { name: "文本 · 缓存写入" });
+  const imageMode = screen.getByRole<HTMLSelectElement>("combobox", { name: "图片 · 缓存写入" });
+  expect(textMode.value).toBe("lifetime");
+  expect(imageMode.value).toBe("ordinary");
+  const output = screen.getByText("输出计量", { exact: true }).closest("fieldset")!;
+  expect(within(output).queryByRole("combobox", { name: /缓存写入/ })).toBeNull();
+  fireEvent.change(imageMode, { target: { value: "all" } });
+  expect(JSON.parse(screen.getByTestId("value").textContent!).input).toEqual([
+    { modality: "text", template: "tokens", cache_write: ["5m"] }, { modality: "image", template: "tokens", cache_write: ["all"] },
+  ]);
+  fireEvent.change(textMode, { target: { value: "ordinary" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "输入计量 · 图片 · 计量方式" }), { target: { value: "images" } });
+  expect(screen.queryByRole("combobox", { name: "图片 · 缓存写入" })).toBeNull();
+  expect(JSON.parse(screen.getByTestId("value").textContent!).input).toEqual([
+    { modality: "text", template: "tokens" }, { modality: "image", template: "images" },
+  ]);
 });
 
 it("shows no renewal form for lifetime credits and binds changed-term consent to the displayed quote", async () => {

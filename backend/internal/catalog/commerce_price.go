@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
 var (
@@ -405,6 +407,10 @@ func (p ResolvedPrice) Charge(quantities map[string]string) (*big.Rat, error) {
 // resolution that one side prices specifically and the other side prices on the base meter.
 // A fixed per-request fee is represented by a request component on both books.
 func CoverageFactor(retail, procurement ResolvedPrice) (*big.Rat, error) {
+	return coverageFactor(retail, procurement, nil)
+}
+
+func coverageFactor(retail, procurement ResolvedPrice, cacheWrites map[string]bool) (*big.Rat, error) {
 	if retail.ModelID != procurement.ModelID {
 		return nil, ErrInvalidInput
 	}
@@ -425,6 +431,9 @@ func CoverageFactor(retail, procurement ResolvedPrice) (*big.Rat, error) {
 	}
 	max := new(big.Rat)
 	for key := range keys {
+		if cacheWrites != nil && modelruntime.IsCacheWriteComponent(key) && !cacheWrites[key] {
+			continue
+		}
 		retailRate, e := pricedForCoverage(retail, key)
 		if e != nil {
 			return nil, e

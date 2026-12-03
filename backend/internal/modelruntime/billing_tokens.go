@@ -8,9 +8,10 @@ import (
 type tokenFacts struct {
 	input, output, cache        *big.Rat
 	inputDetails, outputDetails map[string]any
+	cacheWrites                 cacheWriteFacts
 }
 
-func readTokenFacts(response any, c Capability, body map[string]any) tokenFacts {
+func readTokenFacts(response any, c Capability, r Request, body map[string]any, nativeDetails map[string]any) tokenFacts {
 	op := c.Operation
 	input, output, cache := "/prompt_tokens", "/completion_tokens", "/prompt_tokens_details/cached_read_tokens"
 	if op != Chat && op != Embedding {
@@ -60,9 +61,6 @@ func readTokenFacts(response any, c Capability, body map[string]any) tokenFacts 
 		}
 	}
 	usage := extractUsage(response, capability)
-	if confirmed, exists := body["_meter_token_evidence"].(bool); exists && !confirmed {
-		usage.Reliable = false
-	}
 	out := tokenFacts{}
 	if usage.Reliable {
 		for _, m := range usage.Measurements {
@@ -80,15 +78,6 @@ func readTokenFacts(response any, c Capability, body map[string]any) tokenFacts 
 			}
 		}
 	}
-	if q, ok := numeric(body["_meter_token_input"]); ok {
-		out.input = q
-	}
-	if q, ok := numeric(body["_meter_token_output"]); ok {
-		out.output = q
-	}
-	if q, ok := numeric(body["_meter_token_cache"]); ok {
-		out.cache = q
-	}
 	if nested, ok := body["response"].(map[string]any); ok {
 		body = nested
 	}
@@ -99,6 +88,43 @@ func readTokenFacts(response any, c Capability, body map[string]any) tokenFacts 
 	} else {
 		out.inputDetails, _ = fields["input_tokens_details"].(map[string]any)
 		out.outputDetails, _ = fields["output_tokens_details"].(map[string]any)
+	}
+	if c.Billing != nil && c.Billing.hasCacheWrite() && out.input != nil {
+		if fields["estimation"] != nil || !out.input.IsInt() || out.output != nil && !out.output.IsInt() {
+			return tokenFacts{}
+		}
+		if op == Responses {
+			total, ok := numeric(fields["total_tokens"])
+			if !ok || out.output == nil || total.Cmp(new(big.Rat).Add(out.input, out.output)) != 0 {
+				return tokenFacts{}
+			}
+		}
+		details := out.inputDetails
+		if nativeDetails != nil {
+			// Some OpenAI-compatible Chat responses carry write lifetimes and
+			// modality details that Bifrost's Chat schema drops.
+			details = nativeDetails
+			for _, key := range []string{"cached_tokens_details", "text_tokens", "image_tokens", "audio_tokens", "video_tokens"} {
+				if value, ok := nativeDetails[key]; ok {
+					if out.inputDetails == nil {
+						out.inputDetails = map[string]any{}
+					}
+					out.inputDetails[key] = value
+				}
+			}
+		}
+		if read, ok := cacheTokenCount(details, "cached_read_tokens", "cached_tokens"); ok {
+			if read != nil {
+				out.cache = read
+			}
+			out.cacheWrites = readCacheWriteFacts(details)
+			if r.requireCacheWriteEvidence && out.cacheWrites.total != nil && out.cacheWrites.total.Sign() == 0 &&
+				(nativeDetails == nil || !out.cacheWrites.reported) {
+				out.cacheWrites = cacheWriteFacts{}
+			}
+		} else {
+			out.cache = nil
+		}
 	}
 	return out
 }

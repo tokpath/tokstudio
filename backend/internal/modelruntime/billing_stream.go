@@ -18,6 +18,7 @@ type billingStream struct {
 	imageCosts       map[int]*CostObservation
 	textCharacters   int64
 	outputModalities map[string]bool
+	chatInputDetails map[string]any
 }
 
 func completedImageEvent(event *schemas.BifrostImageGenerationStreamResponse) bool {
@@ -40,7 +41,8 @@ func responseStreamTokenEvidence(event *schemas.BifrostResponsesStreamResponse) 
 }
 
 func (s *billingStream) measure(ctx context.Context, b *Bifrost, chunk *schemas.BifrostStreamChunk, c Capability, r Request) Usage {
-	tokenEvidence := len(r.WebSocketInput) == 0 || responseStreamTokenEvidence(chunk.BifrostResponsesStreamResponse)
+	responses := chunk.BifrostResponsesStreamResponse
+	tokenEvidence := len(r.WebSocketInput) == 0 || responseStreamTokenEvidence(responses)
 	if c.Billing == nil {
 		if !tokenEvidence {
 			return Usage{Source: "unknown"}
@@ -52,7 +54,9 @@ func (s *billingStream) measure(ctx context.Context, b *Bifrost, chunk *schemas.
 		var body map[string]any
 		decoder := json.NewDecoder(bytes.NewReader(encoded))
 		decoder.UseNumber()
-		_ = decoder.Decode(&body)
+		if decoder.Decode(&body) != nil || body == nil {
+			return Usage{Source: "unknown"}
+		}
 		if r.Operation == Chat {
 			choices, _ := body["choices"].([]any)
 			for _, raw := range choices {
@@ -92,21 +96,25 @@ func (s *billingStream) measure(ctx context.Context, b *Bifrost, chunk *schemas.
 			return Usage{Source: "unknown"}
 		}
 		var tokens tokenFacts
+		var nativeDetails map[string]any
+		if c.Billing.hasCacheWrite() {
+			if r.Operation == Responses {
+				tokenEvidence = responseStreamTokenEvidence(responses)
+			}
+			chat := chunk.BifrostChatResponse
+			nativeDetails = nativeTokenDetails(body, chat != nil && chat.ExtraFields.RawResponseFormat == schemas.RawResponseFormatOpenAIChatCompletionChunk)
+			if r.Operation == Chat {
+				if nativeDetails != nil {
+					s.chatInputDetails = nativeDetails
+				}
+				nativeDetails = s.chatInputDetails
+			}
+		}
 		if tokenEvidence {
-			tokens = readTokenFacts(chunk, c, body)
-		}
-		body["_meter_token_evidence"] = tokens.input != nil
-		if tokens.input != nil {
-			body["_meter_token_input"] = tokens.input.FloatString(24)
-		}
-		if tokens.output != nil {
-			body["_meter_token_output"] = tokens.output.FloatString(24)
-		}
-		if tokens.cache != nil {
-			body["_meter_token_cache"] = tokens.cache.FloatString(24)
+			tokens = readTokenFacts(chunk, c, r, body, nativeDetails)
 		}
 		body["_measured_output_characters"] = json.Number(strconv.FormatInt(s.textCharacters, 10))
-		return extractBilledUsage(body, c, r)
+		return measureBilledUsage(chunk, c, r, body, tokens)
 	}
 	if image := chunk.BifrostImageGenerationStreamResponse; image != nil {
 		if !completedImageEvent(image) {

@@ -372,7 +372,7 @@ function ExperienceAside({ model, modelID }: { model?: Model; modelID: string })
       <h2 className="mb-4 font-semibold">{t("本次模型与价格")}</h2>
       {modelID && <p className="mb-4 break-all text-sm font-medium">{modelID}</p>}
       {model ? <div className="space-y-3 border-t border-hairline pt-4">{model.prices.map((price, index) => <div key={index} className="flex flex-wrap justify-between gap-2 text-xs">
-        <span>{price.label ? billingLabel(price.label, t) : modelTerm(price.component, t)} {t("/ 每")} {price.per || "1"} {modelTerm(price.unit, t)}</span>
+        <span>{price.label ? billingLabel(price.label, t, price.component) : modelTerm(price.component, t)} {t("/ 每")} {price.per || "1"} {modelTerm(price.unit, t)}</span>
         <span><Money value={price.amount_atg} /></span>
       </div>)}</div> : !modelID && <p className="text-sm leading-7 text-ink-mute">{t("先选择一个模型，在这里核对其公布的计量价格与限制。")}</p>}
       <p className="mt-4 text-xs leading-6 text-ink-mute">{t("最终按受理时的价格与可核实的实际用量结算，页面不会预先生成虚构费用。")}</p>

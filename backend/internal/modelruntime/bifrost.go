@@ -31,9 +31,10 @@ type BifrostConfig struct {
 	subscriptionTestEndpoints map[string]string
 }
 type Bifrost struct {
-	client *bifrost.Bifrost
-	config BifrostConfig
-	egress *egressProxy
+	client          *bifrost.Bifrost
+	config          BifrostConfig
+	egress          *egressProxy
+	providerClients providerBaseClients
 }
 
 func NewBifrost(ctx context.Context, c BifrostConfig) (*Bifrost, error) {
@@ -54,15 +55,20 @@ func NewBifrost(ctx context.Context, c BifrostConfig) (*Bifrost, error) {
 	if e != nil {
 		return nil, e
 	}
-	client, e := bifrost.Init(ctx, schemas.BifrostConfig{Account: runtimeAccount{providers, egress.config()}, Logger: privateLogger{}, Tracer: &schemas.NoOpTracer{}, InitialPoolSize: 0})
+	proxy := egress.config()
+	client, e := initSDK(ctx, runtimeAccount{providers: providers, proxy: proxy})
 	if e != nil {
 		egress.close()
 		return nil, fmt.Errorf("initialize bifrost: %w", e)
 	}
-	return &Bifrost{client: client, config: c, egress: egress}, nil
+	return &Bifrost{
+		client: client, config: c, egress: egress,
+		providerClients: providerBaseClients{ctx: ctx, proxy: proxy, clients: make(map[providerBaseRoute]*providerBaseClient)},
+	}, nil
 }
 func (b *Bifrost) Close() {
 	if b != nil && b.client != nil {
+		b.providerClients.close()
 		b.client.Shutdown()
 		if b.egress != nil {
 			b.egress.close()
@@ -73,6 +79,11 @@ func (b *Bifrost) Close() {
 type runtimeAccount struct {
 	providers map[schemas.ModelProvider]bool
 	proxy     *schemas.ProxyConfig
+	baseURL   string
+}
+
+func initSDK(ctx context.Context, account runtimeAccount) (*bifrost.Bifrost, error) {
+	return bifrost.Init(ctx, schemas.BifrostConfig{Account: account, Logger: privateLogger{}, Tracer: &schemas.NoOpTracer{}, InitialPoolSize: 0})
 }
 
 func (a runtimeAccount) GetConfiguredProviders() ([]schemas.ModelProvider, error) {
@@ -91,7 +102,12 @@ func (a runtimeAccount) GetConfigForProvider(p schemas.ModelProvider) (*schemas.
 	}
 	network := schemas.DefaultNetworkConfig
 	network.MaxRetries = 0
-	return &schemas.ProviderConfig{NetworkConfig: network, ProxyConfig: a.proxy, ConcurrencyAndBufferSize: schemas.DefaultConcurrencyAndBufferSize}, nil
+	network.BaseURL = a.baseURL
+	workers := schemas.DefaultConcurrencyAndBufferSize
+	if a.baseURL != "" {
+		workers = schemas.ConcurrencyAndBufferSize{Concurrency: 64, BufferSize: 256}
+	}
+	return &schemas.ProviderConfig{NetworkConfig: network, ProxyConfig: a.proxy, ConcurrencyAndBufferSize: workers}, nil
 }
 
 // The SDK may format bodies, credentials and provider error strings into logs.
@@ -175,9 +191,17 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 	}
 	ctx, cancel := context.WithDeadline(ctx, a.Deadline)
-	defer cancel()
+	var releaseClient func()
+	defer func() {
+		cancel()
+		if releaseClient != nil {
+			releaseClient()
+		}
+	}()
 	bc := schemas.NewBifrostContext(ctx, schemas.NoDeadline)
-	if r.Operation == Video || r.Operation == VideoRetrieve || a.Provider == "openrouter" || (r.Operation == Chat && r.Stream) {
+	cacheWrites := a.Capability.Billing != nil && a.Capability.Billing.hasCacheWrite()
+	if r.Operation == Video || r.Operation == VideoRetrieve || a.Provider == "openrouter" ||
+		r.Operation == Chat && r.Stream || cacheWrites && (r.Operation == Chat || r.Operation == Responses) {
 		bc.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
 		bc.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
 	}
@@ -193,18 +217,31 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 		bc.SetValue(schemas.BifrostContextKeyDirectKey, schemas.Key{ID: credential.ID, Name: credential.ID, Value: *schemas.NewSecretVar(credential.Secret), Models: schemas.WhiteList{a.UpstreamModel}, Weight: 1})
 	}
-	if a.BaseURL != "" {
-		u, e := url.Parse(a.BaseURL)
-		if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") || b.config.EndpointGuard == nil {
+	provider := schemas.ModelProvider(a.Provider)
+	client := b.client
+	if a.ProviderBaseURL != "" {
+		if a.BaseURL != "" || a.SubscriptionKind != "" || !UsesNativeBaseURL(a.Provider) {
 			return out, ErrInvalidRequest
 		}
-		if e = b.config.EndpointGuard(ctx, a.BaseURL); e != nil {
+		u, e := b.checkedEndpoint(ctx, a.ProviderBaseURL)
+		if e != nil {
 			return out, e
+		}
+		client, releaseClient, err = b.providerClients.acquire(provider, nativeBaseURL(provider, u))
+		if err != nil {
+			return out, err
+		}
+	} else if a.BaseURL != "" {
+		if _, err = b.checkedEndpoint(ctx, a.BaseURL); err != nil {
+			return out, err
 		}
 		// BaseURL is the exact endpoint URL selected by the verified route.
 		bc.SetValue(schemas.BifrostContextKeyURLPath, a.BaseURL)
 	}
-	provider := schemas.ModelProvider(a.Provider)
+	if cacheWrites {
+		endpoint, _ := bc.Value(schemas.BifrostContextKeyURLPath).(string)
+		r.requireCacheWriteEvidence = requiresCacheWriteEvidence(provider, endpoint)
+	}
 	var response any
 	var stream chan *schemas.BifrostStreamChunk
 	var failure *schemas.BifrostError
@@ -227,11 +264,11 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		if r.Stream {
 			out.State = "failed"
 			out.ErrorCode = ""
-			stream, failure = b.client.ChatCompletionStreamRequest(bc, &q)
+			stream, failure = client.ChatCompletionStreamRequest(bc, &q)
 		} else {
 			out.State = "failed"
 			out.ErrorCode = ""
-			response, failure = b.client.ChatCompletionRequest(bc, &q)
+			response, failure = client.ChatCompletionRequest(bc, &q)
 		}
 	case Responses:
 		q := schemas.BifrostResponsesRequest{Provider: provider, Model: a.UpstreamModel, Params: &schemas.ResponsesParameters{}}
@@ -260,7 +297,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 				q.Params.Instructions = &instructions
 			}
 			out.State, out.ErrorCode = "failed", ""
-			stream, failure = b.client.ResponsesStreamRequest(bc, &q)
+			stream, failure = client.ResponsesStreamRequest(bc, &q)
 			if !r.Stream && failure == nil {
 				response, failure, err = finishSubscriptionResponse(ctx, stream, a)
 				if err != nil {
@@ -272,11 +309,11 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		} else if r.Stream {
 			out.State = "failed"
 			out.ErrorCode = ""
-			stream, failure = b.client.ResponsesStreamRequest(bc, &q)
+			stream, failure = client.ResponsesStreamRequest(bc, &q)
 		} else {
 			out.State = "failed"
 			out.ErrorCode = ""
-			response, failure = b.client.ResponsesRequest(bc, &q)
+			response, failure = client.ResponsesRequest(bc, &q)
 		}
 	case Embedding:
 		if r.Stream {
@@ -291,7 +328,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 		out.State = "failed"
 		out.ErrorCode = ""
-		response, failure = b.client.EmbeddingRequest(bc, &q)
+		response, failure = client.EmbeddingRequest(bc, &q)
 	case Image:
 		q := schemas.BifrostImageGenerationRequest{Provider: provider, Model: a.UpstreamModel, Input: &schemas.ImageGenerationInput{}, Params: &schemas.ImageGenerationParameters{}}
 		if err = decodePreserved(r.Input, q.Input); err != nil {
@@ -306,11 +343,11 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		if r.Stream {
 			out.State = "failed"
 			out.ErrorCode = ""
-			stream, failure = b.client.ImageGenerationStreamRequest(bc, &q)
+			stream, failure = client.ImageGenerationStreamRequest(bc, &q)
 		} else {
 			out.State = "failed"
 			out.ErrorCode = ""
-			response, failure = b.client.ImageGenerationRequest(bc, &q)
+			response, failure = client.ImageGenerationRequest(bc, &q)
 		}
 	case ImageEdit:
 		q := schemas.BifrostImageEditRequest{Provider: provider, Model: a.UpstreamModel, Input: &schemas.ImageEditInput{}, Params: &schemas.ImageEditParameters{}}
@@ -328,9 +365,9 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 		out.State, out.ErrorCode = "failed", ""
 		if r.Stream {
-			stream, failure = b.client.ImageEditStreamRequest(bc, &q)
+			stream, failure = client.ImageEditStreamRequest(bc, &q)
 		} else {
-			response, failure = b.client.ImageEditRequest(bc, &q)
+			response, failure = client.ImageEditRequest(bc, &q)
 		}
 	case Speech:
 		q := schemas.BifrostSpeechRequest{Provider: provider, Model: a.UpstreamModel, Input: &schemas.SpeechInput{}, Params: &schemas.SpeechParameters{}}
@@ -346,11 +383,11 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		if r.Stream {
 			out.State = "failed"
 			out.ErrorCode = ""
-			stream, failure = b.client.SpeechStreamRequest(bc, &q)
+			stream, failure = client.SpeechStreamRequest(bc, &q)
 		} else {
 			out.State = "failed"
 			out.ErrorCode = ""
-			response, failure = b.client.SpeechRequest(bc, &q)
+			response, failure = client.SpeechRequest(bc, &q)
 		}
 	case Transcription:
 		q := schemas.BifrostTranscriptionRequest{Provider: provider, Model: a.UpstreamModel, Input: &schemas.TranscriptionInput{}, Params: &schemas.TranscriptionParameters{}}
@@ -366,11 +403,11 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		if r.Stream {
 			out.State = "failed"
 			out.ErrorCode = ""
-			stream, failure = b.client.TranscriptionStreamRequest(bc, &q)
+			stream, failure = client.TranscriptionStreamRequest(bc, &q)
 		} else {
 			out.State = "failed"
 			out.ErrorCode = ""
-			response, failure = b.client.TranscriptionRequest(bc, &q)
+			response, failure = client.TranscriptionRequest(bc, &q)
 		}
 	case Video:
 		if r.Stream {
@@ -388,21 +425,21 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 		out.State = "failed"
 		out.ErrorCode = ""
-		response, failure = b.client.VideoGenerationRequest(bc, &q)
+		response, failure = client.VideoGenerationRequest(bc, &q)
 	case VideoRetrieve:
 		if r.Stream || a.TaskID == "" {
 			return out, ErrInvalidRequest
 		}
 		out.State = "failed"
 		out.ErrorCode = ""
-		response, failure = b.client.VideoRetrieveRequest(bc, &schemas.BifrostVideoRetrieveRequest{Provider: provider, ID: a.TaskID})
+		response, failure = client.VideoRetrieveRequest(bc, &schemas.BifrostVideoRetrieveRequest{Provider: provider, ID: a.TaskID})
 	case VideoDownload:
 		if r.Stream || a.TaskID == "" {
 			return out, ErrInvalidRequest
 		}
 		out.State = "failed"
 		out.ErrorCode = ""
-		response, failure = b.client.VideoDownloadRequest(bc, &schemas.BifrostVideoDownloadRequest{Provider: provider, ID: a.TaskID})
+		response, failure = client.VideoDownloadRequest(bc, &schemas.BifrostVideoDownloadRequest{Provider: provider, ID: a.TaskID})
 	default:
 		return out, ErrUnsupported
 	}
@@ -478,7 +515,8 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 						out.Cost = observation
 					}
 				}
-				if usage.Reliable {
+				terminal := chunk.BifrostResponsesStreamResponse
+				if usage.Reliable || cacheWrites && responseStreamCompletion(terminal) && terminal.Response != nil && terminal.Response.Usage != nil {
 					out.Usage = usage
 				}
 				if len(r.WebSocketInput) > 0 && len(events) == 1 && responseStreamCompletion(chunk.BifrostResponsesStreamResponse) {
@@ -503,6 +541,17 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		return out, err
 	}
 	return b.finishResponse(ctx, response, a, r, out)
+}
+
+func requiresCacheWriteEvidence(provider schemas.ModelProvider, endpoint string) bool {
+	if provider == schemas.OpenRouter {
+		return true
+	}
+	if provider != schemas.OpenAI || endpoint == "" || endpoint == subscriptionauth.CodexResponsesURL {
+		return false
+	}
+	u, err := url.Parse(endpoint)
+	return err != nil || u.Scheme != "https" || !strings.EqualFold(u.Hostname(), "api.openai.com") || u.Port() != "" && u.Port() != "443"
 }
 
 func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r Request, out Result) (Result, error) {

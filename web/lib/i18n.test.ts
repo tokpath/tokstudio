@@ -3,8 +3,16 @@ import { readFileSync, readdirSync } from "node:fs";
 import ts from "typescript";
 import { localizeNumberText, normalizeLocale, resolveLocale, translate } from "./i18n";
 import { catalogs, messages } from "./i18n-catalogs";
+import { billingLabel } from "./model-billing";
 
 describe("seven-language presentation contract", () => {
+  it("translates cache lifetimes in pricing and keeps a similarly named operator-defined variant literal", () => {
+    const t = (value: string) => translate("en", value);
+    const label = "对话 · 输入图片 · 缓存写入（5 分钟）";
+    expect(billingLabel(label, t, "cache_write_image_5m")).toBe([t("对话"), t("输入图片"), "Cache write (5 minutes)"].join(" · "));
+    expect(billingLabel("cache_write_image_5m", t, "cache_write_image_5m")).toBe([t("输入图片"), "Cache write (5 minutes)"].join(" · "));
+    expect(billingLabel(label, t, "input_image_images:custom")).toBe([t("对话"), t("输入图片"), "缓存写入（5 分钟）"].join(" · "));
+  });
   it.each([
     ["ru-RU", "en-US,en;q=0.9", "ru"], ["ja", "ru;q=1", "ja"],
     ["invalid", "fr;q=1,ru-RU;q=0.8,en;q=0.3", "ru"], [undefined, "ja-JP;q=0.9,zh;q=0.2", "ja"],

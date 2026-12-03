@@ -29,7 +29,14 @@ func extractBilledUsage(response any, c Capability, r Request) Usage {
 	if decoder.Decode(&body) != nil {
 		return Usage{Source: "unknown"}
 	}
-	tokens := readTokenFacts(response, c, body)
+	var nativeDetails map[string]any
+	if c.Billing.hasCacheWrite() {
+		nativeDetails = nativeTokenDetails(body, false)
+	}
+	return measureBilledUsage(response, c, r, body, readTokenFacts(response, c, r, body, nativeDetails))
+}
+
+func measureBilledUsage(response any, c Capability, r Request, body map[string]any, tokens tokenFacts) Usage {
 	facts := map[string]*big.Rat{}
 	for _, direction := range []string{"input", "output"} {
 		for _, item := range c.Billing.Items(direction) {
@@ -46,8 +53,10 @@ func extractBilledUsage(response any, c Capability, r Request) Usage {
 						return Usage{Source: "unknown"}
 					}
 					total = new(big.Rat).Sub(total, cache)
-					components := item.Components(direction)
-					facts[components[1].Key] = cache
+					facts[item.cacheReadKey()] = cache
+					if len(item.CacheWrite) > 0 && !meterCacheWrites(item, tokens.cacheWrites, r, total, facts) {
+						return Usage{Source: "unknown"}
+					}
 				}
 				facts[item.Key(direction)] = total
 				continue

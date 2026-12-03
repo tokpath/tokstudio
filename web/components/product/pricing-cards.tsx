@@ -17,7 +17,7 @@ export function PriceRates({ components }: { components: JSONValue | undefined }
   const { t } = useI18n();
   const items: Record<string, JSONValue>[] = (Array.isArray(components) ? components.map(object) : []).flatMap(item => [item, ...(Array.isArray(item.resolutions) ? item.resolutions.map(row => { const resolution = object(row); return { ...item, label: `${String(item.label || item.key)} · ${String(resolution.size)}`, rate: resolution.rate, resolutions: [] }; }) : [])]);
   if (!items.length) return <p className="text-sm text-hold">{t("价格未配齐，暂不可调用")}</p>;
-  return <ul className="space-y-2 text-sm">{items.map((item, index) => <li key={index} className="flex flex-wrap justify-between gap-x-4 gap-y-1"><span className="text-ink-secondary">{billingLabel(String(item.label || item.component || item.key), t)}</span><span><Money value={String(item.rate ?? item.amount_atg ?? "0")} /> / {String(item.per || "1")} {t(units[String(item.unit)] || String(item.unit))}</span></li>)}</ul>;
+  return <ul className="space-y-2 text-sm">{items.map((item, index) => <li key={index} className="flex flex-wrap justify-between gap-x-4 gap-y-1"><span className="text-ink-secondary">{billingLabel(String(item.label || item.component || item.key), t, String(item.component || item.key))}</span><span><Money value={String(item.rate ?? item.amount_atg ?? "0")} /> / {String(item.per || "1")} {t(units[String(item.unit)] || String(item.unit))}</span></li>)}</ul>;
 }
 
 export function ModelPricingCard({ row, canPrice, canTemplate, onPrice, onTemplate, suspended=false }: { row: Entity; suspended?:boolean; canPrice: boolean; canTemplate: boolean; onPrice: (price?: Record<string, JSONValue>) => void; onTemplate: () => void }) {

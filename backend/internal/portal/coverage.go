@@ -9,6 +9,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -154,8 +155,8 @@ func (a *Application) validateCatalogChange(ctx context.Context, tx *gorm.DB, ch
 
 // A live retailer keeps its old measuring contract until both its retail book
 // and the supply chain can price the replacement. Disabled/unlisted services
-// can still be configured freely before opening. Cache and size overrides may
-// fall back to the existing optional-meter rules; base meters must be priced.
+// can still be configured freely before opening. Cache writes need explicit
+// prices. Cache reads and size overrides retain their existing checks.
 func (a *Application) validateServingModelPrices(ctx context.Context, tx *gorm.DB, operator, modelID string, at time.Time) error {
 	state, e := a.Organization.GetBusinessStatus(ctx, tx, operator)
 	if e != nil || !state.ModelUsage {
@@ -193,7 +194,7 @@ func (a *Application) validateServingModelPrices(ctx context.Context, tx *gorm.D
 				units[rate.Key] = rate.Unit
 			}
 			for _, meter := range model.BillingComponents() {
-				if strings.HasPrefix(meter.Key, "cache") {
+				if strings.HasPrefix(meter.Key, "cache") && !modelruntime.IsCacheWriteComponent(meter.Key) {
 					continue
 				}
 				key, _, _ := strings.Cut(meter.Key, ":")

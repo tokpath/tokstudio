@@ -1,6 +1,7 @@
 import { Decimal, SubscriptionVendorSchema, type JSONValue, type Operation } from "@/lib/contracts";
 import { compareDecimal } from "@/lib/decimal";
 import { translate, type Locale } from "@/lib/i18n";
+import { cacheWriteLifetimes } from "@/lib/model-billing";
 
 export type ConfigNode = {
   label: string;
@@ -106,6 +107,10 @@ const billingTemplates: [string,string][] = [["tokens","按 Token"],["images","�
 function billingItem(direction:"input"|"output"):ConfigNode{return object("计量项目",{
  modality:select("计量范围",[["all","全部模态（统一 Token）"],["text","文本"],["image","图片"],["audio","音频"],["video","视频"]],"all"),
  template:select("计费模板",billingTemplates,"tokens"),
+ ...(direction === "input" ? { cache_write: {
+  ...array("缓存写入", select("缓存写入", [["all", "统一单价"], ...cacheWriteLifetimes])),
+  when: { field: "template", values: ["tokens"] },
+ } } : {}),
  variants:{...array("规格档位（可选）",object("规格",{
   id:{...text("规格标识"),generated:"uuid",readOnly:true},name:text("客户看到的规格名称"),size:text("分辨率（可选）",false,"例如 1024x1024 或 1280x720。留空表示这一档不限制分辨率。输入按文件的实际尺寸匹配，输出按结果尺寸核对。"),
   ...(direction==="output"?{quality:{...select("质量（可选）",[["","不区分"],["standard","标准"],["hd","高清"],["high","高"],["medium","中"],["low","低"]],""),required:false}}:{}),
@@ -131,7 +136,7 @@ export function configurationSchema(operation: Operation, operatorID?: string, b
       provider: select("接口协议", [["openai", "OpenAI 兼容"], ["anthropic", "Claude"], ["gemini", "Gemini"], ["openrouter", "OpenRouter"], ["elevenlabs", "ElevenLabs"]], "openai"),
       model: text("供应商模型名称", true, "供应商要求填写的模型名。客户请求里的名字写在公开模型上。"),
       enabled: { ...boolean("启用这个供应商模型"), default: true },
-      base_url: { ...text("API Base URL", false, "官方供应商通常留空。兼容服务填写供应商公布的 API Base URL，具体调用路径由系统生成。"), when: {field:"provider",values:["openai","anthropic","openrouter"]}, hideWhen: { field: "subscription_kind", values: SubscriptionVendorSchema.options } },
+      base_url: { ...text("API Base URL", false, "留空使用所选协议的官方地址。使用代理或兼容服务时，填写其 API Base URL，系统会生成具体调用路径。"), hideWhen: { field: "subscription_kind", values: SubscriptionVendorSchema.options } },
       pricing_reference: { ...text("Bifrost 参考计价模型", false), lookup: "pricing-models", help: "选择参考价目中的供应商与模型，用于系统核算成本。未匹配的成本会标为待核实，不会记成免费。", hideWhen: { field: "subscription_kind", values: SubscriptionVendorSchema.options } },
       cost_provider: { ...text("参考价目供应商", false), readOnly: true },
       cost_model: { ...text("参考计价模型", false), readOnly: true },
@@ -306,6 +311,9 @@ export function validateModelConfiguration(value: JSONValue): void {
         if(modality==="all" && items.length>1)throw new ConfigurationError("统一 Token 与分模态计费不能在同一方向并用。",`${path}.modality`);
         const allowed=modality==="all"?["tokens"]:modality==="text"?["tokens","characters"]:modality==="image"?["tokens","images","megapixels"]:["tokens","seconds"];
         if(!["all","text","image","audio","video"].includes(modality) || !allowed.includes(String(item.template)))throw new ConfigurationError("请选择该模态支持的计量方式。",`${path}.template`);
+        if (direction === "input" && item.template === "tokens" && Array.isArray(item.cache_write) && !item.cache_write.length) {
+          throw new ConfigurationError("至少选择一种缓存时长。", `${path}.cache_write`);
+        }
         const variants=Array.isArray(item.variants)?item.variants as Record<string,JSONValue>[]:[];
         variants.forEach((variant,i)=>{if(!variant.size && !variant.quality)throw new ConfigurationError("规格至少填写尺寸或质量。",`${path}.variants.${i}.size`);});
       });

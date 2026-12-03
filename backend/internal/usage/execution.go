@@ -181,7 +181,8 @@ routes:
 				ID: uuid.NewString(), RequestID: req.ID, UpstreamID: upstream.ID, Provider: upstream.Provider,
 				UpstreamModel: upstream.Model, PublicModel: req.ModelID, CredentialID: upstream.CredentialID,
 				BaseURL: upstream.Endpoints[input.Operation], Deadline: req.UsageDeadline, Capability: selected.Capability,
-				BillingParams: billingParams, CostSnapshot: costs[upstream.ID],
+				ProviderBaseURL: upstream.ProviderBaseURL,
+				BillingParams:   billingParams, CostSnapshot: costs[upstream.ID],
 				SubscriptionKind: upstream.SubscriptionKind, SubscriptionOutputLimit: upstream.SubscriptionOutputLimit,
 			}
 			row := AttemptRecord{SupplierModelID: upstream.SupplierModelID, ID: attempt.ID, RequestID: req.ID, UpstreamID: upstream.ID,

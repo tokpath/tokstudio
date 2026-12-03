@@ -19,6 +19,8 @@ type BillingItem struct {
 	Modality string           `json:"modality"`
 	Template string           `json:"template"`
 	Variants []BillingVariant `json:"variants,omitempty"`
+	// CacheWrite selects one rate for all writes or separate rates for the listed lifetimes.
+	CacheWrite []string `json:"cache_write,omitempty"`
 }
 type BillingProfile struct {
 	Input  []BillingItem `json:"input"`
@@ -29,6 +31,20 @@ type BillingComponent struct {
 	Label string `json:"label"`
 	Unit  string `json:"unit"`
 	Per   string `json:"per"`
+}
+
+const cacheWriteKey = "cache_write"
+
+var cacheWriteLabels = map[string]string{
+	"all": "缓存写入",
+	"5m":  "缓存写入（5 分钟）",
+	"30m": "缓存写入（30 分钟）",
+	"1h":  "缓存写入（1 小时）",
+	"12h": "缓存写入（12 小时）",
+}
+
+func IsCacheWriteComponent(key string) bool {
+	return key == cacheWriteKey || strings.HasPrefix(key, cacheWriteKey+"_")
 }
 
 func DefaultBilling(op Operation) BillingProfile {
@@ -78,6 +94,9 @@ func (p BillingProfile) Valid(op Operation) bool {
 			if !allowed || len(item.Variants) > 32 || len(item.Variants) > 0 && (item.Modality != "image" && item.Modality != "video" || item.Template == "tokens") {
 				return false
 			}
+			if !item.validCacheWrite(direction) {
+				return false
+			}
 			ids := map[string]bool{}
 			for index, v := range item.Variants {
 				if v.ID == "" || len(v.ID) > 80 || strings.ContainsAny(v.ID, " :/@") || ids[v.ID] || strings.TrimSpace(v.Name) == "" || v.Size == "" && v.Quality == "" || direction == "input" && v.Quality != "" {
@@ -100,6 +119,32 @@ func (p BillingProfile) Valid(op Operation) bool {
 	}
 	return true
 }
+
+func (item BillingItem) validCacheWrite(direction string) bool {
+	if len(item.CacheWrite) == 0 {
+		return true
+	}
+	if direction != "input" || item.Template != "tokens" || len(item.CacheWrite) > len(cacheWriteLabels)-1 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, ttl := range item.CacheWrite {
+		if cacheWriteLabels[ttl] == "" || seen[ttl] || ttl == "all" && len(item.CacheWrite) != 1 {
+			return false
+		}
+		seen[ttl] = true
+	}
+	return true
+}
+
+func (p BillingProfile) hasCacheWrite() bool {
+	for _, item := range p.Input {
+		if len(item.CacheWrite) > 0 {
+			return true
+		}
+	}
+	return false
+}
 func (p BillingProfile) Items(direction string) []BillingItem {
 	if direction == "input" {
 		return p.Input
@@ -121,6 +166,25 @@ func (item BillingItem) Key(direction string) string {
 	suffix := map[string]string{"images": "images", "megapixels": "megapixels", "characters": "characters", "seconds": "seconds", "tokens": "tokens"}[item.Template]
 	return direction + "_" + item.Modality + "_" + suffix
 }
+
+func (item BillingItem) cacheReadKey() string {
+	if item.Modality == "all" {
+		return "cache"
+	}
+	return "cache_" + item.Modality
+}
+
+func (item BillingItem) cacheWriteKey(ttl string) string {
+	key := cacheWriteKey
+	if item.Modality != "all" {
+		key += "_" + item.Modality
+	}
+	if ttl != "all" {
+		key += "_" + ttl
+	}
+	return key
+}
+
 func capabilityName(op Operation) string {
 	switch op {
 	case Chat:
@@ -183,11 +247,17 @@ func (item BillingItem) components(direction string, op Operation) []BillingComp
 	}
 	out := []BillingComponent{{key, label, unit, per}}
 	if direction == "input" && item.Template == "tokens" {
-		cache := "cache_" + item.Modality
-		if item.Modality == "all" {
-			cache = "cache"
+		out = append(out, BillingComponent{item.cacheReadKey(), cacheLabel, unit, per})
+		for _, ttl := range item.CacheWrite {
+			writeLabel := cacheWriteLabels[ttl]
+			if item.Modality != "all" {
+				writeLabel = item.meterLabel(direction) + " · " + writeLabel
+			}
+			if op != "" {
+				writeLabel = capabilityName(op) + " · " + writeLabel
+			}
+			out = append(out, BillingComponent{item.cacheWriteKey(ttl), writeLabel, unit, per})
 		}
-		out = append(out, BillingComponent{cache, cacheLabel, "token", "1000000"})
 	}
 	return out
 }

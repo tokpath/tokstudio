@@ -81,3 +81,79 @@ func TestPostgresPendingBillingAcceptsResolutionPricesWithoutBreakingLiveMeters(
 		t.Fatal("published template lost its prepared resolution", live)
 	}
 }
+
+func TestPostgresCacheWriteCoverageUsesTheActiveTemplate(t *testing.T) {
+	s := newCommerceTestStore(t)
+	seedCommerceModel(t, s)
+	ctx := t.Context()
+	if err := s.SetAuthorization(ctx, "platform", "oem", "model", true, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetListing(ctx, "oem", "model", true, 0); err != nil {
+		t.Fatal(err)
+	}
+	c, now, _ := testController(t, s, "platform")
+	retail := PriceScope{Kind: "retail", SellerID: "oem"}
+	supply := PriceScope{Kind: "supply", SellerID: "platform", BuyerID: "oem"}
+	draft, err := s.PublicModel(ctx, "model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft.Billing[modelruntime.Chat].Input[0].CacheWrite = []string{"1h"}
+	change, err := c.SchedulePublicModel(ctx, "platform", draft, draft.Version, now.Add(time.Minute), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := priceAt("retail", retail, now.Add(-time.Hour), "4")
+	u := priceAt("supply", supply, now.Add(-time.Hour), "2")
+	for _, version := range []*PriceVersion{&r, &u} {
+		for _, key := range []string{"cache", "output"} {
+			version.Rule.Components = append(version.Rule.Components, ComponentRate{Key: key, Unit: "token", Per: "1000000", Rate: version.Rule.Components[0].Rate})
+		}
+	}
+	u.Rule.Components = append(u.Rule.Components, ComponentRate{Key: "cache_write_1h", Unit: "token", Per: "1000000", Rate: "100"})
+	for _, version := range []PriceVersion{r, u} {
+		if err = s.PublishPrice(ctx, version.Scope.SellerID, version, c.ValidateCoverage); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(want string, wantComplete bool) {
+		t.Helper()
+		factor, complete, err := s.PreparedLiabilityRate(ctx, "oem", retail, supply, *now)
+		if err != nil || factor == nil || factor.RatString() != want || complete != wantComplete {
+			t.Fatalf("liability factor %v, complete %v, error %v", factor, complete, err)
+		}
+	}
+	check("1/2", true)
+	*now = change.EffectiveAt
+	if _, err = c.Run(ctx, 20); err != nil {
+		t.Fatal(err)
+	}
+	check("1/2", false)
+
+	r.ID, r.EffectiveAt = "retail-with-write-rate", now.Add(time.Minute)
+	r.Rule.Components = append(r.Rule.Components, ComponentRate{Key: "cache_write_1h", Unit: "token", Per: "1000000", Rate: "10"})
+	if _, err = c.SchedulePrice(ctx, "oem", r, ""); err != nil {
+		t.Fatal(err)
+	}
+	*now = r.EffectiveAt
+	check("10", true)
+	request, err := modelruntime.DecodeProtocol("request", modelruntime.Chat, []byte(`{"model":"model","messages":[{"role":"user","content":"hi"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	quote, err := s.Quote(ctx, "oem-brand", "oem", request, *now)
+	if err != nil || len(quote.Supply) != 1 {
+		t.Fatal(quote, err)
+	}
+	quantities := map[string]string{"input": "100", "cache": "25", "cache_write_1h": "50", "output": "5"}
+	for _, book := range []struct {
+		price ResolvedPrice
+		want  string
+	}{{quote.Retail, "51/50000"}, {quote.Supply[0], "263/50000"}} {
+		charge, err := book.price.Charge(quantities)
+		if err != nil || charge.RatString() != book.want {
+			t.Fatalf("%s charge %v, error %v", book.price.Scope.Kind, charge, err)
+		}
+	}
+}

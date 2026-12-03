@@ -52257,6 +52257,29 @@
             "items": {
               "$ref": "#/components/schemas/BillingVariant"
             }
+          },
+          "cache_write": {
+            "description": "Optional on input token meters. Omit or use [] to include writes in regular input. Use [\"all\"] for a single write rate, or select lifetimes for separate rates.",
+            "oneOf": [
+              {
+                "const": [
+                  "all"
+                ]
+              },
+              {
+                "type": "array",
+                "uniqueItems": true,
+                "maxItems": 4,
+                "items": {
+                  "enum": [
+                    "5m",
+                    "30m",
+                    "1h",
+                    "12h"
+                  ]
+                }
+              }
+            ]
           }
         },
         "required": [
@@ -52422,8 +52445,16 @@
                 "type": "boolean"
               },
               "base_url": {
-                "type": "string",
-                "format": "uri"
+                "description": "Optional API Base URL for metered supplier models. Omit it or leave it empty to use the official endpoint for the selected protocol. Gemini uses /v1beta when no version is supplied. ElevenLabs accepts a base URL with or without /v1.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "const": ""
+                  }
+                ]
               },
               "pricing_reference": {
                 "type": "string"

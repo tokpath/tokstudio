@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { canonicalResolution, configurationSchema, groupResolutionPrices, prepareConfiguration, validateModelConfiguration, validatePriceConfiguration } from "./operation-config";
+import { canonicalResolution, configurationSchema, groupResolutionPrices, prepareConfiguration, retainKnownFields, validateModelConfiguration, validatePriceConfiguration } from "./operation-config";
 import type { JSONValue, Operation } from "@/lib/contracts";
 
 const operation: Operation = { name: "price", label: "发布价格", method: "POST", path: "/api/v1/operators/operator-one/pricing", fields: [] };
@@ -95,4 +95,13 @@ it("supports megapixels independently and hides pricing identity fields",()=>{
 it("rejects overlapping aggregate and modality input meters",()=>{
  expect(()=>validateModelConfiguration({action:"billing",billing:{input:[{modality:"all",template:"tokens"},{modality:"image",template:"images"}],output:[]}})).toThrow("不能在同一方向并用");
  expect(()=>validateModelConfiguration({action:"billing",billing:{input:[{modality:"text",template:"tokens"},{modality:"image",template:"megapixels"}],output:[{modality:"text",template:"tokens"}]}})).not.toThrow();
+});
+
+it("submits cache write tiers only for input token meters", () => {
+  const schema = configurationSchema({ ...operation, name: "template" })!.fields!.billing;
+  const input = { modality: "text", template: "tokens", cache_write: ["5m", "1h"] };
+  const image = { modality: "image", template: "images" };
+  const output = { modality: "all", template: "tokens" };
+  const edited = { input: [input, { ...image, cache_write: ["all"] }], output: [{ ...output, cache_write: ["all"] }] };
+  expect(prepareConfiguration(retainKnownFields(edited, schema), schema)).toEqual({ input: [input, image], output: [output] });
 });

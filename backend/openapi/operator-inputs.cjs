@@ -6,12 +6,16 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
  schemas.PublicCapability=obj({operation:{enum:operations}},['operation']);
  schemas.SupplierCapability=obj({operation:{enum:operations},streaming:bool},['operation']);
  schemas.BillingVariant=obj({id:str,name:str,size:str,quality:str},['id','name']);
- schemas.BillingItem=obj({modality:{enum:['all','text','image','audio','video']},template:{enum:['tokens','images','megapixels','characters','seconds']},variants:array(ref('BillingVariant'))},['modality','template']);
+ const cacheWrite={description:'Optional on input token meters. Omit or use [] to include writes in regular input. Use ["all"] for a single write rate, or select lifetimes for separate rates.',oneOf:[
+  {const:['all']},{type:'array',uniqueItems:true,maxItems:4,items:{enum:['5m','30m','1h','12h']}},
+ ]};
+ schemas.BillingItem=obj({modality:{enum:['all','text','image','audio','video']},template:{enum:['tokens','images','megapixels','characters','seconds']},variants:array(ref('BillingVariant')),cache_write:cacheWrite},['modality','template']);
  schemas.BillingProfile=obj({input:{anyOf:[array(ref('BillingItem')),{type:'null'}]},output:{anyOf:[array(ref('BillingItem')),{type:'null'}]}},[]);
  schemas.PublicModelInput=obj({id:str,identity:str,display_name:str,enabled:bool,capabilities:array(ref('PublicCapability'))});
  schemas.RouteBindingInput=obj({id:str,supplier_model_id:str,enabled:bool},['supplier_model_id','enabled']);
  schemas.RouteConfiguration=obj({route:obj({public_model_id:str,strategy:{enum:['priority','lowest_latency','lowest_cost']},bindings:array(ref('RouteBindingInput'))},['public_model_id','bindings']),expected_version:integer},['route','expected_version']);
- schemas.SupplierModelWrite=obj({supplier_model:obj({id:str,credential_id:str,provider_id:str,subscription_kind:ref('SubscriptionVendor'),provider:{enum:['openai','anthropic','gemini','openrouter','elevenlabs']},model:str,enabled:bool,base_url:{type:'string',format:'uri'},pricing_reference:str,cost_provider:str,cost_model:str,capabilities:array(ref('SupplierCapability'))},['id','credential_id','provider','model','enabled','capabilities']),expected_version:integer},['supplier_model','expected_version']);
+ const supplierBaseURL={description:'Optional API Base URL for metered supplier models. Omit it or leave it empty to use the official endpoint for the selected protocol. Gemini uses /v1beta when no version is supplied. ElevenLabs accepts a base URL with or without /v1.',anyOf:[{type:'string',format:'uri'},{const:''}]};
+ schemas.SupplierModelWrite=obj({supplier_model:obj({id:str,credential_id:str,provider_id:str,subscription_kind:ref('SubscriptionVendor'),provider:{enum:['openai','anthropic','gemini','openrouter','elevenlabs']},model:str,enabled:bool,base_url:supplierBaseURL,pricing_reference:str,cost_provider:str,cost_model:str,capabilities:array(ref('SupplierCapability'))},['id','credential_id','provider','model','enabled','capabilities']),expected_version:integer},['supplier_model','expected_version']);
  const subscriptionCredential={type:'string',writeOnly:true,maxLength:65536};
  const subscriptionAccountFields={id:str,pool_id:str,name:str,enabled:bool,subscription_ends_at:{anyOf:[time,{type:'null'}]},expected_version:integer};
  const subscriptionAccount=obj({...subscriptionAccountFields,credential:subscriptionCredential},['pool_id','name','enabled','expected_version']);

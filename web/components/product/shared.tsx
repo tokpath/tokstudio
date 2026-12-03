@@ -47,11 +47,11 @@ export function Table<T>({ rows, columns, getID, empty, emptyTitle }: { rows: T[
 
 // A network-ambiguous attempt keeps its exact body and UUID until queried or
 // retried. Successful actions clear the attempt so the next action gets a new ID.
-export function useCommand<Output>(path: string, schema: z.ZodType<Output>, method: "POST" | "PATCH" | "DELETE" = "POST", options?: { onUploadProgress?: (loaded: number, total: number) => void; invalidateQueries?: boolean }) {
+export function useCommand<Output>(path: string, schema: z.ZodType<Output>, method: "POST" | "PATCH" | "DELETE" = "POST", options?: { onUploadProgress?: (loaded: number, total: number) => void; invalidateQueries?: boolean; isUnresolved?: (error: APIError) => boolean }) {
   const cache = useQueryClient();
   const attempt = useRef<{ key: string; fingerprint: string; body: unknown } | undefined>(undefined);
   const [busy, setBusy] = useState(false), [error, setError] = useState<unknown>(), [result, setResult] = useState<Output>();
-  const unresolved = error instanceof APIError && (error.retryable || error.code === "contract_mismatch");
+  const unresolved = error instanceof APIError && (options?.isUnresolved?.(error) ?? (error.retryable || error.code === "contract_mismatch"));
   async function run(body: unknown) {
     if (busy) return;
     const fingerprint = body instanceof FormData ? Array.from(body.entries()).map(([key, value]) => `${key}:${typeof value === "string" ? value : `${value.name}:${value.size}:${value.lastModified}`}`).join("|") : JSON.stringify(body);

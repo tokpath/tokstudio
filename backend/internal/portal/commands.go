@@ -891,19 +891,15 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 			return commandResult(out.ID, out.State), e
 		case "listing":
 			if in.Expected == 0 && in.Enabled && in.EffectiveAt.IsZero() {
-				e := cat.SetListing(ctx, op.ID, in.ModelID, true, 0)
-				if e == nil {
-					// New availability may change the maximum fulfillment cost.
-					// Recalculate risk in the same transaction without delaying the
-					// first listing behind a notification plan for existing service.
-					e = a.pricePublished(ctx, tx, catalog.PriceVersion{ID: "listing:" + op.ID + ":" + in.ModelID + ":1", EffectiveAt: time.Now().UTC()})
-					out := commandResult(in.ModelID, "configured")
-					out["message"] = "本经营方已上架此模型。"
-					return out, e
-				}
-				if !errors.Is(e, catalog.ErrChangeNotice) {
+				if e := cat.SetListing(ctx, op.ID, in.ModelID, true, 0); e != nil {
 					return nil, e
 				}
+				// New availability may change the maximum fulfillment cost.
+				// Recalculate risk in the same transaction as the first listing.
+				e := a.pricePublished(ctx, tx, catalog.PriceVersion{ID: "listing:" + op.ID + ":" + in.ModelID + ":1", EffectiveAt: time.Now().UTC()})
+				out := commandResult(in.ModelID, "configured")
+				out["message"] = "本经营方已上架此模型。"
+				return out, e
 			}
 			if in.EffectiveAt.IsZero() {
 				return nil, catalog.ErrEffectiveTimeRequired

@@ -258,7 +258,10 @@ test('model selectors document actual CAS revisions and exact direct-buyer scope
   assert.equal(defaults.properties.authorization_version.type, 'integer');
   assert.equal(defaults.required.includes('authorization_version'), false);
   assert.equal(defaults.properties.routing_version.type, 'integer');
-  assert.ok(models.parameters.find(parameter => parameter.name === 'purpose'));
+  assert.deepEqual(models.parameters.find(parameter => parameter.name === 'purpose').schema.enum, ['routing', 'listing']);
+  for (const property of ['model_enabled', 'can_enable', 'listing_enabled', 'authorization_enabled', 'pending_enabled']) {
+    assert.equal(defaults.properties[property].type, 'boolean');
+  }
   assert.ok(operation('references/branding-brands', 'get').description.includes('channels are excluded'));
 });
 

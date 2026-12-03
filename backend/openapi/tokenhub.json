@@ -10560,11 +10560,13 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
               "enum": [
-                "routing"
+                "routing",
+                "listing"
               ]
             },
-            "description": "Platform catalog managers only: include current route bindings, order, strategy and routing_version. This is the route policy CAS, not the public model version."
+            "description": "routing includes current route bindings, order, strategy and routing_version for platform catalog managers. listing includes models eligible for activation, enabled listings or grants to the selected buyer that can be withdrawn, and the current operator’s pending changes for the selected action."
           }
         ],
         "responses": {
@@ -13765,7 +13767,7 @@
             }
           },
           "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "description": "Business state, configuration, version, or unknown outcome requires review. Listing and authorization can return public_model_disabled when the platform has not enabled the model or model_authorization_required when an upstream grant is missing.",
             "content": {
               "application/json": {
                 "schema": {
@@ -51855,6 +51857,10 @@
           "identity": {
             "type": "string"
           },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0
+          },
           "listing_version": {
             "type": "integer",
             "minimum": 0
@@ -51862,6 +51868,26 @@
           "authorization_version": {
             "type": "integer",
             "minimum": 0
+          },
+          "model_enabled": {
+            "type": "boolean",
+            "description": "With purpose=listing, whether the platform has enabled the public model. Omitted when the model is outside the operator’s scope and only its own pending change is shown."
+          },
+          "can_enable": {
+            "type": "boolean",
+            "description": "With purpose=listing, whether the public model is enabled and the operator has all required upstream authorizations."
+          },
+          "listing_enabled": {
+            "type": "boolean",
+            "description": "With purpose=listing, whether the current operator has an enabled listing."
+          },
+          "authorization_enabled": {
+            "type": "boolean",
+            "description": "With purpose=listing and buyer_id, whether the operator has an enabled grant to this direct child."
+          },
+          "pending_enabled": {
+            "type": "boolean",
+            "description": "With purpose=listing, the direction of an existing pending listing or grant for the selected buyer. Omitted when there is no pending change."
           },
           "routing_version": {
             "type": "integer",

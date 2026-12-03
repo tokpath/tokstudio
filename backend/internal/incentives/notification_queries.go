@@ -84,16 +84,24 @@ func (s *Service) NotificationEventAudience(ctx context.Context, tx *gorm.DB, in
 		for _, id := range beneficiaries {
 			ids[id] = true
 		}
-	case event.Kind == "registration.reward_delivery_pending" || event.Kind == "registration.rewards_delivered":
+	case event.Kind == "registration.rewards_delivered":
+		var recipients []string
+		if e := tx.Table("incentives_registration_deliveries AS d").
+			Joins("JOIN incentives_registration_promises p ON p.intent_id=d.intent_id").
+			Where("d.intent_id=? AND p.operator_id=?", event.AggregateID, event.OperatorID).
+			Pluck("d.customer_id", &recipients).Error; e != nil {
+			return nil, e
+		}
+		for _, id := range recipients {
+			ids[id] = true
+		}
+	case event.Kind == "registration.reward_delivery_pending":
 		var promise promiseRow
 		if e := tx.First(&promise, "intent_id=?", event.AggregateID).Error; e != nil {
 			return nil, e
 		}
 		if promise.CustomerID != nil {
 			ids[*promise.CustomerID] = true
-		}
-		if event.Kind == "registration.rewards_delivered" && promise.InviterID != nil && promise.ActualInviterATG.Sign() > 0 {
-			ids[*promise.InviterID] = true
 		}
 	case event.Kind == "campaign.version_published":
 		var campaign campaignRow

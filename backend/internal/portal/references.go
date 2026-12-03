@@ -1,7 +1,9 @@
 package portal
 
 import (
+	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -170,9 +172,12 @@ func (a *Application) references(c *gin.Context) {
 		if !require("catalog.manage", "sales.manage") {
 			return
 		}
+		purpose := c.Query("purpose")
 		var models []catalog.PublicModel
 		var err error
-		if operator == a.Installation.OperatorID {
+		if purpose == "listing" {
+			models, err = a.Catalog.PricingModels(ctx, operator, query)
+		} else if operator == a.Installation.OperatorID {
 			models, err = a.Catalog.AdminModels(ctx, operator)
 		} else {
 			models, err = a.Catalog.PricingModels(ctx, operator)
@@ -181,7 +186,7 @@ func (a *Application) references(c *gin.Context) {
 			handleError(c, err)
 			return
 		}
-		routing := c.Query("purpose") == "routing"
+		routing := purpose == "routing"
 		if routing {
 			if operator != a.Installation.OperatorID {
 				handleError(c, organization.ErrForbidden)
@@ -199,39 +204,101 @@ func (a *Application) references(c *gin.Context) {
 				return
 			}
 		}
-		var listings []struct {
+		type modelFlag struct {
 			PublicModelID string
+			Enabled       bool
 			Version       uint64
 		}
-		if err = a.DB.WithContext(ctx).Table("tokenhub_model_listings").Select("public_model_id,version").Where("operator_id=?", operator).Scan(&listings).Error; err != nil {
+		var listings []modelFlag
+		if err = a.DB.WithContext(ctx).Table("tokenhub_model_listings").Select("public_model_id,enabled,version").Where("operator_id=?", operator).Scan(&listings).Error; err != nil {
 			handleError(c, err)
 			return
 		}
-		listingVersions := map[string]uint64{}
+		listingByModel := make(map[string]modelFlag, len(listings))
 		for _, row := range listings {
-			listingVersions[row.PublicModelID] = row.Version
+			listingByModel[row.PublicModelID] = row
 		}
-		authorizationVersions := map[string]uint64{}
+		authorizationByModel := map[string]modelFlag{}
 		if buyer != "" {
-			var rows []struct {
-				PublicModelID string
-				Version       uint64
-			}
-			if err = a.DB.WithContext(ctx).Table("tokenhub_model_authorizations").Select("public_model_id,version").Where("seller_id=? AND buyer_id=?", operator, buyer).Scan(&rows).Error; err != nil {
+			var rows []modelFlag
+			if err = a.DB.WithContext(ctx).Table("tokenhub_model_authorizations").Select("public_model_id,enabled,version").Where("seller_id=? AND buyer_id=?", operator, buyer).Scan(&rows).Error; err != nil {
 				handleError(c, err)
 				return
 			}
 			for _, row := range rows {
-				authorizationVersions[row.PublicModelID] = row.Version
+				authorizationByModel[row.PublicModelID] = row
 			}
 		}
+		canEnable := map[string]bool{}
+		var pendingEnabled map[string]bool
+		currentFlags := listingByModel
+		if buyer != "" {
+			currentFlags = authorizationByModel
+		}
+		if purpose == "listing" {
+			pendingEnabled, err = a.pendingModelFlags(ctx, operator, buyer)
+			if err != nil {
+				handleError(c, err)
+				return
+			}
+			for _, model := range models {
+				canEnable[model.ID] = model.Enabled
+			}
+			// Active flags remain withdrawable after upstream revocation.
+			var missing []string
+			for modelID, flag := range currentFlags {
+				if _, found := canEnable[modelID]; !found && flag.Enabled && strings.Contains(strings.ToLower(modelID), query) {
+					missing = append(missing, modelID)
+				}
+			}
+			if len(missing) > 0 {
+				withdrawable, err := a.Catalog.PublicModelsByID(ctx, missing)
+				if err != nil {
+					handleError(c, err)
+					return
+				}
+				models = append(models, withdrawable...)
+			}
+			// A plan may have been scheduled before upstream access was granted.
+			// Return its own resource ID without resolving an out-of-scope model.
+			for modelID := range pendingEnabled {
+				if _, found := canEnable[modelID]; !found && !currentFlags[modelID].Enabled && strings.Contains(strings.ToLower(modelID), query) {
+					models = append(models, catalog.PublicModel{ID: modelID})
+				}
+			}
+			sort.Slice(models, func(i, j int) bool { return models[i].ID < models[j].ID })
+		}
 		for _, model := range models {
+			listing, authorization := listingByModel[model.ID], authorizationByModel[model.ID]
+			defaults := gin.H{"public_model_id": model.ID, "identity": model.Identity, "listing_version": listing.Version, "expected_version": model.Version}
+			if buyer != "" {
+				defaults["authorization_version"] = authorization.Version
+			}
+			if purpose == "listing" {
+				plannedEnabled, planned := pendingEnabled[model.ID]
+				if !canEnable[model.ID] && !currentFlags[model.ID].Enabled && !planned {
+					continue
+				}
+				if _, found := canEnable[model.ID]; found || currentFlags[model.ID].Enabled {
+					defaults["model_enabled"] = model.Enabled
+				}
+				defaults["can_enable"] = canEnable[model.ID]
+				defaults["listing_enabled"] = listing.Enabled
+				if buyer != "" {
+					defaults["authorization_enabled"] = authorization.Enabled
+				}
+				if planned {
+					defaults["pending_enabled"] = plannedEnabled
+				}
+				add(model.ID, model.ID, defaults)
+				continue
+			}
 			prepared, err := a.preparedPricingModel(ctx, model)
 			if err != nil {
 				handleError(c, err)
 				return
 			}
-			defaults := gin.H{"public_model_id": model.ID, "identity": model.Identity, "listing_version": listingVersions[model.ID], "billing": prepared.Billing, "pricing_components": prepared.BillingComponents(), "expected_version": model.Version}
+			defaults["billing"], defaults["pricing_components"] = prepared.Billing, prepared.BillingComponents()
 			if routing {
 				policy, err := a.Catalog.RoutingPolicy(ctx, model.ID)
 				if err != nil {
@@ -252,9 +319,6 @@ func (a *Application) references(c *gin.Context) {
 				defaults["routing_version"] = policy.Version
 				defaults["route_strategy"] = policy.Strategy
 				defaults["route_bindings"] = bindings
-			}
-			if buyer != "" {
-				defaults["authorization_version"] = authorizationVersions[model.ID]
 			}
 			add(model.ID, model.ID, defaults)
 		}
@@ -677,6 +741,30 @@ func (a *Application) references(c *gin.Context) {
 		}
 	}
 	c.JSON(200, gin.H{"items": items, "next_cursor": next})
+}
+
+func (a *Application) pendingModelFlags(ctx context.Context, operator, buyer string) (map[string]bool, error) {
+	changes := a.DB.WithContext(ctx).Table("tokenhub_catalog_changes").
+		Where("operator_id=? AND state IN ('announcing','announced')", operator).
+		Where("jsonb_typeof(payload->'enabled')='boolean'")
+	if buyer == "" {
+		changes = changes.Where("kind='listing'")
+	} else {
+		changes = changes.Where("kind='authorization' AND payload->>'buyer_id'=?", buyer)
+	}
+	var rows []struct {
+		ResourceID string
+		Enabled    bool
+	}
+	if err := changes.Select("DISTINCT ON (resource_id) resource_id, payload->'enabled'='true'::jsonb AS enabled").
+		Order("resource_id,created_at DESC,id DESC").Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	pending := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		pending[row.ResourceID] = row.Enabled
+	}
+	return pending, nil
 }
 
 var _ payments.Merchant

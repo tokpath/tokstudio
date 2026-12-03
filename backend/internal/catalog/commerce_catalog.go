@@ -80,6 +80,8 @@ var ErrResolutionPrice = errors.New("only the platform operator can add a resolu
 var ErrCatalogVersion = errors.New("catalog version conflict")
 var ErrInvalidInput = errors.New("invalid catalog input")
 var ErrModelNotVisible = errors.New("model not visible to operator")
+var ErrPublicModelDisabled = errors.New("public model is disabled")
+var ErrModelAuthorizationRequired = errors.New("upstream model authorization required")
 var ErrPublicRoute = errors.New("public capability has no verified healthy upstream")
 var ErrPublicCapability = errors.New("public model has no capability")
 
@@ -356,6 +358,23 @@ func (s CommerceCatalog) PublicModel(ctx context.Context, id string) (PublicMode
 	}
 	return result, e
 }
+
+func (s CommerceCatalog) PublicModelsByID(ctx context.Context, ids []string) ([]PublicModel, error) {
+	var rows []catalogJSONRow
+	if err := s.DB.WithContext(ctx).Table("tokenhub_public_models").Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	models := make([]PublicModel, 0, len(rows))
+	for _, row := range rows {
+		var model PublicModel
+		if err := json.Unmarshal(row.Definition, &model); err != nil {
+			return nil, err
+		}
+		models = append(models, model)
+	}
+	return models, nil
+}
+
 func (s CommerceCatalog) upstreams(ctx context.Context, model string) ([]UpstreamModel, error) {
 	var rows []catalogJSONRow
 	e := s.DB.WithContext(ctx).Table("tokenhub_upstreams").Where("public_model_id=?", model).Order("id").Find(&rows).Error
@@ -462,7 +481,7 @@ func (s CommerceCatalog) setAuthorization(ctx context.Context, actor, buyer, mod
 		return ErrCatalogForbidden
 	}
 	if enabled {
-		if e = s.authorized(ctx, actor, model); e != nil {
+		if e = s.requireModelForActivation(ctx, actor, model); e != nil {
 			return e
 		}
 	}
@@ -472,7 +491,7 @@ func (s CommerceCatalog) SetListing(ctx context.Context, actor, model string, en
 	return s.mutate(ctx, func(tx CommerceCatalog) error { return tx.setListing(ctx, actor, model, enabled, expected) })
 }
 func (s CommerceCatalog) setListing(ctx context.Context, actor, model string, enabled bool, expected uint64) error {
-	if expected > 0 {
+	if expected > 0 && !applying(ctx) {
 		var n int64
 		if e := s.DB.WithContext(ctx).Table("tokenhub_model_listings").Where("operator_id=? AND public_model_id=? AND version=?", actor, model, expected).Count(&n).Error; e != nil {
 			return e
@@ -480,29 +499,21 @@ func (s CommerceCatalog) setListing(ctx context.Context, actor, model string, en
 		if n != 1 {
 			return ErrCatalogVersion
 		}
-	}
-	if !applying(ctx) {
-		var count int64
-		// A model's first listing adds a new service. Other models already on
-		// this operator's shelf do not turn it into a revision needing notice.
-		if e := s.DB.WithContext(ctx).Table("tokenhub_model_listings").Where("operator_id=? AND public_model_id=?", actor, model).Count(&count).Error; e != nil {
-			return e
-		}
-		if expected > 0 || count > 0 {
-			return ErrChangeNotice
-		}
+		return ErrChangeNotice
 	}
 	if actor == "" {
 		return ErrCatalogForbidden
 	}
 	if enabled {
-		if e := s.authorized(ctx, actor, model); e != nil {
+		if e := s.requireModelForActivation(ctx, actor, model); e != nil {
 			return e
 		}
 	}
 	return s.setFlag(ctx, "tokenhub_model_listings", map[string]any{"operator_id": actor, "public_model_id": model}, enabled, expected)
 }
 func (s CommerceCatalog) setFlag(ctx context.Context, table string, keys map[string]any, enabled bool, expected uint64) error {
+	query := s.DB.WithContext(ctx).Table(table)
+	var result *gorm.DB
 	if expected == 0 {
 		fields := map[string]any{}
 		for k, v := range keys {
@@ -510,23 +521,34 @@ func (s CommerceCatalog) setFlag(ctx context.Context, table string, keys map[str
 		}
 		fields["enabled"] = enabled
 		fields["version"] = uint64(1)
-		return s.DB.WithContext(ctx).Table(table).Create(fields).Error
+		result = query.Clauses(clause.OnConflict{DoNothing: true}).Create(fields)
+	} else {
+		result = query.Where(keys).Where("version=?", expected).Updates(map[string]any{"enabled": enabled, "version": expected + 1})
 	}
-	r := s.DB.WithContext(ctx).Table(table).Where(keys).Where("version=?", expected).Updates(map[string]any{"enabled": enabled, "version": expected + 1})
-	if r.Error != nil {
-		return r.Error
+	if result.Error != nil {
+		return result.Error
 	}
-	if r.RowsAffected != 1 {
+	if result.RowsAffected != 1 {
 		return ErrCatalogVersion
 	}
 	return nil
 }
-func (s CommerceCatalog) authorized(ctx context.Context, operator, model string) error {
-	m, e := s.PublicModel(ctx, model)
-	if e != nil {
-		return e
+func (s CommerceCatalog) requireModelForActivation(ctx context.Context, operator, model string) error {
+	m, err := s.PublicModel(ctx, model)
+	if err != nil {
+		return err
 	}
-	return s.requireModelAuthorization(ctx, operator, m, true)
+	err = s.requireModelAuthorization(ctx, operator, m, false)
+	if errors.Is(err, ErrModelNotVisible) {
+		return ErrModelAuthorizationRequired
+	}
+	if err != nil {
+		return err
+	}
+	if !m.Enabled {
+		return ErrPublicModelDisabled
+	}
+	return nil
 }
 
 func (s CommerceCatalog) requireModelAuthorization(ctx context.Context, operator string, m PublicModel, requireEnabled bool) error {

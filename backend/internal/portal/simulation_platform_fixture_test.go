@@ -136,4 +136,25 @@ func TestPostgresNewModelListingAndAuthorizationHonorPlannedActivation(t *testin
 	if err = f.a.DB.Model(&catalog.CatalogChange{}).Where("operator_id=? AND resource_id=? AND state='announced'", op, model.ID).Count(&changes).Error; err != nil || changes != 2 {
 		t.Fatal("missing planned activations", changes, err)
 	}
+	for _, selection := range []struct{ buyer, action string }{{"", "listing"}, {child.Operator.ID, "authorization"}} {
+		path := base + "/references/models?purpose=listing&q=" + model.ID
+		if selection.buyer != "" {
+			path += "&buyer_id=" + selection.buyer
+		}
+		status, out, _ = f.call(t, "GET", path, nil, "")
+		mustOK(t, status, out)
+		items := out["items"].([]any)
+		if len(items) != 1 || items[0].(map[string]any)["defaults"].(map[string]any)["pending_enabled"] != true {
+			t.Fatal("pending first activation was unavailable for withdrawal", out)
+		}
+		input := map[string]any{"action": selection.action, "model_id": model.ID, "buyer_id": selection.buyer, "enabled": false, "expected_version": 0, "effective_at": time.Now().Add(4 * time.Minute)}
+		status, out, _ = f.call(t, "POST", base+"/pricing", input, "")
+		mustOK(t, status, out)
+		status, out, _ = f.call(t, "GET", path, nil, "")
+		mustOK(t, status, out)
+		items = out["items"].([]any)
+		if len(items) != 1 || items[0].(map[string]any)["defaults"].(map[string]any)["pending_enabled"] != false {
+			t.Fatal("pending first activation was not replaced by the withdrawal", out)
+		}
+	}
 }

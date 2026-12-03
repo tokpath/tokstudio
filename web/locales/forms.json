@@ -1567,6 +1567,62 @@
     "ms": "Tinggalkan dan tutup",
     "th": "ละทิ้งและปิด"
   },
+  "关闭并核对状态": {
+    "en": "Close and check status",
+    "ja": "閉じて状態を確認",
+    "ru": "Закрыть и проверить статус",
+    "hi": "बंद करें और स्थिति जाँचें",
+    "ms": "Tutup dan semak status",
+    "th": "ปิดและตรวจสอบสถานะ"
+  },
+  "重试会沿用原提交和操作编号。关闭后请先核对模型的上架或授权状态，再决定是否重新提交。": {
+    "en": "Retrying uses the original submission and action ID. If you close this panel, check the model’s listing or authorization status before submitting again.",
+    "ja": "再試行では元の送信内容と操作 ID を使用します。パネルを閉じる場合は、再送信の前にモデルの掲載または承認状況を確認してください。",
+    "ru": "При повторе используются исходные данные и номер операции. Если вы закроете панель, проверьте статус публикации модели или разрешения на неё перед новой отправкой.",
+    "hi": "फिर से कोशिश करने पर मूल सबमिशन और कार्रवाई आईडी का इस्तेमाल होगा। पैनल बंद करने के बाद दोबारा सबमिट करने से पहले मॉडल की लिस्टिंग या अनुमति की स्थिति जाँचें।",
+    "ms": "Percubaan semula menggunakan penghantaran dan ID tindakan asal. Jika panel ditutup, semak status penyenaraian atau kebenaran model sebelum menghantar semula.",
+    "th": "การลองอีกครั้งจะใช้ข้อมูลที่ส่งและรหัสการดำเนินการเดิม หากปิดแผง ให้ตรวจสอบสถานะการลงรายการหรือการอนุญาตของโมเดลก่อนส่งใหม่"
+  },
+  "尚未上架": {
+    "en": "Unlisted",
+    "ja": "未掲載",
+    "ru": "Не опубликована",
+    "hi": "सूचीबद्ध नहीं",
+    "ms": "Belum disenaraikan",
+    "th": "ยังไม่ลงรายการ"
+  },
+  "尚未授权": {
+    "en": "No authorization yet",
+    "ja": "未承認",
+    "ru": "Разрешение ещё не выдано",
+    "hi": "अभी अनुमति नहीं दी गई",
+    "ms": "Belum diberi kebenaran",
+    "th": "ยังไม่ได้รับอนุญาต"
+  },
+  "授权待生效": {
+    "en": "Authorization scheduled",
+    "ja": "承認の発効待ち",
+    "ru": "Выдача разрешения запланирована",
+    "hi": "अनुमति लागू होना तय है",
+    "ms": "Kebenaran dijadualkan",
+    "th": "กำหนดให้การอนุญาตมีผลแล้ว"
+  },
+  "撤销授权待生效": {
+    "en": "Revocation scheduled",
+    "ja": "承認取り消しの発効待ち",
+    "ru": "Отзыв разрешения запланирован",
+    "hi": "अनुमति रद्द होना तय है",
+    "ms": "Pembatalan kebenaran dijadualkan",
+    "th": "กำหนดให้การเพิกถอนมีผลแล้ว"
+  },
+  "未获上级授权": {
+    "en": "No authorization from your parent operator",
+    "ja": "上位事業者からの承認なし",
+    "ru": "Нет разрешения от вышестоящего оператора",
+    "hi": "मूल ऑपरेटर से अनुमति नहीं मिली",
+    "ms": "Tiada kebenaran daripada pengendali induk",
+    "th": "ไม่ได้รับอนุญาตจากผู้ดำเนินการต้นสังกัด"
+  },
   "可以放弃并关闭，回到列表后重新填写。": {
     "en": "You can abandon and close, then fill it in again from the list.",
     "ja": "放棄して閉じ、一覧に戻ってから書き直せます。",

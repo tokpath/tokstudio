@@ -179,6 +179,7 @@ func (s *Service) deliverRegistration(ctx context.Context, tx *gorm.DB, p Regist
 		return ErrRewardPromise
 	}
 	end := p.RegisteredAt.Add(time.Duration(p.RewardValiditySeconds) * time.Second)
+	hasDeliveries := false
 	for _, reward := range []struct {
 		customer *string
 		amount   ledger.Decimal
@@ -200,6 +201,7 @@ func (s *Service) deliverRegistration(ctx context.Context, tx *gorm.DB, p Regist
 		if err = tx.Exec(`INSERT INTO incentives_registration_deliveries(intent_id,customer_id,grant_id) VALUES(?,?,?) ON CONFLICT DO NOTHING`, p.IntentID, *reward.customer, grant.ID).Error; err != nil {
 			return err
 		}
+		hasDeliveries = true
 	}
 	if p.CoverageReference != "" {
 		if s.rewardCoverage == nil {
@@ -211,6 +213,9 @@ func (s *Service) deliverRegistration(ctx context.Context, tx *gorm.DB, p Regist
 	}
 	if err := tx.Model(&promiseRow{}).Where("intent_id=?", p.IntentID).Updates(map[string]any{"status": "delivered", "last_error": ""}).Error; err != nil {
 		return err
+	}
+	if !hasDeliveries {
+		return nil
 	}
 	return s.event(tx, p.OperatorID, p.IntentID, "registration.rewards_delivered", map[string]any{"customer_id": p.CustomerID, "invitee_atg": p.InviteeATG, "inviter_atg": p.ActualInviterATG, "expires_at": end})
 }

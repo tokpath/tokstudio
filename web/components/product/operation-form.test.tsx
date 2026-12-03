@@ -482,24 +482,29 @@ it("waits for fresh routing data rather than submitting cached empty bindings", 
   expect(sent.configuration.route.bindings[0].id).toBe("binding-existing");
 });
 
-it("offers model references for listing without copying route defaults into the authorization",async()=>{
-  const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/models")?{items:[{value:"model-two",label:"业务模型二",defaults:{public_model_id:"model-two",identity:"revision-two",listing_version:0}}]}:{id:"model-two",status:"configured"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"listing",label:"授权或上架模型",method:"POST",path:"/api/v1/operators/operator-one/pricing",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]});
+function listingOperation(configuration?: JSONValue): Operation {
+  return { name: "listing", label: "授权与上架", method: "POST", path: "/api/v1/operators/operator-one/pricing", fields: [{ name: "configuration", label: "配置 JSON", kind: "json", required: true, default_value: configuration }] };
+}
+
+it("offers model references for listing without copying route defaults",async()=>{
+  const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/models")?{items:[{value:"model-two",label:"业务模型二",defaults:{public_model_id:"model-two",identity:"revision-two",model_enabled:true,can_enable:true,listing_enabled:false,listing_version:0}}]}:{id:"model-two",status:"configured"}),{status:200}));vi.stubGlobal("fetch",fetch);
+  mount(listingOperation());
   const model=screen.getByRole("combobox",{name:"公开模型"});await waitFor(()=>expect((model as HTMLSelectElement).disabled).toBe(false));
   fireEvent.change(model,{target:{value:"model-two"}});
-  fireEvent.click(screen.getByRole("button",{name:"授权或上架模型",exact:true}));
+  fireEvent.click(screen.getByRole("button",{name:"授权与上架",exact:true}));
   await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
   expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body)).configuration).toEqual({action:"listing",model_id:"model-two",enabled:true,expected_version:0});
+  expect(fetch.mock.calls.some(call=>String(call[0]).includes("purpose=listing"))).toBe(true);
 });
 
 it("reads authorization revisions for the selected buyer and clears stale model revisions when the buyer changes",async()=>{
   const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>{
     const url=String(input);let result:unknown={id:"scheduled",status:"pending"};
     if(url.includes("/references/buyers"))result={items:[{value:"buyer-one",label:"直属下级一"},{value:"buyer-two",label:"直属下级二"}]};
-    else if(url.includes("/references/models"))result={items:[{value:"model-one",label:"业务模型一",defaults:{public_model_id:"model-one",identity:"verified-revision",listing_version:4,authorization_version:url.includes("buyer-two")?9:3}}]};
+    else if(url.includes("/references/models"))result={items:[{value:"model-one",label:"业务模型一",defaults:{public_model_id:"model-one",identity:"verified-revision",model_enabled:true,can_enable:true,listing_enabled:true,authorization_enabled:true,listing_version:4,authorization_version:url.includes("buyer-two")?9:3}}]};
     return new Response(JSON.stringify(result),{status:200});
   });vi.stubGlobal("fetch",fetch);
-  mount({name:"listing",label:"授权或上架模型",method:"POST",path:"/api/v1/operators/operator-one/pricing",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true,default_value:{action:"authorization",effective_at:"2026-12-01T00:00:00Z",evidence:"verified-notice"}}]});
+  mount(listingOperation({action:"authorization",effective_at:"2026-12-01T00:00:00Z",evidence:"verified-notice"}));
   const model=screen.getByRole("combobox",{name:"公开模型"});expect((model as HTMLSelectElement).disabled).toBe(true);
   expect(fetch.mock.calls.some(call=>String(call[0]).includes("/references/models"))).toBe(false);
   const buyer=screen.getByRole("combobox",{name:"被授权的直属下级"});await waitFor(()=>expect((buyer as HTMLSelectElement).disabled).toBe(false));
@@ -508,17 +513,86 @@ it("reads authorization revisions for the selected buyer and clears stale model 
   expect(screen.queryByLabelText(/^当前上架 \/ 授权版本/)).toBeNull();
   fireEvent.change(buyer,{target:{value:"buyer-two"}});expect((model as HTMLSelectElement).value).toBe("");
   await waitFor(()=>expect((model as HTMLSelectElement).disabled).toBe(false));fireEvent.change(model,{target:{value:"model-one"}});
-  fireEvent.click(screen.getByRole("button",{name:"授权或上架模型",exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
+  fireEvent.click(screen.getByRole("button",{name:"授权与上架",exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
   expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body)).configuration).toMatchObject({action:"authorization",buyer_id:"buyer-two",model_id:"model-one",expected_version:9});
   expect(fetch.mock.calls.some(call=>String(call[0]).includes("buyer_id=buyer-one"))).toBe(true);expect(fetch.mock.calls.some(call=>String(call[0]).includes("buyer_id=buyer-two"))).toBe(true);
 });
 
 it("blocks listing when its reference response does not supply a verified revision",async()=>{
-  const fetch=referenceFetch();vi.stubGlobal("fetch",fetch);
-  mount({name:"listing",label:"授权或上架模型",method:"POST",path:"/api/v1/operators/operator-one/pricing",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]});
+  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>Response.json({items:[{value:"model-one",label:"业务模型一",defaults:{model_enabled:true,can_enable:true,listing_enabled:false}}]}));vi.stubGlobal("fetch",fetch);
+  mount(listingOperation());
   const model=screen.getByRole("combobox",{name:"公开模型"});await waitFor(()=>expect((model as HTMLSelectElement).disabled).toBe(false));fireEvent.change(model,{target:{value:"model-one"}});
-  fireEvent.click(screen.getByRole("button",{name:"授权或上架模型",exact:true}));expect(fetch.mock.calls.filter(call=>call[1]?.method==="POST")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button",{name:"授权与上架",exact:true}));expect(fetch.mock.calls.filter(call=>call[1]?.method==="POST")).toHaveLength(0);
   expect(screen.getByRole("alert").textContent).toContain("自动带入");
+});
+
+it.each([
+  { action: "listing", oldModel: "listed-model", oldLabel: "已有上架 · 已上架 · 平台已停用", scheduledLabel: "计划模型 · 尚未上架 · 上架待生效 · 平台已停用", revision: 3 },
+  { action: "authorization", oldModel: "authorized-model", oldLabel: "已有授权 · 已授权 · 未获上级授权", scheduledLabel: "计划模型 · 尚未授权 · 授权待生效 · 平台已停用", revision: 5 },
+])("offers eligible models for $action and retains active records and planned changes for removal", async ({ action, oldModel, oldLabel, scheduledLabel, revision }) => {
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") return Response.json({ id: oldModel, status: "announced" });
+    if (String(input).includes("/references/buyers")) return Response.json({ items: [{ value: "buyer-one", label: "直属下级一" }] });
+    return Response.json({ items: [
+      { value: "ready-model", label: "可用模型", defaults: { model_enabled: true, can_enable: true, listing_enabled: false, listing_version: 0, authorization_enabled: false, authorization_version: 0 } },
+      { value: "listed-model", label: "已有上架", defaults: { model_enabled: false, can_enable: false, listing_enabled: true, listing_version: 3, authorization_enabled: false, authorization_version: 0 } },
+      { value: "authorized-model", label: "已有授权", defaults: { model_enabled: true, can_enable: false, listing_enabled: false, listing_version: 0, authorization_enabled: true, authorization_version: 5 } },
+      { value: "scheduled-model", label: "计划模型", defaults: { model_enabled: false, can_enable: false, listing_enabled: false, listing_version: 0, authorization_enabled: false, authorization_version: 0, pending_enabled: true } },
+    ] });
+  });
+  vi.stubGlobal("fetch", fetch);
+  mount(listingOperation({ action, effective_at: "2026-12-01T00:00:00Z" }));
+  if (action === "authorization") {
+    const buyer = screen.getByRole<HTMLInputElement>("combobox", { name: "被授权的直属下级" });
+    await waitFor(() => expect(buyer.disabled).toBe(false));
+    fireEvent.change(buyer, { target: { value: "buyer-one" } });
+  }
+  const model = screen.getByRole<HTMLInputElement>("combobox", { name: "公开模型" });
+  await waitFor(() => expect(model.disabled).toBe(false));
+  fireEvent.focus(model);
+  expect(screen.queryByRole("option", { name: /已有上架|已有授权|计划模型/ })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: /可用模型/ }));
+  fireEvent.click(within(screen.getByRole("radiogroup", { name: "允许使用此模型" })).getByRole("radio", { name: "否" }));
+  expect(model.value).toBe("");
+  fireEvent.focus(model);
+  expect(screen.queryByRole("option", { name: /可用模型/ })).toBeNull();
+  expect(screen.getByRole("option", { name: scheduledLabel })).toBeTruthy();
+  fireEvent.click(screen.getByRole("option", { name: oldLabel }));
+  fireEvent.click(screen.getByRole("button", { name: "授权与上架", exact: true }));
+  await screen.findByText("授权与上架已受理");
+  const post = fetch.mock.calls.find(([, init]) => init?.method === "POST");
+  expect(JSON.parse(String(post?.[1]?.body)).configuration).toMatchObject({ action, model_id: oldModel, enabled: false, expected_version: revision });
+});
+
+it.each([
+  { code: "public_model_disabled", retryable: false },
+  { code: "advance_notice_required", retryable: true },
+])("releases a rejected listing with $code for correction", async ({ code, retryable }) => {
+  const close = vi.fn();
+  const attempts: RequestInit[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method !== "POST") return Response.json({ items: ["model-one", "model-two"].map(value => ({ value, label: value, defaults: { model_enabled: true, can_enable: true, listing_enabled: false, listing_version: 0 } })) });
+    attempts.push(init);
+    return attempts.length === 1
+      ? Response.json({ error: { code, message: "当前无法安排模型变更", request_id: "listing-rejected", retryable } }, { status: 409 })
+      : Response.json({ id: "model-two", status: "configured" });
+  }));
+  mount(listingOperation(), { onClose: close });
+  const model = screen.getByRole<HTMLInputElement>("combobox", { name: "公开模型" });
+  await waitFor(() => expect(model.disabled).toBe(false));
+  fireEvent.change(model, { target: { value: "model-one" } });
+  fireEvent.click(screen.getByRole("button", { name: "授权与上架", exact: true }));
+  await screen.findByText("当前无法安排模型变更");
+  expect(screen.queryByText("本次办理结果待核实")).toBeNull();
+  expect(model.disabled).toBe(false);
+  expect(model.value).toContain("model-one");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "关闭", exact: true }).disabled).toBe(false);
+  fireEvent.change(model, { target: { value: "model-two" } });
+  fireEvent.click(screen.getByRole("button", { name: "授权与上架", exact: true }));
+  await screen.findByText("授权与上架已受理");
+  expect(attempts).toHaveLength(2);
+  expect(new Headers(attempts[1].headers).get("Idempotency-Key")).not.toBe(new Headers(attempts[0].headers).get("Idempotency-Key"));
+  expect(JSON.parse(String(attempts[1].body)).configuration.model_id).toBe("model-two");
 });
 
 it("keeps the default follow wildcard available beside model references",async()=>{

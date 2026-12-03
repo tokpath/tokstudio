@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useInsertionEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Entity, ResourcePage, Session } from "@/lib/contracts";
+import type { Entity, Operation, ResourcePage, Session } from "@/lib/contracts";
 import { ResourceCollection, ResourceScreen, recordTitle, resourceValueText } from "./operator-resources";
 import { OperatorOverview, OperatorWorkflowScreen } from "./operator-workflows";
 import { arrivingListState, readResourceListState, subjectReturnURL, subjectURL, updateResourceListURL } from "./operator-list-state";
@@ -60,6 +60,69 @@ it("keeps the full order page and its original uncertain operation mounted for a
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toEqual(attempts[0]);
   expect(attempts[0].body).toEqual({ amount_money: "3.000000000000000001" });
+});
+
+it.each(["关闭办理面板", "关闭并核对状态"])("refreshes a model listing after leaving an uncertain attempt through %s", async closeLabel => {
+  window.history.replaceState(null, "", "/manage/operator-one/pricing");
+  const path = "/api/v1/operators/operator-one/pricing";
+  const listing: Operation = { name: "listing", label: "授权与上架", method: "POST", path, fields: [{ name: "configuration", label: "配置 JSON", kind: "json", required: true }] };
+  const attempts: { key: string | null; body: RequestInit["body"] }[] = [];
+  let listed = false;
+  let finish!: (response: Response) => void;
+  const inFlight = new Promise<Response>(resolve => { finish = resolve; });
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      attempts.push({ key: new Headers(init.headers).get("Idempotency-Key"), body: init.body });
+      if (attempts.length === 1) return inFlight;
+      throw new TypeError("connection dropped during retry");
+    }
+    if (String(input).includes("/references/models")) return response({ items: [{ value: "model-one", label: "业务模型一", defaults: { model_enabled: true, can_enable: true, listing_enabled: listed, listing_version: listed ? 1 : 0 } }] });
+    return response(page([{ id: "model-one", status: listed ? "available" : "not_listed", values: { name: "业务模型一" } }], { operations: [listing] }));
+  }));
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000, refetchOnWindowFocus: false } } });
+  render(<QueryClientProvider client={cache}><ResourceScreen operatorID="operator-one" resource="pricing" /></QueryClientProvider>);
+  expect(await screen.findByText("尚未上架，可先准备计费与价格")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "授权与上架" }));
+  const dialog = within(screen.getByRole("dialog"));
+  const model = dialog.getByRole<HTMLInputElement>("combobox", { name: "公开模型" });
+  const headerClose = dialog.getByRole<HTMLButtonElement>("button", { name: "关闭办理面板" });
+  await waitFor(() => expect(model.disabled).toBe(false));
+  fireEvent.change(model, { target: { value: "model-one" } });
+  const submit = dialog.getByRole<HTMLButtonElement>("button", { name: "授权与上架" });
+  fireEvent.submit(submit.form!);
+  fireEvent.submit(submit.form!);
+  expect(attempts).toHaveLength(1);
+  expect(headerClose.disabled).toBe(true);
+  fireEvent.click(headerClose);
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  const unloading = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unloading);
+  expect(unloading.defaultPrevented).toBe(true);
+
+  listed = true;
+  finish(Response.json({ error: { code: "internal_error", message: "处理失败，请沿用本次操作编号重试", request_id: "listing-unknown", retryable: true } }, { status: 500 }));
+  fireEvent.click(await dialog.findByRole("button", { name: "重试本次操作" }));
+  await dialog.findByRole("button", { name: "重试本次操作" });
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect(JSON.parse(String(attempts[0].body)).configuration).toEqual({ action: "listing", enabled: true, model_id: "model-one", expected_version: 0 });
+  expect(model.disabled).toBe(true);
+  await waitFor(() => {
+    expect(headerClose.disabled).toBe(false);
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(false);
+  });
+
+  fireEvent.click(dialog.getByRole("button", { name: closeLabel }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByText("已上架", { exact: true })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "授权与上架" }));
+  const reopened = within(screen.getByRole("dialog")).getByRole<HTMLInputElement>("combobox", { name: "公开模型" });
+  await waitFor(() => expect(reopened.disabled).toBe(false));
+  fireEvent.focus(reopened);
+  expect(screen.getByRole("option", { name: "业务模型一 · 已上架" })).toBeTruthy();
+  expect(attempts).toHaveLength(2);
 });
 
 it("shows which procurement order holds supplier inventory and who can release it", () => {

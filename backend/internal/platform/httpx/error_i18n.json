@@ -344,6 +344,14 @@
       "Hasil media belum sedia. Semak status tugas.",
       "ผลลัพธ์สื่อยังไม่พร้อม โปรดตรวจสอบสถานะงาน"
     ],
+    "model_authorization_required": [
+      "This operator needs authorization for this model. Ask your upstream operator to grant it.",
+      "このモデルを利用する権限が必要です。上位の運営者に権限の付与を依頼してください。",
+      "Оператору требуется разрешение на эту модель. Запросите его у вышестоящего оператора.",
+      "इस ऑपरेटर को इस मॉडल के लिए अनुमति चाहिए। अपने ऊपरी स्तर के ऑपरेटर से अनुमति देने को कहें।",
+      "Pengendali ini memerlukan kebenaran untuk model ini. Minta pengendali di peringkat atas memberikan kebenaran.",
+      "ผู้ดำเนินการรายนี้ต้องได้รับสิทธิ์สำหรับโมเดลนี้ โปรดขอให้ผู้ดำเนินการระดับบนให้สิทธิ์"
+    ],
     "model_not_allowed": [
       "This model is unavailable or is not granted to this account.",
       "このモデルは利用できないか、このアカウントに許可されていません。",
@@ -487,6 +495,14 @@
       "अपस्ट्रीम प्रदाता अभी अनुपलब्ध है।",
       "Penyedia huluan tidak tersedia sekarang.",
       "ผู้ให้บริการต้นทางไม่พร้อมใช้งานในขณะนี้"
+    ],
+    "public_model_disabled": [
+      "The platform has not enabled this model. Enable it in the public model catalog before granting access or listing it.",
+      "プラットフォームでこのモデルが有効になっていません。権限の付与または掲載の前に、公開モデルカタログで有効にしてください。",
+      "Платформа не включила эту модель. Включите её в публичном каталоге, прежде чем предоставлять доступ или публиковать её.",
+      "प्लैटफ़ॉर्म पर यह मॉडल सक्षम नहीं है। पहुँच देने या इसे सूचीबद्ध करने से पहले सार्वजनिक मॉडल कैटलॉग में इसे सक्षम करें।",
+      "Platform belum mendayakan model ini. Dayakannya dalam katalog model awam sebelum memberikan akses atau menyenaraikannya.",
+      "แพลตฟอร์มยังไม่ได้เปิดใช้โมเดลนี้ โปรดเปิดใช้ในแค็ตตาล็อกโมเดลสาธารณะก่อนให้สิทธิ์หรือนำขึ้นรายการ"
     ],
     "quota_not_recoverable": [
       "This credit cannot be recovered in its current state.",

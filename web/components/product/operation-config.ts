@@ -14,7 +14,7 @@ export type ConfigNode = {
   options?: [string, string][];
   when?: { field: string; values: string[] };
   lookup?: "models" | "credentials" | "buyers" | "suppliers" | "routes" | "supplier-models" | "pricing-models";
-  lookupPurpose?: "routing";
+  lookupPurpose?: "routing" | "listing";
   lookupBy?: { field: string; values: Record<string, "buyers" | "routes"> };
   lookupWhen?: { field: string; values: string[] };
   wildcard?: boolean;
@@ -163,7 +163,9 @@ export function configurationSchema(operation: Operation, operatorID?: string): 
   });
   if (/\/pricing$/.test(operation.path) && operation.name === "listing") return object("授权与上架", {
     action: select("办理事项", [["listing", "本经营方上架 / 下架"], ["authorization", "授权 / 撤销下级模型权限"]], "listing"),
-    buyer_id: { ...text("被授权的直属下级"), lookup: "buyers", when: { field: "action", values: ["authorization"] } }, model_id: { ...text("公开模型"), lookup: "models" }, enabled: boolean("允许使用此模型", true),
+    buyer_id: { ...text("被授权的直属下级"), lookup: "buyers", when: { field: "action", values: ["authorization"] } },
+    enabled: boolean("允许使用此模型", true),
+    model_id: { ...text("公开模型"), lookup: "models", lookupPurpose: "listing" },
     expected_version: { ...integer("当前上架 / 授权版本（自动带入）", 0), required: true, readOnly: true },
     effective_at: scheduledEffectiveTime,
   });

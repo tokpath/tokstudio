@@ -9179,6 +9179,15 @@
     "Anda tidak boleh melihatnya lagi selepas menutup. Simpannya dalam pemboleh ubah persekitaran aplikasi anda, jauh daripada kod laman web atau repositori awam.",
     "คุณดูอีกไม่ได้หลังปิด โปรดเก็บไว้ในตัวแปรสภาพแวดล้อมของแอปพลิเคชัน หลีกเลี่ยงการใส่ในโค้ดเว็บหรือที่เก็บสาธารณะ"
   ],
+  "关闭并核对状态": [
+    "关闭并核对状态",
+    "Close and check status",
+    "閉じて状態を確認",
+    "Закрыть и проверить статус",
+    "बंद करें और स्थिति जाँचें",
+    "Tutup dan semak status",
+    "ปิดและตรวจสอบสถานะ"
+  ],
   "其中接管流入": [
     "其中接管流入",
     "Including takeover inflows",
@@ -18773,6 +18782,15 @@
     "Tiada fail invois yang dikeluarkan telah dimuat naik.",
     "ยังไม่มีการอัปโหลดไฟล์ใบแจ้งหนี้ที่ออกแล้ว"
   ],
+  "尚未上架": [
+    "尚未上架",
+    "Unlisted",
+    "未掲載",
+    "Не опубликована",
+    "सूचीबद्ध नहीं",
+    "Belum disenaraikan",
+    "ยังไม่ลงรายการ"
+  ],
   "尚未上架，可先准备计费与价格": [
     "尚未上架，可先准备计费与价格",
     "Not listed yet; prepare billing and prices first",
@@ -18898,6 +18916,15 @@
     "अभी कोई सक्रिय स्वामी नहीं जोड़ा गया है। अलर्ट सक्षम हैं; स्वामी जुड़ने पर उन्हें अपने आप सूचना मिलेगी।",
     "Tiada pemilik aktif ditambah lagi. Amaran diaktifkan; pemilik akan menerimanya secara automatik setelah ditambah.",
     "ยังไม่ได้เพิ่มเจ้าของที่ใช้งานอยู่ การแจ้งเตือนเปิดใช้งานแล้ว และเจ้าของจะได้รับโดยอัตโนมัติเมื่อเพิ่มเข้ามา"
+  ],
+  "尚未授权": [
+    "尚未授权",
+    "No authorization yet",
+    "未承認",
+    "Разрешение ещё не выдано",
+    "अभी अनुमति नहीं दी गई",
+    "Belum diberi kebenaran",
+    "ยังไม่ได้รับอนุญาต"
   ],
   "尚未提供收款地址": [
     "尚未提供收款地址",
@@ -25595,6 +25622,15 @@
     "Benarkan dan aktifkan",
     "อนุญาตและเปิดใช้"
   ],
+  "授权待生效": [
+    "授权待生效",
+    "Authorization scheduled",
+    "承認の発効待ち",
+    "Выдача разрешения запланирована",
+    "अनुमति लागू होना तय है",
+    "Kebenaran dijadualkan",
+    "กำหนดให้การอนุญาตมีผลแล้ว"
+  ],
   "授权或上架模型": [
     "授权或上架模型",
     "Authorize or list model",
@@ -26629,6 +26665,15 @@
     "सूचना शीर्षक, सामग्री या संदर्भ खोजें",
     "Cari tajuk, kandungan atau rujukan pemberitahuan",
     "ค้นหาชื่อ เนื้อหา หรือข้อมูลอ้างอิงการแจ้งเตือน"
+  ],
+  "撤销授权待生效": [
+    "撤销授权待生效",
+    "Revocation scheduled",
+    "承認取り消しの発効待ち",
+    "Отзыв разрешения запланирован",
+    "अनुमति रद्द होना तय है",
+    "Pembatalan kebenaran dijadualkan",
+    "กำหนดให้การเพิกถอนมีผลแล้ว"
   ],
   "撤销未执行申请": [
     "撤销未执行申请",
@@ -29689,6 +29734,15 @@
     "वास्तविक उपयोग की पुष्टि नहीं हो सकी। निपटान के लिए बिलिंग रिकॉर्ड देखें।",
     "Penggunaan sebenar tidak dapat disahkan. Semak rekod pengebilan untuk penyelesaian.",
     "ยืนยันปริมาณการใช้งานจริงไม่ได้ โปรดตรวจสอบรายการเรียกเก็บเงินเพื่อดูยอดที่สรุป"
+  ],
+  "未获上级授权": [
+    "未获上级授权",
+    "No authorization from your parent operator",
+    "上位事業者からの承認なし",
+    "Нет разрешения от вышестоящего оператора",
+    "मूल ऑपरेटर से अनुमति नहीं मिली",
+    "Tiada kebenaran daripada pengendali induk",
+    "ไม่ได้รับอนุญาตจากผู้ดำเนินการต้นสังกัด"
   ],
   "未记录": [
     "未记录",
@@ -49633,6 +49687,15 @@
     "डिलीवरी का फिर प्रयास करें",
     "Cuba semula penyerahan",
     "ลองส่งมอบอีกครั้ง"
+  ],
+  "重试会沿用原提交和操作编号。关闭后请先核对模型的上架或授权状态，再决定是否重新提交。": [
+    "重试会沿用原提交和操作编号。关闭后请先核对模型的上架或授权状态，再决定是否重新提交。",
+    "Retrying uses the original submission and action ID. If you close this panel, check the model’s listing or authorization status before submitting again.",
+    "再試行では元の送信内容と操作 ID を使用します。パネルを閉じる場合は、再送信の前にモデルの掲載または承認状況を確認してください。",
+    "При повторе используются исходные данные и номер операции. Если вы закроете панель, проверьте статус публикации модели или разрешения на неё перед новой отправкой.",
+    "फिर से कोशिश करने पर मूल सबमिशन और कार्रवाई आईडी का इस्तेमाल होगा। पैनल बंद करने के बाद दोबारा सबमिट करने से पहले मॉडल की लिस्टिंग या अनुमति की स्थिति जाँचें।",
+    "Percubaan semula menggunakan penghantaran dan ID tindakan asal. Jika panel ditutup, semak status penyenaraian atau kebenaran model sebelum menghantar semula.",
+    "การลองอีกครั้งจะใช้ข้อมูลที่ส่งและรหัสการดำเนินการเดิม หากปิดแผง ให้ตรวจสอบสถานะการลงรายการหรือการอนุญาตของโมเดลก่อนส่งใหม่"
   ],
   "重试供货交付": [
     "重试供货交付",

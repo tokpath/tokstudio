@@ -1,6 +1,6 @@
 "use client";
 import { translate, localizeNumberText, type Locale, type Translator } from "@/lib/i18n";
-import { billingLabel, cacheWriteFallbackHelp, isCacheWritePriceComponent } from "@/lib/model-billing";
+import { billingLabel, cacheWriteFallbackHelp, isCacheReadPriceComponent, isCacheWritePriceComponent } from "@/lib/model-billing";
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -42,7 +42,7 @@ const modelTerms: Record<string, string> = {
 // Translate known presentation codes only; retain arbitrary model identifiers,
 // parameter names and provider-specific units exactly as supplied.
 export function modelTerm(value: string, t: Translator) {
-  if (value.startsWith("cache_write")) return billingLabel(value, t, value);
+  if (isCacheReadPriceComponent(value) || value.startsWith("cache_write")) return billingLabel(value, t, value);
   if (value.includes(" · ")) return value.split(" · ").map(part => modelTerms[part] ? t(modelTerms[part]) : part).join(" · ");
   return modelTerms[value] ? t(modelTerms[value]) : value;
 }

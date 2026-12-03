@@ -61,6 +61,21 @@ it("combines capability and availability filters and links to the selected publi
   expect(screen.getByText("显示 3 / 3 个模型")).toBeTruthy();
 });
 
+it("distinguishes text and image cache reads on the public price card and planned price preview", () => {
+  const oldLabel = "图片生成、图片编辑 · 缓存读取";
+  const price = { label: oldLabel, amount_atg: "1", unit: "token", per: "1000000" };
+  show(<ModelCatalog models={[{
+    id: "image-model", name: "image-model", capabilities: ["image", "image_edit"], status: "active",
+    prices: [{ ...price, component: "cache_text" }, { ...price, component: "cache_image" }],
+    upcoming_changes: [{ id: "revision", kind: "price", status: "scheduled", effective_at: "2030-01-01T00:00:00Z",
+      prices: [{ component: "cache_image", amount_atg: "2", unit: "token", per: "1000000" }] }],
+  }]} />);
+  expect(screen.getByText(/^图片生成、图片编辑 · 输入文本 · 缓存读取/)).toBeTruthy();
+  expect(screen.getByText(/^图片生成、图片编辑 · 输入图片 · 缓存读取/)).toBeTruthy();
+  fireEvent.click(screen.getByText("计划变更 · 价格"));
+  expect(screen.getByText(/^输入图片 · 缓存读取/)).toBeTruthy();
+});
+
 it("retains a removed selected model rather than substituting another model", () => {
   const view = show(<ConnectionGuide models={models} initialModel="selected/model" />);
   expect(screen.getByRole("link", { name: "打开模型体验" }).getAttribute("href")).toBe("/workspace/playground?model=selected%2Fmodel");

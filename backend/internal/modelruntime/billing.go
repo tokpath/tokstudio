@@ -232,9 +232,12 @@ func (item BillingItem) components(direction string, op Operation) []BillingComp
 	key := item.Key(direction)
 	label := item.meterLabel(direction)
 	cacheLabel := "缓存读取"
+	if item.Modality != "all" {
+		cacheLabel = label + " · " + cacheLabel
+	}
 	if op != "" {
 		label = capabilityName(op) + " · " + label
-		cacheLabel = capabilityName(op) + " · 缓存读取"
+		cacheLabel = capabilityName(op) + " · " + cacheLabel
 	}
 	if len(item.Variants) > 0 {
 		// Listed resolutions are priced on their own. The unsuffixed key remains

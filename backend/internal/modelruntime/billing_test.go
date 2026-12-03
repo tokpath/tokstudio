@@ -37,6 +37,16 @@ func TestComponentLabelsNameTheCapability(t *testing.T) {
 	if chat[0].Label != "对话 · 输入（全部按 Token）" || chat[1].Label != "对话 · 缓存读取" || chat[2].Label != "对话 · 输出（全部按 Token）" {
 		t.Fatal(chat)
 	}
+	for _, test := range []struct{ modality, label string }{
+		{"text", "输入文本"}, {"image", "输入图片"}, {"audio", "输入音频"}, {"video", "输入视频"},
+	} {
+		profile := BillingProfile{Input: []BillingItem{{Modality: test.modality, Template: "tokens"}}}
+		components := profile.Components(Chat)
+		want := BillingComponent{Key: "cache_" + test.modality, Label: "对话 · " + test.label + " · 缓存读取", Unit: "token", Per: "1000000"}
+		if len(components) != 2 || components[1] != want {
+			t.Errorf("%s cache read: got %+v, want %+v", test.modality, components, want)
+		}
+	}
 	image := BillingProfile{Input: []BillingItem{{Modality: "image", Template: "images"}}, Output: []BillingItem{{Modality: "image", Template: "images", Variants: []BillingVariant{{ID: "hd", Name: "高清", Size: "1024x1024"}}}}}
 	if !image.Valid(Image) {
 		t.Fatal("image input and sized output")

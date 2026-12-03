@@ -46,7 +46,11 @@ it("applies one template to selected capabilities and publishes one model-wide p
   expect(capabilities.getByRole<HTMLInputElement>("checkbox", { name: "图片生成" }).checked).toBe(false);
   fireEvent.click(within(at("billing.input")).getByRole("radio", { name: "按模态组合" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "输入计量 · 图片" }));
-  fireEvent.change(screen.getByRole("combobox", { name: "输入计量 · 图片 · 计量方式" }), { target: { value: "megapixels" } });
+  const imageMeter = screen.getByRole("combobox", { name: "输入计量 · 图片 · 计量方式" });
+  fireEvent.change(imageMeter, { target: { value: "tokens" } });
+  expect(screen.getByRole("group", { name: "对话、Responses · 输入文本 · 缓存读取" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: "对话、Responses · 输入图片 · 缓存读取" })).toBeTruthy();
+  fireEvent.change(imageMeter, { target: { value: "megapixels" } });
   expect(rates()).toHaveLength(5);
   rates().forEach(rate => fireEvent.change(rate, { target: { value: "0.5" } }));
   save();

@@ -13,6 +13,18 @@ describe("seven-language presentation contract", () => {
     expect(billingLabel("cache_write_image_5m", t, "cache_write_image_5m")).toBe([t("输入图片"), "Cache write (5 minutes)"].join(" · "));
     expect(billingLabel(label, t, "input_image_images:custom")).toBe([t("对话"), t("输入图片"), "缓存写入（5 分钟）"].join(" · "));
   });
+  it("localizes the modality of old, new and key-only cache read labels", () => {
+    const t = (value: string) => translate("en", value);
+    const operations = [t("图片生成"), t("图片编辑")].join("、");
+    for (const [key, modality] of [["text", "输入文本"], ["image", "输入图片"], ["audio", "输入音频"], ["video", "输入视频"]]) {
+      const component = `cache_${key}`;
+      const scoped = [t(modality), t("缓存读取")].join(" · ");
+      expect(billingLabel(component, t, component)).toBe(scoped);
+      expect(billingLabel("图片生成、图片编辑 · 缓存读取", t, component)).toBe(`${operations} · ${scoped}`);
+      expect(billingLabel(`图片生成、图片编辑 · ${modality} · 缓存读取`, t, component)).toBe(`${operations} · ${scoped}`);
+    }
+    expect(billingLabel("cache", t, "cache")).toBe(t("缓存读取"));
+  });
   it.each([
     ["ru-RU", "en-US,en;q=0.9", "ru"], ["ja", "ru;q=1", "ja"],
     ["invalid", "fr;q=1,ru-RU;q=0.8,en;q=0.3", "ru"], [undefined, "ja-JP;q=0.9,zh;q=0.2", "ja"],

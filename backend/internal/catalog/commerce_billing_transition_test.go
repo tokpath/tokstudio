@@ -10,6 +10,31 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
+func TestPublicCacheReadPricesMergeCapabilitiesByModality(t *testing.T) {
+	profile := modelruntime.BillingProfile{Input: []modelruntime.BillingItem{
+		{Modality: "text", Template: "tokens"}, {Modality: "image", Template: "tokens"},
+	}}
+	model := PublicModel{
+		Capabilities: []modelruntime.Capability{{Operation: modelruntime.Image}, {Operation: modelruntime.ImageEdit}},
+		Billing: map[modelruntime.Operation]modelruntime.BillingProfile{
+			modelruntime.Image: profile, modelruntime.ImageEdit: profile,
+		},
+	}
+	price := ResolvedPrice{FactorNumerator: "1", FactorDenominator: "1", Components: []ComponentRate{
+		{Key: "cache_text", Unit: "token", Per: "1000000", Rate: "0.2"},
+		{Key: "cache_image", Unit: "token", Per: "1000000", Rate: "0.3"},
+	}}
+	items, err := publicPriceComponents(model, price)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 || items[0].Component != "cache_text" || items[1].Component != "cache_image" ||
+		items[0].Label != "图片生成、图片编辑 · 输入文本 · 缓存读取" || items[1].Label != "图片生成、图片编辑 · 输入图片 · 缓存读取" ||
+		items[0].AmountATG != "0.2" || items[1].AmountATG != "0.3" {
+		t.Fatalf("unexpected public cache-read prices: %+v", items)
+	}
+}
+
 func TestPostgresPendingBillingAcceptsResolutionPricesWithoutBreakingLiveMeters(t *testing.T) {
 	s := newCommerceTestStore(t)
 	seedCommerceModel(t, s)

@@ -359,15 +359,6 @@
     "8 aksara berupa angka atau huruf besar.",
     "8 อักขระ ใช้ตัวเลขหรือตัวอักษรภาษาอังกฤษพิมพ์ใหญ่"
   ],
-  "<为本次请求生成唯一编号>": [
-    "<为本次请求生成唯一编号>",
-    "<unique ID for this request>",
-    "<このリクエスト固有の ID>",
-    "<уникальный ID этого запроса>",
-    "<इस अनुरोध की अद्वितीय ID>",
-    "<ID unik untuk permintaan ini>",
-    "<ID ที่ไม่ซ้ำสำหรับคำขอนี้>"
-  ],
   "<你的描述>": [
     "<你的描述>",
     "<your prompt>",
@@ -799,6 +790,15 @@
     "पूर्ति लागत उपयोग की गई भारित खरीद लागत या प्लेटफ़ॉर्म के लिए सत्यापित आपूर्तिकर्ता लागत है। उपहार लागत उसका भाग है और दो बार नहीं काटी जाती। लंबित लागत अज्ञात हैं, शून्य नहीं।",
     "Kos pemenuhan ialah kos perolehan berwajaran yang digunakan, atau kos pembekal yang disahkan untuk platform. Kos hadiah ialah subset dan tidak ditolak dua kali. Kos tertunda tidak diketahui, bukan sifar.",
     "ต้นทุนการปฏิบัติตามข้อตกลงคือต้นทุนจัดซื้อถัวเฉลี่ยถ่วงน้ำหนักที่ใช้ไป หรือสำหรับแพลตฟอร์มคือต้นทุนผู้จัดหาที่ตรวจสอบแล้ว ต้นทุนของแถมเป็นส่วนย่อยและไม่หักซ้ำ ต้นทุนที่ค้างยังไม่ทราบ ไม่ใช่ศูนย์"
+  ],
+  "Gemini SDK 的 API 版本设为 v1beta。": [
+    "Gemini SDK 的 API 版本设为 v1beta。",
+    "Set the Gemini SDK API version to v1beta.",
+    "Gemini SDK の API バージョンを v1beta に設定します。",
+    "Укажите версию API v1beta в Gemini SDK.",
+    "Gemini SDK का API वर्शन v1beta पर सेट करें।",
+    "Tetapkan versi API Gemini SDK kepada v1beta.",
+    "ตั้งเวอร์ชัน API ของ Gemini SDK เป็น v1beta"
   ],
   "Gkash 付款页在新窗口打开，本页会留下来。请先看清付款页金额；不合适就改用其它付款方式。如果已经在 Gkash 付过，请先核实原通道，不要更换。": [
     "Gkash 付款页在新窗口打开，本页会留下来。请先看清付款页金额；不合适就改用其它付款方式。如果已经在 Gkash 付过，请先核实原通道，不要更换。",
@@ -1267,6 +1267,15 @@
     "राजस्व में सुधार घटाने के बाद की सशुल्क खपत, बही में दर्ज अप्रयुक्त खरीदे अधिकारों की समाप्ति पर पुष्ट राशि, प्रतिवर्तन घटाने के बाद प्रत्यक्ष खरीदारों की थोक खपत और स्पष्ट रूप से रखे गए निकासी शुल्क शामिल हैं। बिक्री की राशि और वॉलेट में जमा फिर से नहीं जोड़े जाते।",
     "Hasil ialah penggunaan berbayar selepas pembetulan, nilai tamat tempoh berbayar yang tidak digunakan dan dikreditkan, penggunaan borong pembeli langsung selepas pembalikan, serta fi pengeluaran yang dikekalkan secara jelas. Jualan dan deposit dompet tidak ditambah lagi.",
     "รายได้ประกอบด้วยการใช้แบบชำระเงินหลังหักการแก้ไข มูลค่าเครดิตที่ซื้อและไม่ได้ใช้ซึ่งรับรู้เมื่อหมดอายุและลงบัญชีแล้ว การใช้บริการจัดหาของผู้ซื้อโดยตรงหลังหักรายการกลับบัญชี และค่าธรรมเนียมการถอนเงินที่เก็บไว้อย่างชัดเจน ไม่นับยอดขายและเงินฝากกระเป๋าซ้ำ"
+  ],
+  "SDK Base URL": [
+    "SDK Base URL",
+    "SDK Base URL",
+    "SDK のベース URL",
+    "Базовый URL SDK",
+    "SDK का बेस URL",
+    "URL asas SDK",
+    "URL พื้นฐานของ SDK"
   ],
   "SMTP主机": [
     "SMTP主机",
@@ -6461,6 +6470,15 @@
     "Key yang digunakan",
     "Key ที่ใช้"
   ],
+  "使用其他音色时，请替换请求地址中的 ElevenLabs 音色 ID。": [
+    "使用其他音色时，请替换请求地址中的 ElevenLabs 音色 ID。",
+    "To use a different voice, replace the ElevenLabs voice ID in the request URL.",
+    "別の音声を使う場合は、リクエスト URL 内の ElevenLabs の音声 ID を置き換えてください。",
+    "Чтобы использовать другой голос, замените идентификатор голоса ElevenLabs в URL запроса.",
+    "दूसरी आवाज़ इस्तेमाल करने के लिए अनुरोध के URL में ElevenLabs की आवाज़ की ID बदलें।",
+    "Untuk menggunakan suara lain, gantikan ID suara ElevenLabs dalam URL permintaan.",
+    "หากต้องการใช้เสียงอื่น ให้เปลี่ยน ID เสียงของ ElevenLabs ใน URL คำขอ"
+  ],
   "使用可用佣金补足": [
     "使用可用佣金补足",
     "Use available commission for the shortfall",
@@ -8503,15 +8521,6 @@
     "नया व्यवसाय रोकें, चल रही कार्रवाइयों के निपटने की प्रतीक्षा करें, फिर पूरा परिसंपत्ति और दायित्व स्नैपशॉट देखें। मूल चैनल की व्यापारी Key विरासत में नहीं मिलतीं।",
     "Jeda perniagaan baharu, tunggu operasi yang sedang diproses diselesaikan, kemudian semak rekod penuh aset dan tanggungjawab. Key pedagang saluran asal tidak diwarisi.",
     "หยุดธุรกิจใหม่ รอให้การดำเนินการที่กำลังดำเนินอยู่ชำระบัญชี แล้วทบทวนข้อมูลสินทรัพย์และภาระทั้งหมด Key ผู้ค้าของช่องทางเดิมจะไม่ถูกสืบทอด"
-  ],
-  "先替换示例中的占位内容；同一次请求重试沿用原幂等编号与内容，新请求生成新编号。运行示例会按实际用量扣减 ATG。": [
-    "先替换示例中的占位内容；同一次请求重试沿用原幂等编号与内容，新请求生成新编号。运行示例会按实际用量扣减 ATG。",
-    "Replace the placeholders first. Retries of the same request must keep the original idempotency ID and content; generate a new ID for a new request. Running the example spends ATG based on actual usage.",
-    "まずサンプルのプレースホルダーを置き換えてください。同じリクエストの再試行では同じ冪等 ID と内容を使用し、新規リクエストには新しい ID を発行します。実行すると実際の利用量に応じて ATG が消費されます。",
-    "Сначала замените заполнители. При повторе того же запроса сохраняйте исходные ключ идемпотентности и содержимое; для нового запроса создавайте новый ключ. Запуск примера списывает ATG по фактическому использованию.",
-    "पहले प्लेसहोल्डर बदलें। उसी अनुरोध के पुनः प्रयास में मूल आइडेम्पोटेंसी ID और सामग्री रखनी होगी; नए अनुरोध के लिए नई ID बनाएँ। उदाहरण चलाने पर वास्तविक उपयोग के अनुसार ATG खर्च होता है।",
-    "Gantikan pemegang tempat dahulu. Percubaan semula permintaan yang sama mesti mengekalkan ID idempotensi dan kandungan asal; jana ID baharu untuk permintaan baharu. Menjalankan contoh menggunakan ATG berdasarkan penggunaan sebenar.",
-    "แทนที่ตัวแปรตัวอย่างก่อน การลองคำขอเดียวกันอีกครั้งต้องใช้ ID กันซ้ำและเนื้อหาเดิม สร้าง ID ใหม่สำหรับคำขอใหม่ การเรียกใช้ตัวอย่างใช้ ATG ตามปริมาณจริง"
   ],
   "先查看模型与价格": [
     "先查看模型与价格",
@@ -16802,6 +16811,15 @@
     "Pemberian kuota pakej",
     "มอบโควตาแพ็กเกจ"
   ],
+  "如果示例包含占位内容，请先替换。重试同一请求时，请沿用原幂等编号和请求内容。": [
+    "如果示例包含占位内容，请先替换。重试同一请求时，请沿用原幂等编号和请求内容。",
+    "Replace any placeholders before running the example. When retrying the same request, reuse the original idempotency key and request body.",
+    "サンプルにプレースホルダーがある場合は、実行前に置き換えてください。同じリクエストを再試行する際は、元の冪等キーとリクエスト本文を使用してください。",
+    "Перед запуском примера замените все заполнители. При повторе того же запроса используйте исходные ключ идемпотентности и тело запроса.",
+    "उदाहरण चलाने से पहले प्लेसहोल्डर बदलें। उसी अनुरोध के पुनः प्रयास में मूल आइडेम्पोटेंसी कुंजी और अनुरोध का मूल डेटा इस्तेमाल करें।",
+    "Gantikan sebarang pemegang tempat sebelum menjalankan contoh. Apabila mencuba semula permintaan yang sama, gunakan semula kunci idempotensi dan isi permintaan asal.",
+    "แทนที่ข้อความตัวอย่างก่อนเรียกใช้ เมื่อส่งคำขอเดิมอีกครั้ง ให้ใช้คีย์ป้องกันคำขอซ้ำและเนื้อหาคำขอเดิม"
+  ],
   "如该账号可找回，验证邮件将发送到对应邮箱。": [
     "如该账号可找回，验证邮件将发送到对应邮箱。",
     "If the account is eligible for recovery, a verification email will be sent to its address.",
@@ -18799,6 +18817,15 @@
     "मॉडल अपने एप्लिकेशन से जोड़ें",
     "Sambungkan model kepada aplikasi anda",
     "เชื่อมต่อโมเดลกับแอปพลิเคชันของคุณ"
+  ],
+  "将此地址填入官方 SDK 的 Base URL。下方 HTTP 示例已包含完整请求地址。": [
+    "将此地址填入官方 SDK 的 Base URL。下方 HTTP 示例已包含完整请求地址。",
+    "Use this address as the base URL in the official SDK. The HTTP examples below include the full request URL.",
+    "公式 SDK のベース URL にこのアドレスを設定します。下の HTTP サンプルにはリクエスト URL 全体が含まれます。",
+    "Укажите этот адрес в качестве базового URL в официальном SDK. Примеры HTTP ниже содержат полный URL запроса.",
+    "इस पते को आधिकारिक SDK के बेस URL के रूप में इस्तेमाल करें। नीचे दिए गए HTTP उदाहरणों में अनुरोध का पूरा URL है।",
+    "Gunakan alamat ini sebagai URL asas dalam SDK rasmi. Contoh HTTP di bawah mengandungi URL permintaan penuh.",
+    "ใช้ที่อยู่นี้เป็น URL พื้นฐานใน SDK ทางการ ตัวอย่าง HTTP ด้านล่างมี URL คำขอแบบเต็มแล้ว"
   ],
   "将记录原退款责任下本次独立执行编号。仅实际少付后可另行补付剩余金额；结果未知时不得更换编号再次付款。": [
     "将记录原退款责任下本次独立执行编号。仅实际少付后可另行补付剩余金额；结果未知时不得更换编号再次付款。",

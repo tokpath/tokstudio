@@ -88,6 +88,35 @@ func seedCommerceModel(t *testing.T, s CommerceCatalog) {
 	}
 }
 
+func TestNativeExamplesFollowPublicFamilyAndBillableOperation(t *testing.T) {
+	for _, tc := range []struct {
+		id, model, provider string
+		offered             []modelruntime.Operation
+		op                  modelruntime.Operation
+		want                string
+	}{
+		{"claude-opus", "proxy-model", "openai", []modelruntime.Operation{modelruntime.Chat, modelruntime.Responses}, modelruntime.Responses, "anthropic"},
+		{"claude-opus", "proxy-model", "openai", []modelruntime.Operation{modelruntime.Chat, modelruntime.Responses}, modelruntime.Chat, ""},
+		{"brand-alias", "anthropic/claude-sonnet", "openrouter", []modelruntime.Operation{modelruntime.Chat}, modelruntime.Chat, "anthropic"},
+		{"brand-alias", "proxy-model", "anthropic", []modelruntime.Operation{modelruntime.Chat}, modelruntime.Chat, "anthropic"},
+		{"gemini-flash", "proxy-model", "openai", []modelruntime.Operation{modelruntime.Chat, modelruntime.Responses}, modelruntime.Chat, "gemini"},
+		{"brand-alias", "proxy-model", "gemini", []modelruntime.Operation{modelruntime.Responses}, modelruntime.Responses, "gemini"},
+		{"gemini-image", "proxy-model", "gemini", []modelruntime.Operation{modelruntime.Image}, modelruntime.Image, ""},
+		{"brand-alias", "voice", "elevenlabs", []modelruntime.Operation{modelruntime.Speech}, modelruntime.Speech, "elevenlabs"},
+		{"gpt-text", "gpt-text", "openai", []modelruntime.Operation{modelruntime.Chat}, modelruntime.Chat, ""},
+	} {
+		model := PublicModel{ID: tc.id}
+		for _, op := range tc.offered {
+			model.Capabilities = append(model.Capabilities, modelruntime.Capability{Operation: op})
+		}
+		route := UpstreamModel{Model: tc.model, Provider: tc.provider, Capabilities: model.Capabilities}
+		got := nativeExampleProtocol(model, route, tc.op, messagesOperation(model.Capabilities, []UpstreamModel{route}, false))
+		if got != tc.want {
+			t.Errorf("%s %s (%s) %s: got %q want %q", tc.id, tc.model, tc.provider, tc.op, got, tc.want)
+		}
+	}
+}
+
 func TestSubscriptionMediaMigrationKeepsTextAndMeteredRoutes(t *testing.T) {
 	s := newCommerceTestStore(t)
 	ctx := t.Context()

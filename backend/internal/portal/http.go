@@ -59,6 +59,14 @@ const messagesModelAPI = "messages_model_api"
 
 func fail(c *gin.Context, status int, code, message string, retry bool) {
 	message = httpx.LocalizedErrorMessage(httpx.RequestLocale(c.Request), code, message)
+	if c.GetBool(elevenLabsModelAPI) {
+		c.AbortWithStatusJSON(status, elevenLabsError(code, message))
+		return
+	}
+	if c.GetBool(geminiModelAPI) {
+		c.AbortWithStatusJSON(status, geminiError(status, message))
+		return
+	}
 	if c.GetBool(messagesModelAPI) {
 		c.AbortWithStatusJSON(status, messagesError(status, message, c.GetString("request_id")))
 		return
@@ -159,11 +167,11 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 409, "monetary_not_ready", "全系统清算币种和 ATG 基础比例尚未正式生效，请由平台负责人完成营业前设置。", false
 	case errors.Is(err, commerce.ErrPackagePurchaseOutOfDate):
 		status, code, msg, retry = 409, "package_purchase_out_of_date", packagePurchaseOutOfDateMessage, false
-	case errors.Is(err, branding.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, organization.ErrNotFound), errors.Is(err, commerce.ErrNotFound):
+	case errors.Is(err, catalog.ErrModelNotVisible), errors.Is(err, branding.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, organization.ErrNotFound), errors.Is(err, commerce.ErrNotFound):
 		status, code, msg, retry = 404, "not_found", "记录不存在或不属于当前范围", false
 	case errors.Is(err, catalog.ErrResolutionPrice):
 		status, code, msg, retry = 403, "resolution_owner", "只有平台经营方可以为图片或视频新增分辨率，其它经营方只能为已有分辨率标价。", false
-	case errors.Is(err, remediation.ErrScope), errors.Is(err, operations.ErrForbidden), errors.Is(err, payments.ErrForbidden), errors.Is(err, catalog.ErrCatalogForbidden), errors.Is(err, incentives.ErrNotEligible), errors.Is(err, organization.ErrForbidden), errors.Is(err, commerce.ErrScope), errors.Is(err, ledger.ErrScope):
+	case errors.Is(err, usage.ErrModelNotAllowed), errors.Is(err, remediation.ErrScope), errors.Is(err, operations.ErrForbidden), errors.Is(err, payments.ErrForbidden), errors.Is(err, catalog.ErrCatalogForbidden), errors.Is(err, incentives.ErrNotEligible), errors.Is(err, organization.ErrForbidden), errors.Is(err, commerce.ErrScope), errors.Is(err, ledger.ErrScope):
 		status, code, msg, retry = 403, "forbidden", "当前身份没有此经营范围的操作权限", false
 	case errors.Is(err, organization.ErrPasswordPolicy):
 		status, code, msg, retry = 400, "password_policy", "密码须为 10–30 位，从数字、大写英文字母、小写英文字母、英文特殊符号中至少选用两类。", false
@@ -386,6 +394,8 @@ func (a *Application) Router() *gin.Engine {
 	staff := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.operatorTransitionGuard, a.monetaryTransactionGuard)
 	a.operatorRoutes(staff)
 	a.modelRoutes(v)
+	a.geminiRoutes(r.Group("/v1beta", geminiModelProtocol, a.resolveBrand))
+	a.elevenLabsRoutes(r.Group("/v1", func(c *gin.Context) { c.Set(elevenLabsModelAPI, true) }, a.resolveBrand))
 	v.POST("/payments/webhooks/kvoucher/:operatorId", a.kvoucherWebhook)
 	v.POST("/payments/webhooks/:merchantId", a.paymentWebhook)
 	r.NoRoute(func(c *gin.Context) { fail(c, 404, "not_found", "接口不存在", false) })

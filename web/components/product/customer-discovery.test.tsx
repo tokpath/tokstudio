@@ -222,3 +222,50 @@ it("does not invent an output-limit parameter in generated integration code", ()
   expect(screen.getByText(/curl /).textContent).not.toContain("max_completion_tokens");
   expect(screen.getByText(/curl /).textContent).toContain('"model": "selected/model"');
 });
+
+it("finds native protocols from the public catalog and switches to their supported capabilities", async () => {
+  const entry: Model = {
+    ...models[0],
+    capabilities: ["chat", "responses", "speech"],
+    native_protocols: {
+      chat: ["gemini", "future_protocol"],
+      responses: ["anthropic", "gemini"],
+      speech: ["elevenlabs"],
+    },
+  };
+  const legacy = { ...models[0], id: "claude-named-legacy" };
+  window.history.replaceState({}, "", "/workspace/models?model=selected%2Fmodel");
+  vi.stubGlobal("fetch", vi.fn(async () => response({ items: [entry, legacy] })));
+  show(<CustomerModels />);
+
+  const protocol = await screen.findByRole<HTMLSelectElement>("combobox", { name: "接口协议" });
+  const capability = screen.getByRole<HTMLSelectElement>("combobox", { name: "调用能力" });
+  expect(Array.from(protocol.options, option => option.value)).toEqual(["openai", "anthropic", "gemini", "elevenlabs"]);
+  expect(protocol.value).toBe("openai");
+  expect(capability.value).toBe("chat");
+  expect(screen.getByText("https://brand.example.test/v1")).toBeTruthy();
+  expect(screen.getByText(/curl /).textContent).toContain("/v1/chat/completions");
+
+  fireEvent.change(protocol, { target: { value: "anthropic" } });
+  expect(Array.from(capability.options, option => option.value)).toEqual(["responses"]);
+  expect(screen.getByText(/curl /).textContent).toContain("https://brand.example.test/v1/messages");
+
+  fireEvent.change(protocol, { target: { value: "gemini" } });
+  expect(Array.from(capability.options, option => option.value)).toEqual(["chat", "responses"]);
+  expect(screen.getByText("SDK Base URL")).toBeTruthy();
+  expect(screen.getByText("https://brand.example.test")).toBeTruthy();
+  expect(screen.getByText("Gemini SDK 的 API 版本设为 v1beta。")).toBeTruthy();
+  expect(screen.getByText(/curl /).textContent).toContain("/v1beta/models/selected%2Fmodel:generateContent");
+
+  fireEvent.change(protocol, { target: { value: "elevenlabs" } });
+  expect(capability.value).toBe("speech");
+  expect(screen.getByText(/curl /).textContent).toContain("/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb");
+  fireEvent.click(screen.getByRole("button", { name: "Python" }));
+  expect(screen.getByText(/from urllib.request import/).textContent).toContain('with open("audio.mp3", "wb")');
+
+  fireEvent.change(screen.getByRole("combobox", { name: "公开模型" }), { target: { value: legacy.id } });
+  expect(protocol.value).toBe("openai");
+  expect(protocol.disabled).toBe(true);
+  expect(Array.from(protocol.options, option => option.value)).toEqual(["openai"]);
+  expect(screen.getByText(/from urllib.request import/).textContent).toContain('"model": "claude-named-legacy"');
+});

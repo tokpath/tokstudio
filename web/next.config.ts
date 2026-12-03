@@ -9,6 +9,12 @@ const nextConfig: NextConfig = {
     ];
   },
   // Match Caddy handle_path: browser /api/v1/* reaches the backend at /v1/*.
-  async rewrites() { return [{ source: "/api/:path*", destination: `${apiProxy}/:path*` }, { source: "/v1/:path*", destination: `${apiProxy}/v1/:path*` }]; },
+  async rewrites() {
+    return [
+      { source: "/api/:path*", destination: `${apiProxy}/:path*` },
+      { source: "/v1/:path*", destination: `${apiProxy}/v1/:path*` },
+      { source: "/v1beta/:path*", destination: `${apiProxy}/v1beta/:path*` },
+    ];
+  },
 };
 export default nextConfig;

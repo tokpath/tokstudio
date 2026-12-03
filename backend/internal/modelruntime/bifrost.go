@@ -452,6 +452,10 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 		measurements := billingStream{}
 		streamClient := responseStreamClient{request: r, ctx: schemas.NewBifrostContext(ctx, schemas.NoDeadline)}
+		if r.Operation == Chat && r.ClientProtocol == Messages {
+			streamClient.chatState = schemas.AcquireChatToResponsesStreamState()
+			defer schemas.ReleaseChatToResponsesStreamState(streamClient.chatState)
+		}
 		if r.Operation.IsImage() {
 			defer func() {
 				if !out.Usage.Reliable || len(measurements.images) == 0 {

@@ -203,6 +203,7 @@ func (a *Application) models(c *gin.Context) {
 	items := []any{}
 	for _, m := range models {
 		caps := []string{}
+		protocols := map[string][]string{}
 		seen := map[string]bool{}
 		for _, cap := range m.Capabilities {
 			operation := string(cap.Operation)
@@ -216,6 +217,9 @@ func (a *Application) models(c *gin.Context) {
 				caps = append(caps, operation)
 				seen[operation] = true
 			}
+			if len(cap.NativeProtocols) > 0 {
+				protocols[operation] = cap.NativeProtocols
+			}
 		}
 		prices := []any{}
 		for _, p := range m.Prices {
@@ -225,7 +229,7 @@ func (a *Application) models(c *gin.Context) {
 		if m.Status != "available" {
 			status = m.Status
 		}
-		item := gin.H{"id": m.ID, "name": m.Name, "status": status, "capabilities": caps, "prices": prices, "upcoming_changes": m.UpcomingChanges}
+		item := gin.H{"id": m.ID, "name": m.Name, "status": status, "capabilities": caps, "native_protocols": protocols, "prices": prices, "upcoming_changes": m.UpcomingChanges}
 		if reason := modelUnavailableReason[status]; reason != "" {
 			item["unavailable_reason"] = reason
 		}

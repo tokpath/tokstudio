@@ -98,7 +98,7 @@ const paths={};const commonError={'400':'Invalid input or missing idempotency ke
 const json=s=>({'application/json':{schema:typeof s==='string'?ref(s):s}}),query=(name,description)=>({name,in:'query',required:false,description,schema:str});
 function add(method,url,summary,response,body,security='browser',extra={}){
  const [pathname,search='']=url.split('?');
- if(!pathname.startsWith('/v1/')||url.includes('#')||url.split('?').length>2)throw new Error('Invalid API operation URL '+url);
+ if(!(pathname.startsWith('/v1/')||pathname.startsWith('/v1beta/models/'))||url.includes('#')||url.split('?').length>2)throw new Error('Invalid API operation URL '+url);
  const writes=!['get','head'].includes(method),parameters=[];
  for(const m of pathname.matchAll(/\{([^}]+)\}/g))parameters.push({name:m[1],in:'path',required:true,schema:str});
  for(const[name,value]of new URLSearchParams(search))parameters.push({name,in:'query',required:false,description:name==='target_operator_id'?'Exact selected operator target. Omission selects the current operator only where its domain authority permits; it never grants membership or access to the target workspace.':'Workflow query parameter.',schema:name.endsWith('_id')?uuid:/^\{[^}]+\}$/.test(value)?str:{type:'string',enum:[value]}});
@@ -328,12 +328,12 @@ for(const[url,kind,required]of[['chat/completions','chat',['model','messages']],
 const chat = paths['/v1/chat/completions'].post;
 chat.description += ' A public model that offers Responses instead of Chat Completions can accept supported Chat requests through an eligible Codex or Grok subscription pool. Restrictions on the upstream fields still apply.';
 const messageContent = {type:'object',additionalProperties:true};
-const messages = add('post','/v1/messages','Execute an Anthropic Messages request through a subscription pool',{},obj({
+const messages = add('post','/v1/messages','Execute a text request using Anthropic Messages',{},obj({
  model:str,messages:array(messageContent),max_tokens:{type:'integer',minimum:1},
  system:{anyOf:[str,array(messageContent)]},stream:bool,tools:array(messageContent),tool_choice:messageContent,
  thinking:messageContent,output_config:messageContent,output_format:messageContent,temperature:{type:'number'},top_p:{type:'number'},
 },['model','messages','max_tokens']),'model');
-messages.description = 'Available for public Responses models routed through an eligible Codex or Grok subscription pool. The response uses the Anthropic Messages format and billing uses verified upstream Responses usage. The request must fit the upstream connection parameters. Codex can accept max_tokens only when it covers the verified model output limit. Reuse an optional Idempotency-Key to replay the same request without another charge. An admitted call continues processing and verifies usage if the client disconnects.';
+messages.description = 'Use a brand-bound TokenHub key. Messages uses the public Responses capability when offered and otherwise uses Chat. The request must meet that route’s supported parameters. Billing uses the price of the selected capability and verified upstream usage. Reusing an Idempotency-Key with identical contents replays the original request. An admitted call continues processing and verifies usage if the client disconnects.';
 messages.security = [{ModelKey:[]},{MessagesKey:[]}];
 const modelIdempotency = {name:'Idempotency-Key',in:'header',required:false,schema:{type:'string',maxLength:150}};
 messages.parameters = [modelIdempotency];
@@ -345,6 +345,38 @@ messages.responses['200'].content = {
 const messagesError = obj({type:{const:'error'},error:obj({type:str,message:str}),request_id:str});
 for (const [status,response] of Object.entries(messages.responses)) {
  if (status !== '200') response.content = json(messagesError);
+}
+const geminiText = obj({text:str});
+const geminiContent = obj({role:{enum:['user','model']},parts:array(geminiText)},['parts']);
+const geminiBody = obj({contents:array(geminiContent),systemInstruction:obj({parts:array(geminiText)},['parts']),
+ generationConfig:obj({maxOutputTokens:integer,temperature:{type:'number'},topP:{type:'number'},stopSequences:array(str),
+  candidateCount:{const:1},responseMimeType:{const:'text/plain'},responseModalities:array({const:'TEXT'})},[])},['contents']);
+const geminiResponse = obj({candidates:array(obj({content:geminiContent,finishReason:str,index:integer},[])),usageMetadata:{type:'object'}},[]);
+for (const method of ['generateContent','streamGenerateContent']) {
+ const stream = method === 'streamGenerateContent';
+ const op = add('post','/v1beta/models/{model}:'+method,'Generate text using the Gemini API'+(stream?' (SSE)':''),geminiResponse,geminiBody,'model');
+ op.security = [{GeminiKey:[]}];
+ op.description = 'Supply the public model ID in the URL and the brand API key in x-goog-api-key. Text turns, system instructions and supported generation parameters use the same account authorization, limits and billing as text chat.';
+ op.parameters = op.parameters.filter(p => !p.$ref).concat(modelIdempotency);
+ if (stream) {
+  op.parameters.push({...query('alt','SSE response format'),required:true,schema:{const:'sse'}});
+  op.responses['200'].content = {'text/event-stream':{schema:str}};
+ }
+ op.responses['200'].headers = chat.responses['200'].headers;
+ for (const [status,response] of Object.entries(op.responses)) {
+  if (status !== '200') response.content = json(obj({error:obj({code:integer,status:str,message:str})}));
+ }
+}
+const elevenSpeech=add('post','/v1/text-to-speech/{voice_id}','Synthesize speech using the ElevenLabs API',{},
+ obj({model_id:str,text:str},['model_id','text']),'model');
+elevenSpeech.security=[{ElevenLabsKey:[]}];
+elevenSpeech.parameters=elevenSpeech.parameters.filter(p=>!p.$ref).concat(modelIdempotency,{
+ ...query('output_format','MP3 at 44.1 kHz and 128 kbps (the default)'),schema:{const:'mp3_44100_128'},
+});
+elevenSpeech.responses['200'].headers=chat.responses['200'].headers;
+elevenSpeech.responses['200'].content={'audio/mpeg':{schema:{type:'string',contentEncoding:'binary'}}};
+for (const [status,response] of Object.entries(elevenSpeech.responses)) {
+ if (status !== '200') response.content=json(obj({detail:obj({status:str,message:str})}));
 }
 const imageReference=obj({image:{type:'string',contentEncoding:'base64'},url:{type:'string',format:'uri'},image_url:{type:'string',format:'uri'}},[]);
 imageReference.oneOf=['image','url','image_url'].map(key=>({required:[key]}));
@@ -448,9 +480,11 @@ for (const pathname of ['/v1/auth/login', '/v1/auth/registrations', '/v1/auth/re
 for (const pathname of ['/v1/operators/{operatorId}/staff', '/v1/operators/{operatorId}/operators/{id}/invite_owner']) {
   paths[pathname].post.responses['200'].description += '. An existing-account manual invitation includes its access_url during the 72-hour validity window and until acceptance.';
 }
- const document={openapi:'3.1.0',info:{title:'TokenHub API',version:'0.1.0',description:'Actual new application contract. Direct API paths start /v1. Browser reverse proxy paths start /api/v1 and strip /api before Gin. Customer and staff use HttpOnly tokenhub_session; model API uses a brand-bound Bearer Key. All money/ATG amounts are exact decimal strings. MONEY denotes the independently configured global settlement currency; actual original-currency transfers and supplier reference, reported and statement costs remain separate. Per-payment currency quotes prefer the payment provider and fall back to the configured Frankfurter source. These quotes determine only the payable amount for that order; assets, supplier costs and cross-currency profit are never converted. Domain ownership, permission and business state are enforced server-side. This contract covers all model endpoints and core browser flows; operator commands use explicit request schemas derived from the actual typed workflows and reviewed technical DTOs.'},servers:[{url:'/',description:'API origin; browser proxy prefixes /api'}],paths,components:{securitySchemes:{BrowserSession:{type:'apiKey',in:'cookie',name:'tokenhub_session',description:'HttpOnly, SameSite=Lax, Secure in production. Staff and customer contexts have independent kinds and exact operator permissions.'},ModelKey:{type:'http',scheme:'bearer',bearerFormat:'TokenHub API Key'}},parameters:{IdempotencyKey:{name:'Idempotency-Key',in:'header',required:true,description:'A stable UUID generated for one browser action. Retry the same action with the same key; a new deliberate action uses a new UUID.',schema:uuid},CSRF:{name:'X-CSRF-Token',in:'header',required:true,description:'csrf_token from authenticated /v1/auth/me or login response; same-origin required for browser writes.',schema:str}},schemas}};
+ const document={openapi:'3.1.0',info:{title:'TokenHub API',version:'0.1.0',description:'Actual new application contract. Direct API paths start /v1 or, for Gemini generation, /v1beta/models. Browser reverse proxy paths start /api/v1 and strip /api before Gin. Customer and staff use HttpOnly tokenhub_session; model clients use a brand-bound API key in the chosen protocol’s authentication header. All money/ATG amounts are exact decimal strings. MONEY denotes the independently configured global settlement currency; actual original-currency transfers and supplier reference, reported and statement costs remain separate. Per-payment currency quotes prefer the payment provider and fall back to the configured Frankfurter source. These quotes determine only the payable amount for that order; assets, supplier costs and cross-currency profit are never converted. Domain ownership, permission and business state are enforced server-side. This contract covers all model endpoints and core browser flows; operator commands use explicit request schemas derived from the actual typed workflows and reviewed technical DTOs.'},servers:[{url:'/',description:'API origin; browser proxy prefixes /api'}],paths,components:{securitySchemes:{BrowserSession:{type:'apiKey',in:'cookie',name:'tokenhub_session',description:'HttpOnly, SameSite=Lax, Secure in production. Staff and customer contexts have independent kinds and exact operator permissions.'},ModelKey:{type:'http',scheme:'bearer',bearerFormat:'TokenHub API Key'}},parameters:{IdempotencyKey:{name:'Idempotency-Key',in:'header',required:true,description:'A stable UUID generated for one browser action. Retry the same action with the same key; a new deliberate action uses a new UUID.',schema:uuid},CSRF:{name:'X-CSRF-Token',in:'header',required:true,description:'csrf_token from authenticated /v1/auth/me or login response; same-origin required for browser writes.',schema:str}},schemas}};
 function validateRefs(value,location='$'){if(!value||typeof value!=='object')return;if(typeof value.$ref==='string'){if(!value.$ref.startsWith('#/'))throw new Error(`External reference at ${location}`);let current=document;for(const part of value.$ref.slice(2).split('/').map(v=>v.replace(/~1/g,'/').replace(/~0/g,'~'))){if(!current||!Object.prototype.hasOwnProperty.call(current,part))throw new Error(`Unresolved ${value.$ref} at ${location}`);current=current[part];}}for(const[k,v]of Object.entries(value))validateRefs(v,location+'.'+k)}
 document.components.securitySchemes.MessagesKey = {type:'apiKey',in:'header',name:'X-Api-Key',description:'Brand-bound TokenHub API key for Anthropic Messages clients.'};
+document.components.securitySchemes.GeminiKey = {type:'apiKey',in:'header',name:'x-goog-api-key',description:'Brand-bound TokenHub API key for Gemini clients.'};
+document.components.securitySchemes.ElevenLabsKey = {type:'apiKey',in:'header',name:'xi-api-key',description:'Brand-bound TokenHub API key for ElevenLabs clients.'};
 validateRefs(document);
 for(const[url,methods]of Object.entries(paths)){
  if(/[?#]/.test(url))throw new Error('Query and fragment must not appear in OpenAPI path '+url);

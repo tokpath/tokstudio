@@ -651,19 +651,25 @@ func (s CommerceCatalog) routes(ctx context.Context, brand, operator string, r *
 	if count != 1 {
 		return nil, ErrModelNotVisible
 	}
+	upstreams, e := s.eligibleUpstreams(ctx, m, false)
+	if e != nil {
+		return nil, e
+	}
 	if !operationOffered(m.Capabilities, *r) {
-		if !upstreamOffers(m.Capabilities, modelruntime.Responses) {
+		var converted modelruntime.Request
+		var err error
+		if r.Operation == modelruntime.Messages {
+			op := messagesOperation(m.Capabilities, upstreams, r.Stream)
+			converted, err = modelruntime.MessagesForOperation(*r, op)
+		} else if upstreamOffers(m.Capabilities, modelruntime.Responses) {
+			converted, err = modelruntime.ResponsesFromClient(*r)
+		} else {
 			return nil, modelruntime.ErrUnsupported
 		}
-		converted, err := modelruntime.ResponsesFromClient(*r)
 		if err != nil {
 			return nil, err
 		}
 		*r = converted
-	}
-	upstreams, e := s.eligibleUpstreams(ctx, m, false)
-	if e != nil {
-		return nil, e
 	}
 	out := upstreams[:0]
 	dropsLimit := make(map[string]bool)
@@ -751,9 +757,6 @@ func (s CommerceCatalog) eligibleUpstreams(ctx context.Context, m PublicModel, i
 
 // SelectCapability returns the exact verified capability admitted for a request.
 func SelectCapability(u UpstreamModel, r modelruntime.Request) (modelruntime.Capability, error) {
-	if r.ClientProtocol != "" && u.SubscriptionKind != subscriptionauth.Codex && u.SubscriptionKind != subscriptionauth.Grok {
-		return modelruntime.Capability{}, modelruntime.ErrUnsupported
-	}
 	if u.SubscriptionKind != "" && modelruntime.ValidateSubscriptionRequest(u.SubscriptionKind, u.SubscriptionOutputLimit, r) != nil {
 		return modelruntime.Capability{}, modelruntime.ErrUnsupported
 	}

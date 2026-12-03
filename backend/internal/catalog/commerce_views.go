@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"math/big"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -14,7 +15,8 @@ import (
 )
 
 type PublicCapability struct {
-	Operation modelruntime.Operation `json:"operation"`
+	Operation       modelruntime.Operation `json:"operation"`
+	NativeProtocols []string               `json:"native_protocols,omitempty"`
 }
 type PublicPriceComponent struct {
 	Component string `json:"component"`
@@ -120,16 +122,30 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 	}
 	var callable []PublicCapability
 	status := "route_unavailable"
+	messagesOp := messagesOperation(m.Capabilities, upstreams, false)
 	for _, operation := range offered {
+		available := false
 		for _, u := range upstreams {
 			if !upstreamOffers(u.Capabilities, operation.Operation) {
 				continue
 			}
-			if operationPriced(u.Capabilities, operation.Operation, retail, supply) {
-				callable = append(callable, operation)
-				break
+			protocol := nativeExampleProtocol(m, u, operation.Operation, messagesOp)
+			if available && (protocol == "" || slices.Contains(operation.NativeProtocols, protocol)) {
+				continue
 			}
-			status = "pricing_unavailable"
+			priced, nonStreaming := pricedOperationModes(u.Capabilities, operation.Operation, retail, supply)
+			if !priced {
+				status = "pricing_unavailable"
+				continue
+			}
+			available = true
+			if nonStreaming && protocol != "" && !slices.Contains(operation.NativeProtocols, protocol) {
+				operation.NativeProtocols = append(operation.NativeProtocols, protocol)
+			}
+		}
+		if available {
+			slices.Sort(operation.NativeProtocols)
+			callable = append(callable, operation)
 		}
 	}
 	if len(callable) > 0 {
@@ -138,16 +154,86 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 	return callable, status, nil
 }
 
-func operationPriced(capabilities []modelruntime.Capability, operation modelruntime.Operation, retail ResolvedPrice, supply []ResolvedPrice) bool {
+// A branded alias may hide the model family; conversely, a Claude or Gemini
+// model can be supplied over an OpenAI-compatible connection. Publish only
+// the customer protocol, never the supplier identity or endpoint.
+func nativeExampleProtocol(m PublicModel, u UpstreamModel, op, messagesOp modelruntime.Operation) string {
+	family := ""
+	for _, id := range []string{m.ID, u.Model} {
+		id = strings.ToLower(id)
+		name := id[strings.LastIndexByte(id, '/')+1:]
+		switch {
+		case strings.HasPrefix(name, "claude-"):
+			family = "anthropic"
+		case strings.HasPrefix(name, "gemini-"):
+			family = "gemini"
+		case strings.HasPrefix(name, "eleven_"), strings.HasPrefix(name, "scribe_v"):
+			family = "elevenlabs"
+		}
+		if family != "" {
+			break
+		}
+	}
+	if family == "" {
+		family = u.Provider
+	}
+	switch family {
+	case "anthropic":
+		// Messages uses the existing Responses price when the model offers
+		// it, otherwise the Chat price. Advertise that same capability.
+		if op == messagesOp {
+			return family
+		}
+	case "gemini":
+		if op == modelruntime.Chat || (op == modelruntime.Responses && !upstreamOffers(m.Capabilities, modelruntime.Chat)) {
+			return family
+		}
+	case "elevenlabs":
+		if op == modelruntime.Speech {
+			return family
+		}
+	}
+	return ""
+}
+
+// Keep the existing Responses billing when that mode is routable. A listing
+// can offer both operations while its only active supplier offers Chat.
+func messagesOperation(offered []modelruntime.Capability, routes []UpstreamModel, stream bool) modelruntime.Operation {
+	for _, op := range []modelruntime.Operation{modelruntime.Responses, modelruntime.Chat} {
+		if !upstreamOffers(offered, op) {
+			continue
+		}
+		for _, route := range routes {
+			for _, cap := range route.Capabilities {
+				if cap.Operation == op && cap.Streaming == stream {
+					return op
+				}
+			}
+		}
+	}
+	// Preserve the normal route-unavailable response for cooling suppliers.
+	if upstreamOffers(offered, modelruntime.Responses) {
+		return modelruntime.Responses
+	}
+	if upstreamOffers(offered, modelruntime.Chat) {
+		return modelruntime.Chat
+	}
+	return ""
+}
+
+func pricedOperationModes(capabilities []modelruntime.Capability, operation modelruntime.Operation, retail ResolvedPrice, supply []ResolvedPrice) (available, nonStreaming bool) {
 	for _, cap := range capabilities {
 		if cap.Operation != operation || !cap.Verified() {
 			continue
 		}
 		if capabilityPriced(cap, retail, supply) {
-			return true
+			if !cap.Streaming {
+				return true, true
+			}
+			available = true
 		}
 	}
-	return false
+	return available, false
 }
 
 func capabilityPriced(cap modelruntime.Capability, retail ResolvedPrice, supply []ResolvedPrice) bool {

@@ -47,7 +47,7 @@ func TestExternalPrivateResultsExpiryDeletesBlobWithoutDeletingBilling(t *testin
 		t.Fatal("different customer could read private result")
 	}
 	got, e := f.s.ReadResult(f.ctx, f.customer, req.ID)
-	if e != nil || string(got.Output) != string(result.Output) {
+	if e != nil || string(got.Output) != string(result.Output) || got.ContentType != result.ContentType {
 		t.Fatal(got, e)
 	}
 	if e = f.s.StoreResult(f.ctx, req, result); e != nil {

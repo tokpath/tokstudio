@@ -1103,6 +1103,14 @@
     "ms": "<suara yang disokong>",
     "th": "<เสียงที่รองรับ>"
   },
+  "使用其他音色时，请替换请求地址中的 ElevenLabs 音色 ID。": {
+    "en": "To use a different voice, replace the ElevenLabs voice ID in the request URL.",
+    "ja": "別の音声を使う場合は、リクエスト URL 内の ElevenLabs の音声 ID を置き換えてください。",
+    "ru": "Чтобы использовать другой голос, замените идентификатор голоса ElevenLabs в URL запроса.",
+    "hi": "दूसरी आवाज़ इस्तेमाल करने के लिए अनुरोध के URL में ElevenLabs की आवाज़ की ID बदलें।",
+    "ms": "Untuk menggunakan suara lain, gantikan ID suara ElevenLabs dalam URL permintaan.",
+    "th": "หากต้องการใช้เสียงอื่น ให้เปลี่ยน ID เสียงของ ElevenLabs ใน URL คำขอ"
+  },
   "<你的描述>": {
     "en": "<your prompt>",
     "ja": "<説明を入力>",
@@ -1110,14 +1118,6 @@
     "hi": "<आपका प्रॉम्प्ट>",
     "ms": "<arahan anda>",
     "th": "<คำสั่งของคุณ>"
-  },
-  "<为本次请求生成唯一编号>": {
-    "en": "<unique ID for this request>",
-    "ja": "<このリクエスト固有の ID>",
-    "ru": "<уникальный ID этого запроса>",
-    "hi": "<इस अनुरोध की अद्वितीय ID>",
-    "ms": "<ID unik untuk permintaan ini>",
-    "th": "<ID ที่ไม่ซ้ำสำหรับคำขอนี้>"
   },
   "<本地音频路径>": {
     "en": "<local audio path>",
@@ -1255,13 +1255,13 @@
     "ms": "Salin kod",
     "th": "คัดลอกโค้ด"
   },
-  "先替换示例中的占位内容；同一次请求重试沿用原幂等编号与内容，新请求生成新编号。运行示例会按实际用量扣减 ATG。": {
-    "en": "Replace the placeholders first. Retries of the same request must keep the original idempotency ID and content; generate a new ID for a new request. Running the example spends ATG based on actual usage.",
-    "ja": "まずサンプルのプレースホルダーを置き換えてください。同じリクエストの再試行では同じ冪等 ID と内容を使用し、新規リクエストには新しい ID を発行します。実行すると実際の利用量に応じて ATG が消費されます。",
-    "ru": "Сначала замените заполнители. При повторе того же запроса сохраняйте исходные ключ идемпотентности и содержимое; для нового запроса создавайте новый ключ. Запуск примера списывает ATG по фактическому использованию.",
-    "hi": "पहले प्लेसहोल्डर बदलें। उसी अनुरोध के पुनः प्रयास में मूल आइडेम्पोटेंसी ID और सामग्री रखनी होगी; नए अनुरोध के लिए नई ID बनाएँ। उदाहरण चलाने पर वास्तविक उपयोग के अनुसार ATG खर्च होता है।",
-    "ms": "Gantikan pemegang tempat dahulu. Percubaan semula permintaan yang sama mesti mengekalkan ID idempotensi dan kandungan asal; jana ID baharu untuk permintaan baharu. Menjalankan contoh menggunakan ATG berdasarkan penggunaan sebenar.",
-    "th": "แทนที่ตัวแปรตัวอย่างก่อน การลองคำขอเดียวกันอีกครั้งต้องใช้ ID กันซ้ำและเนื้อหาเดิม สร้าง ID ใหม่สำหรับคำขอใหม่ การเรียกใช้ตัวอย่างใช้ ATG ตามปริมาณจริง"
+  "如果示例包含占位内容，请先替换。重试同一请求时，请沿用原幂等编号和请求内容。": {
+    "en": "Replace any placeholders before running the example. When retrying the same request, reuse the original idempotency key and request body.",
+    "ja": "サンプルにプレースホルダーがある場合は、実行前に置き換えてください。同じリクエストを再試行する際は、元の冪等キーとリクエスト本文を使用してください。",
+    "ru": "Перед запуском примера замените все заполнители. При повторе того же запроса используйте исходные ключ идемпотентности и тело запроса.",
+    "hi": "उदाहरण चलाने से पहले प्लेसहोल्डर बदलें। उसी अनुरोध के पुनः प्रयास में मूल आइडेम्पोटेंसी कुंजी और अनुरोध का मूल डेटा इस्तेमाल करें।",
+    "ms": "Gantikan sebarang pemegang tempat sebelum menjalankan contoh. Apabila mencuba semula permintaan yang sama, gunakan semula kunci idempotensi dan isi permintaan asal.",
+    "th": "แทนที่ข้อความตัวอย่างก่อนเรียกใช้ เมื่อส่งคำขอเดิมอีกครั้ง ให้ใช้คีย์ป้องกันคำขอซ้ำและเนื้อหาคำขอเดิม"
   },
   " Python 转写示例需要 requests。": {
     "en": " The Python transcription example requires requests.",

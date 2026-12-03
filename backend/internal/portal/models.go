@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -43,13 +44,52 @@ func (a *Application) apiKey(c *gin.Context) (usage.Key, bool) {
 		fail(c, 401, "invalid_api_key", "请使用当前品牌 API Key", false)
 		return usage.Key{}, false
 	}
-	k, e := a.Usage.AuthenticateKey(c.Request.Context(), brand(c).ID, strings.TrimPrefix(header, "Bearer "))
+	return a.authenticateModelKey(c, strings.TrimPrefix(header, "Bearer "))
+}
+
+func (a *Application) authenticateModelKey(c *gin.Context, token string) (usage.Key, bool) {
+	k, e := a.Usage.AuthenticateKey(c.Request.Context(), brand(c).ID, token)
 	if e != nil {
 		fail(c, 401, "invalid_api_key", "API Key 不可用或不属于当前品牌", false)
 		return k, false
 	}
 	return k, true
 }
+
+// strictModelObject accepts only known keys and normalizes each to its
+// canonical name before checking for duplicates. This keeps SDK converters
+// from silently ignoring or overriding a supplied field.
+func strictModelObject(raw []byte, allowed map[string]string) (map[string]json.RawMessage, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	first, err := decoder.Token()
+	if err != nil || first != json.Delim('{') {
+		return nil, modelruntime.ErrInvalidRequest
+	}
+	fields := make(map[string]json.RawMessage, len(allowed))
+	for decoder.More() {
+		name, err := decoder.Token()
+		if err != nil {
+			return nil, modelruntime.ErrInvalidRequest
+		}
+		field, ok := allowed[name.(string)]
+		if !ok {
+			return nil, modelruntime.ErrUnsupported
+		}
+		var value json.RawMessage
+		if _, duplicate := fields[field]; duplicate || decoder.Decode(&value) != nil || string(value) == "null" {
+			return nil, modelruntime.ErrInvalidRequest
+		}
+		fields[field] = value
+	}
+	if _, err := decoder.Token(); err != nil {
+		return nil, modelruntime.ErrInvalidRequest
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return nil, modelruntime.ErrInvalidRequest
+	}
+	return fields, nil
+}
+
 func modelBody(c *gin.Context, op modelruntime.Operation) ([]byte, error) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<20)
 	if strings.HasPrefix(c.GetHeader("Content-Type"), "multipart/form-data") {

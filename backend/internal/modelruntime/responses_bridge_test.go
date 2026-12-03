@@ -13,6 +13,65 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 )
 
+func TestMessagesOnChatOnlyModel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var body struct {
+			Model     string          `json:"model"`
+			Messages  json.RawMessage `json:"messages"`
+			MaxTokens int             `json:"max_completion_tokens"`
+			Stream    bool            `json:"stream"`
+		}
+		if err := json.NewDecoder(req.Body).Decode(&body); err != nil || body.Model != "upstream-exact-model" ||
+			body.MaxTokens != 16 || !strings.Contains(string(body.Messages), "be brief") {
+			t.Errorf("unexpected upstream chat payload: %+v (%v)", body, err)
+		}
+		if body.Stream {
+			w.Header().Set("Content-Type", "text/event-stream")
+			fmt.Fprintln(w, `data: {"id":"c","object":"chat.completion.chunk","model":"upstream-exact-model","choices":[{"index":0,"delta":{"role":"assistant","content":"hi"}}]}`)
+			fmt.Fprintln(w)
+			fmt.Fprintln(w, `data: {"id":"c","object":"chat.completion.chunk","model":"upstream-exact-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}`)
+			fmt.Fprint(w, "\n"+"data: [DONE]\n\n")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"c","object":"chat.completion","model":"upstream-exact-model","choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}`)
+	}))
+	defer server.Close()
+	runtime := newTestRuntime(t)
+	for _, stream := range []bool{false, true} {
+		t.Run(fmt.Sprint(stream), func(t *testing.T) {
+			payload := fmt.Sprintf(`{"model":"public-model","messages":[{"role":"user","content":"hello"}],"system":"be brief","max_tokens":16,"stream":%t}`, stream)
+			r, err := DecodeProtocol("request", Messages, []byte(payload))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err = MessagesForOperation(r, Chat)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var events strings.Builder
+			out, err := runtime.Execute(t.Context(), testAttempt(server.URL, testCapability(Chat, stream)), r, func(_ context.Context, event Event) error {
+				events.WriteString(event.Type + " ")
+				events.Write(event.Data)
+				return nil
+			})
+			if err != nil || out.State != "completed" || !out.Usage.Reliable {
+				t.Fatalf("result state %s usage %+v error %v", out.State, out.Usage, err)
+			}
+			body := string(out.Output)
+			if stream {
+				body = events.String()
+				if !strings.Contains(body, "message_start") || !strings.Contains(body, "message_stop") {
+					t.Fatalf("incomplete stream: %s", body)
+				}
+			}
+			if !strings.Contains(body, `"text":"hi"`) || !strings.Contains(body, "public-model") || strings.Contains(body, "upstream-exact-model") {
+				t.Errorf("unexpected Anthropic output: %s", body)
+			}
+		})
+	}
+}
+
 func TestCodexResponsesBridgePreservesClientProtocolAndUsage(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]json.RawMessage

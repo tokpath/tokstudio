@@ -63,6 +63,15 @@ func responsesFromChat(r Request) (Request, error) {
 }
 
 func responsesFromMessages(r Request) (Request, error) {
+	return MessagesForOperation(r, Responses)
+}
+
+// MessagesForOperation translates the client payload to the operation that is
+// priced for this public model. Both admission and dispatch use this conversion.
+func MessagesForOperation(r Request, op Operation) (Request, error) {
+	if r.Operation != Messages || (op != Chat && op != Responses) {
+		return Request{}, ErrUnsupported
+	}
 	if len(r.Input) == 0 {
 		return Request{}, ErrInvalidRequest
 	}
@@ -97,7 +106,28 @@ func responsesFromMessages(r Request) (Request, error) {
 	}
 	r.ClientProtocol = Messages
 	bc := schemas.NewBifrostContext(context.Background(), schemas.NoDeadline)
-	return bridgeResponsesInput(r, messages.ToBifrostResponsesRequest(bc))
+	converted := messages.ToBifrostResponsesRequest(bc)
+	if op == Responses {
+		return bridgeResponsesInput(r, converted)
+	}
+	if converted == nil {
+		return Request{}, ErrInvalidRequest
+	}
+	chat := converted.ToChatRequest()
+	if len(chat.Input) == 0 {
+		return Request{}, ErrInvalidRequest
+	}
+	r.Operation = Chat
+	r.Input, err = json.Marshal(chat.Input)
+	if err != nil {
+		return Request{}, ErrInvalidRequest
+	}
+	r.Params, err = json.Marshal(chat.Params)
+	if err != nil {
+		return Request{}, ErrInvalidRequest
+	}
+	r.InputTypes = detectInputTypes(r.Input)
+	return r, nil
 }
 
 func bridgeParameters(raw json.RawMessage, allowed []string) error {
@@ -132,10 +162,11 @@ func bridgeResponsesInput(r Request, converted *schemas.BifrostResponsesRequest)
 }
 
 type responseStreamClient struct {
-	request Request
-	ctx     *schemas.BifrostContext
-	id      string
-	created int
+	request   Request
+	ctx       *schemas.BifrostContext
+	id        string
+	created   int
+	chatState *schemas.ChatToResponsesStreamState
 }
 
 func (c *responseStreamClient) events(chunk *schemas.BifrostStreamChunk) ([]Event, error) {
@@ -143,7 +174,24 @@ func (c *responseStreamClient) events(chunk *schemas.BifrostStreamChunk) ([]Even
 		body, err := publicOutput(chunk, c.request.PublicModel)
 		return []Event{{Data: body}}, err
 	}
-	response := chunk.BifrostResponsesStreamResponse
+	if c.chatState != nil {
+		if chunk.BifrostChatResponse == nil {
+			return nil, ErrInvalidRequest
+		}
+		var events []Event
+		for _, converted := range chunk.BifrostChatResponse.ToBifrostResponsesStreamResponse(c.chatState) {
+			items, err := c.responseEvents(converted)
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, items...)
+		}
+		return events, nil
+	}
+	return c.responseEvents(chunk.BifrostResponsesStreamResponse)
+}
+
+func (c *responseStreamClient) responseEvents(response *schemas.BifrostResponsesStreamResponse) ([]Event, error) {
 	if response == nil {
 		return nil, ErrInvalidRequest
 	}
@@ -200,6 +248,11 @@ func (c *responseStreamClient) events(chunk *schemas.BifrostStreamChunk) ([]Even
 func clientModelOutput(ctx context.Context, response any, r Request) (json.RawMessage, error) {
 	if r.ClientProtocol == "" {
 		return publicOutput(response, r.PublicModel)
+	}
+	if chat, ok := response.(*schemas.BifrostChatResponse); ok && chat != nil && r.ClientProtocol == Messages {
+		safe := *chat
+		safe.Model = r.PublicModel
+		return publicOutput(anthropic.ToAnthropicChatResponse(&safe), r.PublicModel)
 	}
 	responses, ok := response.(*schemas.BifrostResponsesResponse)
 	if !ok || responses == nil {

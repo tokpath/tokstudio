@@ -19,7 +19,8 @@
 		}
 	}
 
-	handle /v1/* {
+	@model_api path /v1/* /v1beta/models/*
+	handle @model_api {
 		reverse_proxy api:8080 {
 			header_up Host {host}
 			header_up X-Forwarded-Proto https

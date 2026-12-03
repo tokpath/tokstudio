@@ -132,11 +132,13 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 		}
 		return out, e
 	}
-	if req.Operation == modelruntime.Responses && input.Operation != modelruntime.Responses {
+	if req.Operation == modelruntime.Chat && input.Operation == modelruntime.Messages {
+		input, e = modelruntime.MessagesForOperation(input, modelruntime.Chat)
+	} else if req.Operation == modelruntime.Responses && input.Operation != modelruntime.Responses {
 		input, e = modelruntime.ResponsesFromClient(input)
-		if e != nil {
-			return out, e
-		}
+	}
+	if e != nil {
+		return out, e
 	}
 	// Persist dispatch intent before external work. A process loss after this
 	// point never causes an automatic second generation of the same request.
@@ -554,6 +556,13 @@ func (s *Service) StoreResult(ctx context.Context, r Request, result modelruntim
 	return s.storeTemporaryResult(ctx, r, result, r.CompletedAt.Add(ttl))
 }
 
+type storedModelResult struct {
+	Output      json.RawMessage `json:"output,omitempty"`
+	Binary      string          `json:"binary,omitempty"`
+	ContentType string          `json:"content_type"`
+	TaskID      string          `json:"task_id,omitempty"`
+}
+
 func (s *Service) storeTemporaryResult(ctx context.Context, r Request, result modelruntime.Result, expiresAt time.Time) error {
 	if s.ResultStore == nil {
 		return ErrNotReady
@@ -561,12 +570,7 @@ func (s *Service) storeTemporaryResult(ctx context.Context, r Request, result mo
 	if len(result.Output)+len(result.Binary) > 32<<20 {
 		return errResultTooLarge
 	}
-	data := struct {
-		Output      json.RawMessage `json:"output,omitempty"`
-		Binary      string          `json:"binary,omitempty"`
-		ContentType string          `json:"content_type"`
-		TaskID      string          `json:"task_id,omitempty"`
-	}{Output: result.Output, Binary: base64.StdEncoding.EncodeToString(result.Binary), ContentType: result.ContentType, TaskID: result.TaskID}
+	data := storedModelResult{Output: result.Output, Binary: base64.StdEncoding.EncodeToString(result.Binary), ContentType: result.ContentType, TaskID: result.TaskID}
 	b, e := json.Marshal(data)
 	if e != nil {
 		return e
@@ -656,10 +660,7 @@ func (s *Service) readObjectResult(ctx context.Context, id string) (modelruntime
 	if e != nil {
 		return modelruntime.Result{}, e
 	}
-	var data struct {
-		Output                      json.RawMessage `json:"output"`
-		Binary, ContentType, TaskID string
-	}
+	var data storedModelResult
 	if e = json.Unmarshal([]byte(raw), &data); e != nil {
 		return modelruntime.Result{}, e
 	}

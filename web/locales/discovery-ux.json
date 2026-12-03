@@ -15,6 +15,30 @@
     "ms": "API Base URL",
     "th": "API Base URL"
   },
+  "SDK Base URL": {
+    "en": "SDK Base URL",
+    "ja": "SDK のベース URL",
+    "ru": "Базовый URL SDK",
+    "hi": "SDK का बेस URL",
+    "ms": "URL asas SDK",
+    "th": "URL พื้นฐานของ SDK"
+  },
+  "将此地址填入官方 SDK 的 Base URL。下方 HTTP 示例已包含完整请求地址。": {
+    "en": "Use this address as the base URL in the official SDK. The HTTP examples below include the full request URL.",
+    "ja": "公式 SDK のベース URL にこのアドレスを設定します。下の HTTP サンプルにはリクエスト URL 全体が含まれます。",
+    "ru": "Укажите этот адрес в качестве базового URL в официальном SDK. Примеры HTTP ниже содержат полный URL запроса.",
+    "hi": "इस पते को आधिकारिक SDK के बेस URL के रूप में इस्तेमाल करें। नीचे दिए गए HTTP उदाहरणों में अनुरोध का पूरा URL है।",
+    "ms": "Gunakan alamat ini sebagai URL asas dalam SDK rasmi. Contoh HTTP di bawah mengandungi URL permintaan penuh.",
+    "th": "ใช้ที่อยู่นี้เป็น URL พื้นฐานใน SDK ทางการ ตัวอย่าง HTTP ด้านล่างมี URL คำขอแบบเต็มแล้ว"
+  },
+  "Gemini SDK 的 API 版本设为 v1beta。": {
+    "en": "Set the Gemini SDK API version to v1beta.",
+    "ja": "Gemini SDK の API バージョンを v1beta に設定します。",
+    "ru": "Укажите версию API v1beta в Gemini SDK.",
+    "hi": "Gemini SDK का API वर्शन v1beta पर सेट करें।",
+    "ms": "Tetapkan versi API Gemini SDK kepada v1beta.",
+    "th": "ตั้งเวอร์ชัน API ของ Gemini SDK เป็น v1beta"
+  },
   "使用当前品牌公布的 API 地址。账号、套餐和 Key 仍归注册时确认的经营方。": {
     "en": "Use the API address published by this brand. Your account, plans and Keys belong to the operator confirmed at registration.",
     "ja": "現在のブランドが公開する API アドレスを使用します。アカウント、プラン、Key は登録時に確認した運営事業者に属します。",

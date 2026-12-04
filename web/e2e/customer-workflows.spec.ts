@@ -50,6 +50,46 @@ async function prepareSpeechExperience(page: Page) {
   await page.getByLabel("合成语音文本").fill(speechInput);
 }
 
+test("custom amount validates currency units and uses the confirmed quote", async ({ page }) => {
+  await customerAPI(page);
+  const custom = { id: "custom", name: "任意金额", arbitrary_amount: true, gift_atg: "0", validity: "unlimited", auto_renew_available: false, status: "active", version: 1 };
+  await page.route("**/api/v1/public/context", route => route.fulfill({ json: {
+    brand, operator, theme: {}, availability: [],
+    monetary: { currency: "USD", atg_per_unit: "2.5", status: "locked", version: 1 },
+    payment_methods: [{ id: "bank", name: "银行转账", kind: "offline", status: "ready" }],
+  } }));
+  await page.route("**/api/v1/me/plans/catalog", route => route.fulfill({ json: { items: [custom, plan] } }));
+  await page.route("**/api/v1/me/orders/quotes", async route => {
+    expect(route.request().postDataJSON()).toEqual({ plan_id: "custom", amount_money: "3.25" });
+    await route.fulfill({ json: {
+      ...quote, id: "quote-custom", plan_id: custom.id, plan_name: custom.name, validity: custom.validity,
+      arbitrary_amount: true, amount_money: "3.25", purchase_atg: "8.125", total_atg: "8.125", plan_gift_atg: "0",
+    } });
+  });
+  await page.route("**/api/v1/me/orders", async route => {
+    expect(route.request().postDataJSON()).toEqual({
+      quote_id: "quote-custom", terms_version: quote.terms_version,
+      funding: { money_balance: "3.25", commission_money: "0" }, auto_renew: false, allow_commission: false,
+    });
+    await route.fulfill({ json: { ...order, amount_money: "3.25", paid_money: "3.25", plan_name: custom.name } });
+  });
+  await page.goto("/workspace/plans?plan=custom");
+  await expect(page.getByRole("heading", { name: "任意金额", exact: true })).toBeVisible();
+  const field = page.getByLabel(/^购买金额/);
+  const review = page.getByRole("button", { name: "继续，核对成交条款" });
+  await expect(review).toBeDisabled();
+  await field.fill("3.251");
+  await expect(review).toBeDisabled();
+  await field.fill("3.25");
+  await expect(page.getByLabel("8.125 ATG", { exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "经营方套餐活动" })).toHaveCount(0);
+  await review.click();
+  await expect(page.getByLabel("授权到期自动续费")).toHaveCount(0);
+  await page.getByLabel("我确认本次价格", { exact: false }).check();
+  await page.getByRole("button", { name: "确认购买并核实到账" }).click();
+  await expect(page.getByText("服务额度已到账，可以开始使用。")).toBeVisible();
+});
+
 for (const navigationMode of ["native", "fallback"] as const) test(`unknown checkout locks the plan, logout and browser Back, then recovers the original order (${navigationMode})`, async ({ page }) => {
   await customerAPI(page);
   await page.addInitScript(mode => {

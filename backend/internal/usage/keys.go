@@ -101,41 +101,45 @@ func (s *Service) CreateKey(ctx context.Context, customer, businessKey string, i
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e
 		}
-		c, e := s.Organization.GetCustomer(ctx, t, customer)
+		out, e = s.createModelKey(ctx, t, customer, in, "")
 		if e != nil {
 			return e
 		}
-		if c.Status != "active" {
-			return ErrKey
-		}
-		secret, e := platformcrypto.RandomToken("th_")
-		if e != nil {
-			return e
-		}
-		models, _ := json.Marshal(in.ModelIDs)
-		// Creation is the start of the lifetime budget window. Use the same
-		// database clock as admission, even when API hosts have clock skew.
-		now, e := s.businessTime(t)
-		if e != nil {
-			return e
-		}
-		sealed, e := s.sealSecret(secret)
-		if e != nil {
-			return e
-		}
-		k := Key{ID: uuid.NewString(), CustomerID: customer, BrandID: c.BrandID, Name: in.Name, Prefix: secret[:11], TokenHash: platformcrypto.HashToken(secret), SecretCiphertext: sealed, Status: "active", ModelIDs: models, BudgetLimit: in.BudgetLimit, Period: in.Period, Timezone: in.Timezone, RateLimitRPM: in.RateLimitRPM, ConcurrencyLimit: in.ConcurrencyLimit, Version: 1, CreatedAt: now, UpdatedAt: now}
-		k.Kind = "api"
-		if e = t.Create(&k).Error; e != nil {
-			return e
-		}
-		command = keyCommand{CustomerID: customer, BusinessKey: businessKey, KeyID: k.ID, Action: "create", Fingerprint: s.fingerprint(in), CreatedAt: now}
-		if e = t.Create(&command).Error; e != nil {
-			return e
-		}
-		out = KeySecret{k, secret}
-		return nil
+		command = keyCommand{CustomerID: customer, BusinessKey: businessKey, KeyID: out.Key.ID, Action: "create", Fingerprint: s.fingerprint(in), CreatedAt: out.Key.CreatedAt}
+		return t.Create(&command).Error
 	})
 	return out, e
+}
+
+func (s *Service) createModelKey(ctx context.Context, tx *gorm.DB, customer string, in KeyInput, secret string) (KeySecret, error) {
+	c, err := s.Organization.GetCustomer(ctx, tx, customer)
+	if err != nil {
+		return KeySecret{}, err
+	}
+	if c.Status != "active" {
+		return KeySecret{}, ErrKey
+	}
+	if secret == "" {
+		secret, err = platformcrypto.RandomToken("th_")
+		if err != nil {
+			return KeySecret{}, err
+		}
+	}
+	models, _ := json.Marshal(in.ModelIDs)
+	// Creation is the start of the lifetime window, so use the admission clock.
+	now, err := s.businessTime(tx)
+	if err != nil {
+		return KeySecret{}, err
+	}
+	sealed, err := s.sealSecret(secret)
+	if err != nil {
+		return KeySecret{}, err
+	}
+	k := Key{ID: uuid.NewString(), CustomerID: customer, BrandID: c.BrandID, Name: in.Name, Kind: "api", Prefix: secret[:11], TokenHash: platformcrypto.HashToken(secret), SecretCiphertext: sealed, Status: "active", ModelIDs: models, BudgetLimit: in.BudgetLimit, Period: in.Period, Timezone: in.Timezone, RateLimitRPM: in.RateLimitRPM, ConcurrencyLimit: in.ConcurrencyLimit, Version: 1, CreatedAt: now, UpdatedAt: now}
+	if err = tx.Create(&k).Error; err != nil {
+		return KeySecret{}, err
+	}
+	return KeySecret{k, secret}, nil
 }
 func (s *Service) UpdateKey(ctx context.Context, customer, id string, expected int64, in KeyInput) (Key, error) {
 	var out Key
@@ -164,18 +168,22 @@ func (s *Service) UpdateKey(ctx context.Context, customer, id string, expected i
 	return out, e
 }
 func (s *Service) SetKeyState(ctx context.Context, customer, id, state string, expected int64) (Key, error) {
+	return s.setKeyState(ctx, nil, customer, id, state, &expected)
+}
+
+func (s *Service) setKeyState(ctx context.Context, tx *gorm.DB, customer, id, state string, expected *int64) (Key, error) {
 	var out Key
 	if state != "active" && state != "disabled" && state != "deleted" {
 		return out, ErrKey
 	}
-	e := s.within(ctx, nil, func(t *gorm.DB) error {
+	e := s.within(ctx, tx, func(t *gorm.DB) error {
 		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=? AND customer_id=? AND kind='api'", id, customer).Error; e != nil {
 			return e
 		}
 		if out.Status == state {
 			return nil
 		}
-		if out.Status == "deleted" || out.Version != expected {
+		if out.Status == "deleted" || (expected != nil && out.Version != *expected) {
 			return ErrConflict
 		}
 		out.Status = state
@@ -209,30 +217,34 @@ func (s *Service) ResetKey(ctx context.Context, customer, id, businessKey string
 		if k.Version != expected || k.Status == "deleted" {
 			return ErrConflict
 		}
-		secret, e := platformcrypto.RandomToken("th_")
+		out, e = s.rotateModelKey(t, k)
 		if e != nil {
-			return e
-		}
-		sealed, e := s.sealSecret(secret)
-		if e != nil {
-			return e
-		}
-		k.TokenHash = platformcrypto.HashToken(secret)
-		k.Prefix = secret[:11]
-		k.SecretCiphertext = sealed
-		k.Version++
-		k.UpdatedAt = s.wallNow()
-		if e = t.Save(&k).Error; e != nil {
 			return e
 		}
 		command := keyCommand{CustomerID: customer, BusinessKey: businessKey, KeyID: id, Action: "reset", Fingerprint: s.fingerprint([]string{id, "reset"}), CreatedAt: s.wallNow()}
-		if e = t.Create(&command).Error; e != nil {
-			return e
-		}
-		out = KeySecret{k, secret}
-		return nil
+		return t.Create(&command).Error
 	})
 	return out, e
+}
+
+func (s *Service) rotateModelKey(tx *gorm.DB, key Key) (KeySecret, error) {
+	secret, err := platformcrypto.RandomToken("th_")
+	if err != nil {
+		return KeySecret{}, err
+	}
+	sealed, err := s.sealSecret(secret)
+	if err != nil {
+		return KeySecret{}, err
+	}
+	key.TokenHash = platformcrypto.HashToken(secret)
+	key.Prefix = secret[:11]
+	key.SecretCiphertext = sealed
+	key.Version++
+	key.UpdatedAt = s.wallNow()
+	if err = tx.Save(&key).Error; err != nil {
+		return KeySecret{}, err
+	}
+	return KeySecret{key, secret}, nil
 }
 func (s *Service) AuthenticateKey(ctx context.Context, brand, secret string) (Key, error) {
 	var k Key

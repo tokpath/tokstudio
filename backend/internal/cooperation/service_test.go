@@ -516,3 +516,64 @@ func TestPostgresPurchaseWindowMigratesLegacyUnboundedOrders(t *testing.T) {
 		t.Fatal("settled order commercial facts changed during migration", archived, err)
 	}
 }
+
+func TestPostgresExternalWalletAndStorefrontShareSalesCoverage(t *testing.T) {
+	f := setup(t)
+	f.purchase(t, "stock-for-external-wallet", "100", "0")
+	f.s.Rates = fixedRates{big.NewRat(2, 1)}
+	at := time.Now().UTC()
+	customer := uuid.NewString()
+	proposal := commerce.Order{ID: uuid.NewString(), OperatorID: f.channel, CustomerID: customer, PaidATG: amount("30")}
+	credit := func(transaction string, delta ledger.Decimal) error {
+		return f.db.Transaction(func(tx *gorm.DB) error {
+			if err := f.s.Lock(f.ctx, tx, f.channel); err != nil {
+				return err
+			}
+			if delta.Sign() > 0 {
+				fits, err := f.s.SaleFits(f.ctx, tx, f.channel, at, delta)
+				if err != nil {
+					return err
+				}
+				if !fits {
+					return ErrCoverage
+				}
+			}
+			_, err := f.l.ChangeExternalWallet(f.ctx, tx, ledger.ExternalWalletChange{
+				OperatorID: f.channel, CustomerID: customer, ActorID: f.owner, TransactionID: transaction,
+				Fingerprint: transaction, Delta: delta, At: at,
+			})
+			return err
+		})
+	}
+	start := make(chan struct{})
+	walletResult, storefrontResult := make(chan error, 1), make(chan error, 1)
+	go func() {
+		<-start
+		walletResult <- credit("external-credit", amount("30"))
+	}()
+	go func() {
+		<-start
+		_, err := f.s.Reserve(f.ctx, nil, proposal)
+		storefrontResult <- err
+	}()
+	close(start)
+	walletErr, storefrontErr := <-walletResult, <-storefrontResult
+	if (walletErr == nil) == (storefrontErr == nil) || (walletErr != nil && !errors.Is(walletErr, ErrCoverage)) || (storefrontErr != nil && !errors.Is(storefrontErr, ErrCoverage)) {
+		t.Fatalf("different obligations double counted or bypassed coverage: wallet %v, storefront %v", walletErr, storefrontErr)
+	}
+	if storefrontErr == nil {
+		if err := f.s.Release(f.ctx, nil, proposal); err != nil {
+			t.Fatal(err)
+		}
+		if err := credit("external-credit", amount("30")); err != nil {
+			t.Fatal("capacity failure could not be retried:", err)
+		}
+	}
+	if err := credit("external-debit", amount("-10")); err != nil {
+		t.Fatal(err)
+	}
+	coverage, err := f.s.ReadCoverage(f.ctx, nil, f.channel, at)
+	if err != nil || coverage.Required.String() != "40" || coverage.ProcurementAvailable.String() != "100" || coverage.Space.String() != "60" {
+		t.Fatalf("debit released sales liability without restoring inventory: %+v, %v", coverage, err)
+	}
+}

@@ -13,7 +13,7 @@ import (
 // These read models require an authenticated application scope. Every query is
 // constrained to an exact operator and, for customer views, an exact owner.
 type CustomerAssetSummary struct {
-	AvailableATG, HeldATG, PurchasedRemainingATG, GiftRemainingATG, ExpiredATG Decimal
+	AvailableATG, HeldATG, PurchasedRemainingATG, GiftRemainingATG, ExternalRemainingATG, ExpiredATG Decimal
 }
 
 func validPortalScope(operator, owner string) bool {
@@ -43,12 +43,18 @@ func (s *Service) CustomerAssetSummary(ctx context.Context, tx *gorm.DB, operato
 			}
 		}
 
-		if err := t.Raw(`SELECT
-			COALESCE(sum(CASE WHEN g.effective_at<=? AND (g.expires_at IS NULL OR g.expires_at>?) THEN a.balance-a.held ELSE 0 END),0)::text AS available_atg,
-			COALESCE(sum(a.held),0)::text AS held_atg,
-			COALESCE(sum(g.expired),0)::text AS expired_atg
-			FROM ledger_grants g JOIN ledger_accounts a ON a.id=g.account_id
-			WHERE g.operator_id=? AND g.customer_id=?`, at, at, operator, customer).Scan(&result).Error; err != nil {
+		if err := t.Raw(`SELECT COALESCE(sum(credits.available),0)::text AS available_atg,
+ COALESCE(sum(credits.held),0)::text AS held_atg,
+ COALESCE(sum(credits.expired),0)::text AS expired_atg,
+ COALESCE(sum(credits.external_balance),0)::text AS external_remaining_atg
+FROM (
+ SELECT CASE WHEN g.effective_at<=? AND (g.expires_at IS NULL OR g.expires_at>?)
+   THEN a.balance-a.held ELSE 0 END AS available, a.held, g.expired, 0 AS external_balance
+ FROM ledger_grants g JOIN ledger_accounts a ON a.id=g.account_id WHERE g.operator_id=? AND g.customer_id=?
+ UNION ALL
+ SELECT a.balance-a.held,a.held,0,a.balance FROM ledger_accounts a
+ WHERE a.operator_id=? AND a.owner_id=? AND a.purpose=? AND a.unit='ATG'
+) credits`, at, at, operator, customer, operator, customer, ExternalATGAccountPurpose).Scan(&result).Error; err != nil {
 			return err
 		}
 		var sources struct{ PurchasedRemainingATG, GiftRemainingATG Decimal }

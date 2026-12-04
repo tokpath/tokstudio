@@ -38,7 +38,7 @@ type ledgerAccountDisplay struct {
 
 func ledgerPurpose(p string) string {
 	labels := map[string]string{
-		"customer:money": "支付余额", "commission:available": "可用佣金", "commission:frozen": "冻结佣金", "procurement:atg": "采购额度",
+		"customer:money": "支付余额", ledger.ExternalATGAccountPurpose: "外部 ATG", "control:external_atg": "外部 ATG 记账", "commission:available": "可用佣金", "commission:frozen": "冻结佣金", "procurement:atg": "采购额度",
 		"order:funds": "订单已分配款", "receipt:unallocated": "未分配收款", "control:receipt_obligation": "订单付款对应权益", "control:receipt_settlement": "原币到账对应记录", "control:provider_receivable": "通道未结应收", "control:external_cash": "外部收付款", "control:payment_fees": "已收支付手续费", "control:merchant_fees": "经营方收款手续费", "control:refund_fees": "经营方退款手续费", "control:sales": "套餐销售记账", "control:wholesale_sales": "供货销售记账", "control:credits": "客户权益平衡", "control:cancelled": "权益收回记账", "control:commissions": "佣金计提记账", "control:commission_payouts": "佣金付款记账", "control:withdrawal_fees": "提现手续费", "control:procurement": "采购额度平衡", "control:procurement_removal": "采购退出额度记账", "control:takeover": "接管权益对账", "control:takeover_settlement": "接管结清对账", "procurement_exit:payable": "采购退出应付款", "procurement_exit:receivable": "采购退出应收款", "control:procurement_exit_obligation": "采购退出结算记账", "control:external_receipt": "外部收款往来", "control:procurement_refund_excess": "采购退款差额记账",
 	}
 	if label := labels[p]; label != "" {

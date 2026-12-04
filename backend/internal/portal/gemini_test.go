@@ -129,6 +129,36 @@ func TestPostgresGeminiNativeTextSharesAuthorizationAndUsage(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	directory, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.server.URL+"/v1/models?view=detail&limit=1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory.Header.Set("Authorization", "Bearer "+secret)
+	directoryResponse, err := f.client.Do(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var advertised struct {
+		Data []struct {
+			ID           string
+			Capabilities []openAPIModelEntry
+		}
+	}
+	err = json.NewDecoder(directoryResponse.Body).Decode(&advertised)
+	directoryResponse.Body.Close()
+	if err != nil || directoryResponse.StatusCode != http.StatusOK || len(advertised.Data) != 1 || advertised.Data[0].ID != model {
+		t.Fatalf("unexpected detailed directory: %d, %+v (%v)", directoryResponse.StatusCode, advertised, err)
+	}
+	var syncAdvertised, streamAdvertised bool
+	for _, entry := range advertised.Data[0].Capabilities {
+		if entry.Protocol == "gemini" && entry.AuthHeader == "x-goog-api-key" {
+			syncAdvertised = syncAdvertised || strings.HasSuffix(entry.Path, ":generateContent") && len(entry.Transports) == 1 && entry.Transports[0] == "sync"
+			streamAdvertised = streamAdvertised || strings.HasSuffix(entry.Path, ":streamGenerateContent") && len(entry.Transports) == 1 && entry.Transports[0] == "sse" && entry.Query["alt"] == "sse"
+		}
+	}
+	if !syncAdvertised || !streamAdvertised || dispatches.Load() != 0 {
+		t.Fatalf("Gemini modes missing or the read triggered a model invocation: %+v", advertised)
+	}
 	call := func(path, payload, idempotency, host string, nativeKey bool) (int, http.Header, string) {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, f.server.URL+path, strings.NewReader(payload))

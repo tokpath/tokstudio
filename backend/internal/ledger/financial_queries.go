@@ -56,7 +56,7 @@ func (s *Service) FinancialFacts(ctx context.Context, tx *gorm.DB, operator stri
 		if e := t.Raw("SELECT clock_timestamp()").Row().Scan(&out.CapturedAt); e != nil {
 			return e
 		}
-		purpose := `CASE WHEN a.purpose LIKE 'customer:atg:%' THEN 'customer:atg' WHEN a.purpose LIKE 'cost:supplier:%' THEN 'cost:supplier' WHEN a.purpose LIKE 'control:supplier:%' THEN 'control:supplier' WHEN a.purpose LIKE 'payable:supplier:%' THEN 'payable:supplier' ELSE a.purpose END`
+		purpose := `CASE WHEN a.purpose='customer:atg:external' THEN a.purpose WHEN a.purpose LIKE 'customer:atg:%' THEN 'customer:atg' WHEN a.purpose LIKE 'cost:supplier:%' THEN 'cost:supplier' WHEN a.purpose LIKE 'control:supplier:%' THEN 'control:supplier' WHEN a.purpose LIKE 'payable:supplier:%' THEN 'payable:supplier' ELSE a.purpose END`
 		if e := t.Table("ledger_entries e").Select(purpose+` AS purpose,j.kind,e.unit,COALESCE(sum(e.amount) FILTER(WHERE e.amount>0),0)::text AS increase,COALESCE(-sum(e.amount) FILTER(WHERE e.amount<0),0)::text AS decrease,sum(e.amount)::text AS net`).Joins("JOIN ledger_journals j ON j.id=e.journal_id").Joins("JOIN ledger_accounts a ON a.id=e.account_id").Where("j.operator_id=? AND a.operator_id=? AND e.created_at>=? AND e.created_at<?", operator, operator, from, to).Group(purpose + ",j.kind,e.unit").Order("purpose,j.kind,e.unit").Scan(&out.Flows).Error; e != nil {
 			return e
 		}
@@ -78,6 +78,11 @@ func (s *Service) FinancialFacts(ctx context.Context, tx *gorm.DB, operator stri
 			return e
 		}
 		out.OutstandingGrantATG = outstanding.ATG
+		for _, closing := range out.Closing {
+			if closing.Purpose == ExternalATGAccountPurpose && closing.Unit == "ATG" {
+				out.OutstandingGrantATG = out.OutstandingGrantATG.Add(closing.Balance)
+			}
+		}
 		out.OutstandingGrantPaidMoney = outstanding.PaidMoney
 		// Join the immutable journal owner, never the grant's movable current owner.
 		return t.Table("ledger_grant_events e").Select("e.kind,sum(e.amount)::text AS atg,sum(e.paid_money)::text AS paid_money").Joins("JOIN ledger_journals j ON j.id=e.journal_id").Where("j.operator_id=? AND j.created_at>=? AND j.created_at<?", operator, from, to).Group("e.kind").Order("e.kind").Scan(&out.GrantEvents).Error

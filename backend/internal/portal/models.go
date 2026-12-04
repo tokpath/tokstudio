@@ -23,6 +23,8 @@ import (
 
 func (a *Application) modelRoutes(r *gin.RouterGroup) {
 	r.GET("/models", a.apiModels)
+	r.GET("/balance", a.apiBalance)
+	r.GET("/usage", a.apiKeyUsage)
 	r.GET("/responses", a.responsesWebSocket)
 	for path, op := range map[string]modelruntime.Operation{"/chat/completions": modelruntime.Chat, "/responses": modelruntime.Responses, "/messages": modelruntime.Messages, "/embeddings": modelruntime.Embedding, "/images/generations": modelruntime.Image, "/images/edits": modelruntime.ImageEdit, "/audio/speech": modelruntime.Speech, "/audio/transcriptions": modelruntime.Transcription, "/videos": modelruntime.Video} {
 		r.POST(path, a.executeModel(op, false))
@@ -660,6 +662,10 @@ func videoProtocolStatus(status string) string {
 
 // apiModels exposes only this verified key's current authorized public models.
 func (a *Application) apiModels(c *gin.Context) {
+	if c.Request.URL.Query().Has("view") {
+		a.apiModelDetails(c)
+		return
+	}
 	a.writeAPIModels(c, false)
 }
 

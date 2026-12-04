@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"gorm.io/gorm"
@@ -53,21 +54,54 @@ func (s *Service) CancelClosureGifts(ctx context.Context, t *gorm.DB, operator, 
 	if paid > 0 {
 		return ErrScope
 	}
-	// All remaining sources are gifts. The existing cancellation path keeps
-	// source allocation, balanced journals, idempotency and hold protection.
-	return s.WaiveCustomerCredits(ctx, t, operator, customer, "closure-gifts:"+key, actor, evidence, at)
-}
-
-// WaiveCustomerCredits is called only by an authenticated closure coordinator
-// with the customer's recorded explicit waiver. It never touches cash or
-// commission and refuses to discard credits held by an unfinished operation.
-func (s *Service) WaiveCustomerCredits(ctx context.Context, t *gorm.DB, operator, customer, key, actor, evidence string, at time.Time) error {
-	if t == nil || key == "" || actor == "" || evidence == "" || at.IsZero() {
+	external, err := s.ExternalWalletBalance(ctx, t, operator, customer)
+	if err != nil {
+		return err
+	}
+	if !external.BalanceATG.IsZero() {
 		return ErrScope
 	}
-	if e := lockCustomer(t, operator, customer); e != nil {
-		return e
+	return s.waiveCustomerGrants(ctx, t, operator, customer, "closure-gifts:"+key, actor, evidence, at)
+}
+
+// WaiveCustomerCredits applies the customer's recorded explicit waiver. It
+// refuses to discard credits held by an unfinished operation.
+func (s *Service) WaiveCustomerCredits(ctx context.Context, t *gorm.DB, operator, customer, key, actor, evidence string, at time.Time) error {
+	if t == nil || key == "" || actor != customer || evidence == "" || at.IsZero() {
+		return ErrScope
 	}
+	if err := lockCustomer(t, operator, customer); err != nil {
+		return err
+	}
+	if err := s.waiveCustomerGrants(ctx, t, operator, customer, key, actor, evidence, at); err != nil {
+		return err
+	}
+	account, err := externalAccount(t, operator, customer)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if account.Held.Sign() > 0 {
+		return ErrHoldState
+	}
+	if account.Balance.IsZero() {
+		return nil
+	}
+	control, err := s.EnsureAccount(ctx, t, Account{OperatorID: operator, OwnerID: operator, Purpose: "control:cancelled", Unit: "ATG", AllowNegative: true})
+	if err != nil {
+		return err
+	}
+	_, err = s.Post(ctx, t, Posting{
+		OperatorID: operator, BusinessKey: "external-wallet-waiver:" + key, Kind: "external_wallet_waiver",
+		SourceID: customer, ActorID: actor, Reason: evidence,
+		Lines: []Line{{AccountID: account.ID, Amount: account.Balance.Neg()}, {AccountID: control.ID, Amount: account.Balance}},
+	})
+	return err
+}
+
+func (s *Service) waiveCustomerGrants(ctx context.Context, t *gorm.DB, operator, customer, key, actor, evidence string, at time.Time) error {
 	grants, e := s.CustomerGrants(ctx, t, operator, customer)
 	if e != nil {
 		return e

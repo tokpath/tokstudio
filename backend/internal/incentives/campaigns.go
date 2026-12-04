@@ -68,6 +68,9 @@ func (s *Service) publishCampaign(ctx context.Context, tx *gorm.DB, in CampaignI
 		if err != nil {
 			return err
 		}
+		if p.ArbitraryAmount {
+			return ErrNotEligible
+		}
 		in.Name = strings.TrimSpace(in.Name)
 		if in.Name == "" {
 			in.Name = p.Name
@@ -309,6 +312,9 @@ func (s *Service) quote(ctx context.Context, tx *gorm.DB, o commerce.Order, sele
 		quote, err := s.commerce.GetQuote(ctx, tx, *o.QuoteID)
 		if err != nil {
 			return err
+		}
+		if quote.ArbitraryAmount && (merchantID != nil || kolID != nil) {
+			return ErrNotEligible
 		}
 		chain, err := s.org.ReferralChain(ctx, tx, o.CustomerID)
 		if err != nil {

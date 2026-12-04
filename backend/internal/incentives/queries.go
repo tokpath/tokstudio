@@ -108,6 +108,10 @@ func (s *Service) EligibleActivities(ctx context.Context, tx *gorm.DB, operator,
 		if err != nil {
 			return err
 		}
+		if p.ArbitraryAmount {
+			out = []ActivityOffer{}
+			return nil
+		}
 		if p.CurrentQuoteID == nil {
 			return ErrNotReady
 		}

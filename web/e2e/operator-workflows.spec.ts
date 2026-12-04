@@ -50,6 +50,47 @@ async function businessAPI(page: Page, financeOnly = false, uncertainAllocation 
   return { mutations, exactRecords };
 }
 
+test("the preinstalled custom-amount package can only be put on sale or taken off sale", async ({ page }) => {
+  await businessAPI(page);
+  let enabled = false;
+  let version = 1;
+  await page.route("**" + base + "/plans", async route => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ package_id: "custom", new_purchase_enabled: true, expected_version: 1 });
+      enabled = true;
+      version++;
+      await route.fulfill({ json: { id: "custom", status: "published", version } });
+      return;
+    }
+    const custom = { id: "custom", status: "configured", version, values: {
+      package_id: "custom", name: "任意金额", arbitrary_amount: true, new_purchase_enabled: enabled, renewal_enabled: false, period: "lifetime",
+    } };
+    await route.fulfill({ json: resource("客户套餐", [custom], { operations: [{
+      name: "publish", label: "创建套餐", method: "POST", path: base + "/plans",
+      fields: [
+        { name: "package_id", label: "套餐", kind: "hidden" },
+        { name: "name", label: "套餐名称", kind: "text", required: true },
+        { name: "price_money", label: "售价", kind: "decimal", required: true },
+        { name: "gift_atg", label: "赠送额度", kind: "decimal" },
+        { name: "period", label: "有效期", kind: "text" },
+        { name: "new_purchase_enabled", label: "允许新购", kind: "boolean" },
+        { name: "renewal_enabled", label: "允许到期续费", kind: "boolean" },
+        { name: "expected_version", label: "当前版本", kind: "hidden" },
+      ],
+    }] }) });
+  });
+  await page.goto("/manage/" + operator.id + "/plans");
+  const card = page.locator("section.th-card").filter({ has: page.getByRole("heading", { name: "任意金额", exact: true }) });
+  await expect(card.getByText("已停止新购", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "编辑套餐", exact: true }).click();
+  const dialog = page.getByRole("dialog").last();
+  await expect(dialog.locator('[data-command-field="price_money"],[data-command-field="gift_atg"],[data-command-field="renewal_enabled"],[data-command-field="period"]')).toHaveCount(0);
+  await dialog.locator('[data-command-field="new_purchase_enabled"]').getByRole("radio", { name: "是", exact: true }).check();
+  await dialog.getByRole("button", { name: "编辑套餐", exact: true }).click();
+  await dialog.getByRole("button", { name: "关闭办理面板", exact: true }).click();
+  await expect(card.getByText("在售", { exact: true })).toBeVisible();
+});
+
 test("customer workbench filters each list independently and keeps filters across pages", async ({ page }) => {
   await businessAPI(page);
   const sections = [

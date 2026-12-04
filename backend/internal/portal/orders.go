@@ -89,11 +89,28 @@ func (a *Application) createOrder(c *gin.Context) {
 			return nil, commerce.ErrConflict
 		}
 		expected := qr.Preview
-		order, e := a.Commerce.CreateOrder(ctx, tx, commerce.CreateOrderInput{CustomerID: id.Customer.Customer.ID, OperatorID: qr.OperatorID, QuoteID: qr.PublishedQuoteID, BusinessKey: businessKey, ExpectedOwnershipVersion: id.Customer.Ownership.Version, InternalMoney: in.Funding.MoneyBalance, CommissionMoney: in.Funding.CommissionMoney, ActivitySelection: qr.Selection, Validity: commerce.UnpaidPaymentWindow})
+		var amount *ledger.Decimal
+		selection := qr.Selection
+		if p.ArbitraryAmount {
+			if qr.Monetary == nil || !expected.ArbitraryAmount || in.AutoRenew || in.AllowCommission {
+				return nil, commerce.ErrInvalidInput
+			}
+			amount = &expected.AmountMoney
+			// JSON encodes an absent RawMessage as null in the Redis preview.
+			if string(selection) == "null" {
+				selection = nil
+			}
+		}
+		order, e := a.Commerce.CreateOrder(ctx, tx, commerce.CreateOrderInput{CustomerID: id.Customer.Customer.ID, OperatorID: qr.OperatorID, QuoteID: qr.PublishedQuoteID, BusinessKey: businessKey, ExpectedOwnershipVersion: id.Customer.Ownership.Version, AmountMoney: amount, InternalMoney: in.Funding.MoneyBalance, CommissionMoney: in.Funding.CommissionMoney, ActivitySelection: selection, Validity: commerce.UnpaidPaymentWindow})
 		if e != nil {
 			return nil, e
 		}
 		if order.DueMoney.Cmp(expected.AmountMoney) != 0 || order.MerchantGiftATG.Cmp(expected.OperatorGiftATG) != 0 || order.KOLGiftATG.Cmp(expected.KOLGiftATG) != 0 {
+			return nil, commerce.ErrConflict
+		}
+		if p.ArbitraryAmount && (order.PaidATG.Cmp(expected.PurchaseATG) != 0 ||
+			order.MonetarySnapshot.Version != qr.Monetary.Version || order.MonetarySnapshot.Currency != qr.Monetary.Currency ||
+			order.MonetarySnapshot.AtgPerUnit.Cmp(qr.Monetary.AtgPerUnit) != 0) {
 			return nil, commerce.ErrConflict
 		}
 		ext := order.DueMoney.Sub(order.InternalMoney).Sub(order.CommissionMoney)
@@ -313,7 +330,11 @@ func (a *Application) customerOrderDTO(ctx context.Context, o commerce.Order, pa
 	if o.QuoteID != nil {
 		q, e := a.Commerce.GetQuote(ctx, nil, *o.QuoteID)
 		if e == nil {
-			p, e := a.Commerce.GetPackage(ctx, nil, o.OperatorID, q.PackageID)
+			packageOperator := o.OperatorID
+			if q.ArbitraryAmount {
+				packageOperator = q.OperatorID
+			}
+			p, e := a.Commerce.GetPackage(ctx, nil, packageOperator, q.PackageID)
 			if e == nil {
 				dto["plan_name"] = p.Name
 			}
@@ -395,12 +416,20 @@ func (a *Application) customerCheckoutDTO(ctx context.Context, o commerce.Order)
 		if errors.Is(checkoutErr, commerce.ErrOrderState) || errors.Is(checkoutErr, commerce.ErrOrderExpired) {
 			return dto, nil
 		}
-		if !errors.Is(checkoutErr, payments.ErrCheckoutMismatch) && !errors.Is(checkoutErr, payments.ErrOutcomeUnknown) && !errors.Is(checkoutErr, payments.ErrProvider) && !errors.Is(checkoutErr, payments.ErrPaymentClosed) && !errors.Is(checkoutErr, payments.ErrQuoteUnavailable) {
+		if !errors.Is(checkoutErr, payments.ErrCheckoutMismatch) && !errors.Is(checkoutErr, payments.ErrOutcomeUnknown) && !errors.Is(checkoutErr, payments.ErrProvider) && !errors.Is(checkoutErr, payments.ErrPaymentClosed) && !errors.Is(checkoutErr, payments.ErrQuoteUnavailable) && !errors.Is(checkoutErr, payments.ErrUnsupported) && !errors.Is(checkoutErr, payments.ErrInvalid) {
 			return nil, checkoutErr
 		}
 		state, _ := dto["payment_state"].(string)
 		if state != "executing" && state != "outcome_unknown" && state != "failed" && state != "closed" {
 			return nil, checkoutErr
+		}
+		if state == "failed" {
+			switch {
+			case errors.Is(checkoutErr, payments.ErrQuoteUnavailable):
+				dto["payment_notice"] = "暂时无法取得有效付款报价，请稍后重试或选择其他付款方式；报价来源由平台配置。"
+			case errors.Is(checkoutErr, payments.ErrUnsupported), errors.Is(checkoutErr, payments.ErrInvalid):
+				dto["payment_notice"] = "当前付款通道不支持本订单清算币种或操作，请选择其它方式。"
+			}
 		}
 	}
 	return dto, nil

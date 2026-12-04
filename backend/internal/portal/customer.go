@@ -327,7 +327,13 @@ func (a *Application) plans(c *gin.Context) {
 			status = "active"
 		}
 		terms := commerce.PackageTermsSummary(q)
-		items = append(items, gin.H{"id": q.PackageID, "name": p.Name, "price_money": q.PriceMoney, "purchase_atg": q.PaidATG, "gift_atg": q.GiftATG, "validity": validity(q.Period), "auto_renew_available": saleable && gates.Renewal && p.RenewalEnabled && q.Period != ledger.Lifetime, "status": status, "version": q.Version, "quote_id": q.ID, "terms_summary": terms, "description": terms})
+		item := gin.H{"id": q.PackageID, "name": p.Name, "gift_atg": q.GiftATG, "validity": validity(q.Period), "auto_renew_available": saleable && gates.Renewal && p.RenewalEnabled && q.Period != ledger.Lifetime, "status": status, "version": q.Version, "quote_id": q.ID, "terms_summary": terms, "description": terms}
+		if q.ArbitraryAmount {
+			item["arbitrary_amount"] = true
+		} else {
+			item["price_money"], item["purchase_atg"] = q.PriceMoney, q.PaidATG
+		}
+		items = append(items, item)
 	}
 	c.JSON(200, gin.H{"items": items})
 }

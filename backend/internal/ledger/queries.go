@@ -45,7 +45,17 @@ func (s *Service) ListAccounts(ctx context.Context, tx *gorm.DB, operator, owner
 func (s *Service) UnheldLiability(ctx context.Context, tx *gorm.DB, operator string, at time.Time) (Decimal, error) {
 	var out Decimal
 	err := s.within(ctx, tx, func(t *gorm.DB) error {
-		return t.Raw("SELECT COALESCE(sum(a.balance-COALESCE((SELECT sum(ha.amount) FROM ledger_hold_allocations ha JOIN ledger_holds h ON h.id=ha.hold_id WHERE ha.account_id=a.id AND h.status='active' AND h.purpose='model'),0)),0)::text FROM ledger_grants g JOIN ledger_accounts a ON a.id=g.account_id WHERE g.operator_id=? AND g.effective_at<=? AND (g.expires_at IS NULL OR g.expires_at>?)", operator, at, at).Row().Scan(&out)
+		return t.Raw(`SELECT COALESCE(sum(credits.balance-COALESCE((
+ SELECT sum(ha.amount) FROM ledger_hold_allocations ha
+ JOIN ledger_holds h ON h.id=ha.hold_id
+ WHERE ha.account_id=credits.id AND h.status='active' AND h.purpose='model'
+),0)),0)::text
+FROM (
+ SELECT a.id,a.balance FROM ledger_grants g JOIN ledger_accounts a ON a.id=g.account_id
+ WHERE g.operator_id=? AND g.effective_at<=? AND (g.expires_at IS NULL OR g.expires_at>?)
+ UNION ALL
+ SELECT a.id,a.balance FROM ledger_accounts a WHERE a.operator_id=? AND a.purpose=? AND a.unit='ATG'
+) credits`, operator, at, at, operator, ExternalATGAccountPurpose).Row().Scan(&out)
 	})
 	return out, err
 }

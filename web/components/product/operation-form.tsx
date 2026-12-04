@@ -158,7 +158,9 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
   const path = operation.path.replaceAll("{id}", encodeURIComponent(row?.id || "")).replaceAll("{operator_id}", encodeURIComponent(operatorID || ""));
   const modelListing = operation.name === "listing" && /\/pricing$/.test(path);
   const modelTemplate = operation.name === "template" && /\/pricing$/.test(path);
-  const commandFields = commandFieldsFor(operation);
+  const commandFields = /\/plans$/.test(path) && row?.values.arbitrary_amount === true
+    ? operation.fields.filter(field => ["package_id", "new_purchase_enabled", "expected_version"].includes(field.name))
+    : commandFieldsFor(operation);
   const writableFields = commandFields.filter(field => field.kind !== "read_only");
   const packagePricing = commandFields.some(field => field.name === planPurchaseField.name && field.kind === "read_only" && field.derived_from === "price_money");
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(writableFields.map(field => [field.name, initial(field, operation, row, initialValues, operatorID)])));

@@ -1,4 +1,52 @@
 {
+  "任意金额": {
+    "en": "Custom amount",
+    "ja": "任意の金額",
+    "ru": "Произвольная сумма",
+    "hi": "मनचाही राशि",
+    "ms": "Amaun tersuai",
+    "th": "จำนวนเงินที่กำหนดเอง"
+  },
+  "自填金额，按基础比例购买 ATG。": {
+    "en": "Enter an amount to buy ATG at the base conversion rate.",
+    "ja": "金額を入力し、基本換算レートで ATG を購入します。",
+    "ru": "Введите сумму, чтобы купить ATG по базовому курсу.",
+    "hi": "आधार रूपांतरण दर पर ATG खरीदने के लिए राशि दर्ज करें।",
+    "ms": "Masukkan amaun untuk membeli ATG pada kadar penukaran asas.",
+    "th": "กรอกจำนวนเงินเพื่อซื้อ ATG ตามอัตราแปลงพื้นฐาน"
+  },
+  "客户自填金额，按基础比例购买 ATG。": {
+    "en": "Customers enter an amount to buy ATG at the base conversion rate.",
+    "ja": "顧客が金額を入力し、基本換算レートで ATG を購入します。",
+    "ru": "Клиенты указывают сумму и покупают ATG по базовому курсу.",
+    "hi": "ग्राहक राशि दर्ज कर आधार रूपांतरण दर पर ATG खरीदते हैं।",
+    "ms": "Pelanggan memasukkan amaun untuk membeli ATG pada kadar penukaran asas.",
+    "th": "ลูกค้ากรอกจำนวนเงินเพื่อซื้อ ATG ตามอัตราแปลงพื้นฐาน"
+  },
+  "购买金额 结算币种": {
+    "en": "Purchase amount (settlement currency)",
+    "ja": "購入金額（決済通貨）",
+    "ru": "Сумма покупки (валюта расчётов)",
+    "hi": "खरीद राशि (निपटान मुद्रा)",
+    "ms": "Amaun pembelian (mata wang penyelesaian)",
+    "th": "จำนวนเงินที่ซื้อ (สกุลเงินที่ใช้ชำระบัญชี)"
+  },
+  "请输入有效的购买金额。": {
+    "en": "Enter a valid purchase amount.",
+    "ja": "有効な購入金額を入力してください。",
+    "ru": "Введите допустимую сумму покупки.",
+    "hi": "मान्य खरीद राशि दर्ज करें।",
+    "ms": "Masukkan amaun pembelian yang sah.",
+    "th": "กรอกจำนวนเงินซื้อที่ถูกต้อง"
+  },
+  "返回修改金额": {
+    "en": "Back to edit amount",
+    "ja": "戻って金額を変更",
+    "ru": "Назад к изменению суммы",
+    "hi": "राशि बदलने के लिए वापस जाएँ",
+    "ms": "Kembali untuk mengubah amaun",
+    "th": "กลับไปแก้ไขจำนวนเงิน"
+  },
   "准备额度和 Key，完成第一次调用。": {
     "en": "Prepare credits and a Key for your first call.",
     "ja": "クレジットと Key を準備して、初回の呼び出しを行いましょう。",

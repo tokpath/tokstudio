@@ -32,6 +32,11 @@ func TestPostgresDefaultCommissionIsZeroUntilPublishedAndKeepsOrderSnapshot(t *t
 	if err != nil || policy.Version != 1 {
 		t.Fatal(policy, err)
 	}
+	for _, customer := range []string{upstream.Customer.ID, inviter.Customer.ID} {
+		if _, err := f.s.GrantQualification(f.ctx, nil, f.owner, f.operator, customer, "approved partnership"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	newOrder := f.buy(t, newBuyer.Customer.ID, "published-rate-purchase", "100", ActivitySelection{})
 	f.consume(t, oldBuyer.Customer.ID, "80")
 	f.consume(t, newBuyer.Customer.ID, "80")
@@ -76,5 +81,43 @@ func TestPostgresDefaultCommissionMigrationOnlyFillsMissingPolicies(t *testing.T
 		if err != nil || p.Version != 0 || !p.DirectRate.IsZero() || !p.IndirectRate.IsZero() {
 			t.Fatal("missing zero policy", operator, p, err)
 		}
+	}
+}
+
+func TestPostgresZeroQualificationThresholdSkipsAutomaticAcquisitionAndWorker(t *testing.T) {
+	f := setup(t)
+	already := f.register(t, "already-qualified-at-zero@example.test", "")
+	f.qualify(t, already.Customer.ID, "qualify-before-disabling")
+	before, err := f.s.GetQualification(f.ctx, nil, f.operator, already.Customer.ID)
+	if err != nil || before.AcquiredAt == nil {
+		t.Fatal(before, err)
+	}
+	policy, err := f.s.SetPolicy(f.ctx, nil, f.owner, f.operator, PolicyInput{ExpectedVersion: 1, RewardValiditySeconds: 3600})
+	if err != nil || policy.QualificationThreshold() != nil {
+		t.Fatal(policy, err)
+	}
+	newcomer := f.register(t, "zero-does-not-qualify@example.test", "")
+	f.buy(t, newcomer.Customer.ID, "paid-while-disabled", "100", ActivitySelection{})
+	f.consume(t, newcomer.Customer.ID, "100")
+	q, err := f.s.GetQualification(f.ctx, nil, f.operator, newcomer.Customer.ID)
+	if err != nil || q.AcquiredAt != nil || q.ConfirmedMoney.Sign() <= 0 {
+		t.Fatal("zero threshold activated auto qualification", q, err)
+	}
+	due, err := f.s.DueQualificationPage(f.ctx, "", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, candidate := range due {
+		if candidate.CustomerID == newcomer.Customer.ID {
+			t.Fatal("worker selected customer for zero-threshold qualification")
+		}
+	}
+	manual, err := f.s.GrantQualification(f.ctx, nil, f.owner, f.operator, newcomer.Customer.ID, "approved partnership")
+	if err != nil || manual.AcquiredAt == nil || manual.AcquisitionSource != "manual" {
+		t.Fatal("disabled auto qualification blocked manual award", manual, err)
+	}
+	after, err := f.s.GetQualification(f.ctx, nil, f.operator, already.Customer.ID)
+	if err != nil || after.AcquiredAt == nil || !after.AcquiredAt.Equal(*before.AcquiredAt) || after.AcquisitionSource != "automatic" {
+		t.Fatal("disabling changed an existing qualification", after, err)
 	}
 }

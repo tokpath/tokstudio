@@ -168,13 +168,13 @@ func (a *Application) customerStatement(c *gin.Context) {
  a.id AS account_id,a.purpose,COALESCE(p.name,'') AS package_name
  FROM ledger_accounts a JOIN ledger_entries e ON e.account_id=a.id
  JOIN ledger_journals j ON j.id=e.journal_id JOIN organization_operators o ON o.id=a.operator_id AND o.brand_id=?
- LEFT JOIN ledger_grants g ON g.id=CASE WHEN a.purpose LIKE 'customer:atg:%' THEN split_part(a.purpose,':',3)::uuid END AND g.customer_id=a.owner_id
+ LEFT JOIN ledger_grants g ON g.id=CASE WHEN a.purpose LIKE 'customer:atg:%' AND a.purpose<>? THEN split_part(a.purpose,':',3)::uuid END AND g.customer_id=a.owner_id
  LEFT JOIN commerce_orders co ON co.id::text=g.order_id AND co.customer_id=a.owner_id
  LEFT JOIN commerce_package_quotes q ON q.id=co.quote_id
  LEFT JOIN commerce_packages p ON p.id=q.package_id
  WHERE a.owner_id=? AND (a.purpose IN ('customer:money','commission:available','commission:frozen')
  OR a.purpose LIKE 'customer:atg:%') AND e.created_at>=? AND e.created_at<?
- ORDER BY e.created_at,e.id LIMIT 10001`, customer.BrandID, customer.ID, from, to).Scan(&records).Error
+ ORDER BY e.created_at,e.id LIMIT 10001`, customer.BrandID, ledger.ExternalATGAccountPurpose, customer.ID, from, to).Scan(&records).Error
 	}, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
 	if err != nil {
 		handleError(c, err)

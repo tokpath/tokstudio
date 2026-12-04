@@ -2,8 +2,9 @@ package organization
 
 import (
 	"context"
-	"gorm.io/gorm"
 	"strings"
+
+	"gorm.io/gorm"
 )
 
 type CustomerReference struct {
@@ -35,11 +36,18 @@ func (s *Service) ReferenceCustomers(ctx context.Context, tx *gorm.DB, actor, op
 		return nil, "", ErrForbidden
 	}
 	rows := []CustomerReference{}
-	query := s.dbFor(ctx, tx).Table("organization_service_ownerships own").Select("c.id,c.display_name,e.email_normalized AS email").Joins("JOIN organization_customers c ON c.id=own.customer_id").Joins("JOIN organization_customer_identities e ON e.customer_id=c.id AND e.is_current=true").Where("own.operator_id=? AND own.ended_at IS NULL AND c.id::text>?", operator, cursor)
+	query := s.dbFor(ctx, tx).Table("organization_service_ownerships own").
+		Select("c.id,c.display_name").
+		Joins("JOIN organization_customers c ON c.id=own.customer_id").
+		Where("own.operator_id=? AND own.ended_at IS NULL AND c.id::text>?", operator, cursor)
+	if mayEmail {
+		query = query.Select("c.id,c.display_name,COALESCE(e.email_normalized,c.contact_email,'') AS email").
+			Joins("LEFT JOIN organization_customer_identities e ON e.customer_id=c.id AND e.is_current=true")
+	}
 	if text := strings.TrimSpace(q); text != "" {
 		pattern := "%" + text + "%"
 		if mayEmail {
-			query = query.Where("(c.display_name ILIKE ? OR e.email_normalized ILIKE ? OR c.id::text ILIKE ?)", pattern, pattern, pattern)
+			query = query.Where("(c.display_name ILIKE ? OR e.email_normalized ILIKE ? OR c.contact_email ILIKE ? OR c.id::text ILIKE ?)", pattern, pattern, pattern, pattern)
 		} else {
 			query = query.Where("(c.display_name ILIKE ? OR c.id::text ILIKE ?)", pattern, pattern)
 		}
@@ -51,11 +59,6 @@ func (s *Service) ReferenceCustomers(ctx context.Context, tx *gorm.DB, actor, op
 	if len(rows) > limit {
 		rows = rows[:limit]
 		next = rows[limit-1].ID
-	}
-	if !mayEmail {
-		for i := range rows {
-			rows[i].Email = ""
-		}
 	}
 	return rows, next, nil
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 )
 
 type PublicCapability struct {
@@ -32,6 +33,14 @@ type PublicCatalogModel struct {
 	Capabilities    []PublicCapability     `json:"capabilities"`
 	Prices          []PublicPriceComponent `json:"prices"`
 	UpcomingChanges []PublicCatalogChange  `json:"upcoming_changes,omitempty"`
+	CallModes       []PublicCallMode       `json:"-"`
+}
+
+// PublicCallMode is an actual, priced customer protocol and stream mode.
+type PublicCallMode struct {
+	Operation modelruntime.Operation
+	Protocol  string
+	Streaming bool
 }
 
 // PublicCatalog contains retail prices and public limits only. Provider routes,
@@ -45,7 +54,7 @@ func (s CommerceCatalog) PublicCatalogPreview(ctx context.Context, operator stri
 }
 
 func (s CommerceCatalog) publicCatalog(ctx context.Context, operator string, at time.Time, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
-	models, e := s.publicDirectory(ctx, operator, modelIDs, limit)
+	models, e := s.publicDirectory(ctx, operator, modelIDs, limit, "")
 	if e != nil {
 		return nil, e
 	}
@@ -53,15 +62,59 @@ func (s CommerceCatalog) publicCatalog(ctx context.Context, operator string, at 
 	if e != nil {
 		return nil, e
 	}
+	return s.publicCatalogViews(ctx, operator, at, models, scopes, false)
+}
+
+// PublicCallablePage seeks on the public identifier before checking price and
+// route availability. Only enough candidate batches to fill this page are read.
+func (s CommerceCatalog) PublicCallablePage(ctx context.Context, operator string, at time.Time, after string, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
+	out := []PublicCatalogModel{}
+	if limit <= 0 || modelIDs != nil && len(modelIDs) == 0 {
+		return out, nil
+	}
+	scopes, err := s.supplyScopes(ctx, operator)
+	if err != nil {
+		return nil, err
+	}
+	for len(out) < limit {
+		batch := min(limit-len(out), 32)
+		models, err := s.publicDirectory(ctx, operator, modelIDs, batch, after)
+		if err != nil {
+			return nil, err
+		}
+		if len(models) == 0 {
+			break
+		}
+		views, err := s.publicCatalogViews(ctx, operator, at, models, scopes, true)
+		if err != nil {
+			return nil, err
+		}
+		for _, view := range views {
+			if view.Status == "available" && len(view.CallModes) > 0 {
+				out = append(out, view)
+			}
+		}
+		if len(models) < batch {
+			break
+		}
+		after = models[len(models)-1].ID
+	}
+	return out, nil
+}
+
+func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string, at time.Time, models []PublicModel, scopes []PriceScope, detail bool) ([]PublicCatalogModel, error) {
 	out := []PublicCatalogModel{}
 	for _, m := range models {
 		view := PublicCatalogModel{ID: m.ID, Name: m.ID, Status: "available", Capabilities: []PublicCapability{}, Prices: []PublicPriceComponent{}}
 		if !m.Enabled {
 			view.Status = "disabled"
 		}
-		view.UpcomingChanges, e = s.publicChanges(ctx, operator, m, scopes, at)
-		if e != nil {
-			return nil, e
+		if !detail {
+			changes, err := s.publicChanges(ctx, operator, m, scopes, at)
+			if err != nil {
+				return nil, err
+			}
+			view.UpcomingChanges = changes
 		}
 		seen := map[modelruntime.Operation]bool{}
 		for _, c := range m.Capabilities {
@@ -83,7 +136,11 @@ func (s CommerceCatalog) publicCatalog(ctx context.Context, operator string, at 
 			continue
 		}
 		if m.Enabled {
-			capabilities, status, e := s.callableOperations(ctx, m, view.Capabilities, price, scopes, at)
+			var modes *[]PublicCallMode
+			if detail {
+				modes = &view.CallModes
+			}
+			capabilities, status, e := s.callableOperations(ctx, m, view.Capabilities, price, scopes, at, modes)
 			if e != nil {
 				return nil, e
 			}
@@ -101,7 +158,7 @@ func (s CommerceCatalog) publicCatalog(ctx context.Context, operator string, at 
 	return out, nil
 }
 
-func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, offered []PublicCapability, retail ResolvedPrice, scopes []PriceScope, at time.Time) ([]PublicCapability, string, error) {
+func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, offered []PublicCapability, retail ResolvedPrice, scopes []PriceScope, at time.Time, modes *[]PublicCallMode) ([]PublicCapability, string, error) {
 	upstreams, e := s.eligibleUpstreams(ctx, m, false)
 	if e != nil {
 		return nil, "", e
@@ -119,6 +176,9 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 			return nil, "", e
 		}
 		supply = append(supply, price)
+	}
+	if modes != nil {
+		*modes = publicCallModes(m, upstreams, retail, supply)
 	}
 	var callable []PublicCapability
 	status := "route_unavailable"
@@ -152,6 +212,50 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 		status = "available"
 	}
 	return callable, status, nil
+}
+
+func publicCallModes(model PublicModel, upstreams []UpstreamModel, retail ResolvedPrice, supply []ResolvedPrice) []PublicCallMode {
+	messagesFor := map[bool]modelruntime.Operation{
+		false: messagesOperation(model.Capabilities, upstreams, false),
+		true:  messagesOperation(model.Capabilities, upstreams, true),
+	}
+	directChat := upstreamOffers(model.Capabilities, modelruntime.Chat)
+	seen := map[PublicCallMode]bool{}
+	var out []PublicCallMode
+	add := func(operation modelruntime.Operation, protocol string, streaming bool) {
+		mode := PublicCallMode{Operation: operation, Protocol: protocol, Streaming: streaming}
+		if !seen[mode] {
+			seen[mode] = true
+			out = append(out, mode)
+		}
+	}
+	for _, upstream := range upstreams {
+		for _, cap := range upstream.Capabilities {
+			if !publicOperation(cap.Operation) || !upstreamOffers(model.Capabilities, cap.Operation) ||
+				!cap.Verified() || !capabilityPriced(cap, retail, supply) {
+				continue
+			}
+			if cap.Streaming && (cap.Operation == modelruntime.Embedding || cap.Operation == modelruntime.Video) {
+				continue
+			}
+			add(cap.Operation, "openai", cap.Streaming)
+			if cap.Operation == modelruntime.Responses && !directChat &&
+				(upstream.SubscriptionKind == subscriptionauth.Codex || upstream.SubscriptionKind == subscriptionauth.Grok) {
+				add(modelruntime.Chat, "openai", cap.Streaming)
+			}
+			switch nativeExampleProtocol(model, upstream, cap.Operation, messagesFor[cap.Streaming]) {
+			case "anthropic":
+				add(modelruntime.Messages, "anthropic", cap.Streaming)
+			case "gemini":
+				add(modelruntime.Chat, "gemini", cap.Streaming)
+			case "elevenlabs":
+				if !cap.Streaming {
+					add(modelruntime.Speech, "elevenlabs", false)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // A branded alias may hide the model family; conversely, a Claude or Gemini
@@ -256,9 +360,8 @@ func capabilityPriced(cap modelruntime.Capability, retail ResolvedPrice, supply 
 	return true
 }
 
-func (s CommerceCatalog) publicDirectory(ctx context.Context, operator string, modelIDs []string, limit int) ([]PublicModel, error) {
+func (s CommerceCatalog) publicDirectory(ctx context.Context, operator string, modelIDs []string, limit int, after string) ([]PublicModel, error) {
 	out := []PublicModel{}
-	after := ""
 	for {
 		var rows []catalogJSONRow
 		q := s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*").Joins("JOIN tokenhub_model_listings l ON l.public_model_id=m.id AND l.operator_id=? AND l.enabled", operator).Order("m.id")
@@ -449,7 +552,7 @@ func publicPriceComponents(model PublicModel, price ResolvedPrice) ([]PublicPric
 // PublicChanges exposes effective retail terms only. Supply rates, routing,
 // provider identities and technical evidence never enter the customer preview.
 func (s CommerceCatalog) PublicChanges(ctx context.Context, operator, model string, at time.Time) ([]PublicCatalogChange, error) {
-	models, e := s.publicDirectory(ctx, operator, []string{model}, 0)
+	models, e := s.publicDirectory(ctx, operator, []string{model}, 0, "")
 	if e != nil {
 		return nil, e
 	}

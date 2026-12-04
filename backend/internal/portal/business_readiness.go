@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
@@ -125,6 +126,12 @@ func (a *Application) minimumSaleATG(ctx context.Context, tx *gorm.DB, operator 
 			continue
 		}
 		quantity := quote.PaidATG.Add(quote.GiftATG)
+		if quote.ArbitraryAmount {
+			quantity, err = commerce.MinimumArbitraryPurchaseATG(monetary.Snapshot())
+			if err != nil {
+				continue
+			}
+		}
 		if minimum.IsZero() || quantity.Cmp(minimum) < 0 {
 			minimum = quantity
 		}

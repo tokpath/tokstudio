@@ -214,8 +214,11 @@ function OperatorSubjectContent({ operatorID, resource, row, close, fullPage = f
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-semibold">{profile ? String(subject.values.email || t("客户资料")) : t(orderKindLabel(subject.values.kind))}
-            </h3>{profile && <p className="mt-2 text-xs text-ink-mute">{t("注册于")} <When value={typeof subject.values.registered_at === "string" ? subject.values.registered_at : undefined} />
-            </p>}
+            </h3>{profile && <>
+              {subject.values.email && subject.values.email_verified === false && <p className="mt-1 text-xs text-ink-mute">{t("未核验的联系邮箱")}</p>}
+              {typeof subject.values.external_user_id === "string" && <p className="mt-1 break-all text-xs text-ink-mute">{t("外部用户 ID")} {subject.values.external_user_id}</p>}
+              <p className="mt-2 text-xs text-ink-mute">{t("注册于")} <When value={typeof subject.values.registered_at === "string" ? subject.values.registered_at : undefined} /></p>
+            </>}
           </div>{subject.status && <Status value={subject.status} />}
         </div>{!profile && <>
           <div className="mt-5 grid gap-4 sm:grid-cols-3">

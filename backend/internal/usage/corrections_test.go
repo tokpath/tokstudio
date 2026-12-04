@@ -15,7 +15,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func correctionFixture(t *testing.T) (fixture, *incentives.Service, Request) {
+func correctionFixture(t *testing.T, withExternal ...bool) (fixture, *incentives.Service, Request) {
 	t.Helper()
 	f := setupWithMonetaryRatio(t, "0.01", nil, "0.00625")
 	if err := f.db.Exec(paymentmethods.Schema()).Error; err != nil {
@@ -87,6 +87,19 @@ func correctionFixture(t *testing.T) (fixture, *incentives.Service, Request) {
 	if _, e = c.Fulfill(f.ctx, nil, o.ID, f.owner); e != nil {
 		t.Fatal(e)
 	}
+	expectedCharged := d("0.7")
+	if len(withExternal) > 0 && withExternal[0] {
+		expectedCharged = d("0.8")
+		if e := f.db.Transaction(func(tx *gorm.DB) error {
+			_, err := f.l.ChangeExternalWallet(f.ctx, tx, ledger.ExternalWalletChange{
+				OperatorID: f.operator, CustomerID: f.customer, ActorID: f.owner, TransactionID: "external-for-correction",
+				Fingerprint: "external-for-correction", Delta: d("0.2"), At: time.Now().UTC(),
+			})
+			return err
+		}); e != nil {
+			t.Fatal(e)
+		}
+	}
 	f.s.GrantObserver = inc
 	req, _, e := f.s.Admit(f.ctx, f.key.Key, "actual-usage", request(t, false))
 	if e != nil {
@@ -96,7 +109,7 @@ func correctionFixture(t *testing.T) (fixture, *incentives.Service, Request) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if req.ActualATG.Cmp(d("0.8")) != 0 || req.ChargedATG.Cmp(d("0.7")) != 0 {
+	if req.ActualATG.Cmp(d("0.8")) != 0 || req.ChargedATG.Cmp(expectedCharged) != 0 {
 		t.Fatalf("unexpected charge %+v", req)
 	}
 	return f, inc, req
@@ -193,5 +206,29 @@ func TestPostgresConcurrentChargeCorrectionsCannotOverReturn(t *testing.T) {
 	}
 	if final.CorrectedATG.Cmp(d("0.6")) != 0 || final.CorrectedChargedATG.Cmp(d("0.5")) != 0 {
 		t.Fatalf("concurrent over-return=%+v", final)
+	}
+}
+
+func TestPostgresMixedUsageCorrectionReturnsExternalAllocationOnce(t *testing.T) {
+	f, inc, req := correctionFixture(t, true)
+	from, to := req.AcceptedAt.Add(-time.Minute), time.Now().Add(time.Minute)
+	rows, err := f.l.ListExternalWalletEntries(f.ctx, f.operator, f.customer, from, to, time.Time{}, "", 10)
+	if err != nil || len(rows) != 2 || rows[0].Type != "model_usage" || rows[0].AmountATG.String() != "-0.1" || rows[0].ModelRequestID == nil || *rows[0].ModelRequestID != req.ID {
+		t.Fatalf("model settlement wallet projection: %+v, %v", rows, err)
+	}
+	in := ChargeCorrectionInput{
+		OperatorID: f.operator, RequestID: req.ID, BusinessKey: "mixed-overcharge", ActorID: f.owner,
+		Evidence: "verified half of the original charge", AmountATG: d("0.4"),
+	}
+	correction, err := f.s.CorrectCustomerCharge(f.ctx, nil, in, inc)
+	if err != nil || correction.ReturnedATG.String() != "0.4" || correction.PaidMoney.String() != "40" {
+		t.Fatalf("mixed charge reversal: %+v, %v", correction, err)
+	}
+	if replay, err := f.s.CorrectCustomerCharge(f.ctx, nil, in, inc); err != nil || replay.ID != correction.ID {
+		t.Fatalf("correction replay: %+v, %v", replay, err)
+	}
+	rows, err = f.l.ListExternalWalletEntries(f.ctx, f.operator, f.customer, from, to, time.Time{}, "", 10)
+	if err != nil || len(rows) != 3 || rows[0].Type != "correction" || rows[0].AmountATG.String() != "0.05" || rows[0].After.AvailableATG.String() != "0.15" || rows[0].ModelRequestID == nil || *rows[0].ModelRequestID != req.ID {
+		t.Fatalf("wallet correction was duplicated or refunded the wrong source: %+v, %v", rows, err)
 	}
 }

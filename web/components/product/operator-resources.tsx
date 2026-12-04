@@ -406,6 +406,9 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     if (supplierEvidence && column.key === "reported_amount") return <AuditMoney row={row} source="reported" />;
     if (supplierEvidence && column.key === "original_request_id") return <code className="break-all text-xs">{String(row.values.original_request_id || "")}</code>;
     const value = <ResourceValue value={readableResourceValue(row, column.key, locale)} kind={column.kind} field={column.key} settlementCurrency={recordSettlementCurrency(row)} />;
+    if (resourceName === "customers" && column.key === "email" && row.values.email && row.values.email_verified === false) {
+      return <div>{value}<p className="mt-1 text-xs text-ink-mute">{t("未核验的联系邮箱")}</p></div>;
+    }
     if (column.key === "reserved_atg" && procurementHold(row)) return <span className="inline-flex rounded-md bg-danger/10 px-2 py-1 font-semibold text-danger">{value}</span>;
     if (column.key === "reserved_note" && procurementHold(row)) return <span className="font-medium text-danger">{value}</span>;
     return value;

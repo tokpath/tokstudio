@@ -111,6 +111,13 @@ func (a *Application) billingDetails(ctx context.Context, r usage.Request, out g
 		}
 		allocations = append(allocations, gin.H{"source_name": name, "kind": strings.Join(kinds, " + "), "amount_atg": event.Amount, "paid_basis_money": event.PaidMoney, "sources": parts})
 	}
+	if external := settlement.Customer.ExternalDebited; external != nil {
+		allocations = append(allocations, gin.H{
+			"source_name": "外部 ATG", "kind": "external_atg", "amount_atg": *external,
+			"paid_basis_money": ledger.Zero(),
+			"sources":          []gin.H{{"kind": "external_atg", "amount_atg": *external}},
+		})
+	}
 	out["allocations"] = allocations
 	return nil
 }

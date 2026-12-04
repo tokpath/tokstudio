@@ -364,6 +364,7 @@ func (a *Application) Router() *gin.Engine {
 	})
 	r.GET("/v1/public/tls-check", a.tlsAsk)
 	r.GET("/.well-known/tokenhub-domain", a.domainProof)
+	r.POST("/partner/v1", a.partnerAPI)
 	v := r.Group("/v1")
 	v.Use(a.resolveBrand)
 	v.GET("/branding/assets/:id/content", a.publicLogo)
@@ -393,6 +394,9 @@ func (a *Application) Router() *gin.Engine {
 	a.customerRoutes(me)
 	staff := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.operatorTransitionGuard, a.monetaryTransactionGuard)
 	a.operatorRoutes(staff)
+	partnerSettings := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF)
+	partnerSettings.GET("/partner-keys", a.partnerCredentials)
+	partnerSettings.POST("/partner-keys", a.partnerCredentialCommand)
 	a.modelRoutes(v)
 	a.geminiRoutes(r.Group("/v1beta", geminiModelProtocol, a.resolveBrand))
 	a.elevenLabsRoutes(r.Group("/v1", func(c *gin.Context) { c.Set(elevenLabsModelAPI, true) }, a.resolveBrand))
@@ -427,15 +431,15 @@ func bareHost(host string) string {
 	}
 	return host
 }
-func (a *Application) resolveBrand(c *gin.Context) {
+func (a *Application) resolveRequestBrand(c *gin.Context) (organization.Brand, error) {
 	host := a.requestHost(c)
-	var b organization.Brand
-	var err error
 	if a.officialHostname(bareHost(host)) {
-		b, err = a.Organization.GetBrand(c.Request.Context(), nil, a.Installation.BrandID)
-	} else {
-		b, err = a.Branding.ResolveHost(c.Request.Context(), nil, host)
+		return a.Organization.GetBrand(c.Request.Context(), nil, a.Installation.BrandID)
 	}
+	return a.Branding.ResolveHost(c.Request.Context(), nil, host)
+}
+func (a *Application) resolveBrand(c *gin.Context) {
+	b, err := a.resolveRequestBrand(c)
 	if err != nil && !errors.Is(err, branding.ErrNotFound) && !errors.Is(err, branding.ErrInvalidInput) && !errors.Is(err, organization.ErrNotFound) {
 		handleError(c, err)
 		return
@@ -445,7 +449,7 @@ func (a *Application) resolveBrand(c *gin.Context) {
 		return
 	}
 	c.Set("brand", b)
-	c.Set("request_host", host)
+	c.Set("request_host", a.requestHost(c))
 	c.Next()
 }
 func brand(c *gin.Context) organization.Brand { v, _ := c.Get("brand"); return v.(organization.Brand) }

@@ -76,7 +76,7 @@ func (s *Service) OperationalEntries(ctx context.Context, tx *gorm.DB, operator,
 func (s *Service) HasAdjustment(ctx context.Context, tx *gorm.DB, operator, id string) (bool, error) {
 	var count int64
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
-		return t.Model(&Journal{}).Where("id=? AND operator_id=? AND (original_id IS NOT NULL OR kind IN ('usage_reversal','rights_cancellation','correction','reversal','adjustment'))", id, operator).Count(&count).Error
+		return t.Model(&Journal{}).Where("id=? AND operator_id=? AND (original_id IS NOT NULL OR kind IN ('usage_reversal','external_usage_reversal','rights_cancellation','external_wallet_waiver','correction','reversal','adjustment'))", id, operator).Count(&count).Error
 	})
 	return count == 1, e
 }

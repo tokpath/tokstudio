@@ -23,7 +23,7 @@ type TakeoverPackage struct {
 func (s *Service) TakeoverPackages(ctx context.Context, tx *gorm.DB, operator string) ([]TakeoverPackage, error) {
 	rows := []TakeoverPackage{}
 	db := s.dbFor(ctx, tx)
-	if err := db.Table("commerce_packages p").Select("p.id,p.name,q.id AS quote_id,q.price_money,q.paid_atg,q.gift_atg,q.period").Joins("JOIN commerce_package_quotes q ON q.id=p.current_quote_id").Where("p.operator_id=?", operator).Order("p.id").Scan(&rows).Error; err != nil || len(rows) == 0 {
+	if err := db.Table("commerce_packages p").Select("p.id,p.name,q.id AS quote_id,q.price_money,q.paid_atg,q.gift_atg,q.period").Joins("JOIN commerce_package_quotes q ON q.id=p.current_quote_id").Where("p.operator_id=? AND NOT p.arbitrary_amount", operator).Order("p.id").Scan(&rows).Error; err != nil || len(rows) == 0 {
 		return rows, err
 	}
 	base, err := takeoverPackageMonetary(ctx, db)
@@ -53,7 +53,7 @@ func (s *Service) copyTakeoverPackages(ctx context.Context, t *gorm.DB, in Trans
 		return err
 	}
 	for _, source := range packages {
-		if source.CurrentQuoteID == nil {
+		if source.CurrentQuoteID == nil || source.ArbitraryAmount {
 			continue
 		}
 		var quote quoteRow

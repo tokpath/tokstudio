@@ -57,7 +57,11 @@ export const CreditsSchema = z.object({
   qualification: z.object({ confirmed_money: Decimal, pending_money: Decimal,pending_correction_money:Decimal.optional(), threshold_money: Decimal.nullable(), qualified_at: z.string().nullable(), function_status: z.string() }),
 });
 export type Credits = z.infer<typeof CreditsSchema>;
-export const PlanSchema = z.object({ id: ID, name: z.string(), price_money: Decimal, purchase_atg: Decimal, gift_atg: Decimal, validity: z.enum(["unlimited", "month", "quarter", "year"]), auto_renew_available: z.boolean(), status: z.string(), description: z.string().optional(), terms_summary:z.string().optional(), quote_id:ID.optional(), version: z.number().int() });
+const PlanBaseSchema = z.object({ id: ID, name: z.string(), gift_atg: Decimal, validity: z.enum(["unlimited", "month", "quarter", "year"]), auto_renew_available: z.boolean(), status: z.string(), description: z.string().optional(), terms_summary:z.string().optional(), quote_id:ID.optional(), version: z.number().int() });
+export const PlanSchema = z.union([
+  PlanBaseSchema.extend({ arbitrary_amount: z.literal(true), validity: z.literal("unlimited"), auto_renew_available: z.literal(false) }),
+  PlanBaseSchema.extend({ arbitrary_amount: z.literal(false).optional(), price_money: Decimal, purchase_atg: Decimal }),
+]);
 export type Plan = z.infer<typeof PlanSchema>;
 const PublicModelPrice=z.object({component:z.string(),label:z.string().optional(),per:z.string().optional(),amount_atg:Decimal,unit:z.string()});
 export const ModelSchema = z.object({
@@ -89,7 +93,7 @@ export const GkashOpenResultSchema = z.discriminatedUnion("status", [
   }),
   z.object({ id: ID, status: z.literal("payment_already_opened"), gkash_generation: z.number().int().nonnegative(), message: z.string().optional() }),
 ]);
-export const QuoteSchema = z.object({ id: ID, plan_id: ID, plan_name: z.string(), operator_name: z.string(), amount_money: Decimal, purchase_atg: Decimal, plan_gift_atg: Decimal, operator_gift_atg: Decimal, kol_gift_atg: Decimal, total_atg: Decimal, validity: z.string(), terms_version: z.string(), terms_summary:z.string().optional(), expires_at: z.string(), warnings: z.array(z.string()) });
+export const QuoteSchema = z.object({ id: ID, plan_id: ID, plan_name: z.string(), operator_name: z.string(), amount_money: Decimal, purchase_atg: Decimal, plan_gift_atg: Decimal, operator_gift_atg: Decimal, kol_gift_atg: Decimal, total_atg: Decimal, validity: z.string(), terms_version: z.string(), terms_summary:z.string().optional(), expires_at: z.string(), warnings: z.array(z.string()), arbitrary_amount: z.boolean().optional() });
 export type Quote = z.infer<typeof QuoteSchema>;
 export const SubscriptionSchema = z.object({ id: ID, name: z.string(), status: z.string(), purchase_remaining_atg: Decimal, gift_remaining_atg: Decimal, effective_at: z.string(), expires_at: z.string().nullable(), auto_renew: z.boolean(), auto_renew_available: z.boolean().default(true), renewal_unavailable_reason:z.string().optional(), next_renewal_at:z.string().optional(), allow_commission: z.boolean(), requires_confirmation: z.boolean(), requires_current_plan:z.boolean().optional(), changed_terms: z.array(z.string()).optional(), terms_summary:z.string().optional(), renewal_quote:z.object({quote_id:ID,plan_id:ID,name:z.string(),price_money:Decimal,purchase_atg:Decimal,gift_atg:Decimal,validity:z.string(),terms_summary:z.string()}).optional(), version: z.number().int() });
 export const KeySchema = z.object({ id: ID, name: z.string(), prefix: z.string(), status: z.string(), model_ids: z.array(z.string()).nullable(), budget: z.object({ limit_atg: Decimal.nullable(), period: z.enum(["lifetime", "month", "quarter", "year"]), timezone: z.string(), spent_atg: Decimal, held_atg: Decimal, overage_atg: Decimal, window_start: z.string().nullable(), window_end: z.string().nullable() }), rate_limit_rpm: z.number().int().nullable(), concurrency_limit: z.number().int().nullable(), version: z.number().int(), created_at: z.string() });

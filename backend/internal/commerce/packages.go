@@ -13,7 +13,7 @@ import (
 )
 
 func (s *Service) PublishPackage(ctx context.Context, tx *gorm.DB, in PublishPackageInput) (out PackageQuote, err error) {
-	if !validID(in.OperatorID) || strings.TrimSpace(in.Name) == "" || len(in.TermsSummary) > 10000 || in.PriceMoney.Sign() <= 0 || in.GiftATG.Sign() < 0 || !in.PriceMoney.Valid() || !in.GiftATG.Valid() {
+	if !validID(in.OperatorID) || len(in.TermsSummary) > 10000 || in.GiftATG.Sign() < 0 || !in.PriceMoney.Valid() || !in.GiftATG.Valid() {
 		return out, ErrInvalidInput
 	}
 	if in.Period == ledger.Lifetime && in.RenewalEnabled {
@@ -33,14 +33,13 @@ func (s *Service) PublishPackage(ctx context.Context, tx *gorm.DB, in PublishPac
 		if err != nil {
 			return err
 		}
-		paid, paidRemainder, err := packagePurchaseAmount(base.Snapshot(), in.PriceMoney, in.GiftATG)
-		if err != nil {
-			return err
-		}
 		var p packageRow
 		var before any
 		version := int64(1)
 		if in.PackageID == "" {
+			if strings.TrimSpace(in.Name) == "" || in.PriceMoney.Sign() <= 0 {
+				return ErrInvalidInput
+			}
 			if in.ExpectedVersion != 0 {
 				return ErrConflict
 			}
@@ -74,6 +73,22 @@ func (s *Service) PublishPackage(ctx context.Context, tx *gorm.DB, in PublishPac
 				in.Timezone = old.Timezone
 			}
 		}
+		paid, paidRemainder := ledger.Zero(), ""
+		if p.ArbitraryAmount {
+			if !in.PriceMoney.IsZero() || !in.GiftATG.IsZero() || in.RenewalEnabled ||
+				(in.Period != "" && in.Period != ledger.Lifetime) || (in.Name != "" && in.Name != p.Name) {
+				return ErrInvalidInput
+			}
+			in.Name, in.Period = p.Name, ledger.Lifetime
+		} else {
+			if strings.TrimSpace(in.Name) == "" || in.PriceMoney.Sign() <= 0 {
+				return ErrInvalidInput
+			}
+			paid, paidRemainder, err = packagePurchaseAmount(base.Snapshot(), in.PriceMoney, in.GiftATG)
+			if err != nil {
+				return err
+			}
+		}
 		if in.Timezone == "" {
 			in.Timezone = "Asia/Shanghai"
 		}
@@ -87,8 +102,12 @@ func (s *Service) PublishPackage(ctx context.Context, tx *gorm.DB, in PublishPac
 			terms = DefaultPackageTerms + "\n" + terms
 		}
 		quoteID := uuid.NewString()
-		q := quoteRow{ID: quoteID, PackageID: p.ID, OperatorID: in.OperatorID, Version: version, PriceMoney: in.PriceMoney, PaidATG: paid, PaidATGRemainder: paidRemainder, GiftATG: in.GiftATG, Period: in.Period, Timezone: in.Timezone, TermsReference: fmt.Sprintf("package-terms:%s:v%d", p.ID, version), TermsSummary: terms, CreatedAt: s.now()}
-		if err := tx.Create(&q).Error; err != nil {
+		q := quoteRow{ID: quoteID, PackageID: p.ID, OperatorID: in.OperatorID, Version: version, ArbitraryAmount: p.ArbitraryAmount, PriceMoney: in.PriceMoney, PaidATG: paid, PaidATGRemainder: paidRemainder, GiftATG: in.GiftATG, Period: in.Period, Timezone: in.Timezone, TermsReference: fmt.Sprintf("package-terms:%s:v%d", p.ID, version), TermsSummary: terms, CreatedAt: s.now()}
+		insert := tx
+		if p.ArbitraryAmount {
+			insert = tx.Omit("PriceMoney", "PaidATG")
+		}
+		if err := insert.Create(&q).Error; err != nil {
 			return err
 		}
 		if err := tx.Model(&p).Updates(map[string]any{"name": strings.TrimSpace(in.Name), "current_quote_id": q.ID, "new_purchase_enabled": in.NewPurchaseEnabled, "renewal_enabled": in.RenewalEnabled}).Error; err != nil {
@@ -110,6 +129,10 @@ func packagePurchaseAmount(base ledger.MonetarySnapshot, price, gift ledger.Deci
 
 // PurchaseAmountMatches reports whether an existing quote can be used for a new purchase.
 func (q PackageQuote) PurchaseAmountMatches(base ledger.MonetarySnapshot) bool {
+	if q.ArbitraryAmount {
+		_, err := MinimumArbitraryPurchaseATG(base)
+		return err == nil
+	}
 	paid, _, err := packagePurchaseAmount(base, q.PriceMoney, q.GiftATG)
 	return err == nil && paid.Cmp(q.PaidATG) == 0
 }

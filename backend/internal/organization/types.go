@@ -129,6 +129,7 @@ type Customer struct {
 	ID                    string    `json:"id"`
 	BrandID               string    `json:"brand_id"`
 	DisplayName           string    `json:"display_name"`
+	ContactEmail          *string   `json:"-"`
 	Status                string    `json:"status"`
 	RegisteredAt          time.Time `json:"registered_at"`
 	NewCustomerRecordedAt time.Time `json:"new_customer_recorded_at"`

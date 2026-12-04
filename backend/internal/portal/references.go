@@ -393,6 +393,9 @@ func (a *Application) references(c *gin.Context) {
 			return
 		}
 		for _, r := range rows {
+			if r.ArbitraryAmount {
+				continue
+			}
 			defaults := gin.H{"package_id": r.ID, "name": r.Name, "new_purchase_enabled": r.NewPurchaseEnabled, "renewal_enabled": r.RenewalEnabled}
 			label := r.Name
 			if r.CurrentQuoteID != nil {

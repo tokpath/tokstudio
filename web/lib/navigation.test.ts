@@ -8,12 +8,15 @@ describe("task navigation and organization boundaries", () => {
   });
   it("keeps every established operator capability reachable once without duplicate risk or content storage settings", () => {
     const resources = operatorNav.flatMap(section => section.items.map(([resource]) => resource));
-    expect(resources).toHaveLength(41);
+    expect(resources).toHaveLength(42);
     expect(new Set(resources).size).toBe(resources.length);
     expect(resources).not.toContain("withdrawals");
     expect(resources).not.toContain("procurement-invoices");
     expect(resources).toContain("routes");
     expect(resources).toContain("payment-quotes");
+    expect(sectionForResource(operatorNav,"partner-keys")?.id).toBe("settings");
+    expect(canReadResource({operator:{kind:"channel"},permissions:["*"]},"partner-keys")).toBe(true);
+    expect(canReadResource({operator:{kind:"channel"},permissions:["partner-keys.read"]},"partner-keys")).toBe(false);
     expect(resources).not.toContain("audit");
     expect(resources).not.toContain("payment-assets");
     for(const kind of ["platform","oem","channel"]) expect(canReadResource({operator:{kind},permissions:["*"]},"payment-assets")).toBe(false);

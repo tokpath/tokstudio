@@ -46,11 +46,13 @@ export function PackageCard({ row, children, suspended=false }: { row: Entity; c
   const amountOutOfDate = v.purchase_amount_out_of_date === true;
   const onSale = !suspended && !amountOutOfDate && v.new_purchase_enabled;
   return <Card className="min-w-0">
-    <div className="flex flex-wrap items-start justify-between gap-3"><h3 className="text-lg font-semibold">{String(v.name)}</h3><span className="rounded-full bg-canvas px-3 py-1 text-xs">{t(onSale ? "在售" : "已停止新购")}</span></div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><h3 className="text-lg font-semibold">{t(String(v.name))}</h3><span className="rounded-full bg-canvas px-3 py-1 text-xs">{t(onSale ? "在售" : "已停止新购")}</span></div>
     {amountOutOfDate && <p className="mt-2 text-sm text-hold">{t("购买额度需按现行比例重新发布。")}</p>}
     {v.source_operator_name && <p className="mt-2 text-sm text-ink-mute">{t("来自渠道：{name}", {name:String(v.source_operator_name)})}</p>}
-    <div className="my-5 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-1 text-xs text-ink-mute">{t("合计服务额度")}</p><p className="text-2xl font-semibold"><Money value={total} /></p></div><p className="text-lg font-medium"><Money value={String(v.price_money)} unit="MONEY" /></p></div>
-    <p className="text-sm text-ink-secondary">{t("购买额度")} <Money value={String(v.paid_atg)} /> · {t("赠送额度")} <Money value={String(v.gift_atg || "0")} /></p>
+    {v.arbitrary_amount === true ? <p className="my-5 text-sm text-ink-secondary">{t("客户自填金额，按基础比例购买 ATG。")}</p> : <>
+      <div className="my-5 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-1 text-xs text-ink-mute">{t("合计服务额度")}</p><p className="text-2xl font-semibold"><Money value={total} /></p></div><p className="text-lg font-medium"><Money value={String(v.price_money)} unit="MONEY" /></p></div>
+      <p className="text-sm text-ink-secondary">{t("购买额度")} <Money value={String(v.paid_atg)} /> · {t("赠送额度")} <Money value={String(v.gift_atg || "0")} /></p>
+    </>}
     <div className="my-4 flex flex-wrap gap-3 border-y border-hairline py-3 text-sm"><span>{t(planPeriods[String(v.period) === "lifetime" ? "unlimited" : String(v.period)] || String(v.period))}</span><span className="text-ink-mute">{t(v.period === "lifetime" ? "无需续费" : !suspended && v.renewal_enabled ? "可由客户授权续费" : "已停止续费")}</span></div>{children}
   </Card>;
 }

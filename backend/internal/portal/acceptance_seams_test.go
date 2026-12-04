@@ -16,6 +16,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
 	"github.com/tokpath/tokstudio/backend/internal/remediation"
+	"gorm.io/gorm"
 )
 
 func readAcceptanceCSV(t *testing.T, f *testApp, path, locale string) ([]string, []map[string]string) {
@@ -233,6 +234,16 @@ func TestPostgresCustomerStatementIdentifiesEachBalanceAndLocalizesKinds(t *test
 			t.Fatal(err)
 		}
 	}
+	if err := f.a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		_, err := f.a.Ledger.ChangeExternalWallet(ctx, tx, ledger.ExternalWalletChange{
+			OperatorID: op, CustomerID: customer, ActorID: f.a.Installation.OwnerStaffID,
+			TransactionID: "statement-wallet-credit", Fingerprint: "statement-wallet-credit",
+			Delta: ledger.FromInt64(25), At: time.Now().UTC(),
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	f.login(t, "customer", "pooled-invoice@example.test", "customer-password-test")
 	path := "/v1/me/statement?from=" + time.Now().Add(-time.Hour).UTC().Format(time.RFC3339) + "&to=" + time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
 	for _, locale := range []string{"zh", "en", "ja", "ru"} {
@@ -250,6 +261,9 @@ func TestPostgresCustomerStatementIdentifiesEachBalanceAndLocalizesKinds(t *test
 			if kind == "grant" || kind == "commission_release" || kind == "commission_accrual" {
 				t.Fatal("raw system kind in customer statement", locale, row)
 			}
+			if account == tr("外部 ATG") && (row[tr("该账户变动后余额")] != "25" || kind != tr("经营方管理 API 发放") || row[tr("套餐名称")] != "") {
+				t.Fatal("external ATG was mislabeled as a purchase or gift", locale, row)
+			}
 			if account == tr("客户 ATG 权益") {
 				if row[tr("该账户变动后余额")] != "50" || kind != tr("权益发放") || (row[tr("套餐名称")] != "Purchase A" && row[tr("套餐名称")] != "Purchase B") {
 					t.Fatal("grant account's amount or identity changed", locale, row)
@@ -257,7 +271,7 @@ func TestPostgresCustomerStatementIdentifiesEachBalanceAndLocalizesKinds(t *test
 				grantAccounts[row[tr("账户编号")]] = true
 			}
 		}
-		if len(grantAccounts) != 2 || grantAccounts[""] || !types[tr("支付余额")] || !types[tr("可用佣金")] || !types[tr("冻结佣金")] {
+		if len(grantAccounts) != 2 || grantAccounts[""] || !types[tr("支付余额")] || !types[tr("可用佣金")] || !types[tr("冻结佣金")] || !types[tr("外部 ATG")] {
 			t.Fatal("independent balances are not distinguishable", locale, grantAccounts, types)
 		}
 	}

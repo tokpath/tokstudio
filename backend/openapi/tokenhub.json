@@ -29409,7 +29409,277 @@
     "/v1/models": {
       "get": {
         "operationId": "get__v1_models",
-        "summary": "List public model IDs permitted for this brand-bound API key",
+        "summary": "Read the models permitted for the current model key",
+        "tags": [
+          "Model API"
+        ],
+        "security": [
+          {
+            "ModelKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "detail"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "const": "list"
+                        },
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "object": {
+                                "const": "model"
+                              },
+                              "owned_by": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "object",
+                              "owned_by"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "data"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "const": "list"
+                        },
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "object": {
+                                "const": "model"
+                              },
+                              "owned_by": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "capabilities": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/components/schemas/OpenModelCapability"
+                                }
+                              },
+                              "prices": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "component": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "amount_atg": {
+                                      "$ref": "#/components/schemas/Decimal"
+                                    },
+                                    "per": {
+                                      "$ref": "#/components/schemas/Decimal"
+                                    },
+                                    "unit": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "component",
+                                    "amount_atg",
+                                    "per",
+                                    "unit"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "object",
+                              "owned_by",
+                              "name",
+                              "capabilities",
+                              "prices"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "as_of": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "next_cursor": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "data",
+                        "as_of",
+                        "next_cursor"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Without query parameters this is the unpaginated model ID list. With view=detail, pages expose callable endpoints and current retail prices."
+      }
+    },
+    "/v1/balance": {
+      "get": {
+        "operationId": "get__v1_balance",
+        "summary": "Read the account and current model key’s spendable ATG",
         "tags": [
           "Model API"
         ],
@@ -29427,36 +29697,21 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "object": {
-                      "const": "list"
+                    "account_available_atg": {
+                      "$ref": "#/components/schemas/LedgerDecimal"
                     },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "object": {
-                            "const": "model"
-                          },
-                          "owned_by": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "object",
-                          "owned_by"
-                        ],
-                        "additionalProperties": false
-                      }
+                    "key_available_atg": {
+                      "$ref": "#/components/schemas/LedgerDecimal"
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date-time"
                     }
                   },
                   "required": [
-                    "object",
-                    "data"
+                    "account_available_atg",
+                    "key_available_atg",
+                    "as_of"
                   ],
                   "additionalProperties": false
                 }
@@ -29540,6 +29795,2468 @@
                 "schema": {
                   "$ref": "#/components/schemas/APIError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/usage": {
+      "get": {
+        "operationId": "get__v1_usage",
+        "summary": "Read usage and settlement of the current logical model key",
+        "tags": [
+          "Model API"
+        ],
+        "security": [
+          {
+            "ModelKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OpenKeyUsage"
+                      }
+                    },
+                    "next_cursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Accepted time in [from,to) within the latest UTC calendar month. Pagination preserves the first page’s time window."
+      }
+    },
+    "/partner/v1": {
+      "post": {
+        "operationId": "post__partner_v1",
+        "summary": "Manage this operator’s direct customers, model keys and external ATG",
+        "tags": [
+          "Operator management API"
+        ],
+        "security": [
+          {
+            "PartnerKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "description": "Required for customer.create, customer.batchCreate, customer.bindExternalId, key.create, key.enable, key.disable, key.rotate. Wallet changes use transaction_id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "api_origin": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uri"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "as_of": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "catalog_status": {
+                              "type": "string",
+                              "enum": [
+                                "ready",
+                                "business_closed",
+                                "procurement_empty",
+                                "endpoint_unavailable"
+                              ]
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "model_id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "capabilities": {
+                                    "type": "array",
+                                    "items": {
+                                      "$ref": "#/components/schemas/OpenModelCapability"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "model_id",
+                                  "name",
+                                  "capabilities"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "next_cursor": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "api_origin",
+                            "as_of",
+                            "catalog_status",
+                            "items",
+                            "next_cursor"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "customer": {
+                              "$ref": "#/components/schemas/PartnerCustomer"
+                            },
+                            "created": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "customer",
+                            "created"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "index": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "result": {
+                                        "type": "object",
+                                        "properties": {
+                                          "customer": {
+                                            "$ref": "#/components/schemas/PartnerCustomer"
+                                          },
+                                          "created": {
+                                            "type": "boolean"
+                                          }
+                                        },
+                                        "required": [
+                                          "customer",
+                                          "created"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "index",
+                                      "result"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "index": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "error": {
+                                        "type": "object",
+                                        "properties": {
+                                          "code": {
+                                            "type": "string"
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "retryable": {
+                                            "type": "boolean"
+                                          },
+                                          "details": {
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "code",
+                                          "message",
+                                          "retryable"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "index",
+                                      "error"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "items"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "customer": {
+                              "$ref": "#/components/schemas/PartnerCustomer"
+                            }
+                          },
+                          "required": [
+                            "customer"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "customer": {
+                              "$ref": "#/components/schemas/PartnerCustomer"
+                            }
+                          },
+                          "required": [
+                            "customer"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "$ref": "#/components/schemas/PartnerModelKey"
+                            },
+                            "secret": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "secret"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "active",
+                                      "disabled"
+                                    ]
+                                  },
+                                  "model_ids": {
+                                    "anyOf": [
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "uniqueItems": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "rate_limit_rpm": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "concurrency_limit": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "budget": {
+                                    "type": "object",
+                                    "properties": {
+                                      "limit_atg": {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/components/schemas/LedgerDecimal"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "period": {
+                                        "type": "string",
+                                        "enum": [
+                                          "lifetime",
+                                          "month",
+                                          "quarter",
+                                          "year"
+                                        ]
+                                      },
+                                      "timezone": {
+                                        "type": "string"
+                                      },
+                                      "spent_atg": {
+                                        "$ref": "#/components/schemas/LedgerDecimal"
+                                      },
+                                      "held_atg": {
+                                        "$ref": "#/components/schemas/LedgerDecimal"
+                                      },
+                                      "overage_atg": {
+                                        "$ref": "#/components/schemas/LedgerDecimal"
+                                      },
+                                      "window_start": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "window_end": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "date-time"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "limit_atg",
+                                      "period",
+                                      "timezone",
+                                      "spent_atg",
+                                      "held_atg",
+                                      "overage_atg",
+                                      "window_start",
+                                      "window_end"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "created_at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "secret": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "status",
+                                  "model_ids",
+                                  "rate_limit_rpm",
+                                  "concurrency_limit",
+                                  "budget",
+                                  "version",
+                                  "created_at",
+                                  "secret"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "next_cursor": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "items",
+                            "next_cursor"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "$ref": "#/components/schemas/PartnerModelKey"
+                            }
+                          },
+                          "required": [
+                            "key"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "$ref": "#/components/schemas/PartnerModelKey"
+                            }
+                          },
+                          "required": [
+                            "key"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "$ref": "#/components/schemas/PartnerModelKey"
+                            },
+                            "secret": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "secret"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "customer_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "balance_atg": {
+                              "$ref": "#/components/schemas/LedgerDecimal"
+                            },
+                            "held_atg": {
+                              "$ref": "#/components/schemas/LedgerDecimal"
+                            },
+                            "available_atg": {
+                              "$ref": "#/components/schemas/LedgerDecimal"
+                            }
+                          },
+                          "required": [
+                            "customer_id",
+                            "balance_atg",
+                            "held_atg",
+                            "available_atg"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/components/schemas/PartnerWalletEntry"
+                        },
+                        {
+                          "$ref": "#/components/schemas/PartnerWalletEntry"
+                        },
+                        {
+                          "$ref": "#/components/schemas/PartnerWalletEntry"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/PartnerWalletEntry"
+                              }
+                            },
+                            "next_cursor": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "items",
+                            "next_cursor"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "model_request_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "model_id": {
+                                    "type": "string"
+                                  },
+                                  "operation": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string"
+                                  },
+                                  "accepted_at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "completed_at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "charged_atg": {
+                                    "anyOf": [
+                                      {
+                                        "$ref": "#/components/schemas/LedgerDecimal"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "measurements": {
+                                    "anyOf": [
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "component": {
+                                              "type": "string"
+                                            },
+                                            "unit": {
+                                              "type": "string"
+                                            },
+                                            "quantity": {
+                                              "anyOf": [
+                                                {
+                                                  "$ref": "#/components/schemas/Decimal"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "component",
+                                            "unit",
+                                            "quantity"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "customer_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "key_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  }
+                                },
+                                "required": [
+                                  "model_request_id",
+                                  "model_id",
+                                  "operation",
+                                  "status",
+                                  "accepted_at",
+                                  "completed_at",
+                                  "charged_atg",
+                                  "measurements",
+                                  "customer_id",
+                                  "key_id"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "next_cursor": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "items",
+                            "next_cursor"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "result"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "retryable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "request_id",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "/api"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "model.list"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 50
+                          },
+                          "cursor": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "customer.create"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "display_name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "email": {
+                            "type": "string",
+                            "format": "email"
+                          }
+                        },
+                        "required": [
+                          "external_user_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "customer.batchCreate"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "external_user_id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                },
+                                "display_name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                },
+                                "email": {
+                                  "type": "string",
+                                  "format": "email"
+                                }
+                              },
+                              "required": [
+                                "external_user_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 100
+                          }
+                        },
+                        "required": [
+                          "items"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "customer.get"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "customer.bindExternalId"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "customer_id",
+                          "external_user_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "key.create"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "secret": {
+                            "type": "string",
+                            "minLength": 24,
+                            "maxLength": 256,
+                            "pattern": "^[!-~]+$",
+                            "writeOnly": true
+                          },
+                          "model_ids": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "uniqueItems": true
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rate_limit_rpm": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "concurrency_limit": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "budget": {
+                            "type": "object",
+                            "properties": {
+                              "limit_atg": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/components/schemas/LedgerDecimal"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "period": {
+                                "type": "string",
+                                "enum": [
+                                  "lifetime",
+                                  "month",
+                                  "quarter",
+                                  "year"
+                                ]
+                              },
+                              "timezone": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "key.list"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 50
+                          },
+                          "cursor": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "key.enable"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "key_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "key_id"
+                        ],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "key.disable"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "key_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "key_id"
+                        ],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "key.rotate"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "key_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "key_id"
+                        ],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "wallet.getBalance"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "wallet.credit"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "transaction_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "amount_atg": {
+                            "$ref": "#/components/schemas/LedgerDecimal"
+                          }
+                        },
+                        "required": [
+                          "transaction_id",
+                          "amount_atg"
+                        ],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "wallet.debit"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "transaction_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "amount_atg": {
+                            "$ref": "#/components/schemas/LedgerDecimal"
+                          }
+                        },
+                        "required": [
+                          "transaction_id",
+                          "amount_atg"
+                        ],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "wallet.getTransaction"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "transaction_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "entry_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "transaction_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "entry_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "wallet.listTransactions"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "from": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "to": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 50
+                          },
+                          "cursor": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "const": "usage.list"
+                      },
+                      "params": {
+                        "type": "object",
+                        "properties": {
+                          "customer_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "external_user_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "from": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "to": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 50
+                          },
+                          "cursor": {
+                            "type": "string"
+                          },
+                          "key_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "oneOf": [
+                          {
+                            "required": [
+                              "customer_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "external_user_id"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "params"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/operators/{operatorId}/partner-keys": {
+      "get": {
+        "operationId": "get__v1_operators_operatorId_partner_keys",
+        "summary": "List the operator’s management credentials",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "revoked_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "status",
+                          "created_at",
+                          "updated_at",
+                          "revoked_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "api_origin": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "api_origin"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-role": "owner",
+        "description": "Requires an active owner of the exact operator and brand."
+      },
+      "post": {
+        "operationId": "post__v1_operators_operatorId_partner_keys",
+        "summary": "Issue, rotate or revoke a management credential",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "revoked_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "status",
+                        "created_at",
+                        "updated_at",
+                        "revoked_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "secret": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "secret"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-role": "owner",
+        "description": "Requires an active owner of the exact operator and brand.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "create"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "rotate",
+                          "revoke"
+                        ]
+                      },
+                      "key_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "key_id"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
               }
             }
           }
@@ -39390,6 +42107,11 @@
         "scheme": "bearer",
         "bearerFormat": "TokenHub API Key"
       },
+      "PartnerKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Long-lived credential scoped to the issuing operator and brand."
+      },
       "MessagesKey": {
         "type": "apiKey",
         "in": "header",
@@ -42233,69 +44955,132 @@
         "additionalProperties": true
       },
       "Plan": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string"
+              },
+              "gift_atg": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "validity": {
+                "const": "unlimited",
+                "type": "string"
+              },
+              "auto_renew_available": {
+                "const": false,
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "terms_summary": {
+                "type": "string"
+              },
+              "quote_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "integer"
+              },
+              "arbitrary_amount": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "gift_atg",
+              "validity",
+              "auto_renew_available",
+              "status",
+              "version",
+              "arbitrary_amount"
+            ],
+            "additionalProperties": true
           },
-          "name": {
-            "type": "string"
-          },
-          "price_money": {
-            "type": "string",
-            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-          },
-          "purchase_atg": {
-            "type": "string",
-            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$",
-            "description": "Purchased ATG from the published quote. New package quotes calculate this value from the settlement-currency list price and the effective global ATG ratio."
-          },
-          "gift_atg": {
-            "type": "string",
-            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-          },
-          "validity": {
-            "type": "string",
-            "enum": [
-              "unlimited",
-              "month",
-              "quarter",
-              "year"
-            ]
-          },
-          "auto_renew_available": {
-            "type": "boolean"
-          },
-          "status": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "terms_summary": {
-            "type": "string"
-          },
-          "quote_id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "version": {
-            "type": "integer"
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string"
+              },
+              "gift_atg": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "validity": {
+                "type": "string",
+                "enum": [
+                  "unlimited",
+                  "month",
+                  "quarter",
+                  "year"
+                ]
+              },
+              "auto_renew_available": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "terms_summary": {
+                "type": "string"
+              },
+              "quote_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "integer"
+              },
+              "arbitrary_amount": {
+                "const": false,
+                "type": "boolean"
+              },
+              "price_money": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "purchase_atg": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$",
+                "description": "Purchased ATG calculated from the published settlement-currency price and the effective global ATG ratio."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "gift_atg",
+              "validity",
+              "auto_renew_available",
+              "status",
+              "version",
+              "price_money",
+              "purchase_atg"
+            ],
+            "additionalProperties": true
           }
-        },
-        "required": [
-          "id",
-          "name",
-          "price_money",
-          "purchase_atg",
-          "gift_atg",
-          "validity",
-          "auto_renew_available",
-          "status",
-          "version"
-        ],
-        "additionalProperties": true
+        ]
       },
       "Model": {
         "type": "object",
@@ -43127,6 +45912,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "arbitrary_amount": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -52980,6 +55768,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "amount_money": {
+            "$ref": "#/components/schemas/LedgerDecimal",
+            "description": "Customer-selected principal for an arbitrary-amount package in the settlement currency."
+          },
           "operator_activity_id": {
             "type": "string",
             "format": "uuid"
@@ -53526,6 +56318,482 @@
           "subject",
           "sections",
           "next_actions"
+        ],
+        "additionalProperties": false
+      },
+      "OpenModelCapability": {
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "anthropic",
+              "gemini",
+              "elevenlabs"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "transports": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sync",
+                "sse",
+                "ws",
+                "async",
+                "batch"
+              ]
+            },
+            "minItems": 1
+          },
+          "auth_header": {
+            "type": "string"
+          },
+          "auth_scheme": {
+            "type": "string",
+            "enum": [
+              "bearer",
+              "raw"
+            ]
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "capability",
+          "protocol",
+          "method",
+          "path",
+          "transports",
+          "auth_header",
+          "auth_scheme",
+          "headers",
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "OpenKeyUsage": {
+        "type": "object",
+        "properties": {
+          "model_request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "model_id": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "accepted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "charged_atg": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measurements": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "component": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Decimal"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "component",
+                    "unit",
+                    "quantity"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "corrected_charged_atg": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "net_charged_atg": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "model_request_id",
+          "model_id",
+          "operation",
+          "status",
+          "accepted_at",
+          "completed_at",
+          "charged_atg",
+          "measurements",
+          "corrected_charged_atg",
+          "net_charged_atg"
+        ],
+        "additionalProperties": false
+      },
+      "PartnerCustomer": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "external_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "stopped",
+              "closing",
+              "closed"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "customer_id",
+          "external_user_id",
+          "display_name",
+          "email",
+          "email_verified",
+          "status",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "PartnerModelKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "model_ids": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rate_limit_rpm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "concurrency_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget": {
+            "type": "object",
+            "properties": {
+              "limit_atg": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LedgerDecimal"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "period": {
+                "type": "string",
+                "enum": [
+                  "lifetime",
+                  "month",
+                  "quarter",
+                  "year"
+                ]
+              },
+              "timezone": {
+                "type": "string"
+              },
+              "spent_atg": {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              "held_atg": {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              "overage_atg": {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              "window_start": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "window_end": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "limit_atg",
+              "period",
+              "timezone",
+              "spent_atg",
+              "held_atg",
+              "overage_atg",
+              "window_start",
+              "window_end"
+            ],
+            "additionalProperties": false
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "model_ids",
+          "rate_limit_rpm",
+          "concurrency_limit",
+          "budget",
+          "version",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "PartnerWalletEntry": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount_atg": {
+            "$ref": "#/components/schemas/SignedLedgerDecimal"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "balance_atg": {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              "held_atg": {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              "available_atg": {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              }
+            },
+            "required": [
+              "balance_atg",
+              "held_atg",
+              "available_atg"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "entry_id",
+          "customer_id",
+          "transaction_id",
+          "type",
+          "source",
+          "reason",
+          "model_request_id",
+          "amount_atg",
+          "created_at",
+          "after"
         ],
         "additionalProperties": false
       },

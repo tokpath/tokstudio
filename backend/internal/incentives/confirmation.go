@@ -265,26 +265,24 @@ func (s *Service) maybeQualify(ctx context.Context, tx *gorm.DB, operator, custo
 	// Derive the logical qualification time from confirmed facts and the
 	// applicable threshold version, rather than the worker's catch-up time.
 	acquired := p.EffectiveAt
-	if threshold.Sign() > 0 {
-		var events []confirmationRow
-		if err := tx.Where("operator_id=? AND customer_id=? AND status='confirmed' AND confirm_at<=? AND (kind<>'correction' OR occurred_at<=?)", operator, customer, at, at).Order("confirm_at,business_sequence").Find(&events).Error; err != nil {
-			return err
-		}
-		accumulated := ledger.Zero()
-		found := false
-		for _, event := range events {
-			accumulated = accumulated.Add(event.PaidMoney)
-			if accumulated.Cmp(*threshold) >= 0 {
-				if event.ConfirmAt.After(acquired) {
-					acquired = event.ConfirmAt
-				}
-				found = true
-				break
+	var events []confirmationRow
+	if err := tx.Where("operator_id=? AND customer_id=? AND status='confirmed' AND confirm_at<=? AND (kind<>'correction' OR occurred_at<=?)", operator, customer, at, at).Order("confirm_at,business_sequence").Find(&events).Error; err != nil {
+		return err
+	}
+	accumulated := ledger.Zero()
+	found := false
+	for _, event := range events {
+		accumulated = accumulated.Add(event.PaidMoney)
+		if accumulated.Cmp(*threshold) >= 0 {
+			if event.ConfirmAt.After(acquired) {
+				acquired = event.ConfirmAt
 			}
+			found = true
+			break
 		}
-		if !found {
-			acquired = at
-		}
+	}
+	if !found {
+		acquired = at
 	}
 	if c.RegisteredAt.After(acquired) {
 		acquired = c.RegisteredAt

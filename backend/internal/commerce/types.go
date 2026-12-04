@@ -47,24 +47,26 @@ type Package struct {
 	ID                 string    `json:"id"`
 	OperatorID         string    `json:"operator_id"`
 	Name               string    `json:"name"`
+	ArbitraryAmount    bool      `json:"arbitrary_amount,omitempty"`
 	NewPurchaseEnabled bool      `json:"new_purchase_enabled"`
 	RenewalEnabled     bool      `json:"renewal_enabled"`
 	CurrentQuoteID     *string   `json:"current_quote_id"`
 	CreatedAt          time.Time `json:"created_at"`
 }
 type PackageQuote struct {
-	ID             string         `json:"id"`
-	PackageID      string         `json:"package_id"`
-	OperatorID     string         `json:"operator_id"`
-	Version        int64          `json:"version"`
-	PriceMoney     ledger.Decimal `json:"price_money"`
-	PaidATG        ledger.Decimal `json:"paid_atg"`
-	GiftATG        ledger.Decimal `json:"gift_atg"`
-	Period         ledger.Period  `json:"period"`
-	Timezone       string         `json:"timezone"`
-	TermsReference string         `json:"terms_reference"`
-	TermsSummary   string         `json:"terms_summary"`
-	CreatedAt      time.Time      `json:"created_at"`
+	ID              string         `json:"id"`
+	PackageID       string         `json:"package_id"`
+	OperatorID      string         `json:"operator_id"`
+	Version         int64          `json:"version"`
+	ArbitraryAmount bool           `json:"arbitrary_amount,omitempty"`
+	PriceMoney      ledger.Decimal `json:"price_money"`
+	PaidATG         ledger.Decimal `json:"paid_atg"`
+	GiftATG         ledger.Decimal `json:"gift_atg"`
+	Period          ledger.Period  `json:"period"`
+	Timezone        string         `json:"timezone"`
+	TermsReference  string         `json:"terms_reference"`
+	TermsSummary    string         `json:"terms_summary"`
+	CreatedAt       time.Time      `json:"created_at"`
 
 	PaidATGRemainder string `json:"-"`
 }
@@ -134,6 +136,7 @@ type CreateOrderInput struct {
 	QuoteID                  string          `json:"quote_id"`
 	BusinessKey              string          `json:"business_key"`
 	ExpectedOwnershipVersion int64           `json:"expected_ownership_version"`
+	AmountMoney              *ledger.Decimal `json:"amount_money,omitempty"`
 	InternalMoney            ledger.Decimal  `json:"internal_money"`
 	CommissionMoney          ledger.Decimal  `json:"commission_money"`
 	Validity                 time.Duration   `json:"validity"`

@@ -58,8 +58,8 @@ func (s *Service) DueQualificationPage(ctx context.Context, cursor string, limit
    SELECT p.threshold_money,p.version FROM incentives_policies p
    WHERE p.operator_id=q.operator_id AND p.effective_at<=now()
    ORDER BY p.effective_at DESC,p.business_sequence DESC LIMIT 1
- ) policy ON policy.version>0 AND policy.threshold_money<=q.confirmed_money
- WHERE q.customer_id>? AND q.acquired_at IS NULL AND (q.confirmed_money>0 OR policy.threshold_money=0)
+ ) policy ON policy.version>0 AND policy.threshold_money>0 AND policy.threshold_money<=q.confirmed_money
+ WHERE q.customer_id>? AND q.acquired_at IS NULL
  UNION
  SELECT q.operator_id,q.customer_id FROM incentives_qualification_accounts q
  JOIN ledger_accounts a ON a.operator_id=q.operator_id AND a.owner_id=q.customer_id AND a.purpose='commission:available' AND a.unit='MONEY'

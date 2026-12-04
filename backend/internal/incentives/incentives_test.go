@@ -928,6 +928,9 @@ func TestPostgresSubAtomCommissionCarryAndCorrectionAreConserved(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := f.register(t, "a@example.test", "")
+	if _, err := f.s.GrantQualification(f.ctx, nil, f.owner, f.operator, a.Customer.ID, "explicit qualification for commission rounding"); err != nil {
+		t.Fatal(err)
+	}
 	b := f.register(t, "b@example.test", a.InviteCode)
 	quote, err := f.commerce.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, PackageID: f.quote.PackageID, ExpectedVersion: 1, Name: "Micro", TermsReference: "terms-v1", Timezone: "UTC", PriceMoney: d("0.00000000000000001"), Period: ledger.Month, NewPurchaseEnabled: true})
 	if err != nil {

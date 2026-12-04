@@ -197,6 +197,13 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 		if e != nil {
 			return e
 		}
+		if amount := result.Customer.ExternalDebited; amount != nil {
+			entry, err := s.Ledger.RecordExternalModelUsage(ctx, t, out.OperatorID, out.CustomerID, out.ID, *result.Customer.JournalID, *amount, now)
+			if err != nil {
+				return err
+			}
+			result.Customer.ExternalEntryID = &entry.EntryID
+		}
 		if e = s.observe(ctx, t, result.Customer.Events); e != nil {
 			return e
 		}

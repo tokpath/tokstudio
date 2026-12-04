@@ -99,11 +99,24 @@ func (s *Service) CreateOrder(ctx context.Context, tx *gorm.DB, in CreateOrderIn
 				return ErrPackagePurchaseOutOfDate
 			}
 		}
+		price, paid := quote.PriceMoney, quote.PaidATG
+		if quote.ArbitraryAmount {
+			if kind != "package" || in.AmountMoney == nil || len(in.ActivitySelection) > 0 {
+				return ErrInvalidInput
+			}
+			price = *in.AmountMoney
+			paid, err = ArbitraryPurchaseATG(base.Snapshot(), price)
+			if err != nil {
+				return err
+			}
+		} else if in.AmountMoney != nil {
+			return ErrInvalidInput
+		}
 		var now time.Time
 		if err := tx.Raw("SELECT clock_timestamp()").Scan(&now).Error; err != nil {
 			return err
 		}
-		o := Order{MonetarySnapshot: base.Snapshot(), ID: uuid.NewString(), OperatorID: in.OperatorID, BrandID: own.BrandID, CustomerID: in.CustomerID, OwnershipVersion: own.Version, BusinessKey: in.BusinessKey, Fingerprint: fingerprint(in), Kind: kind, QuoteID: &quote.ID, DueMoney: quote.PriceMoney, PaidATG: quote.PaidATG, PackageGiftATG: quote.GiftATG, InternalMoney: in.InternalMoney, CommissionMoney: in.CommissionMoney, InternalStatus: "none", CoverageStatus: "none", Status: "pending", Period: quote.Period, Timezone: quote.Timezone, SubscriptionID: in.SubscriptionID, CycleDueAt: in.CycleDueAt, ExpiresAt: now.Add(validity(in.Validity)), CreatedAt: now}
+		o := Order{MonetarySnapshot: base.Snapshot(), ID: uuid.NewString(), OperatorID: in.OperatorID, BrandID: own.BrandID, CustomerID: in.CustomerID, OwnershipVersion: own.Version, BusinessKey: in.BusinessKey, Fingerprint: fingerprint(in), Kind: kind, QuoteID: &quote.ID, DueMoney: price, PaidATG: paid, PackageGiftATG: quote.GiftATG, InternalMoney: in.InternalMoney, CommissionMoney: in.CommissionMoney, InternalStatus: "none", CoverageStatus: "none", Status: "pending", Period: quote.Period, Timezone: quote.Timezone, SubscriptionID: in.SubscriptionID, CycleDueAt: in.CycleDueAt, ExpiresAt: now.Add(validity(in.Validity)), CreatedAt: now}
 		o.OriginalOperatorID = o.OperatorID
 		o.OriginalOwnershipVersion = o.OwnershipVersion
 		if s.marketing != nil {

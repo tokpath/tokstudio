@@ -1,4 +1,220 @@
 {
+  "同一幂等编号已用于不同请求": {
+    "en": "This idempotency key belongs to a different request.",
+    "ja": "この冪等キーは別のリクエストで使用済みです。",
+    "ru": "Этот ключ идемпотентности относится к другому запросу.",
+    "hi": "यह आइडेम्पोटेंसी कुंजी किसी दूसरे अनुरोध के लिए है।",
+    "ms": "Kunci idempotensi ini telah digunakan untuk permintaan lain.",
+    "th": "คีย์ไอดอมโพเทนซีนี้ใช้กับคำขออื่นแล้ว"
+  },
+  "请求参数格式错误或超出限制": {
+    "en": "Invalid request parameters or limits exceeded.",
+    "ja": "リクエストパラメーターが無効か上限を超えています。",
+    "ru": "Неверные параметры запроса или превышены ограничения.",
+    "hi": "अनुरोध के पैरामीटर अमान्य हैं या सीमा से बाहर हैं।",
+    "ms": "Parameter permintaan tidak sah atau melebihi had.",
+    "th": "พารามิเตอร์คำขอไม่ถูกต้องหรือเกินขีดจำกัด"
+  },
+  "当前经营状态或权限不允许本次操作": {
+    "en": "The current business status or permissions do not allow this operation.",
+    "ja": "現在の営業状態または権限ではこの操作を実行できません。",
+    "ru": "Текущее состояние деятельности или права не позволяют выполнить операцию.",
+    "hi": "वर्तमान कारोबारी स्थिति या अनुमतियाँ इस कार्रवाई की अनुमति नहीं देतीं।",
+    "ms": "Status perniagaan atau kebenaran semasa tidak membenarkan operasi ini.",
+    "th": "สถานะกิจการหรือสิทธิ์ปัจจุบันไม่อนุญาตให้ดำเนินการนี้"
+  },
+  "当前记录与请求存在冲突": {
+    "en": "This request conflicts with an existing record.",
+    "ja": "このリクエストは既存のレコードと競合します。",
+    "ru": "Запрос конфликтует с существующей записью.",
+    "hi": "यह अनुरोध मौजूदा रिकॉर्ड से टकराता है।",
+    "ms": "Permintaan ini bercanggah dengan rekod sedia ada.",
+    "th": "คำขอนี้ขัดแย้งกับรายการที่มีอยู่"
+  },
+  "当前对象状态不允许本次操作": {
+    "en": "The resource is in a state that does not allow this operation.",
+    "ja": "リソースの現在の状態では操作できません。",
+    "ru": "Текущее состояние ресурса не позволяет выполнить операцию.",
+    "hi": "संसाधन की वर्तमान स्थिति इस कार्रवाई की अनुमति नहीं देती।",
+    "ms": "Keadaan semasa sumber tidak membenarkan operasi ini.",
+    "th": "สถานะปัจจุบันของทรัพยากรไม่อนุญาตให้ดำเนินการนี้"
+  },
+  "可售额度不足，本次未发放。": {
+    "en": "Insufficient sales capacity. No ATG was issued.",
+    "ja": "販売可能な枠が不足しているため、ATG は発行されませんでした。",
+    "ru": "Недостаточно лимита продаж. ATG не начислены.",
+    "hi": "बिक्री क्षमता अपर्याप्त है। ATG जारी नहीं किया गया।",
+    "ms": "Kapasiti jualan tidak mencukupi. Tiada ATG dikeluarkan.",
+    "th": "วงเงินที่ขายได้ไม่เพียงพอ จึงไม่ได้ออก ATG"
+  },
+  "请求参数必须是 JSON 对象": {
+    "en": "Request parameters must be a JSON object.",
+    "ja": "リクエストパラメーターは JSON オブジェクトで指定してください。",
+    "ru": "Параметры запроса должны быть объектом JSON.",
+    "hi": "अनुरोध के पैरामीटर JSON ऑब्जेक्ट होने चाहिए।",
+    "ms": "Parameter permintaan mestilah objek JSON.",
+    "th": "พารามิเตอร์คำขอต้องเป็นออบเจ็กต์ JSON"
+  },
+  "请求参数格式错误或含有未知字段": {
+    "en": "Invalid request parameters or unknown fields.",
+    "ja": "リクエストパラメーターが無効か、未知のフィールドが含まれています。",
+    "ru": "Неверные параметры запроса или неизвестные поля.",
+    "hi": "अनुरोध के पैरामीटर अमान्य हैं या उनमें अज्ञात फ़ील्ड हैं।",
+    "ms": "Parameter permintaan tidak sah atau mengandungi medan yang tidak dikenali.",
+    "th": "พารามิเตอร์คำขอไม่ถูกต้องหรือมีฟิลด์ที่ไม่รู้จัก"
+  },
+  "请求必须包含方法名和参数对象": {
+    "en": "The request must contain a method name and a parameters object.",
+    "ja": "メソッド名とパラメーターオブジェクトを指定してください。",
+    "ru": "Запрос должен содержать имя метода и объект параметров.",
+    "hi": "अनुरोध में विधि का नाम और पैरामीटर ऑब्जेक्ट होना चाहिए।",
+    "ms": "Permintaan mesti mengandungi nama kaedah dan objek parameter.",
+    "th": "คำขอต้องมีชื่อเมธอดและออบเจ็กต์พารามิเตอร์"
+  },
+  "写入请求需要 UUID 格式的 Idempotency-Key": {
+    "en": "Write requests require an Idempotency-Key in UUID format.",
+    "ja": "書き込みリクエストには UUID 形式の Idempotency-Key が必要です。",
+    "ru": "Для записи необходим Idempotency-Key формата UUID.",
+    "hi": "लिखने के अनुरोध में UUID प्रारूप का Idempotency-Key आवश्यक है।",
+    "ms": "Permintaan tulis memerlukan Idempotency-Key dalam format UUID.",
+    "th": "คำขอเขียนต้องมี Idempotency-Key ในรูปแบบ UUID"
+  },
+  "管理 API 方法不存在": {
+    "en": "Unknown management API method.",
+    "ja": "管理 API のメソッドが見つかりません。",
+    "ru": "Неизвестный метод API управления.",
+    "hi": "प्रबंधन API की विधि नहीं मिली।",
+    "ms": "Kaedah API pengurusan tidak dikenali.",
+    "th": "ไม่พบเมธอดของ API การจัดการ"
+  },
+  "请选择一个客户标识": {
+    "en": "Provide exactly one customer identifier.",
+    "ja": "顧客識別子を 1 つだけ指定してください。",
+    "ru": "Укажите ровно один идентификатор клиента.",
+    "hi": "ठीक एक ग्राहक पहचानकर्ता दें।",
+    "ms": "Berikan tepat satu pengecam pelanggan.",
+    "th": "ระบุตัวระบุลูกค้าเพียงหนึ่งรายการ"
+  },
+  "客户编号必须是 UUID": {
+    "en": "The customer ID must be a UUID.",
+    "ja": "顧客 ID は UUID で指定してください。",
+    "ru": "ID клиента должен быть UUID.",
+    "hi": "ग्राहक आईडी UUID होनी चाहिए।",
+    "ms": "ID pelanggan mestilah UUID.",
+    "th": "รหัสลูกค้าต้องเป็น UUID"
+  },
+  "外部用户 ID 必须为 1–128 个字符": {
+    "en": "The external user ID must contain 1–128 characters.",
+    "ja": "外部ユーザー ID は 1～128 文字で指定してください。",
+    "ru": "Внешний ID пользователя должен содержать от 1 до 128 символов.",
+    "hi": "बाहरी उपयोगकर्ता आईडी में 1 से 128 वर्ण होने चाहिए।",
+    "ms": "ID pengguna luaran mesti mengandungi 1–128 aksara.",
+    "th": "รหัสผู้ใช้ภายนอกต้องมี 1–128 อักขระ"
+  },
+  "客户名称必须为 1–128 个字符": {
+    "en": "The customer name must contain 1–128 characters.",
+    "ja": "顧客名は 1～128 文字で指定してください。",
+    "ru": "Имя клиента должно содержать от 1 до 128 символов.",
+    "hi": "ग्राहक के नाम में 1 से 128 वर्ण होने चाहिए।",
+    "ms": "Nama pelanggan mesti mengandungi 1–128 aksara.",
+    "th": "ชื่อลูกค้าต้องมี 1–128 อักขระ"
+  },
+  "联系邮箱格式无效": {
+    "en": "The contact email address is invalid.",
+    "ja": "連絡先メールアドレスが無効です。",
+    "ru": "Недействительный контактный адрес электронной почты.",
+    "hi": "संपर्क ईमेल पता अमान्य है।",
+    "ms": "Alamat e-mel hubungan tidak sah.",
+    "th": "ที่อยู่อีเมลติดต่อไม่ถูกต้อง"
+  },
+  "联系邮箱与已有登录身份冲突，请核对客户编号后绑定": {
+    "en": "The contact email conflicts with an existing sign-in identity. Verify the customer ID before linking.",
+    "ja": "連絡先メールが既存のログイン情報と競合しています。顧客 ID を確認してから紐付けてください。",
+    "ru": "Контактный адрес конфликтует с существующими данными для входа. Проверьте ID клиента перед привязкой.",
+    "hi": "संपर्क ईमेल मौजूदा साइन-इन पहचान से टकराता है। लिंक करने से पहले ग्राहक आईडी जाँचें।",
+    "ms": "E-mel hubungan bercanggah dengan identiti log masuk sedia ada. Sahkan ID pelanggan sebelum memautkan.",
+    "th": "อีเมลติดต่อขัดแย้งกับข้อมูลเข้าสู่ระบบที่มีอยู่ โปรดตรวจสอบรหัสลูกค้าก่อนผูกบัญชี"
+  },
+  "绑定需要客户编号及 1–128 字符的外部 ID": {
+    "en": "Linking requires a customer ID and an external ID of 1–128 characters.",
+    "ja": "紐付けには顧客 ID と 1～128 文字の外部 ID が必要です。",
+    "ru": "Для привязки нужны ID клиента и внешний ID из 1–128 символов.",
+    "hi": "लिंक करने के लिए ग्राहक आईडी और 1 से 128 वर्ण की बाहरी आईडी आवश्यक हैं।",
+    "ms": "Pautan memerlukan ID pelanggan dan ID luaran sepanjang 1–128 aksara.",
+    "th": "การผูกบัญชีต้องมีรหัสลูกค้าและรหัสภายนอก 1–128 อักขระ"
+  },
+  "客户编号或外部 ID 已绑定其他记录": {
+    "en": "The customer ID or external ID is already linked to another record.",
+    "ja": "顧客 ID または外部 ID は既に別のレコードに紐付いています。",
+    "ru": "ID клиента или внешний ID уже привязан к другой записи.",
+    "hi": "ग्राहक आईडी या बाहरी आईडी किसी अन्य रिकॉर्ड से पहले से जुड़ी है।",
+    "ms": "ID pelanggan atau ID luaran sudah dipautkan kepada rekod lain.",
+    "th": "รหัสลูกค้าหรือรหัสภายนอกผูกกับรายการอื่นแล้ว"
+  },
+  "批量创建须包含 1–100 项": {
+    "en": "A create batch must contain 1–100 items.",
+    "ja": "一括作成には 1～100 件を指定してください。",
+    "ru": "Пакет создания должен содержать от 1 до 100 записей.",
+    "hi": "बैच निर्माण में 1 से 100 आइटम होने चाहिए।",
+    "ms": "Kelompok penciptaan mesti mengandungi 1–100 item.",
+    "th": "การสร้างแบบกลุ่มต้องมี 1–100 รายการ"
+  },
+  "模型 Key 列表游标无效，请从首页查询": {
+    "en": "Invalid model key cursor. Start from the first page.",
+    "ja": "モデルキーのカーソルが無効です。最初のページから取得してください。",
+    "ru": "Неверный курсор списка ключей моделей. Начните с первой страницы.",
+    "hi": "मॉडल कुंजी सूची का कर्सर अमान्य है। पहले पेज से शुरू करें।",
+    "ms": "Kursor senarai kunci model tidak sah. Mulakan dari halaman pertama.",
+    "th": "เคอร์เซอร์รายการคีย์โมเดลไม่ถูกต้อง โปรดเริ่มจากหน้าแรก"
+  },
+  "limit 须为 1–100 的整数": {
+    "en": "Limit must be an integer from 1 to 100.",
+    "ja": "limit は 1～100 の整数で指定してください。",
+    "ru": "limit должен быть целым числом от 1 до 100.",
+    "hi": "limit 1 से 100 तक का पूर्णांक होना चाहिए।",
+    "ms": "limit mestilah integer antara 1 hingga 100.",
+    "th": "limit ต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 100"
+  },
+  "导入的模型密钥格式不正确": {
+    "en": "The model key to import has an invalid format.",
+    "ja": "インポートするモデルキーの形式が無効です。",
+    "ru": "Неверный формат ключа модели для импорта.",
+    "hi": "आयात की जाने वाली मॉडल कुंजी का प्रारूप अमान्य है।",
+    "ms": "Format kunci model untuk diimport tidak sah.",
+    "th": "คีย์โมเดลที่จะนำเข้ามีรูปแบบไม่ถูกต้อง"
+  },
+  "模型 Key 编号必须是 UUID": {
+    "en": "The model key ID must be a UUID.",
+    "ja": "モデルキー ID は UUID で指定してください。",
+    "ru": "ID ключа модели должен быть UUID.",
+    "hi": "मॉडल कुंजी आईडी UUID होनी चाहिए।",
+    "ms": "ID kunci model mestilah UUID.",
+    "th": "รหัสคีย์โมเดลต้องเป็น UUID"
+  },
+  "当前客户状态不允许本次操作": {
+    "en": "The customer's current status does not allow this operation.",
+    "ja": "顧客の現在の状態では操作できません。",
+    "ru": "Текущее состояние клиента не позволяет выполнить операцию.",
+    "hi": "ग्राहक की वर्तमान स्थिति इस कार्रवाई की अनुमति नहीं देती।",
+    "ms": "Status pelanggan semasa tidak membenarkan operasi ini.",
+    "th": "สถานะปัจจุบันของลูกค้าไม่อนุญาตให้ดำเนินการนี้"
+  },
+  "该密钥已被占用": {
+    "en": "This secret is already in use.",
+    "ja": "このシークレットは既に使用されています。",
+    "ru": "Этот секрет уже используется.",
+    "hi": "यह गुप्त मान पहले से उपयोग में है।",
+    "ms": "Rahsia ini sudah digunakan.",
+    "th": "คีย์ลับนี้ใช้งานอยู่แล้ว"
+  },
+  "管理 Key 无效或不属于当前品牌": {
+    "en": "The management key is invalid for this brand.",
+    "ja": "このブランドに対して管理キーが無効です。",
+    "ru": "Ключ управления недействителен для этого бренда.",
+    "hi": "प्रबंधन कुंजी इस ब्रांड के लिए अमान्य है।",
+    "ms": "Kunci pengurusan tidak sah untuk jenama ini.",
+    "th": "คีย์การจัดการใช้ไม่ได้กับแบรนด์นี้"
+  },
   "通道核实流水或凭证编号": {
     "en": "Provider reference or evidence ID",
     "ja": "決済事業者の照会番号または証憑番号",

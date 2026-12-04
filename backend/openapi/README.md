@@ -2,7 +2,9 @@
 
 `tokenhub.json` is OpenAPI 3.1 for the new application. The old `/admin` and fixed-token contracts have been removed.
 
-Direct API routes start with `/v1`; the browser calls `/api/v1` and the reverse proxy removes `/api`. Browser writes require the actual HttpOnly session, `X-CSRF-Token`, same origin and a UUID `Idempotency-Key`. Model requests use a brand-bound Bearer API Key and accept an optional stable request key up to150 characters. All financial amounts are decimal strings.
+End-user queries use the brand’s model Key at `GET /v1/models`, `GET /v1/balance` and `GET /v1/usage`. An operator management Key calls `POST /api/partner/v1` through the public gateway, with the method in the JSON body. The corresponding application route is `/partner/v1`.
+
+For browser operations, the application routes start with `/v1`. The browser calls `/api/v1` and the reverse proxy removes `/api`. Browser writes require the actual HttpOnly session, `X-CSRF-Token`, same origin and a UUID `Idempotency-Key`. Model requests use a brand-bound Bearer API Key and accept an optional stable request key up to150 characters. All financial amounts are decimal strings.
 
 The contract includes every model protocol, authentication, core customer money/order/key/usage flows, invoice files, refund destination confirmation, and operator read workspaces. Browser response schemas come from `web/lib/contracts.ts`. Regenerate using the bundled or configured Node runtime:
 

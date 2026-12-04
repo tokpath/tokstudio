@@ -21,9 +21,10 @@ import (
 const packageQuoteLifetime = 15 * time.Minute
 
 type packageQuoteInput struct {
-	PlanID             string `json:"plan_id"`
-	OperatorActivityID string `json:"operator_activity_id"`
-	KOLActivityID      string `json:"kol_activity_id"`
+	PlanID             string          `json:"plan_id"`
+	OperatorActivityID string          `json:"operator_activity_id"`
+	KOLActivityID      string          `json:"kol_activity_id"`
+	AmountMoney        *ledger.Decimal `json:"amount_money,omitempty"`
 }
 
 type packageQuotePreview struct {
@@ -42,12 +43,14 @@ type packageQuotePreview struct {
 	TermsSummary    string         `json:"terms_summary"`
 	ExpiresAt       time.Time      `json:"expires_at"`
 	Warnings        []string       `json:"warnings"`
+	ArbitraryAmount bool           `json:"arbitrary_amount,omitempty"`
 }
 
 type checkoutQuote struct {
 	CustomerID, BrandID, OperatorID, PublishedQuoteID, Fingerprint string
 	OwnershipVersion                                               int64
 	Selection                                                      json.RawMessage
+	Monetary                                                       *ledger.MonetarySnapshot
 	Preview                                                        packageQuotePreview
 }
 
@@ -149,10 +152,33 @@ func (a *Application) previewPackageQuote(ctx context.Context, principal organiz
 		if !q.PurchaseAmountMatches(base.Snapshot()) {
 			return commerce.ErrPackagePurchaseOutOfDate
 		}
-		selection, _ := json.Marshal(incentives.ActivitySelection{MerchantCampaignID: in.OperatorActivityID, KOLCampaignID: in.KOLActivityID})
-		m, err := a.Incentives.PreviewQuote(ctx, tx, customer.ID, ownership.OperatorID, q.ID, selection)
-		if err != nil {
-			return err
+		paidATG := q.PaidATG
+		var selection json.RawMessage
+		var monetary *ledger.MonetarySnapshot
+		var warnings []string
+		var m commerce.MarketingQuote
+		if q.ArbitraryAmount {
+			if in.AmountMoney == nil || in.OperatorActivityID != "" || in.KOLActivityID != "" {
+				return commerce.ErrInvalidInput
+			}
+			snapshot := base.Snapshot()
+			paidATG, err = commerce.ArbitraryPurchaseATG(snapshot, *in.AmountMoney)
+			if err != nil {
+				return err
+			}
+			monetary = &snapshot
+			m.FinalMoney = *in.AmountMoney
+			warnings = []string{}
+		} else {
+			if in.AmountMoney != nil {
+				return commerce.ErrInvalidInput
+			}
+			selection, _ = json.Marshal(incentives.ActivitySelection{MerchantCampaignID: in.OperatorActivityID, KOLCampaignID: in.KOLActivityID})
+			m, err = a.Incentives.PreviewQuote(ctx, tx, customer.ID, ownership.OperatorID, q.ID, selection)
+			if err != nil {
+				return err
+			}
+			warnings = []string{"报价预览不会预留活动名额；提交时将重新验证资格及覆盖"}
 		}
 		op, err := a.Organization.GetOperator(ctx, tx, q.OperatorID)
 		if err != nil {
@@ -160,13 +186,13 @@ func (a *Application) previewPackageQuote(ctx context.Context, principal organiz
 		}
 		record = checkoutQuote{
 			CustomerID: customer.ID, BrandID: customer.BrandID, OperatorID: q.OperatorID, OwnershipVersion: ownership.Version,
-			PublishedQuoteID: q.ID, Fingerprint: fingerprint, Selection: selection,
+			PublishedQuoteID: q.ID, Fingerprint: fingerprint, Selection: selection, Monetary: monetary,
 			Preview: packageQuotePreview{
 				ID: id, PlanID: p.ID, PlanName: p.Name, OperatorName: op.Name, AmountMoney: m.FinalMoney,
-				PurchaseATG: q.PaidATG, PlanGiftATG: q.GiftATG, OperatorGiftATG: m.MerchantGiftATG, KOLGiftATG: m.KOLGiftATG,
-				TotalATG: q.PaidATG.Add(q.GiftATG).Add(m.MerchantGiftATG).Add(m.KOLGiftATG), Validity: validity(q.Period),
+				PurchaseATG: paidATG, PlanGiftATG: q.GiftATG, OperatorGiftATG: m.MerchantGiftATG, KOLGiftATG: m.KOLGiftATG,
+				TotalATG: paidATG.Add(q.GiftATG).Add(m.MerchantGiftATG).Add(m.KOLGiftATG), Validity: validity(q.Period),
 				TermsVersion: fmt.Sprintf("%s:%d", q.ID, q.Version), TermsSummary: commerce.PackageTermsSummary(q),
-				ExpiresAt: time.Now().UTC().Add(packageQuoteLifetime), Warnings: []string{"报价预览不会预留活动名额；提交时将重新验证资格及覆盖"},
+				ExpiresAt: time.Now().UTC().Add(packageQuoteLifetime), Warnings: warnings, ArbitraryAmount: q.ArbitraryAmount,
 			},
 		}
 		return nil

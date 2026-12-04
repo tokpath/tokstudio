@@ -103,6 +103,7 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 		if e = json.Unmarshal(req.Settlement, &settlement); e != nil {
 			return e
 		}
+		correctionID := uuid.NewString()
 		reversals := []ledger.GrantReversal{}
 		paid := ledger.Zero()
 		if toReturn.Sign() > 0 {
@@ -113,6 +114,13 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 					return e
 				}
 				weights = append(weights, event.Amount.Sub(previous))
+			}
+			if original := settlement.Customer.ExternalEntryID; original != nil {
+				available, err := s.Ledger.ExternalUsageReversible(ctx, t, *original, req.CustomerID, req.ID)
+				if err != nil {
+					return err
+				}
+				weights = append(weights, available)
 			}
 			parts, e := ledger.Proportional(toReturn, weights)
 			if e != nil {
@@ -137,9 +145,16 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 				reversals = append(reversals, r.Reversal)
 				paid = paid.Add(r.Reversal.PaidMoney)
 			}
+			if original := settlement.Customer.ExternalEntryID; original != nil {
+				if externalAmount := parts[len(parts)-1]; externalAmount.Sign() > 0 {
+					if _, e = s.Ledger.ReverseExternalUsage(ctx, t, in.OperatorID, req.CustomerID, req.ID, *original, correctionID, in.ActorID, in.Evidence, externalAmount, at); e != nil {
+						return e
+					}
+				}
+			}
 		}
 		b, _ := json.Marshal(reversals)
-		out = ChargeCorrection{ID: uuid.NewString(), RequestID: req.ID, OperatorID: in.OperatorID, BusinessKey: in.BusinessKey, Fingerprint: s.fingerprint(in), AmountATG: in.AmountATG, ReturnedATG: toReturn, PaidMoney: paid, Reversals: b, Evidence: in.Evidence, ActorID: in.ActorID, CreatedAt: at}
+		out = ChargeCorrection{ID: correctionID, RequestID: req.ID, OperatorID: in.OperatorID, BusinessKey: in.BusinessKey, Fingerprint: s.fingerprint(in), AmountATG: in.AmountATG, ReturnedATG: toReturn, PaidMoney: paid, Reversals: b, Evidence: in.Evidence, ActorID: in.ActorID, CreatedAt: at}
 		if e = t.Create(&out).Error; e != nil {
 			return e
 		}

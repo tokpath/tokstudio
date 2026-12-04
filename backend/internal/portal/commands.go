@@ -146,7 +146,7 @@ func (a *Application) operatorCommand(c *gin.Context) {
 			in.OperatorID = op.ID
 
 			out, e := a.Commerce.PublishPackage(ctx, tx, in)
-			if e == nil && in.PackageID != "" {
+			if e == nil && in.PackageID != "" && !out.ArbitraryAmount {
 				e = a.enqueuePackageChange(ctx, tx, out, "")
 			}
 			return gin.H{"id": out.PackageID, "status": "published", "version": out.Version}, e

@@ -143,11 +143,11 @@ func (a *Application) customerContext(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		email, err := a.Organization.CustomerEmail(ctx, tx, customerID)
+		profile, err := a.partnerCustomerDTO(ctx, tx, op.ID, customer)
 		if err != nil {
 			return err
 		}
-		out.Subject = entity(customer.ID, customer.Status, own.Version, gin.H{"name": customer.DisplayName, "email": email, "registered_at": customer.RegisteredAt, "ownership_version": own.Version})
+		out.Subject = entity(customer.ID, customer.Status, own.Version, gin.H{"name": customer.DisplayName, "email": profile.Email, "email_verified": profile.EmailVerified, "external_user_id": profile.ExternalUserID, "registered_at": customer.RegisteredAt, "ownership_version": own.Version})
 		if a.contextSection(c, tx, actor, op.ID, "orders") {
 			rows, next, err := customerContextRows(tx.Table("commerce_orders").Where("operator_id=? AND customer_id=?", op.ID, customerID), "orders", filters, func(r commerce.Order) (time.Time, string) { return r.CreatedAt, r.ID })
 			if err != nil {

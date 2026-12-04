@@ -2204,6 +2204,15 @@
     "kind(ledger/requests/procurement), owner_id(pilihan), from, to; pilih julat masa yang terhad.",
     "kind(ledger/requests/procurement), owner_id(optional), from, to; เลือกช่วงเวลาที่จำกัด"
   ],
+  "limit 须为 1–100 的整数": [
+    "limit 须为 1–100 的整数",
+    "Limit must be an integer from 1 to 100.",
+    "limit は 1～100 の整数で指定してください。",
+    "limit должен быть целым числом от 1 до 100.",
+    "limit 1 से 100 तक का पूर्णांक होना चाहिए।",
+    "limit mestilah integer antara 1 hingga 100.",
+    "limit ต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 100"
+  ],
   "lines:[{receipt_id,amount_money}]、details:{title,tax_id,email,address}。同一外部收款跨充值与购包只可开票一次。": [
     "lines:[{receipt_id,amount_money}]、details:{title,tax_id,email,address}。同一外部收款跨充值与购包只可开票一次。",
     "lines:[{receipt_id,amount_money}], details:{title,tax_id,email,address}. The same external receipt can be invoiced only once across top-ups and package purchases.",
@@ -5722,6 +5731,15 @@
     "कार्य प्रकार",
     "Jenis tugas",
     "ประเภทงาน"
+  ],
+  "任意金额": [
+    "任意金额",
+    "Custom amount",
+    "任意の金額",
+    "Произвольная сумма",
+    "मनचाही राशि",
+    "Amaun tersuai",
+    "จำนวนเงินที่กำหนดเอง"
   ],
   "优先使用支付通道报价，通道无报价时使用 Frankfurter 参考汇率。首次外币付款时获取并缓存，之后按设置的间隔自动更新。报价只确定本单付款金额，不换算资产、供应商成本或利润。": [
     "优先使用支付通道报价，通道无报价时使用 Frankfurter 参考汇率。首次外币付款时获取并缓存，之后按设置的间隔自动更新。报价只确定本单付款金额，不换算资产、供应商成本或利润。",
@@ -9367,6 +9385,15 @@
     "फिर मार्ग सेटअप में जोड़ें",
     "Kemudian ikatkannya dalam persediaan laluan",
     "จากนั้นผูกในการตั้งค่าเส้นทาง"
+  ],
+  "写入请求需要 UUID 格式的 Idempotency-Key": [
+    "写入请求需要 UUID 格式的 Idempotency-Key",
+    "Write requests require an Idempotency-Key in UUID format.",
+    "書き込みリクエストには UUID 形式の Idempotency-Key が必要です。",
+    "Для записи необходим Idempotency-Key формата UUID.",
+    "लिखने के अनुरोध में UUID प्रारूप का Idempotency-Key आवश्यक है।",
+    "Permintaan tulis memerlukan Idempotency-Key dalam format UUID.",
+    "คำขอเขียนต้องมี Idempotency-Key ในรูปแบบ UUID"
   ],
   "写明如何核实这笔钱已经付给申请人。": [
     "写明如何核实这笔钱已经付给申请人。",
@@ -13436,6 +13463,15 @@
     "Kapasiti jualan menampung sekurang-kurangnya satu pakej yang layak.",
     "วงเงินขายครอบคลุมแพ็กเกจที่เข้าเงื่อนไขได้อย่างน้อยหนึ่งชุด"
   ],
+  "可售额度不足，本次未发放。": [
+    "可售额度不足，本次未发放。",
+    "Insufficient sales capacity. No ATG was issued.",
+    "販売可能な枠が不足しているため、ATG は発行されませんでした。",
+    "Недостаточно лимита продаж. ATG не начислены.",
+    "बिक्री क्षमता अपर्याप्त है। ATG जारी नहीं किया गया।",
+    "Kapasiti jualan tidak mencukupi. Tiada ATG dikeluarkan.",
+    "วงเงินที่ขายได้ไม่เพียงพอ จึงไม่ได้ออก ATG"
+  ],
   "可填写已约定的联系或交付安排。": [
     "可填写已约定的联系或交付安排。",
     "Optionally describe the agreed contact or handover arrangements.",
@@ -14074,6 +14110,15 @@
     "एक ही KOL के अभियानों में एक ग्राहक की संचयी उपयोग सीमा। शून्य अलग अभियान-पार सीमा नहीं जोड़ता। प्रत्येक अभियान की अपनी प्रति ग्राहक और कुल सीमाएँ फिर भी लागू हैं। लंबित ऑर्डर उपयोग आरक्षित करते हैं; पूरा होने पर उनका उपयोग होता है और विफलता या बंद होने पर वे मुक्त होते हैं।",
     "Had penggunaan terkumpul untuk satu pelanggan merentas kempen daripada KOL yang sama. Sifar tidak menambah had merentas kempen berasingan. Had setiap pelanggan dan jumlah setiap kempen masih terpakai. Pesanan tertunda merizabkan penggunaan; penyelesaian menggunakannya, manakala kegagalan atau penutupan melepaskannya.",
     "ขีดจำกัดการใช้สะสมของลูกค้าหนึ่งคนข้ามแคมเปญจาก KOL เดียวกัน ศูนย์หมายถึงไม่มีขีดจำกัดข้ามแคมเปญเพิ่มเติม ขีดจำกัดต่อลูกค้าและยอดรวมของแต่ละแคมเปญยังมีผล คำสั่งซื้อที่รอดำเนินการกันสิทธิ์ใช้ไว้ เมื่อสำเร็จจึงใช้ไป ส่วนที่ล้มเหลวหรือปิดจะปล่อยคืน"
+  ],
+  "同一幂等编号已用于不同请求": [
+    "同一幂等编号已用于不同请求",
+    "This idempotency key belongs to a different request.",
+    "この冪等キーは別のリクエストで使用済みです。",
+    "Этот ключ идемпотентности относится к другому запросу.",
+    "यह आइडेम्पोटेंसी कुंजी किसी दूसरे अनुरोध के लिए है।",
+    "Kunci idempotensi ini telah digunakan untuk permintaan lain.",
+    "คีย์ไอดอมโพเทนซีนี้ใช้กับคำขออื่นแล้ว"
   ],
   "同一数据库快照列示清算币种业务事实与各币种原始收支。供应商参考、报告与登记成本分别呈现，不折算，不计算跨币种利润。": [
     "同一数据库快照列示清算币种业务事实与各币种原始收支。供应商参考、报告与登记成本分别呈现，不折算，不计算跨币种利润。",
@@ -15145,6 +15190,15 @@
     "नई विंडो में ऑर्डर रिकॉर्ड जाँचें",
     "Semak rekod pesanan dalam tetingkap baharu",
     "ตรวจสอบระเบียนคำสั่งซื้อในหน้าต่างใหม่"
+  ],
+  "在服务端调用经营方管理 API，管理本方直属客户、模型 Key 和外部 ATG。": [
+    "在服务端调用经营方管理 API，管理本方直属客户、模型 Key 和外部 ATG。",
+    "Use the operator management API on your server to manage your direct customers, model keys and external ATG.",
+    "サーバーから運営者管理 API を呼び出し、直属顧客、モデルキー、外部 ATG を管理します。",
+    "Вызовите API управления оператора на сервере, чтобы управлять своими клиентами, ключами моделей и внешними ATG.",
+    "अपने सीधे ग्राहकों, मॉडल कुंजियों और बाहरी ATG को प्रबंधित करने के लिए सर्वर से संचालक प्रबंधन API का उपयोग करें।",
+    "Gunakan API pengurusan pengendali pada pelayan untuk mengurus pelanggan langsung, kunci model dan ATG luaran.",
+    "เรียก API การจัดการของผู้ดำเนินการจากเซิร์ฟเวอร์เพื่อจัดการลูกค้าโดยตรง คีย์โมเดล และ ATG ภายนอก"
   ],
   "在核实期限内未确认用量。本次未扣费，预占已释放。": [
     "在核实期限内未确认用量。本次未扣费，预占已释放。",
@@ -16351,6 +16405,24 @@
     "बाहरी नकद हस्तांतरण",
     "Pemindahan tunai luaran",
     "การโอนเงินสดภายนอก"
+  ],
+  "外部用户 ID": [
+    "外部用户 ID",
+    "External user ID",
+    "外部ユーザー ID",
+    "Внешний ID пользователя",
+    "बाहरी उपयोगकर्ता आईडी",
+    "ID pengguna luaran",
+    "รหัสผู้ใช้ภายนอก"
+  ],
+  "外部用户 ID 必须为 1–128 个字符": [
+    "外部用户 ID 必须为 1–128 个字符",
+    "The external user ID must contain 1–128 characters.",
+    "外部ユーザー ID は 1～128 文字で指定してください。",
+    "Внешний ID пользователя должен содержать от 1 до 128 символов.",
+    "बाहरी उपयोगकर्ता आईडी में 1 से 128 वर्ण होने चाहिए।",
+    "ID pengguna luaran mesti mengandungi 1–128 aksara.",
+    "รหัสผู้ใช้ภายนอกต้องมี 1–128 อักขระ"
   ],
   "外部真实拒付先登记损失，再追溯原收款来源。无效付款与经营方收款风险分别处理，不能把正常客户权益直接抹去。": [
     "外部真实拒付先登记损失，再追溯原收款来源。无效付款与经营方收款风险分别处理，不能把正常客户权益直接抹去。",
@@ -18098,6 +18170,15 @@
     "Pelanggan boleh menerima kelayakan KOL tanpa memenuhi ambang perbelanjaan. Sistem merekodkan sebab, kakitangan dan masa berkuat kuasa.",
     "ลูกค้าสามารถรับสิทธิ์ KOL โดยไม่ต้องมียอดใช้จ่ายถึงเกณฑ์ ระบบจะบันทึกเหตุผล ผู้ดำเนินการ และเวลาที่มีผล"
   ],
+  "客户名称必须为 1–128 个字符": [
+    "客户名称必须为 1–128 个字符",
+    "The customer name must contain 1–128 characters.",
+    "顧客名は 1～128 文字で指定してください。",
+    "Имя клиента должно содержать от 1 до 128 символов.",
+    "ग्राहक के नाम में 1 से 128 वर्ण होने चाहिए।",
+    "Nama pelanggan mesti mengandungi 1–128 aksara.",
+    "ชื่อลูกค้าต้องมี 1–128 อักขระ"
+  ],
   "客户填写的收款资料": [
     "客户填写的收款资料",
     "Recipient details customers provide",
@@ -18304,6 +18385,33 @@
     "ग्राहक ID",
     "ID pelanggan",
     "ID ลูกค้า"
+  ],
+  "客户编号必须是 UUID": [
+    "客户编号必须是 UUID",
+    "The customer ID must be a UUID.",
+    "顧客 ID は UUID で指定してください。",
+    "ID клиента должен быть UUID.",
+    "ग्राहक आईडी UUID होनी चाहिए।",
+    "ID pelanggan mestilah UUID.",
+    "รหัสลูกค้าต้องเป็น UUID"
+  ],
+  "客户编号或外部 ID 已绑定其他记录": [
+    "客户编号或外部 ID 已绑定其他记录",
+    "The customer ID or external ID is already linked to another record.",
+    "顧客 ID または外部 ID は既に別のレコードに紐付いています。",
+    "ID клиента или внешний ID уже привязан к другой записи.",
+    "ग्राहक आईडी या बाहरी आईडी किसी अन्य रिकॉर्ड से पहले से जुड़ी है।",
+    "ID pelanggan atau ID luaran sudah dipautkan kepada rekod lain.",
+    "รหัสลูกค้าหรือรหัสภายนอกผูกกับรายการอื่นแล้ว"
+  ],
+  "客户自填金额，按基础比例购买 ATG。": [
+    "客户自填金额，按基础比例购买 ATG。",
+    "Customers enter an amount to buy ATG at the base conversion rate.",
+    "顧客が金額を入力し、基本換算レートで ATG を購入します。",
+    "Клиенты указывают сумму и покупают ATG по базовому курсу.",
+    "ग्राहक राशि दर्ज कर आधार रूपांतरण दर पर ATG खरीदते हैं।",
+    "Pelanggan memasukkan amaun untuk membeli ATG pada kadar penukaran asas.",
+    "ลูกค้ากรอกจำนวนเงินเพื่อซื้อ ATG ตามอัตราแปลงพื้นฐาน"
   ],
   "客户要求一段一段返回时，选「是」。这不影响预估金额。": [
     "客户要求一段一段返回时，选「是」。这不影响预估金额。",
@@ -18665,6 +18773,15 @@
     "Import kelayakan",
     "นำเข้าข้อมูลการรับรอง"
   ],
+  "导入的模型密钥格式不正确": [
+    "导入的模型密钥格式不正确",
+    "The model key to import has an invalid format.",
+    "インポートするモデルキーの形式が無効です。",
+    "Неверный формат ключа модели для импорта.",
+    "आयात की जाने वाली मॉडल कुंजी का प्रारूप अमान्य है।",
+    "Format kunci model untuk diimport tidak sah.",
+    "คีย์โมเดลที่จะนำเข้ามีรูปแบบไม่ถูกต้อง"
+  ],
   "导出业务": [
     "导出业务",
     "Export domain",
@@ -18889,6 +19006,15 @@
     "अभी सत्यापित नहीं हो पाया है कि भुगतान मूल ऑर्डर की समयसीमा में हुआ था। प्राप्त राशि का रिकॉर्ड सुरक्षित है। मूल ऑर्डर और भुगतान का प्रमाण जाँचें।",
     "Pembayaran dalam tempoh pesanan asal masih belum dapat disahkan. Penerimaan sebenar telah disimpan. Semak pesanan asal dan bukti pembayaran.",
     "ยังยืนยันไม่ได้ว่าชำระเงินภายในกำหนดของคำสั่งซื้อเดิม ระบบเก็บข้อมูลเงินที่ได้รับจริงไว้ โปรดตรวจสอบคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
+  ],
+  "尚无管理 Key": [
+    "尚无管理 Key",
+    "No management keys yet",
+    "管理キーはまだありません",
+    "Ключей управления пока нет",
+    "अभी कोई प्रबंधन कुंजी नहीं है",
+    "Belum ada kunci pengurusan",
+    "ยังไม่มีคีย์การจัดการ"
   ],
   "尚无额度扣减来源记录。": [
     "尚无额度扣减来源记录。",
@@ -22355,6 +22481,15 @@
     "Arahan pembayaran sebenar semasa",
     "คำสั่งชำระเงินจริงปัจจุบัน"
   ],
+  "当前客户状态不允许本次操作": [
+    "当前客户状态不允许本次操作",
+    "The customer's current status does not allow this operation.",
+    "顧客の現在の状態では操作できません。",
+    "Текущее состояние клиента не позволяет выполнить операцию.",
+    "ग्राहक की वर्तमान स्थिति इस कार्रवाई की अनुमति नहीं देती।",
+    "Status pelanggan semasa tidak membenarkan operasi ini.",
+    "สถานะปัจจุบันของลูกค้าไม่อนุญาตให้ดำเนินการนี้"
+  ],
   "当前密码": [
     "当前密码",
     "Current password",
@@ -22363,6 +22498,15 @@
     "वर्तमान पासवर्ड",
     "Kata laluan semasa",
     "รหัสผ่านปัจจุบัน"
+  ],
+  "当前对象状态不允许本次操作": [
+    "当前对象状态不允许本次操作",
+    "The resource is in a state that does not allow this operation.",
+    "リソースの現在の状態では操作できません。",
+    "Текущее состояние ресурса не позволяет выполнить операцию.",
+    "संसाधन की वर्तमान स्थिति इस कार्रवाई की अनुमति नहीं देती।",
+    "Keadaan semasa sumber tidak membenarkan operasi ini.",
+    "สถานะปัจจุบันของทรัพยากรไม่อนุญาตให้ดำเนินการนี้"
   ],
   "当前尚未取得可用的 KOL 推广资格。可以在邀请与收益页查看资格金额及功能状态。": [
     "当前尚未取得可用的 KOL 推广资格。可以在邀请与收益页查看资格金额及功能状态。",
@@ -22751,6 +22895,15 @@
     "Pengendali semasa belum mengkonfigurasi e-mel pengesahan. Hubungi pengendali.",
     "ผู้ดำเนินงานปัจจุบันยังไม่ได้ตั้งค่าอีเมลยืนยัน โปรดติดต่อผู้ดำเนินงาน"
   ],
+  "当前经营状态或权限不允许本次操作": [
+    "当前经营状态或权限不允许本次操作",
+    "The current business status or permissions do not allow this operation.",
+    "現在の営業状態または権限ではこの操作を実行できません。",
+    "Текущее состояние деятельности или права не позволяют выполнить операцию.",
+    "वर्तमान कारोबारी स्थिति या अनुमतियाँ इस कार्रवाई की अनुमति नहीं देतीं।",
+    "Status perniagaan atau kebenaran semasa tidak membenarkan operasi ini.",
+    "สถานะกิจการหรือสิทธิ์ปัจจุบันไม่อนุญาตให้ดำเนินการนี้"
+  ],
   "当前经营范围的真实记录；金额按原始高精度十进制展示": [
     "当前经营范围的真实记录；金额按原始高精度十进制展示",
     "Actual records in the current operator scope; amounts retain their original high-precision decimal representation",
@@ -22795,6 +22948,15 @@
     "वर्तमान नियम संस्करण (अपने आप भरा गया)",
     "Versi peraturan semasa (diisi secara automatik)",
     "เวอร์ชันกฎปัจจุบัน (กรอกอัตโนมัติ)"
+  ],
+  "当前记录与请求存在冲突": [
+    "当前记录与请求存在冲突",
+    "This request conflicts with an existing record.",
+    "このリクエストは既存のレコードと競合します。",
+    "Запрос конфликтует с существующей записью.",
+    "यह अनुरोध मौजूदा रिकॉर्ड से टकराता है।",
+    "Permintaan ini bercanggah dengan rekod sedia ada.",
+    "คำขอนี้ขัดแย้งกับรายการที่มีอยู่"
   ],
   "当前记录版本由系统带入，用于防止两人同时编辑相互覆盖。如果记录已更新，请重新读取后再提交，不需要自己猜版本号。": [
     "当前记录版本由系统带入，用于防止两人同时编辑相互覆盖。如果记录已更新，请重新读取后再提交，不需要自己猜版本号。",
@@ -24613,6 +24775,15 @@
     "थोक बिक्री राशि",
     "Jumlah jualan borong",
     "จำนวนเงินขายส่ง"
+  ],
+  "批量创建须包含 1–100 项": [
+    "批量创建须包含 1–100 项",
+    "A create batch must contain 1–100 items.",
+    "一括作成には 1～100 件を指定してください。",
+    "Пакет создания должен содержать от 1 до 100 записей.",
+    "बैच निर्माण में 1 से 100 आइटम होने चाहिए।",
+    "Kelompok penciptaan mesti mengandungi 1–100 item.",
+    "การสร้างแบบกลุ่มต้องมี 1–100 รายการ"
   ],
   "找到客户": [
     "找到客户",
@@ -26828,6 +26999,15 @@
     "Cari tajuk, kandungan atau rujukan pemberitahuan",
     "ค้นหาชื่อ เนื้อหา หรือข้อมูลอ้างอิงการแจ้งเตือน"
   ],
+  "撤销后此管理密钥立即失效。": [
+    "撤销后此管理密钥立即失效。",
+    "Revocation invalidates this management key immediately.",
+    "失効すると、この管理キーは直ちに無効になります。",
+    "После отзыва этот ключ управления сразу становится недействительным.",
+    "रद्द करते ही यह प्रबंधन कुंजी अमान्य हो जाएगी।",
+    "Kunci pengurusan ini serta-merta tidak sah selepas dibatalkan.",
+    "เมื่อเพิกถอนแล้ว คีย์การจัดการนี้จะใช้ไม่ได้ทันที"
+  ],
   "撤销授权待生效": [
     "撤销授权待生效",
     "Revocation scheduled",
@@ -26845,6 +27025,15 @@
     "निष्पादित न किया गया अनुरोध वापस लें",
     "Tarik balik permintaan yang belum dilaksanakan",
     "ถอนคำขอที่ยังไม่ดำเนินการ"
+  ],
+  "撤销管理 Key": [
+    "撤销管理 Key",
+    "Revoke management key",
+    "管理キーを失効",
+    "Отозвать ключ управления",
+    "प्रबंधन कुंजी रद्द करें",
+    "Batalkan kunci pengurusan",
+    "เพิกถอนคีย์การจัดการ"
   ],
   "操作": [
     "操作",
@@ -26899,6 +27088,15 @@
     "कार्रवाई पूरी हुई",
     "Operasi selesai",
     "ดำเนินการเสร็จแล้ว"
+  ],
+  "操作已完成，原密钥响应无法再次读取。需要密钥时请轮换。": [
+    "操作已完成，原密钥响应无法再次读取。需要密钥时请轮换。",
+    "The operation completed. Rotate the key to obtain a new secret.",
+    "操作は完了しました。新しいシークレットが必要な場合はキーをローテーションしてください。",
+    "Операция завершена. Для получения нового секрета смените ключ.",
+    "कार्रवाई पूरी हुई। नया गुप्त मान पाने के लिए कुंजी बदलें।",
+    "Operasi selesai. Tukar kunci untuk mendapatkan rahsia baharu.",
+    "ดำเนินการเสร็จแล้ว หมุนเวียนคีย์เพื่อรับคีย์ลับใหม่"
   ],
   "操作结果待核实，配置已锁定，再次提交会重试原请求。": [
     "操作结果待核实，配置已锁定，再次提交会重试原请求。",
@@ -29906,6 +30104,15 @@
     "Kos pembekal tidak disahkan: {costs} · Fi tertunda: {fees} · Pelaksanaan bayaran balik tertunda: {refunds} · Ketidakpadanan bayaran balik: {mismatches}; baki tanggungjawab",
     "ต้นทุนผู้จัดหาที่ยังไม่ตรวจสอบ: {costs} · ค่าธรรมเนียมค้าง: {fees} · การคืนเงินที่ยังดำเนินการไม่เสร็จ: {refunds} · ส่วนต่างการคืนเงิน: {mismatches}; ภาระที่เหลือ"
   ],
+  "未核验的联系邮箱": [
+    "未核验的联系邮箱",
+    "Unverified contact email",
+    "未確認の連絡先メール",
+    "Неподтверждённый контактный адрес",
+    "असत्यापित संपर्क ईमेल",
+    "E-mel hubungan belum disahkan",
+    "อีเมลติดต่อที่ยังไม่ได้ยืนยัน"
+  ],
   "未派发": [
     "未派发",
     "Not dispatched",
@@ -31535,6 +31742,15 @@
     "ID pemberian kredit",
     "ID การให้เครดิต"
   ],
+  "权限不足": [
+    "权限不足",
+    "Access denied",
+    "アクセス権限がありません",
+    "Недостаточно прав",
+    "अनुमति नहीं है",
+    "Akses ditolak",
+    "สิทธิ์ไม่เพียงพอ"
+  ],
   "材料来自对应支付商户后台，必须属于本经营方的实际商户。保存后不回显敏感值；修改时留空通常表示沿用，实际启用仍会检查必需材料。": [
     "材料来自对应支付商户后台，必须属于本经营方的实际商户。保存后不回显敏感值；修改时留空通常表示沿用，实际启用仍会检查必需材料。",
     "Obtain credentials from this operator’s payment merchant account. Sensitive values are not returned after saving. Blank edits normally preserve them; activation still checks required materials.",
@@ -33037,6 +33253,24 @@
     "मॉडल",
     "Model",
     "โมเดล"
+  ],
+  "模型 Key 列表游标无效，请从首页查询": [
+    "模型 Key 列表游标无效，请从首页查询",
+    "Invalid model key cursor. Start from the first page.",
+    "モデルキーのカーソルが無効です。最初のページから取得してください。",
+    "Неверный курсор списка ключей моделей. Начните с первой страницы.",
+    "मॉडल कुंजी सूची का कर्सर अमान्य है। पहले पेज से शुरू करें।",
+    "Kursor senarai kunci model tidak sah. Mulakan dari halaman pertama.",
+    "เคอร์เซอร์รายการคีย์โมเดลไม่ถูกต้อง โปรดเริ่มจากหน้าแรก"
+  ],
+  "模型 Key 编号必须是 UUID": [
+    "模型 Key 编号必须是 UUID",
+    "The model key ID must be a UUID.",
+    "モデルキー ID は UUID で指定してください。",
+    "ID ключа модели должен быть UUID.",
+    "मॉडल कुंजी आईडी UUID होनी चाहिए।",
+    "ID kunci model mestilah UUID.",
+    "รหัสคีย์โมเดลต้องเป็น UUID"
   ],
   "模型/资源": [
     "模型/资源",
@@ -38636,6 +38870,15 @@
     "Tapis mengikut status",
     "กรองตามสถานะ"
   ],
+  "签发管理 Key": [
+    "签发管理 Key",
+    "Issue management key",
+    "管理キーを発行",
+    "Выпустить ключ управления",
+    "प्रबंधन कुंजी जारी करें",
+    "Keluarkan kunci pengurusan",
+    "ออกคีย์การจัดการ"
+  ],
   "管理 API Key": [
     "管理 API Key",
     "Manage API Keys",
@@ -38644,6 +38887,15 @@
     "API Key प्रबंधित करें",
     "Urus API Key",
     "จัดการ API Key"
+  ],
+  "管理 API 方法不存在": [
+    "管理 API 方法不存在",
+    "Unknown management API method.",
+    "管理 API のメソッドが見つかりません。",
+    "Неизвестный метод API управления.",
+    "प्रबंधन API की विधि नहीं मिली।",
+    "Kaedah API pengurusan tidak dikenali.",
+    "ไม่พบเมธอดของ API การจัดการ"
   ],
   "管理 KOL 推广活动": [
     "管理 KOL 推广活动",
@@ -38662,6 +38914,15 @@
     "Key प्रबंधित करें",
     "Urus Key",
     "จัดการ Key"
+  ],
+  "管理 Key 无效或不属于当前品牌": [
+    "管理 Key 无效或不属于当前品牌",
+    "The management key is invalid for this brand.",
+    "このブランドに対して管理キーが無効です。",
+    "Ключ управления недействителен для этого бренда.",
+    "प्रबंधन कुंजी इस ब्रांड के लिए अमान्य है।",
+    "Kunci pengurusan tidak sah untuk jenama ini.",
+    "คีย์การจัดการใช้ไม่ได้กับแบรนด์นี้"
   ],
   "管理上架模型与各层调用价": [
     "管理上架模型与各层调用价",
@@ -38761,6 +39022,15 @@
     "Key प्रबंधित करें",
     "Urus Key",
     "จัดการ Key"
+  ],
+  "管理密钥只显示一次，请立即保存到服务端。": [
+    "管理密钥只显示一次，请立即保存到服务端。",
+    "This management secret is shown once. Save it on your server now.",
+    "管理シークレットの表示は一度限りです。今すぐサーバーに保存してください。",
+    "Секрет ключа управления отображается один раз. Сохраните его на сервере.",
+    "प्रबंधन की गुप्त कुंजी केवल एक बार दिखती है। इसे अभी सर्वर पर सहेजें।",
+    "Rahsia pengurusan ini dipaparkan sekali sahaja. Simpan pada pelayan sekarang.",
+    "ระบบแสดงคีย์ลับการจัดการเพียงครั้งเดียว โปรดบันทึกไว้บนเซิร์ฟเวอร์ตอนนี้"
   ],
   "管理应用 Key": [
     "管理应用 Key",
@@ -39644,6 +39914,15 @@
     "Pengendali mengesahkan pembatalan pesanan pembelian belum dibayar",
     "ผู้ดำเนินงานยืนยันการยกเลิกคำสั่งซื้อที่ยังไม่ชำระ"
   ],
+  "经营方管理 Key": [
+    "经营方管理 Key",
+    "Operator management keys",
+    "運営者の管理キー",
+    "Ключи управления оператора",
+    "संचालक की प्रबंधन कुंजियाँ",
+    "Kunci pengurusan pengendali",
+    "คีย์การจัดการของผู้ดำเนินการ"
+  ],
   "经营方编号": [
     "经营方编号",
     "Operator ID",
@@ -39895,6 +40174,15 @@
     "जुड़े आपूर्तिकर्ता मॉडल",
     "Model pembekal yang terikat",
     "โมเดลผู้ให้บริการที่ผูกไว้"
+  ],
+  "绑定需要客户编号及 1–128 字符的外部 ID": [
+    "绑定需要客户编号及 1–128 字符的外部 ID",
+    "Linking requires a customer ID and an external ID of 1–128 characters.",
+    "紐付けには顧客 ID と 1～128 文字の外部 ID が必要です。",
+    "Для привязки нужны ID клиента и внешний ID из 1–128 символов.",
+    "लिंक करने के लिए ग्राहक आईडी और 1 से 128 वर्ण की बाहरी आईडी आवश्यक हैं।",
+    "Pautan memerlukan ID pelanggan dan ID luaran sepanjang 1–128 aksara.",
+    "การผูกบัญชีต้องมีรหัสลูกค้าและรหัสภายนอก 1–128 อักขระ"
   ],
   "结束": [
     "结束",
@@ -40814,6 +41102,24 @@
     "USD sesaat",
     "USD ต่อวินาที"
   ],
+  "联系邮箱与已有登录身份冲突，请核对客户编号后绑定": [
+    "联系邮箱与已有登录身份冲突，请核对客户编号后绑定",
+    "The contact email conflicts with an existing sign-in identity. Verify the customer ID before linking.",
+    "連絡先メールが既存のログイン情報と競合しています。顧客 ID を確認してから紐付けてください。",
+    "Контактный адрес конфликтует с существующими данными для входа. Проверьте ID клиента перед привязкой.",
+    "संपर्क ईमेल मौजूदा साइन-इन पहचान से टकराता है। लिंक करने से पहले ग्राहक आईडी जाँचें।",
+    "E-mel hubungan bercanggah dengan identiti log masuk sedia ada. Sahkan ID pelanggan sebelum memautkan.",
+    "อีเมลติดต่อขัดแย้งกับข้อมูลเข้าสู่ระบบที่มีอยู่ โปรดตรวจสอบรหัสลูกค้าก่อนผูกบัญชี"
+  ],
+  "联系邮箱格式无效": [
+    "联系邮箱格式无效",
+    "The contact email address is invalid.",
+    "連絡先メールアドレスが無効です。",
+    "Недействительный контактный адрес электронной почты.",
+    "संपर्क ईमेल पता अमान्य है।",
+    "Alamat e-mel hubungan tidak sah.",
+    "ที่อยู่อีเมลติดต่อไม่ถูกต้อง"
+  ],
   "背景色": [
     "背景色",
     "Background color",
@@ -41074,6 +41380,15 @@
     "स्वतः अनुसरण में इस संचालक के लिए सीधे मूल संचालक का आपूर्ति मूल्य उपयोग होना चाहिए।",
     "Ikut automatik mesti menggunakan harga bekalan induk langsung untuk pengendali ini.",
     "การติดตามอัตโนมัติต้องใช้ราคาจัดหาจากระดับแม่โดยตรงสำหรับผู้ดำเนินงานรายนี้"
+  ],
+  "自填金额，按基础比例购买 ATG。": [
+    "自填金额，按基础比例购买 ATG。",
+    "Enter an amount to buy ATG at the base conversion rate.",
+    "金額を入力し、基本換算レートで ATG を購入します。",
+    "Введите сумму, чтобы купить ATG по базовому курсу.",
+    "आधार रूपांतरण दर पर ATG खरीदने के लिए राशि दर्ज करें।",
+    "Masukkan amaun untuk membeli ATG pada kadar penukaran asas.",
+    "กรอกจำนวนเงินเพื่อซื้อ ATG ตามอัตราแปลงพื้นฐาน"
   ],
   "自定义发信名称": [
     "自定义发信名称",
@@ -42893,6 +43208,15 @@
     "Jenama ini tidak menyokong konfigurasi tersuai.",
     "แบรนด์นี้ไม่รองรับการตั้งค่าเฉพาะ"
   ],
+  "该密钥已被占用": [
+    "该密钥已被占用",
+    "This secret is already in use.",
+    "このシークレットは既に使用されています。",
+    "Этот секрет уже используется.",
+    "यह गुप्त मान पहले से उपयोग में है।",
+    "Rahsia ini sudah digunakan.",
+    "คีย์ลับนี้ใช้งานอยู่แล้ว"
+  ],
   "该报价已停用，请联系供货方确认。": [
     "该报价已停用，请联系供货方确认。",
     "This quote is disabled. Contact the supplier.",
@@ -43703,6 +44027,15 @@
     "Format kandungan permintaan tidak sah",
     "รูปแบบเนื้อหาคำขอไม่ถูกต้อง"
   ],
+  "请求参数必须是 JSON 对象": [
+    "请求参数必须是 JSON 对象",
+    "Request parameters must be a JSON object.",
+    "リクエストパラメーターは JSON オブジェクトで指定してください。",
+    "Параметры запроса должны быть объектом JSON.",
+    "अनुरोध के पैरामीटर JSON ऑब्जेक्ट होने चाहिए।",
+    "Parameter permintaan mestilah objek JSON.",
+    "พารามิเตอร์คำขอต้องเป็นออบเจ็กต์ JSON"
+  ],
   "请求参数无效": [
     "请求参数无效",
     "The request parameters are invalid.",
@@ -43711,6 +44044,24 @@
     "अनुरोध पैरामीटर अमान्य हैं।",
     "Parameter permintaan tidak sah.",
     "พารามิเตอร์คำขอไม่ถูกต้อง"
+  ],
+  "请求参数格式错误或含有未知字段": [
+    "请求参数格式错误或含有未知字段",
+    "Invalid request parameters or unknown fields.",
+    "リクエストパラメーターが無効か、未知のフィールドが含まれています。",
+    "Неверные параметры запроса или неизвестные поля.",
+    "अनुरोध के पैरामीटर अमान्य हैं या उनमें अज्ञात फ़ील्ड हैं।",
+    "Parameter permintaan tidak sah atau mengandungi medan yang tidak dikenali.",
+    "พารามิเตอร์คำขอไม่ถูกต้องหรือมีฟิลด์ที่ไม่รู้จัก"
+  ],
+  "请求参数格式错误或超出限制": [
+    "请求参数格式错误或超出限制",
+    "Invalid request parameters or limits exceeded.",
+    "リクエストパラメーターが無効か上限を超えています。",
+    "Неверные параметры запроса или превышены ограничения.",
+    "अनुरोध के पैरामीटर अमान्य हैं या सीमा से बाहर हैं।",
+    "Parameter permintaan tidak sah atau melebihi had.",
+    "พารามิเตอร์คำขอไม่ถูกต้องหรือเกินขีดจำกัด"
   ],
   "请求只能包含一个 JSON 对象": [
     "请求只能包含一个 JSON 对象",
@@ -43729,6 +44080,15 @@
     "चल रहे अनुरोधों के लिए आरक्षित",
     "Dirizabkan untuk permintaan yang sedang diproses",
     "สำรองสำหรับคำขอที่กำลังดำเนินการ"
+  ],
+  "请求必须包含方法名和参数对象": [
+    "请求必须包含方法名和参数对象",
+    "The request must contain a method name and a parameters object.",
+    "メソッド名とパラメーターオブジェクトを指定してください。",
+    "Запрос должен содержать имя метода и объект параметров.",
+    "अनुरोध में विधि का नाम और पैरामीटर ऑब्जेक्ट होना चाहिए।",
+    "Permintaan mesti mengandungi nama kaedah dan objek parameter.",
+    "คำขอต้องมีชื่อเมธอดและออบเจ็กต์พารามิเตอร์"
   ],
   "请求或尝试编号": [
     "请求或尝试编号",
@@ -44027,6 +44387,15 @@
     "Masukkan jumlah pengeluaran.",
     "ระบุจำนวนถอนเงิน"
   ],
+  "请输入有效的购买金额。": [
+    "请输入有效的购买金额。",
+    "Enter a valid purchase amount.",
+    "有効な購入金額を入力してください。",
+    "Введите допустимую сумму покупки.",
+    "मान्य खरीद राशि दर्ज करें।",
+    "Masukkan amaun pembelian yang sah.",
+    "กรอกจำนวนเงินซื้อที่ถูกต้อง"
+  ],
   "请输入非负十进制 结算币种 金额，最多 24 位小数。": [
     "请输入非负十进制 结算币种 金额，最多 24 位小数。",
     "Enter a non-negative decimal settlement currency amount with up to 24 decimal places.",
@@ -44062,6 +44431,15 @@
     "विकल्प चुनें",
     "Pilih pilihan",
     "เลือกตัวเลือก"
+  ],
+  "请选择一个客户标识": [
+    "请选择一个客户标识",
+    "Provide exactly one customer identifier.",
+    "顧客識別子を 1 つだけ指定してください。",
+    "Укажите ровно один идентификатор клиента.",
+    "ठीक एक ग्राहक पहचानकर्ता दें।",
+    "Berikan tepat satu pengecam pelanggan.",
+    "ระบุตัวระบุลูกค้าเพียงหนึ่งรายการ"
   ],
   "请选择不超过 2 MB 的 PNG、JPEG 或 WebP 图片。": [
     "请选择不超过 2 MB 的 PNG、JPEG 或 WebP 图片。",
@@ -45242,6 +45620,15 @@
     "Beli pakej kredit bersama",
     "ซื้อแพ็กเกจเครดิตร่วม"
   ],
+  "购买金额 结算币种": [
+    "购买金额 结算币种",
+    "Purchase amount (settlement currency)",
+    "購入金額（決済通貨）",
+    "Сумма покупки (валюта расчётов)",
+    "खरीद राशि (निपटान मुद्रा)",
+    "Amaun pembelian (mata wang penyelesaian)",
+    "จำนวนเงินที่ซื้อ (สกุลเงินที่ใช้ชำระบัญชี)"
+  ],
   "购买额度": [
     "购买额度",
     "Purchased credit",
@@ -46052,6 +46439,24 @@
     "Gilirkan kelayakan",
     "หมุนเวียนข้อมูลรับรอง"
   ],
+  "轮换后原管理密钥立即失效。": [
+    "轮换后原管理密钥立即失效。",
+    "Rotating the key immediately invalidates the old secret.",
+    "ローテーションすると旧シークレットは直ちに無効になります。",
+    "При смене ключа прежний секрет сразу становится недействительным.",
+    "कुंजी बदलते ही पुराना गुप्त मान अमान्य हो जाएगा।",
+    "Kunci asal serta-merta tidak sah selepas ditukar.",
+    "เมื่อหมุนเวียนแล้ว คีย์ลับเดิมจะใช้ไม่ได้ทันที"
+  ],
+  "轮换管理 Key": [
+    "轮换管理 Key",
+    "Rotate management key",
+    "管理キーをローテーション",
+    "Сменить ключ управления",
+    "प्रबंधन कुंजी बदलें",
+    "Tukar kunci pengurusan",
+    "หมุนเวียนคีย์การจัดการ"
+  ],
   "输入": [
     "输入",
     "Input",
@@ -46492,6 +46897,15 @@
     "ईमेल पता बदलें",
     "Ubah alamat e-mel",
     "กลับไปแก้ไขอีเมล"
+  ],
+  "返回修改金额": [
+    "返回修改金额",
+    "Back to edit amount",
+    "戻って金額を変更",
+    "Назад к изменению суммы",
+    "राशि बदलने के लिए वापस जाएँ",
+    "Kembali untuk mengubah amaun",
+    "กลับไปแก้ไขจำนวนเงิน"
   ],
   "返回全部记录": [
     "返回全部记录",

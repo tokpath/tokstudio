@@ -537,3 +537,27 @@ test('offline cash registration does not require bank details or external transa
  assert.equal(schemas.Operator_exits_verify_manual,undefined);
  assert.equal(schemas.TakeoverSettlement,undefined);
 });
+
+test('operator and end-user APIs keep their distinct credentials, selectors and idempotency rules', () => {
+  const rpc = document.paths['/partner/v1'].post;
+  assert.deepEqual(rpc.security, [{PartnerKey: []}]);
+  assert.deepEqual(rpc.servers, [{url: '/api'}]);
+  const methods = Object.fromEntries(rpc.requestBody.content['application/json'].schema.oneOf
+    .map(({properties}) => [properties.method.const, properties.params]));
+  assert.equal(Object.keys(methods).length, 16);
+  const customer = methods['customer.create'];
+  assert.equal(customer.properties.email.format, 'email');
+  assert.deepEqual(customer.required, ['external_user_id']);
+  assert.deepEqual(methods['customer.batchCreate'].properties.items.items, customer);
+  for (const method of ['wallet.credit', 'wallet.debit']) {
+    assert.deepEqual(methods[method].required, ['transaction_id', 'amount_atg']);
+    assert.equal(methods[method].additionalProperties, false);
+  }
+  for (const path of ['/v1/models', '/v1/balance', '/v1/usage']) {
+    assert.deepEqual(document.paths[path].get.security, [{ModelKey: []}]);
+  }
+  assert.deepEqual(document.paths['/v1/usage'].get.parameters.map(p => p.name), ['from','to','limit','cursor']);
+  const quote = document.components.schemas.QuoteInput;
+  assert.ok(quote.properties.amount_money);
+  assert.deepEqual(quote.required, ['plan_id']);
+});

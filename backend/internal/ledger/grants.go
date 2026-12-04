@@ -78,12 +78,14 @@ type GrantEvent struct {
 func (GrantEvent) TableName() string { return "ledger_grant_events" }
 
 type CreditResult struct {
-	Requested Decimal      `json:"requested"`
-	Debited   Decimal      `json:"debited"`
-	Shortfall Decimal      `json:"shortfall"`
-	PaidMoney Decimal      `json:"paid_money"`
-	JournalID *string      `json:"journal_id,omitempty"`
-	Events    []GrantEvent `json:"events"`
+	Requested       Decimal      `json:"requested"`
+	Debited         Decimal      `json:"debited"`
+	Shortfall       Decimal      `json:"shortfall"`
+	PaidMoney       Decimal      `json:"paid_money"`
+	JournalID       *string      `json:"journal_id,omitempty"`
+	Events          []GrantEvent `json:"events"`
+	ExternalDebited *Decimal     `json:"external_debited,omitempty"`
+	ExternalEntryID *string      `json:"external_entry_id,omitempty"`
 }
 type creditResultRow struct {
 	HoldID      string
@@ -194,18 +196,43 @@ type CreditReservation struct {
 	At, ExpiresAt                       time.Time
 }
 
-// The customer advisory lock is held by the caller. Fetch only the FEFO prefix
-// needed for this debit; a long purchase history must not lock every grant on
-// every model request. Availability is checked again under account row locks.
-func spendableGrants(t *gorm.DB, operator, customer string, at time.Time, required Decimal) ([]Grant, error) {
-	rows := []Grant{}
+// A credit source is either one site grant or the customer's permanent external account.
+type creditSource struct {
+	accountID string
+	grant     *Grant
+}
+
+func (c creditSource) spendableAt(at time.Time) bool {
+	return c.grant == nil || (!c.grant.EffectiveAt.After(at) && (c.grant.ExpiresAt == nil || c.grant.ExpiresAt.After(at)))
+}
+
+// The customer advisory lock is held by the caller. Fetch only the prefix
+// needed for a debit, placing the external account before other permanent ATG.
+func spendableCredits(t *gorm.DB, operator, customer string, at time.Time, required Decimal) ([]creditSource, error) {
+	sources := []creditSource{}
 	if required.Sign() <= 0 {
-		return rows, nil
+		return sources, nil
 	}
 	total := Zero()
+	externalChecked := false
+	addExternal := func() error {
+		externalChecked = true
+		account, err := externalAccount(t, operator, customer)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if available := account.Available(); available.Sign() > 0 {
+			sources = append(sources, creditSource{accountID: account.ID})
+			total = total.Add(available)
+		}
+		return nil
+	}
 	for offset := 0; ; offset += 64 {
 		var page []struct {
-			Grant     `gorm:"embedded"`
+			Grant     Grant `gorm:"embedded"`
 			Available Decimal
 		}
 		err := t.Table("ledger_grants g").Select("g.*, (a.balance-a.held)::text AS available").Joins("JOIN ledger_accounts a ON a.id=g.account_id").Where("g.operator_id=? AND g.customer_id=? AND g.effective_at<=? AND (g.expires_at IS NULL OR g.expires_at>?) AND a.balance>a.held", operator, customer, at, at).Order("g.expires_at ASC NULLS LAST,g.effective_at ASC,g.id ASC").Limit(64).Offset(offset).Scan(&page).Error
@@ -213,21 +240,74 @@ func spendableGrants(t *gorm.DB, operator, customer string, at time.Time, requir
 			return nil, err
 		}
 		for _, v := range page {
-			rows = append(rows, v.Grant)
+			if v.Grant.ExpiresAt == nil && !externalChecked {
+				if err := addExternal(); err != nil {
+					return nil, err
+				}
+				if total.Cmp(required) >= 0 {
+					return sources, nil
+				}
+			}
+			sources = append(sources, creditSource{accountID: v.Grant.AccountID, grant: &v.Grant})
 			total = total.Add(v.Available)
 			if total.Cmp(required) >= 0 {
-				return rows, nil
+				return sources, nil
 			}
 		}
 		if len(page) < 64 {
-			return rows, nil
+			if !externalChecked {
+				if err := addExternal(); err != nil {
+					return nil, err
+				}
+			}
+			return sources, nil
 		}
 	}
 }
 
-func sortGrantsFEFO(grants []Grant) {
-	sort.Slice(grants, func(i, j int) bool {
-		a, b := grants[i], grants[j]
+func heldCreditSources(t *gorm.DB, operator, customer string, allocations []HoldAllocation) ([]creditSource, error) {
+	sources := make([]creditSource, 0, len(allocations))
+	if len(allocations) == 0 {
+		return sources, nil
+	}
+	ids := make([]string, 0, len(allocations))
+	for _, allocation := range allocations {
+		ids = append(ids, allocation.AccountID)
+	}
+	var grants []Grant
+	if err := t.Where("operator_id=? AND customer_id=? AND account_id IN ?", operator, customer, ids).Find(&grants).Error; err != nil {
+		return nil, err
+	}
+	for _, grant := range grants {
+		sources = append(sources, creditSource{accountID: grant.AccountID, grant: &grant})
+	}
+	if len(sources) < len(allocations) {
+		account, err := externalAccount(t, operator, customer)
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, err
+		}
+		for _, id := range ids {
+			if account.ID == id {
+				sources = append(sources, creditSource{accountID: id})
+				break
+			}
+		}
+	}
+	if len(sources) != len(allocations) {
+		return nil, ErrScope
+	}
+	return sources, nil
+}
+
+func sortCreditSources(sources []creditSource) {
+	sort.Slice(sources, func(i, j int) bool {
+		a, b := sources[i].grant, sources[j].grant
+		if a == nil {
+			return b != nil && b.ExpiresAt == nil
+		}
+		if b == nil {
+			return a.ExpiresAt != nil
+		}
 		if a.ExpiresAt == nil && b.ExpiresAt != nil {
 			return false
 		}
@@ -260,12 +340,11 @@ func (s *Service) ReserveCredits(ctx context.Context, tx *gorm.DB, in CreditRese
 			if e = t.Where("hold_id=? AND hold_created_at=?", old.ID, old.CreatedAt).Find(&parts).Error; e != nil {
 				return e
 			}
+			if _, e = heldCreditSources(t, in.OperatorID, in.CustomerID, parts); e != nil {
+				return e
+			}
 			sum := Zero()
 			for _, part := range parts {
-				var g Grant
-				if e = t.Where("account_id=? AND customer_id=? AND operator_id=?", part.AccountID, in.CustomerID, in.OperatorID).First(&g).Error; e != nil {
-					return ErrScope
-				}
 				sum = sum.Add(part.Amount)
 			}
 			if sum.Cmp(in.Estimate) != 0 || !old.ExpiresAt.Equal(in.ExpiresAt) {
@@ -277,19 +356,19 @@ func (s *Service) ReserveCredits(ctx context.Context, tx *gorm.DB, in CreditRese
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e
 		}
-		grants, e := spendableGrants(t, in.OperatorID, in.CustomerID, in.At, in.Estimate)
+		sources, e := spendableCredits(t, in.OperatorID, in.CustomerID, in.At, in.Estimate)
 		if e != nil {
 			return e
 		}
 		ids := []string{}
-		for _, g := range grants {
-			ids = append(ids, g.AccountID)
+		for _, source := range sources {
+			ids = append(ids, source.accountID)
 		}
 		accounts, e := lockAccounts(t, ids)
 		if e != nil {
 			return e
 		}
-		amounts, e := allocateGrantCredits(grants, accounts, in.At, in.Estimate)
+		amounts, e := allocateCredits(sources, accounts, in.At, in.Estimate)
 		if e != nil {
 			return e
 		}
@@ -299,16 +378,16 @@ func (s *Service) ReserveCredits(ctx context.Context, tx *gorm.DB, in CreditRese
 	return result, err
 }
 
-func allocateGrantCredits(grants []Grant, accounts map[string]Account, at time.Time, amount Decimal) ([]Line, error) {
+func allocateCredits(sources []creditSource, accounts map[string]Account, at time.Time, amount Decimal) ([]Line, error) {
 	remaining := amount
 	var amounts []Line
-	for _, g := range grants {
-		if g.EffectiveAt.After(at) || (g.ExpiresAt != nil && !g.ExpiresAt.After(at)) {
+	for _, source := range sources {
+		if !source.spendableAt(at) {
 			continue
 		}
-		take := minimum(accounts[g.AccountID].Available(), remaining)
+		take := minimum(accounts[source.accountID].Available(), remaining)
 		if take.Sign() > 0 {
-			amounts = append(amounts, Line{g.AccountID, take})
+			amounts = append(amounts, Line{source.accountID, take})
 			remaining = remaining.Sub(take)
 		}
 		if remaining.IsZero() {
@@ -381,38 +460,32 @@ func (s *Service) settleCredits(ctx context.Context, tx *gorm.DB, operator, cust
 				return e
 			}
 		}
-		heldIDs := []string{}
 		heldTotal := Zero()
 		for _, h := range held {
-			heldIDs = append(heldIDs, h.AccountID)
 			heldTotal = heldTotal.Add(h.Amount)
 		}
-		var grants []Grant
-		if len(heldIDs) > 0 {
-			if e := t.Where("operator_id=? AND customer_id=? AND account_id IN ?", operator, customer, heldIDs).Find(&grants).Error; e != nil {
-				return e
-			}
+		sources, e := heldCreditSources(t, operator, customer, held)
+		if e != nil {
+			return e
 		}
-		extraGrants, e := spendableGrants(t, operator, customer, at, actual.Sub(heldTotal))
+		extraSources, e := spendableCredits(t, operator, customer, at, actual.Sub(heldTotal))
 		if e != nil {
 			return e
 		}
 		seen := map[string]bool{}
-		for _, g := range grants {
-			seen[g.ID] = true
+		for _, source := range sources {
+			seen[source.accountID] = true
 		}
-		for _, g := range extraGrants {
-			if !seen[g.ID] {
-				grants = append(grants, g)
-				seen[g.ID] = true
+		for _, source := range extraSources {
+			if !seen[source.accountID] {
+				sources = append(sources, source)
+				seen[source.accountID] = true
 			}
 		}
-		sortGrantsFEFO(grants)
-		ids := []string{}
-		byAccount := map[string]Grant{}
-		for _, g := range grants {
-			ids = append(ids, g.AccountID)
-			byAccount[g.AccountID] = g
+		sortCreditSources(sources)
+		ids := make([]string, 0, len(sources))
+		for _, source := range sources {
+			ids = append(ids, source.accountID)
 		}
 		accounts, e := lockAccounts(t, ids)
 		if e != nil {
@@ -420,30 +493,27 @@ func (s *Service) settleCredits(ctx context.Context, tx *gorm.DB, operator, cust
 		}
 		heldAmounts := map[string]Decimal{}
 		for _, h := range held {
-			if _, ok := byAccount[h.AccountID]; !ok {
-				return ErrScope
-			}
 			heldAmounts[h.AccountID] = h.Amount
 		}
 		remaining := actual
 		selected := map[string]Decimal{}
-		for _, g := range grants {
-			take := minimum(heldAmounts[g.AccountID], remaining)
+		for _, source := range sources {
+			take := minimum(heldAmounts[source.accountID], remaining)
 			if take.Sign() > 0 {
-				selected[g.ID] = take
+				selected[source.accountID] = take
 				remaining = remaining.Sub(take)
 			}
 		}
-		for _, g := range grants {
+		for _, source := range sources {
 			if remaining.IsZero() {
 				break
 			}
-			if g.EffectiveAt.After(at) || (g.ExpiresAt != nil && !g.ExpiresAt.After(at)) {
+			if !source.spendableAt(at) {
 				continue
 			}
-			take := minimum(accounts[g.AccountID].Available(), remaining)
+			take := minimum(accounts[source.accountID].Available(), remaining)
 			if take.Sign() > 0 {
-				selected[g.ID] = selected[g.ID].Add(take)
+				selected[source.accountID] = selected[source.accountID].Add(take)
 				remaining = remaining.Sub(take)
 			}
 		}
@@ -461,11 +531,11 @@ func (s *Service) settleCredits(ctx context.Context, tx *gorm.DB, operator, cust
 			}
 			p := Posting{OperatorID: operator, BusinessKey: businessKey, Kind: "usage", SourceID: holdID, ActorID: "system:metering", Reason: "confirmed model usage", Lines: []Line{{control.ID, result.Debited}}}
 			extra := map[string]bool{}
-			for _, g := range grants {
-				if n := selected[g.ID]; n.Sign() > 0 {
-					p.Lines = append(p.Lines, Line{g.AccountID, n.Neg()})
-					if g.ExpiresAt == nil || g.ExpiresAt.After(at) {
-						extra[g.AccountID] = true
+			for _, source := range sources {
+				if n := selected[source.accountID]; n.Sign() > 0 {
+					p.Lines = append(p.Lines, Line{source.accountID, n.Neg()})
+					if source.spendableAt(at) {
+						extra[source.accountID] = true
 					}
 				}
 			}
@@ -480,15 +550,21 @@ func (s *Service) settleCredits(ctx context.Context, tx *gorm.DB, operator, cust
 				return e
 			}
 			result.JournalID = &j.ID
-			for _, g := range grants {
-				if n := selected[g.ID]; n.Sign() > 0 {
-					event, e := s.attributeGrant(t, g, n, "usage", businessKey, &j.ID, at)
-					if e != nil {
-						return e
-					}
-					result.Events = append(result.Events, event)
-					result.PaidMoney = result.PaidMoney.Add(event.PaidMoney)
+			for _, source := range sources {
+				n := selected[source.accountID]
+				if n.IsZero() {
+					continue
 				}
+				if source.grant == nil {
+					result.ExternalDebited = &n
+					continue
+				}
+				event, e := s.attributeGrant(t, *source.grant, n, "usage", businessKey, &j.ID, at)
+				if e != nil {
+					return e
+				}
+				result.Events = append(result.Events, event)
+				result.PaidMoney = result.PaidMoney.Add(event.PaidMoney)
 			}
 		}
 		if holdID == "" {

@@ -97,11 +97,11 @@ func (s *Service) PublicPackageQuotes(ctx context.Context, operator string, prev
 		var rows []PublicPackageQuote
 		q := s.dbFor(ctx, nil).Table("commerce_packages p").Select("q.*, p.name, p.new_purchase_enabled, p.renewal_enabled, p.created_at AS package_created_at").
 			Joins("JOIN commerce_package_quotes q ON q.id=p.current_quote_id AND q.package_id=p.id").
-			Where("p.operator_id=? AND (p.new_purchase_enabled OR p.renewal_enabled)", operator).Order("p.created_at,p.id")
+			Where("p.operator_id=? AND (p.new_purchase_enabled OR p.renewal_enabled)", operator).Order("p.arbitrary_amount DESC,p.created_at,p.id")
 		if preview != nil {
 			q = q.Where("p.new_purchase_enabled").Limit(previewSize)
 			if after.PackageID != "" {
-				q = q.Where("(p.created_at,p.id)>(?,?)", after.PackageCreatedAt, after.PackageID)
+				q = q.Where("(NOT p.arbitrary_amount, p.created_at, p.id)>(?,?,?)", !after.ArbitraryAmount, after.PackageCreatedAt, after.PackageID)
 			}
 		}
 		if err := q.Scan(&rows).Error; err != nil {

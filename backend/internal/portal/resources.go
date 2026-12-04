@@ -236,11 +236,11 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 		}
 		accountRow := p["items"].([]any)[0].(gin.H)
 		accountRow["allowed_actions"] = actions
-		waiver := field{Name: "waiver_evidence", Label: "本人明确放弃剩余购买与赠送ATG的确认（可选）", Kind: "textarea", Help: "留空会保留全部 ATG。填写表示本人明确放弃剩余 ATG。支付余额在注销清算中另行处理。"}
+		waiver := field{Name: "waiver_evidence", Label: "本人明确放弃剩余购买、赠送和外部 ATG 的确认（可选）", Kind: "textarea", Help: "留空会保留全部 ATG。填写表示本人明确放弃剩余 ATG。支付余额在注销清算中另行处理。"}
 		p["row_operations"] = []operation{{Name: "stop", Label: "停止使用服务", Method: "POST", Path: "/api/v1/me/account/lifecycle/stop", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea")}, Confirmation: "停用Key及未来续费，保留全部资产、推广资格和历史佣金。恢复使用后需本人明确重新启用Key与续费。"}, {Name: "resume", Label: "恢复使用", Method: "POST", Path: "/api/v1/me/account/lifecycle/resume", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea")}}, {Name: "begin_close", Label: "开始注销清算", Method: "POST", Path: "/api/v1/me/account/lifecycle/begin-close", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea"), waiver}, Confirmation: "开始注销会停止调用、续费与未来分佣。办结其他清算事项后，可结清支付余额，或明确放弃剩余支付余额并注销。"}, {Name: "complete_close", Label: "核实清算并完成注销", Method: "POST", Path: "/api/v1/me/account/lifecycle/complete-close", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea")}, Confirmation: "完成后撤销登录凭据。服务器逐项校验清算，不能通过点击抹去未结资产。"}}
 
 		rowOps := p["row_operations"].([]operation)
-		rowOps = append(rowOps, operation{Name: "waive", Label: "本人明确放弃剩余ATG", Method: "POST", Path: "/api/v1/me/account/waive-credits", IncludeVersion: true, Fields: []field{f("waiver_evidence", "本人明确放弃购买与赠送ATG的确认", "textarea")}, Confirmation: "仅注销清算中可执行。将真实撤销全部未使用购买与赠送ATG，不触碰结算币种或佣金。该放弃将保留不可变证据。"})
+		rowOps = append(rowOps, operation{Name: "waive", Label: "本人明确放弃剩余ATG", Method: "POST", Path: "/api/v1/me/account/waive-credits", IncludeVersion: true, Fields: []field{f("waiver_evidence", "本人明确放弃购买、赠送和外部 ATG 的确认", "textarea")}, Confirmation: "仅注销清算中可执行。将撤销全部未使用的购买、赠送和外部 ATG。系统保留本次放弃的记录。"})
 		p["row_operations"] = rowOps
 		if customerState == "closing" {
 			var closureChecks []organization.Requirement
@@ -517,7 +517,7 @@ func (a *Application) operatorResource(c *gin.Context) {
 			p["next_cursor"] = rows[49].Customer.ID
 		}
 		for _, row := range rows {
-			items = append(items, entity(row.Customer.ID, row.Customer.Status, row.Ownership.Version, gin.H{"email": row.Email, "name": row.Customer.DisplayName, "registered_at": row.Customer.RegisteredAt, "ownership_version": row.Ownership.Version}))
+			items = append(items, entity(row.Customer.ID, row.Customer.Status, row.Ownership.Version, gin.H{"email": row.Email, "email_verified": row.EmailVerified, "name": row.Customer.DisplayName, "registered_at": row.Customer.RegisteredAt, "ownership_version": row.Ownership.Version}))
 		}
 		p["columns"] = []gin.H{col("email", "邮箱", "text"), col("name", "名称", "text"), col("registered_at", "注册", "datetime")}
 	case "plans":
@@ -527,7 +527,7 @@ func (a *Application) operatorResource(c *gin.Context) {
 			return
 		}
 		rows := []commerce.Package{}
-		e = a.DB.WithContext(ctx).Table("commerce_packages").Where("operator_id=?", op.ID).Order("created_at,id").Find(&rows).Error
+		e = a.DB.WithContext(ctx).Table("commerce_packages").Where("operator_id=?", op.ID).Order("arbitrary_amount DESC,created_at,id").Find(&rows).Error
 		if e != nil {
 			handleError(c, e)
 			return
@@ -551,6 +551,10 @@ func (a *Application) operatorResource(c *gin.Context) {
 				}
 				for k, value := range values(q) {
 					v[k] = value
+				}
+				if row.ArbitraryAmount {
+					delete(v, "price_money")
+					delete(v, "paid_atg")
 				}
 				if monetary.Status == "locked" && !q.PurchaseAmountMatches(monetary.Snapshot()) {
 					v["purchase_amount_out_of_date"] = true

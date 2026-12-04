@@ -21,7 +21,7 @@ export const operatorNav: readonly NavigationSection[] = [
   { id: "finance", group: "资金办理", items: [["orders", "订单与交付"], ["payments", "收款办理"], ["balance-withdrawals", "余额提现"], ["refunds", "退款与冲正"], ["disputes", "争议与扣回"], ["invoices", "票据办理"], ["reconciliation", "对账与差额"], ["ledger", "资产与账本"]] },
   { id: "cooperation", group: "采购与合作", items: [["operators", "下属经营方"], ["procurement", "采购与供货"], ["contracts", "合作合同"], ["coverage", "履约与超卖"], ["alerts", "风险预警"], ["takeovers", "停业与接管"]] },
   { id: "reports", group: "报表", items: [["reports", "经营报表"], ["exports", "数据导出"]] },
-  { id: "settings", group: "设置", items: [["branding", "品牌外观"], ["channel-themes", "渠道外观"], ["domains", "品牌域名"], ["business-status", "营业设置"], ["payment-methods", "支付方式与手续费"], ["staff", "人员与权限"], ["restrictions", "业务限制"], ["notifications", "通知管理"], ["mail", "邮件服务"]] },
+  { id: "settings", group: "设置", items: [["branding", "品牌外观"], ["channel-themes", "渠道外观"], ["domains", "品牌域名"], ["business-status", "营业设置"], ["partner-keys", "经营方管理 Key"], ["payment-methods", "支付方式与手续费"], ["staff", "人员与权限"], ["restrictions", "业务限制"], ["notifications", "通知管理"], ["mail", "邮件服务"]] },
   { id: "technology", group: "平台技术", items: [["payment-quotes", "汇率报价来源"], ["catalog", "公开模型"], ["providers", "模型供应商"], ["subscription-pools", "订阅账号池"], ["routes", "路由配置"], ["bifrost", "Bifrost 设置"], ["supplier-costs", "真实上游成本"], ["requests", "调用与成本核实"], ["jobs", "后台任务异常"]] },
 ];
 export const operatorSections = operatorNav;
@@ -37,6 +37,7 @@ export function staffNotificationPath(workspaces: readonly (Workspace & { operat
 export function canReadResource(workspace: Workspace | undefined, resource: string): boolean {
   if (!workspace || ["audit", "payment-assets"].includes(resource.split("/")[0])) return false;
   const base = resource.split("/")[0];
+  if (base === "partner-keys") return workspace.permissions.includes("*");
   if (["alerts", "procurement-invoices"].includes(base) && workspace.operator.kind === "platform") return false;
   if (base === "channel-themes" && workspace.operator.kind !== "channel") return false;
   if (platformOnly.has(base) && workspace.operator.kind !== "platform") return false;

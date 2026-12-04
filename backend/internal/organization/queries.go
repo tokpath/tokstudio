@@ -91,9 +91,10 @@ func (s *Service) ChannelInvite(ctx context.Context, tx *gorm.DB, actor, operato
 }
 
 type ScopedCustomer struct {
-	Customer  Customer  `json:"customer"`
-	Email     string    `json:"email"`
-	Ownership Ownership `json:"ownership"`
+	Customer      Customer  `json:"customer"`
+	Email         string    `json:"email"`
+	EmailVerified bool      `json:"email_verified"`
+	Ownership     Ownership `json:"ownership"`
 }
 
 func (s *Service) ListCustomersInScope(ctx context.Context, tx *gorm.DB, actor, operator string, limit int, cursor string, search ...string) ([]ScopedCustomer, error) {
@@ -107,7 +108,7 @@ func (s *Service) ListCustomersInScope(ctx context.Context, tx *gorm.DB, actor, 
 	q := s.dbFor(ctx, tx).Where("operator_id=? AND ended_at IS NULL", operator).Order("customer_id").Limit(limit)
 	if len(search) > 0 && strings.TrimSpace(search[0]) != "" {
 		term := "%" + strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(strings.TrimSpace(search[0])) + "%"
-		q = q.Where(`customer_id IN (SELECT c.id FROM organization_customers c JOIN organization_customer_identities i ON i.customer_id=c.id AND i.is_current=true WHERE c.display_name ILIKE ? OR i.email_normalized ILIKE ? OR c.id::text=?)`, term, term, strings.TrimSpace(search[0]))
+		q = q.Where(`customer_id IN (SELECT c.id FROM organization_customers c LEFT JOIN organization_customer_identities i ON i.customer_id=c.id AND i.is_current=true WHERE c.display_name ILIKE ? OR c.contact_email ILIKE ? OR i.email_normalized ILIKE ? OR c.id::text=?)`, term, term, term, strings.TrimSpace(search[0]))
 	}
 	if len(search) > 1 && strings.TrimSpace(search[1]) != "" {
 		q = q.Where("customer_id IN (SELECT id FROM organization_customers WHERE status=?)", strings.TrimSpace(search[1]))
@@ -124,11 +125,11 @@ func (s *Service) ListCustomersInScope(ctx context.Context, tx *gorm.DB, actor, 
 		if err != nil {
 			return nil, err
 		}
-		email, err := s.CustomerEmail(ctx, tx, r.CustomerID)
+		email, verified, err := s.CustomerContact(ctx, tx, customer)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ScopedCustomer{Customer: customer, Email: email, Ownership: Ownership(r)})
+		out = append(out, ScopedCustomer{Customer: customer, Email: email, EmailVerified: verified, Ownership: Ownership(r)})
 	}
 	return out, nil
 }

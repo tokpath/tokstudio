@@ -22,17 +22,18 @@ func (s *Service) IncreaseCreditReservation(ctx context.Context, tx *gorm.DB, ho
 	}
 	var current Decimal
 	if err := t.Raw(`SELECT COALESCE(sum(a.amount), 0)::text FROM ledger_hold_allocations a
-JOIN ledger_grants g ON g.account_id=a.account_id AND g.operator_id=? AND g.customer_id=?
-WHERE a.hold_id=?`, in.OperatorID, in.CustomerID, holdID).Row().Scan(&current); err != nil {
+JOIN ledger_accounts c ON c.id=a.account_id AND c.operator_id=? AND c.owner_id=?
+WHERE a.hold_id=? AND c.unit='ATG'
+ AND (c.purpose=? OR EXISTS (SELECT 1 FROM ledger_grants g WHERE g.account_id=c.id))`, in.OperatorID, in.CustomerID, holdID, ExternalATGAccountPurpose).Row().Scan(&current); err != nil {
 		return err
 	}
-	grants, err := spendableGrants(t, in.OperatorID, in.CustomerID, in.At, in.Estimate.Sub(current))
+	sources, err := spendableCredits(t, in.OperatorID, in.CustomerID, in.At, in.Estimate.Sub(current))
 	if err != nil {
 		return err
 	}
-	ids := make([]string, 0, len(grants))
-	for _, grant := range grants {
-		ids = append(ids, grant.AccountID)
+	ids := make([]string, 0, len(sources))
+	for _, source := range sources {
+		ids = append(ids, source.accountID)
 	}
 	hold, allocations, accounts, err := lockHold(t, in.OperatorID, holdID, ids)
 	if err != nil {
@@ -52,7 +53,7 @@ WHERE a.hold_id=?`, in.OperatorID, in.CustomerID, holdID).Row().Scan(&current); 
 	if held.Cmp(in.Estimate) >= 0 {
 		return nil
 	}
-	amounts, err := allocateGrantCredits(grants, accounts, in.At, in.Estimate.Sub(held))
+	amounts, err := allocateCredits(sources, accounts, in.At, in.Estimate.Sub(held))
 	if err != nil {
 		return err
 	}

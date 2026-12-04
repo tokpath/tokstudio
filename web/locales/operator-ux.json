@@ -1,4 +1,108 @@
 {
+  "权限不足": {
+    "en": "Access denied",
+    "ja": "アクセス権限がありません",
+    "ru": "Недостаточно прав",
+    "hi": "अनुमति नहीं है",
+    "ms": "Akses ditolak",
+    "th": "สิทธิ์ไม่เพียงพอ"
+  },
+  "签发管理 Key": {
+    "en": "Issue management key",
+    "ja": "管理キーを発行",
+    "ru": "Выпустить ключ управления",
+    "hi": "प्रबंधन कुंजी जारी करें",
+    "ms": "Keluarkan kunci pengurusan",
+    "th": "ออกคีย์การจัดการ"
+  },
+  "轮换管理 Key": {
+    "en": "Rotate management key",
+    "ja": "管理キーをローテーション",
+    "ru": "Сменить ключ управления",
+    "hi": "प्रबंधन कुंजी बदलें",
+    "ms": "Tukar kunci pengurusan",
+    "th": "หมุนเวียนคีย์การจัดการ"
+  },
+  "撤销管理 Key": {
+    "en": "Revoke management key",
+    "ja": "管理キーを失効",
+    "ru": "Отозвать ключ управления",
+    "hi": "प्रबंधन कुंजी रद्द करें",
+    "ms": "Batalkan kunci pengurusan",
+    "th": "เพิกถอนคีย์การจัดการ"
+  },
+  "经营方管理 Key": {
+    "en": "Operator management keys",
+    "ja": "運営者の管理キー",
+    "ru": "Ключи управления оператора",
+    "hi": "संचालक की प्रबंधन कुंजियाँ",
+    "ms": "Kunci pengurusan pengendali",
+    "th": "คีย์การจัดการของผู้ดำเนินการ"
+  },
+  "在服务端调用经营方管理 API，管理本方直属客户、模型 Key 和外部 ATG。": {
+    "en": "Use the operator management API on your server to manage your direct customers, model keys and external ATG.",
+    "ja": "サーバーから運営者管理 API を呼び出し、直属顧客、モデルキー、外部 ATG を管理します。",
+    "ru": "Вызовите API управления оператора на сервере, чтобы управлять своими клиентами, ключами моделей и внешними ATG.",
+    "hi": "अपने सीधे ग्राहकों, मॉडल कुंजियों और बाहरी ATG को प्रबंधित करने के लिए सर्वर से संचालक प्रबंधन API का उपयोग करें।",
+    "ms": "Gunakan API pengurusan pengendali pada pelayan untuk mengurus pelanggan langsung, kunci model dan ATG luaran.",
+    "th": "เรียก API การจัดการของผู้ดำเนินการจากเซิร์ฟเวอร์เพื่อจัดการลูกค้าโดยตรง คีย์โมเดล และ ATG ภายนอก"
+  },
+  "管理密钥只显示一次，请立即保存到服务端。": {
+    "en": "This management secret is shown once. Save it on your server now.",
+    "ja": "管理シークレットの表示は一度限りです。今すぐサーバーに保存してください。",
+    "ru": "Секрет ключа управления отображается один раз. Сохраните его на сервере.",
+    "hi": "प्रबंधन की गुप्त कुंजी केवल एक बार दिखती है। इसे अभी सर्वर पर सहेजें।",
+    "ms": "Rahsia pengurusan ini dipaparkan sekali sahaja. Simpan pada pelayan sekarang.",
+    "th": "ระบบแสดงคีย์ลับการจัดการเพียงครั้งเดียว โปรดบันทึกไว้บนเซิร์ฟเวอร์ตอนนี้"
+  },
+  "操作已完成，原密钥响应无法再次读取。需要密钥时请轮换。": {
+    "en": "The operation completed. Rotate the key to obtain a new secret.",
+    "ja": "操作は完了しました。新しいシークレットが必要な場合はキーをローテーションしてください。",
+    "ru": "Операция завершена. Для получения нового секрета смените ключ.",
+    "hi": "कार्रवाई पूरी हुई। नया गुप्त मान पाने के लिए कुंजी बदलें।",
+    "ms": "Operasi selesai. Tukar kunci untuk mendapatkan rahsia baharu.",
+    "th": "ดำเนินการเสร็จแล้ว หมุนเวียนคีย์เพื่อรับคีย์ลับใหม่"
+  },
+  "轮换后原管理密钥立即失效。": {
+    "en": "Rotating the key immediately invalidates the old secret.",
+    "ja": "ローテーションすると旧シークレットは直ちに無効になります。",
+    "ru": "При смене ключа прежний секрет сразу становится недействительным.",
+    "hi": "कुंजी बदलते ही पुराना गुप्त मान अमान्य हो जाएगा।",
+    "ms": "Kunci asal serta-merta tidak sah selepas ditukar.",
+    "th": "เมื่อหมุนเวียนแล้ว คีย์ลับเดิมจะใช้ไม่ได้ทันที"
+  },
+  "撤销后此管理密钥立即失效。": {
+    "en": "Revocation invalidates this management key immediately.",
+    "ja": "失効すると、この管理キーは直ちに無効になります。",
+    "ru": "После отзыва этот ключ управления сразу становится недействительным.",
+    "hi": "रद्द करते ही यह प्रबंधन कुंजी अमान्य हो जाएगी।",
+    "ms": "Kunci pengurusan ini serta-merta tidak sah selepas dibatalkan.",
+    "th": "เมื่อเพิกถอนแล้ว คีย์การจัดการนี้จะใช้ไม่ได้ทันที"
+  },
+  "尚无管理 Key": {
+    "en": "No management keys yet",
+    "ja": "管理キーはまだありません",
+    "ru": "Ключей управления пока нет",
+    "hi": "अभी कोई प्रबंधन कुंजी नहीं है",
+    "ms": "Belum ada kunci pengurusan",
+    "th": "ยังไม่มีคีย์การจัดการ"
+  },
+  "未核验的联系邮箱": {
+    "en": "Unverified contact email",
+    "ja": "未確認の連絡先メール",
+    "ru": "Неподтверждённый контактный адрес",
+    "hi": "असत्यापित संपर्क ईमेल",
+    "ms": "E-mel hubungan belum disahkan",
+    "th": "อีเมลติดต่อที่ยังไม่ได้ยืนยัน"
+  },
+  "外部用户 ID": {
+    "en": "External user ID",
+    "ja": "外部ユーザー ID",
+    "ru": "Внешний ID пользователя",
+    "hi": "बाहरी उपयोगकर्ता आईडी",
+    "ms": "ID pengguna luaran",
+    "th": "รหัสผู้ใช้ภายนอก"
+  },
   "登记本单迟到收款": {
     "en": "Record this order's late payment",
     "ja": "この注文の期限後入金を記録",

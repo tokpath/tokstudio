@@ -23,7 +23,11 @@ export function CustomerActivities() {
   const { t, locale } = useI18n();
   const rows = useQuery({ queryKey: ["customer-activities"], queryFn: () => request("/api/v1/me/activities/workspace", ResourcePageSchema) });
   const referrals = useQuery({ queryKey: ["referrals"], queryFn: () => request("/api/v1/me/referrals", ReferralSchema) });
-  const plans = useQuery({ queryKey: ["purchase-plans"], queryFn: () => request("/api/v1/me/plans/catalog", collection(PlanSchema)) });
+  const plans = useQuery({
+    queryKey: ["purchase-plans"],
+    queryFn: () => request("/api/v1/me/plans/catalog", collection(PlanSchema)),
+    select: result => ({ ...result, items: result.items.filter(item => !item.arbitrary_amount) }),
+  });
   const [editing, setEditing] = useState<Entity | null | undefined>(), [published, setPublished] = useState<{ id: string; plan: string }>();
   const listHeading = useRef<HTMLDivElement>(null);
   const editorTrigger = useRef<HTMLButtonElement>(null);
@@ -71,7 +75,7 @@ export function ActivityForm({ item, plans, maximum, canPublish = true, close, p
   const command = useCommand("/api/v1/me/activities", CommandResultSchema);
   const blocked = useCustomerPendingGuard(command.busy || command.unresolved);
   const selectedPlan = plans.find(item => item.id === plan);
-  const preview = selectedPlan ? concessionPreview(selectedPlan.purchase_atg, selectedPlan.gift_atg, points, maximum) : undefined;
+  const preview = selectedPlan && !selectedPlan.arbitrary_amount ? concessionPreview(selectedPlan.purchase_atg, selectedPlan.gift_atg, points, maximum) : undefined;
   const title = t(item ? "修订推广活动" : "创建推广活动");
   const form = <form className="space-y-5" onSubmit={async event => {
     event.preventDefault();

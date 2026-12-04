@@ -80,7 +80,15 @@ func (a *Application) CheckClose(ctx context.Context, tx *gorm.DB, in organizati
 		WHERE g.operator_id=? AND g.customer_id=? AND src.kind='paid' AND src.quantity-src.consumed-src.expired-src.cancelled>0)`, in.OperatorID, in.CustomerID).Scan(&paid).Error; e != nil {
 		return nil, e
 	}
-	checks = append(checks, organization.Requirement{Code: "remaining_paid_grants", Description: "剩余购买 ATG 可等待到期或由本人明确放弃。", Ready: !paid}, organization.Requirement{Code: "remaining_gifts", Description: "剩余赠送 ATG 将在正式注销时失效。", Ready: true})
+	external, e := a.Ledger.ExternalWalletBalance(ctx, tx, in.OperatorID, in.CustomerID)
+	if e != nil {
+		return nil, e
+	}
+	checks = append(checks,
+		organization.Requirement{Code: "remaining_paid_grants", Description: "剩余购买 ATG 可等待到期或由本人明确放弃。", Ready: !paid},
+		organization.Requirement{Code: "remaining_external_atg", Description: "剩余外部 ATG 须由经营方处理，或由本人明确放弃。", Ready: external.BalanceATG.IsZero()},
+		organization.Requirement{Code: "remaining_gifts", Description: "剩余赠送 ATG 将在正式注销时失效。", Ready: true},
+	)
 	// Several independent domains contribute payouts/disputes. Every answer must
 	// be ready; overwriting one result with another would hide an obligation.
 	byCode := map[string]organization.Requirement{}

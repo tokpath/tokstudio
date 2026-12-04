@@ -62,7 +62,7 @@ func (k KVoucher) create(ctx context.Context, m Merchant, o Order, saveOrder fun
 		return Checkout{}, ErrInvalid
 	}
 	if _, err := o.Money.Minor(2); err != nil {
-		return Checkout{}, err
+		return Checkout{}, ErrUnsupported
 	}
 	face := o.Money.Amount.String()
 	instructions := "请在 Gkash 付款页确认金额并完成付款，付款后返回核实原订单。"

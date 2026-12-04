@@ -40,6 +40,7 @@ var customerSectionSearches = map[string]customerSectionSearch{
 	"assets": {
 		dateColumn: "created_at",
 		keywordSQL: `id::text, purpose, unit, CASE
+			WHEN purpose='customer:atg:external' THEN '外部 ATG'
 			WHEN purpose LIKE 'customer:atg:%' THEN '客户 ATG 权益'
 			WHEN purpose='customer:money' THEN '支付余额 现金余额'
 			WHEN purpose='commission:available' THEN '可用佣金'

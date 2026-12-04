@@ -48,9 +48,9 @@ type Policy struct {
 	BusinessSequence      int64          `json:"business_sequence"`
 }
 
-// QualificationThreshold is unset for the initial zero-commission policy.
+// QualificationThreshold is disabled until the operator configures a positive amount.
 func (p Policy) QualificationThreshold() *ledger.Decimal {
-	if p.Version == 0 {
+	if p.Version == 0 || p.ThresholdMoney.Sign() <= 0 {
 		return nil
 	}
 	return &p.ThresholdMoney

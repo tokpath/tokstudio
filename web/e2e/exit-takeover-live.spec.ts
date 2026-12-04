@@ -86,7 +86,13 @@ test("platform OEM channel and customer complete simplified takeover in the live
       await expect(page.getByText("已由星河品牌接管，渠道经营已结束",{exact:true})).toBeVisible();
       await expect(page.getByRole("heading",{level:1}).first()).toBeVisible();
       await expect(page.getByRole("button",{name:/^(新增套餐|建立套餐|发布套餐|申请采购|创建采购订单|通知品牌办理退出|保存预警设置|开启 新客户注册|开启 套餐新购)$/})).toHaveCount(0);
-      if(resource==="plans"){await expect(page.getByText("在售",{exact:true})).toHaveCount(0);await expect(page.getByText("可由客户授权续费",{exact:true})).toHaveCount(0);await expect(page.getByText("已停止新购",{exact:true})).toHaveCount(2)}
+      if(resource==="plans"){
+        await expect(page.getByText("在售",{exact:true})).toHaveCount(0);
+        await expect(page.getByText("可由客户授权续费",{exact:true})).toHaveCount(0);
+        const stopped=page.locator("section.th-card").filter({has:page.getByText("已停止新购",{exact:true})});
+        await expect(stopped).toHaveCount(3);
+        await expect(stopped.first().getByRole("heading",{name:"任意金额",exact:true})).toBeVisible();
+      }
       if(["plans","business-status","invoices"].includes(resource))await page.screenshot({path:info.outputPath(`channel-${resource}.png`),fullPage:true});
     }
     const stale=await page.evaluate(async(channel)=>{const me=await(await fetch("/api/v1/auth/me")).json();const r=await fetch(`/api/v1/operators/${channel}/exits`,{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":crypto.randomUUID(),"X-CSRF-Token":me.csrf_token},body:"{}"});return {status:r.status,body:await r.json()};},f.channel);

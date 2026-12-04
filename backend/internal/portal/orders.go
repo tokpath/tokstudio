@@ -327,11 +327,13 @@ func (a *Application) customerOrderDTO(ctx context.Context, o commerce.Order, pa
 	if o.InternalStatus == "captured" {
 		dto["paid_money"] = o.ExternalAllocatedMoney.Add(o.InternalMoney).Add(o.CommissionMoney)
 	}
+	arbitraryAmount := false
 	if o.QuoteID != nil {
 		q, e := a.Commerce.GetQuote(ctx, nil, *o.QuoteID)
 		if e == nil {
+			arbitraryAmount = q.ArbitraryAmount
 			packageOperator := o.OperatorID
-			if q.ArbitraryAmount {
+			if arbitraryAmount {
 				packageOperator = q.OperatorID
 			}
 			p, e := a.Commerce.GetPackage(ctx, nil, packageOperator, q.PackageID)
@@ -379,12 +381,15 @@ func (a *Application) customerOrderDTO(ctx context.Context, o commerce.Order, pa
 	if e != nil {
 		return nil, e
 	}
-	dto["method_change_allowed"] = intent.AllowsMethodChange()
+	methodChangeAllowed := intent.AllowsMethodChange()
+	dto["method_change_allowed"] = methodChangeAllowed
 	switch {
 	case intent.Problem == payments.CheckoutAmountMismatch:
 		dto["payment_notice"] = "支付通道返回的币种或金额与本单报价不一致，付款已暂停。请保留原订单并联系经营方核实。"
 	case intent.State == "closed":
 		dto["payment_notice"] = "原通道已关闭本次付款，未收到款项。"
+	case arbitraryAmount && intent.State == "failed" && methodChangeAllowed:
+		dto["payment_notice"] = "当前付款方式暂不可用。请在原订单上选择其他付款方式。"
 	case intent.State == "executing" || intent.State == "outcome_unknown" || intent.State == "failed":
 		dto["payment_notice"] = "订单已建立，但付款指引暂时不可用。请保留原订单并联系经营方核实。"
 	}
@@ -422,14 +427,6 @@ func (a *Application) customerCheckoutDTO(ctx context.Context, o commerce.Order)
 		state, _ := dto["payment_state"].(string)
 		if state != "executing" && state != "outcome_unknown" && state != "failed" && state != "closed" {
 			return nil, checkoutErr
-		}
-		if state == "failed" {
-			switch {
-			case errors.Is(checkoutErr, payments.ErrQuoteUnavailable):
-				dto["payment_notice"] = "暂时无法取得有效付款报价，请稍后重试或选择其他付款方式；报价来源由平台配置。"
-			case errors.Is(checkoutErr, payments.ErrUnsupported), errors.Is(checkoutErr, payments.ErrInvalid):
-				dto["payment_notice"] = "当前付款通道不支持本订单清算币种或操作，请选择其它方式。"
-			}
 		}
 	}
 	return dto, nil

@@ -24,8 +24,8 @@ func commissionSources(t *testing.T) commissionSourceFixture {
 	if _, e := f.s.Incentives.SetPolicy(f.ctx, nil, f.owner, f.operator, incentives.PolicyInput{ExpectedVersion: 1, ThresholdMoney: d("0"), DirectRate: d("0.15"), IndirectRate: d("0.05"), RewardValiditySeconds: 86400}); e != nil {
 		t.Fatal(e)
 	}
-	q, e := f.s.Incentives.GetQualification(f.ctx, nil, f.operator, f.customer)
-	if e != nil || q.AcquiredAt == nil {
+	q, e := f.s.Incentives.GrantQualification(f.ctx, nil, f.owner, f.operator, f.customer, "approved referral partner for commission source tests")
+	if e != nil || q.AcquiredAt == nil || q.AcquisitionSource != "manual" {
 		t.Fatal(q, e)
 	}
 	invite, e := f.s.Organization.CustomerInvite(f.ctx, nil, f.customer)

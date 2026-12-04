@@ -1,4 +1,12 @@
 {
+  "当前付款方式暂不可用。请在原订单上选择其他付款方式。": {
+    "en": "This payment method is temporarily unavailable. Choose another method on the original order.",
+    "ja": "この支払い方法は一時的に利用できません。元の注文で別の支払い方法を選択してください。",
+    "ru": "Этот способ оплаты временно недоступен. Выберите другой способ в исходном заказе.",
+    "hi": "यह भुगतान तरीका अभी उपलब्ध नहीं है। मूल ऑर्डर में कोई दूसरा भुगतान तरीका चुनें।",
+    "ms": "Kaedah pembayaran ini tidak tersedia buat sementara waktu. Pilih kaedah lain pada pesanan asal.",
+    "th": "วิธีชำระเงินนี้ไม่พร้อมใช้งานชั่วคราว โปรดเลือกวิธีอื่นในคำสั่งซื้อเดิม"
+  },
   "任意金额": {
     "en": "Custom amount",
     "ja": "任意の金額",

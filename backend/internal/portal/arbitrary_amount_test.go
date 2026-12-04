@@ -168,13 +168,31 @@ func TestPostgresArbitraryAmountUnavailableVoucherQuoteLeavesOrderSwitchable(t *
 	}
 	status, quote, _ := f.call(t, "POST", "/v1/me/orders/quotes", map[string]any{"plan_id": plan.ID, "amount_money": "2"}, uuid.NewString())
 	mustOK(t, status, quote)
-	status, result, _ := f.call(t, "POST", "/v1/me/orders", map[string]any{
+	orderInput := map[string]any{
 		"quote_id": quote["id"], "terms_version": quote["terms_version"],
 		"funding": map[string]any{"external_method_id": merchant, "fee_rule_id": feeRule},
-	}, uuid.NewString())
+	}
+	key := uuid.NewString()
+	status, result, _ := f.call(t, "POST", "/v1/me/orders", orderInput, key)
 	mustOK(t, status, result)
 	if result["id"] == nil || result["payment_state"] != "failed" || result["payment_action"] != nil ||
 		result["method_change_allowed"] != true || result["cancel_allowed"] != true || providerCalls.Load() != 0 {
 		t.Fatal("unquotable payment did not preserve the original unpaid order", result, providerCalls.Load())
+	}
+	if result["payment_notice"] != "当前付款方式暂不可用。请在原订单上选择其他付款方式。" {
+		t.Fatal("unquotable payment did not explain how to continue", result)
+	}
+	status, replay, _ := f.call(t, "POST", "/v1/me/orders", orderInput, key)
+	mustOK(t, status, replay)
+	status, detail, _ := f.call(t, "GET", "/v1/me/orders/"+result["id"].(string), nil, "")
+	mustOK(t, status, detail)
+	for _, order := range []map[string]any{detail, replay} {
+		if order["id"] != result["id"] || order["payment_notice"] != result["payment_notice"] ||
+			order["payment_action"] != nil || order["method_change_allowed"] != true {
+			t.Fatal("payment failure changed on reread", result, order)
+		}
+	}
+	if providerCalls.Load() != 0 {
+		t.Fatal("reading or replaying the order created a provider checkout", providerCalls.Load())
 	}
 }

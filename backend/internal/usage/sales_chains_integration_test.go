@@ -176,9 +176,9 @@ func TestExternalFourSalesChainsKeepPricesFundsSourcesAndCommissionsSeparate(t *
 			parent := register("parent", grand.InviteCode)
 			customer := register("buyer", parent.InviteCode)
 			for _, id := range []string{grand.Customer.ID, parent.Customer.ID} {
-				q, e := inc.GetQualification(f.ctx, nil, ch.op, id)
-				if e != nil || q.AcquiredAt == nil {
-					t.Fatalf("zero threshold KOL qualification %v %+v", e, q)
+				q, e := inc.GrantQualification(f.ctx, nil, ch.owner, ch.op, id, "approved referral partner for sales chain test")
+				if e != nil || q.AcquiredAt == nil || q.AcquisitionSource != "manual" {
+					t.Fatalf("grant referral qualification: %+v, %v", q, e)
 				}
 			}
 			q, e := c.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: ch.owner, OperatorID: ch.op, Name: "Chain package", TermsReference: "fixed-order-terms", Timezone: "UTC", PriceMoney: d("60"), GiftATG: d("40"), Period: ledger.Month, NewPurchaseEnabled: true})

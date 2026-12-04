@@ -324,7 +324,9 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
       save("topup_delivered", { id: journal.topup.id, status: "completed" });
     }
     if (!journal.customer_order) {
-      await customer.goto("/workspace/plans"); await customer.getByRole("button", { name: "选择此套餐", exact: true }).first().click();
+      await customer.goto("/workspace/plans");
+      await customer.locator("section.th-card").filter({ has: customer.getByRole("heading", { name: "星河 UI 开业套餐", exact: true }) })
+        .getByRole("button", { name: "选择此套餐", exact: true }).click();
       await customer.getByRole("button", { name: "继续，核对成交条款" }).click();
       await customer.getByText("精确调整抵扣金额", { exact: true }).click();
       const context = await (await workspaceAPI(customer, "/api/v1/public/context")).json();

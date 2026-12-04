@@ -22391,6 +22391,15 @@
     "Aktiviti ini sedang dihadkan.",
     "กิจกรรมนี้ถูกจำกัดอยู่ในขณะนี้"
   ],
+  "当前付款方式暂不可用。请在原订单上选择其他付款方式。": [
+    "当前付款方式暂不可用。请在原订单上选择其他付款方式。",
+    "This payment method is temporarily unavailable. Choose another method on the original order.",
+    "この支払い方法は一時的に利用できません。元の注文で別の支払い方法を選択してください。",
+    "Этот способ оплаты временно недоступен. Выберите другой способ в исходном заказе.",
+    "यह भुगतान तरीका अभी उपलब्ध नहीं है। मूल ऑर्डर में कोई दूसरा भुगतान तरीका चुनें।",
+    "Kaedah pembayaran ini tidak tersedia buat sementara waktu. Pilih kaedah lain pada pesanan asal.",
+    "วิธีชำระเงินนี้ไม่พร้อมใช้งานชั่วคราว โปรดเลือกวิธีอื่นในคำสั่งซื้อเดิม"
+  ],
   "当前值": [
     "当前值",
     "Current value",

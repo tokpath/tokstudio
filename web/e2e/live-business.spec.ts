@@ -25,7 +25,8 @@ test("real purchase, verified manual receipt, entitlement, API key and Bifrost r
   try {
     await login(customer, "customer", fixture.customer_email, fixture.customer_password);
     await customer.goto("/workspace/plans");
-    await customer.getByRole("button", { name: "选择此套餐", exact: true }).first().click();
+    await customer.locator("section.th-card").filter({ has: customer.getByRole("heading", { name: "Contract monthly", exact: true }) })
+      .getByRole("button", { name: "选择此套餐", exact: true }).click();
     await customer.getByRole("button", { name: "继续，核对成交条款" }).click();
     await customer.getByText("精确调整抵扣金额", { exact: true }).click();
     await customer.getByLabel(/^本次使用 .* 支付余额$/).fill("0");

@@ -60,7 +60,7 @@ func TestPostgresReadablePackageTermsReachPurchaseAndRenewalConfirmation(t *test
 	next := publish(original.PackageID, 1, "新的客户支持约定")
 	status, out, _ := f.call(t, "GET", "/v1/public/plans", nil, "")
 	mustOK(t, status, out)
-	item := out["items"].([]any)[0].(map[string]any)
+	item := planItemByID(t, out, next.PackageID)
 	if item["quote_id"] != next.ID || item["purchase_atg"] != "100" || !strings.Contains(item["terms_summary"].(string), "新的客户支持约定") || strings.Contains(item["description"].(string), "package-terms:") {
 		t.Fatal("catalog does not show readable current terms", item)
 	}

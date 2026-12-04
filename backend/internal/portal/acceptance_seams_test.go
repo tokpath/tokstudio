@@ -60,8 +60,8 @@ func TestPostgresTakeoverPreservesHistoricalExportsAndPendingNotifications(t *te
 	if _, err := a.Incentives.SetPolicy(ctx, nil, owner, s.channel, incentives.PolicyInput{ExpectedVersion: 1, ThresholdMoney: ledger.Zero(), DirectRate: ledger.MustDecimal("0.1"), RewardValiditySeconds: 86400}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.Incentives.GetQualification(ctx, nil, s.channel, s.customer); err != nil {
-		t.Fatal(err)
+	if q, err := a.Incentives.GrantQualification(ctx, nil, owner, s.channel, s.customer, "approved referral partner before channel takeover"); err != nil || q.AcquisitionSource != "manual" {
+		t.Fatal(q, err)
 	}
 	policy, err := a.Incentives.SetWithdrawalPolicy(ctx, nil, owner, s.channel, incentives.WithdrawalPolicy{Wallet: "balance", MethodID: uuid.NewString(), MethodName: "Synthetic cash", PayoutKind: "bank_cn", Enabled: true, MinimumMoney: ledger.FromInt64(1)}, 0)
 	if err != nil {

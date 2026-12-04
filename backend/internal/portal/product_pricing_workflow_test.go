@@ -109,13 +109,13 @@ func TestPostgresLegacyPackageRequiresRepublicationBeforeNewPurchase(t *testing.
 	path := "/v1/operators/" + op + "/plans"
 	status, out, _ := f.call(t, "GET", path, nil, "")
 	mustOK(t, status, out)
-	v := out["items"].([]any)[0].(map[string]any)["values"].(map[string]any)
+	v := planItemByID(t, out, quote.PackageID)["values"].(map[string]any)
 	if v["purchase_amount_out_of_date"] != true || v["paid_atg"] != "99" {
 		t.Fatal("must flag the existing quote while preserving its published amount", v)
 	}
 	status, out, _ = f.call(t, "GET", "/v1/public/plans", nil, "")
 	mustOK(t, status, out)
-	v = out["items"].([]any)[0].(map[string]any)
+	v = planItemByID(t, out, quote.PackageID)
 	if v["status"] != "disabled" || v["auto_renew_available"] != false {
 		t.Fatal("legacy quote is available for a new agreement", v)
 	}
@@ -132,7 +132,7 @@ func TestPostgresLegacyPackageRequiresRepublicationBeforeNewPurchase(t *testing.
 	mustOK(t, status, out)
 	status, out, _ = f.call(t, "GET", "/v1/public/plans", nil, "")
 	mustOK(t, status, out)
-	v = out["items"].([]any)[0].(map[string]any)
+	v = planItemByID(t, out, quote.PackageID)
 	if v["status"] != "active" || v["auto_renew_available"] != true || v["purchase_atg"] != "12" {
 		t.Fatal("republication did not restore the new-sale option", v)
 	}

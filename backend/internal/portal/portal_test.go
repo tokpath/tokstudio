@@ -426,8 +426,18 @@ func TestExternalStripeReceiptCallbackTopup(t *testing.T) {
 	}
 	status, out, _ = f.call(t, "GET", "/v1/me/plans/catalog", nil, "")
 	mustOK(t, status, out)
-	plan := out["items"].([]any)[0].(map[string]any)
-	status, out, _ = f.call(t, "POST", "/v1/me/orders/quotes", map[string]any{"plan_id": plan["id"]}, "")
+	var planID string
+	for _, raw := range out["items"].([]any) {
+		plan := raw.(map[string]any)
+		if plan["name"] == "Contract monthly" {
+			planID, _ = plan["id"].(string)
+			break
+		}
+	}
+	if planID == "" {
+		t.Fatal("contract monthly package is missing", out)
+	}
+	status, out, _ = f.call(t, "POST", "/v1/me/orders/quotes", map[string]any{"plan_id": planID}, "")
 	mustOK(t, status, out)
 	quote := out
 	buyKey := uuid.NewString()
@@ -855,7 +865,15 @@ func TestPostgresPublicContextAndManagementActions(t *testing.T) {
 	}
 	status, out, _ = f.call(t, "GET", scope+"/plans", nil, "")
 	mustOK(t, status, out)
-	v := out["items"].([]any)[0].(map[string]any)["values"].(map[string]any)
+	items := out["items"].([]any)
+	if len(items) != 2 {
+		t.Fatal("expected one preinstalled package and one newly published package", items)
+	}
+	first := items[0].(map[string]any)["values"].(map[string]any)
+	if first["arbitrary_amount"] != true || first["new_purchase_enabled"] != false {
+		t.Fatal("the preinstalled arbitrary-amount package must be first and off sale", first)
+	}
+	v := planItemByID(t, out, packageID)["values"].(map[string]any)
 	if v["paid_atg"] != "30.864197253086419727" || v["gift_atg"] != "2" || v["purchase_amount_out_of_date"] != nil {
 		t.Fatal("publication did not use the exact calculated purchase amount", v)
 	}
@@ -880,4 +898,17 @@ func TestPostgresPublicContextAndManagementActions(t *testing.T) {
 	if status == 200 {
 		t.Fatal("unknown staff member was changed")
 	}
+}
+
+func planItemByID(t *testing.T, response map[string]any, id string) map[string]any {
+	t.Helper()
+	items, _ := response["items"].([]any)
+	for _, raw := range items {
+		item, ok := raw.(map[string]any)
+		if ok && item["id"] == id {
+			return item
+		}
+	}
+	t.Fatalf("package %q missing from the list: %v", id, items)
+	return nil
 }

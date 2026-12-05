@@ -5,13 +5,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { OperatorOverview, OperatorSubjectPanel, OperatorWorkflowScreen } from "./operator-workflows";
 import { ResourceCollection, ResourceScreen } from "./operator-resources";
 import { FinancialReportScreen } from "./financial-report";
+import { FinanceReceiptsScreen } from "./finance-workspaces";
+import { MonetaryProvider } from "./monetary";
 import { DataExportsScreen } from "./data-exports";
 import { TakeoversScreen } from "./takeovers";
 import type { Entity, ResourcePage, Session } from "@/lib/contracts";
 
 let currentSession: Session;
 vi.mock("./context", () => ({ useProduct: () => ({ session: currentSession }) }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); });
 function staff(permissions: string[], kind: "platform" | "oem" | "channel" = "oem") { currentSession = { kind: "staff", staff: { id: "staff-1", email: "staff@example.test", display_name: "负责人" }, workspaces: [{ operator: { id: "operator-one", name: "山海服务", kind, brand_id: "brand-one" }, permissions }] }; }
 function page(items: Entity[] = [], extra: Partial<ResourcePage> = {}): ResourcePage { return { search_supported: true, status_supported: true, title: "业务记录", description: "精确归属的原业务记录", items: items.map(item => ({...item,presentation:item.presentation || {title:item.id,labels:{}}})), columns: [{ key: "id", label: "编号", kind: "text" }], operations: [], row_operations: [], ...extra }; }
 function show(content: React.ReactNode) { const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return render(<QueryClientProvider client={cache}>{content}</QueryClientProvider>); }
@@ -20,15 +22,100 @@ function response(data: unknown) { return new Response(JSON.stringify(data), { s
 it("shows a late receipt's original order and the existing refund entry", () => {
   staff(["payments.read", "payments.manage", "refunds.read"]);
   const originalOrderID = "9192aa1e-0b6f-4975-9435-6f58e8eaad17";
-  const late = { id: "receipt-one", status: "pending", values: { verified_order_id: originalOrderID, receipt_review_status: "late_payment_review" }, allowed_actions: [] };
+  const late = { id: "receipt-one", status: "late_payment_review", values: { original_order_id: originalOrderID, fee_status: "pending" }, allowed_actions: [] };
   show(<ResourceCollection embedded operatorID="operator-one" resource="payments" page={page([late], {
-    columns: [{ key: "verified_order_id", label: "原订单", kind: "text" }, { key: "receipt_review_status", label: "办理状态", kind: "status" }],
+    columns: [{ key: "original_order_id", label: "原订单", kind: "text" }],
     row_operations: [{ name: "allocate", label: "关联原订单", method: "POST", path: "/api/v1/operators/operator-one/payments/{id}/allocate", fields: [] }],
   })} />);
   expect(screen.getByText(originalOrderID)).toBeTruthy();
-  expect(screen.getByText("超时收款待核实")).toBeTruthy();
+  expect(screen.getByText("超期收款待处理")).toBeTruthy();
   expect(screen.getByRole("link", { name: "退款与冲正" }).getAttribute("href")).toBe("/manage/operator-one/refunds");
   expect(screen.queryByRole("button", { name: "关联原订单" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "查看详情" }));
+  expect(within(screen.getByRole("dialog")).getByText(/原订单已关闭或收款超出/)).toBeTruthy();
+});
+
+it("confirms an explicit zero in the original currency from the receipt detail", async () => {
+  staff(["payments.read", "payments.manage"]);
+  const feeAction = "确认收款方承担的费用";
+  const feeLabel = "收款方承担的银行／支付通道费（收款原币）";
+  const receipt: Entity = { id: "receipt-one", status: "allocated", values: { provider: "manual", currency: "USD", original_amount: "102", gross_money: "714", payment_fee_money: "14", fee_status: "pending", received_amount: "102", received_currency: "USD" }, allowed_actions: ["confirm_receipt_fee"] };
+  let confirmed = false;
+  let submission: unknown;
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      expect(String(input)).toBe("/api/v1/operators/operator-one/payments/receipt-one/confirm_receipt_fee");
+      submission = JSON.parse(String(init.body));
+      confirmed = true;
+      return response({ id: receipt.id, status: "confirmed" });
+    }
+    const row = confirmed ? { ...receipt, allowed_actions: [], values: { ...receipt.values, original_fee_amount: "0", receipt_fee_evidence: "Bank statement A-12", receipt_fee_verified_by: "staff-1", receipt_fee_verified_at: "2026-12-05T08:00:00Z" }, presentation: { title: receipt.id, labels: { receipt_fee_verified_by: "经办人王文" } } } : receipt;
+    return response(page([row], {
+      columns: [{ key: "payment_fee_money", label: "向付款方收取的手续费", kind: "money" }, { key: "original_fee_amount", label: feeLabel, kind: "money" }, { key: "received_amount", label: "已登记到账金额", kind: "text" }],
+      row_operations: [{ name: "confirm_receipt_fee", label: feeAction, path: "/api/v1/operators/operator-one/payments/{id}/confirm_receipt_fee", method: "POST", permission: "payments.manage", detail_only: true, fields: [{ name: "original_fee_amount", label: feeLabel, kind: "decimal", required: true }, { name: "evidence", label: "核实依据", kind: "textarea", required: true }] }],
+    }));
+  });
+  vi.stubGlobal("fetch", fetch);
+  show(<MonetaryProvider value={{ currency: "CNY", atg_per_unit: "1", status: "locked", version: 1 }}><FinanceReceiptsScreen operatorID="operator-one" /></MonetaryProvider>);
+  const list = await screen.findByRole("table");
+  expect(within(list).getByText("已关联订单")).toBeTruthy();
+  expect(within(list).getByRole("columnheader", { name: "已登记到账金额" })).toBeTruthy();
+  expect(within(list).queryByText("金额未知")).toBeNull();
+  expect(within(list).queryByRole("button", { name: feeAction })).toBeNull();
+  fireEvent.click(within(list).getByRole("button", { name: "查看详情" }));
+  const before = within(screen.getByRole("dialog")).getByRole("region", { name: "手续费" });
+  expect(within(before).getByText("金额未知")).toBeTruthy();
+  expect(within(before).getByText(/到账金额暂按收款总额登记/)).toBeTruthy();
+  expect(within(before).getByLabelText("14 CNY")).toBeTruthy();
+  expect(within(before).queryByLabelText("0 USD")).toBeNull();
+  fireEvent.click(within(before).getByRole("button", { name: feeAction }));
+  const form = within(screen.getByRole("dialog"));
+  const amount = form.getByLabelText(feeLabel) as HTMLInputElement;
+  expect(amount.value).toBe("");
+  expect(form.getByText(/本笔收款原币为 USD/)).toBeTruthy();
+  fireEvent.change(amount, { target: { value: "0" } });
+  fireEvent.click(form.getByRole("button", { name: feeAction, exact: true }));
+  expect(form.getByRole("alert").textContent).toContain("核实依据");
+  expect(submission).toBeUndefined();
+  fireEvent.change(form.getByLabelText("核实依据"), { target: { value: "Bank statement A-12" } });
+  fireEvent.click(form.getByRole("button", { name: feeAction, exact: true }));
+  await form.findByText("确认收款方承担的费用已受理");
+  expect(submission).toEqual({ original_fee_amount: "0", evidence: "Bank statement A-12" });
+  fireEvent.click(form.getByRole("button", { name: "关闭办理面板" }));
+  const after = within(await screen.findByRole("dialog")).getByRole("region", { name: "手续费" });
+  expect(await within(after).findByLabelText("0 USD")).toBeTruthy();
+  expect(within(after).getByText("已核实")).toBeTruthy();
+  expect(within(after).getByText("Bank statement A-12")).toBeTruthy();
+  expect(within(after).getByText("经办人王文")).toBeTruthy();
+  expect(within(after).queryByText(/到账金额暂按收款总额登记/)).toBeNull();
+  expect(within(after).queryByLabelText("0 CNY")).toBeNull();
+  expect(within(after).queryByRole("button", { name: feeAction })).toBeNull();
+  expect(within(list).queryByRole("columnheader", { name: feeLabel })).toBeNull();
+});
+
+it("uses a receipt's verified order ID directly when linking it", async () => {
+  staff(["payments.read", "payments.manage"]);
+  const originalOrderID = "9192aa1e-0b6f-4975-9435-6f58e8eaad17";
+  const receipt: Entity = { id: "receipt-one", status: "unallocated", values: { verified_order_id: originalOrderID, original_order_id: originalOrderID }, allowed_actions: ["allocate"] };
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    expect(String(input)).toBe("/api/v1/operators/operator-one/payments/receipt-one/allocate");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ order_id: originalOrderID });
+    return response({ id: receipt.id, status: "allocated" });
+  });
+  vi.stubGlobal("fetch", fetch);
+  show(<ResourceCollection embedded operatorID="operator-one" resource="payments" page={page([receipt], {
+    row_operations: [{ name: "allocate", label: "关联原订单", method: "POST", path: "/api/v1/operators/operator-one/payments/{id}/allocate", permission: "payments.manage", fields: [{ name: "order_id", label: "原订单", kind: "text", lookup_url: "/api/v1/operators/operator-one/references/orders?purpose=collection", required: true }] }],
+  })} />);
+  fireEvent.click(screen.getByRole("button", { name: "关联原订单" }));
+  const dialog = within(screen.getByRole("dialog"));
+  const order = dialog.getByLabelText("原订单") as HTMLInputElement;
+  expect(order.value).toBe(originalOrderID);
+  expect(order.disabled).toBe(true);
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole("button", { name: "关联原订单" }));
+  await dialog.findByText("关联原订单已受理");
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it("exports through one content/date form and retries uncertain submission without changing the request", async () => {
@@ -101,7 +188,7 @@ it("opens exact customer context and pages one section while retaining its busin
 it("uses the selected order as the locked allocation context and submits the original receipt path", async () => {
   staff(["orders.read", "payments.read", "payments.manage"]);
   const order: Entity = { id: "order-a", status: "partially_paid", values: { kind: "package", due_money: "10", external_allocated_money: "2" } };
-  const context = { subject: order, sections: [{ resource: "payments", title: "关联收款", page: page([{ id: "receipt-a", status: "confirmed", values: { gross_money: "8" }, allowed_actions: ["allocate"] }], { row_operations: [{ name: "allocate", label: "分配至原订单", method: "POST", path: "/api/v1/operators/operator-one/payments/{id}/allocate", permission: "payments.manage", fields: [{ name: "order_id", label: "原订单", kind: "text", required: true }, { name: "amount_money", label: "分配金额 结算币种", kind: "decimal", required: true }] }] }) }] };
+  const context = { subject: order, sections: [{ resource: "payments", title: "关联收款", page: page([{ id: "receipt-a", status: "unallocated", values: { gross_money: "8" }, allowed_actions: ["allocate"] }], { row_operations: [{ name: "allocate", label: "分配至原订单", method: "POST", path: "/api/v1/operators/operator-one/payments/{id}/allocate", permission: "payments.manage", fields: [{ name: "order_id", label: "原订单", kind: "text", required: true }, { name: "amount_money", label: "分配金额 结算币种", kind: "decimal", required: true }] }] }) }] };
   let submitted: unknown;
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") { expect(String(input)).toContain("/payments/receipt-a/allocate"); submitted = JSON.parse(String(init.body)); return response({ id: "receipt-a", status: "allocated" }); }
@@ -114,6 +201,26 @@ it("uses the selected order as the locked allocation context and submits the ori
   fireEvent.change(within(allocation).getByLabelText("分配金额 结算币种", { exact: false }), { target: { value: "8.000000000000000001" } });
   fireEvent.click(within(allocation).getByRole("button", { name: "分配至原订单", exact: true }));
   await waitFor(() => expect(submitted).toEqual({ order_id: "order-a", amount_money: "8.000000000000000001" }));
+});
+
+it.each([
+  { kind: "package", fee: { fee_status: "confirmed", fee_money: "2.25" }, amountLabel: "2.25 CNY" },
+  { kind: "supply", fee: { fee_status: "pending", channel_fee_amount: "1.15", channel_fee_currency: "MYR" }, amountLabel: "1.15 MYR" },
+])("shows the verified channel cost in the linked $kind receipt detail", async ({ kind, fee, amountLabel }) => {
+  staff(["orders.read", "payments.read"]);
+  const order: Entity = { id: "order-a", status: "completed", values: { kind, due_money: "10" } };
+  const receipt: Entity = { id: "receipt-a", status: "allocated", values: { provider: "stripe", currency: "USD", payment_fee_money: "0", ...fee } };
+  vi.stubGlobal("fetch", vi.fn(async () => response({ subject: order, sections: [{ resource: "payments", title: "关联收款", page: page([receipt]) }] })));
+  show(<MonetaryProvider value={{ currency: "CNY", atg_per_unit: "1", status: "locked", version: 1 }}><OperatorSubjectPanel operatorID="operator-one" resource="orders" row={order} close={() => {}} /></MonetaryProvider>);
+  const table = await screen.findByRole("table");
+  expect(within(table).getByText("已关联订单")).toBeTruthy();
+  expect(within(table).queryByText("已核实")).toBeNull();
+  fireEvent.click(within(table).getByRole("button", { name: "查看详情" }));
+  const fees = await screen.findByRole("region", { name: "手续费" });
+  expect(within(fees).getByLabelText(amountLabel)).toBeTruthy();
+  expect(within(fees).getByText("已核实")).toBeTruthy();
+  expect(within(fees).queryByText("金额未知")).toBeNull();
+  expect(within(fees).queryByRole("button", { name: "确认收款方承担的费用" })).toBeNull();
 });
 
 it("turns known ledger metrics into Chinese operator tasks without fetching ungranted source pages", async () => {

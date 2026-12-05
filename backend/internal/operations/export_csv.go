@@ -19,7 +19,7 @@ type exportColumn struct{ Key, Label string }
 var exportColumns = map[string][]exportColumn{
 	"financial":   {{"section", "分类"}, {"metric", "指标"}, {"value", "数值"}, {"unit", "单位"}},
 	"orders":      {{"created_at", "创建时间"}, {"legal_name", "实际经营方"}, {"service_operator_name", "当前服务方"}, {"customer_name", "客户"}, {"kind", "业务类型"}, {"status", "状态"}, {"due_money", "应付 清算币种"}, {"paid_atg", "购买 ATG"}, {"gift_atg", "赠送 ATG"}, {"external_allocated_money", "外部收款 清算币种"}, {"internal_money", "清算币种 余额支付"}, {"commission_money", "佣金支付"}, {"completed_at", "交付时间"}, {"id", "记录编号"}},
-	"payments":    {{"paid_at", "实际付款时间"}, {"counterparty_name", "客户或采购方"}, {"provider", "收款方式"}, {"currency", "实际币种"}, {"original_amount", "原币收款总额（扣手续费前）"}, {"original_fee_amount", "原币己方手续费"}, {"received_amount", "实际到账金额"}, {"received_currency", "实际到账币种"}, {"gross_money", "关联订单金额（含经营方手续费）"}, {"payment_fee_money", "已收支付手续费 清算币种"}, {"allocated_money", "已关联 清算币种"}, {"id", "记录编号"}},
+	"payments":    {{"paid_at", "实际付款时间"}, {"counterparty_name", "客户或采购方"}, {"provider", "收款方式"}, {"currency", "实际币种"}, {"original_amount", "原币收款总额（扣收款方费用前）"}, {"original_fee_amount", "收款方承担的银行／支付通道费（收款原币）"}, {"received_amount", "已登记到账金额"}, {"received_currency", "实际到账币种"}, {"gross_money", "订单金额（含向付款方收取的手续费）"}, {"payment_fee_money", "向付款方收取的手续费（清算币种）"}, {"allocated_money", "已关联 清算币种"}, {"id", "记录编号"}},
 	"requests":    {{"accepted_at", "受理时间"}, {"customer_name", "客户"}, {"model_id", "模型"}, {"operation", "调用类型"}, {"source", "来源"}, {"status", "状态"}, {"net_charged_atg", "净扣费 ATG"}, {"net_actual_atg", "实际消耗 ATG"}, {"corrected_charged_atg", "已冲正 ATG"}, {"merchant_shortfall", "经营方承担 ATG"}, {"fulfillment_cost_money", "履约成本 清算币种"}, {"supplier_reference_costs", "供应商参考成本（原币）"}, {"supplier_reported_costs", "供应商报告成本（原币）"}, {"unverified_attempts", "缺少金额证据的尝试"}, {"id", "记录编号"}},
 	"procurement": {{"created_at", "创建时间"}, {"supplier_name", "供货方"}, {"buyer_name", "采购方"}, {"name", "报价名称"}, {"status", "状态"}, {"due_money", "应付 清算币种"}, {"allocated_money", "已收款 清算币种"}, {"paid_atg", "购买 ATG"}, {"gift_atg", "赠送 ATG"}, {"completed_at", "交付时间"}, {"id", "记录编号"}},
 	"ledger":      {{"created_at", "入账时间"}, {"owner_id", "主体编号"}, {"kind", "账务事项"}, {"purpose", "账户用途"}, {"unit", "单位"}, {"amount", "变动金额"}, {"balance_after", "变动后余额"}, {"journal_id", "账务记录编号"}, {"source_id", "来源记录编号"}},
@@ -71,7 +71,7 @@ func financialExportRows(r FinancialReport) ([]json.RawMessage, error) {
 	add("清算币种业务事实", "有偿调用确认", r.Revenue.PaidInvocationMoney, r.SettlementCurrency)
 	add("清算币种业务事实", "购买权益到期确认", r.Revenue.ExpiredUnusedPaidMoney, r.SettlementCurrency)
 	add("清算币种业务事实", "已消费供货收入", r.Revenue.WholesaleConsumedMoney, r.SettlementCurrency)
-	add("清算币种业务事实", "已收支付手续费", r.Revenue.CollectionFeesMoney, r.SettlementCurrency)
+	add("清算币种业务事实", "向付款方收取的手续费", r.Revenue.CollectionFeesMoney, r.SettlementCurrency)
 	add("清算币种业务事实", "提现手续费保留", r.Revenue.WithdrawalFeesRetainedMoney, r.SettlementCurrency)
 	add("清算币种业务事实", "异常收款与履约损失", r.Costs.ExceptionLossMoney, r.SettlementCurrency)
 	add("资金收支", "采购付款", r.Cash.ProcurementPaymentsMoney, r.SettlementCurrency)
@@ -98,9 +98,9 @@ func financialExportRows(r FinancialReport) ([]json.RawMessage, error) {
 	for _, c := range r.OriginalCurrencyTotals {
 		add("原币收支", "已核实原币流入", c.Income, c.Currency)
 		add("原币收支", "已核实原币流出（含已知手续费）", c.Expense, c.Currency)
-		add("原币收支", "已知原币收款手续费", c.ReceiptFees, c.Currency)
+		add("原币收支", "收款方承担的银行／支付通道费", c.ReceiptFees, c.Currency)
 		add("原币收支", "已知原币净到账", c.NetReceipts, c.Currency)
-		add("原币收支", "原币收款手续费待确认", c.PendingReceiptFees, "笔")
+		add("原币收支", "收款方费用金额未知", c.PendingReceiptFees, "笔")
 		for _, source := range []struct {
 			label  string
 			amount ledger.Decimal

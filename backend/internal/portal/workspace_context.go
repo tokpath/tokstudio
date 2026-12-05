@@ -350,26 +350,24 @@ func (a *Application) orderContext(c *gin.Context) {
 		}
 		cursor := c.Query("cursor")
 		if (c.Query("section") == "" || c.Query("section") == "payments" || c.Query("section") == "receipt-valuations") && a.Organization.RequirePermission(ctx, tx, actor, op.ID, permissionFor("payments")) == nil {
-			type linkedReceipt struct {
-				commerce.Receipt
-				OrderAllocatedMoney ledger.Decimal `json:"order_allocated_money"`
-			}
-			q := tx.Table("commerce_receipts AS r").Select("r.*, COALESCE(x.order_allocated_money,0) AS order_allocated_money").Joins("LEFT JOIN (SELECT receipt_id, SUM(amount_money) AS order_allocated_money FROM commerce_receipt_allocations WHERE operator_id=? AND order_id=? GROUP BY receipt_id) x ON x.receipt_id=r.id", op.ID, orderID).Where("r.operator_id=?", op.ID)
-			if reservationClosed {
-				q = q.Where("(x.receipt_id IS NOT NULL OR r.verified_order_id=?)", orderID)
-			} else {
-				q = q.Where("x.receipt_id IS NOT NULL")
-			}
-			rows, err := contextRows[linkedReceipt](q, cursor)
+			q := receiptProgressQuery(tx, op.ID).Select("receipt_progress.*, COALESCE(x.order_allocated_money,0) AS order_allocated_money").
+				Joins(`LEFT JOIN (SELECT receipt_id,SUM(amount_money) AS order_allocated_money FROM commerce_receipt_allocations
+ WHERE operator_id=? AND order_id=? GROUP BY receipt_id) x ON x.receipt_id=receipt_progress.id`, op.ID, orderID).
+				Where("(x.receipt_id IS NOT NULL OR receipt_progress.verified_order_id=?)", orderID)
+			rows, err := contextRows[operatorReceipt](q, cursor)
 			if err != nil {
 				return err
 			}
-			p := contextPage("关联收款", rows, []gin.H{col("provider", "通道", "text"), col("gross_money", "关联订单金额（含经营方手续费）", "money"), col("payment_fee_money", "已收支付手续费", "money"), col("fee_money", "己方收款手续费", "money"), col("received_amount", "实际到账金额", "text"), col("received_currency", "实际到账币种", "text"), col("order_allocated_money", "分配至此单", "money"), col("original_amount", "原币收款总额（扣手续费前）", "text"), col("currency", "币种", "text"), col("verification_evidence", "核实证据", "text"), col("paid_at", "实际付款时间", "datetime")}, func(r linkedReceipt) gin.H {
-				v := values(r)
-				v["order_id"] = orderID
-				return entity(r.ID, r.FeeStatus, 1, v)
+			p, err := a.orderReceiptsPage(c, tx, op.ID, orderID, "关联收款", rows, []gin.H{
+				col("provider", "通道", "text"), col("gross_money", "订单金额（含向付款方收取的手续费）", "money"),
+				col("payment_fee_money", "向付款方收取的手续费", "money"),
+				col("received_amount", "已登记到账金额", "text"), col("received_currency", "实际到账币种", "text"),
+				col("order_allocated_money", "分配至此单", "money"), col("original_amount", "原币收款总额（扣收款方费用前）", "text"),
+				col("currency", "币种", "text"), col("verification_evidence", "核实证据", "text"), col("paid_at", "实际付款时间", "datetime"),
 			})
-			p["operations"] = []operation{}
+			if err != nil {
+				return err
+			}
 			if reservationClosed {
 				p["operations"] = []operation{orderExceptionReceiptOperation("/api/v1/operators/"+op.ID, order.ID)}
 			} else if order.Status == "pending" && order.ExternalAllocatedMoney.IsZero() {

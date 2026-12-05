@@ -439,6 +439,10 @@ func (a *Application) operatorRowCommand(c *gin.Context) {
 		a.confirmReceiptValuation(c, op, actor)
 		return
 	}
+	if resource == "payments" && action == confirmReceiptFeeAction {
+		a.confirmReceiptFee(c, op.ID, actor)
+		return
+	}
 	if resource == "payments" && (action == "confirm_kvoucher_unpaid" || action == "confirm_kvoucher_refund") {
 		a.kvoucherReviewAction(c, op.ID, actor, action)
 		return

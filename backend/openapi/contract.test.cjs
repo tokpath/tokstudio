@@ -163,6 +163,15 @@ test('receipt inputs record gross cash without routine merchant-fee entry',()=>{
  assert.equal(receipt.properties.original_fee_amount,undefined);
  assert.equal(receipt.properties.fee_money,undefined);
  assert.equal(document.paths['/v1/operators/{operatorId}/payments/{id}/accounting'],undefined);
+ const feePath='payments/{id}/confirm_receipt_fee';
+ const confirm=body(feePath);
+ assert.equal(operation(feePath)['x-required-permission'],'payments.manage');
+ assert.deepEqual(confirm.required,['original_fee_amount','evidence']);
+ assert.match('0',new RegExp(resolve(confirm.properties.original_fee_amount).pattern));
+ assert.doesNotMatch('-1',new RegExp(resolve(confirm.properties.original_fee_amount).pattern));
+ const progress=operation('payments','get').parameters.find(p=>p.name==='status').schema.enum;
+ assert.ok(progress.includes('allocated') && progress.includes('unallocated'));
+ assert.ok(!progress.includes('pending') && !progress.includes('confirmed'));
 });
 
 test('reports export only content and dates and download a private CSV', () => {

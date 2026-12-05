@@ -53,6 +53,16 @@ func settlementCurrencyReceiptCash(ctx context.Context, tx *gorm.DB, op, currenc
 	return
 }
 
+// Offline fee confirmations adjust native cash. Only same-currency evidence
+// also belongs in settlement-currency costs, alongside legacy MONEY postings.
+func settlementCurrencyManualReceiptFees(ctx context.Context, tx *gorm.DB, op, currency string, from, to time.Time) (amount ledger.Decimal, err error) {
+	err = tx.WithContext(ctx).Raw(`SELECT COALESCE(sum(r.original_fee_amount),0)::text
+ FROM commerce_receipts r JOIN commerce_events e ON e.operator_id=r.operator_id AND e.aggregate_id=r.id
+ WHERE r.operator_id=? AND r.currency=? AND e.kind='receipt.manual_fee_confirmed'
+ AND COALESCE(r.paid_at,r.observed_at)>=? AND COALESCE(r.paid_at,r.observed_at)<?`, op, currency, from, to).Row().Scan(&amount)
+	return
+}
+
 func originalCurrencyFacts(ctx context.Context, tx *gorm.DB, op string, from, to time.Time, supplierTotals []OriginalCurrencyTotal) ([]OriginalCurrencyTotal, error) {
 	totals := map[string]OriginalCurrencyTotal{}
 	type transfer struct {

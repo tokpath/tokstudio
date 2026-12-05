@@ -80,6 +80,7 @@ function mergeValues(base: JSONValue, value: JSONValue): JSONValue {
 }
 function initial(field: CommandField, operation: Operation, row?: Entity, context?: Record<string, JSONValue>, operatorID?: string): string {
   if (secretField(field)) return "";
+  if (operation.name === "confirm_receipt_fee" && ["original_fee_amount", "evidence"].includes(field.name)) return "";
   if (field.name === "evidence" && operation.name === "review" && /\/refunds\//.test(operation.path)) return "";
   // A result action sets the next state, not the record's current state.
   if (field.name === "state" && field.kind === "hidden" && /\/invoices\/\{id\}\/register$/.test(operation.path)) return fieldString(field, field.default_value);
@@ -216,6 +217,9 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
   const receiptGross = values.settlement_amount ?? values.gross_money ?? String(row?.values.gross_money ?? "");
   const receiptFeeConfirmed = operation.fields.some(field => field.name === "fee_status") ? values.fee_status === "confirmed" : !!values.fee_money?.trim();
   const originalReceiptAmounts = receiptAmounts && operation.fields.some(field => field.name === "original_fee_amount");
+  const confirmingReceiptFee = operation.name === "confirm_receipt_fee";
+  const receiptFeeCurrency = confirmingReceiptFee && typeof row?.values.currency === "string" ? row.values.currency : "";
+  const originalReceiptGross = confirmingReceiptFee ? String(row?.values.original_amount ?? "") : values.original_amount;
 
   useEffect(() => { onBlockedChange?.(dismissLocked); }, [dismissLocked, onBlockedChange]);
   useEffect(() => {
@@ -315,7 +319,7 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
         currentField = "fee_money";
         throw new Error("己方收款手续费不能超过收款总额。");
       }
-      if (originalReceiptAmounts && Decimal.safeParse(values.original_amount).success && Decimal.safeParse(values.original_fee_amount).success && compareDecimal(values.original_fee_amount, values.original_amount) > 0) {
+      if ((originalReceiptAmounts || confirmingReceiptFee) && Decimal.safeParse(originalReceiptGross).success && Decimal.safeParse(values.original_fee_amount).success && compareDecimal(values.original_fee_amount, originalReceiptGross) > 0) {
         currentField = "original_fee_amount";
         throw new Error("己方收款手续费不能超过收款总额。");
       }
@@ -345,6 +349,7 @@ export function OperationForm({ operation, row, operatorID, initialValues, locke
   const content = <><div className="mb-6 flex items-start justify-between gap-4"><div className="min-w-0">{!embedded && <><p className="th-eyebrow mb-2 text-brand-emphasis">{t("业务办理")}</p><h2 className="text-xl font-semibold">{t(operation.label)}</h2></>}{operation.description && <p className="mt-2 text-sm leading-7 text-ink-secondary">{t(operation.description)}</p>}{objectName && !embedded && <p className="mt-3 text-sm text-ink-secondary">{t("办理对象：")}<span className="font-medium text-ink">{String(objectName)}</span></p>}</div>{onClose && <Button type="button" variant="ghost" size="sm" disabled={dismissLocked} onClick={onClose}>{command.result ? t("返回记录") : t("关闭")}</Button>}</div>
     {!simpleProduct && <ol aria-label={t("办理步骤")} className="th-stepper"><li className="flex items-center gap-2 text-brand-emphasis"><span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft">{command.result ? <Check className="size-3" /> : "1"}</span>{t("填写事项")}</li><li className="flex items-center gap-2 text-ink-secondary"><span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-canvas">2</span>{t("核对影响")}</li><li className={`flex items-center gap-2 ${command.result ? "text-success" : "text-ink-mute"}`}><span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-canvas">{command.result ? <Check className="size-3" /> : "3"}</span>{command.result ? t("已完成") : t("提交办理")}</li></ol>}
     {procurementPayment && (command.unresolved || command.result) && row ? <ProcurementPayment path={path} orderID={row.id} initialOrder={command.result?.order} gkashOpenPath={procurementOpenPath} automaticGkash={gkash.state} creatingOrder={command.busy} onChangeMethod={operation.name === "checkout" ? () => command.reset() : undefined} error={command.error} onClose={onClose || onAbandon} /> : <><form ref={formRef} onSubmit={submit} noValidate className="space-y-7">
+      {!command.result && receiptFeeCurrency && <Notice>{t("本笔收款原币为 {currency}。确认没有收款方费用时，请填写 0。", { currency: receiptFeeCurrency })}</Notice>}
       {!command.result && /\/exits\/[^/]+\/verify_manual$/.test(operation.path) && !!nested(row?.values,"proof.recipient_reference") && <Notice><p>{t("已核实的原付款方资料：{account}", {account:String(nested(row?.values,"proof.recipient_reference"))})}</p></Notice>}
       {!command.result && groups.map(name => { const collapsible = ["补充约定（可选）","额外权限（可选）"].includes(name); const Container = collapsible ? "details" : "section"; return <Container key={name} className="space-y-4">{collapsible && <summary className="cursor-pointer text-sm font-medium">{t(name)}</summary>}{!collapsible && !(fields.length === 1 && fields[0].kind === "json") && <div><h3 className="text-sm font-semibold">{t(name)}</h3>{!simpleProduct && <p className="mt-1 text-xs leading-6 text-ink-mute">{t(groupIntro(name, fields.filter(field => fieldGroup(field) === name)))}</p>}</div>}<div className="grid gap-5 sm:grid-cols-2">{fields.filter(field => fieldGroup(field) === name).map(field => <div key={field.name} data-command-field={field.name} className={field.kind === "json" || field.kind === "textarea" || field.name === "metric" && /\/alerts(?:\/|$)/.test(operation.path) || (field.kind === "csv" || field.name === "grants") && field.options ? "min-w-0 sm:col-span-2" : "min-w-0"}>
         {field.kind === "read_only" ? <CalculatedPurchaseField field={field} amount={values[field.derived_from || ""] || ""} /> : field.name === "gift_tiers" ? <PurchaseTiersEditor value={values[field.name] || ""} disabled={disabled} change={value => change(field.name,value)} /> : field.kind === "json" && schema ? <ConfigurationEditor

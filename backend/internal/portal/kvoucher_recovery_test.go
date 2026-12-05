@@ -74,6 +74,11 @@ func verifyKVoucherRefund(t *testing.T, allocated bool) {
 	acceptKVoucherTestWebhook(t, f, merchant, id, "order.refunded")
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	base := "/v1/operators/" + operator + "/payments"
+	status, receiptPage, _ := f.call(t, "GET", base+"?q="+id+"&status=refund_in_progress", nil, "")
+	mustOK(t, status, receiptPage)
+	if rows := receiptPage["items"].([]any); len(rows) != 1 || rows[0].(map[string]any)["id"] != receipt {
+		t.Fatal("the reported return did not have a receipt pending verification", receiptPage)
+	}
 	status, review, _ := f.call(t, "GET", base+"?view=kvoucher-review&q="+id, nil, "")
 	mustOK(t, status, review)
 	if len(review["items"].([]any)) != 1 {
@@ -105,6 +110,11 @@ func verifyKVoucherRefund(t *testing.T, allocated bool) {
 	var settled ledger.Decimal
 	if err := f.a.DB.Raw("SELECT COALESCE(sum(completed_money),0)::text FROM remediation_refund_capacity WHERE receipt_id=?", receipt).Row().Scan(&settled); err != nil || settled.Cmp(ledger.MustDecimal("2.04")) != 0 {
 		t.Fatal("full original receipt capacity was not settled exactly once", settled, err)
+	}
+	status, receiptPage, _ = f.call(t, "GET", base+"?q="+id+"&status=refunded", nil, "")
+	mustOK(t, status, receiptPage)
+	if rows := receiptPage["items"].([]any); len(rows) != 1 || rows[0].(map[string]any)["values"].(map[string]any)["refunded_money"] != settled.String() {
+		t.Fatal("a verified full return did not resolve the original receipt", receiptPage)
 	}
 	status, review, _ = f.call(t, "GET", base+"?view=kvoucher-review&q="+id, nil, "")
 	mustOK(t, status, review)

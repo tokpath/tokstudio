@@ -31,10 +31,15 @@ type operation struct {
 	Fields                                []field
 	Description, Confirmation, Permission string
 	IncludeVersion                        bool
+	DetailOnly                            bool
 }
 
 func (o operation) MarshalJSON() ([]byte, error) {
-	return json.Marshal(gin.H{"name": o.Name, "label": o.Label, "method": o.Method, "path": o.Path, "fields": businessFields(o), "description": o.Description, "confirmation": o.Confirmation, "permission": o.Permission, "include_version": o.IncludeVersion})
+	out := gin.H{"name": o.Name, "label": o.Label, "method": o.Method, "path": o.Path, "fields": businessFields(o), "description": o.Description, "confirmation": o.Confirmation, "permission": o.Permission, "include_version": o.IncludeVersion}
+	if o.DetailOnly {
+		out["detail_only"] = true
+	}
+	return json.Marshal(out)
 }
 func optional(name, label, kind string) field { return field{Name: name, Label: label, Kind: kind} }
 func selectField(name, label string, options ...string) field {
@@ -593,37 +598,8 @@ func (a *Application) operatorResource(c *gin.Context) {
 			a.kvoucherReviewResource(c, op.ID, actor, base, p)
 			return
 		}
-		p["search_supported"], p["status_supported"] = true, true
-		rows, e := a.Commerce.OperatorReceipts(ctx, nil, op.ID, c.Query("cursor"), 51, c.Query("q"), c.Query("status"))
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		if len(rows) > 50 {
-			rows = rows[:50]
-			p["next_cursor"] = rows[49].ID
-		}
-		windows, e := a.operatorReceiptOrderWindows(ctx, op.ID, rows)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		for _, row := range rows {
-			item := entity(row.ID, row.FeeStatus, 1, row)
-			late := row.VerifiedOrderID != nil && windows[*row.VerifiedOrderID].needsLatePaymentReview(row)
-			if late {
-				item["values"].(gin.H)["receipt_review_status"] = "late_payment_review"
-			}
-			actions := []string{}
-			if row.AllocatedMoney.IsZero() && !late {
-				actions = append(actions, "allocate")
-			}
-			item["allowed_actions"] = actions
-			items = append(items, item)
-		}
-		p["columns"] = []gin.H{col("id", "收款", "text"), col("verified_order_id", "原订单", "text"), col("receipt_review_status", "办理状态", "status"), col("provider", "通道", "text"), col("gross_money", "关联订单金额（含经营方手续费）", "money"), col("payment_fee_money", "已收支付手续费", "money"), col("fee_money", "己方收款手续费", "money"), col("received_amount", "实际到账金额", "text"), col("received_currency", "实际到账币种", "text"), col("allocated_money", "已分配", "money"), col("paid_at", "实际付款时间", "datetime")}
-		p["operations"] = []operation{{Name: "receipt", Label: "登记人工核实收款", Method: "POST", Path: base, Fields: []field{jsonField("provider、provider_receipt_id、gross_money、currency、original_amount、recipient_reference、payer_reference、verification_evidence、paid_at 等原始事实。")}}}
-		p["row_operations"] = []operation{{Name: "allocate", Label: "关联原订单", Method: "POST", Path: base + "/{id}/allocate", Fields: []field{f("order_id", "原订单", "text")}, Description: "整笔收款关联一个金额一致的订单，足额后自动交付。"}}
+		a.operatorReceiptsResource(c, op.ID, base, p)
+		return
 	case "valuations":
 		fail(c, 404, "not_found", "汇率配置已移除", false)
 		return

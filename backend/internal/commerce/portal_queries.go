@@ -209,36 +209,6 @@ func (s *Service) ListCustomerDeliveries(ctx context.Context, tx *gorm.DB, custo
 	}
 	return result, nil
 }
-func (s *Service) OperatorReceipts(ctx context.Context, tx *gorm.DB, operator, cursor string, limit int, filters ...string) ([]Receipt, error) {
-	if !validID(operator) || limit < 1 || limit > 100 || (cursor != "" && !validID(cursor)) {
-		return nil, ErrInvalidInput
-	}
-	q := s.dbFor(ctx, tx).Where("operator_id=?", operator).Order("id").Limit(limit)
-	if len(filters) > 0 && strings.TrimSpace(filters[0]) != "" {
-		search := strings.TrimSpace(filters[0])
-		term := "%" + strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(search) + "%"
-		var order *string
-		if validID(search) {
-			order = &search
-		}
-		q = q.Where("(verified_order_id=? OR id::text ILIKE ? OR provider ILIKE ? OR provider_receipt_id ILIKE ? OR payer_reference ILIKE ? OR recipient_reference ILIKE ? OR verification_evidence ILIKE ?)", order, term, term, term, term, term, term)
-	}
-	if len(filters) > 1 && strings.TrimSpace(filters[1]) != "" {
-		q = q.Where("fee_status=?", strings.TrimSpace(filters[1]))
-	}
-	if cursor != "" {
-		q = q.Where("id>?", cursor)
-	}
-	var rows []receiptRow
-	if err := q.Find(&rows).Error; err != nil {
-		return nil, err
-	}
-	result := make([]Receipt, len(rows))
-	for i, row := range rows {
-		result[i] = Receipt(row)
-	}
-	return result, nil
-}
 
 // CustomerInvoiceReceiptReferences returns only original receipts actually
 // allocated to this customer's orders in the authenticated current scope.
@@ -292,27 +262,5 @@ func (s *Service) CustomerHistoricalReceiptReferences(ctx context.Context, tx *g
 		query = query.Where("(r.id::text ILIKE ? OR r.provider_receipt_id ILIKE ?)", pattern, pattern)
 	}
 	e := query.Order("r.id").Limit(limit).Scan(&rows).Error
-	return rows, e
-}
-func (s *Service) SearchOperatorReceipts(ctx context.Context, tx *gorm.DB, operator, q, cursor string, limit int, wholeReceipt ...bool) ([]Receipt, error) {
-	if !validID(operator) || limit < 1 || limit > 50 || len(q) > 200 {
-		return nil, ErrInvalidInput
-	}
-	rows := []Receipt{}
-	query := s.dbFor(ctx, tx).Table("commerce_receipts").Where("operator_id=?", operator)
-	if len(wholeReceipt) > 0 && wholeReceipt[0] {
-		query = query.Where("allocated_money=0")
-	}
-	if cursor != "" {
-		if !validID(cursor) {
-			return nil, ErrInvalidInput
-		}
-		query = query.Where("id::text>?", cursor)
-	}
-	if q != "" {
-		pattern := "%" + q + "%"
-		query = query.Where("(id::text ILIKE ? OR provider_receipt_id ILIKE ? OR payer_reference ILIKE ?)", pattern, pattern, pattern)
-	}
-	e := query.Order("id").Limit(limit).Scan(&rows).Error
 	return rows, e
 }

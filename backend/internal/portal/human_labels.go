@@ -204,7 +204,7 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 					add("operator", text)
 					add("brand", text)
 				}
-			case "staff_id", "created_by", "approved_by", "verified_by":
+			case "staff_id", "created_by", "approved_by", "verified_by", "receipt_fee_verified_by":
 				add("staff", text)
 			case "key_id":
 				add("key", text)

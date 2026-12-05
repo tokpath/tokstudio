@@ -219,7 +219,7 @@
   {
     "resource": "payments",
     "confirmation": "",
-    "description": "实际原币收款与订单清算金额分别登记。原币和清算费用独立；同币金额一致时可推导，跨币必须有单笔交易关联凭证。",
+    "description": "实际收款原币与订单清算金额分别登记，跨币须有单笔交易关联凭证。订单金额包含向付款方收取的手续费。收款方承担的银行或通道费可在登记后于详情中按凭据确认。",
     "fields": [
       {
         "name": "order_id",
@@ -242,14 +242,14 @@
         "name": "original_amount",
         "label": "实际原币收款总额",
         "kind": "decimal",
-        "help": "不包含付款人在外部另付的发送费。"
+        "help": "填写实际原币收款总额，以扣除收款方承担费用前的金额为准。付款人另付给其银行的费用独立结算，无需填写。"
       },
       {
         "name": "settlement_amount",
         "label": "已核实收款总额（结算币种，含支付手续费）",
         "kind": "decimal",
         "required": true,
-        "help": "填写实际收款总额。订单本金和已收支付手续费按订单快照区分。"
+        "help": "填写实际收款总额，包括向付款方收取的支付手续费。例如本金 100、支付手续费 2，填写 102，系统按订单保存的费用拆分。"
       },
       {
         "name": "settlement_evidence",
@@ -303,6 +303,31 @@
     "method": "POST",
     "name": "allocate",
     "path": "/v1/operators/{operatorId}/payments/{id}/allocate",
+    "permission": "payments.manage"
+  },
+  {
+    "resource": "payments",
+    "description": "仅用于本经营方已登记的线下收款，按实际收款原币确认银行或支付通道向收款方收取的费用。零表示有依据确认免费。此操作不改变订单或客户权益。",
+    "fields": [
+      {
+        "name": "original_fee_amount",
+        "label": "收款方承担的银行／支付通道费（收款原币）",
+        "kind": "decimal",
+        "required": true,
+        "help": "金额须在零和本笔原币收款总额之间，含两端。"
+      },
+      {
+        "name": "evidence",
+        "label": "核实依据",
+        "kind": "textarea",
+        "required": true
+      }
+    ],
+    "include_version": false,
+    "label": "确认收款方承担的费用",
+    "method": "POST",
+    "name": "confirm_receipt_fee",
+    "path": "/v1/operators/{operatorId}/payments/{id}/confirm_receipt_fee",
     "permission": "payments.manage"
   },
   {

@@ -24,7 +24,7 @@ func TestPostgresResourceSearchRunsBeforePaginationAndKeepsOperatorScope(t *test
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	var targetCustomer, targetOrder, targetReceipt string
+	var targetCustomer, targetOrder, targetReceipt, targetPartialReceipt string
 	for i := 0; i < 62; i++ {
 		id := fmt.Sprintf("00000000-0000-4000-8000-%012d", 1000+i)
 		operator, name, email, status := op, fmt.Sprintf("Customer %d", i), fmt.Sprintf("ordinary-%d@search.test", i), "active"
@@ -56,9 +56,12 @@ func TestPostgresResourceSearchRunsBeforePaginationAndKeepsOperatorScope(t *test
 		}
 		receiptID := fmt.Sprintf("10000000-0000-4000-8000-%012d", 1000+i)
 		receipt := commerce.Receipt{ID: receiptID, OperatorID: operator, Provider: "manual", ProviderReceiptID: fmt.Sprintf("bank-%d", i), Fingerprint: "synthetic", GrossMoney: ledger.MustDecimal("1"), FeeStatus: "pending", Currency: "USD", OriginalAmount: "1", PayerReference: "synthetic payer", RecipientReference: "synthetic bank", VerificationEvidence: "synthetic evidence", VerifiedBy: owner, ObservedAt: now, CreatedAt: now}
+		if i == 59 {
+			receipt.AllocatedMoney = ledger.MustDecimal("0.5")
+			targetPartialReceipt = receiptID
+		}
 		if i >= 60 {
-			net, fee := ledger.MustDecimal("1"), ledger.Zero()
-			receipt.NetMoney, receipt.FeeMoney, receipt.FeeStatus = &net, &fee, "confirmed"
+			receipt.AllocatedMoney = receipt.GrossMoney
 			receipt.ProviderReceiptID = "needle-bank"
 		}
 		if err = f.a.DB.Table("commerce_receipts").Create(&receipt).Error; err != nil {
@@ -70,7 +73,13 @@ func TestPostgresResourceSearchRunsBeforePaginationAndKeepsOperatorScope(t *test
 	}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	scope := "/v1/operators/" + op
-	for _, test := range []struct{ resource, query, status, target string }{{"customers", "Needle Studio", "suspended", targetCustomer}, {"orders", "needle-60@search.test", "closed", targetOrder}, {"orders", "Needle Studio", "closed", targetOrder}, {"payments", "needle-bank", "confirmed", targetReceipt}} {
+	for _, test := range []struct{ resource, query, status, target string }{
+		{"customers", "Needle Studio", "suspended", targetCustomer},
+		{"orders", "needle-60@search.test", "closed", targetOrder},
+		{"orders", "Needle Studio", "closed", targetOrder},
+		{"payments", "needle-bank", "allocated", targetReceipt},
+		{"payments", "bank-59", "partially_allocated", targetPartialReceipt},
+	} {
 		t.Run(test.resource+test.query, func(t *testing.T) {
 			status, out, _ := f.call(t, "GET", scope+"/"+test.resource, nil, "")
 			mustOK(t, status, out)
@@ -95,6 +104,18 @@ func TestPostgresResourceSearchRunsBeforePaginationAndKeepsOperatorScope(t *test
 				t.Fatal("status predicate was not applied", out)
 			}
 		})
+	}
+	status, allocated, _ := f.call(t, "GET", scope+"/payments?status=allocated", nil, "")
+	mustOK(t, status, allocated)
+	if rows := allocated["items"].([]any); len(rows) != 1 || rows[0].(map[string]any)["id"] != targetReceipt || allocated["next_cursor"] != nil {
+		t.Fatal("the payment status filter processed an already truncated page", allocated)
+	}
+	status, unlinked, _ := f.call(t, "GET", scope+"/payments?status=unallocated", nil, "")
+	mustOK(t, status, unlinked)
+	status, next, _ := f.call(t, "GET", scope+"/payments?status=unallocated&cursor="+unlinked["next_cursor"].(string), nil, "")
+	mustOK(t, status, next)
+	if len(next["items"].([]any)) != 9 || next["next_cursor"] != nil {
+		t.Fatal("filtered pagination included other receipt states", next)
 	}
 }
 

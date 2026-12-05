@@ -28,19 +28,29 @@ func (s *Service) RecordReceiptSettlement(ctx context.Context, tx *gorm.DB, rece
 			}
 			return nil
 		}
-		if amount.Sign() > 0 {
-			cash, err := s.ledger.EnsureAccount(ctx, tx, ledger.Account{OperatorID: r.OperatorID, OwnerID: r.OperatorID, Purpose: "control:external_cash", Unit: unit, AllowNegative: true})
-			if err != nil {
-				return err
-			}
-			counter, err := s.ledger.EnsureAccount(ctx, tx, ledger.Account{OperatorID: r.OperatorID, OwnerID: r.OperatorID, Purpose: "control:receipt_settlement", Unit: unit, AllowNegative: true})
-			if err != nil {
-				return err
-			}
-			if _, err = s.ledger.Post(ctx, tx, ledger.Posting{OperatorID: r.OperatorID, BusinessKey: "receipt-native:" + r.ID, Kind: "provider_settlement", SourceID: r.ID, ActorID: actor, Reason: "已核实收款", Lines: []ledger.Line{{AccountID: cash.ID, Amount: amount.Neg()}, {AccountID: counter.ID, Amount: amount}}}); err != nil {
-				return err
-			}
+		if err := s.postNativeReceiptCash(ctx, tx, unit, amount, ledger.Posting{
+			OperatorID: r.OperatorID, BusinessKey: "receipt-native:" + r.ID, Kind: "provider_settlement",
+			SourceID: r.ID, ActorID: actor, Reason: "已核实收款",
+		}); err != nil {
+			return err
 		}
 		return tx.Model(&r).Updates(map[string]any{"settlement_currency": unit, "settlement_net_amount": amount}).Error
 	})
+}
+
+func (s *Service) postNativeReceiptCash(ctx context.Context, tx *gorm.DB, unit string, amount ledger.Decimal, posting ledger.Posting) error {
+	if amount.IsZero() {
+		return nil
+	}
+	cash, err := s.ledger.EnsureAccount(ctx, tx, ledger.Account{OperatorID: posting.OperatorID, OwnerID: posting.OperatorID, Purpose: "control:external_cash", Unit: unit, AllowNegative: true})
+	if err != nil {
+		return err
+	}
+	counter, err := s.ledger.EnsureAccount(ctx, tx, ledger.Account{OperatorID: posting.OperatorID, OwnerID: posting.OperatorID, Purpose: "control:receipt_settlement", Unit: unit, AllowNegative: true})
+	if err != nil {
+		return err
+	}
+	posting.Lines = []ledger.Line{{AccountID: cash.ID, Amount: amount.Neg()}, {AccountID: counter.ID, Amount: amount}}
+	_, err = s.ledger.Post(ctx, tx, posting)
+	return err
 }

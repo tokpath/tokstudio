@@ -38,8 +38,11 @@ const parentSectionResources = new Set(["payments", "receipt-valuations", "commi
 // 待核实收款. A search already on this page, including a refreshed link, stays.
 export function arrivingListState(resource: string, controlledView: string | undefined, fromAnotherPage: boolean): ResourceListState {
   const read = readResourceListState();
-  if (!fromAnotherPage) return withControlledView(read, controlledView);
   const name = resource.split("/")[0];
+  if (!fromAnotherPage) {
+    const oldFeeFilter = name === "payments" && ["pending", "confirmed"].includes(read.status);
+    return withControlledView(oldFeeFilter ? { ...read, status: "", cursor: "", history: [] } : read, controlledView);
+  }
   const section = name === "procurement" || parentSectionResources.has(name) ? read.section : undefined;
   return withControlledView({ q: "", status: "", view: "", cursor: "", history: [], ...(section ? { section } : {}) }, controlledView);
 }

@@ -132,6 +132,18 @@ func TestPostgresOfflinePurchaseExcludesSharedPaymentFeeFromInventory(t *testing
 	if e != nil || receipt.PaymentFeeMoney.String() != "20" || receipt.AllocatedMoney.String() != "1020" {
 		t.Fatal(receipt, e)
 	}
+	// The buyer paid 20 in addition to the principal. A separate bank charge
+	// of 3 changes the seller's net cash, including when the purchase is replayed.
+	status, feeResult, _ := f.call(t, "POST", "/v1/operators/"+s.oem+"/payments/"+r.ID+"/confirm_receipt_fee", map[string]string{
+		"original_fee_amount": "3", "evidence": "bank statement for the offline transfer",
+	}, uuid.NewString())
+	mustOK(t, status, feeResult)
+	receipt, e = f.a.Commerce.GetReceipt(ctx, nil, s.oem, r.ID)
+	if e != nil || receipt.PaymentFeeMoney.String() != "20" || receipt.AllocatedMoney.String() != "1020" ||
+		receipt.OriginalFeeAmount == nil || receipt.OriginalFeeAmount.String() != "3" ||
+		receipt.SettlementNetAmount == nil || receipt.SettlementNetAmount.String() != "1017" {
+		t.Fatal("merchant bank fee changed the order allocation or buyer's fee", receipt, e)
+	}
 	status, replay, _ := f.call(t, "POST", "/v1/operators/"+s.oem+"/procurement/"+s.quote.ID+"/offline_purchase", body, key)
 	mustOK(t, status, replay)
 	if replay["id"] != out["id"] {

@@ -174,6 +174,12 @@ func (d DomainSource) FinancialReport(ctx context.Context, t *gorm.DB, op string
 	}
 	out.Cash.RecordedInMoney = out.Cash.RecordedInMoney.Add(received)
 	out.Cash.ClosingRecordedNetMoney = out.Cash.ClosingRecordedNetMoney.Add(closing)
+	manualReceiptFees, e := settlementCurrencyManualReceiptFees(ctx, t, op, monetary.Currency, from, to)
+	if e != nil {
+		return out, e
+	}
+	out.Costs.PaymentFeesMoney = out.Costs.PaymentFeesMoney.Add(manualReceiptFees)
+	out.Costs.TotalMoney = out.Costs.TotalMoney.Add(manualReceiptFees)
 	var supplierTotals []OriginalCurrencyTotal
 	if platform {
 		supplierTotals, out.SupplierCostMonths, e = supplierCostFacts(ctx, t, from, to, u)

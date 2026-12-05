@@ -196,7 +196,7 @@ func TestFinancialOriginalReceiptsAndFeesKeepTheirCurrencyAcrossSettlementAndExp
 	for _, row := range financialCSV[1:] {
 		found[row[1]+":"+row[3]] = row[2]
 	}
-	if found["已核实原币流入:EUR"] != "12" || found["已知原币收款手续费:EUR"] != "0.5" || found["已知原币净到账:EUR"] != "12" {
+	if found["已核实原币流入:EUR"] != "12" || found["收款方承担的银行／支付通道费:EUR"] != "0.5" || found["已知原币净到账:EUR"] != "12" {
 		t.Fatal("financial CSV lost original money", financialCSV)
 	}
 	paymentCSV := f.export(t, "payments")
@@ -207,7 +207,7 @@ func TestFinancialOriginalReceiptsAndFeesKeepTheirCurrencyAcrossSettlementAndExp
 	for i, key := range paymentCSV[0] {
 		cells[key] = paymentCSV[1][i]
 	}
-	if cells["实际币种"] != "EUR" || cells["原币收款总额（扣手续费前）"] != "12.5" || cells["原币己方手续费"] != "0.500000000000000000" || cells["实际到账金额"] != "12.000000000000000000" || cells["实际到账币种"] != "EUR" || cells["清算币种"] != "CNY" {
+	if cells["实际币种"] != "EUR" || cells["原币收款总额（扣收款方费用前）"] != "12.5" || cells["收款方承担的银行／支付通道费（收款原币）"] != "0.500000000000000000" || cells["已登记到账金额"] != "12.000000000000000000" || cells["实际到账币种"] != "EUR" || cells["清算币种"] != "CNY" {
 		t.Fatal("payment CSV mixed original and settlement amounts", cells)
 	}
 }

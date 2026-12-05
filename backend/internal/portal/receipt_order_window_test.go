@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -30,11 +31,12 @@ func TestPostgresOperatorReceiptsFindsLatePaymentByOriginalOrder(t *testing.T) {
 	for _, scenario := range []struct {
 		name                            string
 		age, paid, firstVerified, ready time.Duration
-		late                            bool
+		late, underpaid                 bool
 	}{
 		{name: "first verified after reservation", age: 61 * time.Minute, paid: time.Minute, late: true},
 		{name: "paid after checkout", age: 30 * time.Minute, paid: 29 * time.Minute, late: true},
 		{name: "timely original funds", age: time.Minute, paid: 30 * time.Second},
+		{name: "timely but insufficient principal after payer fee", age: time.Minute, paid: 30 * time.Second, underpaid: true},
 		{name: "first evidence before cutoff and complete evidence after cutoff", age: 61 * time.Minute, paid: time.Minute, firstVerified: 59 * time.Minute, ready: 61 * time.Minute, late: true},
 		{name: "incomplete evidence after cutoff", age: 61 * time.Minute, paid: time.Minute, firstVerified: 59 * time.Minute, late: true},
 		{name: "complete evidence before cutoff and processing after cutoff", age: 61 * time.Minute, paid: time.Minute, firstVerified: 58 * time.Minute, ready: 59 * time.Minute},
@@ -49,8 +51,12 @@ func TestPostgresOperatorReceiptsFindsLatePaymentByOriginalOrder(t *testing.T) {
 				t.Fatal(err)
 			}
 			paid := created.Add(scenario.paid)
+			paymentFee := ledger.Zero()
+			if scenario.underpaid {
+				paymentFee = ledger.FromInt64(1)
+			}
 			receipt, err := f.a.Commerce.RecordManualReceipt(ctx, nil, owner, commerce.VerifiedReceipt{VerifiedOrderID: &order.ID,
-				OperatorID: op, ProviderReceiptID: uuid.NewString(), GrossMoney: ledger.FromInt64(20), Currency: "USD", OriginalAmount: "20",
+				OperatorID: op, ProviderReceiptID: uuid.NewString(), GrossMoney: ledger.FromInt64(20), PaymentFeeMoney: paymentFee, Currency: "USD", OriginalAmount: "20",
 				FeeStatus: "pending", VerificationEvidence: "isolated bank receipt", ValuationEvidence: "USD", PaidAt: &paid})
 			if err != nil {
 				t.Fatal(err)
@@ -77,16 +83,21 @@ func TestPostgresOperatorReceiptsFindsLatePaymentByOriginalOrder(t *testing.T) {
 			}
 			item := items[0].(map[string]any)
 			values := item["values"].(map[string]any)
-			if item["id"] != receipt.ID || values["verified_order_id"] != order.ID {
+			if item["id"] != receipt.ID || values["verified_order_id"] != order.ID || values["original_order_id"] != order.ID {
 				t.Fatal("search omitted the original order", item)
 			}
-			actions := item["allowed_actions"].([]any)
+			canAllocate := slices.Contains(item["allowed_actions"].([]any), "allocate")
 			if scenario.late {
-				if values["receipt_review_status"] != "late_payment_review" || len(actions) != 0 {
+				if item["status"] != "late_payment_review" || values["receipt_review_status"] != "late_payment_review" || canAllocate {
 					t.Fatal("late receipt offered normal allocation", item)
 				}
-			} else if values["receipt_review_status"] != nil || len(actions) != 1 || actions[0] != "allocate" {
-				t.Fatal("timely original receipt lost its allocation action", item)
+			} else if item["status"] != "unallocated" || values["receipt_review_status"] != nil || canAllocate != !scenario.underpaid {
+				t.Fatal("timely original receipt offered the wrong allocation action", item)
+			}
+			status, filtered, _ := f.call(t, "GET", "/v1/operators/"+op+"/payments?q="+order.ID+"&status="+item["status"].(string), nil, "")
+			mustOK(t, status, filtered)
+			if len(filtered["items"].([]any)) != 1 {
+				t.Fatal("status filter did not recognize this receipt", filtered)
 			}
 		})
 	}

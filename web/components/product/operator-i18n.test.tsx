@@ -9,7 +9,7 @@ import { ReadFacts, recordTitle, ResourceCollection, ResourceScreen } from "./op
 import { TakeoversScreen } from "./takeovers";
 const session: Session = { kind: "staff", staff: { id: "staff-1", email: "staff@example.test", display_name: "负责人" }, workspaces: [{ operator: { id: "operator-one", name: "山海服务", kind: "oem", brand_id: "brand-one" }, permissions: ["*"] }] };
 vi.mock("./context", () => ({ useProduct: () => ({ session }) }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); document.cookie = "NEXT_LOCALE=; Max-Age=0; Path=/"; document.documentElement.lang = "zh-CN"; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); document.cookie = "NEXT_LOCALE=; Max-Age=0; Path=/"; document.documentElement.lang = "zh-CN"; window.history.replaceState({}, "", "/"); });
 function show(children: React.ReactNode) { return render(<I18nProvider initialLocale="en"><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LanguageControl />{children}</QueryClientProvider></I18nProvider>); }
 function response(value: unknown) { return new Response(JSON.stringify(value), { status: 200, headers: { "content-type": "application/json" } }); }
 it("sends localized search and status filters to the server without trimming authorized results", async () => {
@@ -25,6 +25,30 @@ it("sends localized search and status filters to the server without trimming aut
  await waitFor(() => expect(String(fetch.mock.calls.at(-1)?.[0])).toContain("status=completed"));
  await screen.findByText("refund-case"); expect(screen.getByText("refund-leg")).toBeTruthy();
  expect(screen.getByRole("option", { name: translate("ja", "已完成") })).toBeTruthy();
+});
+it("offers localized receipt processing filters on an empty page and clears an old fee filter", async () => {
+ const path = "/manage/operator-one/payments";
+ window.history.replaceState({}, "", `${path}?status=pending&cursor=stale`);
+ const statusOptions = [
+  { value: "unallocated", label: "未关联订单" }, { value: "partially_allocated", label: "部分关联订单" },
+  { value: "allocated", label: "已关联订单" }, { value: "late_payment_review", label: "超期收款待处理" },
+  { value: "refund_in_progress", label: "退款处理中" }, { value: "partially_refunded", label: "部分退款" }, { value: "refunded", label: "已退款" },
+ ];
+ const page: ResourcePage = { status_supported: true, status_options: statusOptions, title: "收款办理", description: "", items: [], columns: [], operations: [], row_operations: [] };
+ const fetch = vi.fn(async (_input: RequestInfo | URL) => response(page));
+ vi.stubGlobal("fetch", fetch);
+ show(<ResourceScreen operatorID="operator-one" resource="payments" />);
+ await screen.findByRole("combobox", { name: translate("en", "筛选状态") });
+ expect(fetch.mock.calls[0][0]).toBe("/api/v1/operators/operator-one/payments");
+ expect(window.location.search).toBe("");
+ for (const locale of ["zh", "en", "ja", "ru", "hi", "ms", "th"] as const) {
+  fireEvent.change(screen.getByTestId("language-selector"), { target: { value: locale } });
+  const select = screen.getByRole("combobox", { name: translate(locale, "筛选状态") });
+  expect(Array.from(select.querySelectorAll("option")).map(option => option.value)).toEqual(["", ...statusOptions.map(option => option.value)]);
+  for (const option of statusOptions) expect(within(select).getByRole("option", { name: translate(locale, option.label) }).getAttribute("value")).toBe(option.value);
+ }
+ fireEvent.change(screen.getByRole("combobox", { name: translate("th", "筛选状态") }), { target: { value: "allocated" } });
+ await waitFor(() => expect(fetch.mock.calls.at(-1)?.[0]).toBe("/api/v1/operators/operator-one/payments?status=allocated"));
 });
 it("translates metadata while preserving names and evidence matching system copy", () => {
  const row = { id: "customer-a", values: { name: "客户", evidence: "查看详情", kind: "package" } }; expect(recordTitle(row, "customers", "ru")).toBe("客户");

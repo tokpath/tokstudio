@@ -76,7 +76,7 @@ func (s *Service) RecordReceipt(ctx context.Context, tx *gorm.DB, f VerifiedRece
 	} else if f.OriginalNetAmount != nil {
 		return out, ErrInvalidInput
 	}
-	manual := (f.Provider == "manual" || strings.HasPrefix(f.Provider, "manual:")) && strings.HasPrefix(f.VerifiedBy, "staff:") && strings.TrimSpace(strings.TrimPrefix(f.VerifiedBy, "staff:")) != ""
+	manual := staffManualReceipt(f.Provider, f.VerifiedBy)
 	if !f.PaymentFeeMoney.Valid() || f.PaymentFeeMoney.Sign() < 0 || f.PaymentFeeMoney.Cmp(f.GrossMoney) >= 0 || !validID(f.OperatorID) || strings.TrimSpace(f.Provider) == "" || strings.TrimSpace(f.ProviderReceiptID) == "" || f.GrossMoney.Sign() <= 0 || !f.GrossMoney.Valid() || f.Currency == "" || parseErr != nil || original.Sign() <= 0 || (!manual && (f.RecipientReference == "" || f.PayerReference == "" || f.VerificationEvidence == "")) || f.ValuationEvidence == "" || f.VerifiedBy == "" || (f.PaidAt != nil && (f.PaidAt.IsZero() || f.PaidAt.After(s.now().Add(5*time.Minute)))) || (f.SettledAt != nil && f.PaidAt != nil && f.SettledAt.Before(*f.PaidAt)) || (!f.ObservedAt.IsZero() && f.ObservedAt.After(s.now().Add(5*time.Minute))) {
 		return out, ErrInvalidInput
 	}

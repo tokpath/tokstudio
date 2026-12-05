@@ -139,6 +139,25 @@ func TestPostgresProcurementOfflineReceiptCreatesAndDeliversOneOrder(t *testing.
 	if out["id"] != again["id"] {
 		t.Fatal("one payment created multiple orders", out, again)
 	}
+	orderID := out["id"].(string)
+	base := "/v1/operators/" + parent
+	status, paymentsPage, _ := f.call(t, "GET", base+"/payments?q="+orderID+"&status=allocated", nil, "")
+	mustOK(t, status, paymentsPage)
+	assertAllocation := func(rows []any) {
+		t.Helper()
+		if len(rows) != 1 {
+			t.Fatalf("wanted the one actual procurement payment, got %v", rows)
+		}
+		row := rows[0].(map[string]any)
+		v := row["values"].(map[string]any)
+		if row["id"] != receipt.ID || row["status"] != "allocated" || v["original_order_id"] != orderID || v["verified_order_id"] != nil || v["fee_status"] != "pending" {
+			t.Fatal("the receipt-first purchase did not show the actual original order and allocation", row)
+		}
+	}
+	assertAllocation(paymentsPage["items"].([]any))
+	status, detail, _ := f.call(t, "GET", base+"/order-context/"+orderID+"?section=payments", nil, "")
+	mustOK(t, status, detail)
+	assertAllocation(detail["sections"].([]any)[0].(map[string]any)["page"].(map[string]any)["items"].([]any))
 	position, e := f.a.Cooperation.Position(ctx, nil, child.Operator.ID)
 	if e != nil || position.Quantity.String() != "5025" || position.Cost.String() != "2000" {
 		t.Fatal(position, e)

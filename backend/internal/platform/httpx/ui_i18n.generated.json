@@ -4634,6 +4634,15 @@
     "Pengeluaran manual",
     "การถอนเงินด้วยตนเอง"
   ],
+  "人工收款的费用金额未知时，到账暂按登记的收款总额汇总。": [
+    "人工收款的费用金额未知时，到账暂按登记的收款总额汇总。",
+    "When the fee for a manual receipt is unknown, cash totals temporarily include the registered gross amount.",
+    "手動登録した入金の手数料が不明な場合、登録済みの入金総額を暫定的に集計します。",
+    "Если комиссия по вручную зарегистрированному поступлению неизвестна, в итогах временно учитывается зарегистрированная полная сумма.",
+    "हाथ से दर्ज प्राप्ति का शुल्क अज्ञात हो तो कुल में अस्थायी रूप से उसकी दर्ज सकल राशि शामिल होती है।",
+    "Apabila fi terimaan manual tidak diketahui, jumlah tunai buat sementara memasukkan jumlah kasar yang direkodkan.",
+    "หากไม่ทราบค่าธรรมเนียมของยอดรับที่บันทึกด้วยตนเอง ยอดรวมเงินรับจะรวมยอดรับรวมที่บันทึกไว้ชั่วคราว"
+  ],
   "人工收款说明": [
     "人工收款说明",
     "Manual collection instructions",
@@ -5236,6 +5245,15 @@
     "भुगतानकर्ता के अतिरिक्त शुल्क की निपटान मुद्रा",
     "Fi tambahan pembayar dalam mata wang penyelesaian",
     "ค่าธรรมเนียมที่ผู้ชำระเงินจ่ายเพิ่มในสกุลเงินที่ใช้ชำระบัญชี"
+  ],
+  "付款方另付给其银行的费用独立结算，无需填写。": [
+    "付款方另付给其银行的费用独立结算，无需填写。",
+    "Fees the payer pays separately to their own bank are settled outside this receipt.",
+    "支払者が自身の銀行に別途支払う手数料は、この入金とは別に精算されます。",
+    "Комиссию, которую плательщик перечисляет своему банку отдельно, рассчитывают вне этого поступления.",
+    "भुगतानकर्ता अपने बैंक को जो शुल्क अलग से देता है, उसका निपटान इस प्राप्ति से अलग होता है।",
+    "Fi yang dibayar berasingan oleh pembayar kepada banknya diselesaikan di luar terimaan ini.",
+    "ค่าธรรมเนียมที่ผู้ชำระเงินจ่ายให้ธนาคารของตนแยกต่างหากจะชำระนอกเหนือจากยอดรับนี้"
   ],
   "付款方已核实清算手续费（可稍后核实）": [
     "付款方已核实清算手续费（可稍后核实）",
@@ -11411,6 +11429,15 @@
     "Kos pembekal dalam mata wang asal",
     "ต้นทุนผู้ให้บริการในสกุลเงินเดิม"
   ],
+  "原币净到账金额": [
+    "原币净到账金额",
+    "Net amount received in original currency",
+    "元の通貨での入金純額",
+    "Чистое поступление в исходной валюте",
+    "मूल मुद्रा में शुद्ध प्राप्त राशि",
+    "Jumlah bersih diterima dalam mata wang asal",
+    "ยอดรับสุทธิในสกุลเงินเดิม"
+  ],
   "原币净到账金额＝原币收款总额－原币手续费；订单交付按已核实结算金额计算。": [
     "原币净到账金额＝原币收款总额－原币手续费；订单交付按已核实结算金额计算。",
     "Original currency net receipt = gross receipt minus the original currency fee. Order delivery uses the verified settlement amount.",
@@ -11518,6 +11545,15 @@
     "शुल्क से पहले मूल मुद्रा में सकल प्राप्ति",
     "Penerimaan kasar dalam mata wang asal sebelum fi",
     "ยอดรับรวมในสกุลเงินเดิมก่อนหักค่าธรรมเนียม"
+  ],
+  "原币收款总额（扣收款方费用前）": [
+    "原币收款总额（扣收款方费用前）",
+    "Gross receipt in original currency before recipient fees",
+    "受取側負担の手数料控除前の元通貨入金総額",
+    "Полное поступление в исходной валюте до удержания комиссии получателя",
+    "प्राप्तकर्ता के शुल्क की कटौती से पहले मूल मुद्रा में कुल प्राप्ति",
+    "Jumlah terimaan kasar dalam mata wang asal sebelum ditolak fi penerima",
+    "ยอดรับรวมในสกุลเงินเดิมก่อนหักค่าธรรมเนียมที่ผู้รับรับภาระ"
   ],
   "原币收款金额核对": [
     "原币收款金额核对",
@@ -11797,6 +11833,15 @@
     "मूल भुगतान सत्यापन लंबित है। यह कार्रवाई नहीं हुई। दोहरे भुगतान से बचने के लिए पहले मूल लेनदेन जाँचें।",
     "Pembayaran asal menunggu pengesahan. Tindakan ini tidak dilakukan. Semak transaksi asal dahulu untuk mengelakkan pembayaran berganda.",
     "การชำระเงินเดิมรอการตรวจสอบ จึงยังไม่ได้ดำเนินการนี้ ตรวจสอบธุรกรรมเดิมก่อนเพื่อหลีกเลี่ยงการชำระซ้ำ"
+  ],
+  "原订单已关闭或收款超出付款或保留期限。请核对原订单与付款凭证，并按异常收款处理。": [
+    "原订单已关闭或收款超出付款或保留期限。请核对原订单与付款凭证，并按异常收款处理。",
+    "The original order is closed or the receipt came after the payment or reservation deadline. Check the original order and payment evidence, then handle this as an exceptional receipt.",
+    "元の注文が終了したか、支払期限または予約保持期限を過ぎて入金されました。元の注文と支払いの証拠を確認し、例外入金として処理してください。",
+    "Исходный заказ закрыт либо поступление получено после окончания срока оплаты или резервирования. Проверьте исходный заказ и подтверждение платежа, затем обработайте поступление как исключение.",
+    "मूल ऑर्डर बंद है या रकम भुगतान अथवा आरक्षण की समय-सीमा बीतने के बाद मिली। मूल ऑर्डर और भुगतान प्रमाण की जाँच करके इस प्राप्ति को अपवाद के तौर पर संभालें।",
+    "Pesanan asal ditutup atau terimaan dibuat selepas tarikh akhir pembayaran atau tempoh pegangan. Semak pesanan asal dan bukti pembayaran, kemudian kendalikan ini sebagai terimaan luar biasa.",
+    "คำสั่งซื้อเดิมปิดแล้วหรือได้รับเงินหลังหมดเวลาชำระหรือระยะเวลาการสำรอง โปรดตรวจสอบคำสั่งซื้อเดิมและหลักฐานการชำระ จากนั้นดำเนินการเป็นยอดรับกรณียกเว้น"
   ],
   "原订单已关闭，占用已释放。如已付款，请凭原订单编号和付款凭证联系经营方核实异常款项。": [
     "原订单已关闭，占用已释放。如已付款，请凭原订单编号和付款凭证联系经营方核实异常款项。",
@@ -14354,6 +14399,24 @@
     "Komisen masa depan",
     "ค่าคอมมิชชันในอนาคต"
   ],
+  "向付款方收取的手续费": [
+    "向付款方收取的手续费",
+    "Fee charged to payer",
+    "支払者に請求した手数料",
+    "Комиссия, взятая с плательщика",
+    "भुगतानकर्ता से लिया गया शुल्क",
+    "Fi yang dikenakan kepada pembayar",
+    "ค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน"
+  ],
+  "向付款方收取的手续费（清算币种）": [
+    "向付款方收取的手续费（清算币种）",
+    "Fee charged to payer (settlement currency)",
+    "支払者に請求した手数料（決済通貨）",
+    "Комиссия, взятая с плательщика (валюта расчётов)",
+    "भुगतानकर्ता से लिया गया शुल्क (निपटान मुद्रा)",
+    "Fi yang dikenakan kepada pembayar (mata wang penyelesaian)",
+    "ค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน (สกุลเงินที่ใช้ชำระบัญชี)"
+  ],
   "向实际供货方申请采购发票": [
     "向实际供货方申请采购发票",
     "Request a procurement invoice from the actual supplier",
@@ -15587,6 +15650,15 @@
     "Masukkan jumlah sebenar yang dihantar dalam mata wang asal. Buku masih menggunakan jumlah bersih yang ditetapkan semasa permohonan dihantar.",
     "ระบุจำนวนเงินสกุลเดิมที่ส่งจริง บัญชียังคงใช้ยอดสุทธิที่กำหนดไว้เมื่อยื่นคำขอ"
   ],
+  "填写实际原币收款总额，以扣除收款方承担费用前的金额为准。付款人另付给其银行的费用独立结算，无需填写。": [
+    "填写实际原币收款总额，以扣除收款方承担费用前的金额为准。付款人另付给其银行的费用独立结算，无需填写。",
+    "Enter the actual gross receipt in its original currency before any fees charged to the recipient. Fees the payer pays separately to their own bank are settled outside this receipt.",
+    "受取側負担の手数料を差し引く前の実際の入金総額を、元の通貨で入力してください。支払者が自身の銀行に別途支払う手数料は、この入金とは別に精算されます。",
+    "Укажите фактическую полную сумму поступления в исходной валюте до удержания комиссии получателя. Комиссию, которую плательщик отдельно платит своему банку, рассчитывают вне этого поступления.",
+    "प्राप्तकर्ता के शुल्क की कटौती से पहले की वास्तविक कुल प्राप्त राशि मूल मुद्रा में दर्ज करें। भुगतानकर्ता अपने बैंक को जो शुल्क अलग से देता है, उसका निपटान इस प्राप्ति से अलग होता है।",
+    "Masukkan jumlah terimaan kasar sebenar dalam mata wang asal sebelum ditolak fi yang ditanggung penerima. Fi yang dibayar berasingan oleh pembayar kepada banknya diselesaikan di luar terimaan ini.",
+    "กรอกยอดรับรวมจริงในสกุลเงินเดิมก่อนหักค่าธรรมเนียมที่ผู้รับรับภาระ ค่าธรรมเนียมที่ผู้ชำระเงินจ่ายให้ธนาคารของตนแยกต่างหากจะชำระนอกเหนือจากยอดรับนี้"
+  ],
   "填写实际收款人。": [
     "填写实际收款人。",
     "Enter the actual recipient.",
@@ -15595,6 +15667,15 @@
     "वास्तविक प्राप्तकर्ता दर्ज करें।",
     "Masukkan penerima sebenar.",
     "กรอกผู้รับเงินจริง"
+  ],
+  "填写实际收款总额，包括向付款方收取的支付手续费。例如本金 100、支付手续费 2，填写 102，系统按订单保存的费用拆分。": [
+    "填写实际收款总额，包括向付款方收取的支付手续费。例如本金 100、支付手续费 2，填写 102，系统按订单保存的费用拆分。",
+    "Enter the gross receipt, including the fee charged to the payer. For a principal of 100 and a payer fee of 2, enter 102. The system separates the amounts using the fee saved on the order.",
+    "支払者に請求した手数料を含む実際の入金総額を入力します。元金が 100、支払者への手数料が 2 の場合は 102 を入力します。システムは注文に保存した手数料に基づいて内訳を計算します。",
+    "Укажите полную сумму поступления с комиссией плательщику. При основной сумме 100 и комиссии 2 введите 102. Система разделит суммы по комиссии, сохранённой в заказе.",
+    "भुगतानकर्ता से लिया गया शुल्क मिलाकर कुल प्राप्त राशि दर्ज करें। मूल राशि 100 और भुगतानकर्ता का शुल्क 2 हो तो 102 दर्ज करें। सिस्टम ऑर्डर में सहेजे गए शुल्क के अनुसार राशि अलग करता है।",
+    "Masukkan jumlah terimaan kasar termasuk fi yang dikenakan kepada pembayar. Untuk jumlah pokok 100 dan fi pembayar 2, masukkan 102. Sistem mengasingkan jumlah mengikut fi yang disimpan pada pesanan.",
+    "กรอกยอดรับรวมพร้อมค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน หากเงินต้น 100 และค่าธรรมเนียมผู้ชำระเงิน 2 ให้กรอก 102 ระบบแยกยอดตามค่าธรรมเนียมที่บันทึกไว้ในคำสั่งซื้อ"
   ],
   "填写客户实际调用的完整 API 入口，例如 https://api.example.com/v1。OEM 使用自己的已验证品牌域名；不要填写上游模型供应商地址。": [
     "填写客户实际调用的完整 API 入口，例如 https://api.example.com/v1。OEM 使用自己的已验证品牌域名；不要填写上游模型供应商地址。",
@@ -15821,6 +15902,15 @@
     "Masukkan nombor kad tanpa ruang.",
     "ระบุหมายเลขบัตรโดยไม่มีช่องว่าง"
   ],
+  "填写银行回单、通道账单等凭证的编号或核实说明。": [
+    "填写银行回单、通道账单等凭证的编号或核实说明。",
+    "Enter a reference from a bank receipt or provider statement, or explain how you verified the fee.",
+    "銀行の取引控えや決済事業者の明細などの参照番号、または確認方法を入力してください。",
+    "Укажите номер банковской квитанции или отчёта платёжного сервиса либо опишите, как проверили комиссию.",
+    "बैंक रसीद या भुगतान सेवा की स्टेटमेंट का संदर्भ नंबर दें, या बताएं कि शुल्क कैसे सत्यापित किया।",
+    "Masukkan nombor rujukan resit bank atau penyata penyedia, atau jelaskan cara anda mengesahkan fi.",
+    "กรอกเลขอ้างอิงจากใบรับเงินธนาคารหรือใบแจ้งยอดผู้ให้บริการ หรืออธิบายวิธีตรวจสอบค่าธรรมเนียม"
+  ],
   "填写银行或支付通道为本次实际收付款出具的唯一流水号，不要重复登记同一笔款项。它与合同编号分别记录，提交后仍按真实凭证核实。": [
     "填写银行或支付通道为本次实际收付款出具的唯一流水号，不要重复登记同一笔款项。它与合同编号分别记录，提交后仍按真实凭证核实。",
     "Enter the unique transaction reference issued by the bank or payment channel for this actual payment. Do not register the same payment twice. It is separate from the contract number, and the actual proof remains subject to verification.",
@@ -15829,6 +15919,15 @@
     "इस वास्तविक भुगतान के लिए बैंक या भुगतान चैनल द्वारा जारी अद्वितीय लेनदेन संदर्भ दर्ज करें। एक ही भुगतान दो बार दर्ज न करें। यह अनुबंध संख्या से अलग है और वास्तविक प्रमाण का सत्यापन अभी भी आवश्यक है।",
     "Masukkan rujukan transaksi unik yang dikeluarkan bank atau saluran pembayaran untuk pembayaran sebenar ini. Jangan daftarkan pembayaran yang sama dua kali. Ia berasingan daripada nombor kontrak, dan bukti sebenar masih tertakluk kepada pengesahan.",
     "ระบุเลขอ้างอิงธุรกรรมที่ไม่ซ้ำกันซึ่งธนาคารหรือช่องทางชำระเงินออกให้สำหรับการชำระเงินจริงครั้งนี้ ห้ามบันทึกการชำระเดียวกันซ้ำ เลขนี้แยกจากเลขสัญญา และหลักฐานจริงยังต้องตรวจสอบ"
+  ],
+  "填写银行或支付通道就本笔收款向本方收取的费用。确认无费用时填写 0。": [
+    "填写银行或支付通道就本笔收款向本方收取的费用。确认无费用时填写 0。",
+    "Enter the fee the bank or payment provider charged the recipient for this receipt. Enter 0 if you have confirmed there was no fee.",
+    "この入金について銀行や決済事業者が受取側に請求した手数料を入力してください。手数料が発生していないと確認した場合は 0 を入力してください。",
+    "Укажите комиссию, которую банк или платёжный сервис взял с получателя за это поступление. Введите 0, если отсутствие комиссии подтверждено.",
+    "इस प्राप्ति के लिए बैंक या भुगतान सेवा ने प्राप्तकर्ता से जो शुल्क लिया, उसे दर्ज करें। शुल्क न होने की पुष्टि होने पर 0 दर्ज करें।",
+    "Masukkan fi yang dikenakan oleh bank atau penyedia pembayaran kepada penerima bagi terimaan ini. Masukkan 0 jika disahkan tiada fi.",
+    "กรอกค่าธรรมเนียมที่ธนาคารหรือผู้ให้บริการเรียกเก็บจากผู้รับสำหรับยอดรับนี้ กรอก 0 หากยืนยันว่าไม่มีค่าธรรมเนียม"
   ],
   "境内银行卡": [
     "境内银行卡",
@@ -19691,6 +19790,15 @@
     "mata wang penyelesaian yang diperuntukkan",
     "จำนวนที่จัดสรรแล้วในสกุลเงินที่ใช้ชำระบัญชี"
   ],
+  "已关联订单": [
+    "已关联订单",
+    "Linked to order",
+    "注文に紐付け済み",
+    "Привязано к заказу",
+    "ऑर्डर से लिंक है",
+    "Dipautkan kepada pesanan",
+    "เชื่อมกับคำสั่งซื้อแล้ว"
+  ],
   "已关闭": [
     "已关闭",
     "Closed",
@@ -20690,6 +20798,15 @@
     "Penerimaan yang disahkan",
     "เงินรับที่ตรวจสอบแล้ว"
   ],
+  "已核实收款与退款通道费": [
+    "已核实收款与退款通道费",
+    "Verified provider fees for receipts and refunds",
+    "確認済みの入金・返金の決済事業者手数料",
+    "Подтверждённые комиссии платёжных сервисов за поступления и возвраты",
+    "प्राप्तियों और धनवापसियों पर सत्यापित भुगतान सेवा शुल्क",
+    "Fi penyedia yang disahkan untuk terimaan dan bayaran balik",
+    "ค่าธรรมเนียมผู้ให้บริการสำหรับการรับและคืนเงินที่ตรวจสอบแล้ว"
+  ],
   "已核实收款分配到原订单": [
     "已核实收款分配到原订单",
     "Verified receipt allocated to the original order",
@@ -20870,6 +20987,15 @@
     "Titik akhir perkhidmatan lengkap yang disahkan",
     "ปลายทางบริการทั้งหมดที่ตรวจสอบแล้ว"
   ],
+  "已核实的收款方通道费（原币）": [
+    "已核实的收款方通道费（原币）",
+    "Verified recipient provider fees (original currency)",
+    "確認済みの受取側決済手数料（元の通貨）",
+    "Подтверждённые комиссии получателя (исходная валюта)",
+    "प्राप्तकर्ता के सत्यापित भुगतान सेवा शुल्क (मूल मुद्रा)",
+    "Fi penyedia penerima yang disahkan (mata wang asal)",
+    "ค่าธรรมเนียมผู้ให้บริการที่ผู้รับรับภาระและตรวจสอบแล้ว (สกุลเงินเดิม)"
+  ],
   "已核实的邀请人": [
     "已核实的邀请人",
     "Verified inviter",
@@ -20878,6 +21004,15 @@
     "सत्यापित आमंत्रक",
     "Pengundang yang disahkan",
     "ผู้เชิญที่ตรวจสอบแล้ว"
+  ],
+  "已核实结算币金额": [
+    "已核实结算币金额",
+    "Verified amount in settlement currency",
+    "確認済みの決済通貨額",
+    "Подтверждённая сумма в валюте расчётов",
+    "निपटान मुद्रा में सत्यापित राशि",
+    "Jumlah disahkan dalam mata wang penyelesaian",
+    "ยอดที่ตรวจสอบแล้วในสกุลเงินที่ใช้ชำระบัญชี"
   ],
   "已核实结算金额": [
     "已核实结算金额",
@@ -21103,6 +21238,15 @@
     "दर्ज",
     "Direkodkan",
     "บันทึกแล้ว"
+  ],
+  "已登记到账金额": [
+    "已登记到账金额",
+    "Registered amount received",
+    "登録済み入金額",
+    "Зарегистрированная сумма поступления",
+    "दर्ज प्राप्त राशि",
+    "Amaun terimaan yang direkodkan",
+    "ยอดรับเงินที่บันทึกไว้"
   ],
   "已登记意图待核实": [
     "已登记意图待核实",
@@ -25595,6 +25739,15 @@
     "Ikuti arahan pesanan ini untuk pembayaran dalam mata wang asal. Pengendali mengesahkan jumlah penyelesaian.",
     "ทำตามคำแนะนำของคำสั่งซื้อนี้เพื่อชำระในสกุลเงินเดิม ผู้ดำเนินงานจะยืนยันยอดชำระบัญชี"
   ],
+  "按本笔真实收款币种登记已核实的费用。": [
+    "按本笔真实收款币种登记已核实的费用。",
+    "Record the verified fee in the original currency of this receipt.",
+    "確認済みの手数料を、この入金で実際に受け取った通貨で記録します。",
+    "Укажите подтверждённую комиссию в фактической валюте поступления.",
+    "सत्यापित शुल्क को इस प्राप्ति की मूल मुद्रा में दर्ज करें।",
+    "Rekodkan fi yang disahkan dalam mata wang asal terimaan ini.",
+    "บันทึกค่าธรรมเนียมที่ตรวจสอบแล้วในสกุลเงินเดิมที่รับจริง"
+  ],
   "按本账号已确认的真实有偿支出累计，达到经营方公布门槛后取得资格。": [
     "按本账号已确认的真实有偿支出累计，达到经营方公布门槛后取得资格。",
     "Qualification is earned when confirmed paid spending on this account reaches the operator's published threshold.",
@@ -27782,6 +27935,15 @@
     "Jumlah penerimaan",
     "ยอดรับรวม"
   ],
+  "收款总额（含向付款方收取的手续费）": [
+    "收款总额（含向付款方收取的手续费）",
+    "Gross receipt (including fee charged to payer)",
+    "入金総額（支払者に請求した手数料を含む）",
+    "Полная сумма поступления (с комиссией плательщику)",
+    "कुल प्राप्त राशि (भुगतानकर्ता से लिया गया शुल्क सहित)",
+    "Jumlah terimaan kasar (termasuk fi yang dikenakan kepada pembayar)",
+    "ยอดรับรวม (รวมค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน)"
+  ],
   "收款总额（含支付手续费）": [
     "收款总额（含支付手续费）",
     "Gross receipt including payment fee",
@@ -27871,6 +28033,33 @@
     "भुगतान विधियाँ",
     "Kaedah pembayaran",
     "วิธีชำระเงิน"
+  ],
+  "收款方承担的银行／支付通道费": [
+    "收款方承担的银行／支付通道费",
+    "Bank or payment provider fee paid by recipient",
+    "受取側が負担した銀行・決済事業者の手数料",
+    "Комиссия банка или платёжного сервиса за счёт получателя",
+    "प्राप्तकर्ता द्वारा वहन किया गया बैंक या भुगतान सेवा शुल्क",
+    "Fi bank atau penyedia pembayaran yang ditanggung penerima",
+    "ค่าธรรมเนียมธนาคารหรือผู้ให้บริการชำระเงินที่ผู้รับเป็นผู้รับภาระ"
+  ],
+  "收款方承担的银行／支付通道费（收款原币）": [
+    "收款方承担的银行／支付通道费（收款原币）",
+    "Bank or payment provider fee paid by recipient (original receipt currency)",
+    "受取側が負担した銀行・決済事業者の手数料（入金時の通貨）",
+    "Комиссия банка или платёжного сервиса за счёт получателя (исходная валюта поступления)",
+    "प्राप्तकर्ता द्वारा वहन किया गया बैंक या भुगतान सेवा शुल्क (प्राप्ति की मूल मुद्रा)",
+    "Fi bank atau penyedia pembayaran yang ditanggung penerima (mata wang asal terimaan)",
+    "ค่าธรรมเนียมธนาคารหรือผู้ให้บริการชำระเงินที่ผู้รับเป็นผู้รับภาระ (สกุลเงินเดิมที่รับ)"
+  ],
+  "收款方费用金额未知": [
+    "收款方费用金额未知",
+    "Recipient fee amount unknown",
+    "受取側負担の手数料額は不明",
+    "Сумма комиссии получателя неизвестна",
+    "प्राप्तकर्ता के शुल्क की राशि अज्ञात है",
+    "Jumlah fi penerima tidak diketahui",
+    "ไม่ทราบยอดค่าธรรมเนียมที่ผู้รับรับภาระ"
   ],
   "收款方资料": [
     "收款方资料",
@@ -29951,6 +30140,15 @@
     "Belum diterbitkan",
     "ยังไม่ประกาศ"
   ],
+  "未关联订单": [
+    "未关联订单",
+    "No order linked",
+    "注文に未紐付け",
+    "Заказ не привязан",
+    "ऑर्डर से लिंक नहीं है",
+    "Belum dipautkan kepada pesanan",
+    "ยังไม่เชื่อมกับคำสั่งซื้อ"
+  ],
   "未分配收款": [
     "未分配收款",
     "Unallocated receipt",
@@ -30580,6 +30778,15 @@
     "एक पूरी सत्यापित प्राप्ति",
     "Satu penerimaan penuh yang disahkan",
     "ยอดรับหนึ่งรายการเต็มที่ตรวจสอบแล้ว"
+  ],
+  "本方收款手续费已核实": [
+    "本方收款手续费已核实",
+    "Recipient fee verified",
+    "受取側負担の手数料を確認済み",
+    "Комиссия получателя подтверждена",
+    "प्राप्तकर्ता का शुल्क सत्यापित है",
+    "Fi yang ditanggung penerima telah disahkan",
+    "ตรวจสอบค่าธรรมเนียมที่ผู้รับรับภาระแล้ว"
   ],
   "本月": [
     "本月",
@@ -31472,6 +31679,15 @@
     "Bukti yang mengaitkan pembayaran mata wang asal ini dengan jumlah bersih tetap",
     "หลักฐานเชื่อมโยงการชำระเงินสกุลเดิมนี้กับยอดสุทธิที่กำหนดไว้"
   ],
+  "本笔收款原币为 {currency}。确认没有收款方费用时，请填写 0。": [
+    "本笔收款原币为 {currency}。确认没有收款方费用时，请填写 0。",
+    "The original receipt currency is {currency}. Enter 0 when you have confirmed the recipient paid no fee.",
+    "この入金の元の通貨は {currency} です。受取側の手数料が発生していないと確認した場合は 0 を入力してください。",
+    "Исходная валюта поступления — {currency}. Введите 0, если подтверждено отсутствие комиссии получателя.",
+    "इस प्राप्ति की मूल मुद्रा {currency} है। प्राप्तकर्ता का कोई शुल्क न होने की पुष्टि होने पर 0 दर्ज करें।",
+    "Mata wang asal terimaan ini ialah {currency}. Masukkan 0 jika disahkan penerima tidak dikenakan fi.",
+    "สกุลเงินเดิมของยอดรับนี้คือ {currency} กรอก 0 เมื่อยืนยันแล้วว่าผู้รับไม่เสียค่าธรรมเนียม"
+  ],
   "本经营方": [
     "本经营方",
     "This operator",
@@ -31552,6 +31768,15 @@
     "इस संचालक के वर्तमान ग्राहक",
     "Pelanggan semasa pengendali ini",
     "ลูกค้าปัจจุบันของผู้ดำเนินงานรายนี้"
+  ],
+  "本经营方收款时向付款方加收这笔费用，提现时从申请金额中扣除。银行或支付通道向收款方扣取的费用单独核实。": [
+    "本经营方收款时向付款方加收这笔费用，提现时从申请金额中扣除。银行或支付通道向收款方扣取的费用单独核实。",
+    "The operator adds this fee to the payer's total for receipts and deducts it from the requested amount for withdrawals. Fees charged to the recipient by a bank or payment provider are verified separately.",
+    "事業者は入金時にこの手数料を支払者の支払額に加算し、出金時は申請額から差し引きます。銀行や決済事業者が受取側から差し引く手数料は別途確認します。",
+    "При приёме платежа оператор добавляет эту комиссию к сумме платежа, а при выводе вычитает её из заявленной суммы. Комиссию банка или платёжного сервиса за счёт получателя подтверждают отдельно.",
+    "प्राप्ति पर संचालक यह शुल्क भुगतानकर्ता की कुल राशि में जोड़ता है और निकासी पर इसे अनुरोधित राशि से काटता है। बैंक या भुगतान सेवा प्राप्तकर्ता से जो शुल्क लेती है, उसका सत्यापन अलग होता है।",
+    "Pengendali menambah fi ini pada jumlah pembayar bagi terimaan dan menolaknya daripada jumlah yang dimohon bagi pengeluaran. Fi yang dikenakan oleh bank atau penyedia pembayaran kepada penerima disahkan secara berasingan.",
+    "เมื่อรับเงิน ผู้ดำเนินการจะบวกค่าธรรมเนียมนี้ในยอดที่ผู้ชำระเงินต้องจ่าย และเมื่อถอนเงินจะหักจากยอดที่ขอถอน ค่าธรรมเนียมที่ธนาคารหรือผู้ให้บริการหักจากผู้รับจะตรวจสอบแยกต่างหาก"
   ],
   "本经营方调价后的覆盖重算已恢复，请查看覆盖明细。": [
     "本经营方调价后的覆盖重算已恢复，请查看覆盖明细。",
@@ -32794,6 +33019,15 @@
     "सत्यापन समय",
     "Masa pengesahan",
     "เวลาตรวจสอบ"
+  ],
+  "核实时间": [
+    "核实时间",
+    "Verified at",
+    "確認日時",
+    "Время подтверждения",
+    "सत्यापन का समय",
+    "Masa pengesahan",
+    "เวลาที่ตรวจสอบ"
   ],
   "核实替代收款信息后继续办理退款。": [
     "核实替代收款信息后继续办理退款。",
@@ -38087,6 +38321,15 @@
     "Sahkan fakta penerimaan",
     "ยืนยันข้อเท็จจริงเงินรับ"
   ],
+  "确认收款方承担的费用": [
+    "确认收款方承担的费用",
+    "Confirm recipient fee",
+    "受取側負担の手数料を確定",
+    "Подтвердить комиссию получателя",
+    "प्राप्तकर्ता के शुल्क की पुष्टि करें",
+    "Sahkan fi yang ditanggung penerima",
+    "ยืนยันค่าธรรมเนียมที่ผู้รับรับภาระ"
+  ],
   "确认新密码": [
     "确认新密码",
     "Confirm new password",
@@ -42542,6 +42785,15 @@
     "Prinsipal pesanan",
     "เงินต้นคำสั่งซื้อ"
   ],
+  "订单本金为 100，向付款方加收手续费 2，付款方共支付 102，客户权益按本金 100 交付。银行若另向收款方扣费 1，收款方净收 101。付款方另付给其银行的费用独立结算。": [
+    "订单本金为 100，向付款方加收手续费 2，付款方共支付 102，客户权益按本金 100 交付。银行若另向收款方扣费 1，收款方净收 101。付款方另付给其银行的费用独立结算。",
+    "With an order principal of 100 and a payer fee of 2, the payer pays 102 and the customer receives benefits based on the principal of 100. If the bank deducts a fee of 1 from the recipient, the recipient receives 101 net. Any fees the payer separately pays to their own bank are settled outside this receipt.",
+    "注文の元金が 100、支払者への加算手数料が 2 の場合、支払者は合計 102 を支払い、顧客の権益は元金の 100 に基づいて付与されます。銀行が受取側から手数料 1 を差し引いた場合、受取純額は 101 です。支払者が自身の銀行に別途支払う手数料は、この入金とは別に精算されます。",
+    "При основной сумме заказа 100 и комиссии плательщику 2 он платит 102, а клиент получает права на основе основной суммы 100. Если банк удерживает 1 с получателя, чистое поступление равно 101. Комиссию своему банку плательщик оплачивает отдельно от этого поступления.",
+    "ऑर्डर की मूल राशि 100 और भुगतानकर्ता का शुल्क 2 हो तो भुगतानकर्ता कुल 102 देता है और ग्राहक को मूल राशि 100 के आधार पर लाभ मिलते हैं। बैंक प्राप्तकर्ता से 1 काटता है तो उसे शुद्ध 101 मिलते हैं। भुगतानकर्ता अपने बैंक को जो शुल्क अलग से देता है, उसका निपटान इस प्राप्ति से अलग होता है।",
+    "Jika jumlah pokok pesanan ialah 100 dan fi pembayar ialah 2, pembayar membayar 102 dan pelanggan menerima manfaat berdasarkan jumlah pokok 100. Jika bank menolak fi 1 daripada penerima, penerima mendapat jumlah bersih 101. Fi yang dibayar berasingan oleh pembayar kepada banknya diselesaikan di luar terimaan ini.",
+    "หากเงินต้นของคำสั่งซื้อคือ 100 และค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงินคือ 2 ผู้ชำระเงินจะจ่ายรวม 102 และลูกค้าได้รับสิทธิ์ตามเงินต้น 100 หากธนาคารหักค่าธรรมเนียมจากผู้รับ 1 ผู้รับจะได้รับสุทธิ 101 ค่าธรรมเนียมที่ผู้ชำระเงินจ่ายให้ธนาคารของตนแยกต่างหากจะชำระนอกเหนือจากยอดรับนี้"
+  ],
   "订单权益已交付": [
     "订单权益已交付",
     "Order entitlements delivered",
@@ -42595,6 +42847,15 @@
     "ऑर्डर विवरण",
     "Butiran pesanan",
     "รายละเอียดคำสั่งซื้อ"
+  ],
+  "订单金额（含向付款方收取的手续费）": [
+    "订单金额（含向付款方收取的手续费）",
+    "Order amount (including fee charged to payer)",
+    "注文金額（支払者に請求した手数料を含む）",
+    "Сумма заказа (с комиссией плательщику)",
+    "ऑर्डर की राशि (भुगतानकर्ता से लिया गया शुल्क सहित)",
+    "Jumlah pesanan (termasuk fi yang dikenakan kepada pembayar)",
+    "ยอดคำสั่งซื้อ (รวมค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน)"
   ],
   "订阅到期": [
     "订阅到期",
@@ -46187,6 +46448,15 @@
     "Bayaran lewat perlu disemak",
     "การชำระเกินกำหนดรอตรวจสอบ"
   ],
+  "超期收款待处理": [
+    "超期收款待处理",
+    "Late receipt needs review",
+    "期限後の入金は要対応",
+    "Просроченное поступление требует проверки",
+    "देर से मिले भुगतान की समीक्षा बाकी है",
+    "Terimaan lewat perlu disemak",
+    "ยอดรับล่าช้ารอตรวจสอบ"
+  ],
   "超过 {from} 结算币种 的部分赠送 {percent}%": [
     "超过 {from} 结算币种 的部分赠送 {percent}%",
     "Portion above {from} settlement currency: {percent}% bonus",
@@ -47716,6 +47986,15 @@
     "धनवापसी आदेश नहीं मिला",
     "Perintah bayaran balik tidak ditemui",
     "ไม่พบคำสั่งคืนเงิน"
+  ],
+  "退款处理中": [
+    "退款处理中",
+    "Refund in progress",
+    "返金処理中",
+    "Возврат в процессе",
+    "धनवापसी की प्रक्रिया जारी है",
+    "Bayaran balik sedang diproses",
+    "กำลังดำเนินการคืนเงิน"
   ],
   "退款差额待处理": [
     "退款差额待处理",
@@ -49571,6 +49850,15 @@
     "Sebahagian komisen dihadkan.",
     "ค่าคอมมิชชันบางส่วนถูกจำกัด"
   ],
+  "部分关联订单": [
+    "部分关联订单",
+    "Partially linked to order",
+    "一部を注文に紐付け済み",
+    "Частично привязано к заказу",
+    "ऑर्डर से आंशिक रूप से लिंक है",
+    "Sebahagian dipautkan kepada pesanan",
+    "เชื่อมกับคำสั่งซื้อบางส่วน"
+  ],
   "部分待办指标尚未核实，请到相应业务页继续查询。": [
     "部分待办指标尚未核实，请到相应业务页继续查询。",
     "Some task metrics are unverified. Continue checking on the relevant business pages.",
@@ -49588,6 +49876,15 @@
     "कुछ मॉडल कॉन्फ़िगर नहीं हैं। संबंधित दायित्व अस्थायी रूप से कम से कम 1:1 आरक्षित रखते हैं और अधिक ज्ञात पूर्ति अनुपात बनाए रखते हैं। कॉन्फ़िगरेशन पूरा होने पर कवरेज की पुनर्गणना होती है।",
     "Sesetengah model belum dikonfigurasi. Tanggungjawab berkaitan merizabkan sekurang-kurangnya 1:1 buat sementara waktu, dengan mengekalkan nisbah pemenuhan lebih tinggi yang diketahui. Liputan dikira semula apabila konfigurasi lengkap.",
     "บางโมเดลยังไม่ได้ตั้งค่า ภาระที่เกี่ยวข้องจะกันไว้อย่างน้อย 1:1 ชั่วคราว โดยคงอัตราการส่งมอบที่ทราบแล้วหากสูงกว่า ระบบจะคำนวณความครอบคลุมใหม่เมื่อกำหนดค่าเสร็จ"
+  ],
+  "部分退款": [
+    "部分退款",
+    "Partially refunded",
+    "一部返金済み",
+    "Частично возвращено",
+    "आंशिक धनवापसी हो चुकी है",
+    "Sebahagian telah dibayar balik",
+    "คืนเงินบางส่วนแล้ว"
   ],
   "配好路由后，回到列表打开开关。没有路由时开关是灰的，打不开。": [
     "配好路由后，回到列表打开开关。没有路由时开关是灰的，打不开。",
@@ -50813,6 +51110,15 @@
     "Jumlah disahkan",
     "ตรวจสอบจำนวนแล้ว"
   ],
+  "金额未知": [
+    "金额未知",
+    "Amount unknown",
+    "金額不明",
+    "Сумма неизвестна",
+    "राशि अज्ञात है",
+    "Jumlah tidak diketahui",
+    "ไม่ทราบยอดเงิน"
+  ],
   "金额超出支持范围。": [
     "金额超出支持范围。",
     "Amount exceeds the supported range.",
@@ -50992,6 +51298,15 @@
     "बैंक हस्तांतरण",
     "Pindahan bank",
     "โอนผ่านธนาคาร"
+  ],
+  "银行／支付通道费尚未知，到账金额暂按收款总额登记。确认费用后显示扣费后的金额。": [
+    "银行／支付通道费尚未知，到账金额暂按收款总额登记。确认费用后显示扣费后的金额。",
+    "The bank or provider fee is unknown, so the gross receipt is registered for now. After the fee is confirmed, the amount shown will reflect the deduction.",
+    "銀行・決済事業者の手数料が不明のため、入金総額を暫定登録しています。手数料を確認すると、控除後の金額が表示されます。",
+    "Комиссия банка или платёжного сервиса неизвестна, поэтому пока зарегистрирована полная сумма поступления. После подтверждения комиссии будет показана сумма за вычетом комиссии.",
+    "बैंक या भुगतान सेवा का शुल्क अज्ञात है, इसलिए फ़िलहाल कुल प्राप्त राशि दर्ज है। शुल्क की पुष्टि होने पर कटौती के बाद की राशि दिखेगी।",
+    "Fi bank atau penyedia pembayaran belum diketahui, jadi jumlah terimaan kasar direkodkan buat sementara. Selepas fi disahkan, jumlah yang dipaparkan akan mengambil kira potongan tersebut.",
+    "ยังไม่ทราบค่าธรรมเนียมธนาคารหรือผู้ให้บริการชำระเงิน จึงบันทึกยอดรับรวมไว้ชั่วคราว เมื่อยืนยันค่าธรรมเนียมแล้ว ระบบจะแสดงยอดหลังหักค่าธรรมเนียม"
   ],
   "链接中的套餐当前不可购买，请选择目录中的可用套餐。": [
     "链接中的套餐当前不可购买，请选择目录中的可用套餐。",

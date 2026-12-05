@@ -2,7 +2,6 @@ package portal
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"gorm.io/gorm"
 )
@@ -47,13 +46,9 @@ func (a *Application) supplyOrderContext(c *gin.Context, tx *gorm.DB, actor, ope
 	if section := c.Query("section"); section != "" && section != "payments" {
 		return nil
 	}
-	type linkedReceipt struct {
-		commerce.Receipt
-	}
-	q := tx.Table("commerce_receipts r").Select("r.*").Where(`r.operator_id=? AND (
- EXISTS (SELECT 1 FROM cooperation_purchase_allocations a WHERE a.receipt_id=r.id AND a.order_id=?)
- OR (? AND r.verified_order_id=? AND r.allocated_money=0))`, operator, order.ID, lateReceipt.Name != "", order.ID)
-	rows, err := contextRows[linkedReceipt](q, c.Query("cursor"))
+	q := receiptProgressQuery(tx, operator).Where(`(receipt_progress.verified_order_id=? OR
+ EXISTS (SELECT 1 FROM cooperation_purchase_allocations a WHERE a.receipt_id=receipt_progress.id AND a.order_id=?))`, order.ID, order.ID)
+	rows, err := contextRows[operatorReceipt](q, c.Query("cursor"))
 	if err != nil {
 		return err
 	}
@@ -61,8 +56,15 @@ func (a *Application) supplyOrderContext(c *gin.Context, tx *gorm.DB, actor, ope
 	if lateReceipt.Name != "" {
 		title = "原收款"
 	}
-	p := contextPage(title, rows, []gin.H{col("provider", "通道", "text"), col("gross_money", "关联订单金额（含经营方手续费）", "money"), col("fee_money", "己方收款手续费", "money"), col("received_amount", "实际到账金额", "text"), col("received_currency", "实际到账币种", "text"), col("currency", "币种", "text"), col("verification_evidence", "核实证据", "text"), col("paid_at", "实际付款时间", "datetime")}, func(r linkedReceipt) gin.H { return entity(r.ID, r.FeeStatus, 1, r) })
-	p["operations"] = []operation{}
+	p, err := a.orderReceiptsPage(c, tx, operator, order.ID, title, rows, []gin.H{
+		col("provider", "通道", "text"), col("gross_money", "订单金额（含向付款方收取的手续费）", "money"),
+		col("payment_fee_money", "向付款方收取的手续费", "money"),
+		col("received_amount", "已登记到账金额", "text"), col("received_currency", "实际到账币种", "text"),
+		col("currency", "币种", "text"), col("verification_evidence", "核实证据", "text"), col("paid_at", "实际付款时间", "datetime"),
+	})
+	if err != nil {
+		return err
+	}
 	if order.Status == "awaiting_payment" && order.AllocatedMoney.IsZero() {
 		fields := manualReceiptFields()
 		fields[0].Kind = "hidden"

@@ -2159,6 +2159,286 @@
     "ms": "Kredit hadiah mestilah nombor perpuluhan bukan negatif dengan sehingga 18 tempat perpuluhan.",
     "th": "เครดิตของขวัญต้องเป็นเลขทศนิยมที่ไม่ติดลบและมีทศนิยมไม่เกิน 18 ตำแหน่ง"
   },
+  "未关联订单": {
+    "en": "No order linked",
+    "ja": "注文に未紐付け",
+    "ru": "Заказ не привязан",
+    "hi": "ऑर्डर से लिंक नहीं है",
+    "ms": "Belum dipautkan kepada pesanan",
+    "th": "ยังไม่เชื่อมกับคำสั่งซื้อ"
+  },
+  "部分关联订单": {
+    "en": "Partially linked to order",
+    "ja": "一部を注文に紐付け済み",
+    "ru": "Частично привязано к заказу",
+    "hi": "ऑर्डर से आंशिक रूप से लिंक है",
+    "ms": "Sebahagian dipautkan kepada pesanan",
+    "th": "เชื่อมกับคำสั่งซื้อบางส่วน"
+  },
+  "已关联订单": {
+    "en": "Linked to order",
+    "ja": "注文に紐付け済み",
+    "ru": "Привязано к заказу",
+    "hi": "ऑर्डर से लिंक है",
+    "ms": "Dipautkan kepada pesanan",
+    "th": "เชื่อมกับคำสั่งซื้อแล้ว"
+  },
+  "超期收款待处理": {
+    "en": "Late receipt needs review",
+    "ja": "期限後の入金は要対応",
+    "ru": "Просроченное поступление требует проверки",
+    "hi": "देर से मिले भुगतान की समीक्षा बाकी है",
+    "ms": "Terimaan lewat perlu disemak",
+    "th": "ยอดรับล่าช้ารอตรวจสอบ"
+  },
+  "原订单已关闭或收款超出付款或保留期限。请核对原订单与付款凭证，并按异常收款处理。": {
+    "en": "The original order is closed or the receipt came after the payment or reservation deadline. Check the original order and payment evidence, then handle this as an exceptional receipt.",
+    "ja": "元の注文が終了したか、支払期限または予約保持期限を過ぎて入金されました。元の注文と支払いの証拠を確認し、例外入金として処理してください。",
+    "ru": "Исходный заказ закрыт либо поступление получено после окончания срока оплаты или резервирования. Проверьте исходный заказ и подтверждение платежа, затем обработайте поступление как исключение.",
+    "hi": "मूल ऑर्डर बंद है या रकम भुगतान अथवा आरक्षण की समय-सीमा बीतने के बाद मिली। मूल ऑर्डर और भुगतान प्रमाण की जाँच करके इस प्राप्ति को अपवाद के तौर पर संभालें।",
+    "ms": "Pesanan asal ditutup atau terimaan dibuat selepas tarikh akhir pembayaran atau tempoh pegangan. Semak pesanan asal dan bukti pembayaran, kemudian kendalikan ini sebagai terimaan luar biasa.",
+    "th": "คำสั่งซื้อเดิมปิดแล้วหรือได้รับเงินหลังหมดเวลาชำระหรือระยะเวลาการสำรอง โปรดตรวจสอบคำสั่งซื้อเดิมและหลักฐานการชำระ จากนั้นดำเนินการเป็นยอดรับกรณียกเว้น"
+  },
+  "退款处理中": {
+    "en": "Refund in progress",
+    "ja": "返金処理中",
+    "ru": "Возврат в процессе",
+    "hi": "धनवापसी की प्रक्रिया जारी है",
+    "ms": "Bayaran balik sedang diproses",
+    "th": "กำลังดำเนินการคืนเงิน"
+  },
+  "部分退款": {
+    "en": "Partially refunded",
+    "ja": "一部返金済み",
+    "ru": "Частично возвращено",
+    "hi": "आंशिक धनवापसी हो चुकी है",
+    "ms": "Sebahagian telah dibayar balik",
+    "th": "คืนเงินบางส่วนแล้ว"
+  },
+  "收款总额（含向付款方收取的手续费）": {
+    "en": "Gross receipt (including fee charged to payer)",
+    "ja": "入金総額（支払者に請求した手数料を含む）",
+    "ru": "Полная сумма поступления (с комиссией плательщику)",
+    "hi": "कुल प्राप्त राशि (भुगतानकर्ता से लिया गया शुल्क सहित)",
+    "ms": "Jumlah terimaan kasar (termasuk fi yang dikenakan kepada pembayar)",
+    "th": "ยอดรับรวม (รวมค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน)"
+  },
+  "原币收款总额（扣收款方费用前）": {
+    "en": "Gross receipt in original currency before recipient fees",
+    "ja": "受取側負担の手数料控除前の元通貨入金総額",
+    "ru": "Полное поступление в исходной валюте до удержания комиссии получателя",
+    "hi": "प्राप्तकर्ता के शुल्क की कटौती से पहले मूल मुद्रा में कुल प्राप्ति",
+    "ms": "Jumlah terimaan kasar dalam mata wang asal sebelum ditolak fi penerima",
+    "th": "ยอดรับรวมในสกุลเงินเดิมก่อนหักค่าธรรมเนียมที่ผู้รับรับภาระ"
+  },
+  "订单金额（含向付款方收取的手续费）": {
+    "en": "Order amount (including fee charged to payer)",
+    "ja": "注文金額（支払者に請求した手数料を含む）",
+    "ru": "Сумма заказа (с комиссией плательщику)",
+    "hi": "ऑर्डर की राशि (भुगतानकर्ता से लिया गया शुल्क सहित)",
+    "ms": "Jumlah pesanan (termasuk fi yang dikenakan kepada pembayar)",
+    "th": "ยอดคำสั่งซื้อ (รวมค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน)"
+  },
+  "向付款方收取的手续费": {
+    "en": "Fee charged to payer",
+    "ja": "支払者に請求した手数料",
+    "ru": "Комиссия, взятая с плательщика",
+    "hi": "भुगतानकर्ता से लिया गया शुल्क",
+    "ms": "Fi yang dikenakan kepada pembayar",
+    "th": "ค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน"
+  },
+  "向付款方收取的手续费（清算币种）": {
+    "en": "Fee charged to payer (settlement currency)",
+    "ja": "支払者に請求した手数料（決済通貨）",
+    "ru": "Комиссия, взятая с плательщика (валюта расчётов)",
+    "hi": "भुगतानकर्ता से लिया गया शुल्क (निपटान मुद्रा)",
+    "ms": "Fi yang dikenakan kepada pembayar (mata wang penyelesaian)",
+    "th": "ค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน (สกุลเงินที่ใช้ชำระบัญชี)"
+  },
+  "收款方承担的银行／支付通道费": {
+    "en": "Bank or payment provider fee paid by recipient",
+    "ja": "受取側が負担した銀行・決済事業者の手数料",
+    "ru": "Комиссия банка или платёжного сервиса за счёт получателя",
+    "hi": "प्राप्तकर्ता द्वारा वहन किया गया बैंक या भुगतान सेवा शुल्क",
+    "ms": "Fi bank atau penyedia pembayaran yang ditanggung penerima",
+    "th": "ค่าธรรมเนียมธนาคารหรือผู้ให้บริการชำระเงินที่ผู้รับเป็นผู้รับภาระ"
+  },
+  "收款方承担的银行／支付通道费（收款原币）": {
+    "en": "Bank or payment provider fee paid by recipient (original receipt currency)",
+    "ja": "受取側が負担した銀行・決済事業者の手数料（入金時の通貨）",
+    "ru": "Комиссия банка или платёжного сервиса за счёт получателя (исходная валюта поступления)",
+    "hi": "प्राप्तकर्ता द्वारा वहन किया गया बैंक या भुगतान सेवा शुल्क (प्राप्ति की मूल मुद्रा)",
+    "ms": "Fi bank atau penyedia pembayaran yang ditanggung penerima (mata wang asal terimaan)",
+    "th": "ค่าธรรมเนียมธนาคารหรือผู้ให้บริการชำระเงินที่ผู้รับเป็นผู้รับภาระ (สกุลเงินเดิมที่รับ)"
+  },
+  "收款方费用金额未知": {
+    "en": "Recipient fee amount unknown",
+    "ja": "受取側負担の手数料額は不明",
+    "ru": "Сумма комиссии получателя неизвестна",
+    "hi": "प्राप्तकर्ता के शुल्क की राशि अज्ञात है",
+    "ms": "Jumlah fi penerima tidak diketahui",
+    "th": "ไม่ทราบยอดค่าธรรมเนียมที่ผู้รับรับภาระ"
+  },
+  "金额未知": {
+    "en": "Amount unknown",
+    "ja": "金額不明",
+    "ru": "Сумма неизвестна",
+    "hi": "राशि अज्ञात है",
+    "ms": "Jumlah tidak diketahui",
+    "th": "ไม่ทราบยอดเงิน"
+  },
+  "已登记到账金额": {
+    "en": "Registered amount received",
+    "ja": "登録済み入金額",
+    "ru": "Зарегистрированная сумма поступления",
+    "hi": "दर्ज प्राप्त राशि",
+    "ms": "Amaun terimaan yang direkodkan",
+    "th": "ยอดรับเงินที่บันทึกไว้"
+  },
+  "银行／支付通道费尚未知，到账金额暂按收款总额登记。确认费用后显示扣费后的金额。": {
+    "en": "The bank or provider fee is unknown, so the gross receipt is registered for now. After the fee is confirmed, the amount shown will reflect the deduction.",
+    "ja": "銀行・決済事業者の手数料が不明のため、入金総額を暫定登録しています。手数料を確認すると、控除後の金額が表示されます。",
+    "ru": "Комиссия банка или платёжного сервиса неизвестна, поэтому пока зарегистрирована полная сумма поступления. После подтверждения комиссии будет показана сумма за вычетом комиссии.",
+    "hi": "बैंक या भुगतान सेवा का शुल्क अज्ञात है, इसलिए फ़िलहाल कुल प्राप्त राशि दर्ज है। शुल्क की पुष्टि होने पर कटौती के बाद की राशि दिखेगी।",
+    "ms": "Fi bank atau penyedia pembayaran belum diketahui, jadi jumlah terimaan kasar direkodkan buat sementara. Selepas fi disahkan, jumlah yang dipaparkan akan mengambil kira potongan tersebut.",
+    "th": "ยังไม่ทราบค่าธรรมเนียมธนาคารหรือผู้ให้บริการชำระเงิน จึงบันทึกยอดรับรวมไว้ชั่วคราว เมื่อยืนยันค่าธรรมเนียมแล้ว ระบบจะแสดงยอดหลังหักค่าธรรมเนียม"
+  },
+  "人工收款的费用金额未知时，到账暂按登记的收款总额汇总。": {
+    "en": "When the fee for a manual receipt is unknown, cash totals temporarily include the registered gross amount.",
+    "ja": "手動登録した入金の手数料が不明な場合、登録済みの入金総額を暫定的に集計します。",
+    "ru": "Если комиссия по вручную зарегистрированному поступлению неизвестна, в итогах временно учитывается зарегистрированная полная сумма.",
+    "hi": "हाथ से दर्ज प्राप्ति का शुल्क अज्ञात हो तो कुल में अस्थायी रूप से उसकी दर्ज सकल राशि शामिल होती है।",
+    "ms": "Apabila fi terimaan manual tidak diketahui, jumlah tunai buat sementara memasukkan jumlah kasar yang direkodkan.",
+    "th": "หากไม่ทราบค่าธรรมเนียมของยอดรับที่บันทึกด้วยตนเอง ยอดรวมเงินรับจะรวมยอดรับรวมที่บันทึกไว้ชั่วคราว"
+  },
+  "已核实结算币金额": {
+    "en": "Verified amount in settlement currency",
+    "ja": "確認済みの決済通貨額",
+    "ru": "Подтверждённая сумма в валюте расчётов",
+    "hi": "निपटान मुद्रा में सत्यापित राशि",
+    "ms": "Jumlah disahkan dalam mata wang penyelesaian",
+    "th": "ยอดที่ตรวจสอบแล้วในสกุลเงินที่ใช้ชำระบัญชี"
+  },
+  "已核实收款与退款通道费": {
+    "en": "Verified provider fees for receipts and refunds",
+    "ja": "確認済みの入金・返金の決済事業者手数料",
+    "ru": "Подтверждённые комиссии платёжных сервисов за поступления и возвраты",
+    "hi": "प्राप्तियों और धनवापसियों पर सत्यापित भुगतान सेवा शुल्क",
+    "ms": "Fi penyedia yang disahkan untuk terimaan dan bayaran balik",
+    "th": "ค่าธรรมเนียมผู้ให้บริการสำหรับการรับและคืนเงินที่ตรวจสอบแล้ว"
+  },
+  "已核实的收款方通道费（原币）": {
+    "en": "Verified recipient provider fees (original currency)",
+    "ja": "確認済みの受取側決済手数料（元の通貨）",
+    "ru": "Подтверждённые комиссии получателя (исходная валюта)",
+    "hi": "प्राप्तकर्ता के सत्यापित भुगतान सेवा शुल्क (मूल मुद्रा)",
+    "ms": "Fi penyedia penerima yang disahkan (mata wang asal)",
+    "th": "ค่าธรรมเนียมผู้ให้บริการที่ผู้รับรับภาระและตรวจสอบแล้ว (สกุลเงินเดิม)"
+  },
+  "原币净到账金额": {
+    "en": "Net amount received in original currency",
+    "ja": "元の通貨での入金純額",
+    "ru": "Чистое поступление в исходной валюте",
+    "hi": "मूल मुद्रा में शुद्ध प्राप्त राशि",
+    "ms": "Jumlah bersih diterima dalam mata wang asal",
+    "th": "ยอดรับสุทธิในสกุลเงินเดิม"
+  },
+  "核实时间": {
+    "en": "Verified at",
+    "ja": "確認日時",
+    "ru": "Время подтверждения",
+    "hi": "सत्यापन का समय",
+    "ms": "Masa pengesahan",
+    "th": "เวลาที่ตรวจสอบ"
+  },
+  "确认收款方承担的费用": {
+    "en": "Confirm recipient fee",
+    "ja": "受取側負担の手数料を確定",
+    "ru": "Подтвердить комиссию получателя",
+    "hi": "प्राप्तकर्ता के शुल्क की पुष्टि करें",
+    "ms": "Sahkan fi yang ditanggung penerima",
+    "th": "ยืนยันค่าธรรมเนียมที่ผู้รับรับภาระ"
+  },
+  "本方收款手续费已核实": {
+    "en": "Recipient fee verified",
+    "ja": "受取側負担の手数料を確認済み",
+    "ru": "Комиссия получателя подтверждена",
+    "hi": "प्राप्तकर्ता का शुल्क सत्यापित है",
+    "ms": "Fi yang ditanggung penerima telah disahkan",
+    "th": "ตรวจสอบค่าธรรมเนียมที่ผู้รับรับภาระแล้ว"
+  },
+  "本笔收款原币为 {currency}。确认没有收款方费用时，请填写 0。": {
+    "en": "The original receipt currency is {currency}. Enter 0 when you have confirmed the recipient paid no fee.",
+    "ja": "この入金の元の通貨は {currency} です。受取側の手数料が発生していないと確認した場合は 0 を入力してください。",
+    "ru": "Исходная валюта поступления — {currency}. Введите 0, если подтверждено отсутствие комиссии получателя.",
+    "hi": "इस प्राप्ति की मूल मुद्रा {currency} है। प्राप्तकर्ता का कोई शुल्क न होने की पुष्टि होने पर 0 दर्ज करें।",
+    "ms": "Mata wang asal terimaan ini ialah {currency}. Masukkan 0 jika disahkan penerima tidak dikenakan fi.",
+    "th": "สกุลเงินเดิมของยอดรับนี้คือ {currency} กรอก 0 เมื่อยืนยันแล้วว่าผู้รับไม่เสียค่าธรรมเนียม"
+  },
+  "付款方另付给其银行的费用独立结算，无需填写。": {
+    "en": "Fees the payer pays separately to their own bank are settled outside this receipt.",
+    "ja": "支払者が自身の銀行に別途支払う手数料は、この入金とは別に精算されます。",
+    "ru": "Комиссию, которую плательщик перечисляет своему банку отдельно, рассчитывают вне этого поступления.",
+    "hi": "भुगतानकर्ता अपने बैंक को जो शुल्क अलग से देता है, उसका निपटान इस प्राप्ति से अलग होता है।",
+    "ms": "Fi yang dibayar berasingan oleh pembayar kepada banknya diselesaikan di luar terimaan ini.",
+    "th": "ค่าธรรมเนียมที่ผู้ชำระเงินจ่ายให้ธนาคารของตนแยกต่างหากจะชำระนอกเหนือจากยอดรับนี้"
+  },
+  "按本笔真实收款币种登记已核实的费用。": {
+    "en": "Record the verified fee in the original currency of this receipt.",
+    "ja": "確認済みの手数料を、この入金で実際に受け取った通貨で記録します。",
+    "ru": "Укажите подтверждённую комиссию в фактической валюте поступления.",
+    "hi": "सत्यापित शुल्क को इस प्राप्ति की मूल मुद्रा में दर्ज करें।",
+    "ms": "Rekodkan fi yang disahkan dalam mata wang asal terimaan ini.",
+    "th": "บันทึกค่าธรรมเนียมที่ตรวจสอบแล้วในสกุลเงินเดิมที่รับจริง"
+  },
+  "填写银行或支付通道就本笔收款向本方收取的费用。确认无费用时填写 0。": {
+    "en": "Enter the fee the bank or payment provider charged the recipient for this receipt. Enter 0 if you have confirmed there was no fee.",
+    "ja": "この入金について銀行や決済事業者が受取側に請求した手数料を入力してください。手数料が発生していないと確認した場合は 0 を入力してください。",
+    "ru": "Укажите комиссию, которую банк или платёжный сервис взял с получателя за это поступление. Введите 0, если отсутствие комиссии подтверждено.",
+    "hi": "इस प्राप्ति के लिए बैंक या भुगतान सेवा ने प्राप्तकर्ता से जो शुल्क लिया, उसे दर्ज करें। शुल्क न होने की पुष्टि होने पर 0 दर्ज करें।",
+    "ms": "Masukkan fi yang dikenakan oleh bank atau penyedia pembayaran kepada penerima bagi terimaan ini. Masukkan 0 jika disahkan tiada fi.",
+    "th": "กรอกค่าธรรมเนียมที่ธนาคารหรือผู้ให้บริการเรียกเก็บจากผู้รับสำหรับยอดรับนี้ กรอก 0 หากยืนยันว่าไม่มีค่าธรรมเนียม"
+  },
+  "填写银行回单、通道账单等凭证的编号或核实说明。": {
+    "en": "Enter a reference from a bank receipt or provider statement, or explain how you verified the fee.",
+    "ja": "銀行の取引控えや決済事業者の明細などの参照番号、または確認方法を入力してください。",
+    "ru": "Укажите номер банковской квитанции или отчёта платёжного сервиса либо опишите, как проверили комиссию.",
+    "hi": "बैंक रसीद या भुगतान सेवा की स्टेटमेंट का संदर्भ नंबर दें, या बताएं कि शुल्क कैसे सत्यापित किया।",
+    "ms": "Masukkan nombor rujukan resit bank atau penyata penyedia, atau jelaskan cara anda mengesahkan fi.",
+    "th": "กรอกเลขอ้างอิงจากใบรับเงินธนาคารหรือใบแจ้งยอดผู้ให้บริการ หรืออธิบายวิธีตรวจสอบค่าธรรมเนียม"
+  },
+  "填写实际收款总额，包括向付款方收取的支付手续费。例如本金 100、支付手续费 2，填写 102，系统按订单保存的费用拆分。": {
+    "en": "Enter the gross receipt, including the fee charged to the payer. For a principal of 100 and a payer fee of 2, enter 102. The system separates the amounts using the fee saved on the order.",
+    "ja": "支払者に請求した手数料を含む実際の入金総額を入力します。元金が 100、支払者への手数料が 2 の場合は 102 を入力します。システムは注文に保存した手数料に基づいて内訳を計算します。",
+    "ru": "Укажите полную сумму поступления с комиссией плательщику. При основной сумме 100 и комиссии 2 введите 102. Система разделит суммы по комиссии, сохранённой в заказе.",
+    "hi": "भुगतानकर्ता से लिया गया शुल्क मिलाकर कुल प्राप्त राशि दर्ज करें। मूल राशि 100 और भुगतानकर्ता का शुल्क 2 हो तो 102 दर्ज करें। सिस्टम ऑर्डर में सहेजे गए शुल्क के अनुसार राशि अलग करता है।",
+    "ms": "Masukkan jumlah terimaan kasar termasuk fi yang dikenakan kepada pembayar. Untuk jumlah pokok 100 dan fi pembayar 2, masukkan 102. Sistem mengasingkan jumlah mengikut fi yang disimpan pada pesanan.",
+    "th": "กรอกยอดรับรวมพร้อมค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงิน หากเงินต้น 100 และค่าธรรมเนียมผู้ชำระเงิน 2 ให้กรอก 102 ระบบแยกยอดตามค่าธรรมเนียมที่บันทึกไว้ในคำสั่งซื้อ"
+  },
+  "填写实际原币收款总额，以扣除收款方承担费用前的金额为准。付款人另付给其银行的费用独立结算，无需填写。": {
+    "en": "Enter the actual gross receipt in its original currency before any fees charged to the recipient. Fees the payer pays separately to their own bank are settled outside this receipt.",
+    "ja": "受取側負担の手数料を差し引く前の実際の入金総額を、元の通貨で入力してください。支払者が自身の銀行に別途支払う手数料は、この入金とは別に精算されます。",
+    "ru": "Укажите фактическую полную сумму поступления в исходной валюте до удержания комиссии получателя. Комиссию, которую плательщик отдельно платит своему банку, рассчитывают вне этого поступления.",
+    "hi": "प्राप्तकर्ता के शुल्क की कटौती से पहले की वास्तविक कुल प्राप्त राशि मूल मुद्रा में दर्ज करें। भुगतानकर्ता अपने बैंक को जो शुल्क अलग से देता है, उसका निपटान इस प्राप्ति से अलग होता है।",
+    "ms": "Masukkan jumlah terimaan kasar sebenar dalam mata wang asal sebelum ditolak fi yang ditanggung penerima. Fi yang dibayar berasingan oleh pembayar kepada banknya diselesaikan di luar terimaan ini.",
+    "th": "กรอกยอดรับรวมจริงในสกุลเงินเดิมก่อนหักค่าธรรมเนียมที่ผู้รับรับภาระ ค่าธรรมเนียมที่ผู้ชำระเงินจ่ายให้ธนาคารของตนแยกต่างหากจะชำระนอกเหนือจากยอดรับนี้"
+  },
+  "订单本金为 100，向付款方加收手续费 2，付款方共支付 102，客户权益按本金 100 交付。银行若另向收款方扣费 1，收款方净收 101。付款方另付给其银行的费用独立结算。": {
+    "en": "With an order principal of 100 and a payer fee of 2, the payer pays 102 and the customer receives benefits based on the principal of 100. If the bank deducts a fee of 1 from the recipient, the recipient receives 101 net. Any fees the payer separately pays to their own bank are settled outside this receipt.",
+    "ja": "注文の元金が 100、支払者への加算手数料が 2 の場合、支払者は合計 102 を支払い、顧客の権益は元金の 100 に基づいて付与されます。銀行が受取側から手数料 1 を差し引いた場合、受取純額は 101 です。支払者が自身の銀行に別途支払う手数料は、この入金とは別に精算されます。",
+    "ru": "При основной сумме заказа 100 и комиссии плательщику 2 он платит 102, а клиент получает права на основе основной суммы 100. Если банк удерживает 1 с получателя, чистое поступление равно 101. Комиссию своему банку плательщик оплачивает отдельно от этого поступления.",
+    "hi": "ऑर्डर की मूल राशि 100 और भुगतानकर्ता का शुल्क 2 हो तो भुगतानकर्ता कुल 102 देता है और ग्राहक को मूल राशि 100 के आधार पर लाभ मिलते हैं। बैंक प्राप्तकर्ता से 1 काटता है तो उसे शुद्ध 101 मिलते हैं। भुगतानकर्ता अपने बैंक को जो शुल्क अलग से देता है, उसका निपटान इस प्राप्ति से अलग होता है।",
+    "ms": "Jika jumlah pokok pesanan ialah 100 dan fi pembayar ialah 2, pembayar membayar 102 dan pelanggan menerima manfaat berdasarkan jumlah pokok 100. Jika bank menolak fi 1 daripada penerima, penerima mendapat jumlah bersih 101. Fi yang dibayar berasingan oleh pembayar kepada banknya diselesaikan di luar terimaan ini.",
+    "th": "หากเงินต้นของคำสั่งซื้อคือ 100 และค่าธรรมเนียมที่เรียกเก็บจากผู้ชำระเงินคือ 2 ผู้ชำระเงินจะจ่ายรวม 102 และลูกค้าได้รับสิทธิ์ตามเงินต้น 100 หากธนาคารหักค่าธรรมเนียมจากผู้รับ 1 ผู้รับจะได้รับสุทธิ 101 ค่าธรรมเนียมที่ผู้ชำระเงินจ่ายให้ธนาคารของตนแยกต่างหากจะชำระนอกเหนือจากยอดรับนี้"
+  },
+  "本经营方收款时向付款方加收这笔费用，提现时从申请金额中扣除。银行或支付通道向收款方扣取的费用单独核实。": {
+    "en": "The operator adds this fee to the payer's total for receipts and deducts it from the requested amount for withdrawals. Fees charged to the recipient by a bank or payment provider are verified separately.",
+    "ja": "事業者は入金時にこの手数料を支払者の支払額に加算し、出金時は申請額から差し引きます。銀行や決済事業者が受取側から差し引く手数料は別途確認します。",
+    "ru": "При приёме платежа оператор добавляет эту комиссию к сумме платежа, а при выводе вычитает её из заявленной суммы. Комиссию банка или платёжного сервиса за счёт получателя подтверждают отдельно.",
+    "hi": "प्राप्ति पर संचालक यह शुल्क भुगतानकर्ता की कुल राशि में जोड़ता है और निकासी पर इसे अनुरोधित राशि से काटता है। बैंक या भुगतान सेवा प्राप्तकर्ता से जो शुल्क लेती है, उसका सत्यापन अलग होता है।",
+    "ms": "Pengendali menambah fi ini pada jumlah pembayar bagi terimaan dan menolaknya daripada jumlah yang dimohon bagi pengeluaran. Fi yang dikenakan oleh bank atau penyedia pembayaran kepada penerima disahkan secara berasingan.",
+    "th": "เมื่อรับเงิน ผู้ดำเนินการจะบวกค่าธรรมเนียมนี้ในยอดที่ผู้ชำระเงินต้องจ่าย และเมื่อถอนเงินจะหักจากยอดที่ขอถอน ค่าธรรมเนียมที่ธนาคารหรือผู้ให้บริการหักจากผู้รับจะตรวจสอบแยกต่างหาก"
+  },
   "购买额度需按现行比例重新发布。": {
     "en": "Republish this package to apply the current base rate to its purchased credits.",
     "ja": "現在の基本比率を購入クレジットに適用するには、このパッケージを再公開してください。",

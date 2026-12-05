@@ -12766,9 +12766,18 @@
             "name": "status",
             "in": "query",
             "required": false,
-            "description": "Exact business status only when the response declares status_supported; applied in the authorized scope before pagination.",
+            "description": "Exact processing status shown on the recorded receipt. Offered values are in status_options. The KVoucher review view has no status filter.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "unallocated",
+                "partially_allocated",
+                "allocated",
+                "late_payment_review",
+                "refund_in_progress",
+                "partially_refunded",
+                "refunded"
+              ]
             }
           },
           {
@@ -12882,7 +12891,7 @@
             }
           }
         },
-        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists."
+        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists. The default view lists recorded receipts by their allocation or refund progress. A fully linked receipt is allocated regardless of whether a merchant-side fee is known. Merchant fees and fees collected from the payer are separate facts."
       },
       "post": {
         "operationId": "post__v1_operators_operatorId_payments",
@@ -13013,7 +13022,7 @@
             }
           }
         },
-        "description": "实际原币收款与订单清算金额分别登记。原币和清算费用独立；同币金额一致时可推导，跨币必须有单笔交易关联凭证。 Requires payments.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session.",
+        "description": "实际收款原币与订单清算金额分别登记，跨币须有单笔交易关联凭证。订单金额包含向付款方收取的手续费。收款方承担的银行或通道费可在登记后于详情中按凭据确认。 Requires payments.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session.",
         "x-required-permission": "payments.manage"
       }
     },
@@ -34568,6 +34577,148 @@
         "x-required-permission": "payments.manage"
       }
     },
+    "/v1/operators/{operatorId}/payments/{id}/confirm_receipt_fee": {
+      "post": {
+        "operationId": "post__v1_operators_operatorId_payments_id_confirm_receipt_fee",
+        "summary": "确认收款方承担的费用",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Operator_payments_confirm_receipt_fee"
+              }
+            }
+          }
+        },
+        "description": "仅用于本经营方已登记的线下收款，按实际收款原币确认银行或支付通道向收款方收取的费用。零表示有依据确认免费。此操作不改变订单或客户权益。 Requires payments.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session.",
+        "x-required-permission": "payments.manage"
+      }
+    },
     "/v1/operators/{operatorId}/evidence": {
       "post": {
         "operationId": "post__v1_operators_operatorId_evidence",
@@ -51690,6 +51841,9 @@
           },
           "include_version": {
             "type": "boolean"
+          },
+          "detail_only": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -52648,6 +52802,25 @@
           "status_supported": {
             "type": "boolean"
           },
+          "status_options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "label"
+              ],
+              "additionalProperties": true
+            }
+          },
           "columns": {
             "type": "array",
             "items": {
@@ -53187,6 +53360,9 @@
                 },
                 "include_version": {
                   "type": "boolean"
+                },
+                "detail_only": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -53700,6 +53876,9 @@
                   "type": "string"
                 },
                 "include_version": {
+                  "type": "boolean"
+                },
+                "detail_only": {
                   "type": "boolean"
                 }
               },
@@ -57695,12 +57874,12 @@
           },
           "original_amount": {
             "$ref": "#/components/schemas/LedgerDecimal",
-            "description": "实际原币收款总额 — 不包含付款人在外部另付的发送费。",
+            "description": "实际原币收款总额 — 填写实际原币收款总额，以扣除收款方承担费用前的金额为准。付款人另付给其银行的费用独立结算，无需填写。",
             "x-required-when-currency-differs-from-settlement": true
           },
           "settlement_amount": {
             "$ref": "#/components/schemas/LedgerDecimal",
-            "description": "已核实收款总额（结算币种，含支付手续费） — 填写实际收款总额。订单本金和已收支付手续费按订单快照区分。",
+            "description": "已核实收款总额（结算币种，含支付手续费） — 填写实际收款总额，包括向付款方收取的支付手续费。例如本金 100、支付手续费 2，填写 102，系统按订单保存的费用拆分。",
             "x-required-when-currency-differs-from-settlement": true
           },
           "settlement_evidence": {
@@ -57759,6 +57938,25 @@
         },
         "required": [
           "order_id"
+        ],
+        "additionalProperties": false
+      },
+      "Operator_payments_confirm_receipt_fee": {
+        "type": "object",
+        "properties": {
+          "original_fee_amount": {
+            "$ref": "#/components/schemas/LedgerDecimal",
+            "description": "收款方承担的银行／支付通道费（收款原币） — 金额须在零和本笔原币收款总额之间，含两端。"
+          },
+          "evidence": {
+            "type": "string",
+            "description": "核实依据",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "original_fee_amount",
+          "evidence"
         ],
         "additionalProperties": false
       },

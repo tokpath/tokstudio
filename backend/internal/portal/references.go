@@ -516,20 +516,14 @@ func (a *Application) references(c *gin.Context) {
 		if !require("payments.manage", "refunds.manage", "invoices.manage") {
 			return
 		}
-		rows, e := a.Commerce.SearchOperatorReceipts(ctx, nil, operator, query, c.Query("cursor"), 50, c.Query("whole") == "true")
+		rows, e := a.operatorReceipts(ctx, operator, c.Query("cursor"), query, "", c.Query("whole") == "true")
 		if e != nil {
 			handleError(c, e)
 			return
 		}
-		if len(rows) == 50 {
-			more, e := a.Commerce.SearchOperatorReceipts(ctx, nil, operator, query, rows[49].ID, 1, c.Query("whole") == "true")
-			if e != nil {
-				handleError(c, e)
-				return
-			}
-			if len(more) > 0 {
-				next = rows[49].ID
-			}
+		if len(rows) > workspacePageSize {
+			rows = rows[:workspacePageSize]
+			next = rows[workspacePageSize-1].ID
 		}
 		for _, r := range rows {
 			add(r.ID, r.Provider+" · "+r.GrossMoney.String()+" "+monetary.Currency+" · "+r.ProviderReceiptID, gin.H{"receipt_id": r.ID, "amount_money": r.GrossMoney.Sub(r.AllocatedMoney).String(), "currency": r.Currency})

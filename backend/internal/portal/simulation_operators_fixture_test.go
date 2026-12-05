@@ -127,6 +127,13 @@ func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]an
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err = f.a.Ledger.IssueGrant(ctx, nil, ledger.GrantInput{
+		OperatorID: channel.Operator.ID, CustomerID: customer.Customer.ID, ActorID: channelOwner.ID,
+		BusinessKey: "operator-simulation-opening-credit", Reason: "synthetic opening credit for browser model usage",
+		Sources: []ledger.GrantSource{{Kind: "manual_gift", Amount: d("10")}}, EffectiveAt: now.Add(-time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	person := func(p Staff) map[string]any {
 		return map[string]any{"id": p.ID, "email": p.Email, "password": password}
 	}

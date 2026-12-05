@@ -123,6 +123,12 @@ test("technical administrator configures a real provider, verified model and rou
     route = (await routeCreated.json()).id;
     expect(route).toBe(model);
     await close(dialog);
+    const refreshedRoutes = tech.waitForResponse(response => new URL(response.url()).pathname === `${base}/routes` && response.request().method() === "GET");
+    await tech.reload({ waitUntil: "domcontentloaded" });
+    const refreshed = await refreshedRoutes;
+    expect(refreshed.status()).toBe(200);
+    const savedVersion = (await refreshed.json()).items.find((row: { id: string; version: number }) => row.id === model)?.version;
+    expect(savedVersion).toBeGreaterThanOrEqual(1);
     dialog = await panel(tech, "编辑路由", tech.getByRole("row").filter({ hasText: model }));
     await expect(dialog.locator('[data-config-path$=".routing"],[data-config-path$=".priority"]')).toHaveCount(0);
     await submit(tech, dialog, "编辑路由", `${base}/routes`); await close(dialog);
@@ -168,6 +174,16 @@ test("technical administrator configures a real provider, verified model and rou
     expect(configuration).not.toHaveProperty("billing");
     expect(published.id).toMatch(/^[0-9a-f-]{36}$/);
     await close(dialog);
+    const savedPricing = await owner.request.get(`${base}/pricing`, { params: { q: model } });
+    expect(savedPricing.status()).toBe(200);
+    const savedBooks: { price: { model_id: string; effective_at: string; scope: { kind: string } } }[] = (await savedPricing.json()).items[0].values.price_books;
+    const modelBooks = savedBooks.map(book => book.price).filter(price => price.model_id === model)
+      .sort((left, right) => left.scope.kind.localeCompare(right.scope.kind));
+    const components = ["input", "cache", "output"].map(key => ({ key, unit: "token", per: "1000000", rate: "1" }));
+    expect(modelBooks).toMatchObject(configuration.prices.map(({ scope }: { scope: unknown }) => ({
+      scope, layer: "regular", rule: { mode: "manual", components },
+    })));
+    expect(modelBooks[0].effective_at).toBe(modelBooks[1].effective_at);
 
     await owner.goto(`/manage/${p.operator_id}/business-status`);
     const business = await (await owner.request.get(`${base}/business-status`)).json();
@@ -188,7 +204,7 @@ test("technical administrator configures a real provider, verified model and rou
       const models = await (await customer.request.get("/api/v1/me/models")).json();
       return models.items?.some((item: any) => item.id === model && item.status === "active");
     }, { timeout: Math.max(120_000, effective.getTime() - Date.now() + 120_000), intervals: [5000] }).toBe(true);
-    await customer.goto("/workspace/keys");
+    await customer.goto("/workspace/keys", { waitUntil: "domcontentloaded" });
     await customer.getByRole("button", { name: "创建 Key", exact: true }).click();
     await control(customer, "名称", true).fill("平台仿真应用");
     await control(customer, "ATG 预算上限").fill("5");
@@ -207,7 +223,8 @@ test("technical administrator configures a real provider, verified model and rou
     expect(Number(charged.customer_atg.available)).toBeLessThan(Number(before.customer_atg.available));
     expect((await invoke()).status()).toBe(200);
     const repeated = await (await customer.request.get("/api/v1/me/credits")).json(); expect(repeated.customer_atg.available).toBe(charged.customer_atg.available);
-    await customer.goto("/workspace/requests"); await expect(customer.getByText(model, { exact: true }).first()).toBeVisible();
+    await customer.goto("/workspace/requests", { waitUntil: "domcontentloaded" });
+    await expect(customer.getByText(model, { exact: true }).first()).toBeVisible();
     await customer.screenshot({ path: testInfo.outputPath("platform-customer-call.png"), fullPage: true });
     expect(errors).toEqual([]);
     await evidence(testInfo, "platform-model-facts", { model, route, credential_id: credential.id, route_version: 2, credential_version: 2, request_id: requestID, replay_did_not_charge_again: true, customer_charged_atg: requestFact.charged_atg });

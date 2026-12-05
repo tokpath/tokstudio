@@ -368,9 +368,11 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
     const keysBefore = await (await workspaceAPI(customer, "/api/v1/me/keys")).json();
     const originalKey = keysBefore.items.find((key: any) => key.name === "接管前连续使用的应用");
     expect(originalKey).toBeTruthy(); save("customer_key", { id: originalKey.id, name: originalKey.name, budget: originalKey.budget });
-    const records = await (await workspaceAPI(customer, "/api/v1/me/requests")).json();
-    const record = records.items.find((r: any) => r.id === journal.customer_call.request_id);
+    const billingRecord = await workspaceAPI(customer, `/api/v1/me/requests/${journal.customer_call.request_id}`);
+    expect(billingRecord.status()).toBe(200);
+    const record = await billingRecord.json();
     expect(record).toMatchObject({ key_name: originalKey.name, source: "playground" });
+    expect(record.components.length).toBeGreaterThan(0);
     expect(record.components.every((c: any) => c.component === "precision_carry" || c.price_description === "4000 / 1000000 token"), JSON.stringify(record.components)).toBe(true);
     expect(record.charged_atg).toBe("0.068"); save("customer_bill", record);
     const credits = await (await workspaceAPI(customer, "/api/v1/me/credits")).json();

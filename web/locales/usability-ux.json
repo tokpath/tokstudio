@@ -8722,6 +8722,14 @@
     "ms": "Pilih model dan senarai harga. Kakitangan platform yang diberi kebenaran boleh menukar templat pengebilan juga. Perubahan gabungan berkuat kuasa serentak.",
     "th": "เลือกรุ่นและรายการราคา เจ้าหน้าที่แพลตฟอร์มที่มีสิทธิ์สามารถแก้ไขเทมเพลตการคิดค่าบริการได้ด้วย การเปลี่ยนแปลงร่วมกันจะมีผลพร้อมกัน"
   },
+  "选择模型和定价对象。具备权限的平台人员可同时调整计费模板，所有变更一起生效。": {
+    "en": "Choose a model and the pricing targets. Authorized platform staff can also update the billing template. All changes take effect together.",
+    "ja": "モデルと料金の設定先を選択します。権限のあるプラットフォーム担当者は計量テンプレートも変更できます。すべての変更が同時に適用されます。",
+    "ru": "Выберите модель и области применения тарифа. Сотрудники платформы с нужными правами могут также изменить шаблон тарификации. Все изменения вступают в силу одновременно.",
+    "hi": "मॉडल और कीमत लागू करने के लक्ष्य चुनें। अधिकृत प्लेटफ़ॉर्म कर्मचारी बिलिंग टेम्पलेट भी बदल सकते हैं। सभी बदलाव एक साथ लागू होते हैं।",
+    "ms": "Pilih model dan sasaran harga. Kakitangan platform yang diberi kuasa juga boleh mengubah templat pengebilan. Semua perubahan berkuat kuasa serentak.",
+    "th": "เลือกรุ่นและกลุ่มที่จะกำหนดราคา เจ้าหน้าที่แพลตฟอร์มที่มีสิทธิ์สามารถแก้ไขเทมเพลตการคิดค่าบริการได้ด้วย การเปลี่ยนแปลงทั้งหมดจะมีผลพร้อมกัน"
+  },
   "可单独发布计费模板或一个价本，也可一起发布。": {
     "en": "Publish a billing template, one price book, or both together.",
     "ja": "計量テンプレートと料金表1つを個別に公開することも、同時に公開することもできます。",
@@ -8729,6 +8737,270 @@
     "hi": "बिलिंग टेम्पलेट, एक मूल्य सूची, या दोनों एक साथ प्रकाशित करें।",
     "ms": "Terbitkan templat pengebilan, satu senarai harga atau kedua-duanya bersama.",
     "th": "เผยแพร่เทมเพลตการคิดค่าบริการ รายการราคาหนึ่งรายการ หรือทั้งสองอย่างพร้อมกัน"
+  },
+  "可单独发布计费模板或多个价本，也可一起发布。": {
+    "en": "Publish the billing template, price books, or both together.",
+    "ja": "計量テンプレートと料金表を個別に公開することも、同時に公開することもできます。",
+    "ru": "Опубликуйте шаблон тарификации, прайс-листы или всё вместе.",
+    "hi": "बिलिंग टेम्पलेट, मूल्य सूचियाँ या दोनों एक साथ प्रकाशित करें।",
+    "ms": "Terbitkan templat pengebilan, senarai harga atau kedua-duanya bersama.",
+    "th": "เผยแพร่เทมเพลตการคิดค่าบริการ รายการราคา หรือทั้งสองอย่างพร้อมกัน"
+  },
+  "勾选一个或多个定价对象，共用下方的价目和生效时间。": {
+    "en": "Select one or more targets to use the same prices and effective time shown below.",
+    "ja": "料金の設定先を1つ以上選択します。下の料金と適用日時はすべての設定先に共通です。",
+    "ru": "Выберите одну или несколько областей применения. Указанные ниже цены и время вступления в силу будут общими для всех выбранных областей.",
+    "hi": "कीमत लागू करने के लिए एक या अधिक लक्ष्य चुनें। नीचे दी गई कीमतें और लागू होने का समय सभी चुने गए लक्ष्यों के लिए समान होंगे।",
+    "ms": "Pilih satu atau lebih sasaran untuk menggunakan harga dan masa kuat kuasa yang sama seperti di bawah.",
+    "th": "เลือกอย่างน้อยหนึ่งกลุ่มเพื่อใช้รายการราคาและเวลาที่มีผลด้านล่างร่วมกัน"
+  },
+  "客户 ATG": {
+    "en": "Customer ATG",
+    "ja": "顧客 ATG",
+    "ru": "ATG клиентов",
+    "hi": "ग्राहक ATG",
+    "ms": "ATG pelanggan",
+    "th": "ATG ลูกค้า"
+  },
+  "搜索直属下级": {
+    "en": "Search direct buyers",
+    "ja": "直属の下位事業者を検索",
+    "ru": "Поиск прямых покупателей",
+    "hi": "सीधे अधीनस्थ संचालक खोजें",
+    "ms": "Cari pengendali bawahan langsung",
+    "th": "ค้นหาผู้ดำเนินงานในสังกัดโดยตรง"
+  },
+  "暂无直属下级": {
+    "en": "No direct buyers",
+    "ja": "直属の下位事業者はいません",
+    "ru": "Нет прямых покупателей",
+    "hi": "कोई सीधे अधीनस्थ संचालक नहीं है",
+    "ms": "Tiada pengendali bawahan langsung",
+    "th": "ไม่มีผู้ดำเนินงานในสังกัดโดยตรง"
+  },
+  "未找到匹配的直属下级": {
+    "en": "No matching direct buyers",
+    "ja": "検索条件に一致する直属の下位事業者はいません",
+    "ru": "Подходящие прямые покупатели не найдены",
+    "hi": "खोज से मेल खाने वाला कोई सीधे अधीनस्थ संचालक नहीं मिला",
+    "ms": "Tiada pengendali bawahan langsung yang sepadan",
+    "th": "ไม่พบผู้ดำเนินงานในสังกัดโดยตรงที่ตรงกับการค้นหา"
+  },
+  "正在加载直属下级…": {
+    "en": "Loading direct buyers…",
+    "ja": "直属の下位事業者を読み込み中…",
+    "ru": "Загрузка прямых покупателей…",
+    "hi": "सीधे अधीनस्थ संचालकों की सूची लोड हो रही है…",
+    "ms": "Memuatkan pengendali bawahan langsung…",
+    "th": "กำลังโหลดรายชื่อผู้ดำเนินงานในสังกัดโดยตรง…"
+  },
+  "尚未定价": {
+    "en": "Price not set",
+    "ja": "料金未設定",
+    "ru": "Цена не задана",
+    "hi": "कीमत अभी तय नहीं है",
+    "ms": "Harga belum ditetapkan",
+    "th": "ยังไม่ได้ตั้งราคา"
+  },
+  "已选 {count} 个定价对象": {
+    "en": "Selected pricing targets ({count})",
+    "ja": "料金の設定先を {count} 件選択済み",
+    "ru": "Выбранные области применения ({count})",
+    "hi": "चुने गए मूल्य निर्धारण लक्ष्य ({count})",
+    "ms": "{count} sasaran harga dipilih",
+    "th": "เลือกกลุ่มที่จะกำหนดราคาแล้ว {count} กลุ่ม"
+  },
+  "所选对象的价目不同或部分尚未定价。生效后，所有勾选对象都将使用此处填写的价目。": {
+    "en": "The selected targets have different prices or some have no price yet. When this change takes effect, all selected targets will use the prices entered here.",
+    "ja": "選択した設定先で料金が異なるか、料金未設定の設定先があります。適用後は、選択したすべての設定先にここで入力した料金が使われます。",
+    "ru": "Для выбранных областей действуют разные цены или часть цен ещё не задана. После вступления изменений в силу во всех выбранных областях будут действовать указанные здесь цены.",
+    "hi": "चुने गए लक्ष्यों की कीमतें अलग हैं या कुछ की कीमत अभी तय नहीं है। बदलाव प्रभावी होने पर सभी चुने गए लक्ष्यों के लिए यहाँ दर्ज कीमतें इस्तेमाल होंगी।",
+    "ms": "Sasaran yang dipilih mempunyai harga berbeza atau ada yang belum ditetapkan harganya. Apabila perubahan berkuat kuasa, harga yang diisi di sini akan digunakan untuk semua sasaran yang dipilih.",
+    "th": "กลุ่มที่เลือกมีราคาต่างกันหรือบางกลุ่มยังไม่ได้ตั้งราคา เมื่อการเปลี่ยนแปลงมีผล กลุ่มที่เลือกทั้งหมดจะใช้รายการราคาที่กรอกไว้ที่นี่"
+  },
+  "所选对象中有待生效的计费与价格计划。编辑该计划时须保持原来的定价对象。": {
+    "en": "Some selected targets are part of a scheduled billing and pricing change. Keep the original targets to edit that change.",
+    "ja": "選択した設定先の一部に、適用前の計量と料金の変更があります。その変更を編集するには、元の設定先を維持してください。",
+    "ru": "Для части выбранных областей запланировано изменение тарификации и цен. Чтобы отредактировать это изменение, сохраните исходный набор областей.",
+    "hi": "चुने गए कुछ लक्ष्यों के लिए बिलिंग और कीमत में बदलाव पहले से निर्धारित है। उस बदलाव को संपादित करने के लिए मूल लक्ष्य बनाए रखें।",
+    "ms": "Beberapa sasaran yang dipilih termasuk dalam perubahan pengebilan dan harga yang telah dijadualkan. Kekalkan sasaran asal untuk mengedit perubahan itu.",
+    "th": "กลุ่มที่เลือกบางกลุ่มอยู่ในแผนเปลี่ยนการคิดค่าบริการและราคาที่ยังไม่มีผล โปรดใช้กลุ่มเดิมเพื่อแก้ไขแผนนั้น"
+  },
+  "选中原计划对象": {
+    "en": "Select the original targets",
+    "ja": "元の設定先を選択",
+    "ru": "Выбрать исходные области",
+    "hi": "मूल लक्ष्य चुनें",
+    "ms": "Pilih sasaran asal",
+    "th": "เลือกกลุ่มตามแผนเดิม"
+  },
+  "此待生效计划包含计费模板，需要计费模板管理权限才能编辑。": {
+    "en": "This scheduled change includes a billing template. You need permission to manage billing templates to edit it.",
+    "ja": "適用前のこの変更には計量テンプレートが含まれます。編集には計量テンプレートの管理権限が必要です。",
+    "ru": "Запланированное изменение включает шаблон тарификации. Для редактирования нужны права на управление шаблонами тарификации.",
+    "hi": "इस निर्धारित बदलाव में बिलिंग टेम्पलेट शामिल है। इसे संपादित करने के लिए बिलिंग टेम्पलेट प्रबंधित करने की अनुमति चाहिए।",
+    "ms": "Perubahan yang dijadualkan ini termasuk templat pengebilan. Anda memerlukan kebenaran untuk mengurus templat pengebilan bagi mengeditnya.",
+    "th": "แผนที่ยังไม่มีผลนี้รวมเทมเพลตการคิดค่าบริการด้วย คุณต้องมีสิทธิ์จัดการเทมเพลตการคิดค่าบริการจึงจะแก้ไขแผนนี้ได้"
+  },
+  "选择定价对象后可编辑价目。": {
+    "en": "Select a pricing target to edit prices.",
+    "ja": "料金の設定先を選択すると、料金を編集できます。",
+    "ru": "Выберите область применения, чтобы редактировать цены.",
+    "hi": "कीमतें संपादित करने के लिए कोई मूल्य निर्धारण लक्ष्य चुनें।",
+    "ms": "Pilih sasaran harga untuk mengedit harga.",
+    "th": "เลือกกลุ่มที่จะกำหนดราคาก่อนแก้ไขรายการราคา"
+  },
+  "目标状态": {
+    "en": "Target state",
+    "ja": "変更後の状態",
+    "ru": "Целевое состояние",
+    "hi": "लक्ष्य स्थिति",
+    "ms": "Status sasaran",
+    "th": "สถานะเป้าหมาย"
+  },
+  "上架": {
+    "en": "List",
+    "ja": "掲載する",
+    "ru": "Опубликовать",
+    "hi": "सूची में डालें",
+    "ms": "Senaraikan",
+    "th": "เปิดแสดงในรายการ"
+  },
+  "下架": {
+    "en": "Unlist",
+    "ja": "掲載を取り下げる",
+    "ru": "Снять с публикации",
+    "hi": "सूची से हटाएँ",
+    "ms": "Keluarkan daripada senarai",
+    "th": "นำออกจากรายการ"
+  },
+  "授权": {
+    "en": "Grant access",
+    "ja": "利用を許可する",
+    "ru": "Предоставить доступ",
+    "hi": "पहुँच दें",
+    "ms": "Berikan akses",
+    "th": "ให้สิทธิ์เข้าถึง"
+  },
+  "撤销授权": {
+    "en": "Revoke access",
+    "ja": "利用許可を取り消す",
+    "ru": "Отозвать доступ",
+    "hi": "पहुँच रद्द करें",
+    "ms": "Tarik balik akses",
+    "th": "ถอนสิทธิ์เข้าถึง"
+  },
+  "未找到匹配的公开模型": {
+    "en": "No matching public models",
+    "ja": "検索条件に一致する公開モデルがありません",
+    "ru": "Подходящие публичные модели не найдены",
+    "hi": "खोज से मेल खाने वाला कोई सार्वजनिक मॉडल नहीं मिला",
+    "ms": "Tiada model awam yang sepadan",
+    "th": "ไม่พบโมเดลสาธารณะที่ตรงกับการค้นหา"
+  },
+  "请先选择至少一个直属下级。": {
+    "en": "Select at least one direct buyer first.",
+    "ja": "まず直属の下位事業者を1つ以上選択してください。",
+    "ru": "Сначала выберите хотя бы одного прямого покупателя.",
+    "hi": "पहले कम से कम एक सीधे अधीनस्थ संचालक चुनें।",
+    "ms": "Pilih sekurang-kurangnya satu pengendali bawahan langsung dahulu.",
+    "th": "เลือกผู้ดำเนินงานในสังกัดโดยตรงอย่างน้อยหนึ่งรายก่อน"
+  },
+  "全选当前结果": {
+    "en": "Select all visible results",
+    "ja": "表示中の結果をすべて選択",
+    "ru": "Выбрать все видимые результаты",
+    "hi": "दिख रहे सभी परिणाम चुनें",
+    "ms": "Pilih semua hasil yang dipaparkan",
+    "th": "เลือกผลลัพธ์ที่แสดงทั้งหมด"
+  },
+  "已选 {count} 个模型": {
+    "en": "Models selected ({count})",
+    "ja": "モデルを {count} 件選択済み",
+    "ru": "Выбранные модели ({count})",
+    "hi": "चुने गए मॉडल ({count})",
+    "ms": "{count} model dipilih",
+    "th": "เลือกแล้ว {count} โมเดล"
+  },
+  "已选 {models} 个模型 × {buyers} 个直属下级，共 {count} 项": {
+    "en": "{models} models × {buyers} direct buyers, {count} targets total",
+    "ja": "{models} モデル × 直属の下位事業者 {buyers} 件、計 {count} 件を選択済み",
+    "ru": "Выбрано {models} моделей × {buyers} прямых покупателей, всего {count} позиций",
+    "hi": "{models} मॉडल × {buyers} सीधे अधीनस्थ संचालक, कुल {count} लक्ष्य",
+    "ms": "{models} model × {buyers} pengendali bawahan langsung, jumlah {count} sasaran",
+    "th": "เลือก {models} โมเดล × ผู้ดำเนินงานในสังกัดโดยตรง {buyers} ราย รวม {count} รายการ"
+  },
+  "一次最多提交 {count} 项，请减少模型或下级。": {
+    "en": "You can submit up to {count} targets at once. Select fewer models or buyers.",
+    "ja": "一度に送信できるのは {count} 件までです。モデルまたは下位事業者の選択を減らしてください。",
+    "ru": "За один раз можно отправить до {count} позиций. Выберите меньше моделей или покупателей.",
+    "hi": "एक बार में अधिकतम {count} लक्ष्य भेज सकते हैं। कम मॉडल या अधीनस्थ संचालक चुनें।",
+    "ms": "Anda boleh menghantar sehingga {count} sasaran sekali gus. Kurangkan bilangan model atau pembeli.",
+    "th": "ส่งได้ครั้งละไม่เกิน {count} รายการ โปรดลดจำนวนโมเดลหรือผู้ดำเนินงานในสังกัด"
+  },
+  "正在核对所选模型的状态。": {
+    "en": "Checking the status of the selected models.",
+    "ja": "選択したモデルの状態を確認しています。",
+    "ru": "Проверяется состояние выбранных моделей.",
+    "hi": "चुने गए मॉडलों की स्थिति जाँची जा रही है।",
+    "ms": "Sedang menyemak status model yang dipilih.",
+    "th": "กำลังตรวจสอบสถานะของโมเดลที่เลือก"
+  },
+  "无法核实以下模型的当前状态，请重新选择或重试读取。": {
+    "en": "The current status of these models could not be verified. Update your selection or try loading them again.",
+    "ja": "以下のモデルの現在の状態を確認できませんでした。選択し直すか、読み込みを再試行してください。",
+    "ru": "Не удалось проверить текущее состояние этих моделей. Измените выбор или повторите загрузку.",
+    "hi": "इन मॉडलों की मौजूदा स्थिति सत्यापित नहीं हो सकी। चयन बदलें या इन्हें दोबारा लोड करें।",
+    "ms": "Status semasa model berikut tidak dapat disahkan. Ubah pilihan atau cuba muatkan semula.",
+    "th": "ตรวจสอบสถานะปัจจุบันของโมเดลต่อไปนี้ไม่ได้ โปรดเลือกใหม่หรือลองโหลดอีกครั้ง"
+  },
+  "{count}/{total} 个下级已授权": {
+    "en": "Direct buyers with access ({count}/{total})",
+    "ja": "利用許可済みの下位事業者 {count}/{total}",
+    "ru": "Покупатели с доступом ({count}/{total})",
+    "hi": "पहुँच वाले अधीनस्थ संचालक ({count}/{total})",
+    "ms": "Pengendali bawahan dengan akses ({count}/{total})",
+    "th": "ผู้ดำเนินงานในสังกัดที่ได้รับสิทธิ์ {count}/{total} ราย"
+  },
+  "{count} 项授权变更待生效": {
+    "en": "Scheduled access changes ({count})",
+    "ja": "適用前の利用許可の変更 {count} 件",
+    "ru": "Запланированные изменения доступа ({count})",
+    "hi": "निर्धारित पहुँच बदलाव ({count})",
+    "ms": "{count} perubahan akses menunggu kuat kuasa",
+    "th": "การเปลี่ยนสิทธิ์ที่ยังไม่มีผล {count} รายการ"
+  },
+  "请检查下列不能办理的模型或下级。": {
+    "en": "Review the models or buyers that could not be updated.",
+    "ja": "変更できなかったモデルまたは下位事業者を確認してください。",
+    "ru": "Проверьте модели или покупателей, которых не удалось обновить.",
+    "hi": "उन मॉडलों या अधीनस्थ संचालकों की जाँच करें जिन्हें अपडेट नहीं किया जा सका।",
+    "ms": "Semak model atau pembeli yang tidak dapat dikemas kini.",
+    "th": "ตรวจสอบโมเดลหรือผู้ดำเนินงานในสังกัดที่อัปเดตไม่ได้"
+  },
+  "所选模型的变更已生效。": {
+    "en": "The changes to the selected models are now effective.",
+    "ja": "選択したモデルの変更が適用されました。",
+    "ru": "Изменения для выбранных моделей вступили в силу.",
+    "hi": "चुने गए मॉडलों के बदलाव लागू हो गए हैं।",
+    "ms": "Perubahan pada model yang dipilih telah berkuat kuasa.",
+    "th": "การเปลี่ยนแปลงสำหรับโมเดลที่เลือกมีผลแล้ว"
+  },
+  "已预约所选模型的变更。": {
+    "en": "The changes to the selected models have been scheduled.",
+    "ja": "選択したモデルの変更を予約しました。",
+    "ru": "Изменения для выбранных моделей запланированы.",
+    "hi": "चुने गए मॉडलों के बदलाव निर्धारित कर दिए गए हैं।",
+    "ms": "Perubahan pada model yang dipilih telah dijadualkan.",
+    "th": "กำหนดเวลาการเปลี่ยนแปลงสำหรับโมเดลที่เลือกแล้ว"
+  },
+  "所选项目已是目标状态，或已有对应的生效计划。": {
+    "en": "The selected targets already match the requested state or have a matching change scheduled.",
+    "ja": "選択した項目はすでに指定した状態か、対応する変更が予約済みです。",
+    "ru": "Выбранные позиции уже в нужном состоянии или для них запланировано соответствующее изменение.",
+    "hi": "चुने गए लक्ष्य पहले से अनुरोधित स्थिति में हैं या उनके लिए संबंधित बदलाव निर्धारित हैं।",
+    "ms": "Sasaran yang dipilih sudah berstatus seperti diminta atau mempunyai perubahan sepadan yang dijadualkan.",
+    "th": "รายการที่เลือกอยู่ในสถานะที่ต้องการหรือมีกำหนดการเปลี่ยนเป็นสถานะนั้นแล้ว"
   },
   "该模型已有模板与价格的待生效计划，请先处理原计划。": {
     "en": "A billing and pricing change is already scheduled for this model. Update the existing schedule first.",

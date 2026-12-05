@@ -12,6 +12,7 @@ const image = { input: [], output: [{ modality: "image", template: "images" }] }
 const model: Entity = { id: "model", version: 7, values: { can_edit_billing: true, billing: { chat: text, responses: text, image_generation: image }, model_version: 7 } };
 const retail = { kind: "retail", seller_id: "op" };
 const supply = { kind: "supply", seller_id: "op", buyer_id: "child" };
+const secondSupply = { ...supply, buyer_id: "another-child" };
 const prices = (rate: string) => billingComponents(modelBillingProfiles(model)).map(item => ({ ...item, rate }));
 const book = (scope: Record<string, JSONValue>, rate: string, layer = "regular") => ({
   status: "active", price: { model_id: model.id, scope, layer, rule: { mode: "manual", components: prices(rate) } },
@@ -25,8 +26,15 @@ function show(row = model, props = { allowFollow: false, allowDownstream: true }
       posts.push(JSON.parse(String(init.body)));
       return Response.json({ id: "saved", status: "saved" });
     }
-    const items = String(input).includes("/references/buyers") ? [{ value: "child", label: "直营采购方" }] : [];
-    return Response.json({ items });
+    const url = new URL(String(input), "http://tokstudio.test");
+    const buyers = [
+      { value: "child", label: "直营采购方" }, { value: "another-child", label: "直属渠道" },
+      { value: "other-child", label: "另一下级" }, { value: "new-child", label: "新增下级" },
+    ];
+    if (!url.pathname.endsWith("/references/buyers")) return Response.json({ items: [] });
+    const query = url.searchParams.get("q");
+    if (query) return Response.json({ items: buyers.filter(buyer => buyer.label.includes(query)) });
+    return Response.json(url.searchParams.get("cursor") ? { items: buyers.slice(3) } : { items: buyers.slice(0, 3), next_cursor: "other-child" });
   }));
   const view = render(<QueryClientProvider client={cache}><ModelPricingForm row={row} operatorID="op" operation={operation} {...props} onBlockedChange={() => {}} /></QueryClientProvider>);
   const at = (path: string) => view.container.querySelector<HTMLElement>(`[data-config-path="${path}"]`)!;
@@ -83,16 +91,13 @@ it("sends only the changed operation when updating a template on its own", async
 
 it("keeps an operator template read-only and switches to the selected supply book before a price-only save", async () => {
   const row = { ...model, values: { ...model.values, can_edit_billing: false, price_books: [book(retail, "0"), book(supply, "0.8")] } };
-  const { posts, at, input, rates, save } = show(row, { allowFollow: true, allowDownstream: true });
+  const { posts, input, rates, save } = show(row, { allowFollow: true, allowDownstream: true });
   expect(rates()[0].value).toBe("0");
   fireEvent.click(screen.getByText("计费模板", { exact: true }));
   expect(screen.queryByRole("group", { name: "适用能力" })).toBeNull();
   expect(screen.getAllByRole<HTMLInputElement>("radio", { name: "统一 Token" }).every(control => control.disabled)).toBe(true);
-  fireEvent.change(at("price.scope.kind").querySelector("select")!, { target: { value: "supply" } });
-  const buyer = within(at("price.scope.buyer_id")).getByRole<HTMLInputElement>("combobox");
-  await waitFor(() => expect(buyer.disabled).toBe(false));
-  fireEvent.focus(buyer);
-  fireEvent.click(await screen.findByRole("option", { name: "直营采购方" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "客户零售价" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "直营采购方" }));
   await waitFor(() => expect(rates()[0].value).toBe("0.8"));
   fireEvent.change(rates()[0], { target: { value: "0.9" } });
   fireEvent.change(input("effective_at"), { target: { value: "2030-02-03T04:05" } });
@@ -101,6 +106,49 @@ it("keeps an operator template read-only and switches to the selected supply boo
   expect(posts[0]).toMatchObject({ configuration: { price: { scope: supply, rule: { components: [{ rate: "0.9" }, { rate: "0.8" }, { rate: "0.8" }, { rate: "0.8" }] } }, effective_at: expect.any(String) } });
   expect(posts[0]).not.toHaveProperty("configuration.operations");
   expect(posts[0]).not.toHaveProperty("configuration.billing");
+});
+
+it("clears different existing prices and saves exactly the selected targets with one common rule", async () => {
+  const row = { ...model, values: { ...model.values, price_books: [book(retail, "0"), book(supply, "0.8")] } };
+  const { posts, input, rates, save } = show(row);
+  const targets = within(screen.getByRole("group", { name: "本次定价范围" }));
+  fireEvent.click(await targets.findByRole("checkbox", { name: "直营采购方" }));
+  fireEvent.click(targets.getByRole("checkbox", { name: "直属渠道" }));
+  expect(targets.getByRole<HTMLInputElement>("checkbox", { name: "客户零售价" }).checked).toBe(true);
+  expect(targets.getByRole<HTMLInputElement>("checkbox", { name: "另一下级" }).checked).toBe(false);
+  expect(screen.getByText(/所选对象的价目不同/)).toBeTruthy();
+  expect(rates().map(rate => rate.value)).toEqual(["", "", "", ""]);
+  rates().forEach(rate => fireEvent.change(rate, { target: { value: "0.123456789012345678" } }));
+  expect(input("effective_at").required).toBe(true);
+  save();
+  expect((await screen.findByRole("alert")).textContent).toContain("请选择生效时间。");
+  expect(posts).toHaveLength(0);
+  fireEvent.change(input("effective_at"), { target: { value: "2030-02-03T04:05" } });
+  save();
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).not.toHaveProperty("configuration.price");
+  expect(posts[0]).toMatchObject({ configuration: {
+    effective_at: expect.any(String), prices: [retail, supply, secondSupply].map(scope => ({
+      scope, layer: "regular", rule: { mode: "manual", components: prices("0.123456789012345678") },
+    })),
+  } });
+});
+
+it("selects only loaded search results and retains buyers chosen before the search", async () => {
+  const { posts, rates, save } = show();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "直营采购方" }));
+  expect(screen.queryByRole("checkbox", { name: "新增下级" })).toBeNull();
+  fireEvent.change(screen.getByRole("searchbox", { name: "搜索直属下级" }), { target: { value: "下级" } });
+  await screen.findByRole("checkbox", { name: "新增下级" });
+  fireEvent.click(screen.getByRole("button", { name: "全选当前结果" }));
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "直营采购方" }).checked).toBe(true);
+  expect(screen.queryByRole("checkbox", { name: "直属渠道" })).toBeNull();
+  rates().forEach(rate => fireEvent.change(rate, { target: { value: "1.2" } }));
+  save();
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ configuration: { prices: [
+    { scope: retail }, { scope: supply }, { scope: { ...supply, buyer_id: "other-child" } }, { scope: { ...supply, buyer_id: "new-child" } },
+  ] } });
 });
 
 it("reopens a pending combined plan with its own capability selection, price and publication time", async () => {
@@ -119,6 +167,31 @@ it("reopens a pending combined plan with its own capability selection, price and
   expect(posts[0]).toMatchObject({ configuration: {
     operations: ["responses"], billing: text, effective_at: "2030-05-06T07:08:00.000Z",
     price: { rule: { components: [{ rate: "2.25" }, { rate: "2" }, { rate: "2" }, { rate: "2" }] } },
+  } });
+});
+
+it("restores all targets and billing operations when rescheduling a pending batch", async () => {
+  const effective_at = "2030-05-06T07:08:00Z";
+  const pending = [retail, supply].map(scope => ({
+    ...book(scope, "2"), status: "scheduled", change_kind: "model_pricing", change_id: "one-plan", operations: ["responses"],
+    price: { ...book(scope, "2").price, effective_at },
+  }));
+  const row = { ...model, values: { ...model.values, price_books: [...pending, book(retail, "1"), book(supply, "1")] } };
+  const { posts, input, rates, save } = show(row);
+  const child = await screen.findByRole<HTMLInputElement>("checkbox", { name: "直营采购方" });
+  expect(child.checked).toBe(true);
+  expect(rates()[0].value).toBe("2");
+  fireEvent.click(child);
+  expect(screen.getByText(/须保持原来的定价对象/)).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "保存计费与价格" }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "选中原计划对象" }));
+  expect(child.checked).toBe(true);
+  fireEvent.change(input("effective_at"), { target: { value: "2030-06-07T08:09" } });
+  save();
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ configuration: {
+    operations: ["responses"], billing: text, effective_at: expect.any(String),
+    prices: [retail, supply].map(scope => ({ scope, rule: { components: prices("2") } })),
   } });
 });
 

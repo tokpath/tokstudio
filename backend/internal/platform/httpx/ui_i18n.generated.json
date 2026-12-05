@@ -2483,6 +2483,24 @@
     "{count} item",
     "{count} รายการ"
   ],
+  "{count} 项授权变更待生效": [
+    "{count} 项授权变更待生效",
+    "Scheduled access changes ({count})",
+    "適用前の利用許可の変更 {count} 件",
+    "Запланированные изменения доступа ({count})",
+    "निर्धारित पहुँच बदलाव ({count})",
+    "{count} perubahan akses menunggu kuat kuasa",
+    "การเปลี่ยนสิทธิ์ที่ยังไม่มีผล {count} รายการ"
+  ],
+  "{count}/{total} 个下级已授权": [
+    "{count}/{total} 个下级已授权",
+    "Direct buyers with access ({count}/{total})",
+    "利用許可済みの下位事業者 {count}/{total}",
+    "Покупатели с доступом ({count}/{total})",
+    "पहुँच वाले अधीनस्थ संचालक ({count}/{total})",
+    "Pengendali bawahan dengan akses ({count}/{total})",
+    "ผู้ดำเนินงานในสังกัดที่ได้รับสิทธิ์ {count}/{total} ราย"
+  ],
   "{direction}。分别核实原币收付款事实、结算金额和付款方手续费，不填写汇率。": [
     "{direction}。分别核实原币收付款事实、结算金额和付款方手续费，不填写汇率。",
     "{direction}. Verify original-currency payment facts, the settlement amount, and payer fees separately, without entering an exchange rate.",
@@ -3068,6 +3086,15 @@
     "Satu kumpulan kredit, pelbagai model",
     "เครดิตกองเดียว ใช้ได้หลายโมเดล"
   ],
+  "一次最多提交 {count} 项，请减少模型或下级。": [
+    "一次最多提交 {count} 项，请减少模型或下级。",
+    "You can submit up to {count} targets at once. Select fewer models or buyers.",
+    "一度に送信できるのは {count} 件までです。モデルまたは下位事業者の選択を減らしてください。",
+    "За один раз можно отправить до {count} позиций. Выберите меньше моделей или покупателей.",
+    "एक बार में अधिकतम {count} लक्ष्य भेज सकते हैं। कम मॉडल या अधीनस्थ संचालक चुनें।",
+    "Anda boleh menghantar sehingga {count} sasaran sekali gus. Kurangkan bilangan model atau pembeli.",
+    "ส่งได้ครั้งละไม่เกิน {count} รายการ โปรดลดจำนวนโมเดลหรือผู้ดำเนินงานในสังกัด"
+  ],
   "一般": [
     "一般",
     "General",
@@ -3229,6 +3256,15 @@
     "पिछला महीना",
     "Bulan lepas",
     "เดือนที่แล้ว"
+  ],
+  "上架": [
+    "上架",
+    "List",
+    "掲載する",
+    "Опубликовать",
+    "सूची में डालें",
+    "Senaraikan",
+    "เปิดแสดงในรายการ"
   ],
   "上架与下架": [
     "上架与下架",
@@ -3427,6 +3463,15 @@
     "अधीनस्थ संचालक",
     "Pengendali hiliran",
     "ผู้ดำเนินงานในสังกัด"
+  ],
+  "下架": [
+    "下架",
+    "Unlist",
+    "掲載を取り下げる",
+    "Снять с публикации",
+    "सूची से हटाएँ",
+    "Keluarkan daripada senarai",
+    "นำออกจากรายการ"
   ],
   "下架待生效": [
     "下架待生效",
@@ -8747,6 +8792,15 @@
     "mata wang penyelesaian sistem dan kadar asas ATG",
     "สกุลเงินที่ใช้ชำระบัญชีของระบบและอัตรา ATG พื้นฐาน"
   ],
+  "全选当前结果": [
+    "全选当前结果",
+    "Select all visible results",
+    "表示中の結果をすべて選択",
+    "Выбрать все видимые результаты",
+    "दिख रहे सभी परिणाम चुनें",
+    "Pilih semua hasil yang dipaparkan",
+    "เลือกผลลัพธ์ที่แสดงทั้งหมด"
+  ],
   "全部": [
     "全部",
     "All",
@@ -10771,6 +10825,15 @@
     "और लोड करें",
     "Muatkan lagi",
     "โหลดเพิ่มเติม"
+  ],
+  "勾选一个或多个定价对象，共用下方的价目和生效时间。": [
+    "勾选一个或多个定价对象，共用下方的价目和生效时间。",
+    "Select one or more targets to use the same prices and effective time shown below.",
+    "料金の設定先を1つ以上選択します。下の料金と適用日時はすべての設定先に共通です。",
+    "Выберите одну или несколько областей применения. Указанные ниже цены и время вступления в силу будут общими для всех выбранных областей.",
+    "कीमत लागू करने के लिए एक या अधिक लक्ष्य चुनें। नीचे दी गई कीमतें और लागू होने का समय सभी चुने गए लक्ष्यों के लिए समान होंगे।",
+    "Pilih satu atau lebih sasaran untuk menggunakan harga dan masa kuat kuasa yang sama seperti di bawah.",
+    "เลือกอย่างน้อยหนึ่งกลุ่มเพื่อใช้รายการราคาและเวลาที่มีผลด้านล่างร่วมกัน"
   ],
   "勾选供应商实际支持的能力。计量规则由系统适配，参考成本由 Bifrost 计算。": [
     "勾选供应商实际支持的能力。计量规则由系统适配，参考成本由 Bifrost 计算。",
@@ -13480,6 +13543,15 @@
     "बिलिंग टेम्पलेट, एक मूल्य सूची, या दोनों एक साथ प्रकाशित करें।",
     "Terbitkan templat pengebilan, satu senarai harga atau kedua-duanya bersama.",
     "เผยแพร่เทมเพลตการคิดค่าบริการ รายการราคาหนึ่งรายการ หรือทั้งสองอย่างพร้อมกัน"
+  ],
+  "可单独发布计费模板或多个价本，也可一起发布。": [
+    "可单独发布计费模板或多个价本，也可一起发布。",
+    "Publish the billing template, price books, or both together.",
+    "計量テンプレートと料金表を個別に公開することも、同時に公開することもできます。",
+    "Опубликуйте шаблон тарификации, прайс-листы или всё вместе.",
+    "बिलिंग टेम्पलेट, मूल्य सूचियाँ या दोनों एक साथ प्रकाशित करें।",
+    "Terbitkan templat pengebilan, senarai harga atau kedua-duanya bersama.",
+    "เผยแพร่เทมเพลตการคิดค่าบริการ รายการราคา หรือทั้งสองอย่างพร้อมกัน"
   ],
   "可单独授权到期续费": [
     "可单独授权到期续费",
@@ -18188,6 +18260,15 @@
     "Pelanggan / akaun",
     "ลูกค้า / บัญชี"
   ],
+  "客户 ATG": [
+    "客户 ATG",
+    "Customer ATG",
+    "顧客 ATG",
+    "ATG клиентов",
+    "ग्राहक ATG",
+    "ATG pelanggan",
+    "ATG ลูกค้า"
+  ],
   "客户 ATG 权益": [
     "客户 ATG 权益",
     "Customer ATG credits",
@@ -19204,6 +19285,15 @@
     "सक्षम नहीं",
     "Tidak diaktifkan",
     "ยังไม่เปิดใช้"
+  ],
+  "尚未定价": [
+    "尚未定价",
+    "Price not set",
+    "料金未設定",
+    "Цена не задана",
+    "कीमत अभी तय नहीं है",
+    "Harga belum ditetapkan",
+    "ยังไม่ได้ตั้งราคา"
   ],
   "尚未定价。先确认计费模板，再填写本模型的 ATG 单价。": [
     "尚未定价。先确认计费模板，再填写本模型的 ATG 单价。",
@@ -21680,6 +21770,33 @@
     "Diserahkan",
     "ส่งถึงแล้ว"
   ],
+  "已选 {count} 个定价对象": [
+    "已选 {count} 个定价对象",
+    "Selected pricing targets ({count})",
+    "料金の設定先を {count} 件選択済み",
+    "Выбранные области применения ({count})",
+    "चुने गए मूल्य निर्धारण लक्ष्य ({count})",
+    "{count} sasaran harga dipilih",
+    "เลือกกลุ่มที่จะกำหนดราคาแล้ว {count} กลุ่ม"
+  ],
+  "已选 {count} 个模型": [
+    "已选 {count} 个模型",
+    "Models selected ({count})",
+    "モデルを {count} 件選択済み",
+    "Выбранные модели ({count})",
+    "चुने गए मॉडल ({count})",
+    "{count} model dipilih",
+    "เลือกแล้ว {count} โมเดล"
+  ],
+  "已选 {models} 个模型 × {buyers} 个直属下级，共 {count} 项": [
+    "已选 {models} 个模型 × {buyers} 个直属下级，共 {count} 项",
+    "{models} models × {buyers} direct buyers, {count} targets total",
+    "{models} モデル × 直属の下位事業者 {buyers} 件、計 {count} 件を選択済み",
+    "Выбрано {models} моделей × {buyers} прямых покупателей, всего {count} позиций",
+    "{models} मॉडल × {buyers} सीधे अधीनस्थ संचालक, कुल {count} लक्ष्य",
+    "{models} model × {buyers} pengendali bawahan langsung, jumlah {count} sasaran",
+    "เลือก {models} โมเดล × ผู้ดำเนินงานในสังกัดโดยตรง {buyers} ราย รวม {count} รายการ"
+  ],
   "已选择 · 查看接入": [
     "已选择 · 查看接入",
     "Selected · view integration",
@@ -21769,6 +21886,15 @@
     "आरक्षित, निष्पादन लंबित",
     "Dirizabkan, menunggu pelaksanaan",
     "สำรองแล้ว รอดำเนินการ"
+  ],
+  "已预约所选模型的变更。": [
+    "已预约所选模型的变更。",
+    "The changes to the selected models have been scheduled.",
+    "選択したモデルの変更を予約しました。",
+    "Изменения для выбранных моделей запланированы.",
+    "चुने गए मॉडलों के बदलाव निर्धारित कर दिए गए हैं।",
+    "Perubahan pada model yang dipilih telah dijadualkan.",
+    "กำหนดเวลาการเปลี่ยนแปลงสำหรับโมเดลที่เลือกแล้ว"
   ],
   "已预约生效；生效前可取消并重新设置。": [
     "已预约生效；生效前可取消并重新设置。",
@@ -24560,6 +24686,24 @@
     "Komisen yang dipilih melebihi jumlah tersedia.",
     "ค่าคอมมิชชันที่เลือกเกินจำนวนที่ใช้ได้"
   ],
+  "所选对象中有待生效的计费与价格计划。编辑该计划时须保持原来的定价对象。": [
+    "所选对象中有待生效的计费与价格计划。编辑该计划时须保持原来的定价对象。",
+    "Some selected targets are part of a scheduled billing and pricing change. Keep the original targets to edit that change.",
+    "選択した設定先の一部に、適用前の計量と料金の変更があります。その変更を編集するには、元の設定先を維持してください。",
+    "Для части выбранных областей запланировано изменение тарификации и цен. Чтобы отредактировать это изменение, сохраните исходный набор областей.",
+    "चुने गए कुछ लक्ष्यों के लिए बिलिंग और कीमत में बदलाव पहले से निर्धारित है। उस बदलाव को संपादित करने के लिए मूल लक्ष्य बनाए रखें।",
+    "Beberapa sasaran yang dipilih termasuk dalam perubahan pengebilan dan harga yang telah dijadualkan. Kekalkan sasaran asal untuk mengedit perubahan itu.",
+    "กลุ่มที่เลือกบางกลุ่มอยู่ในแผนเปลี่ยนการคิดค่าบริการและราคาที่ยังไม่มีผล โปรดใช้กลุ่มเดิมเพื่อแก้ไขแผนนั้น"
+  ],
+  "所选对象的价目不同或部分尚未定价。生效后，所有勾选对象都将使用此处填写的价目。": [
+    "所选对象的价目不同或部分尚未定价。生效后，所有勾选对象都将使用此处填写的价目。",
+    "The selected targets have different prices or some have no price yet. When this change takes effect, all selected targets will use the prices entered here.",
+    "選択した設定先で料金が異なるか、料金未設定の設定先があります。適用後は、選択したすべての設定先にここで入力した料金が使われます。",
+    "Для выбранных областей действуют разные цены или часть цен ещё не задана. После вступления изменений в силу во всех выбранных областях будут действовать указанные здесь цены.",
+    "चुने गए लक्ष्यों की कीमतें अलग हैं या कुछ की कीमत अभी तय नहीं है। बदलाव प्रभावी होने पर सभी चुने गए लक्ष्यों के लिए यहाँ दर्ज कीमतें इस्तेमाल होंगी।",
+    "Sasaran yang dipilih mempunyai harga berbeza atau ada yang belum ditetapkan harganya. Apabila perubahan berkuat kuasa, harga yang diisi di sini akan digunakan untuk semua sasaran yang dipilih.",
+    "กลุ่มที่เลือกมีราคาต่างกันหรือบางกลุ่มยังไม่ได้ตั้งราคา เมื่อการเปลี่ยนแปลงมีผล กลุ่มที่เลือกทั้งหมดจะใช้รายการราคาที่กรอกไว้ที่นี่"
+  ],
   "所选期间没有供应商金额记录。": [
     "所选期间没有供应商金额记录。",
     "No supplier amounts were recorded in the selected period.",
@@ -24587,6 +24731,15 @@
     "Model yang dipilih tidak tersedia. Pilih model lain.",
     "โมเดลที่เลือกไม่พร้อมใช้งาน โปรดเลือกโมเดลอื่น"
   ],
+  "所选模型的变更已生效。": [
+    "所选模型的变更已生效。",
+    "The changes to the selected models are now effective.",
+    "選択したモデルの変更が適用されました。",
+    "Изменения для выбранных моделей вступили в силу.",
+    "चुने गए मॉडलों के बदलाव लागू हो गए हैं।",
+    "Perubahan pada model yang dipilih telah berkuat kuasa.",
+    "การเปลี่ยนแปลงสำหรับโมเดลที่เลือกมีผลแล้ว"
+  ],
   "所选活动未开放组合，请只保留一种。": [
     "所选活动未开放组合，请只保留一种。",
     "These offers cannot be combined. Keep only one.",
@@ -24595,6 +24748,15 @@
     "ये ऑफ़र संयुक्त नहीं हो सकते। केवल एक रखें।",
     "Tawaran ini tidak boleh digabungkan. Kekalkan satu sahaja.",
     "ข้อเสนอเหล่านี้ใช้ร่วมกันไม่ได้ โปรดเลือกเพียงหนึ่งรายการ"
+  ],
+  "所选项目已是目标状态，或已有对应的生效计划。": [
+    "所选项目已是目标状态，或已有对应的生效计划。",
+    "The selected targets already match the requested state or have a matching change scheduled.",
+    "選択した項目はすでに指定した状態か、対応する変更が予約済みです。",
+    "Выбранные позиции уже в нужном состоянии или для них запланировано соответствующее изменение.",
+    "चुने गए लक्ष्य पहले से अनुरोधित स्थिति में हैं या उनके लिए संबंधित बदलाव निर्धारित हैं।",
+    "Sasaran yang dipilih sudah berstatus seperti diminta atau mempunyai perubahan sepadan yang dijadualkan.",
+    "รายการที่เลือกอยู่ในสถานะที่ต้องการหรือมีกำหนดการเปลี่ยนเป็นสถานะนั้นแล้ว"
   ],
   "所需配置已就绪": [
     "所需配置已就绪",
@@ -26054,6 +26216,15 @@
     "Sebab pemberian kelayakan",
     "เหตุผลที่มอบสิทธิ์"
   ],
+  "授权": [
+    "授权",
+    "Grant access",
+    "利用を許可する",
+    "Предоставить доступ",
+    "पहुँच दें",
+    "Berikan akses",
+    "ให้สิทธิ์เข้าถึง"
+  ],
   "授权 / 撤销下级模型权限": [
     "授权 / 撤销下级模型权限",
     "Grant / revoke subordinate model access",
@@ -27107,6 +27278,15 @@
     "Cari pemohon, e-mel, nombor invois atau ID pesanan pembelian",
     "ค้นหาผู้ขอ อีเมล เลขที่ใบกำกับสินค้า หรือ ID คำสั่งซื้อ"
   ],
+  "搜索直属下级": [
+    "搜索直属下级",
+    "Search direct buyers",
+    "直属の下位事業者を検索",
+    "Поиск прямых покупателей",
+    "सीधे अधीनस्थ संचालक खोजें",
+    "Cari pengendali bawahan langsung",
+    "ค้นหาผู้ดำเนินงานในสังกัดโดยตรง"
+  ],
   "搜索订单编号、订单类型或状态": [
     "搜索订单编号、订单类型或状态",
     "Search order ID, type, or status",
@@ -27169,6 +27349,15 @@
     "रद्द करते ही यह प्रबंधन कुंजी अमान्य हो जाएगी।",
     "Kunci pengurusan ini serta-merta tidak sah selepas dibatalkan.",
     "เมื่อเพิกถอนแล้ว คีย์การจัดการนี้จะใช้ไม่ได้ทันที"
+  ],
+  "撤销授权": [
+    "撤销授权",
+    "Revoke access",
+    "利用許可を取り消す",
+    "Отозвать доступ",
+    "पहुँच रद्द करें",
+    "Tarik balik akses",
+    "ถอนสิทธิ์เข้าถึง"
   ],
   "撤销授权待生效": [
     "撤销授权待生效",
@@ -28817,6 +29006,15 @@
     "Tidak dapat mengesahkan {label}. Pilih rekod perniagaan semula dan cuba semula.",
     "ไม่สามารถตรวจสอบ {label} ได้ เลือกบันทึกธุรกิจอีกครั้งและลองอีกครั้ง"
   ],
+  "无法核实以下模型的当前状态，请重新选择或重试读取。": [
+    "无法核实以下模型的当前状态，请重新选择或重试读取。",
+    "The current status of these models could not be verified. Update your selection or try loading them again.",
+    "以下のモデルの現在の状態を確認できませんでした。選択し直すか、読み込みを再試行してください。",
+    "Не удалось проверить текущее состояние этих моделей. Измените выбор или повторите загрузку.",
+    "इन मॉडलों की मौजूदा स्थिति सत्यापित नहीं हो सकी। चयन बदलें या इन्हें दोबारा लोड करें।",
+    "Status semasa model berikut tidak dapat disahkan. Ubah pilihan atau cuba muatkan semula.",
+    "ตรวจสอบสถานะปัจจุบันของโมเดลต่อไปนี้ไม่ได้ โปรดเลือกใหม่หรือลองโหลดอีกครั้ง"
+  ],
   "无法核实凭据属于原账号。请使用原账号授权，或添加新账号。": [
     "无法核实凭据属于原账号。请使用原账号授权，或添加新账号。",
     "These credentials could not be verified for the original account. Authorize with that account or add a new one.",
@@ -29338,6 +29536,15 @@
     "कोई चैनल कार्यभार ग्रहण रिकॉर्ड नहीं।",
     "Tiada rekod pengambilalihan saluran.",
     "ไม่มีบันทึกการรับช่วงช่องทาง"
+  ],
+  "暂无直属下级": [
+    "暂无直属下级",
+    "No direct buyers",
+    "直属の下位事業者はいません",
+    "Нет прямых покупателей",
+    "कोई सीधे अधीनस्थ संचालक नहीं है",
+    "Tiada pengendali bawahan langsung",
+    "ไม่มีผู้ดำเนินงานในสังกัดโดยตรง"
   ],
   "暂无订阅账号池": [
     "暂无订阅账号池",
@@ -30229,6 +30436,24 @@
     "KOL ऑफ़र के साथ संयुक्त नहीं हो सकता",
     "Tidak boleh digabungkan dengan tawaran KOL",
     "ใช้ร่วมกับข้อเสนอ KOL ไม่ได้"
+  ],
+  "未找到匹配的公开模型": [
+    "未找到匹配的公开模型",
+    "No matching public models",
+    "検索条件に一致する公開モデルがありません",
+    "Подходящие публичные модели не найдены",
+    "खोज से मेल खाने वाला कोई सार्वजनिक मॉडल नहीं मिला",
+    "Tiada model awam yang sepadan",
+    "ไม่พบโมเดลสาธารณะที่ตรงกับการค้นหา"
+  ],
+  "未找到匹配的直属下级": [
+    "未找到匹配的直属下级",
+    "No matching direct buyers",
+    "検索条件に一致する直属の下位事業者はいません",
+    "Подходящие прямые покупатели не найдены",
+    "खोज से मेल खाने वाला कोई सीधे अधीनस्थ संचालक नहीं मिला",
+    "Tiada pengendali bawahan langsung yang sepadan",
+    "ไม่พบผู้ดำเนินงานในสังกัดโดยตรงที่ตรงกับการค้นหา"
   ],
   "未授权": [
     "未授权",
@@ -33992,6 +34217,15 @@
     "Memuatkan rekod semasa…",
     "กำลังโหลดระเบียนปัจจุบัน…"
   ],
+  "正在加载直属下级…": [
+    "正在加载直属下级…",
+    "Loading direct buyers…",
+    "直属の下位事業者を読み込み中…",
+    "Загрузка прямых покупателей…",
+    "सीधे अधीनस्थ संचालकों की सूची लोड हो रही है…",
+    "Memuatkan pengendali bawahan langsung…",
+    "กำลังโหลดรายชื่อผู้ดำเนินงานในสังกัดโดยตรง…"
+  ],
   "正在占用的订单": [
     "正在占用的订单",
     "Orders holding inventory",
@@ -34171,6 +34405,15 @@
     "इस ब्रांड के लिए Google खाता जाँचा जा रहा है।",
     "Menyemak akaun Google untuk jenama ini.",
     "กำลังตรวจสอบบัญชี Google สำหรับแบรนด์นี้"
+  ],
+  "正在核对所选模型的状态。": [
+    "正在核对所选模型的状态。",
+    "Checking the status of the selected models.",
+    "選択したモデルの状態を確認しています。",
+    "Проверяется состояние выбранных моделей.",
+    "चुने गए मॉडलों की स्थिति जाँची जा रही है।",
+    "Sedang menyemak status model yang dipilih.",
+    "กำลังตรวจสอบสถานะของโมเดลที่เลือก"
   ],
   "正在检查…": [
     "正在检查…",
@@ -34432,6 +34675,15 @@
     "इस पैकेज का नवीनीकरण अभी उपलब्ध नहीं है। मौजूदा क्रेडिट अप्रभावित हैं।",
     "Pembaharuan tidak tersedia untuk pakej ini sekarang. Kredit sedia ada tidak terjejas.",
     "แพ็กเกจนี้ยังไม่สามารถต่ออายุได้ เครดิตเดิมไม่ได้รับผลกระทบ"
+  ],
+  "此待生效计划包含计费模板，需要计费模板管理权限才能编辑。": [
+    "此待生效计划包含计费模板，需要计费模板管理权限才能编辑。",
+    "This scheduled change includes a billing template. You need permission to manage billing templates to edit it.",
+    "適用前のこの変更には計量テンプレートが含まれます。編集には計量テンプレートの管理権限が必要です。",
+    "Запланированное изменение включает шаблон тарификации. Для редактирования нужны права на управление шаблонами тарификации.",
+    "इस निर्धारित बदलाव में बिलिंग टेम्पलेट शामिल है। इसे संपादित करने के लिए बिलिंग टेम्पलेट प्रबंधित करने की अनुमति चाहिए।",
+    "Perubahan yang dijadualkan ini termasuk templat pengebilan. Anda memerlukan kebenaran untuk mengurus templat pengebilan bagi mengeditnya.",
+    "แผนที่ยังไม่มีผลนี้รวมเทมเพลตการคิดค่าบริการด้วย คุณต้องมีสิทธิ์จัดการเทมเพลตการคิดค่าบริการจึงจะแก้ไขแผนนี้ได้"
   ],
   "此操作需要客户身份": [
     "此操作需要客户身份",
@@ -37474,6 +37726,15 @@
     "लक्षित ब्रांड संचालक",
     "Pengendali jenama sasaran",
     "ผู้ดำเนินงานแบรนด์เป้าหมาย"
+  ],
+  "目标状态": [
+    "目标状态",
+    "Target state",
+    "変更後の状態",
+    "Целевое состояние",
+    "लक्ष्य स्थिति",
+    "Status sasaran",
+    "สถานะเป้าหมาย"
   ],
   "目标经营方": [
     "目标经营方",
@@ -43775,6 +44036,15 @@
     "Lengkapkan harga model pada setiap tahap bekalan supaya perolehan dan tanggungjawab perkhidmatan dapat disahkan.",
     "กำหนดราคาโมเดลให้ครบทุกระดับการจัดหาเพื่อให้ตรวจสอบการจัดซื้อและภาระการให้บริการได้"
   ],
+  "请先选择至少一个直属下级。": [
+    "请先选择至少一个直属下级。",
+    "Select at least one direct buyer first.",
+    "まず直属の下位事業者を1つ以上選択してください。",
+    "Сначала выберите хотя бы одного прямого покупателя.",
+    "पहले कम से कम एक सीधे अधीनस्थ संचालक चुनें।",
+    "Pilih sekurang-kurangnya satu pengendali bawahan langsung dahulu.",
+    "เลือกผู้ดำเนินงานในสังกัดโดยตรงอย่างน้อยหนึ่งรายก่อน"
+  ],
   "请先选择被授权的直属下级": [
     "请先选择被授权的直属下级",
     "Select the direct subordinate first",
@@ -44179,6 +44449,15 @@
     "सबमिशन की पुष्टि से पहले वर्तमान रिकॉर्ड और सहायक प्रमाण की समीक्षा करें।",
     "Semak rekod semasa dan bukti sokongan sebelum mengesahkan penyerahan.",
     "ตรวจสอบระเบียนปัจจุบันและหลักฐานประกอบก่อนยืนยันการส่ง"
+  ],
+  "请检查下列不能办理的模型或下级。": [
+    "请检查下列不能办理的模型或下级。",
+    "Review the models or buyers that could not be updated.",
+    "変更できなかったモデルまたは下位事業者を確認してください。",
+    "Проверьте модели или покупателей, которых не удалось обновить.",
+    "उन मॉडलों या अधीनस्थ संचालकों की जाँच करें जिन्हें अपडेट नहीं किया जा सका।",
+    "Semak model atau pembeli yang tidak dapat dikemas kini.",
+    "ตรวจสอบโมเดลหรือผู้ดำเนินงานในสังกัดที่อัปเดตไม่ได้"
   ],
   "请检查支付方式和手续费规则。": [
     "请检查支付方式和手续费规则。",
@@ -48194,6 +48473,15 @@
     "Pelanggan hanya boleh memanggilnya selepas anda memilih ya. Setiap keupayaan yang dipilih memerlukan model pembekal yang tersedia dalam persediaan laluan.",
     "ลูกค้าเรียกใช้ได้หลังจากคุณเลือกใช่เท่านั้น แต่ละความสามารถที่เลือกต้องมีโมเดลผู้ให้บริการที่พร้อมใช้งานในการตั้งค่าเส้นทาง"
   ],
+  "选中原计划对象": [
+    "选中原计划对象",
+    "Select the original targets",
+    "元の設定先を選択",
+    "Выбрать исходные области",
+    "मूल लक्ष्य चुनें",
+    "Pilih sasaran asal",
+    "เลือกกลุ่มตามแผนเดิม"
+  ],
   "选中的能力共用下方计量规则。": [
     "选中的能力共用下方计量规则。",
     "Selected capabilities share the metering rules below.",
@@ -48437,6 +48725,15 @@
     "Pilih pakej dan tetapkan harga promosi atau bonus, tarikh dan had penggunaan. Pelanggan mencipta aktiviti KOL; gabungannya dengan tawaran pengendali dinyahaktifkan secara lalai.",
     "เลือกแพ็กเกจและกำหนดราคาโปรโมชันหรือโบนัส วันที่ และขีดจำกัดการใช้ ลูกค้าสร้างกิจกรรม KOL การใช้ร่วมกับข้อเสนอของผู้ดำเนินงานถูกปิดไว้เป็นค่าเริ่มต้น"
   ],
+  "选择定价对象后可编辑价目。": [
+    "选择定价对象后可编辑价目。",
+    "Select a pricing target to edit prices.",
+    "料金の設定先を選択すると、料金を編集できます。",
+    "Выберите область применения, чтобы редактировать цены.",
+    "कीमतें संपादित करने के लिए कोई मूल्य निर्धारण लक्ष्य चुनें।",
+    "Pilih sasaran harga untuk mengedit harga.",
+    "เลือกกลุ่มที่จะกำหนดราคาก่อนแก้ไขรายการราคา"
+  ],
   "选择实际业务记录，并填写本次要办理的事项。": [
     "选择实际业务记录，并填写本次要办理的事项。",
     "Select the actual business record and enter the requested action.",
@@ -48661,6 +48958,15 @@
     "मॉडल और मूल्य सूची चुनें। अधिकृत प्लेटफ़ॉर्म कर्मचारी बिलिंग टेम्पलेट भी बदल सकते हैं। संयुक्त बदलाव एक साथ लागू होते हैं।",
     "Pilih model dan senarai harga. Kakitangan platform yang diberi kebenaran boleh menukar templat pengebilan juga. Perubahan gabungan berkuat kuasa serentak.",
     "เลือกรุ่นและรายการราคา เจ้าหน้าที่แพลตฟอร์มที่มีสิทธิ์สามารถแก้ไขเทมเพลตการคิดค่าบริการได้ด้วย การเปลี่ยนแปลงร่วมกันจะมีผลพร้อมกัน"
+  ],
+  "选择模型和定价对象。具备权限的平台人员可同时调整计费模板，所有变更一起生效。": [
+    "选择模型和定价对象。具备权限的平台人员可同时调整计费模板，所有变更一起生效。",
+    "Choose a model and the pricing targets. Authorized platform staff can also update the billing template. All changes take effect together.",
+    "モデルと料金の設定先を選択します。権限のあるプラットフォーム担当者は計量テンプレートも変更できます。すべての変更が同時に適用されます。",
+    "Выберите модель и области применения тарифа. Сотрудники платформы с нужными правами могут также изменить шаблон тарификации. Все изменения вступают в силу одновременно.",
+    "मॉडल और कीमत लागू करने के लक्ष्य चुनें। अधिकृत प्लेटफ़ॉर्म कर्मचारी बिलिंग टेम्पलेट भी बदल सकते हैं। सभी बदलाव एक साथ लागू होते हैं।",
+    "Pilih model dan sasaran harga. Kakitangan platform yang diberi kuasa juga boleh mengubah templat pengebilan. Semua perubahan berkuat kuasa serentak.",
+    "เลือกรุ่นและกลุ่มที่จะกำหนดราคา เจ้าหน้าที่แพลตฟอร์มที่มีสิทธิ์สามารถแก้ไขเทมเพลตการคิดค่าบริการได้ด้วย การเปลี่ยนแปลงทั้งหมดจะมีผลพร้อมกัน"
   ],
   "选择模型和定价对象，填写 ATG 单价。第一次定价保存后立即生效。调整已有价格时填写生效时间，提交后立即通知。": [
     "选择模型和定价对象，填写 ATG 单价。第一次定价保存后立即生效。调整已有价格时填写生效时间，提交后立即通知。",

@@ -371,14 +371,14 @@
   {
     "resource": "pricing",
     "confirmation": "",
-    "description": "可单独发布计费模板或一个价本，也可一起发布。",
+    "description": "可单独发布计费模板或多个价本，也可一起发布。",
     "fields": [
       {
         "name": "configuration",
         "label": "配置 JSON",
         "kind": "json",
         "required": true,
-        "help": "action:model_pricing、model_id、expected_version、operations?、billing?、price?、effective_at?"
+        "help": "action:model_pricing、model_id、expected_version、operations?、billing?、price?、prices?、effective_at?"
       }
     ],
     "include_version": false,

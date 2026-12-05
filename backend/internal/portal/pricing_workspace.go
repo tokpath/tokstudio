@@ -152,17 +152,21 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 				}
 				entry["enabled"] = flag.Enabled
 			case catalog.ModelPricingChangeKind:
-				price, err := change.ModelPricingPrice()
+				prices, err := change.ModelPricingPrices()
 				if err != nil {
 					return nil, err
 				}
-				if price.Scope.SellerID == op.ID {
-					operations, err := change.ModelPricingOperations()
-					if err != nil {
-						return nil, err
+				operations, err := change.ModelPricingOperations()
+				if err != nil {
+					return nil, err
+				}
+				for _, price := range prices {
+					if price.Scope.SellerID != op.ID {
+						continue
 					}
 					book := bookEntry(price, "scheduled")
 					book["change_kind"] = change.Kind
+					book["change_id"] = change.ID
 					book["operations"] = operations
 					entries = append(entries, book)
 				}

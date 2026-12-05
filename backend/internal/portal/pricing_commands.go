@@ -12,8 +12,10 @@ import (
 	"gorm.io/gorm"
 )
 
-func (a *Application) publishModelPricing(ctx context.Context, tx *gorm.DB, op organization.Operator, actor string, controller catalog.ChangeController, in catalog.ModelPricingPublication, billing *modelruntime.BillingProfile, book *catalog.PriceVersion) (any, error) {
-	if in.ModelID == "" || in.ExpectedVersion == 0 || billing == nil && (book == nil || in.Operations != nil) ||
+func (a *Application) publishModelPricing(ctx context.Context, tx *gorm.DB, op organization.Operator, actor string, controller catalog.ChangeController, in catalog.ModelPricingPublication, billing *modelruntime.BillingProfile, book *catalog.PriceVersion, books []catalog.PriceVersion) (any, error) {
+	if in.ModelID == "" || in.ModelID == "*" || in.ExpectedVersion == 0 ||
+		book != nil && books != nil || books != nil && len(books) == 0 ||
+		billing == nil && (book == nil && books == nil || in.Operations != nil) ||
 		billing != nil && len(in.Operations) == 0 {
 		return nil, catalog.ErrInvalidInput
 	}
@@ -24,26 +26,36 @@ func (a *Application) publishModelPricing(ctx context.Context, tx *gorm.DB, op o
 		}
 		in.Billing = *billing
 	}
-	if book == nil {
+	if book == nil && books == nil {
 		return publishBillingTemplates(ctx, op.ID, controller, in)
 	}
-	if book.ModelID != "" && book.ModelID != in.ModelID || !book.EffectiveAt.IsZero() && !book.EffectiveAt.Equal(in.EffectiveAt) {
-		return nil, catalog.ErrInvalidInput
+	if book != nil {
+		books = []catalog.PriceVersion{*book}
 	}
-	if book.ID != "" {
-		if _, err := uuid.Parse(book.ID); err != nil {
+	prices := make([]catalog.PriceVersion, len(books))
+	for i, draft := range books {
+		if draft.ModelID != "" && draft.ModelID != in.ModelID || !draft.EffectiveAt.IsZero() && !draft.EffectiveAt.Equal(in.EffectiveAt) {
 			return nil, catalog.ErrInvalidInput
 		}
+		if draft.ID != "" {
+			if _, err := uuid.Parse(draft.ID); err != nil {
+				return nil, catalog.ErrInvalidInput
+			}
+		}
+		price, err := operatorPrice(op, draft)
+		if err != nil {
+			return nil, err
+		}
+		price.ModelID, price.EffectiveAt = in.ModelID, in.EffectiveAt
+		prices[i] = price
 	}
-	price, err := operatorPrice(op, *book)
-	if err != nil {
-		return nil, err
-	}
-	price.ModelID, price.EffectiveAt = in.ModelID, in.EffectiveAt
 	if billing != nil {
-		in.Price = price
+		in.Prices = prices
 		change, err := controller.PublishModelPricing(ctx, op.ID, in)
 		return commandResult(change.ID, change.State), err
+	}
+	if err := catalog.ValidateModelPriceBatch(prices); err != nil {
+		return nil, err
 	}
 
 	// The outer command transaction keeps the exclusive lock through PublishPrice.
@@ -62,10 +74,60 @@ func (a *Application) publishModelPricing(ctx context.Context, tx *gorm.DB, op o
 			if !canEditBilling {
 				ctx = catalog.WithoutResolutionChanges(ctx)
 			}
-			return a.publishModelPrice(ctx, op.ID, controller, price, in.Evidence)
+			if book != nil {
+				return a.publishModelPrice(ctx, op.ID, controller, prices[0], in.Evidence)
+			}
+			return publishPriceBatch(ctx, tx, op.ID, controller, prices, in.Evidence)
 		}
 	}
 	return nil, catalog.ErrCatalogForbidden
+}
+
+func publishPriceBatch(ctx context.Context, tx *gorm.DB, operator string, controller catalog.ChangeController, prices []catalog.PriceVersion, evidence string) (any, error) {
+	if controller.ValidateCoverage == nil {
+		return nil, catalog.ErrCatalogForbidden
+	}
+	effective := prices[0].EffectiveAt.UTC().Truncate(time.Microsecond)
+	chosenTime := !effective.IsZero()
+	if !chosenTime {
+		effective = time.Now().UTC().Truncate(time.Microsecond)
+	}
+	history := make([]bool, len(prices))
+	for i, price := range prices {
+		exists, err := controller.Catalog.HasPriceHistory(ctx, price.Scope, price.ModelID)
+		if err != nil {
+			return nil, err
+		}
+		if !chosenTime && (exists || price.Layer == "promotion") {
+			return nil, catalog.ErrEffectiveTimeRequired
+		}
+		history[i] = exists
+	}
+
+	// The command owns the transaction. Check coverage against the full batch
+	// after each insertion has passed the normal price and notice checks.
+	published := make([]catalog.PriceVersion, 0, len(prices))
+	validateCoverage := controller.ValidateCoverage
+	controller.ValidateCoverage = func(_ context.Context, _ *gorm.DB, price catalog.PriceVersion) error {
+		published = append(published, price)
+		return nil
+	}
+	for i, price := range prices {
+		price.EffectiveAt, price.Published, price.NoticeID = effective, true, ""
+		if history[i] {
+			if _, err := controller.SchedulePrice(ctx, operator, price, evidence); err != nil {
+				return nil, err
+			}
+		} else if err := controller.Catalog.PublishPrice(ctx, operator, price, controller.ValidateCoverage); err != nil {
+			return nil, err
+		}
+	}
+	for _, price := range published {
+		if err := validateCoverage(ctx, tx, price); err != nil {
+			return nil, err
+		}
+	}
+	return commandResult(prices[0].ID, "published"), nil
 }
 
 func publishBillingTemplates(ctx context.Context, operator string, controller catalog.ChangeController, in catalog.ModelPricingPublication) (any, error) {

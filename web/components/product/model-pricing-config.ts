@@ -1,10 +1,11 @@
 import type { Entity, JSONValue, Operation } from "@/lib/contracts";
+import { formatDecimal } from "@/lib/decimal";
 import { cacheWriteLifetimes } from "@/lib/model-billing";
 import { configurationSchema, groupResolutionPrices, resolutionPriceable, type ConfigNode } from "./operation-config";
 
 type RecordValue = Record<string, JSONValue>;
 export type BillingProfiles = Record<string, RecordValue>;
-type PriceBook = { price: RecordValue; status: string; operations?: string[] };
+export type PriceBook = { price: RecordValue; name: string; status: string; changeID?: string; operations?: string[] };
 
 export const billingOperationNames: Record<string, string> = {
   chat: "对话", responses: "Responses", embedding: "向量", image_generation: "图片生成",
@@ -114,38 +115,78 @@ export function pricingEditorSchemas(operation: Operation, operatorID: string) {
     operation: { ...template.fields!.operation, readOnly: true }, billing: template.fields!.billing,
   } };
   const priceSchema: ConfigNode = { ...source, fields: { price: { ...price, label: "价目", fields: {
-    scope: fields.scope, layer: fields.layer, ends_at: fields.ends_at, rule: fields.rule,
+    layer: fields.layer, ends_at: fields.ends_at, rule: fields.rule,
   } } } };
   return { billingSchema, priceSchema };
 }
 
-export function priceSelection(price: RecordValue) {
-  const scope = pricingObject(price.scope);
-  return [scope.kind || "retail", scope.buyer_id || "", price.layer || "regular"].join(":");
+export function priceTargetID(price: RecordValue) {
+  return String(pricingObject(price.scope).buyer_id || "");
+}
+
+export function priceTargetScope(operatorID: string, targetID: string): RecordValue {
+  return targetID ? { kind: "supply", seller_id: operatorID, buyer_id: targetID } : { kind: "retail", seller_id: operatorID };
 }
 
 export function modelPriceBooks(row: Entity): PriceBook[] {
   return records(row.values.price_books).flatMap(book => {
     const price = pricingObject(book.price);
     if (price.model_id !== row.id) return [];
-    const operations = book.change_kind === "model_pricing" && Array.isArray(book.operations) ? book.operations.map(String) : undefined;
-    return [{ price, status: String(book.status || ""), operations }];
+    const combined = book.change_kind === "model_pricing";
+    return [{ price, name: String(book.name || ""), status: String(book.status || ""),
+      changeID: combined && typeof book.change_id === "string" ? book.change_id : undefined,
+      operations: combined && Array.isArray(book.operations) ? book.operations.map(String) : undefined,
+    }];
   });
 }
 
-export function priceEditorDraft(row: Entity, operatorID: string, selection?: RecordValue) {
-  const scope = pricingObject(selection?.scope);
-  const layer = String(selection?.layer || "regular");
-  const kind = String(scope.kind || "retail");
-  const chosenScope = { kind, seller_id: operatorID, ...(kind === "supply" && scope.buyer_id ? { buyer_id: scope.buyer_id } : {}) };
-  const candidates = modelPriceBooks(row).filter(book => priceSelection(book.price) === priceSelection({ scope: chosenScope, layer }));
-  const book = candidates.find(book => book.operations?.length) || candidates.find(book => book.status === "active") || candidates[0];
-  const saved = book?.price;
-  const rule = pricingObject(saved?.rule);
-  const draft: RecordValue = { scope: chosenScope, layer, rule: rule.mode === "follow"
-    ? { mode: "follow", multiplier: rule.multiplier ?? "1" } : { mode: "manual", components: records(rule.components) } };
-  if (layer === "promotion" && saved?.ends_at) draft.ends_at = saved.ends_at;
-  return { draft, book };
+function isPricingPlan(book: PriceBook) {
+  return !!book.changeID || !!book.operations?.length;
+}
+
+export function priceBookForTarget(books: PriceBook[], targetID: string, layer: string): PriceBook | undefined {
+  const candidates = books.filter(book => priceTargetID(book.price) === targetID && (book.price.layer || "regular") === layer);
+  return candidates.find(isPricingPlan) ?? candidates.find(book => book.status === "active") ?? candidates[0];
+}
+
+export function selectedPriceBooks(books: PriceBook[], targets: string[], layer: string) {
+  const selectedBooks = targets.map(target => priceBookForTarget(books, target, layer));
+  const pending = selectedBooks.find(book => book && isPricingPlan(book));
+  const plannedTargets = pending?.changeID
+    ? books.filter(book => book.changeID === pending.changeID).map(book => priceTargetID(book.price))
+    : pending ? [priceTargetID(pending.price)] : [];
+  const plan = plannedTargets.length === targets.length && plannedTargets.every(target => targets.includes(target)) ? pending : undefined;
+  return { selectedBooks, plannedTargets, plan };
+}
+
+function decimalIdentity(value?: JSONValue) {
+  return typeof value === "string" ? formatDecimal(value, false) : value ?? "";
+}
+
+export function priceDraftIdentity(price: RecordValue) {
+  const rule = pricingObject(price.rule);
+  const rates = records(rule.components).map(component => [
+    String(component.key), decimalIdentity(component.per), decimalIdentity(component.rate),
+    records(component.resolutions).map(size => [String(size.size), decimalIdentity(size.rate)])
+      .sort(([a], [b]) => String(a).localeCompare(String(b))),
+  ]).sort(([a], [b]) => String(a).localeCompare(String(b)));
+  return JSON.stringify([price.layer, price.ends_at || "", rule.mode, decimalIdentity(rule.multiplier), rates]);
+}
+
+export function priceEditorDraft(books: (PriceBook | undefined)[], layer: string, meters: RecordValue[]) {
+  const empty = projectPriceDraft({ layer, rule: { mode: "manual", components: [] } }, meters);
+  const drafts = books.map(book => {
+    if (!book) return empty;
+    const rule = pricingObject(book.price.rule);
+    return projectPriceDraft({ layer, rule: rule.mode === "follow"
+      ? { mode: "follow", multiplier: rule.multiplier ?? "1" } : { mode: "manual", components: records(rule.components) },
+      ...(layer === "promotion" && book.price.ends_at && { ends_at: book.price.ends_at }),
+    }, meters);
+  });
+  const first = drafts[0] ?? empty;
+  const identity = priceDraftIdentity(first);
+  const mixed = drafts.slice(1).some(draft => priceDraftIdentity(draft) !== identity);
+  return { draft: mixed ? empty : first, mixed };
 }
 
 export function projectPriceDraft(draft: RecordValue, meters: RecordValue[]): RecordValue {

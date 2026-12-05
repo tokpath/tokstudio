@@ -49,19 +49,29 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
  const modelPricing={
   ...obj({action:{const:'model_pricing'},model_id:str,expected_version:{...integer,minimum:1},
    operations:{...array({enum:operations}),minItems:1,maxItems:operations.length,uniqueItems:true},
-   billing:ref('BillingProfile'),price:modelPricingBook,effective_at:time,evidence:str,
+   billing:ref('BillingProfile'),price:modelPricingBook,
+   prices:{...array(modelPricingBook),minItems:1,description:'One entry per selected retail or direct buyer scope, with the same layer, rule and ends_at across all entries.'},
+   effective_at:{...time,description:'Shared effective time. Required if any selected price book or the billing change requires scheduling.'},evidence:str,
   },['action','model_id','expected_version']),
-  anyOf:[{required:['billing']},{required:['price']}],
+  anyOf:[{required:['billing']},{required:['price']},{required:['prices']}],
+  not:{required:['price','prices']},
   dependentRequired:{billing:['operations'],operations:['billing']},
-  description:'Publish the selected billing profile, one price book, or both for this model. A combined change takes effect in one transaction at one effective time. Optional cache-write prices retain the fallback behavior of the selected book. Editing the billing profile requires platform catalog management permission.',
+  description:'Publish the selected billing profile, one or more price books, or both for this model. Use price for a single book or prices for multiple scopes. The publication takes effect in one transaction at one effective time. Optional cache-write prices retain the fallback behavior of each book. Editing the billing profile requires platform catalog management permission.',
  };
+ const modelFlagBatch=(action, buyer)=>obj({action:{const:action},enabled:bool,
+  targets:{...array(obj({model_id:str,expected_version:integer,...(buyer?{buyer_id:uuid}:{})})),minItems:1,maxItems:200,
+   description:buyer?'One entry per distinct model and direct buyer pair, using the current version of that authorization. A batch supports up to 50 buyers.':'One entry per distinct model, using the current version of the operator’s own listing.'},
+  effective_at:{...time,description:'One effective time for all changes. Required for a change to an existing or pending record.'},evidence:str,
+ },['action','enabled','targets']);
  schemas.CatalogWrite=obj({model:ref('PublicModelInput'),expected_version:integer},['model','expected_version']);
  schemas.PricingWrite={oneOf:[
   modelPricing,
   obj({action:{const:'billing'},model_id:str,operation:{enum:operations},billing:ref('BillingProfile'),expected_version:integer,effective_at:{...time,description:'Required when the model is enabled or any operator has an enabled listing. Omit to save immediately on a disabled model without an enabled listing.'}},['action','model_id','operation','billing','expected_version']),
   obj({action:{const:'price'},price:ref('PriceVersion')},['action','price']),
-  obj({action:{const:'listing'},model_id:str,enabled:bool,expected_version:integer},['action','model_id','enabled','expected_version']),
-  obj({action:{const:'authorization'},model_id:str,buyer_id:uuid,enabled:bool,expected_version:integer},['action','model_id','buyer_id','enabled','expected_version']),
+  obj({action:{const:'listing'},model_id:str,enabled:bool,expected_version:integer,effective_at:time,evidence:str},['action','model_id','enabled','expected_version']),
+  obj({action:{const:'authorization'},model_id:str,buyer_id:uuid,enabled:bool,expected_version:integer,effective_at:time,evidence:str},['action','model_id','buyer_id','enabled','expected_version']),
+  modelFlagBatch('listing_batch',false),
+  modelFlagBatch('authorization_batch',true),
  ]};
  function leaf(f,resource){const key=f.name.split('.').at(-1);let s;if(key==='expected_version'||key==='version'||f.kind==='integer')s={...integer};else if(f.kind==='decimal')s={...('alerts'===resource&&['warning','critical'].includes(key)?ref('SignedLedgerDecimal'):decimal)};else if((f.kind==='boolean'||f.kind==='hidden'&&typeof f.default_value==='boolean'))s={...bool};else if(f.name==='gift_tiers')s={type:'array',minItems:1,maxItems:100,items:obj({from_money:decimal,gift_percent:decimal})};else if(resource==='payment-methods'&&f.name==='credentials')s={type:'object',additionalProperties:{type:'string'},writeOnly:true};else if(f.kind==='csv')s=array(str);else if(f.kind==='file')s={type:'string',format:'binary'};else if(f.kind==='datetime')s={...time};else if(key==='initial_password')s={...ref('NewPassword')};else if(f.kind==='email')s={type:'string',format:'email'};else if(f.kind==='select')s={type:'string',enum:(f.options||[]).map(o=>o.value)};else s={...str};if(key==='action'&&f.default_value!==undefined)s={const:f.default_value};if(key==='party_kind'&&f.default_value!==undefined)s={const:f.default_value};if(key==='target_operator_id')s={...uuid};if(/(^|\.)values\./.test(f.name))s={type:['string','null'],...(/\.(primary_color|background_color|text_color)$/.test(f.name)?{pattern:'^#[0-9a-fA-F]{6}$'}:{})};s.description=f.label+(f.help?' — '+f.help:'');if(['settlement_amount','settlement_evidence','actual_money','original_amount','valuation_evidence'].includes(key))s['x-required-when-currency-differs-from-settlement']=true;if(f.kind==='password'||/secret|private_key|api_v3_key|credentials.*api_key/.test(f.name))s.writeOnly=true;return s}
  function insert(node,parts,value,required){const key=parts[0];if(/^\d+$/.test(key)){node.type='array';delete node.properties;delete node.required;delete node.additionalProperties;node.items??=obj({},[]);if(required)node.minItems=1;insert(node.items,parts.slice(1),value,required);return}node.properties??={};node.required??=[];if(required&&!node.required.includes(key))node.required.push(key);if(parts.length===1){node.properties[key]=value;return}node.properties[key]??=obj({},[]);insert(node.properties[key],parts.slice(1),value,required)}

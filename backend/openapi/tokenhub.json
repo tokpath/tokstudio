@@ -10626,11 +10626,35 @@
             "name": "buyer_id",
             "in": "query",
             "required": false,
+            "style": "form",
+            "explode": true,
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true
             },
-            "description": "An exact direct child operator. Returns authorization_version for this seller/buyer/model; missing records return version 0. Every choice always returns the current operator listing_version."
+            "description": "Exact direct child operator. Repeat with purpose=listing to return authorizations keyed by the selected buyers. A single buyer_id also returns authorization_version. Every choice returns the current operator’s listing_version."
+          },
+          {
+            "name": "model_id",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 50
+            },
+            "description": "With purpose=listing, return scoped results for the exact public model IDs provided."
           },
           {
             "name": "purpose",
@@ -10644,7 +10668,7 @@
                 "billing"
               ]
             },
-            "description": "routing includes current route bindings, order, strategy and routing_version for platform catalog managers. listing includes models eligible for activation, enabled listings or grants to the selected buyer that can be withdrawn, and the current operator’s pending changes for the selected action. billing includes billing_effective_at_required and requires platform staff with pricing and catalog permissions."
+            "description": "routing includes current route bindings, order, strategy and routing_version for platform catalog managers. listing includes models eligible for activation, enabled listings or grants to the selected buyers that can be withdrawn, and the current operator’s pending changes for the selected action. billing includes billing_effective_at_required and requires platform staff with pricing and catalog permissions."
           }
         ],
         "responses": {
@@ -13773,7 +13797,7 @@
             }
           }
         },
-        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists. Model rows expose can_edit_billing, current_billing, and billing (the profile being prepared). A pending combined publication appears as model_pricing. The operator sees only its own retail and direct supply price books. For platform staff with pricing and catalog permissions, values.billing_effective_at_required is true when the model is enabled or any operator has an enabled listing."
+        "description": "Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists. Model rows expose can_edit_billing, current_billing, and billing (the profile being prepared). A pending billing and pricing publication appears as model_pricing. Its price books share a change_id. The operator sees only its own retail and direct supply price books. For platform staff with pricing and catalog permissions, values.billing_effective_at_required is true when the model is enabled or any operator has an enabled listing."
       },
       "post": {
         "operationId": "post__v1_operators_operatorId_pricing",
@@ -13904,7 +13928,7 @@
             }
           }
         },
-        "description": "可单独发布计费模板或一个价本，也可一起发布。 Requires sales.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session. model_pricing accepts one shared effective time for a profile change and one price book. Billing template changes additionally require catalog.manage on the platform operator.",
+        "description": "可单独发布计费模板或多个价本，也可一起发布。 Requires sales.manage. Exact target authority and allowed current state are enforced; actor identity is always taken from authenticated staff session. model_pricing accepts one shared effective time for the selected price books and any billing profile change. Billing template changes additionally require catalog.manage on the platform operator. listing_batch updates the operator’s listings. authorization_batch updates grants to exact direct buyers. Each batch saves atomically, verifies each target version, and skips targets that already meet the requested state without a conflicting plan. Scheduled targets are checked and activated individually. Errors may identify the failed model_id and buyer_id.",
         "x-required-permission": "sales.manage"
       }
     },
@@ -44320,6 +44344,12 @@
               "key_id": {
                 "type": "string",
                 "description": "Identifies the completed Key for secret_already_displayed when a create or reset request is replayed."
+              },
+              "model_id": {
+                "type": "string"
+              },
+              "buyer_id": {
+                "type": "string"
               }
             },
             "required": [
@@ -56323,6 +56353,30 @@
             "type": "boolean",
             "description": "With purpose=listing, the direction of an existing pending listing or grant for the selected buyer. Omitted when there is no pending change."
           },
+          "authorizations": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "pending_enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "version",
+                "enabled"
+              ],
+              "additionalProperties": false
+            },
+            "description": "With purpose=listing, current authorization and optional pending direction keyed by each selected direct buyer UUID. A missing authorization has version 0 and enabled false."
+          },
           "billing": {
             "anyOf": [
               {
@@ -57536,9 +57590,62 @@
                 ],
                 "additionalProperties": false
               },
+              "prices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "scope": {
+                      "$ref": "#/components/schemas/PriceScope"
+                    },
+                    "layer": {
+                      "enum": [
+                        "regular",
+                        "promotion"
+                      ]
+                    },
+                    "model_id": {
+                      "type": "string",
+                      "description": "If supplied, must match the top-level model_id."
+                    },
+                    "effective_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "If supplied, must match the top-level effective_at."
+                    },
+                    "ends_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rule": {
+                      "$ref": "#/components/schemas/PriceRule"
+                    }
+                  },
+                  "required": [
+                    "scope",
+                    "layer",
+                    "rule"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "description": "One entry per selected retail or direct buyer scope, with the same layer, rule and ends_at across all entries."
+              },
               "effective_at": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "description": "Shared effective time. Required if any selected price book or the billing change requires scheduling."
               },
               "evidence": {
                 "type": "string"
@@ -57560,8 +57667,19 @@
                 "required": [
                   "price"
                 ]
+              },
+              {
+                "required": [
+                  "prices"
+                ]
               }
             ],
+            "not": {
+              "required": [
+                "price",
+                "prices"
+              ]
+            },
             "dependentRequired": {
               "billing": [
                 "operations"
@@ -57570,7 +57688,7 @@
                 "billing"
               ]
             },
-            "description": "Publish the selected billing profile, one price book, or both for this model. A combined change takes effect in one transaction at one effective time. Optional cache-write prices retain the fallback behavior of the selected book. Editing the billing profile requires platform catalog management permission."
+            "description": "Publish the selected billing profile, one or more price books, or both for this model. Use price for a single book or prices for multiple scopes. The publication takes effect in one transaction at one effective time. Optional cache-write prices retain the fallback behavior of each book. Editing the billing profile requires platform catalog management permission."
           },
           {
             "type": "object",
@@ -57646,6 +57764,13 @@
               "expected_version": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "effective_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "evidence": {
+                "type": "string"
               }
             },
             "required": [
@@ -57675,6 +57800,13 @@
               "expected_version": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "effective_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "evidence": {
+                "type": "string"
               }
             },
             "required": [
@@ -57683,6 +57815,107 @@
               "buyer_id",
               "enabled",
               "expected_version"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "const": "listing_batch"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "model_id": {
+                      "type": "string"
+                    },
+                    "expected_version": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "model_id",
+                    "expected_version"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 200,
+                "description": "One entry per distinct model, using the current version of the operator’s own listing."
+              },
+              "effective_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "One effective time for all changes. Required for a change to an existing or pending record."
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "enabled",
+              "targets"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "const": "authorization_batch"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "model_id": {
+                      "type": "string"
+                    },
+                    "expected_version": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "buyer_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "model_id",
+                    "expected_version",
+                    "buyer_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 200,
+                "description": "One entry per distinct model and direct buyer pair, using the current version of that authorization. A batch supports up to 50 buyers."
+              },
+              "effective_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "One effective time for all changes. Required for a change to an existing or pending record."
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "enabled",
+              "targets"
             ],
             "additionalProperties": false
           }

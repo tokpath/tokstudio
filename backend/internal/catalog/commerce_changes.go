@@ -542,7 +542,7 @@ type catalogFlagChange struct {
 
 func (c ChangeController) ScheduleListing(ctx context.Context, actor, model string, enabled bool, expected uint64, effective time.Time, evidence string) (CatalogChange, error) {
 	if enabled {
-		if e := c.Catalog.requireModelForActivation(ctx, actor, model); e != nil {
+		if e := c.Catalog.RequireModelForActivation(ctx, actor, model); e != nil {
 			return CatalogChange{}, e
 		}
 	}

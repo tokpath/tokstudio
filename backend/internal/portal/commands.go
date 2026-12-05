@@ -718,7 +718,7 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 			handleError(c, e)
 			return true
 		}
-		p["description"] = "选择模型和价本。具备权限的平台人员可同时调整计费模板，组合变更在同一时间生效。"
+		p["description"] = "选择模型和定价对象。具备权限的平台人员可同时调整计费模板，所有变更一起生效。"
 		p["search_supported"] = true
 		p["columns"] = []gin.H{col("name", "模型", "text"), col("prices", "客户当前调用价", "text"), col("status", "状态", "status")}
 		listingLabel := "授权与上架"
@@ -726,7 +726,7 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 			listingLabel = "上架与下架"
 		}
 		p["operations"] = []operation{
-			{Name: "model_pricing", Label: "编辑计费与价格", Method: "POST", Path: base, Permission: "sales.manage", Description: "可单独发布计费模板或一个价本，也可一起发布。", Fields: []field{jsonField("action:model_pricing、model_id、expected_version、operations?、billing?、price?、effective_at?")}},
+			{Name: "model_pricing", Label: "编辑计费与价格", Method: "POST", Path: base, Permission: "sales.manage", Description: "可单独发布计费模板或多个价本，也可一起发布。", Fields: []field{jsonField("action:model_pricing、model_id、expected_version、operations?、billing?、price?、prices?、effective_at?")}},
 			{Name: "listing", Label: listingLabel, Method: "POST", Path: base, Description: "第一次上架或授权保存后立即生效。之后的变更请填写生效时间，提交后立即通知。", Fields: []field{jsonField("action:listing 或 authorization、model_id、buyer_id（授权时）、enabled、expected_version、effective_at")}},
 		}
 	default:
@@ -839,6 +839,7 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 			Operations  []modelruntime.Operation     `json:"operations"`
 			Billing     *modelruntime.BillingProfile `json:"billing"`
 			Price       *catalog.PriceVersion        `json:"price"`
+			Prices      []catalog.PriceVersion       `json:"prices"`
 			ModelID     string                       `json:"model_id"`
 			BuyerID     string                       `json:"buyer_id"`
 			Enabled     bool                         `json:"enabled"`
@@ -853,7 +854,7 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 		case catalog.ModelPricingChangeKind:
 			request := catalog.ModelPricingPublication{ModelID: in.ModelID, ExpectedVersion: in.Expected,
 				Operations: in.Operations, EffectiveAt: in.EffectiveAt, Evidence: in.Evidence}
-			return a.publishModelPricing(ctx, tx, op, actor, controller, request, in.Billing, in.Price)
+			return a.publishModelPricing(ctx, tx, op, actor, controller, request, in.Billing, in.Price, in.Prices)
 		case "billing":
 			if !a.canEditBillingTemplates(ctx, tx, actor, op.ID) {
 				return nil, catalog.ErrCatalogForbidden
@@ -865,6 +866,8 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 				ModelID: in.ModelID, ExpectedVersion: in.Expected, Operations: []modelruntime.Operation{in.Operation},
 				Billing: *in.Billing, EffectiveAt: in.EffectiveAt, Evidence: in.Evidence,
 			})
+		case "listing_batch", "authorization_batch":
+			return a.publishModelFlagBatch(ctx, tx, op, controller, raw)
 		case "listing":
 			if in.Expected == 0 && in.Enabled && in.EffectiveAt.IsZero() {
 				if e := cat.SetListing(ctx, op.ID, in.ModelID, true, 0); e != nil {

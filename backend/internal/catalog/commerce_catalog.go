@@ -521,7 +521,7 @@ func (s CommerceCatalog) setAuthorization(ctx context.Context, actor, buyer, mod
 		return ErrCatalogForbidden
 	}
 	if enabled {
-		if e = s.requireModelForActivation(ctx, actor, model); e != nil {
+		if e = s.RequireModelForActivation(ctx, actor, model); e != nil {
 			return e
 		}
 	}
@@ -545,7 +545,7 @@ func (s CommerceCatalog) setListing(ctx context.Context, actor, model string, en
 		return ErrCatalogForbidden
 	}
 	if enabled {
-		if e := s.requireModelForActivation(ctx, actor, model); e != nil {
+		if e := s.RequireModelForActivation(ctx, actor, model); e != nil {
 			return e
 		}
 	}
@@ -573,7 +573,9 @@ func (s CommerceCatalog) setFlag(ctx context.Context, table string, keys map[str
 	}
 	return nil
 }
-func (s CommerceCatalog) requireModelForActivation(ctx context.Context, operator, model string) error {
+
+// RequireModelForActivation checks the current model and every upstream grant.
+func (s CommerceCatalog) RequireModelForActivation(ctx context.Context, operator, model string) error {
 	m, err := s.PublicModel(ctx, model)
 	if err != nil {
 		return err
@@ -1151,22 +1153,27 @@ var errPromotionOverlap = errors.New("overlapping model promotions")
 
 func (s CommerceCatalog) insertPublishedPrice(ctx context.Context, v PriceVersion, validateCoverage func(context.Context, *gorm.DB, PriceVersion) error) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if e := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", v.Scope.Key()+":"+v.ModelID).Error; e != nil {
+		if e := s.WithDB(tx).insertPriceVersion(ctx, v); e != nil {
 			return e
 		}
-		if e := s.WithDB(tx).validatePromotionWindow(ctx, v); e != nil {
-			return e
-		}
-		raw, e := json.Marshal(v)
-		if e != nil {
-			return e
-		}
-		if e = tx.Table("tokenhub_model_price_versions").Create(map[string]any{"id": v.ID, "scope_key": v.Scope.Key(), "public_model_id": v.ModelID, "layer": v.Layer, "effective_at": v.EffectiveAt, "ends_at": v.EndsAt, "definition": string(raw)}).Error; e != nil {
-			return e
-		}
-		if e = validateCoverage(ctx, tx, v); e != nil {
+		if e := validateCoverage(ctx, tx, v); e != nil {
 			return fmt.Errorf("price coverage validation: %w", e)
 		}
 		return nil
 	})
+}
+
+func (s CommerceCatalog) insertPriceVersion(ctx context.Context, v PriceVersion) error {
+	tx := s.DB.WithContext(ctx)
+	if e := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", v.Scope.Key()+":"+v.ModelID).Error; e != nil {
+		return e
+	}
+	if e := s.validatePromotionWindow(ctx, v); e != nil {
+		return e
+	}
+	raw, e := json.Marshal(v)
+	if e != nil {
+		return e
+	}
+	return tx.Table("tokenhub_model_price_versions").Create(map[string]any{"id": v.ID, "scope_key": v.Scope.Key(), "public_model_id": v.ModelID, "layer": v.Layer, "effective_at": v.EffectiveAt, "ends_at": v.EndsAt, "definition": string(raw)}).Error
 }

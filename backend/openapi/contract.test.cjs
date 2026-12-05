@@ -286,11 +286,14 @@ test('permissions retain mutation authority for staff and organization creation'
 test('model selectors document revisions, direct-buyer scope and billing effective-time requirements', () => {
   const models = operation('references/models', 'get');
   assert.equal(models.parameters.find(parameter => parameter.name === 'buyer_id').in, 'query');
-  assert.equal(models.parameters.find(parameter => parameter.name === 'buyer_id').schema.format, 'uuid');
+  assert.equal(models.parameters.find(parameter => parameter.name === 'buyer_id').schema.items.format, 'uuid');
+  assert.equal(models.parameters.find(parameter => parameter.name === 'buyer_id').explode, true);
+  assert.equal(models.parameters.find(parameter => parameter.name === 'model_id').schema.items.type, 'string');
   const defaults = document.components.schemas.ModelReferenceDefaults;
   assert.ok(defaults.required.includes('listing_version'));
   assert.equal(defaults.properties.authorization_version.type, 'integer');
   assert.equal(defaults.required.includes('authorization_version'), false);
+  assert.deepEqual(defaults.properties.authorizations.additionalProperties.required, ['version', 'enabled']);
   assert.equal(defaults.properties.routing_version.type, 'integer');
   assert.deepEqual(models.parameters.find(parameter => parameter.name === 'purpose').schema.enum, ['routing', 'listing', 'billing']);
   for (const property of ['model_enabled', 'can_enable', 'listing_enabled', 'authorization_enabled', 'pending_enabled', 'billing_effective_at_required']) {
@@ -303,15 +306,34 @@ test('model selectors document revisions, direct-buyer scope and billing effecti
   assert.ok(operation('references/branding-brands', 'get').description.includes('channels are excluded'));
 });
 
-test('a model publication accepts a multi-capability profile and one price book with a shared effective time', () => {
+test('a model publication accepts a multi-capability profile and multiple price books with a shared effective time', () => {
   const publication = resolve(body('pricing')).oneOf.find(schema => schema.properties.action.const === 'model_pricing');
   assert.deepEqual(publication.required, ['action', 'model_id', 'expected_version']);
-  assert.deepEqual(publication.anyOf, [{required:['billing']}, {required:['price']}]);
+  assert.deepEqual(publication.anyOf, [{required:['billing']}, {required:['price']}, {required:['prices']}]);
+  assert.deepEqual(publication.not, {required:['price','prices']});
   assert.deepEqual(publication.dependentRequired, {billing:['operations'], operations:['billing']});
   assert.equal(publication.properties.operations.uniqueItems, true);
   assert.deepEqual(publication.properties.operations.items.enum, document.components.schemas.PublicCapability.properties.operation.enum);
   assert.equal(publication.properties.effective_at.format, 'date-time');
   assert.equal(publication.properties.price.properties.rule.$ref, '#/components/schemas/PriceRule');
+  assert.equal(publication.properties.prices.minItems, 1);
+  assert.deepEqual(publication.properties.prices.items, publication.properties.price);
+});
+
+test('bulk listing and authorization keep a revision for every selected scope', () => {
+  const writes = resolve(body('pricing')).oneOf;
+  const listings = writes.find(schema => schema.properties.action.const === 'listing_batch');
+  const grants = writes.find(schema => schema.properties.action.const === 'authorization_batch');
+  for (const batch of [listings, grants]) {
+    assert.deepEqual(batch.required, ['action', 'enabled', 'targets']);
+    assert.equal(batch.properties.targets.minItems, 1);
+    assert.equal(batch.properties.targets.maxItems, 200);
+    assert.equal(batch.properties.effective_at.format, 'date-time');
+    assert.equal(batch.properties.targets.items.properties.expected_version.type, 'integer');
+  }
+  assert.deepEqual(listings.properties.targets.items.required, ['model_id', 'expected_version']);
+  assert.deepEqual(grants.properties.targets.items.required, ['model_id', 'expected_version', 'buyer_id']);
+  assert.equal(grants.properties.targets.items.properties.buyer_id.format, 'uuid');
 });
 
 test('technical capability names match actual runtime operations and output DTOs retain operator context', () => {

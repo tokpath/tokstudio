@@ -298,6 +298,16 @@ func handleError(c *gin.Context, err error) {
 	case errors.Is(err, organization.ErrGoogleConfig):
 		status, code, msg, retry = 400, "google_config", "请填写以 .apps.googleusercontent.com 结尾的客户端编号；首次配置必须填写密钥", false
 	}
+	var flagError *modelFlagBatchError
+	if errors.As(err, &flagError) {
+		message := httpx.LocalizedErrorMessage(httpx.RequestLocale(c.Request), code, msg)
+		body := gin.H{"code": code, "message": message, "retryable": retry, "request_id": c.GetString("request_id"), "model_id": flagError.target.ModelID}
+		if flagError.target.BuyerID != "" {
+			body["buyer_id"] = flagError.target.BuyerID
+		}
+		c.AbortWithStatusJSON(status, gin.H{"error": body})
+		return
+	}
 	fail(c, status, code, msg, retry)
 }
 func body(c *gin.Context, v any) bool {

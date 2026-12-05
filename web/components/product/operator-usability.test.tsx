@@ -84,11 +84,11 @@ it.each(["关闭办理面板", "关闭并核对状态"])("refreshes a model list
   expect(await screen.findByText("尚未上架，可先准备计费与价格")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "授权与上架" }));
   const dialog = within(screen.getByRole("dialog"));
-  const model = dialog.getByRole<HTMLInputElement>("combobox", { name: "公开模型" });
+  const model = await dialog.findByRole<HTMLInputElement>("checkbox", { name: "业务模型一" });
   const headerClose = dialog.getByRole<HTMLButtonElement>("button", { name: "关闭办理面板" });
-  await waitFor(() => expect(model.disabled).toBe(false));
-  fireEvent.change(model, { target: { value: "model-one" } });
+  fireEvent.click(model);
   const submit = dialog.getByRole<HTMLButtonElement>("button", { name: "授权与上架" });
+  await waitFor(() => expect(submit.disabled).toBe(false));
   fireEvent.submit(submit.form!);
   fireEvent.submit(submit.form!);
   expect(attempts).toHaveLength(1);
@@ -105,7 +105,7 @@ it.each(["关闭办理面板", "关闭并核对状态"])("refreshes a model list
   await dialog.findByRole("button", { name: "重试本次操作" });
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toEqual(attempts[0]);
-  expect(JSON.parse(String(attempts[0].body)).configuration).toEqual({ action: "listing", enabled: true, model_id: "model-one", expected_version: 0 });
+  expect(JSON.parse(String(attempts[0].body)).configuration).toEqual({ action: "listing_batch", enabled: true, targets: [{ model_id: "model-one", expected_version: 0 }] });
   expect(model.disabled).toBe(true);
   await waitFor(() => {
     expect(headerClose.disabled).toBe(false);
@@ -118,11 +118,109 @@ it.each(["关闭办理面板", "关闭并核对状态"])("refreshes a model list
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(await screen.findByText("已上架", { exact: true })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "授权与上架" }));
-  const reopened = within(screen.getByRole("dialog")).getByRole<HTMLInputElement>("combobox", { name: "公开模型" });
-  await waitFor(() => expect(reopened.disabled).toBe(false));
-  fireEvent.focus(reopened);
-  expect(screen.getByRole("option", { name: "业务模型一 · 已上架" })).toBeTruthy();
+  const reopened = await within(screen.getByRole("dialog")).findByRole<HTMLInputElement>("checkbox", { name: "业务模型一" });
+  await waitFor(() => expect(document.getElementById(reopened.getAttribute("aria-describedby")!)?.textContent).toBe("已上架"));
   expect(attempts).toHaveLength(2);
+});
+
+it("authorizes several public models for several buyers with their independently verified revisions", async () => {
+  const path = "/api/v1/operators/operator-one/pricing";
+  const listing: Operation = { name: "listing", label: "授权与上架", method: "POST", path, fields: [] };
+  const posts: unknown[] = [];
+  let release!: () => void;
+  const verifying = new Promise<void>(resolve => { release = resolve; });
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      posts.push(JSON.parse(String(init.body)));
+      return response({ id: "batch-plan", status: "announced", message: "已预约所选模型的变更。" });
+    }
+    const url = new URL(String(input), "http://tokstudio.test");
+    if (url.pathname.endsWith("/references/buyers")) return response({ items: [
+      { value: "buyer-one", label: "直属下级一" }, { value: "buyer-two", label: "直属下级二" },
+    ] });
+    const buyers = url.searchParams.getAll("buyer_id");
+    const selectedModels = url.searchParams.getAll("model_id");
+    if (buyers.length > 1 && selectedModels.length) await verifying;
+    return response({ items: ["model-one", "model-two"].filter(model => !selectedModels.length || selectedModels.includes(model)).map(value => ({
+      value, label: value, defaults: { can_enable: true, model_enabled: true, authorizations: Object.fromEntries(buyers.map(buyer => [buyer, {
+        version: buyer === "buyer-two" ? value === "model-one" ? 7 : 9 : 0, enabled: false,
+      }])) },
+    })) });
+  });
+  vi.stubGlobal("fetch", fetch);
+  show(<ResourceCollection operatorID="operator-one" resource="pricing" embedded page={page([], { operations: [listing] })} />);
+  fireEvent.click(screen.getByRole("button", { name: "授权与上架", exact: true }));
+  const dialog = within(screen.getByRole("dialog"));
+  const modelReads = () => fetch.mock.calls.filter(([input]) => String(input).includes("/references/models"));
+  const readCount = modelReads().length;
+  fireEvent.change(dialog.getByRole("combobox", { name: "办理事项" }), { target: { value: "authorization" } });
+  expect(dialog.getByText("请先选择至少一个直属下级。")).toBeTruthy();
+  expect(modelReads()).toHaveLength(readCount);
+  fireEvent.click(await dialog.findByRole("checkbox", { name: "直属下级一" }));
+  fireEvent.click(await dialog.findByRole("checkbox", { name: "model-one" }));
+  fireEvent.click(dialog.getByRole("checkbox", { name: "model-two" }));
+  const submit = dialog.getByRole<HTMLButtonElement>("button", { name: "授权与上架", exact: true });
+  await waitFor(() => expect(submit.disabled).toBe(false));
+  fireEvent.click(dialog.getByRole("checkbox", { name: "直属下级二" }));
+  expect(dialog.getByRole<HTMLInputElement>("checkbox", { name: "model-one" }).checked).toBe(true);
+  expect(submit.disabled).toBe(true);
+  expect(posts).toHaveLength(0);
+  release();
+  await waitFor(() => expect(submit.disabled).toBe(false));
+  const time = dialog.getByLabelText<HTMLInputElement>("生效时间");
+  expect(time.required).toBe(true);
+  fireEvent.click(submit);
+  expect((await dialog.findByRole("alert")).textContent).toContain("请选择生效时间。");
+  fireEvent.change(time, { target: { value: "2030-01-02T03:04" } });
+  fireEvent.click(submit);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ configuration: {
+    action: "authorization_batch", enabled: true, effective_at: new Date("2030-01-02T03:04").toISOString(), targets: [
+      { model_id: "model-one", buyer_id: "buyer-one", expected_version: 0 }, { model_id: "model-one", buyer_id: "buyer-two", expected_version: 7 },
+      { model_id: "model-two", buyer_id: "buyer-one", expected_version: 0 }, { model_id: "model-two", buyer_id: "buyer-two", expected_version: 9 },
+    ],
+  } });
+  expect(await dialog.findByText("已预约所选模型的变更。")).toBeTruthy();
+});
+
+it("lets a channel refresh a conflicted batch before submitting its selected listings again", async () => {
+  operatorKind = "channel";
+  const listing: Operation = { name: "listing", label: "上架与下架", method: "POST", path: "/api/v1/operators/operator-one/pricing", fields: [] };
+  const posts: unknown[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      posts.push(JSON.parse(String(init.body)));
+      if (posts.length > 1) return response({ id: "model-two", status: "configured" });
+      return Response.json({ error: { code: "version_conflict", message: "请刷新后重试。", request_id: "revision-conflict", retryable: false, model_id: "model-one" } }, { status: 409 });
+    }
+    const ids = new URL(String(input), "http://tokstudio.test").searchParams.getAll("model_id");
+    return response({ items: ["model-one", "model-two"].filter(id => !ids.length || ids.includes(id)).map(id => {
+      const externallyListed = id === "model-one" && posts.length > 0;
+      return { value: id, label: id === "model-one" ? "业务模型一" : "业务模型二", defaults: {
+        model_enabled: true, can_enable: true, listing_enabled: externallyListed, listing_version: externallyListed ? 1 : 0,
+      } };
+    }) });
+  });
+  vi.stubGlobal("fetch", fetch);
+  show(<ResourceCollection operatorID="operator-one" resource="pricing" embedded page={page([], { operations: [listing] })} />);
+  fireEvent.click(screen.getByRole("button", { name: "上架与下架" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.queryByRole("combobox", { name: "办理事项" })).toBeNull();
+  fireEvent.click(await dialog.findByRole("button", { name: "全选当前结果" }));
+  const submit = dialog.getByRole<HTMLButtonElement>("button", { name: "上架与下架", exact: true });
+  await waitFor(() => expect(submit.disabled).toBe(false));
+  fireEvent.click(submit);
+  expect((await dialog.findByRole("alert")).textContent).toContain("请刷新后重试。");
+  expect(dialog.getAllByText("业务模型一", { exact: true })).toHaveLength(2);
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(dialog.getByRole("button", { name: "重试读取" }));
+  await waitFor(() => expect(submit.disabled).toBe(false));
+  fireEvent.click(submit);
+  await waitFor(() => expect(posts).toHaveLength(2));
+  expect(posts[1]).toEqual({ configuration: { action: "listing_batch", enabled: true, targets: [
+    { model_id: "model-one", expected_version: 1 }, { model_id: "model-two", expected_version: 0 },
+  ] } });
+  expect(fetch.mock.calls.some(([input]) => String(input).includes("/references/buyers"))).toBe(false);
 });
 
 it("shows which procurement order holds supplier inventory and who can release it", () => {

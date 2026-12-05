@@ -9,3 +9,8 @@ export async function chooseControl(locator: Locator, value: string | { label: s
   }
   await locator.fill(typeof value === "string" ? value : value.label);
 }
+
+export async function checkReference(group: Locator, searchLabel: string, value: string) {
+  await group.getByRole("searchbox", { name: searchLabel, exact: true }).fill(value);
+  await group.getByRole("checkbox").check();
+}

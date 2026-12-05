@@ -131,7 +131,7 @@ func priceTerms(model PublicModel, price ResolvedPrice, components []PublicPrice
 
 func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, scope PriceScope, scopes []PriceScope, candidate PriceVersion) (PriceImpact, error) {
 	without := PriceResolver{Source: excludedPriceSource{Catalog: s, ID: candidate.ID}}
-	with := PriceResolver{Source: plannedPriceSource{Base: s, Plan: &candidate}}
+	with := PriceResolver{Source: plannedPriceSource{Base: s, Plans: []PriceVersion{candidate}}}
 	compare := func(at time.Time) (PriceImpact, error) {
 		before, err := without.Resolve(ctx, scope, model.ID, at)
 		if errors.Is(err, ErrPriceUnavailable) {

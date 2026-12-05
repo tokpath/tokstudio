@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { checkReference } from "./choose-control";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 
@@ -173,13 +174,16 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
       await oem.goto(`/manage/${f.oem_id}/pricing`);
       await oem.getByRole("button", { name: "授权与上架", exact: true }).click();
       const panel = oem.getByRole("dialog").last();
-      await config(panel, "action", "authorization"); await config(panel, "buyer_id", f.channel_id); await config(panel, "model_id", f.model_id);
+      await panel.getByRole("combobox", { name: "办理事项", exact: true }).selectOption("authorization");
+      await checkReference(panel.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", f.channel_id);
+      await checkReference(panel.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", f.model_id);
       save("authorized", await submit(oem, "授权与上架", `${oemBase}/pricing`));
     }
     if (!journal.listed) {
       await channel.goto(`/manage/${f.channel_id}/pricing`);
       await channel.getByRole("button", { name: "上架与下架", exact: true }).click();
-      const panel = channel.getByRole("dialog").last(); await config(panel, "model_id", f.model_id);
+      const panel = channel.getByRole("dialog").last();
+      await checkReference(panel.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", f.model_id);
       save("listed", await submit(channel, "上架与下架", `${channelBase}/pricing`));
     }
     if (!journal.retail_price) {
@@ -455,12 +459,16 @@ test("offline replenishment actually creates one unpaid order without creating i
     await login(oem, f.oem_owner); await login(buyer, f.other_owner);
     if (!journal.authorized) {
       await oem.goto(`/manage/${f.oem_id}/pricing`); await oem.getByRole("button", { name: "授权与上架", exact: true }).click();
-      const panel = oem.getByRole("dialog").last(); await config(panel, "action", "authorization"); await config(panel, "buyer_id", f.other_channel_id); await config(panel, "model_id", f.model_id);
+      const panel = oem.getByRole("dialog").last();
+      await panel.getByRole("combobox", { name: "办理事项", exact: true }).selectOption("authorization");
+      await checkReference(panel.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", f.other_channel_id);
+      await checkReference(panel.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", f.model_id);
       save("authorized", await submit(oem, "授权与上架", `${supplier}/pricing`));
     }
     if (!journal.listed) {
       await buyer.goto(`/manage/${f.other_channel_id}/pricing`); await buyer.getByRole("button", { name: "上架与下架", exact: true }).click();
-      await config(buyer.getByRole("dialog").last(), "model_id", f.model_id); save("listed", await submit(buyer, "上架与下架", `${base}/pricing`));
+      await checkReference(buyer.getByRole("dialog").last().getByRole("region", { name: "公开模型", exact: true }), "搜索模型", f.model_id);
+      save("listed", await submit(buyer, "上架与下架", `${base}/pricing`));
     }
     if (!journal.price) {
       await buyer.goto(`/manage/${f.other_channel_id}/pricing`);

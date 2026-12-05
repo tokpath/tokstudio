@@ -499,8 +499,8 @@ type PublicCatalogChange struct {
 	Prices      []PublicPriceComponent `json:"prices,omitempty"`
 }
 type plannedPriceSource struct {
-	Base PriceVersionSource
-	Plan *PriceVersion
+	Base  PriceVersionSource
+	Plans []PriceVersion
 }
 
 func (p plannedPriceSource) EffectivePriceVersions(ctx context.Context, scope PriceScope, model string, at time.Time) ([]PriceVersion, error) {
@@ -508,15 +508,10 @@ func (p plannedPriceSource) EffectivePriceVersions(ctx context.Context, scope Pr
 	if e != nil {
 		return nil, e
 	}
-	if p.Plan != nil && p.Plan.Scope == scope && (p.Plan.ModelID == model || p.Plan.ModelID == "*") {
-		exists := false
-		for _, v := range rows {
-			if v.ID == p.Plan.ID {
-				exists = true
-			}
-		}
-		if !exists {
-			rows = append(rows, *p.Plan)
+	for _, price := range p.Plans {
+		if price.Scope == scope && (price.ModelID == model || price.ModelID == "*") &&
+			!slices.ContainsFunc(rows, func(v PriceVersion) bool { return v.ID == price.ID }) {
+			rows = append(rows, price)
 		}
 	}
 	return rows, nil
@@ -631,21 +626,22 @@ func (s CommerceCatalog) previewModelPricing(ctx context.Context, current Public
 	if err != nil {
 		return nil, err
 	}
-	price := terms.Price
-	price.EffectiveAt = change.EffectiveAt
-	if err = s.validateModelPricingPriceID(ctx, price); errors.Is(err, ErrCatalogVersion) {
-		return nil, nil
-	} else if err != nil {
-		return nil, err
+	for i := range terms.Prices {
+		price := &terms.Prices[i]
+		price.EffectiveAt = change.EffectiveAt
+		if err = s.validateModelPricingPriceID(ctx, *price); errors.Is(err, ErrCatalogVersion) {
+			return nil, nil
+		} else if err != nil {
+			return nil, err
+		}
+		if err = s.validatePromotionWindow(ctx, *price); errors.Is(err, errPromotionOverlap) {
+			// Keep the model notice visible if the plan later needs review.
+			return nil, nil
+		} else if err != nil {
+			return nil, err
+		}
 	}
-	if err = s.validatePromotionWindow(ctx, price); errors.Is(err, errPromotionOverlap) {
-		// A later booking can conflict with the planned price. Keep the model
-		// notice visible while that plan awaits review.
-		return nil, nil
-	} else if err != nil {
-		return nil, err
-	}
-	planned := PriceResolver{Source: plannedPriceSource{Base: s, Plan: &price}}
+	planned := PriceResolver{Source: plannedPriceSource{Base: s, Plans: terms.Prices}}
 	after, err := planned.Resolve(ctx, retail, current.ID, change.EffectiveAt)
 	if errors.Is(err, ErrPriceUnavailable) {
 		return nil, nil

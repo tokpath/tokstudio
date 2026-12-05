@@ -33,6 +33,7 @@ import { PriceRates } from "./pricing-cards";
 import { FinanceEvidenceUpload } from "./finance-evidence";
 import { FeeRuleSchema } from "@/lib/contracts";
 import { ReceiptAmounts } from "./receipt-amounts";
+import { listingResultUnresolved } from "./pricing-refresh";
 
 function nested(value: unknown, path: string): unknown { return path.split(".").reduce<unknown>((current, key) => current !== null && typeof current === "object" ? (current as Record<string, unknown>)[key] : undefined, value); }
 function assign(target: Record<string, JSONValue>, path: string, value: JSONValue) {
@@ -143,12 +144,6 @@ type OperationFormProps = {
   onClose?: () => void;
   onAbandon?: () => void;
 };
-
-function listingResultUnresolved(error: APIError) {
-  // A business rejection can allow another attempt without leaving this one pending.
-  return ["network_unknown", "invalid_response", "contract_mismatch", "in_progress"].includes(error.code)
-    || error.status === 408 || (error.retryable && (error.status ?? 0) >= 500);
-}
 
 export function OperationForm({ operation, row, operatorID, initialValues, lockedFields = [], embedded = false, onBlockedChange, onClose, onAbandon }: OperationFormProps) {
   const { t, locale } = useI18n();

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Response, type TestInfo } from "@playwright/test";
-import { chooseControl } from "./choose-control";
+import { checkReference, chooseControl } from "./choose-control";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -144,30 +144,30 @@ test("technical administrator configures a real provider, verified model and rou
     const effective = new Date(Math.ceil((Date.now() + 135 * 1000) / 60_000) * 60_000);
     await owner.goto(`/manage/${p.operator_id}/pricing`);
     dialog = await panel(owner, "授权与上架");
-    await chooseControl(dialog.getByRole("combobox", { name: "公开模型", exact: true }), model);
+    await checkReference(dialog.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", model);
     await submit(owner, dialog, "授权与上架", `${base}/pricing`); await close(dialog);
     dialog = await panel(owner, "授权与上架");
     await dialog.getByRole("combobox", { name: "办理事项", exact: true }).selectOption("authorization");
-    await chooseControl(dialog.getByRole("combobox", { name: "被授权的直属下级", exact: true }), p.channel_id);
-    await chooseControl(dialog.getByRole("combobox", { name: "公开模型", exact: true }), model);
+    await checkReference(dialog.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", p.channel_id);
+    await checkReference(dialog.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", model);
     await submit(owner, dialog, "授权与上架", `${base}/pricing`); await close(dialog);
-    for (const scope of [{ kind: "retail", seller_id: p.operator_id }, { kind: "supply", seller_id: p.operator_id, buyer_id: p.channel_id }]) {
-      const card = owner.locator("section.th-card").filter({ has: owner.getByRole("heading", { name: model, exact: true }) });
-      dialog = await panel(owner, "计费与价格", card);
-      await expect(dialog.locator('[data-config-path="price.id"] input')).toHaveCount(0);
-      await setPath(dialog, "price.scope.kind", scope.kind);
-      if (scope.buyer_id) await chooseControl(dialog.locator('[data-config-path="price.scope.buyer_id"]').getByRole("combobox"), scope.buyer_id);
-      for (const index of [0, 1, 2]) {
-        await setPath(dialog, `price.rule.components.${index}.rate`, "1");
-      }
-      const publication = await submit(owner, dialog, "保存计费与价格", `${base}/pricing`);
-      const published = await publication.json();
-      const configuration = publication.request().postDataJSON().configuration;
-      expect(configuration).toMatchObject({action:"model_pricing",model_id:model,price:{scope:{kind:scope.kind}}});
-      expect(configuration).not.toHaveProperty("billing");
-      expect(published.id).toMatch(/^[0-9a-f-]{36}$/);
-      await close(dialog);
+    const card = owner.locator("section.th-card").filter({ has: owner.getByRole("heading", { name: model, exact: true }) });
+    dialog = await panel(owner, "计费与价格", card);
+    await expect(dialog.locator('[data-config-path="price.id"] input')).toHaveCount(0);
+    await checkReference(dialog.getByRole("region", { name: "对下级供货价", exact: true }), "搜索直属下级", p.channel_id);
+    for (const index of [0, 1, 2]) {
+      await setPath(dialog, `price.rule.components.${index}.rate`, "1");
     }
+    const publication = await submit(owner, dialog, "保存计费与价格", `${base}/pricing`);
+    const published = await publication.json();
+    const configuration = publication.request().postDataJSON().configuration;
+    expect(configuration).toMatchObject({ action: "model_pricing", model_id: model, prices: [
+      { scope: { kind: "retail", seller_id: p.operator_id } }, { scope: { kind: "supply", seller_id: p.operator_id, buyer_id: p.channel_id } },
+    ] });
+    expect(configuration.prices[0].rule).toEqual(configuration.prices[1].rule);
+    expect(configuration).not.toHaveProperty("billing");
+    expect(published.id).toMatch(/^[0-9a-f-]{36}$/);
+    await close(dialog);
 
     await owner.goto(`/manage/${p.operator_id}/business-status`);
     const business = await (await owner.request.get(`${base}/business-status`)).json();

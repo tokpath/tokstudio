@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"time"
 
@@ -24,31 +25,47 @@ type ModelPricingPublication struct {
 	Operations      []modelruntime.Operation
 	Billing         modelruntime.BillingProfile
 	Price           PriceVersion
+	Prices          []PriceVersion
 	EffectiveAt     time.Time
 	Evidence        string
 }
 
 type modelPricingTerms struct {
 	Model      PublicModel              `json:"model"`
-	Price      PriceVersion             `json:"price"`
+	Price      *PriceVersion            `json:"price,omitempty"`
+	Prices     []PriceVersion           `json:"prices,omitempty"`
 	Operations []modelruntime.Operation `json:"operations,omitempty"`
 }
 
 func (c CatalogChange) modelPricingTerms() (modelPricingTerms, error) {
 	var terms modelPricingTerms
-	if c.Kind != ModelPricingChangeKind || json.Unmarshal(c.Payload, &terms) != nil || terms.Model.ID != c.ResourceID || terms.Price.ModelID != c.ResourceID {
+	if c.Kind != ModelPricingChangeKind || json.Unmarshal(c.Payload, &terms) != nil || terms.Model.ID != c.ResourceID {
 		return modelPricingTerms{}, ErrInvalidInput
+	}
+	if terms.Price != nil && len(terms.Prices) == 0 {
+		terms.Prices = []PriceVersion{*terms.Price}
+		terms.Price = nil
+	}
+	if terms.Price != nil || len(terms.Prices) == 0 {
+		return modelPricingTerms{}, ErrInvalidInput
+	}
+	for _, price := range terms.Prices {
+		if price.ModelID != c.ResourceID {
+			return modelPricingTerms{}, ErrInvalidInput
+		}
 	}
 	return terms, nil
 }
 
-func (c CatalogChange) ModelPricingPrice() (PriceVersion, error) {
+func (c CatalogChange) ModelPricingPrices() ([]PriceVersion, error) {
 	terms, err := c.modelPricingTerms()
 	if err != nil {
-		return PriceVersion{}, err
+		return nil, err
 	}
-	terms.Price.EffectiveAt = c.EffectiveAt
-	return terms.Price, nil
+	for i := range terms.Prices {
+		terms.Prices[i].EffectiveAt = c.EffectiveAt
+	}
+	return terms.Prices, nil
 }
 
 func (c CatalogChange) ModelPricingOperations() ([]modelruntime.Operation, error) {
@@ -89,12 +106,49 @@ func (s CommerceCatalog) requireUnpairedPrice(ctx context.Context, current Publi
 	if err != nil || change.Kind != ModelPricingChangeKind {
 		return err
 	}
-	planned, err := change.ModelPricingPrice()
+	planned, err := change.ModelPricingPrices()
 	if err != nil {
 		return err
 	}
-	if planned.Scope == price.Scope && planned.Layer == price.Layer {
+	if slices.ContainsFunc(planned, func(book PriceVersion) bool { return samePriceBook(book, price) }) {
 		return ErrModelPricingPending
+	}
+	return nil
+}
+
+func samePriceBook(a, b PriceVersion) bool { return a.Scope == b.Scope && a.Layer == b.Layer }
+
+func samePriceBooks(planned, requested []PriceVersion) bool {
+	if len(planned) != len(requested) {
+		return false
+	}
+	layers := make(map[PriceScope]string, len(planned))
+	for _, price := range planned {
+		layers[price.Scope] = price.Layer
+	}
+	for _, price := range requested {
+		if layer, ok := layers[price.Scope]; !ok || layer != price.Layer {
+			return false
+		}
+	}
+	return true
+}
+
+// ValidateModelPriceBatch checks that all targets receive the same terms and
+// that each book and each version identifier occurs once.
+func ValidateModelPriceBatch(prices []PriceVersion) error {
+	if len(prices) == 0 {
+		return ErrInvalidInput
+	}
+	first := prices[0]
+	scopes, ids := make(map[PriceScope]bool, len(prices)), make(map[string]bool, len(prices))
+	for _, price := range prices {
+		if scopes[price.Scope] || ids[price.ID] || price.Layer != first.Layer ||
+			!reflect.DeepEqual(price.Rule, first.Rule) || (price.EndsAt == nil) != (first.EndsAt == nil) ||
+			price.EndsAt != nil && !price.EndsAt.Equal(*first.EndsAt) {
+			return ErrInvalidInput
+		}
+		scopes[price.Scope], ids[price.ID] = true, true
 	}
 	return nil
 }
@@ -114,17 +168,26 @@ func (s CommerceCatalog) PreparedBillingModel(ctx context.Context, current Publi
 	return model, nil
 }
 
-// PublishModelPricing records one change for the entire model template and one
-// price book. The price remains absent from the live book until the model and
-// price pass their normal checks in the same catalog transaction.
+// PublishModelPricing records one change for the model template and its selected
+// price books. They become effective together in a single catalog transaction.
 func (c ChangeController) PublishModelPricing(ctx context.Context, actor string, in ModelPricingPublication) (CatalogChange, error) {
 	if !c.Catalog.platform(actor) || c.ValidateChange == nil || c.ValidateCoverage == nil {
 		return CatalogChange{}, ErrCatalogForbidden
 	}
-	if in.ModelID == "" || len(in.Operations) == 0 || len(in.Operations) > 8 ||
-		in.Price.ModelID != "" && in.Price.ModelID != in.ModelID ||
-		!in.Price.EffectiveAt.IsZero() && !in.Price.EffectiveAt.Equal(in.EffectiveAt) {
+	if in.ModelID == "" || len(in.Operations) == 0 || len(in.Operations) > 8 || in.Prices != nil && in.Price.ID != "" {
 		return CatalogChange{}, ErrInvalidInput
+	}
+	prices := slices.Clone(in.Prices)
+	if prices == nil {
+		prices = []PriceVersion{in.Price}
+	}
+	if err := ValidateModelPriceBatch(prices); err != nil {
+		return CatalogChange{}, err
+	}
+	for _, price := range prices {
+		if price.ModelID != "" && price.ModelID != in.ModelID || !price.EffectiveAt.IsZero() && !price.EffectiveAt.Equal(in.EffectiveAt) {
+			return CatalogChange{}, ErrInvalidInput
+		}
 	}
 	var out CatalogChange
 	err := c.Catalog.mutate(ctx, func(store CommerceCatalog) error {
@@ -142,11 +205,11 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 		model := current
 		if pending.ID != "" {
 			if pending.Kind == ModelPricingChangeKind {
-				price, err := pending.ModelPricingPrice()
+				planned, err := pending.ModelPricingPrices()
 				if err != nil {
 					return err
 				}
-				if price.Scope != in.Price.Scope || price.Layer != in.Price.Layer {
+				if !samePriceBooks(planned, prices) {
 					return ErrModelPricingPending
 				}
 			}
@@ -164,50 +227,26 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 		now := c.now().Truncate(time.Microsecond)
 		effective := in.EffectiveAt.UTC().Truncate(time.Microsecond)
 		immediate := in.EffectiveAt.IsZero()
-		price := in.Price
-		price.ModelID, price.Published, price.NoticeID = in.ModelID, true, ""
 		if immediate {
 			needsNotice, err := store.ModelChangeNoticeRequirements(ctx, []PublicModel{current})
 			if err != nil {
 				return err
 			}
-			history, err := store.HasPriceHistory(ctx, price.Scope, price.ModelID)
-			if err != nil {
-				return err
-			}
-			if needsNotice[current.ID] || history || price.Layer == "promotion" || pending.ID != "" {
+			if needsNotice[current.ID] || prices[0].Layer == "promotion" || pending.ID != "" {
 				return ErrEffectiveTimeRequired
 			}
 			effective = now
 		} else if c.Audience == nil || c.Notices == nil {
 			return ErrChangeNotice
 		}
-		price.EffectiveAt = effective
-		if err = validatePriceDefinition(price); err != nil {
+		if err = store.prepareModelPricingBooks(ctx, actor, &model, prices, effective, immediate); err != nil {
 			return err
 		}
-		if err = store.validatePriceScope(ctx, actor, price); err != nil {
-			return err
+		terms := modelPricingTerms{Model: model, Prices: prices, Operations: in.Operations}
+		if len(prices) == 1 {
+			terms.Price, terms.Prices = &prices[0], nil
 		}
-		if err = store.validatePromotionWindow(ctx, price); err != nil {
-			return err
-		}
-		if price.Rule.Mode == "manual" {
-			price.Rule.Components = slices.Clone(price.Rule.Components)
-			if _, err = applyResolutionPrices(&model, &price.Rule.Components); err != nil {
-				return err
-			}
-			if err = validateModelPricingRates(model, price); err != nil {
-				return err
-			}
-		}
-		if err = store.validateModelPricingPriceID(ctx, price); err != nil {
-			return err
-		}
-		if err = store.validateFutureModelPricingPrices(ctx, model, price); err != nil {
-			return err
-		}
-		raw, err := json.Marshal(modelPricingTerms{Model: model, Price: price, Operations: in.Operations})
+		raw, err := json.Marshal(terms)
 		if err != nil {
 			return err
 		}
@@ -250,7 +289,14 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 				if err != nil {
 					return err
 				}
-				impact, err := store.priceImpact(ctx, current, PriceScope{Kind: "retail", SellerID: operator}, scopes, price)
+				retail := PriceScope{Kind: "retail", SellerID: operator}
+				index := slices.IndexFunc(prices, func(price PriceVersion) bool {
+					return price.Scope == retail || slices.Contains(scopes, price.Scope)
+				})
+				if index < 0 {
+					continue
+				}
+				impact, err := store.priceImpact(ctx, current, retail, scopes, prices[index])
 				if err != nil {
 					return err
 				}
@@ -265,6 +311,52 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 		return nil
 	})
 	return out, err
+}
+
+func (s CommerceCatalog) prepareModelPricingBooks(ctx context.Context, actor string, model *PublicModel, prices []PriceVersion, effective time.Time, immediate bool) error {
+	for i := range prices {
+		price := &prices[i]
+		price.ModelID, price.EffectiveAt, price.Published, price.NoticeID = model.ID, effective, true, ""
+		if err := validatePriceDefinition(*price); err != nil {
+			return err
+		}
+		if err := s.validatePriceScope(ctx, actor, *price); err != nil {
+			return err
+		}
+		if immediate {
+			history, err := s.HasPriceHistory(ctx, price.Scope, model.ID)
+			if err != nil {
+				return err
+			}
+			if history {
+				return ErrEffectiveTimeRequired
+			}
+		}
+		if err := s.validatePromotionWindow(ctx, *price); err != nil {
+			return err
+		}
+		if err := s.validateModelPricingPriceID(ctx, *price); err != nil {
+			return err
+		}
+	}
+	if prices[0].Rule.Mode == "manual" {
+		components := slices.Clone(prices[0].Rule.Components)
+		if _, err := applyResolutionPrices(model, &components); err != nil {
+			return err
+		}
+		for i := range prices {
+			prices[i].Rule.Components = components
+		}
+		if err := validateModelPricingRates(*model, prices[0]); err != nil {
+			return err
+		}
+	}
+	for _, price := range prices {
+		if err := s.validateFutureModelPricingPrices(ctx, *model, price); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func billingTemplateChanged(current, next PublicModel) bool {
@@ -368,25 +460,35 @@ func (c ChangeController) applyModelPricing(ctx context.Context, store CommerceC
 	if err != nil {
 		return err
 	}
-	price := terms.Price
-	price.EffectiveAt, price.NoticeID = change.EffectiveAt, change.ID
-	if err = validatePriceDefinition(price); err != nil {
-		return err
-	}
-	if err = store.validatePriceScope(ctx, change.OperatorID, price); err != nil {
-		return err
-	}
-	if err = store.validateModelPricingPriceID(ctx, price); err != nil {
-		return err
+	for i := range terms.Prices {
+		price := &terms.Prices[i]
+		price.EffectiveAt, price.NoticeID = change.EffectiveAt, change.ID
+		if err = validatePriceDefinition(*price); err != nil {
+			return err
+		}
+		if err = store.validatePriceScope(ctx, change.OperatorID, *price); err != nil {
+			return err
+		}
+		if err = store.validateModelPricingPriceID(ctx, *price); err != nil {
+			return err
+		}
 	}
 	applyCtx := context.WithValue(ctx, catalogApplyKey{}, true)
 	if err = store.savePublicModel(applyCtx, change.OperatorID, terms.Model, change.ExpectedVersion); err != nil {
 		return err
 	}
-	return store.insertPublishedPrice(applyCtx, price, func(ctx context.Context, tx *gorm.DB, version PriceVersion) error {
-		if err := c.ValidateChange(ctx, tx, change); err != nil {
+	for _, price := range terms.Prices {
+		if err = store.insertPriceVersion(applyCtx, price); err != nil {
 			return err
 		}
-		return c.ValidateCoverage(ctx, tx, version)
-	})
+	}
+	if err = c.ValidateChange(applyCtx, store.DB, change); err != nil {
+		return err
+	}
+	for _, price := range terms.Prices {
+		if err = c.ValidateCoverage(applyCtx, store.DB, price); err != nil {
+			return fmt.Errorf("price coverage validation: %w", err)
+		}
+	}
+	return nil
 }

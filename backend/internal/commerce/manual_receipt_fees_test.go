@@ -28,6 +28,10 @@ func TestPostgresManualReceiptFeeKeepsDeliveredPrincipalAndPostsOneNativeCorrect
 	if _, err := f.s.Fulfill(f.ctx, nil, order.ID, f.owner); err != nil {
 		t.Fatal(err)
 	}
+	before, err := f.s.GetReceipt(f.ctx, nil, f.operator, receipt.ID)
+	if err != nil || before.AllocatedMoney.Cmp(d("102")) != 0 || before.PaidAt == nil {
+		t.Fatal("full receipt should be allocated with the fee charged to the payer", before, err)
+	}
 	input := ManualReceiptFeeInput{OperatorID: f.operator, ReceiptID: receipt.ID, ActorID: f.owner,
 		OriginalFeeAmount: dp("3.125"), Evidence: "Bank statement line 14"}
 
@@ -60,10 +64,10 @@ func TestPostgresManualReceiptFeeKeepsDeliveredPrincipalAndPostsOneNativeCorrect
 		t.Fatal("different amount accepted", err)
 	}
 	updated, err := f.s.GetReceipt(f.ctx, nil, f.operator, receipt.ID)
-	if err != nil || updated.OriginalAmount != "102" || updated.GrossMoney.String() != "102" ||
-		updated.AllocatedMoney.String() != "100" || updated.PaymentFeeMoney.String() != "2" ||
-		updated.Fingerprint != receipt.Fingerprint || updated.VerificationEvidence != receipt.VerificationEvidence ||
-		updated.VerifiedBy != receipt.VerifiedBy || !updated.PaidAt.Equal(*receipt.PaidAt) {
+	if err != nil || updated.OriginalAmount != "102" || updated.GrossMoney.Cmp(d("102")) != 0 ||
+		updated.AllocatedMoney.Cmp(before.AllocatedMoney) != 0 || updated.PaymentFeeMoney.Cmp(d("2")) != 0 ||
+		updated.Fingerprint != before.Fingerprint || updated.VerificationEvidence != before.VerificationEvidence ||
+		updated.VerifiedBy != before.VerifiedBy || updated.PaidAt == nil || !updated.PaidAt.Equal(*before.PaidAt) {
 		t.Fatal("original receipt or order funding changed", updated, err)
 	}
 	if updated.OriginalFeeAmount == nil || updated.OriginalFeeAmount.String() != "3.125" || updated.FeeStatus != "confirmed" ||
@@ -72,8 +76,16 @@ func TestPostgresManualReceiptFeeKeepsDeliveredPrincipalAndPostsOneNativeCorrect
 		updated.SettlementNetAmount.String() != "98.875" || updated.CanConfirmReceiptFee() {
 		t.Fatal("confirmed fee did not reconcile actual net", updated)
 	}
+	delivered, err := f.s.GetOrder(f.ctx, nil, f.customer, order.ID)
+	if err != nil || delivered.Status != "completed" || delivered.DueMoney.Cmp(d("100")) != 0 || delivered.ExternalAllocatedMoney.Cmp(d("100")) != 0 {
+		t.Fatal("delivered order must retain only its principal", delivered, err)
+	}
 	if got := f.balance(t, "customer:money").Balance.String(); got != "100" {
 		t.Fatal("confirmed fee reduced delivered principal", got)
+	}
+	var chargedFee ledger.Account
+	if err := f.db.Where("operator_id=? AND purpose='control:payment_fees' AND unit=?", f.operator, ledger.MoneyUnit).Take(&chargedFee).Error; err != nil || chargedFee.Balance.Cmp(d("2")) != 0 {
+		t.Fatal("fee charged to the payer changed", chargedFee, err)
 	}
 	for purpose, want := range map[string]string{"control:external_cash": "-98.875", "control:receipt_settlement": "98.875"} {
 		var account ledger.Account

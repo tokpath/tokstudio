@@ -303,6 +303,9 @@ func (s CommerceCatalog) saveRouteConfiguration(ctx context.Context, actor strin
 	if !validRouteStrategy(in.Strategy) {
 		return ErrInvalidInput
 	}
+	if e = s.writeRoutingPolicy(ctx, RoutingPolicy{ModelID: publicModel.ID, Strategy: in.Strategy}, expected); e != nil {
+		return e
+	}
 	current, e := s.upstreams(ctx, in.PublicModelID)
 	if e != nil {
 		return e
@@ -364,7 +367,7 @@ func (s CommerceCatalog) saveRouteConfiguration(ctx context.Context, actor strin
 			return e
 		}
 	}
-	return s.writeRoutingPolicy(ctx, RoutingPolicy{ModelID: publicModel.ID, Strategy: in.Strategy}, expected)
+	return nil
 }
 
 func supplierEndpoints(model SupplierModel) map[modelruntime.Operation]string {

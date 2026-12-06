@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -168,7 +169,8 @@ func (a *Application) references(c *gin.Context) {
 			return
 		}
 		purpose := c.Query("purpose")
-		if purpose == "billing" {
+		switch purpose {
+		case "billing":
 			if !a.canEditBillingTemplates(ctx, nil, actor, operator) {
 				handleError(c, organization.ErrForbidden)
 				return
@@ -176,8 +178,33 @@ func (a *Application) references(c *gin.Context) {
 			if !require(permissionFor("pricing")) {
 				return
 			}
-		} else if !require("catalog.manage", "sales.manage") {
-			return
+		case "routing":
+			if operator != a.Installation.OperatorID {
+				handleError(c, organization.ErrForbidden)
+				return
+			}
+			if !require("catalog.manage") {
+				return
+			}
+			if modelID := c.Query("model_id"); modelID != "" {
+				model, err := a.Catalog.PublicModel(ctx, modelID)
+				if err != nil {
+					handleError(c, err)
+					return
+				}
+				defaults := gin.H{"public_model_id": model.ID}
+				if err = a.loadRoutingReferenceDefaults(ctx, operator, model.ID, defaults); err != nil {
+					handleError(c, err)
+					return
+				}
+				items = append(items, referenceChoice{Value: model.ID, Label: model.ID, Defaults: defaults})
+				c.JSON(200, gin.H{"items": items, "next_cursor": ""})
+				return
+			}
+		default:
+			if !require("catalog.manage", "sales.manage") {
+				return
+			}
 		}
 		if purpose == "listing" {
 			items, next, err := a.modelFlagReferencePage(ctx, operator, c.QueryArray("buyer_id"), c.QueryArray("model_id"), query, c.Query("cursor"))
@@ -198,16 +225,6 @@ func (a *Application) references(c *gin.Context) {
 		if err != nil {
 			handleError(c, err)
 			return
-		}
-		routing := purpose == "routing"
-		if routing {
-			if operator != a.Installation.OperatorID {
-				handleError(c, organization.ErrForbidden)
-				return
-			}
-			if !require("catalog.manage") {
-				return
-			}
 		}
 		buyer := c.Query("buyer_id")
 		if buyer != "" {
@@ -265,26 +282,11 @@ func (a *Application) references(c *gin.Context) {
 			if billingEffectiveAtRequired != nil {
 				defaults["billing_effective_at_required"] = billingEffectiveAtRequired[model.ID]
 			}
-			if routing {
-				policy, err := a.Catalog.RoutingPolicy(ctx, model.ID)
-				if err != nil {
+			if purpose == "routing" {
+				if err = a.loadRoutingReferenceDefaults(ctx, operator, model.ID, defaults); err != nil {
 					handleError(c, err)
 					return
 				}
-				upstreams, err := a.Catalog.AdminUpstreams(ctx, operator, model.ID)
-				if err != nil {
-					handleError(c, err)
-					return
-				}
-				bindings := []gin.H{}
-				for _, upstream := range upstreams {
-					if upstream.SupplierModelID != "" {
-						bindings = append(bindings, gin.H{"id": upstream.ID, "supplier_model_id": upstream.SupplierModelID, "enabled": upstream.Enabled})
-					}
-				}
-				defaults["routing_version"] = policy.Version
-				defaults["route_strategy"] = policy.Strategy
-				defaults["route_bindings"] = bindings
 			}
 			add(model.ID, model.ID, defaults)
 		}
@@ -703,6 +705,27 @@ func (a *Application) references(c *gin.Context) {
 		}
 	}
 	c.JSON(200, gin.H{"items": items, "next_cursor": next})
+}
+
+func (a *Application) loadRoutingReferenceDefaults(ctx context.Context, operator, modelID string, defaults gin.H) error {
+	policy, err := a.Catalog.RoutingPolicy(ctx, modelID)
+	if err != nil {
+		return err
+	}
+	upstreams, err := a.Catalog.AdminUpstreams(ctx, operator, modelID)
+	if err != nil {
+		return err
+	}
+	bindings := []gin.H{}
+	for _, upstream := range upstreams {
+		if upstream.SupplierModelID != "" {
+			bindings = append(bindings, gin.H{"id": upstream.ID, "supplier_model_id": upstream.SupplierModelID, "enabled": upstream.Enabled})
+		}
+	}
+	defaults["routing_version"] = policy.Version
+	defaults["route_strategy"] = policy.Strategy
+	defaults["route_bindings"] = bindings
+	return nil
 }
 
 var _ payments.Merchant

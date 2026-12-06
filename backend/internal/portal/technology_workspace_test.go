@@ -2,6 +2,8 @@ package portal
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"net/url"
 	"testing"
 	"time"
@@ -44,13 +46,17 @@ func TestPostgresTechnologyRoutesLoadOrderRemoveAndProtectCapabilities(t *testin
 	if len(refs) != 2 {
 		t.Fatal("picker offered an incompatible supplier model", refs)
 	}
-	save := func(version int, ids ...string) {
-		t.Helper()
+	saveRoute := func(version int, ids ...string) (int, map[string]any) {
 		bindings := []map[string]any{}
 		for _, id := range ids {
 			bindings = append(bindings, map[string]any{"supplier_model_id": id, "enabled": true})
 		}
 		status, out, _ := f.call(t, "POST", base+"/routes", map[string]any{"route": map[string]any{"public_model_id": "tech-chat", "strategy": "priority", "bindings": bindings}, "expected_version": version}, uuid.NewString())
+		return status, out
+	}
+	save := func(version int, ids ...string) {
+		t.Helper()
+		status, out := saveRoute(version, ids...)
 		mustOK(t, status, out)
 	}
 	defaults := func() map[string]any {
@@ -62,6 +68,13 @@ func TestPostgresTechnologyRoutesLoadOrderRemoveAndProtectCapabilities(t *testin
 	d := defaults()
 	if d["routing_version"] != float64(1) || d["route_bindings"].([]any)[0].(map[string]any)["supplier_model_id"] != "backup" {
 		t.Fatal("route picker lost order or used the public model revision", d)
+	}
+	status, out := saveRoute(0, "primary")
+	if status != http.StatusConflict || out["error"].(map[string]any)["code"] != "version_conflict" {
+		t.Fatal("reusing the initial route version must report a conflict", status, out)
+	}
+	if after := defaults(); after["routing_version"] != float64(1) || len(after["route_bindings"].([]any)) != 2 || after["route_bindings"].([]any)[0].(map[string]any)["supplier_model_id"] != "backup" {
+		t.Fatal("conflicting save changed the existing route", after)
 	}
 	save(1, "primary", "backup")
 	rows, e := f.a.Catalog.AdminUpstreams(ctx, operator, "tech-chat")
@@ -86,9 +99,40 @@ func TestPostgresTechnologyRoutesLoadOrderRemoveAndProtectCapabilities(t *testin
 	if bindings := defaults()["route_bindings"].([]any); len(bindings) != 1 || bindings[0].(map[string]any)["supplier_model_id"] != "backup" {
 		t.Fatal("removed route returned to configuration", bindings)
 	}
-	status, out, _ := f.call(t, "POST", base+"/routes", map[string]any{"route": map[string]any{"public_model_id": "tech-chat", "bindings": []map[string]any{{"supplier_model_id": "embedding-only", "enabled": true}}}, "expected_version": 3}, uuid.NewString())
+	status, out, _ = f.call(t, "POST", base+"/routes", map[string]any{"route": map[string]any{"public_model_id": "tech-chat", "bindings": []map[string]any{{"supplier_model_id": "embedding-only", "enabled": true}}}, "expected_version": 3}, uuid.NewString())
 	if status < 400 || defaults()["routing_version"] != float64(3) {
 		t.Fatal("incompatible binding was accepted or mutated the valid policy", status, out)
+	}
+
+	// Independent first saves of the same model must commit one complete configuration.
+	type attempt struct {
+		route catalog.RouteConfiguration
+		err   error
+	}
+	start := make(chan struct{})
+	attempts := make(chan attempt, 2)
+	for supplier, strategy := range map[string]string{"primary": "lowest_latency", "backup": "lowest_cost"} {
+		route := catalog.RouteConfiguration{PublicModelID: "tech-empty", Strategy: strategy, Bindings: []catalog.RouteBinding{{SupplierModelID: supplier, Enabled: true}}}
+		go func() {
+			<-start
+			attempts <- attempt{route, f.a.Catalog.SaveRouteConfiguration(ctx, operator, route, 0)}
+		}()
+	}
+	close(start)
+	winner, loser := <-attempts, <-attempts
+	if winner.err != nil {
+		winner, loser = loser, winner
+	}
+	if winner.err != nil || !errors.Is(loser.err, catalog.ErrCatalogVersion) {
+		t.Fatal("concurrent first route saves must have one winner and one conflict", winner.err, loser.err)
+	}
+	policy, err := f.a.Catalog.RoutingPolicy(ctx, "tech-empty")
+	if err != nil || policy.Version != 1 || policy.Strategy != winner.route.Strategy {
+		t.Fatal("the losing save changed the committed policy", policy, err)
+	}
+	rows, err = f.a.Catalog.AdminUpstreams(ctx, operator, "tech-empty")
+	if err != nil || len(rows) != 1 || rows[0].SupplierModelID != winner.route.Bindings[0].SupplierModelID {
+		t.Fatal("the losing save changed the committed bindings", rows, err)
 	}
 }
 

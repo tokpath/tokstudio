@@ -60,7 +60,15 @@ it("generates binding and price IDs and leaves the public model ID for an author
  expect(configDefaults(price)).toMatchObject({price:{id:expect.stringMatching(/^[\da-f-]{36}$/)}});expect(configDefaults(catalog)).toMatchObject({model:{id:""}});
 });
 it("retains generated binding IDs through input and locale changes and preserves an existing binding ID",async()=>{
- const fetch=vi.fn(async(input:RequestInfo|URL)=>response(String(input).includes("supplier-models")?{items:[{value:"supplier-one",label:"供应商模型甲"}]}:String(input).includes("/references/")?{items:[{value:"model-one",label:"业务模型一"}]}:{id:"saved",status:"saved"}));
+ const inherited={max_concurrent:0,failure_threshold:0,unknown_usage_threshold:0,recovery_successes:0,cooldown_seconds:0};
+ const existingBinding = { id: "binding-existing", supplier_model_id: "supplier-one", priority: 2, enabled: true, routing: inherited };
+ let savedBindings: typeof existingBinding[] = [];
+ const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+   const path = String(input);
+   if (init?.method === "POST") return response({ id: "saved", status: "saved" });
+   if (path.includes("supplier-models")) return response({ items: [{ value: "supplier-one", label: "供应商模型甲" }] });
+   return response({ items: [{ value: "model-one", label: "业务模型一", defaults: { routing_version: savedBindings.length ? 7 : 0, route_strategy: "priority", route_bindings: savedBindings } }] });
+ });
  vi.stubGlobal("fetch",fetch);const view=show(route);
  expect(screen.queryByRole("textbox",{name:/^绑定标识/})).toBeNull();
  const model=screen.getByRole("combobox",{name:/^公开模型/});
@@ -73,9 +81,9 @@ fireEvent.click(screen.getByRole("button",{name:"ru",exact:true}));
  fireEvent.click(screen.getByRole("button",{name:translate("ru","保存路由"),exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
  const posted=JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body));const id=posted.configuration.route.bindings[0].id;expect(id).toMatch(/^[\da-f-]{36}$/);expect(posted.configuration.route.bindings[0].priority).toBeUndefined();view.unmount();fetch.mockClear();
  expect(posted.configuration.route.bindings[0].routing).toBeUndefined();
- const inherited={max_concurrent:0,failure_threshold:0,unknown_usage_threshold:0,recovery_successes:0,cooldown_seconds:0};
- show(route,{id:"model-one",version:7,values:{public_model_id:"model-one",strategy:"priority",bindings:[{id:"binding-existing",supplier_model_id:"supplier-one",priority:2,enabled:true,routing:inherited}]}});
- fireEvent.click(screen.getByRole("button",{name:"保存路由",exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
+ savedBindings = [existingBinding];
+ show(route,{id:"model-one",version:7,values:{public_model_id:"model-one",strategy:"priority",bindings:[existingBinding]}});
+ fireEvent.click(await screen.findByRole("button",{name:"保存路由",exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
  expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body)).configuration.route.bindings[0].id).toBe("binding-existing");
  expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body)).configuration.route.bindings[0].routing).toBeUndefined();
 });

@@ -24,11 +24,11 @@ import { PaymentAction } from "./customer-plans";
 import { useGkashLaunch } from "./gkash-pay";
 import { ProcurementPayment } from "./procurement-payment";
 import { closePaymentWindow, reservePaymentWindow } from "@/lib/payment-window";
-import { ErrorPanel, Notice, useScrollIntoView, useCommand } from "./shared";
+import { ErrorPanel, Loading, Notice, useScrollIntoView, useCommand } from "./shared";
 import { configDefaults, configurationSchema, ConfigurationError, prepareConfiguration, presentSupplierConfiguration, retainKnownFields, validateModelConfiguration, validatePriceConfiguration } from "./operation-config";
 import { RecordPicker, ReferenceSchema, type RecordChoice } from "./record-picker";
 import { PurchaseTiersEditor, PurchaseTierSummary, PurchasePreview, purchaseTiers, calculatePurchase } from "./purchase-tiers";
-import { ConfigurationEditor } from "./operation-config-editor";
+import { ConfigurationEditor, readRoutingReference, routingConfigurationFromReference } from "./operation-config-editor";
 import { PriceRates } from "./pricing-cards";
 import { FinanceEvidenceUpload } from "./finance-evidence";
 import { FeeRuleSchema } from "@/lib/contracts";
@@ -91,7 +91,6 @@ function initial(field: CommandField, operation: Operation, row?: Entity, contex
     if (schema) {
       let source = supplied ?? nested(row?.values, field.name) ?? field.default_value;
       if (row && /\/catalog$/.test(operation.path)) source = { model: row.values, expected_version: row.version ?? 0 };
-      if (row && /\/routes$/.test(operation.path)) source = { route: row.values, expected_version: row.version ?? 0 };
       if (row && /\/providers$/.test(operation.path) && operation.name === "model") source = presentSupplierConfiguration({ supplier_model: row.values, expected_version: row.version ?? 0 });
       const defaults = configDefaults(schema) || {};
       const merged = source === undefined ? defaults : mergeValues(defaults, JSONValueSchema.parse(source));
@@ -145,7 +144,29 @@ type OperationFormProps = {
   onAbandon?: () => void;
 };
 
-export function OperationForm({ operation, row, operatorID, initialValues, lockedFields = [], embedded = false, onBlockedChange, onClose, onAbandon }: OperationFormProps) {
+export function OperationForm(props: OperationFormProps) {
+  if (props.row && props.operatorID && /\/routes$/.test(props.operation.path)) {
+    return <RouteRowForm {...props} row={props.row} operatorID={props.operatorID} />;
+  }
+  return <OperationFormBody {...props} />;
+}
+
+function RouteRowForm({ operatorID, row, ...props }: OperationFormProps & { operatorID: string; row: Entity }) {
+  const editorID = useId();
+  const current = useQuery({
+    // Each editor starts with a fresh read. The result remains the draft's CAS baseline.
+    queryKey: ["route-configuration", operatorID, row.id, editorID],
+    queryFn: ({ signal }) => readRoutingReference(operatorID, row.id, signal),
+    gcTime: 0,
+    staleTime: Infinity,
+  });
+  if (current.isFetching || current.isPending) return <Loading />;
+  if (current.isError) return <ErrorPanel error={current.error} retry={() => void current.refetch()} />;
+  const configuration = routingConfigurationFromReference(current.data.value, current.data.defaults);
+  return <OperationFormBody {...props} operatorID={operatorID} row={row} initialValues={{ ...props.initialValues, configuration }} />;
+}
+
+function OperationFormBody({ operation, row, operatorID, initialValues, lockedFields = [], embedded = false, onBlockedChange, onClose, onAbandon }: OperationFormProps) {
   const { t, locale } = useI18n();
   const { session } = useProduct();
   const cache = useQueryClient();

@@ -545,10 +545,16 @@ it("automatically updates a successful procurement checkout when background deli
 });
 
 it("keeps the route strategy version when another supplier model is selected",async()=>{
-  const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/supplier-models")?{items:[{value:"new-supplier",label:"供应商模型乙"}]}:String(input).includes("/references/models")?{items:[{value:"model-one",label:"业务模型一"}]}:{id:"model-one",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (init?.method === "POST") return Response.json({ id: "model-one", status: "saved" });
+    if (path.includes("/references/supplier-models")) return Response.json({ items: [{ value: "new-supplier", label: "供应商模型乙" }] });
+    return Response.json({ items: [{ value: "model-one", label: "业务模型一", defaults: { routing_version: 7, route_strategy: "priority", route_bindings: [{ id: "binding-one", supplier_model_id: "old-supplier", enabled: true }] } }] });
+  });
+  vi.stubGlobal("fetch", fetch);
   const operation:Operation={name:"save",label:"保存路由",method:"POST",path:"/api/v1/operators/operator-one/routes",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]};
   mount(operation,{row:{id:"model-one",version:7,values:{public_model_id:"model-one",strategy:"priority",bindings:[{id:"binding-one",supplier_model_id:"old-supplier",priority:2,enabled:true}]}}});
-  const supplier=screen.getByRole("combobox",{name:/供应商模型/});
+  const supplier=await screen.findByRole("combobox",{name:/供应商模型/});
   await waitFor(()=>expect((supplier as HTMLSelectElement).disabled).toBe(false));
   fireEvent.change(supplier,{target:{value:"new-supplier"}});
   fireEvent.click(screen.getByRole("button",{name:"保存路由",exact:true}));
@@ -582,10 +588,20 @@ it("uploads only the file visible for the selected business path",async()=>{
 });
 
 it("loads the selected public model routing version and its own supplier bindings",async()=>{
-  const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/models")?{items:[{value:"model-two",label:"业务模型二",defaults:{public_model_id:"model-two",identity:"revision-two",expected_version:99,routing_version:11,route_strategy:"priority",route_bindings:[{id:"binding-two",supplier_model_id:"supplier-two",enabled:true}]}}]}:String(input).includes("/references/")?{items:[]}:{id:"model-two",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), "http://test.local");
+    if (init?.method === "POST") return Response.json({ id: "model-two", status: "saved" });
+    if (!url.pathname.endsWith("/references/models")) return Response.json({ items: [] });
+    if (url.searchParams.get("model_id") === "model-one") {
+      return Response.json({ items: [{ value: "model-one", label: "业务模型一", defaults: { routing_version: 7, route_strategy: "lowest_cost", route_bindings: [{ id: "binding-one", supplier_model_id: "supplier-one", enabled: true }] } }] });
+    }
+    return Response.json({ items: [{ value: "model-two", label: "业务模型二", defaults: { public_model_id: "model-two", identity: "revision-two", expected_version: 99, routing_version: 11, route_strategy: "priority", route_bindings: [{ id: "binding-two", supplier_model_id: "supplier-two", enabled: true }] } }] });
+  });
+  vi.stubGlobal("fetch", fetch);
   mount({name:"save",label:"保存路由",method:"POST",path:"/api/v1/operators/operator-one/routes",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]},{row:{id:"model-one",version:7,values:{public_model_id:"model-one",strategy:"lowest_cost",bindings:[{id:"binding-one",supplier_model_id:"supplier-one",priority:-2,enabled:true}]}}});
-  const model=screen.getByRole("combobox",{name:/^公开模型/});await waitFor(()=>expect((model as HTMLSelectElement).disabled).toBe(false));
-  fireEvent.change(model,{target:{value:"model-two"}});
+  const model = await screen.findByRole("combobox", { name: /^公开模型/ });
+  fireEvent.focus(model);
+  fireEvent.click(await screen.findByRole("option", { name: "业务模型二" }));
   await waitFor(()=>expect((screen.getByRole("button",{name:"保存路由",exact:true}) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole("button",{name:"保存路由",exact:true}));
   await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
@@ -601,7 +617,7 @@ it("waits for fresh routing data rather than submitting cached empty bindings", 
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     if (path.includes("/references/models")) {
-      const exact = new URL(path, "http://test.local").searchParams.get("q") === "existing-model";
+      const exact = new URL(path, "http://test.local").searchParams.get("model_id") === "existing-model";
       if (exact) await gate;
       return new Response(JSON.stringify({items:[{value:"existing-model",label:"Existing model",defaults:{routing_version:exact?6:0,route_strategy:"priority",route_bindings:exact?[{id:"binding-existing",supplier_model_id:"supplier-one",enabled:true}]:[]}}]}));
     }
@@ -623,6 +639,43 @@ it("waits for fresh routing data rather than submitting cached empty bindings", 
   const sent = JSON.parse(String(fetch.mock.calls.find(call => call[1]?.method === "POST")?.[1]?.body));
   expect(sent.configuration.expected_version).toBe(6);
   expect(sent.configuration.route.bindings[0].id).toBe("binding-existing");
+});
+
+it("holds a stale route row until its exact configuration can be read", async () => {
+  const modelID = "existing model + revision";
+  const currentBinding = { id: "new-binding", supplier_model_id: "supplier-one", enabled: true };
+  let exactReads = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), "http://test.local");
+    if (init?.method === "POST") return Response.json({ id: modelID, status: "saved" });
+    if (url.pathname.endsWith("/references/models") && url.searchParams.get("purpose") === "routing" && url.searchParams.get("model_id") === modelID) {
+      if (++exactReads === 1) {
+        await gate;
+        return Response.json({ items: [{ value: modelID, label: modelID, defaults: { routing_version: 1 } }] });
+      }
+      return Response.json({ items: [{ value: modelID, label: modelID, defaults: { routing_version: 1, route_strategy: "lowest_cost", route_bindings: [currentBinding] } }] });
+    }
+    return Response.json({ items: [] });
+  });
+  vi.stubGlobal("fetch", fetch);
+  show({ name: "save", label: "编辑路由", method: "POST", path: "/api/v1/operators/operator-one/routes", fields: [{ name: "configuration", label: "配置 JSON", kind: "json", required: true }] }, {
+    id: modelID, version: 0, values: { public_model_id: modelID, strategy: "priority", bindings: [] },
+  });
+  expect(screen.getByRole("status").textContent).toContain("正在加载当前记录…");
+  expect(screen.queryByRole("button", { name: "编辑路由", exact: true })).toBeNull();
+  release();
+  const retry = await screen.findByRole("button", { name: "重试读取" });
+  expect(screen.queryByRole("button", { name: "编辑路由", exact: true })).toBeNull();
+  expect(fetch.mock.calls.some(call => call[1]?.method === "POST")).toBe(false);
+  fireEvent.click(retry);
+  fireEvent.click(await screen.findByRole("button", { name: "编辑路由", exact: true }));
+  await waitFor(() => expect(fetch.mock.calls.some(call => call[1]?.method === "POST")).toBe(true));
+  expect(exactReads).toBe(2);
+  expect(fetch.mock.calls.filter(call => String(call[0]).includes("/references/models"))).toHaveLength(2);
+  const submitted = JSON.parse(String(fetch.mock.calls.find(call => call[1]?.method === "POST")?.[1]?.body));
+  expect(submitted.configuration).toEqual({ expected_version: 1, route: { public_model_id: modelID, strategy: "lowest_cost", bindings: [currentBinding] } });
 });
 
 function listingOperation(configuration?: JSONValue): Operation {

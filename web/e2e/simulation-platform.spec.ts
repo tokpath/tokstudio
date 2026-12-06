@@ -123,15 +123,11 @@ test("technical administrator configures a real provider, verified model and rou
     route = (await routeCreated.json()).id;
     expect(route).toBe(model);
     await close(dialog);
-    const refreshedRoutes = tech.waitForResponse(response => new URL(response.url()).pathname === `${base}/routes` && response.request().method() === "GET");
-    await tech.reload({ waitUntil: "domcontentloaded" });
-    const refreshed = await refreshedRoutes;
-    expect(refreshed.status()).toBe(200);
-    const savedVersion = (await refreshed.json()).items.find((row: { id: string; version: number }) => row.id === model)?.version;
-    expect(savedVersion).toBeGreaterThanOrEqual(1);
     dialog = await panel(tech, "编辑路由", tech.getByRole("row").filter({ hasText: model }));
     await expect(dialog.locator('[data-config-path$=".routing"],[data-config-path$=".priority"]')).toHaveCount(0);
-    await submit(tech, dialog, "编辑路由", `${base}/routes`); await close(dialog);
+    const routeEdited = await submit(tech, dialog, "编辑路由", `${base}/routes`);
+    expect(routeEdited.request().postDataJSON().configuration.expected_version).toBe(1);
+    await close(dialog);
     const routes = await (await tech.request.get(`${base}/routes`)).json(), savedRoute = routes.items.find((row: any) => row.id === model);
     expect(savedRoute.version).toBe(2); expect(savedRoute.values.bindings[0].priority).toBeUndefined(); expect(savedRoute.values.bindings[0].supplier_model_id).toBe(supplierModelID);
 

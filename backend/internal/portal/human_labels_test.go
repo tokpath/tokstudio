@@ -75,6 +75,50 @@ func TestPostgresSupplierModelReferencesDistinguishSuppliersAndSearchTheirNames(
 	}
 }
 
+func TestPostgresRoutingReferenceSelectsAnExactModelOutsideSearchPage(t *testing.T) {
+	f := setupPortal(t)
+	ctx := context.Background()
+	operator := f.a.Installation.OperatorID
+	modelID := "chat model + v1"
+	save := func(id string) {
+		t.Helper()
+		model := catalog.PublicModel{ID: id, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
+		if err := f.a.Catalog.SavePublicModel(ctx, operator, model, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for index := 0; index < 50; index++ {
+		save(fmt.Sprintf("%02d %s", index, modelID))
+	}
+	save(modelID)
+	if err := f.a.Catalog.SaveRoutingPolicy(ctx, operator, catalog.RoutingPolicy{ModelID: modelID, Strategy: "lowest_cost"}, 0); err != nil {
+		t.Fatal(err)
+	}
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	path := "/v1/operators/" + operator + "/references/models?purpose=routing"
+	status, search, _ := f.call(t, "GET", path+"&q="+url.QueryEscape(modelID), nil, "")
+	mustOK(t, status, search)
+	matches := search["items"].([]any)
+	if len(matches) != 50 || search["next_cursor"] == "" {
+		t.Fatal("routing search lost pagination", len(matches), search["next_cursor"])
+	}
+	for _, match := range matches {
+		if match.(map[string]any)["value"] == modelID {
+			t.Fatal("exact model must be beyond the first search page")
+		}
+	}
+	status, selected, _ := f.call(t, "GET", path+"&model_id="+url.QueryEscape(modelID), nil, "")
+	mustOK(t, status, selected)
+	items := selected["items"].([]any)
+	if len(items) != 1 || selected["next_cursor"] != "" || items[0].(map[string]any)["value"] != modelID {
+		t.Fatal("exact routing lookup did not return just the requested model", selected)
+	}
+	defaults := items[0].(map[string]any)["defaults"].(map[string]any)
+	if defaults["routing_version"] != float64(1) || defaults["route_strategy"] != "lowest_cost" || len(defaults["route_bindings"].([]any)) != 0 {
+		t.Fatal("exact routing lookup did not return the current configuration", defaults)
+	}
+}
+
 func TestHumanRecordTitleUsesSavedNamesAndBusinessFacts(t *testing.T) {
 	internal := uuid.NewString()
 	if got := humanRecordTitle(gin.H{"name": "采购月包", "id": internal}, "procurement", nil); got != "采购月包" {

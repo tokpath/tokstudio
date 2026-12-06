@@ -95,21 +95,21 @@ func (s CommerceCatalog) writeRoutingPolicy(ctx context.Context, p RoutingPolicy
 		return e
 	}
 	p.Version = expected + 1
+	db := s.DB.WithContext(ctx)
+	var result *gorm.DB
 	if expected == 0 {
-		if e := s.DB.WithContext(ctx).Create(&p).Error; e != nil {
-			return e
-		}
+		result = db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "model_id"}}, DoNothing: true}).Create(&p)
 	} else {
-		r := s.DB.WithContext(ctx).Model(&RoutingPolicy{}).Where("model_id=? AND version=?", p.ModelID, expected).Updates(map[string]any{"strategy": p.Strategy, "version": p.Version})
-		if r.Error != nil {
-			return r.Error
-		}
-		if r.RowsAffected != 1 {
-			return ErrCatalogVersion
-		}
+		result = db.Model(&RoutingPolicy{}).Where("model_id=? AND version=?", p.ModelID, expected).Updates(map[string]any{"strategy": p.Strategy, "version": p.Version})
+	}
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return ErrCatalogVersion
 	}
 	b, _ := json.Marshal(p)
-	return s.DB.WithContext(ctx).Exec("INSERT INTO tokenhub_route_events(id,upstream_id,kind,reference,data) VALUES(?,?,?,?,?::jsonb)", uuid.NewString(), "", "policy_changed", uuid.NewString(), string(b)).Error
+	return db.Exec("INSERT INTO tokenhub_route_events(id,upstream_id,kind,reference,data) VALUES(?,?,?,?,?::jsonb)", uuid.NewString(), "", "policy_changed", uuid.NewString(), string(b)).Error
 }
 func (s CommerceCatalog) AdminRouting(ctx context.Context, actor, model string) (RoutingView, error) {
 	if !s.platform(actor) {

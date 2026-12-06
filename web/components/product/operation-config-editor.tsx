@@ -8,6 +8,7 @@ import { YesNoChoice } from "./yes-no";
 import { createContext, useContext, useDeferredValue, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { JSONValue } from "@/lib/contracts";
@@ -21,6 +22,32 @@ const control = "min-h-11 w-full min-w-0 rounded-control border border-hairline 
 const asObject = (value: JSONValue | undefined): Record<string, JSONValue> => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const ReferencePending = createContext<(pending: boolean) => void>(() => {});
 const ConfigurationFieldError = createContext<{ path: string; message: string } | undefined>(undefined);
+const RoutingReferenceDefaults = z.object({
+  routing_version: z.number().int().nonnegative(),
+  route_strategy: z.string().min(1),
+  route_bindings: z.array(z.object({ id: z.string().min(1), supplier_model_id: z.string().min(1), enabled: z.boolean() })),
+});
+
+export async function readRoutingReference(operatorID: string, modelID: string, signal?: AbortSignal) {
+  const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/references/models`;
+  const current = await request(`${path}?purpose=routing&model_id=${encodeURIComponent(modelID)}`, ReferenceSchema, { signal });
+  const found = current.items.find(item => item.value === modelID);
+  if (!found) throw new Error("请选择实际业务记录");
+  const defaults = RoutingReferenceDefaults.safeParse(found.defaults);
+  if (!defaults.success) throw new Error("服务数据格式与当前页面不一致，请联系经营方核实。");
+  return { ...found, defaults: defaults.data };
+}
+
+export function routingConfigurationFromReference(modelID: string, defaults?: Record<string, unknown>) {
+  return {
+    route: {
+      public_model_id: modelID,
+      strategy: String(defaults?.route_strategy || "priority"),
+      bindings: Array.isArray(defaults?.route_bindings) ? defaults.route_bindings as JSONValue[] : [],
+    },
+    expected_version: typeof defaults?.routing_version === "number" ? defaults.routing_version : 0,
+  };
+}
 
 export function ConfigurationEditor({ schema, value, disabled, change, operatorID, modelProfiles, allowFollow = true, allowDownstream = true, allowResolutionChanges = true, onPendingChange = () => {}, onBillingModelChange, fieldError }: {
   schema: ConfigNode;
@@ -86,9 +113,8 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
     const update = (key: string, selected: JSONValue, defaults?: Record<string, unknown>) => {
       const next = { ...data, [key]: selected };
       if (key === "public_model_id" && node.fields?.bindings) {
-        next.bindings = Array.isArray(defaults?.route_bindings) ? defaults.route_bindings as JSONValue[] : [];
-        next.strategy = String(defaults?.route_strategy || "priority");
-        next.route_version = typeof defaults?.routing_version === "number" ? defaults.routing_version : 0;
+        const configuration = routingConfigurationFromReference(String(selected), defaults);
+        Object.assign(next, configuration.route, { route_version: configuration.expected_version });
       }
       if (key === "route" && typeof asObject(selected).route_version === "number") {
         const {route_version, ...route} = asObject(selected);
@@ -238,17 +264,20 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
   const { t } = useI18n();
   const pendingChanged = useContext(ReferencePending);
   const [search, setSearch] = useState(""); const deferred = useDeferredValue(search); const [cursor, setCursor] = useState(""); const [selectedLabel, setSelectedLabel] = useState("");
+  const [searchRequested, setSearchRequested] = useState(false);
   const [choosing, setChoosing] = useState(false), [choiceError, setChoiceError] = useState<unknown>();
   const choiceSequence = useRef(0);
   const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/references/${node.lookup}`;
   const pricingReference = node.lookup === "pricing-models";
   const listingReference = node.lookupPurpose === "listing";
+  const routingReference = node.lookupPurpose === "routing";
   const needsBuyer = node.lookup === "models" && referenceContext?.action === "authorization", buyerID = needsBuyer ? String(referenceContext?.buyer_id || "") : "";
   const ready = !needsBuyer || !!buyerID;
   const modelID = node.lookup === "supplier-models" ? String(referenceContext?.public_model_id || "") : "";
   const extra = `${node.lookupPurpose ? `&purpose=${node.lookupPurpose}` : ""}${modelID ? `&public_model_id=${encodeURIComponent(modelID)}` : ""}`;
-  const data = useQuery({ queryKey: ["references", path, deferred, cursor, buyerID, extra], enabled: ready, ...(listingReference && { staleTime: 0 }), queryFn: ({ signal }) => request(`${path}?q=${encodeURIComponent(deferred)}&cursor=${encodeURIComponent(cursor)}${extra}${needsBuyer ? `&buyer_id=${encodeURIComponent(buyerID)}` : ""}`, ReferenceSchema, { signal }) });
-  const selected = useReferenceLabel(path, value, ready && !data.data?.items.some(item => item.value === value), buyerID, extra);
+  const listEnabled = ready && (!routingReference || !value || searchRequested);
+  const data = useQuery({ queryKey: ["references", path, deferred, cursor, buyerID, extra], enabled: listEnabled, ...(listingReference && { staleTime: 0 }), queryFn: ({ signal }) => request(`${path}?q=${encodeURIComponent(deferred)}&cursor=${encodeURIComponent(cursor)}${extra}${needsBuyer ? `&buyer_id=${encodeURIComponent(buyerID)}` : ""}`, ReferenceSchema, { signal }) });
+  const selected = useReferenceLabel(path, value, ready && !routingReference && !data.data?.items.some(item => item.value === value), buyerID, extra);
   const enabledKey = needsBuyer ? "authorization_enabled" : "listing_enabled";
   function presentChoice(choice: RecordChoice) {
     if (!listingReference) return choice;
@@ -263,7 +292,7 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
     return { ...choice, label };
   }
   const currentChoice = data.data?.items.find(item => item.value === value) ?? selected.data?.items.find(item => item.value === value);
-  const currentLabel = !value ? "" : value === "*" ? t("全部已授权模型（跟随上级）") : currentChoice ? presentChoice(currentChoice).label : selectedLabel || (pricingReference ? value : t(selected.isPending ? "正在读取关联记录名称…" : "已选择关联记录"));
+  const currentLabel = !value ? "" : value === "*" ? t("全部已授权模型（跟随上级）") : currentChoice ? presentChoice(currentChoice).label : selectedLabel || (pricingReference || routingReference ? value : t(selected.isPending ? "正在读取关联记录名称…" : "已选择关联记录"));
   const waitingForSearch = pricingReference && search !== deferred;
   const waitingForListing = listingReference && data.isFetching && !deferred && !value;
   const results = waitingForSearch || waitingForListing || (listingReference && data.isError) ? undefined : data.data;
@@ -274,7 +303,7 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
     .map(presentChoice);
   async function selectChoice(choice: RecordChoice | null) {
     setChoiceError(undefined);
-    if (!choice || node.lookupPurpose !== "routing") {
+    if (!choice || !routingReference) {
       setSelectedLabel(choice?.label || ""); change(choice?.value || "", choice?.defaults || {}); return;
     }
     // A cached model choice may predate the last route save. Read the selected
@@ -282,10 +311,8 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
     const sequence = ++choiceSequence.current;
     setChoosing(true); pendingChanged(true);
     try {
-      const current = await request(`${path}?q=${encodeURIComponent(choice.value)}${extra}`, ReferenceSchema);
-      const found = current.items.find(item => item.value === choice.value);
-      if (!found) throw new Error(t("请选择实际业务记录"));
-      if (sequence === choiceSequence.current) { setSelectedLabel(found.label); change(found.value, found.defaults || {}); }
+      const found = await readRoutingReference(operatorID, choice.value);
+      if (sequence === choiceSequence.current) { setSelectedLabel(found.label); change(found.value, found.defaults); }
     } catch (error) { if (sequence === choiceSequence.current) setChoiceError(error); }
     finally { if (sequence === choiceSequence.current) { setChoosing(false); pendingChanged(false); } }
   }
@@ -299,6 +326,6 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
       error={choiceError || (!waitingForSearch && data.isError ? data.error : undefined)}
       onRetry={() => { setChoiceError(undefined); void data.refetch(); }}
       moreLabel={nextCursor ? t("更多记录") : undefined} onMore={nextCursor ? () => setCursor(nextCursor) : undefined}
-      onQuery={next => { setSearch(next); setCursor(""); }} onChoose={choice => void selectChoice(choice)} />
+      onQuery={next => { if (routingReference) setSearchRequested(true); setSearch(next); setCursor(""); }} onChoose={choice => void selectChoice(choice)} />
   </div>;
 }

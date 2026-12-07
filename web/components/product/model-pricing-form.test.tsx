@@ -56,8 +56,8 @@ it("applies one template to selected capabilities and publishes one model-wide p
   fireEvent.click(screen.getByRole("checkbox", { name: "输入计量 · 图片" }));
   const imageMeter = screen.getByRole("combobox", { name: "输入计量 · 图片 · 计量方式" });
   fireEvent.change(imageMeter, { target: { value: "tokens" } });
-  expect(screen.getByRole("group", { name: "对话、Responses · 输入文本 · 缓存读取" })).toBeTruthy();
-  expect(screen.getByRole("group", { name: "对话、Responses · 输入图片 · 缓存读取" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "ATG 单价（对话、Responses · 输入文本 · 缓存读取）" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "ATG 单价（对话、Responses · 输入图片 · 缓存读取）" })).toBeTruthy();
   fireEvent.change(imageMeter, { target: { value: "megapixels" } });
   expect(rates()).toHaveLength(5);
   rates().forEach(rate => fireEvent.change(rate, { target: { value: "0.5" } }));
@@ -108,6 +108,26 @@ it("keeps an operator template read-only and switches to the selected supply boo
   expect(posts[0]).not.toHaveProperty("configuration.billing");
 });
 
+it("saves a promotional follow price with its exact multiplier and scheduled window", async () => {
+  const { posts, input, save } = show(model, { allowFollow: true, allowDownstream: true });
+  fireEvent.change(screen.getByRole("combobox", { name: "价格类别" }), { target: { value: "promotion" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "计价方式" }), { target: { value: "follow" } });
+  expect(screen.queryByRole("table", { name: "ATG 单价" })).toBeNull();
+  const multiplier = "1.234567890123456789";
+  const start = "2030-02-03T04:05";
+  const end = "2030-02-03T08:09";
+  fireEvent.change(input("price.rule.multiplier"), { target: { value: multiplier } });
+  fireEvent.change(input("effective_at"), { target: { value: start } });
+  fireEvent.change(input("price.ends_at"), { target: { value: end } });
+  save();
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ configuration: {
+    effective_at: new Date(start).toISOString(),
+    price: { scope: retail, layer: "promotion", ends_at: new Date(end).toISOString(), rule: { mode: "follow", multiplier } },
+  } });
+  expect(posts[0]).not.toHaveProperty("configuration.price.rule.components");
+});
+
 it("reopens context tiers, rejects duplicate thresholds, and publishes sparse rates in threshold order", async () => {
   const saved = book(retail, "1");
   const row = { ...model, values: { ...model.values, price_books: [{ ...saved, price: { ...saved.price, rule: {
@@ -120,11 +140,14 @@ it("reopens context tiers, rejects duplicate thresholds, and publishes sparse ra
   expect(at("price.rule.context_tiers.0.rates.output_image_images")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "添加上下文档位" }));
+  expect(document.activeElement).toBe(tier(1, "above_input_tokens"));
   fireEvent.change(tier(1, "above_input_tokens"), { target: { value: "200000" } });
   fireEvent.change(tier(1, "rates.output"), { target: { value: "0" } });
   fireEvent.change(input("effective_at"), { target: { value: "2030-02-03T04:05" } });
   save();
   expect(screen.getByRole("alert").textContent).toBe("输入 Token 门槛不能重复。");
+  expect(tier(1, "above_input_tokens").getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(tier(1, "above_input_tokens"));
   expect(posts).toHaveLength(0);
 
   fireEvent.change(tier(1, "above_input_tokens"), { target: { value: "100000" } });
@@ -260,7 +283,7 @@ it("allows prices for existing resolutions without giving an operator control ov
   expect(size.value).toBe("1024x1024");
   expect(size.readOnly).toBe(true);
   expect(screen.queryByRole("button", { name: "添加分辨率" })).toBeNull();
-  const baseRate = within(screen.getByRole("group", { name: "图片生成 · 输出图片", exact: true })).getByRole("textbox", { name: "ATG 单价" });
+  const baseRate = screen.getByRole("textbox", { name: "ATG 单价（图片生成 · 输出图片）", exact: true });
   fireEvent.change(baseRate, { target: { value: "0.2" } });
   fireEvent.change(screen.getByRole("textbox", { name: "该分辨率的 ATG 单价 1" }), { target: { value: "0" } });
   expect(input("effective_at").required).toBe(false);

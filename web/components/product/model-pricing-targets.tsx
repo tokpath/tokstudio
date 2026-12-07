@@ -18,29 +18,34 @@ export function ModelPricingTargets({ operatorID, allowDownstream, books, layer,
   const { t } = useI18n();
   const [savedBuyers, setSavedBuyers] = useState<RecordChoice[]>([]);
   const retail = targets.includes("");
-  const selectedBuyers = targets.filter(Boolean).map(value => savedBuyers.find(buyer => buyer.value === value) ?? {
+  const savedBuyersByID = new Map(savedBuyers.map(buyer => [buyer.value, buyer]));
+  const selectedBuyers = targets.filter(Boolean).map(value => savedBuyersByID.get(value) ?? {
     value, label: priceBookForTarget(books, value, layer)?.name || t("已选择关联记录"),
   });
 
-  function detail(target: string) {
+  function status(target: string) {
     const book = priceBookForTarget(books, target, layer);
-    const unit = t(target ? "采购 ATG" : "客户 ATG");
-    const state = t(book ? book.status === "scheduled" ? "待生效" : "已生效" : "尚未定价");
-    return `${unit} · ${state}`;
+    return t(book ? book.status === "scheduled" ? "待生效" : "已生效" : "尚未定价");
   }
 
-  return <fieldset className="min-w-0 space-y-3 rounded-control border border-hairline p-4 text-sm" disabled={disabled}>
-    <legend className="px-2 font-medium">{t("本次定价范围")}</legend>
-    <p className="text-xs leading-5 text-ink-secondary">{t("勾选一个或多个定价对象，共用下方的价目和生效时间。")}</p>
-    <ChecklistChoice label={t("客户零售价")} detail={detail("")} checked={retail} disabled={disabled}
-      onChange={checked => onChange(checked ? ["", ...targets] : targets.filter(Boolean))} />
-    {allowDownstream && <ReferenceChecklist path={`/api/v1/operators/${encodeURIComponent(operatorID)}/references/buyers`}
-      title="对下级供货价" searchLabel="搜索直属下级" emptyLabel="暂无直属下级" noMatchesLabel="未找到匹配的直属下级" loadingLabel="正在加载直属下级…"
-      selected={selectedBuyers} disabled={disabled} choiceDetail={buyer => detail(buyer.value)} onChange={selected => {
-        setSavedBuyers(selected);
-        const buyers = selected.map(buyer => buyer.value);
-        onChange(retail ? ["", ...buyers] : buyers);
-      }} />}
-    <p aria-live="polite" className="text-xs text-ink-secondary">{t("已选 {count} 个定价对象", { count: targets.length })}</p>
+  return <fieldset className="min-w-0" disabled={disabled}>
+    <legend className="text-base font-semibold">{t("本次定价范围")}</legend>
+    <div className="mt-2 space-y-2">
+      <ChecklistChoice row label={t("客户零售价")} detail={`${t("客户 ATG")} · ${status("")}`} checked={retail} disabled={disabled}
+        onChange={checked => onChange(checked ? ["", ...targets] : targets.filter(Boolean))} />
+      {allowDownstream && <div className="border-t border-hairline pt-2">
+        <ReferenceChecklist path={`/api/v1/operators/${encodeURIComponent(operatorID)}/references/buyers`} layout="rows" unit="采购 ATG"
+          title="对下级供货价" searchLabel="搜索直属下级" emptyLabel="暂无直属下级" noMatchesLabel="未找到匹配的直属下级" loadingLabel="正在加载直属下级…"
+          selected={selectedBuyers} disabled={disabled} choiceDetail={buyer => status(buyer.value)} onChange={selected => {
+            setSavedBuyers(selected);
+            const buyers = selected.map(buyer => buyer.value);
+            onChange(retail ? ["", ...buyers] : buyers);
+          }} />
+      </div>}
+      <div className={targets.length > 1 ? "flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-ink-secondary" : "sr-only"}>
+        <p aria-live="polite">{t("已选 {count} 个定价对象", { count: targets.length })}</p>
+        {targets.length > 1 && <p className="text-ink-mute">{t("勾选一个或多个定价对象，共用下方的价目和生效时间。")}</p>}
+      </div>
+    </div>
   </fieldset>;
 }

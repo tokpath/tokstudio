@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { ConfigurationEditor } from "./operation-config-editor";
 import { ConfigurationError, prepareConfiguration, validateModelConfiguration, validatePriceConfiguration } from "./operation-config";
 import { ErrorPanel, Notice, useCommand } from "./shared";
 import { PriceRates } from "./pricing-cards";
+import { ModelPriceEditor } from "./model-price-editor";
 import { ModelPricingTargets } from "./model-pricing-targets";
 import {
   billingOperationNames, billingProfileIdentity, groupBillingProfiles, modelBillingProfiles, modelPriceBooks,
@@ -31,6 +33,8 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
 }) {
   const { t, locale } = useI18n();
   const timeID = useId();
+  const billingHelpID = useId();
+  const priceErrorID = useId();
   const form = useRef<HTMLFormElement>(null);
   const submitted = useRef<unknown>(undefined);
   const canEditPrices = !!operation;
@@ -105,8 +109,7 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
     if (!changedOperations.length && nextPlan !== plan && nextPlan?.operations?.length) useGroup(nextPlan.operations.filter(op => op in profiles));
   }
 
-  function editPrice(nextValue: string) {
-    const next = pricingObject(pricingObject(JSON.parse(nextValue)).price);
+  function editPrice(next: RecordValue) {
     if (next.layer !== "regular" && next.layer !== "promotion") return;
     if (next.layer !== layer) choosePriceTargets(targets, next.layer);
     else {
@@ -167,18 +170,21 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
   }, [timeError]);
 
   if (command.result) return <div role="status"><Notice>{command.result.message ? t(command.result.message) : t("计费与价格已保存。")}</Notice></div>;
-  return <form ref={form} onSubmit={event => void submit(event)} noValidate className="space-y-6">
-    <details className="rounded-control border border-hairline p-4">
-      <summary className="cursor-pointer font-medium">{t("计费模板")}</summary>
+  const timeInputError = error?.fieldPath === "effective_at";
+  return <form ref={form} onSubmit={event => void submit(event)} noValidate className="min-w-0 space-y-5">
+    <details className="group/billing border-b border-hairline pb-2">
+      <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-control font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-9 [&::-webkit-details-marker]:hidden">
+        {t("计费模板")}<ChevronDown className="size-4 text-ink-secondary group-open/billing:rotate-180" aria-hidden="true" />
+      </summary>
       <div className="mt-4 space-y-4">
         {canEditBilling ? <>
           {groups.length > 1 && <div className="flex flex-wrap gap-2" role="group" aria-label={t("现有计费模板")}>
             {groups.map(group => <Button key={group.operations[0]} type="button" variant="outline" size="sm" disabled={locked} onClick={() => useGroup(group.operations)}>{selectedLabel(group.operations)}</Button>)}
           </div>}
-          <fieldset className="space-y-2 text-sm" disabled={locked}>
+          <fieldset className="min-w-0 text-sm" disabled={locked} aria-describedby={billingHelpID}>
             <legend className="font-medium">{t("适用能力")}</legend>
-            <p className="text-xs text-ink-mute">{t("选中的能力共用下方计量规则。")}</p>
-            <div className="flex flex-wrap gap-2">{Object.keys(profiles).map(op => <label key={op} className="flex min-h-11 items-center gap-2 rounded-control border border-hairline px-3">
+            <p id={billingHelpID} className="mt-1 text-xs text-ink-mute">{t("选中的能力共用下方计量规则。")}</p>
+            <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">{Object.keys(profiles).map(op => <label key={op} className="flex min-h-11 items-center gap-2 sm:min-h-9">
               <input type="checkbox" checked={selected.includes(op)} onChange={event => chooseAbility(op, event.target.checked)} />{t(billingOperationNames[op])}
             </label>)}</div>
           </fieldset>
@@ -202,19 +208,26 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
       </Notice>}
       {planNeedsBillingPermission && <Notice>{t("此待生效计划包含计费模板，需要计费模板管理权限才能编辑。")}</Notice>}
       {mixed && !planConflict && <Notice>{t("所选对象的价目不同或部分尚未定价。生效后，所有勾选对象都将使用此处填写的价目。")}</Notice>}
-      {targets.length > 0 ? <ConfigurationEditor schema={priceSchema} value={JSON.stringify({ price: visiblePrice })} disabled={locked}
-        allowFollow={allowFollow} allowResolutionChanges={canEditBilling} referenceContextPrices={row.values.reference_context_prices} change={editPrice} />
+      {targets.length > 0 ? <ModelPriceEditor price={visiblePrice} schema={priceSchema.fields!.price} promotionEnd={localTime(String(visiblePrice.ends_at || ""))}
+        disabled={locked} allowFollow={allowFollow} allowResolutionChanges={canEditBilling} reference={row.values.reference_context_prices}
+        error={error && !timeInputError ? { path: error.fieldPath, id: priceErrorID } : undefined} change={editPrice} />
         : <p className="text-sm text-ink-secondary">{t("选择定价对象后可编辑价目。")}</p>}
-      <div className="max-w-sm" data-config-path="effective_at">
-        <label htmlFor={timeID} className="text-sm text-ink-secondary">{t("生效时间")}{timeRequired && <span className="ml-1 text-danger" aria-hidden="true">*</span>}</label>
-        <Input id={timeID} className="mt-2" type="datetime-local" value={localTime(effectiveAt)} required={timeRequired} disabled={locked}
-          onChange={event => { setEffectiveAt(event.target.value); setError(undefined); if (timeError) command.reset(); }} />
-        <p className="mt-2 text-xs text-ink-mute">{t(timeRequired ? "建议预留五分钟发送通知。" : "留空时，保存后立即生效。")}</p>
-      </div>
-      {error && <p role="alert" className="text-sm text-danger">{error.localized(locale)}</p>}
+      {error && !timeInputError && <p id={priceErrorID} role="alert" className="text-sm text-danger">{error.localized(locale)}</p>}
       {!!command.error && <ErrorPanel error={command.error} />}
-      {command.unresolved ? <Button type="button" disabled={command.busy} onClick={() => { void command.run(submitted.current); }}>{t("重试本次操作")}</Button>
-        : <Button type="submit" disabled={!changed || locked}>{t(command.busy ? "正在提交，请稍候…" : "保存计费与价格")}</Button>}
+      <div className="th-form-actions items-start justify-between gap-3 py-4 max-sm:static">
+        <div className="min-w-0 flex-1 basis-full sm:basis-60" data-config-path="effective_at">
+          <label htmlFor={timeID} className="block text-sm font-medium">{t("生效时间")}{timeRequired && <span className="ml-1 text-danger" aria-hidden="true">*</span>}</label>
+          <Input id={timeID} className="mt-1 max-w-60" type="datetime-local" value={localTime(effectiveAt)} required={timeRequired} disabled={locked}
+            aria-invalid={timeInputError || timeError || undefined} aria-describedby={timeInputError ? `${timeID}-hint ${timeID}-error` : `${timeID}-hint`}
+            onChange={event => { setEffectiveAt(event.target.value); setError(undefined); if (timeError) command.reset(); }} />
+          <p id={`${timeID}-hint`} className="mt-1.5 text-xs text-ink-mute">{t(timeRequired ? "建议预留五分钟发送通知。" : "留空时，保存后立即生效。")}</p>
+          {timeInputError && <p id={`${timeID}-error`} role="alert" className="mt-1.5 text-sm text-danger">{error.localized(locale)}</p>}
+        </div>
+        <div className="w-full sm:mt-6 sm:w-auto [&>button]:w-full">
+          {command.unresolved ? <Button type="button" disabled={command.busy} onClick={() => { void command.run(submitted.current); }}>{t("重试本次操作")}</Button>
+            : <Button type="submit" disabled={!changed || locked}>{t(command.busy ? "正在提交，请稍候…" : "保存计费与价格")}</Button>}
+        </div>
+      </div>
     </> : <div className="space-y-4">{books.map(({ price }, index) => {
       const rule = pricingObject(price.rule);
       return rule.mode === "follow" ? <p key={index} className="text-sm text-ink-secondary">{t("跟随上级供货价")} × {String(rule.multiplier)}</p>

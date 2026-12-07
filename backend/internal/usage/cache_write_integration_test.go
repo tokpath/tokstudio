@@ -38,8 +38,7 @@ func setupCacheWriteModel(t *testing.T, f fixture, lifetimes ...string) string {
 	if err = f.cat.SaveUpstream(f.ctx, f.operator, u, 0); err != nil {
 		t.Fatal(err)
 	}
-	m.Enabled = true
-	if err = f.cat.SavePublicModel(f.ctx, f.operator, m, 1); err != nil {
+	if err = f.cat.SetPublicModelEnabled(f.ctx, f.operator, m.ID, true, 1); err != nil {
 		t.Fatal(err)
 	}
 	if err = f.cat.SetListing(f.ctx, f.operator, m.ID, true, 0); err != nil {
@@ -70,7 +69,8 @@ func TestPostgresCacheWriteSettlementUsesRatesAcceptedBeforePriceChange(t *testi
 		_, err := f.coop.Coverage(ctx, tx, f.operator, v.EffectiveAt)
 		return err
 	}
-	if err := f.cat.PublishPrice(f.ctx, f.operator, price, validate); err != nil {
+	changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, ValidateCoverage: validate, Now: f.s.now}
+	if _, err := changes.SchedulePrice(f.ctx, f.operator, price, "initial cache write rates"); err != nil {
 		t.Fatal(err)
 	}
 	r := request(t, false)
@@ -79,7 +79,6 @@ func TestPostgresCacheWriteSettlementUsesRatesAcceptedBeforePriceChange(t *testi
 	if err != nil || !created || old.EstimateATG.Cmp(d("0.622")) != 0 {
 		t.Fatalf("accepted request %+v, created %v, error %v", old, created, err)
 	}
-	changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, ValidateCoverage: validate, Now: f.s.now}
 	price.ID, price.EffectiveAt = uuid.NewString(), now.Add(20*time.Second)
 	price.Rule.Components[2].Rate = "0.01"
 	if _, err = changes.SchedulePrice(f.ctx, f.operator, price, ""); err != nil {
@@ -157,6 +156,7 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 		_, err := f.coop.Coverage(ctx, tx, channel.id, v.EffectiveAt)
 		return err
 	}
+	changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, ValidateCoverage: validate, Now: f.s.now}
 	parts := func(input, read, output string, writes ...catalog.ComponentRate) []catalog.ComponentRate {
 		return append([]catalog.ComponentRate{
 			{Key: "input", Unit: "token", Per: "1", Rate: input},
@@ -185,7 +185,7 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 			map[string]string{"input": "0.0025", "cache": "0.0012", "output": "0.002", "cache_write_5m": "0.006", "cache_write_1h": "0.012"}),
 		retail,
 	} {
-		if err := f.cat.PublishPrice(ctx, book.Scope.SellerID, book, validate); err != nil {
+		if _, err := changes.SchedulePrice(ctx, book.Scope.SellerID, book, "initial cache write rates"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -240,7 +240,6 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 		t.Fatal("procurement reservations", holds, err)
 	}
 
-	changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, ValidateCoverage: validate, Now: f.s.now}
 	retail.ID, retail.EffectiveAt = uuid.NewString(), now.Add(20*time.Second)
 	retail.Rule.Components = parts("0.003", "0.001", "0.002", longRetail)
 	retail.Rule.ContextTiers = nil

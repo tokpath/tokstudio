@@ -33,6 +33,7 @@ type DemoResult struct {
 	Accounts      []DemoAccount `json:"accounts"`
 	ChannelInvite string        `json:"channel_invite"`
 	ModelID       string        `json:"model_id,omitempty"`
+	ModelPoolID   string        `json:"model_pool_id,omitempty"`
 	Note          string        `json:"note"`
 }
 
@@ -362,12 +363,15 @@ func (s *demoBuilder) model(in DemoOptions, children [][2]string) error {
 	a := s.a
 	platform := a.Installation.OperatorID
 	modelID := "demo-chat"
+	pool, err := a.Catalog.SaveModelPool(s.ctx, platform, catalog.ModelPool{Name: "演示模型池", Description: "仅用于验收，模型返回固定的合成内容。"}, 0)
+	if err != nil {
+		return err
+	}
 	provider, credential, route := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	cap := modelruntime.Capability{Operation: modelruntime.Chat, Streaming: true, BillableBounds: map[string]string{"input": "8192", "output": "256"}, UsageRules: []modelruntime.UsageRule{{Component: "input", Unit: "token", Path: "/prompt_tokens"}, {Component: "output", Unit: "token", Path: "/completion_tokens"}}}
-	m := catalog.PublicModel{ID: modelID, Identity: modelID, Capabilities: []modelruntime.Capability{cap}}
 	syncCap := cap
 	syncCap.Streaming = false
-	m.Capabilities = []modelruntime.Capability{syncCap, cap}
+	m := catalog.PublicModel{ID: modelID, Identity: modelID, PoolID: pool.ID, CallName: modelID, Capabilities: []modelruntime.Capability{syncCap, cap}}
 	if e := a.Catalog.SavePublicModel(s.ctx, platform, m, 0); e != nil {
 		return e
 	}
@@ -378,31 +382,32 @@ func (s *demoBuilder) model(in DemoOptions, children [][2]string) error {
 	if e := a.Catalog.SaveUpstream(s.ctx, platform, u, 0); e != nil {
 		return e
 	}
-	m.Enabled = true
-	if e := a.Catalog.SavePublicModel(s.ctx, platform, m, 1); e != nil {
+	if e := a.Catalog.SetPublicModelEnabled(s.ctx, platform, modelID, true, 1); e != nil {
 		return e
 	}
-	if e := a.Catalog.SetListing(s.ctx, platform, modelID, true, 0); e != nil {
+	if e := a.Catalog.SetPoolListing(s.ctx, platform, pool.ID, true, 0); e != nil {
 		return e
 	}
 	scopes := []catalog.PriceScope{{Kind: "retail", SellerID: platform}}
 	for _, pair := range children {
 		parent, child := pair[0], pair[1]
-		if e := a.Catalog.SetAuthorization(s.ctx, parent, child, modelID, true, 0); e != nil {
+		if e := a.Catalog.SetPoolAuthorization(s.ctx, parent, child, pool.ID, true, 0); e != nil {
 			return e
 		}
-		if e := a.Catalog.SetListing(s.ctx, child, modelID, true, 0); e != nil {
+		if e := a.Catalog.SetPoolListing(s.ctx, child, pool.ID, true, 0); e != nil {
 			return e
 		}
 		scopes = append(scopes, catalog.PriceScope{Kind: "supply", SellerID: parent, BuyerID: child}, catalog.PriceScope{Kind: "retail", SellerID: child})
 	}
+	// The opening books take effect together. A later child book would replace
+	// an inherited parent rate that had already taken effect.
+	effectiveAt := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Minute)
 	for _, scope := range scopes {
-		actor := scope.SellerID
-		p := catalog.PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: modelID, Layer: "regular", EffectiveAt: time.Now().Add(-time.Minute), Published: true, NoticeID: demoEvidence, Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input", Unit: "token", Per: "1000", Rate: "0.1"}, {Key: "output", Unit: "token", Per: "1000", Rate: "0.2"}, {Key: "cache", Unit: "token", Per: "1000", Rate: "0.1"}}}}
-		if e := a.Catalog.PublishPrice(s.ctx, actor, p, a.pricePublished); e != nil {
+		p := catalog.PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: modelID, Layer: "regular", EffectiveAt: effectiveAt, Published: true, Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input", Unit: "token", Per: "1000", Rate: "0.1"}, {Key: "output", Unit: "token", Per: "1000", Rate: "0.2"}, {Key: "cache", Unit: "token", Per: "1000", Rate: "0.1"}}}}
+		if e := a.Catalog.PublishPrice(s.ctx, scope.SellerID, p, a.pricePublished); e != nil {
 			return e
 		}
 	}
-	s.out.ModelID = modelID
+	s.out.ModelID, s.out.ModelPoolID = modelID, pool.ID
 	return nil
 }

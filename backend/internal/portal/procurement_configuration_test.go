@@ -26,6 +26,7 @@ type stockFixture struct {
 	f                   *testApp
 	oem, channel, model string
 	quote               cooperation.PurchaseQuote
+	pricesAt            time.Time
 }
 
 func stockSetup(t *testing.T) stockFixture {
@@ -59,7 +60,9 @@ func stockSetup(t *testing.T) stockFixture {
 	if err = f.a.Catalog.SetListing(ctx, oem.Operator.ID, model, true, 0); err != nil {
 		t.Fatal(err)
 	}
-	out := stockFixture{f: f, oem: oem.Operator.ID, channel: child.Operator.ID, model: model}
+	// Seed the chain at one instant, before any inherited price has taken effect.
+	out := stockFixture{f: f, oem: oem.Operator.ID, channel: child.Operator.ID, model: model,
+		pricesAt: time.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)}
 	out.price(t, catalog.PriceScope{Kind: "supply", SellerID: platform, BuyerID: out.oem}, "1")
 	out.price(t, catalog.PriceScope{Kind: "retail", SellerID: out.oem}, "1")
 	_, err = f.a.Cooperation.DeliverPurchase(ctx, nil, cooperation.PurchaseInput{BuyerID: out.oem, SupplierID: platform, OrderID: uuid.NewString(), ReceiptReference: "verified synthetic receipt", ActorID: owner, PaidMoney: ledger.FromInt64(5000), PaidATG: ledger.FromInt64(5000), GiftATG: ledger.FromInt64(90), ExitTerms: json.RawMessage(`{"voluntary_refund":false}`), At: time.Now()})
@@ -75,9 +78,9 @@ func stockSetup(t *testing.T) stockFixture {
 }
 func (s stockFixture) price(t *testing.T, scope catalog.PriceScope, rate string) {
 	t.Helper()
-	v := catalog.PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: s.model, Layer: "regular", Published: true, EffectiveAt: time.Now().Add(-time.Hour), Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input", Unit: "token", Per: "1", Rate: rate}, {Key: "output", Unit: "token", Per: "1", Rate: rate}, {Key: "cache", Unit: "token", Per: "1", Rate: rate}}}}
+	v := catalog.PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: s.model, Layer: "regular", Published: true, EffectiveAt: s.pricesAt, Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input", Unit: "token", Per: "1", Rate: rate}, {Key: "output", Unit: "token", Per: "1", Rate: rate}, {Key: "cache", Unit: "token", Per: "1", Rate: rate}}}}
 	if err := s.f.a.Catalog.PublishPrice(context.Background(), scope.SellerID, v, func(context.Context, *gorm.DB, catalog.PriceVersion) error { return nil }); err != nil {
-		t.Fatal(err)
+		t.Fatalf("prepare %s stock fixture price: %v", scope.Key(), err)
 	}
 }
 func (s stockFixture) buy(t *testing.T, amount int64) (int, map[string]any) {
@@ -155,17 +158,17 @@ func TestPostgresOEMStockPurchaseBeforeModelsReservesAndDeliversWithoutCredit(t 
 	if err := f.a.Catalog.SetAuthorization(ctx, s.oem, s.channel, s.model, true, 0); err != nil {
 		t.Fatal(err)
 	}
-	status, extra := s.buy(t, 500) // authorized but still missing call prices
+	status, extra := s.buy(t, 500) // authorization makes the inherited call price applicable
 	mustOK(t, status, extra)
-	s.coverage(t, "0", "1500", "3590", true)
+	s.coverage(t, "0", "1500", "3590", false)
 	status, canceled, _ := f.call(t, "POST", "/v1/operators/"+s.channel+"/procurement/"+extra["id"].(string)+"/cancel", map[string]any{}, "")
 	mustOK(t, status, canceled)
 	status, out = s.buy(t, 4091)
 	if status != 409 || out["error"].(map[string]any)["code"] != "sales_coverage_insufficient" {
-		t.Fatal("oversold provisional stock", out)
+		t.Fatal("oversold available stock", out)
 	}
 	s.fund(t, id, 1000)
-	s.coverage(t, "1000", "0", "4090", true)
+	s.coverage(t, "1000", "0", "4090", false)
 	stock, err := f.a.Cooperation.Position(ctx, nil, s.channel)
 	if err != nil || stock.Quantity.String() != "1000" {
 		t.Fatal(stock, err)

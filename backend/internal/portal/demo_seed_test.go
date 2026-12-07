@@ -3,9 +3,13 @@ package portal
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/platform/config"
-	"testing"
 )
 
 func TestDemoTargetRefusesNormalDeployments(t *testing.T) {
@@ -21,6 +25,7 @@ func TestDemoTargetRefusesNormalDeployments(t *testing.T) {
 func TestPostgresDemoFixtureIsAtomicRepeatableAndScoped(t *testing.T) {
 	f := setupPortal(t)
 	ctx := context.Background()
+	defaultModel := f.configureExternalCatalog(t, "http://127.0.0.1:18092")
 	original := f.a.Config.OfficialHost
 	f.a.Config.OfficialHost = "localhost"
 	in := DemoOptions{Confirmation: "TEST_DATA_ONLY", Host: "localhost", ModelBaseURL: "http://127.0.0.1:18091", ModelKey: "synthetic-integration-key-long-enough"}
@@ -64,6 +69,30 @@ func TestPostgresDemoFixtureIsAtomicRepeatableAndScoped(t *testing.T) {
 	b, _ := f.a.Organization.CurrentOwnership(ctx, nil, channelCustomer)
 	if a.OperatorID == b.OperatorID {
 		t.Fatal("different test customer scopes merged")
+	}
+	if out.ModelID != "demo-chat" || out.ModelPoolID == "" || out.ModelPoolID == catalog.DefaultModelPoolID {
+		t.Fatal("missing separate demo model pool", out.ModelID, out.ModelPoolID)
+	}
+	if model, err := f.a.Catalog.ResolvePoolModel(ctx, catalog.DefaultModelPoolID, defaultModel); err != nil || model.ID != defaultModel {
+		t.Fatal("default model moved during seeding", model.ID, err)
+	}
+	if err := f.a.Catalog.RequirePoolAuthorization(ctx, b.OperatorID, catalog.DefaultModelPoolID); !errors.Is(err, catalog.ErrModelNotVisible) {
+		t.Fatal("seeding gave the demo channel access to the default pool", err)
+	}
+	for _, operator := range []string{a.OperatorID, b.OperatorID} {
+		models, err := f.a.Catalog.PublicCallablePageInPool(ctx, operator, out.ModelPoolID, time.Now(), "", 2, nil)
+		if err != nil || len(models) != 1 || models[0].ID != out.ModelID {
+			t.Fatal("demo model is not callable in its own pool", operator, models, err)
+		}
+	}
+	f.login(t, "customer", "channel-customer@tokenhub.local", demoPassword)
+	status, key, _ := f.call(t, "POST", "/v1/me/keys", map[string]any{
+		"name": "Demo key", "pool_id": out.ModelPoolID, "model_ids": []string{out.ModelID},
+		"budget": map[string]any{"period": "month", "timezone": "UTC"},
+	}, "")
+	mustOK(t, status, key)
+	if key["key"].(map[string]any)["pool_id"] != out.ModelPoolID {
+		t.Fatal("demo API key was bound to the wrong pool")
 	}
 	if e = f.a.Organization.RequirePermission(ctx, nil, f.a.Installation.OwnerStaffID, b.OperatorID, "customers.read"); e != organization.ErrForbidden {
 		t.Fatal("platform owner inherited child customer access", e)

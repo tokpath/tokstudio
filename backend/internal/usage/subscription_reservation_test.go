@@ -51,27 +51,28 @@ func TestPostgresSubscriptionReservationTopUpIsAtomicAcrossProcurementEdges(t *t
 		if err = f.cat.SetListing(f.ctx, child.id, "public-model", true, 0); err != nil {
 			t.Fatal(err)
 		}
+		changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, ValidateCoverage: func(_ context.Context, t *gorm.DB, _ catalog.PriceVersion) error {
+			var count int64
+			if err := t.Model(&ledger.Grant{}).Where("operator_id=?", child.id).Count(&count).Error; err != nil {
+				return err
+			}
+			if count != 0 {
+				return errors.New("initial pricing fixture already has sold grants")
+			}
+			return nil
+		}}
 		for _, scope := range []catalog.PriceScope{{Kind: "supply", SellerID: parent.id, BuyerID: child.id}, {Kind: "retail", SellerID: child.id}} {
 			priceRate := rate
 			if scope.Kind == "retail" {
 				priceRate = "0.004"
 			}
 			version := catalog.PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: "public-model", Layer: "regular",
-				EffectiveAt: time.Now().Add(-time.Hour), Published: true, NoticeID: "isolated-prices",
+				EffectiveAt: time.Now().Add(-time.Hour), Published: true,
 				Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{
 					{Key: "input", Unit: "token", Per: "1", Rate: priceRate}, {Key: "output", Unit: "token", Per: "1", Rate: priceRate},
 					{Key: "cache", Unit: "token", Per: "1", Rate: priceRate},
 				}}}
-			if err = f.cat.PublishPrice(f.ctx, scope.SellerID, version, func(_ context.Context, t *gorm.DB, _ catalog.PriceVersion) error {
-				var count int64
-				if err := t.Model(&ledger.Grant{}).Where("operator_id=?", child.id).Count(&count).Error; err != nil {
-					return err
-				}
-				if count != 0 {
-					return errors.New("initial pricing fixture already has sold grants")
-				}
-				return nil
-			}); err != nil {
+			if _, err = changes.SchedulePrice(f.ctx, scope.SellerID, version, "initial subscription reservation rates"); err != nil {
 				t.Fatal(err)
 			}
 		}

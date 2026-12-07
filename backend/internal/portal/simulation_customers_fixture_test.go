@@ -60,13 +60,10 @@ func (f *testApp) seedCustomerSimulation(t *testing.T, lab string) map[string]an
 		if e = f.a.Catalog.SetListing(ctx, op, model, true, 0); e != nil {
 			t.Fatal(e)
 		}
+		effectiveAt := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Minute)
 		for _, scope := range []catalog.PriceScope{{Kind: "supply", SellerID: platform, BuyerID: op}, {Kind: "retail", SellerID: op}} {
-			actor := op
-			if scope.Kind == "supply" {
-				actor = platform
-			}
-			p := catalog.PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: model, Layer: "regular", EffectiveAt: time.Now().Add(-time.Minute), Published: true, NoticeID: "explicit synthetic simulation pricing", Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input", Unit: "token", Per: "1", Rate: "0.001"}, {Key: "output", Unit: "token", Per: "1", Rate: "0.001"}, {Key: "cache", Unit: "token", Per: "1", Rate: "0.001"}}}}
-			if e = f.a.Catalog.PublishPrice(ctx, actor, p, f.a.pricePublished); e != nil {
+			p := catalog.PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: model, Layer: "regular", EffectiveAt: effectiveAt, Published: true, Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input", Unit: "token", Per: "1", Rate: "0.001"}, {Key: "output", Unit: "token", Per: "1", Rate: "0.001"}, {Key: "cache", Unit: "token", Per: "1", Rate: "0.001"}}}}
+			if e = f.a.Catalog.PublishPrice(ctx, scope.SellerID, p, f.a.pricePublished); e != nil {
 				t.Fatal(e)
 			}
 		}

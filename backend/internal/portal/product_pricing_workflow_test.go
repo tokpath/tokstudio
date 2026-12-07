@@ -295,21 +295,22 @@ func TestPostgresBillingTemplateEffectiveTimeRequirements(t *testing.T) {
 	ctx, op, owner := t.Context(), f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
 	base := "/v1/operators/" + op
 	const draft, paused = "draft-billing-model", "paused-billing-model"
+	pools := map[string]string{draft: createFlagTestPool(t, f, "Draft"), paused: createFlagTestPool(t, f, "Paused")}
 	for _, id := range []string{draft, paused} {
-		model := catalog.PublicModel{ID: id, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
+		model := catalog.PublicModel{ID: id, PoolID: pools[id], CallName: id, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
 		if err := f.a.Catalog.SavePublicModel(ctx, op, model, 0); err != nil {
 			t.Fatal(err)
 		}
 	}
 	enabled := f.configureExternalCatalog(t, f.server.URL)
-	if err := f.a.DB.Exec("DELETE FROM tokenhub_model_listings WHERE operator_id=? AND public_model_id=?", op, enabled).Error; err != nil {
+	if err := f.a.DB.Exec("DELETE FROM tokenhub_model_pool_listings WHERE operator_id=? AND pool_id=?", op, catalog.DefaultModelPoolID).Error; err != nil {
 		t.Fatal(err)
 	}
 	downstream, err := f.a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: owner, ParentOperatorID: op, Kind: organization.OEM, Name: "Billing fixture", LegalName: "Billing fixture", BrandName: "Billing fixture"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.a.DB.Exec("INSERT INTO tokenhub_model_listings (operator_id,public_model_id,enabled,version) VALUES (?,?,false,2),(?,?,true,1)", downstream.Operator.ID, draft, downstream.Operator.ID, paused).Error; err != nil {
+	if err := f.a.DB.Exec("INSERT INTO tokenhub_model_pool_listings (operator_id,pool_id,enabled,version) VALUES (?,?,false,2),(?,?,true,1)", downstream.Operator.ID, pools[draft], downstream.Operator.ID, pools[paused]).Error; err != nil {
 		t.Fatal(err)
 	}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")

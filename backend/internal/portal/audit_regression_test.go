@@ -535,33 +535,55 @@ func TestPostgresPricingSearchReadsOnlyMatchingModelPrices(t *testing.T) {
 	f := setupPortal(t)
 	op := f.a.Installation.OperatorID
 	const models = 12
+	modelIDs := make(map[string]bool, models)
 	var wanted string
 	for i := 0; i < models; i++ {
 		model := f.configureExternalCatalog(t, f.server.URL)
+		modelIDs[model] = true
 		if i == 0 {
 			wanted = model
 		}
 	}
-	var reads, otherModels int
-	if err := f.a.DB.Callback().Row().Before("gorm:row").Register("test:pricing-query", func(tx *gorm.DB) {
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	var reads, unrelatedReads atomic.Int32
+	if err := f.a.DB.Callback().Row().After("gorm:row").Register("test:pricing-query", func(tx *gorm.DB) {
 		sql := tx.Statement.SQL.String()
-		if !strings.Contains(sql, "SELECT regular.id,regular.definition") {
+		if !strings.Contains(sql, "tokenhub_model_price_versions") || strings.Contains(sql, "pool_revision") {
 			return
 		}
-		reads++
+		reads.Add(1)
+		boundToMatch := false
 		for _, variable := range tx.Statement.Vars {
 			model, ok := variable.(string)
-			if ok && strings.HasPrefix(model, "contract-") && model != wanted {
-				otherModels++
+			if ok && modelIDs[model] {
+				if model != wanted {
+					unrelatedReads.Add(1)
+					return
+				}
+				boundToMatch = true
 			}
+		}
+		if !boundToMatch {
+			unrelatedReads.Add(1)
 		}
 	}); err != nil {
 		t.Fatal(err)
 	}
-	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	status, result, _ := f.call(t, "GET", "/v1/operators/"+op+"/pricing?q="+wanted, nil, "")
+	path := "/v1/operators/" + op + "/pricing?q=" + wanted
+	status, summary, _ := f.call(t, "GET", path+"&summary_only=true", nil, "")
+	mustOK(t, status, summary)
+	if len(summary["pricing_pools"].([]any)) != 1 || len(summary["items"].([]any)) != 0 || reads.Load() != 0 {
+		t.Fatal("pool search loaded model prices", summary, reads.Load())
+	}
+	status, listing, _ := f.call(t, "GET", path+"&pool_id="+catalog.DefaultModelPoolID, nil, "")
+	mustOK(t, status, listing)
+	if rows := listing["items"].([]any); len(rows) != 1 || rows[0].(map[string]any)["id"] != wanted || reads.Load() != 0 {
+		t.Fatal("pool model search loaded price details or returned the wrong model", rows, reads.Load())
+	}
+	status, result, _ := f.call(t, "GET", path, nil, "")
 	mustOK(t, status, result)
-	if len(result["items"].([]any)) != 1 || reads != 1 || otherModels != 0 {
-		t.Fatal(len(result["items"].([]any)), reads, otherModels)
+	rows := result["items"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["id"] != wanted || reads.Load() != 2 || unrelatedReads.Load() != 0 {
+		t.Fatal("expected only the matched model's effective price and editable price book", rows, reads.Load(), unrelatedReads.Load())
 	}
 }

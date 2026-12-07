@@ -22,6 +22,22 @@ it("searches invoices on the server so records outside the loaded page can be fo
   expect(screen.getByText("在当前权限范围内检索记录，结果按当前列表规则分页。")).toBeTruthy();
 });
 
+it("labels the unlisted pricing filter and sends its status code", async () => {
+  const page: ResourcePage = {
+    status_supported: true, title: "模型与定价", description: "", columns: [], operations: [], row_operations: [],
+    items: [{ id: "unlisted-model", status: "not_listed", values: { name: "待上架模型" } }],
+  };
+  const fetch = vi.fn(async (_input: RequestInfo | URL) => Response.json(page));
+  vi.stubGlobal("fetch", fetch);
+  show("pricing");
+
+  const option = await screen.findByRole<HTMLOptionElement>("option", { name: "尚未上架" });
+  expect(option.value).toBe("not_listed");
+  fireEvent.change(screen.getByRole("combobox", { name: "筛选状态" }), { target: { value: option.value } });
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/v1/operators/operator-search/pricing?status=not_listed", expect.anything()));
+  expect((await screen.findByRole<HTMLSelectElement>("combobox", { name: "筛选状态" })).value).toBe("not_listed");
+});
+
 it("does not advertise filtering for a source that has no complete-scope search", async () => {
   const fetch = vi.fn(async (input: RequestInfo | URL) => String(input).includes("cursor=next-page") ? result([{ id: "evidence-c", values: { reference: "Alpha page two" } }], "", false) : result([{ id: "evidence-a", values: {} }], "next-page", false));
   vi.stubGlobal("fetch", fetch); show("evidence");

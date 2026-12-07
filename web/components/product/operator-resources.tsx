@@ -322,6 +322,7 @@ function recordStatusLabels(resource: string) {
   return undefined;
 }
 export function resourceFilterStatusLabel(resource: string, status: string): string {
+  if (resource === "pricing" && status === "not_listed") return "尚未上架";
   if (resource === "topups" && status === "expired") return customerOrderStatusLabels.expired;
   if (resource === "payments" && receiptProgressLabels[status]) return receiptProgressLabels[status];
   if (["invoices","procurement-invoices"].includes(resource) && invoiceStatusLabels[status]) return invoiceStatusLabels[status];

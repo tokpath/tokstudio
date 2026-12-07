@@ -3409,6 +3409,26 @@
     "description": "Platform only. Queues a background refresh."
   },
   {
+    "resource": "bifrost",
+    "name": "sync_directory",
+    "label": "同步 models.dev 目录",
+    "permission": "catalog.manage",
+    "method": "POST",
+    "path": "/v1/operators/{operatorId}/bifrost",
+    "fields": [
+      {
+        "name": "action",
+        "label": "操作",
+        "kind": "hidden",
+        "required": true,
+        "default_value": "sync_directory"
+      }
+    ],
+    "include_version": false,
+    "confirmation": "",
+    "description": "Platform only. Queues an independent refresh of the cached models.dev directory."
+  },
+  {
     "resource": "supplier-costs",
     "name": "record",
     "label": "登记实际费用",

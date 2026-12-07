@@ -205,6 +205,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		bc.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
 		bc.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
 	}
+	var platformSecret string
 	if a.SubscriptionKind != "" {
 		if err = b.subscriptionContext(ctx, bc, a, r.Operation); err != nil {
 			out.ErrorCode = Diagnostic(err)
@@ -215,6 +216,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		if err != nil || credential.ID != a.CredentialID || strings.TrimSpace(credential.Secret) == "" {
 			return out, fmt.Errorf("selected platform credential unavailable")
 		}
+		platformSecret = credential.Secret
 		bc.SetValue(schemas.BifrostContextKeyDirectKey, schemas.Key{ID: credential.ID, Name: credential.ID, Value: *schemas.NewSecretVar(credential.Secret), Models: schemas.WhiteList{a.UpstreamModel}, Weight: 1})
 	}
 	provider := schemas.ModelProvider(a.Provider)
@@ -232,11 +234,25 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 			return out, err
 		}
 	} else if a.BaseURL != "" {
-		if _, err = b.checkedEndpoint(ctx, a.BaseURL); err != nil {
+		u, e := b.checkedEndpoint(ctx, a.BaseURL)
+		if e != nil {
+			return out, e
+		}
+		endpoint := a.BaseURL
+		if provider == schemas.OpenRouter {
+			// The OpenRouter adapter concatenates a provider origin and path.
+			// Install both from the checked endpoint for this attempt.
+			client, releaseClient, err = b.providerClients.acquire(provider, u.Scheme+"://"+u.Host)
+			if err != nil {
+				return out, err
+			}
+			endpoint = u.EscapedPath()
+		}
+		if endpoint == "" {
+			err = ErrInvalidRequest
 			return out, err
 		}
-		// BaseURL is the exact endpoint URL selected by the verified route.
-		bc.SetValue(schemas.BifrostContextKeyURLPath, a.BaseURL)
+		bc.SetValue(schemas.BifrostContextKeyURLPath, endpoint)
 	}
 	var response any
 	var stream chan *schemas.BifrostStreamChunk
@@ -435,7 +451,18 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 		out.State = "failed"
 		out.ErrorCode = ""
-		response, failure = client.VideoDownloadRequest(bc, &schemas.BifrostVideoDownloadRequest{Provider: provider, ID: a.TaskID})
+		if provider == schemas.Gemini {
+			var status *schemas.BifrostVideoGenerationResponse
+			status, failure = client.VideoRetrieveRequest(bc, &schemas.BifrostVideoRetrieveRequest{Provider: provider, ID: a.TaskID})
+			if failure == nil {
+				response, err = b.downloadGeminiVideo(ctx, a.ProviderBaseURL, platformSecret, status)
+				if err != nil {
+					return out, err
+				}
+			}
+		} else {
+			response, failure = client.VideoDownloadRequest(bc, &schemas.BifrostVideoDownloadRequest{Provider: provider, ID: a.TaskID})
+		}
 	default:
 		return out, ErrUnsupported
 	}

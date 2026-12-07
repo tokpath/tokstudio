@@ -1,0 +1,377 @@
+package portal
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/gin-gonic/gin"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"gorm.io/gorm"
+)
+
+var errSupplierProbeUnsupported = errors.New("supplier operation has no representative probe")
+var errSupplierMediaConfirmation = errors.New("supplier media probe requires confirmation")
+var errSupplierProbePending = errors.New("supplier verification is in progress")
+var errSupplierProbeUnconfirmed = errors.New("supplier verification result has not been confirmed")
+
+const supplierProbeWindow = 55 * time.Second
+
+type supplierProbeReceipt struct {
+	State     string    `json:"state"`
+	StartedAt time.Time `json:"started_at"`
+}
+
+type supplierConnectionDirectoryResponse struct {
+	Connection      catalog.SupplierConnection        `json:"connection"`
+	Items           []catalog.SupplierConnectionModel `json:"items"`
+	DiscoveryStatus string                            `json:"discovery_status,omitempty"`
+}
+
+func supplierConnectionDirectory(ctx context.Context, cat catalog.CommerceCatalog, actor, id string) (supplierConnectionDirectoryResponse, error) {
+	connection, models, err := cat.SupplierConnectionInventory(ctx, actor, id)
+	return supplierConnectionDirectoryResponse{Connection: connection, Items: models, DiscoveryStatus: connection.DiscoveryStatus}, err
+}
+
+func (a *Application) supplierConnections(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "providers")
+	if !ok {
+		return
+	}
+	items, err := a.Catalog.SupplierConnections(c.Request.Context(), op.ID)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+func (a *Application) saveSupplierConnection(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "providers")
+	if !ok {
+		return
+	}
+	var in catalog.SupplierConnectionInput
+	if !body(c, &in) {
+		return
+	}
+	ctx := c.Request.Context()
+	raw, err := a.command(c, "save-supplier-connection:"+op.ID, in, func(tx *gorm.DB) (any, error) {
+		base, adapter, err := catalog.NormalizeSupplierConnectionURL(in.BaseURL, in.Adapter)
+		if err != nil {
+			return nil, err
+		}
+		validationCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		if err := a.guardEndpoint(validationCtx, base); err != nil {
+			return nil, errSupplierDestination
+		}
+		in.BaseURL, in.Adapter = base, adapter
+		return a.Catalog.WithDB(tx).SaveSupplierConnection(ctx, op.ID, in)
+	})
+	supplierConnectionResponse(c, raw, err)
+}
+
+func (a *Application) supplierConnectionModels(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "providers")
+	if !ok {
+		return
+	}
+	a.writeSupplierConnectionDirectory(c, op.ID, c.Param("connectionId"))
+}
+
+func (a *Application) writeSupplierConnectionDirectory(c *gin.Context, actor, id string) {
+	directory, err := supplierConnectionDirectory(c.Request.Context(), a.Catalog, actor, id)
+	if err != nil {
+		supplierConnectionResponse(c, nil, err)
+		return
+	}
+	c.JSON(http.StatusOK, directory)
+}
+
+func (a *Application) addSupplierConnectionModels(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "providers")
+	if !ok {
+		return
+	}
+	var in struct {
+		Models    string `json:"models"`
+		Operation string `json:"operation"`
+	}
+	if !body(c, &in) {
+		return
+	}
+	id, ctx := c.Param("connectionId"), c.Request.Context()
+	_, err := a.command(c, "paste-supplier-models:"+op.ID+":"+id, in, func(tx *gorm.DB) (any, error) {
+		cat := a.Catalog.WithDB(tx)
+		conn, err := cat.SupplierConnection(ctx, op.ID, id)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := manualSupplierModels(conn.Adapter, in.Models, in.Operation)
+		if err != nil {
+			return nil, err
+		}
+		secret, err := cat.SupplierConnectionSecret(ctx, op.ID, conn)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			if supplierContainsSecret(row.SourceModel, secret) {
+				return nil, catalog.ErrInvalidInput
+			}
+		}
+		if err := cat.AddSupplierConnectionModels(ctx, op.ID, id, rows); err != nil {
+			return nil, err
+		}
+		return commandResult(id, "saved"), nil
+	})
+	if err != nil {
+		supplierConnectionResponse(c, nil, err)
+		return
+	}
+	a.writeSupplierConnectionDirectory(c, op.ID, id)
+}
+
+func manualSupplierModels(adapter, source, operation string) ([]catalog.SupplierConnectionModel, error) {
+	if adapter == "" || len(source) > 128<<10 {
+		return nil, catalog.ErrInvalidInput
+	}
+	selected := supplierOperation(operation)
+	if operation != "" && selected == "" {
+		return nil, catalog.ErrInvalidInput
+	}
+	names := strings.FieldsFunc(source, func(r rune) bool { return unicode.IsSpace(r) || r == ',' || r == '，' })
+	if len(names) == 0 || len(names) > catalog.MaxSupplierDirectoryModels {
+		return nil, catalog.ErrInvalidInput
+	}
+	out := make([]catalog.SupplierConnectionModel, 0, len(names))
+	for _, name := range names {
+		model := catalog.SupplierRuntimeModel(adapter, name)
+		if model == "" {
+			return nil, catalog.ErrInvalidInput
+		}
+		row := catalog.SupplierConnectionModel{
+			Model: model, SourceModel: name, Source: "manual", Adapter: adapter,
+			Capabilities: []modelruntime.Capability{}, CapabilitySource: "manual",
+		}
+		op := selected
+		if op == "" {
+			op = guessSupplierOperation(adapter, model)
+			row.CapabilitySource = "inferred"
+		}
+		if op != "" {
+			row.Capabilities = append(row.Capabilities, modelruntime.Capability{Operation: op})
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func (a *Application) discoverSupplierConnection(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "providers")
+	if !ok {
+		return
+	}
+	var in struct{}
+	if !body(c, &in) {
+		return
+	}
+	id, ctx := c.Param("connectionId"), c.Request.Context()
+	_, err := a.command(c, "discover-supplier-models:"+op.ID+":"+id, in, func(tx *gorm.DB) (any, error) {
+		cat := a.Catalog.WithDB(tx)
+		conn, err := cat.SupplierConnection(ctx, op.ID, id)
+		if err != nil {
+			return nil, err
+		}
+		client, err := a.authorizedSupplierConnectionClient(ctx, cat, op.ID, conn)
+		if err != nil {
+			return nil, err
+		}
+		defer client.client.CloseIdleConnections()
+		models, status := client.discover(ctx)
+		if err := cat.StoreSupplierConnectionDirectory(ctx, op.ID, conn, models, status); err != nil {
+			return nil, err
+		}
+		return commandResult(id, status), nil
+	})
+	if err != nil {
+		supplierConnectionResponse(c, nil, err)
+		return
+	}
+	a.writeSupplierConnectionDirectory(c, op.ID, id)
+}
+
+func (a *Application) verifySupplierConnection(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "providers")
+	if !ok {
+		return
+	}
+	var in struct {
+		ModelID    string `json:"model_id"`
+		Operation  string `json:"operation"`
+		AllowMedia bool   `json:"allow_media"`
+	}
+	if !body(c, &in) {
+		return
+	}
+	id, ctx := c.Param("connectionId"), c.Request.Context()
+	scope := "verify-supplier-model:" + op.ID + ":" + id
+	var selected catalog.SupplierConnection
+	var model catalog.SupplierConnectionModel
+	var operation modelruntime.Operation
+	raw, err := a.command(c, scope, in, func(tx *gorm.DB) (any, error) {
+		cat := a.Catalog.WithDB(tx)
+		directory, err := supplierConnectionDirectory(ctx, cat, op.ID, id)
+		if err != nil {
+			return nil, err
+		}
+		conn := directory.Connection
+		row := slices.IndexFunc(directory.Items, func(model catalog.SupplierConnectionModel) bool { return model.ID == in.ModelID })
+		if row < 0 {
+			return nil, gorm.ErrRecordNotFound
+		}
+		model = directory.Items[row]
+		operation = supplierOperation(in.Operation)
+		if in.Operation == "" {
+			operation = modelruntime.Chat
+		}
+		if operation == "" || model.Adapter != conn.Adapter || catalog.SupplierRuntimeModel(conn.Adapter, model.Model) != model.Model ||
+			!supplierProbeSupported(conn.Adapter, operation) || strings.EqualFold(in.Operation, "messages") && conn.Adapter != "anthropic" {
+			return nil, errSupplierProbeUnsupported
+		}
+		if supplierMediaOperation(operation) && !in.AllowMedia {
+			return nil, errSupplierMediaConfirmation
+		}
+		if !conn.Enabled || conn.BaseURL == "" {
+			return nil, errSupplierDestination
+		}
+		selected = conn
+		return supplierProbeReceipt{State: "pending", StartedAt: time.Now().UTC()}, nil
+	})
+	if err != nil {
+		supplierConnectionResponse(c, nil, err)
+		return
+	}
+	var receipt supplierProbeReceipt
+	if err := json.Unmarshal(raw, &receipt); err != nil {
+		supplierConnectionResponse(c, nil, err)
+		return
+	}
+	if selected.ID != "" {
+		// Reserve the idempotency key before contacting the supplier. The
+		// process can persist proof even if the browser loses its connection.
+		runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), supplierProbeWindow)
+		defer cancel()
+		err := a.runSupplierProbe(runCtx, op.ID, selected, model, operation, scope, c.GetHeader("Idempotency-Key"), receipt)
+		if err != nil {
+			supplierConnectionResponse(c, nil, err)
+			return
+		}
+	} else {
+		switch receipt.State {
+		case "pending":
+			err = errSupplierProbePending
+			if time.Since(receipt.StartedAt) > supplierProbeWindow {
+				err = errSupplierProbeUnconfirmed
+			}
+		case "stale":
+			err = catalog.ErrCatalogVersion
+		case "stopped":
+			err = errSupplierDestination
+		}
+		if err != nil {
+			supplierConnectionResponse(c, nil, err)
+			return
+		}
+	}
+	models, err := a.Catalog.SupplierConnectionModels(ctx, op.ID, id)
+	if err != nil {
+		supplierConnectionResponse(c, nil, err)
+		return
+	}
+	for _, model := range models {
+		if model.ID == in.ModelID {
+			c.JSON(http.StatusOK, model)
+			return
+		}
+	}
+	supplierConnectionResponse(c, nil, gorm.ErrRecordNotFound)
+}
+
+func (a *Application) runSupplierProbe(ctx context.Context, actor string, connection catalog.SupplierConnection, model catalog.SupplierConnectionModel, operation modelruntime.Operation, scope, key string, receipt supplierProbeReceipt) error {
+	client, probeErr := a.authorizedSupplierConnectionClient(ctx, a.Catalog, actor, connection)
+	var verification catalog.SupplierConnectionVerification
+	if probeErr == nil {
+		defer client.client.CloseIdleConnections()
+		if client.containsSecret(model.Model) {
+			probeErr = catalog.ErrInvalidInput
+		} else {
+			verification = client.verify(ctx, model.Model, operation)
+		}
+	}
+	err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if probeErr == nil {
+			_, probeErr = a.Catalog.WithDB(tx).RecordSupplierConnectionVerification(ctx, actor, connection, model, verification)
+		}
+		switch {
+		case probeErr == nil:
+			receipt.State = "settled"
+		case errors.Is(probeErr, errSupplierDestination), errors.Is(probeErr, catalog.ErrInvalidInput):
+			receipt.State = "stopped"
+		case errors.Is(probeErr, catalog.ErrCatalogVersion), errors.Is(probeErr, gorm.ErrRecordNotFound):
+			receipt.State = "stale"
+		default:
+			return probeErr
+		}
+		raw, err := json.Marshal(receipt)
+		if err != nil {
+			return err
+		}
+		return tx.Table("portal_commands").Where("scope=? AND business_key=?", scope, key).Update("response", string(raw)).Error
+	})
+	if err != nil {
+		return err
+	}
+	return probeErr
+}
+
+func (a *Application) authorizedSupplierConnectionClient(ctx context.Context, cat catalog.CommerceCatalog, actor string, conn catalog.SupplierConnection) (*supplierHTTP, error) {
+	if conn.BaseURL == "" || conn.Adapter == "" || !conn.Enabled {
+		return nil, errSupplierDestination
+	}
+	secret, err := cat.SupplierConnectionSecret(ctx, actor, conn)
+	if err != nil {
+		return nil, err
+	}
+	dnsCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return a.supplierConnectionClient(dnsCtx, conn, secret)
+}
+
+func supplierConnectionResponse(c *gin.Context, raw json.RawMessage, err error) {
+	switch {
+	case errors.Is(err, catalog.ErrSupplierAdapterRequired):
+		fail(c, http.StatusBadRequest, "supplier_adapter_required", "请选择供应商 API 协议。", false)
+	case errors.Is(err, catalog.ErrSupplierConnectionEndpoint):
+		fail(c, http.StatusConflict, "supplier_connection_endpoint_changed", "现有密钥已绑定供应商地址和协议。请为其他地址保存新的连接与密钥。", false)
+	case errors.Is(err, errSupplierDestination):
+		fail(c, http.StatusBadRequest, "supplier_destination_unavailable", "供应商地址不可用。请核对 HTTPS 地址、接入协议和网络访问权限。", false)
+	case errors.Is(err, errSupplierProbeUnsupported):
+		fail(c, http.StatusBadRequest, "supplier_verification_not_supported", "当前协议没有这个操作的验证请求。请选择可验证的操作。", false)
+	case errors.Is(err, errSupplierMediaConfirmation):
+		fail(c, http.StatusBadRequest, "supplier_media_confirmation_required", "请先确认媒体验证可能产生供应商费用。", false)
+	case errors.Is(err, errSupplierProbePending):
+		fail(c, http.StatusConflict, "supplier_verification_pending", "正在验证这条线路，请稍后刷新模型列表。", true)
+	case errors.Is(err, errSupplierProbeUnconfirmed):
+		fail(c, http.StatusConflict, "supplier_verification_unconfirmed", "无法确认上次验证是否完成。请查看供应商记录后再发起验证。", false)
+	default:
+		jsonResponse(c, raw, err)
+	}
+}

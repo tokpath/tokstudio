@@ -300,6 +300,16 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 	a.resourceResponse(c, p)
 }
 func (a *Application) operatorRoutes(r *gin.RouterGroup) {
+	r.GET("/supplier-connections", a.supplierConnections)
+	r.POST("/supplier-connections", a.saveSupplierConnection)
+	r.GET("/supplier-connections/:connectionId/models", a.supplierConnectionModels)
+	r.POST("/supplier-connections/:connectionId/models", a.addSupplierConnectionModels)
+	r.POST("/supplier-connections/:connectionId/discover", a.discoverSupplierConnection)
+	r.POST("/supplier-connections/:connectionId/verify", a.verifySupplierConnection)
+	r.GET("/onboarding/presets", a.onboardingPresets)
+	r.POST("/onboarding/presets", a.onboardingPresets)
+	r.POST("/onboarding/preview", a.onboardingPreview)
+	r.POST("/onboarding/publish", a.onboardingPublish)
 	r.GET("/customer-invitation", a.channelCustomerInvitation)
 	r.GET("/customer-context/:id", a.customerContext)
 	r.POST("/marketing/customers/:id/kol-qualification", a.grantCustomerKOLQualification)

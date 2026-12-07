@@ -20,6 +20,11 @@ it("translates the activity delivery exception in order facts", () => {
   expect(resourceValueText("activity_place_already_used", "exception_reason", "en")).toBe("Promotion slot already used");
 });
 
+it("translates the model directory refresh error", () => {
+  expect(resourceValueText("目录同步失败，系统将自动重试。上次成功同步的数据继续可用。", "sync_note", "en"))
+    .toBe("Directory sync failed. The system will retry automatically. Data from the last successful sync remains available.");
+});
+
 it("opens a customer as a linked main page and restores the original search and pagination", async () => {
   window.history.replaceState(null, "", "/manage/operator-one/customers?q=lin&cursor=page-two&previous=");
   const customer = { id: "customer-a", values: { name: "林同学", email: "lin@example.test" } };

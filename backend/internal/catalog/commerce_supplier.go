@@ -148,6 +148,9 @@ func (s CommerceCatalog) saveSupplierModel(ctx context.Context, actor string, in
 	default:
 		return ErrInvalidInput
 	}
+	if err := s.checkSupplierConnectionModel(ctx, in); err != nil {
+		return err
+	}
 	in.CostProvider, in.CostModel = in.Provider, in.Model
 	if in.SubscriptionKind != "" {
 		if err := s.prepareSubscriptionModel(ctx, &in); err != nil {

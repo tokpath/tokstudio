@@ -592,3 +592,23 @@ test('operator and end-user APIs keep their distinct credentials, selectors and 
   assert.ok(quote.properties.amount_money);
   assert.deepEqual(quote.required, ['plan_id']);
 });
+
+test('supplier onboarding separates directory reads, paid validation, preview and publication', () => {
+  const connection = operation('supplier-connections');
+  const credentials = resolve(connection.requestBody.content['application/json'].schema);
+  assert.equal(credentials.properties.api_key.writeOnly, true);
+  assert.equal(document.components.schemas.OnboardingConnection.properties.api_key, undefined);
+  const probe = body('supplier-connections/{connectionId}/verify');
+  assert.equal(probe.properties.allow_media.type, 'boolean');
+  assert.deepEqual(probe.required, ['model_id','operation']);
+  const preview = operation('onboarding/preview');
+  assert.match(preview.description, /Audit is read-only/);
+  assert.equal(body('onboarding/preview').properties.rows.maxItems, 200);
+  const publish = operation('onboarding/publish');
+  assert.deepEqual(body('onboarding/publish').required, ['preview_id','model_ids']);
+  for (const command of [connection,preview,publish]) {
+    assert.deepEqual(command.security, [{ BrowserSession: [] }]);
+    assert.ok(command.parameters.some(param => param.$ref === '#/components/parameters/CSRF'));
+    assert.ok(command.parameters.some(param => param.$ref === '#/components/parameters/IdempotencyKey'));
+  }
+});

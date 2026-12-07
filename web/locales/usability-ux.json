@@ -3143,6 +3143,46 @@
     "ms": "Penyegerakan harga gagal. Sistem akan cuba semula secara automatik dan mengekalkan harga terakhir yang berjaya.",
     "th": "ซิงก์ราคาไม่สำเร็จ ระบบจะลองอีกครั้งโดยอัตโนมัติและเก็บราคาล่าสุดที่ซิงก์สำเร็จไว้"
   },
+  "Bifrost 参考价用于观察供应商成本和选路，models.dev 原厂公开价用于公开模型上架。两个来源均每 24 小时同步，失败时保留上次成功的数据。": {
+    "en": "Bifrost reference prices support supplier cost monitoring and routing. First-party prices from models.dev support public model onboarding. Both sources refresh every 24 hours and keep the last successful data if a refresh fails.",
+    "ja": "Bifrost の参考価格は供給元のコスト確認と経路選択に、models.dev の提供元公開価格は公開モデルの登録に使用します。両方のソースを24時間ごとに同期し、失敗した場合は前回取得したデータを使用します。",
+    "ru": "Справочные цены Bifrost используются для контроля затрат поставщиков и маршрутизации. Опубликованные разработчиками цены из models.dev используются при добавлении публичных моделей. Оба источника обновляются каждые 24 часа. При сбое сохраняются данные последней успешной синхронизации.",
+    "hi": "Bifrost के संदर्भ मूल्य आपूर्तिकर्ता की लागत देखने और रूट चुनने के काम आते हैं। models.dev पर उपलब्ध मूल प्रदाताओं के प्रकाशित मूल्य सार्वजनिक मॉडल जोड़ने में काम आते हैं। दोनों स्रोत हर 24 घंटे में सिंक होते हैं और विफलता पर पिछला सफल डेटा उपलब्ध रहता है।",
+    "ms": "Harga rujukan Bifrost digunakan untuk memantau kos pembekal dan memilih laluan. Harga yang diterbitkan oleh penyedia asal dalam models.dev digunakan untuk menyenaraikan model awam. Kedua-dua sumber disegerakkan setiap 24 jam dan mengekalkan data terakhir yang berjaya jika penyegerakan gagal.",
+    "th": "ราคาอ้างอิง Bifrost ใช้ติดตามต้นทุนผู้ให้บริการและเลือกเส้นทาง ส่วนราคาที่ผู้พัฒนาเผยแพร่ใน models.dev ใช้สำหรับเพิ่มโมเดลสาธารณะ ทั้งสองแหล่งซิงก์ทุก 24 ชั่วโมง และยังใช้ข้อมูลจากการซิงก์ครั้งล่าสุดที่สำเร็จหากเกิดข้อผิดพลาด"
+  },
+  "同步 models.dev 目录": {
+    "en": "Sync models.dev directory",
+    "ja": "models.dev カタログを同期",
+    "ru": "Обновить каталог models.dev",
+    "hi": "models.dev निर्देशिका सिंक करें",
+    "ms": "Segerakkan direktori models.dev",
+    "th": "ซิงก์แค็ตตาล็อก models.dev"
+  },
+  "提交后，后台更新 models.dev 原厂模型参考目录。": {
+    "en": "Submit to refresh the models.dev first-party model directory in the background.",
+    "ja": "送信すると、models.dev の提供元モデルの参考カタログをバックグラウンドで更新します。",
+    "ru": "Отправьте запрос, чтобы обновить в фоновом режиме каталог моделей от разработчиков из models.dev.",
+    "hi": "models.dev की मूल प्रदाता मॉडल निर्देशिका को पृष्ठभूमि में अपडेट करने का अनुरोध भेजें।",
+    "ms": "Hantar untuk menyegarkan direktori model penyedia asal daripada models.dev di latar belakang.",
+    "th": "ส่งคำขอเพื่ออัปเดตแค็ตตาล็อกโมเดลจากผู้พัฒนาโดยตรงใน models.dev เบื้องหลัง"
+  },
+  "目录同步失败，系统将自动重试。上次成功同步的数据继续可用。": {
+    "en": "Directory sync failed. The system will retry automatically. Data from the last successful sync remains available.",
+    "ja": "カタログの同期に失敗しました。自動で再試行します。前回の正常な同期データは引き続き使用できます。",
+    "ru": "Не удалось обновить каталог. Система повторит попытку автоматически. Данные последней успешной синхронизации доступны.",
+    "hi": "निर्देशिका सिंक नहीं हुई। सिस्टम अपने आप दोबारा कोशिश करेगा। पिछले सफल सिंक का डेटा उपलब्ध है।",
+    "ms": "Penyegerakan direktori gagal. Sistem akan cuba semula secara automatik. Data terakhir yang berjaya disegerakkan masih tersedia.",
+    "th": "ซิงก์แค็ตตาล็อกไม่สำเร็จ ระบบจะลองอีกครั้งโดยอัตโนมัติ ข้อมูลจากการซิงก์ครั้งล่าสุดที่สำเร็จยังใช้งานได้"
+  },
+  "数据版本": {
+    "en": "Data version",
+    "ja": "データのバージョン",
+    "ru": "Версия данных",
+    "hi": "डेटा संस्करण",
+    "ms": "Versi data",
+    "th": "เวอร์ชันข้อมูล"
+  },
   "勾选供应商实际支持的能力；支持流式的能力可以单独开启。": {
     "en": "Select the operations your supplier supports. Enable streaming separately where supported.",
     "ja": "供給者が対応する機能を選択し、対応する機能ごとにストリーミングを有効にできます。",
@@ -9009,6 +9049,62 @@
     "hi": "इस मॉडल के लिए बिलिंग और कीमत में बदलाव पहले से निर्धारित है। पहले मौजूदा योजना को संपादित करें।",
     "ms": "Perubahan pengebilan dan harga sudah dijadualkan untuk model ini. Kemas kini jadual sedia ada dahulu.",
     "th": "รุ่นนี้มีแผนเปลี่ยนแปลงการคิดค่าบริการและราคาอยู่แล้ว โปรดแก้ไขแผนเดิมก่อน"
+  },
+  "请选择供应商 API 协议。": {
+    "en": "Select the supplier’s API protocol.",
+    "ja": "仕入先の API プロトコルを選択してください。",
+    "ru": "Выберите протокол API поставщика.",
+    "hi": "आपूर्तिकर्ता का API प्रोटोकॉल चुनें।",
+    "ms": "Pilih protokol API pembekal.",
+    "th": "เลือกโปรโตคอล API ของซัพพลายเออร์"
+  },
+  "现有密钥已绑定供应商地址和协议。请为其他地址保存新的连接与密钥。": {
+    "en": "This key is bound to the supplier’s address and API protocol. Save a new connection and key for a different address.",
+    "ja": "このキーは仕入先のアドレスと API プロトコルに紐付いています。別のアドレスには新しい接続とキーを保存してください。",
+    "ru": "Этот ключ привязан к адресу и протоколу API поставщика. Для другого адреса сохраните новое подключение и ключ.",
+    "hi": "यह कुंजी आपूर्तिकर्ता के पते और API प्रोटोकॉल से जुड़ी है। दूसरे पते के लिए नया कनेक्शन और कुंजी सहेजें।",
+    "ms": "Kunci ini terikat pada alamat dan protokol API pembekal. Simpan sambungan dan kunci baharu untuk alamat lain.",
+    "th": "คีย์นี้ผูกกับที่อยู่และโปรโตคอล API ของซัพพลายเออร์ บันทึกการเชื่อมต่อและคีย์ใหม่สำหรับที่อยู่อื่น"
+  },
+  "供应商地址不可用。请核对 HTTPS 地址、接入协议和网络访问权限。": {
+    "en": "The supplier’s address is unavailable. Check the HTTPS address, API protocol, and network access.",
+    "ja": "仕入先のアドレスに接続できません。HTTPS アドレス、API プロトコル、ネットワークのアクセス権を確認してください。",
+    "ru": "Адрес поставщика недоступен. Проверьте адрес HTTPS, протокол API и доступ к сети.",
+    "hi": "आपूर्तिकर्ता का पता उपलब्ध नहीं है। HTTPS पता, API प्रोटोकॉल और नेटवर्क पहुँच जाँचें।",
+    "ms": "Alamat pembekal tidak tersedia. Semak alamat HTTPS, protokol API dan akses rangkaian.",
+    "th": "ไม่สามารถเข้าถึงที่อยู่ของซัพพลายเออร์ ตรวจสอบที่อยู่ HTTPS โปรโตคอล API และสิทธิ์เข้าถึงเครือข่าย"
+  },
+  "当前协议没有这个操作的验证请求。请选择可验证的操作。": {
+    "en": "This operation has no verification request for the selected protocol. Choose a supported operation.",
+    "ja": "選択したプロトコルではこの操作を検証できません。対応する操作を選択してください。",
+    "ru": "Для этой операции нет проверочного запроса в выбранном протоколе. Выберите поддерживаемую операцию.",
+    "hi": "चुने गए प्रोटोकॉल में इस ऑपरेशन के लिए सत्यापन अनुरोध उपलब्ध नहीं है। समर्थित ऑपरेशन चुनें।",
+    "ms": "Operasi ini tiada permintaan pengesahan bagi protokol yang dipilih. Pilih operasi yang disokong.",
+    "th": "โปรโตคอลที่เลือกไม่มีคำขอตรวจสอบสำหรับการดำเนินการนี้ เลือกการดำเนินการที่รองรับ"
+  },
+  "请先确认媒体验证可能产生供应商费用。": {
+    "en": "Confirm that the supplier may charge for media verification.",
+    "ja": "メディアの検証で仕入先の料金が発生する可能性があることを確認してください。",
+    "ru": "Подтвердите, что поставщик может взимать плату за проверку медиа.",
+    "hi": "पुष्टि करें कि मीडिया सत्यापन पर आपूर्तिकर्ता शुल्क ले सकता है।",
+    "ms": "Sahkan bahawa pembekal mungkin mengenakan caj untuk pengesahan media.",
+    "th": "ยืนยันว่าซัพพลายเออร์อาจเรียกเก็บค่าบริการสำหรับการตรวจสอบสื่อ"
+  },
+  "正在验证这条线路，请稍后刷新模型列表。": {
+    "en": "Verification is in progress. Refresh the model list shortly.",
+    "ja": "接続を検証しています。少し待ってからモデル一覧を更新してください。",
+    "ru": "Проверка выполняется. Через некоторое время обновите список моделей.",
+    "hi": "सत्यापन चल रहा है। थोड़ी देर बाद मॉडल सूची रीफ़्रेश करें।",
+    "ms": "Pengesahan sedang berjalan. Muat semula senarai model sebentar lagi.",
+    "th": "กำลังตรวจสอบการเชื่อมต่อนี้ รีเฟรชรายการโมเดลอีกครั้งในอีกสักครู่"
+  },
+  "无法确认上次验证是否完成。请查看供应商记录后再发起验证。": {
+    "en": "The last verification result is unconfirmed. Check the supplier’s records before starting another verification.",
+    "ja": "前回の検証結果を確認できません。仕入先の記録を確認してから、再度検証を開始してください。",
+    "ru": "Результат предыдущей проверки не подтверждён. Перед повторной проверкой проверьте записи поставщика.",
+    "hi": "पिछले सत्यापन के नतीजे की पुष्टि नहीं हुई। नया सत्यापन शुरू करने से पहले आपूर्तिकर्ता के रिकॉर्ड देखें।",
+    "ms": "Keputusan pengesahan terakhir belum dapat disahkan. Semak rekod pembekal sebelum memulakan pengesahan lain.",
+    "th": "ยังยืนยันผลการตรวจสอบครั้งล่าสุดไม่ได้ ตรวจสอบบันทึกของซัพพลายเออร์ก่อนเริ่มการตรวจสอบใหม่"
   },
   "Token 输入会自动列出普通输入和缓存读取两个单价。": {
     "en": "Token input has separate rates for regular input and cache reads.",

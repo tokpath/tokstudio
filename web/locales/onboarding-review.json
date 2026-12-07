@@ -1,0 +1,402 @@
+{
+  "当前无法取得 USD 到清算币种的有效参考汇率。支持逐项填写 ATG 单价。": {
+    "en": "A valid USD-to-settlement-currency reference rate is unavailable. You can enter each ATG rate manually.",
+    "ja": "米ドルから決済通貨への有効な参考レートを取得できません。ATG 単価は項目ごとに手入力できます。",
+    "ru": "Действующий справочный курс из USD в валюту расчётов недоступен. Ставки ATG можно ввести вручную.",
+    "hi": "USD से निपटान मुद्रा की वैध संदर्भ दर उपलब्ध नहीं है। आप हर ATG दर मैन्युअल रूप से दर्ज कर सकते हैं।",
+    "ms": "Kadar rujukan yang sah daripada USD ke mata wang penyelesaian tidak tersedia. Anda boleh memasukkan setiap kadar ATG secara manual.",
+    "th": "ไม่มีอัตราอ้างอิงที่ใช้ได้จาก USD ไปยังสกุลเงินชำระบัญชี คุณสามารถกรอกอัตรา ATG แต่ละรายการได้เอง"
+  },
+  "清算币种与 ATG 基础比例尚未生效。支持逐项填写 ATG 单价。": {
+    "en": "The settlement currency and base ATG ratio are pending. You can enter each ATG rate manually.",
+    "ja": "決済通貨と基本 ATG 比率はまだ発効していません。ATG 単価は項目ごとに手入力できます。",
+    "ru": "Валюта расчётов и базовый коэффициент ATG ещё не действуют. Ставки ATG можно ввести вручную.",
+    "hi": "निपटान मुद्रा और आधार ATG अनुपात अभी लागू नहीं हैं। आप हर ATG दर मैन्युअल रूप से दर्ज कर सकते हैं।",
+    "ms": "Mata wang penyelesaian dan nisbah asas ATG belum berkuat kuasa. Anda boleh memasukkan setiap kadar ATG secara manual.",
+    "th": "สกุลเงินชำระบัญชีและอัตราส่วน ATG พื้นฐานยังไม่มีผล คุณสามารถกรอกอัตรา ATG แต่ละรายการได้เอง"
+  },
+  "此批次有多行使用同一公开模型标识，请核对。": {
+    "en": "Several rows in this batch use the same public model ID. Review their IDs.",
+    "ja": "同じ公開モデル ID を使用する行が複数あります。ID を確認してください。",
+    "ru": "В этой партии несколько строк используют один ID публичной модели. Проверьте их.",
+    "hi": "इस बैच की कई पंक्तियों में एक ही सार्वजनिक मॉडल ID है। उनकी ID जाँचें।",
+    "ms": "Beberapa baris dalam kelompok ini menggunakan ID model awam yang sama. Semak ID masing-masing.",
+    "th": "หลายแถวในชุดนี้ใช้ ID โมเดลสาธารณะซ้ำกัน โปรดตรวจสอบ ID"
+  },
+  "当前连接没有唯一对应的供应商模型。请重新同步或选定准确的模型。": {
+    "en": "This connection has no unique supplier-model match. Sync again or select the exact model.",
+    "ja": "この接続に対応するサプライヤーモデルを一意に特定できません。再同期するか、正しいモデルを選択してください。",
+    "ru": "Для подключения нет однозначного совпадения с моделью поставщика. Повторите синхронизацию или выберите точную модель.",
+    "hi": "इस कनेक्शन में आपूर्तिकर्ता मॉडल का एकमात्र मिलान नहीं मिला। फिर से सिंक करें या सटीक मॉडल चुनें।",
+    "ms": "Tiada padanan model pembekal yang unik untuk sambungan ini. Segerakkan semula atau pilih model yang tepat.",
+    "th": "ไม่พบโมเดลผู้ให้บริการที่ตรงกันเพียงรายการเดียวในการเชื่อมต่อนี้ โปรดซิงค์ใหม่หรือเลือกโมเดลที่ตรงกัน"
+  },
+  "建议价使用官方短上下文基准价。使用较长上下文时，上游可能另计费用。": {
+    "en": "Suggested rates use the official short-context baseline. The upstream provider may charge different rates for longer contexts.",
+    "ja": "推奨単価には公式の短いコンテキストの基準単価を使用します。長いコンテキストには上流で別の料金が適用される場合があります。",
+    "ru": "Предлагаемые ставки основаны на официальном тарифе короткого контекста. Поставщик может тарифицировать длинный контекст иначе.",
+    "hi": "सुझाई गई दरें आधिकारिक छोटे कॉन्टेक्स्ट की आधार दर पर हैं। लंबे कॉन्टेक्स्ट पर प्रदाता अलग शुल्क ले सकता है।",
+    "ms": "Kadar cadangan menggunakan kadar asas rasmi konteks pendek. Pembekal huluan mungkin mengenakan kadar lain untuk konteks lebih panjang.",
+    "th": "อัตราแนะนำใช้ราคาฐานทางการสำหรับบริบทสั้น ผู้ให้บริการต้นทางอาจคิดอัตราต่างออกไปสำหรับบริบทที่ยาวขึ้น"
+  },
+  "未命中唯一的官方价目。仍可审核现有配置或填写 ATG 单价。": {
+    "en": "No unique official price match was found. You can review the current setup or enter ATG rates.",
+    "ja": "公式価格を一意に特定できません。現在の設定を確認するか、ATG 単価を入力できます。",
+    "ru": "Однозначное совпадение с официальным прайсом не найдено. Можно проверить текущие настройки или ввести ставки ATG.",
+    "hi": "आधिकारिक कीमत का एकमात्र मिलान नहीं मिला। आप मौजूदा सेटअप की समीक्षा कर सकते हैं या ATG दरें दर्ज कर सकते हैं।",
+    "ms": "Tiada padanan harga rasmi yang unik ditemui. Anda boleh menyemak persediaan semasa atau memasukkan kadar ATG.",
+    "th": "ไม่พบราคาอย่างเป็นทางการที่ตรงกันเพียงรายการเดียว คุณสามารถตรวจสอบการตั้งค่าปัจจุบันหรือกรอกอัตรา ATG"
+  },
+  "所选官方模型无法匹配，请核对供应商和模型名称。": {
+    "en": "The selected official model could not be matched. Check the provider and model name.",
+    "ja": "選択した公式モデルを照合できません。プロバイダーとモデル名を確認してください。",
+    "ru": "Выбранная официальная модель не найдена. Проверьте имя поставщика и модели.",
+    "hi": "चुने गए आधिकारिक मॉडल का मिलान नहीं हुआ। प्रदाता और मॉडल का नाम जाँचें।",
+    "ms": "Model rasmi yang dipilih tidak dapat dipadankan. Semak nama pembekal dan model.",
+    "th": "จับคู่โมเดลทางการที่เลือกไม่ได้ โปรดตรวจสอบผู้ให้บริการและชื่อโมเดล"
+  },
+  "命中已有公开模型，保留其计量模板与路由策略。": {
+    "en": "An existing public model matches. Its metering template and routing strategy are preserved.",
+    "ja": "既存の公開モデルに一致しました。計量テンプレートとルーティング方式は維持されます。",
+    "ru": "Найдена существующая публичная модель. Её схема измерения и стратегия маршрутизации сохранены.",
+    "hi": "मौजूदा सार्वजनिक मॉडल मिला। उसका मीटरिंग टेम्पलेट और रूटिंग रणनीति सुरक्षित हैं।",
+    "ms": "Model awam sedia ada sepadan. Templat pemeteran dan strategi penghalaannya dikekalkan.",
+    "th": "พบโมเดลสาธารณะที่มีอยู่ ระบบคงเทมเพลตการวัดและกลยุทธ์การกำหนดเส้นทางไว้"
+  },
+  "当前目录行尚未绑定公开模型。": {
+    "en": "This directory entry has no linked public model yet.",
+    "ja": "このカタログ項目には公開モデルがまだ関連付けられていません。",
+    "ru": "С этой записью каталога ещё не связана публичная модель.",
+    "hi": "इस कैटलॉग प्रविष्टि से अभी कोई सार्वजनिक मॉडल जुड़ा नहीं है।",
+    "ms": "Entri direktori ini belum dipautkan kepada model awam.",
+    "th": "รายการไดเรกทอรีนี้ยังไม่ได้เชื่อมโยงกับโมเดลสาธารณะ"
+  },
+  "同一供应商模型已关联多个公开标识，请选择要复核的公开模型。": {
+    "en": "This supplier model is linked to multiple public IDs. Select the public model to review.",
+    "ja": "このサプライヤーモデルは複数の公開 ID に関連付けられています。確認する公開モデルを選択してください。",
+    "ru": "Модель поставщика связана с несколькими публичными ID. Выберите публичную модель для проверки.",
+    "hi": "यह आपूर्तिकर्ता मॉडल कई सार्वजनिक ID से जुड़ा है। समीक्षा के लिए सार्वजनिक मॉडल चुनें।",
+    "ms": "Model pembekal ini dipautkan kepada beberapa ID awam. Pilih model awam untuk disemak.",
+    "th": "โมเดลผู้ให้บริการนี้เชื่อมโยงกับหลาย ID สาธารณะ โปรดเลือกโมเดลสาธารณะที่จะตรวจสอบ"
+  },
+  "此供应商模型已保存另一个公开标识，请在现有模型中处理重绑定。": {
+    "en": "This supplier model already has another saved public ID. Change the link in the existing model settings.",
+    "ja": "このサプライヤーモデルには別の公開 ID が保存されています。既存モデルの設定で関連付けを変更してください。",
+    "ru": "У модели поставщика уже сохранён другой публичный ID. Измените привязку в настройках существующей модели.",
+    "hi": "इस आपूर्तिकर्ता मॉडल का एक दूसरा सार्वजनिक ID पहले से सहेजा है। मौजूदा मॉडल की सेटिंग में लिंक बदलें।",
+    "ms": "Model pembekal ini sudah mempunyai ID awam tersimpan yang lain. Ubah pautan dalam tetapan model sedia ada.",
+    "th": "โมเดลผู้ให้บริการนี้มี ID สาธารณะอื่นที่บันทึกไว้แล้ว โปรดเปลี่ยนการเชื่อมโยงในการตั้งค่าโมเดลเดิม"
+  },
+  "请填写有效的公开模型标识。": {
+    "en": "Enter a valid public model ID.",
+    "ja": "有効な公開モデル ID を入力してください。",
+    "ru": "Введите допустимый ID публичной модели.",
+    "hi": "एक वैध सार्वजनिक मॉडल ID दर्ज करें।",
+    "ms": "Masukkan ID model awam yang sah.",
+    "th": "กรอก ID โมเดลสาธารณะที่ถูกต้อง"
+  },
+  "公开模型标识已存在，请明确选择已有模型或填写新的标识。": {
+    "en": "The public model ID already exists. Select the existing model or enter a new ID.",
+    "ja": "公開モデル ID は既に使われています。既存モデルを選択するか、新しい ID を入力してください。",
+    "ru": "Публичный ID модели уже существует. Выберите существующую модель или введите новый ID.",
+    "hi": "सार्वजनिक मॉडल ID पहले से मौजूद है। मौजूदा मॉडल चुनें या नया ID दर्ज करें।",
+    "ms": "ID model awam sudah wujud. Pilih model sedia ada atau masukkan ID baharu.",
+    "th": "ID โมเดลสาธารณะนี้มีอยู่แล้ว โปรดเลือกโมเดลเดิมหรือกรอก ID ใหม่"
+  },
+  "供应商连接未启用或协议未确定。": {
+    "en": "The supplier connection is disabled or its protocol is unresolved.",
+    "ja": "サプライヤー接続が無効か、プロトコルが未確定です。",
+    "ru": "Подключение поставщика отключено или его протокол ещё не определён.",
+    "hi": "आपूर्तिकर्ता कनेक्शन बंद है या उसका प्रोटोकॉल तय नहीं है।",
+    "ms": "Sambungan pembekal dinyahdayakan atau protokolnya belum ditentukan.",
+    "th": "การเชื่อมต่อผู้ให้บริการถูกปิดใช้งานหรือยังไม่ได้กำหนดโปรโตคอล"
+  },
+  "供应商目录使用了不同的协议，请重新同步。": {
+    "en": "The supplier directory uses a different protocol. Sync it again.",
+    "ja": "サプライヤーカタログのプロトコルが異なります。再同期してください。",
+    "ru": "Каталог поставщика использует другой протокол. Повторите синхронизацию.",
+    "hi": "आपूर्तिकर्ता कैटलॉग अलग प्रोटोकॉल का उपयोग करता है। इसे फिर से सिंक करें।",
+    "ms": "Direktori pembekal menggunakan protokol berbeza. Segerakkannya semula.",
+    "th": "ไดเรกทอรีของผู้ให้บริการใช้โปรโตคอลต่างกัน โปรดซิงค์ใหม่"
+  },
+  "请选择此协议支持且互不重复的公开调用能力。": {
+    "en": "Select distinct public operations that this protocol supports.",
+    "ja": "このプロトコルに対応する公開操作を重複なく選択してください。",
+    "ru": "Выберите уникальные публичные операции, поддерживаемые этим протоколом.",
+    "hi": "इस प्रोटोकॉल में समर्थित अलग-अलग सार्वजनिक ऑपरेशन चुनें।",
+    "ms": "Pilih operasi awam berbeza yang disokong oleh protokol ini.",
+    "th": "เลือกการดำเนินการสาธารณะที่โปรโตคอลนี้รองรับโดยไม่เลือกซ้ำ"
+  },
+  "目录资料不足以确认调用能力，请选择协议能力或运行能力验证。": {
+    "en": "The catalog details do not confirm a callable operation. Select one for this protocol or run a capability check.",
+    "ja": "カタログ情報から呼び出し可能な操作を確認できません。プロトコルに合う操作を選択するか、機能を検証してください。",
+    "ru": "Данных каталога недостаточно для подтверждения операции. Выберите операцию протокола или запустите проверку.",
+    "hi": "कैटलॉग डेटा से कॉल किए जा सकने वाले ऑपरेशन की पुष्टि नहीं होती। इस प्रोटोकॉल का ऑपरेशन चुनें या क्षमता की जाँच करें।",
+    "ms": "Butiran direktori belum mengesahkan operasi yang boleh dipanggil. Pilih operasi protokol atau jalankan semakan keupayaan.",
+    "th": "ข้อมูลในไดเรกทอรีไม่เพียงพอที่จะยืนยันการดำเนินการ โปรดเลือกการดำเนินการของโปรโตคอลหรือทดสอบความสามารถ"
+  },
+  "拟建立公开模型及计量模板。": {
+    "en": "Proposed new public model and metering template.",
+    "ja": "公開モデルと計量テンプレートの新規作成案です。",
+    "ru": "Предлагается создать публичную модель и схему измерения.",
+    "hi": "नया सार्वजनिक मॉडल और मीटरिंग टेम्पलेट प्रस्तावित हैं।",
+    "ms": "Model awam dan templat pemeteran baharu dicadangkan.",
+    "th": "เสนอสร้างโมเดลสาธารณะและเทมเพลตการวัดใหม่"
+  },
+  "当前连接线路已停用，保留此状态。": {
+    "en": "This connection’s route is disabled and remains in that state.",
+    "ja": "この接続のルートは無効です。この状態を維持します。",
+    "ru": "Маршрут подключения отключён, его состояние сохраняется.",
+    "hi": "इस कनेक्शन का रूट बंद है और इसी स्थिति में रहेगा।",
+    "ms": "Laluan sambungan ini dinyahdayakan dan status itu dikekalkan.",
+    "th": "เส้นทางของการเชื่อมต่อนี้ถูกปิดใช้งานและจะคงสถานะเดิม"
+  },
+  "拟追加供应商线路。": {
+    "en": "Proposed additional supplier route.",
+    "ja": "サプライヤールートの追加案です。",
+    "ru": "Предлагается добавить маршрут поставщика.",
+    "hi": "आपूर्तिकर्ता रूट जोड़ने का प्रस्ताव है।",
+    "ms": "Laluan pembekal tambahan dicadangkan.",
+    "th": "เสนอเพิ่มเส้นทางผู้ให้บริการ"
+  },
+  "连接内有多个已有供应商模型配置，请先核对。": {
+    "en": "This connection has several supplier-model configurations. Review them first.",
+    "ja": "この接続に複数のサプライヤーモデル設定があります。先に確認してください。",
+    "ru": "У подключения несколько конфигураций модели поставщика. Сначала проверьте их.",
+    "hi": "इस कनेक्शन में कई आपूर्तिकर्ता मॉडल कॉन्फ़िगरेशन हैं। पहले उनकी समीक्षा करें।",
+    "ms": "Sambungan ini mempunyai beberapa konfigurasi model pembekal. Semak dahulu.",
+    "th": "การเชื่อมต่อนี้มีการตั้งค่าโมเดลผู้ให้บริการหลายรายการ โปรดตรวจสอบก่อน"
+  },
+  "已有供应商模型停用或与公开能力不兼容，请审核现有配置。": {
+    "en": "The existing supplier model is disabled or incompatible with the public operations. Review its configuration.",
+    "ja": "既存のサプライヤーモデルが無効か、公開操作に対応していません。設定を確認してください。",
+    "ru": "Существующая модель поставщика отключена или несовместима с публичными операциями. Проверьте настройки.",
+    "hi": "मौजूदा आपूर्तिकर्ता मॉडल बंद है या सार्वजनिक ऑपरेशन के साथ संगत नहीं है। उसका कॉन्फ़िगरेशन जाँचें।",
+    "ms": "Model pembekal sedia ada dinyahdayakan atau tidak serasi dengan operasi awam. Semak konfigurasinya.",
+    "th": "โมเดลผู้ให้บริการเดิมถูกปิดใช้งานหรือเข้ากันไม่ได้กับการดำเนินการสาธารณะ โปรดตรวจสอบการตั้งค่า"
+  },
+  "供应商线路能力与已有公开模型不兼容。": {
+    "en": "The supplier route does not support the existing public model’s operations.",
+    "ja": "サプライヤールートは既存の公開モデルの操作に対応していません。",
+    "ru": "Маршрут поставщика не поддерживает операции существующей публичной модели.",
+    "hi": "आपूर्तिकर्ता रूट मौजूदा सार्वजनिक मॉडल के ऑपरेशन का समर्थन नहीं करता।",
+    "ms": "Laluan pembekal tidak menyokong operasi model awam sedia ada.",
+    "th": "เส้นทางผู้ให้บริการไม่รองรับการดำเนินการของโมเดลสาธารณะที่มีอยู่"
+  },
+  "该模型有未生效的计量或公开配置，请先核对计划。": {
+    "en": "This model has a pending metering or public configuration change. Review its schedule first.",
+    "ja": "このモデルには計量または公開設定の変更予定があります。先に予定を確認してください。",
+    "ru": "У модели есть запланированное изменение измерения или публичных настроек. Сначала проверьте его.",
+    "hi": "इस मॉडल का मीटरिंग या सार्वजनिक कॉन्फ़िगरेशन बदलाव लंबित है। पहले उसकी समय-सारणी जाँचें।",
+    "ms": "Model ini mempunyai perubahan pemeteran atau konfigurasi awam yang menunggu. Semak jadual dahulu.",
+    "th": "โมเดลนี้มีการเปลี่ยนการวัดหรือการตั้งค่าสาธารณะที่รอดำเนินการ โปรดตรวจสอบกำหนดการก่อน"
+  },
+  "已有价本的改价需要填写生效时间。": {
+    "en": "An effective time is required to change an existing price book.",
+    "ja": "既存の価格表を改定するには発効日時が必要です。",
+    "ru": "Для изменения действующего прайса необходимо указать время вступления в силу.",
+    "hi": "मौजूदा मूल्य सूची बदलने के लिए प्रभावी समय आवश्यक है।",
+    "ms": "Masa berkuat kuasa diperlukan untuk mengubah buku harga sedia ada.",
+    "th": "ต้องระบุเวลาที่มีผลเพื่อเปลี่ยนสมุดราคาที่มีอยู่"
+  },
+  "生效时间需要晚于预览时间。": {
+    "en": "The effective time must be later than the preview time.",
+    "ja": "発効日時はプレビュー時刻より後に設定してください。",
+    "ru": "Время вступления в силу должно быть позже времени предпросмотра.",
+    "hi": "प्रभावी समय पूर्वावलोकन के समय के बाद होना चाहिए।",
+    "ms": "Masa berkuat kuasa mesti selepas masa pratonton.",
+    "th": "เวลาที่มีผลต้องอยู่หลังเวลาที่สร้างตัวอย่าง"
+  },
+  "所选经营方 {operator} 不在直属下级范围内。": {
+    "en": "The selected operator {operator} is outside the direct-child scope.",
+    "ja": "選択した運営事業者 {operator} は直下の事業者ではありません。",
+    "ru": "Выбранный оператор {operator} не является прямым подчинённым.",
+    "hi": "चुना गया ऑपरेटर {operator} प्रत्यक्ष अधीनस्थ दायरे में नहीं है।",
+    "ms": "Pengendali yang dipilih {operator} di luar skop bawahan langsung.",
+    "th": "ผู้ดำเนินการที่เลือก {operator} ไม่ได้อยู่ใต้การดูแลโดยตรง"
+  },
+  "已有公开模型处于全局停用状态，请先在公开模型中核对。": {
+    "en": "The existing public model is globally disabled. Review it in Public models first.",
+    "ja": "既存の公開モデルは全体で無効です。先に公開モデルの設定を確認してください。",
+    "ru": "Существующая публичная модель глобально отключена. Сначала проверьте её в разделе публичных моделей.",
+    "hi": "मौजूदा सार्वजनिक मॉडल पूरे सिस्टम में बंद है। पहले सार्वजनिक मॉडल अनुभाग में उसकी समीक्षा करें।",
+    "ms": "Model awam sedia ada dinyahdayakan secara menyeluruh. Semak dahulu dalam Model awam.",
+    "th": "โมเดลสาธารณะเดิมถูกปิดใช้งานทั่วทั้งระบบ โปรดตรวจสอบในโมเดลสาธารณะก่อน"
+  },
+  "{target} 已有不同的上架或授权计划，请先核对。": {
+    "en": "{target} has a different listing or authorization plan. Review it first.",
+    "ja": "{target} には別の掲載または認可の予定があります。先に確認してください。",
+    "ru": "У {target} уже есть другой план публикации или авторизации. Сначала проверьте его.",
+    "hi": "{target} की अलग लिस्टिंग या प्राधिकरण योजना है। पहले उसकी समीक्षा करें।",
+    "ms": "{target} mempunyai rancangan penyenaraian atau kebenaran yang berbeza. Semak dahulu.",
+    "th": "{target} มีแผนแสดงรายการหรือให้สิทธิ์ต่างจากที่เลือก โปรดตรวจสอบก่อน"
+  },
+  "{target} 曾经调整上架或授权，需要填写生效时间。": {
+    "en": "The listing or authorization for {target} has changed before. Enter an effective time.",
+    "ja": "{target} の掲載または認可は変更履歴があります。発効日時を入力してください。",
+    "ru": "Публикация или авторизация для {target} уже менялась. Укажите время вступления в силу.",
+    "hi": "{target} की लिस्टिंग या प्राधिकरण पहले बदला है। प्रभावी समय दर्ज करें।",
+    "ms": "Penyenaraian atau kebenaran untuk {target} pernah diubah. Masukkan masa berkuat kuasa.",
+    "th": "รายการหรือสิทธิ์ของ {target} เคยเปลี่ยนมาก่อน โปรดกรอกเวลาที่มีผล"
+  },
+  "拟为本经营方上架模型。": {
+    "en": "Proposed listing for this operator.",
+    "ja": "この運営事業者でのモデル掲載案です。",
+    "ru": "Предлагается опубликовать модель для этого оператора.",
+    "hi": "इस ऑपरेटर के लिए मॉडल लिस्टिंग प्रस्तावित है।",
+    "ms": "Penyenaraian untuk pengendali ini dicadangkan.",
+    "th": "เสนอแสดงโมเดลสำหรับผู้ดำเนินการรายนี้"
+  },
+  "拟为 {target} 开通模型授权。": {
+    "en": "Proposed model authorization for {target}.",
+    "ja": "{target} へのモデル認可案です。",
+    "ru": "Предлагается авторизовать модель для {target}.",
+    "hi": "{target} के लिए मॉडल प्राधिकरण प्रस्तावित है।",
+    "ms": "Kebenaran model untuk {target} dicadangkan.",
+    "th": "เสนอให้สิทธิ์โมเดลแก่ {target}"
+  },
+  "价本 {scope} 已有活动价，保留原活动价及时间。": {
+    "en": "Price book {scope} has a promotion. Its rate and schedule are preserved.",
+    "ja": "価格表 {scope} には割引価格があります。単価と期間を維持します。",
+    "ru": "В прайсе {scope} есть акция. Её ставка и сроки сохраняются.",
+    "hi": "मूल्य सूची {scope} में प्रमोशन है। उसकी दर और समय-सारणी सुरक्षित हैं।",
+    "ms": "Buku harga {scope} mempunyai promosi. Kadar dan jadualnya dikekalkan.",
+    "th": "สมุดราคา {scope} มีโปรโมชัน ระบบคงอัตราและกำหนดเวลาเดิมไว้"
+  },
+  "价本 {scope} 的单价项 {component} 不属于当前计量模板。": {
+    "en": "Rate component {component} in price book {scope} is outside the current metering template.",
+    "ja": "価格表 {scope} の料金項目 {component} は現在の計量テンプレートに含まれません。",
+    "ru": "Компонент ставки {component} в прайсе {scope} отсутствует в текущей схеме измерения.",
+    "hi": "मूल्य सूची {scope} का दर घटक {component} मौजूदा मीटरिंग टेम्पलेट में नहीं है।",
+    "ms": "Komponen kadar {component} dalam buku harga {scope} tiada dalam templat pemeteran semasa.",
+    "th": "องค์ประกอบอัตรา {component} ในสมุดราคา {scope} อยู่นอกเทมเพลตการวัดปัจจุบัน"
+  },
+  "价本 {scope} 采用跟随规则，该规则已保留。": {
+    "en": "Price book {scope} follows another book. Its rule is preserved.",
+    "ja": "価格表 {scope} には連動ルールがあります。このルールを維持します。",
+    "ru": "Прайс {scope} использует связанное ценообразование. Его правило сохраняется.",
+    "hi": "मूल्य सूची {scope} दूसरी सूची पर आधारित है। उसका नियम सुरक्षित है।",
+    "ms": "Buku harga {scope} mengikut buku lain. Peraturannya dikekalkan.",
+    "th": "สมุดราคา {scope} อ้างอิงสมุดราคาอื่น ระบบคงกฎเดิมไว้"
+  },
+  "价本 {scope} 采用跟随规则，请在定价工作台审核改价。": {
+    "en": "Price book {scope} follows another book. Review its rate change in the pricing workspace.",
+    "ja": "価格表 {scope} は別の価格表と連動しています。価格設定で改定内容を確認してください。",
+    "ru": "Прайс {scope} зависит от другого прайса. Проверьте изменение в разделе ценообразования.",
+    "hi": "मूल्य सूची {scope} दूसरी सूची पर आधारित है। दर का बदलाव मूल्य निर्धारण कार्यक्षेत्र में जाँचें।",
+    "ms": "Buku harga {scope} mengikut buku lain. Semak perubahan kadar dalam ruang kerja penetapan harga.",
+    "th": "สมุดราคา {scope} อ้างอิงสมุดราคาอื่น โปรดตรวจสอบการเปลี่ยนอัตราในพื้นที่ตั้งราคา"
+  },
+  "价本 {scope} 需要填写 ATG 单价（{components}）。": {
+    "en": "Price book {scope} needs ATG rates for {components}.",
+    "ja": "価格表 {scope} の {components} に ATG 単価を入力してください。",
+    "ru": "Для прайса {scope} нужны ставки ATG по позициям {components}.",
+    "hi": "मूल्य सूची {scope} के लिए {components} की ATG दरें दर्ज करें।",
+    "ms": "Buku harga {scope} memerlukan kadar ATG untuk {components}.",
+    "th": "สมุดราคา {scope} ต้องระบุอัตรา ATG สำหรับ {components}"
+  },
+  "拟为价本 {scope} 发布常规价。": {
+    "en": "Proposed regular rates for price book {scope}.",
+    "ja": "価格表 {scope} の通常料金の公開案です。",
+    "ru": "Предлагается опубликовать обычные ставки для прайса {scope}.",
+    "hi": "मूल्य सूची {scope} के लिए नियमित दरें प्रस्तावित हैं।",
+    "ms": "Kadar biasa dicadangkan untuk buku harga {scope}.",
+    "th": "เสนอเผยแพร่อัตราปกติสำหรับสมุดราคา {scope}"
+  },
+  "价本 {scope} 已有生效计划，请先在定价工作台核对。": {
+    "en": "Price book {scope} has a scheduled change. Review it in the pricing workspace first.",
+    "ja": "価格表 {scope} に変更予定があります。先に価格設定で確認してください。",
+    "ru": "У прайса {scope} есть запланированное изменение. Сначала проверьте его в разделе ценообразования.",
+    "hi": "मूल्य सूची {scope} में बदलाव निर्धारित है। पहले मूल्य निर्धारण कार्यक्षेत्र में इसकी समीक्षा करें।",
+    "ms": "Buku harga {scope} mempunyai perubahan berjadual. Semak dahulu dalam ruang kerja penetapan harga.",
+    "th": "สมุดราคา {scope} มีการเปลี่ยนแปลงตามกำหนด โปรดตรวจสอบในพื้นที่ตั้งราคาก่อน"
+  },
+  "改动现有价本 {scope} 前，请确认更新已有价。": {
+    "en": "Confirm updates to existing rates before changing price book {scope}.",
+    "ja": "価格表 {scope} を変更する前に、既存料金の更新を確認してください。",
+    "ru": "Подтвердите обновление существующих ставок перед изменением прайса {scope}.",
+    "hi": "मूल्य सूची {scope} बदलने से पहले मौजूदा दरों के अपडेट की पुष्टि करें।",
+    "ms": "Sahkan kemas kini kadar sedia ada sebelum mengubah buku harga {scope}.",
+    "th": "ยืนยันการปรับอัตราปัจจุบันก่อนเปลี่ยนสมุดราคา {scope}"
+  },
+  "媒体建议价采用 Bifrost 价目中可明确匹配的计量单位。": {
+    "en": "Suggested media rates use explicitly matching units from the Bifrost price sheet.",
+    "ja": "メディアの推奨料金には、Bifrost 価格表の明確に一致する計量単位を使用します。",
+    "ru": "Предлагаемые ставки для медиа используют явно совпадающие единицы из прайса Bifrost.",
+    "hi": "मीडिया की सुझाई गई दरें Bifrost मूल्य सूची की स्पष्ट रूप से मेल खाने वाली इकाइयों का उपयोग करती हैं।",
+    "ms": "Kadar media yang dicadangkan menggunakan unit yang sepadan dengan jelas daripada helaian harga Bifrost.",
+    "th": "อัตราสื่อที่แนะนำใช้หน่วยที่ตรงกันอย่างชัดเจนจากตารางราคาของ Bifrost"
+  },
+  "本次预览已过期，请重新生成预览。": {
+    "en": "This preview has expired. Generate a new one.",
+    "ja": "プレビューの有効期限が切れました。再生成してください。",
+    "ru": "Срок действия предпросмотра истёк. Создайте новый.",
+    "hi": "इस पूर्वावलोकन की अवधि समाप्त हो गई है। नया पूर्वावलोकन बनाएँ।",
+    "ms": "Pratonton ini telah tamat tempoh. Jana pratonton baharu.",
+    "th": "ตัวอย่างนี้หมดอายุแล้ว โปรดสร้างตัวอย่างใหม่"
+  },
+  "生效时间已过，请重新选择时间并生成预览。": {
+    "en": "The effective time has passed. Select a new time and generate a preview.",
+    "ja": "発効日時を過ぎました。新しい日時を選んでプレビューを作成してください。",
+    "ru": "Время вступления в силу прошло. Выберите новое время и создайте предпросмотр.",
+    "hi": "प्रभावी समय बीत चुका है। नया समय चुनें और पूर्वावलोकन बनाएँ।",
+    "ms": "Masa berkuat kuasa telah berlalu. Pilih masa baharu dan jana pratonton.",
+    "th": "เวลาที่มีผลผ่านไปแล้ว โปรดเลือกเวลาใหม่และสร้างตัวอย่าง"
+  },
+  "预览后模型、连接、价格或授权已变化，请重新生成预览。": {
+    "en": "The model, connection, price or authorization changed after the preview. Generate a new preview.",
+    "ja": "プレビュー後にモデル、接続、価格、または認可が変更されました。プレビューを再生成してください。",
+    "ru": "После предпросмотра изменилась модель, подключение, цена или авторизация. Создайте новый предпросмотр.",
+    "hi": "पूर्वावलोकन के बाद मॉडल, कनेक्शन, मूल्य या प्राधिकरण बदल गया है। नया पूर्वावलोकन बनाएँ।",
+    "ms": "Model, sambungan, harga atau kebenaran berubah selepas pratonton. Jana pratonton baharu.",
+    "th": "โมเดล การเชื่อมต่อ ราคา หรือสิทธิ์เปลี่ยนหลังจากสร้างตัวอย่าง โปรดสร้างตัวอย่างใหม่"
+  },
+  "发布校验失败，请核对同一模型的路线、计量、价本及授权计划。": {
+    "en": "Publication validation failed. Review this model’s routes, metering, price books and authorization plans.",
+    "ja": "公開時の検証に失敗しました。モデルのルート、計量、価格表、認可の予定を確認してください。",
+    "ru": "Проверка публикации не пройдена. Проверьте маршруты модели, измерение, прайсы и планы авторизации.",
+    "hi": "प्रकाशन सत्यापन विफल रहा। इस मॉडल के रूट, मीटरिंग, मूल्य सूचियाँ और प्राधिकरण योजनाएँ जाँचें।",
+    "ms": "Pengesahan penerbitan gagal. Semak laluan, pemeteran, buku harga dan pelan kebenaran model ini.",
+    "th": "การตรวจสอบการเผยแพร่ล้มเหลว โปรดตรวจสอบเส้นทาง การวัด สมุดราคา และแผนให้สิทธิ์ของโมเดลนี้"
+  },
+  "未能保存此模型。可以重试本次发布。": {
+    "en": "This model could not be saved. You can retry this publication.",
+    "ja": "モデルを保存できませんでした。公開を再試行できます。",
+    "ru": "Не удалось сохранить модель. Можно повторить публикацию.",
+    "hi": "यह मॉडल सहेजा नहीं जा सका। आप प्रकाशन फिर से आज़मा सकते हैं।",
+    "ms": "Model ini tidak dapat disimpan. Anda boleh mencuba penerbitan ini semula.",
+    "th": "บันทึกโมเดลนี้ไม่ได้ คุณสามารถลองเผยแพร่อีกครั้ง"
+  },
+  "匹配到多个官方模型，请明确选择价目来源。": {
+    "en": "Several official models match. Select the price source explicitly.",
+    "ja": "公式モデルが複数一致しました。価格の出典を選択してください。",
+    "ru": "Найдено несколько официальных моделей. Выберите источник цен.",
+    "hi": "कई आधिकारिक मॉडल मिले। मूल्य स्रोत स्पष्ट रूप से चुनें।",
+    "ms": "Beberapa model rasmi sepadan. Pilih sumber harga secara khusus.",
+    "th": "พบโมเดลทางการที่ตรงกันหลายรายการ โปรดเลือกแหล่งราคาให้ชัดเจน"
+  },
+  "调用能力 {operation} 的验证明确失败，请修正连接或重新验证。": {
+    "en": "Verification of {operation} failed. Correct the connection or run verification again.",
+    "ja": "{operation} の検証に失敗しました。接続を修正するか、再度検証してください。",
+    "ru": "Проверка операции {operation} не пройдена. Исправьте подключение или повторите проверку.",
+    "hi": "{operation} का सत्यापन विफल रहा। कनेक्शन ठीक करें या फिर से सत्यापित करें।",
+    "ms": "Pengesahan {operation} gagal. Betulkan sambungan atau jalankan pengesahan semula.",
+    "th": "การตรวจสอบ {operation} ล้มเหลว โปรดแก้ไขการเชื่อมต่อหรือตรวจสอบอีกครั้ง"
+  },
+  "调用能力 {operation} 的最近验证未完成，请检查验证结果。": {
+    "en": "The latest check for {operation} did not complete. Review the verification result.",
+    "ja": "{operation} の最新の検証は完了していません。検証結果を確認してください。",
+    "ru": "Последняя проверка операции {operation} не завершена. Проверьте результат.",
+    "hi": "{operation} की सबसे हाल की जाँच पूरी नहीं हुई। सत्यापन परिणाम देखें।",
+    "ms": "Semakan terkini untuk {operation} belum selesai. Semak hasil pengesahan.",
+    "th": "การตรวจสอบ {operation} ครั้งล่าสุดไม่เสร็จสมบูรณ์ โปรดตรวจสอบผล"
+  },
+  "此连接的线路曾被移除，请在路由配置中处理重新启用。": {
+    "en": "A route for this connection was removed. Restore it in routing configuration.",
+    "ja": "この接続のルートは削除済みです。ルーティング設定から復元してください。",
+    "ru": "Маршрут этого подключения был удалён. Восстановите его в настройках маршрутизации.",
+    "hi": "इस कनेक्शन का रूट हटाया गया था। उसे रूटिंग कॉन्फ़िगरेशन में फिर से चालू करें।",
+    "ms": "Laluan bagi sambungan ini telah dialih keluar. Pulihkannya dalam konfigurasi penghalaan.",
+    "th": "เส้นทางของการเชื่อมต่อนี้เคยถูกนำออก โปรดกู้คืนในการตั้งค่าเส้นทาง"
+  }
+}

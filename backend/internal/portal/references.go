@@ -60,6 +60,28 @@ func (a *Application) references(c *gin.Context) {
 		}
 	}
 	switch kind {
+	case "official-models":
+		if customer || operator != a.Installation.OperatorID {
+			handleError(c, organization.ErrForbidden)
+			return
+		}
+		if !require("catalog.manage") {
+			return
+		}
+		rows, e := a.ModelPricing.SearchDirectory(ctx, query, c.Query("provider"))
+		if e != nil {
+			handleError(c, e)
+			return
+		}
+		for _, row := range rows {
+			items = append(items, referenceChoice{
+				Value: row.Provider + "/" + row.ID,
+				Label: humanJoin(row.Name, row.ProviderName, row.ID),
+				Defaults: gin.H{
+					"provider": row.Provider, "model": row.ID, "official_model": row,
+				},
+			})
+		}
 	case "pricing-models":
 		if customer || operator != a.Installation.OperatorID || !require("catalog.manage") {
 			return

@@ -178,7 +178,15 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
   const canRead = customer ? session?.kind === "customer" : canReadResource(workspace, resourceName);
   const viewer = resourceViewerKey(session, workspace);
-  const data = useQuery({ ...resourcePageQuery(operatorID, resource, filters, viewer, record), enabled: canRead && appliedLocation !== "" && appliedLocation === loadedLocation, refetchInterval: query => resourceName === "pricing" ? pricingRefetchInterval(query.state.data) : ["domains", "jobs"].includes(resourceName) ? 15_000 : false });
+  const data = useQuery({
+    ...resourcePageQuery(operatorID, resource, filters, viewer, record),
+    enabled: canRead && appliedLocation !== "" && appliedLocation === loadedLocation,
+    refetchInterval: query => {
+      if (resourceName === "pricing") return pricingRefetchInterval(query.state.data);
+      if (resourceName === "bifrost") return query.state.data?.items.some(row => row.values.sync_requested === true) ? 3000 : false;
+      return ["domains", "jobs"].includes(resourceName) ? 15_000 : false;
+    },
+  });
   const topupRows = customer && resourceName === "topups" ? data.data?.items : undefined;
   const now = useOrderDeadlineClock(topupRows?.map(row => String(row.values.expires_at ?? "")) || []);
   if (!canRead) return <Empty title={t("没有查看权限")}>{t("此页面需要当前经营方明确授予相应权限。")}</Empty>;
@@ -751,7 +759,7 @@ export function resourceValueText(value: JSONValue | undefined, field: string | 
   if (field === "record_kind") return recordKindLabel(value, locale);
   if (["collection_status","payout_status"].includes(field || "")) return translate(locale,value);
   if (field === "readiness_note") return value.split("、").map(part=>translate(locale,part)).join(locale==="zh"?"、":", ");
-  if (field && ["mode_label", "configuration_note", "scope_label", "metric_name", "direction_name", "api_entry_note", "reserved_note", "payment_hold", "applicant_kind"].includes(field)) return translate(locale,value);
+  if (field && ["mode_label", "configuration_note", "scope_label", "metric_name", "direction_name", "api_entry_note", "reserved_note", "payment_hold", "applicant_kind", "sync_note"].includes(field)) return translate(locale,value);
   if (field === "action") return translate(locale, ({registration:"注册",new_purchase:"新购",renewal:"续费",model_usage:"模型调用",activity:"营销活动",withdrawal:"佣金提现",balance_withdrawal:"余额提现",customer_login:"登录",all_new_business:"所有新增业务"} as Record<string,string>)[value] || value);
   if (field && enumLabelsByField[field]?.[value]) return translate(locale, enumLabelsByField[field][value]);
   if (field && ["status", "state", "fee_status", "request_status"].includes(field)) return translate(locale, statusLabels[value] || value);

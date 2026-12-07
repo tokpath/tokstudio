@@ -62,7 +62,8 @@ func (b *Bifrost) mediaClient() *http.Client {
 			return nil, ErrInvalidRequest
 		}
 		for _, ip := range ips {
-			if !network.IsPublicIP(ip) && !(b.config.AllowTestLoopback && ip.IsLoopback()) {
+			if (!ip.IsGlobalUnicast() || !network.IsPublicIP(ip) || network.IsMetadataEndpoint(ip)) &&
+				!(b.config.AllowTestLoopback && ip.IsLoopback()) {
 				return nil, ErrInvalidRequest
 			}
 		}

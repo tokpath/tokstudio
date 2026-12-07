@@ -37,6 +37,7 @@ var credentialNameSchema string
 //go:embed commerce_schema_10_subscription_connections.sql
 //go:embed commerce_schema_11_subscription_text_only.sql
 //go:embed commerce_schema_12_price_notification_audiences.sql
+//go:embed commerce_schema_13_supplier_connections.sql
 var commerceMigrationFS embed.FS
 
 //go:embed commerce_schema_03_supplier_models.sql
@@ -69,10 +70,13 @@ var subscriptionTextOnlySchema string
 //go:embed commerce_schema_12_price_notification_audiences.sql
 var priceNotificationAudiencesSchema string
 
+//go:embed commerce_schema_13_supplier_connections.sql
+var supplierConnectionsSchema string
+
 func CommerceMigrations() (string, fs.FS) { return "catalog_v2", commerceMigrationFS }
 
 func CommerceSchema() string {
-	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema
+	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema
 }
 
 var ErrCatalogForbidden = errors.New("catalog action outside operator authority")
@@ -344,6 +348,9 @@ func (s CommerceCatalog) saveUpstream(ctx context.Context, actor string, in Upst
 	if in.Enabled && len(in.Capabilities) == 0 {
 		return modelruntime.ErrUnsupported
 	}
+	if err := s.checkSupplierConnectionRoute(ctx, in); err != nil {
+		return err
+	}
 	for i, c := range in.Capabilities {
 		if !publicOperation(c.Operation) {
 			return ErrInvalidInput
@@ -483,12 +490,22 @@ func (s CommerceCatalog) saveCredential(ctx context.Context, actor, id, provider
 // to this upstream's provider; one provider's key can never leak to another.
 func (s CommerceCatalog) ResolveCredential(ctx context.Context, upstreamID, credentialID string) (modelruntime.Credential, error) {
 	var row struct {
-		ID, ProviderID, Ciphertext string
-		Enabled                    bool
+		ID, Ciphertext, BaseURL, Adapter string
+		Definition                       []byte
 	}
-	e := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials AS c").Select("c.id,c.provider_id,c.ciphertext,c.enabled").Joins("JOIN tokenhub_upstreams u ON u.provider_id=c.provider_id AND u.id=? AND u.definition->>'credential_id'=c.id AND (u.definition->>'enabled')::boolean=true", upstreamID).Where("c.id=? AND c.enabled=true AND c.subscription_kind=''", credentialID).Take(&row).Error
+	e := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials AS c").
+		Select("c.id,c.ciphertext,u.definition,COALESCE(sc.base_url,'') AS base_url,COALESCE(sc.adapter,'') AS adapter").
+		Joins("JOIN tokenhub_upstreams u ON u.provider_id=c.provider_id AND u.id=? AND u.definition->>'credential_id'=c.id AND (u.definition->>'enabled')::boolean=true", upstreamID).
+		Joins("LEFT JOIN tokenhub_supplier_connections sc ON sc.credential_id=c.id").
+		Where("c.id=? AND c.enabled=true AND c.subscription_kind=''", credentialID).Take(&row).Error
 	if e != nil {
 		return modelruntime.Credential{}, e
+	}
+	if row.BaseURL != "" {
+		var route UpstreamModel
+		if json.Unmarshal(row.Definition, &route) != nil || !supplierConnectionRouteAllowed(row.BaseURL, row.Adapter, route) {
+			return modelruntime.Credential{}, ErrSupplierConnectionEndpoint
+		}
 	}
 	plain, e := platformcrypto.Open(s.EncryptionKey, row.Ciphertext)
 	if e != nil {

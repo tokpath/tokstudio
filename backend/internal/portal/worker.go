@@ -529,6 +529,7 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 	var workers sync.WaitGroup
 	generalWake, imageWake, discoveryWake := newWorkerWake(), newWorkerWake(), newWorkerWake()
 	pricingWake, renewalsWake := make(chan struct{}, 1), make(chan struct{}, 1)
+	directoryWake := make(chan struct{}, 1)
 	generalQueues := a.generalWorkerQueues()
 	imageQueues := []workerQueue{{imageTaskQueue, "image_task", func(ctx context.Context, owner string) error {
 		return a.runPortalJobs(ctx, imageTaskQueue, owner, 1)
@@ -553,6 +554,7 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 					imageWake.send(name)
 					discoveryWake.send(name)
 					signalWorker(pricingWake)
+					signalWorker(directoryWake)
 					signalWorker(renewalsWake)
 				case imageTaskQueue:
 					imageWake.send(name)
@@ -560,6 +562,8 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 					discoveryWake.send(name)
 				case "model_pricing":
 					signalWorker(pricingWake)
+				case "model_directory":
+					signalWorker(directoryWake)
 				case "renewals":
 					signalWorker(renewalsWake)
 				default:
@@ -576,7 +580,12 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 		})
 	})
 	if a.ModelPricing != nil {
-		workers.Go(func() { a.runModelPricingSync(ctx, pricingWake, report) })
+		workers.Go(func() {
+			runModelReferenceSync(ctx, "model_pricing", pricingWake, report, a.ModelPricing.NextSyncAt, a.ModelPricing.RunSync)
+		})
+		workers.Go(func() {
+			runModelReferenceSync(ctx, "model_directory", directoryWake, report, a.ModelPricing.NextDirectorySyncAt, a.ModelPricing.RunDirectorySync)
+		})
 	}
 	kvoucherWake := make(chan struct{}, 1)
 	workers.Go(func() {

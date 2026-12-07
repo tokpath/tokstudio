@@ -165,20 +165,20 @@ func minTime(first, second time.Time) time.Time {
 	return first
 }
 
-func (a *Application) runModelPricingSync(ctx context.Context, wake <-chan struct{}, report func(string, error)) {
+func runModelReferenceSync(ctx context.Context, task string, wake <-chan struct{}, report func(string, error), nextSyncAt func(context.Context) (time.Time, error), runSync func(context.Context) error) {
 	const fallback = time.Minute
 	for ctx.Err() == nil {
 		wait := fallback
-		next, err := a.ModelPricing.NextSyncAt(ctx)
+		next, err := nextSyncAt(ctx)
 		if err == nil && !time.Now().Before(next) {
-			err = a.ModelPricing.RunSync(ctx)
+			err = runSync(ctx)
 			wait = workerDiscoveryActive
 		} else if err == nil {
 			wait = min(wait, time.Until(next))
 		} else {
 			wait = workerDiscoveryActive
 		}
-		report("model_pricing", err)
+		report(task, err)
 		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():

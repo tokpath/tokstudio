@@ -489,6 +489,27 @@ for (const pathname of ['/v1/auth/login', '/v1/auth/registrations', '/v1/auth/re
 for (const pathname of ['/v1/operators/{operatorId}/staff', '/v1/operators/{operatorId}/operators/{id}/invite_owner']) {
   paths[pathname].post.responses['200'].description += '. An existing-account manual invitation includes its access_url during the 72-hour validity window and until acceptance.';
 }
+const officialModelRates={
+  type:'object',additionalProperties:decimal,
+  description:'Published USD per million tokens. Keys may include input, output, cache_read, cache_write, input_audio, output_audio and reasoning. Omitted dimensions have no published price.',
+};
+schemas.OfficialModelReference=obj({
+  provider:str,provider_name:str,id:str,name:str,canonical_id:str,aliases:array(str),
+  input_modalities:array(str),output_modalities:array(str),
+  limits:obj({context:integer,input:integer,output:integer}),
+  pricing:obj({currency:{const:'USD'},base:officialModelRates,tiers:array(obj({above_input_tokens:integer,rates:officialModelRates}))},['currency']),
+  status:str,last_updated:str,source:{const:'models.dev'},source_url:{type:'string',format:'uri'},
+  version:str,synced_at:timestamp,
+},['provider','provider_name','id','name','input_modalities','output_modalities','limits','pricing','source','source_url','version','synced_at']);
+schemas.OfficialModelReferencePage=obj({items:array(obj({
+  value:str,label:str,defaults:obj({provider:str,model:str,official_model:ref('OfficialModelReference')}),
+})),next_cursor:str},['items']);
+const officialModelReferences=add('get','/v1/operators/{operatorId}/references/official-models',
+  'Search up to 30 locally cached first-party model offers by model name or alias','OfficialModelReferencePage',
+  null,'browser',{'x-required-permission':'catalog.manage','x-platform-only':true});
+officialModelReferences.parameters.push(query('q','Model name, exact ID, or alias. At most 200 characters.'),
+  query('provider','Optional models.dev provider ID. For Gemini, google or gemini selects Google.'));
+require('./onboarding-openapi.cjs')({ add, schemas, schema, obj, array, str, bool, integer, uuid, priceDecimal, req, ts, vm, fs, path, root });
  const document={openapi:'3.1.0',info:{title:'TokenHub API',version:'0.1.0',description:'Actual new application contract. Direct API paths start /v1 or, for Gemini generation, /v1beta/models. Browser reverse proxy paths start /api/v1 and strip /api before Gin. Customer and staff use HttpOnly tokenhub_session; model clients use a brand-bound API key in the chosen protocol’s authentication header. All money/ATG amounts are exact decimal strings. MONEY denotes the independently configured global settlement currency; actual original-currency transfers and supplier reference, reported and statement costs remain separate. Per-payment currency quotes prefer the payment provider and fall back to the configured Frankfurter source. These quotes determine only the payable amount for that order; assets, supplier costs and cross-currency profit are never converted. Domain ownership, permission and business state are enforced server-side. This contract covers all model endpoints and core browser flows; operator commands use explicit request schemas derived from the actual typed workflows and reviewed technical DTOs.'},servers:[{url:'/',description:'API origin; browser proxy prefixes /api'}],paths,components:{securitySchemes:{BrowserSession:{type:'apiKey',in:'cookie',name:'tokenhub_session',description:'HttpOnly, SameSite=Lax, Secure in production. Staff and customer contexts have independent kinds and exact operator permissions.'},ModelKey:{type:'http',scheme:'bearer',bearerFormat:'TokenHub API Key'}},parameters:{IdempotencyKey:{name:'Idempotency-Key',in:'header',required:true,description:'A stable UUID generated for one browser action. Retry the same action with the same key; a new deliberate action uses a new UUID.',schema:uuid},CSRF:{name:'X-CSRF-Token',in:'header',required:true,description:'csrf_token from authenticated /v1/auth/me or login response; same-origin required for browser writes.',schema:str}},schemas}};
 function validateRefs(value,location='$'){if(!value||typeof value!=='object')return;if(typeof value.$ref==='string'){if(!value.$ref.startsWith('#/'))throw new Error(`External reference at ${location}`);let current=document;for(const part of value.$ref.slice(2).split('/').map(v=>v.replace(/~1/g,'/').replace(/~0/g,'~'))){if(!current||!Object.prototype.hasOwnProperty.call(current,part))throw new Error(`Unresolved ${value.$ref} at ${location}`);current=current[part];}}for(const[k,v]of Object.entries(value))validateRefs(v,location+'.'+k)}
 document.components.securitySchemes.PartnerKey = {type:'http',scheme:'bearer',description:'Long-lived credential scoped to the issuing operator and brand.'};

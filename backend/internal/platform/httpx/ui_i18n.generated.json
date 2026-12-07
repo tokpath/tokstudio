@@ -584,6 +584,15 @@
     "Cari Base URL, Key aplikasi dan kod permintaan anda di sini.",
     "ค้นหา Base URL, Key แอป และโค้ดคำขอที่นี่"
   ],
+  "Bifrost 参考价用于观察供应商成本和选路，models.dev 原厂公开价用于公开模型上架。两个来源均每 24 小时同步，失败时保留上次成功的数据。": [
+    "Bifrost 参考价用于观察供应商成本和选路，models.dev 原厂公开价用于公开模型上架。两个来源均每 24 小时同步，失败时保留上次成功的数据。",
+    "Bifrost reference prices support supplier cost monitoring and routing. First-party prices from models.dev support public model onboarding. Both sources refresh every 24 hours and keep the last successful data if a refresh fails.",
+    "Bifrost の参考価格は供給元のコスト確認と経路選択に、models.dev の提供元公開価格は公開モデルの登録に使用します。両方のソースを24時間ごとに同期し、失敗した場合は前回取得したデータを使用します。",
+    "Справочные цены Bifrost используются для контроля затрат поставщиков и маршрутизации. Опубликованные разработчиками цены из models.dev используются при добавлении публичных моделей. Оба источника обновляются каждые 24 часа. При сбое сохраняются данные последней успешной синхронизации.",
+    "Bifrost के संदर्भ मूल्य आपूर्तिकर्ता की लागत देखने और रूट चुनने के काम आते हैं। models.dev पर उपलब्ध मूल प्रदाताओं के प्रकाशित मूल्य सार्वजनिक मॉडल जोड़ने में काम आते हैं। दोनों स्रोत हर 24 घंटे में सिंक होते हैं और विफलता पर पिछला सफल डेटा उपलब्ध रहता है।",
+    "Harga rujukan Bifrost digunakan untuk memantau kos pembekal dan memilih laluan. Harga yang diterbitkan oleh penyedia asal dalam models.dev digunakan untuk menyenaraikan model awam. Kedua-dua sumber disegerakkan setiap 24 jam dan mengekalkan data terakhir yang berjaya jika penyegerakan gagal.",
+    "ราคาอ้างอิง Bifrost ใช้ติดตามต้นทุนผู้ให้บริการและเลือกเส้นทาง ส่วนราคาที่ผู้พัฒนาเผยแพร่ใน models.dev ใช้สำหรับเพิ่มโมเดลสาธารณะ ทั้งสองแหล่งซิงก์ทุก 24 ชั่วโมง และยังใช้ข้อมูลจากการซิงก์ครั้งล่าสุดที่สำเร็จหากเกิดข้อผิดพลาด"
+  ],
   "Bifrost 参考成本": [
     "Bifrost 参考成本",
     "Bifrost reference cost",
@@ -2807,6 +2816,24 @@
     "{subject} {id} · Hanya rekod terpaut yang dibenarkan secara jelas dalam skop pengendali semasa",
     "{subject} {id} · เฉพาะระเบียนที่เชื่อมโยงและได้รับอนุญาตอย่างชัดเจนในขอบเขตผู้ดำเนินงานปัจจุบัน"
   ],
+  "{target} 已有不同的上架或授权计划，请先核对。": [
+    "{target} 已有不同的上架或授权计划，请先核对。",
+    "{target} has a different listing or authorization plan. Review it first.",
+    "{target} には別の掲載または認可の予定があります。先に確認してください。",
+    "У {target} уже есть другой план публикации или авторизации. Сначала проверьте его.",
+    "{target} की अलग लिस्टिंग या प्राधिकरण योजना है। पहले उसकी समीक्षा करें।",
+    "{target} mempunyai rancangan penyenaraian atau kebenaran yang berbeza. Semak dahulu.",
+    "{target} มีแผนแสดงรายการหรือให้สิทธิ์ต่างจากที่เลือก โปรดตรวจสอบก่อน"
+  ],
+  "{target} 曾经调整上架或授权，需要填写生效时间。": [
+    "{target} 曾经调整上架或授权，需要填写生效时间。",
+    "The listing or authorization for {target} has changed before. Enter an effective time.",
+    "{target} の掲載または認可は変更履歴があります。発効日時を入力してください。",
+    "Публикация или авторизация для {target} уже менялась. Укажите время вступления в силу.",
+    "{target} की लिस्टिंग या प्राधिकरण पहले बदला है। प्रभावी समय दर्ज करें।",
+    "Penyenaraian atau kebenaran untuk {target} pernah diubah. Masukkan masa berkuat kuasa.",
+    "รายการหรือสิทธิ์ของ {target} เคยเปลี่ยนมาก่อน โปรดกรอกเวลาที่มีผล"
+  ],
   "{value0} 并发": [
     "{value0} 并发",
     "{value0} concurrent requests",
@@ -3140,6 +3167,15 @@
     "Rekod berkaitan sebelumnya",
     "ระเบียนที่เกี่ยวข้องหน้าก่อน"
   ],
+  "上下文 {count} Token": [
+    "上下文 {count} Token",
+    "Context: {count} tokens",
+    "コンテキスト {count} トークン",
+    "Контекст: {count} токенов",
+    "संदर्भ {count} टोकन",
+    "Konteks {count} token",
+    "บริบท {count} โทเค็น"
+  ],
   "上传 PDF、PNG 或 JPEG，最多 10 MiB。上传成功后自动关联本次核实依据；仍须核实真实到账。": [
     "上传 PDF、PNG 或 JPEG，最多 10 MiB。上传成功后自动关联本次核实依据；仍须核实真实到账。",
     "Upload PDF, PNG or JPEG up to 10 MiB. The file is linked to this verification automatically. Actual receipt of funds still needs verification.",
@@ -3337,6 +3373,15 @@
     "अपस्ट्रीम मॉडल",
     "Model huluan",
     "โมเดลต้นทาง"
+  ],
+  "上游模型 ID": [
+    "上游模型 ID",
+    "Provider model ID",
+    "上流モデル ID",
+    "ID модели поставщика",
+    "प्रदाता मॉडल ID",
+    "ID model pembekal",
+    "ID โมเดลของผู้ให้บริการ"
   ],
   "上游模型：{model}": [
     "上游模型：{model}",
@@ -4670,6 +4715,15 @@
     "Diurus secara manual",
     "ดำเนินการด้วยตนเอง"
   ],
+  "人工定价": [
+    "人工定价",
+    "Manual rate",
+    "手動価格",
+    "Задано вручную",
+    "मैन्युअल दर",
+    "Harga manual",
+    "ราคาที่ตั้งเอง"
+  ],
   "人工提现": [
     "人工提现",
     "Manual withdrawals",
@@ -4732,6 +4786,15 @@
     "मैन्युअल हस्तांतरण",
     "Pemindahan manual",
     "โอนเงินด้วยตนเอง"
+  ],
+  "人工选择": [
+    "人工选择",
+    "Manually selected",
+    "手動で選択",
+    "Выбрано вручную",
+    "मैन्युअल चयन",
+    "Dipilih secara manual",
+    "เลือกด้วยตนเอง"
   ],
   "仅为活动预览，最终权益、次数、预算与组合资格由购买报价核实。": [
     "仅为活动预览，最终权益、次数、预算与组合资格由购买报价核实。",
@@ -5614,6 +5677,60 @@
     "इस ऑर्डर के भुगतान निर्देशों का पालन करें",
     "Ikuti arahan pembayaran pesanan ini",
     "ทำตามคำแนะนำชำระเงินของคำสั่งซื้อนี้"
+  ],
+  "价本 {scope} 已有活动价，保留原活动价及时间。": [
+    "价本 {scope} 已有活动价，保留原活动价及时间。",
+    "Price book {scope} has a promotion. Its rate and schedule are preserved.",
+    "価格表 {scope} には割引価格があります。単価と期間を維持します。",
+    "В прайсе {scope} есть акция. Её ставка и сроки сохраняются.",
+    "मूल्य सूची {scope} में प्रमोशन है। उसकी दर और समय-सारणी सुरक्षित हैं।",
+    "Buku harga {scope} mempunyai promosi. Kadar dan jadualnya dikekalkan.",
+    "สมุดราคา {scope} มีโปรโมชัน ระบบคงอัตราและกำหนดเวลาเดิมไว้"
+  ],
+  "价本 {scope} 已有生效计划，请先在定价工作台核对。": [
+    "价本 {scope} 已有生效计划，请先在定价工作台核对。",
+    "Price book {scope} has a scheduled change. Review it in the pricing workspace first.",
+    "価格表 {scope} に変更予定があります。先に価格設定で確認してください。",
+    "У прайса {scope} есть запланированное изменение. Сначала проверьте его в разделе ценообразования.",
+    "मूल्य सूची {scope} में बदलाव निर्धारित है। पहले मूल्य निर्धारण कार्यक्षेत्र में इसकी समीक्षा करें।",
+    "Buku harga {scope} mempunyai perubahan berjadual. Semak dahulu dalam ruang kerja penetapan harga.",
+    "สมุดราคา {scope} มีการเปลี่ยนแปลงตามกำหนด โปรดตรวจสอบในพื้นที่ตั้งราคาก่อน"
+  ],
+  "价本 {scope} 的单价项 {component} 不属于当前计量模板。": [
+    "价本 {scope} 的单价项 {component} 不属于当前计量模板。",
+    "Rate component {component} in price book {scope} is outside the current metering template.",
+    "価格表 {scope} の料金項目 {component} は現在の計量テンプレートに含まれません。",
+    "Компонент ставки {component} в прайсе {scope} отсутствует в текущей схеме измерения.",
+    "मूल्य सूची {scope} का दर घटक {component} मौजूदा मीटरिंग टेम्पलेट में नहीं है।",
+    "Komponen kadar {component} dalam buku harga {scope} tiada dalam templat pemeteran semasa.",
+    "องค์ประกอบอัตรา {component} ในสมุดราคา {scope} อยู่นอกเทมเพลตการวัดปัจจุบัน"
+  ],
+  "价本 {scope} 采用跟随规则，该规则已保留。": [
+    "价本 {scope} 采用跟随规则，该规则已保留。",
+    "Price book {scope} follows another book. Its rule is preserved.",
+    "価格表 {scope} には連動ルールがあります。このルールを維持します。",
+    "Прайс {scope} использует связанное ценообразование. Его правило сохраняется.",
+    "मूल्य सूची {scope} दूसरी सूची पर आधारित है। उसका नियम सुरक्षित है।",
+    "Buku harga {scope} mengikut buku lain. Peraturannya dikekalkan.",
+    "สมุดราคา {scope} อ้างอิงสมุดราคาอื่น ระบบคงกฎเดิมไว้"
+  ],
+  "价本 {scope} 采用跟随规则，请在定价工作台审核改价。": [
+    "价本 {scope} 采用跟随规则，请在定价工作台审核改价。",
+    "Price book {scope} follows another book. Review its rate change in the pricing workspace.",
+    "価格表 {scope} は別の価格表と連動しています。価格設定で改定内容を確認してください。",
+    "Прайс {scope} зависит от другого прайса. Проверьте изменение в разделе ценообразования.",
+    "मूल्य सूची {scope} दूसरी सूची पर आधारित है। दर का बदलाव मूल्य निर्धारण कार्यक्षेत्र में जाँचें।",
+    "Buku harga {scope} mengikut buku lain. Semak perubahan kadar dalam ruang kerja penetapan harga.",
+    "สมุดราคา {scope} อ้างอิงสมุดราคาอื่น โปรดตรวจสอบการเปลี่ยนอัตราในพื้นที่ตั้งราคา"
+  ],
+  "价本 {scope} 需要填写 ATG 单价（{components}）。": [
+    "价本 {scope} 需要填写 ATG 单价（{components}）。",
+    "Price book {scope} needs ATG rates for {components}.",
+    "価格表 {scope} の {components} に ATG 単価を入力してください。",
+    "Для прайса {scope} нужны ставки ATG по позициям {components}.",
+    "मूल्य सूची {scope} के लिए {components} की ATG दरें दर्ज करें।",
+    "Buku harga {scope} memerlukan kadar ATG untuk {components}.",
+    "สมุดราคา {scope} ต้องระบุอัตรา ATG สำหรับ {components}"
   ],
   "价格": [
     "价格",
@@ -6893,6 +7010,15 @@
     "Penyedia {id} · {fingerprint}",
     "ผู้ให้บริการ {id} · {fingerprint}"
   ],
+  "供应商不支持此能力": [
+    "供应商不支持此能力",
+    "Capability unsupported by supplier",
+    "供給元がこの機能に未対応です",
+    "Поставщик не поддерживает эту функцию",
+    "आपूर्तिकर्ता यह क्षमता समर्थित नहीं करता",
+    "Fungsi tidak disokong pembekal",
+    "ผู้ให้บริการไม่รองรับความสามารถนี้"
+  ],
   "供应商与期间": [
     "供应商与期间",
     "Supplier and period",
@@ -6901,6 +7027,15 @@
     "आपूर्तिकर्ता और अवधि",
     "Pembekal dan tempoh",
     "ผู้จัดหาและช่วงเวลา"
+  ],
+  "供应商余额不足": [
+    "供应商余额不足",
+    "Insufficient supplier credit",
+    "供給元の残高不足",
+    "Недостаточно средств у поставщика",
+    "आपूर्तिकर्ता का क्रेडिट अपर्याप्त है",
+    "Baki pembekal tidak mencukupi",
+    "ยอดคงเหลือที่ผู้ให้บริการไม่เพียงพอ"
   ],
   "供应商凭据": [
     "供应商凭据",
@@ -6965,6 +7100,24 @@
     "Pilih ini hanya apabila pembekal boleh mengembalikan hasil secara berbahagian.",
     "เลือกข้อนี้เฉพาะเมื่อผู้จัดหาส่งผลลัพธ์เป็นส่วน ๆ ได้"
   ],
+  "供应商和原厂目录一致": [
+    "供应商和原厂目录一致",
+    "Supplier and manufacturer catalogs agree",
+    "供給元と開発元のカタログが一致",
+    "Сведения поставщика и разработчика совпадают",
+    "आपूर्तिकर्ता और निर्माता की सूची मेल खाती है",
+    "Katalog pembekal dan pengeluar sepadan",
+    "แค็ตตาล็อกผู้ให้บริการตรงกับผู้พัฒนา"
+  ],
+  "供应商地址不可用。请核对 HTTPS 地址、接入协议和网络访问权限。": [
+    "供应商地址不可用。请核对 HTTPS 地址、接入协议和网络访问权限。",
+    "The supplier’s address is unavailable. Check the HTTPS address, API protocol, and network access.",
+    "仕入先のアドレスに接続できません。HTTPS アドレス、API プロトコル、ネットワークのアクセス権を確認してください。",
+    "Адрес поставщика недоступен. Проверьте адрес HTTPS, протокол API и доступ к сети.",
+    "आपूर्तिकर्ता का पता उपलब्ध नहीं है। HTTPS पता, API प्रोटोकॉल और नेटवर्क पहुँच जाँचें।",
+    "Alamat pembekal tidak tersedia. Semak alamat HTTPS, protokol API dan akses rangkaian.",
+    "ไม่สามารถเข้าถึงที่อยู่ของซัพพลายเออร์ ตรวจสอบที่อยู่ HTTPS โปรโตคอล API และสิทธิ์เข้าถึงเครือข่าย"
+  ],
   "供应商实际账单": [
     "供应商实际账单",
     "Actual supplier bill",
@@ -6991,6 +7144,15 @@
     "आपूर्तिकर्ता Key एन्क्रिप्ट हैं; केवल संदर्भ और संस्करण लौटते हैं। प्लेटफ़ॉर्म अपस्ट्रीम सेवाएँ प्रबंधित करता है; OEM और चैनल अधिकृत सार्वजनिक मॉडल उपयोग करते हैं।",
     "Key pembekal disulitkan; hanya rujukan dan versi dikembalikan. Platform mengurus perkhidmatan huluan; OEM dan saluran menggunakan model awam yang dibenarkan.",
     "Key ผู้จัดหาถูกเข้ารหัส ส่งกลับเฉพาะการอ้างอิงและเวอร์ชัน แพลตฟอร์มจัดการบริการต้นทาง ส่วน OEM และช่องทางใช้โมเดลสาธารณะที่ได้รับอนุญาต"
+  ],
+  "供应商已受理": [
+    "供应商已受理",
+    "Accepted by supplier",
+    "供給元が受理済み",
+    "Принято поставщиком",
+    "आपूर्तिकर्ता ने स्वीकार किया",
+    "Diterima oleh pembekal",
+    "ผู้ให้บริการรับงานแล้ว"
   ],
   "供应商已报告": [
     "供应商已报告",
@@ -7109,6 +7271,15 @@
     "Bukti kos pembekal",
     "หลักฐานต้นทุนผู้ให้บริการ"
   ],
+  "供应商找不到此模型": [
+    "供应商找不到此模型",
+    "Model not found at supplier",
+    "供給元にモデルがありません",
+    "Поставщик не нашёл модель",
+    "आपूर्तिकर्ता को यह मॉडल नहीं मिला",
+    "Model tidak ditemui di pembekal",
+    "ผู้ให้บริการไม่พบโมเดลนี้"
+  ],
   "供应商报价": [
     "供应商报价",
     "Provider price",
@@ -7144,6 +7315,24 @@
     "आपूर्तिकर्ता द्वारा रिपोर्ट की गई लागत (अवलोकित)",
     "Kos dilaporkan oleh pembekal (diperhati)",
     "ต้นทุนที่ผู้ให้บริการรายงาน (ค่าที่สังเกต)"
+  ],
+  "供应商拒绝了这条连接的凭据": [
+    "供应商拒绝了这条连接的凭据",
+    "Provider rejected these credentials",
+    "接続の認証情報が拒否されました",
+    "Поставщик отклонил данные доступа",
+    "प्रदाता ने इस कनेक्शन के क्रेडेंशियल अस्वीकार किए",
+    "Pembekal menolak kelayakan sambungan",
+    "ผู้ให้บริการปฏิเสธข้อมูลรับรองนี้"
+  ],
+  "供应商拒绝了验证请求": [
+    "供应商拒绝了验证请求",
+    "Supplier rejected verification request",
+    "供給元が検証リクエストを拒否しました",
+    "Поставщик отклонил запрос проверки",
+    "आपूर्तिकर्ता ने सत्यापन अनुरोध अस्वीकार किया",
+    "Pembekal menolak permintaan pengesahan",
+    "ผู้ให้บริการปฏิเสธคำขอตรวจสอบ"
   ],
   "供应商支持的能力": [
     "供应商支持的能力",
@@ -7244,6 +7433,42 @@
     "Model pembekal (kosong untuk semua model)",
     "โมเดลผู้จัดหา (เว้นว่างสำหรับทุกโมเดล)"
   ],
+  "供应商正在处理媒体任务": [
+    "供应商正在处理媒体任务",
+    "Supplier is processing the media job",
+    "供給元がメディアを処理中です",
+    "Поставщик обрабатывает медиазадание",
+    "आपूर्तिकर्ता मीडिया कार्य संसाधित कर रहा है",
+    "Pembekal sedang memproses tugas media",
+    "ผู้ให้บริการกำลังประมวลผลงานสื่อ"
+  ],
+  "供应商目录": [
+    "供应商目录",
+    "Supplier catalog",
+    "供給元のカタログ",
+    "Каталог поставщика",
+    "आपूर्तिकर्ता कैटलॉग",
+    "Katalog pembekal",
+    "แค็ตตาล็อกผู้ให้บริการ"
+  ],
+  "供应商目录使用了不同的协议，请重新同步。": [
+    "供应商目录使用了不同的协议，请重新同步。",
+    "The supplier directory uses a different protocol. Sync it again.",
+    "サプライヤーカタログのプロトコルが異なります。再同期してください。",
+    "Каталог поставщика использует другой протокол. Повторите синхронизацию.",
+    "आपूर्तिकर्ता कैटलॉग अलग प्रोटोकॉल का उपयोग करता है। इसे फिर से सिंक करें।",
+    "Direktori pembekal menggunakan protokol berbeza. Segerakkannya semula.",
+    "ไดเรกทอรีของผู้ให้บริการใช้โปรโตคอลต่างกัน โปรดซิงค์ใหม่"
+  ],
+  "供应商线路能力与已有公开模型不兼容。": [
+    "供应商线路能力与已有公开模型不兼容。",
+    "The supplier route does not support the existing public model’s operations.",
+    "サプライヤールートは既存の公開モデルの操作に対応していません。",
+    "Маршрут поставщика не поддерживает операции существующей публичной модели.",
+    "आपूर्तिकर्ता रूट मौजूदा सार्वजनिक मॉडल के ऑपरेशन का समर्थन नहीं करता।",
+    "Laluan pembekal tidak menyokong operasi model awam sedia ada.",
+    "เส้นทางผู้ให้บริการไม่รองรับการดำเนินการของโมเดลสาธารณะที่มีอยู่"
+  ],
   "供应商能力": [
     "供应商能力",
     "Supplier capability",
@@ -7261,6 +7486,15 @@
     "आपूर्तिकर्ता को अपेक्षित मॉडल नाम। ग्राहक अनुरोध का नाम सार्वजनिक मॉडल है।",
     "Nama model yang dijangka pembekal. Nama dalam permintaan pelanggan ialah model awam.",
     "ชื่อโมเดลที่ผู้ให้บริการกำหนด ชื่อในคำขอของลูกค้าคือโมเดลสาธารณะ"
+  ],
+  "供应商请求频率受限": [
+    "供应商请求频率受限",
+    "Supplier rate limit reached",
+    "供給元のレート制限に達しました",
+    "Превышен лимит запросов поставщика",
+    "आपूर्तिकर्ता की दर सीमा पूरी हुई",
+    "Had kadar pembekal dicapai",
+    "เกินขีดจำกัดอัตราคำขอของผู้ให้บริการ"
   ],
   "供应商调用成本": [
     "供应商调用成本",
@@ -7280,6 +7514,15 @@
     "Bukti pembekal mengikut tempoh",
     "หลักฐานผู้ให้บริการตามรอบบัญชี"
   ],
+  "供应商返回的结果格式不符": [
+    "供应商返回的结果格式不符",
+    "Unexpected supplier response format",
+    "供給元の応答形式が一致しません",
+    "Неподходящий формат ответа поставщика",
+    "आपूर्तिकर्ता के उत्तर का स्वरूप गलत है",
+    "Format respons pembekal tidak sepadan",
+    "รูปแบบผลลัพธ์ไม่ตรงตามที่กำหนด"
+  ],
   "供应商连接": [
     "供应商连接",
     "Supplier connection",
@@ -7288,6 +7531,15 @@
     "आपूर्तिकर्ता कनेक्शन",
     "Sambungan pembekal",
     "การเชื่อมต่อผู้ให้บริการ"
+  ],
+  "供应商连接未启用或协议未确定。": [
+    "供应商连接未启用或协议未确定。",
+    "The supplier connection is disabled or its protocol is unresolved.",
+    "サプライヤー接続が無効か、プロトコルが未確定です。",
+    "Подключение поставщика отключено или его протокол ещё не определён.",
+    "आपूर्तिकर्ता कनेक्शन बंद है या उसका प्रोटोकॉल तय नहीं है।",
+    "Sambungan pembekal dinyahdayakan atau protokolnya belum ditentukan.",
+    "การเชื่อมต่อผู้ให้บริการถูกปิดใช้งานหรือยังไม่ได้กำหนดโปรโตคอล"
   ],
   "供应成本待核实": [
     "供应成本待核实",
@@ -7351,6 +7603,15 @@
     "आपूर्ति मूल्य",
     "Harga bekalan",
     "ราคาจัดหา"
+  ],
+  "供货价倍率": [
+    "供货价倍率",
+    "Wholesale multiplier",
+    "卸価格倍率",
+    "Множитель оптовой цены",
+    "थोक मूल्य गुणक",
+    "Pengganda harga borong",
+    "ตัวคูณราคาขายส่ง"
   ],
   "供货合作尚未开通或已暂停，请联系供货方确认合作状态。": [
     "供货合作尚未开通或已暂停，请联系供货方确认合作状态。",
@@ -7604,6 +7865,15 @@
     "Menyimpan…",
     "กำลังบันทึก…"
   ],
+  "保存为经营方案": [
+    "保存为经营方案",
+    "Save pricing preset",
+    "料金プリセットを保存",
+    "Сохранить шаблон цен",
+    "मूल्य प्रीसेट सहेजें",
+    "Simpan pratetap harga",
+    "บันทึกชุดการตั้งราคา"
+  ],
   "保存前确认": [
     "保存前确认",
     "Confirm before saving",
@@ -7666,6 +7936,15 @@
     "अपनी Key सहेजें और आवश्यकतानुसार बजट और मॉडल सीमाएँ सेट करें।",
     "Simpan Key anda dan tetapkan had bajet dan model mengikut keperluan.",
     "บันทึกคีย์และตั้งงบประมาณกับขีดจำกัดโมเดลตามต้องการ"
+  ],
+  "保存并读取模型": [
+    "保存并读取模型",
+    "Save and load models",
+    "保存してモデルを読み込む",
+    "Сохранить и загрузить модели",
+    "सहेजें और मॉडल लोड करें",
+    "Simpan dan muatkan model",
+    "บันทึกและโหลดโมเดล"
   ],
   "保存并进入经营空间": [
     "保存并进入经营空间",
@@ -7748,6 +8027,15 @@
     "Sebelum keupayaan ini boleh disimpan, pilih fungsinya, masukkan input maksimum, tambah sekurang-kurangnya satu caj, dan lengkapkan bukti, masa dan empat pengesahan di bawah.",
     "ก่อนบันทึกความสามารถนี้ ให้เลือกสิ่งที่ทำ ระบุข้อมูลเข้าสูงสุด เพิ่มรายการคิดค่าบริการอย่างน้อยหนึ่งรายการ และกรอกหลักฐาน เวลา และการยืนยันสี่ข้อด้านล่าง"
   ],
+  "保存连接": [
+    "保存连接",
+    "Save connection",
+    "接続を保存",
+    "Сохранить подключение",
+    "कनेक्शन सहेजें",
+    "Simpan sambungan",
+    "บันทึกการเชื่อมต่อ"
+  ],
   "保存邮件授权": [
     "保存邮件授权",
     "Save email consent",
@@ -7828,6 +8116,15 @@
     "ऐतिहासिक प्राधिकरण, वास्तविक भुगतान और शेष आरक्षण सुरक्षित रखें। अभिलेखीकरण के बाद ग्राहक को शेष राशि के लिए नया गंतव्य चुनना होगा और वित्त विभाग को फिर से सत्यापन करना होगा। अज्ञात परिणाम अभिलेखित नहीं किए जा सकते।",
     "Kekalkan kebenaran sejarah, pembayaran sebenar dan baki penahanan. Selepas diarkibkan, pelanggan mesti memilih destinasi baharu untuk baki dan pihak kewangan mesti mengesahkannya semula. Keputusan yang tidak diketahui tidak boleh diarkibkan.",
     "เก็บการอนุญาตในอดีต การชำระเงินจริง และยอดที่กันไว้ที่เหลือ หลังเก็บถาวร ลูกค้าต้องเลือกปลายทางใหม่สำหรับยอดที่เหลือและฝ่ายการเงินต้องตรวจสอบอีกครั้ง ไม่สามารถเก็บถาวรผลที่ยังไม่ทราบ"
+  ],
+  "保留原价": [
+    "保留原价",
+    "Existing rate preserved",
+    "元の価格を維持",
+    "Сохранена прежняя цена",
+    "मौजूदा दर बरकरार",
+    "Harga asal dikekalkan",
+    "คงราคาเดิม"
   ],
   "保留原供应商模型与能力证据。真实占用、故障、探测与恢复状态在动态选路页面查看。": [
     "保留原供应商模型与能力证据。真实占用、故障、探测与恢复状态在动态选路页面查看。",
@@ -8377,6 +8674,15 @@
     "अनुमत मॉडल (कुछ न चुनने का अर्थ किसी मॉडल तक पहुँच नहीं)",
     "Model yang dibenarkan (tiada pilihan bermaksud tiada akses model)",
     "โมเดลที่อนุญาต (ไม่เลือกหมายถึงเข้าถึงโมเดลไม่ได้)"
+  ],
+  "允许调整已有定价": [
+    "允许调整已有定价",
+    "Apply changes to existing pricing",
+    "既存価格の変更を許可",
+    "Разрешить обновление действующих цен",
+    "मौजूदा कीमत बदलने दें",
+    "Benarkan perubahan harga sedia ada",
+    "อนุญาตให้ปรับราคาที่มีอยู่"
   ],
   "允许输入类型": [
     "允许输入类型",
@@ -8999,6 +9305,15 @@
     "Model awam ",
     "โมเดลสาธารณะ "
   ],
+  "公开模型 ID": [
+    "公开模型 ID",
+    "Public model ID",
+    "公開モデル ID",
+    "Публичный ID модели",
+    "सार्वजनिक मॉडल ID",
+    "ID model awam",
+    "ID โมเดลสาธารณะ"
+  ],
   "公开模型 {id} 已紧急停止受理新请求。已受理请求按原规则处理；可在模型目录查看状态。": [
     "公开模型 {id} 已紧急停止受理新请求。已受理请求按原规则处理；可在模型目录查看状态。",
     "Public model {id} has stopped accepting new requests on an emergency basis. Accepted requests follow their original rules; check the model catalog for status.",
@@ -9115,6 +9430,15 @@
     "सार्वजनिक मॉडल ID ग्राहक अनुरोध में उपयोग नाम है। यहाँ वह ID दर्ज करें और क्षमताएँ जाँचें। खुला है या नहीं यह सूची में बदला जाता है।",
     "ID model awam ialah nama yang digunakan dalam permintaan pelanggan. Masukkan ID itu dan pilih keupayaan di sini. Status dibuka ditogol dalam senarai.",
     "ID โมเดลสาธารณะคือชื่อที่ใช้ในคำขอลูกค้า ระบุ ID และเลือกความสามารถที่นี่ สลับการเปิดใช้ในรายการ"
+  ],
+  "公开模型标识已存在，请明确选择已有模型或填写新的标识。": [
+    "公开模型标识已存在，请明确选择已有模型或填写新的标识。",
+    "The public model ID already exists. Select the existing model or enter a new ID.",
+    "公開モデル ID は既に使われています。既存モデルを選択するか、新しい ID を入力してください。",
+    "Публичный ID модели уже существует. Выберите существующую модель или введите новый ID.",
+    "सार्वजनिक मॉडल ID पहले से मौजूद है। मौजूदा मॉडल चुनें या नया ID दर्ज करें।",
+    "ID model awam sudah wujud. Pilih model sedia ada atau masukkan ID baharu.",
+    "ID โมเดลสาธารณะนี้มีอยู่แล้ว โปรดเลือกโมเดลเดิมหรือกรอก ID ใหม่"
   ],
   "公开模型的路由": [
     "公开模型的路由",
@@ -9763,6 +10087,15 @@
     "क्रेडेंशियल संदर्भ",
     "Rujukan kelayakan",
     "การอ้างอิงข้อมูลรับรอง"
+  ],
+  "凭据无权调用此能力": [
+    "凭据无权调用此能力",
+    "Credential cannot access this capability",
+    "この認証情報ではこの機能を使えません",
+    "У ключа нет доступа к этой функции",
+    "इस कुंजी को यह क्षमता इस्तेमाल करने की अनुमति नहीं है",
+    "Kelayakan tiada akses kepada fungsi ini",
+    "ข้อมูลรับรองไม่มีสิทธิ์ใช้ความสามารถนี้"
   ],
   "凭据格式无效，请使用所选供应商的订阅授权。": [
     "凭据格式无效，请使用所选供应商的订阅授权。",
@@ -10817,6 +11150,15 @@
     "Bantuan dan tugas berkaitan",
     "ความช่วยเหลือและงานที่เกี่ยวข้อง"
   ],
+  "加入候选列表": [
+    "加入候选列表",
+    "Add to selection list",
+    "候補に追加",
+    "Добавить в список",
+    "चयन सूची में जोड़ें",
+    "Tambah ke senarai pilihan",
+    "เพิ่มลงในรายการ"
+  ],
   "加载更多": [
     "加载更多",
     "Load more",
@@ -10942,6 +11284,15 @@
     "बहीखाता खाते शामिल करें",
     "Sertakan akaun pembukuan",
     "รวมบัญชีบันทึกบัญชี"
+  ],
+  "匹配到多个官方模型，请明确选择价目来源。": [
+    "匹配到多个官方模型，请明确选择价目来源。",
+    "Several official models match. Select the price source explicitly.",
+    "公式モデルが複数一致しました。価格の出典を選択してください。",
+    "Найдено несколько официальных моделей. Выберите источник цен.",
+    "कई आधिकारिक मॉडल मिले। मूल्य स्रोत स्पष्ट रूप से चुनें।",
+    "Beberapa model rasmi sepadan. Pilih sumber harga secara khusus.",
+    "พบโมเดลทางการที่ตรงกันหลายรายการ โปรดเลือกแหล่งราคาให้ชัดเจน"
   ],
   "匹配调用实际用量的计费组件，例如 input_tokens。组件标识、单位和模型能力定义必须一致；价格填写每个计价基数对应的金额。": [
     "匹配调用实际用量的计费组件，例如 input_tokens。组件标识、单位和模型能力定义必须一致；价格填写每个计价基数对应的金额。",
@@ -11213,6 +11564,15 @@
     "Peraturan amaran sejarah",
     "กฎแจ้งเตือนในอดีต"
   ],
+  "原 ATG 单价": [
+    "原 ATG 单价",
+    "Previous ATG price",
+    "以前の ATG 単価",
+    "Прежняя цена в ATG",
+    "पिछला ATG मूल्य",
+    "Harga ATG sebelumnya",
+    "ราคา ATG เดิม"
+  ],
   "原 Gkash 付款页已打开过。请核实原付款状态。": [
     "原 Gkash 付款页已打开过。请核实原付款状态。",
     "The Gkash payment page for this order was already opened. Check the original payment status.",
@@ -11320,6 +11680,33 @@
     "मूल सटीक परिसंपत्ति कोड",
     "Kod aset asal yang tepat",
     "รหัสสินทรัพย์เดิมที่แน่นอน"
+  ],
+  "原厂参考模型": [
+    "原厂参考模型",
+    "Reference model from developer",
+    "開発元の参照モデル",
+    "Эталонная модель разработчика",
+    "निर्माता का संदर्भ मॉडल",
+    "Model rujukan pembangun",
+    "โมเดลอ้างอิงของผู้พัฒนา"
+  ],
+  "原厂目录": [
+    "原厂目录",
+    "Manufacturer catalog",
+    "開発元のカタログ",
+    "Каталог разработчика",
+    "निर्माता कैटलॉग",
+    "Katalog pengeluar",
+    "แค็ตตาล็อกผู้พัฒนา"
+  ],
+  "原厂目录与连接协议匹配": [
+    "原厂目录与连接协议匹配",
+    "Catalog match for this connection protocol",
+    "開発元のカタログと接続プロトコルが一致",
+    "Каталог соответствует протоколу подключения",
+    "कैटलॉग इस कनेक्शन के प्रोटोकॉल से मेल खाता है",
+    "Katalog sepadan dengan protokol sambungan",
+    "แค็ตตาล็อกตรงกับโปรโตคอลการเชื่อมต่อ"
   ],
   "原因": [
     "原因",
@@ -12257,6 +12644,15 @@
     "Pembekal harga rujukan",
     "ผู้จัดหาในราคาอ้างอิง"
   ],
+  "参考单价": [
+    "参考单价",
+    "Reference unit price",
+    "参考単価",
+    "Справочная цена за единицу",
+    "संदर्भ इकाई मूल्य",
+    "Harga rujukan seunit",
+    "ราคาอ้างอิงต่อหน่วย"
+  ],
   "参考和报告金额各按首次记录时间统计，实际账单按登记时间统计。各来源按原币列示。": [
     "参考和报告金额各按首次记录时间统计，实际账单按登记时间统计。各来源按原币列示。",
     "Reference and reported amounts use their own first recorded times. Actual statements use their registration time. Amounts are shown in their original currencies.",
@@ -12410,6 +12806,15 @@
     "Terbitkan versi pakej",
     "เผยแพร่เวอร์ชันแพ็กเกจ"
   ],
+  "发布已就绪模型": [
+    "发布已就绪模型",
+    "Publish ready models",
+    "準備済みモデルを公開",
+    "Опубликовать готовые модели",
+    "तैयार मॉडल प्रकाशित करें",
+    "Terbitkan model yang sedia",
+    "เผยแพร่โมเดลที่พร้อม"
+  ],
   "发布或修订活动": [
     "发布或修订活动",
     "Publish or revise campaign",
@@ -12455,6 +12860,15 @@
     "Kaedah penerbitan",
     "วิธีเผยแพร่"
   ],
+  "发布校验失败，请核对同一模型的路线、计量、价本及授权计划。": [
+    "发布校验失败，请核对同一模型的路线、计量、价本及授权计划。",
+    "Publication validation failed. Review this model’s routes, metering, price books and authorization plans.",
+    "公開時の検証に失敗しました。モデルのルート、計量、価格表、認可の予定を確認してください。",
+    "Проверка публикации не пройдена. Проверьте маршруты модели, измерение, прайсы и планы авторизации.",
+    "प्रकाशन सत्यापन विफल रहा। इस मॉडल के रूट, मीटरिंग, मूल्य सूचियाँ और प्राधिकरण योजनाएँ जाँचें।",
+    "Pengesahan penerbitan gagal. Semak laluan, pemeteran, buku harga dan pelan kebenaran model ini.",
+    "การตรวจสอบการเผยแพร่ล้มเหลว โปรดตรวจสอบเส้นทาง การวัด สมุดราคา และแผนให้สิทธิ์ของโมเดลนี้"
+  ],
   "发布此价格版本": [
     "发布此价格版本",
     "Publish this price version",
@@ -12481,6 +12895,15 @@
     "संचालक अभियान प्रकाशित करें",
     "Terbitkan kempen pengendali",
     "เผยแพร่แคมเปญผู้ดำเนินงาน"
+  ],
+  "发布结果": [
+    "发布结果",
+    "Publication results",
+    "公開結果",
+    "Результаты публикации",
+    "प्रकाशन के परिणाम",
+    "Hasil penerbitan",
+    "ผลการเผยแพร่"
   ],
   "发布资格与奖励政策": [
     "发布资格与奖励政策",
@@ -13094,6 +13517,15 @@
     "Tukar e-mel",
     "เปลี่ยนอีเมล"
   ],
+  "变更预览": [
+    "变更预览",
+    "Change preview",
+    "変更のプレビュー",
+    "Предпросмотр изменений",
+    "बदलावों का पूर्वावलोकन",
+    "Pratonton perubahan",
+    "ตัวอย่างการเปลี่ยนแปลง"
+  ],
   "另有 {count} 笔手续费待核实": [
     "另有 {count} 笔手续费待核实",
     "{count} additional fees await verification",
@@ -13562,6 +13994,15 @@
     "Pembaharuan pada tamat tempoh boleh dibenarkan secara berasingan",
     "อนุญาตการต่ออายุเมื่อหมดอายุแยกต่างหากได้"
   ],
+  "可发布": [
+    "可发布",
+    "Ready to publish",
+    "公開可能",
+    "Готово к публикации",
+    "प्रकाशन के लिए तैयार",
+    "Sedia diterbitkan",
+    "พร้อมเผยแพร่"
+  ],
   "可发送验证邮件": [
     "可发送验证邮件",
     "Verification email available",
@@ -13840,6 +14281,15 @@
     "बैंक को आवश्यक होने पर स्थानीय क्लियरिंग कोड या मध्यस्थ बैंक विवरण जोड़ें।",
     "Tambah kod penjelasan tempatan atau butiran bank perantara jika diperlukan oleh bank.",
     "เพิ่มรหัสชำระบัญชีท้องถิ่นหรือข้อมูลธนาคารตัวกลางหากธนาคารกำหนด"
+  ],
+  "可补齐配置": [
+    "可补齐配置",
+    "Configuration can be completed",
+    "設定の補完が可能",
+    "Можно дополнить настройки",
+    "कॉन्फ़िगरेशन पूरा किया जा सकता है",
+    "Konfigurasi boleh dilengkapkan",
+    "สามารถเพิ่มการตั้งค่าที่ขาดได้"
   ],
   "可让利上限为本人当前直接佣金比例。额外赠送按套餐原始购买额度和套餐自带赠送之和计算，经营方活动加赠不再计入计算基数。": [
     "可让利上限为本人当前直接佣金比例。额外赠送按套餐原始购买额度和套餐自带赠送之和计算，经营方活动加赠不再计入计算基数。",
@@ -14219,6 +14669,15 @@
     "Ukur setiap item kandungan sekali. Harga mengikut modaliti memerlukan pecahan penggunaan yang boleh dipercayai.",
     "วัดเนื้อหาแต่ละรายการเพียงครั้งเดียว การคิดราคาตามประเภทสื่อต้องมีรายละเอียดการใช้งานที่เชื่อถือได้"
   ],
+  "同一供应商模型已关联多个公开标识，请选择要复核的公开模型。": [
+    "同一供应商模型已关联多个公开标识，请选择要复核的公开模型。",
+    "This supplier model is linked to multiple public IDs. Select the public model to review.",
+    "このサプライヤーモデルは複数の公開 ID に関連付けられています。確認する公開モデルを選択してください。",
+    "Модель поставщика связана с несколькими публичными ID. Выберите публичную модель для проверки.",
+    "यह आपूर्तिकर्ता मॉडल कई सार्वजनिक ID से जुड़ा है। समीक्षा के लिए सार्वजनिक मॉडल चुनें।",
+    "Model pembekal ini dipautkan kepada beberapa ID awam. Pilih model awam untuk disemak.",
+    "โมเดลผู้ให้บริการนี้เชื่อมโยงกับหลาย ID สาธารณะ โปรดเลือกโมเดลสาธารณะที่จะตรวจสอบ"
+  ],
   "同一客户在同一 KOL 的不同活动中累计可用次数上限，0 表示不单独限制这项累计次数。各活动自身的每人及总次数限制仍同时适用；待成交名额先占用，成交核销，失败或关闭释放。": [
     "同一客户在同一 KOL 的不同活动中累计可用次数上限，0 表示不单独限制这项累计次数。各活动自身的每人及总次数限制仍同时适用；待成交名额先占用，成交核销，失败或关闭释放。",
     "The cumulative use limit for one customer across campaigns from the same KOL. Zero adds no separate cross-campaign cap. Each campaign’s own per-customer and total limits still apply. Pending orders reserve uses; completion consumes them, while failure or closure releases them.",
@@ -14345,6 +14804,15 @@
     "Kos dilaporkan pembekal dalam mata wang penyata",
     "ต้นทุนที่ผู้ให้บริการรายงานในสกุลเงินของใบแจ้งหนี้"
   ],
+  "同意产生媒体调用费用": [
+    "同意产生媒体调用费用",
+    "Allow billable media requests",
+    "有料メディアリクエストを許可",
+    "Разрешить платные медиазапросы",
+    "सशुल्क मीडिया अनुरोध स्वीकार करें",
+    "Benarkan permintaan media berbayar",
+    "ยอมรับค่าบริการคำขอสื่อ"
+  ],
   "同时开放两类提现，使用上面的同一套手续费。经营方线下付款后登记完成，系统不会自动转账。": [
     "同时开放两类提现，使用上面的同一套手续费。经营方线下付款后登记完成，系统不会自动转账。",
     "Enable both withdrawal types with the fee above. The operator pays offline and records completion; the system does not transfer funds automatically.",
@@ -14362,6 +14830,15 @@
     "संदर्भ लागत निगरानी और रूटिंग के लिए USD में Bifrost मॉडल संदर्भ मूल्य सिंक करें। वास्तविक आपूर्तिकर्ता इनवॉइस उनकी मूल मुद्राओं में स्वतंत्र रूप से दर्ज करें। ग्राहक और अधीनस्थ संचालक अपनी-अपनी ATG मूल्य सूचियाँ उपयोग करते हैं।",
     "Segerakkan harga rujukan model Bifrost dalam USD untuk pemantauan kos rujukan dan penghalaan. Rekodkan invois pembekal sebenar secara bebas dalam mata wang asalnya. Pelanggan dan pengendali hiliran menggunakan senarai harga ATG masing-masing.",
     "ซิงก์ราคาอ้างอิงโมเดล Bifrost ใน USD เพื่อเฝ้าติดตามต้นทุนอ้างอิงและกำหนดเส้นทาง บันทึกใบแจ้งหนี้จริงของผู้ให้บริการแยกกันตามสกุลเงินเดิม ลูกค้าและผู้ดำเนินงานปลายทางใช้รายการราคา ATG ของแต่ละฝ่าย"
+  ],
+  "同步 models.dev 目录": [
+    "同步 models.dev 目录",
+    "Sync models.dev directory",
+    "models.dev カタログを同期",
+    "Обновить каталог models.dev",
+    "models.dev निर्देशिका सिंक करें",
+    "Segerakkan direktori models.dev",
+    "ซิงก์แค็ตตาล็อก models.dev"
   ],
   "同步提示": [
     "同步提示",
@@ -14767,6 +15244,15 @@
     "प्रति अवधि अधिकतम निपटान मुद्रा",
     "mata wang penyelesaian maksimum setiap tempoh",
     "จำนวนสูงสุดต่อรอบในสกุลเงินที่ใช้ชำระบัญชี"
+  ],
+  "命中已有公开模型，保留其计量模板与路由策略。": [
+    "命中已有公开模型，保留其计量模板与路由策略。",
+    "An existing public model matches. Its metering template and routing strategy are preserved.",
+    "既存の公開モデルに一致しました。計量テンプレートとルーティング方式は維持されます。",
+    "Найдена существующая публичная модель. Её схема измерения и стратегия маршрутизации сохранены.",
+    "मौजूदा सार्वजनिक मॉडल मिला। उसका मीटरिंग टेम्पलेट और रूटिंग रणनीति सुरक्षित हैं।",
+    "Model awam sedia ada sepadan. Templat pemeteran dan strategi penghalaannya dikekalkan.",
+    "พบโมเดลสาธารณะที่มีอยู่ ระบบคงเทมเพลตการวัดและกลยุทธ์การกำหนดเส้นทางไว้"
   ],
   "品牌": [
     "品牌",
@@ -17072,6 +17558,15 @@
     "Jika akaun layak untuk pemulihan, e-mel pengesahan akan dihantar ke alamatnya.",
     "หากบัญชีมีสิทธิ์กู้คืน อีเมลยืนยันจะส่งไปยังที่อยู่ของบัญชีนั้น"
   ],
+  "媒体建议价采用 Bifrost 价目中可明确匹配的计量单位。": [
+    "媒体建议价采用 Bifrost 价目中可明确匹配的计量单位。",
+    "Suggested media rates use explicitly matching units from the Bifrost price sheet.",
+    "メディアの推奨料金には、Bifrost 価格表の明確に一致する計量単位を使用します。",
+    "Предлагаемые ставки для медиа используют явно совпадающие единицы из прайса Bifrost.",
+    "मीडिया की सुझाई गई दरें Bifrost मूल्य सूची की स्पष्ट रूप से मेल खाने वाली इकाइयों का उपयोग करती हैं।",
+    "Kadar media yang dicadangkan menggunakan unit yang sepadan dengan jelas daripada helaian harga Bifrost.",
+    "อัตราสื่อที่แนะนำใช้หน่วยที่ตรงกันอย่างชัดเจนจากตารางราคาของ Bifrost"
+  ],
   "字段路径不合法": [
     "字段路径不合法",
     "Invalid field path",
@@ -17305,6 +17800,24 @@
     "उत्पाद परिभाषित करें",
     "Takrifkan produk",
     "กำหนดผลิตภัณฑ์"
+  ],
+  "定价与授权": [
+    "定价与授权",
+    "Pricing and authorization",
+    "価格と許可",
+    "Цены и разрешения",
+    "मूल्य और प्राधिकरण",
+    "Harga dan kebenaran",
+    "ราคาและการอนุญาต"
+  ],
+  "定价对象": [
+    "定价对象",
+    "Price applies to",
+    "価格の適用先",
+    "Получатель цены",
+    "मूल्य किसके लिए है",
+    "Sasaran harga",
+    "กลุ่มราคา"
   ],
   "定价经营方或供应商（自动带入）": [
     "定价经营方或供应商（自动带入）",
@@ -19367,6 +19880,15 @@
     "Belum diberi kebenaran",
     "ยังไม่ได้รับอนุญาต"
   ],
+  "尚未接入": [
+    "尚未接入",
+    "New models",
+    "未接続",
+    "Новые модели",
+    "नए मॉडल",
+    "Model baharu",
+    "โมเดลใหม่"
+  ],
   "尚未提供收款地址": [
     "尚未提供收款地址",
     "Receiving address not provided yet",
@@ -19825,6 +20347,15 @@
     "सहेजा गया आपूर्तिकर्ता क्रेडेंशियल संदर्भ",
     "Rujukan kelayakan pembekal yang disimpan",
     "การอ้างอิงข้อมูลรับรองผู้จัดหาที่บันทึกแล้ว"
+  ],
+  "已保存的连接": [
+    "已保存的连接",
+    "Saved connections",
+    "保存した接続",
+    "Сохранённые подключения",
+    "सहेजे गए कनेक्शन",
+    "Sambungan tersimpan",
+    "การเชื่อมต่อที่บันทึกไว้"
   ],
   "已停止使用": [
     "已停止使用",
@@ -20474,6 +21005,15 @@
     "Alamat pengirim yang dibenarkan",
     "ที่อยู่ผู้ส่งที่ได้รับอนุญาต"
   ],
+  "已接入": [
+    "已接入",
+    "Connected models",
+    "接続済み",
+    "Подключённые модели",
+    "जुड़े हुए मॉडल",
+    "Model tersambung",
+    "โมเดลที่เชื่อมต่อแล้ว"
+  ],
   "已提交原任务": [
     "已提交原任务",
     "Original task submitted",
@@ -20600,6 +21140,24 @@
     "Dikemas kini",
     "อัปเดตแล้ว"
   ],
+  "已有价本的改价需要填写生效时间。": [
+    "已有价本的改价需要填写生效时间。",
+    "An effective time is required to change an existing price book.",
+    "既存の価格表を改定するには発効日時が必要です。",
+    "Для изменения действующего прайса необходимо указать время вступления в силу.",
+    "मौजूदा मूल्य सूची बदलने के लिए प्रभावी समय आवश्यक है।",
+    "Masa berkuat kuasa diperlukan untuk mengubah buku harga sedia ada.",
+    "ต้องระบุเวลาที่มีผลเพื่อเปลี่ยนสมุดราคาที่มีอยู่"
+  ],
+  "已有供应商模型停用或与公开能力不兼容，请审核现有配置。": [
+    "已有供应商模型停用或与公开能力不兼容，请审核现有配置。",
+    "The existing supplier model is disabled or incompatible with the public operations. Review its configuration.",
+    "既存のサプライヤーモデルが無効か、公開操作に対応していません。設定を確認してください。",
+    "Существующая модель поставщика отключена или несовместима с публичными операциями. Проверьте настройки.",
+    "मौजूदा आपूर्तिकर्ता मॉडल बंद है या सार्वजनिक ऑपरेशन के साथ संगत नहीं है। उसका कॉन्फ़िगरेशन जाँचें।",
+    "Model pembekal sedia ada dinyahdayakan atau tidak serasi dengan operasi awam. Semak konfigurasinya.",
+    "โมเดลผู้ให้บริการเดิมถูกปิดใช้งานหรือเข้ากันไม่ได้กับการดำเนินการสาธารณะ โปรดตรวจสอบการตั้งค่า"
+  ],
   "已有供货失约批准": [
     "已有供货失约批准",
     "Approved supply breach",
@@ -20608,6 +21166,15 @@
     "स्वीकृत आपूर्ति उल्लंघन",
     "Pelanggaran bekalan yang diluluskan",
     "อนุมัติการผิดนัดจัดหาแล้ว"
+  ],
+  "已有公开模型处于全局停用状态，请先在公开模型中核对。": [
+    "已有公开模型处于全局停用状态，请先在公开模型中核对。",
+    "The existing public model is globally disabled. Review it in Public models first.",
+    "既存の公開モデルは全体で無効です。先に公開モデルの設定を確認してください。",
+    "Существующая публичная модель глобально отключена. Сначала проверьте её в разделе публичных моделей.",
+    "मौजूदा सार्वजनिक मॉडल पूरे सिस्टम में बंद है। पहले सार्वजनिक मॉडल अनुभाग में उसकी समीक्षा करें।",
+    "Model awam sedia ada dinyahdayakan secara menyeluruh. Semak dahulu dalam Model awam.",
+    "โมเดลสาธารณะเดิมถูกปิดใช้งานทั่วทั้งระบบ โปรดตรวจสอบในโมเดลสาธารณะก่อน"
   ],
   "已有可用 ATG，可以继续创建或使用 Key。": [
     "已有可用 ATG，可以继续创建或使用 Key。",
@@ -20698,6 +21265,15 @@
     "पिछली खरीद वाले ग्राहक",
     "Pelanggan yang pernah membeli",
     "ลูกค้าที่เคยซื้อ"
+  ],
+  "已有配置": [
+    "已有配置",
+    "Existing configuration",
+    "既存の設定",
+    "Текущие настройки",
+    "मौजूदा कॉन्फ़िगरेशन",
+    "Konfigurasi sedia ada",
+    "การตั้งค่าที่มีอยู่"
   ],
   "已有配置再变更时请填写。为预留系统通知时间，生效时间最好比当前时间晚五分钟，系统不强制。第一次发布留空即可，保存后立即生效。": [
     "已有配置再变更时请填写。为预留系统通知时间，生效时间最好比当前时间晚五分钟，系统不强制。第一次发布留空即可，保存后立即生效。",
@@ -21527,6 +22103,15 @@
     "Inventori hadiah yang dikeluarkan ATG",
     "สินค้าคงคลังของแถมที่นำออกแล้ว ATG"
   ],
+  "已符合": [
+    "已符合",
+    "Already configured",
+    "設定済み",
+    "Уже настроено",
+    "पहले से कॉन्फ़िगर किया गया",
+    "Sudah dikonfigurasi",
+    "กำหนดค่าแล้ว"
+  ],
   "已纠正计价": [
     "已纠正计价",
     "Corrected usage cost",
@@ -21662,6 +22247,15 @@
     "Dibaca",
     "อ่านแล้ว"
   ],
+  "已读取模型": [
+    "已读取模型",
+    "Model list received",
+    "モデル一覧を取得しました",
+    "Список моделей получен",
+    "मॉडल सूची प्राप्त हुई",
+    "Senarai model diterima",
+    "ได้รับรายชื่อโมเดลแล้ว"
+  ],
   "已读取的适用风险规则暂无异常。平台继续核实供应商健康、路由容量和调用成本。": [
     "已读取的适用风险规则暂无异常。平台继续核实供应商健康、路由容量和调用成本。",
     "No anomalies in the applicable rules loaded. Continue checking supplier health, route capacity, and invocation costs.",
@@ -21715,6 +22309,15 @@
     "पूर्ण भुगतान सत्यापित है और क्रेडिट डिलीवर हो रहे हैं। यह ऑर्डर रखें; संचालक इसे संसाधित करना जारी रखेगा। और भुगतान आवश्यक नहीं है।",
     "Pembayaran penuh telah disahkan dan kredit sedang diserahkan. Simpan pesanan ini; pengendali akan terus memprosesnya. Tiada pembayaran lanjut diperlukan.",
     "ตรวจสอบการชำระครบแล้วและกำลังส่งมอบเครดิต โปรดเก็บคำสั่งซื้อนี้ไว้ ผู้ดำเนินงานจะดำเนินการต่อ ไม่ต้องชำระเพิ่ม"
+  ],
+  "已跳过": [
+    "已跳过",
+    "Skipped",
+    "スキップ済み",
+    "Пропущено",
+    "छोड़ा गया",
+    "Dilangkau",
+    "ข้ามแล้ว"
   ],
   "已转账后可提交查找线索。系统只读核实准确网络、合约、收款地址、Transfer事件和确认数；交易哈希不是付款成功凭据，足额核实后仍须等待原订单交付。": [
     "已转账后可提交查找线索。系统只读核实准确网络、合约、收款地址、Transfer事件和确认数；交易哈希不是付款成功凭据，足额核实后仍须等待原订单交付。",
@@ -21904,6 +22507,15 @@
     "निर्धारित। प्रभावी होने से पहले आप रद्द करके फिर कॉन्फ़िगर कर सकते हैं।",
     "Dijadualkan. Anda boleh membatalkan dan mengkonfigurasi semula sebelum berkuat kuasa.",
     "กำหนดเวลาแล้ว คุณยกเลิกและตั้งค่าใหม่ได้ก่อนมีผล"
+  ],
+  "已验证": [
+    "已验证",
+    "Verified",
+    "検証済み",
+    "Проверено",
+    "सत्यापित",
+    "Disahkan",
+    "ยืนยันแล้ว"
   ],
   "已验证候选暂不可用或达到容量，请稍后重试；未扩大候选或更改价格": [
     "已验证候选暂不可用或达到容量，请稍后重试；未扩大候选或更改价格",
@@ -22273,6 +22885,15 @@
     "प्रत्यक्ष चैनल बनाएँ",
     "Cipta saluran langsung",
     "สร้างช่องทางในสังกัดโดยตรง"
+  ],
+  "建议价使用官方短上下文基准价。使用较长上下文时，上游可能另计费用。": [
+    "建议价使用官方短上下文基准价。使用较长上下文时，上游可能另计费用。",
+    "Suggested rates use the official short-context baseline. The upstream provider may charge different rates for longer contexts.",
+    "推奨単価には公式の短いコンテキストの基準単価を使用します。長いコンテキストには上流で別の料金が適用される場合があります。",
+    "Предлагаемые ставки основаны на официальном тарифе короткого контекста. Поставщик может тарифицировать длинный контекст иначе.",
+    "सुझाई गई दरें आधिकारिक छोटे कॉन्टेक्स्ट की आधार दर पर हैं। लंबे कॉन्टेक्स्ट पर प्रदाता अलग शुल्क ले सकता है।",
+    "Kadar cadangan menggunakan kadar asas rasmi konteks pendek. Pembekal huluan mungkin mengenakan kadar lain untuk konteks lebih panjang.",
+    "อัตราแนะนำใช้ราคาฐานทางการสำหรับบริบทสั้น ผู้ให้บริการต้นทางอาจคิดอัตราต่างออกไปสำหรับบริบทที่ยาวขึ้น"
   ],
   "建议预留五分钟发送通知。": [
     "建议预留五分钟发送通知。",
@@ -22697,6 +23318,15 @@
     "Nilai semasa: {value}; status: {status}. Semak sumber operasi dan tugas tertunda.",
     "ค่าปัจจุบัน: {value}; สถานะ: {status} โปรดตรวจสอบทรัพยากรดำเนินงานและงานที่ค้าง"
   ],
+  "当前协议没有这个操作的验证请求。请选择可验证的操作。": [
+    "当前协议没有这个操作的验证请求。请选择可验证的操作。",
+    "This operation has no verification request for the selected protocol. Choose a supported operation.",
+    "選択したプロトコルではこの操作を検証できません。対応する操作を選択してください。",
+    "Для этой операции нет проверочного запроса в выбранном протоколе. Выберите поддерживаемую операцию.",
+    "चुने गए प्रोटोकॉल में इस ऑपरेशन के लिए सत्यापन अनुरोध उपलब्ध नहीं है। समर्थित ऑपरेशन चुनें।",
+    "Operasi ini tiada permintaan pengesahan bagi protokol yang dipilih. Pilih operasi yang disokong.",
+    "โปรโตคอลที่เลือกไม่มีคำขอตรวจสอบสำหรับการดำเนินการนี้ เลือกการดำเนินการที่รองรับ"
+  ],
   "当前原执行编号": [
     "当前原执行编号",
     "Current original execution ID",
@@ -22849,6 +23479,15 @@
     "अधिकृत दायरे में अन्य व्यावसायिक रिकॉर्ड नहीं हैं।",
     "Tiada rekod perniagaan lain dalam skop yang dibenarkan.",
     "ไม่มีระเบียนธุรกิจอื่นในขอบเขตที่ได้รับอนุญาต"
+  ],
+  "当前无法取得 USD 到清算币种的有效参考汇率。支持逐项填写 ATG 单价。": [
+    "当前无法取得 USD 到清算币种的有效参考汇率。支持逐项填写 ATG 单价。",
+    "A valid USD-to-settlement-currency reference rate is unavailable. You can enter each ATG rate manually.",
+    "米ドルから決済通貨への有効な参考レートを取得できません。ATG 単価は項目ごとに手入力できます。",
+    "Действующий справочный курс из USD в валюту расчётов недоступен. Ставки ATG можно ввести вручную.",
+    "USD से निपटान मुद्रा की वैध संदर्भ दर उपलब्ध नहीं है। आप हर ATG दर मैन्युअल रूप से दर्ज कर सकते हैं।",
+    "Kadar rujukan yang sah daripada USD ke mata wang penyelesaian tidak tersedia. Anda boleh memasukkan setiap kadar ATG secara manual.",
+    "ไม่มีอัตราอ้างอิงที่ใช้ได้จาก USD ไปยังสกุลเงินชำระบัญชี คุณสามารถกรอกอัตรา ATG แต่ละรายการได้เอง"
   ],
   "当前服务客户": [
     "当前服务客户",
@@ -23056,6 +23695,15 @@
     "आपकी वर्तमान साइन इन भूमिका से इस कार्यक्षेत्र तक पहुँच नहीं है।",
     "Peranan log masuk semasa anda tidak dapat mengakses ruang kerja ini.",
     "บทบาทที่ลงชื่อเข้าใช้ปัจจุบันเข้าถึงพื้นที่ทำงานนี้ไม่ได้"
+  ],
+  "当前目录行尚未绑定公开模型。": [
+    "当前目录行尚未绑定公开模型。",
+    "This directory entry has no linked public model yet.",
+    "このカタログ項目には公開モデルがまだ関連付けられていません。",
+    "С этой записью каталога ещё не связана публичная модель.",
+    "इस कैटलॉग प्रविष्टि से अभी कोई सार्वजनिक मॉडल जुड़ा नहीं है।",
+    "Entri direktori ini belum dipautkan kepada model awam.",
+    "รายการไดเรกทอรีนี้ยังไม่ได้เชื่อมโยงกับโมเดลสาธารณะ"
   ],
   "当前窗口": [
     "当前窗口",
@@ -23299,6 +23947,24 @@
     "आपकी वर्तमान पहचान को इस संचालक के दायरे में कार्रवाई की अनुमति नहीं है",
     "Identiti semasa anda tidak mempunyai kebenaran untuk bertindak dalam skop pengendali ini",
     "ตัวตนปัจจุบันของคุณไม่มีสิทธิ์ดำเนินการในขอบเขตผู้ดำเนินงานนี้"
+  ],
+  "当前连接没有唯一对应的供应商模型。请重新同步或选定准确的模型。": [
+    "当前连接没有唯一对应的供应商模型。请重新同步或选定准确的模型。",
+    "This connection has no unique supplier-model match. Sync again or select the exact model.",
+    "この接続に対応するサプライヤーモデルを一意に特定できません。再同期するか、正しいモデルを選択してください。",
+    "Для подключения нет однозначного совпадения с моделью поставщика. Повторите синхронизацию или выберите точную модель.",
+    "इस कनेक्शन में आपूर्तिकर्ता मॉडल का एकमात्र मिलान नहीं मिला। फिर से सिंक करें या सटीक मॉडल चुनें।",
+    "Tiada padanan model pembekal yang unik untuk sambungan ini. Segerakkan semula atau pilih model yang tepat.",
+    "ไม่พบโมเดลผู้ให้บริการที่ตรงกันเพียงรายการเดียวในการเชื่อมต่อนี้ โปรดซิงค์ใหม่หรือเลือกโมเดลที่ตรงกัน"
+  ],
+  "当前连接线路已停用，保留此状态。": [
+    "当前连接线路已停用，保留此状态。",
+    "This connection’s route is disabled and remains in that state.",
+    "この接続のルートは無効です。この状態を維持します。",
+    "Маршрут подключения отключён, его состояние сохраняется.",
+    "इस कनेक्शन का रूट बंद है और इसी स्थिति में रहेगा।",
+    "Laluan sambungan ini dinyahdayakan dan status itu dikekalkan.",
+    "เส้นทางของการเชื่อมต่อนี้ถูกปิดใช้งานและจะคงสถานะเดิม"
   ],
   "当前配置版本": [
     "当前配置版本",
@@ -24686,6 +25352,15 @@
     "Komisen yang dipilih melebihi jumlah tersedia.",
     "ค่าคอมมิชชันที่เลือกเกินจำนวนที่ใช้ได้"
   ],
+  "所选官方模型无法匹配，请核对供应商和模型名称。": [
+    "所选官方模型无法匹配，请核对供应商和模型名称。",
+    "The selected official model could not be matched. Check the provider and model name.",
+    "選択した公式モデルを照合できません。プロバイダーとモデル名を確認してください。",
+    "Выбранная официальная модель не найдена. Проверьте имя поставщика и модели.",
+    "चुने गए आधिकारिक मॉडल का मिलान नहीं हुआ। प्रदाता और मॉडल का नाम जाँचें।",
+    "Model rasmi yang dipilih tidak dapat dipadankan. Semak nama pembekal dan model.",
+    "จับคู่โมเดลทางการที่เลือกไม่ได้ โปรดตรวจสอบผู้ให้บริการและชื่อโมเดล"
+  ],
   "所选对象中有待生效的计费与价格计划。编辑该计划时须保持原来的定价对象。": [
     "所选对象中有待生效的计费与价格计划。编辑该计划时须保持原来的定价对象。",
     "Some selected targets are part of a scheduled billing and pricing change. Keep the original targets to edit that change.",
@@ -24748,6 +25423,15 @@
     "ये ऑफ़र संयुक्त नहीं हो सकते। केवल एक रखें।",
     "Tawaran ini tidak boleh digabungkan. Kekalkan satu sahaja.",
     "ข้อเสนอเหล่านี้ใช้ร่วมกันไม่ได้ โปรดเลือกเพียงหนึ่งรายการ"
+  ],
+  "所选经营方 {operator} 不在直属下级范围内。": [
+    "所选经营方 {operator} 不在直属下级范围内。",
+    "The selected operator {operator} is outside the direct-child scope.",
+    "選択した運営事業者 {operator} は直下の事業者ではありません。",
+    "Выбранный оператор {operator} не является прямым подчинённым.",
+    "चुना गया ऑपरेटर {operator} प्रत्यक्ष अधीनस्थ दायरे में नहीं है।",
+    "Pengendali yang dipilih {operator} di luar skop bawahan langsung.",
+    "ผู้ดำเนินการที่เลือก {operator} ไม่ได้อยู่ใต้การดูแลโดยตรง"
   ],
   "所选项目已是目标状态，或已有对应的生效计划。": [
     "所选项目已是目标状态，或已有对应的生效计划。",
@@ -25100,6 +25784,15 @@
     "Kelompok penciptaan mesti mengandungi 1–100 item.",
     "การสร้างแบบกลุ่มต้องมี 1–100 รายการ"
   ],
+  "批量接入模型": [
+    "批量接入模型",
+    "Import models",
+    "モデルを一括追加",
+    "Импорт моделей",
+    "मॉडल आयात करें",
+    "Import model",
+    "นำเข้าโมเดล"
+  ],
   "找到客户": [
     "找到客户",
     "Find the customer",
@@ -25415,6 +26108,51 @@
     "Sebab penolakan: {reason}.",
     "เหตุผลที่ปฏิเสธ: {reason}"
   ],
+  "拟为 {target} 开通模型授权。": [
+    "拟为 {target} 开通模型授权。",
+    "Proposed model authorization for {target}.",
+    "{target} へのモデル認可案です。",
+    "Предлагается авторизовать модель для {target}.",
+    "{target} के लिए मॉडल प्राधिकरण प्रस्तावित है।",
+    "Kebenaran model untuk {target} dicadangkan.",
+    "เสนอให้สิทธิ์โมเดลแก่ {target}"
+  ],
+  "拟为价本 {scope} 发布常规价。": [
+    "拟为价本 {scope} 发布常规价。",
+    "Proposed regular rates for price book {scope}.",
+    "価格表 {scope} の通常料金の公開案です。",
+    "Предлагается опубликовать обычные ставки для прайса {scope}.",
+    "मूल्य सूची {scope} के लिए नियमित दरें प्रस्तावित हैं।",
+    "Kadar biasa dicadangkan untuk buku harga {scope}.",
+    "เสนอเผยแพร่อัตราปกติสำหรับสมุดราคา {scope}"
+  ],
+  "拟为本经营方上架模型。": [
+    "拟为本经营方上架模型。",
+    "Proposed listing for this operator.",
+    "この運営事業者でのモデル掲載案です。",
+    "Предлагается опубликовать модель для этого оператора.",
+    "इस ऑपरेटर के लिए मॉडल लिस्टिंग प्रस्तावित है।",
+    "Penyenaraian untuk pengendali ini dicadangkan.",
+    "เสนอแสดงโมเดลสำหรับผู้ดำเนินการรายนี้"
+  ],
+  "拟建立公开模型及计量模板。": [
+    "拟建立公开模型及计量模板。",
+    "Proposed new public model and metering template.",
+    "公開モデルと計量テンプレートの新規作成案です。",
+    "Предлагается создать публичную модель и схему измерения.",
+    "नया सार्वजनिक मॉडल और मीटरिंग टेम्पलेट प्रस्तावित हैं।",
+    "Model awam dan templat pemeteran baharu dicadangkan.",
+    "เสนอสร้างโมเดลสาธารณะและเทมเพลตการวัดใหม่"
+  ],
+  "拟授权": [
+    "拟授权",
+    "Grant proposed",
+    "付与予定",
+    "Планируется выдать доступ",
+    "अनुमति प्रस्तावित",
+    "Kebenaran dicadang",
+    "เสนอให้สิทธิ์"
+  ],
   "拟移除采购库存ATG": [
     "拟移除采购库存ATG",
     "Procurement inventory ATG to remove",
@@ -25423,6 +26161,15 @@
     "हटाए जाने वाला खरीद स्टॉक ATG",
     "ATG inventori perolehan untuk dikeluarkan",
     "ATG สินค้าคงคลังจัดซื้อที่จะนำออก"
+  ],
+  "拟追加供应商线路。": [
+    "拟追加供应商线路。",
+    "Proposed additional supplier route.",
+    "サプライヤールートの追加案です。",
+    "Предлагается добавить маршрут поставщика.",
+    "आपूर्तिकर्ता रूट जोड़ने का प्रस्ताव है।",
+    "Laluan pembekal tambahan dicadangkan.",
+    "เสนอเพิ่มเส้นทางผู้ให้บริการ"
   ],
   "持久任务与异常恢复": [
     "持久任务与异常恢复",
@@ -25639,6 +26386,15 @@
     "मूल ऑर्डर के लिए प्रतिस्थापन माँगें",
     "Mohon penggantian untuk pesanan asal",
     "ขอใบแทนสำหรับคำสั่งซื้อเดิม"
+  ],
+  "按参考价计算": [
+    "按参考价计算",
+    "From reference rate",
+    "参考価格から計算",
+    "По справочной цене",
+    "संदर्भ दर पर",
+    "Daripada harga rujukan",
+    "คำนวณจากราคาอ้างอิง"
   ],
   "按双方接管合同填写服务责任每 ATG 的 结算币种 作价。例如 100 ATG、每 ATG 作价 0.02 结算币种，对应服务作价 2 结算币种；最终金额依完整责任快照核实，填写不会发起实际付款。": [
     "按双方接管合同填写服务责任每 ATG 的 结算币种 作价。例如 100 ATG、每 ATG 作价 0.02 结算币种，对应服务作价 2 结算币种；最终金额依完整责任快照核实，填写不会发起实际付款。",
@@ -26324,6 +27080,15 @@
     "Hasil kebenaran sedang disahkan. Cuba semula kebenaran asal; pilihan semasa dikunci.",
     "กำลังตรวจสอบผลการอนุญาต โปรดลองการอนุญาตเดิมอีกครั้ง ตัวเลือกปัจจุบันถูกล็อกไว้"
   ],
+  "授权给直属下级": [
+    "授权给直属下级",
+    "Authorize direct partners",
+    "直属の下位運営元に許可",
+    "Разрешить прямым партнёрам",
+    "प्रत्यक्ष भागीदारों को अनुमति दें",
+    "Benarkan rakan kongsi langsung",
+    "อนุญาตให้คู่ค้าโดยตรง"
+  ],
   "排在前面的优先使用；也作为延迟或成本相同时的选择顺序。故障暂停与恢复由系统自动处理。": [
     "排在前面的优先使用；也作为延迟或成本相同时的选择顺序。故障暂停与恢复由系统自动处理。",
     "Earlier routes take priority, including ties in latency or cost. The system pauses failing routes and checks recovery automatically.",
@@ -26845,6 +27610,15 @@
     "सबमिशन के बाद पृष्ठभूमि में चलता है। परिणाम के लिए यह पृष्ठ रीफ़्रेश करें।",
     "Berjalan di latar belakang selepas penyerahan. Muat semula halaman ini untuk hasil.",
     "ทำงานเบื้องหลังหลังส่งข้อมูล รีเฟรชหน้านี้เพื่อดูผลลัพธ์"
+  ],
+  "提交后，后台更新 models.dev 原厂模型参考目录。": [
+    "提交后，后台更新 models.dev 原厂模型参考目录。",
+    "Submit to refresh the models.dev first-party model directory in the background.",
+    "送信すると、models.dev の提供元モデルの参考カタログをバックグラウンドで更新します。",
+    "Отправьте запрос, чтобы обновить в фоновом режиме каталог моделей от разработчиков из models.dev.",
+    "models.dev की मूल प्रदाता मॉडल निर्देशिका को पृष्ठभूमि में अपडेट करने का अनुरोध भेजें।",
+    "Hantar untuk menyegarkan direktori model penyedia asal daripada models.dev di latar belakang.",
+    "ส่งคำขอเพื่ออัปเดตแค็ตตาล็อกโมเดลจากผู้พัฒนาโดยตรงใน models.dev เบื้องหลัง"
   ],
   "提交开业配置检查": [
     "提交开业配置检查",
@@ -28484,6 +29258,15 @@
     "Sembunyikan butiran",
     "ซ่อนรายละเอียด"
   ],
+  "改动现有价本 {scope} 前，请确认更新已有价。": [
+    "改动现有价本 {scope} 前，请确认更新已有价。",
+    "Confirm updates to existing rates before changing price book {scope}.",
+    "価格表 {scope} を変更する前に、既存料金の更新を確認してください。",
+    "Подтвердите обновление существующих ставок перед изменением прайса {scope}.",
+    "मूल्य सूची {scope} बदलने से पहले मौजूदा दरों के अपडेट की पुष्टि करें।",
+    "Sahkan kemas kini kadar sedia ada sebelum mengubah buku harga {scope}.",
+    "ยืนยันการปรับอัตราปัจจุบันก่อนเปลี่ยนสมุดราคา {scope}"
+  ],
   "改用其它付款方式": [
     "改用其它付款方式",
     "Choose another payment method",
@@ -28591,6 +29374,15 @@
     "डेटाबेस संस्करण तैयार नहीं है। स्पष्ट माइग्रेशन चलाएँ।",
     "Versi pangkalan data belum sedia. Jalankan migrasi secara jelas.",
     "เวอร์ชันฐานข้อมูลยังไม่พร้อม โปรดดำเนินการย้ายข้อมูลอย่างชัดเจน"
+  ],
+  "数据版本": [
+    "数据版本",
+    "Data version",
+    "データのバージョン",
+    "Версия данных",
+    "डेटा संस्करण",
+    "Versi data",
+    "เวอร์ชันข้อมูล"
   ],
   "数据较多，请缩小日期范围后重新生成。": [
     "数据较多，请缩小日期范围后重新生成。",
@@ -28934,6 +29726,15 @@
     "Hasil pelan belum disahkan. Kekalkan panel ini terbuka. Percubaan semula menggunakan input dan ID operasi asal.",
     "ผลของแผนยังไม่ได้ตรวจสอบ โปรดเปิดแผงนี้ไว้ การลองอีกครั้งใช้ข้อมูลและ ID การดำเนินการเดิม"
   ],
+  "方案名称": [
+    "方案名称",
+    "Preset name",
+    "プリセット名",
+    "Название шаблона",
+    "प्रीसेट का नाम",
+    "Nama pratetap",
+    "ชื่อชุดการตั้งค่า"
+  ],
   "无上限": [
     "无上限",
     "No maximum",
@@ -29032,6 +29833,15 @@
     "इस अनुरोध के इनपुट उपयोग की पुष्टि नहीं हो सकी।",
     "Penggunaan input permintaan ini tidak dapat disahkan.",
     "ไม่สามารถยืนยันปริมาณการใช้งานส่วนอินพุตของคำขอนี้ได้"
+  ],
+  "无法确认上次验证是否完成。请查看供应商记录后再发起验证。": [
+    "无法确认上次验证是否完成。请查看供应商记录后再发起验证。",
+    "The last verification result is unconfirmed. Check the supplier’s records before starting another verification.",
+    "前回の検証結果を確認できません。仕入先の記録を確認してから、再度検証を開始してください。",
+    "Результат предыдущей проверки не подтверждён. Перед повторной проверкой проверьте записи поставщика.",
+    "पिछले सत्यापन के नतीजे की पुष्टि नहीं हुई। नया सत्यापन शुरू करने से पहले आपूर्तिकर्ता के रिकॉर्ड देखें।",
+    "Keputusan pengesahan terakhir belum dapat disahkan. Semak rekod pembekal sebelum memulakan pengesahan lain.",
+    "ยังยืนยันผลการตรวจสอบครั้งล่าสุดไม่ได้ ตรวจสอบบันทึกของซัพพลายเออร์ก่อนเริ่มการตรวจสอบใหม่"
   ],
   "无法读取 API Key，请重试或前往 Key 管理。": [
     "无法读取 API Key，请重试或前往 Key 管理。",
@@ -29608,6 +30418,15 @@
     "अस्थायी परिणाम लोड नहीं हो सका। फिर कोशिश करें।",
     "Hasil sementara tidak dapat dimuatkan. Cuba lagi.",
     "โหลดผลลัพธ์ชั่วคราวไม่สำเร็จ โปรดลองอีกครั้ง"
+  ],
+  "暂时无法连接供应商": [
+    "暂时无法连接供应商",
+    "Supplier temporarily unreachable",
+    "供給元に一時的に接続できません",
+    "Поставщик временно недоступен",
+    "आपूर्तिकर्ता से अभी संपर्क नहीं हो सका",
+    "Pembekal tidak dapat dihubungi buat sementara waktu",
+    "ติดต่อผู้ให้บริการไม่ได้ชั่วคราว"
   ],
   "暂未上架模型": [
     "暂未上架模型",
@@ -30392,6 +31211,15 @@
     "Dinyahaktifkan",
     "ปิดใช้แล้ว"
   ],
+  "未命中唯一的官方价目。仍可审核现有配置或填写 ATG 单价。": [
+    "未命中唯一的官方价目。仍可审核现有配置或填写 ATG 单价。",
+    "No unique official price match was found. You can review the current setup or enter ATG rates.",
+    "公式価格を一意に特定できません。現在の設定を確認するか、ATG 単価を入力できます。",
+    "Однозначное совпадение с официальным прайсом не найдено. Можно проверить текущие настройки или ввести ставки ATG.",
+    "आधिकारिक कीमत का एकमात्र मिलान नहीं मिला। आप मौजूदा सेटअप की समीक्षा कर सकते हैं या ATG दरें दर्ज कर सकते हैं।",
+    "Tiada padanan harga rasmi yang unik ditemui. Anda boleh menyemak persediaan semasa atau memasukkan kadar ATG.",
+    "ไม่พบราคาอย่างเป็นทางการที่ตรงกันเพียงรายการเดียว คุณสามารถตรวจสอบการตั้งค่าปัจจุบันหรือกรอกอัตรา ATG"
+  ],
   "未履约供货预收款": [
     "未履约供货预收款",
     "Unearned wholesale prepayments",
@@ -30445,6 +31273,15 @@
     "खोज से मेल खाने वाला कोई सार्वजनिक मॉडल नहीं मिला",
     "Tiada model awam yang sepadan",
     "ไม่พบโมเดลสาธารณะที่ตรงกับการค้นหา"
+  ],
+  "未找到匹配的模型": [
+    "未找到匹配的模型",
+    "No matching models",
+    "一致するモデルがありません",
+    "Подходящих моделей нет",
+    "कोई मेल खाता मॉडल नहीं",
+    "Tiada model sepadan",
+    "ไม่พบโมเดลที่ตรงกัน"
   ],
   "未找到匹配的直属下级": [
     "未找到匹配的直属下级",
@@ -30589,6 +31426,15 @@
     "अज्ञात परिणाम का प्रमाण",
     "Bukti bagi keputusan yang tidak diketahui",
     "หลักฐานกรณีไม่ทราบผล"
+  ],
+  "未能保存此模型。可以重试本次发布。": [
+    "未能保存此模型。可以重试本次发布。",
+    "This model could not be saved. You can retry this publication.",
+    "モデルを保存できませんでした。公開を再試行できます。",
+    "Не удалось сохранить модель. Можно повторить публикацию.",
+    "यह मॉडल सहेजा नहीं जा सका। आप प्रकाशन फिर से आज़मा सकते हैं।",
+    "Model ini tidak dapat disimpan. Anda boleh mencuba penerbitan ini semula.",
+    "บันทึกโมเดลนี้ไม่ได้ คุณสามารถลองเผยแพร่อีกครั้ง"
   ],
   "未能核实本次实际用量，请以账单记录为准。": [
     "未能核实本次实际用量，请以账单记录为准。",
@@ -30967,6 +31813,15 @@
     "यह पैकेज समाप्त हो गया है। आप वर्तमान उपलब्ध पैकेज खरीद सकते हैं।",
     "Pakej ini telah tamat tempoh. Anda boleh membeli pakej yang tersedia sekarang.",
     "แพ็กเกจนี้หมดอายุแล้ว คุณสามารถซื้อแพ็กเกจที่พร้อมใช้งานในปัจจุบัน"
+  ],
+  "本方上架": [
+    "本方上架",
+    "List in this workspace",
+    "この運営元で公開",
+    "Разместить в этом пространстве",
+    "इस कार्यक्षेत्र में सूचीबद्ध करें",
+    "Senaraikan di ruang ini",
+    "เปิดขายในพื้นที่นี้"
   ],
   "本方向的所有模态合并按 Token 计费，不再叠加图片张数或媒体时长。": [
     "本方向的所有模态合并按 Token 计费，不再叠加图片张数或媒体时长。",
@@ -31786,6 +32641,15 @@
     "खरीद राशि निपटान मुद्रा में",
     "Jumlah pembelian dalam mata wang penyelesaian",
     "ยอดซื้อในสกุลเงินที่ใช้ชำระบัญชี"
+  ],
+  "本次预览已过期，请重新生成预览。": [
+    "本次预览已过期，请重新生成预览。",
+    "This preview has expired. Generate a new one.",
+    "プレビューの有効期限が切れました。再生成してください。",
+    "Срок действия предпросмотра истёк. Создайте новый.",
+    "इस पूर्वावलोकन की अवधि समाप्त हो गई है। नया पूर्वावलोकन बनाएँ।",
+    "Pratonton ini telah tamat tempoh. Jana pratonton baharu.",
+    "ตัวอย่างนี้หมดอายุแล้ว โปรดสร้างตัวอย่างใหม่"
   ],
   "本次预警持续达到此时长后升为严重并通知升级负责人，按分钟填写；至少1分钟，最多43200分钟（30天）。1440分钟为1天；达到严重阈值时会直接通知。": [
     "本次预警持续达到此时长后升为严重并通知升级负责人，按分钟填写；至少1分钟，最多43200分钟（30天）。1440分钟为1天；达到严重阈值时会直接通知。",
@@ -33434,6 +34298,15 @@
     "Semak permohonan daripada pelanggan dan pengendali hiliran, muat naik invois yang dikeluarkan dan rekodkan hasilnya.",
     "ตรวจทานคำขอจากลูกค้าและผู้ดำเนินงานปลายทาง อัปโหลดใบกำกับสินค้าที่ออกแล้วและบันทึกผล"
   ],
+  "核对已有模型": [
+    "核对已有模型",
+    "Review existing models",
+    "既存モデルを照合",
+    "Проверить существующие модели",
+    "मौजूदा मॉडल जाँचें",
+    "Semak model sedia ada",
+    "ตรวจสอบโมเดลที่มีอยู่"
+  ],
   "核对币种、网络、地址及足额要求后再转账；发送手续费由付款方承担。交易哈希只作核实线索，错币、错网或确认不足不会自动记账。": [
     "核对币种、网络、地址及足额要求后再转账；发送手续费由付款方承担。交易哈希只作核实线索，错币、错网或确认不足不会自动记账。",
     "Verify the currency, network, address and full amount before transferring. The payer covers transfer fees. A transaction hash is only a verification clue; incorrect currency, network or insufficient confirmations do not credit automatically.",
@@ -33631,6 +34504,15 @@
     "निकासी शुल्क की गणना करें",
     "Kira fi pengeluaran",
     "คำนวณค่าธรรมเนียมการถอนเงิน"
+  ],
+  "根据核对结果准备变更": [
+    "根据核对结果准备变更",
+    "Prepare changes from this review",
+    "確認結果から変更を準備",
+    "Подготовить изменения по результатам проверки",
+    "इस समीक्षा से बदलाव तैयार करें",
+    "Sediakan perubahan daripada semakan ini",
+    "เตรียมการเปลี่ยนแปลงจากผลการตรวจสอบ"
   ],
   "格式": [
     "格式",
@@ -34523,6 +35405,15 @@
     "Menjejak tugas asal. Anda boleh meninggalkan halaman dan menyemak pengebilan penggunaan kemudian; menyemak tugas tidak memanggil model lagi.",
     "กำลังติดตามงานเดิม คุณออกจากหน้านี้และตรวจสอบใบแจ้งค่าการใช้งานภายหลังได้ การตรวจสอบงานไม่เรียกใช้โมเดลซ้ำ"
   ],
+  "正在验证这条线路，请稍后刷新模型列表。": [
+    "正在验证这条线路，请稍后刷新模型列表。",
+    "Verification is in progress. Refresh the model list shortly.",
+    "接続を検証しています。少し待ってからモデル一覧を更新してください。",
+    "Проверка выполняется. Через некоторое время обновите список моделей.",
+    "सत्यापन चल रहा है। थोड़ी देर बाद मॉडल सूची रीफ़्रेश करें।",
+    "Pengesahan sedang berjalan. Muat semula senarai model sebentar lagi.",
+    "กำลังตรวจสอบการเชื่อมต่อนี้ รีเฟรชรายการโมเดลอีกครั้งในอีกสักครู่"
+  ],
   "正常": [
     "正常",
     "Normal",
@@ -34631,6 +35522,15 @@
     "Kes ini ditutup. Semak tanggungjawab asal dan bukti pembayaran sebenar.",
     "กรณีนี้ปิดแล้ว ตรวจสอบภาระเดิมและหลักฐานการชำระเงินจริง"
   ],
+  "此供应商模型已保存另一个公开标识，请在现有模型中处理重绑定。": [
+    "此供应商模型已保存另一个公开标识，请在现有模型中处理重绑定。",
+    "This supplier model already has another saved public ID. Change the link in the existing model settings.",
+    "このサプライヤーモデルには別の公開 ID が保存されています。既存モデルの設定で関連付けを変更してください。",
+    "У модели поставщика уже сохранён другой публичный ID. Измените привязку в настройках существующей модели.",
+    "इस आपूर्तिकर्ता मॉडल का एक दूसरा सार्वजनिक ID पहले से सहेजा है। मौजूदा मॉडल की सेटिंग में लिंक बदलें।",
+    "Model pembekal ini sudah mempunyai ID awam tersimpan yang lain. Ubah pautan dalam tetapan model sedia ada.",
+    "โมเดลผู้ให้บริการนี้มี ID สาธารณะอื่นที่บันทึกไว้แล้ว โปรดเปลี่ยนการเชื่อมโยงในการตั้งค่าโมเดลเดิม"
+  ],
   "此供应商模型缺少可核实的 Token 上限，请同步 Bifrost 价目后核对模型名称。": [
     "此供应商模型缺少可核实的 Token 上限，请同步 Bifrost 价目后核对模型名称。",
     "Token limits for this supplier model are unavailable. Sync the Bifrost price sheet and check the model name.",
@@ -34684,6 +35584,15 @@
     "इस निर्धारित बदलाव में बिलिंग टेम्पलेट शामिल है। इसे संपादित करने के लिए बिलिंग टेम्पलेट प्रबंधित करने की अनुमति चाहिए।",
     "Perubahan yang dijadualkan ini termasuk templat pengebilan. Anda memerlukan kebenaran untuk mengurus templat pengebilan bagi mengeditnya.",
     "แผนที่ยังไม่มีผลนี้รวมเทมเพลตการคิดค่าบริการด้วย คุณต้องมีสิทธิ์จัดการเทมเพลตการคิดค่าบริการจึงจะแก้ไขแผนนี้ได้"
+  ],
+  "此批次有多行使用同一公开模型标识，请核对。": [
+    "此批次有多行使用同一公开模型标识，请核对。",
+    "Several rows in this batch use the same public model ID. Review their IDs.",
+    "同じ公開モデル ID を使用する行が複数あります。ID を確認してください。",
+    "В этой партии несколько строк используют один ID публичной модели. Проверьте их.",
+    "इस बैच की कई पंक्तियों में एक ही सार्वजनिक मॉडल ID है। उनकी ID जाँचें।",
+    "Beberapa baris dalam kelompok ini menggunakan ID model awam yang sama. Semak ID masing-masing.",
+    "หลายแถวในชุดนี้ใช้ ID โมเดลสาธารณะซ้ำกัน โปรดตรวจสอบ ID"
   ],
   "此操作需要客户身份": [
     "此操作需要客户身份",
@@ -34819,6 +35728,24 @@
     "यह खाता पहले से पूल में है।",
     "Akaun ini sudah berada dalam kumpulan.",
     "บัญชีนี้อยู่ในกลุ่มแล้ว"
+  ],
+  "此连接未返回模型": [
+    "此连接未返回模型",
+    "This connection returned no models",
+    "この接続のモデルはありません",
+    "Подключение не вернуло моделей",
+    "इस कनेक्शन से कोई मॉडल नहीं मिला",
+    "Sambungan ini tidak memulangkan model",
+    "ไม่พบโมเดลจากการเชื่อมต่อนี้"
+  ],
+  "此连接的线路曾被移除，请在路由配置中处理重新启用。": [
+    "此连接的线路曾被移除，请在路由配置中处理重新启用。",
+    "A route for this connection was removed. Restore it in routing configuration.",
+    "この接続のルートは削除済みです。ルーティング設定から復元してください。",
+    "Маршрут этого подключения был удалён. Восстановите его в настройках маршрутизации.",
+    "इस कनेक्शन का रूट हटाया गया था। उसे रूटिंग कॉन्फ़िगरेशन में फिर से चालू करें।",
+    "Laluan bagi sambungan ini telah dialih keluar. Pulihkannya dalam konfigurasi penghalaan.",
+    "เส้นทางของการเชื่อมต่อนี้เคยถูกนำออก โปรดกู้คืนในการตั้งค่าเส้นทาง"
   ],
   "此邀请链接已失效。若对方尚未加入，请重新邀请。": [
     "此邀请链接已失效。若对方尚未加入，请重新邀请。",
@@ -34973,6 +35900,15 @@
     "Gunakan Key berasingan bagi setiap aplikasi, dengan bajet dan akses model sendiri.",
     "ใช้ Key แยกต่อแอปพลิเคชัน โดยมีงบประมาณและสิทธิ์เข้าถึงโมเดลของตน"
   ],
+  "每个所选模型将发送一次真实请求，供应商可能收费。": [
+    "每个所选模型将发送一次真实请求，供应商可能收费。",
+    "Each selected model receives a real request. Provider charges may apply.",
+    "各モデルに実際のリクエストを送り、料金が発生する場合があります。",
+    "Каждой выбранной модели будет отправлен запрос. Возможна плата поставщику.",
+    "हर चुने मॉडल को वास्तविक अनुरोध भेजा जाएगा। प्रदाता शुल्क ले सकता है।",
+    "Permintaan sebenar dihantar bagi setiap model terpilih. Caj pembekal mungkin dikenakan.",
+    "แต่ละโมเดลที่เลือกจะได้รับคำขอจริง ผู้ให้บริการอาจคิดค่าบริการ"
+  ],
   "每个模型填写协议、能力和供应商报价。文本按输入、输出、缓存命中计价；图片按张，语音按字符，转写和视频按秒。": [
     "每个模型填写协议、能力和供应商报价。文本按输入、输出、缓存命中计价；图片按张，语音按字符，转写和视频按秒。",
     "Each model has a protocol, capabilities, and provider prices. Text is priced by input, output, and cache hits; images per image; speech per character; transcription and video per second.",
@@ -35107,6 +36043,15 @@
     "वार्षिक",
     "Tahunan",
     "รายปี"
+  ],
+  "每批最多处理 200 个模型与下级的组合，请减少选择。": [
+    "每批最多处理 200 个模型与下级的组合，请减少选择。",
+    "Select at most 200 model and buyer combinations per batch.",
+    "モデルと下位事業者の組み合わせは1回につき200件までです。",
+    "Выберите до 200 сочетаний модели и покупателя за один раз.",
+    "प्रति बैच अधिकतम 200 मॉडल और खरीदार संयोजन चुनें।",
+    "Pilih sehingga 200 gabungan model dan pembeli bagi setiap kelompok.",
+    "เลือกคู่โมเดลกับผู้ซื้อไม่เกิน 200 คู่ต่อชุด"
   ],
   "每把供应商密钥都有名称，方便辨认。密钥加密保存，页面不再显示原文。供应商模型在这里填写用量读取方式和 原币种 成本价。": [
     "每把供应商密钥都有名称，方便辨认。密钥加密保存，页面不再显示原文。供应商模型在这里填写用量读取方式和 原币种 成本价。",
@@ -35323,6 +36268,15 @@
     "कोई मेल खाता मॉडल नहीं",
     "Tiada model sepadan",
     "ไม่มีโมเดลที่ตรงกัน"
+  ],
+  "没有可用于验证的声音": [
+    "没有可用于验证的声音",
+    "No voice available for verification",
+    "検証に使える音声がありません",
+    "Нет голоса для проверки",
+    "सत्यापन के लिए कोई आवाज़ उपलब्ध नहीं है",
+    "Tiada suara untuk pengesahan",
+    "ไม่มีเสียงสำหรับตรวจสอบ"
   ],
   "没有可用的 API Key。请创建或启用一个 Key 后再体验。": [
     "没有可用的 API Key。请创建或启用一个 Key 后再体验。",
@@ -36053,6 +37007,15 @@
     "Tambah peringkat bonus",
     "เพิ่มช่วงโบนัส"
   ],
+  "添加连接": [
+    "添加连接",
+    "Add connection",
+    "接続を追加",
+    "Добавить подключение",
+    "कनेक्शन जोड़ें",
+    "Tambah sambungan",
+    "เพิ่มการเชื่อมต่อ"
+  ],
   "清偿责任结算币种": [
     "清偿责任结算币种",
     "Liability settled (settlement currency)",
@@ -36097,6 +37060,15 @@
     "निपटान मुद्रा",
     "Mata wang penyelesaian",
     "สกุลเงินชำระบัญชี"
+  ],
+  "清算币种与 ATG 基础比例尚未生效。支持逐项填写 ATG 单价。": [
+    "清算币种与 ATG 基础比例尚未生效。支持逐项填写 ATG 单价。",
+    "The settlement currency and base ATG ratio are pending. You can enter each ATG rate manually.",
+    "決済通貨と基本 ATG 比率はまだ発効していません。ATG 単価は項目ごとに手入力できます。",
+    "Валюта расчётов и базовый коэффициент ATG ещё не действуют. Ставки ATG можно ввести вручную.",
+    "निपटान मुद्रा और आधार ATG अनुपात अभी लागू नहीं हैं। आप हर ATG दर मैन्युअल रूप से दर्ज कर सकते हैं।",
+    "Mata wang penyelesaian dan nisbah asas ATG belum berkuat kuasa. Anda boleh memasukkan setiap kadar ATG secara manual.",
+    "สกุลเงินชำระบัญชีและอัตราส่วน ATG พื้นฐานยังไม่มีผล คุณสามารถกรอกอัตรา ATG แต่ละรายการได้เอง"
   ],
   "清算币种业务事实": [
     "清算币种业务事实",
@@ -36440,6 +37412,15 @@
     "Versi",
     "เวอร์ชัน"
   ],
+  "版本冲突": [
+    "版本冲突",
+    "Version conflict",
+    "バージョン競合",
+    "Конфликт версий",
+    "संस्करण टकराव",
+    "Konflik versi",
+    "เวอร์ชันขัดแย้ง"
+  ],
   "特殊规则（一般不用填）": [
     "特殊规则（一般不用填）",
     "Special rules (usually leave blank)",
@@ -36692,6 +37673,15 @@
     "Pakej sedia ada (kosong untuk mencipta)",
     "แพ็กเกจเดิม (เว้นว่างเพื่อสร้างใหม่)"
   ],
+  "现有密钥已绑定供应商地址和协议。请为其他地址保存新的连接与密钥。": [
+    "现有密钥已绑定供应商地址和协议。请为其他地址保存新的连接与密钥。",
+    "This key is bound to the supplier’s address and API protocol. Save a new connection and key for a different address.",
+    "このキーは仕入先のアドレスと API プロトコルに紐付いています。別のアドレスには新しい接続とキーを保存してください。",
+    "Этот ключ привязан к адресу и протоколу API поставщика. Для другого адреса сохраните новое подключение и ключ.",
+    "यह कुंजी आपूर्तिकर्ता के पते और API प्रोटोकॉल से जुड़ी है। दूसरे पते के लिए नया कनेक्शन और कुंजी सहेजें।",
+    "Kunci ini terikat pada alamat dan protokol API pembekal. Simpan sambungan dan kunci baharu untuk alamat lain.",
+    "คีย์นี้ผูกกับที่อยู่และโปรโตคอล API ของซัพพลายเออร์ บันทึกการเชื่อมต่อและคีย์ใหม่สำหรับที่อยู่อื่น"
+  ],
   "现有扩展权限 · {permission}": [
     "现有扩展权限 · {permission}",
     "Existing extension permission · {permission}",
@@ -36863,6 +37853,15 @@
     "Berkuat kuasa dari",
     "มีผลตั้งแต่"
   ],
+  "生效时间已过，请重新选择时间并生成预览。": [
+    "生效时间已过，请重新选择时间并生成预览。",
+    "The effective time has passed. Select a new time and generate a preview.",
+    "発効日時を過ぎました。新しい日時を選んでプレビューを作成してください。",
+    "Время вступления в силу прошло. Выберите новое время и создайте предпросмотр.",
+    "प्रभावी समय बीत चुका है। नया समय चुनें और पूर्वावलोकन बनाएँ।",
+    "Masa berkuat kuasa telah berlalu. Pilih masa baharu dan jana pratonton.",
+    "เวลาที่มีผลผ่านไปแล้ว โปรดเลือกเวลาใหม่และสร้างตัวอย่าง"
+  ],
   "生效时间过近，请选择稍后的时间。": [
     "生效时间过近，请选择稍后的时间。",
     "The effective time is too close. Choose a later time.",
@@ -36871,6 +37870,15 @@
     "लागू होने का समय बहुत नज़दीक है। थोड़ा बाद का समय चुनें।",
     "Masa kuat kuasa terlalu hampir. Pilih masa yang lebih lewat.",
     "เวลาเริ่มมีผลใกล้เกินไป โปรดเลือกเวลาที่ช้ากว่านี้"
+  ],
+  "生效时间需要晚于预览时间。": [
+    "生效时间需要晚于预览时间。",
+    "The effective time must be later than the preview time.",
+    "発効日時はプレビュー時刻より後に設定してください。",
+    "Время вступления в силу должно быть позже времени предпросмотра.",
+    "प्रभावी समय पूर्वावलोकन के समय के बाद होना चाहिए।",
+    "Masa berkuat kuasa mesti selepas masa pratonton.",
+    "เวลาที่มีผลต้องอยู่หลังเวลาที่สร้างตัวอย่าง"
   ],
   "用于余额和佣金提现": [
     "用于余额和佣金提现",
@@ -37708,6 +38716,33 @@
     "अब तक लिया गया शुल्क (अभी संसाधित हो रहा है)",
     "Caj setakat ini (masih diproses)",
     "เรียกเก็บแล้วจนถึงขณะนี้ (ยังดำเนินการอยู่)"
+  ],
+  "目录同步失败，系统将自动重试。上次成功同步的数据继续可用。": [
+    "目录同步失败，系统将自动重试。上次成功同步的数据继续可用。",
+    "Directory sync failed. The system will retry automatically. Data from the last successful sync remains available.",
+    "カタログの同期に失敗しました。自動で再試行します。前回の正常な同期データは引き続き使用できます。",
+    "Не удалось обновить каталог. Система повторит попытку автоматически. Данные последней успешной синхронизации доступны.",
+    "निर्देशिका सिंक नहीं हुई। सिस्टम अपने आप दोबारा कोशिश करेगा। पिछले सफल सिंक का डेटा उपलब्ध है।",
+    "Penyegerakan direktori gagal. Sistem akan cuba semula secara automatik. Data terakhir yang berjaya disegerakkan masih tersedia.",
+    "ซิงก์แค็ตตาล็อกไม่สำเร็จ ระบบจะลองอีกครั้งโดยอัตโนมัติ ข้อมูลจากการซิงก์ครั้งล่าสุดที่สำเร็จยังใช้งานได้"
+  ],
+  "目录同步时间": [
+    "目录同步时间",
+    "Catalog last synced",
+    "カタログ同期日時",
+    "Каталог синхронизирован",
+    "पिछला कैटलॉग सिंक",
+    "Katalog disegerakkan",
+    "เวลาซิงก์แค็ตตาล็อก"
+  ],
+  "目录资料不足以确认调用能力，请选择协议能力或运行能力验证。": [
+    "目录资料不足以确认调用能力，请选择协议能力或运行能力验证。",
+    "The catalog details do not confirm a callable operation. Select one for this protocol or run a capability check.",
+    "カタログ情報から呼び出し可能な操作を確認できません。プロトコルに合う操作を選択するか、機能を検証してください。",
+    "Данных каталога недостаточно для подтверждения операции. Выберите операцию протокола или запустите проверку.",
+    "कैटलॉग डेटा से कॉल किए जा सकने वाले ऑपरेशन की पुष्टि नहीं होती। इस प्रोटोकॉल का ऑपरेशन चुनें या क्षमता की जाँच करें।",
+    "Butiran direktori belum mengesahkan operasi yang boleh dipanggil. Pilih operasi protokol atau jalankan semakan keupayaan.",
+    "ข้อมูลในไดเรกทอรีไม่เพียงพอที่จะยืนยันการดำเนินการ โปรดเลือกการดำเนินการของโปรโตคอลหรือทดสอบความสามารถ"
   ],
   "目标Transfer事件索引（十六进制）": [
     "目标Transfer事件索引（十六进制）",
@@ -39356,6 +40391,15 @@
     "Menunggu pengesahan pembayaran penuh",
     "รอตรวจสอบการชำระครบ"
   ],
+  "筛选": [
+    "筛选",
+    "Filter",
+    "絞り込み",
+    "Фильтр",
+    "फ़िल्टर",
+    "Tapis",
+    "ตัวกรอง"
+  ],
   "筛选本页": [
     "筛选本页",
     "Filter this page",
@@ -39670,6 +40714,15 @@
     "प्रकार",
     "Jenis",
     "ประเภท"
+  ],
+  "粘贴上游模型 ID": [
+    "粘贴上游模型 ID",
+    "Paste provider model IDs",
+    "上流モデル ID を貼り付け",
+    "Вставить ID моделей поставщика",
+    "प्रदाता मॉडल ID पेस्ट करें",
+    "Tampal ID model pembekal",
+    "วาง ID โมเดลของผู้ให้บริการ"
   ],
   "粘贴供应商授权的凭据 JSON。": [
     "粘贴供应商授权的凭据 JSON。",
@@ -40390,6 +41443,15 @@
     "संचालक प्राप्ति शुल्क",
     "Fi penerimaan pengendali",
     "ค่าธรรมเนียมรับเงินของผู้ดำเนินงาน"
+  ],
+  "经营方案": [
+    "经营方案",
+    "Pricing preset",
+    "料金プリセット",
+    "Шаблон цен",
+    "मूल्य प्रीसेट",
+    "Pratetap harga",
+    "ชุดการตั้งราคา"
   ],
   "经营方活动": [
     "经营方活动",
@@ -41480,6 +42542,15 @@
     "Edit laluan",
     "แก้ไขเส้นทาง"
   ],
+  "编辑连接": [
+    "编辑连接",
+    "Edit connection",
+    "接続を編集",
+    "Изменить подключение",
+    "कनेक्शन संपादित करें",
+    "Edit sambungan",
+    "แก้ไขการเชื่อมต่อ"
+  ],
   "编辑配置": [
     "编辑配置",
     "Edit settings",
@@ -41848,6 +42919,15 @@
     "स्वचालित पुनःपूर्ति सत्यापन की प्रतीक्षा में",
     "Pengisian semula automatik menunggu pengesahan",
     "เติมสินค้าอัตโนมัติรอการตรวจสอบ"
+  ],
+  "自动识别": [
+    "自动识别",
+    "Detect automatically",
+    "自動判定",
+    "Определить автоматически",
+    "स्वतः पहचानें",
+    "Kesan secara automatik",
+    "ตรวจหาอัตโนมัติ"
   ],
   "自动跟随上级价目": [
     "自动跟随上级价目",
@@ -43793,6 +44873,15 @@
     "Perubahan pengebilan dan harga sudah dijadualkan untuk model ini. Kemas kini jadual sedia ada dahulu.",
     "รุ่นนี้มีแผนเปลี่ยนแปลงการคิดค่าบริการและราคาอยู่แล้ว โปรดแก้ไขแผนเดิมก่อน"
   ],
+  "该模型有未生效的计量或公开配置，请先核对计划。": [
+    "该模型有未生效的计量或公开配置，请先核对计划。",
+    "This model has a pending metering or public configuration change. Review its schedule first.",
+    "このモデルには計量または公開設定の変更予定があります。先に予定を確認してください。",
+    "У модели есть запланированное изменение измерения или публичных настроек. Сначала проверьте его.",
+    "इस मॉडल का मीटरिंग या सार्वजनिक कॉन्फ़िगरेशन बदलाव लंबित है। पहले उसकी समय-सारणी जाँचें।",
+    "Model ini mempunyai perubahan pemeteran atau konfigurasi awam yang menunggu. Semak jadual dahulu.",
+    "โมเดลนี้มีการเปลี่ยนการวัดหรือการตั้งค่าสาธารณะที่รอดำเนินการ โปรดตรวจสอบกำหนดการก่อน"
+  ],
   "该请求尚无计量明细。": [
     "该请求尚无计量明细。",
     "No metering details for this request yet.",
@@ -44027,6 +45116,15 @@
     "Log masuk dengan akaun kakitangan pengendali dahulu.",
     "เข้าสู่ระบบด้วยบัญชีพนักงานของผู้ดำเนินงานก่อน"
   ],
+  "请先确认媒体验证可能产生供应商费用。": [
+    "请先确认媒体验证可能产生供应商费用。",
+    "Confirm that the supplier may charge for media verification.",
+    "メディアの検証で仕入先の料金が発生する可能性があることを確認してください。",
+    "Подтвердите, что поставщик может взимать плату за проверку медиа.",
+    "पुष्टि करें कि मीडिया सत्यापन पर आपूर्तिकर्ता शुल्क ले सकता है।",
+    "Sahkan bahawa pembekal mungkin mengenakan caj untuk pengesahan media.",
+    "ยืนยันว่าซัพพลายเออร์อาจเรียกเก็บค่าบริการสำหรับการตรวจสอบสื่อ"
+  ],
   "请先补齐模型及各层有效价格，系统才能核实采购与履约责任。": [
     "请先补齐模型及各层有效价格，系统才能核实采购与履约责任。",
     "Complete the model prices at every supply level so procurement and service obligations can be verified.",
@@ -44234,6 +45332,15 @@
     "Masukkan ID klien yang berakhir dengan .apps.googleusercontent.com. Simpanan pertama mesti menyertakan rahsia.",
     "ระบุ ID ไคลเอนต์ที่ลงท้ายด้วย .apps.googleusercontent.com การบันทึกครั้งแรกต้องมีข้อมูลลับ"
   ],
+  "请填写单价": [
+    "请填写单价",
+    "Enter unit price",
+    "単価を入力",
+    "Укажите цену за единицу",
+    "इकाई मूल्य भरें",
+    "Masukkan harga seunit",
+    "กรอกราคาต่อหน่วย"
+  ],
   "请填写大于 0 且不超过 {maximum} 的让利百分点，最多 16 位小数。": [
     "请填写大于 0 且不超过 {maximum} 的让利百分点，最多 16 位小数。",
     "Enter a concession greater than 0 and no more than {maximum} percentage points, with up to 16 decimal places.",
@@ -44269,6 +45376,15 @@
     "निपटान मुद्रा का मान्य तीन-अक्षर वाला ISO कोड दर्ज करें।",
     "Masukkan kod ISO tiga huruf yang sah untuk mata wang penyelesaian.",
     "กรอกรหัส ISO สามตัวอักษรที่ถูกต้องของสกุลเงินที่ใช้ชำระบัญชี"
+  ],
+  "请填写有效的公开模型标识。": [
+    "请填写有效的公开模型标识。",
+    "Enter a valid public model ID.",
+    "有効な公開モデル ID を入力してください。",
+    "Введите допустимый ID публичной модели.",
+    "एक वैध सार्वजनिक मॉडल ID दर्ज करें।",
+    "Masukkan ID model awam yang sah.",
+    "กรอก ID โมเดลสาธารณะที่ถูกต้อง"
   ],
   "请填写有效的套餐售价。": [
     "请填写有效的套餐售价。",
@@ -44819,6 +45935,15 @@
     "Tunggu pengendali anda mengkonfigurasi kaedah pengeluaran.",
     "รอผู้ดำเนินงานตั้งค่าวิธีถอนเงิน"
   ],
+  "请粘贴上游模型 ID": [
+    "请粘贴上游模型 ID",
+    "Paste provider model IDs",
+    "上流モデル ID を貼り付けてください",
+    "Вставьте идентификаторы моделей поставщика",
+    "प्रदाता के मॉडल ID पेस्ट करें",
+    "Tampal ID model pembekal",
+    "วาง ID โมเดลของผู้ให้บริการ"
+  ],
   "请继续处理已受理的存量事项。新增套餐、采购、营销和恢复营业已暂停，接管进度由所属品牌办理。": [
     "请继续处理已受理的存量事项。新增套餐、采购、营销和恢复营业已暂停，接管进度由所属品牌办理。",
     "Continue handling accepted matters. New plans, procurement, marketing and reopening are paused; the owning brand manages the takeover.",
@@ -44999,6 +46124,15 @@
     "Pilih imej PNG, JPEG atau WebP sehingga 2 MB.",
     "เลือกภาพ PNG, JPEG หรือ WebP ขนาดไม่เกิน 2 MB"
   ],
+  "请选择供应商 API 协议。": [
+    "请选择供应商 API 协议。",
+    "Select the supplier’s API protocol.",
+    "仕入先の API プロトコルを選択してください。",
+    "Выберите протокол API поставщика.",
+    "आपूर्तिकर्ता का API प्रोटोकॉल चुनें।",
+    "Pilih protokol API pembekal.",
+    "เลือกโปรโตคอล API ของซัพพลายเออร์"
+  ],
   "请选择供应商模型。": [
     "请选择供应商模型。",
     "Choose a supplier model.",
@@ -45052,6 +46186,15 @@
     "अधिकतम एक वर्ष चुनें। शुरुआत तिथि आज के बाद नहीं हो सकती।",
     "Pilih sehingga satu tahun. Tarikh mula tidak boleh selepas hari ini.",
     "เลือกได้ไม่เกินหนึ่งปี วันที่เริ่มต้นต้องไม่หลังจากวันนี้"
+  ],
+  "请选择此协议支持且互不重复的公开调用能力。": [
+    "请选择此协议支持且互不重复的公开调用能力。",
+    "Select distinct public operations that this protocol supports.",
+    "このプロトコルに対応する公開操作を重複なく選択してください。",
+    "Выберите уникальные публичные операции, поддерживаемые этим протоколом.",
+    "इस प्रोटोकॉल में समर्थित अलग-अलग सार्वजनिक ऑपरेशन चुनें।",
+    "Pilih operasi awam berbeza yang disokong oleh protokol ini.",
+    "เลือกการดำเนินการสาธารณะที่โปรโตคอลนี้รองรับโดยไม่เลือกซ้ำ"
   ],
   "请选择生效时间。": [
     "请选择生效时间。",
@@ -45142,6 +46285,24 @@
     "ब्रांड लोड नहीं हो सका",
     "Tidak dapat memuatkan jenama",
     "โหลดแบรนด์ไม่สำเร็จ"
+  ],
+  "读取模型": [
+    "读取模型",
+    "Discover models",
+    "モデル一覧を取得",
+    "Получить модели",
+    "मॉडल खोजें",
+    "Dapatkan model",
+    "อ่านรายชื่อโมเดล"
+  ],
+  "读取模型失败": [
+    "读取模型失败",
+    "Model discovery failed",
+    "モデル一覧の取得に失敗しました",
+    "Не удалось получить список моделей",
+    "मॉडल सूची नहीं मिली",
+    "Gagal mendapatkan senarai model",
+    "อ่านรายชื่อโมเดลไม่สำเร็จ"
   ],
   "读取账单失败，请重试。": [
     "读取账单失败，请重试。",
@@ -45457,6 +46618,24 @@
     "API क्षमता",
     "Keupayaan API",
     "ความสามารถ API"
+  ],
+  "调用能力 {operation} 的最近验证未完成，请检查验证结果。": [
+    "调用能力 {operation} 的最近验证未完成，请检查验证结果。",
+    "The latest check for {operation} did not complete. Review the verification result.",
+    "{operation} の最新の検証は完了していません。検証結果を確認してください。",
+    "Последняя проверка операции {operation} не завершена. Проверьте результат.",
+    "{operation} की सबसे हाल की जाँच पूरी नहीं हुई। सत्यापन परिणाम देखें।",
+    "Semakan terkini untuk {operation} belum selesai. Semak hasil pengesahan.",
+    "การตรวจสอบ {operation} ครั้งล่าสุดไม่เสร็จสมบูรณ์ โปรดตรวจสอบผล"
+  ],
+  "调用能力 {operation} 的验证明确失败，请修正连接或重新验证。": [
+    "调用能力 {operation} 的验证明确失败，请修正连接或重新验证。",
+    "Verification of {operation} failed. Correct the connection or run verification again.",
+    "{operation} の検証に失敗しました。接続を修正するか、再度検証してください。",
+    "Проверка операции {operation} не пройдена. Исправьте подключение или повторите проверку.",
+    "{operation} का सत्यापन विफल रहा। कनेक्शन ठीक करें या फिर से सत्यापित करें।",
+    "Pengesahan {operation} gagal. Betulkan sambungan atau jalankan pengesahan semula.",
+    "การตรวจสอบ {operation} ล้มเหลว โปรดแก้ไขการเชื่อมต่อหรือตรวจสอบอีกครั้ง"
   ],
   "调用请求": [
     "调用请求",
@@ -47042,6 +48221,15 @@
     "Had input ",
     "ขีดจำกัดข้อมูลเข้า "
   ],
+  "输入上限 {count} Token": [
+    "输入上限 {count} Token",
+    "Input limit: {count} tokens",
+    "入力上限 {count} トークン",
+    "Лимит ввода: {count} токенов",
+    "इनपुट सीमा {count} टोकन",
+    "Had input {count} token",
+    "ขีดจำกัดอินพุต {count} โทเค็น"
+  ],
   "输入不完整、不符合限制或身份凭据不可用": [
     "输入不完整、不符合限制或身份凭据不可用",
     "Input is incomplete, exceeds limits, or has unavailable credentials",
@@ -47203,6 +48391,15 @@
     "आउटपुट सीमा",
     "Had output",
     "ขีดจำกัดผลลัพธ์"
+  ],
+  "输出上限 {count} Token": [
+    "输出上限 {count} Token",
+    "Output limit: {count} tokens",
+    "出力上限 {count} トークン",
+    "Лимит вывода: {count} токенов",
+    "आउटपुट सीमा {count} टोकन",
+    "Had output {count} token",
+    "ขีดจำกัดเอาต์พุต {count} โทเค็น"
   ],
   "输出上限参数名称": [
     "输出上限参数名称",
@@ -47977,6 +49174,24 @@
     "आपके मॉडल और ऐप को जोड़ता हुआ।",
     "menyambungkan model dan aplikasi anda.",
     "เชื่อมต่อโมเดลและแอปของคุณ"
+  ],
+  "连接内有多个已有供应商模型配置，请先核对。": [
+    "连接内有多个已有供应商模型配置，请先核对。",
+    "This connection has several supplier-model configurations. Review them first.",
+    "この接続に複数のサプライヤーモデル設定があります。先に確認してください。",
+    "У подключения несколько конфигураций модели поставщика. Сначала проверьте их.",
+    "इस कनेक्शन में कई आपूर्तिकर्ता मॉडल कॉन्फ़िगरेशन हैं। पहले उनकी समीक्षा करें।",
+    "Sambungan ini mempunyai beberapa konfigurasi model pembekal. Semak dahulu.",
+    "การเชื่อมต่อนี้มีการตั้งค่าโมเดลผู้ให้บริการหลายรายการ โปรดตรวจสอบก่อน"
+  ],
+  "连接名称": [
+    "连接名称",
+    "Connection name",
+    "接続名",
+    "Название подключения",
+    "कनेक्शन का नाम",
+    "Nama sambungan",
+    "ชื่อการเชื่อมต่อ"
   ],
   "连续失败或用量无法核实的请求达到此次数时，暂停这条绑定。成功且用量可核实的请求会清零计数。填 0 采用系统默认 3 次，不表示关闭熔断。": [
     "连续失败或用量无法核实的请求达到此次数时，暂停这条绑定。成功且用量可核实的请求会清零计数。填 0 采用系统默认 3 次，不表示关闭熔断。",
@@ -48931,6 +50146,24 @@
     "इस संचालक के सक्रिय कर्मचारी चुनें। ऐप सूचनाएँ हमेशा रखी जाती हैं; सत्यापित ईमेल पतों पर ईमेल भी मिलता है।",
     "Pilih kakitangan aktif pengendali ini. Pemberitahuan dalam aplikasi sentiasa dikekalkan; alamat e-mel yang disahkan juga menerima e-mel.",
     "เลือกพนักงานที่ใช้งานอยู่ของผู้ดำเนินงานรายนี้ การแจ้งเตือนในแอปจะเก็บไว้เสมอ และที่อยู่อีเมลที่ยืนยันแล้วจะได้รับอีเมลด้วย"
+  ],
+  "选择本页": [
+    "选择本页",
+    "Select this page",
+    "このページを選択",
+    "Выбрать страницу",
+    "यह पृष्ठ चुनें",
+    "Pilih halaman ini",
+    "เลือกหน้านี้"
+  ],
+  "选择模型": [
+    "选择模型",
+    "Select models",
+    "モデルを選択",
+    "Выберите модели",
+    "मॉडल चुनें",
+    "Pilih model",
+    "เลือกโมเดล"
   ],
   "选择模型与凭据": [
     "选择模型与凭据",
@@ -50201,6 +51434,15 @@
     "Selepas laluan dikonfigurasi, kembali ke senarai dan hidupkan suis. Tanpa laluan, suis dinyahaktifkan dan tidak boleh dibuka.",
     "หลังตั้งค่าเส้นทางแล้ว ให้กลับไปเปิดสวิตช์ในรายการ หากไม่มีเส้นทางสวิตช์จะปิดอยู่และเปิดไม่ได้"
   ],
+  "配置": [
+    "配置",
+    "Configure",
+    "設定",
+    "Настроить",
+    "कॉन्फ़िगर करें",
+    "Konfigurasi",
+    "กำหนดค่า"
+  ],
   "配置 Google 登录": [
     "配置 Google 登录",
     "Configure Google sign-in",
@@ -50326,6 +51568,15 @@
     "कॉन्फ़िगरेशन सहेजा गया; सारी सामग्री पूरी होने पर वास्तविक व्यापारी भुगतान संग्रह सत्यापित करना होगा।",
     "Konfigurasi disimpan; penerimaan pembayaran pedagang sebenar mesti disahkan setelah semua bahan lengkap.",
     "บันทึกการตั้งค่าแล้ว ต้องตรวจสอบการรับชำระเงินจริงของผู้ค้าเมื่อเอกสารครบ"
+  ],
+  "配置已变更，请重新预览。": [
+    "配置已变更，请重新预览。",
+    "Settings changed. Preview again before publishing.",
+    "設定が変わりました。再度プレビューしてください。",
+    "Настройки изменились. Проверьте предпросмотр ещё раз.",
+    "सेटिंग बदली हैं। दोबारा पूर्वावलोकन करें।",
+    "Tetapan berubah. Pratonton sekali lagi.",
+    "การตั้งค่าเปลี่ยนแล้ว กรุณาดูตัวอย่างอีกครั้ง"
   ],
   "配置并发、熔断和探测，查看实际路由健康。": [
     "配置并发、熔断和探测，查看实际路由健康。",
@@ -52010,6 +53261,15 @@
     "Harga runcit menggunakan ATG pelanggan, harga bekalan menggunakan ATG perolehan dan kos pembekal menggunakan mata wang asal. Pengganda bukan margin keuntungan.",
     "ราคาขายปลีกใช้ ATG ลูกค้า ราคาจัดหาใช้ ATG จัดซื้อ และต้นทุนผู้จัดหาใช้สกุลเดิม ตัวคูณไม่ใช่อัตรากำไร"
   ],
+  "零售价倍率": [
+    "零售价倍率",
+    "Retail multiplier",
+    "小売価格倍率",
+    "Множитель розничной цены",
+    "खुदरा मूल्य गुणक",
+    "Pengganda harga runcit",
+    "ตัวคูณราคาขายปลีก"
+  ],
   "零售客户": [
     "零售客户",
     "Retail customer",
@@ -52018,6 +53278,15 @@
     "खुदरा ग्राहक",
     "Pelanggan runcit",
     "ลูกค้ารายย่อย"
+  ],
+  "需补齐配置": [
+    "需补齐配置",
+    "Configuration incomplete",
+    "設定不足",
+    "Настройка не завершена",
+    "कॉन्फ़िगरेशन अधूरा है",
+    "Konfigurasi belum lengkap",
+    "ตั้งค่าไม่ครบ"
   ],
   "需要人工关注的失败任务会显示在这里，恢复成功后自动移除。": [
     "需要人工关注的失败任务会显示在这里，恢复成功后自动移除。",
@@ -52090,6 +53359,15 @@
     "खाताधारक को फिर पुष्टि करनी होगी",
     "Pemegang akaun mesti mengesahkan semula",
     "เจ้าของบัญชีต้องยืนยันอีกครั้ง"
+  ],
+  "需要核对": [
+    "需要核对",
+    "Review needed",
+    "要確認",
+    "Требуется проверка",
+    "समीक्षा आवश्यक",
+    "Perlu disemak",
+    "ต้องตรวจสอบ"
   ],
   "需重新授权": [
     "需重新授权",
@@ -52342,6 +53620,33 @@
     "निर्धारित आधार नियम: 1 {currency} बराबर {ratio} ATG, निर्धारित समय पर प्रभावी।",
     "Peraturan asas dijadualkan: 1 {currency} bersamaan {ratio} ATG, berkuat kuasa pada masa dijadualkan.",
     "กฎพื้นฐานที่กำหนดไว้: 1 {currency} เท่ากับ {ratio} ATG มีผลตามเวลาที่กำหนด"
+  ],
+  "预览变更": [
+    "预览变更",
+    "Preview changes",
+    "変更をプレビュー",
+    "Предпросмотр изменений",
+    "बदलावों का पूर्वावलोकन",
+    "Pratonton perubahan",
+    "ดูตัวอย่างการเปลี่ยนแปลง"
+  ],
+  "预览后模型、连接、价格或授权已变化，请重新生成预览。": [
+    "预览后模型、连接、价格或授权已变化，请重新生成预览。",
+    "The model, connection, price or authorization changed after the preview. Generate a new preview.",
+    "プレビュー後にモデル、接続、価格、または認可が変更されました。プレビューを再生成してください。",
+    "После предпросмотра изменилась модель, подключение, цена или авторизация. Создайте новый предпросмотр.",
+    "पूर्वावलोकन के बाद मॉडल, कनेक्शन, मूल्य या प्राधिकरण बदल गया है। नया पूर्वावलोकन बनाएँ।",
+    "Model, sambungan, harga atau kebenaran berubah selepas pratonton. Jana pratonton baharu.",
+    "โมเดล การเชื่อมต่อ ราคา หรือสิทธิ์เปลี่ยนหลังจากสร้างตัวอย่าง โปรดสร้างตัวอย่างใหม่"
+  ],
+  "预览有效至": [
+    "预览有效至",
+    "Preview expires",
+    "プレビューの有効期限",
+    "Предпросмотр действителен до",
+    "पूर्वावलोकन की समय सीमा",
+    "Pratonton tamat pada",
+    "ตัวอย่างใช้ได้ถึง"
   ],
   "预警": [
     "预警",
@@ -52658,6 +53963,15 @@
     "Kelayakan pengesahan tidak sah atau telah tamat tempoh. Mulakan pengesahan semula.",
     "ข้อมูลรับรองการยืนยันไม่ถูกต้องหรือหมดอายุ โปรดเริ่มยืนยันอีกครั้ง"
   ],
+  "验证失败": [
+    "验证失败",
+    "Verification failed",
+    "検証失敗",
+    "Проверка не пройдена",
+    "सत्यापन विफल",
+    "Pengesahan gagal",
+    "ยืนยันไม่สำเร็จ"
+  ],
   "验证完成时间": [
     "验证完成时间",
     "Verification completed at",
@@ -52666,6 +53980,15 @@
     "सत्यापन पूरा होने का समय",
     "Pengesahan selesai pada",
     "เวลาตรวจสอบเสร็จ"
+  ],
+  "验证所选线路": [
+    "验证所选线路",
+    "Verify selected routes",
+    "選択したルートを検証",
+    "Проверить выбранные маршруты",
+    "चुने हुए रूट सत्यापित करें",
+    "Sahkan laluan terpilih",
+    "ตรวจสอบเส้นทางที่เลือก"
   ],
   "验证新的邮箱地址": [
     "验证新的邮箱地址",

@@ -155,3 +155,48 @@ func TestBifrostNativeDefaultProviderHosts(t *testing.T) {
 		}
 	}
 }
+
+func TestBifrostCustomOpenRouterUsesConfiguredOriginAndPath(t *testing.T) {
+	calls := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer platform-secret-do-not-log" {
+			t.Error("custom OpenRouter request had incorrect authentication")
+		}
+		calls <- r.URL.RequestURI()
+		w.WriteHeader(http.StatusUnauthorized)
+		fmt.Fprint(w, `{"error":{"message":"synthetic response"}}`)
+	}))
+	t.Cleanup(server.Close)
+	endpoint := server.URL + "/gateway/api/v1/chat/completions"
+	b, err := NewBifrost(t.Context(), BifrostConfig{
+		Providers: []string{"openrouter"}, Credentials: testCredentials{}, AllowTestLoopback: true,
+		EndpointGuard: func(_ context.Context, address string) error {
+			if address != endpoint {
+				return ErrInvalidRequest
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	a := testAttempt(endpoint, testCapability(Chat, false))
+	a.Provider, a.UpstreamModel = "openrouter", "vendor/fixture-model"
+	request := Request{
+		ID: a.RequestID, PublicModel: a.PublicModel, Operation: Chat,
+		Input: json.RawMessage(`[{"role":"user","content":"hello"}]`), InputTypes: []string{"text"},
+	}
+	out, err := b.Execute(t.Context(), a, request, nil)
+	if err == nil || out.ProviderStatus != http.StatusUnauthorized {
+		t.Fatalf("mock's status was not returned: %+v %v", out, err)
+	}
+	select {
+	case path := <-calls:
+		if path != "/gateway/api/v1/chat/completions" {
+			t.Fatal("wrong configured endpoint path", path)
+		}
+	default:
+		t.Fatal("configured OpenRouter endpoint received no request")
+	}
+}

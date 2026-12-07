@@ -1,5 +1,5 @@
-// Package modelpricing owns supplier cost estimates, the Bifrost price sheet,
-// and simple manually recorded actual costs. It never sets customer ATG prices.
+// Package modelpricing owns supplier cost estimates, reference data, and
+// manually recorded actual costs.
 package modelpricing
 
 import (
@@ -93,6 +93,8 @@ type Service struct {
 	AllowTestLoopback bool
 	// TestSourceURL is honored only by isolated integration test instances.
 	TestSourceURL string
+	// TestDirectorySourceURL is honored only by isolated integration test instances.
+	TestDirectorySourceURL string
 }
 
 func (s *Service) Settings(ctx context.Context) (Settings, error) {
@@ -148,7 +150,7 @@ func (s *Service) RunSync(ctx context.Context) error {
 		if s.AllowTestLoopback && s.TestSourceURL != "" {
 			source = s.TestSourceURL
 		}
-		payload, e := s.fetch(ctx, source)
+		payload, e := s.fetch(ctx, source, true)
 		digest := sha256.Sum256(payload)
 		version := hex.EncodeToString(digest[:])
 		var rows []tables.TableModelPricing
@@ -186,15 +188,19 @@ func (s Settings) syncDue(now time.Time) bool {
 }
 
 func (s Settings) nextSyncAt() time.Time {
-	if s.SyncRequested {
+	return nextModelReferenceSync(s.SyncRequested, s.LastSuccessAt, s.LastAttemptAt)
+}
+
+func nextModelReferenceSync(requested bool, lastSuccess, lastAttempt *time.Time) time.Time {
+	if requested {
 		return time.Time{}
 	}
 	var next time.Time
-	if s.LastSuccessAt != nil {
-		next = s.LastSuccessAt.Add(24 * time.Hour)
+	if lastSuccess != nil {
+		next = lastSuccess.Add(24 * time.Hour)
 	}
-	if s.LastAttemptAt != nil {
-		if retry := s.LastAttemptAt.Add(5 * time.Minute); retry.After(next) {
+	if lastAttempt != nil {
+		if retry := lastAttempt.Add(5 * time.Minute); retry.After(next) {
 			next = retry
 		}
 	}
@@ -246,7 +252,7 @@ func parseSheet(ctx context.Context, raw []byte) ([]tables.TableModelPricing, er
 	}
 	return filtered, nil
 }
-func (s *Service) fetch(ctx context.Context, source string) ([]byte, error) {
+func (s *Service) fetch(ctx context.Context, source string, allowRedirects bool) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	u, e := url.Parse(source)
@@ -277,7 +283,7 @@ func (s *Service) fetch(ctx context.Context, source string) ([]byte, error) {
 	}}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		if len(via) > 3 || r.URL.Scheme != "https" {
+		if !allowRedirects || len(via) > 3 || r.URL.Scheme != "https" {
 			return ErrInput
 		}
 		return nil

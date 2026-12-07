@@ -53,7 +53,7 @@ it("consumes Escape before a pending enclosing dialog listener can dismiss the e
 function show(operation:Operation,row?:Entity){const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<I18nProvider><Locales/><QueryClientProvider client={cache}><OperationForm operation={operation} operatorID="operator-one" row={row}/></QueryClientProvider></I18nProvider>)}
 const route:Operation={name:"route",label:"保存路由",method:"POST",path:"/api/v1/operators/operator-one/routes",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]};
 it("generates binding and price IDs and leaves the public model ID for an author",()=>{
- const price=configurationSchema({...route,path:"/api/v1/operators/operator-one/pricing",name:"price"})!,schema=configurationSchema(route)!,catalog=configurationSchema({...route,path:"/api/v1/operators/operator-one/catalog"})!;
+ const price=configurationSchema({...route,path:"/api/v1/operators/operator-one/pricing",name:"default_price"})!,schema=configurationSchema(route)!,catalog=configurationSchema({...route,path:"/api/v1/operators/operator-one/catalog"})!;
  const binding=schema.fields!.route.fields!.bindings.item!;
  const first=configDefaults(binding)as{id:string},second=configDefaults(binding)as{id:string};
  expect(first.id).toMatch(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);expect(second.id).not.toBe(first.id);

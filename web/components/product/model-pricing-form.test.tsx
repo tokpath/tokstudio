@@ -47,6 +47,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("applies one template to selected capabilities and publishes one model-wide price book", async () => {
   const { posts, at, rates, save } = show();
+  expect(screen.queryByRole("option", { name: "跟随上级供货价" })).toBeNull();
+  expect(screen.queryByRole("option", { name: "供应商成本价（结算币种）" })).toBeNull();
   fireEvent.click(screen.getByText("计费模板", { exact: true }));
   const capabilities = within(screen.getByRole("group", { name: "适用能力" }));
   expect(capabilities.getByRole<HTMLInputElement>("checkbox", { name: "对话" }).checked).toBe(true);
@@ -106,6 +108,64 @@ it("keeps an operator template read-only and switches to the selected supply boo
   expect(posts[0]).toMatchObject({ configuration: { price: { scope: supply, rule: { components: [{ rate: "0.9" }, { rate: "0.8" }, { rate: "0.8" }, { rate: "0.8" }] } }, effective_at: expect.any(String) } });
   expect(posts[0]).not.toHaveProperty("configuration.operations");
   expect(posts[0]).not.toHaveProperty("configuration.billing");
+});
+
+it("offers the channel a retail target and an upstream follow price", () => {
+  show(model, { allowFollow: true, allowDownstream: false });
+  expect(screen.getByRole("checkbox", { name: "客户零售价" })).toBeTruthy();
+  expect(screen.queryByText("对下级供货价", { exact: true })).toBeNull();
+  expect(screen.getByRole("option", { name: "跟随上级供货价" })).toBeTruthy();
+});
+
+it("reopens cache write prices and preserves zero and exact rates when clearing an override", async () => {
+  const profile = { ...text, input: [{ ...text.input[0], cache_write: ["all", "5m", "1h"] }] };
+  const row = { ...model, values: { ...model.values, billing: { chat: profile } } };
+  const precise = "1.123456789012345678901234";
+  const savedRates: Record<string, string> = { input: "3.6", cache: "0.2", cache_write: "0.9", cache_write_5m: "0", output: precise };
+  const components = billingComponents(modelBillingProfiles(row)).flatMap(meter => {
+    const rate = savedRates[String(meter.key)];
+    return rate === undefined ? [] : [{ ...meter, rate }];
+  });
+  const { posts, input, save } = show({ ...row, values: { ...row.values, price_books: [{ status: "active", price: {
+    model_id: row.id, scope: retail, layer: "regular", rule: { mode: "manual", components },
+  } }] } });
+  const rate = (label: string) => screen.getByRole<HTMLInputElement>("textbox", { name: `ATG 单价（对话 · ${label}）`, exact: true });
+  expect(rate("缓存写入").value).toBe("0.9");
+  expect(rate("缓存写入（5 分钟）").value).toBe("0");
+  expect(rate("缓存写入（1 小时）").value).toBe("");
+  fireEvent.change(rate("缓存写入"), { target: { value: "" } });
+  fireEvent.change(input("effective_at"), { target: { value: "2030-01-02T03:04" } });
+  const ordinary = rate("输入（全部按 Token）");
+  fireEvent.change(ordinary, { target: { value: "" } });
+  save();
+  expect(screen.getByRole("alert").textContent).toContain("ATG 单价");
+  expect(ordinary.getAttribute("aria-invalid")).toBe("true");
+  expect(posts).toEqual([]);
+  fireEvent.change(ordinary, { target: { value: "3.6" } });
+  save();
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ configuration: { price: { rule: { components: [
+    { key: "input", rate: "3.6" }, { key: "cache", rate: "0.2" }, { key: "cache_write_5m", rate: "0" }, { key: "output", rate: precise },
+  ] } } } });
+});
+
+it("validates full price precision and omits unknown component fields", async () => {
+  const { posts, rates, save } = show({ ...model, values: { ...model.values, pricing_components: [
+    { key: "input", unit: "token", per: "1000000", tiers: [] },
+  ] } });
+  expect(screen.queryByRole("button", { name: "添加分辨率" })).toBeNull();
+  const [rate] = rates();
+  fireEvent.change(rate, { target: { value: "0.1234567890123456789012345" } });
+  save();
+  expect(screen.getByRole("alert").textContent).toContain("最多 24 位小数");
+  expect(document.activeElement).toBe(rate);
+  expect(posts).toEqual([]);
+
+  const precise = "0.000000000000000000000001";
+  fireEvent.change(rate, { target: { value: precise } });
+  save();
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toHaveProperty("configuration.price.rule.components", [{ key: "input", unit: "token", per: "1000000", rate: precise }]);
 });
 
 it("saves a promotional follow price with its exact multiplier and scheduled window", async () => {
@@ -292,4 +352,26 @@ it("allows prices for existing resolutions without giving an operator control ov
   expect(posts[0]).toMatchObject({ configuration: { price: { rule: { components: [
     { key: "output_image_images", rate: "0.2" }, { key: "output_image_images:1024x1024", rate: "0" },
   ] } } } });
+});
+
+it("adds a resolution rate for the image meter and preserves the audio rate", async () => {
+  const row = { ...model, values: { ...model.values, billing: {
+    image_generation: image, transcription: { input: [{ modality: "audio", template: "seconds" }], output: [] },
+  } } };
+  const { posts, rates, save } = show(row);
+  const [imageRate, audioRate] = rates();
+  fireEvent.change(imageRate, { target: { value: "3" } });
+  fireEvent.change(audioRate, { target: { value: "1" } });
+  const add = screen.getAllByRole("button", { name: "添加分辨率" });
+  expect(add).toHaveLength(1);
+  fireEvent.click(add[0]);
+  fireEvent.change(screen.getByLabelText("分辨率 1"), { target: { value: "1024x1024" } });
+  fireEvent.change(screen.getByLabelText("该分辨率的 ATG 单价 1"), { target: { value: "8" } });
+  save();
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toHaveProperty("configuration.price.rule.components", [
+    { key: "output_image_images", label: "图片生成 · 输出图片", unit: "image", per: "1", rate: "3" },
+    { key: "output_image_images:1024x1024", label: "图片生成 · 输出图片 · 1024x1024", unit: "image", per: "1", rate: "8" },
+    { key: "input_audio_seconds", label: "语音转写 · 输入音频", unit: "second", per: "1", rate: "1" },
+  ]);
 });

@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { refreshCommandQueries } from "@/lib/command-refresh";
 import { ErrorPanel } from "./shared";
-import { useOnboardingCommand } from "./use-model-setup-command";
+import { useModelSetupCommand } from "./use-model-setup-command";
 
 const BatchResult = z.object({
   items: z.array(z.object({ id: z.string(), status: z.enum(["created", "existing"]) })),
@@ -27,7 +27,7 @@ export function PublicModelBatchForm({ operatorID }: { operatorID: string }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [result, setResult] = useState<z.infer<typeof BatchResult>>();
-  const command = useOnboardingCommand();
+  const command = useModelSetupCommand();
   const cache = useQueryClient();
   const ids = [
     ...new Set(

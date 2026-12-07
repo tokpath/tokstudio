@@ -1,14 +1,17 @@
 package portal
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"gorm.io/gorm"
@@ -53,7 +56,7 @@ func TestPostgresSupplierModelBatchUsesRowProtocolsAndReusesConnection(t *testin
 		}}
 	status, out := command(in)
 	mustOK(t, status, out)
-	result := decodeOnboardingResult[catalog.SupplierModelBatchResult](t, out)
+	result := decodeSupplierBatchResult(t, out)
 	if len(result.Items) != len(in.Models) || result.Items[0].ID == result.Items[1].ID || supplierCalls.Load() != 0 {
 		t.Fatalf("batch reused the wrong identity or called the supplier: %+v", result)
 	}
@@ -78,7 +81,7 @@ func TestPostgresSupplierModelBatchUsesRowProtocolsAndReusesConnection(t *testin
 	in.ConnectionID, in.APIKey, in.BaseURL, in.ExpectedVersion = conn.ID, "", conn.BaseURL, &conn.Version
 	status, out = command(in)
 	mustOK(t, status, out)
-	repeat := decodeOnboardingResult[catalog.SupplierModelBatchResult](t, out)
+	repeat := decodeSupplierBatchResult(t, out)
 	after, err := cat.SupplierConnection(ctx, operator, conn.ID)
 	if err != nil || after.Version != conn.Version || after.Revision != conn.Revision ||
 		len(repeat.Items) != len(result.Items) || !slices.EqualFunc(repeat.Items, result.Items, func(a, b catalog.SupplierModelBatchItem) bool {
@@ -136,7 +139,7 @@ func TestPostgresSupplierModelBatchUsesRowProtocolsAndReusesConnection(t *testin
 		{Model: "same-id", Adapter: "gemini", Operations: []string{"chat"}},
 	}})
 	mustOK(t, status, out)
-	legacy := decodeOnboardingResult[catalog.SupplierModelBatchResult](t, out)
+	legacy := decodeSupplierBatchResult(t, out)
 	old, err := cat.SupplierConnection(ctx, operator, legacy.ConnectionID)
 	if err != nil || old.Legacy || old.CredentialVersion != 1 || old.BaseURL != gateway.URL+"/v1beta" || legacy.Items[0].ID == result.Items[0].ID {
 		t.Fatal("inline legacy completion changed the key or reused another connection's model", old, err)
@@ -164,4 +167,87 @@ func TestPostgresSupplierModelBatchUsesRowProtocolsAndReusesConnection(t *testin
 	saveModel(edited, originalAddress)
 	edited.BaseURL = gateway.URL
 	saveModel(edited, gateway.URL+"/v1")
+}
+
+func TestPostgresSupplierModelBatchAdvancesCatalogRevisionOnlyForChanges(t *testing.T) {
+	f := setupPortal(t)
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	ctx, cat, operator := t.Context(), f.a.Catalog, f.a.Installation.OperatorID
+	path := "/v1/operators/" + operator + "/supplier-model-batches"
+	revision := func() uint64 {
+		t.Helper()
+		version, err := cat.Revision(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return version
+	}
+	save := func(in supplierModelBatchInput, key string) catalog.SupplierModelBatchResult {
+		t.Helper()
+		status, out, _ := f.call(t, http.MethodPost, path, in, key)
+		mustOK(t, status, out)
+		result := decodeSupplierBatchResult(t, out)
+		if len(result.Items) != 1 {
+			t.Fatal("expected one batch result item", result)
+		}
+		return result
+	}
+	in := supplierModelBatchInput{Name: "Revision fixture", BaseURL: "http://127.0.0.1:12345/gateway", APIKey: "synthetic-revision-test-key",
+		Models: []supplierModelBatchRow{{Model: "revision-chat", Adapter: "openai", Operations: []string{"chat"}}}}
+	before := revision()
+	idempotencyKey := uuid.NewString()
+	created := save(in, idempotencyKey)
+	if after := revision(); created.Items[0].Status != "created" || after != before+1 {
+		t.Fatal("creating a connection and model must advance the revision once", created, before, after)
+	}
+	replay := save(in, idempotencyKey)
+	if after := revision(); replay.ConnectionID != created.ConnectionID || !slices.Equal(replay.Items, created.Items) || after != before+1 {
+		t.Fatal("idempotency replay changed the batch result or revision", replay, after)
+	}
+	conn, err := cat.SupplierConnection(ctx, operator, created.ConnectionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.ConnectionID, in.BaseURL, in.APIKey, in.ExpectedVersion = conn.ID, conn.BaseURL, "", &conn.Version
+	unchanged := save(in, "")
+	if after := revision(); unchanged.Items[0].Status != "existing" || unchanged.Items[0].ID != created.Items[0].ID || after != before+1 {
+		t.Fatal("an unchanged batch advanced the catalog revision", unchanged, after)
+	}
+	in.Name = "Renamed revision fixture"
+	renamed := save(in, "")
+	if after := revision(); renamed.Items[0].Status != "existing" || after != before+2 {
+		t.Fatal("changing only the connection must advance the revision", renamed, after)
+	}
+	current, err := cat.SupplierConnection(ctx, operator, conn.ID)
+	if err != nil || current.Version != conn.Version+1 || current.Name != in.Name {
+		t.Fatal("the update did not persist the renamed connection", current, err)
+	}
+	in.Name, in.BaseURL, in.ExpectedVersion = "", "", &current.Version
+	in.Models[0].Model = "concurrent-revision-chat"
+	var results [2]catalog.SupplierModelBatchResult
+	var commands sync.WaitGroup
+	for i := range results {
+		commands.Go(func() { results[i] = save(in, "") })
+	}
+	commands.Wait()
+	if len(results[0].Items) != 1 || len(results[1].Items) != 1 {
+		t.Fatal("concurrent batches did not both finish", results)
+	}
+	first, second := results[0].Items[0], results[1].Items[0]
+	if after := revision(); first.ID != second.ID || first.Status == second.Status || after != before+3 {
+		t.Fatal("concurrent batches must create the model and advance the revision once", first, second, after)
+	}
+}
+
+func decodeSupplierBatchResult(t *testing.T, data map[string]any) catalog.SupplierModelBatchResult {
+	t.Helper()
+	raw, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result catalog.SupplierModelBatchResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		t.Fatal(err)
+	}
+	return result
 }

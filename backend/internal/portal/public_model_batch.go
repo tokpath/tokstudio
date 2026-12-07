@@ -2,6 +2,7 @@ package portal
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
@@ -27,7 +28,7 @@ func (a *Application) createPublicModelBatch(c *gin.Context) {
 	seen := make(map[string]bool)
 	for _, raw := range in.ModelIDs {
 		id := strings.TrimSpace(raw)
-		if !validOnboardingID(id) {
+		if !validPublicModelID(id) {
 			handleError(c, catalog.ErrInvalidInput)
 			return
 		}
@@ -55,4 +56,10 @@ func (a *Application) createPublicModelBatch(c *gin.Context) {
 		return gin.H{"items": items}, nil
 	})
 	jsonResponse(c, raw, err)
+}
+
+func validPublicModelID(value string) bool {
+	return value != "" && value != "*" && len(value) <= 255 && strings.IndexFunc(value, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	}) < 0
 }

@@ -56,11 +56,50 @@ func TestPostgresPublicModelBatchPreservesExistingAndInheritsFirstRouteCapabilit
 	if len(refs) != 1 || refs[0].(map[string]any)["value"] != supplier.ID {
 		t.Fatal("new model has no matching route options", refs)
 	}
-	status, out, _ = f.call(t, "POST", base+"/routes", map[string]any{"route": map[string]any{"public_model_id": before.ID, "strategy": "priority", "bindings": []map[string]any{{"supplier_model_id": supplier.ID, "enabled": true}}}, "expected_version": 0}, uuid.NewString())
+	configuration := catalog.RouteConfiguration{PublicModelID: before.ID, Strategy: "priority", Bindings: []catalog.RouteBinding{
+		{SupplierModelID: supplier.ID},
+	}}
+	saveRoute := func(expected uint64) (int, map[string]any) {
+		t.Helper()
+		status, out, _ := f.call(t, "POST", base+"/routes", map[string]any{"route": configuration, "expected_version": expected}, uuid.NewString())
+		return status, out
+	}
+	status, out = saveRoute(0)
+	mustOK(t, status, out)
+	draft, err := f.a.Catalog.PublicModel(ctx, before.ID)
+	if err != nil || !draft.AwaitingCapabilities() || draft.Version != before.Version {
+		t.Fatal("a disabled route changed the public model draft", draft, err)
+	}
+	upstreams, err := f.a.Catalog.AdminUpstreams(ctx, operator, before.ID)
+	if err != nil || len(upstreams) != 1 || upstreams[0].Enabled || upstreams[0].Healthy || upstreams[0].Detached || upstreams[0].SupplierModelID != supplier.ID {
+		t.Fatal("the draft route was not persisted as a disabled binding", upstreams, err)
+	}
+	configuration.Bindings[0].ID = upstreams[0].ID
+	configuration.Bindings[0].Enabled = true
+	if status, out = saveRoute(0); status != http.StatusConflict {
+		t.Fatal("a stale activation did not conflict", status, out)
+	}
+	draft, err = f.a.Catalog.PublicModel(ctx, before.ID)
+	if err != nil || !draft.AwaitingCapabilities() || draft.Version != before.Version {
+		t.Fatal("a stale activation left public capabilities behind", draft, err)
+	}
+	status, out = saveRoute(1)
 	mustOK(t, status, out)
 	after, err := f.a.Catalog.PublicModel(ctx, before.ID)
-	if err != nil || after.Enabled || len(after.Capabilities) != 1 || after.Capabilities[0].Operation != modelruntime.Embedding || !after.Billing[modelruntime.Embedding].Valid(modelruntime.Embedding) {
+	if err != nil || after.Enabled || after.Version != before.Version+1 || len(after.Capabilities) != 1 || after.Capabilities[0].Operation != modelruntime.Embedding || !after.Billing[modelruntime.Embedding].Valid(modelruntime.Embedding) {
 		t.Fatal("initial route must use real supplier capabilities and billing defaults", after, err)
+	}
+	upstreams, err = f.a.Catalog.AdminUpstreams(ctx, operator, before.ID)
+	if err != nil || len(upstreams) != 1 || upstreams[0].ID != configuration.Bindings[0].ID || !upstreams[0].Enabled || !upstreams[0].Healthy {
+		t.Fatal("activation did not reuse the draft route", upstreams, err)
+	}
+	chatSupplier := catalog.SupplierModel{ID: "chat-upstream", CredentialID: supplier.CredentialID, Provider: "openai", Model: "chat-upstream-id", Enabled: true, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
+	if err = f.a.Catalog.SaveSupplierModel(ctx, operator, chatSupplier, 0); err != nil {
+		t.Fatal(err)
+	}
+	configuration.Bindings = append(configuration.Bindings, catalog.RouteBinding{SupplierModelID: chatSupplier.ID})
+	if status, out = saveRoute(2); status != http.StatusBadRequest {
+		t.Fatal("a configured model accepted an incompatible dormant binding", status, out)
 	}
 	status, out = post(batch, uuid.NewString())
 	mustOK(t, status, out)

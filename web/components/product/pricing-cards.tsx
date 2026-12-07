@@ -8,7 +8,6 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Money, When } from "./shared";
 import { totalCredits, planPeriods } from "./customer-finance";
-import { groupResolutionPrices } from "./operation-config";
 
 const object = (value: JSONValue | undefined): Record<string, JSONValue> => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const units: Record<string, string> = { token: "Token", character: "字符", image: "张", megapixel: "百万像素", second: "秒" };
@@ -83,14 +82,4 @@ export function PackageCard({ row, children, suspended=false }: { row: Entity; c
     </>}
     <div className="my-4 flex flex-wrap gap-3 border-y border-hairline py-3 text-sm"><span>{t(planPeriods[String(v.period) === "lifetime" ? "unlimited" : String(v.period)] || String(v.period))}</span><span className="text-ink-mute">{t(v.period === "lifetime" ? "无需续费" : !suspended && v.renewal_enabled ? "可由客户授权续费" : "已停止续费")}</span></div>{children}
   </Card>;
-}
-
-export function priceDraft(row: Entity, saved?: Record<string, JSONValue>): JSONValue {
-  const price = saved || { model_id: row.id, scope: { kind: "retail" }, layer: "regular", rule: { mode: "manual" } };
-  const rule = object(price.rule);
-  const meters = Array.isArray(row.values.pricing_components) ? row.values.pricing_components.map(object) : [];
-  const existing = new Map((Array.isArray(rule.components) ? rule.components.map(object) : []).map(component => [component.key, component]));
-  const components = meters.map(meter => ({ ...meter, rate: existing.get(meter.key)?.rate ?? "" }));
-  // Each save creates a new version. Do not reuse a saved ID or timestamp.
-  return { action: "price", price: { model_id: price.model_id || row.id, scope: price.scope || { kind: "retail" }, layer: "regular", rule: rule.mode === "follow" ? rule : { mode: "manual", components: groupResolutionPrices(components), ...(rule.context_tiers && { context_tiers: rule.context_tiers }) } } };
 }

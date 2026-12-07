@@ -2375,14 +2375,6 @@
     "ms": "Dana pembaharuan tidak mencukupi. Tambah baki mata wang penyelesaian dan tunggu percubaan semula automatik, atau batalkan pembaharuan.",
     "th": "เงินสำหรับต่ออายุไม่เพียงพอ เพิ่มยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีและรอให้ลองอีกครั้งโดยอัตโนมัติ หรือยกเลิกการต่ออายุ"
   },
-  "全部已授权模型（跟随上级）": {
-    "en": "All authorized models (follow upstream)",
-    "ja": "許可済みの全モデル（上位の価格に追従）",
-    "ru": "Все разрешённые модели (по цене поставщика)",
-    "hi": "सभी अधिकृत मॉडल (अपस्ट्रीम का अनुसरण)",
-    "ms": "Semua model yang dibenarkan (ikut huluan)",
-    "th": "โมเดลที่ได้รับอนุญาตทั้งหมด (ตามต้นทาง)"
-  },
   "分辨率价格": {
     "en": "Resolution price",
     "ja": "解像度別価格",

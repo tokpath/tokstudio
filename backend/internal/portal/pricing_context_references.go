@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"strings"
 
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelpricing"
@@ -60,11 +61,11 @@ func directoryContextRates(pricing modelpricing.DirectoryPricing, meters []model
 			if meter.Unit != "token" || meter.Per != "1000000" {
 				continue
 			}
-			base, _, ok := onboardingRateForMeter(pricing.Base, meter)
+			base, ok := directoryRateForMeter(pricing.Base, meter)
 			if !ok {
 				continue
 			}
-			rate, _, ok := onboardingRateForMeter(fields, meter)
+			rate, ok := directoryRateForMeter(fields, meter)
 			if ok {
 				result.Base[meter.Key] = base
 				projected.Rates[meter.Key] = rate
@@ -76,4 +77,40 @@ func directoryContextRates(pricing modelpricing.DirectoryPricing, meters []model
 		return nil
 	}
 	return &result
+}
+
+// Directory rates are per million tokens. A missing cache-read rate uses the
+// input rate, while an explicitly listed zero remains zero.
+func directoryRateForMeter(rates map[string]ledger.Decimal, meter modelruntime.BillingComponent) (ledger.Decimal, bool) {
+	var key string
+	switch meter.Key {
+	case "input", "output", "input_audio_tokens", "output_audio_tokens":
+		key = strings.TrimSuffix(meter.Key, "_tokens")
+	case "input_text_tokens", "output_text_tokens":
+		key, _, _ = strings.Cut(meter.Key, "_")
+	case "cache", "cache_text":
+		key = "cache_read"
+	case "cache_write", "cache_write_text":
+		key = "cache_write"
+	default:
+		return ledger.Zero(), false
+	}
+	rate, found := rates[key]
+	if !found && key == "cache_read" {
+		rate, found = rates["input"]
+	}
+	// An aggregate meter cannot represent distinct prices for its subtypes.
+	var separateRates []string
+	switch meter.Key {
+	case "input":
+		separateRates = []string{"input_audio"}
+	case "output":
+		separateRates = []string{"output_audio", "reasoning"}
+	}
+	for _, subtype := range separateRates {
+		if separate, ok := rates[subtype]; ok && separate.Cmp(rate) != 0 {
+			return rate, false
+		}
+	}
+	return rate, found
 }

@@ -92,21 +92,21 @@ func (s CommerceCatalog) SaveSupplierModelBatch(ctx context.Context, actor strin
 			}
 		}
 	}
-	err := s.mutate(ctx, func(tx CommerceCatalog) error {
-		conn, err := tx.supplierBatchConnection(ctx, actor, in)
+	err := s.mutateIfChanged(ctx, func(tx CommerceCatalog) (bool, error) {
+		conn, changed, err := tx.supplierBatchConnection(ctx, actor, in)
 		if err != nil {
-			return err
+			return false, err
 		}
 		secret, err := tx.SupplierConnectionSecret(ctx, actor, conn)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if len(secret) >= 8 && (strings.Contains(conn.Name, secret) || strings.Contains(conn.BaseURL, secret)) {
-			return ErrInvalidInput
+			return false, ErrInvalidInput
 		}
 		configured, _, err := tx.legacySupplierDefinitions(ctx, conn.CredentialID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		ids := make(map[supplierBatchIdentity]string, len(configured)+len(in.Models))
 		for _, row := range configured {
@@ -120,7 +120,7 @@ func (s CommerceCatalog) SaveSupplierModelBatch(ctx context.Context, actor strin
 		for _, row := range in.Models {
 			if row.Model == secret || row.SourceModel == secret || len(secret) >= 8 &&
 				(strings.Contains(row.Model, secret) || strings.Contains(row.SourceModel, secret)) {
-				return ErrInvalidInput
+				return false, ErrInvalidInput
 			}
 			key := supplierBatchIdentity{row.Provider, row.Model}
 			item := SupplierModelBatchItem{Model: row.Model, Adapter: row.Provider, Status: "existing", ID: ids[key]}
@@ -128,16 +128,17 @@ func (s CommerceCatalog) SaveSupplierModelBatch(ctx context.Context, actor strin
 				row.ID, row.CredentialID, row.Enabled = uuid.NewString(), conn.CredentialID, true
 				row.BaseURL, err = supplierConnectionModelBase(conn, row.Provider)
 				if err != nil {
-					return err
+					return false, err
 				}
 				if err := tx.saveSupplierModel(ctx, actor, row, 0); err != nil {
-					return err
+					return false, err
 				}
+				changed = true
 				ids[key], item.ID, item.Status = row.ID, row.ID, "created"
 			}
 			result.Items = append(result.Items, item)
 		}
-		return nil
+		return changed, nil
 	})
 	if err != nil {
 		return SupplierModelBatchResult{}, err
@@ -145,7 +146,7 @@ func (s CommerceCatalog) SaveSupplierModelBatch(ctx context.Context, actor strin
 	return result, nil
 }
 
-func (s CommerceCatalog) supplierBatchConnection(ctx context.Context, actor string, in SupplierModelBatchOptions) (SupplierConnection, error) {
+func (s CommerceCatalog) supplierBatchConnection(ctx context.Context, actor string, in SupplierModelBatchOptions) (SupplierConnection, bool, error) {
 	adapter := in.Adapter
 	if adapter == "" {
 		adapter = in.Models[0].Provider
@@ -153,22 +154,23 @@ func (s CommerceCatalog) supplierBatchConnection(ctx context.Context, actor stri
 	save := SupplierConnectionInput{ID: in.ConnectionID, Name: in.Name, BaseURL: in.BaseURL, Adapter: adapter, APIKey: in.APIKey}
 	if in.ConnectionID == "" {
 		if in.ExpectedVersion != nil && *in.ExpectedVersion != 0 {
-			return SupplierConnection{}, ErrCatalogVersion
+			return SupplierConnection{}, false, ErrCatalogVersion
 		}
-		return s.saveSupplierConnection(ctx, actor, save)
+		conn, err := s.saveSupplierConnection(ctx, actor, save)
+		return conn, err == nil, err
 	}
 	current, err := s.LockSupplierConnection(ctx, actor, in.ConnectionID)
 	if err != nil {
-		return SupplierConnection{}, err
+		return SupplierConnection{}, false, err
 	}
 	if !current.Enabled {
-		return SupplierConnection{}, ErrInvalidInput
+		return SupplierConnection{}, false, ErrInvalidInput
 	}
 	if in.ExpectedVersion != nil && current.Version != *in.ExpectedVersion {
-		return SupplierConnection{}, ErrCatalogVersion
+		return SupplierConnection{}, false, ErrCatalogVersion
 	}
 	if !current.Legacy && strings.TrimSpace(in.BaseURL) == "" && strings.TrimSpace(in.APIKey) == "" && strings.TrimSpace(in.Name) == "" {
-		return current, nil
+		return current, false, nil
 	}
 	if current.Adapter != "" {
 		save.Adapter = current.Adapter
@@ -180,8 +182,9 @@ func (s CommerceCatalog) supplierBatchConnection(ctx context.Context, actor stri
 		save.Name = current.Name
 	}
 	if !current.Legacy && in.ExpectedVersion == nil && (save.APIKey != "" || save.Name != current.Name) {
-		return SupplierConnection{}, ErrCatalogVersion
+		return SupplierConnection{}, false, ErrCatalogVersion
 	}
 	save.ExpectedVersion = current.Version
-	return s.saveSupplierConnection(ctx, actor, save)
+	conn, err := s.saveSupplierConnection(ctx, actor, save)
+	return conn, err == nil && conn.Version != current.Version, err
 }

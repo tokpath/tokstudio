@@ -433,3 +433,33 @@ func TestContextInputTokensUseTheVerifiedAggregate(t *testing.T) {
 		t.Fatal("estimated output must not affect the verified input count", usage)
 	}
 }
+
+func TestContextInputTokensRequireReportedChatZero(t *testing.T) {
+	for _, tc := range []struct {
+		name, wire, want string
+	}{
+		{"reported", `{"usage":{"prompt_tokens":0,"completion_tokens":5,"total_tokens":5}}`, "0"},
+		{"omitted", `{"usage":{"completion_tokens":5,"total_tokens":5}}`, ""},
+		{"estimated", `{"usage":{"prompt_tokens":0,"completion_tokens":5,"total_tokens":5,"estimation":{"prompt":true}}}`, ""},
+	} {
+		for _, streaming := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/streaming=%t", tc.name, streaming), func(t *testing.T) {
+				var chat schemas.BifrostChatResponse
+				wire := []byte(tc.wire)
+				if err := json.Unmarshal(wire, &chat); err != nil {
+					t.Fatal(err)
+				}
+				chat.Usage.PreserveTokenCountZeros(wire, "usage.prompt_tokens", "usage.completion_tokens")
+				var response any = &chat
+				if streaming {
+					response = &schemas.BifrostStreamChunk{BifrostChatResponse: &chat}
+				}
+				capability := DefaultBilling(Chat).Capability(Chat, streaming)
+				usage := extractBilledUsage(response, capability, Request{Operation: Chat})
+				if !usage.Reliable || usage.InputTokens != tc.want {
+					t.Fatalf("normalized usage = %+v, want verified context input %q", usage, tc.want)
+				}
+			})
+		}
+	}
+}

@@ -16,13 +16,21 @@ import (
 
 func TestStreamZeroRequiresNativeProviderEvidence(t *testing.T) {
 	c := testCapability(Chat, true)
+	billed := DefaultBilling(Chat).Capability(Chat, true)
+	request := Request{Operation: Chat}
 	r := &schemas.BifrostStreamChunk{BifrostChatResponse: &schemas.BifrostChatResponse{Usage: &schemas.BifrostLLMUsage{}}}
 	if extractUsage(r, c).Reliable {
 		t.Fatal("SDK synthetic empty usage was accepted")
 	}
+	if u := extractBilledUsage(r, billed, request); u.Reliable || u.InputTokens != "" {
+		t.Fatal("synthetic usage established a context tier", u)
+	}
 	r.BifrostChatResponse.ExtraFields.RawResponse = `{"usage":{"prompt_tokens":0,"completion_tokens":0,"total_tokens":0}}`
 	if u := extractUsage(r, c); !u.Reliable || len(u.Measurements) != 2 {
 		t.Fatal("native zero must remain valid", u)
+	}
+	if u := extractBilledUsage(r, billed, request); !u.Reliable || u.InputTokens != "0" {
+		t.Fatal("verified native zero must establish a context tier", u)
 	}
 	r.BifrostChatResponse.ExtraFields.RawResponse = `{"usage":{"prompt_tokens":0,"completion_tokens":0}}`
 	if extractUsage(r, c).Reliable {

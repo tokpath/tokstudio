@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
-	"gorm.io/gorm"
 )
 
 // CreatePublicModelDrafts reserves public IDs without enabling them or changing existing models.
@@ -13,15 +12,10 @@ func (s CommerceCatalog) CreatePublicModelDrafts(ctx context.Context, actor stri
 		return nil, ErrCatalogForbidden
 	}
 	created := make(map[string]bool)
-	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		cat := s.WithDB(tx)
-		version, err := cat.LockRevisionForWrite(ctx)
-		if err != nil {
-			return err
-		}
+	err := s.mutateIfChanged(ctx, func(cat CommerceCatalog) (bool, error) {
 		var existing []string
-		if err := tx.Table("tokenhub_public_models").Where("id IN ?", ids).Pluck("id", &existing).Error; err != nil {
-			return err
+		if err := cat.DB.WithContext(ctx).Table("tokenhub_public_models").Where("id IN ?", ids).Pluck("id", &existing).Error; err != nil {
+			return false, err
 		}
 		known := make(map[string]bool, len(existing))
 		for _, id := range existing {
@@ -32,14 +26,11 @@ func (s CommerceCatalog) CreatePublicModelDrafts(ctx context.Context, actor stri
 				continue
 			}
 			if err := cat.savePublicModel(ctx, actor, PublicModel{ID: id}, 0); err != nil {
-				return err
+				return false, err
 			}
 			known[id], created[id] = true, true
 		}
-		if len(created) == 0 {
-			return nil
-		}
-		return tx.Table("tokenhub_catalog_revisions").Where("id='global'").Update("version", version+1).Error
+		return len(created) > 0, nil
 	})
 	return created, err
 }

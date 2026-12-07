@@ -6,7 +6,7 @@ End-user queries use the brand’s model Key at `GET /v1/models`, `GET /v1/balan
 
 For browser operations, the application routes start with `/v1`. The browser calls `/api/v1` and the reverse proxy removes `/api`. Browser writes require the actual HttpOnly session, `X-CSRF-Token`, same origin and a UUID `Idempotency-Key`. Model requests use a brand-bound Bearer API Key and accept an optional stable request key up to150 characters. All financial amounts are decimal strings.
 
-The contract includes every model protocol, authentication, core customer money/order/key/usage flows, invoice files, refund destination confirmation, and operator read workspaces. Browser response schemas come from `web/lib/contracts.ts`. Regenerate using the bundled or configured Node runtime:
+The contract includes every model protocol, authentication, core customer money/order/key/usage flows, invoice files, refund destination confirmation, and operator read workspaces. Browser response schemas come from the Zod contracts in `web/lib`. Use the bundled or configured Node runtime to regenerate the contract.
 
 ```sh
 node scripts/refactor-openapi.cjs
@@ -15,6 +15,8 @@ node --test backend/openapi/contract.test.cjs
 ```
 
 Operator mutations are expanded as explicit domain request DTOs in the OpenAPI paths, including technical capabilities and price rules. `operator-operations.json` is reviewed input, maintained against the actual portal workflow definitions; there is no database export step. `operator-inputs.cjs` supplies nested input conversion and explicit technical/specialized DTOs. When a workflow or handler changes, update its metadata and reviewed schema, then regenerate. The generator also checks mutation permissions against `permissionFor` and `operationPermission` in the portal sources. The UI may hide concurrency versions, but API clients must retain the current version from the authorized read response. Actor identity, merchant scope and permitted current state are always verified by the domain.
+
+Platform operators can browse `supplier-model-directory`, save connections with models via `supplier-model-batches`, and create public model drafts via `public-model-batches`. The `supplier-connections` endpoints cover connection inventory, upstream discovery, and explicit model verification, which may incur supplier charges.
 
 When the same named operation has distinct create and revision fields, metadata uses `variant` to preserve both schemas. Procurement authorization revisions require the original authorization ID and newly confirmed consent, while creation has no existing ID. Ordinary money inputs use `LedgerDecimal` with 18 fractional places; technical prices and response reading retain the separate 24-place `Decimal` contract.
 

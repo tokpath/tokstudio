@@ -3,7 +3,6 @@
 // No server, database, secret, or generated customer data is required.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{createRequire}=require('node:module');
 const root=path.resolve(__dirname,'..'),req=createRequire(path.join(root,'web/package.json')),ts=req('typescript');
-const source=fs.readFileSync(path.join(root,'web/lib/contracts.ts'),'utf8');const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const out={exports:{}};vm.runInNewContext(compiled,{module:out,exports:out.exports,require:req});
 const stringFormats = new Map([['email', 'email'], ['uuid', 'uuid'], ['datetime', 'date-time'], ['url', 'uri']]);
 function schema(zodSchema, depth = 0) {
   // Keep recursive JSON values inline at the same depth as the reviewed contract.
@@ -62,7 +61,18 @@ function schema(zodSchema, depth = 0) {
       throw new Error(`Unsupported Zod schema type for OpenAPI: ${definition.type}`);
   }
 }
-const schemas={};for(const[k,v]of Object.entries(out.exports))if(k.endsWith('Schema')||k==='Decimal'||k==='SignedDecimal')schemas[k.replace(/Schema$/,'')]=schema(v);
+function browserResponseSchemas(filename) {
+  const source = fs.readFileSync(path.join(root, 'web/lib', filename), 'utf8');
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(outputText, { module, exports: module.exports, require: req });
+  return Object.fromEntries(Object.entries(module.exports)
+    .filter(([name]) => name.endsWith('Schema') || name === 'Decimal' || name === 'SignedDecimal')
+    .map(([name, contract]) => [name.replace(/Schema$/, ''), schema(contract)]));
+}
+const schemas = browserResponseSchemas('contracts.ts');
 const requestCharge = schemas.Request.properties.components.items.properties;
 requestCharge.price_component.description = 'For a fallback charge, the price component used to bill this measurement.';
 requestCharge.price_label.description = 'Display label of the price component used for a fallback charge.';
@@ -509,9 +519,19 @@ const officialModelReferences=add('get','/v1/operators/{operatorId}/references/o
   null,'browser',{'x-required-permission':'catalog.manage','x-platform-only':true});
 officialModelReferences.parameters.push(query('q','Model name, exact ID, or alias. At most 200 characters.'),
   query('provider','Optional models.dev provider ID. For Gemini, google or gemini selects Google.'));
-require('./onboarding-openapi.cjs')({ add, schemas, schema, obj, array, str, bool, integer, uuid, priceDecimal, req, ts, vm, fs, path, root });
+Object.assign(schemas, browserResponseSchemas('supplier-connection-contracts.ts'));
 const setupAccess={'x-required-permission':'catalog.manage','x-platform-only':true};
 const setupBase='/v1/operators/{operatorId}/';
+const supplierConnections=setupBase+'supplier-connections';
+const supplierConnection=supplierConnections+'/{connectionId}';
+add('get',supplierConnections,'List platform supplier connections including existing API credentials','SupplierConnectionList',null,'browser',setupAccess);
+add('post',supplierConnections,'Create a connection or update its reviewed endpoint and credential','SupplierConnection',obj({
+  id:str,name:str,base_url:str,adapter:str,credential_id:str,expected_version:integer,enabled:bool,api_key:{...str,writeOnly:true},
+},['name','base_url']),'browser',setupAccess);
+add('get',supplierConnection+'/models','Read the inventory for this exact credential and endpoint','SupplierConnectionInventory',null,'browser',setupAccess);
+add('post',supplierConnection+'/models','Add manually supplied upstream IDs to the connection inventory','SupplierConnectionInventory',obj({models:str,operation:str},['models']),'browser',setupAccess);
+add('post',supplierConnection+'/discover','Read the upstream model directory with this credential','SupplierConnectionInventory',obj({}),'browser',setupAccess);
+add('post',supplierConnection+'/verify','Run a billable probe of a selected upstream model and operation','SupplierConnectionModel',obj({model_id:str,operation:str,allow_media:bool},['model_id','operation']),'browser',setupAccess);
 const modelSetupStatus={type:'string',enum:['created','existing']};
 const idsPerBatch = items=>({...array(items), minItems:1, maxItems:200});
 schemas.SupplierModelDirectoryItem=obj({...schemas.OfficialModelReference.properties,adapter:str,operations:array(str),streaming_operations:array(str)},[...schemas.OfficialModelReference.required,'operations','streaming_operations']);

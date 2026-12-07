@@ -67,10 +67,10 @@ async function mockWorkspace(page: Page, legacyConnection = false) {
   return { batches, requests, vendorRequests };
 }
 
-test("Aileader saves a mixed model selection from the local directory in one request", async ({ page }) => {
+test("Aileader saves a bare domain and a mixed local model selection in one request", async ({ page }) => {
   const { batches, requests, vendorRequests } = await mockWorkspace(page);
   await page.getByLabel("连接名称", { exact: true }).fill("Aileader");
-  await page.getByLabel("API Base URL", { exact: true }).fill("https://aileader.example.test/v1");
+  await page.getByLabel("API Base URL", { exact: true }).fill("aileader.example.test");
   await page.getByLabel("API 密钥", { exact: true }).fill("aileader-synthetic-test-key");
 
   const companies = page.getByRole("group", { name: "公司", exact: true });
@@ -100,7 +100,7 @@ test("Aileader saves a mixed model selection from the local directory in one req
   await expect(page.getByText("供应商模型已保存", { exact: true })).toBeVisible();
   expect(batches).toEqual([{
     name: "Aileader",
-    base_url: "https://aileader.example.test/v1",
+    base_url: "aileader.example.test",
     api_key: "aileader-synthetic-test-key",
     adapter: "openai",
     models: [

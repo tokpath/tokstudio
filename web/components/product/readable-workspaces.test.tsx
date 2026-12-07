@@ -67,11 +67,6 @@ it("keeps public model identifiers readable and never disguises an internal UUID
  expect(row.values.customer_id).toBe(supplierID);
 });
 
-it("keeps supplier USD cost off the customer price form",()=>{
- show(<OperationForm operatorID="workspace" operation={{name:"price",label:"发布模型价格",method:"POST",path:"/api/v1/operators/workspace/pricing",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]}} />);
- expect(screen.queryByRole("option",{name:"供应商成本价（结算币种）"})).toBeNull();
-});
-
 it("explains the warning buffer inside the editable coverage form",()=>{
  show(<OperationForm operatorID="workspace" operation={{name:"oversell",label:"设置授权超卖与缓冲",method:"POST",path:"/api/v1/operators/workspace/coverage?target_operator_id=channel",fields:[{name:"warning",label:"预警缓冲 ATG",kind:"decimal",required:true}]}} />);
  fireEvent.click(screen.getByRole("button",{name:"了解预警缓冲 ATG"}));

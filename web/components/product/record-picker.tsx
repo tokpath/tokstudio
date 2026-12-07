@@ -19,7 +19,7 @@ export const ReferenceSchema = z.object({
 export type RecordChoice = z.infer<typeof RecordChoiceSchema>;
 
 // One field searches and chooses. Typing asks for matches; choosing a row keeps its id.
-export function RecordPicker({ label, required, invalid, disabled, ready = true, value, displayLabel, options, placeholder, emptyLabel, wildcardLabel, explicitChoiceMessage, loading, loadingLabel = placeholder, error, onRetry, moreLabel, onMore, onQuery, onChoose }: {
+export function RecordPicker({ label, required, invalid, disabled, ready = true, value, displayLabel, options, placeholder, emptyLabel, explicitChoiceMessage, loading, loadingLabel = placeholder, error, onRetry, moreLabel, onMore, onQuery, onChoose }: {
   label: string;
   required?: boolean;
   invalid?: boolean;
@@ -30,7 +30,6 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
   options: RecordChoice[];
   placeholder: string;
   emptyLabel: string;
-  wildcardLabel?: string;
   explicitChoiceMessage?: string;
   loading?: boolean;
   loadingLabel?: string;
@@ -57,9 +56,8 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
   const shown = draft ?? displayLabel;
   const unselected = explicitChoice && draft !== null && draft !== displayLabel;
   const rows: RecordChoice[] = [
-    ...(wildcardLabel ? [{ value: "*", label: wildcardLabel }] : []),
-    ...(!explicitChoice && value && value !== "*" && !options.some(item => item.value === value) && displayLabel ? [{ value, label: displayLabel }] : []),
-    ...options.filter(item => item.value !== "*"),
+    ...(!explicitChoice && value && !options.some(item => item.value === value) && displayLabel ? [{ value, label: displayLabel }] : []),
+    ...options,
   ];
   const emptyChoice = { value: "", label: emptyLabel };
   const choices = explicitChoice ? [...rows, emptyChoice] : [emptyChoice, ...rows];

@@ -326,35 +326,6 @@ func (s CommerceCatalog) updateSupplierDirectory(ctx context.Context, conn Suppl
 	return nil
 }
 
-func (s CommerceCatalog) RememberSupplierConnectionAlias(ctx context.Context, actor, connectionID, modelID, publicModelID string, refs ...string) error {
-	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		cat := s.WithDB(tx)
-		conn, err := cat.LockSupplierConnection(ctx, actor, connectionID)
-		if err != nil {
-			return err
-		}
-		row, previous, err := cat.readSupplierDirectoryRow(ctx, conn, modelID)
-		if err != nil {
-			return err
-		}
-		row.PublicModelID = publicModelID
-		if len(refs) > 1 {
-			row.ReferenceProvider, row.ReferenceModel = refs[0], refs[1]
-		}
-		if len(refs) > 2 && refs[2] != "" {
-			row.SupplierModelID = refs[2]
-		}
-		changed, err := cat.writeSupplierDirectoryRow(ctx, conn.ID, row, previous, previous)
-		if err != nil {
-			return err
-		}
-		if !changed {
-			return nil
-		}
-		return cat.bumpSupplierConnectionRevision(ctx, conn.ID)
-	})
-}
-
 func (s CommerceCatalog) RecordSupplierConnectionVerification(ctx context.Context, actor string, selected SupplierConnection, model SupplierConnectionModel, proof SupplierConnectionVerification) (SupplierConnectionModel, error) {
 	var out SupplierConnectionModel
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

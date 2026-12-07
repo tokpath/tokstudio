@@ -363,7 +363,10 @@ func (s CommerceCatalog) saveRouteConfiguration(ctx context.Context, actor strin
 		}
 		seen[binding.SupplierModelID] = true
 		supplierModel, e := s.SupplierModel(ctx, binding.SupplierModelID)
-		if e != nil || (binding.Enabled && !supplierModel.Enabled) || !SupplierSupportsModel(supplierModel, publicModel) {
+		// A dormant binding can be staged while a draft has no public capabilities.
+		checkCompatibility := binding.Enabled || !publicModel.AwaitingCapabilities()
+		if e != nil || (binding.Enabled && !supplierModel.Enabled) ||
+			checkCompatibility && !SupplierSupportsModel(supplierModel, publicModel) {
 			return ErrInvalidInput
 		}
 		upstream, version := UpstreamModel{}, uint64(0)

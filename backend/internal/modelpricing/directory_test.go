@@ -88,25 +88,6 @@ func TestDirectoryNormalizationUsesFirstPartyRatesAndExplicitTierThreshold(t *te
 	}
 }
 
-func TestDirectoryProviderForURLRequiresExactAPIHost(t *testing.T) {
-	for endpoint, want := range map[string]string{
-		"https://api.x.ai/v1":                                   "xai",
-		"https://api.moonshot.ai/v1":                            "moonshotai",
-		"https://dashscope.aliyuncs.com/compatible-mode/v1":     "alibaba-cn",
-		"https://generativelanguage.googleapis.com/v1beta":      "google",
-		"https://eu.openrouter.ai:443/api/v1":                   "openrouter",
-		"https://api.openai.com.proxy.example.test/v1":          "",
-		"https://api.openai.com:8443/v1":                        "",
-		"http://api.openai.com/v1":                              "",
-		"https://api.openai.com@proxy.example.test/v1":          "",
-		"https://proxy.example.test/v1/provider/api.openai.com": "",
-	} {
-		if got := DirectoryProviderForURL(endpoint); got != want {
-			t.Errorf("%s matched %q, want %q", endpoint, got, want)
-		}
-	}
-}
-
 func TestPostgresDirectorySyncKeepsAcceptedRowsAndSearchesLocally(t *testing.T) {
 	db := dbtest.New(t)
 	migration, err := migrations.ReadFile("migrate/0007_model_directory.sql")
@@ -165,35 +146,14 @@ func TestPostgresDirectorySyncKeepsAcceptedRowsAndSearchesLocally(t *testing.T) 
 	if _, err = s.DirectoryModel(ctx, "openrouter", "openai/gpt-other"); !errors.Is(err, gorm.ErrRecordNotFound) {
 		t.Fatal("unverified proxy alias resolved", err)
 	}
-	const customURL = "https://proxy.example.test/v1"
-	for _, test := range []struct {
-		name, endpoint string
-		ids            []string
-		provider, id   string
-		err            error
-	}{
-		{"unique upstream ID beats aliases", customURL, []string{"gpt-directory"}, "openai", "gpt-directory", nil},
-		{"unique canonical ID", customURL, []string{"deepseek/deepseek-release"}, "deepseek", "deepseek-fixture", nil},
-		{"unique native alias", customURL, []string{"deepseek-approved-name"}, "deepseek", "deepseek-fixture", nil},
-		{"matching raw and normalized IDs count once", customURL, []string{"models/gemini-directory", "gemini-directory"}, "google", "gemini-directory", nil},
-		{"confirmed qualified proxy alias", customURL, []string{"openai/gpt-directory.proxy"}, "openai", "gpt-directory", nil},
-		{"EU OpenRouter canonical", "https://eu.openrouter.ai/api/v1", []string{"openai/gpt-directory.proxy"}, "openai", "gpt-directory", nil},
-		{"EU OpenRouter unverified alias", "https://eu.openrouter.ai/api/v1", []string{"openai/gpt-other"}, "", "", gorm.ErrRecordNotFound},
-		{"native DeepSeek", "https://api.deepseek.com/v1", []string{"deepseek-fixture"}, "deepseek", "deepseek-fixture", nil},
-		{"native scope does not guess another lab", "https://api.deepseek.com/v1", []string{"gpt-directory"}, "", "", gorm.ErrRecordNotFound},
-		{"native Alibaba China", "https://dashscope.aliyuncs.com/compatible-mode/v1", []string{"qwen-fixture"}, "alibaba-cn", "qwen-fixture", nil},
-		{"native Alibaba international", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", []string{"qwen-fixture"}, "alibaba", "qwen-fixture", nil},
-		{"ambiguous regional rates", customURL, []string{"qwen-fixture"}, "", "", ErrDirectoryMatchAmbiguous},
-		{"ambiguous aliases", customURL, []string{"ambiguous"}, "", "", ErrDirectoryMatchAmbiguous},
-		{"conflicting exact identifiers", customURL, []string{"gpt-directory", "grok-fixture"}, "", "", ErrDirectoryMatchAmbiguous},
-		{"substring is a search query, not a model identifier", customURL, []string{"deepseek-fix"}, "", "", gorm.ErrRecordNotFound},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			ref, err := s.MatchDirectoryModel(ctx, test.endpoint, test.ids...)
-			if !errors.Is(err, test.err) || ref.Provider != test.provider || ref.ID != test.id {
-				t.Fatalf("matched %s/%s with %v", ref.Provider, ref.ID, err)
-			}
-		})
+	for _, id := range []string{"deepseek-fixture", "deepseek/deepseek-release", "deepseek-approved-name"} {
+		ref, err := s.DirectoryModel(ctx, "deepseek", id)
+		if err != nil || ref.Provider != "deepseek" || ref.ID != "deepseek-fixture" {
+			t.Fatalf("matched %q as %s/%s with %v", id, ref.Provider, ref.ID, err)
+		}
+	}
+	if _, err = s.DirectoryModel(ctx, "deepseek", "gpt-directory"); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatal("explicit reference resolved a model from another provider", err)
 	}
 	choices, err := s.SearchDirectory(ctx, "directory.proxy", "")
 	if err != nil || len(choices) != 1 || choices[0].ID != "gpt-directory" {

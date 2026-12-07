@@ -6,7 +6,7 @@ import { APIError, newActionKey, request } from "@/lib/api-client";
 
 export const selectStyle =
   "min-h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3 text-sm";
-export function useOnboardingCommand() {
+export function useModelSetupCommand() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const pending = useRef(false);

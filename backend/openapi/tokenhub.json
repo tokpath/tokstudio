@@ -42488,128 +42488,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OnboardingConnectionList"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "x-required-permission": "catalog.manage"
-      },
-      "post": {
-        "operationId": "post__v1_operators_operatorId_supplier_connections",
-        "summary": "Create a connection or update its reviewed endpoint and credential",
-        "tags": [
-          "Operator browser API"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "operatorId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/CSRF"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnboardingConnection"
+                  "$ref": "#/components/schemas/SupplierConnectionList"
                 }
               }
             }
@@ -42696,6 +42575,129 @@
           }
         },
         "x-required-permission": "catalog.manage",
+        "x-platform-only": true
+      },
+      "post": {
+        "operationId": "post__v1_operators_operatorId_supplier_connections",
+        "summary": "Create a connection or update its reviewed endpoint and credential",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "catalog.manage",
+        "x-platform-only": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -42777,136 +42779,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OnboardingInventory"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "x-required-permission": "catalog.manage"
-      },
-      "post": {
-        "operationId": "post__v1_operators_operatorId_supplier_connections_connectionId_models",
-        "summary": "Add manually supplied upstream IDs to the connection inventory",
-        "tags": [
-          "Operator browser API"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "operatorId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/CSRF"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnboardingInventory"
+                  "$ref": "#/components/schemas/SupplierConnectionInventory"
                 }
               }
             }
@@ -42993,6 +42866,137 @@
           }
         },
         "x-required-permission": "catalog.manage",
+        "x-platform-only": true
+      },
+      "post": {
+        "operationId": "post__v1_operators_operatorId_supplier_connections_connectionId_models",
+        "summary": "Add manually supplied upstream IDs to the connection inventory",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierConnectionInventory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "catalog.manage",
+        "x-platform-only": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -43059,7 +43063,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OnboardingInventory"
+                  "$ref": "#/components/schemas/SupplierConnectionInventory"
                 }
               }
             }
@@ -43146,6 +43150,7 @@
           }
         },
         "x-required-permission": "catalog.manage",
+        "x-platform-only": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -43203,7 +43208,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OnboardingSourceModel"
+                  "$ref": "#/components/schemas/SupplierConnectionModel"
                 }
               }
             }
@@ -43290,6 +43295,7 @@
           }
         },
         "x-required-permission": "catalog.manage",
+        "x-platform-only": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -43316,721 +43322,6 @@
             }
           }
         }
-      }
-    },
-    "/v1/operators/{operatorId}/onboarding/presets": {
-      "get": {
-        "operationId": "get__v1_operators_operatorId_onboarding_presets",
-        "summary": "Read saved pricing and authorization presets",
-        "tags": [
-          "Operator browser API"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "operatorId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnboardingPresetList"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "x-required-permission": "catalog.manage"
-      },
-      "post": {
-        "operationId": "post__v1_operators_operatorId_onboarding_presets",
-        "summary": "Save a named preset at the specified revision",
-        "tags": [
-          "Operator browser API"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "operatorId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/CSRF"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnboardingPreset"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "x-required-permission": "catalog.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "list": {
-                    "type": "boolean"
-                  },
-                  "retail_multiplier": {
-                    "$ref": "#/components/schemas/Decimal"
-                  },
-                  "targets": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "operator_id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "multiplier": {
-                          "$ref": "#/components/schemas/Decimal"
-                        },
-                        "overrides": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "$ref": "#/components/schemas/Decimal"
-                          }
-                        }
-                      },
-                      "required": [
-                        "operator_id",
-                        "multiplier"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "version": {
-                    "type": "integer",
-                    "minimum": 0
-                  }
-                },
-                "required": [
-                  "name",
-                  "list",
-                  "retail_multiplier",
-                  "targets",
-                  "version"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/operators/{operatorId}/onboarding/preview": {
-      "post": {
-        "operationId": "post__v1_operators_operatorId_onboarding_preview",
-        "summary": "Review model matching, prices, routes, listing and direct grants",
-        "tags": [
-          "Operator browser API"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "operatorId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/CSRF"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnboardingPreview"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "x-required-permission": "catalog.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "connection_id": {
-                    "type": "string"
-                  },
-                  "defaults": {
-                    "type": "object",
-                    "properties": {
-                      "retail_multiplier": {
-                        "$ref": "#/components/schemas/Decimal"
-                      },
-                      "list": {
-                        "type": "boolean"
-                      },
-                      "targets": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "operator_id": {
-                              "type": "string",
-                              "format": "uuid"
-                            },
-                            "multiplier": {
-                              "$ref": "#/components/schemas/Decimal"
-                            },
-                            "overrides": {
-                              "type": "object",
-                              "additionalProperties": {
-                                "$ref": "#/components/schemas/Decimal"
-                              }
-                            }
-                          },
-                          "required": [
-                            "operator_id",
-                            "multiplier"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "effective_at": {
-                        "type": "string",
-                        "format": "date-time"
-                      }
-                    },
-                    "required": [],
-                    "additionalProperties": false
-                  },
-                  "rows": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "retail_multiplier": {
-                          "$ref": "#/components/schemas/Decimal"
-                        },
-                        "list": {
-                          "type": "boolean"
-                        },
-                        "targets": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "operator_id": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "multiplier": {
-                                "$ref": "#/components/schemas/Decimal"
-                              },
-                              "overrides": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "$ref": "#/components/schemas/Decimal"
-                                }
-                              }
-                            },
-                            "required": [
-                              "operator_id",
-                              "multiplier"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "effective_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "model_id": {
-                          "type": "string"
-                        },
-                        "public_model_id": {
-                          "type": "string"
-                        },
-                        "reference_provider": {
-                          "type": "string"
-                        },
-                        "reference_model": {
-                          "type": "string"
-                        },
-                        "operations": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "overrides": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "$ref": "#/components/schemas/Decimal"
-                          }
-                        },
-                        "update_existing": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "model_id"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "maxItems": 200
-                  },
-                  "audit": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "connection_id",
-                  "defaults",
-                  "rows"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "description": "Requires platform catalog and sales permissions. Audit is read-only. A batch can review up to 200 model and direct buyer combinations."
-      }
-    },
-    "/v1/operators/{operatorId}/onboarding/publish": {
-      "post": {
-        "operationId": "post__v1_operators_operatorId_onboarding_publish",
-        "summary": "Publish selected eligible rows from the reviewed snapshot",
-        "tags": [
-          "Operator browser API"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "operatorId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/CSRF"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnboardingPublished"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "x-required-permission": "catalog.manage",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "preview_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "model_ids": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "preview_id",
-                  "model_ids"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "description": "Requires platform catalog and sales permissions. Each reviewed model is published atomically."
       }
     },
     "/v1/operators/{operatorId}/supplier-model-directory": {
@@ -63757,7 +63048,7 @@
         ],
         "additionalProperties": false
       },
-      "OnboardingConnection": {
+      "SupplierConnection": {
         "type": "object",
         "properties": {
           "id": {
@@ -63821,7 +63112,7 @@
         ],
         "additionalProperties": true
       },
-      "OnboardingConnectionList": {
+      "SupplierConnectionList": {
         "type": "object",
         "properties": {
           "items": {
@@ -63897,7 +63188,7 @@
         ],
         "additionalProperties": true
       },
-      "OnboardingSourceModel": {
+      "SupplierConnectionModel": {
         "type": "object",
         "properties": {
           "id": {
@@ -64085,7 +63376,7 @@
         ],
         "additionalProperties": true
       },
-      "OnboardingInventory": {
+      "SupplierConnectionInventory": {
         "type": "object",
         "properties": {
           "connection": {
@@ -64356,800 +63647,6 @@
         },
         "required": [
           "connection",
-          "items"
-        ],
-        "additionalProperties": true
-      },
-      "OnboardingPreview": {
-        "type": "object",
-        "properties": {
-          "preview_id": {
-            "type": "string"
-          },
-          "rows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "model_id": {
-                  "type": "string"
-                },
-                "public_model_id": {
-                  "type": "string"
-                },
-                "status": {
-                  "type": "string"
-                },
-                "targets": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "operator_id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "authorization": {
-                            "type": "string"
-                          },
-                          "listing": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "operator_id"
-                        ],
-                        "additionalProperties": true
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "issue_details": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "template": {
-                            "type": "string"
-                          },
-                          "params": {
-                            "type": "object",
-                            "additionalProperties": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "template"
-                        ],
-                        "additionalProperties": true
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "difference_details": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "template": {
-                            "type": "string"
-                          },
-                          "params": {
-                            "type": "object",
-                            "additionalProperties": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "template"
-                        ],
-                        "additionalProperties": true
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "issues": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "differences": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "capability_evidence": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "prices": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "component": {
-                            "type": "string"
-                          },
-                          "label": {
-                            "type": "string"
-                          },
-                          "source": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "source_provider": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "source_model": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "source_version": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "unit": {
-                            "type": "string"
-                          },
-                          "per": {
-                            "type": "string"
-                          },
-                          "source_price": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "suggested_atg": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "source_component": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "source_currency": {
-                            "type": "string"
-                          },
-                          "method": {
-                            "type": "string"
-                          },
-                          "amount_atg": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "buyer_id": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "previous_atg": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "context_rates": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "above_input_tokens": {
-                                  "type": "integer"
-                                },
-                                "source_price": {
-                                  "type": "string"
-                                },
-                                "amount_atg": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "above_input_tokens"
-                              ],
-                              "additionalProperties": true
-                            }
-                          }
-                        },
-                        "required": [
-                          "component",
-                          "unit",
-                          "per"
-                        ],
-                        "additionalProperties": true
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "operations": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "existing": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "listed": {
-                          "type": "boolean"
-                        },
-                        "route_ids": {
-                          "anyOf": [
-                            {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "routing_strategy": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "listed"
-                      ],
-                      "additionalProperties": true
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "official": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "source": {
-                          "type": "string"
-                        },
-                        "version": {
-                          "type": "string"
-                        },
-                        "synced_at": {
-                          "type": "string"
-                        },
-                        "input_modalities": {
-                          "anyOf": [
-                            {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "output_modalities": {
-                          "anyOf": [
-                            {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "limits": {
-                          "type": "object",
-                          "properties": {
-                            "context": {
-                              "type": "number"
-                            },
-                            "output": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "context",
-                            "output"
-                          ],
-                          "additionalProperties": true
-                        }
-                      },
-                      "required": [
-                        "source",
-                        "version",
-                        "synced_at",
-                        "limits"
-                      ],
-                      "additionalProperties": true
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "reference_provider": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "reference_model": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "model_id",
-                "public_model_id",
-                "status"
-              ],
-              "additionalProperties": true
-            }
-          },
-          "expires_at": {
-            "type": "string"
-          },
-          "fx_issue_detail": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "template": {
-                    "type": "string"
-                  },
-                  "params": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "template"
-                ],
-                "additionalProperties": true
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "fx_issue": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "fx_quote": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "base_currency": {
-                    "type": "string"
-                  },
-                  "quote_currency": {
-                    "type": "string"
-                  },
-                  "rate": {
-                    "type": "string"
-                  },
-                  "source": {
-                    "type": "string"
-                  },
-                  "as_of": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "base_currency",
-                  "quote_currency",
-                  "rate",
-                  "source"
-                ],
-                "additionalProperties": true
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "preview_id",
-          "rows"
-        ],
-        "additionalProperties": true
-      },
-      "OnboardingPublished": {
-        "type": "object",
-        "properties": {
-          "rows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "model_id": {
-                  "type": "string"
-                },
-                "public_model_id": {
-                  "type": "string"
-                },
-                "status": {
-                  "type": "string"
-                },
-                "targets": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "operator_id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "authorization": {
-                            "type": "string"
-                          },
-                          "listing": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "operator_id"
-                        ],
-                        "additionalProperties": true
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "issue_details": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "template": {
-                            "type": "string"
-                          },
-                          "params": {
-                            "type": "object",
-                            "additionalProperties": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "template"
-                        ],
-                        "additionalProperties": true
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "difference_details": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "template": {
-                            "type": "string"
-                          },
-                          "params": {
-                            "type": "object",
-                            "additionalProperties": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "template"
-                        ],
-                        "additionalProperties": true
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "issues": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "differences": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "model_id",
-                "status"
-              ],
-              "additionalProperties": true
-            }
-          }
-        },
-        "required": [
-          "rows"
-        ],
-        "additionalProperties": true
-      },
-      "OnboardingPreset": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "retail_multiplier": {
-            "type": "string"
-          },
-          "list": {
-            "type": "boolean"
-          },
-          "version": {
-            "type": "number"
-          },
-          "targets": {
-            "anyOf": [
-              {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "operator_id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "multiplier": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "operator_id",
-                    "multiplier"
-                  ],
-                  "additionalProperties": true
-                }
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "retail_multiplier",
-          "list",
-          "version"
-        ],
-        "additionalProperties": true
-      },
-      "OnboardingPresetList": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "retail_multiplier": {
-                  "type": "string"
-                },
-                "list": {
-                  "type": "boolean"
-                },
-                "version": {
-                  "type": "number"
-                },
-                "targets": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "operator_id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "multiplier": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "operator_id",
-                          "multiplier"
-                        ],
-                        "additionalProperties": true
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "name",
-                "retail_multiplier",
-                "list",
-                "version"
-              ],
-              "additionalProperties": true
-            }
-          }
-        },
-        "required": [
           "items"
         ],
         "additionalProperties": true

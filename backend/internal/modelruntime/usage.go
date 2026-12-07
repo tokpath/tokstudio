@@ -47,22 +47,7 @@ func extractUsage(response any, c Capability) Usage {
 	// Bifrost omits zero-valued token fields. Its typed usage object preserves
 	// their presence as one complete provider usage object; restore canonical
 	// zeros before applying the provider's verified measurement mapping.
-	var llm *schemas.BifrostLLMUsage
-	switch r := response.(type) {
-	case *schemas.BifrostChatResponse:
-		if r != nil {
-			llm = r.Usage
-		}
-	case *schemas.BifrostEmbeddingResponse:
-		if r != nil {
-			llm = r.Usage
-		}
-	case *schemas.BifrostStreamChunk:
-		if r != nil && r.BifrostChatResponse != nil {
-			llm = r.BifrostChatResponse.Usage
-		}
-	}
-	if llm != nil {
+	if llm := llmTokenUsage(response); llm != nil {
 		if llm.PromptTokens < 0 || llm.CompletionTokens < 0 || llm.TotalTokens != llm.PromptTokens+llm.CompletionTokens {
 			return unknown
 		}
@@ -216,6 +201,25 @@ func extractUsage(response any, c Capability) Usage {
 	evidence, _ := json.Marshal(facts)
 	return Usage{Source: source, Evidence: evidence, Measurements: measurements, Reliable: true}
 }
+
+func llmTokenUsage(response any) *schemas.BifrostLLMUsage {
+	switch r := response.(type) {
+	case *schemas.BifrostChatResponse:
+		if r != nil {
+			return r.Usage
+		}
+	case *schemas.BifrostEmbeddingResponse:
+		if r != nil {
+			return r.Usage
+		}
+	case *schemas.BifrostStreamChunk:
+		if r != nil && r.BifrostChatResponse != nil {
+			return r.BifrostChatResponse.Usage
+		}
+	}
+	return nil
+}
+
 func pointer(root map[string]any, path string) (any, bool) {
 	if !strings.HasPrefix(path, "/") {
 		return nil, false

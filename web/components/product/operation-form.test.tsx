@@ -215,58 +215,19 @@ function mount(operation: Operation, props: Partial<React.ComponentProps<typeof 
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={cache}><MonetaryProvider value={monetary}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/") ? undefined : "operator-one"} operation={operation} {...props} /></MonetaryProvider></QueryClientProvider>);
 }
-function priceOperation(configuration:JSONValue):Operation{return {name:"price",label:"发布价格版本",method:"POST",path:"/api/v1/operators/operator-one/pricing",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true,default_value:configuration}]};}
-function priceConfig():JSONValue{return {action:"price",evidence:"verified-notice",price:{id:"price-new",model_id:"model-one",scope:{kind:"retail",seller_id:"operator-one"},layer:"regular",effective_at:"2026-12-01T00:00:00Z",rule:{mode:"manual",components:[{key:"input_tokens",unit:"token",per:"1000000",rate:"1.000000000000000001"}]},published:true},provider_extension:{exact:"0.000000000000000000000001"}};}
 function referenceFetch(){return vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/")?{items:[{value:"model-one",label:"业务模型一"}]}:{id:"saved",status:"published"}),{status:200}));}
 
-it("edits a component price as an exact string and drops unknown fields",async()=>{
-  const fetch=referenceFetch();vi.stubGlobal("fetch",fetch);mount(priceOperation(priceConfig()));
-  expect(screen.queryByRole("button",{name:"添加阶梯",exact:true})).toBeNull();
-  const rate=screen.getByLabelText(/^ATG 单价/);
-  fireEvent.change(rate,{target:{value:"0.000000000000000000000001"}});
-  fireEvent.click(screen.getByRole("button",{name:"发布价格版本",exact:true}));
-  await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
-  const call=fetch.mock.calls.find(call=>call[1]?.method==="POST")!;
-  const payload=JSON.parse(String(call[1]?.body));
-  expect(payload.configuration.price.rule.components[0]).toEqual({key:"input_tokens",unit:"token",per:"1000000",rate:"0.000000000000000000000001"});
-  expect(payload.configuration.provider_extension).toBeUndefined();
-  expect(payload.configuration.price.rule.components[0].tiers).toBeUndefined();
-  expect(screen.queryByRole("button", { name: "添加分辨率" })).toBeNull();
-});
-
-it("prices an image resolution from the component card and leaves audio unchanged", async () => {
-  const fetch = referenceFetch();
-  vi.stubGlobal("fetch", fetch);
-  mount(priceOperation({ action: "price", evidence: "verified-notice", price: { id: "price-new", model_id: "model-one", scope: { kind: "retail", seller_id: "operator-one" }, layer: "regular", effective_at: "2026-12-01T00:00:00Z", rule: { mode: "manual", components: [
-    { key: "output_image_images", label: "图片生成 · 输出图片", unit: "image", per: "1", rate: "3" },
-    { key: "input_audio_seconds", label: "语音转写 · 输入音频", unit: "second", per: "1", rate: "1" },
-  ] }, published: true } }));
-  expect(screen.getAllByRole("button", { name: "添加分辨率" })).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "添加分辨率" }));
-  fireEvent.change(screen.getByLabelText("分辨率 1"), { target: { value: "1024x1024" } });
-  fireEvent.change(screen.getByLabelText("该分辨率的 ATG 单价 1"), { target: { value: "8" } });
-  fireEvent.click(screen.getByRole("button", { name: "发布价格版本", exact: true }));
-  await waitFor(() => expect(fetch.mock.calls.some(call => call[1]?.method === "POST")).toBe(true));
-  const call = fetch.mock.calls.find(call => call[1]?.method === "POST")!;
-  const payload = JSON.parse(String(call[1]?.body));
-  expect(payload.configuration.price.rule.components).toEqual([
-    { key: "output_image_images", label: "图片生成 · 输出图片", unit: "image", per: "1", rate: "3" },
-    { key: "output_image_images:1024x1024", label: "图片生成 · 输出图片 · 1024x1024", unit: "image", per: "1", rate: "8" },
-    { key: "input_audio_seconds", label: "语音转写 · 输入音频", unit: "second", per: "1", rate: "1" },
-  ]);
-});
-
-it("requires an effective time for a price revision and scrolls its error into view", async () => {
+it("requires an effective time for a default follow price revision and scrolls its error into view", async () => {
   const previous = HTMLElement.prototype.scrollIntoView;
   const scroll = vi.fn();
   HTMLElement.prototype.scrollIntoView = scroll;
   try {
     const fetch = referenceFetch();
     vi.stubGlobal("fetch", fetch);
-    mount(priceOperation(priceConfig()), { row: { id: "model-one", values: { priced_scopes: { "retail:operator-one:": true } } } });
-    const time = screen.getByLabelText("生效时间");
-    fireEvent.change(time, { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "发布价格版本", exact: true }));
+    mount({ name: "default_price", label: "全模型默认跟随价", method: "POST", path: "/api/v1/operators/operator-one/pricing",
+      fields: [{ name: "configuration", label: "模型价目", kind: "json", required: true }] },
+      { row: { id: "*", values: { priced_scopes: { "retail:operator-one:": true } } } });
+    fireEvent.click(screen.getByRole("button", { name: "全模型默认跟随价", exact: true }));
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("生效时间");
     await waitFor(() => expect(scroll.mock.instances).toContain(alert.parentElement));
@@ -375,16 +336,6 @@ it("keeps the billing draft and focuses the time field when the server reports a
   await waitFor(() => expect(writes).toBe(2));
   const [first, second] = fetch.mock.calls.filter(call => call[1]?.method === "POST").map(call => JSON.parse(String(call[1]?.body)).configuration);
   expect(second).toEqual({ ...first, effective_at: new Date(local).toISOString() });
-});
-
-it("locates an invalid unit price without submitting or rounding its amount",async()=>{
-  const fetch=referenceFetch();vi.stubGlobal("fetch",fetch);mount(priceOperation(priceConfig()));
-  const rate=screen.getByLabelText(/^ATG 单价/);
-  fireEvent.change(rate,{target:{value:"0.1234567890123456789012345"}});
-  fireEvent.click(screen.getByRole("button",{name:"发布价格版本",exact:true}));
-  expect(screen.getByRole("alert").textContent).toContain("最多 24 位小数");
-  expect(document.activeElement).toBe(rate);
-  expect(fetch.mock.calls.filter(call=>call[1]?.method==="POST")).toHaveLength(0);
 });
 
 it("locks a contextual order and retains the precise amount through submission",async()=>{
@@ -790,16 +741,6 @@ it.each([
   expect(attempts).toHaveLength(2);
   expect(new Headers(attempts[1].headers).get("Idempotency-Key")).not.toBe(new Headers(attempts[0].headers).get("Idempotency-Key"));
   expect(JSON.parse(String(attempts[1].body)).configuration.model_id).toBe("model-two");
-});
-
-it("keeps the default follow wildcard available beside model references",async()=>{
-  const fetch=referenceFetch();vi.stubGlobal("fetch",fetch);mount(priceOperation(priceConfig()));
-  fireEvent.change(screen.getByRole("combobox",{name:/计价方式（/}),{target:{value:"follow"}});
-  const model=screen.getByRole("combobox",{name:/公开模型/});await waitFor(()=>expect((model as HTMLInputElement).disabled).toBe(false));
-  fireEvent.focus(model);
-  expect(screen.getByRole("option",{name:"全部已授权模型（跟随上级）"})).toBeTruthy();
-  fireEvent.change(model,{target:{value:"*"}});
-  expect((model as HTMLInputElement).value).toBe("全部已授权模型（跟随上级）");
 });
 
 it("never prefills secrets from records and omits untouched optional secrets instead of clearing them",async()=>{

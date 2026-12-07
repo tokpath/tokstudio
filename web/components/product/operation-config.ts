@@ -19,14 +19,13 @@ export type ConfigNode = {
   lookupPurpose?: "routing" | "listing" | "billing";
   lookupBy?: { field: string; values: Record<string, "buyers" | "routes"> };
   lookupWhen?: { field: string; values: string[] };
-  wildcard?: boolean;
   signed?: boolean;
   min?: number;
   max?: number;
   nullable?: boolean;
   readOnly?: boolean;
   /** Capability cards explain call, billing, and verification before the rare limits. */
-  presentation?: "operations" | "supplier-operations" | "routes" | "price" | "resolution-price" | "billing" | "context-prices";
+  presentation?: "operations" | "supplier-operations" | "routes" | "price" | "resolution-price" | "billing";
   /** Drawn by a custom editor. The value is still kept and submitted. */
   hidden?: boolean;
   /** Hide a field when a sibling has one of these values. Hidden fields are omitted on submit. */
@@ -193,12 +192,12 @@ export function configurationSchema(operation: Operation, operatorID?: string, b
     action: { ...text("操作"), default: "price", readOnly: true },
     price: object("价目与适用范围", {
       id: { ...text("本次价格版本标识"), generated: "uuid", readOnly: true },
-      model_id: defaultFollow ? { ...text("公开模型"), default: "*", readOnly: true } : { ...text("公开模型"), lookup: "models", wildcard: true }, scope: scope("本次定价范围", operatorID),
+      model_id: { ...text("公开模型"), ...(defaultFollow && { default: "*", readOnly: true }) }, scope: scope("本次定价范围", operatorID),
       layer: { ...select("价格类别", [["regular", "常规价格"], ["promotion", "限时促销价"]], "regular"), readOnly: defaultFollow }, effective_at: scheduledEffectiveTime, ends_at: { ...datetime("促销结束时间", true), when: { field: "layer", values: ["promotion"] } },
       rule: object("计价方式", {
         mode: { ...select("计价方式", [["manual", "设置单价"], ["follow", "跟随上级供货价"]], defaultFollow ? "follow" : "manual"), readOnly: defaultFollow },
         components: { ...array("组件价格", component), when: { field: "mode", values: ["manual"] } },
-        context_tiers: { ...array("上下文价格档位", contextTier, contextPriceHelp), presentation: "context-prices", when: { field: "mode", values: ["manual"] } },
+        context_tiers: { ...array("上下文价格档位", contextTier, contextPriceHelp), when: { field: "mode", values: ["manual"] } },
         multiplier: { ...{ ...decimal("上级供货价的倍率"), default: "1" }, when: { field: "mode", values: ["follow"] } },
       }, "零售价使用客户 ATG，供货价使用采购 ATG。供应商成本由 Bifrost 独立核算。倍率不是利润率。"),
     }),

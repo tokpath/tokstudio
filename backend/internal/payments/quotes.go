@@ -102,40 +102,6 @@ type fxRateRow struct {
 	ErrorCode                        string
 }
 
-// ReferenceFXQuote records a market reference rate independently of payment
-// amounts. The caller owns the quote snapshot and its business purpose.
-type ReferenceFXQuote struct {
-	BaseCurrency  string         `json:"base_currency"`
-	QuoteCurrency string         `json:"quote_currency"`
-	Rate          ledger.Decimal `json:"rate"`
-	Source        string         `json:"source"`
-	SourceURL     string         `json:"source_url,omitempty"`
-	AsOf          time.Time      `json:"as_of"`
-	FetchedAt     time.Time      `json:"fetched_at"`
-	ExpiresAt     *time.Time     `json:"expires_at,omitempty"`
-}
-
-func (s *Service) ReferenceFX(ctx context.Context, base, quote string) (ReferenceFXQuote, error) {
-	_, baseOK := fiatMinorDigits(base)
-	_, quoteOK := fiatMinorDigits(quote)
-	if !baseOK || !quoteOK || base != strings.ToUpper(base) || quote != strings.ToUpper(quote) {
-		return ReferenceFXQuote{}, ErrQuoteUnavailable
-	}
-	if base == quote {
-		now := time.Now().UTC()
-		return ReferenceFXQuote{BaseCurrency: base, QuoteCurrency: quote, Rate: ledger.FromInt64(1), Source: "same_currency", AsOf: now, FetchedAt: now}, nil
-	}
-	rate, err := s.referenceRate(ctx, base, quote, false)
-	if err != nil {
-		return ReferenceFXQuote{}, err
-	}
-	expiry := rate.FetchedAt.Add(24 * time.Hour)
-	if datedExpiry := rate.RateDate.Add(7 * 24 * time.Hour); datedExpiry.Before(expiry) {
-		expiry = datedExpiry
-	}
-	return ReferenceFXQuote{BaseCurrency: base, QuoteCurrency: quote, Rate: rate.Rate, Source: "Frankfurter", SourceURL: "https://frankfurter.dev/", AsOf: rate.RateDate, FetchedAt: rate.FetchedAt, ExpiresAt: &expiry}, nil
-}
-
 func (s *Service) referenceRate(ctx context.Context, base, quote string, force bool) (fxRateRow, error) {
 	settings, err := s.FXSettings(ctx)
 	if err != nil {

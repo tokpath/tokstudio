@@ -10,10 +10,14 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { request } from "@/lib/api-client";
 import { refreshCommandQueries } from "@/lib/command-refresh";
-import { adapters, ConnectionList, modelOperations } from "./onboarding-types";
+import { SupplierConnectionListSchema } from "@/lib/supplier-connection-contracts";
 import { ErrorPanel, Loading } from "./shared";
-import { selectStyle, useOnboardingCommand } from "./use-model-setup-command";
+import { selectStyle, useModelSetupCommand } from "./use-model-setup-command";
 
+const adapters = ["openai", "anthropic", "gemini", "elevenlabs", "openrouter"] as const;
+const modelOperations = [
+  "chat", "responses", "messages", "embedding", "image_generation", "image_edit", "speech", "transcription", "video_generation",
+] as const;
 const Adapter = z.enum(adapters);
 const Operation = z.enum(modelOperations);
 const Rates = z.record(z.string(), z.string());
@@ -141,9 +145,9 @@ function SupplierModelSetupForm({ operatorID, close }: { operatorID: string; clo
   const cache = useQueryClient();
   const connections = useQuery({
     queryKey: ["supplier-connections", connectionsPath],
-    queryFn: ({ signal }) => request(connectionsPath, ConnectionList, { signal }),
+    queryFn: ({ signal }) => request(connectionsPath, SupplierConnectionListSchema, { signal }),
   });
-  const command = useOnboardingCommand();
+  const command = useModelSetupCommand();
   const [connectionID, setConnectionID] = useState("");
   const [expectedVersion, setExpectedVersion] = useState<number>();
   const [name, setName] = useState("");
@@ -243,7 +247,7 @@ function SupplierModelSetupForm({ operatorID, close }: { operatorID: string; clo
             </label>
             <label className={fieldStyle}>
               API Base URL
-              <Input type="url" value={address} onChange={event => setAddress(event.target.value)}
+              <Input type="text" inputMode="url" value={address} onChange={event => setAddress(event.target.value)}
                 readOnly={!!existing?.base_url} required placeholder="https://provider.example/v1" />
             </label>
             <div className="space-y-1">

@@ -188,14 +188,23 @@ func (s CommerceCatalog) LockRevisionForWrite(ctx context.Context) (uint64, erro
 }
 
 func (s CommerceCatalog) mutate(ctx context.Context, fn func(CommerceCatalog) error) error {
+	return s.mutateIfChanged(ctx, func(store CommerceCatalog) (bool, error) {
+		return true, fn(store)
+	})
+}
+
+// Determine whether the catalog changed while holding the write lock, so a
+// duplicate command can skip the version update without racing another writer.
+func (s CommerceCatalog) mutateIfChanged(ctx context.Context, fn func(CommerceCatalog) (bool, error)) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		store := s.WithDB(tx)
-		version, e := store.LockRevisionForWrite(ctx)
-		if e != nil {
-			return e
+		version, err := store.LockRevisionForWrite(ctx)
+		if err != nil {
+			return err
 		}
-		if e = fn(store); e != nil {
-			return e
+		changed, err := fn(store)
+		if err != nil || !changed {
+			return err
 		}
 		return tx.Table("tokenhub_catalog_revisions").Where("id='global'").Update("version", version+1).Error
 	})

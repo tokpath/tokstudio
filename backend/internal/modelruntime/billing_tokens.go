@@ -90,10 +90,10 @@ func readTokenFacts(response any, c Capability, body map[string]any, nativeDetai
 	if out.input != nil && out.input.IsInt() && inputReported {
 		estimation, _ := fields["estimation"].(map[string]any)
 		_, countReported := numeric(fields[input[1:]])
-		out.inputVerified = countReported && estimation["prompt"] != true
-		if out.input.Sign() == 0 && op == Responses {
-			out.inputVerified = out.inputVerified && responseInputZeroReported(response)
+		if out.input.Sign() == 0 {
+			countReported = verifiedInputZero(response, countReported)
 		}
+		out.inputVerified = countReported && estimation["prompt"] != true
 	}
 	if op == Chat || op == Embedding {
 		out.inputDetails, _ = fields["prompt_tokens_details"].(map[string]any)
@@ -141,15 +141,25 @@ func readTokenFacts(response any, c Capability, body map[string]any, nativeDetai
 	return out
 }
 
-func responseInputZeroReported(response any) bool {
+// Called after extractUsage has accepted the usage and measured a zero input.
+func verifiedInputZero(response any, countReported bool) bool {
+	if usage := llmTokenUsage(response); usage != nil {
+		// The SDK omits zero prompt counts from JSON. For a zero-total Chat
+		// stream, extractUsage has already required a complete native envelope.
+		_, stream := response.(*schemas.BifrostStreamChunk)
+		return usage.PromptTokensExplicitZero || stream && usage.TotalTokens == 0
+	}
 	switch response := response.(type) {
 	case *schemas.BifrostResponsesResponse:
-		return response.Usage != nil && response.Usage.InputTokensExplicitZero
+		return countReported && response != nil && response.Usage != nil && response.Usage.InputTokensExplicitZero
 	case *schemas.BifrostStreamChunk:
+		if !countReported || response == nil {
+			return false
+		}
 		r := response.BifrostResponsesStreamResponse
 		return r != nil && r.Response != nil && r.Response.Usage != nil && r.Response.Usage.InputTokensExplicitZero
 	default:
-		return true
+		return countReported
 	}
 }
 

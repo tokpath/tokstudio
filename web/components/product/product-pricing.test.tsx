@@ -9,25 +9,20 @@ import { CustomerPlans } from "./customer-plans";
 import { OperationForm } from "./operation-form";
 import { ConfigurationEditor } from "./operation-config-editor";
 import { configurationSchema, configDefaults } from "./operation-config";
-import { priceDraft } from "./pricing-cards";
+import { defaultFollowPriceRow } from "./model-pricing-config";
 import { cacheWriteFallbackHelp } from "@/lib/model-billing";
-import { ModelSchema, type Entity, type JSONValue, type Model } from "@/lib/contracts";
+import { ModelSchema, type JSONValue, type Model } from "@/lib/contracts";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("does not ask a channel to authorize children or the platform to choose an upstream price", () => {
+it("limits channel listing to the channel itself", () => {
   const op={name:"listing",label:"上架与下架",method:"POST" as const,path:"/api/v1/operators/channel/pricing",fields:[]};
   const schema=configurationSchema(op,"channel")!;
   const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});
   vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({items:[]}),{status:200})));
-  const view=render(<QueryClientProvider client={cache}><ConfigurationEditor schema={schema} value={JSON.stringify(configDefaults(schema))} disabled={false} change={()=>{}} operatorID="channel" allowDownstream={false} /></QueryClientProvider>);
+  render(<QueryClientProvider client={cache}><ConfigurationEditor schema={schema} value={JSON.stringify(configDefaults(schema))} disabled={false} change={()=>{}} operatorID="channel" allowDownstream={false} /></QueryClientProvider>);
   expect(screen.queryByLabelText("办理事项",{exact:false})).toBeNull();
   expect(screen.queryByText("被授权的直属下级",{exact:false})).toBeNull();
-  const price=configurationSchema({...op,name:"price"},"platform")!;
-  view.rerender(<QueryClientProvider client={cache}><ConfigurationEditor schema={price} value={JSON.stringify(configDefaults(price))} disabled={false} change={()=>{}} operatorID="platform" allowFollow={false} /></QueryClientProvider>);
-  expect(screen.queryByRole("option",{name:"跟随上级供货价"})).toBeNull();
-  view.rerender(<QueryClientProvider client={cache}><ConfigurationEditor schema={price} value={JSON.stringify(configDefaults(price))} disabled={false} change={()=>{}} operatorID="channel" allowDownstream={false} /></QueryClientProvider>);
-  expect(screen.queryByRole("option",{name:"对下级供货价"})).toBeNull();
 });
 
 it("lets operators combine input media without keeping an overlapping aggregate charge", () => {
@@ -105,20 +100,13 @@ it("keeps cache write settings per input token modality and clears them when dis
   ]);
 });
 
-it("edits saved write prices and keeps a zero rate when other write prices are cleared", async () => {
-  const operation = { name: "price", label: "发布价格版本", method: "POST" as const, path: "/api/v1/operators/platform/pricing",
+it("submits the all-model default follow price with its exact multiplier", async () => {
+  const operation = { name: "default_price", label: "全模型默认跟随价", method: "POST" as const, path: "/api/v1/operators/oem/pricing",
     fields: [{ name: "configuration", label: "模型价目", kind: "json" as const, required: true }] };
-  const components = [
-    { key: "input", label: "对话 · 普通输入", unit: "token", per: "1000" },
-    { key: "cache_read", label: "对话 · 缓存读取", unit: "token", per: "1000" },
-    { key: "cache_write", label: "对话 · 缓存写入", unit: "token", per: "1000" },
-    { key: "cache_write_5m", label: "对话 · 缓存写入（5 分钟）", unit: "token", per: "1000" },
-    { key: "cache_write_1h", label: "对话 · 缓存写入（1 小时）", unit: "token", per: "1000" },
-  ];
-  const row: Entity = { id: "chat-model", values: { pricing_components: components, priced_scopes: { "retail:platform:": true } } };
-  const saved = { model_id: row.id, scope: { kind: "retail", seller_id: "platform" }, layer: "regular", rule: { mode: "manual", components: [
-    { ...components[0], rate: "3.6" }, { ...components[1], rate: "0.2" }, { ...components[2], rate: "0.9" }, { ...components[3], rate: "0" },
-  ] } };
+  const scope = { kind: "retail", seller_id: "oem" };
+  const row = defaultFollowPriceRow([{ id: "model", values: { price_books: [{ status: "active", price: {
+    model_id: "*", scope, layer: "regular", rule: { mode: "follow", multiplier: "1.25" },
+  } }] } }], "oem");
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const posts: unknown[] = [];
   vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -126,25 +114,20 @@ it("edits saved write prices and keeps a zero rate when other write prices are c
     posts.push(JSON.parse(String(init.body)));
     return Response.json({ id: row.id, status: "saved" });
   }));
-  render(<QueryClientProvider client={cache}><OperationForm operation={operation} row={row} operatorID="platform" initialValues={{ configuration: priceDraft(row, saved) }} /></QueryClientProvider>);
-  const rate = (name: string) => within(screen.getByRole("group", { name })).getByRole<HTMLInputElement>("textbox", { name: "ATG 单价" });
-  expect(rate("对话 · 缓存写入").value).toBe("0.9");
-  expect(rate("对话 · 缓存写入（5 分钟）").value).toBe("0");
-  expect(rate("对话 · 缓存写入（1 小时）").value).toBe("");
-  fireEvent.change(rate("对话 · 缓存写入"), { target: { value: "" } });
-  fireEvent.change(screen.getByLabelText("生效时间"), { target: { value: "2030-01-02T03:04" } });
-  const ordinary = rate("对话 · 普通输入");
-  const submit = screen.getByRole("button", { name: "发布价格版本", exact: true });
-  fireEvent.change(ordinary, { target: { value: "" } });
-  fireEvent.click(submit);
-  expect(screen.getByRole("alert").textContent).toContain("ATG 单价");
-  expect(posts).toEqual([]);
-  fireEvent.change(ordinary, { target: { value: "3.6" } });
-  fireEvent.click(submit);
+  render(<QueryClientProvider client={cache}><OperationForm operation={operation} row={row} operatorID="oem" /></QueryClientProvider>);
+  const multiplier = screen.getByRole<HTMLInputElement>("textbox", { name: /上级供货价的倍率/ });
+  expect(multiplier.value).toBe("1.25");
+  expect(screen.queryByRole("combobox", { name: /计价方式/ })).toBeNull();
+  const precise = "1.000000000000000000000001";
+  const effectiveAt = "2030-01-02T03:04";
+  fireEvent.change(multiplier, { target: { value: precise } });
+  fireEvent.change(screen.getByLabelText("生效时间"), { target: { value: effectiveAt } });
+  fireEvent.click(screen.getByRole("button", { name: "全模型默认跟随价", exact: true }));
   await waitFor(() => expect(posts).toHaveLength(1));
-  expect(posts[0]).toMatchObject({ configuration: { price: { rule: { components: [
-    { key: "input", rate: "3.6" }, { key: "cache_read", rate: "0.2" }, { key: "cache_write_5m", rate: "0" },
-  ] } } } });
+  expect(posts[0]).toMatchObject({ configuration: { action: "price", price: {
+    model_id: "*", scope, layer: "regular", effective_at: new Date(effectiveAt).toISOString(),
+  } } });
+  expect(posts[0]).toHaveProperty("configuration.price.rule", { mode: "follow", multiplier: precise });
 });
 
 it("explains cache write fallback rates only on models with a published cache write price", () => {

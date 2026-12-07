@@ -142,9 +142,26 @@ func TestPostgresTechnologySettingsExposeOnlyNecessaryControls(t *testing.T) {
 	base := "/v1/operators/" + f.a.Installation.OperatorID
 	status, page, _ := f.call(t, "GET", base+"/bifrost", nil, "")
 	mustOK(t, status, page)
-	ops := page["operations"].([]any)
-	if len(ops) != 1 || ops[0].(map[string]any)["name"] != "sync" {
-		t.Fatal("Bifrost still exposes editable feed policies", ops)
+	if ops := page["operations"].([]any); len(ops) != 0 {
+		t.Fatal("reference feeds exposed global operations", ops)
+	}
+	rowOps := page["row_operations"].([]any)
+	want := map[string]bool{"sync": true, "sync_directory": true}
+	if len(rowOps) != len(want) {
+		t.Fatal("expected one sync operation per reference feed", rowOps)
+	}
+	for _, raw := range rowOps {
+		op := raw.(map[string]any)
+		name, _ := op["name"].(string)
+		if !want[name] {
+			t.Fatal("unexpected reference feed operation", op)
+		}
+		delete(want, name)
+		for _, rawField := range op["fields"].([]any) {
+			if field := rawField.(map[string]any); field["kind"] != "hidden" {
+				t.Fatal("reference feed sync exposes an editable field", name, field)
+			}
+		}
 	}
 	status, out, _ := f.call(t, "POST", base+"/bifrost", map[string]any{"action": "configure", "source_url": "https://invalid.example/feed"}, uuid.NewString())
 	if status < 400 {

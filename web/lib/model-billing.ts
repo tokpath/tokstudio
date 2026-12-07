@@ -2,6 +2,7 @@ import type { Translator } from "./i18n";
 
 export const cacheWriteLifetimes: [string, string][] = [["5m", "5 分钟"], ["30m", "30 分钟"], ["1h", "1 小时"], ["12h", "12 小时"]];
 export const cacheWriteFallbackHelp = "已确认的写入量按匹配时长计费。时长未知或未定价时，依次使用统一写入价、同项已配置的最高时长价、普通输入价。写入量无法确认时，按普通输入计费。";
+export const contextPriceHelp = "按整次请求的输入 Token 数选择超过的最高门槛。该档位未设置单价的项目使用基础单价。";
 const cacheReadPricePattern = /^cache(?:_(text|image|audio|video))?$/;
 const cacheWritePricePattern = /^cache_write(?:_(text|image|audio|video))?(?:_(5m|30m|1h|12h))?$/;
 const inputModalities: Record<string, string> = { text: "输入文本", image: "输入图片", audio: "输入音频", video: "输入视频" };

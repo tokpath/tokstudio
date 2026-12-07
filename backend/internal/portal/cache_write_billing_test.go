@@ -18,12 +18,13 @@ func TestCacheWriteBillingKeepsMeasuredCategoryAndAcceptedPriceSeparate(t *testi
 		FactorNumerator: "3", FactorDenominator: "2", Components: []catalog.ComponentRate{
 			{Key: "input", Unit: "token", Per: "1", Rate: "0.01"},
 			{Key: "cache", Unit: "token", Per: "1", Rate: "0.005"},
-			{Key: "cache_write", Unit: "token", Per: "1", Rate: "0"},
-			{Key: "cache_write_1h", Unit: "token", Per: "1", Rate: "0.02"},
+			{Key: "cache_write", Unit: "token", Per: "1", Rate: "0.03"},
+			{Key: "cache_write_1h", Unit: "token", Per: "1", Rate: "0.01"},
 			{Key: "output", Unit: "token", Per: "1", Rate: "0.002"},
 		},
+		ContextTiers: []catalog.ContextPriceTier{{AboveInputTokens: 1000, Rates: map[string]string{"cache_write": "0", "cache_write_1h": "0.02"}}},
 	}}
-	settlement := usage.Settlement{Usage: modelruntime.Usage{Reliable: true, Source: "provider_usage", CacheWriteFallback: map[string]string{"input": "400"}, Measurements: []modelruntime.Measurement{
+	settlement := usage.Settlement{Usage: modelruntime.Usage{Reliable: true, Source: modelruntime.UsageSourceNormalized, InputTokens: "1215", CacheWriteFallback: map[string]string{"input": "400"}, Measurements: []modelruntime.Measurement{
 		{Component: "input", Unit: "token", Quantity: "10"}, {Component: "cache", Unit: "token", Quantity: "5"},
 		{Component: "cache_write", Unit: "token", Quantity: "0"}, {Component: "cache_write_5m", Unit: "token", Quantity: "600"},
 		{Component: "cache_write_1h", Unit: "token", Quantity: "200"}, {Component: "output", Unit: "token", Quantity: "0"},

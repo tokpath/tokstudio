@@ -53,6 +53,13 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	if !completed {
+		if result.Usage.Reliable {
+			var quote catalog.ModelQuote
+			if err := json.Unmarshal(request.PriceSnapshot, &quote); err != nil {
+				return request, err
+			}
+			result.Usage.Reliable = quote.HasVerifiedInputContext(result.Usage)
+		}
 		if recordErr := s.RecordAttempt(recordCtx, id, row.ID, result); recordErr != nil {
 			return request, recordErr
 		}

@@ -35,6 +35,7 @@ type DirectoryModel struct {
 	ID               string           `json:"id"`
 	Name             string           `json:"name"`
 	CanonicalID      string           `json:"canonical_id,omitempty"`
+	Type             string           `json:"type,omitempty"`
 	Aliases          []string         `json:"aliases,omitempty"`
 	InputModalities  []string         `json:"input_modalities"`
 	OutputModalities []string         `json:"output_modalities"`

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math/big"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
@@ -75,6 +76,34 @@ func (s excludedPriceSource) EffectivePriceVersions(ctx context.Context, scope P
 }
 
 func priceTerms(model PublicModel, price ResolvedPrice, components []PublicPriceComponent) (map[string]string, error) {
+	terms, err := flatPriceTerms(model, price.withContextRates(nil), components)
+	if err != nil {
+		return nil, err
+	}
+	previous := terms
+	for _, threshold := range contextPriceThresholds(price.ContextTiers) {
+		contextPrice := price.aboveContextThreshold(threshold)
+		contextComponents, err := publicPriceComponents(model, contextPrice)
+		if err != nil {
+			return nil, err
+		}
+		current, err := flatPriceTerms(model, contextPrice, contextComponents)
+		if err != nil {
+			return nil, err
+		}
+		if maps.Equal(previous, current) {
+			continue
+		}
+		prefix := strconv.FormatInt(threshold, 10) + "|"
+		for key, rate := range current {
+			terms[prefix+key] = rate
+		}
+		previous = current
+	}
+	return terms, nil
+}
+
+func flatPriceTerms(model PublicModel, price ResolvedPrice, components []PublicPriceComponent) (map[string]string, error) {
 	terms := make(map[string]string, len(components))
 	for _, item := range components {
 		if modelruntime.IsCacheWriteComponent(item.Component) {

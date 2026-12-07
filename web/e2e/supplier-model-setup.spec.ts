@@ -8,10 +8,14 @@ const offer = {
   pricing: { currency: "USD", base: { input: "2", output: "8" } },
 };
 const directory = {
-  companies: [{ id: "openai", name: "OpenAI", model_count: 1 }, { id: "anthropic", name: "Anthropic", model_count: 1 }],
+  companies: [{ id: "openai", name: "OpenAI", model_count: 1 }, { id: "anthropic", name: "Anthropic", model_count: 2 }],
   items: [
     { ...offer, provider: "openai", provider_name: "OpenAI", adapter: "openai" },
     { ...offer, provider: "anthropic", provider_name: "Anthropic", adapter: "anthropic" },
+    {
+      ...offer, provider: "anthropic", provider_name: "Anthropic", adapter: "anthropic",
+      id: "claude-fable-5", name: "Claude Fable 5", operations: ["chat", "responses"], streaming_operations: ["chat", "responses"],
+    },
   ],
   source: "models.dev",
   source_url: "https://models.dev/api.json",
@@ -110,6 +114,39 @@ test("Aileader saves a mixed model selection from the local directory in one req
   expect(requests.some(request => /\/supplier-connections\/[^/]+\/(models|discover|verify)$/.test(request.path))).toBe(false);
   expect(vendorRequests).toEqual([]);
   await expect(page.getByLabel("API 密钥", { exact: true })).toHaveValue("");
+});
+
+test("Claude Fable 5 defaults to streaming Chat and Responses and keeps edits", async ({ page }) => {
+  const { batches } = await mockWorkspace(page);
+  await page.getByLabel("连接名称", { exact: true }).fill("Aileader");
+  await page.getByLabel("API Base URL", { exact: true }).fill("https://aileader.example.test/v1");
+  await page.getByLabel("API 密钥", { exact: true }).fill("aileader-synthetic-test-key");
+  await page.getByRole("searchbox", { name: "搜索公司或模型" }).fill("claude-fable-5");
+  await page.getByRole("checkbox", { name: "Anthropic · Claude Fable 5", exact: true }).check();
+
+  const row = page.getByRole("group", { name: "Anthropic · Claude Fable 5" });
+  await expect(row.getByLabel("接口协议")).toHaveValue("anthropic");
+  await expect(row.getByRole("checkbox", { name: "对话", exact: true })).toBeChecked();
+  await expect(row.getByRole("checkbox", { name: "Responses", exact: true })).toBeChecked();
+  const chatStreaming = row.getByRole("checkbox", { name: "对话支持流式输出" });
+  const responsesStreaming = row.getByRole("checkbox", { name: "Responses支持流式输出" });
+  await expect(chatStreaming).toBeChecked();
+  await expect(responsesStreaming).toBeChecked();
+
+  await chatStreaming.uncheck();
+  await row.getByLabel("接口协议").selectOption("openrouter");
+  await row.getByLabel("上游模型 ID").fill("anthropic/claude-fable-5");
+  await expect(chatStreaming).not.toBeChecked();
+  await expect(responsesStreaming).toBeChecked();
+  await page.getByRole("button", { name: "保存供应商模型" }).click();
+  await expect(page.getByText("供应商模型已保存", { exact: true })).toBeVisible();
+  expect(batches).toEqual([{
+    name: "Aileader", base_url: "https://aileader.example.test/v1", api_key: "aileader-synthetic-test-key", adapter: "openrouter",
+    models: [{
+      model: "anthropic/claude-fable-5", reference_provider: "anthropic", reference_model: "claude-fable-5",
+      adapter: "openrouter", operations: ["chat", "responses"], streaming_operations: ["responses"],
+    }],
+  }]);
 });
 
 test("a legacy Aileader connection can receive its endpoint in the same model batch", async ({ page }) => {

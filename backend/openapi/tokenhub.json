@@ -29609,6 +29609,27 @@
                                     },
                                     "unit": {
                                       "type": "string"
+                                    },
+                                    "context_tiers": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "above_input_tokens": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "amount_atg": {
+                                            "$ref": "#/components/schemas/Decimal"
+                                          }
+                                        },
+                                        "required": [
+                                          "above_input_tokens",
+                                          "amount_atg"
+                                        ],
+                                        "additionalProperties": false
+                                      }
                                     }
                                   },
                                   "required": [
@@ -47546,6 +47567,26 @@
                 },
                 "unit": {
                   "type": "string"
+                },
+                "context_tiers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "above_input_tokens": {
+                        "type": "integer"
+                      },
+                      "amount_atg": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      }
+                    },
+                    "required": [
+                      "above_input_tokens",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
@@ -47595,6 +47636,26 @@
                           },
                           "unit": {
                             "type": "string"
+                          },
+                          "context_tiers": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "above_input_tokens": {
+                                  "type": "integer"
+                                },
+                                "amount_atg": {
+                                  "type": "string",
+                                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                                }
+                              },
+                              "required": [
+                                "above_input_tokens",
+                                "amount_atg"
+                              ],
+                              "additionalProperties": true
+                            }
                           }
                         },
                         "required": [
@@ -59670,6 +59731,31 @@
             },
             "description": "Omit a cache-write price component to leave it unpriced. A rate of 0 is an explicit price. Confirmed writes use the matching lifetime price when present. Unmatched writes use the unified price, the highest configured lifetime price for this meter, or its regular input price, in that order. When the write quantity cannot be confirmed, regular input pricing applies."
           },
+          "context_tiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "above_input_tokens": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "rates": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/Decimal"
+                  }
+                }
+              },
+              "required": [
+                "above_input_tokens",
+                "rates"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Manual prices only. The highest threshold strictly below total input tokens sets the rates for the entire request. Each override uses the base token component’s unit and divisor. Missing entries use their base rates."
+          },
           "multiplier": {
             "$ref": "#/components/schemas/Decimal"
           }
@@ -63495,6 +63581,9 @@
           "canonical_id": {
             "type": "string"
           },
+          "type": {
+            "type": "string"
+          },
           "aliases": {
             "type": "array",
             "items": {
@@ -64541,6 +64630,27 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "context_rates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "above_input_tokens": {
+                                  "type": "integer"
+                                },
+                                "source_price": {
+                                  "type": "string"
+                                },
+                                "amount_atg": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "above_input_tokens"
+                              ],
+                              "additionalProperties": true
+                            }
                           }
                         },
                         "required": [
@@ -65062,6 +65172,9 @@
           "canonical_id": {
             "type": "string"
           },
+          "type": {
+            "type": "string"
+          },
           "aliases": {
             "type": "array",
             "items": {
@@ -65174,6 +65287,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "streaming_operations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -65189,7 +65308,8 @@
           "source_url",
           "version",
           "synced_at",
-          "operations"
+          "operations",
+          "streaming_operations"
         ],
         "additionalProperties": false
       },

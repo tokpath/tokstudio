@@ -108,6 +108,60 @@ it("keeps an operator template read-only and switches to the selected supply boo
   expect(posts[0]).not.toHaveProperty("configuration.billing");
 });
 
+it("reopens context tiers, rejects duplicate thresholds, and publishes sparse rates in threshold order", async () => {
+  const saved = book(retail, "1");
+  const row = { ...model, values: { ...model.values, price_books: [{ ...saved, price: { ...saved.price, rule: {
+    ...saved.price.rule, context_tiers: [{ above_input_tokens: 200_000, rates: { input: "2", output: "4" } }],
+  } } }] } };
+  const { posts, at, input, save } = show(row);
+  const tier = (index: number, field: string) => input(`price.rule.context_tiers.${index}.${field}`);
+  expect(tier(0, "above_input_tokens").value).toBe("200000");
+  expect(tier(0, "rates.output").value).toBe("4");
+  expect(at("price.rule.context_tiers.0.rates.output_image_images")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "添加上下文档位" }));
+  fireEvent.change(tier(1, "above_input_tokens"), { target: { value: "200000" } });
+  fireEvent.change(tier(1, "rates.output"), { target: { value: "0" } });
+  fireEvent.change(input("effective_at"), { target: { value: "2030-02-03T04:05" } });
+  save();
+  expect(screen.getByRole("alert").textContent).toBe("输入 Token 门槛不能重复。");
+  expect(posts).toHaveLength(0);
+
+  fireEvent.change(tier(1, "above_input_tokens"), { target: { value: "100000" } });
+  fireEvent.change(tier(0, "rates.input"), { target: { value: "" } });
+  save();
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ configuration: { price: { rule: { context_tiers: [
+    { above_input_tokens: 100_000, rates: { output: "0" } },
+    { above_input_tokens: 200_000, rates: { output: "4" } },
+  ] } } } });
+  expect(posts[0]).not.toHaveProperty("configuration.price.rule.context_tiers.1.rates.input");
+});
+
+it("fills official tier rates using the entered base and preserves existing overrides", async () => {
+  const saved = book(retail, "1");
+  const row = { ...model, values: { ...model.values, price_books: [{ ...saved, price: { ...saved.price, rule: {
+    ...saved.price.rule, context_tiers: [{ above_input_tokens: 100_000, rates: { input: "9" } }],
+  } } }], reference_context_prices: {
+    base: { input: "2.5", output: "3", cache: "0" },
+    tiers: [
+      { above_input_tokens: 100_000, rates: { input: "5", output: "4", cache: "1" } },
+      { above_input_tokens: 200_000, rates: { input: "7.5", output: "0", cache: "0" } },
+    ],
+  } } };
+  const { posts, input, save } = show(row);
+  fireEvent.click(screen.getByRole("button", { name: "填入官方参考档位" }));
+  expect(input("price.rule.context_tiers.0.rates.cache").value).toBe("");
+  fireEvent.change(input("effective_at"), { target: { value: "2030-02-03T04:05" } });
+  save();
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ configuration: { price: { rule: { context_tiers: [
+    { above_input_tokens: 100_000, rates: { input: "9", output: "1.333333333333333333333333" } },
+    { above_input_tokens: 200_000, rates: { input: "3", output: "0" } },
+  ] } } } });
+  expect(posts[0]).not.toHaveProperty("configuration.price.rule.context_tiers.0.rates.cache");
+});
+
 it("clears different existing prices and saves exactly the selected targets with one common rule", async () => {
   const row = { ...model, values: { ...model.values, price_books: [book(retail, "0"), book(supply, "0.8")] } };
   const { posts, input, rates, save } = show(row);

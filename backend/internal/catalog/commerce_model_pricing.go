@@ -405,7 +405,7 @@ func validateModelPricingRates(model PublicModel, price PriceVersion) error {
 	if err := validatePriceDefinition(price); err != nil {
 		return err
 	}
-	book := ResolvedPrice{Components: price.Rule.Components}
+	book := ResolvedPrice{Components: price.Rule.Components, ContextTiers: price.Rule.ContextTiers}
 	for _, capability := range model.Capabilities {
 		contract := model.billingProfile(capability.Operation).Capability(capability.Operation, capability.Streaming)
 		if err := checkMeterPrices(activePrice(book, contract.BillableBounds), contract); err != nil {

@@ -31,14 +31,6 @@
     "ms": "Tiada padanan model pembekal yang unik untuk sambungan ini. Segerakkan semula atau pilih model yang tepat.",
     "th": "ไม่พบโมเดลผู้ให้บริการที่ตรงกันเพียงรายการเดียวในการเชื่อมต่อนี้ โปรดซิงค์ใหม่หรือเลือกโมเดลที่ตรงกัน"
   },
-  "建议价使用官方短上下文基准价。使用较长上下文时，上游可能另计费用。": {
-    "en": "Suggested rates use the official short-context baseline. The upstream provider may charge different rates for longer contexts.",
-    "ja": "推奨単価には公式の短いコンテキストの基準単価を使用します。長いコンテキストには上流で別の料金が適用される場合があります。",
-    "ru": "Предлагаемые ставки основаны на официальном тарифе короткого контекста. Поставщик может тарифицировать длинный контекст иначе.",
-    "hi": "सुझाई गई दरें आधिकारिक छोटे कॉन्टेक्स्ट की आधार दर पर हैं। लंबे कॉन्टेक्स्ट पर प्रदाता अलग शुल्क ले सकता है।",
-    "ms": "Kadar cadangan menggunakan kadar asas rasmi konteks pendek. Pembekal huluan mungkin mengenakan kadar lain untuk konteks lebih panjang.",
-    "th": "อัตราแนะนำใช้ราคาฐานทางการสำหรับบริบทสั้น ผู้ให้บริการต้นทางอาจคิดอัตราต่างออกไปสำหรับบริบทที่ยาวขึ้น"
-  },
   "未命中唯一的官方价目。仍可审核现有配置或填写 ATG 单价。": {
     "en": "No unique official price match was found. You can review the current setup or enter ATG rates.",
     "ja": "公式価格を一意に特定できません。現在の設定を確認するか、ATG 単価を入力できます。",
@@ -398,5 +390,13 @@
     "hi": "इस कनेक्शन का रूट हटाया गया था। उसे रूटिंग कॉन्फ़िगरेशन में फिर से चालू करें।",
     "ms": "Laluan bagi sambungan ini telah dialih keluar. Pulihkannya dalam konfigurasi penghalaan.",
     "th": "เส้นทางของการเชื่อมต่อนี้เคยถูกนำออก โปรดกู้คืนในการตั้งค่าเส้นทาง"
+  },
+  "请在计费与价格中核对 {component} 的上下文分档价格。": {
+    "en": "Review the context tier rates for {component} in Billing and pricing.",
+    "ja": "「計量と価格」で {component} のコンテキスト別単価を確認してください。",
+    "ru": "Проверьте ставки по длине контекста для {component} в разделе тарификации и цен.",
+    "hi": "बिलिंग और मूल्य निर्धारण में {component} की कॉन्टेक्स्ट स्तर दरों की जाँच करें।",
+    "ms": "Semak kadar mengikut panjang konteks untuk {component} dalam Pengebilan dan harga.",
+    "th": "ตรวจสอบราคาตามช่วงความยาวบริบทของ {component} ในหน้าการเรียกเก็บเงินและราคา"
   }
 }

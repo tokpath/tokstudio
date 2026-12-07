@@ -290,6 +290,13 @@ func TestBifrostMeasuresCacheWritingFromUpstreamProtocol(t *testing.T) {
 					}
 					assertCacheUsage(t, out.Usage, want)
 					assertCacheWriteFallback(t, out.Usage, "input", "")
+					wantInputTokens := "20"
+					if upstream == "anthropic-explicit-zero" {
+						wantInputTokens = "13"
+					}
+					if out.Usage.InputTokens != wantInputTokens {
+						t.Fatalf("input context = %q, want %q", out.Usage.InputTokens, wantInputTokens)
+					}
 				})
 			}
 		}
@@ -399,5 +406,30 @@ func assertCacheWriteFallback(t *testing.T, usage Usage, input, quantity string)
 	}
 	if !maps.Equal(usage.CacheWriteFallback, want) {
 		t.Fatalf("cache write fallback = %v, want %v", usage.CacheWriteFallback, want)
+	}
+}
+
+func TestContextInputTokensUseTheVerifiedAggregate(t *testing.T) {
+	profile := DefaultBilling(Chat)
+	profile.Input[0].CacheWrite = []string{"5m", "1h"}
+	capability := profile.Capability(Chat, false)
+	response := &schemas.BifrostChatResponse{Usage: &schemas.BifrostLLMUsage{
+		PromptTokens: 20, CompletionTokens: 1000, TotalTokens: 1020,
+		PromptTokensDetails: &schemas.ChatPromptTokensDetails{CachedReadTokens: 4, CachedWriteTokens: 7},
+	}}
+	usage := extractBilledUsage(response, capability, Request{Operation: Chat})
+	if !usage.Reliable || usage.InputTokens != "20" || usage.CacheWriteFallback["input"] != "7" {
+		t.Fatal("verified input must include each cache category exactly once", usage)
+	}
+	capability = DefaultBilling(Chat).Capability(Chat, false)
+	response.Usage.Estimation = &schemas.TokenUsageEstimation{Prompt: true, Tokenizer: "test"}
+	usage = extractBilledUsage(response, capability, Request{Operation: Chat})
+	if !usage.Reliable || usage.InputTokens != "" {
+		t.Fatal("estimated input cannot establish a context tier", usage)
+	}
+	response.Usage.Estimation = &schemas.TokenUsageEstimation{Completion: true, Tokenizer: "test"}
+	usage = extractBilledUsage(response, capability, Request{Operation: Chat})
+	if !usage.Reliable || usage.InputTokens != "20" {
+		t.Fatal("estimated output must not affect the verified input count", usage)
 	}
 }

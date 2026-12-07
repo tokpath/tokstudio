@@ -593,15 +593,6 @@
     "Cari Base URL, Key aplikasi dan kod permintaan anda di sini.",
     "ค้นหา Base URL, Key แอป และโค้ดคำขอที่นี่"
   ],
-  "Bifrost 参考价用于观察供应商成本和选路，models.dev 原厂公开价用于公开模型上架。两个来源均每 24 小时同步，失败时保留上次成功的数据。": [
-    "Bifrost 参考价用于观察供应商成本和选路，models.dev 原厂公开价用于公开模型上架。两个来源均每 24 小时同步，失败时保留上次成功的数据。",
-    "Bifrost reference prices support supplier cost monitoring and routing. First-party prices from models.dev support public model onboarding. Both sources refresh every 24 hours and keep the last successful data if a refresh fails.",
-    "Bifrost の参考価格は供給元のコスト確認と経路選択に、models.dev の提供元公開価格は公開モデルの登録に使用します。両方のソースを24時間ごとに同期し、失敗した場合は前回取得したデータを使用します。",
-    "Справочные цены Bifrost используются для контроля затрат поставщиков и маршрутизации. Опубликованные разработчиками цены из models.dev используются при добавлении публичных моделей. Оба источника обновляются каждые 24 часа. При сбое сохраняются данные последней успешной синхронизации.",
-    "Bifrost के संदर्भ मूल्य आपूर्तिकर्ता की लागत देखने और रूट चुनने के काम आते हैं। models.dev पर उपलब्ध मूल प्रदाताओं के प्रकाशित मूल्य सार्वजनिक मॉडल जोड़ने में काम आते हैं। दोनों स्रोत हर 24 घंटे में सिंक होते हैं और विफलता पर पिछला सफल डेटा उपलब्ध रहता है।",
-    "Harga rujukan Bifrost digunakan untuk memantau kos pembekal dan memilih laluan. Harga yang diterbitkan oleh penyedia asal dalam models.dev digunakan untuk menyenaraikan model awam. Kedua-dua sumber disegerakkan setiap 24 jam dan mengekalkan data terakhir yang berjaya jika penyegerakan gagal.",
-    "ราคาอ้างอิง Bifrost ใช้ติดตามต้นทุนผู้ให้บริการและเลือกเส้นทาง ส่วนราคาที่ผู้พัฒนาเผยแพร่ใน models.dev ใช้สำหรับเพิ่มโมเดลสาธารณะ ทั้งสองแหล่งซิงก์ทุก 24 ชั่วโมง และยังใช้ข้อมูลจากการซิงก์ครั้งล่าสุดที่สำเร็จหากเกิดข้อผิดพลาด"
-  ],
   "Bifrost 参考成本": [
     "Bifrost 参考成本",
     "Bifrost reference cost",
@@ -628,15 +619,6 @@
     "Bifrost मूल्य संदर्भ",
     "Rujukan harga Bifrost",
     "ราคาอ้างอิง Bifrost"
-  ],
-  "Bifrost 设置": [
-    "Bifrost 设置",
-    "Bifrost settings",
-    "Bifrost 設定",
-    "Настройки Bifrost",
-    "Bifrost सेटिंग",
-    "Tetapan Bifrost",
-    "การตั้งค่า Bifrost"
   ],
   "Cash shows verified recorded transfers. Procurement payments and net commission payouts are included once; supplier payables are accrued obligations, not confirmed supplier cash payments.": [
     "资金项目展示已核实并入账的转账。采购付款与佣金净提现只计入一次；供应商应付款属于已计提责任，并不代表已核实的供应商现金付款。",
@@ -2267,6 +2249,15 @@
     "Objek model: id, identity, display_name, enabled, capabilities (cara dipanggil, pemeteran dan had penggunaan), expected_version",
     "ออบเจ็กต์ model: id, identity, display_name, enabled, capabilities (วิธีเรียกใช้ การวัด และขีดจำกัดการใช้งาน), expected_version"
   ],
+  "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 提供供应商成本与选路的参考价格。两个来源每 24 小时同步，失败时保留上次成功的数据。": [
+    "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 提供供应商成本与选路的参考价格。两个来源每 24 小时同步，失败时保留上次成功的数据。",
+    "models.dev lists first-party models, input and output types, and published prices. Bifrost provides reference prices for estimating supplier costs and selecting routes. Both sources refresh every 24 hours. If a refresh fails, the last successful data stays available.",
+    "models.dev は開発元のモデル、入出力形式、公開価格を提供します。Bifrost の参考価格は供給元のコスト見積もりと経路選択に使用します。どちらも24時間ごとに更新し、失敗時は前回取得したデータを保持します。",
+    "models.dev предоставляет каталог моделей разработчиков, типы входных и выходных данных и опубликованные цены. Справочные цены Bifrost используются для оценки затрат на поставщиков и выбора маршрута. Оба источника обновляются каждые 24 часа. При сбое сохраняются данные последней успешной синхронизации.",
+    "models.dev मूल प्रदाताओं के मॉडल, इनपुट और आउटपुट के प्रकार और प्रकाशित मूल्य दिखाता है। Bifrost के संदर्भ मूल्य आपूर्तिकर्ता की लागत का अनुमान लगाने और रूट चुनने में काम आते हैं। दोनों स्रोत हर 24 घंटे में सिंक होते हैं। विफलता पर पिछला सफल डेटा उपलब्ध रहता है।",
+    "models.dev menyenaraikan model pengeluar asal, jenis input dan output serta harga yang diterbitkan. Harga rujukan Bifrost digunakan untuk menganggarkan kos pembekal dan memilih laluan. Kedua-dua sumber disegerakkan setiap 24 jam. Data terakhir dikekalkan jika penyegerakan gagal.",
+    "models.dev แสดงโมเดลจากผู้พัฒนา ประเภทอินพุตและเอาต์พุต และราคาที่ประกาศ ส่วนราคาอ้างอิงของ Bifrost ใช้ประเมินต้นทุนผู้ให้บริการและเลือกเส้นทาง ทั้งสองแหล่งซิงก์ทุก 24 ชั่วโมง หากซิงก์ล้มเหลวจะเก็บข้อมูลจากครั้งล่าสุดที่สำเร็จ"
+  ],
   "money:{currency,amount}、settlement_amount、settlement_evidence；跨币填写本笔真实交易对应的清偿清算金额，原merchant/order由服务器解析。": [
     "money:{currency,amount}、settlement_amount、settlement_evidence；跨币填写本笔真实交易对应的清偿清算金额，原merchant/order由服务器解析。",
     "money:{currency,amount}, settlement_amount, settlement_evidence. For different currencies, enter the verified obligation amount settled by this transaction. The server resolves the original merchant/order.",
@@ -3202,6 +3193,33 @@
     "संदर्भ सीमा {tokens} टोकन",
     "Konteks {tokens} token",
     "บริบท {tokens} โทเค็น"
+  ],
+  "上下文价格档位": [
+    "上下文价格档位",
+    "Context pricing tiers",
+    "コンテキスト別の価格帯",
+    "Тарифы по длине контекста",
+    "कॉन्टेक्स्ट के मूल्य स्तर",
+    "Peringkat harga konteks",
+    "ขั้นราคาตามความยาวบริบท"
+  ],
+  "上下文档位": [
+    "上下文档位",
+    "Context tier",
+    "コンテキストの価格帯",
+    "Тарифный уровень контекста",
+    "कॉन्टेक्स्ट स्तर",
+    "Peringkat konteks",
+    "ขั้นราคาตามบริบท"
+  ],
+  "上下文档位 {index}": [
+    "上下文档位 {index}",
+    "Context tier {index}",
+    "コンテキストの価格帯 {index}",
+    "Тарифный уровень контекста {index}",
+    "कॉन्टेक्स्ट स्तर {index}",
+    "Peringkat konteks {index}",
+    "ขั้นราคาตามบริบท {index}"
   ],
   "上传 PDF、PNG 或 JPEG，最多 10 MiB。上传成功后自动关联本次核实依据；仍须核实真实到账。": [
     "上传 PDF、PNG 或 JPEG，最多 10 MiB。上传成功后自动关联本次核实依据；仍须核实真实到账。",
@@ -16109,6 +16127,15 @@
     "Kadar asas belum berkuat kuasa. Penukaran perolehan tidak tersedia.",
     "อัตราพื้นฐานยังไม่มีผล จึงยังแปลงการจัดซื้อไม่ได้"
   ],
+  "填入官方参考档位": [
+    "填入官方参考档位",
+    "Fill official reference tiers",
+    "公式参考価格帯を入力",
+    "Заполнить по официальным тарифам",
+    "आधिकारिक संदर्भ स्तर भरें",
+    "Isi peringkat rujukan rasmi",
+    "กรอกขั้นราคาอ้างอิงทางการ"
+  ],
   "填写 2 表示按提现总额收取 2%。手续费按清算币种最小支付单位四舍五入，确认后固定。": [
     "填写 2 表示按提现总额收取 2%。手续费按清算币种最小支付单位四舍五入，确认后固定。",
     "Enter 2 for a 2% fee on the withdrawal total. The fee is rounded to the settlement currency’s smallest payment unit and fixed on confirmation.",
@@ -23030,15 +23057,6 @@
     "Cipta saluran langsung",
     "สร้างช่องทางในสังกัดโดยตรง"
   ],
-  "建议价使用官方短上下文基准价。使用较长上下文时，上游可能另计费用。": [
-    "建议价使用官方短上下文基准价。使用较长上下文时，上游可能另计费用。",
-    "Suggested rates use the official short-context baseline. The upstream provider may charge different rates for longer contexts.",
-    "推奨単価には公式の短いコンテキストの基準単価を使用します。長いコンテキストには上流で別の料金が適用される場合があります。",
-    "Предлагаемые ставки основаны на официальном тарифе короткого контекста. Поставщик может тарифицировать длинный контекст иначе.",
-    "सुझाई गई दरें आधिकारिक छोटे कॉन्टेक्स्ट की आधार दर पर हैं। लंबे कॉन्टेक्स्ट पर प्रदाता अलग शुल्क ले सकता है।",
-    "Kadar cadangan menggunakan kadar asas rasmi konteks pendek. Pembekal huluan mungkin mengenakan kadar lain untuk konteks lebih panjang.",
-    "อัตราแนะนำใช้ราคาฐานทางการสำหรับบริบทสั้น ผู้ให้บริการต้นทางอาจคิดอัตราต่างออกไปสำหรับบริบทที่ยาวขึ้น"
-  ],
   "建议协议 {protocol}": [
     "建议协议 {protocol}",
     "Suggested protocol {protocol}",
@@ -26738,6 +26756,15 @@
     "Masukkan bait, melebihi 0. Contohnya, 1 MB ialah 1048576. Permintaan yang lebih besar tidak diterima.",
     "ระบุไบต์ที่มากกว่า 0 ตัวอย่าง 1 MB เท่ากับ 1048576 ไม่รับคำขอที่ใหญ่กว่า"
   ],
+  "按官方价目倍率和已填写的 ATG 基础单价补齐档位。缺少换算依据的单价可手动填写。": [
+    "按官方价目倍率和已填写的 ATG 基础单价补齐档位。缺少换算依据的单价可手动填写。",
+    "Fill missing tier rates using official price ratios and the ATG base rates already entered. Enter rates manually where conversion is unavailable.",
+    "公式価格の比率と入力済みの ATG 基本単価を使って、空欄の価格帯単価を補います。換算できない単価は手入力できます。",
+    "Пропуски заполняются по соотношению официальных цен и введённым базовым ставкам ATG. Если пересчёт невозможен, укажите ставку вручную.",
+    "खाली स्तर दरें आधिकारिक मूल्य अनुपात और दर्ज की गई मूल ATG दरों से भरें। जहाँ रूपांतरण उपलब्ध नहीं है, वहाँ दरें मैन्युअल रूप से भरें।",
+    "Isi kadar peringkat yang kosong menggunakan nisbah harga rasmi dan kadar asas ATG yang telah dimasukkan. Masukkan kadar secara manual jika penukaran tidak tersedia.",
+    "เติมราคาขั้นที่ว่างด้วยอัตราส่วนราคาอ้างอิงทางการและราคาพื้นฐาน ATG ที่กรอกไว้ หากแปลงราคาไม่ได้ให้กรอกด้วยตนเอง"
+  ],
   "按实际付款时点的独立估值证据办理。": [
     "按实际付款时点的独立估值证据办理。",
     "Use independent valuation evidence for the actual payment time.",
@@ -26818,6 +26845,15 @@
     "पूरे दिन दर्ज करें। डिफ़ॉल्ट 30 दिन है। प्रतीक्षा समाप्त होने और कोई अनसुलझा विवाद न होने के बाद ही खर्च पात्रता में गिना जाता है और संबंधित कमीशन उपयोग या निकाला जा सकता है। पहले शुरू हुई प्रतीक्षा अपना मूल समाप्ति समय रखती है।",
     "Masukkan hari penuh. Nilai lalai ialah 30 hari. Perbelanjaan hanya dikira untuk kelayakan, dan komisen berkaitan hanya boleh digunakan atau dikeluarkan, selepas tempoh menunggu tamat dan tiada pertikaian yang belum selesai. Tempoh menunggu yang sudah bermula mengekalkan masa tamat asalnya.",
     "กรอกเป็นวันเต็ม ค่าเริ่มต้นคือ 30 วัน ยอดใช้จ่ายนับเป็นคุณสมบัติและค่าคอมมิชชันที่เกี่ยวข้องใช้หรือถอนได้ต่อเมื่อพ้นเวลารอและไม่มีข้อพิพาทค้างอยู่เท่านั้น เวลารอที่เริ่มแล้วคงเวลาสิ้นสุดเดิม"
+  ],
+  "按整次请求的输入 Token 数选择超过的最高门槛。该档位未设置单价的项目使用基础单价。": [
+    "按整次请求的输入 Token 数选择超过的最高门槛。该档位未设置单价的项目使用基础单价。",
+    "The entire request uses the highest tier whose input token threshold it exceeds. Components without a rate in that tier use the base rate.",
+    "リクエスト全体に、入力トークン数がしきい値を超えた価格帯のうち最も高いものが適用されます。その価格帯に単価がない項目には基本単価が適用されます。",
+    "Ко всему запросу применяется самый высокий тарифный уровень, для которого число входных токенов превышает порог. Для показателей без ставки на этом уровне действует базовая ставка.",
+    "पूरे अनुरोध पर वह सबसे ऊँचा स्तर लागू होता है जिसकी सीमा इनपुट टोकन की संख्या पार करती है। उस स्तर में जिन मदों की दर तय नहीं है, उन पर मूल दर लागू होती है।",
+    "Seluruh permintaan menggunakan peringkat tertinggi yang ambang token inputnya dilepasi. Komponen tanpa kadar pada peringkat itu menggunakan kadar asas.",
+    "คำขอทั้งรายการใช้ขั้นราคาสูงสุดที่จำนวนโทเค็นอินพุตเกินเกณฑ์ รายการที่ไม่มีราคาต่อหน่วยในขั้นนั้นจะใช้ราคาพื้นฐาน"
   ],
   "按明确权限设置销售超卖与预警缓冲。": [
     "按明确权限设置销售超卖与预警缓冲。",
@@ -34757,6 +34793,15 @@
     "Format",
     "รูปแบบ"
   ],
+  "档位单价": [
+    "档位单价",
+    "Tier rates",
+    "価格帯の単価",
+    "Ставки тарифного уровня",
+    "स्तर की दरें",
+    "Kadar peringkat",
+    "ราคาต่อหน่วยของขั้นนี้"
+  ],
   "检查 DNS、HTTPS 和品牌接入，结果会自动更新。验证通过后仍需平台启用。": [
     "检查 DNS、HTTPS 和品牌接入，结果会自动更新。验证通过后仍需平台启用。",
     "Check DNS, HTTPS and brand routing. Results update automatically. Platform activation is still required after verification.",
@@ -35116,6 +35161,15 @@
     "मॉडल कैटलॉग और मूल्य",
     "Katalog & harga model",
     "แค็ตตาล็อกโมเดลและราคา"
+  ],
+  "模型目录与参考价格": [
+    "模型目录与参考价格",
+    "Model directory and reference prices",
+    "モデルカタログと参考価格",
+    "Каталог моделей и справочные цены",
+    "मॉडल निर्देशिका और संदर्भ मूल्य",
+    "Direktori model dan harga rujukan",
+    "ไดเรกทอรีโมเดลและราคาอ้างอิง"
   ],
   "模型目录准备中": [
     "模型目录准备中",
@@ -37195,6 +37249,15 @@
     "{item} प्रविष्टि जोड़ें",
     "Tambah entri {item}",
     "เพิ่มรายการ {item}"
+  ],
+  "添加上下文档位": [
+    "添加上下文档位",
+    "Add context tier",
+    "コンテキストの価格帯を追加",
+    "Добавить тарифный уровень контекста",
+    "कॉन्टेक्स्ट स्तर जोड़ें",
+    "Tambah peringkat konteks",
+    "เพิ่มขั้นราคาตามบริบท"
   ],
   "添加供应商密钥": [
     "添加供应商密钥",
@@ -40363,6 +40426,15 @@
     "“{name}” को हटाने पर उसे अनुरोध मिलने बंद हो जाएँगे और सहेजे गए क्रेडेंशियल मिट जाएँगे।",
     "Mengalih keluar “{name}” menghentikan permintaan kepadanya dan memadam bukti kelayakan yang disimpan.",
     "การนำ “{name}” ออกจะหยุดส่งคำขอไปยังบัญชีและล้างข้อมูลรับรองที่บันทึกไว้"
+  ],
+  "移除上下文档位 {index}": [
+    "移除上下文档位 {index}",
+    "Remove context tier {index}",
+    "コンテキストの価格帯 {index} を削除",
+    "Удалить тарифный уровень контекста {index}",
+    "कॉन्टेक्स्ट स्तर {index} हटाएँ",
+    "Alih keluar peringkat konteks {index}",
+    "นำขั้นราคาตามบริบท {index} ออก"
   ],
   "移除分辨率 {index}": [
     "移除分辨率 {index}",
@@ -45368,6 +45440,15 @@
     "Uji panggil balik Google pada domain jenama sebelum mengaktifkannya",
     "โปรดทดสอบการเรียกกลับ Google บนโดเมนแบรนด์ก่อนเปิดใช้"
   ],
+  "请先填写该 Token 计量项目的基础单价。": [
+    "请先填写该 Token 计量项目的基础单价。",
+    "Enter the base rate for this token component first.",
+    "先にこのトークン計量項目の基本単価を入力してください。",
+    "Сначала введите базовую ставку для этого показателя в токенах.",
+    "पहले इस टोकन माप मद की मूल दर दर्ज करें।",
+    "Masukkan kadar asas bagi komponen token ini terlebih dahulu.",
+    "กรอกราคาพื้นฐานของรายการโทเค็นนี้ก่อน"
+  ],
   "请先核对填写内容与实际凭证。": [
     "请先核对填写内容与实际凭证。",
     "Check the entered details against the actual documents first.",
@@ -45556,6 +45637,15 @@
     "इस अनुरोध की स्थिति और शुल्क उपयोग के बिल में देखें।",
     "Semak status dan caj permintaan ini dalam bil penggunaan.",
     "ดูสถานะและค่าใช้จ่ายของคำขอนี้ในรายการเรียกเก็บเงิน"
+  ],
+  "请在计费与价格中核对 {component} 的上下文分档价格。": [
+    "请在计费与价格中核对 {component} 的上下文分档价格。",
+    "Review the context tier rates for {component} in Billing and pricing.",
+    "「計量と価格」で {component} のコンテキスト別単価を確認してください。",
+    "Проверьте ставки по длине контекста для {component} в разделе тарификации и цен.",
+    "बिलिंग और मूल्य निर्धारण में {component} की कॉन्टेक्स्ट स्तर दरों की जाँच करें।",
+    "Semak kadar mengikut panjang konteks untuk {component} dalam Pengebilan dan harga.",
+    "ตรวจสอบราคาตามช่วงความยาวบริบทของ {component} ในหน้าการเรียกเก็บเงินและราคา"
   ],
   "请填写{label}": [
     "请填写{label}",
@@ -46348,6 +46438,15 @@
     "न्यूनतम शेष राशि निकासी दर्ज करें।",
     "Masukkan pengeluaran baki minimum.",
     "โปรดระบุยอดถอนยอดคงเหลือขั้นต่ำ"
+  ],
+  "请输入大于 0 的输入 Token 数。": [
+    "请输入大于 0 的输入 Token 数。",
+    "Enter an input token count greater than 0.",
+    "0 より大きい入力トークン数を入力してください。",
+    "Введите число входных токенов больше 0.",
+    "0 से बड़ी इनपुट टोकन संख्या दर्ज करें।",
+    "Masukkan bilangan token input yang lebih besar daripada 0.",
+    "ป้อนจำนวนโทเค็นอินพุตที่มากกว่า 0"
   ],
   "请输入提现金额。": [
     "请输入提现金额。",
@@ -48508,6 +48607,24 @@
     "इनपुट",
     "Input",
     "ข้อมูลเข้า"
+  ],
+  "输入 Token 门槛": [
+    "输入 Token 门槛",
+    "Input token threshold",
+    "入力トークン数のしきい値",
+    "Порог по входным токенам",
+    "इनपुट टोकन की सीमा",
+    "Ambang token input",
+    "เกณฑ์จำนวนโทเค็นอินพุต"
+  ],
+  "输入 Token 门槛不能重复。": [
+    "输入 Token 门槛不能重复。",
+    "Each input token threshold must be unique.",
+    "入力トークン数のしきい値は重複できません。",
+    "Пороги по входным токенам не должны повторяться.",
+    "हर इनपुट टोकन सीमा अलग होनी चाहिए।",
+    "Setiap ambang token input mestilah unik.",
+    "เกณฑ์จำนวนโทเค็นอินพุตแต่ละขั้นต้องไม่ซ้ำกัน"
   ],
   "输入 token": [
     "输入 token",

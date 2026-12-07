@@ -91,6 +91,9 @@ export const Price = z.object({
   amount_atg: z.string().nullish(),
   buyer_id: z.string().nullish(),
   previous_atg: z.string().nullish(),
+  context_rates: z.array(z.object({
+    above_input_tokens: z.number().int().positive(), source_price: z.string().optional(), amount_atg: z.string().optional(),
+  })).optional(),
 });
 const ReviewMessage = z.object({ template: z.string(), params: z.record(z.string(), z.string()).optional() });
 const TargetState = z.object({

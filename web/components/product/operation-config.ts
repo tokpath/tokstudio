@@ -1,7 +1,7 @@
 import { Decimal, SubscriptionVendorSchema, type JSONValue, type Operation } from "@/lib/contracts";
 import { compareDecimal } from "@/lib/decimal";
 import { translate, type Locale } from "@/lib/i18n";
-import { cacheWriteLifetimes, isCacheWritePriceComponent } from "@/lib/model-billing";
+import { cacheWriteLifetimes, contextPriceHelp, isCacheWritePriceComponent } from "@/lib/model-billing";
 
 export type ConfigNode = {
   label: string;
@@ -26,7 +26,7 @@ export type ConfigNode = {
   nullable?: boolean;
   readOnly?: boolean;
   /** Capability cards explain call, billing, and verification before the rare limits. */
-  presentation?: "operations" | "supplier-operations" | "routes" | "price" | "resolution-price" | "billing";
+  presentation?: "operations" | "supplier-operations" | "routes" | "price" | "resolution-price" | "billing" | "context-prices";
   /** Drawn by a custom editor. The value is still kept and submitted. */
   hidden?: boolean;
   /** Hide a field when a sibling has one of these values. Hidden fields are omitted on submit. */
@@ -65,6 +65,10 @@ const component: ConfigNode = { ...object("计费项目", {
   rate: decimal("ATG 单价"),
   resolutions: { ...array("分辨率价格（可选）", resolutionPrice, "图片和视频可以按分辨率单独标价。写在这里的尺寸按这一行的单价计费；没有单独标价的尺寸，按上面的单价计费。"), required: false },
 }), presentation: "price" };
+const contextTier = object("上下文档位", {
+  above_input_tokens: { ...integer("输入 Token 门槛"), min: 1 },
+  rates: record("档位单价", decimal("ATG 单价", false)),
+});
 
 // Image and video meters can carry one rate per frame size. Audio seconds and token meters cannot.
 export function resolutionPriceable(key: string, unit: string) {
@@ -194,6 +198,7 @@ export function configurationSchema(operation: Operation, operatorID?: string, b
       rule: object("计价方式", {
         mode: { ...select("计价方式", [["manual", "设置单价"], ["follow", "跟随上级供货价"]], defaultFollow ? "follow" : "manual"), readOnly: defaultFollow },
         components: { ...array("组件价格", component), when: { field: "mode", values: ["manual"] } },
+        context_tiers: { ...array("上下文价格档位", contextTier, contextPriceHelp), presentation: "context-prices", when: { field: "mode", values: ["manual"] } },
         multiplier: { ...{ ...decimal("上级供货价的倍率"), default: "1" }, when: { field: "mode", values: ["follow"] } },
       }, "零售价使用客户 ATG，供货价使用采购 ATG。供应商成本由 Bifrost 独立核算。倍率不是利润率。"),
     }),
@@ -405,6 +410,24 @@ export function validatePriceConfiguration(value: JSONValue, pricedScopes?: JSON
     seen.add(String(component.key));
     if (compareDecimal(String(component.per), "0") <= 0) throw new ConfigurationError("每多少单位必须大于 0。", `${path}.per`);
   });
+  const tiers = Array.isArray(rule.context_tiers) ? rule.context_tiers as Record<string, JSONValue>[] : [];
+  if (!tiers.length) {
+    delete rule.context_tiers;
+    return;
+  }
+  const thresholds = new Set<number>();
+  const tokenKeys = new Set(components.filter(component => component.unit === "token").map(component => component.key));
+  tiers.forEach((tier, index) => {
+    const path = `price.rule.context_tiers.${index}`;
+    const threshold = tier.above_input_tokens;
+    if (typeof threshold !== "number" || !Number.isSafeInteger(threshold) || threshold < 1) throw new ConfigurationError("请输入大于 0 的输入 Token 数。", `${path}.above_input_tokens`);
+    if (thresholds.has(threshold)) throw new ConfigurationError("输入 Token 门槛不能重复。", `${path}.above_input_tokens`);
+    thresholds.add(threshold);
+    for (const key of Object.keys((tier.rates || {}) as Record<string, JSONValue>)) {
+      if (!tokenKeys.has(key)) throw new ConfigurationError("请先填写该 Token 计量项目的基础单价。", `${path}.rates.${key}`);
+    }
+  });
+  rule.context_tiers = [...tiers].sort((a, b) => Number(a.above_input_tokens) - Number(b.above_input_tokens));
 }
 
 // A resolution row becomes its own price component, key:WxH, before the server sees the form.

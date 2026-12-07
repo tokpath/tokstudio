@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { useI18n } from "@/components/i18n";
-import type { Entity, JSONValue } from "@/lib/contracts";
-import { billingLabel } from "@/lib/model-billing";
+import type { ContextPriceAmount, Entity, JSONValue } from "@/lib/contracts";
+import { billingLabel, contextPriceHelp } from "@/lib/model-billing";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Money, When } from "./shared";
@@ -13,11 +13,39 @@ import { groupResolutionPrices } from "./operation-config";
 const object = (value: JSONValue | undefined): Record<string, JSONValue> => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const units: Record<string, string> = { token: "Token", character: "字符", image: "张", megapixel: "百万像素", second: "秒" };
 
-export function PriceRates({ components }: { components: JSONValue | undefined }) {
+export function TieredPrice({ amount, tiers, suffix }: { amount: string; tiers?: ContextPriceAmount[]; suffix?: ReactNode }) {
+  const { t, locale } = useI18n();
+  return <div className="text-right">
+    <div>{!!tiers?.length && <span className="mr-2 text-xs text-ink-mute">{t("基础单价")}</span>}<Money value={amount} />{suffix}</div>
+    {tiers?.map(tier => <div key={tier.above_input_tokens} className="mt-1 flex flex-wrap items-baseline justify-end gap-x-2">
+      <span className="text-xs text-ink-mute">{t("超过 {tokens} 输入 Token", { tokens: new Intl.NumberFormat(locale).format(tier.above_input_tokens) })}</span>
+      <span><Money value={tier.amount_atg} />{suffix}</span>
+    </div>)}
+  </div>;
+}
+
+export function ContextPriceNote() {
+  const { t } = useI18n();
+  return <p className="text-xs leading-6 text-ink-mute">{t(contextPriceHelp)}</p>;
+}
+
+export function PriceRates({ components, contextTiers }: { components: JSONValue | undefined; contextTiers?: JSONValue }) {
   const { t } = useI18n();
   const items: Record<string, JSONValue>[] = (Array.isArray(components) ? components.map(object) : []).flatMap(item => [item, ...(Array.isArray(item.resolutions) ? item.resolutions.map(row => { const resolution = object(row); return { ...item, label: `${String(item.label || item.key)} · ${String(resolution.size)}`, rate: resolution.rate, resolutions: [] }; }) : [])]);
   if (!items.length) return <p className="text-sm text-hold">{t("价格未配齐，暂不可调用")}</p>;
-  return <ul className="space-y-2 text-sm">{items.map((item, index) => <li key={index} className="flex flex-wrap justify-between gap-x-4 gap-y-1"><span className="text-ink-secondary">{billingLabel(String(item.label || item.component || item.key), t, String(item.component || item.key))}</span><span><Money value={String(item.rate ?? item.amount_atg ?? "0")} /> / {String(item.per || "1")} {t(units[String(item.unit)] || String(item.unit))}</span></li>)}</ul>;
+  const tiers = Array.isArray(contextTiers) ? contextTiers.map(object) : [];
+  return <div className="space-y-2"><ul className="space-y-2 text-sm">{items.map((item, index) => {
+    const key = String(item.component || item.key);
+    const amount = String(item.rate ?? item.amount_atg ?? "0");
+    const amounts = tiers.some(tier => typeof object(tier.rates)[key] === "string") ? tiers.map(tier => ({
+      above_input_tokens: Number(tier.above_input_tokens), amount_atg: String(object(tier.rates)[key] ?? amount),
+    })) : undefined;
+    const suffix = <> / {String(item.per || "1")} {t(units[String(item.unit)] || String(item.unit))}</>;
+    return <li key={index} className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+      <span className="text-ink-secondary">{billingLabel(String(item.label || key), t, key)}</span>
+      <TieredPrice amount={amount} tiers={amounts} suffix={suffix} />
+    </li>;
+  })}</ul>{tiers.length > 0 && <ContextPriceNote />}</div>;
 }
 
 export function ModelPricingCard({ row, onOpen, suspended = false }: { row: Entity; suspended?: boolean; onOpen?: () => void }) {
@@ -34,7 +62,7 @@ export function ModelPricingCard({ row, onOpen, suspended = false }: { row: Enti
     <div className="mt-5 space-y-4">{!books.length ? <p className="rounded-control bg-canvas p-4 text-sm text-ink-secondary">{t("尚未定价。先确认计费模板，再填写本模型的 ATG 单价。")}</p> : books.map((book, index) => {
       const price = object(book.price), scope = object(price.scope), rule = object(price.rule);
       const components = Array.isArray(rule.components) ? rule.components.map(object).filter(meter => meterLabels.has(meter.key)).map(meter => ({ ...meter, label: meterLabels.get(meter.key)! })) : [];
-      return <section key={index} className="rounded-control border border-hairline p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-medium">{scope.kind === "supply" ? `${t("供货价")} · ${String(book.name)}` : t("客户零售价")} · {t(price.layer === "promotion" ? "限时促销价" : "常规价格")}{price.model_id === "*" && ` · ${t("全模型默认")}`}</h4><span className="text-xs text-ink-mute">{t(book.status === "scheduled" ? "待生效" : "已生效")}</span></div>{rule.mode === "follow" ? <p className="text-sm text-ink-secondary">{t("跟随上级供货价")} × {String(rule.multiplier)}</p> : <PriceRates components={components} />}<div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3 text-xs text-ink-mute"><span>{t("生效时间")} <When value={String(price.effective_at)} />{price.ends_at && <> — <When value={String(price.ends_at)} /></>}</span></div></section>;
+      return <section key={index} className="rounded-control border border-hairline p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-medium">{scope.kind === "supply" ? `${t("供货价")} · ${String(book.name)}` : t("客户零售价")} · {t(price.layer === "promotion" ? "限时促销价" : "常规价格")}{price.model_id === "*" && ` · ${t("全模型默认")}`}</h4><span className="text-xs text-ink-mute">{t(book.status === "scheduled" ? "待生效" : "已生效")}</span></div>{rule.mode === "follow" ? <p className="text-sm text-ink-secondary">{t("跟随上级供货价")} × {String(rule.multiplier)}</p> : <PriceRates components={components} contextTiers={rule.context_tiers} />}<div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3 text-xs text-ink-mute"><span>{t("生效时间")} <When value={String(price.effective_at)} />{price.ends_at && <> — <When value={String(price.ends_at)} /></>}</span></div></section>;
     })}</div>
     {pending.length > 0 && <div className="mt-4 space-y-2 rounded-control bg-canvas p-3 text-xs leading-6 text-ink-secondary">{pending.map((change, index) => <p key={index}>{t(change.needs_attention ? "变更尚未完成，请检查配置后重新保存。当前有效配置继续使用。" : "变更已保存，系统正在通知并安排生效，当前请求仍按原配置结算。")}</p>)}</div>}
   </Card>;
@@ -64,5 +92,5 @@ export function priceDraft(row: Entity, saved?: Record<string, JSONValue>): JSON
   const existing = new Map((Array.isArray(rule.components) ? rule.components.map(object) : []).map(component => [component.key, component]));
   const components = meters.map(meter => ({ ...meter, rate: existing.get(meter.key)?.rate ?? "" }));
   // Each save creates a new version. Do not reuse a saved ID or timestamp.
-  return { action: "price", price: { model_id: price.model_id || row.id, scope: price.scope || { kind: "retail" }, layer: "regular", rule: rule.mode === "follow" ? rule : { mode: "manual", components: groupResolutionPrices(components) } } };
+  return { action: "price", price: { model_id: price.model_id || row.id, scope: price.scope || { kind: "retail" }, layer: "regular", rule: rule.mode === "follow" ? rule : { mode: "manual", components: groupResolutionPrices(components), ...(rule.context_tiers && { context_tiers: rule.context_tiers }) } } };
 }

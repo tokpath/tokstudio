@@ -23,8 +23,8 @@ func (a *Application) modelSettingsResource(c *gin.Context, p gin.H, base string
 		handleError(c, e)
 		return
 	}
-	p["title"] = "Bifrost 设置"
-	p["description"] = "Bifrost 参考价用于观察供应商成本和选路，models.dev 原厂公开价用于公开模型上架。两个来源均每 24 小时同步，失败时保留上次成功的数据。"
+	p["title"] = "模型目录与参考价格"
+	p["description"] = "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 提供供应商成本与选路的参考价格。两个来源每 24 小时同步，失败时保留上次成功的数据。"
 	p["summary"] = []gin.H{{"label": "Bifrost Core", "value": bifrostDependencyVersion("core")}, {"label": "成本计算组件", "value": bifrostDependencyVersion("framework")}, {"label": "自动同步", "value": "每 24 小时"}}
 	bifrost := entity("platform", modelReferenceStatus(settings.SyncRequested, settings.LastSuccessAt, settings.LastError), int64(settings.Version), settings)
 	modelFeedPresentation(bifrost, "Bifrost", "https://getbifrost.ai/datasheet", settings.SheetVersion, "sync")

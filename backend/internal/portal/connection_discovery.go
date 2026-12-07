@@ -245,7 +245,7 @@ func supplierOperation(value string) modelruntime.Operation {
 func guessSupplierOperation(adapter, model string) modelruntime.Operation {
 	model = strings.ToLower(model)
 	switch {
-	case strings.Contains(model, "moderation"), strings.Contains(model, "realtime"), strings.Contains(model, "-live"):
+	case unsupportedSupplierModelName(model):
 		return ""
 	case strings.Contains(model, "embedding"):
 		return modelruntime.Embedding
@@ -264,4 +264,8 @@ func guessSupplierOperation(adapter, model string) modelruntime.Operation {
 	default:
 		return modelruntime.Chat
 	}
+}
+
+func unsupportedSupplierModelName(model string) bool {
+	return strings.Contains(model, "moderation") || strings.Contains(model, "realtime") || strings.Contains(model, "-live")
 }

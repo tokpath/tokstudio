@@ -20,11 +20,16 @@ type PublicCapability struct {
 	NativeProtocols []string               `json:"native_protocols,omitempty"`
 }
 type PublicPriceComponent struct {
-	Component string `json:"component"`
-	Label     string `json:"label,omitempty"`
-	AmountATG string `json:"amount_atg"`
-	Per       string `json:"per"`
-	Unit      string `json:"unit"`
+	Component    string                   `json:"component"`
+	Label        string                   `json:"label,omitempty"`
+	AmountATG    string                   `json:"amount_atg"`
+	Per          string                   `json:"per"`
+	Unit         string                   `json:"unit"`
+	ContextTiers []PublicContextPriceTier `json:"context_tiers,omitempty"`
+}
+type PublicContextPriceTier struct {
+	AboveInputTokens int64  `json:"above_input_tokens"`
+	AmountATG        string `json:"amount_atg"`
 }
 type PublicCatalogModel struct {
 	ID              string                 `json:"id"`
@@ -526,6 +531,7 @@ func publicPriceComponents(model PublicModel, price ResolvedPrice) ([]PublicPric
 	for _, component := range model.BillingComponents() {
 		labels[component.Key] = component.Label
 	}
+	thresholds := contextPriceThresholds(price.ContextTiers)
 	for _, c := range price.Components {
 		label, active := labels[c.Key]
 		if !active {
@@ -539,7 +545,24 @@ func publicPriceComponents(model PublicModel, price ResolvedPrice) ([]PublicPric
 		if e != nil {
 			return nil, e
 		}
-		out = append(out, PublicPriceComponent{Label: label, Component: c.Key, AmountATG: amount, Per: c.Per, Unit: c.Unit})
+		public := PublicPriceComponent{Label: label, Component: c.Key, AmountATG: amount, Per: c.Per, Unit: c.Unit}
+		if slices.ContainsFunc(price.ContextTiers, func(tier ContextPriceTier) bool { return tier.Rates[c.Key] != "" }) {
+			for _, threshold := range thresholds {
+				tierAmount := amount
+				if raw, exists := contextRatesAbove(price.ContextTiers, threshold)[c.Key]; exists {
+					rate, e := PriceDecimal(raw)
+					if e != nil {
+						return nil, e
+					}
+					tierAmount, e = exactPublicDecimal(rate.Mul(rate, factor))
+					if e != nil {
+						return nil, e
+					}
+				}
+				public.ContextTiers = append(public.ContextTiers, PublicContextPriceTier{AboveInputTokens: threshold, AmountATG: tierAmount})
+			}
+		}
+		out = append(out, public)
 	}
 	return out, nil
 }

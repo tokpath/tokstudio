@@ -38,7 +38,8 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
  callback.responses['303']={description:'Return to subscription pools with the result of the one-time authorization',headers:{Location:{schema:{type:'string',format:'uri-reference'}}}};
  schemas.PriceScope=obj({kind:{enum:['retail','supply']},seller_id:str,buyer_id:str},['kind']);
  const componentRates={...array(obj({key:str,unit:str,per:priceDecimal,rate:priceDecimal},['key','unit','per','rate'])),description:'Omit a cache-write price component to leave it unpriced. A rate of 0 is an explicit price. Confirmed writes use the matching lifetime price when present. Unmatched writes use the unified price, the highest configured lifetime price for this meter, or its regular input price, in that order. When the write quantity cannot be confirmed, regular input pricing applies.'};
- schemas.PriceRule=obj({mode:{enum:['manual','follow']},components:componentRates,multiplier:priceDecimal},['mode']);
+ const contextTier = obj({above_input_tokens:{...integer,minimum:1,maximum:Number.MAX_SAFE_INTEGER}, rates:{type:'object',additionalProperties:priceDecimal}}, ['above_input_tokens','rates']);
+ schemas.PriceRule=obj({mode:{enum:['manual','follow']},components:componentRates,context_tiers:{...array(contextTier),description:'Manual prices only. The highest threshold strictly below total input tokens sets the rates for the entire request. Each override uses the base token component’s unit and divisor. Missing entries use their base rates.'},multiplier:priceDecimal},['mode']);
  schemas.PriceVersion=obj({id:uuid,scope:ref('PriceScope'),model_id:str,layer:{enum:['regular','promotion']},effective_at:time,ends_at:{anyOf:[time,{type:'null'}]},rule:ref('PriceRule'),},['scope','model_id','layer','rule']);
  const modelPricingBook=obj({
   id:uuid, scope:ref('PriceScope'), layer:{enum:['regular','promotion']},

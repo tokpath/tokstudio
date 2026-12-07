@@ -169,10 +169,16 @@ type Measurement struct {
 	Unit      string `json:"unit"`
 	Quantity  string `json:"quantity"`
 }
+
+// UsageSourceNormalized identifies measurements made by the billing profile.
+const UsageSourceNormalized = "normalized_quantities"
+
 type Usage struct {
 	Source       string          `json:"source"` // provider_usage | verified_output | unknown
 	Evidence     json.RawMessage `json:"evidence,omitempty"`
 	Measurements []Measurement   `json:"measurements,omitempty"`
+	// InputTokens is the aggregate provider token count, inclusive of cached input.
+	InputTokens string `json:"input_tokens,omitempty"`
 	// CacheWriteFallback records confirmed writes without a priced lifetime, keyed by input component.
 	CacheWriteFallback map[string]string `json:"cache_write_fallback,omitempty"`
 	Reliable           bool              `json:"reliable"`

@@ -17,6 +17,7 @@ import { subscriptionVendor } from "@/lib/subscription-vendors";
 import { configDefaults, groupResolutionPrices, isResolutionPriceComponent, nodeVisible, resolutionPriceable, retainKnownFields, type ConfigNode } from "./operation-config";
 import { RecordPicker, ReferenceSchema, type RecordChoice } from "./record-picker";
 import { BillingTemplateEditor } from "./billing-template-editor";
+import { fillReferenceContextTiers } from "./model-pricing-config";
 
 const control = "min-h-11 w-full min-w-0 rounded-control border border-hairline bg-canvas-raised px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand";
 const asObject = (value: JSONValue | undefined): Record<string, JSONValue> => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -49,13 +50,14 @@ export function routingConfigurationFromReference(modelID: string, defaults?: Re
   };
 }
 
-export function ConfigurationEditor({ schema, value, disabled, change, operatorID, modelProfiles, allowFollow = true, allowDownstream = true, allowResolutionChanges = true, onPendingChange = () => {}, onBillingModelChange, fieldError }: {
+export function ConfigurationEditor({ schema, value, disabled, change, operatorID, modelProfiles, referenceContextPrices, allowFollow = true, allowDownstream = true, allowResolutionChanges = true, onPendingChange = () => {}, onBillingModelChange, fieldError }: {
   schema: ConfigNode;
   value: string;
   disabled: boolean;
   change: (value: string) => void;
   operatorID?: string;
   modelProfiles?: JSONValue;
+  referenceContextPrices?: JSONValue;
   allowFollow?: boolean;
   allowDownstream?: boolean;
   allowResolutionChanges?: boolean;
@@ -70,7 +72,7 @@ export function ConfigurationEditor({ schema, value, disabled, change, operatorI
   try { parsed = value ? JSON.parse(value) as JSONValue : emptyDefaults; if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("configuration object required"); }
   catch { parsed = {}; invalid = true; }
   return <ReferencePending.Provider value={onPendingChange}><ConfigurationFieldError.Provider value={fieldError}><div className="space-y-5">
-    {invalid ? <div className="rounded-control border border-danger/30 p-4 text-sm text-danger">{t("配置内容无法读取，请关闭后重新打开。")}</div> : <NodeEditor node={schema} value={parsed} disabled={disabled} operatorID={operatorID} referenceContext={{model_profiles:modelProfiles || {}, allow_follow:allowFollow, allow_downstream:allowDownstream, allow_resolution_changes:allowResolutionChanges}} onBillingModelChange={onBillingModelChange} change={next => change(JSON.stringify(retainKnownFields(next, schema)))} root />}
+    {invalid ? <div className="rounded-control border border-danger/30 p-4 text-sm text-danger">{t("配置内容无法读取，请关闭后重新打开。")}</div> : <NodeEditor node={schema} value={parsed} disabled={disabled} operatorID={operatorID} referenceContext={{model_profiles:modelProfiles || {}, reference_context_prices: referenceContextPrices ?? null, allow_follow:allowFollow, allow_downstream:allowDownstream, allow_resolution_changes:allowResolutionChanges}} onBillingModelChange={onBillingModelChange} change={next => change(JSON.stringify(retainKnownFields(next, schema)))} root />}
   </div></ConfigurationFieldError.Provider></ReferencePending.Provider>;
 }
 
@@ -126,7 +128,10 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
       if (key === "kind" && node.fields?.seller_id?.readOnly && node.fields?.buyer_id?.lookupBy) { next.buyer_id="";next.seller_id=selected==="supplier"?"":node.fields.seller_id.default || ""; }
       if (key === "buyer_id" && data.kind === "supplier" && typeof defaults?.provider_id === "string") next.seller_id=defaults.provider_id;
       if (key === "pricing_reference") { next.cost_provider=String(defaults?.cost_provider || ""); next.cost_model=String(defaults?.cost_model || ""); if (!data.model && defaults?.model) next.model=String(defaults.model); }
-      if (key === "model_id" && data.rule && typeof data.rule === "object" && !Array.isArray(data.rule) && Array.isArray(defaults?.pricing_components)) { next.rule={ ...asObject(data.rule), components: groupResolutionPrices((defaults.pricing_components as Record<string, JSONValue>[]).map(item => ({ ...item, rate: "" }))) }; }
+      if (key === "model_id" && data.rule && typeof data.rule === "object" && !Array.isArray(data.rule)) {
+        const components = Array.isArray(defaults?.pricing_components) ? defaults.pricing_components as Record<string, JSONValue>[] : [];
+        next.rule = { ...asObject(data.rule), components: groupResolutionPrices(components.map(item => ({ ...item, rate: "" }))), context_tiers: [] };
+      }
       if (key === "model_id" && data.action === "billing") {
         const profiles=asObject(defaults?.billing as JSONValue);setModelMetadata(profiles);
         const op=Object.keys(profiles)[0] || "chat";next.operation=op;next.billing=profiles[op] || {input:[],output:[]};
@@ -170,6 +175,12 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
   }
   if (node.kind === "array") {
     const items = Array.isArray(value) ? value : [];
+    if (node.presentation === "context-prices") {
+      const components = referenceContext?.components;
+      const meters = Array.isArray(components) ? components.map(asObject).filter(meter => meter.unit === "token") : [];
+      return meters.length || items.length ? <ContextPrices node={node} fieldPath={fieldPath} items={items} meters={meters}
+        reference={referenceContext?.reference_context_prices} disabled={disabled} change={change} /> : null;
+    }
     if (node.item?.presentation === "price") return <section className="space-y-3"><h4 className="text-sm font-medium">{t(node.label)}</h4>{items.length ? items.map((item,index) => <NodeEditor key={String(asObject(item).key || index)} node={node.item!} value={item} disabled={disabled} operatorID={operatorID} referenceContext={referenceContext} fieldPath={`${fieldPath}.${index}`} change={next => change(items.map((previous,i) => i===index ? next : previous))} />) : <p className="text-sm text-ink-mute">{t("先选择公开模型，系统会列出该模型的计费项目。")}</p>}</section>;
     if (node.options) {
       const known = node.options.map(([key]) => key);
@@ -202,6 +213,56 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
     {error && <p id={`${id}-error`} role="alert" className="mt-2 text-xs text-danger">{error}</p>}
     {node.hint && <p id={`${id}-hint`} className="mt-2 text-xs leading-5 text-ink-mute">{t(node.hint)}</p>}
   </div>;
+}
+
+function ContextPrices({ node, fieldPath, items, meters, reference, disabled, change }: {
+  node: ConfigNode; fieldPath: string; items: JSONValue[]; meters: Record<string, JSONValue>[]; reference?: JSONValue;
+  disabled: boolean; change: (items: JSONValue[]) => void;
+}) {
+  const { t } = useI18n();
+  const fields = node.item!.fields!;
+  const title = t(node.label);
+  const referenceTiers = asObject(reference).tiers;
+  const canFill = meters.length > 0 && Array.isArray(referenceTiers) && referenceTiers.length > 0;
+  return <section data-config-path={fieldPath} aria-label={title} className="space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h4 className="text-sm font-medium">{title}{node.help && <FieldHelp title={title}>{t(node.help)}</FieldHelp>}</h4>
+      <div className="flex flex-wrap items-center gap-2">
+        {canFill && <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => change(fillReferenceContextTiers(items, meters, reference!))}>{t("填入官方参考档位")}</Button>}
+        <Button type="button" variant="outline" size="sm" disabled={disabled || !meters.length} onClick={() => change([...items, { above_input_tokens: "", rates: {} }])}>
+          <Plus aria-hidden="true" />{t("添加上下文档位")}
+        </Button>
+      </div>
+    </div>
+    {canFill && <p className="text-xs leading-5 text-ink-mute">{t("按官方价目倍率和已填写的 ATG 基础单价补齐档位。缺少换算依据的单价可手动填写。")}</p>}
+    {items.map((item, index) => {
+      const tier = asObject(item);
+      const rates = asObject(tier.rates);
+      const path = `${fieldPath}.${index}`;
+      const label = t("上下文档位 {index}", { index: index + 1 });
+      const update = (next: Record<string, JSONValue>) => change(items.map((prior, i) => i === index ? next : prior));
+      return <fieldset key={index} className="min-w-0 space-y-3 rounded-control border border-hairline p-4">
+        <legend className="px-2 text-sm font-semibold">{label}</legend>
+        <div className="flex items-end gap-3">
+          <div className="w-52 min-w-0"><NodeEditor node={fields.above_input_tokens} value={tier.above_input_tokens} fieldPath={`${path}.above_input_tokens`}
+            disabled={disabled} change={next => update({ ...tier, above_input_tokens: next })} /></div>
+          <Button type="button" variant="ghost" size="icon" disabled={disabled} aria-label={t("移除上下文档位 {index}", { index: index + 1 })}
+            onClick={() => change(items.filter((_, i) => i !== index))}><Trash2 aria-hidden="true" /></Button>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">{meters.map(meter => {
+          const key = String(meter.key);
+          const meterLabel = billingLabel(String(meter.label || key), t, key);
+          return <NodeEditor key={key} node={{ ...fields.rates.item!, label: meterLabel, hint: t("每 {per} {unit}", { per: String(meter.per), unit: t("Token") }) }}
+            value={rates[key]} fieldPath={`${path}.rates.${key}`} disabled={disabled} change={next => {
+              const nextRates = { ...rates };
+              if (next === "") delete nextRates[key];
+              else nextRates[key] = next;
+              update({ ...tier, rates: nextRates });
+            }} />;
+        })}</div>
+      </fieldset>;
+    })}
+  </section>;
 }
 
 function CapabilityEditor({ node, value, label, fieldPath, help, disabled, change, context }: { node: ConfigNode; value: JSONValue | undefined; label: string; fieldPath: string; help?: string; disabled: boolean; change: (value: JSONValue) => void; context?: Record<string, JSONValue> }) {

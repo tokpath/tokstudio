@@ -27,16 +27,42 @@ func (s CommerceCatalog) canAddResolution(ctx context.Context, actor string) boo
 	return s.platform(actor) && !blocked
 }
 
-// EstimateCharge prices each cache-write-enabled token item's total once.
-// The actual split is unknown at admission, so all its tokens can take the
-// highest per-token rate in this particular retail or supply book.
+// EstimateCharge conservatively reserves the most expensive price available
+// within the estimated input context. Input estimates can overstate usage.
 func (p ResolvedPrice) EstimateCharge(billing *modelruntime.BillingProfile, quantities map[string]string) (*big.Rat, error) {
+	tiered := len(p.ContextTiers) > 0
+	maximum, err := p.withContextRates(nil).estimateCharge(billing, quantities, tiered)
+	if err != nil || len(p.ContextTiers) == 0 {
+		return maximum, err
+	}
+	input, err := contextInputQuantity(billing, quantities, nil, true)
+	if err != nil {
+		return nil, err
+	}
+	for _, tier := range p.ContextTiers {
+		if input != nil && input.Cmp(big.NewRat(tier.AboveInputTokens, 1)) <= 0 {
+			continue
+		}
+		amount, err := p.withContextRates(tier.Rates).estimateCharge(billing, quantities, true)
+		if err != nil {
+			return nil, err
+		}
+		if amount.Cmp(maximum) > 0 {
+			maximum = amount
+		}
+	}
+	return maximum, nil
+}
+
+// Before the cache split is known, all tokens in an item with a variable cache
+// estimate can take the highest rate in this retail or supply book.
+func (p ResolvedPrice) estimateCharge(billing *modelruntime.BillingProfile, quantities map[string]string, priceCacheReads bool) (*big.Rat, error) {
 	if billing == nil {
-		return p.Charge(quantities)
+		return p.charge(quantities)
 	}
 	var reserved map[string]string
 	for _, item := range billing.Input {
-		if len(item.CacheWrite) == 0 {
+		if item.Template != "tokens" || len(item.CacheWrite) == 0 && !priceCacheReads {
 			continue
 		}
 		input := item.Key("input")
@@ -72,7 +98,7 @@ func (p ResolvedPrice) EstimateCharge(billing *modelruntime.BillingProfile, quan
 	if reserved != nil {
 		quantities = reserved
 	}
-	return p.Charge(quantities)
+	return p.charge(quantities)
 }
 
 func activePrice(price ResolvedPrice, keys map[string]string) ResolvedPrice {
@@ -88,6 +114,18 @@ func activePrice(price ResolvedPrice, keys map[string]string) ResolvedPrice {
 	for _, component := range price.Components {
 		if needed[component.Key] {
 			out.Components = append(out.Components, component)
+		}
+	}
+	out.ContextTiers = nil
+	if len(price.ContextTiers) > 0 {
+		tiers := cloneContextPriceTiers(price.ContextTiers)
+		hasOverrides := false
+		for _, tier := range tiers {
+			maps.DeleteFunc(tier.Rates, func(key, _ string) bool { return !needed[key] })
+			hasOverrides = hasOverrides || len(tier.Rates) > 0
+		}
+		if hasOverrides {
+			out.ContextTiers = tiers
 		}
 	}
 	return out
@@ -340,6 +378,7 @@ func (s CommerceCatalog) preparePendingBillingPrice(ctx context.Context, actor s
 	for _, component := range price.Rule.Components {
 		provided[component.Key] = true
 	}
+	carried := map[string]bool{}
 	for _, component := range previous.Components {
 		if !wanted[component.Key] || provided[component.Key] {
 			continue
@@ -354,8 +393,9 @@ func (s CommerceCatalog) preparePendingBillingPrice(ctx context.Context, actor s
 		}
 		price.Rule.Components = append(price.Rule.Components, component)
 		provided[component.Key] = true
+		carried[component.Key] = true
 	}
-	return nil
+	return carryContextPrices(&price.Rule, previous.ContextTiers, carried, factor)
 }
 
 type billingRegularSource struct {

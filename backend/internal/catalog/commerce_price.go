@@ -69,11 +69,12 @@ type ComponentRate struct {
 	Rate string `json:"rate"`
 }
 type PriceRule struct {
-	Mode             string            `json:"mode"` // manual | follow
-	Components       []ComponentRate   `json:"components,omitempty"`
-	Follow           *PriceScope       `json:"follow,omitempty"`
-	Multiplier       string            `json:"multiplier,omitempty"`
-	ModelMultipliers map[string]string `json:"model_multipliers,omitempty"`
+	Mode             string             `json:"mode"` // manual | follow
+	Components       []ComponentRate    `json:"components,omitempty"`
+	ContextTiers     []ContextPriceTier `json:"context_tiers,omitempty"`
+	Follow           *PriceScope        `json:"follow,omitempty"`
+	Multiplier       string             `json:"multiplier,omitempty"`
+	ModelMultipliers map[string]string  `json:"model_multipliers,omitempty"`
 }
 type PriceVersion struct {
 	ID          string     `json:"id"`
@@ -99,14 +100,15 @@ type PriceLineage struct {
 // ResolvedPrice is immutable request evidence, including the whole follow chain.
 // Rational factors preserve exact follow multiplication without decimal rounding.
 type ResolvedPrice struct {
-	AssetUnit         string          `json:"asset_unit"`
-	Scope             PriceScope      `json:"scope"`
-	ModelID           string          `json:"model_id"`
-	AcceptedAt        time.Time       `json:"accepted_at"`
-	Components        []ComponentRate `json:"components"`
-	FactorNumerator   string          `json:"factor_numerator"`
-	FactorDenominator string          `json:"factor_denominator"`
-	Lineage           []PriceLineage  `json:"lineage"`
+	AssetUnit         string             `json:"asset_unit"`
+	Scope             PriceScope         `json:"scope"`
+	ModelID           string             `json:"model_id"`
+	AcceptedAt        time.Time          `json:"accepted_at"`
+	Components        []ComponentRate    `json:"components"`
+	ContextTiers      []ContextPriceTier `json:"context_tiers,omitempty"`
+	FactorNumerator   string             `json:"factor_numerator"`
+	FactorDenominator string             `json:"factor_denominator"`
+	Lineage           []PriceLineage     `json:"lineage"`
 }
 type PriceResolver struct{ Source PriceVersionSource }
 
@@ -166,7 +168,7 @@ func (r PriceResolver) resolve(ctx context.Context, scope PriceScope, model stri
 		// Copy the component list so a later price edit cannot change a request
 		// that already accepted this snapshot.
 		components := append([]ComponentRate(nil), v.Rule.Components...)
-		return ResolvedPrice{AssetUnit: scope.AssetUnit(), Scope: scope, ModelID: model, AcceptedAt: at, Components: components, FactorNumerator: "1", FactorDenominator: "1", Lineage: []PriceLineage{line}}, nil
+		return ResolvedPrice{AssetUnit: scope.AssetUnit(), Scope: scope, ModelID: model, AcceptedAt: at, Components: components, ContextTiers: cloneContextPriceTiers(v.Rule.ContextTiers), FactorNumerator: "1", FactorDenominator: "1", Lineage: []PriceLineage{line}}, nil
 	}
 	base, err := r.resolve(ctx, *v.Rule.Follow, model, at, seen)
 	if err != nil {
@@ -191,7 +193,7 @@ func ValidatePriceVersion(v PriceVersion) error {
 	}
 	switch v.Rule.Mode {
 	case "follow":
-		if v.Rule.Follow == nil || v.Rule.Follow.Validate() != nil || *v.Rule.Follow == v.Scope || len(v.Rule.Components) > 0 {
+		if v.Rule.Follow == nil || v.Rule.Follow.Validate() != nil || *v.Rule.Follow == v.Scope || len(v.Rule.Components) > 0 || len(v.Rule.ContextTiers) > 0 {
 			return ErrInvalidInput
 		}
 		m, e := PriceDecimal(v.Rule.Multiplier)
@@ -208,12 +210,12 @@ func ValidatePriceVersion(v PriceVersion) error {
 		if v.ModelID == "*" || len(v.Rule.Components) == 0 || v.Rule.Follow != nil || v.Rule.Multiplier != "" || len(v.Rule.ModelMultipliers) > 0 {
 			return ErrInvalidInput
 		}
-		seen := map[string]bool{}
+		units := make(map[string]string, len(v.Rule.Components))
 		for _, c := range v.Rule.Components {
-			if c.Key == "" || c.Unit == "" || seen[c.Key] {
+			if c.Key == "" || c.Unit == "" || units[c.Key] != "" {
 				return ErrInvalidInput
 			}
-			seen[c.Key] = true
+			units[c.Key] = c.Unit
 			per, e := PriceDecimal(c.Per)
 			if e != nil || per.Sign() <= 0 {
 				return ErrInvalidInput
@@ -221,6 +223,9 @@ func ValidatePriceVersion(v PriceVersion) error {
 			if _, e = PriceDecimal(c.Rate); e != nil {
 				return e
 			}
+		}
+		if err := validateContextPriceTiers(v.Rule.ContextTiers, units); err != nil {
+			return err
 		}
 	default:
 		return ErrInvalidInput
@@ -346,6 +351,14 @@ func componentCovers(components []ComponentRate, key, unit string) bool {
 // quantity without its own price uses the base meter. A base quantity that is
 // absent because only resolutions were measured is zero.
 func (p ResolvedPrice) Charge(quantities map[string]string) (*big.Rat, error) {
+	price, err := p.ForUsage(nil, quantities, modelruntime.Usage{})
+	if err != nil {
+		return nil, err
+	}
+	return price.charge(quantities)
+}
+
+func (p ResolvedPrice) charge(quantities map[string]string) (*big.Rat, error) {
 	factor, err := p.Factor()
 	if err != nil {
 		return nil, err
@@ -418,6 +431,23 @@ func billingCoverageFactor(retail, procurement ResolvedPrice, billing *modelrunt
 }
 
 func coverageFactor(retail, procurement ResolvedPrice, profiles []modelruntime.BillingProfile) (*big.Rat, error) {
+	maximum, err := flatCoverageFactor(retail.withContextRates(nil), procurement.withContextRates(nil), profiles)
+	if err != nil {
+		return nil, err
+	}
+	for _, threshold := range contextPriceThresholds(retail.ContextTiers, procurement.ContextTiers) {
+		factor, err := flatCoverageFactor(retail.aboveContextThreshold(threshold), procurement.aboveContextThreshold(threshold), profiles)
+		if err != nil {
+			return nil, err
+		}
+		if factor.Cmp(maximum) > 0 {
+			maximum = factor
+		}
+	}
+	return maximum, nil
+}
+
+func flatCoverageFactor(retail, procurement ResolvedPrice, profiles []modelruntime.BillingProfile) (*big.Rat, error) {
 	if retail.ModelID != procurement.ModelID {
 		return nil, ErrInvalidInput
 	}
@@ -544,10 +574,9 @@ func extremeRate(c ComponentRate, min bool) (*big.Rat, error) {
 	return out, nil
 }
 
-// MaximumCharge is exact for a nonnegative unit rate, including a fixed
-// per-request component. Bounds must come from the verified route's admitted limits.
+// MaximumCharge bounds the cost over the supplied quantity and context limits.
 func (p ResolvedPrice) MaximumCharge(bounds map[string]string) (*big.Rat, error) {
-	return p.Charge(bounds)
+	return p.EstimateCharge(nil, bounds)
 }
 
 func SortPriceVersions(v []PriceVersion) {

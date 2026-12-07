@@ -223,7 +223,11 @@ func (a *Application) models(c *gin.Context) {
 		}
 		prices := []any{}
 		for _, p := range m.Prices {
-			prices = append(prices, gin.H{"component": p.Component, "label": p.Label, "amount_atg": p.AmountATG, "per": p.Per, "unit": p.Unit})
+			price := gin.H{"component": p.Component, "label": p.Label, "amount_atg": p.AmountATG, "per": p.Per, "unit": p.Unit}
+			if len(p.ContextTiers) > 0 {
+				price["context_tiers"] = p.ContextTiers
+			}
+			prices = append(prices, price)
 		}
 		status := "active"
 		if m.Status != "available" {

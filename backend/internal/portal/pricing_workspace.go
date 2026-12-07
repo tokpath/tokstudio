@@ -60,6 +60,10 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 	for _, model := range models {
 		modelIDs = append(modelIDs, model.ID)
 	}
+	references, e := a.pricingContextReferences(ctx, modelIDs)
+	if e != nil {
+		return nil, e
+	}
 	views, e := a.Catalog.PublicCatalog(ctx, op.ID, now, modelIDs...)
 	if e != nil {
 		return nil, e
@@ -102,7 +106,11 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 			return nil, e
 		}
 		v["billing_pending"] = prepared.Version != model.Version
-		v["billing"], v["pricing_components"] = workspaceBilling(prepared), prepared.BillingComponents()
+		meters := prepared.BillingComponents()
+		v["billing"], v["pricing_components"] = workspaceBilling(prepared), meters
+		if ref := directoryContextRates(references[model.ID], meters); ref != nil {
+			v["reference_context_prices"] = ref
+		}
 		v["current_billing"] = workspaceBilling(model)
 		v["current_pricing_components"] = model.BillingComponents()
 		v["model_version"] = model.Version

@@ -223,7 +223,7 @@ routes:
 				return out, e
 			}
 			req = updated
-			result, runtimeErr, recordErr := s.executeAttempt(executionCtx, req, attempt, selected.Request, emit, upstream.ProviderID)
+			result, runtimeErr, recordErr := s.executeAttempt(executionCtx, req, acceptedQuote, attempt, selected.Request, emit, upstream.ProviderID)
 			if recordErr != nil {
 				return out, recordErr
 			}
@@ -326,7 +326,7 @@ func retainsImage(req Request) bool {
 	return req.Operation.IsImage() && (req.AsyncImage || req.Streaming)
 }
 
-func (s *Service) executeAttempt(ctx context.Context, req Request, attempt modelruntime.Attempt, input modelruntime.Request, emit modelruntime.Emit, providerID string) (modelruntime.Result, error, error) {
+func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog.ModelQuote, attempt modelruntime.Attempt, input modelruntime.Request, emit modelruntime.Emit, providerID string) (modelruntime.Result, error, error) {
 	observed, delivered, detached, streamedOutput := false, false, false, false
 	recoverStream := input.Stream && len(input.WebSocketInput) == 0
 	wrapped := func(c context.Context, event modelruntime.Event) error {
@@ -363,6 +363,7 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, attempt model
 	attemptCtx, span := otel.Tracer("tokenhub/usage").Start(ctx, "model.upstream_attempt")
 	span.SetAttributes(attribute.String("tokenhub.attempt_id", attempt.ID), attribute.String("tokenhub.upstream_id", attempt.UpstreamID), attribute.String("tokenhub.provider_id", providerID))
 	result, err := s.Runtime.Execute(attemptCtx, attempt, input, wrapped)
+	result.Usage.Reliable = result.Usage.Reliable && quote.HasVerifiedInputContext(result.Usage)
 	result.ErrorCode = modelruntime.SafeErrorCode(result.ErrorCode)
 	result.ProviderStatus = modelruntime.SafeProviderStatus(result.ProviderStatus)
 	if result.ErrorCode == "" && err != nil {

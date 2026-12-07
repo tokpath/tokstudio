@@ -40,6 +40,28 @@ func TestCostUsesPinnedBifrostSheetAndDoesNotTrustGenericCost(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+func TestReferenceCostUsesPinnedInputContextTier(t *testing.T) {
+	row := tables.TableModelPricing{Provider: "openai", Model: "fixture", Mode: "chat", InputCostPerToken: fp(0.001), OutputCostPerToken: fp(0.002), InputCostPerTokenAbove200kTokens: fp(0.003), OutputCostPerTokenAbove200kTokens: fp(0.004)}
+	raw, err := json.Marshal(Snapshot{Version: "tiered", AcceptedAt: time.Now(), Rows: []tables.TableModelPricing{row}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		input    int
+		expected string
+	}{{200000, "200.004"}, {200001, "600.011"}} {
+		response := &schemas.BifrostChatResponse{Usage: &schemas.BifrostLLMUsage{PromptTokens: tc.input, CompletionTokens: 2, TotalTokens: tc.input + 2}, ExtraFields: schemas.BifrostResponseExtraFields{RequestType: schemas.ChatCompletionRequest}}
+		got := (&Service{}).Observe(t.Context(), modelruntime.Attempt{CostSnapshot: raw}, response)
+		if got.ReferenceCost == nil {
+			t.Fatal("missing reference cost")
+		}
+		cents := new(big.Rat)
+		if _, ok := cents.SetString(got.ReferenceCost.Amount); !ok || cents.FloatString(3) != tc.expected {
+			t.Fatalf("reference cost for %d input and 2 output tokens = %s, want %s", tc.input, got.ReferenceCost.Amount, tc.expected)
+		}
+	}
+}
+
 func TestMissingCostIsNotFreeAndEstimateUsesSDKRequestType(t *testing.T) {
 	a := costAttempt(t, .001)
 	response := &schemas.BifrostChatResponse{ExtraFields: schemas.BifrostResponseExtraFields{RequestType: schemas.ChatCompletionRequest}}

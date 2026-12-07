@@ -63,7 +63,9 @@ export const PlanSchema = z.union([
   PlanBaseSchema.extend({ arbitrary_amount: z.literal(false).optional(), price_money: Decimal, purchase_atg: Decimal }),
 ]);
 export type Plan = z.infer<typeof PlanSchema>;
-const PublicModelPrice=z.object({component:z.string(),label:z.string().optional(),per:z.string().optional(),amount_atg:Decimal,unit:z.string()});
+const ContextPriceAmount = z.object({ above_input_tokens: z.number().int().positive(), amount_atg: Decimal });
+export type ContextPriceAmount = z.infer<typeof ContextPriceAmount>;
+const PublicModelPrice=z.object({component:z.string(),label:z.string().optional(),per:z.string().optional(),amount_atg:Decimal,unit:z.string(),context_tiers:z.array(ContextPriceAmount).optional()});
 export const ModelSchema = z.object({
   id: ID, name: z.string(), capabilities: z.array(z.string()),
   native_protocols: z.record(z.string(), z.array(z.string())).optional(),

@@ -202,9 +202,6 @@ func (a *Application) planOnboardingRow(ctx context.Context, cat catalog.Commerc
 	review.ReferenceProvider, review.ReferenceModel = item.ReferenceProvider, item.ReferenceModel
 	if ref != nil {
 		review.ReferenceProvider, review.ReferenceModel = ref.Provider, ref.ID
-		if len(ref.Pricing.Tiers) > 0 {
-			review.difference("建议价使用官方短上下文基准价。使用较长上下文时，上游可能另计费用。")
-		}
 	} else {
 		review.difference("未命中唯一的官方价目。仍可审核现有配置或填写 ATG 单价。")
 		if input.ReferenceProvider != "" || input.ReferenceModel != "" {
@@ -304,6 +301,9 @@ func (a *Application) planOnboardingRow(ctx context.Context, cat catalog.Commerc
 		} else {
 			plan.SupplierModelID = uuid.NewSHA1(uuid.NameSpaceOID, []byte("onboarding:"+conn.ID+":"+item.ID)).String()
 			plan.NewSupplier = &catalog.SupplierModel{ID: plan.SupplierModelID, ProviderID: conn.ProviderID, CredentialID: conn.CredentialID, BaseURL: item.BaseURL, Provider: item.Adapter, Model: item.Model, Capabilities: capabilities, Enabled: true}
+			if ref != nil {
+				plan.NewSupplier.ReferenceProvider, plan.NewSupplier.ReferenceModel = ref.Provider, ref.ID
+			}
 			if len(capabilities) > 0 && !catalog.SupplierSupportsModel(*plan.NewSupplier, *public) {
 				review.issue("供应商线路能力与已有公开模型不兼容。")
 			}

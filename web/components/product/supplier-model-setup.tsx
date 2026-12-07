@@ -26,6 +26,7 @@ const Offer = z.object({
   aliases: z.array(z.string()).optional(),
   adapter: Adapter.optional(),
   operations: z.array(Operation),
+  streaming_operations: z.array(Operation).default([]),
   input_modalities: z.array(z.string()),
   output_modalities: z.array(z.string()),
   limits: z.object({ context: z.number(), input: z.number(), output: z.number() }),
@@ -94,6 +95,16 @@ const streamableOperations: Record<Adapter, readonly Operation[]> = {
   elevenlabs: ["speech"],
   openrouter: ["chat", "responses"],
 };
+
+function permittedCapabilities(adapter: Adapter | "", operations: Operation[], streamingOperations: Operation[]) {
+  if (!adapter) return { operations: [], streamingOperations: [] };
+  const supported = operations.filter(operation => permittedOperations[adapter].includes(operation));
+  return {
+    operations: supported,
+    streamingOperations: streamingOperations.filter(operation => supported.includes(operation) && streamableOperations[adapter].includes(operation)),
+  };
+}
+
 const modalityNames: Record<string, string> = {
   text: "文本", image: "图片", audio: "音频", video: "视频", pdf: "PDF", embedding: "向量",
 };
@@ -168,8 +179,8 @@ function SupplierModelSetupForm({ operatorID, close }: { operatorID: string; clo
       if (old.length + additions.length > maxModels) return old;
       return [...old, ...additions.map((offer): DraftRow => {
         const adapter = offer.adapter || defaultAdapter;
-        const operations = adapter ? offer.operations.filter(op => permittedOperations[adapter].includes(op)) : [];
-        return { key: referenceKey(offer), model: offer.id, adapter, operations, streamingOperations: [], offer };
+        const capabilities = permittedCapabilities(adapter, offer.operations, offer.streaming_operations);
+        return { key: referenceKey(offer), model: offer.id, adapter, ...capabilities, offer };
       })];
     });
   }
@@ -408,13 +419,12 @@ function ChosenModel({ row, edit, remove }: { row: DraftRow; edit: (patch: Parti
         {t("接口协议")}
         <select className={selectStyle} required value={row.adapter} onChange={event => {
           const adapter = Adapter.safeParse(event.target.value).data || "";
-          edit({
-            adapter,
-            operations: adapter ? row.operations.filter(op => permittedOperations[adapter].includes(op)) : [],
-            streamingOperations: adapter ? row.streamingOperations.filter(op => streamableOperations[adapter].includes(op)) : [],
-          });
+          const capabilities = !row.adapter && row.offer
+            ? permittedCapabilities(adapter, row.offer.operations, row.offer.streaming_operations)
+            : permittedCapabilities(adapter, row.operations, row.streamingOperations);
+          edit({ adapter, ...capabilities });
         }}>
-          <option value="">{t("请选择")}</option>
+          <option value="" disabled>{t("请选择")}</option>
           {adapters.map(adapter => <option key={adapter} value={adapter}>{adapterNames[adapter]}</option>)}
         </select>
       </label>

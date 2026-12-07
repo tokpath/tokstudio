@@ -494,7 +494,7 @@ const officialModelRates={
   description:'Published USD per million tokens. Keys may include input, output, cache_read, cache_write, input_audio, output_audio and reasoning. Omitted dimensions have no published price.',
 };
 schemas.OfficialModelReference=obj({
-  provider:str,provider_name:str,id:str,name:str,canonical_id:str,aliases:array(str),
+  provider:str,provider_name:str,id:str,name:str,canonical_id:str,type:str,aliases:array(str),
   input_modalities:array(str),output_modalities:array(str),
   limits:obj({context:integer,input:integer,output:integer}),
   pricing:obj({currency:{const:'USD'},base:officialModelRates,tiers:array(obj({above_input_tokens:integer,rates:officialModelRates}))},['currency']),
@@ -514,7 +514,7 @@ const setupAccess={'x-required-permission':'catalog.manage','x-platform-only':tr
 const setupBase='/v1/operators/{operatorId}/';
 const modelSetupStatus={type:'string',enum:['created','existing']};
 const idsPerBatch = items=>({...array(items), minItems:1, maxItems:200});
-schemas.SupplierModelDirectoryItem=obj({...schemas.OfficialModelReference.properties,adapter:str,operations:array(str)},[...schemas.OfficialModelReference.required,'operations']);
+schemas.SupplierModelDirectoryItem=obj({...schemas.OfficialModelReference.properties,adapter:str,operations:array(str),streaming_operations:array(str)},[...schemas.OfficialModelReference.required,'operations','streaming_operations']);
 schemas.SupplierModelDirectoryResponse=obj({companies:array(obj({id:str,name:str,model_count:integer})),items:array(ref('SupplierModelDirectoryItem')),source:{const:'models.dev'},source_url:str});
 const directory=add('get',setupBase+'supplier-model-directory','Browse the locally synchronized manufacturer directory','SupplierModelDirectoryResponse',null,'browser',setupAccess);
 directory.parameters.push(query('q','Search by model, manufacturer, or known alias.'),{name:'provider',in:'query',required:false,schema:array(str),style:'form',explode:true,description:'Selected manufacturer IDs. Repeat for multiple manufacturers.'});

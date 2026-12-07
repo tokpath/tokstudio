@@ -1391,13 +1391,13 @@
     "ms": "Rujukan harga Bifrost",
     "th": "ราคาอ้างอิง Bifrost"
   },
-  "Bifrost 设置": {
-    "en": "Bifrost settings",
-    "ja": "Bifrost 設定",
-    "ru": "Настройки Bifrost",
-    "hi": "Bifrost सेटिंग",
-    "ms": "Tetapan Bifrost",
-    "th": "การตั้งค่า Bifrost"
+  "模型目录与参考价格": {
+    "en": "Model directory and reference prices",
+    "ja": "モデルカタログと参考価格",
+    "ru": "Каталог моделей и справочные цены",
+    "hi": "मॉडल निर्देशिका और संदर्भ मूल्य",
+    "ms": "Direktori model dan harga rujukan",
+    "th": "ไดเรกทอรีโมเดลและราคาอ้างอิง"
   },
   "OpenAI 兼容": {
     "en": "OpenAI compatible",
@@ -3143,13 +3143,13 @@
     "ms": "Penyegerakan harga gagal. Sistem akan cuba semula secara automatik dan mengekalkan harga terakhir yang berjaya.",
     "th": "ซิงก์ราคาไม่สำเร็จ ระบบจะลองอีกครั้งโดยอัตโนมัติและเก็บราคาล่าสุดที่ซิงก์สำเร็จไว้"
   },
-  "Bifrost 参考价用于观察供应商成本和选路，models.dev 原厂公开价用于公开模型上架。两个来源均每 24 小时同步，失败时保留上次成功的数据。": {
-    "en": "Bifrost reference prices support supplier cost monitoring and routing. First-party prices from models.dev support public model onboarding. Both sources refresh every 24 hours and keep the last successful data if a refresh fails.",
-    "ja": "Bifrost の参考価格は供給元のコスト確認と経路選択に、models.dev の提供元公開価格は公開モデルの登録に使用します。両方のソースを24時間ごとに同期し、失敗した場合は前回取得したデータを使用します。",
-    "ru": "Справочные цены Bifrost используются для контроля затрат поставщиков и маршрутизации. Опубликованные разработчиками цены из models.dev используются при добавлении публичных моделей. Оба источника обновляются каждые 24 часа. При сбое сохраняются данные последней успешной синхронизации.",
-    "hi": "Bifrost के संदर्भ मूल्य आपूर्तिकर्ता की लागत देखने और रूट चुनने के काम आते हैं। models.dev पर उपलब्ध मूल प्रदाताओं के प्रकाशित मूल्य सार्वजनिक मॉडल जोड़ने में काम आते हैं। दोनों स्रोत हर 24 घंटे में सिंक होते हैं और विफलता पर पिछला सफल डेटा उपलब्ध रहता है।",
-    "ms": "Harga rujukan Bifrost digunakan untuk memantau kos pembekal dan memilih laluan. Harga yang diterbitkan oleh penyedia asal dalam models.dev digunakan untuk menyenaraikan model awam. Kedua-dua sumber disegerakkan setiap 24 jam dan mengekalkan data terakhir yang berjaya jika penyegerakan gagal.",
-    "th": "ราคาอ้างอิง Bifrost ใช้ติดตามต้นทุนผู้ให้บริการและเลือกเส้นทาง ส่วนราคาที่ผู้พัฒนาเผยแพร่ใน models.dev ใช้สำหรับเพิ่มโมเดลสาธารณะ ทั้งสองแหล่งซิงก์ทุก 24 ชั่วโมง และยังใช้ข้อมูลจากการซิงก์ครั้งล่าสุดที่สำเร็จหากเกิดข้อผิดพลาด"
+  "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 提供供应商成本与选路的参考价格。两个来源每 24 小时同步，失败时保留上次成功的数据。": {
+    "en": "models.dev lists first-party models, input and output types, and published prices. Bifrost provides reference prices for estimating supplier costs and selecting routes. Both sources refresh every 24 hours. If a refresh fails, the last successful data stays available.",
+    "ja": "models.dev は開発元のモデル、入出力形式、公開価格を提供します。Bifrost の参考価格は供給元のコスト見積もりと経路選択に使用します。どちらも24時間ごとに更新し、失敗時は前回取得したデータを保持します。",
+    "ru": "models.dev предоставляет каталог моделей разработчиков, типы входных и выходных данных и опубликованные цены. Справочные цены Bifrost используются для оценки затрат на поставщиков и выбора маршрута. Оба источника обновляются каждые 24 часа. При сбое сохраняются данные последней успешной синхронизации.",
+    "hi": "models.dev मूल प्रदाताओं के मॉडल, इनपुट और आउटपुट के प्रकार और प्रकाशित मूल्य दिखाता है। Bifrost के संदर्भ मूल्य आपूर्तिकर्ता की लागत का अनुमान लगाने और रूट चुनने में काम आते हैं। दोनों स्रोत हर 24 घंटे में सिंक होते हैं। विफलता पर पिछला सफल डेटा उपलब्ध रहता है।",
+    "ms": "models.dev menyenaraikan model pengeluar asal, jenis input dan output serta harga yang diterbitkan. Harga rujukan Bifrost digunakan untuk menganggarkan kos pembekal dan memilih laluan. Kedua-dua sumber disegerakkan setiap 24 jam. Data terakhir dikekalkan jika penyegerakan gagal.",
+    "th": "models.dev แสดงโมเดลจากผู้พัฒนา ประเภทอินพุตและเอาต์พุต และราคาที่ประกาศ ส่วนราคาอ้างอิงของ Bifrost ใช้ประเมินต้นทุนผู้ให้บริการและเลือกเส้นทาง ทั้งสองแหล่งซิงก์ทุก 24 ชั่วโมง หากซิงก์ล้มเหลวจะเก็บข้อมูลจากครั้งล่าสุดที่สำเร็จ"
   },
   "同步 models.dev 目录": {
     "en": "Sync models.dev directory",

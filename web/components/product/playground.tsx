@@ -5,7 +5,6 @@ import { APIError, newActionKey, request } from "@/lib/api-client";
 import { collection, KeySchema, ModelSchema, PlaygroundResultSchema, RequestSchema, type Model, type PlaygroundResult } from "@/lib/contracts";
 import { customerRequestReason, customerRequestResultURL, pendingRequestStatuses } from "@/lib/customer-request";
 import { compareDecimal } from "@/lib/decimal";
-import { billingLabel } from "@/lib/model-billing";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,7 +14,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { useProduct } from "./context";
-import { CacheWritePriceNote, capabilityLabels, modelTerm } from "./customer-models";
+import { PublicPriceRates, capabilityLabels } from "./customer-models";
 import { CustomerRequestResult } from "./customer-request-result";
 import { CopyButton } from "./customer-ui";
 import { FieldHelp } from "./field-help";
@@ -371,10 +370,7 @@ function ExperienceAside({ model, modelID }: { model?: Model; modelID: string })
     <Card>
       <h2 className="mb-4 font-semibold">{t("本次模型与价格")}</h2>
       {modelID && <p className="mb-4 break-all text-sm font-medium">{modelID}</p>}
-      {model ? <div className="space-y-3 border-t border-hairline pt-4">{model.prices.map((price, index) => <div key={index} className="flex flex-wrap justify-between gap-2 text-xs">
-        <span>{price.label ? billingLabel(price.label, t, price.component) : modelTerm(price.component, t)} {t("/ 每")} {price.per || "1"} {modelTerm(price.unit, t)}</span>
-        <span><Money value={price.amount_atg} /></span>
-      </div>)}<CacheWritePriceNote prices={model.prices} /></div> : !modelID && <p className="text-sm leading-7 text-ink-mute">{t("先选择一个模型，在这里核对其公布的计量价格与限制。")}</p>}
+      {model ? <div className="border-t border-hairline pt-4"><PublicPriceRates prices={model.prices} compact /></div> : !modelID && <p className="text-sm leading-7 text-ink-mute">{t("先选择一个模型，在这里核对其公布的计量价格与限制。")}</p>}
       <p className="mt-4 text-xs leading-6 text-ink-mute">{t("最终按受理时的价格与可核实的实际用量结算，页面不会预先生成虚构费用。")}</p>
     </Card>
     <div className="flex items-center gap-2 text-sm text-ink-secondary">

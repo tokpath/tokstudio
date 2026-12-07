@@ -203,7 +203,7 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
       {planNeedsBillingPermission && <Notice>{t("此待生效计划包含计费模板，需要计费模板管理权限才能编辑。")}</Notice>}
       {mixed && !planConflict && <Notice>{t("所选对象的价目不同或部分尚未定价。生效后，所有勾选对象都将使用此处填写的价目。")}</Notice>}
       {targets.length > 0 ? <ConfigurationEditor schema={priceSchema} value={JSON.stringify({ price: visiblePrice })} disabled={locked}
-        allowFollow={allowFollow} allowResolutionChanges={canEditBilling} change={editPrice} />
+        allowFollow={allowFollow} allowResolutionChanges={canEditBilling} referenceContextPrices={row.values.reference_context_prices} change={editPrice} />
         : <p className="text-sm text-ink-secondary">{t("选择定价对象后可编辑价目。")}</p>}
       <div className="max-w-sm" data-config-path="effective_at">
         <label htmlFor={timeID} className="text-sm text-ink-secondary">{t("生效时间")}{timeRequired && <span className="ml-1 text-danger" aria-hidden="true">*</span>}</label>
@@ -218,7 +218,7 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
     </> : <div className="space-y-4">{books.map(({ price }, index) => {
       const rule = pricingObject(price.rule);
       return rule.mode === "follow" ? <p key={index} className="text-sm text-ink-secondary">{t("跟随上级供货价")} × {String(rule.multiplier)}</p>
-        : <PriceRates key={index} components={rule.components} />;
+        : <PriceRates key={index} components={rule.components} contextTiers={rule.context_tiers} />;
     })}</div>}
   </form>;
 }

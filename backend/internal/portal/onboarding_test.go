@@ -14,6 +14,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/modelpricing"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 )
 
@@ -60,7 +61,11 @@ func TestPostgresOnboardingPublishesReadyRowsAndReusesReviewedFX(t *testing.T) {
 	ref := modelpricing.DirectoryModel{
 		Provider: "openai", ID: live, Name: "Chat Fixture", InputModalities: []string{"text"}, OutputModalities: []string{"text"},
 		Source: "models.dev", SourceURL: "https://models.dev",
-		Pricing: modelpricing.DirectoryPricing{Currency: "USD", Base: map[string]ledger.Decimal{"input": ledger.FromInt64(2), "output": ledger.FromInt64(5)}},
+		Pricing: modelpricing.DirectoryPricing{Currency: "USD", Base: map[string]ledger.Decimal{"input": ledger.FromInt64(2), "output": ledger.FromInt64(5)},
+			Tiers: []modelpricing.DirectoryPriceTier{
+				{AboveInputTokens: 200000, Rates: map[string]ledger.Decimal{"input": ledger.FromInt64(4)}},
+				{AboveInputTokens: 400000, Rates: map[string]ledger.Decimal{"output": ledger.Zero()}},
+			}},
 	}
 	raw, err := json.Marshal(ref)
 	if err != nil {
@@ -92,6 +97,9 @@ func TestPostgresOnboardingPublishesReadyRowsAndReusesReviewedFX(t *testing.T) {
 		rates[3].AmountATG != "14" || rates[3].BuyerID != child.Operator.ID || rates[0].Per != "1000000" {
 		t.Fatalf("wrong retail or supply rates: %+v", rates)
 	}
+	if len(rates[0].ContextRates) != 2 || rates[0].ContextRates[0].AmountATG != "42" || rates[0].ContextRates[1].AmountATG != "21" || rates[3].ContextRates[0].AmountATG != "28" {
+		t.Fatal("reviewed context prices did not use the retail and procurement multipliers", rates)
+	}
 	if _, err := a.Catalog.PublicModel(ctx, live); !errors.Is(err, gorm.ErrRecordNotFound) {
 		t.Fatal("preview touched the live catalog", err)
 	}
@@ -118,9 +126,27 @@ func TestPostgresOnboardingPublishesReadyRowsAndReusesReviewedFX(t *testing.T) {
 		if price.Scope.Kind == "supply" {
 			want = "14"
 		}
+		wantLong := "42"
+		if price.Scope.Kind == "supply" {
+			wantLong = "28"
+		}
+		tiers := price.Rule.ContextTiers
+		if len(tiers) != 2 || tiers[0].AboveInputTokens != 200000 || tiers[0].Rates["input"] != wantLong || tiers[0].Rates["cache"] != wantLong || tiers[1].Rates["output"] != "0" {
+			t.Fatal("published context schedule lost an override, cache fallback or explicit zero", tiers)
+		}
+		if _, overridden := tiers[1].Rates["input"]; overridden {
+			t.Fatal("sparse second tier should use base input")
+		}
 		if price.Rule.Components[0].Rate != want {
 			t.Fatal("published price differed from the reviewed quote", price.Rule.Components[0])
 		}
+	}
+	status, out, _ = f.call(t, http.MethodGet, "/v1/operators/"+operator+"/pricing?q="+live, nil, "")
+	mustOK(t, status, out)
+	workspace := out["items"].([]any)[0].(map[string]any)["values"].(map[string]any)
+	projection := decodeOnboardingResult[modelpricing.DirectoryPricing](t, workspace["reference_context_prices"].(map[string]any))
+	if len(projection.Tiers) != 2 || projection.Base["input"].String() != "2" || projection.Tiers[0].Rates["cache"].String() != "4" || projection.Tiers[1].Rates["output"].String() != "0" {
+		t.Fatal("wrong official context reference in standard pricing workspace", projection)
 	}
 	var childListings int64
 	if err := a.DB.Table("tokenhub_model_listings").Where("operator_id=? AND public_model_id=?", child.Operator.ID, live).Count(&childListings).Error; err != nil || childListings != 0 {
@@ -309,4 +335,32 @@ func decodeOnboardingResult[T any](t *testing.T, data map[string]any) T {
 		t.Fatal(err)
 	}
 	return result
+}
+
+func TestOnboardingContextRefreshPreservesManualSchedules(t *testing.T) {
+	meter := func(key string) modelruntime.BillingComponent {
+		return modelruntime.BillingComponent{Key: key, Per: "1000000", Unit: "token"}
+	}
+	ref := modelpricing.DirectoryModel{Source: "models.dev", Pricing: modelpricing.DirectoryPricing{Currency: "USD",
+		Base:  map[string]ledger.Decimal{"input": ledger.FromInt64(2), "output": ledger.FromInt64(5)},
+		Tiers: []modelpricing.DirectoryPriceTier{{AboveInputTokens: 200000, Rates: map[string]ledger.Decimal{"input": ledger.FromInt64(4), "output": ledger.FromInt64(9)}}}}}
+	review := onboardingRowReview{PublicModelID: "test", Official: &ref}
+	preview := onboardingPreviewResult{ReviewedAt: time.Now(), FXQuote: &payments.ReferenceFXQuote{BaseCurrency: "USD", Rate: ledger.FromInt64(1)}, Monetary: &ledger.MonetarySnapshot{AtgPerUnit: ledger.FromInt64(10)}}
+	current := catalog.PriceVersion{Published: true, Layer: "regular", Rule: catalog.PriceRule{Mode: "manual",
+		Components: []catalog.ComponentRate{{Key: "input", Per: "1000000", Unit: "token", Rate: "10"}, {Key: "output", Per: "1000", Unit: "token", Rate: "0.05"}},
+		ContextTiers: []catalog.ContextPriceTier{
+			{AboveInputTokens: 100000, Rates: map[string]string{"output": "0"}},
+			{AboveInputTokens: 300000, Rates: map[string]string{"output": "0.075"}},
+		}}}
+	plan := planOnboardingBook(&review, preview, []modelruntime.BillingComponent{meter("input"), meter("output")}, onboardingBookInput{Multiplier: "1"}, onboardingBookState{Versions: []catalog.PriceVersion{current}, Automatic: []string{"input"}}, nil, true)
+	if plan == nil || len(review.Issues) > 0 {
+		t.Fatalf("cannot reprice mixed book: %+v", review)
+	}
+	tiers := plan.Price.Rule.ContextTiers
+	if len(tiers) != 3 || tiers[0].Rates["output"] != "0" || tiers[1].Rates["input"] != "40" || tiers[1].Rates["output"] != "0" || tiers[2].Rates["input"] != "40" || tiers[2].Rates["output"] != "0.075" {
+		t.Fatal("manual or automatic tier changed at the wrong threshold", tiers)
+	}
+	if review.Prices[1].ContextRates[2].AmountATG != "75" {
+		t.Fatal("review didn't rescale manual price to displayed unit", review.Prices[1])
+	}
 }

@@ -37,8 +37,12 @@ func (a *Application) billingDetails(ctx context.Context, r usage.Request, out g
 	}
 	components := []any{}
 	displayed := ledger.Zero()
+	price, e := quote.Retail.ForUsage(quote.Billing.Billing, measurements, settlement.Usage)
+	if e != nil {
+		return e
+	}
 	componentRow := func(key, label, quantity, unit string, rate catalog.ComponentRate) (gin.H, error) {
-		single := quote.Retail
+		single := price
 		single.Components = []catalog.ComponentRate{rate}
 		exact, e := single.Charge(map[string]string{rate.Key: quantity})
 		if e != nil {
@@ -47,16 +51,16 @@ func (a *Application) billingDetails(ctx context.Context, r usage.Request, out g
 		amount, _ := ledger.Quantize(exact)
 		displayed = displayed.Add(amount)
 		description := rate.Rate + " / " + rate.Per + " " + rate.Unit
-		if quote.Retail.FactorNumerator != "1" || quote.Retail.FactorDenominator != "1" {
-			description += " × " + quote.Retail.FactorNumerator + "/" + quote.Retail.FactorDenominator
+		if price.FactorNumerator != "1" || price.FactorDenominator != "1" {
+			description += " × " + price.FactorNumerator + "/" + price.FactorDenominator
 		}
 		return gin.H{"label": label, "component": key, "quantity": quantity, "unit": unit, "price_description": description, "amount_atg": amount}, nil
 	}
-	nominal, fallback, e := quote.Retail.CacheWriteFallbackCharges(quote.Billing.Billing, measurements, settlement.Usage.CacheWriteFallback)
+	nominal, fallback, e := price.CacheWriteFallbackCharges(quote.Billing.Billing, measurements, settlement.Usage.CacheWriteFallback)
 	if e != nil {
 		return e
 	}
-	for _, rate := range quote.Retail.Components {
+	for _, rate := range price.Components {
 		quantity, exists := nominal[rate.Key]
 		if !exists {
 			continue

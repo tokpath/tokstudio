@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math/big"
+
 	"slices"
 	"strings"
 	"time"
@@ -16,24 +17,31 @@ import (
 	"gorm.io/gorm"
 )
 
+type onboardingContextRate struct {
+	AboveInputTokens int64  `json:"above_input_tokens"`
+	SourcePrice      string `json:"source_price,omitempty"`
+	AmountATG        string `json:"amount_atg"`
+}
+
 type onboardingPriceReview struct {
-	Component       string `json:"component"`
-	Label           string `json:"label"`
-	Unit            string `json:"unit"`
-	Per             string `json:"per"`
-	BuyerID         string `json:"buyer_id,omitempty"`
-	Source          string `json:"source,omitempty"`
-	SourceURL       string `json:"source_url,omitempty"`
-	SourceVersion   string `json:"source_version,omitempty"`
-	SourceProvider  string `json:"source_provider,omitempty"`
-	SourceModel     string `json:"source_model,omitempty"`
-	SourceCurrency  string `json:"source_currency,omitempty"`
-	SourceComponent string `json:"source_component,omitempty"`
-	SourcePrice     string `json:"source_price,omitempty"`
-	AmountATG       string `json:"amount_atg,omitempty"`
-	SuggestedATG    string `json:"suggested_atg,omitempty"`
-	PreviousATG     string `json:"previous_atg,omitempty"`
-	Method          string `json:"method"`
+	ContextRates    []onboardingContextRate `json:"context_rates,omitempty"`
+	Component       string                  `json:"component"`
+	Label           string                  `json:"label"`
+	Unit            string                  `json:"unit"`
+	Per             string                  `json:"per"`
+	BuyerID         string                  `json:"buyer_id,omitempty"`
+	Source          string                  `json:"source,omitempty"`
+	SourceURL       string                  `json:"source_url,omitempty"`
+	SourceVersion   string                  `json:"source_version,omitempty"`
+	SourceProvider  string                  `json:"source_provider,omitempty"`
+	SourceModel     string                  `json:"source_model,omitempty"`
+	SourceCurrency  string                  `json:"source_currency,omitempty"`
+	SourceComponent string                  `json:"source_component,omitempty"`
+	SourcePrice     string                  `json:"source_price,omitempty"`
+	AmountATG       string                  `json:"amount_atg,omitempty"`
+	SuggestedATG    string                  `json:"suggested_atg,omitempty"`
+	PreviousATG     string                  `json:"previous_atg,omitempty"`
+	Method          string                  `json:"method"`
 }
 
 func validOnboardingMultiplier(value string) bool {
@@ -78,13 +86,16 @@ func onboardingDecimal(amount *big.Rat) string {
 
 // The official directory expresses these amounts in currency per million
 // tokens. An absent cache-read discount uses the base input rate. Explicit
-// zero values are retained. Longer context tiers are disclosed in the review.
+// zero values are retained. Each context tier uses the same meter mapping.
 // Separate rates inside an aggregate meter require an operator choice.
 func onboardingOfficialRate(ref *modelpricing.DirectoryModel, component modelruntime.BillingComponent) (ledger.Decimal, string, bool) {
 	if ref == nil || component.Unit != "token" || component.Per != "1000000" {
 		return ledger.Zero(), "", false
 	}
-	rates := ref.Pricing.Base
+	return onboardingRateForMeter(ref.Pricing.Base, component)
+}
+
+func onboardingRateForMeter(rates map[string]ledger.Decimal, component modelruntime.BillingComponent) (ledger.Decimal, string, bool) {
 	key, inputKey := "", ""
 	switch component.Key {
 	case "input", "output", "input_audio_tokens", "output_audio_tokens":
@@ -194,6 +205,7 @@ func planOnboardingBook(result *onboardingRowReview, preview onboardingPreviewRe
 	}
 	known := make(map[string]bool, len(meters))
 	var missing []string
+	firstPrice := len(result.Prices)
 	for _, meter := range meters {
 		known[meter.Key] = true
 		prior := previous[meter.Key]
@@ -216,6 +228,7 @@ func planOnboardingBook(result *onboardingRowReview, preview onboardingPreviewRe
 			plan.Automatic = append(plan.Automatic, meter.Key)
 		}
 	}
+	plan.Price.Rule.ContextTiers = onboardingContextPrices(result, result.Prices[firstPrice:], preview, meters, in, current, next)
 	for key := range in.Overrides {
 		if !known[key] {
 			result.issue("价本 {scope} 的单价项 {component} 不属于当前计量模板。", "scope", label, "component", key)
@@ -239,7 +252,7 @@ func planOnboardingBook(result *onboardingRowReview, preview onboardingPreviewRe
 		return nil
 	}
 
-	changed := current == nil
+	changed := current == nil || !slices.EqualFunc(current.Rule.ContextTiers, plan.Price.Rule.ContextTiers, sameOnboardingTier)
 	for _, meter := range meters {
 		if rate, ok := next[meter.Key]; ok {
 			plan.Price.Rule.Components = append(plan.Price.Rule.Components, rate)

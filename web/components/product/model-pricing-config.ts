@@ -1,4 +1,4 @@
-import type { Entity, JSONValue, Operation } from "@/lib/contracts";
+import { Decimal, type Entity, type JSONValue, type Operation } from "@/lib/contracts";
 import { formatDecimal } from "@/lib/decimal";
 import { cacheWriteLifetimes } from "@/lib/model-billing";
 import { configurationSchema, groupResolutionPrices, resolutionPriceable, type ConfigNode } from "./operation-config";
@@ -170,7 +170,11 @@ export function priceDraftIdentity(price: RecordValue) {
     records(component.resolutions).map(size => [String(size.size), decimalIdentity(size.rate)])
       .sort(([a], [b]) => String(a).localeCompare(String(b))),
   ]).sort(([a], [b]) => String(a).localeCompare(String(b)));
-  return JSON.stringify([price.layer, price.ends_at || "", rule.mode, decimalIdentity(rule.multiplier), rates]);
+  const tiers = records(rule.context_tiers).sort((a, b) => Number(a.above_input_tokens) - Number(b.above_input_tokens)).map(tier => [
+    tier.above_input_tokens,
+    Object.entries(pricingObject(tier.rates)).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => [key, decimalIdentity(value)]),
+  ]);
+  return JSON.stringify([price.layer, price.ends_at || "", rule.mode, decimalIdentity(rule.multiplier), rates, tiers]);
 }
 
 export function priceEditorDraft(books: (PriceBook | undefined)[], layer: string, meters: RecordValue[]) {
@@ -179,7 +183,7 @@ export function priceEditorDraft(books: (PriceBook | undefined)[], layer: string
     if (!book) return empty;
     const rule = pricingObject(book.price.rule);
     return projectPriceDraft({ layer, rule: rule.mode === "follow"
-      ? { mode: "follow", multiplier: rule.multiplier ?? "1" } : { mode: "manual", components: records(rule.components) },
+      ? { mode: "follow", multiplier: rule.multiplier ?? "1" } : { mode: "manual", components: records(rule.components), context_tiers: records(rule.context_tiers) },
       ...(layer === "promotion" && book.price.ends_at && { ends_at: book.price.ends_at }),
     }, meters);
   });
@@ -194,7 +198,7 @@ export function projectPriceDraft(draft: RecordValue, meters: RecordValue[]): Re
   if (rule.mode !== "manual") return draft;
   const saved = groupResolutionPrices(records(rule.components));
   const byKey = new Map(saved.map(item => [item.key, item]));
-  const components = groupResolutionPrices(meters).map(meter => {
+  const components = groupResolutionPrices(meters).map((meter): RecordValue => {
     const prior = byKey.get(meter.key);
     if (!prior || prior.unit !== meter.unit) return { ...meter, rate: "" };
     const editable = resolutionPriceable(String(meter.key), String(meter.unit));
@@ -203,7 +207,54 @@ export function projectPriceDraft(draft: RecordValue, meters: RecordValue[]): Re
     const resolutions = [...records(meter.resolutions).filter(row => !reservedSizes.has(row.size)), ...priorSizes];
     return { ...meter, per: prior.per || meter.per, rate: prior.rate ?? "", ...(editable ? { resolutions } : {}) };
   });
-  return { ...draft, rule: { ...rule, components } };
+  const nextRule: RecordValue = { ...rule, components };
+  const tokenKeys = new Set(components.filter(meter => meter.unit === "token").map(meter => meter.key));
+  if (!tokenKeys.size) delete nextRule.context_tiers;
+  else if (Array.isArray(rule.context_tiers)) nextRule.context_tiers = records(rule.context_tiers).map(tier => ({
+    ...tier, rates: Object.fromEntries(Object.entries(pricingObject(tier.rates)).filter(([key]) => tokenKeys.has(key))),
+  }));
+  return { ...draft, rule: nextRule };
+}
+
+const priceFractionDigits = 24;
+
+function rateAtoms(value: JSONValue | undefined) {
+  if (typeof value !== "string" || !Decimal.safeParse(value).success) return undefined;
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole + fraction.padEnd(priceFractionDigits, "0"));
+}
+
+function referenceTierRate(base: JSONValue | undefined, sourceBase: JSONValue | undefined, sourceTier: JSONValue | undefined) {
+  const baseAtoms = rateAtoms(base), sourceBaseAtoms = rateAtoms(sourceBase), sourceTierAtoms = rateAtoms(sourceTier);
+  if (!baseAtoms || !sourceBaseAtoms || sourceTierAtoms === undefined || sourceTierAtoms === sourceBaseAtoms) return undefined;
+  const numerator = baseAtoms * sourceTierAtoms;
+  const rounded = (2n * numerator + sourceBaseAtoms) / (2n * sourceBaseAtoms);
+  if (numerator > 0n && rounded === 0n) return undefined;
+  const digits = rounded.toString().padStart(priceFractionDigits + 1, "0");
+  const fraction = digits.slice(-priceFractionDigits).replace(/0+$/, "");
+  const value = digits.slice(0, -priceFractionDigits) + (fraction ? `.${fraction}` : "");
+  return Decimal.safeParse(value).success ? value : undefined;
+}
+
+export function fillReferenceContextTiers(items: JSONValue[], meters: RecordValue[], reference: JSONValue): JSONValue[] {
+  const directory = pricingObject(reference);
+  const referenceBase = pricingObject(directory.base);
+  const suggestions = new Map(records(directory.tiers).map(tier => {
+    const referenceRates = pricingObject(tier.rates);
+    const rates = Object.fromEntries(meters.flatMap(meter => {
+      const key = String(meter.key);
+      const amount = referenceTierRate(meter.rate, referenceBase[key], referenceRates[key]);
+      return amount === undefined ? [] : [[key, amount]];
+    }));
+    return [tier.above_input_tokens, rates] as const;
+  }));
+  const thresholds = new Set(items.map(item => pricingObject(item).above_input_tokens));
+  const existing = items.map(item => {
+    const tier = pricingObject(item);
+    const rates = suggestions.get(tier.above_input_tokens);
+    return rates ? { ...tier, rates: { ...rates, ...pricingObject(tier.rates) } } : item;
+  });
+  return [...existing, ...[...suggestions].flatMap(([above_input_tokens, rates]) => thresholds.has(above_input_tokens) ? [] : [{ above_input_tokens, rates }])];
 }
 
 export function priceMeters(row: Entity, profiles: BillingProfiles, edited: boolean) {

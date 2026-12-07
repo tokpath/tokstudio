@@ -63,6 +63,7 @@ type modelsDevModel struct {
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
 	CanonicalID string   `json:"canonical_model_id"`
+	Type        string   `json:"type"`
 	Aliases     []string `json:"aliases"`
 	Modalities  struct {
 		Input  []string `json:"input"`
@@ -140,7 +141,8 @@ func parseDirectoryModel(provider, lab, providerName, id string, raw json.RawMes
 	}
 	model := DirectoryModel{
 		Provider: provider, ProviderName: directoryText(providerName, provider), ID: id, Name: directoryText(in.Name, id),
-		CanonicalID: in.CanonicalID, InputModalities: directoryModalities(in.Modalities.Input), OutputModalities: directoryModalities(in.Modalities.Output),
+		CanonicalID: in.CanonicalID, Type: directoryText(in.Type, ""),
+		InputModalities: directoryModalities(in.Modalities.Input), OutputModalities: directoryModalities(in.Modalities.Output),
 		Limits: in.Limits, Pricing: pricing, Status: directoryText(in.Status, ""), LastUpdated: directoryText(in.LastUpdated, in.ReleaseDate),
 		Source: "models.dev", SourceURL: ModelsDevSourceURL,
 	}

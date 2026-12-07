@@ -180,7 +180,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 				return modelruntime.ErrUsageUnknown
 			}
 		}
-		exact, e := quote.Retail.ChargeUsage(quote.Billing.Billing, q, usage.CacheWriteFallback)
+		exact, e := quote.Retail.ChargeUsage(quote.Billing.Billing, q, usage)
 		if e != nil {
 			return e
 		}
@@ -221,7 +221,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 			if hold == nil {
 				return ErrConflict
 			}
-			exact, e := price.ChargeUsage(quote.Billing.Billing, q, usage.CacheWriteFallback)
+			exact, e := price.ChargeUsage(quote.Billing.Billing, q, usage)
 			if e != nil {
 				return e
 			}

@@ -11,7 +11,7 @@ import { ConfigurationEditor } from "./operation-config-editor";
 import { configurationSchema, configDefaults } from "./operation-config";
 import { priceDraft } from "./pricing-cards";
 import { cacheWriteFallbackHelp } from "@/lib/model-billing";
-import type { Entity, JSONValue, Model } from "@/lib/contracts";
+import { ModelSchema, type Entity, type JSONValue, type Model } from "@/lib/contracts";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -153,6 +153,23 @@ it("explains cache write fallback rates only on models with a published cache wr
   const cached: Model = { ...normal, id: "with-cache", prices: [...normal.prices, { component: "cache_write_5m", amount_atg: "0", per: "1000", unit: "token" }] };
   render(<ModelCatalog models={[normal, cached]} />);
   expect(screen.getAllByText(cacheWriteFallbackHelp)).toHaveLength(1);
+});
+
+it("shows base, long-context, and scheduled rates from the public catalog contract", () => {
+  const price = { component: "input", amount_atg: "1", per: "1000000", unit: "token" };
+  const model = ModelSchema.parse({
+    id: "tiered", name: "tiered", capabilities: ["chat"], status: "available",
+    prices: [{ ...price, context_tiers: [{ above_input_tokens: 100_000, amount_atg: "0" }] }],
+    upcoming_changes: [{ id: "change", kind: "price", status: "scheduled", effective_at: "2030-01-01T00:00:00Z",
+      prices: [{ ...price, context_tiers: [{ above_input_tokens: 200_000, amount_atg: "3" }] }],
+    }],
+  });
+  render(<ModelCatalog models={[model]} />);
+  const currentTier = screen.getByText("超过 100,000 输入 Token").parentElement!;
+  expect(within(currentTier.parentElement!).getByText("基础单价")).toBeTruthy();
+  expect(within(currentTier).getByLabelText("0 ATG")).toBeTruthy();
+  fireEvent.click(screen.getByText("计划变更 · 价格"));
+  expect(within(screen.getByText("超过 200,000 输入 Token").parentElement!).getByLabelText("3 ATG")).toBeTruthy();
 });
 
 it("shows no renewal form for lifetime credits and binds changed-term consent to the displayed quote", async () => {

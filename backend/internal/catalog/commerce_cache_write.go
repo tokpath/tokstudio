@@ -130,12 +130,16 @@ func (p ResolvedPrice) CacheWriteFallbackCharges(billing *modelruntime.BillingPr
 }
 
 // ChargeUsage settles verified quantities against one accepted price book.
-func (p ResolvedPrice) ChargeUsage(billing *modelruntime.BillingProfile, quantities, unmatched map[string]string) (*big.Rat, error) {
-	nominal, fallback, err := p.CacheWriteFallbackCharges(billing, quantities, unmatched)
+func (p ResolvedPrice) ChargeUsage(billing *modelruntime.BillingProfile, quantities map[string]string, usage modelruntime.Usage) (*big.Rat, error) {
+	price, err := p.ForUsage(billing, quantities, usage)
 	if err != nil {
 		return nil, err
 	}
-	total, err := p.Charge(nominal)
+	nominal, fallback, err := price.CacheWriteFallbackCharges(billing, quantities, usage.CacheWriteFallback)
+	if err != nil {
+		return nil, err
+	}
+	total, err := price.charge(nominal)
 	if err != nil || len(fallback) == 0 {
 		return total, err
 	}
@@ -145,7 +149,7 @@ func (p ResolvedPrice) ChargeUsage(billing *modelruntime.BillingProfile, quantit
 			return nil, err
 		}
 	}
-	factor, err := p.Factor()
+	factor, err := price.Factor()
 	if err != nil {
 		return nil, err
 	}

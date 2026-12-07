@@ -743,6 +743,110 @@
     "ms": "Harga asas seunit",
     "th": "ราคาพื้นฐานต่อหน่วย"
   },
+  "上下文价格档位": {
+    "en": "Context pricing tiers",
+    "ja": "コンテキスト別の価格帯",
+    "ru": "Тарифы по длине контекста",
+    "hi": "कॉन्टेक्स्ट के मूल्य स्तर",
+    "ms": "Peringkat harga konteks",
+    "th": "ขั้นราคาตามความยาวบริบท"
+  },
+  "上下文档位": {
+    "en": "Context tier",
+    "ja": "コンテキストの価格帯",
+    "ru": "Тарифный уровень контекста",
+    "hi": "कॉन्टेक्स्ट स्तर",
+    "ms": "Peringkat konteks",
+    "th": "ขั้นราคาตามบริบท"
+  },
+  "上下文档位 {index}": {
+    "en": "Context tier {index}",
+    "ja": "コンテキストの価格帯 {index}",
+    "ru": "Тарифный уровень контекста {index}",
+    "hi": "कॉन्टेक्स्ट स्तर {index}",
+    "ms": "Peringkat konteks {index}",
+    "th": "ขั้นราคาตามบริบท {index}"
+  },
+  "添加上下文档位": {
+    "en": "Add context tier",
+    "ja": "コンテキストの価格帯を追加",
+    "ru": "Добавить тарифный уровень контекста",
+    "hi": "कॉन्टेक्स्ट स्तर जोड़ें",
+    "ms": "Tambah peringkat konteks",
+    "th": "เพิ่มขั้นราคาตามบริบท"
+  },
+  "移除上下文档位 {index}": {
+    "en": "Remove context tier {index}",
+    "ja": "コンテキストの価格帯 {index} を削除",
+    "ru": "Удалить тарифный уровень контекста {index}",
+    "hi": "कॉन्टेक्स्ट स्तर {index} हटाएँ",
+    "ms": "Alih keluar peringkat konteks {index}",
+    "th": "นำขั้นราคาตามบริบท {index} ออก"
+  },
+  "输入 Token 门槛": {
+    "en": "Input token threshold",
+    "ja": "入力トークン数のしきい値",
+    "ru": "Порог по входным токенам",
+    "hi": "इनपुट टोकन की सीमा",
+    "ms": "Ambang token input",
+    "th": "เกณฑ์จำนวนโทเค็นอินพุต"
+  },
+  "档位单价": {
+    "en": "Tier rates",
+    "ja": "価格帯の単価",
+    "ru": "Ставки тарифного уровня",
+    "hi": "स्तर की दरें",
+    "ms": "Kadar peringkat",
+    "th": "ราคาต่อหน่วยของขั้นนี้"
+  },
+  "请输入大于 0 的输入 Token 数。": {
+    "en": "Enter an input token count greater than 0.",
+    "ja": "0 より大きい入力トークン数を入力してください。",
+    "ru": "Введите число входных токенов больше 0.",
+    "hi": "0 से बड़ी इनपुट टोकन संख्या दर्ज करें।",
+    "ms": "Masukkan bilangan token input yang lebih besar daripada 0.",
+    "th": "ป้อนจำนวนโทเค็นอินพุตที่มากกว่า 0"
+  },
+  "输入 Token 门槛不能重复。": {
+    "en": "Each input token threshold must be unique.",
+    "ja": "入力トークン数のしきい値は重複できません。",
+    "ru": "Пороги по входным токенам не должны повторяться.",
+    "hi": "हर इनपुट टोकन सीमा अलग होनी चाहिए।",
+    "ms": "Setiap ambang token input mestilah unik.",
+    "th": "เกณฑ์จำนวนโทเค็นอินพุตแต่ละขั้นต้องไม่ซ้ำกัน"
+  },
+  "请先填写该 Token 计量项目的基础单价。": {
+    "en": "Enter the base rate for this token component first.",
+    "ja": "先にこのトークン計量項目の基本単価を入力してください。",
+    "ru": "Сначала введите базовую ставку для этого показателя в токенах.",
+    "hi": "पहले इस टोकन माप मद की मूल दर दर्ज करें।",
+    "ms": "Masukkan kadar asas bagi komponen token ini terlebih dahulu.",
+    "th": "กรอกราคาพื้นฐานของรายการโทเค็นนี้ก่อน"
+  },
+  "按整次请求的输入 Token 数选择超过的最高门槛。该档位未设置单价的项目使用基础单价。": {
+    "en": "The entire request uses the highest tier whose input token threshold it exceeds. Components without a rate in that tier use the base rate.",
+    "ja": "リクエスト全体に、入力トークン数がしきい値を超えた価格帯のうち最も高いものが適用されます。その価格帯に単価がない項目には基本単価が適用されます。",
+    "ru": "Ко всему запросу применяется самый высокий тарифный уровень, для которого число входных токенов превышает порог. Для показателей без ставки на этом уровне действует базовая ставка.",
+    "hi": "पूरे अनुरोध पर वह सबसे ऊँचा स्तर लागू होता है जिसकी सीमा इनपुट टोकन की संख्या पार करती है। उस स्तर में जिन मदों की दर तय नहीं है, उन पर मूल दर लागू होती है।",
+    "ms": "Seluruh permintaan menggunakan peringkat tertinggi yang ambang token inputnya dilepasi. Komponen tanpa kadar pada peringkat itu menggunakan kadar asas.",
+    "th": "คำขอทั้งรายการใช้ขั้นราคาสูงสุดที่จำนวนโทเค็นอินพุตเกินเกณฑ์ รายการที่ไม่มีราคาต่อหน่วยในขั้นนั้นจะใช้ราคาพื้นฐาน"
+  },
+  "填入官方参考档位": {
+    "en": "Fill official reference tiers",
+    "ja": "公式参考価格帯を入力",
+    "ru": "Заполнить по официальным тарифам",
+    "hi": "आधिकारिक संदर्भ स्तर भरें",
+    "ms": "Isi peringkat rujukan rasmi",
+    "th": "กรอกขั้นราคาอ้างอิงทางการ"
+  },
+  "按官方价目倍率和已填写的 ATG 基础单价补齐档位。缺少换算依据的单价可手动填写。": {
+    "en": "Fill missing tier rates using official price ratios and the ATG base rates already entered. Enter rates manually where conversion is unavailable.",
+    "ja": "公式価格の比率と入力済みの ATG 基本単価を使って、空欄の価格帯単価を補います。換算できない単価は手入力できます。",
+    "ru": "Пропуски заполняются по соотношению официальных цен и введённым базовым ставкам ATG. Если пересчёт невозможен, укажите ставку вручную.",
+    "hi": "खाली स्तर दरें आधिकारिक मूल्य अनुपात और दर्ज की गई मूल ATG दरों से भरें। जहाँ रूपांतरण उपलब्ध नहीं है, वहाँ दरें मैन्युअल रूप से भरें।",
+    "ms": "Isi kadar peringkat yang kosong menggunakan nisbah harga rasmi dan kadar asas ATG yang telah dimasukkan. Masukkan kadar secara manual jika penukaran tidak tersedia.",
+    "th": "เติมราคาขั้นที่ว่างด้วยอัตราส่วนราคาอ้างอิงทางการและราคาพื้นฐาน ATG ที่กรอกไว้ หากแปลงราคาไม่ได้ให้กรอกด้วยตนเอง"
+  },
   "公开模型": {
     "en": "Public model",
     "ja": "公開モデル",

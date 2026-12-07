@@ -13,6 +13,82 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 )
 
+func TestBifrostAnthropicChatAndResponsesUseMessages(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var body struct {
+			Model    string          `json:"model"`
+			Messages json.RawMessage `json:"messages"`
+			Stream   bool            `json:"stream"`
+		}
+		if err := json.NewDecoder(req.Body).Decode(&body); err != nil || body.Model != "claude-fable-5" ||
+			!strings.Contains(string(body.Messages), "hello") || req.URL.Path != "/v1/messages" ||
+			req.Header.Get("x-api-key") != "platform-secret-do-not-log" {
+			t.Errorf("unexpected Anthropic Messages request to %s: %+v (%v)", req.URL.Path, body, err)
+		}
+		if !body.Stream {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"id":"msg_test","type":"message","role":"assistant","model":"claude-fable-5","content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":2,"output_tokens":1}}`)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, event := range []struct{ kind, data string }{
+			{"message_start", `{"type":"message_start","message":{"id":"msg_test","type":"message","role":"assistant","model":"claude-fable-5","content":[],"stop_reason":null,"usage":{"input_tokens":2,"output_tokens":0}}}`},
+			{"content_block_start", `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`},
+			{"content_block_delta", `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}`},
+			{"content_block_stop", `{"type":"content_block_stop","index":0}`},
+			{"message_delta", `{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}`},
+			{"message_stop", `{"type":"message_stop"}`},
+		} {
+			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.kind, event.data)
+		}
+	}))
+	t.Cleanup(server.Close)
+	endpoint := server.URL + "/v1/messages"
+	b, err := NewBifrost(t.Context(), BifrostConfig{
+		AllowTestLoopback: true, Providers: []string{"anthropic"}, Credentials: testCredentials{},
+		EndpointGuard: func(_ context.Context, url string) error {
+			if url != endpoint {
+				return ErrInvalidRequest
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	for _, tc := range []struct {
+		operation Operation
+		body      string
+	}{
+		{Chat, `{"model":"public-model","messages":[{"role":"user","content":"hello"}],"max_tokens":16,"stream":%t}`},
+		{Responses, `{"model":"public-model","input":"hello","max_output_tokens":16,"stream":%t}`},
+	} {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%t", tc.operation, stream), func(t *testing.T) {
+				request, err := DecodeProtocol("request", tc.operation, []byte(fmt.Sprintf(tc.body, stream)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				attempt := testAttempt(endpoint, DefaultBilling(tc.operation).Capability(tc.operation, stream))
+				attempt.Provider, attempt.UpstreamModel = "anthropic", "claude-fable-5"
+				var events strings.Builder
+				out, err := b.Execute(t.Context(), attempt, request, func(_ context.Context, event Event) error {
+					events.Write(event.Data)
+					return nil
+				})
+				body := string(out.Output)
+				if stream {
+					body = events.String()
+				}
+				if err != nil || out.State != "completed" || !out.Usage.Reliable || !strings.Contains(body, `"ok"`) {
+					t.Fatalf("state=%s usage=%+v output=%s error=%v", out.State, out.Usage, body, err)
+				}
+			})
+		}
+	}
+}
+
 func TestMessagesOnChatOnlyModel(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var body struct {

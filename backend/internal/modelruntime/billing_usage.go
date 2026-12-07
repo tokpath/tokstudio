@@ -171,7 +171,11 @@ func measureBilledUsage(response any, c Capability, r Request, body map[string]a
 		evidence[component.Key] = text
 	}
 	encoded, _ := json.Marshal(evidence)
-	return Usage{Reliable: true, Source: "normalized_quantities", Measurements: measurements, Evidence: encoded, CacheWriteFallback: fallback}
+	var inputTokens string
+	if tokens.inputVerified {
+		inputTokens = tokens.input.FloatString(0)
+	}
+	return Usage{Reliable: true, Source: UsageSourceNormalized, Measurements: measurements, Evidence: encoded, InputTokens: inputTokens, CacheWriteFallback: fallback}
 }
 func imageOutputFacts(item BillingItem, r Request, body map[string]any, facts map[string]*big.Rat) bool {
 	data, ok := outputImages(body)

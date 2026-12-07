@@ -3,12 +3,15 @@ package modelruntime
 import (
 	"encoding/json"
 	"math/big"
+
+	"github.com/maximhq/bifrost/core/schemas"
 )
 
 type tokenFacts struct {
 	input, output, cache        *big.Rat
 	inputDetails, outputDetails map[string]any
 	cacheWrites                 cacheWriteFacts
+	inputVerified               bool
 }
 
 func readTokenFacts(response any, c Capability, body map[string]any, nativeDetails map[string]any, anthropic anthropicCacheEvidence) tokenFacts {
@@ -21,6 +24,7 @@ func readTokenFacts(response any, c Capability, body map[string]any, nativeDetai
 	if op != Embedding {
 		capability.UsageRules = append(capability.UsageRules, UsageRule{Component: "output", Unit: "token", Path: output})
 	}
+	inputReported := true
 	if op != Chat && op != Embedding && op != Responses {
 		fields, _ := body["usage"].(map[string]any)
 		if total, ok := numeric(fields["total_tokens"]); !ok || total.Sign() == 0 {
@@ -33,6 +37,7 @@ func readTokenFacts(response any, c Capability, body map[string]any, nativeDetai
 		if !ok || total.Sign() == 0 {
 			return tokenFacts{}
 		}
+		_, inputReported = fields["input_tokens"]
 		normalized := map[string]any{}
 		for key, value := range fields {
 			normalized[key] = value
@@ -82,6 +87,14 @@ func readTokenFacts(response any, c Capability, body map[string]any, nativeDetai
 		body = nested
 	}
 	fields, _ := body["usage"].(map[string]any)
+	if out.input != nil && out.input.IsInt() && inputReported {
+		estimation, _ := fields["estimation"].(map[string]any)
+		_, countReported := numeric(fields[input[1:]])
+		out.inputVerified = countReported && estimation["prompt"] != true
+		if out.input.Sign() == 0 && op == Responses {
+			out.inputVerified = out.inputVerified && responseInputZeroReported(response)
+		}
+	}
 	if op == Chat || op == Embedding {
 		out.inputDetails, _ = fields["prompt_tokens_details"].(map[string]any)
 		out.outputDetails, _ = fields["completion_tokens_details"].(map[string]any)
@@ -127,6 +140,19 @@ func readTokenFacts(response any, c Capability, body map[string]any, nativeDetai
 	}
 	return out
 }
+
+func responseInputZeroReported(response any) bool {
+	switch response := response.(type) {
+	case *schemas.BifrostResponsesResponse:
+		return response.Usage != nil && response.Usage.InputTokensExplicitZero
+	case *schemas.BifrostStreamChunk:
+		r := response.BifrostResponsesStreamResponse
+		return r != nil && r.Response != nil && r.Response.Usage != nil && r.Response.Usage.InputTokensExplicitZero
+	default:
+		return true
+	}
+}
+
 func (f tokenFacts) part(direction, modality string, r Request, body map[string]any) (*big.Rat, *big.Rat) {
 	total, details := f.input, f.inputDetails
 	if direction == "output" {

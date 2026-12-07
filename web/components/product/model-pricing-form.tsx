@@ -14,8 +14,8 @@ import { PriceRates } from "./pricing-cards";
 import { ModelPriceEditor } from "./model-price-editor";
 import { ModelPricingTargets } from "./model-pricing-targets";
 import {
-  billingOperationNames, billingProfileIdentity, groupBillingProfiles, modelBillingProfiles, modelPriceBooks,
-  priceDraftIdentity, priceEditorDraft, priceMeters, priceTargetScope, pricingEditorSchemas, pricingObject,
+  billingOperationNames, billingProfileIdentity, groupBillingProfiles, inheritedModelPriceBooks, modelBillingProfiles, modelPriceBooks,
+  priceBookForTarget, priceDraftIdentity, priceEditorDraft, priceMeters, priceTargetScope, pricingEditorSchemas, pricingObject,
   projectPriceDraft, selectedPriceBooks,
 } from "./model-pricing-config";
 
@@ -42,6 +42,7 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
   const [profiles] = useState(() => modelBillingProfiles(row));
   const [groups] = useState(() => groupBillingProfiles(profiles));
   const [books] = useState(() => modelPriceBooks(row));
+  const [inheritedBooks] = useState(() => inheritedModelPriceBooks(row));
   const [layer, setLayer] = useState("regular");
   const [targets, setTargets] = useState(() => {
     const { plannedTargets } = selectedPriceBooks(books, [""], layer);
@@ -65,7 +66,7 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
   const changedOperations = canEditBilling ? selected.filter(op => profileKey !== billingProfileIdentity(profiles[op])) : [];
   const draftProfiles = { ...profiles, ...Object.fromEntries(changedOperations.map(op => [op, profile])) };
   const meters = priceMeters(row, draftProfiles, changedOperations.length > 0);
-  const { draft: initialPrice, mixed } = priceEditorDraft(selectedBooks, layer, meters);
+  const { draft: initialPrice, mixed } = priceEditorDraft(selectedBooks.map((book, index) => book ?? priceBookForTarget(inheritedBooks, targets[index], layer)), layer, meters);
   const visiblePrice = priceEdits ? projectPriceDraft(priceEdits, meters) : initialPrice;
   const priceChanged = targets.length > 0 && priceDraftIdentity(visiblePrice) !== priceDraftIdentity(initialPrice);
   const existingPlan = plan?.operations || [];
@@ -199,7 +200,7 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
       </div>
     </details>
     {canEditPrices ? <>
-      <ModelPricingTargets operatorID={operatorID} allowDownstream={allowDownstream} books={books} layer={layer} targets={targets}
+      <ModelPricingTargets operatorID={operatorID} allowDownstream={allowDownstream} books={[...books, ...inheritedBooks]} layer={layer} targets={targets}
         disabled={locked} onChange={choosePriceTargets} />
       {existingPlan.length > 0 && <Notice>{t("正在编辑待生效的计费与价格计划。")} {selectedLabel(existingPlan)}</Notice>}
       {planConflict && <Notice>

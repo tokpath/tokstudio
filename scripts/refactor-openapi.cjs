@@ -249,7 +249,7 @@ const workspace=add('get','/v1/me/{resource}/workspace','Typed operational works
 const referenceKinds=['branding-brands','models','scope-subjects','customers','plans','orders','receipts','credentials','supplier-models','pricing-models','cost-suppliers','cost-models','merchants','supplier-methods','buyers','suppliers','purchase-quotes','campaigns'];
 for(const base of['/v1/me','/v1/operators/{operatorId}'])add('get',base+'/references/{reference}','Permission-scoped name/ID selector; bounded server search and cursor','ReferencePage',null,'browser',{parameters:[...(base.includes('operatorId')?[{name:'operatorId',in:'path',required:true,schema:str}]:[]),{name:'reference',in:'path',required:true,schema:{type:'string',enum:referenceKinds}},query('q','Search by actual name or ID; at most 200 characters'),query('cursor','Cursor returned by next_cursor'),query('public_model_id','For supplier-models: offer models supporting at least one public operation'),query('provider_id','For cost-models: limit choices to this supplier'),...(base.includes('operatorId')?[{name:'buyer_id',in:'query',required:false,schema:uuid,description:'For models only: an exact direct child operator. Adds its actual authorization_version; without this query, authorization_version is omitted.'}]:[])]});
 schemas.ModelReferenceDefaults=obj({
-  public_model_id:str,identity:str,expected_version:integer,listing_version:integer,authorization_version:integer,
+  public_model_id:str,pool_id:uuid,call_name:str,identity:str,expected_version:integer,listing_version:integer,authorization_version:integer,
   model_enabled:{...bool,description:'With purpose=listing, whether the platform has enabled the public model. Omitted when the model is outside the operator’s scope and only its own pending change is shown.'},
   can_enable:{...bool,description:'With purpose=listing, whether the public model is enabled and the operator has all required upstream authorizations.'},
   listing_enabled:{...bool,description:'With purpose=listing, whether the current operator has an enabled listing.'},
@@ -520,8 +520,47 @@ const officialModelReferences=add('get','/v1/operators/{operatorId}/references/o
 officialModelReferences.parameters.push(query('q','Model name, exact ID, or alias. At most 200 characters.'),
   query('provider','Optional models.dev provider ID. For Gemini, google or gemini selects Google.'));
 Object.assign(schemas, browserResponseSchemas('supplier-connection-contracts.ts'));
+Object.assign(schemas, browserResponseSchemas('model-pool-contracts.ts'));
+add('get','/v1/public/model-pools','Published model pools in the current storefront',collection('ModelPoolOption'),null,'public');
+add('get','/v1/me/model-pools','Published model pools available to this customer',collection('ModelPoolOption'));
+const poolFilter={...query('pool_id','Select the pool. Model call names are unique within this pool.'),schema:uuid};
+paths['/v1/public/models'].get.parameters.push(poolFilter);
+paths['/v1/me/models'].get.parameters.push(poolFilter,{...query('key_id','Show models in this customer’s active Key’s pool and apply its model allowlist.'),schema:uuid});
+modelReferences.parameters.push(poolFilter);
+const poolPricingView=paths['/v1/operators/{operatorId}/pricing'].get;
+poolPricingView.parameters.push(poolFilter,query('pool_cursor','Cursor for the next page of pool summaries.'),query('model_id','Open the pricing details of one model in the selected pool.'),
+  {...query('summary_only','Load the pool list without individual model price books.'),schema:bool});
+schemas.PoolPricingPage={...schemas.ResourcePage,properties:{
+  ...schemas.ResourcePage.properties,pricing_pools:array(ref('PricingPool')),next_pool_cursor:str,
+}};
+poolPricingView.responses['200'].content=json('PoolPricingPage');
+schemas.CreateModelKeyInput = {
+  ...schemas.KeyInput,
+  properties: {...schemas.KeyInput.properties,pool_id:{...uuid,description:'The published pool to bind to this new customer Key. The binding lasts for the lifetime of the Key.'}},
+};
+paths['/v1/me/keys'].post.requestBody.content=json('CreateModelKeyInput');
 const setupAccess={'x-required-permission':'catalog.manage','x-platform-only':true};
 const setupBase='/v1/operators/{operatorId}/';
+const poolsPath=setupBase+'model-pools';
+const poolPath=poolsPath+'/{poolId}';
+const poolRead={'x-required-permissions-any':['catalog.manage','sales.manage']};
+const poolSales={'x-required-permission':'sales.manage'};
+const buyerFilter={...query('buyer_id','Include the grant to this direct child operator.'),schema:uuid};
+const poolPage=add('get',poolsPath,'List the model pools visible to this operator',collection('ModelPool'),null,'browser',poolRead);
+poolPage.parameters.push(poolFilter,buyerFilter,query('q','Search pool or model name.'),query('cursor','Next page cursor.'));
+add('get',poolPath,'Read a visible pool’s description and publication state','ModelPool',null,'browser',poolRead).parameters.push(buyerFilter);
+add('post',poolsPath,'Create or edit a pool’s name and description','ModelPool',obj({
+  id:uuid,name:{...str,maxLength:200},description:{...str,maxLength:1000,description:'Plain text displayed to customers when selecting a pool. An empty string clears it.'},
+  expected_version:integer,
+},['name']),'browser',setupAccess);
+add('delete',poolPath,'Remove an unused model pool','CommandResult',obj({expected_version:integer}),'browser',setupAccess);
+const poolMembers=add('get',poolPath+'/models','Browse public model records and their technical configuration in one pool','ResourcePage',null,'browser',setupAccess);
+poolMembers.parameters.push(query('q','Search by call name or record ID.'),query('cursor','Next page cursor.'));
+const poolFlag={enabled:bool,expected_version:integer,effective_at:timestamp,evidence:str};
+add('post',poolPath+'/listing','Publish or withdraw a pool for this operator','CommandResult',obj(poolFlag,['enabled','expected_version']),'browser',poolSales);
+add('post',poolPath+'/authorization','Grant or withdraw access to a whole pool for one direct child','CommandResult',obj({...poolFlag,buyer_id:uuid},['buyer_id','enabled','expected_version']),'browser',poolSales);
+paths[setupBase+'catalog'].get.parameters.push(poolFilter);
+paths[setupBase+'routes'].get.parameters.push(poolFilter,query('model_id','Select this exact public model record.'));
 const supplierConnections=setupBase+'supplier-connections';
 const supplierConnection=supplierConnections+'/{connectionId}';
 add('get',supplierConnections,'List platform supplier connections including existing API credentials','SupplierConnectionList',null,'browser',setupAccess);
@@ -542,8 +581,8 @@ const supplierBatchRow=obj({model:str,adapter:str,operations:array(str),streamin
 schemas.SupplierModelBatchResult=obj({connection_id:str,items:array(obj({model:str,adapter:str,id:str,status:modelSetupStatus}))});
 const supplierBatch=add('post',setupBase+'supplier-model-batches','Save a supplier connection and its selected models together','SupplierModelBatchResult',obj({connection_id:str,name:str,base_url:str,api_key:{...str,writeOnly:true},adapter:str,expected_version:integer,models:idsPerBatch(supplierBatchRow)},['models']),'browser',setupAccess);
 supplierBatch.description='Select an existing connection or supply a new supplier name, API base URL and key. Each model has its own upstream ID, protocol and capabilities. This operation uses the local reference directory and does not require upstream model discovery.';
-schemas.PublicModelBatchResult=obj({items:array(obj({id:str,status:modelSetupStatus}))});
-add('post',setupBase+'public-model-batches','Create name-only public model drafts and skip existing IDs','PublicModelBatchResult',obj({model_ids:idsPerBatch(str)}),'browser',setupAccess);
+schemas.PublicModelBatchResult=obj({items:array(obj({id:str,call_name:str,status:modelSetupStatus}))});
+add('post',setupBase+'public-model-batches','Add public models by call name within the selected pool','PublicModelBatchResult',obj({pool_id:uuid,model_ids:idsPerBatch(str)},['model_ids']),'browser',setupAccess);
 paths[setupBase+'providers'].get.parameters.push(
   {name:'sort',in:'query',required:false,schema:{type:'string',enum:['name','supplier_name','provider','model'],default:'name'}},
   {name:'direction',in:'query',required:false,schema:{type:'string',enum:['asc','desc'],default:'asc'}}

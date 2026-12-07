@@ -49,6 +49,7 @@ func (a *Application) customerRoutes(r *gin.RouterGroup) {
 	r.GET("/account/closure", a.closureStatus)
 	r.GET("/credits", a.credits)
 	r.GET("/models", a.models)
+	r.GET("/model-pools", a.publishedModelPools)
 	r.GET("/plans/catalog", a.plans)
 	r.GET("/plans", a.subscriptions)
 	r.GET("/plans/:id/offers", a.offers)
@@ -189,13 +190,63 @@ func (a *Application) publicContext(c *gin.Context) {
 	}
 	c.JSON(200, result)
 }
+func (a *Application) publishedModelPools(c *gin.Context) {
+	op, err := a.publicOperator(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	pools, err := a.Catalog.PublishedPools(c.Request.Context(), op.ID)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	items := make([]gin.H, 0, len(pools))
+	for _, pool := range pools {
+		items = append(items, gin.H{"id": pool.ID, "name": pool.Name, "description": pool.Description})
+	}
+	c.JSON(200, gin.H{"items": items})
+}
+
 func (a *Application) models(c *gin.Context) {
 	op, e := a.publicOperator(c)
 	if e != nil {
 		handleError(c, e)
 		return
 	}
-	models, e := a.callableCatalog(c.Request.Context(), op, c.Query("featured") == "1")
+	ctx := c.Request.Context()
+	poolID, keyID := c.Query("pool_id"), c.Query("key_id")
+	if poolID != "" && !validModelPoolID(poolID) || keyID != "" && poolID != "" {
+		handleError(c, catalog.ErrInvalidInput)
+		return
+	}
+	if poolID == "" {
+		poolID = catalog.DefaultModelPoolID
+	}
+	var allowed []string
+	if keyID != "" {
+		identity := subject(c)
+		if c.FullPath() != "/v1/me/models" || identity.Session.Kind != "customer" || !validModelPoolID(keyID) {
+			handleError(c, catalog.ErrInvalidInput)
+			return
+		}
+		key, err := a.Usage.GetKey(ctx, identity.Customer.Customer.ID, keyID)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		if key.Status != "active" || key.BrandID != op.BrandID {
+			handleError(c, gorm.ErrRecordNotFound)
+			return
+		}
+		poolID = key.ModelPoolID()
+		allowed, err = a.allowedKeyModelIDs(ctx, key)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+	}
+	models, e := a.callableCatalogInPool(ctx, op, poolID, keyID == "" && c.Query("featured") == "1", allowed)
 	if e != nil {
 		handleError(c, e)
 		return
@@ -249,14 +300,22 @@ var modelUnavailableReason = map[string]string{
 	"procurement_empty":   "供货链上的可用采购额度不足。",
 }
 
-func (a *Application) callableCatalog(ctx context.Context, op organization.Operator, featured bool) ([]catalog.PublicCatalogModel, error) {
+func (a *Application) allowedKeyModelIDs(ctx context.Context, key usage.Key) ([]string, error) {
+	names, err := key.AllowedModelNames()
+	if err != nil {
+		return nil, err
+	}
+	return a.Catalog.ResolvePoolModelIDs(ctx, key.ModelPoolID(), names)
+}
+
+func (a *Application) callableCatalogInPool(ctx context.Context, op organization.Operator, poolID string, featured bool, allowed []string) ([]catalog.PublicCatalogModel, error) {
 	var models []catalog.PublicCatalogModel
 	var err error
 	at := time.Now().UTC()
 	if featured {
-		models, err = a.Catalog.PublicCatalogPreview(ctx, op.ID, at)
+		models, err = a.Catalog.PublicCatalogPreviewInPool(ctx, op.ID, poolID, at)
 	} else {
-		models, err = a.Catalog.PublicCatalog(ctx, op.ID, at)
+		models, err = a.Catalog.PublicCatalogInPool(ctx, op.ID, poolID, at, allowed...)
 	}
 	if err != nil {
 		return nil, err
@@ -405,13 +464,27 @@ func (a *Application) keyDTOIn(ctx context.Context, tx *gorm.DB, k usage.Key) (g
 	if e != nil {
 		return nil, e
 	}
-	return keyDTO(k, budget), nil
+	cat := a.Catalog
+	if tx != nil {
+		cat = cat.WithDB(tx)
+	}
+	pool, err := cat.ModelPool(ctx, k.ModelPoolID())
+	if err != nil {
+		return nil, err
+	}
+	return customerKeyDTO(k, budget, pool.Name), nil
 }
 
 func keyDTO(k usage.Key, budget usage.Budget) gin.H {
 	var models []string
 	_ = json.Unmarshal(k.ModelIDs, &models)
 	return gin.H{"id": k.ID, "name": k.Name, "prefix": k.Prefix, "status": k.Status, "model_ids": models, "budget": budget, "rate_limit_rpm": k.RateLimitRPM, "concurrency_limit": k.ConcurrencyLimit, "version": k.Version, "created_at": k.CreatedAt}
+}
+
+func customerKeyDTO(k usage.Key, budget usage.Budget, poolName string) gin.H {
+	view := keyDTO(k, budget)
+	view["pool_id"], view["pool_name"] = k.ModelPoolID(), poolName
+	return view
 }
 func (a *Application) keySecret(c *gin.Context) {
 	customer := subject(c).Customer.Customer.ID
@@ -444,14 +517,33 @@ func (a *Application) listKeys(c *gin.Context) {
 		return
 	}
 	items := make([]any, 0, len(rows))
+	poolIDs := make([]string, 0, len(rows))
+	seen := map[string]bool{}
+	for _, row := range rows {
+		id := row.ModelPoolID()
+		if !seen[id] {
+			poolIDs = append(poolIDs, id)
+			seen[id] = true
+		}
+	}
+	pools, err := a.Catalog.ModelPoolsByID(c.Request.Context(), poolIDs)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	poolNames := make(map[string]string, len(pools))
+	for _, pool := range pools {
+		poolNames[pool.ID] = pool.Name
+	}
 	for _, k := range rows {
-		items = append(items, keyDTO(k, budgets[k.ID]))
+		items = append(items, customerKeyDTO(k, budgets[k.ID], poolNames[k.ModelPoolID()]))
 	}
 	c.JSON(200, gin.H{"items": items})
 }
 
 type keyInput struct {
 	Name     string   `json:"name"`
+	PoolID   string   `json:"pool_id"`
 	ModelIDs []string `json:"model_ids"`
 	Budget   struct {
 		LimitATG *ledger.Decimal `json:"limit_atg"`
@@ -464,7 +556,7 @@ type keyInput struct {
 }
 
 func (in keyInput) domain() usage.KeyInput {
-	return usage.KeyInput{Name: in.Name, ModelIDs: in.ModelIDs, BudgetLimit: in.Budget.LimitATG, Period: in.Budget.Period, Timezone: in.Budget.Timezone, RateLimitRPM: in.RateLimitRPM, ConcurrencyLimit: in.ConcurrencyLimit}
+	return usage.KeyInput{Name: in.Name, PoolID: in.PoolID, ModelIDs: in.ModelIDs, BudgetLimit: in.Budget.LimitATG, Period: in.Budget.Period, Timezone: in.Budget.Timezone, RateLimitRPM: in.RateLimitRPM, ConcurrencyLimit: in.ConcurrencyLimit}
 }
 func (a *Application) createKey(c *gin.Context) {
 	var in keyInput

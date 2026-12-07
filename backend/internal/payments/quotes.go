@@ -102,6 +102,43 @@ type fxRateRow struct {
 	ErrorCode                        string
 }
 
+func (r fxRateRow) usableAt(now time.Time) bool {
+	return r.Rate.Sign() > 0 && now.Sub(r.FetchedAt) < 24*time.Hour && now.Sub(r.RateDate) < 7*24*time.Hour
+}
+
+// ReferenceExchangeRate reads a market quote without creating a payment
+// intent. Catalog commands use only cached evidence while holding DB locks.
+func (s *Service) ReferenceExchangeRate(ctx context.Context, base, quote string, cachedOnly bool) (ledger.Decimal, error) {
+	if _, ok := fiatMinorDigits(base); !ok {
+		return ledger.Zero(), ErrQuoteUnavailable
+	}
+	if _, ok := fiatMinorDigits(quote); !ok {
+		return ledger.Zero(), ErrQuoteUnavailable
+	}
+	if base == quote {
+		return ledger.FromInt64(1), nil
+	}
+	if !cachedOnly {
+		rate, err := s.referenceRate(ctx, base, quote, false)
+		return rate.Rate, err
+	}
+	settings, err := s.FXSettings(ctx)
+	if err != nil {
+		return ledger.Zero(), err
+	}
+	if !settings.Enabled {
+		return ledger.Zero(), ErrQuoteUnavailable
+	}
+	var cached fxRateRow
+	if err := s.DB.WithContext(ctx).Table("payments_fx_rates").Where("base_currency=? AND quote_currency=?", base, quote).Limit(1).Find(&cached).Error; err != nil {
+		return ledger.Zero(), err
+	}
+	if !cached.usableAt(time.Now().UTC()) {
+		return ledger.Zero(), ErrQuoteUnavailable
+	}
+	return cached.Rate, nil
+}
+
 func (s *Service) referenceRate(ctx context.Context, base, quote string, force bool) (fxRateRow, error) {
 	settings, err := s.FXSettings(ctx)
 	if err != nil {
@@ -115,7 +152,7 @@ func (s *Service) referenceRate(ctx context.Context, base, quote string, force b
 		return cached, err
 	}
 	now := time.Now().UTC()
-	usable := cached.Rate.Sign() > 0 && now.Sub(cached.FetchedAt) < 24*time.Hour && now.Sub(cached.RateDate) < 7*24*time.Hour
+	usable := cached.usableAt(now)
 	if !force && usable && now.Sub(cached.AttemptedAt) < time.Duration(settings.RefreshIntervalHours)*time.Hour {
 		return cached, nil
 	}

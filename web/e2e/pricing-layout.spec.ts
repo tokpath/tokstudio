@@ -16,7 +16,8 @@ test("aligns base and context rates and keeps all tiers editable on a phone", as
     } else if (url.pathname === "/api/v1/auth/me") {
       data = { kind: "staff", staff: { id: "owner", email: "owner@example.test", display_name: "负责人" }, workspaces: [{ operator, permissions: ["*"] }], csrf_token: "synthetic-csrf" };
     } else if (url.pathname === path) {
-      data = { title: "模型与定价", description: "", items: [{ id: "multimodal", status: "available", values: { name: "Multimodal", can_edit_billing: true, billing: { chat: billing, responses: billing } } }],
+      data = { title: "模型与定价", description: "", items: url.searchParams.has("summary_only") ? [] : [{ id: "multimodal", status: "available", values: { name: "Multimodal", can_edit_billing: true, billing: { chat: billing, responses: billing } } }],
+        pricing_pools: [{ id: "pool-fixture", name: "Studio pool", model_count: 1, version: 0, targets: [] }],
         columns: [], operations: [{ name: "model_pricing", label: "计费与价格", method: "POST", path, fields: [] }], row_operations: [] };
     } else if (url.pathname.endsWith("/references/buyers")) {
       data = { items: [{ value: "child", label: "直属渠道" }] };
@@ -24,8 +25,10 @@ test("aligns base and context rates and keeps all tiers editable on a phone", as
     await route.fulfill({ json: data });
   });
   await page.goto("/manage/platform/pricing");
+  await page.getByRole("button", { name: "查看池内模型", exact: true }).click();
   await page.getByRole("button", { name: "计费与价格", exact: true }).click();
-  const panel = page.getByRole("dialog");
+  const panel = page.getByRole("dialog", { name: "Multimodal" });
+  await panel.getByRole("button", { name: "微调模型价格", exact: true }).click();
   const field = (name: string) => panel.locator(`[data-config-path="${name}"] input`);
   const add = panel.getByRole("button", { name: "添加上下文档位" });
   const base = field("price.rule.components.0.rate");

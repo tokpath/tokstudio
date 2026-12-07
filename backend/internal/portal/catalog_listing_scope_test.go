@@ -87,8 +87,10 @@ func TestPostgresModelFlagReferencesKeepOnlyOwnListingsGrantsAndPlans(t *testing
 	}
 	buyer := create(oem, organization.Channel, "Model client")
 	otherBuyer := create(oem, organization.Channel, "Other model client")
-	model := f.configureExternalCatalog(t, f.server.URL)
-	otherModel := f.configureExternalCatalog(t, f.server.URL)
+	pool := createFlagTestPool(t, f, "Authorized pool")
+	otherPool := createFlagTestPool(t, f, "Separate pool")
+	model := f.configureExternalCatalogInPool(t, pool, f.server.URL)
+	otherModel := f.configureExternalCatalogInPool(t, otherPool, f.server.URL)
 	if err = f.a.Catalog.SetAuthorization(ctx, platform, oem, model, true, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +122,13 @@ func TestPostgresModelFlagReferencesKeepOnlyOwnListingsGrantsAndPlans(t *testing
 	if status != http.StatusConflict || response["code"] != "version_conflict" {
 		t.Fatalf("stale first authorization returned %d: %v", status, out)
 	}
-	if err = f.a.DB.Exec("UPDATE tokenhub_model_authorizations SET enabled=false,version=2 WHERE seller_id=? AND buyer_id=? AND public_model_id=?", platform, oem, model).Error; err != nil {
+	if err = f.a.Catalog.SetPoolAuthorization(ctx, platform, oem, otherPool, true, 0); err != nil {
+		t.Fatal(err)
+	}
+	status, out = post(map[string]any{"action": "authorization", "model_id": otherModel, "buyer_id": otherBuyer,
+		"enabled": true, "expected_version": 0, "effective_at": time.Now().Add(3 * time.Minute)})
+	mustOK(t, status, out)
+	if err = f.a.DB.Exec("UPDATE tokenhub_model_pool_authorizations SET enabled=false,version=2 WHERE seller_id=? AND buyer_id=? AND pool_id IN ?", platform, oem, []string{pool, otherPool}).Error; err != nil {
 		t.Fatal(err)
 	}
 	for _, scope := range []struct{ buyer, enabled, version string }{
@@ -149,21 +157,20 @@ func TestPostgresModelFlagReferencesKeepOnlyOwnListingsGrantsAndPlans(t *testing
 		t.Fatalf("missing upstream authorization returned %d: %v", status, out)
 	}
 	grant["effective_at"] = time.Now().Add(3 * time.Minute)
-	for _, modelID := range []string{otherModel, "unknown-model-id"} {
-		grant["model_id"] = modelID
-		status, out = post(grant)
-		mustOK(t, status, out)
-		items := choices(modelID, otherBuyer)
-		if len(items) != 1 {
-			t.Fatal("own pending plan must remain manageable", items)
-		}
-		defaults := items[0].(map[string]any)["defaults"].(map[string]any)
-		if defaults["pending_enabled"] != true || defaults["can_enable"] != false || defaults["model_enabled"] != nil || defaults["identity"] != "" || defaults["expected_version"] != float64(0) {
-			t.Fatal("pending plan was hidden or revealed out-of-scope model data", defaults)
-		}
-		if items = choices(modelID, buyer); len(items) != 0 {
-			t.Fatal("the plan appeared for a different buyer", items)
-		}
+	grant["model_id"] = "unknown-model-id"
+	if status, out = post(grant); status != http.StatusNotFound {
+		t.Fatal("an unknown model accepted a pending authorization", status, out)
+	}
+	items := choices(otherModel, otherBuyer)
+	if len(items) != 1 {
+		t.Fatal("own pending plan must remain manageable", items)
+	}
+	defaults := items[0].(map[string]any)["defaults"].(map[string]any)
+	if defaults["pending_enabled"] != true || defaults["can_enable"] != false || defaults["model_enabled"] != nil || defaults["identity"] != "" || defaults["expected_version"] != float64(0) {
+		t.Fatal("pending plan was hidden or revealed out-of-scope model data", defaults)
+	}
+	if items = choices(otherModel, buyer); len(items) != 0 {
+		t.Fatal("the plan appeared for a different buyer", items)
 	}
 }
 
@@ -176,7 +183,8 @@ func TestPostgresListingCoverageDoesNotTraverseUnrelatedOperators(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := f.configureExternalCatalog(t, f.server.URL)
+	pool := createFlagTestPool(t, f, "Independent coverage fixture")
+	model := f.configureExternalCatalogInPool(t, pool, f.server.URL)
 	if err = f.a.Catalog.SetAuthorization(ctx, f.a.Installation.OperatorID, child.Operator.ID, model, true, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -185,12 +193,14 @@ func TestPostgresListingCoverageDoesNotTraverseUnrelatedOperators(t *testing.T) 
 	}
 	// A configured free retail price with positive upstream cost is unbounded;
 	// this is distinct from a new operator preparing unpriced stock.
+	controller := *f.a.CatalogChanges
+	controller.ValidateCoverage = func(context.Context, *gorm.DB, catalog.PriceVersion) error { return nil }
 	for _, pair := range []struct {
 		scope catalog.PriceScope
 		rate  string
 	}{{catalog.PriceScope{Kind: "supply", SellerID: f.a.Installation.OperatorID, BuyerID: child.Operator.ID}, "1"}, {catalog.PriceScope{Kind: "retail", SellerID: child.Operator.ID}, "0"}} {
 		v := catalog.PriceVersion{ID: uuid.NewString(), Scope: pair.scope, ModelID: model, Layer: "regular", Published: true, EffectiveAt: time.Now().Add(-time.Hour), Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input", Unit: "token", Per: "1", Rate: pair.rate}, {Key: "output", Unit: "token", Per: "1", Rate: pair.rate}, {Key: "cache", Unit: "token", Per: "1", Rate: pair.rate}}}}
-		if err = f.a.Catalog.PublishPrice(ctx, pair.scope.SellerID, v, func(context.Context, *gorm.DB, catalog.PriceVersion) error { return nil }); err != nil {
+		if _, err = controller.SchedulePrice(ctx, pair.scope.SellerID, v, "synthetic unbounded coverage fixture"); err != nil {
 			t.Fatal(err)
 		}
 	}

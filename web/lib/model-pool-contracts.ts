@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+export const defaultModelPoolID = "00000000-0000-0000-0000-000000000001";
+
+export const ModelPoolOptionSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional() });
+export const ModelPoolSchema = ModelPoolOptionSchema.extend({
+  version: z.number().int().nonnegative(),
+  model_count: z.number().int().nonnegative(),
+  listing_enabled: z.boolean().optional(),
+  listing_version: z.number().int().nonnegative().optional(),
+  listing_pending_enabled: z.boolean().optional(),
+  listing_effective_at: z.string().nullish(),
+  authorization_enabled: z.boolean().optional(),
+  authorization_version: z.number().int().nonnegative().optional(),
+  authorization_pending_enabled: z.boolean().optional(),
+  authorization_effective_at: z.string().nullish(),
+});
+
+export const PoolPriceTargetSchema = z.object({
+  buyer_id: z.string().nullish(), name: z.string(), multiplier: z.string(), effective_at: z.string().nullish(),
+  next_multiplier: z.string().nullish(), next_effective_at: z.string().nullish(),
+});
+export const PricingPoolSchema = ModelPoolSchema.extend({
+  listed: z.boolean().optional(),
+  authorized: z.boolean().optional(),
+  targets: z.array(PoolPriceTargetSchema).nullish(),
+});
+
+export type ModelPoolOption = z.infer<typeof ModelPoolOptionSchema>;
+export type ModelPool = z.infer<typeof ModelPoolSchema>;
+export type PricingPool = z.infer<typeof PricingPoolSchema>;

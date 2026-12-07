@@ -11,7 +11,7 @@ import { Empty, ErrorPanel, Heading, Loading, Money, Notice } from "./shared";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ContextHelp, CopyButton } from "./customer-ui";
-import { capabilityLabels, ModelCatalog, usePublicModels } from "./customer-models";
+import { capabilityLabels, PublicPoolModelCatalog, usePublicModels } from "./customer-models";
 import { isPurchasablePlan, planPeriods, totalCredits } from "./customer-finance";
 import { FieldHelp } from "./field-help";
 import { publicPlanList } from "./resource-page-query";
@@ -66,8 +66,7 @@ export function PublicHome() {
 export function ModelsPage() {
   const { t } = useI18n();
   const { context } = useProduct();
-  const data = usePublicModels();
-  return <main className="mx-auto max-w-[1400px] px-5 py-12 lg:px-8"><Heading eyebrow={context?.operator.name} title={t("模型与价格")} description={t("查看当前经营方开放的模型、能力与计量价格，选择后即可前往接入。")} actions={<Button asChild><Link href="/workspace/models">{t("接入指南")}<ArrowRight /></Link></Button>} />{data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : <ModelCatalog models={data.data.items} />}<div className="mt-7"><ContextHelp title={t("调用价格与服务范围")}><p>{t("调用按受理时的价格快照结算，始终使用你指定的公开模型。可调用范围同时受经营方上架状态、有效权益与 Key 范围约束。")}</p><Link href="/plans" className="text-brand-emphasis underline">{t("选择通用 ATG 套餐")}</Link></ContextHelp></div></main>;
+  return <main className="mx-auto max-w-[1400px] px-5 py-12 lg:px-8"><Heading eyebrow={context?.operator.name} title={t("模型与价格")} description={t("查看当前经营方开放的模型、能力与计量价格，选择后即可前往接入。")} actions={<Button asChild><Link href="/workspace/models">{t("接入指南")}<ArrowRight /></Link></Button>} /><PublicPoolModelCatalog /><div className="mt-7"><ContextHelp title={t("调用价格与服务范围")}><p>{t("调用按受理时的价格快照结算，始终使用你指定的公开模型。可调用范围同时受经营方上架状态、有效权益与 Key 范围约束。")}</p><Link href="/plans" className="text-brand-emphasis underline">{t("选择通用 ATG 套餐")}</Link></ContextHelp></div></main>;
 }
 export function PlansPage() {
   const { t } = useI18n();

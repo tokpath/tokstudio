@@ -91,6 +91,27 @@ func (c ChangeController) schedule(ctx context.Context, actor, kind, resource, e
 	}
 	e = c.Catalog.mutate(ctx, func(tx CommerceCatalog) error {
 		now := c.now()
+		if kind == "listing" || kind == "authorization" {
+			flag, ok := payload.(catalogFlagChange)
+			if !ok || flag.PoolID != resource {
+				return ErrInvalidInput
+			}
+			if flag.LegacyModelID != "" {
+				if err := tx.RequireSingleModelPool(ctx, flag.LegacyModelID); err != nil {
+					return err
+				}
+			}
+			if err := tx.validatePoolFlagTarget(ctx, actor, flag.BuyerID, flag.PoolID, flag.Enabled); err != nil {
+				return err
+			}
+			current, err := tx.poolFlag(ctx, actor, flag.BuyerID, flag.PoolID)
+			if err != nil {
+				return err
+			}
+			if current.Version != expected {
+				return ErrCatalogVersion
+			}
+		}
 		if kind == "model" {
 			current, err := tx.PublicModel(ctx, resource)
 			if err != nil {
@@ -452,17 +473,16 @@ func (c ChangeController) Run(ctx context.Context, limit int) ([]CatalogChange, 
 					}
 				case "listing", "authorization":
 					var flag catalogFlagChange
-					if json.Unmarshal(current.Payload, &flag) != nil {
+					if json.Unmarshal(current.Payload, &flag) != nil || flag.PoolID == "" || flag.PoolID != current.ResourceID {
 						return ErrInvalidInput
 					}
-					var e error
-					if current.Kind == "listing" {
-						e = store.setListing(applyCtx, current.OperatorID, flag.ModelID, flag.Enabled, current.ExpectedVersion)
-					} else {
-						e = store.setAuthorization(applyCtx, current.OperatorID, flag.BuyerID, flag.ModelID, flag.Enabled, current.ExpectedVersion)
+					if flag.LegacyModelID != "" {
+						if err := store.RequireSingleModelPool(ctx, flag.LegacyModelID); err != nil {
+							return err
+						}
 					}
-					if e != nil {
-						return e
+					if _, err := store.writeModelPoolFlag(applyCtx, current.OperatorID, flag.BuyerID, flag.PoolID, flag.Enabled, current.ExpectedVersion, false); err != nil {
+						return err
 					}
 				default:
 					return ErrInvalidInput
@@ -535,9 +555,10 @@ func (c ChangeController) EmergencyDisablePublicModel(ctx context.Context, actor
 }
 
 type catalogFlagChange struct {
-	ModelID string `json:"model_id"`
-	BuyerID string `json:"buyer_id,omitempty"`
-	Enabled bool   `json:"enabled"`
+	PoolID        string `json:"pool_id"`
+	LegacyModelID string `json:"legacy_model_id,omitempty"`
+	BuyerID       string `json:"buyer_id,omitempty"`
+	Enabled       bool   `json:"enabled"`
 }
 
 func (c ChangeController) ScheduleListing(ctx context.Context, actor, model string, enabled bool, expected uint64, effective time.Time, evidence string) (CatalogChange, error) {
@@ -546,17 +567,32 @@ func (c ChangeController) ScheduleListing(ctx context.Context, actor, model stri
 			return CatalogChange{}, e
 		}
 	}
-	return c.schedule(ctx, actor, "listing", model, evidence, catalogFlagChange{ModelID: model, Enabled: enabled}, expected, effective, PriceScope{})
+	poolID, err := c.Catalog.PoolIDForModel(ctx, model)
+	if err != nil {
+		return CatalogChange{}, err
+	}
+	return c.schedule(ctx, actor, "listing", poolID, evidence, catalogFlagChange{PoolID: poolID, LegacyModelID: model, Enabled: enabled}, expected, effective, PriceScope{})
 }
 func (c ChangeController) ScheduleAuthorization(ctx context.Context, actor, buyer, model string, enabled bool, expected uint64, effective time.Time, evidence string) (CatalogChange, error) {
-	if c.Catalog.Operators == nil {
+	if buyer == "" {
 		return CatalogChange{}, ErrCatalogForbidden
 	}
-	child, e := c.Catalog.Operators.CatalogOperator(ctx, buyer)
-	if e != nil || child.ParentID != actor {
+	poolID, err := c.Catalog.PoolIDForModel(ctx, model)
+	if err != nil {
+		return CatalogChange{}, err
+	}
+	return c.schedule(ctx, actor, "authorization", poolID, evidence, catalogFlagChange{PoolID: poolID, LegacyModelID: model, BuyerID: buyer, Enabled: enabled}, expected, effective, PriceScope{Kind: "supply", SellerID: actor, BuyerID: buyer})
+}
+
+func (c ChangeController) SchedulePoolListing(ctx context.Context, actor, poolID string, enabled bool, expected uint64, effective time.Time, evidence string) (CatalogChange, error) {
+	return c.schedule(ctx, actor, "listing", poolID, evidence, catalogFlagChange{PoolID: poolID, Enabled: enabled}, expected, effective, PriceScope{})
+}
+
+func (c ChangeController) SchedulePoolAuthorization(ctx context.Context, actor, buyer, poolID string, enabled bool, expected uint64, effective time.Time, evidence string) (CatalogChange, error) {
+	if buyer == "" {
 		return CatalogChange{}, ErrCatalogForbidden
 	}
-	return c.schedule(ctx, actor, "authorization", model, evidence, catalogFlagChange{ModelID: model, BuyerID: buyer, Enabled: enabled}, expected, effective, PriceScope{Kind: "supply", SellerID: actor, BuyerID: buyer})
+	return c.schedule(ctx, actor, "authorization", poolID, evidence, catalogFlagChange{PoolID: poolID, BuyerID: buyer, Enabled: enabled}, expected, effective, PriceScope{Kind: "supply", SellerID: actor, BuyerID: buyer})
 }
 
 func (c ChangeController) now() time.Time {

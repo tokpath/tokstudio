@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"maps"
 	"math/big"
@@ -23,16 +22,19 @@ type PriceImpact struct {
 
 // Capture the models each audience could use when the plan was published.
 // Later listing a model must not fan out notifications for its old setup edits.
-func (s CommerceCatalog) priceNoticeModels(ctx context.Context, operator, model string, wholesale bool) (retail, supply []string, err error) {
+func (s CommerceCatalog) priceNoticeModels(ctx context.Context, operator, model string, wholesale bool, pools ...string) (retail, supply []string, err error) {
 	query := s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*").
 		Where("m.definition->>'enabled'='true'")
 	if model != "*" {
 		query = query.Where("m.id=?", model)
 	}
-	listed := s.DB.WithContext(ctx).Table("tokenhub_model_listings").
-		Select("public_model_id").Where("operator_id=? AND enabled", operator)
+	if len(pools) > 0 && pools[0] != "" {
+		query = query.Where("m.pool_id=?", pools[0])
+	}
+	listed := s.DB.WithContext(ctx).Table("tokenhub_model_pool_listings").
+		Select("pool_id").Where("operator_id=? AND enabled", operator)
 	if !wholesale {
-		query = query.Where("m.id IN (?)", listed)
+		query = query.Where("m.pool_id IN (?)", listed)
 	}
 	var rows []catalogJSONRow
 	if err = query.Order("m.id").Scan(&rows).Error; err != nil {
@@ -40,13 +42,13 @@ func (s CommerceCatalog) priceNoticeModels(ctx context.Context, operator, model 
 	}
 	var listedIDs []string
 	if wholesale {
-		if err = listed.Pluck("public_model_id", &listedIDs).Error; err != nil {
+		if err = listed.Pluck("pool_id", &listedIDs).Error; err != nil {
 			return nil, nil, err
 		}
 	}
 	for _, row := range rows {
-		var public PublicModel
-		if err = json.Unmarshal(row.Definition, &public); err != nil {
+		public, err := row.publicModel()
+		if err != nil {
 			return nil, nil, err
 		}
 		err = s.requireModelAuthorization(ctx, operator, public, true)
@@ -56,7 +58,7 @@ func (s CommerceCatalog) priceNoticeModels(ctx context.Context, operator, model 
 		if err != nil {
 			return nil, nil, err
 		}
-		if !wholesale || slices.Contains(listedIDs, public.ID) {
+		if !wholesale || slices.Contains(listedIDs, public.PoolID) {
 			retail = append(retail, public.ID)
 		}
 		if wholesale {
@@ -161,6 +163,9 @@ func flatPriceTerms(model PublicModel, price ResolvedPrice, components []PublicP
 func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, scope PriceScope, scopes []PriceScope, candidate PriceVersion) (PriceImpact, error) {
 	without := PriceResolver{Source: excludedPriceSource{Catalog: s, ID: candidate.ID}}
 	with := PriceResolver{Source: plannedPriceSource{Base: s, Plans: []PriceVersion{candidate}}}
+	if candidate.PoolID != "" || candidate.Official || candidate.ModelID == "*" || candidate.Rule.Mode == "inherit" {
+		with.Source = s
+	}
 	compare := func(at time.Time) (PriceImpact, error) {
 		before, err := without.Resolve(ctx, scope, model.ID, at)
 		if errors.Is(err, ErrPriceUnavailable) {
@@ -279,7 +284,7 @@ func (s CommerceCatalog) priceNoticeImpacts(ctx context.Context, operator string
 	if err != nil {
 		return nil, nil, err
 	}
-	visible, authorized, err := s.priceNoticeModels(ctx, operator, candidate.ModelID, len(supplyModels) > 0)
+	visible, authorized, err := s.priceNoticeModels(ctx, operator, candidate.ModelID, len(supplyModels) > 0, candidate.PoolID)
 	if err != nil {
 		return nil, nil, err
 	}

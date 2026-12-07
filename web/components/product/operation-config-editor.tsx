@@ -48,13 +48,15 @@ export function routingConfigurationFromReference(modelID: string, defaults?: Re
   };
 }
 
-export function ConfigurationEditor({ schema, value, disabled, change, operatorID, modelProfiles, allowDownstream = true, onPendingChange = () => {}, onBillingModelChange, fieldError }: {
+export function ConfigurationEditor({ schema, value, disabled, change, operatorID, modelProfiles, routingPoolID, selectedModel, allowDownstream = true, onPendingChange = () => {}, onBillingModelChange, fieldError }: {
   schema: ConfigNode;
   value: string;
   disabled: boolean;
   change: (value: string) => void;
   operatorID?: string;
   modelProfiles?: JSONValue;
+  routingPoolID?: string;
+  selectedModel?: { id: string; name: string };
   allowDownstream?: boolean;
   onPendingChange?: (pending: boolean) => void;
   onBillingModelChange?: (effectiveAtRequired: boolean | undefined) => void;
@@ -67,7 +69,7 @@ export function ConfigurationEditor({ schema, value, disabled, change, operatorI
   try { parsed = value ? JSON.parse(value) as JSONValue : emptyDefaults; if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("configuration object required"); }
   catch { parsed = {}; invalid = true; }
   return <ReferencePending.Provider value={onPendingChange}><ConfigurationFieldError.Provider value={fieldError}><div className="space-y-5">
-    {invalid ? <div className="rounded-control border border-danger/30 p-4 text-sm text-danger">{t("配置内容无法读取，请关闭后重新打开。")}</div> : <NodeEditor node={schema} value={parsed} disabled={disabled} operatorID={operatorID} referenceContext={{ model_profiles: modelProfiles || {}, allow_downstream: allowDownstream }} onBillingModelChange={onBillingModelChange} change={next => change(JSON.stringify(retainKnownFields(next, schema)))} root />}
+    {invalid ? <div className="rounded-control border border-danger/30 p-4 text-sm text-danger">{t("配置内容无法读取，请关闭后重新打开。")}</div> : <NodeEditor node={schema} value={parsed} disabled={disabled} operatorID={operatorID} referenceContext={{ model_profiles: modelProfiles || {}, allow_downstream: allowDownstream, ...(routingPoolID && { routing_pool_id: routingPoolID }), ...(selectedModel && { selected_model_id: selectedModel.id, selected_model_name: selectedModel.name }) }} onBillingModelChange={onBillingModelChange} change={next => change(JSON.stringify(retainKnownFields(next, schema)))} root />}
   </div></ConfigurationFieldError.Provider></ReferencePending.Provider>;
 }
 
@@ -161,7 +163,7 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
   const raw = value === undefined || value === null ? "" : String(value);
   if (node.lookup && operatorID) return <div data-config-path={fieldPath}><ConfigReference node={{ ...node, help }} label={label} value={raw} operatorID={operatorID} disabled={disabled} referenceContext={referenceContext} change={(selected, defaults) => choose ? choose(selected, defaults) : change(selected)} /></div>;
   const idLocked = fieldPath === "model.id" && Number(referenceContext?.expected_version) > 0;
-  let displayed = raw;
+  let displayed = idLocked && raw === referenceContext?.selected_model_id ? String(referenceContext.selected_model_name || raw) : raw;
   if (node.kind === "datetime" && raw) { const date = new Date(raw); if (!Number.isNaN(date.getTime())) displayed = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
   const error = fieldError?.path === fieldPath ? fieldError.message : undefined;
   const describedBy = [error && `${id}-error`, node.hint && `${id}-hint`].filter(Boolean).join(" ") || undefined;
@@ -217,10 +219,11 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
   const explicitChoice = pricingReference || supplierModelReference;
   const listingReference = node.lookupPurpose === "listing";
   const routingReference = node.lookupPurpose === "routing";
+  const routingPool = routingReference ? String(referenceContext?.routing_pool_id || "") : "";
   const needsBuyer = node.lookup === "models" && referenceContext?.action === "authorization", buyerID = needsBuyer ? String(referenceContext?.buyer_id || "") : "";
   const ready = !needsBuyer || !!buyerID;
   const modelID = supplierModelReference ? String(referenceContext?.public_model_id || "") : "";
-  const extra = `${node.lookupPurpose ? `&purpose=${node.lookupPurpose}` : ""}${modelID ? `&public_model_id=${encodeURIComponent(modelID)}` : ""}`;
+  const extra = `${node.lookupPurpose ? `&purpose=${node.lookupPurpose}` : ""}${modelID ? `&public_model_id=${encodeURIComponent(modelID)}` : ""}${routingPool ? `&pool_id=${encodeURIComponent(routingPool)}` : ""}`;
   const listEnabled = ready && (!routingReference || !value || searchRequested);
   const data = useQuery({ queryKey: ["references", path, deferred, cursor, buyerID, extra], enabled: listEnabled, ...(listingReference && { staleTime: 0 }), queryFn: ({ signal }) => request(`${path}?q=${encodeURIComponent(deferred)}&cursor=${encodeURIComponent(cursor)}${extra}${needsBuyer ? `&buyer_id=${encodeURIComponent(buyerID)}` : ""}`, ReferenceSchema, { signal }) });
   const selected = useReferenceLabel(path, value, ready && !routingReference && !data.data?.items.some(item => item.value === value), buyerID, extra);
@@ -238,7 +241,7 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
     return { ...choice, label };
   }
   const currentChoice = data.data?.items.find(item => item.value === value) ?? selected.data?.items.find(item => item.value === value);
-  const currentLabel = !value ? "" : currentChoice ? presentChoice(currentChoice).label : selectedLabel || (pricingReference || routingReference ? value : t(selected.isPending ? "正在读取关联记录名称…" : "已选择关联记录"));
+  const currentLabel = !value ? "" : currentChoice ? presentChoice(currentChoice).label : selectedLabel || (routingReference && value === referenceContext?.selected_model_id ? String(referenceContext.selected_model_name || value) : pricingReference || routingReference ? value : t(selected.isPending ? "正在读取关联记录名称…" : "已选择关联记录"));
   const waitingForSearch = explicitChoice && search !== deferred;
   const waitingForListing = listingReference && data.isFetching && !deferred && !value;
   const results = waitingForSearch || waitingForListing || (listingReference && data.isError) ? undefined : data.data;

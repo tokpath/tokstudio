@@ -507,6 +507,11 @@ func TestExternalStripeReceiptCallbackTopup(t *testing.T) {
 }
 func (f *testApp) configureExternalCatalog(t *testing.T, lab string, operations ...modelruntime.Operation) string {
 	t.Helper()
+	return f.configureExternalCatalogInPool(t, catalog.DefaultModelPoolID, lab, operations...)
+}
+
+func (f *testApp) configureExternalCatalogInPool(t *testing.T, poolID, lab string, operations ...modelruntime.Operation) string {
+	t.Helper()
 	ctx := context.Background()
 	cat := f.a.Catalog
 	platform := f.a.Installation.OperatorID
@@ -525,7 +530,7 @@ func (f *testApp) configureExternalCatalog(t *testing.T, lab string, operations 
 		}
 	}
 	cap := modelruntime.DefaultBilling(op).Capability(op, op == modelruntime.Responses)
-	m := catalog.PublicModel{ID: modelID, Identity: modelID, Capabilities: []modelruntime.Capability{cap}}
+	m := catalog.PublicModel{ID: modelID, Identity: modelID, PoolID: poolID, CallName: modelID, Capabilities: []modelruntime.Capability{cap}}
 	if e := cat.SavePublicModel(ctx, platform, m, 0); e != nil {
 		t.Fatal(e)
 	}
@@ -536,8 +541,7 @@ func (f *testApp) configureExternalCatalog(t *testing.T, lab string, operations 
 	if e := cat.SaveUpstream(ctx, platform, upstream, 0); e != nil {
 		t.Fatal(e)
 	}
-	m.Enabled = true
-	if e := cat.SavePublicModel(ctx, platform, m, 1); e != nil {
+	if e := cat.SetPublicModelEnabled(ctx, platform, m.ID, true, 1); e != nil {
 		t.Fatal(e)
 	}
 	if e := cat.SetListing(ctx, platform, modelID, true, 0); e != nil {
@@ -678,7 +682,7 @@ func TestPostgresRetentionKeepsLiveRouteLeases(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	statement(`INSERT INTO tokenhub_public_models VALUES('retention-model','{}',1)`)
+	statement(`INSERT INTO tokenhub_public_models(id,definition,version,call_name) VALUES('retention-model','{}',1,'retention-model')`)
 	statement(`INSERT INTO tokenhub_upstreams VALUES('retention-route','retention-model','test','{}',1)`)
 	key := usage.Key{ID: uuid.NewString(), CustomerID: uuid.NewString(), BrandID: f.a.Installation.BrandID, Name: "fixture", Kind: "api", TokenHash: "fixture", Status: "active", Period: ledger.Lifetime, Timezone: "UTC", Version: 1}
 	if err := gdb.Create(&key).Error; err != nil {

@@ -121,6 +121,7 @@ type Request struct {
 	BusinessKey         string                 `json:"business_key"`
 	Fingerprint         string                 `json:"-"`
 	ModelID             string                 `json:"model_id"`
+	ModelCallName       string                 `json:"-"`
 	Operation           modelruntime.Operation `json:"operation"`
 	Streaming           bool                   `json:"streaming"`
 	AsyncImage          bool                   `json:"async_image,omitempty"`
@@ -155,6 +156,13 @@ const requestByID = "(id,accepted_at) = (SELECT id,accepted_at FROM usage_reques
 const requestByBusinessKey = "(id,accepted_at) = (SELECT id,accepted_at FROM usage_request_identities WHERE key_id=? AND source=? AND business_key=?)"
 
 func (Request) TableName() string { return "usage_requests" }
+
+func (r Request) CallName() string {
+	if r.ModelCallName == "" {
+		return r.ModelID
+	}
+	return r.ModelCallName
+}
 func terminal(status string) bool {
 	return status == "completed" || status == "failed" || status == "free" || status == "cancelled"
 }

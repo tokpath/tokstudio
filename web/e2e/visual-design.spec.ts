@@ -15,6 +15,7 @@ async function api(page: Page, session: unknown) {
     let data: unknown = { items: [] };
     if (path === "/api/v1/public/context") data = { brand, operator, theme: {}, google_sign_in: true, availability: [], payment_methods: [{ id: "kvoucher", name: "kvoucher", kind: "online", status: "ready" }, { id: "bank", name: "manual", kind: "offline", status: "ready" }] };
     else if (path === "/api/v1/auth/me") data = session;
+    else if (["/api/v1/public/model-pools", "/api/v1/me/model-pools"].includes(path)) data = { items: [{ id: "00000000-0000-0000-0000-000000000001", name: "Test Pool", description: "Pool for standard API access." }] };
     else if (["/api/v1/public/models", "/api/v1/me/models"].includes(path)) data = { items: models };
     else if (["/api/v1/public/plans", "/api/v1/me/plans/catalog"].includes(path)) data = { items: [plan, { ...plan, id: "plan-two", name: "长期备用额度", price_money: "20", purchase_atg: "20", gift_atg: "2", validity: "unlimited", auto_renew_available: false }] };
     else if (path === "/api/v1/me/credits") data = { customer_atg: { available: "1248.7506", held: "0.03", purchased_remaining: "1000", gift_remaining: "248.7506" }, money_balance: { available: "80", held: "0" }, commission_money: { available: "12.5", held: "0", frozen: "3", recovery_due: "0" }, qualification: { confirmed_money: "200", pending_money: "5", threshold_money: "100", qualified_at: "2026-10-18T00:00:00Z", function_status: "normal" } };

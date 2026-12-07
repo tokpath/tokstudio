@@ -383,6 +383,7 @@ func (a *Application) Router() *gin.Engine {
 	v.POST("/monetary/settings", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.monetaryCommand)
 	v.POST("/monetary/cancel", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.monetaryCommand)
 	v.GET("/public/models", a.loadIdentity(false), a.models)
+	v.GET("/public/model-pools", a.loadIdentity(false), a.publishedModelPools)
 	v.GET("/public/plans", a.loadIdentity(false), a.plans)
 	v.GET("/auth/me", a.loadIdentity(false), a.sessionResponse)
 	v.POST("/auth/staff-invitations/accept", a.originGuard, a.acceptStaff)

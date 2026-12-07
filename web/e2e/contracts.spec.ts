@@ -31,6 +31,7 @@ async function api(page: Page, session: unknown = customer) {
     }
     else if (path === "/api/v1/auth/me") data = session;
     else if (path === "/api/v1/me/credits") data = credits;
+    else if (["/api/v1/public/model-pools", "/api/v1/me/model-pools"].includes(path)) data = { items: [{ id: "00000000-0000-0000-0000-000000000001", name: "Test Pool", description: "Pool for standard API access." }] };
     else if (["/api/v1/public/models", "/api/v1/me/models"].includes(path)) data = { items: [model] };
     else if (path.endsWith("/workspace")) data = resource("办理事项");
     else if (path.includes("/operators/")) data = resource("票据办理");
@@ -100,8 +101,8 @@ test("registration uses the final explicit invitation and blocks invalid fallbac
 
 test("customer amounts stay precise and a created key secret disappears when closed", async ({ page }) => {
   await api(page); let created = false;
-  await page.route("**/api/v1/me/keys", async route => { if (route.request().method() === "POST") { const body = route.request().postDataJSON(); expect(body.budget.limit_atg).toBe("5.000000000000000001"); created = true; await route.fulfill({ json: { key, secret: "th_secret_shown_once" } }); } else await route.fulfill({ json: { items: created ? [key] : [] } }); });
-  await page.goto("/workspace"); await expect(page.getByLabel("12.000000000000000001 ATG", { exact: true })).toBeVisible(); await page.getByRole("navigation", { name: "工作台", exact: true }).getByRole("link", { name: "API Key", exact: true }).click(); await page.getByRole("button", { name: "创建 Key", exact: true }).click(); await page.getByLabel("名称", { exact: true }).fill("应用 Key"); await page.getByLabel("ATG 预算上限", { exact: true }).fill("5.000000000000000001"); await page.getByRole("button", { name: "创建 Key", exact: true }).last().click(); await expect(page.getByText("th_secret_shown_once")).toBeVisible(); await page.getByRole("button", { name: "关闭", exact: true }).click(); await expect(page.getByText("th_secret_shown_once")).toHaveCount(0); await expect(page.getByText("th_lab_prefix…")).toBeVisible();
+  await page.route("**/api/v1/me/keys", async route => { if (route.request().method() === "POST") { const body = route.request().postDataJSON(); expect(body.budget.limit_atg).toBe("5.000000000000000001"); expect(body.pool_id).toBe("00000000-0000-0000-0000-000000000001"); created = true; await route.fulfill({ json: { key, secret: "th_secret_shown_once" } }); } else await route.fulfill({ json: { items: created ? [key] : [] } }); });
+  await page.goto("/workspace"); await expect(page.getByLabel("12.000000000000000001 ATG", { exact: true })).toBeVisible(); await page.getByRole("navigation", { name: "工作台", exact: true }).getByRole("link", { name: "API Key", exact: true }).click(); await page.getByRole("button", { name: "创建 Key", exact: true }).click(); await expect(page.getByText("Pool for standard API access.", { exact: true })).toBeVisible(); await page.getByLabel("名称", { exact: true }).fill("应用 Key"); await page.getByLabel("ATG 预算上限", { exact: true }).fill("5.000000000000000001"); await page.getByRole("button", { name: "创建 Key", exact: true }).last().click(); await expect(page.getByText("th_secret_shown_once")).toBeVisible(); await page.getByRole("button", { name: "关闭", exact: true }).click(); await expect(page.getByText("th_secret_shown_once")).toHaveCount(0); await expect(page.getByText("th_lab_prefix…")).toBeVisible();
 });
 
 test("unknown financial action freezes input and retries its exact key and body", async ({ page }) => {

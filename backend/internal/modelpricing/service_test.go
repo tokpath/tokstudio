@@ -12,21 +12,33 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"gorm.io/gorm"
 )
 
-func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
+func openReferenceTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
 	db := dbtest.New(t)
-	raw, e := migrations.ReadFile("migrate/0001_init.sql")
-	if e != nil {
-		t.Fatal(e)
+	_, files := Migrations()
+	entries, err := fs.ReadDir(files, ".")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if e = db.Exec(string(raw)).Error; e != nil {
-		t.Fatal(e)
+	for _, entry := range entries {
+		raw, err := fs.ReadFile(files, entry.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Exec(string(raw)).Error; err != nil {
+			t.Fatal(entry.Name(), err)
+		}
 	}
-	fixed, _ := migrations.ReadFile("migrate/0002_fixed_official_sync.sql")
-	if e = db.Exec(string(fixed)).Error; e != nil {
-		t.Fatal(e)
-	}
+	return db
+}
+
+func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
+	db := openReferenceTestDB(t)
+	var e error
 	var requests atomic.Int64
 	var fail atomic.Bool
 	feed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +72,7 @@ func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
 		t.Fatal(e)
 	}
 	if e = s.RunSync(ctx); e != nil || requests.Load() != 1 {
-		t.Fatal("24h scheduler refetched immediately", requests.Load(), e)
+		t.Fatal("scheduler refetched immediately", requests.Load(), e)
 	}
 	fail.Store(true)
 	_ = s.RequestSync(ctx)
@@ -82,12 +94,12 @@ func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
 	if e = s.RunSync(ctx); e != nil || requests.Load() != 2 {
 		t.Fatal("failed sync retried without backoff", requests.Load(), e)
 	}
-	if e = db.Model(&Settings{}).Where("id='platform'").Updates(map[string]any{"last_success_at": time.Now().Add(-25 * time.Hour), "last_attempt_at": time.Now().Add(-6 * time.Minute)}).Error; e != nil {
+	if e = db.Model(&Settings{}).Where("id='platform'").Update("last_attempt_at", time.Now().Add(-6*time.Minute)).Error; e != nil {
 		t.Fatal(e)
 	}
 	fail.Store(false)
 	if e = s.RunSync(ctx); e != nil || requests.Load() != 3 {
-		t.Fatal("24h automatic sync did not run", requests.Load(), e)
+		t.Fatal("automatic retry did not run after backoff", requests.Load(), e)
 	}
 	var currentVersion string
 	if e = db.Raw("SELECT xmin::text FROM model_pricing_rows").Row().Scan(&currentVersion); e != nil || originalVersion != currentVersion {

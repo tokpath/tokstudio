@@ -6,6 +6,7 @@ import type { APIKey } from "@/lib/contracts";
 import { CustomerKeys } from "./customer-keys";
 
 const apiKey: APIKey = { id: "key-one", name: "现有应用", prefix: "th_prefix", status: "active", model_ids: null, budget: { limit_atg: "5.000000000000000001", period: "month", timezone: "Asia/Shanghai", spent_atg: "1.000000000000000001", held_atg: "0.000000000000000001", overage_atg: "0", window_start: null, window_end: null }, rate_limit_rpm: null, concurrency_limit: null, version: 3, created_at: "2026-10-18T00:00:00Z" };
+const selectedPool = { id: "selected-pool", name: "运营提供的模型池", description: "原样显示的池简介" };
 const response = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
 function show() {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -27,7 +28,7 @@ it("creates a precise budget with an explicitly empty model scope and hides the 
   const calls: RequestInit[] = [];
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") { calls.push(init); return response({ key: apiKey, secret: "synthetic_one_time_secret" }); }
-    return response({ items: String(path).endsWith("/models") ? [] : [apiKey] });
+    return response({ items: String(path).endsWith("/model-pools") ? [selectedPool] : String(path).includes("/models?") ? [] : [apiKey] });
   }));
   show();
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
@@ -35,9 +36,10 @@ it("creates a precise budget with an explicitly empty model scope and hides the 
   fireEvent.change(screen.getByLabelText("ATG 预算上限"), { target: { value: "0.000000000000000000000001" } });
   fireEvent.change(screen.getByLabelText("预算窗口"), { target: { value: "quarter" } });
   fireEvent.click(screen.getByLabelText("不额外限定模型"));
+  await screen.findByText(selectedPool.description);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   await screen.findByText("synthetic_one_time_secret");
-  expect(JSON.parse(String(calls[0].body))).toEqual({ name: "新应用", model_ids: [], budget: { limit_atg: "0.000000000000000000000001", period: "quarter" }, rate_limit_rpm: null, concurrency_limit: null });
+  expect(JSON.parse(String(calls[0].body))).toEqual({ name: "新应用", pool_id: selectedPool.id, model_ids: [], budget: { limit_atg: "0.000000000000000000000001", period: "quarter" }, rate_limit_rpm: null, concurrency_limit: null });
   expect((screen.getByRole("button", { name: "编辑配置" }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "关闭", exact: true }));
   expect(screen.queryByText("synthetic_one_time_secret")).toBeNull();
@@ -45,12 +47,13 @@ it("creates a precise budget with an explicitly empty model scope and hides the 
 });
 
 it("rejects invalid counters before creating a Key", async () => {
-  const fetch = vi.fn(async () => response({ items: [] }));
+  const fetch = vi.fn(async (path: RequestInfo | URL) => response({ items: String(path).endsWith("/model-pools") ? [selectedPool] : [] }));
   vi.stubGlobal("fetch", fetch);
   show();
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "新应用" } });
   fireEvent.change(screen.getByLabelText("每分钟请求上限"), { target: { value: "9007199254740993" } });
+  await screen.findByText(selectedPool.description);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   expect(screen.getByRole("alert").textContent).toContain("正整数");
   expect(fetch.mock.calls.some(call => (call as unknown as [unknown, RequestInit])[1]?.method === "POST")).toBe(false);
@@ -60,12 +63,13 @@ it("retains unknown Key creation through disabled close and edit actions and ret
   const calls: RequestInit[] = [];
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") { calls.push(init); if (calls.length === 1) throw new TypeError("connection lost"); return response({ key: apiKey, secret: "synthetic_recovered_secret" }); }
-    return response({ items: String(path).endsWith("/models") ? [] : [apiKey] });
+    return response({ items: String(path).endsWith("/model-pools") ? [selectedPool] : String(path).includes("/models?") ? [] : [apiKey] });
   }));
   show();
   await screen.findByText("现有应用");
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "新应用" } });
+  await screen.findByText(selectedPool.description);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   await screen.findByRole("button", { name: "重试本次操作" });
   expect(screen.getByLabelText("名称", { exact: true }).matches(":disabled")).toBe(true);
@@ -108,7 +112,7 @@ it("keeps the Key editor drawer locked through an exact retry and uses the retur
       if (versions.length === 1) throw new TypeError("lost response after save");
       return response({ ...apiKey, name: body.name, version: body.version + 1 });
     }
-    return response({ items: String(path).endsWith("/models") ? [] : [apiKey] });
+    return response({ items: String(path).endsWith("/model-pools") ? [selectedPool] : String(path).includes("/models?") ? [] : [apiKey] });
   }));
   show();
   const trigger = await screen.findByRole("button", { name: "编辑配置" });
@@ -143,11 +147,12 @@ it("locates a completed Key creation and allows copying the existing secret afte
       return new Response(JSON.stringify({ error: { code: "secret_already_displayed", message: "本次 Key 操作已完成。你可以复制当前密钥。", request_id: "key-create-replay", retryable: false, key_id: apiKey.id } }), { status: 409 });
     }
     if (String(path).endsWith(`/${apiKey.id}/secret`)) return response({ secret: "th_recovered_fixture" });
-    return response({ items: !String(path).endsWith("/models") && attempts > 0 ? [apiKey] : [] });
+    return response({ items: String(path).endsWith("/model-pools") ? [selectedPool] : !String(path).includes("/models?") && attempts > 0 ? [apiKey] : [] });
   }));
   show();
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "新应用" } });
+  await screen.findByText(selectedPool.description);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   fireEvent.click(await screen.findByRole("button", { name: "重试本次操作" }));
   await screen.findByText("本次 Key 操作已完成。你可以复制当前密钥。");

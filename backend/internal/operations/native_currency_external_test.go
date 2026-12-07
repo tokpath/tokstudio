@@ -87,6 +87,7 @@ func newNativeFinancialFixture(t *testing.T, currency string) nativeFinancialFix
 	apply(paymentmethods.Migrations())
 	apply(incentives.Migrations())
 	apply(cooperation.Migrations())
+	apply(catalog.CommerceMigrations())
 	apply(usage.Migrations())
 	apply(modelpricing.Migrations())
 	apply(operations.Migrations())
@@ -214,9 +215,6 @@ func TestFinancialOriginalReceiptsAndFeesKeepTheirCurrencyAcrossSettlementAndExp
 
 func TestFinancialSupplierStatementsUseRegistrationTimeAndRemainIndependentOfCash(t *testing.T) {
 	f := newNativeFinancialFixture(t, "USD")
-	if err := f.db.Exec(catalog.CommerceSchema()).Error; err != nil {
-		t.Fatal(err)
-	}
 	cat := catalog.CommerceCatalog{DB: f.db, PlatformOperatorID: f.operator, EncryptionKey: "native-supplier-test"}
 	if _, err := cat.SaveCredential(f.ctx, f.operator, "supplier-key", "supplier", "Statement supplier", "test-secret", true, 0); err != nil {
 		t.Fatal(err)

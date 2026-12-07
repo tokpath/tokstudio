@@ -192,7 +192,7 @@ func (a *Application) openAPIUsage(ctx context.Context, filter openAPIUsageScope
 		return nil, partnerInvalid("用量查询区间须在最近一个 UTC 日历月内，且起点早于截止")
 	}
 	q := a.DB.WithContext(ctx).Table("usage_requests r").Select(`r.id, r.customer_id, r.key_id,
- r.model_id, r.operation, r.status, r.accepted_at, r.completed_at, r.charged_atg, r.corrected_charged_atg,
+ COALESCE(NULLIF(r.model_call_name,''),r.model_id) AS model_id, r.operation, r.status, r.accepted_at, r.completed_at, r.charged_atg, r.corrected_charged_atg,
  (CASE WHEN r.settlement->'usage'->>'reliable' = 'true'
    AND jsonb_typeof(r.settlement->'usage'->'measurements')='array' THEN (
      SELECT jsonb_agg(jsonb_build_object(
@@ -205,7 +205,8 @@ func (a *Application) openAPIUsage(ctx context.Context, filter openAPIUsageScope
 	if partner {
 		q = q.Where(`r.operator_id=? AND EXISTS (
  SELECT 1 FROM organization_service_ownerships own
- WHERE own.customer_id=r.customer_id AND own.operator_id=? AND own.brand_id=r.brand_id AND own.ended_at IS NULL)`, filter.OperatorID, filter.OperatorID)
+ WHERE own.customer_id=r.customer_id AND own.operator_id=? AND own.brand_id=r.brand_id AND own.ended_at IS NULL)
+ AND EXISTS (SELECT 1 FROM usage_keys k WHERE k.id=r.key_id AND k.pool_id=?)`, filter.OperatorID, filter.OperatorID, catalog.DefaultModelPoolID)
 	} else {
 		q = q.Where("r.brand_id=?", filter.BrandID)
 	}

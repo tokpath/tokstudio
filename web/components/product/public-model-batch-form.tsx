@@ -15,14 +15,15 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { refreshCommandQueries } from "@/lib/command-refresh";
+import type { ModelPoolOption } from "@/lib/model-pool-contracts";
 import { ErrorPanel } from "./shared";
 import { useModelSetupCommand } from "./use-model-setup-command";
 
 const BatchResult = z.object({
-  items: z.array(z.object({ id: z.string(), status: z.enum(["created", "existing"]) })),
+  items: z.array(z.object({ id: z.string(), call_name: z.string().optional(), status: z.enum(["created", "existing"]) })),
 });
 
-export function PublicModelBatchForm({ operatorID }: { operatorID: string }) {
+export function PublicModelBatchForm({ operatorID, pool }: { operatorID: string; pool: ModelPoolOption }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -44,7 +45,7 @@ export function PublicModelBatchForm({ operatorID }: { operatorID: string }) {
   async function submit() {
     if (!ids.length || invalid || limitExceeded || command.busy) return;
     const path = "/api/v1/operators/" + encodeURIComponent(operatorID) + "/public-model-batches";
-    const response = await command.post(path, BatchResult, { model_ids: ids });
+    const response = await command.post(path, BatchResult, { pool_id: pool.id, model_ids: ids });
     if (response) {
       setResult(response);
       setText("");
@@ -52,7 +53,7 @@ export function PublicModelBatchForm({ operatorID }: { operatorID: string }) {
     }
   }
   return (
-    <div className="mb-5">
+    <div>
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -75,6 +76,7 @@ export function PublicModelBatchForm({ operatorID }: { operatorID: string }) {
               {t("每行填写一个公开模型 ID，最多 200 个。首次配置路由时，系统会带入所选线路的能力。")}
             </DialogDescription>
           </DialogHeader>
+          <p className="text-sm text-ink-secondary">{t("模型池")} · <strong className="font-medium text-ink">{pool.name}</strong></p>
           <label className="block text-sm font-medium">
             {t("公开模型 ID")}
             <textarea
@@ -105,7 +107,7 @@ export function PublicModelBatchForm({ operatorID }: { operatorID: string }) {
             <ul aria-live="polite" className="space-y-1 text-sm">
               {result.items.map((item) => (
                 <li key={item.id}>
-                  <code>{item.id}</code> · {t(item.status === "created" ? "已添加" : "已存在，已跳过")}
+                  <code>{item.call_name || item.id}</code> · {t(item.status === "created" ? "已添加" : "已存在，已跳过")}
                 </li>
               ))}
             </ul>

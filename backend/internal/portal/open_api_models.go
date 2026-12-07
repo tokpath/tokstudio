@@ -109,7 +109,7 @@ func openAPIModelEntries(model catalog.PublicCatalogModel, imageTasks bool) []op
 	return entries
 }
 
-func (a *Application) openAPICatalog(ctx context.Context, operator organization.Operator, keyID string, allowed []string, page openAPIPage) (result openAPICatalogView, err error) {
+func (a *Application) openAPICatalog(ctx context.Context, operator organization.Operator, keyID, poolID string, allowed []string, page openAPIPage) (result openAPICatalogView, err error) {
 	limit, err := page.size()
 	if err != nil {
 		return result, err
@@ -150,7 +150,7 @@ func (a *Application) openAPICatalog(ctx context.Context, operator organization.
 		result.Status = "procurement_empty"
 		return result, nil
 	}
-	result.Models, err = a.Catalog.PublicCallablePage(ctx, operator.ID, result.AsOf, position.ID, limit+1, allowed)
+	result.Models, err = a.Catalog.PublicCallablePageInPool(ctx, operator.ID, poolID, result.AsOf, position.ID, limit+1, allowed)
 	if err != nil {
 		return result, err
 	}
@@ -199,9 +199,9 @@ func (a *Application) apiModelDetails(c *gin.Context) {
 }
 
 func (a *Application) modelDetailsForKey(ctx context.Context, key usage.Key, page openAPIPage) (openAPICatalogView, error) {
-	var allowed []string
-	if json.Unmarshal(key.ModelIDs, &allowed) != nil {
-		return openAPICatalogView{}, usage.ErrKey
+	allowed, err := a.allowedKeyModelIDs(ctx, key)
+	if err != nil {
+		return openAPICatalogView{}, err
 	}
 	ownership, err := a.Organization.CurrentOwnership(ctx, nil, key.CustomerID)
 	if err != nil {
@@ -214,7 +214,7 @@ func (a *Application) modelDetailsForKey(ctx context.Context, key usage.Key, pag
 	if operator.BrandID != key.BrandID {
 		return openAPICatalogView{}, organization.ErrForbidden
 	}
-	return a.openAPICatalog(ctx, operator, key.ID, allowed, page)
+	return a.openAPICatalog(ctx, operator, key.ID, key.ModelPoolID(), allowed, page)
 }
 
 func (a *Application) partnerModelList(ctx context.Context, operatorID string, raw json.RawMessage) (any, error) {
@@ -226,7 +226,7 @@ func (a *Application) partnerModelList(ctx context.Context, operatorID string, r
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.openAPICatalog(ctx, operator, "", nil, page)
+	result, err := a.openAPICatalog(ctx, operator, "", catalog.DefaultModelPoolID, nil, page)
 	if err != nil {
 		return nil, err
 	}

@@ -414,15 +414,15 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 
 	if len(refs["model"]) > 0 {
 		var found []humanLabelRow
-		q := db.Table("tokenhub_public_models m").Select("m.id,m.id AS label").Where("m.id IN ?", refs["model"])
+		q := db.Table("tokenhub_public_models m").Select("m.id,m.call_name AS label").Where("m.id IN ?", refs["model"])
 		if op != a.Installation.OperatorID {
-			q = q.Where("EXISTS (SELECT 1 FROM tokenhub_model_listings l WHERE l.public_model_id=m.id AND l.operator_id=?)", op)
+			q = q.Where("EXISTS (SELECT 1 FROM tokenhub_model_pool_listings l WHERE l.pool_id=m.pool_id AND l.operator_id=?)", op)
 		}
 		if err := q.Scan(&found).Error; err != nil {
 			return err
 		}
 		for _, r := range found {
-			labels[r.ID] = humanJoin(r.Label, r.ID)
+			labels[r.ID] = r.Label
 		}
 	}
 	if len(refs["contract"]) > 0 && customer == "" {

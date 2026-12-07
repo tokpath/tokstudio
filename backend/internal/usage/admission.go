@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math/big"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -124,20 +125,19 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 		if e = s.Organization.RequireBusiness(ctx, t, ownership.OperatorID, organization.ModelUsage); e != nil {
 			return e
 		}
-		var modelIDs []string
-		if len(k.ModelIDs) > 0 && json.Unmarshal(k.ModelIDs, &modelIDs) != nil {
-			return ErrKey
+		allowed, e := k.AllowedModelNames()
+		if e != nil {
+			return e
 		}
-		if modelIDs != nil {
-			allowed := false
-			for _, id := range modelIDs {
-				if id == r.PublicModel {
-					allowed = true
-				}
-			}
-			if !allowed {
-				return ErrModelNotAllowed
-			}
+		if allowed != nil && !slices.Contains(allowed, r.PublicModel) {
+			return ErrModelNotAllowed
+		}
+		model, e := cat.ResolvePoolModel(ctx, k.ModelPoolID(), r.PublicModel)
+		if errors.Is(e, gorm.ErrRecordNotFound) {
+			return catalog.ErrModelNotVisible
+		}
+		if e != nil {
+			return e
 		}
 		now := at
 		if now.IsZero() {
@@ -166,7 +166,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 			}
 		}
 		r.ID = uuid.NewString()
-		quote, e := cat.Quote(ctx, k.BrandID, ownership.OperatorID, r, now)
+		quote, e := cat.QuoteModel(ctx, k.BrandID, ownership.OperatorID, model.ID, r, now)
 		if e != nil {
 			return e
 		}
@@ -190,7 +190,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 				return ErrBudget
 			}
 		}
-		out = Request{ID: r.ID, CustomerID: k.CustomerID, OperatorID: ownership.OperatorID, BrandID: k.BrandID, OwnershipVersion: ownership.Version, KeyID: k.ID, Source: source, BusinessKey: businessKey, Fingerprint: fp, ModelID: r.PublicModel, Operation: r.Operation, Streaming: r.Stream, Status: "accepted", AcceptedAt: now, UsageDeadline: now.Add(s.UsageTimeout), WindowStart: window.Start, WindowEnd: window.End, EstimateATG: estimate}
+		out = Request{ID: r.ID, CustomerID: k.CustomerID, OperatorID: ownership.OperatorID, BrandID: k.BrandID, OwnershipVersion: ownership.Version, KeyID: k.ID, Source: source, BusinessKey: businessKey, Fingerprint: fp, ModelID: model.ID, ModelCallName: model.CallName, Operation: r.Operation, Streaming: r.Stream, Status: "accepted", AcceptedAt: now, UsageDeadline: now.Add(s.UsageTimeout), WindowStart: window.Start, WindowEnd: window.End, EstimateATG: estimate}
 		if r.Async {
 			if !r.Operation.IsImage() || r.Stream {
 				return modelruntime.ErrUnsupported

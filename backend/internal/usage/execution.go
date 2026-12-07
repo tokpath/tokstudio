@@ -155,6 +155,7 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 	req.Status = "executing"
 	out.Request = req
 	input.ID = req.ID
+	input.PublicModel = req.CallName()
 	var candidates []catalog.UpstreamModel
 	if e = json.Unmarshal(req.Candidates, &candidates); e != nil {
 		return out, e
@@ -181,7 +182,7 @@ routes:
 		for executionCtx.Err() == nil {
 			attempt := modelruntime.Attempt{
 				ID: uuid.NewString(), RequestID: req.ID, UpstreamID: upstream.ID, Provider: upstream.Provider,
-				UpstreamModel: upstream.Model, PublicModel: req.ModelID, CredentialID: upstream.CredentialID,
+				UpstreamModel: upstream.Model, PublicModel: req.CallName(), CredentialID: upstream.CredentialID,
 				BaseURL: upstream.Endpoints[input.Operation], Deadline: req.UsageDeadline, Capability: selected.Capability,
 				ProviderBaseURL: upstream.ProviderBaseURL,
 				BillingParams:   billingParams, CostSnapshot: costs[upstream.ID],

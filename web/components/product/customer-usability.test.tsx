@@ -14,6 +14,7 @@ import customerUX from "@/locales/customer-ux.json";
 const product = vi.hoisted(() => ({ baseURL: "https://brand.example.test/v1" }));
 vi.mock("./context", () => ({ useProduct: () => ({ context: { brand: { api_base_url: product.baseURL }, payment_methods: [{ id: "bank", name: "银行转账", status: "ready" }] } }) }));
 const credits = { customer_atg: { available: "100", held: "2", purchased_remaining: "90", gift_remaining: "10" }, money_balance: { available: "3.000000000000000001", held: "0" }, commission_money: { available: "2", held: "0", frozen: "1", recovery_due: "0" }, qualification: { confirmed_money: "0", pending_money: "0", threshold_money: "100", qualified_at: null, function_status: "normal" } };
+const fixturePool = { id: "fixture-pool", name: "Test library" };
 const apiKey = { id: "key-one", name: "生产应用", prefix: "th_production", status: "active", model_ids: null, budget: { limit_atg: "20", period: "month", timezone: "Asia/Shanghai", spent_atg: "1", held_atg: "0", overage_atg: "0", window_start: null, window_end: null }, rate_limit_rpm: null, concurrency_limit: null, version: 1, created_at: "2026-10-18T00:00:00Z" };
 const call = { id: "request-one", model_id: "public-model", key_name: "生产应用", status: "completed", charged_atg: "0.01", held_atg: "0", created_at: "2026-10-18T00:00:00Z" };
 const plan = { id: "plan-one", name: "按需套餐", price_money: "10", purchase_atg: "20.000000000000000000000001", gift_atg: "2", validity: "month", auto_renew_available: true, status: "active", version: 1 };
@@ -45,9 +46,10 @@ it("withholds example code until the brand has a usable API endpoint", () => {
 
 it("keeps the generated Key available while explaining a pending brand API endpoint", async () => {
   product.baseURL = "";
-  vi.stubGlobal("fetch", vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => init?.method === "POST" ? response({ key: apiKey, secret: "synthetic_pending_endpoint_secret" }) : response({ items: [] })));
+  vi.stubGlobal("fetch", vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => init?.method === "POST" ? response({ key: apiKey, secret: "synthetic_pending_endpoint_secret" }) : response({ items: String(_path).endsWith("/model-pools") ? [fixturePool] : [] })));
   mount(<KeyEditor close={vi.fn()} />);
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "待接入应用" } });
+  await screen.findByText(fixturePool.name);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   await screen.findByText("synthetic_pending_endpoint_secret");
   expect(screen.getByText("品牌 API 入口尚未配置，请联系经营方完成域名接入。")).toBeTruthy();
@@ -102,10 +104,11 @@ it("starts with a collapsed exact allocation and keeps commission an explicit ch
 
 it("creates a model-scoped Key in place, displays its Base URL and locks the secret until close", async () => {
   const posts: RequestInit[] = [], lock = vi.fn();
-  vi.stubGlobal("fetch", vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => { if (init?.method === "POST") { posts.push(init); return response({ key: apiKey, secret: "synthetic_inline_secret" }); } return response({ items: [{ id: "public-model", name: "公开模型", capabilities: ["chat"], status: "active", prices: [] }] }); }));
+  vi.stubGlobal("fetch", vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => { if (init?.method === "POST") { posts.push(init); return response({ key: apiKey, secret: "synthetic_inline_secret" }); } return response({ items: String(_path).endsWith("/model-pools") ? [fixturePool] : [{ id: "public-model", name: "公开模型", capabilities: ["chat"], status: "active", prices: [] }] }); }));
   const { unmount } = mount(<KeyEditor initialModelIDs={["public-model"]} close={vi.fn()} onLockChange={lock} />);
   expect((screen.getByLabelText("不额外限定模型") as HTMLInputElement).checked).toBe(false);
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "模型接入应用" } });
+  await screen.findByText(fixturePool.name);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   await screen.findByText("synthetic_inline_secret");
   expect(JSON.parse(String(posts[0].body)).model_ids).toEqual(["public-model"]);

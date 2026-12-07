@@ -18,6 +18,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
 )
 
@@ -298,7 +299,7 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 			c.Data(200, "application/json", out.Result.Output)
 			return
 		}
-		c.JSON(202, gin.H{"id": out.Request.ID, "object": "video", "status": videoProtocolStatus(out.Request.Status), "model": out.Request.ModelID, "created_at": out.Request.AcceptedAt.Unix(), "delivered_at": out.Request.DeliveredAt})
+		c.JSON(202, gin.H{"id": out.Request.ID, "object": "video", "status": videoProtocolStatus(out.Request.Status), "model": out.Request.CallName(), "created_at": out.Request.AcceptedAt.Unix(), "delivered_at": out.Request.DeliveredAt})
 	}
 }
 
@@ -338,7 +339,7 @@ func (a *Application) modelRequestForKey(c *gin.Context) (usage.Request, bool) {
 
 func imageTaskView(r usage.Request) gin.H {
 	return gin.H{"id": r.ID, "object": "image.task", "status": videoProtocolStatus(r.Status),
-		"model": r.ModelID, "created_at": r.AcceptedAt.Unix(), "delivered_at": r.DeliveredAt}
+		"model": r.CallName(), "created_at": r.AcceptedAt.Unix(), "delivered_at": r.DeliveredAt}
 }
 
 func (a *Application) imageTaskStatus(c *gin.Context) {
@@ -396,7 +397,7 @@ func (a *Application) videoStatus(c *gin.Context) {
 	if e == nil {
 		r = updated
 	}
-	c.JSON(200, gin.H{"id": r.ID, "object": "video", "status": videoProtocolStatus(r.Status), "model": r.ModelID, "created_at": r.AcceptedAt.Unix(), "delivered_at": r.DeliveredAt, "reason": r.Reason})
+	c.JSON(200, gin.H{"id": r.ID, "object": "video", "status": videoProtocolStatus(r.Status), "model": r.CallName(), "created_at": r.AcceptedAt.Unix(), "delivered_at": r.DeliveredAt, "reason": r.Reason})
 }
 func (a *Application) videoContent(c *gin.Context) {
 	r, ok := a.modelRequestForKey(c)
@@ -420,7 +421,7 @@ func requestSummaryDTO(r usage.Request, keyName *string) gin.H {
 	if keyName != nil {
 		name = *keyName
 	}
-	out := gin.H{"id": r.ID, "model_id": r.ModelID, "key_name": name, "source": r.Source, "status": r.Status, "actual_atg": r.ActualATG, "charged_atg": r.ChargedATG, "corrected_atg": r.CorrectedATG, "corrected_charged_atg": r.CorrectedChargedATG, "net_actual_atg": r.ActualATG.Sub(r.CorrectedATG), "net_charged_atg": r.ChargedATG.Sub(r.CorrectedChargedATG), "held_atg": held, "created_at": r.AcceptedAt, "reason": r.Reason}
+	out := gin.H{"id": r.ID, "model_id": r.CallName(), "key_name": name, "source": r.Source, "status": r.Status, "actual_atg": r.ActualATG, "charged_atg": r.ChargedATG, "corrected_atg": r.CorrectedATG, "corrected_charged_atg": r.CorrectedChargedATG, "net_actual_atg": r.ActualATG.Sub(r.CorrectedATG), "net_charged_atg": r.ChargedATG.Sub(r.CorrectedChargedATG), "held_atg": held, "created_at": r.AcceptedAt, "reason": r.Reason}
 	if r.DeliveredAt != nil {
 		out["delivered_at"] = r.DeliveredAt
 	}
@@ -685,14 +686,18 @@ func (a *Application) writeAPIModels(c *gin.Context, imagesOnly bool) {
 		handleError(c, e)
 		return
 	}
-	rows, e := a.callableCatalog(ctx, op, false)
+	if op.BrandID != k.BrandID {
+		handleError(c, organization.ErrForbidden)
+		return
+	}
+	allowed, e := a.allowedKeyModelIDs(ctx, k)
 	if e != nil {
 		handleError(c, e)
 		return
 	}
-	var allowed []string
-	if json.Unmarshal(k.ModelIDs, &allowed) != nil {
-		handleError(c, usage.ErrKey)
+	rows, e := a.callableCatalogInPool(ctx, op, k.ModelPoolID(), false, allowed)
+	if e != nil {
+		handleError(c, e)
 		return
 	}
 	data := []gin.H{}
@@ -709,15 +714,7 @@ func (a *Application) writeAPIModels(c *gin.Context, imagesOnly bool) {
 				continue
 			}
 		}
-		permitted := allowed == nil
-		for _, id := range allowed {
-			if id == m.ID {
-				permitted = true
-			}
-		}
-		if permitted {
-			data = append(data, gin.H{"id": m.ID, "object": "model", "owned_by": brand(c).Name})
-		}
+		data = append(data, gin.H{"id": m.ID, "object": "model", "owned_by": brand(c).Name})
 	}
 	c.JSON(200, gin.H{"object": "list", "data": data})
 }

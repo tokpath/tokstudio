@@ -1,4 +1,4 @@
-import { addPublicDraft } from "./public-model-draft";
+import { addPublicDraft, openModelPricing } from "./public-model-draft";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -29,7 +29,7 @@ test("operators prepare multimodal prices and manage packages without notificati
 
   const model=`product-${randomUUID().slice(0,8)}`, name=`通用套餐 ${randomUUID().slice(0,8)}`;
   await page.goto(`/manage/${f.operator_id}/catalog`);
-  await addPublicDraft(page, base, model);
+  const modelID = await addPublicDraft(page, base, model);
   await page.getByRole("row").filter({hasText:model}).getByRole("button",{name:"编辑模型",exact:true}).click();
   let panel=page.getByRole("dialog").last();
   await panel.getByRole("checkbox",{name:"对话",exact:true}).check();
@@ -37,11 +37,7 @@ test("operators prepare multimodal prices and manage packages without notificati
   await submit(page,panel,"编辑模型",`${base}/catalog`);
 
   await page.goto(`/manage/${f.operator_id}/pricing`);
-  const card=page.locator("section.th-card").filter({has:page.getByRole("heading",{name:model,exact:true})});
-  await expect(card).toBeVisible();
-  await expect(card.getByRole("button")).toHaveCount(1);
-  await card.getByRole("button",{name:"计费与价格",exact:true}).click();
-  panel=page.getByRole("dialog").last();
+  panel = await openModelPricing(page, model);
   await expect(panel.locator('[data-config-path="evidence"]')).toHaveCount(0);
   await expect(panel.locator('[data-config-path="effective_at"]')).toHaveCount(1);
   await panel.locator("summary").filter({hasText:"计费模板"}).click();
@@ -58,23 +54,21 @@ test("operators prepare multimodal prices and manage packages without notificati
   await expect(rates).toHaveCount(4);
   for(const input of await rates.all()) await input.fill("0.5");
   const first=await submit(page,panel,"保存计费与价格",`${base}/pricing`,body=>expect(body).toMatchObject({configuration:{
-    action:"model_pricing",model_id:model,operations:["chat","responses"],
+    action:"model_pricing",model_id:modelID,operations:["chat","responses"],
     billing:{input:[{modality:"text",template:"tokens"},{modality:"image",template:"megapixels"}],output:[{modality:"text",template:"tokens"}]},
     price:{rule:{components:[{key:"input_text_tokens",unit:"token"},{key:"cache_text",unit:"token"},{key:"input_image_megapixels",unit:"megapixel"},{key:"output_text_tokens",unit:"token"}]}},
   }}));
-  await expect(card.getByText("客户零售价 · 常规价格",{exact:true})).toBeVisible();
-  await card.getByRole("button",{name:"计费与价格",exact:true}).click();
-  panel=page.getByRole("dialog").last();
+  panel = await openModelPricing(page, model, true);
   await expect(panel.locator('[data-config-path="price.rule.components.0.rate"] input')).toHaveValue("0.5");
   await panel.locator('[data-config-path="price.rule.components.0.rate"] input').fill("0.6");
   const soon=new Date(Date.now()+60_000);
   await panel.locator('[data-config-path="effective_at"] input').fill(new Date(soon.getTime()-soon.getTimezoneOffset()*60000).toISOString().slice(0,16));
   const revised=await submit(page,panel,"保存计费与价格",`${base}/pricing`,body=>{
-    expect(body).toMatchObject({configuration:{action:"model_pricing",model_id:model,price:{rule:{components:[{rate:"0.6"},{rate:"0.5"},{rate:"0.5"},{rate:"0.5"}]}},effective_at:expect.any(String)}});
+    expect(body).toMatchObject({configuration:{action:"model_pricing",model_id:modelID,price:{rule:{components:[{rate:"0.6"},{rate:"0.5"},{rate:"0.5"},{rate:"0.5"}]}},effective_at:expect.any(String)}});
     expect(body).not.toHaveProperty("configuration.billing");
     expect(body).not.toHaveProperty("configuration.operations");
   });
-  await card.screenshot({path:info.outputPath("model-pricing.png")});
+  await page.getByRole("dialog", { name: "Malaysia专属池" }).screenshot({path:info.outputPath("model-pricing.png")});
 
   await page.goto(`/manage/${f.operator_id}/plans`);
   await page.getByRole("button",{name:"创建套餐",exact:true}).click();

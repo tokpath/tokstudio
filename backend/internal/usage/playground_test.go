@@ -7,6 +7,7 @@ import (
 	"testing/fstest"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
@@ -51,6 +52,9 @@ func TestPostgresPlaygroundRequestSourceMigration(t *testing.T) {
 		}
 	}
 	modules[1].FS = usageFiles
+	if err := gdb.Exec(catalog.CommerceSchema()).Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := db.Apply(gdb, modules); err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,6 @@ package portal
 
 import (
 	"context"
-	"encoding/json"
 	"maps"
 	"strings"
 
@@ -14,33 +13,15 @@ import (
 // A public model can route to different supplier models. A price suggestion
 // is only meaningful when all enabled routes identify the same official offer.
 func (a *Application) pricingContextReferences(ctx context.Context, models []string) (map[string]modelpricing.DirectoryPricing, error) {
-	var rows []struct {
-		ID      string
-		Pricing json.RawMessage
-	}
-	err := a.DB.WithContext(ctx).Raw(`
-WITH bindings AS (
-  SELECT u.public_model_id, s.definition->>'reference_provider' AS provider, s.definition->>'reference_model' AS model
-  FROM tokenhub_upstreams u
-  LEFT JOIN tokenhub_supplier_models s ON s.id=u.definition->>'supplier_model_id'
-  WHERE u.public_model_id IN ? AND u.definition->>'enabled'='true' AND COALESCE(u.definition->>'route_detached','false')='false'
-), refs AS (
-  SELECT public_model_id,min(provider) AS provider,min(model) AS model FROM bindings GROUP BY public_model_id
-  HAVING count(*)=count(NULLIF(provider,'')) AND count(*)=count(NULLIF(model,'')) AND min(provider)=max(provider) AND min(model)=max(model)
-)
-SELECT r.public_model_id AS id, d.definition->'pricing' AS pricing FROM refs r
-JOIN model_directory_rows d ON (d.provider,d.model_id)=(r.provider,r.model)
-WHERE jsonb_array_length(d.definition->'pricing'->'tiers')>0`, models).Scan(&rows).Error
+	offers, err := officialPricingOffers(ctx, a.DB, models)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]modelpricing.DirectoryPricing, len(rows))
-	for _, row := range rows {
-		var price modelpricing.DirectoryPricing
-		if err := json.Unmarshal(row.Pricing, &price); err != nil {
-			return nil, err
+	out := make(map[string]modelpricing.DirectoryPricing, len(offers))
+	for id, offer := range offers {
+		if len(offer.Pricing.Tiers) > 0 {
+			out[id] = offer.Pricing
 		}
-		out[row.ID] = price
 	}
 	return out, nil
 }

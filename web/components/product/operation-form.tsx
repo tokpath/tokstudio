@@ -136,6 +136,7 @@ type OperationFormProps = {
   operation: Operation;
   row?: Entity;
   operatorID?: string;
+  routingPoolID?: string;
   initialValues?: Record<string, JSONValue>;
   lockedFields?: string[];
   embedded?: boolean;
@@ -166,7 +167,7 @@ function RouteRowForm({ operatorID, row, ...props }: OperationFormProps & { oper
   return <OperationFormBody {...props} operatorID={operatorID} row={row} initialValues={{ ...props.initialValues, configuration }} />;
 }
 
-function OperationFormBody({ operation, row, operatorID, initialValues, lockedFields = [], embedded = false, onBlockedChange, onClose, onAbandon }: OperationFormProps) {
+function OperationFormBody({ operation, row, operatorID, routingPoolID, initialValues, lockedFields = [], embedded = false, onBlockedChange, onClose, onAbandon }: OperationFormProps) {
   const { t, locale } = useI18n();
   const { session } = useProduct();
   const cache = useQueryClient();
@@ -370,7 +371,9 @@ function OperationFormBody({ operation, row, operatorID, initialValues, lockedFi
       {!command.result && groups.map(name => { const collapsible = ["补充约定（可选）","额外权限（可选）"].includes(name); const Container = collapsible ? "details" : "section"; return <Container key={name} className="space-y-4">{collapsible && <summary className="cursor-pointer text-sm font-medium">{t(name)}</summary>}{!collapsible && !(fields.length === 1 && fields[0].kind === "json") && <div><h3 className="text-sm font-semibold">{t(name)}</h3>{!simpleProduct && <p className="mt-1 text-xs leading-6 text-ink-mute">{t(groupIntro(name, fields.filter(field => fieldGroup(field) === name)))}</p>}</div>}<div className="grid gap-5 sm:grid-cols-2">{fields.filter(field => fieldGroup(field) === name).map(field => <div key={field.name} data-command-field={field.name} className={field.kind === "json" || field.kind === "textarea" || field.name === "metric" && /\/alerts(?:\/|$)/.test(operation.path) || (field.kind === "csv" || field.name === "grants") && field.options ? "min-w-0 sm:col-span-2" : "min-w-0"}>
         {field.kind === "read_only" ? <CalculatedPurchaseField field={field} amount={values[field.derived_from || ""] || ""} /> : field.name === "gift_tiers" ? <PurchaseTiersEditor value={values[field.name] || ""} disabled={disabled} change={value => change(field.name,value)} /> : field.kind === "json" && schema ? <ConfigurationEditor
           onPendingChange={setConfigurationPending} schema={schema} allowDownstream={workspace?.operator.kind !== "channel"}
-          modelProfiles={row?.values.billing} onBillingModelChange={setBillingEffectiveAtRequired} fieldError={billingTimeError && invalidField === field.name ? { path: "effective_at", message: billingTimeError } : undefined}
+          modelProfiles={row?.values.billing} routingPoolID={routingPoolID || (typeof row?.values.pool_id === "string" ? row.values.pool_id : undefined)}
+          selectedModel={row && typeof row.values.call_name === "string" ? { id: row.id, name: row.values.call_name } : undefined}
+          onBillingModelChange={setBillingEffectiveAtRequired} fieldError={billingTimeError && invalidField === field.name ? { path: "effective_at", message: billingTimeError } : undefined}
           operatorID={operatorID} value={values[field.name] || ""} disabled={disabled || configurationPending || lockedFields.includes(field.name)} change={value => change(field.name, value)}
         /> : <Field field={{ ...field, lookup_url: field.name === "supplier_model_id" && field.lookup_url && /\/supplier-costs$/.test(operation.path) ? `${field.lookup_url}?provider_id=${encodeURIComponent(values.provider_id || "")}` : field.name === "kol_campaign_id" && field.lookup_url && row?.values.package_id ? `${field.lookup_url}&package_id=${encodeURIComponent(String(row.values.package_id))}` : field.lookup_url, help: businessFieldHelp(field.name === "warning" && /\/coverage(?:[?]|$)/.test(operation.path) ? "coverage.warning" : field.name, field.help, field.lookup_url) }} onLabel={label => setReferenceLabels(previous => previous[field.name] === label ? previous : { ...previous, [field.name]: label })} primaryReference={primaryReference(operation, field)} value={values[field.name] || ""} disabled={disabled || lockedFields.includes(field.name)} invalid={invalidField === field.name} change={value => change(field.name, value)} onChoice={defaults => { if (disabled) return; setReferenceValues(previous=>({...previous,[field.name]:defaults})); setConfirmed(false); setValues(previous => { const next = { ...previous }; for (const [name, value] of Object.entries(defaults)) { const target = writableFields.find(item => item.name === name); if (target && !secretField(target) && value !== undefined && value !== null && !lockedFields.includes(name)) next[name] = fieldString(target, value); } return next; }); }} onFile={file => { if (disabled) return; setConfirmed(false); setFiles(previous => ({ ...previous, [field.name]: file })); }} />}
         {field.kind !== "read_only" && lockedFields.includes(field.name) && <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-mute"><LockKeyhole className="size-3" aria-hidden="true" />{t("已按当前业务对象带入")}</p>}

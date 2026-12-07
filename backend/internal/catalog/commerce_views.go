@@ -34,6 +34,8 @@ type PublicContextPriceTier struct {
 type PublicCatalogModel struct {
 	ID              string                 `json:"id"`
 	Name            string                 `json:"name"`
+	InternalID      string                 `json:"-"`
+	PoolID          string                 `json:"-"`
 	Status          string                 `json:"status"`
 	Capabilities    []PublicCapability     `json:"capabilities"`
 	Prices          []PublicPriceComponent `json:"prices"`
@@ -51,15 +53,32 @@ type PublicCallMode struct {
 // PublicCatalog contains retail prices and public limits only. Provider routes,
 // keys, supplier costs and verification evidence are never included.
 func (s CommerceCatalog) PublicCatalog(ctx context.Context, operator string, at time.Time, modelIDs ...string) ([]PublicCatalogModel, error) {
-	return s.publicCatalog(ctx, operator, at, 0, modelIDs)
+	return s.publicCatalog(ctx, operator, "", at, 0, modelIDs)
 }
 
 func (s CommerceCatalog) PublicCatalogPreview(ctx context.Context, operator string, at time.Time) ([]PublicCatalogModel, error) {
-	return s.publicCatalog(ctx, operator, at, 3, nil)
+	return s.publicCatalog(ctx, operator, "", at, 3, nil)
 }
 
-func (s CommerceCatalog) publicCatalog(ctx context.Context, operator string, at time.Time, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
-	models, e := s.publicDirectory(ctx, operator, modelIDs, limit, "")
+func (s CommerceCatalog) PublicCatalogPreviewInPool(ctx context.Context, operator, poolID string, at time.Time) ([]PublicCatalogModel, error) {
+	if poolID == "" {
+		return nil, ErrInvalidInput
+	}
+	return s.publicCatalog(ctx, operator, poolID, at, 3, nil)
+}
+
+func (s CommerceCatalog) PublicCatalogInPool(ctx context.Context, operator, poolID string, at time.Time, modelIDs ...string) ([]PublicCatalogModel, error) {
+	if poolID == "" {
+		return nil, ErrInvalidInput
+	}
+	if modelIDs != nil && len(modelIDs) == 0 {
+		return []PublicCatalogModel{}, nil
+	}
+	return s.publicCatalog(ctx, operator, poolID, at, 0, modelIDs)
+}
+
+func (s CommerceCatalog) publicCatalog(ctx context.Context, operator, poolID string, at time.Time, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
+	models, e := s.publicDirectoryInPool(ctx, operator, poolID, modelIDs, limit, "")
 	if e != nil {
 		return nil, e
 	}
@@ -67,12 +86,28 @@ func (s CommerceCatalog) publicCatalog(ctx context.Context, operator string, at 
 	if e != nil {
 		return nil, e
 	}
-	return s.publicCatalogViews(ctx, operator, at, models, scopes, false)
+	views, err := s.publicCatalogViews(ctx, operator, at, models, scopes, false)
+	if poolID != "" {
+		useModelCallNames(views)
+	}
+	return views, err
 }
 
 // PublicCallablePage seeks on the public identifier before checking price and
 // route availability. Only enough candidate batches to fill this page are read.
 func (s CommerceCatalog) PublicCallablePage(ctx context.Context, operator string, at time.Time, after string, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
+	return s.publicCallablePage(ctx, operator, "", at, after, limit, modelIDs)
+}
+
+// Pool pages seek by the call name. The whitelist always contains internal IDs.
+func (s CommerceCatalog) PublicCallablePageInPool(ctx context.Context, operator, poolID string, at time.Time, after string, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
+	if poolID == "" {
+		return nil, ErrInvalidInput
+	}
+	return s.publicCallablePage(ctx, operator, poolID, at, after, limit, modelIDs)
+}
+
+func (s CommerceCatalog) publicCallablePage(ctx context.Context, operator, poolID string, at time.Time, after string, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
 	out := []PublicCatalogModel{}
 	if limit <= 0 || modelIDs != nil && len(modelIDs) == 0 {
 		return out, nil
@@ -83,7 +118,7 @@ func (s CommerceCatalog) PublicCallablePage(ctx context.Context, operator string
 	}
 	for len(out) < limit {
 		batch := min(limit-len(out), 32)
-		models, err := s.publicDirectory(ctx, operator, modelIDs, batch, after)
+		models, err := s.publicDirectoryInPool(ctx, operator, poolID, modelIDs, batch, after)
 		if err != nil {
 			return nil, err
 		}
@@ -103,14 +138,29 @@ func (s CommerceCatalog) PublicCallablePage(ctx context.Context, operator string
 			break
 		}
 		after = models[len(models)-1].ID
+		if poolID != "" {
+			after = models[len(models)-1].CallName
+		}
+	}
+	if poolID != "" {
+		useModelCallNames(out)
 	}
 	return out, nil
+}
+
+func useModelCallNames(models []PublicCatalogModel) {
+	for i := range models {
+		models[i].ID = models[i].Name
+		for j := range models[i].UpcomingChanges {
+			models[i].UpcomingChanges[j].ModelID = models[i].Name
+		}
+	}
 }
 
 func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string, at time.Time, models []PublicModel, scopes []PriceScope, detail bool) ([]PublicCatalogModel, error) {
 	out := []PublicCatalogModel{}
 	for _, m := range models {
-		view := PublicCatalogModel{ID: m.ID, Name: m.ID, Status: "available", Capabilities: []PublicCapability{}, Prices: []PublicPriceComponent{}}
+		view := PublicCatalogModel{ID: m.ID, InternalID: m.ID, Name: m.CallName, PoolID: m.PoolID, Status: "available", Capabilities: []PublicCapability{}, Prices: []PublicPriceComponent{}}
 		if !m.Enabled {
 			view.Status = "disabled"
 		}
@@ -267,7 +317,7 @@ func publicCallModes(model PublicModel, upstreams []UpstreamModel, retail Resolv
 // model can be supplied over an OpenAI-compatible connection. Publish only
 // the customer protocol, never the supplier identity or endpoint.
 func nativeExampleProtocol(m PublicModel, u UpstreamModel, op, messagesOp modelruntime.Operation) string {
-	family := modelProtocolFamily(m.ID, u)
+	family := modelProtocolFamily(m.CallName, u)
 	switch family {
 	case "anthropic":
 		// Messages uses the existing Responses price when the model offers
@@ -366,40 +416,39 @@ func capabilityPriced(cap modelruntime.Capability, retail ResolvedPrice, supply 
 }
 
 func (s CommerceCatalog) publicDirectory(ctx context.Context, operator string, modelIDs []string, limit int, after string) ([]PublicModel, error) {
-	out := []PublicModel{}
-	for {
-		var rows []catalogJSONRow
-		q := s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*").Joins("JOIN tokenhub_model_listings l ON l.public_model_id=m.id AND l.operator_id=? AND l.enabled", operator).Order("m.id")
-		if len(modelIDs) > 0 {
-			q = q.Where("m.id IN ?", modelIDs)
-		}
-		if limit > 0 {
-			q = q.Where("m.id>?", after).Limit(limit)
-		}
-		if e := q.Scan(&rows).Error; e != nil {
-			return nil, e
-		}
-		for _, row := range rows {
-			var m PublicModel
-			if e := json.Unmarshal(row.Definition, &m); e != nil {
-				return nil, e
-			}
-			if e := s.requireModelAuthorization(ctx, operator, m, false); e != nil {
-				if errors.Is(e, ErrModelNotVisible) {
-					continue
-				}
-				return nil, e
-			}
-			out = append(out, m)
-			if limit > 0 && len(out) == limit {
-				return out, nil
-			}
-		}
-		if limit == 0 || len(rows) < limit {
-			return out, nil
-		}
-		after = rows[len(rows)-1].ID
+	return s.publicDirectoryInPool(ctx, operator, "", modelIDs, limit, after)
+}
+
+func (s CommerceCatalog) publicDirectoryInPool(ctx context.Context, operator, poolID string, modelIDs []string, limit int, after string) ([]PublicModel, error) {
+	q, err := s.withPoolAuthorization(ctx, s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*"), operator, "m.pool_id")
+	if err != nil {
+		return nil, err
 	}
+	q = q.Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=m.pool_id AND l.operator_id=? AND l.enabled", operator)
+	order := "m.id"
+	if poolID != "" {
+		q = q.Where("m.pool_id=? AND m.definition->>'enabled'='true'", poolID)
+		order = "m.call_name"
+	}
+	if len(modelIDs) > 0 {
+		q = q.Where("m.id IN ?", modelIDs)
+	}
+	if limit > 0 {
+		q = q.Where(order+">?", after).Limit(limit)
+	}
+	var rows []catalogJSONRow
+	if err := q.Order(order).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]PublicModel, 0, len(rows))
+	for _, row := range rows {
+		model, err := row.publicModel()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, model)
+	}
+	return out, nil
 }
 func exactPublicDecimal(value *big.Rat) (string, error) {
 	den := new(big.Int).Set(value.Denom())
@@ -439,7 +488,7 @@ func (s CommerceCatalog) AdminModels(ctx context.Context, actor string) ([]Publi
 	}
 	out := []PublicModel{}
 	for _, row := range rows {
-		m, e := s.PublicModel(ctx, row.ID)
+		m, e := row.publicModel()
 		if e != nil {
 			return nil, e
 		}
@@ -482,7 +531,10 @@ func (s CommerceCatalog) Authorizations(ctx context.Context, actor, operator str
 		}
 	}
 	out := []AuthorizationView{}
-	e := s.DB.WithContext(ctx).Table("tokenhub_model_authorizations").Where("seller_id=? OR buyer_id=?", operator, operator).Order("seller_id,buyer_id,public_model_id").Find(&out).Error
+	e := s.DB.WithContext(ctx).Table("tokenhub_model_pool_authorizations g").
+		Select("g.seller_id,g.buyer_id,m.id AS public_model_id,g.enabled,g.version").
+		Joins("JOIN tokenhub_public_models m ON m.pool_id=g.pool_id").
+		Where("g.seller_id=? OR g.buyer_id=?", operator, operator).Order("g.seller_id,g.buyer_id,m.id").Scan(&out).Error
 	return out, e
 }
 
@@ -595,13 +647,16 @@ func (s CommerceCatalog) publicChanges(ctx context.Context, operator string, mod
 	// current versions so their later retail impact can be previewed.
 	e := s.DB.WithContext(ctx).Table("tokenhub_catalog_changes c").Select("c.*").
 		Joins("JOIN tokenhub_catalog_change_audiences a ON a.change_id=c.id AND a.operator_id=?", operator).
-		Where("c.resource_id IN ? AND c.state IN ('announcing','announced','applied')", []string{model.ID, "*"}).
+		Where("(c.resource_id IN ? OR c.kind IN ('listing','authorization') AND c.resource_id=? AND c.payload->>'pool_id'=?) AND c.state IN ('announcing','announced','applied')",
+			[]string{model.ID, "*"}, model.PoolID, model.PoolID).
 		Where("c.kind<>'price' OR ? AND (a.retail_models IS NULL OR a.retail_models @> jsonb_build_array(?::text))", model.Enabled, model.ID).
 		Where(`c.effective_at>? OR c.kind='emergency_model_disable' AND c.created_at>? OR
- c.kind='price' AND c.payload->>'id' IN (SELECT DISTINCT ON (p.scope_key,p.public_model_id,p.layer) p.id
- FROM tokenhub_model_price_versions p WHERE p.scope_key IN ? AND p.public_model_id IN ? AND p.effective_at<=?
+	 c.kind='price' AND c.payload->>'id' IN (SELECT DISTINCT ON (p.scope_key,p.public_model_id,p.layer) p.id
+	 FROM tokenhub_model_price_versions p WHERE p.scope_key IN ? AND (p.public_model_id=? OR p.pool_id=?) AND p.effective_at<=?
  AND (p.ends_at IS NULL OR p.ends_at>?) AND p.definition->>'published'='true'
- ORDER BY p.scope_key,p.public_model_id,p.layer,p.effective_at DESC)`, at, at.Add(-24*time.Hour), scopeKeys, []string{model.ID, "*"}, at, at).
+	 ORDER BY p.scope_key,p.public_model_id,p.layer,p.effective_at DESC) OR c.kind='price' AND c.payload->>'official'='true'
+	 AND c.payload->>'id'=(SELECT id FROM tokenhub_official_model_prices WHERE public_model_id=? AND effective_at<=? ORDER BY effective_at DESC LIMIT 1)`,
+			at, at.Add(-24*time.Hour), scopeKeys, model.ID, model.PoolID, at, at, model.ID, at).
 		Order("c.effective_at,c.id").Limit(100).Find(&rows).Error
 	if e != nil {
 		return nil, e

@@ -40,15 +40,12 @@ ORDER BY effective_at DESC,id DESC`, operator, modelIDs, at, operator, modelIDs,
 	return out, nil
 }
 
-func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization.Operator, query string, canEditTemplates bool) ([]any, error) {
+func (a *Application) pricingWorkspaceModels(ctx context.Context, op organization.Operator, models []catalog.PublicModel, canEditTemplates, includeInheritance bool) ([]any, error) {
 	now := time.Now().UTC()
-	models, e := a.Catalog.PricingModels(ctx, op.ID, query)
-	if e != nil {
-		return nil, e
-	}
 	if len(models) == 0 {
 		return []any{}, nil
 	}
+	var e error
 	var billingEffectiveAtRequired map[string]bool
 	if canEditTemplates {
 		billingEffectiveAtRequired, e = a.Catalog.ModelChangeNoticeRequirements(ctx, models)
@@ -57,8 +54,18 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 		}
 	}
 	modelIDs := make([]string, 0, len(models))
+	poolIDs := make([]string, 0, len(models))
 	for _, model := range models {
 		modelIDs = append(modelIDs, model.ID)
+		poolIDs = append(poolIDs, model.PoolID)
+	}
+	pools, e := a.Catalog.ModelPoolsByID(ctx, poolIDs)
+	if e != nil {
+		return nil, e
+	}
+	poolNames := make(map[string]string, len(pools))
+	for _, pool := range pools {
+		poolNames[pool.ID] = pool.Name
 	}
 	references, e := a.pricingContextReferences(ctx, modelIDs)
 	if e != nil {
@@ -72,7 +79,7 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 	for _, view := range views {
 		byModel[view.ID] = view
 	}
-	books, e := a.pricingBooks(ctx, op.ID, append(modelIDs, "*"), now)
+	books, e := a.pricingBooks(ctx, op.ID, modelIDs, now)
 	if e != nil {
 		return nil, e
 	}
@@ -93,12 +100,13 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 	for _, model := range models {
 		view, listed := byModel[model.ID]
 		if !listed {
-			view = catalog.PublicCatalogModel{ID: model.ID, Name: model.ID, Status: "not_listed"}
+			view = catalog.PublicCatalogModel{ID: model.ID, Name: model.CallName, Status: "not_listed"}
 			if !model.Enabled {
 				view.Status = "disabled"
 			}
 		}
 		v := values(view)
+		v["pool_id"], v["pool_name"], v["call_name"] = model.PoolID, poolNames[model.PoolID], model.CallName
 		// Expose the pending measuring contract for price preparation. The
 		// runtime still uses its accepted/current model snapshot until activation.
 		prepared, e := a.preparedPricingModel(ctx, model)
@@ -121,6 +129,7 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 		v["capabilities"] = model.Capabilities
 		entries, pending := []gin.H{}, []gin.H{}
 		pricedScopes := map[string]bool{}
+		overrides := map[string]bool{}
 		bookEntry := func(price catalog.PriceVersion, status string) gin.H {
 			name := "客户零售价"
 			if price.Scope.Kind == "supply" {
@@ -132,7 +141,7 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 			return gin.H{"name": name, "status": status, "price": price}
 		}
 		for _, price := range books {
-			if price.ModelID != model.ID && price.ModelID != "*" {
+			if price.ModelID != model.ID {
 				continue
 			}
 			pricedScopes[price.Scope.Key()] = true
@@ -142,6 +151,15 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 			state := "active"
 			if price.EffectiveAt.After(now) {
 				state = "scheduled"
+			}
+			if price.Rule.Mode == "inherit" {
+				if state == "scheduled" {
+					pending = append(pending, gin.H{"kind": "inherit_pool_pricing", "status": state, "effective_at": price.EffectiveAt, "scope": price.Scope})
+				}
+				continue
+			}
+			if state == "active" && price.Layer == "regular" {
+				overrides[price.Scope.Key()] = true
 			}
 			entries = append(entries, bookEntry(price, state))
 		}
@@ -182,6 +200,13 @@ func (a *Application) pricingWorkspaceItems(ctx context.Context, op organization
 			pending = append(pending, entry)
 		}
 		v["price_books"], v["pending_changes"] = entries, pending
+		if includeInheritance {
+			inherited, err := a.inheritedModelPrices(ctx, op, model, names, overrides, now, pricedScopes)
+			if err != nil {
+				return nil, err
+			}
+			v["inherited_prices"] = inherited
+		}
 		v["priced_scopes"] = pricedScopes
 		items = append(items, entity(model.ID, view.Status, int64(model.Version), v))
 	}

@@ -584,7 +584,9 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 			runModelReferenceSync(ctx, "model_pricing", pricingWake, report, a.ModelPricing.NextSyncAt, a.ModelPricing.RunSync)
 		})
 		workers.Go(func() {
-			runModelReferenceSync(ctx, "model_directory", directoryWake, report, a.ModelPricing.NextDirectorySyncAt, a.ModelPricing.RunDirectorySync)
+			runModelReferenceSync(ctx, "model_directory", directoryWake, report, a.ModelPricing.NextDirectoryWorkAt, func(ctx context.Context) error {
+				return a.ModelPricing.RunDirectoryWork(ctx, a.RefreshOfficialPoolPrices)
+			})
 		})
 	}
 	kvoucherWake := make(chan struct{}, 1)

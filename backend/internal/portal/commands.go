@@ -584,7 +584,7 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 	}
 	switch resource {
 	case "catalog":
-		rows, e := a.Catalog.AdminModels(ctx, a.Installation.OperatorID)
+		rows, e := a.catalogResourceModels(c, p, op.ID)
 		if e != nil {
 			handleError(c, e)
 			return true
@@ -600,12 +600,13 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 		}
 		for _, row := range rows {
 			item := entity(row.ID, "configured", int64(row.Version), row)
-			item["values"].(gin.H)["route_configured"] = routed[row.ID]
+			fields := item["values"].(gin.H)
+			fields["name"], fields["route_configured"] = row.CallName, routed[row.ID]
 			items = append(items, item)
 		}
 		openColumn := col("enabled", "开放模型", "boolean")
 		openColumn["help"] = "在列表里打开后，客户才能调用。没有配置路由时不能打开。"
-		p["columns"] = []gin.H{col("id", "公开模型标识", "text"), col("capabilities", "能力", "text"), openColumn}
+		p["columns"] = []gin.H{col("call_name", "公开模型标识", "text"), col("capabilities", "能力", "text"), openColumn}
 		p["operations"] = []operation{{Name: "save", Label: "添加公开模型", Method: "POST", Path: base, Description: "填写公开模型标识，并勾选可以调用的能力。客户请求和页面都使用这个标识。是否对客户开放在列表里切换。没有配置路由时不能打开。计费模板和零售、批发 ATG 价格在「模型与定价」设置；供应商模型上的参考价目仅用于核算上游成本。", Fields: []field{jsonField("model 对象：id、capabilities（勾选的调用能力）、expected_version。是否开放不在这里修改。")}}}
 	case "providers":
 		rows, e := a.Catalog.AdminCredentials(ctx, a.Installation.OperatorID)
@@ -656,7 +657,7 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 		p["operations"] = []operation{{Name: "credential", Label: "添加供应商密钥", Method: "POST", Path: base, Description: "填写名称和密钥。名称用来在列表里辨认这把密钥。", Fields: []field{name, createSecret, enabled, version}}, {Name: "model", Label: "添加供应商模型", Method: "POST", Path: base, Description: "选择供应商连接、模型和能力。按量连接可选 Bifrost 参考价目。", Fields: []field{modelHelp}}}
 		p["row_operations"] = []operation{{Name: "credential", Label: "修改密钥", Method: "POST", Path: base, Description: "可以修改名称或启用状态。密钥留空表示不更换。", Fields: []field{name, editSecret, enabled, optional("id", "凭据", "hidden"), optional("provider_id", "供应商", "hidden"), version}}, {Name: "model", Label: "编辑供应商模型", Method: "POST", Path: base, Description: "修改这个供应商模型的协议、能力和参考成本模型。已经绑定的路由会跟着更新。", Fields: []field{modelHelp}}}
 	case "routes":
-		models, e := a.Catalog.AdminModels(ctx, a.Installation.OperatorID)
+		models, e := a.catalogResourceModels(c, p, op.ID)
 		if e != nil {
 			handleError(c, e)
 			return true
@@ -705,7 +706,8 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 			} else if active > 0 {
 				summary = "线路暂停，等待恢复"
 			}
-			items = append(items, entity(m.ID, "configured", int64(policy.Version), gin.H{"public_model_id": m.ID, "name": m.ID, "strategy": policy.Strategy, "supplier_models": strings.Join(names, "、"), "health_summary": summary, "bindings": bindings}))
+			items = append(items, entity(m.ID, "configured", int64(policy.Version), gin.H{"public_model_id": m.ID, "pool_id": m.PoolID,
+				"call_name": m.CallName, "name": m.CallName, "strategy": policy.Strategy, "supplier_models": strings.Join(names, "、"), "health_summary": summary, "bindings": bindings}))
 		}
 		p["description"] = "为公开模型选择供应商模型和选路策略。系统自动暂停故障线路并探测恢复，其他正常线路继续服务。"
 		p["columns"] = []gin.H{col("strategy", "选路策略", "text"), col("supplier_models", "供应商模型", "text"), col("health_summary", "线路状态", "text")}
@@ -713,7 +715,7 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 	case "pricing":
 		canEditTemplates := a.canEditBillingTemplates(ctx, nil, actor, op.ID)
 		var e error
-		items, e = a.pricingWorkspaceItems(ctx, op, c.Query("q"), canEditTemplates)
+		items, e = a.pricingPoolWorkspace(c, op, canEditTemplates, p)
 		if e != nil {
 			handleError(c, e)
 			return true
@@ -727,6 +729,8 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 		}
 		p["operations"] = []operation{
 			{Name: "model_pricing", Label: "编辑计费与价格", Method: "POST", Path: base, Permission: "sales.manage", Description: "可单独发布计费模板或多个价本，也可一起发布。", Fields: []field{jsonField("action:model_pricing、model_id、expected_version、operations?、billing?、price?、prices?、effective_at?")}},
+			{Name: "pool_pricing", Label: "设置池倍率", Method: "POST", Path: base, Permission: "sales.manage", Fields: []field{jsonField("action:pool_pricing、pool_id、expected_version、targets、effective_at?")}},
+			{Name: "inherit_pool_pricing", Label: "恢复池定价", Method: "POST", Path: base, Permission: "sales.manage", Fields: []field{jsonField("action:inherit_pool_pricing、model_id、expected_version、targets、effective_at?")}},
 			{Name: "listing", Label: listingLabel, Method: "POST", Path: base, Description: "第一次上架或授权保存后立即生效。之后的变更请填写生效时间，提交后立即通知。", Fields: []field{jsonField("action:listing 或 authorization、model_id、buyer_id（授权时）、enabled、expected_version、effective_at")}},
 		}
 	default:
@@ -761,6 +765,12 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 		// the current availability, and a new model stays closed.
 		if in.Expected == 0 {
 			in.Model.Enabled = false
+			if in.Model.PoolID != "" {
+				if in.Model.CallName == "" {
+					in.Model.CallName = in.Model.ID
+				}
+				in.Model.ID = uuid.NewString()
+			}
 		} else {
 			old, e := cat.PublicModel(ctx, in.Model.ID)
 			if e != nil {
@@ -781,7 +791,7 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 		if in.Expected > 0 && in.EffectiveAt.IsZero() {
 			e := cat.SavePublicModel(ctx, op.ID, in.Model, in.Expected)
 			if e == nil {
-				return commandResult(in.Model.ID, "saved"), nil
+				return commandResult(in.Model.ID, "saved"), a.refreshOfficialPoolPrices(ctx, tx, true, []string{in.Model.ID})
 			}
 			if errors.Is(e, catalog.ErrChangeNotice) {
 				return nil, catalog.ErrEffectiveTimeRequired
@@ -790,6 +800,9 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 		}
 		if in.Expected == 0 {
 			e := cat.SavePublicModel(ctx, op.ID, in.Model, in.Expected)
+			if e == nil && in.Model.OfficialProvider != "" {
+				e = a.refreshOfficialPoolPrices(ctx, tx, true, []string{in.Model.ID})
+			}
 			return commandResult(in.Model.ID, "saved"), e
 		}
 		out, e := controller.SchedulePublicModel(ctx, op.ID, in.Model, in.Expected, in.EffectiveAt, in.Evidence)
@@ -831,6 +844,9 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 			return nil, catalog.ErrInvalidInput
 		}
 		e := cat.SaveRouteConfiguration(ctx, op.ID, in.Route, in.Expected)
+		if e == nil {
+			e = a.refreshOfficialPoolPrices(ctx, tx, true, []string{in.Route.PublicModelID})
+		}
 		return commandResult(in.Route.PublicModelID, "saved"), e
 	case "pricing":
 		var in struct {
@@ -851,6 +867,8 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 			return nil, catalog.ErrInvalidInput
 		}
 		switch in.Action {
+		case "pool_pricing", "inherit_pool_pricing":
+			return a.publishPoolPriceCommand(ctx, tx, op, controller, in.Action, raw)
 		case catalog.ModelPricingChangeKind:
 			request := catalog.ModelPricingPublication{ModelID: in.ModelID, ExpectedVersion: in.Expected,
 				Operations: in.Operations, EffectiveAt: in.EffectiveAt, Evidence: in.Evidence}
@@ -869,13 +887,26 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 		case "listing_batch", "authorization_batch":
 			return a.publishModelFlagBatch(ctx, tx, op, controller, raw)
 		case "listing":
+			if _, err := cat.LockRevisionForWrite(ctx); err != nil {
+				return nil, err
+			}
+			if err := cat.RequireSingleModelPool(ctx, in.ModelID); err != nil {
+				return nil, err
+			}
 			if in.Expected == 0 && in.Enabled && in.EffectiveAt.IsZero() {
-				if e := cat.SetListing(ctx, op.ID, in.ModelID, true, 0); e != nil {
+				if e := cat.RequireModelForActivation(ctx, op.ID, in.ModelID); e != nil {
+					return nil, e
+				}
+				pool, e := cat.PoolIDForModel(ctx, in.ModelID)
+				if e != nil {
+					return nil, e
+				}
+				if e := cat.SetPoolListing(ctx, op.ID, pool, true, 0); e != nil {
 					return nil, e
 				}
 				// New availability may change the maximum fulfillment cost.
 				// Recalculate risk in the same transaction as the first listing.
-				e := a.pricePublished(ctx, tx, catalog.PriceVersion{ID: "listing:" + op.ID + ":" + in.ModelID + ":1", EffectiveAt: time.Now().UTC()})
+				e = a.pricePublished(ctx, tx, catalog.PriceVersion{ID: "listing:" + op.ID + ":" + in.ModelID + ":1", EffectiveAt: time.Now().UTC()})
 				out := commandResult(in.ModelID, "configured")
 				out["message"] = "本经营方已上架此模型。"
 				return out, e
@@ -888,8 +919,21 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 			result["message"] = "上架或下架变更已保存，请查看模型列表中的生效进度。"
 			return result, e
 		case "authorization":
+			if _, err := cat.LockRevisionForWrite(ctx); err != nil {
+				return nil, err
+			}
+			if err := cat.RequireSingleModelPool(ctx, in.ModelID); err != nil {
+				return nil, err
+			}
 			if in.Expected == 0 && in.Enabled && in.EffectiveAt.IsZero() {
-				e := cat.SetAuthorization(ctx, op.ID, in.BuyerID, in.ModelID, true, 0)
+				if e := cat.RequireModelForActivation(ctx, op.ID, in.ModelID); e != nil {
+					return nil, e
+				}
+				pool, e := cat.PoolIDForModel(ctx, in.ModelID)
+				if e != nil {
+					return nil, e
+				}
+				e = cat.SetPoolAuthorization(ctx, op.ID, in.BuyerID, pool, true, 0)
 				return commandResult(in.ModelID, "configured"), e
 			}
 			if in.EffectiveAt.IsZero() {

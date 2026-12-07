@@ -1,3 +1,4 @@
+import { openFixtureModelPool } from "./public-model-draft";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -30,7 +31,7 @@ test("route setup reopens the saved route in place while the list refresh is pen
     const out = await response.json(); expect(response.status(), JSON.stringify(out)).toBe(200); return out;
   };
   const runID = randomUUID().slice(0, 8);
-  const model = `route ${runID}+preview`, suppliers: string[] = [];
+  const model = `route-${runID}+preview`, suppliers: string[] = [];
   // Seed the two independent provider connections; all route configuration below uses the UI.
   for (const suffix of ["Primary", "Backup"]) {
     const key = await post(`${base}/providers`, {name:`${model} ${suffix}`,secret:"synthetic-key",enabled:true,expected_version:0});
@@ -40,6 +41,7 @@ test("route setup reopens the saved route in place while the list refresh is pen
   await post(`${base}/catalog`, { model: { id: model, capabilities: [{ operation: "chat" }] }, expected_version: 0 });
 
   await page.goto(`/manage/${f.operator_id}/routes`);
+  await openFixtureModelPool(page, "routes", model);
   let dialog = page.getByRole("dialog").last();
   const routePath = `${base}/routes`;
   const documentStartedAt = await page.evaluate(() => performance.timeOrigin);

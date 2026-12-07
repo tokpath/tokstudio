@@ -12,6 +12,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/payments"
+	"gorm.io/gorm"
 )
 
 type referenceChoice struct {
@@ -208,19 +209,50 @@ func (a *Application) references(c *gin.Context) {
 			if !require("catalog.manage") {
 				return
 			}
-			if modelID := c.Query("model_id"); modelID != "" {
+			poolID := c.Query("pool_id")
+			if poolID != "" && !validModelPoolID(poolID) {
+				handleError(c, catalog.ErrInvalidInput)
+				return
+			}
+			modelID := c.Query("model_id")
+			if modelID == "" {
+				modelID = c.Query("id")
+			}
+			if modelID != "" {
 				model, err := a.Catalog.PublicModel(ctx, modelID)
 				if err != nil {
 					handleError(c, err)
 					return
 				}
-				defaults := gin.H{"public_model_id": model.ID}
+				if poolID != "" && model.PoolID != poolID {
+					handleError(c, gorm.ErrRecordNotFound)
+					return
+				}
+				defaults := gin.H{"public_model_id": model.ID, "pool_id": model.PoolID, "call_name": model.CallName}
 				if err = a.loadRoutingReferenceDefaults(ctx, operator, model.ID, defaults); err != nil {
 					handleError(c, err)
 					return
 				}
-				items = append(items, referenceChoice{Value: model.ID, Label: model.ID, Defaults: defaults})
+				items = append(items, referenceChoice{Value: model.ID, Label: model.CallName, Defaults: defaults})
 				c.JSON(200, gin.H{"items": items, "next_cursor": ""})
+				return
+			}
+			if poolID != "" {
+				page := gin.H{"next_cursor": ""}
+				models, err := a.catalogResourceModels(c, page, operator)
+				if err != nil {
+					handleError(c, err)
+					return
+				}
+				for _, model := range models {
+					defaults := gin.H{"public_model_id": model.ID, "pool_id": model.PoolID, "call_name": model.CallName}
+					if err = a.loadRoutingReferenceDefaults(ctx, operator, model.ID, defaults); err != nil {
+						handleError(c, err)
+						return
+					}
+					items = append(items, referenceChoice{Value: model.ID, Label: model.CallName, Defaults: defaults})
+				}
+				c.JSON(200, gin.H{"items": items, "next_cursor": page["next_cursor"]})
 				return
 			}
 		default:
@@ -262,7 +294,7 @@ func (a *Application) references(c *gin.Context) {
 			Version       uint64
 		}
 		var listings []modelFlag
-		if err = a.DB.WithContext(ctx).Table("tokenhub_model_listings").Select("public_model_id,enabled,version").Where("operator_id=?", operator).Scan(&listings).Error; err != nil {
+		if err = (modelFlagScope{operator: operator}).flags(a.DB.WithContext(ctx)).Scan(&listings).Error; err != nil {
 			handleError(c, err)
 			return
 		}
@@ -273,7 +305,7 @@ func (a *Application) references(c *gin.Context) {
 		authorizationByModel := map[string]modelFlag{}
 		if buyer != "" {
 			var rows []modelFlag
-			if err = a.DB.WithContext(ctx).Table("tokenhub_model_authorizations").Select("public_model_id,enabled,version").Where("seller_id=? AND buyer_id=?", operator, buyer).Scan(&rows).Error; err != nil {
+			if err = (modelFlagScope{operator: operator, buyers: []string{buyer}}).flags(a.DB.WithContext(ctx)).Scan(&rows).Error; err != nil {
 				handleError(c, err)
 				return
 			}
@@ -291,7 +323,8 @@ func (a *Application) references(c *gin.Context) {
 		}
 		for _, model := range models {
 			listing, authorization := listingByModel[model.ID], authorizationByModel[model.ID]
-			defaults := gin.H{"public_model_id": model.ID, "identity": model.Identity, "listing_version": listing.Version, "expected_version": model.Version}
+			defaults := gin.H{"public_model_id": model.ID, "pool_id": model.PoolID, "call_name": model.CallName,
+				"identity": model.Identity, "listing_version": listing.Version, "expected_version": model.Version}
 			if buyer != "" {
 				defaults["authorization_version"] = authorization.Version
 			}
@@ -310,7 +343,7 @@ func (a *Application) references(c *gin.Context) {
 					return
 				}
 			}
-			add(model.ID, model.ID, defaults)
+			add(model.ID, model.CallName, defaults)
 		}
 	case "scope-subjects":
 		if customer || !require("security.manage") {

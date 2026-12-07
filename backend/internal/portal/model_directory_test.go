@@ -40,6 +40,21 @@ func TestPostgresModelDirectorySettingsAndReference(t *testing.T) {
 	if directoryValues["last_success_at"] == nil || directoryValues["version_label"] == "" || directoryValues["sync_requested"] != false {
 		t.Fatal(directoryValues)
 	}
+	for _, row := range []map[string]any{bifrost, directory} {
+		if values := row["values"].(map[string]any); values["sync_interval_hours"] != float64(1) || values["sync_settings_version"] != float64(1) {
+			t.Fatal("unexpected default feed interval", values)
+		}
+	}
+	for action, interval := range map[string]int{"set_sync_interval": 4, "set_directory_interval": 17} {
+		status, out, _ := f.call(t, "POST", base+"/bifrost", map[string]any{"action": action, "interval_hours": interval, "expected_version": 1}, uuid.NewString())
+		mustOK(t, status, out)
+		if status, out, _ := f.call(t, "POST", base+"/bifrost", map[string]any{"action": action, "interval_hours": 2, "expected_version": 1}, uuid.NewString()); status != http.StatusConflict {
+			t.Fatal("stale feed interval change was accepted", status, out)
+		}
+		if status, out, _ := f.call(t, "POST", base+"/bifrost", map[string]any{"action": action, "interval_hours": 721, "expected_version": 2}, uuid.NewString()); status != http.StatusBadRequest {
+			t.Fatal("invalid feed interval was accepted", status, out)
+		}
+	}
 	status, search, _ := f.call(t, "GET", base+"/references/official-models?provider=gemini&q=portal-fixture", nil, "")
 	mustOK(t, status, search)
 	results := search["items"].([]any)
@@ -58,11 +73,11 @@ func TestPostgresModelDirectorySettingsAndReference(t *testing.T) {
 	status, out, _ := f.call(t, "POST", base+"/bifrost", map[string]any{"action": "sync_directory"}, uuid.NewString())
 	mustOK(t, status, out)
 	bifrostState, err := f.a.ModelPricing.Settings(t.Context())
-	if err != nil || bifrostState.SyncRequested {
+	if err != nil || bifrostState.SyncRequested || bifrostState.SyncIntervalHours != 4 {
 		t.Fatal("directory request queued Bifrost", bifrostState, err)
 	}
 	directoryState, err := f.a.ModelPricing.DirectorySettings(t.Context())
-	if err != nil || !directoryState.SyncRequested {
+	if err != nil || !directoryState.SyncRequested || directoryState.SyncIntervalHours != 17 {
 		t.Fatal("directory refresh was not queued", directoryState, err)
 	}
 }

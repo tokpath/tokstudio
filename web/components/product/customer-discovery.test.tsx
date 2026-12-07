@@ -19,6 +19,7 @@ const models: Model[] = [
   { id: "second-model", name: "Second model", capabilities: ["image"], status: "active", prices: [] },
   { id: "paused-model", name: "Paused model", capabilities: ["image"], status: "disabled", prices: [] },
 ];
+const fixturePool = { id: "fixture-pool", name: "Production pool", description: "Customer-visible pool description" };
 const plan: Plan = { id: "plan-one", name: "Synthetic plan", price_money: "10", purchase_atg: "100", gift_atg: "20", validity: "month", auto_renew_available: false, status: "active", version: 1 };
 const referral = { invite_code: "ORIG01", invite_url: "https://brand.example.test/register?invite=ORIG01", direct_count: 3, indirect_count: 1, qualified: true, function_status: "active", confirmed_money: "10", pending_money: "2", threshold_money: "10", direct_rate: "0.3", indirect_rate: "0.1" };
 const page = { title: "", description: "", items: [], columns: [], operations: [], row_operations: [] };
@@ -89,9 +90,10 @@ it("retains a removed selected model rather than substituting another model", ()
 it("keeps inline Key creation and model selection through an unknown result and exact retry", async () => {
   window.history.replaceState({}, "", "/workspace/models?model=selected%2Fmodel&other=keep");
   const calls: RequestInit[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") { calls.push(init); if (calls.length === 1) throw new TypeError("lost connection"); return response({ key: { id: "key", name: "Synthetic app", prefix: "prefix", status: "active", model_ids: ["selected/model"], budget: { limit_atg: null, period: "month", timezone: "UTC", spent_atg: "0", held_atg: "0", overage_atg: "0", window_start: null, window_end: null }, rate_limit_rpm: null, concurrency_limit: null, version: 1, created_at: "2026-10-18T00:00:00Z" }, secret: "synthetic-secret-only" }); }
-    return response({ items: models });
+    if (String(path).endsWith("/model-pools")) return response({ items: [fixturePool] });
+    return response({ items: String(path).includes("/me/models?") ? models : [] });
   }));
   const { cache } = show(<CustomerModels />);
   fireEvent.click(await screen.findByRole("button", { name: "为此模型创建 Key" }));
@@ -100,12 +102,12 @@ it("keeps inline Key creation and model selection through an unknown result and 
   fireEvent.click(within(editor).getByRole("button", { name: "创建 Key", exact: true }));
   await screen.findByRole("button", { name: "重试本次操作" });
   expect(screen.getAllByRole("button", { name: "接入此模型" }).every(button => (button as HTMLButtonElement).disabled)).toBe(true);
-  act(() => { cache.setQueryData(["public-models"], { items: models.slice(1) }); });
+  act(() => { cache.setQueriesData({ queryKey: ["customer-models", `/api/v1/me/models?pool_id=${fixturePool.id}`] }, { items: models.slice(1) }); });
   expect(screen.getByLabelText("名称", { exact: true }).matches(":disabled")).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "重试本次操作" }));
   await screen.findByText("synthetic-secret-only");
   expect(calls).toHaveLength(2);
-  expect(JSON.parse(String(calls[0].body)).model_ids).toEqual(["selected/model"]);
+  expect(JSON.parse(String(calls[0].body))).toMatchObject({ pool_id: fixturePool.id, model_ids: ["selected/model"] });
   expect(calls[1].body).toBe(calls[0].body);
   expect((calls[1].headers as Headers).get("Idempotency-Key")).toBe((calls[0].headers as Headers).get("Idempotency-Key"));
   expect(new URL(window.location.href).searchParams.get("other")).toBe("keep");
@@ -189,18 +191,19 @@ it("keeps disabled plans out of the public catalog and explains a stale purchase
 });
 
 it("keeps the linked model in the browser experience without sending a request", async () => {
-  window.history.replaceState({}, "", "/workspace/playground?model=selected%2Fmodel");
+  window.history.replaceState({}, "", "/workspace/playground?model=selected%2Fmodel&key_id=synthetic-key");
   const fetch = vi.fn(async (path: string) => path === "/api/v1/me/keys"
     ? response({ items: [{ id: "synthetic-key", name: "Synthetic app", prefix: "app", status: "active", model_ids: ["selected/model"] }] })
     : response({ items: models }));
   vi.stubGlobal("fetch", fetch);
   const { cache } = show(<Playground />);
   expect((await screen.findByLabelText("公开模型", { exact: true }) as HTMLSelectElement).value).toBe("selected/model");
+  await screen.findByRole("option", { name: "文本对话" });
   fireEvent.change(screen.getByLabelText("能力", { exact: true }), { target: { value: "chat" } });
-  act(() => { cache.setQueryData(["my-models"], { items: models.slice(1) }); });
+  act(() => { cache.setQueriesData({ queryKey: ["customer-models", "/api/v1/me/models?key_id=synthetic-key"] }, { items: models.slice(1) }); });
   expect((screen.getByLabelText("公开模型", { exact: true }) as HTMLSelectElement).value).toBe("selected/model");
   await waitFor(() => expect((screen.getByRole("button", { name: "确认计费并发送" }) as HTMLButtonElement).disabled).toBe(true));
-  expect(fetch.mock.calls.map(([path]) => path).sort()).toEqual(["/api/v1/me/keys", "/api/v1/me/models"]);
+  expect(fetch.mock.calls.map(([path]) => path).sort()).toEqual(["/api/v1/me/keys", "/api/v1/me/models?key_id=synthetic-key"]);
 });
 
 
@@ -235,7 +238,7 @@ it("finds native protocols from the public catalog and switches to their support
   };
   const legacy = { ...models[0], id: "claude-named-legacy" };
   window.history.replaceState({}, "", "/workspace/models?model=selected%2Fmodel");
-  vi.stubGlobal("fetch", vi.fn(async () => response({ items: [entry, legacy] })));
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL) => response({ items: String(path).endsWith("/model-pools") ? [fixturePool] : String(path).includes("/me/models?") ? [entry, legacy] : [] })));
   show(<CustomerModels />);
 
   const protocol = await screen.findByRole<HTMLSelectElement>("combobox", { name: "接口协议" });

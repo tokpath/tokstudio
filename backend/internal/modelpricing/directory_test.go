@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
 	"gorm.io/gorm"
 )
 
@@ -89,14 +88,8 @@ func TestDirectoryNormalizationUsesFirstPartyRatesAndExplicitTierThreshold(t *te
 }
 
 func TestPostgresDirectorySyncKeepsAcceptedRowsAndSearchesLocally(t *testing.T) {
-	db := dbtest.New(t)
-	migration, err := migrations.ReadFile("migrate/0007_model_directory.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = db.Exec(string(migration)).Error; err != nil {
-		t.Fatal(err)
-	}
+	db := openReferenceTestDB(t)
+	var err error
 	var requests atomic.Int64
 	var reject atomic.Bool
 	var payload atomic.Value
@@ -201,7 +194,7 @@ func TestPostgresDirectorySyncKeepsAcceptedRowsAndSearchesLocally(t *testing.T) 
 		getVersion("openai", "gpt-directory") == openAIBefore || getVersion("google", "gemini-directory") != googleBefore {
 		t.Fatal("changed refresh did not selectively update rows", updated, err)
 	}
-	if err = db.Exec("UPDATE model_directory_settings SET last_success_at=now()-interval '25 hours',last_attempt_at=now()-interval '25 hours'").Error; err != nil {
+	if err = db.Exec("UPDATE model_directory_settings SET last_success_at=now()-interval '61 minutes',last_attempt_at=now()-interval '61 minutes'").Error; err != nil {
 		t.Fatal(err)
 	}
 	payload.Store(`{"xai":{"models":{"grok-fixture":{"name":"Grok Fixture","cost":{"input":0.2,"output":1.5}}}}}`)
@@ -214,14 +207,7 @@ func TestPostgresDirectorySyncKeepsAcceptedRowsAndSearchesLocally(t *testing.T) 
 }
 
 func TestPostgresDirectorySyncKeepsRequestsQueuedDuringFetch(t *testing.T) {
-	db := dbtest.New(t)
-	migration, err := migrations.ReadFile("migrate/0007_model_directory.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = db.Exec(string(migration)).Error; err != nil {
-		t.Fatal(err)
-	}
+	db := openReferenceTestDB(t)
 	firstFetch := make(chan struct{})
 	releaseFirstFetch := make(chan struct{})
 	var requests atomic.Int64
@@ -248,7 +234,7 @@ func TestPostgresDirectorySyncKeepsRequestsQueuedDuringFetch(t *testing.T) {
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	err = s.RequestDirectorySync(requestCtx)
+	err := s.RequestDirectorySync(requestCtx)
 	close(releaseFirstFetch)
 	if err != nil {
 		t.Fatal(err)

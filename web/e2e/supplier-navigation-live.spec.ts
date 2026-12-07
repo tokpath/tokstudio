@@ -1,3 +1,4 @@
+import { openFixtureModelPool } from "./public-model-draft";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -126,6 +127,7 @@ test("keeps an existing route's supplier search through focus changes and delaye
   await f.post("routes", { route: { public_model_id: publicModel, strategy: "lowest_latency", bindings: [{ id: binding, supplier_model_id: current.id, enabled: true }] }, expected_version: 0 });
 
   await page.goto(`/manage/${f.operatorID}/routes`);
+  await openFixtureModelPool(page, "routes", publicModel);
   await page.getByRole("row").filter({ hasText: publicModel }).getByRole("button", { name: "编辑路由", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "编辑路由", exact: true });
   const input = editor.locator('[data-config-path="route.bindings.0.supplier_model_id"] [role="combobox"]');

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
+	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	platformcrypto "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"gorm.io/gorm"
@@ -23,6 +25,7 @@ type Key struct {
 	Prefix           string          `json:"prefix"`
 	TokenHash        string          `json:"-"`
 	Status           string          `json:"status"`
+	PoolID           string          `json:"pool_id" gorm:"default:00000000-0000-0000-0000-000000000001"`
 	ModelIDs         json.RawMessage `json:"model_ids" gorm:"type:jsonb"`
 	BudgetLimit      *ledger.Decimal `json:"budget_limit"`
 	Period           ledger.Period   `json:"period"`
@@ -37,8 +40,24 @@ type Key struct {
 
 func (Key) TableName() string { return "usage_keys" }
 
+func (k Key) ModelPoolID() string {
+	if k.PoolID == "" {
+		return catalog.DefaultModelPoolID
+	}
+	return k.PoolID
+}
+
+func (k Key) AllowedModelNames() ([]string, error) {
+	var names []string
+	if len(k.ModelIDs) > 0 && json.Unmarshal(k.ModelIDs, &names) != nil {
+		return nil, ErrKey
+	}
+	return names, nil
+}
+
 type KeyInput struct {
 	Name                           string          `json:"name"`
+	PoolID                         string          `json:"pool_id,omitempty"`
 	ModelIDs                       []string        `json:"model_ids"`
 	BudgetLimit                    *ledger.Decimal `json:"budget_limit"`
 	Period                         ledger.Period   `json:"period"`
@@ -119,6 +138,34 @@ func (s *Service) createModelKey(ctx context.Context, tx *gorm.DB, customer stri
 	if c.Status != "active" {
 		return KeySecret{}, ErrKey
 	}
+	poolID := catalog.DefaultModelPoolID
+	if in.PoolID != "" {
+		poolID = in.PoolID
+		cat := s.Catalog.WithDB(tx)
+		cat.Operators = cooperation.CatalogDirectory{Organization: s.Organization, Tx: tx}
+		ownership, err := s.Organization.CurrentOwnership(ctx, tx, customer)
+		if err != nil {
+			return KeySecret{}, err
+		}
+		if _, err := cat.LockRevision(ctx); err != nil {
+			return KeySecret{}, err
+		}
+		if err := cat.RequirePoolAuthorization(ctx, ownership.OperatorID, poolID); errors.Is(err, catalog.ErrModelNotVisible) {
+			return KeySecret{}, ErrModelNotAllowed
+		} else if err != nil {
+			return KeySecret{}, err
+		}
+		listing, err := cat.PoolListing(ctx, ownership.OperatorID, poolID)
+		if err != nil {
+			return KeySecret{}, err
+		}
+		if !listing.Enabled {
+			return KeySecret{}, ErrModelNotAllowed
+		}
+		if err := validatePoolModelNames(ctx, cat, poolID, in.ModelIDs); err != nil {
+			return KeySecret{}, err
+		}
+	}
 	if secret == "" {
 		secret, err = platformcrypto.RandomToken("th_")
 		if err != nil {
@@ -135,11 +182,22 @@ func (s *Service) createModelKey(ctx context.Context, tx *gorm.DB, customer stri
 	if err != nil {
 		return KeySecret{}, err
 	}
-	k := Key{ID: uuid.NewString(), CustomerID: customer, BrandID: c.BrandID, Name: in.Name, Kind: "api", Prefix: secret[:11], TokenHash: platformcrypto.HashToken(secret), SecretCiphertext: sealed, Status: "active", ModelIDs: models, BudgetLimit: in.BudgetLimit, Period: in.Period, Timezone: in.Timezone, RateLimitRPM: in.RateLimitRPM, ConcurrencyLimit: in.ConcurrencyLimit, Version: 1, CreatedAt: now, UpdatedAt: now}
+	k := Key{ID: uuid.NewString(), CustomerID: customer, BrandID: c.BrandID, Name: in.Name, Kind: "api", Prefix: secret[:11], TokenHash: platformcrypto.HashToken(secret), SecretCiphertext: sealed, Status: "active", PoolID: poolID, ModelIDs: models, BudgetLimit: in.BudgetLimit, Period: in.Period, Timezone: in.Timezone, RateLimitRPM: in.RateLimitRPM, ConcurrencyLimit: in.ConcurrencyLimit, Version: 1, CreatedAt: now, UpdatedAt: now}
 	if err = tx.Create(&k).Error; err != nil {
 		return KeySecret{}, err
 	}
 	return KeySecret{k, secret}, nil
+}
+
+func validatePoolModelNames(ctx context.Context, cat catalog.CommerceCatalog, poolID string, names []string) error {
+	ids, err := cat.ResolvePoolModelIDs(ctx, poolID, names)
+	if err != nil {
+		return err
+	}
+	if len(ids) != len(names) {
+		return ErrModelNotAllowed
+	}
+	return nil
 }
 func (s *Service) UpdateKey(ctx context.Context, customer, id string, expected int64, in KeyInput) (Key, error) {
 	var out Key
@@ -152,6 +210,14 @@ func (s *Service) UpdateKey(ctx context.Context, customer, id string, expected i
 		}
 		if out.Status == "deleted" || out.Version != expected {
 			return ErrConflict
+		}
+		if in.PoolID != "" && in.PoolID != out.ModelPoolID() {
+			return ErrKey
+		}
+		if in.PoolID != "" || out.ModelPoolID() != catalog.DefaultModelPoolID {
+			if err := validatePoolModelNames(ctx, s.Catalog.WithDB(t), out.ModelPoolID(), in.ModelIDs); err != nil {
+				return err
+			}
 		}
 		models, _ := json.Marshal(in.ModelIDs)
 		out.Name = in.Name
@@ -168,16 +234,20 @@ func (s *Service) UpdateKey(ctx context.Context, customer, id string, expected i
 	return out, e
 }
 func (s *Service) SetKeyState(ctx context.Context, customer, id, state string, expected int64) (Key, error) {
-	return s.setKeyState(ctx, nil, customer, id, state, &expected)
+	return s.setKeyState(ctx, nil, customer, id, state, &expected, "")
 }
 
-func (s *Service) setKeyState(ctx context.Context, tx *gorm.DB, customer, id, state string, expected *int64) (Key, error) {
+func (s *Service) setKeyState(ctx context.Context, tx *gorm.DB, customer, id, state string, expected *int64, poolID string) (Key, error) {
 	var out Key
 	if state != "active" && state != "disabled" && state != "deleted" {
 		return out, ErrKey
 	}
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=? AND customer_id=? AND kind='api'", id, customer).Error; e != nil {
+		selection := t.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND customer_id=? AND kind='api'", id, customer)
+		if poolID != "" {
+			selection = selection.Where("pool_id=?", poolID)
+		}
+		if e := selection.First(&out).Error; e != nil {
 			return e
 		}
 		if out.Status == state {

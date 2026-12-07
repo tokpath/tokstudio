@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
@@ -325,6 +326,7 @@ func TestRealLedgerReconciliationExportAuthorizationAndRetention(t *testing.T) {
 	}
 	apply(organization.Migrations())
 	apply(cooperation.Migrations())
+	apply(catalog.CommerceMigrations())
 	apply(usage.Migrations())
 	apply(commerce.Migrations())
 	us := usage.New(s.DB, usage.Dependencies{ResultStore: &operationBlobs{data: map[string][]byte{}}})

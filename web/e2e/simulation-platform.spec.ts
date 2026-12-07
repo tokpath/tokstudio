@@ -1,4 +1,4 @@
-import { addPublicDraft } from "./public-model-draft";
+import { addPublicDraft, fixturePoolID, openFixtureModelPool, openModelPricing } from "./public-model-draft";
 import { expect, test, type Locator, type Page, type Response, type TestInfo } from "@playwright/test";
 import { checkReference, chooseControl } from "./choose-control";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -106,9 +106,10 @@ test("technical administrator configures a real provider, verified model and rou
     await close(dialog);
 
     await tech.goto(`/manage/${p.operator_id}/catalog`);
-    await addPublicDraft(tech, base, model);
+    const modelID = await addPublicDraft(tech, base, model);
 
     await tech.goto(`/manage/${p.operator_id}/routes`);
+    await openFixtureModelPool(tech, "routes", model);
     dialog = await panel(tech, "配置路由");
     await setPath(dialog, "route.public_model_id", model);
     await dialog.getByRole("button", { name: "添加绑定", exact: true }).click();
@@ -116,17 +117,18 @@ test("technical administrator configures a real provider, verified model and rou
     await tech.locator('[role="option"]').filter({hasText:credentialName}).click();
     const routeCreated = await submit(tech, dialog, "配置路由", `${base}/routes`);
     route = (await routeCreated.json()).id;
-    expect(route).toBe(model);
+    expect(route).toBe(modelID);
     await close(dialog);
     dialog = await panel(tech, "编辑路由", tech.getByRole("row").filter({ hasText: model }));
     await expect(dialog.locator('[data-config-path$=".routing"],[data-config-path$=".priority"]')).toHaveCount(0);
     const routeEdited = await submit(tech, dialog, "编辑路由", `${base}/routes`);
     expect(routeEdited.request().postDataJSON().configuration.expected_version).toBe(1);
     await close(dialog);
-    const routes = await (await tech.request.get(`${base}/routes`)).json(), savedRoute = routes.items.find((row: any) => row.id === model);
+    const routes = await (await tech.request.get(`${base}/routes`)).json(), savedRoute = routes.items.find((row: any) => row.id === modelID);
     expect(savedRoute.version).toBe(2); expect(savedRoute.values.bindings[0].priority).toBeUndefined(); expect(savedRoute.values.bindings[0].supplier_model_id).toBe(supplierModelID);
 
     await tech.goto(`/manage/${p.operator_id}/catalog`);
+    await openFixtureModelPool(tech, "models", model);
     const modelRow = tech.getByRole("row").filter({ hasText: model });
     dialog = await panel(tech, "编辑模型", modelRow);
     await expect(control(dialog, "公开模型标识", false)).toHaveValue(model);
@@ -144,16 +146,17 @@ test("technical administrator configures a real provider, verified model and rou
     await login(owner, { email: fixture.owner_email, password: fixture.owner_password });
     const effective = new Date(Math.ceil((Date.now() + 135 * 1000) / 60_000) * 60_000);
     await owner.goto(`/manage/${p.operator_id}/pricing`);
-    dialog = await panel(owner, "授权与上架");
-    await checkReference(dialog.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", model);
-    await submit(owner, dialog, "授权与上架", `${base}/pricing`); await close(dialog);
-    dialog = await panel(owner, "授权与上架");
-    await dialog.getByRole("combobox", { name: "办理事项", exact: true }).selectOption("authorization");
-    await checkReference(dialog.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", p.channel_id);
-    await checkReference(dialog.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", model);
-    await submit(owner, dialog, "授权与上架", `${base}/pricing`); await close(dialog);
-    const card = owner.locator("section.th-card").filter({ has: owner.getByRole("heading", { name: model, exact: true }) });
-    dialog = await panel(owner, "计费与价格", card);
+    const pool = await openFixtureModelPool(owner, "models", model);
+    await pool.getByRole("button", { name: "整池上架 / 下架" }).click();
+    if (await pool.getByText("尚未上架", { exact: true }).isVisible()) {
+      await submit(owner, pool, "保存", `${base}/model-pools/${fixturePoolID}/listing`);
+    }
+    await pool.getByRole("button", { name: "返回池内模型" }).click();
+    await pool.getByRole("button", { name: "整池授权 / 撤销" }).click();
+    await checkReference(pool.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", p.channel_id);
+    await submit(owner, pool, "保存", `${base}/model-pools/${fixturePoolID}/authorization`);
+    await pool.getByRole("button", { name: "返回池内模型" }).click();
+    dialog = await openModelPricing(owner, model, true);
     await expect(dialog.locator('[data-config-path="price.id"] input')).toHaveCount(0);
     await checkReference(dialog.getByRole("region", { name: "对下级供货价", exact: true }), "搜索直属下级", p.channel_id);
     for (const index of [0, 1, 2]) {
@@ -162,17 +165,17 @@ test("technical administrator configures a real provider, verified model and rou
     const publication = await submit(owner, dialog, "保存计费与价格", `${base}/pricing`);
     const published = await publication.json();
     const configuration = publication.request().postDataJSON().configuration;
-    expect(configuration).toMatchObject({ action: "model_pricing", model_id: model, prices: [
+    expect(configuration).toMatchObject({ action: "model_pricing", model_id: modelID, prices: [
       { scope: { kind: "retail", seller_id: p.operator_id } }, { scope: { kind: "supply", seller_id: p.operator_id, buyer_id: p.channel_id } },
     ] });
     expect(configuration.prices[0].rule).toEqual(configuration.prices[1].rule);
     expect(configuration).not.toHaveProperty("billing");
     expect(published.id).toMatch(/^[0-9a-f-]{36}$/);
     await close(dialog);
-    const savedPricing = await owner.request.get(`${base}/pricing`, { params: { q: model } });
+    const savedPricing = await owner.request.get(`${base}/pricing`, { params: { model_id: modelID } });
     expect(savedPricing.status()).toBe(200);
     const savedBooks: { price: { model_id: string; effective_at: string; scope: { kind: string } } }[] = (await savedPricing.json()).items[0].values.price_books;
-    const modelBooks = savedBooks.map(book => book.price).filter(price => price.model_id === model)
+    const modelBooks = savedBooks.map(book => book.price).filter(price => price.model_id === modelID)
       .sort((left, right) => left.scope.kind.localeCompare(right.scope.kind));
     const components = ["input", "cache", "output"].map(key => ({ key, unit: "token", per: "1000000", rate: "1" }));
     expect(modelBooks).toMatchObject(configuration.prices.map(({ scope }: { scope: unknown }) => ({
@@ -411,8 +414,7 @@ test("platform configures input and output modality billing, synchronizes Bifros
     await dialog.getByRole("checkbox", { name: "对话", exact: true }).check();
     await submit(page, dialog, "编辑模型", `${base}/catalog`); await close(dialog);
     await page.goto(`/manage/${p.operator_id}/pricing`);
-    const card = page.locator("section.th-card").filter({ has: page.getByRole("heading", { name: model, exact: true }) });
-    dialog = await panel(page, "计费与价格", card);
+    dialog = await openModelPricing(page, model);
     await dialog.locator('[data-config-path="billing.input"]').getByRole("radio", {name:"按模态组合",exact:true}).check();
     await dialog.getByRole("checkbox", {name:"输入计量 · 图片",exact:true}).check();
     await dialog.getByRole("combobox", {name:"输入计量 · 图片 · 计量方式",exact:true}).selectOption("megapixels");
@@ -423,7 +425,7 @@ test("platform configures input and output modality billing, synchronizes Bifros
     await close(dialog);
 
     await page.goto(`/manage/${p.operator_id}/bifrost`);
-    await expect(page.getByRole("button",{name:"调整价目同步",exact:true})).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"设置同步间隔",exact:true})).toHaveCount(2);
     dialog = await panel(page, "立即同步");
     await submit(page, dialog, "立即同步", `${base}/bifrost`); await close(dialog);
     await expect.poll(async () => {
@@ -455,6 +457,6 @@ test("platform configures input and output modality billing, synchronizes Bifros
       await expect(page.locator("html")).toHaveAttribute("lang", locale === "zh" ? "zh-CN" : locale);
       await page.screenshot({ path: testInfo.outputPath(`supplier-costs-${locale}.png`), fullPage: true });
     }
-    await evidence(testInfo, "model-pricing-acceptance", { model, input_and_output_combined: true, sync_hours: 24, actual_record_id: actual.id, actual_money: "91" });
+    await evidence(testInfo, "model-pricing-acceptance", { model, input_and_output_combined: true, sync_hours: 1, actual_record_id: actual.id, actual_money: "91" });
   } finally { await context.close(); }
 });

@@ -48,6 +48,7 @@ func TestFinancialReportRecordedFactsScopeAndTakeover(t *testing.T) {
 	apply(paymentmethods.Migrations())
 	apply(incentives.Migrations())
 	apply(cooperation.Migrations())
+	apply(catalog.CommerceMigrations())
 	apply(usage.Migrations())
 	apply(modelpricing.Migrations())
 	apply(operations.Migrations())

@@ -135,7 +135,7 @@ func TestNativeExamplesFollowPublicFamilyAndBillableOperation(t *testing.T) {
 		{"brand-alias", "voice", "elevenlabs", []modelruntime.Operation{modelruntime.Speech}, modelruntime.Speech, "elevenlabs"},
 		{"gpt-text", "gpt-text", "openai", []modelruntime.Operation{modelruntime.Chat}, modelruntime.Chat, ""},
 	} {
-		model := PublicModel{ID: tc.id}
+		model := PublicModel{ID: "internal-record", CallName: tc.id}
 		for _, op := range tc.offered {
 			model.Capabilities = append(model.Capabilities, modelruntime.Capability{Operation: op})
 		}
@@ -486,7 +486,7 @@ func TestPostgresFirstListingIsPerModelAndKeepsExistingListingChangesScheduled(t
 		t.Fatal(err)
 	}
 	second := original
-	second.ID, second.Enabled, second.Version = "second-model", false, 0
+	second.ID, second.CallName, second.Enabled, second.Version = "second-model", "second-model", false, 0
 	if err = s.SavePublicModel(ctx, "platform", second, 0); err != nil {
 		t.Fatal(err)
 	}

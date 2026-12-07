@@ -1,0 +1,42 @@
+{
+  "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 提供供应商成本与选路的参考价格。可分别设置自动同步间隔，失败时保留上次成功的数据。": {
+    "en": "models.dev supplies first-party models, input and output types, and published prices. Bifrost supplies supplier costs and routing reference prices. Each source has its own sync interval and retains its last successful data if a sync fails.",
+    "ja": "models.dev は提供元のモデル、入出力形式、公開価格を提供します。Bifrost は供給元のコストと経路選択の参考価格を提供します。同期間隔は個別に設定でき、失敗時は前回の正常な同期データを保持します。",
+    "ru": "models.dev предоставляет модели разработчиков, типы ввода и вывода и опубликованные цены. Bifrost предоставляет данные о затратах поставщиков и ценах для выбора маршрута. У каждого источника свой интервал обновления. При сбое сохраняются последние успешно полученные данные.",
+    "hi": "models.dev मूल प्रदाताओं के मॉडल, इनपुट और आउटपुट के प्रकार और प्रकाशित कीमतें देता है। Bifrost आपूर्तिकर्ता की लागत और रूट चुनने के लिए संदर्भ कीमतें देता है। हर स्रोत का सिंक अंतराल अलग से तय करें। सिंक विफल होने पर पिछला सफल डेटा रहता है।",
+    "ms": "models.dev menyediakan model pihak pertama, jenis input dan output serta harga terbitan. Bifrost menyediakan harga rujukan kos pembekal dan pemilihan laluan. Selang penyegerakan boleh ditetapkan secara berasingan, dan data terakhir yang berjaya dikekalkan jika berlaku kegagalan.",
+    "th": "models.dev ให้ข้อมูลโมเดลจากผู้พัฒนาโดยตรง ประเภทอินพุตและเอาต์พุต และราคาที่เผยแพร่ ส่วน Bifrost ให้ราคาอ้างอิงสำหรับต้นทุนผู้ให้บริการและการเลือกเส้นทาง แต่ละแหล่งตั้งค่ารอบซิงก์ได้แยกกันและจะเก็บข้อมูลล่าสุดที่ซิงก์สำเร็จเมื่อเกิดข้อผิดพลาด"
+  },
+  "自动同步间隔（小时）": {
+    "en": "Automatic sync interval (hours)",
+    "ja": "自動同期間隔（時間）",
+    "ru": "Интервал автоматического обновления (часы)",
+    "hi": "स्वचालित सिंक का अंतराल (घंटे)",
+    "ms": "Selang penyegerakan automatik (jam)",
+    "th": "รอบซิงก์อัตโนมัติ (ชั่วโมง)"
+  },
+  "提交后，后台更新 Bifrost 供应商成本参考价目。": {
+    "en": "Submit to refresh the Bifrost supplier cost reference in the background.",
+    "ja": "送信すると、Bifrost の供給元コスト参考価格をバックグラウンドで更新します。",
+    "ru": "Отправьте запрос, чтобы обновить справочные цены поставщиков Bifrost в фоновом режиме.",
+    "hi": "Bifrost की आपूर्तिकर्ता लागत संदर्भ सूची को पृष्ठभूमि में अपडेट करने के लिए सबमिट करें।",
+    "ms": "Hantar untuk menyegarkan rujukan kos pembekal Bifrost di latar belakang.",
+    "th": "ส่งคำขอเพื่ออัปเดตราคาอ้างอิงต้นทุนผู้ให้บริการจาก Bifrost ในเบื้องหลัง"
+  },
+  "填写 1 至 720 的整数。修改间隔后也可以手动立即同步。": {
+    "en": "Enter a whole number from 1 to 720. You can also sync manually after saving the interval.",
+    "ja": "1 から 720 までの整数を入力してください。間隔を保存した後も手動で同期できます。",
+    "ru": "Введите целое число от 1 до 720. После сохранения интервала доступно ручное обновление.",
+    "hi": "1 से 720 तक की पूर्ण संख्या दर्ज करें। अंतराल सहेजने के बाद भी आप मैन्युअल रूप से सिंक कर सकते हैं।",
+    "ms": "Masukkan nombor bulat antara 1 hingga 720. Anda juga boleh menyegerak secara manual selepas menyimpan selang.",
+    "th": "กรอกจำนวนเต็มตั้งแต่ 1 ถึง 720 หลังบันทึกรอบแล้วคุณยังซิงก์ด้วยตนเองได้"
+  },
+  "设置同步间隔": {
+    "en": "Set sync interval",
+    "ja": "同期間隔を設定",
+    "ru": "Настроить интервал обновления",
+    "hi": "सिंक अंतराल तय करें",
+    "ms": "Tetapkan selang penyegerakan",
+    "th": "ตั้งค่ารอบซิงก์"
+  }
+}

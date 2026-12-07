@@ -113,7 +113,7 @@ func (s *Service) lifecycleAttempt(request Request, row AttemptRecord, operation
 	}
 	attempt.TaskID = row.TaskID
 	attempt.Deadline = s.wallNow().Add(2 * time.Minute)
-	return attempt, modelruntime.Request{InputFacts: attempt.InputFacts, ID: request.ID, PublicModel: request.ModelID, Operation: operation, Input: json.RawMessage(`{}`), Params: attempt.BillingParams, InputTypes: []string{"text"}}, nil
+	return attempt, modelruntime.Request{InputFacts: attempt.InputFacts, ID: request.ID, PublicModel: request.CallName(), Operation: operation, Input: json.RawMessage(`{}`), Params: attempt.BillingParams, InputTypes: []string{"text"}}, nil
 }
 func (s *Service) DownloadAsync(ctx context.Context, customer, id string) (modelruntime.Result, error) {
 	request, e := s.GetRequest(ctx, customer, id)

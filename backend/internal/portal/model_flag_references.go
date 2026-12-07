@@ -37,19 +37,28 @@ type modelFlagScope struct {
 }
 
 func (s modelFlagScope) flags(db *gorm.DB) *gorm.DB {
+	join := "JOIN tokenhub_public_models m ON m.pool_id=f.pool_id"
 	if len(s.buyers) == 0 {
-		return db.Table("tokenhub_model_listings").Where("operator_id=?", s.operator)
+		projected := db.Table("tokenhub_model_pool_listings f").Select("m.id AS public_model_id,f.enabled,f.version").
+			Joins(join).Where("f.operator_id=?", s.operator)
+		return db.Table("(?) AS model_pool_flags", projected)
 	}
-	return db.Table("tokenhub_model_authorizations").Where("seller_id=? AND buyer_id IN ?", s.operator, s.buyers)
+	projected := db.Table("tokenhub_model_pool_authorizations f").Select("m.id AS public_model_id,f.buyer_id,f.enabled,f.version").
+		Joins(join).Where("f.seller_id=? AND f.buyer_id IN ?", s.operator, s.buyers)
+	return db.Table("(?) AS model_pool_flags", projected)
 }
 
 func (s modelFlagScope) plans(db *gorm.DB) *gorm.DB {
-	q := db.Table("tokenhub_catalog_changes").Where("operator_id=? AND state IN ('announcing','announced')", s.operator).
-		Where("jsonb_typeof(payload->'enabled')='boolean'")
+	q := db.Table("tokenhub_catalog_changes c").Select("m.id AS resource_id,c.payload,c.expected_version,c.effective_at,c.created_at,c.id").
+		Joins("JOIN tokenhub_public_models m ON m.pool_id=c.resource_id AND c.payload->>'pool_id'=m.pool_id").
+		Where("c.operator_id=? AND c.state IN ('announcing','announced')", s.operator).
+		Where("jsonb_typeof(c.payload->'enabled')='boolean'")
 	if len(s.buyers) == 0 {
-		return q.Where("kind='listing'")
+		q = q.Where("c.kind='listing'")
+	} else {
+		q = q.Where("c.kind='authorization' AND c.payload->>'buyer_id' IN ?", s.buyers)
 	}
-	return q.Where("kind='authorization' AND payload->>'buyer_id' IN ?", s.buyers)
+	return db.Table("(?) AS model_pool_plans", q)
 }
 
 func (s modelFlagScope) states(db *gorm.DB, modelIDs []string) (map[modelFlagKey]modelFlagState, error) {
@@ -181,13 +190,13 @@ func (a *Application) modelFlagReferencePage(ctx context.Context, operator strin
 			}
 		}
 		type modelDetails struct {
-			ID, Identity string
-			Version      uint64
-			Enabled      bool
-			HasAccess    bool
+			ID, Identity, PoolID, CallName string
+			Version                        uint64
+			Enabled                        bool
+			HasAccess                      bool
 		}
 		var details []modelDetails
-		if err = db.Table("tokenhub_public_models AS m").Select("m.id, m.definition->>'identity' AS identity, m.version, "+
+		if err = db.Table("tokenhub_public_models AS m").Select("m.id,m.pool_id,m.call_name,m.definition->>'identity' AS identity,m.version, "+
 			"(m.definition->>'enabled')::boolean AS enabled, ("+access+") AS has_access", args...).Where("m.id IN ?", ids).Scan(&details).Error; err != nil {
 			return err
 		}
@@ -222,10 +231,13 @@ func (a *Application) modelFlagReferencePage(ctx context.Context, operator strin
 				}
 				defaults["authorizations"] = authorizations
 			}
+			label := id
 			if model.HasAccess || withdrawable {
 				defaults["identity"], defaults["expected_version"], defaults["model_enabled"] = model.Identity, model.Version, model.Enabled
+				defaults["pool_id"], defaults["call_name"] = model.PoolID, model.CallName
+				label = model.CallName
 			}
-			items = append(items, referenceChoice{Value: id, Label: id, Defaults: defaults})
+			items = append(items, referenceChoice{Value: id, Label: label, Defaults: defaults})
 		}
 		return nil
 	})
@@ -243,7 +255,7 @@ func (a *Application) modelFlagAccess(ctx context.Context, db *gorm.DB, operator
 		if err != nil {
 			return "", nil, err
 		}
-		condition += " AND EXISTS (SELECT 1 FROM tokenhub_model_authorizations grants WHERE grants.seller_id=? AND grants.buyer_id=? AND grants.public_model_id=m.id AND grants.enabled)"
+		condition += " AND EXISTS (SELECT 1 FROM tokenhub_model_pool_authorizations grants WHERE grants.seller_id=? AND grants.buyer_id=? AND grants.pool_id=m.pool_id AND grants.enabled)"
 		args = append(args, op.ParentID, operator)
 		operator = op.ParentID
 	}

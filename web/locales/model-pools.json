@@ -1,0 +1,290 @@
+{
+  "搜索": {
+    "en": "Search",
+    "ja": "検索",
+    "ru": "Поиск",
+    "hi": "खोजें",
+    "ms": "Cari",
+    "th": "ค้นหา"
+  },
+  "搜索模型池或公开模型": {
+    "en": "Search pools or public models",
+    "ja": "モデルプールまたは公開モデルを検索",
+    "ru": "Поиск пулов или публичных моделей",
+    "hi": "मॉडल पूल या सार्वजनिक मॉडल खोजें",
+    "ms": "Cari kumpulan model atau model awam",
+    "th": "ค้นหาพูลโมเดลหรือโมเดลสาธารณะ"
+  },
+  "创建模型池": {
+    "en": "Create model pool",
+    "ja": "モデルプールを作成",
+    "ru": "Создать пул моделей",
+    "hi": "मॉडल पूल बनाएँ",
+    "ms": "Cipta kumpulan model",
+    "th": "สร้างพูลโมเดล"
+  },
+  "{count} 个公开模型": {
+    "en": "{count} public models",
+    "ja": "公開モデル {count} 件",
+    "ru": "Публичные модели ({count})",
+    "hi": "{count} सार्वजनिक मॉडल",
+    "ms": "{count} model awam",
+    "th": "โมเดลสาธารณะ {count} รายการ"
+  },
+  "查看池内路由": {
+    "en": "View pool routes",
+    "ja": "プール内のルートを表示",
+    "ru": "Маршруты пула",
+    "hi": "पूल के रूट देखें",
+    "ms": "Lihat laluan kumpulan",
+    "th": "ดูเส้นทางในพูล"
+  },
+  "查看池内模型": {
+    "en": "View pool models",
+    "ja": "プール内のモデルを表示",
+    "ru": "Модели пула",
+    "hi": "पूल के मॉडल देखें",
+    "ms": "Lihat model dalam kumpulan",
+    "th": "ดูโมเดลในพูล"
+  },
+  "编辑模型池": {
+    "en": "Edit model pool",
+    "ja": "モデルプールを編集",
+    "ru": "Изменить пул моделей",
+    "hi": "मॉडल पूल संपादित करें",
+    "ms": "Edit kumpulan model",
+    "th": "แก้ไขพูลโมเดล"
+  },
+  "没有匹配的模型池": {
+    "en": "No matching model pools",
+    "ja": "一致するモデルプールがありません",
+    "ru": "Подходящих пулов моделей нет",
+    "hi": "कोई मेल खाता मॉडल पूल नहीं मिला",
+    "ms": "Tiada kumpulan model yang sepadan",
+    "th": "ไม่พบพูลโมเดลที่ตรงกัน"
+  },
+  "暂无模型池": {
+    "en": "No model pools yet",
+    "ja": "モデルプールはまだありません",
+    "ru": "Пулов моделей пока нет",
+    "hi": "अभी कोई मॉडल पूल नहीं है",
+    "ms": "Belum ada kumpulan model",
+    "th": "ยังไม่มีพูลโมเดล"
+  },
+  "模型池名称": {
+    "en": "Model pool name",
+    "ja": "モデルプール名",
+    "ru": "Название пула моделей",
+    "hi": "मॉडल पूल का नाम",
+    "ms": "Nama kumpulan model",
+    "th": "ชื่อพูลโมเดล"
+  },
+  "模型池简介（可选）": {
+    "en": "Model pool description (optional)",
+    "ja": "モデルプールの説明（任意）",
+    "ru": "Описание пула моделей (необязательно)",
+    "hi": "मॉडल पूल का परिचय (वैकल्पिक)",
+    "ms": "Perihalan kumpulan model (pilihan)",
+    "th": "คำอธิบายพูลโมเดล (ไม่บังคับ)"
+  },
+  "尚未设置池倍率": {
+    "en": "No pool multipliers set",
+    "ja": "プールの倍率は未設定です",
+    "ru": "Коэффициенты пула не заданы",
+    "hi": "पूल के गुणक तय नहीं हैं",
+    "ms": "Pengganda kumpulan belum ditetapkan",
+    "th": "ยังไม่ได้ตั้งค่าตัวคูณของพูล"
+  },
+  "返回池内模型": {
+    "en": "Back to pool models",
+    "ja": "プール内のモデルに戻る",
+    "ru": "К моделям пула",
+    "hi": "पूल के मॉडल पर लौटें",
+    "ms": "Kembali ke model kumpulan",
+    "th": "กลับไปยังโมเดลในพูล"
+  },
+  "设置池倍率": {
+    "en": "Set pool multipliers",
+    "ja": "プールの倍率を設定",
+    "ru": "Задать коэффициенты пула",
+    "hi": "पूल के गुणक तय करें",
+    "ms": "Tetapkan pengganda kumpulan",
+    "th": "ตั้งค่าตัวคูณของพูล"
+  },
+  "整池上架 / 下架": {
+    "en": "List or delist this pool",
+    "ja": "プール全体の公開切替",
+    "ru": "Опубликовать или скрыть пул",
+    "hi": "पूरा पूल सूची में जोड़ें या हटाएँ",
+    "ms": "Senaraikan atau nyahsenarai kumpulan",
+    "th": "เปิดหรือยกเลิกการแสดงทั้งพูล"
+  },
+  "整池授权 / 撤销": {
+    "en": "Grant or revoke pool access",
+    "ja": "プール全体のアクセス権を付与・取り消し",
+    "ru": "Предоставить или отозвать доступ к пулу",
+    "hi": "पूरे पूल की पहुँच दें या वापस लें",
+    "ms": "Berikan atau tarik balik akses kumpulan",
+    "th": "ให้หรือเพิกถอนสิทธิ์เข้าถึงทั้งพูล"
+  },
+  "搜索池内模型": {
+    "en": "Search models in this pool",
+    "ja": "このプールのモデルを検索",
+    "ru": "Поиск моделей в пуле",
+    "hi": "इस पूल में मॉडल खोजें",
+    "ms": "Cari model dalam kumpulan ini",
+    "th": "ค้นหาโมเดลในพูลนี้"
+  },
+  "{target} 的倍率": {
+    "en": "Multiplier for {target}",
+    "ja": "{target} の倍率",
+    "ru": "Коэффициент для {target}",
+    "hi": "{target} का गुणक",
+    "ms": "Pengganda untuk {target}",
+    "th": "ตัวคูณสำหรับ {target}"
+  },
+  "倍率必须是大于零的小数。": {
+    "en": "Enter a multiplier greater than zero.",
+    "ja": "0 より大きい倍率を入力してください。",
+    "ru": "Введите коэффициент больше нуля.",
+    "hi": "शून्य से बड़ा गुणक दर्ज करें।",
+    "ms": "Masukkan pengganda yang lebih besar daripada sifar.",
+    "th": "กรอกตัวคูณที่มากกว่าศูนย์"
+  },
+  "保存池倍率": {
+    "en": "Save pool multipliers",
+    "ja": "プールの倍率を保存",
+    "ru": "Сохранить коэффициенты пула",
+    "hi": "पूल के गुणक सहेजें",
+    "ms": "Simpan pengganda kumpulan",
+    "th": "บันทึกตัวคูณของพูล"
+  },
+  "授权此模型池": {
+    "en": "Grant access to this pool",
+    "ja": "このモデルプールへのアクセス権を付与",
+    "ru": "Разрешить доступ к этому пулу",
+    "hi": "इस मॉडल पूल की पहुँच दें",
+    "ms": "Berikan akses kepada kumpulan model ini",
+    "th": "ให้สิทธิ์เข้าถึงพูลโมเดลนี้"
+  },
+  "上架此模型池": {
+    "en": "List this model pool",
+    "ja": "このモデルプールを公開",
+    "ru": "Опубликовать этот пул моделей",
+    "hi": "इस मॉडल पूल को सूची में दिखाएँ",
+    "ms": "Senaraikan kumpulan model ini",
+    "th": "เปิดแสดงพูลโมเดลนี้"
+  },
+  "查看当前价格": {
+    "en": "View current prices",
+    "ja": "現在の価格を表示",
+    "ru": "Текущие цены",
+    "hi": "मौजूदा कीमतें देखें",
+    "ms": "Lihat harga semasa",
+    "th": "ดูราคาปัจจุบัน"
+  },
+  "微调模型价格": {
+    "en": "Adjust model prices",
+    "ja": "モデル価格を個別に調整",
+    "ru": "Скорректировать цены модели",
+    "hi": "मॉडल की कीमतें समायोजित करें",
+    "ms": "Laras harga model",
+    "th": "ปรับราคาโมเดล"
+  },
+  "恢复池价格": {
+    "en": "Restore pool pricing",
+    "ja": "プール価格に戻す",
+    "ru": "Восстановить цены пула",
+    "hi": "पूल की कीमतें बहाल करें",
+    "ms": "Pulihkan harga kumpulan",
+    "th": "คืนค่าราคาของพูล"
+  },
+  "模型独立价格": {
+    "en": "Model-specific price",
+    "ja": "モデル個別価格",
+    "ru": "Цена для отдельной модели",
+    "hi": "मॉडल की अलग कीमत",
+    "ms": "Harga khusus model",
+    "th": "ราคาเฉพาะโมเดล"
+  },
+  "继承池价格": {
+    "en": "Inherited pool price",
+    "ja": "プール継承価格",
+    "ru": "Унаследованная цена пула",
+    "hi": "पूल से मिली कीमत",
+    "ms": "Harga warisan kumpulan",
+    "th": "ราคาที่สืบทอดจากพูล"
+  },
+  "模型池": {
+    "en": "Model pool",
+    "ja": "モデルプール",
+    "ru": "Пул моделей",
+    "hi": "मॉडल पूल",
+    "ms": "Kumpulan model",
+    "th": "พูลโมเดล"
+  },
+  "请选择模型池": {
+    "en": "Select a model pool",
+    "ja": "モデルプールを選択",
+    "ru": "Выберите пул моделей",
+    "hi": "मॉडल पूल चुनें",
+    "ms": "Pilih kumpulan model",
+    "th": "เลือกพูลโมเดล"
+  },
+  "请选择模型池查看目录": {
+    "en": "Select a pool to view its models",
+    "ja": "モデルプールを選択してカタログを表示",
+    "ru": "Выберите пул для просмотра моделей",
+    "hi": "मॉडल देखने के लिए पूल चुनें",
+    "ms": "Pilih kumpulan untuk melihat modelnya",
+    "th": "เลือกพูลเพื่อดูโมเดล"
+  },
+  "按 API Key 查看": {
+    "en": "View by API Key",
+    "ja": "API キーで表示",
+    "ru": "Просмотр по ключу API",
+    "hi": "API Key के अनुसार देखें",
+    "ms": "Lihat mengikut API Key",
+    "th": "ดูตาม API Key"
+  },
+  "按模型池查看": {
+    "en": "View by model pool",
+    "ja": "モデルプールで表示",
+    "ru": "Просмотр по пулу моделей",
+    "hi": "मॉडल पूल के अनुसार देखें",
+    "ms": "Lihat mengikut kumpulan model",
+    "th": "ดูตามพูลโมเดล"
+  },
+  "模型池暂不可用": {
+    "en": "Model pool unavailable",
+    "ja": "モデルプールを利用できません",
+    "ru": "Пул моделей недоступен",
+    "hi": "मॉडल पूल उपलब्ध नहीं है",
+    "ms": "Kumpulan model tidak tersedia",
+    "th": "พูลโมเดลไม่พร้อมใช้งาน"
+  },
+  "暂无可选择的模型池": {
+    "en": "No model pools available to select",
+    "ja": "選択できるモデルプールがありません",
+    "ru": "Нет доступных пулов моделей",
+    "hi": "चुनने के लिए कोई मॉडल पूल उपलब्ध नहीं है",
+    "ms": "Tiada kumpulan model yang boleh dipilih",
+    "th": "ไม่มีพูลโมเดลให้เลือก"
+  },
+  "请先选择模型池": {
+    "en": "Select a model pool first",
+    "ja": "先にモデルプールを選択してください",
+    "ru": "Сначала выберите пул моделей",
+    "hi": "पहले मॉडल पूल चुनें",
+    "ms": "Pilih kumpulan model dahulu",
+    "th": "เลือกพูลโมเดลก่อน"
+  },
+  "这个 Key 暂无可用模型。请核对模型范围或选择其他 Key。": {
+    "en": "This Key has no available models. Check its model access or select another Key.",
+    "ja": "このキーで使えるモデルがありません。利用範囲を確認するか、別のキーを選択してください。",
+    "ru": "У этого ключа нет доступных моделей. Проверьте разрешения или выберите другой ключ.",
+    "hi": "इस Key के लिए कोई मॉडल उपलब्ध नहीं है। मॉडल की पहुँच जाँचें या दूसरी Key चुनें।",
+    "ms": "Tiada model tersedia untuk Key ini. Semak akses model atau pilih Key lain.",
+    "th": "ไม่มีโมเดลให้ใช้กับ Key นี้ ตรวจสอบสิทธิ์เข้าถึงโมเดลหรือเลือก Key อื่น"
+  }
+}

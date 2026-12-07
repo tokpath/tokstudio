@@ -48,6 +48,7 @@ type RouteBinding struct {
 // model, plus the strategy used to order the ones that are currently healthy.
 type RouteConfiguration struct {
 	PublicModelID string         `json:"public_model_id"`
+	PoolID        string         `json:"pool_id,omitempty"`
 	Strategy      string         `json:"strategy"`
 	Bindings      []RouteBinding `json:"bindings"`
 }
@@ -328,6 +329,9 @@ func (s CommerceCatalog) saveRouteConfiguration(ctx context.Context, actor strin
 	publicModel, e := s.PublicModel(ctx, in.PublicModelID)
 	if e != nil {
 		return e
+	}
+	if in.PoolID != "" && in.PoolID != publicModel.PoolID {
+		return ErrInvalidInput
 	}
 	if in.Strategy == "" {
 		in.Strategy = "priority"

@@ -1,5 +1,7 @@
 import supplierSetup from "@/locales/supplier-setup.json";
 import modelCatalogBatch from "@/locales/model-catalog-batch.json";
+import modelPools from "@/locales/model-pools.json";
+import modelReferenceSync from "@/locales/model-reference-sync.json";
 import discoveryUx from "@/locales/discovery-ux.json";
 import usabilityUx from "@/locales/usability-ux.json";
 import operatorUx from "@/locales/operator-ux.json";
@@ -16,7 +18,7 @@ import supplierCostAudit from "@/locales/supplier-cost-audit.json";
 
 import type { Locale, LocaleDictionary, Message } from "./i18n";
 
-export const catalogs = { common, customer, operator, forms, backend, errors, help, customerUx, operatorUx, discoveryUx, usabilityUx, monetary, supplierCostAudit, modelCatalogBatch, supplierSetup };
+export const catalogs = { common, customer, operator, forms, backend, errors, help, customerUx, operatorUx, discoveryUx, usabilityUx, monetary, supplierCostAudit, modelCatalogBatch, supplierSetup, modelPools, modelReferenceSync };
 export const messages: Record<string, Message> = Object.assign({}, ...Object.values(catalogs));
 
 const dictionaries = new Map<Locale, LocaleDictionary>();

@@ -44,13 +44,15 @@ var ErrVersion = errors.New("model pricing version conflict")
 var ErrStatementExists = errors.New("subscription statement already registered")
 
 type Settings struct {
-	ID            string     `json:"id"`
-	Version       uint64     `json:"version"`
-	SheetVersion  string     `json:"sheet_version"`
-	LastSuccessAt *time.Time `json:"last_success_at"`
-	LastAttemptAt *time.Time `json:"last_attempt_at"`
-	LastError     string     `json:"last_error"`
-	SyncRequested bool       `json:"sync_requested"`
+	ID                  string     `json:"id"`
+	Version             uint64     `json:"version"`
+	SheetVersion        string     `json:"sheet_version"`
+	LastSuccessAt       *time.Time `json:"last_success_at"`
+	LastAttemptAt       *time.Time `json:"last_attempt_at"`
+	LastError           string     `json:"last_error"`
+	SyncRequested       bool       `json:"sync_requested"`
+	SyncIntervalHours   int        `json:"sync_interval_hours"`
+	SyncSettingsVersion uint64     `json:"sync_settings_version"`
 }
 
 func (Settings) TableName() string { return "model_pricing_settings" }
@@ -146,6 +148,9 @@ func (s *Service) RunSync(ctx context.Context) error {
 		if e := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&cfg, "id='platform'").Error; e != nil {
 			return e
 		}
+		if !cfg.syncDue(now) {
+			return nil
+		}
 		source := "https://getbifrost.ai/datasheet"
 		if s.AllowTestLoopback && s.TestSourceURL != "" {
 			source = s.TestSourceURL
@@ -188,19 +193,21 @@ func (s Settings) syncDue(now time.Time) bool {
 }
 
 func (s Settings) nextSyncAt() time.Time {
-	return nextModelReferenceSync(s.SyncRequested, s.LastSuccessAt, s.LastAttemptAt)
+	return nextModelReferenceSync(s.SyncRequested, s.LastSuccessAt, s.LastAttemptAt, s.LastError, s.SyncIntervalHours)
 }
 
-func nextModelReferenceSync(requested bool, lastSuccess, lastAttempt *time.Time) time.Time {
+const modelReferenceRetryDelay = 5 * time.Minute
+
+func nextModelReferenceSync(requested bool, lastSuccess, lastAttempt *time.Time, lastError string, intervalHours int) time.Time {
 	if requested {
 		return time.Time{}
 	}
 	var next time.Time
-	if lastSuccess != nil {
-		next = lastSuccess.Add(24 * time.Hour)
+	if lastSuccess != nil && lastError == "" {
+		next = lastSuccess.Add(time.Duration(max(intervalHours, 1)) * time.Hour)
 	}
 	if lastAttempt != nil {
-		if retry := lastAttempt.Add(5 * time.Minute); retry.After(next) {
+		if retry := lastAttempt.Add(modelReferenceRetryDelay); retry.After(next) {
 			next = retry
 		}
 	}

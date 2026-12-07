@@ -97,6 +97,9 @@ func (a *Application) publishModelFlagBatch(ctx context.Context, tx *gorm.DB, op
 	changes := make([]modelFlagBatchTarget, 0, len(in.Targets))
 	checked := make(map[string]bool, len(models))
 	for _, target := range in.Targets {
+		if err := cat.RequireSingleModelPool(ctx, target.ModelID); err != nil {
+			return nil, &modelFlagBatchError{target.modelFlagKey, err}
+		}
 		state := states[target.modelFlagKey]
 		if state.Version != *target.ExpectedVersion {
 			return nil, &modelFlagBatchError{target.modelFlagKey, catalog.ErrCatalogVersion}

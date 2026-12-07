@@ -21,6 +21,7 @@ function show() {
 }
 function mockAPI(capability: string, handlers: {
   keys?: (url: URL) => Response;
+  models?: (url: URL) => Response;
   post?: (init: RequestInit) => Response | Promise<Response>;
   lookup?: (url: URL) => Response;
   detail?: () => Response;
@@ -28,7 +29,10 @@ function mockAPI(capability: string, handlers: {
 } = {}) {
   const fetch = vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(path), "https://example.test");
-    if (url.pathname === "/api/v1/me/models") return response({ items: [model(capability)] });
+    if (url.pathname === "/api/v1/me/models") {
+      expect(url.searchParams.get("key_id")).toBeTruthy();
+      return handlers.models?.(url) || response({ items: [model(capability)] });
+    }
     if (url.pathname === "/api/v1/me/keys") return handlers.keys?.(url) || response({ items: [primaryKey] });
     if (url.pathname === "/api/v1/me/playground/request") return handlers.lookup?.(url) || failure("not_found", "记录不存在", 404);
     if (url.pathname === "/api/v1/me/playground" && init?.method === "POST") {
@@ -47,7 +51,8 @@ function mockAPI(capability: string, handlers: {
 const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "确认计费并发送" });
 const apiKey = () => screen.getByLabelText<HTMLSelectElement>("API Key", { exact: true });
 async function selectModel(operation: string) {
-  fireEvent.change(await screen.findByLabelText("公开模型", { exact: true }), { target: { value: "public-model" } });
+  await screen.findByRole("option", { name: "public-model" });
+  fireEvent.change(screen.getByLabelText("公开模型", { exact: true }), { target: { value: "public-model" } });
   fireEvent.change(screen.getByLabelText("能力", { exact: true }), { target: { value: operation } });
 }
 async function selectKey(keyID = primaryKey.id) {
@@ -55,8 +60,8 @@ async function selectKey(keyID = primaryKey.id) {
   fireEvent.change(apiKey(), { target: { value: keyID } });
 }
 async function setUpChat(prompt = "原内容") {
-  await selectModel("chat");
   await selectKey();
+  await selectModel("chat");
   fireEvent.change(screen.getByLabelText("本次输入"), { target: { value: prompt } });
 }
 afterEach(() => {
@@ -74,12 +79,13 @@ it("only sends speech after an explicit compatible Key selection", async () => {
     detail: () => response({ ...detail, ...retained, charged_atg: "0.000000000000000001" }),
   });
   show();
-  await selectModel("speech");
+  await screen.findByRole("option", { name: /Customer application/ });
   expect(apiKey().value).toBe("");
   expect(send().disabled).toBe(true);
   fireEvent.click(send());
   expect(posts()).toHaveLength(0);
   await selectKey();
+  await selectModel("speech");
   fireEvent.change(screen.getByLabelText("合成语音文本"), { target: { value: "你好" } });
   expect(screen.queryByText("模型参数")).toBeNull();
   fireEvent.click(send());
@@ -105,8 +111,8 @@ it("renders a signed image URL immediately without fetching its result again", a
     detail: () => response({ ...detail, ...retained }),
   });
   show();
-  await selectModel("image");
   await selectKey();
+  await selectModel("image");
   fireEvent.change(screen.getByLabelText("本次输入"), { target: { value: "生成日出图" } });
   fireEvent.click(send());
   const preview = await screen.findByRole("img", { name: "本次生成图像 1" });
@@ -125,8 +131,8 @@ it("keeps a raster data image in its image tag and excludes unsafe provider URLs
   const images = ["data:image/svg+xml;base64,PHN2Zz4=", "https://@images.example.test/image.png", image, "http://images.example.test/image.png"];
   mockAPI("image", { post: () => response({ request_id: detail.id, status: detail.status, charged_atg: detail.charged_atg, images, ...retained }) });
   show();
-  await selectModel("image");
   await selectKey();
+  await selectModel("image");
   fireEvent.change(screen.getByLabelText("本次输入"), { target: { value: "生成图" } });
   fireEvent.click(send());
   const preview = await screen.findByRole("img", { name: "本次生成图像 1" });
@@ -135,29 +141,32 @@ it("keeps a raster data image in its image tag and excludes unsafe provider URLs
   for (const source of images) expect(screen.queryByText(source, { exact: false })).toBeNull();
 });
 
-it("lists only active Keys covering the model, including on later pages", async () => {
-  const { posts } = mockAPI("chat", {
+it("reads only the selected Key's models and lists active Keys across pages", async () => {
+  const { posts, fetch } = mockAPI("chat", {
     keys: url => url.searchParams.has("cursor") ? response({ items: [
-      { ...primaryKey, id: "matching", name: "Allowed on next page", model_ids: ["public-model"] },
+      { ...primaryKey, id: "matching", name: "Allowed on next page", pool_id: "second-pool" },
     ] }) : response({ items: [
       { ...primaryKey, id: "disabled", name: "Disabled key", status: "disabled" },
-      { ...primaryKey, id: "empty", name: "No models", model_ids: [] },
-      { ...primaryKey, id: "other", name: "Different model", model_ids: ["different-model"] },
+      { ...primaryKey, id: "empty", name: "No models", pool_id: "first-pool" },
     ], next_cursor: "second+page" }),
+    models: url => response({ items: url.searchParams.get("key_id") === "matching" ? [model("chat")] : [] }),
   });
   show();
-  await selectModel("chat");
   await screen.findByRole("option", { name: /Allowed on next page/ });
-  for (const name of ["Disabled key", "No models", "Different model"]) expect(screen.queryByRole("option", { name })).toBeNull();
-  expect(apiKey().value).toBe("");
-  expect(send().disabled).toBe(true);
+  expect(screen.queryByRole("option", { name: /Disabled key/ })).toBeNull();
+  expect(fetch.mock.calls.some(([url]) => String(url).includes("/me/models"))).toBe(false);
+  await selectKey("empty");
+  await screen.findByText("当前没有可体验模型");
+  await selectKey("matching");
+  await selectModel("chat");
+  expect(fetch.mock.calls.map(([url]) => String(url))).toContain("/api/v1/me/models?key_id=matching");
+  expect(send().disabled).toBe(false);
   expect(posts()).toHaveLength(0);
 });
 
 it("links to Key management when no Key is active", async () => {
   const { posts } = mockAPI("chat", { keys: () => response({ items: [{ ...primaryKey, status: "disabled" }] }) });
   show();
-  await selectModel("chat");
   await screen.findByText("没有可用的 API Key。请创建或启用一个 Key 后再体验。");
   expect(apiKey().disabled).toBe(true);
   expect(send().disabled).toBe(true);
@@ -169,13 +178,13 @@ it("retries a failed Key listing without confusing it with an empty list", async
   let loaded = false;
   mockAPI("chat", { keys: () => loaded ? response({ items: [primaryKey] }) : failure("internal_error", "Synthetic listing error", 503) });
   show();
-  await selectModel("chat");
   await screen.findByText("无法读取 API Key，请重试或前往 Key 管理。");
   expect(screen.queryByText("没有可用的 API Key。请创建或启用一个 Key 后再体验。")).toBeNull();
   expect(send().disabled).toBe(true);
   loaded = true;
   fireEvent.click(screen.getByRole("button", { name: "重试读取" }));
   await selectKey();
+  await selectModel("chat");
   expect(send().disabled).toBe(false);
 });
 
@@ -184,8 +193,8 @@ it("sends transcription as multipart with the selected Key and original file", a
     post: () => response({ request_id: "transcription-one", status: "completed", charged_atg: "0.0001", text: "转写完成" }),
   });
   show();
-  await selectModel("transcription");
   await selectKey();
+  await selectModel("transcription");
   const file = new File(["synthetic audio"], "voice.wav", { type: "audio/wav" });
   fireEvent.change(screen.getByLabelText("音频文件"), { target: { files: [file] } });
   fireEvent.submit(screen.getByLabelText("音频文件").closest("form")!);
@@ -308,8 +317,8 @@ it("reads a finished image task by its original request ID when the retained res
     preview: () => response({ request_id: detail.id, status: detail.status, charged_atg: detail.charged_atg, images: [source], ...retained }),
   });
   const { cache } = show();
-  await selectModel("image");
   await selectKey();
+  await selectModel("image");
   fireEvent.change(screen.getByLabelText("本次输入"), { target: { value: "生成图" } });
   fireEvent.click(send());
   await screen.findByText("执行中");
@@ -346,8 +355,8 @@ it("builds capability-specific API examples instead of sending every model to ch
 it.each(["image", "video"])("sends the %s prompt without a vendor parameter form", async capability => {
   const { posts } = mockAPI(capability);
   show();
-  await selectModel(capability);
   await selectKey();
+  await selectModel(capability);
   fireEvent.change(screen.getByLabelText("本次输入"), { target: { value: "海边的日出" } });
   expect(screen.queryByText("模型参数")).toBeNull();
   fireEvent.click(send());

@@ -146,9 +146,9 @@ func TestPostgresTechnologySettingsExposeOnlyNecessaryControls(t *testing.T) {
 		t.Fatal("reference feeds exposed global operations", ops)
 	}
 	rowOps := page["row_operations"].([]any)
-	want := map[string]bool{"sync": true, "sync_directory": true}
+	want := map[string]bool{"sync": true, "sync_directory": true, "set_sync_interval": true, "set_directory_interval": true}
 	if len(rowOps) != len(want) {
-		t.Fatal("expected one sync operation per reference feed", rowOps)
+		t.Fatal("expected a manual sync and interval operation for each reference feed", rowOps)
 	}
 	for _, raw := range rowOps {
 		op := raw.(map[string]any)
@@ -158,8 +158,9 @@ func TestPostgresTechnologySettingsExposeOnlyNecessaryControls(t *testing.T) {
 		}
 		delete(want, name)
 		for _, rawField := range op["fields"].([]any) {
-			if field := rawField.(map[string]any); field["kind"] != "hidden" {
-				t.Fatal("reference feed sync exposes an editable field", name, field)
+			field := rawField.(map[string]any)
+			if field["kind"] != "hidden" && !((name == "set_sync_interval" || name == "set_directory_interval") && field["name"] == "interval_hours" && field["kind"] == "integer") {
+				t.Fatal("reference feed exposes an unexpected editable field", name, field)
 			}
 		}
 	}

@@ -69,7 +69,7 @@ type ComponentRate struct {
 	Rate string `json:"rate"`
 }
 type PriceRule struct {
-	Mode             string             `json:"mode"` // manual | follow
+	Mode             string             `json:"mode"` // manual | follow | inherit
 	Components       []ComponentRate    `json:"components,omitempty"`
 	ContextTiers     []ContextPriceTier `json:"context_tiers,omitempty"`
 	Follow           *PriceScope        `json:"follow,omitempty"`
@@ -77,15 +77,19 @@ type PriceRule struct {
 	ModelMultipliers map[string]string  `json:"model_multipliers,omitempty"`
 }
 type PriceVersion struct {
-	ID          string     `json:"id"`
-	Scope       PriceScope `json:"scope"`
-	ModelID     string     `json:"model_id"`
-	Layer       string     `json:"layer"` // regular | promotion
-	EffectiveAt time.Time  `json:"effective_at"`
-	EndsAt      *time.Time `json:"ends_at,omitempty"`
-	Rule        PriceRule  `json:"rule"`
-	NoticeID    string     `json:"notice_id"`
-	Published   bool       `json:"published"`
+	ID             string     `json:"id"`
+	Scope          PriceScope `json:"scope"`
+	ModelID        string     `json:"model_id"`
+	Layer          string     `json:"layer"` // regular | promotion
+	EffectiveAt    time.Time  `json:"effective_at"`
+	EndsAt         *time.Time `json:"ends_at,omitempty"`
+	Rule           PriceRule  `json:"rule"`
+	NoticeID       string     `json:"notice_id"`
+	Published      bool       `json:"published"`
+	PoolID         string     `json:"pool_id,omitempty"`
+	Official       bool       `json:"official,omitempty"`
+	officialBase   *OfficialModelPrice
+	poolMultiplier string
 }
 type PriceVersionSource interface {
 	EffectivePriceVersions(context.Context, PriceScope, string, time.Time) ([]PriceVersion, error)
@@ -129,7 +133,7 @@ func (r PriceResolver) resolve(ctx context.Context, scope PriceScope, model stri
 	if err != nil {
 		return ResolvedPrice{}, err
 	}
-	var regular, promo *PriceVersion
+	var regular, inherited, promo *PriceVersion
 	for i := range versions {
 		v := &versions[i]
 		if !v.Published || v.Scope != scope || (v.ModelID != model && v.ModelID != "*") || v.EffectiveAt.After(at) || (v.EndsAt != nil && !at.Before(*v.EndsAt)) {
@@ -140,9 +144,13 @@ func (r PriceResolver) resolve(ctx context.Context, scope PriceScope, model stri
 		}
 		switch v.Layer {
 		case "regular":
-			if regular == nil || (v.ModelID == model && regular.ModelID == "*") || (v.ModelID == regular.ModelID && v.EffectiveAt.After(regular.EffectiveAt)) {
-				regular = v
-			} else if v.ModelID == regular.ModelID && v.EffectiveAt.Equal(regular.EffectiveAt) {
+			current := &regular
+			if v.ModelID == "*" || v.PoolID != "" {
+				current = &inherited
+			}
+			if *current == nil || v.EffectiveAt.After((*current).EffectiveAt) {
+				*current = v
+			} else if v.EffectiveAt.Equal((*current).EffectiveAt) {
 				return ResolvedPrice{}, errors.New("ambiguous regular price")
 			}
 		case "promotion":
@@ -153,6 +161,9 @@ func (r PriceResolver) resolve(ctx context.Context, scope PriceScope, model stri
 		}
 	}
 	v := regular
+	if v == nil || v.Rule.Mode == "inherit" {
+		v = inherited
+	}
 	if promo != nil {
 		v = promo
 	}
@@ -168,7 +179,22 @@ func (r PriceResolver) resolve(ctx context.Context, scope PriceScope, model stri
 		// Copy the component list so a later price edit cannot change a request
 		// that already accepted this snapshot.
 		components := append([]ComponentRate(nil), v.Rule.Components...)
-		return ResolvedPrice{AssetUnit: scope.AssetUnit(), Scope: scope, ModelID: model, AcceptedAt: at, Components: components, ContextTiers: cloneContextPriceTiers(v.Rule.ContextTiers), FactorNumerator: "1", FactorDenominator: "1", Lineage: []PriceLineage{line}}, nil
+		price := ResolvedPrice{AssetUnit: scope.AssetUnit(), Scope: scope, ModelID: model, AcceptedAt: at, Components: components, ContextTiers: cloneContextPriceTiers(v.Rule.ContextTiers), FactorNumerator: "1", FactorDenominator: "1", Lineage: []PriceLineage{line}}
+		if v.officialBase != nil {
+			factor, err := v.officialBase.factor()
+			if err != nil {
+				return ResolvedPrice{}, err
+			}
+			multiplier, err := PriceDecimal(v.poolMultiplier)
+			if err != nil || multiplier.Sign() <= 0 {
+				return ResolvedPrice{}, ErrInvalidInput
+			}
+			factor.Mul(factor, multiplier)
+			price.FactorNumerator, price.FactorDenominator = factor.Num().String(), factor.Denom().String()
+			price.Lineage[0].Multiplier = v.poolMultiplier
+			price.Lineage = append(price.Lineage, PriceLineage{VersionID: v.officialBase.ID, Scope: scope, Layer: "regular"})
+		}
+		return price, nil
 	}
 	base, err := r.resolve(ctx, *v.Rule.Follow, model, at, seen)
 	if err != nil {
@@ -192,6 +218,10 @@ func ValidatePriceVersion(v PriceVersion) error {
 		return ErrInvalidInput
 	}
 	switch v.Rule.Mode {
+	case "inherit":
+		if v.ModelID == "*" || v.Layer != "regular" || v.EndsAt != nil || v.Rule.Follow != nil || v.Rule.Multiplier != "" || len(v.Rule.Components) != 0 || len(v.Rule.ContextTiers) != 0 || len(v.Rule.ModelMultipliers) != 0 {
+			return ErrInvalidInput
+		}
 	case "follow":
 		if v.Rule.Follow == nil || v.Rule.Follow.Validate() != nil || *v.Rule.Follow == v.Scope || len(v.Rule.Components) > 0 || len(v.Rule.ContextTiers) > 0 {
 			return ErrInvalidInput

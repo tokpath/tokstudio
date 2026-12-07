@@ -16,7 +16,7 @@ export function pricingObject(value?: JSONValue): RecordValue {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
-function records(value?: JSONValue): RecordValue[] {
+export function records(value?: JSONValue): RecordValue[] {
   return Array.isArray(value) ? value.map(pricingObject) : [];
 }
 
@@ -137,6 +137,14 @@ export function modelPriceBooks(row: Entity): PriceBook[] {
       changeID: combined && typeof book.change_id === "string" ? book.change_id : undefined,
       operations: combined && Array.isArray(book.operations) ? book.operations.map(String) : undefined,
     }];
+  });
+}
+
+export function inheritedModelPriceBooks(row: Entity): PriceBook[] {
+  return records(row.values.inherited_prices).flatMap(target => {
+    if (target.available !== true) return [];
+    const price = pricingObject(target.price);
+    return [{ price, name: String(target.name || ""), status: "active" }];
   });
 }
 

@@ -101,6 +101,7 @@ func TestPostgresNewModelListingAndAuthorizationHonorPlannedActivation(t *testin
 		t.Fatal("source route", err)
 	}
 	model.ID, model.Identity, model.Enabled, model.Version = "scheduled-"+uuid.NewString(), "scheduled-revision", false, 0
+	model.PoolID, model.CallName = createFlagTestPool(t, f, "Scheduled launch"), model.ID
 	if err = f.a.Catalog.SavePublicModel(ctx, op, model, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -109,8 +110,7 @@ func TestPostgresNewModelListingAndAuthorizationHonorPlannedActivation(t *testin
 	if err = f.a.Catalog.SaveUpstream(ctx, op, upstream, 0); err != nil {
 		t.Fatal(err)
 	}
-	model.Enabled = true
-	if err = f.a.Catalog.SavePublicModel(ctx, op, model, 1); err != nil {
+	if err = f.a.Catalog.SetPublicModelEnabled(ctx, op, model.ID, true, 1); err != nil {
 		t.Fatal(err)
 	}
 	child, err := f.a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: owner, ParentOperatorID: op, Kind: organization.Channel, Name: "scheduled child", LegalName: "synthetic"})
@@ -133,7 +133,7 @@ func TestPostgresNewModelListingAndAuthorizationHonorPlannedActivation(t *testin
 		}
 	}
 	var changes int64
-	if err = f.a.DB.Model(&catalog.CatalogChange{}).Where("operator_id=? AND resource_id=? AND state='announced'", op, model.ID).Count(&changes).Error; err != nil || changes != 2 {
+	if err = f.a.DB.Model(&catalog.CatalogChange{}).Where("operator_id=? AND resource_id=? AND state='announced'", op, model.PoolID).Count(&changes).Error; err != nil || changes != 2 {
 		t.Fatal("missing planned activations", changes, err)
 	}
 	for _, selection := range []struct{ buyer, action string }{{"", "listing"}, {child.Operator.ID, "authorization"}} {

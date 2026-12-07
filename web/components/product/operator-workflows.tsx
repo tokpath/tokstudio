@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { subjectURL, subjectReturnURL } from "./operator-list-state";
 import { FieldHelp } from "./field-help";
 import { SupplierModelSetup } from "./supplier-model-setup";
-import { PublicModelBatchForm } from "./public-model-batch-form";
+import { ModelPoolWorkspace } from "./model-pool-workspace";
 import { ChannelInvitationCard } from "./channel-invitation";
 import { OperatorInvoicesScreen } from "./operator-invoices";
 import { OperatorCommissionsScreen } from "./operator-commissions";
@@ -37,12 +37,16 @@ export function OperatorWorkflowScreen({ operatorID, resource, record, supplierP
   if (resource === "invoices" || resource === "procurement-invoices") return <OperatorInvoicesScreen operatorID={operatorID} received={resource === "procurement-invoices"} />;
   if (resource === "commissions") return <OperatorCommissionsScreen operatorID={operatorID} record={record} />;
   if (!canReadResource(workspace, resource)) return <Empty title={t("没有查看权限")}>{t("此页面需要当前经营方明确授予相应权限。")}</Empty>;
+  if (!record && (resource === "catalog" || resource === "pricing" || resource === "routes")) return <>
+    <Heading eyebrow={t(workflow.eyebrow)} title={t(resourceLabel(resource))} description={t(workflow.description)} />
+    <ModelPoolWorkspace key={`${operatorID}:${resource}`} operatorID={operatorID} resource={resource} />
+  </>;
   const close = () => { const target = subjectReturnURL(operatorID, resource); if (target.split("?")[0] === window.location.pathname && !new URL(target, window.location.origin).searchParams.has("record")) { window.history.pushState(window.history.state, "", target); setSubject(undefined); } else { window.location.assign(target); } };
   return <>
     <div hidden={!!subject}>
       {workflow && <><Heading eyebrow={t(workflow.eyebrow)} title={t(resourceLabel(resource))} description={t(workflow.description)} />{!["business-status","staff","restrictions","notifications","marketing","commissions","gifts","plans","pricing","catalog","providers","routes","operators","procurement","coverage","orders","payments","refunds","withdrawals","disputes","invoices","reconciliation","ledger"].includes(resource) && <WorkflowGuide operatorID={operatorID} resource={resource} />}</>}
-      {["providers", "catalog"].includes(resource) && workspace?.operator.kind === "platform" && session?.kind === "staff" && (workspace.permissions.includes("*") || workspace.permissions.includes("catalog.manage")) &&
-        (resource === "providers" ? <SupplierModelSetup key={operatorID} operatorID={operatorID} /> : <PublicModelBatchForm key={operatorID} operatorID={operatorID} />)}
+      {resource === "providers" && workspace?.operator.kind === "platform" && session?.kind === "staff" && (workspace.permissions.includes("*") || workspace.permissions.includes("catalog.manage")) &&
+        <SupplierModelSetup key={operatorID} operatorID={operatorID} />}
       {resource === "customers" && <ChannelInvitationCard operatorID={operatorID} />}
       <ResourceScreen key={`${operatorID}:${resource}:${supplierPool?.id ?? ""}`} operatorID={operatorID} resource={resource} supplierPool={supplierPool} record={resource === "customers" || resource === "orders" ? undefined : record} embedded={!!workflow} layout={cardResources.has(resource) ? "cards" : "table"} inspectionLinks onInspect={(name, row) => { if (name === "customers" || name === "orders") { const returnTo = window.location.pathname + window.location.search; window.history.pushState(window.history.state, "", subjectURL(operatorID, name, row.id, returnTo)); setSubject({ resource: name, row }); } }} />
     </div>

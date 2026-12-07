@@ -39,6 +39,8 @@ var credentialNameSchema string
 //go:embed commerce_schema_12_price_notification_audiences.sql
 //go:embed commerce_schema_13_supplier_connections.sql
 //go:embed commerce_schema_14_supplier_connection_base_root.sql
+//go:embed commerce_schema_15_model_pools.sql
+//go:embed commerce_schema_16_model_pool_prices.sql
 var commerceMigrationFS embed.FS
 
 //go:embed commerce_schema_03_supplier_models.sql
@@ -77,10 +79,16 @@ var supplierConnectionsSchema string
 //go:embed commerce_schema_14_supplier_connection_base_root.sql
 var supplierConnectionBaseRootSchema string
 
+//go:embed commerce_schema_15_model_pools.sql
+var modelPoolsSchema string
+
+//go:embed commerce_schema_16_model_pool_prices.sql
+var modelPoolPricesSchema string
+
 func CommerceMigrations() (string, fs.FS) { return "catalog_v2", commerceMigrationFS }
 
 func CommerceSchema() string {
-	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema
+	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema
 }
 
 var ErrCatalogForbidden = errors.New("catalog action outside operator authority")
@@ -113,12 +121,16 @@ type CommerceCatalog struct {
 	}
 }
 type PublicModel struct {
-	Billing      map[modelruntime.Operation]modelruntime.BillingProfile `json:"billing"`
-	ID           string                                                 `json:"id"`
-	Identity     string                                                 `json:"identity"` // platform-attested model identity/revision
-	Enabled      bool                                                   `json:"enabled"`
-	Capabilities []modelruntime.Capability                              `json:"capabilities"`
-	Version      uint64                                                 `json:"version"`
+	Billing          map[modelruntime.Operation]modelruntime.BillingProfile `json:"billing"`
+	ID               string                                                 `json:"id"`
+	PoolID           string                                                 `json:"pool_id"`
+	CallName         string                                                 `json:"call_name"`
+	Identity         string                                                 `json:"identity"` // platform-attested model identity/revision
+	OfficialProvider string                                                 `json:"official_provider,omitempty"`
+	OfficialModel    string                                                 `json:"official_model,omitempty"`
+	Enabled          bool                                                   `json:"enabled"`
+	Capabilities     []modelruntime.Capability                              `json:"capabilities"`
+	Version          uint64                                                 `json:"version"`
 }
 type UpstreamModel struct {
 	CostProvider  string `json:"cost_provider"`
@@ -158,6 +170,17 @@ type catalogJSONRow struct {
 	ID         string
 	Definition []byte
 	Version    uint64
+	PoolID     string
+	CallName   string
+}
+
+func (r catalogJSONRow) publicModel() (PublicModel, error) {
+	var model PublicModel
+	if err := json.Unmarshal(r.Definition, &model); err != nil {
+		return model, err
+	}
+	model.ID, model.PoolID, model.CallName = r.ID, r.PoolID, r.CallName
+	return model, nil
 }
 
 func (s CommerceCatalog) platform(actor string) bool {
@@ -250,7 +273,7 @@ func (s CommerceCatalog) ModelChangeNoticeRequirements(ctx context.Context, mode
 	for _, model := range models {
 		if model.Enabled {
 			required[model.ID] = true
-		} else {
+		} else if !model.AwaitingCapabilities() {
 			disabledIDs = append(disabledIDs, model.ID)
 		}
 	}
@@ -258,7 +281,9 @@ func (s CommerceCatalog) ModelChangeNoticeRequirements(ctx context.Context, mode
 		return required, nil
 	}
 	var listedIDs []string
-	if err := s.DB.WithContext(ctx).Table("tokenhub_model_listings").Where("public_model_id IN ? AND enabled", disabledIDs).Distinct().Pluck("public_model_id", &listedIDs).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Table("tokenhub_public_models m").
+		Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=m.pool_id AND l.enabled").
+		Where("m.id IN ?", disabledIDs).Distinct().Pluck("m.id", &listedIDs).Error; err != nil {
 		return nil, err
 	}
 	for _, id := range listedIDs {
@@ -274,10 +299,23 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 	if in.ID == "" {
 		return ErrInvalidInput
 	}
+	scopedIdentity := in.PoolID != "" || in.CallName != ""
 	if expected > 0 {
 		old, e := s.PublicModel(ctx, in.ID)
 		if e != nil {
 			return e
+		}
+		if in.PoolID == "" {
+			in.PoolID = old.PoolID
+		}
+		if in.CallName == "" {
+			in.CallName = old.CallName
+		}
+		if in.PoolID != old.PoolID || in.CallName != old.CallName {
+			return ErrInvalidInput
+		}
+		if in.OfficialProvider == "" && in.OfficialModel == "" {
+			in.OfficialProvider, in.OfficialModel = old.OfficialProvider, old.OfficialModel
 		}
 		if in.Billing == nil {
 			in.Billing = old.Billing
@@ -302,6 +340,28 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 		}
 	} else if in.Identity == "" {
 		in.Identity = in.ID
+	}
+	if in.PoolID == "" {
+		in.PoolID = DefaultModelPoolID
+	}
+	if in.CallName == "" {
+		in.CallName = in.ID
+	}
+	if (in.OfficialProvider == "") != (in.OfficialModel == "") {
+		return ErrInvalidInput
+	}
+	if expected == 0 {
+		if scopedIdentity && !ValidModelCallName(in.CallName) {
+			return ErrInvalidInput
+		}
+		if _, err := s.ModelPool(ctx, in.PoolID); err != nil {
+			return err
+		}
+		if _, err := s.ResolvePoolModel(ctx, in.PoolID, in.CallName); err == nil {
+			return ErrCatalogVersion
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
 	}
 	if in.Billing == nil {
 		in.Billing = map[modelruntime.Operation]modelruntime.BillingProfile{}
@@ -342,7 +402,7 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 		}
 	}
 	in.Version = expected + 1
-	return s.saveDefinition(ctx, "tokenhub_public_models", in.ID, in, expected, nil)
+	return s.saveDefinition(ctx, "tokenhub_public_models", in.ID, in, expected, map[string]any{"pool_id": in.PoolID, "call_name": in.CallName})
 }
 func (s CommerceCatalog) SaveUpstream(ctx context.Context, actor string, in UpstreamModel, expected uint64) error {
 	return s.mutate(ctx, func(tx CommerceCatalog) error { return tx.saveUpstream(ctx, actor, in, expected) })
@@ -411,12 +471,10 @@ func (s CommerceCatalog) saveDefinition(ctx context.Context, table, id string, v
 }
 func (s CommerceCatalog) PublicModel(ctx context.Context, id string) (PublicModel, error) {
 	var row catalogJSONRow
-	var result PublicModel
-	e := s.DB.WithContext(ctx).Table("tokenhub_public_models").Where("id=?", id).Take(&row).Error
-	if e == nil {
-		e = json.Unmarshal(row.Definition, &result)
+	if err := s.DB.WithContext(ctx).Table("tokenhub_public_models").Where("id=?", id).Take(&row).Error; err != nil {
+		return PublicModel{}, err
 	}
-	return result, e
+	return row.publicModel()
 }
 
 func (s CommerceCatalog) PublicModelsByID(ctx context.Context, ids []string) ([]PublicModel, error) {
@@ -426,8 +484,8 @@ func (s CommerceCatalog) PublicModelsByID(ctx context.Context, ids []string) ([]
 	}
 	models := make([]PublicModel, 0, len(rows))
 	for _, row := range rows {
-		var model PublicModel
-		if err := json.Unmarshal(row.Definition, &model); err != nil {
+		model, err := row.publicModel()
+		if err != nil {
 			return nil, err
 		}
 		models = append(models, model)
@@ -528,58 +586,28 @@ func (s CommerceCatalog) ResolveCredential(ctx context.Context, upstreamID, cred
 }
 
 func (s CommerceCatalog) SetAuthorization(ctx context.Context, actor, buyer, model string, enabled bool, expected uint64) error {
-	return s.mutate(ctx, func(tx CommerceCatalog) error {
-		return tx.setAuthorization(ctx, actor, buyer, model, enabled, expected)
+	if buyer == "" {
+		return ErrCatalogForbidden
+	}
+	return s.mutateIfChanged(ctx, func(tx CommerceCatalog) (bool, error) {
+		return tx.setLegacyModelFlag(ctx, actor, buyer, model, enabled, expected)
 	})
 }
-func (s CommerceCatalog) setAuthorization(ctx context.Context, actor, buyer, model string, enabled bool, expected uint64) error {
-	if expected > 0 && !applying(ctx) {
-		return ErrChangeNotice
-	}
-	if s.Operators == nil {
-		return ErrCatalogForbidden
-	}
-	parent, e := s.Operators.CatalogOperator(ctx, actor)
-	if e != nil {
-		return e
-	}
-	child, e := s.Operators.CatalogOperator(ctx, buyer)
-	if e != nil {
-		return e
-	}
-	if child.ParentID != actor || (parent.Kind != "platform" && parent.Kind != "oem") || (parent.Kind == "oem" && (child.Kind != "channel" || child.BrandID != parent.BrandID)) || (parent.Kind == "platform" && !s.platform(actor)) {
-		return ErrCatalogForbidden
-	}
-	if enabled {
-		if e = s.RequireModelForActivation(ctx, actor, model); e != nil {
-			return e
-		}
-	}
-	return s.setFlag(ctx, "tokenhub_model_authorizations", map[string]any{"seller_id": actor, "buyer_id": buyer, "public_model_id": model}, enabled, expected)
-}
+
 func (s CommerceCatalog) SetListing(ctx context.Context, actor, model string, enabled bool, expected uint64) error {
-	return s.mutate(ctx, func(tx CommerceCatalog) error { return tx.setListing(ctx, actor, model, enabled, expected) })
+	return s.mutateIfChanged(ctx, func(tx CommerceCatalog) (bool, error) {
+		return tx.setLegacyModelFlag(ctx, actor, "", model, enabled, expected)
+	})
 }
-func (s CommerceCatalog) setListing(ctx context.Context, actor, model string, enabled bool, expected uint64) error {
-	if expected > 0 && !applying(ctx) {
-		var n int64
-		if e := s.DB.WithContext(ctx).Table("tokenhub_model_listings").Where("operator_id=? AND public_model_id=? AND version=?", actor, model, expected).Count(&n).Error; e != nil {
-			return e
-		}
-		if n != 1 {
-			return ErrCatalogVersion
-		}
-		return ErrChangeNotice
+func (s CommerceCatalog) setLegacyModelFlag(ctx context.Context, actor, buyer, model string, enabled bool, expected uint64) (bool, error) {
+	member, err := s.PublicModel(ctx, model)
+	if err != nil {
+		return false, err
 	}
-	if actor == "" {
-		return ErrCatalogForbidden
+	if enabled && !member.Enabled {
+		return false, ErrPublicModelDisabled
 	}
-	if enabled {
-		if e := s.RequireModelForActivation(ctx, actor, model); e != nil {
-			return e
-		}
-	}
-	return s.setFlag(ctx, "tokenhub_model_listings", map[string]any{"operator_id": actor, "public_model_id": model}, enabled, expected)
+	return s.writeModelPoolFlag(ctx, actor, buyer, member.PoolID, enabled, expected, true)
 }
 func (s CommerceCatalog) setFlag(ctx context.Context, table string, keys map[string]any, enabled bool, expected uint64) error {
 	query := s.DB.WithContext(ctx).Table(table)
@@ -627,37 +655,24 @@ func (s CommerceCatalog) requireModelAuthorization(ctx context.Context, operator
 	if requireEnabled && !m.Enabled {
 		return ErrModelNotVisible
 	}
-	seen := map[string]bool{}
-	for operator != s.PlatformOperatorID {
-		if operator == "" || seen[operator] || len(seen) >= 3 || s.Operators == nil {
-			return ErrCatalogForbidden
+	poolID := m.PoolID
+	if poolID == "" {
+		var err error
+		if poolID, err = s.PoolIDForModel(ctx, m.ID); err != nil {
+			return err
 		}
-		seen[operator] = true
-		o, e := s.Operators.CatalogOperator(ctx, operator)
-		if e != nil {
-			return e
-		}
-		var count int64
-		e = s.DB.WithContext(ctx).Table("tokenhub_model_authorizations").Where("seller_id=? AND buyer_id=? AND public_model_id=? AND enabled=true", o.ParentID, operator, m.ID).Count(&count).Error
-		if e != nil {
-			return e
-		}
-		if count != 1 {
-			return ErrModelNotVisible
-		}
-		operator = o.ParentID
 	}
-	return nil
+	return s.RequirePoolAuthorization(ctx, operator, poolID)
 }
 
 // Routes checks brand, ancestor authorizations, self listing, public capability,
 // upstream identity, and the parameters each candidate can execute.
 // It does not inspect parent listings: authorizing supply is separate from retail.
 func (s CommerceCatalog) Routes(ctx context.Context, brand, operator string, r modelruntime.Request) ([]UpstreamModel, error) {
-	return s.routes(ctx, brand, operator, &r)
+	return s.routes(ctx, brand, operator, r.PublicModel, &r)
 }
 
-func (s CommerceCatalog) routes(ctx context.Context, brand, operator string, r *modelruntime.Request) ([]UpstreamModel, error) {
+func (s CommerceCatalog) routes(ctx context.Context, brand, operator, modelID string, r *modelruntime.Request) ([]UpstreamModel, error) {
 	if s.Operators == nil {
 		return nil, ErrCatalogForbidden
 	}
@@ -668,19 +683,18 @@ func (s CommerceCatalog) routes(ctx context.Context, brand, operator string, r *
 	if o.BrandID != brand {
 		return nil, ErrCatalogForbidden
 	}
-	m, e := s.PublicModel(ctx, r.PublicModel)
+	m, e := s.PublicModel(ctx, modelID)
 	if e != nil {
 		return nil, e
 	}
 	if e = s.requireModelAuthorization(ctx, operator, m, true); e != nil {
 		return nil, e
 	}
-	var count int64
-	e = s.DB.WithContext(ctx).Table("tokenhub_model_listings").Where("operator_id=? AND public_model_id=? AND enabled=true", operator, r.PublicModel).Count(&count).Error
+	listing, e := s.PoolListing(ctx, operator, m.PoolID)
 	if e != nil {
 		return nil, e
 	}
-	if count != 1 {
+	if !listing.Enabled {
 		return nil, ErrModelNotVisible
 	}
 	upstreams, e := s.eligibleUpstreams(ctx, m, false)
@@ -880,39 +894,71 @@ func (s CommerceCatalog) EffectivePriceVersions(ctx context.Context, scope Price
 
 func (s CommerceCatalog) effectivePriceVersions(ctx context.Context, scope PriceScope, model string, at time.Time, excludeID string) ([]PriceVersion, error) {
 	var rows []catalogJSONRow
-	// Keep the newest active regular version for each applicable model, plus
-	// active promotions so the resolver can still detect an overlap.
-	e := s.DB.WithContext(ctx).Raw(`SELECT regular.id,regular.definition
-FROM (SELECT DISTINCT public_model_id FROM (VALUES (?::text), ('*')) AS inputs(public_model_id)) models
-CROSS JOIN LATERAL (
+	// Keep the newest regular exception, including an explicit return to the
+	// pool, plus active promotions so the resolver can detect an overlap.
+	e := s.DB.WithContext(ctx).Raw(`(
  SELECT p.id,p.definition FROM tokenhub_model_price_versions p
- WHERE p.scope_key=? AND p.public_model_id=models.public_model_id AND p.layer='regular' AND p.effective_at<=?
+ WHERE p.scope_key=? AND p.public_model_id=? AND p.layer='regular' AND p.effective_at<=?
  AND (p.ends_at IS NULL OR p.ends_at>?) AND p.definition->>'published'='true' AND p.id<>?
  ORDER BY p.effective_at DESC LIMIT 1
-) regular
+)
 UNION ALL
 SELECT id,definition FROM tokenhub_model_price_versions
- WHERE scope_key=? AND public_model_id IN ? AND layer='promotion' AND effective_at<=?
- AND ends_at>? AND definition->>'published'='true' AND id<>?`, model, scope.Key(), at, at, excludeID, scope.Key(), []string{model, "*"}, at, at, excludeID).Scan(&rows).Error
+ WHERE scope_key=? AND public_model_id=? AND layer='promotion' AND effective_at<=?
+ AND ends_at>? AND definition->>'published'='true' AND id<>?`, scope.Key(), model, at, at, excludeID, scope.Key(), model, at, at, excludeID).Scan(&rows).Error
 	if e != nil {
 		return nil, e
 	}
 	out := make([]PriceVersion, 0, len(rows))
+	hasRegularException := false
 	for _, row := range rows {
 		var v PriceVersion
 		if e = json.Unmarshal(row.Definition, &v); e != nil {
 			return nil, e
 		}
 		out = append(out, v)
+		hasRegularException = hasRegularException || v.Layer == "regular" && v.Rule.Mode != "inherit"
+	}
+	if model != "*" && !hasRegularException {
+		inherited, err := s.inheritedPoolVersion(ctx, scope, model, at, excludeID)
+		if err != nil {
+			return nil, err
+		}
+		if inherited.ID != "" {
+			out = append(out, inherited)
+		}
 	}
 	return out, nil
 }
 
 func (s CommerceCatalog) HasPriceHistory(ctx context.Context, scope PriceScope, model string) (bool, error) {
+	return s.hasPriceHistoryAt(ctx, scope, model, time.Now().UTC())
+}
+
+func (s CommerceCatalog) hasPriceHistoryAt(ctx context.Context, scope PriceScope, model string, at time.Time) (bool, error) {
 	var exists bool
 	err := s.DB.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM tokenhub_model_price_versions
- WHERE scope_key=? AND (public_model_id=? OR public_model_id='*' OR ?='*'))`, scope.Key(), model, model).Scan(&exists).Error
-	return exists, err
+ WHERE scope_key=? AND (public_model_id=? OR ?='*'))`, scope.Key(), model, model).Scan(&exists).Error
+	if err != nil || exists || model == "*" {
+		return exists, err
+	}
+	pool, err := s.PoolIDForModel(ctx, model)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err = s.RequirePoolAuthorization(ctx, scope.SellerID, pool); errors.Is(err, ErrModelNotVisible) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	_, err = s.ResolveInheritedPoolPrice(ctx, scope, model, at)
+	if errors.Is(err, ErrPriceUnavailable) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 type ModelQuote struct {
@@ -938,17 +984,23 @@ type SupplierPriceSnapshot struct {
 // every eligible fallback candidate. Invoke it on the same caller transaction
 // that locks the catalog/coverage version and creates reservations.
 func (s CommerceCatalog) Quote(ctx context.Context, brand, operator string, r modelruntime.Request, at time.Time) (ModelQuote, error) {
+	return s.QuoteModel(ctx, brand, operator, r.PublicModel, r, at)
+}
+
+// QuoteModel uses an already resolved internal ID while the runtime request
+// retains the customer's call name for provider bridges and response bodies.
+func (s CommerceCatalog) QuoteModel(ctx context.Context, brand, operator, modelID string, r modelruntime.Request, at time.Time) (ModelQuote, error) {
 	revision, e := s.LockRevision(ctx)
 	if e != nil {
 		return ModelQuote{}, e
 	}
 	originalOperation := r.Operation
-	upstreams, e := s.routes(ctx, brand, operator, &r)
+	upstreams, e := s.routes(ctx, brand, operator, modelID, &r)
 	if e != nil {
 		return ModelQuote{}, e
 	}
 	resolver := PriceResolver{Source: s}
-	retail, e := resolver.Resolve(ctx, PriceScope{Kind: "retail", SellerID: operator}, r.PublicModel, at)
+	retail, e := resolver.Resolve(ctx, PriceScope{Kind: "retail", SellerID: operator}, modelID, at)
 	if e != nil {
 		return ModelQuote{}, e
 	}
@@ -957,7 +1009,7 @@ func (s CommerceCatalog) Quote(ctx context.Context, brand, operator string, r mo
 		return ModelQuote{}, e
 	}
 	retail = activePrice(retail, initial.Capability.BillableBounds)
-	q := ModelQuote{CatalogVersion: revision, ModelID: r.PublicModel, AcceptedAt: at, Retail: retail, Bounds: map[string]string{}, Candidates: upstreams}
+	q := ModelQuote{CatalogVersion: revision, ModelID: modelID, AcceptedAt: at, Retail: retail, Bounds: map[string]string{}, Candidates: upstreams}
 	if r.Operation != originalOperation {
 		q.PreparedRequest = &r
 	}
@@ -1015,7 +1067,7 @@ func (s CommerceCatalog) Quote(ctx context.Context, brand, operator string, r mo
 		return ModelQuote{}, e
 	}
 	for _, scope := range scopes {
-		price, e := resolver.Resolve(ctx, scope, r.PublicModel, at)
+		price, e := resolver.Resolve(ctx, scope, modelID, at)
 		if e != nil {
 			return ModelQuote{}, e
 		}
@@ -1077,7 +1129,7 @@ func (s CommerceCatalog) PublishPrice(ctx context.Context, actor string, v Price
 	return s.mutate(ctx, func(tx CommerceCatalog) error { return tx.publishPrice(ctx, actor, v, validateCoverage) })
 }
 func (s CommerceCatalog) publishPrice(ctx context.Context, actor string, v PriceVersion, validateCoverage func(context.Context, *gorm.DB, PriceVersion) error) error {
-	if actor != v.Scope.SellerID || validateCoverage == nil {
+	if actor != v.Scope.SellerID || validateCoverage == nil || v.PoolID != "" || v.Official {
 		return ErrCatalogForbidden
 	}
 	if e := validatePriceDefinition(v); e != nil {
@@ -1095,7 +1147,7 @@ func (s CommerceCatalog) publishPrice(ctx context.Context, actor string, v Price
 	if !v.Published {
 		return ErrChangeNotice
 	}
-	exists, e := s.HasPriceHistory(ctx, v.Scope, v.ModelID)
+	exists, e := s.hasPriceHistoryAt(ctx, v.Scope, v.ModelID, v.EffectiveAt.UTC().Truncate(time.Microsecond).Add(-time.Microsecond))
 	if e != nil {
 		return e
 	}
@@ -1205,5 +1257,13 @@ func (s CommerceCatalog) insertPriceVersion(ctx context.Context, v PriceVersion)
 	if e != nil {
 		return e
 	}
-	return tx.Table("tokenhub_model_price_versions").Create(map[string]any{"id": v.ID, "scope_key": v.Scope.Key(), "public_model_id": v.ModelID, "layer": v.Layer, "effective_at": v.EffectiveAt, "ends_at": v.EndsAt, "definition": string(raw)}).Error
+	row := map[string]any{"id": v.ID, "scope_key": v.Scope.Key(), "public_model_id": v.ModelID, "layer": v.Layer, "effective_at": v.EffectiveAt, "ends_at": v.EndsAt, "definition": string(raw)}
+	if v.ModelID == "*" {
+		version, err := s.PoolPriceRevision(ctx, v.Scope.SellerID, DefaultModelPoolID)
+		if err != nil {
+			return err
+		}
+		row["pool_id"], row["pool_revision"] = DefaultModelPoolID, version+1
+	}
+	return tx.Table("tokenhub_model_price_versions").Create(row).Error
 }

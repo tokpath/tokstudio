@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n";
 import { APIError, newActionKey, request } from "@/lib/api-client";
-import { collection, KeySchema, ModelSchema, PlaygroundResultSchema, RequestSchema, type Model, type PlaygroundResult } from "@/lib/contracts";
+import { PlaygroundResultSchema, RequestSchema, type Model, type PlaygroundResult, type Session } from "@/lib/contracts";
 import { customerRequestReason, customerRequestResultURL, pendingRequestStatuses } from "@/lib/customer-request";
 import { compareDecimal } from "@/lib/decimal";
 import { Button } from "@/components/ui/button";
@@ -18,30 +18,13 @@ import { PublicPriceRates, capabilityLabels } from "./customer-models";
 import { CustomerRequestResult } from "./customer-request-result";
 import { CopyButton } from "./customer-ui";
 import { FieldHelp } from "./field-help";
-import { resourceViewerKey } from "./resource-page-query";
+import { customerKeyChoices, customerModelList, resourceViewerKey } from "./resource-page-query";
 import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, statusLabels } from "./shared";
 
 const modelStatuses = ["active", "published", "ready", "available"];
 const selectClass = "mt-2 h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3";
-const keyPage = collection(KeySchema.pick({ id: true, name: true, prefix: true, status: true, model_ids: true }).extend({
-  budget: KeySchema.shape.budget.pick({ limit_atg: true }).optional(),
-}));
 const attemptSchema = z.object({ keyID: z.string().min(1).max(128), actionKey: z.uuid(), modelID: z.string().min(1) });
 type Attempt = z.infer<typeof attemptSchema>;
-
-async function listKeys(signal: AbortSignal) {
-  const keys = new Map<string, (z.infer<typeof keyPage>)["items"][number]>();
-  const cursors = new Set<string>();
-  let cursor: string | null | undefined;
-  do {
-    const page = await request(cursor ? `/api/v1/me/keys?${new URLSearchParams({ cursor })}` : "/api/v1/me/keys", keyPage, { signal });
-    for (const key of page.items) keys.set(key.id, key);
-    cursor = page.next_cursor;
-    if (cursor && cursors.has(cursor)) throw new Error("Repeated cursor");
-    if (cursor) cursors.add(cursor);
-  } while (cursor);
-  return Array.from(keys.values());
-}
 
 function readAttempt(storageKey: string): Attempt | null {
   try {
@@ -102,10 +85,10 @@ export function Playground() {
   const { session } = useProduct();
   if (session?.kind !== "customer") return <Loading />;
   const storageKey = `tokstudio:playground:${JSON.stringify([session.brand.id, session.customer.id])}`;
-  return <PlaygroundExperience key={JSON.stringify([storageKey, session.operator?.id])} storageKey={storageKey} />;
+  return <PlaygroundExperience key={JSON.stringify([storageKey, session.operator?.id])} storageKey={storageKey} session={session} />;
 }
 
-function PlaygroundExperience({ storageKey }: { storageKey: string }) {
+function PlaygroundExperience({ storageKey, session }: { storageKey: string; session: Extract<Session, { kind: "customer" }> }) {
   const { t } = useI18n();
   const cache = useQueryClient();
   const [modelID, setModelID] = useState("");
@@ -119,12 +102,17 @@ function PlaygroundExperience({ storageKey }: { storageKey: string }) {
   const [response, setResponse] = useState<PlaygroundResult>();
   const sending = useRef(false);
   useEffect(() => {
-    setModelID(new URLSearchParams(window.location.search).get("model") || "");
+    const params = new URLSearchParams(window.location.search);
+    setModelID(params.get("model") || "");
+    setKeyID(params.get("key_id") || "");
     setAttempt(readAttempt(storageKey));
   }, [storageKey]);
 
-  const models = useQuery({ queryKey: ["my-models"], queryFn: ({ signal }) => request("/api/v1/me/models", collection(ModelSchema), { signal }) });
-  const keys = useQuery({ queryKey: ["keys", "playground", storageKey], queryFn: ({ signal }) => listKeys(signal) });
+  const keys = useQuery(customerKeyChoices(session));
+  const activeKeys = keys.data?.filter(key => key.status === "active") ?? [];
+  const selectedKey = activeKeys.find(key => key.id === keyID);
+  const selectedKeyID = selectedKey?.id;
+  const models = useQuery({ ...customerModelList(session, { keyID: selectedKeyID }), enabled: !!selectedKeyID });
   const lookup = useQuery({
     queryKey: ["playground-request", storageKey, attempt?.keyID, attempt?.actionKey],
     enabled: !!attempt && !busy && !response,
@@ -148,18 +136,18 @@ function PlaygroundExperience({ storageKey }: { storageKey: string }) {
 
   const model = models.data?.items.find(item => item.id === modelID);
   const availableModel = !!model && modelStatuses.includes(model.status);
-  const activeKeys = keys.data?.filter(key => key.status === "active") || [];
-  const eligibleKeys = availableModel ? activeKeys.filter(key => key.model_ids === null || key.model_ids.includes(modelID)) : [];
-  const selectedKey = eligibleKeys.find(key => key.id === keyID);
-  const canSend = !models.isError && !keys.isError && !keys.isFetching && !!selectedKey && !!model?.capabilities.includes(capability);
+  const canSend = !models.isError && !keys.isError && !keys.isFetching && !!selectedKeyID && availableModel && !!model?.capabilities.includes(capability);
   const displayModelID = attempt?.modelID || modelID;
   const displayModel = models.data?.items.find(item => item.id === displayModelID);
-  const integrationLink = displayModelID ? `/workspace/models?model=${encodeURIComponent(displayModelID)}` : "/workspace/models";
+  const modelLink = new URLSearchParams();
+  if (displayModelID) modelLink.set("model", displayModelID);
+  const linkKey = attempt?.keyID || selectedKeyID;
+  if (linkKey) modelLink.set("key_id", linkKey);
+  const integrationLink = `/workspace/models${modelLink.size ? `?${modelLink}` : ""}`;
 
   function selectModel(id: string) {
     setModelID(id);
     setCapability("");
-    setKeyID("");
     setFile(undefined);
     setError(undefined);
     const url = new URL(window.location.href);
@@ -168,17 +156,26 @@ function PlaygroundExperience({ storageKey }: { storageKey: string }) {
     window.history.replaceState(window.history.state, "", url);
   }
 
+  function selectKey(id: string) {
+    setKeyID(id);
+    selectModel(!keyID && id ? modelID : "");
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("key_id", id);
+    else url.searchParams.delete("key_id");
+    window.history.replaceState(window.history.state, "", url);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSend || sending.current || attempt !== null) return;
+    if (!canSend || !selectedKeyID || sending.current || attempt !== null) return;
     const needsFile = capability === "transcription" || capability === "image_edit";
     if ((needsFile && !file) || (capability !== "transcription" && !input)) return;
 
-    const current = { keyID, actionKey: newActionKey(), modelID };
-    let body: FormData | { key_id: string; model: string; capability: string; input: string } = { key_id: keyID, model: modelID, capability, input };
+    const current = { keyID: selectedKeyID, actionKey: newActionKey(), modelID };
+    let body: FormData | { key_id: string; model: string; capability: string; input: string } = { key_id: selectedKeyID, model: modelID, capability, input };
     if (needsFile && file) {
       const form = new FormData();
-      form.append("key_id", keyID);
+      form.append("key_id", selectedKeyID);
       form.append("model", modelID);
       form.append("capability", capability);
       form.append("file", file);
@@ -220,7 +217,6 @@ function PlaygroundExperience({ storageKey }: { storageKey: string }) {
     setResponse(undefined);
     setError(undefined);
     setCapability("");
-    setKeyID("");
     setInput("");
     setFile(undefined);
   }
@@ -254,16 +250,27 @@ function PlaygroundExperience({ storageKey }: { storageKey: string }) {
             </div>
             {!busy && <p className="text-xs leading-6 text-ink-mute">{t("可以离开此页并返回核实。若另行发送新请求，原请求仍可能受理并计费。")}</p>}
           </div>
-          : attempt === undefined || models.isPending ? <Loading />
-          : models.isError ? <ExperienceError error={models.error} retry={() => void models.refetch()} />
-          : !models.data.items.length && !modelID ? <Empty title={t("当前没有可体验模型")}>{t("经营方开放模型后可在此体验。")}<Link href="/workspace/models" className="ml-2 text-brand-emphasis underline">{t("查看模型目录")}</Link></Empty>
+          : attempt === undefined ? <Loading />
           : <form className="space-y-5" onSubmit={submit}>
+            <label className="block text-sm">{t("API Key")}
+              <select className={selectClass} required aria-describedby="playground-key-help" value={selectedKeyID || keyID} onChange={event => selectKey(event.target.value)} disabled={keys.isFetching || keys.isError || !activeKeys.length}>
+                <option value="">{t("选择 API Key")}</option>
+                {keyID && !selectedKey && <option value={keyID} disabled>{keys.data?.find(key => key.id === keyID)?.name || t("原先选择的 Key")}</option>}
+                {activeKeys.map(key => <option key={key.id} value={key.id}>{[key.name, key.pool_name, key.prefix ? `${key.prefix}…` : ""].filter(Boolean).join(" · ")}</option>)}
+              </select>
+            </label>
+            <p id="playground-key-help" className="text-xs leading-6 text-ink-mute">{t("体验使用所选 Key 的模型权限、预算、频率和并发限制。费用计入该 Key。")}</p>
+            {keys.isPending ? <p role="status" className="text-xs text-ink-mute">{t("正在读取 Key 状态")}</p> :
+              keys.isError ? <ExperienceError error={keys.error} fallback="无法读取 API Key，请重试或前往 Key 管理。" retry={() => void keys.refetch()} /> :
+              !activeKeys.length ? <Notice>{t("没有可用的 API Key。请创建或启用一个 Key 后再体验。")}</Notice> :
+              keyID && !selectedKey ? <Notice>{t("所选 API Key 已不可用，请重新选择或前往 Key 管理。")}</Notice> : null}
+            {selectedKeyID && (models.isPending ? <Loading /> : models.isError ? <ExperienceError error={models.error} retry={() => void models.refetch()} /> : !models.data.items.length ? <Empty title={t("当前没有可体验模型")}>{t("这个 Key 暂无可用模型。请核对模型范围或选择其他 Key。")}</Empty> : null)}
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="block text-sm">{t("公开模型")}
-                <select className={selectClass} required value={modelID} onChange={event => selectModel(event.target.value)}>
+                <select className={selectClass} required value={modelID} disabled={!selectedKeyID || !models.isSuccess} onChange={event => selectModel(event.target.value)}>
                   <option value="">{t("选择要体验的模型")}</option>
                   {modelID && !model && <option value={modelID} disabled>{modelID}</option>}
-                  {models.data.items.map(item => <option key={item.id} value={item.id} disabled={!modelStatuses.includes(item.status)}>{item.id}</option>)}
+                  {models.data?.items.map(item => <option key={item.id} value={item.id} disabled={!modelStatuses.includes(item.status)}>{item.id}</option>)}
                 </select>
               </label>
               <label className="block text-sm">{t("能力")}
@@ -273,21 +280,8 @@ function PlaygroundExperience({ storageKey }: { storageKey: string }) {
                 </select>
               </label>
             </div>
-            {modelID && !model && <Notice>{t("所选模型已不在当前目录，请明确选择其他模型；系统不会自动替换。")}</Notice>}
+            {modelID && models.isSuccess && !model && <Notice>{t("所选模型已不在当前目录，请明确选择其他模型；系统不会自动替换。")}</Notice>}
             {model && !availableModel && <Notice>{t("所选模型暂不可用，请选择其他模型。")}</Notice>}
-            <label className="block text-sm">{t("API Key")}
-              <select className={selectClass} required aria-describedby="playground-key-help" value={keyID} onChange={event => { setKeyID(event.target.value); setError(undefined); }} disabled={keys.isFetching || keys.isError || !eligibleKeys.length}>
-                <option value="">{t("选择 API Key")}</option>
-                {keyID && !selectedKey && <option value={keyID} disabled>{keys.data?.find(key => key.id === keyID)?.name || t("原先选择的 Key")}</option>}
-                {eligibleKeys.map(key => <option key={key.id} value={key.id}>{key.name}{key.prefix ? ` · ${key.prefix}…` : ""}</option>)}
-              </select>
-            </label>
-            <p id="playground-key-help" className="text-xs leading-6 text-ink-mute">{t("体验使用所选 Key 的模型权限、预算、频率和并发限制。费用计入该 Key。")}</p>
-            {keys.isPending ? <p role="status" className="text-xs text-ink-mute">{t("正在读取 Key 状态")}</p> :
-              keys.isError ? <ExperienceError error={keys.error} fallback="无法读取 API Key，请重试或前往 Key 管理。" retry={() => void keys.refetch()} /> :
-              !activeKeys.length ? <Notice>{t("没有可用的 API Key。请创建或启用一个 Key 后再体验。")}</Notice> :
-              availableModel && !eligibleKeys.length ? <Notice>{t("没有有效的 Key 允许访问此模型。请调整模型范围或选择其他模型。")}</Notice> :
-              keyID && !selectedKey ? <Notice>{t("所选 API Key 已不可用，请重新选择或前往 Key 管理。")}</Notice> : null}
             {selectedKey?.budget?.limit_atg && compareDecimal(selectedKey.budget.limit_atg, "0") === 0 && <Notice>{t("此 Key 的预算上限为 0 ATG，只能发送无需预占额度的请求。")}</Notice>}
             {capability === "image_edit" && <label className="block text-sm">{t("原图")}
               <Input type="file" accept="image/png,image/jpeg,image/webp" required className="mt-2" onChange={event => setFile(event.target.files?.[0])} />

@@ -120,11 +120,17 @@ func TestPostgresModelPricingPublishesOnePlan(t *testing.T) {
 	}
 	status, out, _ = f.call(t, http.MethodGet, path+"?q="+modelID, nil, "")
 	mustOK(t, status, out)
+	availableActions := map[string]bool{"model_pricing": true, "pool_pricing": true, "inherit_pool_pricing": true, "listing": true}
 	for _, raw := range out["operations"].([]any) {
 		op := raw.(map[string]any)
-		if op["name"] != "model_pricing" && op["name"] != "listing" {
-			t.Fatalf("workspace still exposes two pricing forms: %v", op)
+		name := op["name"].(string)
+		if !availableActions[name] {
+			t.Fatalf("workspace exposes an unexpected or duplicate pricing action: %v", op)
 		}
+		delete(availableActions, name)
+	}
+	if len(availableActions) != 0 {
+		t.Fatalf("workspace is missing pricing actions: %v", availableActions)
 	}
 	values := out["items"].([]any)[0].(map[string]any)["values"].(map[string]any)
 	if values["can_edit_billing"] != true || values["billing_pending"] != true || values["current_billing"] == nil {
@@ -190,7 +196,11 @@ func TestPostgresModelPricingPermissionBoundaries(t *testing.T) {
 	const modelID = "price-permission-image"
 	profile := modelruntime.DefaultBilling(modelruntime.Image)
 	profile.Output[0].Variants = []modelruntime.BillingVariant{{ID: "1024x1024", Name: "1024x1024", Size: "1024x1024"}}
-	model := catalog.PublicModel{ID: modelID, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Image}},
+	privatePool, err := f.a.Catalog.SaveModelPool(ctx, operator, catalog.ModelPool{Name: "Unlicensed model pool"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := catalog.PublicModel{ID: modelID, PoolID: privatePool.ID, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Image}},
 		Billing: map[modelruntime.Operation]modelruntime.BillingProfile{modelruntime.Image: profile}}
 	if err := f.a.Catalog.SavePublicModel(ctx, operator, model, 0); err != nil {
 		t.Fatal(err)
@@ -279,8 +289,8 @@ func TestPostgresModelPricingPermissionBoundaries(t *testing.T) {
 	childPath := "/v1/operators/" + child.Operator.ID + "/pricing"
 	config["expected_version"] = current.Version
 	status, out, _ = f.call(t, http.MethodPost, childPath, map[string]any{"configuration": config}, "")
-	if status != http.StatusForbidden {
-		t.Fatalf("child wrote a price for an unauthorized model: %d %v", status, out)
+	if status != http.StatusForbidden || out["error"].(map[string]any)["code"] != "forbidden" {
+		t.Fatalf("child wrote a price outside its authorized model pool: %d %v", status, out)
 	}
 	allowedModel, err := f.a.Catalog.PublicModel(ctx, authorized)
 	if err != nil {

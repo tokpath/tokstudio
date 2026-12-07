@@ -1,3 +1,4 @@
+import { fixturePoolID, openFixtureModelPool, openModelPricing } from "./public-model-draft";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { checkReference } from "./choose-control";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -50,6 +51,12 @@ async function submit(page: Page, label: string, path: string, status = 200) {
   if (status === 200) await expect(panel.getByRole("status")).toBeVisible();
   await panel.getByRole("button", { name: "关闭办理面板", exact: true }).click();
   return data;
+}
+async function setFixturePoolAccess(page: Page, base: string, mode: "listing" | "authorization", buyerID?: string) {
+  const pool = await openFixtureModelPool(page);
+  await pool.getByRole("button", { name: mode === "listing" ? "整池上架 / 下架" : "整池授权 / 撤销", exact: true }).click();
+  if (buyerID) await checkReference(pool.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", buyerID);
+  return submit(page, "保存", `${base}/model-pools/${fixturePoolID}/${mode}`);
 }
 async function operation(page: Page, label: string, values: Record<string, string | boolean>, path: string) {
   await page.getByRole("button", { name: label, exact: true }).click();
@@ -172,25 +179,15 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
     // A fresh channel receives its model permission from the OEM in the UI.
     if (!journal.authorized) {
       await oem.goto(`/manage/${f.oem_id}/pricing`);
-      await oem.getByRole("button", { name: "授权与上架", exact: true }).click();
-      const panel = oem.getByRole("dialog").last();
-      await panel.getByRole("combobox", { name: "办理事项", exact: true }).selectOption("authorization");
-      await checkReference(panel.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", f.channel_id);
-      await checkReference(panel.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", f.model_id);
-      save("authorized", await submit(oem, "授权与上架", `${oemBase}/pricing`));
+      save("authorized", await setFixturePoolAccess(oem, oemBase, "authorization", f.channel_id));
     }
     if (!journal.listed) {
       await channel.goto(`/manage/${f.channel_id}/pricing`);
-      await channel.getByRole("button", { name: "上架与下架", exact: true }).click();
-      const panel = channel.getByRole("dialog").last();
-      await checkReference(panel.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", f.model_id);
-      save("listed", await submit(channel, "上架与下架", `${channelBase}/pricing`));
+      save("listed", await setFixturePoolAccess(channel, channelBase, "listing"));
     }
     if (!journal.retail_price) {
       await channel.goto(`/manage/${f.channel_id}/pricing`);
-      const card = channel.locator("section.th-card").filter({ has: channel.getByRole("heading", { name: f.model_id, exact: true }) });
-      await card.getByRole("button", { name: "计费与价格", exact: true }).click();
-      const panel = channel.getByRole("dialog").last();
+      const panel = await openModelPricing(channel, f.model_id);
       await expect(panel.locator('[data-config-path="price.id"]')).toHaveCount(0);
       await config(panel, "effective_at", localTime(new Date(Date.now() - 60_000)));
       for (const input of await panel.locator('[data-config-path^="price.rule.components."][data-config-path$=".rate"] input').all()) await input.fill("4000");
@@ -460,23 +457,16 @@ test("offline replenishment actually creates one unpaid order without creating i
   try {
     await login(oem, f.oem_owner); await login(buyer, f.other_owner);
     if (!journal.authorized) {
-      await oem.goto(`/manage/${f.oem_id}/pricing`); await oem.getByRole("button", { name: "授权与上架", exact: true }).click();
-      const panel = oem.getByRole("dialog").last();
-      await panel.getByRole("combobox", { name: "办理事项", exact: true }).selectOption("authorization");
-      await checkReference(panel.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", f.other_channel_id);
-      await checkReference(panel.getByRole("region", { name: "公开模型", exact: true }), "搜索模型", f.model_id);
-      save("authorized", await submit(oem, "授权与上架", `${supplier}/pricing`));
+      await oem.goto(`/manage/${f.oem_id}/pricing`);
+      save("authorized", await setFixturePoolAccess(oem, supplier, "authorization", f.other_channel_id));
     }
     if (!journal.listed) {
-      await buyer.goto(`/manage/${f.other_channel_id}/pricing`); await buyer.getByRole("button", { name: "上架与下架", exact: true }).click();
-      await checkReference(buyer.getByRole("dialog").last().getByRole("region", { name: "公开模型", exact: true }), "搜索模型", f.model_id);
-      save("listed", await submit(buyer, "上架与下架", `${base}/pricing`));
+      await buyer.goto(`/manage/${f.other_channel_id}/pricing`);
+      save("listed", await setFixturePoolAccess(buyer, base, "listing"));
     }
     if (!journal.price) {
       await buyer.goto(`/manage/${f.other_channel_id}/pricing`);
-      const card = buyer.locator("section.th-card").filter({ has: buyer.getByRole("heading", { name: f.model_id, exact: true }) });
-      await card.getByRole("button", { name: "计费与价格", exact: true }).click();
-      const panel = buyer.getByRole("dialog").last();
+      const panel = await openModelPricing(buyer, f.model_id);
       await expect(panel.locator('[data-config-path="price.id"]')).toHaveCount(0);
       await config(panel, "effective_at", localTime(new Date(Date.now() - 60_000)));
       for (const input of await panel.locator('[data-config-path^="price.rule.components."][data-config-path$=".rate"] input').all()) await input.fill("4000");

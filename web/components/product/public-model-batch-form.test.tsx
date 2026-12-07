@@ -16,15 +16,15 @@ it("submits unique model names and shows which were already present", async () =
       if (init?.method === "POST") posts.push({ path, body: JSON.parse(String(init.body)) });
       return Response.json({
         items: [
-          { id: "image-a", status: "created" },
-          { id: "chat-b", status: "existing" },
+          { id: "internal-a", call_name: "image-a", status: "created" },
+          { id: "internal-b", call_name: "chat-b", status: "existing" },
         ],
       });
     }),
   );
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PublicModelBatchForm operatorID="platform" />
+      <PublicModelBatchForm operatorID="platform" pool={{ id: "chosen-pool", name: "Studio pool" }} />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "批量添加公开模型" }));
@@ -35,7 +35,9 @@ it("submits unique model names and shows which were already present", async () =
   fireEvent.change(input, { target: { value: " image-a\nimage-a\nchat-b" } });
   fireEvent.click(dialog.getByRole("button", { name: /添加 \(2\)/ }));
   await dialog.findByText(/已存在，已跳过/);
+  expect(dialog.getByText("chat-b")).toBeTruthy();
+  expect(dialog.queryByText("internal-b")).toBeNull();
   expect(posts).toEqual([
-    { path: "/api/v1/operators/platform/public-model-batches", body: { model_ids: ["image-a", "chat-b"] } },
+    { path: "/api/v1/operators/platform/public-model-batches", body: { pool_id: "chosen-pool", model_ids: ["image-a", "chat-b"] } },
   ]);
 });

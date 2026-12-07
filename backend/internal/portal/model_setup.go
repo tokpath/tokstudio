@@ -2,13 +2,14 @@ package portal
 
 import (
 	"fmt"
+	"runtime/debug"
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/modelpricing"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
-	"runtime/debug"
-	"time"
 )
 
 func (a *Application) modelSettingsResource(c *gin.Context, p gin.H, base string) {
@@ -24,32 +25,43 @@ func (a *Application) modelSettingsResource(c *gin.Context, p gin.H, base string
 		return
 	}
 	p["title"] = "模型目录与参考价格"
-	p["description"] = "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 提供供应商成本与选路的参考价格。两个来源每 24 小时同步，失败时保留上次成功的数据。"
-	p["summary"] = []gin.H{{"label": "Bifrost Core", "value": bifrostDependencyVersion("core")}, {"label": "成本计算组件", "value": bifrostDependencyVersion("framework")}, {"label": "自动同步", "value": "每 24 小时"}}
+	p["description"] = "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 提供供应商成本与选路的参考价格。可分别设置自动同步间隔，失败时保留上次成功的数据。"
+	p["summary"] = []gin.H{{"label": "Bifrost Core", "value": bifrostDependencyVersion("core")}, {"label": "成本计算组件", "value": bifrostDependencyVersion("framework")}}
 	bifrost := entity("platform", modelReferenceStatus(settings.SyncRequested, settings.LastSuccessAt, settings.LastError), int64(settings.Version), settings)
-	modelFeedPresentation(bifrost, "Bifrost", "https://getbifrost.ai/datasheet", settings.SheetVersion, "sync")
+	modelFeedPresentation(bifrost, "Bifrost", "https://getbifrost.ai/datasheet", settings.SheetVersion, "sync", "set_sync_interval")
 	modelsDev := entity("models.dev", modelReferenceStatus(directory.SyncRequested, directory.LastSuccessAt, directory.LastError), 0, directory)
-	modelFeedPresentation(modelsDev, "models.dev", modelpricing.ModelsDevSourceURL, directory.Version, "sync_directory")
+	modelFeedPresentation(modelsDev, "models.dev", modelpricing.ModelsDevSourceURL, directory.Version, "sync_directory", "set_directory_interval")
 	p["items"] = []any{bifrost, modelsDev}
 	p["columns"] = []gin.H{
 		col("last_success_at", "上次成功同步", "datetime"),
 		col("last_attempt_at", "最近尝试", "datetime"),
+		col("sync_interval_hours", "自动同步间隔（小时）", "text"),
 		col("version_label", "数据版本", "text"),
 		col("sync_note", "同步提示", "text"),
 	}
 	p["row_operations"] = []operation{
-		{Name: "sync", Label: "立即同步", Method: "POST", Path: base, Fields: []field{defaultField("action", "操作", "hidden", "sync")}, Description: "系统每 24 小时自动同步 Bifrost 官方价目；失败会自动重试并保留上次成功的数据。也可手动提交同步，刷新本页查看结果。"},
+		{Name: "sync", Label: "立即同步", Method: "POST", Path: base, Fields: []field{defaultField("action", "操作", "hidden", "sync")}, Description: "提交后，后台更新 Bifrost 供应商成本参考价目。"},
 		{Name: "sync_directory", Label: "同步 models.dev 目录", Method: "POST", Path: base, Fields: []field{defaultField("action", "操作", "hidden", "sync_directory")}, Description: "提交后，后台更新 models.dev 原厂模型参考目录。"},
+		modelSyncIntervalOperation(base, "set_sync_interval", settings.SyncIntervalHours, settings.SyncSettingsVersion),
+		modelSyncIntervalOperation(base, "set_directory_interval", directory.SyncIntervalHours, directory.SyncSettingsVersion),
 	}
 	a.resourceResponse(c, p)
 }
 
-func modelFeedPresentation(row gin.H, name, sourceURL, version, action string) {
-	row["allowed_actions"] = []string{action}
+func modelFeedPresentation(row gin.H, name, sourceURL, version string, actions ...string) {
+	row["allowed_actions"] = actions
 	fields := row["values"].(gin.H)
 	fields["name"], fields["identity"], fields["source_url"] = name, sourceURL, sourceURL
 	fields["version_label"] = version[:min(len(version), 12)]
 	fields["sync_note"] = fields["last_error"]
+}
+
+func modelSyncIntervalOperation(path, action string, hours int, version uint64) operation {
+	interval := defaultField("interval_hours", "自动同步间隔（小时）", "integer", hours)
+	interval.Help = "填写 1 至 720 的整数。修改间隔后也可以手动立即同步。"
+	return operation{Name: action, Label: "设置同步间隔", Method: "POST", Path: path, Permission: "catalog.manage",
+		Fields: []field{defaultField("action", "操作", "hidden", action), interval,
+			defaultField("expected_version", "配置版本", "hidden", version)}}
 }
 
 func modelReferenceStatus(requested bool, lastSuccess *time.Time, lastError string) string {
@@ -67,7 +79,9 @@ func modelReferenceStatus(requested bool, lastSuccess *time.Time, lastError stri
 
 func (a *Application) modelSettingsCommand(c *gin.Context, op organization.Operator, actor string) {
 	var in struct {
-		Action string `json:"action"`
+		Action   string  `json:"action"`
+		Hours    int     `json:"interval_hours"`
+		Expected *uint64 `json:"expected_version"`
 	}
 	if !body(c, &in) {
 		return
@@ -80,6 +94,14 @@ func (a *Application) modelSettingsCommand(c *gin.Context, op organization.Opera
 			return commandResult("platform", "pending"), service.RequestSync(c.Request.Context())
 		case "sync_directory":
 			return commandResult("models.dev", "pending"), service.RequestDirectorySync(c.Request.Context())
+		case "set_sync_interval", "set_directory_interval":
+			if in.Expected == nil {
+				return nil, modelpricing.ErrInput
+			}
+			if in.Action == "set_directory_interval" {
+				return commandResult("models.dev", "saved"), service.SetDirectorySyncInterval(c.Request.Context(), in.Hours, *in.Expected)
+			}
+			return commandResult("platform", "saved"), service.SetSyncInterval(c.Request.Context(), in.Hours, *in.Expected)
 		}
 		return nil, modelpricing.ErrInput
 	})

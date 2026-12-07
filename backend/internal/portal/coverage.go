@@ -115,6 +115,11 @@ var _ cooperation.CoverageSnapshot
 // authorization. Global model and inherited authorization changes also check
 // descendants whose service can be affected.
 func (a *Application) validateCatalogChange(ctx context.Context, tx *gorm.DB, change catalog.CatalogChange) error {
+	if change.Kind == "model" || change.Kind == catalog.ModelPricingChangeKind {
+		if err := a.refreshOfficialPoolPrices(ctx, tx, true, []string{change.ResourceID}); err != nil {
+			return err
+		}
+	}
 	start := change.OperatorID
 	if change.Kind == "authorization" {
 		var flag struct {

@@ -391,6 +391,46 @@
   {
     "resource": "pricing",
     "confirmation": "",
+    "description": "",
+    "fields": [
+      {
+        "name": "configuration",
+        "label": "配置 JSON",
+        "kind": "json",
+        "required": true,
+        "help": "action:pool_pricing、pool_id、expected_version、targets、effective_at?"
+      }
+    ],
+    "include_version": false,
+    "label": "设置池倍率",
+    "method": "POST",
+    "name": "pool_pricing",
+    "path": "/v1/operators/{operatorId}/pricing",
+    "permission": "sales.manage"
+  },
+  {
+    "resource": "pricing",
+    "confirmation": "",
+    "description": "",
+    "fields": [
+      {
+        "name": "configuration",
+        "label": "配置 JSON",
+        "kind": "json",
+        "required": true,
+        "help": "action:inherit_pool_pricing、model_id、expected_version、targets、effective_at?"
+      }
+    ],
+    "include_version": false,
+    "label": "恢复池定价",
+    "method": "POST",
+    "name": "inherit_pool_pricing",
+    "path": "/v1/operators/{operatorId}/pricing",
+    "permission": "sales.manage"
+  },
+  {
+    "resource": "pricing",
+    "confirmation": "",
     "description": "第一次上架或授权保存后立即生效。之后的变更请填写生效时间，提交后立即通知。",
     "fields": [
       {
@@ -3427,6 +3467,72 @@
     "include_version": false,
     "confirmation": "",
     "description": "Platform only. Queues an independent refresh of the cached models.dev directory."
+  },
+  {
+    "resource": "bifrost",
+    "name": "set_sync_interval",
+    "label": "设置同步间隔",
+    "permission": "catalog.manage",
+    "method": "POST",
+    "path": "/v1/operators/{operatorId}/bifrost",
+    "fields": [
+      {
+        "name": "action",
+        "label": "操作",
+        "kind": "hidden",
+        "required": true,
+        "default_value": "set_sync_interval"
+      },
+      {
+        "name": "interval_hours",
+        "label": "自动同步间隔（小时）",
+        "kind": "integer",
+        "required": true,
+        "help": "填写 1 至 720 的整数。修改间隔后也可以手动立即同步。"
+      },
+      {
+        "name": "expected_version",
+        "label": "配置版本",
+        "kind": "hidden",
+        "required": true
+      }
+    ],
+    "include_version": false,
+    "confirmation": "",
+    "description": "Updates only this source’s automatic sync interval."
+  },
+  {
+    "resource": "bifrost",
+    "name": "set_directory_interval",
+    "label": "设置同步间隔",
+    "permission": "catalog.manage",
+    "method": "POST",
+    "path": "/v1/operators/{operatorId}/bifrost",
+    "fields": [
+      {
+        "name": "action",
+        "label": "操作",
+        "kind": "hidden",
+        "required": true,
+        "default_value": "set_directory_interval"
+      },
+      {
+        "name": "interval_hours",
+        "label": "自动同步间隔（小时）",
+        "kind": "integer",
+        "required": true,
+        "help": "填写 1 至 720 的整数。修改间隔后也可以手动立即同步。"
+      },
+      {
+        "name": "expected_version",
+        "label": "配置版本",
+        "kind": "hidden",
+        "required": true
+      }
+    ],
+    "include_version": false,
+    "confirmation": "",
+    "description": "Updates only this source’s automatic sync interval."
   },
   {
     "resource": "supplier-costs",

@@ -2,7 +2,6 @@ package portal
 
 import (
 	"strings"
-	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
@@ -15,6 +14,7 @@ func (a *Application) createPublicModelBatch(c *gin.Context) {
 		return
 	}
 	var in struct {
+		PoolID   string   `json:"pool_id"`
 		ModelIDs []string `json:"model_ids"`
 	}
 	if !body(c, &in) {
@@ -28,7 +28,7 @@ func (a *Application) createPublicModelBatch(c *gin.Context) {
 	seen := make(map[string]bool)
 	for _, raw := range in.ModelIDs {
 		id := strings.TrimSpace(raw)
-		if !validPublicModelID(id) {
+		if !catalog.ValidModelCallName(id) {
 			handleError(c, catalog.ErrInvalidInput)
 			return
 		}
@@ -37,29 +37,16 @@ func (a *Application) createPublicModelBatch(c *gin.Context) {
 			seen[id] = true
 		}
 	}
+	in.PoolID, in.ModelIDs = strings.TrimSpace(in.PoolID), ids
 
 	ctx := c.Request.Context()
-	raw, err := a.command(c, "public-model-batch:"+op.ID, ids, func(tx *gorm.DB) (any, error) {
+	raw, err := a.command(c, "public-model-batch:"+op.ID, in, func(tx *gorm.DB) (any, error) {
 		cat := a.Catalog.WithDB(tx)
-		created, err := cat.CreatePublicModelDrafts(ctx, op.ID, ids)
+		items, err := cat.CreatePublicModelDrafts(ctx, op.ID, in.PoolID, in.ModelIDs)
 		if err != nil {
 			return nil, err
-		}
-		items := make([]gin.H, 0, len(ids))
-		for _, id := range ids {
-			status := "existing"
-			if created[id] {
-				status = "created"
-			}
-			items = append(items, gin.H{"id": id, "status": status})
 		}
 		return gin.H{"items": items}, nil
 	})
 	jsonResponse(c, raw, err)
-}
-
-func validPublicModelID(value string) bool {
-	return value != "" && value != "*" && len(value) <= 255 && strings.IndexFunc(value, func(r rune) bool {
-		return unicode.IsSpace(r) || unicode.IsControl(r)
-	}) < 0
 }

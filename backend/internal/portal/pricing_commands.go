@@ -2,6 +2,7 @@ package portal
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -11,6 +12,61 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 )
+
+func (a *Application) publishPoolPriceCommand(ctx context.Context, tx *gorm.DB, op organization.Operator, controller catalog.ChangeController, action string, raw json.RawMessage) (any, error) {
+	var in struct {
+		PoolID      string                    `json:"pool_id"`
+		ModelID     string                    `json:"model_id"`
+		Expected    *uint64                   `json:"expected_version"`
+		Targets     []catalog.PoolPriceTarget `json:"targets"`
+		EffectiveAt time.Time                 `json:"effective_at"`
+	}
+	if json.Unmarshal(raw, &in) != nil || in.Expected == nil || len(in.Targets) == 0 {
+		return nil, catalog.ErrInvalidInput
+	}
+	if action == "pool_pricing" {
+		if !validModelPoolID(in.PoolID) || in.ModelID != "" {
+			return nil, catalog.ErrInvalidInput
+		}
+		id, changed, err := controller.PublishPoolPricing(ctx, op.ID, in.PoolID, *in.Expected, in.Targets, in.EffectiveAt)
+		if err != nil {
+			return nil, err
+		}
+		models, err := controller.Catalog.PricingModelsPage(ctx, op.ID, in.PoolID, "", "", "", -1)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]string, 0, len(models))
+		for _, model := range models {
+			ids = append(ids, model.ID)
+		}
+		if err := a.refreshOfficialPoolPrices(ctx, tx, true, ids); err != nil {
+			return nil, err
+		}
+		if changed {
+			return commandResult(id, "published"), nil
+		}
+		return commandResult(id, "unchanged"), nil
+	}
+	if in.PoolID != "" || in.ModelID == "" {
+		return nil, catalog.ErrInvalidInput
+	}
+	buyers := make([]string, 0, len(in.Targets))
+	for _, target := range in.Targets {
+		if target.Multiplier != "" {
+			return nil, catalog.ErrInvalidInput
+		}
+		buyers = append(buyers, target.BuyerID)
+	}
+	id, changed, err := controller.InheritPoolPricing(ctx, op.ID, in.ModelID, *in.Expected, buyers, in.EffectiveAt)
+	if err != nil {
+		return nil, err
+	}
+	if changed {
+		return commandResult(id, "published"), nil
+	}
+	return commandResult(id, "unchanged"), nil
+}
 
 func (a *Application) publishModelPricing(ctx context.Context, tx *gorm.DB, op organization.Operator, actor string, controller catalog.ChangeController, in catalog.ModelPricingPublication, billing *modelruntime.BillingProfile, book *catalog.PriceVersion, books []catalog.PriceVersion) (any, error) {
 	if in.ModelID == "" || in.ModelID == "*" || in.ExpectedVersion == 0 ||
@@ -160,6 +216,9 @@ func publishBillingTemplates(ctx context.Context, operator string, controller ca
 }
 
 func operatorPrice(op organization.Operator, price catalog.PriceVersion) (catalog.PriceVersion, error) {
+	if price.PoolID != "" || price.Official || price.Rule.Mode != "manual" && price.Rule.Mode != "follow" {
+		return price, catalog.ErrInvalidInput
+	}
 	if price.Scope.SellerID == "" {
 		price.Scope.SellerID = op.ID
 	}

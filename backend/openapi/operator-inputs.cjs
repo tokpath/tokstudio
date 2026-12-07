@@ -67,6 +67,15 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
  schemas.CatalogWrite=obj({model:ref('PublicModelInput'),expected_version:integer},['model','expected_version']);
  schemas.PricingWrite={oneOf:[
   modelPricing,
+  obj({
+   action:{const:'pool_pricing'},pool_id:uuid,expected_version:integer,
+   targets:{...array(obj({buyer_id:uuid,multiplier:{...priceDecimal,description:'Positive multiplier. Omit buyer_id to set the operator’s retail price.'}},['multiplier'])),minItems:1},
+   effective_at:time,
+  },['action','pool_id','expected_version','targets']),
+  obj({
+   action:{const:'inherit_pool_pricing'},model_id:str,expected_version:integer,
+   targets:{...array(obj({buyer_id:uuid},[])),minItems:1},effective_at:time,
+  },['action','model_id','expected_version','targets']),
   obj({action:{const:'billing'},model_id:str,operation:{enum:operations},billing:ref('BillingProfile'),expected_version:integer,effective_at:{...time,description:'Required when the model is enabled or any operator has an enabled listing. Omit to save immediately on a disabled model without an enabled listing.'}},['action','model_id','operation','billing','expected_version']),
   obj({action:{const:'price'},price:ref('PriceVersion')},['action','price']),
   obj({action:{const:'listing'},model_id:str,enabled:bool,expected_version:integer,effective_at:time,evidence:str},['action','model_id','enabled','expected_version']),
@@ -107,6 +116,9 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
   }
   if(o.resource==='payments'&&o.name==='receipt'){body.properties.gross_money={...decimal,deprecated:true,description:'Accepted alias for settlement_amount. If both are supplied they must agree.'};body.required=body.required.filter(key=>key!=='settlement_amount');body.anyOf=[{required:['settlement_amount']},{required:['gross_money']}];}
   if(o.resource==='marketing'&&o.name==='grant_kol')body.properties.evidence.pattern='\\S';
+  if(o.resource==='bifrost' && body.properties.interval_hours){
+   Object.assign(body.properties.interval_hours,{minimum:1,maximum:720});
+  }
   if(o.resource==='payments'&&o.name==='confirm_receipt_fee')body.properties.evidence.pattern='\\S';
   if(o.resource==='invoices'&&['register','reject','void'].includes(o.name)){body.properties.state={type:'string',const:{register:'issued',reject:'rejected',void:'voided'}[o.name]};}
   if(o.resource==='supplier-costs'){body.properties.currency.pattern='^[A-Za-z]{2,12}$';body.properties.currency.description+='; normalized to uppercase and retained as the statement currency.';body.properties.subscription_kind.enum=['',...schemas.SubscriptionVendor.enum];body.properties.statement_reference.maxLength=160;body.properties.account_coverage.maxLength=500;}

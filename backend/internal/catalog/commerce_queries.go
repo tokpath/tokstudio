@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"math/big"
 	"strings"
@@ -30,34 +29,27 @@ func (s CommerceCatalog) PricingModels(ctx context.Context, operator string, sea
 
 func (s CommerceCatalog) availableModels(ctx context.Context, operator string, retail, requireEnabled bool, query string) ([]PublicModel, error) {
 	var rows []catalogJSONRow
-	q := s.DB.WithContext(ctx).Table("tokenhub_public_models")
+	q, err := s.withPoolAuthorization(ctx, s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*"), operator, "m.pool_id")
+	if err != nil {
+		return nil, err
+	}
 	if query != "" {
-		q = q.Where("strpos(lower(id),?)>0", query)
+		q = q.Where("strpos(lower(m.call_name),?)>0 OR m.id=?", query, query)
 	}
-	if e := q.Order("id").Find(&rows).Error; e != nil {
-		return nil, e
+	if retail {
+		q = q.Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=m.pool_id AND l.operator_id=? AND l.enabled", operator)
 	}
-	out := []PublicModel{}
+	if requireEnabled {
+		q = q.Where("m.definition->>'enabled'='true'")
+	}
+	if err = q.Order("m.id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]PublicModel, 0, len(rows))
 	for _, row := range rows {
-		var m PublicModel
-		if e := json.Unmarshal(row.Definition, &m); e != nil {
-			return nil, e
-		}
-		e := s.requireModelAuthorization(ctx, operator, m, requireEnabled)
-		if errors.Is(e, ErrModelNotVisible) {
-			continue
-		}
-		if e != nil {
-			return nil, e
-		}
-		if retail {
-			var count int64
-			if e = s.DB.WithContext(ctx).Table("tokenhub_model_listings").Where("operator_id=? AND public_model_id=? AND enabled=true", operator, m.ID).Count(&count).Error; e != nil {
-				return nil, e
-			}
-			if count == 0 {
-				continue
-			}
+		m, err := row.publicModel()
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, m)
 	}

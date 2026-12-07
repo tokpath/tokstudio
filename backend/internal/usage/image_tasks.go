@@ -50,7 +50,7 @@ func (s *Service) RunImageTask(ctx context.Context, request Request) error {
 	plain, err := platformcrypto.Open(s.EncryptionKey, payload.AsyncInput)
 	var input modelruntime.Request
 	if err != nil || json.Unmarshal([]byte(plain), &input) != nil || input.ID != request.ID ||
-		input.Operation != request.Operation || input.PublicModel != request.ModelID || !input.Async || input.Stream {
+		input.Operation != request.Operation || input.PublicModel != request.CallName() || !input.Async || input.Stream {
 		_, err = s.failUndispatched(ctx, request.ID, "request_not_dispatched")
 		return err
 	}

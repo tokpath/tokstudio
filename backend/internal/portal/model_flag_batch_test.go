@@ -12,13 +12,23 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
 
+func createFlagTestPool(t *testing.T, f *testApp, name string) string {
+	t.Helper()
+	pool, err := f.a.Catalog.SaveModelPool(t.Context(), f.a.Installation.OperatorID, catalog.ModelPool{Name: name}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pool.ID
+}
+
 func TestPostgresBulkModelListing(t *testing.T) {
 	f := setupPortal(t)
 	ctx, operator := t.Context(), f.a.Installation.OperatorID
-	first := f.configureExternalCatalog(t, f.server.URL)
-	second := f.configureExternalCatalog(t, f.server.URL)
-	alreadyListed := f.configureExternalCatalog(t, f.server.URL)
-	if err := f.a.DB.Exec("DELETE FROM tokenhub_model_listings WHERE operator_id=? AND public_model_id IN ?", operator, []string{first, second}).Error; err != nil {
+	firstPool, secondPool, listedPool := createFlagTestPool(t, f, "First"), createFlagTestPool(t, f, "Second"), createFlagTestPool(t, f, "Listed")
+	first := f.configureExternalCatalogInPool(t, firstPool, f.server.URL)
+	second := f.configureExternalCatalogInPool(t, secondPool, f.server.URL)
+	alreadyListed := f.configureExternalCatalogInPool(t, listedPool, f.server.URL)
+	if err := f.a.DB.Exec("DELETE FROM tokenhub_model_pool_listings WHERE operator_id=? AND pool_id IN ?", operator, []string{firstPool, secondPool}).Error; err != nil {
 		t.Fatal(err)
 	}
 	closed := catalog.PublicModel{ID: "closed-for-bulk", Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
@@ -42,7 +52,7 @@ func TestPostgresBulkModelListing(t *testing.T) {
 	assertListings := func(enabled bool, expected int64) {
 		t.Helper()
 		var count int64
-		if err := f.a.DB.Table("tokenhub_model_listings").Where("operator_id=? AND public_model_id IN ? AND enabled=?", operator, []string{first, second, alreadyListed}, enabled).Count(&count).Error; err != nil || count != expected {
+		if err := f.a.DB.Table("tokenhub_model_pool_listings").Where("operator_id=? AND pool_id IN ? AND enabled=?", operator, []string{firstPool, secondPool, listedPool}, enabled).Count(&count).Error; err != nil || count != expected {
 			t.Fatalf("listings in state %v = %d, want %d (%v)", enabled, count, expected, err)
 		}
 	}
@@ -91,6 +101,29 @@ func TestPostgresBulkModelListing(t *testing.T) {
 	}
 	assertListings(true, 1)
 	assertListings(false, 2)
+	if err := f.a.Catalog.SavePublicModel(ctx, operator, catalog.PublicModel{ID: "second-member", PoolID: firstPool}, 0); err != nil {
+		t.Fatal(err)
+	}
+	status, out = post(true, effective.Add(time.Minute), "", target(first, 2))
+	if status != http.StatusBadRequest {
+		t.Fatal("legacy per-model operation altered a multi-member pool", status, out)
+	}
+	assertListings(false, 2)
+	future := effective.Add(5 * time.Minute)
+	status, out = post(false, future, "", target(alreadyListed, 1))
+	mustOK(t, status, out)
+	if err := f.a.Catalog.SavePublicModel(ctx, operator, catalog.PublicModel{ID: "joined-after-scheduling", PoolID: listedPool}, 0); err != nil {
+		t.Fatal(err)
+	}
+	controller.Now = func() time.Time { return future.Add(time.Second) }
+	if _, err := controller.Run(ctx, 20); err != nil {
+		t.Fatal(err)
+	}
+	assertListings(true, 1)
+	var blocked catalog.CatalogChange
+	if err := f.a.DB.Take(&blocked, "id=?", out["id"]).Error; err != nil || blocked.ErrorCode != "application_requires_review" {
+		t.Fatal("a scheduled legacy command was not stopped after the pool grew", blocked, err)
+	}
 }
 
 func TestPostgresBulkAuthorizationUsesEachBuyerVersion(t *testing.T) {
@@ -117,8 +150,9 @@ func TestPostgresBulkAuthorizationUsesEachBuyerVersion(t *testing.T) {
 	buyerA := create(oem, organization.Channel, "Direct buyer A")
 	buyerB := create(oem, organization.Channel, "Direct buyer B")
 	outsider := create(platform, organization.Channel, "Other buyer")
-	modelA := f.configureExternalCatalog(t, f.server.URL)
-	modelB := f.configureExternalCatalog(t, f.server.URL)
+	poolA, poolB := createFlagTestPool(t, f, "A"), createFlagTestPool(t, f, "B")
+	modelA := f.configureExternalCatalogInPool(t, poolA, f.server.URL)
+	modelB := f.configureExternalCatalogInPool(t, poolB, f.server.URL)
 	for _, model := range []string{modelA, modelB} {
 		if err = f.a.Catalog.SetAuthorization(ctx, platform, oem, model, true, 0); err != nil {
 			t.Fatal(err)
@@ -130,7 +164,7 @@ func TestPostgresBulkAuthorizationUsesEachBuyerVersion(t *testing.T) {
 	if err = f.a.Catalog.SetAuthorization(ctx, oem, buyerB, modelB, false, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err = f.a.DB.Exec("UPDATE tokenhub_model_authorizations SET version=2 WHERE seller_id=? AND buyer_id=? AND public_model_id=?", oem, buyerB, modelB).Error; err != nil {
+	if err = f.a.DB.Exec("UPDATE tokenhub_model_pool_authorizations SET version=2 WHERE seller_id=? AND buyer_id=? AND pool_id=?", oem, buyerB, poolB).Error; err != nil {
 		t.Fatal(err)
 	}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
@@ -163,7 +197,7 @@ func TestPostgresBulkAuthorizationUsesEachBuyerVersion(t *testing.T) {
 	status, out = post(time.Time{}, "", targets)
 	assertError(status, out, http.StatusBadRequest, "effective_time_required", modelB, buyerB)
 	var count int64
-	if err = f.a.DB.Table("tokenhub_model_authorizations").Where("seller_id=?", oem).Count(&count).Error; err != nil || count != 2 {
+	if err = f.a.DB.Table("tokenhub_model_pool_authorizations").Where("seller_id=?", oem).Count(&count).Error; err != nil || count != 2 {
 		t.Fatal("a partial authorization was created", count, err)
 	}
 	query := url.Values{"purpose": {"listing"}, "buyer_id": {buyerA, buyerB}, "model_id": {modelA, modelB}}
@@ -215,7 +249,7 @@ func TestPostgresBulkAuthorizationUsesEachBuyerVersion(t *testing.T) {
 	if status != http.StatusForbidden {
 		t.Fatal("multi-buyer lookup exposed a non-direct buyer", status)
 	}
-	if err = f.a.DB.Exec("UPDATE tokenhub_model_authorizations SET enabled=false,version=2 WHERE seller_id=? AND buyer_id=? AND public_model_id=?", platform, oem, modelB).Error; err != nil {
+	if err = f.a.DB.Exec("UPDATE tokenhub_model_pool_authorizations SET enabled=false,version=2 WHERE seller_id=? AND buyer_id=? AND pool_id=?", platform, oem, poolB).Error; err != nil {
 		t.Fatal(err)
 	}
 	controller := *f.a.CatalogChanges
@@ -223,10 +257,10 @@ func TestPostgresBulkAuthorizationUsesEachBuyerVersion(t *testing.T) {
 	if _, err = controller.Run(ctx, 20); err != nil {
 		t.Fatal(err)
 	}
-	if err = f.a.DB.Table("tokenhub_model_authorizations").Where("seller_id=? AND public_model_id=? AND enabled", oem, modelA).Count(&count).Error; err != nil || count != 2 {
+	if err = f.a.DB.Table("tokenhub_model_pool_authorizations").Where("seller_id=? AND pool_id=? AND enabled", oem, poolA).Count(&count).Error; err != nil || count != 2 {
 		t.Fatal("still-eligible authorization should apply independently", count, err)
 	}
-	if err = f.a.DB.Table("tokenhub_catalog_changes").Where("operator_id=? AND resource_id=? AND state='announced' AND error_code='application_requires_review'", oem, modelB).Count(&count).Error; err != nil || count != 2 {
+	if err = f.a.DB.Table("tokenhub_catalog_changes").Where("operator_id=? AND resource_id=? AND state='announced' AND error_code='application_requires_review'", oem, poolB).Count(&count).Error; err != nil || count != 2 {
 		t.Fatal("ineligible authorizations should remain individually reviewable", count, err)
 	}
 }

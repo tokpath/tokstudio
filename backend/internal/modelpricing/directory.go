@@ -16,14 +16,19 @@ import (
 const ModelsDevSourceURL = "https://models.dev/api.json"
 
 type DirectorySettings struct {
-	ID               string     `json:"id"`
-	Version          string     `json:"version"`
-	SnapshotAt       *time.Time `json:"snapshot_at"`
-	LastSuccessAt    *time.Time `json:"last_success_at"`
-	LastAttemptAt    *time.Time `json:"last_attempt_at"`
-	LastError        string     `json:"last_error"`
-	SyncRequested    bool       `json:"sync_requested"`
-	RequestedVersion int64      `json:"-"`
+	ID                              string     `json:"id"`
+	Version                         string     `json:"version"`
+	SnapshotAt                      *time.Time `json:"snapshot_at"`
+	LastSuccessAt                   *time.Time `json:"last_success_at"`
+	LastAttemptAt                   *time.Time `json:"last_attempt_at"`
+	LastError                       string     `json:"last_error"`
+	SyncRequested                   bool       `json:"sync_requested"`
+	RequestedVersion                int64      `json:"-"`
+	SyncIntervalHours               int        `json:"sync_interval_hours"`
+	SyncSettingsVersion             uint64     `json:"sync_settings_version"`
+	PriceProjectionRequestedVersion int64      `json:"-"`
+	PriceProjectionCompletedVersion int64      `json:"-"`
+	PriceProjectionAttemptedAt      *time.Time `json:"-"`
 }
 
 func (DirectorySettings) TableName() string { return "model_directory_settings" }
@@ -92,10 +97,7 @@ func (s *Service) NextDirectorySyncAt(ctx context.Context) (time.Time, error) {
 }
 
 func (s DirectorySettings) nextSyncAt() time.Time {
-	if s.LastError != "" {
-		return nextModelReferenceSync(s.SyncRequested, nil, s.LastAttemptAt)
-	}
-	return nextModelReferenceSync(s.SyncRequested, s.LastSuccessAt, s.LastAttemptAt)
+	return nextModelReferenceSync(s.SyncRequested, s.LastSuccessAt, s.LastAttemptAt, s.LastError, s.SyncIntervalHours)
 }
 
 func (s *Service) RunDirectorySync(ctx context.Context) error {
@@ -133,6 +135,7 @@ func (s *Service) RunDirectorySync(ctx context.Context) error {
 				updates["version"], updates["snapshot_at"] = version, acceptedAt
 			}
 			updates["last_success_at"], updates["last_error"] = acceptedAt, ""
+			updates["price_projection_requested_version"] = gorm.Expr("price_projection_requested_version + 1")
 		}
 		return tx.Model(&DirectorySettings{}).Where("id='platform'").Updates(updates).Error
 	})

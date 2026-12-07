@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -17,6 +18,22 @@ func (s *Service) RecordCatalogNotice(ctx context.Context, tx *gorm.DB, c catalo
 		change = "计费与价格"
 	}
 	body := "公开模型 " + c.ResourceID + " 的 " + change + " 变更计划于 " + c.EffectiveAt.UTC().Format(time.RFC3339) + " 生效。请在模型目录或合作报价中查看具体条件；已受理请求继续按原快照结算。"
+	if c.Kind == "listing" || c.Kind == "authorization" {
+		var flag struct {
+			PoolID string `json:"pool_id"`
+		}
+		if json.Unmarshal(c.Payload, &flag) == nil && flag.PoolID != "" {
+			var pool catalog.ModelPool
+			if err := tx.WithContext(ctx).Take(&pool, "id=?", flag.PoolID).Error; err != nil {
+				return err
+			}
+			change = "上架状态"
+			if c.Kind == "authorization" {
+				change = "授权状态"
+			}
+			body = "模型池 " + pool.Name + " 的" + change + "变更计划于 " + c.EffectiveAt.UTC().Format(time.RFC3339) + " 生效。"
+		}
+	}
 	businessKey := "catalog:" + c.ID
 	if price != nil {
 		var changed []string

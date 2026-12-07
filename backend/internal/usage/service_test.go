@@ -88,10 +88,10 @@ func setupWithMonetaryRatio(t *testing.T, credits string, limit *ledger.Decimal,
 	}
 	apply(commerce.Migrations())
 	apply(cooperation.Migrations())
-	apply(Migrations())
 	if e := db.Exec(catalog.CommerceSchema()).Error; e != nil {
 		t.Fatal(e)
 	}
+	apply(Migrations())
 	if e := db.Exec("CREATE TABLE test_observed_grants(id UUID PRIMARY KEY,paid_money NUMERIC(38,18))").Error; e != nil {
 		t.Fatal(e)
 	}

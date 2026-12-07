@@ -18,6 +18,7 @@ async function api(page: Page, session: unknown = customer) {
     if (path === "/api/v1/public/context") data = publicContext;
     else if (path === "/api/v1/auth/me") data = session;
     else if (path === "/api/v1/me/credits") data = credits;
+    else if (["/api/v1/public/model-pools", "/api/v1/me/model-pools"].includes(path)) data = { items: [{ id: "00000000-0000-0000-0000-000000000001", name: "Test Pool", description: "Pool for standard API access." }] };
     else if (["/api/v1/public/models", "/api/v1/me/models"].includes(path)) data = { items: [model] };
     else if (path === "/api/v1/me/keys") data = { items: [existingKey] };
     else if (path.endsWith("/workspace") || path.startsWith("/api/v1/operators/")) data = resource();

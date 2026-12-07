@@ -20,7 +20,8 @@ function LocaleControls() {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("switches a customer form and its validation through all supported languages while retaining authored input", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 })));
+  const pool = { id: "pool-fixture", name: "运营自定池", description: "运营介绍保持原文" };
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL) => new Response(JSON.stringify({ items: String(path).endsWith("/model-pools") ? [pool] : [] }), { status: 200 })));
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<I18nProvider><QueryClientProvider client={cache}><CustomerKeys /></QueryClientProvider></I18nProvider>);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
@@ -30,6 +31,7 @@ it("switches a customer form and its validation through all supported languages 
   fireEvent.change(nameInput, { target: { value: "用户命名的生产应用" } });
   fireEvent.change(screen.getByLabelText("ATG 预算上限"), { target: { value: "0.000000000000000001" } });
   fireEvent.change(screen.getByLabelText("每分钟请求上限"), { target: { value: "1.5" } });
+  await screen.findByText(pool.description);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   const validation = "请检查预算金额；请求和并发上限须为正整数，留空表示不额外限制。";
   for (const locale of locales) {
@@ -37,6 +39,7 @@ it("switches a customer form and its validation through all supported languages 
     expect(screen.getByRole("dialog", { name: translate(locale, "创建新的 API Key") })).toBe(drawer);
     const currentName = screen.getByLabelText(translate(locale, "名称"), { exact: true }) as HTMLInputElement;
     expect(currentName).toBe(nameInput);
+    expect(screen.getByText(pool.description)).toBeTruthy();
     expect(currentName.value).toBe("用户命名的生产应用");
     expect((screen.getByLabelText(translate(locale, "ATG 预算上限")) as HTMLInputElement).value).toBe("0.000000000000000001");
     expect(screen.getByRole("alert").textContent).toBe(translate(locale, validation));

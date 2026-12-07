@@ -2258,6 +2258,15 @@
     "models.dev menyenaraikan model pengeluar asal, jenis input dan output serta harga yang diterbitkan. Harga rujukan Bifrost digunakan untuk menganggarkan kos pembekal dan memilih laluan. Kedua-dua sumber disegerakkan setiap 24 jam. Data terakhir dikekalkan jika penyegerakan gagal.",
     "models.dev แสดงโมเดลจากผู้พัฒนา ประเภทอินพุตและเอาต์พุต และราคาที่ประกาศ ส่วนราคาอ้างอิงของ Bifrost ใช้ประเมินต้นทุนผู้ให้บริการและเลือกเส้นทาง ทั้งสองแหล่งซิงก์ทุก 24 ชั่วโมง หากซิงก์ล้มเหลวจะเก็บข้อมูลจากครั้งล่าสุดที่สำเร็จ"
   ],
+  "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 提供供应商成本与选路的参考价格。可分别设置自动同步间隔，失败时保留上次成功的数据。": [
+    "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 提供供应商成本与选路的参考价格。可分别设置自动同步间隔，失败时保留上次成功的数据。",
+    "models.dev supplies first-party models, input and output types, and published prices. Bifrost supplies supplier costs and routing reference prices. Each source has its own sync interval and retains its last successful data if a sync fails.",
+    "models.dev は提供元のモデル、入出力形式、公開価格を提供します。Bifrost は供給元のコストと経路選択の参考価格を提供します。同期間隔は個別に設定でき、失敗時は前回の正常な同期データを保持します。",
+    "models.dev предоставляет модели разработчиков, типы ввода и вывода и опубликованные цены. Bifrost предоставляет данные о затратах поставщиков и ценах для выбора маршрута. У каждого источника свой интервал обновления. При сбое сохраняются последние успешно полученные данные.",
+    "models.dev मूल प्रदाताओं के मॉडल, इनपुट और आउटपुट के प्रकार और प्रकाशित कीमतें देता है। Bifrost आपूर्तिकर्ता की लागत और रूट चुनने के लिए संदर्भ कीमतें देता है। हर स्रोत का सिंक अंतराल अलग से तय करें। सिंक विफल होने पर पिछला सफल डेटा रहता है।",
+    "models.dev menyediakan model pihak pertama, jenis input dan output serta harga terbitan. Bifrost menyediakan harga rujukan kos pembekal dan pemilihan laluan. Selang penyegerakan boleh ditetapkan secara berasingan, dan data terakhir yang berjaya dikekalkan jika berlaku kegagalan.",
+    "models.dev ให้ข้อมูลโมเดลจากผู้พัฒนาโดยตรง ประเภทอินพุตและเอาต์พุต และราคาที่เผยแพร่ ส่วน Bifrost ให้ราคาอ้างอิงสำหรับต้นทุนผู้ให้บริการและการเลือกเส้นทาง แต่ละแหล่งตั้งค่ารอบซิงก์ได้แยกกันและจะเก็บข้อมูลล่าสุดที่ซิงก์สำเร็จเมื่อเกิดข้อผิดพลาด"
+  ],
   "money:{currency,amount}、settlement_amount、settlement_evidence；跨币填写本笔真实交易对应的清偿清算金额，原merchant/order由服务器解析。": [
     "money:{currency,amount}、settlement_amount、settlement_evidence；跨币填写本笔真实交易对应的清偿清算金额，原merchant/order由服务器解析。",
     "money:{currency,amount}, settlement_amount, settlement_evidence. For different currencies, enter the verified obligation amount settled by this transaction. The server resolves the original merchant/order.",
@@ -2401,6 +2410,15 @@
     "{total} में से {available} खाते उपलब्ध",
     "{available} daripada {total} akaun tersedia",
     "มีบัญชีพร้อมใช้ {available} จาก {total} บัญชี"
+  ],
+  "{count} 个公开模型": [
+    "{count} 个公开模型",
+    "{count} public models",
+    "公開モデル {count} 件",
+    "Публичные модели ({count})",
+    "{count} सार्वजनिक मॉडल",
+    "{count} model awam",
+    "โมเดลสาธารณะ {count} รายการ"
   ],
   "{count} 个已展示模型 · 调用还受 Key 范围限制": [
     "{count} 个已展示模型 · 调用还受 Key 范围限制",
@@ -2824,6 +2842,15 @@
     "{subject} {id} · वर्तमान संचालक दायरे में केवल स्पष्ट रूप से अधिकृत जुड़े रिकॉर्ड",
     "{subject} {id} · Hanya rekod terpaut yang dibenarkan secara jelas dalam skop pengendali semasa",
     "{subject} {id} · เฉพาะระเบียนที่เชื่อมโยงและได้รับอนุญาตอย่างชัดเจนในขอบเขตผู้ดำเนินงานปัจจุบัน"
+  ],
+  "{target} 的倍率": [
+    "{target} 的倍率",
+    "Multiplier for {target}",
+    "{target} の倍率",
+    "Коэффициент для {target}",
+    "{target} का गुणक",
+    "Pengganda untuk {target}",
+    "ตัวคูณสำหรับ {target}"
   ],
   "{value0} 并发": [
     "{value0} 并发",
@@ -3355,6 +3382,15 @@
     "सूचीकरण परिवर्तन सहेजा गया। मॉडल सूची में उसकी सक्रियण प्रगति जाँचें।",
     "Perubahan penyenaraian telah disimpan. Semak kemajuan pengaktifannya dalam senarai model.",
     "บันทึกการเปลี่ยนแปลงรายการแล้ว ตรวจสอบความคืบหน้าการเปิดใช้งานในรายการโมเดล"
+  ],
+  "上架此模型池": [
+    "上架此模型池",
+    "List this model pool",
+    "このモデルプールを公開",
+    "Опубликовать этот пул моделей",
+    "इस मॉडल पूल को सूची में दिखाएँ",
+    "Senaraikan kumpulan model ini",
+    "เปิดแสดงพูลโมเดลนี้"
   ],
   "上次成功同步": [
     "上次成功同步",
@@ -7784,6 +7820,15 @@
     "Simpan pengeluaran minimum",
     "บันทึกยอดถอนเงินขั้นต่ำ"
   ],
+  "保存池倍率": [
+    "保存池倍率",
+    "Save pool multipliers",
+    "プールの倍率を保存",
+    "Сохранить коэффициенты пула",
+    "पूल के गुणक सहेजें",
+    "Simpan pengganda kumpulan",
+    "บันทึกตัวคูณของพูล"
+  ],
   "保存真实商户配置": [
     "保存真实商户配置",
     "Save actual merchant configuration",
@@ -8152,6 +8197,15 @@
     "अभियान संशोधित करें",
     "Pinda kempen",
     "แก้ไขแคมเปญ"
+  ],
+  "倍率必须是大于零的小数。": [
+    "倍率必须是大于零的小数。",
+    "Enter a multiplier greater than zero.",
+    "0 より大きい倍率を入力してください。",
+    "Введите коэффициент больше нуля.",
+    "शून्य से बड़ा गुणक दर्ज करें।",
+    "Masukkan pengganda yang lebih besar daripada sifar.",
+    "กรอกตัวคูณที่มากกว่าศูนย์"
   ],
   "候选路由健康与占用": [
     "候选路由健康与占用",
@@ -10303,6 +10357,15 @@
     "बनाने का समय",
     "Dicipta pada",
     "เวลาสร้าง"
+  ],
+  "创建模型池": [
+    "创建模型池",
+    "Create model pool",
+    "モデルプールを作成",
+    "Создать пул моделей",
+    "मॉडल पूल बनाएँ",
+    "Cipta kumpulan model",
+    "สร้างพูลโมเดล"
   ],
   "创建私有导出": [
     "创建私有导出",
@@ -15686,6 +15749,15 @@
     "Isi peringkat rujukan rasmi",
     "กรอกขั้นราคาอ้างอิงทางการ"
   ],
+  "填写 1 至 720 的整数。修改间隔后也可以手动立即同步。": [
+    "填写 1 至 720 的整数。修改间隔后也可以手动立即同步。",
+    "Enter a whole number from 1 to 720. You can also sync manually after saving the interval.",
+    "1 から 720 までの整数を入力してください。間隔を保存した後も手動で同期できます。",
+    "Введите целое число от 1 до 720. После сохранения интервала доступно ручное обновление.",
+    "1 से 720 तक की पूर्ण संख्या दर्ज करें। अंतराल सहेजने के बाद भी आप मैन्युअल रूप से सिंक कर सकते हैं।",
+    "Masukkan nombor bulat antara 1 hingga 720. Anda juga boleh menyegerak secara manual selepas menyimpan selang.",
+    "กรอกจำนวนเต็มตั้งแต่ 1 ถึง 720 หลังบันทึกรอบแล้วคุณยังซิงก์ด้วยตนเองได้"
+  ],
   "填写 2 表示按提现总额收取 2%。手续费按清算币种最小支付单位四舍五入，确认后固定。": [
     "填写 2 表示按提现总额收取 2%。手续费按清算币种最小支付单位四舍五入，确认后固定。",
     "Enter 2 for a 2% fee on the withdrawal total. The fee is rounded to the settlement currency’s smallest payment unit and fixed on confirmation.",
@@ -19618,6 +19690,15 @@
     "सेट नहीं",
     "Belum ditetapkan",
     "ยังไม่ได้ตั้งค่า"
+  ],
+  "尚未设置池倍率": [
+    "尚未设置池倍率",
+    "No pool multipliers set",
+    "プールの倍率は未設定です",
+    "Коэффициенты пула не заданы",
+    "पूल के गुणक तय नहीं हैं",
+    "Pengganda kumpulan belum ditetapkan",
+    "ยังไม่ได้ตั้งค่าตัวคูณของพูล"
   ],
   "尚未设置，营业前须由平台负责人完成。": [
     "尚未设置，营业前须由平台负责人完成。",
@@ -24173,6 +24254,15 @@
     "Penerimaan dalam talian WeChat",
     "รับเงินออนไลน์ WeChat"
   ],
+  "微调模型价格": [
+    "微调模型价格",
+    "Adjust model prices",
+    "モデル価格を個別に調整",
+    "Скорректировать цены модели",
+    "मॉडल की कीमतें समायोजित करें",
+    "Laras harga model",
+    "ปรับราคาโมเดล"
+  ],
   "必填": [
     "必填",
     "Required",
@@ -24424,6 +24514,15 @@
     "इस कोटेशन से फिर नए ऑर्डर की अनुमति दें",
     "Benarkan semula pesanan baharu daripada sebut harga ini",
     "อนุญาตคำสั่งซื้อใหม่จากใบเสนอราคานี้อีกครั้ง"
+  ],
+  "恢复池价格": [
+    "恢复池价格",
+    "Restore pool pricing",
+    "プール価格に戻す",
+    "Восстановить цены пула",
+    "पूल की कीमतें बहाल करें",
+    "Pulihkan harga kumpulan",
+    "คืนค่าราคาของพูล"
   ],
   "您受邀加入 ": [
     "您受邀加入 ",
@@ -25766,6 +25865,15 @@
     "Metrik",
     "ตัวชี้วัด"
   ],
+  "按 API Key 查看": [
+    "按 API Key 查看",
+    "View by API Key",
+    "API キーで表示",
+    "Просмотр по ключу API",
+    "API Key के अनुसार देखें",
+    "Lihat mengikut API Key",
+    "ดูตาม API Key"
+  ],
   "按 Token": [
     "按 Token",
     "Per token",
@@ -26216,6 +26324,15 @@
     "Cari pemberitahuan mengikut tajuk, kandungan atau perkara berkaitan. Notis dalam aplikasi dikekalkan; status e-mel dan bacaan ditunjukkan secara berasingan.",
     "ค้นหาการแจ้งเตือนตามชื่อ เนื้อหา หรือเรื่องที่เกี่ยวข้อง การแจ้งเตือนในแอปจะถูกเก็บไว้ ส่วนอีเมลและสถานะการอ่านแสดงแยกกัน"
   ],
+  "按模型池查看": [
+    "按模型池查看",
+    "View by model pool",
+    "モデルプールで表示",
+    "Просмотр по пулу моделей",
+    "मॉडल पूल के अनुसार देखें",
+    "Lihat mengikut kumpulan model",
+    "ดูตามพูลโมเดล"
+  ],
   "按模型能力筛选": [
     "按模型能力筛选",
     "Filter by capability",
@@ -26602,6 +26719,15 @@
     "अनुमति पूरी नहीं हुई। खाता पूल से फिर कोशिश करें।",
     "Kebenaran tidak selesai. Cuba lagi daripada kumpulan akaun.",
     "การอนุญาตไม่สำเร็จ ลองอีกครั้งจากกลุ่มบัญชี"
+  ],
+  "授权此模型池": [
+    "授权此模型池",
+    "Grant access to this pool",
+    "このモデルプールへのアクセス権を付与",
+    "Разрешить доступ к этому пулу",
+    "इस मॉडल पूल की पहुँच दें",
+    "Berikan akses kepada kumpulan model ini",
+    "ให้สิทธิ์เข้าถึงพูลโมเดลนี้"
   ],
   "授权结果待核实，请重试原授权；当前选择已锁定。": [
     "授权结果待核实，请重试原授权；当前选择已锁定。",
@@ -27143,6 +27269,15 @@
     "Berjalan di latar belakang selepas penyerahan. Muat semula halaman ini untuk hasil.",
     "ทำงานเบื้องหลังหลังส่งข้อมูล รีเฟรชหน้านี้เพื่อดูผลลัพธ์"
   ],
+  "提交后，后台更新 Bifrost 供应商成本参考价目。": [
+    "提交后，后台更新 Bifrost 供应商成本参考价目。",
+    "Submit to refresh the Bifrost supplier cost reference in the background.",
+    "送信すると、Bifrost の供給元コスト参考価格をバックグラウンドで更新します。",
+    "Отправьте запрос, чтобы обновить справочные цены поставщиков Bifrost в фоновом режиме.",
+    "Bifrost की आपूर्तिकर्ता लागत संदर्भ सूची को पृष्ठभूमि में अपडेट करने के लिए सबमिट करें।",
+    "Hantar untuk menyegarkan rujukan kos pembekal Bifrost di latar belakang.",
+    "ส่งคำขอเพื่ออัปเดตราคาอ้างอิงต้นทุนผู้ให้บริการจาก Bifrost ในเบื้องหลัง"
+  ],
   "提交后，后台更新 models.dev 原厂模型参考目录。": [
     "提交后，后台更新 models.dev 原厂模型参考目录。",
     "Submit to refresh the models.dev first-party model directory in the background.",
@@ -27476,6 +27611,15 @@
     "Ambang amaran (ATG)",
     "เกณฑ์แจ้งเตือน (ATG)"
   ],
+  "搜索": [
+    "搜索",
+    "Search",
+    "検索",
+    "Поиск",
+    "खोजें",
+    "Cari",
+    "ค้นหา"
+  ],
   "搜索{label}": [
     "搜索{label}",
     "Search {label}",
@@ -27592,6 +27736,24 @@
     "मॉडल नाम या ID खोजें",
     "Cari nama atau ID model",
     "ค้นหาชื่อหรือ ID โมเดล"
+  ],
+  "搜索模型池或公开模型": [
+    "搜索模型池或公开模型",
+    "Search pools or public models",
+    "モデルプールまたは公開モデルを検索",
+    "Поиск пулов или публичных моделей",
+    "मॉडल पूल या सार्वजनिक मॉडल खोजें",
+    "Cari kumpulan model atau model awam",
+    "ค้นหาพูลโมเดลหรือโมเดลสาธารณะ"
+  ],
+  "搜索池内模型": [
+    "搜索池内模型",
+    "Search models in this pool",
+    "このプールのモデルを検索",
+    "Поиск моделей в пуле",
+    "इस पूल में मॉडल खोजें",
+    "Cari model dalam kumpulan ini",
+    "ค้นหาโมเดลในพูลนี้"
   ],
   "搜索申请人、邮箱、发票编号或购买订单编号": [
     "搜索申请人、邮箱、发票编号或购买订单编号",
@@ -28934,6 +29096,24 @@
     "Terlalu banyak data. Pilih tempoh lebih pendek dan cuba lagi.",
     "ข้อมูลมากเกินไป เลือกช่วงเวลาที่สั้นลงแล้วลองอีกครั้ง"
   ],
+  "整池上架 / 下架": [
+    "整池上架 / 下架",
+    "List or delist this pool",
+    "プール全体の公開切替",
+    "Опубликовать или скрыть пул",
+    "पूरा पूल सूची में जोड़ें या हटाएँ",
+    "Senaraikan atau nyahsenarai kumpulan",
+    "เปิดหรือยกเลิกการแสดงทั้งพูล"
+  ],
+  "整池授权 / 撤销": [
+    "整池授权 / 撤销",
+    "Grant or revoke pool access",
+    "プール全体のアクセス権を付与・取り消し",
+    "Предоставить или отозвать доступ к пулу",
+    "पूरे पूल की पहुँच दें या वापस लें",
+    "Berikan atau tarik balik akses kumpulan",
+    "ให้หรือเพิกถอนสิทธิ์เข้าถึงทั้งพูล"
+  ],
   "整笔收款关联一个金额一致的订单，足额后自动交付。": [
     "整笔收款关联一个金额一致的订单，足额后自动交付。",
     "Link the whole receipt to one order with the matching total. Delivery follows full payment.",
@@ -29852,6 +30032,15 @@
     "Tiada pakej tersedia untuk dibeli",
     "ไม่มีแพ็กเกจที่ซื้อได้"
   ],
+  "暂无可选择的模型池": [
+    "暂无可选择的模型池",
+    "No model pools available to select",
+    "選択できるモデルプールがありません",
+    "Нет доступных пулов моделей",
+    "चुनने के लिए कोई मॉडल पूल उपलब्ध नहीं है",
+    "Tiada kumpulan model yang boleh dipilih",
+    "ไม่มีพูลโมเดลให้เลือก"
+  ],
   "暂无可选模型": [
     "暂无可选模型",
     "No models available",
@@ -29887,6 +30076,15 @@
     "अभी कोई अधिकृत मॉडल नहीं। पहले सार्वजनिक मॉडल और मॉडल प्राधिकरण कॉन्फ़िगर करें।",
     "Belum ada model yang dibenarkan. Konfigurasikan model awam dan kebenaran model dahulu.",
     "ยังไม่มีโมเดลที่ได้รับอนุญาต ตั้งค่าโมเดลสาธารณะและสิทธิ์ใช้งานโมเดลก่อน"
+  ],
+  "暂无模型池": [
+    "暂无模型池",
+    "No model pools yet",
+    "モデルプールはまだありません",
+    "Пулов моделей пока нет",
+    "अभी कोई मॉडल पूल नहीं है",
+    "Belum ada kumpulan model",
+    "ยังไม่มีพูลโมเดล"
   ],
   "暂无渠道接管记录。": [
     "暂无渠道接管记录。",
@@ -32921,6 +33119,15 @@
     "Lihat dan urus",
     "ดูและดำเนินการ"
   ],
+  "查看当前价格": [
+    "查看当前价格",
+    "View current prices",
+    "現在の価格を表示",
+    "Текущие цены",
+    "मौजूदा कीमतें देखें",
+    "Lihat harga semasa",
+    "ดูราคาปัจจุบัน"
+  ],
   "查看当前经营方开放的模型、能力与计量价格，选择后即可前往接入。": [
     "查看当前经营方开放的模型、能力与计量价格，选择后即可前往接入。",
     "Browse models, capabilities, and usage prices enabled by the current operator, then proceed to integration.",
@@ -33046,6 +33253,24 @@
     "अनुमत मॉडल देखें",
     "Lihat model yang dibenarkan",
     "ดูโมเดลที่อนุญาต"
+  ],
+  "查看池内模型": [
+    "查看池内模型",
+    "View pool models",
+    "プール内のモデルを表示",
+    "Модели пула",
+    "पूल के मॉडल देखें",
+    "Lihat model dalam kumpulan",
+    "ดูโมเดลในพูล"
+  ],
+  "查看池内路由": [
+    "查看池内路由",
+    "View pool routes",
+    "プール内のルートを表示",
+    "Маршруты пула",
+    "पूल के रूट देखें",
+    "Lihat laluan kumpulan",
+    "ดูเส้นทางในพูล"
   ],
   "查看渠道接管": [
     "查看渠道接管",
@@ -34351,6 +34576,51 @@
     "मॉडल इनपुट को संसाधित नहीं कर सका। दर्ज किया गया इनपुट जाँचें।",
     "Model tidak dapat memproses input. Semak kandungan yang dimasukkan.",
     "โมเดลประมวลผลข้อมูลที่ส่งไม่ได้ โปรดตรวจสอบข้อมูลที่ป้อน"
+  ],
+  "模型池": [
+    "模型池",
+    "Model pool",
+    "モデルプール",
+    "Пул моделей",
+    "मॉडल पूल",
+    "Kumpulan model",
+    "พูลโมเดล"
+  ],
+  "模型池名称": [
+    "模型池名称",
+    "Model pool name",
+    "モデルプール名",
+    "Название пула моделей",
+    "मॉडल पूल का नाम",
+    "Nama kumpulan model",
+    "ชื่อพูลโมเดล"
+  ],
+  "模型池暂不可用": [
+    "模型池暂不可用",
+    "Model pool unavailable",
+    "モデルプールを利用できません",
+    "Пул моделей недоступен",
+    "मॉडल पूल उपलब्ध नहीं है",
+    "Kumpulan model tidak tersedia",
+    "พูลโมเดลไม่พร้อมใช้งาน"
+  ],
+  "模型池简介（可选）": [
+    "模型池简介（可选）",
+    "Model pool description (optional)",
+    "モデルプールの説明（任意）",
+    "Описание пула моделей (необязательно)",
+    "मॉडल पूल का परिचय (वैकल्पिक)",
+    "Perihalan kumpulan model (pilihan)",
+    "คำอธิบายพูลโมเดล (ไม่บังคับ)"
+  ],
+  "模型独立价格": [
+    "模型独立价格",
+    "Model-specific price",
+    "モデル個別価格",
+    "Цена для отдельной модели",
+    "मॉडल की अलग कीमत",
+    "Harga khusus model",
+    "ราคาเฉพาะโมเดล"
   ],
   "模型的零售或供货价格尚未齐全。": [
     "模型的零售或供货价格尚未齐全。",
@@ -35746,6 +36016,15 @@
     "कोई मेल खाता मॉडल नहीं",
     "Tiada model sepadan",
     "ไม่มีโมเดลที่ตรงกัน"
+  ],
+  "没有匹配的模型池": [
+    "没有匹配的模型池",
+    "No matching model pools",
+    "一致するモデルプールがありません",
+    "Подходящих пулов моделей нет",
+    "कोई मेल खाता मॉडल पूल नहीं मिला",
+    "Tiada kumpulan model yang sepadan",
+    "ไม่พบพูลโมเดลที่ตรงกัน"
   ],
   "没有可用的 API Key。请创建或启用一个 Key 后再体验。": [
     "没有可用的 API Key。请创建或启用一个 Key 后再体验。",
@@ -41480,6 +41759,15 @@
     "Skop pelaporan",
     "ขอบเขตการรายงาน"
   ],
+  "继承池价格": [
+    "继承池价格",
+    "Inherited pool price",
+    "プール継承価格",
+    "Унаследованная цена пула",
+    "पूल से मिली कीमत",
+    "Harga warisan kumpulan",
+    "ราคาที่สืบทอดจากพูล"
+  ],
   "继续付款 / 查看详情": [
     "继续付款 / 查看详情",
     "Continue payment / view details",
@@ -41912,6 +42200,15 @@
     "Edit model",
     "แก้ไขโมเดล"
   ],
+  "编辑模型池": [
+    "编辑模型池",
+    "Edit model pool",
+    "モデルプールを編集",
+    "Изменить пул моделей",
+    "मॉडल पूल संपादित करें",
+    "Edit kumpulan model",
+    "แก้ไขพูลโมเดล"
+  ],
   "编辑网站外观": [
     "编辑网站外观",
     "Edit website appearance",
@@ -42190,6 +42487,15 @@
     "स्वचालित सिंक",
     "Penyegerakan automatik",
     "ซิงก์อัตโนมัติ"
+  ],
+  "自动同步间隔（小时）": [
+    "自动同步间隔（小时）",
+    "Automatic sync interval (hours)",
+    "自動同期間隔（時間）",
+    "Интервал автоматического обновления (часы)",
+    "स्वचालित सिंक का अंतराल (घंटे)",
+    "Selang penyegerakan automatik (jam)",
+    "รอบซิงก์อัตโนมัติ (ชั่วโมง)"
   ],
   "自动建单，人工付款": [
     "自动建单，人工付款",
@@ -43946,6 +44252,15 @@
     "Tetapkan kaedah pengeluaran yang tersedia dengan fi tetap atau peratusan. Fi dan pembayaran ditetapkan semasa permohonan. Rekodkan pembayaran luar talian tanpa memasukkan fi transaksi sebenar secara berasingan.",
     "ตั้งค่าวิธีถอนเงินที่ใช้ได้พร้อมค่าธรรมเนียมคงที่หรือตามเปอร์เซ็นต์ ค่าธรรมเนียมและยอดจ่ายกำหนดตายตัวเมื่อยื่นคำขอ บันทึกการจ่ายออฟไลน์โดยไม่ต้องระบุค่าธรรมเนียมธุรกรรมจริงแยก"
   ],
+  "设置同步间隔": [
+    "设置同步间隔",
+    "Set sync interval",
+    "同期間隔を設定",
+    "Настроить интервал обновления",
+    "सिंक अंतराल तय करें",
+    "Tetapkan selang penyegerakan",
+    "ตั้งค่ารอบซิงก์"
+  ],
   "设置套餐总售价，分别记录购买额度与赠送额度。修改后新订单使用新条件，已有成交保留原条款。": [
     "设置套餐总售价，分别记录购买额度与赠送额度。修改后新订单使用新条件，已有成交保留原条款。",
     "Set the package price and its purchased and bonus credits. New orders use updated terms; completed purchases retain their original terms.",
@@ -44089,6 +44404,15 @@
     "मॉडल मूल्य सेट करें",
     "Tetapkan harga model",
     "กำหนดราคาโมเดล"
+  ],
+  "设置池倍率": [
+    "设置池倍率",
+    "Set pool multipliers",
+    "プールの倍率を設定",
+    "Задать коэффициенты пула",
+    "पूल के गुणक तय करें",
+    "Tetapkan pengganda kumpulan",
+    "ตั้งค่าตัวคูณของพูล"
   ],
   "设置注册赠送、KOL 资格门槛、两级分佣和最低提现金额。": [
     "设置注册赠送、KOL 资格门槛、两级分佣和最低提现金额。",
@@ -44530,6 +44854,15 @@
     "हर आपूर्ति स्तर पर मॉडल मूल्य पूरे करें ताकि खरीद और सेवा दायित्व सत्यापित हो सकें।",
     "Lengkapkan harga model pada setiap tahap bekalan supaya perolehan dan tanggungjawab perkhidmatan dapat disahkan.",
     "กำหนดราคาโมเดลให้ครบทุกระดับการจัดหาเพื่อให้ตรวจสอบการจัดซื้อและภาระการให้บริการได้"
+  ],
+  "请先选择模型池": [
+    "请先选择模型池",
+    "Select a model pool first",
+    "先にモデルプールを選択してください",
+    "Сначала выберите пул моделей",
+    "पहले मॉडल पूल चुनें",
+    "Pilih kumpulan model dahulu",
+    "เลือกพูลโมเดลก่อน"
   ],
   "请先选择至少一个直属下级。": [
     "请先选择至少一个直属下级。",
@@ -45574,6 +45907,24 @@
     "अधिकतम एक वर्ष चुनें। शुरुआत तिथि आज के बाद नहीं हो सकती।",
     "Pilih sehingga satu tahun. Tarikh mula tidak boleh selepas hari ini.",
     "เลือกได้ไม่เกินหนึ่งปี วันที่เริ่มต้นต้องไม่หลังจากวันนี้"
+  ],
+  "请选择模型池": [
+    "请选择模型池",
+    "Select a model pool",
+    "モデルプールを選択",
+    "Выберите пул моделей",
+    "मॉडल पूल चुनें",
+    "Pilih kumpulan model",
+    "เลือกพูลโมเดล"
+  ],
+  "请选择模型池查看目录": [
+    "请选择模型池查看目录",
+    "Select a pool to view its models",
+    "モデルプールを選択してカタログを表示",
+    "Выберите пул для просмотра моделей",
+    "मॉडल देखने के लिए पूल चुनें",
+    "Pilih kumpulan untuk melihat modelnya",
+    "เลือกพูลเพื่อดูโมเดล"
   ],
   "请选择生效时间。": [
     "请选择生效时间。",
@@ -48059,6 +48410,15 @@
     "Kembali ke gambaran keseluruhan",
     "กลับสู่ภาพรวม"
   ],
+  "返回池内模型": [
+    "返回池内模型",
+    "Back to pool models",
+    "プール内のモデルに戻る",
+    "К моделям пула",
+    "पूल के मॉडल पर लौटें",
+    "Kembali ke model kumpulan",
+    "กลับไปยังโมเดลในพูล"
+  ],
   "返回记录": [
     "返回记录",
     "Back to records",
@@ -48238,6 +48598,15 @@
     "यह Google क्लाइंट पहले से दूसरे ब्रांड के लिए कॉन्फ़िगर है",
     "Klien Google ini sudah dikonfigurasi untuk jenama lain",
     "ไคลเอนต์ Google นี้ตั้งค่าให้แบรนด์อื่นแล้ว"
+  ],
+  "这个 Key 暂无可用模型。请核对模型范围或选择其他 Key。": [
+    "这个 Key 暂无可用模型。请核对模型范围或选择其他 Key。",
+    "This Key has no available models. Check its model access or select another Key.",
+    "このキーで使えるモデルがありません。利用範囲を確認するか、別のキーを選択してください。",
+    "У этого ключа нет доступных моделей. Проверьте разрешения или выберите другой ключ.",
+    "इस Key के लिए कोई मॉडल उपलब्ध नहीं है। मॉडल की पहुँच जाँचें या दूसरी Key चुनें।",
+    "Tiada model tersedia untuk Key ini. Semak akses model atau pilih Key lain.",
+    "ไม่มีโมเดลให้ใช้กับ Key นี้ ตรวจสอบสิทธิ์เข้าถึงโมเดลหรือเลือก Key อื่น"
   ],
   "这个域名已登记，请核对现有域名记录。": [
     "这个域名已登记，请核对现有域名记录。",

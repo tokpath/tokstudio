@@ -532,7 +532,7 @@ func (a *Application) references(c *gin.Context) {
 			public = &selected
 		}
 		for _, model := range models {
-			if public != nil && !catalog.SupplierSupportsModel(model, *public) {
+			if public != nil && !public.AwaitingCapabilities() && !catalog.SupplierSupportsModel(model, *public) {
 				continue
 			}
 			if provider := c.Query("provider_id"); provider != "" && model.ProviderID != provider {

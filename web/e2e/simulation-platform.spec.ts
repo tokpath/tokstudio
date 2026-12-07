@@ -1,3 +1,4 @@
+import { addPublicDraft } from "./public-model-draft";
 import { expect, test, type Locator, type Page, type Response, type TestInfo } from "@playwright/test";
 import { checkReference, chooseControl } from "./choose-control";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -76,17 +77,27 @@ test("technical administrator configures a real provider, verified model and rou
     await expect(tech.getByRole("link", { name: "收款方式", exact: true })).toHaveCount(0);
     await tech.goto(`/manage/${p.operator_id}/providers`);
     const credentialName = `仿真供应商密钥-${randomUUID().slice(0, 8)}`;
-    let dialog = await panel(tech, "添加供应商密钥");
-    await control(dialog, "凭据名称", true).fill(credentialName);
-    await control(dialog, "供应商密钥", true).fill("isolated-simulation-provider-key");
-    await dialog.locator('[data-command-field="enabled"]').getByRole("radio", { name: "是", exact: true }).check();
-    const credentialResponse = await submit(tech, dialog, "添加供应商密钥", `${base}/providers`);
-    const credential = await credentialResponse.json(); await close(dialog);
+    await tech.getByRole("button", {name:"接入供应商模型"}).click();
+    await tech.getByLabel("连接名称", {exact:true}).fill(credentialName);
+    await tech.getByLabel("API Base URL", {exact:true}).fill(p.lab_url);
+    await tech.getByLabel("API 密钥", {exact:true}).fill("isolated-simulation-provider-key");
+    await tech.getByRole("button", {name:"手动添加模型",exact:true}).click();
+    const manual = tech.getByRole("group",{name:"手动模型",exact:true});
+    await manual.getByLabel("上游模型 ID").fill("test-chat");
+    await manual.getByLabel("接口协议").selectOption("openai");
+    await manual.getByRole("checkbox",{name:"对话",exact:true}).check();
+    const waiting = tech.waitForResponse(r=>new URL(r.url()).pathname===base+"/supplier-model-batches" && r.request().method()==="POST");
+    await tech.getByRole("button",{name:"保存供应商模型",exact:true}).click();
+    const saved=await waiting;
+    expect(saved.status(),await saved.text()).toBe(200);
+    const batch=await saved.json();
+    const credentialID = batch.connection_id as string, supplierModelID=batch.items[0].id as string;
+    expect(batch.items[0]).toMatchObject({model:"test-chat",adapter:"openai",status:"created"});
     const credentials = await (await tech.request.get(`${base}/providers`)).json();
-    const credentialView = credentials.items.find((row: any) => row.id === credential.id);
+    const credentialView = credentials.items.find((row: any) => row.id === credentialID);
     expect(credentialView.presentation?.title).toBe(credentialName);
     expect(JSON.stringify(credentials)).not.toContain("isolated-simulation-provider-key");
-    dialog = await panel(tech, "修改密钥", tech.getByRole("row").filter({ hasText: credentialName }));
+    let dialog = await panel(tech, "修改密钥", tech.getByRole("row").filter({ hasText: credentialName, has:tech.getByRole("button",{name:"修改密钥",exact:true}) }));
     await control(dialog, "新的供应商密钥", true).fill("isolated-simulation-provider-key-rotated");
     const rotated = await submit(tech, dialog, "修改密钥", `${base}/providers`);
     expect((await rotated.json()).version).toBe(2);
@@ -94,31 +105,15 @@ test("technical administrator configures a real provider, verified model and rou
     expect((await replay(tech, rotated, true)).status()).toBe(409);
     await close(dialog);
 
-    dialog = await panel(tech, "添加供应商模型");
-    await setPath(dialog, "supplier_model.credential_id", credential.id);
-    await setPath(dialog, "supplier_model.provider", "openai");
-    await setPath(dialog, "supplier_model.model", "test-chat");
-    await setPath(dialog, "supplier_model.base_url", `${p.lab_url}/v1`);
-    await dialog.getByRole("checkbox", {name:"对话",exact:true}).check();
-    const supplierSaved = await submit(tech, dialog, "添加供应商模型", `${base}/providers`);
-    const supplierModelID = supplierSaved.request().postDataJSON().configuration.supplier_model.id as string;
-    expect(supplierModelID).toMatch(/^[0-9a-f-]{36}$/);
-    await close(dialog);
-
     await tech.goto(`/manage/${p.operator_id}/catalog`);
-    dialog = await panel(tech, "添加公开模型");
-    await setPath(dialog, "model.id", model);
-    await dialog.getByRole("checkbox", { name: "对话", exact: true }).check();
-    await submit(tech, dialog, "添加公开模型", `${base}/catalog`); await close(dialog);
-    dialog = await panel(tech, "编辑模型", tech.getByRole("row").filter({ hasText: model }));
-    await expect(control(dialog, "公开模型标识", false)).toHaveValue(model);
-    await submit(tech, dialog, "编辑模型", `${base}/catalog`); await close(dialog);
+    await addPublicDraft(tech, base, model);
 
     await tech.goto(`/manage/${p.operator_id}/routes`);
     dialog = await panel(tech, "配置路由");
     await setPath(dialog, "route.public_model_id", model);
     await dialog.getByRole("button", { name: "添加绑定", exact: true }).click();
     await setPath(dialog, "route.bindings.0.supplier_model_id", supplierModelID);
+    await tech.locator('[role="option"]').filter({hasText:credentialName}).click();
     const routeCreated = await submit(tech, dialog, "配置路由", `${base}/routes`);
     route = (await routeCreated.json()).id;
     expect(route).toBe(model);
@@ -133,6 +128,10 @@ test("technical administrator configures a real provider, verified model and rou
 
     await tech.goto(`/manage/${p.operator_id}/catalog`);
     const modelRow = tech.getByRole("row").filter({ hasText: model });
+    dialog = await panel(tech, "编辑模型", modelRow);
+    await expect(control(dialog, "公开模型标识", false)).toHaveValue(model);
+    await expect(dialog.getByRole("checkbox",{name:"对话",exact:true})).toBeChecked();
+    await submit(tech, dialog, "编辑模型", `${base}/catalog`); await close(dialog);
     const toggle = modelRow.getByRole("switch", { name: "开放模型" });
     await expect(toggle).toBeEnabled();
     const opened = tech.waitForResponse(response => new URL(response.url()).pathname.endsWith("/availability") && response.request().method() === "POST");
@@ -223,7 +222,7 @@ test("technical administrator configures a real provider, verified model and rou
     await expect(customer.getByText(model, { exact: true }).first()).toBeVisible();
     await customer.screenshot({ path: testInfo.outputPath("platform-customer-call.png"), fullPage: true });
     expect(errors).toEqual([]);
-    await evidence(testInfo, "platform-model-facts", { model, route, credential_id: credential.id, route_version: 2, credential_version: 2, request_id: requestID, replay_did_not_charge_again: true, customer_charged_atg: requestFact.charged_atg });
+    await evidence(testInfo, "platform-model-facts", { model, route, credential_id: credentialID, route_version: 2, credential_version: 2, request_id: requestID, replay_did_not_charge_again: true, customer_charged_atg: requestFact.charged_atg });
   } catch (error) {
     await testInfo.attach("technical-ui-at-failure", { body: await tech.locator("body").ariaSnapshot(), contentType: "text/plain" });
     await testInfo.attach("owner-ui-at-failure", { body: await owner.locator("body").ariaSnapshot(), contentType: "text/plain" });
@@ -332,7 +331,7 @@ test("owner invites an employee, saves fine permissions, configures risk and sen
     for (const label of ["查看合作主体", "查看人员", "查看经营汇总", "维护平台模型与路由"]) await expect(dialog.getByRole("checkbox", { name: label, exact: true })).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: "管理收款", exact: true })).not.toBeChecked(); await close(dialog);
     await employee.reload(); await employee.goto(`/manage/${p.operator_id}/catalog`);
-    await expect(employee.getByRole("button", { name: "添加公开模型", exact: true })).toBeVisible();
+    await expect(employee.getByRole("button", { name: "批量添加公开模型", exact: true })).toBeVisible();
     expect((await employee.request.get(`${base}/payments`)).status()).toBe(403);
     expect((await employee.request.get(`${base}/exports`)).status()).toBe(403);
     await employee.goto(`/manage/${p.operator_id}/staff`);
@@ -407,10 +406,10 @@ test("platform configures input and output modality billing, synchronizes Bifros
   try {
     await login(page, { email: fixture.owner_email, password: fixture.owner_password });
     await page.goto(`/manage/${p.operator_id}/catalog`);
-    let dialog = await panel(page, "添加公开模型");
-    await setPath(dialog, "model.id", model);
+    await addPublicDraft(page, base, model);
+    let dialog = await panel(page, "编辑模型", page.getByRole("row").filter({hasText:model}));
     await dialog.getByRole("checkbox", { name: "对话", exact: true }).check();
-    await submit(page, dialog, "添加公开模型", `${base}/catalog`); await close(dialog);
+    await submit(page, dialog, "编辑模型", `${base}/catalog`); await close(dialog);
     await page.goto(`/manage/${p.operator_id}/pricing`);
     const card = page.locator("section.th-card").filter({ has: page.getByRole("heading", { name: model, exact: true }) });
     dialog = await panel(page, "计费与价格", card);

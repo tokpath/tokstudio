@@ -216,11 +216,22 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		if err != nil || credential.ID != a.CredentialID || strings.TrimSpace(credential.Secret) == "" {
 			return out, fmt.Errorf("selected platform credential unavailable")
 		}
+		endpoint := a.ProviderBaseURL
+		if endpoint == "" {
+			endpoint = a.BaseURL
+		}
+		if endpoint == "" {
+			endpoint = DefaultProviderBaseURL(a.Provider)
+		}
+		if credential.BoundBaseURL != "" && !SameProviderOrigin(credential.BoundBaseURL, endpoint) {
+			return out, ErrInvalidRequest
+		}
 		platformSecret = credential.Secret
 		bc.SetValue(schemas.BifrostContextKeyDirectKey, schemas.Key{ID: credential.ID, Name: credential.ID, Value: *schemas.NewSecretVar(credential.Secret), Models: schemas.WhiteList{a.UpstreamModel}, Weight: 1})
 	}
 	provider := schemas.ModelProvider(a.Provider)
 	client := b.client
+	var elevenVersionedBase string
 	if a.ProviderBaseURL != "" {
 		if a.BaseURL != "" || a.SubscriptionKind != "" || !UsesNativeBaseURL(a.Provider) {
 			return out, ErrInvalidRequest
@@ -228,6 +239,12 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		u, e := b.checkedEndpoint(ctx, a.ProviderBaseURL)
 		if e != nil {
 			return out, e
+		}
+		if provider == schemas.Elevenlabs {
+			version := ProviderAPIVersion(strings.TrimRight(u.Path, "/"))
+			if version != "" && version != "v1" {
+				elevenVersionedBase = strings.TrimRight(u.String(), "/")
+			}
 		}
 		client, releaseClient, err = b.providerClients.acquire(provider, nativeBaseURL(provider, u))
 		if err != nil {
@@ -392,6 +409,13 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		if err = decodePreserved(r.Params, q.Params); err != nil {
 			return out, err
 		}
+		if elevenVersionedBase != "" {
+			endpoint, e := elevenVersionedSpeechEndpoint(elevenVersionedBase, q, r.Stream)
+			if e != nil {
+				return out, e
+			}
+			bc.SetValue(schemas.BifrostContextKeyURLPath, endpoint)
+		}
 		if r.Stream {
 			out.State = "failed"
 			out.ErrorCode = ""
@@ -411,6 +435,9 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 		if err = decodePreserved(r.Params, q.Params); err != nil {
 			return out, err
+		}
+		if elevenVersionedBase != "" {
+			bc.SetValue(schemas.BifrostContextKeyURLPath, elevenVersionedBase+"/speech-to-text")
 		}
 		if r.Stream {
 			out.State = "failed"

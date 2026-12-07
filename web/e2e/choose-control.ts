@@ -8,6 +8,14 @@ export async function chooseControl(locator: Locator, value: string | { label: s
     return;
   }
   await locator.fill(typeof value === "string" ? value : value.label);
+  if (await locator.getAttribute("data-record-picker-draft") !== null) {
+    const listID = await locator.getAttribute("aria-controls");
+    const list = locator.page().locator(`[id=${JSON.stringify(listID)}]`);
+    const option = typeof value === "string"
+      ? list.locator(`[role=option][value=${JSON.stringify(value)}]`)
+      : list.getByRole("option", { name: value.label, exact: true });
+    await option.click();
+  }
 }
 
 export async function checkReference(group: Locator, searchLabel: string, value: string) {

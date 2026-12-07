@@ -6,7 +6,7 @@ const operatorGroups = [
   ["plans", "pricing", "marketing", "commissions", "gifts", "customers", "customer-context", "coverage", "overview"],
   ["operators", "contracts", "procurement", "procurement-invoices", "coverage", "alerts", "overview"],
   ["requests", "order-context", "customer-context", "jobs", "supplier-costs", "reports", "overview"],
-  ["catalog", "providers", "routes", "bifrost", "subscription-pools", "pricing"],
+  ["catalog", "providers", "routes", "bifrost", "subscription-pools", "pricing", "public-model-batches", "supplier-model-batches", "supplier-connections"],
   ["takeovers", "exits", "business-status", "coverage", "overview"],
   ["branding", "channel-themes", "domains"],
 ];

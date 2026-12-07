@@ -9,11 +9,18 @@ import (
 )
 
 func (a *Application) resourceResponse(c *gin.Context, p gin.H) {
-	if err := a.projectResourceLabels(c, p, c.Param("resource")); err != nil {
+	resource := c.Param("resource")
+	if err := a.projectResourceLabels(c, p, resource); err != nil {
 		handleError(c, err)
 		return
 	}
-	a.prepareResourcePage(c, p, c.Param("resource"))
+	a.prepareResourcePage(c, p, resource)
+	if resource == "providers" {
+		if err := a.pageSupplierModels(c, p); err != nil {
+			handleError(c, err)
+			return
+		}
+	}
 	c.JSON(200, p)
 }
 func (a *Application) prepareResourcePage(c *gin.Context, p gin.H, resource string) {

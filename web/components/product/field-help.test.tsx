@@ -77,7 +77,8 @@ it("retains generated binding IDs through input and locale changes and preserves
  fireEvent.click(screen.getByRole("button",{name:"添加绑定",exact:true}));
  const supplier=screen.getByRole("combobox",{name:/^供应商模型/});
  await waitFor(()=>expect((supplier as HTMLSelectElement).disabled).toBe(false));fireEvent.change(supplier,{target:{value:"supplier-one"}});
-fireEvent.click(screen.getByRole("button",{name:"ru",exact:true}));
+ fireEvent.click(await screen.findByRole("option", { name: "供应商模型甲", exact: true }));
+ fireEvent.click(screen.getByRole("button",{name:"ru",exact:true}));
  fireEvent.click(screen.getByRole("button",{name:translate("ru","保存路由"),exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
  const posted=JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body));const id=posted.configuration.route.bindings[0].id;expect(id).toMatch(/^[\da-f-]{36}$/);expect(posted.configuration.route.bindings[0].priority).toBeUndefined();view.unmount();fetch.mockClear();
  expect(posted.configuration.route.bindings[0].routing).toBeUndefined();

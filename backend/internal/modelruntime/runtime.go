@@ -146,8 +146,9 @@ type Attempt struct {
 	TaskID                  string            `json:"task_id,omitempty"`
 }
 type Credential struct {
-	ID     string
-	Secret string
+	ID           string
+	Secret       string
+	BoundBaseURL string
 }
 type CredentialSource interface {
 	ResolveCredential(context.Context, string, string) (Credential, error)

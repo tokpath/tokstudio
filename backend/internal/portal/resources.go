@@ -300,6 +300,9 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 	a.resourceResponse(c, p)
 }
 func (a *Application) operatorRoutes(r *gin.RouterGroup) {
+	r.GET("/supplier-model-directory", a.supplierModelDirectory)
+	r.POST("/supplier-model-batches", a.saveSupplierModelBatch)
+	r.POST("/public-model-batches", a.createPublicModelBatch)
 	r.GET("/supplier-connections", a.supplierConnections)
 	r.POST("/supplier-connections", a.saveSupplierConnection)
 	r.GET("/supplier-connections/:connectionId/models", a.supplierConnectionModels)

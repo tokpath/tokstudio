@@ -181,7 +181,7 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
       };
       return <fieldset data-config-path={fieldPath} className="min-w-0 text-sm"><legend className="text-sm font-medium">{t(node.label)}{help && <FieldHelp title={t(node.label)}>{t(help)}</FieldHelp>}</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{node.options.map(([key, text]) => <label key={key} className="flex min-h-11 items-center gap-3 rounded-control border border-hairline px-3 py-2"><input type="checkbox" aria-label={t(text)} checked={selected.has(key)} disabled={disabled} onChange={event => choose(key, event.target.checked)} />{t(text)}</label>)}</div></fieldset>;
     }
-    return <section data-config-path={fieldPath} aria-label={label} className="min-w-0 space-y-3"><div className="flex flex-wrap items-center justify-between gap-3"><h4 className="text-sm font-medium">{t(node.label)}{help && <FieldHelp title={t(node.label)}>{t(help)}</FieldHelp>} <span className="font-normal text-ink-mute">{t("{count} 项", { count: items.length })}</span></h4><Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => change([...items, configDefaults(node.item!) ?? ""])}><Plus aria-hidden="true" />{t("添加{item}", { item: node.item?.kind === "object" ? t(node.item.label) : t("项目") })}</Button></div>{!items.length && <p className="rounded-control border border-dashed border-hairline p-4 text-xs text-ink-mute">{t("尚未添加{item}", { item: t(node.label) })}</p>}{items.map((item, index) => <div key={index} className="flex min-w-0 items-start gap-2"><div className="min-w-0 flex-1"><NodeEditor node={node.item!} value={item} disabled={disabled} operatorID={operatorID} referenceContext={referenceContext} context={`${t(node.label)} ${index + 1}`} fieldPath={`${fieldPath}.${index}`} change={next => change(items.map((previous, i) => i === index ? next : previous))} /></div>{node.presentation === "routes" && <div className="flex flex-col"><Button type="button" variant="ghost" size="icon" aria-label={t("上移线路 {index}", {index:index + 1})} disabled={disabled || index === 0} onClick={() => { const next=[...items];[next[index-1],next[index]]=[next[index],next[index-1]];change(next); }}><ArrowUp aria-hidden="true" /></Button><Button type="button" variant="ghost" size="icon" aria-label={t("下移线路 {index}", {index:index + 1})} disabled={disabled || index === items.length - 1} onClick={() => { const next=[...items];[next[index+1],next[index]]=[next[index],next[index+1]];change(next); }}><ArrowDown aria-hidden="true" /></Button></div>}<Button type="button" variant="ghost" size="icon" aria-label={t("移除{item} {index}", { item: t(node.label), index: index + 1 })} disabled={disabled} onClick={() => change(items.filter((_, i) => i !== index))}><Trash2 aria-hidden="true" /></Button></div>)}</section>;
+    return <section data-config-path={fieldPath} aria-label={label} className="min-w-0 space-y-3"><div className="flex flex-wrap items-center justify-between gap-3"><h4 className="text-sm font-medium">{t(node.label)}{help && <FieldHelp title={t(node.label)}>{t(help)}</FieldHelp>} <span className="font-normal text-ink-mute">{t("{count} 项", { count: items.length })}</span></h4><Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => change([...items, configDefaults(node.item!) ?? ""])}><Plus aria-hidden="true" />{t("添加{item}", { item: node.item?.kind === "object" ? t(node.item.label) : t("项目") })}</Button></div>{!items.length && <p className="rounded-control border border-dashed border-hairline p-4 text-xs text-ink-mute">{t("尚未添加{item}", { item: t(node.label) })}</p>}{items.map((item, index) => <div key={node.presentation === "routes" ? String(asObject(item).id || index) : index} className="flex min-w-0 items-start gap-2"><div className="min-w-0 flex-1"><NodeEditor node={node.item!} value={item} disabled={disabled} operatorID={operatorID} referenceContext={referenceContext} context={`${t(node.label)} ${index + 1}`} fieldPath={`${fieldPath}.${index}`} change={next => change(items.map((previous, i) => i === index ? next : previous))} /></div>{node.presentation === "routes" && <div className="flex flex-col"><Button type="button" variant="ghost" size="icon" aria-label={t("上移线路 {index}", {index:index + 1})} disabled={disabled || index === 0} onClick={() => { const next=[...items];[next[index-1],next[index]]=[next[index],next[index-1]];change(next); }}><ArrowUp aria-hidden="true" /></Button><Button type="button" variant="ghost" size="icon" aria-label={t("下移线路 {index}", {index:index + 1})} disabled={disabled || index === items.length - 1} onClick={() => { const next=[...items];[next[index+1],next[index]]=[next[index],next[index+1]];change(next); }}><ArrowDown aria-hidden="true" /></Button></div>}<Button type="button" variant="ghost" size="icon" aria-label={t("移除{item} {index}", { item: t(node.label), index: index + 1 })} disabled={disabled} onClick={() => change(items.filter((_, i) => i !== index))}><Trash2 aria-hidden="true" /></Button></div>)}</section>;
   }
   if (node.kind === "record") {
     const entries = Object.entries(asObject(value));
@@ -269,11 +269,13 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
   const choiceSequence = useRef(0);
   const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/references/${node.lookup}`;
   const pricingReference = node.lookup === "pricing-models";
+  const supplierModelReference = node.lookup === "supplier-models";
+  const explicitChoice = pricingReference || supplierModelReference;
   const listingReference = node.lookupPurpose === "listing";
   const routingReference = node.lookupPurpose === "routing";
   const needsBuyer = node.lookup === "models" && referenceContext?.action === "authorization", buyerID = needsBuyer ? String(referenceContext?.buyer_id || "") : "";
   const ready = !needsBuyer || !!buyerID;
-  const modelID = node.lookup === "supplier-models" ? String(referenceContext?.public_model_id || "") : "";
+  const modelID = supplierModelReference ? String(referenceContext?.public_model_id || "") : "";
   const extra = `${node.lookupPurpose ? `&purpose=${node.lookupPurpose}` : ""}${modelID ? `&public_model_id=${encodeURIComponent(modelID)}` : ""}`;
   const listEnabled = ready && (!routingReference || !value || searchRequested);
   const data = useQuery({ queryKey: ["references", path, deferred, cursor, buyerID, extra], enabled: listEnabled, ...(listingReference && { staleTime: 0 }), queryFn: ({ signal }) => request(`${path}?q=${encodeURIComponent(deferred)}&cursor=${encodeURIComponent(cursor)}${extra}${needsBuyer ? `&buyer_id=${encodeURIComponent(buyerID)}` : ""}`, ReferenceSchema, { signal }) });
@@ -293,7 +295,7 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
   }
   const currentChoice = data.data?.items.find(item => item.value === value) ?? selected.data?.items.find(item => item.value === value);
   const currentLabel = !value ? "" : value === "*" ? t("全部已授权模型（跟随上级）") : currentChoice ? presentChoice(currentChoice).label : selectedLabel || (pricingReference || routingReference ? value : t(selected.isPending ? "正在读取关联记录名称…" : "已选择关联记录"));
-  const waitingForSearch = pricingReference && search !== deferred;
+  const waitingForSearch = explicitChoice && search !== deferred;
   const waitingForListing = listingReference && data.isFetching && !deferred && !value;
   const results = waitingForSearch || waitingForListing || (listingReference && data.isError) ? undefined : data.data;
   const nextCursor = results?.next_cursor;
@@ -320,9 +322,9 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
     <RecordPicker label={label} required={node.required} disabled={disabled || choosing} ready={ready} value={value} displayLabel={currentLabel} options={choices}
       placeholder={ready ? t("按名称或业务编号搜索") : t("请先选择被授权的直属下级")}
       emptyLabel={pricingReference ? t("不选择关联记录") : !ready ? t("请先选择被授权的直属下级") : listingReference && results && !choices.length ? t("暂无可选模型") : t("请选择实际业务记录")}
-      explicitChoiceMessage={pricingReference ? t("请选择实际业务记录") : undefined}
+      explicitChoiceMessage={explicitChoice ? t("请选择实际业务记录") : undefined}
       wildcardLabel={node.wildcard && asObject(referenceContext?.rule).mode === "follow" ? t("全部已授权模型（跟随上级）") : undefined}
-      loading={waitingForSearch || waitingForListing || data.isPending || choosing} loadingLabel={pricingReference ? t("正在加载当前记录…") : undefined}
+      loading={waitingForSearch || waitingForListing || data.isPending || choosing} loadingLabel={explicitChoice ? t("正在加载当前记录…") : undefined}
       error={choiceError || (!waitingForSearch && data.isError ? data.error : undefined)}
       onRetry={() => { setChoiceError(undefined); void data.refetch(); }}
       moreLabel={nextCursor ? t("更多记录") : undefined} onMore={nextCursor ? () => setCursor(nextCursor) : undefined}

@@ -19,6 +19,10 @@ export function resourcePageQuery(operatorID: string | undefined, resource: stri
   const resourceName = resource.split("/")[0];
   const parameters = new URLSearchParams();
   if (resourceName === "ledger" && filters.include_auxiliary === "true") parameters.set("include_auxiliary", "true");
+  if (resourceName === "providers" && filters.sort) {
+    parameters.set("sort", filters.sort);
+    parameters.set("direction", filters.direction || "asc");
+  }
   if (isAuditList(resourceName)) {
     for (const key of ["supplier", "currency", "basis", "accepted_month"] as const) {
       if (filters[key]) parameters.set(key, filters[key]);

@@ -33,7 +33,7 @@ import { PaymentMethodForm } from "./payment-method-form";
 import { OperationForm } from "./operation-form";
 import { CustomerWithdrawalApplications, CustomerWithdrawalRequest } from "./customer-withdrawal-request";
 import { useOrderDeadlineClock } from "./customer-ui";
-import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Stat, Status, Table, useCommand, When, refundStatusLabels, statusLabels, withdrawalStatusLabels } from "./shared";
+import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Stat, Status, Table, useCommand, When, refundStatusLabels, statusLabels, withdrawalStatusLabels, type TableColumnSort } from "./shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PurchaseTierSummary } from "./purchase-tiers";
@@ -45,7 +45,7 @@ import { ModelPricingForm } from "./model-pricing-form";
 import { ModelListingForm } from "./model-listing-form";
 import { defaultFollowPriceRow } from "./model-pricing-config";
 import { Card } from "@/components/ui/card";
-import { arrivingListState, isForeignResourceList, resourceListLocation, resourceListPage, updateResourceListURL, subjectReturnURL, subjectURL, type ResourceFilter } from "./operator-list-state";
+import { arrivingListState, isForeignResourceList, resourceListLocation, resourceListPage, updateResourceListURL, subjectReturnURL, subjectURL, isSupplierModelSortKey, type ResourceFilter, type SupplierModelSortKey } from "./operator-list-state";
 import { FieldHelp } from "./field-help";
 import { businessFieldHelp } from "./business-field-help";
 import { readableResourceValue, resourceColumnVisible } from "@/lib/resource-presentation";
@@ -140,6 +140,7 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
   const searchDescription = useId();
   const resourceName = resource.split("/")[0];
   const auditList = isAuditList(resourceName);
+  const supplierModels = resourceName === "providers";
   const supplierEvidence = resourceName === "requests" && filters.view === "supplier-costs";
   useLayoutEffect(() => {
     if (typeof window === "undefined") return;
@@ -157,7 +158,7 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
     if (appliedLocation !== address) setAppliedLocation(address);
   }, [appliedLocation, auditList, controlledView, filters, loadedLocation, owner, resource, routerPath]);
   useEffect(() => {
-    if (!auditList) return;
+    if (!auditList && !supplierModels) return;
     const restore = () => {
       if (window.location.pathname !== owner) return;
       const next = arrivingListState(resource, controlledView, false);
@@ -167,7 +168,7 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [auditList, controlledView, owner, resource]);
+  }, [auditList, controlledView, owner, resource, supplierModels]);
   useLayoutEffect(() => {
     // Write only after the address and filters belong to this page. Doing it
     // in the same pass as a path correction would copy the previous search.
@@ -235,10 +236,25 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
   };
   const hasAuditFilters = auditList && (filters.from || filters.to || filters.supplier || filters.currency || filters.basis);
   const searchPlaceholder = supplierEvidence ? "请求或尝试编号" : resourceName === "requests" ? "请求编号" : resourceName === "notifications" ? "搜索通知标题、正文或关联事项" : resourceName === "customers" ? "搜索客户名称或邮箱" : resourceName === "procurement-invoices" ? "搜索供货方、发票编号或采购订单编号" : resourceName === "invoices" ? customer ? "搜索发票编号或购买订单编号" : "搜索申请人、邮箱、发票编号或购买订单编号" : resourceName === "gifts" ? "搜索赠送编号、客户邮箱、客户名称或赠送说明" : resourceName === "ledger" ? "搜索主体名称、邮箱、账户用途或单位" : "搜索业务编号、名称或关联记录";
+  const modelSort = supplierModels && !record ? {
+    key: filters.sort || "name",
+    direction: filters.direction || "asc",
+    change: (key: SupplierModelSortKey) => apply({ sort: key, direction: key === (filters.sort || "name") && (filters.direction || "asc") === "asc" ? "desc" : "asc" }),
+  } as const : undefined;
+  const count = supplierModels ? page.items.filter(item => item.values.record_kind === "supplier_model").length
+    : resourceName === "refunds" && page.items.some(item => item.values.record_kind === "case")
+    ? page.items.filter(item => item.values.record_kind === "case").length : page.items.length;
+  const pagination = <div className="mt-5 flex items-center justify-between gap-3">
+    <p className="text-xs text-ink-mute">{t("当前页 {count} 条", { count })}{page.next_cursor ? t(" · 还有后续记录") : ""}</p>
+    <div className="flex gap-2">
+      {filters.history.length > 0 && <Button variant="outline" onClick={() => setFilters(current => { const history = [...current.history]; return { ...current, cursor: history.pop() || "", history }; })}>{t("上一页")}</Button>}
+      {page.next_cursor && <Button variant="outline" onClick={() => setFilters(current => ({ ...current, history: [...current.history, current.cursor], cursor: page.next_cursor || "" }))}>{t("下一页")}</Button>}
+    </div>
+  </div>;
   return <>
-    {record && <div className="mb-5"><Notice><div className="flex flex-wrap items-center justify-between gap-3"><span>{t("正在办理关联事项")}</span><Link className="text-brand-emphasis underline" href={operatorID ? auditList ? subjectReturnURL(operatorID, resource) : operatorResourcePath(operatorID, resource) : `/workspace/${resource}`}>{t("返回全部记录")}</Link></div></Notice></div>}
+    {record && <div className="mb-5"><Notice><div className="flex flex-wrap items-center justify-between gap-3"><span>{t("正在办理关联事项")}</span><Link className="text-brand-emphasis underline" href={operatorID ? auditList || supplierModels ? subjectReturnURL(operatorID, resource) : operatorResourcePath(operatorID, resource) : `/workspace/${resource}`}>{t("返回全部记录")}</Link></div></Notice></div>}
     {controlledView === undefined && page.views && <div aria-label={t("业务视图")} className="mb-5 flex flex-wrap gap-2">{page.views.map(item => <Button key={item.value} variant={(filters.view || page.views?.[0]?.value) === item.value ? "default" : "outline"} onClick={() => switchView(item.value)}>{t(item.label)}</Button>)}</div>}
-    <ResourceCollection page={page} operatorID={operatorID} resource={resource} supplierPool={supplierPool} customer={customer} embedded={embedded} layout={layout} onInspect={onInspect} inspectionLinks={inspectionLinks} createTopup={createTopup} onCreateTopupOpen={onCreateTopupOpen} businessView={filters.view || page.views?.[0]?.value} procurementSection={record ? (page.items[0]?.values.record_kind==="quote" ? "quotes" : ["authorization","replenishment_attempt"].includes(String(page.items[0]?.values.record_kind)) ? "automatic" : "orders") : filters.section || "orders"} onProcurementSection={section=>apply({section,status:""})} record={record} toolbar={serverSearch || statusFilter || auditList ? <div className="min-w-0 flex-1 basis-[32rem]"><form onSubmit={event => { event.preventDefault(); apply({ q: query.trim(), ...(auditList ? auditDates : {}) }); }}>
+    <ResourceCollection page={page} operatorID={operatorID} resource={resource} supplierPool={supplierPool} customer={customer} embedded={embedded} layout={layout} onInspect={onInspect} inspectionLinks={inspectionLinks} createTopup={createTopup} onCreateTopupOpen={onCreateTopupOpen} businessView={filters.view || page.views?.[0]?.value} procurementSection={record ? (page.items[0]?.values.record_kind==="quote" ? "quotes" : ["authorization","replenishment_attempt"].includes(String(page.items[0]?.values.record_kind)) ? "automatic" : "orders") : filters.section || "orders"} onProcurementSection={section=>apply({section,status:""})} record={record} supplierModelSort={modelSort} supplierModelPagination={supplierModels && !record ? pagination : undefined} toolbar={serverSearch || statusFilter || auditList ? <div className="min-w-0 flex-1 basis-[32rem]"><form onSubmit={event => { event.preventDefault(); apply({ q: query.trim(), ...(auditList ? auditDates : {}) }); }}>
       <div className="flex flex-wrap items-center gap-2">{serverSearch && <div className="relative min-w-48 flex-1"><Search size={15} aria-hidden className="absolute left-3 top-3.5 text-ink-mute" /><Input aria-label={t("搜索记录")} aria-describedby={searchDescription} placeholder={t(searchPlaceholder)} value={query} onChange={event => setQuery(event.target.value)} className="pl-9" /></div>}
       {auditList && !record && !query.trim() && (["from", "to"] as const).map(key => <label key={key} className="text-xs text-ink-secondary">{t(key === "from" ? "开始时间" : "结束时间（不含）")} (UTC)
         <Input type="datetime-local" value={auditDates[key].slice(0, 16)} min={key === "to" ? auditDates.from.slice(0, 16) : undefined} max={key === "from" && auditDates.to ? auditDates.to.slice(0, 16) : new Date().toISOString().slice(0, 16)} onChange={event => {
@@ -256,7 +272,7 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
       </div>}
       {serverSearch && <p id={searchDescription} className="mt-2 text-xs leading-6 text-ink-mute">{t("在当前权限范围内检索记录，结果按当前列表规则分页。")}</p>}
     </form></div> : undefined} />
-    {!["alerts","business-status","branding","channel-themes","domains"].includes(resourceName) && !(resourceName === "balance-withdrawals" && (filters.view || page.views?.[0]?.value) === "minimum") && <div className="mt-5 flex items-center justify-between gap-3"><p className="text-xs text-ink-mute">{t("当前页 {count} 条", { count: resourceName === "refunds" && page.items.some(item => item.values.record_kind === "case") ? page.items.filter(item => item.values.record_kind === "case").length : page.items.length })}{page.next_cursor ? t(" · 还有后续记录") : ""}</p><div className="flex gap-2">{filters.history.length > 0 && <Button variant="outline" onClick={() => setFilters(current => { const history = [...current.history]; return { ...current, cursor: history.pop() || "", history }; })}>{t("上一页")}</Button>}{page.next_cursor && <Button variant="outline" onClick={() => setFilters(current => ({ ...current, history: [...current.history, current.cursor], cursor: page.next_cursor || "" }))}>{t("下一页")}</Button>}</div></div>}
+    {!supplierModels && !["alerts","business-status","branding","channel-themes","domains"].includes(resourceName) && !(resourceName === "balance-withdrawals" && (filters.view || page.views?.[0]?.value) === "minimum") && pagination}
   </>;
 }
 
@@ -361,7 +377,8 @@ function CustomerWithdrawalBar({ minimum, wallet }: { minimum?: { value: string;
   ];
   return <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-8 gap-y-3">{amounts.map(item => <div key={item.label} className="min-w-0"><p className="text-xs text-ink-mute">{t(item.label)}</p>{item.money && item.value ? <p className="mt-1 text-lg font-semibold"><Money value={item.value} unit="MONEY" /></p> : <p className="mt-1 text-lg font-semibold">{item.value ? t(item.value) : t("尚未读取")}</p>}</div>)}<p className="w-full text-xs leading-6 text-ink-mute">{t("提现手续费由你承担。经营方单人审批后付款。")}</p></div>;
 }
-export function ResourceCollection({ page, operatorID, resource, customer = false, embedded = false, layout = "table", onInspect, toolbar, initialValues, actionsOnly = false, record, inspectionLinks, businessView, procurementSection, onProcurementSection, supplierPool, createTopup, onCreateTopupOpen }: ResourceOptions & { page: ResourcePage; toolbar?: ReactNode; initialValues?: Record<string, JSONValue>; actionsOnly?: boolean }) {
+type SupplierModelSort = { key: SupplierModelSortKey; direction: "asc" | "desc"; change: (key: SupplierModelSortKey) => void };
+export function ResourceCollection({ page, operatorID, resource, customer = false, embedded = false, layout = "table", onInspect, toolbar, initialValues, actionsOnly = false, record, inspectionLinks, businessView, procurementSection, onProcurementSection, supplierPool, createTopup, onCreateTopupOpen, supplierModelSort, supplierModelPagination }: ResourceOptions & { page: ResourcePage; supplierModelSort?: SupplierModelSort; supplierModelPagination?: ReactNode; toolbar?: ReactNode; initialValues?: Record<string, JSONValue>; actionsOnly?: boolean }) {
   const { t, locale } = useI18n();
   const { session } = useProduct();
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
@@ -394,7 +411,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
   const settings = operations.filter(operation => ["refunds","withdrawals"].includes(resourceName) && operation.name === "policy");
   const pricingOperation = resourceName === "pricing" ? operations.find(operation => operation.name === "model_pricing") : undefined;
   const defaultPriceOperation = pricingOperation && workspace?.operator.kind !== "platform" ? { ...pricingOperation, name: "default_price", label: "全模型默认跟随价" } : undefined;
-  const primaryOperations = operations.filter(operation => !settings.includes(operation) && (resourceName !== "pricing" || operation.name === "listing"));
+  const primaryOperations = operations.filter(operation => !settings.includes(operation) && (resourceName !== "pricing" || operation.name === "listing") && !(resourceName === "catalog" && operation.name === "save"));
   const customerPayout = customer && (resourceName === "withdrawals" || resourceName === "refunds");
   const payoutWallet = resourceName === "refunds" ? "balance" as const : "commission" as const;
   const payoutNoun = payoutWallet === "balance" ? "支付余额" : "佣金钱包";
@@ -432,7 +449,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
   const procurementGroups: Record<string, string[]> = { orders: ["order"], quotes: ["quote"], automatic: ["authorization", "replenishment_attempt"] };
   const rows = resourceName === "procurement" ? page.items.filter(row => procurementGroups[procurementTab].includes(String(row.values.record_kind))) : recordKind ? page.items.filter(row => row.values.record_kind === recordKind) : page.items;
   const supplierEvidence = resourceName === "requests" && businessView === "supplier-costs";
-  const columnsFor = (items: Entity[]) => page.columns.filter(column => resourceColumnVisible(column.key, resourceName) && !["id", "status", "name", "display_name", "record_kind"].includes(column.key) && !(receiptList && receiptChannelFeeFields.has(column.key)) && (supplierEvidence && ["reported_amount", "reference_amount"].includes(column.key) || items.some(row => hasResourceValue(row.values[column.key]))));
+  const columnsFor = (items: Entity[], sortable = false) => page.columns.filter(column => resourceColumnVisible(column.key, resourceName) && !["id", "status", "name", "display_name", "record_kind"].includes(column.key) && !(receiptList && receiptChannelFeeFields.has(column.key)) && (sortable && isSupplierModelSortKey(column.key) || supplierEvidence && ["reported_amount", "reference_amount"].includes(column.key) || items.some(row => hasResourceValue(row.values[column.key]))));
   const populatedColumns = columnsFor(rows);
   const procurementHold = (row: Entity) => resourceName === "procurement" && ["awaiting_payment", "paid"].includes(row.status || "");
   const identity = (row: Entity) => <div className="min-w-32"><p className="font-medium">{recordTitle(row, resourceName, locale)}</p>{row.presentation?.subtitle && <p className="mt-1 text-xs text-ink-mute">{row.presentation.subtitle}</p>}</div>;
@@ -454,7 +471,14 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     label: t(supplierEvidence ? "成本证据状态" : resourceName === "notifications" ? "邮件状态" : receiptList ? "办理状态" : "状态"),
     cell: (row: Entity) => row.status ? <Status value={row.status} labels={supplierEvidence ? supplierEvidenceLabels : recordStatusLabels(resourceName)} /> : <span>—</span>,
   };
-  const renderTable = (items: Entity[]) => resourceName === "jobs" ? <Table rows={items} getID={row => row.id} emptyTitle="当前没有后台任务异常" empty={t("需要人工关注的失败任务会显示在这里，恢复成功后自动移除。")} columns={[
+  const sortableColumn = (key: string, sortable?: boolean): TableColumnSort | undefined => {
+    if (!sortable || !supplierModelSort || !isSupplierModelSortKey(key)) return undefined;
+    return {
+      direction: supplierModelSort.key === key ? supplierModelSort.direction === "asc" ? "ascending" : "descending" : undefined,
+      change: () => supplierModelSort.change(key),
+    };
+  };
+  const renderTable = (items: Entity[], sortable = false) => resourceName === "jobs" ? <Table rows={items} getID={row => row.id} emptyTitle="当前没有后台任务异常" empty={t("需要人工关注的失败任务会显示在这里，恢复成功后自动移除。")} columns={[
     { label: "任务名称", cell: row => <span className="font-medium">{recordTitle(row, resourceName, locale)}</span> },
     { label: "影响对象", cell: row => row.values.impact_name ? String(row.values.impact_name) : t(String(row.values.impact_scope || "关联业务")) },
     { label: "失败原因", cell: row => <p className="min-w-48 max-w-md text-sm leading-6">{t(String(row.values.failure_reason || ""))}</p> },
@@ -466,9 +490,9 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     {label:t("登记时间"),cell:row=><When value={String(row.values.created_at)} />},
     {label:"办理",cell:row=><div className="min-w-28">{actions(row)}</div>},
   ]} /> : <Table rows={items} getID={row => row.id} emptyTitle={resourceName === "reconciliation" ? "没有差额" : undefined} empty={t(resourceName === "reconciliation" ? "此筛选范围内没有待办或已结案差额。" : "当前筛选下没有记录。可查询其他编号或继续办理新事项。")} columns={[
-    { label: t("名称与事项"), cell: identity },
+    { label: "名称与事项", cell: identity, sort: sortableColumn("name", sortable) },
     ...(receiptList ? [statusColumn] : []),
-    ...columnsFor(items).filter(column => column.key !== "state").map(column => ({ label: column.label, help: businessFieldHelp(`${resourceName}.${column.key}`, column.help), align: ["money", "atg", "decimal"].includes(column.kind) ? "right" as const : undefined, cell: (row: Entity) => renderValue(row, column) })),
+    ...columnsFor(items, sortable).filter(column => column.key !== "state").map(column => ({ label: column.label, sort: sortableColumn(column.key, sortable), help: businessFieldHelp(`${resourceName}.${column.key}`, column.help), align: ["money", "atg", "decimal"].includes(column.kind) ? "right" as const : undefined, cell: (row: Entity) => renderValue(row, column) })),
     ...(!receiptList ? [statusColumn] : []),
     { label: t("办理"), cell: (row: Entity) => actions(row) },
   ]} />;
@@ -515,7 +539,23 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     </div>}
     {actionsOnly ? <div className="flex flex-wrap gap-2">{rows.flatMap(row => rowOperations(row).map(operation => <Button key={`${row.id}:${operation.name}`} type="button" variant="outline" onClick={() => setSelection({ operation, row })}>{t(operation.label)}
     </Button>))}
-    </div> : ["branding","channel-themes","domains"].includes(resourceName) ? <div className="space-y-5">{rows.map(row => resourceName === "domains" ? <DomainCard key={row.id} row={row} verify={page.row_operations.find(operation=>operation.name==="verify"&&canOperate(operation))}>{actions(row)}</DomainCard> : <AppearanceCard key={row.id} row={row}>{actions(row)}</AppearanceCard>)}{!rows.length && <Empty>{t("尚未登记域名。")}</Empty>}</div> : resourceName === "procurement" && procurementTab === "automatic" ? <div className="space-y-6"><section><h3 className="mb-3 text-sm font-semibold">{t("补货授权")}</h3>{renderTable(rows.filter(row => row.values.record_kind === "authorization"))}</section><section><h3 className="mb-3 text-sm font-semibold">{t("补货执行记录")}</h3>{renderTable(rows.filter(row => row.values.record_kind === "replenishment_attempt"))}</section></div> : refundCases.length > 0 ? <div className="space-y-5">{refundCases.map(row => renderRefund(row, rows.filter(leg => leg.values.record_kind === "leg" && leg.values.case_id === row.id)))}{orphanRefunds.length > 0 && <div><p className="mb-3 text-sm text-ink-secondary">{t("本页其他关联记录")}</p>{renderTable(orphanRefunds)}</div>}</div> : resourceName === "providers" ? <div className="space-y-10">{([["credential", "供应商密钥", "密钥加密保存，页面不再显示原文。更换时留空表示继续用原来的密钥。", "credential"], ["supplier_model", "供应商模型", "按量连接可选 Bifrost 参考价目。", "model"]] as const).map(([kind, title, detail, action]) => <section key={kind}><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-lg font-semibold">{t(title)}</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-ink-mute">{t(detail)}</p></div><div className="flex flex-wrap gap-2">{operations.filter(operation => operation.name === action).map(operation => <Button key={operation.name} type="button" onClick={() => selectOperation(action === "model" ? { ...operation, label: "添加供应商模型" } : operation)}>{t(action === "model" ? "添加供应商模型" : operation.label)}</Button>)}</div></div>{renderTable(page.items.filter(row => row.values.record_kind === kind))}</section>)}</div> : resourceName === "pricing" ? <div className="space-y-5">{rows.map(row => <ModelPricingCard key={row.id} row={row} suspended={!!workspace?.transition} onOpen={() => setPricingRow(row)} />)}{!rows.length && <Empty>{t("暂无已授权模型，请先完成公开模型与模型授权。")}</Empty>}</div> : resourceName === "plans" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <PackageCard key={row.id} row={row} suspended={!!workspace?.transition}>{actions(row)}</PackageCard>)}{!rows.length && <Empty>{t("创建一个通用额度套餐即可开始准备销售。")}</Empty>}</div>  : resourceName === "marketing" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <MarketingCard key={row.id} row={row} ownerName={row.values.owner_customer_id ? String(readableResourceValue(row, "owner_customer_id", locale) || "") : undefined} packageName={String(readableResourceValue(row, "package_id", locale) || "")}>{actions(row)}</MarketingCard>)}{!rows.length && <Empty>{t("还没有套餐活动，选择已发布套餐即可创建。")}</Empty>}</div> : resourceName === "commissions" && rows.some(row => row.values.direct_percent !== undefined) ? <div className="space-y-4">{rows.map(row => <ReferralPolicyCard key={row.id} row={row}>{actions(row)}</ReferralPolicyCard>)}</div> : resourceName === "notifications" && operatorID ? <OperatorNotificationGroups operatorID={operatorID} page={{ ...page, items: rows }} showEvents={recordKind !== "personal"} onRetry={noticeID => { const operation = page.row_operations.find(item => item.name === "retry"); if (operation) selectOperation(operation, { id: noticeID, values: {} }); }} /> : layout === "cards" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <Card key={row.id} className="min-w-0">
+    </div> : ["branding","channel-themes","domains"].includes(resourceName) ? <div className="space-y-5">{rows.map(row => resourceName === "domains" ? <DomainCard key={row.id} row={row} verify={page.row_operations.find(operation=>operation.name==="verify"&&canOperate(operation))}>{actions(row)}</DomainCard> : <AppearanceCard key={row.id} row={row}>{actions(row)}</AppearanceCard>)}{!rows.length && <Empty>{t("尚未登记域名。")}</Empty>}</div> : resourceName === "procurement" && procurementTab === "automatic" ? <div className="space-y-6"><section><h3 className="mb-3 text-sm font-semibold">{t("补货授权")}</h3>{renderTable(rows.filter(row => row.values.record_kind === "authorization"))}</section><section><h3 className="mb-3 text-sm font-semibold">{t("补货执行记录")}</h3>{renderTable(rows.filter(row => row.values.record_kind === "replenishment_attempt"))}</section></div> : refundCases.length > 0 ? <div className="space-y-5">{refundCases.map(row => renderRefund(row, rows.filter(leg => leg.values.record_kind === "leg" && leg.values.case_id === row.id)))}{orphanRefunds.length > 0 && <div><p className="mb-3 text-sm text-ink-secondary">{t("本页其他关联记录")}</p>{renderTable(orphanRefunds)}</div>}</div> : resourceName === "providers" ? <div className="space-y-10">
+      {([
+        ["credential", "供应商密钥", "密钥加密保存，页面不再显示原文。更换时留空表示继续用原来的密钥。"],
+        ["supplier_model", "供应商模型", "按量连接可选 Bifrost 参考价目。"],
+      ] as const).map(([kind, title, detail]) => {
+        const modelSection = kind === "supplier_model";
+        const subscriptionBinding = modelSection && supplierPool ? operations.find(operation => operation.name === "model") : undefined;
+        return <section key={kind} aria-label={t(title)}>
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div><h2 className="text-lg font-semibold">{t(title)}</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-ink-mute">{t(detail)}</p></div>
+            {subscriptionBinding && <Button type="button" onClick={() => selectOperation(subscriptionBinding)}>{t("绑定供应商模型")}</Button>}
+          </div>
+          {renderTable(page.items.filter(row => row.values.record_kind === kind), modelSection && !!supplierModelSort)}
+          {modelSection && supplierModelPagination}
+        </section>;
+      })}
+    </div> : resourceName === "pricing" ? <div className="space-y-5">{rows.map(row => <ModelPricingCard key={row.id} row={row} suspended={!!workspace?.transition} onOpen={() => setPricingRow(row)} />)}{!rows.length && <Empty>{t("暂无已授权模型，请先完成公开模型与模型授权。")}</Empty>}</div> : resourceName === "plans" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <PackageCard key={row.id} row={row} suspended={!!workspace?.transition}>{actions(row)}</PackageCard>)}{!rows.length && <Empty>{t("创建一个通用额度套餐即可开始准备销售。")}</Empty>}</div>  : resourceName === "marketing" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <MarketingCard key={row.id} row={row} ownerName={row.values.owner_customer_id ? String(readableResourceValue(row, "owner_customer_id", locale) || "") : undefined} packageName={String(readableResourceValue(row, "package_id", locale) || "")}>{actions(row)}</MarketingCard>)}{!rows.length && <Empty>{t("还没有套餐活动，选择已发布套餐即可创建。")}</Empty>}</div> : resourceName === "commissions" && rows.some(row => row.values.direct_percent !== undefined) ? <div className="space-y-4">{rows.map(row => <ReferralPolicyCard key={row.id} row={row}>{actions(row)}</ReferralPolicyCard>)}</div> : resourceName === "notifications" && operatorID ? <OperatorNotificationGroups operatorID={operatorID} page={{ ...page, items: rows }} showEvents={recordKind !== "personal"} onRetry={noticeID => { const operation = page.row_operations.find(item => item.name === "retry"); if (operation) selectOperation(operation, { id: noticeID, values: {} }); }} /> : layout === "cards" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <Card key={row.id} className="min-w-0">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold">{recordTitle(row, resourceName, locale)}

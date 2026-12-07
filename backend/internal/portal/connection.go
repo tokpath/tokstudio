@@ -72,7 +72,7 @@ func (a *Application) saveSupplierConnection(c *gin.Context) {
 		if err := a.guardEndpoint(validationCtx, base); err != nil {
 			return nil, errSupplierDestination
 		}
-		in.BaseURL, in.Adapter = base, adapter
+		in.Adapter = adapter
 		return a.Catalog.WithDB(tx).SaveSupplierConnection(ctx, op.ID, in)
 	})
 	supplierConnectionResponse(c, raw, err)
@@ -190,7 +190,7 @@ func (a *Application) discoverSupplierConnection(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
-		client, err := a.authorizedSupplierConnectionClient(ctx, cat, op.ID, conn)
+		client, err := a.authorizedSupplierConnectionClient(ctx, cat, op.ID, conn, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -242,14 +242,14 @@ func (a *Application) verifySupplierConnection(c *gin.Context) {
 		if in.Operation == "" {
 			operation = modelruntime.Chat
 		}
-		if operation == "" || model.Adapter != conn.Adapter || catalog.SupplierRuntimeModel(conn.Adapter, model.Model) != model.Model ||
-			!supplierProbeSupported(conn.Adapter, operation) || strings.EqualFold(in.Operation, "messages") && conn.Adapter != "anthropic" {
+		if operation == "" || catalog.SupplierRuntimeModel(model.Adapter, model.Model) == "" ||
+			!supplierProbeSupported(model.Adapter, operation) || strings.EqualFold(in.Operation, "messages") && model.Adapter != "anthropic" {
 			return nil, errSupplierProbeUnsupported
 		}
 		if supplierMediaOperation(operation) && !in.AllowMedia {
 			return nil, errSupplierMediaConfirmation
 		}
-		if !conn.Enabled || conn.BaseURL == "" {
+		if !conn.Enabled || !modelruntime.SameProviderOrigin(conn.BaseURL, model.BaseURL) {
 			return nil, errSupplierDestination
 		}
 		selected = conn
@@ -306,14 +306,14 @@ func (a *Application) verifySupplierConnection(c *gin.Context) {
 }
 
 func (a *Application) runSupplierProbe(ctx context.Context, actor string, connection catalog.SupplierConnection, model catalog.SupplierConnectionModel, operation modelruntime.Operation, scope, key string, receipt supplierProbeReceipt) error {
-	client, probeErr := a.authorizedSupplierConnectionClient(ctx, a.Catalog, actor, connection)
+	client, probeErr := a.authorizedSupplierConnectionClient(ctx, a.Catalog, actor, connection, &model)
 	var verification catalog.SupplierConnectionVerification
 	if probeErr == nil {
 		defer client.client.CloseIdleConnections()
-		if client.containsSecret(model.Model) {
+		if client.containsSecret(model.Model) || client.containsSecret(model.SourceModel) {
 			probeErr = catalog.ErrInvalidInput
 		} else {
-			verification = client.verify(ctx, model.Model, operation)
+			verification = client.verify(ctx, catalog.SupplierRuntimeModel(model.Adapter, model.Model), operation)
 		}
 	}
 	err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -342,13 +342,19 @@ func (a *Application) runSupplierProbe(ctx context.Context, actor string, connec
 	return probeErr
 }
 
-func (a *Application) authorizedSupplierConnectionClient(ctx context.Context, cat catalog.CommerceCatalog, actor string, conn catalog.SupplierConnection) (*supplierHTTP, error) {
+func (a *Application) authorizedSupplierConnectionClient(ctx context.Context, cat catalog.CommerceCatalog, actor string, conn catalog.SupplierConnection, model *catalog.SupplierConnectionModel) (*supplierHTTP, error) {
 	if conn.BaseURL == "" || conn.Adapter == "" || !conn.Enabled {
 		return nil, errSupplierDestination
 	}
 	secret, err := cat.SupplierConnectionSecret(ctx, actor, conn)
 	if err != nil {
 		return nil, err
+	}
+	if model != nil {
+		if !modelruntime.SameProviderOrigin(conn.BaseURL, model.BaseURL) {
+			return nil, errSupplierDestination
+		}
+		conn.BaseURL, conn.Adapter = model.BaseURL, model.Adapter
 	}
 	dnsCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

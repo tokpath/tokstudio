@@ -557,6 +557,7 @@ it("keeps the route strategy version when another supplier model is selected",as
   const supplier=await screen.findByRole("combobox",{name:/供应商模型/});
   await waitFor(()=>expect((supplier as HTMLSelectElement).disabled).toBe(false));
   fireEvent.change(supplier,{target:{value:"new-supplier"}});
+  fireEvent.click(await screen.findByRole("option", { name: "供应商模型乙", exact: true }));
   fireEvent.click(screen.getByRole("button",{name:"保存路由",exact:true}));
   await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
   const payload=JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body));

@@ -1,0 +1,50 @@
+{
+  "批量添加公开模型": {
+    "en": "Add public models in bulk",
+    "ja": "公開モデルを一括追加",
+    "ru": "Добавить публичные модели списком",
+    "hi": "सार्वजनिक मॉडल एक साथ जोड़ें",
+    "ms": "Tambah model awam secara pukal",
+    "th": "เพิ่มโมเดลสาธารณะหลายรายการ"
+  },
+  "每行填写一个公开模型 ID，最多 200 个。首次配置路由时，系统会带入所选线路的能力。": {
+    "en": "Enter one public model ID per line, up to 200. When you first configure routing, the model takes on the capabilities of the selected routes.",
+    "ja": "公開モデル ID を1行に1件、最大200件入力してください。初回のルート設定時に、選択したルートの機能が適用されます。",
+    "ru": "Введите по одному ID публичной модели в строке, до 200. При первой настройке маршрутизации модель получит возможности выбранных маршрутов.",
+    "hi": "हर पंक्ति में एक सार्वजनिक मॉडल ID लिखें, अधिकतम 200। पहली बार रूट सेट करने पर चुने गए रूट की क्षमताएँ लागू होंगी।",
+    "ms": "Masukkan satu ID model awam setiap baris, hingga 200. Apabila mengkonfigurasi laluan buat kali pertama, keupayaan laluan yang dipilih akan digunakan.",
+    "th": "กรอก ID โมเดลสาธารณะบรรทัดละหนึ่งรายการ สูงสุด 200 รายการ เมื่อตั้งค่าเส้นทางครั้งแรก ระบบจะใช้ความสามารถของเส้นทางที่เลือก"
+  },
+  "模型 ID 无效：{id}": {
+    "en": "Invalid model ID: {id}",
+    "ja": "無効なモデル ID: {id}",
+    "ru": "Недопустимый ID модели: {id}",
+    "hi": "अमान्य मॉडल ID: {id}",
+    "ms": "ID model tidak sah: {id}",
+    "th": "ID โมเดลไม่ถูกต้อง: {id}"
+  },
+  "每次最多添加 200 个公开模型。": {
+    "en": "Add up to 200 public models at a time.",
+    "ja": "一度に追加できる公開モデルは200件までです。",
+    "ru": "За один раз можно добавить не более 200 публичных моделей.",
+    "hi": "एक बार में अधिकतम 200 सार्वजनिक मॉडल जोड़ें।",
+    "ms": "Tambah sehingga 200 model awam sekali gus.",
+    "th": "เพิ่มโมเดลสาธารณะได้ครั้งละไม่เกิน 200 รายการ"
+  },
+  "已添加": {
+    "en": "Added",
+    "ja": "追加済み",
+    "ru": "Добавлено",
+    "hi": "जोड़ा गया",
+    "ms": "Ditambah",
+    "th": "เพิ่มแล้ว"
+  },
+  "已存在，已跳过": {
+    "en": "Already exists, skipped",
+    "ja": "既存のためスキップ",
+    "ru": "Уже существует, пропущено",
+    "hi": "पहले से मौजूद, छोड़ा गया",
+    "ms": "Sudah wujud, dilangkau",
+    "th": "มีอยู่แล้ว ข้ามรายการ"
+  }
+}

@@ -485,6 +485,15 @@
     "Titik akhir API belum dikonfigurasi. Anda boleh melayari model dan mencipta Key sekarang, kemudian mengintegrasikan selepas pengendali mengkonfigurasi titik akhir.",
     "ยังไม่ได้ตั้งค่าปลายทาง API คุณดูโมเดลและสร้าง Key ได้ตอนนี้ แล้วเชื่อมต่อหลังผู้ดำเนินงานตั้งค่าปลายทาง"
   ],
+  "API 密钥": [
+    "API 密钥",
+    "API key",
+    "API キー",
+    "Ключ API",
+    "API कुंजी",
+    "Kunci API",
+    "คีย์ API"
+  ],
   "API 调用": [
     "API 调用",
     "API call",
@@ -2510,6 +2519,15 @@
     "Pengendali bawahan dengan akses ({count}/{total})",
     "ผู้ดำเนินงานในสังกัดที่ได้รับสิทธิ์ {count}/{total} ราย"
   ],
+  "{currency} / 百万 Token": [
+    "{currency} / 百万 Token",
+    "{currency} per million tokens",
+    "100 万トークンあたり {currency}",
+    "{currency} за миллион токенов",
+    "प्रति दस लाख टोकन {currency}",
+    "{currency} bagi setiap juta token",
+    "{currency} ต่อล้านโทเค็น"
+  ],
   "{direction}。分别核实原币收付款事实、结算金额和付款方手续费，不填写汇率。": [
     "{direction}。分别核实原币收付款事实、结算金额和付款方手续费，不填写汇率。",
     "{direction}. Verify original-currency payment facts, the settlement amount, and payer fees separately, without entering an exchange rate.",
@@ -3175,6 +3193,15 @@
     "संदर्भ {count} टोकन",
     "Konteks {count} token",
     "บริบท {count} โทเค็น"
+  ],
+  "上下文 {tokens} Token": [
+    "上下文 {tokens} Token",
+    "Context {tokens} tokens",
+    "コンテキスト {tokens} トークン",
+    "Контекст {tokens} токенов",
+    "संदर्भ सीमा {tokens} टोकन",
+    "Konteks {tokens} token",
+    "บริบท {tokens} โทเค็น"
   ],
   "上传 PDF、PNG 或 JPEG，最多 10 MiB。上传成功后自动关联本次核实依据；仍须核实真实到账。": [
     "上传 PDF、PNG 或 JPEG，最多 10 MiB。上传成功后自动关联本次核实依据；仍须核实真实到账。",
@@ -7415,6 +7442,15 @@
     "Nama model pembekal",
     "ชื่อโมเดลผู้จัดหา"
   ],
+  "供应商模型已保存": [
+    "供应商模型已保存",
+    "Supplier models saved",
+    "供給元モデルを保存しました",
+    "Модели поставщика сохранены",
+    "आपूर्तिकर्ता के मॉडल सहेजे गए",
+    "Model pembekal disimpan",
+    "บันทึกโมเดลผู้ให้บริการแล้ว"
+  ],
   "供应商模型标识": [
     "供应商模型标识",
     "Supplier model ID",
@@ -7873,6 +7909,15 @@
     "मूल्य प्रीसेट सहेजें",
     "Simpan pratetap harga",
     "บันทึกชุดการตั้งราคา"
+  ],
+  "保存供应商模型": [
+    "保存供应商模型",
+    "Save supplier models",
+    "供給元モデルを保存",
+    "Сохранить модели поставщика",
+    "आपूर्तिकर्ता के मॉडल सहेजें",
+    "Simpan model pembekal",
+    "บันทึกโมเดลผู้ให้บริการ"
   ],
   "保存前确认": [
     "保存前确认",
@@ -9098,6 +9143,15 @@
     "mata wang penyelesaian sistem dan kadar asas ATG",
     "สกุลเงินที่ใช้ชำระบัญชีของระบบและอัตรา ATG พื้นฐาน"
   ],
+  "全选 {company} 当前模型": [
+    "全选 {company} 当前模型",
+    "Select all visible {company} models",
+    "表示中の {company} モデルをすべて選択",
+    "Выбрать все показанные модели {company}",
+    "{company} के सभी दिख रहे मॉडल चुनें",
+    "Pilih semua model {company} yang dipaparkan",
+    "เลือกโมเดล {company} ทั้งหมดที่แสดงอยู่"
+  ],
   "全选当前结果": [
     "全选当前结果",
     "Select all visible results",
@@ -9250,6 +9304,15 @@
     "सभी बिल विवरण",
     "Semua penyata",
     "ใบแจ้งหนี้ทั้งหมด"
+  ],
+  "公司": [
+    "公司",
+    "Companies",
+    "提供元",
+    "Компании",
+    "कंपनियाँ",
+    "Syarikat",
+    "บริษัท"
   ],
   "公布推荐规则，保留每笔佣金依据": [
     "公布推荐规则，保留每笔佣金依据",
@@ -11689,6 +11752,15 @@
     "निर्माता का संदर्भ मॉडल",
     "Model rujukan pembangun",
     "โมเดลอ้างอิงของผู้พัฒนา"
+  ],
+  "原厂模型目录": [
+    "原厂模型目录",
+    "First-party model directory",
+    "開発元モデルのカタログ",
+    "Каталог моделей разработчиков",
+    "मूल प्रदाताओं के मॉडल की निर्देशिका",
+    "Direktori model penyedia asal",
+    "แค็ตตาล็อกโมเดลจากผู้พัฒนาโดยตรง"
   ],
   "原厂目录": [
     "原厂目录",
@@ -14695,6 +14767,15 @@
     "यह आइडेम्पोटेंसी कुंजी किसी दूसरे अनुरोध के लिए है।",
     "Kunci idempotensi ini telah digunakan untuk permintaan lain.",
     "คีย์ไอดอมโพเทนซีนี้ใช้กับคำขออื่นแล้ว"
+  ],
+  "同一接口协议下的上游模型 ID 不能重复。": [
+    "同一接口协议下的上游模型 ID 不能重复。",
+    "Use a distinct upstream model ID for each model on the same protocol.",
+    "同じプロトコルのモデルには異なる上流モデル ID を指定してください。",
+    "Укажите разные ID моделей поставщика для одного протокола.",
+    "एक ही प्रोटोकॉल पर हर मॉडल के लिए अलग अपस्ट्रीम मॉडल ID रखें।",
+    "Gunakan ID model huluan yang berbeza bagi setiap model pada protokol yang sama.",
+    "ใช้ ID โมเดลต้นทางที่แตกต่างกันสำหรับแต่ละโมเดลในโปรโตคอลเดียวกัน"
   ],
   "同一数据库快照列示清算币种业务事实与各币种原始收支。供应商参考、报告与登记成本分别呈现，不折算，不计算跨币种利润。": [
     "同一数据库快照列示清算币种业务事实与各币种原始收支。供应商参考、报告与登记成本分别呈现，不折算，不计算跨币种利润。",
@@ -19295,6 +19376,15 @@
     "Gunakan 10–30 aksara dan sekurang-kurangnya dua jenis: digit, huruf besar Inggeris, huruf kecil Inggeris dan tanda baca ASCII.",
     "ใช้ 10–30 อักขระ โดยมีอย่างน้อยสองประเภทจากตัวเลข ตัวอักษรอังกฤษพิมพ์ใหญ่ ตัวอักษรอังกฤษพิมพ์เล็ก และเครื่องหมาย ASCII"
   ],
+  "密钥为空时保留已保存的密钥。": [
+    "密钥为空时保留已保存的密钥。",
+    "Leave this field blank to keep the saved key.",
+    "空欄にすると保存済みのキーを使用します。",
+    "Оставьте поле пустым, чтобы сохранить текущий ключ.",
+    "सहेजी गई कुंजी रखने के लिए यह फ़ील्ड खाली छोड़ें।",
+    "Biarkan ruang ini kosong untuk menggunakan kunci tersimpan.",
+    "เว้นช่องนี้ว่างไว้เพื่อใช้คีย์ที่บันทึกอยู่"
+  ],
   "密钥加密保存，页面不再显示原文。更换时留空表示继续用原来的密钥。": [
     "密钥加密保存，页面不再显示原文。更换时留空表示继续用原来的密钥。",
     "The key is stored encrypted and is not shown again. Leave it blank to keep the current key.",
@@ -20483,6 +20573,15 @@
     "mata wang penyelesaian yang diperuntukkan",
     "จำนวนที่จัดสรรแล้วในสกุลเงินที่ใช้ชำระบัญชี"
   ],
+  "已创建": [
+    "已创建",
+    "Created",
+    "作成済み",
+    "Создано",
+    "बनाया गया",
+    "Dicipta",
+    "สร้างแล้ว"
+  ],
   "已删除": [
     "已删除",
     "Deleted",
@@ -20734,6 +20833,24 @@
     "विफल, आगे कोई भुगतान नहीं",
     "Gagal dan tiada pembayaran lanjut",
     "ล้มเหลวและจะไม่มีการชำระเงินต่อ"
+  ],
+  "已存在": [
+    "已存在",
+    "Already exists",
+    "登録済み",
+    "Уже существует",
+    "पहले से मौजूद",
+    "Sudah wujud",
+    "มีอยู่แล้ว"
+  ],
+  "已存在，已跳过": [
+    "已存在，已跳过",
+    "Already exists, skipped",
+    "既存のためスキップ",
+    "Уже существует, пропущено",
+    "पहले से मौजूद, छोड़ा गया",
+    "Sudah wujud, dilangkau",
+    "มีอยู่แล้ว ข้ามรายการ"
   ],
   "已完成": [
     "已完成",
@@ -21806,6 +21923,15 @@
     "Inventori hadiah yang digunakan ATG",
     "สินค้าคงคลังของแถมที่ใช้แล้ว ATG"
   ],
+  "已添加": [
+    "已添加",
+    "Added",
+    "追加済み",
+    "Добавлено",
+    "जोड़ा गया",
+    "Ditambah",
+    "เพิ่มแล้ว"
+  ],
   "已满足": [
     "已满足",
     "Satisfied",
@@ -22400,6 +22526,15 @@
     "{models} model × {buyers} pengendali bawahan langsung, jumlah {count} sasaran",
     "เลือก {models} โมเดล × ผู้ดำเนินงานในสังกัดโดยตรง {buyers} ราย รวม {count} รายการ"
   ],
+  "已选择 {count} 个模型": [
+    "已选择 {count} 个模型",
+    "Selected models ({count})",
+    "選択したモデル（{count}件）",
+    "Выбранные модели ({count})",
+    "चुने गए मॉडल ({count})",
+    "Model dipilih ({count})",
+    "โมเดลที่เลือก ({count})"
+  ],
   "已选择 · 查看接入": [
     "已选择 · 查看接入",
     "Selected · view integration",
@@ -22435,6 +22570,15 @@
     "पहले चुना कर्मचारी",
     "Kakitangan yang dipilih sebelum ini",
     "พนักงานที่เลือกไว้ก่อนหน้า"
+  ],
+  "已选模型": [
+    "已选模型",
+    "Selected models",
+    "選択したモデル",
+    "Выбранные модели",
+    "चुने गए मॉडल",
+    "Model dipilih",
+    "โมเดลที่เลือก"
   ],
   "已通过关联调整修正原消费，请查看账单、资格及佣金净额。": [
     "已通过关联调整修正原消费，请查看账单、资格及佣金净额。",
@@ -22894,6 +23038,24 @@
     "सुझाई गई दरें आधिकारिक छोटे कॉन्टेक्स्ट की आधार दर पर हैं। लंबे कॉन्टेक्स्ट पर प्रदाता अलग शुल्क ले सकता है।",
     "Kadar cadangan menggunakan kadar asas rasmi konteks pendek. Pembekal huluan mungkin mengenakan kadar lain untuk konteks lebih panjang.",
     "อัตราแนะนำใช้ราคาฐานทางการสำหรับบริบทสั้น ผู้ให้บริการต้นทางอาจคิดอัตราต่างออกไปสำหรับบริบทที่ยาวขึ้น"
+  ],
+  "建议协议 {protocol}": [
+    "建议协议 {protocol}",
+    "Suggested protocol {protocol}",
+    "推奨プロトコル {protocol}",
+    "Рекомендуемый протокол {protocol}",
+    "सुझाया गया प्रोटोकॉल {protocol}",
+    "Protokol disyorkan {protocol}",
+    "โปรโตคอลที่แนะนำ {protocol}"
+  ],
+  "建议能力 {operations}": [
+    "建议能力 {operations}",
+    "Suggested capabilities {operations}",
+    "推奨機能 {operations}",
+    "Рекомендуемые возможности {operations}",
+    "सुझाई गई क्षमताएँ {operations}",
+    "Keupayaan disyorkan {operations}",
+    "ความสามารถที่แนะนำ {operations}"
   ],
   "建议预留五分钟发送通知。": [
     "建议预留五分钟发送通知。",
@@ -25478,6 +25640,24 @@
     "Cipta dan serahkan secara manual",
     "สร้างและส่งด้วยตนเอง"
   ],
+  "手动模型": [
+    "手动模型",
+    "Manual model",
+    "手動で追加するモデル",
+    "Модель для ручного добавления",
+    "मैन्युअल मॉडल",
+    "Model manual",
+    "โมเดลที่เพิ่มด้วยตนเอง"
+  ],
+  "手动添加模型": [
+    "手动添加模型",
+    "Add a model manually",
+    "モデルを手動で追加",
+    "Добавить модель вручную",
+    "मॉडल मैन्युअल रूप से जोड़ें",
+    "Tambah model secara manual",
+    "เพิ่มโมเดลด้วยตนเอง"
+  ],
   "手续费": [
     "手续费",
     "Fee",
@@ -25792,6 +25972,15 @@
     "मॉडल आयात करें",
     "Import model",
     "นำเข้าโมเดล"
+  ],
+  "批量添加公开模型": [
+    "批量添加公开模型",
+    "Add public models in bulk",
+    "公開モデルを一括追加",
+    "Добавить публичные модели списком",
+    "सार्वजनिक मॉडल एक साथ जोड़ें",
+    "Tambah model awam secara pukal",
+    "เพิ่มโมเดลสาธารณะหลายรายการ"
   ],
   "找到客户": [
     "找到客户",
@@ -27143,6 +27332,15 @@
     "Sambungkan aplikasi pertama anda",
     "เชื่อมต่อแอปพลิเคชันแรกของคุณ"
   ],
+  "接入供应商模型": [
+    "接入供应商模型",
+    "Connect supplier models",
+    "供給元モデルを接続",
+    "Подключить модели поставщика",
+    "आपूर्तिकर्ता के मॉडल जोड़ें",
+    "Sambungkan model pembekal",
+    "เชื่อมต่อโมเดลผู้ให้บริการ"
+  ],
   "接入应用": [
     "接入应用",
     "Connect an application",
@@ -27988,6 +28186,24 @@
     "आपूर्तिकर्ता, इनवॉइस संख्या या खरीद ऑर्डर ID खोजें",
     "Cari pembekal, nombor invois atau ID pesanan perolehan",
     "ค้นหาผู้จัดหา เลขที่ใบกำกับสินค้า หรือ ID คำสั่งซื้อจัดซื้อ"
+  ],
+  "搜索公司、模型名称或 ID": [
+    "搜索公司、模型名称或 ID",
+    "Search by company, model name or ID",
+    "提供元、モデル名、ID で検索",
+    "Поиск по компании, названию или ID модели",
+    "कंपनी, मॉडल के नाम या ID से खोजें",
+    "Cari mengikut syarikat, nama atau ID model",
+    "ค้นหาด้วยบริษัท ชื่อโมเดล หรือ ID"
+  ],
+  "搜索公司或模型": [
+    "搜索公司或模型",
+    "Search companies or models",
+    "提供元またはモデルを検索",
+    "Поиск компаний или моделей",
+    "कंपनी या मॉडल खोजें",
+    "Cari syarikat atau model",
+    "ค้นหาบริษัทหรือโมเดล"
   ],
   "搜索发票编号、开票凭证或原始收款编号": [
     "搜索发票编号、开票凭证或原始收款编号",
@@ -29627,6 +29843,15 @@
     "Cipta kumpulan dan tambah akaun yang dibenarkan untuk bermula.",
     "สร้างกลุ่มและเพิ่มบัญชีที่ได้รับอนุญาตเพื่อเริ่มใช้งาน"
   ],
+  "新建连接": [
+    "新建连接",
+    "New connection",
+    "新しい接続",
+    "Новое подключение",
+    "नया कनेक्शन",
+    "Sambungan baharu",
+    "การเชื่อมต่อใหม่"
+  ],
   "新用户完成注册时确认邀请关系和所属经营方。": [
     "新用户完成注册时确认邀请关系和所属经营方。",
     "New users confirm their inviter and operator when completing registration.",
@@ -30283,6 +30508,15 @@
     "बंद करने या कार्यभार ग्रहण के कोई मामले नहीं।",
     "Tiada perkara penutupan atau pengambilalihan.",
     "ไม่มีเรื่องปิดกิจการหรือรับช่วง"
+  ],
+  "暂无原厂参考价格": [
+    "暂无原厂参考价格",
+    "First-party reference price unavailable",
+    "開発元の参考価格は未掲載",
+    "Справочная цена разработчика недоступна",
+    "मूल प्रदाता का संदर्भ मूल्य उपलब्ध नहीं है",
+    "Harga rujukan penyedia asal belum tersedia",
+    "ยังไม่มีราคาอ้างอิงจากผู้พัฒนาโดยตรง"
   ],
   "暂无可查看的关联业务": [
     "暂无可查看的关联业务",
@@ -34604,6 +34838,15 @@
     "Model",
     "โมเดล"
   ],
+  "模型 ID 无效：{id}": [
+    "模型 ID 无效：{id}",
+    "Invalid model ID: {id}",
+    "無効なモデル ID: {id}",
+    "Недопустимый ID модели: {id}",
+    "अमान्य मॉडल ID: {id}",
+    "ID model tidak sah: {id}",
+    "ID โมเดลไม่ถูกต้อง: {id}"
+  ],
   "模型 Key 列表游标无效，请从首页查询": [
     "模型 Key 列表游标无效，请从首页查询",
     "Invalid model key cursor. Start from the first page.",
@@ -36107,6 +36350,24 @@
     "Setiap penyerahan yang berjaya mewujudkan pemberian kredit dan tempoh sah berasingan. Tempoh bulanan, suku tahunan dan tahunan mengikut tempoh kalendar dari penyerahan. Pakej boleh wujud bersama; kredit yang belum digunakan tidak dibawa ke hadapan pada tamat tempoh biasa, dan kehabisan awal tidak mencetuskan pembaharuan awal.",
     "การส่งมอบสำเร็จแต่ละครั้งสร้างเครดิตและอายุแยกกัน ระยะรายเดือน รายไตรมาส และรายปีนับตามปฏิทินจากวันส่งมอบ แพ็กเกจอยู่ร่วมกันได้ เครดิตที่เหลือไม่ทบไปเมื่อหมดอายุตามปกติ และการใช้หมดก่อนเวลาไม่ทำให้ต่ออายุก่อน"
   ],
+  "每次最多接入 {count} 个模型。": [
+    "每次最多接入 {count} 个模型。",
+    "Connect up to {count} models at a time.",
+    "一度に接続できるモデルは {count} 件までです。",
+    "За один раз можно подключить до {count} моделей.",
+    "एक बार में अधिकतम {count} मॉडल जोड़ें।",
+    "Sambungkan sehingga {count} model pada satu masa.",
+    "เชื่อมต่อโมเดลได้สูงสุด {count} รายการต่อครั้ง"
+  ],
+  "每次最多添加 200 个公开模型。": [
+    "每次最多添加 200 个公开模型。",
+    "Add up to 200 public models at a time.",
+    "一度に追加できる公開モデルは200件までです。",
+    "За один раз можно добавить не более 200 публичных моделей.",
+    "एक बार में अधिकतम 200 सार्वजनिक मॉडल जोड़ें।",
+    "Tambah sehingga 200 model awam sekali gus.",
+    "เพิ่มโมเดลสาธารณะได้ครั้งละไม่เกิน 200 รายการ"
+  ],
   "每次最高结算币种": [
     "每次最高结算币种",
     "Maximum settlement currency per payment",
@@ -36178,6 +36439,15 @@
     "हर खरीद आदेश का पूरा भुगतान उसके बनने के 20 मिनट के भीतर करें। मूल भुगतान की जाँच के लिए स्टॉक अधिकतम 1 घंटा आरक्षित रहता है। पूरा भुगतान सत्यापित होने पर डिलीवरी होती है। बंद होने के बाद मिले भुगतान की समीक्षा ज़रूरी है।",
     "Bayar setiap pesanan perolehan sepenuhnya dalam masa 20 minit selepas dibuat. Stok ditempah hingga 1 jam untuk mengesahkan bayaran asal. Penghantaran dibuat selepas bayaran penuh disahkan. Bayaran selepas penutupan perlu disemak.",
     "ชำระคำสั่งซื้อจัดหาเต็มจำนวนภายใน 20 นาทีหลังสร้าง ระบบจะกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิมและส่งมอบเมื่อยืนยันยอดเต็ม เงินที่ได้รับหลังปิดคำสั่งซื้อต้องได้รับการตรวจสอบ"
+  ],
+  "每行填写一个公开模型 ID，最多 200 个。首次配置路由时，系统会带入所选线路的能力。": [
+    "每行填写一个公开模型 ID，最多 200 个。首次配置路由时，系统会带入所选线路的能力。",
+    "Enter one public model ID per line, up to 200. When you first configure routing, the model takes on the capabilities of the selected routes.",
+    "公開モデル ID を1行に1件、最大200件入力してください。初回のルート設定時に、選択したルートの機能が適用されます。",
+    "Введите по одному ID публичной модели в строке, до 200. При первой настройке маршрутизации модель получит возможности выбранных маршрутов.",
+    "हर पंक्ति में एक सार्वजनिक मॉडल ID लिखें, अधिकतम 200। पहली बार रूट सेट करने पर चुने गए रूट की क्षमताएँ लागू होंगी।",
+    "Masukkan satu ID model awam setiap baris, hingga 200. Apabila mengkonfigurasi laluan buat kali pertama, keupayaan laluan yang dipilih akan digunakan.",
+    "กรอก ID โมเดลสาธารณะบรรทัดละหนึ่งรายการ สูงสุด 200 รายการ เมื่อตั้งค่าเส้นทางครั้งแรก ระบบจะใช้ความสามารถของเส้นทางที่เลือก"
   ],
   "每行是一笔上游尝试。查询范围最多一个 UTC 日历月，可用完整请求或尝试编号查询历史记录。": [
     "每行是一笔上游尝试。查询范围最多一个 UTC 日历月，可用完整请求或尝试编号查询历史记录。",
@@ -38735,6 +39005,15 @@
     "Katalog disegerakkan",
     "เวลาซิงก์แค็ตตาล็อก"
   ],
+  "目录暂无模型": [
+    "目录暂无模型",
+    "The directory is empty.",
+    "カタログにモデルがありません。",
+    "Каталог пока пуст.",
+    "निर्देशिका अभी खाली है।",
+    "Direktori masih kosong.",
+    "แค็ตตาล็อกยังไม่มีโมเดล"
+  ],
   "目录资料不足以确认调用能力，请选择协议能力或运行能力验证。": [
     "目录资料不足以确认调用能力，请选择协议能力或运行能力验证。",
     "The catalog details do not confirm a callable operation. Select one for this protocol or run a capability check.",
@@ -40093,6 +40372,15 @@
     "रिज़ॉल्यूशन {index} हटाएँ",
     "Buang resolusi {index}",
     "ลบความละเอียด {index}"
+  ],
+  "移除模型": [
+    "移除模型",
+    "Remove model",
+    "モデルを取り除く",
+    "Убрать модель",
+    "मॉडल हटाएँ",
+    "Alih keluar model",
+    "นำโมเดลออก"
   ],
   "移除计费项目 {index}": [
     "移除计费项目 {index}",
@@ -45440,6 +45728,15 @@
     "Masukkan e-mel dan kata laluan yang sah.",
     "ระบุอีเมลและรหัสผ่านที่ถูกต้อง"
   ],
+  "请填写每行的上游模型 ID，并确认协议和调用能力。": [
+    "请填写每行的上游模型 ID，并确认协议和调用能力。",
+    "Enter the upstream model ID, protocol and capabilities for each row.",
+    "各行の上流モデル ID、プロトコル、呼び出し機能を指定してください。",
+    "Укажите в каждой строке ID модели поставщика, протокол и возможности вызова.",
+    "हर पंक्ति में अपस्ट्रीम मॉडल ID, प्रोटोकॉल और कॉल क्षमताएँ भरें।",
+    "Masukkan ID model huluan, protokol dan keupayaan panggilan bagi setiap baris.",
+    "ระบุ ID โมเดลต้นทาง โปรโตคอล และความสามารถในการเรียกใช้ของแต่ละแถว"
+  ],
   "请填写生效时间。为预留系统通知时间，最好比当前时间晚五分钟，系统不强制。": [
     "请填写生效时间。为预留系统通知时间，最好比当前时间晚五分钟，系统不强制。",
     "Enter the effective time. Five minutes after the current time is recommended so notices can be delivered, but that lead time is not required.",
@@ -47924,6 +48221,15 @@
     "Bahagian melebihi {from} mata wang penyelesaian: bonus {percent}%",
     "ส่วนที่เกิน {from} สกุลเงินที่ใช้ชำระบัญชี: โบนัส {percent}%"
   ],
+  "超过 {tokens} 输入 Token": [
+    "超过 {tokens} 输入 Token",
+    "Above {tokens} input tokens",
+    "入力が {tokens} トークンを超える場合",
+    "При вводе свыше {tokens} токенов",
+    "{tokens} से अधिक इनपुट टोकन",
+    "Melebihi {tokens} token input",
+    "อินพุตเกิน {tokens} โทเค็น"
+  ],
   "超过付款期限且已确认未付款的订单会自动关闭；线上结果未明时继续核实，请勿重复付款。": [
     "超过付款期限且已确认未付款的订单会自动关闭；线上结果未明时继续核实，请勿重复付款。",
     "Overdue orders close automatically only after non-payment is confirmed. Unresolved online payments remain under verification; do not pay again.",
@@ -48266,6 +48572,15 @@
     "Teks input",
     "ข้อความอินพุต"
   ],
+  "输入模态 {modalities}": [
+    "输入模态 {modalities}",
+    "Input modalities {modalities}",
+    "入力モダリティ {modalities}",
+    "Входные модальности {modalities}",
+    "इनपुट के प्रकार {modalities}",
+    "Modaliti input {modalities}",
+    "รูปแบบอินพุต {modalities}"
+  ],
   "输入注册邮箱，我们会发送找回链接。": [
     "输入注册邮箱，我们会发送找回链接。",
     "Enter the email address on your account to get a password reset link.",
@@ -48472,6 +48787,15 @@
     "आउटपुट अवधि",
     "Tempoh output",
     "ระยะเวลาเอาต์พุต"
+  ],
+  "输出模态 {modalities}": [
+    "输出模态 {modalities}",
+    "Output modalities {modalities}",
+    "出力モダリティ {modalities}",
+    "Выходные модальности {modalities}",
+    "आउटपुट के प्रकार {modalities}",
+    "Modaliti output {modalities}",
+    "รูปแบบเอาต์พุต {modalities}"
   ],
   "输出视频": [
     "输出视频",
@@ -49804,6 +50128,15 @@
     "आपूर्तिकर्ता कनेक्शन और मॉडल चुनें, क्षमताओं की पुष्टि करें और उसका लागत संदर्भ चुनें।",
     "Pilih sambungan dan model pembekal, sahkan keupayaan dan pilih rujukan kosnya.",
     "เลือกการเชื่อมต่อและโมเดลผู้จัดหา ยืนยันความสามารถ และเลือกข้อมูลอ้างอิงต้นทุน"
+  ],
+  "选择公司或搜索模型": [
+    "选择公司或搜索模型",
+    "Choose a company or search for a model.",
+    "提供元を選ぶか、モデルを検索してください。",
+    "Выберите компанию или найдите модель.",
+    "कंपनी चुनें या मॉडल खोजें।",
+    "Pilih syarikat atau cari model.",
+    "เลือกบริษัทหรือค้นหาโมเดล"
   ],
   "选择公开模型": [
     "选择公开模型",
@@ -53431,6 +53764,24 @@
     "ऑडियो फ़ाइल",
     "Fail audio",
     "ไฟล์เสียง"
+  ],
+  "音频输入": [
+    "音频输入",
+    "Audio input",
+    "音声入力",
+    "Аудиовход",
+    "ऑडियो इनपुट",
+    "Input audio",
+    "อินพุตเสียง"
+  ],
+  "音频输出": [
+    "音频输出",
+    "Audio output",
+    "音声出力",
+    "Аудиовыход",
+    "ऑडियो आउटपुट",
+    "Output audio",
+    "เอาต์พุตเสียง"
   ],
   "音频预览": [
     "音频预览",

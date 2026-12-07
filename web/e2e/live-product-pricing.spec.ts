@@ -1,3 +1,4 @@
+import { addPublicDraft } from "./public-model-draft";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -28,12 +29,12 @@ test("operators prepare multimodal prices and manage packages without notificati
 
   const model=`product-${randomUUID().slice(0,8)}`, name=`通用套餐 ${randomUUID().slice(0,8)}`;
   await page.goto(`/manage/${f.operator_id}/catalog`);
-  await page.getByRole("button",{name:"添加公开模型",exact:true}).click();
+  await addPublicDraft(page, base, model);
+  await page.getByRole("row").filter({hasText:model}).getByRole("button",{name:"编辑模型",exact:true}).click();
   let panel=page.getByRole("dialog").last();
-  await panel.locator('[data-config-path="model.id"] input').fill(model);
   await panel.getByRole("checkbox",{name:"对话",exact:true}).check();
   await panel.getByRole("checkbox",{name:"Responses",exact:true}).check();
-  await submit(page,panel,"添加公开模型",`${base}/catalog`);
+  await submit(page,panel,"编辑模型",`${base}/catalog`);
 
   await page.goto(`/manage/${f.operator_id}/pricing`);
   const card=page.locator("section.th-card").filter({has:page.getByRole("heading",{name:model,exact:true})});

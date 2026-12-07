@@ -163,12 +163,3 @@ export const Published = z.object({
   ),
 });
 export type Published = z.infer<typeof Published>;
-export type RowEdit = {
-  public_model_id?: string;
-  reference_provider?: string;
-  reference_model?: string;
-  operations?: string[];
-  update_existing?: boolean;
-  overrides?: Record<string, string>;
-  buyerPrices?: Record<string, Record<string, string>>;
-};

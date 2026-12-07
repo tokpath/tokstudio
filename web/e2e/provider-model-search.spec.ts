@@ -28,9 +28,10 @@ test("Bifrost search preserves input while typing and refocusing until a referen
   let releasePrefix = () => {};
   const prefixResponse = new Promise<void>(resolve => { releasePrefix = resolve; });
   const providers = {
-    title: "模型供应商", description: "", items: [], columns: [], row_operations: [],
-    operations: operations.filter(item => item.resource === "providers" && item.name === "model")
-      .map(item => ({ ...item, path: providersPath })),
+    title: "模型供应商", description: "", columns: [], operations: [],
+    items: [{ id: "supplier-model-test", version: 1, values: { record_kind: "supplier_model", model: "existing-text-model", credential_id: credential.value, provider: "openai", enabled: true, capabilities: [{ operation: "chat" }] }, allowed_actions: ["model"] }],
+    row_operations: operations.filter(item => item.resource === "providers" && item.name === "model")
+      .map(item => ({ ...item, label: "编辑供应商模型", path: providersPath })),
   };
   const responses: Record<string, unknown> = {
     "/api/v1/public/context": { operator, brand, theme: {}, availability: [], payment_methods: [] },
@@ -55,7 +56,7 @@ test("Bifrost search preserves input while typing and refocusing until a referen
   });
 
   await page.goto(`/manage/${operator.id}/providers`);
-  await page.getByRole("button", { name: "添加供应商模型", exact: true }).click();
+  await page.getByRole("button", { name: "编辑供应商模型", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const search = dialog.getByRole("combobox", { name: /Bifrost 参考计价模型/ });
   const modelName = dialog.getByRole("textbox", { name: /供应商模型名称/ });
@@ -63,6 +64,7 @@ test("Bifrost search preserves input while typing and refocusing until a referen
   const miniPriceOption = page.getByRole("option", { name: miniPrice.label, exact: true });
   await dialog.getByRole("combobox", { name: /供应商连接/ }).click();
   await page.getByRole("option", { name: credential.label, exact: true }).click();
+  await modelName.fill("");
 
   await search.click();
   try {
@@ -109,7 +111,7 @@ test("Bifrost search preserves input while typing and refocusing until a referen
 
   await dialog.getByRole("checkbox", { name: "对话", exact: true }).check();
   const saved = page.waitForResponse(response => new URL(response.url()).pathname === providersPath && response.request().method() === "POST");
-  await dialog.getByRole("button", { name: "添加供应商模型", exact: true }).click();
+  await dialog.getByRole("button", { name: "编辑供应商模型", exact: true }).click();
   expect((await saved).request().postDataJSON()).toMatchObject({ configuration: { supplier_model: {
     credential_id: credential.value,
     pricing_reference: price.value,

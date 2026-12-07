@@ -29,6 +29,7 @@ type SupplierConnectionModel struct {
 	SourceModel        string                           `json:"source_model"`
 	Source             string                           `json:"source"`
 	Adapter            string                           `json:"adapter"`
+	BaseURL            string                           `json:"base_url,omitempty"`
 	Capabilities       []modelruntime.Capability        `json:"capabilities"`
 	CapabilitySource   string                           `json:"capability_source"`
 	InputModalities    []string                         `json:"input_modalities,omitempty"`
@@ -91,13 +92,17 @@ func (s CommerceCatalog) supplierConnectionDirectory(ctx context.Context, conn S
 	for _, supplier := range configured {
 		row := SupplierConnectionModel{
 			ID: supplier.ID, Model: supplier.Model, SourceModel: supplier.Model, Source: "legacy",
-			Adapter: supplier.Provider, Capabilities: supplierCapabilities(supplier.Capabilities),
+			Adapter: supplier.Provider, BaseURL: supplierRouteBase(supplier.BaseURL, supplier.Provider), Capabilities: supplierCapabilities(supplier.Capabilities),
 			CapabilitySource: "configured", SupplierModelID: supplier.ID, Version: supplier.Version,
+		}
+		if supplier.SourceModel != "" {
+			row.SourceModel = supplier.SourceModel
 		}
 		if len(routes[supplier.ID]) == 1 {
 			row.PublicModelID = routes[supplier.ID][0].PublicModelID
 		}
-		if supplier.PricingReference != "" {
+		row.ReferenceProvider, row.ReferenceModel = supplier.ReferenceProvider, supplier.ReferenceModel
+		if row.ReferenceProvider == "" && supplier.PricingReference != "" {
 			row.ReferenceProvider, row.ReferenceModel = supplier.CostProvider, supplier.CostModel
 		}
 		existing[row.ID] = row
@@ -105,7 +110,7 @@ func (s CommerceCatalog) supplierConnectionDirectory(ctx context.Context, conn S
 	for _, route := range routes[""] {
 		row := SupplierConnectionModel{
 			ID: "legacy:" + route.ID, Model: route.Model, SourceModel: route.Model, Source: "legacy",
-			Adapter: route.Provider, Capabilities: supplierCapabilities(route.Capabilities),
+			Adapter: route.Provider, BaseURL: legacyUpstreamBase(route), Capabilities: supplierCapabilities(route.Capabilities),
 			CapabilitySource: "configured", PublicModelID: route.PublicModelID, Version: route.Version,
 		}
 		existing[row.ID] = row
@@ -117,6 +122,7 @@ func (s CommerceCatalog) supplierConnectionDirectory(ctx context.Context, conn S
 			return nil, nil, err
 		}
 		row.Version = record.Version
+		row.BaseURL, _ = supplierConnectionModelBase(conn, row.Adapter)
 		legacy, found := existing[row.ID]
 		if row.SupplierModelID != "" {
 			if linked, ok := existing[row.SupplierModelID]; ok {
@@ -138,6 +144,7 @@ func (s CommerceCatalog) supplierConnectionDirectory(ctx context.Context, conn S
 			row.InputTokenLimit, row.OutputTokenLimit, row.ContextLength = 0, 0, 0
 		}
 		if found {
+			row.BaseURL = legacy.BaseURL
 			if row.PublicModelID == "" {
 				row.PublicModelID = legacy.PublicModelID
 			}
@@ -154,8 +161,8 @@ func (s CommerceCatalog) supplierConnectionDirectory(ctx context.Context, conn S
 				clearSupplierVerification(&row)
 			}
 		}
-		if row.Adapter != conn.Adapter || conn.BaseURL == "" ||
-			record.VerificationCredentialVersion != conn.CredentialVersion || record.VerificationBaseURL != conn.BaseURL {
+		if !modelruntime.SameProviderOrigin(conn.BaseURL, row.BaseURL) ||
+			record.VerificationCredentialVersion != conn.CredentialVersion || record.VerificationBaseURL != row.BaseURL {
 			clearSupplierVerification(&row)
 		}
 		result = append(result, row)
@@ -361,7 +368,8 @@ func (s CommerceCatalog) RecordSupplierConnectionVerification(ctx context.Contex
 			return err
 		}
 		if !conn.Enabled || !sameSupplierConnection(conn, selected) || row.Model != model.Model || row.SourceModel != model.SourceModel ||
-			row.Adapter != model.Adapter || !sameSupplierCapabilities(row.Capabilities, model.Capabilities) {
+			row.Adapter != model.Adapter || row.BaseURL != model.BaseURL || !modelruntime.SameProviderOrigin(conn.BaseURL, row.BaseURL) ||
+			!sameSupplierCapabilities(row.Capabilities, model.Capabilities) {
 			return ErrCatalogVersion
 		}
 		if !publicOperation(proof.Operation) || proof.CheckedAt.IsZero() ||
@@ -376,7 +384,7 @@ func (s CommerceCatalog) RecordSupplierConnectionVerification(ctx context.Contex
 			row.VerifiedAt = &proof.CheckedAt
 		}
 		record := previous
-		record.VerificationCredentialVersion, record.VerificationBaseURL = conn.CredentialVersion, conn.BaseURL
+		record.VerificationCredentialVersion, record.VerificationBaseURL = conn.CredentialVersion, row.BaseURL
 		changed, err := cat.writeSupplierDirectoryRow(ctx, conn.ID, row, record, previous)
 		if err != nil {
 			return err

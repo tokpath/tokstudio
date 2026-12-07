@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,56 @@ import (
 // URL to build operation-, model-, and stream-specific request paths.
 func UsesNativeBaseURL(provider string) bool {
 	return provider == string(schemas.Gemini) || provider == string(schemas.Elevenlabs)
+}
+
+var providerVersionPattern = regexp.MustCompile(`^v[0-9]+(?:(?:alpha|beta)[0-9]*)?$`)
+
+// ProviderAPIVersion returns the terminal API version, including preview versions.
+func ProviderAPIVersion(basePath string) string {
+	version := path.Base(basePath)
+	if providerVersionPattern.MatchString(version) {
+		return version
+	}
+	return ""
+}
+
+// DefaultProviderBaseURL supplies the origin and API prefix used by the SDK.
+func DefaultProviderBaseURL(provider string) string {
+	switch provider {
+	case "openai":
+		return "https://api.openai.com/v1"
+	case "anthropic":
+		return "https://api.anthropic.com/v1"
+	case "gemini":
+		return "https://generativelanguage.googleapis.com/v1beta"
+	case "openrouter":
+		return "https://openrouter.ai/api/v1"
+	case "elevenlabs":
+		return "https://api.elevenlabs.io/v1"
+	default:
+		return ""
+	}
+}
+
+func SameProviderOrigin(base, endpoint string) bool {
+	a, e := url.Parse(base)
+	b, err := url.Parse(endpoint)
+	return e == nil && err == nil && sameProviderOrigin(a, b)
+}
+
+func sameProviderOrigin(a, b *url.URL) bool {
+	return a.Scheme == b.Scheme && (a.Scheme == "https" || a.Scheme == "http") && a.Hostname() != "" &&
+		a.User == nil && b.User == nil && strings.EqualFold(a.Hostname(), b.Hostname()) && providerPort(a) == providerPort(b)
+}
+
+func providerPort(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+	if u.Scheme == "https" {
+		return "443"
+	}
+	return "80"
 }
 
 func (b *Bifrost) checkedEndpoint(ctx context.Context, raw string) (*url.URL, error) {
@@ -35,9 +86,7 @@ func nativeBaseURL(provider schemas.ModelProvider, u *url.URL) string {
 	switch provider {
 	case schemas.Gemini:
 		// Gemini expects its version as part of the provider's base URL.
-		switch path.Base(prefix) {
-		case "v1", "v1alpha", "v1beta":
-		default:
+		if ProviderAPIVersion(prefix) == "" {
 			prefix += "/v1beta"
 		}
 	case schemas.Elevenlabs:
@@ -45,6 +94,26 @@ func nativeBaseURL(provider schemas.ModelProvider, u *url.URL) string {
 		prefix = strings.TrimSuffix(prefix, "/v1")
 	}
 	return u.Scheme + "://" + u.Host + prefix
+}
+
+// ElevenLabs prefixes operation paths with /v1 in the SDK. An explicitly
+// versioned gateway still needs the operation path under the selected version.
+func elevenVersionedSpeechEndpoint(base string, request schemas.BifrostSpeechRequest, stream bool) (string, error) {
+	if schemas.IsElevenlabsSoundModel(request.Model) && !stream {
+		return base + "/sound-generation", nil
+	}
+	voice := request.Params.VoiceConfig
+	if voice == nil || voice.Voice == nil || *voice.Voice == "" || *voice.Voice == "." || *voice.Voice == ".." {
+		return "", ErrInvalidRequest
+	}
+	endpoint := base + "/text-to-speech/" + url.PathEscape(*voice.Voice)
+	if stream {
+		return endpoint + "/stream", nil
+	}
+	if request.Params.WithTimestamps != nil && *request.Params.WithTimestamps {
+		return endpoint + "/with-timestamps", nil
+	}
+	return endpoint, nil
 }
 
 const maxIdleProviderBaseClients = 8

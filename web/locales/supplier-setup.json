@@ -1,0 +1,266 @@
+{
+  "接入供应商模型": {
+    "en": "Connect supplier models",
+    "ja": "供給元モデルを接続",
+    "ru": "Подключить модели поставщика",
+    "hi": "आपूर्तिकर्ता के मॉडल जोड़ें",
+    "ms": "Sambungkan model pembekal",
+    "th": "เชื่อมต่อโมเดลผู้ให้บริการ"
+  },
+  "新建连接": {
+    "en": "New connection",
+    "ja": "新しい接続",
+    "ru": "Новое подключение",
+    "hi": "नया कनेक्शन",
+    "ms": "Sambungan baharu",
+    "th": "การเชื่อมต่อใหม่"
+  },
+  "API 密钥": {
+    "en": "API key",
+    "ja": "API キー",
+    "ru": "Ключ API",
+    "hi": "API कुंजी",
+    "ms": "Kunci API",
+    "th": "คีย์ API"
+  },
+  "密钥为空时保留已保存的密钥。": {
+    "en": "Leave this field blank to keep the saved key.",
+    "ja": "空欄にすると保存済みのキーを使用します。",
+    "ru": "Оставьте поле пустым, чтобы сохранить текущий ключ.",
+    "hi": "सहेजी गई कुंजी रखने के लिए यह फ़ील्ड खाली छोड़ें।",
+    "ms": "Biarkan ruang ini kosong untuk menggunakan kunci tersimpan.",
+    "th": "เว้นช่องนี้ว่างไว้เพื่อใช้คีย์ที่บันทึกอยู่"
+  },
+  "原厂模型目录": {
+    "en": "First-party model directory",
+    "ja": "開発元モデルのカタログ",
+    "ru": "Каталог моделей разработчиков",
+    "hi": "मूल प्रदाताओं के मॉडल की निर्देशिका",
+    "ms": "Direktori model penyedia asal",
+    "th": "แค็ตตาล็อกโมเดลจากผู้พัฒนาโดยตรง"
+  },
+  "公司": {
+    "en": "Companies",
+    "ja": "提供元",
+    "ru": "Компании",
+    "hi": "कंपनियाँ",
+    "ms": "Syarikat",
+    "th": "บริษัท"
+  },
+  "搜索公司或模型": {
+    "en": "Search companies or models",
+    "ja": "提供元またはモデルを検索",
+    "ru": "Поиск компаний или моделей",
+    "hi": "कंपनी या मॉडल खोजें",
+    "ms": "Cari syarikat atau model",
+    "th": "ค้นหาบริษัทหรือโมเดล"
+  },
+  "搜索公司、模型名称或 ID": {
+    "en": "Search by company, model name or ID",
+    "ja": "提供元、モデル名、ID で検索",
+    "ru": "Поиск по компании, названию или ID модели",
+    "hi": "कंपनी, मॉडल के नाम या ID से खोजें",
+    "ms": "Cari mengikut syarikat, nama atau ID model",
+    "th": "ค้นหาด้วยบริษัท ชื่อโมเดล หรือ ID"
+  },
+  "选择公司或搜索模型": {
+    "en": "Choose a company or search for a model.",
+    "ja": "提供元を選ぶか、モデルを検索してください。",
+    "ru": "Выберите компанию или найдите модель.",
+    "hi": "कंपनी चुनें या मॉडल खोजें।",
+    "ms": "Pilih syarikat atau cari model.",
+    "th": "เลือกบริษัทหรือค้นหาโมเดล"
+  },
+  "目录暂无模型": {
+    "en": "The directory is empty.",
+    "ja": "カタログにモデルがありません。",
+    "ru": "Каталог пока пуст.",
+    "hi": "निर्देशिका अभी खाली है।",
+    "ms": "Direktori masih kosong.",
+    "th": "แค็ตตาล็อกยังไม่มีโมเดล"
+  },
+  "全选 {company} 当前模型": {
+    "en": "Select all visible {company} models",
+    "ja": "表示中の {company} モデルをすべて選択",
+    "ru": "Выбрать все показанные модели {company}",
+    "hi": "{company} के सभी दिख रहे मॉडल चुनें",
+    "ms": "Pilih semua model {company} yang dipaparkan",
+    "th": "เลือกโมเดล {company} ทั้งหมดที่แสดงอยู่"
+  },
+  "建议协议 {protocol}": {
+    "en": "Suggested protocol {protocol}",
+    "ja": "推奨プロトコル {protocol}",
+    "ru": "Рекомендуемый протокол {protocol}",
+    "hi": "सुझाया गया प्रोटोकॉल {protocol}",
+    "ms": "Protokol disyorkan {protocol}",
+    "th": "โปรโตคอลที่แนะนำ {protocol}"
+  },
+  "建议能力 {operations}": {
+    "en": "Suggested capabilities {operations}",
+    "ja": "推奨機能 {operations}",
+    "ru": "Рекомендуемые возможности {operations}",
+    "hi": "सुझाई गई क्षमताएँ {operations}",
+    "ms": "Keupayaan disyorkan {operations}",
+    "th": "ความสามารถที่แนะนำ {operations}"
+  },
+  "输入模态 {modalities}": {
+    "en": "Input modalities {modalities}",
+    "ja": "入力モダリティ {modalities}",
+    "ru": "Входные модальности {modalities}",
+    "hi": "इनपुट के प्रकार {modalities}",
+    "ms": "Modaliti input {modalities}",
+    "th": "รูปแบบอินพุต {modalities}"
+  },
+  "输出模态 {modalities}": {
+    "en": "Output modalities {modalities}",
+    "ja": "出力モダリティ {modalities}",
+    "ru": "Выходные модальности {modalities}",
+    "hi": "आउटपुट के प्रकार {modalities}",
+    "ms": "Modaliti output {modalities}",
+    "th": "รูปแบบเอาต์พุต {modalities}"
+  },
+  "上下文 {tokens} Token": {
+    "en": "Context {tokens} tokens",
+    "ja": "コンテキスト {tokens} トークン",
+    "ru": "Контекст {tokens} токенов",
+    "hi": "संदर्भ सीमा {tokens} टोकन",
+    "ms": "Konteks {tokens} token",
+    "th": "บริบท {tokens} โทเค็น"
+  },
+  "{currency} / 百万 Token": {
+    "en": "{currency} per million tokens",
+    "ja": "100 万トークンあたり {currency}",
+    "ru": "{currency} за миллион токенов",
+    "hi": "प्रति दस लाख टोकन {currency}",
+    "ms": "{currency} bagi setiap juta token",
+    "th": "{currency} ต่อล้านโทเค็น"
+  },
+  "暂无原厂参考价格": {
+    "en": "First-party reference price unavailable",
+    "ja": "開発元の参考価格は未掲載",
+    "ru": "Справочная цена разработчика недоступна",
+    "hi": "मूल प्रदाता का संदर्भ मूल्य उपलब्ध नहीं है",
+    "ms": "Harga rujukan penyedia asal belum tersedia",
+    "th": "ยังไม่มีราคาอ้างอิงจากผู้พัฒนาโดยตรง"
+  },
+  "超过 {tokens} 输入 Token": {
+    "en": "Above {tokens} input tokens",
+    "ja": "入力が {tokens} トークンを超える場合",
+    "ru": "При вводе свыше {tokens} токенов",
+    "hi": "{tokens} से अधिक इनपुट टोकन",
+    "ms": "Melebihi {tokens} token input",
+    "th": "อินพุตเกิน {tokens} โทเค็น"
+  },
+  "音频输入": {
+    "en": "Audio input",
+    "ja": "音声入力",
+    "ru": "Аудиовход",
+    "hi": "ऑडियो इनपुट",
+    "ms": "Input audio",
+    "th": "อินพุตเสียง"
+  },
+  "音频输出": {
+    "en": "Audio output",
+    "ja": "音声出力",
+    "ru": "Аудиовыход",
+    "hi": "ऑडियो आउटपुट",
+    "ms": "Output audio",
+    "th": "เอาต์พุตเสียง"
+  },
+  "已选模型": {
+    "en": "Selected models",
+    "ja": "選択したモデル",
+    "ru": "Выбранные модели",
+    "hi": "चुने गए मॉडल",
+    "ms": "Model dipilih",
+    "th": "โมเดลที่เลือก"
+  },
+  "已选择 {count} 个模型": {
+    "en": "Selected models ({count})",
+    "ja": "選択したモデル（{count}件）",
+    "ru": "Выбранные модели ({count})",
+    "hi": "चुने गए मॉडल ({count})",
+    "ms": "Model dipilih ({count})",
+    "th": "โมเดลที่เลือก ({count})"
+  },
+  "手动添加模型": {
+    "en": "Add a model manually",
+    "ja": "モデルを手動で追加",
+    "ru": "Добавить модель вручную",
+    "hi": "मॉडल मैन्युअल रूप से जोड़ें",
+    "ms": "Tambah model secara manual",
+    "th": "เพิ่มโมเดลด้วยตนเอง"
+  },
+  "手动模型": {
+    "en": "Manual model",
+    "ja": "手動で追加するモデル",
+    "ru": "Модель для ручного добавления",
+    "hi": "मैन्युअल मॉडल",
+    "ms": "Model manual",
+    "th": "โมเดลที่เพิ่มด้วยตนเอง"
+  },
+  "移除模型": {
+    "en": "Remove model",
+    "ja": "モデルを取り除く",
+    "ru": "Убрать модель",
+    "hi": "मॉडल हटाएँ",
+    "ms": "Alih keluar model",
+    "th": "นำโมเดลออก"
+  },
+  "请填写每行的上游模型 ID，并确认协议和调用能力。": {
+    "en": "Enter the upstream model ID, protocol and capabilities for each row.",
+    "ja": "各行の上流モデル ID、プロトコル、呼び出し機能を指定してください。",
+    "ru": "Укажите в каждой строке ID модели поставщика, протокол и возможности вызова.",
+    "hi": "हर पंक्ति में अपस्ट्रीम मॉडल ID, प्रोटोकॉल और कॉल क्षमताएँ भरें।",
+    "ms": "Masukkan ID model huluan, protokol dan keupayaan panggilan bagi setiap baris.",
+    "th": "ระบุ ID โมเดลต้นทาง โปรโตคอล และความสามารถในการเรียกใช้ของแต่ละแถว"
+  },
+  "同一接口协议下的上游模型 ID 不能重复。": {
+    "en": "Use a distinct upstream model ID for each model on the same protocol.",
+    "ja": "同じプロトコルのモデルには異なる上流モデル ID を指定してください。",
+    "ru": "Укажите разные ID моделей поставщика для одного протокола.",
+    "hi": "एक ही प्रोटोकॉल पर हर मॉडल के लिए अलग अपस्ट्रीम मॉडल ID रखें।",
+    "ms": "Gunakan ID model huluan yang berbeza bagi setiap model pada protokol yang sama.",
+    "th": "ใช้ ID โมเดลต้นทางที่แตกต่างกันสำหรับแต่ละโมเดลในโปรโตคอลเดียวกัน"
+  },
+  "保存供应商模型": {
+    "en": "Save supplier models",
+    "ja": "供給元モデルを保存",
+    "ru": "Сохранить модели поставщика",
+    "hi": "आपूर्तिकर्ता के मॉडल सहेजें",
+    "ms": "Simpan model pembekal",
+    "th": "บันทึกโมเดลผู้ให้บริการ"
+  },
+  "每次最多接入 {count} 个模型。": {
+    "en": "Connect up to {count} models at a time.",
+    "ja": "一度に接続できるモデルは {count} 件までです。",
+    "ru": "За один раз можно подключить до {count} моделей.",
+    "hi": "एक बार में अधिकतम {count} मॉडल जोड़ें।",
+    "ms": "Sambungkan sehingga {count} model pada satu masa.",
+    "th": "เชื่อมต่อโมเดลได้สูงสุด {count} รายการต่อครั้ง"
+  },
+  "供应商模型已保存": {
+    "en": "Supplier models saved",
+    "ja": "供給元モデルを保存しました",
+    "ru": "Модели поставщика сохранены",
+    "hi": "आपूर्तिकर्ता के मॉडल सहेजे गए",
+    "ms": "Model pembekal disimpan",
+    "th": "บันทึกโมเดลผู้ให้บริการแล้ว"
+  },
+  "已创建": {
+    "en": "Created",
+    "ja": "作成済み",
+    "ru": "Создано",
+    "hi": "बनाया गया",
+    "ms": "Dicipta",
+    "th": "สร้างแล้ว"
+  },
+  "已存在": {
+    "en": "Already exists",
+    "ja": "登録済み",
+    "ru": "Уже существует",
+    "hi": "पहले से मौजूद",
+    "ms": "Sudah wujud",
+    "th": "มีอยู่แล้ว"
+  }
+}

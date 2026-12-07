@@ -108,22 +108,7 @@ func (b *Bifrost) checkGeminiVideoURL(ctx context.Context, u *url.URL, secret st
 
 func setGeminiVideoAuth(req *http.Request, origin *url.URL, secret string) {
 	req.Header.Del("x-goog-api-key")
-	if secret != "" && req.URL.Scheme == origin.Scheme && strings.EqualFold(req.URL.Hostname(), origin.Hostname()) &&
-		geminiVideoPort(req.URL) == geminiVideoPort(origin) {
+	if secret != "" && sameProviderOrigin(req.URL, origin) {
 		req.Header.Set("x-goog-api-key", secret)
-	}
-}
-
-func geminiVideoPort(u *url.URL) string {
-	if port := u.Port(); port != "" {
-		return port
-	}
-	switch u.Scheme {
-	case "https":
-		return "443"
-	case "http":
-		return "80"
-	default:
-		return ""
 	}
 }

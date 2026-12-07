@@ -16,7 +16,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { subjectURL, subjectReturnURL } from "./operator-list-state";
 import { FieldHelp } from "./field-help";
-import { BatchOnboarding } from "./batch-onboarding";
+import { SupplierModelSetup } from "./supplier-model-setup";
+import { PublicModelBatchForm } from "./public-model-batch-form";
 import { ChannelInvitationCard } from "./channel-invitation";
 import { OperatorInvoicesScreen } from "./operator-invoices";
 import { OperatorCommissionsScreen } from "./operator-commissions";
@@ -40,7 +41,8 @@ export function OperatorWorkflowScreen({ operatorID, resource, record, supplierP
   return <>
     <div hidden={!!subject}>
       {workflow && <><Heading eyebrow={t(workflow.eyebrow)} title={t(resourceLabel(resource))} description={t(workflow.description)} />{!["business-status","staff","restrictions","notifications","marketing","commissions","gifts","plans","pricing","catalog","providers","routes","operators","procurement","coverage","orders","payments","refunds","withdrawals","disputes","invoices","reconciliation","ledger"].includes(resource) && <WorkflowGuide operatorID={operatorID} resource={resource} />}</>}
-      {resource === "providers" && workspace?.operator.kind === "platform" && session?.kind === "staff" && (workspace.permissions.includes("*") || workspace.permissions.includes("catalog.manage")) && <BatchOnboarding operatorID={operatorID} staffID={session.staff.id} canPrice={workspace.permissions.includes("*") || workspace.permissions.includes("sales.manage")} />}
+      {["providers", "catalog"].includes(resource) && workspace?.operator.kind === "platform" && session?.kind === "staff" && (workspace.permissions.includes("*") || workspace.permissions.includes("catalog.manage")) &&
+        (resource === "providers" ? <SupplierModelSetup key={operatorID} operatorID={operatorID} /> : <PublicModelBatchForm key={operatorID} operatorID={operatorID} />)}
       {resource === "customers" && <ChannelInvitationCard operatorID={operatorID} />}
       <ResourceScreen key={`${operatorID}:${resource}:${supplierPool?.id ?? ""}`} operatorID={operatorID} resource={resource} supplierPool={supplierPool} record={resource === "customers" || resource === "orders" ? undefined : record} embedded={!!workflow} layout={cardResources.has(resource) ? "cards" : "table"} inspectionLinks onInspect={(name, row) => { if (name === "customers" || name === "orders") { const returnTo = window.location.pathname + window.location.search; window.history.pushState(window.history.state, "", subjectURL(operatorID, name, row.id, returnTo)); setSubject({ resource: name, row }); } }} />
     </div>

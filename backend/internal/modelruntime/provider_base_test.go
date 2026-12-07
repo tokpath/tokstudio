@@ -63,10 +63,12 @@ func TestBifrostNativeCustomProviderURLs(t *testing.T) {
 		{"Gemini video retrieval", "gemini", "/gemini", "veo-3.0-generate-001", VideoRetrieve, false, `{}`, ``, job, "/gemini/v1beta/" + job},
 		{"Gemini video download", "gemini", "/gemini", "veo-3.0-generate-001", VideoDownload, false, `{}`, ``, job, "/gemini/v1beta/" + job},
 		{"ElevenLabs speech", "elevenlabs", "/voice/v1/", "eleven_multilingual_v2", Speech, false, speechInput, voice, "", "/voice/v1/text-to-speech/voice_demo?output_format=mp3_44100_128"},
+		{"ElevenLabs explicit version speech", "elevenlabs", "/voice/v2/", "eleven_multilingual_v2", Speech, false, speechInput, voice, "", "/voice/v2/text-to-speech/voice_demo?output_format=mp3_44100_128"},
 		{"ElevenLabs speech stream", "elevenlabs", "/voice", "eleven_multilingual_v2", Speech, true, speechInput, voice, "", "/voice/v1/text-to-speech/voice_demo/stream?output_format=mp3_44100_128"},
 		{"ElevenLabs speech timestamps", "elevenlabs", "/voice", "eleven_multilingual_v2", Speech, false, speechInput, `{"voice":"voice_demo","with_timestamps":true}`, "", "/voice/v1/text-to-speech/voice_demo/with-timestamps?output_format=mp3_44100_128"},
 		{"ElevenLabs sound generation", "elevenlabs", "/voice", "eleven_text_to_sound_v2", Speech, false, speechInput, ``, "", "/voice/v1/sound-generation?output_format=mp3_44100_128"},
 		{"ElevenLabs transcription", "elevenlabs", "/voice/v1", "scribe_v1", Transcription, false, audio, ``, "", "/voice/v1/speech-to-text"},
+		{"ElevenLabs explicit version transcription", "elevenlabs", "/voice/v2", "scribe_v1", Transcription, false, audio, ``, "", "/voice/v2/speech-to-text"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			capability := tc.op

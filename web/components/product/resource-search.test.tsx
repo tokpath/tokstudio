@@ -71,7 +71,7 @@ it("shows which supplier a model uses without adding that column to the key list
   expect(within(keys).queryByRole("columnheader", { name: "供应商" })).toBeNull();
 });
 
-it("shows one search on the provider page and keeps add actions on each section", () => {
+it("shows one search and hides the legacy add actions on the provider page", () => {
   const page: ResourcePage = { search_supported: true, title: "模型供应商", description: "", items: [], columns: [], operations: [
     { name: "credential", label: "添加供应商密钥", method: "POST", path: "/api/v1/operators/operator-search/providers", fields: [] },
     { name: "model", label: "添加供应商模型", method: "POST", path: "/api/v1/operators/operator-search/providers", fields: [] },
@@ -79,8 +79,8 @@ it("shows one search on the provider page and keeps add actions on each section"
   render(<ResourceCollection operatorID="operator-search" resource="providers" page={page} toolbar={<input aria-label="搜索记录" />} />);
   expect(screen.getByRole("heading", { name: "供应商密钥" })).toBeTruthy();
   expect(screen.getAllByRole("textbox", { name: "搜索记录" })).toHaveLength(1);
-  expect(screen.getAllByRole("button", { name: "添加供应商密钥", exact: true })).toHaveLength(1);
-  expect(screen.getAllByRole("button", { name: "添加供应商模型", exact: true })).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "添加供应商密钥", exact: true })).toBeNull();
+  expect(screen.queryByRole("button", { name: "添加供应商模型", exact: true })).toBeNull();
 });
 
 it("forwards refund queries to the server and preserves its complete case context", async () => {

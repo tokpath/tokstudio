@@ -1,8 +1,14 @@
 import { isAuditList } from "./request-audit";
 
 const auditRangeKeys = ["from", "to", "supplier", "currency", "basis", "accepted_month"] as const;
-export type ResourceFilter = { q: string; status: string; view: string; section?: string; include_auxiliary?: string } & Partial<Record<typeof auditRangeKeys[number], string>>;
+const supplierModelSortKeys = ["name", "supplier_name", "provider", "model"] as const;
+export type SupplierModelSortKey = typeof supplierModelSortKeys[number];
+export type ResourceFilter = { q: string; status: string; view: string; section?: string; include_auxiliary?: string; sort?: SupplierModelSortKey; direction?: "asc" | "desc" } & Partial<Record<typeof auditRangeKeys[number], string>>;
 export type ResourceListState = ResourceFilter & { cursor: string; history: string[] };
+
+export function isSupplierModelSortKey(key: string): key is SupplierModelSortKey {
+  return supplierModelSortKeys.some(field => field === key);
+}
 
 export function withControlledView(state: ResourceListState, controlledView?: string): ResourceListState {
   return controlledView === undefined ? state : { ...state, view: controlledView };
@@ -39,7 +45,7 @@ const parentSectionResources = new Set(["payments", "receipt-valuations", "commi
 export function arrivingListState(resource: string, controlledView: string | undefined, fromAnotherPage: boolean): ResourceListState {
   const read = readResourceListState();
   const name = resource.split("/")[0];
-  if (!fromAnotherPage) {
+  if (!fromAnotherPage || name === "providers") {
     const oldFeeFilter = name === "payments" && ["pending", "confirmed"].includes(read.status);
     return withControlledView(oldFeeFilter ? { ...read, status: "", cursor: "", history: [] } : read, controlledView);
   }
@@ -52,18 +58,20 @@ export function readResourceListState(): ResourceListState {
   const returnTo = params.get("returnTo");
   if (typeof window !== "undefined" && params.has("record") && returnTo?.startsWith(window.location.pathname + "?")) params = new URLSearchParams(returnTo.slice(returnTo.indexOf("?") + 1));
   const cursor = params.get("cursor") || "";
+  const sort = params.get("sort") || "";
+  const direction = params.get("direction");
   const storedPage = typeof window === "undefined" ? undefined : window.history.state?.tokenhubAuditPage;
   const history = storedPage && storedPage.href === window.location.href && storedPage.cursor === cursor && Array.isArray(storedPage.previous)
     ? storedPage.previous as string[]
     : params.getAll("previous");
   const audit = Object.fromEntries(auditRangeKeys.flatMap(key => params.get(key) ? [[key, params.get(key)]] : []));
-  return { ...audit, ...(params.get("include_auxiliary") === "true" ? {include_auxiliary:"true"} : {}), ...(params.has("section") ? {section:params.get("section") || "orders"} : {}), q: params.get("q") || "", status: params.get("status") || "", view: params.get("view") || "", cursor, history };
+  return { ...audit, ...(isSupplierModelSortKey(sort) ? { sort, direction: direction === "desc" ? "desc" : "asc" } : {}), ...(params.get("include_auxiliary") === "true" ? {include_auxiliary:"true"} : {}), ...(params.has("section") ? {section:params.get("section") || "orders"} : {}), q: params.get("q") || "", status: params.get("status") || "", view: params.get("view") || "", cursor, history };
 }
 
 export function updateResourceListURL(state: ResourceListState, resourceName: string) {
   if (typeof window === "undefined" || !/^\/(manage|workspace)\//.test(window.location.pathname)) return;
   const url = new URL(window.location.href);
-  const keys = ["q", "status", "view", "section", "cursor", "include_auxiliary", ...(isAuditList(resourceName) ? auditRangeKeys : [])] as const;
+  const keys = ["q", "status", "view", "section", "cursor", "include_auxiliary", ...(resourceName === "providers" ? ["sort", "direction"] as const : []), ...(isAuditList(resourceName) ? auditRangeKeys : [])] as const;
   for (const key of keys) {
     if (key === "section" && parentSectionResources.has(resourceName)) continue;
     if (state[key]) url.searchParams.set(key, state[key]); else url.searchParams.delete(key);

@@ -165,7 +165,7 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
 
   const menu = open && box ? <ul ref={list} id={listId} role="listbox" aria-label={label} aria-busy={explicitChoice && loading || undefined} data-record-picker-menu="" style={{ top: box.top, left: box.left, width: box.width, pointerEvents: "auto" }} className="pointer-events-auto fixed z-[80] max-h-60 overflow-auto overscroll-contain rounded-control border border-hairline bg-canvas-raised py-1 text-sm shadow-lg">
     {choices.map((item, index) => <li key={item === emptyChoice ? `${listId}-empty` : item.value}>
-      <button id={choiceId(index)} type="button" tabIndex={explicitChoice ? -1 : undefined} role="option" aria-selected={item.value === value} className={`block min-h-11 w-full px-3 text-left hover:bg-canvas ${item === emptyChoice ? "text-ink-secondary" : ""} ${index === activeIndex ? "bg-canvas" : ""}`} onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}>{item.label}</button>
+      <button id={choiceId(index)} type="button" value={item.value} tabIndex={explicitChoice ? -1 : undefined} role="option" aria-selected={item.value === value} className={`block min-h-11 w-full px-3 text-left hover:bg-canvas ${item === emptyChoice ? "text-ink-secondary" : ""} ${index === activeIndex ? "bg-canvas" : ""}`} onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}>{item.label}</button>
     </li>)}
     {loading && <li className="px-3 py-2 text-xs text-ink-mute">{loadingLabel}</li>}
     {onMore && moreLabel && <li className="px-2 py-1"><Button type="button" size="sm" variant="outline" disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={onMore}>{moreLabel}</Button></li>}

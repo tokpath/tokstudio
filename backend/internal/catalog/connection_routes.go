@@ -39,13 +39,20 @@ func (s CommerceCatalog) legacySupplierDefinitions(ctx context.Context, credenti
 
 func supplierRouteBase(raw, adapter string) string {
 	if raw == "" {
-		return supplierAdapterDefaults[adapter]
+		return modelruntime.DefaultProviderBaseURL(adapter)
 	}
-	base, _, err := NormalizeSupplierConnectionURL(raw, adapter)
+	u, err := parseSupplierBaseURL(raw)
 	if err != nil {
 		return ""
 	}
-	return base
+	if modelruntime.UsesNativeBaseURL(adapter) && modelruntime.ProviderAPIVersion(u.Path) == "" {
+		base, _, err := NormalizeSupplierConnectionURL(raw, adapter)
+		if err != nil {
+			return ""
+		}
+		return base
+	}
+	return u.String()
 }
 
 func legacyUpstreamBase(route UpstreamModel) string {
@@ -59,7 +66,7 @@ func legacyUpstreamBase(route UpstreamModel) string {
 		return ""
 	}
 	if len(route.Endpoints) == 0 {
-		return supplierAdapterDefaults[route.Provider]
+		return modelruntime.DefaultProviderBaseURL(route.Provider)
 	}
 	paths := supplierEndpoints(SupplierModel{Provider: route.Provider, BaseURL: "base"})
 	var base string
@@ -100,7 +107,7 @@ func (s CommerceCatalog) resolveLegacySupplierEndpoint(ctx context.Context, conn
 		}
 	}
 	for _, route := range routes {
-		if !merge(legacyUpstreamBase(route), route.Provider) || !supplierConnectionRouteAllowed(base, adapter, route) {
+		if !merge(legacyUpstreamBase(route), route.Provider) || !supplierConnectionRouteAllowed(base, route) {
 			return nil
 		}
 	}
@@ -108,14 +115,32 @@ func (s CommerceCatalog) resolveLegacySupplierEndpoint(ctx context.Context, conn
 	return nil
 }
 
+func (s CommerceCatalog) checkLegacySupplierDestination(ctx context.Context, id, base string) error {
+	models, routes, err := s.legacySupplierDefinitions(ctx, id)
+	if err != nil {
+		return err
+	}
+	for _, model := range models {
+		if !modelruntime.SameProviderOrigin(base, supplierRouteBase(model.BaseURL, model.Provider)) {
+			return ErrSupplierConnectionEndpoint
+		}
+	}
+	for _, route := range routes {
+		if !supplierConnectionRouteAllowed(base, route) {
+			return ErrSupplierConnectionEndpoint
+		}
+	}
+	return nil
+}
+
 func (s CommerceCatalog) checkSupplierConnectionModel(ctx context.Context, model SupplierModel) error {
 	var connection SupplierConnection
-	if err := s.DB.WithContext(ctx).Table("tokenhub_supplier_connections").Select("base_url,adapter").
+	if err := s.DB.WithContext(ctx).Table("tokenhub_supplier_connections").Select("base_url").
 		Where("credential_id=?", model.CredentialID).Find(&connection).Error; err != nil {
 		return err
 	}
 	if connection.BaseURL != "" &&
-		(connection.Adapter != model.Provider || connection.BaseURL != supplierRouteBase(model.BaseURL, model.Provider)) {
+		!modelruntime.SameProviderOrigin(connection.BaseURL, supplierRouteBase(model.BaseURL, model.Provider)) {
 		return ErrSupplierConnectionEndpoint
 	}
 	return nil
@@ -123,26 +148,26 @@ func (s CommerceCatalog) checkSupplierConnectionModel(ctx context.Context, model
 
 func (s CommerceCatalog) checkSupplierConnectionRoute(ctx context.Context, route UpstreamModel) error {
 	var connection SupplierConnection
-	if err := s.DB.WithContext(ctx).Table("tokenhub_supplier_connections").Select("base_url,adapter").
+	if err := s.DB.WithContext(ctx).Table("tokenhub_supplier_connections").Select("base_url").
 		Where("credential_id=?", route.CredentialID).Find(&connection).Error; err != nil {
 		return err
 	}
-	if connection.BaseURL != "" && !supplierConnectionRouteAllowed(connection.BaseURL, connection.Adapter, route) {
+	if connection.BaseURL != "" && !supplierConnectionRouteAllowed(connection.BaseURL, route) {
 		return ErrSupplierConnectionEndpoint
 	}
 	return nil
 }
 
-func supplierConnectionRouteAllowed(base, adapter string, route UpstreamModel) bool {
-	if route.Provider != adapter || route.SubscriptionKind != "" || base != legacyUpstreamBase(route) {
+func supplierConnectionRouteAllowed(base string, route UpstreamModel) bool {
+	if route.SubscriptionKind != "" || !modelruntime.SameProviderOrigin(base, legacyUpstreamBase(route)) {
 		return false
 	}
-	if modelruntime.UsesNativeBaseURL(adapter) {
+	if modelruntime.UsesNativeBaseURL(route.Provider) {
 		return true
 	}
 	// Runtime uses provider defaults when an operation has no exact endpoint.
 	// Cover all configured capabilities (including retrieval for video tasks).
-	if base != supplierAdapterDefaults[adapter] {
+	if !modelruntime.SameProviderOrigin(base, modelruntime.DefaultProviderBaseURL(route.Provider)) {
 		for _, cap := range route.Capabilities {
 			if route.Endpoints[cap.Operation] == "" ||
 				cap.Operation == modelruntime.Video && (route.Endpoints[modelruntime.VideoRetrieve] == "" || route.Endpoints[modelruntime.VideoDownload] == "") {

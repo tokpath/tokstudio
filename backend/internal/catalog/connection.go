@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	platformcrypto "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -23,6 +24,7 @@ type SupplierConnection struct {
 	ID                string     `json:"id"`
 	Name              string     `json:"name"`
 	BaseURL           string     `json:"base_url"`
+	BaseRoot          string     `json:"-"`
 	Adapter           string     `json:"adapter"`
 	ProviderID        string     `json:"provider_id"`
 	CredentialID      string     `json:"credential_id"`
@@ -46,36 +48,54 @@ type SupplierConnectionInput struct {
 	ExpectedVersion uint64 `json:"expected_version"`
 }
 
-var supplierAdapterDefaults = map[string]string{
-	"openai":     "https://api.openai.com/v1",
-	"anthropic":  "https://api.anthropic.com/v1",
-	"gemini":     "https://generativelanguage.googleapis.com/v1beta",
-	"openrouter": "https://openrouter.ai/api/v1",
-	"elevenlabs": "https://api.elevenlabs.io/v1",
-}
-
-// NormalizeSupplierConnectionURL treats the URL as a base and selects native
-// adapters by exact hostname. Custom hosts use the explicitly selected adapter.
-func NormalizeSupplierConnectionURL(raw, adapter string) (string, string, error) {
-	raw, adapter = strings.TrimSpace(raw), strings.TrimSpace(adapter)
+func parseSupplierBaseURL(raw string) (*url.URL, error) {
+	raw = strings.TrimSpace(raw)
+	if raw != "" && !strings.Contains(raw, "://") {
+		if strings.HasPrefix(raw, "/") {
+			return nil, ErrInvalidInput
+		}
+		raw = "https://" + raw
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Hostname() == "" || u.Opaque != "" || u.User != nil || u.ForceQuery || u.RawQuery != "" ||
 		u.RawPath != "" || strings.ContainsAny(raw, "#\\%") || strings.HasSuffix(u.Host, ":") {
-		return "", "", ErrInvalidInput
+		return nil, ErrInvalidInput
 	}
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	if host == "" || u.Scheme != "https" && (u.Scheme != "http" || host != "localhost" && host != "127.0.0.1" && host != "::1") {
-		return "", "", ErrInvalidInput
+		return nil, ErrInvalidInput
 	}
 	port := u.Port()
 	if port != "" {
 		value, err := strconv.ParseUint(port, 10, 16)
 		if err != nil || value == 0 {
-			return "", "", ErrInvalidInput
+			return nil, ErrInvalidInput
 		}
 	}
+	if port != "" {
+		u.Host = net.JoinHostPort(host, port)
+	} else if strings.Contains(host, ":") {
+		u.Host = "[" + host + "]"
+	} else {
+		u.Host = host
+	}
+	u.Path = strings.TrimRight(u.Path, "/")
+	if u.Path != "" && u.Path != path.Clean(u.Path) {
+		return nil, ErrInvalidInput
+	}
+	return u, nil
+}
+
+// NormalizeSupplierConnectionURL keeps an explicit version and completes an
+// unversioned host or gateway prefix for the selected protocol.
+func NormalizeSupplierConnectionURL(raw, adapter string) (string, string, error) {
+	u, err := parseSupplierBaseURL(raw)
+	if err != nil {
+		return "", "", err
+	}
+	adapter = strings.TrimSpace(adapter)
 	if adapter == "" {
-		switch host {
+		switch u.Hostname() {
 		case "api.openai.com":
 			adapter = "openai"
 		case "api.anthropic.com":
@@ -90,47 +110,42 @@ func NormalizeSupplierConnectionURL(raw, adapter string) (string, string, error)
 			return "", "", ErrSupplierAdapterRequired
 		}
 	}
-	if supplierAdapterDefaults[adapter] == "" {
+	if modelruntime.DefaultProviderBaseURL(adapter) == "" {
 		return "", "", ErrInvalidInput
 	}
-	if port != "" {
-		u.Host = net.JoinHostPort(host, port)
-	} else if strings.Contains(host, ":") {
-		u.Host = "[" + host + "]"
-	} else {
-		u.Host = host
-	}
-	u.Path = strings.TrimRight(u.Path, "/")
-	if u.Path != "" && u.Path != path.Clean(u.Path) {
-		return "", "", ErrInvalidInput
-	}
-	switch adapter {
-	case "gemini":
-		switch path.Base(u.Path) {
-		case "v1", "v1beta", "v1alpha":
-		default:
+	openAICompatibilityPath := adapter == "openai" && path.Base(u.Path) == "openai" && modelruntime.ProviderAPIVersion(path.Dir(u.Path)) != ""
+	if modelruntime.ProviderAPIVersion(u.Path) == "" && !openAICompatibilityPath {
+		switch adapter {
+		case "gemini":
 			u.Path += "/v1beta"
-		}
-	case "elevenlabs":
-		if path.Base(u.Path) != "v1" {
+		case "openrouter":
+			if path.Base(u.Path) != "api" {
+				u.Path += "/api"
+			}
 			u.Path += "/v1"
-		}
-	case "openrouter":
-		if u.Path == "" && (host == "openrouter.ai" || host == "eu.openrouter.ai") {
-			u.Path = "/api/v1"
-		}
-	case "openai", "anthropic":
-		if u.Path == "" && (host == "api.openai.com" || host == "api.anthropic.com") {
-			u.Path = "/v1"
+		default:
+			u.Path += "/v1"
 		}
 	}
 	return u.String(), adapter, nil
 }
 
+func supplierConnectionModelBase(conn SupplierConnection, adapter string) (string, error) {
+	if adapter == conn.Adapter {
+		return conn.BaseURL, nil
+	}
+	root := conn.BaseRoot
+	if root == "" {
+		root = conn.BaseURL
+	}
+	base, _, err := NormalizeSupplierConnectionURL(root, adapter)
+	return base, err
+}
+
 func (s CommerceCatalog) supplierConnectionsQuery(ctx context.Context, actor string) *gorm.DB {
 	return s.DB.WithContext(ctx).Table("tokenhub_provider_credentials AS c").
 		Select(`c.id,c.name,c.provider_id,c.id AS credential_id,c.version AS credential_version,c.enabled,
-			COALESCE(sc.base_url,'') AS base_url, COALESCE(sc.adapter,'') AS adapter,
+			COALESCE(sc.base_url,'') AS base_url, COALESCE(sc.base_root,'') AS base_root, COALESCE(sc.adapter,'') AS adapter,
 			COALESCE(sc.version,0) AS version,COALESCE(sc.revision,0) AS revision,
 			CASE WHEN sc.discovery_credential_version=c.version THEN sc.discovered_at END AS discovered_at,
 			CASE WHEN sc.discovery_credential_version=c.version THEN sc.discovery_status ELSE '' END AS discovery_status`).
@@ -184,10 +199,25 @@ func (s CommerceCatalog) SaveSupplierConnection(ctx context.Context, actor strin
 	if !s.platform(actor) {
 		return SupplierConnection{}, ErrCatalogForbidden
 	}
+	var out SupplierConnection
+	err := s.mutate(ctx, func(tx CommerceCatalog) error {
+		var err error
+		out, err = tx.saveSupplierConnection(ctx, actor, in)
+		return err
+	})
+	return out, err
+}
+
+func (s CommerceCatalog) saveSupplierConnection(ctx context.Context, actor string, in SupplierConnectionInput) (SupplierConnection, error) {
 	base, adapter, err := NormalizeSupplierConnectionURL(in.BaseURL, in.Adapter)
 	if err != nil {
 		return SupplierConnection{}, err
 	}
+	address, err := parseSupplierBaseURL(in.BaseURL)
+	if err != nil {
+		return SupplierConnection{}, err
+	}
+	root := address.String()
 	in.Name, in.APIKey = strings.TrimSpace(in.Name), strings.TrimSpace(in.APIKey)
 	if in.Name == "" || !validSupplierAPIKey(in.APIKey) ||
 		len(in.APIKey) >= 8 && (strings.Contains(in.Name, in.APIKey) || strings.Contains(base, in.APIKey)) {
@@ -199,62 +229,62 @@ func (s CommerceCatalog) SaveSupplierConnection(ctx context.Context, actor strin
 	if in.ID == "" {
 		in.ID = in.CredentialID
 	}
-	var out SupplierConnection
-	err = s.mutate(ctx, func(tx CommerceCatalog) error {
-		current := SupplierConnection{Enabled: true}
-		id, providerID := in.ID, ""
-		if id != "" {
-			var err error
-			current, err = tx.LockSupplierConnection(ctx, actor, id)
-			if err != nil {
-				return err
+	current := SupplierConnection{Enabled: true}
+	id, providerID := in.ID, ""
+	if id != "" {
+		current, err = s.LockSupplierConnection(ctx, actor, id)
+		if err != nil {
+			return SupplierConnection{}, err
+		}
+		if current.Version != in.ExpectedVersion {
+			return SupplierConnection{}, ErrCatalogVersion
+		}
+		if current.Legacy {
+			if err := s.checkLegacySupplierDestination(ctx, id, base); err != nil {
+				return SupplierConnection{}, err
 			}
-			if current.Version != in.ExpectedVersion {
-				return ErrCatalogVersion
+			if current.Adapter == adapter && root == current.BaseURL {
+				base = current.BaseURL
 			}
-			if current.BaseURL != base || current.Adapter != adapter {
-				// An unused legacy key can be registered with a fresh secret.
-				if !current.Legacy || current.BaseURL != "" || in.APIKey == "" {
-					return ErrSupplierConnectionEndpoint
-				}
-				supplier, routes, err := tx.legacySupplierDefinitions(ctx, id)
-				if err != nil {
-					return err
-				}
-				if len(supplier)+len(routes) > 0 {
-					return ErrSupplierConnectionEndpoint
-				}
-			}
-			providerID = current.ProviderID
 		} else {
-			if in.ExpectedVersion != 0 || in.APIKey == "" {
-				return ErrInvalidInput
+			if current.Adapter != adapter || base != current.BaseURL && root != current.BaseURL && root != current.BaseRoot {
+				return SupplierConnection{}, ErrSupplierConnectionEndpoint
 			}
-			id, providerID = uuid.NewString(), uuid.NewString()
+			base, root = current.BaseURL, current.BaseRoot
 		}
-		enabled := current.Enabled
-		if in.Enabled != nil {
-			enabled = *in.Enabled
+		providerID = current.ProviderID
+	} else {
+		if in.ExpectedVersion != 0 || in.APIKey == "" {
+			return SupplierConnection{}, ErrInvalidInput
 		}
-		if current.CredentialVersion == 0 || in.APIKey != "" || in.Name != current.Name || enabled != current.Enabled {
-			if _, err := tx.saveCredential(ctx, actor, id, providerID, in.Name, in.APIKey, enabled, current.CredentialVersion); err != nil {
-				return err
-			}
+		id, providerID = uuid.NewString(), uuid.NewString()
+	}
+	enabled := current.Enabled
+	if in.Enabled != nil {
+		enabled = *in.Enabled
+	}
+	if current.Version > 0 && in.APIKey == "" && in.Name == current.Name && enabled == current.Enabled {
+		return current, nil
+	}
+	if current.CredentialVersion == 0 || in.APIKey != "" || in.Name != current.Name || enabled != current.Enabled {
+		if _, err := s.saveCredential(ctx, actor, id, providerID, in.Name, in.APIKey, enabled, current.CredentialVersion); err != nil {
+			return SupplierConnection{}, err
 		}
-		fields := map[string]any{"base_url": base, "adapter": adapter, "version": current.Version + 1, "revision": current.Revision + 1}
-		query := tx.DB.WithContext(ctx).Table("tokenhub_supplier_connections")
-		if current.Version == 0 {
-			fields["operator_id"], fields["credential_id"] = actor, id
-			err = query.Create(fields).Error
-		} else {
-			err = query.Where("operator_id=? AND credential_id=?", actor, id).Updates(fields).Error
-		}
-		if err == nil {
-			out, err = tx.SupplierConnection(ctx, actor, id)
-		}
-		return err
-	})
-	return out, err
+	}
+	fields := map[string]any{
+		"base_url": base, "base_root": root, "adapter": adapter, "version": current.Version + 1, "revision": current.Revision + 1,
+	}
+	query := s.DB.WithContext(ctx).Table("tokenhub_supplier_connections")
+	if current.Version == 0 {
+		fields["operator_id"], fields["credential_id"] = actor, id
+		err = query.Create(fields).Error
+	} else {
+		err = query.Where("operator_id=? AND credential_id=?", actor, id).Updates(fields).Error
+	}
+	if err != nil {
+		return SupplierConnection{}, err
+	}
+	return s.SupplierConnection(ctx, actor, id)
 }
 
 func validSupplierAPIKey(key string) bool {

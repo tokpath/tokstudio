@@ -216,7 +216,9 @@ func (a *Application) planOnboardingRow(ctx context.Context, cat catalog.Commerc
 	if err != nil {
 		return review, plan, err
 	}
-	activeRoutes := slices.DeleteFunc(slices.Clone(routes), func(route catalog.UpstreamModel) bool { return route.Detached })
+	activeRoutes := slices.DeleteFunc(slices.Clone(routes), func(route catalog.UpstreamModel) bool {
+		return route.Detached || route.Provider != item.Adapter
+	})
 	review.PublicModelID = onboardingPublicID(*item, input, activeRoutes)
 	buyers := make([]string, len(input.Targets))
 	for i, target := range input.Targets {
@@ -227,7 +229,8 @@ func (a *Application) planOnboardingRow(ctx context.Context, cat catalog.Commerc
 		return review, plan, err
 	}
 	plan.CatalogFingerprint = a.temporaryFingerprint("onboarding-catalog", state)
-	public, route, supplier := state.Public, matchingOnboardingRoute(activeRoutes, review.PublicModelID), matchingOnboardingSupplier(state.Suppliers, *item)
+	selectedSuppliers := slices.DeleteFunc(slices.Clone(state.Suppliers), func(model catalog.SupplierModel) bool { return model.Provider != item.Adapter })
+	public, route, supplier := state.Public, matchingOnboardingRoute(activeRoutes, review.PublicModelID), matchingOnboardingSupplier(selectedSuppliers, *item)
 	if public != nil {
 		review.Existing = &onboardingExisting{PublicModelVersion: public.Version, Enabled: public.Enabled, RouteIDs: []string{}, RoutingStrategy: state.Routing.Strategy, Listed: state.Listing.Enabled}
 		for _, route := range state.Routes {
@@ -251,14 +254,13 @@ func (a *Application) planOnboardingRow(ctx context.Context, cat catalog.Commerc
 		(ref == nil || public.Identity != onboardingPublicIdentity(public.ID, ref)) {
 		review.issue("公开模型标识已存在，请明确选择已有模型或填写新的标识。")
 	}
-	if !conn.Enabled || conn.BaseURL == "" || conn.Adapter == "" {
+	if !conn.Enabled || item.Adapter == "" || !modelruntime.SameProviderOrigin(conn.BaseURL, item.BaseURL) {
 		review.issue("供应商连接未启用或协议未确定。")
 	}
-	if conn.Adapter != "" && item.Adapter != "" && conn.Adapter != item.Adapter {
-		review.issue("供应商目录使用了不同的协议，请重新同步。")
-	}
+	lineConnection := conn
+	lineConnection.BaseURL, lineConnection.Adapter = item.BaseURL, item.Adapter
 
-	capabilities := onboardingCapabilities(&review, conn, *item, input.Operations, ref, route)
+	capabilities := onboardingCapabilities(&review, lineConnection, *item, input.Operations, ref, route)
 	for _, capability := range capabilities {
 		if !slices.Contains(review.Operations, capability.Operation) {
 			review.Operations = append(review.Operations, capability.Operation)
@@ -286,10 +288,12 @@ func (a *Application) planOnboardingRow(ctx context.Context, cat catalog.Commerc
 	} else {
 		plan.AppendRoute = true
 		review.difference("拟追加供应商线路。")
-		if slices.ContainsFunc(routes, func(route catalog.UpstreamModel) bool { return route.PublicModelID == public.ID && route.Detached }) {
+		if slices.ContainsFunc(routes, func(route catalog.UpstreamModel) bool {
+			return route.PublicModelID == public.ID && route.Provider == item.Adapter && route.Detached
+		}) {
 			review.issue("此连接的线路曾被移除，请在路由配置中处理重新启用。")
 		}
-		if supplier == nil && len(state.Suppliers) > 0 {
+		if supplier == nil && len(selectedSuppliers) > 0 {
 			review.issue("连接内有多个已有供应商模型配置，请先核对。")
 		}
 		if supplier != nil {
@@ -299,7 +303,7 @@ func (a *Application) planOnboardingRow(ctx context.Context, cat catalog.Commerc
 			}
 		} else {
 			plan.SupplierModelID = uuid.NewSHA1(uuid.NameSpaceOID, []byte("onboarding:"+conn.ID+":"+item.ID)).String()
-			plan.NewSupplier = &catalog.SupplierModel{ID: plan.SupplierModelID, ProviderID: conn.ProviderID, CredentialID: conn.CredentialID, BaseURL: conn.BaseURL, Provider: conn.Adapter, Model: item.Model, Capabilities: capabilities, Enabled: true}
+			plan.NewSupplier = &catalog.SupplierModel{ID: plan.SupplierModelID, ProviderID: conn.ProviderID, CredentialID: conn.CredentialID, BaseURL: item.BaseURL, Provider: item.Adapter, Model: item.Model, Capabilities: capabilities, Enabled: true}
 			if len(capabilities) > 0 && !catalog.SupplierSupportsModel(*plan.NewSupplier, *public) {
 				review.issue("供应商线路能力与已有公开模型不兼容。")
 			}
@@ -315,7 +319,7 @@ func (a *Application) planOnboardingRow(ctx context.Context, cat catalog.Commerc
 	}
 	planOnboardingAvailability(&review, &plan, state, input)
 	meters := public.BillingComponents()
-	media, err := onboardingMediaRates(ctx, pricing, conn, *item, *public, ref)
+	media, err := onboardingMediaRates(ctx, pricing, lineConnection, *item, *public, ref)
 	if err != nil {
 		return review, plan, err
 	}
@@ -520,19 +524,7 @@ func onboardingTypicalOperation(ref *modelpricing.DirectoryModel, op modelruntim
 }
 
 func onboardingAdapterSupports(adapter string, op modelruntime.Operation) bool {
-	switch adapter {
-	case "anthropic":
-		return op == modelruntime.Chat || op == modelruntime.Responses
-	case "gemini":
-		return op == modelruntime.Chat || op == modelruntime.Embedding || op == modelruntime.Image || op == modelruntime.Video || op == modelruntime.Speech
-	case "openrouter":
-		return op == modelruntime.Chat || op == modelruntime.Responses || op == modelruntime.Embedding
-	case "elevenlabs":
-		return op == modelruntime.Speech || op == modelruntime.Transcription
-	case "openai":
-		return modelruntime.DefaultBilling(op).Valid(op)
-	}
-	return false
+	return catalog.SupplierAdapterSupports(adapter, op)
 }
 
 func standardOnboardingEndpoint(conn catalog.SupplierConnection) bool {

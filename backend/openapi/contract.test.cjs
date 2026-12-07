@@ -612,3 +612,20 @@ test('supplier onboarding separates directory reads, paid validation, preview an
     assert.ok(command.parameters.some(param => param.$ref === '#/components/parameters/IdempotencyKey'));
   }
 });
+
+test('supplier setup and public draft creation are separate catalog operations', () => {
+  const supplier = body('supplier-model-batches');
+  assert.equal(supplier.properties.api_key.writeOnly, true);
+  assert.equal(supplier.properties.models.maxItems, 200);
+  assert.ok(supplier.properties.models.items.required.includes('operations'));
+  assert.deepEqual(body('public-model-batches').required, ['model_ids']);
+  for (const route of ['supplier-model-batches','public-model-batches']) {
+    const endpoint=operation(route);
+    assert.equal(endpoint['x-required-permission'],'catalog.manage');
+    assert.equal(endpoint['x-platform-only'],true);
+    assert.ok(endpoint.parameters.some(p=>p.$ref==='#/components/parameters/IdempotencyKey'));
+  }
+  const directory=operation('supplier-model-directory','get');
+  assert.ok(directory.parameters.some(p=>p.name==='provider' && p.explode));
+  assert.ok(document.components.schemas.SupplierModelDirectoryItem.properties.pricing);
+});

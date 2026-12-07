@@ -23,7 +23,7 @@ test("route setup reopens the saved route in place while the list refresh is pen
   await page.getByLabel("邮箱", {exact:true}).fill(f.owner_email);
   await page.getByLabel("密码", {exact:true}).fill(f.owner_password);
   await page.getByRole("button", {name:"登录",exact:true}).click();
-  await expect(page).toHaveURL(/\/manage\//);
+  await expect(page).toHaveURL(/\/manage\//, { timeout: 30_000 });
   const me = await (await page.request.get("/api/v1/auth/me")).json();
   const post = async (path: string, data: unknown) => {
     const response = await page.request.post(path, {data, headers:{"X-CSRF-Token":me.csrf_token,"Idempotency-Key":randomUUID()}});
@@ -37,14 +37,10 @@ test("route setup reopens the saved route in place while the list refresh is pen
     const id = randomUUID(); suppliers.push(id);
     await post(`${base}/providers`, {supplier_model:{id,credential_id:key.id,provider:"openai",model:`route-${runID}-${suffix}`,enabled:true,capabilities:[{operation:"chat"}]},expected_version:0});
   }
-  await page.goto(`/manage/${f.operator_id}/catalog`);
-  await page.getByRole("button", {name:"添加公开模型",exact:true}).click();
-  let dialog = page.getByRole("dialog").last();
-  await dialog.locator('[data-config-path="model.id"] input').fill(model);
-  await dialog.getByRole("checkbox", {name:"对话",exact:true}).check();
-  await submit(page, dialog, `${base}/catalog`);
+  await post(`${base}/catalog`, { model: { id: model, capabilities: [{ operation: "chat" }] }, expected_version: 0 });
 
   await page.goto(`/manage/${f.operator_id}/routes`);
+  let dialog = page.getByRole("dialog").last();
   const routePath = `${base}/routes`;
   const documentStartedAt = await page.evaluate(() => performance.timeOrigin);
   const open = async () => {

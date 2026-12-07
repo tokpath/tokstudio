@@ -1,0 +1,71 @@
+package portal
+
+import (
+	"context"
+	"net/http"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+)
+
+func TestPostgresPublicModelBatchPreservesExistingAndInheritsFirstRouteCapabilities(t *testing.T) {
+	f := setupPortal(t)
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	ctx := context.Background()
+	operator := f.a.Installation.OperatorID
+	base := "/v1/operators/" + operator
+	post := func(ids []string, key string) (int, map[string]any) {
+		t.Helper()
+		code, out, _ := f.call(t, "POST", base+"/public-model-batches", map[string]any{"model_ids": ids}, key)
+		return code, out
+	}
+	batch := []string{"batch-embedding", "  batch-other ", "batch-embedding"}
+	key := uuid.NewString()
+	for _, action := range []struct{ key, status string }{{key, "created"}, {key, "created"}, {uuid.NewString(), "existing"}} {
+		status, out := post(batch, action.key)
+		mustOK(t, status, out)
+		items := out["items"].([]any)
+		if len(items) != 2 || items[0].(map[string]any)["id"] != "batch-embedding" || items[1].(map[string]any)["id"] != "batch-other" || items[0].(map[string]any)["status"] != action.status {
+			t.Fatal("unexpected batch or retry result", items)
+		}
+	}
+	status, out := post([]string{"batch-not-saved", "*"}, uuid.NewString())
+	if status != http.StatusBadRequest {
+		t.Fatal("invalid ID accepted", status, out)
+	}
+	var count int64
+	if err := f.a.DB.Table("tokenhub_public_models").Where("id=?", "batch-not-saved").Count(&count).Error; err != nil || count != 0 {
+		t.Fatal("invalid batch left a partial model", err, count)
+	}
+	before, err := f.a.Catalog.PublicModel(ctx, "batch-embedding")
+	if err != nil || !before.AwaitingCapabilities() || before.Version != 1 {
+		t.Fatal(before, err)
+	}
+	if _, err = f.a.Catalog.SaveCredential(ctx, operator, "embedding-supplier", "embedding-supplier", "Embedding", "test-key", true, 0); err != nil {
+		t.Fatal(err)
+	}
+	supplier := catalog.SupplierModel{ID: "embed-upstream", CredentialID: "embedding-supplier", Provider: "openai", Model: "embedding-upstream-id", Enabled: true, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Embedding}}}
+	if err = f.a.Catalog.SaveSupplierModel(ctx, operator, supplier, 0); err != nil {
+		t.Fatal(err)
+	}
+	status, out, _ = f.call(t, "GET", base+"/references/supplier-models?public_model_id=batch-embedding&q=embedding-upstream-id", nil, "")
+	mustOK(t, status, out)
+	refs := out["items"].([]any)
+	if len(refs) != 1 || refs[0].(map[string]any)["value"] != supplier.ID {
+		t.Fatal("new model has no matching route options", refs)
+	}
+	status, out, _ = f.call(t, "POST", base+"/routes", map[string]any{"route": map[string]any{"public_model_id": before.ID, "strategy": "priority", "bindings": []map[string]any{{"supplier_model_id": supplier.ID, "enabled": true}}}, "expected_version": 0}, uuid.NewString())
+	mustOK(t, status, out)
+	after, err := f.a.Catalog.PublicModel(ctx, before.ID)
+	if err != nil || after.Enabled || len(after.Capabilities) != 1 || after.Capabilities[0].Operation != modelruntime.Embedding || !after.Billing[modelruntime.Embedding].Valid(modelruntime.Embedding) {
+		t.Fatal("initial route must use real supplier capabilities and billing defaults", after, err)
+	}
+	status, out = post(batch, uuid.NewString())
+	mustOK(t, status, out)
+	preserved, err := f.a.Catalog.PublicModel(ctx, before.ID)
+	if err != nil || preserved.Version != after.Version || len(preserved.Capabilities) != 1 || preserved.Capabilities[0].Operation != modelruntime.Embedding {
+		t.Fatal("duplicate changed a configured model", preserved, err)
+	}
+}

@@ -19,6 +19,8 @@ import (
 type SupplierModel struct {
 	BaseURL                 string                    `json:"base_url,omitempty"`
 	PricingReference        string                    `json:"pricing_reference,omitempty"`
+	ReferenceProvider       string                    `json:"reference_provider,omitempty"`
+	ReferenceModel          string                    `json:"reference_model,omitempty"`
 	CostProvider            string                    `json:"cost_provider"`
 	CostModel               string                    `json:"cost_model"`
 	ID                      string                    `json:"id"`
@@ -29,6 +31,7 @@ type SupplierModel struct {
 	SubscriptionOutputLimit int64                     `json:"subscription_output_limit,omitempty"`
 	Provider                string                    `json:"provider"`
 	Model                   string                    `json:"model"`
+	SourceModel             string                    `json:"source_model,omitempty"`
 	Capabilities            []modelruntime.Capability `json:"capabilities"`
 	Enabled                 bool                      `json:"enabled"`
 	Version                 uint64                    `json:"version"`
@@ -147,6 +150,32 @@ func (s CommerceCatalog) saveSupplierModel(ctx context.Context, actor string, in
 	case "openai", "anthropic", "gemini", "openrouter", "elevenlabs":
 	default:
 		return ErrInvalidInput
+	}
+	var previous SupplierModel
+	if expected > 0 {
+		var err error
+		previous, err = s.SupplierModel(ctx, in.ID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrCatalogVersion
+		}
+		if err != nil {
+			return err
+		}
+		if previous.CredentialID == in.CredentialID && previous.Provider == in.Provider && previous.Model == in.Model {
+			if in.ReferenceProvider == "" {
+				in.ReferenceProvider, in.ReferenceModel = previous.ReferenceProvider, previous.ReferenceModel
+			}
+			if in.SourceModel == "" {
+				in.SourceModel = previous.SourceModel
+			}
+		}
+	}
+	if in.BaseURL != "" && (in.BaseURL != previous.BaseURL || in.Provider != previous.Provider) {
+		base, _, err := NormalizeSupplierConnectionURL(in.BaseURL, in.Provider)
+		if err != nil {
+			return err
+		}
+		in.BaseURL = base
 	}
 	if err := s.checkSupplierConnectionModel(ctx, in); err != nil {
 		return err
@@ -305,6 +334,11 @@ func (s CommerceCatalog) saveRouteConfiguration(ctx context.Context, actor strin
 	}
 	if !validRouteStrategy(in.Strategy) {
 		return ErrInvalidInput
+	}
+	if publicModel.AwaitingCapabilities() {
+		if err := s.configureDraftCapabilities(ctx, actor, &publicModel, in.Bindings); err != nil {
+			return err
+		}
 	}
 	if e = s.writeRoutingPolicy(ctx, RoutingPolicy{ModelID: publicModel.ID, Strategy: in.Strategy}, expected); e != nil {
 		return e

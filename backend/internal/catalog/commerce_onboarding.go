@@ -62,7 +62,8 @@ func (s CommerceCatalog) AppendSupplierRoute(ctx context.Context, actor, modelID
 		}
 		priority := 0
 		for _, route := range routes {
-			if route.SupplierModelID == supplier.ID || route.CredentialID == supplier.CredentialID && route.Model == supplier.Model {
+			if route.SupplierModelID == supplier.ID ||
+				route.CredentialID == supplier.CredentialID && route.Model == supplier.Model && route.Provider == supplier.Provider {
 				return ErrCatalogVersion
 			}
 			if !route.Detached {

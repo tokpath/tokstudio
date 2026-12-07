@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { useI18n } from "@/components/i18n";
 import { localeTags, localizeNumberText } from "@/lib/i18n";
 import { FieldHelp } from "./field-help";
-import { Inbox } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowUp, Inbox } from "lucide-react";
 import { useMonetary } from "./monetary";
 
 export function Heading({ eyebrow, title, description, actions }: { eyebrow?: string; title: string; description?: string; actions?: ReactNode }) { const { t } = useI18n(); return <div className="th-page-heading"><div>{eyebrow && eyebrow !== title && <p className="th-eyebrow text-brand-emphasis">{eyebrow}</p>}<h1>{t(title)}</h1>{description && <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-secondary">{t(description)}</p>}</div>{actions && <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pt-1">{actions}</div>}</div>; }
@@ -43,7 +43,31 @@ export function ErrorPanel({ error, retry, compact = false, requestIdLabel = "è¯
 }
 export function Notice({ children }: { children: ReactNode }) { return <div className="rounded-control border-l-2 border-brand/40 bg-brand-soft/30 px-4 py-3 text-sm leading-7 text-ink-secondary">{children}</div>; }
 export function Stat({ label, value, unit, detail, help }: { label: string; value: string; unit?: string; detail?: string; help?:string }) { const { t } = useI18n(); return <Card className="min-w-0"><p className="text-xs font-medium text-ink-secondary">{t(label)}{help && <FieldHelp title={t(label)}>{t(help)}</FieldHelp>}</p><p className="mt-3 break-words text-[28px] font-semibold tracking-tight">{unit ? <Money value={value} unit={unit} /> : value}</p>{detail && <p className="mt-3 text-xs leading-6 text-ink-mute">{t(detail)}</p>}</Card>; }
-export function Table<T>({ rows, columns, getID, empty, emptyTitle }: { rows: T[]; columns: { label: string; help?: string; align?: "right"; cell: (row: T) => ReactNode }[]; getID: (row: T) => string; empty?: string; emptyTitle?: string }) { const { t } = useI18n(); return rows.length ? <div className="th-table th-scrollbar"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr className="border-b border-hairline">{columns.map((column, i) => <th scope="col" className={column.align === "right" ? "text-right" : undefined} key={i}>{t(column.label)}{column.help && <FieldHelp title={t(column.label)}>{t(column.help)}</FieldHelp>}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={getID(row)}>{columns.map((column, i) => <td className={column.align === "right" ? "text-right tabular-nums" : undefined} key={i}>{column.cell(row)}</td>)}</tr>)}</tbody></table></div> : <Empty title={emptyTitle}>{empty ? t(empty) : undefined}</Empty>; }
+export type TableColumnSort = { direction?: "ascending" | "descending"; change: () => void };
+type TableColumn<T> = { label: string; help?: string; align?: "right"; sort?: TableColumnSort; cell: (row: T) => ReactNode };
+
+export function Table<T>({ rows, columns, getID, empty, emptyTitle }: { rows: T[]; columns: TableColumn<T>[]; getID: (row: T) => string; empty?: string; emptyTitle?: string }) {
+  const { t } = useI18n();
+  const emptyState = !rows.length && <Empty title={emptyTitle}>{empty ? t(empty) : undefined}</Empty>;
+  if (emptyState && !columns.some(column => column.sort)) return emptyState;
+  return <>
+    <div className="th-table th-scrollbar">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead><tr className="border-b border-hairline">{columns.map((column, i) => {
+          const SortIcon = column.sort?.direction === "ascending" ? ArrowUp : column.sort?.direction === "descending" ? ArrowDown : ArrowDownUp;
+          return <th scope="col" aria-sort={column.sort?.direction} className={column.align === "right" ? "text-right" : undefined} key={i}>
+            {column.sort ? <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-control text-left hover:text-brand-emphasis focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand" onClick={column.sort.change}>
+              {t(column.label)}<SortIcon size={14} aria-hidden="true" className={column.sort.direction ? "text-brand-emphasis" : "text-ink-mute"} />
+            </button> : t(column.label)}
+            {column.help && <FieldHelp title={t(column.label)}>{t(column.help)}</FieldHelp>}
+          </th>;
+        })}</tr></thead>
+        <tbody>{rows.map(row => <tr key={getID(row)}>{columns.map((column, i) => <td className={column.align === "right" ? "text-right tabular-nums" : undefined} key={i}>{column.cell(row)}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+    {emptyState}
+  </>;
+}
 
 // A network-ambiguous attempt keeps its exact body and UUID until queried or
 // retried. Successful actions clear the attempt so the next action gets a new ID.

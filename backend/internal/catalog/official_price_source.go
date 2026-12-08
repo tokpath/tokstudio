@@ -4,9 +4,12 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"math/big"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
 const VerifiedFirstPartyPricePrefix = "verified:first_party:"
@@ -91,6 +94,53 @@ func (s CommerceCatalog) verifiedOfficialPrice(ctx context.Context, offer Offici
 		err = json.Unmarshal(row.Definition, &price)
 	}
 	return price, err
+}
+
+func (p OfficialModelPrice) directoryPreservesVerifiedPrice(model PublicModel, verified OfficialModelPrice) bool {
+	if verified.Provider == "deepseek" && (verified.OfficialModel == "deepseek-flash" || verified.OfficialModel == "deepseek-v4-pro") {
+		// The verified rates use DeepSeek's off-peak tariff. The v1 directory
+		// carries no time-of-day basis, so these rates require another verification.
+		return false
+	}
+	if verified.Currency != "" && p.Currency != verified.Currency || !p.Directory.coversVerifiedPrice(model, verified) {
+		return false
+	}
+	if verified.Provider == "alibaba-cn" && (verified.OfficialModel == "qwen3.5-plus" || verified.OfficialModel == "qwen3.7-max") {
+		return hasQwenAutomaticCachePrice(p.Rule)
+	}
+	return true
+}
+
+func hasQwenAutomaticCachePrice(rule PriceRule) bool {
+	inputs := make(map[string]string)
+	for _, meter := range rule.Components {
+		if meter.Key == "cache" {
+			inputs[meter.Key] = "input"
+		} else if modality, ok := strings.CutPrefix(meter.Key, "cache_"); ok && !modelruntime.IsCacheWriteComponent(meter.Key) {
+			inputs[meter.Key] = "input_" + modality + "_tokens"
+		}
+	}
+	if len(inputs) == 0 {
+		return false
+	}
+	price := ResolvedPrice{Components: rule.Components, ContextTiers: rule.ContextTiers}
+	five := big.NewRat(5, 1)
+	for _, threshold := range append([]int64{0}, contextPriceThresholds(rule.ContextTiers)...) {
+		tier := price.aboveContextThreshold(threshold)
+		for cacheKey, inputKey := range inputs {
+			input, hasInput := tier.matchingRate(inputKey)
+			cache, hasCache := tier.matchingRate(cacheKey)
+			if !hasInput || !hasCache || input.Unit != "token" || cache.Unit != "token" {
+				return false
+			}
+			inputRate, inputErr := extremeRate(input, false)
+			cacheRate, cacheErr := extremeRate(cache, false)
+			if inputErr != nil || cacheErr != nil || cacheRate.Mul(cacheRate, five).Cmp(inputRate) != 0 {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (source OfficialDirectoryRates) coversVerifiedPrice(model PublicModel, verified OfficialModelPrice) bool {

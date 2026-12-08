@@ -736,7 +736,7 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 						return false, err
 					}
 				}
-				if verified.ID != "" && (verified.Currency != "" && price.Currency != verified.Currency || !price.Directory.coversVerifiedPrice(model, verified)) {
+				if verified.ID != "" && !price.directoryPreservesVerifiedPrice(model, verified) {
 					continue
 				}
 			}

@@ -214,12 +214,13 @@ function PoolRateSummary({ pool }: { pool: PricingPool }) {
 }
 
 type DrawerView =
-  | { kind: "edit-pool" | "multipliers" | "listing" | "authorization" }
+  | { kind: "add-models" | "edit-pool" | "multipliers" | "listing" | "authorization" }
   | { kind: "price"; row: Entity }
   | { kind: "edit-model" | "route"; operation: Operation; row?: Entity }
   | { kind: "catalog-route"; row: Entity };
 
 const viewLabels: Record<DrawerView["kind"], string> = {
+  "add-models": "批量添加公开模型",
   "edit-pool": "编辑模型池", multipliers: "设置池倍率", listing: "整池上架 / 下架", authorization: "整池授权 / 撤销",
   price: "计费与价格", "edit-model": "编辑模型", route: "配置路由", "catalog-route": "配置路由",
 };
@@ -326,6 +327,7 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
   const dialogDescription = view ? [pool.name, subject].filter(Boolean).join(" · ") : t("{count} 个公开模型", { count: pool.model_count });
 
   let content: ReactNode;
+  if (view?.kind === "add-models") content = <PublicModelBatchForm operatorID={operatorID} poolID={pool.id} onBlockedChange={setBlocked} />;
   if (view?.kind === "edit-pool") content = <EditPool operatorID={operatorID} pool={pool} onBlockedChange={setBlocked} onSaved={saved => { onPoolSaved(saved); setBlocked(false); setView(undefined); }} />;
   if (view?.kind === "multipliers") content = canUpdatePricing
     ? <ModelPoolPricingForm operatorID={operatorID} pool={pricingPool} allowDownstream={allowDownstream} officialBasis={workspace?.operator.kind === "platform"} onBlockedChange={setBlocked} />
@@ -357,10 +359,12 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
     </div>
   </details>;
 
-  return <OperatorPanel open compactHeader title={title} description={dialogDescription} blocked={locked} close={close}>
+  return <OperatorPanel open compactHeader title={title} description={dialogDescription} blocked={locked} close={close} onEscape={view?.kind === "add-models" ? back : undefined}>
     <div hidden={!!view} className="space-y-4">
       {!pricing && (allowManage || editOperation && resource === "routes" || pool.description) && <div className="flex flex-wrap items-center gap-2">
-        {allowManage && <fieldset disabled={locked}><PublicModelBatchForm operatorID={operatorID} pool={pool} /></fieldset>}
+        {allowManage && <Button type="button" disabled={locked} onClick={event => drill({ kind: "add-models" }, event.currentTarget)}>
+          {t("批量添加公开模型")}
+        </Button>}
         {resource === "routes" && editOperation && <Button type="button" variant="secondary" disabled={locked} onClick={event => drill({ kind: "route", operation: editOperation }, event.currentTarget)}>
           {t("配置路由")}
         </Button>}

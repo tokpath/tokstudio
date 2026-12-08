@@ -27,7 +27,9 @@ test("scopes same-name drafts and in-place route choices to the selected pool", 
   const routeWrites: unknown[] = [];
   let routed = false;
   let pools = [first, second];
-  await mockWorkspace(page, (url, method, body) => {
+  let finishBatch!: () => void;
+  const pendingBatch = new Promise<void>(resolve => { finishBatch = resolve; });
+  await mockWorkspace(page, async (url, method, body) => {
     if (method === "GET") reads.push(url);
     if (url.pathname === `${base}/model-pools`) {
       if (method === "POST") {
@@ -45,7 +47,11 @@ test("scopes same-name drafts and in-place route choices to the selected pool", 
     ], operations: [{ ...routeOperation, path: `${base}/catalog` }] };
     if (url.pathname === `${base}/public-model-batches`) {
       writes.push(body);
-      return { items: [{ id: model.id, call_name: "shared-chat", status: "existing" }] };
+      await pendingBatch;
+      return { items: [
+        { id: model.id, call_name: "shared-chat", status: "existing" },
+        { id: "new-model-id", call_name: "new-chat", status: "created" },
+      ] };
     }
     if (url.pathname === `${base}/routes`) {
       if (method === "POST") { routed = true; routeWrites.push(body); return { id: model.id, status: "saved" }; }
@@ -100,16 +106,45 @@ test("scopes same-name drafts and in-place route choices to the selected pool", 
   await route.getByRole("button", { name: "返回池内模型" }).click();
   await expect(row.getByRole("switch", { name: "开放模型" })).toBeVisible();
 
-  await pool.getByRole("button", { name: "批量添加公开模型" }).click();
-  const batch = page.getByRole("dialog", { name: "批量添加公开模型" });
-  await batch.getByRole("textbox", { name: "公开模型 ID" }).fill("shared-chat");
-  await batch.getByRole("button", { name: "添加 (1)", exact: true }).click();
-  await expect(batch.getByText("shared-chat", { exact: true })).toBeVisible();
+  const poolSearch = pool.getByRole("searchbox", { name: "搜索池内模型" });
+  await poolSearch.fill("shared");
+  await pool.getByRole("button", { name: "搜索", exact: true }).click();
+  await expect.poll(() => reads.some(url => url.pathname === `${base}/catalog`
+    && url.searchParams.get("pool_id") === second.id && url.searchParams.get("q") === "shared")).toBe(true);
+  const addModels = pool.getByRole("button", { name: "批量添加公开模型", exact: true });
+  const poolTitle = await pool.getAttribute("aria-labelledby");
+  await addModels.click();
+  const batch = page.getByRole("dialog", { name: "批量添加公开模型", exact: true });
+  await expect(page.getByRole("dialog", { includeHidden: true })).toHaveCount(1);
+  await expect(batch).toHaveAttribute("aria-labelledby", poolTitle!);
+  const batchInput = batch.getByRole("textbox", { name: "公开模型 ID" });
+  await expect(batchInput).toBeFocused();
+  await batchInput.fill("shared-chat\nnew-chat");
+  await batch.getByRole("button", { name: "添加 (2)", exact: true }).click();
+  const returnToPool = batch.getByRole("button", { name: "返回池内模型", exact: true });
+  try {
+    await expect(returnToPool).toBeDisabled();
+    await expect(batchInput).toBeDisabled();
+    await expect(batch.getByRole("button", { name: "关闭办理面板" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(batch).toBeVisible();
+  } finally {
+    finishBatch();
+  }
+  await expect(batch.getByRole("listitem").filter({ hasText: "shared-chat" })).toContainText("已存在，已跳过");
+  await expect(batch.getByRole("listitem").filter({ hasText: "new-chat" })).toContainText("已添加");
   await expect(batch.getByText(model.id)).toHaveCount(0);
-  expect(writes[1]).toEqual({ pool_id: second.id, model_ids: ["shared-chat"] });
-  expect(reads.find(url => url.pathname === `${base}/catalog`)?.searchParams.get("pool_id")).toBe(second.id);
+  expect(writes[1]).toEqual({ pool_id: second.id, model_ids: ["shared-chat", "new-chat"] });
+  await expect(returnToPool).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(batch).toHaveCount(0);
+  await expect(pool).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(poolSearch).toHaveValue("shared");
+  await expect(addModels).toBeFocused();
+  await addModels.click();
+  await batch.getByRole("button", { name: "返回池内模型", exact: true }).click();
+  await expect(addModels).toBeFocused();
   await pool.getByRole("button", { name: "关闭办理面板" }).click();
   await expect(openPool).toBeFocused();
 

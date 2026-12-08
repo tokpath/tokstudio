@@ -659,7 +659,17 @@ function recordPickerEvent(event: { detail?: { originalEvent?: Event } }) {
   return target instanceof Element && !!target.closest("[data-record-picker-menu]");
 }
 
-export function OperatorPanel({ title, description, open, close, blocked = false, compactHeader = false, children, onBlockedChange }: { title: string; description: string; open: boolean; close: () => void; blocked?: boolean; compactHeader?: boolean; children: ReactNode; onBlockedChange?: (blocked: boolean) => void }) {
+export function OperatorPanel({ title, description, open, close, blocked = false, compactHeader = false, children, onBlockedChange, onEscape }: {
+  title: string;
+  description: string;
+  open: boolean;
+  close: () => void;
+  blocked?: boolean;
+  compactHeader?: boolean;
+  children: ReactNode;
+  onBlockedChange?: (blocked: boolean) => void;
+  onEscape?: () => void;
+}) {
   const { t } = useI18n();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [childLocks, setChildLocks] = useState<Set<string>>(() => new Set());
@@ -685,7 +695,14 @@ export function OperatorPanel({ title, description, open, close, blocked = false
             (initialField ?? titleRef.current).focus({ preventScroll: true });
           }
         }}
-        onEscapeKeyDown={event => { if (locked || (event.target instanceof Element && event.target.hasAttribute("data-record-picker-escape"))) event.preventDefault(); }}
+        onEscapeKeyDown={event => {
+          if (locked || (event.target instanceof Element && event.target.hasAttribute("data-record-picker-escape"))) {
+            event.preventDefault();
+          } else if (onEscape) {
+            event.preventDefault();
+            onEscape();
+          }
+        }}
         onPointerDownOutside={event => { if (locked || recordPickerEvent(event)) event.preventDefault(); }} onInteractOutside={event => { if (locked || recordPickerEvent(event)) event.preventDefault(); }}>
         <div className={compactHeader ? "sticky top-0 z-10 -mx-5 mb-4 flex items-center justify-between gap-3 border-b border-hairline bg-canvas-raised px-5 py-3 sm:-mx-8 sm:px-8" : "mb-6 flex items-start justify-between gap-5 border-b border-hairline pb-5"}>
           <div className="min-w-0">

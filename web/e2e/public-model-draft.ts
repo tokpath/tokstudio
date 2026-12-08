@@ -40,17 +40,18 @@ export async function selectPoolBuyer(page: Page, panel: Locator, base: string, 
 export async function addPublicDraft(page: Page, base: string, modelID: string, poolName = "Malaysia专属池", expectedPoolID = fixturePoolID) {
   const pool = await openFixtureModelPool(page, "models", undefined, poolName);
   await pool.getByRole("button", { name: "批量添加公开模型", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox", { name: "公开模型 ID" }).fill(modelID);
+  const batch = page.getByRole("dialog", { name: "批量添加公开模型", exact: true });
+  await batch.getByRole("textbox", { name: "公开模型 ID" }).fill(modelID);
   const response = page.waitForResponse(item =>
     new URL(item.url()).pathname === base + "/public-model-batches" && item.request().method() === "POST"
   );
-  await dialog.getByRole("button", { name: "添加 (1)", exact: true }).click();
+  await batch.getByRole("button", { name: "添加 (1)", exact: true }).click();
   const result = await response;
   expect(result.request().postDataJSON()).toMatchObject({ pool_id: expectedPoolID });
   const body = await result.json();
   expect(body).toMatchObject({ items: [{ call_name: modelID, status: "created" }] });
-  await dialog.getByRole("button", { name: "关闭", exact: true }).first().click();
+  await expect(batch.getByText("已添加", { exact: false })).toBeVisible();
+  await batch.getByRole("button", { name: "返回池内模型", exact: true }).click();
   const search = pool.getByRole("searchbox", { name: "搜索池内模型" });
   await search.fill(modelID);
   await pool.getByRole("button", { name: "搜索", exact: true }).click();

@@ -7,23 +7,10 @@ import { BillingTemplateEditor } from "./billing-template-editor";
 import { ModelCatalog } from "./customer-models";
 import { CustomerPlans } from "./customer-plans";
 import { OperationForm } from "./operation-form";
-import { ConfigurationEditor } from "./operation-config-editor";
-import { configurationSchema, configDefaults } from "./operation-config";
-import { defaultFollowPriceRow } from "./model-pricing-config";
 import { cacheWriteFallbackHelp } from "@/lib/model-billing";
 import { ModelSchema, type JSONValue, type Model } from "@/lib/contracts";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-
-it("limits channel listing to the channel itself", () => {
-  const op={name:"listing",label:"上架与下架",method:"POST" as const,path:"/api/v1/operators/channel/pricing",fields:[]};
-  const schema=configurationSchema(op,"channel")!;
-  const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});
-  vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({items:[]}),{status:200})));
-  render(<QueryClientProvider client={cache}><ConfigurationEditor schema={schema} value={JSON.stringify(configDefaults(schema))} disabled={false} change={()=>{}} operatorID="channel" allowDownstream={false} /></QueryClientProvider>);
-  expect(screen.queryByLabelText("办理事项",{exact:false})).toBeNull();
-  expect(screen.queryByText("被授权的直属下级",{exact:false})).toBeNull();
-});
 
 it("lets operators combine input media without keeping an overlapping aggregate charge", () => {
   function Form() {
@@ -98,36 +85,6 @@ it("keeps cache write settings per input token modality and clears them when dis
   expect(JSON.parse(screen.getByTestId("value").textContent!).input).toEqual([
     { modality: "text", template: "tokens" }, { modality: "image", template: "images" },
   ]);
-});
-
-it("submits the all-model default follow price with its exact multiplier", async () => {
-  const operation = { name: "default_price", label: "全模型默认跟随价", method: "POST" as const, path: "/api/v1/operators/oem/pricing",
-    fields: [{ name: "configuration", label: "模型价目", kind: "json" as const, required: true }] };
-  const scope = { kind: "retail", seller_id: "oem" };
-  const row = defaultFollowPriceRow([{ id: "model", values: { price_books: [{ status: "active", price: {
-    model_id: "*", scope, layer: "regular", rule: { mode: "follow", multiplier: "1.25" },
-  } }] } }], "oem");
-  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const posts: unknown[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-    if (init?.method !== "POST") return Response.json({ items: [] });
-    posts.push(JSON.parse(String(init.body)));
-    return Response.json({ id: row.id, status: "saved" });
-  }));
-  render(<QueryClientProvider client={cache}><OperationForm operation={operation} row={row} operatorID="oem" /></QueryClientProvider>);
-  const multiplier = screen.getByRole<HTMLInputElement>("textbox", { name: /上级供货价的倍率/ });
-  expect(multiplier.value).toBe("1.25");
-  expect(screen.queryByRole("combobox", { name: /计价方式/ })).toBeNull();
-  const precise = "1.000000000000000000000001";
-  const effectiveAt = "2030-01-02T03:04";
-  fireEvent.change(multiplier, { target: { value: precise } });
-  fireEvent.change(screen.getByLabelText("生效时间"), { target: { value: effectiveAt } });
-  fireEvent.click(screen.getByRole("button", { name: "全模型默认跟随价", exact: true }));
-  await waitFor(() => expect(posts).toHaveLength(1));
-  expect(posts[0]).toMatchObject({ configuration: { action: "price", price: {
-    model_id: "*", scope, layer: "regular", effective_at: new Date(effectiveAt).toISOString(),
-  } } });
-  expect(posts[0]).toHaveProperty("configuration.price.rule", { mode: "follow", multiplier: precise });
 });
 
 it("explains cache write fallback rates only on models with a published cache write price", () => {

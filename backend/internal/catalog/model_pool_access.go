@@ -28,13 +28,6 @@ func (s CommerceCatalog) PoolListing(ctx context.Context, operator, poolID strin
 	return s.poolFlag(ctx, operator, "", poolID)
 }
 
-func (s CommerceCatalog) PoolAuthorization(ctx context.Context, seller, buyer, poolID string) (ModelPoolFlag, error) {
-	if buyer == "" {
-		return ModelPoolFlag{}, ErrInvalidInput
-	}
-	return s.poolFlag(ctx, seller, buyer, poolID)
-}
-
 func (s CommerceCatalog) poolFlag(ctx context.Context, operator, buyer, poolID string) (ModelPoolFlag, error) {
 	table, keys := modelPoolFlagTarget(operator, buyer, poolID)
 	var flag ModelPoolFlag

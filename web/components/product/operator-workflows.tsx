@@ -37,8 +37,8 @@ export function OperatorWorkflowScreen({ operatorID, resource, record, supplierP
   if (resource === "invoices" || resource === "procurement-invoices") return <OperatorInvoicesScreen operatorID={operatorID} received={resource === "procurement-invoices"} />;
   if (resource === "commissions") return <OperatorCommissionsScreen operatorID={operatorID} record={record} />;
   if (!canReadResource(workspace, resource)) return <Empty title={t("没有查看权限")}>{t("此页面需要当前经营方明确授予相应权限。")}</Empty>;
-  if (!record && (resource === "catalog" || resource === "pricing" || resource === "routes")) {
-    return <ModelPoolWorkspace key={`${operatorID}:${resource}`} operatorID={operatorID} resource={resource} />;
+  if (resource === "pricing" || !record && (resource === "catalog" || resource === "routes")) {
+    return <ModelPoolWorkspace key={`${operatorID}:${resource}:${record || ""}`} operatorID={operatorID} resource={resource} pricingRecord={resource === "pricing" ? record : undefined} />;
   }
   const close = () => { const target = subjectReturnURL(operatorID, resource); if (target.split("?")[0] === window.location.pathname && !new URL(target, window.location.origin).searchParams.has("record")) { window.history.pushState(window.history.state, "", target); setSubject(undefined); } else { window.location.assign(target); } };
   return <>

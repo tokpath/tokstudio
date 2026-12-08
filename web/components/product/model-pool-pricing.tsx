@@ -303,13 +303,13 @@ function PoolListingForm({ operatorID, pool, onBlockedChange }: { operatorID: st
   </form>;
 }
 
-export function PoolModelPricingDetail({ operatorID, model, viewer, mayEdit, allowDownstream, allowFollow, onBlockedChange, buyerID = "" }: {
-  operatorID: string; model: Entity; viewer: ReturnType<typeof resourceViewerKey>;
-  mayEdit: boolean; allowDownstream: boolean; allowFollow: boolean;
+export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, allowDownstream, allowFollow, onBlockedChange, buyerID = "", showModelName = false }: {
+  operatorID: string; modelID: string; viewer: ReturnType<typeof resourceViewerKey>;
+  mayEdit: boolean; allowDownstream: boolean; allowFollow: boolean; showModelName?: boolean;
   onBlockedChange: (blocked: boolean) => void; buyerID?: string;
 }) {
   const { t } = useI18n();
-  const path = `${operatorPath(operatorID)}/pricing?${new URLSearchParams({ model_id: model.id })}`;
+  const path = `${operatorPath(operatorID)}/pricing?${new URLSearchParams({ model_id: modelID })}`;
   const queryKey = ["resource", path, viewer] as const;
   const cache = useQueryClient();
   const data = useQuery({ queryKey, queryFn: ({ signal }) => request(path, ResourcePageSchema, { signal }) });
@@ -318,7 +318,11 @@ export function PoolModelPricingDetail({ operatorID, model, viewer, mayEdit, all
   const [openingEditor, setOpeningEditor] = useState(false);
   const [scope, setScope] = useState(buyerID);
   useEffect(() => { onBlockedChange(blocked); return () => onBlockedChange(false); }, [blocked, onBlockedChange]);
-  const row = data.data?.items.find(item => item.id === model.id);
+  const row = data.data?.items.find(item => item.id === modelID);
+  const modelName = showModelName && row && <div>
+    <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{String(row.values.call_name || row.values.name || modelID)}</h3>
+    {typeof row.values.pool_name === "string" && row.values.pool_name && <p className="text-sm text-ink-secondary [overflow-wrap:anywhere]">{row.values.pool_name}</p>}
+  </div>;
   const operation = mayEdit ? data.data?.operations.find(operation => operation.name === "model_pricing") : undefined;
   const books = row ? modelPriceBooks(row) : [];
   const inherited = records(row?.values.inherited_prices);
@@ -341,7 +345,7 @@ export function PoolModelPricingDetail({ operatorID, model, viewer, mayEdit, all
     setOpeningEditor(true);
     try {
       const fresh = await data.refetch({ cancelRefetch: false });
-      const nextRow = fresh.data?.items.find(item => item.id === model.id);
+      const nextRow = fresh.data?.items.find(item => item.id === modelID);
       const nextOperation = fresh.data?.operations.find(item => item.name === "model_pricing");
       if (fresh.isSuccess && nextRow && nextOperation) setEditing({ mode, row: nextRow, operation: nextOperation });
     } finally {
@@ -356,12 +360,14 @@ export function PoolModelPricingDetail({ operatorID, model, viewer, mayEdit, all
     return <PriceRates components={components} contextTiers={rule.context_tiers} />;
   }
   if (editing) return <div className="space-y-5">
+    {modelName}
     <Button type="button" variant="outline" disabled={blocked} onClick={() => setEditing(undefined)}>{t("查看当前价格")}</Button>
     {editing.mode === "adjust" ? <ModelPricingForm row={editing.row} operatorID={operatorID} operation={editing.operation} allowDownstream={allowDownstream} allowFollow={allowFollow} onBlockedChange={setBlocked} initialBuyerID={scope} /> :
       <RestorePoolPricing operatorID={operatorID} row={editing.row} onBlockedChange={setBlocked} buyerID={scope} />}
   </div>;
   return data.isPending || data.isFetching && data.isStale ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> :
     !row ? <p className="text-sm text-ink-secondary">{t("当前筛选下没有记录。")}</p> : <div className="space-y-5">
+      {modelName}
       {operation && <div className="flex flex-wrap gap-2">
         <Button type="button" disabled={openingEditor || data.isFetching} onClick={() => void openEditor("adjust")}>{t("微调模型价格")}</Button>
         {regular && <Button type="button" variant="outline" disabled={openingEditor || data.isFetching} onClick={() => void openEditor("restore")}>{t("恢复池价格")}</Button>}

@@ -39,7 +39,6 @@ it("requires complete price objects and omits publication bookkeeping and non-pr
   const firstPrice = prepareConfiguration(missingTime, configurationSchema(operation)!);
   expect(() => validatePriceConfiguration(firstPrice)).not.toThrow();
   expect(() => validatePriceConfiguration(firstPrice, { "retail:operator-one:": true })).toThrow("生效时间");
-  expect(configurationSchema({ ...operation, name: "listing" })!.fields!.effective_at.required).toBeFalsy();
 });
 it("expands image and video resolution prices and keeps other meters unchanged", () => {
   expect(canonicalResolution("1024X1024")).toBe("1024x1024");

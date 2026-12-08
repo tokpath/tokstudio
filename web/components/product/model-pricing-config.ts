@@ -268,16 +268,3 @@ export function fillReferenceContextTiers(items: JSONValue[], meters: RecordValu
 export function priceMeters(row: Entity, profiles: BillingProfiles, edited: boolean) {
   return !edited && Array.isArray(row.values.pricing_components) ? records(row.values.pricing_components) : billingComponents(profiles);
 }
-
-export function defaultFollowPriceRow(rows: Entity[], operatorID: string): Entity {
-  const books = rows.flatMap(row => records(row.values.price_books)).filter(book => pricingObject(book.price).model_id === "*");
-  const retail = books.find(book => book.status === "active" && pricingObject(pricingObject(book.price).scope).kind === "retail");
-  const rule = pricingObject(pricingObject(retail?.price).rule);
-  const pricedScopes = Object.fromEntries(books.map(book => {
-    const scope = pricingObject(pricingObject(book.price).scope);
-    return [`${scope.kind}:${scope.seller_id}:${scope.buyer_id || ""}`, true];
-  }));
-  return { id: "*", values: { priced_scopes: pricedScopes, configuration: { action: "price", price: {
-    model_id: "*", scope: { kind: "retail", seller_id: operatorID }, layer: "regular", rule: { mode: "follow", multiplier: rule.multiplier ?? "1" },
-  } } } };
-}

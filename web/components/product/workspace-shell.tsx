@@ -14,7 +14,7 @@ import { request } from "@/lib/api-client";
 import { canReadResource, customerSections, operatorLanding, sectionForResource, visibleOperatorSections } from "@/lib/navigation";
 import { Empty, ErrorPanel, Loading, Notice } from "./shared";
 import { UnreadBadge, useUnreadNotifications } from "./notification-count";
-import { customerKeyList, publicModelList, prefetchOperatorResource } from "./resource-page-query";
+import { customerKeyList, customerModelPools, prefetchOperatorResource } from "./resource-page-query";
 
 const icons = { overview: LayoutDashboard, models: BookOpen, keys: KeyRound, usage: ChartNoAxesCombined, funds: CreditCard, promotion: Gift, account: CircleUserRound, customers: Users, products: Package, marketing: Gift, finance: CreditCard, cooperation: Handshake, reports: ChartNoAxesCombined, settings: Settings2, technology: TerminalSquare };
 const kindNames: Record<string, string> = { platform: "平台经营空间", oem: "OEM 经营空间", channel: "渠道经营空间" };
@@ -70,7 +70,7 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
         prefetchOperatorResource(cache, session, workspace, payoutsOnly ? "withdrawals" : item, payoutsOnly ? "requests" : "");
       } else if (session.kind === "customer") {
         if (item === "keys" || item === "") void cache.prefetchQuery(customerKeyList(session));
-        if (item === "models") void cache.prefetchQuery(publicModelList());
+        if (item === "models") void cache.prefetchQuery(customerModelPools(session));
       }
     };
     return {

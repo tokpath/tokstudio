@@ -57,7 +57,8 @@ func TestPostgresBulkPoolAuthorizationKeepsEffectiveStateUntilNotified(t *testin
 	}
 	assertFlag := func(buyer string, enabled bool, version uint64) {
 		t.Helper()
-		flag, err := f.a.Catalog.PoolAuthorization(ctx, operator, buyer, pool)
+		states, err := (modelFlagScope{operator: operator, buyers: []string{buyer}, pools: true}).states(f.a.DB.WithContext(ctx), []string{pool})
+		flag := states[modelFlagKey{ModelID: pool, BuyerID: buyer}]
 		if err != nil || flag.Enabled != enabled || flag.Version != version {
 			t.Fatalf("unexpected pool authorization for %s: %+v %v", buyer, flag, err)
 		}

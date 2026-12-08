@@ -16,7 +16,7 @@ export type ConfigNode = {
   options?: [string, string][];
   when?: { field: string; values: string[] };
   lookup?: "models" | "credentials" | "buyers" | "suppliers" | "routes" | "supplier-models" | "pricing-models";
-  lookupPurpose?: "routing" | "listing" | "billing";
+  lookupPurpose?: "routing" | "billing";
   lookupBy?: { field: string; values: Record<string, "buyers" | "routes"> };
   lookupWhen?: { field: string; values: string[] };
   signed?: boolean;
@@ -171,23 +171,14 @@ export function configurationSchema(operation: Operation, operatorID?: string, b
         : "留空时，计费模板保存后立即生效。",
     },
   });
-  if (/\/pricing$/.test(operation.path) && operation.name === "listing") return object("授权与上架", {
-    action: select("办理事项", [["listing", "本经营方上架 / 下架"], ["authorization", "授权 / 撤销下级模型权限"]], "listing"),
-    buyer_id: { ...text("被授权的直属下级"), lookup: "buyers", when: { field: "action", values: ["authorization"] } },
-    enabled: boolean("允许使用此模型", true),
-    model_id: { ...text("公开模型"), lookup: "models", lookupPurpose: "listing" },
-    expected_version: { ...integer("当前上架 / 授权版本（自动带入）", 0), required: true, readOnly: true },
-    effective_at: scheduledEffectiveTime,
-  });
-  const defaultFollow = operation.name === "default_price";
   if (/\/pricing$/.test(operation.path)) return object("模型价格", {
     action: { ...text("操作"), default: "price", readOnly: true },
     price: object("价目与适用范围", {
       id: { ...text("本次价格版本标识"), generated: "uuid", readOnly: true },
-      model_id: { ...text("公开模型"), ...(defaultFollow && { default: "*", readOnly: true }) }, scope: scope("本次定价范围", operatorID),
-      layer: { ...select("价格类别", [["regular", "常规价格"], ["promotion", "限时促销价"]], "regular"), readOnly: defaultFollow }, effective_at: scheduledEffectiveTime, ends_at: { ...datetime("促销结束时间", true), when: { field: "layer", values: ["promotion"] } },
+      model_id: text("公开模型"), scope: scope("本次定价范围", operatorID),
+      layer: select("价格类别", [["regular", "常规价格"], ["promotion", "限时促销价"]], "regular"), effective_at: scheduledEffectiveTime, ends_at: { ...datetime("促销结束时间", true), when: { field: "layer", values: ["promotion"] } },
       rule: object("计价方式", {
-        mode: { ...select("计价方式", [["manual", "设置单价"], ["follow", "跟随上级供货价"]], defaultFollow ? "follow" : "manual"), readOnly: defaultFollow },
+        mode: select("计价方式", [["manual", "设置单价"], ["follow", "跟随上级供货价"]], "manual"),
         components: { ...array("组件价格", component), when: { field: "mode", values: ["manual"] } },
         context_tiers: { ...array("上下文价格档位", contextTier, contextPriceHelp), when: { field: "mode", values: ["manual"] } },
         multiplier: { ...{ ...decimal("上级供货价的倍率"), default: "1" }, when: { field: "mode", values: ["follow"] } },

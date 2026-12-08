@@ -196,7 +196,7 @@ it("opens a model price editor from the refreshed book and keeps an in-progress 
   const fetchPrices = vi.fn(() => new Promise<Response>(resolve => { respond = resolve; }));
   vi.stubGlobal("fetch", fetchPrices);
   const { container } = render(<QueryClientProvider client={client}>
-    <PoolModelPricingDetail operatorID="platform" model={model} viewer={[]} mayEdit allowDownstream={false} allowFollow={false} onBlockedChange={() => {}} />
+    <PoolModelPricingDetail operatorID="platform" modelID={model.id} viewer={[]} mayEdit allowDownstream={false} allowFollow={false} onBlockedChange={() => {}} />
   </QueryClientProvider>);
   await waitFor(() => expect(fetchPrices).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("button", { name: "微调模型价格" })).toBeNull();

@@ -91,11 +91,6 @@ func (s *Service) RequestDirectorySync(ctx context.Context) error {
 		UpdateColumn("requested_version", gorm.Expr("requested_version + 1")).Error
 }
 
-func (s *Service) NextDirectorySyncAt(ctx context.Context) (time.Time, error) {
-	settings, err := s.DirectorySettings(ctx)
-	return settings.nextSyncAt(), err
-}
-
 func (s DirectorySettings) nextSyncAt() time.Time {
 	return nextModelReferenceSync(s.SyncRequested, s.LastSuccessAt, s.LastAttemptAt, s.LastError, s.SyncIntervalHours)
 }

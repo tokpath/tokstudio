@@ -8,11 +8,10 @@ import { FieldHelp } from "./field-help";
 import { businessFieldHelp } from "./business-field-help";
 import { YesNoChoice } from "./yes-no";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Check, CheckCircle2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { APIError, request } from "@/lib/api-client";
-import { refreshCommandQueries } from "@/lib/command-refresh";
 import { CommandResultSchema, Decimal, SignedDecimal, JSONValueSchema, type CommandField, type Entity, type Operation, type JSONValue } from "@/lib/contracts";
 import { compareDecimal, formatLedgerAtoms, ledgerAmountLimit, ledgerAtoms, purchasedCreditAtoms } from "@/lib/decimal";
 import { paymentDeadlinePassed } from "@/lib/customer-order-status";
@@ -33,7 +32,6 @@ import { PriceRates } from "./pricing-cards";
 import { FinanceEvidenceUpload } from "./finance-evidence";
 import { FeeRuleSchema } from "@/lib/contracts";
 import { ReceiptAmounts } from "./receipt-amounts";
-import { listingResultUnresolved } from "./pricing-refresh";
 
 function nested(value: unknown, path: string): unknown { return path.split(".").reduce<unknown>((current, key) => current !== null && typeof current === "object" ? (current as Record<string, unknown>)[key] : undefined, value); }
 function assign(target: Record<string, JSONValue>, path: string, value: JSONValue) {
@@ -169,11 +167,9 @@ function RouteRowForm({ operatorID, row, ...props }: OperationFormProps & { oper
 function OperationFormBody({ operation, row, operatorID, routingPoolID, initialValues, lockedFields = [], embedded = false, onBlockedChange, onClose, onAbandon }: OperationFormProps) {
   const { t, locale } = useI18n();
   const { session } = useProduct();
-  const cache = useQueryClient();
   const monetary = useMonetary();
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
   const path = operation.path.replaceAll("{id}", encodeURIComponent(row?.id || "")).replaceAll("{operator_id}", encodeURIComponent(operatorID || ""));
-  const modelListing = operation.name === "listing" && /\/pricing$/.test(path);
   const modelTemplate = operation.name === "template" && /\/pricing$/.test(path);
   const commandFields = /\/plans$/.test(path) && row?.values.arbitrary_amount === true
     ? operation.fields.filter(field => ["package_id", "new_purchase_enabled", "expected_version"].includes(field.name))
@@ -193,14 +189,13 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
   const initialBillingEffectiveAtRequired = row?.values.billing_effective_at_required;
   const [billingEffectiveAtRequired, setBillingEffectiveAtRequired] = useState(typeof initialBillingEffectiveAtRequired === "boolean" ? initialBillingEffectiveAtRequired : undefined);
   const formRef = useRef<HTMLFormElement>(null);
-  const command = useCommand(path, CommandResultSchema, operation.method, modelListing ? { isUnresolved: listingResultUnresolved } : undefined);
+  const command = useCommand(path, CommandResultSchema, operation.method);
   const billingTimeRejected = modelTemplate && !command.unresolved && command.error instanceof APIError && command.error.code === "effective_time_required";
   const commandError = billingTimeRejected ? undefined : command.error;
   const validationMessage = validationError instanceof ConfigurationError ? validationError.localized(locale) : validationError && t(validationError);
   const billingTimeError = modelTemplate && invalidConfigPath === "effective_at" ? validationMessage : undefined;
   const gkash = useGkashLaunch();
   const submitting = useRef(false);
-  const refreshListingOnClose = useRef(false);
   const feedbackRef = useScrollIntoView<HTMLDivElement>((!billingTimeError && validationError) || commandError || (command.unresolved ? "pending" : "") || (command.result ? "done" : ""), "end");
   // Procurement payment retries refer to an existing durable order. Keep it
   // queryable without trapping the user in an ambiguous checkout response.
@@ -212,7 +207,7 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
   const replenishmentTiers = selectedQuote && selectedQuote.quote_id === values.quote_id ? selectedQuote.gift_tiers : row?.values.quote_id === values.quote_id ? row?.values.gift_tiers : undefined;
   const topup = path === "/api/v1/me/topups";
   const autoOpenPayment = topup || procurementPayment && operation.name === "checkout";
-  const canLeave = modelListing || procurementPayment || /\/(providers|routes)$/.test(operation.path);
+  const canLeave = procurementPayment || /\/(providers|routes)$/.test(operation.path);
   const busy = command.busy || !!gkash.state?.busy;
   const frozen = busy || command.unresolved || !!command.result;
   const dismissLocked = busy || evidencePending || (command.unresolved && !canLeave);
@@ -239,14 +234,11 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
 
   useEffect(() => { onBlockedChange?.(dismissLocked); }, [dismissLocked, onBlockedChange]);
   useEffect(() => {
-    if (!busy && (!command.unresolved || procurementPayment || modelListing)) return;
+    if (!busy && (!command.unresolved || procurementPayment)) return;
     const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
-  }, [busy, command.unresolved, modelListing, procurementPayment]);
-  useEffect(() => () => {
-    if (refreshListingOnClose.current) refreshCommandQueries(cache, path, window.location.pathname);
-  }, [cache, path]);
+  }, [busy, command.unresolved, procurementPayment]);
   function leaveUnresolved() { command.reset(); (onAbandon || onClose)?.(); }
   const focusField = useCallback((name?: string, configPath?: string) => {
     const configTarget = configPath && Array.from(formRef.current?.querySelectorAll<HTMLElement>("[data-config-path]") || []).find(element => element.dataset.configPath === configPath);
@@ -312,7 +304,7 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
         else if (field.kind === "json") {
           try { parsed = JSONValueSchema.parse(JSON.parse(value)); } catch { throw new ConfigurationError("{label}格式无效，请检查上方填写的内容。", "", { label: field.label }); }
           if (field.name === "gift_tiers") purchaseTiers(parsed);
-          if (schema) { parsed = prepareConfiguration(parsed, schema); if (/\/pricing$/.test(operation.path) && !["listing", "template"].includes(operation.name)) validatePriceConfiguration(parsed, row?.values.priced_scopes); else if (operation.name === "template" || /\/routes$/.test(operation.path) || (/\/providers$/.test(operation.path) && operation.name === "model")) validateModelConfiguration(parsed); }
+          if (schema) { parsed = prepareConfiguration(parsed, schema); if (/\/pricing$/.test(operation.path) && operation.name !== "template") validatePriceConfiguration(parsed, row?.values.priced_scopes); else if (operation.name === "template" || /\/routes$/.test(operation.path) || (/\/providers$/.test(operation.path) && operation.name === "model")) validateModelConfiguration(parsed); }
         }
         else if (field.kind === "datetime") { const date = new Date(value); if (Number.isNaN(date.getTime())) throw new ConfigurationError("{label}时间无效", "", { label: field.label }); parsed = date.toISOString(); }
         else { if (field.kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new ConfigurationError("请填写有效的{label}", "", { label: field.label }); parsed = value; }
@@ -349,7 +341,6 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
       });
       payWindow = kvoucher ? reservePaymentWindow() : null;
       const result = Object.keys(activeFiles).length ? await command.run((() => { const data = new FormData(); for (const [key, value] of Object.entries(payload)) data.append(key, typeof value === "string" ? value : JSON.stringify(value)); for (const [key, file] of Object.entries(activeFiles)) data.append(key, file); return data; })()) : await command.run(payload);
-      if (modelListing) refreshListingOnClose.current = !result;
       if (autoOpenPayment && result?.order?.payment_action?.kind === "form" && !result.order.payment_action.gkash_opened && !paymentDeadlinePassed(result.order)) await gkash.run(result.order, payWindow, procurementOpenPath);
       else closePaymentWindow(payWindow);
     } catch (error) {
@@ -387,14 +378,14 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
       {!!commandError && <ErrorPanel error={commandError} />}
       {command.unresolved && <Notice>
         <p className="font-medium text-ink">{t("本次办理结果待核实")}</p>
-        <p>{modelListing ? t("重试会沿用原提交和操作编号。关闭后请先核对模型的上架或授权状态，再决定是否重新提交。") : canLeave ? t("可以重试原来的内容。写错了或改变主意时，放弃并关闭，回到列表后重新填写。如果列表里已经有这条记录，不要用同一个标识再添加一次。") : t("请保持此办理面板，查询业务记录或重试本次操作。重试会复用原提交内容与同一操作编号，避免重复办理。")}</p>
+        <p>{canLeave ? t("可以重试原来的内容。写错了或改变主意时，放弃并关闭，回到列表后重新填写。如果列表里已经有这条记录，不要用同一个标识再添加一次。") : t("请保持此办理面板，查询业务记录或重试本次操作。重试会复用原提交内容与同一操作编号，避免重复办理。")}</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          {canLeave && <Button type="button" variant="outline" size="sm" onClick={leaveUnresolved}>{modelListing ? t("关闭并核对状态") : t("放弃并关闭")}</Button>}
+          {canLeave && <Button type="button" variant="outline" size="sm" onClick={leaveUnresolved}>{t("放弃并关闭")}</Button>}
           <details className="text-xs"><summary className="cursor-pointer">{t("查看核对编号")}</summary><span className="mt-1 block break-all font-mono">{command.actionKey}</span></details>
         </div>
       </Notice>}
       {command.result && <div role="status" className="rounded-control border border-success/30 bg-success/5 p-5"><CheckCircle2 className="mb-3 size-6 text-success" aria-hidden="true" /><h3 className="font-semibold">{operation.name === "reconcile" ? t("对账已完成") : t("{operation}已受理", { operation: t(operation.label) })}</h3><p className="mt-2 text-sm leading-7 text-ink-secondary">{t(command.result.message || "本次办理已保存。返回业务记录即可查看最新进展及后续可办理事项。")}</p>{command.result.access_url && <AccessHandoff url={command.result.access_url} email={command.result.email} password={values.initial_password} requiresPasswordChange={command.result.requires_password_change} />}</div>}
-      <div className="th-form-actions"><Button type="submit" disabled={command.busy || configurationPending || evidencePending || !scoped || !!command.result}>{command.busy ? t("正在提交，请稍候…") : command.unresolved ? t("重试本次操作") : command.result ? t("本次操作已完成，关闭后查看最新记录") : t(operation.label)}</Button>{!command.result && !(modelListing && command.unresolved) && <p className="text-xs leading-6 text-ink-mute">{command.busy ? t("正在保存，请保持页面。") : command.unresolved ? (canLeave ? t("可以放弃并关闭，回到列表后重新填写。") : t("原提交内容已锁定，等待核实。")) : t(/\/(pricing|plans)$/.test(operation.path) ? "保存后系统会自动处理版本与通知，已购权益不重算。" : finance ? "保存后可查看最新办理结果。" : /\/domains(?:\/|$)/.test(operation.path) ? "域名状态以页面检查结果和平台启用结果为准。" : simpleProduct ? "保存后配置生效。" : "请先核对填写内容与实际凭证。")}</p>}</div>
+      <div className="th-form-actions"><Button type="submit" disabled={command.busy || configurationPending || evidencePending || !scoped || !!command.result}>{command.busy ? t("正在提交，请稍候…") : command.unresolved ? t("重试本次操作") : command.result ? t("本次操作已完成，关闭后查看最新记录") : t(operation.label)}</Button>{!command.result && <p className="text-xs leading-6 text-ink-mute">{command.busy ? t("正在保存，请保持页面。") : command.unresolved ? (canLeave ? t("可以放弃并关闭，回到列表后重新填写。") : t("原提交内容已锁定，等待核实。")) : t(/\/(pricing|plans)$/.test(operation.path) ? "保存后系统会自动处理版本与通知，已购权益不重算。" : finance ? "保存后可查看最新办理结果。" : /\/domains(?:\/|$)/.test(operation.path) ? "域名状态以页面检查结果和平台启用结果为准。" : simpleProduct ? "保存后配置生效。" : "请先核对填写内容与实际凭证。")}</p>}</div>
       </div>
     </form>{command.result?.order && <PaymentAction order={command.result.order} automaticGkash={gkash.state} creatingOrder={command.busy} onChangeMethod={operation.name === "checkout" ? () => command.reset() : undefined} onRestartOrder={topup ? () => { setConfirmed(false); command.reset(); } : undefined} />}</>}</>;
   return embedded ? <section className="min-w-0">{content}</section> : <Card className="my-5">{content}</Card>;
@@ -469,7 +460,6 @@ function ConfigurationReview({ value }: { value: string }) {
     const components = (Array.isArray(rule.components) ? rule.components : []) as Record<string, JSONValue>[];
     return <div className="space-y-3 text-sm text-ink-secondary"><p className="font-medium text-ink">{scope.kind === "supplier" ? t("供应商成本价") : scope.kind === "supply" ? t("对下级供货价") : t("客户零售价")} · {price.layer === "promotion" ? t("限时促销") : t("常规价格")}</p>{rule.mode === "follow" ? <p>{t("跟随上级供货价，倍率")} <strong className="break-all font-mono text-ink">{String(rule.multiplier || t("待填写"))}</strong></p> : <PriceRates components={components} contextTiers={rule.context_tiers} />}<p className="text-xs leading-6">{t("价格按请求受理时固定。本次变更将按通知规则生效，并重算已售责任覆盖；已受理请求保留原价格。")}</p></div>;
   }
-  if (parsed.action === "listing" || parsed.action === "authorization") return <div className="text-sm text-ink-secondary"><p className="font-medium text-ink">{parsed.action === "authorization" ? t("调整直属下级模型授权") : t("调整本经营方模型上架")}</p><p className="mt-2">{t(parsed.enabled ? "本次将允许后续使用此模型；已受理请求按原责任处理。" : "本次将停止后续使用此模型；已受理请求按原责任处理。")}</p></div>;
   return <p className="text-sm text-ink-secondary">{t("已填写业务配置，请核对上方条款与实际依据。")}</p>;
 }
 

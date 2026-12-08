@@ -56,10 +56,6 @@ func (s CommerceCatalog) PublicCatalog(ctx context.Context, operator string, at 
 	return s.publicCatalog(ctx, operator, "", at, 0, modelIDs)
 }
 
-func (s CommerceCatalog) PublicCatalogPreview(ctx context.Context, operator string, at time.Time) ([]PublicCatalogModel, error) {
-	return s.publicCatalog(ctx, operator, "", at, 3, nil)
-}
-
 func (s CommerceCatalog) PublicCatalogPreviewInPool(ctx context.Context, operator, poolID string, at time.Time) ([]PublicCatalogModel, error) {
 	if poolID == "" {
 		return nil, ErrInvalidInput
@@ -93,21 +89,12 @@ func (s CommerceCatalog) publicCatalog(ctx context.Context, operator, poolID str
 	return views, err
 }
 
-// PublicCallablePage seeks on the public identifier before checking price and
-// route availability. Only enough candidate batches to fill this page are read.
-func (s CommerceCatalog) PublicCallablePage(ctx context.Context, operator string, at time.Time, after string, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
-	return s.publicCallablePage(ctx, operator, "", at, after, limit, modelIDs)
-}
-
-// Pool pages seek by the call name. The whitelist always contains internal IDs.
+// PublicCallablePageInPool seeks by call name before checking prices and routes.
+// The whitelist contains internal IDs.
 func (s CommerceCatalog) PublicCallablePageInPool(ctx context.Context, operator, poolID string, at time.Time, after string, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
 	if poolID == "" {
 		return nil, ErrInvalidInput
 	}
-	return s.publicCallablePage(ctx, operator, poolID, at, after, limit, modelIDs)
-}
-
-func (s CommerceCatalog) publicCallablePage(ctx context.Context, operator, poolID string, at time.Time, after string, limit int, modelIDs []string) ([]PublicCatalogModel, error) {
 	out := []PublicCatalogModel{}
 	if limit <= 0 || modelIDs != nil && len(modelIDs) == 0 {
 		return out, nil
@@ -137,14 +124,9 @@ func (s CommerceCatalog) publicCallablePage(ctx context.Context, operator, poolI
 		if len(models) < batch {
 			break
 		}
-		after = models[len(models)-1].ID
-		if poolID != "" {
-			after = models[len(models)-1].CallName
-		}
+		after = models[len(models)-1].CallName
 	}
-	if poolID != "" {
-		useModelCallNames(out)
-	}
+	useModelCallNames(out)
 	return out, nil
 }
 

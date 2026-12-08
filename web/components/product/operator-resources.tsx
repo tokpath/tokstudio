@@ -16,7 +16,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { pricingRefetchInterval } from "./pricing-refresh";
 import { X, ArrowUpRight, Search, SlidersHorizontal } from "lucide-react";
 import { request } from "@/lib/api-client";
 import { CommandResultSchema, CreditsSchema, Decimal, type Entity, type Operation, type JSONValue, type ResourcePage, type SubscriptionVendor } from "@/lib/contracts";
@@ -40,10 +39,7 @@ import { PurchaseTierSummary } from "./purchase-tiers";
 import { FinanceEvidenceLinks } from "./finance-evidence";
 import { ReceiptFeeDetails, receiptChannelFeeFields } from "./receipt-amounts";
 import { ProcurementCards } from "./procurement-cards";
-import { ModelPricingCard, PackageCard } from "./pricing-cards";
-import { ModelPricingForm } from "./model-pricing-form";
-import { ModelListingForm } from "./model-listing-form";
-import { defaultFollowPriceRow } from "./model-pricing-config";
+import { PackageCard } from "./pricing-cards";
 import { PublicModelCapabilityForm } from "./public-model-lifecycle";
 import { Card } from "@/components/ui/card";
 import { arrivingListState, isForeignResourceList, resourceListLocation, resourceListPage, updateResourceListURL, subjectReturnURL, subjectURL, isSupplierModelSortKey, type ResourceFilter, type SupplierModelSortKey } from "./operator-list-state";
@@ -184,7 +180,6 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
     ...resourcePageQuery(operatorID, resource, filters, viewer, record),
     enabled: canRead && appliedLocation !== "" && appliedLocation === loadedLocation,
     refetchInterval: query => {
-      if (resourceName === "pricing") return pricingRefetchInterval(query.state.data);
       if (resourceName === "bifrost") return query.state.data?.items.some(row => row.values.sync_requested === true) ? 3000 : false;
       return ["domains", "jobs"].includes(resourceName) ? 15_000 : false;
     },
@@ -390,7 +385,6 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     return operation ? { operation } : undefined;
   });
   const [blocked, setBlocked] = useState(false), [invoiceID, setInvoiceID] = useState(""), [inspectedRow, setFacts] = useState<Entity>();
-  const [pricingRow, setPricingRow] = useState<Entity>();
   const [recordKind, setRecordKind] = useState("");
   const [localProcurementTab,setLocalProcurementTab]=useState("orders");
   const procurementTab=procurementSection || localProcurementTab;
@@ -411,9 +405,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
   const balanceMinimum = resourceName === "balance-withdrawals" && businessView === "minimum" ? page.operations.find(operation => operation.name === "minimum" && canOperate(operation)) : undefined;
   const operations = page.operations.filter(operation => operation.name !== "minimum" && canOperate(operation) && (resourceName !== "procurement" || (operation.name === "quote" ? procurementTab === "quotes" : operation.name === "authorization" ? procurementTab === "automatic" : true)));
   const settings = operations.filter(operation => ["refunds","withdrawals"].includes(resourceName) && operation.name === "policy");
-  const pricingOperation = resourceName === "pricing" ? operations.find(operation => operation.name === "model_pricing") : undefined;
-  const defaultPriceOperation = pricingOperation && workspace?.operator.kind !== "platform" ? { ...pricingOperation, name: "default_price", label: "全模型默认跟随价" } : undefined;
-  const primaryOperations = operations.filter(operation => !settings.includes(operation) && (resourceName !== "pricing" || operation.name === "listing") && !(resourceName === "catalog" && operation.name === "save"));
+  const primaryOperations = operations.filter(operation => !settings.includes(operation) && !(resourceName === "catalog" && operation.name === "save"));
   const customerPayout = customer && (resourceName === "withdrawals" || resourceName === "refunds");
   const payoutWallet = resourceName === "refunds" ? "balance" as const : "commission" as const;
   const payoutNoun = payoutWallet === "balance" ? "支付余额" : "佣金钱包";
@@ -525,10 +517,9 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     </div>)}
     {resourceName === "procurement" && <div className="mb-5"><div role="tablist" aria-label={t("采购办理事项")} className="flex flex-wrap gap-2">{[["orders", businessView === "supplier" ? "供货订单" : "采购订单"], ["quotes", businessView === "supplier" ? "供货报价" : "采购报价"], ["automatic", "自动补货"]].filter(([key]) => key !== "automatic" || businessView !== "supplier").map(([key, title]) => <Button key={key} role="tab" aria-selected={procurementTab === key} variant={procurementTab === key ? "default" : "outline"} onClick={() => setProcurementTab(key)}>{t(title)}</Button>)}</div><p className="mt-3 text-xs leading-6 text-ink-mute">{t(businessView === "supplier" ? "供货订单列出每笔采购占用的库存。付款限 20 分钟，核实原付款最多预占 1 小时。" : procurementTab === "quotes" ? "选择已生效报价创建采购订单。创建后即占用供货库存，付款并交付后才增加采购余额。" : procurementTab === "automatic" ? "在此管理有限补货授权和原执行结果。结果未知时只查询原付款。" : "采购订单显示付款和预占截止时间。新增采购请打开采购报价。")}</p></div>}
     {operatorID && ["procurement", "operators"].includes(resourceName) && workspace?.permissions.some(permission => ["*", "cooperation.manage"].includes(permission)) && <p className="mb-4 text-sm"><Link className="text-brand-emphasis underline" href={`/manage/${encodeURIComponent(operatorID)}/contracts`}>{t("上传或查看可选合作合同")}</Link></p>}
-    {resourceName !== "providers" && (toolbar || primaryOperations.length > 0 || settings.length > 0 || defaultPriceOperation || customerPayout) && <div className="th-toolbar">{customerPayout && <CustomerWithdrawalBar wallet={payoutWallet} minimum={page.summary?.find(item => item.label === "最低提现额度")} />}{toolbar}
+    {resourceName !== "providers" && (toolbar || primaryOperations.length > 0 || settings.length > 0 || customerPayout) && <div className="th-toolbar">{customerPayout && <CustomerWithdrawalBar wallet={payoutWallet} minimum={page.summary?.find(item => item.label === "最低提现额度")} />}{toolbar}
       <div className={`${customerPayout ? "ml-auto " : ""}flex flex-wrap items-center gap-2`}>{primaryOperations.map((operation, index) => resourceName === "mail" && operation.name === "test" ? <MailTestButton key={operation.name} path={operation.path} /> : <Button key={operation.name} type="button" variant={index === 0 && operation.name !== "instructions" ? "default" : "outline"} onClick={() => selectOperation(operation)}>{t(operation.label)}
       </Button>)}
-      {defaultPriceOperation && operatorID && <Button type="button" variant="outline" onClick={() => selectOperation(defaultPriceOperation, defaultFollowPriceRow(rows, operatorID))}>{t("全模型默认跟随价")}</Button>}
       {settings.length>0 && <details className="relative"><summary className="cursor-pointer rounded-control border border-hairline bg-canvas-raised px-4 py-3 text-sm">{t("办理设置")}</summary><div className="absolute right-0 z-20 mt-2 min-w-56 space-y-1 rounded-control border border-hairline bg-canvas-raised p-2 shadow-lg">{settings.map(operation => <Button key={operation.name} type="button" variant="ghost" className="w-full justify-start" onClick={() => selectOperation(operation)}>{t(operation.label)}</Button>)}</div></details>}
       </div>
     </div>}
@@ -557,7 +548,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
           {modelSection && supplierModelPagination}
         </section>;
       })}
-    </div> : resourceName === "pricing" ? <div className="space-y-5">{rows.map(row => <ModelPricingCard key={row.id} row={row} suspended={!!workspace?.transition} onOpen={() => setPricingRow(row)} />)}{!rows.length && <Empty>{t("暂无已授权模型，请先完成公开模型与模型授权。")}</Empty>}</div> : resourceName === "plans" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <PackageCard key={row.id} row={row} suspended={!!workspace?.transition}>{actions(row)}</PackageCard>)}{!rows.length && <Empty>{t("创建一个通用额度套餐即可开始准备销售。")}</Empty>}</div>  : resourceName === "marketing" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <MarketingCard key={row.id} row={row} ownerName={row.values.owner_customer_id ? String(readableResourceValue(row, "owner_customer_id", locale) || "") : undefined} packageName={String(readableResourceValue(row, "package_id", locale) || "")}>{actions(row)}</MarketingCard>)}{!rows.length && <Empty>{t("还没有套餐活动，选择已发布套餐即可创建。")}</Empty>}</div> : resourceName === "commissions" && rows.some(row => row.values.direct_percent !== undefined) ? <div className="space-y-4">{rows.map(row => <ReferralPolicyCard key={row.id} row={row}>{actions(row)}</ReferralPolicyCard>)}</div> : resourceName === "notifications" && operatorID ? <OperatorNotificationGroups operatorID={operatorID} page={{ ...page, items: rows }} showEvents={recordKind !== "personal"} onRetry={noticeID => { const operation = page.row_operations.find(item => item.name === "retry"); if (operation) selectOperation(operation, { id: noticeID, values: {} }); }} /> : layout === "cards" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <Card key={row.id} className="min-w-0">
+    </div> : resourceName === "plans" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <PackageCard key={row.id} row={row} suspended={!!workspace?.transition}>{actions(row)}</PackageCard>)}{!rows.length && <Empty>{t("创建一个通用额度套餐即可开始准备销售。")}</Empty>}</div>  : resourceName === "marketing" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <MarketingCard key={row.id} row={row} ownerName={row.values.owner_customer_id ? String(readableResourceValue(row, "owner_customer_id", locale) || "") : undefined} packageName={String(readableResourceValue(row, "package_id", locale) || "")}>{actions(row)}</MarketingCard>)}{!rows.length && <Empty>{t("还没有套餐活动，选择已发布套餐即可创建。")}</Empty>}</div> : resourceName === "commissions" && rows.some(row => row.values.direct_percent !== undefined) ? <div className="space-y-4">{rows.map(row => <ReferralPolicyCard key={row.id} row={row}>{actions(row)}</ReferralPolicyCard>)}</div> : resourceName === "notifications" && operatorID ? <OperatorNotificationGroups operatorID={operatorID} page={{ ...page, items: rows }} showEvents={recordKind !== "personal"} onRetry={noticeID => { const operation = page.row_operations.find(item => item.name === "retry"); if (operation) selectOperation(operation, { id: noticeID, values: {} }); }} /> : layout === "cards" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <Card key={row.id} className="min-w-0">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold">{recordTitle(row, resourceName, locale)}
@@ -577,17 +568,11 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
       <Empty>{t("当前筛选下没有记录。")}</Empty>
     </div>}
     </div> : balanceMinimum ? <BalanceMinimumSetting operation={balanceMinimum} /> : customerPayout ? <CustomerWithdrawalApplications rows={rows} walletName={payoutNoun} cancel={page.row_operations.find(operation => operation.name === "cancel")} onCancel={selectOperation} /> : renderTable(rows)}
-    {pricingRow && operatorID && <OperatorPanel open title={t("计费与价格")} description={recordTitle(pricingRow, "pricing", locale)} blocked={blocked} close={() => { if (!blocked) setPricingRow(undefined); }}>
-      <ModelPricingForm key={pricingRow.id} row={pricingRow} operatorID={operatorID} operation={pricingOperation} allowFollow={workspace?.operator.kind !== "platform"} allowDownstream={workspace?.operator.kind !== "channel"} onBlockedChange={setBlocked} />
-    </OperatorPanel>}
     {selection && formOperation && <OperatorPanel title={t(formOperation.label)} description={selection.row ? recordTitle(selection.row, resourceName, locale) : customer ? t("在当前客户范围内办理") : t("在当前经营范围内办理")} open blocked={blocked} close={closeOperation}>
       {selection.row?.values.payout_display && selection.operation.name === "verify_paid" && <Notice>{t("请按申请时固定的到账金额完成付款：")} {String(selection.row.values.payout_display)}</Notice>}
       {selection.row && !customer && /\/invoices\/\{id\}\/register$/.test(selection.operation.path) && <InvoiceFiles embedded scope={selection.operation.path.replace(/\/\{id\}\/register$/, "")} invoiceID={selection.row.id} upload={selection.operation.name === "register"} />}
       {resourceName === "catalog" && formOperation.name === "save" && operatorID && selection.row
         ? <PublicModelCapabilityForm operatorID={operatorID} model={selection.row} onBlockedChange={setBlocked} />
-        : resourceName === "pricing" && formOperation.name === "listing" && operatorID
-        ? <ModelListingForm operation={formOperation} operatorID={operatorID} allowDownstream={workspace?.operator.kind !== "channel"}
-          permitted={canOperate(formOperation)} onBlockedChange={setBlocked} onClose={closeOperation} />
         : resourceName === "jobs" && operatorID && selection.row ? <TaskRecoveryForm operatorID={operatorID} row={selection.row} operation={formOperation} onBlockedChange={setBlocked} onComplete={() => { setBlocked(false); setSelection(undefined); }} /> : formOperation.name === "theme" && operatorID && selection.row ? <AppearanceForm key={selection.row.id} operation={formOperation} row={selection.row} operatorID={operatorID} onBlockedChange={setBlocked} /> : formOperation.name === "open_method" && operatorID ? <PaymentMethodForm key={selection.row?.id || "new"} operation={formOperation} row={selection.row} operatorID={operatorID} catalog={page.payment_method_catalog || []} onBlockedChange={setBlocked} /> : <OperationForm key={`${formOperation.name}:${selection.row?.id || "new"}`} operation={formOperation.name === "verify_paid" && selection.row?.values.payout_currency ? { ...formOperation, fields: formOperation.fields.filter(field => !["currency", "original_amount", "valuation_evidence"].includes(field.name)) } : formOperation} row={selection.row} operatorID={operatorID} routingPoolID={routingPoolID} embedded initialValues={{ ...savedValues, ...lockedValues }} lockedFields={Object.keys(lockedValues || {})} onBlockedChange={setBlocked} onAbandon={() => setSelection(undefined)} />}
     </OperatorPanel>}
     {invoiceID && <InvoiceFiles scope={`${scope}/${resourceName}`} invoiceID={invoiceID} upload={!customer && resourceName === "invoices"} close={() => setInvoiceID("")} />}

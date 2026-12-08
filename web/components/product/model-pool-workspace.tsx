@@ -118,7 +118,7 @@ function ModelPoolRow({ pool, resource, open }: { pool: ModelPool | PricingPool;
   </section>;
 }
 
-export function ModelPoolWorkspace({ operatorID, resource }: { operatorID: string; resource: WorkspaceResource }) {
+export function ModelPoolWorkspace({ operatorID, resource, pricingRecord }: { operatorID: string; resource: WorkspaceResource; pricingRecord?: string }) {
   const { t } = useI18n();
   const { session } = useProduct();
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
@@ -126,6 +126,7 @@ export function ModelPoolWorkspace({ operatorID, resource }: { operatorID: strin
   const page = usePoolPage();
   const trigger = useRef<HTMLButtonElement>(null);
   const [openPool, setOpenPool] = useState<ModelPool>();
+  const [linkedModel, setLinkedModel] = useState(pricingRecord);
   const [creating, setCreating] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const pricing = resource === "pricing";
@@ -146,6 +147,13 @@ export function ModelPoolWorkspace({ operatorID, resource }: { operatorID: strin
     setOpenPool(undefined);
     setCreating(false);
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  }
+  function closePricingRecord() {
+    if (blocked) return;
+    setLinkedModel(undefined);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("record");
+    window.history.replaceState(window.history.state, "", url);
   }
 
   return <div className="space-y-4">
@@ -172,6 +180,11 @@ export function ModelPoolWorkspace({ operatorID, resource }: { operatorID: strin
       onPoolSaved={setOpenPool} close={closeDrawer} />}
     {creating && <OperatorPanel open compactHeader title={t("创建模型池")} description="" blocked={blocked} close={closeDrawer}>
       <EditPool operatorID={operatorID} onBlockedChange={setBlocked} onSaved={closeDrawer} />
+    </OperatorPanel>}
+    {linkedModel && <OperatorPanel open compactHeader title={t("计费与价格")} description="" blocked={blocked} close={closePricingRecord}>
+      <PoolModelPricingDetail operatorID={operatorID} modelID={linkedModel} viewer={viewer} showModelName
+        mayEdit={canRunOperatorAction(workspace, path) && !!workspace?.permissions.some(permission => ["*", "sales.manage"].includes(permission))}
+        allowDownstream={workspace?.operator.kind !== "channel"} allowFollow={workspace?.operator.kind !== "platform"} onBlockedChange={setBlocked} />
     </OperatorPanel>}
   </div>;
 }
@@ -354,7 +367,7 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
     ? <ModelPoolPricingForm operatorID={operatorID} pool={pricingPool} allowDownstream={allowDownstream} officialBasis={workspace?.operator.kind === "platform"} onBlockedChange={setBlocked} />
     : <PoolRateSummary pool={pricingPool} />;
   if (view?.kind === "listing" || view?.kind === "authorization") content = <ModelPoolFlagForm operatorID={operatorID} pool={pool} mode={view.kind} onBlockedChange={setBlocked} />;
-  if (view?.kind === "price") content = <PoolModelPricingDetail key={view.row.id} operatorID={operatorID} model={view.row} viewer={viewer}
+  if (view?.kind === "price") content = <PoolModelPricingDetail key={view.row.id} operatorID={operatorID} modelID={view.row.id} viewer={viewer}
     mayEdit={canUpdatePricing} allowDownstream={allowDownstream} allowFollow={workspace?.operator.kind !== "platform"} buyerID={buyerID}
     onBlockedChange={setBlocked} />;
   if (view?.kind === "edit-model") content = <PublicModelCapabilityForm operatorID={operatorID} model={view.row} onBlockedChange={setBlocked} />;

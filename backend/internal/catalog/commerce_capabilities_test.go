@@ -167,7 +167,7 @@ func TestPostgresCompatibleProtocolsKeepTheirPricedRoute(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				views, err := store.PublicCallablePage(ctx, "oem", at, "", 1, []string{model.ID})
+				views, err := store.PublicCallablePageInPool(ctx, "oem", model.PoolID, at, "", 1, []string{model.ID})
 				if err != nil || len(views) != 1 || len(views[0].Capabilities) != 1 || views[0].Capabilities[0].Operation != tc.priced || !slices.Contains(views[0].Capabilities[0].NativeProtocols, tc.protocol) {
 					t.Fatal("the native example or underlying priced capability disappeared", attached, views, err)
 				}

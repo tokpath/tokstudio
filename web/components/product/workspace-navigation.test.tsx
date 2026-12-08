@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { WorkspaceShell } from "./workspace-shell";
 import { ResourceScreen } from "./operator-resources";
+import { customerModelPools } from "./resource-page-query";
 import { useNavigationBlock } from "@/lib/navigation-guard";
 import type { Session } from "@/lib/contracts";
 
@@ -54,6 +55,22 @@ it("shows the unread count on the customer notification bell", async () => {
   const tools = screen.getByRole("navigation", { name: "工作台工具", exact: true });
   const link = await within(tools).findByRole("link", { name: "通知与订阅，12 条未读" });
   expect(link.textContent).toContain("12");
+});
+
+it("warms the authenticated pool list used by the customer model directory", async () => {
+  state.session = customer;
+  state.path = "/workspace/plans";
+  window.history.replaceState(null, "", state.path);
+  const pools = { items: [{ id: "pool-one", name: "客户模型池" }] };
+  const fetch = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/model-pools") ? Response.json(pools) : new Response("{}", { status: 500 }));
+  vi.stubGlobal("fetch", fetch);
+  const { cache } = mount();
+  const navigation = screen.getByRole("navigation", { name: "工作台", exact: true });
+  const directory = within(navigation).getByRole("link", { name: "模型与接入" });
+  fireEvent.mouseEnter(directory);
+  fireEvent.focus(directory);
+  await waitFor(() => expect(cache.getQueryData(customerModelPools(customer).queryKey)).toEqual(pools));
+  expect(fetch.mock.calls.map(([input]) => String(input)).filter(path => path.includes("model"))).toEqual(["/api/v1/me/model-pools"]);
 });
 
 it("keeps operator notifications at the bottom of the sidebar, outside the settings group", () => {

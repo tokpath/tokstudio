@@ -453,7 +453,13 @@ func (c ChangeController) InheritPoolPricing(ctx context.Context, actor, modelID
 				return false, err
 			}
 			if !inherited.CoversModel(model) {
-				return false, ErrPriceUnavailable
+				preserved, err := store.inheritancePreservesPricedRoutes(ctx, model, inherited, prices)
+				if err != nil {
+					return false, err
+				}
+				if !preserved {
+					return false, ErrPriceUnavailable
+				}
 			}
 			versions = append(versions, version)
 		}
@@ -476,6 +482,31 @@ func (c ChangeController) InheritPoolPricing(ctx context.Context, actor, modelID
 		return modelID, false, err
 	}
 	return versions[0].ID, true, nil
+}
+
+func (s CommerceCatalog) inheritancePreservesPricedRoutes(ctx context.Context, model PublicModel, inherited ResolvedPrice, versions []PriceVersion) (bool, error) {
+	if !inherited.CoversAnyRoutedOperation(model) {
+		return false, nil
+	}
+	resolver := PriceResolver{Source: s}
+	// The regular exception governs once the active promotion expires.
+	if i := slices.IndexFunc(versions, func(v PriceVersion) bool { return v.Layer == "promotion" }); i >= 0 {
+		resolver.Source = excludedPriceSource{Catalog: s, ID: versions[i].ID}
+	}
+	current, err := resolver.Resolve(ctx, inherited.Scope, model.ID, inherited.AcceptedAt)
+	if errors.Is(err, ErrPriceUnavailable) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, item := range model.Capabilities {
+		capability := model.billingProfile(item.Operation).Capability(item.Operation, false)
+		if !capabilityPriced(capability, inherited, nil) && capabilityPriced(capability, current, nil) {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // RefreshOfficialModelPrices reconciles complete rate books against the catalog
@@ -522,16 +553,31 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 			if err != nil {
 				return false, err
 			}
-			previousPrice := ResolvedPrice{Components: previous.Rule.Components}
-			previousComplete := previous.ID != "" && previousPrice.CoversModel(model)
-			if previousComplete {
-				same, err := sameOfficialTerms(model, previous, price)
-				if err != nil {
-					return false, err
+			changedExistingRates := false
+			if previous.ID != "" {
+				previousPrice := ResolvedPrice{Components: previous.Rule.Components}
+				previousComplete := previousPrice.CoversModel(model)
+				pricedModel := model
+				if !previousComplete {
+					// Newly enabled operations may still be waiting for prices.
+					// The operations the old book could serve keep their notice period.
+					pricedModel.Capabilities = slices.DeleteFunc(slices.Clone(model.Capabilities), func(cap modelruntime.Capability) bool {
+						billing := model.billingProfile(cap.Operation)
+						return checkMeterPrices(previousPrice, billing.Capability(cap.Operation, false)) != nil
+					})
 				}
-				if same {
-					continue
+				if len(pricedModel.Capabilities) != 0 {
+					same, err := sameOfficialTerms(pricedModel, previous, price)
+					if err != nil {
+						return false, err
+					}
+					if same && previousComplete {
+						continue
+					}
+					changedExistingRates = !same
 				}
+			}
+			if changedExistingRates {
 				price.EffectiveAt = now.Add(5 * time.Minute)
 				version.EffectiveAt = price.EffectiveAt
 			}
@@ -544,7 +590,7 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 			}).Error; err != nil {
 				return false, err
 			}
-			if previousComplete {
+			if changedExistingRates {
 				if err := c.recordDerivedPriceChange(ctx, store, version, true); err != nil {
 					return false, err
 				}

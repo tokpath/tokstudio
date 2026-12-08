@@ -1,6 +1,5 @@
-import { fixturePoolID, openFixtureModelPool, openModelPricing } from "./public-model-draft";
+import { fixturePoolID, openFixtureModelPool, openModelPricing, openPoolAccess, selectPoolBuyer } from "./public-model-draft";
 import { test, expect, type Page, type Locator } from "@playwright/test";
-import { checkReference } from "./choose-control";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 
@@ -54,9 +53,12 @@ async function submit(page: Page, label: string, path: string, status = 200) {
 }
 async function setFixturePoolAccess(page: Page, base: string, mode: "listing" | "authorization", buyerID?: string) {
   const pool = await openFixtureModelPool(page);
-  await pool.getByRole("button", { name: mode === "listing" ? "整池上架 / 下架" : "整池授权 / 撤销", exact: true }).click();
-  if (buyerID) await checkReference(pool.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", buyerID);
-  return submit(page, "保存", `${base}/model-pools/${fixturePoolID}/${mode}`);
+  const panel = await openPoolAccess(page, pool, mode);
+  if (buyerID) {
+    await selectPoolBuyer(page, panel, base, buyerID);
+    return submit(page, "授权选中下级", `${base}/pricing`);
+  }
+  return submit(page, "保存", `${base}/model-pools/${fixturePoolID}/listing`);
 }
 async function operation(page: Page, label: string, values: Record<string, string | boolean>, path: string) {
   await page.getByRole("button", { name: label, exact: true }).click();
@@ -339,7 +341,9 @@ test("independent OEM and channel run purchasing, authorization, retail, risk, e
     }
     if (!journal.customer_key) {
       await customer.goto("/workspace/keys"); await customer.getByRole("button", { name: "创建 Key", exact: true }).click();
-      await control(customer, "名称", true).fill("接管前连续使用的应用"); await control(customer, "ATG 预算上限", true).fill("20");
+      await control(customer, "名称", true).fill("接管前连续使用的应用");
+      await customer.getByText("预算与访问限制（可选）", { exact: true }).click();
+      await control(customer, "ATG 预算上限", true).fill("20");
       const pending = customer.waitForResponse(r => new URL(r.url()).pathname === "/api/v1/me/keys" && r.request().method() === "POST");
       await customer.getByRole("button", { name: "创建 Key", exact: true }).last().click(); const response = await pending, key = await response.json(); expect(response.status()).toBe(200);
       continuitySecret = key.secret;

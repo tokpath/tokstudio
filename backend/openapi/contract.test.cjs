@@ -324,7 +324,9 @@ test('bulk listing and authorization keep a revision for every selected scope', 
   const writes = resolve(body('pricing')).oneOf;
   const listings = writes.find(schema => schema.properties.action.const === 'listing_batch');
   const grants = writes.find(schema => schema.properties.action.const === 'authorization_batch');
-  for (const batch of [listings, grants]) {
+  const poolGrants = writes.find(schema => schema.properties.action.const === 'pool_authorization_batch');
+  assert.deepEqual(poolGrants.properties.targets.items.required, ['pool_id', 'buyer_id', 'expected_version']);
+  for (const batch of [listings, grants, poolGrants]) {
     assert.deepEqual(batch.required, ['action', 'enabled', 'targets']);
     assert.equal(batch.properties.targets.minItems, 1);
     assert.equal(batch.properties.targets.maxItems, 200);
@@ -334,6 +336,19 @@ test('bulk listing and authorization keep a revision for every selected scope', 
   assert.deepEqual(listings.properties.targets.items.required, ['model_id', 'expected_version']);
   assert.deepEqual(grants.properties.targets.items.required, ['model_id', 'expected_version', 'buyer_id']);
   assert.equal(grants.properties.targets.items.properties.buyer_id.format, 'uuid');
+});
+
+test('pool pricing exposes scoped summaries with precise amounts and units', () => {
+  const query = operation('pricing', 'get').parameters;
+  assert.equal(query.find(p => p.name === 'price_summary').schema.type, 'boolean');
+  assert.equal(query.find(p => p.name === 'buyer_id').schema.format, 'uuid');
+  const summary = document.components.schemas.PoolModelPriceSummary.properties;
+  assert.deepEqual(summary.status.enum, ['inherited', 'override', 'promotion', 'missing']);
+  assert.equal(summary.components.maxItems, 3);
+  for (const field of ['amount_atg', 'per', 'unit']) {
+    assert.equal(summary.components.items.properties[field].type, 'string');
+  }
+  assert.equal(document.components.schemas.PricingPool.properties.has_current_inherited_price.type, 'boolean');
 });
 
 test('technical capability names match actual runtime operations and output DTOs retain operator context', () => {

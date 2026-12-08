@@ -18,6 +18,10 @@ export function isCacheWritePriceComponent(key: string) {
 // Generated labels may have an operator-authored specification suffix. Only
 // system text is translated; the authored name stays literal in every locale.
 export function billingLabel(value: string, t: Translator, component: string) {
+  if (value === component || !value) {
+    if (component === "input") value = "普通输入";
+    if (component === "output") value = "输出";
+  }
   const read = cacheReadPricePattern.exec(component);
   if (read && (!value || value === component)) value = "缓存读取";
   // Upcoming price changes only carry the component key.

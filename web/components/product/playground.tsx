@@ -5,6 +5,7 @@ import { APIError, newActionKey, request } from "@/lib/api-client";
 import { PlaygroundResultSchema, RequestSchema, type Model, type PlaygroundResult, type Session } from "@/lib/contracts";
 import { customerRequestReason, customerRequestResultURL, pendingRequestStatuses } from "@/lib/customer-request";
 import { compareDecimal } from "@/lib/decimal";
+import { defaultModelPoolID } from "@/lib/model-pool-contracts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -93,6 +94,7 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
   const cache = useQueryClient();
   const [modelID, setModelID] = useState("");
   const [keyID, setKeyID] = useState("");
+  const [poolID, setPoolID] = useState("");
   const [capability, setCapability] = useState("");
   const [input, setInput] = useState("");
   const [file, setFile] = useState<File>();
@@ -105,11 +107,12 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
     const params = new URLSearchParams(window.location.search);
     setModelID(params.get("model") || "");
     setKeyID(params.get("key_id") || "");
+    setPoolID(params.get("pool_id") || "");
     setAttempt(readAttempt(storageKey));
   }, [storageKey]);
 
   const keys = useQuery(customerKeyChoices(session));
-  const activeKeys = keys.data?.filter(key => key.status === "active") ?? [];
+  const activeKeys = keys.data?.filter(key => key.status === "active" && (!poolID || (key.pool_id || defaultModelPoolID) === poolID)) ?? [];
   const selectedKey = activeKeys.find(key => key.id === keyID);
   const selectedKeyID = selectedKey?.id;
   const models = useQuery({ ...customerModelList(session, { keyID: selectedKeyID }), enabled: !!selectedKeyID });
@@ -143,6 +146,7 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
   if (displayModelID) modelLink.set("model", displayModelID);
   const linkKey = attempt?.keyID || selectedKeyID;
   if (linkKey) modelLink.set("key_id", linkKey);
+  else if (poolID) modelLink.set("pool_id", poolID);
   const integrationLink = `/workspace/models${modelLink.size ? `?${modelLink}` : ""}`;
 
   function selectModel(id: string) {
@@ -262,7 +266,7 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
             <p id="playground-key-help" className="text-xs leading-6 text-ink-mute">{t("体验使用所选 Key 的模型权限、预算、频率和并发限制。费用计入该 Key。")}</p>
             {keys.isPending ? <p role="status" className="text-xs text-ink-mute">{t("正在读取 Key 状态")}</p> :
               keys.isError ? <ExperienceError error={keys.error} fallback="无法读取 API Key，请重试或前往 Key 管理。" retry={() => void keys.refetch()} /> :
-              !activeKeys.length ? <Notice>{t("没有可用的 API Key。请创建或启用一个 Key 后再体验。")}</Notice> :
+              !activeKeys.length ? <Notice>{t(poolID ? "此模型池暂无可用的 API Key。" : "没有可用的 API Key。请创建或启用一个 Key 后再体验。")}</Notice> :
               keyID && !selectedKey ? <Notice>{t("所选 API Key 已不可用，请重新选择或前往 Key 管理。")}</Notice> : null}
             {selectedKeyID && (models.isPending ? <Loading /> : models.isError ? <ExperienceError error={models.error} retry={() => void models.refetch()} /> : !models.data.items.length ? <Empty title={t("当前没有可体验模型")}>{t("这个 Key 暂无可用模型。请核对模型范围或选择其他 Key。")}</Empty> : null)}
             <div className="grid gap-5 sm:grid-cols-2">

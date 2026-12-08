@@ -529,9 +529,15 @@ paths['/v1/me/models'].get.parameters.push(poolFilter,{...query('key_id','Show m
 modelReferences.parameters.push(poolFilter);
 const poolPricingView=paths['/v1/operators/{operatorId}/pricing'].get;
 poolPricingView.parameters.push(poolFilter,query('pool_cursor','Cursor for the next page of pool summaries.'),query('model_id','Open the pricing details of one model in the selected pool.'),
+  {...query('price_summary','Include current price summaries for the selected pool’s page of models.'),schema:bool},
+  {...query('buyer_id','Show prices charged to this direct buyer. Omit for the operator’s retail prices.'),schema:uuid},
   {...query('summary_only','Load the pool list without individual model price books.'),schema:bool});
+Object.assign(schemas.PoolModelPriceSummary.properties.components,{
+  maxItems:3,description:'Selected base rates in ATG per stated quantity. Open model details for all meters and context tiers.',
+});
 schemas.PoolPricingPage={...schemas.ResourcePage,properties:{
-  ...schemas.ResourcePage.properties,pricing_pools:array(ref('PricingPool')),next_pool_cursor:str,
+  ...schemas.ResourcePage.properties,items:array({allOf:[ref('Entity'),{properties:{values:{properties:{price_summary:ref('PoolModelPriceSummary')}}}}]}),
+  pricing_pools:array(ref('PricingPool')),next_pool_cursor:str,
 }};
 poolPricingView.responses['200'].content=json('PoolPricingPage');
 schemas.CreateModelKeyInput = {

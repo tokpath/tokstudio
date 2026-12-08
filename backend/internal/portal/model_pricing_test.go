@@ -120,7 +120,7 @@ func TestPostgresModelPricingPublishesOnePlan(t *testing.T) {
 	}
 	status, out, _ = f.call(t, http.MethodGet, path+"?q="+modelID, nil, "")
 	mustOK(t, status, out)
-	availableActions := map[string]bool{"model_pricing": true, "pool_pricing": true, "inherit_pool_pricing": true, "listing": true}
+	availableActions := map[string]bool{"model_pricing": true, "pool_pricing": true, "inherit_pool_pricing": true, "listing": true, "pool_authorization_batch": true}
 	for _, raw := range out["operations"].([]any) {
 		op := raw.(map[string]any)
 		name := op["name"].(string)

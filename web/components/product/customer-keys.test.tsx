@@ -33,6 +33,9 @@ it("creates a precise budget with an explicitly empty model scope and hides the 
   show();
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "新应用" } });
+  const restrictions = screen.getByText("预算与访问限制（可选）");
+  expect(restrictions.closest("details")?.open).toBe(false);
+  fireEvent.click(restrictions);
   fireEvent.change(screen.getByLabelText("ATG 预算上限"), { target: { value: "0.000000000000000000000001" } });
   fireEvent.change(screen.getByLabelText("预算窗口"), { target: { value: "quarter" } });
   fireEvent.click(screen.getByLabelText("不额外限定模型"));
@@ -52,11 +55,28 @@ it("rejects invalid counters before creating a Key", async () => {
   show();
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "新应用" } });
+  fireEvent.click(screen.getByText("预算与访问限制（可选）"));
   fireEvent.change(screen.getByLabelText("每分钟请求上限"), { target: { value: "9007199254740993" } });
   await screen.findByText(selectedPool.description);
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   expect(screen.getByRole("alert").textContent).toContain("正整数");
   expect(fetch.mock.calls.some(call => (call as unknown as [unknown, RequestInit])[1]?.method === "POST")).toBe(false);
+});
+
+it("requires an explicit pool choice when several are offered", async () => {
+  const other = { id: "other-pool", name: "另一个模型池", description: "对比时可见的另一段说明" };
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => response({ items: path.endsWith("/model-pools") ? [selectedPool, other] : [] })));
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
+  const editor = screen.getByRole("dialog", { name: "创建新的 API Key" });
+  await within(editor).findByText(selectedPool.description);
+  expect(within(editor).getByText(other.description)).toBeTruthy();
+  const save = within(editor).getByRole<HTMLButtonElement>("button", { name: "创建 Key", exact: true });
+  expect(save.disabled).toBe(true);
+  fireEvent.click(within(editor).getByRole("button", { name: other.name }));
+  expect(save.disabled).toBe(false);
+  expect(within(editor).queryByText(selectedPool.description)).toBeNull();
+  expect(within(editor).getByText(other.description)).toBeTruthy();
 });
 
 it("retains unknown Key creation through disabled close and edit actions and retries the exact request", async () => {

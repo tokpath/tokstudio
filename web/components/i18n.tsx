@@ -51,7 +51,19 @@ export function useI18n() {
   return { ...context, t };
 }
 
-export function LanguageControl() {
+export function LanguageControl({ compact = false }: { compact?: boolean } = {}) {
   const { locale, t, setLocale, localeLoadFailed } = useI18n();
-  return <label className="flex min-h-10 shrink-0 items-center gap-1 text-ink-secondary"><Globe size={16} aria-hidden="true" /><select data-testid="language-selector" aria-label={t("显示语言")} value={locale} onChange={event => { const next = normalizeLocale(event.target.value); if (next) setLocale(next); }} className="min-h-10 max-w-36 rounded-control bg-transparent px-1 text-sm">{locales.map(item => <option key={item} value={item} lang={localeTags[item]}>{localeNames[item]}</option>)}</select>{localeLoadFailed && <span role="alert" className="text-xs text-danger">{t("语言加载失败，请重试。")}</span>}</label>;
+  return <div className="flex items-center gap-1">
+    <label title={compact ? t("显示语言") : undefined} className={compact
+      ? "relative flex size-10 items-center justify-center rounded-control text-ink-mute hover:bg-canvas focus-within:ring-2 focus-within:ring-brand"
+      : "flex min-h-10 shrink-0 items-center gap-1 text-ink-secondary"}>
+      <Globe size={16} aria-hidden="true" />
+      <select data-testid="language-selector" aria-label={t("显示语言")} value={locale}
+        onChange={event => { const next = normalizeLocale(event.target.value); if (next) setLocale(next); }}
+        className={compact ? "absolute inset-0 size-full cursor-pointer opacity-0" : "min-h-10 max-w-36 rounded-control bg-transparent px-1 text-sm"}>
+        {locales.map(item => <option key={item} value={item} lang={localeTags[item]}>{localeNames[item]}</option>)}
+      </select>
+    </label>
+    {localeLoadFailed && <span role="alert" className="text-xs text-danger">{t("语言加载失败，请重试。")}</span>}
+  </div>;
 }

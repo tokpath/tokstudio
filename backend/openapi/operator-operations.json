@@ -449,6 +449,26 @@
     "permission": "sales.manage"
   },
   {
+    "resource": "pricing",
+    "confirmation": "",
+    "description": "",
+    "fields": [
+      {
+        "name": "configuration",
+        "label": "配置 JSON",
+        "kind": "json",
+        "required": true,
+        "help": "action:pool_authorization_batch、enabled、targets、effective_at?、evidence?"
+      }
+    ],
+    "include_version": false,
+    "label": "整池授权 / 撤销",
+    "method": "POST",
+    "name": "pool_authorization_batch",
+    "path": "/v1/operators/{operatorId}/pricing",
+    "permission": "sales.manage"
+  },
+  {
     "resource": "marketing",
     "confirmation": "",
     "description": "",

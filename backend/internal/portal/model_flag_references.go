@@ -34,25 +34,36 @@ type modelFlagPlan struct {
 type modelFlagScope struct {
 	operator string
 	buyers   []string
+	pools    bool
 }
 
 func (s modelFlagScope) flags(db *gorm.DB) *gorm.DB {
-	join := "JOIN tokenhub_public_models m ON m.pool_id=f.pool_id"
-	if len(s.buyers) == 0 {
-		projected := db.Table("tokenhub_model_pool_listings f").Select("m.id AS public_model_id,f.enabled,f.version").
-			Joins(join).Where("f.operator_id=?", s.operator)
-		return db.Table("(?) AS model_pool_flags", projected)
+	resource := "f.pool_id"
+	projected := db
+	if !s.pools {
+		resource = "m.id"
+		projected = projected.Joins("JOIN tokenhub_public_models m ON m.pool_id=f.pool_id")
 	}
-	projected := db.Table("tokenhub_model_pool_authorizations f").Select("m.id AS public_model_id,f.buyer_id,f.enabled,f.version").
-		Joins(join).Where("f.seller_id=? AND f.buyer_id IN ?", s.operator, s.buyers)
+	if len(s.buyers) == 0 {
+		projected = projected.Table("tokenhub_model_pool_listings f").Select(resource+" AS public_model_id,f.enabled,f.version").
+			Where("f.operator_id=?", s.operator)
+	} else {
+		projected = projected.Table("tokenhub_model_pool_authorizations f").Select(resource+" AS public_model_id,f.buyer_id,f.enabled,f.version").
+			Where("f.seller_id=? AND f.buyer_id IN ?", s.operator, s.buyers)
+	}
 	return db.Table("(?) AS model_pool_flags", projected)
 }
 
 func (s modelFlagScope) plans(db *gorm.DB) *gorm.DB {
-	q := db.Table("tokenhub_catalog_changes c").Select("m.id AS resource_id,c.payload,c.expected_version,c.effective_at,c.created_at,c.id").
-		Joins("JOIN tokenhub_public_models m ON m.pool_id=c.resource_id AND c.payload->>'pool_id'=m.pool_id").
+	resource := "c.resource_id"
+	q := db.Table("tokenhub_catalog_changes c").Where("c.payload->>'pool_id'=c.resource_id").
 		Where("c.operator_id=? AND c.state IN ('announcing','announced')", s.operator).
 		Where("jsonb_typeof(c.payload->'enabled')='boolean'")
+	if !s.pools {
+		resource = "m.id"
+		q = q.Joins("JOIN tokenhub_public_models m ON m.pool_id=c.resource_id")
+	}
+	q = q.Select(resource + " AS resource_id,c.payload,c.expected_version,c.effective_at,c.created_at,c.id")
 	if len(s.buyers) == 0 {
 		q = q.Where("c.kind='listing'")
 	} else {

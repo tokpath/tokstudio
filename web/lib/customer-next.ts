@@ -1,5 +1,7 @@
 import { customerSections, operatorSections } from "./navigation";
 
+const scopedID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+
 // Carry only supported customer tasks across authentication. Query parameters
 // are rebuilt from a route-specific allowlist; invitation attribution stays in
 // the registration flow and is never inferred from a continuation URL.
@@ -9,10 +11,12 @@ export function safeCustomerNext(value?: string | null): string | undefined {
   if (!match) return;
   const source = new URLSearchParams(value.split("?").slice(1).join("?"));
   const result = new URLSearchParams();
-  const keys = match[2] === "plans" ? ["plan", "kol_activity"] : ["model"];
+  const keys = match[2] === "plans" ? ["plan", "kol_activity"] : ["model", "pool_id", "key_id"];
   for (const key of keys) {
     const entry = source.get(key);
-    if (entry && !/[\u0000-\u001f\u007f\\]/.test(entry)) result.set(key, entry);
+    if (!entry || /[\u0000-\u001f\u007f\\]/.test(entry)) continue;
+    if ((key === "pool_id" || key === "key_id") && !scopedID.test(entry)) continue;
+    result.set(key, entry);
   }
   return `${match[1]}${result.size ? `?${result}` : ""}`;
 }

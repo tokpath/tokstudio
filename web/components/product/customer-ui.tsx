@@ -6,10 +6,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function CopyButton({ value, label = "复制", disabled = false }: { value: string; label?: string; disabled?: boolean }) {
+export function CopyButton({ value, label = "复制", disabled = false, iconOnly = false }: { value: string; label?: string; disabled?: boolean; iconOnly?: boolean }) {
   const { t } = useI18n();
   const [state, setState] = useState<"idle" | "copied" | "error">("idle");
-  return <span className="inline-flex max-w-full flex-col items-start gap-1"><Button type="button" size="sm" variant="outline" disabled={disabled} onClick={async () => { try { await navigator.clipboard.writeText(value); setState("copied"); } catch { setState("error"); } }}>{state === "copied" ? <Check /> : <Copy />}{state === "copied" ? t("已复制") : t(label)}</Button>{state === "error" && <span role="alert" className="text-xs text-danger">{t("复制失败，请选中文本手动复制。")}</span>}</span>;
+  const name = t(state === "copied" ? "已复制" : label);
+  return <span className="inline-flex max-w-full flex-col items-start gap-1"><Button type="button" size={iconOnly ? "icon" : "sm"} variant={iconOnly ? "ghost" : "outline"} className={iconOnly ? "size-7 max-sm:min-h-7" : undefined} aria-label={iconOnly ? name : undefined} title={iconOnly ? name : undefined} disabled={disabled} onClick={async () => { try { await navigator.clipboard.writeText(value); setState("copied"); } catch { setState("error"); } }}>{state === "copied" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{!iconOnly && name}</Button>{state === "error" && <span role="alert" className="text-xs text-danger">{t("复制失败，请选中文本手动复制。")}</span>}</span>;
 }
 export function TaskLink({ href, title, children, icon }: { href: string; title: string; children: ReactNode; icon?: ReactNode }) {
   const { t } = useI18n();

@@ -4,6 +4,8 @@ import { authContinuation, safeCustomerNext, safeWorkspaceNext } from "./custome
 describe("authentication continuation allowlist", () => {
   it.each([
     ["/workspace/models?model=public-model", "/workspace/models?model=public-model"],
+    ["/workspace/models?pool_id=00000000-0000-0000-0000-000000000002&model=shared%2Fchat&next=https%3A%2F%2Fevil.test", "/workspace/models?model=shared%2Fchat&pool_id=00000000-0000-0000-0000-000000000002"],
+    ["/workspace/playground?model=public-model&key_id=00000000-0000-0000-0000-000000000003&pool_id=invalid", "/workspace/playground?model=public-model&key_id=00000000-0000-0000-0000-000000000003"],
     ["/workspace/plans?kol_activity=kol-one&plan=plan-one&invite=someone", "/workspace/plans?plan=plan-one&kol_activity=kol-one"],
     ["/workspace/playground?model=%E6%A8%A1%E5%9E%8B&next=https%3A%2F%2Fother.test", "/workspace/playground?model=%E6%A8%A1%E5%9E%8B"],
     ["/workspace/models?plan=unrelated", "/workspace/models"],

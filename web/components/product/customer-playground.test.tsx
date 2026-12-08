@@ -73,6 +73,24 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
+it("offers only Keys bound to the model pool opened from the directory", async () => {
+  const matching = { ...primaryKey, id: "matching-key", name: "Matching pool Key", pool_id: "selected-pool" };
+  window.history.replaceState({}, "", "/workspace/playground?model=public-model&pool_id=selected-pool");
+  const { posts } = mockAPI("chat", {
+    keys: () => response({ items: [primaryKey, matching] }),
+    models: url => {
+      expect(url.searchParams.get("key_id")).toBe(matching.id);
+      return response({ items: [model("chat")] });
+    },
+  });
+  show();
+  await screen.findByRole("option", { name: /Matching pool Key/ });
+  expect(screen.queryByRole("option", { name: /Customer application/ })).toBeNull();
+  await selectKey(matching.id);
+  await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>("公开模型", { exact: true }).value).toBe("public-model"));
+  expect(posts()).toHaveLength(0);
+});
+
 it("only sends speech after an explicit compatible Key selection", async () => {
   const { posts, fetch, resultReads } = mockAPI("speech", {
     post: () => response({ request_id: detail.id, status: "completed", charged_atg: "0.000000000000000001", media_kind: "audio", ...retained }),

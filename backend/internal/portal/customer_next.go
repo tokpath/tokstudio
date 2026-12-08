@@ -18,7 +18,7 @@ func safeCustomerNext(raw string) string {
 	var keys []string
 	switch target.Path {
 	case "/workspace/models", "/workspace/playground":
-		keys = []string{"model"}
+		keys = []string{"model", "pool_id", "key_id"}
 	case "/workspace/plans":
 		keys = []string{"plan", "kol_activity"}
 	default:
@@ -31,9 +31,13 @@ func safeCustomerNext(raw string) string {
 	parts := []string{}
 	for _, key := range keys {
 		value := query.Get(key)
-		if value != "" && strings.IndexFunc(value, func(r rune) bool { return r < ' ' || r == 127 || r == '\\' }) < 0 {
-			parts = append(parts, key+"="+url.QueryEscape(value))
+		if value == "" || strings.IndexFunc(value, func(r rune) bool { return r < ' ' || r == 127 || r == '\\' }) >= 0 {
+			continue
 		}
+		if (key == "pool_id" || key == "key_id") && !validModelPoolID(value) {
+			continue
+		}
+		parts = append(parts, key+"="+url.QueryEscape(value))
 	}
 	if len(parts) == 0 {
 		return target.Path

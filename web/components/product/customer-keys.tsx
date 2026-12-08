@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { AlertText, Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, When, useCommand } from "./shared";
 import { ContextHelp, CopyButton, useCustomerPendingGuard } from "./customer-ui";
 import { CustomerDrawer } from "./customer-drawer";
+import { CustomerPoolPicker, CustomerPoolSummary } from "./customer-pool-picker";
 import { customerKeyList, customerModelList, customerModelPools } from "./resource-page-query";
 import { useProduct } from "./context";
 import { FieldHelp } from "./field-help";
@@ -56,13 +57,21 @@ export function KeyEditor({ item, existing = item, close, initialModelIDs, initi
   const { t } = useI18n();
   const { session } = useProduct();
   const budgetID = useId();
+  const restrictions = useRef<HTMLDetailsElement>(null);
   const pools = useQuery(customerModelPools(session));
   const choices = pools.data?.items ?? [];
   const [chosenPoolID, setChosenPoolID] = useState(initialPoolID || "");
-  const selectedPool = choices.find(pool => pool.id === chosenPoolID) ?? (!chosenPoolID && choices.length === 1 ? choices[0] : undefined);
-  const poolID = existing ? existing.pool_id || defaultModelPoolID : selectedPool?.id;
-  const poolName = existing ? existing.pool_name || choices.find(pool => pool.id === poolID)?.name : selectedPool?.name;
-  const [name, setName] = useState(existing?.name || ""), [allModels, setAllModels] = useState(existing ? existing.model_ids === null : initialModelIDs === undefined), [selected, setSelected] = useState<string[]>(existing?.model_ids || initialModelIDs || []), [limit, setLimit] = useState(existing?.budget.limit_atg || ""), [period, setPeriod] = useState<KeyInput["budget"]["period"]>(existing?.budget.period || "month"), [rpm, setRPM] = useState(existing?.rate_limit_rpm?.toString() || ""), [concurrency, setConcurrency] = useState(existing?.concurrency_limit?.toString() || ""), [validation, setValidation] = useState<string>();
+  const poolCandidate = choices.find(pool => pool.id === chosenPoolID) ?? (!chosenPoolID && choices.length === 1 ? choices[0] : undefined);
+  const poolID = existing ? existing.pool_id || defaultModelPoolID : poolCandidate?.id;
+  const selectedPool = choices.find(pool => pool.id === poolID);
+  const [name, setName] = useState(existing?.name || "");
+  const [allModels, setAllModels] = useState(existing ? existing.model_ids === null : initialModelIDs === undefined);
+  const [selected, setSelected] = useState<string[]>(existing ? existing.model_ids ?? [] : initialModelIDs ?? []);
+  const [limit, setLimit] = useState(existing?.budget.limit_atg || "");
+  const [period, setPeriod] = useState<KeyInput["budget"]["period"]>(existing?.budget.period || "month");
+  const [rpm, setRPM] = useState(existing?.rate_limit_rpm?.toString() || "");
+  const [concurrency, setConcurrency] = useState(existing?.concurrency_limit?.toString() || "");
+  const [validation, setValidation] = useState<string>();
   const models = useQuery({ ...customerModelList(session, { poolID }), enabled: !!poolID && !allModels });
   const canCreate = !!poolID && !pools.isError;
   const create = useCommand("/api/v1/me/keys", KeySecretSchema);
@@ -72,12 +81,16 @@ export function KeyEditor({ item, existing = item, close, initialModelIDs, initi
   const blockedNavigation = useCustomerPendingGuard(command.busy || command.unresolved);
   useEffect(() => { onLockChange?.(command.busy || command.unresolved || !!create.result); }, [command.busy, command.unresolved, create.result, onLockChange]);
   useEffect(() => () => onLockChange?.(false), [onLockChange]);
+
   function counter(value: string) { return value ? z.coerce.number().int().positive().parse(value) : null; }
+
   function choosePool(id: string) {
+    if (id === poolID) return;
     setChosenPoolID(id);
     setSelected([]);
     setValidation(undefined);
   }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (command.unresolved) { await command.run(undefined); return; }
@@ -92,25 +105,107 @@ export function KeyEditor({ item, existing = item, close, initialModelIDs, initi
       if (!body.name) { setValidation("请为 Key 填写便于识别的名称。"); return; }
       if (existing) await update.run({ ...body, version: update.result?.version ?? existing.version });
       else await create.run({ ...body, pool_id: poolID });
-    } catch { setValidation("请检查预算金额；请求和并发上限须为正整数，留空表示不额外限制。"); }
+    } catch {
+      if (restrictions.current) restrictions.current.open = true;
+      setValidation("请检查预算金额；请求和并发上限须为正整数，留空表示不额外限制。");
+    }
   }
+
   const title = t(existing ? "编辑 Key 配置" : "创建新的 API Key");
-  const content = <>{!drawerReturnFocus && <div className="mb-5 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{title}</h2>{!create.result && <Button variant="ghost" size="sm" onClick={close} disabled={command.busy || command.unresolved}>{t("关闭")}</Button>}</div>}{create.result ? <><Secret secret={create.result.secret} /><div className="mt-5 flex flex-wrap gap-3"><Button asChild><Link href={`/workspace/models?${new URLSearchParams({ key_id: create.result.key.id, ...(initialModelIDs?.length === 1 && { model: initialModelIDs[0] }) })}`}>{t("已保存密钥，查看接入指南")}<ArrowRight /></Link></Button><Button variant="outline" onClick={close}>{t("关闭")}</Button></div></> : replay ? <div className="space-y-4"><Notice>{t("本次 Key 操作已完成。你可以复制当前密钥。")}</Notice>{replay.keyID && <KeyCopy keyID={replay.keyID} />}<Button variant="outline" onClick={close}>{t("返回 Key 列表")}</Button></div> : <form className="space-y-5" onSubmit={event => void save(event)}>
-    <fieldset disabled={command.busy || command.unresolved} className="space-y-5"><label className="block text-sm">{t("名称")}<Input autoFocus={!drawerReturnFocus} value={name} onChange={e => setName(e.target.value)} required maxLength={80} placeholder={t("例如：生产应用、开发测试、个人 Agent")} className="mt-2" /></label><div className="grid gap-5 sm:grid-cols-2"><div><div className="flex items-center gap-2"><label htmlFor={budgetID} className="text-sm">{t("ATG 预算上限")}</label><FieldHelp title={t("Key 预算如何生效")}><p>{t("例如：账号有 100 ATG，给某个 Key 设置每月 20 ATG 预算，该 Key 当月最多使用 20 ATG；创建时不会划走这 20 ATG，其他 Key 仍共享账号可用额度。")}</p></FieldHelp></div><Input id={budgetID} value={limit} onChange={e => setLimit(e.target.value)} inputMode="decimal" placeholder={t("留空表示不额外限额")} className="mt-2" /></div><label className="block text-sm">{t("预算窗口")}<select className="mt-2 h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3" value={period} onChange={e => setPeriod(e.target.value as KeyInput["budget"]["period"])}>{Object.entries(budgetPeriods).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select></label></div><p className="text-xs leading-6 text-ink-mute">{t("Key 与其他 Key 共享账号额度。")} {existing ? t("预算时区：{value0}。", { value0: existing.budget.timezone }) : t("自然周期以经营方配置的时区为准，创建后可查看。")} {t("这不会改变套餐的交付与到期时间。")}</p>
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">{t("模型池")}</legend>
-      {existing || choices.length === 1 && selectedPool ? <div className="rounded-control border border-hairline bg-canvas p-3 text-sm">
-        <p className="font-medium">{poolName || t("模型池暂不可用")}</p>
-        {selectedPool?.description && <p className="mt-1 whitespace-pre-wrap break-words text-xs text-ink-secondary">{selectedPool.description}</p>}
-      </div> : pools.isPending ? <Loading /> : pools.isError ? <ErrorPanel error={pools.error} retry={() => void pools.refetch()} compact /> : !choices.length ? <Notice>{t("暂无可选择的模型池")}</Notice> :
-        choices.map((pool, index) => <div key={pool.id} className="rounded-control border border-hairline p-3">
-          <label className="flex items-start gap-3 text-sm"><input className="mt-1 accent-brand" type="radio" name={`${budgetID}-pool`} checked={poolID === pool.id} onChange={() => choosePool(pool.id)} aria-describedby={pool.description ? `${budgetID}-pool-${index}` : undefined} /><span className="break-words font-medium">{pool.name}</span></label>
-          {pool.description && <p id={`${budgetID}-pool-${index}`} className="ml-6 mt-1 whitespace-pre-wrap break-words text-xs text-ink-secondary">{pool.description}</p>}
-        </div>)}
-    </fieldset>
-    <details open={existing && (existing.model_ids !== null || existing.rate_limit_rpm !== null || existing.concurrency_limit !== null) ? true : undefined} className="rounded-control border border-hairline p-4"><summary className="cursor-pointer text-sm font-medium">{t("进阶限制 · 模型、频率与并发")}</summary><div className="mt-5 space-y-5"><div className="grid gap-5 sm:grid-cols-2"><label className="block text-sm">{t("每分钟请求上限")}<Input inputMode="numeric" value={rpm} onChange={e => setRPM(e.target.value)} className="mt-2" placeholder={t("留空表示不额外限制")} /></label><label className="block text-sm">{t("并发上限")}<Input inputMode="numeric" value={concurrency} onChange={e => setConcurrency(e.target.value)} className="mt-2" placeholder={t("留空表示不额外限制")} /></label></div><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allModels} onChange={e => setAllModels(e.target.checked)} />{t("不额外限定模型")}</label>{!allModels && <div>{!poolID ? <p className="text-sm text-ink-mute">{t("请先选择模型池")}</p> : models.isPending ? <Loading /> : models.isError ? <ErrorPanel error={models.error} retry={() => void models.refetch()} /> : !models.data.items.length ? <Empty title={t("当前没有可授权模型")} /> : <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="mb-3 text-sm">{t("允许访问的模型（不勾选即无模型访问）")}</legend>{models.data.items.map(model => <label key={model.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(model.id)} onChange={e => setSelected(previous => e.target.checked ? [...previous, model.id] : previous.filter(id => id !== model.id))} /><span>{model.name}<span className="mt-1 block break-all text-xs text-ink-mute">{model.id}</span></span></label>)}</fieldset>}{selected.filter(id => models.isSuccess && !models.data.items.some(model => model.id === id)).map(id => <label key={id} className="mt-3 flex items-center gap-2 text-xs text-hold"><input type="checkbox" checked onChange={() => setSelected(old => old.filter(value => value !== id))} />{id} {t("· 当前目录不可用，可取消保留限制")}</label>)}</div>}</div></details></fieldset>
-    {blockedNavigation && <div role="alert"><Notice>{blockedNavigation}</Notice></div>}{validation && <AlertText>{t(validation)}</AlertText>}{!!command.error && <ErrorPanel error={command.error} />}{command.unresolved && <Notice>{t("操作结果待核实，配置已锁定，再次提交会重试原请求。")}</Notice>}<div className="flex flex-wrap gap-3"><Button type="submit" disabled={command.busy || !existing && !canCreate && !command.unresolved}>{command.busy ? t("提交中…") : command.unresolved ? t("重试本次操作") : existing ? t("保存配置") : t("创建 Key")}</Button><Button type="button" variant="ghost" onClick={close} disabled={command.busy || command.unresolved}>{t("取消")}</Button></div>{update.result && <Notice>{t("配置已保存，Key 历史和预算记录继续保留。")}</Notice>}
-  </form>}</>;
+  const showExistingRestrictions = existing && (existing.budget.limit_atg !== null || existing.budget.period !== "month" ||
+    existing.model_ids !== null || existing.rate_limit_rpm !== null || existing.concurrency_limit !== null);
+  const resultKey = create.result?.key;
+  const resultParams = new URLSearchParams(resultKey ? { key_id: resultKey.id } : undefined);
+  if (resultKey?.model_ids?.length === 1) resultParams.set("model", resultKey.model_ids[0]);
+
+  const content = <>
+    {!drawerReturnFocus && <div className="mb-5 flex items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {!create.result && <Button variant="ghost" size="sm" onClick={close} disabled={command.busy || command.unresolved}>{t("关闭")}</Button>}
+    </div>}
+    {create.result ? <>
+      <Secret secret={create.result.secret} />
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Button asChild><Link href={`/workspace/models?${resultParams}`} onClick={close}>{t("已保存密钥，查看接入指南")}<ArrowRight /></Link></Button>
+        <Button variant="outline" onClick={close}>{t("关闭")}</Button>
+      </div>
+    </> : replay ? <div className="space-y-4">
+      <Notice>{t("本次 Key 操作已完成。你可以复制当前密钥。")}</Notice>
+      {replay.keyID && <KeyCopy keyID={replay.keyID} />}
+      <Button variant="outline" onClick={close}>{t("返回 Key 列表")}</Button>
+    </div> : <form className="space-y-5" onSubmit={event => void save(event)}>
+      <fieldset disabled={command.busy || command.unresolved} className="space-y-5">
+        {existing ? <div>
+          <p className="mb-1 text-xs text-ink-mute">{t("模型池")}</p>
+          <CustomerPoolSummary name={existing.pool_name || selectedPool?.name || t("模型池暂不可用")} description={selectedPool?.description} />
+        </div> : pools.isPending ? <Loading /> : pools.isError ? <ErrorPanel error={pools.error} retry={() => void pools.refetch()} compact /> :
+          !choices.length ? <Notice>{t("暂无可选择的模型池")}</Notice> : <>
+            {chosenPoolID && !selectedPool && <Notice>{t("模型池暂不可用")}</Notice>}
+            <CustomerPoolPicker pools={choices} selected={selectedPool} onChoose={choosePool} />
+          </>}
+        <label className="block text-sm">{t("名称")}
+          <Input autoFocus={!drawerReturnFocus && !!poolID} value={name} onChange={event => setName(event.target.value)} required maxLength={80} placeholder={t("例如：生产应用、开发测试、个人 Agent")} className="mt-2" />
+        </label>
+        {!allModels && <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-ink-secondary">
+          <span>{t("访问范围")}</span>
+          <span className="font-medium [overflow-wrap:anywhere]">{selected.length === 1 ? selected[0] :
+            selected.length ? t("已限定 {count} 个模型", { count: selected.length }) : t("未允许任何模型")}</span>
+        </div>}
+        <details ref={restrictions} open={showExistingRestrictions ? true : undefined} className="rounded-control border border-hairline">
+          <summary className="cursor-pointer rounded-control px-4 py-3 text-sm font-medium focus-visible:outline-brand">{t("预算与访问限制（可选）")}</summary>
+          <div className="space-y-4 border-t border-hairline px-4 py-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <label htmlFor={budgetID} className="text-sm">{t("ATG 预算上限")}</label>
+                  <FieldHelp title={t("Key 预算如何生效")}><p>{t("例如：账号有 100 ATG，给某个 Key 设置每月 20 ATG 预算，该 Key 当月最多使用 20 ATG；创建时不会划走这 20 ATG，其他 Key 仍共享账号可用额度。")}</p></FieldHelp>
+                </div>
+                <Input id={budgetID} value={limit} onChange={event => setLimit(event.target.value)} inputMode="decimal" placeholder={t("留空表示不额外限额")} className="mt-2" />
+              </div>
+              <label className="block text-sm">{t("预算窗口")}
+                <select className="mt-2 h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3" value={period} onChange={event => setPeriod(event.target.value as KeyInput["budget"]["period"])}>
+                  {Object.entries(budgetPeriods).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+                </select>
+              </label>
+            </div>
+            <p className="text-xs leading-6 text-ink-mute">
+              {t("Key 与其他 Key 共享账号额度。")} {existing ? t("预算时区：{value0}。", { value0: existing.budget.timezone }) : t("自然周期以经营方配置的时区为准，创建后可查看。")} {t("这不会改变套餐的交付与到期时间。")}
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm">{t("每分钟请求上限")}<Input inputMode="numeric" value={rpm} onChange={event => setRPM(event.target.value)} className="mt-2" placeholder={t("留空表示不额外限制")} /></label>
+              <label className="block text-sm">{t("并发上限")}<Input inputMode="numeric" value={concurrency} onChange={event => setConcurrency(event.target.value)} className="mt-2" placeholder={t("留空表示不额外限制")} /></label>
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allModels} onChange={event => setAllModels(event.target.checked)} />{t("不额外限定模型")}</label>
+            {!allModels && <div>
+              {!poolID ? <p className="text-sm text-ink-mute">{t("请先选择模型池")}</p> :
+                models.isPending ? <Loading /> : models.isError ? <ErrorPanel error={models.error} retry={() => void models.refetch()} /> :
+                  !models.data.items.length ? <Empty title={t("当前没有可授权模型")} /> :
+                    <fieldset className="grid gap-3 sm:grid-cols-2">
+                      <legend className="mb-3 text-sm">{t("允许访问的模型（不勾选即无模型访问）")}</legend>
+                      {models.data.items.map(model => <label key={model.id} className="flex min-w-0 items-center gap-2 text-sm">
+                        <input type="checkbox" checked={selected.includes(model.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous, model.id] : previous.filter(id => id !== model.id))} />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{model.name || model.id}{model.name && model.name !== model.id && <span className="mt-1 block text-xs text-ink-mute">{model.id}</span>}</span>
+                      </label>)}
+                    </fieldset>}
+              {selected.filter(id => models.isSuccess && !models.data.items.some(model => model.id === id)).map(id => <label key={id} className="mt-3 flex items-center gap-2 text-xs text-hold">
+                <input type="checkbox" checked onChange={() => setSelected(old => old.filter(value => value !== id))} />{id} {t("· 当前目录不可用，可取消保留限制")}
+              </label>)}
+            </div>}
+          </div>
+        </details>
+      </fieldset>
+      {blockedNavigation && <div role="alert"><Notice>{blockedNavigation}</Notice></div>}
+      {validation && <AlertText>{t(validation)}</AlertText>}
+      {!!command.error && <ErrorPanel error={command.error} />}
+      {command.unresolved && <Notice>{t("操作结果待核实，配置已锁定，再次提交会重试原请求。")}</Notice>}
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" disabled={command.busy || !existing && !canCreate && !command.unresolved}>{command.busy ? t("提交中…") : command.unresolved ? t("重试本次操作") : existing ? t("保存配置") : t("创建 Key")}</Button>
+        <Button type="button" variant="ghost" onClick={close} disabled={command.busy || command.unresolved}>{t("取消")}</Button>
+      </div>
+      {update.result && <Notice>{t("配置已保存，Key 历史和预算记录继续保留。")}</Notice>}
+    </form>}
+  </>;
+
   if (drawerReturnFocus) {
     return <CustomerDrawer title={title} description={existing?.name} close={close} returnFocus={drawerReturnFocus} blocked={command.busy || command.unresolved || !!create.result}>
       {content}

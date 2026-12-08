@@ -5660,6 +5660,15 @@
     "dan ke atas",
     "ขึ้นไป"
   ],
+  "以上级供货价为基准": [
+    "以上级供货价为基准",
+    "Based on your upstream purchase prices",
+    "上位事業者からの仕入価格を基準にします",
+    "На основе ваших закупочных цен",
+    "आपके ऊपरी आपूर्तिकर्ता की खरीद कीमतों के आधार पर",
+    "Berdasarkan harga belian daripada pembekal anda",
+    "อ้างอิงราคาที่ซื้อจากผู้ให้บริการต้นทาง"
+  ],
   "以下事项完成后可以接管；正常在途业务会自动重新检查。": [
     "以下事项完成后可以接管；正常在途业务会自动重新检查。",
     "Takeover can proceed once these items are resolved. Work in progress is checked again automatically.",
@@ -5705,6 +5714,15 @@
     "Ikuti status dana pesanan asal",
     "ดำเนินการตามสถานะเงินทุนของคำสั่งซื้อเดิม"
   ],
+  "以官方参考价为基准": [
+    "以官方参考价为基准",
+    "Based on official reference prices",
+    "公式参考価格を基準にします",
+    "На основе официальных справочных цен",
+    "आधिकारिक संदर्भ कीमतों के आधार पर",
+    "Berdasarkan harga rujukan rasmi",
+    "อ้างอิงราคาอย่างเป็นทางการ"
+  ],
   "以本订单收款说明为准": [
     "以本订单收款说明为准",
     "Follow this order's payment instructions",
@@ -5731,6 +5749,15 @@
     "मूल्य या मॉडल बदलने पर",
     "Apabila harga atau model berubah",
     "เมื่อราคาหรือโมเดลเปลี่ยนแปลง"
+  ],
+  "价格倍率": [
+    "价格倍率",
+    "Price multipliers",
+    "価格倍率",
+    "Множители цен",
+    "मूल्य गुणक",
+    "Pengganda harga",
+    "ตัวคูณราคา"
   ],
   "价格和权益以本次成交条款为准。账单、资金和服务责任均可追溯。": [
     "价格和权益以本次成交条款为准。账单、资金和服务责任均可追溯。",
@@ -7441,6 +7468,15 @@
     "संपर्क करते समय संचालक द्वारा प्राप्तकर्ता की पुष्टि के लिए।",
     "Untuk pengendali mengesahkan penerima semasa menghubunginya.",
     "เพื่อให้ผู้ดำเนินงานยืนยันผู้รับเมื่อติดต่อ"
+  ],
+  "供货 ×{multiplier}": [
+    "供货 ×{multiplier}",
+    "Wholesale ×{multiplier}",
+    "卸売 ×{multiplier}",
+    "Опт ×{multiplier}",
+    "थोक ×{multiplier}",
+    "Borong ×{multiplier}",
+    "ราคาขายส่ง ×{multiplier}"
   ],
   "供货买方（本经营方）": [
     "供货买方（本经营方）",
@@ -9305,6 +9341,15 @@
     "{count} penggunaan keseluruhan",
     "ใช้ได้ทั้งหมด {count} ครั้ง"
   ],
+  "共用倍率": [
+    "共用倍率",
+    "Shared multiplier",
+    "共通倍率",
+    "Общий множитель",
+    "साझा गुणक",
+    "Pengganda bersama",
+    "ตัวคูณร่วม"
+  ],
   "关联业务": [
     "关联业务",
     "Related business activity",
@@ -10043,6 +10088,15 @@
     "Tetapkan input dan output secara berasingan. Gunakan token agregat atau gabungkan modaliti untuk setiap arah, tanpa caj berganda. Tetapkan kadar dalam harga model.",
     "ตั้งค่าการวัดอินพุตและเอาต์พุตแยกกัน ใช้โทเคนรวมหรือรวมประเภทสื่อสำหรับแต่ละทิศทางโดยไม่เรียกเก็บซ้ำ กำหนดอัตราที่หน้าราคาโมเดล"
   ],
+  "分别调整倍率": [
+    "分别调整倍率",
+    "Adjust multipliers individually",
+    "倍率を個別に調整",
+    "Настроить множители по отдельности",
+    "गुणक अलग-अलग समायोजित करें",
+    "Laras pengganda secara berasingan",
+    "ปรับตัวคูณแยกกัน"
+  ],
   "分段赠送规则": [
     "分段赠送规则",
     "Marginal bonus rules",
@@ -10195,6 +10249,15 @@
     "अधिकृत कार्यक्षेत्र बदलें",
     "Tukar ruang kerja yang dibenarkan",
     "สลับพื้นที่ทำงานที่ได้รับอนุญาต"
+  ],
+  "切换模型池": [
+    "切换模型池",
+    "Switch model pool",
+    "モデルプールを切り替える",
+    "Сменить пул моделей",
+    "मॉडल पूल बदलें",
+    "Tukar kumpulan model",
+    "เปลี่ยนพูลโมเดล"
   ],
   "创建": [
     "创建",
@@ -15155,6 +15218,15 @@
     "Harga dalam mata wang penyelesaian",
     "ราคาในสกุลเงินที่ใช้ชำระบัญชี"
   ],
+  "售价对象": [
+    "售价对象",
+    "Price audience",
+    "価格の対象",
+    "Для кого указана цена",
+    "कीमत किसके लिए है",
+    "Penerima harga",
+    "กลุ่มผู้ซื้อสำหรับราคานี้"
+  ],
   "唯一银行流水 / 支付凭证": [
     "唯一银行流水 / 支付凭证",
     "Unique bank transaction / payment reference",
@@ -17441,6 +17513,15 @@
     "Pembelian selesai",
     "การซื้อเสร็จสิ้น"
   ],
+  "完整价格": [
+    "完整价格",
+    "Full pricing",
+    "料金の詳細",
+    "Все тарифы",
+    "सभी दरें",
+    "Harga penuh",
+    "ราคาทั้งหมด"
+  ],
   "完整保存记录与证据": [
     "完整保存记录与证据",
     "Full saved record and evidence",
@@ -17521,6 +17602,15 @@
     "उत्पाद परिभाषित करें",
     "Takrifkan produk",
     "กำหนดผลิตภัณฑ์"
+  ],
+  "定价对象": [
+    "定价对象",
+    "Price applies to",
+    "価格の適用先",
+    "Для кого действует цена",
+    "कीमत किस पर लागू है",
+    "Harga terpakai kepada",
+    "ราคานี้ใช้กับ"
   ],
   "定价经营方或供应商（自动带入）": [
     "定价经营方或供应商（自动带入）",
@@ -26738,6 +26828,15 @@
     "Hasil kebenaran sedang disahkan. Cuba semula kebenaran asal; pilihan semasa dikunci.",
     "กำลังตรวจสอบผลการอนุญาต โปรดลองการอนุญาตเดิมอีกครั้ง ตัวเลือกปัจจุบันถูกล็อกไว้"
   ],
+  "授权选中下级": [
+    "授权选中下级",
+    "Authorize selected buyers",
+    "選択した下位事業者に許可",
+    "Предоставить доступ выбранным покупателям",
+    "चुने गए खरीदारों को अनुमति दें",
+    "Beri akses kepada pembeli dipilih",
+    "อนุญาตผู้ซื้อที่เลือก"
+  ],
   "排在前面的优先使用；也作为延迟或成本相同时的选择顺序。故障暂停与恢复由系统自动处理。": [
     "排在前面的优先使用；也作为延迟或成本相同时的选择顺序。故障暂停与恢复由系统自动处理。",
     "Earlier routes take priority, including ties in latency or cost. The system pauses failing routes and checks recovery automatically.",
@@ -27836,6 +27935,15 @@
     "Kunci pengurusan ini serta-merta tidak sah selepas dibatalkan.",
     "เมื่อเพิกถอนแล้ว คีย์การจัดการนี้จะใช้ไม่ได้ทันที"
   ],
+  "撤销待生效": [
+    "撤销待生效",
+    "Revocation scheduled",
+    "取消予定",
+    "Отзыв запланирован",
+    "अनुमति निरस्त होना निर्धारित है",
+    "Pembatalan dijadualkan",
+    "กำหนดเวลาเพิกถอนแล้ว"
+  ],
   "撤销授权": [
     "撤销授权",
     "Revoke access",
@@ -27854,6 +27962,15 @@
     "Pembatalan kebenaran dijadualkan",
     "กำหนดให้การเพิกถอนมีผลแล้ว"
   ],
+  "撤销授权须选择生效时间。": [
+    "撤销授权须选择生效时间。",
+    "Choose when the revocation takes effect.",
+    "取消の適用日時を選択してください。",
+    "Укажите, когда доступ будет отозван.",
+    "चुनें कि अनुमति कब वापस ली जाए।",
+    "Pilih masa pembatalan berkuat kuasa.",
+    "เลือกเวลาที่การเพิกถอนมีผล"
+  ],
   "撤销未执行申请": [
     "撤销未执行申请",
     "Withdraw unexecuted request",
@@ -27871,6 +27988,15 @@
     "प्रबंधन कुंजी रद्द करें",
     "Batalkan kunci pengurusan",
     "เพิกถอนคีย์การจัดการ"
+  ],
+  "撤销选中授权": [
+    "撤销选中授权",
+    "Revoke selected authorizations",
+    "選択した許可を取り消す",
+    "Отозвать выбранные разрешения",
+    "चुनी गई अनुमतियाँ वापस लें",
+    "Batalkan kebenaran yang dipilih",
+    "เพิกถอนสิทธิ์ที่เลือก"
   ],
   "操作": [
     "操作",
@@ -33254,6 +33380,15 @@
     "Lihat model yang dibenarkan",
     "ดูโมเดลที่อนุญาต"
   ],
+  "查看池倍率": [
+    "查看池倍率",
+    "View pool multipliers",
+    "プール倍率を表示",
+    "Множители пула",
+    "पूल के गुणक देखें",
+    "Lihat pengganda kumpulan",
+    "ดูตัวคูณของพูล"
+  ],
   "查看池内模型": [
     "查看池内模型",
     "View pool models",
@@ -34532,6 +34667,15 @@
     "Penstriman disokong",
     "รองรับการสตรีม"
   ],
+  "模型数": [
+    "模型数",
+    "Models",
+    "モデル数",
+    "Модели",
+    "मॉडल संख्या",
+    "Bilangan model",
+    "จำนวนโมเดล"
+  ],
   "模型暂时不可用，请稍后重试。": [
     "模型暂时不可用，请稍后重试。",
     "The model is temporarily unavailable. Try again later.",
@@ -34603,6 +34747,15 @@
     "मॉडल पूल उपलब्ध नहीं है",
     "Kumpulan model tidak tersedia",
     "พูลโมเดลไม่พร้อมใช้งาน"
+  ],
+  "模型池简介": [
+    "模型池简介",
+    "Pool description",
+    "プールの説明",
+    "Описание пула",
+    "पूल का विवरण",
+    "Perihalan kumpulan",
+    "คำอธิบายพูล"
   ],
   "模型池简介（可选）": [
     "模型池简介（可选）",
@@ -35396,6 +35549,15 @@
     "Model ini tidak tersedia sekarang: ",
     "โมเดลนี้ไม่พร้อมใช้งานในขณะนี้: "
   ],
+  "此模型池暂无可用的 API Key。": [
+    "此模型池暂无可用的 API Key。",
+    "No API Keys are available for this model pool.",
+    "このモデルプールで利用できる API キーはありません。",
+    "Для этого пула моделей нет доступных API-ключей.",
+    "इस मॉडल पूल के लिए कोई API कुंजी उपलब्ध नहीं है।",
+    "Tiada kunci API tersedia untuk kumpulan model ini.",
+    "ยังไม่มีคีย์ API ที่ใช้ได้กับพูลโมเดลนี้"
+  ],
   "此笔额度的续费已在最新一期套餐中管理。": [
     "此笔额度的续费已在最新一期套餐中管理。",
     "Renewal for these credits is managed with the latest package cycle.",
@@ -35998,6 +36160,15 @@
     "विनिमय दर कॉन्फ़िगरेशन हटा दिया गया है। वास्तविक प्राप्ति और इस ऑर्डर की दर्ज राशि सत्यापित करें।",
     "Konfigurasi kadar pertukaran telah dibuang. Sahkan penerimaan sebenar dan jumlah yang dikreditkan kepada pesanan ini.",
     "ลบการตั้งค่าอัตราแลกเปลี่ยนแล้ว ตรวจสอบยอดรับจริงและยอดลงบัญชีของคำสั่งซื้อนี้"
+  ],
+  "池设置": [
+    "池设置",
+    "Pool settings",
+    "プール設定",
+    "Настройки пула",
+    "पूल सेटिंग",
+    "Tetapan kumpulan",
+    "การตั้งค่าพูล"
   ],
   "没有匹配的佣金记录": [
     "没有匹配的佣金记录",
@@ -36863,6 +37034,15 @@
     "Kosongkan penapis",
     "ล้างตัวกรอง"
   ],
+  "清除选择": [
+    "清除选择",
+    "Clear selection",
+    "選択を解除",
+    "Снять выбор",
+    "चयन हटाएँ",
+    "Kosongkan pilihan",
+    "ล้างตัวเลือก"
+  ],
   "渠道": [
     "渠道",
     "Channel",
@@ -37591,6 +37771,15 @@
     "लागू होने का समय बहुत नज़दीक है। थोड़ा बाद का समय चुनें।",
     "Masa kuat kuasa terlalu hampir. Pilih masa yang lebih lewat.",
     "เวลาเริ่มมีผลใกล้เกินไป โปรดเลือกเวลาที่ช้ากว่านี้"
+  ],
+  "生效计划已保存": [
+    "生效计划已保存",
+    "Change scheduled",
+    "適用予定を保存しました",
+    "Изменение запланировано",
+    "बदलाव निर्धारित हो गया है",
+    "Perubahan dijadualkan",
+    "บันทึกกำหนดเวลาการเปลี่ยนแปลงแล้ว"
   ],
   "用于余额和佣金提现": [
     "用于余额和佣金提现",
@@ -52937,6 +53126,15 @@
     "Selaraskan penyata pembekal",
     "กระทบยอดใบแจ้งหนี้ผู้ให้บริการ"
   ],
+  "零售 ×{multiplier}": [
+    "零售 ×{multiplier}",
+    "Retail ×{multiplier}",
+    "小売 ×{multiplier}",
+    "Розница ×{multiplier}",
+    "खुदरा ×{multiplier}",
+    "Runcit ×{multiplier}",
+    "ราคาขายปลีก ×{multiplier}"
+  ],
   "零售价使用客户 ATG，供货价使用采购 ATG。供应商成本由 Bifrost 独立核算。倍率不是利润率。": [
     "零售价使用客户 ATG，供货价使用采购 ATG。供应商成本由 Bifrost 独立核算。倍率不是利润率。",
     "Retail prices use customer ATG; wholesale prices use procurement ATG. Bifrost calculates supplier costs independently. A multiplier is not a profit margin.",
@@ -53269,6 +53467,15 @@
     "बजट, रीसेट और चल रहे अनुरोध",
     "Bajet, penetapan semula dan permintaan yang sedang diproses",
     "งบประมาณ การรีเซ็ต และคำขอที่กำลังดำเนินการ"
+  ],
+  "预算与访问限制（可选）": [
+    "预算与访问限制（可选）",
+    "Budget and access limits (optional)",
+    "予算とアクセス制限（任意）",
+    "Бюджет и ограничения доступа (необязательно)",
+    "बजट और पहुँच की सीमाएँ (वैकल्पिक)",
+    "Bajet dan had akses (pilihan)",
+    "งบประมาณและข้อจำกัดการเข้าถึง (ไม่บังคับ)"
   ],
   "预算周期详情": [
     "预算周期详情",
@@ -53836,6 +54043,15 @@
     "डिफ़ॉल्ट रूप से हर 60 मिनट याद दिलाएँ और मान सामान्य होने पर एक बार सूचना दें।",
     "Ingatkan setiap 60 minit secara lalai, dan beritahu sekali apabila nilai kembali normal.",
     "เตือนทุก 60 นาทีเป็นค่าเริ่มต้น และแจ้งหนึ่งครั้งเมื่อค่ากลับสู่ปกติ"
+  ],
+  "默认跟随池价格": [
+    "默认跟随池价格",
+    "Prices follow the pool by default",
+    "通常はプール価格に連動",
+    "Цены по умолчанию следуют ценам пула",
+    "डिफ़ॉल्ट रूप से कीमतें पूल की दरों पर आधारित हैं",
+    "Harga mengikut harga kumpulan secara lalai",
+    "ราคาเริ่มต้นอ้างอิงราคาของพูล"
   ],
   "默认通知本经营方在岗负责人；也可指定通知人员。站内通知始终保留，邮箱已验证时同时发送邮件。": [
     "默认通知本经营方在岗负责人；也可指定通知人员。站内通知始终保留，邮箱已验证时同时发送邮件。",

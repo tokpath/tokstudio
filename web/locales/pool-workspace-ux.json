@@ -1,0 +1,66 @@
+{
+  "模型数": {
+    "en": "Models",
+    "ja": "モデル数",
+    "ru": "Модели",
+    "hi": "मॉडल संख्या",
+    "ms": "Bilangan model",
+    "th": "จำนวนโมเดล"
+  },
+  "价格倍率": {
+    "en": "Price multipliers",
+    "ja": "価格倍率",
+    "ru": "Множители цен",
+    "hi": "मूल्य गुणक",
+    "ms": "Pengganda harga",
+    "th": "ตัวคูณราคา"
+  },
+  "零售 ×{multiplier}": {
+    "en": "Retail ×{multiplier}",
+    "ja": "小売 ×{multiplier}",
+    "ru": "Розница ×{multiplier}",
+    "hi": "खुदरा ×{multiplier}",
+    "ms": "Runcit ×{multiplier}",
+    "th": "ราคาขายปลีก ×{multiplier}"
+  },
+  "供货 ×{multiplier}": {
+    "en": "Wholesale ×{multiplier}",
+    "ja": "卸売 ×{multiplier}",
+    "ru": "Опт ×{multiplier}",
+    "hi": "थोक ×{multiplier}",
+    "ms": "Borong ×{multiplier}",
+    "th": "ราคาขายส่ง ×{multiplier}"
+  },
+  "模型池简介": {
+    "en": "Pool description",
+    "ja": "プールの説明",
+    "ru": "Описание пула",
+    "hi": "पूल का विवरण",
+    "ms": "Perihalan kumpulan",
+    "th": "คำอธิบายพูล"
+  },
+  "池设置": {
+    "en": "Pool settings",
+    "ja": "プール設定",
+    "ru": "Настройки пула",
+    "hi": "पूल सेटिंग",
+    "ms": "Tetapan kumpulan",
+    "th": "การตั้งค่าพูล"
+  },
+  "查看池倍率": {
+    "en": "View pool multipliers",
+    "ja": "プール倍率を表示",
+    "ru": "Множители пула",
+    "hi": "पूल के गुणक देखें",
+    "ms": "Lihat pengganda kumpulan",
+    "th": "ดูตัวคูณของพูล"
+  },
+  "售价对象": {
+    "en": "Price audience",
+    "ja": "価格の対象",
+    "ru": "Для кого указана цена",
+    "hi": "कीमत किसके लिए है",
+    "ms": "Penerima harga",
+    "th": "กลุ่มผู้ซื้อสำหรับราคานี้"
+  }
+}

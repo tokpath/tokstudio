@@ -25,8 +25,8 @@ test("aligns base and context rates and keeps all tiers editable on a phone", as
     await route.fulfill({ json: data });
   });
   await page.goto("/manage/platform/pricing");
-  await page.getByRole("button", { name: "查看池内模型", exact: true }).click();
-  await page.getByRole("button", { name: "计费与价格", exact: true }).click();
+  await page.getByRole("button", { name: "Studio pool 查看池内模型", exact: true }).click();
+  await page.getByRole("button", { name: "Multimodal · 计费与价格", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Multimodal" });
   await panel.getByRole("button", { name: "微调模型价格", exact: true }).click();
   const field = (name: string) => panel.locator(`[data-config-path="${name}"] input`);

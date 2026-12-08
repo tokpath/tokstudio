@@ -659,8 +659,9 @@ function recordPickerEvent(event: { detail?: { originalEvent?: Event } }) {
   return target instanceof Element && !!target.closest("[data-record-picker-menu]");
 }
 
-export function OperatorPanel({ title, description, open, close, blocked = false, children, onBlockedChange }: { title: string; description: string; open: boolean; close: () => void; blocked?: boolean; children: ReactNode; onBlockedChange?: (blocked: boolean) => void }) {
+export function OperatorPanel({ title, description, open, close, blocked = false, compactHeader = false, children, onBlockedChange }: { title: string; description: string; open: boolean; close: () => void; blocked?: boolean; compactHeader?: boolean; children: ReactNode; onBlockedChange?: (blocked: boolean) => void }) {
   const { t } = useI18n();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [childLocks, setChildLocks] = useState<Set<string>>(() => new Set());
   const updateLock = useCallback((id: string, locked: boolean) => setChildLocks(current => {
     if (current.has(id) === locked) return current;
@@ -675,18 +676,26 @@ export function OperatorPanel({ title, description, open, close, blocked = false
   return <PanelLockContext.Provider value={updateLock}><Dialog.Root open={open} onOpenChange={value => { if (!value && !locked) close(); }}>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim backdrop-blur-[3px]" />
-      <Dialog.Content className="th-operation-panel fixed inset-y-0 right-0 z-50 w-full overflow-y-auto border-l border-hairline p-5 focus:outline-none sm:max-w-4xl sm:p-8"
+      <Dialog.Content className={`th-operation-panel fixed inset-y-0 right-0 z-50 w-full overflow-y-auto border-l border-hairline focus:outline-none sm:max-w-4xl ${compactHeader ? "px-5 pb-5 sm:px-8 sm:pb-8" : "p-5 sm:p-8"}`}
+        onOpenAutoFocus={event => {
+          if (compactHeader && titleRef.current) {
+            event.preventDefault();
+            const panel = titleRef.current.closest('[role="dialog"]');
+            const initialField = panel?.querySelector<HTMLElement>("[data-pool-view-autofocus]");
+            (initialField ?? titleRef.current).focus({ preventScroll: true });
+          }
+        }}
         onEscapeKeyDown={event => { if (locked || (event.target instanceof Element && event.target.hasAttribute("data-record-picker-escape"))) event.preventDefault(); }}
         onPointerDownOutside={event => { if (locked || recordPickerEvent(event)) event.preventDefault(); }} onInteractOutside={event => { if (locked || recordPickerEvent(event)) event.preventDefault(); }}>
-        <div className="mb-6 flex items-start justify-between gap-5 border-b border-hairline pb-5">
+        <div className={compactHeader ? "sticky top-0 z-10 -mx-5 mb-4 flex items-center justify-between gap-3 border-b border-hairline bg-canvas-raised px-5 py-3 sm:-mx-8 sm:px-8" : "mb-6 flex items-start justify-between gap-5 border-b border-hairline pb-5"}>
           <div className="min-w-0">
-            <Dialog.Title className="text-2xl font-semibold tracking-tight">{title}
+            <Dialog.Title ref={titleRef} tabIndex={compactHeader ? -1 : undefined} className={compactHeader ? "break-words text-xl font-semibold tracking-tight outline-none" : "text-2xl font-semibold tracking-tight"}>{title}
             </Dialog.Title>
-            <Dialog.Description className="mt-2 break-words text-sm leading-6 text-ink-mute">{description}
+            <Dialog.Description className={compactHeader ? (description ? "mt-0.5 break-words text-sm text-ink-secondary" : "sr-only") : "mt-2 break-words text-sm leading-6 text-ink-mute"}>{description}
             </Dialog.Description>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <LanguageControl />
+            <LanguageControl compact={compactHeader} />
           <Button variant="ghost" size="icon" aria-label={t("关闭办理面板")} disabled={locked} onClick={close}>
             <X size={20} />
           </Button>

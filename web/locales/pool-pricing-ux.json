@@ -1,0 +1,98 @@
+{
+  "以官方参考价为基准": {
+    "en": "Based on official reference prices",
+    "ja": "公式参考価格を基準にします",
+    "ru": "На основе официальных справочных цен",
+    "hi": "आधिकारिक संदर्भ कीमतों के आधार पर",
+    "ms": "Berdasarkan harga rujukan rasmi",
+    "th": "อ้างอิงราคาอย่างเป็นทางการ"
+  },
+  "以上级供货价为基准": {
+    "en": "Based on your upstream purchase prices",
+    "ja": "上位事業者からの仕入価格を基準にします",
+    "ru": "На основе ваших закупочных цен",
+    "hi": "आपके ऊपरी आपूर्तिकर्ता की खरीद कीमतों के आधार पर",
+    "ms": "Berdasarkan harga belian daripada pembekal anda",
+    "th": "อ้างอิงราคาที่ซื้อจากผู้ให้บริการต้นทาง"
+  },
+  "共用倍率": {
+    "en": "Shared multiplier",
+    "ja": "共通倍率",
+    "ru": "Общий множитель",
+    "hi": "साझा गुणक",
+    "ms": "Pengganda bersama",
+    "th": "ตัวคูณร่วม"
+  },
+  "分别调整倍率": {
+    "en": "Adjust multipliers individually",
+    "ja": "倍率を個別に調整",
+    "ru": "Настроить множители по отдельности",
+    "hi": "गुणक अलग-अलग समायोजित करें",
+    "ms": "Laras pengganda secara berasingan",
+    "th": "ปรับตัวคูณแยกกัน"
+  },
+  "授权选中下级": {
+    "en": "Authorize selected buyers",
+    "ja": "選択した下位事業者に許可",
+    "ru": "Предоставить доступ выбранным покупателям",
+    "hi": "चुने गए खरीदारों को अनुमति दें",
+    "ms": "Beri akses kepada pembeli dipilih",
+    "th": "อนุญาตผู้ซื้อที่เลือก"
+  },
+  "撤销选中授权": {
+    "en": "Revoke selected authorizations",
+    "ja": "選択した許可を取り消す",
+    "ru": "Отозвать выбранные разрешения",
+    "hi": "चुनी गई अनुमतियाँ वापस लें",
+    "ms": "Batalkan kebenaran yang dipilih",
+    "th": "เพิกถอนสิทธิ์ที่เลือก"
+  },
+  "撤销待生效": {
+    "en": "Revocation scheduled",
+    "ja": "取消予定",
+    "ru": "Отзыв запланирован",
+    "hi": "अनुमति निरस्त होना निर्धारित है",
+    "ms": "Pembatalan dijadualkan",
+    "th": "กำหนดเวลาเพิกถอนแล้ว"
+  },
+  "撤销授权须选择生效时间。": {
+    "en": "Choose when the revocation takes effect.",
+    "ja": "取消の適用日時を選択してください。",
+    "ru": "Укажите, когда доступ будет отозван.",
+    "hi": "चुनें कि अनुमति कब वापस ली जाए।",
+    "ms": "Pilih masa pembatalan berkuat kuasa.",
+    "th": "เลือกเวลาที่การเพิกถอนมีผล"
+  },
+  "生效计划已保存": {
+    "en": "Change scheduled",
+    "ja": "適用予定を保存しました",
+    "ru": "Изменение запланировано",
+    "hi": "बदलाव निर्धारित हो गया है",
+    "ms": "Perubahan dijadualkan",
+    "th": "บันทึกกำหนดเวลาการเปลี่ยนแปลงแล้ว"
+  },
+  "定价对象": {
+    "en": "Price applies to",
+    "ja": "価格の適用先",
+    "ru": "Для кого действует цена",
+    "hi": "कीमत किस पर लागू है",
+    "ms": "Harga terpakai kepada",
+    "th": "ราคานี้ใช้กับ"
+  },
+  "清除选择": {
+    "en": "Clear selection",
+    "ja": "選択を解除",
+    "ru": "Снять выбор",
+    "hi": "चयन हटाएँ",
+    "ms": "Kosongkan pilihan",
+    "th": "ล้างตัวเลือก"
+  },
+  "默认跟随池价格": {
+    "en": "Prices follow the pool by default",
+    "ja": "通常はプール価格に連動",
+    "ru": "Цены по умолчанию следуют ценам пула",
+    "hi": "डिफ़ॉल्ट रूप से कीमतें पूल की दरों पर आधारित हैं",
+    "ms": "Harga mengikut harga kumpulan secara lalai",
+    "th": "ราคาเริ่มต้นอ้างอิงราคาของพูล"
+  }
+}

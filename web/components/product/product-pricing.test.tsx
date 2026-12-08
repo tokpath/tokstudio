@@ -135,6 +135,8 @@ it("explains cache write fallback rates only on models with a published cache wr
     prices: [{ component: "input", amount_atg: "1", per: "1000", unit: "token" }] };
   const cached: Model = { ...normal, id: "with-cache", prices: [...normal.prices, { component: "cache_write_5m", amount_atg: "0", per: "1000", unit: "token" }] };
   render(<ModelCatalog models={[normal, cached]} />);
+  expect(screen.queryByText(cacheWriteFallbackHelp)).toBeNull();
+  screen.getAllByRole("button", { name: "完整价格" }).forEach(button => fireEvent.click(button));
   expect(screen.getAllByText(cacheWriteFallbackHelp)).toHaveLength(1);
 });
 
@@ -148,6 +150,8 @@ it("shows base, long-context, and scheduled rates from the public catalog contra
     }],
   });
   render(<ModelCatalog models={[model]} />);
+  expect(screen.queryByText("超过 100,000 输入 Token")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "完整价格" }));
   const currentTier = screen.getByText("超过 100,000 输入 Token").parentElement!;
   expect(within(currentTier.parentElement!).getByText("基础单价")).toBeTruthy();
   expect(within(currentTier).getByLabelText("0 ATG")).toBeTruthy();

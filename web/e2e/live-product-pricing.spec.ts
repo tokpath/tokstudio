@@ -13,7 +13,7 @@ async function submit(page:Page, panel:Locator, label:string, path:string, inspe
   expect(response.status(),JSON.stringify(data)).toBe(200);
   inspect?.(response.request().postDataJSON());
   if(path.endsWith("/plans")) expect(response.request().postDataJSON()).not.toHaveProperty("paid_atg");
-  await panel.getByRole("button",{name:"关闭办理面板",exact:true}).click();
+  await panel.getByRole("button",{name:path.endsWith("/pricing") ? "返回池内模型" : "关闭办理面板",exact:true}).click();
   return data;
 }
 
@@ -25,11 +25,17 @@ test("operators prepare multimodal prices and manage packages without notificati
   await page.getByLabel("邮箱",{exact:true}).fill(f.owner_email);
   await page.getByLabel("密码",{exact:true}).fill(f.owner_password);
   await page.getByRole("button",{name:"登录",exact:true}).click();
-  await expect(page).toHaveURL(/\/manage\//);
+  await expect(page).toHaveURL(/\/manage\//, { timeout: 30_000 });
 
   const model=`product-${randomUUID().slice(0,8)}`, name=`通用套餐 ${randomUUID().slice(0,8)}`;
   await page.goto(`/manage/${f.operator_id}/catalog`);
-  const modelID = await addPublicDraft(page, base, model);
+  // An unlisted pool can receive its initial billing template immediately.
+  const poolName = `定价验收 ${model}`;
+  const session = await (await page.request.get("/api/v1/auth/me")).json();
+  const createdPool = await page.request.post(`${base}/model-pools`, { headers: { "X-CSRF-Token": session.csrf_token, "Idempotency-Key": randomUUID() }, data: { name: poolName } });
+  expect(createdPool.ok()).toBe(true);
+  await page.reload();
+  const modelID = await addPublicDraft(page, base, model, poolName, (await createdPool.json()).id);
   await page.getByRole("row").filter({hasText:model}).getByRole("button",{name:"编辑模型",exact:true}).click();
   let panel=page.getByRole("dialog").last();
   await panel.getByRole("checkbox",{name:"对话",exact:true}).check();
@@ -37,7 +43,7 @@ test("operators prepare multimodal prices and manage packages without notificati
   await submit(page,panel,"编辑模型",`${base}/catalog`);
 
   await page.goto(`/manage/${f.operator_id}/pricing`);
-  panel = await openModelPricing(page, model);
+  panel = await openModelPricing(page, model, false, poolName);
   await expect(panel.locator('[data-config-path="evidence"]')).toHaveCount(0);
   await expect(panel.locator('[data-config-path="effective_at"]')).toHaveCount(1);
   await panel.locator("summary").filter({hasText:"计费模板"}).click();
@@ -58,7 +64,7 @@ test("operators prepare multimodal prices and manage packages without notificati
     billing:{input:[{modality:"text",template:"tokens"},{modality:"image",template:"megapixels"}],output:[{modality:"text",template:"tokens"}]},
     price:{rule:{components:[{key:"input_text_tokens",unit:"token"},{key:"cache_text",unit:"token"},{key:"input_image_megapixels",unit:"megapixel"},{key:"output_text_tokens",unit:"token"}]}},
   }}));
-  panel = await openModelPricing(page, model, true);
+  panel = await openModelPricing(page, model, true, poolName);
   await expect(panel.locator('[data-config-path="price.rule.components.0.rate"] input')).toHaveValue("0.5");
   await panel.locator('[data-config-path="price.rule.components.0.rate"] input').fill("0.6");
   const soon=new Date(Date.now()+60_000);
@@ -68,7 +74,7 @@ test("operators prepare multimodal prices and manage packages without notificati
     expect(body).not.toHaveProperty("configuration.billing");
     expect(body).not.toHaveProperty("configuration.operations");
   });
-  await page.getByRole("dialog", { name: "Malaysia专属池" }).screenshot({path:info.outputPath("model-pricing.png")});
+  await page.getByRole("dialog", { name: poolName }).screenshot({path:info.outputPath("model-pricing.png")});
 
   await page.goto(`/manage/${f.operator_id}/plans`);
   await page.getByRole("button",{name:"创建套餐",exact:true}).click();

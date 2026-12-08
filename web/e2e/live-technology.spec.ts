@@ -9,11 +9,11 @@ test.skip(!fixturePath, "Requires isolated application and external model servic
 
 async function submit(page: Page, dialog: Locator, path: string) {
   const waiting = page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === "POST");
-  await dialog.locator('button[type="submit"]').click();
+  await dialog.locator('button[type="submit"]:visible').click();
   const response = await waiting, out = await response.json();
   expect(response.status(), JSON.stringify(out)).toBe(200);
   const sent = response.request().postDataJSON();
-  await dialog.getByRole("button", {name:"关闭办理面板",exact:true}).click();
+  await dialog.getByRole("button", {name:path.endsWith("/routes") ? "返回池内模型" : "关闭办理面板",exact:true}).click();
   return sent;
 }
 

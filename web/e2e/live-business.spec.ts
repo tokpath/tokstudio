@@ -87,6 +87,7 @@ test("real purchase, verified manual receipt, entitlement, API key and Bifrost r
     await customer.goto("/workspace/keys");
     await customer.getByRole("button", { name: "创建 Key", exact: true }).click();
     await customer.getByLabel("名称", { exact: true }).fill("真实联调应用");
+    await customer.getByText("预算与访问限制（可选）", { exact: true }).click();
     await customer.getByLabel("ATG 预算上限", { exact: true }).fill("10");
     const keyResponse = customer.waitForResponse(response => response.url().endsWith("/api/v1/me/keys") && response.request().method() === "POST");
     await customer.getByRole("button", { name: "创建 Key", exact: true }).last().click();

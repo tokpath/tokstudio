@@ -10,6 +10,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelpricing"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
 
 func TestPostgresPoolPricingUsesTheExistingCompleteOfficialOffer(t *testing.T) {
@@ -22,6 +23,11 @@ func TestPostgresPoolPricingUsesTheExistingCompleteOfficialOffer(t *testing.T) {
 		t.Fatal(err)
 	}
 	const complete, partial = "gpt-test-complete", "gpt-test-partial"
+	child, err := a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: a.Installation.OwnerStaffID,
+		ParentOperatorID: operator, Kind: organization.Channel, Name: "Price summary buyer"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, id := range []string{complete, partial} {
 		offer := modelpricing.DirectoryModel{Provider: "openai", ID: id, Source: "models.dev",
 			InputModalities: []string{"text"}, OutputModalities: []string{"text"},
@@ -50,16 +56,44 @@ func TestPostgresPoolPricingUsesTheExistingCompleteOfficialOffer(t *testing.T) {
 	if len(summary["items"].([]any)) != 0 || len(summary["pricing_pools"].([]any)) != 1 {
 		t.Fatal("the pricing index did not return just pool summaries", summary)
 	}
+	if summary["pricing_pools"].([]any)[0].(map[string]any)["has_current_inherited_price"] != false {
+		t.Fatal("an unpublished official offer was treated as an active price", summary)
+	}
 	status, result, _ := f.call(t, http.MethodPost, endpoint, map[string]any{"configuration": map[string]any{
 		"action": "pool_pricing", "pool_id": catalog.DefaultModelPoolID, "expected_version": 0,
-		"targets": []map[string]string{{"multiplier": "1.5"}},
+		"targets": []map[string]string{{"multiplier": "1.5"}, {"buyer_id": child.Operator.ID, "multiplier": "2"}},
 	}}, uuid.NewString())
 	mustOK(t, status, result)
 	status, listing, _ := f.call(t, http.MethodGet, endpoint+"?pool_id="+catalog.DefaultModelPoolID, nil, "")
 	mustOK(t, status, listing)
+	if listing["pricing_pools"].([]any)[0].(map[string]any)["has_current_inherited_price"] != true {
+		t.Fatal("live inherited price was not marked for an advance effective date", listing)
+	}
 	rows := listing["items"].([]any)
 	if len(rows) != 2 || rows[0].(map[string]any)["values"].(map[string]any)["pricing_components"] != nil {
 		t.Fatal("the model list should load independently of editable prices", rows)
+	}
+	status, listing, _ = f.call(t, http.MethodGet, endpoint+"?pool_id="+catalog.DefaultModelPoolID+"&price_summary=true&buyer_id="+child.Operator.ID, nil, "")
+	mustOK(t, status, listing)
+	for _, item := range listing["items"].([]any) {
+		row := item.(map[string]any)
+		summary := row["values"].(map[string]any)["price_summary"].(map[string]any)
+		components := summary["components"].([]any)
+		if row["id"] == partial {
+			if summary["status"] != "missing" || len(components) != 0 {
+				t.Fatal("incomplete official data was displayed as a usable price", summary)
+			}
+			continue
+		}
+		if summary["status"] != "inherited" || len(components) != 3 ||
+			components[0].(map[string]any)["amount_atg"] != "400" || components[1].(map[string]any)["amount_atg"] != "1000" ||
+			components[2].(map[string]any)["amount_atg"] != "0" {
+			t.Fatal("preparing a buyer's prices did not use its own multiplier, including the zero cache rate", summary)
+		}
+	}
+	status, _, _ = f.call(t, http.MethodGet, endpoint+"?pool_id="+catalog.DefaultModelPoolID+"&price_summary=true&buyer_id="+uuid.NewString(), nil, "")
+	if status != http.StatusForbidden {
+		t.Fatal("price summary accepted a buyer outside the seller's scope", status)
 	}
 	for _, id := range []string{complete, partial} {
 		status, detail, _ := f.call(t, http.MethodGet, endpoint+"?model_id="+id, nil, "")

@@ -548,7 +548,7 @@ func TestPostgresPricingSearchReadsOnlyMatchingModelPrices(t *testing.T) {
 	var reads, unrelatedReads atomic.Int32
 	if err := f.a.DB.Callback().Row().After("gorm:row").Register("test:pricing-query", func(tx *gorm.DB) {
 		sql := tx.Statement.SQL.String()
-		if !strings.Contains(sql, "tokenhub_model_price_versions") || strings.Contains(sql, "pool_revision") {
+		if !strings.Contains(sql, "tokenhub_model_price_versions") || strings.Contains(sql, "pool_revision") || strings.Contains(sql, "SELECT pool.id AS pool_id") {
 			return
 		}
 		reads.Add(1)
@@ -585,5 +585,17 @@ func TestPostgresPricingSearchReadsOnlyMatchingModelPrices(t *testing.T) {
 	rows := result["items"].([]any)
 	if len(rows) != 1 || rows[0].(map[string]any)["id"] != wanted || reads.Load() != 2 || unrelatedReads.Load() != 0 {
 		t.Fatal("expected only the matched model's effective price and editable price book", rows, reads.Load(), unrelatedReads.Load())
+	}
+	status, page, _ := f.call(t, "GET", "/v1/operators/"+op+"/pricing?pool_id="+catalog.DefaultModelPoolID+"&price_summary=true", nil, "")
+	mustOK(t, status, page)
+	if rows := page["items"].([]any); len(rows) != models || reads.Load() != 3 {
+		t.Fatalf("one page of %d summaries took %d model-price queries; returned %d models", models, reads.Load()-2, len(rows))
+	}
+	for _, row := range page["items"].([]any) {
+		values := row.(map[string]any)["values"].(map[string]any)
+		summary := values["price_summary"].(map[string]any)
+		if summary["status"] != "override" || len(summary["components"].([]any)) != 3 || values["price_books"] != nil {
+			t.Fatal("pool page did not return a compact effective price", values)
+		}
 	}
 }

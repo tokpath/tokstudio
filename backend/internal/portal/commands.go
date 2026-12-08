@@ -727,12 +727,17 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 		if op.Kind == organization.Channel {
 			listingLabel = "上架与下架"
 		}
-		p["operations"] = []operation{
+		pricingOperations := []operation{
 			{Name: "model_pricing", Label: "编辑计费与价格", Method: "POST", Path: base, Permission: "sales.manage", Description: "可单独发布计费模板或多个价本，也可一起发布。", Fields: []field{jsonField("action:model_pricing、model_id、expected_version、operations?、billing?、price?、prices?、effective_at?")}},
 			{Name: "pool_pricing", Label: "设置池倍率", Method: "POST", Path: base, Permission: "sales.manage", Fields: []field{jsonField("action:pool_pricing、pool_id、expected_version、targets、effective_at?")}},
 			{Name: "inherit_pool_pricing", Label: "恢复池定价", Method: "POST", Path: base, Permission: "sales.manage", Fields: []field{jsonField("action:inherit_pool_pricing、model_id、expected_version、targets、effective_at?")}},
 			{Name: "listing", Label: listingLabel, Method: "POST", Path: base, Description: "第一次上架或授权保存后立即生效。之后的变更请填写生效时间，提交后立即通知。", Fields: []field{jsonField("action:listing 或 authorization、model_id、buyer_id（授权时）、enabled、expected_version、effective_at")}},
 		}
+		if op.Kind == organization.Platform || op.Kind == organization.OEM {
+			pricingOperations = append(pricingOperations, operation{Name: "pool_authorization_batch", Label: "整池授权 / 撤销", Method: "POST", Path: base,
+				Permission: "sales.manage", Fields: []field{jsonField("action:pool_authorization_batch、enabled、targets、effective_at?、evidence?")}})
+		}
+		p["operations"] = pricingOperations
 	default:
 		return false
 	}
@@ -884,7 +889,7 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 				ModelID: in.ModelID, ExpectedVersion: in.Expected, Operations: []modelruntime.Operation{in.Operation},
 				Billing: *in.Billing, EffectiveAt: in.EffectiveAt, Evidence: in.Evidence,
 			})
-		case "listing_batch", "authorization_batch":
+		case "listing_batch", "authorization_batch", "pool_authorization_batch":
 			return a.publishModelFlagBatch(ctx, tx, op, controller, raw)
 		case "listing":
 			if _, err := cat.LockRevisionForWrite(ctx); err != nil {

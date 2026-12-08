@@ -13774,6 +13774,25 @@
             }
           },
           {
+            "name": "price_summary",
+            "in": "query",
+            "required": false,
+            "description": "Include current price summaries for the selected pool’s page of models.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "buyer_id",
+            "in": "query",
+            "required": false,
+            "description": "Show prices charged to this direct buyer. Omit for the operator’s retail prices.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "summary_only",
             "in": "query",
             "required": false,
@@ -47352,6 +47371,9 @@
               },
               "buyer_id": {
                 "type": "string"
+              },
+              "pool_id": {
+                "type": "string"
               }
             },
             "required": [
@@ -61095,6 +61117,58 @@
               "targets"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "const": "pool_authorization_batch"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pool_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "buyer_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "expected_version": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "pool_id",
+                    "buyer_id",
+                    "expected_version"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 200
+              },
+              "effective_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "enabled",
+              "targets"
+            ],
+            "additionalProperties": false
           }
         ]
       },
@@ -61408,6 +61482,9 @@
         "$ref": "#/components/schemas/PricingWrite"
       },
       "Operator_pricing_listing": {
+        "$ref": "#/components/schemas/PricingWrite"
+      },
+      "Operator_pricing_pool_authorization_batch": {
         "$ref": "#/components/schemas/PricingWrite"
       },
       "Operator_marketing_publish": {
@@ -65406,11 +65483,85 @@
                 "type": "null"
               }
             ]
+          },
+          "authorization_enabled": {
+            "type": "boolean"
+          },
+          "authorization_version": {
+            "type": "integer"
+          },
+          "authorization_pending_enabled": {
+            "type": "boolean"
+          },
+          "authorization_effective_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "name",
           "multiplier"
+        ],
+        "additionalProperties": true
+      },
+      "PoolModelPriceSummary": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "inherited",
+              "override",
+              "promotion",
+              "missing"
+            ]
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "amount_atg": {
+                  "type": "string"
+                },
+                "per": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "component",
+                "label",
+                "amount_atg",
+                "per",
+                "unit"
+              ],
+              "additionalProperties": true
+            },
+            "maxItems": 3,
+            "description": "Selected base rates in ATG per stated quantity. Open model details for all meters and context tiers."
+          },
+          "context_tiered": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "components"
         ],
         "additionalProperties": true
       },
@@ -65476,6 +65627,9 @@
           "authorized": {
             "type": "boolean"
           },
+          "has_current_inherited_price": {
+            "type": "boolean"
+          },
           "targets": {
             "anyOf": [
               {
@@ -65520,6 +65674,25 @@
                       ]
                     },
                     "next_effective_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "authorization_enabled": {
+                      "type": "boolean"
+                    },
+                    "authorization_version": {
+                      "type": "integer"
+                    },
+                    "authorization_pending_enabled": {
+                      "type": "boolean"
+                    },
+                    "authorization_effective_at": {
                       "anyOf": [
                         {
                           "type": "string"
@@ -65655,771 +65828,22 @@
           "items": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "presentation": {
-                  "type": "object",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Entity"
+                },
+                {
                   "properties": {
-                    "title": {
-                      "type": "string"
-                    },
-                    "title_kind": {
-                      "type": "string"
-                    },
-                    "subtitle": {
-                      "type": "string"
-                    },
-                    "labels": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
+                    "values": {
+                      "properties": {
+                        "price_summary": {
+                          "$ref": "#/components/schemas/PoolModelPriceSummary"
+                        }
                       }
                     }
-                  },
-                  "required": [
-                    "labels"
-                  ],
-                  "additionalProperties": true
-                },
-                "id": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "status": {
-                  "type": "string"
-                },
-                "version": {
-                  "type": "integer"
-                },
-                "values": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "array",
-                        "items": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "boolean"
-                            },
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "type": "array",
-                              "items": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "boolean"
-                                  },
-                                  {
-                                    "type": "null"
-                                  },
-                                  {
-                                    "type": "array",
-                                    "items": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "boolean"
-                                        },
-                                        {
-                                          "type": "null"
-                                        },
-                                        {
-                                          "type": "array",
-                                          "items": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        {
-                                          "type": "object",
-                                          "additionalProperties": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  },
-                                  {
-                                    "type": "object",
-                                    "additionalProperties": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "boolean"
-                                        },
-                                        {
-                                          "type": "null"
-                                        },
-                                        {
-                                          "type": "array",
-                                          "items": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        {
-                                          "type": "object",
-                                          "additionalProperties": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              }
-                            },
-                            {
-                              "type": "object",
-                              "additionalProperties": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "boolean"
-                                  },
-                                  {
-                                    "type": "null"
-                                  },
-                                  {
-                                    "type": "array",
-                                    "items": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "boolean"
-                                        },
-                                        {
-                                          "type": "null"
-                                        },
-                                        {
-                                          "type": "array",
-                                          "items": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        {
-                                          "type": "object",
-                                          "additionalProperties": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  },
-                                  {
-                                    "type": "object",
-                                    "additionalProperties": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "boolean"
-                                        },
-                                        {
-                                          "type": "null"
-                                        },
-                                        {
-                                          "type": "array",
-                                          "items": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        {
-                                          "type": "object",
-                                          "additionalProperties": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "type": "object",
-                        "additionalProperties": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "boolean"
-                            },
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "type": "array",
-                              "items": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "boolean"
-                                  },
-                                  {
-                                    "type": "null"
-                                  },
-                                  {
-                                    "type": "array",
-                                    "items": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "boolean"
-                                        },
-                                        {
-                                          "type": "null"
-                                        },
-                                        {
-                                          "type": "array",
-                                          "items": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        {
-                                          "type": "object",
-                                          "additionalProperties": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  },
-                                  {
-                                    "type": "object",
-                                    "additionalProperties": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "boolean"
-                                        },
-                                        {
-                                          "type": "null"
-                                        },
-                                        {
-                                          "type": "array",
-                                          "items": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        {
-                                          "type": "object",
-                                          "additionalProperties": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              }
-                            },
-                            {
-                              "type": "object",
-                              "additionalProperties": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "boolean"
-                                  },
-                                  {
-                                    "type": "null"
-                                  },
-                                  {
-                                    "type": "array",
-                                    "items": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "boolean"
-                                        },
-                                        {
-                                          "type": "null"
-                                        },
-                                        {
-                                          "type": "array",
-                                          "items": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        {
-                                          "type": "object",
-                                          "additionalProperties": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  },
-                                  {
-                                    "type": "object",
-                                    "additionalProperties": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "boolean"
-                                        },
-                                        {
-                                          "type": "null"
-                                        },
-                                        {
-                                          "type": "array",
-                                          "items": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        },
-                                        {
-                                          "type": "object",
-                                          "additionalProperties": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string"
-                                              },
-                                              {
-                                                "type": "number"
-                                              },
-                                              {
-                                                "type": "boolean"
-                                              },
-                                              {
-                                                "type": "null"
-                                              },
-                                              {
-                                                "type": "array",
-                                                "items": {}
-                                              },
-                                              {
-                                                "type": "object",
-                                                "additionalProperties": {}
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                },
-                "allowed_actions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
                   }
                 }
-              },
-              "required": [
-                "id",
-                "values"
-              ],
-              "additionalProperties": true
+              ]
             }
           },
           "search_supported": {

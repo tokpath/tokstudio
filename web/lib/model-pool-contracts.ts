@@ -19,13 +19,22 @@ export const ModelPoolSchema = ModelPoolOptionSchema.extend({
 export const PoolPriceTargetSchema = z.object({
   buyer_id: z.string().nullish(), name: z.string(), multiplier: z.string(), effective_at: z.string().nullish(),
   next_multiplier: z.string().nullish(), next_effective_at: z.string().nullish(),
+  authorization_enabled: z.boolean().optional(), authorization_version: z.number().int().nonnegative().optional(),
+  authorization_pending_enabled: z.boolean().optional(), authorization_effective_at: z.string().nullish(),
+});
+export const PoolModelPriceSummarySchema = z.object({
+  status: z.enum(["inherited", "override", "promotion", "missing"]),
+  components: z.array(z.object({ component: z.string(), label: z.string(), amount_atg: z.string(), per: z.string(), unit: z.string() })),
+  context_tiered: z.boolean().optional(),
 });
 export const PricingPoolSchema = ModelPoolSchema.extend({
   listed: z.boolean().optional(),
   authorized: z.boolean().optional(),
+  has_current_inherited_price: z.boolean().optional(),
   targets: z.array(PoolPriceTargetSchema).nullish(),
 });
 
 export type ModelPoolOption = z.infer<typeof ModelPoolOptionSchema>;
 export type ModelPool = z.infer<typeof ModelPoolSchema>;
 export type PricingPool = z.infer<typeof PricingPoolSchema>;
+export type PoolPriceTarget = z.infer<typeof PoolPriceTargetSchema>;

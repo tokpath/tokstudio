@@ -21,6 +21,100 @@ func createFlagTestPool(t *testing.T, f *testApp, name string) string {
 	return pool.ID
 }
 
+func TestPostgresBulkPoolAuthorizationKeepsEffectiveStateUntilNotified(t *testing.T) {
+	f := setupPortal(t)
+	ctx, operator, owner := t.Context(), f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
+	pool := createFlagTestPool(t, f, "Shared authorization pool")
+	for _, name := range []string{"shared-chat-a", "shared-chat-b"} {
+		model := catalog.PublicModel{ID: name, PoolID: pool, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
+		if err := f.a.Catalog.SavePublicModel(ctx, operator, model, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	createBuyer := func(parent, name string) string {
+		t.Helper()
+		buyer, err := f.a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: owner,
+			ParentOperatorID: parent, Kind: organization.Channel, Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return buyer.Operator.ID
+	}
+	a, b := createBuyer(operator, "Selected buyer A"), createBuyer(operator, "Selected buyer B")
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	endpoint := "/v1/operators/" + operator + "/pricing"
+	target := func(buyer string, version int) map[string]any {
+		return map[string]any{"pool_id": pool, "buyer_id": buyer, "expected_version": version}
+	}
+	post := func(enabled bool, effective time.Time, key string, targets ...map[string]any) (int, map[string]any) {
+		t.Helper()
+		config := map[string]any{"action": "pool_authorization_batch", "enabled": enabled, "targets": targets}
+		if !effective.IsZero() {
+			config["effective_at"] = effective
+		}
+		status, result, _ := f.call(t, http.MethodPost, endpoint, map[string]any{"configuration": config}, key)
+		return status, result
+	}
+	assertFlag := func(buyer string, enabled bool, version uint64) {
+		t.Helper()
+		flag, err := f.a.Catalog.PoolAuthorization(ctx, operator, buyer, pool)
+		if err != nil || flag.Enabled != enabled || flag.Version != version {
+			t.Fatalf("unexpected pool authorization for %s: %+v %v", buyer, flag, err)
+		}
+	}
+	status, out := post(true, time.Time{}, "", target(a, 0), target(uuid.NewString(), 0))
+	if status != http.StatusForbidden || out["error"].(map[string]any)["pool_id"] != pool {
+		t.Fatalf("the command accepted a buyer outside the seller's scope: %d %v", status, out)
+	}
+	assertFlag(a, false, 0)
+	status, out = post(true, time.Time{}, "", target(a, 0), target(b, 1))
+	if status != http.StatusConflict || out["error"].(map[string]any)["buyer_id"] != b {
+		t.Fatalf("the command accepted a stale version: %d %v", status, out)
+	}
+	assertFlag(a, false, 0)
+	key := uuid.NewString()
+	for range 2 {
+		status, out = post(true, time.Time{}, key, target(a, 0), target(b, 0))
+		mustOK(t, status, out)
+		if out["id"] != pool || out["status"] != "configured" {
+			t.Fatal("first authorizations were not activated once", out)
+		}
+	}
+	assertFlag(a, true, 1)
+	assertFlag(b, true, 1)
+	status, out = post(false, time.Time{}, "", target(a, 1), target(b, 1))
+	if status != http.StatusBadRequest || out["error"].(map[string]any)["code"] != "effective_time_required" {
+		t.Fatalf("the command revoked access without advance notice: %d %v", status, out)
+	}
+	effective := time.Now().UTC().Truncate(time.Second).Add(3 * time.Minute)
+	status, out = post(false, effective, "", target(a, 1), target(b, 1))
+	mustOK(t, status, out)
+	if out["status"] != "announced" {
+		t.Fatal("scheduled authorizations were not confirmed as pending", out)
+	}
+	assertFlag(a, true, 1)
+	assertFlag(b, true, 1)
+	status, summary, _ := f.call(t, http.MethodGet, endpoint+"?summary_only=true&pool_id="+pool, nil, "")
+	mustOK(t, status, summary)
+	for _, raw := range summary["pricing_pools"].([]any)[0].(map[string]any)["targets"].([]any) {
+		scope := raw.(map[string]any)
+		if scope["buyer_id"] != nil && (scope["authorization_enabled"] != true || scope["authorization_version"] != float64(1) ||
+			scope["authorization_pending_enabled"] != false || scope["authorization_effective_at"] == nil) {
+			t.Fatal("buyer status does not distinguish current authorization from revocation plan", scope)
+		}
+	}
+	controller := *f.a.CatalogChanges
+	if _, err := controller.Run(ctx, 20); err != nil {
+		t.Fatal(err)
+	}
+	controller.Now = func() time.Time { return effective.Add(time.Second) }
+	if _, err := controller.Run(ctx, 20); err != nil {
+		t.Fatal(err)
+	}
+	assertFlag(a, false, 2)
+	assertFlag(b, false, 2)
+}
+
 func TestPostgresBulkModelListing(t *testing.T) {
 	f := setupPortal(t)
 	ctx, operator := t.Context(), f.a.Installation.OperatorID

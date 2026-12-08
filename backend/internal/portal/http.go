@@ -301,7 +301,12 @@ func handleError(c *gin.Context, err error) {
 	var flagError *modelFlagBatchError
 	if errors.As(err, &flagError) {
 		message := httpx.LocalizedErrorMessage(httpx.RequestLocale(c.Request), code, msg)
-		body := gin.H{"code": code, "message": message, "retryable": retry, "request_id": c.GetString("request_id"), "model_id": flagError.target.ModelID}
+		body := gin.H{"code": code, "message": message, "retryable": retry, "request_id": c.GetString("request_id")}
+		if flagError.poolID != "" {
+			body["pool_id"] = flagError.poolID
+		} else {
+			body["model_id"] = flagError.target.ModelID
+		}
 		if flagError.target.BuyerID != "" {
 			body["buyer_id"] = flagError.target.BuyerID
 		}

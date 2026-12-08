@@ -3,7 +3,7 @@ import { APIErrorSchema } from "./contracts";
 import { getClientLocale } from "./i18n";
 
 export class APIError extends Error {
-  constructor(public code: string, message: string, public requestId: string, public retryable: boolean, public nextAction?: string, public status?: number, public retryAfterAt?: number, public keyID?: string, public modelID?: string, public buyerID?: string) { super(message); this.name = "APIError"; }
+  constructor(public code: string, message: string, public requestId: string, public retryable: boolean, public nextAction?: string, public status?: number, public retryAfterAt?: number, public keyID?: string, public modelID?: string, public buyerID?: string, public poolID?: string) { super(message); this.name = "APIError"; }
 }
 
 let csrfToken: string | undefined;
@@ -50,7 +50,7 @@ async function readResponse<Output>(response: Response, schema: z.ZodType<Output
       const retryAfter = response.headers.get("Retry-After");
       const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : NaN;
       const retryAfterAt = Number.isSafeInteger(seconds) ? Date.now() + seconds * 1000 : undefined;
-      throw new APIError(e.code, e.message, e.request_id, e.retryable, e.next_action, response.status, retryAfterAt, e.key_id, e.model_id, e.buyer_id);
+      throw new APIError(e.code, e.message, e.request_id, e.retryable, e.next_action, response.status, retryAfterAt, e.key_id, e.model_id, e.buyer_id, e.pool_id);
     }
     reportSessionFailure(path, response.status);
     throw new APIError("service_error", response.status === 401 ? "请先登录。" : "服务暂时无法完成操作，请稍后重试。", response.headers.get("X-Request-ID") || "", response.status >= 500, undefined, response.status);

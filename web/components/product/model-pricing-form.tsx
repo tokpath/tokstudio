@@ -27,9 +27,9 @@ function localTime(value: string) {
   return Number.isNaN(date.getTime()) ? "" : new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-export function ModelPricingForm({ row, operatorID, operation, allowFollow, allowDownstream, onBlockedChange }: {
+export function ModelPricingForm({ row, operatorID, operation, allowFollow, allowDownstream, onBlockedChange, initialBuyerID = "" }: {
   row: Entity; operatorID: string; operation?: Operation; allowFollow: boolean; allowDownstream: boolean;
-  onBlockedChange: (blocked: boolean) => void;
+  onBlockedChange: (blocked: boolean) => void; initialBuyerID?: string;
 }) {
   const { t, locale } = useI18n();
   const timeID = useId();
@@ -45,8 +45,9 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
   const [inheritedBooks] = useState(() => inheritedModelPriceBooks(row));
   const [layer, setLayer] = useState("regular");
   const [targets, setTargets] = useState(() => {
-    const { plannedTargets } = selectedPriceBooks(books, [""], layer);
-    return allowDownstream && plannedTargets.length ? plannedTargets : [""];
+    const initial = [allowDownstream ? initialBuyerID : ""];
+    const { plannedTargets } = selectedPriceBooks(books, initial, layer);
+    return allowDownstream && plannedTargets.length ? plannedTargets : initial;
   });
   const { selectedBooks, plannedTargets, plan } = selectedPriceBooks(books, targets, layer);
   const [priceEdits, setPriceEdits] = useState<RecordValue>();

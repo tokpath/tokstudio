@@ -29,6 +29,7 @@ it("switches a customer form and its validation through all supported languages 
   const language = within(drawer).getByRole("combobox", { name: "显示语言" });
   const nameInput = screen.getByLabelText("名称", { exact: true }) as HTMLInputElement;
   fireEvent.change(nameInput, { target: { value: "用户命名的生产应用" } });
+  fireEvent.click(screen.getByText("预算与访问限制（可选）"));
   fireEvent.change(screen.getByLabelText("ATG 预算上限"), { target: { value: "0.000000000000000001" } });
   fireEvent.change(screen.getByLabelText("每分钟请求上限"), { target: { value: "1.5" } });
   await screen.findByText(pool.description);
@@ -40,6 +41,7 @@ it("switches a customer form and its validation through all supported languages 
     const currentName = screen.getByLabelText(translate(locale, "名称"), { exact: true }) as HTMLInputElement;
     expect(currentName).toBe(nameInput);
     expect(screen.getByText(pool.description)).toBeTruthy();
+    expect(screen.getByText(translate(locale, "预算与访问限制（可选）"))).toBeTruthy();
     expect(currentName.value).toBe("用户命名的生产应用");
     expect((screen.getByLabelText(translate(locale, "ATG 预算上限")) as HTMLInputElement).value).toBe("0.000000000000000001");
     expect(screen.getByRole("alert").textContent).toBe(translate(locale, validation));

@@ -1,4 +1,4 @@
-import { addPublicDraft, fixturePoolID, openFixtureModelPool, openModelPricing } from "./public-model-draft";
+import { addPublicDraft, fixturePoolID, openFixtureModelPool, openModelPricing, openPoolAccess, selectPoolBuyer } from "./public-model-draft";
 import { expect, test, type Locator, type Page, type Response, type TestInfo } from "@playwright/test";
 import { checkReference, chooseControl } from "./choose-control";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -118,7 +118,7 @@ test("technical administrator configures a real provider, verified model and rou
     const routeCreated = await submit(tech, dialog, "配置路由", `${base}/routes`);
     route = (await routeCreated.json()).id;
     expect(route).toBe(modelID);
-    await close(dialog);
+    await dialog.getByRole("button", { name: "返回池内模型" }).click();
     dialog = await panel(tech, "编辑路由", tech.getByRole("row").filter({ hasText: model }));
     await expect(dialog.locator('[data-config-path$=".routing"],[data-config-path$=".priority"]')).toHaveCount(0);
     const routeEdited = await submit(tech, dialog, "编辑路由", `${base}/routes`);
@@ -133,7 +133,7 @@ test("technical administrator configures a real provider, verified model and rou
     dialog = await panel(tech, "编辑模型", modelRow);
     await expect(control(dialog, "公开模型标识", false)).toHaveValue(model);
     await expect(dialog.getByRole("checkbox",{name:"对话",exact:true})).toBeChecked();
-    await submit(tech, dialog, "编辑模型", `${base}/catalog`); await close(dialog);
+    await submit(tech, dialog, "编辑模型", `${base}/catalog`); await dialog.getByRole("button", { name: "返回池内模型" }).click();
     const toggle = modelRow.getByRole("switch", { name: "开放模型" });
     await expect(toggle).toBeEnabled();
     const opened = tech.waitForResponse(response => new URL(response.url()).pathname.endsWith("/availability") && response.request().method() === "POST");
@@ -147,15 +147,15 @@ test("technical administrator configures a real provider, verified model and rou
     const effective = new Date(Math.ceil((Date.now() + 135 * 1000) / 60_000) * 60_000);
     await owner.goto(`/manage/${p.operator_id}/pricing`);
     const pool = await openFixtureModelPool(owner, "models", model);
-    await pool.getByRole("button", { name: "整池上架 / 下架" }).click();
-    if (await pool.getByText("尚未上架", { exact: true }).isVisible()) {
-      await submit(owner, pool, "保存", `${base}/model-pools/${fixturePoolID}/listing`);
+    const listing = await openPoolAccess(owner, pool, "listing");
+    if (await listing.getByText("尚未上架", { exact: true }).isVisible()) {
+      await submit(owner, listing, "保存", `${base}/model-pools/${fixturePoolID}/listing`);
     }
-    await pool.getByRole("button", { name: "返回池内模型" }).click();
-    await pool.getByRole("button", { name: "整池授权 / 撤销" }).click();
-    await checkReference(pool.getByRole("region", { name: "被授权的直属下级", exact: true }), "搜索直属下级", p.channel_id);
-    await submit(owner, pool, "保存", `${base}/model-pools/${fixturePoolID}/authorization`);
-    await pool.getByRole("button", { name: "返回池内模型" }).click();
+    await listing.getByRole("button", { name: "返回池内模型" }).click();
+    const authorization = await openPoolAccess(owner, pool, "authorization");
+    await selectPoolBuyer(owner, authorization, base, p.channel_id);
+    await submit(owner, authorization, "授权选中下级", `${base}/pricing`);
+    await authorization.getByRole("button", { name: "返回池内模型" }).click();
     dialog = await openModelPricing(owner, model, true);
     await expect(dialog.locator('[data-config-path="price.id"] input')).toHaveCount(0);
     await checkReference(dialog.getByRole("region", { name: "对下级供货价", exact: true }), "搜索直属下级", p.channel_id);
@@ -205,6 +205,7 @@ test("technical administrator configures a real provider, verified model and rou
     await customer.goto("/workspace/keys", { waitUntil: "domcontentloaded" });
     await customer.getByRole("button", { name: "创建 Key", exact: true }).click();
     await control(customer, "名称", true).fill("平台仿真应用");
+    await customer.getByText("预算与访问限制（可选）", { exact: true }).click();
     await control(customer, "ATG 预算上限").fill("5");
     const keyPending = customer.waitForResponse(response => response.url().endsWith("/api/v1/me/keys") && response.request().method() === "POST");
     await customer.getByRole("button", { name: "创建 Key", exact: true }).last().click();

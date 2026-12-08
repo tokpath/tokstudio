@@ -6,7 +6,7 @@ import { I18nProvider } from "@/components/i18n";
 import { locales, translate, type Locale } from "@/lib/i18n";
 import type { Model, Plan } from "@/lib/contracts";
 import { activityShareURL, concessionPreview, percentage, qualificationProgress } from "./customer-discovery";
-import { ConnectionGuide, CustomerModels, ModelCatalog } from "./customer-models";
+import { ConnectionGuide, CustomerModels, ModelCatalog, PublicPoolModelCatalog } from "./customer-models";
 import { ActivityForm, CustomerActivities } from "./customer-activities";
 import { CustomerReferrals } from "./customer-referrals";
 import { PlansPage, purchaseURL } from "./public";
@@ -59,7 +59,8 @@ it("combines capability and availability filters and links to the selected publi
   expect(screen.queryByRole("heading", { name: "Paused model" })).toBeNull();
   expect(screen.getByRole("link", { name: "接入此模型" }).getAttribute("href")).toBe("/workspace/models?model=second-model");
   fireEvent.click(screen.getByRole("button", { name: "清除筛选" }));
-  expect(screen.getByText("显示 3 / 3 个模型")).toBeTruthy();
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.getByRole("heading", { name: "Paused model" })).toBeTruthy();
 });
 
 it("distinguishes text and image cache reads on the public price card and planned price preview", () => {
@@ -67,14 +68,54 @@ it("distinguishes text and image cache reads on the public price card and planne
   const price = { label: oldLabel, amount_atg: "1", unit: "token", per: "1000000" };
   show(<ModelCatalog models={[{
     id: "image-model", name: "image-model", capabilities: ["image", "image_edit"], status: "active",
-    prices: [{ ...price, component: "cache_text" }, { ...price, component: "cache_image" }],
+    prices: [
+      { component: "input", amount_atg: "0.000000000000000001", unit: "token", per: "1000000", context_tiers: [{ above_input_tokens: 100_000, amount_atg: "2" }] },
+      { ...price, component: "cache_text" }, { ...price, component: "cache_image" },
+    ],
     upcoming_changes: [{ id: "revision", kind: "price", status: "scheduled", effective_at: "2030-01-01T00:00:00Z",
       prices: [{ component: "cache_image", amount_atg: "2", unit: "token", per: "1000000" }] }],
   }]} />);
+  const full = screen.getByRole("button", { name: "完整价格" });
+  expect(full.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.getByText("(基础单价)")).toBeTruthy();
+  expect(within(full.parentElement!).getByText("/ 1,000,000 token")).toBeTruthy();
+  expect(screen.queryByText(/^图片生成、图片编辑 · 输入文本 · 缓存读取/)).toBeNull();
+  fireEvent.click(full);
+  const detail = within(document.getElementById(full.getAttribute("aria-controls")!)!);
+  expect(detail.getByLabelText("0.000000000000000001 ATG").textContent).toContain("0.000000000000000001");
+  expect(detail.getByText("超过 100,000 输入 Token")).toBeTruthy();
   expect(screen.getByText(/^图片生成、图片编辑 · 输入文本 · 缓存读取/)).toBeTruthy();
   expect(screen.getByText(/^图片生成、图片编辑 · 输入图片 · 缓存读取/)).toBeTruthy();
   fireEvent.click(screen.getByText("计划变更 · 价格"));
   expect(screen.getByText(/^输入图片 · 缓存读取/)).toBeTruthy();
+});
+
+it("lets customers compare public pool descriptions before loading a scoped catalog", async () => {
+  const experiment = { id: "experiment-pool", name: "Experiment pool", description: "Early access with separate prices" };
+  const fetch = vi.fn(async (path: string) => response({ items: path.endsWith("/model-pools") ? [fixturePool, experiment] : models }));
+  vi.stubGlobal("fetch", fetch);
+  show(<PublicPoolModelCatalog />);
+  const pick = await screen.findByRole("button", { name: experiment.name });
+  expect(screen.getByText(fixturePool.description)).toBeTruthy();
+  expect(screen.getByText(experiment.description)).toBeTruthy();
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/v1/public/model-pools"]);
+  fireEvent.click(pick);
+  const link = (await screen.findAllByRole("link", { name: "接入此模型" }))[0];
+  expect(link.getAttribute("href")).toBe(`/workspace/models?model=selected%2Fmodel&pool_id=${experiment.id}`);
+  expect(new URLSearchParams(window.location.search).get("pool_id")).toBe(experiment.id);
+  expect(screen.queryByText(fixturePool.description)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "切换模型池" }));
+  expect(screen.getByText(fixturePool.description)).toBeTruthy();
+});
+
+it("keeps separate denominators when the main billing meters differ", () => {
+  show(<ModelCatalog models={[{ ...models[0], prices: [
+    { component: "input", amount_atg: "1", unit: "token", per: "1000000" },
+    { component: "output_image_images", label: "输出图片", amount_atg: "2", unit: "image", per: "1" },
+  ] }]} />);
+  expect(screen.getByText("/ 1,000,000 token")).toBeTruthy();
+  expect(screen.getByText("/ 1 图像")).toBeTruthy();
+  expect(screen.queryByText("ATG / 1,000,000 token")).toBeNull();
 });
 
 it("retains a removed selected model rather than substituting another model", () => {
@@ -87,7 +128,7 @@ it("retains a removed selected model rather than substituting another model", ()
   expect((screen.getByRole("button", { name: "复制代码" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
-it("keeps inline Key creation and model selection through an unknown result and exact retry", async () => {
+it("keeps the model Key drawer and selection through an unknown result and exact retry", async () => {
   window.history.replaceState({}, "", "/workspace/models?model=selected%2Fmodel&other=keep");
   const calls: RequestInit[] = [];
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
@@ -96,16 +137,22 @@ it("keeps inline Key creation and model selection through an unknown result and 
     return response({ items: String(path).includes("/me/models?") ? models : [] });
   }));
   const { cache } = show(<CustomerModels />);
-  fireEvent.click(await screen.findByRole("button", { name: "为此模型创建 Key" }));
-  const editor = screen.getByLabelText("创建新的 API Key");
+  const trigger = await screen.findByRole("button", { name: "为此模型创建 Key" });
+  const catalogActions = screen.getAllByRole<HTMLButtonElement>("button", { name: "接入此模型" });
+  fireEvent.click(trigger);
+  const editor = screen.getByRole("dialog", { name: "创建新的 API Key" });
   fireEvent.change(within(editor).getByLabelText("名称", { exact: true }), { target: { value: "Synthetic app" } });
   fireEvent.click(within(editor).getByRole("button", { name: "创建 Key", exact: true }));
   await screen.findByRole("button", { name: "重试本次操作" });
-  expect(screen.getAllByRole("button", { name: "接入此模型" }).every(button => (button as HTMLButtonElement).disabled)).toBe(true);
+  expect(catalogActions.every(button => button.disabled)).toBe(true);
+  expect(within(editor).getByRole<HTMLButtonElement>("button", { name: "关闭办理面板" }).disabled).toBe(true);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "创建新的 API Key" })).toBe(editor);
   act(() => { cache.setQueriesData({ queryKey: ["customer-models", `/api/v1/me/models?pool_id=${fixturePool.id}`] }, { items: models.slice(1) }); });
   expect(screen.getByLabelText("名称", { exact: true }).matches(":disabled")).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "重试本次操作" }));
   await screen.findByText("synthetic-secret-only");
+  expect(screen.getByRole("link", { name: "已保存密钥，查看接入指南" }).getAttribute("href")).toBe("/workspace/models?key_id=key&model=selected%2Fmodel");
   expect(calls).toHaveLength(2);
   expect(JSON.parse(String(calls[0].body))).toMatchObject({ pool_id: fixturePool.id, model_ids: ["selected/model"] });
   expect(calls[1].body).toBe(calls[0].body);

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
@@ -61,6 +62,13 @@ func (a *Application) pricingPoolWorkspace(c *gin.Context, op organization.Opera
 		if err != nil {
 			return nil, err
 		}
+		var prices map[string]catalog.PoolModelPriceSummary
+		if c.Query("price_summary") == "true" {
+			prices, err = a.poolModelPriceSummaries(ctx, op.ID, pool, c.Query("buyer_id"), models)
+			if err != nil {
+				return nil, err
+			}
+		}
 		items := make([]any, 0, len(models))
 		for _, item := range models {
 			status := "enabled"
@@ -69,13 +77,36 @@ func (a *Application) pricingPoolWorkspace(c *gin.Context, op organization.Opera
 			} else if !listing.Enabled {
 				status = "not_listed"
 			}
-			items = append(items, entity(item.ID, status, int64(item.Version), gin.H{
+			row := gin.H{
 				"name": item.CallName, "call_name": item.CallName, "pool_id": item.PoolID,
-			}))
+			}
+			if price, ok := prices[item.ID]; ok {
+				row["price_summary"] = price
+			}
+			items = append(items, entity(item.ID, status, int64(item.Version), row))
 		}
 		return items, nil
 	}
 	return a.pricingWorkspaceModels(ctx, op, models, canEditBilling, model != "")
+}
+
+func (a *Application) poolModelPriceSummaries(ctx context.Context, operator, pool, buyer string, models []catalog.PublicModel) (map[string]catalog.PoolModelPriceSummary, error) {
+	scope := catalog.PriceScope{Kind: "retail", SellerID: operator}
+	if buyer != "" {
+		id, err := uuid.Parse(buyer)
+		if err != nil {
+			return nil, catalog.ErrInvalidInput
+		}
+		allowed, err := modelFlagBuyers(a.DB.WithContext(ctx), operator, []string{id.String()})
+		if err != nil {
+			return nil, err
+		}
+		if !allowed[id.String()] {
+			return nil, catalog.ErrCatalogForbidden
+		}
+		scope.Kind, scope.BuyerID = "supply", id.String()
+	}
+	return a.Catalog.PoolModelPriceSummaries(ctx, scope, pool, models, time.Now().UTC())
 }
 
 func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.Operator, pool, search, cursor string) ([]gin.H, error) {
@@ -100,9 +131,20 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 	if err != nil {
 		return nil, err
 	}
-	authorizations, err := a.Catalog.PoolPriceTargetAuthorizations(ctx, op.ID, ids)
+	priced, err := a.Catalog.PoolsWithInheritedPrice(ctx, op.ID, ids, now)
 	if err != nil {
 		return nil, err
+	}
+	var authorizations map[modelFlagKey]modelFlagState
+	if len(children) > 0 {
+		buyers := make([]string, 0, len(children))
+		for _, child := range children {
+			buyers = append(buyers, child.ID)
+		}
+		authorizations, err = (modelFlagScope{operator: op.ID, buyers: buyers, pools: true}).states(a.DB.WithContext(ctx), ids)
+		if err != nil {
+			return nil, err
+		}
 	}
 	plans, err := a.Catalog.ModelPoolFlagPlans(ctx, op.ID, "", ids)
 	if err != nil {
@@ -119,13 +161,16 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 		for _, child := range children {
 			scope := catalog.PriceScope{Kind: "supply", SellerID: op.ID, BuyerID: child.ID}
 			target := pricingPoolTarget(state, scope, child.Name)
-			flag := authorizations[summary.ID][child.ID]
+			flag := authorizations[modelFlagKey{summary.ID, child.ID}]
 			target["authorization_enabled"], target["authorization_version"] = flag.Enabled, flag.Version
+			if flag.Plan != nil && flag.Plan.ExpectedVersion == flag.Version {
+				target["authorization_pending_enabled"], target["authorization_effective_at"] = flag.Plan.Enabled, flag.Plan.EffectiveAt
+			}
 			targets = append(targets, target)
 		}
 		item := gin.H{"id": summary.ID, "name": summary.Name, "description": summary.Description, "model_count": summary.ModelCount,
 			"version": state.Version, "pool_version": summary.Version, "listed": summary.ListingEnabled, "authorized": true,
-			"listing_version": summary.ListingVersion, "targets": targets}
+			"listing_version": summary.ListingVersion, "targets": targets, "has_current_inherited_price": priced[summary.ID]}
 		if plan, exists := listingPlans[summary.ID]; exists {
 			item["listing_pending_enabled"], item["listing_effective_at"] = plan.Enabled, plan.EffectiveAt
 		}

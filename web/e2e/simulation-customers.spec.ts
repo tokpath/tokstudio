@@ -40,6 +40,7 @@ async function createKey(page: Page, name: string, budget: string) {
   await page.goto("/workspace/keys");
   await page.getByRole("button", { name: "创建 Key", exact: true }).click();
   await page.getByLabel("名称", { exact: true }).fill(name);
+  await page.getByText("预算与访问限制（可选）", { exact: true }).click();
   await page.getByLabel("ATG 预算上限", { exact: true }).fill(budget);
   const response = page.waitForResponse(response => response.url().endsWith("/api/v1/me/keys") && response.request().method() === "POST");
   await page.getByRole("button", { name: "创建 Key", exact: true }).last().click();

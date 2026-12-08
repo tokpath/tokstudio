@@ -138,29 +138,6 @@ ORDER BY pool_id,scope_key,timing,CASE WHEN timing=1 THEN effective_at END,effec
 	return out, nil
 }
 
-func (s CommerceCatalog) PoolPriceTargetAuthorizations(ctx context.Context, seller string, pools []string) (map[string]map[string]ModelPoolFlag, error) {
-	out := make(map[string]map[string]ModelPoolFlag, len(pools))
-	if len(pools) == 0 {
-		return out, nil
-	}
-	var rows []struct {
-		PoolID, BuyerID string
-		Enabled         bool
-		Version         uint64
-	}
-	if err := s.DB.WithContext(ctx).Table("tokenhub_model_pool_authorizations").
-		Where("seller_id=? AND pool_id IN ?", seller, pools).Find(&rows).Error; err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		if out[row.PoolID] == nil {
-			out[row.PoolID] = map[string]ModelPoolFlag{}
-		}
-		out[row.PoolID][row.BuyerID] = ModelPoolFlag{Enabled: row.Enabled, Version: row.Version}
-	}
-	return out, nil
-}
-
 func (s CommerceCatalog) poolPriceRule(ctx context.Context, pool string, scope PriceScope, at time.Time, exclude string) (PriceVersion, error) {
 	var row catalogJSONRow
 	err := s.DB.WithContext(ctx).Table("tokenhub_model_price_versions").
@@ -175,8 +152,23 @@ func (s CommerceCatalog) poolPriceRule(ctx context.Context, pool string, scope P
 		version.PoolID = pool
 		return version, err
 	}
+	return defaultPoolPriceRule(pool, scope), nil
+}
+
+func defaultPoolPriceRule(pool string, scope PriceScope) PriceVersion {
 	return PriceVersion{ID: "pool:" + pool + ":" + scope.Key(), ModelID: "*", Scope: scope, PoolID: pool,
-		Layer: "regular", EffectiveAt: time.Unix(0, 0).UTC(), Rule: PriceRule{Multiplier: "1"}, Published: true}, nil
+		Layer: "regular", EffectiveAt: time.Unix(0, 0).UTC(), Rule: PriceRule{Multiplier: "1"}, Published: true}
+}
+
+func (v PriceVersion) withOfficialPoolBase(official OfficialModelPrice, model string) PriceVersion {
+	v.ModelID, v.poolMultiplier = model, v.Rule.Multiplier
+	v.Rule, v.officialBase = official.Rule, &official
+	return v
+}
+
+func (v PriceVersion) withProcurementPoolBase(scope PriceScope) PriceVersion {
+	v.Rule.Mode, v.Rule.Follow = "follow", &scope
+	return v
 }
 
 func (s CommerceCatalog) officialModelPrice(ctx context.Context, model string, at time.Time, exclude string) (OfficialModelPrice, error) {
@@ -207,10 +199,7 @@ func (s CommerceCatalog) inheritedPoolVersion(ctx context.Context, scope PriceSc
 		if err != nil || official.ID == "" {
 			return PriceVersion{}, err
 		}
-		version.ModelID = model
-		version.poolMultiplier = version.Rule.Multiplier
-		version.Rule, version.officialBase = official.Rule, &official
-		return version, nil
+		return version.withOfficialPoolBase(official, model), nil
 	}
 	if s.Operators == nil {
 		return PriceVersion{}, nil
@@ -222,9 +211,7 @@ func (s CommerceCatalog) inheritedPoolVersion(ctx context.Context, scope PriceSc
 	if seller.ParentID == "" {
 		return PriceVersion{}, nil
 	}
-	version.Rule.Mode = "follow"
-	version.Rule.Follow = &PriceScope{Kind: "supply", SellerID: seller.ParentID, BuyerID: scope.SellerID}
-	return version, nil
+	return version.withProcurementPoolBase(PriceScope{Kind: "supply", SellerID: seller.ParentID, BuyerID: scope.SellerID}), nil
 }
 
 // ResolveInheritedPoolPrice excludes the current scope's own exceptions but

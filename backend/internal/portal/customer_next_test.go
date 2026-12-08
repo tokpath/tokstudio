@@ -10,6 +10,8 @@ import (
 func TestSafeCustomerNext(t *testing.T) {
 	cases := []struct{ raw, want string }{
 		{"/workspace/models?model=public-model", "/workspace/models?model=public-model"},
+		{"/workspace/models?pool_id=00000000-0000-0000-0000-000000000002&model=shared%2Fchat&next=https%3A%2F%2Fevil.test", "/workspace/models?model=shared%2Fchat&pool_id=00000000-0000-0000-0000-000000000002"},
+		{"/workspace/playground?model=public-model&key_id=00000000-0000-0000-0000-000000000003&pool_id=invalid", "/workspace/playground?model=public-model&key_id=00000000-0000-0000-0000-000000000003"},
 		{"/workspace/plans?kol_activity=kol-one&plan=plan-one&invite=forged", "/workspace/plans?plan=plan-one&kol_activity=kol-one"},
 		{"/workspace/playground?model=model-one&next=https%3A%2F%2Fevil.test", "/workspace/playground?model=model-one"},
 		{"/workspace/models?plan=unrelated", "/workspace/models"},

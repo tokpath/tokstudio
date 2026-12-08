@@ -1,22 +1,25 @@
 "use client";
 import { localizeNumberText, type Translator } from "@/lib/i18n";
+import { formatDecimal } from "@/lib/decimal";
 import { billingLabel, cacheWriteFallbackHelp, isCacheReadPriceComponent, isCacheWritePriceComponent } from "@/lib/model-billing";
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Code2, KeyRound, Search } from "lucide-react";
+import { ArrowRight, ChevronDown, KeyRound, Search } from "lucide-react";
 import type { Model } from "@/lib/contracts";
-import { defaultModelPoolID, type ModelPoolOption } from "@/lib/model-pool-contracts";
+import { defaultModelPoolID } from "@/lib/model-pool-contracts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useProduct } from "./context";
-import { Empty, ErrorPanel, Heading, Loading, Notice, Status, When } from "./shared";
-import { ContextHelp, CopyButton } from "./customer-ui";
+import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, When } from "./shared";
+import { CopyButton } from "./customer-ui";
 import { FieldHelp } from "./field-help";
 import { customerKeyChoices, customerModelList, customerModelPools, publicModelList, publicModelPools } from "./resource-page-query";
 import { KeyEditor } from "./customer-keys";
+import { CustomerPoolPicker, CustomerPoolSummary } from "./customer-pool-picker";
 import { apiExample, exampleProtocols, sdkBaseURL, type ExampleProtocol } from "./customer-api-example";
 import { ContextPriceNote, TieredPrice } from "./pricing-cards";
 
@@ -67,6 +70,7 @@ export function ConnectionGuide({ models, initialModel, poolID, keyID, compact =
   const [protocol, setProtocol] = useState<ExampleProtocol>("openai");
   const [language, setLanguage] = useState<"curl" | "python">("curl");
   const [creatingKey, setCreatingKey] = useState(false);
+  const createKeyTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     setModelID(initialModel || "");
     setOperation("");
@@ -88,7 +92,9 @@ export function ConnectionGuide({ models, initialModel, poolID, keyID, compact =
   const experience = new URLSearchParams();
   if (modelID) experience.set("model", modelID);
   if (keyID) experience.set("key_id", keyID);
-  return <Card id="connection-guide" className="scroll-mt-6 border-brand/40"><div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><div className="mb-2 flex items-center gap-2 text-brand-emphasis"><Code2 className="h-4 w-4" /><span className="th-eyebrow">{t("QUICK START")}</span></div><h2 className="text-lg font-semibold">{selected ? selected.name : t("将模型接入你的应用")}</h2><p className="mt-2 text-sm text-ink-secondary">{t("Base URL、应用 Key 和调用代码，在这里完成。")}</p></div><Button variant="outline" asChild><Link href="/workspace/keys"><KeyRound />{t("管理 API Key")}</Link></Button></div>
+  else if (poolID) experience.set("pool_id", poolID);
+  const headingID = useId();
+  return <Card id="connection-guide" tabIndex={-1} aria-labelledby={headingID} className="scroll-mt-6 border-brand/40"><div className="mb-5 flex flex-wrap items-start justify-between gap-3"><h2 id={headingID} className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{selected ? selected.name : t("将模型接入你的应用")}</h2><Button variant="outline" asChild><Link href="/workspace/keys"><KeyRound />{t("管理 API Key")}</Link></Button></div>
     <div className="mb-5 grid gap-4 lg:grid-cols-2">
       <div className="rounded-control bg-canvas p-4">
         <div className="mb-2 flex items-center gap-2 text-xs text-ink-mute">
@@ -104,9 +110,18 @@ export function ConnectionGuide({ models, initialModel, poolID, keyID, compact =
         </div>
         {baseURL && selectedProtocol === "gemini" && <p className="mt-2 text-xs text-ink-secondary">{t("Gemini SDK 的 API 版本设为 v1beta。")}</p>}
       </div>
-      <div className="rounded-control bg-canvas p-4"><div className="mb-2 flex items-center gap-2 text-xs text-ink-mute"><span>API Key</span><FieldHelp title={t("完整密钥仅本次显示，请立即保存。")}><p>{t("关闭后无法再次查看。请保存在应用的环境变量中，避免放进网页代码或公开仓库。")}</p></FieldHelp></div><p className="mb-3 text-xs leading-6 text-ink-secondary">{t("将密钥保存为环境变量")} <code>TOKENHUB_API_KEY</code></p><Button size="sm" variant="outline" disabled={creatingKey || !selected} onClick={() => { setCreatingKey(true); onEditorChange?.(true); }}><KeyRound />{t("为此模型创建 Key")}</Button></div>
+      <div className="rounded-control bg-canvas p-4">
+        <div className="mb-2 flex items-center gap-2 text-xs text-ink-mute"><span>API Key</span><FieldHelp title="API Key">
+          <p>{t("完整密钥可以随时从列表复制。你可以随时停用、重置或调整预算。")}</p>
+          <p>{t("请保存在应用的环境变量中，避免放进网页代码或公开仓库。")}</p>
+        </FieldHelp></div>
+        <p className="mb-3 text-xs leading-6 text-ink-secondary">{t("将密钥保存为环境变量")} <code>TOKENHUB_API_KEY</code></p>
+        <Button ref={createKeyTrigger} aria-haspopup="dialog" size="sm" variant="outline" disabled={creatingKey || !selected} onClick={() => { setCreatingKey(true); onEditorChange?.(true); }}><KeyRound />{t("为此模型创建 Key")}</Button>
+      </div>
     </div>
-    {creatingKey && <KeyEditor initialPoolID={poolID} initialModelIDs={modelID ? [modelID] : undefined} onLockChange={onLockChange} close={() => { setCreatingKey(false); onEditorChange?.(false); onLockChange?.(false); }} />}
+    {creatingKey && <KeyEditor initialPoolID={poolID} initialModelIDs={modelID ? [modelID] : undefined} onLockChange={onLockChange}
+      drawerReturnFocus={() => createKeyTrigger.current?.matches(":enabled") ? createKeyTrigger.current : document.getElementById("connection-guide")}
+      close={() => { setCreatingKey(false); onEditorChange?.(false); onLockChange?.(false); }} />}
     <div className="mb-4 grid gap-3 md:grid-cols-3">
       <label className="min-w-0 text-sm">{compact ? t("示例模型") : t("公开模型")}
         <select className="mt-2 h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3 text-sm" value={modelID} onChange={event => {
@@ -150,78 +165,182 @@ export function CacheWritePriceNote({ prices }: { prices: Model["prices"] }) {
 export function PublicPriceRates({ prices, compact = false }: { prices: Model["prices"]; compact?: boolean }) {
   const { t, locale } = useI18n();
   return <div className="space-y-2">
-    {prices.map(price => <div key={price.component} className={`flex flex-wrap justify-between gap-x-4 gap-y-1 ${compact ? "text-xs" : "text-sm"}`}>
-      <span className="text-ink-secondary">{price.label ? billingLabel(price.label, t, price.component) : modelTerm(price.component, t)} {t("/ 每")} {localizeNumberText(price.per || "1", locale)} {modelTerm(price.unit, t)}</span>
-      <TieredPrice amount={price.amount_atg} tiers={price.context_tiers} />
+    {prices.map(price => <div key={price.component} className={`flex flex-wrap justify-between gap-x-4 gap-y-1 [overflow-wrap:anywhere] ${compact ? "text-xs" : "text-sm"}`}>
+      <span className="min-w-0 text-ink-secondary">{price.label ? billingLabel(price.label, t, price.component) : modelTerm(price.component, t)}</span>
+      <TieredPrice amount={price.amount_atg} tiers={price.context_tiers} exact suffix={<span className="text-xs text-ink-mute"> / {localizeNumberText(formatDecimal(price.per || "1"), locale)} {modelTerm(price.unit, t)}</span>} />
     </div>)}
     {prices.some(price => price.context_tiers?.length) && <ContextPriceNote />}
     <CacheWritePriceNote prices={prices} />
   </div>;
 }
 
+const availableStatuses = ["active", "published", "ready", "available"];
+const selectClass = "min-h-11 min-w-0 max-w-full rounded-control border border-hairline bg-canvas-raised px-3 text-sm";
+const mainMeterLabels: Record<string, string> = {
+  input: "普通输入", output: "输出", input_tokens: "输入 token", output_tokens: "输出 token",
+  input_text_tokens: "输入文本", output_text_tokens: "输出文本",
+};
+
+function primaryPrices(prices: Model["prices"]) {
+  const ordinary = prices.filter(price => !/^(cache(?:_|$)|cached_input)/.test(price.component));
+  const base = ordinary.filter(price => !price.component.includes(":"));
+  const byDirection = (direction: "input" | "output") =>
+    base.find(price => price.component.startsWith(direction) && mainMeterLabels[price.component]) ??
+    base.find(price => price.component.startsWith(`${direction}_`));
+  const input = byDirection("input"), output = byDirection("output");
+  return input || output ? [input, output].filter(rate => rate !== undefined) : ordinary.slice(0, 2);
+}
+
+function CatalogModelRow({ model, selected, onSelect, poolID, locked }: {
+  model: Model;
+  selected: boolean;
+  onSelect?: (id: string) => void;
+  poolID?: string;
+  locked: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const pricesID = useId();
+  const [pricesOpen, setPricesOpen] = useState(false);
+  const available = availableStatuses.includes(model.status);
+  const primary = primaryPrices(model.prices);
+  const denominator = (price: Model["prices"][number]) => `${localizeNumberText(formatDecimal(price.per || "1"), locale)} ${modelTerm(price.unit, t)}`;
+  const sharedUnit = primary.length > 1 && primary.every(price => price.unit === primary[0].unit && formatDecimal(price.per || "1") === formatDecimal(primary[0].per || "1"));
+  const modelParams = new URLSearchParams({ model: model.id });
+  if (poolID) modelParams.set("pool_id", poolID);
+
+  function openGuide() {
+    onSelect?.(model.id);
+    requestAnimationFrame(() => {
+      const guide = document.getElementById("connection-guide");
+      guide?.focus({ preventScroll: true });
+      guide?.scrollIntoView?.({ block: "start" });
+    });
+  }
+
+  return <li className={`px-4 py-3 sm:px-5${selected ? " bg-brand-soft/30" : ""}`}>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto]">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{model.name || model.id}</h2>
+          <CopyButton value={model.id} label={t("复制 ID")} iconOnly />
+          {!available && <Status value={model.status} />}
+        </div>
+        {model.name && model.name !== model.id && <p className="mt-0.5 font-mono text-xs text-ink-mute [overflow-wrap:anywhere]">{model.id}</p>}
+        {!!model.capabilities.length && <p className="mt-1 text-xs leading-5 text-ink-secondary">{model.capabilities.map(item => t(capabilityLabels[item] || item)).join(" · ")}</p>}
+        {model.unavailable_reason && <p className="mt-1 text-xs leading-5 text-hold">{t(model.unavailable_reason)}</p>}
+      </div>
+      <div className="col-span-2 row-start-2 min-w-0 text-xs leading-5 lg:col-span-1 lg:col-start-2 lg:row-start-1">
+        {sharedUnit && <p className="text-ink-mute">ATG / {denominator(primary[0])}</p>}
+        <div className={sharedUnit ? "flex flex-wrap gap-x-4" : undefined}>
+          {primary.map(price => {
+            const mainLabel = mainMeterLabels[price.component];
+            const label = mainLabel ? t(mainLabel) : price.label ? billingLabel(price.label, t, price.component) : modelTerm(price.component, t);
+            const base = !!price.context_tiers?.length || model.prices.some(item => item.component.startsWith(`${price.component}:`));
+            return <div key={price.component} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <span className="text-ink-secondary [overflow-wrap:anywhere]">{label}{base && <span className="ml-1 text-ink-mute">({t("基础单价")})</span>}</span>
+              <span className="font-medium [overflow-wrap:anywhere]"><Money value={price.amount_atg} exact showUnit={!sharedUnit} />{!sharedUnit && <span className="font-normal text-ink-mute"> / {denominator(price)}</span>}</span>
+            </div>;
+          })}
+        </div>
+        {model.prices.length ? <Button type="button" variant="link" size="sm" className="min-h-7 px-0 py-1 text-xs" aria-expanded={pricesOpen} aria-controls={pricesID} onClick={() => setPricesOpen(open => !open)}>
+          {t("完整价格")}<ChevronDown aria-hidden="true" className={pricesOpen ? "rotate-180" : undefined} />
+        </Button> : <span className="text-ink-mute">{t("价格待公布")}</span>}
+      </div>
+      <div className="col-start-2 row-start-1 max-w-36 lg:col-start-3 lg:max-w-none">
+        {onSelect ? <Button type="button" variant="outline" size="sm" disabled={locked} onClick={openGuide}>{t(selected ? "已选择 · 查看接入" : "接入此模型")}<ArrowRight aria-hidden="true" /></Button> :
+          <Button asChild variant="outline" size="sm"><Link href={`/workspace/models?${modelParams}`}>{t("接入此模型")}<ArrowRight aria-hidden="true" /></Link></Button>}
+      </div>
+    </div>
+    <div id={pricesID} hidden={!pricesOpen} className="mt-3 rounded-control bg-canvas p-3">
+      {pricesOpen && <PublicPriceRates prices={model.prices} />}
+    </div>
+    {model.upcoming_changes?.map(change => <details className="mt-1" key={change.id}>
+      <summary className="w-fit cursor-pointer rounded-control py-1 text-xs font-medium text-brand-emphasis">{t("计划变更 · {kind}", { kind: modelTerm(change.kind, t) })}</summary>
+      <div className="mt-1 space-y-2 rounded-control border border-hairline p-3 text-sm">
+        <p>{t("生效于")} <When value={change.effective_at} /> · <Status value={change.status} /></p>
+        {change.prices && <PublicPriceRates prices={change.prices} compact />}
+      </div>
+    </details>)}
+  </li>;
+}
+
 export function ModelCatalog({ models, onSelect, selectedModel, poolID, locked = false }: { models: Model[]; onSelect?: (id: string) => void; selectedModel?: string; poolID?: string; locked?: boolean }) {
   const { t } = useI18n();
   const [search, setSearch] = useState(""), [capability, setCapability] = useState(""), [availability, setAvailability] = useState("");
-  const capabilities = Array.from(new Set(models.flatMap(model => model.capabilities)));
-  const filtered = models.filter(model => (!availability || ["active", "published", "ready", "available"].includes(model.status)) && (!capability || model.capabilities.includes(capability)) && `${model.name} ${model.id}`.toLowerCase().includes(search.toLowerCase()));
-  return <><div className="mb-5 flex flex-wrap gap-3"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3.5 h-4 w-4 text-ink-mute" /><Input aria-label={t("搜索模型")} placeholder={t("搜索模型名称或 ID")} value={search} onChange={event => setSearch(event.target.value)} className="pl-10" /></div><select aria-label={t("按模型能力筛选")} className="h-11 max-w-full rounded-control border border-hairline bg-canvas-raised px-3 text-sm" value={capability} onChange={event => setCapability(event.target.value)}><option value="">{t("全部能力")}</option>{capabilities.map(item => <option key={item} value={item}>{t(capabilityLabels[item] || item)}</option>)}</select><select aria-label={t("按可用状态筛选")} className="h-11 max-w-full rounded-control border border-hairline bg-canvas-raised px-3 text-sm" value={availability} onChange={event => setAvailability(event.target.value)}><option value="">{t("全部状态")}</option><option value="available">{t("当前可调用")}</option></select></div><div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-mute"><span>{t("显示 {shown} / {total} 个模型", { shown: filtered.length, total: models.length })}</span>{(search || capability || availability) && <button type="button" className="text-brand-emphasis underline" onClick={() => { setSearch(""); setCapability(""); setAvailability(""); }}>{t("清除筛选")}</button>}</div>
-    {!filtered.length ? <Empty title={models.length ? t("没有匹配的模型") : t("暂未上架模型")}>{models.length ? t("换一个名称或能力试试。") : t("经营方完成授权、价格和路由验证后会在这里开放调用。")}</Empty> : <div className="grid gap-4 lg:grid-cols-2">{filtered.map(model => <Card key={model.id} className={`flex min-w-0 flex-col ${model.id === selectedModel ? "border-brand bg-brand-soft/10" : ""}`}><div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-lg font-semibold">{model.id}</h2><Status value={model.status} /></div><div className="mt-3 flex flex-wrap items-center gap-3"><CopyButton value={model.id} label={t("复制 ID")} /></div><div className="my-5 flex flex-wrap gap-2">{model.capabilities.map(item => <span key={item} className="rounded-stamp bg-brand-soft px-2.5 py-1 text-xs text-brand-emphasis">{t(capabilityLabels[item] || item)}</span>)}</div><div className="space-y-3 rounded-control bg-canvas p-4"><p className="text-xs text-ink-mute">{t("计量价格 · ATG")}</p>{model.prices.length ? <PublicPriceRates prices={model.prices} /> : <p className="text-sm text-ink-mute">{t("价格待公布")}</p>}</div>
-      {model.upcoming_changes?.map(change => <div className="mt-4" key={change.id}><ContextHelp title={t("计划变更 · {kind}", { kind: modelTerm(change.kind, t) })}><p>{t("生效于")} <When value={change.effective_at} /> · <Status value={change.status} /></p>{change.prices && <PublicPriceRates prices={change.prices} compact />}</ContextHelp></div>)}{model.unavailable_reason && <p className="mt-4 text-sm leading-6 text-hold">{t(model.unavailable_reason)}</p>}
-      <div className="mt-auto flex flex-wrap gap-3 pt-5">{onSelect ? <Button variant="outline" disabled={locked} onClick={() => { onSelect(model.id); setTimeout(() => document.getElementById("connection-guide")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0); }}>{model.id === selectedModel ? t("已选择 · 查看接入") : t("接入此模型")}</Button> : <Button asChild variant="outline"><Link href={`/workspace/models?${new URLSearchParams({ model: model.id, ...(poolID && { pool_id: poolID }) })}`}>{t("接入此模型")}</Link></Button>}</div></Card>)}</div>}
-  </>;
-}
-const poolSelectClass = "mt-2 min-h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3 text-sm";
+  const capabilities = [...new Set(models.flatMap(model => model.capabilities))];
+  const term = search.trim().toLowerCase();
+  const filtering = !!(search || capability || availability);
+  const filtered = models.filter(model => (!availability || availableStatuses.includes(model.status)) &&
+    (!capability || model.capabilities.includes(capability)) && `${model.name} ${model.id}`.toLowerCase().includes(term));
 
-function PoolCatalogFilter({ pools, selected, onChange, disabled }: { pools: ModelPoolOption[]; selected?: ModelPoolOption; onChange: (id: string) => void; disabled?: boolean }) {
-  const { t } = useI18n();
-  if (!pools.length) return null;
-  return <div className="space-y-2">
-    {pools.length === 1 && selected ? <p className="text-sm font-medium">{selected.name}</p> : <label className="block text-sm font-medium">{t("模型池")}
-      <select className={poolSelectClass} value={selected?.id || ""} onChange={event => onChange(event.target.value)} disabled={disabled}>
-        <option value="">{t("请选择模型池")}</option>
-        {pools.map(pool => <option key={pool.id} value={pool.id}>{pool.name}</option>)}
-      </select>
-    </label>}
-    {selected?.description && <p className="whitespace-pre-wrap break-words text-sm text-ink-secondary">{selected.description}</p>}
-  </div>;
+  if (!models.length) return <Empty title={t("暂未上架模型")}>{t("经营方完成授权、价格和路由验证后会在这里开放调用。")}</Empty>;
+
+  return <>
+    <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <div className="relative col-span-2 min-w-0 sm:col-span-1"><Search aria-hidden="true" className="absolute left-3 top-3.5 h-4 w-4 text-ink-mute" /><Input aria-label={t("搜索模型")} placeholder={t("搜索模型名称或 ID")} value={search} onChange={event => setSearch(event.target.value)} className="pl-10" /></div>
+      <select aria-label={t("按模型能力筛选")} className={selectClass} value={capability} onChange={event => setCapability(event.target.value)}><option value="">{t("全部能力")}</option>{capabilities.map(item => <option key={item} value={item}>{t(capabilityLabels[item] || item)}</option>)}</select>
+      <select aria-label={t("按可用状态筛选")} className={selectClass} value={availability} onChange={event => setAvailability(event.target.value)}><option value="">{t("全部状态")}</option><option value="available">{t("当前可调用")}</option></select>
+    </div>
+    {filtering && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-mute"><span role="status">{t("显示 {shown} / {total} 个模型", { shown: filtered.length, total: models.length })}</span><Button type="button" variant="link" size="sm" className="text-xs" onClick={() => { setSearch(""); setCapability(""); setAvailability(""); }}>{t("清除筛选")}</Button></div>}
+    {!filtered.length ? <Empty title={t("没有匹配的模型")}>{t("换一个名称或能力试试。")}</Empty> :
+      <ul aria-label={t("模型目录与价格")} className="divide-y divide-hairline rounded-card border border-hairline bg-canvas-raised">
+        {filtered.map(model => <CatalogModelRow key={model.id} model={model} selected={model.id === selectedModel} onSelect={onSelect} poolID={poolID} locked={locked} />)}
+      </ul>}
+  </>;
 }
 
 export function PublicPoolModelCatalog() {
   const { t } = useI18n();
   const pools = useQuery(publicModelPools());
-  const [poolID, setPoolID] = useState("");
+  const [poolID, setPoolID] = useState<string>();
+  useEffect(() => { setPoolID(new URLSearchParams(window.location.search).get("pool_id") || ""); }, []);
   const options = pools.data?.items ?? [];
-  const selected = options.find(pool => pool.id === poolID) ?? (!poolID && options.length === 1 ? options[0] : undefined);
+  const selected = options.find(pool => pool.id === poolID) ?? (poolID === "" && options.length === 1 ? options[0] : undefined);
   const models = usePublicModels(false, selected?.id, !!selected);
-  if (pools.isPending) return <Loading />;
+
+  function choosePool(id: string) {
+    setPoolID(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("pool_id", id);
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  if (pools.isPending || poolID === undefined) return <Loading />;
   if (pools.isError) return <ErrorPanel error={pools.error} retry={() => void pools.refetch()} />;
-  return <>
-    <div className="mb-5 max-w-lg"><PoolCatalogFilter pools={options} selected={selected} onChange={setPoolID} /></div>
-    {!options.length ? <Empty title={t("暂未上架模型")} /> : !selected ? <Empty title={t("请选择模型池查看目录")} /> : models.isPending ? <Loading /> :
-      models.isError ? <ErrorPanel error={models.error} retry={() => void models.refetch()} /> : <ModelCatalog key={selected.id} models={models.data.items} poolID={selected.id} />}
-  </>;
+  if (!options.length) return <Empty title={t("暂未上架模型")} />;
+
+  return <div className="space-y-4">
+    {poolID && !selected && <Notice>{t("模型池暂不可用")}</Notice>}
+    <CustomerPoolPicker pools={options} selected={selected} onChoose={choosePool} />
+    {selected && (models.isPending ? <Loading /> : models.isError ? <ErrorPanel error={models.error} retry={() => void models.refetch()} /> :
+      <ModelCatalog key={selected.id} models={models.data.items} poolID={selected.id} />)}
+  </div>;
 }
 
 export function CustomerModels() {
   const { t } = useI18n();
   const { session } = useProduct();
+  const searchParams = useSearchParams()?.toString();
   const pools = useQuery(customerModelPools(session));
   const keys = useQuery(customerKeyChoices(session));
-  const [selection, setSelection] = useState({ poolID: "", keyID: "", modelID: "" });
+  const [selection, setSelection] = useState<{ poolID: string; keyID: string; modelID: string }>();
   const [locked, setLocked] = useState(false), [keyOpen, setKeyOpen] = useState(false);
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(searchParams ?? window.location.search);
     setSelection({ poolID: params.get("pool_id") || "", keyID: params.get("key_id") || "", modelID: params.get("model") || "" });
-  }, []);
+  }, [searchParams]);
   const options = pools.data?.items ?? [];
   const activeKeys = keys.data?.filter(key => key.status === "active") ?? [];
-  const selectedKey = activeKeys.find(key => key.id === selection.keyID);
-  const selectedPool = options.find(pool => pool.id === selection.poolID) ?? (!selection.poolID && options.length === 1 ? options[0] : undefined);
+  const selectedKey = activeKeys.find(key => key.id === selection?.keyID);
+  const selectedPool = options.find(pool => pool.id === selection?.poolID) ??
+    (selection?.poolID === "" && options.length === 1 ? options[0] : undefined);
   const scopePoolID = selectedKey ? selectedKey.pool_id || defaultModelPoolID : selectedPool?.id;
   const scope = selectedKey ? { keyID: selectedKey.id } : { poolID: selectedPool?.id };
-  const data = useQuery({ ...customerModelList(session, scope), enabled: !!selectedKey || !selection.keyID && !!selectedPool });
+  const selectionsAvailable = !!selectedKey || !!selection && !selection.keyID && !!selectedPool;
+  const data = useQuery({ ...customerModelList(session, scope), enabled: selectionsAvailable });
   const disabled = locked || keyOpen;
-  function select(next: typeof selection) {
+
+  function select(next: NonNullable<typeof selection>) {
     if (disabled) return;
     setSelection(next);
     const url = new URL(window.location.href);
@@ -231,32 +350,43 @@ export function CustomerModels() {
     }
     window.history.replaceState(window.history.state, "", url);
   }
-  function selectModel(id: string) { select({ ...selection, modelID: id }); }
-  const selectionsAvailable = !!selectedKey || (!selection.keyID && !!selectedPool);
+
+  function selectModel(id: string) {
+    if (selection) select({ ...selection, poolID: selectedKey ? "" : scopePoolID || "", modelID: id });
+  }
+
   const keyPool = options.find(pool => pool.id === scopePoolID);
-  return <><Heading title={t("模型与接入")} description={t("先比较能力和价格，再为所选模型创建 Key、复制代码。")} actions={<Button asChild variant="outline"><Link href="/workspace/keys">{t("管理 API Key")}</Link></Button>} />
-    <div className="space-y-7">
-      <div className="grid max-w-4xl gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-medium">{t("按 API Key 查看")}
-          <select className={poolSelectClass} value={selection.keyID} onChange={event => select({ ...selection, keyID: event.target.value, modelID: "" })} disabled={disabled || keys.isPending || keys.isError}>
-            <option value="">{t("按模型池查看")}</option>
-            {selection.keyID && !selectedKey && <option value={selection.keyID} disabled>{t("原先选择的 Key")}</option>}
-            {activeKeys.map(key => <option key={key.id} value={key.id}>{[key.name, key.pool_name].filter(Boolean).join(" · ")}</option>)}
-          </select>
-        </label>
-        {selection.keyID ? selectedKey && <div className="space-y-2 py-1 text-sm"><p className="font-medium">{selectedKey.pool_name || keyPool?.name}</p>{keyPool?.description && <p className="whitespace-pre-wrap break-words text-ink-secondary">{keyPool.description}</p>}</div> :
-          <PoolCatalogFilter pools={options} selected={selectedPool} disabled={disabled} onChange={id => select({ poolID: id, keyID: "", modelID: "" })} />}
-      </div>
-      {keys.isError && <ErrorPanel error={keys.error} retry={() => void keys.refetch()} compact />}
-      {selection.keyID && !keys.isPending && !selectedKey && <Notice>{t("所选 API Key 已不可用，请重新选择或前往 Key 管理。")}</Notice>}
-      {!selection.keyID && pools.isError && <ErrorPanel error={pools.error} retry={() => void pools.refetch()} />}
-      {!selection.keyID && pools.isPending ? <Loading /> : !selectionsAvailable ? !selection.keyID && pools.isSuccess && <Empty title={t(options.length ? "请选择模型池查看目录" : "暂未上架模型")} /> :
-        data.isPending ? <Loading /> : data.isError && !data.data ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : <>
-          <section><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{t("模型目录与价格")}</h2>
-            <FieldHelp title={t("价格与模型发生变化时")}><p>{t("每次请求受理时锁定价格。模型不会被自动替换，已受理的流式及异步请求沿用原价格。模型访问同时取决于经营方开放状态和 Key 的模型范围。")}</p></FieldHelp>
-          </div><ModelCatalog key={selectedKey?.id || scopePoolID} models={data.data.items} onSelect={selectModel} selectedModel={selection.modelID} locked={disabled} /></section>
-          {selection.modelID && <ConnectionGuide models={data.data.items} initialModel={selection.modelID} poolID={scopePoolID} keyID={selectedKey?.id} onSelect={selectModel} locked={disabled} onLockChange={setLocked} onEditorChange={setKeyOpen} />}
+  return <>
+    <Heading title={t("模型与接入")} actions={<Button asChild variant="outline"><Link href="/workspace/keys">{t("管理 API Key")}</Link></Button>} />
+    {!selection ? <Loading /> : <div className="space-y-4">
+      {selection.keyID ? selectedKey && <CustomerPoolSummary name={selectedKey.pool_name || keyPool?.name || t("模型池暂不可用")} description={keyPool?.description} /> :
+        pools.isPending ? <Loading /> : pools.isError ? <ErrorPanel error={pools.error} retry={() => void pools.refetch()} /> : <>
+          {selection.poolID && !selectedPool && <Notice>{t("模型池暂不可用")}</Notice>}
+          <CustomerPoolPicker pools={options} selected={selectedPool} disabled={disabled} onChoose={id => select({ poolID: id, keyID: "", modelID: "" })} />
+          {!options.length && <Empty title={t("暂未上架模型")} />}
         </>}
-    </div>
+      {(!!activeKeys.length || selection.keyID) && <details open={selection.keyID ? true : undefined} className="text-xs text-ink-secondary">
+        <summary className="w-fit cursor-pointer rounded-control py-1 font-medium text-brand-emphasis">{t("按 API Key 查看")}</summary>
+        <select aria-label={t("按 API Key 查看")} className={`${selectClass} mt-2 w-full max-w-lg`} value={selection.keyID}
+          onChange={event => select({ poolID: event.target.value ? "" : scopePoolID || "", keyID: event.target.value, modelID: "" })}
+          disabled={disabled || keys.isPending || keys.isError}>
+          <option value="">{t("按模型池查看")}</option>
+          {selection.keyID && !selectedKey && <option value={selection.keyID} disabled>{t("原先选择的 Key")}</option>}
+          {activeKeys.map(key => <option key={key.id} value={key.id}>{[key.name, key.pool_name].filter(Boolean).join(" · ")}</option>)}
+        </select>
+      </details>}
+      {keys.isError && <ErrorPanel error={keys.error} retry={() => void keys.refetch()} compact />}
+      {selection.keyID && keys.isPending && <Loading />}
+      {selection.keyID && keys.isSuccess && !selectedKey && <Notice>{t("所选 API Key 已不可用，请重新选择或前往 Key 管理。")}</Notice>}
+      {selectionsAvailable && (data.isPending ? <Loading /> : data.isError && !data.data ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : <>
+        {selection.modelID && <ConnectionGuide models={data.data.items} initialModel={selection.modelID} poolID={scopePoolID} keyID={selectedKey?.id} onSelect={selectModel} locked={disabled} onLockChange={setLocked} onEditorChange={setKeyOpen} />}
+        <section aria-label={t("模型目录与价格")}>
+          <div className="mb-2 flex justify-end">
+            <FieldHelp title={t("价格与模型发生变化时")}><p>{t("每次请求受理时锁定价格。模型不会被自动替换，已受理的流式及异步请求沿用原价格。模型访问同时取决于经营方开放状态和 Key 的模型范围。")}</p></FieldHelp>
+          </div>
+          <ModelCatalog key={selectedKey?.id || scopePoolID} models={data.data.items} onSelect={selectModel} selectedModel={selection.modelID} locked={disabled} />
+        </section>
+      </>)}
+    </div>}
   </>;
 }

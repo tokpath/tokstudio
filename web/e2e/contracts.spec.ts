@@ -40,7 +40,107 @@ async function api(page: Page, session: unknown = customer) {
 }
 
 test("public brand and operator remain distinct; model micro-prices stay exact", async ({ page }) => {
-  await api(page, { kind: "anonymous" }); await page.goto("/"); await expect(page.getByText("实际经营方：星河渠道")).toBeVisible(); await expect(page.getByRole("heading", { name: /一个品牌入口.*连接你的模型与应用/ })).toBeVisible(); await page.getByRole("link", { name: "模型与价格", exact: true }).click(); await expect(page.getByRole("heading", { name: "public-chat" })).toBeVisible(); await expect(page.getByLabel("0.00000001 ATG", { exact: true })).toBeVisible();
+  await api(page, { kind: "anonymous" });
+  await page.goto("/");
+  await expect(page.getByText("实际经营方：星河渠道")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /一个品牌入口.*连接你的模型与应用/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "模型与价格", exact: true })).toHaveAttribute("href", "/models");
+  await page.goto("/models");
+  await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
+  await expect(page.getByLabel("0.00000001 ATG", { exact: true })).toContainText("0.00000001");
+});
+
+test("compares pool descriptions and creates a Key for the selected same-name model after login", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await api(page, { kind: "anonymous" });
+  const first = { id: "00000000-0000-0000-0000-000000000001", name: "常用模型池", description: "按标准价格提供的日常模型。" };
+  const second = { id: "00000000-0000-0000-0000-000000000002", name: "长文模型池", description: "用于长文档处理的独立模型。" };
+  const created = { ...key, id: "00000000-0000-0000-0000-000000000003", pool_id: second.id, pool_name: second.name, model_ids: [model.id] };
+  const requested: string[] = [];
+  const attempts: { body: string | null; id: string }[] = [];
+  let loggedIn = false;
+  let savedBody: Record<string, unknown> | undefined;
+
+  await page.route("**/api/v1/auth/me", route => route.fulfill({ json: loggedIn ? customer : { kind: "anonymous" } }));
+  await page.route("**/api/v1/auth/login", route => { loggedIn = true; return route.fulfill({ json: customer }); });
+  await page.route(/\/api\/v1\/(public|me)\/model-pools$/, route => route.fulfill({ json: { items: [first, second] } }));
+  await page.route(/\/api\/v1\/(public|me)\/models(?:\?|$)/, route => {
+    const params = new URL(route.request().url()).searchParams;
+    const selected = params.get("pool_id") === second.id || params.get("key_id") === created.id;
+    requested.push(params.toString());
+    return route.fulfill({ json: { items: [{ ...model, name: selected ? "长文专用模型" : "标准模型", prices: selected ? [
+      { component: "input", amount_atg: "0.000000000000000001", per: "1000000", unit: "token", context_tiers: [{ above_input_tokens: 100000, amount_atg: "2" }] },
+      { component: "output", amount_atg: "3", per: "1000000", unit: "token" },
+      { component: "cache", amount_atg: "0.1", per: "1000000", unit: "token" },
+    ] : model.prices }] } });
+  });
+  await page.route("**/api/v1/me/keys", route => {
+    if (route.request().method() === "POST") {
+      attempts.push({ body: route.request().postData(), id: route.request().headers()["idempotency-key"] });
+      if (attempts.length === 1) return route.abort("failed");
+      savedBody = route.request().postDataJSON();
+      return route.fulfill({ json: { key: created, secret: "th_scoped_fixture" } });
+    }
+    return route.fulfill({ json: { items: savedBody ? [created] : [] } });
+  });
+
+  await page.goto("/models");
+  await expect(page.getByText(first.description, { exact: true })).toBeVisible();
+  await expect(page.getByText(second.description, { exact: true })).toBeVisible();
+  expect(requested).toEqual([]);
+  await page.getByRole("button", { name: second.name }).click();
+  await expect(page.getByRole("heading", { name: "长文专用模型" })).toBeVisible();
+  await expect(page.getByText("ATG / 1,000,000 token", { exact: true })).toBeVisible();
+  await expect(page.getByText("缓存读取", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "完整价格" }).click();
+  await expect(page.getByText("缓存读取", { exact: true })).toBeVisible();
+  await expect(page.getByText("超过 100,000 输入 Token", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("0.000000000000000001 ATG", { exact: true }).last()).toContainText("0.000000000000000001");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+
+  await page.getByRole("link", { name: "接入此模型" }).click();
+  const login = page.getByRole("link", { name: "前往登录" });
+  const continuation = `/workspace/models?model=${model.id}&pool_id=${second.id}`;
+  await expect(login).toHaveAttribute("href", `/login?${new URLSearchParams({ next: continuation })}`, { timeout: 25_000 });
+  await login.click();
+  await expect(page).toHaveURL(/\/login\?next=/, { timeout: 25_000 });
+  expect(new URL(page.url()).searchParams.get("next")).toBe(continuation);
+  await page.getByLabel("邮箱", { exact: true }).fill(customer.customer.email);
+  await page.getByLabel("密码", { exact: true }).fill("fixture-password");
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  const openKey = page.getByRole("button", { name: "为此模型创建 Key" });
+  await page.getByRole("button", { name: "了解API Key", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "API Key", exact: true });
+  await expect(help.getByText("完整密钥可以随时从列表复制。你可以随时停用、重置或调整预算。")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+  await openKey.click();
+  const editor = page.getByRole("dialog", { name: "创建新的 API Key" });
+  await expect(editor.getByRole("heading", { name: "创建新的 API Key" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await expect(openKey).toBeFocused();
+  await openKey.click();
+  await expect(editor.getByText(second.name, { exact: true })).toBeVisible();
+  await expect(editor.getByText(model.id, { exact: true }).first()).toBeVisible();
+  await expect(editor.getByLabel("ATG 预算上限")).toBeHidden();
+  await editor.getByLabel("名称", { exact: true }).fill("处理长文的应用");
+  await editor.getByRole("button", { name: "创建 Key", exact: true }).click();
+  const retry = editor.getByRole("button", { name: "重试本次操作" });
+  await expect(retry).toBeVisible();
+  await expect(editor.getByRole("button", { name: "关闭办理面板" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(editor.getByText("th_scoped_fixture", { exact: true })).toBeVisible();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0].id).toBeTruthy();
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect(savedBody).toMatchObject({ pool_id: second.id, model_ids: [model.id] });
+  await editor.getByRole("link", { name: "已保存密钥，查看接入指南" }).click();
+  await expect(page.getByRole("button", { name: "为此模型创建 Key" })).toBeVisible();
+  await expect.poll(() => requested.includes(`key_id=${created.id}`)).toBe(true);
+  expect(requested.every(query => query === `pool_id=${second.id}` || query === `key_id=${created.id}`)).toBe(true);
 });
 
 test("explicit dark mode keeps a branded white website readable", async ({ page }) => {
@@ -102,7 +202,19 @@ test("registration uses the final explicit invitation and blocks invalid fallbac
 test("customer amounts stay precise and a created key secret disappears when closed", async ({ page }) => {
   await api(page); let created = false;
   await page.route("**/api/v1/me/keys", async route => { if (route.request().method() === "POST") { const body = route.request().postDataJSON(); expect(body.budget.limit_atg).toBe("5.000000000000000001"); expect(body.pool_id).toBe("00000000-0000-0000-0000-000000000001"); created = true; await route.fulfill({ json: { key, secret: "th_secret_shown_once" } }); } else await route.fulfill({ json: { items: created ? [key] : [] } }); });
-  await page.goto("/workspace"); await expect(page.getByLabel("12.000000000000000001 ATG", { exact: true })).toBeVisible(); await page.getByRole("navigation", { name: "工作台", exact: true }).getByRole("link", { name: "API Key", exact: true }).click(); await page.getByRole("button", { name: "创建 Key", exact: true }).click(); await expect(page.getByText("Pool for standard API access.", { exact: true })).toBeVisible(); await page.getByLabel("名称", { exact: true }).fill("应用 Key"); await page.getByLabel("ATG 预算上限", { exact: true }).fill("5.000000000000000001"); await page.getByRole("button", { name: "创建 Key", exact: true }).last().click(); await expect(page.getByText("th_secret_shown_once")).toBeVisible(); await page.getByRole("button", { name: "关闭", exact: true }).click(); await expect(page.getByText("th_secret_shown_once")).toHaveCount(0); await expect(page.getByText("th_lab_prefix…")).toBeVisible();
+  await page.goto("/workspace");
+  await expect(page.getByLabel("12.000000000000000001 ATG", { exact: true })).toBeVisible();
+  await page.goto("/workspace/keys");
+  await page.getByRole("button", { name: "创建 Key", exact: true }).click();
+  await expect(page.getByText("Pool for standard API access.", { exact: true })).toBeVisible();
+  await page.getByLabel("名称", { exact: true }).fill("应用 Key");
+  await page.getByText("预算与访问限制（可选）", { exact: true }).click();
+  await page.getByLabel("ATG 预算上限", { exact: true }).fill("5.000000000000000001");
+  await page.getByRole("button", { name: "创建 Key", exact: true }).last().click();
+  await expect(page.getByText("th_secret_shown_once")).toBeVisible();
+  await page.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(page.getByText("th_secret_shown_once")).toHaveCount(0);
+  await expect(page.getByText("th_lab_prefix…")).toBeVisible();
 });
 
 test("unknown financial action freezes input and retries its exact key and body", async ({ page }) => {

@@ -10,6 +10,7 @@ const pending = (enabled: boolean, needs_attention = false) => ({ kind: "listing
 it("refreshes an unfinished publication and stops after activation or a review blocker", () => {
  const page = (row: Entity): ResourcePage => ({ title: "模型与定价", description: "", items: [row], columns: [], operations: [], row_operations: [] });
  expect(pricingRefetchInterval(page({ id: "m", status: "not_listed", values: { pending_changes: [pending(true)] } }))).toBe(3000);
+ expect(pricingRefetchInterval(page({ id: "m", status: "available", values: { pending_changes: [{ kind: "inherit_pool_pricing", status: "scheduled" }] } }))).toBe(3000);
  expect(pricingRefetchInterval(page({ id: "m", status: "available", values: { pending_changes: [] } }))).toBe(false);
  expect(pricingRefetchInterval(page({ id: "m", status: "not_listed", values: { pending_changes: [pending(true, true)] } }))).toBe(false);
 });

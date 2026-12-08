@@ -208,3 +208,36 @@ it("opens a model price editor from the refreshed book and keeps an in-progress 
   act(() => { client.setQueryData(key, page("0.7")); });
   expect(rate.value).toBe("0.6");
 });
+
+it("refreshes the full pricing detail until its scheduled publication has applied", async () => {
+  vi.useFakeTimers();
+  try {
+    const path = "/api/v1/operators/platform/pricing?model_id=chat";
+    function detail(rate: string, pending: boolean) {
+      return {
+        title: "模型与定价", description: "", columns: [], row_operations: [], operations: [], items: [{ id: "chat", values: {
+          pending_changes: pending ? [{ status: "announced", kind: "model_pricing" }] : [],
+          price_books: [{ status: "active", name: "客户零售价", price: {
+            model_id: "chat", layer: "regular", scope: { kind: "retail", seller_id: "platform" },
+            rule: { mode: "manual", components: [{ key: "input", unit: "token", per: "1000000", rate }] },
+          } }],
+        } }],
+      };
+    }
+    const fetch = vi.fn(async (_input: RequestInfo | URL) => Response.json(detail("0.6", false)));
+    vi.stubGlobal("fetch", fetch);
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: false } } });
+    client.setQueryData(["resource", path, []], detail("0.5", true));
+    render(<QueryClientProvider client={client}>
+      <PoolModelPricingDetail operatorID="platform" modelID="chat" viewer={[]} mayEdit={false} allowDownstream={false} allowFollow={false} onBlockedChange={() => {}} />
+    </QueryClientProvider>);
+    expect(screen.getByLabelText("0.5 ATG")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3001); });
+    expect(fetch.mock.calls.map(([input]) => input)).toEqual([path]);
+    expect(screen.getByLabelText("0.6 ATG")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(6001); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

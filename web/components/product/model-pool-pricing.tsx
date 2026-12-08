@@ -13,6 +13,7 @@ import { ModelPoolSchema, PoolModelPriceSummarySchema, type ModelPool, type Pool
 import { ModelPricingForm } from "./model-pricing-form";
 import { modelPriceBooks, priceTargetID, pricingObject, records } from "./model-pricing-config";
 import { PriceRates, PriceRateUnit } from "./pricing-cards";
+import { pricingRefetchInterval } from "./pricing-refresh";
 import { ChecklistChoice } from "./reference-checklist";
 import type { resourceViewerKey } from "./resource-page-query";
 import { ErrorPanel, Loading, Notice, When, useCommand } from "./shared";
@@ -312,9 +313,13 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
   const path = `${operatorPath(operatorID)}/pricing?${new URLSearchParams({ model_id: modelID })}`;
   const queryKey = ["resource", path, viewer] as const;
   const cache = useQueryClient();
-  const data = useQuery({ queryKey, queryFn: ({ signal }) => request(path, ResourcePageSchema, { signal }) });
   const [blocked, setBlocked] = useState(false);
   const [editing, setEditing] = useState<{ mode: "adjust" | "restore"; row: Entity; operation: Operation }>();
+  const data = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => request(path, ResourcePageSchema, { signal }),
+    refetchInterval: query => editing ? false : pricingRefetchInterval(query.state.data),
+  });
   const [openingEditor, setOpeningEditor] = useState(false);
   const [scope, setScope] = useState(buyerID);
   useEffect(() => { onBlockedChange(blocked); return () => onBlockedChange(false); }, [blocked, onBlockedChange]);
@@ -365,7 +370,8 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
     {editing.mode === "adjust" ? <ModelPricingForm row={editing.row} operatorID={operatorID} operation={editing.operation} allowDownstream={allowDownstream} allowFollow={allowFollow} onBlockedChange={setBlocked} initialBuyerID={scope} /> :
       <RestorePoolPricing operatorID={operatorID} row={editing.row} onBlockedChange={setBlocked} buyerID={scope} />}
   </div>;
-  return data.isPending || data.isFetching && data.isStale ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> :
+  const refreshingInvalidated = data.isFetching && cache.getQueryState(queryKey)?.isInvalidated;
+  return data.isPending || refreshingInvalidated ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> :
     !row ? <p className="text-sm text-ink-secondary">{t("当前筛选下没有记录。")}</p> : <div className="space-y-5">
       {modelName}
       {operation && <div className="flex flex-wrap gap-2">

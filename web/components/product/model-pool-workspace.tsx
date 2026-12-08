@@ -17,7 +17,6 @@ import { poolModelName, PoolPricingRows, PoolTechnologyRows } from "./model-pool
 import { ModelPoolFlagForm, ModelPoolPricingForm, PoolModelPricingDetail } from "./model-pool-pricing";
 import { OperationForm } from "./operation-form";
 import { OperatorPanel } from "./operator-resources";
-import { pricingRefetchInterval } from "./pricing-refresh";
 import { PublicModelBatchForm } from "./public-model-batch-form";
 import { PublicModelCapabilityForm, PublicModelLifecycleForm } from "./public-model-lifecycle";
 import { operatorModelPools, resourceViewerKey } from "./resource-page-query";
@@ -279,7 +278,6 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
   const data = useQuery({
     queryKey,
     queryFn: ({ signal }) => request(path, ResourcePageSchema, { signal }),
-    refetchInterval: query => pricing ? pricingRefetchInterval(query.state.data) : false,
   });
   // The pool summary tracks scheduled changes to the selected price scope.
   const currentTarget = pricingPool.targets?.find(target => (target.buyer_id || "") === buyerID);

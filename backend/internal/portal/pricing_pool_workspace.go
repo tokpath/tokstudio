@@ -216,7 +216,7 @@ func (a *Application) inheritedModelPrices(ctx context.Context, op organization.
 		if err != nil && !errors.Is(err, catalog.ErrPriceUnavailable) {
 			return nil, err
 		}
-		available := err == nil && price.CoversModel(model)
+		available := err == nil && (price.CoversModel(model) || price.CoversAnyRoutedOperation(model))
 		target["available"] = available
 		if available {
 			priced[scope.Key()] = true

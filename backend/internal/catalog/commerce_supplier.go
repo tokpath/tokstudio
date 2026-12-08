@@ -326,7 +326,7 @@ func (s CommerceCatalog) saveRouteConfiguration(ctx context.Context, actor strin
 	if !s.platform(actor) {
 		return ErrCatalogForbidden
 	}
-	publicModel, e := s.PublicModel(ctx, in.PublicModelID)
+	publicModel, e := s.activePublicModel(ctx, in.PublicModelID)
 	if e != nil {
 		return e
 	}
@@ -338,11 +338,6 @@ func (s CommerceCatalog) saveRouteConfiguration(ctx context.Context, actor strin
 	}
 	if !validRouteStrategy(in.Strategy) {
 		return ErrInvalidInput
-	}
-	if publicModel.AwaitingCapabilities() {
-		if err := s.configureDraftCapabilities(ctx, actor, &publicModel, in.Bindings); err != nil {
-			return err
-		}
 	}
 	if e = s.writeRoutingPolicy(ctx, RoutingPolicy{ModelID: publicModel.ID, Strategy: in.Strategy}, expected); e != nil {
 		return e
@@ -367,10 +362,9 @@ func (s CommerceCatalog) saveRouteConfiguration(ctx context.Context, actor strin
 		}
 		seen[binding.SupplierModelID] = true
 		supplierModel, e := s.SupplierModel(ctx, binding.SupplierModelID)
-		// A dormant binding can be staged while a draft has no public capabilities.
-		checkCompatibility := binding.Enabled || !publicModel.AwaitingCapabilities()
-		if e != nil || (binding.Enabled && !supplierModel.Enabled) ||
-			checkCompatibility && !SupplierSupportsModel(supplierModel, publicModel) {
+		// Routes may be prepared before their operations enter a manual public
+		// scope. Admission still checks that scope before using the route.
+		if e != nil || binding.Enabled && !supplierModel.Enabled {
 			return ErrInvalidInput
 		}
 		upstream, version := UpstreamModel{}, uint64(0)
@@ -411,6 +405,17 @@ func (s CommerceCatalog) saveRouteConfiguration(ctx context.Context, actor strin
 			return e
 		}
 	}
+	if publicModel.AwaitingCapabilities() && len(publicModel.Billing) == 0 {
+		routed, err := s.PublicModel(ctx, publicModel.ID)
+		if err != nil {
+			return err
+		}
+		if len(routed.Capabilities) > 0 {
+			// Initialize the measuring contract once, while this is still the
+			// model's first route setup. Later route changes are read live.
+			return s.savePublicModel(context.WithValue(ctx, catalogApplyKey{}, true), actor, routed, publicModel.Version)
+		}
+	}
 	return nil
 }
 
@@ -435,6 +440,9 @@ func supplierEndpoints(model SupplierModel) map[modelruntime.Operation]string {
 // bindings that cannot handle any operation exposed by the public model.
 func SupplierSupportsModel(supplier SupplierModel, public PublicModel) bool {
 	for _, offered := range supplier.Capabilities {
+		if public.capabilityMode() == PublicCapabilitiesFromRoute && publicOperation(offered.Operation) {
+			return true
+		}
 		for _, requested := range public.Capabilities {
 			if offered.Operation == requested.Operation {
 				return true

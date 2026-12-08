@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"time"
 
@@ -451,6 +452,10 @@ func (a *Application) operatorRowCommand(c *gin.Context) {
 		a.publicModelAvailability(c, op)
 		return
 	}
+	if resource == "catalog" && (action == "archive" || action == "restore") {
+		a.publicModelArchive(c, op, action == "archive")
+		return
+	}
 	if resource == "staff" && action == "membership" {
 		a.staffMembershipAction(c, op, actor)
 		return
@@ -589,25 +594,27 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 			handleError(c, e)
 			return true
 		}
-		routedIDs, routeErr := a.Catalog.EnabledRouteModelIDs(ctx)
-		if routeErr != nil {
-			handleError(c, routeErr)
+		noticeRequired, e := a.Catalog.ModelChangeNoticeRequirements(ctx, rows)
+		if e != nil {
+			handleError(c, e)
 			return true
 		}
-		routed := map[string]bool{}
-		for _, id := range routedIDs {
-			routed[id] = true
-		}
 		for _, row := range rows {
-			item := entity(row.ID, "configured", int64(row.Version), row)
+			status := "configured"
+			if row.ArchivedAt != nil {
+				status = "archived"
+			}
+			item := entity(row.ID, status, int64(row.Version), row)
 			fields := item["values"].(gin.H)
-			fields["name"], fields["route_configured"] = row.CallName, routed[row.ID]
+			fields["name"], fields["route_configured"] = row.CallName, len(row.RouteCapabilities) != 0
+			fields["route_capabilities"] = row.RouteCapabilities
+			fields["capability_effective_at_required"] = noticeRequired[row.ID]
 			items = append(items, item)
 		}
 		openColumn := col("enabled", "开放模型", "boolean")
 		openColumn["help"] = "在列表里打开后，客户才能调用。没有配置路由时不能打开。"
 		p["columns"] = []gin.H{col("call_name", "公开模型标识", "text"), col("capabilities", "能力", "text"), openColumn}
-		p["operations"] = []operation{{Name: "save", Label: "添加公开模型", Method: "POST", Path: base, Description: "填写公开模型标识，并勾选可以调用的能力。客户请求和页面都使用这个标识。是否对客户开放在列表里切换。没有配置路由时不能打开。计费模板和零售、批发 ATG 价格在「模型与定价」设置；供应商模型上的参考价目仅用于核算上游成本。", Fields: []field{jsonField("model 对象：id、capabilities（勾选的调用能力）、expected_version。是否开放不在这里修改。")}}}
+		p["operations"] = []operation{{Name: "save", Label: "添加公开模型", Method: "POST", Path: base, Description: "对客户开放的能力默认跟随启用的路由。需要时可手动选择能力，或切回跟随路由。计费模板和 ATG 价格在「模型与定价」设置。", Fields: []field{jsonField("model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。")}}}
 	case "providers":
 		rows, e := a.Catalog.AdminCredentials(ctx, a.Installation.OperatorID)
 		if e != nil {
@@ -789,7 +796,9 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 				if err != nil {
 					return nil, err
 				}
-				in.Model.Billing = prepared.Billing
+				if in.Model.CapabilityMode == "" || !reflect.DeepEqual(prepared.Billing, old.Billing) {
+					in.Model.Billing = prepared.Billing
+				}
 			}
 			in.Model.Enabled = old.Enabled
 		}

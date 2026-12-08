@@ -4,7 +4,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 const root = new URL("../", import.meta.url);
 const messages = {};
-for (const name of ["common", "customer", "operator", "forms", "backend", "errors", "help", "customer-ux", "operator-ux", "discovery-ux", "usability-ux", "monetary", "supplier-cost-audit", "model-catalog-batch", "supplier-setup", "model-pools", "model-reference-sync", "pool-workspace-ux", "pool-pricing-ux", "pool-customer-ux"]) {
+for (const name of ["common", "customer", "operator", "forms", "backend", "errors", "help", "customer-ux", "operator-ux", "discovery-ux", "usability-ux", "monetary", "supplier-cost-audit", "model-catalog-batch", "supplier-setup", "model-pools", "model-reference-sync", "pool-workspace-ux", "pool-pricing-ux", "pool-customer-ux", "public-model-lifecycle"]) {
   Object.assign(messages, JSON.parse(await readFile(new URL(`locales/${name}.json`, root), "utf8")));
 }
 const generated = Object.fromEntries(Object.keys(messages).sort().map(source => {

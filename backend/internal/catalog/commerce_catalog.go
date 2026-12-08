@@ -41,6 +41,7 @@ var credentialNameSchema string
 //go:embed commerce_schema_14_supplier_connection_base_root.sql
 //go:embed commerce_schema_15_model_pools.sql
 //go:embed commerce_schema_16_model_pool_prices.sql
+//go:embed commerce_schema_17_model_archive.sql
 var commerceMigrationFS embed.FS
 
 //go:embed commerce_schema_03_supplier_models.sql
@@ -85,10 +86,13 @@ var modelPoolsSchema string
 //go:embed commerce_schema_16_model_pool_prices.sql
 var modelPoolPricesSchema string
 
+//go:embed commerce_schema_17_model_archive.sql
+var publicModelArchiveSchema string
+
 func CommerceMigrations() (string, fs.FS) { return "catalog_v2", commerceMigrationFS }
 
 func CommerceSchema() string {
-	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema
+	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema + "\n" + publicModelArchiveSchema
 }
 
 var ErrCatalogForbidden = errors.New("catalog action outside operator authority")
@@ -121,16 +125,20 @@ type CommerceCatalog struct {
 	}
 }
 type PublicModel struct {
-	Billing          map[modelruntime.Operation]modelruntime.BillingProfile `json:"billing"`
-	ID               string                                                 `json:"id"`
-	PoolID           string                                                 `json:"pool_id"`
-	CallName         string                                                 `json:"call_name"`
-	Identity         string                                                 `json:"identity"` // platform-attested model identity/revision
-	OfficialProvider string                                                 `json:"official_provider,omitempty"`
-	OfficialModel    string                                                 `json:"official_model,omitempty"`
-	Enabled          bool                                                   `json:"enabled"`
-	Capabilities     []modelruntime.Capability                              `json:"capabilities"`
-	Version          uint64                                                 `json:"version"`
+	ArchivedAt        *time.Time                                             `json:"archived_at,omitempty"`
+	ArchiveVersion    uint64                                                 `json:"archive_version"`
+	Billing           map[modelruntime.Operation]modelruntime.BillingProfile `json:"billing"`
+	ID                string                                                 `json:"id"`
+	PoolID            string                                                 `json:"pool_id"`
+	CallName          string                                                 `json:"call_name"`
+	Identity          string                                                 `json:"identity"` // platform-attested model identity/revision
+	OfficialProvider  string                                                 `json:"official_provider,omitempty"`
+	OfficialModel     string                                                 `json:"official_model,omitempty"`
+	Enabled           bool                                                   `json:"enabled"`
+	Capabilities      []modelruntime.Capability                              `json:"capabilities"`
+	CapabilityMode    string                                                 `json:"capability_mode"`
+	RouteCapabilities []modelruntime.Capability                              `json:"route_capabilities,omitempty"`
+	Version           uint64                                                 `json:"version"`
 }
 type UpstreamModel struct {
 	CostProvider  string `json:"cost_provider"`
@@ -167,11 +175,14 @@ type CredentialView struct {
 	SubscriptionKind string `json:"subscription_kind,omitempty"`
 }
 type catalogJSONRow struct {
-	ID         string
-	Definition []byte
-	Version    uint64
-	PoolID     string
-	CallName   string
+	ArchivedAt      *time.Time
+	ArchiveVersion  uint64
+	ID              string
+	Definition      []byte
+	Version         uint64
+	PoolID          string
+	CallName        string
+	RouteOperations json.RawMessage
 }
 
 func (r catalogJSONRow) publicModel() (PublicModel, error) {
@@ -179,7 +190,19 @@ func (r catalogJSONRow) publicModel() (PublicModel, error) {
 	if err := json.Unmarshal(r.Definition, &model); err != nil {
 		return model, err
 	}
-	model.ID, model.PoolID, model.CallName = r.ID, r.PoolID, r.CallName
+	model.ID, model.PoolID, model.CallName, model.Version = r.ID, r.PoolID, r.CallName, r.Version
+	model.ArchivedAt, model.ArchiveVersion = r.ArchivedAt, r.ArchiveVersion
+	model.CapabilityMode = model.capabilityMode()
+	var operations []modelruntime.Operation
+	if len(r.RouteOperations) > 0 {
+		if err := json.Unmarshal(r.RouteOperations, &operations); err != nil {
+			return model, err
+		}
+	}
+	model.RouteCapabilities = recordRouteOperations(operations)
+	if model.CapabilityMode == PublicCapabilitiesFromRoute {
+		model.Capabilities = model.RouteCapabilities
+	}
 	return model, nil
 }
 
@@ -244,25 +267,19 @@ func (s CommerceCatalog) SetPublicModelEnabled(ctx context.Context, actor, id st
 		return ErrCatalogForbidden
 	}
 	return s.mutate(ctx, func(tx CommerceCatalog) error {
-		m, e := tx.PublicModel(ctx, id)
+		m, e := tx.activePublicModel(ctx, id)
 		if e != nil {
 			return e
-		}
-		if m.Enabled == enabled {
-			return nil
 		}
 		if m.Version != expected {
 			return ErrCatalogVersion
 		}
+		if m.Enabled == enabled {
+			return nil
+		}
 		m.Enabled = enabled
 		return tx.savePublicModel(context.WithValue(ctx, catalogApplyKey{}, true), actor, m, expected)
 	})
-}
-
-func (s CommerceCatalog) EnabledRouteModelIDs(ctx context.Context) ([]string, error) {
-	var ids []string
-	e := s.DB.WithContext(ctx).Table("tokenhub_upstreams").Where("definition->>'enabled' = ?", "true").Distinct().Pluck("public_model_id", &ids).Error
-	return ids, e
 }
 
 // ModelChangeNoticeRequirements reports which models need a scheduled change.
@@ -300,11 +317,22 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 		return ErrInvalidInput
 	}
 	scopedIdentity := in.PoolID != "" || in.CallName != ""
+	var previous *PublicModel
 	if expected > 0 {
 		old, e := s.PublicModel(ctx, in.ID)
 		if e != nil {
 			return e
 		}
+		if old.Version != expected {
+			return ErrCatalogVersion
+		}
+		if old.ArchivedAt != nil && !applying(ctx) {
+			return ErrPublicModelArchived
+		}
+		if applying(ctx) && old.ArchiveVersion != in.ArchiveVersion && !old.Enabled {
+			in.Enabled = false
+		}
+		previous = &old
 		if in.PoolID == "" {
 			in.PoolID = old.PoolID
 		}
@@ -363,6 +391,9 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 			return err
 		}
 	}
+	if err := preparePublicCapabilities(&in, previous); err != nil {
+		return err
+	}
 	if in.Billing == nil {
 		in.Billing = map[modelruntime.Operation]modelruntime.BillingProfile{}
 	}
@@ -376,36 +407,53 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 		}
 		in.Billing[c.Operation] = p
 	}
-	in.Capabilities = publicCapabilityRecords(in.Capabilities)
-	if in.Identity == "" || !validPublicCapabilities(in.Capabilities) {
+	if in.Identity == "" {
 		return ErrInvalidInput
 	}
-	if in.Enabled {
+	if in.Enabled && (previous == nil || previous.ArchivedAt == nil) {
+		if len(in.Capabilities) == 0 {
+			return ErrPublicCapability
+		}
 		upstreams, e := s.upstreams(ctx, in.ID)
 		if e != nil {
 			return e
 		}
+		anyReady := false
 		for _, c := range in.Capabilities {
 			found := false
 			for _, u := range upstreams {
-				if u.Enabled && u.Healthy && u.Identity == in.Identity && upstreamOffers(u.Capabilities, c.Operation) {
+				if u.Enabled && u.Healthy && !u.Detached && u.Identity == in.Identity && upstreamOffers(u.Capabilities, c.Operation) {
 					found = true
+					anyReady = true
 					break
 				}
 			}
-			if !found {
+			if !found && in.CapabilityMode != PublicCapabilitiesFromRoute {
 				return ErrPublicRoute
 			}
 		}
-		if len(in.Capabilities) == 0 {
-			return ErrPublicCapability
+		if !anyReady {
+			return ErrPublicRoute
 		}
 	}
+	in.RouteCapabilities = nil
+	if in.CapabilityMode == PublicCapabilitiesFromRoute {
+		in.Capabilities = nil
+	}
+	in.ArchivedAt, in.ArchiveVersion = nil, 0
 	in.Version = expected + 1
 	return s.saveDefinition(ctx, "tokenhub_public_models", in.ID, in, expected, map[string]any{"pool_id": in.PoolID, "call_name": in.CallName})
 }
 func (s CommerceCatalog) SaveUpstream(ctx context.Context, actor string, in UpstreamModel, expected uint64) error {
-	return s.mutate(ctx, func(tx CommerceCatalog) error { return tx.saveUpstream(ctx, actor, in, expected) })
+	if !s.platform(actor) {
+		return ErrCatalogForbidden
+	}
+	return s.mutate(ctx, func(tx CommerceCatalog) error {
+		if _, err := tx.activePublicModel(ctx, in.PublicModelID); err != nil {
+			return err
+		}
+		return tx.saveUpstream(ctx, actor, in, expected)
+	})
 }
 func (s CommerceCatalog) saveUpstream(ctx context.Context, actor string, in UpstreamModel, expected uint64) error {
 	if !s.platform(actor) {
@@ -471,7 +519,7 @@ func (s CommerceCatalog) saveDefinition(ctx context.Context, table, id string, v
 }
 func (s CommerceCatalog) PublicModel(ctx context.Context, id string) (PublicModel, error) {
 	var row catalogJSONRow
-	if err := s.DB.WithContext(ctx).Table("tokenhub_public_models").Where("id=?", id).Take(&row).Error; err != nil {
+	if err := s.publicModelRows(ctx).Where("m.id=?", id).Take(&row).Error; err != nil {
 		return PublicModel{}, err
 	}
 	return row.publicModel()
@@ -479,7 +527,7 @@ func (s CommerceCatalog) PublicModel(ctx context.Context, id string) (PublicMode
 
 func (s CommerceCatalog) PublicModelsByID(ctx context.Context, ids []string) ([]PublicModel, error) {
 	var rows []catalogJSONRow
-	if err := s.DB.WithContext(ctx).Table("tokenhub_public_models").Where("id IN ?", ids).Find(&rows).Error; err != nil {
+	if err := s.publicModelRows(ctx).Where("m.id IN ?", ids).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	models := make([]PublicModel, 0, len(rows))
@@ -600,7 +648,7 @@ func (s CommerceCatalog) SetListing(ctx context.Context, actor, model string, en
 	})
 }
 func (s CommerceCatalog) setLegacyModelFlag(ctx context.Context, actor, buyer, model string, enabled bool, expected uint64) (bool, error) {
-	member, err := s.PublicModel(ctx, model)
+	member, err := s.activePublicModel(ctx, model)
 	if err != nil {
 		return false, err
 	}
@@ -652,7 +700,7 @@ func (s CommerceCatalog) RequireModelForActivation(ctx context.Context, operator
 }
 
 func (s CommerceCatalog) requireModelAuthorization(ctx context.Context, operator string, m PublicModel, requireEnabled bool) error {
-	if requireEnabled && !m.Enabled {
+	if m.ArchivedAt != nil || requireEnabled && !m.Enabled {
 		return ErrModelNotVisible
 	}
 	poolID := m.PoolID
@@ -669,86 +717,154 @@ func (s CommerceCatalog) requireModelAuthorization(ctx context.Context, operator
 // upstream identity, and the parameters each candidate can execute.
 // It does not inspect parent listings: authorizing supply is separate from retail.
 func (s CommerceCatalog) Routes(ctx context.Context, brand, operator string, r modelruntime.Request) ([]UpstreamModel, error) {
-	return s.routes(ctx, brand, operator, r.PublicModel, &r)
+	routed, err := s.chooseRouteOperation(ctx, brand, operator, r.PublicModel, r, nil)
+	return routed.upstreams, err
 }
 
-func (s CommerceCatalog) routes(ctx context.Context, brand, operator, modelID string, r *modelruntime.Request) ([]UpstreamModel, error) {
+func (s CommerceCatalog) routableModel(ctx context.Context, brand, operator, modelID string) (PublicModel, error) {
 	if s.Operators == nil {
-		return nil, ErrCatalogForbidden
+		return PublicModel{}, ErrCatalogForbidden
 	}
 	o, e := s.Operators.CatalogOperator(ctx, operator)
 	if e != nil {
-		return nil, e
+		return PublicModel{}, e
 	}
 	if o.BrandID != brand {
-		return nil, ErrCatalogForbidden
+		return PublicModel{}, ErrCatalogForbidden
 	}
 	m, e := s.PublicModel(ctx, modelID)
 	if e != nil {
-		return nil, e
+		return PublicModel{}, e
 	}
 	if e = s.requireModelAuthorization(ctx, operator, m, true); e != nil {
-		return nil, e
+		return PublicModel{}, e
 	}
 	listing, e := s.PoolListing(ctx, operator, m.PoolID)
 	if e != nil {
-		return nil, e
+		return PublicModel{}, e
 	}
 	if !listing.Enabled {
-		return nil, ErrModelNotVisible
+		return PublicModel{}, ErrModelNotVisible
+	}
+	return m, nil
+}
+
+type routedOperation struct {
+	request    modelruntime.Request
+	upstreams  []UpstreamModel
+	selections map[string]RouteSelection
+	dropsLimit map[string]bool
+}
+
+// Each accepted quote uses one billing operation for its full list of fallback
+// suppliers. A compatible operation can be tried before locking in those terms.
+func (s CommerceCatalog) chooseRouteOperation(ctx context.Context, brand, operator, modelID string, r modelruntime.Request, qualify func(routedOperation) error) (routedOperation, error) {
+	m, e := s.routableModel(ctx, brand, operator, modelID)
+	if e != nil {
+		return routedOperation{}, e
+	}
+	operations := requestOperations(m.Capabilities, r)
+	if len(operations) == 0 {
+		return routedOperation{}, modelruntime.ErrUnsupported
 	}
 	upstreams, e := s.eligibleUpstreams(ctx, m, false)
 	if e != nil {
-		return nil, e
+		return routedOperation{}, e
 	}
-	if !operationOffered(m.Capabilities, *r) {
-		var converted modelruntime.Request
-		var err error
-		if r.Operation == modelruntime.Messages {
-			op := messagesOperation(m.Capabilities, upstreams, r.Stream)
-			converted, err = modelruntime.MessagesForOperation(*r, op)
-		} else if upstreamOffers(m.Capabilities, modelruntime.Responses) {
-			converted, err = modelruntime.ResponsesFromClient(*r)
-		} else {
-			return nil, modelruntime.ErrUnsupported
-		}
+	var prepared []modelruntime.Request
+	var conversionErr, priceErr error
+	for _, op := range operations {
+		request, err := prepareRouteRequest(r, op)
 		if err != nil {
-			return nil, err
+			if conversionErr == nil {
+				conversionErr = err
+			}
+			continue
 		}
-		*r = converted
+		prepared = append(prepared, request)
+		routed := selectUpstreams(upstreams, request)
+		if len(routed.upstreams) == 0 {
+			continue
+		}
+		if qualify == nil {
+			return routed, nil
+		}
+		err = qualify(routed)
+		if err == nil {
+			return routed, nil
+		}
+		if !errors.Is(err, ErrPriceUnavailable) && !errors.Is(err, ErrUnboundedCoverage) {
+			return routedOperation{}, err
+		}
+		if priceErr == nil {
+			priceErr = err
+		}
 	}
-	out := upstreams[:0]
-	dropsLimit := make(map[string]bool)
-	for _, u := range upstreams {
-		if selected, err := SelectRoute(u, *r); err == nil {
-			out = append(out, u)
-			dropsLimit[u.ID] = selected.DropsOutputLimit
-		}
+	if priceErr != nil {
+		return routedOperation{}, priceErr
 	}
-	if len(out) == 0 {
-		// An eligible subscription route may be waiting for its own circuit or
-		// its accounts to leave cooldown. Report temporary capacity in that case.
-		cooling, err := s.eligibleUpstreams(ctx, m, true)
-		if err != nil {
-			return nil, err
-		}
+	if len(prepared) == 0 && conversionErr != nil {
+		return routedOperation{}, conversionErr
+	}
+	// Report temporary capacity when a compatible subscription route is cooling.
+	cooling, err := s.eligibleUpstreams(ctx, m, true)
+	if err != nil {
+		return routedOperation{}, err
+	}
+	for _, request := range prepared {
 		for _, u := range cooling {
-			if _, err := SelectRoute(u, *r); err == nil {
-				return nil, ErrRouteUnavailable
+			if _, err := SelectRoute(u, request); err == nil {
+				return routedOperation{}, ErrRouteUnavailable
 			}
 		}
-		return nil, modelruntime.ErrUnsupported
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if dropsLimit[out[i].ID] != dropsLimit[out[j].ID] {
-			return !dropsLimit[out[i].ID]
+	return routedOperation{}, modelruntime.ErrUnsupported
+}
+
+func requestOperations(offered []modelruntime.Capability, r modelruntime.Request) []modelruntime.Operation {
+	var operations []modelruntime.Operation
+	if operationOffered(offered, r) {
+		operations = append(operations, r.Operation)
+	}
+	if (r.Operation == modelruntime.Chat || r.Operation == modelruntime.Messages) && upstreamOffers(offered, modelruntime.Responses) {
+		operations = append(operations, modelruntime.Responses)
+	}
+	if r.Operation == modelruntime.Messages && upstreamOffers(offered, modelruntime.Chat) {
+		operations = append(operations, modelruntime.Chat)
+	}
+	return operations
+}
+
+func prepareRouteRequest(r modelruntime.Request, op modelruntime.Operation) (modelruntime.Request, error) {
+	if r.Operation == op {
+		return r, nil
+	}
+	if r.Operation == modelruntime.Messages {
+		return modelruntime.MessagesForOperation(r, op)
+	}
+	return modelruntime.ResponsesFromClient(r)
+}
+
+func selectUpstreams(upstreams []UpstreamModel, r modelruntime.Request) routedOperation {
+	out := routedOperation{request: r, selections: map[string]RouteSelection{}, dropsLimit: map[string]bool{}}
+	for _, u := range upstreams {
+		if selected, err := SelectRoute(u, r); err == nil {
+			out.upstreams = append(out.upstreams, u)
+			out.selections[u.ID] = selected
+			out.dropsLimit[u.ID] = selected.DropsOutputLimit
 		}
-		if out[i].Priority != out[j].Priority {
-			return out[i].Priority < out[j].Priority
+	}
+	sort.SliceStable(out.upstreams, func(i, j int) bool {
+		a, b := out.upstreams[i], out.upstreams[j]
+		if out.dropsLimit[a.ID] != out.dropsLimit[b.ID] {
+			return !out.dropsLimit[a.ID]
 		}
-		return out[i].ID < out[j].ID
+		if a.Priority != b.Priority {
+			return a.Priority < b.Priority
+		}
+		return a.ID < b.ID
 	})
-	return out, nil
+	return out
 }
 
 // eligibleUpstreams shares the operational route checks with the public catalog.
@@ -807,11 +923,8 @@ func SelectCapability(u UpstreamModel, r modelruntime.Request) (modelruntime.Cap
 	// Codex/Grok pool. An unrelated metered route must not displace that
 	// connection just because it also offers Responses. Native examples add
 	// bridges only for the corresponding public protocol families.
-	if r.Operation == modelruntime.Responses && r.ClientProtocol != "" && u.SubscriptionKind != subscriptionauth.Codex && u.SubscriptionKind != subscriptionauth.Grok {
-		family := modelProtocolFamily(r.PublicModel, u)
-		if !(r.ClientProtocol == modelruntime.Messages && family == "anthropic" || r.ClientProtocol == modelruntime.Chat && family == "gemini") {
-			return modelruntime.Capability{}, modelruntime.ErrUnsupported
-		}
+	if r.Operation == modelruntime.Responses && r.ClientProtocol != "" && !supportsResponsesBridge(r.PublicModel, u, r.ClientProtocol) {
+		return modelruntime.Capability{}, modelruntime.ErrUnsupported
 	}
 	if u.SubscriptionKind != "" && modelruntime.ValidateSubscriptionRequest(u.SubscriptionKind, u.SubscriptionOutputLimit, r) != nil {
 		return modelruntime.Capability{}, modelruntime.ErrUnsupported
@@ -822,6 +935,14 @@ func SelectCapability(u UpstreamModel, r modelruntime.Request) (modelruntime.Cap
 		}
 	}
 	return modelruntime.Capability{}, modelruntime.ErrUnsupported
+}
+
+func supportsResponsesBridge(publicModel string, route UpstreamModel, client modelruntime.Operation) bool {
+	if route.SubscriptionKind == subscriptionauth.Codex || route.SubscriptionKind == subscriptionauth.Grok {
+		return true
+	}
+	family := modelProtocolFamily(publicModel, route)
+	return client == modelruntime.Messages && family == "anthropic" || client == modelruntime.Chat && family == "gemini"
 }
 
 type RouteSelection struct {
@@ -994,51 +1115,34 @@ func (s CommerceCatalog) QuoteModel(ctx context.Context, brand, operator, modelI
 	if e != nil {
 		return ModelQuote{}, e
 	}
-	originalOperation := r.Operation
-	upstreams, e := s.routes(ctx, brand, operator, modelID, &r)
+	var q ModelQuote
+	var retail ResolvedPrice
+	var supply []ResolvedPrice
+	var priceErr error
+	loadedPrices := false
+	routed, e := s.chooseRouteOperation(ctx, brand, operator, modelID, r, func(candidate routedOperation) error {
+		if !loadedPrices {
+			retail, supply, priceErr = s.resolveQuotePrices(ctx, operator, modelID, at)
+			loadedPrices = true
+		}
+		if priceErr != nil {
+			return priceErr
+		}
+		q = ModelQuote{CatalogVersion: revision, ModelID: modelID, AcceptedAt: at, Candidates: candidate.upstreams, Bounds: map[string]string{}}
+		return applyQuotePrices(&q, candidate, retail, supply)
+	})
 	if e != nil {
 		return ModelQuote{}, e
 	}
-	resolver := PriceResolver{Source: s}
-	retail, e := resolver.Resolve(ctx, PriceScope{Kind: "retail", SellerID: operator}, modelID, at)
-	if e != nil {
-		return ModelQuote{}, e
+	if routed.request.Operation != r.Operation {
+		q.PreparedRequest = &routed.request
 	}
-	initial, e := SelectRoute(upstreams[0], r)
-	if e != nil {
-		return ModelQuote{}, e
-	}
-	retail = activePrice(retail, initial.Capability.BillableBounds)
-	q := ModelQuote{CatalogVersion: revision, ModelID: modelID, AcceptedAt: at, Retail: retail, Bounds: map[string]string{}, Candidates: upstreams}
-	if r.Operation != originalOperation {
-		q.PreparedRequest = &r
-	}
-	selections := make(map[string]RouteSelection, len(upstreams))
-	dropsLimit := make(map[string]bool)
 	var costModels []modelruntime.CostModel
-	for _, u := range upstreams {
-		selection, e := SelectRoute(u, r)
-		if e != nil {
-			return ModelQuote{}, e
-		}
-		selections[u.ID] = selection
-		dropsLimit[u.ID] = selection.DropsOutputLimit
-		cap := selection.Capability
-		if e = checkMeterPrices(retail, cap); e != nil {
-			return ModelQuote{}, e
-		}
-		for key, raw := range cap.BillableBounds {
-			n, e := PriceDecimal(raw)
-			if e != nil {
-				return ModelQuote{}, e
+	if s.Costs != nil {
+		for _, u := range routed.upstreams {
+			if u.SubscriptionKind == "" {
+				costModels = append(costModels, modelruntime.CostModel{Provider: u.CostProvider, Model: u.CostModel})
 			}
-			prev, e := PriceDecimal(q.Bounds[key])
-			if e != nil || n.Cmp(prev) > 0 {
-				q.Bounds[key] = raw
-			}
-		}
-		if s.Costs != nil && u.SubscriptionKind == "" {
-			costModels = append(costModels, modelruntime.CostModel{Provider: u.CostProvider, Model: u.CostModel})
 		}
 	}
 	var snapshots map[modelruntime.CostModel]json.RawMessage
@@ -1048,47 +1152,90 @@ func (s CommerceCatalog) QuoteModel(ctx context.Context, brand, operator, modelI
 			return ModelQuote{}, e
 		}
 	}
-	for _, u := range upstreams {
+	for _, u := range routed.upstreams {
 		if u.SubscriptionKind != "" {
 			continue
 		}
 		price := SupplierPriceSnapshot{UpstreamID: u.ID}
 		if s.Costs != nil {
 			price.Snapshot = snapshots[modelruntime.CostModel{Provider: u.CostProvider, Model: u.CostModel}]
-			price.EstimateMoney = s.Costs.Estimate(ctx, price.Snapshot, r, selections[u.ID].Capability)
+			price.EstimateMoney = s.Costs.Estimate(ctx, price.Snapshot, routed.request, routed.selections[u.ID].Capability)
 		}
 		q.Supplier = append(q.Supplier, price)
 	}
-	if _, e = retail.EstimateCharge(initial.Capability.Billing, q.Bounds); e != nil {
+	if e = s.rankRoutes(ctx, &q, routed.dropsLimit); e != nil {
 		return ModelQuote{}, e
+	}
+	first := routed.selections[q.Candidates[0].ID]
+	q.Billing, q.SubscriptionOutputTokens = first.Capability, first.SubscriptionOutputTokens
+	return q, nil
+}
+
+func (s CommerceCatalog) resolveQuotePrices(ctx context.Context, operator, modelID string, at time.Time) (ResolvedPrice, []ResolvedPrice, error) {
+	retail, e := (PriceResolver{Source: s}).Resolve(ctx, PriceScope{Kind: "retail", SellerID: operator}, modelID, at)
+	if e != nil {
+		return ResolvedPrice{}, nil, e
 	}
 	scopes, e := s.supplyScopes(ctx, operator)
 	if e != nil {
-		return ModelQuote{}, e
+		return ResolvedPrice{}, nil, e
 	}
+	supply, e := s.resolveSupplyPrices(ctx, modelID, scopes, at)
+	return retail, supply, e
+}
+
+func (s CommerceCatalog) resolveSupplyPrices(ctx context.Context, modelID string, scopes []PriceScope, at time.Time) ([]ResolvedPrice, error) {
+	var supply []ResolvedPrice
+	resolver := PriceResolver{Source: s}
 	for _, scope := range scopes {
 		price, e := resolver.Resolve(ctx, scope, modelID, at)
 		if e != nil {
-			return ModelQuote{}, e
+			return nil, e
 		}
+		supply = append(supply, price)
+	}
+	return supply, nil
+}
+
+func applyQuotePrices(q *ModelQuote, routed routedOperation, retail ResolvedPrice, supply []ResolvedPrice) error {
+	for _, u := range routed.upstreams {
+		cap := routed.selections[u.ID].Capability
+		for key, raw := range cap.BillableBounds {
+			n, e := PriceDecimal(raw)
+			if e != nil {
+				return e
+			}
+			prev, e := PriceDecimal(q.Bounds[key])
+			if e != nil || n.Cmp(prev) > 0 {
+				q.Bounds[key] = raw
+			}
+		}
+	}
+	retail = activePrice(retail, q.Bounds)
+	for _, u := range routed.upstreams {
+		if e := checkMeterPrices(retail, routed.selections[u.ID].Capability); e != nil {
+			return e
+		}
+	}
+	initial := routed.selections[routed.upstreams[0].ID].Capability
+	if _, e := retail.EstimateCharge(initial.Billing, q.Bounds); e != nil {
+		return e
+	}
+	for _, price := range supply {
 		price = activePrice(price, q.Bounds)
-		if e = checkMeterPrices(price, initial.Capability); e != nil {
-			return ModelQuote{}, e
+		if e := checkMeterPrices(price, initial); e != nil {
+			return e
 		}
-		if _, e = price.EstimateCharge(initial.Capability.Billing, q.Bounds); e != nil {
-			return ModelQuote{}, e
+		if _, e := price.EstimateCharge(initial.Billing, q.Bounds); e != nil {
+			return e
 		}
-		if _, e = billingCoverageFactor(retail, price, initial.Capability.Billing); e != nil {
-			return ModelQuote{}, e
+		if _, e := billingCoverageFactor(retail, price, initial.Billing); e != nil {
+			return e
 		}
 		q.Supply = append(q.Supply, price)
 	}
-	if e = s.rankRoutes(ctx, &q, dropsLimit); e != nil {
-		return ModelQuote{}, e
-	}
-	first := selections[q.Candidates[0].ID]
-	q.Billing, q.SubscriptionOutputTokens = first.Capability, first.SubscriptionOutputTokens
-	return q, nil
+	q.Retail = retail
+	return nil
 }
 
 func checkMeterPrices(price ResolvedPrice, capability modelruntime.Capability) error {
@@ -1139,6 +1286,9 @@ func (s CommerceCatalog) publishPrice(ctx context.Context, actor string, v Price
 		model, e := s.PublicModel(ctx, v.ModelID)
 		if e != nil {
 			return e
+		}
+		if model.ArchivedAt != nil && !applying(ctx) {
+			return ErrPublicModelArchived
 		}
 		if e = s.requireUnpairedPrice(ctx, model, v); e != nil {
 			return e

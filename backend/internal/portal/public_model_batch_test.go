@@ -98,13 +98,50 @@ func TestPostgresPublicModelBatchPreservesExistingAndInheritsFirstRouteCapabilit
 		t.Fatal(err)
 	}
 	configuration.Bindings = append(configuration.Bindings, catalog.RouteBinding{SupplierModelID: chatSupplier.ID})
-	if status, out = saveRoute(2); status != http.StatusBadRequest {
-		t.Fatal("a configured model accepted an incompatible dormant binding", status, out)
-	}
+	status, out = saveRoute(2)
+	mustOK(t, status, out)
 	status, out = post(batch, uuid.NewString())
 	mustOK(t, status, out)
 	preserved, err := f.a.Catalog.PublicModel(ctx, before.ID)
 	if err != nil || preserved.Version != after.Version || len(preserved.Capabilities) != 1 || preserved.Capabilities[0].Operation != modelruntime.Embedding {
-		t.Fatal("duplicate changed a configured model", preserved, err)
+		t.Fatal("a dormant binding or duplicate changed a configured model", preserved, err)
+	}
+	configuration.Bindings[1].Enabled = true
+	status, out = saveRoute(3)
+	mustOK(t, status, out)
+	updated, err := f.a.Catalog.PublicModel(ctx, before.ID)
+	if err != nil || updated.CapabilityMode != catalog.PublicCapabilitiesFromRoute || updated.Version != after.Version || len(updated.Capabilities) != 2 {
+		t.Fatal("enabling a second route did not update the derived scope", updated, err)
+	}
+	saveModel := func(model map[string]any, expected uint64) (int, map[string]any) {
+		t.Helper()
+		model["id"] = before.ID
+		status, out, _ := f.call(t, "POST", base+"/catalog", map[string]any{"model": model, "expected_version": expected}, uuid.NewString())
+		return status, out
+	}
+	manual := map[string]any{"capability_mode": "manual", "capabilities": []modelruntime.Capability{{Operation: modelruntime.Embedding}}}
+	status, out = saveModel(manual, updated.Version-1)
+	if status != http.StatusConflict || out["error"].(map[string]any)["code"] != "version_conflict" {
+		t.Fatal("manual capability update accepted a stale model version", status, out)
+	}
+	status, out = saveModel(map[string]any{"capability_mode": "manual", "capabilities": []any{}}, updated.Version)
+	if status != http.StatusConflict || out["error"].(map[string]any)["code"] != "public_capability_required" {
+		t.Fatal("empty manual capabilities silently replaced the routed scope", status, out)
+	}
+	status, out = saveModel(manual, updated.Version)
+	mustOK(t, status, out)
+	status, out, _ = f.call(t, "GET", base+"/catalog?pool_id="+before.PoolID+"&q="+before.CallName, nil, "")
+	mustOK(t, status, out)
+	values := out["items"].([]any)[0].(map[string]any)["values"].(map[string]any)
+	if values["capability_mode"] != "manual" || values["capability_effective_at_required"] != false || len(values["capabilities"].([]any)) != 1 || len(values["route_capabilities"].([]any)) != 2 {
+		t.Fatal("catalog did not distinguish a manual scope from its routes", values)
+	}
+	status, out = saveModel(map[string]any{"capability_mode": "route"}, updated.Version+1)
+	mustOK(t, status, out)
+	status, out = saveModel(map[string]any{"capabilities": []modelruntime.Capability{{Operation: modelruntime.Embedding}}}, updated.Version+2)
+	mustOK(t, status, out)
+	reset, err := f.a.Catalog.PublicModel(ctx, before.ID)
+	if err != nil || reset.CapabilityMode != catalog.PublicCapabilitiesFromRoute || len(reset.Capabilities) != 2 {
+		t.Fatal("ordinary edit did not preserve restored route settings", reset, err)
 	}
 }

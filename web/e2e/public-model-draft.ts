@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 
 export const fixturePoolID = "00000000-0000-0000-0000-000000000001";
 
@@ -56,4 +57,20 @@ export async function addPublicDraft(page: Page, base: string, modelID: string, 
   await search.fill(modelID);
   await pool.getByRole("button", { name: "搜索", exact: true }).click();
   return String(body.items[0].id);
+}
+
+export async function bindFixtureModelRoute(page: Page, base: string, modelID: string, baseURL: string, operations: string[]) {
+  const session = await (await page.request.get("/api/v1/auth/me")).json();
+  const headers = () => ({ "X-CSRF-Token": session.csrf_token, "Idempotency-Key": randomUUID() });
+  const supplier = await page.request.post(`${base}/supplier-model-batches`, { headers: headers(), data: {
+    name: `计费验收 ${modelID}`, base_url: baseURL, api_key: "isolated-pricing-fixture-key",
+    models: [{ model: "test-chat", adapter: "openai", operations }],
+  } });
+  expect(supplier.status(), await supplier.text()).toBe(200);
+  const { items } = await supplier.json();
+  const route = await page.request.post(`${base}/routes`, { headers: headers(), data: { configuration: {
+    expected_version: 0,
+    route: { public_model_id: modelID, strategy: "priority", bindings: [{ id: randomUUID(), supplier_model_id: items[0].id, enabled: true }] },
+  } } });
+  expect(route.status(), await route.text()).toBe(200);
 }

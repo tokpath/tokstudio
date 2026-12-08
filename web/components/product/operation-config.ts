@@ -25,7 +25,7 @@ export type ConfigNode = {
   nullable?: boolean;
   readOnly?: boolean;
   /** Capability cards explain call, billing, and verification before the rare limits. */
-  presentation?: "operations" | "supplier-operations" | "routes" | "price" | "resolution-price" | "billing";
+  presentation?: "supplier-operations" | "routes" | "price" | "resolution-price" | "billing";
   /** Drawn by a custom editor. The value is still kept and submitted. */
   hidden?: boolean;
   /** Hide a field when a sibling has one of these values. Hidden fields are omitted on submit. */
@@ -126,14 +126,6 @@ function billingItem(direction:"input"|"output"):ConfigNode{return object("计�
 
 
 export function configurationSchema(operation: Operation, operatorID?: string, billingEffectiveAtRequired?: boolean): ConfigNode | undefined {
-  if (/\/catalog$/.test(operation.path)) return object("公开模型", {
-    model: object("模型名称与能力", {
-      id: text("公开模型标识", true, "客户请求和页面都使用这个标识，例如 demo-chat。创建后不能修改。"),
-      capabilities: { ...array("可调用的能力", object("能力", { operation: select("调用能力", operations.filter(([key]) => key !== "video_retrieve" && key !== "video_download")) }), "勾选客户可以调用的能力。计费模板和零售、批发 ATG 价格在「模型与定价」设置；供应商模型上的参考价目仅用于核算上游成本。是否对客户开放，在列表里切换。"), presentation: "operations", options: operations.filter(([key]) => key !== "video_retrieve" && key !== "video_download") },
-    }),
-    expected_version: { ...integer("当前记录版本（自动带入）", 0), readOnly: true },
-    effective_at: scheduledEffectiveTime,
-  });
   if (/\/providers$/.test(operation.path) && operation.name === "model") return object("供应商模型", {
     supplier_model: object("供应商模型与成本价", {
       id: { ...text("供应商模型标识"), generated: "uuid", readOnly: true },
@@ -352,18 +344,7 @@ export function validateModelConfiguration(value: JSONValue): void {
       if (seen.has(id)) throw new ConfigurationError("同一个供应商模型只要绑定一次。", `route.bindings.${index}.supplier_model_id`);
       seen.add(id);
     });
-    return;
   }
-  const model = root.model as Record<string, JSONValue> | undefined;
-  if (!model) return;
-  const capabilities = (model.capabilities || []) as Record<string, JSONValue>[];
-  const seen = new Set<string>();
-  capabilities.forEach((capability, index) => {
-    const operation = String(capability.operation || "");
-    if (!operation) throw new ConfigurationError("请选择调用能力。", `model.capabilities.${index}.operation`);
-    if (seen.has(operation)) throw new ConfigurationError("同一种调用能力只需要勾选一次。", `model.capabilities.${index}.operation`);
-    seen.add(operation);
-  });
 }
 
 // These checks mirror the published price contract without converting asset

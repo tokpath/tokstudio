@@ -115,9 +115,24 @@ var _ cooperation.CoverageSnapshot
 // authorization. Global model and inherited authorization changes also check
 // descendants whose service can be affected.
 func (a *Application) validateCatalogChange(ctx context.Context, tx *gorm.DB, change catalog.CatalogChange) error {
+	validatePrices := change.Kind == "model" || change.Kind == catalog.ModelPricingChangeKind
+	var plannedOperations map[modelruntime.Operation]bool
 	if change.Kind == "model" || change.Kind == catalog.ModelPricingChangeKind {
 		if err := a.refreshOfficialPoolPrices(ctx, tx, true, []string{change.ResourceID}); err != nil {
 			return err
+		}
+		planned, err := change.PlannedBillingModel()
+		if err != nil {
+			return err
+		}
+		if planned.CapabilityMode == catalog.PublicCapabilitiesFromRoute {
+			// A capability-only change keeps the measuring contract. A separate
+			// billing plan validates the operations recorded when it was announced.
+			validatePrices = change.Kind != "model" || planned.Billing != nil
+			plannedOperations = make(map[modelruntime.Operation]bool, len(planned.Capabilities))
+			for _, capability := range planned.Capabilities {
+				plannedOperations[capability.Operation] = true
+			}
 		}
 	}
 	start := change.OperatorID
@@ -139,8 +154,8 @@ func (a *Application) validateCatalogChange(ctx context.Context, tx *gorm.DB, ch
 		}
 	}
 	for _, op := range operators {
-		if change.Kind == "model" || change.Kind == catalog.ModelPricingChangeKind {
-			if e := a.validateServingModelPrices(ctx, tx, op, change.ResourceID, change.EffectiveAt); e != nil {
+		if validatePrices {
+			if e := a.validateServingModelPrices(ctx, tx, op, change.ResourceID, change.EffectiveAt, plannedOperations); e != nil {
 				return e
 			}
 		}
@@ -162,7 +177,7 @@ func (a *Application) validateCatalogChange(ctx context.Context, tx *gorm.DB, ch
 // and the supply chain can price the replacement. Disabled/unlisted services
 // can still be configured freely before opening. Configured cache-write prices
 // use the token unit, and omitted prices use the accepted book's fallback.
-func (a *Application) validateServingModelPrices(ctx context.Context, tx *gorm.DB, operator, modelID string, at time.Time) error {
+func (a *Application) validateServingModelPrices(ctx context.Context, tx *gorm.DB, operator, modelID string, at time.Time, operations map[modelruntime.Operation]bool) error {
 	state, e := a.Organization.GetBusinessStatus(ctx, tx, operator)
 	if e != nil || !state.ModelUsage {
 		return e
@@ -175,6 +190,18 @@ func (a *Application) validateServingModelPrices(ctx context.Context, tx *gorm.D
 	for _, model := range models {
 		if model.ID != modelID {
 			continue
+		}
+		if operations != nil {
+			var planned []modelruntime.Capability
+			for _, capability := range model.Capabilities {
+				if operations[capability.Operation] {
+					planned = append(planned, capability)
+				}
+			}
+			model.Capabilities = planned
+			if len(planned) == 0 {
+				break
+			}
 		}
 		scopes := []catalog.PriceScope{{Kind: "retail", SellerID: operator}}
 		current := operator

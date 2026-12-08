@@ -186,6 +186,9 @@ func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string
 			}
 			if m.Enabled {
 				view.Status = "pricing_unavailable"
+				if m.CapabilityMode == PublicCapabilitiesFromRoute {
+					view.Capabilities = []PublicCapability{}
+				}
 			}
 			out = append(out, view)
 			continue
@@ -202,6 +205,8 @@ func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string
 			view.Status = status
 			if len(capabilities) > 0 {
 				view.Capabilities = capabilities
+			} else if m.CapabilityMode == PublicCapabilitiesFromRoute {
+				view.Capabilities = []PublicCapability{}
 			}
 		}
 		view.Prices, e = publicPriceComponents(m, price)
@@ -221,41 +226,41 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 	if len(upstreams) == 0 {
 		return nil, "route_unavailable", nil
 	}
-	var supply []ResolvedPrice
-	for _, scope := range scopes {
-		price, e := (PriceResolver{Source: s}).Resolve(ctx, scope, m.ID, at)
-		if errors.Is(e, ErrPriceUnavailable) {
+	supply, e := s.resolveSupplyPrices(ctx, m.ID, scopes, at)
+	if errors.Is(e, ErrPriceUnavailable) {
+		return nil, "pricing_unavailable", nil
+	}
+	if e != nil {
+		return nil, "", e
+	}
+	priced, configured := pricedPublicRoutes(m, upstreams, retail, supply)
+	if len(priced) == 0 {
+		if configured {
 			return nil, "pricing_unavailable", nil
 		}
-		if e != nil {
-			return nil, "", e
-		}
-		supply = append(supply, price)
+		return nil, "route_unavailable", nil
 	}
 	if modes != nil {
-		*modes = publicCallModes(m, upstreams, retail, supply)
+		*modes = publicCallModes(m, priced)
 	}
 	var callable []PublicCapability
-	status := "route_unavailable"
-	messagesOp := messagesOperation(m.Capabilities, upstreams, false)
+	messagesOp := messagesOperation(m, priced, false)
+	directChat := hasPublicCall(priced, modelruntime.Chat, false)
 	for _, operation := range offered {
 		available := false
-		for _, u := range upstreams {
-			if !upstreamOffers(u.Capabilities, operation.Operation) {
-				continue
-			}
-			protocol := nativeExampleProtocol(m, u, operation.Operation, messagesOp)
-			if available && (protocol == "" || slices.Contains(operation.NativeProtocols, protocol)) {
-				continue
-			}
-			priced, nonStreaming := pricedOperationModes(u.Capabilities, operation.Operation, retail, supply)
-			if !priced {
-				status = "pricing_unavailable"
-				continue
-			}
-			available = true
-			if nonStreaming && protocol != "" && !slices.Contains(operation.NativeProtocols, protocol) {
-				operation.NativeProtocols = append(operation.NativeProtocols, protocol)
+		for _, u := range priced {
+			for _, cap := range u.Capabilities {
+				if cap.Operation != operation.Operation {
+					continue
+				}
+				available = true
+				if cap.Streaming {
+					continue
+				}
+				protocol := nativeExampleProtocol(m, u, cap.Operation, messagesOp, directChat)
+				if protocol != "" && !slices.Contains(operation.NativeProtocols, protocol) {
+					operation.NativeProtocols = append(operation.NativeProtocols, protocol)
+				}
 			}
 		}
 		if available {
@@ -263,18 +268,40 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 			callable = append(callable, operation)
 		}
 	}
-	if len(callable) > 0 {
-		status = "available"
-	}
-	return callable, status, nil
+	return callable, "available", nil
 }
 
-func publicCallModes(model PublicModel, upstreams []UpstreamModel, retail ResolvedPrice, supply []ResolvedPrice) []PublicCallMode {
-	messagesFor := map[bool]modelruntime.Operation{
-		false: messagesOperation(model.Capabilities, upstreams, false),
-		true:  messagesOperation(model.Capabilities, upstreams, true),
+func pricedPublicRoutes(model PublicModel, upstreams []UpstreamModel, retail ResolvedPrice, supply []ResolvedPrice) ([]UpstreamModel, bool) {
+	var priced []UpstreamModel
+	configured := false
+	for _, upstream := range upstreams {
+		var modes []modelruntime.Capability
+		for _, cap := range upstream.Capabilities {
+			if !publicOperation(cap.Operation) || !upstreamOffers(model.Capabilities, cap.Operation) {
+				continue
+			}
+			configured = true
+			if cap.Verified() && capabilityPriced(cap, retail, supply) {
+				modes = append(modes, cap)
+			}
+		}
+		if len(modes) > 0 {
+			upstream.Capabilities = modes
+			priced = append(priced, upstream)
+		}
 	}
-	directChat := upstreamOffers(model.Capabilities, modelruntime.Chat)
+	return priced, configured
+}
+
+func publicCallModes(model PublicModel, priced []UpstreamModel) []PublicCallMode {
+	messagesFor := map[bool]modelruntime.Operation{
+		false: messagesOperation(model, priced, false),
+		true:  messagesOperation(model, priced, true),
+	}
+	directChat := map[bool]bool{
+		false: hasPublicCall(priced, modelruntime.Chat, false),
+		true:  hasPublicCall(priced, modelruntime.Chat, true),
+	}
 	seen := map[PublicCallMode]bool{}
 	var out []PublicCallMode
 	add := func(operation modelruntime.Operation, protocol string, streaming bool) {
@@ -284,21 +311,17 @@ func publicCallModes(model PublicModel, upstreams []UpstreamModel, retail Resolv
 			out = append(out, mode)
 		}
 	}
-	for _, upstream := range upstreams {
+	for _, upstream := range priced {
 		for _, cap := range upstream.Capabilities {
-			if !publicOperation(cap.Operation) || !upstreamOffers(model.Capabilities, cap.Operation) ||
-				!cap.Verified() || !capabilityPriced(cap, retail, supply) {
-				continue
-			}
 			if cap.Streaming && (cap.Operation == modelruntime.Embedding || cap.Operation == modelruntime.Video) {
 				continue
 			}
 			add(cap.Operation, "openai", cap.Streaming)
-			if cap.Operation == modelruntime.Responses && !directChat &&
+			if cap.Operation == modelruntime.Responses && !directChat[cap.Streaming] &&
 				(upstream.SubscriptionKind == subscriptionauth.Codex || upstream.SubscriptionKind == subscriptionauth.Grok) {
 				add(modelruntime.Chat, "openai", cap.Streaming)
 			}
-			switch nativeExampleProtocol(model, upstream, cap.Operation, messagesFor[cap.Streaming]) {
+			switch nativeExampleProtocol(model, upstream, cap.Operation, messagesFor[cap.Streaming], directChat[cap.Streaming]) {
 			case "anthropic":
 				add(modelruntime.Messages, "anthropic", cap.Streaming)
 			case "gemini":
@@ -316,7 +339,7 @@ func publicCallModes(model PublicModel, upstreams []UpstreamModel, retail Resolv
 // A branded alias may hide the model family; conversely, a Claude or Gemini
 // model can be supplied over an OpenAI-compatible connection. Publish only
 // the customer protocol, never the supplier identity or endpoint.
-func nativeExampleProtocol(m PublicModel, u UpstreamModel, op, messagesOp modelruntime.Operation) string {
+func nativeExampleProtocol(m PublicModel, u UpstreamModel, op, messagesOp modelruntime.Operation, directChat bool) string {
 	family := modelProtocolFamily(m.CallName, u)
 	switch family {
 	case "anthropic":
@@ -326,7 +349,7 @@ func nativeExampleProtocol(m PublicModel, u UpstreamModel, op, messagesOp modelr
 			return family
 		}
 	case "gemini":
-		if op == modelruntime.Chat || (op == modelruntime.Responses && !upstreamOffers(m.Capabilities, modelruntime.Chat)) {
+		if op == modelruntime.Chat || (op == modelruntime.Responses && !directChat) {
 			return family
 		}
 	case "elevenlabs":
@@ -352,44 +375,30 @@ func modelProtocolFamily(publicID string, u UpstreamModel) string {
 	return u.Provider
 }
 
-// Keep the existing Responses billing when that mode is routable. A listing
-// can offer both operations while its only active supplier offers Chat.
-func messagesOperation(offered []modelruntime.Capability, routes []UpstreamModel, stream bool) modelruntime.Operation {
-	for _, op := range []modelruntime.Operation{modelruntime.Responses, modelruntime.Chat} {
-		if !upstreamOffers(offered, op) {
-			continue
-		}
-		for _, route := range routes {
-			for _, cap := range route.Capabilities {
-				if cap.Operation == op && cap.Streaming == stream {
-					return op
-				}
+// Messages prefers Responses when a priced supplier accepts the bridge.
+func messagesOperation(model PublicModel, priced []UpstreamModel, stream bool) modelruntime.Operation {
+	for _, route := range priced {
+		for _, cap := range route.Capabilities {
+			if cap.Operation == modelruntime.Responses && cap.Streaming == stream && supportsResponsesBridge(model.CallName, route, modelruntime.Messages) {
+				return modelruntime.Responses
 			}
 		}
 	}
-	// Preserve the normal route-unavailable response for cooling suppliers.
-	if upstreamOffers(offered, modelruntime.Responses) {
-		return modelruntime.Responses
-	}
-	if upstreamOffers(offered, modelruntime.Chat) {
+	if hasPublicCall(priced, modelruntime.Chat, stream) {
 		return modelruntime.Chat
 	}
 	return ""
 }
 
-func pricedOperationModes(capabilities []modelruntime.Capability, operation modelruntime.Operation, retail ResolvedPrice, supply []ResolvedPrice) (available, nonStreaming bool) {
-	for _, cap := range capabilities {
-		if cap.Operation != operation || !cap.Verified() {
-			continue
-		}
-		if capabilityPriced(cap, retail, supply) {
-			if !cap.Streaming {
-				return true, true
+func hasPublicCall(priced []UpstreamModel, op modelruntime.Operation, stream bool) bool {
+	for _, route := range priced {
+		for _, cap := range route.Capabilities {
+			if cap.Operation == op && cap.Streaming == stream {
+				return true
 			}
-			available = true
 		}
 	}
-	return available, false
+	return false
 }
 
 func capabilityPriced(cap modelruntime.Capability, retail ResolvedPrice, supply []ResolvedPrice) bool {
@@ -420,11 +429,12 @@ func (s CommerceCatalog) publicDirectory(ctx context.Context, operator string, m
 }
 
 func (s CommerceCatalog) publicDirectoryInPool(ctx context.Context, operator, poolID string, modelIDs []string, limit int, after string) ([]PublicModel, error) {
-	q, err := s.withPoolAuthorization(ctx, s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*"), operator, "m.pool_id")
+	q, err := s.withPoolAuthorization(ctx, s.publicModelRows(ctx), operator, "m.pool_id")
 	if err != nil {
 		return nil, err
 	}
-	q = q.Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=m.pool_id AND l.operator_id=? AND l.enabled", operator)
+	q = q.Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=m.pool_id AND l.operator_id=? AND l.enabled", operator).
+		Where("m.archived_at IS NULL")
 	order := "m.id"
 	if poolID != "" {
 		q = q.Where("m.pool_id=? AND m.definition->>'enabled'='true'", poolID)
@@ -479,11 +489,25 @@ func exactPublicDecimal(value *big.Rat) (string, error) {
 	return text, nil
 }
 func (s CommerceCatalog) AdminModels(ctx context.Context, actor string) ([]PublicModel, error) {
+	return s.adminModels(ctx, actor, false)
+}
+
+func (s CommerceCatalog) AdminArchivedModels(ctx context.Context, actor string) ([]PublicModel, error) {
+	return s.adminModels(ctx, actor, true)
+}
+
+func (s CommerceCatalog) adminModels(ctx context.Context, actor string, archived bool) ([]PublicModel, error) {
 	if !s.platform(actor) {
 		return nil, ErrCatalogForbidden
 	}
+	query := s.publicModelRows(ctx)
+	if archived {
+		query = query.Where("m.archived_at IS NOT NULL")
+	} else {
+		query = query.Where("m.archived_at IS NULL")
+	}
 	var rows []catalogJSONRow
-	if e := s.DB.WithContext(ctx).Table("tokenhub_public_models").Order("id").Find(&rows).Error; e != nil {
+	if e := query.Order("m.id").Find(&rows).Error; e != nil {
 		return nil, e
 	}
 	out := []PublicModel{}

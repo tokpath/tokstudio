@@ -402,16 +402,31 @@ it("restores deep-link filters and accepts only same-operator return destination
   expect(subjectReturnURL("operator-one", "customers")).toBe("/manage/operator-one/customers");
 });
 
-it("lists a public model's checked capabilities without saved filters or a detail action", async () => {
+it("opens the same routed capability editor from a direct public model record", async () => {
   operatorKind = "platform";
-  vi.stubGlobal("fetch", vi.fn(async () => response(page([{ id: "gpt", status: "configured", presentation: { title: "GPT Sol", labels: {} }, values: { display_name: "GPT Sol", enabled: false, route_configured: false, capabilities: [{ operation: "chat" }, { operation: "responses" }, { operation: "chat" }] } }], { title: "公开模型", description: "说明", columns: [{ key: "display_name", label: "名称", kind: "text" }, { key: "capabilities", label: "能力", kind: "text" }, { key: "enabled", label: "开放模型", kind: "boolean" }], operations: [{ name: "save", label: "添加公开模型", method: "POST", path: "/api/v1/operators/operator-one/catalog", fields: [] }] }))));
-  show(<ResourceScreen operatorID="operator-one" resource="catalog" />);
-  await screen.findByRole("heading", { name: "公开模型" });
+  window.history.replaceState(null, "", "/manage/operator-one/catalog?record=gpt");
+  const capabilities = [{ operation: "chat" }, { operation: "responses" }];
+  const model = { id: "gpt", status: "configured", version: 2, presentation: { title: "GPT Sol", labels: {} }, values: {
+    display_name: "GPT Sol", enabled: false, route_configured: true, capability_mode: "route",
+    capabilities: [...capabilities, capabilities[0]], route_capabilities: capabilities,
+  } };
+  const fetch = vi.fn(async (_input: RequestInfo | URL) => response(page([model], {
+    title: "公开模型", description: "说明",
+    columns: [{ key: "display_name", label: "名称", kind: "text" }, { key: "capabilities", label: "能力", kind: "text" }, { key: "enabled", label: "开放模型", kind: "boolean" }],
+    operations: [{ name: "save", label: "添加公开模型", method: "POST", path: "/api/v1/operators/operator-one/catalog", fields: [] }],
+  })));
+  vi.stubGlobal("fetch", fetch);
+  show(<OperatorWorkflowScreen operatorID="operator-one" resource="catalog" record="gpt" />);
+  const open = await screen.findByRole("button", { name: "编辑模型" });
   expect(screen.queryByRole("button", { name: "保存常用筛选" })).toBeNull();
   expect(screen.queryByRole("button", { name: "查看详情" })).toBeNull();
-  expect(screen.queryByText("查看明细与证据")).toBeNull();
   expect(screen.getByText("对话、Responses")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "编辑模型" })).toBeTruthy();
+  expect(String(fetch.mock.calls[0][0])).toContain("record=gpt");
+  fireEvent.click(open);
+  const panel = await screen.findByRole("dialog", { name: "编辑模型" });
+  expect(within(panel).getByText("跟随已启用的线路")).toBeTruthy();
+  expect(within(panel).getByRole("button", { name: "手动调整能力" })).toBeTruthy();
+  expect(within(panel).queryByRole("checkbox")).toBeNull();
 });
 
 it("opens a public model from the list only after a route exists", async () => {

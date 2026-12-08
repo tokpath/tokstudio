@@ -29,10 +29,11 @@ func (s CommerceCatalog) PricingModels(ctx context.Context, operator string, sea
 
 func (s CommerceCatalog) availableModels(ctx context.Context, operator string, retail, requireEnabled bool, query string) ([]PublicModel, error) {
 	var rows []catalogJSONRow
-	q, err := s.withPoolAuthorization(ctx, s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*"), operator, "m.pool_id")
+	q, err := s.withPoolAuthorization(ctx, s.publicModelRows(ctx), operator, "m.pool_id")
 	if err != nil {
 		return nil, err
 	}
+	q = q.Where("m.archived_at IS NULL")
 	if query != "" {
 		q = q.Where("strpos(lower(m.call_name),?)>0 OR m.id=?", query, query)
 	}
@@ -95,11 +96,22 @@ func (s CommerceCatalog) liabilityRate(ctx context.Context, operator string, dow
 		if e != nil {
 			return nil, false, e
 		}
-		profiles := make([]modelruntime.BillingProfile, 0, len(m.Capabilities))
-		for _, capability := range m.Capabilities {
-			profiles = append(profiles, m.billingProfile(capability.Operation))
+		var factor *big.Rat
+		if m.CapabilityMode == PublicCapabilitiesFromRoute {
+			// A newly added unpriced route cannot accept calls and does not
+			// invalidate coverage for the operations already offered.
+			factor, e = routedLiabilityFactor(m, lower, higher)
+			if partial && errors.Is(e, ErrPriceUnavailable) {
+				complete = false
+				continue
+			}
+		} else {
+			profiles := make([]modelruntime.BillingProfile, 0, len(m.Capabilities))
+			for _, capability := range m.Capabilities {
+				profiles = append(profiles, m.billingProfile(capability.Operation))
+			}
+			factor, e = coverageFactor(lower, higher, profiles)
 		}
-		factor, e := coverageFactor(lower, higher, profiles)
 		if e != nil {
 			return nil, false, e
 		}

@@ -140,7 +140,8 @@ func TestNativeExamplesFollowPublicFamilyAndBillableOperation(t *testing.T) {
 			model.Capabilities = append(model.Capabilities, modelruntime.Capability{Operation: op})
 		}
 		route := UpstreamModel{Model: tc.model, Provider: tc.provider, Capabilities: model.Capabilities}
-		got := nativeExampleProtocol(model, route, tc.op, messagesOperation(model.Capabilities, []UpstreamModel{route}, false))
+		priced := []UpstreamModel{route}
+		got := nativeExampleProtocol(model, route, tc.op, messagesOperation(model, priced, false), hasPublicCall(priced, modelruntime.Chat, false))
 		if got != tc.want {
 			t.Errorf("%s %s (%s) %s: got %q want %q", tc.id, tc.model, tc.provider, tc.op, got, tc.want)
 		}

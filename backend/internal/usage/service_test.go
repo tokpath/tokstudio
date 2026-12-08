@@ -238,6 +238,39 @@ func TestFixtureRequestReservationSplitsOneCreditOnce(t *testing.T) {
 	}
 }
 
+func TestPostgresArchivedModelPreservesAcceptedRequestAndBill(t *testing.T) {
+	f := setup(t, "2", nil)
+	input := request(t, false)
+	accepted, created, err := f.s.Admit(f.ctx, f.key.Key, "original", input)
+	if err != nil || !created {
+		t.Fatal("original request was not admitted", err)
+	}
+	archived, err := f.cat.ArchivePublicModel(f.ctx, f.operator, accepted.ModelID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.s.Admit(f.ctx, f.key.Key, "after-archive", input); !errors.Is(err, catalog.ErrModelNotVisible) {
+		t.Fatal("unexpected admission result for archived model", err)
+	}
+	if replay, created, err := f.s.Admit(f.ctx, f.key.Key, "original", input); err != nil || created || replay.ID != accepted.ID {
+		t.Fatal("original request could not be retrieved", replay.ID, created, err)
+	}
+	if err := f.cat.ClaimRoute(f.ctx, "upstream", uuid.NewString(), accepted.ID, accepted.UsageDeadline); err != nil {
+		t.Fatal("archiving the model invalidated its accepted dispatch", err)
+	}
+	settled, err := f.s.Settle(f.ctx, nil, accepted.ID, measured("100", "200"))
+	if err != nil || settled.ChargedATG.String() != "0.3" {
+		t.Fatal("accepted request did not settle at its original price", settled.ChargedATG, err)
+	}
+	if restored, err := f.cat.RestorePublicModel(f.ctx, f.operator, accepted.ModelID, archived.ArchiveVersion); err != nil || restored.ID != accepted.ModelID || restored.Enabled {
+		t.Fatal("restore must return the disabled original", restored, err)
+	}
+	billed, err := f.s.GetRequest(f.ctx, f.customer, accepted.ID)
+	if err != nil || billed.ModelID != accepted.ModelID || billed.CallName() != input.PublicModel || billed.ChargedATG.Cmp(settled.ChargedATG) != 0 {
+		t.Fatal("the original customer bill could not be read after restore", billed, err)
+	}
+}
+
 func TestPostgresActualOverageNoCustomerDebtAndKeyResetPreservesBudget(t *testing.T) {
 	limit := d("0.6")
 	f := setup(t, "0.7", &limit)

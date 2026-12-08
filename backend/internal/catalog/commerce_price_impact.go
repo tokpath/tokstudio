@@ -23,8 +23,8 @@ type PriceImpact struct {
 // Capture the models each audience could use when the plan was published.
 // Later listing a model must not fan out notifications for its old setup edits.
 func (s CommerceCatalog) priceNoticeModels(ctx context.Context, operator, model string, wholesale bool, pools ...string) (retail, supply []string, err error) {
-	query := s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*").
-		Where("m.definition->>'enabled'='true'")
+	query := s.publicModelRows(ctx).
+		Where("m.archived_at IS NULL AND m.definition->>'enabled'='true'")
 	if model != "*" {
 		query = query.Where("m.id=?", model)
 	}

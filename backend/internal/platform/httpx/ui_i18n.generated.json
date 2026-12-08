@@ -2222,14 +2222,14 @@
     "lines:[{receipt_id,amount_money}], details:{title,tax_id,email,address}. Penerimaan luaran yang sama hanya boleh diinvoiskan sekali merentas tambah nilai dan pembelian pakej.",
     "lines:[{receipt_id,amount_money}], details:{title,tax_id,email,address} เงินรับภายนอกรายการเดียวกันออกใบกำกับได้เพียงครั้งเดียวรวมทั้งการเติมเงินและซื้อแพ็กเกจ"
   ],
-  "model 对象：id、capabilities（勾选的调用能力）、expected_version。是否开放不在这里修改。": [
-    "model 对象：id、capabilities（勾选的调用能力）、expected_version。是否开放不在这里修改。",
-    "model object: id, capabilities (checked call types), expected_version. Availability is not changed here.",
-    "model オブジェクト：id、capabilities（選択した呼び出し能力）、expected_version。公開状態はここでは変更しません。",
-    "Объект model: id, capabilities (отмеченные способы вызова), expected_version. Доступность здесь не меняется.",
-    "model ऑब्जेक्ट: id, capabilities (जाँचे गए कॉल प्रकार), expected_version। यहाँ उपलब्धता नहीं बदली जाती।",
-    "Objek model: id, capabilities (jenis panggilan yang dipilih), expected_version. Ketersediaan tidak diubah di sini.",
-    "ออบเจ็กต์ model: id, capabilities (ประเภทการเรียกใช้ที่เลือก), expected_version ไม่เปลี่ยนสถานะการเปิดใช้ที่นี่"
+  "model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。": [
+    "model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。",
+    "Include id, capability_mode and any manually selected capabilities in model. Pass expected_version outside model.",
+    "model には id、capability_mode、手動選択した capabilities を指定します。expected_version は model の外側で渡します。",
+    "В model передаются id, capability_mode и выбранные вручную capabilities. Передайте expected_version вне model.",
+    "model में id, capability_mode और मैन्युअल रूप से चुनी गई capabilities दें। expected_version को model के बाहर भेजें।",
+    "Sertakan id, capability_mode dan capabilities yang dipilih secara manual dalam model. Hantar expected_version di luar model.",
+    "ใส่ id, capability_mode และ capabilities ที่เลือกเองไว้ใน model แล้วส่ง expected_version แยกไว้นอก model"
   ],
   "model 对象：id、identity、display_name、enabled、capabilities（必须有真实参数/用量/上界/恢复证据）、expected_version": [
     "model 对象：id、identity、display_name、enabled、capabilities（必须有真实参数/用量/上界/恢复证据）、expected_version",
@@ -13346,6 +13346,15 @@
     "Perubahan disimpan. Sistem sedang memberitahu pelanggan dan menjadualkan pengaktifan; permintaan semasa mengekalkan harga asalnya.",
     "บันทึกการเปลี่ยนแปลงแล้ว ระบบกำลังแจ้งลูกค้าและกำหนดเวลาเปิดใช้งาน คำขอปัจจุบันคงราคาเดิม"
   ],
+  "变更已安排生效": [
+    "变更已安排生效",
+    "Change scheduled",
+    "変更の適用を予約しました",
+    "Изменение запланировано",
+    "बदलाव निर्धारित हो गया है",
+    "Perubahan telah dijadualkan",
+    "กำหนดเวลาให้การเปลี่ยนแปลงแล้ว"
+  ],
   "变更此项已有业务限制": [
     "变更此项已有业务限制",
     "Change this existing business restriction",
@@ -15335,6 +15344,15 @@
     "Tandakan keempat-empat kotak dan masukkan bukti serta masa. Keupayaan tidak boleh disimpan jika mana-mana tiada.",
     "เลือกครบทั้งสี่ช่องและระบุหลักฐานกับเวลา หากขาดข้อใดจะบันทึกความสามารถไม่ได้"
   ],
+  "回到随路由": [
+    "回到随路由",
+    "Follow routes again",
+    "ルート連動に戻す",
+    "Снова следовать маршрутам",
+    "फिर से रूट का अनुसरण करें",
+    "Ikut laluan semula",
+    "กลับไปตามเส้นทาง"
+  ],
   "回调内容无效": [
     "回调内容无效",
     "Invalid callback content",
@@ -15937,15 +15955,6 @@
     "आपूर्तिकर्ता मॉडल नाम, उपयोग पढ़ने का तरीका और मूल मुद्रा लागत दर्ज करें।",
     "Masukkan nama model pembekal, cara membaca penggunaan dan kos mata wang asal.",
     "กรอกชื่อโมเดลของผู้ให้บริการ วิธีอ่านการใช้งาน และต้นทุนในสกุลเงินเดิม"
-  ],
-  "填写公开模型标识，并勾选可以调用的能力。客户请求和页面都使用这个标识。是否对客户开放在列表里切换。没有配置路由时不能打开。计费模板和零售、批发 ATG 价格在「模型与定价」设置；供应商模型上的参考价目仅用于核算上游成本。": [
-    "填写公开模型标识，并勾选可以调用的能力。客户请求和页面都使用这个标识。是否对客户开放在列表里切换。没有配置路由时不能打开。计费模板和零售、批发 ATG 价格在「模型与定价」设置；供应商模型上的参考价目仅用于核算上游成本。",
-    "Enter the public model ID and select its capabilities. Customer requests and pages use this ID. Toggle availability in the list after configuring a route. Set billing templates and retail/wholesale ATG prices in Model pricing. Reference prices on supplier models are used only to calculate upstream costs.",
-    "公開モデル ID と呼び出せる機能を設定します。顧客リクエストと画面はこの ID を使います。ルート設定後、一覧で公開を切り替えます。課金テンプレートと小売・卸売 ATG 価格は「モデルと価格」で設定します。供給元モデルの参考価格表は上流コストの計算にのみ使用します。",
-    "Укажите идентификатор публичной модели и её возможности. Запросы клиентов и страницы используют этот идентификатор. После настройки маршрута доступ переключается в списке. Шаблоны тарификации и розничные/оптовые цены в ATG задаются в разделе «Модели и цены». Справочные цены моделей поставщиков используются только для расчёта затрат.",
-    "सार्वजनिक मॉडल ID दर्ज करें और उसकी क्षमताएँ चुनें। ग्राहक अनुरोध और पृष्ठ इसी ID का उपयोग करते हैं। मार्ग कॉन्फ़िगर करने के बाद सूची में उपलब्धता बदलें। मॉडल मूल्य निर्धारण में बिलिंग टेम्पलेट और खुदरा/थोक ATG मूल्य सेट करें। आपूर्तिकर्ता मॉडल के संदर्भ मूल्य केवल अपस्ट्रीम लागत गणना के लिए उपयोग होते हैं।",
-    "Masukkan ID model awam dan pilih keupayaannya. Permintaan dan halaman pelanggan menggunakan ID ini. Togol ketersediaan dalam senarai selepas mengkonfigurasi laluan. Tetapkan templat pengebilan dan harga ATG runcit/borong dalam Harga model. Harga rujukan pada model pembekal hanya digunakan untuk mengira kos huluan.",
-    "ระบุ ID โมเดลสาธารณะและเลือกความสามารถ คำขอและหน้าลูกค้าใช้ ID นี้ เปิดหรือปิดการให้บริการในรายการหลังตั้งค่าเส้นทาง ตั้งค่าเทมเพลตการคิดค่าบริการและราคา ATG ขายปลีก/ส่งในหน้าราคาโมเดล ราคาอ้างอิงบนโมเดลผู้จัดหาใช้คำนวณต้นทุนต้นทางเท่านั้น"
   ],
   "填写双方已确认的接管合同编号或文件引用，用于核对本次承接范围、作价、库存退出和结清责任。创建方案不会代替双方签署合同。": [
     "填写双方已确认的接管合同编号或文件引用，用于核对本次承接范围、作价、库存退出和结清责任。创建方案不会代替双方签署合同。",
@@ -19214,6 +19223,24 @@
     "Terma perkhidmatan kepada pelanggan (pilihan)",
     "เงื่อนไขบริการสำหรับลูกค้า (ไม่บังคับ)"
   ],
+  "对客户开放的能力": [
+    "对客户开放的能力",
+    "Capabilities offered to customers",
+    "顧客に提供する機能",
+    "Функции, открытые для клиентов",
+    "ग्राहकों के लिए उपलब्ध क्षमताएँ",
+    "Keupayaan yang ditawarkan kepada pelanggan",
+    "ความสามารถที่เปิดให้ลูกค้าใช้"
+  ],
+  "对客户开放的能力默认跟随启用的路由。需要时可手动选择能力，或切回跟随路由。计费模板和 ATG 价格在「模型与定价」设置。": [
+    "对客户开放的能力默认跟随启用的路由。需要时可手动选择能力，或切回跟随路由。计费模板和 ATG 价格在「模型与定价」设置。",
+    "Customer capabilities follow enabled routes by default. You can select capabilities manually or switch back to following routes. Set billing templates and ATG rates in Models and pricing.",
+    "顧客に公開する機能は、初期設定では有効なルートに従います。手動で選択したり、ルート連動に戻したりできます。課金テンプレートと ATG 単価は「モデルと価格」で設定します。",
+    "По умолчанию возможности для клиентов определяются включёнными маршрутами. Можно выбрать их вручную или снова включить определение по маршрутам. Шаблоны тарификации и цены в ATG задаются в разделе «Модели и цены».",
+    "ग्राहकों के लिए उपलब्ध क्षमताएँ डिफ़ॉल्ट रूप से सक्रिय रूट के अनुसार तय होती हैं। आप उन्हें मैन्युअल रूप से चुन सकते हैं या फिर से रूट के अनुसार तय कर सकते हैं। बिलिंग टेम्पलेट और ATG दरें मॉडल और मूल्य निर्धारण में सेट करें।",
+    "Secara lalai, keupayaan pelanggan mengikut laluan yang diaktifkan. Anda boleh memilih keupayaan secara manual atau kembali mengikut laluan. Tetapkan templat pengebilan dan kadar ATG dalam Model dan harga.",
+    "ความสามารถที่เปิดให้ลูกค้าจะอิงตามเส้นทางที่เปิดใช้งานโดยค่าเริ่มต้น คุณสามารถเลือกเองหรือกลับไปใช้ค่าตามเส้นทางได้ กำหนดรูปแบบการคิดค่าบริการและราคา ATG ได้ในหน้าโมเดลและราคา"
+  ],
   "对客户明确说明": [
     "对客户明确说明",
     "Explicit explanation for the customer",
@@ -20519,6 +20546,15 @@
     "Model yang telah didayakan atau disenaraikan memerlukan masa berkuat kuasa. Anda disarankan untuk memperuntukkan lima minit bagi penghantaran pemberitahuan.",
     "โมเดลที่เปิดใช้งานหรือลงรายการแล้วต้องระบุเวลาที่มีผล แนะนำให้เผื่อเวลาห้านาทีสำหรับการส่งการแจ้งเตือน"
   ],
+  "已启用的线路尚未提供能力": [
+    "已启用的线路尚未提供能力",
+    "Enabled routes offer no capabilities yet",
+    "有効なルートで提供される機能はまだありません",
+    "Активные маршруты пока не предоставляют функций",
+    "सक्रिय रूट अभी कोई क्षमता उपलब्ध नहीं कराते",
+    "Laluan aktif belum menawarkan sebarang keupayaan",
+    "เส้นทางที่เปิดใช้งานยังไม่มีความสามารถให้ใช้"
+  ],
   "已告知": [
     "已告知",
     "Notified",
@@ -20752,6 +20788,15 @@
     "अभिलेखित",
     "Diarkibkan",
     "เก็บถาวรแล้ว"
+  ],
+  "已归档，可在已归档中恢复": [
+    "已归档，可在已归档中恢复",
+    "Archived. Restore it from Archived models.",
+    "アーカイブ済み。アーカイブ一覧から復元できます。",
+    "Модель в архиве. Её можно восстановить из списка архива.",
+    "मॉडल संग्रहित है। इसे संग्रहित मॉडल की सूची से बहाल करें।",
+    "Diarkibkan. Pulihkan daripada senarai model diarkibkan.",
+    "เก็บเข้าคลังแล้ว กู้คืนได้จากรายการโมเดลที่เก็บเข้าคลัง"
   ],
   "已成功": [
     "已成功",
@@ -23066,6 +23111,24 @@
     "Versi pemilikan",
     "เวอร์ชันการสังกัด"
   ],
+  "归档后，模型立即从客户目录隐藏并停止受理新调用。模型 ID 仍保留在此池，原线路、价格和历史记录保留。": [
+    "归档后，模型立即从客户目录隐藏并停止受理新调用。模型 ID 仍保留在此池，原线路、价格和历史记录保留。",
+    "Archiving immediately hides the model from customers and stops new calls. Its model ID stays reserved in this pool, and its routes, pricing, and history are kept.",
+    "アーカイブすると顧客向け一覧からすぐに非表示になり、新しい呼び出しの受付が停止します。モデル ID はこのプール内で予約されたままになり、ルート、料金、履歴も保存されます。",
+    "Архивация сразу скрывает модель от клиентов и прекращает приём новых вызовов. Её ID остаётся занятым в этом пуле, а маршруты, тарифы и история сохраняются.",
+    "संग्रहित करने पर मॉडल तुरंत ग्राहक सूची से छिप जाता है और नए कॉल लेना बंद कर देता है। मॉडल ID इसी पूल में आरक्षित रहता है, और रूट, दरें व इतिहास सुरक्षित रहते हैं।",
+    "Pengarkiban menyembunyikan model daripada pelanggan serta-merta dan menghentikan panggilan baharu. ID model kekal dikhaskan dalam kumpulan ini, manakala laluan, harga dan sejarah dikekalkan.",
+    "การเก็บเข้าคลังจะซ่อนโมเดลจากแค็ตตาล็อกลูกค้าและหยุดรับคำขอใหม่ทันที ระบบจะสงวน ID โมเดลไว้ในพูลนี้และเก็บเส้นทาง ราคา และประวัติไว้"
+  ],
+  "归档模型": [
+    "归档模型",
+    "Archive model",
+    "モデルをアーカイブ",
+    "Архивировать модель",
+    "मॉडल को संग्रहित करें",
+    "Arkibkan model",
+    "เก็บโมเดลเข้าคลัง"
+  ],
   "归类证据": [
     "归类证据",
     "Classification evidence",
@@ -24614,6 +24677,15 @@
     "Sambung tugas asal",
     "ดำเนินงานเดิมต่อ"
   ],
+  "恢复原模型和线路配置。恢复后模型保持停用，需要在池内模型列表手动开放。": [
+    "恢复原模型和线路配置。恢复后模型保持停用，需要在池内模型列表手动开放。",
+    "Restore the original model and routes. The model stays disabled until you open it manually from the pool's model list.",
+    "元のモデルとルート設定を復元します。復元後も停止状態が続き、プール内のモデル一覧から手動で公開する必要があります。",
+    "Исходная модель и её маршруты будут восстановлены. Модель останется отключённой, пока вы вручную не откроете её в списке моделей пула.",
+    "मूल मॉडल और उसके रूट बहाल होंगे। मॉडल तब तक बंद रहेगा जब तक आप उसे पूल की मॉडल सूची से स्वयं नहीं खोलते।",
+    "Pulihkan model dan laluan asal. Model kekal dinyahdayakan sehingga anda membukanya secara manual daripada senarai model kumpulan.",
+    "กู้คืนโมเดลและเส้นทางเดิม โมเดลยังคงปิดใช้งานจนกว่าคุณจะเปิดด้วยตนเองจากรายการโมเดลในพูล"
+  ],
   "恢复后继续使用当前预算记录。": [
     "恢复后继续使用当前预算记录。",
     "Enabling continues with the current budget records.",
@@ -24667,6 +24739,15 @@
     "इस कोटेशन से फिर नए ऑर्डर की अनुमति दें",
     "Benarkan semula pesanan baharu daripada sebut harga ini",
     "อนุญาตคำสั่งซื้อใหม่จากใบเสนอราคานี้อีกครั้ง"
+  ],
+  "恢复模型": [
+    "恢复模型",
+    "Restore model",
+    "モデルを復元",
+    "Восстановить модель",
+    "मॉडल बहाल करें",
+    "Pulihkan model",
+    "กู้คืนโมเดล"
   ],
   "恢复池价格": [
     "恢复池价格",
@@ -25306,6 +25387,33 @@
     "मॉडल मैन्युअल रूप से जोड़ें",
     "Tambah model secara manual",
     "เพิ่มโมเดลด้วยตนเอง"
+  ],
+  "手动调整时至少选择一项能力。": [
+    "手动调整时至少选择一项能力。",
+    "Select at least one capability when editing manually.",
+    "手動で調整する場合は機能を 1 つ以上選択してください。",
+    "При ручной настройке выберите хотя бы одну функцию.",
+    "मैन्युअल रूप से बदलते समय कम-से-कम एक क्षमता चुनें।",
+    "Pilih sekurang-kurangnya satu keupayaan ketika melaras secara manual.",
+    "เลือกอย่างน้อยหนึ่งความสามารถเมื่อปรับด้วยตนเอง"
+  ],
+  "手动调整能力": [
+    "手动调整能力",
+    "Edit capabilities manually",
+    "機能を手動で調整",
+    "Настроить функции вручную",
+    "क्षमताएँ मैन्युअल रूप से बदलें",
+    "Laras keupayaan secara manual",
+    "ปรับความสามารถด้วยตนเอง"
+  ],
+  "手动选择": [
+    "手动选择",
+    "Manual selection",
+    "手動選択",
+    "Ручной выбор",
+    "मैन्युअल चयन",
+    "Pilihan manual",
+    "เลือกด้วยตนเอง"
   ],
   "手续费": [
     "手续费",
@@ -34712,6 +34820,24 @@
     "Respons model",
     "คำตอบจากโมเดล"
   ],
+  "模型已归档": [
+    "模型已归档",
+    "Model archived",
+    "モデルをアーカイブしました",
+    "Модель архивирована",
+    "मॉडल संग्रहित हो गया है",
+    "Model diarkibkan",
+    "เก็บโมเดลเข้าคลังแล้ว"
+  ],
+  "模型已恢复，仍未开放": [
+    "模型已恢复，仍未开放",
+    "Model restored. It is still disabled.",
+    "モデルを復元しました。まだ公開されていません。",
+    "Модель восстановлена и пока отключена.",
+    "मॉडल बहाल हो गया है और अभी बंद है।",
+    "Model dipulihkan dan masih dinyahdayakan.",
+    "กู้คืนโมเดลแล้วและยังคงปิดใช้งาน"
+  ],
   "模型当前不支持所选能力。": [
     "模型当前不支持所选能力。",
     "The model currently does not support the selected capability.",
@@ -35639,6 +35765,15 @@
     "Tiada kunci API tersedia untuk kumpulan model ini.",
     "ยังไม่มีคีย์ API ที่ใช้ได้กับพูลโมเดลนี้"
   ],
+  "此池暂无已归档模型": [
+    "此池暂无已归档模型",
+    "No archived models in this pool",
+    "このプールにアーカイブ済みモデルはありません",
+    "В этом пуле нет архивированных моделей",
+    "इस पूल में कोई संग्रहित मॉडल नहीं है",
+    "Tiada model diarkibkan dalam kumpulan ini",
+    "ไม่มีโมเดลที่เก็บเข้าคลังในพูลนี้"
+  ],
   "此笔额度的续费已在最新一期套餐中管理。": [
     "此笔额度的续费已在最新一期套餐中管理。",
     "Renewal for these credits is managed with the latest package cycle.",
@@ -36161,6 +36296,15 @@
     "Bayar setiap pesanan perolehan sepenuhnya dalam masa 20 minit selepas dibuat. Stok ditempah hingga 1 jam untuk mengesahkan bayaran asal. Penghantaran dibuat selepas bayaran penuh disahkan. Bayaran selepas penutupan perlu disemak.",
     "ชำระคำสั่งซื้อจัดหาเต็มจำนวนภายใน 20 นาทีหลังสร้าง ระบบจะกันสต็อกไว้สูงสุด 1 ชั่วโมงเพื่อตรวจสอบการชำระเงินเดิมและส่งมอบเมื่อยืนยันยอดเต็ม เงินที่ได้รับหลังปิดคำสั่งซื้อต้องได้รับการตรวจสอบ"
   ],
+  "每行填写一个公开模型 ID，最多 200 个。能力默认跟随已启用的线路。": [
+    "每行填写一个公开模型 ID，最多 200 个。能力默认跟随已启用的线路。",
+    "Enter one public model ID per line, up to 200. Capabilities follow enabled routes by default.",
+    "公開モデル ID を 1 行に 1 件ずつ、最大 200 件入力してください。既定では機能は有効なルートに従います。",
+    "Введите по одному ID публичной модели в строке, не более 200. По умолчанию функции определяются активными маршрутами.",
+    "हर पंक्ति में एक सार्वजनिक मॉडल ID लिखें, अधिकतम 200। क्षमताएँ डिफ़ॉल्ट रूप से सक्रिय रूट का अनुसरण करती हैं।",
+    "Masukkan satu ID model awam setiap baris, sehingga 200. Keupayaan mengikut laluan aktif secara lalai.",
+    "ป้อน ID โมเดลสาธารณะหนึ่งรายการต่อบรรทัด สูงสุด 200 รายการ ความสามารถจะอิงตามเส้นทางที่เปิดใช้งานโดยค่าเริ่มต้น"
+  ],
   "每行填写一个公开模型 ID，最多 200 个。首次配置路由时，系统会带入所选线路的能力。": [
     "每行填写一个公开模型 ID，最多 200 个。首次配置路由时，系统会带入所选线路的能力。",
     "Enter one public model ID per line, up to 200. When you first configure routing, the model takes on the capabilities of the selected routes.",
@@ -36241,6 +36385,15 @@
     "विनिमय दर कॉन्फ़िगरेशन हटा दिया गया है। वास्तविक प्राप्ति और इस ऑर्डर की दर्ज राशि सत्यापित करें।",
     "Konfigurasi kadar pertukaran telah dibuang. Sahkan penerimaan sebenar dan jumlah yang dikreditkan kepada pesanan ini.",
     "ลบการตั้งค่าอัตราแลกเปลี่ยนแล้ว ตรวจสอบยอดรับจริงและยอดลงบัญชีของคำสั่งซื้อนี้"
+  ],
+  "池内模型": [
+    "池内模型",
+    "Pool models",
+    "プール内のモデル",
+    "Модели пула",
+    "पूल के मॉडल",
+    "Model dalam kumpulan",
+    "โมเดลในพูล"
   ],
   "池设置": [
     "池设置",
@@ -39500,6 +39653,15 @@
     "Sahkan pengendali dan daftar",
     "ยืนยันผู้ดำเนินงานและลงทะเบียน"
   ],
+  "确认归档": [
+    "确认归档",
+    "Confirm archive",
+    "アーカイブを確定",
+    "Подтвердить архивацию",
+    "संग्रहित करने की पुष्टि करें",
+    "Sahkan pengarkiban",
+    "ยืนยันการเก็บเข้าคลัง"
+  ],
   "确认当前行的总额、手续费和实付金额，提交后将占用本人可用佣金。": [
     "确认当前行的总额、手续费和实付金额，提交后将占用本人可用佣金。",
     "Confirm the total, fee and net payment in this row. Submitting reserves your available commission.",
@@ -39508,6 +39670,15 @@
     "इस पंक्ति के कुल, शुल्क और शुद्ध भुगतान की पुष्टि करें। सबमिट करने पर आपका उपलब्ध कमीशन आरक्षित होगा।",
     "Sahkan jumlah keseluruhan, fi dan bayaran bersih dalam baris ini. Penyerahan akan merizabkan komisen tersedia anda.",
     "ยืนยันยอดรวม ค่าธรรมเนียม และยอดจ่ายสุทธิในแถวนี้ การส่งจะกันค่าคอมมิชชันที่ใช้ได้ของคุณ"
+  ],
+  "确认恢复": [
+    "确认恢复",
+    "Confirm restore",
+    "復元を確定",
+    "Подтвердить восстановление",
+    "बहाली की पुष्टि करें",
+    "Sahkan pemulihan",
+    "ยืนยันการกู้คืน"
   ],
   "确认成交 结算币种、购买/赠送 ATG、有效期和公开条款。": [
     "确认成交 结算币种、购买/赠送 ATG、有效期和公开条款。",
@@ -42740,6 +42911,15 @@
     "Pengesahan pemajuan, pemeteran, had penggunaan dan pengesahan pemulihan mesti lengkap.",
     "ต้องยืนยันการส่งต่อ การวัด ขีดจำกัดการใช้งาน และตรวจสอบการกู้คืนให้ครบ"
   ],
+  "能力配置已保存": [
+    "能力配置已保存",
+    "Capabilities saved",
+    "機能設定を保存しました",
+    "Настройки функций сохранены",
+    "क्षमताएँ सहेजी गईं",
+    "Keupayaan disimpan",
+    "บันทึกความสามารถแล้ว"
+  ],
   "能力验证证据引用": [
     "能力验证证据引用",
     "Capability verification evidence reference",
@@ -45044,15 +45224,6 @@
     "Tukar kata laluan awal anda sebelum memasuki ruang kerja pengendali",
     "เปลี่ยนรหัสผ่านเริ่มต้นก่อนเข้าสู่พื้นที่ทำงานผู้ดำเนินงาน"
   ],
-  "请先勾选至少一项能力，再开放这个模型": [
-    "请先勾选至少一项能力，再开放这个模型",
-    "Check at least one capability before opening this model",
-    "このモデルを公開する前に、能力を少なくとも一つ選んでください",
-    "Отметьте хотя бы одну возможность, прежде чем открывать эту модель",
-    "यह मॉडल खोलने से पहले कम से कम एक क्षमता जाँचें",
-    "Pilih sekurang-kurangnya satu keupayaan sebelum membuka model ini",
-    "เลือกอย่างน้อยหนึ่งความสามารถก่อนเปิดโมเดลนี้"
-  ],
   "请先向邮箱或邮件服务商取得 SMTP 主机、端口、认证信息和已授权发信地址，再保存配置。密码加密保存且不回显。配置预检通过只表示格式完整，实际投递还需服务商接受并送达。": [
     "请先向邮箱或邮件服务商取得 SMTP 主机、端口、认证信息和已授权发信地址，再保存配置。密码加密保存且不回显。配置预检通过只表示格式完整，实际投递还需服务商接受并送达。",
     "Obtain the SMTP host, port, credentials and authorized sender address from your mail provider before saving. Passwords are encrypted and never returned. A passed precheck only confirms configuration completeness; actual delivery still depends on the mail provider.",
@@ -46258,6 +46429,15 @@
     "क्षमता चुनें।",
     "Pilih keupayaan.",
     "เลือกความสามารถ"
+  ],
+  "请通过路由或手动选择至少一项对客户开放的能力。": [
+    "请通过路由或手动选择至少一项对客户开放的能力。",
+    "Enable at least one customer capability through a route or select one manually.",
+    "ルートを設定するか手動で選択して、顧客に公開する機能を少なくとも1つ指定してください。",
+    "Откройте для клиентов хотя бы одну возможность через маршрут или выберите её вручную.",
+    "ग्राहकों के लिए रूट के ज़रिए कम से कम एक क्षमता उपलब्ध कराएँ या उसे मैन्युअल रूप से चुनें।",
+    "Sediakan sekurang-kurangnya satu keupayaan untuk pelanggan melalui laluan atau pilih secara manual.",
+    "เปิดความสามารถให้ลูกค้าอย่างน้อยหนึ่งรายการผ่านเส้นทางหรือเลือกด้วยตนเอง"
   ],
   "请阅读并确认本次办理影响后提交。": [
     "请阅读并确认本次办理影响后提交。",
@@ -48041,6 +48221,15 @@
     "Tujuan senarai harga yang diikuti",
     "วัตถุประสงค์รายการราคาที่ติดตาม"
   ],
+  "跟随已启用的线路": [
+    "跟随已启用的线路",
+    "Follows enabled routes",
+    "有効なルートに従う",
+    "По активным маршрутам",
+    "सक्रिय रूट के अनुसार",
+    "Mengikut laluan aktif",
+    "ตามเส้นทางที่เปิดใช้งาน"
+  ],
   "跟随本经营方负责人": [
     "跟随本经营方负责人",
     "Use this operator’s current owners",
@@ -48931,6 +49120,15 @@
     "इस विधि में अभी प्राप्तकर्ता विवरण निर्दिष्ट नहीं हैं। आवेदन से पहले संचालक से भुगतान विधि और उसकी सामग्री चुनने को कहें।",
     "Kaedah ini belum menyatakan butiran penerima. Minta pengendali memilih kaedah pembayaran dan bahan yang diperlukan sebelum anda memohon.",
     "วิธีนี้ยังไม่ระบุรายละเอียดผู้รับเงิน โปรดขอให้ผู้ดำเนินงานเลือกวิธีชำระเงินและข้อมูลที่ต้องใช้ก่อนยื่นคำขอ"
+  ],
+  "这个模型已归档。请先在「已归档」中恢复模型。": [
+    "这个模型已归档。请先在「已归档」中恢复模型。",
+    "This model is archived. Restore it from Archived models first.",
+    "このモデルはアーカイブされています。「アーカイブ済み」から先に復元してください。",
+    "Модель находится в архиве. Сначала восстановите её в разделе «Архив».",
+    "यह मॉडल संग्रहित है। पहले इसे संग्रहित मॉडलों की सूची से पुनर्स्थापित करें।",
+    "Model ini telah diarkibkan. Pulihkannya dahulu daripada senarai model yang diarkibkan.",
+    "โมเดลนี้ถูกเก็บถาวรแล้ว โปรดกู้คืนจากรายการโมเดลที่เก็บถาวรก่อน"
   ],
   "这个邮箱已在本品牌用密码注册。请使用密码登录；Google 不会自动并入已有账号": [
     "这个邮箱已在本品牌用密码注册。请使用密码登录；Google 不会自动并入已有账号",

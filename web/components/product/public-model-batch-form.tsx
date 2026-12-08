@@ -10,13 +10,14 @@ import { ErrorPanel } from "./shared";
 import { useModelSetupCommand } from "./use-model-setup-command";
 
 const BatchResult = z.object({
-  items: z.array(z.object({ id: z.string(), call_name: z.string().optional(), status: z.enum(["created", "existing"]) })),
+  items: z.array(z.object({ id: z.string(), call_name: z.string().optional(), status: z.enum(["created", "existing", "archived"]) })),
 });
 
-export function PublicModelBatchForm({ operatorID, poolID, onBlockedChange }: {
+export function PublicModelBatchForm({ operatorID, poolID, onBlockedChange, onArchivedModel }: {
   operatorID: string;
   poolID: string;
   onBlockedChange: (blocked: boolean) => void;
+  onArchivedModel?: (name: string) => void;
 }) {
   const { t } = useI18n();
   const helpID = useId();
@@ -50,7 +51,7 @@ export function PublicModelBatchForm({ operatorID, poolID, onBlockedChange }: {
 
   return <form className="max-w-2xl space-y-4" onSubmit={event => void submit(event)}>
     <p id={helpID} className="text-sm text-ink-secondary">
-      {t("每行填写一个公开模型 ID，最多 200 个。首次配置路由时，系统会带入所选线路的能力。")}
+      {t("每行填写一个公开模型 ID，最多 200 个。能力默认跟随已启用的线路。")}
     </p>
     <label className="block text-sm font-medium">
       {t("公开模型 ID")}
@@ -77,9 +78,14 @@ export function PublicModelBatchForm({ operatorID, poolID, onBlockedChange }: {
     </Button>
     <div aria-live="polite">
       {result && <ul className="space-y-1 text-sm">
-        {result.items.map(item => <li key={item.id} className="[overflow-wrap:anywhere]">
-          <code>{item.call_name || item.id}</code> · {t(item.status === "created" ? "已添加" : "已存在，已跳过")}
-        </li>)}
+        {result.items.map(item => {
+          const name = item.call_name || item.id;
+          return <li key={item.id} className="[overflow-wrap:anywhere]">
+            <code>{name}</code> · {item.status === "archived" && onArchivedModel
+              ? <Button type="button" variant="link" size="sm" className="px-0" onClick={() => onArchivedModel(name)}>{t("已归档，可在已归档中恢复")}</Button>
+              : t(item.status === "created" ? "已添加" : item.status === "archived" ? "已归档，可在已归档中恢复" : "已存在，已跳过")}
+          </li>;
+        })}
       </ul>}
     </div>
   </form>;

@@ -103,7 +103,7 @@ func TestExternalFrontendAcceptanceServer(t *testing.T) {
 		}
 	}
 	writeMailbox()
-	data, _ := json.MarshalIndent(map[string]any{"api_url": server.URL, "web_url": f.a.Config.WebOrigin, "operator_id": op, "model_id": model, "manual_method_id": manual.ID, "stripe_method_id": stripe.ID, "channel_id": child.Operator.ID, "owner_email": "owner@example.test", "owner_password": "owner-password-test", "customer_email": "customer@frontend.test", "customer_password": "customer-password-test", "started_at": time.Now(), "personas": personas, "mailbox_file": mailboxFile}, "", "  ")
+	data, _ := json.MarshalIndent(map[string]any{"api_url": server.URL, "web_url": f.a.Config.WebOrigin, "operator_id": op, "model_id": model, "manual_method_id": manual.ID, "stripe_method_id": stripe.ID, "channel_id": child.Operator.ID, "owner_email": "owner@example.test", "owner_password": "owner-password-test", "customer_email": "customer@frontend.test", "customer_password": "customer-password-test", "started_at": time.Now(), "personas": personas, "mailbox_file": mailboxFile, "model_mock_url": lab}, "", "  ")
 	if err = os.WriteFile(ready, data, 0600); err != nil {
 		t.Fatal(err)
 	}

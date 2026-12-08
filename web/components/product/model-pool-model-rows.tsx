@@ -6,18 +6,13 @@ import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { CommandResultSchema, type Entity } from "@/lib/contracts";
 import { PoolModelPriceSummary, PoolPriceInheritanceNote } from "./model-pool-pricing";
-import { billingOperationNames, pricingObject } from "./model-pricing-config";
+import { billingOperationNames } from "./model-pricing-config";
 import { recordTitle } from "./operator-resources";
+import { publicModelOperations } from "./public-model-lifecycle";
 import { useCommand } from "./shared";
 
 export function poolModelName(row: Entity, resource: string, locale: Parameters<typeof recordTitle>[2]) {
   return typeof row.values.call_name === "string" && row.values.call_name ? row.values.call_name : recordTitle(row, resource, locale);
-}
-
-function catalogCapabilities(row: Entity) {
-  if (!Array.isArray(row.values.capabilities)) return [];
-  const operations = row.values.capabilities.map(value => typeof value === "string" ? value : pricingObject(value).operation);
-  return [...new Set(operations.filter((operation): operation is string => typeof operation === "string" && !!operation))];
 }
 
 function Availability({ row, operatorID, disabled, showState, onBlockedChange }: {
@@ -62,7 +57,7 @@ const routeStrategyLabels: Record<string, string> = {
 
 const columns = "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.55fr)] sm:px-4";
 
-export function PoolTechnologyRows({ items, operatorID, resource, blocked, onAvailabilityBlockedChange, edit, configureRoute }: {
+export function PoolTechnologyRows({ items, operatorID, resource, blocked, onAvailabilityBlockedChange, edit, configureRoute, changeLifecycle }: {
   items: Entity[];
   operatorID: string;
   resource: "catalog" | "routes";
@@ -70,6 +65,7 @@ export function PoolTechnologyRows({ items, operatorID, resource, blocked, onAva
   onAvailabilityBlockedChange: (id: string, blocked: boolean) => void;
   edit?: (row: Entity, trigger: HTMLButtonElement) => void;
   configureRoute?: (row: Entity, trigger: HTMLButtonElement) => void;
+  changeLifecycle?: (row: Entity, action: "archive" | "restore", trigger: HTMLButtonElement) => void;
 }) {
   const { t, locale } = useI18n();
   const catalog = resource === "catalog";
@@ -80,20 +76,23 @@ export function PoolTechnologyRows({ items, operatorID, resource, blocked, onAva
       <span role="columnheader" className="text-right"><span className="sr-only">{t("操作")}</span></span>
     </div>
     {items.map(row => {
-      const capabilities = catalog ? catalogCapabilities(row) : [];
+      const archived = catalog && row.status === "archived";
+      const action = archived ? "restore" : "archive";
+      const allowAction = catalog && changeLifecycle && (!row.allowed_actions || row.allowed_actions.includes(action));
+      const capabilities = catalog ? publicModelOperations(row.values.capabilities) : [];
       const supplierModels = typeof row.values.supplier_models === "string" ? row.values.supplier_models : "";
       const health = typeof row.values.health_summary === "string" ? row.values.health_summary : "";
       const strategy = supplierModels && typeof row.values.strategy === "string" ? routeStrategyLabels[row.values.strategy] : undefined;
       const enabled = row.values.enabled === true;
       const routeMissing = catalog && row.values.route_configured !== true;
-      const availability = catalog && (!routeMissing || enabled) && (edit
+      const availability = catalog && !archived && (!routeMissing || enabled) && (edit
         ? <Availability row={row} operatorID={operatorID} disabled={blocked} showState={!routeMissing} onBlockedChange={onAvailabilityBlockedChange} />
         : !routeMissing && <OpenState enabled={enabled} />);
       const routeSetup = routeMissing && (configureRoute
         ? <Button type="button" variant="ghost" size="sm" className="-ml-2 h-auto px-2 text-left text-brand-emphasis hover:text-brand-emphasis"
           disabled={blocked} onClick={event => configureRoute(row, event.currentTarget)}>{t("配置路由")} <ArrowRight aria-hidden /></Button>
         : <span className="text-xs text-ink-secondary">{t("未配置可用线路")}</span>);
-      const status: ReactNode = catalog
+      const status: ReactNode = archived ? <span className="text-xs text-ink-secondary">{t("已归档")}</span> : catalog
         ? <div className="flex flex-wrap items-center gap-x-2">{routeSetup}{availability}</div>
         : <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs sm:flex-col">
           {health && <span className="text-ink-secondary">{t(health)}</span>}
@@ -108,8 +107,9 @@ export function PoolTechnologyRows({ items, operatorID, resource, blocked, onAva
           {supplierModels && <p className="mt-0.5 truncate text-xs text-ink-mute" title={supplierModels}>{supplierModels}</p>}
         </div>
         <div role="cell" className="col-start-1 min-w-0 sm:col-start-2 sm:row-start-1">{status}</div>
-        <div role="cell" className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
-          {edit && <Button type="button" variant="ghost" size="sm" className="px-2" disabled={blocked} onClick={event => edit(row, event.currentTarget)}>{t(catalog ? "编辑模型" : "编辑路由")}</Button>}
+        <div role="cell" className="col-start-2 row-start-1 flex max-w-[10rem] flex-wrap justify-end gap-y-1 justify-self-end sm:col-start-3 sm:max-w-full">
+          {edit && !archived && <Button type="button" variant="ghost" size="sm" className="px-2" disabled={blocked} onClick={event => edit(row, event.currentTarget)}>{t(catalog ? "编辑模型" : "编辑路由")}</Button>}
+          {allowAction && <Button type="button" variant="ghost" size="sm" className="px-2" disabled={blocked} onClick={event => changeLifecycle(row, action, event.currentTarget)}>{t(archived ? "恢复模型" : "归档模型")}</Button>}
         </div>
       </div>;
     })}

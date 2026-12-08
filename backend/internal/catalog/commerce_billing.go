@@ -322,8 +322,11 @@ func (s CommerceCatalog) syncResolutionPrices(ctx context.Context, actor string,
 // and invalidate its pending change. Old meters retain their previous rates
 // until the runtime switches templates; only the selected profile is billed.
 func (s CommerceCatalog) preparePendingBillingPrice(ctx context.Context, actor string, current PublicModel, change *CatalogChange, price *PriceVersion) error {
-	next, e := change.billingModel()
+	next, e := change.PlannedBillingModel()
 	if e != nil {
+		return e
+	}
+	if e = preparePublicCapabilities(&next, &current); e != nil {
 		return e
 	}
 	if next.Billing == nil {

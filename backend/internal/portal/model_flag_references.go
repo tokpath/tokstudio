@@ -42,7 +42,7 @@ func (s modelFlagScope) flags(db *gorm.DB) *gorm.DB {
 	projected := db
 	if !s.pools {
 		resource = "m.id"
-		projected = projected.Joins("JOIN tokenhub_public_models m ON m.pool_id=f.pool_id")
+		projected = projected.Joins("JOIN tokenhub_public_models m ON m.pool_id=f.pool_id AND m.archived_at IS NULL")
 	}
 	if len(s.buyers) == 0 {
 		projected = projected.Table("tokenhub_model_pool_listings f").Select(resource+" AS public_model_id,f.enabled,f.version").
@@ -61,7 +61,7 @@ func (s modelFlagScope) plans(db *gorm.DB) *gorm.DB {
 		Where("jsonb_typeof(c.payload->'enabled')='boolean'")
 	if !s.pools {
 		resource = "m.id"
-		q = q.Joins("JOIN tokenhub_public_models m ON m.pool_id=c.resource_id")
+		q = q.Joins("JOIN tokenhub_public_models m ON m.pool_id=c.resource_id AND m.archived_at IS NULL")
 	}
 	q = q.Select(resource + " AS resource_id,c.payload,c.expected_version,c.effective_at,c.created_at,c.id")
 	if len(s.buyers) == 0 {
@@ -174,7 +174,7 @@ func (a *Application) modelFlagReferencePage(ctx context.Context, operator strin
 			return stmt.Order(field).Limit(modelFlagPageSize + 1)
 		}
 		models := db.Table("tokenhub_public_models AS m").Select("m.id").
-			Where("(m.definition->>'enabled')::boolean").Where(access, args...)
+			Where("m.archived_at IS NULL AND (m.definition->>'enabled')::boolean").Where(access, args...)
 		active := scope.flags(db).Select("DISTINCT public_model_id AS id").Where("enabled")
 		planned := scope.plans(db).Select("DISTINCT resource_id AS id")
 		var ids []string

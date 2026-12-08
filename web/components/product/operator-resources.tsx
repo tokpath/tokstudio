@@ -44,6 +44,7 @@ import { ModelPricingCard, PackageCard } from "./pricing-cards";
 import { ModelPricingForm } from "./model-pricing-form";
 import { ModelListingForm } from "./model-listing-form";
 import { defaultFollowPriceRow } from "./model-pricing-config";
+import { PublicModelCapabilityForm } from "./public-model-lifecycle";
 import { Card } from "@/components/ui/card";
 import { arrivingListState, isForeignResourceList, resourceListLocation, resourceListPage, updateResourceListURL, subjectReturnURL, subjectURL, isSupplierModelSortKey, type ResourceFilter, type SupplierModelSortKey } from "./operator-list-state";
 import { FieldHelp } from "./field-help";
@@ -582,7 +583,9 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     {selection && formOperation && <OperatorPanel title={t(formOperation.label)} description={selection.row ? recordTitle(selection.row, resourceName, locale) : customer ? t("在当前客户范围内办理") : t("在当前经营范围内办理")} open blocked={blocked} close={closeOperation}>
       {selection.row?.values.payout_display && selection.operation.name === "verify_paid" && <Notice>{t("请按申请时固定的到账金额完成付款：")} {String(selection.row.values.payout_display)}</Notice>}
       {selection.row && !customer && /\/invoices\/\{id\}\/register$/.test(selection.operation.path) && <InvoiceFiles embedded scope={selection.operation.path.replace(/\/\{id\}\/register$/, "")} invoiceID={selection.row.id} upload={selection.operation.name === "register"} />}
-      {resourceName === "pricing" && formOperation.name === "listing" && operatorID
+      {resourceName === "catalog" && formOperation.name === "save" && operatorID && selection.row
+        ? <PublicModelCapabilityForm operatorID={operatorID} model={selection.row} onBlockedChange={setBlocked} />
+        : resourceName === "pricing" && formOperation.name === "listing" && operatorID
         ? <ModelListingForm operation={formOperation} operatorID={operatorID} allowDownstream={workspace?.operator.kind !== "channel"}
           permitted={canOperate(formOperation)} onBlockedChange={setBlocked} onClose={closeOperation} />
         : resourceName === "jobs" && operatorID && selection.row ? <TaskRecoveryForm operatorID={operatorID} row={selection.row} operation={formOperation} onBlockedChange={setBlocked} onComplete={() => { setBlocked(false); setSelection(undefined); }} /> : formOperation.name === "theme" && operatorID && selection.row ? <AppearanceForm key={selection.row.id} operation={formOperation} row={selection.row} operatorID={operatorID} onBlockedChange={setBlocked} /> : formOperation.name === "open_method" && operatorID ? <PaymentMethodForm key={selection.row?.id || "new"} operation={formOperation} row={selection.row} operatorID={operatorID} catalog={page.payment_method_catalog || []} onBlockedChange={setBlocked} /> : <OperationForm key={`${formOperation.name}:${selection.row?.id || "new"}`} operation={formOperation.name === "verify_paid" && selection.row?.values.payout_currency ? { ...formOperation, fields: formOperation.fields.filter(field => !["currency", "original_amount", "valuation_evidence"].includes(field.name)) } : formOperation} row={selection.row} operatorID={operatorID} routingPoolID={routingPoolID} embedded initialValues={{ ...savedValues, ...lockedValues }} lockedFields={Object.keys(lockedValues || {})} onBlockedChange={setBlocked} onAbandon={() => setSelection(undefined)} />}

@@ -3187,14 +3187,14 @@
   {
     "resource": "catalog",
     "confirmation": "",
-    "description": "填写公开模型标识，并勾选可以调用的能力。客户请求和页面都使用这个标识。是否对客户开放在列表里切换。没有配置路由时不能打开。计费模板和零售、批发 ATG 价格在「模型与定价」设置；供应商模型上的参考价目仅用于核算上游成本。",
+    "description": "对客户开放的能力默认跟随启用的路由。需要时可手动选择能力，或切回跟随路由。计费模板和 ATG 价格在「模型与定价」设置。",
     "fields": [
       {
         "name": "configuration",
         "label": "配置 JSON",
         "kind": "json",
         "required": true,
-        "help": "model 对象：id、capabilities（勾选的调用能力）、expected_version。是否开放不在这里修改。"
+        "help": "model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。"
       }
     ],
     "include_version": false,

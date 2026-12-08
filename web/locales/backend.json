@@ -11619,13 +11619,13 @@
     "ms": "Tambah model awam",
     "th": "เพิ่มโมเดลสาธารณะ"
   },
-  "model 对象：id、capabilities（勾选的调用能力）、expected_version。是否开放不在这里修改。": {
-    "en": "model object: id, capabilities (checked call types), expected_version. Availability is not changed here.",
-    "ja": "model オブジェクト：id、capabilities（選択した呼び出し能力）、expected_version。公開状態はここでは変更しません。",
-    "ru": "Объект model: id, capabilities (отмеченные способы вызова), expected_version. Доступность здесь не меняется.",
-    "hi": "model ऑब्जेक्ट: id, capabilities (जाँचे गए कॉल प्रकार), expected_version। यहाँ उपलब्धता नहीं बदली जाती।",
-    "ms": "Objek model: id, capabilities (jenis panggilan yang dipilih), expected_version. Ketersediaan tidak diubah di sini.",
-    "th": "ออบเจ็กต์ model: id, capabilities (ประเภทการเรียกใช้ที่เลือก), expected_version ไม่เปลี่ยนสถานะการเปิดใช้ที่นี่"
+  "model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。": {
+    "en": "Include id, capability_mode and any manually selected capabilities in model. Pass expected_version outside model.",
+    "ja": "model には id、capability_mode、手動選択した capabilities を指定します。expected_version は model の外側で渡します。",
+    "ru": "В model передаются id, capability_mode и выбранные вручную capabilities. Передайте expected_version вне model.",
+    "hi": "model में id, capability_mode और मैन्युअल रूप से चुनी गई capabilities दें। expected_version को model के बाहर भेजें।",
+    "ms": "Sertakan id, capability_mode dan capabilities yang dipilih secara manual dalam model. Hantar expected_version di luar model.",
+    "th": "ใส่ id, capability_mode และ capabilities ที่เลือกเองไว้ใน model แล้วส่ง expected_version แยกไว้นอก model"
   },
   "还没有可用的路由，不能对客户开放这个模型": {
     "en": "There is no usable route, so this model cannot be opened to customers",
@@ -11635,13 +11635,21 @@
     "ms": "Tiada laluan yang boleh digunakan, jadi model ini tidak boleh dibuka kepada pelanggan",
     "th": "ไม่มีเส้นทางที่ใช้ได้ จึงเปิดโมเดลนี้ให้ลูกค้าใช้ไม่ได้"
   },
-  "请先勾选至少一项能力，再开放这个模型": {
-    "en": "Check at least one capability before opening this model",
-    "ja": "このモデルを公開する前に、能力を少なくとも一つ選んでください",
-    "ru": "Отметьте хотя бы одну возможность, прежде чем открывать эту модель",
-    "hi": "यह मॉडल खोलने से पहले कम से कम एक क्षमता जाँचें",
-    "ms": "Pilih sekurang-kurangnya satu keupayaan sebelum membuka model ini",
-    "th": "เลือกอย่างน้อยหนึ่งความสามารถก่อนเปิดโมเดลนี้"
+  "这个模型已归档。请先在「已归档」中恢复模型。": {
+    "en": "This model is archived. Restore it from Archived models first.",
+    "ja": "このモデルはアーカイブされています。「アーカイブ済み」から先に復元してください。",
+    "ru": "Модель находится в архиве. Сначала восстановите её в разделе «Архив».",
+    "hi": "यह मॉडल संग्रहित है। पहले इसे संग्रहित मॉडलों की सूची से पुनर्स्थापित करें।",
+    "ms": "Model ini telah diarkibkan. Pulihkannya dahulu daripada senarai model yang diarkibkan.",
+    "th": "โมเดลนี้ถูกเก็บถาวรแล้ว โปรดกู้คืนจากรายการโมเดลที่เก็บถาวรก่อน"
+  },
+  "请通过路由或手动选择至少一项对客户开放的能力。": {
+    "en": "Enable at least one customer capability through a route or select one manually.",
+    "ja": "ルートを設定するか手動で選択して、顧客に公開する機能を少なくとも1つ指定してください。",
+    "ru": "Откройте для клиентов хотя бы одну возможность через маршрут или выберите её вручную.",
+    "hi": "ग्राहकों के लिए रूट के ज़रिए कम से कम एक क्षमता उपलब्ध कराएँ या उसे मैन्युअल रूप से चुनें।",
+    "ms": "Sediakan sekurang-kurangnya satu keupayaan untuk pelanggan melalui laluan atau pilih secara manual.",
+    "th": "เปิดความสามารถให้ลูกค้าอย่างน้อยหนึ่งรายการผ่านเส้นทางหรือเลือกด้วยตนเอง"
   },
   "先添加供应商密钥。再为这个供应商登记模型：供应商那边的模型名称、怎么读取用量，以及 原币种 成本价。客户零售价仍在模型与定价。": {
     "en": "Add the supplier secret first. Then register that supplier's models: the supplier model name, how usage is read, and the original currency cost. Customer retail prices stay on model pricing.",
@@ -11739,13 +11747,13 @@
     "ms": "Dijeda",
     "th": "หยุดชั่วคราว"
   },
-  "填写公开模型标识，并勾选可以调用的能力。客户请求和页面都使用这个标识。是否对客户开放在列表里切换。没有配置路由时不能打开。计费模板和零售、批发 ATG 价格在「模型与定价」设置；供应商模型上的参考价目仅用于核算上游成本。": {
-    "en": "Enter the public model ID and select its capabilities. Customer requests and pages use this ID. Toggle availability in the list after configuring a route. Set billing templates and retail/wholesale ATG prices in Model pricing. Reference prices on supplier models are used only to calculate upstream costs.",
-    "ja": "公開モデル ID と呼び出せる機能を設定します。顧客リクエストと画面はこの ID を使います。ルート設定後、一覧で公開を切り替えます。課金テンプレートと小売・卸売 ATG 価格は「モデルと価格」で設定します。供給元モデルの参考価格表は上流コストの計算にのみ使用します。",
-    "ru": "Укажите идентификатор публичной модели и её возможности. Запросы клиентов и страницы используют этот идентификатор. После настройки маршрута доступ переключается в списке. Шаблоны тарификации и розничные/оптовые цены в ATG задаются в разделе «Модели и цены». Справочные цены моделей поставщиков используются только для расчёта затрат.",
-    "hi": "सार्वजनिक मॉडल ID दर्ज करें और उसकी क्षमताएँ चुनें। ग्राहक अनुरोध और पृष्ठ इसी ID का उपयोग करते हैं। मार्ग कॉन्फ़िगर करने के बाद सूची में उपलब्धता बदलें। मॉडल मूल्य निर्धारण में बिलिंग टेम्पलेट और खुदरा/थोक ATG मूल्य सेट करें। आपूर्तिकर्ता मॉडल के संदर्भ मूल्य केवल अपस्ट्रीम लागत गणना के लिए उपयोग होते हैं।",
-    "ms": "Masukkan ID model awam dan pilih keupayaannya. Permintaan dan halaman pelanggan menggunakan ID ini. Togol ketersediaan dalam senarai selepas mengkonfigurasi laluan. Tetapkan templat pengebilan dan harga ATG runcit/borong dalam Harga model. Harga rujukan pada model pembekal hanya digunakan untuk mengira kos huluan.",
-    "th": "ระบุ ID โมเดลสาธารณะและเลือกความสามารถ คำขอและหน้าลูกค้าใช้ ID นี้ เปิดหรือปิดการให้บริการในรายการหลังตั้งค่าเส้นทาง ตั้งค่าเทมเพลตการคิดค่าบริการและราคา ATG ขายปลีก/ส่งในหน้าราคาโมเดล ราคาอ้างอิงบนโมเดลผู้จัดหาใช้คำนวณต้นทุนต้นทางเท่านั้น"
+  "对客户开放的能力默认跟随启用的路由。需要时可手动选择能力，或切回跟随路由。计费模板和 ATG 价格在「模型与定价」设置。": {
+    "en": "Customer capabilities follow enabled routes by default. You can select capabilities manually or switch back to following routes. Set billing templates and ATG rates in Models and pricing.",
+    "ja": "顧客に公開する機能は、初期設定では有効なルートに従います。手動で選択したり、ルート連動に戻したりできます。課金テンプレートと ATG 単価は「モデルと価格」で設定します。",
+    "ru": "По умолчанию возможности для клиентов определяются включёнными маршрутами. Можно выбрать их вручную или снова включить определение по маршрутам. Шаблоны тарификации и цены в ATG задаются в разделе «Модели и цены».",
+    "hi": "ग्राहकों के लिए उपलब्ध क्षमताएँ डिफ़ॉल्ट रूप से सक्रिय रूट के अनुसार तय होती हैं। आप उन्हें मैन्युअल रूप से चुन सकते हैं या फिर से रूट के अनुसार तय कर सकते हैं। बिलिंग टेम्पलेट और ATG दरें मॉडल और मूल्य निर्धारण में सेट करें।",
+    "ms": "Secara lalai, keupayaan pelanggan mengikut laluan yang diaktifkan. Anda boleh memilih keupayaan secara manual atau kembali mengikut laluan. Tetapkan templat pengebilan dan kadar ATG dalam Model dan harga.",
+    "th": "ความสามารถที่เปิดให้ลูกค้าจะอิงตามเส้นทางที่เปิดใช้งานโดยค่าเริ่มต้น คุณสามารถเลือกเองหรือกลับไปใช้ค่าตามเส้นทางได้ กำหนดรูปแบบการคิดค่าบริการและราคา ATG ได้ในหน้าโมเดลและราคา"
   },
   "人工转账": {
     "en": "Manual transfer",

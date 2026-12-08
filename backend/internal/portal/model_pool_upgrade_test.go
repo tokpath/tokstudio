@@ -57,6 +57,74 @@ func TestPostgresPublishedPoolDescriptionFollowsPlatformEdits(t *testing.T) {
 	checkStorefront("Text", "", true)
 }
 
+func TestPostgresArchiveAndRestorePublicModelInItsPool(t *testing.T) {
+	f := setupPortal(t)
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	path := "/v1/operators/" + f.a.Installation.OperatorID
+	poolID := catalog.DefaultModelPoolID
+	name := "archive-workflow-" + uuid.NewString()
+	batch := func() map[string]any {
+		t.Helper()
+		code, result, _ := f.call(t, "POST", path+"/public-model-batches", map[string]any{"pool_id": poolID, "model_ids": []string{name}}, uuid.NewString())
+		mustOK(t, code, result)
+		return result["items"].([]any)[0].(map[string]any)
+	}
+	seed := batch()
+	id := seed["id"].(string)
+	rowPath := path + "/catalog/" + id
+	members := func(archived bool) []any {
+		t.Helper()
+		url := path + "/model-pools/" + poolID + "/models?q=" + name
+		if archived {
+			url += "&archived=true"
+		}
+		code, result, _ := f.call(t, "GET", url, nil, "")
+		mustOK(t, code, result)
+		return result["items"].([]any)
+	}
+	revision := func(archived bool) any {
+		t.Helper()
+		rows := members(archived)
+		if len(rows) != 1 {
+			t.Fatalf("expected exactly one model for archived=%v, got %v", archived, rows)
+		}
+		row := rows[0].(map[string]any)
+		if row["id"] != id || (row["status"] == "archived") != archived {
+			t.Fatal("unexpected model identity or archive status", row)
+		}
+		return row["values"].(map[string]any)["archive_version"]
+	}
+	initial := revision(false)
+	invalid, _, _ := f.call(t, "POST", rowPath+"/archive", map[string]any{}, uuid.NewString())
+	if invalid < 400 || invalid >= 500 {
+		t.Fatalf("archive without a revision returned %d", invalid)
+	}
+	key := uuid.NewString()
+	for range 2 {
+		code, result, _ := f.call(t, "POST", rowPath+"/archive", map[string]any{"expected_version": initial}, key)
+		mustOK(t, code, result)
+		if result["status"] != "archived" {
+			t.Fatal(result)
+		}
+	}
+	archived := revision(true)
+	if archived == initial || len(members(false)) != 0 {
+		t.Fatal("archive did not switch lists or advance its revision")
+	}
+	if again := batch(); again["id"] != id || again["status"] != "archived" {
+		t.Fatal("batch add reused a reserved name or silently restored it", again)
+	}
+	stale, _, _ := f.call(t, "POST", rowPath+"/restore", map[string]any{"expected_version": initial}, uuid.NewString())
+	if stale != http.StatusConflict {
+		t.Fatalf("stale restore returned %d", stale)
+	}
+	code, result, _ := f.call(t, "POST", rowPath+"/restore", map[string]any{"expected_version": archived}, uuid.NewString())
+	mustOK(t, code, result)
+	if result["status"] != "restored" || revision(false) == archived || len(members(true)) != 0 {
+		t.Fatal("restored record did not return to its original pool", result)
+	}
+}
+
 func TestPostgresUpgradeModelPoolsPreservesExistingIdentities(t *testing.T) {
 	store := dbtest.New(t)
 	old := migrationsBefore(t, map[string]string{

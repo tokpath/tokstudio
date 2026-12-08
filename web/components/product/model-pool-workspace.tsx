@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Plus, Settings2 } from "lucide-react";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { request } from "@/lib/api-client";
-import { ResourcePageSchema, type Entity, type Operation } from "@/lib/contracts";
+import { ResourcePageSchema, type Entity, type Operation, type ResourcePage } from "@/lib/contracts";
 import { compareDecimal } from "@/lib/decimal";
 import { ModelPoolSchema, PricingPoolSchema, type ModelPool, type PricingPool } from "@/lib/model-pool-contracts";
 import { canReadResource, resourceLabel } from "@/lib/navigation";
@@ -19,6 +19,7 @@ import { OperationForm } from "./operation-form";
 import { OperatorPanel } from "./operator-resources";
 import { pricingRefetchInterval } from "./pricing-refresh";
 import { PublicModelBatchForm } from "./public-model-batch-form";
+import { PublicModelCapabilityForm, PublicModelLifecycleForm } from "./public-model-lifecycle";
 import { operatorModelPools, resourceViewerKey } from "./resource-page-query";
 import { Empty, ErrorPanel, Loading, When, useCommand } from "./shared";
 import { z } from "zod";
@@ -215,14 +216,14 @@ function PoolRateSummary({ pool }: { pool: PricingPool }) {
 
 type DrawerView =
   | { kind: "add-models" | "edit-pool" | "multipliers" | "listing" | "authorization" }
-  | { kind: "price"; row: Entity }
-  | { kind: "edit-model" | "route"; operation: Operation; row?: Entity }
+  | { kind: "price" | "edit-model" | "archive-model" | "restore-model"; row: Entity }
+  | { kind: "route"; operation: Operation; row?: Entity }
   | { kind: "catalog-route"; row: Entity };
 
 const viewLabels: Record<DrawerView["kind"], string> = {
   "add-models": "批量添加公开模型",
   "edit-pool": "编辑模型池", multipliers: "设置池倍率", listing: "整池上架 / 下架", authorization: "整池授权 / 撤销",
-  price: "计费与价格", "edit-model": "编辑模型", route: "配置路由", "catalog-route": "配置路由",
+  price: "计费与价格", "edit-model": "编辑模型", "archive-model": "归档模型", "restore-model": "恢复模型", route: "配置路由", "catalog-route": "配置路由",
 };
 
 function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPoolSaved, close }: {
@@ -236,10 +237,13 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
 }) {
   const { t, locale } = useI18n();
   const { session } = useProduct();
+  const cache = useQueryClient();
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
   const viewer = resourceViewerKey(session, workspace);
   const page = usePoolPage(query);
   const [view, setView] = useState<DrawerView>();
+  const [archived, setArchived] = useState(false);
+  const [lifecycleFeedback, setLifecycleFeedback] = useState<string>();
   const [blocked, setBlocked] = useState(false);
   const [availabilityLocks, setAvailabilityLocks] = useState<Set<string>>(() => new Set());
   const [selectedBuyerID, setSelectedBuyerID] = useState("");
@@ -252,12 +256,15 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
   const allowDownstream = workspace?.operator.kind !== "channel";
   const buyerTargets = allowDownstream ? (pricingPool.targets ?? []).filter(target => target.buyer_id) : [];
   const buyerID = buyerTargets.some(target => target.buyer_id === selectedBuyerID) ? selectedBuyerID : "";
-  const path = workspacePath(operatorID, resource, {
+  const path = archived
+    ? `/api/v1/operators/${encodeURIComponent(operatorID)}/model-pools/${encodeURIComponent(pool.id)}/models?${new URLSearchParams({ archived: "true", q: page.query, cursor: page.cursor })}`
+    : workspacePath(operatorID, resource, {
     pool_id: pool.id, q: page.query, cursor: page.cursor,
     ...(pricing && { price_summary: "true", buyer_id: buyerID }),
   });
+  const queryKey = ["resource", path, viewer] as const;
   const data = useQuery({
-    queryKey: ["resource", path, viewer],
+    queryKey,
     queryFn: ({ signal }) => request(path, ResourcePageSchema, { signal }),
     refetchInterval: query => pricing ? pricingRefetchInterval(query.state.data) : false,
   });
@@ -277,6 +284,7 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
   const canOperate = (operation: Operation) => canRunOperatorAction(workspace, operation.path) &&
     (!operation.permission || permissions.includes("*") || permissions.includes(operation.permission));
   const editOperation = !pricing && canEditTechnology ? data.data?.operations.find(operation => operation.name === "save" && canOperate(operation)) : undefined;
+  const canChangeLifecycle = resource === "catalog" && canEditTechnology && canRunOperatorAction(workspace, path);
   const routePath = workspacePath(operatorID, "routes", { pool_id: pool.id });
   const configureCatalogRoute = resource === "catalog" && canEditTechnology && canReadResource(workspace, "routes") && canRunOperatorAction(workspace, routePath);
   const mayChooseBuyer = pricing && buyerTargets.length > 0;
@@ -304,6 +312,18 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
   function back() {
     if (!locked) setView(undefined);
   }
+  function switchArchive(next: boolean, search = page.query) {
+    if (locked || next === archived) return;
+    setArchived(next);
+    page.search(search);
+    setLifecycleFeedback(undefined);
+  }
+  function savedLifecycle(row: Entity, wasArchived: boolean) {
+    cache.setQueryData<ResourcePage>(queryKey, previous => previous && { ...previous, items: previous.items.filter(item => item.id !== row.id) });
+    setLifecycleFeedback(wasArchived ? "模型已恢复，仍未开放" : "模型已归档");
+    setBlocked(false);
+    setView(undefined);
+  }
   useLayoutEffect(() => {
     if (view) {
       const panel = returnButton.current?.closest('[role="dialog"]');
@@ -327,7 +347,8 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
   const dialogDescription = view ? [pool.name, subject].filter(Boolean).join(" · ") : t("{count} 个公开模型", { count: pool.model_count });
 
   let content: ReactNode;
-  if (view?.kind === "add-models") content = <PublicModelBatchForm operatorID={operatorID} poolID={pool.id} onBlockedChange={setBlocked} />;
+  if (view?.kind === "add-models") content = <PublicModelBatchForm operatorID={operatorID} poolID={pool.id} onBlockedChange={setBlocked}
+    onArchivedModel={name => { switchArchive(true, name); back(); }} />;
   if (view?.kind === "edit-pool") content = <EditPool operatorID={operatorID} pool={pool} onBlockedChange={setBlocked} onSaved={saved => { onPoolSaved(saved); setBlocked(false); setView(undefined); }} />;
   if (view?.kind === "multipliers") content = canUpdatePricing
     ? <ModelPoolPricingForm operatorID={operatorID} pool={pricingPool} allowDownstream={allowDownstream} officialBasis={workspace?.operator.kind === "platform"} onBlockedChange={setBlocked} />
@@ -336,7 +357,14 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
   if (view?.kind === "price") content = <PoolModelPricingDetail key={view.row.id} operatorID={operatorID} model={view.row} viewer={viewer}
     mayEdit={canUpdatePricing} allowDownstream={allowDownstream} allowFollow={workspace?.operator.kind !== "platform"} buyerID={buyerID}
     onBlockedChange={setBlocked} />;
-  if (view?.kind === "edit-model" || view?.kind === "route") content = <OperationForm operation={{ ...view.operation, label: viewLabel! }}
+  if (view?.kind === "edit-model") content = <PublicModelCapabilityForm operatorID={operatorID} model={view.row} onBlockedChange={setBlocked} />;
+  if (view?.kind === "archive-model" || view?.kind === "restore-model") {
+    const row = view.row;
+    const restoring = view.kind === "restore-model";
+    content = <PublicModelLifecycleForm key={view.kind} action={restoring ? "restore" : "archive"} operatorID={operatorID} model={row}
+      onBlockedChange={setBlocked} onSaved={() => savedLifecycle(row, restoring)} />;
+  }
+  if (view?.kind === "route") content = <OperationForm operation={{ ...view.operation, label: viewLabel! }}
     row={view.row} operatorID={operatorID} routingPoolID={pool.id} embedded onBlockedChange={setBlocked} onAbandon={back} />;
   if (view?.kind === "catalog-route") content = <CatalogPoolRoute operatorID={operatorID} poolID={pool.id} row={view.row} viewer={viewer}
     onBlockedChange={setBlocked} onClose={back} permissions={permissions} />;
@@ -359,10 +387,11 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
     </div>
   </details>;
 
-  return <OperatorPanel open compactHeader title={title} description={dialogDescription} blocked={locked} close={close} onEscape={view?.kind === "add-models" ? back : undefined}>
+  const escapeBack = view && ["add-models", "edit-model", "archive-model", "restore-model"].includes(view.kind);
+  return <OperatorPanel open compactHeader title={title} description={dialogDescription} blocked={locked} close={close} onEscape={escapeBack ? back : undefined}>
     <div hidden={!!view} className="space-y-4">
       {!pricing && (allowManage || editOperation && resource === "routes" || pool.description) && <div className="flex flex-wrap items-center gap-2">
-        {allowManage && <Button type="button" disabled={locked} onClick={event => drill({ kind: "add-models" }, event.currentTarget)}>
+        {allowManage && !archived && <Button type="button" disabled={locked} onClick={event => drill({ kind: "add-models" }, event.currentTarget)}>
           {t("批量添加公开模型")}
         </Button>}
         {resource === "routes" && editOperation && <Button type="button" variant="secondary" disabled={locked} onClick={event => drill({ kind: "route", operation: editOperation }, event.currentTarget)}>
@@ -371,8 +400,12 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1">{descriptionControl}{settings}</div>
       </div>}
       <div className="flex flex-wrap items-center gap-2">
+        {resource === "catalog" && <div role="group" aria-label={t("公开模型")} className="flex flex-wrap gap-1">
+          <Button type="button" size="sm" variant={archived ? "ghost" : "secondary"} aria-pressed={!archived} disabled={locked} onClick={() => switchArchive(false)}>{t("池内模型")}</Button>
+          <Button type="button" size="sm" variant={archived ? "secondary" : "ghost"} aria-pressed={archived} disabled={locked} onClick={() => switchArchive(true)}>{t("已归档")}</Button>
+        </div>}
         <div className="w-full min-w-0 sm:min-w-48 sm:flex-1">
-          <PoolSearch initialQuery={query} label={t("搜索池内模型")} onSearch={page.search} disabled={locked} />
+          <PoolSearch key={archived ? "archived" : "current"} initialQuery={page.query} label={t("搜索池内模型")} onSearch={page.search} disabled={locked} />
         </div>
         {mayChooseBuyer && <select aria-label={t("售价对象")} value={buyerID}
           className="min-h-11 min-w-0 flex-1 rounded-control border border-hairline bg-canvas-raised px-3 text-sm text-ink sm:max-w-48 sm:flex-none"
@@ -384,12 +417,14 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
       </div>
       {pool.description && <p id={descriptionID} hidden={!showDescription}
         className="max-h-52 overflow-y-auto whitespace-pre-wrap border-l-2 border-hairline pl-3 text-sm text-ink-secondary [overflow-wrap:anywhere]">{pool.description}</p>}
+      {lifecycleFeedback && <p role="status" className="text-sm text-success">{t(lifecycleFeedback)}</p>}
       {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : <>
-        {!data.data.items.length ? <Empty>{t("当前筛选下没有记录。")}</Empty> : pricing
+        {!data.data.items.length ? <Empty>{t(archived && !page.query ? "此池暂无已归档模型" : "当前筛选下没有记录。")}</Empty> : pricing
           ? <PoolPricingRows items={data.data.items} open={(row, button) => drill({ kind: "price", row }, button)} />
           : <PoolTechnologyRows items={data.data.items} operatorID={operatorID} resource={resource}
           blocked={locked} onAvailabilityBlockedChange={availabilityBlock}
-          edit={editOperation && ((row, button) => drill({ kind: resource === "routes" ? "route" : "edit-model", operation: editOperation, row }, button))}
+          edit={editOperation && ((row, button) => drill(resource === "routes" ? { kind: "route", operation: editOperation, row } : { kind: "edit-model", row }, button))}
+          changeLifecycle={canChangeLifecycle ? (row, action, button) => drill({ kind: action === "archive" ? "archive-model" : "restore-model", row }, button) : undefined}
           configureRoute={configureCatalogRoute ? (row, button) => drill({ kind: "catalog-route", row }, button) : undefined} />}
         <PoolPages page={page} next={data.data.next_cursor} count={data.data.items.length} disabled={locked} />
       </>}

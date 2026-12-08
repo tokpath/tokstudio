@@ -1,4 +1,4 @@
-import { addPublicDraft, openModelPricing } from "./public-model-draft";
+import { addPublicDraft, bindFixtureModelRoute, openModelPricing } from "./public-model-draft";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -36,11 +36,18 @@ test("operators prepare multimodal prices and manage packages without notificati
   expect(createdPool.ok()).toBe(true);
   await page.reload();
   const modelID = await addPublicDraft(page, base, model, poolName, (await createdPool.json()).id);
+  const lab = f.model_mock_url || f.personas?.platform?.lab_url || process.env.TOKENHUB_MODEL_MOCK_URL;
+  expect(lab, "isolated model service URL").toBeTruthy();
+  await bindFixtureModelRoute(page, base, modelID, lab, ["chat", "responses"]);
+  await page.reload();
+  await page.getByRole("button", { name: `${poolName} 查看池内模型`, exact: true }).click();
   await page.getByRole("row").filter({hasText:model}).getByRole("button",{name:"编辑模型",exact:true}).click();
   let panel=page.getByRole("dialog").last();
-  await panel.getByRole("checkbox",{name:"对话",exact:true}).check();
-  await panel.getByRole("checkbox",{name:"Responses",exact:true}).check();
-  await submit(page,panel,"编辑模型",`${base}/catalog`);
+  const openCapabilities = panel.getByRole("group", { name: "对客户开放的能力" });
+  await expect(openCapabilities.getByText("跟随已启用的线路", { exact: true })).toBeVisible();
+  await expect(openCapabilities.getByText("对话", { exact: true })).toBeVisible();
+  await expect(openCapabilities.getByText("Responses", { exact: true })).toBeVisible();
+  await expect(openCapabilities.getByRole("checkbox")).toHaveCount(0);
 
   await page.goto(`/manage/${f.operator_id}/pricing`);
   panel = await openModelPricing(page, model, false, poolName);

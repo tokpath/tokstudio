@@ -183,20 +183,54 @@ func (a *Application) modelPoolModels(c *gin.Context) {
 	a.catalogResource(c, op, actor, "catalog", page("公开模型"), "/api/v1/operators/"+op.ID+"/catalog")
 }
 
+func (a *Application) publicModelArchive(c *gin.Context, op organization.Operator, archive bool) {
+	var input struct {
+		ExpectedVersion *uint64 `json:"expected_version"`
+	}
+	if !body(c, &input) {
+		return
+	}
+	if input.ExpectedVersion == nil {
+		handleError(c, catalog.ErrInvalidInput)
+		return
+	}
+	ctx, id := c.Request.Context(), c.Param("id")
+	raw, err := a.command(c, "catalog-"+c.Param("action")+":"+op.ID+":"+id, input, func(tx *gorm.DB) (any, error) {
+		cat := a.Catalog.WithDB(tx)
+		if archive {
+			_, err := cat.ArchivePublicModel(ctx, op.ID, id, *input.ExpectedVersion)
+			return commandResult(id, "archived"), err
+		}
+		if _, err := cat.RestorePublicModel(ctx, op.ID, id, *input.ExpectedVersion); err != nil {
+			return nil, err
+		}
+		return commandResult(id, "restored"), a.refreshOfficialPoolPrices(ctx, tx, true, []string{id})
+	})
+	jsonResponse(c, raw, err)
+}
+
 func (a *Application) catalogResourceModels(c *gin.Context, page gin.H, operator string) ([]catalog.PublicModel, error) {
 	ctx := c.Request.Context()
 	poolID := c.Param("poolId")
 	if poolID == "" {
 		poolID = c.Query("pool_id")
 	}
+	archivedParam := c.Query("archived")
+	if archivedParam != "" && archivedParam != "true" && archivedParam != "false" || archivedParam == "true" && c.Param("resource") != "catalog" {
+		return nil, catalog.ErrInvalidInput
+	}
+	archived := archivedParam == "true"
 	if poolID == "" {
+		if archived {
+			return a.Catalog.AdminArchivedModels(ctx, operator)
+		}
 		return a.Catalog.AdminModels(ctx, operator)
 	}
 	search, cursor := strings.TrimSpace(c.Query("q")), c.Query("cursor")
 	if !validModelPoolID(poolID) || len(search) > 200 || strings.ContainsRune(search, 0) || len(cursor) > 1024 || strings.ContainsRune(cursor, 0) {
 		return nil, catalog.ErrInvalidInput
 	}
-	rows, err := a.Catalog.AdminModelsInPoolPage(ctx, operator, poolID, search, cursor, modelPoolPageSize+1)
+	rows, err := a.Catalog.AdminModelsInPoolPage(ctx, operator, poolID, search, cursor, modelPoolPageSize+1, archived)
 	if err != nil {
 		return nil, err
 	}

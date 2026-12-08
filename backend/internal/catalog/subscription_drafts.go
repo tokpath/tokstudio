@@ -89,7 +89,7 @@ func (s CommerceCatalog) prepareInitialSubscriptionRoute(ctx context.Context, ac
 	if err != nil {
 		return err
 	}
-	if model.Identity != draft.Model || !SupplierSupportsModel(draft, model) {
+	if model.ArchivedAt != nil || model.Identity != draft.Model || !SupplierSupportsModel(draft, model) {
 		return nil
 	}
 	routes, err := s.upstreams(ctx, model.ID)

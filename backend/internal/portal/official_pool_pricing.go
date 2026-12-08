@@ -130,7 +130,7 @@ LEFT JOIN refs r ON r.public_model_id=m.id
 JOIN model_directory_rows d ON d.provider=COALESCE(NULLIF(m.definition->>'official_provider',''),r.provider)
  AND d.model_id=COALESCE(NULLIF(m.definition->>'official_model',''),r.model)
 CROSS JOIN model_directory_settings settings
-WHERE m.id IN ? AND settings.id='platform'`, ids, ids).Scan(&rows).Error
+WHERE m.id IN ? AND m.archived_at IS NULL AND settings.id='platform'`, ids, ids).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}

@@ -10,7 +10,7 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
  const noCacheWrite={properties:{cache_write:{maxItems:0}}};
  schemas.BillingItem={...obj({modality:{enum:['all','text','image','audio','video']},template:{enum:['tokens','images','megapixels','characters','seconds']},variants:array(ref('BillingVariant')),cache_write:cacheWrite},['modality','template']),if:{properties:{template:{const:'tokens'}}},else:noCacheWrite};
  schemas.BillingProfile=obj({input:{anyOf:[array(ref('BillingItem')),{type:'null'}]},output:{anyOf:[array({allOf:[ref('BillingItem'),noCacheWrite]}),{type:'null'}]}},[]);
- schemas.PublicModelInput=obj({id:str,identity:str,display_name:str,enabled:bool,capabilities:array(ref('PublicCapability'))});
+ schemas.PublicModelInput=obj({id:str,identity:str,display_name:str,enabled:bool,pool_id:uuid,call_name:str,capability_mode:{enum:['route','manual']},capabilities:array(ref('PublicCapability'))},['id']);
  schemas.RouteBindingInput=obj({id:str,supplier_model_id:str,enabled:bool},['supplier_model_id','enabled']);
  schemas.RouteConfiguration=obj({route:obj({public_model_id:str,strategy:{enum:['priority','lowest_latency','lowest_cost']},bindings:array(ref('RouteBindingInput'))},['public_model_id','bindings']),expected_version:integer},['route','expected_version']);
  const supplierBaseURL={description:'Optional API Base URL for metered supplier models. Omit it or leave it empty to use the official endpoint for the selected protocol. Gemini uses /v1beta when no version is supplied. ElevenLabs accepts a base URL with or without /v1.',anyOf:[{type:'string',format:'uri'},{const:''}]};
@@ -64,7 +64,7 @@ module.exports=function({root,schemas,paths,add,obj,str,bool,integer,uuid,decima
    description:buyer?'One entry per distinct model and direct buyer pair, using the current version of that authorization. A batch supports up to 50 buyers.':'One entry per distinct model, using the current version of the operator’s own listing.'},
   effective_at:{...time,description:'One effective time for all changes. Required for a change to an existing or pending record.'},evidence:str,
  },['action','enabled','targets']);
- schemas.CatalogWrite=obj({model:ref('PublicModelInput'),expected_version:integer},['model','expected_version']);
+ schemas.CatalogWrite=obj({model:ref('PublicModelInput'),expected_version:integer,effective_at:time},['model','expected_version']);
  schemas.PricingWrite={oneOf:[
   modelPricing,
   obj({

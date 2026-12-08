@@ -15,7 +15,6 @@ it("requires a start and finite end time for promotions", () => {
   expect(() => validatePriceConfiguration({ price: { layer: "promotion", effective_at: "2026-12-01T00:00:00Z" } })).toThrow("结束时间");
 });
 
-const catalogOperation: Operation = { name:"save",label:"添加公开模型",method:"POST",path:"/api/v1/operators/operator-one/catalog",fields:[] };
 const supplierOperation:Operation={name:"model",label:"添加供应商模型",method:"POST",path:"/api/v1/operators/operator-one/providers",fields:[]};
 it("supplier setup needs protocol support and an optional reference, no price formula",()=>{
  const prepared=prepareConfiguration({supplier_model:{id:"s",credential_id:"key",provider:"openai",model:"vendor-model",enabled:true,capabilities:[{operation:"chat",streaming:true}],pricing_reference:"openai|gpt-test|chat"},expected_version:0},configurationSchema(supplierOperation)!);
@@ -23,15 +22,6 @@ it("supplier setup needs protocol support and an optional reference, no price fo
  const model=(prepared as {supplier_model:Record<string,JSONValue>}).supplier_model;
  expect(model.capabilities).toEqual([{operation:"chat",streaming:true}]);
  expect(model).not.toHaveProperty("prices");expect(model).not.toHaveProperty("endpoints");
-});
-it("keeps a public model to its name and checked capabilities", () => {
-  const prepared = prepareConfiguration({ model: { id: "public", enabled: false, route_configured: true, capabilities: [{ operation: "chat", usage_rules: [{ component: "input" }], evidence_id: "old" }] }, expected_version: 0, provider_extension: { exact: "1" } }, configurationSchema(catalogOperation)!);
-  expect(() => validateModelConfiguration(prepared)).not.toThrow();
-  expect(prepared).toEqual({ model: { id: "public", capabilities: [{ operation: "chat" }] }, expected_version: 0 });
-  expect(prepared).toMatchObject({ model: { capabilities: [{ operation: "chat" }] } });
-  const capability = (prepared as { model: { capabilities: Record<string, unknown>[] } }).model.capabilities[0];
-  expect(capability.usage_rules).toBeUndefined();
-  expect(capability.evidence_id).toBeUndefined();
 });
 it("requires complete price objects and omits publication bookkeeping and non-promotion dates", () => {
   expect(() => prepareConfiguration({ action: "price" }, configurationSchema(operation)!)).toThrow("价目与适用范围");

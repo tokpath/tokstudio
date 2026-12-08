@@ -21,6 +21,130 @@ async function mockWorkspace(page: Page, handle: (url: URL, method: string, body
   });
 }
 
+test("archives a model in its pool and restores the same record with availability off", async ({ page }) => {
+  const commands: { action: string; body: unknown }[] = [];
+  let archived = false, enabled = true, archiveVersion = 0;
+  const row = () => ({ ...model, status: archived ? "archived" : "configured", version: 8,
+    allowed_actions: [archived ? "restore" : "archive"],
+    values: { ...model.values, enabled, archive_version: archiveVersion, route_configured: true },
+  });
+  const catalog = { ...emptyPage, operations: [{ ...routeOperation, path: `${base}/catalog`, label: "编辑模型" }] };
+  await mockWorkspace(page, (url, method, body) => {
+    if (url.pathname === `${base}/model-pools`) return { items: [second] };
+    if (url.pathname === `${base}/catalog`) return { ...catalog, items: archived ? [] : [row()] };
+    if (url.pathname === `${base}/model-pools/${second.id}/models`) {
+      expect(url.searchParams.get("archived")).toBe("true");
+      expect(url.searchParams.get("q")).toBe("shared-chat");
+      return { ...catalog, items: archived ? [row()] : [] };
+    }
+    if (url.pathname === `${base}/public-model-batches`) {
+      expect(body).toEqual({ pool_id: second.id, model_ids: ["shared-chat"] });
+      return { items: [{ id: model.id, call_name: "shared-chat", status: "archived" }] };
+    }
+    const action = url.pathname.split("/").at(-1);
+    if (method === "POST" && action && ["archive", "restore"].includes(action)) {
+      expect(url.pathname).toBe(`${base}/catalog/${model.id}/${action}`);
+      commands.push({ action, body });
+      archived = action === "archive";
+      enabled = false;
+      archiveVersion++;
+      return { id: model.id, status: archived ? "archived" : "restored" };
+    }
+    if (method === "POST" && action === "availability") throw new Error("The model must stay closed after recovery");
+  });
+
+  await page.goto("/manage/platform/catalog");
+  await page.getByRole("button", { name: `${second.name} 查看池内模型`, exact: true }).click();
+  const pool = page.getByRole("dialog", { name: second.name, exact: true });
+  const modelRow = pool.getByRole("row").filter({ hasText: "shared-chat" });
+  await expect(modelRow.getByRole("switch", { name: "开放模型" })).toHaveAttribute("aria-checked", "true");
+  await modelRow.getByRole("button", { name: "归档模型", exact: true }).click();
+  const archive = page.getByRole("dialog", { name: "归档模型", exact: true });
+  await expect(archive.getByText(/模型 ID 仍保留在此池/)).toBeVisible();
+  await archive.getByRole("button", { name: "返回池内模型" }).click();
+  expect(commands).toHaveLength(0);
+  await modelRow.getByRole("button", { name: "归档模型", exact: true }).click();
+  await archive.getByRole("button", { name: "确认归档" }).click();
+  await expect(pool.getByText("模型已归档", { exact: true })).toBeVisible();
+  await expect(modelRow).toHaveCount(0);
+
+  await pool.getByRole("button", { name: "批量添加公开模型" }).click();
+  const batch = page.getByRole("dialog", { name: "批量添加公开模型" });
+  await batch.getByRole("textbox", { name: "公开模型 ID" }).fill("shared-chat");
+  await batch.getByRole("button", { name: "添加 (1)", exact: true }).click();
+  await batch.getByRole("button", { name: "已归档，可在已归档中恢复" }).click();
+  await expect(pool.getByRole("button", { name: "已归档", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(pool.getByRole("searchbox")).toHaveValue("shared-chat");
+  await expect(modelRow).toBeVisible();
+  await expect(modelRow.getByRole("switch")).toHaveCount(0);
+  await modelRow.getByRole("button", { name: "恢复模型" }).click();
+  const restore = page.getByRole("dialog", { name: "恢复模型", exact: true });
+  await expect(restore.getByText(/恢复后模型保持停用/)).toBeVisible();
+  await restore.getByRole("button", { name: "确认恢复" }).click();
+  await expect(pool.getByText("模型已恢复，仍未开放", { exact: true })).toBeVisible();
+  await expect(modelRow).toHaveCount(0);
+  await pool.getByRole("button", { name: "池内模型", exact: true }).click();
+  await expect(modelRow.getByRole("switch", { name: "开放模型" })).toHaveAttribute("aria-checked", "false");
+  expect(commands).toEqual([{ action: "archive", body: { expected_version: 0 } }, { action: "restore", body: { expected_version: 1 } }]);
+});
+
+test("shows routed capabilities read-only, restricts the manual list and can return to route mode", async ({ page }) => {
+  const routeCapabilities = [{ operation: "chat" }, { operation: "responses" }];
+  type Mode = "route" | "manual";
+  type Draft = { model: { id: string; capability_mode: Mode; capabilities?: typeof routeCapabilities }; expected_version: number; effective_at?: string };
+  const writes: Draft[] = [];
+  let version = 8, mode: Mode = "route", capabilities = routeCapabilities;
+  await mockWorkspace(page, (url, method, body) => {
+    if (url.pathname === `${base}/model-pools`) return { items: [second] };
+    if (url.pathname !== `${base}/catalog`) return;
+    if (method === "POST") {
+      const { configuration } = body as { configuration: Draft };
+      writes.push(configuration);
+      mode = configuration.model.capability_mode;
+      capabilities = configuration.model.capabilities ?? routeCapabilities;
+      version++;
+      return { id: model.id, status: "announced" };
+    }
+    return { ...emptyPage, operations: [{ ...routeOperation, path: `${base}/catalog`, label: "编辑模型" }],
+      items: [{ ...model, version, values: { ...model.values, enabled: true, route_configured: true, capability_mode: mode,
+        capabilities, route_capabilities: routeCapabilities, capability_effective_at_required: true,
+      } }],
+    };
+  });
+
+  await page.goto("/manage/platform/catalog");
+  await page.getByRole("button", { name: `${second.name} 查看池内模型`, exact: true }).click();
+  const edit = page.getByRole("button", { name: "编辑模型", exact: true });
+  await edit.click();
+  const editor = page.getByRole("dialog", { name: "编辑模型", exact: true });
+  const scope = editor.getByRole("group", { name: "对客户开放的能力" });
+  await expect(scope.getByText("跟随已启用的线路", { exact: true })).toBeVisible();
+  await expect(scope.getByText("对话", { exact: true })).toBeVisible();
+  await expect(scope.getByText("Responses", { exact: true })).toBeVisible();
+  await expect(scope.getByRole("checkbox")).toHaveCount(0);
+  await scope.getByRole("button", { name: "手动调整能力" }).click();
+  await expect(scope.getByRole("checkbox")).toHaveCount(2);
+  await scope.getByRole("checkbox", { name: "Responses", exact: true }).uncheck();
+  const save = editor.getByRole("button", { name: "保存", exact: true });
+  await expect(save).toBeDisabled();
+  await editor.getByLabel("生效时间").fill("2030-06-01T10:00");
+  await save.click();
+  await expect(editor.getByText("变更已安排生效", { exact: true })).toBeVisible();
+  expect(writes[0]).toMatchObject({ model: { id: model.id, capability_mode: "manual", capabilities: [{ operation: "chat" }] }, expected_version: 8, effective_at: expect.any(String) });
+  await editor.getByRole("button", { name: "返回池内模型" }).click();
+
+  await edit.click();
+  await expect(scope.getByText("手动选择", { exact: true })).toBeVisible();
+  await expect(scope.getByText("Responses", { exact: true })).toHaveCount(0);
+  await scope.getByRole("button", { name: "回到随路由" }).click();
+  await expect(scope.getByText("Responses", { exact: true })).toBeVisible();
+  await editor.getByLabel("生效时间").fill("2030-06-01T10:15");
+  await save.click();
+  await expect(editor.getByText("变更已安排生效", { exact: true })).toBeVisible();
+  expect(writes[1]).toMatchObject({ model: { id: model.id, capability_mode: "route" }, expected_version: 9, effective_at: expect.any(String) });
+  expect(writes[1].model).not.toHaveProperty("capabilities");
+});
+
 test("scopes same-name drafts and in-place route choices to the selected pool", async ({ page }, info) => {
   const reads: URL[] = [];
   const writes: unknown[] = [];

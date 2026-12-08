@@ -52,12 +52,12 @@ it("consumes Escape before a pending enclosing dialog listener can dismiss the e
 });
 function show(operation:Operation,row?:Entity){const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<I18nProvider><Locales/><QueryClientProvider client={cache}><OperationForm operation={operation} operatorID="operator-one" row={row}/></QueryClientProvider></I18nProvider>)}
 const route:Operation={name:"route",label:"保存路由",method:"POST",path:"/api/v1/operators/operator-one/routes",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]};
-it("generates binding and price IDs and leaves the public model ID for an author",()=>{
- const price=configurationSchema({...route,path:"/api/v1/operators/operator-one/pricing",name:"default_price"})!,schema=configurationSchema(route)!,catalog=configurationSchema({...route,path:"/api/v1/operators/operator-one/catalog"})!;
+it("generates binding and price IDs",()=>{
+ const price=configurationSchema({...route,path:"/api/v1/operators/operator-one/pricing",name:"default_price"})!,schema=configurationSchema(route)!;
  const binding=schema.fields!.route.fields!.bindings.item!;
  const first=configDefaults(binding)as{id:string},second=configDefaults(binding)as{id:string};
  expect(first.id).toMatch(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);expect(second.id).not.toBe(first.id);
- expect(configDefaults(price)).toMatchObject({price:{id:expect.stringMatching(/^[\da-f-]{36}$/)}});expect(configDefaults(catalog)).toMatchObject({model:{id:""}});
+ expect(configDefaults(price)).toMatchObject({price:{id:expect.stringMatching(/^[\da-f-]{36}$/)}});
 });
 it("retains generated binding IDs through input and locale changes and preserves an existing binding ID",async()=>{
  const inherited={max_concurrent:0,failure_threshold:0,unknown_usage_threshold:0,recovery_successes:0,cooldown_seconds:0};

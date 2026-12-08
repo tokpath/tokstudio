@@ -55,7 +55,7 @@ func (s CommerceCatalog) ModelPoolsByID(ctx context.Context, ids []string) ([]Mo
 
 func (s CommerceCatalog) ResolvePoolModel(ctx context.Context, poolID, callName string) (PublicModel, error) {
 	var row catalogJSONRow
-	if err := s.DB.WithContext(ctx).Table("tokenhub_public_models").Where("pool_id=? AND call_name=?", poolID, callName).Take(&row).Error; err != nil {
+	if err := s.publicModelRows(ctx).Where("m.pool_id=? AND m.call_name=?", poolID, callName).Take(&row).Error; err != nil {
 		return PublicModel{}, err
 	}
 	return row.publicModel()
@@ -164,7 +164,7 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 	if err != nil {
 		return nil, err
 	}
-	query = query.Select(`p.*, (SELECT count(*) FROM tokenhub_public_models m WHERE m.pool_id=p.id) AS model_count,
+	query = query.Select(`p.*, (SELECT count(*) FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL) AS model_count,
 		COALESCE(l.enabled,false) AS listing_enabled,COALESCE(l.version,0) AS listing_version,
 		COALESCE(g.enabled,false) AS authorization_enabled,COALESCE(g.version,0) AS authorization_version`).
 		Joins("LEFT JOIN tokenhub_model_pool_listings l ON l.pool_id=p.id AND l.operator_id=?", operator).
@@ -174,7 +174,7 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 	}
 	if search = strings.ToLower(strings.TrimSpace(search)); search != "" {
 		query = query.Where(`(strpos(lower(p.name),?)>0 OR p.id=? OR EXISTS
-			(SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=p.id AND strpos(lower(m.call_name),?)>0))`, search, search, search)
+			(SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL AND strpos(lower(m.call_name),?)>0))`, search, search, search)
 	}
 	if after != "" {
 		query = query.Where("p.id>?", after)
@@ -198,25 +198,30 @@ func (s CommerceCatalog) PublishedPools(ctx context.Context, operator string) ([
 	return pools, err
 }
 
-func (s CommerceCatalog) AdminModelsInPoolPage(ctx context.Context, actor, poolID, search, after string, limit int) ([]PublicModel, error) {
+func (s CommerceCatalog) AdminModelsInPoolPage(ctx context.Context, actor, poolID, search, after string, limit int, archived bool) ([]PublicModel, error) {
 	if !s.platform(actor) {
 		return nil, ErrCatalogForbidden
 	}
 	if _, err := s.ModelPool(ctx, poolID); err != nil {
 		return nil, err
 	}
-	query := s.DB.WithContext(ctx).Table("tokenhub_public_models").Where("pool_id=?", poolID)
+	query := s.publicModelRows(ctx).Where("m.pool_id=?", poolID)
+	if archived {
+		query = query.Where("m.archived_at IS NOT NULL")
+	} else {
+		query = query.Where("m.archived_at IS NULL")
+	}
 	if search = strings.ToLower(strings.TrimSpace(search)); search != "" {
-		query = query.Where("strpos(lower(call_name),?)>0 OR id=?", search, search)
+		query = query.Where("strpos(lower(m.call_name),?)>0 OR m.id=?", search, search)
 	}
 	if after != "" {
-		query = query.Where("call_name>?", after)
+		query = query.Where("m.call_name>?", after)
 	}
 	if limit > 0 {
 		query = query.Limit(limit)
 	}
 	var rows []catalogJSONRow
-	if err := query.Order("call_name").Find(&rows).Error; err != nil {
+	if err := query.Order("m.call_name").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	models := make([]PublicModel, 0, len(rows))

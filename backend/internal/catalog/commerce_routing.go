@@ -91,7 +91,7 @@ func validRouteStrategy(strategy string) bool {
 	return strategy == "priority" || strategy == "lowest_latency" || strategy == "lowest_cost"
 }
 func (s CommerceCatalog) writeRoutingPolicy(ctx context.Context, p RoutingPolicy, expected uint64) error {
-	if _, e := s.PublicModel(ctx, p.ModelID); e != nil {
+	if _, e := s.activePublicModel(ctx, p.ModelID); e != nil {
 		return e
 	}
 	p.Version = expected + 1

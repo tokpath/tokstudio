@@ -937,41 +937,6 @@ it("reads the locked EVM asset for FX visibility even when no money currency fie
   expect(screen.getByLabelText(/实际估值来源/,{selector:"input"})).toBeTruthy();
 });
 
-it("asks only for a public model's name and capabilities", async () => {
-  show({ name: "save", label: "添加公开模型", method: "POST", path: "/api/v1/operators/operator-one/catalog", fields: [{ name: "configuration", label: "配置 JSON", kind: "json", required: true }] });
-  expect(screen.queryByLabelText("计划生效时间（修订已开放模型时填写）", { exact: false })).toBeNull();
-  expect(screen.getByLabelText("生效时间", { exact: true })).toBeTruthy();
-  expect(screen.queryByRole("radiogroup", { name: "开放模型" })).toBeNull();
-  expect(screen.queryByLabelText("客户看到的模型名称", { exact: true })).toBeNull();
-  expect(screen.queryByRole("heading", {name:"提交前核对"})).toBeNull();
-  expect(screen.queryByRole("heading", { name: "怎么计费" })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "保存前确认" })).toBeNull();
-  expect(screen.queryByLabelText("完整技术配置 JSON")).toBeNull();
-  fireEvent.change(screen.getByLabelText("公开模型标识", { exact: true }), { target: { value: "gpt" } });
-  fireEvent.click(screen.getByRole("checkbox", { name: "对话", exact: true }));
-  const fetch = vi.fn(async () => new Response(JSON.stringify({ id: "gpt", status: "saved" }), { status: 200 }));
-  vi.stubGlobal("fetch", fetch);
-  fireEvent.click(screen.getByRole("button", { name: "添加公开模型", exact: true }));
-  await waitFor(() => expect(fetch).toHaveBeenCalled());
-  const saved = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).configuration;
-  expect(saved.model.capabilities).toEqual([{ operation: "chat" }]);
-  expect(saved.model.enabled).toBeUndefined();
-});
-
-it("lets a model form be closed when the submit result is unknown", async () => {
-  const close = vi.fn(), blocked = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("connection lost")));
-  mount({ name: "save", label: "添加公开模型", method: "POST", path: "/api/v1/operators/operator-one/catalog", fields: [{ name: "configuration", label: "配置 JSON", kind: "json", required: true }] }, { onClose: close, onAbandon: close, onBlockedChange: blocked });
-  fireEvent.change(screen.getByLabelText("公开模型标识", { exact: true }), { target: { value: "gpt-sol" } });
-  fireEvent.click(screen.getByRole("checkbox", { name: "对话", exact: true }));
-  fireEvent.click(screen.getByRole("button", { name: "添加公开模型", exact: true }));
-  await screen.findByRole("button", { name: "放弃并关闭", exact: true });
-  await waitFor(() => expect(blocked).toHaveBeenLastCalledWith(false));
-  expect((screen.getByRole("button", { name: "关闭", exact: true }) as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "放弃并关闭", exact: true }));
-  expect(close).toHaveBeenCalled();
-});
-
 it("publishes procurement tiers through named controls and previews exact ATG",async()=>{
   const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"quote",status:"published"}),{status:200}));vi.stubGlobal("fetch",fetch);
   show({name:"quote",label:"发布阶梯报价",method:"POST",path:"/api/v1/operators/operator-one/procurement",fields:[{name:"action",label:"办理类型",kind:"hidden",default_value:"quote"},{name:"gift_tiers",label:"阶梯赠送",kind:"json",required:true,default_value:[{from_money:"0",gift_percent:"0"},{from_money:"1000",gift_percent:"1"},{from_money:"2000",gift_percent:"2"}]}]});

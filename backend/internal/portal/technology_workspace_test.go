@@ -24,6 +24,9 @@ func TestPostgresTechnologyRoutesLoadOrderRemoveAndProtectCapabilities(t *testin
 			t.Fatal(e)
 		}
 	}
+	if err := f.a.DB.Exec("UPDATE tokenhub_public_models SET definition=definition-'capability_mode' WHERE id='tech-chat'").Error; err != nil {
+		t.Fatal(err)
+	}
 	for i, id := range []string{"primary", "backup", "embedding-only"} {
 		if _, e := f.a.Catalog.SaveCredential(ctx, operator, id, id, "Supplier "+id, "synthetic-key", true, 0); e != nil {
 			t.Fatal(e)
@@ -43,8 +46,8 @@ func TestPostgresTechnologyRoutesLoadOrderRemoveAndProtectCapabilities(t *testin
 		return out
 	}
 	refs := read("/references/supplier-models?public_model_id=tech-chat")["items"].([]any)
-	if len(refs) != 2 {
-		t.Fatal("picker offered an incompatible supplier model", refs)
+	if len(refs) != 3 {
+		t.Fatal("picker hid a supplier usable for a new capability", refs)
 	}
 	saveRoute := func(version int, ids ...string) (int, map[string]any) {
 		bindings := []map[string]any{}
@@ -99,9 +102,13 @@ func TestPostgresTechnologyRoutesLoadOrderRemoveAndProtectCapabilities(t *testin
 	if bindings := defaults()["route_bindings"].([]any); len(bindings) != 1 || bindings[0].(map[string]any)["supplier_model_id"] != "backup" {
 		t.Fatal("removed route returned to configuration", bindings)
 	}
-	status, out, _ = f.call(t, "POST", base+"/routes", map[string]any{"route": map[string]any{"public_model_id": "tech-chat", "bindings": []map[string]any{{"supplier_model_id": "embedding-only", "enabled": true}}}, "expected_version": 3}, uuid.NewString())
-	if status < 400 || defaults()["routing_version"] != float64(3) {
-		t.Fatal("incompatible binding was accepted or mutated the valid policy", status, out)
+	save(3, "backup", "embedding-only")
+	if defaults()["routing_version"] != float64(4) {
+		t.Fatal("the new capability's route was not saved")
+	}
+	model, err := f.a.Catalog.PublicModel(ctx, "tech-chat")
+	if err != nil || model.CapabilityMode != catalog.PublicCapabilitiesManual || len(model.Capabilities) != 1 || model.Capabilities[0].Operation != modelruntime.Chat || len(model.RouteCapabilities) != 2 {
+		t.Fatal("preparing an additional supplier changed the existing manual public scope", model, err)
 	}
 
 	// Independent first saves of the same model must commit one complete configuration.

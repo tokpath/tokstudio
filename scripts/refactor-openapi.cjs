@@ -561,11 +561,16 @@ add('post',poolsPath,'Create or edit a pool’s name and description','ModelPool
 },['name']),'browser',setupAccess);
 add('delete',poolPath,'Remove an unused model pool','CommandResult',obj({expected_version:integer}),'browser',setupAccess);
 const poolMembers=add('get',poolPath+'/models','Browse public model records and their technical configuration in one pool','ResourcePage',null,'browser',setupAccess);
-poolMembers.parameters.push(query('q','Search by call name or record ID.'),query('cursor','Next page cursor.'));
+const archiveFilter={...query('archived','Select archived public models. Defaults to current models.'),schema:{type:'boolean',default:false}};
+poolMembers.parameters.push(query('q','Search by call name or record ID.'),query('cursor','Next page cursor.'),archiveFilter);
+poolMembers.description='Rows include the capability mode, current capabilities, route capabilities and archive_version. Archive and restore use archive_version for optimistic concurrency.';
+for(const [action,summary] of [['archive','Archive a public model, preserving its pool call name and billing history'],['restore','Restore the original public model in the disabled state']]){
+  add('post',setupBase+'catalog/{id}/'+action,summary,'CommandResult',obj({expected_version:{...integer,description:'The archive_version returned by the catalog row.'}}),'browser',setupAccess);
+}
 const poolFlag={enabled:bool,expected_version:integer,effective_at:timestamp,evidence:str};
 add('post',poolPath+'/listing','Publish or withdraw a pool for this operator','CommandResult',obj(poolFlag,['enabled','expected_version']),'browser',poolSales);
 add('post',poolPath+'/authorization','Grant or withdraw access to a whole pool for one direct child','CommandResult',obj({...poolFlag,buyer_id:uuid},['buyer_id','enabled','expected_version']),'browser',poolSales);
-paths[setupBase+'catalog'].get.parameters.push(poolFilter);
+paths[setupBase+'catalog'].get.parameters.push(poolFilter,archiveFilter);
 paths[setupBase+'routes'].get.parameters.push(poolFilter,query('model_id','Select this exact public model record.'));
 const supplierConnections=setupBase+'supplier-connections';
 const supplierConnection=supplierConnections+'/{connectionId}';
@@ -587,7 +592,7 @@ const supplierBatchRow=obj({model:str,adapter:str,operations:array(str),streamin
 schemas.SupplierModelBatchResult=obj({connection_id:str,items:array(obj({model:str,adapter:str,id:str,status:modelSetupStatus}))});
 const supplierBatch=add('post',setupBase+'supplier-model-batches','Save a supplier connection and its selected models together','SupplierModelBatchResult',obj({connection_id:str,name:str,base_url:str,api_key:{...str,writeOnly:true},adapter:str,expected_version:integer,models:idsPerBatch(supplierBatchRow)},['models']),'browser',setupAccess);
 supplierBatch.description='Select an existing connection or supply a new supplier name, API base URL and key. Each model has its own upstream ID, protocol and capabilities. This operation uses the local reference directory and does not require upstream model discovery.';
-schemas.PublicModelBatchResult=obj({items:array(obj({id:str,call_name:str,status:modelSetupStatus}))});
+schemas.PublicModelBatchResult=obj({items:array(obj({id:str,call_name:str,status:{enum:['created','existing','archived']}}))});
 add('post',setupBase+'public-model-batches','Add public models by call name within the selected pool','PublicModelBatchResult',obj({pool_id:uuid,model_ids:idsPerBatch(str)},['model_ids']),'browser',setupAccess);
 paths[setupBase+'providers'].get.parameters.push(
   {name:'sort',in:'query',required:false,schema:{type:'string',enum:['name','supplier_name','provider','model'],default:'name'}},

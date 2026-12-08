@@ -224,7 +224,7 @@ func (a *Application) references(c *gin.Context) {
 					handleError(c, err)
 					return
 				}
-				if poolID != "" && model.PoolID != poolID {
+				if model.ArchivedAt != nil || poolID != "" && model.PoolID != poolID {
 					handleError(c, gorm.ErrRecordNotFound)
 					return
 				}
@@ -555,19 +555,18 @@ func (a *Application) references(c *gin.Context) {
 			return
 		}
 		labels := supplierLabels(credentials)
-		var public *catalog.PublicModel
 		if modelID := c.Query("public_model_id"); modelID != "" && kind == "supplier-models" {
 			selected, err := a.Catalog.PublicModel(ctx, modelID)
 			if err != nil {
 				handleError(c, err)
 				return
 			}
-			public = &selected
+			if selected.ArchivedAt != nil {
+				handleError(c, gorm.ErrRecordNotFound)
+				return
+			}
 		}
 		for _, model := range models {
-			if public != nil && !public.AwaitingCapabilities() && !catalog.SupplierSupportsModel(model, *public) {
-				continue
-			}
 			if provider := c.Query("provider_id"); provider != "" && model.ProviderID != provider {
 				continue
 			}

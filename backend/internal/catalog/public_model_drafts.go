@@ -2,9 +2,9 @@ package catalog
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
 type PublicModelDraftResult struct {
@@ -31,14 +31,18 @@ func (s CommerceCatalog) CreatePublicModelDrafts(ctx context.Context, actor, poo
 		if _, err := cat.ModelPool(ctx, poolID); err != nil {
 			return false, err
 		}
-		var existing []struct{ ID, CallName string }
-		if err := cat.DB.WithContext(ctx).Table("tokenhub_public_models").Select("id,call_name").
+		type reservedName struct {
+			ID, CallName string
+			ArchivedAt   *time.Time
+		}
+		var existing []reservedName
+		if err := cat.DB.WithContext(ctx).Table("tokenhub_public_models").Select("id,call_name,archived_at").
 			Where("pool_id=? AND call_name IN ?", poolID, names).Find(&existing).Error; err != nil {
 			return false, err
 		}
-		known := make(map[string]string, len(existing))
+		known := make(map[string]reservedName, len(existing))
 		for _, model := range existing {
-			known[model.CallName] = model.ID
+			known[model.CallName] = model
 		}
 		seen := make(map[string]bool, len(names))
 		changed := false
@@ -50,8 +54,12 @@ func (s CommerceCatalog) CreatePublicModelDrafts(ctx context.Context, actor, poo
 				continue
 			}
 			seen[name] = true
-			if id := known[name]; id != "" {
-				items = append(items, PublicModelDraftResult{ID: id, CallName: name, Status: "existing"})
+			if old, exists := known[name]; exists {
+				status := "existing"
+				if old.ArchivedAt != nil {
+					status = "archived"
+				}
+				items = append(items, PublicModelDraftResult{ID: old.ID, CallName: name, Status: status})
 				continue
 			}
 			id := uuid.NewString()
@@ -78,28 +86,4 @@ func (s CommerceCatalog) CreatePublicModelDrafts(ctx context.Context, actor, poo
 // A name-only model may be bound before anyone has selected its public capabilities.
 func (m PublicModel) AwaitingCapabilities() bool {
 	return !m.Enabled && len(m.Capabilities) == 0
-}
-
-// Use only selected active bindings, so a name alone never advertises a capability.
-func (s CommerceCatalog) configureDraftCapabilities(ctx context.Context, actor string, model *PublicModel, bindings []RouteBinding) error {
-	seen := make(map[modelruntime.Operation]bool)
-	for _, binding := range bindings {
-		if !binding.Enabled {
-			continue
-		}
-		supplier, err := s.SupplierModel(ctx, binding.SupplierModelID)
-		if err != nil || !supplier.Enabled {
-			return ErrInvalidInput
-		}
-		for _, cap := range supplier.Capabilities {
-			if !seen[cap.Operation] {
-				seen[cap.Operation] = true
-				model.Capabilities = append(model.Capabilities, modelruntime.Capability{Operation: cap.Operation})
-			}
-		}
-	}
-	if len(model.Capabilities) == 0 {
-		return nil
-	}
-	return s.savePublicModel(ctx, actor, *model, model.Version)
 }

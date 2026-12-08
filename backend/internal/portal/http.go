@@ -228,7 +228,9 @@ func handleError(c *gin.Context, err error) {
 	case errors.Is(err, catalog.ErrPublicRoute):
 		status, code, msg, retry = 409, "public_route_required", "还没有可用的路由，不能对客户开放这个模型", false
 	case errors.Is(err, catalog.ErrPublicCapability):
-		status, code, msg, retry = 409, "public_capability_required", "请先勾选至少一项能力，再开放这个模型", false
+		status, code, msg, retry = 409, "public_capability_required", "请通过路由或手动选择至少一项对客户开放的能力。", false
+	case errors.Is(err, catalog.ErrPublicModelArchived):
+		status, code, msg, retry = 409, "public_model_archived", "这个模型已归档。请先在「已归档」中恢复模型。", false
 	case errors.Is(err, catalog.ErrPublicModelDisabled):
 		status, code, msg, retry = 409, "public_model_disabled", "平台尚未开放此模型。请在公开模型目录启用后，再授权或上架。", false
 	case errors.Is(err, catalog.ErrModelAuthorizationRequired):

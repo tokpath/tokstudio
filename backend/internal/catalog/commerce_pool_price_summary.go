@@ -45,7 +45,7 @@ func (s CommerceCatalog) PoolsWithInheritedPrice(ctx context.Context, seller str
 	var priced []string
 	if err := s.DB.WithContext(ctx).Raw(`
 SELECT pool.id AS pool_id FROM tokenhub_model_pools pool WHERE pool.id IN ? AND EXISTS (
- SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=pool.id AND (
+ SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=pool.id AND m.archived_at IS NULL AND (
   EXISTS (SELECT 1 FROM tokenhub_official_model_prices p WHERE p.public_model_id=m.id AND p.effective_at<=?)
   OR EXISTS (
    SELECT 1 FROM (
@@ -136,7 +136,7 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 		if err != nil && !errors.Is(err, ErrPriceUnavailable) {
 			return nil, err
 		}
-		if err == nil && price.CoversModel(model) {
+		if err == nil && (price.CoversModel(model) || price.CoversAnyRoutedOperation(model)) {
 			summary.Status = "inherited"
 			key := poolSummaryModelKey{scope.Key(), model.ID}
 			_, hasLegacyOverride := source.rules[key.scope].Rule.ModelMultipliers[model.ID]

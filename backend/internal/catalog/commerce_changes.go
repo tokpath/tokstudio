@@ -112,12 +112,33 @@ func (c ChangeController) schedule(ctx context.Context, actor, kind, resource, e
 				return ErrCatalogVersion
 			}
 		}
+		if kind == "price" && resource != "*" {
+			if _, err := tx.activePublicModel(ctx, resource); err != nil {
+				return err
+			}
+		}
 		if kind == "model" {
-			current, err := tx.PublicModel(ctx, resource)
+			current, err := tx.activePublicModel(ctx, resource)
 			if err != nil {
 				return err
 			}
+			if current.Version != expected {
+				return ErrCatalogVersion
+			}
 			if err = tx.requireNoPendingModelPricing(ctx, current); err != nil {
+				return err
+			}
+			candidate, ok := payload.(PublicModel)
+			if !ok {
+				return ErrInvalidInput
+			}
+			if err = preparePublicCapabilities(&candidate, &current); err != nil {
+				return err
+			}
+			candidate.ArchiveVersion = current.ArchiveVersion
+			candidate.RouteCapabilities = nil
+			raw, err = json.Marshal(candidate)
+			if err != nil {
 				return err
 			}
 		}
@@ -522,7 +543,7 @@ func (c ChangeController) EmergencyDisablePublicModel(ctx context.Context, actor
 		return out, ErrCatalogForbidden
 	}
 	e := c.Catalog.mutate(ctx, func(tx CommerceCatalog) error {
-		m, e := tx.PublicModel(ctx, id)
+		m, e := tx.activePublicModel(ctx, id)
 		if e != nil {
 			return e
 		}

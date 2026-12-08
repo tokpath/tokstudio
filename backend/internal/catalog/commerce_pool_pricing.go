@@ -56,10 +56,11 @@ func (s CommerceCatalog) PoolPriceRevision(ctx context.Context, seller, pool str
 }
 
 func (s CommerceCatalog) PricingModelsPage(ctx context.Context, operator, pool, model, search, after string, limit int) ([]PublicModel, error) {
-	query, err := s.withPoolAuthorization(ctx, s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select("m.*"), operator, "m.pool_id")
+	query, err := s.withPoolAuthorization(ctx, s.publicModelRows(ctx), operator, "m.pool_id")
 	if err != nil {
 		return nil, err
 	}
+	query = query.Where("m.archived_at IS NULL")
 	if pool != "" {
 		query = query.Where("m.pool_id=?", pool)
 	}
@@ -376,7 +377,7 @@ func (c ChangeController) PublishPoolPricing(ctx context.Context, actor, pool st
 
 func (s CommerceCatalog) poolHasPrice(ctx context.Context, pool string, scope PriceScope, at time.Time) (bool, error) {
 	var models []string
-	if err := s.DB.WithContext(ctx).Table("tokenhub_public_models").Where("pool_id=?", pool).Order("id").Pluck("id", &models).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Table("tokenhub_public_models").Where("pool_id=? AND archived_at IS NULL", pool).Order("id").Pluck("id", &models).Error; err != nil {
 		return false, err
 	}
 	for _, model := range models {
@@ -406,7 +407,7 @@ func (c ChangeController) InheritPoolPricing(ctx context.Context, actor, modelID
 	effective = effective.UTC().Truncate(time.Microsecond)
 	var versions []PriceVersion
 	err := c.Catalog.mutateIfChanged(ctx, func(store CommerceCatalog) (bool, error) {
-		model, err := store.PublicModel(ctx, modelID)
+		model, err := store.activePublicModel(ctx, modelID)
 		if err != nil {
 			return false, err
 		}
@@ -497,6 +498,9 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 			model, err := store.PublicModel(ctx, price.ModelID)
 			if err != nil {
 				return false, err
+			}
+			if model.ArchivedAt != nil {
+				continue
 			}
 			if model.Version != price.ModelVersion {
 				return false, ErrCatalogVersion

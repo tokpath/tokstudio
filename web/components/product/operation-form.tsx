@@ -90,7 +90,6 @@ function initial(field: CommandField, operation: Operation, row?: Entity, contex
     const schema = configurationSchema(operation, operatorID);
     if (schema) {
       let source = supplied ?? nested(row?.values, field.name) ?? field.default_value;
-      if (row && /\/catalog$/.test(operation.path)) source = { model: row.values, expected_version: row.version ?? 0 };
       if (row && /\/providers$/.test(operation.path) && operation.name === "model") source = presentSupplierConfiguration({ supplier_model: row.values, expected_version: row.version ?? 0 });
       const defaults = configDefaults(schema) || {};
       const merged = source === undefined ? defaults : mergeValues(defaults, JSONValueSchema.parse(source));
@@ -213,7 +212,7 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
   const replenishmentTiers = selectedQuote && selectedQuote.quote_id === values.quote_id ? selectedQuote.gift_tiers : row?.values.quote_id === values.quote_id ? row?.values.gift_tiers : undefined;
   const topup = path === "/api/v1/me/topups";
   const autoOpenPayment = topup || procurementPayment && operation.name === "checkout";
-  const canLeave = modelListing || procurementPayment || /\/(catalog|providers|routes)$/.test(operation.path);
+  const canLeave = modelListing || procurementPayment || /\/(providers|routes)$/.test(operation.path);
   const busy = command.busy || !!gkash.state?.busy;
   const frozen = busy || command.unresolved || !!command.result;
   const dismissLocked = busy || evidencePending || (command.unresolved && !canLeave);
@@ -225,7 +224,7 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
   const feeParsed=FeeRuleSchema.safeParse(feeChoice),feeRule=feeParsed.success?feeParsed.data:undefined;
   const finance = /\/(payments|orders|refunds|withdrawals|disputes|invoices|procurement-invoices|reconciliation|receipt-valuations|valuations)(\/|$)/.test(operation.path);
   const evidenceField = finance && operatorID && workspace?.permissions.some(permission => ["*","payments.manage"].includes(permission)) ? fields.find(field => ["verification_evidence","evidence","evidence_reference","proof.evidence_reference"].includes(field.name)) : undefined;
-  const simpleProduct = /\/domains\/[^/]+\/(verify|enable|disable)$/.test(operation.path) || finance || operation.name === "fee_rule" || /\/notifications\/read-all$/.test(operation.path) || /\/(pricing|plans|catalog|providers|routes|bifrost|business-status|staff|restrictions|notifications|marketing|commissions|gifts|activities|mail|operators|procurement|coverage|contracts|branding|channel-themes|domains)$/.test(operation.path);
+  const simpleProduct = /\/domains\/[^/]+\/(verify|enable|disable)$/.test(operation.path) || finance || operation.name === "fee_rule" || /\/notifications\/read-all$/.test(operation.path) || /\/(pricing|plans|providers|routes|bifrost|business-status|staff|restrictions|notifications|marketing|commissions|gifts|activities|mail|operators|procurement|coverage|contracts|branding|channel-themes|domains)$/.test(operation.path);
   const fieldGroup = (field: CommandField) => (/\/staff(?:\/|$)/.test(operation.path) && field.name === "grants") ? "额外权限（可选）" : /\/notifications$/.test(operation.path) && ["severity","reference"].includes(field.name) ? "补充约定（可选）" : /\/commissions$/.test(operation.path) ? (["invitee_atg","inviter_atg","reward_validity_days"].includes(field.name) ? "注册赠送" : field.name === "threshold_money" ? "成为 KOL" : field.name === "minimum_money" ? "佣金提现" : "两级佣金") : /\/marketing$/.test(operation.path) && operation.name === "publish" ? (["starts_at","ends_at"].includes(field.name) ? "活动时间" : ["eligibility","per_customer_limit","total_use_limit"].includes(field.name) ? "参与范围与名额" : "优惠内容") : (/\/operators$/.test(operation.path) && ["supply_terms","contract_attachment_id"].includes(field.name) || /\/procurement$/.test(operation.path) && operation.name==="quote" && ["name","terms_summary","contract_attachment_id","valid_until"].includes(field.name)) ? "补充约定（可选）" : /\/plans$/.test(operation.path) ? (["new_purchase_enabled","renewal_enabled"].includes(field.name) ? "销售与续费" : field.name==="terms_summary" ? "补充说明" : "套餐内容") : group(field);
   const groups = Array.from(new Set(fields.map(fieldGroup)));
   const schema = configurationSchema(operation, operatorID, billingEffectiveAtRequired);
@@ -313,7 +312,7 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
         else if (field.kind === "json") {
           try { parsed = JSONValueSchema.parse(JSON.parse(value)); } catch { throw new ConfigurationError("{label}格式无效，请检查上方填写的内容。", "", { label: field.label }); }
           if (field.name === "gift_tiers") purchaseTiers(parsed);
-          if (schema) { parsed = prepareConfiguration(parsed, schema); if (/\/pricing$/.test(operation.path) && !["listing", "template"].includes(operation.name)) validatePriceConfiguration(parsed, row?.values.priced_scopes); else if (operation.name === "template" || /\/(catalog|routes)$/.test(operation.path) || (/\/providers$/.test(operation.path) && operation.name === "model")) validateModelConfiguration(parsed); }
+          if (schema) { parsed = prepareConfiguration(parsed, schema); if (/\/pricing$/.test(operation.path) && !["listing", "template"].includes(operation.name)) validatePriceConfiguration(parsed, row?.values.priced_scopes); else if (operation.name === "template" || /\/routes$/.test(operation.path) || (/\/providers$/.test(operation.path) && operation.name === "model")) validateModelConfiguration(parsed); }
         }
         else if (field.kind === "datetime") { const date = new Date(value); if (Number.isNaN(date.getTime())) throw new ConfigurationError("{label}时间无效", "", { label: field.label }); parsed = date.toISOString(); }
         else { if (field.kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new ConfigurationError("请填写有效的{label}", "", { label: field.label }); parsed = value; }
@@ -451,10 +450,7 @@ function ConfigurationReview({ value }: { value: string }) {
   let parsed: Record<string, JSONValue>;
   try { const next = JSON.parse(value); if (!next || typeof next !== "object" || Array.isArray(next)) throw new Error(); parsed = next; }
   catch { return <p className="text-sm text-danger">{t("业务配置尚未完整，请检查上方字段。")}</p>; }
-  const model = parsed.model as Record<string, JSONValue> | undefined, route = parsed.route as Record<string, JSONValue> | undefined, supplier = parsed.supplier_model as Record<string, JSONValue> | undefined, price = parsed.price as Record<string, JSONValue> | undefined;
-  if (model) {
-    return <div className="space-y-2 text-sm text-ink-secondary"><p className="font-medium text-ink">{String(model.id || t("待填写公开模型标识"))}</p><p>{Array.isArray(model.capabilities) ? model.capabilities.length : 0} {t("项已登记能力")}</p><p>{t("是否对客户开放，在公开模型列表里切换。没有配置路由时不能打开。")}</p></div>;
-  }
+  const route = parsed.route as Record<string, JSONValue> | undefined, supplier = parsed.supplier_model as Record<string, JSONValue> | undefined, price = parsed.price as Record<string, JSONValue> | undefined;
   if (route) {
     const strategy = ({ priority: "固定优先级", lowest_latency: "已验证最低延迟", lowest_cost: "已验证最低成本" } as Record<string, string>)[String(route.strategy || "")] || String(route.strategy || "");
     return <p className="text-sm text-ink-secondary">{t("公开模型 {model} 绑定了 {count} 个供应商模型，选路策略是{strategy}。", { model: String(route.public_model_id || t("待选择")), count: Array.isArray(route.bindings) ? route.bindings.length : 0, strategy: t(strategy || "待选择") })}</p>;

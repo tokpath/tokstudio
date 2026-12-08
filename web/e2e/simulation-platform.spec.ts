@@ -1,4 +1,4 @@
-import { addPublicDraft, fixturePoolID, openFixtureModelPool, openModelPricing, openPoolAccess, selectPoolBuyer } from "./public-model-draft";
+import { addPublicDraft, bindFixtureModelRoute, fixturePoolID, openFixtureModelPool, openModelPricing, openPoolAccess, selectPoolBuyer } from "./public-model-draft";
 import { expect, test, type Locator, type Page, type Response, type TestInfo } from "@playwright/test";
 import { checkReference, chooseControl } from "./choose-control";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -131,9 +131,12 @@ test("technical administrator configures a real provider, verified model and rou
     await openFixtureModelPool(tech, "models", model);
     const modelRow = tech.getByRole("row").filter({ hasText: model });
     dialog = await panel(tech, "编辑模型", modelRow);
-    await expect(control(dialog, "公开模型标识", false)).toHaveValue(model);
-    await expect(dialog.getByRole("checkbox",{name:"对话",exact:true})).toBeChecked();
-    await submit(tech, dialog, "编辑模型", `${base}/catalog`); await dialog.getByRole("button", { name: "返回池内模型" }).click();
+    await expect(dialog).toHaveAccessibleDescription(`Malaysia专属池 · ${model}`);
+    const openCapabilities = dialog.getByRole("group", { name: "对客户开放的能力" });
+    await expect(openCapabilities.getByText("跟随已启用的线路", { exact: true })).toBeVisible();
+    await expect(openCapabilities.getByText("对话", { exact: true })).toBeVisible();
+    await expect(openCapabilities.getByRole("checkbox")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "返回池内模型" }).click();
     const toggle = modelRow.getByRole("switch", { name: "开放模型" });
     await expect(toggle).toBeEnabled();
     const opened = tech.waitForResponse(response => new URL(response.url()).pathname.endsWith("/availability") && response.request().method() === "POST");
@@ -410,12 +413,10 @@ test("platform configures input and output modality billing, synchronizes Bifros
   try {
     await login(page, { email: fixture.owner_email, password: fixture.owner_password });
     await page.goto(`/manage/${p.operator_id}/catalog`);
-    await addPublicDraft(page, base, model);
-    let dialog = await panel(page, "编辑模型", page.getByRole("row").filter({hasText:model}));
-    await dialog.getByRole("checkbox", { name: "对话", exact: true }).check();
-    await submit(page, dialog, "编辑模型", `${base}/catalog`); await close(dialog);
+    const modelID = await addPublicDraft(page, base, model);
+    await bindFixtureModelRoute(page, base, modelID, p.lab_url, ["chat"]);
     await page.goto(`/manage/${p.operator_id}/pricing`);
-    dialog = await openModelPricing(page, model);
+    let dialog = await openModelPricing(page, model);
     await dialog.locator('[data-config-path="billing.input"]').getByRole("radio", {name:"按模态组合",exact:true}).check();
     await dialog.getByRole("checkbox", {name:"输入计量 · 图片",exact:true}).check();
     await dialog.getByRole("combobox", {name:"输入计量 · 图片 · 计量方式",exact:true}).selectOption("megapixels");

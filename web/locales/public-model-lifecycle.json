@@ -1,0 +1,170 @@
+{
+  "归档模型": {
+    "en": "Archive model",
+    "ja": "モデルをアーカイブ",
+    "ru": "Архивировать модель",
+    "hi": "मॉडल को संग्रहित करें",
+    "ms": "Arkibkan model",
+    "th": "เก็บโมเดลเข้าคลัง"
+  },
+  "恢复模型": {
+    "en": "Restore model",
+    "ja": "モデルを復元",
+    "ru": "Восстановить модель",
+    "hi": "मॉडल बहाल करें",
+    "ms": "Pulihkan model",
+    "th": "กู้คืนโมเดล"
+  },
+  "确认归档": {
+    "en": "Confirm archive",
+    "ja": "アーカイブを確定",
+    "ru": "Подтвердить архивацию",
+    "hi": "संग्रहित करने की पुष्टि करें",
+    "ms": "Sahkan pengarkiban",
+    "th": "ยืนยันการเก็บเข้าคลัง"
+  },
+  "确认恢复": {
+    "en": "Confirm restore",
+    "ja": "復元を確定",
+    "ru": "Подтвердить восстановление",
+    "hi": "बहाली की पुष्टि करें",
+    "ms": "Sahkan pemulihan",
+    "th": "ยืนยันการกู้คืน"
+  },
+  "归档后，模型立即从客户目录隐藏并停止受理新调用。模型 ID 仍保留在此池，原线路、价格和历史记录保留。": {
+    "en": "Archiving immediately hides the model from customers and stops new calls. Its model ID stays reserved in this pool, and its routes, pricing, and history are kept.",
+    "ja": "アーカイブすると顧客向け一覧からすぐに非表示になり、新しい呼び出しの受付が停止します。モデル ID はこのプール内で予約されたままになり、ルート、料金、履歴も保存されます。",
+    "ru": "Архивация сразу скрывает модель от клиентов и прекращает приём новых вызовов. Её ID остаётся занятым в этом пуле, а маршруты, тарифы и история сохраняются.",
+    "hi": "संग्रहित करने पर मॉडल तुरंत ग्राहक सूची से छिप जाता है और नए कॉल लेना बंद कर देता है। मॉडल ID इसी पूल में आरक्षित रहता है, और रूट, दरें व इतिहास सुरक्षित रहते हैं।",
+    "ms": "Pengarkiban menyembunyikan model daripada pelanggan serta-merta dan menghentikan panggilan baharu. ID model kekal dikhaskan dalam kumpulan ini, manakala laluan, harga dan sejarah dikekalkan.",
+    "th": "การเก็บเข้าคลังจะซ่อนโมเดลจากแค็ตตาล็อกลูกค้าและหยุดรับคำขอใหม่ทันที ระบบจะสงวน ID โมเดลไว้ในพูลนี้และเก็บเส้นทาง ราคา และประวัติไว้"
+  },
+  "恢复原模型和线路配置。恢复后模型保持停用，需要在池内模型列表手动开放。": {
+    "en": "Restore the original model and routes. The model stays disabled until you open it manually from the pool's model list.",
+    "ja": "元のモデルとルート設定を復元します。復元後も停止状態が続き、プール内のモデル一覧から手動で公開する必要があります。",
+    "ru": "Исходная модель и её маршруты будут восстановлены. Модель останется отключённой, пока вы вручную не откроете её в списке моделей пула.",
+    "hi": "मूल मॉडल और उसके रूट बहाल होंगे। मॉडल तब तक बंद रहेगा जब तक आप उसे पूल की मॉडल सूची से स्वयं नहीं खोलते।",
+    "ms": "Pulihkan model dan laluan asal. Model kekal dinyahdayakan sehingga anda membukanya secara manual daripada senarai model kumpulan.",
+    "th": "กู้คืนโมเดลและเส้นทางเดิม โมเดลยังคงปิดใช้งานจนกว่าคุณจะเปิดด้วยตนเองจากรายการโมเดลในพูล"
+  },
+  "对客户开放的能力": {
+    "en": "Capabilities offered to customers",
+    "ja": "顧客に提供する機能",
+    "ru": "Функции, открытые для клиентов",
+    "hi": "ग्राहकों के लिए उपलब्ध क्षमताएँ",
+    "ms": "Keupayaan yang ditawarkan kepada pelanggan",
+    "th": "ความสามารถที่เปิดให้ลูกค้าใช้"
+  },
+  "跟随已启用的线路": {
+    "en": "Follows enabled routes",
+    "ja": "有効なルートに従う",
+    "ru": "По активным маршрутам",
+    "hi": "सक्रिय रूट के अनुसार",
+    "ms": "Mengikut laluan aktif",
+    "th": "ตามเส้นทางที่เปิดใช้งาน"
+  },
+  "手动选择": {
+    "en": "Manual selection",
+    "ja": "手動選択",
+    "ru": "Ручной выбор",
+    "hi": "मैन्युअल चयन",
+    "ms": "Pilihan manual",
+    "th": "เลือกด้วยตนเอง"
+  },
+  "手动调整时至少选择一项能力。": {
+    "en": "Select at least one capability when editing manually.",
+    "ja": "手動で調整する場合は機能を 1 つ以上選択してください。",
+    "ru": "При ручной настройке выберите хотя бы одну функцию.",
+    "hi": "मैन्युअल रूप से बदलते समय कम-से-कम एक क्षमता चुनें।",
+    "ms": "Pilih sekurang-kurangnya satu keupayaan ketika melaras secara manual.",
+    "th": "เลือกอย่างน้อยหนึ่งความสามารถเมื่อปรับด้วยตนเอง"
+  },
+  "已启用的线路尚未提供能力": {
+    "en": "Enabled routes offer no capabilities yet",
+    "ja": "有効なルートで提供される機能はまだありません",
+    "ru": "Активные маршруты пока не предоставляют функций",
+    "hi": "सक्रिय रूट अभी कोई क्षमता उपलब्ध नहीं कराते",
+    "ms": "Laluan aktif belum menawarkan sebarang keupayaan",
+    "th": "เส้นทางที่เปิดใช้งานยังไม่มีความสามารถให้ใช้"
+  },
+  "手动调整能力": {
+    "en": "Edit capabilities manually",
+    "ja": "機能を手動で調整",
+    "ru": "Настроить функции вручную",
+    "hi": "क्षमताएँ मैन्युअल रूप से बदलें",
+    "ms": "Laras keupayaan secara manual",
+    "th": "ปรับความสามารถด้วยตนเอง"
+  },
+  "回到随路由": {
+    "en": "Follow routes again",
+    "ja": "ルート連動に戻す",
+    "ru": "Снова следовать маршрутам",
+    "hi": "फिर से रूट का अनुसरण करें",
+    "ms": "Ikut laluan semula",
+    "th": "กลับไปตามเส้นทาง"
+  },
+  "变更已安排生效": {
+    "en": "Change scheduled",
+    "ja": "変更の適用を予約しました",
+    "ru": "Изменение запланировано",
+    "hi": "बदलाव निर्धारित हो गया है",
+    "ms": "Perubahan telah dijadualkan",
+    "th": "กำหนดเวลาให้การเปลี่ยนแปลงแล้ว"
+  },
+  "能力配置已保存": {
+    "en": "Capabilities saved",
+    "ja": "機能設定を保存しました",
+    "ru": "Настройки функций сохранены",
+    "hi": "क्षमताएँ सहेजी गईं",
+    "ms": "Keupayaan disimpan",
+    "th": "บันทึกความสามารถแล้ว"
+  },
+  "模型已恢复，仍未开放": {
+    "en": "Model restored. It is still disabled.",
+    "ja": "モデルを復元しました。まだ公開されていません。",
+    "ru": "Модель восстановлена и пока отключена.",
+    "hi": "मॉडल बहाल हो गया है और अभी बंद है।",
+    "ms": "Model dipulihkan dan masih dinyahdayakan.",
+    "th": "กู้คืนโมเดลแล้วและยังคงปิดใช้งาน"
+  },
+  "模型已归档": {
+    "en": "Model archived",
+    "ja": "モデルをアーカイブしました",
+    "ru": "Модель архивирована",
+    "hi": "मॉडल संग्रहित हो गया है",
+    "ms": "Model diarkibkan",
+    "th": "เก็บโมเดลเข้าคลังแล้ว"
+  },
+  "池内模型": {
+    "en": "Pool models",
+    "ja": "プール内のモデル",
+    "ru": "Модели пула",
+    "hi": "पूल के मॉडल",
+    "ms": "Model dalam kumpulan",
+    "th": "โมเดลในพูล"
+  },
+  "此池暂无已归档模型": {
+    "en": "No archived models in this pool",
+    "ja": "このプールにアーカイブ済みモデルはありません",
+    "ru": "В этом пуле нет архивированных моделей",
+    "hi": "इस पूल में कोई संग्रहित मॉडल नहीं है",
+    "ms": "Tiada model diarkibkan dalam kumpulan ini",
+    "th": "ไม่มีโมเดลที่เก็บเข้าคลังในพูลนี้"
+  },
+  "已归档，可在已归档中恢复": {
+    "en": "Archived. Restore it from Archived models.",
+    "ja": "アーカイブ済み。アーカイブ一覧から復元できます。",
+    "ru": "Модель в архиве. Её можно восстановить из списка архива.",
+    "hi": "मॉडल संग्रहित है। इसे संग्रहित मॉडल की सूची से बहाल करें।",
+    "ms": "Diarkibkan. Pulihkan daripada senarai model diarkibkan.",
+    "th": "เก็บเข้าคลังแล้ว กู้คืนได้จากรายการโมเดลที่เก็บเข้าคลัง"
+  },
+  "每行填写一个公开模型 ID，最多 200 个。能力默认跟随已启用的线路。": {
+    "en": "Enter one public model ID per line, up to 200. Capabilities follow enabled routes by default.",
+    "ja": "公開モデル ID を 1 行に 1 件ずつ、最大 200 件入力してください。既定では機能は有効なルートに従います。",
+    "ru": "Введите по одному ID публичной модели в строке, не более 200. По умолчанию функции определяются активными маршрутами.",
+    "hi": "हर पंक्ति में एक सार्वजनिक मॉडल ID लिखें, अधिकतम 200। क्षमताएँ डिफ़ॉल्ट रूप से सक्रिय रूट का अनुसरण करती हैं।",
+    "ms": "Masukkan satu ID model awam setiap baris, sehingga 200. Keupayaan mengikut laluan aktif secara lalai.",
+    "th": "ป้อน ID โมเดลสาธารณะหนึ่งรายการต่อบรรทัด สูงสุด 200 รายการ ความสามารถจะอิงตามเส้นทางที่เปิดใช้งานโดยค่าเริ่มต้น"
+  }
+}

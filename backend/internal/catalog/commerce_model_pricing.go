@@ -73,7 +73,7 @@ func (c CatalogChange) ModelPricingOperations() ([]modelruntime.Operation, error
 	return terms.Operations, err
 }
 
-func (c CatalogChange) billingModel() (PublicModel, error) {
+func (c CatalogChange) PlannedBillingModel() (PublicModel, error) {
 	if c.Kind == ModelPricingChangeKind {
 		terms, err := c.modelPricingTerms()
 		return terms.Model, err
@@ -160,10 +160,22 @@ func (s CommerceCatalog) PreparedBillingModel(ctx context.Context, current Publi
 	if err != nil || change.ID == "" {
 		return current, err
 	}
-	model, err := change.billingModel()
+	model, err := change.PlannedBillingModel()
 	if err != nil {
 		return current, err
 	}
+	if err = preparePublicCapabilities(&model, &current); err != nil {
+		return current, err
+	}
+	if model.Billing == nil {
+		model.Billing = current.Billing
+	}
+	// An older plan supplies the measuring contract. Across an archive cycle,
+	// a billing edit must carry the model's current availability and lifecycle.
+	if model.ArchiveVersion != current.ArchiveVersion {
+		model.Enabled = current.Enabled
+	}
+	model.ArchiveVersion, model.ArchivedAt = current.ArchiveVersion, current.ArchivedAt
 	model.Version = current.Version + 1
 	return model, nil
 }
@@ -191,7 +203,7 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 	}
 	var out CatalogChange
 	err := c.Catalog.mutate(ctx, func(store CommerceCatalog) error {
-		current, err := store.PublicModel(ctx, in.ModelID)
+		current, err := store.activePublicModel(ctx, in.ModelID)
 		if err != nil {
 			return err
 		}
@@ -213,13 +225,20 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 					return ErrModelPricingPending
 				}
 			}
-			model, err = pending.billingModel()
+			model, err = pending.PlannedBillingModel()
 			if err != nil {
+				return err
+			}
+			if err = preparePublicCapabilities(&model, &current); err != nil {
 				return err
 			}
 			if model.Billing == nil {
 				model.Billing = current.Billing
 			}
+			if model.ArchiveVersion != current.ArchiveVersion && !current.Enabled {
+				model.Enabled = false
+			}
+			model.ArchiveVersion = current.ArchiveVersion
 		}
 		if err = ApplyModelPricingProfile(&model, in.Operations, in.Billing); err != nil {
 			return err

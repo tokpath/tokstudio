@@ -47,6 +47,30 @@
     "ms": "Tetapan kumpulan",
     "th": "การตั้งค่าพูล"
   },
+  "复制模型池": {
+    "en": "Copy model pool",
+    "ja": "モデルプールを複製",
+    "ru": "Копировать пул моделей",
+    "hi": "मॉडल पूल की प्रतिलिपि बनाएँ",
+    "ms": "Salin kumpulan model",
+    "th": "คัดลอกพูลโมเดล"
+  },
+  "{name} 副本": {
+    "en": "Copy of {name}",
+    "ja": "{name} のコピー",
+    "ru": "Копия {name}",
+    "hi": "{name} की प्रतिलिपि",
+    "ms": "Salinan {name}",
+    "th": "สำเนาของ {name}"
+  },
+  "复制未归档模型的技术配置和线路。新池初始未上架，定价和授权单独管理。": {
+    "en": "Copies the technical settings and routes of unarchived models. The new pool starts unlisted. Pricing and access are managed separately.",
+    "ja": "アーカイブされていないモデルの技術設定と経路を複製します。新しいプールは非公開で作成され、価格と利用権限は個別に管理します。",
+    "ru": "Копируются технические настройки и маршруты моделей вне архива. Новый пул создаётся без публикации. Цены и доступ настраиваются отдельно.",
+    "hi": "संग्रहित न किए गए मॉडलों की तकनीकी सेटिंग और रूट कॉपी होते हैं। नया पूल शुरू में सूचीबद्ध नहीं रहता। मूल्य और पहुँच अलग से प्रबंधित होते हैं।",
+    "ms": "Tetapan teknikal dan laluan bagi model yang belum diarkibkan akan disalin. Kumpulan baharu belum disenaraikan. Harga dan kebenaran diurus secara berasingan.",
+    "th": "คัดลอกการตั้งค่าทางเทคนิคและเส้นทางของโมเดลที่ยังไม่ถูกเก็บถาวร พูลใหม่ยังไม่เผยแพร่ การกำหนดราคาและสิทธิ์การเข้าถึงจัดการแยกกัน"
+  },
   "查看池倍率": {
     "en": "View pool multipliers",
     "ja": "プール倍率を表示",

@@ -330,3 +330,92 @@ func refreshOfficialPrice(t *testing.T, controller ChangeController, price Offic
 		t.Fatal(err)
 	}
 }
+
+func TestPostgresPoolModelMultiplierFollowsOfficialAndCanBeRestored(t *testing.T) {
+	store := newCommerceTestStore(t)
+	ctx := t.Context()
+	model := multiCapabilityPricingModel(t, store, true)
+	control, now, _ := testController(t, store, "platform")
+	at := now.Add(time.Minute)
+	official := OfficialModelPrice{ModelID: model.ID, Provider: "test", OfficialModel: "test",
+		FactorNumerator: "100", FactorDenominator: "1", Rule: PriceRule{Mode: "manual", Components: []ComponentRate{
+			{Key: "input", Unit: "token", Per: "1000000", Rate: "2"},
+			{Key: "cache", Unit: "token", Per: "1000000", Rate: "0"},
+			{Key: "output", Unit: "token", Per: "1000000", Rate: "4"},
+		}}}
+	refreshOfficialPrice(t, control, official)
+	save := func(revision uint64, multiplier string, overrides map[string]string, offset time.Duration) (bool, error) {
+		targets := []PoolPriceTarget{{Multiplier: multiplier, ModelMultipliers: overrides}}
+		_, changed, err := control.PublishPoolPricing(ctx, "platform", model.PoolID, revision, targets, at.Add(offset))
+		return changed, err
+	}
+	if _, err := save(0, "0.75", map[string]string{"outside-this-pool": "1"}, 0); !errors.Is(err, ErrInvalidInput) {
+		t.Fatal(err)
+	}
+	if changed, err := save(0, "0.75", map[string]string{model.ID: "1"}, 0); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	if changed, err := save(1, "0.75", nil, time.Minute); err != nil || changed {
+		t.Fatal(changed, err)
+	}
+	if changed, err := save(1, "0.6", nil, time.Minute); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	check := func(at time.Time, multiple string) {
+		t.Helper()
+		p, err := store.ResolveInheritedPoolPrice(ctx, poolPriceScope("platform", ""), model.ID, at)
+		if err != nil || len(p.Lineage) == 0 || p.Lineage[0].Multiplier != multiple {
+			t.Fatal(p, err)
+		}
+	}
+	check(at.Add(time.Minute), "1")
+	restoreAt := at.Add(2 * time.Minute)
+	if _, changed, err := control.RestorePoolPricing(ctx, "platform", model.ID, model.Version, []string{""}, restoreAt); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	check(restoreAt, "0.6")
+	check(at, "1")
+}
+
+func TestPostgresOfficialPriceAndModelFactorChangeAtOneBoundary(t *testing.T) {
+	store := newCommerceTestStore(t)
+	ctx := t.Context()
+	model := multiCapabilityPricingModel(t, store, true)
+	control, now, _ := testController(t, store, "platform")
+	*now = now.Truncate(time.Microsecond)
+	initial := OfficialModelPrice{ModelID: model.ID, ModelVersion: model.Version, Provider: "provider", OfficialModel: model.CallName,
+		SourceVersion: VerifiedFirstPartyPricePrefix + "before", SourceURL: "https://example.test/prices",
+		Currency: "USD", FactorNumerator: "100", FactorDenominator: "1", Rule: PriceRule{Mode: "manual", Components: []ComponentRate{
+			{Key: "input", Unit: "token", Per: "1000000", Rate: "4"},
+			{Key: "cache", Unit: "token", Per: "1000000", Rate: "0"},
+			{Key: "output", Unit: "token", Per: "1000000", Rate: "8"},
+		}}}
+	refreshOfficialPrice(t, control, initial)
+	if _, _, err := control.PublishPoolPricing(ctx, "platform", model.PoolID, 0, []PoolPriceTarget{{Multiplier: "0.75"}}, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(2 * time.Minute)
+	at := now.Add(6 * time.Minute)
+	next := initial
+	next.SourceVersion = VerifiedFirstPartyPricePrefix + "after"
+	next.Rule.Components = slices.Clone(initial.Rule.Components)
+	next.Rule.Components[0].Rate, next.Rule.Components[2].Rate = "3", "6"
+	targets := []PoolPriceTarget{{Multiplier: "0.75", ModelMultipliers: map[string]string{model.ID: "1"}}}
+	if _, changed, err := control.PublishPoolPricesWithOfficialBases(ctx, "platform", model.PoolID, 1, targets, []OfficialModelPrice{next}, at); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	for _, instant := range []time.Time{at.Add(-time.Microsecond), at} {
+		price, err := store.ResolveInheritedPoolPrice(ctx, poolPriceScope("platform", ""), model.ID, instant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rule, err := price.DisplayRule()
+		if err != nil || rule.Components[0].Rate != "300" || rule.Components[2].Rate != "600" {
+			t.Fatal(rule, err)
+		}
+	}
+	var notices int64
+	if err := store.DB.Table("tokenhub_catalog_changes").Where("effective_at=? AND kind='price'", at).Count(&notices).Error; err != nil || notices != 0 {
+		t.Fatalf("identical net prices generated %d notices: %v", notices, err)
+	}
+}

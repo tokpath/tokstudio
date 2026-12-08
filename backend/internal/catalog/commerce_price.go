@@ -77,19 +77,20 @@ type PriceRule struct {
 	ModelMultipliers map[string]string  `json:"model_multipliers,omitempty"`
 }
 type PriceVersion struct {
-	ID             string     `json:"id"`
-	Scope          PriceScope `json:"scope"`
-	ModelID        string     `json:"model_id"`
-	Layer          string     `json:"layer"` // regular | promotion
-	EffectiveAt    time.Time  `json:"effective_at"`
-	EndsAt         *time.Time `json:"ends_at,omitempty"`
-	Rule           PriceRule  `json:"rule"`
-	NoticeID       string     `json:"notice_id"`
-	Published      bool       `json:"published"`
-	PoolID         string     `json:"pool_id,omitempty"`
-	Official       bool       `json:"official,omitempty"`
-	officialBase   *OfficialModelPrice
-	poolMultiplier string
+	ID              string     `json:"id"`
+	Scope           PriceScope `json:"scope"`
+	ModelID         string     `json:"model_id"`
+	Layer           string     `json:"layer"` // regular | promotion
+	EffectiveAt     time.Time  `json:"effective_at"`
+	EndsAt          *time.Time `json:"ends_at,omitempty"`
+	Rule            PriceRule  `json:"rule"`
+	NoticeID        string     `json:"notice_id"`
+	Published       bool       `json:"published"`
+	PoolID          string     `json:"pool_id,omitempty"`
+	Official        bool       `json:"official,omitempty"`
+	officialBase    *OfficialModelPrice
+	poolMultiplier  string
+	groupVersionIDs []string
 }
 type PriceVersionSource interface {
 	EffectivePriceVersions(context.Context, PriceScope, string, time.Time) ([]PriceVersion, error)

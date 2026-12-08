@@ -124,7 +124,7 @@ export function ModelPoolWorkspace({ operatorID, resource, pricingRecord }: { op
   const viewer = resourceViewerKey(session, workspace);
   const page = usePoolPage();
   const trigger = useRef<HTMLButtonElement>(null);
-  const [openPool, setOpenPool] = useState<ModelPool>();
+  const [openPool, setOpenPool] = useState<{ pool: ModelPool; query: string }>();
   const [linkedModel, setLinkedModel] = useState(pricingRecord);
   const [creating, setCreating] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -140,8 +140,8 @@ export function ModelPoolWorkspace({ operatorID, resource, pricingRecord }: { op
   const items = pricing ? pricePools.data?.pricing_pools ?? [] : pools.data?.items ?? [];
   const next = pricing ? pricePools.data?.next_pool_cursor : pools.data?.next_cursor;
   const mayEditPools = resource === "catalog" && (workspace?.permissions.includes("*") || workspace?.permissions.includes("catalog.manage"));
-  const refreshedPool = openPool && items.find(pool => pool.id === openPool.id);
-  const currentPool = openPool && refreshedPool && refreshedPool.version >= openPool.version ? refreshedPool : openPool;
+  const refreshedPool = openPool && items.find(pool => pool.id === openPool.pool.id);
+  const currentPool = openPool && refreshedPool && refreshedPool.version >= openPool.pool.version ? refreshedPool : openPool?.pool;
   function closeDrawer() {
     setOpenPool(undefined);
     setCreating(false);
@@ -168,17 +168,20 @@ export function ModelPoolWorkspace({ operatorID, resource, pricingRecord }: { op
           {pricing && <><span className="hidden sm:inline">{t("价格倍率")}</span><span className="hidden sm:inline">{t("状态")}</span></>}
         </div>
         <div className="divide-y divide-hairline">
-          {items.map(pool => <ModelPoolRow key={pool.id} pool={pool} resource={resource}
-            open={button => { trigger.current = button; setOpenPool(pool); }} />)}
+          {items.map(pool => <ModelPoolRow key={pool.id} pool={pool} resource={resource} open={button => {
+            trigger.current = button;
+            const query = pool.name.toLowerCase().includes(page.query.toLowerCase()) ? "" : page.query;
+            setOpenPool({ pool, query });
+          }} />)}
         </div>
       </div> : <Empty title={t(page.query ? "没有匹配的模型池" : "暂无模型池")} />}
       <PoolPages page={page} next={next} count={items.length} />
     </>}
-    {currentPool && <PoolModelsDrawer key={`${resource}:${currentPool.id}`} operatorID={operatorID} resource={resource} pool={currentPool}
-      query={currentPool.name.toLowerCase().includes(page.query.toLowerCase()) ? "" : page.query} allowManage={!!mayEditPools}
-      onPoolSaved={setOpenPool} close={closeDrawer} />}
+    {currentPool && openPool && <PoolModelsDrawer key={`${resource}:${currentPool.id}`} operatorID={operatorID} resource={resource} pool={currentPool}
+      query={openPool.query} allowManage={!!mayEditPools}
+      onPoolSaved={pool => setOpenPool({ pool, query: pool.id === currentPool.id ? openPool.query : "" })} close={closeDrawer} />}
     {creating && <OperatorPanel open compactHeader title={t("创建模型池")} description="" blocked={blocked} close={closeDrawer}>
-      <EditPool operatorID={operatorID} onBlockedChange={setBlocked} onSaved={closeDrawer} />
+      <PoolMetadataForm mode="create" operatorID={operatorID} onBlockedChange={setBlocked} onSaved={closeDrawer} />
     </OperatorPanel>}
     {linkedModel && <OperatorPanel open compactHeader title={t("计费与价格")} description="" blocked={blocked} close={closePricingRecord}>
       <PoolModelPricingDetail operatorID={operatorID} modelID={linkedModel} viewer={viewer} showModelName
@@ -188,23 +191,40 @@ export function ModelPoolWorkspace({ operatorID, resource, pricingRecord }: { op
   </div>;
 }
 
-function EditPool({ operatorID, pool, onBlockedChange, onSaved }: { operatorID: string; pool?: ModelPool; onBlockedChange: (blocked: boolean) => void; onSaved: (pool: ModelPool) => void }) {
+const poolNameMaxLength = 200;
+
+function PoolMetadataForm({ operatorID, onBlockedChange, onSaved, ...source }: {
+  operatorID: string;
+  onBlockedChange: (blocked: boolean) => void;
+  onSaved: (pool: ModelPool) => void;
+} & ({ mode: "create" } | { mode: "edit" | "copy"; pool: ModelPool })) {
   const { t } = useI18n();
-  const [name, setName] = useState(pool?.name || "");
+  const pool = source.mode === "create" ? undefined : source.pool;
+  const copying = source.mode === "copy";
+  const [name, setName] = useState(() => {
+    if (!copying) return pool?.name || "";
+    const copyLabelLength = t("{name} 副本", { name: "" }).length;
+    const sourceName = source.pool.name.slice(0, poolNameMaxLength - copyLabelLength).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+    return t("{name} 副本", { name: sourceName });
+  });
   const [description, setDescription] = useState(pool?.description || "");
-  const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/model-pools`;
+  const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/model-pools${copying ? `/${encodeURIComponent(source.pool.id)}/copy` : ""}`;
   const command = useCommand(path, ModelPoolSchema);
   const locked = command.busy || command.unresolved;
   useEffect(() => { onBlockedChange(locked); return () => onBlockedChange(false); }, [locked, onBlockedChange]);
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!name.trim() || command.busy) return;
-    const result = await command.run(command.unresolved ? undefined : { name: name.trim(), description, ...(pool && { id: pool.id, expected_version: pool.version }) });
+    const result = await command.run(command.unresolved ? undefined : {
+      name: name.trim(), description,
+      ...(source.mode === "edit" && { id: source.pool.id, expected_version: source.pool.version }),
+    });
     if (result) onSaved(result);
   }
   return <form className="max-w-xl space-y-4" onSubmit={event => void save(event)}>
-    <fieldset className="space-y-4" disabled={command.busy || command.unresolved}>
-      <label className="block text-sm font-medium">{t("模型池名称")}<Input autoFocus data-pool-view-autofocus required maxLength={200} value={name} onChange={event => setName(event.target.value)} className="mt-2" /></label>
+    {copying && <p className="text-sm leading-6 text-ink-secondary">{t("复制未归档模型的技术配置和线路。新池初始未上架，定价和授权单独管理。")}</p>}
+    <fieldset className="space-y-4" disabled={locked}>
+      <label className="block text-sm font-medium">{t("模型池名称")}<Input autoFocus data-pool-view-autofocus required maxLength={poolNameMaxLength} value={name} onChange={event => setName(event.target.value)} className="mt-2" /></label>
       <label className="block text-sm font-medium">{t("模型池简介（可选）")}
         <textarea value={description} maxLength={1000} onChange={event => setDescription(event.target.value)} className="mt-2 min-h-28 w-full rounded-control border border-hairline bg-canvas-raised p-3 text-sm" />
       </label>
@@ -227,14 +247,14 @@ function PoolRateSummary({ pool }: { pool: PricingPool }) {
 }
 
 type DrawerView =
-  | { kind: "add-models" | "edit-pool" | "multipliers" | "listing" | "authorization" }
+  | { kind: "add-models" | "edit-pool" | "copy-pool" | "multipliers" | "listing" | "authorization" }
   | { kind: "price" | "edit-model" | "archive-model" | "restore-model"; row: Entity }
   | { kind: "route"; operation: Operation; row?: Entity }
   | { kind: "catalog-route"; row: Entity };
 
 const viewLabels: Record<DrawerView["kind"], string> = {
   "add-models": "批量添加公开模型",
-  "edit-pool": "编辑模型池", multipliers: "设置池倍率", listing: "整池上架 / 下架", authorization: "整池授权 / 撤销",
+  "edit-pool": "编辑模型池", "copy-pool": "复制模型池", multipliers: "设置池倍率", listing: "整池上架 / 下架", authorization: "整池授权 / 撤销",
   price: "计费与价格", "edit-model": "编辑模型", "archive-model": "归档模型", "restore-model": "恢复模型", route: "配置路由", "catalog-route": "配置路由",
 };
 
@@ -360,7 +380,9 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
   let content: ReactNode;
   if (view?.kind === "add-models") content = <PublicModelBatchForm operatorID={operatorID} poolID={pool.id} onBlockedChange={setBlocked}
     onArchivedModel={name => { switchArchive(true, name); back(); }} />;
-  if (view?.kind === "edit-pool") content = <EditPool operatorID={operatorID} pool={pool} onBlockedChange={setBlocked} onSaved={saved => { onPoolSaved(saved); setBlocked(false); setView(undefined); }} />;
+  if (view?.kind === "edit-pool" || view?.kind === "copy-pool") content = <PoolMetadataForm mode={view.kind === "copy-pool" ? "copy" : "edit"}
+    operatorID={operatorID} pool={pool} onBlockedChange={setBlocked}
+    onSaved={saved => { onPoolSaved(saved); setBlocked(false); setView(undefined); }} />;
   if (view?.kind === "multipliers") content = canUpdatePricing
     ? <ModelPoolPricingForm operatorID={operatorID} pool={pricingPool} allowDownstream={allowDownstream} officialBasis={workspace?.operator.kind === "platform"} onBlockedChange={setBlocked} />
     : <PoolRateSummary pool={pricingPool} />;
@@ -390,6 +412,7 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
     </summary>
     <div className="absolute right-0 z-20 mt-1 grid min-w-48 gap-1 rounded-control border border-hairline bg-canvas-raised p-1.5 shadow-panel">
       {allowManage && <Button type="button" variant="ghost" size="sm" disabled={locked} className="justify-start text-left" onClick={event => drill({ kind: "edit-pool" }, event.currentTarget)}>{t("编辑模型池")}</Button>}
+      {allowManage && <Button type="button" variant="ghost" size="sm" disabled={locked} className="justify-start text-left" onClick={event => drill({ kind: "copy-pool" }, event.currentTarget)}>{t("复制模型池")}</Button>}
       {pricing && <Button type="button" variant="ghost" size="sm" disabled={locked} className="justify-start text-left" onClick={event => drill({ kind: "multipliers" }, event.currentTarget)}>{t(canUpdatePricing ? "设置池倍率" : "查看池倍率")}</Button>}
       {canUpdatePricing && <>
         <Button type="button" variant="ghost" size="sm" className="justify-start text-left" onClick={event => drill({ kind: "listing" }, event.currentTarget)}>{t("整池上架 / 下架")}</Button>
@@ -398,7 +421,7 @@ function PoolModelsDrawer({ operatorID, resource, pool, query, allowManage, onPo
     </div>
   </details>;
 
-  const escapeBack = view && ["add-models", "edit-model", "archive-model", "restore-model"].includes(view.kind);
+  const escapeBack = view && ["add-models", "copy-pool", "edit-model", "archive-model", "restore-model"].includes(view.kind);
   return <OperatorPanel open compactHeader title={title} description={dialogDescription} blocked={locked} close={close} onEscape={escapeBack ? back : undefined}>
     <div hidden={!!view} className="space-y-4">
       {!pricing && (allowManage || editOperation && resource === "routes" || pool.description) && <div className="flex flex-wrap items-center gap-2">

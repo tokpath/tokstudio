@@ -182,5 +182,21 @@
     "hi": "नई योजना मौजूदा योजना की जगह लेगी।",
     "ms": "Pelan baharu akan menggantikan pelan semasa.",
     "th": "แผนใหม่จะแทนที่แผนปัจจุบัน"
+  },
+  "原厂基准价尚未覆盖当前计量维度。配齐后可使用池倍率或恢复池价格，也可先单独为模型定价。": {
+    "en": "The current billing meters need a complete first-party rate. Once available, you can use the pool multiplier or restore pool pricing. You can also price this model separately.",
+    "ja": "現在の計量項目に対応する提供元価格がまだ揃っていません。揃うとプール倍率を適用したり、プール価格に戻したりできます。モデルごとの価格も設定できます。",
+    "ru": "Для текущих единиц учёта нужен полный тариф производителя. Когда он появится, можно применить множитель пула или восстановить тариф пула. Цену модели также можно задать отдельно.",
+    "hi": "मौजूदा बिलिंग इकाइयों के लिए मूल प्रदाता की पूरी दर चाहिए। दर मिलने पर पूल गुणक लागू करें या पूल मूल्य बहाल करें। मॉडल का अलग मूल्य भी तय किया जा सकता है।",
+    "ms": "Meter pengebilan semasa memerlukan kadar lengkap daripada penyedia asal. Setelah tersedia, gunakan pengganda kumpulan atau pulihkan harga kumpulan. Anda juga boleh menetapkan harga model ini secara berasingan.",
+    "th": "รายการวัดการใช้งานปัจจุบันต้องมีราคาจากผู้ให้บริการต้นทางครบถ้วน เมื่อราคาพร้อมแล้วจึงใช้ตัวคูณพูลหรือกลับไปใช้ราคาพูลได้ คุณยังตั้งราคาโมเดลนี้แยกต่างหากได้"
+  },
+  "当前售价对象缺少匹配计量维度的上级供货价。取得供货价后，可使用池倍率或恢复跟随。": {
+    "en": "This pricing audience needs an upstream supply rate that covers the billing meters. Once available, you can use the pool multiplier or resume following the supply rate.",
+    "ja": "現在の価格対象には、計量項目に対応する上位事業者の供給価格が必要です。設定後にプール倍率を適用したり、供給価格への連動に戻したりできます。",
+    "ru": "Для этой группы покупателей нужен тариф поставщика, покрывающий текущие единицы учёта. После его получения можно применить множитель пула или вернуться к тарифу поставщика.",
+    "hi": "इस मूल्य समूह के लिए ऊपरी आपूर्तिकर्ता की ऐसी दर चाहिए जो बिलिंग इकाइयों को कवर करे। दर मिलने पर पूल गुणक लागू करें या आपूर्ति दर का पालन फिर शुरू करें।",
+    "ms": "Kumpulan penerima harga ini memerlukan kadar bekalan daripada pihak huluan yang meliputi meter pengebilan. Setelah tersedia, gunakan pengganda kumpulan atau sambung mengikuti kadar bekalan.",
+    "th": "กลุ่มผู้ซื้อที่เลือกต้องมีราคาจากผู้จัดหาต้นทางที่ครอบคลุมรายการวัดการใช้งาน เมื่อราคาพร้อมแล้วจึงใช้ตัวคูณพูลหรือกลับไปอิงราคาผู้จัดหาได้"
   }
 }

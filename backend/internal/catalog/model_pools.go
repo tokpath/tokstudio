@@ -100,12 +100,8 @@ func (s CommerceCatalog) SaveModelPool(ctx context.Context, actor string, pool M
 	if !s.platform(actor) {
 		return ModelPool{}, ErrCatalogForbidden
 	}
-	pool.Name, pool.Description = strings.TrimSpace(pool.Name), strings.TrimSpace(pool.Description)
-	if pool.Name == "" || utf8.RuneCountInString(pool.Name) > 200 || strings.IndexFunc(pool.Name, unicode.IsControl) >= 0 ||
-		utf8.RuneCountInString(pool.Description) > 1000 || strings.IndexFunc(pool.Description, func(r rune) bool {
-		return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t'
-	}) >= 0 {
-		return ModelPool{}, ErrInvalidInput
+	if err := pool.normalize(); err != nil {
+		return ModelPool{}, err
 	}
 	err := s.mutateIfChanged(ctx, func(cat CommerceCatalog) (bool, error) {
 		if pool.ID == "" {
@@ -132,6 +128,17 @@ func (s CommerceCatalog) SaveModelPool(ctx context.Context, actor string, pool M
 		}).Error
 	})
 	return pool, err
+}
+
+func (pool *ModelPool) normalize() error {
+	pool.Name, pool.Description = strings.TrimSpace(pool.Name), strings.TrimSpace(pool.Description)
+	if pool.Name == "" || utf8.RuneCountInString(pool.Name) > 200 || strings.IndexFunc(pool.Name, unicode.IsControl) >= 0 ||
+		utf8.RuneCountInString(pool.Description) > 1000 || strings.IndexFunc(pool.Description, func(r rune) bool {
+		return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t'
+	}) >= 0 {
+		return ErrInvalidInput
+	}
+	return nil
 }
 
 func (s CommerceCatalog) DeleteModelPool(ctx context.Context, actor, id string, expected uint64) error {

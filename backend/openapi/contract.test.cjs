@@ -643,3 +643,18 @@ test('supplier setup and public draft creation are separate catalog operations',
   assert.ok(directory.parameters.some(p=>p.name==='provider' && p.explode));
   assert.ok(document.components.schemas.SupplierModelDirectoryItem.properties.pricing);
 });
+
+test('pool copies use the technical catalog permission and return the new pool', () => {
+  const path='model-pools/{poolId}/copy';
+  const endpoint=operation(path);
+  assert.equal(endpoint['x-platform-only'],true);
+  assert.equal(endpoint['x-required-permission'],'catalog.manage');
+  assert.deepEqual(endpoint.security,[{BrowserSession:[]}]);
+  assert.ok(endpoint.parameters.some(p=>p.$ref==='#/components/parameters/CSRF'));
+  assert.ok(endpoint.parameters.some(p=>p.$ref==='#/components/parameters/IdempotencyKey'));
+  assert.ok(endpoint.parameters.some(p=>p.name==='poolId' && p.in==='path' && p.required && p.schema.format==='uuid'));
+  const input=body(path);
+  assert.deepEqual(input.required,['name']);
+  assert.deepEqual(Object.keys(input.properties),['name','description']);
+  assert.equal(endpoint.responses['200'].content['application/json'].schema.$ref,'#/components/schemas/ModelPool');
+});

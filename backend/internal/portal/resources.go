@@ -307,6 +307,7 @@ func (a *Application) operatorRoutes(r *gin.RouterGroup) {
 	r.POST("/model-pools", a.saveModelPool)
 	r.GET("/model-pools/:poolId", a.modelPools)
 	r.DELETE("/model-pools/:poolId", a.deleteModelPool)
+	r.POST("/model-pools/:poolId/copy", a.copyModelPool)
 	r.GET("/model-pools/:poolId/models", a.modelPoolModels)
 	r.POST("/model-pools/:poolId/listing", a.setPoolListing)
 	r.POST("/model-pools/:poolId/authorization", a.setPoolAuthorization)

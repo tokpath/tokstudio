@@ -555,10 +555,15 @@ const buyerFilter={...query('buyer_id','Include the grant to this direct child o
 const poolPage=add('get',poolsPath,'List the model pools visible to this operator',collection('ModelPool'),null,'browser',poolRead);
 poolPage.parameters.push(poolFilter,buyerFilter,query('q','Search pool or model name.'),query('cursor','Next page cursor.'));
 add('get',poolPath,'Read a visible pool’s description and publication state','ModelPool',null,'browser',poolRead).parameters.push(buyerFilter);
+const poolName={...str,minLength:1,maxLength:200};
+const poolDescription={...str,maxLength:1000,description:'Plain text displayed to customers when selecting a pool. An empty string clears it.'};
 add('post',poolsPath,'Create or edit a pool’s name and description','ModelPool',obj({
-  id:uuid,name:{...str,maxLength:200},description:{...str,maxLength:1000,description:'Plain text displayed to customers when selecting a pool. An empty string clears it.'},
-  expected_version:integer,
+  id:uuid,name:poolName,description:poolDescription,expected_version:integer,
 },['name']),'browser',setupAccess);
+const copyPool=add('post',poolPath+'/copy','Create a pool with the source pool’s current technical configuration','ModelPool',obj({
+  name:poolName,description:poolDescription,
+},['name']),'browser',{...setupAccess,description:'Copies non-archived models, capability and billing definitions, configured routes and their policies, and current official prices. New models and routes have independent IDs and use the existing supplier credentials. The new pool starts unlisted, without grants, commercial prices, future changes, or runtime history.'});
+copyPool.parameters.find(parameter=>parameter.name==='poolId').schema=uuid;
 add('delete',poolPath,'Remove an unused model pool','CommandResult',obj({expected_version:integer}),'browser',setupAccess);
 const poolMembers=add('get',poolPath+'/models','Browse public model records and their technical configuration in one pool','ResourcePage',null,'browser',setupAccess);
 const archiveFilter={...query('archived','Select archived public models. Defaults to current models.'),schema:{type:'boolean',default:false}};

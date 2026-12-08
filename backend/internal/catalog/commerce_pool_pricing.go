@@ -18,19 +18,25 @@ import (
 type PoolPriceTarget struct {
 	BuyerID    string `json:"buyer_id,omitempty"`
 	Multiplier string `json:"multiplier"`
+	// Internal configuration. A pool-wide edit preserves model-specific factors.
+	ModelMultipliers map[string]string `json:"-"`
 }
 
 type OfficialModelPrice struct {
-	ID                string    `json:"id"`
-	ModelID           string    `json:"model_id"`
-	ModelVersion      uint64    `json:"-"`
-	Provider          string    `json:"provider"`
-	OfficialModel     string    `json:"official_model"`
-	SourceVersion     string    `json:"source_version"`
-	EffectiveAt       time.Time `json:"effective_at"`
-	Rule              PriceRule `json:"rule"`
-	FactorNumerator   string    `json:"factor_numerator"`
-	FactorDenominator string    `json:"factor_denominator"`
+	ID                           string                  `json:"id"`
+	ModelID                      string                  `json:"model_id"`
+	ModelVersion                 uint64                  `json:"-"`
+	Provider                     string                  `json:"provider"`
+	OfficialModel                string                  `json:"official_model"`
+	SourceVersion                string                  `json:"source_version"`
+	SourceURL                    string                  `json:"source_url,omitempty"`
+	Currency                     string                  `json:"currency,omitempty"`
+	DirectoryBaselineFingerprint string                  `json:"directory_baseline_fingerprint,omitempty"`
+	Directory                    *OfficialDirectoryRates `json:"-"`
+	EffectiveAt                  time.Time               `json:"effective_at"`
+	Rule                         PriceRule               `json:"rule"`
+	FactorNumerator              string                  `json:"factor_numerator"`
+	FactorDenominator            string                  `json:"factor_denominator"`
 }
 
 func (p OfficialModelPrice) factor() (*big.Rat, error) {
@@ -139,10 +145,10 @@ ORDER BY pool_id,scope_key,timing,CASE WHEN timing=1 THEN effective_at END,effec
 	return out, nil
 }
 
-func (s CommerceCatalog) poolPriceRule(ctx context.Context, pool string, scope PriceScope, at time.Time, exclude string) (PriceVersion, error) {
+func (s CommerceCatalog) poolPriceRule(ctx context.Context, pool string, scope PriceScope, at time.Time, excluded ...string) (PriceVersion, error) {
 	var row catalogJSONRow
 	err := s.DB.WithContext(ctx).Table("tokenhub_model_price_versions").
-		Where("pool_id=? AND scope_key=? AND effective_at<=? AND (ends_at IS NULL OR ends_at>?) AND id<>? AND definition->>'published'='true'", pool, scope.Key(), at, at, exclude).
+		Where("pool_id=? AND scope_key=? AND effective_at<=? AND (ends_at IS NULL OR ends_at>?) AND id NOT IN ? AND definition->>'published'='true'", pool, scope.Key(), at, at, excluded).
 		Order("effective_at DESC").Limit(1).Find(&row).Error
 	if err != nil {
 		return PriceVersion{}, err
@@ -163,6 +169,9 @@ func defaultPoolPriceRule(pool string, scope PriceScope) PriceVersion {
 
 func (v PriceVersion) withOfficialPoolBase(official OfficialModelPrice, model string) PriceVersion {
 	v.ModelID, v.poolMultiplier = model, v.Rule.Multiplier
+	if multiplier, ok := v.Rule.ModelMultipliers[model]; ok {
+		v.poolMultiplier = multiplier
+	}
 	v.Rule, v.officialBase = official.Rule, &official
 	return v
 }
@@ -172,10 +181,10 @@ func (v PriceVersion) withProcurementPoolBase(scope PriceScope) PriceVersion {
 	return v
 }
 
-func (s CommerceCatalog) officialModelPrice(ctx context.Context, model string, at time.Time, exclude string) (OfficialModelPrice, error) {
+func (s CommerceCatalog) officialModelPrice(ctx context.Context, model string, at time.Time, excluded ...string) (OfficialModelPrice, error) {
 	var row catalogJSONRow
 	err := s.DB.WithContext(ctx).Table("tokenhub_official_model_prices").
-		Where("public_model_id=? AND effective_at<=? AND id<>?", model, at, exclude).Order("effective_at DESC").Limit(1).Find(&row).Error
+		Where("public_model_id=? AND effective_at<=? AND id NOT IN ?", model, at, excluded).Order("effective_at DESC").Limit(1).Find(&row).Error
 	var price OfficialModelPrice
 	if err == nil && row.ID != "" {
 		err = json.Unmarshal(row.Definition, &price)
@@ -183,7 +192,17 @@ func (s CommerceCatalog) officialModelPrice(ctx context.Context, model string, a
 	return price, err
 }
 
-func (s CommerceCatalog) inheritedPoolVersion(ctx context.Context, scope PriceScope, model string, at time.Time, exclude string) (PriceVersion, error) {
+func (s CommerceCatalog) insertOfficialModelPrice(ctx context.Context, price OfficialModelPrice) error {
+	raw, err := json.Marshal(price)
+	if err != nil {
+		return err
+	}
+	return s.DB.WithContext(ctx).Table("tokenhub_official_model_prices").Create(map[string]any{
+		"id": price.ID, "public_model_id": price.ModelID, "effective_at": price.EffectiveAt, "definition": string(raw),
+	}).Error
+}
+
+func (s CommerceCatalog) inheritedPoolVersion(ctx context.Context, scope PriceScope, model string, at time.Time, excluded ...string) (PriceVersion, error) {
 	pool, err := s.PoolIDForModel(ctx, model)
 	if errors.Is(err, gorm.ErrRecordNotFound) || pool == "" && err == nil {
 		return PriceVersion{}, nil
@@ -191,12 +210,12 @@ func (s CommerceCatalog) inheritedPoolVersion(ctx context.Context, scope PriceSc
 	if err != nil {
 		return PriceVersion{}, err
 	}
-	version, err := s.poolPriceRule(ctx, pool, scope, at, exclude)
+	version, err := s.poolPriceRule(ctx, pool, scope, at, excluded...)
 	if err != nil {
 		return PriceVersion{}, err
 	}
 	if s.platform(scope.SellerID) {
-		official, err := s.officialModelPrice(ctx, model, at, exclude)
+		official, err := s.officialModelPrice(ctx, model, at, excluded...)
 		if err != nil || official.ID == "" {
 			return PriceVersion{}, err
 		}
@@ -285,7 +304,39 @@ func (s CommerceCatalog) scopeFollowsPool(ctx context.Context, seller, pool stri
 	return s.RequirePoolAuthorization(ctx, seller, pool)
 }
 
+func (s CommerceCatalog) validatePoolModelMultipliers(ctx context.Context, pool string, overrides map[string]string) error {
+	if len(overrides) == 0 {
+		return nil
+	}
+	for _, raw := range overrides {
+		multiplier, err := PriceDecimal(raw)
+		if err != nil || multiplier.Sign() <= 0 {
+			return ErrInvalidInput
+		}
+	}
+	var count int64
+	err := s.DB.WithContext(ctx).Table("tokenhub_public_models").
+		Where("pool_id=? AND id IN ?", pool, slices.Collect(maps.Keys(overrides))).Count(&count).Error
+	if err == nil && count != int64(len(overrides)) {
+		return ErrInvalidInput
+	}
+	return err
+}
+
 func (c ChangeController) PublishPoolPricing(ctx context.Context, actor, pool string, expected uint64, targets []PoolPriceTarget, effective time.Time) (string, bool, error) {
+	return c.publishPoolPricing(ctx, actor, pool, expected, targets, nil, effective)
+}
+
+// PublishPoolPricesWithOfficialBases changes selected model factors and their
+// official bases at one instant. Each audience sees only the final price.
+func (c ChangeController) PublishPoolPricesWithOfficialBases(ctx context.Context, actor, pool string, expected uint64, targets []PoolPriceTarget, prices []OfficialModelPrice, effective time.Time) (string, bool, error) {
+	if len(prices) == 0 || !effective.After(c.now()) {
+		return "", false, ErrInvalidInput
+	}
+	return c.publishPoolPricing(ctx, actor, pool, expected, targets, prices, effective)
+}
+
+func (c ChangeController) publishPoolPricing(ctx context.Context, actor, pool string, expected uint64, targets []PoolPriceTarget, prices []OfficialModelPrice, effective time.Time) (string, bool, error) {
 	if actor == "" || pool == "" || len(targets) == 0 || len(targets) > 200 || c.ValidateCoverage == nil {
 		return "", false, ErrInvalidInput
 	}
@@ -297,6 +348,7 @@ func (c ChangeController) PublishPoolPricing(ctx context.Context, actor, pool st
 		effective = effective.UTC().Truncate(time.Microsecond)
 	}
 	var versions []PriceVersion
+	var resultID string
 	err := c.Catalog.mutateIfChanged(ctx, func(store CommerceCatalog) (bool, error) {
 		if err := store.scopeFollowsPool(ctx, actor, pool); err != nil {
 			return false, err
@@ -307,6 +359,20 @@ func (c ChangeController) PublishPoolPricing(ctx context.Context, actor, pool st
 		}
 		if currentVersion != expected {
 			return false, ErrCatalogVersion
+		}
+		allowed := make(map[string]bool, len(prices))
+		for _, price := range prices {
+			allowed[price.ModelID] = true
+		}
+		if len(prices) > 0 {
+			var count int64
+			err := store.DB.WithContext(ctx).Table("tokenhub_public_models").Where("pool_id=? AND id IN ?", pool, slices.Collect(maps.Keys(allowed))).Count(&count).Error
+			if err != nil {
+				return false, err
+			}
+			if count != int64(len(prices)) {
+				return false, ErrInvalidInput
+			}
 		}
 		seen := make(map[PriceScope]bool, len(targets))
 		for _, target := range targets {
@@ -322,6 +388,13 @@ func (c ChangeController) PublishPoolPricing(ctx context.Context, actor, pool st
 			}
 			v := PriceVersion{ID: uuid.NewString(), ModelID: "*", PoolID: pool, Scope: scope, Layer: "regular",
 				EffectiveAt: effective, Published: true, Rule: PriceRule{Mode: "official", Multiplier: target.Multiplier}}
+			v.Rule.ModelMultipliers = current.Rule.ModelMultipliers
+			if target.ModelMultipliers != nil {
+				if err := store.validatePoolModelMultipliers(ctx, pool, target.ModelMultipliers); err != nil {
+					return false, err
+				}
+				v.Rule.ModelMultipliers = maps.Clone(target.ModelMultipliers)
+			}
 			if !store.platform(actor) {
 				if store.Operators == nil {
 					return false, ErrCatalogForbidden
@@ -331,7 +404,6 @@ func (c ChangeController) PublishPoolPricing(ctx context.Context, actor, pool st
 					return false, err
 				}
 				v.Rule.Mode, v.Rule.Follow = "follow", &PriceScope{Kind: "supply", SellerID: seller.ParentID, BuyerID: actor}
-				v.Rule.ModelMultipliers = current.Rule.ModelMultipliers
 			}
 			if err = store.validatePriceScope(ctx, actor, v); err != nil {
 				return false, err
@@ -340,7 +412,10 @@ func (c ChangeController) PublishPoolPricing(ctx context.Context, actor, pool st
 			if err != nil {
 				return false, err
 			}
-			if previous.Cmp(multiplier) == 0 {
+			if len(prices) > 0 && (previous.Cmp(multiplier) != 0 || !sameOtherModelMultipliers(current.Rule.ModelMultipliers, v.Rule.ModelMultipliers, allowed)) {
+				return false, ErrInvalidInput
+			}
+			if previous.Cmp(multiplier) == 0 && maps.Equal(current.Rule.ModelMultipliers, v.Rule.ModelMultipliers) {
 				continue
 			}
 			if !chosenTime {
@@ -354,7 +429,7 @@ func (c ChangeController) PublishPoolPricing(ctx context.Context, actor, pool st
 			}
 			versions = append(versions, v)
 		}
-		if len(versions) == 0 {
+		if len(versions) == 0 && len(prices) == 0 {
 			return false, nil
 		}
 		for _, version := range versions {
@@ -362,17 +437,49 @@ func (c ChangeController) PublishPoolPricing(ctx context.Context, actor, pool st
 				return false, err
 			}
 		}
-		for _, version := range versions {
-			if err := c.recordDerivedPriceChange(ctx, store, version, false); err != nil {
+		notices := versions
+		if len(prices) > 0 {
+			notices, err = store.stageVerifiedOfficialPrices(ctx, actor, prices, now, effective)
+			if err != nil {
+				return false, err
+			}
+			ids := make([]string, 0, len(notices)+len(versions))
+			for _, v := range versions {
+				ids = append(ids, v.ID)
+			}
+			for _, v := range notices {
+				ids = append(ids, v.ID)
+			}
+			for i := range notices {
+				notices[i].groupVersionIDs = ids
+			}
+		}
+		for _, version := range notices {
+			if err := c.recordDerivedPriceChange(ctx, store, version, version.Official); err != nil {
 				return false, err
 			}
 		}
-		return true, c.ValidateCoverage(ctx, store.DB, versions[0])
+		resultID = notices[0].ID
+		return true, c.ValidateCoverage(ctx, store.DB, notices[0])
 	})
-	if err != nil || len(versions) == 0 {
+	if err != nil || resultID == "" {
 		return pool, false, err
 	}
-	return versions[0].ID, true, nil
+	return resultID, true, nil
+}
+
+func sameOtherModelMultipliers(before, after map[string]string, allowed map[string]bool) bool {
+	for key, value := range before {
+		if !allowed[key] && after[key] != value {
+			return false
+		}
+	}
+	for key := range after {
+		if !allowed[key] && before[key] == "" {
+			return false
+		}
+	}
+	return true
 }
 
 func (s CommerceCatalog) poolHasPrice(ctx context.Context, pool string, scope PriceScope, at time.Time) (bool, error) {
@@ -397,6 +504,54 @@ func (s CommerceCatalog) insertPoolPriceRule(ctx context.Context, version PriceV
 		"id": version.ID, "scope_key": version.Scope.Key(), "public_model_id": "pool:" + version.PoolID, "pool_id": version.PoolID,
 		"pool_revision": revision, "layer": version.Layer, "effective_at": version.EffectiveAt, "ends_at": version.EndsAt, "definition": string(raw),
 	}).Error
+}
+
+// RestorePoolPricing removes both kinds of per-model adjustment in one transaction.
+func (c ChangeController) RestorePoolPricing(ctx context.Context, actor, modelID string, expected uint64, buyers []string, effective time.Time) (string, bool, error) {
+	var id string
+	var changed bool
+	err := c.Catalog.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		c.Catalog = c.Catalog.WithDB(tx)
+		if _, err := c.Catalog.LockRevisionForWrite(ctx); err != nil {
+			return err
+		}
+		model, err := c.Catalog.activePublicModel(ctx, modelID)
+		if err != nil {
+			return err
+		}
+		at := effective
+		if at.IsZero() {
+			at = c.now()
+		}
+		var targets []PoolPriceTarget
+		for _, buyer := range buyers {
+			version, err := c.Catalog.poolPriceRule(ctx, model.PoolID, poolPriceScope(actor, buyer), at, "")
+			if err != nil {
+				return err
+			}
+			if _, found := version.Rule.ModelMultipliers[modelID]; found {
+				factors := maps.Clone(version.Rule.ModelMultipliers)
+				delete(factors, modelID)
+				targets = append(targets, PoolPriceTarget{BuyerID: buyer, Multiplier: version.Rule.Multiplier, ModelMultipliers: factors})
+			}
+		}
+		if len(targets) > 0 {
+			revision, err := c.Catalog.PoolPriceRevision(ctx, actor, model.PoolID)
+			if err != nil {
+				return err
+			}
+			id, changed, err = c.PublishPoolPricing(ctx, actor, model.PoolID, revision, targets, effective)
+			if err != nil {
+				return err
+			}
+		}
+		modelPriceID, modelChanged, err := c.InheritPoolPricing(ctx, actor, modelID, expected, buyers, effective)
+		if modelChanged || !changed {
+			id, changed = modelPriceID, modelChanged
+		}
+		return err
+	})
+	return id, changed && err == nil, err
 }
 
 func (c ChangeController) InheritPoolPricing(ctx context.Context, actor, modelID string, expected uint64, buyers []string, effective time.Time) (string, bool, error) {
@@ -491,7 +646,7 @@ func (s CommerceCatalog) inheritancePreservesPricedRoutes(ctx context.Context, m
 	resolver := PriceResolver{Source: s}
 	// The regular exception governs once the active promotion expires.
 	if i := slices.IndexFunc(versions, func(v PriceVersion) bool { return v.Layer == "promotion" }); i >= 0 {
-		resolver.Source = excludedPriceSource{Catalog: s, ID: versions[i].ID}
+		resolver.Source = excludedPriceSource{Catalog: s, IDs: []string{versions[i].ID}}
 	}
 	current, err := resolver.Resolve(ctx, inherited.Scope, model.ID, inherited.AcceptedAt)
 	if errors.Is(err, ErrPriceUnavailable) {
@@ -525,6 +680,7 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 		}
 		now := c.now().Truncate(time.Microsecond)
 		var first, next *PriceVersion
+		verifiedSnapshotWritten := false
 		for _, price := range prices {
 			model, err := store.PublicModel(ctx, price.ModelID)
 			if err != nil {
@@ -535,6 +691,15 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 			}
 			if model.Version != price.ModelVersion {
 				return false, ErrCatalogVersion
+			}
+			if price.Directory != nil {
+				pending, err := store.officialPricePublicationPending(ctx, model, now)
+				if err != nil {
+					return false, err
+				}
+				if pending {
+					continue
+				}
 			}
 			price.ID, price.EffectiveAt = uuid.NewString(), now
 			version := PriceVersion{ID: price.ID, ModelID: model.ID, Scope: poolPriceScope(actor, ""), Official: true, Layer: "regular",
@@ -549,9 +714,46 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 			if !resolved.CoversModel(model) {
 				continue
 			}
+			verification := price.hasVerifiedSource()
+			if verification {
+				published, err := store.hasVerifiedOfficialPrice(ctx, model, price)
+				if err != nil {
+					return false, err
+				}
+				if published {
+					continue
+				}
+			}
 			previous, err := store.officialModelPrice(ctx, model.ID, now.Add(5*time.Minute), "")
 			if err != nil {
 				return false, err
+			}
+			if price.Directory != nil {
+				verified := previous
+				if !previous.isVerifiedOffer(price) {
+					verified, err = store.verifiedOfficialPrice(ctx, price, now.Add(5*time.Minute))
+					if err != nil {
+						return false, err
+					}
+				}
+				if verified.ID != "" && (verified.Currency != "" && price.Currency != verified.Currency || !price.Directory.coversVerifiedPrice(model, verified)) {
+					continue
+				}
+			}
+			if verification && previous.EffectiveAt.After(now) {
+				active, err := store.officialModelPrice(ctx, model.ID, now, "")
+				if err != nil {
+					return false, err
+				}
+				if active.ID != "" && (ResolvedPrice{Components: active.Rule.Components}).CoversModel(model) {
+					same, err := sameOfficialTerms(model, active, price)
+					if err != nil {
+						return false, err
+					}
+					if same {
+						previous = active
+					}
+				}
 			}
 			changedExistingRates := false
 			if previous.ID != "" {
@@ -572,6 +774,12 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 						return false, err
 					}
 					if same && previousComplete {
+						if verification {
+							if err := store.insertVerifiedPriceSnapshot(ctx, model, price, previous); err != nil {
+								return false, err
+							}
+							verifiedSnapshotWritten = true
+						}
 						continue
 					}
 					changedExistingRates = !same
@@ -581,13 +789,7 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 				price.EffectiveAt = now.Add(5 * time.Minute)
 				version.EffectiveAt = price.EffectiveAt
 			}
-			raw, err := json.Marshal(price)
-			if err != nil {
-				return false, err
-			}
-			if err := store.DB.WithContext(ctx).Table("tokenhub_official_model_prices").Create(map[string]any{
-				"id": price.ID, "public_model_id": model.ID, "effective_at": price.EffectiveAt, "definition": string(raw),
-			}).Error; err != nil {
+			if err := store.insertOfficialModelPrice(ctx, price); err != nil {
 				return false, err
 			}
 			if changedExistingRates {
@@ -609,7 +811,7 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 				}
 			}
 		}
-		return first != nil || next != nil, nil
+		return verifiedSnapshotWritten || first != nil || next != nil, nil
 	})
 }
 

@@ -241,3 +241,37 @@ it("refreshes the full pricing detail until its scheduled publication has applie
     vi.useRealTimers();
   }
 });
+
+it.each([
+  [false, /原厂基准价尚未覆盖当前计量维度/],
+  [true, /缺少匹配计量维度的上级供货价/],
+] as const)("explains the missing pool pricing basis for a follow scope of %s", async (allowFollow, expected) => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    title: "模型与定价", description: "", columns: [], row_operations: [], operations: [],
+    items: [{ id: "chat", values: { inherited_prices: [{ name: "客户零售价", multiplier: "1.5", available: false }] } }],
+  })));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <PoolModelPricingDetail operatorID="seller" modelID="chat" viewer={[]} mayEdit={false} allowDownstream={false} allowFollow={allowFollow} onBlockedChange={() => {}} />
+  </QueryClientProvider>);
+  expect(await screen.findByText(expected)).toBeTruthy();
+  expect(screen.getByText("尚未定价")).toBeTruthy();
+});
+
+it("restores a model-specific multiplier even when there is no separate price book", async () => {
+  const path = "/api/v1/operators/platform/pricing";
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: false } } });
+  client.setQueryData(["resource", path + "?model_id=chat", []], {
+    title: "模型与定价", description: "", columns: [], row_operations: [],
+    operations: [{ name: "model_pricing", label: "微调模型价格", fields: [], path, method: "POST" }],
+    items: [{ id: "chat", version: 1, values: { inherited_prices: [
+      { name: "客户零售价", multiplier: "1", overridden: true, available: true },
+      { buyer_id: "channel", name: "Channel", multiplier: "1", overridden: true, available: true },
+    ] } }],
+  });
+  render(<QueryClientProvider client={client}>
+    <PoolModelPricingDetail operatorID="platform" modelID="chat" viewer={[]} mayEdit allowDownstream allowFollow={false} onBlockedChange={() => {}} />
+  </QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "恢复池价格" }));
+  expect(await screen.findByRole("checkbox", { name: "客户零售价" })).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "Channel" })).toBeTruthy();
+});

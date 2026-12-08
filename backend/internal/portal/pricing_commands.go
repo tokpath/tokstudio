@@ -58,7 +58,7 @@ func (a *Application) publishPoolPriceCommand(ctx context.Context, tx *gorm.DB, 
 		}
 		buyers = append(buyers, target.BuyerID)
 	}
-	id, changed, err := controller.InheritPoolPricing(ctx, op.ID, in.ModelID, *in.Expected, buyers, in.EffectiveAt)
+	id, changed, err := controller.RestorePoolPricing(ctx, op.ID, in.ModelID, *in.Expected, buyers, in.EffectiveAt)
 	if err != nil {
 		return nil, err
 	}

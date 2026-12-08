@@ -70,11 +70,11 @@ func (s CommerceCatalog) priceNoticeModels(ctx context.Context, operator, model 
 
 type excludedPriceSource struct {
 	Catalog CommerceCatalog
-	ID      string
+	IDs     []string
 }
 
 func (s excludedPriceSource) EffectivePriceVersions(ctx context.Context, scope PriceScope, model string, at time.Time) ([]PriceVersion, error) {
-	return s.Catalog.effectivePriceVersions(ctx, scope, model, at, s.ID)
+	return s.Catalog.effectivePriceVersions(ctx, scope, model, at, s.IDs...)
 }
 
 func priceTerms(model PublicModel, price ResolvedPrice, components []PublicPriceComponent) (map[string]string, error) {
@@ -161,7 +161,11 @@ func flatPriceTerms(model PublicModel, price ResolvedPrice, components []PublicP
 }
 
 func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, scope PriceScope, scopes []PriceScope, candidate PriceVersion) (PriceImpact, error) {
-	without := PriceResolver{Source: excludedPriceSource{Catalog: s, ID: candidate.ID}}
+	excluded := candidate.groupVersionIDs
+	if len(excluded) == 0 {
+		excluded = []string{candidate.ID}
+	}
+	without := PriceResolver{Source: excludedPriceSource{Catalog: s, IDs: excluded}}
 	with := PriceResolver{Source: plannedPriceSource{Base: s, Plans: []PriceVersion{candidate}}}
 	if candidate.PoolID != "" || candidate.Official || candidate.ModelID == "*" || candidate.Rule.Mode == "inherit" {
 		with.Source = s

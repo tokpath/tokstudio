@@ -211,7 +211,15 @@ func (a *Application) inheritedModelPrices(ctx context.Context, op organization.
 			name = names[scope.BuyerID]
 		}
 		target := pricingPoolTarget(rules[model.PoolID], scope, name)
-		target["overridden"] = overrides[scope.Key()]
+		current := rules[model.PoolID].Current[scope.Key()].Rule.ModelMultipliers
+		multiplier, adjusted := current[model.ID]
+		if adjusted {
+			target["multiplier"] = multiplier
+		}
+		if next, ok := rules[model.PoolID].Next[scope.Key()].Rule.ModelMultipliers[model.ID]; ok {
+			target["next_multiplier"] = next
+		}
+		target["overridden"] = overrides[scope.Key()] || adjusted
 		price, err := a.Catalog.ResolveInheritedPoolPrice(ctx, scope, model.ID, at)
 		if err != nil && !errors.Is(err, catalog.ErrPriceUnavailable) {
 			return nil, err

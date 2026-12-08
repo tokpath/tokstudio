@@ -174,6 +174,30 @@ func (a *Application) deleteModelPool(c *gin.Context) {
 	jsonResponse(c, raw, err)
 }
 
+func (a *Application) copyModelPool(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "catalog")
+	if !ok {
+		return
+	}
+	var input struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}
+	if !body(c, &input) {
+		return
+	}
+	poolID := c.Param("poolId")
+	if !validModelPoolID(poolID) {
+		handleError(c, catalog.ErrInvalidInput)
+		return
+	}
+	ctx := c.Request.Context()
+	raw, err := a.command(c, "copy-model-pool:"+op.ID+":"+poolID, input, func(tx *gorm.DB) (any, error) {
+		return a.Catalog.WithDB(tx).CopyModelPool(ctx, op.ID, poolID, input.Name, input.Description)
+	})
+	jsonResponse(c, raw, err)
+}
+
 func (a *Application) modelPoolModels(c *gin.Context) {
 	op, actor, ok := a.staffScope(c, "catalog")
 	if !ok {

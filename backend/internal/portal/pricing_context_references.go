@@ -60,20 +60,26 @@ func directoryContextRates(pricing modelpricing.DirectoryPricing, meters []model
 	return &result
 }
 
+func directoryMeterKey(meter string) string {
+	switch meter {
+	case "input", "output", "input_audio_tokens", "output_audio_tokens":
+		return strings.TrimSuffix(meter, "_tokens")
+	case "input_text_tokens", "output_text_tokens":
+		key, _, _ := strings.Cut(meter, "_")
+		return key
+	case "cache", "cache_text":
+		return "cache_read"
+	case "cache_write", "cache_write_text":
+		return "cache_write"
+	}
+	return ""
+}
+
 // Directory rates are per million tokens. A missing cache-read rate uses the
 // input rate, while an explicitly listed zero remains zero.
 func directoryRateForMeter(rates map[string]ledger.Decimal, meter modelruntime.BillingComponent) (ledger.Decimal, bool) {
-	var key string
-	switch meter.Key {
-	case "input", "output", "input_audio_tokens", "output_audio_tokens":
-		key = strings.TrimSuffix(meter.Key, "_tokens")
-	case "input_text_tokens", "output_text_tokens":
-		key, _, _ = strings.Cut(meter.Key, "_")
-	case "cache", "cache_text":
-		key = "cache_read"
-	case "cache_write", "cache_write_text":
-		key = "cache_write"
-	default:
+	key := directoryMeterKey(meter.Key)
+	if key == "" {
 		return ledger.Zero(), false
 	}
 	rate, found := rates[key]

@@ -21,6 +21,72 @@ async function mockWorkspace(page: Page, handle: (url: URL, method: string, body
   });
 }
 
+test("copies a pool from its settings and opens the destination without the source filters", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const copied = { ...second, id: "00000000-0000-0000-0000-000000000003", name: "新渠道模型池", description: "独立维护的简介", version: 1 };
+  const catalogReads: URL[] = [];
+  const copyAttempts: { key?: string; body: unknown }[] = [];
+  await mockWorkspace(page, url => {
+    if (url.pathname === `${base}/model-pools`) return { items: [second] };
+    if (url.pathname !== `${base}/catalog`) return;
+    catalogReads.push(url);
+    const destination = url.searchParams.get("pool_id") === copied.id;
+    return { ...emptyPage, items: [destination ? { ...model, id: "copied-model", values: { ...model.values, pool_id: copied.id } } : model] };
+  });
+  await page.route(`**${base}/model-pools/${second.id}/copy`, async route => {
+    const request = route.request();
+    expect(request.method()).toBe("POST");
+    copyAttempts.push({ key: request.headers()["idempotency-key"], body: request.postDataJSON() });
+    if (copyAttempts.length === 1) return route.abort("failed");
+    return route.fulfill({ json: copied });
+  });
+
+  await page.goto("/manage/platform/catalog", { waitUntil: "domcontentloaded" });
+  const search = page.getByRole("searchbox", { name: "搜索模型池或公开模型" });
+  await search.fill("shared-chat");
+  await search.press("Enter");
+  await page.getByRole("button", { name: `${second.name} 查看池内模型` }).click();
+  const source = page.getByRole("dialog", { name: second.name });
+  await expect(source.getByRole("searchbox", { name: "搜索池内模型" })).toHaveValue("shared-chat");
+  async function openCopy() {
+    await source.getByRole("button", { name: "池设置" }).click();
+    await source.getByRole("button", { name: "复制模型池" }).click();
+  }
+  await openCopy();
+  const form = page.getByRole("dialog", { name: "复制模型池" });
+  const name = form.getByRole("textbox", { name: "模型池名称" });
+  const description = form.getByRole("textbox", { name: "模型池简介（可选）" });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue(`${second.name} 副本`);
+  await expect(description).toHaveValue(second.description);
+  await expect(form.getByText(/新池初始未上架，定价和授权单独管理/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(source).toBeVisible();
+  await expect(source.getByRole("button", { name: "池设置" })).toBeFocused();
+  expect(copyAttempts).toHaveLength(0);
+
+  await openCopy();
+  await name.fill(copied.name);
+  await description.fill(copied.description);
+  await form.getByRole("button", { name: "保存", exact: true }).click();
+  const retry = form.getByRole("button", { name: "重试本次操作" });
+  await expect(retry).toBeVisible();
+  await expect(name).toBeDisabled();
+  await expect(form.getByRole("button", { name: "关闭办理面板" })).toBeDisabled();
+  await retry.click();
+
+  const destination = page.getByRole("dialog", { name: copied.name });
+  await expect(destination.getByText("shared-chat", { exact: true })).toBeVisible();
+  await expect(destination.getByRole("searchbox", { name: "搜索池内模型" })).toHaveValue("");
+  await destination.getByRole("button", { name: "模型池简介" }).click();
+  await expect(destination.getByText(copied.description, { exact: true })).toBeVisible();
+  expect(copyAttempts).toHaveLength(2);
+  expect(copyAttempts[0].key).toMatch(/^[a-f\d-]{36}$/i);
+  expect(copyAttempts[0].body).toEqual({ name: copied.name, description: copied.description });
+  expect(copyAttempts[1]).toEqual(copyAttempts[0]);
+  expect(catalogReads.some(url => url.searchParams.get("pool_id") === copied.id && !url.searchParams.has("q"))).toBe(true);
+});
+
 test("archives a model in its pool and restores the same record with availability off", async ({ page }) => {
   const commands: { action: string; body: unknown }[] = [];
   let archived = false, enabled = true, archiveVersion = 0;

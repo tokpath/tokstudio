@@ -376,7 +376,7 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
       {modelName}
       {operation && <div className="flex flex-wrap gap-2">
         <Button type="button" disabled={openingEditor || data.isFetching} onClick={() => void openEditor("adjust")}>{t("微调模型价格")}</Button>
-        {regular && <Button type="button" variant="outline" disabled={openingEditor || data.isFetching} onClick={() => void openEditor("restore")}>{t("恢复池价格")}</Button>}
+        {(regular || inheritedTarget?.overridden === true) && <Button type="button" variant="outline" disabled={openingEditor || data.isFetching} onClick={() => void openEditor("restore")}>{t("恢复池价格")}</Button>}
       </div>}
           {targets.length > 1 && <label className="block max-w-xs text-sm font-medium">{t("定价对象")}
             <select className="mt-2 block w-full rounded-control border border-hairline bg-canvas-raised p-2" value={scope} onChange={event => setScope(event.target.value)}>
@@ -384,9 +384,12 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
             </select>
           </label>}
           <div className="space-y-2">
-            {prices.rule && <p className="text-sm font-medium">{promotion ? t("限时促销价") : regular ? t("模型独立价格") : `${t("继承池价格")} × ${String(inheritedTarget?.multiplier || "1")}`}
+            {prices.rule && <p className="text-sm font-medium">{promotion ? t("限时促销价") : regular ? t("模型独立价格") : `${t(inheritedTarget?.overridden === true ? "模型独立价格" : "继承池价格")} × ${String(inheritedTarget?.multiplier || "1")}`}
               {promotion?.price.ends_at && <span className="ml-2 text-xs font-normal text-ink-secondary">{t("结束时间")} <When value={String(promotion.price.ends_at)} /></span>}</p>}
             {rates(prices)}
+            {inheritedTarget?.available === false && <p className="text-sm leading-6 text-ink-secondary">{t(allowFollow
+              ? "当前售价对象缺少匹配计量维度的上级供货价。取得供货价后，可使用池倍率或恢复跟随。"
+              : "原厂基准价尚未覆盖当前计量维度。配齐后可使用池倍率或恢复池价格，也可先单独为模型定价。")}</p>}
           </div>
           {scopedBooks.filter(book => book.status === "scheduled").map((book, index) => <section key={String(book.price.id || index)} className="space-y-2 border-t border-hairline pt-3">
             <h3 className="text-sm font-medium">{t(book.price.layer === "promotion" ? "限时促销价" : "模型独立价格")} · {t("待生效")}</h3>
@@ -398,8 +401,11 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
 
 function RestorePoolPricing({ operatorID, row, onBlockedChange, buyerID }: { operatorID: string; row: Entity; onBlockedChange: (blocked: boolean) => void; buyerID: string }) {
   const { t } = useI18n();
-  const choices = [...new Map(modelPriceBooks(row).filter(book => (book.price.layer || "regular") === "regular")
-    .map(book => [priceTargetID(book.price), book.name])).entries()];
+  const choices = new Map(modelPriceBooks(row).filter(book => (book.price.layer || "regular") === "regular")
+    .map(book => [priceTargetID(book.price), book.name] as const));
+  for (const target of records(row.values.inherited_prices)) {
+    if (target.overridden === true) choices.set(String(target.buyer_id || ""), String(target.name || ""));
+  }
   const [targets, setTargets] = useState([buyerID]);
   const [time, setTime] = useState("");
   const { command, locked } = usePanelCommand(`${operatorPath(operatorID)}/pricing`, onBlockedChange);
@@ -416,7 +422,7 @@ function RestorePoolPricing({ operatorID, row, onBlockedChange, buyerID }: { ope
   return <form className="space-y-4" onSubmit={submit}>
     <fieldset disabled={locked || !!command.result} className="space-y-4">
       <legend className="mb-3 text-lg font-semibold">{t("恢复池价格")}</legend>
-      {choices.map(([id, name]) => <ChecklistChoice key={id || "retail"} row label={id ? name : t("客户零售价")} checked={targets.includes(id)}
+      {Array.from(choices, ([id, name]) => <ChecklistChoice key={id || "retail"} row label={id ? name : t("客户零售价")} checked={targets.includes(id)}
         onChange={checked => setTargets(previous => checked ? [...previous, id] : previous.filter(value => value !== id))} />)}
       <EffectiveTimeControl value={time} change={setTime} required={requiresTime} />
     </fieldset>

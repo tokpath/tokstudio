@@ -1,0 +1,175 @@
+package catalog
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"gorm.io/gorm"
+)
+
+func TestPostgresCopyModelPoolCopiesOnlyCurrentTechnicalConfiguration(t *testing.T) {
+	store := newCommerceTestStore(t)
+	ctx, actor := t.Context(), "platform"
+	seedCommerceModel(t, store)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	input := PublicModel{
+		ID: "routed", CapabilityMode: PublicCapabilitiesFromRoute,
+		OfficialProvider: "openai", OfficialModel: "gpt-example",
+		Billing: map[modelruntime.Operation]modelruntime.BillingProfile{
+			modelruntime.Chat:      modelruntime.DefaultBilling(modelruntime.Chat),
+			modelruntime.Responses: {Input: []modelruntime.BillingItem{{Modality: "text", Template: "characters"}}},
+		},
+	}
+	must(store.SavePublicModel(ctx, actor, input, 0))
+	for _, id := range []string{"active", "disabled", "removed"} {
+		must(store.SaveSupplierModel(ctx, actor, SupplierModel{
+			ID: id, CredentialID: "credential", Provider: "openai", Model: "upstream-" + id, Enabled: true,
+			Capabilities:      []modelruntime.Capability{{Operation: modelruntime.Chat, Streaming: true}, {Operation: modelruntime.Responses}},
+			ReferenceProvider: "openai", ReferenceModel: "gpt-example",
+		}, 0))
+	}
+	config := RouteConfiguration{PublicModelID: input.ID, Strategy: "lowest_latency", Bindings: []RouteBinding{
+		{SupplierModelID: "active", Enabled: true}, {SupplierModelID: "disabled"}, {SupplierModelID: "removed"},
+	}}
+	must(store.SaveRouteConfiguration(ctx, actor, config, 0))
+	config.Bindings = config.Bindings[:2]
+	must(store.SaveRouteConfiguration(ctx, actor, config, 1))
+	routes, err := store.AdminUpstreams(ctx, actor, input.ID)
+	must(err)
+	must(store.DB.Create(&RouteHealth{UpstreamID: routes[0].ID, Circuit: "open", Epoch: 5}).Error)
+	must(store.SavePublicModel(ctx, actor, PublicModel{ID: "archived"}, 0))
+	_, err = store.ArchivePublicModel(ctx, actor, "archived", 0)
+	must(err)
+	must(store.SavePublicModel(ctx, actor, PublicModel{ID: "future-official-price"}, 0))
+
+	must(store.SetPoolListing(ctx, actor, DefaultModelPoolID, true, 0))
+	must(store.SetPoolAuthorization(ctx, actor, "oem", DefaultModelPoolID, true, 0))
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	scope := PriceScope{Kind: "retail", SellerID: actor}
+	base := PriceRule{Mode: "manual", Components: []ComponentRate{{Key: "input", Rate: "2", Per: "1", Unit: "token"}}}
+	for _, period := range []struct {
+		id, provider, source string
+		at                   time.Time
+	}{
+		{"old", "alibaba-cn", VerifiedFirstPartyPricePrefix + "approved-mainland", now.Add(-2 * time.Hour)},
+		{"current", "alibaba-cn", "current-directory-rate", now.Add(-time.Hour)},
+		{"future", "alibaba", VerifiedFirstPartyPricePrefix + "scheduled-international", now.Add(time.Hour)},
+	} {
+		must(store.insertOfficialModelPrice(ctx, OfficialModelPrice{
+			ID: period.id, ModelID: "model", Provider: period.provider, OfficialModel: "qwen-example", SourceVersion: period.source,
+			EffectiveAt: period.at, Rule: base, FactorNumerator: "3", FactorDenominator: "2",
+		}))
+	}
+	must(store.insertOfficialModelPrice(ctx, OfficialModelPrice{
+		ID: "only-future", ModelID: "future-official-price", Provider: "alibaba-cn", OfficialModel: "qwen-scheduled",
+		SourceVersion: VerifiedFirstPartyPricePrefix + "only-future", EffectiveAt: now.Add(time.Hour), Rule: base, FactorNumerator: "1", FactorDenominator: "1",
+	}))
+	must(store.insertPriceVersion(ctx, PriceVersion{
+		ID: "source-exception", ModelID: "model", Scope: scope, Layer: "regular", EffectiveAt: now.Add(-time.Hour), Published: true, Rule: base,
+	}))
+	must(store.insertPoolPriceRule(ctx, PriceVersion{
+		ID: "source-pool-multiplier", ModelID: "*", PoolID: DefaultModelPoolID, Scope: scope, Layer: "regular",
+		EffectiveAt: now.Add(-time.Hour), Published: true, Rule: PriceRule{Multiplier: "1.5"},
+	}, 1))
+	must(store.DB.Create(&CatalogChange{
+		ID: "source-plan", OperatorID: actor, Kind: "listing", ResourceID: DefaultModelPoolID,
+		Payload:     []byte(`{"pool_id":"00000000-0000-0000-0000-000000000001","enabled":false}`),
+		Fingerprint: "source", EffectiveAt: now.Add(time.Hour), LeadSeconds: 60, ExpectedVersion: 1, State: "announced",
+	}).Error)
+
+	if _, err := store.CopyModelPool(ctx, "oem", DefaultModelPoolID, "Forbidden", ""); !errors.Is(err, ErrCatalogForbidden) {
+		t.Fatalf("a non-platform operator copied a pool: %v", err)
+	}
+	pool, err := store.CopyModelPool(ctx, actor, DefaultModelPoolID, " European pool ", "  Technical copy  ")
+	must(err)
+	if pool.ID == DefaultModelPoolID || pool.Name != "European pool" || pool.Description != "Technical copy" ||
+		pool.Version != 1 || pool.ModelCount != 3 || pool.ListingEnabled || pool.ListingVersion != 0 ||
+		pool.AuthorizationEnabled || pool.AuthorizationVersion != 0 {
+		t.Fatalf("unexpected copy summary: %+v", pool)
+	}
+	assertCount := func(want int64, table, where string, args ...any) {
+		t.Helper()
+		var count int64
+		must(store.DB.Table(table).Where(where, args...).Count(&count).Error)
+		if count != want {
+			t.Fatalf("%s count = %d, want %d", table, count, want)
+		}
+	}
+	assertCount(1, "tokenhub_provider_credentials", "1 = 1")
+	assertCount(0, poolListingTable, "pool_id = ?", pool.ID)
+	assertCount(0, poolAuthorizationTable, "pool_id = ?", pool.ID)
+	assertCount(1, "tokenhub_catalog_changes", "kind = 'listing'")
+	assertCount(0, "tokenhub_model_price_versions", "pool_id = ?", pool.ID)
+
+	for _, callName := range []string{"model", input.ID} {
+		original, err := store.ResolvePoolModel(ctx, DefaultModelPoolID, callName)
+		must(err)
+		clone, err := store.ResolvePoolModel(ctx, pool.ID, callName)
+		must(err)
+		if clone.ID == original.ID || clone.PoolID != pool.ID || clone.Version != 1 || clone.ArchiveVersion != 0 {
+			t.Fatalf("copied model did not get fresh records: %+v", clone)
+		}
+		expected := original
+		expected.ID, expected.PoolID, expected.Version = clone.ID, clone.PoolID, 1
+		if callName == "model" {
+			expected.OfficialProvider, expected.OfficialModel = "alibaba-cn", "qwen-example"
+		}
+		if !reflect.DeepEqual(clone, expected) {
+			t.Fatalf("model did not preserve technical configuration: got %+v, want %+v", clone, expected)
+		}
+		assertCount(0, "tokenhub_model_price_versions", "public_model_id = ?", clone.ID)
+		if callName == "model" {
+			price, err := store.officialModelPrice(ctx, clone.ID, time.Now().Add(time.Minute), "")
+			must(err)
+			if price.SourceVersion != "current-directory-rate" || price.ID == "current" || price.ModelID != clone.ID ||
+				price.FactorNumerator != "3" || price.FactorDenominator != "2" || !reflect.DeepEqual(price.Rule, base) {
+				t.Fatalf("the current official price was not preserved: %+v", price)
+			}
+			assertCount(1, "tokenhub_official_model_prices", "public_model_id = ?", clone.ID)
+			continue
+		}
+		clonedRoutes, err := store.AdminUpstreams(ctx, actor, clone.ID)
+		must(err)
+		assertCount(2, "tokenhub_upstreams", "public_model_id = ?", clone.ID)
+		assertCount(0, "tokenhub_route_health", "upstream_id IN ?", []string{clonedRoutes[0].ID, clonedRoutes[1].ID})
+		for i, actual := range clonedRoutes {
+			original := routes[i]
+			if actual.ID == original.ID || actual.Version != 1 || actual.PublicModelID != clone.ID {
+				t.Fatalf("route reused its source record: %+v", actual)
+			}
+			original.ID, original.PublicModelID, original.Version = actual.ID, clone.ID, 1
+			if !reflect.DeepEqual(actual, original) {
+				t.Fatalf("binding lost configuration: got %+v, want %+v", actual, original)
+			}
+		}
+		policy, err := store.RoutingPolicy(ctx, clone.ID)
+		must(err)
+		if policy.Strategy != config.Strategy || policy.Version != 1 {
+			t.Fatalf("unexpected copied policy: %+v", policy)
+		}
+		policy.Strategy = "priority"
+		must(store.SaveRoutingPolicy(ctx, actor, policy, 1))
+		originalPolicy, err := store.RoutingPolicy(ctx, input.ID)
+		must(err)
+		if originalPolicy.Strategy != config.Strategy || originalPolicy.Version != 2 {
+			t.Fatalf("changing the copy changed the source: %+v", originalPolicy)
+		}
+	}
+	if _, err := store.ResolvePoolModel(ctx, pool.ID, "archived"); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("archived model was copied: %v", err)
+	}
+	futureOnly, err := store.ResolvePoolModel(ctx, pool.ID, "future-official-price")
+	must(err)
+	if futureOnly.OfficialProvider != "" || futureOnly.OfficialModel != "" {
+		t.Fatalf("the copy used a future official identity: %+v", futureOnly)
+	}
+	assertCount(0, "tokenhub_official_model_prices", "public_model_id = ?", futureOnly.ID)
+}

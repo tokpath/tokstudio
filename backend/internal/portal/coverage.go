@@ -118,8 +118,10 @@ func (a *Application) validateCatalogChange(ctx context.Context, tx *gorm.DB, ch
 	validatePrices := change.Kind == "model" || change.Kind == catalog.ModelPricingChangeKind
 	var plannedOperations map[modelruntime.Operation]bool
 	if change.Kind == "model" || change.Kind == catalog.ModelPricingChangeKind {
-		if err := a.refreshOfficialPoolPrices(ctx, tx, true, []string{change.ResourceID}); err != nil {
-			return err
+		if !change.PublishesOfficialModelPrice() {
+			if err := a.refreshOfficialPoolPrices(ctx, tx, true, []string{change.ResourceID}); err != nil {
+				return err
+			}
 		}
 		planned, err := change.PlannedBillingModel()
 		if err != nil {

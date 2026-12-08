@@ -2663,6 +2663,15 @@
     "{label} ({context})",
     "{label} ({context})"
   ],
+  "{name} 副本": [
+    "{name} 副本",
+    "Copy of {name}",
+    "{name} のコピー",
+    "Копия {name}",
+    "{name} की प्रतिलिपि",
+    "Salinan {name}",
+    "สำเนาของ {name}"
+  ],
   "{name}，开始使用模型": [
     "{name}，开始使用模型",
     "{name}, start using models",
@@ -11591,6 +11600,15 @@
     "Kod aset asal yang tepat",
     "รหัสสินทรัพย์เดิมที่แน่นอน"
   ],
+  "原厂基准价尚未覆盖当前计量维度。配齐后可使用池倍率或恢复池价格，也可先单独为模型定价。": [
+    "原厂基准价尚未覆盖当前计量维度。配齐后可使用池倍率或恢复池价格，也可先单独为模型定价。",
+    "The current billing meters need a complete first-party rate. Once available, you can use the pool multiplier or restore pool pricing. You can also price this model separately.",
+    "現在の計量項目に対応する提供元価格がまだ揃っていません。揃うとプール倍率を適用したり、プール価格に戻したりできます。モデルごとの価格も設定できます。",
+    "Для текущих единиц учёта нужен полный тариф производителя. Когда он появится, можно применить множитель пула или восстановить тариф пула. Цену модели также можно задать отдельно.",
+    "मौजूदा बिलिंग इकाइयों के लिए मूल प्रदाता की पूरी दर चाहिए। दर मिलने पर पूल गुणक लागू करें या पूल मूल्य बहाल करें। मॉडल का अलग मूल्य भी तय किया जा सकता है।",
+    "Meter pengebilan semasa memerlukan kadar lengkap daripada penyedia asal. Setelah tersedia, gunakan pengganda kumpulan atau pulihkan harga kumpulan. Anda juga boleh menetapkan harga model ini secara berasingan.",
+    "รายการวัดการใช้งานปัจจุบันต้องมีราคาจากผู้ให้บริการต้นทางครบถ้วน เมื่อราคาพร้อมแล้วจึงใช้ตัวคูณพูลหรือกลับไปใช้ราคาพูลได้ คุณยังตั้งราคาโมเดลนี้แยกต่างหากได้"
+  ],
   "原厂模型目录": [
     "原厂模型目录",
     "First-party model directory",
@@ -16568,6 +16586,15 @@
     "Salin akaun penerima",
     "คัดลอกบัญชีผู้รับเงิน"
   ],
+  "复制未归档模型的技术配置和线路。新池初始未上架，定价和授权单独管理。": [
+    "复制未归档模型的技术配置和线路。新池初始未上架，定价和授权单独管理。",
+    "Copies the technical settings and routes of unarchived models. The new pool starts unlisted. Pricing and access are managed separately.",
+    "アーカイブされていないモデルの技術設定と経路を複製します。新しいプールは非公開で作成され、価格と利用権限は個別に管理します。",
+    "Копируются технические настройки и маршруты моделей вне архива. Новый пул создаётся без публикации. Цены и доступ настраиваются отдельно.",
+    "संग्रहित न किए गए मॉडलों की तकनीकी सेटिंग और रूट कॉपी होते हैं। नया पूल शुरू में सूचीबद्ध नहीं रहता। मूल्य और पहुँच अलग से प्रबंधित होते हैं।",
+    "Tetapan teknikal dan laluan bagi model yang belum diarkibkan akan disalin. Kumpulan baharu belum disenaraikan. Harga dan kebenaran diurus secara berasingan.",
+    "คัดลอกการตั้งค่าทางเทคนิคและเส้นทางของโมเดลที่ยังไม่ถูกเก็บถาวร พูลใหม่ยังไม่เผยแพร่ การกำหนดราคาและสิทธิ์การเข้าถึงจัดการแยกกัน"
+  ],
   "复制模型 ID": [
     "复制模型 ID",
     "Copy model ID",
@@ -16576,6 +16603,15 @@
     "मॉडल ID कॉपी करें",
     "Salin ID model",
     "คัดลอก ID โมเดล"
+  ],
+  "复制模型池": [
+    "复制模型池",
+    "Copy model pool",
+    "モデルプールを複製",
+    "Копировать пул моделей",
+    "मॉडल पूल की प्रतिलिपि बनाएँ",
+    "Salin kumpulan model",
+    "คัดลอกพูลโมเดล"
   ],
   "复制活动链接": [
     "复制活动链接",
@@ -23254,6 +23290,15 @@
     "इस ब्रांड डोमेन के लिए Google साइन इन सक्षम नहीं है",
     "Log masuk Google tidak diaktifkan untuk domain jenama ini",
     "ยังไม่ได้เปิดใช้การลงชื่อเข้าใช้ด้วย Google สำหรับโดเมนแบรนด์นี้"
+  ],
+  "当前售价对象缺少匹配计量维度的上级供货价。取得供货价后，可使用池倍率或恢复跟随。": [
+    "当前售价对象缺少匹配计量维度的上级供货价。取得供货价后，可使用池倍率或恢复跟随。",
+    "This pricing audience needs an upstream supply rate that covers the billing meters. Once available, you can use the pool multiplier or resume following the supply rate.",
+    "現在の価格対象には、計量項目に対応する上位事業者の供給価格が必要です。設定後にプール倍率を適用したり、供給価格への連動に戻したりできます。",
+    "Для этой группы покупателей нужен тариф поставщика, покрывающий текущие единицы учёта. После его получения можно применить множитель пула или вернуться к тарифу поставщика.",
+    "इस मूल्य समूह के लिए ऊपरी आपूर्तिकर्ता की ऐसी दर चाहिए जो बिलिंग इकाइयों को कवर करे। दर मिलने पर पूल गुणक लागू करें या आपूर्ति दर का पालन फिर शुरू करें।",
+    "Kumpulan penerima harga ini memerlukan kadar bekalan daripada pihak huluan yang meliputi meter pengebilan. Setelah tersedia, gunakan pengganda kumpulan atau sambung mengikuti kadar bekalan.",
+    "กลุ่มผู้ซื้อที่เลือกต้องมีราคาจากผู้จัดหาต้นทางที่ครอบคลุมรายการวัดการใช้งาน เมื่อราคาพร้อมแล้วจึงใช้ตัวคูณพูลหรือกลับไปอิงราคาผู้จัดหาได้"
   ],
   "当前域名没有已验证并启用的品牌": [
     "当前域名没有已验证并启用的品牌",

@@ -726,6 +726,9 @@ func (s CommerceCatalog) previewModelPricing(ctx context.Context, current Public
 		}
 	}
 	planned := PriceResolver{Source: plannedPriceSource{Base: s, Plans: terms.Prices}}
+	if terms.OfficialPrice != nil {
+		planned.Source = s.plannedOfficialPriceSource(change, terms)
+	}
 	after, err := planned.Resolve(ctx, retail, current.ID, change.EffectiveAt)
 	if errors.Is(err, ErrPriceUnavailable) {
 		return nil, nil

@@ -115,6 +115,33 @@ func TestInputImagesCountEverySubmittedImageAndRejectUnknownArea(t *testing.T) {
 		t.Fatal("unverified input size became chargeable", got)
 	}
 }
+
+func TestOfficialImageBillingUsesTokenBreakdownFromResponse(t *testing.T) {
+	profile := BillingProfile{
+		Input:  []BillingItem{{Modality: "text", Template: "tokens"}, {Modality: "image", Template: "tokens"}},
+		Output: []BillingItem{{Modality: "all", Template: "tokens"}},
+	}
+	req := Request{Operation: ImageEdit, Input: json.RawMessage(`{"prompt":"edit this image","images":[{"url":"https://example.test/image.png"}]}`)}
+	details := map[string]any{
+		"text_tokens": 10, "image_tokens": 20, "cached_tokens": 7,
+		"cached_tokens_details": map[string]int{"text_tokens": 2, "image_tokens": 5},
+	}
+	response := map[string]any{"usage": map[string]any{
+		"input_tokens": 30, "output_tokens": 18, "total_tokens": 48, "input_tokens_details": details,
+	}}
+	usage := extractBilledUsage(response, profile.Capability(ImageEdit, false), req)
+	assertCacheUsage(t, usage, map[string]int64{
+		"input_text_tokens": 8, "cache_text": 2, "input_image_tokens": 15, "cache_image": 5, "output": 18,
+	})
+	if usage.InputTokens != "30" {
+		t.Fatalf("reported input context was lost: %+v", usage)
+	}
+	delete(details, "cached_tokens_details")
+	if usage := extractBilledUsage(response, profile.Capability(ImageEdit, false), req); usage.Reliable {
+		t.Fatalf("unattributed multimodal cache was charged as known usage: %+v", usage)
+	}
+}
+
 func TestTranscriptionBillsProcessedInputSecondsAndOutputCharacters(t *testing.T) {
 	r := Request{Operation: Transcription, Input: json.RawMessage(`{"file":"not-used-for-provider-reported-duration"}`)}
 	p := BillingProfile{Input: []BillingItem{{Modality: "audio", Template: "seconds"}}, Output: []BillingItem{{Modality: "text", Template: "characters"}}}

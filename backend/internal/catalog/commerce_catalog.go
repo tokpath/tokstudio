@@ -1013,20 +1013,20 @@ func (s CommerceCatalog) EffectivePriceVersions(ctx context.Context, scope Price
 	return s.effectivePriceVersions(ctx, scope, model, at, "")
 }
 
-func (s CommerceCatalog) effectivePriceVersions(ctx context.Context, scope PriceScope, model string, at time.Time, excludeID string) ([]PriceVersion, error) {
+func (s CommerceCatalog) effectivePriceVersions(ctx context.Context, scope PriceScope, model string, at time.Time, excluded ...string) ([]PriceVersion, error) {
 	var rows []catalogJSONRow
 	// Keep the newest regular exception, including an explicit return to the
 	// pool, plus active promotions so the resolver can detect an overlap.
 	e := s.DB.WithContext(ctx).Raw(`(
  SELECT p.id,p.definition FROM tokenhub_model_price_versions p
  WHERE p.scope_key=? AND p.public_model_id=? AND p.layer='regular' AND p.effective_at<=?
- AND (p.ends_at IS NULL OR p.ends_at>?) AND p.definition->>'published'='true' AND p.id<>?
+ AND (p.ends_at IS NULL OR p.ends_at>?) AND p.definition->>'published'='true' AND p.id NOT IN ?
  ORDER BY p.effective_at DESC LIMIT 1
 )
 UNION ALL
 SELECT id,definition FROM tokenhub_model_price_versions
  WHERE scope_key=? AND public_model_id=? AND layer='promotion' AND effective_at<=?
- AND ends_at>? AND definition->>'published'='true' AND id<>?`, scope.Key(), model, at, at, excludeID, scope.Key(), model, at, at, excludeID).Scan(&rows).Error
+ AND ends_at>? AND definition->>'published'='true' AND id NOT IN ?`, scope.Key(), model, at, at, excluded, scope.Key(), model, at, at, excluded).Scan(&rows).Error
 	if e != nil {
 		return nil, e
 	}
@@ -1041,7 +1041,7 @@ SELECT id,definition FROM tokenhub_model_price_versions
 		hasRegularException = hasRegularException || v.Layer == "regular" && v.Rule.Mode != "inherit"
 	}
 	if model != "*" && !hasRegularException {
-		inherited, err := s.inheritedPoolVersion(ctx, scope, model, at, excludeID)
+		inherited, err := s.inheritedPoolVersion(ctx, scope, model, at, excluded...)
 		if err != nil {
 			return nil, err
 		}

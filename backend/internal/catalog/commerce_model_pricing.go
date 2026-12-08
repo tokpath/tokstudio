@@ -31,10 +31,11 @@ type ModelPricingPublication struct {
 }
 
 type modelPricingTerms struct {
-	Model      PublicModel              `json:"model"`
-	Price      *PriceVersion            `json:"price,omitempty"`
-	Prices     []PriceVersion           `json:"prices,omitempty"`
-	Operations []modelruntime.Operation `json:"operations,omitempty"`
+	Model         PublicModel              `json:"model"`
+	Price         *PriceVersion            `json:"price,omitempty"`
+	Prices        []PriceVersion           `json:"prices,omitempty"`
+	Operations    []modelruntime.Operation `json:"operations,omitempty"`
+	OfficialPrice *OfficialModelPrice      `json:"official_price,omitempty"`
 }
 
 func (c CatalogChange) modelPricingTerms() (modelPricingTerms, error) {
@@ -46,7 +47,8 @@ func (c CatalogChange) modelPricingTerms() (modelPricingTerms, error) {
 		terms.Prices = []PriceVersion{*terms.Price}
 		terms.Price = nil
 	}
-	if terms.Price != nil || len(terms.Prices) == 0 {
+	if terms.Price != nil || len(terms.Prices) == 0 && terms.OfficialPrice == nil ||
+		terms.OfficialPrice != nil && terms.OfficialPrice.ModelID != c.ResourceID {
 		return modelPricingTerms{}, ErrInvalidInput
 	}
 	for _, price := range terms.Prices {
@@ -55,6 +57,11 @@ func (c CatalogChange) modelPricingTerms() (modelPricingTerms, error) {
 		}
 	}
 	return terms, nil
+}
+
+func (c CatalogChange) PublishesOfficialModelPrice() bool {
+	terms, err := c.modelPricingTerms()
+	return err == nil && terms.OfficialPrice != nil
 }
 
 func (c CatalogChange) ModelPricingPrices() ([]PriceVersion, error) {
@@ -217,6 +224,9 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 		model := current
 		if pending.ID != "" {
 			if pending.Kind == ModelPricingChangeKind {
+				if pending.PublishesOfficialModelPrice() {
+					return ErrModelPricingPending
+				}
 				planned, err := pending.ModelPricingPrices()
 				if err != nil {
 					return err
@@ -478,6 +488,9 @@ func (c ChangeController) applyModelPricing(ctx context.Context, store CommerceC
 	terms, err := change.modelPricingTerms()
 	if err != nil {
 		return err
+	}
+	if terms.OfficialPrice != nil {
+		return c.applyOfficialModelPricing(ctx, store, change, terms)
 	}
 	for i := range terms.Prices {
 		price := &terms.Prices[i]

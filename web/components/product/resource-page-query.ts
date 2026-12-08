@@ -109,12 +109,9 @@ export function publicModelPools() {
   return queryOptions({ queryKey: ["public-models", "pools"], queryFn: ({ signal }) => request(path, collection(ModelPoolOptionSchema), { signal }) });
 }
 
-export function publicModelList(featured = false, poolID?: string) {
-  const params = new URLSearchParams();
-  if (featured) params.set("featured", "1");
-  if (poolID) params.set("pool_id", poolID);
-  const path = `/api/v1/public/models${params.size ? `?${params}` : ""}`;
-  return queryOptions({ queryKey: ["public-models", ...(featured ? ["featured"] : []), ...(poolID ? [poolID] : [])], queryFn: ({ signal }) => request(path, collection(ModelSchema), { signal }) });
+export function publicModelList(poolID?: string) {
+  const path = `/api/v1/public/models${poolID ? `?${new URLSearchParams({ pool_id: poolID })}` : ""}`;
+  return queryOptions({ queryKey: ["public-models", ...(poolID ? [poolID] : [])], queryFn: ({ signal }) => request(path, collection(ModelSchema), { signal }) });
 }
 
 export function publicPlanList({ invite, featured }: { invite?: string; featured?: boolean } = {}) {

@@ -149,7 +149,7 @@ test("technical administrator configures a real provider, verified model and rou
     const pool = await openFixtureModelPool(owner, "models", model);
     const listing = await openPoolAccess(owner, pool, "listing");
     if (await listing.getByText("尚未上架", { exact: true }).isVisible()) {
-      await submit(owner, listing, "保存", `${base}/model-pools/${fixturePoolID}/listing`);
+      await submit(owner, listing, "上架模型池", `${base}/model-pools/${fixturePoolID}/listing`);
     }
     await listing.getByRole("button", { name: "返回池内模型" }).click();
     const authorization = await openPoolAccess(owner, pool, "authorization");

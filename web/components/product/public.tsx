@@ -6,16 +6,15 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ArrowUpRight, Code2, KeyRound, Layers3, ReceiptText, ShieldCheck } from "lucide-react";
 import { request } from "@/lib/api-client";
 import { PublicContextSchema, type Plan } from "@/lib/contracts";
-import { defaultModelPoolID } from "@/lib/model-pool-contracts";
 import { useProduct } from "./context";
 import { Empty, ErrorPanel, Heading, Loading, Money, Notice } from "./shared";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ContextHelp, CopyButton } from "./customer-ui";
-import { capabilityLabels, PublicPoolModelCatalog, usePublicModels } from "./customer-models";
+import { PublicPoolModelCatalog } from "./customer-models";
 import { isPurchasablePlan, planPeriods, totalCredits } from "./customer-finance";
 import { FieldHelp } from "./field-help";
-import { publicPlanList } from "./resource-page-query";
+import { publicModelPools, publicPlanList } from "./resource-page-query";
 
 type CampaignLink = { plan?: string; activity?: string; invite?: string };
 export function purchaseURL(planID: string, customer: boolean, campaign?: CampaignLink) {
@@ -45,7 +44,7 @@ function PublicPlanCard({ plan, campaign }: { plan: Plan; campaign?: CampaignLin
 export function PublicHome() {
   const { t } = useI18n();
   const { context, session } = useProduct();
-  const models = usePublicModels(true);
+  const pools = useQuery(publicModelPools());
   const plans = useQuery(publicPlanList({ featured: true }));
   const purchasable = (plans.data?.items || []).filter(isPurchasablePlan);
   return <main className="mx-auto max-w-[1360px] px-5 pb-16 pt-10 lg:px-8 lg:pt-12">
@@ -60,7 +59,24 @@ export function PublicHome() {
     </section>
     <section className="th-feature-row">{[{ icon: Layers3, title: "一个额度池，多种模型", copy: "购买与赠送保留各自来源和期限，多个有效套餐可以并存。" }, { icon: KeyRound, title: "为每个应用单独建 Key", copy: "分别设定预算、模型与并发，所有 Key 共享账号有效额度。" }, { icon: ReceiptText, title: "从请求追溯每笔费用", copy: "查看受理价格、实际用量、额度来源和净扣费，预占与消费分开记录。" }].map(item => <div key={item.title}><span className="mt-1 grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-emphasis"><item.icon className="size-4" /></span><div><h2 className="text-sm font-semibold">{t(item.title)}</h2><p className="mt-2 text-xs leading-6 text-ink-secondary">{t(item.copy)}</p></div></div>)}</section>
     {context && <section className="mt-6 text-xs leading-6 text-ink-mute"><p>{t("品牌")} <strong className="font-medium text-ink-secondary">{context.brand.name}</strong> {t("· 当前由")} <strong className="font-medium text-ink-secondary">{context.operator.name}</strong>{context.operator.legal_name ? `（${context.operator.legal_name}）` : ""} {t("经营、收款并履约。注册时确认的经营方决定账号、套餐、余额及推广关系的归属。")}</p>{context.availability.some(item => !item.enabled) && <div className="mt-4"><Notice>{t("当前尚未开放：")}{context.availability.filter(item => !item.enabled).map(item => ({ registration: t("客户注册"), new_purchase: t("套餐新购"), renewal: t("自动续费"), model_usage: t("模型调用"), activity: t("营销活动"), settlement: t("结算") }[item.capability] || item.capability)).join(t("、"))}{t("。")} {Array.from(new Set(context.availability.filter(item => !item.enabled).map(item => item.reason ? t(item.reason) : "").filter(Boolean))).join(t("；"))}{t("。")} {Array.from(new Set(context.availability.filter(item => !item.enabled).map(item => item.next_action ? t(item.next_action) : "").filter(Boolean))).join(t("；"))}</Notice></div>}</section>}
-    <section className="th-public-section"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="th-eyebrow mb-2 text-brand-emphasis">{t("MODELS")}</p><h2 className="text-2xl font-semibold tracking-tight">{t("选择适合应用的模型")}</h2></div><Link href="/models" className="inline-flex items-center gap-2 text-sm font-medium text-brand-emphasis">{t("全部模型与价格")}<ArrowRight className="size-4" /></Link></div>{models.isPending ? <Loading /> : models.isError ? <ErrorPanel error={models.error} retry={() => void models.refetch()} /> : !models.data.items.length ? <Empty title={t("模型目录准备中")}>{t("经营方完成授权、价格和路由验证后将开放调用。")}</Empty> : <div className="grid gap-4 md:grid-cols-3">{models.data.items.slice(0, 3).map(model => <Card key={model.id} className="flex flex-col"><span className="mb-5 grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-emphasis"><Layers3 className="size-5" /></span><h3 className="break-all font-semibold">{model.id}</h3><p className="text-sm text-ink-secondary">{model.capabilities.map(capability => t(capabilityLabels[capability] || capability)).join(" · ")}</p><Link href={`/workspace/models?${new URLSearchParams({ model: model.id, pool_id: defaultModelPoolID })}`} className="mt-auto inline-flex items-center gap-2 pt-5 text-sm font-medium text-brand-emphasis">{t("查看价格与能力")}<ArrowUpRight className="size-4" /></Link></Card>)}</div>}</section>
+    <section className="th-public-section">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <h2 className="text-2xl font-semibold tracking-tight">{t("模型池")}</h2>
+        <Link href="/models" className="inline-flex items-center gap-2 text-sm font-medium text-brand-emphasis">{t("全部模型与价格")}<ArrowRight aria-hidden="true" className="size-4" /></Link>
+      </div>
+      {pools.isPending ? <Loading /> : pools.isError ? <ErrorPanel error={pools.error} retry={() => void pools.refetch()} /> :
+        !pools.data.items.length ? <Empty title={t("当前经营方暂无已上架的模型池")} /> :
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {pools.data.items.map(pool => <Card key={pool.id} className="flex min-w-0 flex-col gap-2">
+              <h3 id={`pool-name-${pool.id}`} className="font-semibold [overflow-wrap:anywhere]">{pool.name}</h3>
+              {pool.description && <p className="whitespace-pre-wrap text-sm leading-6 text-ink-secondary [overflow-wrap:anywhere]">{pool.description}</p>}
+              <Link href={`/models?${new URLSearchParams({ pool_id: pool.id })}`} prefetch={false} aria-labelledby={`pool-action-${pool.id} pool-name-${pool.id}`}
+                className="mt-auto inline-flex w-fit items-center gap-2 pt-3 text-sm font-medium text-brand-emphasis">
+                <span id={`pool-action-${pool.id}`}>{t("查看池内模型")}</span><ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+              </Link>
+            </Card>)}
+          </div>}
+    </section>
     <section className="th-public-section"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="th-eyebrow mb-2 text-brand-emphasis">{t("PLANS")}</p><h2 className="text-2xl font-semibold tracking-tight">{t("通用额度，按需购买")}</h2></div><Link href="/plans" className="inline-flex items-center gap-2 text-sm font-medium text-brand-emphasis">{t("全部套餐与条款")}<ArrowRight className="size-4" /></Link></div>{plans.isPending ? <Loading /> : plans.isError ? <ErrorPanel error={plans.error} retry={() => void plans.refetch()} /> : !purchasable.length ? <Empty title={t("当前没有可购买套餐")}>{t("商品与收款方式就绪后在此展示。")}</Empty> : <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{purchasable.slice(0, 3).map(plan => <PublicPlanCard key={plan.id} plan={plan} />)}</div>}</section>
   </main>;
 }

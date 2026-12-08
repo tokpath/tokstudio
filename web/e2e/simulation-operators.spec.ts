@@ -58,7 +58,7 @@ async function setFixturePoolAccess(page: Page, base: string, mode: "listing" | 
     await selectPoolBuyer(page, panel, base, buyerID);
     return submit(page, "授权选中下级", `${base}/pricing`);
   }
-  return submit(page, "保存", `${base}/model-pools/${fixturePoolID}/listing`);
+  return submit(page, "上架模型池", `${base}/model-pools/${fixturePoolID}/listing`);
 }
 async function operation(page: Page, label: string, values: Record<string, string | boolean>, path: string) {
   await page.getByRole("button", { name: label, exact: true }).click();

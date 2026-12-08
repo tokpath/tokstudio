@@ -21,6 +21,95 @@ function captureConfiguration(status: string) {
   return posts;
 }
 
+type ListingState = { listing_enabled: boolean; listing_version: number; listing_pending_enabled?: boolean; listing_effective_at?: string };
+type ListingRequest = { enabled: boolean; expected_version: number; effective_at?: string };
+
+function showPoolListing(initial: ListingState, save?: (change: ListingRequest) => Response) {
+  let state = initial;
+  const posts: ListingRequest[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_path: string, init?: RequestInit) => {
+    if (init?.method !== "POST") return Response.json({ ...pool, ...state });
+    const change: ListingRequest = JSON.parse(String(init.body));
+    posts.push(change);
+    if (save) return save(change);
+    state = change.effective_at ? { ...state, listing_pending_enabled: change.enabled, listing_effective_at: change.effective_at }
+      : { listing_enabled: true, listing_version: 1 };
+    return Response.json({ id: pool.id, status: change.effective_at ? "announced" : "configured" });
+  }));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <ModelPoolFlagForm operatorID="platform" pool={pool} mode="listing" onBlockedChange={() => {}} />
+  </QueryClientProvider>);
+  return { posts, setState: (next: ListingState) => { state = next; } };
+}
+
+it("offers a first listing immediately with the listing revision", async () => {
+  const { posts } = showPoolListing({ listing_enabled: false, listing_version: 0 });
+  const listing = await screen.findByRole<HTMLButtonElement>("button", { name: "上架模型池" });
+  expect(screen.getByText("尚未上架")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "下架模型池" })).toBeNull();
+  expect(screen.getByLabelText<HTMLInputElement>(/^生效时间/).required).toBe(false);
+  fireEvent.click(listing);
+  await screen.findByText("模型池已上架");
+  expect(posts).toEqual([{ enabled: true, expected_version: 0 }]);
+  await screen.findByText("已上架", { exact: true });
+});
+
+it.each([
+  { listed: true, version: 4, action: "下架模型池", status: "已上架", pending: "下架待生效" },
+  { listed: false, version: 5, action: "上架模型池", status: "尚未上架", pending: "上架待生效" },
+])("requires an effective time for $action at an existing listing revision", async ({ listed, version, action, status, pending }) => {
+  const { posts } = showPoolListing({ listing_enabled: listed, listing_version: version });
+  const submit = await screen.findByRole<HTMLButtonElement>("button", { name: action });
+  expect(submit.disabled).toBe(true);
+  expect(screen.getByText(status, { exact: true })).toBeTruthy();
+  const effective = "2030-06-04T06:30";
+  const time = screen.getByLabelText<HTMLInputElement>(/^生效时间/);
+  expect(time.required).toBe(true);
+  fireEvent.change(time, { target: { value: effective } });
+  fireEvent.click(submit);
+  await screen.findByText("生效计划已保存");
+  expect(posts).toEqual([{ enabled: !listed, expected_version: version, effective_at: new Date(effective).toISOString() }]);
+  await screen.findByText(pending);
+  expect(screen.getByText(status, { exact: true })).toBeTruthy();
+});
+
+it("offers a changed schedule or keeping the current state when an unlisting is pending", async () => {
+  const old = "2030-06-04T06:30";
+  const { posts } = showPoolListing({ listing_enabled: true, listing_version: 4, listing_pending_enabled: false, listing_effective_at: new Date(old).toISOString() });
+  const reschedule = await screen.findByRole<HTMLButtonElement>("button", { name: "调整下架时间" });
+  const keep = screen.getByRole<HTMLButtonElement>("button", { name: "保持上架" });
+  expect(screen.getByText("已上架", { exact: true })).toBeTruthy();
+  expect(screen.getByText("下架待生效").parentElement?.querySelector("time")?.dateTime).toBe(new Date(old).toISOString());
+  expect(reschedule.disabled).toBe(true);
+  expect(keep.disabled).toBe(true);
+  const time = screen.getByLabelText<HTMLInputElement>(/^生效时间/);
+  fireEvent.change(time, { target: { value: old } });
+  expect(reschedule.disabled).toBe(true);
+  const effective = "2030-06-04T07:30";
+  fireEvent.change(time, { target: { value: effective } });
+  expect(reschedule.disabled).toBe(false);
+  fireEvent.click(keep);
+  await screen.findByText("生效计划已保存");
+  expect(posts).toEqual([{ enabled: true, expected_version: 4, effective_at: new Date(effective).toISOString() }]);
+  await screen.findByText("保持上架", { exact: true });
+  expect(screen.getByText("已上架", { exact: true })).toBeTruthy();
+});
+
+it("refreshes a stale listing revision and discards the old schedule before accepting a new action", async () => {
+  const { setState, posts } = showPoolListing({ listing_enabled: true, listing_version: 4 }, () => {
+    setState({ listing_enabled: false, listing_version: 5 });
+    return Response.json({ error: { code: "version_conflict", message: "内容已变化，请刷新后重新确认", request_id: "listing-conflict", retryable: false } }, { status: 409 });
+  });
+  const submit = await screen.findByRole("button", { name: "下架模型池" });
+  fireEvent.change(screen.getByLabelText(/^生效时间/), { target: { value: "2030-06-04T06:30" } });
+  fireEvent.click(submit);
+  fireEvent.click(await screen.findByRole("button", { name: "刷新" }));
+  const relist = await screen.findByRole<HTMLButtonElement>("button", { name: "上架模型池" });
+  expect(relist.disabled).toBe(true);
+  expect(screen.getByLabelText<HTMLInputElement>(/^生效时间/).value).toBe("");
+  expect(posts).toHaveLength(1);
+});
+
 it("uses one exact pool multiplier for the selected targets and changes only the individually overridden value", async () => {
   const posts = captureConfiguration("published");
   render(<QueryClientProvider client={new QueryClient()}>

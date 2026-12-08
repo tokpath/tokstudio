@@ -2,6 +2,7 @@ package portal
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -417,13 +418,57 @@ func TestPostgresFirstListingImmediatelyUpdatesPricingAndCustomerModels(t *testi
 	if !found[first] || !found[second] {
 		t.Fatal("platform direct customer catalog did not update", out)
 	}
+	status, out, _ = f.call(t, "POST", path+"/listing", map[string]any{"enabled": false, "expected_version": 1}, uuid.NewString())
+	if status != http.StatusBadRequest || out["error"].(map[string]any)["code"] != "effective_time_required" {
+		t.Fatal("unlisting was accepted without an effective time", status, out)
+	}
+	effective := time.Now().UTC().Truncate(time.Second).Add(3 * time.Minute)
 	status, out, _ = f.call(t, "POST", path+"/listing", map[string]any{
-		"enabled": false, "expected_version": 1, "effective_at": time.Now().Add(3 * time.Minute),
+		"enabled": false, "expected_version": 1, "effective_at": effective,
 	}, uuid.NewString())
 	mustOK(t, status, out)
+	withdrawal := out["id"]
 	status, out, _ = f.call(t, "GET", path, nil, "")
 	mustOK(t, status, out)
 	if out["listing_enabled"] != true || out["listing_pending_enabled"] != false || out["listing_effective_at"] == nil {
 		t.Fatal("live listing or scheduled withdrawal missing", out)
+	}
+	replacementAt := effective.Add(time.Minute)
+	status, out, _ = f.call(t, "POST", path+"/listing", map[string]any{
+		"enabled": true, "expected_version": 0, "effective_at": replacementAt,
+	}, uuid.NewString())
+	if status != http.StatusConflict || out["error"].(map[string]any)["code"] != "version_conflict" {
+		t.Fatal("stale replacement was accepted", status, out)
+	}
+	status, out, _ = f.call(t, "POST", path+"/listing", map[string]any{
+		"enabled": true, "expected_version": 1, "effective_at": replacementAt,
+	}, uuid.NewString())
+	mustOK(t, status, out)
+	if out["status"] != "announced" {
+		t.Fatal("keeping the pool listed did not save a replacement plan", out)
+	}
+	var superseded catalog.CatalogChange
+	if err := f.a.DB.First(&superseded, "id=?", withdrawal).Error; err != nil || superseded.State != "superseded" {
+		t.Fatal("the old withdrawal plan remained active", superseded, err)
+	}
+	status, out, _ = f.call(t, "GET", path, nil, "")
+	mustOK(t, status, out)
+	announcedAt, _ := out["listing_effective_at"].(string)
+	scheduledAt, err := time.Parse(time.RFC3339, announcedAt)
+	if err != nil || out["listing_enabled"] != true || out["listing_pending_enabled"] != true || !scheduledAt.Equal(replacementAt) {
+		t.Fatal("the replacement plan did not retain the existing listing", out, err)
+	}
+	controller := *f.a.CatalogChanges
+	now := effective.Add(time.Second)
+	controller.Now = func() time.Time { return now }
+	for _, at := range []time.Time{now, replacementAt.Add(time.Second)} {
+		now = at
+		if _, err := controller.Run(t.Context(), 20); err != nil {
+			t.Fatal(err)
+		}
+		flag, err := f.a.Catalog.PoolListing(t.Context(), op, pool)
+		if err != nil || !flag.Enabled || flag.Version != 1 {
+			t.Fatal("replacement unexpectedly changed the live listing", flag, err)
+		}
 	}
 }

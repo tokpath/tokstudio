@@ -28,19 +28,21 @@ function effectiveTime(value: string) {
   return Number.isNaN(time.getTime()) ? undefined : time.toISOString();
 }
 
-function EffectiveTimeControl({ value, change, required }: { value: string; change: (next: string) => void; required: boolean }) {
+function EffectiveTimeControl({ value, change, required, immediateHint = "留空时，保存后立即生效。" }: {
+  value: string; change: (next: string) => void; required: boolean; immediateHint?: string;
+}) {
   const { t } = useI18n();
   return <label className="block max-w-xs text-sm font-medium">{t("生效时间")}
     <Input className="mt-2" type="datetime-local" value={value} onChange={event => change(event.target.value)} required={required} />
-    <span className="mt-2 block text-xs font-normal text-ink-mute">{t(required ? "建议预留五分钟发送通知。" : "留空时，保存后立即生效。")}</span>
+    <span className="mt-2 block text-xs font-normal text-ink-mute">{t(required ? "建议预留五分钟发送通知。" : immediateHint)}</span>
   </label>;
 }
 
-function CommandFeedback({ command }: { command: { error: unknown; result?: { status?: string } | null; unresolved: boolean } }) {
+function CommandFeedback({ command, configuredLabel }: { command: { error: unknown; result?: { status?: string } | null; unresolved: boolean }; configuredLabel?: string }) {
   const { t } = useI18n();
   return <>{!!command.error && <ErrorPanel error={command.error} />}
     {command.unresolved && <Notice>{t("操作结果待核实，配置已锁定，再次提交会重试原请求。")}</Notice>}
-    {!!command.result && <div role="status"><Notice>{t(command.result.status === "announced" ? "生效计划已保存" : command.result.status === "unchanged" ? "所选项目已是目标状态，或已有对应的生效计划。" : "操作已完成")}</Notice></div>}
+    {!!command.result && <div role="status"><Notice>{t(command.result.status === "announced" ? "生效计划已保存" : command.result.status === "unchanged" ? "所选项目已是目标状态，或已有对应的生效计划。" : command.result.status === "configured" && configuredLabel ? configuredLabel : "操作已完成")}</Notice></div>}
   </>;
 }
 
@@ -234,31 +236,70 @@ function PoolListingForm({ operatorID, pool, onBlockedChange }: { operatorID: st
   const path = `${operatorPath(operatorID)}/model-pools/${encodeURIComponent(pool.id)}`;
   const saved = useQuery({
     queryKey: ["model-pools", path], queryFn: ({ signal }) => request(path, ModelPoolSchema, { signal }),
+    refetchOnMount: "always",
+    refetchInterval: query => {
+      const plan = query.state.data;
+      if (typeof plan?.listing_pending_enabled !== "boolean" || !plan.listing_effective_at) return false;
+      const wait = Date.parse(plan.listing_effective_at) - Date.now();
+      return Number.isFinite(wait) ? Math.max(3000, Math.min(wait, 2_147_483_647)) : false;
+    },
   });
   const version = saved.data?.listing_version;
-  const wasEnabled = saved.data?.listing_enabled;
+  const listed = saved.data?.listing_enabled;
   const pending = saved.data?.listing_pending_enabled;
-  const [enabled, setEnabled] = useState(true);
-  const [time, setTime] = useState("");
+  const planTime = saved.data?.listing_effective_at;
+  const hasPlan = typeof pending === "boolean";
+  const rescheduling = hasPlan && pending !== listed;
+  const keepLabel = listed ? "保持上架" : "保持未上架";
+  const changeLabel = rescheduling ? (listed ? "调整下架时间" : "调整上架时间") : (listed ? "下架模型池" : "上架模型池");
+  const [draft, setDraft] = useState<{ state: string; value: string }>();
+  const state = JSON.stringify([version, listed, pending, planTime]);
+  const time = draft?.state === state ? draft.value : "";
+  const effective = effectiveTime(time);
   const { command, locked } = usePanelCommand(`${path}/listing`, onBlockedChange);
-  const changed = wasEnabled !== enabled || typeof pending === "boolean" && pending !== enabled;
-  const requiresTime = changed && ((version ?? 0) > 0 || !enabled || typeof pending === "boolean");
+  const requiresTime = version !== 0 || listed === true || hasPlan;
+  const repeatedSchedule = rescheduling && effective && planTime && Date.parse(effective) === Date.parse(planTime);
+  const conflict = command.error instanceof APIError && command.error.code === "version_conflict";
+  const ready = saved.isSuccess && !saved.isFetching && typeof listed === "boolean" && version !== undefined;
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (command.unresolved) { void command.run(undefined); return; }
-    if (locked || command.result || !changed || version === undefined) return;
-    void command.run({ enabled, expected_version: version, effective_at: effectiveTime(time) });
+    const keep = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "keep";
+    if (!ready || locked || conflict || command.result || requiresTime && !effective || (keep ? !rescheduling : repeatedSchedule)) return;
+    void command.run({ enabled: keep ? listed : !listed, expected_version: version, effective_at: effective });
   }
+  async function reload() {
+    const fresh = await saved.refetch();
+    if (fresh.isSuccess) {
+      setDraft(undefined);
+      command.reset();
+    }
+  }
+
   return <form className="space-y-4" onSubmit={submit}>
     <fieldset className="space-y-4" disabled={locked || !!command.result}>
       <legend className="sr-only">{t("整池上架 / 下架")}</legend>
       {saved.isPending ? <Loading /> : saved.isError ? <ErrorPanel error={saved.error} retry={() => void saved.refetch()} /> :
-        <p className="text-sm text-ink-secondary">{t(wasEnabled ? "已上架" : "尚未上架")}</p>}
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} />{t("上架此模型池")}</label>
-      <EffectiveTimeControl value={time} change={setTime} required={requiresTime} />
+        typeof listed === "boolean" && <dl className="space-y-1 text-sm text-ink-secondary">
+          <div className="flex flex-wrap items-baseline gap-x-2"><dt>{t("当前状态")}</dt><dd className="font-medium text-ink">{t(listed ? "已上架" : "尚未上架")}</dd></div>
+          {hasPlan && <div className="flex flex-wrap items-baseline gap-x-2"><dt>{t("待生效计划")}</dt>
+            <dd className="font-medium text-ink">{t(pending === listed ? keepLabel : pending ? "上架待生效" : "下架待生效")}</dd>
+            {planTime && <dd><When value={planTime} /></dd>}
+          </div>}
+        </dl>}
+      {saved.isSuccess && typeof listed === "boolean" && version !== undefined && !command.result && <>
+        <EffectiveTimeControl value={time} change={value => setDraft({ state, value })} required={requiresTime} immediateHint="留空立即上架。" />
+        {hasPlan && <p className="text-xs text-ink-secondary">{t("新计划会替换当前计划。")}</p>}
+      </>}
     </fieldset>
-    <CommandFeedback command={command} />
-    {!command.result && <Button type="submit" disabled={command.busy || !command.unresolved && (version === undefined || !changed || saved.isFetching)}>{t(command.unresolved ? "重试本次操作" : "保存")}</Button>}
+    <CommandFeedback command={command} configuredLabel="模型池已上架" />
+    {command.unresolved ? <Button type="submit" disabled={command.busy}>{t("重试本次操作")}</Button> :
+      conflict ? <Button type="button" disabled={saved.isFetching} onClick={() => void reload()}>{t("刷新")}</Button> :
+        !command.result && typeof listed === "boolean" && version !== undefined && <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={locked || !ready || requiresTime && !effective || !!repeatedSchedule}>{t(changeLabel)}</Button>
+          {rescheduling && <Button type="submit" value="keep" variant="outline" disabled={locked || !ready || !effective}>{t(keepLabel)}</Button>}
+        </div>}
   </form>;
 }
 

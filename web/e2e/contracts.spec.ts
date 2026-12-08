@@ -39,15 +39,50 @@ async function api(page: Page, session: unknown = customer) {
   });
 }
 
-test("public brand and operator remain distinct; model micro-prices stay exact", async ({ page }) => {
+test("shows every published pool on the homepage and opens the selected catalog without login", async ({ page }) => {
   await api(page, { kind: "anonymous" });
+  const pools = Array.from({ length: 4 }, (_, index) => ({
+    id: `00000000-0000-0000-0000-00000000000${index + 2}`,
+    name: `公开模型池 ${index + 1}`,
+    description: `由经营方维护的简介 ${index + 1}`,
+  }));
+  const selected = pools[3];
+  let published = pools;
+  let poolReads = 0;
+  const modelReads: Array<string | null> = [];
+  await page.route("**/api/v1/public/model-pools", route => {
+    poolReads++;
+    return route.fulfill({ json: { items: published } });
+  });
+  await page.route(/\/api\/v1\/public\/models(?:\?|$)/, route => {
+    const id = new URL(route.request().url()).searchParams.get("pool_id");
+    modelReads.push(id);
+    return route.fulfill({ json: { items: id === selected.id ? [model] : [] } });
+  });
+
   await page.goto("/");
   await expect(page.getByText("实际经营方：星河渠道")).toBeVisible();
   await expect(page.getByRole("heading", { name: /一个品牌入口.*连接你的模型与应用/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "模型与价格", exact: true })).toHaveAttribute("href", "/models");
-  await page.goto("/models");
+  await expect(page.getByRole("link", { name: /^查看池内模型 / })).toHaveCount(pools.length);
+  for (const pool of pools) {
+    await expect(page.getByRole("heading", { name: pool.name, exact: true })).toBeVisible();
+    await expect(page.getByText(pool.description, { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: `查看池内模型 ${pool.name}`, exact: true })).toHaveAttribute("href", `/models?pool_id=${pool.id}`);
+  }
+  expect(poolReads).toBe(1);
+  expect(modelReads).toEqual([]);
+  await page.getByRole("link", { name: `查看池内模型 ${selected.name}`, exact: true }).click();
+  await expect(page).toHaveURL(`/models?pool_id=${selected.id}`, { timeout: 25_000 });
   await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
   await expect(page.getByLabel("0.00000001 ATG", { exact: true })).toContainText("0.00000001");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
+  expect(modelReads).toEqual([selected.id, selected.id]);
+
+  published = [];
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "当前经营方暂无已上架的模型池" })).toBeVisible();
+  expect(modelReads).toEqual([selected.id, selected.id]);
 });
 
 test("compares pool descriptions and creates a Key for the selected same-name model after login", async ({ page }) => {

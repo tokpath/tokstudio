@@ -30,8 +30,8 @@ const customerCases: RouteCase[] = customerSections.flatMap(section => section.i
   evidence: ["", "models", "plans"].includes(resource),
 })));
 const publicCases: RouteCase[] = [
-  { path: "/", label: "品牌首页", api: ["/api/v1/public/context", "/api/v1/public/models", "/api/v1/public/plans"], evidence: true },
-  { path: "/models", label: "公开模型与价格", api: ["/api/v1/public/models"] },
+  { path: "/", label: "品牌首页", api: ["/api/v1/public/context", "/api/v1/public/model-pools", "/api/v1/public/plans"], evidence: true },
+  { path: "/models", label: "公开模型与价格", api: ["/api/v1/public/model-pools"] },
   { path: "/plans", label: "公开套餐", api: ["/api/v1/public/plans"] },
   { path: "/login", label: "身份登录", api: ["/api/v1/public/context", "/api/v1/auth/me"] },
   { path: "/register", label: "客户注册与归属确认", api: ["/api/v1/public/context"] },

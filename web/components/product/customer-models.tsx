@@ -25,9 +25,9 @@ import { ContextPriceNote, TieredPrice } from "./pricing-cards";
 
 export { apiExample, browserCapability } from "./customer-api-example";
 
-export function usePublicModels(featured = false, poolID?: string, enabled = true) {
+function usePublicModels(poolID?: string) {
   return useQuery({
-    ...publicModelList(featured, poolID), enabled,
+    ...publicModelList(poolID), enabled: !!poolID,
     refetchOnWindowFocus: "always",
     refetchInterval: query => {
       const now = Date.now();
@@ -296,7 +296,7 @@ export function PublicPoolModelCatalog() {
   useEffect(() => { setPoolID(new URLSearchParams(window.location.search).get("pool_id") || ""); }, []);
   const options = pools.data?.items ?? [];
   const selected = options.find(pool => pool.id === poolID) ?? (poolID === "" && options.length === 1 ? options[0] : undefined);
-  const models = usePublicModels(false, selected?.id, !!selected);
+  const models = usePublicModels(selected?.id);
 
   function choosePool(id: string) {
     setPoolID(id);

@@ -55,7 +55,7 @@ func (s *Service) RunImageTask(ctx context.Context, request Request) error {
 		return err
 	}
 	execution, err := s.executeAdmitted(ctx, request, input, nil, false)
-	if errors.Is(err, ErrInProgress) || terminal(execution.Request.Status) {
+	if errors.Is(err, ErrInProgress) || execution.Request.Status == "failed" && execution.Result.ProviderError {
 		return nil
 	}
 	return err

@@ -352,6 +352,12 @@ func TestPostgresImageBatchAPIProvidesPrivateItemsAndArchive(t *testing.T) {
 	if status != http.StatusAccepted || !strings.HasPrefix(path, "/v1/images/batches/") || !bytes.Contains(raw, []byte(`"delivered_at"`)) {
 		t.Fatalf("batch failed to accept %d %s", status, raw)
 	}
+	if f.a.ObjectStore != nil {
+		capture := waitDiagnosticCapture(t, f.a, headers.Get("X-Request-ID"), 0, http.StatusAccepted, "admitted")
+		if capture.BatchID != strings.TrimPrefix(path, "/v1/images/batches/") || capture.UsageRequestID != "" || capture.CustomerID != customer {
+			t.Fatalf("the diagnostic capture did not link the original image batch: %+v", capture)
+		}
+	}
 	if status, _, _ := call("POST", path+"/cancel", nil); status != http.StatusNotFound {
 		t.Fatalf("image batch still exposes cancellation: %d", status)
 	}

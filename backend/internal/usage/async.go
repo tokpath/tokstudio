@@ -52,6 +52,9 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 	result, e := s.Runtime.Execute(ctx, attempt, input, nil)
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
+	if result.TaskID != "" && result.TaskID != row.TaskID {
+		return request, ErrConflict
+	}
 	if !completed {
 		if result.Usage.Reliable {
 			var quote catalog.ModelQuote
@@ -60,8 +63,19 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 			}
 			result.Usage.Reliable = quote.HasVerifiedInputContext(result.Usage)
 		}
-		if recordErr := s.RecordAttempt(recordCtx, id, row.ID, result); recordErr != nil {
+		// A successful lookup can confirm that the task itself failed. An
+		// error returned by the lookup only describes that lookup.
+		taskFailed := result.TaskFailed || e == nil && result.State == "failed"
+		outcome := attemptOutcome{delivered: result.OutputDelivered, pollFailed: e != nil && !taskFailed}
+		if taskFailed && !result.HasUsageEvidence() {
+			outcome.releaseReason = providerFailureReason(result)
+		}
+		finalized, recordErr := s.recordAttempt(recordCtx, id, row.ID, result, outcome)
+		if recordErr != nil {
 			return request, recordErr
+		}
+		if finalized != nil {
+			return *finalized, nil
 		}
 	}
 	if e != nil {
@@ -72,6 +86,9 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 			request, e = s.Settle(recordCtx, nil, id, result.Usage)
 			if e != nil {
 				return request, e
+			}
+			if request.Status != "completed" {
+				return request, nil
 			}
 		}
 		if e = s.StoreResult(recordCtx, request, result); e != nil {

@@ -350,8 +350,9 @@ func subject(c *gin.Context) *identity {
 	return v.(*identity)
 }
 func (a *Application) Router() *gin.Engine {
+	a.startModelDiagnostics()
 	r := gin.New()
-	r.Use(gin.Recovery(), a.Metrics.HTTP())
+	r.Use(a.finishModelDiagnosticHTTP, gin.Recovery(), a.Metrics.HTTP())
 	_ = r.SetTrustedProxies(a.Config.TrustedProxies)
 	r.Use(func(c *gin.Context) {
 		if c.GetString("request_id") == "" {

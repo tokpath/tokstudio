@@ -64,6 +64,25 @@ func (s *Service) observe(ctx context.Context, t *gorm.DB, events []ledger.Grant
 	return nil
 }
 
+func (s *Service) lockSettlementRequest(ctx context.Context, t *gorm.DB, observed Request) (Request, error) {
+	var request Request
+	if _, err := s.Organization.LockOwnership(ctx, t, observed.CustomerID, observed.OperatorID, observed.OwnershipVersion); err != nil {
+		return request, err
+	}
+	if err := s.Cooperation.Lock(ctx, t, observed.OperatorID); err != nil {
+		return request, err
+	}
+	if err := s.GrantObserver.LockBusiness(ctx, t, observed.OperatorID); err != nil {
+		return request, err
+	}
+	var key Key
+	if err := t.Select("id").Clauses(clause.Locking{Strength: "UPDATE"}).First(&key, "id=?", observed.KeyID).Error; err != nil {
+		return request, err
+	}
+	err := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&request, "id=? AND accepted_at=?", observed.ID, observed.AcceptedAt).Error
+	return request, err
+}
+
 // Settle uses the accepted price snapshot even after a price change or key
 // reset. All customer/procurement debits and incentive facts share one commit.
 func (s *Service) Settle(ctx context.Context, tx *gorm.DB, requestID string, usage modelruntime.Usage) (Request, error) {
@@ -97,20 +116,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 		if e := t.First(&observed, requestByID, requestID).Error; e != nil {
 			return e
 		}
-		if _, e = s.Organization.LockOwnership(ctx, t, observed.CustomerID, observed.OperatorID, observed.OwnershipVersion); e != nil {
-			return e
-		}
-		if e = s.Cooperation.Lock(ctx, t, observed.OperatorID); e != nil {
-			return e
-		}
-		if e = s.GrantObserver.LockBusiness(ctx, t, observed.OperatorID); e != nil {
-			return e
-		}
-		var key Key
-		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&key, "id=?", observed.KeyID).Error; e != nil {
-			return e
-		}
-		if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=? AND accepted_at=?", requestID, observed.AcceptedAt).Error; e != nil {
+		if out, e = s.lockSettlementRequest(ctx, t, observed); e != nil {
 			return e
 		}
 		_, work := otel.Tracer("tokenhub/usage").Start(ctx, "usage.settle.after_locks")
@@ -244,11 +250,11 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 		// Use the original window, not the window at completion time. Other settled
 		// requests are counted once while this request still has zero actual charge.
 		if out.BudgetLimit != nil {
-			totals, err := keyBudgetTotals(t, []keyWindow{{key.ID, out.WindowStart, out.WindowEnd}})
+			totals, err := keyBudgetTotals(t, []keyWindow{{out.KeyID, out.WindowStart, out.WindowEnd}})
 			if err != nil {
 				return err
 			}
-			spent := totals[key.ID].Spent
+			spent := totals[out.KeyID].Spent
 			over := spent.Add(actual).Sub(*out.BudgetLimit)
 			previous := spent.Sub(*out.BudgetLimit)
 			if previous.Sign() < 0 {
@@ -328,22 +334,11 @@ func (s *Service) ResolveTimeout(ctx context.Context, id string) (Request, error
 		if now.Before(out.UsageDeadline) {
 			return ErrInProgress
 		}
-		if _, e := s.Organization.LockOwnership(ctx, t, out.CustomerID, out.OperatorID, out.OwnershipVersion); e != nil {
-			return e
+		locked, err := s.lockSettlementRequest(ctx, t, out)
+		if err != nil {
+			return err
 		}
-		if e := s.Cooperation.Lock(ctx, t, out.OperatorID); e != nil {
-			return e
-		}
-		if e := s.GrantObserver.LockBusiness(ctx, t, out.OperatorID); e != nil {
-			return e
-		}
-		var k Key
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&k, "id=?", out.KeyID).Error; e != nil {
-			return e
-		}
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=? AND accepted_at=?", id, out.AcceptedAt).Error; e != nil {
-			return e
-		}
+		out = locked
 		if terminal(out.Status) {
 			return nil
 		}
@@ -380,22 +375,11 @@ func (s *Service) failUndispatched(ctx context.Context, id string, reasons ...st
 		if terminal(out.Status) {
 			return nil
 		}
-		if _, e := s.Organization.LockOwnership(ctx, t, out.CustomerID, out.OperatorID, out.OwnershipVersion); e != nil {
-			return e
+		locked, err := s.lockSettlementRequest(ctx, t, out)
+		if err != nil {
+			return err
 		}
-		if e := s.Cooperation.Lock(ctx, t, out.OperatorID); e != nil {
-			return e
-		}
-		if e := s.GrantObserver.LockBusiness(ctx, t, out.OperatorID); e != nil {
-			return e
-		}
-		var k Key
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&k, "id=?", out.KeyID).Error; e != nil {
-			return e
-		}
-		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&out, "id=? AND accepted_at=?", id, out.AcceptedAt).Error; e != nil {
-			return e
-		}
+		out = locked
 		var count int64
 		query := t.Model(&AttemptRecord{}).Where("request_id=? AND request_accepted_at=?", id, out.AcceptedAt)
 		reason := "route_capacity_or_health_unavailable"

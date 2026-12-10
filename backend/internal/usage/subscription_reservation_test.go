@@ -161,4 +161,20 @@ func TestPostgresSubscriptionReservationTopUpIsAtomicAcrossProcurementEdges(t *t
 	checkHeld(grant.AccountID, "32.136")
 	checkHeld(channelPosition.AccountID, "16.068")
 	checkHeld(oemPosition.AccountID, "183.034")
+
+	f.s.Runtime = subscriptionTestRuntime(func(_ context.Context, attempt modelruntime.Attempt, _ modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
+		if attempt.UpstreamID != "upstream" {
+			t.Fatal("ambiguous supplier response triggered another generation")
+		}
+		return modelruntime.Result{State: "outcome_unknown", ProviderError: true, ProviderStatus: 503}, &modelruntime.UpstreamFailure{Status: 503}
+	})
+	failed, err := f.s.Execute(f.ctx, key.Key, "confirmed-supplier-error", input, nil)
+	if !errors.As(err, &upstreamErr) || failed.Request.Status != "failed" || !failed.Request.ChargedATG.IsZero() {
+		t.Fatalf("supplier failure did not close without charge: %+v, %v", failed.Request, err)
+	}
+	// The three holds belonging to the failed request all release, including
+	// both procurement edges. The other outstanding reservations stay held.
+	checkHeld(grant.AccountID, "32.136")
+	checkHeld(channelPosition.AccountID, "16.068")
+	checkHeld(oemPosition.AccountID, "183.034")
 }

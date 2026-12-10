@@ -114,7 +114,7 @@ func TestBifrostNoImplicitRetryAndErrorContentPrivate(t *testing.T) {
 	defer server.Close()
 	r, _ := DecodeProtocol("request", Chat, []byte(`{"model":"public-model","messages":[{"role":"user","content":"private prompt"}],"max_tokens":20}`))
 	out, e := newTestRuntime(t).Execute(context.Background(), testAttempt(server.URL, testCapability(Chat, false)), r, nil)
-	if e == nil || out.State != "failed" || out.ProviderStatus != 401 {
+	if e == nil || out.State != "failed" || out.ProviderStatus != 401 || !out.ProviderError {
 		t.Fatalf("got %#v %v", out, e)
 	}
 	if calls.Load() != 1 {
@@ -128,16 +128,107 @@ func TestBifrostNoImplicitRetryAndErrorContentPrivate(t *testing.T) {
 		t.Fatal("supplier content was retained")
 	}
 }
+
+func TestBifrostDistinguishesHTTPFailureFromConnectionLoss(t *testing.T) {
+	for _, sample := range []struct {
+		name          string
+		providerError bool
+	}{
+		{name: "HTTP 503", providerError: true},
+		{name: "connection loss"},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if sample.providerError {
+					http.Error(w, "supplier unavailable", http.StatusServiceUnavailable)
+					return
+				}
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				_ = conn.Close()
+			}))
+			defer server.Close()
+			r, err := DecodeProtocol("request", Chat, []byte(`{"model":"public-model","messages":[{"role":"user","content":"hi"}],"max_tokens":20}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := newTestRuntime(t).Execute(context.Background(), testAttempt(server.URL, testCapability(Chat, false)), r, nil)
+			if err == nil || out.State != "outcome_unknown" || out.ProviderError != sample.providerError {
+				t.Fatalf("failure classification: %+v, %v", out, err)
+			}
+		})
+	}
+}
+
+func TestBifrostFailureKeepsPartialProviderUsageEvidence(t *testing.T) {
+	status := http.StatusServiceUnavailable
+	result, err := executionFailure(Result{}, &schemas.BifrostError{
+		StatusCode: &status,
+		ExtraFields: schemas.BifrostErrorExtraFields{
+			BilledUsage: &schemas.BifrostLLMUsage{PromptTokens: 8},
+		},
+	})
+	if err == nil || !result.ProviderError || !result.HasUsageEvidence() || result.Usage.Reliable {
+		t.Fatalf("partial provider usage was lost or treated as chargeable: %+v, %v", result, err)
+	}
+}
+
+func TestBifrostCancellationIsNotAProviderFailure(t *testing.T) {
+	status, errorType := 499, schemas.RequestCancelled
+	result, err := executionFailure(Result{}, &schemas.BifrostError{
+		StatusCode: &status,
+		Error:      &schemas.ErrorField{Type: &errorType},
+	})
+	if err == nil || result.ProviderError || result.State != "outcome_unknown" {
+		t.Fatalf("transport cancellation changed provider outcome: %+v, %v", result, err)
+	}
+}
+
+func TestBifrostDistinguishesFailedVideoTaskFromFailedLookup(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			const taskID = "original-task"
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(status)
+				if status == http.StatusOK {
+					fmt.Fprint(w, `{"id":"original-task","model":"upstream-exact-model","status":"failed","error":{"code":"generation_failed","message":"provider reported task failure"}}`)
+				} else {
+					fmt.Fprint(w, `{"error":{"message":"temporary status service failure"}}`)
+				}
+			}))
+			defer server.Close()
+			a := testAttempt(server.URL, testCapability(Video, false))
+			a.TaskID = taskID
+			r := Request{ID: "request", PublicModel: "public-model", Operation: VideoRetrieve, Input: json.RawMessage(`{}`)}
+			out, err := newTestRuntime(t).Execute(context.Background(), a, r, nil)
+			if err == nil || !out.ProviderError || out.TaskFailed != (status == http.StatusOK) {
+				t.Fatalf("video failure classification: %+v, %v", out, err)
+			}
+			if out.TaskFailed && (out.State != "failed" || out.TaskID != taskID || len(out.Output) != 0) {
+				t.Fatalf("confirmed task failure lost its status or exposed its body: %+v", out)
+			}
+		})
+	}
+}
+
 func TestBifrostStreamingUsageAndDisconnect(t *testing.T) {
-	for _, drop := range []bool{false, true} {
-		t.Run(fmt.Sprint(drop), func(t *testing.T) {
+	for _, sample := range []string{"complete", "truncated", "provider error"} {
+		t.Run(sample, func(t *testing.T) {
 			var calls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls.Add(1)
 				w.Header().Set("Content-Type", "text/event-stream")
 				fmt.Fprint(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"model\":\"upstream-exact-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hello\"}}]}\n\n")
 				w.(http.Flusher).Flush()
-				if drop {
+				switch sample {
+				case "truncated":
+					return
+				case "provider error":
+					fmt.Fprint(w, "data: {\"error\":{\"message\":\"generation failed\",\"type\":\"server_error\"}}\n\n")
 					return
 				}
 				fmt.Fprint(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"model\":\"upstream-exact-model\",\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1,\"total_tokens\":3}}\n\ndata: [DONE]\n\n")
@@ -149,9 +240,9 @@ func TestBifrostStreamingUsageAndDisconnect(t *testing.T) {
 			if emitted == 0 || !out.OutputDelivered {
 				t.Fatal("stream content not delivered")
 			}
-			if drop {
-				if e == nil {
-					t.Fatal("truncated stream accepted as complete")
+			if sample != "complete" {
+				if e == nil || out.ProviderError != (sample == "provider error") {
+					t.Fatalf("stream failure classification: %+v, %v", out, e)
 				}
 			} else if e != nil || !out.Usage.Reliable {
 				t.Fatalf("missing stream usage %#v %v", out, e)

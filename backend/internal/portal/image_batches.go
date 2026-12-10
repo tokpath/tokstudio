@@ -2,6 +2,7 @@ package portal
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -54,15 +55,26 @@ func (a *Application) submitImageBatch(c *gin.Context) {
 	if !ok {
 		return
 	}
+	diagnostic := a.captureModelDiagnostic(c, key.CustomerID, key.ID, 0)
 	idempotency, ok := modelBusinessKey(c)
 	if !ok {
 		return
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 16<<20))
+	diagnostic.phase("body")
+	var captured bytes.Buffer
+	var body io.Reader = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<20)
+	if diagnostic != nil {
+		body = io.TeeReader(body, &captured)
+	}
+	decoder := json.NewDecoder(body)
 	decoder.DisallowUnknownFields()
 	var in imageBatchSubmission
-	if decoder.Decode(&in) != nil || decoder.Decode(new(any)) != io.EOF ||
-		len(in.Items) == 0 || len(in.Items) > usage.MaxImageBatchItems {
+	valid := decoder.Decode(&in) == nil && decoder.Decode(new(any)) == io.EOF
+	diagnostic.phase("decode")
+	if valid || c.Request.ContentLength == int64(captured.Len()) {
+		diagnostic.body(captured.Bytes())
+	}
+	if !valid || len(in.Items) == 0 || len(in.Items) > usage.MaxImageBatchItems {
 		handleError(c, modelruntime.ErrInvalidRequest)
 		return
 	}
@@ -112,7 +124,7 @@ func (a *Application) submitImageBatch(c *gin.Context) {
 		}
 		input.Items = append(input.Items, usage.ImageBatchEntry{CustomID: item.CustomID, Request: request})
 	}
-	batch, err := a.Usage.SubmitImageBatch(c.Request.Context(), key, idempotency, input)
+	batch, err := a.Usage.SubmitImageBatch(diagnostic.admission(c.Request.Context()), key, idempotency, input)
 	if err != nil {
 		handleError(c, err)
 		return

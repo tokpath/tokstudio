@@ -103,6 +103,12 @@ func TestPostgresPlaygroundSharesSelectedKeyAndRecoversSlowRequest(t *testing.T)
 	if status != http.StatusAccepted || requestID == "" || headers.Get("X-TokenHub-Request-ID") != requestID || receipt["charged_atg"] != "0" {
 		t.Fatalf("slow request did not return its admitted receipt: %d %v", status, receipt)
 	}
+	if f.a.ObjectStore != nil {
+		capture := waitDiagnosticCapture(t, f.a, headers.Get("X-Request-ID"), 0, http.StatusAccepted, "admitted")
+		if capture.UsageRequestID != requestID || capture.CustomerID != customer || capture.KeyID != keyID {
+			t.Fatalf("the diagnostic capture did not link the original Playground request: %+v", capture)
+		}
+	}
 	select {
 	case <-started:
 	case <-time.After(5 * time.Second):

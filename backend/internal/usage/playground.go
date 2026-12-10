@@ -40,6 +40,7 @@ func (s *Service) ExecutePlayground(ctx context.Context, customer, brand, keyID,
 	if err != nil {
 		return Execution{}, err
 	}
+	observeModelAdmission(ctx, ModelAdmission{RequestID: request.ID, KeyID: key.ID})
 	span.SetAttributes(attribute.String("tokenhub.request_id", request.ID), attribute.String("tokenhub.model_id", request.ModelID), attribute.String("tokenhub.operation", string(request.Operation)), attribute.Bool("tokenhub.replay", !created))
 	accepted := Execution{Request: request, Replay: !created}
 	if !created {

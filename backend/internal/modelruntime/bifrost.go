@@ -136,7 +136,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 			out.ProviderStatus = SafeProviderStatus(failure.Status)
 			out.ErrorCode = failure.Error()
 			// A protocol-level failure inside HTTP 200 may follow partial work.
-			if out.ProviderStatus == 0 {
+			if out.ProviderStatus == 0 && !out.TaskFailed {
 				out.State = "outcome_unknown"
 			}
 		} else if out.ErrorCode == "" {
@@ -560,7 +560,11 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 				}
 				events, e := streamClient.events(chunk)
 				if e != nil {
-					return out, e
+					var failure *UpstreamFailure
+					if !errors.As(e, &failure) {
+						return out, e
+					}
+					out.ProviderError = true
 				}
 				usage := measurements.measure(ctx, b, chunk, a.Capability, r)
 				if b.config.Costs != nil && a.SubscriptionKind == "" {
@@ -572,6 +576,9 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 				terminal := chunk.BifrostResponsesStreamResponse
 				if usage.Reliable || cacheWrites && responseStreamCompletion(terminal) && terminal.Response != nil && terminal.Response.Usage != nil {
 					out.Usage = usage
+				}
+				if e != nil {
+					return out, e
 				}
 				if len(r.WebSocketInput) > 0 && len(events) == 1 && responseStreamCompletion(chunk.BifrostResponsesStreamResponse) {
 					out.Output, out.ContentType = events[0].Data, "application/json"
@@ -602,7 +609,11 @@ func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r
 	out.Output, err = clientModelOutput(ctx, response, r)
 	if err != nil {
 		out.State = "outcome_unknown"
-		return out, err
+		var failure *UpstreamFailure
+		if !errors.As(err, &failure) {
+			return out, err
+		}
+		out.ProviderError = true
 	}
 	measured := b.measurableResponse(ctx, response, a.Capability)
 	out.Usage = extractBilledUsage(measured, a.Capability, r)
@@ -612,6 +623,16 @@ func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r
 			costResponse = response
 		}
 		out.Cost = b.config.Costs.Observe(ctx, a, costResponse)
+	}
+	video, _ := response.(*schemas.BifrostVideoGenerationResponse)
+	if video != nil && video.Status == schemas.VideoStatusFailed {
+		out.State = "failed"
+		out.TaskID = NativeVideoTaskID(video.ID, a.Provider)
+		out.TaskFailed, out.ProviderError = true, true
+		return out, &UpstreamFailure{}
+	}
+	if err != nil {
+		return out, err
 	}
 	out.State = "completed"
 	if r.Operation.IsImage() && r.Async {
@@ -650,13 +671,10 @@ func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r
 		out.ContentType = download.ContentType
 		return out, nil
 	}
-	if video, ok := response.(*schemas.BifrostVideoGenerationResponse); ok && video != nil {
+	if video != nil {
 		out.TaskID = NativeVideoTaskID(video.ID, a.Provider)
-		if video.Status != "completed" {
+		if video.Status != schemas.VideoStatusCompleted {
 			out.State = "submitted"
-			if video.Status == "failed" {
-				out.State = "failed"
-			}
 			return out, nil
 		}
 	}
@@ -684,15 +702,39 @@ func executionFailure(out Result, f *schemas.BifrostError) (Result, error) {
 	if f != nil && f.StatusCode != nil {
 		status = SafeProviderStatus(*f.StatusCode)
 	}
+	if f != nil {
+		if usage := f.ExtraFields.BilledUsage; usage != nil && usage.Estimation == nil {
+			// An upstream can report some usage with an error. Incomplete
+			// counts cannot be charged through the accepted pricing profile.
+			out.PartialUsage = usage.PromptTokens > 0 || usage.CompletionTokens > 0 || usage.TotalTokens > 0 ||
+				usage.AudioSeconds != nil && *usage.AudioSeconds > 0 || usage.SearchUnits != nil && *usage.SearchUnits > 0
+		}
+	}
 	out.ProviderStatus = status
+	out.ProviderError = providerErrorResponse(f, status)
 	failure := &UpstreamFailure{Status: status}
 	out.ErrorCode = failure.Error()
-	if status == 0 || status == 408 || status >= 500 {
+	if status == 0 || status == 408 || status == 499 || status >= 500 {
 		out.State = "outcome_unknown"
 	} else {
 		out.State = "failed"
 	}
 	return out, failure
+}
+
+// Bifrost also reports synthetic HTTP statuses for transport failures. Those
+// errors carry SDK-owned types or a Go error rather than a provider reply.
+func providerErrorResponse(f *schemas.BifrostError, status int) bool {
+	if f == nil || f.IsBifrostError || f.Error != nil && f.Error.Error != nil {
+		return false
+	}
+	if f.Error != nil && f.Error.Type != nil {
+		switch *f.Error.Type {
+		case schemas.ProviderConnectionFailed, schemas.RequestCancelled, schemas.RequestTimedOut, schemas.RequestDropped:
+			return false
+		}
+	}
+	return status >= 400 || f.Type != nil && (*f.Type == "error" || *f.Type == "response.failed")
 }
 
 func decodePreserved(raw json.RawMessage, dst any) error {

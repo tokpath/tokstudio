@@ -54,8 +54,8 @@ func (s *Service) RunImageTask(ctx context.Context, request Request) error {
 		_, err = s.failUndispatched(ctx, request.ID, "request_not_dispatched")
 		return err
 	}
-	_, err = s.executeAdmitted(ctx, request, input, nil, false)
-	if errors.Is(err, ErrInProgress) {
+	execution, err := s.executeAdmitted(ctx, request, input, nil, false)
+	if errors.Is(err, ErrInProgress) || terminal(execution.Request.Status) {
 		return nil
 	}
 	return err

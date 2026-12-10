@@ -117,6 +117,7 @@ func (a *Application) runRetentionTick(ctx context.Context) (bool, error) {
 	now := time.Now().UTC()
 	result, resultErr := a.Operations.RunRetention(ctx, now, resultBatch)
 	transientErr := a.purgeExpiredTransientPortalData(ctx, now, 1000)
+	diagnostics, diagnosticErr := purgeModelDiagnostics(ctx, a.DB, a.ObjectStore, now, resultBatch)
 	technicalCutoff := now.AddDate(0, 0, -30)
 	jobs, jobsErr := a.pruneCompletedMaintenanceJobs(ctx, technicalCutoff, 1000)
 	objectJobs, objectsErr := a.pruneTerminalObjectJobs(ctx, technicalCutoff, 1000)
@@ -132,7 +133,7 @@ func (a *Application) runRetentionTick(ctx context.Context) (bool, error) {
  ORDER BY l.expires_at,l.attempt_id LIMIT ? FOR UPDATE OF l SKIP LOCKED
 ) DELETE FROM tokenhub_route_leases l USING expired WHERE l.attempt_id=expired.attempt_id`, now.Add(-24*time.Hour), now.Add(-24*time.Hour), leaseBatch)
 	more := result.ExportsPurged == resultBatch || result.ModelResultsPurged > 0 || leases.RowsAffected == leaseBatch || jobs == 1000 || objectJobs >= 1000
-	return more, errors.Join(resultErr, transientErr, jobsErr, objectsErr, leases.Error)
+	return more || diagnostics == resultBatch, errors.Join(resultErr, transientErr, diagnosticErr, jobsErr, objectsErr, leases.Error)
 }
 
 // Completed scan cycles have no external caller or business command to replay.

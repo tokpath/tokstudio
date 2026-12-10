@@ -111,7 +111,7 @@ func run() error {
 			return errors.New("only the rebuilt schema generation can be backed up")
 		}
 		dump := filepath.Join(tmp, "database.dump")
-		if _, e = databaseCommand(ctx, c.DatabaseURL, "pg_dump", "--format=custom", "--no-owner", "--no-privileges", "--file", dump); e != nil {
+		if _, e = databaseCommand(ctx, c.DatabaseURL, "pg_dump", "--format=custom", "--no-owner", "--no-privileges", "--exclude-table-data=portal_model_request_diagnostics", "--file", dump); e != nil {
 			return e
 		}
 		archive := filepath.Join(tmp, "archive.tar")

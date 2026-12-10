@@ -23,6 +23,7 @@ type Metrics struct {
 	requests            *prometheus.CounterVec
 	duration            *prometheus.HistogramVec
 	jobs                *prometheus.CounterVec
+	modelDiagnostics    *prometheus.CounterVec
 	verificationMail    *prometheus.CounterVec
 	verificationMailAge *prometheus.HistogramVec
 }
@@ -32,8 +33,14 @@ func New() *Metrics {
 	m := &Metrics{Registry: r, requests: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "tokenhub_http_requests_total", Help: "HTTP requests by registered route and outcome."}, []string{"method", "route", "status_class"}), duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "tokenhub_http_request_duration_seconds", Help: "HTTP request duration, including streamed response lifetime.", Buckets: []float64{.01, .05, .1, .5, 1, 5, 15, 60, 300}}, []string{"method", "route"}), jobs: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "tokenhub_worker_jobs_total", Help: "Durable worker job attempts by type and outcome."}, []string{"kind", "outcome"})}
 	m.verificationMail = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "tokenhub_verification_mail_total", Help: "Verification mail worker outcomes. Accepted means accepted by SMTP."}, []string{"outcome"})
 	m.verificationMailAge = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "tokenhub_verification_mail_age_seconds", Help: "Time from queue insertion to the observed verification mail outcome.", Buckets: []float64{1, 5, 15, 30, 60, 120, 240, 300, 600}}, []string{"outcome"})
-	r.MustRegister(m.requests, m.duration, m.jobs, m.verificationMail, m.verificationMailAge, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	m.modelDiagnostics = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "tokenhub_model_diagnostic_issues_total", Help: "Model diagnostic records or payloads that could not be retained by reason."}, []string{"reason"})
+	r.MustRegister(m.requests, m.duration, m.jobs, m.modelDiagnostics, m.verificationMail, m.verificationMailAge, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	return m
+}
+func (m *Metrics) ModelDiagnostic(reason string) {
+	if m != nil {
+		m.modelDiagnostics.WithLabelValues(reason).Inc()
+	}
 }
 func (m *Metrics) Handler() gin.HandlerFunc {
 	return gin.WrapH(promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{}))

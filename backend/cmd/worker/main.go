@@ -41,6 +41,18 @@ func main() {
 	if err != nil {
 		logger.Fatal().Err(err).Msg("postgres_open_failed")
 	}
+	if len(os.Args) == 3 && os.Args[1] == "--read-model-diagnostic" {
+		readCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		store, err := portal.NewObjectStore(readCtx, cfg)
+		if err != nil {
+			logger.Fatal().Msg("diagnostic_store_unavailable")
+		}
+		if err := portal.ReadModelDiagnostic(readCtx, gdb, store, os.Args[2], os.Stdout); err != nil {
+			logger.Fatal().Err(err).Msg("model_diagnostic_read_failed")
+		}
+		return
+	}
 	application, err := portal.New(ctx, cfg, gdb)
 	if err != nil {
 		logger.Fatal().Err(err).Msg("worker_not_ready")

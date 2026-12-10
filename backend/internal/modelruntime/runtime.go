@@ -199,7 +199,14 @@ type Result struct {
 	// Only the HTTP status and a system-owned ErrorCode cross the SDK boundary.
 	// Supplier error text is never returned or recorded.
 	ProviderStatus      int        `json:"provider_status,omitempty"`
+	ProviderError       bool       `json:"-"` // An explicit error response or failed task status.
+	TaskFailed          bool       `json:"-"` // The provider returned a terminal failure for the original task.
+	PartialUsage        bool       `json:"-"` // Provider usage that has not passed the request's metering profile.
 	SubscriptionRetryAt *time.Time `json:"-"`
+}
+
+func (r Result) HasUsageEvidence() bool {
+	return r.Usage.Reliable || len(r.Usage.Measurements) > 0 || r.PartialUsage
 }
 
 // Money preserves the currency documented by the source. Supplier observations

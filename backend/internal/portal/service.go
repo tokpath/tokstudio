@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io/fs"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -83,6 +84,8 @@ func (Staff) TableName() string { return "portal_staff" }
 type Application struct {
 	workerHeartbeat        atomic.Int64
 	workerRenewalHeartbeat atomic.Int64
+	modelDiagnosticOnce    sync.Once
+	modelDiagnostics       *modelDiagnosticQueue
 
 	ModelPricing       *modelpricing.Service
 	DomainVerifier     branding.DomainVerifier
@@ -207,6 +210,11 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 	return a, nil
 }
 func (a *Application) Close() {
+	if a.modelDiagnostics != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), modelDiagnosticWriteLimit)
+		a.modelDiagnostics.close(ctx)
+		cancel()
+	}
 	if a.Redis != nil {
 		_ = a.Redis.Close()
 	}

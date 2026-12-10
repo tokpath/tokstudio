@@ -94,12 +94,16 @@ func strictModelObject(raw []byte, allowed map[string]string) (map[string]json.R
 }
 
 func modelBody(c *gin.Context, op modelruntime.Operation) ([]byte, error) {
+	capture, _ := c.Get(modelDiagnosticContextKey)
+	diagnostic, _ := capture.(*modelDiagnosticCapture)
+	diagnostic.phase("body")
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<20)
 	if strings.HasPrefix(c.GetHeader("Content-Type"), "multipart/form-data") {
 		if e := c.Request.ParseMultipartForm(16 << 20); e != nil {
 			return nil, e
 		}
 		defer c.Request.MultipartForm.RemoveAll()
+		diagnostic.multipart(c.Request.MultipartForm)
 		if op == modelruntime.ImageEdit {
 			return multipartImageEdit(c)
 		}
@@ -123,7 +127,11 @@ func modelBody(c *gin.Context, op modelruntime.Operation) ([]byte, error) {
 		obj["filename"] = header.Filename
 		return json.Marshal(obj)
 	}
-	return io.ReadAll(c.Request.Body)
+	raw, err := io.ReadAll(c.Request.Body)
+	if err == nil {
+		diagnostic.body(raw)
+	}
+	return raw, err
 }
 func multipartImageEdit(c *gin.Context) ([]byte, error) {
 	form := c.Request.MultipartForm
@@ -194,6 +202,7 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 		if !ok {
 			return
 		}
+		diagnostic := a.captureModelDiagnostic(c, k.CustomerID, k.ID, 0)
 		businessKey, ok := modelBusinessKey(c)
 		if !ok {
 			return
@@ -208,8 +217,9 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 			handleError(c, e)
 			return
 		}
+		ctx := diagnostic.admission(c.Request.Context())
 		if async {
-			request, err := a.Usage.SubmitImage(c.Request.Context(), k, businessKey, input)
+			request, err := a.Usage.SubmitImage(ctx, k, businessKey, input)
 			if c.Request.Context().Err() != nil {
 				return
 			}
@@ -252,7 +262,7 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 				return nil
 			}
 		}
-		out, e := a.Usage.Execute(c.Request.Context(), k, businessKey, input, emit)
+		out, e := a.Usage.Execute(ctx, k, businessKey, input, emit)
 		if disconnected || c.Request.Context().Err() != nil {
 			return
 		}
@@ -517,6 +527,8 @@ func (a *Application) requestResult(c *gin.Context) {
 	c.Data(200, "application/json", result.Output)
 }
 func (a *Application) playground(c *gin.Context) {
+	customerID := subject(c).Customer.Customer.ID
+	diagnostic := a.captureModelDiagnostic(c, customerID, "", 0)
 	businessKey, ok := key(c)
 	if !ok {
 		return
@@ -617,7 +629,7 @@ func (a *Application) playground(c *gin.Context) {
 		handleError(c, e)
 		return
 	}
-	out, e := a.Usage.ExecutePlayground(c.Request.Context(), subject(c).Customer.Customer.ID, brand(c).ID, in.KeyID, businessKey, input)
+	out, e := a.Usage.ExecutePlayground(diagnostic.admission(c.Request.Context()), customerID, brand(c).ID, in.KeyID, businessKey, input)
 	if c.Request.Context().Err() != nil {
 		return
 	}

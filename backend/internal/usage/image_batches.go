@@ -135,6 +135,7 @@ func (s *Service) SubmitImageBatch(ctx context.Context, key Key, businessKey str
 	if err != nil {
 		return ImageBatch{}, err
 	}
+	observeModelAdmission(ctx, ModelAdmission{BatchID: batch.ID, KeyID: key.ID})
 	return s.ReadImageBatch(ctx, key, batch.ID)
 }
 

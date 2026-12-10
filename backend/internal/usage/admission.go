@@ -46,7 +46,11 @@ func Estimate(q catalog.ModelQuote, r modelruntime.Request) (ledger.Decimal, err
 // and reserves the customer estimate and each level's procurement estimate.
 // No network model request happens until this transaction commits.
 func (s *Service) Admit(ctx context.Context, authenticated Key, businessKey string, r modelruntime.Request) (Request, bool, error) {
-	return s.admit(ctx, nil, authenticated, SourceAPI, businessKey, r, time.Time{})
+	request, created, err := s.admit(ctx, nil, authenticated, SourceAPI, businessKey, r, time.Time{})
+	if err == nil {
+		observeModelAdmission(ctx, ModelAdmission{RequestID: request.ID, KeyID: request.KeyID})
+	}
+	return request, created, err
 }
 
 func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, source RequestSource, businessKey string, r modelruntime.Request, at time.Time) (Request, bool, error) {

@@ -58,8 +58,15 @@ func failureReason(result modelruntime.Result) string {
 	return modelruntime.SafeErrorCode(result.ErrorCode)
 }
 
+func providerFailureReason(result modelruntime.Result) string {
+	if reason := failureReason(result); reason != "" {
+		return reason
+	}
+	return "upstream_error"
+}
+
 func definiteProviderRejection(result modelruntime.Result) bool {
-	return result.State == "failed" && !result.OutputDelivered && !result.Usage.Reliable && result.TaskID == "" &&
+	return result.State == "failed" && !result.OutputDelivered && !result.HasUsageEvidence() && result.TaskID == "" &&
 		result.ProviderStatus >= 400 && result.ProviderStatus < 500 && result.ProviderStatus != 408
 }
 
@@ -224,17 +231,21 @@ routes:
 				return out, e
 			}
 			req = updated
-			result, runtimeErr, recordErr := s.executeAttempt(executionCtx, req, acceptedQuote, attempt, selected.Request, emit, upstream.ProviderID)
+			result, finalized, runtimeErr, recordErr := s.executeAttempt(executionCtx, req, acceptedQuote, attempt, selected.Request, emit, upstream.ProviderID)
 			if recordErr != nil {
 				return out, recordErr
 			}
-			if attempt.SubscriptionKind != "" && result.State == "failed" && result.ProviderStatus == 403 && !result.OutputDelivered && !result.Usage.Reliable {
+			if finalized != nil {
+				out.Request, out.Result = *finalized, result
+				return out, runtimeErr
+			}
+			if attempt.SubscriptionKind != "" && result.State == "failed" && result.ProviderStatus == 403 && !result.OutputDelivered && !result.HasUsageEvidence() {
 				if !requiresSettlement {
 					last, lastErr = result, runtimeErr
 				}
 				break routes
 			}
-			rejected := attempt.SubscriptionAccountID != "" && modelruntime.SubscriptionRejection(result)
+			rejected := attempt.SubscriptionAccountID != "" && !result.HasUsageEvidence() && modelruntime.SubscriptionRejection(result)
 			if rejected {
 				excluded[upstream.CredentialID] = append(excluded[upstream.CredentialID], attempt.SubscriptionAccountID)
 				if !requiresSettlement {
@@ -250,7 +261,7 @@ routes:
 			}
 			last, lastErr = result, runtimeErr
 			requiresSettlement = true
-			if last.State == "submitted" || last.State == "outcome_unknown" || last.OutputDelivered || attempt.SubscriptionKind != "" && last.Usage.Reliable || lastErr == nil {
+			if last.State == "submitted" || last.State == "outcome_unknown" || last.ProviderError || last.OutputDelivered || attempt.SubscriptionKind != "" && last.Usage.Reliable || lastErr == nil {
 				break routes
 			}
 			// A failed, undelivered attempt can move to the next verified route.
@@ -327,7 +338,7 @@ func retainsImage(req Request) bool {
 	return req.Operation.IsImage() && (req.AsyncImage || req.Streaming)
 }
 
-func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog.ModelQuote, attempt modelruntime.Attempt, input modelruntime.Request, emit modelruntime.Emit, providerID string) (modelruntime.Result, error, error) {
+func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog.ModelQuote, attempt modelruntime.Attempt, input modelruntime.Request, emit modelruntime.Emit, providerID string) (modelruntime.Result, *Request, error, error) {
 	observed, delivered, detached, streamedOutput := false, false, false, false
 	recoverStream := input.Stream && len(input.WebSocketInput) == 0
 	wrapped := func(c context.Context, event modelruntime.Event) error {
@@ -384,10 +395,18 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 	// Preserve the provider's cost and trustworthy usage before trying the
 	// private result store. An image can only be charged once it is available.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-	recordErr := s.recordAttempt(recordCtx, attempt.RequestID, attempt.ID, result, delivered || !input.Stream && result.OutputDelivered, settlementEvidence)
+	end := attemptOutcome{delivered: delivered || !input.Stream && result.OutputDelivered, settlementEvidence: settlementEvidence}
+	canRetry := definiteProviderRejection(result) || attempt.SubscriptionAccountID != "" && modelruntime.SubscriptionRejection(result)
+	if result.ProviderError && !result.HasUsageEvidence() && !canRetry {
+		end.releaseReason = providerFailureReason(result)
+	}
+	finalized, recordErr := s.recordAttempt(recordCtx, attempt.RequestID, attempt.ID, result, end)
 	cancel()
 	if recordErr != nil {
-		return result, err, recordErr
+		return result, nil, err, recordErr
+	}
+	if finalized != nil {
+		return result, finalized, err, nil
 	}
 	if retainsImage(req) && result.Usage.Reliable && (result.State == "completed" || result.OutputDelivered) && len(result.Output) > 0 {
 		ready := s.wallNow()
@@ -396,20 +415,44 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 			err = storeErr
 		}
 	}
-	return result, err, nil
+	return result, nil, err, nil
+}
+
+type attemptOutcome struct {
+	delivered          bool
+	settlementEvidence bool
+	pollFailed         bool
+	releaseReason      string
 }
 
 // RecordAttempt books every reliably observed vendor cost independently of
 // customer success. Unknown costs remain pending instead of appearing as zero.
 func (s *Service) RecordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result) error {
-	return s.recordAttempt(ctx, requestID, attemptID, result, result.OutputDelivered, false)
+	_, err := s.recordAttempt(ctx, requestID, attemptID, result, attemptOutcome{delivered: result.OutputDelivered})
+	return err
 }
 
-func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result, delivered, settlementEvidence bool) error {
-	return s.within(ctx, nil, func(t *gorm.DB) error {
+func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result, outcome attemptOutcome) (*Request, error) {
+	var finalized *Request
+	err := s.within(ctx, nil, func(t *gorm.DB) error {
+		requestQuery := t
+		if outcome.releaseReason == "" {
+			// Keep request and attempt locks in the same order as finalization.
+			requestQuery = requestQuery.Clauses(clause.Locking{Strength: "UPDATE"})
+		}
 		var request Request
-		if e := t.First(&request, requestByID, requestID).Error; e != nil {
+		if e := requestQuery.First(&request, requestByID, requestID).Error; e != nil {
 			return e
+		}
+		if outcome.releaseReason != "" && !terminal(request.Status) {
+			locked, err := s.lockSettlementRequest(ctx, t, request)
+			if err != nil {
+				return err
+			}
+			request = locked
+		}
+		if outcome.releaseReason != "" && terminal(request.Status) {
+			finalized = &request
 		}
 		var row AttemptRecord
 		if e := t.Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, "id=? AND request_id=? AND request_accepted_at=?", attemptID, requestID, request.AcceptedAt).Error; e != nil {
@@ -424,7 +467,12 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 		if err != nil {
 			return err
 		}
-		if row.State == "completed" && !result.Usage.Reliable {
+		// A failed status lookup cannot change the original task's outcome.
+		if outcome.pollFailed || row.State == "completed" && !result.Usage.Reliable {
+			if result.Usage.Reliable && len(row.Usage) == 0 {
+				raw, _ := json.Marshal(result.Usage)
+				costUpdates["usage"] = raw
+			}
 			if len(costUpdates) == 0 {
 				return nil
 			}
@@ -437,7 +485,7 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 			result.ProviderRequestID = row.ProviderRequestID
 		}
 		now := s.wallNow()
-		if settlementEvidence {
+		if outcome.settlementEvidence {
 			now, err = s.businessTime(t)
 			if err != nil {
 				return err
@@ -463,7 +511,7 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 		if e := t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Updates(updates).Error; e != nil {
 			return e
 		}
-		if settlementEvidence && now.Before(request.UsageDeadline) {
+		if outcome.settlementEvidence && now.Before(request.UsageDeadline) {
 			// The same row lock fences timeout release. A terminal request never
 			// gains a new settlement attempt, even when usage arrives later.
 			if e := t.Model(&Request{}).Where("id=? AND accepted_at=? AND status='executing' AND settlement_attempt_id IS NULL", requestID, request.AcceptedAt).
@@ -471,13 +519,28 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 				return e
 			}
 		}
-		if delivered && request.DeliveredAt == nil {
+		if outcome.delivered && request.DeliveredAt == nil && !terminal(request.Status) {
 			if e := t.Model(&Request{}).Where("id=? AND accepted_at=? AND delivered_at IS NULL", requestID, request.AcceptedAt).Update("delivered_at", now).Error; e != nil {
 				return e
+			}
+			request.DeliveredAt = &now
+		}
+		if outcome.releaseReason != "" && finalized == nil && request.SettlementAttemptID == nil {
+			var observedUsage bool
+			e := t.Raw("SELECT EXISTS (SELECT 1 FROM usage_attempts WHERE request_id=? AND request_accepted_at=? AND usage IS NOT NULL AND usage <> 'null'::jsonb)", requestID, request.AcceptedAt).Scan(&observedUsage).Error
+			if e != nil {
+				return e
+			}
+			if !observedUsage {
+				if e = s.release(t, ctx, &request, outcome.releaseReason, "failed"); e != nil {
+					return e
+				}
+				finalized = &request
 			}
 		}
 		return s.Catalog.WithDB(t).ObserveRoute(ctx, attemptID, result)
 	})
+	return finalized, err
 }
 
 // A later retrieval may supply a source the original submission did not. Keep

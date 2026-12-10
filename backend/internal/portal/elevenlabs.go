@@ -35,6 +35,7 @@ func (a *Application) elevenLabsSpeech(c *gin.Context) {
 	if !ok {
 		return
 	}
+	diagnostic := a.captureModelDiagnostic(c, key.CustomerID, key.ID, 0)
 	businessKey, ok := modelBusinessKey(c)
 	if !ok {
 		return
@@ -44,6 +45,15 @@ func (a *Application) elevenLabsSpeech(c *gin.Context) {
 		if err != nil || mediaType != "application/json" {
 			handleError(c, modelruntime.ErrInvalidRequest)
 			return
+		}
+	}
+	if diagnostic != nil {
+		voice := c.Param("voice_id")
+		if elevenLabsVoiceID.MatchString(voice) {
+			diagnostic.protocol.Voice = voice
+		}
+		if query, e := url.ParseQuery(c.Request.URL.RawQuery); e == nil && query.Get("output_format") == elevenLabsOutputFormat {
+			diagnostic.protocol.OutputFormat = elevenLabsOutputFormat
 		}
 	}
 	raw, err := modelBody(c, modelruntime.Speech)
@@ -61,7 +71,7 @@ func (a *Application) elevenLabsSpeech(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	ctx := c.Request.Context()
+	ctx := diagnostic.admission(c.Request.Context())
 	out, err := a.Usage.Execute(ctx, key, businessKey, input, nil)
 	if ctx.Err() != nil {
 		return

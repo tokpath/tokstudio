@@ -71,7 +71,7 @@ func validKey(key string) bool {
 	if key == "" || len(key) > 512 || path.Clean(key) != key || strings.HasPrefix(key, "/") || strings.ContainsAny(key, "\\\r\n\x00") {
 		return false
 	}
-	for _, prefix := range []string{"temporary-results/", "branding/", "finance-evidence/", "invoices/", "exports/", "cooperation-contracts/"} {
+	for _, prefix := range []string{"temporary-results/", "model-diagnostics/", "branding/", "finance-evidence/", "invoices/", "exports/", "cooperation-contracts/"} {
 		if strings.HasPrefix(key, prefix) && len(key) > len(prefix) {
 			return true
 		}
@@ -91,7 +91,7 @@ func (s *Store) Put(ctx context.Context, key string, data []byte, contentType st
 	if s == nil || s.client == nil {
 		return ErrUnavailable
 	}
-	if strings.HasPrefix(key, "temporary-results/") && (expiry.IsZero() || !expiry.After(time.Now())) {
+	if (strings.HasPrefix(key, "temporary-results/") || strings.HasPrefix(key, "model-diagnostics/")) && (expiry.IsZero() || !expiry.After(time.Now())) {
 		return ErrKey
 	}
 	ctx, cancel := timeout(ctx)
@@ -179,13 +179,14 @@ func (s *Store) ConfigureTemporaryLifecycle(ctx context.Context) error {
 		}
 	} else {
 		for _, r := range existing.Rules {
-			if aws.ToString(r.ID) != "tokenhub-temporary-results" && aws.ToString(r.ID) != "tokenhub-exports" {
+			if aws.ToString(r.ID) != "tokenhub-temporary-results" && aws.ToString(r.ID) != "tokenhub-exports" && aws.ToString(r.ID) != "tokenhub-model-diagnostics" {
 				rules = append(rules, r)
 			}
 		}
 	}
 	rules = append(rules, types.LifecycleRule{ID: aws.String("tokenhub-temporary-results"), Status: types.ExpirationStatusEnabled, Filter: &types.LifecycleRuleFilter{Prefix: aws.String("temporary-results/")}, Expiration: &types.LifecycleExpiration{Days: aws.Int32(2)}, NoncurrentVersionExpiration: &types.NoncurrentVersionExpiration{NoncurrentDays: aws.Int32(2)}, AbortIncompleteMultipartUpload: &types.AbortIncompleteMultipartUpload{DaysAfterInitiation: aws.Int32(1)}})
 	rules = append(rules, types.LifecycleRule{ID: aws.String("tokenhub-exports"), Status: types.ExpirationStatusEnabled, Filter: &types.LifecycleRuleFilter{Prefix: aws.String("exports/")}, Expiration: &types.LifecycleExpiration{Days: aws.Int32(2)}, NoncurrentVersionExpiration: &types.NoncurrentVersionExpiration{NoncurrentDays: aws.Int32(2)}})
+	rules = append(rules, types.LifecycleRule{ID: aws.String("tokenhub-model-diagnostics"), Status: types.ExpirationStatusEnabled, Filter: &types.LifecycleRuleFilter{Prefix: aws.String("model-diagnostics/")}, Expiration: &types.LifecycleExpiration{Days: aws.Int32(7)}, NoncurrentVersionExpiration: &types.NoncurrentVersionExpiration{NoncurrentDays: aws.Int32(1)}})
 	_, e = s.client.PutBucketLifecycleConfiguration(ctx, &s3.PutBucketLifecycleConfigurationInput{Bucket: aws.String(s.bucket), LifecycleConfiguration: &types.BucketLifecycleConfiguration{Rules: rules}})
 	if e != nil {
 		return fmt.Errorf("%w: lifecycle configuration failed", ErrUnavailable)

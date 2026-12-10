@@ -42,6 +42,7 @@ func (a *Application) geminiGenerateContent(c *gin.Context) {
 	if !ok {
 		return
 	}
+	diagnostic := a.captureModelDiagnostic(c, key.CustomerID, key.ID, 0)
 	query, err := url.ParseQuery(c.Request.URL.RawQuery)
 	alt := query["alt"]
 	validFormat := stream && len(query) == 1 && len(alt) == 1 && alt[0] == "sse" ||
@@ -50,10 +51,21 @@ func (a *Application) geminiGenerateContent(c *gin.Context) {
 		handleError(c, modelruntime.ErrInvalidRequest)
 		return
 	}
+	if diagnostic != nil {
+		diagnostic.protocol.Action = "generateContent"
+		if stream {
+			diagnostic.protocol.Action = "streamGenerateContent"
+		}
+		if modelDiagnosticModel.MatchString(model) {
+			diagnostic.protocol.Model = model
+		}
+		diagnostic.protocol.Alt = query.Get("alt")
+	}
 	businessKey, ok := modelBusinessKey(c)
 	if !ok {
 		return
 	}
+	diagnostic.phase("body")
 	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 16<<20))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
@@ -64,6 +76,7 @@ func (a *Application) geminiGenerateContent(c *gin.Context) {
 		}
 		return
 	}
+	diagnostic.body(raw)
 	input, err := decodeGemini(c.Request.Context(), uuid.NewString(), model, stream, raw)
 	if errors.Is(err, modelruntime.ErrUnsupported) {
 		fail(c, http.StatusBadRequest, "invalid_input", "Gemini 接口仅支持文本对话和部分生成参数", false)
@@ -73,10 +86,10 @@ func (a *Application) geminiGenerateContent(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	a.executeGemini(c, key, businessKey, input)
+	a.executeGemini(diagnostic.admission(c.Request.Context()), c, key, businessKey, input)
 }
 
-func (a *Application) executeGemini(c *gin.Context, key usage.Key, businessKey string, input modelruntime.Request) {
+func (a *Application) executeGemini(ctx context.Context, c *gin.Context, key usage.Key, businessKey string, input modelruntime.Request) {
 	streamed, disconnected := false, false
 	var emit modelruntime.Emit
 	if input.Stream {
@@ -108,7 +121,7 @@ func (a *Application) executeGemini(c *gin.Context, key usage.Key, businessKey s
 			return nil
 		}
 	}
-	result, err := a.Usage.Execute(c.Request.Context(), key, businessKey, input, emit)
+	result, err := a.Usage.Execute(ctx, key, businessKey, input, emit)
 	if disconnected || c.Request.Context().Err() != nil {
 		return
 	}

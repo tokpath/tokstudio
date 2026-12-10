@@ -88,9 +88,10 @@ type responsesSocketContext struct {
 }
 
 type responsesSocket struct {
-	conn      *websocket.Conn
-	history   []responsesSocketContext
-	totalSize int
+	conn       *websocket.Conn
+	history    []responsesSocketContext
+	totalSize  int
+	turnStatus int
 }
 
 func (s *responsesSocket) previous(turn responsesSocketTurn) ([]json.RawMessage, bool) {
@@ -153,6 +154,7 @@ func (s *responsesSocket) write(event map[string]json.RawMessage, turn responses
 }
 
 func (s *responsesSocket) fail(turn responsesSocketTurn, requestID string, status int, code, message string) error {
+	s.turnStatus = status
 	kind := "invalid_request_error"
 	if status >= 500 {
 		kind = "server_error"
@@ -206,32 +208,57 @@ func (a *Application) responsesWebSocket(c *gin.Context) {
 		return
 	}
 	socket := responsesSocket{conn: conn}
-	for {
+	for turnNumber := 1; ; turnNumber++ {
 		kind, body, err := conn.ReadMessage()
 		if err != nil {
+			if errors.Is(err, websocket.ErrReadLimit) {
+				diagnostic := a.captureModelDiagnostic(c, key.CustomerID, key.ID, turnNumber)
+				diagnostic.phase("body")
+				diagnostic.finish(http.StatusRequestEntityTooLarge)
+			}
 			return
 		}
-		turn, err := decodeResponsesSocketTurn(body)
-		if kind != websocket.TextMessage || err != nil {
-			if socket.fail(turn, "", 400, "invalid_request", "Send a JSON response.create event") != nil {
-				return
-			}
-			continue
-		}
-		// An accepted turn can finish and settle after its socket disconnects.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), a.Usage.UsageTimeout+30*time.Second)
-		err = a.executeSocketTurn(ctx, &socket, key, turn)
-		cancel()
-		if err != nil {
+		if a.handleSocketModelMessage(c, &socket, key, turnNumber, kind, body) != nil {
 			return
 		}
 	}
 }
 
-func (a *Application) executeSocketTurn(ctx context.Context, socket *responsesSocket, key usage.Key, turn responsesSocketTurn) error {
+func (a *Application) handleSocketModelMessage(c *gin.Context, socket *responsesSocket, key usage.Key, number, kind int, body []byte) (err error) {
+	diagnostic := a.captureModelDiagnostic(c, key.CustomerID, key.ID, number)
+	socket.turnStatus = http.StatusOK
+	defer func() {
+		status := socket.turnStatus
+		if err != nil {
+			diagnostic.phase("disconnected")
+			if status == http.StatusOK {
+				status = 0
+			}
+		}
+		diagnostic.finish(status)
+	}()
+	diagnostic.phase("decode")
+	if kind == websocket.TextMessage {
+		diagnostic.body(body)
+	}
+	turn, err := decodeResponsesSocketTurn(body)
+	if kind != websocket.TextMessage || err != nil {
+		return socket.fail(turn, "", http.StatusBadRequest, "invalid_request", "Send a JSON response.create event")
+	}
+	// An accepted turn can finish and settle after its socket disconnects.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), a.Usage.UsageTimeout+30*time.Second)
+	defer cancel()
+	return a.executeSocketTurn(ctx, socket, key, turn, diagnostic)
+}
+
+func (a *Application) executeSocketTurn(ctx context.Context, socket *responsesSocket, key usage.Key, turn responsesSocketTurn, diagnostic *modelDiagnosticCapture) error {
 	previous, present := socket.previous(turn)
 	if turn.generate && turn.hasClientKey {
+		diagnostic.phase("admission")
 		replay, found, err := a.Usage.ReplayResponseTurn(ctx, key, turn.businessKey, turn.input)
+		if found && !errors.Is(err, usage.ErrConflict) {
+			diagnostic.admitted(usage.ModelAdmission{RequestID: replay.Request.ID, KeyID: key.ID})
+		}
 		if err != nil {
 			return socket.requestError(turn, replay.Request.ID, err)
 		}
@@ -255,7 +282,7 @@ func (a *Application) executeSocketTurn(ctx context.Context, socket *responsesSo
 		return socket.requestError(turn, "", modelruntime.ErrInvalidRequest)
 	}
 	disconnected := false
-	execution, err := a.Usage.Execute(ctx, key, turn.businessKey, turn.input, func(_ context.Context, chunk modelruntime.Event) error {
+	execution, err := a.Usage.Execute(diagnostic.admission(ctx), key, turn.businessKey, turn.input, func(_ context.Context, chunk modelruntime.Event) error {
 		if disconnected {
 			return usage.ErrClientDisconnected
 		}

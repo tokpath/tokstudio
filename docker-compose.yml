@@ -93,6 +93,7 @@ services:
   api:
     image: *backend-image
     build: *backend-build
+    stop_grace_period: 30s
     env_file: [.env]
     environment: *application-env
     healthcheck:

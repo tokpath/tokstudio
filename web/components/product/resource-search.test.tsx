@@ -67,24 +67,35 @@ it("groups Chinese refund types by their exact case and leg IDs and keeps future
   expect(page.items[2].values.record_kind).toBe("actual_refund_payment");
 });
 
-it("shows which supplier a model uses without adding that column to the key list", () => {
+it("shows effective endpoints and masked credentials on the supplier tables", () => {
   const page: ResourcePage = { title: "模型供应商", description: "", columns: [
     { key: "name", label: "名称", kind: "text" },
     { key: "supplier_name", label: "供应商", kind: "text" },
     { key: "provider", label: "协议", kind: "text" },
     { key: "model", label: "供应商模型", kind: "text" },
+    { key: "effective_base_url", label: "API Base URL", kind: "text" },
+    { key: "key_preview", label: "密钥掩码", kind: "text" },
   ], items: [
-    { id: "cred", values: { record_kind: "credential", name: "onerouter" }, presentation: { title: "onerouter", labels: {} } },
-    { id: "model-a", values: { record_kind: "supplier_model", name: "gpt-6.1-sol", supplier_name: "onerouter", provider: "openai", model: "gpt-6.1-sol" }, presentation: { title: "gpt-6.1-sol", labels: {} } },
-    { id: "model-b", values: { record_kind: "supplier_model", name: "gpt-6.1-sol", supplier_name: "官方 OpenAI", provider: "openai", model: "gpt-6.1-sol" }, presentation: { title: "gpt-6.1-sol", labels: {} } },
+    { id: "cred", values: { record_kind: "credential", name: "onerouter", key_preview: "sk-A••••7890" }, presentation: { title: "onerouter", labels: {} } },
+    { id: "model-a", values: { record_kind: "supplier_model", name: "gpt-6.1-sol", supplier_name: "onerouter", provider: "openai", model: "gpt-6.1-sol", effective_base_url: "https://gateway.example/proxy/v1", key_preview: "sk-A••••7890" }, presentation: { title: "gpt-6.1-sol", labels: {} } },
+    { id: "model-b", values: { record_kind: "supplier_model", name: "gpt-6.1-sol", supplier_name: "官方 OpenAI", provider: "openai", model: "gpt-6.1-sol", effective_base_url: "https://api.openai.com/v1", credential_mismatch: true }, presentation: { title: "gpt-6.1-sol", labels: {} } },
+    { id: "subscription-model", values: { record_kind: "supplier_model", subscription_kind: "codex", effective_base_url: "https://chatgpt.com/backend-api/codex" } },
   ], operations: [], row_operations: [] };
   render(<ResourceCollection operatorID="operator-search" resource="providers" page={page} />);
   const models = screen.getByRole("heading", { name: "供应商模型" }).closest("section")!;
   expect(within(models).getByRole("columnheader", { name: "供应商" })).toBeTruthy();
   expect(within(models).getByText("onerouter")).toBeTruthy();
   expect(within(models).getByText("官方 OpenAI")).toBeTruthy();
+  expect(within(models).getByRole("columnheader", { name: "API Base URL" })).toBeTruthy();
+  expect(within(models).getByRole("columnheader", { name: "密钥掩码" })).toBeTruthy();
+  expect(within(models).getByText("https://gateway.example/proxy/v1").closest("tr")?.textContent).toContain("sk-A••••7890");
+  expect(within(models).getByText("https://api.openai.com/v1").closest("tr")?.textContent).toContain("与凭据地址不匹配");
+  expect(within(models).getByText("https://chatgpt.com/backend-api/codex").closest("tr")?.textContent).toContain("订阅账号池");
   const keys = screen.getByRole("heading", { name: "供应商密钥" }).closest("section")!;
   expect(within(keys).queryByRole("columnheader", { name: "供应商" })).toBeNull();
+  expect(within(keys).queryByRole("columnheader", { name: "API Base URL" })).toBeNull();
+  expect(within(keys).getByRole("columnheader", { name: "密钥掩码" })).toBeTruthy();
+  expect(within(keys).getByText("sk-A••••7890")).toBeTruthy();
 });
 
 it("shows one search and hides the legacy add actions on the provider page", () => {

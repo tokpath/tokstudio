@@ -120,6 +120,7 @@ async function login(browser: Browser, kind: "staff" | "customer") {
     const page = await context.newPage();
     await page.goto("/login");
     await page.getByLabel("邮箱", { exact: true }).fill(kind === "staff" ? fixture.owner_email : fixture.customer_email);
+    await page.getByRole("button", { name: "继续", exact: true }).click();
     await page.getByLabel("密码", { exact: true }).fill(kind === "staff" ? fixture.owner_password : fixture.customer_password);
     const response = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/auth/login");
     await page.getByRole("button", { name: "登录", exact: true }).click();

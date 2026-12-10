@@ -1,8 +1,11 @@
 package portal
 
 import (
+	"context"
 	"errors"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -10,6 +13,95 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"gorm.io/gorm"
 )
+
+func (a *Application) emailAccountExists(ctx context.Context, tx *gorm.DB, brandID, email string) (bool, error) {
+	var staff bool
+	if err := tx.Raw("SELECT EXISTS (SELECT 1 FROM portal_staff WHERE email=?)", email).Scan(&staff).Error; err != nil || staff {
+		return staff, err
+	}
+	return a.Organization.RegistrationEmailInUse(ctx, tx, brandID, email)
+}
+
+func (a *Application) emailContinue(c *gin.Context) {
+	var in struct {
+		Email      string `json:"email"`
+		InviteCode string `json:"invite_code,omitempty"`
+	}
+	if !body(c, &in) {
+		return
+	}
+	if _, ok := key(c); !ok {
+		return
+	}
+	email, err := organization.NormalizeEmail(in.Email)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	ctx, brandID := c.Request.Context(), brand(c).ID
+	if err = a.limitAuth(ctx, []string{"email-entry:ip:" + c.ClientIP(), "email-entry:email:" + brandID + ":" + email}, 60, 20); err != nil {
+		handleError(c, err)
+		return
+	}
+	passwordStep := gin.H{"kind": "password"}
+	exists, err := a.emailAccountExists(ctx, a.DB.WithContext(ctx), brandID, email)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	if exists {
+		c.JSON(200, passwordStep)
+		return
+	}
+	if !a.verificationMailAvailable(c, "registration") {
+		return
+	}
+
+	in.Email, in.InviteCode = email, strings.ToUpper(strings.TrimSpace(in.InviteCode))
+	raw, err := a.command(c, "registration-code:"+brandID, in, func(tx *gorm.DB) (any, error) {
+		latest, err := lockVerificationRecipient(tx, brandID, "registration", email)
+		if err != nil {
+			return nil, err
+		}
+		if exists, err := a.emailAccountExists(ctx, tx, brandID, email); err != nil || exists {
+			return passwordStep, err
+		}
+		if remaining := time.Until(latest.ExpiresAt); remaining > 0 && latest.CompletedAt == nil {
+			return nil, &verificationResendTooSoon{remaining: remaining}
+		}
+		attribution, err := a.Organization.ResolveRegistrationIntent(ctx, tx, brandID, in.InviteCode)
+		if err != nil {
+			return nil, err
+		}
+		if err = a.allowVerificationSend(c, "registration", email); err != nil {
+			return nil, err
+		}
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		v := emailVerification{ID: uuid.NewString(), BrandID: brandID, Kind: "registration", Email: email, CreatedAt: now}
+		if err = a.startVerificationGeneration(ctx, &v, now.Add(verificationCodeLifetime)); err != nil {
+			return nil, err
+		}
+		if err = tx.Create(&v).Error; err != nil {
+			return nil, err
+		}
+		result, err := a.sendUnboundRegistrationCode(c, tx, v, attribution.Operator)
+		if err != nil {
+			return nil, err
+		}
+		result["kind"] = "registration"
+		return result, nil
+	})
+	verificationCodeSent(c, raw, err)
+}
+
+// The email code proves control of the address. The password and final
+// affiliation are supplied once the recipient can prove control of it.
+func (a *Application) sendUnboundRegistrationCode(c *gin.Context, tx *gorm.DB, v emailVerification, op organization.Operator) (gin.H, error) {
+	if err := a.issueVerificationCode(c, tx, v, emailVerificationCode{Kind: "registration"}, "", "验证邮箱并完成注册"); err != nil {
+		return nil, err
+	}
+	return gin.H{"registration_id": v.ID, "verification_required": true, "expires_at": v.ExpiresAt, "operator": a.operatorDTO(c.Request.Context(), op)}, nil
+}
 
 func (a *Application) register(c *gin.Context) {
 	var in struct {
@@ -68,6 +160,7 @@ func (a *Application) register(c *gin.Context) {
 func (a *Application) resendRegistration(c *gin.Context) {
 	var in struct {
 		RegistrationID string `json:"registration_id"`
+		InviteCode     string `json:"invite_code,omitempty"`
 	}
 	if !body(c, &in) || !a.verificationMailAvailable(c, "registration") {
 		return
@@ -79,7 +172,26 @@ func (a *Application) resendRegistration(c *gin.Context) {
 			return nil, err
 		}
 		if v.IntentID == nil {
-			return nil, errInvalidVerificationCode
+			if exists, err := a.emailAccountExists(ctx, tx, brandID, v.Email); err != nil {
+				return nil, err
+			} else if exists {
+				return nil, organization.ErrEmailAlreadyRegistered
+			}
+			attribution, err := a.Organization.ResolveRegistrationIntent(ctx, tx, brandID, in.InviteCode)
+			if err != nil {
+				return nil, err
+			}
+			expiresAt := time.Now().UTC().Truncate(time.Microsecond).Add(verificationCodeLifetime)
+			if err = a.startVerificationGeneration(ctx, &v, expiresAt); err != nil {
+				return nil, err
+			}
+			if err = tx.Model(&v).Select("generation_id", "expires_at", "purge_after").Updates(&v).Error; err != nil {
+				return nil, err
+			}
+			return a.sendUnboundRegistrationCode(c, tx, v, attribution.Operator)
+		}
+		if in.InviteCode != "" {
+			return nil, organization.ErrInvalidInput
 		}
 		previousID := *v.IntentID
 		ch, err := a.Organization.RenewRegistration(ctx, tx, previousID, verificationCodeLifetime)
@@ -120,25 +232,78 @@ func (a *Application) sendRegistrationCode(c *gin.Context, tx *gorm.DB, v emailV
 	return gin.H{"registration_id": v.ID, "verification_required": true, "expires_at": v.ExpiresAt, "operator": a.operatorDTO(ctx, op)}, nil
 }
 
-func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, id, raw string, input any, verification *emailVerification, consumed *emailVerificationCode) (any, error) {
-	v, code, err := a.matchVerificationCode(c, tx, "registration", id, raw, input)
+type registrationConfirmation struct {
+	Password    string `json:"password,omitempty"`
+	DisplayName string `json:"display_name,omitempty"`
+	InviteCode  string `json:"invite_code,omitempty"`
+	OperatorID  string `json:"operator_id,omitempty"`
+}
+
+type verificationInput struct {
+	Token          string `json:"token,omitempty"`
+	RegistrationID string `json:"registration_id,omitempty"`
+	Code           string `json:"code,omitempty"`
+	registrationConfirmation
+}
+
+func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, in verificationInput, verification *emailVerification, consumed *emailVerificationCode) (any, error) {
+	v, code, err := a.matchVerificationCode(c, tx, "registration", in.RegistrationID, in.Code, in)
 	if err != nil {
 		return nil, err
 	}
 	ctx := c.Request.Context()
-	proof, err := crypto.Open(a.Config.AppKey, code.ProofCipher)
-	if err != nil {
-		return nil, err
+	intentID, displayName := code.IntentID, v.DisplayName
+	var proof string
+	if v.IntentID == nil {
+		displayName = strings.TrimSpace(in.DisplayName)
+		if displayName == "" || utf8.RuneCountInString(displayName) > 80 || in.OperatorID == "" {
+			return nil, organization.ErrInvalidInput
+		}
+		if exists, err := a.emailAccountExists(ctx, tx, v.BrandID, v.Email); err != nil {
+			return nil, err
+		} else if exists {
+			return nil, organization.ErrEmailAlreadyRegistered
+		}
+		ch, err := a.Organization.BeginRegistration(ctx, tx, organization.RegistrationIntentRequest{
+			BrandID: v.BrandID, Email: v.Email, Password: in.Password, InviteCode: in.InviteCode, VerificationLifetime: verificationCodeLifetime,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if ch.Intent.OperatorID != in.OperatorID {
+			return nil, organization.ErrConflict
+		}
+		intentID, proof = ch.Intent.ID, ch.VerificationToken
+	} else {
+		if in.registrationConfirmation != (registrationConfirmation{}) {
+			return nil, organization.ErrInvalidInput
+		}
+		proof, err = crypto.Open(a.Config.AppKey, code.ProofCipher)
+		if err != nil {
+			return nil, err
+		}
 	}
-	if _, err = a.Organization.VerifyRegistration(ctx, tx, code.IntentID, proof); err != nil {
+	intent, err := a.Organization.VerifyRegistration(ctx, tx, intentID, proof)
+	if err != nil {
 		return nil, verificationCodeError(err)
 	}
-	result, err := a.Organization.CompleteRegistration(ctx, tx, organization.CompleteRegistrationInput{IntentID: code.IntentID, VerificationToken: proof, DisplayName: v.DisplayName}, a.Incentives)
+	var rewards organization.RegistrationHook = a.Incentives
+	if v.IntentID == nil {
+		// The email code promises no reward. Reserve the actual reward after the
+		// organization lock is held, in the same transaction as its delivery.
+		rewards = organization.RegistrationHookFunc(func(ctx context.Context, tx *gorm.DB, result organization.RegistrationResult) error {
+			if _, err := a.Incentives.PrepareRegistrationPromise(ctx, tx, intent); err != nil {
+				return err
+			}
+			return a.Incentives.OnRegistered(ctx, tx, result)
+		})
+	}
+	result, err := a.Organization.CompleteRegistration(ctx, tx, organization.CompleteRegistrationInput{IntentID: intentID, VerificationToken: proof, DisplayName: displayName}, rewards)
 	if err != nil {
 		return nil, verificationCodeError(err)
 	}
 	now := time.Now().UTC()
-	if err = tx.Model(&v).Update("completed_at", now).Error; err != nil {
+	if err = tx.Model(&v).Updates(map[string]any{"completed_at": now, "intent_id": intentID}).Error; err != nil {
 		return nil, err
 	}
 	*verification, *consumed = v, code

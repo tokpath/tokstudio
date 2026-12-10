@@ -3,7 +3,9 @@ import {existsSync,readFileSync} from "node:fs";
 const ready=process.env.TOKENHUB_FEE_ACCEPTANCE_FILE;
 test.use({actionTimeout:10000});
 test.skip(!ready,"Requires isolated fee acceptance app");
-async function login(page:Page,email:string,password:string){await page.goto('/login');await page.getByLabel('邮箱',{exact:true}).fill(email);await page.getByLabel('密码',{exact:true}).fill(password);await page.getByRole('button',{name:'登录',exact:true}).click();await expect(page).toHaveURL(/\/(manage|workspace)(\/|$)/)}
+async function login(page:Page,email:string,password:string){await page.goto('/login');await page.getByLabel('邮箱',{exact:true}).fill(email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await page.getByLabel('密码',{exact:true}).fill(password);await page.getByRole('button',{name:'登录',exact:true}).click();await expect(page).toHaveURL(/\/(manage|workspace)(\/|$)/)}
 test('one method configures collections and both withdrawals across four languages',async({browser},info)=>{
  test.setTimeout(240000);await expect.poll(()=>existsSync(ready!),{timeout:60000}).toBe(true);const f=JSON.parse(readFileSync(ready!,"utf8"));
  const staff=await browser.newContext({baseURL:process.env.TOKENHUB_WEB_ORIGIN,viewport:{width:1440,height:1000}}),customer=await browser.newContext({baseURL:process.env.TOKENHUB_WEB_ORIGIN,viewport:{width:1280,height:960}});

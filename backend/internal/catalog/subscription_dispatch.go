@@ -94,14 +94,8 @@ func (s CommerceCatalog) ResolveSubscriptionCredential(ctx context.Context, atte
 	if err != nil {
 		return modelruntime.SubscriptionCredential{}, modelruntime.ErrSubscriptionReauth
 	}
-	var connection subscriptionauth.Connection
-	if credential.Connection != "" {
-		profile, ok := s.SubscriptionConnections[attempt.SubscriptionKind]
-		if !ok || profile.Fingerprint() != credential.Connection {
-			return modelruntime.SubscriptionCredential{}, modelruntime.ErrSubscriptionReauth
-		}
-		connection = profile
-	} else if attempt.SubscriptionKind != subscriptionauth.Codex && attempt.SubscriptionKind != subscriptionauth.Claude {
+	connection, ok := s.subscriptionConnection(attempt.SubscriptionKind, credential.Connection)
+	if !ok {
 		return modelruntime.SubscriptionCredential{}, modelruntime.ErrSubscriptionReauth
 	}
 	if refreshSubscriptionGrant(credential, time.Now()) {
@@ -156,6 +150,14 @@ func (s CommerceCatalog) ResolveSubscriptionCredential(ctx context.Context, atte
 		}
 	}
 	return modelruntime.SubscriptionCredential{AccessToken: credential.AccessToken, AccountID: credential.AccountID, Endpoint: connection.InferenceURL}, nil
+}
+
+func (s CommerceCatalog) subscriptionConnection(kind, fingerprint string) (subscriptionauth.Connection, bool) {
+	if fingerprint == "" {
+		return subscriptionauth.Connection{}, modelruntime.DefaultSubscriptionEndpoint(kind) != ""
+	}
+	connection, ok := s.SubscriptionConnections[kind]
+	return connection, ok && connection.Fingerprint() == fingerprint
 }
 
 func refreshSubscriptionGrant(credential subscriptionauth.Credential, now time.Time) bool {

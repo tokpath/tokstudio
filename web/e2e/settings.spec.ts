@@ -13,6 +13,7 @@ test("owner manages business switches, scoped restrictions, staff permissions an
   const title = `Browser readable notice ${run}`;
   await page.goto("/login");
   await page.getByLabel("邮箱", { exact: true }).fill(fixture.owner_email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
   await page.getByLabel("密码", { exact: true }).fill(fixture.owner_password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await page.waitForURL(/\/manage\//);

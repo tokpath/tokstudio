@@ -616,13 +616,14 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 		p["columns"] = []gin.H{col("call_name", "公开模型标识", "text"), col("capabilities", "能力", "text"), openColumn}
 		p["operations"] = []operation{{Name: "save", Label: "添加公开模型", Method: "POST", Path: base, Description: "对客户开放的能力默认跟随启用的路由。需要时可手动选择能力，或切回跟随路由。计费模板和 ATG 价格在「模型与定价」设置。", Fields: []field{jsonField("model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。")}}}
 	case "providers":
-		rows, e := a.Catalog.AdminCredentials(ctx, a.Installation.OperatorID)
+		rows, models, e := a.Catalog.AdminSupplierListing(ctx, op.ID)
 		if e != nil {
 			handleError(c, e)
 			return true
 		}
-		labels := supplierLabels(rows)
+		labels := make(map[string]string, len(rows))
 		for _, row := range rows {
+			labels[row.ID] = credentialChoiceLabel(row.Name, row.ProviderID, row.Fingerprint)
 			if row.SubscriptionKind != "" {
 				continue
 			}
@@ -631,11 +632,6 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 			values["record_kind"] = "credential"
 			item["allowed_actions"] = []string{"credential"}
 			items = append(items, item)
-		}
-		models, e := a.Catalog.AdminSupplierModels(ctx, a.Installation.OperatorID)
-		if e != nil {
-			handleError(c, e)
-			return true
 		}
 		for _, row := range models {
 			item := entity(row.ID, "configured", int64(row.Version), row)
@@ -649,7 +645,7 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 			items = append(items, item)
 		}
 		p["description"] = "选择 API 密钥或订阅账号池连接供应商模型，随后在路由配置中绑定公开模型。"
-		p["columns"] = []gin.H{col("record_kind", "类型", "text"), col("name", "名称", "text"), col("supplier_name", "供应商", "text"), col("provider", "协议", "text"), col("model", "供应商模型", "text"), col("capabilities", "能力", "text"), col("enabled", "启用", "boolean")}
+		p["columns"] = []gin.H{col("record_kind", "类型", "text"), col("name", "名称", "text"), col("supplier_name", "供应商", "text"), col("provider", "协议", "text"), col("model", "供应商模型", "text"), col("effective_base_url", "API Base URL", "text"), col("key_preview", "密钥掩码", "text"), col("capabilities", "能力", "text"), col("enabled", "启用", "boolean")}
 		name := f("name", "凭据名称", "text")
 		name.Help = "例如「OpenAI 生产」。以后可以只改名称，不必重新填写密钥。"
 		createSecret := f("secret", "供应商密钥", "password")
@@ -823,12 +819,25 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 		return commandResult(out.ID, out.State), e
 	case "providers":
 		var supplier struct {
-			Model    catalog.SupplierModel `json:"supplier_model"`
-			Expected uint64                `json:"expected_version"`
+			Model struct {
+				catalog.SupplierModel
+				KeepBaseURL bool `json:"keep_base_url"`
+			} `json:"supplier_model"`
+			Expected uint64 `json:"expected_version"`
 		}
 		if json.Unmarshal(raw, &supplier) == nil && supplier.Model.CredentialID != "" {
-			e := cat.SaveSupplierModel(ctx, op.ID, supplier.Model, supplier.Expected)
-			return commandResult(supplier.Model.ID, "saved"), e
+			model := supplier.Model.SupplierModel
+			if supplier.Model.KeepBaseURL && model.BaseURL == "" && supplier.Expected > 0 {
+				current, err := cat.SupplierModel(ctx, model.ID)
+				if err != nil {
+					return nil, err
+				}
+				if model.CredentialID == current.CredentialID && model.Provider == current.Provider {
+					model.BaseURL = current.BaseURL
+				}
+			}
+			e := cat.SaveSupplierModel(ctx, op.ID, model, supplier.Expected)
+			return commandResult(model.ID, "saved"), e
 		}
 		var in struct {
 			ID         string `json:"id"`

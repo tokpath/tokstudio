@@ -443,13 +443,25 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
   const procurementGroups: Record<string, string[]> = { orders: ["order"], quotes: ["quote"], automatic: ["authorization", "replenishment_attempt"] };
   const rows = resourceName === "procurement" ? page.items.filter(row => procurementGroups[procurementTab].includes(String(row.values.record_kind))) : recordKind ? page.items.filter(row => row.values.record_kind === recordKind) : page.items;
   const supplierEvidence = resourceName === "requests" && businessView === "supplier-costs";
-  const columnsFor = (items: Entity[], sortable = false) => page.columns.filter(column => resourceColumnVisible(column.key, resourceName) && !["id", "status", "name", "display_name", "record_kind"].includes(column.key) && !(receiptList && receiptChannelFeeFields.has(column.key)) && (sortable && isSupplierModelSortKey(column.key) || supplierEvidence && ["reported_amount", "reference_amount"].includes(column.key) || items.some(row => hasResourceValue(row.values[column.key]))));
+  const columnsFor = (items: Entity[], sortable = false) => page.columns.filter(({ key }) => {
+    if (!resourceColumnVisible(key, resourceName) || ["id", "status", "name", "display_name", "record_kind"].includes(key) || receiptList && receiptChannelFeeFields.has(key)) return false;
+    return sortable && isSupplierModelSortKey(key) || supplierEvidence && ["reported_amount", "reference_amount"].includes(key) || items.some(row =>
+      hasResourceValue(row.values[key]) || resourceName === "providers" && (key === "key_preview" || key === "effective_base_url" && row.values.record_kind === "supplier_model"));
+  });
   const populatedColumns = columnsFor(rows);
   const procurementHold = (row: Entity) => resourceName === "procurement" && ["awaiting_payment", "paid"].includes(row.status || "");
   const identity = (row: Entity) => <div className="min-w-32"><p className="font-medium">{recordTitle(row, resourceName, locale)}</p>{row.presentation?.subtitle && <p className="mt-1 text-xs text-ink-mute">{row.presentation.subtitle}</p>}</div>;
   const renderValue = (row: Entity, column: ResourcePage["columns"][number]) => {
     if (resourceName === "catalog" && column.key === "capabilities") return <PublicModelCapabilities value={row.values.capabilities} />;
     if (resourceName === "catalog" && column.key === "enabled" && operatorID) return <PublicModelSwitch row={row} operatorID={operatorID} />;
+    if (resourceName === "providers" && (column.key === "effective_base_url" || column.key === "key_preview")) {
+      if (column.key === "key_preview" && row.values.subscription_kind) return <span className="text-ink-secondary">{t("订阅账号池")}</span>;
+      const value = row.values[column.key];
+      return <div className={column.key === "effective_base_url" ? "min-w-36 max-w-64" : undefined}>
+        {typeof value === "string" && value ? <code className="whitespace-pre-line break-all text-xs">{value}</code> : <span className="text-ink-mute">—</span>}
+        {column.key === "effective_base_url" && row.values.credential_mismatch === true && <p className="mt-1 text-xs text-hold">{t("与凭据地址不匹配")}</p>}
+      </div>;
+    }
     if (supplierEvidence && column.key === "reference_amount") return <AuditMoney row={row} source="reference" />;
     if (supplierEvidence && column.key === "reported_amount") return <AuditMoney row={row} source="reported" />;
     if (supplierEvidence && column.key === "original_request_id") return <code className="break-all text-xs">{String(row.values.original_request_id || "")}</code>;

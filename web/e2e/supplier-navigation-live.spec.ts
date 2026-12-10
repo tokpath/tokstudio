@@ -12,6 +12,7 @@ async function operatorFixture(page: Page) {
   const base = `/api/v1/operators/${operatorID}`;
   await page.goto("/login");
   await page.getByLabel("邮箱", { exact: true }).fill(fixture.owner_email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
   await page.getByLabel("密码", { exact: true }).fill(fixture.owner_password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page).toHaveURL(/\/manage\//, { timeout: 30_000 });

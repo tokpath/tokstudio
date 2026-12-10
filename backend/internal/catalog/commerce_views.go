@@ -544,12 +544,14 @@ func (s CommerceCatalog) Authorizations(ctx context.Context, actor, operator str
 	return out, e
 }
 
+const credentialViewColumns = "c.id,c.name,c.provider_id,c.fingerprint,c.enabled,c.version,c.subscription_kind"
+
 func (s CommerceCatalog) AdminCredentials(ctx context.Context, platformActor string) ([]CredentialView, error) {
 	if platformActor != s.PlatformOperatorID {
 		return nil, ErrCatalogForbidden
 	}
 	out := []CredentialView{}
-	e := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials").Select("id,name,provider_id,fingerprint,enabled,version,subscription_kind").Order("name,provider_id,id").Scan(&out).Error
+	e := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials c").Select(credentialViewColumns).Order("c.name,c.provider_id,c.id").Scan(&out).Error
 	return out, e
 }
 

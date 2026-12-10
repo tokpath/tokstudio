@@ -319,8 +319,10 @@ func verificationCodeSent(c *gin.Context, raw json.RawMessage, err error) {
 		handleError(c, err)
 		return
 	}
-	response["server_time"] = time.Now().UTC()
-	response["message"] = httpx.LocalizedText(httpx.RequestLocale(c.Request), verificationSentMessage)
+	if _, sent := response["expires_at"]; sent {
+		response["server_time"] = time.Now().UTC()
+		response["message"] = httpx.LocalizedText(httpx.RequestLocale(c.Request), verificationSentMessage)
+	}
 	c.JSON(200, response)
 }
 

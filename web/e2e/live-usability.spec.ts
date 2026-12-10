@@ -4,7 +4,9 @@ import {readFileSync} from "node:fs";
 import {randomUUID} from "node:crypto";
 const fixturePath=process.env.TOKENHUB_FRONTEND_ACCEPTANCE_FILE;
 test.skip(!fixturePath,"Requires the isolated real application");
-async function login(page:Page,email:string,password:string){await page.goto('/login');await expect(page.getByRole('radio')).toHaveCount(0);await page.getByLabel('邮箱',{exact:true}).fill(email);await page.getByLabel('密码',{exact:true}).fill(password);await page.getByRole('button',{name:'登录',exact:true}).click();}
+async function login(page:Page,email:string,password:string){await page.goto('/login');await expect(page.getByRole('radio')).toHaveCount(0);await page.getByLabel('邮箱',{exact:true}).fill(email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await page.getByLabel('密码',{exact:true}).fill(password);await page.getByRole('button',{name:'登录',exact:true}).click();}
 async function optionalSections(page:Page){for(const summary of await page.getByRole('dialog').last().locator('details:not([open]) > summary').all())await summary.click();}
 test('new operator, manual owner and first login can be completed without internal IDs or mail',async({browser},info)=>{
  test.setTimeout(120000);const f=JSON.parse(readFileSync(fixturePath!,'utf8'));

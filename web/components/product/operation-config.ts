@@ -136,6 +136,7 @@ export function configurationSchema(operation: Operation, operatorID?: string, b
       model: text("供应商模型名称", true, "供应商要求填写的模型名。客户请求里的名字写在公开模型上。"),
       enabled: { ...boolean("启用这个供应商模型"), default: true },
       base_url: { ...text("API Base URL", false, "留空使用所选协议的官方地址。使用代理或兼容服务时，填写其 API Base URL，系统会生成具体调用路径。"), hideWhen: { field: "subscription_kind", values: SubscriptionVendorSchema.options } },
+      keep_base_url: { kind: "boolean", label: "API Base URL", hidden: true },
       pricing_reference: { ...text("Bifrost 参考计价模型", false), lookup: "pricing-models", help: "选择参考价目中的供应商与模型，用于系统核算成本。未匹配的成本会标为待核实，不会记成免费。", hideWhen: { field: "subscription_kind", values: SubscriptionVendorSchema.options } },
       cost_provider: { ...text("参考价目供应商", false), readOnly: true },
       cost_model: { ...text("参考计价模型", false), readOnly: true },

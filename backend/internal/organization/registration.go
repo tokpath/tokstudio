@@ -142,14 +142,26 @@ func (s *Service) RenewRegistration(ctx context.Context, tx *gorm.DB, intentID s
 }
 
 func requireUnregisteredEmail(tx *gorm.DB, brandID, email string) error {
-	var count int64
-	if err := tx.Table("organization_customer_identities").Where("brand_id = ? AND email_normalized = ?", brandID, email).Count(&count).Error; err != nil {
+	registered, err := registrationEmailInUse(tx, brandID, email)
+	if err != nil {
 		return err
 	}
-	if count > 0 {
+	if registered {
 		return ErrEmailAlreadyRegistered
 	}
 	return nil
+}
+
+// RegistrationEmailInUse includes historical identities, which remain reserved
+// for the original account, as well as the current password and Google users.
+func (s *Service) RegistrationEmailInUse(ctx context.Context, tx *gorm.DB, brandID, email string) (bool, error) {
+	return registrationEmailInUse(s.dbFor(ctx, tx), brandID, email)
+}
+
+func registrationEmailInUse(tx *gorm.DB, brandID, email string) (bool, error) {
+	var registered bool
+	err := tx.Raw("SELECT EXISTS (SELECT 1 FROM organization_customer_identities WHERE brand_id=? AND email_normalized=?)", brandID, email).Scan(&registered).Error
+	return registered, err
 }
 
 func (s *Service) createRegistrationIntent(tx *gorm.DB, r intentRow, lifetime time.Duration) (VerificationChallenge, error) {

@@ -87,6 +87,11 @@ func TestPostgresGoogleSignInRegistersAndStaysInsideTheBrand(t *testing.T) {
 		t.Fatalf("google registration: %#v", out)
 	}
 	first := out["customer"].(map[string]any)["id"].(string)
+	status, out, _ = f.call(t, "POST", "/v1/auth/email/continue", map[string]any{"email": "person@example.test"}, "")
+	mustOK(t, status, out)
+	if out["kind"] != "password" || out["registration_id"] != nil {
+		t.Fatal("an existing Google identity was offered registration", out)
+	}
 	status, out, _ = f.call(t, "POST", "/v1/auth/google/start", map[string]any{}, "")
 	mustOK(t, status, out)
 	state = queryValue(t, out["url"].(string), "state")

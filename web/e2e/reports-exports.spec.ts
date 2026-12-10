@@ -5,7 +5,9 @@ const ready=process.env.TOKENHUB_REPORTS_ACCEPTANCE_FILE;
 test.skip(!ready,"Requires the isolated reports fixture and PostgreSQL");
 test("operator reviews sales then exports the same period as a private CSV",async({page},info)=>{
   const f=JSON.parse(readFileSync(ready!,"utf8"));
-  await page.goto("/login");await page.getByLabel("邮箱",{exact:true}).fill(f.owner_email);await page.getByLabel("密码",{exact:true}).fill(f.owner_password);await page.getByRole("button",{name:"登录",exact:true}).click();await page.waitForURL(/\/manage\//);
+  await page.goto("/login");await page.getByLabel("邮箱",{exact:true}).fill(f.owner_email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await page.getByLabel("密码",{exact:true}).fill(f.owner_password);await page.getByRole("button",{name:"登录",exact:true}).click();await page.waitForURL(/\/manage\//);
   await page.goto(`/manage/${f.operator_id}/reports`);
   await expect(page.getByRole("heading",{name:"销售与调用",exact:true})).toBeVisible();
   const sales=page.locator("dl").filter({hasText:"批发销售额"});await expect(sales.getByLabel("1000 USD",{exact:true})).toBeVisible();

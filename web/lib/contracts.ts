@@ -48,6 +48,10 @@ export const CommandResultSchema = z.object({ id: ID, status: z.string(), versio
 export type CommandResult = z.infer<typeof CommandResultSchema>;
 const VerificationCodeDeliverySchema = z.object({ message: z.string(), expires_at: z.iso.datetime({ offset: true }), server_time: z.iso.datetime({ offset: true }) });
 export const RegistrationResultSchema = VerificationCodeDeliverySchema.extend({ registration_id: ID, verification_required: z.boolean(), operator: OperatorSchema.optional() });
+export const EmailContinueResultSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("password") }),
+  RegistrationResultSchema.extend({ kind: z.literal("registration"), verification_required: z.literal(true) }),
+]);
 export const PasswordResetCodeResultSchema = VerificationCodeDeliverySchema.extend({ id: ID, status: z.literal("accepted") });
 export const BalanceSchema = z.object({ available: Decimal, held: Decimal });
 export const CreditsSchema = z.object({

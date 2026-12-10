@@ -183,6 +183,32 @@ it.each([["gemini", "Gemini", "gemini-2.5-flash"], ["elevenlabs", "ElevenLabs", 
   expect(posts[1].configuration.supplier_model).not.toHaveProperty("base_url");
 });
 
+it("keeps a hidden supplier address when editing the rest of its configuration", async () => {
+  const posts: Array<{ configuration: { supplier_model: Record<string, JSONValue> } }> = [];
+  vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      posts.push(JSON.parse(String(init.body)));
+      return Response.json({ id: "existing-supplier-model", status: "saved" });
+    }
+    return Response.json({ items: [{ value: "key-one", label: "测试供应商密钥", defaults: { provider_id: "provider-one" } }] });
+  }));
+  const operation: Operation = { name: "model", label: "编辑供应商模型", method: "POST", path: "/api/v1/operators/operator-one/providers", fields: [
+    { name: "configuration", label: "供应商模型", kind: "json", required: true },
+  ] };
+  show(operation, { id: "existing-supplier-model", version: 1, values: {
+    id: "existing-supplier-model", model: "provider-model", provider: "openai", enabled: true, credential_id: "key-one", provider_id: "provider-one",
+    keep_base_url: true, capabilities: [{ operation: "chat" }],
+  } });
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: /^API Base URL/ });
+  await waitFor(() => expect(input.disabled).toBe(false));
+  expect(input.value).toBe("");
+  fireEvent.change(screen.getByRole("textbox", { name: /^供应商模型名称/ }), { target: { value: "updated-provider-model" } });
+  fireEvent.click(screen.getByRole("button", { name: "编辑供应商模型", exact: true }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].configuration.supplier_model).toMatchObject({ keep_base_url: true, model: "updated-provider-model" });
+  expect(posts[0].configuration.supplier_model).not.toHaveProperty("base_url");
+});
+
 it("refuses a commission withdrawal minimum below one settlement unit before saving the rule", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);

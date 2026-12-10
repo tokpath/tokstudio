@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type ComponentProps, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { PublicContextSchema, RegistrationResultSchema, PasswordResetCodeResultSchema, LoginResultSchema, CommandResultSchema } from "@/lib/contracts";
+import { PublicContextSchema, RegistrationResultSchema, PasswordResetCodeResultSchema, EmailContinueResultSchema, LoginResultSchema, CommandResultSchema } from "@/lib/contracts";
 import { authContinuation, safeCustomerNext, safeWorkspaceNext } from "@/lib/customer-next";
 import { canReadResource, canUseInvoiceWorkspace, operatorLanding } from "@/lib/navigation";
 import { passwordPolicy, validNewPassword } from "@/lib/password";
@@ -21,7 +21,7 @@ import { ArrowUpRight, Eye, EyeOff, KeyRound, Layers3, ReceiptText } from "lucid
 
 const emailCodePattern = /^[0-9A-Z]{8}$/;
 const codeDeliverySchema = z.union([RegistrationResultSchema, PasswordResetCodeResultSchema]);
-const pendingCodeSchema = z.object({ id: z.string().min(1), email: z.string().min(1), expiresAt: z.number(), scope: z.string(), next: z.string().optional() });
+const pendingCodeSchema = z.object({ id: z.string().min(1), email: z.string().min(1), expiresAt: z.number(), scope: z.string(), next: z.string().optional(), inviteCode: z.string().optional() });
 type PendingCode = z.infer<typeof pendingCodeSchema>;
 
 function storePendingCode(key: string, value?: PendingCode) {
@@ -35,27 +35,33 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
   const { t } = useI18n();
   const router = useRouter(), search = useSearchParams(), queryClient = useQueryClient();
   const { context } = useProduct();
+  const [passwordStep, setPasswordStep] = useState<{ next?: string }>();
   const next = safeCustomerNext(search.get("next"));
-  const workspaceNext = safeWorkspaceNext(search.get("next"));
+  const workspaceNext = safeWorkspaceNext(passwordStep?.next ?? search.get("next"));
   const invite = search.get("invite_code") || search.get("invite") || undefined;
   const initialCode = (invite || "").trim().toUpperCase();
   const [editedCode, setEditedCode] = useState<{ initial: string; value: string }>();
   const code = editedCode?.initial === initialCode ? editedCode.value : initialCode;
-  const setCode = (value: string) => setEditedCode({ initial: initialCode, value });
   const [kind, setKind] = useState<"customer" | "staff" | undefined>(undefined), [email, setEmail] = useState(""), [password, setPassword] = useState(""), [name, setName] = useState("");
+  const continueEmail = useCommand("/api/v1/auth/email/continue", EmailContinueResultSchema, "POST", { invalidateQueries: false });
   const login = useCommand("/api/v1/auth/login", LoginResultSchema, "POST", { invalidateQueries: false });
   const [choices, setChoices] = useState<string[]>([]);
-  const codeDeliveryPath = mode === "register" ? "/api/v1/auth/registrations" : "/api/v1/auth/password-resets";
+  const canRegister = mode === "register" || mode === "login";
+  const codeDeliveryPath = canRegister ? "/api/v1/auth/registrations" : "/api/v1/auth/password-resets";
   const send = useCommand(codeDeliveryPath, codeDeliverySchema, "POST", { invalidateQueries: false });
   const resend = useCommand(`${codeDeliveryPath}/resend`, codeDeliverySchema, "POST", { invalidateQueries: false });
   const verify = useCommand("/api/v1/auth/verify", CommandResultSchema);
   const reset = useCommand("/api/v1/auth/password-resets/complete", CommandResultSchema);
   const google = useCommand("/api/v1/auth/google/start", z.object({ url: z.string() }));
   // The tab's session storage is scoped to the brand origin. Keep the entry invitation bound to the draft.
-  const codeStorageKey = mode === "register" || mode === "forgot" ? `tokstudio:email-code:${mode}` : undefined;
-  const codeScope = mode === "register" ? initialCode : "";
+  const codeStorageKey = canRegister || mode === "forgot" ? `tokstudio:email-code:${mode}` : undefined;
+  const codeScope = canRegister ? initialCode : "";
   const [pendingCode, setPendingCode] = useState<PendingCode>();
   const delivery = codeStorageKey && pendingCode?.scope === codeScope ? pendingCode : undefined;
+  const emailEntry = mode === "login" && !delivery && !passwordStep;
+  const passwordLogin = mode === "login" && !delivery && !!passwordStep;
+  const unifiedRegistration = mode === "login" && !!delivery;
+  const editAttribution = (mode === "register" && !delivery) || unifiedRegistration;
   const [emailCode, setEmailCode] = useState("");
   const [now, setNow] = useState(Date.now);
   const submitting = useRef(false);
@@ -70,11 +76,14 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
       }
       setPendingCode(saved.data);
       setEmail(saved.data.email);
+      if (mode === "login" && saved.data.inviteCode !== undefined) {
+        setEditedCode({ initial: codeScope, value: saved.data.inviteCode });
+      }
       setNow(Date.now());
     } catch { storePendingCode(codeStorageKey); }
-  }, [codeStorageKey, codeScope]);
+  }, [codeStorageKey, codeScope, mode]);
 
-  const completion = mode === "register" ? verify : reset;
+  const completion = canRegister ? verify : reset;
   const completed = !!delivery && !!completion.result && !completion.busy;
   const retryAfterAt = resend.error instanceof APIError && resend.error.code === "verification_resend_not_ready" ? resend.error.retryAfterAt : undefined;
   const expiresAt = delivery ? Math.max(delivery.expiresAt, retryAfterAt ?? 0) : undefined;
@@ -89,30 +98,37 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
     return () => window.clearInterval(timer);
   }, [expiresAt, completed]);
 
-  const attribution = useQuery({ queryKey: ["registration-context", code], queryFn: () => request(`/api/v1/public/context?invite_code=${encodeURIComponent(code)}`, PublicContextSchema), enabled: mode === "register" && !!code });
-  const title = { login: t("登录你的空间"), register: delivery ? t("验证邮箱") : t("创建客户账号"), verify: t("验证邮箱"), forgot: delivery ? t("设置新密码") : t("找回密码"), reset: t("设置新密码") }[mode];
-  const action = delivery ? completion : mode === "login" ? login : mode === "verify" ? verify : mode === "reset" ? reset : send;
+  const attribution = useQuery({ queryKey: ["registration-context", code], queryFn: () => request(`/api/v1/public/context?invite_code=${encodeURIComponent(code)}`, PublicContextSchema), enabled: (editAttribution || emailEntry) && !!code });
+  const title = {
+    login: unifiedRegistration ? t("创建客户账号") : passwordLogin ? t("登录你的空间") : t("登录或注册"),
+    register: delivery ? t("验证邮箱") : t("创建客户账号"),
+    verify: t("验证邮箱"), forgot: delivery ? t("设置新密码") : t("找回密码"), reset: t("设置新密码"),
+  }[mode];
+  const action = delivery ? completion : emailEntry ? continueEmail : passwordLogin ? login : mode === "verify" ? verify : mode === "reset" ? reset : send;
   const invitation = attribution.data?.invitation;
   const invitedOperator = !attribution.isError && invitation?.status === "valid" ? invitation.operator : undefined;
   const sentRegistration = resend.result ?? send.result;
   const verifiedOperator = delivery && sentRegistration && "operator" in sentRegistration ? sentRegistration.operator : undefined;
-  const targetOperator = delivery ? verifiedOperator : code ? invitedOperator : context?.brand_operator ?? context?.operator;
+  const targetOperator = delivery && !unifiedRegistration ? verifiedOperator : code ? invitedOperator : context?.brand_operator ?? context?.operator;
+  const displayedOperator = mode === "register" || unifiedRegistration || emailEntry && code ? targetOperator : context?.operator;
   const registrationReady = !!targetOperator || send.unresolved;
   const brandName = context?.brand.name ?? attribution.data?.brand.name;
-  const description = delivery ? undefined : mode === "register" ? t("正式注册完成后确定经营归属和邀请关系，请核对后再提交。")
+  const description = editAttribution ? t("正式注册完成后确定经营归属和邀请关系，请核对后再提交。")
+    : delivery ? undefined
+    : emailEntry ? t("输入邮箱继续。新邮箱会收到验证码。")
     : mode === "forgot" ? t("输入注册邮箱，我们会发送验证码。")
     : t("输入邮箱和密码，系统将自动进入你可使用的空间。");
   const [passwordError, setPasswordError] = useState(false);
-  const needsNewPassword = mode === "reset" || (delivery ? mode === "forgot" : mode === "register");
+  const needsNewPassword = mode === "reset" || unifiedRegistration || (delivery ? mode === "forgot" : mode === "register");
   const token = search.get("token") || "";
   const busy = action.busy || (!!delivery && resend.busy) || google.busy;
   const unresolved = delivery && resend.unresolved ? resend : action;
   const inputsLocked = busy || unresolved.unresolved;
   const error = action.error ?? (delivery && resend.error);
-  const verificationID = delivery ? (mode === "register" ? { registration_id: delivery.id } : { id: delivery.id }) : undefined;
+  const verificationID = delivery ? (canRegister ? { registration_id: delivery.id } : { id: delivery.id }) : undefined;
   const codeReady = !resend.unresolved && (completion.unresolved || (secondsLeft > 0 && emailCodePattern.test(emailCode)));
-  const submitDisabled = busy || (delivery ? !codeReady : (
-    (mode === "login" && choices.length > 0 && !kind) || (mode === "register" && !registrationReady) ||
+  const submitDisabled = busy || (delivery ? !codeReady || (unifiedRegistration && !registrationReady && !completion.unresolved) : (
+    (passwordLogin && choices.length > 0 && !kind) || (mode === "register" && !registrationReady) ||
     ((mode === "verify" || mode === "reset") && !token)
   ));
 
@@ -123,8 +139,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
       id: "registration_id" in result ? result.registration_id : result.id,
       expiresAt: current + Date.parse(result.expires_at) - serverTime,
       scope: codeScope,
-      email: delivery?.email ?? email,
+      email: delivery?.email ?? email.trim().toLowerCase(),
       next: delivery?.next ?? next ?? undefined,
+      ...(mode === "login" ? { inviteCode: code } : {}),
     };
     setPendingCode(delivered);
     if (codeStorageKey) storePendingCode(codeStorageKey, delivered);
@@ -133,12 +150,22 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
     completion.reset();
   }
 
+  function setCode(value: string) {
+    setEditedCode({ initial: initialCode, value });
+    if (unifiedRegistration && delivery && codeStorageKey) {
+      const updated = { ...delivery, inviteCode: value };
+      setPendingCode(updated);
+      storePendingCode(codeStorageKey, updated);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || busy || completed) return;
     if (delivery) {
       if (resend.unresolved) return;
       if (!action.unresolved && (expiresAt === undefined || Date.now() >= expiresAt || !emailCodePattern.test(emailCode))) return;
+      if (unifiedRegistration && !completion.unresolved && !targetOperator) return;
     } else if (mode === "register" && !registrationReady) return;
     if (needsNewPassword && !action.unresolved && !validNewPassword(password)) {
       setPasswordError(true);
@@ -148,7 +175,11 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
     submitting.current = true;
     try {
       if (delivery) {
-        const result = await completion.run({ ...verificationID, code: emailCode, ...(mode === "forgot" ? { password } : {}) });
+        const result = await completion.run({
+          ...verificationID, code: emailCode,
+          ...(mode === "forgot" ? { password } : {}),
+          ...(unifiedRegistration ? { password, display_name: name.trim(), operator_id: targetOperator?.id, ...(code ? { invite_code: code } : {}) } : {}),
+        });
         if (result) {
           if (codeStorageKey) storePendingCode(codeStorageKey);
           setPassword("");
@@ -160,7 +191,11 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
           receiveCode(result);
           setPassword("");
         }
-      } else if (mode === "login") {
+      } else if (emailEntry) {
+        const result = await continueEmail.run({ email, ...(code ? { invite_code: code } : {}) });
+        if (result?.kind === "registration") receiveCode(result);
+        else if (result?.kind === "password") setPasswordStep({});
+      } else if (passwordLogin) {
         const result = await login.run({ kind, email, password });
         if (result?.kind === "workspace_choice") { setChoices(result.choices); setKind(undefined); }
         if (result && result.kind !== "anonymous" && result.kind !== "workspace_choice") {
@@ -185,11 +220,12 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
   }
 
   async function resendCode() {
-    if (expiresAt === undefined || Date.now() < expiresAt || submitting.current || busy || completion.unresolved) return;
+    if (expiresAt === undefined || Date.now() < expiresAt || submitting.current || busy || completion.unresolved
+        || (unifiedRegistration && !targetOperator && !resend.unresolved)) return;
     submitting.current = true;
     try {
       completion.reset();
-      const result = await resend.run(verificationID);
+      const result = await resend.run({ ...verificationID, ...(unifiedRegistration && code ? { invite_code: code } : {}) });
       if (result) receiveCode(result);
     } finally {
       submitting.current = false;
@@ -197,6 +233,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
   }
 
   function editDetails() {
+    continueEmail.reset();
+    login.reset();
     send.reset();
     resend.reset();
     completion.reset();
@@ -205,20 +243,24 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
     setEmailCode("");
     setPassword("");
     setPasswordError(false);
+    setPasswordStep(undefined);
+    setChoices([]);
+    setKind(undefined);
   }
 
-  const submitLabel = delivery ? mode === "register" ? t("完成注册") : t("更新密码") : {
-    login: t("登录"), register: t("确认归属并发送验证码"), verify: t("验证邮箱"), forgot: t("发送验证码"), reset: t("更新密码"),
+  const submitLabel = delivery ? canRegister ? t("完成注册") : t("更新密码") : {
+    login: emailEntry ? t("继续") : t("登录"), register: t("确认归属并发送验证码"), verify: t("验证邮箱"), forgot: t("发送验证码"), reset: t("更新密码"),
   }[mode];
   const loginNext = safeCustomerNext(delivery?.next || next);
+  const showInviteInput = editAttribution || emailEntry && (!!initialCode || continueEmail.error instanceof APIError && ["business_restricted", "invalid_invite_code"].includes(continueEmail.error.code));
   return <>
-    {mode === "register" && brandName && <SiteIdentity brandName={brandName} operator={targetOperator} />}
+    {canRegister && brandName && <SiteIdentity brandName={brandName} operator={displayedOperator} />}
     <main className="th-auth-layout"><aside className="th-auth-intro"><span aria-hidden="true" className="th-auth-mark">{(brandName || "TokenHub").slice(0, 1)}</span><p className="th-eyebrow mb-5 text-brand-emphasis">{brandName || "TokenHub"}</p><h2 className="text-[38px] font-semibold leading-[1.2] tracking-tight">{t("一个品牌入口，")}<br />{t("连接你的模型与应用。")}</h2><div className="mt-8 space-y-5">{[{ icon: Layers3, title: "一个额度池，多种模型" }, { icon: KeyRound, title: "为每个应用单独建 Key" }, { icon: ReceiptText, title: "从请求追溯每笔费用" }].map(item => <p key={item.title} className="flex items-center gap-3 text-sm text-ink-secondary"><item.icon className="size-4 text-brand-emphasis" />{t(item.title)}</p>)}</div><Link href="/models" className="mt-10 inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-emphasis">{t("探索模型与价格")}<ArrowUpRight className="size-4" /></Link></aside><div className="th-auth-card"><Card><Heading eyebrow={brandName} title={title} description={description} />
-    {!delivery && context?.google_sign_in && (mode === "login" || mode === "register") && <div className="mb-6 space-y-3"><Button type="button" variant="outline" className="w-full" disabled={busy || (mode === "register" && (!targetOperator || send.unresolved))} onClick={async () => { const result = await google.run({ ...(code ? { invite_code: code } : {}), ...(next ? { next } : {}) }); if (result?.url) window.location.assign(result.url); }}>{google.busy ? t("正在前往 Google…") : t("使用 Google 账号继续")}</Button>{!!google.error && <ErrorPanel error={google.error} />}<p className="text-xs leading-6 text-ink-mute">{t("Google 登录只进入当前品牌。新账号按本页归属注册；已经用密码注册的邮箱仍使用密码登录。")}</p><div className="flex items-center gap-3 pt-2 text-[11px] text-ink-mute"><span className="h-px flex-1 bg-hairline" /><span>{t("使用邮箱继续")}</span><span className="h-px flex-1 bg-hairline" /></div></div>}
+    {!delivery && context?.google_sign_in && canRegister && <div className="mb-6 space-y-3"><Button type="button" variant="outline" className="w-full" disabled={inputsLocked || (mode === "register" && !targetOperator)} onClick={async () => { const result = await google.run({ ...(code ? { invite_code: code } : {}), ...(next ? { next } : {}) }); if (result?.url) window.location.assign(result.url); }}>{google.busy ? t("正在前往 Google…") : t("使用 Google 账号继续")}</Button>{!!google.error && <ErrorPanel error={google.error} />}<p className="text-xs leading-6 text-ink-mute">{t("Google 登录只进入当前品牌。新账号按本页归属注册；已经用密码注册的邮箱仍使用密码登录。")}</p><div className="flex items-center gap-3 pt-2 text-[11px] text-ink-mute"><span className="h-px flex-1 bg-hairline" /><span>{t("使用邮箱继续")}</span><span className="h-px flex-1 bg-hairline" /></div></div>}
     {!completed && <form className="space-y-5" onSubmit={submit}>
-      {mode === "login" && choices.length > 0 && <fieldset className="flex gap-4 rounded-control border border-hairline p-3 text-sm"><legend className="px-1 text-ink-mute">{t("此账号可进入两个空间，请选择本次要办理的业务")}</legend>{[["customer", t("客户服务")], ["staff", t("经营管理")]].filter(([value]) => choices.includes(value)).map(([value, label]) => <label key={value} className="flex items-center gap-2"><input type="radio" checked={kind === value} onChange={() => setKind(value as "customer" | "staff")} disabled={inputsLocked} />{t(label)}</label>)}</fieldset>}
+      {passwordLogin && choices.length > 0 && <fieldset className="flex gap-4 rounded-control border border-hairline p-3 text-sm"><legend className="px-1 text-ink-mute">{t("此账号可进入两个空间，请选择本次要办理的业务")}</legend>{[["customer", t("客户服务")], ["staff", t("经营管理")]].filter(([value]) => choices.includes(value)).map(([value, label]) => <label key={value} className="flex items-center gap-2"><input type="radio" checked={kind === value} onChange={() => setKind(value as "customer" | "staff")} disabled={inputsLocked} />{t(label)}</label>)}</fieldset>}
       {!delivery && mode === "register" && <label className="block text-sm">{t("显示名称")}<Input value={name} onChange={e => setName(e.target.value)} autoComplete="nickname" required maxLength={80} disabled={inputsLocked} className="mt-2" /></label>}
-      {!delivery && ["login", "register", "forgot"].includes(mode) && <label className="block text-sm">{t("邮箱")}<Input type="email" value={email} onChange={e => { setEmail(e.target.value); setChoices([]); setKind(undefined); }} autoComplete="email" required disabled={inputsLocked} className="mt-2" /></label>}
+      {!delivery && (canRegister || mode === "forgot") && <label className="block text-sm">{t("邮箱")}<Input type="email" name="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete={mode === "login" ? "username" : "email"} readOnly={passwordLogin} required disabled={inputsLocked} className="mt-2" /></label>}
       {delivery && <>
         <div role="status"><Notice>{secondsLeft > 0 ? t("已发送验证码，请在5分钟内使用") : t("验证码已过期，请重新发送。")}</Notice></div>
         <p className="break-all text-sm text-ink-secondary">{t("邮箱：{email}", { email: delivery.email })}</p>
@@ -229,9 +271,10 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
         </label>
         <p id="email-code-format" className="text-xs text-ink-mute">{t("8位数字或大写字母。")}</p>
       </>}
-      {(mode === "login" || needsNewPassword) && <AuthPasswordInput key={mode} value={password} onChange={e => { setPassword(e.target.value); setPasswordError(false); setChoices([]); setKind(undefined); }} autoComplete={needsNewPassword ? "new-password" : "current-password"} aria-describedby={needsNewPassword ? "password-policy" : undefined} aria-invalid={passwordError || undefined} required disabled={inputsLocked} />}
+      {unifiedRegistration && <label className="block text-sm">{t("显示名称")}<Input value={name} onChange={e => setName(e.target.value)} autoComplete="nickname" required maxLength={80} disabled={inputsLocked} className="mt-2" /></label>}
+      {(passwordLogin || needsNewPassword) && <AuthPasswordInput key={needsNewPassword ? "new" : "current"} name="password" value={password} onChange={e => { setPassword(e.target.value); setPasswordError(false); setChoices([]); setKind(undefined); }} autoComplete={needsNewPassword ? "new-password" : "current-password"} autoFocus={passwordLogin} aria-describedby={needsNewPassword ? "password-policy" : undefined} aria-invalid={passwordError || undefined} required disabled={inputsLocked} />}
       {needsNewPassword && <p id="password-policy" role={passwordError ? "alert" : undefined} className={passwordError ? "text-xs text-danger" : "text-xs text-ink-mute"}>{t(passwordPolicy)}</p>}
-      {!delivery && mode === "register" && <div>
+      {showInviteInput && <div>
         <label className="block text-sm">{t("邀请码（可选）")}<Input autoCapitalize="characters" spellCheck={false} placeholder={t("例如 A1B2C3")} value={code} onChange={e => setCode(e.target.value.trim().toUpperCase())} autoComplete="off" disabled={inputsLocked} className="mt-2" /></label>
         <p className="mt-2 text-xs text-ink-mute">{t("6位数字或大写字母，小写输入会自动转为大写。")}</p>
         {code && <button type="button" onClick={() => setCode("")} disabled={inputsLocked} className="mt-2 text-xs text-brand-emphasis underline">{t("显式移除邀请码，改为品牌直属注册")}</button>}
@@ -245,7 +288,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
       {unresolved.unresolved && <Notice>{t("上次操作结果尚未核实；输入已锁定，再次提交会沿用原操作编号。")}{unresolved.actionKey && <span className="block break-all font-mono text-xs">{unresolved.actionKey}</span>}</Notice>}
       <Button type="submit" className="w-full" disabled={submitDisabled}>{action.busy ? t("正在处理…") : action.unresolved ? t("重试本次操作") : submitLabel}</Button>
       {delivery && <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button type="button" variant="outline" disabled={busy || completion.unresolved || secondsLeft > 0} onClick={resendCode}>
+        <Button type="button" variant="outline" disabled={busy || completion.unresolved || secondsLeft > 0 || (unifiedRegistration && !targetOperator && !resend.unresolved)} onClick={resendCode}>
           {resend.busy ? t("正在处理…") : resend.unresolved ? t("重试本次操作") : t("重新发送验证码")}
         </Button>
         {secondsLeft > 0 && <span className="text-xs tabular-nums text-ink-mute">{t("验证码剩余 {time}", { time: `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}` })}</span>}
@@ -254,12 +297,14 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
         </button>
       </div>}
     </form>}
-    {verify.result && (mode === "verify" || mode === "register" && completed) && <Notice>{t(verify.result.message || "邮箱验证已完成。")}<Link href={authContinuation("/login", loginNext)} className="ml-2 underline">{t("前往登录")}</Link></Notice>}
+    {verify.result && (mode === "verify" || canRegister && completed) && <Notice>{t(verify.result.message || "邮箱验证已完成。")}{unifiedRegistration
+      ? <button type="button" className="ml-2 underline" onClick={() => { editDetails(); setPasswordStep({ next: loginNext }); }}>{t("前往登录")}</button>
+      : <Link href={authContinuation("/login", loginNext)} className="ml-2 underline">{t("前往登录")}</Link>}</Notice>}
     {reset.result && (mode === "reset" || mode === "forgot" && completed) && <Notice>{t(reset.result.message || "密码已更新。")}<Link href={authContinuation("/login", loginNext)} className="ml-2 underline">{t("重新登录")}</Link></Notice>}
-    {mode === "login" && <div className="mt-6 flex justify-between text-sm text-brand-emphasis"><Link href={authContinuation("/forgot-password", next)}>{t("忘记密码")}</Link><Link href={authContinuation("/register", next, invite)}>{t("创建客户账号")}</Link></div>}
+    {(emailEntry || passwordLogin) && <div className="mt-6 flex justify-between text-sm text-brand-emphasis"><Link href={authContinuation("/forgot-password", passwordStep?.next ?? next)}>{t("忘记密码")}</Link>{passwordLogin && <button type="button" onClick={editDetails} disabled={inputsLocked} className="underline">{t("返回修改邮箱")}</button>}</div>}
     {mode === "forgot" && context?.staff_recovery_url && <a href={context.staff_recovery_url} className="mt-6 block text-sm text-brand-emphasis underline">{t("经营人员请到平台找回密码")}</a>}
   </Card></div></main>
-  {mode === "register" && <SiteFooter operator={targetOperator} brandName={brandName} />}
+  {canRegister && <SiteFooter operator={displayedOperator} brandName={brandName} />}
   </>;
 }
 

@@ -23,6 +23,30 @@
     "ms": "Kunci API",
     "th": "คีย์ API"
   },
+  "密钥掩码": {
+    "en": "Masked key",
+    "ja": "マスク済みキー",
+    "ru": "Маскированный ключ",
+    "hi": "आंशिक रूप से छिपी कुंजी",
+    "ms": "Kunci bertopeng",
+    "th": "คีย์ที่ปิดบัง"
+  },
+  "与凭据地址不匹配": {
+    "en": "Does not match the credential endpoint",
+    "ja": "認証情報の接続先と一致しません",
+    "ru": "Не совпадает с адресом учётных данных",
+    "hi": "क्रेडेंशियल के एंडपॉइंट से मेल नहीं खाता",
+    "ms": "Tidak sepadan dengan titik akhir kelayakan",
+    "th": "ไม่ตรงกับปลายทางของข้อมูลรับรอง"
+  },
+  "原地址包含私密信息。留空继续使用，填写新地址可更换。": {
+    "en": "The saved URL contains private information. Leave this field blank to keep it or enter a new URL to replace it.",
+    "ja": "保存済みの URL には機密情報が含まれています。保持するには空欄のままにし、変更するには新しい URL を入力してください。",
+    "ru": "Сохранённый URL содержит конфиденциальную информацию. Оставьте поле пустым, чтобы сохранить его, или введите новый URL.",
+    "hi": "सहेजे गए URL में निजी जानकारी है। उसे रखने के लिए फ़ील्ड खाली छोड़ें या बदलने के लिए नया URL दर्ज करें।",
+    "ms": "URL tersimpan mengandungi maklumat sulit. Biarkan medan kosong untuk mengekalkannya atau masukkan URL baharu untuk menggantikannya.",
+    "th": "URL ที่บันทึกไว้มีข้อมูลส่วนตัว เว้นว่างเพื่อใช้ URL เดิม หรือป้อน URL ใหม่เพื่อเปลี่ยน"
+  },
   "密钥为空时保留已保存的密钥。": {
     "en": "Leave this field blank to keep the saved key.",
     "ja": "空欄にすると保存済みのキーを使用します。",

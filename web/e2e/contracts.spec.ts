@@ -29,6 +29,7 @@ async function api(page: Page, session: unknown = customer) {
         data = { ...context, operator: invitedOperator, invitation: { code, status: "valid", type: "user", operator: invitedOperator, inviter_display_name: "已脱敏邀请人" } };
       } else data = context;
     }
+    else if (path === "/api/v1/auth/email/continue") data = { kind: "password" };
     else if (path === "/api/v1/auth/me") data = session;
     else if (path === "/api/v1/me/credits") data = credits;
     else if (["/api/v1/public/model-pools", "/api/v1/me/model-pools"].includes(path)) data = { items: [{ id: "00000000-0000-0000-0000-000000000001", name: "Test Pool", description: "Pool for standard API access." }] };
@@ -141,6 +142,7 @@ test("compares pool descriptions and creates a Key for the selected same-name mo
   await expect(page).toHaveURL(/\/login\?next=/, { timeout: 25_000 });
   expect(new URL(page.url()).searchParams.get("next")).toBe(continuation);
   await page.getByLabel("邮箱", { exact: true }).fill(customer.customer.email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
   await page.getByLabel("密码", { exact: true }).fill("fixture-password");
   await page.getByRole("button", { name: "登录", exact: true }).click();
   const openKey = page.getByRole("button", { name: "为此模型创建 Key" });
@@ -191,6 +193,50 @@ test("explicit dark mode keeps a branded white website readable", async ({ page 
   await expect(surface).toHaveCSS("color", "rgb(232, 238, 248)");
   await page.getByLabel("显示主题").selectOption("light");
   await expect(surface).toHaveCSS("color", "rgb(17, 24, 39)");
+});
+
+test("homepage email entry immediately sends a code and confirms the final affiliation", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await api(page, { kind: "anonymous" });
+  const email = "new@example.test";
+  await page.route("**/api/v1/auth/email/continue", route => {
+    expect(route.request().postDataJSON()).toEqual({ email });
+    expect(route.request().headers()["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
+    return route.fulfill({ json: {
+      kind: "registration", registration_id: "reg-1", verification_required: true, operator: brandOperator,
+      message: "已发送验证码，请在5分钟内使用", expires_at: "2026-11-24T08:05:00Z", server_time: "2026-11-24T08:00:00Z",
+    } });
+  });
+  await page.route("**/api/v1/auth/verify", route => {
+    expect(route.request().postDataJSON()).toEqual({
+      registration_id: "reg-1", code: "0A12B34C", display_name: "新客户", password: "Abcdefghi1",
+      invite_code: "NEW002", operator_id: "channel-2",
+    });
+    return route.fulfill({ json: { id: "customer-1", status: "verified" } });
+  });
+  await page.goto("/");
+  const entry = page.getByRole("link", { name: "登录或注册", exact: true });
+  await expect(entry).toHaveCount(1);
+  await expect(page.locator('a[href="/register"]')).toHaveCount(0);
+  await entry.click();
+  await expect(page.getByRole("heading", { name: "登录或注册" })).toBeVisible();
+  await expect(page.getByLabel("密码", { exact: true })).toHaveCount(0);
+  await page.getByLabel("邮箱", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await expect(page.getByText("已发送验证码，请在5分钟内使用")).toBeVisible();
+  await page.getByLabel("邮箱验证码", { exact: true }).fill(" 0a12 b34c ");
+  await page.getByLabel("显示名称").fill("新客户");
+  await page.getByLabel("密码", { exact: true }).fill("Abcdefghi1");
+  await page.getByLabel("邀请码（可选）").fill("BAD001");
+  await expect(page.getByRole("alert").filter({ hasText: "邀请码不可用" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "完成注册", exact: true })).toBeDisabled();
+  await page.getByLabel("邀请码（可选）").fill("NEW002");
+  await expect(page.getByText("实际经营方：新经营方", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "完成注册", exact: true }).click();
+  await page.getByRole("button", { name: "前往登录", exact: true }).click();
+  await expect(page).toHaveURL("/login");
+  await expect(page.getByLabel("邮箱", { exact: true })).toHaveValue(email);
+  await expect(page.getByLabel("密码", { exact: true })).toHaveValue("");
 });
 
 test("registration uses the final explicit invitation and blocks invalid fallback", async ({ page }) => {

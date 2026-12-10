@@ -146,20 +146,26 @@ for (const name of ['RegistrationResult','PasswordResetCodeResult']) {
   schemas[name].properties.expires_at.description = 'Expiration of the issued email code.';
   schemas[name].properties.server_time.description = 'Current server time at this response, including idempotent replays.';
 }
+const inviteCode = schemas.RegistrationInput.properties.invite_code;
+const emailContinue = add('post', '/v1/auth/email/continue', 'Continue with email for this brand', 'EmailContinueResult',
+  obj({email: {type:'string',format:'email'}, invite_code:inviteCode}, ['email']), 'public',
+  {description:'An existing identity continues with its password. When registration is open, a new email receives a registration code.'});
 const registration = add('post','/v1/auth/registrations','Begin registration and enqueue its email verification code','RegistrationResult','RegistrationInput','public');
-const registrationResend = add('post','/v1/auth/registrations/resend','Send a replacement code for an expired registration verification','RegistrationResult',obj({registration_id:uuid}),'public',{description:'Available for 24 hours after the code expires. Reserves the reward for the same confirmed registration attribution and issues a new code.'});
+const registrationResend = add('post','/v1/auth/registrations/resend','Send a replacement code for an expired registration verification','RegistrationResult',obj({registration_id:uuid,invite_code:inviteCode},['registration_id']),'public',{description:'Replace an expired registration code within its resend window. The unified email flow accepts the current invitation code.'});
 const tokenInput = {type:'string',writeOnly:true};
 const verifyEmail = add('post','/v1/auth/verify','Complete registration with a code or verify an issued email-change link','CommandResult',{oneOf:[
   obj({registration_id:uuid,code:ref('EmailVerificationCode')}),
+  obj({registration_id:uuid, code:ref('EmailVerificationCode'), display_name:str, password:ref('NewPassword'),
+    operator_id:uuid, invite_code:inviteCode}, ['registration_id','code','display_name','password','operator_id']),
   obj({token:tokenInput}),
-]},'public',{description:'Submit the registration ID and its code for new registrations. The token form is for email-change links and any unexpired legacy registration links.'});
+]},'public',{description:'After email continuation, submit the code, credentials and confirmed operator. A registration that already supplied its details needs only the ID and code. The token form is for email-change links and any unexpired legacy registration links.'});
 add('post','/v1/auth/password-resets','Enqueue a recovery code without disclosing account existence','PasswordResetCodeResult',obj({email:{type:'string',format:'email'}}),'public',{description:'Customer recovery uses the account and mail service of the requested brand. Staff recovery uses the platform brand. Distinct customer and staff accounts at the same email address receive separate codes. Repeated requests return the current verification until expiry.'});
 const passwordResend = add('post','/v1/auth/password-resets/resend','Send replacement recovery codes after expiry','PasswordResetCodeResult',obj({id:uuid}),'public',{description:'Available for 24 hours after the code expires. The same response applies to email addresses with and without eligible accounts.'});
 const passwordComplete = add('post','/v1/auth/password-resets/complete','Complete a password reset within the issuing brand','CommandResult',{oneOf:[
   obj({id:uuid,code:ref('EmailVerificationCode'),password:ref('NewPassword')}),
   obj({token:tokenInput,password:ref('NewPassword')}),
 ]},'public',{description:'Use the code for the customer or staff identity in the email. The token form accepts an unexpired legacy recovery link.'});
-for (const operation of [registration,registrationResend,passwordResend]) {
+for (const operation of [emailContinue,registration,registrationResend,passwordResend]) {
   operation.responses['429'].description += '. A still-active registration or recovery code blocks new issuance with verification_resend_not_ready.';
   operation.responses['429'].headers = {'Retry-After':{description:'Seconds until the active code expires, when it is too early to resend.',schema:{type:'integer',minimum:1}}};
 }
@@ -493,7 +499,7 @@ paths['/v1/operators/{operatorId}/pricing'].post.responses['409'].description +=
 paths['/v1/operators/{operatorId}/procurement/{id}/checkout'].post.description += ' Payment ends 20 minutes after original order creation. The order can remain reserved for up to one hour from creation while the original payment is checked. The response order includes expires_at and hold_expires_at.';
 paths['/v1/operators/{operatorId}/procurement/{id}/checkout'].post.responses['409'].description += '. Expired orders return order_expired.';
 paths['/v1/operators/{operatorId}/payments/{id}/allocate'].post.responses['409'].description += '. payment_window_expired means payment or reservation expired. payment_timing_unverified means timely payment has yet to be verified. In either case the original receipt remains recorded for review.';
-for (const pathname of ['/v1/auth/login', '/v1/auth/registrations', '/v1/auth/registrations/resend', '/v1/auth/verify', '/v1/auth/password-resets', '/v1/auth/password-resets/resend', '/v1/auth/password-resets/complete', '/v1/auth/staff-password', '/v1/auth/staff-invitations/accept', '/v1/me/account/email-changes', '/v1/me/orders/quotes', '/v1/me/orders', '/v1/operators/{operatorId}/staff', '/v1/operators/{operatorId}/operators/{id}/invite_owner', '/v1/operators/{operatorId}/mail/test']) {
+for (const pathname of ['/v1/auth/login', '/v1/auth/email/continue', '/v1/auth/registrations', '/v1/auth/registrations/resend', '/v1/auth/verify', '/v1/auth/password-resets', '/v1/auth/password-resets/resend', '/v1/auth/password-resets/complete', '/v1/auth/staff-password', '/v1/auth/staff-invitations/accept', '/v1/me/account/email-changes', '/v1/me/orders/quotes', '/v1/me/orders', '/v1/operators/{operatorId}/staff', '/v1/operators/{operatorId}/operators/{id}/invite_owner', '/v1/operators/{operatorId}/mail/test']) {
   paths[pathname].post.responses['503'].description += '. temporary_storage_unavailable indicates that the short-lived authentication or quote store cannot be reached.';
 }
 for (const pathname of ['/v1/operators/{operatorId}/staff', '/v1/operators/{operatorId}/operators/{id}/invite_owner']) {

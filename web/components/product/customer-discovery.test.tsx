@@ -45,7 +45,7 @@ it("preserves invitation host and code in campaign links and retains selection t
   expect(activityShareURL("javascript:alert(1)", "p", "a")).toBeUndefined();
   expect(activityShareURL("https://brand.example.test/register", "p", "a")).toBeUndefined();
   const guest = new URL(purchaseURL("plan/a", false, { plan: "plan/a", activity: "activity/b", invite: "original+code" }), "https://channel.example.test");
-  expect(guest.pathname).toBe("/register");
+  expect(guest.pathname).toBe("/login");
   expect(guest.searchParams.get("invite")).toBe("original+code");
   expect(guest.searchParams.get("next")).toBe("/workspace/plans?plan=plan%2Fa&kol_activity=activity%2Fb");
   expect(purchaseURL("other", true, { plan: "plan/a", activity: "activity/b" })).toBe("/workspace/plans?plan=other");
@@ -213,7 +213,7 @@ it("shows precise ordinary-user qualification progress without fetching the KOL 
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
-it("loads the invited operator's plans and carries the campaign into registration and login", async () => {
+it("loads the invited operator's plans and carries the campaign into the unified entry", async () => {
   scenario.customer = false;
   window.history.replaceState({}, "", "/plans?plan=plan-one&kol_activity=campaign-one&invite=ORIG01");
   const fetch = vi.fn(async (path: RequestInfo | URL) => String(path).includes("/context") ? response({ brand: { id: "brand", name: "Synthetic Brand", api_base_url: "https://brand.example.test/v1", theme: {} }, operator: { id: "invited-operator", name: "Invited operator", kind: "channel", brand_id: "brand" }, theme: {}, availability: [], payment_methods: [], invitation: { code: "ORIG01", status: "valid" } }) : response({ items: [plan] }));
@@ -221,8 +221,7 @@ it("loads the invited operator's plans and carries the campaign into registratio
   show(<PlansPage />);
   const link = await screen.findByRole("link", { name: "继续，核实活动资格" });
   expect(fetch.mock.calls.some(([path]) => String(path) === "/api/v1/public/plans?invite_code=ORIG01")).toBe(true);
-  expect(link.getAttribute("href")).toBe("/register?next=%2Fworkspace%2Fplans%3Fplan%3Dplan-one%26kol_activity%3Dcampaign-one&invite=ORIG01");
-  expect(screen.getByRole("link", { name: "已有账号，登录核实活动" }).getAttribute("href")).toBe("/login?next=%2Fworkspace%2Fplans%3Fplan%3Dplan-one%26kol_activity%3Dcampaign-one");
+  expect(link.getAttribute("href")).toBe("/login?next=%2Fworkspace%2Fplans%3Fplan%3Dplan-one%26kol_activity%3Dcampaign-one&invite=ORIG01");
   await screen.findAllByText("Invited operator");
 });
 

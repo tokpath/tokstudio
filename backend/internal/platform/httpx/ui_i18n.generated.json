@@ -4067,6 +4067,15 @@
     "Identiti dan semakan yang sepadan dengan model awam",
     "ตัวตนและรุ่นแก้ไขที่ตรงกับโมเดลสาธารณะ"
   ],
+  "与凭据地址不匹配": [
+    "与凭据地址不匹配",
+    "Does not match the credential endpoint",
+    "認証情報の接続先と一致しません",
+    "Не совпадает с адресом учётных данных",
+    "क्रेडेंशियल के एंडपॉइंट से मेल नहीं खाता",
+    "Tidak sepadan dengan titik akhir kelayakan",
+    "ไม่ตรงกับปลายทางของข้อมูลรับรอง"
+  ],
   "与收款银行账户上的英文姓名一致。": [
     "与收款银行账户上的英文姓名一致。",
     "Must match the English name on the receiving bank account.",
@@ -11636,6 +11645,15 @@
     "Imej asal",
     "รูปภาพต้นฉบับ"
   ],
+  "原地址包含私密信息。留空继续使用，填写新地址可更换。": [
+    "原地址包含私密信息。留空继续使用，填写新地址可更换。",
+    "The saved URL contains private information. Leave this field blank to keep it or enter a new URL to replace it.",
+    "保存済みの URL には機密情報が含まれています。保持するには空欄のままにし、変更するには新しい URL を入力してください。",
+    "Сохранённый URL содержит конфиденциальную информацию. Оставьте поле пустым, чтобы сохранить его, или введите новый URL.",
+    "सहेजे गए URL में निजी जानकारी है। उसे रखने के लिए फ़ील्ड खाली छोड़ें या बदलने के लिए नया URL दर्ज करें।",
+    "URL tersimpan mengandungi maklumat sulit. Biarkan medan kosong untuk mengekalkannya atau masukkan URL baharu untuk menggantikannya.",
+    "URL ที่บันทึกไว้มีข้อมูลส่วนตัว เว้นว่างเพื่อใช้ URL เดิม หรือป้อน URL ใหม่เพื่อเปลี่ยน"
+  ],
   "原套餐（当前未开放购买）": [
     "原套餐（当前未开放购买）",
     "Original package (not currently for sale)",
@@ -19204,6 +19222,15 @@
     "स्थायी रूप से अमान्य; इतिहास सुरक्षित है",
     "Tidak sah secara kekal; sejarah dikekalkan",
     "ใช้ไม่ได้ถาวร โดยเก็บประวัติไว้"
+  ],
+  "密钥掩码": [
+    "密钥掩码",
+    "Masked key",
+    "マスク済みキー",
+    "Маскированный ключ",
+    "आंशिक रूप से छिपी कुंजी",
+    "Kunci bertopeng",
+    "คีย์ที่ปิดบัง"
   ],
   "对下级供货价": [
     "对下级供货价",
@@ -38591,6 +38618,15 @@
     "Terlalu banyak percubaan log masuk. Cuba semula kemudian.",
     "พยายามเข้าสู่ระบบมากเกินไป โปรดลองอีกครั้งภายหลัง"
   ],
+  "登录或注册": [
+    "登录或注册",
+    "Log in or sign up",
+    "ログインまたは新規登録",
+    "Вход или регистрация",
+    "लॉग इन या साइन अप करें",
+    "Log masuk atau daftar",
+    "เข้าสู่ระบบหรือลงทะเบียน"
+  ],
   "登录身份": [
     "登录身份",
     "Sign in as",
@@ -42262,6 +42298,15 @@
     "पूल से मिली कीमत",
     "Harga warisan kumpulan",
     "ราคาที่สืบทอดจากพูล"
+  ],
+  "继续": [
+    "继续",
+    "Continue",
+    "続ける",
+    "Продолжить",
+    "जारी रखें",
+    "Teruskan",
+    "ดำเนินการต่อ"
   ],
   "继续付款 / 查看详情": [
     "继续付款 / 查看详情",
@@ -48598,6 +48643,15 @@
     "अपना उपलब्ध कार्यक्षेत्र खोलने के लिए ईमेल और पासवर्ड दर्ज करें।",
     "Masukkan e-mel dan kata laluan anda untuk membuka ruang kerja yang tersedia.",
     "ป้อนอีเมลและรหัสผ่านเพื่อเปิดพื้นที่ทำงานที่คุณเข้าถึงได้"
+  ],
+  "输入邮箱继续。新邮箱会收到验证码。": [
+    "输入邮箱继续。新邮箱会收到验证码。",
+    "Enter your email to continue. New email addresses receive a verification code.",
+    "メールアドレスを入力して続けてください。新しいアドレスには確認コードが届きます。",
+    "Введите адрес электронной почты. На новый адрес придёт код подтверждения.",
+    "आगे बढ़ने के लिए अपना ईमेल डालें। नए ईमेल पते पर सत्यापन कोड भेजा जाएगा।",
+    "Masukkan e-mel anda untuk meneruskan. Alamat e-mel baharu akan menerima kod pengesahan.",
+    "กรอกอีเมลเพื่อดำเนินการต่อ ระบบจะส่งรหัสยืนยันไปยังอีเมลที่ใช้สมัครใหม่"
   ],
   "输入音频": [
     "输入音频",

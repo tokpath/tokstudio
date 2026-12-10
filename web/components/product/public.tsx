@@ -24,7 +24,7 @@ export function purchaseURL(planID: string, customer: boolean, campaign?: Campai
   if (customer) return path;
   const auth = new URLSearchParams({ next: path });
   if (campaign?.invite) auth.set("invite", campaign.invite);
-  return `/${campaign?.invite ? "register" : "login"}?${auth}`;
+  return `/login?${auth}`;
 }
 function PublicPlanCard({ plan, campaign }: { plan: Plan; campaign?: CampaignLink }) {
   const { t } = useI18n();
@@ -38,7 +38,7 @@ function PublicPlanCard({ plan, campaign }: { plan: Plan; campaign?: CampaignLin
     </>}
     <div className="my-5 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t(planPeriods[plan.validity])}</span><span className="text-xs text-ink-mute">{plan.auto_renew_available ? t("可单独授权到期续费") : t("单次购买")}</span></div>
     {plan.description && <details className="mb-5 border-t border-hairline pt-3 text-xs text-ink-secondary"><summary className="w-fit cursor-pointer py-1 font-medium">{t("服务条款")}</summary><p className="mt-2 whitespace-pre-line leading-7">{plan.description}</p></details>}
-    <div className="mt-auto pt-1"><Button asChild className="w-full"><Link href={purchaseURL(plan.id, session?.kind === "customer", campaign)}>{selected && campaign.activity ? t("继续，核实活动资格") : t("选择套餐，核对成交条款")}<ArrowRight /></Link></Button>{selected && campaign.activity && session?.kind !== "customer" && <Link className="mt-3 block text-center text-xs text-brand-emphasis underline" href={`/login?next=${encodeURIComponent(purchaseURL(plan.id, true, campaign))}`}>{t("已有账号，登录核实活动")}</Link>}</div>
+    <div className="mt-auto pt-1"><Button asChild className="w-full"><Link href={purchaseURL(plan.id, session?.kind === "customer", campaign)}>{selected && campaign.activity ? t("继续，核实活动资格") : t("选择套餐，核对成交条款")}<ArrowRight /></Link></Button></div>
   </Card>;
 }
 export function PublicHome() {
@@ -49,7 +49,7 @@ export function PublicHome() {
   const purchasable = (plans.data?.items || []).filter(isPurchasablePlan);
   return <main className="mx-auto max-w-[1360px] px-5 pb-16 pt-10 lg:px-8 lg:pt-12">
     <section className="th-hero">
-      <div className="min-w-0"><p className="th-eyebrow mb-6 text-brand-emphasis">{context?.brand.name || "TokenHub"} / {t("MODEL SERVICES")}</p><h1>{t("一个品牌入口，")}<br /><span className="text-brand-emphasis">{t("连接你的模型与应用。")}</span></h1><p className="mt-6 max-w-xl text-base leading-8 text-ink-secondary">{t("选择模型，购买通用额度，用一个 API 入口接入你的应用。多个 Key 分别管理访问和预算，每笔消费都能找到依据。")}</p><div className="mt-8 flex flex-wrap gap-3"><Button asChild size="lg"><Link href="/models">{t("探索模型与价格")}<ArrowUpRight /></Link></Button><Button asChild size="lg" variant="outline"><Link href="/plans">{t("选择通用套餐")}</Link></Button></div><Link href={session?.kind === "customer" ? "/workspace/models" : "/register"} className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-brand-emphasis">{session?.kind === "customer" ? t("接入模型") : t("创建账号，开始接入")}<ArrowRight className="size-4" /></Link></div>
+      <div className="min-w-0"><p className="th-eyebrow mb-6 text-brand-emphasis">{context?.brand.name || "TokenHub"} / {t("MODEL SERVICES")}</p><h1>{t("一个品牌入口，")}<br /><span className="text-brand-emphasis">{t("连接你的模型与应用。")}</span></h1><p className="mt-6 max-w-xl text-base leading-8 text-ink-secondary">{t("选择模型，购买通用额度，用一个 API 入口接入你的应用。多个 Key 分别管理访问和预算，每笔消费都能找到依据。")}</p><div className="mt-8 flex flex-wrap gap-3"><Button asChild size="lg"><Link href="/models">{t("探索模型与价格")}<ArrowUpRight /></Link></Button><Button asChild size="lg" variant="outline"><Link href="/plans">{t("选择通用套餐")}</Link></Button></div>{session?.kind === "customer" && <Link href="/workspace/models" className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-brand-emphasis">{t("接入模型")}<ArrowRight className="size-4" /></Link>}</div>
       <div className="th-hero-console"><div className="th-console-content">
         <div className="flex items-center justify-between gap-3"><span className="th-eyebrow th-console-note">{t("YOUR MODEL WORKSPACE")}</span><ShieldCheck className="size-5 text-[#9dbdff]" /></div>
         <div className="th-console-endpoint"><div className="mb-4 flex items-center gap-2"><span className="rounded-md border border-[#4c6386] px-2 py-1 font-mono text-[10px] text-[#b8cfff]">API</span><span className="text-xs th-console-note">{t("品牌 API Base URL")}</span></div><code className="block break-all text-sm leading-7 text-[#edf4ff]">{context?.brand.api_base_url || t("品牌 API 入口待配置")}</code>{context?.brand.api_base_url && <div className="th-console-copy mt-4"><CopyButton value={context.brand.api_base_url} label={t("复制 Base URL")} /></div>}</div>

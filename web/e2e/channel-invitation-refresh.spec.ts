@@ -7,7 +7,9 @@ test.skip(!ready,"Requires the isolated channel invitation application and Postg
 test("channel shares its brand invite and queries changes made by another session without changing filters",async({page,browser,baseURL},info)=>{
   const f=JSON.parse(readFileSync(ready!,"utf8"));
   expect(f.invite_code).toMatch(/^[0-9A-Z]{6}$/);
-  await page.goto("/login");await page.getByLabel("邮箱",{exact:true}).fill(f.owner_email);await page.getByLabel("密码",{exact:true}).fill(f.owner_password);await page.getByRole("button",{name:"登录",exact:true}).click();await page.waitForURL(/\/manage\//);
+  await page.goto("/login");await page.getByLabel("邮箱",{exact:true}).fill(f.owner_email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await page.getByLabel("密码",{exact:true}).fill(f.owner_password);await page.getByRole("button",{name:"登录",exact:true}).click();await page.waitForURL(/\/manage\//);
   await page.goto(`/manage/${f.operator_id}/overview`);
   await expect(page.getByRole("heading",{name:"渠道邀请",exact:true})).toBeVisible();
   await page.goto(`/manage/${f.operator_id}/customers`);

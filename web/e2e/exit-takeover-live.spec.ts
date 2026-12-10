@@ -6,6 +6,7 @@ test.use({ actionTimeout: 15_000 });
 async function login(page: Page, email: string, password: string, staff=true) {
   await page.goto("/login");
   await page.getByLabel("邮箱", {exact:true}).fill(email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
   await page.getByLabel("密码", {exact:true}).fill(password);
   await page.getByRole("button", {name:"登录",exact:true}).click();
   await expect(page).toHaveURL(staff?/\/manage\//:/\/workspace/);

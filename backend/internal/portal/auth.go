@@ -288,25 +288,21 @@ func (a *Application) verifiedChallenge(c *gin.Context, tx *gorm.DB, token, kind
 	return ch, parts[2], nil
 }
 func (a *Application) verify(c *gin.Context) {
-	var in struct {
-		Token          string `json:"token,omitempty"`
-		RegistrationID string `json:"registration_id,omitempty"`
-		Code           string `json:"code,omitempty"`
-	}
+	var in verificationInput
 	if !body(c, &in) {
 		return
 	}
 	var input any = in
-	if in.Token != "" && in.RegistrationID == "" && in.Code == "" {
+	if in.Token != "" && in.RegistrationID == "" && in.Code == "" && in.registrationConfirmation == (registrationConfirmation{}) {
 		input = struct{ Token string }{Token: in.Token}
 	}
 	var verified emailVerification
 	var used emailVerificationCode
 	raw, e := a.command(c, "verify:"+brand(c).ID, input, func(tx *gorm.DB) (any, error) {
 		if in.Token == "" {
-			return a.completeRegistrationCode(c, tx, in.RegistrationID, in.Code, input, &verified, &used)
+			return a.completeRegistrationCode(c, tx, in, &verified, &used)
 		}
-		if in.RegistrationID != "" || in.Code != "" {
+		if in.RegistrationID != "" || in.Code != "" || in.registrationConfirmation != (registrationConfirmation{}) {
 			return nil, organization.ErrInvalidInput
 		}
 		ch, proof, e := a.verifiedChallenge(c, tx, in.Token, "")

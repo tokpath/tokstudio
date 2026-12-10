@@ -395,6 +395,7 @@ func (a *Application) Router() *gin.Engine {
 	v.GET("/public/plans", a.loadIdentity(false), a.plans)
 	v.GET("/auth/me", a.loadIdentity(false), a.sessionResponse)
 	v.POST("/auth/staff-invitations/accept", a.originGuard, a.acceptStaff)
+	v.POST("/auth/email/continue", a.originGuard, a.emailContinue)
 	v.POST("/auth/login", a.originGuard, a.login)
 	v.POST("/auth/google/start", a.originGuard, a.googleStart)
 	v.POST("/auth/google/test", a.originGuard, a.googleTestStart)

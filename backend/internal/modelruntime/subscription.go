@@ -98,6 +98,18 @@ func subscriptionRetryAt(bc *schemas.BifrostContext) *time.Time {
 	return nil
 }
 
+// DefaultSubscriptionEndpoint is the inference endpoint for native account exports.
+func DefaultSubscriptionEndpoint(kind string) string {
+	switch kind {
+	case subscriptionauth.Codex:
+		return subscriptionauth.CodexResponsesURL
+	case subscriptionauth.Claude:
+		return "https://api.anthropic.com/v1/messages"
+	default:
+		return ""
+	}
+}
+
 func (b *Bifrost) subscriptionContext(ctx context.Context, bc *schemas.BifrostContext, a Attempt, op Operation) error {
 	if b.config.Subscriptions == nil || a.SubscriptionAccountID == "" || a.Provider != subscriptionauth.Protocol(a.SubscriptionKind) || a.BaseURL != "" {
 		return ErrSubscriptionAuthUnavailable
@@ -111,12 +123,8 @@ func (b *Bifrost) subscriptionContext(ctx context.Context, bc *schemas.BifrostCo
 	}
 	endpoint := credential.Endpoint
 	if endpoint == "" {
-		switch a.SubscriptionKind {
-		case subscriptionauth.Codex:
-			endpoint = subscriptionauth.CodexResponsesURL
-		case subscriptionauth.Claude:
-			endpoint = "https://api.anthropic.com/v1/messages"
-		default:
+		endpoint = DefaultSubscriptionEndpoint(a.SubscriptionKind)
+		if endpoint == "" {
 			return ErrSubscriptionAuthUnavailable
 		}
 		if testEndpoint := b.config.subscriptionTestEndpoints[a.SubscriptionKind]; testEndpoint != "" && b.config.AllowTestLoopback {

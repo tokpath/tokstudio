@@ -12,9 +12,171 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 )
+
+func TestPostgresEmailEntryPreservesExistingAccountsWhenRegistrationIsClosed(t *testing.T) {
+	f := setupPortal(t)
+	const entry = "/v1/auth/email/continue"
+	const login = "/v1/auth/login"
+	const staff = "owner@example.test"
+	const customer = "known-customer@example.test"
+	const newcomer = "closed-registration@example.test"
+	status, out, _ := f.call(t, "POST", entry, map[string]string{"email": newcomer}, "")
+	assertVerificationError(t, status, out, http.StatusConflict, "business_restricted")
+	f.openRegistration(t)
+	f.registered(t, customer)
+	operatorID := f.a.Installation.OperatorID
+	business, err := f.a.Organization.GetBusinessStatus(t.Context(), nil, operatorID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.a.Organization.SetBusinessStatus(t.Context(), nil, organization.SetBusinessStatusInput{
+		ActorStaffID: f.a.Installation.OwnerStaffID, OperatorID: operatorID, Feature: organization.Registration,
+		Enabled: false, ExpectedVersion: business.Version, EvidenceReference: "isolated email-entry regression test",
+	}, f.a); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, account := range []struct{ email, password, kind string }{
+		{staff, "owner-password-test", "staff"},
+		{customer, "customer-password-test", "customer"},
+	} {
+		status, out, headers := f.call(t, "POST", entry, map[string]string{"email": strings.ToUpper(account.email), "invite_code": "BAD000"}, "")
+		mustOK(t, status, out)
+		if out["kind"] != "password" || out["registration_id"] != nil || out["message"] != nil || headers.Get("Set-Cookie") != "" {
+			t.Fatal("existing identity did not proceed to password login", out)
+		}
+		status, out, _ = f.call(t, "POST", login, map[string]string{"email": account.email, "password": "wrong-password"}, "")
+		assertVerificationError(t, status, out, http.StatusUnauthorized, "invalid_credentials")
+		status, out, _ = f.call(t, "POST", login, map[string]string{"email": account.email, "password": account.password}, "")
+		mustOK(t, status, out)
+		if out["kind"] != account.kind {
+			t.Fatal("existing identity entered the wrong workspace", out["kind"])
+		}
+	}
+
+	status, out, _ = f.call(t, "POST", entry, map[string]string{"email": newcomer}, "")
+	assertVerificationError(t, status, out, http.StatusConflict, "business_restricted")
+	var pending int64
+	if err := f.a.DB.Model(&emailVerification{}).Where("completed_at IS NULL").Count(&pending).Error; err != nil || pending != 0 {
+		t.Fatal("an already registered email or a closed registration triggered verification", pending, err)
+	}
+}
+
+func TestPostgresEmailEntryImmediatelySendsCodeAndCompletesFinalAttribution(t *testing.T) {
+	f := setupPortal(t)
+	f.openRegistration(t)
+	const entry = "/v1/auth/email/continue"
+	const resend = "/v1/auth/registrations/resend"
+	const verify = "/v1/auth/verify"
+	const inviter = "inviter@example.test"
+	const newcomer = "new-entry@example.test"
+	f.registered(t, inviter)
+	ctx, brandID, operatorID := t.Context(), f.a.Installation.BrandID, f.a.Installation.OperatorID
+	var inviteCode string
+	if err := f.a.DB.Raw(`SELECT c.code FROM organization_invite_codes c
+		JOIN organization_customer_identities i ON i.customer_id=c.customer_id
+		WHERE i.brand_id=? AND i.email_normalized=? AND c.kind='user'`, brandID, inviter).Row().Scan(&inviteCode); err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]string{"email": " " + strings.ToUpper(newcomer) + " "}
+	issueKey := uuid.NewString()
+	status, out, _ := f.call(t, "POST", entry, input, issueKey)
+	mustOK(t, status, out)
+	assertCodeSent(t, out)
+	if out["kind"] != "registration" || out["operator"].(map[string]any)["id"] != operatorID {
+		t.Fatal("new email did not receive a registration challenge", out)
+	}
+	id := out["registration_id"].(string)
+	status, out, _ = f.call(t, "POST", entry, input, issueKey)
+	mustOK(t, status, out)
+	if out["registration_id"] != id {
+		t.Fatal("replaying the email step produced a different challenge")
+	}
+	status, out, headers := f.call(t, "POST", entry, input, "")
+	assertVerificationError(t, status, out, http.StatusTooManyRequests, "verification_resend_not_ready")
+	if headers.Get("Retry-After") == "" {
+		t.Fatal("cooldown response lacks Retry-After")
+	}
+	var v emailVerification
+	if err := f.a.DB.Take(&v, "id=?", id).Error; err != nil || v.Email != newcomer || v.IntentID != nil {
+		t.Fatal("email entry prematurely prepared a registration intent", err)
+	}
+	if exists, err := f.a.Organization.RegistrationEmailInUse(ctx, nil, brandID, newcomer); err != nil || exists {
+		t.Fatal("email entry prematurely created a customer", exists, err)
+	}
+
+	retry := map[string]string{"registration_id": id, "invite_code": inviteCode}
+	status, out, _ = f.call(t, "POST", resend, retry, "")
+	assertVerificationError(t, status, out, http.StatusTooManyRequests, "verification_resend_not_ready")
+	old := f.queuedCodes(t, id)["registration"]
+	f.expireEmailVerification(t, id, "registration")
+	status, out, _ = f.call(t, "POST", resend, retry, "")
+	mustOK(t, status, out)
+	assertCodeSent(t, out)
+	if out["registration_id"] != id {
+		t.Fatal("resend changed the registration reference")
+	}
+	if err := f.a.RunMailJobs(ctx, "unified-email-test", 10); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.box.messages) != 2 || f.box.messages[1].To != newcomer {
+		t.Fatal("registration did not deliver exactly one current code to the new email")
+	}
+	code := mailVerificationCode(t, f.box.messages[1])
+	confirmation := map[string]string{
+		"registration_id": id, "code": old, "display_name": "Final customer",
+		"password": "new-password-test", "invite_code": inviteCode, "operator_id": operatorID,
+	}
+	status, out, _ = f.call(t, "POST", verify, confirmation, "")
+	assertVerificationError(t, status, out, http.StatusBadRequest, "invalid_verification_code")
+	confirmation["code"] = code
+	confirmation["operator_id"] = uuid.NewString()
+	status, out, _ = f.call(t, "POST", verify, confirmation, "")
+	assertVerificationError(t, status, out, http.StatusConflict, "version_conflict")
+	confirmation["operator_id"] = operatorID
+	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET registration=false WHERE operator_id=?", operatorID).Error; err != nil {
+		t.Fatal(err)
+	}
+	status, out, _ = f.call(t, "POST", verify, confirmation, "")
+	assertVerificationError(t, status, out, http.StatusConflict, "business_restricted")
+	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET registration=true WHERE operator_id=?", operatorID).Error; err != nil {
+		t.Fatal(err)
+	}
+	key := uuid.NewString()
+	status, out, _ = f.call(t, "POST", verify, confirmation, key)
+	mustOK(t, status, out)
+	customerID := out["id"]
+	status, out, _ = f.call(t, "POST", verify, confirmation, key)
+	mustOK(t, status, out)
+	if out["id"] != customerID || out["status"] != "verified" {
+		t.Fatal("replay did not preserve the verified account", out)
+	}
+	status, out, _ = f.call(t, "POST", verify, confirmation, "")
+	assertVerificationError(t, status, out, http.StatusBadRequest, "invalid_verification_code")
+	status, out, _ = f.call(t, "POST", "/v1/auth/login", map[string]string{"email": newcomer, "password": confirmation["password"]}, "")
+	mustOK(t, status, out)
+	if out["customer"].(map[string]any)["id"] != customerID || out["customer"].(map[string]any)["display_name"] != confirmation["display_name"] {
+		t.Fatal("completed customer could not log in with the confirmed credentials")
+	}
+	var referredBy string
+	if err := f.a.DB.Raw(`SELECT i.email_normalized FROM organization_referral_edges e
+		JOIN organization_customer_identities i ON i.customer_id=e.inviter_id AND i.is_current
+		WHERE e.invitee_id=?`, customerID).Row().Scan(&referredBy); err != nil || referredBy != inviter {
+		t.Fatal("confirmation did not bind the final invitation", err)
+	}
+	ownership, err := f.a.Organization.CurrentOwnership(ctx, nil, customerID.(string))
+	if err != nil || ownership.OperatorID != operatorID {
+		t.Fatal("customer did not receive the confirmed operator", err)
+	}
+	f.assertRegistrationPromise(t, ownership.EvidenceReference, "delivered")
+	if _, err := f.a.Organization.ResolveRegistrationIntent(ctx, nil, brandID, inviteCode); err != nil {
+		t.Fatal("registration consumed the inviter's reusable code", err)
+	}
+}
 
 func TestRedisAuthenticationRateLimitsExpire(t *testing.T) {
 	url := os.Getenv("TOKENHUB_TEST_REDIS_URL")
@@ -385,6 +547,13 @@ func TestPostgresEmailChangeStillUsesVerifiedLink(t *testing.T) {
 		}
 	}
 	f.login(t, "customer", changed, password)
+	for _, address := range []string{email, changed} {
+		status, out, _ = f.call(t, "POST", "/v1/auth/email/continue", map[string]string{"email": address}, "")
+		mustOK(t, status, out)
+		if out["kind"] != "password" || out["registration_id"] != nil {
+			t.Fatal("an address reserved for the existing identity was offered registration", out)
+		}
+	}
 }
 
 func assertCodeSent(t *testing.T, body map[string]any) {

@@ -10,6 +10,7 @@ type Persona = { id: string; email: string; password: string; invite_code: strin
 async function login(page: Page, person: Persona | { email: string; password: string }, staff = false) {
   await page.goto("/login");
   await page.getByLabel("邮箱", { exact: true }).fill(person.email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
   await page.getByLabel("密码", { exact: true }).fill(person.password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page).toHaveURL(staff ? /\/manage\// : /\/workspace/);

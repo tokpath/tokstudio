@@ -78,7 +78,9 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
   const id = useId();
   const fieldError = useContext(ConfigurationFieldError);
   const [modelMetadata,setModelMetadata]=useState<Record<string, JSONValue>>(() => asObject(referenceContext?.model_profiles));
-  const help = businessFieldHelp(fieldPath, node.help, node.lookup);
+  const help = fieldPath === "supplier_model.base_url" && referenceContext?.keep_base_url === true
+    ? "原地址包含私密信息。留空继续使用，填写新地址可更换。"
+    : businessFieldHelp(fieldPath, node.help, node.lookup);
   const label = context ? t("{label}（{context}）", { label: t(node.label), context }) : t(node.label);
   if (node.kind === "boolean") return <div data-config-path={fieldPath} className="min-w-0 text-sm"><span id={id} className="text-ink-secondary">{t(node.label)}</span>{node.required && <span className="ml-1 text-danger" aria-hidden="true">*</span>}{help && <FieldHelp title={t(node.label)}>{t(help)}</FieldHelp>}<YesNoChoice labelledBy={id} name={fieldPath || node.label} value={value === true} disabled={disabled} onChange={change} /></div>;
   if (node.kind === "object") {

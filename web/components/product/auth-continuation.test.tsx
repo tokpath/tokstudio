@@ -6,7 +6,7 @@ import { AuthPage } from "./auth";
 
 const route = vi.hoisted(() => ({ search: "", push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: route.push }), useSearchParams: () => new URLSearchParams(route.search) }));
-vi.mock("./context", () => ({ useProduct: () => ({ context: { brand: { name: "当前品牌" }, operator: { name: "当前经营方" } } }) }));
+vi.mock("./context", () => ({ useProduct: () => ({ context: { brand: session.brand, operator: session.operator } }) }));
 const response = (data: unknown, init?: ResponseInit) => new Response(JSON.stringify(data), init);
 const codeDelivery = { server_time: "2026-11-24T08:00:00Z", expires_at: "2026-11-24T08:05:00Z", message: "已发送验证码，请在5分钟内使用" };
 const registerCode = { ...codeDelivery, registration_id: "registration-one", verification_required: true };
@@ -15,12 +15,16 @@ const session = { kind: "customer", customer: { id: "customer-one", email: "cust
 function mount(mode: Parameters<typeof AuthPage>[0]["mode"]) { const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return render(<QueryClientProvider client={cache}><AuthPage mode={mode} /></QueryClientProvider>); }
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); route.search = ""; route.push.mockReset(); });
 
-it.each(["login", "register", "reset"] as const)("toggles the %s password without submitting or losing its value", mode => {
-  const fetch = vi.fn();
+it.each(["login", "register", "reset"] as const)("toggles the %s password without submitting or losing its value", async mode => {
+  const fetch = vi.fn(async () => response({ kind: "password" }));
   vi.stubGlobal("fetch", fetch);
   if (mode === "reset") route.search = "token=opaque-reset-token";
   mount(mode);
-  const input = screen.getByLabelText("密码", { exact: true }) as HTMLInputElement;
+  if (mode === "login") {
+    fireEvent.change(screen.getByLabelText("邮箱", { exact: true }), { target: { value: "customer@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "继续", exact: true }));
+  }
+  const input = await screen.findByLabelText("密码", { exact: true }) as HTMLInputElement;
   expect(input.type).toBe("password");
   expect(input.autocomplete).toBe(mode === "login" ? "current-password" : "new-password");
   fireEvent.change(input, { target: { value: "synthetic-password" } });
@@ -30,7 +34,65 @@ it.each(["login", "register", "reset"] as const)("toggles the %s password withou
   fireEvent.click(screen.getByRole("button", { name: "隐藏密码" }));
   expect(input.type).toBe("password");
   expect(input.value).toBe("synthetic-password");
-  expect(fetch).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(mode === "login" ? 1 : 0);
+});
+
+it("keeps a wrong password in the existing account login without starting registration", async () => {
+  const fetch = vi.fn(async (path: RequestInfo | URL) => String(path).endsWith("/email/continue")
+    ? response({ kind: "password" })
+    : response({ error: { code: "invalid_credentials", message: "邮箱或密码错误", request_id: "bad-password", retryable: false } }, { status: 401 }));
+  vi.stubGlobal("fetch", fetch);
+  mount("login");
+  fireEvent.change(screen.getByLabelText("邮箱", { exact: true }), { target: { value: "customer@example.test" } });
+  fireEvent.click(screen.getByRole("button", { name: "继续", exact: true }));
+  fireEvent.change(await screen.findByLabelText("密码", { exact: true }), { target: { value: "wrong-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "登录", exact: true }));
+  await screen.findByText("邮箱或密码错误");
+  expect(screen.queryByLabelText("邮箱验证码")).toBeNull();
+  expect(screen.getByRole("link", { name: "忘记密码" }).getAttribute("href")).toBe("/forgot-password");
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/v1/auth/email/continue", "/api/v1/auth/login"]);
+});
+
+it("restores the new email registration and preserves the customer continuation through the password step", async () => {
+  route.search = new URLSearchParams({ next: "/workspace/models?model=public-model" }).toString();
+  const calls: { path: string; body: unknown }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ path: String(path), body: JSON.parse(String(init?.body)) });
+    if (String(path).endsWith("/email/continue")) return response({ ...registerCode, kind: "registration", operator: session.operator });
+    if (String(path).endsWith("/verify")) return response({ id: "customer-one", status: "verified" });
+    return response(session);
+  }));
+  const before = mount("login");
+  fireEvent.change(screen.getByLabelText("邮箱", { exact: true }), { target: { value: session.customer.email } });
+  fireEvent.click(screen.getByRole("button", { name: "继续", exact: true }));
+  fireEvent.change(await screen.findByLabelText("邮箱验证码"), { target: { value: "0A12B34C" } });
+  fireEvent.change(screen.getByLabelText("密码", { exact: true }), { target: { value: "synthetic-password" } });
+  before.unmount();
+
+  const draft = sessionStorage.getItem("tokstudio:email-code:login");
+  expect(draft).toContain("registration-one");
+  expect(draft).not.toContain("0A12B34C");
+  expect(draft).not.toContain("synthetic-password");
+  route.search = "";
+  mount("login");
+  expect(screen.getByText(`邮箱：${session.customer.email}`)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("邮箱验证码"), { target: { value: " 0a12 b34c " } });
+  fireEvent.change(screen.getByLabelText("显示名称"), { target: { value: "客户" } });
+  fireEvent.change(screen.getByLabelText("密码", { exact: true }), { target: { value: "synthetic-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "完成注册", exact: true }));
+  fireEvent.click(await screen.findByRole("button", { name: "前往登录", exact: true }));
+  expect((screen.getByLabelText("邮箱", { exact: true }) as HTMLInputElement).value).toBe(session.customer.email);
+  const password = screen.getByLabelText("密码", { exact: true }) as HTMLInputElement;
+  expect(password.value).toBe("");
+  fireEvent.change(password, { target: { value: "synthetic-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "登录", exact: true }));
+  await waitFor(() => expect(route.push).toHaveBeenCalledWith("/workspace/models?model=public-model"));
+  expect(calls).toEqual([
+    { path: "/api/v1/auth/email/continue", body: { email: session.customer.email } },
+    { path: "/api/v1/auth/verify", body: { registration_id: "registration-one", code: "0A12B34C", password: "synthetic-password", display_name: "客户", operator_id: session.operator.id } },
+    { path: "/api/v1/auth/login", body: { email: session.customer.email, password: "synthetic-password" } },
+  ]);
+  expect(sessionStorage.length).toBe(0);
 });
 
 it("normalizes six-character codes without losing leading zeroes or truncating an old long code",async()=>{
@@ -176,25 +238,38 @@ it("resends password codes at the server deadline, handles a 429 and completes w
 
 it.each(["/workspace/models?model=public-model", "//evil.test", "/\\evil.test"])("redirects login only to a whitelisted internal task: %s", async next => {
   route.search = new URLSearchParams({ next, invite: "original-inviter" }).toString();
-  vi.stubGlobal("fetch", vi.fn(async () => response(session))); mount("login");
-  const create = screen.getByRole("link", { name: "创建客户账号" });
-  const signup = new URL(create.getAttribute("href")!, "https://brand.test");
-  expect(signup.searchParams.get("invite")).toBe("original-inviter");
+  const posts: Record<string, string>[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
+    if (String(path).includes("/public/context")) {
+      return response({ brand: session.brand, operator: session.operator, theme: {}, availability: [], payment_methods: [],
+        invitation: { code: "ORIGINAL-INVITER", status: "invalid" } });
+    }
+    posts.push(JSON.parse(String(init?.body)));
+    return response(String(path).endsWith("/email/continue") ? { kind: "password" } : session);
+  }));
+  mount("login");
   fireEvent.change(screen.getByLabelText("邮箱", { exact: true }), { target: { value: "customer@example.test" } });
-  fireEvent.change(screen.getByLabelText("密码", { exact: true }), { target: { value: "customer-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "继续", exact: true }));
+  fireEvent.change(await screen.findByLabelText("密码", { exact: true }), { target: { value: "customer-password" } });
   fireEvent.click(screen.getByRole("button", { name: "登录", exact: true }));
   await waitFor(() => expect(route.push).toHaveBeenCalledWith(next.startsWith("/workspace/models") ? next : "/workspace"));
+  expect(posts).toEqual([
+    { email: "customer@example.test", invite_code: "ORIGINAL-INVITER" },
+    { email: "customer@example.test", password: "customer-password" },
+  ]);
 });
 
 it("asks for a workspace only after credentials match both independent identities", async () => {
  const calls: Record<string,string>[]=[];
- vi.stubGlobal("fetch",vi.fn(async (_path:RequestInfo|URL,init?:RequestInit)=>{
+ vi.stubGlobal("fetch",vi.fn(async (path:RequestInfo|URL,init?:RequestInit)=>{
+  if (String(path).endsWith("/email/continue")) return response({kind:"password"});
   const body=JSON.parse(String(init?.body));calls.push(body);
   return response(body.kind ? session : {kind:"workspace_choice",choices:["customer","staff"]});
  }));
  mount("login"); expect(screen.queryByRole("radio")).toBeNull();
  fireEvent.change(screen.getByLabelText("邮箱",{exact:true}),{target:{value:"customer@example.test"}});
- fireEvent.change(screen.getByLabelText("密码",{exact:true}),{target:{value:"customer-password"}});
+ fireEvent.click(screen.getByRole("button",{name:"继续",exact:true}));
+ fireEvent.change(await screen.findByLabelText("密码",{exact:true}),{target:{value:"customer-password"}});
  fireEvent.click(screen.getByRole("button",{name:"登录",exact:true}));
  const choice=await screen.findByRole("radio",{name:"客户服务"});
  expect(calls[0].kind).toBeUndefined();expect(route.push).not.toHaveBeenCalled();
@@ -204,10 +279,13 @@ it("asks for a workspace only after credentials match both independent identitie
 });
 
 it("sends a newly provisioned employee to change their initial password",async()=>{
- vi.stubGlobal("fetch",vi.fn(async()=>response({kind:"staff",staff:session.customer,workspaces:[],requires_password_change:true,csrf_token:"csrf"})));
+ vi.stubGlobal("fetch",vi.fn(async(path:RequestInfo|URL)=>response(String(path).endsWith("/email/continue")
+   ? {kind:"password"}
+   : {kind:"staff",staff:session.customer,workspaces:[],requires_password_change:true,csrf_token:"csrf"})));
  mount("login");
  fireEvent.change(screen.getByLabelText("邮箱",{exact:true}),{target:{value:"managed@example.test"}});
- fireEvent.change(screen.getByLabelText("密码",{exact:true}),{target:{value:"initial-password-test"}});
+ fireEvent.click(screen.getByRole("button",{name:"继续",exact:true}));
+ fireEvent.change(await screen.findByLabelText("密码",{exact:true}),{target:{value:"initial-password-test"}});
  fireEvent.click(screen.getByRole("button",{name:"登录",exact:true}));
  await waitFor(()=>expect(route.push).toHaveBeenCalledWith("/change-password"));
 });

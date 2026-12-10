@@ -22,6 +22,7 @@ test("route setup reopens the saved route in place while the list refresh is pen
   const f = JSON.parse(readFileSync(fixturePath!, "utf8")), base = `/api/v1/operators/${f.operator_id}`;
   await page.goto("/login");
   await page.getByLabel("邮箱", {exact:true}).fill(f.owner_email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
   await page.getByLabel("密码", {exact:true}).fill(f.owner_password);
   await page.getByRole("button", {name:"登录",exact:true}).click();
   await expect(page).toHaveURL(/\/manage\//, { timeout: 30_000 });

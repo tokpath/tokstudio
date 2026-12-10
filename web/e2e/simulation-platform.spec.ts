@@ -16,6 +16,7 @@ function control(scope: Page | Locator, label: string, exact = false) {
 async function login(page: Page, account: { email: string; password: string }, kind = "staff") {
   await page.goto("/login");
   await control(page, "邮箱", true).fill(account.email);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
   await control(page, "密码", true).fill(account.password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page).toHaveURL(kind === "staff" ? /\/manage\// : /\/workspace/);

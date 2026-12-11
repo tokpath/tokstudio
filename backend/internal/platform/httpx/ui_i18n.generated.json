@@ -800,6 +800,15 @@
     "Tetapkan versi API Gemini SDK kepada v1beta.",
     "ตั้งเวอร์ชัน API ของ Gemini SDK เป็น v1beta"
   ],
+  "Gemini 接口支持文本对话、自定义函数和部分生成参数": [
+    "Gemini 接口支持文本对话、自定义函数和部分生成参数",
+    "The Gemini API supports text conversations, custom functions, and a subset of generation parameters.",
+    "Gemini API はテキストでの会話、カスタム関数、一部の生成パラメーターに対応しています。",
+    "API Gemini поддерживает текстовые диалоги, пользовательские функции и некоторые параметры генерации.",
+    "Gemini API टेक्स्ट में बातचीत, कस्टम फ़ंक्शन और जनरेशन के कुछ पैरामीटर का समर्थन करता है।",
+    "API Gemini menyokong perbualan teks, fungsi tersuai dan beberapa parameter penjanaan.",
+    "Gemini API รองรับการสนทนาแบบข้อความ ฟังก์ชันที่กำหนดเอง และพารามิเตอร์การสร้างบางรายการ"
+  ],
   "Gkash 付款页在新窗口打开，本页会留下来。请先看清付款页金额；不合适就改用其它付款方式。如果已经在 Gkash 付过，请先核实原通道，不要更换。": [
     "Gkash 付款页在新窗口打开，本页会留下来。请先看清付款页金额；不合适就改用其它付款方式。如果已经在 Gkash 付过，请先核实原通道，不要更换。",
     "Gkash opens in a new window and this page stays here. Check the amount there. If it is not right, choose another method. If you already paid in Gkash, verify that payment before changing methods.",

@@ -1,4 +1,12 @@
 {
+  "Gemini 接口支持文本对话、自定义函数和部分生成参数": {
+    "en": "The Gemini API supports text conversations, custom functions, and a subset of generation parameters.",
+    "ja": "Gemini API はテキストでの会話、カスタム関数、一部の生成パラメーターに対応しています。",
+    "ru": "API Gemini поддерживает текстовые диалоги, пользовательские функции и некоторые параметры генерации.",
+    "hi": "Gemini API टेक्स्ट में बातचीत, कस्टम फ़ंक्शन और जनरेशन के कुछ पैरामीटर का समर्थन करता है।",
+    "ms": "API Gemini menyokong perbualan teks, fungsi tersuai dan beberapa parameter penjanaan.",
+    "th": "Gemini API รองรับการสนทนาแบบข้อความ ฟังก์ชันที่กำหนดเอง และพารามิเตอร์การสร้างบางรายการ"
+  },
   "同一幂等编号已用于不同请求": {
     "en": "This idempotency key belongs to a different request.",
     "ja": "この冪等キーは別のリクエストで使用済みです。",

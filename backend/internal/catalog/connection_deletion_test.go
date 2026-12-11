@@ -176,3 +176,18 @@ func TestPostgresSupplierConnectionDeletionRejectsConfirmationForRecreatedLegacy
 		t.Fatalf("old confirmation applied to a new credential: %v", err)
 	}
 }
+
+func TestPostgresRouteConfigurationCanDetachLegacyMissingCredential(t *testing.T) {
+	store := newCommerceTestStore(t)
+	seedCommerceModel(t, store)
+	ctx := t.Context()
+	if err := store.DB.Exec("DELETE FROM tokenhub_provider_credentials WHERE id='credential'").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveRouteConfiguration(ctx, "platform", RouteConfiguration{PublicModelID: "model"}, 0); err != nil {
+		t.Fatalf("could not detach an existing route with a missing credential: %v", err)
+	}
+	if routes, err := store.AdminUpstreams(ctx, "platform", "model"); err != nil || len(routes) != 0 {
+		t.Fatalf("orphaned route remains attached: %+v %v", routes, err)
+	}
+}

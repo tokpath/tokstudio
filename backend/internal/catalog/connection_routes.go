@@ -153,6 +153,9 @@ func (s CommerceCatalog) checkSupplierConnectionRoute(ctx context.Context, route
 	if err := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials c").Select("COALESCE(sc.base_url,'') AS base_url").
 		Joins("LEFT JOIN tokenhub_supplier_connections sc ON sc.credential_id=c.id").Where("c.id=?", route.CredentialID).Take(&connection).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
+			if route.Detached && !route.Enabled {
+				return nil
+			}
 			return ErrInvalidInput
 		}
 		return err

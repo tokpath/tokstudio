@@ -572,15 +572,20 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 					}
 					out.ProviderError = true
 				}
-				usage := measurements.measure(ctx, b, chunk, a.Capability, r)
+				measured := chunk
+				var terminalChatReasoning bool
+				if r.Operation == Chat {
+					measured, terminalChatReasoning = measurements.chatMeteringChunk(chunk)
+				}
+				usage := measurements.measure(ctx, b, measured, a.Capability, r)
 				if b.config.Costs != nil && a.SubscriptionKind == "" {
-					observation := measurements.cost(ctx, b.config.Costs, a, chunk)
+					observation := measurements.cost(ctx, b.config.Costs, a, measured)
 					if observation != nil && (observation.ReportedCost != nil || observation.ReferenceCost != nil || chunk.BifrostImageGenerationStreamResponse != nil) {
 						out.Cost = observation
 					}
 				}
 				terminal := chunk.BifrostResponsesStreamResponse
-				if usage.Reliable || cacheWrites && responseStreamCompletion(terminal) && terminal.Response != nil && terminal.Response.Usage != nil {
+				if usage.Reliable || terminalChatReasoning || cacheWrites && responseStreamCompletion(terminal) && terminal.Response != nil && terminal.Response.Usage != nil {
 					out.Usage = usage
 				}
 				if e != nil {
@@ -625,6 +630,9 @@ func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r
 		out.ProviderError = true
 	}
 	measured := b.measurableResponse(ctx, response, a.Capability)
+	if chat, ok := measured.(*schemas.BifrostChatResponse); ok && r.Operation == Chat {
+		measured = withBilledChatReasoning(chat)
+	}
 	out.Usage = extractBilledUsage(measured, a.Capability, r)
 	if b.config.Costs != nil && a.SubscriptionKind == "" {
 		costResponse := measured

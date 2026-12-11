@@ -20,6 +20,8 @@ type billingStream struct {
 	outputModalities map[string]bool
 	chatInputDetails map[string]any
 	anthropicCache   anthropicCacheEvidence
+	chatWireSeen     bool
+	chatWireUsage    *chatWireUsage
 }
 
 func completedImageEvent(event *schemas.BifrostImageGenerationStreamResponse) bool {

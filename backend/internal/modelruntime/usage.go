@@ -48,8 +48,14 @@ func extractUsage(response any, c Capability) Usage {
 	// their presence as one complete provider usage object; restore canonical
 	// zeros before applying the provider's verified measurement mapping.
 	if llm := llmTokenUsage(response); llm != nil {
-		if llm.PromptTokens < 0 || llm.CompletionTokens < 0 || llm.TotalTokens != llm.PromptTokens+llm.CompletionTokens {
+		if llm.PromptTokens < 0 || llm.CompletionTokens < 0 || llm.TotalTokens < llm.PromptTokens || llm.TotalTokens-llm.PromptTokens != llm.CompletionTokens {
 			return unknown
+		}
+		if c.Operation == Chat && llm.CompletionTokensDetails != nil {
+			reasoning := llm.CompletionTokensDetails.ReasoningTokens
+			if reasoning < 0 || reasoning > llm.CompletionTokens {
+				return unknown
+			}
 		}
 		if _, stream := response.(*schemas.BifrostStreamChunk); stream && llm.TotalTokens == 0 {
 			// Bifrost synthesizes a terminal chat usage object even when the

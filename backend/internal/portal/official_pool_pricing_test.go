@@ -67,15 +67,26 @@ func TestPostgresPoolPricingUsesTheExistingCompleteOfficialOffer(t *testing.T) {
 	if len(rows) != 2 || rows[0].(map[string]any)["values"].(map[string]any)["pricing_components"] != nil {
 		t.Fatal("the model list should load independently of editable prices", rows)
 	}
+	status, drafts, _ := f.call(t, http.MethodPost, "/v1/operators/"+operator+"/public-model-batches", map[string]any{
+		"pool_id": catalog.DefaultModelPoolID, "model_ids": []string{"new-model-with-no-route"},
+	}, uuid.NewString())
+	mustOK(t, status, drafts)
+	draftID := drafts["items"].([]any)[0].(map[string]any)["id"].(string)
+	waitingReasons := map[string]string{partial: "official", draftID: "capabilities"}
 	status, listing, _ = f.call(t, http.MethodGet, endpoint+"?pool_id="+catalog.DefaultModelPoolID+"&price_summary=true&buyer_id="+child.Operator.ID, nil, "")
 	mustOK(t, status, listing)
-	for _, item := range listing["items"].([]any) {
+	rows = listing["items"].([]any)
+	if len(rows) != 3 {
+		t.Fatal("the new model was missing from the buyer's price summaries", rows)
+	}
+	for _, item := range rows {
 		row := item.(map[string]any)
 		summary := row["values"].(map[string]any)["price_summary"].(map[string]any)
 		components := summary["components"].([]any)
-		if row["id"] == partial {
-			if summary["status"] != "missing" || len(components) != 0 {
-				t.Fatal("incomplete official data was displayed as a usable price", summary)
+		if reason, waiting := waitingReasons[row["id"].(string)]; waiting {
+			pending, _ := summary["pending_pool_price"].(map[string]any)
+			if summary["status"] != "missing" || len(components) != 0 || pending["reason"] != reason || pending["multiplier"] != "2" {
+				t.Fatal("the summary should show the inherited multiplier and what the unit price is waiting for", summary)
 			}
 			continue
 		}

@@ -175,6 +175,21 @@ it("keeps one unit per rate group and preserves the source and explicit zero", (
   expect(screen.getByText("0")).toBeTruthy();
 });
 
+const pendingPriceCases = [
+  { reason: "official", label: "缺少可用的官方参考价", allowFollow: false, capabilities: [{ operation: "chat" }] },
+  { reason: "procurement", label: "缺少可用的上级采购价", allowFollow: true, capabilities: [{ operation: "chat" }] },
+  { reason: "capabilities", label: "待配置模型能力", allowFollow: false, capabilities: [] },
+] as const;
+
+it.each(pendingPriceCases)("shows the inherited multiplier while the price waits for $reason", ({ reason, label }) => {
+  const row = { id: "chat", values: { price_summary: {
+    status: "missing", components: [], pending_pool_price: { multiplier: "1.5", reason },
+  } } };
+  render(<PoolModelPriceSummary row={row} />);
+  expect(screen.getByText(`跟随池倍率 × 1.5 · ${label}`)).toBeTruthy();
+  expect(screen.queryByText(/ATG/)).toBeNull();
+});
+
 it("opens a model price editor from the refreshed book and keeps an in-progress edit through later refreshes", async () => {
   const path = "/api/v1/operators/platform/pricing";
   const model = { id: "chat", version: 1, values: {} };
@@ -242,19 +257,18 @@ it("refreshes the full pricing detail until its scheduled publication has applie
   }
 });
 
-it.each([
-  [false, /原厂基准价尚未覆盖当前计量维度/],
-  [true, /缺少匹配计量维度的上级供货价/],
-] as const)("explains the missing pool pricing basis for a follow scope of %s", async (allowFollow, expected) => {
+it.each(pendingPriceCases)("explains the current multiplier and pending $reason in the pricing detail", async ({ allowFollow, capabilities, label }) => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({
     title: "模型与定价", description: "", columns: [], row_operations: [], operations: [],
-    items: [{ id: "chat", values: { inherited_prices: [{ name: "客户零售价", multiplier: "1.5", available: false }] } }],
+    items: [{ id: "chat", status: "disabled", values: { capabilities, inherited_prices: [{ name: "客户零售价", multiplier: "1.5", available: false }] } }],
   })));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <PoolModelPricingDetail operatorID="seller" modelID="chat" viewer={[]} mayEdit={false} allowDownstream={false} allowFollow={allowFollow} onBlockedChange={() => {}} />
   </QueryClientProvider>);
-  expect(await screen.findByText(expected)).toBeTruthy();
-  expect(screen.getByText("尚未定价")).toBeTruthy();
+  expect(await screen.findByText(label)).toBeTruthy();
+  expect(screen.getByText("跟随池倍率 × 1.5")).toBeTruthy();
+  expect(screen.getByText("计费项目有可用的基准价后，系统会按当前倍率自动计算。")).toBeTruthy();
+  expect(screen.queryByText("尚未定价")).toBeNull();
 });
 
 it("restores a model-specific multiplier even when there is no separate price book", async () => {

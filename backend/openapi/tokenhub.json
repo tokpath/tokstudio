@@ -66775,6 +66775,27 @@
           },
           "context_tiered": {
             "type": "boolean"
+          },
+          "pending_pool_price": {
+            "type": "object",
+            "properties": {
+              "multiplier": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "capabilities",
+                  "official",
+                  "procurement"
+                ]
+              }
+            },
+            "required": [
+              "multiplier",
+              "reason"
+            ],
+            "additionalProperties": true
           }
         },
         "required": [

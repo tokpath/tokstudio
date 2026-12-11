@@ -77,6 +77,10 @@ func (a *Application) officialPoolPrices(ctx context.Context, store catalog.Comm
 	if settings.Status != "locked" || settings.AtgPerUnit.Sign() <= 0 || a.Payments == nil {
 		return nil, nil
 	}
+	imageOffers, err := bifrostImagePricingOffers(ctx, store.DB, a.Installation.OperatorID, offers, models)
+	if err != nil {
+		return nil, err
+	}
 	fx := map[string]ledger.Decimal{}
 	prices := make([]catalog.OfficialModelPrice, 0, len(models))
 	for _, model := range models {
@@ -85,56 +89,80 @@ func (a *Application) officialPoolPrices(ctx context.Context, store catalog.Comm
 			continue
 		}
 		rule, directory := officialPriceRule(model, offer)
-		if directory == nil {
-			continue
+		price := catalog.OfficialModelPrice{
+			ModelID: model.ID, ModelVersion: model.Version, Provider: offer.Provider, OfficialModel: offer.ID,
+			SourceVersion: offer.Version, SourceURL: offer.SourceURL, Currency: offer.Pricing.Currency, Rule: rule, Directory: directory,
 		}
-		rate, exists := fx[offer.Pricing.Currency]
+		if directory == nil {
+			price, exists = imageOffers[model.ID]
+			if !exists {
+				continue
+			}
+		}
+		rate, exists := fx[price.Currency]
 		if !exists {
-			rate, err = a.Payments.WithDB(store.DB).ReferenceExchangeRate(ctx, offer.Pricing.Currency, settings.Currency, cachedFX)
+			rate, err = a.Payments.WithDB(store.DB).ReferenceExchangeRate(ctx, price.Currency, settings.Currency, cachedFX)
 			if err != nil && !errors.Is(err, payments.ErrQuoteUnavailable) {
 				return nil, err
 			}
-			fx[offer.Pricing.Currency] = rate
+			fx[price.Currency] = rate
 		}
 		if rate.Sign() <= 0 {
 			continue
 		}
 		factor := new(big.Rat).Mul(rate.Rat(), settings.AtgPerUnit.Rat())
-		prices = append(prices, catalog.OfficialModelPrice{
-			ModelID: model.ID, ModelVersion: model.Version, Provider: offer.Provider, OfficialModel: offer.ID,
-			SourceVersion: offer.Version, SourceURL: offer.SourceURL, Currency: offer.Pricing.Currency, Rule: rule, Directory: directory,
-			FactorNumerator: factor.Num().String(), FactorDenominator: factor.Denom().String(),
-		})
+		price.FactorNumerator, price.FactorDenominator = factor.Num().String(), factor.Denom().String()
+		prices = append(prices, price)
 	}
 	return prices, nil
 }
 
 type officialPricingOffer struct {
 	modelpricing.DirectoryModel
-	fingerprint string
+	fingerprint      string
+	selectedProvider string
+	selectedModel    string
+	routeModel       string // An unreferenced upstream ID shared by all enabled routes with the same OpenAI cost model.
 }
 
 // Keep the chosen first-party identity even when the directory has no quote.
-// An explicit identity wins, followed by a verified snapshot and the route reference.
+// An explicit identity wins, followed by a verified snapshot, a shared route
+// reference and an exact directory match for the shared upstream model ID.
 func officialPricingOffers(ctx context.Context, db *gorm.DB, ids []string) (map[string]officialPricingOffer, error) {
 	var rows []struct {
-		ID          string
-		Definition  json.RawMessage
-		Version     string
-		Fingerprint string
+		ID               string
+		Definition       json.RawMessage
+		Version          string
+		Fingerprint      string
+		SelectedProvider string
+		SelectedModel    string
+		RouteModel       string
 	}
 	err := db.WithContext(ctx).Raw(`
-WITH bindings AS (
- SELECT u.public_model_id,s.definition->>'reference_provider' AS provider,s.definition->>'reference_model' AS model
- FROM tokenhub_upstreams u LEFT JOIN tokenhub_supplier_models s ON s.id=u.definition->>'supplier_model_id'
- WHERE u.public_model_id IN ? AND u.definition->>'enabled'='true' AND COALESCE(u.definition->>'route_detached','false')='false'
+WITH models AS (
+ SELECT id,definition FROM tokenhub_public_models WHERE id IN ? AND archived_at IS NULL
+), bindings AS (
+ SELECT u.public_model_id,NULLIF(s.definition->>'reference_provider','') AS provider,
+  NULLIF(s.definition->>'reference_model','') AS model,NULLIF(u.definition->>'model','') AS route_model,
+  u.definition->>'cost_provider' AS cost_provider,u.definition->>'cost_model' AS cost_model
+ FROM models m JOIN tokenhub_upstreams u ON u.public_model_id=m.id AND u.definition->>'identity'=m.definition->>'identity'
+ LEFT JOIN tokenhub_supplier_models s ON s.id=u.definition->>'supplier_model_id'
+ WHERE u.definition->>'enabled'='true' AND COALESCE(u.definition->>'route_detached','false')='false'
 ), refs AS (
  SELECT public_model_id,min(provider) AS provider,min(model) AS model FROM bindings GROUP BY public_model_id
- HAVING count(*)=count(NULLIF(provider,'')) AND count(*)=count(NULLIF(model,'')) AND min(provider)=max(provider) AND min(model)=max(model)
+ HAVING count(*)=count(provider) AND count(*)=count(model) AND min(provider)=max(provider) AND min(model)=max(model)
+), unreferenced AS (
+ SELECT public_model_id,min(route_model) AS model,
+  bool_and(COALESCE(cost_provider='openai' AND cost_model=route_model,false)) AS openai_cost_model
+ FROM bindings GROUP BY public_model_id
+ HAVING count(provider)=0 AND count(model)=0 AND count(*)=count(route_model) AND min(route_model)=max(route_model)
 )
-SELECT m.id,d.definition,settings.version,md5(COALESCE(d.definition->'pricing','{}'::jsonb)::text) AS fingerprint
-FROM tokenhub_public_models m
+SELECT m.id,d.definition,settings.version,md5(COALESCE(d.definition->'pricing','{}'::jsonb)::text) AS fingerprint,
+ chosen.provider AS selected_provider,chosen.model AS selected_model,
+ CASE WHEN chosen.provider IS NULL AND exact.matches=0 AND unr.openai_cost_model THEN unr.model END AS route_model
+FROM models m
 LEFT JOIN refs r ON r.public_model_id=m.id
+LEFT JOIN unreferenced unr ON unr.public_model_id=m.id
 LEFT JOIN LATERAL (
  SELECT p.definition->>'provider' AS provider,p.definition->>'official_model' AS model
  FROM tokenhub_official_model_prices p
@@ -142,27 +170,37 @@ LEFT JOIN LATERAL (
  AND NULLIF(p.definition->>'provider','') IS NOT NULL AND NULLIF(p.definition->>'official_model','') IS NOT NULL
  ORDER BY (p.effective_at<=CURRENT_TIMESTAMP) DESC,p.effective_at DESC LIMIT 1
 ) verified ON TRUE
-CROSS JOIN LATERAL (
+LEFT JOIN LATERAL (
+ SELECT min(provider) AS provider,min(model_id) AS model,count(*) AS matches FROM model_directory_rows
+ WHERE model_id=unr.model OR provider||'/'||model_id=unr.model
+) exact ON TRUE
+LEFT JOIN LATERAL (
  SELECT candidate.provider,candidate.model
  FROM (VALUES (1,m.definition->>'official_provider',m.definition->>'official_model'),
-  (2,verified.provider,verified.model),(3,r.provider,r.model)) candidate(priority,provider,model)
+  (2,verified.provider,verified.model),(3,r.provider,r.model),
+  (4,CASE WHEN exact.matches=1 THEN exact.provider END,exact.model)) candidate(priority,provider,model)
  WHERE NULLIF(candidate.provider,'') IS NOT NULL AND NULLIF(candidate.model,'') IS NOT NULL
  ORDER BY candidate.priority LIMIT 1
-) chosen
-JOIN model_directory_rows d ON d.provider=chosen.provider AND d.model_id=chosen.model
+) chosen ON TRUE
+LEFT JOIN model_directory_rows d ON d.provider=chosen.provider AND d.model_id=chosen.model
 CROSS JOIN model_directory_settings settings
-WHERE m.id IN ? AND m.archived_at IS NULL AND settings.id='platform'`, ids, catalog.VerifiedFirstPartyPricePrefix, ids).Scan(&rows).Error
+WHERE settings.id='platform' AND (chosen.provider IS NOT NULL OR exact.matches=0 AND unr.openai_cost_model)`, ids, catalog.VerifiedFirstPartyPricePrefix).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
 	out := make(map[string]officialPricingOffer, len(rows))
 	for _, row := range rows {
-		var offer modelpricing.DirectoryModel
-		if err := json.Unmarshal(row.Definition, &offer); err != nil {
-			return nil, err
+		offer := officialPricingOffer{
+			fingerprint: row.Fingerprint, selectedProvider: row.SelectedProvider,
+			selectedModel: row.SelectedModel, routeModel: row.RouteModel,
 		}
-		offer.Version = row.Version
-		out[row.ID] = officialPricingOffer{DirectoryModel: offer, fingerprint: row.Fingerprint}
+		if len(row.Definition) != 0 {
+			if err := json.Unmarshal(row.Definition, &offer.DirectoryModel); err != nil {
+				return nil, err
+			}
+			offer.Version = row.Version
+		}
+		out[row.ID] = offer
 	}
 	return out, nil
 }

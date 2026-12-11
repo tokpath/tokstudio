@@ -26,6 +26,9 @@ export const PoolModelPriceSummarySchema = z.object({
   status: z.enum(["inherited", "override", "promotion", "missing"]),
   components: z.array(z.object({ component: z.string(), label: z.string(), amount_atg: z.string(), per: z.string(), unit: z.string() })),
   context_tiered: z.boolean().optional(),
+  pending_pool_price: z.object({
+    multiplier: z.string(), reason: z.enum(["capabilities", "official", "procurement"]),
+  }).optional(),
 });
 export const PricingPoolSchema = ModelPoolSchema.extend({
   listed: z.boolean().optional(),

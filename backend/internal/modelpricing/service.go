@@ -37,6 +37,8 @@ import (
 //go:embed migrate/*.sql
 var migrations embed.FS
 
+const BifrostSourceURL = "https://getbifrost.ai/datasheet"
+
 func Migrations() (string, fs.FS) { f, _ := fs.Sub(migrations, "migrate"); return "model_pricing", f }
 
 var ErrInput = errors.New("invalid model pricing input")
@@ -151,7 +153,7 @@ func (s *Service) RunSync(ctx context.Context) error {
 		if !cfg.syncDue(now) {
 			return nil
 		}
-		source := "https://getbifrost.ai/datasheet"
+		source := BifrostSourceURL
 		if s.AllowTestLoopback && s.TestSourceURL != "" {
 			source = s.TestSourceURL
 		}
@@ -184,7 +186,10 @@ func (s *Service) RunSync(ctx context.Context) error {
 		if e = tx.CreateInBatches(saved, 200).Error; e != nil {
 			return e
 		}
-		return tx.Model(&Settings{}).Where("id='platform'").Updates(map[string]any{"sheet_version": version, "last_attempt_at": now, "last_success_at": now, "last_error": "", "sync_requested": false}).Error
+		if e = tx.Model(&Settings{}).Where("id='platform'").Updates(map[string]any{"sheet_version": version, "last_attempt_at": now, "last_success_at": now, "last_error": "", "sync_requested": false}).Error; e != nil {
+			return e
+		}
+		return tx.Model(&DirectorySettings{}).Where("id='platform'").UpdateColumn("price_projection_requested_version", gorm.Expr("price_projection_requested_version + 1")).Error
 	})
 }
 

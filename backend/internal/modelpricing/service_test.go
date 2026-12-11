@@ -59,6 +59,14 @@ func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
 	if e != nil || cfg.LastSuccessAt == nil || cfg.LastError != "" || cfg.SheetVersion == "" {
 		t.Fatal(cfg, e)
 	}
+	assertProjectionRequestedOnce := func() {
+		t.Helper()
+		directory, err := s.DirectorySettings(ctx)
+		if err != nil || directory.PriceProjectionRequestedVersion != 1 || directory.PriceProjectionCompletedVersion != 0 {
+			t.Fatal("expected the updated sheet to queue one durable official price projection", directory, err)
+		}
+	}
+	assertProjectionRequestedOnce()
 	rows, e := s.Rows(ctx, "")
 	if e != nil || len(rows) != 1 {
 		t.Fatal(rows, e)
@@ -83,6 +91,7 @@ func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
 	if broken.LastError == "" || broken.SheetVersion != cfg.SheetVersion || broken.LastSuccessAt == nil {
 		t.Fatal("failed feed erased last good sheet", broken)
 	}
+	assertProjectionRequestedOnce()
 	rows, _ = s.Rows(ctx, "")
 	if len(rows) != 1 {
 		t.Fatal("failed sync erased cache")
@@ -105,6 +114,7 @@ func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
 	if e = db.Raw("SELECT xmin::text FROM model_pricing_rows").Row().Scan(&currentVersion); e != nil || originalVersion != currentVersion {
 		t.Fatal("identical sheet rewrote its price rows", originalVersion, currentVersion, e)
 	}
+	assertProjectionRequestedOnce()
 }
 func TestPostgresActualCostRegistrationStaysSimpleAndScoped(t *testing.T) {
 	db := dbtest.New(t)

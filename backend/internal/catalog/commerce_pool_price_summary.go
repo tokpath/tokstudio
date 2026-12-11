@@ -13,9 +13,15 @@ import (
 )
 
 type PoolModelPriceSummary struct {
-	Status        string                      `json:"status"`
-	Components    []PoolPriceSummaryComponent `json:"components"`
-	ContextTiered bool                        `json:"context_tiered,omitempty"`
+	Status           string                      `json:"status"`
+	Components       []PoolPriceSummaryComponent `json:"components"`
+	ContextTiered    bool                        `json:"context_tiered,omitempty"`
+	PendingPoolPrice *PendingPoolPrice           `json:"pending_pool_price,omitempty"`
+}
+
+type PendingPoolPrice struct {
+	Multiplier string `json:"multiplier"`
+	Reason     string `json:"reason"`
 }
 
 type PoolPriceSummaryComponent struct {
@@ -130,19 +136,24 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 		return nil, err
 	}
 	resolver := PriceResolver{Source: source}
+	priceBasis := "official"
+	if len(chain) > 0 {
+		priceBasis = "procurement"
+	}
+	poolRule := source.rules[scope.Key()].Rule
 	for _, model := range models {
 		summary := PoolModelPriceSummary{Status: "missing", Components: []PoolPriceSummaryComponent{}}
 		price, err := resolver.Resolve(ctx, scope, model.ID, at)
 		if err != nil && !errors.Is(err, ErrPriceUnavailable) {
 			return nil, err
 		}
+		versions := source.models[poolSummaryModelKey{scope.Key(), model.ID}]
+		_, hasLegacyOverride := poolRule.ModelMultipliers[model.ID]
 		if err == nil && (price.CoversModel(model) || price.CoversAnyRoutedOperation(model)) {
 			summary.Status = "inherited"
-			key := poolSummaryModelKey{scope.Key(), model.ID}
-			_, hasLegacyOverride := source.rules[key.scope].Rule.ModelMultipliers[model.ID]
 			if first := price.Lineage[0]; first.Layer == "promotion" {
 				summary.Status = "promotion"
-			} else if hasLegacyOverride || slices.ContainsFunc(source.models[key], func(v PriceVersion) bool { return v.ID == first.VersionID }) {
+			} else if hasLegacyOverride || slices.ContainsFunc(versions, func(v PriceVersion) bool { return v.ID == first.VersionID }) {
 				summary.Status = "override"
 			}
 			summary.ContextTiered = len(price.ContextTiers) > 0
@@ -150,6 +161,12 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 			if err != nil {
 				return nil, err
 			}
+		} else if !hasLegacyOverride && !slices.ContainsFunc(versions, func(v PriceVersion) bool { return v.Rule.Mode != "inherit" }) {
+			reason := priceBasis
+			if model.AwaitingCapabilities() {
+				reason = "capabilities"
+			}
+			summary.PendingPoolPrice = &PendingPoolPrice{Multiplier: poolRule.Multiplier, Reason: reason}
 		}
 		out[model.ID] = summary
 	}

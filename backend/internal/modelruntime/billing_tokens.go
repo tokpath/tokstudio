@@ -27,10 +27,12 @@ func readTokenFacts(response any, c Capability, body map[string]any, nativeDetai
 	inputReported := true
 	if op != Chat && op != Embedding && op != Responses {
 		fields, _ := body["usage"].(map[string]any)
-		if total, ok := numeric(fields["total_tokens"]); !ok || total.Sign() == 0 {
+		if total, ok := numeric(fields["total_tokens"]); op.IsImage() || !ok || total.Sign() == 0 {
 			native := nativeBody(body)
 			if reported, ok := native["usage"].(map[string]any); ok {
-				fields = reported
+				if total, valid := numeric(reported["total_tokens"]); valid && total.Sign() > 0 {
+					fields = reported
+				}
 			}
 		}
 		total, ok := numeric(fields["total_tokens"])

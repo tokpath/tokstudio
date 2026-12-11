@@ -83,7 +83,7 @@ func (a *Application) publishModelPricing(ctx context.Context, tx *gorm.DB, op o
 		in.Billing = *billing
 	}
 	if book == nil && books == nil {
-		return publishBillingTemplates(ctx, op.ID, controller, in)
+		return a.publishBillingTemplates(ctx, op.ID, controller, in)
 	}
 	if book != nil {
 		books = []catalog.PriceVersion{*book}
@@ -186,7 +186,7 @@ func publishPriceBatch(ctx context.Context, tx *gorm.DB, operator string, contro
 	return commandResult(prices[0].ID, "published"), nil
 }
 
-func publishBillingTemplates(ctx context.Context, operator string, controller catalog.ChangeController, in catalog.ModelPricingPublication) (any, error) {
+func (a *Application) publishBillingTemplates(ctx context.Context, operator string, controller catalog.ChangeController, in catalog.ModelPricingPublication) (any, error) {
 	if _, err := controller.Catalog.LockRevisionForWrite(ctx); err != nil {
 		return nil, err
 	}
@@ -208,6 +208,9 @@ func publishBillingTemplates(ctx context.Context, operator string, controller ca
 		err = controller.Catalog.SavePublicModel(ctx, operator, model, in.ExpectedVersion)
 		if errors.Is(err, catalog.ErrChangeNotice) {
 			return nil, catalog.ErrEffectiveTimeRequired
+		}
+		if err == nil {
+			err = a.refreshOfficialPoolPrices(ctx, controller.Catalog.DB, true, []string{model.ID})
 		}
 		return commandResult(model.ID, "saved"), err
 	}

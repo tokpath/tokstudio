@@ -692,6 +692,17 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 			if model.Version != price.ModelVersion {
 				return false, ErrCatalogVersion
 			}
+			var adoptBilling bool
+			if price.fromBifrostImage() {
+				model, adoptBilling = BifrostImageBillingModel(model)
+				allowed, err := store.canRefreshBifrostImagePrice(ctx, model, price, adoptBilling)
+				if err != nil {
+					return false, err
+				}
+				if !allowed {
+					continue
+				}
+			}
 			if price.Directory != nil {
 				pending, err := store.officialPricePublicationPending(ctx, model, now)
 				if err != nil {
@@ -788,6 +799,13 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 			if changedExistingRates {
 				price.EffectiveAt = now.Add(5 * time.Minute)
 				version.EffectiveAt = price.EffectiveAt
+			}
+			if adoptBilling {
+				// The write lock protects the first measuring contract and offer
+				// from concurrent edits or admission during the transition.
+				if err := store.savePublicModel(context.WithValue(ctx, catalogApplyKey{}, true), actor, model, model.Version); err != nil {
+					return false, err
+				}
 			}
 			if err := store.insertOfficialModelPrice(ctx, price); err != nil {
 				return false, err

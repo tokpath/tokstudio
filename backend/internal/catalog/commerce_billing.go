@@ -189,6 +189,7 @@ func (s CommerceCatalog) UpdateBilling(ctx context.Context, actor, id string, op
 		m.Billing = map[modelruntime.Operation]modelruntime.BillingProfile{}
 	}
 	m.Billing[op] = profile
+	m.BillingCustomized = true
 	return s.SavePublicModel(ctx, actor, m, expected)
 }
 

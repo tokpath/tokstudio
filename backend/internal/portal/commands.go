@@ -773,6 +773,9 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 			out, e := controller.EmergencyDisablePublicModel(ctx, op.ID, in.Model.ID, in.Evidence, in.Expected)
 			return commandResult(out.ID, out.State), e
 		}
+		if len(in.Model.Billing) > 0 {
+			in.Model.BillingCustomized = true
+		}
 		// Opening and closing happen on the list switch. Saving the form keeps
 		// the current availability, and a new model stays closed.
 		if in.Expected == 0 {
@@ -907,7 +910,7 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 			if in.Billing == nil {
 				return nil, catalog.ErrInvalidInput
 			}
-			return publishBillingTemplates(ctx, op.ID, controller, catalog.ModelPricingPublication{
+			return a.publishBillingTemplates(ctx, op.ID, controller, catalog.ModelPricingPublication{
 				ModelID: in.ModelID, ExpectedVersion: in.Expected, Operations: []modelruntime.Operation{in.Operation},
 				Billing: *in.Billing, EffectiveAt: in.EffectiveAt, Evidence: in.Evidence,
 			})

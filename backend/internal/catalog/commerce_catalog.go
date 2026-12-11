@@ -129,6 +129,7 @@ type PublicModel struct {
 	ArchivedAt        *time.Time                                             `json:"archived_at,omitempty"`
 	ArchiveVersion    uint64                                                 `json:"archive_version"`
 	Billing           map[modelruntime.Operation]modelruntime.BillingProfile `json:"billing"`
+	BillingCustomized bool                                                   `json:"billing_customized,omitempty"`
 	ID                string                                                 `json:"id"`
 	PoolID            string                                                 `json:"pool_id"`
 	CallName          string                                                 `json:"call_name"`
@@ -257,6 +258,9 @@ func (s CommerceCatalog) mutateIfChanged(ctx context.Context, fn func(CommerceCa
 	})
 }
 func (s CommerceCatalog) SavePublicModel(ctx context.Context, actor string, in PublicModel, expected uint64) error {
+	if expected == 0 && len(in.Billing) > 0 {
+		in.BillingCustomized = true
+	}
 	return s.mutate(ctx, func(tx CommerceCatalog) error { return tx.savePublicModel(ctx, actor, in, expected) })
 }
 
@@ -349,6 +353,7 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 		if in.Billing == nil {
 			in.Billing = old.Billing
 		}
+		in.BillingCustomized = in.BillingCustomized || old.BillingCustomized
 		if in.Identity == "" {
 			in.Identity = old.Identity
 		}

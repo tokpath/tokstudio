@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -200,7 +201,9 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 	}()
 	bc := schemas.NewBifrostContext(ctx, schemas.NoDeadline)
 	cacheWrites := a.Capability.Billing != nil && a.Capability.Billing.hasCacheWrite()
-	if r.Operation == Video || r.Operation == VideoRetrieve || a.Provider == "openrouter" ||
+	imageTokenInput := a.Provider == "openai" && r.Operation.IsImage() && a.Capability.Billing != nil &&
+		slices.ContainsFunc(a.Capability.Billing.Input, func(item BillingItem) bool { return item.Template == "tokens" })
+	if imageTokenInput || r.Operation == Video || r.Operation == VideoRetrieve || a.Provider == "openrouter" ||
 		r.Operation == Chat && r.Stream || cacheWrites && (r.Operation == Chat || r.Operation == Responses) {
 		bc.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
 		bc.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
@@ -553,6 +556,9 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 					}
 					return executionFailure(out, chunk.BifrostError)
 				}
+				if image := chunk.BifrostImageGenerationStreamResponse; imageTokenInput && image != nil {
+					retainNativeImageUsage(&image.ExtraFields, completedImageEvent(image))
+				}
 				if err = verifyRouting(chunk, a); err != nil {
 					out.State = "outcome_unknown"
 					out.ErrorCode = "route_contract_violation"
@@ -595,6 +601,9 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 				}
 			}
 		}
+	}
+	if image, ok := response.(*schemas.BifrostImageGenerationResponse); imageTokenInput && ok && image != nil {
+		retainNativeImageUsage(&image.ExtraFields, true)
 	}
 	if err = verifyRouting(response, a); err != nil {
 		out.State = "outcome_unknown"

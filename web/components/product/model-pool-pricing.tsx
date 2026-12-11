@@ -54,11 +54,20 @@ function usePanelCommand(path: string, onBlockedChange: (blocked: boolean) => vo
   return { command, locked };
 }
 
+const pendingPoolPriceLabels = {
+  capabilities: "待配置模型能力",
+  official: "缺少可用的官方参考价",
+  procurement: "缺少可用的上级采购价",
+} as const;
+
 export function PoolModelPriceSummary({ row }: { row: Entity }) {
   const { t, locale } = useI18n();
   const result = PoolModelPriceSummarySchema.safeParse(row.values.price_summary);
   if (!result.success) return null;
-  const { status, components, context_tiered: tiered } = result.data;
+  const { status, components, context_tiered: tiered, pending_pool_price: pending } = result.data;
+  if (status === "missing" && pending) return <p className="mt-1 text-xs text-hold">
+    {t("跟随池倍率 × {multiplier}", { multiplier: pending.multiplier })} · {t(pendingPoolPriceLabels[pending.reason])}
+  </p>;
   const label = { inherited: "继承池价格", override: "模型独立价格", promotion: "限时促销价", missing: "尚未定价" }[status];
   const groups = new Map<string, typeof components>();
   for (const item of components) {
@@ -143,7 +152,7 @@ export function ModelPoolPricingForm({ operatorID, pool, allowDownstream, offici
   return <form onSubmit={submit} className="space-y-4">
     <fieldset disabled={locked || !!command.result} className="space-y-4">
       <legend className="sr-only">{t("设置池倍率")}</legend>
-      <p className="text-sm text-ink-secondary">{t(officialBasis ? "以官方参考价为基准" : "以上级供货价为基准")}</p>
+      <p className="text-sm text-ink-secondary">{t(officialBasis ? "以官方参考价为基准" : "以向上级采购该模型的单价为基准")}</p>
       <PoolTargetList targets={available} selected={selected} onSelect={matching => setSelected(previous => new Set([...previous, ...matching.map(target => target.buyer_id || "")]))}
         onClear={() => { setSelected(new Set()); setSharedDraft(undefined); setIndividual({}); setCustomize(false); }}>{target => {
         const id = target.buyer_id || "";
@@ -338,6 +347,16 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
   const promotion = active.find(book => book.price.layer === "promotion");
   const current = promotion || regular;
   const prices = current?.price || pricingObject(inheritedTarget?.price);
+  const poolPriceUnavailable = !current && inheritedTarget?.available === false;
+  const needsBasis = inheritedTarget?.available === false && (!current || pricingObject(current.price.rule).mode === "follow");
+  const multiplier = String(inheritedTarget?.multiplier || "1");
+  let priceLabel = `${t("继承池价格")} × ${multiplier}`;
+  if (promotion) priceLabel = t("限时促销价");
+  else if (regular) priceLabel = t("模型独立价格");
+  else if (inheritedTarget?.overridden === true) priceLabel = `${t("模型独立价格")} × ${multiplier}`;
+  else if (poolPriceUnavailable) priceLabel = t("跟随池倍率 × {multiplier}", { multiplier });
+  const pendingReason = row?.status === "disabled" && Array.isArray(row.values.capabilities) && !row.values.capabilities.length
+    ? "capabilities" : allowFollow ? "procurement" : "official";
   const targets = [...new Map(inherited.map(target => [String(target.buyer_id || ""), String(target.name || "")])).entries()];
   const meters = new Map([...records(row?.values.current_pricing_components), ...records(row?.values.pricing_components)].map(meter => [meter.key, meter.label]));
   async function openEditor(mode: "adjust" | "restore") {
@@ -384,12 +403,13 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
             </select>
           </label>}
           <div className="space-y-2">
-            {prices.rule && <p className="text-sm font-medium">{promotion ? t("限时促销价") : regular ? t("模型独立价格") : `${t(inheritedTarget?.overridden === true ? "模型独立价格" : "继承池价格")} × ${String(inheritedTarget?.multiplier || "1")}`}
+            {(prices.rule || poolPriceUnavailable) && <p className="text-sm font-medium">{priceLabel}
               {promotion?.price.ends_at && <span className="ml-2 text-xs font-normal text-ink-secondary">{t("结束时间")} <When value={String(promotion.price.ends_at)} /></span>}</p>}
-            {rates(prices)}
-            {inheritedTarget?.available === false && <p className="text-sm leading-6 text-ink-secondary">{t(allowFollow
-              ? "当前售价对象缺少匹配计量维度的上级供货价。取得供货价后，可使用池倍率或恢复跟随。"
-              : "原厂基准价尚未覆盖当前计量维度。配齐后可使用池倍率或恢复池价格，也可先单独为模型定价。")}</p>}
+            {!poolPriceUnavailable && rates(prices)}
+            {needsBasis && <div className="text-sm leading-6">
+              <p className="text-hold">{t(pendingPoolPriceLabels[pendingReason])}</p>
+              <p className="text-ink-secondary">{t("计费项目有可用的基准价后，系统会按当前倍率自动计算。")}</p>
+            </div>}
           </div>
           {scopedBooks.filter(book => book.status === "scheduled").map((book, index) => <section key={String(book.price.id || index)} className="space-y-2 border-t border-hairline pt-3">
             <h3 className="text-sm font-medium">{t(book.price.layer === "promotion" ? "限时促销价" : "模型独立价格")} · {t("待生效")}</h3>

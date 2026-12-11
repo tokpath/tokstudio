@@ -427,6 +427,7 @@ func ApplyModelPricingProfile(model *PublicModel, operations []modelruntime.Oper
 	for _, operation := range operations {
 		model.Billing[operation] = profile
 	}
+	model.BillingCustomized = true
 	return nil
 }
 

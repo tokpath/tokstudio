@@ -5714,15 +5714,6 @@
     "dan ke atas",
     "ขึ้นไป"
   ],
-  "以上级供货价为基准": [
-    "以上级供货价为基准",
-    "Based on your upstream purchase prices",
-    "上位事業者からの仕入価格を基準にします",
-    "На основе ваших закупочных цен",
-    "आपके ऊपरी आपूर्तिकर्ता की खरीद कीमतों के आधार पर",
-    "Berdasarkan harga belian daripada pembekal anda",
-    "อ้างอิงราคาที่ซื้อจากผู้ให้บริการต้นทาง"
-  ],
   "以下事项完成后可以接管；正常在途业务会自动重新检查。": [
     "以下事项完成后可以接管；正常在途业务会自动重新检查。",
     "Takeover can proceed once these items are resolved. Work in progress is checked again automatically.",
@@ -5767,6 +5758,15 @@
     "मूल ऑर्डर की निधि स्थिति का पालन करें",
     "Ikuti status dana pesanan asal",
     "ดำเนินการตามสถานะเงินทุนของคำสั่งซื้อเดิม"
+  ],
+  "以向上级采购该模型的单价为基准": [
+    "以向上级采购该模型的单价为基准",
+    "Based on the unit price you pay your upstream supplier for each model",
+    "各モデルの上位事業者からの仕入単価を基準にします",
+    "На основе закупочной цены за единицу использования каждой модели у вышестоящего поставщика",
+    "हर मॉडल के लिए अपने आपूर्तिकर्ता को दी जाने वाली प्रति इकाई कीमत के आधार पर",
+    "Berdasarkan harga seunit yang anda bayar kepada pembekal huluan bagi setiap model",
+    "อ้างอิงราคาต่อหน่วยที่คุณจ่ายให้ผู้จัดหาต้นทางสำหรับแต่ละโมเดล"
   ],
   "以官方参考价为基准": [
     "以官方参考价为基准",
@@ -11680,15 +11680,6 @@
     "मूल सटीक परिसंपत्ति कोड",
     "Kod aset asal yang tepat",
     "รหัสสินทรัพย์เดิมที่แน่นอน"
-  ],
-  "原厂基准价尚未覆盖当前计量维度。配齐后可使用池倍率或恢复池价格，也可先单独为模型定价。": [
-    "原厂基准价尚未覆盖当前计量维度。配齐后可使用池倍率或恢复池价格，也可先单独为模型定价。",
-    "The current billing meters need a complete first-party rate. Once available, you can use the pool multiplier or restore pool pricing. You can also price this model separately.",
-    "現在の計量項目に対応する提供元価格がまだ揃っていません。揃うとプール倍率を適用したり、プール価格に戻したりできます。モデルごとの価格も設定できます。",
-    "Для текущих единиц учёта нужен полный тариф производителя. Когда он появится, можно применить множитель пула или восстановить тариф пула. Цену модели также можно задать отдельно.",
-    "मौजूदा बिलिंग इकाइयों के लिए मूल प्रदाता की पूरी दर चाहिए। दर मिलने पर पूल गुणक लागू करें या पूल मूल्य बहाल करें। मॉडल का अलग मूल्य भी तय किया जा सकता है।",
-    "Meter pengebilan semasa memerlukan kadar lengkap daripada penyedia asal. Setelah tersedia, gunakan pengganda kumpulan atau pulihkan harga kumpulan. Anda juga boleh menetapkan harga model ini secara berasingan.",
-    "รายการวัดการใช้งานปัจจุบันต้องมีราคาจากผู้ให้บริการต้นทางครบถ้วน เมื่อราคาพร้อมแล้วจึงใช้ตัวคูณพูลหรือกลับไปใช้ราคาพูลได้ คุณยังตั้งราคาโมเดลนี้แยกต่างหากได้"
   ],
   "原厂模型目录": [
     "原厂模型目录",
@@ -23435,15 +23426,6 @@
     "Log masuk Google tidak diaktifkan untuk domain jenama ini",
     "ยังไม่ได้เปิดใช้การลงชื่อเข้าใช้ด้วย Google สำหรับโดเมนแบรนด์นี้"
   ],
-  "当前售价对象缺少匹配计量维度的上级供货价。取得供货价后，可使用池倍率或恢复跟随。": [
-    "当前售价对象缺少匹配计量维度的上级供货价。取得供货价后，可使用池倍率或恢复跟随。",
-    "This pricing audience needs an upstream supply rate that covers the billing meters. Once available, you can use the pool multiplier or resume following the supply rate.",
-    "現在の価格対象には、計量項目に対応する上位事業者の供給価格が必要です。設定後にプール倍率を適用したり、供給価格への連動に戻したりできます。",
-    "Для этой группы покупателей нужен тариф поставщика, покрывающий текущие единицы учёта. После его получения можно применить множитель пула или вернуться к тарифу поставщика.",
-    "इस मूल्य समूह के लिए ऊपरी आपूर्तिकर्ता की ऐसी दर चाहिए जो बिलिंग इकाइयों को कवर करे। दर मिलने पर पूल गुणक लागू करें या आपूर्ति दर का पालन फिर शुरू करें।",
-    "Kumpulan penerima harga ini memerlukan kadar bekalan daripada pihak huluan yang meliputi meter pengebilan. Setelah tersedia, gunakan pengganda kumpulan atau sambung mengikuti kadar bekalan.",
-    "กลุ่มผู้ซื้อที่เลือกต้องมีราคาจากผู้จัดหาต้นทางที่ครอบคลุมรายการวัดการใช้งาน เมื่อราคาพร้อมแล้วจึงใช้ตัวคูณพูลหรือกลับไปอิงราคาผู้จัดหาได้"
-  ],
   "当前域名没有已验证并启用的品牌": [
     "当前域名没有已验证并启用的品牌",
     "No verified and enabled brand for the current domain",
@@ -24559,6 +24541,15 @@
     "कॉन्फ़िगर करने वाले क्रेडेंशियल",
     "Kelayakan untuk dikonfigurasi",
     "ข้อมูลรับรองที่ต้องตั้งค่า"
+  ],
+  "待配置模型能力": [
+    "待配置模型能力",
+    "Awaiting model capability setup",
+    "モデルの機能設定待ち",
+    "Ожидается настройка возможностей модели",
+    "मॉडल क्षमताओं के कॉन्फ़िगरेशन की प्रतीक्षा है",
+    "Menunggu persediaan keupayaan model",
+    "รอกำหนดความสามารถของโมเดล"
   ],
   "微信API v3加密密钥": [
     "微信API v3加密密钥",
@@ -42929,6 +42920,24 @@
     "Edit tetapan",
     "แก้ไขการตั้งค่า"
   ],
+  "缺少可用的上级采购价": [
+    "缺少可用的上级采购价",
+    "No applicable upstream purchase price",
+    "適用できる上位事業者からの仕入価格がありません",
+    "Нет применимой закупочной цены у вышестоящего поставщика",
+    "आपूर्तिकर्ता से खरीद की लागू कीमत उपलब्ध नहीं है",
+    "Tiada harga belian huluan yang terpakai",
+    "ยังไม่มีราคาจัดซื้อจากผู้จัดหาต้นทางที่ใช้ได้"
+  ],
+  "缺少可用的官方参考价": [
+    "缺少可用的官方参考价",
+    "No applicable official reference price",
+    "適用できる公式参考価格がありません",
+    "Нет применимой официальной справочной цены",
+    "लागू आधिकारिक संदर्भ कीमत उपलब्ध नहीं है",
+    "Tiada harga rujukan rasmi yang terpakai",
+    "ยังไม่มีราคาอ้างอิงอย่างเป็นทางการที่ใช้ได้"
+  ],
   "缺少此用量时可确认是零": [
     "缺少此用量时可确认是零",
     "Missing usage is verified as zero",
@@ -44125,6 +44134,15 @@
     "बिलिंग मद नाम",
     "Nama item pengebilan",
     "ชื่อรายการเรียกเก็บเงิน"
+  ],
+  "计费项目有可用的基准价后，系统会按当前倍率自动计算。": [
+    "计费项目有可用的基准价后，系统会按当前倍率自动计算。",
+    "Prices are calculated automatically with the current multiplier once a base price covers the billing meters.",
+    "計量項目に対応する基準価格が利用可能になると、現在の倍率で自動計算されます。",
+    "Когда базовая цена будет покрывать расчётные единицы, цены рассчитаются автоматически с текущим множителем.",
+    "बिलिंग इकाइयों के लिए आधार कीमत उपलब्ध होने पर मौजूदा गुणक से कीमतों की गणना अपने आप होगी।",
+    "Harga dikira secara automatik menggunakan pengganda semasa apabila harga asas meliputi meter pengebilan.",
+    "ระบบจะคำนวณราคาด้วยตัวคูณปัจจุบันโดยอัตโนมัติเมื่อมีราคาฐานครอบคลุมรายการวัดการใช้งาน"
   ],
   "计量价格 · ATG": [
     "计量价格 · ATG",
@@ -48463,6 +48481,15 @@
     "इस संचालक के वर्तमान स्वामी उपयोग करें",
     "Gunakan pemilik semasa pengendali ini",
     "ใช้เจ้าของปัจจุบันของผู้ดำเนินงานรายนี้"
+  ],
+  "跟随池倍率 × {multiplier}": [
+    "跟随池倍率 × {multiplier}",
+    "Follows pool multiplier × {multiplier}",
+    "プール倍率 × {multiplier} に連動",
+    "Множитель пула × {multiplier}",
+    "पूल गुणक × {multiplier} लागू है",
+    "Mengikut pengganda kumpulan × {multiplier}",
+    "ใช้ตัวคูณพูล × {multiplier}"
   ],
   "跟随的上级价目": [
     "跟随的上级价目",

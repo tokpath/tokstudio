@@ -108,7 +108,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 		}
 		e = t.First(&out, requestByBusinessKey, k.ID, source, businessKey).Error
 		if e == nil {
-			if out.Fingerprint != fp {
+			if !s.sameRequestFingerprint(out.Fingerprint, fp, r) {
 				return ErrConflict
 			}
 			return nil

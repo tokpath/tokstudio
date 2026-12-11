@@ -4,6 +4,7 @@
 package modelruntime
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -81,6 +82,10 @@ func (c Capability) Verified() bool {
 }
 
 type Request struct {
+	nativeProtocol NativeProtocol
+	nativeBody     json.RawMessage
+	nativeOnly     bool
+
 	InputFacts     map[string]string `json:"-"`
 	WebSocketInput json.RawMessage   `json:"-"`
 	ID             string            `json:"request_id"`
@@ -120,6 +125,7 @@ func (r *Request) ResponsesContext(previous []json.RawMessage) error {
 	items = append(append([]json.RawMessage{}, previous...), items...)
 	r.Input, _ = json.Marshal(items)
 	r.InputTypes = detectInputTypes(r.Input)
+	r.nativeProtocol, r.nativeBody = "", nil
 	return nil
 }
 
@@ -232,10 +238,11 @@ type CostMeter interface {
 	Observe(context.Context, Attempt, any) *CostObservation
 }
 type Event struct {
-	Data      json.RawMessage
-	Usage     *Usage
-	RequestID string
-	Type      string
+	Data       json.RawMessage
+	NativeBody json.RawMessage `json:"-"`
+	Usage      *Usage
+	RequestID  string
+	Type       string
 }
 
 // Emit returns only after the downstream consumes the event. A non-nil error
@@ -326,17 +333,24 @@ func (op Operation) IsImage() bool {
 // dropping customer parameters. Managed routing fields are rejected later;
 // every other parameter is forwarded as the customer sent it.
 func DecodeProtocol(id string, op Operation, body []byte) (Request, error) {
+	r := Request{ID: id, Operation: op, InputTypes: []string{"text"}}
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(body, &fields) != nil || fields == nil {
+	if protocol := protocolForOperation(op); protocol != "" {
+		var err error
+		fields, err = nativeObject(body)
+		if err != nil {
+			return Request{}, err
+		}
+		r.nativeProtocol, r.nativeBody = protocol, bytes.Clone(body)
+	} else if json.Unmarshal(body, &fields) != nil || fields == nil {
 		return Request{}, ErrInvalidRequest
 	}
-	r := Request{ID: id, Operation: op, InputTypes: []string{"text"}}
 	if json.Unmarshal(fields["model"], &r.PublicModel) != nil || strings.TrimSpace(r.PublicModel) == "" {
 		return Request{}, ErrInvalidRequest
 	}
 	delete(fields, "model")
 	if raw, ok := fields["stream"]; ok {
-		if json.Unmarshal(raw, &r.Stream) != nil {
+		if string(raw) == "null" || json.Unmarshal(raw, &r.Stream) != nil {
 			return Request{}, ErrInvalidRequest
 		}
 		delete(fields, "stream")

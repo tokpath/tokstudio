@@ -3,8 +3,10 @@ package modelruntime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/maximhq/bifrost/core/providers/anthropic"
+	"github.com/maximhq/bifrost/core/providers/gemini"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -23,7 +25,7 @@ func ResponsesFromClient(r Request) (Request, error) {
 
 func responsesFromChat(r Request) (Request, error) {
 	var chat schemas.BifrostChatRequest
-	if err := decodePreserved(r.Input, &chat.Input); err != nil {
+	if err := DecodePreserved(r.Input, &chat.Input); err != nil {
 		return Request{}, err
 	}
 	if len(chat.Input) == 0 {
@@ -36,14 +38,19 @@ func responsesFromChat(r Request) (Request, error) {
 	}
 	chat.Model = r.PublicModel
 	chat.Params = &schemas.ChatParameters{}
-	if err := decodePreserved(r.Params, chat.Params); err != nil {
+	if err := DecodePreserved(r.Params, chat.Params); err != nil {
 		return Request{}, err
 	}
+	// Keep the bridge conservative about fields Bifrost cannot represent on
+	// Responses. A Gemini body can still use a Gemini Responses-metered route.
 	if err := bridgeParameters(r.Params, []string{
 		"max_completion_tokens", "stream_options", "n", "tools", "tool_choice", "parallel_tool_calls",
 		"response_format", "reasoning_effort", "reasoning", "verbosity", "temperature", "top_p", "service_tier",
 	}); err != nil {
-		return Request{}, err
+		if r.nativeProtocol != ProtocolGeminiGenerateContent || !errors.Is(err, ErrUnsupported) {
+			return Request{}, err
+		}
+		r.nativeOnly = true
 	}
 	if chat.Params.N != nil && *chat.Params.N != 1 {
 		return Request{}, ErrUnsupported
@@ -75,11 +82,15 @@ func MessagesForOperation(r Request, op Operation) (Request, error) {
 	if len(r.Input) == 0 {
 		return Request{}, ErrInvalidRequest
 	}
-	if err := bridgeParameters(r.Params, []string{
+	// The SDK's neutral projection covers these fields. Native Messages
+	// can carry additional fields without relying on that projection for
+	// the outgoing body.
+	bridgeErr := bridgeParameters(r.Params, []string{
 		"system", "max_tokens", "tools", "tool_choice",
 		"thinking", "output_config", "output_format", "temperature", "top_p",
-	}); err != nil {
-		return Request{}, err
+	})
+	if bridgeErr != nil && (r.nativeProtocol != ProtocolAnthropicMessages || !errors.Is(bridgeErr, ErrUnsupported)) {
+		return Request{}, bridgeErr
 	}
 	var body map[string]json.RawMessage
 	if err := json.Unmarshal(r.Params, &body); err != nil || body == nil {
@@ -88,13 +99,19 @@ func MessagesForOperation(r Request, op Operation) (Request, error) {
 	body["messages"] = r.Input
 	body["model"], _ = json.Marshal(r.PublicModel)
 	body["stream"], _ = json.Marshal(r.Stream)
+	if err := validateNativeControls(ProtocolAnthropicMessages, body); err != nil {
+		return Request{}, err
+	}
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return Request{}, ErrInvalidRequest
 	}
 	var messages anthropic.AnthropicMessageRequest
-	if err := decodePreserved(raw, &messages); err != nil {
-		return Request{}, err
+	if err := DecodePreserved(raw, &messages); err != nil {
+		if r.nativeProtocol != ProtocolAnthropicMessages || !errors.Is(err, ErrUnsupported) {
+			return Request{}, err
+		}
+		bridgeErr = err
 	}
 	if messages.MaxTokens < 1 || len(messages.Messages) == 0 {
 		return Request{}, ErrInvalidRequest
@@ -107,16 +124,20 @@ func MessagesForOperation(r Request, op Operation) (Request, error) {
 	r.ClientProtocol = Messages
 	bc := schemas.NewBifrostContext(context.Background(), schemas.NoDeadline)
 	converted := messages.ToBifrostResponsesRequest(bc)
+	if converted == nil || converted.Params == nil {
+		return Request{}, ErrInvalidRequest
+	}
+	r.nativeOnly = bridgeErr != nil || len(messages.Tools) != len(converted.Params.Tools) ||
+		messages.ToolChoice != nil && converted.Params.ToolChoice == nil
 	if op == Responses {
 		return bridgeResponsesInput(r, converted)
-	}
-	if converted == nil {
-		return Request{}, ErrInvalidRequest
 	}
 	chat := converted.ToChatRequest()
 	if len(chat.Input) == 0 {
 		return Request{}, ErrInvalidRequest
 	}
+	r.nativeOnly = r.nativeOnly || len(converted.Params.Tools) != len(chat.Params.Tools) ||
+		converted.Params.ToolChoice != nil && chat.Params.ToolChoice == nil
 	r.Operation = Chat
 	r.Input, err = json.Marshal(chat.Input)
 	if err != nil {
@@ -128,6 +149,81 @@ func MessagesForOperation(r Request, op Operation) (Request, error) {
 	}
 	r.InputTypes = detectInputTypes(r.Input)
 	return r, nil
+}
+
+// Bifrost omits empty required lists from its typed function schemas. JSON
+// Schema treats that field and its omission alike at these schema locations.
+func ignoreEmptyToolRequirements(before, destination any) {
+	fields, ok := before.(map[string]any)
+	if !ok {
+		return
+	}
+	var schemaKey string
+	switch destination.(type) {
+	case *schemas.ToolFunctionParameters:
+		removeEmptyRequired(fields)
+		return
+	case *gemini.Schema:
+		normalizeGeminiToolSchema(fields)
+		return
+	case *schemas.ChatParameters, *schemas.ResponsesParameters:
+		schemaKey = "parameters"
+	case *anthropic.AnthropicMessageRequest:
+		schemaKey = "input_schema"
+	default:
+		return
+	}
+	tools, _ := fields["tools"].([]any)
+	for _, value := range tools {
+		tool, _ := value.(map[string]any)
+		switch destination.(type) {
+		case *schemas.ChatParameters:
+			if tool["type"] != "function" {
+				continue
+			}
+			tool, _ = tool["function"].(map[string]any)
+		case *schemas.ResponsesParameters:
+			if tool["type"] != "function" {
+				continue
+			}
+		default:
+			if tool["type"] != nil && tool["type"] != "custom" {
+				continue
+			}
+		}
+		schema, _ := tool[schemaKey].(map[string]any)
+		removeEmptyRequired(schema)
+	}
+}
+
+func removeEmptyRequired(schema map[string]any) {
+	if required, ok := schema["required"].([]any); ok && len(required) == 0 {
+		delete(schema, "required")
+	}
+}
+
+func normalizeGeminiToolSchema(schema map[string]any) {
+	removeEmptyRequired(schema)
+	if properties, ok := schema["properties"].(map[string]any); ok {
+		if len(properties) == 0 {
+			delete(schema, "properties")
+		}
+		for _, property := range properties {
+			if child, ok := property.(map[string]any); ok {
+				normalizeGeminiToolSchema(child)
+			}
+		}
+	}
+	if items, ok := schema["items"].(map[string]any); ok {
+		normalizeGeminiToolSchema(items)
+	}
+	if variants, ok := schema["anyOf"].([]any); ok {
+		for _, variant := range variants {
+			if child, ok := variant.(map[string]any); ok {
+				normalizeGeminiToolSchema(child)
+			}
+		}
+	}
 }
 
 func bridgeParameters(raw json.RawMessage, allowed []string) error {

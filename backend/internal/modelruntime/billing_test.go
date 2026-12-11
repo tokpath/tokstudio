@@ -76,6 +76,29 @@ func TestBillingDirectionsRejectOverlappingInputAndOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestToolHistoryCountsTowardInputTokenEstimate(t *testing.T) {
+	for _, test := range []struct {
+		operation      Operation
+		input          string
+		textCharacters int64
+	}{
+		{Chat, `[{"role":"user","content":"q"},{"role":"assistant","tool_calls":[{"function":{"name":"f","arguments":"{}"}}]},{"role":"tool","content":"result"}]`, 7},
+		{Responses, `[{"role":"user","content":"q"},{"type":"function_call","name":"f","arguments":"{}"},{"type":"function_call_output","output":[{"type":"input_text","text":"result"}]}]`, 1},
+	} {
+		t.Run(string(test.operation), func(t *testing.T) {
+			request := Request{Operation: test.operation, Input: json.RawMessage(test.input)}
+			capability := DefaultBilling(test.operation).Capability(test.operation, false)
+			if got := EstimateUsage(capability, request)["input"]; got != "44.000000000000000000" {
+				t.Fatalf("input estimate lost tool history or counted it twice: %s", got)
+			}
+			if got := sources(request).characters(); got != test.textCharacters {
+				t.Fatalf("tool estimation changed the text character measurement: %d", got)
+			}
+		})
+	}
+}
+
 func TestCombinedInputUsesTextTokensAndActualImageAreaWithoutOverlap(t *testing.T) {
 	raw, _ := json.Marshal(map[string]any{"model": "public", "messages": []any{map[string]any{"role": "user", "content": []any{map[string]string{"type": "text", "text": "describe"}, map[string]any{"type": "image_url", "image_url": map[string]string{"url": picture(t, 2, 3)}}}}}})
 	r, e := DecodeProtocol("req", Chat, raw)

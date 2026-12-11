@@ -7,6 +7,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -93,8 +94,34 @@ func (s *Service) requestFingerprint(r modelruntime.Request) string {
 	if len(r.WebSocketInput) > 0 {
 		return s.fingerprint(struct{ WebSocket json.RawMessage }{r.WebSocketInput})
 	}
+	if raw := r.NativeBodyFor(modelruntime.ProtocolGeminiGenerateContent); len(raw) > 0 {
+		// The URL carries the model and streaming mode. The native body also
+		// carries provider signatures that the portable Chat shape can omit.
+		body := jsontext.Value(raw)
+		if err := body.Format(jsontext.ReorderRawObjects(true)); err != nil {
+			body = jsontext.Value(raw)
+		}
+		return s.fingerprint(struct {
+			Model  string
+			Stream bool
+			Gemini json.RawMessage
+		}{r.PublicModel, r.Stream, json.RawMessage(body)})
+	}
 	r.ID = ""
 	return s.fingerprint(r)
+}
+
+func (s *Service) sameRequestFingerprint(stored, current string, r modelruntime.Request) bool {
+	if stored == current {
+		return true
+	}
+	if len(r.NativeBodyFor(modelruntime.ProtocolGeminiGenerateContent)) == 0 {
+		return false
+	}
+	// Before native Gemini responses, Gemini used the portable Chat request
+	// fingerprint and result. Those already-admitted calls can still replay.
+	r.ID = ""
+	return stored == s.fingerprint(r)
 }
 
 type SupplyHold struct {

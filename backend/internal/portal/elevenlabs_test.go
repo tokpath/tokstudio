@@ -27,7 +27,8 @@ func TestElevenLabsSpeechInput(t *testing.T) {
 	for _, query := range []string{"", "output_format=mp3_44100_128"} {
 		input, err := elevenLabsSpeechInput(voice, query, []byte(body))
 		if err != nil || input.Operation != modelruntime.Speech || input.Stream || input.PublicModel != "public/speech" ||
-			string(input.Input) != `{"input":"您好，世界。"}` || string(input.Params) != `{"response_format":"mp3","voice":"JBFqnCBsd6RMkjVDRZzb"}` {
+			string(input.Input) != `{"input":"您好，世界。"}` || string(input.Params) != `{"response_format":"mp3","voice":"JBFqnCBsd6RMkjVDRZzb"}` ||
+			string(input.NativeBodyFor(modelruntime.ProtocolElevenLabsSpeech)) != body {
 			t.Fatalf("unexpected speech request: %+v, %v", input, err)
 		}
 	}

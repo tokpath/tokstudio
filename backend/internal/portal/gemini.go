@@ -79,7 +79,7 @@ func (a *Application) geminiGenerateContent(c *gin.Context) {
 	diagnostic.body(raw)
 	input, err := decodeGemini(c.Request.Context(), uuid.NewString(), model, stream, raw)
 	if errors.Is(err, modelruntime.ErrUnsupported) {
-		fail(c, http.StatusBadRequest, "invalid_input", "Gemini 接口仅支持文本对话和部分生成参数", false)
+		fail(c, http.StatusBadRequest, "invalid_input", "Gemini 接口支持文本对话、自定义函数和部分生成参数", false)
 		return
 	}
 	if err != nil {
@@ -93,6 +93,8 @@ func (a *Application) executeGemini(ctx context.Context, c *gin.Context, key usa
 	streamed, disconnected := false, false
 	var emit modelruntime.Emit
 	if input.Stream {
+		output := newGeminiStreamOutput()
+		defer output.close()
 		emit = func(ctx context.Context, event modelruntime.Event) error {
 			if disconnected || c.Request.Context().Err() != nil {
 				disconnected = true
@@ -101,9 +103,18 @@ func (a *Application) executeGemini(ctx context.Context, c *gin.Context, key usa
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			body, err := geminiModelOutput(event.Data, input.PublicModel, true)
-			if err != nil || len(body) == 0 {
-				return err
+			var frames []json.RawMessage
+			if len(event.NativeBody) != 0 {
+				frames = []json.RawMessage{event.NativeBody}
+			} else {
+				var err error
+				frames, err = output.frames(event.Data, input.PublicModel)
+				if err != nil {
+					return err
+				}
+			}
+			if len(frames) == 0 {
+				return nil
 			}
 			if !streamed {
 				c.Header("Content-Type", "text/event-stream")
@@ -113,11 +124,13 @@ func (a *Application) executeGemini(ctx context.Context, c *gin.Context, key usa
 				c.Status(http.StatusOK)
 				streamed = true
 			}
-			if err := writeModelEvent(c, "", body); err != nil {
-				disconnected = true
-				return usage.ErrClientDisconnected
+			for _, frame := range frames {
+				if err := writeModelEvent(c, "", frame); err != nil {
+					disconnected = true
+					return usage.ErrClientDisconnected
+				}
+				c.Writer.Flush()
 			}
-			c.Writer.Flush()
 			return nil
 		}
 	}
@@ -145,7 +158,7 @@ func (a *Application) executeGemini(ctx context.Context, c *gin.Context, key usa
 	case input.Stream:
 		handleError(c, &modelruntime.UpstreamFailure{})
 	default:
-		body, err := geminiModelOutput(result.Result.Output, input.PublicModel, false)
+		body, err := geminiModelOutput(result.Result.Output, input.PublicModel)
 		if err != nil {
 			handleError(c, err)
 			return

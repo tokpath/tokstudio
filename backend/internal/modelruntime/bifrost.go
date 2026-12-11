@@ -164,11 +164,18 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 	if !member(b.config.Providers, a.Provider) {
 		return out, ErrUnsupported
 	}
-	if err = b.guardResources(ctx, r.Input); err != nil {
+	nativeBody, err := prepareNativeBody(a, r)
+	if err != nil {
 		return out, err
 	}
-	if err = b.guardResources(ctx, r.Params); err != nil {
-		return out, err
+	resourceInputs := []json.RawMessage{r.Input, r.Params}
+	if len(nativeBody) > 0 {
+		resourceInputs = []json.RawMessage{nativeBody}
+	}
+	for _, input := range resourceInputs {
+		if err = b.guardResources(ctx, input); err != nil {
+			return out, err
+		}
 	}
 	if a.Capability.Billing != nil {
 		if r.InputFacts == nil {
@@ -200,10 +207,11 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 	}()
 	bc := schemas.NewBifrostContext(ctx, schemas.NoDeadline)
+	nativeGemini := len(nativeBody) > 0 && r.nativeProtocol == ProtocolGeminiGenerateContent
 	cacheWrites := a.Capability.Billing != nil && a.Capability.Billing.hasCacheWrite()
 	imageTokenInput := a.Provider == "openai" && r.Operation.IsImage() && a.Capability.Billing != nil &&
 		slices.ContainsFunc(a.Capability.Billing.Input, func(item BillingItem) bool { return item.Template == "tokens" })
-	if imageTokenInput || r.Operation == Video || r.Operation == VideoRetrieve || a.Provider == "openrouter" ||
+	if nativeGemini || imageTokenInput || r.Operation == Video || r.Operation == VideoRetrieve || a.Provider == "openrouter" ||
 		r.Operation == Chat && r.Stream || cacheWrites && (r.Operation == Chat || r.Operation == Responses) {
 		bc.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
 		bc.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
@@ -280,15 +288,23 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 	switch r.Operation {
 	case Chat:
 		q := schemas.BifrostChatRequest{Provider: provider, Model: a.UpstreamModel, Params: &schemas.ChatParameters{}}
-		if err = decodePreserved(r.Input, &q.Input); err != nil {
+		if err = decodeRequestFields(r.Input, &q.Input, len(nativeBody) > 0); err != nil {
 			return out, err
 		}
 		if len(q.Input) == 0 {
 			return out, ErrInvalidRequest
 		}
-		if err = decodePreserved(r.Params, q.Params); err != nil {
+		if len(nativeBody) > 0 && provider == schemas.OpenAI && chatNeedsFileResolution(q.Input) {
+			// The OpenAI SDK inlines URL-backed documents on its typed path.
+			nativeBody = nil
+			if err = DecodePreserved(r.Input, &q.Input); err != nil {
+				return out, err
+			}
+		}
+		if err = decodeRequestFields(r.Params, q.Params, len(nativeBody) > 0); err != nil {
 			return out, err
 		}
+		q.RawRequestBody = useNativeBody(bc, nativeBody)
 		if a.SubscriptionKind != "" && q.Params.MaxCompletionTokens == nil {
 			limit := int(min(a.SubscriptionOutputLimit, SubscriptionDefaultOutputTokens))
 			q.Params.MaxCompletionTokens = &limit
@@ -304,13 +320,14 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 	case Responses:
 		q := schemas.BifrostResponsesRequest{Provider: provider, Model: a.UpstreamModel, Params: &schemas.ResponsesParameters{}}
-		if err = decodePreserved(r.Input, &q.Input); err != nil {
+		q.RawRequestBody = useNativeBody(bc, nativeBody)
+		if err = decodeRequestFields(r.Input, &q.Input, len(nativeBody) > 0); err != nil {
 			return out, err
 		}
 		if len(q.Input) == 0 {
 			return out, ErrInvalidRequest
 		}
-		if err = decodePreserved(r.Params, q.Params); err != nil {
+		if err = decodeRequestFields(r.Params, q.Params, len(nativeBody) > 0); err != nil {
 			return out, err
 		}
 		if a.SubscriptionKind == subscriptionauth.Codex {
@@ -352,10 +369,11 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 			return out, ErrUnsupported
 		}
 		q := schemas.BifrostEmbeddingRequest{Provider: provider, Model: a.UpstreamModel, Params: &schemas.EmbeddingParameters{}}
+		q.RawRequestBody = useNativeBody(bc, nativeBody)
 		if q.Input, err = embeddingInputs(r.Input); err != nil {
 			return out, err
 		}
-		if err = decodePreserved(r.Params, q.Params); err != nil {
+		if err = DecodePreserved(r.Params, q.Params); err != nil {
 			return out, err
 		}
 		out.State = "failed"
@@ -363,13 +381,14 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		response, failure = client.EmbeddingRequest(bc, &q)
 	case Image:
 		q := schemas.BifrostImageGenerationRequest{Provider: provider, Model: a.UpstreamModel, Input: &schemas.ImageGenerationInput{}, Params: &schemas.ImageGenerationParameters{}}
-		if err = decodePreserved(r.Input, q.Input); err != nil {
+		q.RawRequestBody = useNativeBody(bc, nativeBody)
+		if err = DecodePreserved(r.Input, q.Input); err != nil {
 			return out, err
 		}
 		if strings.TrimSpace(q.Input.Prompt) == "" {
 			return out, ErrInvalidRequest
 		}
-		if err = decodePreserved(r.Params, q.Params); err != nil {
+		if err = DecodePreserved(r.Params, q.Params); err != nil {
 			return out, err
 		}
 		if r.Stream {
@@ -383,10 +402,10 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 	case ImageEdit:
 		q := schemas.BifrostImageEditRequest{Provider: provider, Model: a.UpstreamModel, Input: &schemas.ImageEditInput{}, Params: &schemas.ImageEditParameters{}}
-		if err = decodePreserved(r.Input, q.Input); err != nil {
+		if err = DecodePreserved(r.Input, q.Input); err != nil {
 			return out, err
 		}
-		if err = decodePreserved(r.Params, q.Params); err != nil {
+		if err = DecodePreserved(r.Params, q.Params); err != nil {
 			return out, err
 		}
 		if provider == schemas.Gemini && len(q.Params.Mask) > 0 {
@@ -403,13 +422,14 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 	case Speech:
 		q := schemas.BifrostSpeechRequest{Provider: provider, Model: a.UpstreamModel, Input: &schemas.SpeechInput{}, Params: &schemas.SpeechParameters{}}
-		if err = decodePreserved(r.Input, q.Input); err != nil {
+		q.RawRequestBody = useNativeBody(bc, nativeBody)
+		if err = DecodePreserved(r.Input, q.Input); err != nil {
 			return out, err
 		}
 		if q.Input.Input == "" {
 			return out, ErrInvalidRequest
 		}
-		if err = decodePreserved(r.Params, q.Params); err != nil {
+		if err = DecodePreserved(r.Params, q.Params); err != nil {
 			return out, err
 		}
 		if elevenVersionedBase != "" {
@@ -430,13 +450,13 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		}
 	case Transcription:
 		q := schemas.BifrostTranscriptionRequest{Provider: provider, Model: a.UpstreamModel, Input: &schemas.TranscriptionInput{}, Params: &schemas.TranscriptionParameters{}}
-		if err = decodePreserved(r.Input, q.Input); err != nil {
+		if err = DecodePreserved(r.Input, q.Input); err != nil {
 			return out, err
 		}
 		if len(q.Input.File) == 0 {
 			return out, ErrInvalidRequest
 		}
-		if err = decodePreserved(r.Params, q.Params); err != nil {
+		if err = DecodePreserved(r.Params, q.Params); err != nil {
 			return out, err
 		}
 		if elevenVersionedBase != "" {
@@ -456,13 +476,13 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 			return out, ErrUnsupported
 		}
 		q := schemas.BifrostVideoGenerationRequest{Provider: provider, Model: a.UpstreamModel, Input: &schemas.VideoGenerationInput{}, Params: &schemas.VideoGenerationParameters{}}
-		if err = decodePreserved(r.Input, q.Input); err != nil {
+		if err = DecodePreserved(r.Input, q.Input); err != nil {
 			return out, err
 		}
 		if q.Input.Prompt == "" {
 			return out, ErrInvalidRequest
 		}
-		if err = decodePreserved(r.Params, q.Params); err != nil {
+		if err = DecodePreserved(r.Params, q.Params); err != nil {
 			return out, err
 		}
 		out.State = "failed"
@@ -591,6 +611,9 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 				if e != nil {
 					return out, e
 				}
+				if nativeGemini {
+					events = geminiNativeEvents(events, chunk, r.PublicModel)
+				}
 				if len(r.WebSocketInput) > 0 && len(events) == 1 && responseStreamCompletion(chunk.BifrostResponsesStreamResponse) {
 					out.Output, out.ContentType = events[0].Data, "application/json"
 				}
@@ -615,7 +638,13 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		out.ErrorCode = "route_contract_violation"
 		return out, err
 	}
-	return b.finishResponse(ctx, response, a, r, out)
+	out, err = b.finishResponse(ctx, response, a, r, out)
+	if nativeGemini && err == nil {
+		if body := geminiNativeOutput(response, r.PublicModel); len(body) > 0 {
+			out.Output = body
+		}
+	}
+	return out, err
 }
 
 func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r Request, out Result) (Result, error) {
@@ -754,7 +783,8 @@ func providerErrorResponse(f *schemas.BifrostError, status int) bool {
 	return status >= 400 || f.Type != nil && (*f.Type == "error" || *f.Type == "response.failed")
 }
 
-func decodePreserved(raw json.RawMessage, dst any) error {
+// DecodePreserved parses a protocol object and rejects fields the SDK cannot retain.
+func DecodePreserved(raw json.RawMessage, dst any) error {
 	if len(raw) == 0 {
 		raw = []byte(`{}`)
 	}
@@ -776,6 +806,7 @@ func decodePreserved(raw json.RawMessage, dst any) error {
 	if e = d.Decode(&after); e != nil {
 		return e
 	}
+	ignoreEmptyToolRequirements(before, dst)
 	if !preserved(before, after) {
 		return fmt.Errorf("%w: SDK would change or drop an input field", ErrUnsupported)
 	}
@@ -911,7 +942,9 @@ func (b *Bifrost) guardResources(ctx context.Context, raw json.RawMessage) error
 				}
 			}
 		case string:
-			if (key == "url" || key == "image_url" || key == "video_url" || key == "input_reference" || key == "video_uri" || key == "input_images") && (strings.HasPrefix(value, "http:") || strings.HasPrefix(value, "https:")) {
+			if (key == "url" || key == "image_url" || key == "video_url" || key == "input_reference" || key == "video_uri" ||
+				key == "input_images" || key == "file_url" || key == "fileUri" || key == "file_uri") &&
+				(strings.HasPrefix(value, "http:") || strings.HasPrefix(value, "https:")) {
 				u, e := url.Parse(value)
 				if e != nil || u.Scheme != "https" || u.User != nil || b.config.ResourceGuard == nil {
 					return fmt.Errorf("resource URL is not permitted")

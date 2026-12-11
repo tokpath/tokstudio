@@ -61,10 +61,15 @@ func TestBifrostChatPreservesModelToolsMultimodalAndUsage(t *testing.T) {
 		if model != "upstream-exact-model" {
 			t.Errorf("model switched to %s", model)
 		}
-		for _, field := range []string{"tools", "tool_choice", "response_format", "max_completion_tokens", "temperature"} {
+		for _, field := range []string{"tools", "tool_choice", "response_format", "max_tokens", "temperature", "provider_extension"} {
 			if _, ok := body[field]; !ok {
 				t.Errorf("dropped %s", field)
 			}
+		}
+		if string(body["max_tokens"]) != "5" || body["max_completion_tokens"] != nil ||
+			!strings.Contains(string(body["tools"]), `"required":[]`) ||
+			string(body["provider_extension"]) != `{"flag":true}` {
+			t.Errorf("native parameters changed: %s, %s, %s", body["max_tokens"], body["tools"], body["provider_extension"])
 		}
 		if !strings.Contains(string(body["messages"]), "image_url") {
 			t.Error("image content dropped")
@@ -73,7 +78,7 @@ func TestBifrostChatPreservesModelToolsMultimodalAndUsage(t *testing.T) {
 		fmt.Fprint(w, `{"id":"chat","object":"chat.completion","model":"upstream-exact-model","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}`)
 	}))
 	defer server.Close()
-	r, e := DecodeProtocol("request", Chat, []byte(`{"model":"public-model","messages":[{"role":"user","content":[{"type":"text","text":"hello"},{"type":"image_url","image_url":{"url":"https://example.com/image.png"}}]}],"max_tokens":20,"temperature":0.25,"tools":[{"type":"function","function":{"name":"hello","parameters":{"type":"object","properties":{}}}}],"tool_choice":"auto","response_format":{"type":"json_object"}}`))
+	r, e := DecodeProtocol("request", Chat, []byte(`{"model":"public-model","messages":[{"role":"user","content":[{"type":"text","text":"hello"},{"type":"image_url","image_url":{"url":"https://example.com/image.png"}}]}],"max_tokens":5,"temperature":0.25,"tools":[{"type":"function","function":{"name":"hello","parameters":{"type":"object","properties":{},"required":[]}}}],"tool_choice":"auto","response_format":{"type":"json_object"},"provider_extension":{"flag":true}}`))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -95,7 +100,7 @@ func TestBifrostChatPreservesModelToolsMultimodalAndUsage(t *testing.T) {
 func TestBifrostRejectsSilentSchemaLossAndModelDefaults(t *testing.T) {
 	b := newTestRuntime(t)
 	r, _ := DecodeProtocol("request", Chat, []byte(`{"model":"public-model","messages":[{"role":"user","content":"hi"}],"max_tokens":20,"unknown":"cannot-drop"}`))
-	if _, e := b.Execute(context.Background(), testAttempt("", testCapability(Chat, false)), r, nil); !errors.Is(e, ErrUnsupported) {
+	if _, e := ResponsesFromClient(r); !errors.Is(e, ErrUnsupported) {
 		t.Fatalf("silent field loss: %v", e)
 	}
 	r.PublicModel = ""

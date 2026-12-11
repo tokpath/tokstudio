@@ -14,6 +14,7 @@ import (
 type inputSources struct {
 	text                 []string
 	images, audio, video []string
+	toolHistoryRunes     int64
 }
 
 func sources(r Request) inputSources {
@@ -73,6 +74,7 @@ func sources(r Request) inputSources {
 		for _, raw := range messages {
 			message, _ := raw.(map[string]any)
 			content(message["content"])
+			out.toolHistoryRunes += toolHistoryRunes(r.Operation, message)
 		}
 	case Embedding:
 		if text, ok := root.(string); ok {
@@ -120,6 +122,40 @@ func sources(r Request) inputSources {
 		}
 	}
 	return out
+}
+
+func toolHistoryRunes(operation Operation, message map[string]any) int64 {
+	count := func(v any) int64 {
+		text, _ := v.(string)
+		return int64(utf8.RuneCountInString(text))
+	}
+	var runes int64
+	if operation == Chat {
+		calls, _ := message["tool_calls"].([]any)
+		for _, raw := range calls {
+			call, _ := raw.(map[string]any)
+			function, _ := call["function"].(map[string]any)
+			runes += count(function["name"]) + count(function["arguments"])
+		}
+		return runes
+	}
+	switch message["type"] {
+	case "function_call":
+		runes = count(message["name"]) + count(message["arguments"])
+	case "function_call_output":
+		if message["content"] == nil {
+			runes = count(message["output"])
+			blocks, _ := message["output"].([]any)
+			for _, raw := range blocks {
+				block, _ := raw.(map[string]any)
+				switch block["type"] {
+				case "text", "input_text", "output_text":
+					runes += count(block["text"])
+				}
+			}
+		}
+	}
+	return runes
 }
 func (s inputSources) characters() int64 {
 	var n int64

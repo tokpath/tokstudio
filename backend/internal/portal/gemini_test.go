@@ -36,6 +36,17 @@ const geminiTextFixture = `{
 		"candidate_count":1,"response_modalities":["TEXT"],"response_mime_type":"text/plain"}
 }`
 
+const geminiFunctionFixture = `{
+	"contents":[
+		{"role":"user","parts":[{"text":"Weather in Montréal?"}]},
+		{"role":"model","parts":[{"function_call":{"id":"call-weather","name":"get_weather","args":{"city":"Montréal"}},"thought_signature":"c2ln"}]},
+		{"role":"user","parts":[{"function_response":{"id":"call-weather","name":"get_weather","response":{"output":{"celsius":2},"source":"fixture"}}}]}
+	],
+	"tools":[{"function_declarations":[{"name":"get_weather","parameters_json_schema":{"type":"object","properties":{"city":{"type":"string"}}}}]}],
+	"tool_config":{"function_calling_config":{"mode":"ANY","allowed_function_names":["get_weather"]}},
+	"generation_config":{"max_output_tokens":64}
+}`
+
 func TestGeminiTextDecodingRejectsLossyParameters(t *testing.T) {
 	request, err := decodeGemini(t.Context(), "request", "public/model", true, []byte(geminiTextFixture))
 	if err != nil {
@@ -58,6 +69,10 @@ func TestGeminiTextDecodingRejectsLossyParameters(t *testing.T) {
 	}{
 		{"inline media", `{"contents":[{"parts":[{"inlineData":{"mimeType":"image/png","data":"Zg=="}}]}]}`, modelruntime.ErrUnsupported},
 		{"tools", `{"contents":[{"parts":[{"text":"Question"}]}],"tools":[]}`, modelruntime.ErrUnsupported},
+		{"built-in tool", `{"contents":[{"parts":[{"text":"Question"}]}],"tools":[{"googleSearch":{}}]}`, modelruntime.ErrUnsupported},
+		{"media tool result", `{"contents":[{"parts":[{"functionResponse":{"name":"f","response":{},"parts":[{"fileData":{"fileUri":"https://example.com"}}]}}]}]}`, modelruntime.ErrUnsupported},
+		{"ambiguous tool field", `{"contents":[{"parts":[{"functionResponse":{"name":"f","response":{}},"function_response":{"name":"f","response":{}}}]}]}`, modelruntime.ErrInvalidRequest},
+		{"lossy tool schema", `{"contents":[{"parts":[{"text":"Question"}]}],"tools":[{"functionDeclarations":[{"name":"f","parametersJsonSchema":{"type":"object","dependentRequired":{"x":["y"]}}}]}]}`, modelruntime.ErrUnsupported},
 		{"cache", `{"contents":[{"parts":[{"text":"Question"}]}],"cachedContent":"cachedContents/private"}`, modelruntime.ErrUnsupported},
 		{"topK", `{"contents":[{"parts":[{"text":"Question"}]}],"generationConfig":{"topK":5}}`, modelruntime.ErrUnsupported},
 		{"other modality", `{"contents":[{"parts":[{"text":"Question"}]}],"generationConfig":{"responseModalities":["IMAGE"]}}`, modelruntime.ErrUnsupported},
@@ -77,6 +92,96 @@ func TestGeminiTextDecodingRejectsLossyParameters(t *testing.T) {
 	}
 }
 
+func TestGeminiFunctionHistoryAndNativeRequest(t *testing.T) {
+	request, err := decodeGemini(t.Context(), "request", "public/model", false, []byte(geminiFunctionFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(request.NativeBodyFor(modelruntime.ProtocolGeminiGenerateContent)) != geminiFunctionFixture {
+		t.Fatal("native Gemini history changed on admission")
+	}
+	var messages []schemas.ChatMessage
+	if err := json.Unmarshal(request.Input, &messages); err != nil || len(messages) != 3 {
+		t.Fatalf("invalid canonical history %s: %v", request.Input, err)
+	}
+	assistant, result := messages[1], messages[2]
+	if assistant.Role != schemas.ChatMessageRoleAssistant || assistant.ChatAssistantMessage == nil ||
+		len(assistant.ToolCalls) != 1 || assistant.ToolCalls[0].ID == nil || *assistant.ToolCalls[0].ID != "call-weather" ||
+		assistant.ToolCalls[0].Function.Arguments != `{"city":"Montréal"}` ||
+		len(assistant.ReasoningDetails) != 1 || assistant.ReasoningDetails[0].Data == nil || *assistant.ReasoningDetails[0].Data != "c2ln" ||
+		result.Role != schemas.ChatMessageRoleTool || result.ChatToolMessage == nil || result.ToolCallID == nil || *result.ToolCallID != "call-weather" ||
+		result.Content == nil || result.Content.ContentStr == nil || *result.Content.ContentStr != `{"output":{"celsius":2},"source":"fixture"}` {
+		t.Fatalf("canonical history lost call arguments, signature, or result: %s", request.Input)
+	}
+	var params schemas.ChatParameters
+	if err := json.Unmarshal(request.Params, &params); err != nil || len(params.Tools) != 1 || params.Tools[0].Function == nil ||
+		params.Tools[0].Function.Name != "get_weather" || params.MaxCompletionTokens == nil || *params.MaxCompletionTokens != 64 ||
+		params.ToolChoice == nil || params.ToolChoice.ChatToolChoiceStruct == nil || params.ToolChoice.ChatToolChoiceStruct.Function == nil ||
+		params.ToolChoice.ChatToolChoiceStruct.Function.Name != "get_weather" {
+		t.Fatalf("canonical parameters lost the function schema, choice, or output cap: %s (%v)", request.Params, err)
+	}
+}
+
+func TestGeminiFunctionSchemasWithNoArguments(t *testing.T) {
+	for _, schema := range []string{
+		`"parameters":{"type":"OBJECT","properties":{},"required":[]}`,
+		`"parametersJsonSchema":{"type":"object","properties":{},"required":[]}`,
+	} {
+		body := `{"contents":[{"parts":[{"text":"Current time?"}]}],"tools":[{"functionDeclarations":[{"name":"get_time",` + schema + `}]}]}`
+		request, err := decodeGemini(t.Context(), "request", "public/model", false, []byte(body))
+		var params schemas.ChatParameters
+		if err != nil || string(request.NativeBodyFor(modelruntime.ProtocolGeminiGenerateContent)) != body ||
+			json.Unmarshal(request.Params, &params) != nil || len(params.Tools) != 1 || params.Tools[0].Function == nil ||
+			params.Tools[0].Function.Parameters == nil || params.Tools[0].Function.Parameters.Type != "object" ||
+			params.Tools[0].Function.Parameters.Properties.Len() != 0 {
+			t.Fatalf("accepted no-argument function schema changed: %s, %s, %v", schema, request.Params, err)
+		}
+	}
+}
+
+func TestGeminiCrossProtocolFunctionStream(t *testing.T) {
+	output := newGeminiStreamOutput()
+	defer output.close()
+	var text strings.Builder
+	var calls []*gemini.FunctionCall
+	var finished, usage bool
+	for _, chunk := range []string{
+		`{"id":"cross","choices":[{"index":0,"delta":{"role":"assistant","content":"Looking up."},"finish_reason":null}]}`,
+		`{"id":"cross","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call-1","type":"function","function":{"name":"get_weather","arguments":"{\"city\":"}}]},"finish_reason":null}]}`,
+		`{"id":"cross","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"Montréal\"}"}}]},"finish_reason":null}]}`,
+		`{"id":"cross","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`,
+		`{"id":"cross","choices":[],"usage":{"prompt_tokens":8,"completion_tokens":3,"total_tokens":11}}`,
+	} {
+		frames, err := output.frames([]byte(chunk), "public/model")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, frame := range frames {
+			var response gemini.GenerateContentResponse
+			if json.Unmarshal(frame, &response) != nil || response.ModelVersion != "public/model" || response.ResponseID != "cross" {
+				t.Fatalf("invalid Google stream frame: %s", frame)
+			}
+			usage = usage || response.UsageMetadata != nil && response.UsageMetadata.TotalTokenCount == 11
+			for _, candidate := range response.Candidates {
+				finished = finished || candidate.FinishReason == gemini.FinishReasonStop
+				if candidate.Content == nil {
+					continue
+				}
+				for _, part := range candidate.Content.Parts {
+					text.WriteString(part.Text)
+					if part.FunctionCall != nil {
+						calls = append(calls, part.FunctionCall)
+					}
+				}
+			}
+		}
+	}
+	if text.String() != "Looking up." || !finished || !usage || len(calls) != 1 ||
+		calls[0].ID != "call-1" || calls[0].Name != "get_weather" || string(calls[0].Args) != `{"city":"Montréal"}` {
+		t.Fatalf("cross-protocol stream lost text, call, finish, or usage: %q %+v %v %v", text.String(), calls, finished, usage)
+	}
+}
+
 func TestPostgresGeminiNativeTextSharesAuthorizationAndUsage(t *testing.T) {
 	f := setupPortal(t)
 	f.client.Timeout = 10 * time.Second
@@ -84,32 +189,38 @@ func TestPostgresGeminiNativeTextSharesAuthorizationAndUsage(t *testing.T) {
 	const upstreamModel = "gemini-2.5-flash"
 	const upstreamKey = "fixture-gemini-provider-key"
 	const candidates = `{"candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"Hello"}]},"finishReason":"MAX_TOKENS"}],"usageMetadata":{"promptTokenCount":8,"candidatesTokenCount":3,"totalTokenCount":11},"modelVersion":"gemini-2.5-flash","responseId":"fixture-reply"}`
+	const functionCandidate = `{"candidates":[{"index":0,"content":{"role":"model","parts":[{"functionCall":{"id":"fixture-call","name":"get_weather","args":{"city":"Montréal"}},"thoughtSignature":"c2ln"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":8,"candidatesTokenCount":3,"totalTokenCount":11},"modelVersion":"gemini-2.5-flash","responseId":"fixture-tool","extra_fields":{"internal":"private-marker"}}`
 	var dispatches atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		dispatches.Add(1)
 		if r.Header.Get("X-Goog-Api-Key") != upstreamKey {
 			t.Error("upstream missed the verified supplier credential")
 		}
-		var in gemini.GeminiGenerationRequest
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.SystemInstruction == nil ||
-			len(in.SystemInstruction.Parts) != 1 || in.SystemInstruction.Parts[0].Text != "Be concise." ||
-			len(in.Contents) != 3 || in.Contents[1].Role != "model" || len(in.Contents[2].Parts) != 2 ||
-			in.Contents[2].Parts[0].Text != "Three" || in.Contents[2].Parts[1].Text != "Four" ||
-			in.GenerationConfig.MaxOutputTokens != 32 || in.GenerationConfig.Temperature == nil ||
-			*in.GenerationConfig.Temperature != 0 || in.GenerationConfig.TopP == nil || *in.GenerationConfig.TopP != 0.5 ||
-			len(in.GenerationConfig.StopSequences) != 1 || in.GenerationConfig.StopSequences[0] != "END" {
-			t.Errorf("supplier received a changed request: %+v %v", in, err)
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		var response string
+		switch string(raw) {
+		case geminiTextFixture:
+			response = candidates
+		case geminiFunctionFixture:
+			response = functionCandidate
+		default:
+			t.Errorf("supplier received a changed Gemini request: %s", raw)
+			w.WriteHeader(http.StatusBadRequest)
+			return
 		}
 		switch r.URL.Path {
 		case "/v1beta/models/" + upstreamModel + ":generateContent":
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, candidates)
+			fmt.Fprint(w, response)
 		case "/v1beta/models/" + upstreamModel + ":streamGenerateContent":
 			if r.URL.Query().Get("alt") != "sse" {
 				t.Error("supplier stream did not request SSE")
 			}
 			w.Header().Set("Content-Type", "text/event-stream")
-			fmt.Fprintf(w, "data: %s\n\n", candidates)
+			fmt.Fprintf(w, "data: %s\n\n", response)
 			w.(http.Flusher).Flush()
 		default:
 			t.Errorf("unexpected upstream path %s", r.URL.Path)
@@ -259,8 +370,39 @@ func TestPostgresGeminiNativeTextSharesAuthorizationAndUsage(t *testing.T) {
 	if headers.Get("X-TokenHub-Request-ID") != streamID {
 		t.Fatalf("stream replay lost its request identity: %v", headers)
 	}
+	assertFunction := func(raw string) {
+		t.Helper()
+		var response gemini.GenerateContentResponse
+		if json.Unmarshal([]byte(raw), &response) != nil || response.ModelVersion != model || response.ResponseID != "fixture-tool" ||
+			len(response.Candidates) != 1 || response.Candidates[0].Content == nil || len(response.Candidates[0].Content.Parts) != 1 ||
+			response.Candidates[0].Content.Parts[0].FunctionCall == nil || response.Candidates[0].Content.Parts[0].FunctionCall.ID != "fixture-call" ||
+			string(response.Candidates[0].Content.Parts[0].ThoughtSignature) != "sig" || strings.Contains(raw, "private-marker") {
+			t.Fatalf("Gemini function response lost its signature, identity, or privacy: %s", raw)
+		}
+	}
+	for range 2 {
+		status, _, body = call(generate, geminiFunctionFixture, "gemini-function", "", true)
+		if status != http.StatusOK {
+			t.Fatalf("Gemini function request or replay: %d %s", status, body)
+		}
+		assertFunction(body)
+	}
+	status, _, body = call(stream, geminiFunctionFixture, "gemini-function-sse", "", true)
+	if status != http.StatusOK {
+		t.Fatalf("Gemini function stream: %d %s", status, body)
+	}
+	var functionFrames int
+	for _, line := range strings.Split(strings.TrimSpace(body), "\n\n") {
+		if frame, ok := strings.CutPrefix(line, "data: "); ok && strings.Contains(frame, `"functionCall"`) {
+			assertFunction(frame)
+			functionFrames++
+		}
+	}
+	if functionFrames != 1 {
+		t.Fatalf("expected one native function frame, received %d: %s", functionFrames, body)
+	}
 	rows, err := f.a.Usage.ListRequests(t.Context(), customer, 10, nil)
-	if err != nil || len(rows) != 2 || dispatches.Load() != 2 {
+	if err != nil || len(rows) != 4 || dispatches.Load() != 4 {
 		t.Fatalf("requests=%+v, dispatches=%d, err=%v", rows, dispatches.Load(), err)
 	}
 	for _, row := range rows {

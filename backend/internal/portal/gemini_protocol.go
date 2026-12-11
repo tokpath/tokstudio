@@ -12,6 +12,7 @@ import (
 var geminiRequestFields = map[string]string{
 	"contents": "contents", "systemInstruction": "systemInstruction", "system_instruction": "systemInstruction",
 	"generationConfig": "generationConfig", "generation_config": "generationConfig",
+	"tools": "tools", "toolConfig": "toolConfig", "tool_config": "toolConfig",
 }
 
 var geminiGenerationFields = map[string]string{
@@ -24,7 +25,6 @@ var geminiGenerationFields = map[string]string{
 }
 
 var geminiContentFields = map[string]string{"role": "role", "parts": "parts"}
-var geminiPartFields = map[string]string{"text": "text"}
 
 func decodeGemini(ctx context.Context, id, model string, stream bool, raw []byte) (modelruntime.Request, error) {
 	fields, err := strictModelObject(raw, geminiRequestFields)
@@ -35,129 +35,205 @@ func decodeGemini(ctx context.Context, id, model string, stream bool, raw []byte
 	if json.Unmarshal(fields["contents"], &turns) != nil || len(turns) == 0 {
 		return modelruntime.Request{}, modelruntime.ErrInvalidRequest
 	}
-	messages := make([]schemas.ChatMessage, 0, len(turns)+1)
+	request := gemini.GeminiGenerationRequest{Contents: make([]gemini.Content, 0, len(turns))}
 	if system, exists := fields["systemInstruction"]; exists {
-		message, err := geminiTextMessage(system, true)
+		content, _, err := decodeGeminiContent(system, true)
 		if err != nil {
 			return modelruntime.Request{}, err
 		}
-		messages = append(messages, message)
+		request.SystemInstruction = &content
 	}
+	hasToolHistory := false
 	for _, turn := range turns {
-		message, err := geminiTextMessage(turn, false)
+		content, toolHistory, err := decodeGeminiContent(turn, false)
 		if err != nil {
 			return modelruntime.Request{}, err
 		}
-		messages = append(messages, message)
+		hasToolHistory = hasToolHistory || toolHistory
+		request.Contents = append(request.Contents, content)
 	}
 	// Gemini's Chat converter discards a trailing assistant prefill.
-	if messages[len(messages)-1].Role != schemas.ChatMessageRoleUser {
+	if request.Contents[len(request.Contents)-1].Role == "model" {
 		return modelruntime.Request{}, modelruntime.ErrUnsupported
 	}
-	params, err := geminiGenerationParams(ctx, fields["generationConfig"])
+	request.GenerationConfig, err = decodeGeminiGenerationConfig(fields["generationConfig"])
 	if err != nil {
 		return modelruntime.Request{}, err
 	}
-	input, err := json.Marshal(messages)
+	request.Tools, err = decodeGeminiTools(fields["tools"])
 	if err != nil {
 		return modelruntime.Request{}, err
 	}
-	return modelruntime.Request{
+	request.ToolConfig, err = decodeGeminiFunctionConfig(fields["toolConfig"], len(request.Tools) > 0)
+	if err != nil {
+		return modelruntime.Request{}, err
+	}
+	converted := request.ToBifrostResponsesRequest(schemas.NewBifrostContext(ctx, schemas.NoDeadline)).ToChatRequest()
+	converted.Params.Stop = request.GenerationConfig.StopSequences
+	if !hasToolHistory {
+		// Bifrost's Gemini converter splits text parts into separate messages.
+		// Keep all the text parts belonging to a turn together.
+		converted.Input = geminiTextMessages(request)
+	}
+	if len(converted.Input) == 0 {
+		return modelruntime.Request{}, modelruntime.ErrInvalidRequest
+	}
+	input, err := json.Marshal(converted.Input)
+	if err != nil {
+		return modelruntime.Request{}, err
+	}
+	params, err := json.Marshal(converted.Params)
+	if err != nil {
+		return modelruntime.Request{}, err
+	}
+	result := modelruntime.Request{
 		ID: id, PublicModel: model, Operation: modelruntime.Chat, Stream: stream,
 		Input: input, Params: params, InputTypes: []string{"text"},
-	}, nil
+	}
+	if err := result.SetNativeBody(modelruntime.ProtocolGeminiGenerateContent, raw); err != nil {
+		return modelruntime.Request{}, err
+	}
+	return result, nil
 }
 
-func geminiTextMessage(raw []byte, system bool) (schemas.ChatMessage, error) {
+func decodeGeminiContent(raw []byte, system bool) (gemini.Content, bool, error) {
 	fields, err := strictModelObject(raw, geminiContentFields)
 	if err != nil {
-		return schemas.ChatMessage{}, err
+		return gemini.Content{}, false, err
 	}
-	var role string
-	if value, exists := fields["role"]; exists && json.Unmarshal(value, &role) != nil {
-		return schemas.ChatMessage{}, modelruntime.ErrInvalidRequest
+	var content gemini.Content
+	if value, exists := fields["role"]; exists && json.Unmarshal(value, &content.Role) != nil {
+		return gemini.Content{}, false, modelruntime.ErrInvalidRequest
 	}
-	message := schemas.ChatMessage{Role: schemas.ChatMessageRoleUser, Content: &schemas.ChatMessageContent{}}
-	switch {
-	case system && (role == "" || role == "user" || role == "system"):
-		message.Role = schemas.ChatMessageRoleSystem
-	case !system && role == "model":
-		message.Role = schemas.ChatMessageRoleAssistant
-	case !system && (role == "" || role == "user"):
-	default:
-		return schemas.ChatMessage{}, modelruntime.ErrUnsupported
+	if content.Role == "" {
+		content.Role = "user"
+	}
+	if content.Role != "user" && (system && content.Role != "system" || !system && content.Role != "model") {
+		return gemini.Content{}, false, modelruntime.ErrUnsupported
 	}
 	var parts []json.RawMessage
 	if json.Unmarshal(fields["parts"], &parts) != nil || len(parts) == 0 {
-		return schemas.ChatMessage{}, modelruntime.ErrInvalidRequest
+		return gemini.Content{}, false, modelruntime.ErrInvalidRequest
 	}
-	// The Gemini-to-Responses SDK converter splits input parts into independent
-	// messages. Keep all text parts of a turn grouped in one chat message.
-	for _, part := range parts {
-		fields, err := strictModelObject(part, geminiPartFields)
+	hasToolHistory := false
+	for _, rawPart := range parts {
+		part, err := decodeGeminiPart(rawPart, content.Role, system)
 		if err != nil {
-			return schemas.ChatMessage{}, err
+			return gemini.Content{}, false, err
 		}
-		var text string
-		if json.Unmarshal(fields["text"], &text) != nil || text == "" {
-			return schemas.ChatMessage{}, modelruntime.ErrInvalidRequest
-		}
-		if len(parts) == 1 {
-			message.Content.ContentStr = &text
-		} else {
-			message.Content.ContentBlocks = append(message.Content.ContentBlocks, schemas.ChatContentBlock{Type: schemas.ChatContentBlockTypeText, Text: &text})
-		}
+		hasToolHistory = hasToolHistory || part.FunctionCall != nil || part.FunctionResponse != nil
+		content.Parts = append(content.Parts, part)
 	}
-	return message, nil
+	return content, hasToolHistory, nil
 }
 
-func geminiGenerationParams(ctx context.Context, raw []byte) (json.RawMessage, error) {
+func geminiTextMessages(request gemini.GeminiGenerationRequest) []schemas.ChatMessage {
+	messages := make([]schemas.ChatMessage, 0, len(request.Contents)+1)
+	if request.SystemInstruction != nil {
+		messages = append(messages, geminiTextMessage(schemas.ChatMessageRoleSystem, *request.SystemInstruction))
+	}
+	for _, content := range request.Contents {
+		role := schemas.ChatMessageRoleUser
+		if content.Role == "model" {
+			role = schemas.ChatMessageRoleAssistant
+		}
+		messages = append(messages, geminiTextMessage(role, content))
+	}
+	return messages
+}
+
+func geminiTextMessage(role schemas.ChatMessageRole, content gemini.Content) schemas.ChatMessage {
+	message := schemas.ChatMessage{Role: role, Content: &schemas.ChatMessageContent{}}
+	if len(content.Parts) == 1 {
+		message.Content.ContentStr = &content.Parts[0].Text
+		return message
+	}
+	for _, part := range content.Parts {
+		message.Content.ContentBlocks = append(message.Content.ContentBlocks, schemas.ChatContentBlock{Type: schemas.ChatContentBlockTypeText, Text: &part.Text})
+	}
+	return message
+}
+
+func decodeGeminiGenerationConfig(raw []byte) (gemini.GenerationConfig, error) {
+	var config gemini.GenerationConfig
 	if len(raw) == 0 {
-		return json.RawMessage(`{}`), nil
+		return config, nil
 	}
 	fields, err := strictModelObject(raw, geminiGenerationFields)
 	if err != nil {
-		return nil, err
+		return config, err
 	}
 	normalized, err := json.Marshal(fields)
 	if err != nil {
-		return nil, err
+		return config, err
 	}
-	var config gemini.GenerationConfig
 	if json.Unmarshal(normalized, &config) != nil {
-		return nil, modelruntime.ErrInvalidRequest
+		return config, modelruntime.ErrInvalidRequest
 	}
 	if _, specified := fields["maxOutputTokens"]; specified && config.MaxOutputTokens < 1 {
-		return nil, modelruntime.ErrInvalidRequest
+		return config, modelruntime.ErrInvalidRequest
 	}
 	if config.Temperature != nil && (*config.Temperature < 0 || *config.Temperature > 2) ||
 		config.TopP != nil && (*config.TopP < 0 || *config.TopP > 1) || len(config.StopSequences) > 5 {
-		return nil, modelruntime.ErrInvalidRequest
+		return config, modelruntime.ErrInvalidRequest
 	}
 	if _, specified := fields["candidateCount"]; specified && config.CandidateCount != 1 {
-		return nil, modelruntime.ErrUnsupported
+		return config, modelruntime.ErrUnsupported
 	}
 	if _, specified := fields["responseMimeType"]; specified && config.ResponseMIMEType != "text/plain" {
-		return nil, modelruntime.ErrUnsupported
+		return config, modelruntime.ErrUnsupported
 	}
 	modalities := config.ResponseModalities
 	if len(modalities) > 0 && (len(modalities) != 1 || modalities[0] != gemini.ModalityText) {
-		return nil, modelruntime.ErrUnsupported
+		return config, modelruntime.ErrUnsupported
 	}
 	for _, stop := range config.StopSequences {
 		if stop == "" {
-			return nil, modelruntime.ErrInvalidRequest
+			return config, modelruntime.ErrInvalidRequest
 		}
 	}
 	config.ResponseMIMEType = "" // Explicit text/plain and the chat default are equivalent.
-	request := gemini.GeminiGenerationRequest{GenerationConfig: config}
-	converted := request.ToBifrostResponsesRequest(schemas.NewBifrostContext(ctx, schemas.NoDeadline)).ToChatRequest()
-	converted.Params.Stop = config.StopSequences
-	return json.Marshal(converted.Params)
+	return config, nil
 }
 
-func geminiModelOutput(raw []byte, model string, stream bool) ([]byte, error) {
-	if stream && len(raw) == 0 {
+func geminiModelOutput(raw []byte, model string) ([]byte, error) {
+	var native struct {
+		ModelVersion string `json:"modelVersion"`
+	}
+	if json.Unmarshal(raw, &native) != nil {
+		return nil, &modelruntime.UpstreamFailure{}
+	}
+	// Native responses have already been sanitized and labeled by modelruntime.
+	// The same JSON is stored for idempotent replay.
+	if native.ModelVersion == model {
+		return raw, nil
+	}
+	var response schemas.BifrostChatResponse
+	if json.Unmarshal(raw, &response) != nil || len(response.Choices) != 1 {
+		return nil, &modelruntime.UpstreamFailure{}
+	}
+	response.Model = model
+	return json.Marshal(gemini.ToGeminiResponsesResponse(response.ToBifrostResponsesResponse()))
+}
+
+type geminiStreamOutput struct {
+	chat   *schemas.ChatToResponsesStreamState
+	gemini *gemini.BifrostToGeminiStreamState
+}
+
+func newGeminiStreamOutput() geminiStreamOutput {
+	return geminiStreamOutput{
+		chat:   schemas.AcquireChatToResponsesStreamState(),
+		gemini: gemini.NewBifrostToGeminiStreamState(),
+	}
+}
+
+func (s geminiStreamOutput) close() {
+	schemas.ReleaseChatToResponsesStreamState(s.chat)
+}
+
+func (s geminiStreamOutput) frames(raw []byte, model string) ([]json.RawMessage, error) {
+	if len(raw) == 0 {
 		return nil, nil
 	}
 	var response schemas.BifrostChatResponse
@@ -165,40 +241,33 @@ func geminiModelOutput(raw []byte, model string, stream bool) ([]byte, error) {
 		return nil, &modelruntime.UpstreamFailure{}
 	}
 	response.Model = model
-	if stream {
-		return geminiStreamFrame(response)
-	}
-	if len(response.Choices) != 1 {
-		return nil, &modelruntime.UpstreamFailure{}
-	}
-	return json.Marshal(gemini.ToGeminiResponsesResponse(response.ToBifrostResponsesResponse()))
-}
-
-func geminiStreamFrame(response schemas.BifrostChatResponse) ([]byte, error) {
-	frame := gemini.GenerateContentResponse{
-		ModelVersion: response.Model,
-		ResponseID:   response.ID,
-		UsageMetadata: gemini.ConvertBifrostResponsesUsageToGeminiUsageMetadata(
-			response.Usage.ToResponsesResponseUsage(),
-		),
-	}
-	for _, choice := range response.Choices {
-		candidate := &gemini.Candidate{Index: int32(choice.Index)}
-		if choice.ChatStreamResponseChoice != nil && choice.Delta != nil {
-			delta := choice.Delta
-			if delta.Content != nil && *delta.Content != "" {
-				candidate.Content = &gemini.Content{Role: "model", Parts: []*gemini.Part{{Text: *delta.Content}}}
-			}
+	if len(response.Choices) == 0 {
+		usage := gemini.ConvertBifrostResponsesUsageToGeminiUsageMetadata(response.Usage.ToResponsesResponseUsage())
+		if usage == nil {
+			return nil, nil
 		}
-		if choice.FinishReason != nil && *choice.FinishReason != "" {
-			candidate.FinishReason = gemini.ConvertBifrostFinishReasonToGemini(*choice.FinishReason)
-		}
-		if candidate.Content != nil || candidate.FinishReason != "" {
-			frame.Candidates = append(frame.Candidates, candidate)
-		}
+		// Some Chat providers send usage in a separate frame after finish_reason.
+		body, err := json.Marshal(gemini.GenerateContentResponse{
+			ModelVersion: model, ResponseID: response.ID, UsageMetadata: usage,
+		})
+		return []json.RawMessage{body}, err
 	}
-	if len(frame.Candidates) == 0 && frame.UsageMetadata == nil {
+	var frames []json.RawMessage
+	for _, event := range response.ToBifrostResponsesStreamResponse(s.chat) {
+		frame := gemini.ToGeminiResponsesStreamResponse(event, s.gemini)
+		if frame == nil {
+			continue
+		}
+		frame.ModelVersion = model
+		frame.ResponseID = response.ID
+		body, err := json.Marshal(frame)
+		if err != nil {
+			return nil, err
+		}
+		frames = append(frames, body)
+	}
+	if len(frames) == 0 {
 		return nil, nil
 	}
-	return json.Marshal(frame)
+	return frames, nil
 }

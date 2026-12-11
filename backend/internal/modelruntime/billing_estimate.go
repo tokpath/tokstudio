@@ -68,7 +68,7 @@ func EstimateUsage(c Capability, r Request) map[string]string {
 							q = new(big.Rat).Mul(limit, count)
 						}
 					} else if item.Modality == "text" || len(layout.kinds()) <= 1 && len(layout.text) > 0 {
-						q = big.NewRat(layout.characters()*2+24+toolEstimate(params), 1)
+						q = big.NewRat((layout.characters()+layout.toolHistoryRunes)*2+24+toolEstimate(params), 1)
 					}
 				case "image":
 					if direction == "output" {

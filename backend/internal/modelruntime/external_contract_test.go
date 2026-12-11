@@ -221,16 +221,34 @@ func TestExternalBifrostProtocolContracts(t *testing.T) {
 			t.Fatal(e)
 		}
 		defer response.Body.Close()
-		var state any
-		if e = json.NewDecoder(response.Body).Decode(&state); e != nil {
+		var records struct {
+			Data []json.RawMessage
+		}
+		if e = json.NewDecoder(response.Body).Decode(&records); e != nil {
 			t.Fatal(e)
 		}
-		raw, _ := json.Marshal(state)
-		if !strings.Contains(string(raw), "test-chat") || !strings.Contains(string(raw), "max_completion_tokens") {
-			t.Fatal("external server did not record full SDK parameters")
+		var found bool
+		for _, raw := range records.Data {
+			if bytes.Contains(raw, []byte("platform-secret-do-not-log")) {
+				t.Fatal("external server exposed raw credential")
+			}
+			var record struct {
+				Path string
+				Body map[string]json.RawMessage
+			}
+			if err := json.Unmarshal(raw, &record); err != nil {
+				t.Fatal(err)
+			}
+			if record.Path == "/v1/chat/completions" && string(record.Body["model"]) == `"test-chat"` {
+				found = true
+				if string(record.Body["max_tokens"]) != "20" || record.Body["max_completion_tokens"] != nil ||
+					string(record.Body["temperature"]) != "0.3" {
+					t.Fatal("same-protocol Chat request changed its generation parameters")
+				}
+			}
 		}
-		if strings.Contains(string(raw), "platform-secret-do-not-log") {
-			t.Fatal("external server exposed raw credential")
+		if !found {
+			t.Fatal("external server did not record the native Chat request")
 		}
 	})
 }

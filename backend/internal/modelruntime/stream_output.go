@@ -55,6 +55,9 @@ func (o responseOutputItem) present() bool {
 // role, finish reason, usage-only frame, or image preview is not proof of a
 // result for settlement recovery.
 func (e Event) HasDeliverableOutput() bool {
+	if len(e.NativeBody) > 0 {
+		return geminiNativeDeliverable(e.NativeBody)
+	}
 	var frame struct {
 		Type, Text, Refusal, Arguments, Input, Audio, URL string
 		B64Image                                          string `json:"b64_json"`

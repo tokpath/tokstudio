@@ -120,5 +120,12 @@ func elevenLabsSpeechInput(voiceID, rawQuery string, body []byte) (modelruntime.
 	if err != nil {
 		return modelruntime.Request{}, err
 	}
-	return modelruntime.DecodeProtocol(uuid.NewString(), modelruntime.Speech, canonical)
+	input, err := modelruntime.DecodeProtocol(uuid.NewString(), modelruntime.Speech, canonical)
+	if err != nil {
+		return modelruntime.Request{}, err
+	}
+	if err := input.SetNativeBody(modelruntime.ProtocolElevenLabsSpeech, body); err != nil {
+		return modelruntime.Request{}, err
+	}
+	return input, nil
 }

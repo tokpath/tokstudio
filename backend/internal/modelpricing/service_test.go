@@ -130,7 +130,8 @@ func TestPostgresActualCostRegistrationStaysSimpleAndScoped(t *testing.T) {
 	if _, e := cat.SaveCredential(context.Background(), "platform", "key", "provider", "Test supplier", "secret", true, 0); e != nil {
 		t.Fatal(e)
 	}
-	if e := db.Exec(`INSERT INTO tokenhub_supplier_models(id,provider_id,definition,version) VALUES('model','provider','{}',1)`).Error; e != nil {
+	if e := db.Exec(`INSERT INTO tokenhub_supplier_models(id,provider_id,definition,version)
+		VALUES('model','provider','{"credential_id":"key","provider":"openai"}',1)`).Error; e != nil {
 		t.Fatal(e)
 	}
 	s := Service{DB: db}
@@ -154,5 +155,29 @@ func TestPostgresActualCostRegistrationStaysSimpleAndScoped(t *testing.T) {
 	row.ProviderID = "other"
 	if e = s.SaveActual(ctx, row, 2); e != ErrInput {
 		t.Fatal("cross-supplier model accepted", e)
+	}
+	preview, e := cat.PreviewSupplierConnectionDeletion(ctx, "platform", "key")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = cat.DeleteSupplierConnection(ctx, "platform", "key", preview.ConfirmationToken); e != nil {
+		t.Fatal(e)
+	}
+	row.ProviderID, row.Amount = "provider", ledger.MustDecimal("93")
+	if e = s.SaveActual(ctx, row, 2); e != nil {
+		t.Fatal("could not correct the original supplier bill", e)
+	}
+	updated, e := s.Actuals(ctx, row.ID)
+	if e != nil || len(updated) != 1 || updated[0].ProviderID != row.ProviderID || updated[0].SupplierModelID != row.SupplierModelID ||
+		updated[0].Version != 3 || updated[0].Amount.String() != "93" || !updated[0].CreatedAt.Equal(records[0].CreatedAt) {
+		t.Fatal("supplier bill correction changed the original attribution or registration time", updated, e)
+	}
+	row.SupplierModelID = ""
+	if e = s.SaveActual(ctx, row, 3); e != ErrInput {
+		t.Fatal("reassignment to the deleted supplier was accepted", e)
+	}
+	row.ID, row.SupplierModelID = "new-record", "model"
+	if e = s.SaveActual(ctx, row, 0); e != ErrInput {
+		t.Fatal("new registration for the deleted supplier was accepted", e)
 	}
 }

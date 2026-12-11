@@ -44883,6 +44883,287 @@
         }
       }
     },
+    "/v1/operators/{operatorId}/supplier-connections/{connectionId}/delete-preview": {
+      "get": {
+        "operationId": "get__v1_operators_operatorId_supplier_connections_connectionId_delete_preview",
+        "summary": "Review the impact of deleting a supplier API key",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierConnectionDeletePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "catalog.manage",
+        "x-platform-only": true,
+        "description": "Counts linked supplier models, directory entries and routes, and shows how many configured and enabled routes remain for each affected public model. Pending requests or retained video results can block deletion. Uses the current key version and related configuration to create an opaque confirmation token."
+      }
+    },
+    "/v1/operators/{operatorId}/supplier-connections/{connectionId}/delete": {
+      "post": {
+        "operationId": "post__v1_operators_operatorId_supplier_connections_connectionId_delete",
+        "summary": "Delete a supplier API key and its linked models and routes",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierConnectionDeleteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "supplier_connection_delete_preview_changed requires reviewing a new preview. supplier_connection_delete_in_use indicates pending requests or retained video results still depend on the key. version_conflict indicates the idempotency key already belongs to a different command.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "catalog.manage",
+        "x-platform-only": true,
+        "description": "Deletes the reviewed API key, its model directory and supplier models, and routes linked to it in one transaction. Preserves public model records, other supplier keys and routes, and request and billing history.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmation_token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The confirmation token from the deletion preview for this exact credential."
+                  }
+                },
+                "required": [
+                  "confirmation_token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/operators/{operatorId}/supplier-connections/{connectionId}/models": {
       "get": {
         "operationId": "get__v1_operators_operatorId_supplier_connections_connectionId_models",
@@ -66188,6 +66469,103 @@
         "required": [
           "connection",
           "items"
+        ],
+        "additionalProperties": true
+      },
+      "SupplierConnectionDeletePreview": {
+        "type": "object",
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "credential_version": {
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "supplier_model_count": {
+            "type": "integer"
+          },
+          "route_count": {
+            "type": "integer"
+          },
+          "directory_model_count": {
+            "type": "integer"
+          },
+          "pending_request_count": {
+            "type": "integer"
+          },
+          "public_model_count": {
+            "type": "integer"
+          },
+          "public_models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "call_name": {
+                  "type": "string"
+                },
+                "pool_name": {
+                  "type": "string"
+                },
+                "remaining_routes": {
+                  "type": "integer"
+                },
+                "remaining_enabled_routes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "call_name",
+                "pool_name",
+                "remaining_routes",
+                "remaining_enabled_routes"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "connection_id",
+          "name",
+          "credential_version",
+          "confirmation_token",
+          "supplier_model_count",
+          "route_count",
+          "directory_model_count",
+          "pending_request_count",
+          "public_model_count",
+          "public_models"
+        ],
+        "additionalProperties": true
+      },
+      "SupplierConnectionDeleteResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "const": "deleted",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
         ],
         "additionalProperties": true
       },

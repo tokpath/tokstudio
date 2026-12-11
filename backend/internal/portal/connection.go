@@ -22,6 +22,7 @@ var errSupplierProbePending = errors.New("supplier verification is in progress")
 var errSupplierProbeUnconfirmed = errors.New("supplier verification result has not been confirmed")
 
 const supplierProbeWindow = 55 * time.Second
+const deleteSupplierCredentialAction = "delete_credential"
 
 type supplierProbeReceipt struct {
 	State     string    `json:"state"`
@@ -76,6 +77,53 @@ func (a *Application) saveSupplierConnection(c *gin.Context) {
 		return a.Catalog.WithDB(tx).SaveSupplierConnection(ctx, op.ID, in)
 	})
 	supplierConnectionResponse(c, raw, err)
+}
+
+func (a *Application) previewSupplierConnectionDeletion(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "providers")
+	if !ok {
+		return
+	}
+	preview, err := a.Catalog.PreviewSupplierConnectionDeletion(c.Request.Context(), op.ID, c.Param("connectionId"))
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, preview)
+}
+
+func (a *Application) deleteSupplierConnection(c *gin.Context) {
+	op, actor, ok := a.staffScope(c, "providers")
+	if !ok {
+		return
+	}
+	var input struct {
+		ConfirmationToken string `json:"confirmation_token"`
+	}
+	if !body(c, &input) {
+		return
+	}
+	if input.ConfirmationToken == "" {
+		handleError(c, catalog.ErrInvalidInput)
+		return
+	}
+	id, ctx := c.Param("connectionId"), c.Request.Context()
+	raw, err := a.command(c, "delete-supplier-connection:"+op.ID+":"+actor+":"+id, input, func(tx *gorm.DB) (any, error) {
+		if err := a.Organization.RequirePermission(ctx, tx, actor, op.ID, "catalog.manage"); err != nil {
+			return nil, err
+		}
+		_, err := a.Catalog.WithDB(tx).DeleteSupplierConnection(ctx, op.ID, id, input.ConfirmationToken)
+		return commandResult(id, "deleted"), err
+	})
+	switch {
+	case errors.Is(err, catalog.ErrCatalogVersion):
+		fail(c, http.StatusConflict, "supplier_connection_delete_preview_changed", "密钥或关联配置已变化。请重新查看影响并确认删除。", false)
+	case errors.Is(err, catalog.ErrSupplierConnectionInUse):
+		fail(c, http.StatusConflict, "supplier_connection_delete_in_use", "仍有请求或视频结果依赖此密钥。请等待请求和结果处理完毕，再重新查看删除影响。", false)
+	default:
+		jsonResponse(c, raw, err)
+	}
 }
 
 func (a *Application) supplierConnectionModels(c *gin.Context) {

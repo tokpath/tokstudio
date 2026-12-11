@@ -5210,6 +5210,15 @@
     "Baki perlu dibayar",
     "ยอดที่เหลือต้องจ่าย"
   ],
+  "仍有 {count} 个请求或视频结果依赖此密钥。处理完成后请重新核对删除影响。": [
+    "仍有 {count} 个请求或视频结果依赖此密钥。处理完成后请重新核对删除影响。",
+    "There are still {count} requests or video results that depend on this key. Review the impact again after they finish.",
+    "このキーを必要とするリクエストまたは動画結果が {count} 件あります。処理完了後に削除の影響を再確認してください。",
+    "От ключа всё ещё зависят запросы или результаты видео ({count}). Проверьте последствия удаления после их обработки.",
+    "अब भी {count} अनुरोध या वीडियो परिणाम इस कुंजी पर निर्भर हैं। उनका काम पूरा होने पर हटाने के प्रभाव की फिर से जाँच करें।",
+    "Masih ada {count} permintaan atau hasil video yang bergantung pada kunci ini. Semak semula kesannya selepas semuanya selesai.",
+    "ยังมีคำขอหรือผลลัพธ์วิดีโอ {count} รายการที่ใช้คีย์นี้ โปรดตรวจสอบผลกระทบอีกครั้งหลังจากประมวลผลเสร็จ"
+  ],
   "仍有成本待核实，请结合各币种原始记录查看。": [
     "仍有成本待核实，请结合各币种原始记录查看。",
     "Some costs remain unverified. Review the original records for each currency.",
@@ -5227,6 +5236,15 @@
     "आवश्यकताएँ अभी पूरी नहीं हुईं: ",
     "Keperluan masih belum dipenuhi: ",
     "รายการที่ยังไม่เป็นไปตามข้อกำหนด: "
+  ],
+  "仍有请求或视频结果依赖此密钥。请等待请求和结果处理完毕，再重新查看删除影响。": [
+    "仍有请求或视频结果依赖此密钥。请等待请求和结果处理完毕，再重新查看删除影响。",
+    "Some requests or video results still depend on this key. Wait for processing to finish, then review the deletion impact again.",
+    "このキーを必要とするリクエストまたは動画結果が残っています。処理が完了してから、削除の影響を再確認してください。",
+    "От этого ключа всё ещё зависят запросы или результаты видео. Дождитесь окончания обработки и повторно проверьте последствия удаления.",
+    "कुछ अनुरोध या वीडियो परिणाम अब भी इस कुंजी पर निर्भर हैं। उनका काम पूरा होने के बाद हटाने के प्रभाव की फिर से जाँच करें।",
+    "Sesetengah permintaan atau hasil video masih bergantung pada kunci ini. Tunggu sehingga pemprosesan selesai, kemudian semak semula kesan pemadaman.",
+    "คำขอหรือผลลัพธ์วิดีโอบางรายการยังใช้คีย์นี้ โปรดรอให้ประมวลผลเสร็จแล้วตรวจสอบผลกระทบจากการลบอีกครั้ง"
   ],
   "从付款到交付，核对每笔套餐购买和续费。已收款未交付时继续处理原订单。余额充值记录在充值页面查看。": [
     "从付款到交付，核对每笔套餐购买和续费。已收款未交付时继续处理原订单。余额充值记录在充值页面查看。",
@@ -9449,6 +9467,15 @@
     "Perkara berkaitan (pilihan)",
     "เรื่องที่เกี่ยวข้อง (ไม่บังคับ)"
   ],
+  "关联供应商模型": [
+    "关联供应商模型",
+    "Linked supplier models",
+    "関連する供給元モデル",
+    "Связанные модели поставщика",
+    "जुड़े हुए आपूर्तिकर्ता मॉडल",
+    "Model pembekal yang dipautkan",
+    "โมเดลผู้ให้บริการที่เชื่อมโยง"
+  ],
   "关联供货方": [
     "关联供货方",
     "Linked supplier",
@@ -9565,6 +9592,15 @@
     "जुड़ा रिकॉर्ड",
     "Rekod terpaut",
     "บันทึกที่เชื่อมโยง"
+  ],
+  "关联路由": [
+    "关联路由",
+    "Linked routes",
+    "関連するルート",
+    "Связанные маршруты",
+    "जुड़े हुए रूट",
+    "Laluan yang dipautkan",
+    "เส้นทางที่เชื่อมโยง"
   ],
   "关联退款明细与付款": [
     "关联退款明细与付款",
@@ -10547,6 +10583,24 @@
     "Padam",
     "ลบ"
   ],
+  "删除后共剩余 {count} 条路由": [
+    "删除后共剩余 {count} 条路由",
+    "Total routes after deletion ({count})",
+    "削除後に残るルートの合計（{count} 件）",
+    "Всего маршрутов после удаления ({count})",
+    "हटाने के बाद बचे कुल रूट ({count})",
+    "Jumlah laluan selepas pemadaman ({count})",
+    "เส้นทางที่เหลือทั้งหมดหลังจากลบ ({count})"
+  ],
+  "删除后剩余 {count} 条已启用路由": [
+    "删除后剩余 {count} 条已启用路由",
+    "Enabled routes after deletion ({count})",
+    "削除後に残る有効なルート（{count} 件）",
+    "Включённые маршруты после удаления ({count})",
+    "हटाने के बाद बचे सक्षम रूट ({count})",
+    "Laluan yang masih didayakan selepas pemadaman ({count})",
+    "เส้นทางที่เปิดใช้งานหลังจากลบ ({count})"
+  ],
   "删除后永久失效，必要账务历史继续保留。": [
     "删除后永久失效，必要账务历史继续保留。",
     "Deletion permanently invalidates the Key. Required accounting history is retained.",
@@ -10555,6 +10609,24 @@
     "हटाने से Key स्थायी रूप से अमान्य होती है। आवश्यक लेखांकन इतिहास सुरक्षित रहता है।",
     "Pemadaman menjadikan Key tidak sah secara kekal. Sejarah perakaunan yang diperlukan dikekalkan.",
     "การลบทำให้ Key ใช้ไม่ได้ถาวร โดยเก็บประวัติบัญชีที่จำเป็นไว้"
+  ],
+  "删除后没有已启用的路由": [
+    "删除后没有已启用的路由",
+    "No enabled routes after deletion",
+    "削除後に有効なルートはありません",
+    "После удаления не останется включённых маршрутов",
+    "हटाने के बाद कोई सक्षम रूट नहीं रहेगा",
+    "Tiada laluan yang didayakan selepas pemadaman",
+    "ไม่มีเส้นทางที่เปิดใช้งานหลังจากลบ"
+  ],
+  "删除密钥": [
+    "删除密钥",
+    "Delete key",
+    "キーを削除",
+    "Удалить ключ",
+    "कुंजी हटाएँ",
+    "Padam kunci",
+    "ลบคีย์"
   ],
   "删除时间": [
     "删除时间",
@@ -13201,6 +13273,15 @@
     "निर्धारण रद्द करके फिर कॉन्फ़िगर करें",
     "Batalkan jadual dan konfigurasikan semula",
     "ยกเลิกกำหนดการและตั้งค่าใหม่"
+  ],
+  "受影响的公开模型（{count}）": [
+    "受影响的公开模型（{count}）",
+    "Affected public models ({count})",
+    "影響を受ける公開モデル（{count} 件）",
+    "Затронутые публичные модели ({count})",
+    "प्रभावित सार्वजनिक मॉडल ({count})",
+    "Model awam yang terjejas ({count})",
+    "โมเดลสาธารณะที่ได้รับผลกระทบ ({count})"
   ],
   "受权定向赠送": [
     "受权定向赠送",
@@ -19223,6 +19304,15 @@
     "Tidak sah secara kekal; sejarah dikekalkan",
     "ใช้ไม่ได้ถาวร โดยเก็บประวัติไว้"
   ],
+  "密钥或关联配置已变化。请重新查看影响并确认删除。": [
+    "密钥或关联配置已变化。请重新查看影响并确认删除。",
+    "The key or its linked configuration changed. Review the impact again before confirming deletion.",
+    "キーまたは関連設定が変更されました。削除の影響を再確認してから、削除を確定してください。",
+    "Ключ или связанные настройки изменились. Повторно проверьте последствия и подтвердите удаление.",
+    "कुंजी या उससे जुड़ा कॉन्फ़िगरेशन बदल गया है। पुष्टि करने से पहले हटाने के प्रभाव की फिर से जाँच करें।",
+    "Kunci atau konfigurasi yang dipautkan telah berubah. Semak semula kesannya sebelum mengesahkan pemadaman.",
+    "คีย์หรือการกำหนดค่าที่เชื่อมโยงมีการเปลี่ยนแปลง โปรดตรวจสอบผลกระทบอีกครั้งก่อนยืนยันการลบ"
+  ],
   "密钥掩码": [
     "密钥掩码",
     "Masked key",
@@ -19564,6 +19654,15 @@
     "इस पते को आधिकारिक SDK के बेस URL के रूप में इस्तेमाल करें। नीचे दिए गए HTTP उदाहरणों में अनुरोध का पूरा URL है।",
     "Gunakan alamat ini sebagai URL asas dalam SDK rasmi. Contoh HTTP di bawah mengandungi URL permintaan penuh.",
     "ใช้ที่อยู่นี้เป็น URL พื้นฐานใน SDK ทางการ ตัวอย่าง HTTP ด้านล่างมี URL คำขอแบบเต็มแล้ว"
+  ],
+  "将永久删除此密钥及下列关联配置。": [
+    "将永久删除此密钥及下列关联配置。",
+    "This permanently deletes the key and the linked configuration below.",
+    "このキーと以下の関連設定が完全に削除されます。",
+    "Ключ и связанные настройки ниже будут удалены безвозвратно.",
+    "यह कुंजी और नीचे दिए गए उससे जुड़े कॉन्फ़िगरेशन स्थायी रूप से हटा दिए जाएँगे।",
+    "Kunci dan konfigurasi berkaitan di bawah akan dipadam secara kekal.",
+    "ระบบจะลบคีย์นี้และการกำหนดค่าที่เกี่ยวข้องด้านล่างอย่างถาวร"
   ],
   "将记录原退款责任下本次独立执行编号。仅实际少付后可另行补付剩余金额；结果未知时不得更换编号再次付款。": [
     "将记录原退款责任下本次独立执行编号。仅实际少付后可另行补付剩余金额；结果未知时不得更换编号再次付款。",
@@ -20429,6 +20528,15 @@
     "Dipadamkan",
     "ลบแล้ว"
   ],
+  "已删除供应商密钥 {name}。": [
+    "已删除供应商密钥 {name}。",
+    "Supplier key {name} was deleted.",
+    "供給元キー {name} を削除しました。",
+    "Ключ поставщика {name} удалён.",
+    "आपूर्तिकर्ता कुंजी {name} हटा दी गई।",
+    "Kunci pembekal {name} telah dipadam.",
+    "ลบคีย์ผู้ให้บริการ {name} แล้ว"
+  ],
   "已到期": [
     "已到期",
     "Expired",
@@ -20509,6 +20617,15 @@
     "प्रदान किया गया",
     "Diberikan",
     "ให้แล้ว"
+  ],
+  "已发现的模型记录": [
+    "已发现的模型记录",
+    "Discovered model records",
+    "検出済みモデルの記録",
+    "Записи об обнаруженных моделях",
+    "खोजे गए मॉडल रिकॉर्ड",
+    "Rekod model yang ditemui",
+    "ระเบียนโมเดลที่ค้นพบ"
   ],
   "已发送": [
     "已发送",
@@ -40364,6 +40481,15 @@
     "Alih keluar akaun",
     "นำบัญชีออก"
   ],
+  "移除路由后，公开模型可能失去部分能力或停止受理新调用。": [
+    "移除路由后，公开模型可能失去部分能力或停止受理新调用。",
+    "After these routes are removed, public models may lose some capabilities or stop accepting new calls.",
+    "ルートを削除すると、公開モデルの一部機能が使えなくなったり、新しい呼び出しの受付が停止したりする場合があります。",
+    "После удаления маршрутов публичные модели могут потерять часть возможностей или перестать принимать новые вызовы.",
+    "इन रूट को हटाने के बाद सार्वजनिक मॉडल कुछ क्षमताएँ खो सकते हैं या नए कॉल लेना बंद कर सकते हैं।",
+    "Selepas laluan ini dipadam, model awam mungkin kehilangan sebahagian keupayaan atau berhenti menerima panggilan baharu.",
+    "เมื่อลบเส้นทางเหล่านี้ โมเดลสาธารณะอาจสูญเสียความสามารถบางอย่างหรือหยุดรับการเรียกใช้ใหม่"
+  ],
   "稍后核实": [
     "稍后核实",
     "Verify later",
@@ -45826,6 +45952,15 @@
     "सबमिशन की पुष्टि से पहले वर्तमान रिकॉर्ड और सहायक प्रमाण की समीक्षा करें।",
     "Semak rekod semasa dan bukti sokongan sebelum mengesahkan penyerahan.",
     "ตรวจสอบระเบียนปัจจุบันและหลักฐานประกอบก่อนยืนยันการส่ง"
+  ],
+  "请核对这把密钥和删除影响。": [
+    "请核对这把密钥和删除影响。",
+    "Review the key and the impact of deleting it.",
+    "削除するキーと影響範囲を確認してください。",
+    "Проверьте ключ и последствия его удаления.",
+    "कुंजी और उसे हटाने के प्रभाव की जाँच करें।",
+    "Semak kunci dan kesan pemadamannya.",
+    "ตรวจสอบคีย์และผลกระทบจากการลบ"
   ],
   "请检查下列不能办理的模型或下级。": [
     "请检查下列不能办理的模型或下级。",
@@ -52603,6 +52738,15 @@
     "दोबारा अधिकृत करें",
     "Benarkan semula",
     "อนุญาตใหม่"
+  ],
+  "重新核对删除影响": [
+    "重新核对删除影响",
+    "Review deletion impact again",
+    "削除の影響を再確認",
+    "Повторно проверить последствия удаления",
+    "हटाने के प्रभाव की फिर से जाँच करें",
+    "Semak semula kesan pemadaman",
+    "ตรวจสอบผลกระทบจากการลบอีกครั้ง"
   ],
   "重新检查": [
     "重新检查",

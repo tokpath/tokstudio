@@ -630,7 +630,7 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 			item := entity(row.ID, "configured", int64(row.Version), row)
 			values := item["values"].(gin.H)
 			values["record_kind"] = "credential"
-			item["allowed_actions"] = []string{"credential"}
+			item["allowed_actions"] = []string{"credential", deleteSupplierCredentialAction}
 			items = append(items, item)
 		}
 		for _, row := range models {
@@ -658,7 +658,11 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 		// using the same key. People do not type them.
 		modelHelp := jsonField("supplier_model：凭据、协议、供应商模型名称、能力与参考成本模型、expected_version")
 		p["operations"] = []operation{{Name: "credential", Label: "添加供应商密钥", Method: "POST", Path: base, Description: "填写名称和密钥。名称用来在列表里辨认这把密钥。", Fields: []field{name, createSecret, enabled, version}}, {Name: "model", Label: "添加供应商模型", Method: "POST", Path: base, Description: "选择供应商连接、模型和能力。按量连接可选 Bifrost 参考价目。", Fields: []field{modelHelp}}}
-		p["row_operations"] = []operation{{Name: "credential", Label: "修改密钥", Method: "POST", Path: base, Description: "可以修改名称或启用状态。密钥留空表示不更换。", Fields: []field{name, editSecret, enabled, optional("id", "凭据", "hidden"), optional("provider_id", "供应商", "hidden"), version}}, {Name: "model", Label: "编辑供应商模型", Method: "POST", Path: base, Description: "修改这个供应商模型的协议、能力和参考成本模型。已经绑定的路由会跟着更新。", Fields: []field{modelHelp}}}
+		p["row_operations"] = []operation{
+			{Name: "credential", Label: "修改密钥", Method: "POST", Path: base, Description: "可以修改名称或启用状态。密钥留空表示不更换。", Fields: []field{name, editSecret, enabled, optional("id", "凭据", "hidden"), optional("provider_id", "供应商", "hidden"), version}},
+			{Name: deleteSupplierCredentialAction, Label: "删除密钥", Method: "POST", Path: "/api/v1/operators/" + op.ID + "/supplier-connections/{id}/delete", Fields: []field{}, Permission: "catalog.manage"},
+			{Name: "model", Label: "编辑供应商模型", Method: "POST", Path: base, Description: "修改这个供应商模型的协议、能力和参考成本模型。已经绑定的路由会跟着更新。", Fields: []field{modelHelp}},
+		}
 	case "routes":
 		models, e := a.catalogResourceModels(c, p, op.ID)
 		if e != nil {

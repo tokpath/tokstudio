@@ -627,6 +627,25 @@ test('supplier connections protect credentials and document billable model verif
   }
 });
 
+test('supplier API key deletion binds a scoped preview to a confirmed command', () => {
+  const path = 'supplier-connections/{connectionId}';
+  const preview = operation(`${path}/delete-preview`, 'get');
+  const deletion = operation(`${path}/delete`);
+  for (const endpoint of [preview, deletion]) {
+    assert.equal(endpoint['x-platform-only'], true);
+    assert.equal(endpoint['x-required-permission'], 'catalog.manage');
+    assert.deepEqual(endpoint.security, [{ BrowserSession: [] }]);
+  }
+  assert.ok(deletion.parameters.some(parameter => parameter.$ref === '#/components/parameters/CSRF'));
+  assert.ok(deletion.parameters.some(parameter => parameter.$ref === '#/components/parameters/IdempotencyKey'));
+  assert.deepEqual(body(`${path}/delete`).required, ['confirmation_token']);
+  const impact = resolve(preview.responses['200'].content['application/json'].schema);
+  assert.ok(impact.required.includes('confirmation_token'));
+  assert.ok(impact.required.includes('pending_request_count'));
+  assert.ok(impact.required.includes('public_models'));
+  assert.equal(impact.properties.api_key, undefined);
+});
+
 test('supplier setup and public draft creation are separate catalog operations', () => {
   const supplier = body('supplier-model-batches');
   assert.equal(supplier.properties.api_key.writeOnly, true);

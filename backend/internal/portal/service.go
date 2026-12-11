@@ -192,6 +192,7 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 	}
 	a.Runtime = runtime
 	a.Usage = usage.New(gdb, usage.Dependencies{Ledger: a.Ledger, Organization: a.Organization, Cooperation: a.Cooperation, Catalog: a.Catalog, Runtime: runtime, GrantObserver: a.Incentives, EncryptionKey: c.AppKey, ResultStore: a.ObjectStore, ResponseReplayCache: a.Redis, AdmissionLimiter: usage.RedisLimiter{Client: a.Redis}})
+	a.Catalog.SupplierDeletionPendingRequests = a.Usage.SupplierDeletionPendingRequests
 	a.Operations = &operations.Service{DB: gdb, EncryptionKey: c.AppKey, Authorize: a.Organization, Recipients: recipientDirectory{a}, Mail: a.Mail, Source: operations.DomainSource{Payments: a.Payments, Ledger: a.Ledger, Cooperation: a.Cooperation, Usage: a.Usage}, Results: a.Usage, InvoiceStore: a.ObjectStore, ExportStore: a.ObjectStore}
 	a.Operations.Restrictions = a.Organization
 	a.Remediation = remediation.New(gdb, remediation.Dependencies{Ledger: a.Ledger, Organization: a.Organization, Commerce: a.Commerce, Cooperation: a.Cooperation, Incentives: a.Incentives, Payments: a.Payments})

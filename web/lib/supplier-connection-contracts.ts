@@ -44,3 +44,26 @@ export const SupplierConnectionInventorySchema = z.object({
   items: z.array(SupplierConnectionModelSchema),
   discovery_status: z.string().nullish(),
 });
+
+export const SupplierConnectionDeletePreviewSchema = z.object({
+  connection_id: z.string().min(1),
+  name: z.string(),
+  credential_version: z.number().int().nonnegative(),
+  confirmation_token: z.string().min(1),
+  supplier_model_count: z.number().int().nonnegative(),
+  route_count: z.number().int().nonnegative(),
+  directory_model_count: z.number().int().nonnegative(),
+  pending_request_count: z.number().int().nonnegative(),
+  public_model_count: z.number().int().nonnegative(),
+  public_models: z.array(z.object({
+    id: z.string().min(1),
+    call_name: z.string(),
+    pool_name: z.string(),
+    remaining_routes: z.number().int().nonnegative(),
+    remaining_enabled_routes: z.number().int().nonnegative(),
+  })),
+});
+export const SupplierConnectionDeleteResultSchema = z.object({
+  id: z.string().min(1),
+  status: z.literal("deleted"),
+});

@@ -313,6 +313,8 @@ func (a *Application) operatorRoutes(r *gin.RouterGroup) {
 	r.POST("/model-pools/:poolId/authorization", a.setPoolAuthorization)
 	r.GET("/supplier-connections", a.supplierConnections)
 	r.POST("/supplier-connections", a.saveSupplierConnection)
+	r.GET("/supplier-connections/:connectionId/delete-preview", a.previewSupplierConnectionDeletion)
+	r.POST("/supplier-connections/:connectionId/delete", a.deleteSupplierConnection)
 	r.GET("/supplier-connections/:connectionId/models", a.supplierConnectionModels)
 	r.POST("/supplier-connections/:connectionId/models", a.addSupplierConnectionModels)
 	r.POST("/supplier-connections/:connectionId/discover", a.discoverSupplierConnection)

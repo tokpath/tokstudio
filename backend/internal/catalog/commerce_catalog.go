@@ -113,13 +113,14 @@ type OperatorDirectory interface {
 // CommerceCatalog is the new brand/operator catalog. Caller identities must be
 // obtained from authenticated server context; JSON operator IDs are never actors.
 type CommerceCatalog struct {
-	DB                      *gorm.DB
-	Operators               OperatorDirectory
-	PlatformOperatorID      string
-	EncryptionKey           string
-	SubscriptionConnections subscriptionauth.Connections
-	SubscriptionGuard       subscriptionauth.DestinationGuard
-	Costs                   interface {
+	DB                              *gorm.DB
+	Operators                       OperatorDirectory
+	PlatformOperatorID              string
+	EncryptionKey                   string
+	SubscriptionConnections         subscriptionauth.Connections
+	SubscriptionGuard               subscriptionauth.DestinationGuard
+	SupplierDeletionPendingRequests func(context.Context, *gorm.DB, string) ([]string, error)
+	Costs                           interface {
 		Snapshots(context.Context, *gorm.DB, []modelruntime.CostModel, time.Time) (map[modelruntime.CostModel]json.RawMessage, error)
 		Estimate(context.Context, json.RawMessage, modelruntime.Request, modelruntime.Capability) *string
 	}

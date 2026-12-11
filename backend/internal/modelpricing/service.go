@@ -392,14 +392,38 @@ func (s *Service) SaveActual(ctx context.Context, in ActualCost, expected uint64
 	if in.ProviderID == "" || in.StartsAt.IsZero() || !in.EndsAt.After(in.StartsAt) || !in.Amount.Valid() || in.Amount.Sign() < 0 || !validCurrency(in.Currency) || len(in.Note) > 2000 {
 		return ErrInput
 	}
-	var supplier struct{ SubscriptionKind string }
-	if e := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials").Select("subscription_kind").
-		Where("provider_id=?", in.ProviderID).Take(&supplier).Error; errors.Is(e, gorm.ErrRecordNotFound) {
-		return ErrInput
-	} else if e != nil {
-		return e
+	db := s.DB.WithContext(ctx)
+	var previous ActualCost
+	if expected > 0 {
+		err := db.Select("provider_id", "supplier_model_id", "subscription_kind").Take(&previous, "id=? AND version=?", in.ID, expected).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrVersion
+		}
+		if err != nil {
+			return err
+		}
 	}
-	in.SubscriptionKind = supplier.SubscriptionKind
+	// A correction to the original bill keeps its recorded supplier attribution.
+	in.SubscriptionKind = previous.SubscriptionKind
+	if expected == 0 || in.ProviderID != previous.ProviderID || in.SupplierModelID != previous.SupplierModelID {
+		var supplier struct{ SubscriptionKind string }
+		if err := db.Table("tokenhub_provider_credentials").Select("subscription_kind").
+			Where("provider_id=?", in.ProviderID).Take(&supplier).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrInput
+		} else if err != nil {
+			return err
+		}
+		in.SubscriptionKind = supplier.SubscriptionKind
+		if in.SupplierModelID != "" {
+			var count int64
+			if err := db.Table("tokenhub_supplier_models").Where("id=? AND provider_id=?", in.SupplierModelID, in.ProviderID).Count(&count).Error; err != nil {
+				return err
+			}
+			if count == 0 {
+				return ErrInput
+			}
+		}
+	}
 	in.StatementReference = strings.TrimSpace(in.StatementReference)
 	in.AccountCoverage = strings.TrimSpace(in.AccountCoverage)
 	if in.SubscriptionKind != "" {
@@ -409,15 +433,6 @@ func (s *Service) SaveActual(ctx context.Context, in ActualCost, expected uint64
 	} else if in.StatementReference != "" || in.AccountCoverage != "" {
 		return ErrInput
 	}
-	if in.SupplierModelID != "" {
-		var count int64
-		if e := s.DB.WithContext(ctx).Table("tokenhub_supplier_models").Where("id=? AND provider_id=?", in.SupplierModelID, in.ProviderID).Count(&count).Error; e != nil {
-			return e
-		}
-		if count == 0 {
-			return ErrInput
-		}
-	}
 	in.Version = expected + 1
 	if expected == 0 {
 		if in.ID == "" {
@@ -425,12 +440,12 @@ func (s *Service) SaveActual(ctx context.Context, in ActualCost, expected uint64
 		}
 		// Registration time belongs to the database. The statement's service
 		// period is supplied separately and must not backdate financial reports.
-		if e := s.DB.WithContext(ctx).Raw("SELECT clock_timestamp()").Scan(&in.CreatedAt).Error; e != nil {
+		if e := db.Raw("SELECT clock_timestamp()").Scan(&in.CreatedAt).Error; e != nil {
 			return e
 		}
-		return actualCostError(s.DB.WithContext(ctx).Create(&in).Error)
+		return actualCostError(db.Create(&in).Error)
 	}
-	r := s.DB.WithContext(ctx).Model(&ActualCost{}).Where("id=? AND version=?", in.ID, expected).
+	r := db.Model(&ActualCost{}).Where("id=? AND version=?", in.ID, expected).
 		Updates(map[string]any{
 			"provider_id": in.ProviderID, "supplier_model_id": in.SupplierModelID,
 			"starts_at": in.StartsAt, "ends_at": in.EndsAt, "currency": in.Currency, "amount": in.Amount,

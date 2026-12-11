@@ -41,6 +41,7 @@ import { ReceiptFeeDetails, receiptChannelFeeFields } from "./receipt-amounts";
 import { ProcurementCards } from "./procurement-cards";
 import { PackageCard } from "./pricing-cards";
 import { PublicModelCapabilityForm } from "./public-model-lifecycle";
+import { SupplierCredentialDeleteForm } from "./supplier-credential-delete";
 import { Card } from "@/components/ui/card";
 import { arrivingListState, isForeignResourceList, resourceListLocation, resourceListPage, updateResourceListURL, subjectReturnURL, subjectURL, isSupplierModelSortKey, type ResourceFilter, type SupplierModelSortKey } from "./operator-list-state";
 import { FieldHelp } from "./field-help";
@@ -386,6 +387,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
   });
   const [blocked, setBlocked] = useState(false), [invoiceID, setInvoiceID] = useState(""), [inspectedRow, setFacts] = useState<Entity>();
   const [recordKind, setRecordKind] = useState("");
+  const [deletedCredential, setDeletedCredential] = useState<string>();
   const [localProcurementTab,setLocalProcurementTab]=useState("orders");
   const procurementTab=procurementSection || localProcurementTab;
   const setProcurementTab=(next:string)=>{setLocalProcurementTab(next);onProcurementSection?.(next);};
@@ -411,12 +413,20 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
   const payoutNoun = payoutWallet === "balance" ? "支付余额" : "佣金钱包";
   const editable = editableOperations[resourceName];
   const editOperation = editable && operations.find(operation => operation.name === editable.name);
-  const rowOperations = (row: Entity, details = false) => page.row_operations.filter(operation => (details || !operation.detail_only) && !(resourceName==="domains"&&operation.name==="verify") && canOperate(operation) && (!row.allowed_actions || row.allowed_actions.includes(operation.name)));
+  const rowOperations = (row: Entity, details = false) => page.row_operations.filter(operation => {
+    if ((!details && operation.detail_only) || resourceName === "domains" && operation.name === "verify" || !canOperate(operation)) return false;
+    if (operation.name === "delete_credential") {
+      return resourceName === "providers" && canReadResource(workspace, resourceName) && row.values.record_kind === "credential"
+        && !row.values.subscription_kind && row.allowed_actions?.includes(operation.name);
+    }
+    return !row.allowed_actions || row.allowed_actions.includes(operation.name);
+  });
   const receiptFeeConfirmation = receiptFeeRow?.allowed_actions?.includes("confirm_receipt_fee")
     ? rowOperations(receiptFeeRow, true).find(operation => operation.name === "confirm_receipt_fee") : undefined;
   const closeOperation = () => { if (!blocked) setSelection(undefined); };
   const selectOperation = (operation: Operation, row?: Entity) => setSelection({ operation, row: row || (currentRecordOperations[resourceName]?.includes(operation.name) ? page.items[0] : undefined) });
   let formOperation = selection?.operation;
+  const deletingCredential = formOperation?.name === "delete_credential";
   let lockedValues = initialValues;
   const originalOrderID = receiptList && formOperation?.name === "allocate" ? selection?.row?.values.verified_order_id : undefined;
   if (formOperation && typeof originalOrderID === "string" && originalOrderID) {
@@ -510,7 +520,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     {receiptList && row.status === "late_payment_review" && operatorID && canReadResource(workspace, "refunds") && <Button asChild variant="ghost" size="sm"><Link href={operatorResourcePath(operatorID, "refunds")}>{t("退款与冲正")}</Link></Button>}
     {customer && resourceName === "topups" && <Button asChild variant="ghost" size="sm"><Link href={customerOrderRecordHref("topup", row.id)}>{t("查看订单详情")}</Link></Button>}
     {showInspect && (inspectionLinks && operatorID && ["customers", "orders"].includes(resourceName) ? <Button asChild variant="ghost" size="sm"><Link href={subjectURL(operatorID, resourceName, row.id, typeof window !== "undefined" ? window.location.pathname + window.location.search : undefined)} onClick={event => { if (onInspect && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) { event.preventDefault(); inspect(row); } }}>{inspectLabel}<ArrowUpRight size={13} aria-hidden className="ml-1" /></Link></Button> : <Button type="button" variant="ghost" size="sm" onClick={() => inspect(row)}>{inspectLabel}<ArrowUpRight size={13} aria-hidden className="ml-1" /></Button>)}{editOperation && (!row.allowed_actions || row.allowed_actions.includes(editOperation.name)) && <Button type="button" variant="ghost" size="sm" onClick={() => selectOperation({ ...editOperation, label: editable.label }, row)}>{t(editable.label)}
-    </Button>}{rowOperations(row).map(operation => <Button key={operation.name} type="button" variant="ghost" size="sm" onClick={() => selectOperation(operation, row)}>{t(operation.label)}
+    </Button>}{rowOperations(row).map(operation => <Button key={operation.name} type="button" variant="ghost" size="sm" className={operation.name === "delete_credential" ? "text-danger hover:text-danger" : undefined} onClick={() => selectOperation(operation, row)}>{t(operation.label)}
     </Button>)}{(customer || resourceName === "procurement-invoices") && ["invoices", "procurement-invoices"].includes(resourceName) && ["issued", "review_required", "voided"].includes(row.status || "") && <Button type="button" variant="ghost" size="sm" onClick={() => setInvoiceID(row.id)}>{t("文件与下载")}</Button>}
   </div>;
   const refundSources = (parentId: string) => {
@@ -537,6 +547,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     </div>}
     {customerPayout && <div className="mb-6"><CustomerWithdrawalRequest methods={page.payout_methods || []} digits={page.currency_digits ?? 2} submitPath={payoutWallet === "balance" ? "/api/v1/me/balance-withdrawals" : "/api/v1/me/withdrawals"} walletName={payoutNoun} /></div>}
     {resourceName === "providers" && toolbar && <div className="th-toolbar">{toolbar}</div>}
+    {deletedCredential !== undefined && <div className="mb-5" role="status"><Notice>{t("已删除供应商密钥 {name}。", { name: deletedCredential })}</Notice></div>}
     {kinds.length > 1 && !["procurement", "refunds", "providers"].includes(resourceName) && <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-ink-mute">
       <SlidersHorizontal size={14} aria-hidden />
       <span>{t("本页类型")}</span>{["", ...kinds].map(kind => <Button key={kind} size="sm" variant={recordKind === kind ? "default" : "ghost"} onClick={() => setRecordKind(kind)}>{kind ? recordKindLabel(kind, locale) : t("全部")}
@@ -580,10 +591,12 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
       <Empty>{t("当前筛选下没有记录。")}</Empty>
     </div>}
     </div> : balanceMinimum ? <BalanceMinimumSetting operation={balanceMinimum} /> : customerPayout ? <CustomerWithdrawalApplications rows={rows} walletName={payoutNoun} cancel={page.row_operations.find(operation => operation.name === "cancel")} onCancel={selectOperation} /> : renderTable(rows)}
-    {selection && formOperation && <OperatorPanel title={t(formOperation.label)} description={selection.row ? recordTitle(selection.row, resourceName, locale) : customer ? t("在当前客户范围内办理") : t("在当前经营范围内办理")} open blocked={blocked} close={closeOperation}>
+    {selection && formOperation && <OperatorPanel title={t(formOperation.label)} description={deletingCredential ? t("请核对这把密钥和删除影响。") : selection.row ? recordTitle(selection.row, resourceName, locale) : customer ? t("在当前客户范围内办理") : t("在当前经营范围内办理")} open blocked={blocked} close={closeOperation}>
       {selection.row?.values.payout_display && selection.operation.name === "verify_paid" && <Notice>{t("请按申请时固定的到账金额完成付款：")} {String(selection.row.values.payout_display)}</Notice>}
       {selection.row && !customer && /\/invoices\/\{id\}\/register$/.test(selection.operation.path) && <InvoiceFiles embedded scope={selection.operation.path.replace(/\/\{id\}\/register$/, "")} invoiceID={selection.row.id} upload={selection.operation.name === "register"} />}
-      {resourceName === "catalog" && formOperation.name === "save" && operatorID && selection.row
+      {deletingCredential ? selection.row && <SupplierCredentialDeleteForm key={selection.row.id} operation={formOperation} row={selection.row} onBlockedChange={setBlocked} onCancel={() => setSelection(undefined)}
+        onDeleted={name => { setDeletedCredential(name); setBlocked(false); setSelection(undefined); }} />
+        : resourceName === "catalog" && formOperation.name === "save" && operatorID && selection.row
         ? <PublicModelCapabilityForm operatorID={operatorID} model={selection.row} onBlockedChange={setBlocked} />
         : resourceName === "jobs" && operatorID && selection.row ? <TaskRecoveryForm operatorID={operatorID} row={selection.row} operation={formOperation} onBlockedChange={setBlocked} onComplete={() => { setBlocked(false); setSelection(undefined); }} /> : formOperation.name === "theme" && operatorID && selection.row ? <AppearanceForm key={selection.row.id} operation={formOperation} row={selection.row} operatorID={operatorID} onBlockedChange={setBlocked} /> : formOperation.name === "open_method" && operatorID ? <PaymentMethodForm key={selection.row?.id || "new"} operation={formOperation} row={selection.row} operatorID={operatorID} catalog={page.payment_method_catalog || []} onBlockedChange={setBlocked} /> : <OperationForm key={`${formOperation.name}:${selection.row?.id || "new"}`} operation={formOperation.name === "verify_paid" && selection.row?.values.payout_currency ? { ...formOperation, fields: formOperation.fields.filter(field => !["currency", "original_amount", "valuation_evidence"].includes(field.name)) } : formOperation} row={selection.row} operatorID={operatorID} routingPoolID={routingPoolID} embedded initialValues={{ ...savedValues, ...lockedValues }} lockedFields={Object.keys(lockedValues || {})} onBlockedChange={setBlocked} onAbandon={() => setSelection(undefined)} />}
     </OperatorPanel>}

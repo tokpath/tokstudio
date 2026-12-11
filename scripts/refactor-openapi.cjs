@@ -589,6 +589,13 @@ add('get',supplierConnections,'List platform supplier connections including exis
 add('post',supplierConnections,'Create a connection or update its reviewed endpoint and credential','SupplierConnection',obj({
   id:str,name:str,base_url:str,adapter:str,credential_id:str,expected_version:integer,enabled:bool,api_key:{...str,writeOnly:true},
 },['name','base_url']),'browser',setupAccess);
+add('get',supplierConnection+'/delete-preview','Review the impact of deleting a supplier API key','SupplierConnectionDeletePreview',null,'browser',{
+  ...setupAccess,description:'Counts linked supplier models, directory entries and routes, and shows how many configured and enabled routes remain for each affected public model. Pending requests or retained video results can block deletion. Uses the current key version and related configuration to create an opaque confirmation token.',
+});
+const deleteSupplierConnection=add('post',supplierConnection+'/delete','Delete a supplier API key and its linked models and routes','SupplierConnectionDeleteResult',obj({
+  confirmation_token:{...str,minLength:1,description:'The confirmation token from the deletion preview for this exact credential.'},
+}),'browser',{...setupAccess,description:'Deletes the reviewed API key, its model directory and supplier models, and routes linked to it in one transaction. Preserves public model records, other supplier keys and routes, and request and billing history.'});
+deleteSupplierConnection.responses['409'].description='supplier_connection_delete_preview_changed requires reviewing a new preview. supplier_connection_delete_in_use indicates pending requests or retained video results still depend on the key. version_conflict indicates the idempotency key already belongs to a different command.';
 add('get',supplierConnection+'/models','Read the inventory for this exact credential and endpoint','SupplierConnectionInventory',null,'browser',setupAccess);
 add('post',supplierConnection+'/models','Add manually supplied upstream IDs to the connection inventory','SupplierConnectionInventory',obj({models:str,operation:str},['models']),'browser',setupAccess);
 add('post',supplierConnection+'/discover','Read the upstream model directory with this credential','SupplierConnectionInventory',obj({}),'browser',setupAccess);

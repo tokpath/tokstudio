@@ -12,6 +12,25 @@ import (
 	"gorm.io/gorm"
 )
 
+// SupplierDeletionPendingRequests finds video tasks that still use the
+// original credential for polling or downloading a retained result.
+func (s *Service) SupplierDeletionPendingRequests(ctx context.Context, tx *gorm.DB, credentialID string) ([]string, error) {
+	now := s.wallNow()
+	var requests []string
+	err := tx.WithContext(ctx).Table("usage_requests r").
+		Joins(`JOIN LATERAL (
+			SELECT a.definition FROM usage_attempts a WHERE a.request_id=r.id AND a.request_accepted_at=r.accepted_at
+				AND (a.task_id<>'' OR a.state='dispatching') ORDER BY a.started_at DESC LIMIT 1
+		) a ON a.definition->>'credential_id'=?`, credentialID).
+		Where("r.operation=?", modelruntime.Video).
+		Where(`r.status IN ('executing','submitted','awaiting_usage') OR
+			(r.status='completed' AND r.completed_at>? AND (r.completed_at>? OR EXISTS (
+				SELECT 1 FROM usage_results result WHERE result.request_id=r.id AND result.state='ready' AND result.expires_at>?
+			)))`, now.Add(-24*time.Hour), now.Add(-s.ResultRetention), now).
+		Pluck("r.id", &requests).Error
+	return requests, err
+}
+
 // RefreshAsync retrieves only the original provider task. It never resubmits a
 // generation when submission, polling or a previous worker outcome is unknown.
 func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) {

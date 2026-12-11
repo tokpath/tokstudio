@@ -140,7 +140,8 @@ func (s CommerceCatalog) routeHealth(ctx context.Context, model string) (map[str
 	if e != nil {
 		return nil, now, e
 	}
-	e = s.DB.WithContext(ctx).Table("tokenhub_route_health h").Select("h.*").Joins("JOIN tokenhub_upstreams u ON u.id=h.upstream_id").Where("u.public_model_id=?", model).Find(&rows).Error
+	e = s.DB.WithContext(ctx).Table("tokenhub_route_health h").Select("h.*").Joins("JOIN tokenhub_upstreams u ON u.id=h.upstream_id").
+		Where("u.public_model_id=? AND COALESCE(u.definition->>'route_detached','false')='false'", model).Find(&rows).Error
 	out := map[string]RouteHealth{}
 	for _, r := range rows {
 		out[r.UpstreamID] = r
@@ -218,13 +219,18 @@ func (s CommerceCatalog) ClaimRoute(ctx context.Context, upstream, attempt, requ
 	return s.DB.WithContext(ctx).Transaction(func(t *gorm.DB) error {
 		var row catalogJSONRow
 		var u UpstreamModel
-		if e := t.Table("tokenhub_upstreams").First(&row, "id=?", upstream).Error; e != nil {
+		// A deletion takes an exclusive lock on these routes before checking
+		// their leases. Pin the route until dispatch intent is committed.
+		if e := t.Table("tokenhub_upstreams").Clauses(clause.Locking{Strength: "SHARE"}).First(&row, "id=?", upstream).Error; e != nil {
+			if errors.Is(e, gorm.ErrRecordNotFound) {
+				return ErrRouteUnavailable
+			}
 			return e
 		}
 		if e := json.Unmarshal(row.Definition, &u); e != nil {
 			return e
 		}
-		if !u.Enabled || !u.Healthy {
+		if !u.Enabled || !u.Healthy || u.Detached {
 			return ErrRouteUnavailable
 		}
 		var h RouteHealth

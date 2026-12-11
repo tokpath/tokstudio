@@ -31,6 +31,134 @@
     "ms": "Kunci bertopeng",
     "th": "คีย์ที่ปิดบัง"
   },
+  "删除密钥": {
+    "en": "Delete key",
+    "ja": "キーを削除",
+    "ru": "Удалить ключ",
+    "hi": "कुंजी हटाएँ",
+    "ms": "Padam kunci",
+    "th": "ลบคีย์"
+  },
+  "请核对这把密钥和删除影响。": {
+    "en": "Review the key and the impact of deleting it.",
+    "ja": "削除するキーと影響範囲を確認してください。",
+    "ru": "Проверьте ключ и последствия его удаления.",
+    "hi": "कुंजी और उसे हटाने के प्रभाव की जाँच करें।",
+    "ms": "Semak kunci dan kesan pemadamannya.",
+    "th": "ตรวจสอบคีย์และผลกระทบจากการลบ"
+  },
+  "将永久删除此密钥及下列关联配置。": {
+    "en": "This permanently deletes the key and the linked configuration below.",
+    "ja": "このキーと以下の関連設定が完全に削除されます。",
+    "ru": "Ключ и связанные настройки ниже будут удалены безвозвратно.",
+    "hi": "यह कुंजी और नीचे दिए गए उससे जुड़े कॉन्फ़िगरेशन स्थायी रूप से हटा दिए जाएँगे।",
+    "ms": "Kunci dan konfigurasi berkaitan di bawah akan dipadam secara kekal.",
+    "th": "ระบบจะลบคีย์นี้และการกำหนดค่าที่เกี่ยวข้องด้านล่างอย่างถาวร"
+  },
+  "关联供应商模型": {
+    "en": "Linked supplier models",
+    "ja": "関連する供給元モデル",
+    "ru": "Связанные модели поставщика",
+    "hi": "जुड़े हुए आपूर्तिकर्ता मॉडल",
+    "ms": "Model pembekal yang dipautkan",
+    "th": "โมเดลผู้ให้บริการที่เชื่อมโยง"
+  },
+  "关联路由": {
+    "en": "Linked routes",
+    "ja": "関連するルート",
+    "ru": "Связанные маршруты",
+    "hi": "जुड़े हुए रूट",
+    "ms": "Laluan yang dipautkan",
+    "th": "เส้นทางที่เชื่อมโยง"
+  },
+  "已发现的模型记录": {
+    "en": "Discovered model records",
+    "ja": "検出済みモデルの記録",
+    "ru": "Записи об обнаруженных моделях",
+    "hi": "खोजे गए मॉडल रिकॉर्ड",
+    "ms": "Rekod model yang ditemui",
+    "th": "ระเบียนโมเดลที่ค้นพบ"
+  },
+  "受影响的公开模型（{count}）": {
+    "en": "Affected public models ({count})",
+    "ja": "影響を受ける公開モデル（{count} 件）",
+    "ru": "Затронутые публичные модели ({count})",
+    "hi": "प्रभावित सार्वजनिक मॉडल ({count})",
+    "ms": "Model awam yang terjejas ({count})",
+    "th": "โมเดลสาธารณะที่ได้รับผลกระทบ ({count})"
+  },
+  "移除路由后，公开模型可能失去部分能力或停止受理新调用。": {
+    "en": "After these routes are removed, public models may lose some capabilities or stop accepting new calls.",
+    "ja": "ルートを削除すると、公開モデルの一部機能が使えなくなったり、新しい呼び出しの受付が停止したりする場合があります。",
+    "ru": "После удаления маршрутов публичные модели могут потерять часть возможностей или перестать принимать новые вызовы.",
+    "hi": "इन रूट को हटाने के बाद सार्वजनिक मॉडल कुछ क्षमताएँ खो सकते हैं या नए कॉल लेना बंद कर सकते हैं।",
+    "ms": "Selepas laluan ini dipadam, model awam mungkin kehilangan sebahagian keupayaan atau berhenti menerima panggilan baharu.",
+    "th": "เมื่อลบเส้นทางเหล่านี้ โมเดลสาธารณะอาจสูญเสียความสามารถบางอย่างหรือหยุดรับการเรียกใช้ใหม่"
+  },
+  "删除后没有已启用的路由": {
+    "en": "No enabled routes after deletion",
+    "ja": "削除後に有効なルートはありません",
+    "ru": "После удаления не останется включённых маршрутов",
+    "hi": "हटाने के बाद कोई सक्षम रूट नहीं रहेगा",
+    "ms": "Tiada laluan yang didayakan selepas pemadaman",
+    "th": "ไม่มีเส้นทางที่เปิดใช้งานหลังจากลบ"
+  },
+  "删除后剩余 {count} 条已启用路由": {
+    "en": "Enabled routes after deletion ({count})",
+    "ja": "削除後に残る有効なルート（{count} 件）",
+    "ru": "Включённые маршруты после удаления ({count})",
+    "hi": "हटाने के बाद बचे सक्षम रूट ({count})",
+    "ms": "Laluan yang masih didayakan selepas pemadaman ({count})",
+    "th": "เส้นทางที่เปิดใช้งานหลังจากลบ ({count})"
+  },
+  "删除后共剩余 {count} 条路由": {
+    "en": "Total routes after deletion ({count})",
+    "ja": "削除後に残るルートの合計（{count} 件）",
+    "ru": "Всего маршрутов после удаления ({count})",
+    "hi": "हटाने के बाद बचे कुल रूट ({count})",
+    "ms": "Jumlah laluan selepas pemadaman ({count})",
+    "th": "เส้นทางที่เหลือทั้งหมดหลังจากลบ ({count})"
+  },
+  "仍有 {count} 个请求或视频结果依赖此密钥。处理完成后请重新核对删除影响。": {
+    "en": "There are still {count} requests or video results that depend on this key. Review the impact again after they finish.",
+    "ja": "このキーを必要とするリクエストまたは動画結果が {count} 件あります。処理完了後に削除の影響を再確認してください。",
+    "ru": "От ключа всё ещё зависят запросы или результаты видео ({count}). Проверьте последствия удаления после их обработки.",
+    "hi": "अब भी {count} अनुरोध या वीडियो परिणाम इस कुंजी पर निर्भर हैं। उनका काम पूरा होने पर हटाने के प्रभाव की फिर से जाँच करें।",
+    "ms": "Masih ada {count} permintaan atau hasil video yang bergantung pada kunci ini. Semak semula kesannya selepas semuanya selesai.",
+    "th": "ยังมีคำขอหรือผลลัพธ์วิดีโอ {count} รายการที่ใช้คีย์นี้ โปรดตรวจสอบผลกระทบอีกครั้งหลังจากประมวลผลเสร็จ"
+  },
+  "重新核对删除影响": {
+    "en": "Review deletion impact again",
+    "ja": "削除の影響を再確認",
+    "ru": "Повторно проверить последствия удаления",
+    "hi": "हटाने के प्रभाव की फिर से जाँच करें",
+    "ms": "Semak semula kesan pemadaman",
+    "th": "ตรวจสอบผลกระทบจากการลบอีกครั้ง"
+  },
+  "已删除供应商密钥 {name}。": {
+    "en": "Supplier key {name} was deleted.",
+    "ja": "供給元キー {name} を削除しました。",
+    "ru": "Ключ поставщика {name} удалён.",
+    "hi": "आपूर्तिकर्ता कुंजी {name} हटा दी गई।",
+    "ms": "Kunci pembekal {name} telah dipadam.",
+    "th": "ลบคีย์ผู้ให้บริการ {name} แล้ว"
+  },
+  "密钥或关联配置已变化。请重新查看影响并确认删除。": {
+    "en": "The key or its linked configuration changed. Review the impact again before confirming deletion.",
+    "ja": "キーまたは関連設定が変更されました。削除の影響を再確認してから、削除を確定してください。",
+    "ru": "Ключ или связанные настройки изменились. Повторно проверьте последствия и подтвердите удаление.",
+    "hi": "कुंजी या उससे जुड़ा कॉन्फ़िगरेशन बदल गया है। पुष्टि करने से पहले हटाने के प्रभाव की फिर से जाँच करें।",
+    "ms": "Kunci atau konfigurasi yang dipautkan telah berubah. Semak semula kesannya sebelum mengesahkan pemadaman.",
+    "th": "คีย์หรือการกำหนดค่าที่เชื่อมโยงมีการเปลี่ยนแปลง โปรดตรวจสอบผลกระทบอีกครั้งก่อนยืนยันการลบ"
+  },
+  "仍有请求或视频结果依赖此密钥。请等待请求和结果处理完毕，再重新查看删除影响。": {
+    "en": "Some requests or video results still depend on this key. Wait for processing to finish, then review the deletion impact again.",
+    "ja": "このキーを必要とするリクエストまたは動画結果が残っています。処理が完了してから、削除の影響を再確認してください。",
+    "ru": "От этого ключа всё ещё зависят запросы или результаты видео. Дождитесь окончания обработки и повторно проверьте последствия удаления.",
+    "hi": "कुछ अनुरोध या वीडियो परिणाम अब भी इस कुंजी पर निर्भर हैं। उनका काम पूरा होने के बाद हटाने के प्रभाव की फिर से जाँच करें।",
+    "ms": "Sesetengah permintaan atau hasil video masih bergantung pada kunci ini. Tunggu sehingga pemprosesan selesai, kemudian semak semula kesan pemadaman.",
+    "th": "คำขอหรือผลลัพธ์วิดีโอบางรายการยังใช้คีย์นี้ โปรดรอให้ประมวลผลเสร็จแล้วตรวจสอบผลกระทบจากการลบอีกครั้ง"
+  },
   "与凭据地址不匹配": {
     "en": "Does not match the credential endpoint",
     "ja": "認証情報の接続先と一致しません",

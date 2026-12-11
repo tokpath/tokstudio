@@ -179,7 +179,8 @@ func (a *Application) references(c *gin.Context) {
 			return
 		}
 		var rows []struct{ ID, ProviderID, Provider, Model, PublicModelID string }
-		if e := a.DB.WithContext(ctx).Table("tokenhub_upstreams").Select("id,provider_id,public_model_id,definition->>'provider' AS provider,definition->>'model' AS model").Order("id").Scan(&rows).Error; e != nil {
+		if e := a.DB.WithContext(ctx).Table("tokenhub_upstreams").Select("id,provider_id,public_model_id,definition->>'provider' AS provider,definition->>'model' AS model").
+			Where("COALESCE(definition->>'route_detached','false')='false'").Order("id").Scan(&rows).Error; e != nil {
 			handleError(c, e)
 			return
 		}

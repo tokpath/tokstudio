@@ -3,9 +3,11 @@ package catalog
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
+	"gorm.io/gorm"
 )
 
 func (s CommerceCatalog) legacySupplierDefinitions(ctx context.Context, credential string) ([]SupplierModel, []UpstreamModel, error) {
@@ -148,8 +150,11 @@ func (s CommerceCatalog) checkSupplierConnectionModel(ctx context.Context, model
 
 func (s CommerceCatalog) checkSupplierConnectionRoute(ctx context.Context, route UpstreamModel) error {
 	var connection SupplierConnection
-	if err := s.DB.WithContext(ctx).Table("tokenhub_supplier_connections").Select("base_url").
-		Where("credential_id=?", route.CredentialID).Find(&connection).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials c").Select("COALESCE(sc.base_url,'') AS base_url").
+		Joins("LEFT JOIN tokenhub_supplier_connections sc ON sc.credential_id=c.id").Where("c.id=?", route.CredentialID).Take(&connection).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrInvalidInput
+		}
 		return err
 	}
 	if connection.BaseURL != "" && !supplierConnectionRouteAllowed(connection.BaseURL, route) {

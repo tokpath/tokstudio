@@ -191,3 +191,30 @@ func TestPostgresRouteConfigurationCanDetachLegacyMissingCredential(t *testing.T
 		t.Fatalf("orphaned route remains attached: %+v %v", routes, err)
 	}
 }
+
+func TestPostgresSupplierConnectionDeletionRejectsChangedLegacyDirectory(t *testing.T) {
+	store := newCommerceTestStore(t)
+	seedCommerceModel(t, store)
+	ctx := t.Context()
+	const actor, id = "platform", "credential"
+	row := SupplierConnectionModel{Adapter: "openai", Model: "manual-model", SourceModel: "manual-model", Source: "manual", CapabilitySource: "manual",
+		Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
+	if err := store.AddSupplierConnectionModels(ctx, actor, id, []SupplierConnectionModel{row}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.PreviewSupplierConnectionDeletion(ctx, actor, id)
+	if err != nil || before.DirectoryModelCount != 1 {
+		t.Fatalf("legacy preview omitted the directory entry: %+v %v", before, err)
+	}
+	row.Capabilities[0].Operation = modelruntime.Responses
+	if err := store.AddSupplierConnectionModels(ctx, actor, id, []SupplierConnectionModel{row}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.DeleteSupplierConnection(ctx, actor, id, before.ConfirmationToken); !errors.Is(err, ErrCatalogVersion) {
+		t.Fatalf("updated legacy directory accepted an old confirmation: %v", err)
+	}
+	after, err := store.PreviewSupplierConnectionDeletion(ctx, actor, id)
+	if err != nil || after.DirectoryModelCount != before.DirectoryModelCount || after.ConfirmationToken == before.ConfirmationToken {
+		t.Fatalf("same-size directory edit should change the confirmation: %+v %v", after, err)
+	}
+}

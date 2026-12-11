@@ -35,7 +35,7 @@ type SupplierConnectionDeletionModel struct {
 	RemainingEnabledRoutes int    `json:"remaining_enabled_routes"`
 }
 
-type supplierDeletionModel struct {
+type supplierDeletionResource struct {
 	ID      string
 	Version uint64
 }
@@ -114,10 +114,13 @@ func (s CommerceCatalog) planSupplierConnectionDeletion(ctx context.Context, act
 	}
 	preview := SupplierConnectionDeletion{ConnectionID: conn.ID, Name: conn.Name, CredentialVersion: conn.CredentialVersion,
 		PublicModels: []SupplierConnectionDeletionModel{}}
-	if err := db.Table("tokenhub_supplier_connection_models").Where("connection_id=?", id).Count(&preview.DirectoryModelCount).Error; err != nil {
+	var directory []supplierDeletionResource
+	if err := db.Table("tokenhub_supplier_connection_models").Select("id,version").Where("connection_id=?", id).
+		Order("id").Find(&directory).Error; err != nil {
 		return supplierDeletionPlan{}, err
 	}
-	var models []supplierDeletionModel
+	preview.DirectoryModelCount = int64(len(directory))
+	var models []supplierDeletionResource
 	modelScope := db.Table("tokenhub_supplier_models").Where("definition->>'credential_id'=?", id)
 	if err := modelScope.Select("id,version").Order("id").Find(&models).Error; err != nil {
 		return supplierDeletionPlan{}, err
@@ -163,9 +166,9 @@ func (s CommerceCatalog) planSupplierConnectionDeletion(ctx context.Context, act
 		Preview                              SupplierConnectionDeletion
 		ConnectionVersion, DirectoryRevision uint64
 		KeyDigest                            [sha256.Size]byte
-		Models                               []supplierDeletionModel
+		Directory, Models                    []supplierDeletionResource
 		Routes                               []supplierDeletionRoute
-	}{preview, conn.Version, conn.Revision, sha256.Sum256([]byte(key.Ciphertext)), models, routes})
+	}{preview, conn.Version, conn.Revision, sha256.Sum256([]byte(key.Ciphertext)), directory, models, routes})
 	if err != nil {
 		return supplierDeletionPlan{}, err
 	}

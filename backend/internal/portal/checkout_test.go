@@ -70,6 +70,10 @@ func setupCheckoutWithLookup(t *testing.T, scenario string, paid *atomic.Bool, l
 			_, _ = w.Write([]byte(`{"base":"MYR","rates":{"USD":0.245}}`))
 		case "/api/kv/merchant/v1/orders":
 			calls.Add(1)
+			if scenario == "order-no" {
+				_, _ = w.Write([]byte(`{"ok":true,"data":{"order":{"id":51,"order_no":"B2B-1","status":"pending_payment"}}}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{"ok":true,"data":{"order":{"id":51,"status":"pending_payment"}}}`))
 		case "/api/kv/merchant/v1/orders/51/gkash-pay":
 			amount, currency := "8.71", "MYR"
@@ -108,7 +112,7 @@ func setupCheckoutWithLookup(t *testing.T, scenario string, paid *atomic.Bool, l
 					timeline = append(timeline, map[string]any{"status": "payment_verified", "at": verifiedAt})
 				}
 			}
-			order := map[string]any{"id": 51, "status": status, "items": []map[string]any{{"denomination": 8.33, "qty": 1}}, "status_timeline": timeline}
+			order := map[string]any{"id": 51, "order_no": "B2B-1", "status": status, "items": []map[string]any{{"denomination": 8.33, "qty": 1}}, "status_timeline": timeline}
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]any{"order": order}})
 		case "/api/kv/merchant/v1/stock/redeemed":
 			_, _ = w.Write([]byte(`{"ok":true,"data":{"items":[]}}`))

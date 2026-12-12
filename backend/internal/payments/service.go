@@ -28,6 +28,7 @@ var schema string
 //go:embed zzzzzzzzzzzzzzz_kvoucher_terminal_status.sql
 //go:embed zzzzzzzzzzzzzzzz_kvoucher_review.sql
 //go:embed zzzzzzzzzzzzzzzzz_order_receipt_verification.sql
+//go:embed zzzzzzzzzzzzzzzzzz_kvoucher_order_no.sql
 var migrationFS embed.FS
 
 //go:embed zz_refund_executions.sql
@@ -87,10 +88,13 @@ var kvoucherReviewSchema string
 //go:embed zzzzzzzzzzzzzzzzz_order_receipt_verification.sql
 var receiptVerificationSchema string
 
+//go:embed zzzzzzzzzzzzzzzzzz_kvoucher_order_no.sql
+var kvoucherOrderNoSchema string
+
 func Migrations() (string, fs.FS) { return "payments", migrationFS }
 
 func Schema() string {
-	return schema + "\n" + refundExecutionSchema + "\n" + refundFactBindingSchema + "\n" + supportedAssetSchema + "\n" + refundClosureSchema + "\n" + receiptValuationSchema + "\n" + receiptRecoverySchema + "\n" + nativeSettlementSchema + "\n" + paymentQuoteSchema + "\n" + sharedMethodsSchema + "\n" + methodCatalogSchema + "\n" + methodCapabilitiesSchema + "\n" + simpleWithdrawalsSchema + "\n" + fxRefreshIntervalSchema + "\n" + orderPaymentIndexesSchema + "\n" + refundCallbackRecoverySchema + "\n" + kvoucherCheckoutClaimSchema + "\n" + kvoucherTerminalSchema + "\n" + kvoucherReviewSchema + "\n" + receiptVerificationSchema
+	return schema + "\n" + refundExecutionSchema + "\n" + refundFactBindingSchema + "\n" + supportedAssetSchema + "\n" + refundClosureSchema + "\n" + receiptValuationSchema + "\n" + receiptRecoverySchema + "\n" + nativeSettlementSchema + "\n" + paymentQuoteSchema + "\n" + sharedMethodsSchema + "\n" + methodCatalogSchema + "\n" + methodCapabilitiesSchema + "\n" + simpleWithdrawalsSchema + "\n" + fxRefreshIntervalSchema + "\n" + orderPaymentIndexesSchema + "\n" + refundCallbackRecoverySchema + "\n" + kvoucherCheckoutClaimSchema + "\n" + kvoucherTerminalSchema + "\n" + kvoucherReviewSchema + "\n" + receiptVerificationSchema + "\n" + kvoucherOrderNoSchema
 }
 
 type Authorizer interface {
@@ -297,6 +301,7 @@ type intentRow struct {
 	CreatedAt, UpdatedAt                                                                                 time.Time
 	CheckoutClaimedAt, CheckoutIssueUntil                                                                *time.Time
 	CheckoutGeneration                                                                                   int64
+	KVoucherOrderNo                                                                                      string `gorm:"column:kvoucher_order_no"`
 	KVoucherTerminalStatus                                                                               string `gorm:"column:kvoucher_terminal_status"`
 	KVoucherPaymentObserved                                                                              bool   `gorm:"column:kvoucher_payment_observed"`
 }
@@ -420,8 +425,8 @@ func (s *Service) Create(ctx context.Context, operator, merchant string, o Order
 	callErr := quoteErr
 	if callErr == nil {
 		if k, ok := d.(KVoucher); ok {
-			checkout, callErr = k.create(ctx, m, o, func(partial Checkout) error {
-				return s.saveKVoucherOrder(ctx, o, partial)
+			checkout, callErr = k.create(ctx, m, o, func(partial Checkout, orderNo string) error {
+				return s.saveKVoucherOrder(ctx, o, partial, orderNo)
 			})
 		} else {
 			checkout, callErr = d.Create(ctx, m, o)
@@ -494,6 +499,7 @@ func (s *Service) loadOrder(ctx context.Context, m Merchant, id string) (Order, 
 		return o, e
 	}
 	o.ProviderID = row.ProviderID
+	o.kvoucherOrderNo = row.KVoucherOrderNo
 	return o, nil
 }
 
@@ -517,6 +523,11 @@ func (s *Service) ReceiveWebhook(ctx context.Context, merchant string, w Webhook
 	}
 	if hint.Kind == "test" {
 		return hint, nil
+	}
+	if m.Driver == "kvoucher" && hint.ReferenceID != "" {
+		if e = s.resolveKVoucherWebhook(ctx, m, &hint); e != nil {
+			return Hint{}, e
+		}
 	}
 	if hint.OrderID == "" {
 		return Hint{}, ErrInvalid

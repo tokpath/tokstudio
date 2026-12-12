@@ -312,13 +312,19 @@ func TestPostgresKVoucherWebhookRejectionDiagnostics(t *testing.T) {
 
 func queueKVoucherTestWebhook(t *testing.T, f *testApp, merchant, orderID, event string) string {
 	t.Helper()
+	eventID := uuid.NewString()
+	body := fmt.Sprintf(`{"event_id":%q,"event":%q,"data":{"id":51,"metadata":{"order_ref":%q}}}`, eventID, event, orderID)
+	sendKVoucherWebhook(t, f, merchant, body, http.StatusOK)
+	return eventID
+}
+
+func sendKVoucherWebhook(t *testing.T, f *testApp, merchant, body string, want int) {
+	t.Helper()
 	op := f.a.Installation.OperatorID
 	m, err := f.a.Payments.Merchant(t.Context(), op, merchant)
 	if err != nil || m.Credentials["webhook_secret"] == "" {
 		t.Fatal("fixture has no webhook secret", err)
 	}
-	eventID := uuid.NewString()
-	body := fmt.Sprintf(`{"event_id":%q,"event":%q,"data":{"id":51,"metadata":{"order_ref":%q}}}`, eventID, event, orderID)
 	secret := sha256.Sum256([]byte(m.Credentials["webhook_secret"]))
 	mac := hmac.New(sha256.New, []byte(hex.EncodeToString(secret[:])))
 	_, _ = mac.Write([]byte(body))
@@ -332,10 +338,9 @@ func queueKVoucherTestWebhook(t *testing.T, f *testApp, merchant, orderID, event
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatal("valid callback was rejected", resp.StatusCode)
+	if resp.StatusCode != want {
+		t.Fatalf("callback returned %d, want %d", resp.StatusCode, want)
 	}
-	return eventID
 }
 
 func acceptKVoucherTestWebhook(t *testing.T, f *testApp, merchant, orderID, event string) {

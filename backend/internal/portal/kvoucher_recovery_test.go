@@ -2,6 +2,7 @@ package portal
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -207,6 +208,55 @@ func TestPostgresKVoucherUnpaidReviewRetainsLaterTimelyReceipt(t *testing.T) {
 	var resolutions int64
 	if err := f.a.DB.Table("payments_kvoucher_review_resolutions").Where("order_id=? AND outcome='unpaid'", id).Count(&resolutions).Error; err != nil || resolutions != 1 {
 		t.Fatal("late verification erased the earlier review evidence", resolutions, err)
+	}
+}
+
+func TestPostgresKVoucherSignedOrderWithoutMetadata(t *testing.T) {
+	var paid atomic.Bool
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "order-no", &paid, func() (string, time.Time) {
+		if paid.Load() {
+			return "pins_loaded", time.Time{}
+		}
+		return "expired", time.Time{}
+	})
+	ctx, op := t.Context(), f.a.Installation.OperatorID
+	status, out, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, "")
+	mustOK(t, status, out)
+	id := out["id"].(string)
+	if _, err := f.a.Payments.Reconcile(ctx, op, merchant, id); !errors.Is(err, payments.ErrPaymentClosed) {
+		t.Fatal("expected provider expiry", err)
+	}
+	body := `{"event_id":"paid","event":"order.payment_verified","data":{"order_no":"B2B-1","amount":8.71,"currency":"MYR"}}`
+	for _, invalid := range []string{
+		`{"order_no":"B2B-unknown"}`, `{"id":999,"order_no":"B2B-1"}`, `{"amount":8.71}`,
+		fmt.Sprintf(`{"order_no":"B2B-1","metadata":{"order_ref":%q}}`, uuid.NewString()),
+	} {
+		sendKVoucherWebhook(t, f, merchant, `{"event_id":"invalid","event":"order.payment_verified","data":`+invalid+`}`, http.StatusBadRequest)
+	}
+	for range 2 {
+		sendKVoucherWebhook(t, f, merchant, body, http.StatusOK)
+	}
+	var count int
+	if err := f.a.DB.Raw(`SELECT count(*) FROM payments_webhook_inbox WHERE merchant_id=? AND hint->>'order_id'=? AND hint->>'provider_id'='51'`, merchant, id).Row().Scan(&count); err != nil || count != 1 {
+		t.Fatal("expected one hint for the original checkout", count, err)
+	}
+	if err := f.a.DB.Raw("SELECT count(*) FROM payments_verified_facts WHERE order_id=?", id).Row().Scan(&count); err != nil || count != 0 {
+		t.Fatal("callback alone booked a receipt", count, err)
+	}
+	paid.Store(true)
+	sendKVoucherWebhook(t, f, merchant, `{"event_id":"loaded","event":"order.pins_loaded","data":{"order_no":"B2B-1","currency":"MYR","amount":8.71}}`, http.StatusOK)
+	for _, event := range []string{"paid", "loaded"} {
+		if _, err := f.a.Payments.ProcessInbox(ctx, merchant, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var receipts []commerce.Receipt
+	if err := f.a.DB.Table("commerce_receipts").Where("verified_order_id=?", id).Find(&receipts).Error; err != nil || len(receipts) != 1 || receipts[0].OriginalAmount != "8.33" || !receipts[0].AllocatedMoney.IsZero() {
+		t.Fatal("expected one unallocated receipt for the voucher face value", err)
+	}
+	var order commerce.Order
+	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Take(&order).Error; err != nil || order.Status != "closed" || !order.ExternalAllocatedMoney.IsZero() {
+		t.Fatal("late callback reopened the order", err)
 	}
 }
 

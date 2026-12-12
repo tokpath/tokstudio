@@ -49,7 +49,7 @@ func (c storedCheckout) kvoucherFormState(claimedAt *time.Time) string {
 
 // Save the accepted provider order before another external request. A process
 // interruption can then be recovered by querying the original transaction.
-func (s *Service) saveKVoucherOrder(ctx context.Context, order Order, checkout Checkout) error {
+func (s *Service) saveKVoucherOrder(ctx context.Context, order Order, checkout Checkout, orderNo string) error {
 	checkout.PaymentQuote, checkout.FeeQuote = order.PaymentQuote, order.FeeQuote
 	checkout.PayMoney = &order.Money
 	orderCipher, err := s.seal(order)
@@ -64,7 +64,7 @@ func (s *Service) saveKVoucherOrder(ctx context.Context, order Order, checkout C
 	defer cancel()
 	result := s.DB.WithContext(persistCtx).Table("payments_intents").
 		Where("operator_id=? AND merchant_id=? AND order_id=? AND state='executing'", order.OperatorID, order.MerchantID, order.ID).
-		Updates(map[string]any{"provider_id": checkout.ProviderID, "order_ciphertext": orderCipher, "checkout_ciphertext": checkoutCipher, "updated_at": gorm.Expr("clock_timestamp()")})
+		Updates(map[string]any{"provider_id": checkout.ProviderID, "kvoucher_order_no": gorm.Expr("NULLIF(?, '')", orderNo), "order_ciphertext": orderCipher, "checkout_ciphertext": checkoutCipher, "updated_at": gorm.Expr("clock_timestamp()")})
 	if result.Error != nil || result.RowsAffected != 1 {
 		return ErrOutcomeUnknown
 	}
@@ -168,6 +168,7 @@ func (s *Service) readKVoucherCheckout(ctx context.Context, tx *gorm.DB, id stri
 		return state, ErrConflict
 	}
 	state.order.ProviderID = state.ProviderID
+	state.order.kvoucherOrderNo = state.KVoucherOrderNo
 	return state, nil
 }
 

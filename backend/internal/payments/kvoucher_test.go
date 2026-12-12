@@ -155,6 +155,30 @@ func TestKVoucherWebhookRawBodyVector(t *testing.T) {
 	}
 }
 
+func TestKVoucherOrderWebhookIdentifiers(t *testing.T) {
+	m := Merchant{Credentials: map[string]string{"webhook_secret": "fixture-key"}}
+	key := sha256.Sum256([]byte(m.Credentials["webhook_secret"]))
+	for _, tc := range []struct {
+		data string
+		want error
+	}{
+		{`{"order_no":"B2B-1","amount":43.41,"currency":"MYR","payment_method":"gkash","payment_ref":"synthetic"}`, nil},
+		{`{"order_no":"B2B-1","amount":43.41,"currency":"MYR"}`, nil},
+		{`{"order_no":"B2B-1","amount":43.41,"currency":"USD"}`, ErrConflict},
+		{`{"id":67,"metadata":{"order_ref":""}}`, ErrInvalid},
+		{`{"metadata":{"order_ref":"local-order"},"amount":43.41}`, ErrInvalid},
+	} {
+		w := Webhook{Headers: http.Header{}, Body: []byte(`{"event_id":"ev","event":"order.payment_verified","data":` + tc.data + `}`)}
+		mac := hmac.New(sha256.New, []byte(hex.EncodeToString(key[:])))
+		mac.Write(w.Body)
+		w.Headers.Set("X-KVoucher-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		hint, err := (KVoucher{}).VerifyWebhook(t.Context(), m, w)
+		if !errors.Is(err, tc.want) || err == nil && (hint.ReferenceID != "B2B-1" || hint.ProviderID != "" || hint.OrderID != "" || !hint.PaymentObserved || !hint.SignatureVerified) {
+			t.Errorf("%s: %+v, %v", tc.data, hint, err)
+		}
+	}
+}
+
 func TestKVoucherWebhookSignatureAndPaidRetrieval(t *testing.T) {
 	secret := "webhook-secret"
 	var retrieved bool

@@ -118,6 +118,7 @@ type Merchant struct {
 	APIBaseURL string `json:"api_base_url,omitempty"`
 }
 type Order struct {
+	kvoucherOrderNo string
 	FeeQuote        *paymentmethods.Quote `json:"fee_quote,omitempty"`
 	PaymentQuote    *PaymentQuote         `json:"payment_quote,omitempty"`
 	ID              string                `json:"id"`

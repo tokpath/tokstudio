@@ -51,7 +51,7 @@ func (k KVoucher) Create(ctx context.Context, m Merchant, o Order) (Checkout, er
 	return k.create(ctx, m, o, nil)
 }
 
-func (k KVoucher) create(ctx context.Context, m Merchant, o Order, saveOrder func(Checkout) error) (Checkout, error) {
+func (k KVoucher) create(ctx context.Context, m Merchant, o Order, saveOrder func(Checkout, string) error) (Checkout, error) {
 	if e := ready(m, k); e != nil {
 		return Checkout{}, e
 	}
@@ -77,15 +77,15 @@ func (k KVoucher) create(ctx context.Context, m Merchant, o Order, saveOrder fun
 		return Checkout{}, e
 	}
 	var order struct {
-		ID     json.Number `json:"id"`
-		Status string      `json:"status"`
+		ID      json.Number `json:"id"`
+		OrderNo string      `json:"order_no"`
 	}
 	if json.Unmarshal(created, &order) != nil || order.ID == "" {
 		return Checkout{}, ErrProvider
 	}
 	checkout := Checkout{ProviderID: order.ID.String(), State: "pending", Instructions: instructions, SettlementMoney: &settlement}
 	if saveOrder != nil {
-		if e = saveOrder(checkout); e != nil {
+		if e = saveOrder(checkout, order.OrderNo); e != nil {
 			return checkout, e
 		}
 	}
@@ -156,6 +156,9 @@ func (order kvoucherOrder) denominationFor(o Order) (ledger.Decimal, error) {
 }
 
 func (order kvoucherOrder) validateReference(o Order) error {
+	if o.kvoucherOrderNo != "" && o.kvoucherOrderNo != order.OrderNo {
+		return ErrConflict
+	}
 	if ref, exists := order.Metadata["order_ref"]; exists {
 		var orderRef string
 		if json.Unmarshal(ref, &orderRef) != nil || orderRef != o.ID {
@@ -374,6 +377,8 @@ func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, e
 		Event   string `json:"event"`
 		Data    struct {
 			ID       json.Number `json:"id"`
+			OrderNo  string      `json:"order_no"`
+			Currency string      `json:"currency"`
 			Metadata struct {
 				OrderRef string `json:"order_ref"`
 			} `json:"metadata"`
@@ -382,7 +387,7 @@ func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, e
 	if json.Unmarshal(w.Body, &event) != nil || event.EventID == "" || event.Event == "" {
 		return Hint{}, ErrInvalid
 	}
-	hint := Hint{EventID: event.EventID, ProviderID: event.Data.ID.String(), OrderID: event.Data.Metadata.OrderRef, SignatureVerified: true}
+	hint := Hint{EventID: event.EventID, ProviderID: event.Data.ID.String(), SignatureVerified: true}
 	switch event.Event {
 	case "order.payment_verified", "order.pins_loaded", "order.completed":
 		hint.Kind, hint.Final = "receipt", true
@@ -394,11 +399,38 @@ func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, e
 		// An order creation event only means the order exists. The sandbox may
 		// already return a code before the payer sees the amount.
 		hint.Kind = "test"
+		return hint, nil
 	}
-	if hint.Kind != "test" && (hint.ProviderID == "" || hint.OrderID == "") {
+	// KVoucher sends the public order number and the payer total (including
+	// fees). Only the worker's order lookup and voucher establish a receipt.
+	hint.ReferenceID = event.Data.OrderNo
+	hint.OrderID = event.Data.Metadata.OrderRef
+	if event.Data.Currency != "" && event.Data.Currency != "MYR" {
+		return Hint{}, ErrConflict
+	}
+	if hint.ReferenceID == "" && (hint.ProviderID == "" || hint.OrderID == "") {
 		return Hint{}, ErrInvalid
 	}
 	return hint, nil
+}
+
+// The public B2B number is scoped to a merchant. Never infer an order from
+// the payer amount, payment reference, or the most recent checkout.
+func (s *Service) resolveKVoucherWebhook(ctx context.Context, m Merchant, hint *Hint) error {
+	var row struct{ OrderID, ProviderID string }
+	err := s.DB.WithContext(ctx).Table("payments_intents").
+		Select("order_id, provider_id").
+		Where("operator_id=? AND merchant_id=? AND kvoucher_order_no=?", m.OperatorID, m.ID, hint.ReferenceID).
+		Take(&row).Error
+	if err != nil {
+		return err
+	}
+	if row.ProviderID == "" || (hint.ProviderID != "" && hint.ProviderID != row.ProviderID) ||
+		(hint.OrderID != "" && hint.OrderID != row.OrderID) {
+		return ErrConflict
+	}
+	hint.OrderID, hint.ProviderID = row.OrderID, row.ProviderID
+	return nil
 }
 
 func (s *Service) EnsureKVoucherWebhook(ctx context.Context, m Merchant, publicBase string) (Merchant, error) {

@@ -509,6 +509,9 @@ func (s *Service) ReceiveWebhook(ctx context.Context, merchant string, w Webhook
 		return Hint{}, ErrUnsupported
 	}
 	hint, e := d.VerifyWebhook(ctx, m, w)
+	if e != nil && m.Driver == "kvoucher" {
+		return Hint{}, e
+	}
 	if e != nil || !hint.SignatureVerified {
 		return Hint{}, ErrSignature
 	}
@@ -518,8 +521,13 @@ func (s *Service) ReceiveWebhook(ctx context.Context, merchant string, w Webhook
 	if hint.OrderID == "" {
 		return Hint{}, ErrInvalid
 	}
-	if _, e = s.loadOrder(ctx, m, hint.OrderID); e != nil {
+	order, e := s.loadOrder(ctx, m, hint.OrderID)
+	if e != nil {
 		return Hint{}, e
+	}
+	// An unmatched KVoucher hint must not block expiry or trigger a review.
+	if m.Driver == "kvoucher" && order.ProviderID != "" && order.ProviderID != hint.ProviderID {
+		return Hint{}, ErrConflict
 	}
 	if w.ReceivedAt.IsZero() {
 		w.ReceivedAt = time.Now().UTC()

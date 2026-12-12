@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -1329,16 +1330,37 @@ func (a *Application) kvoucherWebhook(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
 	raw, e := io.ReadAll(c.Request.Body)
 	if e != nil {
+		logKVoucherRejection(c, "body")
 		fail(c, 400, "invalid_webhook", "回调内容无效", false)
 		return
 	}
 	_, e = a.Payments.ReceiveKVoucherWebhook(c.Request.Context(), c.Param("operatorId"), payments.Webhook{Headers: c.Request.Header.Clone(), Body: raw, ReceivedAt: time.Now().UTC()})
 	if e != nil {
+		reason := "storage"
+		switch {
+		case errors.Is(e, payments.ErrNotConfigured), errors.Is(e, payments.ErrUnsupported):
+			reason = "merchant"
+		case errors.Is(e, payments.ErrSignature):
+			reason = "signature"
+		case errors.Is(e, payments.ErrInvalid):
+			reason = "payload"
+		case errors.Is(e, gorm.ErrRecordNotFound):
+			reason = "order_not_found"
+		case errors.Is(e, payments.ErrConflict):
+			reason = "conflict"
+		}
+		logKVoucherRejection(c, reason)
 		fail(c, 400, "invalid_webhook", "回调签名或商户配置无效", false)
 		return
 	}
 	c.JSON(200, gin.H{"received": true})
 }
+
+// Keep provider payloads, headers, and underlying database errors out of logs.
+func logKVoucherRejection(c *gin.Context, reason string) {
+	slog.WarnContext(c.Request.Context(), "kvoucher_webhook_rejected", "request_id", c.GetString("request_id"), "reason", reason)
+}
+
 func (a *Application) paymentWebhook(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
 	raw, e := io.ReadAll(c.Request.Body)

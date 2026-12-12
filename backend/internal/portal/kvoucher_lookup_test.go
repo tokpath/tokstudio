@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -8,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -255,6 +257,56 @@ func TestPostgresKVoucherBackoffRespectsTheOriginalDeadline(t *testing.T) {
 	}
 	if wait, err := f.a.nextKVoucherCheck(t.Context()); err != nil || wait != kvoucherFallbackInterval {
 		t.Fatal("the expired order kept a recurring check", wait, err)
+	}
+}
+
+func TestPostgresKVoucherWebhookRejectionDiagnostics(t *testing.T) {
+	f, merchant, rule, _ := setupCheckoutApp(t, "success")
+	status, out, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, "")
+	mustOK(t, status, out)
+	op := f.a.Installation.OperatorID
+	m, err := f.a.Payments.Merchant(t.Context(), op, merchant)
+	if err != nil || m.Credentials["webhook_secret"] == "" {
+		t.Fatal("missing merchant", err)
+	}
+	key := sha256.Sum256([]byte(m.Credentials["webhook_secret"]))
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(old)
+	for _, tc := range []struct{ reason, ref string }{
+		{"signature", out["id"].(string)}, {"payload", ""}, {"order_not_found", uuid.NewString()}, {"conflict", out["id"].(string)},
+	} {
+		logs.Reset()
+		body := fmt.Sprintf(`{"event_id":"private-event","event":"order.payment_verified","data":{"id":999,"metadata":{"order_ref":%q}}}`, tc.ref)
+		mac := hmac.New(sha256.New, []byte(hex.EncodeToString(key[:])))
+		mac.Write([]byte(body))
+		if tc.reason == "signature" {
+			body += "\n"
+		}
+		req, err := http.NewRequestWithContext(t.Context(), "POST", f.server.URL+"/v1/payments/webhooks/kvoucher/"+op, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-KVoucher-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		res, err := f.client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		requestID := res.Header.Get("X-Request-ID")
+		if res.StatusCode != http.StatusBadRequest || requestID == "" || !strings.Contains(logs.String(), "request_id="+requestID+" reason="+tc.reason) {
+			t.Fatal("unexpected rejection", tc.reason, res.StatusCode, logs.String())
+		}
+		for _, private := range []string{"private-event", "sha256=", m.Credentials["webhook_secret"]} {
+			if strings.Contains(logs.String(), private) {
+				t.Fatal("sensitive webhook data logged")
+			}
+		}
+	}
+	var count int64
+	if err := f.a.DB.Table("payments_webhook_inbox").Where("merchant_id=?", merchant).Count(&count).Error; err != nil || count != 0 {
+		t.Fatal("rejected event entered payment inbox", count, err)
 	}
 }
 

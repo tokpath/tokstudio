@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"maps"
 	"math/big"
 	"net/http"
@@ -362,21 +363,26 @@ func (KVoucher) LookupRefund(context.Context, Merchant, Refund) (RefundStatus, e
 }
 func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, error) {
 	secret := strings.TrimSpace(m.Credentials["webhook_secret"])
-	if secret == "" || !kvoucherSignature(secret, w.Body, w.Headers.Get("X-Kvoucher-Signature")) {
+	if secret == "" {
+		return Hint{}, ErrNotConfigured
+	}
+	if !kvoucherSignature(secret, w.Body, w.Headers.Get("X-KVoucher-Signature")) {
 		return Hint{}, ErrSignature
 	}
 	var event struct {
 		EventID string `json:"event_id"`
 		Event   string `json:"event"`
 		Data    struct {
-			ID       json.Number       `json:"id"`
-			Metadata map[string]string `json:"metadata"`
+			ID       json.Number `json:"id"`
+			Metadata struct {
+				OrderRef string `json:"order_ref"`
+			} `json:"metadata"`
 		} `json:"data"`
 	}
 	if json.Unmarshal(w.Body, &event) != nil || event.EventID == "" || event.Event == "" {
 		return Hint{}, ErrInvalid
 	}
-	hint := Hint{EventID: event.EventID, ProviderID: event.Data.ID.String(), OrderID: event.Data.Metadata["order_ref"], SignatureVerified: true}
+	hint := Hint{EventID: event.EventID, ProviderID: event.Data.ID.String(), OrderID: event.Data.Metadata.OrderRef, SignatureVerified: true}
 	switch event.Event {
 	case "order.payment_verified", "order.pins_loaded", "order.completed":
 		hint.Kind, hint.Final = "receipt", true
@@ -494,12 +500,27 @@ func (s *Service) ReceiveKVoucherWebhook(ctx context.Context, operator string, w
 	if err := s.DB.WithContext(ctx).Table("payments_merchants").Where("operator_id=? AND driver='kvoucher'", operator).Pluck("id", &merchantIDs).Error; err != nil {
 		return Hint{}, err
 	}
+	// Another connection may own this order. Keep the failure from a
+	// matching signature even if a later connection has a different key.
+	var matchedErr error
+	var failure error = ErrNotConfigured
 	for _, merchant := range merchantIDs {
-		if hint, err := s.ReceiveWebhook(ctx, merchant, webhook); err == nil {
+		hint, err := s.ReceiveWebhook(ctx, merchant, webhook)
+		switch {
+		case err == nil:
 			return hint, nil
+		case errors.Is(err, ErrSignature):
+			failure = ErrSignature
+		case errors.Is(err, ErrNotConfigured):
+			continue
+		default:
+			matchedErr = err
 		}
 	}
-	return Hint{}, ErrSignature
+	if matchedErr != nil {
+		return Hint{}, matchedErr
+	}
+	return Hint{}, failure
 }
 func (s *Service) driverTransport() *Transport {
 	for _, d := range s.Drivers {

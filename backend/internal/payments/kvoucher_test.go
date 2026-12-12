@@ -136,6 +136,25 @@ func TestKVoucherConvertsUSDDueIntoMYRAndBooksTheUSDObligation(t *testing.T) {
 	}
 }
 
+func TestKVoucherWebhookRawBodyVector(t *testing.T) {
+	// Generated independently using the hex SHA-256 digest as the HMAC key.
+	// The space and trailing LF are both signed.
+	const body = `{"event_id":"evt-raw", "event":"order.payment_verified","data":{"id":51,"metadata":{"order_ref":"local-order","quantity":1,"paid":true}}}` + "\n"
+	const signature = "sha256=7f9aadbe677ad3fe0463d4d618645a47d3fb055cd307bd4c1353c395870685c6"
+	m := Merchant{Credentials: map[string]string{"webhook_secret": "fixture-key"}}
+	w := Webhook{Headers: http.Header{}, Body: []byte(body)}
+	w.Headers.Set("X-KVoucher-Signature", signature)
+	driver := KVoucher{}
+	hint, err := driver.VerifyWebhook(t.Context(), m, w)
+	if err != nil || !hint.SignatureVerified || !hint.PaymentObserved || hint.OrderID != "local-order" || hint.ProviderID != "51" {
+		t.Fatal(hint, err)
+	}
+	w.Body = bytes.TrimSpace(w.Body)
+	if _, err = driver.VerifyWebhook(t.Context(), m, w); !errors.Is(err, ErrSignature) {
+		t.Fatal("accepted modified raw body", err)
+	}
+}
+
 func TestKVoucherWebhookSignatureAndPaidRetrieval(t *testing.T) {
 	secret := "webhook-secret"
 	var retrieved bool

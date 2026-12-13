@@ -17,8 +17,8 @@ async function submit(page:Page, panel:Locator, label:string, path:string, inspe
   return data;
 }
 
-test("operators prepare multimodal prices and manage packages without notification paperwork or internal IDs",async({page},info)=>{
-  test.setTimeout(180_000);
+test("platform creates a grouped direct pool and changes multimodal rates once for all operators",async({page},info)=>{
+  test.setTimeout(100_000);page.setDefaultTimeout(10000);
   const f=JSON.parse(readFileSync(fixturePath!,"utf8")), base=`/api/v1/operators/${f.operator_id}`;
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto("/login");
@@ -28,12 +28,12 @@ test("operators prepare multimodal prices and manage packages without notificati
   await page.getByRole("button",{name:"登录",exact:true}).click();
   await expect(page).toHaveURL(/\/manage\//, { timeout: 30_000 });
 
-  const model=`product-${randomUUID().slice(0,8)}`, name=`通用套餐 ${randomUUID().slice(0,8)}`;
+  const model=`product-${randomUUID().slice(0,8)}`;
   await page.goto(`/manage/${f.operator_id}/catalog`);
   // An unlisted pool can receive its initial billing template immediately.
   const poolName = `定价验收 ${model}`;
   const session = await (await page.request.get("/api/v1/auth/me")).json();
-  const createdPool = await page.request.post(`${base}/model-pools`, { headers: { "X-CSRF-Token": session.csrf_token, "Idempotency-Key": randomUUID() }, data: { name: poolName } });
+  const createdPool = await page.request.post(`${base}/model-pools`, { headers: { "X-CSRF-Token": session.csrf_token, "Idempotency-Key": randomUUID() }, data: { name: poolName,group_name:"图文验收",forwarding:"direct" } });
   expect(createdPool.ok()).toBe(true);
   await page.reload();
   const modelID = await addPublicDraft(page, base, model, poolName, (await createdPool.json()).id);
@@ -75,7 +75,7 @@ test("operators prepare multimodal prices and manage packages without notificati
   panel = await openModelPricing(page, model, true, poolName);
   await expect(panel.locator('[data-config-path="price.rule.components.0.rate"] input')).toHaveValue("0.5");
   await panel.locator('[data-config-path="price.rule.components.0.rate"] input').fill("0.6");
-  const soon=new Date(Date.now()+60_000);
+  const soon=new Date(Date.now()+600_000);
   await panel.locator('[data-config-path="effective_at"] input').fill(new Date(soon.getTime()-soon.getTimezoneOffset()*60000).toISOString().slice(0,16));
   const revised=await submit(page,panel,"保存计费与价格",`${base}/pricing`,body=>{
     expect(body).toMatchObject({configuration:{action:"model_pricing",model_id:modelID,price:{rule:{components:[{rate:"0.6"},{rate:"0.5"},{rate:"0.5"},{rate:"0.5"}]}},effective_at:expect.any(String)}});
@@ -84,34 +84,6 @@ test("operators prepare multimodal prices and manage packages without notificati
   });
   await page.getByRole("dialog", { name: poolName }).screenshot({path:info.outputPath("model-pricing.png")});
 
-  await page.goto(`/manage/${f.operator_id}/plans`);
-  await page.getByRole("button",{name:"创建套餐",exact:true}).click();
-  panel=page.getByRole("dialog").last();
-  await expect(panel.locator('[data-command-field="package_id"],[data-command-field="timezone"],[data-command-field="renewal_enabled"]')).toHaveCount(0);
-  for(const [key,value] of Object.entries({name,price_money:"80",gift_atg:"20"})) await panel.locator(`[data-command-field="${key}"] input`).fill(value);
-  await expect(panel.locator('[data-command-field="paid_atg"] input[readonly]')).toHaveValue("80");
-  const created=await submit(page,panel,"创建套餐",`${base}/plans`);
-  const plan=page.locator("section.th-card").filter({has:page.getByRole("heading",{name,exact:true})});
-  await expect(plan.getByText("无需续费",{exact:true})).toBeVisible();
-  await plan.getByRole("button",{name:"编辑套餐",exact:true}).click();
-  panel=page.getByRole("dialog").last();
-  await expect(panel.locator('[data-command-field="paid_atg"] input[readonly]')).toHaveValue("80");
-  await panel.locator('[data-command-field="price_money"] input').fill("80.123456789012345678");
-  await expect(panel.locator('[data-command-field="paid_atg"] input[readonly]')).toHaveValue("80.123456789012345678");
-  await panel.locator('[data-command-field="period"] select').selectOption("month");
-  await panel.locator('[data-command-field="renewal_enabled"]').getByRole("radio",{name:"是",exact:true}).check();
-  const edited=await submit(page,panel,"编辑套餐",`${base}/plans`);
-  expect(edited.id).toBe(created.id);
-  await expect(plan.getByText("可由客户授权续费",{exact:true})).toBeVisible();
-  await plan.getByRole("button",{name:"编辑套餐",exact:true}).click();
-  panel=page.getByRole("dialog").last();
-  await panel.locator('[data-command-field="new_purchase_enabled"]').getByRole("radio",{name:"否",exact:true}).check();
-  await submit(page,panel,"编辑套餐",`${base}/plans`);
-  await expect(plan.getByText("已停止新购",{exact:true})).toBeVisible();
-  await expect(plan.getByText("可由客户授权续费",{exact:true})).toBeVisible();
-  await plan.screenshot({path:info.outputPath("package-management.png")});
-  await page.setViewportSize({width:390,height:844});
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
-  await info.attach("business-results",{body:JSON.stringify({model,first,revised,created,edited}),contentType:"application/json"});
+  await info.attach("saved-prices",{body:JSON.stringify({first,revised}),contentType:"application/json"});
 });

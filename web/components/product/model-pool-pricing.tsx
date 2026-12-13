@@ -11,7 +11,7 @@ import { compareDecimal, previewDecimal } from "@/lib/decimal";
 import { localizeNumberText } from "@/lib/i18n";
 import { ModelPoolSchema, PoolModelPriceSummarySchema, type ModelPool, type PoolPriceTarget, type PricingPool } from "@/lib/model-pool-contracts";
 import { ModelPricingForm } from "./model-pricing-form";
-import { modelPriceBooks, priceTargetID, pricingObject, records } from "./model-pricing-config";
+import { modelPriceBooks, pricingObject, records } from "./model-pricing-config";
 import { PriceRates, PriceRateUnit } from "./pricing-cards";
 import { pricingRefetchInterval } from "./pricing-refresh";
 import { ChecklistChoice } from "./reference-checklist";
@@ -57,7 +57,6 @@ function usePanelCommand(path: string, onBlockedChange: (blocked: boolean) => vo
 const pendingPoolPriceLabels = {
   capabilities: "待配置模型能力",
   official: "缺少可用的官方参考价",
-  procurement: "缺少可用的上级采购价",
 } as const;
 
 export function PoolModelPriceSummary({ row }: { row: Entity }) {
@@ -117,69 +116,33 @@ function PoolTargetList({ targets, selected, onSelect, onClear, children }: {
   </div>;
 }
 
-export function ModelPoolPricingForm({ operatorID, pool, allowDownstream, officialBasis = false, onBlockedChange }: { operatorID: string; pool: PricingPool; allowDownstream: boolean; officialBasis?: boolean; onBlockedChange: (blocked: boolean) => void }) {
-  const { t } = useI18n();
-  const base = operatorPath(operatorID);
-  const [current] = useState(() => ({ version: pool.version, targets: pool.targets ?? [], priced: pool.has_current_inherited_price }));
-  const available = [{ name: t("客户零售价"), multiplier: current.targets.find(target => !target.buyer_id)?.multiplier ?? "1", buyer_id: "" },
-    ...(allowDownstream ? current.targets.filter(target => target.buyer_id) : [])];
-  const [selected, setSelected] = useState(new Set([""]));
-  const [sharedDraft, setSharedDraft] = useState<string>();
-  const [customize, setCustomize] = useState(false);
-  const [individual, setIndividual] = useState<Record<string, string>>({});
-  const [time, setTime] = useState("");
-  const { command, locked } = usePanelCommand(`${base}/pricing`, onBlockedChange);
-  const targets = available.filter(target => selected.has(target.buyer_id || ""));
-  const sameMultipliers = targets.length > 0 && targets.every(target => compareDecimal(target.multiplier, targets[0].multiplier) === 0);
-  const multiplier = sharedDraft ?? (sameMultipliers ? targets[0].multiplier : "");
-  const individualMode = customize && targets.length > 1;
-  const targetMultiplier = (target: PoolPriceTarget) => individualMode ? individual[target.buyer_id || ""] || multiplier || target.multiplier : multiplier;
-  const positive = (value: string) => Decimal.safeParse(value).success && compareDecimal(value, "0") > 0;
-  const invalid = targets.some(target => !positive(targetMultiplier(target)));
-  const changed = !invalid && targets.some(target => compareDecimal(targetMultiplier(target), target.multiplier) !== 0);
-  const requiresTime = changed && current.priced || command.error instanceof APIError && command.error.code === "effective_time_required";
-  const chosen = effectiveTime(time);
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (command.unresolved) { void command.run(undefined); return; }
-    if (locked || invalid || !targets.length || command.result || requiresTime && !chosen) return;
-    void command.run({ configuration: {
-      action: "pool_pricing", pool_id: pool.id, expected_version: current.version,
-      targets: targets.map(target => ({ ...(target.buyer_id && { buyer_id: target.buyer_id }), multiplier: targetMultiplier(target) })),
-      effective_at: chosen,
-    } });
-  }
-  return <form onSubmit={submit} className="space-y-4">
-    <fieldset disabled={locked || !!command.result} className="space-y-4">
-      <legend className="sr-only">{t("设置池倍率")}</legend>
-      <p className="text-sm text-ink-secondary">{t(officialBasis ? "以官方参考价为基准" : "以向上级采购该模型的单价为基准")}</p>
-      <PoolTargetList targets={available} selected={selected} onSelect={matching => setSelected(previous => new Set([...previous, ...matching.map(target => target.buyer_id || "")]))}
-        onClear={() => { setSelected(new Set()); setSharedDraft(undefined); setIndividual({}); setCustomize(false); }}>{target => {
-        const id = target.buyer_id || "";
-        return <ChecklistChoice key={id || "retail"} row label={target.name} detail={`× ${target.multiplier}`} checked={selected.has(id)}
-          disabled={!selected.has(id) && selected.size >= 200} onChange={checked => setSelected(previous => {
-            const next = new Set(previous);
-            if (checked) next.add(id); else next.delete(id);
-            return next;
-          })} />;
-      }}</PoolTargetList>
-      <label className="block max-w-xs text-sm font-medium">{t("共用倍率")}
-        <Input className="mt-2" required={!individualMode} inputMode="decimal" value={multiplier} onChange={event => setSharedDraft(event.target.value)} />
-      </label>
-      {targets.length > 1 && <ChecklistChoice row label={t("分别调整倍率")} checked={customize} onChange={setCustomize} />}
-      {individualMode && <div className="grid gap-3 sm:grid-cols-2">{targets.map(target => {
-        const id = target.buyer_id || "";
-        return <label key={id || "retail"} className="block min-w-0 break-words text-sm font-medium">
-          {t("{target} 的倍率", { target: target.name })}
-          <Input className="mt-2" inputMode="decimal" placeholder={multiplier || target.multiplier} value={individual[id] ?? ""} onChange={event => setIndividual(previous => ({ ...previous, [id]: event.target.value }))} />
-        </label>;
-      })}</div>}
-      {invalid && (!!multiplier || individualMode) && <p role="alert" className="text-sm text-danger">{t("倍率必须是大于零的小数。")}</p>}
-      <EffectiveTimeControl value={time} change={setTime} required={requiresTime} />
-    </fieldset>
-    <CommandFeedback command={command} />
-    {!command.result && <Button type="submit" disabled={command.busy || !command.unresolved && (invalid || !targets.length || requiresTime && !chosen)}>{t(command.unresolved ? "重试本次操作" : "保存池倍率")}</Button>}
-  </form>;
+export function ModelPoolPricingForm({operatorID,pool,onBlockedChange}:{operatorID:string;pool:PricingPool;onBlockedChange:(blocked:boolean)=>void}) {
+ const {t}=useI18n();
+ const [original]=useState(()=>({version:pool.version,multiplier:pool.targets?.find(item=>!item.buyer_id)?.multiplier ?? "1",priced:pool.has_current_inherited_price}));
+ const [multiplier,setMultiplier]=useState(original.multiplier);
+ const [time,setTime]=useState("");
+ const {command,locked}=usePanelCommand(`${operatorPath(operatorID)}/pricing`,onBlockedChange);
+ const invalid=!Decimal.safeParse(multiplier).success || compareDecimal(multiplier,"0")<=0;
+ const requiresTime=!!original.priced && !invalid && compareDecimal(multiplier,original.multiplier)!==0 || command.error instanceof APIError && command.error.code==="effective_time_required";
+ const chosen=effectiveTime(time);
+ function submit(event:FormEvent) {
+   event.preventDefault();
+   if(command.unresolved){void command.run(undefined);return}
+   if(locked||invalid||command.result||requiresTime&&!chosen)return;
+   void command.run({configuration:{action:"pool_pricing",pool_id:pool.id,expected_version:original.version,targets:[{multiplier}],effective_at:chosen}});
+ }
+ return <form className="max-w-lg space-y-5" onSubmit={submit}>
+   <fieldset disabled={locked || !!command.result} className="space-y-4">
+    <label className="block text-sm font-medium">{t("官方价倍率")}
+      <Input className="mt-2 max-w-44 tabular-nums" inputMode="decimal" value={multiplier} required onChange={e=>setMultiplier(e.target.value.trim())}/>
+    </label>
+    {invalid && <p role="alert" className="text-sm text-danger">{t("倍率必须是大于零的小数。")}</p>}
+    <p className="text-sm leading-6 text-ink-secondary">{t("全平台按官方价乘以此倍率计费。新增模型自动跟随，独立定价的模型保持原价。没有官方价时，请单独设置。")}</p>
+    <EffectiveTimeControl value={time} change={setTime} required={requiresTime}/>
+   </fieldset>
+   <CommandFeedback command={command}/>
+   {!command.result && <Button type="submit" disabled={command.busy || !command.unresolved && (invalid || requiresTime && !chosen)}>{t(command.unresolved?"重试本次操作":"保存池倍率")}</Button>}
+ </form>;
 }
 
 export function ModelPoolFlagForm({ operatorID, pool, mode, onBlockedChange }: { operatorID: string; pool: ModelPool | PricingPool; mode: "listing" | "authorization"; onBlockedChange: (blocked: boolean) => void }) {
@@ -313,10 +276,10 @@ function PoolListingForm({ operatorID, pool, onBlockedChange }: { operatorID: st
   </form>;
 }
 
-export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, allowDownstream, allowFollow, onBlockedChange, buyerID = "", showModelName = false }: {
+export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, onBlockedChange, showModelName = false }: {
   operatorID: string; modelID: string; viewer: ReturnType<typeof resourceViewerKey>;
-  mayEdit: boolean; allowDownstream: boolean; allowFollow: boolean; showModelName?: boolean;
-  onBlockedChange: (blocked: boolean) => void; buyerID?: string;
+  mayEdit: boolean; showModelName?: boolean;
+  onBlockedChange: (blocked: boolean) => void;
 }) {
   const { t } = useI18n();
   const path = `${operatorPath(operatorID)}/pricing?${new URLSearchParams({ model_id: modelID })}`;
@@ -330,7 +293,6 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
     refetchInterval: query => editing ? false : pricingRefetchInterval(query.state.data),
   });
   const [openingEditor, setOpeningEditor] = useState(false);
-  const [scope, setScope] = useState(buyerID);
   useEffect(() => { onBlockedChange(blocked); return () => onBlockedChange(false); }, [blocked, onBlockedChange]);
   const row = data.data?.items.find(item => item.id === modelID);
   const modelName = showModelName && row && <div>
@@ -340,15 +302,15 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
   const operation = mayEdit ? data.data?.operations.find(operation => operation.name === "model_pricing") : undefined;
   const books = row ? modelPriceBooks(row) : [];
   const inherited = records(row?.values.inherited_prices);
-  const inheritedTarget = inherited.find(target => String(target.buyer_id || "") === scope);
-  const scopedBooks = books.filter(book => priceTargetID(book.price) === scope);
-  const active = scopedBooks.filter(book => book.status === "active");
+  const inheritedTarget = inherited[0];
+
+  const active = books.filter(book => book.status === "active");
   const regular = active.find(book => (book.price.layer || "regular") === "regular");
   const promotion = active.find(book => book.price.layer === "promotion");
   const current = promotion || regular;
   const prices = current?.price || pricingObject(inheritedTarget?.price);
   const poolPriceUnavailable = !current && inheritedTarget?.available === false;
-  const needsBasis = inheritedTarget?.available === false && (!current || pricingObject(current.price.rule).mode === "follow");
+  const needsBasis = inheritedTarget?.available === false && !current;
   const multiplier = String(inheritedTarget?.multiplier || "1");
   let priceLabel = `${t("继承池价格")} × ${multiplier}`;
   if (promotion) priceLabel = t("限时促销价");
@@ -356,8 +318,7 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
   else if (inheritedTarget?.overridden === true) priceLabel = `${t("模型独立价格")} × ${multiplier}`;
   else if (poolPriceUnavailable) priceLabel = t("跟随池倍率 × {multiplier}", { multiplier });
   const pendingReason = row?.status === "disabled" && Array.isArray(row.values.capabilities) && !row.values.capabilities.length
-    ? "capabilities" : allowFollow ? "procurement" : "official";
-  const targets = [...new Map(inherited.map(target => [String(target.buyer_id || ""), String(target.name || "")])).entries()];
+    ? "capabilities" : "official";
   const meters = new Map([...records(row?.values.current_pricing_components), ...records(row?.values.pricing_components)].map(meter => [meter.key, meter.label]));
   async function openEditor(mode: "adjust" | "restore") {
     if (!row || !operation || openingEditor) return;
@@ -378,7 +339,6 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
   }
   function rates(price: Record<string, JSONValue>) {
     const rule = pricingObject(price.rule);
-    if (rule.mode === "follow") return <p className="text-sm">{t("跟随上级供货价")} × {String(rule.multiplier)}</p>;
     if (!Array.isArray(rule.components) || !rule.components.length) return <p className="text-sm text-hold">{t("尚未定价")}</p>;
     const components = records(rule.components).map(item => ({ ...item, label: meters.get(item.key) || item.label || item.key }));
     return <PriceRates components={components} contextTiers={rule.context_tiers} />;
@@ -386,8 +346,8 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
   if (editing) return <div className="space-y-5">
     {modelName}
     <Button type="button" variant="outline" disabled={blocked} onClick={() => setEditing(undefined)}>{t("查看当前价格")}</Button>
-    {editing.mode === "adjust" ? <ModelPricingForm row={editing.row} operatorID={operatorID} operation={editing.operation} allowDownstream={allowDownstream} allowFollow={allowFollow} onBlockedChange={setBlocked} initialBuyerID={scope} /> :
-      <RestorePoolPricing operatorID={operatorID} row={editing.row} onBlockedChange={setBlocked} buyerID={scope} />}
+    {editing.mode === "adjust" ? <ModelPricingForm row={editing.row} operatorID={operatorID} operation={editing.operation} onBlockedChange={setBlocked} /> :
+      <RestorePoolPricing operatorID={operatorID} row={editing.row} onBlockedChange={setBlocked} />}
   </div>;
   const refreshingInvalidated = data.isFetching && cache.getQueryState(queryKey)?.isInvalidated;
   return data.isPending || refreshingInvalidated ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> :
@@ -397,11 +357,6 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
         <Button type="button" disabled={openingEditor || data.isFetching} onClick={() => void openEditor("adjust")}>{t("微调模型价格")}</Button>
         {(regular || inheritedTarget?.overridden === true) && <Button type="button" variant="outline" disabled={openingEditor || data.isFetching} onClick={() => void openEditor("restore")}>{t("恢复池价格")}</Button>}
       </div>}
-          {targets.length > 1 && <label className="block max-w-xs text-sm font-medium">{t("定价对象")}
-            <select className="mt-2 block w-full rounded-control border border-hairline bg-canvas-raised p-2" value={scope} onChange={event => setScope(event.target.value)}>
-              {targets.map(([id, name]) => <option key={id || "retail"} value={id}>{id ? name : t("客户零售价")}</option>)}
-            </select>
-          </label>}
           <div className="space-y-2">
             {(prices.rule || poolPriceUnavailable) && <p className="text-sm font-medium">{priceLabel}
               {promotion?.price.ends_at && <span className="ml-2 text-xs font-normal text-ink-secondary">{t("结束时间")} <When value={String(promotion.price.ends_at)} /></span>}</p>}
@@ -411,7 +366,7 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
               <p className="text-ink-secondary">{t("计费项目有可用的基准价后，系统会按当前倍率自动计算。")}</p>
             </div>}
           </div>
-          {scopedBooks.filter(book => book.status === "scheduled").map((book, index) => <section key={String(book.price.id || index)} className="space-y-2 border-t border-hairline pt-3">
+          {books.filter(book => book.status === "scheduled").map((book, index) => <section key={String(book.price.id || index)} className="space-y-2 border-t border-hairline pt-3">
             <h3 className="text-sm font-medium">{t(book.price.layer === "promotion" ? "限时促销价" : "模型独立价格")} · {t("待生效")}</h3>
             <p className="text-xs text-ink-secondary">{t("生效时间")} <When value={String(book.price.effective_at)} /></p>
             {rates(book.price)}
@@ -419,34 +374,27 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, a
     </div>;
 }
 
-function RestorePoolPricing({ operatorID, row, onBlockedChange, buyerID }: { operatorID: string; row: Entity; onBlockedChange: (blocked: boolean) => void; buyerID: string }) {
+function RestorePoolPricing({ operatorID, row, onBlockedChange }: { operatorID: string; row: Entity; onBlockedChange: (blocked: boolean) => void }) {
   const { t } = useI18n();
-  const choices = new Map(modelPriceBooks(row).filter(book => (book.price.layer || "regular") === "regular")
-    .map(book => [priceTargetID(book.price), book.name] as const));
-  for (const target of records(row.values.inherited_prices)) {
-    if (target.overridden === true) choices.set(String(target.buyer_id || ""), String(target.name || ""));
-  }
-  const [targets, setTargets] = useState([buyerID]);
   const [time, setTime] = useState("");
   const { command, locked } = usePanelCommand(`${operatorPath(operatorID)}/pricing`, onBlockedChange);
   const requiresTime = command.error instanceof APIError && command.error.code === "effective_time_required";
   function submit(event: FormEvent) {
     event.preventDefault();
     if (command.unresolved) { void command.run(undefined); return; }
-    if (locked || !targets.length || command.result) return;
+    if (locked || command.result) return;
     void command.run({ configuration: {
       action: "inherit_pool_pricing", model_id: row.id, expected_version: Number(row.values.model_version ?? row.version ?? 0),
-      targets: targets.map(buyerID => buyerID ? { buyer_id: buyerID } : {}), effective_at: effectiveTime(time),
+      targets: [{}], effective_at: effectiveTime(time),
     } });
   }
   return <form className="space-y-4" onSubmit={submit}>
     <fieldset disabled={locked || !!command.result} className="space-y-4">
       <legend className="mb-3 text-lg font-semibold">{t("恢复池价格")}</legend>
-      {Array.from(choices, ([id, name]) => <ChecklistChoice key={id || "retail"} row label={id ? name : t("客户零售价")} checked={targets.includes(id)}
-        onChange={checked => setTargets(previous => checked ? [...previous, id] : previous.filter(value => value !== id))} />)}
+      <p className="text-sm text-ink-secondary">{t("恢复后，模型跟随官方价和当前池倍率。")}</p>
       <EffectiveTimeControl value={time} change={setTime} required={requiresTime} />
     </fieldset>
     <CommandFeedback command={command} />
-    {!command.result && <Button type="submit" disabled={command.busy || !command.unresolved && !targets.length}>{t(command.unresolved ? "重试本次操作" : "恢复池价格")}</Button>}
+    {!command.result && <Button type="submit" disabled={command.busy || !command.unresolved && requiresTime && !effectiveTime(time)}>{t(command.unresolved ? "重试本次操作" : "恢复池价格")}</Button>}
   </form>;
 }

@@ -1,0 +1,10 @@
+# Formal rollout only. Keep this virtual host separate from the OEM
+# storefront. Use the installation's existing certificate provisioning.
+inner.tokpath.com {
+	encode zstd gzip
+	reverse_proxy tokstudio-production-edge:80 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto https
+	}
+}

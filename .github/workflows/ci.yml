@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [portal-1, portal-2, portal-3, portal-4, portal-5, portal-6, remediation-1, remediation-2, core-1, core-2, organization, incentives, commerce, usage]
+        shard: [portal-1, portal-2, portal-3, portal-4, portal-5, portal-6, core-1, core-2, organization, incentives, atg, usage]
     # Each shard owns its PostgreSQL, Redis and MinIO; no shared fault state.
     services:
       postgres:

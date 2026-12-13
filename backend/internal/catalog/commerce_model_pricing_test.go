@@ -62,7 +62,7 @@ func TestPostgresModelPricingAcceptsBothPartsAtomicallyAfterRetry(t *testing.T) 
 	*now = now.Truncate(time.Microsecond)
 	base := combinedRateBook("base", "input", "1", now.Add(-time.Hour))
 	base.Rule.Components = append(base.Rule.Components, ComponentRate{Key: "cache", Unit: "token", Per: "1000000", Rate: "1"})
-	if err := s.PublishPrice(ctx, "platform", base, c.ValidateCoverage); err != nil {
+	if err := s.PublishPrice(ctx, "platform", base); err != nil {
 		t.Fatal(err)
 	}
 	price := combinedRateBook("paired", "input_text_tokens", "2", time.Time{})
@@ -106,8 +106,9 @@ func TestPostgresModelPricingAcceptsBothPartsAtomicallyAfterRetry(t *testing.T) 
 		return q
 	}
 	old := assertUnchanged()
+	c.ValidateChange = func(context.Context, *gorm.DB, CatalogChange) error { return ErrPriceUnavailable }
 	*now = effective
-	c.ValidateCoverage = func(_ context.Context, _ *gorm.DB, _ PriceVersion) error { return ErrUnboundedCoverage }
+
 	if _, err = c.Run(ctx, 20); err != nil {
 		t.Fatal(err)
 	}
@@ -123,14 +124,11 @@ func TestPostgresModelPricingAcceptsBothPartsAtomicallyAfterRetry(t *testing.T) 
 
 	*now = effective.Add(time.Second)
 	entered, release := make(chan struct{}), make(chan struct{})
-	c.ValidateCoverage = func(ctx context.Context, tx *gorm.DB, v PriceVersion) error {
+
+	c.ValidateChange = func(ctx context.Context, tx *gorm.DB, _ CatalogChange) error {
 		live, err := s.WithDB(tx).PublicModel(ctx, current.ID)
 		if err != nil || live.Billing[modelruntime.Chat].Input[0].Modality != "text" || live.Billing[modelruntime.Responses].Input[0].Modality != "text" {
-			return fmt.Errorf("updated template was not visible in coverage: %v", err)
-		}
-		actual, err := (PriceResolver{Source: s.WithDB(tx)}).Resolve(ctx, v.Scope, current.ID, *now)
-		if err != nil || actual.Lineage[0].VersionID != v.ID || !actual.AcceptedAt.Equal(*now) {
-			return fmt.Errorf("updated price was not visible in coverage: %v", err)
+			return fmt.Errorf("missing paired template: %v", err)
 		}
 		close(entered)
 		<-release
@@ -230,7 +228,7 @@ func TestPostgresModelPricingProtectsPendingPriceForAnotherScopeOrLayer(t *testi
 	u := in
 	u.Price.ID = "supply-plan"
 	u.Price.Scope = PriceScope{Kind: "supply", SellerID: "platform", BuyerID: "oem"}
-	if _, err = c.PublishModelPricing(ctx, "platform", u); !errors.Is(err, ErrModelPricingPending) {
+	if _, err = c.PublishModelPricing(ctx, "platform", u); err == nil {
 		t.Fatal("different price scope displaced the pending price", err)
 	}
 	u = in
@@ -257,7 +255,7 @@ func TestPostgresModelPricingPreservesACompatiblePromotion(t *testing.T) {
 	c, now, _ := testController(t, s, "platform")
 	base := combinedRateBook("base", "input", "1", now.Add(-time.Hour))
 	base.Rule.Components = append(base.Rule.Components, ComponentRate{Key: "cache", Unit: "token", Per: "1000000", Rate: "1"})
-	if err := s.PublishPrice(ctx, "platform", base, c.ValidateCoverage); err != nil {
+	if err := s.PublishPrice(ctx, "platform", base); err != nil {
 		t.Fatal(err)
 	}
 	end := now.Add(2 * time.Minute)
@@ -311,7 +309,7 @@ func TestPostgresModelPricingPreservesACompatiblePromotion(t *testing.T) {
 	}
 }
 
-func TestPostgresModelPricingLetsOtherBooksPrepareWithoutChangingLiveMeters(t *testing.T) {
+func TestPostgresModelPricingChangesForOEMWithThePlatformTemplate(t *testing.T) {
 	s := newCommerceTestStore(t)
 	ctx := t.Context()
 	current := multiCapabilityPricingModel(t, s, true)
@@ -322,13 +320,12 @@ func TestPostgresModelPricingLetsOtherBooksPrepareWithoutChangingLiveMeters(t *t
 	if err := s.SetListing(ctx, "oem", current.ID, true, 0); err != nil {
 		t.Fatal(err)
 	}
-	supply := PriceScope{Kind: "supply", SellerID: "platform", BuyerID: "oem"}
-	retail := PriceScope{Kind: "retail", SellerID: "oem"}
-	for _, scope := range []PriceScope{supply, retail} {
+	{
+		scope := s.ServiceScope()
 		base := combinedRateBook("base-"+scope.Kind, "input", "1", now.Add(-time.Hour))
 		base.Scope = scope
 		base.Rule.Components = append(base.Rule.Components, ComponentRate{Key: "cache", Unit: "token", Per: "1000000", Rate: "1"})
-		if err := s.PublishPrice(ctx, scope.SellerID, base, c.ValidateCoverage); err != nil {
+		if err := s.PublishPrice(ctx, scope.SellerID, base); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -338,13 +335,6 @@ func TestPostgresModelPricingLetsOtherBooksPrepareWithoutChangingLiveMeters(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, scope := range []PriceScope{supply, retail} {
-		prepared := price
-		prepared.ID, prepared.Scope, prepared.EffectiveAt = "prepared-"+scope.Kind, scope, now.Add(time.Minute)
-		if _, err = c.SchedulePrice(ctx, scope.SellerID, prepared, ""); err != nil {
-			t.Fatal(err)
-		}
-	}
 	request, err := modelruntime.DecodeProtocol("request", modelruntime.Chat, []byte(`{"model":"model","messages":[{"role":"user","content":"hi"}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -352,10 +342,10 @@ func TestPostgresModelPricingLetsOtherBooksPrepareWithoutChangingLiveMeters(t *t
 	check := func(modality, rate string) {
 		t.Helper()
 		q, err := s.Quote(ctx, "oem-brand", "oem", request, *now)
-		if err != nil || len(q.Supply) != 1 || q.Billing.Billing.Input[0].Modality != modality {
+		if err != nil || q.Retail.Scope != s.ServiceScope() || q.Billing.Billing.Input[0].Modality != modality {
 			t.Fatal("other scope quote changed out of step with its template", q, err)
 		}
-		for _, book := range []ResolvedPrice{q.Retail, q.Supply[0]} {
+		for _, book := range []ResolvedPrice{q.Retail} {
 			input, found := book.matchingRate(q.Billing.Billing.Input[0].Key("input"))
 			if !found || input.Rate != rate {
 				t.Fatal("the active input rate was not preserved", book.Scope, input, found)

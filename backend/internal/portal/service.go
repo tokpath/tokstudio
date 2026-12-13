@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"github.com/tokpath/tokstudio/backend/internal/atg"
 	"github.com/tokpath/tokstudio/backend/internal/branding"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
@@ -61,6 +62,7 @@ func AllMigrations() []db.ModuleMigrations {
 	add(operations.Migrations())
 	add(remediation.Migrations())
 	add(Migrations())
+	add(atg.Migrations())
 	return out
 }
 
@@ -82,36 +84,35 @@ type Staff struct {
 func (Staff) TableName() string { return "portal_staff" }
 
 type Application struct {
-	workerHeartbeat        atomic.Int64
-	workerRenewalHeartbeat atomic.Int64
-	modelDiagnosticOnce    sync.Once
-	modelDiagnostics       *modelDiagnosticQueue
+	workerHeartbeat atomic.Int64
 
-	ModelPricing       *modelpricing.Service
-	DomainVerifier     branding.DomainVerifier
-	Metrics            *observability.Metrics
-	Redis              *redis.Client
-	ObjectStore        *objectstore.Store
-	Config             Config
-	DB                 *gorm.DB
-	Organization       *organization.Service
-	Branding           *branding.Service
-	Ledger             *ledger.Service
-	Commerce           *commerce.Service
-	Cooperation        *cooperation.Service
-	Incentives         *incentives.Service
-	Catalog            catalog.CommerceCatalog
-	CatalogChanges     *catalog.ChangeController
-	Payments           *payments.Service
-	Usage              *usage.Service
-	Jobs               *jobs.Service
-	Mail               *mail.Service
-	Runtime            *modelruntime.Bifrost
-	Remediation        *remediation.Service
-	AutoReplenishments *cooperation.Replenisher
-	Installation       Installation
-	Operations         *operations.Service
-	GoogleExchanger    GoogleExchanger
+	modelDiagnosticOnce sync.Once
+	modelDiagnostics    *modelDiagnosticQueue
+
+	ModelPricing    *modelpricing.Service
+	DomainVerifier  branding.DomainVerifier
+	Metrics         *observability.Metrics
+	Redis           *redis.Client
+	ObjectStore     *objectstore.Store
+	Config          Config
+	DB              *gorm.DB
+	Organization    *organization.Service
+	Branding        *branding.Service
+	Ledger          *ledger.Service
+	ATG             *atg.Service
+	Incentives      *incentives.Service
+	Catalog         catalog.CommerceCatalog
+	CatalogChanges  *catalog.ChangeController
+	Payments        *payments.Service
+	Usage           *usage.Service
+	Jobs            *jobs.Service
+	Mail            *mail.Service
+	Runtime         *modelruntime.Bifrost
+	Remediation     *remediation.Service
+	Installation    Installation
+	Retail          RetailSite
+	Operations      *operations.Service
+	GoogleExchanger GoogleExchanger
 }
 
 func New(ctx context.Context, c Config, gdb *gorm.DB) (*Application, error) {
@@ -127,12 +128,14 @@ func New(ctx context.Context, c Config, gdb *gorm.DB) (*Application, error) {
 	return newApplication(ctx, c, gdb)
 }
 
-// newApplication binds services to an already validated connection. The explicit
-// demo command uses the caller's transaction after New verified readiness.
+// newApplication binds services to an already validated connection.
 func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, error) {
 	a := &Application{Config: c, DB: gdb, Metrics: observability.New()}
 	if e := gdb.WithContext(ctx).First(&a.Installation, "id='platform'").Error; e != nil {
 		return nil, errors.New("new system is not bootstrapped: run cmd/migrate with bootstrap credentials")
+	}
+	if err := gdb.WithContext(ctx).Table("atg_cutover").Where("id=?", "retail").Find(&a.Retail).Error; err != nil {
+		return nil, err
 	}
 	if c.RedisURL != "" {
 		options, e := redis.ParseURL(c.RedisURL)
@@ -150,7 +153,7 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 	}
 	a.Organization = organization.New(gdb)
 	a.Organization.SetMonetaryReadiness(func(ctx context.Context, tx *gorm.DB) error { _, e := ledger.RequireMonetary(ctx, tx); return e })
-	if err := a.Organization.AdoptOfficialGoogleEnv(ctx, a.Installation.BrandID, c.AppKey, c.GoogleClientID, c.GoogleClientSecret, c.GoogleRedirect); err != nil {
+	if err := a.Organization.AdoptOfficialGoogleEnv(ctx, a.storefrontBrand(), c.AppKey, c.GoogleClientID, c.GoogleClientSecret, c.GoogleRedirect); err != nil {
 		return nil, err
 	}
 	a.Ledger = ledger.New(gdb)
@@ -167,47 +170,31 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 	a.DomainVerifier = branding.RouteVerifier{Provider: a.DomainVerifier, Key: c.AppKey}
 	a.ModelPricing = &modelpricing.Service{DB: gdb, AllowTestLoopback: c.TestLoopback}
 	a.Catalog = catalog.CommerceCatalog{
-		Costs: a.ModelPricing, DB: gdb, Operators: cooperation.CatalogDirectory{Organization: a.Organization},
+		DB: gdb, Operators: cooperation.CatalogDirectory{Organization: a.Organization},
 		PlatformOperatorID: a.Installation.OperatorID, EncryptionKey: c.AppKey,
-		SubscriptionConnections: c.SubscriptionConnections, SubscriptionGuard: a.guardEndpoint,
 	}
-	if err := a.Catalog.ReconcileCodexAccountIdentities(ctx); err != nil {
-		return nil, err
-	}
-	a.Cooperation = cooperation.New(gdb, a.Ledger, a.Organization)
-	a.Cooperation.Rates = cooperation.CatalogRates{Catalog: a.Catalog, Organization: a.Organization}
-	a.Commerce = commerce.New(gdb)
-	a.Commerce.SetMonetaryReadiness(func(ctx context.Context, tx *gorm.DB) error { _, e := ledger.RequireMonetary(ctx, tx); return e })
-	a.Commerce.SetSalesCoverage(a.Cooperation)
 	a.Incentives = incentives.New(gdb)
 	a.Incentives.SetMonetaryReadiness(func(ctx context.Context, tx *gorm.DB) error { _, e := ledger.RequireMonetary(ctx, tx); return e })
-	a.Incentives.SetRegistrationCoverage(a.Cooperation)
-	a.Commerce.SetMarketing(a.Incentives)
+
 	a.Jobs = jobs.New(gdb)
 	a.Mail = mail.NewService(gdb, c.AppKey, mail.SMTPOptions{Host: c.SMTPHost, Port: c.SMTPPort, Username: c.SMTPUsername, Password: c.SMTPPassword, From: c.SMTPFrom, Security: c.SMTPSecurity, Production: c.IsProduction()}, a.Installation.BrandID)
-	a.Payments = payments.NewService(gdb, c.AppKey, a.Organization, payments.NewTransport(c.TestLoopback), portalReceiptSink{Application: a, CommerceSink: payments.CommerceSink{Commerce: a.Commerce}})
-	runtime, err := modelruntime.NewBifrost(ctx, modelruntime.BifrostConfig{Costs: a.ModelPricing, AllowTestLoopback: c.TestLoopback, Providers: []string{"openai", "anthropic", "gemini", "openrouter", "elevenlabs"}, Credentials: a.Catalog, Subscriptions: a.Catalog, EndpointGuard: a.guardEndpoint, ResourceGuard: a.guardResource})
+	a.Payments = &payments.Service{DB: gdb, FXTransport: payments.NewTransport(c.TestLoopback)}
+	a.ATG = &atg.Service{DB: gdb, Ledger: a.Ledger, Organization: a.Organization, Incentives: a.Incentives, Rates: a.Payments, Secret: c.AppKey}
+	a.Incentives.SetRegistrationCoverage(a.ATG)
+	runtime, err := modelruntime.NewBifrost(ctx, modelruntime.BifrostConfig{AllowTestLoopback: c.TestLoopback, Providers: []string{"openai", "anthropic", "gemini", "openrouter", "elevenlabs"}, Credentials: a.Catalog, EndpointGuard: a.guardEndpoint, ResourceGuard: a.guardResource})
 	if err != nil {
 		return nil, err
 	}
 	a.Runtime = runtime
-	a.Usage = usage.New(gdb, usage.Dependencies{Ledger: a.Ledger, Organization: a.Organization, Cooperation: a.Cooperation, Catalog: a.Catalog, Runtime: runtime, GrantObserver: a.Incentives, EncryptionKey: c.AppKey, ResultStore: a.ObjectStore, ResponseReplayCache: a.Redis, AdmissionLimiter: usage.RedisLimiter{Client: a.Redis}})
+	a.Usage = usage.New(gdb, usage.Dependencies{Ledger: a.Ledger, Organization: a.Organization, Catalog: a.Catalog, Runtime: runtime, EncryptionKey: c.AppKey, ResultStore: a.ObjectStore, ResponseReplayCache: a.Redis, AdmissionLimiter: usage.RedisLimiter{Client: a.Redis}})
 	a.Catalog.SupplierDeletionPendingRequests = a.Usage.SupplierDeletionPendingRequests
-	a.Operations = &operations.Service{DB: gdb, EncryptionKey: c.AppKey, Authorize: a.Organization, Recipients: recipientDirectory{a}, Mail: a.Mail, Source: operations.DomainSource{Payments: a.Payments, Ledger: a.Ledger, Cooperation: a.Cooperation, Usage: a.Usage}, Results: a.Usage, InvoiceStore: a.ObjectStore, ExportStore: a.ObjectStore}
+	a.Operations = &operations.Service{DB: gdb, EncryptionKey: c.AppKey, Authorize: a.Organization, Recipients: recipientDirectory{a}, Mail: a.Mail, Source: operations.DomainSource{Ledger: a.Ledger, Usage: a.Usage}, Results: a.Usage, InvoiceStore: a.ObjectStore, ExportStore: a.ObjectStore}
 	a.Operations.Restrictions = a.Organization
-	a.Remediation = remediation.New(gdb, remediation.Dependencies{Ledger: a.Ledger, Organization: a.Organization, Commerce: a.Commerce, Cooperation: a.Cooperation, Incentives: a.Incentives, Payments: a.Payments})
-	a.Commerce.SetReceiptGuard(a.Remediation)
+	a.Remediation = remediation.New(gdb, remediation.Dependencies{Organization: a.Organization, Ledger: a.Ledger, Incentives: a.Incentives})
 	a.Organization.SetOperatorExitChecker(a.Remediation)
-	a.Operations.Source = operations.DomainSource{Payments: a.Payments, Ledger: a.Ledger, Cooperation: a.Cooperation, Usage: a.Usage, Commerce: a.Commerce, Refunds: operations.RefundFinancialSourceFunc(func(ctx context.Context, tx *gorm.DB, op string, from, to time.Time) (operations.RefundFinancialFacts, error) {
-		facts, e := a.Remediation.FinancialRefundFacts(ctx, tx, op, from, to)
-		return operations.RefundFinancialFacts{PendingFees: facts.PendingFees, PendingExecutions: facts.PendingExecutions, OutstandingMoney: facts.OutstandingMoney, MismatchCount: facts.MismatchCount}, e
-	})}
-	a.Payments.RefundApproval = a.Remediation
-	a.Payments.RefundSink = a.Remediation
-	a.Operations.Invoices = operations.CommerceInvoiceSource{Commerce: a.Commerce, Adjustments: a.Remediation}
-	a.Operations.ProcurementInvoices = operations.DomainProcurementInvoiceSource{Cooperation: a.Cooperation, Commerce: a.Commerce, Adjustments: a.Remediation}
-	a.AutoReplenishments = &cooperation.Replenisher{Cooperation: a.Cooperation, Payments: a.Payments, Collector: a.Commerce, EncryptionKey: c.AppKey, Observer: a.Operations}
-	a.CatalogChanges = &catalog.ChangeController{Catalog: a.Catalog, Audience: a.Organization, Notices: a.Operations, ValidateCoverage: a.pricePublished, ValidateChange: a.validateCatalogChange}
+	a.Operations.Invoices = operations.ATGInvoiceSource{}
+	a.Operations.ProcurementInvoices = operations.ATGInvoiceSource{}
+	a.CatalogChanges = &catalog.ChangeController{Catalog: a.Catalog, Audience: a.Organization, Notices: a.Operations, ValidateChange: a.validateCatalogChange}
 	return a, nil
 }
 func (a *Application) Close() {
@@ -222,6 +209,25 @@ func (a *Application) Close() {
 	if a.Runtime != nil {
 		a.Runtime.Close()
 	}
+}
+
+// Upgrade commits schema changes, the initial operator and the one-time
+// inventory transfer together. A rejected cutover must leave a usable previous
+// schema, including credentials and the scheduling triggers it needs.
+func Upgrade(ctx context.Context, c Config, gdb *gorm.DB) (Installation, error) {
+	var installed Installation
+	err := gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := db.Apply(tx, AllMigrations()); err != nil {
+			return err
+		}
+		var err error
+		installed, err = Bootstrap(ctx, c, tx)
+		if err != nil {
+			return err
+		}
+		return InstallRetail(ctx, tx, installed)
+	})
+	return installed, err
 }
 func Bootstrap(ctx context.Context, c Config, gdb *gorm.DB) (Installation, error) {
 	var installed Installation

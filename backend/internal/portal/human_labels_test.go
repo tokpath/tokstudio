@@ -12,8 +12,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
@@ -91,7 +89,7 @@ func TestPostgresRoutingReferenceSelectsAnExactModelOutsideSearchPage(t *testing
 		save(fmt.Sprintf("%02d %s", index, modelID))
 	}
 	save(modelID)
-	if err := f.a.Catalog.SaveRoutingPolicy(ctx, operator, catalog.RoutingPolicy{ModelID: modelID, Strategy: "lowest_cost"}, 0); err != nil {
+	if err := f.a.Catalog.SaveRoutingPolicy(ctx, operator, catalog.RoutingPolicy{ModelID: modelID, Strategy: "priority"}, 0); err != nil {
 		t.Fatal(err)
 	}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
@@ -114,7 +112,7 @@ func TestPostgresRoutingReferenceSelectsAnExactModelOutsideSearchPage(t *testing
 		t.Fatal("exact routing lookup did not return just the requested model", selected)
 	}
 	defaults := items[0].(map[string]any)["defaults"].(map[string]any)
-	if defaults["routing_version"] != float64(1) || defaults["route_strategy"] != "lowest_cost" || len(defaults["route_bindings"].([]any)) != 0 {
+	if defaults["routing_version"] != float64(1) || defaults["route_strategy"] != "priority" || len(defaults["route_bindings"].([]any)) != 0 {
 		t.Fatal("exact routing lookup did not return the current configuration", defaults)
 	}
 }
@@ -194,55 +192,6 @@ func TestPostgresHumanLabelsRespectExactServiceAndSupplyScopes(t *testing.T) {
 	}
 }
 
-func TestPostgresReferenceSelectorsSearchNamesBeforePaging(t *testing.T) {
-	f := setupPortal(t)
-	op := f.a.Installation.OperatorID
-	now := time.Now().UTC()
-	for i := 0; i < 62; i++ {
-		id := fmt.Sprintf("21000000-0000-4000-8000-%012d", i)
-		name := fmt.Sprintf("可读套餐%02d", i)
-		p := commerce.Package{ID: id, OperatorID: op, Name: name, NewPurchaseEnabled: false, RenewalEnabled: false, CreatedAt: now}
-		if e := f.a.DB.Table("commerce_packages").Create(&p).Error; e != nil {
-			t.Fatal(e)
-		}
-		receipt := commerce.Receipt{ID: fmt.Sprintf("22000000-0000-4000-8000-%012d", i), OperatorID: op, Provider: "manual", ProviderReceiptID: fmt.Sprintf("bank-%02d", i), Fingerprint: "synthetic", GrossMoney: ledger.MustDecimal("2"), FeeStatus: "pending", Currency: "USD", OriginalAmount: "2", ObservedAt: now, CreatedAt: now}
-		if e := f.a.DB.Table("commerce_receipts").Create(&receipt).Error; e != nil {
-			t.Fatal(e)
-		}
-	}
-	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	for _, kind := range []string{"plans", "receipts"} {
-		path := "/v1/operators/" + op + "/references/" + kind
-		status, out, _ := f.call(t, "GET", path, nil, "")
-		mustOK(t, status, out)
-		items := out["items"].([]any)
-		if len(items) != 50 || out["next_cursor"] == "" {
-			t.Fatal("missing selector pagination", kind, out)
-		}
-		for _, raw := range items {
-			row := raw.(map[string]any)
-			if strings.Contains(row["label"].(string), row["value"].(string)) {
-				t.Fatal("UUID appended to readable selector label", row)
-			}
-		}
-		status, out, _ = f.call(t, "GET", path+"?cursor="+out["next_cursor"].(string), nil, "")
-		mustOK(t, status, out)
-		if len(out["items"].([]any)) != 12 {
-			t.Fatal("selector failed to continue original results", kind, out)
-		}
-		q := "可读套餐61"
-		if kind == "receipts" {
-			q = "bank-61"
-		}
-		status, out, _ = f.call(t, "GET", path+"?q="+url.QueryEscape(q), nil, "")
-		mustOK(t, status, out)
-		items = out["items"].([]any)
-		if len(items) != 1 || !strings.Contains(items[0].(map[string]any)["label"].(string), q) {
-			t.Fatal("selector filtered only its first page", kind, out)
-		}
-	}
-}
-
 func TestPostgresOperatorsOfferFirstOwnerOnlyWithoutAnyOwnerMembership(t *testing.T) {
 	f := setupPortal(t)
 	op, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
@@ -272,18 +221,5 @@ func TestPostgresOperatorsOfferFirstOwnerOnlyWithoutAnyOwnerMembership(t *testin
 	}
 	if found[ids[0]] || !found[ids[1]] {
 		t.Fatal("first-owner action does not match existing membership guard", found)
-	}
-}
-
-func TestHideRedeemableCodesRemovesVoucherSecrets(t *testing.T) {
-	raw := `{"status":"pins_loaded","pins":[{"pin_code":"TEST-PIN","serial":"SN"}]}`
-	values := gin.H{"reason": raw, "note": "ordinary ledger note"}
-	hideRedeemableCodes(values)
-	reason := values["reason"].(string)
-	if strings.Contains(reason, "TEST-PIN") || strings.Contains(reason, "pin_code") || strings.Contains(reason, "serial") {
-		t.Fatal(reason)
-	}
-	if values["note"] != "ordinary ledger note" {
-		t.Fatal(values["note"])
 	}
 }

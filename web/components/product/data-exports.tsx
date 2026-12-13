@@ -18,7 +18,8 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
   const { session } = useProduct();
   const workspace = session?.kind === "staff" ? session.workspaces.find(w => w.operator.id === operatorID) : undefined;
   const has = (permission: string) => !!workspace && (workspace.permissions.includes("*") || workspace.permissions.includes(permission));
-  const [kind, setKind] = useState("orders"), [range, setRange] = useState<ReportRange>(monthRange);
+  const platform=workspace?.operator.kind==="platform";
+  const [kind, setKind] = useState(platform?"procurement":"orders"), [range, setRange] = useState<ReportRange>(monthRange);
   const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/exports`;
   const command = useCommand(path, CommandResultSchema);
   const data = useQuery({ queryKey: ["data-exports", operatorID], queryFn: ({ signal }) => request(path, ResourcePageSchema, { signal }), enabled: has("reports.export"), refetchInterval: query => query.state.data?.items.some(row => ["pending", "processing"].includes(row.status || "")) ? 3000 : false });
@@ -28,8 +29,9 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
     if (from && to && Number.isFinite(Date.parse(from)) && Number.isFinite(Date.parse(to))) setRange({ from, to });
   }, [operatorID]);
   if (!has("reports.export")) return <Empty title={t("没有导出权限")}>{t("需要当前经营方的数据导出权限。")}</Empty>;
-  const available = Object.entries(exportKinds).filter(([key]) => key !== "financial" || has("reports.view"));
-  const selected = available.some(([key]) => key === kind) ? kind : "orders", blocked = command.busy || command.unresolved;
+  const available = Object.entries(exportKinds).filter(([key]) =>
+    (!platform || !["orders","payments"].includes(key)) && (key!=="financial" || has("reports.view")));
+  const selected = available.some(([key]) => key === kind) ? kind : available[0][0], blocked = command.busy || command.unresolved;
   const create = async (next: ReportRange) => { if (command.busy) return; setRange(next); await command.run({ kind: selected, ...next }); };
   const retry = async (row: Entity) => {
     command.reset();

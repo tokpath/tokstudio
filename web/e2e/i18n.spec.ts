@@ -6,7 +6,7 @@ const operator = { id: "operator-i18n", name: "星河渠道", kind: "channel", b
 const publicContext = { brand, operator, theme: {}, availability: [], payment_methods: [] };
 const customer = { kind: "customer", customer: { id: "customer-i18n", email: "customer@example.test", display_name: "林同学" }, brand, operator, csrf_token: "csrf_i18n" };
 const staff = { kind: "staff", staff: { id: "staff-i18n", email: "staff@example.test", display_name: "财务" }, workspaces: [{ operator, permissions: ["*"] }], active_operator_id: operator.id, csrf_token: "csrf_i18n" };
-const credits = { customer_atg: { available: "12.000000000000000001", held: "0.01", purchased_remaining: "10.000000000000000001", gift_remaining: "2" }, money_balance: { available: "20", held: "0" }, commission_money: { available: "3", held: "1", frozen: "0.000000000000000001", recovery_due: "0" }, qualification: { confirmed_money: "50", pending_money: "5", threshold_money: "100", qualified_at: null, function_status: "normal" } };
+const credits = { customer_atg: { available: "12.000000000000000001", held: "0.01", purchased_remaining: "10.000000000000000001", gift_remaining: "2",converted_remaining:"0",external_remaining:"0"},commission_atg:{balance:"3",available:"2",held:"1"} };
 const model = { id: "public-chat", name: "公开文本模型", capabilities: ["chat"], status: "published", prices: [{ component: "输入", amount_atg: "0.00000001", unit: "token" }] };
 const existingKey = { id: "key-existing-i18n", name: "应用密钥", prefix: "th_existing_prefix", status: "active", model_ids: null, budget: { limit_atg: "5.000000000000000001", period: "month", timezone: "Asia/Shanghai", spent_atg: "0", held_atg: "0", overage_atg: "0", window_start: null, window_end: null }, rate_limit_rpm: null, concurrency_limit: null, version: 3, created_at: "2026-10-16T00:00:00Z" };
 function resource(title = "业务记录") { return { title, description: "当前经营范围的真实记录；金额按原始高精度十进制展示", items: [], columns: [], operations: [], row_operations: [] }; }
@@ -98,35 +98,44 @@ test("customer Key edits retain authored input, precise money, and the existing 
 
 for (const locale of ["ru", "hi", "ms", "th"] as const) {
 test(`an unresolved financial modal switches to ${locale} and retries the exact JSON and idempotency key`, async ({ page }) => {
-  await api(page); const attempts: { key: string; body: string | null }[] = [];
-  await page.route("**/api/v1/me/refunds/workspace", route => route.fulfill({ json: { ...resource("退款办理"), operations: [{ name: "apply", label: "确认费用并提交", method: "POST", path: "/api/v1/me/refunds", fields: [{ name: "amount_money", label: "申请金额 结算币种", kind: "decimal", required: true }, { name: "evidence", label: "付款核实说明", kind: "text", required: true }], confirmation: "确认当前行的总额、手续费和实付金额，提交后将占用本人可用佣金。" }] } }));
-  await page.route("**/api/v1/me/refunds", async route => {
-    attempts.push({ key: route.request().headers()["idempotency-key"], body: route.request().postData() });
-    if (attempts.length === 1) await route.abort("connectionreset");
-    else await route.fulfill({ json: { id: "withdrawal-i18n", status: "pending" } });
+  await api(page,staff); const attempts: { key: string; body: string | null }[] = [];
+  const base=`/api/v1/operators/${operator.id}`;
+  const gift={customer_id:"customer-a",kind:"gift",quantity:"0.000000000000000001",reason:"查看详情"};
+  await page.route(`**${base}/references/customers**`,route=>route.fulfill({json:{items:[{value:gift.customer_id,label:"小乔 · Test Member"}]}}));
+  await page.route(`**${base}/atg/gifts**`, async route=>{
+    if(route.request().method()==="GET")return route.fulfill({json:{items:[],has_more:false}});
+    attempts.push({key:route.request().headers()["idempotency-key"],body:route.request().postData()});
+    if(attempts.length===1)await route.abort("connectionreset");
+    else await route.fulfill({json:{id:"gift-1",created_at:new Date().toISOString(),...gift}});
   });
-  await page.goto("/workspace/refunds"); await page.getByRole("button", { name: "确认费用并提交", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("申请金额 结算币种", { exact: false }).fill("0.000000000000000001"); await dialog.getByRole("textbox", { name: /^付款核实说明/ }).fill("查看详情");
-  await dialog.getByRole("checkbox").check(); await dialog.getByRole("button", { name: "确认费用并提交", exact: true }).click();
-  await expect(dialog.getByRole("button", { name: "重试本次操作", exact: true })).toBeVisible();
+  await page.goto(`/manage/${operator.id}/gifts`);
+  await page.getByRole("button",{name:"发放 ATG",exact:true}).click();
+  const dialog=page.getByRole("dialog").last();
+  await dialog.getByRole("combobox",{name:"客户"}).fill("小乔");
+  await page.getByRole("option",{name:/小乔/}).click();
+  await dialog.getByLabel(/^发放数量/).fill(gift.quantity);
+  await dialog.getByRole("textbox",{name:"原因"}).fill(gift.reason);
+  await dialog.getByRole("button",{name:"核对发放信息"}).click();
+  await dialog.getByRole("button",{name:"确认发放"}).click();
+  await expect(dialog.getByRole("button",{name:"重试本次操作",exact:true})).toBeVisible();
   await dialog.getByTestId("language-selector").selectOption(locale);
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-  await expect(dialog.getByLabel(text(locale, "申请金额 结算币种"), { exact: false })).toHaveValue("0.000000000000000001");
-  await expect(dialog.getByLabel(text(locale, "申请金额 结算币种"), { exact: false })).toBeDisabled();
-  await expect(dialog.getByRole("textbox", { name: new RegExp("^" + text(locale, "付款核实说明")) })).toHaveValue("查看详情");
-  await expect(dialog.getByRole("button", { name: text(locale, "关闭办理面板"), exact: true })).toBeDisabled();
-  await dialog.getByRole("button", { name: text(locale, "重试本次操作"), exact: true }).click();
-  await expect(dialog.getByRole("button", { name: text(locale, "本次操作已完成，关闭后查看最新记录"), exact: true })).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  expect(await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  const quantity=dialog.getByLabel(text(locale,"发放数量"));
+  await expect(quantity).toHaveValue(gift.quantity);
+  await expect(quantity).toBeDisabled();
+  await expect(dialog.getByLabel(text(locale,"原因"))).toHaveValue(gift.reason);
+  await expect(dialog.getByRole("button",{name:text(locale,"返回修改")})).toBeDisabled();
+  await dialog.getByRole("button",{name:text(locale,"重试本次操作"),exact:true}).click();
+  await expect(dialog).not.toBeVisible();
   expect(attempts).toHaveLength(2); expect(attempts[0]).toEqual(attempts[1]); expect(attempts[0].key).toMatch(/^[0-9a-f-]{36}$/);
-  expect(JSON.parse(attempts[0].body!)).toEqual({ amount_money: "0.000000000000000001", evidence: "查看详情" });
+  expect(JSON.parse(attempts[0].body!)).toEqual(gift);
 });
 }
 
 test("operator server metadata translates while authored Chinese names and evidence remain verbatim", async ({ page }) => {
   await api(page, staff);
-  await page.route(`**/api/v1/operators/${operator.id}/invoices**`, route => route.fulfill({ json: { ...resource("待复核事项"), items: [{ id: "invoice-i18n", status: "completed", values: { name: "核实收款", record_kind: "case", evidence: "查看详情", amount_money: "1.000000000000000001" } }], columns: [{ key: "name", label: "显示名称", kind: "text" }, { key: "record_kind", label: "记录类型", kind: "text" }, { key: "evidence", label: "银行核实凭证", kind: "text" }, { key: "amount_money", label: "申请金额 结算币种", kind: "money" }] } }));
+  await page.route(`**/api/v1/operators/${operator.id}/invoices**`, route => route.fulfill({ json: { ...resource("待复核事项"), items: [{ id: "invoice-i18n", status: "completed", values: { name: "核实收款", record_kind: "order", evidence: "查看详情", original_amount: "1.000000000000000001" } }], columns: [{ key: "name", label: "显示名称", kind: "text" }, { key: "record_kind", label: "记录类型", kind: "text" }, { key: "evidence", label: "银行核实凭证", kind: "text" }, { key: "original_amount", label: "原币金额", kind: "money" }] } }));
   await page.route(`**/api/v1/operators/${operator.id}/invoices/invoice-i18n/files`, route => route.fulfill({json:{items:[],files_available:false,orders:[],details:{title:"核实收款",tax_id:"TEST",email:"billing@example.test"}}}));
   await page.goto(`/manage/${operator.id}/invoices`); await page.getByTestId("language-selector").selectOption("en");
   await expect(page.getByRole("heading", { name: text("en", "票据办理"), exact: true })).toBeVisible();
@@ -135,7 +144,7 @@ test("operator server metadata translates while authored Chinese names and evide
   await page.getByRole("button", { name: "View details", exact: true }).click(); const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "核实收款", exact: true })).toBeVisible();
   await expect(dialog.getByText("Record type", { exact: true }).filter({ visible: true })).toBeVisible();
-  await expect(dialog.getByText("Refund case", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(dialog.getByText("Order", { exact: true }).filter({ visible: true })).toBeVisible();
   await dialog.getByTestId("language-selector").selectOption("ru");
   await expect(dialog.getByRole("heading", { name: "核实收款", exact: true })).toBeVisible();
   await expect(dialog.getByText(text("ru", "银行核实凭证"), { exact: true }).filter({ visible: true })).toBeVisible();
@@ -164,7 +173,7 @@ for (const locale of ["zh", "en", "ja", "ru", "hi", "ms", "th"] as const) {
   test(`invoice workspace and original purchase details render in ${locale}`, async ({ page }) => {
     await api(page, staff);
     await page.route(`**/api/v1/operators/${operator.id}/invoices**`, route => route.fulfill({json:route.request().url().endsWith("/files") ? {
-      items:[],files_available:false,details:{title:"Buyer Inc",tax_id:"TEST-1",email:"buyer@example.test"},orders:[{order_id:"purchase-one",name:"Package A",kind:"套餐购买",created_at:"2026-11-06T10:00:00Z",amount_money:"40"}]
+      items:[],files_available:false,details:{title:"Buyer Inc",tax_id:"TEST-1",email:"buyer@example.test"},orders:[{order_id:"purchase-one",name:"ATG purchase A",kind:"购买 ATG",created_at:"2026-11-06T10:00:00Z",amount_money:"40"}]
     } : {...resource("我方开票"),items:[{id:"invoice-one",status:"requested",values:{name:"Invoice application",applicant:"Buyer Inc",applicant_kind:"客户购买",amount_money:"40"}}],columns:[{key:"applicant",label:"申请人",kind:"text"},{key:"applicant_kind",label:"申请类型",kind:"text"},{key:"amount_money",label:"开票金额",kind:"money"}]} }));
     await page.route(`**/api/v1/operators/${operator.id}/procurement-invoices**`, route => route.fulfill({json:{...resource("我方收票"),items:[{id:"received-one",status:"requested",values:{name:"Supplier invoice"}}],summary:[{label:"Supplier",value:"Three working days"}]}}));
     await page.goto(`/manage/${operator.id}/invoices`);
@@ -177,7 +186,7 @@ for (const locale of ["zh", "en", "ja", "ru", "hi", "ms", "th"] as const) {
     await expect(dialog.getByRole("heading",{name:text(locale,"本次开票的购买订单")})).toBeVisible();
     await expect(dialog.getByText(text(locale,"订单实付金额"),{exact:true})).toBeVisible();
     await expect(dialog.getByText("buyer@example.test",{exact:true})).toBeVisible();
-    await expect(dialog.getByText(text(locale,"套餐购买")+" · Package A",{exact:true})).toBeVisible();
+    await expect(dialog.getByText(text(locale,"购买 ATG")+" · ATG purchase A",{exact:true})).toBeVisible();
     await page.screenshot({path:test.info().outputPath(`invoice-details-${locale}.png`),fullPage:true});
     await dialog.getByRole("button",{name:text(locale,"关闭办理面板"),exact:true}).click();
     await page.getByRole("tab",{name:text(locale,"我方收票"),exact:true}).click();

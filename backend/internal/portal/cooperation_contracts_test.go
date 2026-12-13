@@ -117,12 +117,6 @@ func TestPostgresPrivateCooperationContractUploadAndPartyBoundaries(t *testing.T
 	if status != 404 {
 		t.Fatal("unrelated buyer read private contract", status, string(data))
 	}
-	status, out, _ = f.call(t, "POST", "/v1/operators/"+parent+"/procurement", map[string]any{"action": "quote", "buyer_id": sibling.Operator.ID, "gift_tiers": []map[string]string{{"from_money": "0", "gift_percent": "900"}}, "contract_attachment_id": id, "exit_policy": "non_refundable", "enabled": true}, "")
-	mustOK(t, status, out)
-	status, data, _ = download(sibling.Operator.ID)
-	if status != 200 || !bytes.Equal(data, payload) {
-		t.Fatal("buyer of attached quote cannot read agreed contract", status)
-	}
 	status, out, _ = f.call(t, "GET", "/v1/operators/"+buyer.Operator.ID+"/references/contracts", nil, "")
 	mustOK(t, status, out)
 	if len(out["items"].([]any)) != 0 {
@@ -152,7 +146,7 @@ func TestPostgresReadableCooperationFormsDoNotRequireInternalReferences(t *testi
 	f := setupPortal(t)
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	parent := f.a.Installation.OperatorID
-	for _, resource := range []string{"operators", "procurement", "plans"} {
+	for _, resource := range []string{"operators"} {
 		status, out, _ := f.call(t, "GET", "/v1/operators/"+parent+"/"+resource, nil, "")
 		mustOK(t, status, out)
 		for _, group := range []string{"operations", "row_operations"} {

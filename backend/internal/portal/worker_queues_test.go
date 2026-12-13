@@ -215,22 +215,13 @@ func TestPostgresWorkerNativeAndPricingWakesAreCategorized(t *testing.T) {
 	startTestWorkerListener(t, a, func(name string) { wakes <- name })
 	if err := gdb.Transaction(func(tx *gorm.DB) error {
 		for _, sql := range []string{
-			`INSERT INTO payments_merchants(id,operator_id,driver,definition,credentials_ciphertext,enabled,version)
- VALUES('merchant','operator','manual','{}','',true,1)`,
-			`INSERT INTO payments_webhook_inbox(merchant_id,event_id,body_digest,hint,state,received_at,next_attempt_at)
- VALUES('merchant','event','digest','{}','pending',clock_timestamp(),clock_timestamp()+interval '1 minute')`,
+			`INSERT INTO ledger_accounts(id,operator_id,owner_id,purpose,unit)
+ VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'procurement:atg','ATG')`,
+			`UPDATE ledger_accounts SET balance=10 WHERE purpose='procurement:atg'`,
 			`INSERT INTO operations_exports(id,operator_id,requested_by,kind,from_at,to_at,state,created_at,expires_at)
  VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'financial',now()-interval '1 day',now(),'pending',now(),now()+interval '1 day')`,
-			`WITH notification AS (INSERT INTO operations_notifications(id,operator_id,recipient_id,business_key,category,severity,title,body,reference,fingerprint,created_at)
- VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'worker-native','mandatory','info','','','','',now()) RETURNING id)
- INSERT INTO operations_deliveries(notification_id,message_ciphertext,state,next_attempt_at) SELECT id,'','pending',now() FROM notification`,
-			`INSERT INTO cooperation_replenishment_authorizations(id,buyer_id,supplier_id,quote_id,trigger_available_atg,period_limit_money,period,
- mode,payment_ciphertext,consent_reference,enabled,version,authorized_by,updated_at)
- VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),1,1,'month','offline','','',true,1,gen_random_uuid(),now())`,
 			`INSERT INTO incentives_events(id,operator_id,aggregate_id,kind,payload,created_at)
  VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'fixture','{}',now())`,
-			`INSERT INTO remediation_events(id,operator_id,subject_id,action,actor_id,evidence,data,created_at)
- VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'fixture','fixture','','{}',now())`,
 			`UPDATE model_pricing_settings SET sync_requested=true WHERE id='platform'`,
 		} {
 			if err := tx.Exec(sql).Error; err != nil {
@@ -242,8 +233,8 @@ func TestPostgresWorkerNativeAndPricingWakesAreCategorized(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]bool{
-		"payments": true, "notifications": true, "exports": true, "replenishment": true,
-		"incentive_events": true, "remediation_events": true, "model_pricing": true,
+		"stock": true, "exports": true,
+		"incentive_events": true, "model_pricing": true,
 	}
 	deadline := time.After(3 * time.Second)
 	for len(want) != 0 {
@@ -257,16 +248,12 @@ func TestPostgresWorkerNativeAndPricingWakesAreCategorized(t *testing.T) {
 			t.Fatal("missing worker wakes", want)
 		}
 	}
-	plans, err := a.workerQueuePlans(t.Context(), []string{"payments", "notifications", "exports", "replenishment"}, 4)
-	if err != nil || len(plans) != 4 {
+	plans, err := a.workerQueuePlans(t.Context(), []string{"exports"}, 4)
+	if err != nil || len(plans) != 1 {
 		t.Fatal("native queue plans", plans, err)
 	}
 	for _, plan := range plans {
-		if plan.Name == "payments" {
-			if plan.Ready != 0 || plan.Next == nil || !plan.Next.After(plan.Now.Add(30*time.Second)) {
-				t.Fatal("payment retry deadline was not visible", plan)
-			}
-		} else if plan.Ready != 1 || plan.Next != nil {
+		if plan.Ready != 1 || plan.Next != nil {
 			t.Fatal("native source was not ready", plan)
 		}
 	}

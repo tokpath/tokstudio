@@ -1,72 +1,13 @@
 // @vitest-environment jsdom
-import {act,render,fireEvent,screen,waitFor,cleanup,within} from "@testing-library/react";
-import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
-import {afterEach,expect,it,vi} from "vitest";
-import {OperationForm} from "./operation-form";
+import { render,fireEvent,screen,waitFor,cleanup,within } from "@testing-library/react";
+import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
+import { afterEach,expect,it,vi } from "vitest";
+import { OperationForm } from "./operation-form";
 import { MonetaryProvider } from "./monetary";
-import type {Operation,Entity,JSONValue,Monetary} from "@/lib/contracts";
+import type { Operation,Entity,JSONValue,Monetary } from "@/lib/contracts";
 afterEach(()=>{cleanup();sessionStorage.clear();vi.unstubAllGlobals();vi.restoreAllMocks();vi.useRealTimers()});
 function show(operation:Operation,row?:Entity){const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<QueryClientProvider client={cache}><MonetaryProvider value={{currency:"USD",atg_per_unit:"1",status:"locked",version:1}}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/")?undefined:"operator-one"} operation={operation} row={row}/></MonetaryProvider></QueryClientProvider>)}
 
-const topupOperation: Operation = {name:"topup",label:"创建充值订单",method:"POST",path:"/api/v1/me/topups",fields:[{name:"amount_money",label:"充值金额",kind:"decimal",required:true,default_value:"2"},{name:"external_method_id",label:"收款方式",kind:"select",required:true,default_value:"kvoucher",options:[{value:"kvoucher",label:"KVoucher"}]}]};
-it.each(["created", "outcome_unknown"])("reserves a payment tab on submit and preserves the %s order", async payment_state => {
-  const open = vi.spyOn(window, "open").mockReturnValue(null);
-  const notice = "支付通道返回的币种或金额与本单报价不一致，付款已暂停。请保留原订单并联系经营方核实。";
-  const order = { id: "topup-window-test", kind: "topup", status: "pending", payment_state, operator_name: "Test", amount_money: "2", paid_money: "0", created_at: new Date().toISOString(), ...(payment_state === "created" ? {payment_action:{kind:"form",gkash_opened:false,currency:"MYR",amount:"8.26"}} : {payment_notice:notice}) };
-  const fetch = vi.fn(async () => Response.json({id:order.id,status:order.status,order,...(payment_state === "outcome_unknown" ? {message:notice} : {})}));
-  vi.stubGlobal("fetch", fetch);
-  show(topupOperation);
-  fireEvent.click(screen.getByRole("button",{name:"创建充值订单",exact:true}));
-  expect(await screen.findByText(order.id)).toBeTruthy();
-  expect(open).toHaveBeenCalledTimes(1);
-  if (payment_state === "created") {
-    expect(await screen.findByText("付款窗口未能打开。请允许弹出窗口后从原订单继续。")).toBeTruthy();
-    expect(screen.getByRole("button",{name:"前往 GKash 付款",exact:true})).toBeTruthy();
-  }
-  else {
-    expect(screen.getAllByText(notice).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button",{name:"前往 GKash 付款",exact:true})).toBeNull();
-  }
-  expect(fetch).toHaveBeenCalledTimes(1);
-});
-
-const receiptOperation: Operation = {name:"receipt",label:"登记人工核实收款",method:"POST",path:"/api/v1/operators/operator-one/payments",fields:[
-  {name:"gross_money",label:"收款总额（扣手续费前） 结算币种",kind:"decimal",required:true},
-  {name:"fee_status",label:"收款手续费核实状态",kind:"select",required:true,default_value:"pending",options:[{value:"pending",label:"稍后核实"},{value:"confirmed",label:"金额已核实"}]},
-  {name:"fee_money",label:"己方承担的收款手续费 结算币种",kind:"decimal",required:true,visible_when:{field:"fee_status",values:["confirmed"]}},
-]};
-it("shows exact net receipt after merchant fees without submitting the derived amount",async()=>{
-  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"receipt-one",status:"confirmed"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  show(receiptOperation);
-  fireEvent.change(screen.getByLabelText("收款总额（扣手续费前） USD",{exact:true}),{target:{value:"1000.000000000000000001"}});
-  expect(screen.getByText("手续费待核实，净到账金额暂不确定。")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("收款手续费核实状态",{exact:true}),{target:{value:"confirmed"}});
-  fireEvent.change(screen.getByLabelText("己方承担的收款手续费 USD",{exact:true}),{target:{value:"10"}});
-  expect(within(screen.getByRole("region",{name:"收款金额核对"})).getByLabelText("990.000000000000000001 USD")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button",{name:"登记人工核实收款",exact:true}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({gross_money:"1000.000000000000000001",fee_status:"confirmed",fee_money:"10"});
-});
-it("does not treat an unverified fee as zero or submit a stale hidden fee",async()=>{
-  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"receipt-two",status:"confirmed"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  show(receiptOperation);
-  fireEvent.change(screen.getByLabelText("收款总额（扣手续费前） USD",{exact:true}),{target:{value:"1000"}});
-  fireEvent.change(screen.getByLabelText("收款手续费核实状态",{exact:true}),{target:{value:"confirmed"}});
-  fireEvent.change(screen.getByLabelText("己方承担的收款手续费 USD",{exact:true}),{target:{value:"0"}});
-  expect(within(screen.getByRole("region",{name:"收款金额核对"})).getAllByLabelText("1000 USD")).toHaveLength(2);
-  fireEvent.change(screen.getByLabelText("收款手续费核实状态",{exact:true}),{target:{value:"pending"}});
-  expect(screen.getByText("手续费待核实，净到账金额暂不确定。")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button",{name:"登记人工核实收款",exact:true}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({gross_money:"1000",fee_status:"pending"});
-});
-it("uses the original gross receipt for later fee verification and blocks a negative net",async()=>{
-  const fetch=vi.fn();vi.stubGlobal("fetch",fetch);
-  show({name:"accounting",label:"核实手续费与结算",method:"POST",path:"/api/v1/operators/operator-one/payments/{id}/accounting",fields:[{name:"fee_money",label:"己方承担的收款手续费 结算币种",kind:"decimal",required:true}]},{id:"receipt-one",values:{gross_money:"100"}});
-  fireEvent.change(screen.getByLabelText("己方承担的收款手续费 USD",{exact:true}),{target:{value:"1"}});
-  expect(screen.getByLabelText("99 USD")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("己方承担的收款手续费 USD",{exact:true}),{target:{value:"101"}});
-  fireEvent.click(screen.getByRole("button",{name:"核实手续费与结算",exact:true}));
-  expect(screen.getByRole("alert").textContent).toContain("己方收款手续费不能超过收款总额。");expect(fetch).not.toHaveBeenCalled();
-});
 it("selects named staff permissions and preserves existing extension grants",async()=>{
   const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"membership",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
   show({name:"membership",label:"保存成员权限",method:"POST",path:"/api/v1/operators/operator-one/staff/{id}/membership",fields:[{name:"grants",label:"自定义权限",kind:"text",options:[{value:"catalog.manage",label:"维护平台模型与路由"},{value:"payments.manage",label:"管理收款"}]}]},{id:"membership",values:{grants:"catalog.manage,extension.inspect"}});
@@ -76,9 +17,6 @@ it("selects named staff permissions and preserves existing extension grants",asy
   await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({grants:"extension.inspect,payments.manage"});
 });
 it("retains hidden concurrency version and edits actual arrays without showing internal CAS fields",async()=>{const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"membership",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);show({name:"membership",label:"保存成员",method:"POST",path:"/api/v1/operators/operator-one/staff/{id}/membership",include_version:true,fields:[{name:"version",label:"内部版本",kind:"hidden",required:true},{name:"grants",label:"明确权限",kind:"csv",required:true}]},{id:"staff-one",version:7,values:{grants:["reports.view","catalog.manage"]}});expect(screen.queryByText("内部版本")).toBeNull();expect((screen.getByLabelText("明确权限",{exact:false}) as HTMLInputElement).value).toBe("reports.view,catalog.manage");fireEvent.click(screen.getByRole("button",{name:"保存成员",exact:true}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({version:7,grants:["reports.view","catalog.manage"]});await waitFor(()=>expect((screen.getByRole("button",{name:"本次操作已完成，关闭后查看最新记录"}) as HTMLButtonElement).disabled).toBe(true));});
-it("only sends materials belonging to the selected payment driver",async()=>{const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"merchant-one",status:"pending_configuration"}),{status:200}));vi.stubGlobal("fetch",fetch);show({name:"configure",label:"保存材料",method:"POST",path:"/api/v1/operators/operator-one/payment-methods",fields:[{name:"driver",label:"通道",kind:"select",required:true,default_value:"stripe",options:[{value:"stripe",label:"Stripe"},{value:"wechat",label:"微信"}]},{name:"credentials.secret_key",label:"Stripe密钥",kind:"password",visible_when:{field:"driver",values:["stripe"]}},{name:"credentials.api_v3_key",label:"微信加密密钥",kind:"password",visible_when:{field:"driver",values:["wechat"]}}]});fireEvent.change(screen.getByLabelText("Stripe密钥"),{target:{value:"synthetic-stripe-secret"}});fireEvent.change(screen.getByLabelText("通道",{exact:false}),{target:{value:"wechat"}});expect(screen.queryByLabelText("Stripe密钥")).toBeNull();fireEvent.change(screen.getByLabelText("微信加密密钥"),{target:{value:"synthetic-wechat-key"}});fireEvent.click(screen.getByRole("button",{name:"保存材料",exact:true}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({driver:"wechat",credentials:{api_v3_key:"synthetic-wechat-key"}});});
-
-it("serializes a hidden destination consent as a boolean",async()=>{const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"proposal",status:"awaiting_finance_verification"}),{status:200}));vi.stubGlobal("fetch",fetch);show({name:"destination",label:"确认剩余款目的地",method:"POST",path:"/api/v1/me/refunds/legs/leg/responsible-destination",fields:[{name:"responsible_execution",label:"本人同意",kind:"hidden",default_value:true}]});fireEvent.click(screen.getByRole("button",{name:"确认剩余款目的地",exact:true}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({responsible_execution:true});});
 
 it("submits an OEM domain request for the current operator without a brand picker", async () => {
   const fetch = vi.fn(async () => new Response(JSON.stringify({ id: "domain-one", status: "pending" }), { status: 200 }));
@@ -209,34 +147,6 @@ it("keeps a hidden supplier address when editing the rest of its configuration",
   expect(posts[0].configuration.supplier_model).not.toHaveProperty("base_url");
 });
 
-it("refuses a commission withdrawal minimum below one settlement unit before saving the rule", async () => {
-  const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
-  show({ name: "policy", label: "设置邀请与分佣规则", method: "POST", path: "/api/v1/operators/operator-one/commissions", fields: [
-    { name: "minimum_money", label: "佣金最低提现 结算币种", kind: "decimal", required: true },
-  ] });
-  fireEvent.change(screen.getByLabelText("佣金最低提现 USD", { exact: true }), { target: { value: "0.999" } });
-  fireEvent.click(screen.getByRole("button", { name: "设置邀请与分佣规则", exact: true }));
-  expect((await screen.findByRole("alert")).textContent).toContain("佣金最低提现不能小于 1 USD。");
-  expect(fetch).not.toHaveBeenCalled();
-});
-
-it("groups registration validity with gifts and confirmation with commissions", () => {
-  show({ name: "policy", label: "发布资格与奖励政策", method: "POST", path: "/api/v1/operators/operator-one/commissions", fields: [
-    { name: "threshold_money", label: "终身资格累计净消费门槛 结算币种", kind: "decimal", required: true },
-    { name: "confirmation_days", label: "消费确认等待天数", kind: "integer", required: true, default_value: 30 },
-    { name: "invitee_atg", label: "受邀人注册赠送 ATG", kind: "decimal", required: true },
-    { name: "reward_validity_days", label: "注册奖励有效天数", kind: "integer", required: true, default_value: 30 },
-  ] });
-  const gifts = screen.getByRole("heading", { name: "注册赠送" }).closest("section");
-  const commissions = screen.getByRole("heading", { name: "两级佣金" }).closest("section");
-  const qualification = screen.getByRole("heading", { name: "成为 KOL" }).closest("section");
-  expect(gifts?.textContent).toContain("注册奖励有效天数");
-  expect(gifts?.textContent).toContain("受邀人注册赠送 ATG");
-  expect(commissions?.textContent).toContain("消费确认等待天数");
-  expect(qualification?.textContent).not.toContain("消费确认等待天数");
-});
-
 function mount(operation: Operation, props: Partial<React.ComponentProps<typeof OperationForm>> = {}, monetary: Monetary = { currency: "USD", atg_per_unit: "1", status: "locked", version: 1 }) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={cache}><MonetaryProvider value={monetary}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/") ? undefined : "operator-one"} operation={operation} {...props} /></MonetaryProvider></QueryClientProvider>);
@@ -344,15 +254,6 @@ it("keeps the billing draft and focuses the time field when the server reports a
   expect(second).toEqual({ ...first, effective_at: new Date(local).toISOString() });
 });
 
-it("locks a contextual order and retains the precise amount through submission",async()=>{
-  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"allocation",status:"allocated"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"allocate",label:"关联款项",method:"POST",path:"/api/v1/operators/operator-one/payments/receipt/allocate",fields:[{name:"order_id",label:"业务订单",kind:"text",required:true},{name:"amount_money",label:"分配金额 结算币种",kind:"decimal",required:true}]},{initialValues:{order_id:"exact-order",amount_money:"1.000000000000000001"},lockedFields:["order_id"]});
-  expect((screen.getByLabelText("业务订单",{exact:false})as HTMLInputElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole("button",{name:"关联款项",exact:true}));
-  await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({order_id:"exact-order",amount_money:"1.000000000000000001"});
-});
-
 it("prevents dismissal of an unknown result and retries the exact original command",async()=>{
   const close=vi.fn(),blocked=vi.fn();
   const fetch=vi.fn().mockRejectedValueOnce(new TypeError("connection lost")).mockImplementation(async()=>new Response(JSON.stringify({id:"withdrawal",status:"requested"}),{status:200}));vi.stubGlobal("fetch",fetch);
@@ -370,135 +271,6 @@ it("prevents dismissal of an unknown result and retries the exact original comma
   expect(fetch.mock.calls[1][1].body).toBe(fetch.mock.calls[0][1].body);
   expect(fetch.mock.calls[1][1].headers.get("Idempotency-Key")).toBe(fetch.mock.calls[0][1].headers.get("Idempotency-Key"));
   await screen.findByRole("button",{name:"返回记录",exact:true});expect(blocked).toHaveBeenLastCalledWith(false);
-});
-
-const procurementCheckout: Operation = { name: "checkout", label: "发起真实付款", method: "POST", path: "/api/v1/operators/operator-one/procurement/{id}/checkout", fields: [{ name: "merchant_id", label: "付款方式", kind: "select", default_value: "kvoucher-one", options: [{ value: "kvoucher-one", label: "kvoucher · MYR" }] }] };
-function purchasePage(status: string) {
-  return { title: "采购与供货", description: "原订单", columns: [], operations: [], row_operations: [], items: [{ id: "purchase-one", status, values: {} }] };
-}
-function paymentUnknown() {
-  return new Response(JSON.stringify({ error: { code: "payment_outcome_unknown", message: "原支付结果尚待核实，请查询原交易，重试将沿用原业务编号", request_id: "request-one", retryable: true } }), { status: 409 });
-}
-
-it.each([
-  { kind: "topup", operation: topupOperation, path: "/api/v1/me/topups", openPath: "/api/v1/me/orders/auto-topup/payment/open" },
-  { kind: "procurement", operation: procurementCheckout, path: "/api/v1/operators/operator-one/procurement/auto-procurement/checkout", openPath: "/api/v1/operators/operator-one/procurement/auto-procurement/open_payment" },
-])("opens a fresh Gkash form automatically for $kind", async ({ kind, operation, path, openPath }) => {
-  const id = `auto-${kind}`;
-  const order = { id, kind, status: "pending", payment_state: "created", operator_name: "Test", amount_money: "2", paid_money: "0", created_at: "2026-11-12T00:00:00Z", payment_action: { kind: "form", gkash_opened: false } };
-  const popup = { closed: false, focus: vi.fn() };
-  const open = vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
-  const submitted: FormData[] = [];
-  vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(function (this: HTMLFormElement) { submitted.push(new FormData(this)); });
-  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (init?.method === "GET") return Response.json({
-      ...purchasePage("awaiting_payment"),
-      items: [{ id, status: "awaiting_payment", values: { payment_order: order }, allowed_actions: ["checkout", "query_payment"] }],
-    });
-    if (String(input) === openPath) return Response.json({
-      id, status: "payment_ready", gkash_generation: 1, payment_action: { kind: "form", url: "https://payments.example.test/checkout", fields: { v_cartid: `${kind}-cart` } },
-    });
-    return Response.json({ id, status: order.status, order });
-  });
-  vi.stubGlobal("fetch", fetch);
-  show(operation, kind === "procurement" ? { id, values: {} } : undefined);
-  fireEvent.click(screen.getByRole("button", { name: operation.label, exact: true }));
-  fireEvent.click(await screen.findByRole("button", { name: "重新打开 GKash 付款", exact: true }));
-  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([input]) => input)).toEqual([path, openPath]);
-  expect(open).toHaveBeenCalledTimes(1);
-  expect(popup.focus).toHaveBeenCalledTimes(1);
-  expect(submitted.map(form => form.get("v_cartid"))).toEqual([`${kind}-cart`]);
-  popup.closed = true;
-});
-
-it("returns an unpaid procurement to its existing method selector without creating another order", async () => {
-  vi.spyOn(window, "open").mockReturnValue(null);
-  const fetch = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST"
-    ? { id: "purchase-one", status: "pending", order: { id: "purchase-one", kind: "procurement", status: "pending", operator_name: "Supplier", created_at: "2026-11-12T00:00:00Z", method_change_allowed: true, amount_money: "2", paid_money: "0", payment_action: { kind: "form", url: "https://payment.example.test", fields: { token: "synthetic" } } } }
-    : { ...purchasePage("awaiting_payment"), items: [{ id: "purchase-one", status: "awaiting_payment", values: {}, allowed_actions: ["checkout", "query_payment"] }] })));
-  vi.stubGlobal("fetch", fetch);
-  mount(procurementCheckout, { row: { id: "purchase-one", values: {} } });
-  fireEvent.click(screen.getByRole("button", { name: "发起真实付款", exact: true }));
-  fireEvent.click(await screen.findByRole("button", { name: "改用其它付款方式", exact: true }));
-  expect(screen.getByRole("combobox", { name: "付款方式" })).toBeTruthy();
-  expect(fetch.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
-});
-
-it("offers another method while hiding an already closed procurement checkout", async () => {
-  vi.spyOn(window, "open").mockReturnValue(null);
-  const fetch = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST"
-    ? { id: "purchase-one", status: "pending", order: { id: "purchase-one", kind: "procurement", status: "pending", operator_name: "Supplier", created_at: "2026-11-12T00:00:00Z", method_change_allowed: true, amount_money: "2", paid_money: "0", payment_action: { kind: "form", url: "https://payment.example.test", fields: { token: "synthetic" } } } }
-    : { ...purchasePage("awaiting_payment"), items: [{ id: "purchase-one", status: "awaiting_payment", values: { payment_state: "closed" }, allowed_actions: ["checkout", "query_payment", "cancel"] }] })));
-  vi.stubGlobal("fetch", fetch);
-  mount(procurementCheckout, { row: { id: "purchase-one", values: {} } });
-  fireEvent.click(screen.getByRole("button", { name: "发起真实付款", exact: true }));
-  await screen.findByText("原通道已关闭本次付款，未收到款项。");
-  expect(screen.queryByText("完成本订单付款")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "改用其它付款方式" }));
-  expect(screen.getByRole("combobox", { name: "付款方式" })).toBeTruthy();
-});
-
-it("recovers a completed procurement after an ambiguous checkout without posting another payment", async () => {
-  const close = vi.fn(), blocked = vi.fn(), popupClose = vi.fn();
-  vi.spyOn(window, "open").mockReturnValue({ closed: false, close: popupClose } as unknown as Window);
-  const fetch = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => init?.method === "POST" ? paymentUnknown() : new Response(JSON.stringify(purchasePage("completed"))));
-  vi.stubGlobal("fetch", fetch);
-  mount(procurementCheckout, { row: { id: "purchase-one", values: {} }, onClose: close, onBlockedChange: blocked });
-  fireEvent.click(screen.getByRole("button", { name: "发起真实付款", exact: true }));
-  await screen.findByText("采购付款与库存交付已完成，无须再次付款。");
-  expect(popupClose).toHaveBeenCalledTimes(1);
-  expect(fetch.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
-  expect(fetch.mock.calls.some(call => String(call[0]) === "/api/v1/operators/operator-one/procurement?view=buyer&section=orders&record=purchase-one")).toBe(true);
-  expect(screen.queryByRole("button", { name: "重试本次操作" })).toBeNull();
-  expect(screen.queryByRole("alert")).toBeNull();
-  expect(blocked).toHaveBeenLastCalledWith(false);
-  const unload = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(unload);
-  expect(unload.defaultPrevented).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "返回采购订单", exact: true }));
-  expect(close).toHaveBeenCalledTimes(1);
-});
-
-it("queries only the original procurement payment and allows leaving while it is still unknown", async () => {
-  const close = vi.fn(), blocked = vi.fn();
-  vi.spyOn(window, "open").mockReturnValue(null);
-  const fetch = vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
-    if (init?.method === "POST") return String(path).endsWith("/checkout") ? paymentUnknown() : new Response(JSON.stringify({ id: "purchase-one", status: "verified_pending_delivery" }));
-    return new Response(JSON.stringify(purchasePage("awaiting_payment")));
-  });
-  vi.stubGlobal("fetch", fetch);
-  mount(procurementCheckout, { row: { id: "purchase-one", values: {} }, onAbandon: close, onBlockedChange: blocked, embedded: true });
-  fireEvent.click(screen.getByRole("button", { name: "发起真实付款", exact: true }));
-  const query = await screen.findByRole("button", { name: "查询原付款与交付", exact: true });
-  await waitFor(() => expect(blocked).toHaveBeenLastCalledWith(false));
-  const unload = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(unload);
-  expect(unload.defaultPrevented).toBe(false);
-  fireEvent.click(query);
-  await waitFor(() => expect(fetch.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(2));
-  const posts = fetch.mock.calls.filter(call => call[1]?.method === "POST");
-  expect(String(posts[1][0])).toBe("/api/v1/operators/operator-one/procurement/purchase-one/query_payment");
-  expect(posts[1][1]?.body).toBe("{}");
-  fireEvent.click(screen.getByRole("button", { name: "返回采购订单", exact: true }));
-  expect(close).toHaveBeenCalledTimes(1);
-});
-
-it("automatically updates a successful procurement checkout when background delivery completes", async () => {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  vi.spyOn(window, "open").mockReturnValue(null);
-  let status = "awaiting_payment";
-  const fetch = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { id: "purchase-one", status: "pending" } : purchasePage(status))));
-  vi.stubGlobal("fetch", fetch);
-  mount(procurementCheckout, { row: { id: "purchase-one", values: {} } });
-  fireEvent.click(screen.getByRole("button", { name: "发起真实付款", exact: true }));
-  await screen.findByText("待付款");
-  status = "completed";
-  await act(async () => { vi.advanceTimersByTime(5000); });
-  await screen.findByText("采购付款与库存交付已完成，无须再次付款。");
-  expect(fetch.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
-  const reads = fetch.mock.calls.length;
-  await act(async () => { vi.advanceTimersByTime(15000); });
-  expect(fetch.mock.calls).toHaveLength(reads);
 });
 
 it("keeps the route strategy version when another supplier model is selected",async()=>{
@@ -522,18 +294,6 @@ it("keeps the route strategy version when another supplier model is selected",as
   expect(payload.configuration.route).toMatchObject({public_model_id:"model-one",strategy:"priority",bindings:[{id:"binding-one",supplier_model_id:"new-supplier",enabled:true}]});
 });
 
-it("keeps reference defaults, the hidden revision and exact amounts together",async()=>{
-  const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/")?{items:[{value:"plan-one",label:"专业套餐",defaults:{expected_version:12,price_money:"1.123456789012345678"}}]}:{id:"plan-one",status:"published"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"publish",label:"保存套餐",method:"POST",path:"/api/v1/operators/operator-one/plans",fields:[{name:"package_id",label:"选择套餐",kind:"text",lookup_url:"/api/v1/operators/operator-one/references/plans"},{name:"price_money",label:"售价 结算币种",kind:"decimal",required:true},{name:"expected_version",label:"版本",kind:"hidden",default_value:0}]});
-  const select=screen.getByRole("combobox",{name:"选择套餐"});await waitFor(()=>expect((select as HTMLSelectElement).disabled).toBe(false));
-  fireEvent.change(select,{target:{value:"plan-one"}});
-  expect((screen.getByLabelText("售价 USD",{exact:false}) as HTMLInputElement).value).toBe("1.123456789012345678");
-  expect(screen.queryByLabelText("版本")).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"保存套餐",exact:true}));
-  await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
-  expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body))).toEqual({package_id:"plan-one",price_money:"1.123456789012345678",expected_version:12});
-});
-
 it("uploads only the file visible for the selected business path",async()=>{
   const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"evidence",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
   mount({name:"proof",label:"保存凭证",method:"POST",path:"/api/v1/operators/operator-one/evidence",fields:[{name:"kind",label:"凭证种类",kind:"select",default_value:"bank",options:[{value:"bank",label:"银行"},{value:"chain",label:"链上"}]},{name:"bank_file",label:"银行凭证文件",kind:"file",visible_when:{field:"kind",values:["bank"]}},{name:"chain_file",label:"链上凭证文件",kind:"file",visible_when:{field:"kind",values:["chain"]}}]});
@@ -551,12 +311,12 @@ it("loads the selected public model routing version and its own supplier binding
     if (init?.method === "POST") return Response.json({ id: "model-two", status: "saved" });
     if (!url.pathname.endsWith("/references/models")) return Response.json({ items: [] });
     if (url.searchParams.get("model_id") === "model-one") {
-      return Response.json({ items: [{ value: "model-one", label: "业务模型一", defaults: { routing_version: 7, route_strategy: "lowest_cost", route_bindings: [{ id: "binding-one", supplier_model_id: "supplier-one", enabled: true }] } }] });
+      return Response.json({ items: [{ value: "model-one", label: "业务模型一", defaults: { routing_version: 7, route_strategy: "lowest_latency", route_bindings: [{ id: "binding-one", supplier_model_id: "supplier-one", enabled: true }] } }] });
     }
     return Response.json({ items: [{ value: "model-two", label: "业务模型二", defaults: { public_model_id: "model-two", identity: "revision-two", expected_version: 99, routing_version: 11, route_strategy: "priority", route_bindings: [{ id: "binding-two", supplier_model_id: "supplier-two", enabled: true }] } }] });
   });
   vi.stubGlobal("fetch", fetch);
-  mount({name:"save",label:"保存路由",method:"POST",path:"/api/v1/operators/operator-one/routes",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]},{row:{id:"model-one",version:7,values:{public_model_id:"model-one",strategy:"lowest_cost",bindings:[{id:"binding-one",supplier_model_id:"supplier-one",priority:-2,enabled:true}]}}});
+  mount({name:"save",label:"保存路由",method:"POST",path:"/api/v1/operators/operator-one/routes",fields:[{name:"configuration",label:"配置 JSON",kind:"json",required:true}]},{row:{id:"model-one",version:7,values:{public_model_id:"model-one",strategy:"lowest_latency",bindings:[{id:"binding-one",supplier_model_id:"supplier-one",priority:-2,enabled:true}]}}});
   const model = await screen.findByRole("combobox", { name: /^公开模型/ });
   fireEvent.focus(model);
   fireEvent.click(await screen.findByRole("option", { name: "业务模型二" }));
@@ -613,7 +373,7 @@ it("holds a stale route row until its exact configuration can be read", async ()
         await gate;
         return Response.json({ items: [{ value: modelID, label: modelID, defaults: { routing_version: 1 } }] });
       }
-      return Response.json({ items: [{ value: modelID, label: modelID, defaults: { routing_version: 1, route_strategy: "lowest_cost", route_bindings: [currentBinding] } }] });
+      return Response.json({ items: [{ value: modelID, label: modelID, defaults: { routing_version: 1, route_strategy: "lowest_latency", route_bindings: [currentBinding] } }] });
     }
     return Response.json({ items: [] });
   });
@@ -633,7 +393,7 @@ it("holds a stale route row until its exact configuration can be read", async ()
   expect(exactReads).toBe(2);
   expect(fetch.mock.calls.filter(call => String(call[0]).includes("/references/models"))).toHaveLength(2);
   const submitted = JSON.parse(String(fetch.mock.calls.find(call => call[1]?.method === "POST")?.[1]?.body));
-  expect(submitted.configuration).toEqual({ expected_version: 1, route: { public_model_id: modelID, strategy: "lowest_cost", bindings: [currentBinding] } });
+  expect(submitted.configuration).toEqual({ expected_version: 1, route: { public_model_id: modelID, strategy: "lowest_latency", bindings: [currentBinding] } });
 });
 
 it("never prefills secrets from records and omits untouched optional secrets instead of clearing them",async()=>{
@@ -669,23 +429,6 @@ it.each(["{malformed",JSON.stringify({unexpected:"response"})])("locks an unveri
   expect(screen.queryByText("关联款项已受理")).toBeNull();
 });
 
-it("validates percentage fractions without converting or rounding their decimal strings",async()=>{
-  const fetch=vi.fn(async()=>new Response(JSON.stringify({id:"policy",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"policy",label:"保存比例",method:"POST",path:"/api/v1/operators/operator-one/commissions",fields:[{name:"direct_rate",label:"直接比例（0到1）",kind:"decimal",required:true}]});
-  const rate=screen.getByRole("textbox",{name:/^直接比例（0到1）/});fireEvent.change(rate,{target:{value:"5"}});fireEvent.click(screen.getByRole("button",{name:"保存比例",exact:true}));expect(fetch).not.toHaveBeenCalled();
-  expect(screen.getByRole("alert").textContent).toContain("5% 填写 0.05");
-  fireEvent.change(rate,{target:{value:"0.050000000000000001"}});fireEvent.click(screen.getByRole("button",{name:"保存比例",exact:true}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({direct_rate:"0.050000000000000001"});
-});
-
-it("types nested concurrency versions while preserving opaque execution keys",async()=>{
-  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"policy",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"policy",label:"保存嵌套政策",method:"POST",path:"/api/v1/operators/operator-one/refunds",fields:[{name:"configuration.expected_version",label:"真实政策版本",kind:"hidden",default_value:12},{name:"configuration.expected_execution_key",label:"原执行键",kind:"hidden",default_value:"000123-opaque"},{name:"configuration.fee_rate",label:"手续费比例",kind:"decimal",required:true,default_value:"2"}]});
-  fireEvent.click(screen.getByRole("button",{name:"保存嵌套政策",exact:true}));expect(fetch).not.toHaveBeenCalled();expect(screen.getByRole("alert").textContent).toContain("0 到 1");
-  fireEvent.change(screen.getByLabelText("手续费比例",{exact:false}),{target:{value:"0.000000000000000001"}});fireEvent.click(screen.getByRole("button",{name:"保存嵌套政策",exact:true}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({configuration:{expected_version:12,expected_execution_key:"000123-opaque",fee_rate:"0.000000000000000001"}});
-});
-
 it("accepts the ledger's exact eighteenth decimal place and rejects a nineteenth before submitting",async()=>{
   const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"receipt",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
   mount({name:"receipt",label:"登记精确金额",method:"POST",path:"/api/v1/operators/operator-one/payments",fields:[{name:"amount_money",label:"金额 结算币种",kind:"decimal",required:true}]});
@@ -695,188 +438,6 @@ it("accepts the ledger's exact eighteenth decimal place and rejects a nineteenth
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({amount_money:"0.000000000000000001"});
 });
 
-const planOperation: Operation = { name: "publish", label: "创建套餐", method: "POST", path: "/api/v1/operators/operator-one/plans", fields: [
-  { name: "package_id", label: "套餐", kind: "hidden" },
-  { name: "name", label: "套餐名称", kind: "text", required: true },
-  { name: "price_money", label: "售价 结算币种", kind: "decimal", required: true },
-  { name: "paid_atg", label: "购买额度 ATG", kind: "read_only", derived_from: "price_money", help: "按售价乘以全系统 ATG 基础比例自动计算。" },
-  { name: "gift_atg", label: "赠送额度 ATG", kind: "decimal", default_value: "0" },
-  { name: "expected_version", label: "当前版本", kind: "hidden", default_value: 0 },
-] };
-const packageMoney: Monetary = { currency: "CNY", atg_per_unit: "2.5", status: "locked", version: 3 };
-
-it("creates a package with a precise read-only purchase amount and submits the price and editable gift", async () => {
-  const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ id: "plan-one", status: "published" }));
-  vi.stubGlobal("fetch", fetch);
-  mount(planOperation, { initialValues: { name: "新套餐", paid_atg: "999" } }, packageMoney);
-  const purchase = screen.getByRole<HTMLInputElement>("textbox", { name: "购买额度 ATG" });
-  expect(purchase.readOnly).toBe(true);
-  expect(purchase.name).toBe("");
-  expect(purchase.value).toBe("");
-  fireEvent.change(screen.getByLabelText("售价 CNY", { exact: true }), { target: { value: "3.000000000000000001" } });
-  expect(purchase.value).toBe("7.500000000000000002");
-  expect(screen.getByText("按售价自动计算，每 1 CNY 购买 2.5 ATG。")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("赠送额度 ATG", { exact: true }), { target: { value: "0.000000000000000001" } });
-  expect(purchase.value).toBe("7.500000000000000002");
-  fireEvent.click(screen.getByRole("button", { name: "创建套餐", exact: true }));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ name: "新套餐", price_money: "3.000000000000000001", gift_atg: "0.000000000000000001", expected_version: 0 });
-});
-
-it("recalculates the purchase amount when editing a package with a saved legacy quantity", async () => {
-  const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ id: "plan-one", status: "published" }));
-  vi.stubGlobal("fetch", fetch);
-  const fields = planOperation.fields.map(field => field.name === "paid_atg" ? { name: field.name, label: field.label, kind: "decimal" as const, required: true } : field);
-  const row = { id: "plan-one", version: 7, values: { package_id: "plan-one", name: "旧套餐", price_money: "4", paid_atg: "600", gift_atg: "1" } };
-  mount({ ...planOperation, label: "编辑套餐", fields }, { row }, packageMoney);
-  const purchase = screen.getByRole<HTMLInputElement>("textbox", { name: "购买额度 ATG" });
-  expect(purchase.readOnly).toBe(true);
-  expect(purchase.value).toBe("10");
-  fireEvent.change(screen.getByLabelText("售价 CNY", { exact: true }), { target: { value: "12.34" } });
-  expect(purchase.value).toBe("30.85");
-  fireEvent.click(screen.getByRole("button", { name: "编辑套餐", exact: true }));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ package_id: "plan-one", name: "旧套餐", price_money: "12.34", gift_atg: "1", expected_version: 7 });
-});
-
-it.each(["scheduled", "unconfigured"] as const)("requires a locked monetary rate to calculate or publish a package when status is %s", status => {
-  const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
-  mount(planOperation, { initialValues: { name: "新套餐", price_money: "4" } }, { ...packageMoney, status, effective_at: "2000-01-01T00:00:00Z" });
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "购买额度 ATG" }).value).toBe("");
-  fireEvent.click(screen.getByRole("button", { name: "创建套餐", exact: true }));
-  expect(screen.getByRole("alert").textContent).toContain("ATG 基础比例尚未正式生效");
-  expect(fetch).not.toHaveBeenCalled();
-});
-
-it("clears the read-only amount for invalid prices and checks the total ledger limit", () => {
-  const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
-  mount(planOperation, { initialValues: { name: "新套餐", price_money: "20" } }, { ...packageMoney, atg_per_unit: "0.25" });
-  const price = screen.getByLabelText("售价 CNY", { exact: true });
-  const purchase = screen.getByRole<HTMLInputElement>("textbox", { name: "购买额度 ATG" });
-  const publish = screen.getByRole("button", { name: "创建套餐", exact: true });
-  expect(purchase.value).toBe("5");
-  for (const value of ["0", "invalid", "0.000000000000000001", "0.0000000000000000001", "100000000000000000000"]) {
-    fireEvent.change(price, { target: { value } });
-    expect(purchase.value).toBe("");
-    fireEvent.click(publish);
-    expect(screen.getByRole("alert")).toBeTruthy();
-  }
-  fireEvent.change(price, { target: { value: "4" } });
-  fireEvent.change(screen.getByLabelText("赠送额度 ATG", { exact: true }), { target: { value: "99999999999999999999" } });
-  expect(purchase.value).toBe("1");
-  fireEvent.click(publish);
-  expect(screen.getByRole("alert").textContent).toContain("金额超出支持范围。");
-  expect(fetch).not.toHaveBeenCalled();
-});
-
-it("permits signed ledger thresholds for actual risk metrics",async()=>{
-  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"rule",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"risk_rule",label:"保存风险阈值",method:"POST",path:"/api/v1/operators/operator-one/alerts",fields:[{name:"warning",label:"预警阈值",kind:"decimal",required:true,default_value:"-1.000000000000000001"},{name:"critical",label:"严重阈值",kind:"decimal",required:true,default_value:"-2.000000000000000001"}]});
-  fireEvent.click(screen.getByRole("button",{name:"保存风险阈值",exact:true}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({warning:"-1.000000000000000001",critical:"-2.000000000000000001"});
-});
-
-it("preserves a procurement authorization identity and CAS while linked quotes, buyers and merchants change",async()=>{
-  const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>{
-    const path=String(input);const items=path.includes("purchase-quotes")?[{value:"quote-new",label:"当前可用报价",defaults:{quote_id:"quote-new",supplier_id:"supplier-new",gift_tiers:[{from_money:"0",gift_percent:"3"}],id:"quote-record",expected_version:90,version:91,enabled:true}}]:path.includes("merchants")?[{value:"merchant-new",label:"已保存商户",defaults:{id:"merchant-record",expected_version:99,enabled:true}}]:[{value:"buyer-new",label:"直属下级"}];
-    return new Response(JSON.stringify(path.includes("/references/")?{items}:{id:"authorization-original",status:"saved"}),{status:200});
-  });vi.stubGlobal("fetch",fetch);
-  mount({name:"authorization",label:"保存采购授权",method:"POST",path:"/api/v1/operators/operator-one/procurement",fields:[{name:"id",label:"授权编号",kind:"hidden",required:true},{name:"quote_id",label:"采购报价",kind:"text",required:true,lookup_url:"/api/v1/operators/operator-one/references/purchase-quotes"},{name:"supplier_id",label:"直接上级",kind:"text",required:true},{name:"merchant_id",label:"付款商户",kind:"text",lookup_url:"/api/v1/operators/operator-one/references/merchants"},{name:"buyer_id",label:"直属下级",kind:"text",lookup_url:"/api/v1/operators/operator-one/references/buyers"},{name:"amount_money",label:"每次采购结算币种",kind:"decimal",required:true},{name:"trigger_available_atg",label:"触发库存 ATG",kind:"decimal",required:true},{name:"enabled",label:"启用授权",kind:"boolean"},{name:"expected_version",label:"授权版本",kind:"hidden",default_value:0}]},{row:{id:"authorization-original",version:7,values:{id:"authorization-original",quote_id:"quote-old",supplier_id:"supplier-old",merchant_id:"merchant-old",amount_money:"10",trigger_available_atg:"2",gift_tiers:[{from_money:"0",gift_percent:"0"}],enabled:false}}});
-  expect(screen.getByText("购买 10 ATG + 赠送 0 ATG = 合计 10 ATG")).toBeTruthy();
-  for(const [label,value]of [["采购报价","quote-new"],["付款商户","merchant-new"],["直属下级","buyer-new"]]){const select=screen.getByRole("combobox",{name:label});await waitFor(()=>expect((select as HTMLSelectElement).disabled).toBe(false));fireEvent.change(select,{target:{value}});}
-  expect((screen.getByLabelText("直接上级",{exact:false})as HTMLInputElement).value).toBe("supplier-new");
-  expect(screen.getByText("购买 10 ATG + 赠送 0.3 ATG = 合计 10.3 ATG")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("触发库存 ATG", { exact: true }), { target: { value: "3" } });
-  fireEvent.click(screen.getByRole("button",{name:"保存采购授权",exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
-  expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body))).toEqual({id:"authorization-original",quote_id:"quote-new",supplier_id:"supplier-new",merchant_id:"merchant-new",buyer_id:"buyer-new",amount_money:"10",trigger_available_atg:"3",enabled:false,expected_version:7});
-});
-
-it.each(["/api/v1/operators/operator-one/marketing", "/api/v1/me/activities"])("uses campaign CAS only for the campaign selector and keeps linked plan gifts out of %s",async path=>{
-  const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/campaigns")?{items:[{value:"campaign-selected",label:"本经营活动",defaults:{campaign_id:"campaign-selected",gift_atg:"3.000000000000000001",expected_version:11}}]}:String(input).includes("/references/plans")?{items:[{value:"plan-new",label:"适用套餐",defaults:{package_id:"plan-new",gift_atg:"500",expected_version:99}}]}:{id:"campaign-selected",status:"published"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"publish",label:"保存活动授权",method:"POST",path,fields:[{name:"campaign_id",label:"经营活动",kind:"text",lookup_url:"/api/v1/operators/operator-one/references/campaigns"},{name:"package_id",label:"适用套餐",kind:"text",required:true,lookup_url:"/api/v1/operators/operator-one/references/plans"},{name:"gift_atg",label:"活动赠送",kind:"decimal",required:true},{name:"expected_version",label:"活动版本",kind:"hidden",default_value:0}]},{row:{id:"campaign-old",version:7,values:{campaign_id:"campaign-old",package_id:"plan-old",gift_atg:"2"}}});
-  for(const [label,value]of [["经营活动","campaign-selected"],["适用套餐","plan-new"]]){const select=screen.getByRole("combobox",{name:label});await waitFor(()=>expect((select as HTMLSelectElement).disabled).toBe(false));fireEvent.change(select,{target:{value}});}
-  fireEvent.click(screen.getByRole("button",{name:"保存活动授权",exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
-  expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body))).toEqual({campaign_id:"campaign-selected",package_id:"plan-new",gift_atg:"3.000000000000000001",expected_version:11});
-});
-
-it("copies only explicit order and receipt dependencies without unrelated defaults",async()=>{
-  const fetch=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/orders")?{items:[{value:"order-one",label:"真实订单",defaults:{order_id:"order-one",customer_id:"customer-one",gift_atg:"900",expected_version:99}}]}:String(input).includes("/references/receipts")?{items:[{value:"receipt-one",label:"已核实收款",defaults:{receipt_id:"receipt-one",amount_money:"4.123456789012345678",currency:"USD",issuer_id:"issuer-one",gift_atg:"800",expected_version:88}}]}:{id:"refund-one",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"allocate",label:"关联收款",method:"POST",path:"/api/v1/operators/operator-one/refunds",fields:[{name:"order_id",label:"原订单",kind:"text",required:true,lookup_url:"/api/v1/operators/operator-one/references/orders"},{name:"customer_id",label:"原客户",kind:"text",required:true},{name:"receipt_id",label:"原收款",kind:"text",required:true,lookup_url:"/api/v1/operators/operator-one/references/receipts"},{name:"amount_money",label:"可分配结算币种",kind:"decimal",required:true},{name:"currency",label:"原币种",kind:"text",required:true},{name:"issuer_id",label:"原开票方",kind:"text",required:true},{name:"gift_atg",label:"本次赠送",kind:"decimal",required:true,default_value:"2"},{name:"expected_version",label:"退款版本",kind:"hidden",default_value:7}]});
-  for(const [label,value]of [["原订单","order-one"],["原收款","receipt-one"]]){const select=screen.getByRole("combobox",{name:label});await waitFor(()=>expect((select as HTMLSelectElement).disabled).toBe(false));fireEvent.change(select,{target:{value}});}
-  fireEvent.click(screen.getByRole("button",{name:"关联收款",exact:true}));await waitFor(()=>expect(fetch.mock.calls.some(call=>call[1]?.method==="POST")).toBe(true));
-  expect(JSON.parse(String(fetch.mock.calls.find(call=>call[1]?.method==="POST")?.[1]?.body))).toEqual({order_id:"order-one",customer_id:"customer-one",receipt_id:"receipt-one",amount_money:"4.123456789012345678",currency:"USD",issuer_id:"issuer-one",gift_atg:"2",expected_version:7});
-});
-
-it("shows real FX fields for unknown and stablecoin currencies and omits them for native USD",async()=>{
-  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"refund",status:"verified"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"verify",label:"核实退款",method:"POST",path:"/api/v1/operators/operator-one/exits/leg/verify_manual",fields:[{name:"proof.money.currency",label:"实际退款币种",kind:"text",required:true},{name:"proof.external_reference",label:"实际银行流水",kind:"text",required:true},{name:"settlement_amount",label:"核实结算金额",kind:"decimal",required:true,visible_when:{field:"proof.money.currency",values:["USD"],not:true,fallback_fields:["asset","currency"]}},{name:"settlement_evidence",label:"结算核实凭据",kind:"text",required:true,visible_when:{field:"proof.money.currency",values:["USD"],not:true,fallback_fields:["asset","currency"]}}]});
-  expect(screen.getByLabelText(/核实结算金额/,{selector:"input"})).toBeTruthy();
-  fireEvent.change(screen.getByLabelText(/实际退款币种/,{selector:"input"}),{target:{value:"USDC"}});
-  expect(screen.getByLabelText(/结算核实凭据/,{selector:"input"})).toBeTruthy();
-  fireEvent.change(screen.getByLabelText(/实际银行流水/,{selector:"input"}),{target:{value:"actual-bank-reference"}});
-  fireEvent.change(screen.getByLabelText(/实际退款币种/,{selector:"input"}),{target:{value:"USD"}});
-  expect(screen.queryByLabelText(/核实结算金额/,{selector:"input"})).toBeNull();
-  expect(screen.queryByLabelText(/结算核实凭据/,{selector:"input"})).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"核实退款",exact:true}));
-  await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({proof:{money:{currency:"USD"},external_reference:"actual-bank-reference"}});
-});
-
-it("reads the locked EVM asset for FX visibility even when no money currency field exists",()=>{
-  const operation:Operation={name:"verify",label:"查验链上退款",method:"POST",path:"/api/v1/operators/operator-one/refunds/leg/verify_evm",fields:[{name:"valuation.source",label:"实际估值来源",kind:"text",required:true,visible_when:{field:"asset",values:["USD"],not:true,fallback_fields:["currency"]}}]};
-  show(operation,{id:"leg",values:{asset:"USDC"}});
-  expect(screen.getByLabelText(/实际估值来源/,{selector:"input"})).toBeTruthy();
-});
-
-it("publishes procurement tiers through named controls and previews exact ATG",async()=>{
-  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"quote",status:"published"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  show({name:"quote",label:"发布阶梯报价",method:"POST",path:"/api/v1/operators/operator-one/procurement",fields:[{name:"action",label:"办理类型",kind:"hidden",default_value:"quote"},{name:"gift_tiers",label:"阶梯赠送",kind:"json",required:true,default_value:[{from_money:"0",gift_percent:"0"},{from_money:"1000",gift_percent:"1"},{from_money:"2000",gift_percent:"2"}]}]});
-  expect(screen.getByText("购买 2000 ATG + 赠送 10 ATG = 合计 2010 ATG")).toBeTruthy();
-  expect(screen.queryByRole("textbox",{name:/JSON/})).toBeNull();
-  expect((screen.getAllByLabelText("区间起点（USD）")[0] as HTMLInputElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole("button",{name:"发布阶梯报价",exact:true}));
-  await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).gift_tiers).toEqual([{from_money:"0",gift_percent:"0"},{from_money:"1000",gift_percent:"1"},{from_money:"2000",gift_percent:"2"}]);
-});
-it("buys any procurement amount using the quote preview and sends only that amount",async()=>{
-  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"order",status:"awaiting_payment"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  show({name:"purchase",label:"按金额采购",method:"POST",path:"/api/v1/operators/operator-one/procurement/{id}/purchase",fields:[{name:"amount_money",label:"本次采购结算币种",kind:"decimal",required:true}]},{id:"quote",values:{gift_tiers:[{from_money:"0",gift_percent:"0"},{from_money:"1000",gift_percent:"1"},{from_money:"2000",gift_percent:"2"}]}});
-  fireEvent.change(screen.getByLabelText("本次采购USD",{exact:false}),{target:{value:"2500"}});
-  expect(screen.getByText("购买 2500 ATG + 赠送 20 ATG = 合计 2520 ATG")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button",{name:"按金额采购",exact:true}));
-  await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({amount_money:"2500"});
-});
-it("previews offline procurement from the principal and sends only principal and receipt data", async () => {
-  const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ id: "purchase-one", status: "completed" }));
-  vi.stubGlobal("fetch", fetch);
-  const row = { id: "quote-one", values: { gift_tiers: [{ from_money: "0", gift_percent: "10" }] } };
-  mount({ name: "offline_purchase", label: "登记线下采购", method: "POST", path: "/api/v1/operators/operator-one/procurement/{id}/offline_purchase", fields: [
-    { name: "receipt_id", label: "本方已核实的整笔收款", kind: "text", required: true, default_value: "receipt-one" },
-    { name: "amount_money", label: "采购本金 结算币种", kind: "decimal", required: true },
-    { name: "external_method_id", label: "本次线下收款方式", kind: "select", options: [{ value: "method-one", label: "线下转账" }], default_value: "method-one", required: true },
-  ] }, { row }, packageMoney);
-  fireEvent.change(screen.getByLabelText("采购本金 CNY", { exact: true }), { target: { value: "20" } });
-  expect(screen.getByText("购买 50 ATG + 赠送 5 ATG = 合计 55 ATG")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "登记线下采购", exact: true }));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ amount_money: "20", receipt_id: "receipt-one", external_method_id: "method-one" });
-});
-it("waits for server-confirmed monetary activation before previewing or submitting procurement", () => {
-  const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
-  const row = { id: "quote-one", values: { gift_tiers: [{ from_money: "0", gift_percent: "0" }] } };
-  mount({ name: "purchase", label: "按金额采购", method: "POST", path: "/api/v1/operators/operator-one/procurement/{id}/purchase", fields: [
-    { name: "amount_money", label: "本次采购结算币种", kind: "decimal", required: true, default_value: "20" },
-  ] }, { row }, { ...packageMoney, status: "scheduled", effective_at: "2000-01-01T00:00:00Z" });
-  expect(screen.getByText("基础比例尚未生效，暂不提供采购换算。")).toBeTruthy();
-  expect(screen.queryByText("购买 50 ATG + 赠送 0 ATG = 合计 50 ATG")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "按金额采购", exact: true }));
-  expect(screen.getByRole("alert").textContent).toContain("基础比例尚未生效");
-  expect(fetch).not.toHaveBeenCalled();
-});
 it("switches brand email inheritance without requiring or submitting hidden SMTP fields", async () => {
  const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"oem",status:"configured"}),{status:200}));vi.stubGlobal("fetch",fetch);
  show({name:"configure",label:"保存邮件服务配置",method:"POST",path:"/api/v1/operators/operator-one/mail",fields:[
@@ -917,17 +478,4 @@ it("submits the chosen invoice action instead of copying the saved state",async(
  fireEvent.change(screen.getByLabelText("拒绝原因",{exact:true}),{target:{value:"请核对抬头"}});
  fireEvent.click(screen.getByRole("button",{name:"拒绝申请",exact:true}));
  await waitFor(()=>expect(attempts).toEqual([{state:"rejected",reason:"请核对抬头"}]));
-});
-
-it("approves refunds without repeating application evidence and requires a fresh rejection reason",async()=>{
- const attempts:unknown[]=[];
- vi.stubGlobal("fetch",vi.fn(async(_input:RequestInfo|URL,init?:RequestInit)=>{attempts.push(JSON.parse(String(init?.body)));return new Response(JSON.stringify({id:"case-one",status:"approved"}),{status:200});}));
- show({name:"review",label:"审批",method:"POST",path:"/api/v1/operators/operator-one/refunds/{id}/review",fields:[{name:"decision",label:"审核决定",kind:"select",required:true,default_value:"approve",options:[{value:"approve",label:"批准"},{value:"reject",label:"拒绝"}]},{name:"evidence",label:"拒绝原因",kind:"textarea",required:true,visible_when:{field:"decision",values:["reject"]}}]}, {id:"case-one",values:{evidence:"original applicant note"}});
- expect(screen.queryByLabelText("拒绝原因",{exact:true})).toBeNull();
- fireEvent.change(screen.getByLabelText("审核决定",{exact:true}),{target:{value:"reject"}});
- expect(screen.getByLabelText("拒绝原因",{exact:true})).toHaveProperty("value","");
- expect(screen.getByLabelText("拒绝原因",{exact:true})).toHaveProperty("required",true);
- fireEvent.change(screen.getByLabelText("审核决定",{exact:true}),{target:{value:"approve"}});
- fireEvent.click(screen.getByRole("button",{name:"审批",exact:true}));
- await waitFor(()=>expect(attempts).toEqual([{decision:"approve"}]));
 });

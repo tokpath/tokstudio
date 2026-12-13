@@ -173,8 +173,8 @@ func (a *Application) customerOperationsWorkspace(c *gin.Context, resource strin
 		p["next_cursor"] = next
 		p["items"] = items
 		p["row_operations"] = []operation{{Name: "replacement", Label: "按原订单申请重开", Method: "POST", Path: "/api/v1/me/invoices/{id}/replacement", Fields: businessFields(operation{Path: "/api/v1/me/invoices", Fields: []field{jsonField("")}})}}
-		p["columns"] = []gin.H{col("operator_id", "原始开票经营方", "text"), col("amount_money", "开票金额", "money"), col("state", "状态", "status"), col("invoice_reference", "开票凭证", "text"), col("reason", "说明", "text"), col("created_at", "申请时间", "datetime")}
-		p["operations"] = []operation{{Name: "invoice", Label: "申请发票", Method: "POST", Path: "/api/v1/me/invoices", Fields: []field{jsonField("选择已完成的套餐购买或续费。余额充值不能开票。")}}}
+		p["columns"] = []gin.H{col("operator_id", "原始开票经营方", "text"), col("currency", "币种", "text"), col("amount_money", "开票金额", "decimal"), col("state", "状态", "status"), col("invoice_reference", "开票凭证", "text"), col("reason", "说明", "text"), col("created_at", "申请时间", "datetime")}
+		p["operations"] = []operation{{Name: "invoice", Label: "申请发票", Method: "POST", Path: "/api/v1/me/invoices", Fields: []field{jsonField("选择已完成的同一币种 ATG 购买订单。")}}}
 		policy, e := a.Operations.GetInvoiceInstructions(ctx, customer, op, true)
 		if e != nil {
 			handleError(c, e)
@@ -203,18 +203,35 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		summaryOnly := c.GetBool("overview_summary_only")
 		e := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			if summaryOnly {
-				var summary struct{ ActiveCustomers, OpenPackages int64 }
+				var summary struct{ ActiveCustomers, ListedPools int64 }
 				err := tx.Raw(`SELECT
 				 (SELECT count(*) FROM organization_service_ownerships o JOIN organization_customers c ON c.id=o.customer_id
 				  WHERE o.operator_id=? AND o.ended_at IS NULL AND c.status='active') AS active_customers,
-				 (SELECT count(*) FROM commerce_packages WHERE operator_id=? AND new_purchase_enabled AND current_quote_id IS NOT NULL) AS open_packages`, op.ID, op.ID).Scan(&summary).Error
-				metrics = map[string]ledger.Decimal{"active_customers": ledger.FromInt64(summary.ActiveCustomers), "open_packages": ledger.FromInt64(summary.OpenPackages)}
+				 (SELECT count(*) FROM tokenhub_model_pool_listings WHERE operator_id=? AND enabled) AS listed_pools`, op.ID, op.ID).Scan(&summary).Error
+				metrics = map[string]ledger.Decimal{"active_customers": ledger.FromInt64(summary.ActiveCustomers), "listed_pools": ledger.FromInt64(summary.ListedPools)}
 				return err
 			}
 			var e error
 			metrics, e = a.Operations.Source.Metrics(ctx, tx, op.ID, at)
 			if e != nil {
 				return e
+			}
+			if op.Kind == organization.Platform {
+				var stats struct {
+					OEMs     int64 `gorm:"column:oems"`
+					Channels int64
+					Supplied ledger.Decimal
+				}
+				if err := tx.Raw(`SELECT count(*) FILTER(WHERE kind='oem') AS oems,
+  count(*) FILTER(WHERE kind='channel' AND parent_operator_id=?) AS channels,
+  (SELECT COALESCE(sum(quantity),0) FROM atg_supplies WHERE supplier_id=? AND reversed_at IS NULL AND received_at>=? AND received_at<?) AS supplied
+  FROM organization_operators WHERE lifecycle='active'`, op.ID, op.ID, time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC), at).Scan(&stats).Error; err != nil {
+					return err
+				}
+				delete(metrics, "stock_atg")
+				delete(metrics, "stock_held_atg")
+				metrics["oems"], metrics["channels"], metrics["supplied_atg"] = ledger.FromInt64(stats.OEMs), ledger.FromInt64(stats.Channels), stats.Supplied
+				return nil
 			}
 			return a.overviewTaskCounts(c, tx, actor, op.ID, metrics)
 		})
@@ -224,14 +241,14 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		}
 		for name, v := range metrics {
 			values := gin.H{"metric": name, "value": v}
-			if name == "pending_usage" || name == "unverified_costs" {
+			if name == "pending_usage" || name == "usage_estimates" {
 				values["review_from"], values["review_to"] = usage.ReviewWindowStart(at), at
 			}
 			items = append(items, entity(name, "calculated", 1, values))
 		}
 		p["title"] = "经营事实报表"
 		p["columns"] = []gin.H{col("metric", "事实指标", "text"), col("value", "精确值", "decimal")}
-		p["description"] = "来自当前经营方真实账本、采购和请求事实；未知供应商成本单列，不作为零成本。"
+		p["description"] = "库存为当前可售数量。调用量和扣费从本月首日 UTC 起统计。"
 		if summaryOnly {
 			p["title"] = "经营汇总"
 			p["description"] = ""
@@ -264,25 +281,6 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 			p["row_operations"] = []operation{{Name: "read", Label: "标为已读", Method: "POST", Path: base + "/{id}/read", Fields: []field{}}}
 		}
 
-	case "reconciliation":
-		rows, next, e := a.Operations.ListDiscrepancies(ctx, actor, op.ID, c.Query("status"), c.Query("cursor"), 50)
-		if e != nil {
-			handleError(c, e)
-			return true
-		}
-		p["next_cursor"], p["status_supported"] = next, true
-		for _, row := range rows {
-			item := entity(row.ID, row.State, 1, row)
-			item["allowed_actions"] = []string{}
-			if row.State == "open" {
-				item["allowed_actions"] = []string{"resolve"}
-			}
-			items = append(items, item)
-		}
-		p["columns"] = []gin.H{col("domain", "领域", "text"), col("kind", "差额类型", "text"), col("reference", "原始事实", "text"), col("unit", "单位", "text"), col("expected", "应有", "decimal"), col("actual", "实际", "decimal")}
-		p["description"] = "核对本经营方的余额、占用、借贷平衡和采购批次，以及订单、已关联收款和交付。已有差额在登记修复依据后结案。"
-		p["operations"] = []operation{{Name: "reconcile", Label: "按领域事实运行对账", Method: "POST", Path: base, Fields: []field{}}}
-		p["row_operations"] = []operation{{Name: "resolve", Label: "登记修复依据", Method: "POST", Path: base + "/{id}/resolve", Permission: "operations.manage", Fields: []field{f("adjustment", "真实冲正/修复记录", "text"), f("reason", "原因", "textarea")}, Description: "只有可核实的领域修复记录才能解决差额；此操作不改余额。"}}
 	case "exports":
 		rows, e := a.Operations.ListExports(ctx, actor, op.ID)
 		if e != nil {
@@ -303,9 +301,6 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		p["title"], p["description"] = "数据导出", "按日期导出当前经营方的数据，生成后下载 CSV。"
 		p["columns"] = []gin.H{col("kind", "类型", "text"), col("state", "状态", "status"), col("row_count", "记录数", "text"), col("expires_at", "失效", "datetime"), col("download_url", "私有下载地址", "link")}
 		p["operations"] = []operation{{Name: "export", Label: "生成 CSV", Method: "POST", Path: base, Fields: []field{jsonField("kind、from、to")}}}
-	case "alerts":
-		a.riskWorkspace(c, op, actor, resource, base, p)
-		return true
 	case "invoices":
 		matches, e := a.invoiceSearchParties(c, op.ID, false)
 		if e != nil {
@@ -330,7 +325,7 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		}
 		p["title"] = "我方开票"
 		p["description"] = "核对申请人、购买订单和开票资料，实际开票后上传文件并登记；不予办理时说明原因。"
-		p["columns"] = []gin.H{col("applicant", "申请人", "text"), col("applicant_kind", "申请类型", "text"), col("amount_money", "开票金额", "money"), col("invoice_reference", "发票凭证编号", "text"), col("reason", "说明", "text")}
+		p["columns"] = []gin.H{col("applicant", "申请人", "text"), col("applicant_kind", "申请类型", "text"), col("currency", "币种", "text"), col("amount_money", "开票金额", "decimal"), col("invoice_reference", "发票凭证编号", "text"), col("reason", "说明", "text")}
 		instructions, e := a.Operations.GetInvoiceInstructions(ctx, actor, op.ID, false)
 		if e != nil {
 			handleError(c, e)
@@ -368,23 +363,6 @@ func (a *Application) operatorOperationsCommand(c *gin.Context, op organization.
 			return true
 		}
 		c.JSON(200, gin.H{"id": op.ID, "status": "configured", "version": out.Version})
-		return true
-	case "reconciliation":
-		var in struct{}
-		if !body(c, &in) {
-			return true
-		}
-		out, e := a.Operations.RunReconciliation(ctx, actor, op.ID)
-		if e != nil {
-			handleError(c, e)
-			return true
-		}
-		result := commandResult(out.ID, "completed")
-		result["message"] = "本次检查发现差额，请在列表核对应有值和实际值。"
-		if out.FindingCount == 0 {
-			result["message"] = "本次检查范围内未发现差额。此前待办可登记修复依据后结案。"
-		}
-		c.JSON(200, result)
 		return true
 	case "notifications":
 		raw, ok := decodeConfiguration(c)
@@ -433,29 +411,6 @@ func (a *Application) operatorOperationsCommand(c *gin.Context, op organization.
 		})
 		jsonResponse(c, result, e)
 		return true
-	case "alerts":
-		raw, ok := decodeConfiguration(c)
-		if !ok {
-			return true
-		}
-		var in riskRuleInput
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&in) != nil {
-			handleError(c, operations.ErrInvalid)
-			return true
-		}
-		rule, valid := in.rule(op.ID)
-		if !valid {
-			handleError(c, operations.ErrInvalid)
-			return true
-		}
-		result, e := a.command(c, "risk-rule:"+op.ID, in, func(tx *gorm.DB) (any, error) {
-			out, e := a.Operations.SaveRiskRuleTx(ctx, tx, actor, rule, in.ExpectedVersion)
-			return gin.H{"id": out.ID, "status": "saved", "version": out.Version}, e
-		})
-		jsonResponse(c, result, e)
-		return true
 	}
 	return false
 }
@@ -469,18 +424,6 @@ func (a *Application) operatorOperationsRowCommand(c *gin.Context, op organizati
 			return true
 		}
 		e = a.Operations.ReadNotification(ctx, actor, op.ID, c.Param("id"))
-	case resource == "notifications" && action == "retry":
-		var empty struct{}
-		if !body(c, &empty) {
-			return true
-		}
-		e = a.Operations.RetryDelivery(ctx, actor, op.ID, c.Param("id"))
-	case resource == "reconciliation" && action == "resolve":
-		var in struct{ Adjustment, Reason string }
-		if !body(c, &in) {
-			return true
-		}
-		e = a.Operations.ResolveDiscrepancy(ctx, actor, op.ID, c.Param("id"), in.Adjustment, in.Reason)
 	case resource == "invoices" && action == "register":
 		var in struct {
 			State            string `json:"state"`
@@ -608,7 +551,7 @@ func (a *Application) labelNotificationRecipients(c *gin.Context, operator, acto
 		}
 	}
 	mayEmail := false
-	for _, permission := range []string{"customers.read", "refunds.manage", "withdrawals.manage"} {
+	for _, permission := range []string{"customers.read", "withdrawals.manage"} {
 		if a.Organization.RequirePermission(c.Request.Context(), nil, actor, operator, permission) == nil {
 			mayEmail = true
 			break

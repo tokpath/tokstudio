@@ -3,27 +3,9 @@ package incentives
 import (
 	"context"
 
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-
-func (s *Service) ObserveGrantEvent(ctx context.Context, tx *gorm.DB, grant ledger.Grant, event ledger.GrantEvent) error {
-	if event.PaidMoney.IsZero() {
-		return nil
-	}
-	if event.Kind != "usage" && event.Kind != "expiry" {
-		return ErrInvalidInput
-	}
-	if tx == nil {
-		return ErrInvalidInput
-	}
-	instant, err := s.BusinessInstant(ctx, tx)
-	if err != nil {
-		return err
-	}
-	return s.AccrueGrantEvent(ctx, tx, GrantEventInput{EventID: event.ID, OperatorID: grant.OperatorID, CustomerID: grant.CustomerID, OrderID: grant.OrderID, Kind: event.Kind, PaidMoney: event.PaidMoney, OccurredAt: event.CreatedAt, BusinessSequence: instant.Sequence})
-}
 
 type EventEnqueuer interface {
 	EnqueueIncentiveEvent(context.Context, *gorm.DB, Event) error

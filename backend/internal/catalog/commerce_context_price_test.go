@@ -57,7 +57,7 @@ func TestContextPriceSelectsOneTierBeforeCacheFallback(t *testing.T) {
 	}
 }
 
-func TestContextPriceReservationAndCoverageAcrossThresholds(t *testing.T) {
+func TestContextPriceReservationAcrossThresholds(t *testing.T) {
 	profile := modelruntime.DefaultBilling(modelruntime.Chat)
 	price := ResolvedPrice{ModelID: "model", FactorNumerator: "1", FactorDenominator: "1", Components: []ComponentRate{
 		{Key: "input", Unit: "token", Per: "1", Rate: "1"},
@@ -78,30 +78,17 @@ func TestContextPriceReservationAndCoverageAcrossThresholds(t *testing.T) {
 		t.Fatal("reservation dropped the still-reachable short price", reserved, err)
 	}
 
-	supply := price
-	supply.ContextTiers = []ContextPriceTier{{AboveInputTokens: 8, Rates: map[string]string{"input": "0", "cache": "8", "output": "0"}}}
-	factor, err := CoverageFactor(price, supply)
-	if err != nil || factor.Cmp(big.NewRat(2, 1)) != 0 {
-		t.Fatal("coverage should compare prices in the same context", factor, err)
-	}
-	supply.ContextTiers[0].AboveInputTokens = 7
-	if _, err := CoverageFactor(price, supply); !errors.Is(err, ErrUnboundedCoverage) {
-		t.Fatal("uncovered context between supply and retail thresholds", err)
-	}
 }
 
-func TestContextPriceFollowsAndPublishesAnImmutableSchedule(t *testing.T) {
+func TestContextPricePublishesAnImmutableSchedule(t *testing.T) {
 	at := time.Now().UTC()
-	supply := PriceScope{Kind: "supply", SellerID: "platform", BuyerID: "oem"}
-	retail := PriceScope{Kind: "retail", SellerID: "oem"}
-	base := priceAt("supply", supply, at, "2")
+	retail := PriceScope{Kind: "retail", SellerID: "platform"}
+	base := priceAt("platform", retail, at, "3")
 	base.Rule.ContextTiers = []ContextPriceTier{
-		{AboveInputTokens: 200000, Rates: map[string]string{"input": "5"}},
+		{AboveInputTokens: 200000, Rates: map[string]string{"input": "7.5"}},
 		{AboveInputTokens: 300000, Rates: map[string]string{}},
 	}
-	follow := priceAt("retail", retail, at, "1")
-	follow.Rule = PriceRule{Mode: "follow", Follow: &supply, Multiplier: "1.5"}
-	resolver := PriceResolver{Source: priceFacts{base, follow}}
+	resolver := PriceResolver{Source: priceFacts{base}}
 	price, err := resolver.Resolve(t.Context(), retail, base.ModelID, at)
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +105,7 @@ func TestContextPriceFollowsAndPublishesAnImmutableSchedule(t *testing.T) {
 	model := PublicModel{ID: base.ModelID, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
 	public, err := publicPriceComponents(model, snapshot)
 	want := []PublicContextPriceTier{{AboveInputTokens: 200000, AmountATG: "7.5"}, {AboveInputTokens: 300000, AmountATG: "3"}}
-	if err != nil || len(public) != 1 || public[0].AmountATG != "3" || !reflect.DeepEqual(public[0].ContextTiers, want) || len(snapshot.Lineage) != 2 {
+	if err != nil || len(public) != 1 || public[0].AmountATG != "3" || !reflect.DeepEqual(public[0].ContextTiers, want) || len(snapshot.Lineage) != 1 {
 		t.Fatal("public price or accepted follow terms lost their tiers", public, snapshot.Lineage, err)
 	}
 	terms, err := priceTerms(model, snapshot, public)

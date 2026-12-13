@@ -22,7 +22,7 @@ it("marks every unread customer notice from the notification page", async () => 
   vi.stubGlobal("fetch", fetch);
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={cache}><Notifications /></QueryClientProvider>);
-  expect(screen.getByText(/自动续费资金不足时会向已验证邮箱发送提醒/)).toBeTruthy();
+  expect(screen.getByText(/在这里查看账户和服务通知/)).toBeTruthy();
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(await screen.findByText("站内", { exact: true })).toBeTruthy();
   expect(screen.queryByText("邮件：", { exact: true })).toBeNull();

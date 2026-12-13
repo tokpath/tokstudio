@@ -20,7 +20,7 @@ func TestPostgresPublishedPoolDescriptionFollowsPlatformEdits(t *testing.T) {
 		mustOK(t, status, result)
 		return result
 	}
-	created := save(map[string]any{"name": "Standard", "description": "适合文本应用。\n支持流式输出。"})
+	created := save(map[string]any{"name": "Standard", "group_name": "Premium", "forwarding": "direct", "description": "适合文本应用。\n支持流式输出。"})
 	id := created["id"].(string)
 	viewer := *f
 	viewer.client = &http.Client{}
@@ -31,7 +31,7 @@ func TestPostgresPublishedPoolDescriptionFollowsPlatformEdits(t *testing.T) {
 		for _, raw := range result["items"].([]any) {
 			item := raw.(map[string]any)
 			if item["id"] == id {
-				if !published || item["name"] != name || item["description"] != description {
+				if item["group_name"] != "Premium" || item["models"] == nil || item["forwarding"] != nil || !published || item["name"] != name || item["description"] != description {
 					t.Fatalf("unexpected storefront pool: %v", item)
 				}
 				return

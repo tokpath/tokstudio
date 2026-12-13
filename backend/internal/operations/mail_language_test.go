@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 )
 
@@ -40,67 +39,5 @@ func TestMailLanguageMigrationPreservesExistingPreferences(t *testing.T) {
 	}
 	if err := db.Exec(`UPDATE operations_preferences SET language='xx'`).Error; err == nil {
 		t.Fatal("migration removed language validation")
-	}
-}
-
-func TestNotificationMailLanguagePreservesConsentScopeAndAuthoredContent(t *testing.T) {
-	s, _, _, operator, customer := opsFixture(t)
-	ctx := t.Context()
-	box := &languageMailBox{}
-	s.Mail = box
-	if _, err := s.SetPreferences(ctx, customer, operator, true, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetMailLanguage(ctx, customer, uuid.NewString(), "en"); err == nil {
-		t.Fatal("other operator accepted")
-	}
-	if err := s.SetMailLanguage(ctx, customer, operator, "xx"); err == nil {
-		t.Fatal("invalid language accepted")
-	}
-	for _, locale := range []string{"zh", "en", "ja", "ru", "hi", "ms", "th"} {
-		if err := s.SetMailLanguage(ctx, customer, operator, locale); err != nil {
-			t.Fatal(err)
-		}
-		pref, err := s.Preferences(ctx, customer, operator)
-		if err != nil || !pref.Marketing || pref.UsageEmail || pref.Language != locale {
-			t.Fatal("language changed consent", pref, err)
-		}
-		subscription := upcomingFundingFixture(operator, customer)
-		if err := s.NotifyAdvanceRenewalShortfall(ctx, nil, subscription); err != nil {
-			t.Fatal(err)
-		}
-		var notice Notification
-		if err := s.DB.First(&notice, "reference=?", "subscription:"+subscription.ID).Error; err != nil {
-			t.Fatal(err)
-		}
-		if notice.Title != "续费资金不足提醒" {
-			t.Fatal("stored notification source changed", notice.Title)
-		}
-		if deliveries, err := s.RunNotifications(ctx, 1); err != nil || len(deliveries) != 1 || deliveries[0].State != "accepted" {
-			t.Fatal(deliveries, err)
-		}
-		got := box.messages[len(box.messages)-1]
-		if got.Subject != httpx.LocalizedText(locale, notice.Title) || got.Text != httpx.LocalizedText(locale, notice.Body) {
-			t.Fatal(locale, got)
-		}
-	}
-	// Updating subscriptions must preserve the language selected in the UI.
-	if _, err := s.SetPreferences(ctx, customer, operator, false, true); err != nil {
-		t.Fatal(err)
-	}
-	pref, err := s.Preferences(ctx, customer, operator)
-	if err != nil || pref.Language != "th" {
-		t.Fatal(pref, err)
-	}
-	authored := "付款已完成。This is operator-authored text."
-	notice, err := s.Emit(ctx, nil, Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "notice:authored", Category: "mandatory", Severity: "info", Title: "付款已完成", Body: authored})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if notice.Title != "付款已完成" || notice.Body != authored {
-		t.Fatal("authored content translated", notice)
-	}
-	if deliveries, err := s.RunNotifications(ctx, 1); err != nil || len(deliveries) != 0 {
-		t.Fatal("authored notice sent by email", deliveries, err)
 	}
 }

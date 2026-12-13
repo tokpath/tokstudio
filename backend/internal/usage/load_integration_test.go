@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"gorm.io/gorm"
 )
 
 type loadSpanMetrics struct {
@@ -95,37 +95,16 @@ func TestExternalConcurrentCallingAndSalesSoak(t *testing.T) {
 	}
 	sqlDB.SetMaxOpenConns(32)
 	sqlDB.SetMaxIdleConns(32)
-	c := commerce.New(f.db)
-	c.SetSalesCoverage(f.coop)
-	c.SetMarketing(inc)
-	q, e := c.PublishPackage(f.ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.owner, OperatorID: f.operator, Name: "Load package", TermsReference: "load-terms", Timezone: "UTC", PriceMoney: d("1"), GiftATG: d("999.99375"), Period: ledger.Month, NewPurchaseEnabled: true})
-	if e != nil {
-		t.Fatal(e)
-	}
-	top, e := c.CreateTopUpOrder(f.ctx, nil, commerce.CreateTopUpInput{CustomerID: f.customer, OperatorID: f.operator, BusinessKey: "load-wallet", ExpectedOwnershipVersion: 1, AmountMoney: d("1000000")})
-	if e != nil {
-		t.Fatal(e)
-	}
-	gross, zero := d("1000000"), ledger.Zero()
-	receipt, e := c.RecordManualReceipt(f.ctx, nil, f.owner, commerce.VerifiedReceipt{OperatorID: f.operator, ProviderReceiptID: "load-synthetic-bank", GrossMoney: gross, NetMoney: &gross, FeeMoney: &zero, Currency: "USD", OriginalAmount: "1000000", RecipientReference: "synthetic-merchant", PayerReference: "synthetic-payer", ValuationEvidence: "USD original", VerificationEvidence: "isolated test bank statement", PaidAt: &top.CreatedAt, SettledAt: &top.CreatedAt})
-	if e != nil {
-		t.Fatal(e)
-	}
-	if _, e = c.AllocateReceipt(f.ctx, nil, commerce.AllocateReceiptInput{ActorStaffID: f.owner, OperatorID: f.operator, BusinessKey: "fund-load-wallet", ReceiptID: receipt.ID, OrderID: top.ID, AmountMoney: gross}); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = c.Fulfill(f.ctx, nil, top.ID, f.owner); e != nil {
-		t.Fatal(e)
-	}
 	buy := func(ctx context.Context, key string) error {
-		o, e := c.CreateOrder(ctx, nil, commerce.CreateOrderInput{CustomerID: f.customer, OperatorID: f.operator, QuoteID: q.ID, BusinessKey: key, ExpectedOwnershipVersion: 1, InternalMoney: d("1")})
-		if e != nil {
-			return e
-		}
-		_, e = c.Fulfill(ctx, nil, o.ID, f.owner)
-		return e
+		return f.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			at := time.Now().UTC()
+			if _, err := f.l.IssueGrant(ctx, tx, ledger.GrantInput{OperatorID: f.operator, CustomerID: f.customer, OrderID: key, BusinessKey: key, ActorID: f.owner, Reason: "load", PaidMoney: d("1"), EffectiveAt: at, Sources: []ledger.GrantSource{{Kind: "paid", Amount: d("100")}}}); err != nil {
+				return err
+			}
+			return inc.RecordPurchase(ctx, tx, f.operator, f.customer, d("100"), at)
+		})
 	}
-	if e = buy(f.ctx, "opening-package"); e != nil {
+	if e = buy(f.ctx, "opening-sale"); e != nil {
 		t.Fatal(e)
 	}
 	runtime, e := modelruntime.NewBifrost(f.ctx, modelruntime.BifrostConfig{Providers: []string{"openai"}, AllowTestLoopback: true, Credentials: f.cat, EndpointGuard: func(_ context.Context, target string) error {

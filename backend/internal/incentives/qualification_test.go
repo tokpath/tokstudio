@@ -12,19 +12,16 @@ import (
 	"gorm.io/gorm"
 )
 
-func TestPostgresManualQualificationStartsAtGrantAndDoesNotReplayEarlierCommission(t *testing.T) {
+func TestPostgresManualQualificationStartsAtGrantForTargetCustomer(t *testing.T) {
 	f := setup(t)
 	target := f.register(t, "manual-qualification@example.test", "")
 	unrelated := f.register(t, "unrelated-qualification@example.test", "")
-	child := f.register(t, "manual-qualification-child@example.test", target.InviteCode)
-	order := f.buy(t, child.Customer.ID, "manual-grant-order", "100", ActivitySelection{})
-	earlier := f.consume(t, child.Customer.ID, "40", true)
 	var before, after time.Time
 	if err := f.db.Raw("SELECT clock_timestamp()").Scan(&before).Error; err != nil {
 		t.Fatal(err)
 	}
 	q, err := f.s.GrantQualification(f.ctx, nil, f.owner, f.operator, target.Customer.ID, "approved promotion partnership")
-	if err != nil || q.AcquiredAt == nil || q.AcquisitionSource != "manual" || !q.ConfirmedMoney.IsZero() {
+	if err != nil || q.AcquiredAt == nil || q.AcquisitionSource != "manual" || !q.PaidATG.IsZero() {
 		t.Fatal("unexpected qualification", q, err)
 	}
 	if err = f.db.Raw("SELECT clock_timestamp()").Scan(&after).Error; err != nil {
@@ -33,23 +30,8 @@ func TestPostgresManualQualificationStartsAtGrantAndDoesNotReplayEarlierCommissi
 	if q.AcquiredAt.Before(before) || q.AcquiredAt.After(after) || q.AcquiredPolicyID == nil || *q.AcquiredPolicyID != f.policy.ID {
 		t.Fatal("incorrect acquisition time or policy", q, before, after)
 	}
-	if other, err := f.s.GetQualification(f.ctx, nil, f.operator, unrelated.Customer.ID); err != nil || other.AcquiredAt != nil {
+	if other, _, err := f.s.PromotionStatus(f.ctx, nil, f.operator, unrelated.Customer.ID, time.Now()); err != nil || other.AcquiredAt != nil {
 		t.Fatal("qualification affected another customer", other, err)
-	}
-	// Replaying an already-settled usage event after the grant still uses its
-	// original business time for eligibility.
-	for _, event := range earlier {
-		if err = f.s.AccrueGrantEvent(f.ctx, nil, GrantEventInput{
-			EventID: event.ID, OperatorID: f.operator, CustomerID: child.Customer.ID, OrderID: order.ID,
-			Kind: event.Kind, PaidMoney: event.PaidMoney, OccurredAt: event.CreatedAt,
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	f.consume(t, child.Customer.ID, "60")
-	entries, err := f.s.CommissionEntries(f.ctx, nil, f.operator, target.Customer.ID)
-	if err != nil || len(entries) != 1 || entries[0].AmountMoney.Cmp(d("9")) != 0 || entries[0].CreatedAt.Before(*q.AcquiredAt) {
-		t.Fatal("expected only commission for paid usage following the grant", entries, err)
 	}
 }
 
@@ -120,18 +102,17 @@ func TestPostgresManualQualificationConcurrentRetryKeepsOneAuditAndRiskState(t *
 
 func TestPostgresManualQualificationPreservesEarlierAutomaticAcquisition(t *testing.T) {
 	f := setup(t)
-	if _, err := f.s.SetPolicy(f.ctx, nil, f.owner, f.operator, PolicyInput{ExpectedVersion: 1, ThresholdMoney: d("200"), RewardValiditySeconds: 3600}); err != nil {
+	if _, err := f.s.SetPolicy(f.ctx, nil, f.owner, f.operator, PolicyInput{ExpectedVersion: 1, ThresholdATG: d("200")}); err != nil {
 		t.Fatal(err)
 	}
 	customer := f.register(t, "automatic-before-manual@example.test", "").Customer
-	f.buy(t, customer.ID, "automatic-before-manual-order", "100", ActivitySelection{})
-	f.consume(t, customer.ID, "100")
-	policy, err := f.s.SetPolicy(f.ctx, nil, f.owner, f.operator, PolicyInput{ExpectedVersion: 2, ThresholdMoney: d("100"), RewardValiditySeconds: 3600})
+	f.purchase(t, customer.ID, "100")
+	policy, err := f.s.SetPolicy(f.ctx, nil, f.owner, f.operator, PolicyInput{ExpectedVersion: 2, ThresholdATG: d("100")})
 	if err != nil {
 		t.Fatal(err)
 	}
 	q, err := f.s.GrantQualification(f.ctx, nil, f.owner, f.operator, customer.ID, "requested after qualification threshold changed")
-	if err != nil || q.AcquiredAt == nil || !q.AcquiredAt.Equal(policy.EffectiveAt) || q.AcquisitionSource != "automatic" || q.ConfirmedMoney.Cmp(d("100")) != 0 {
+	if err != nil || q.AcquiredAt == nil || !q.AcquiredAt.Equal(policy.EffectiveAt) || q.AcquisitionSource != "automatic" || q.PaidATG.Cmp(d("100")) != 0 {
 		t.Fatal("natural qualification was overwritten or delayed", q, err)
 	}
 	var manualEvents int64
@@ -198,8 +179,8 @@ func TestPostgresQualificationSourceMigrationPreservesAcquisitionHistory(t *test
 	}
 	_, migrations := Migrations()
 	applyFixtureMigrations(t, f.db, migrations, migration, "")
-	current, err := f.s.GetQualification(f.ctx, nil, f.operator, q.ID)
-	if err != nil || current.AcquiredAt == nil || !current.AcquiredAt.Equal(q.RegisteredAt) || current.AcquiredPolicyID == nil || *current.AcquiredPolicyID != p.ID || current.AcquisitionSource != "automatic" || current.ConfirmedMoney.Cmp(d("80")) != 0 {
+	current, _, err := f.s.PromotionStatus(f.ctx, nil, f.operator, q.ID, time.Now())
+	if err != nil || current.AcquiredAt == nil || !current.AcquiredAt.Equal(q.RegisteredAt) || current.AcquiredPolicyID == nil || *current.AcquiredPolicyID != p.ID || current.AcquisitionSource != "automatic" || current.PaidATG.Cmp(d("64")) != 0 {
 		t.Fatal("migration rewrote existing acquisition", current, err)
 	}
 }
@@ -210,9 +191,43 @@ func TestPostgresCurrentIncentivePoliciesSupportReadOnlyTransactions(t *testing.
 		if _, err := f.s.CurrentPolicy(f.ctx, tx, f.operator); err != nil {
 			return err
 		}
-		_, err := f.s.CurrentWithdrawalPolicy(f.ctx, tx, f.operator)
+		_, _, err := f.s.PromotionStatus(f.ctx, tx, f.operator, uuid.NewString(), time.Now())
 		return err
 	}, &sql.TxOptions{ReadOnly: true}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func (f fixture) channel(t *testing.T) (fixture, string) {
+	t.Helper()
+	c, e := f.org.CreateOperator(f.ctx, nil, organization.CreateOperatorInput{ActorStaffID: f.owner, ParentOperatorID: f.operator, Kind: organization.Channel, Name: "Channel"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	owner := uuid.NewString()
+	invite, e := f.org.InviteStaff(f.ctx, nil, f.owner, c.Operator.ID, "channel-owner@example.test", "owner")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = f.org.AcceptStaffInvitation(f.ctx, nil, invite.Token, organization.VerifiedStaff{ID: owner, Email: invite.Email, EmailVerified: true}); e != nil {
+		t.Fatal(e)
+	}
+	for _, feature := range []organization.BusinessFeature{organization.Registration, organization.NewPurchase, organization.Activity} {
+		st, e := f.org.GetBusinessStatus(f.ctx, nil, c.Operator.ID)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if _, e = f.org.SetBusinessStatus(f.ctx, nil, organization.SetBusinessStatusInput{ActorStaffID: owner, OperatorID: c.Operator.ID, Feature: feature, Enabled: true, ExpectedVersion: st.Version, EvidenceReference: "test readiness"}, ready{}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	p, e := f.s.SetPolicy(f.ctx, nil, owner, c.Operator.ID, PolicyInput{ThresholdATG: d("60"), DirectRate: d("0.15"), IndirectRate: d("0.05")})
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.operator = c.Operator.ID
+	f.owner = owner
+
+	f.policy = p
+	return f, c.InviteCode
 }

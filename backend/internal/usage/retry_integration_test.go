@@ -11,7 +11,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
-func TestExternalFailedAttemptRetriesSameModelAndPreservesAcceptedSupplierPrice(t *testing.T) {
+func TestExternalFailedAttemptRetriesSameModelAndPreservesAcceptedPlatformPrice(t *testing.T) {
 	if os.Getenv("TOKENHUB_MODEL_MOCK_URL") == "" {
 		t.Skip("separately deployed model mock required")
 	}
@@ -35,14 +35,10 @@ func TestExternalFailedAttemptRetriesSameModelAndPreservesAcceptedSupplierPrice(
 	if e := f.cat.SaveUpstream(f.ctx, f.operator, upstream, 0); e != nil {
 		t.Fatal(e)
 	}
-	costSource := f.cat.Costs.(*testCostCatalog)
 	changed := false
 	ex, e := f.s.Execute(f.ctx, f.key.Key, "retry-at-original-price", request(t, true), func(_ context.Context, event modelruntime.Event) error {
 		if !changed && len(event.Data) > 0 {
 			changed = true
-			// A real streamed result is already in flight when the supplier's
-			// new price arrives. Neither its accepted cost nor retail may move.
-			costSource.rate = .1
 			return nil
 		}
 		return nil
@@ -54,8 +50,8 @@ func TestExternalFailedAttemptRetriesSameModelAndPreservesAcceptedSupplierPrice(
 	if e = f.db.Where("request_id=?", ex.Request.ID).Order("started_at,id").Find(&attempts).Error; e != nil || len(attempts) != 2 {
 		t.Fatal("expected exactly one failed and one successful actual attempt", attempts, e)
 	}
-	if attempts[0].CostStatus != "pending" || attempts[0].ReferenceCostAmount != nil || attempts[1].CostStatus != "confirmed" || attempts[1].ReferenceCostAmount == nil || *attempts[1].ReferenceCostAmount != "0.017" || attempts[1].ReferenceCostCurrency != "USD" {
-		t.Fatal("unknown cost must remain pending; accepted supplier price must remain fixed", attempts)
+	if attempts[0].CostStatus != "manual" || attempts[1].CostStatus != "manual" {
+		t.Fatal("retries must not enqueue supplier costing", attempts)
 	}
 	replay, e := f.s.Execute(f.ctx, f.key.Key, "retry-at-original-price", request(t, true), func(context.Context, modelruntime.Event) error { return nil })
 	if (e != nil && !errors.Is(e, ErrResultUnavailable)) || !replay.Replay {

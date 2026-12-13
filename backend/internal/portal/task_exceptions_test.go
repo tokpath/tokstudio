@@ -46,7 +46,7 @@ func TestPostgresCompletedMaintenancePruningPreservesOutcomeAndException(t *test
 	exhausted := f.taskFixture(t, "portal-maintenance", "retention", "retention:subject:2", "completed", true, old.Add(time.Minute), `{}`)
 	checkpoint := f.taskFixture(t, "portal-maintenance", "retention", "retention:subject:3", "completed", false, old.Add(2*time.Minute), `{}`)
 	current := f.taskFixture(t, "portal-maintenance", "retention", "retention:subject:4", "pending", false, old.Add(3*time.Minute), `{}`)
-	business := f.taskFixture(t, "portal-maintenance", "package_change", "package_change:subject:1", "completed", false, old, `{}`)
+	business := f.taskFixture(t, "portal-maintenance", "registration_reward", "registration_reward:subject:1", "completed", false, old, `{}`)
 	f.taskScheduleFixture(t, "subject", current, `{}`)
 	completed := []string{plain.ID, exhausted.ID, checkpoint.ID, business.ID}
 	if err := f.a.DB.Model(&jobs.Job{}).Where("id IN ?", completed).Update("completed_at", old).Error; err != nil {
@@ -124,7 +124,7 @@ func TestPostgresTerminalWorkerHistoryPruningRetainsUnsettledSchedules(t *testin
 	}
 }
 
-func TestPostgresTerminalUsageAndDeliveryHistoryLeaveBusinessFactsIntact(t *testing.T) {
+func TestPostgresTerminalUsageAndImageHistoryLeaveBusinessFactsIntact(t *testing.T) {
 	f := setupPortal(t)
 	ctx := t.Context()
 	customer, secret := f.modelTaskClient(t, "task-retention@example.test")
@@ -148,17 +148,6 @@ func TestPostgresTerminalUsageAndDeliveryHistoryLeaveBusinessFactsIntact(t *test
 		}
 		return id
 	}
-	order := func(status string) string {
-		t.Helper()
-		id := uuid.NewString()
-		mustPartitionExec(t, f.a.DB, `INSERT INTO commerce_orders
- (id,operator_id,original_operator_id,brand_id,customer_id,ownership_version,original_ownership_version,business_key,fingerprint,kind,
-  due_money,paid_atg,package_gift_atg,merchant_gift_atg,kol_gift_atg,internal_money,commission_money,
-  internal_status,coverage_status,status,period,timezone,expires_at,created_at)
- VALUES (?,?,?,?,?,1,1,?,'fixture','package',1,1,0,0,0,0,0,'none','none',?,'lifetime','UTC',?,?)`,
-			id, operator, operator, brand, customer, id, status, now.Add(time.Minute), now)
-		return id
-	}
 	type sample struct {
 		kind, source, id, state string
 		remove                  bool
@@ -168,9 +157,6 @@ func TestPostgresTerminalUsageAndDeliveryHistoryLeaveBusinessFactsIntact(t *test
 		{"usage", "usage_requests", request("awaiting_usage", false), "awaiting_usage", false},
 		{"image_task", "usage_requests", request("free", true), "free", true},
 		{"image_task", "usage_requests", request("executing", true), "executing", false},
-		{"delivery", "commerce_orders", order("completed"), "completed", true},
-		{"delivery", "commerce_orders", order("closed"), "closed", true},
-		{"delivery", "commerce_orders", order("exception"), "exception", false},
 	}
 	for _, sample := range samples {
 		queue := "portal-maintenance"
@@ -182,17 +168,17 @@ func TestPostgresTerminalUsageAndDeliveryHistoryLeaveBusinessFactsIntact(t *test
 		mustPartitionExec(t, f.a.DB, `UPDATE durable_jobs SET completed_at=? WHERE id=?`, old, job.ID)
 		f.taskScheduleFixture(t, sample.id, job, payload)
 	}
-	// A terminal order with a still-pending technical cycle retains its schedule
+	// A terminal request with a still-pending technical cycle retains its schedule
 	// even when its earlier successful cycle is past the retention cutoff.
-	guarded := order("closed")
+	guarded := request("failed", false)
 	payload := fmt.Sprintf(`{"id":%q}`, guarded)
-	previous := f.taskFixture(t, "portal-maintenance", "delivery", "delivery:"+guarded+":1", "completed", false, old, payload)
+	previous := f.taskFixture(t, "portal-maintenance", "usage", "usage:"+guarded+":1", "completed", false, old, payload)
 	mustPartitionExec(t, f.a.DB, `UPDATE durable_jobs SET completed_at=? WHERE id=?`, old, previous.ID)
-	pending := f.taskFixture(t, "portal-maintenance", "delivery", "delivery:"+guarded+":2", "pending", false, old, payload)
+	pending := f.taskFixture(t, "portal-maintenance", "usage", "usage:"+guarded+":2", "pending", false, old, payload)
 	f.taskScheduleFixture(t, guarded, pending, payload)
 	removed, err := f.a.pruneTerminalObjectJobs(ctx, cutoff, 10)
-	if err != nil || removed != 4 {
-		t.Fatalf("expected four completed technical jobs to be pruned, got %d (%v)", removed, err)
+	if err != nil || removed != 2 {
+		t.Fatalf("expected two completed technical jobs to be pruned, got %d (%v)", removed, err)
 	}
 	for _, sample := range samples {
 		var plans int64
@@ -224,9 +210,9 @@ func TestPostgresTaskExceptionsGroupCurrentFailuresAndGuardRecovery(t *testing.T
 	retrying := f.taskFixture(t, "portal-maintenance", "retention", "retention:retrying:2", "pending", false, now.Add(4*time.Minute), `{}`)
 	f.taskScheduleFixture(t, "retrying", retrying, `{}`)
 	// Separate one-off work must never be collapsed just because the kind matches.
-	one := f.taskFixture(t, "portal-price-check", "coverage", "price-one", "dead", true, now.Add(5*time.Minute), `{"model_id":"public-model-one"}`)
-	f.taskFixture(t, "portal-price-check", "coverage", "price-two", "dead", true, now.Add(5*time.Minute), `{"model_id":"public-model-two"}`)
-	f.taskFixture(t, "portal-price-check", "coverage", "completed", "completed", true, now.Add(6*time.Minute), `{}`)
+	one := f.taskFixture(t, "portal-incentive-notifications", "incentive_notification", "notification-one", "dead", true, now.Add(5*time.Minute), `{}`)
+	f.taskFixture(t, "portal-incentive-notifications", "incentive_notification", "notification-two", "dead", true, now.Add(5*time.Minute), `{}`)
+	f.taskFixture(t, "portal-incentive-notifications", "incentive_notification", "completed", "completed", true, now.Add(6*time.Minute), `{}`)
 	f.taskFixture(t, "portal-mail", "verification", "normal-retry", "pending", false, now.Add(7*time.Minute), `{}`)
 	if err := f.a.DB.Model(&jobs.Job{}).Where("id=?", one.ID).Update("last_error", "secret-provider-response-must-not-leak").Error; err != nil {
 		t.Fatal(err)
@@ -286,21 +272,20 @@ func TestPostgresTaskExceptionsGroupCurrentFailuresAndGuardRecovery(t *testing.T
 	}
 }
 
-func TestPostgresTaskExceptionsRespectScopeAndRetiredSchedules(t *testing.T) {
+func TestPostgresTaskExceptionsRespectScope(t *testing.T) {
 	f := setupPortal(t)
 	roles := f.seedPaymentOperatorRoles(t)
 	op := f.a.Installation.OperatorID
-	for i, target := range []string{op, roles[0]["operator"]} {
-		payload := fmt.Sprintf(`{"operator_id":%q}`, target)
-		job := f.taskFixture(t, "portal-maintenance", "risks", "risks:"+target+":1", "dead", true, time.Now().Add(time.Duration(i)*time.Second), payload)
-		f.taskScheduleFixture(t, target, job, payload)
-	}
+	target := roles[0]["operator"]
+	payload := fmt.Sprintf(`{"operator_id":%q}`, target)
+	job := f.taskFixture(t, "portal-maintenance", "restriction_reviews", "restriction_reviews:"+target+":1", "dead", true, time.Now(), payload)
+	f.taskScheduleFixture(t, target, job, payload)
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	status, out, _ := f.call(t, "GET", "/v1/operators/"+op+"/jobs", nil, "")
 	mustOK(t, status, out)
 	rows := out["items"].([]any)
 	if len(rows) != 1 || rows[0].(map[string]any)["values"].(map[string]any)["impact_name"] != "Payment oem" {
-		t.Fatal("wrong responsibility label or retired platform risk exposed", out)
+		t.Fatal("expected one failure with the responsible operator", out)
 	}
 	id := rows[0].(map[string]any)["id"].(string)
 	for _, role := range roles {

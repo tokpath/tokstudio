@@ -120,14 +120,6 @@ export function pricingEditorSchemas(operation: Operation, operatorID: string) {
   return { billingSchema, priceSchema };
 }
 
-export function priceTargetID(price: RecordValue) {
-  return String(pricingObject(price.scope).buyer_id || "");
-}
-
-export function priceTargetScope(operatorID: string, targetID: string): RecordValue {
-  return targetID ? { kind: "supply", seller_id: operatorID, buyer_id: targetID } : { kind: "retail", seller_id: operatorID };
-}
-
 export function modelPriceBooks(row: Entity): PriceBook[] {
   return records(row.values.price_books).flatMap(book => {
     const price = pricingObject(book.price);
@@ -148,23 +140,12 @@ export function inheritedModelPriceBooks(row: Entity): PriceBook[] {
   });
 }
 
-function isPricingPlan(book: PriceBook) {
-  return !!book.changeID || !!book.operations?.length;
+export function pricingPlan(book?:PriceBook){
+ return book?.changeID || book?.operations?.length ? book : undefined;
 }
-
-export function priceBookForTarget(books: PriceBook[], targetID: string, layer: string): PriceBook | undefined {
-  const candidates = books.filter(book => priceTargetID(book.price) === targetID && (book.price.layer || "regular") === layer);
-  return candidates.find(isPricingPlan) ?? candidates.find(book => book.status === "active") ?? candidates[0];
-}
-
-export function selectedPriceBooks(books: PriceBook[], targets: string[], layer: string) {
-  const selectedBooks = targets.map(target => priceBookForTarget(books, target, layer));
-  const pending = selectedBooks.find(book => book && isPricingPlan(book));
-  const plannedTargets = pending?.changeID
-    ? books.filter(book => book.changeID === pending.changeID).map(book => priceTargetID(book.price))
-    : pending ? [priceTargetID(pending.price)] : [];
-  const plan = plannedTargets.length === targets.length && plannedTargets.every(target => targets.includes(target)) ? pending : undefined;
-  return { selectedBooks, plannedTargets, plan };
+export function priceBookForLayer(books:PriceBook[],layer:string) {
+ const matches=books.filter(item=>(item.price.layer || "regular")===layer);
+ return matches.find(pricingPlan) ?? matches.find(item=>item.status==="active") ?? matches[0];
 }
 
 function decimalIdentity(value?: JSONValue) {
@@ -182,23 +163,14 @@ export function priceDraftIdentity(price: RecordValue) {
     tier.above_input_tokens,
     Object.entries(pricingObject(tier.rates)).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => [key, decimalIdentity(value)]),
   ]);
-  return JSON.stringify([price.layer, price.ends_at || "", rule.mode, decimalIdentity(rule.multiplier), rates, tiers]);
+  return JSON.stringify([price.layer, price.ends_at || "", rule.mode, rates, tiers]);
 }
 
-export function priceEditorDraft(books: (PriceBook | undefined)[], layer: string, meters: RecordValue[]) {
-  const empty = projectPriceDraft({ layer, rule: { mode: "manual", components: [] } }, meters);
-  const drafts = books.map(book => {
-    if (!book) return empty;
-    const rule = pricingObject(book.price.rule);
-    return projectPriceDraft({ layer, rule: rule.mode === "follow"
-      ? { mode: "follow", multiplier: rule.multiplier ?? "1" } : { mode: "manual", components: records(rule.components), context_tiers: records(rule.context_tiers) },
-      ...(layer === "promotion" && book.price.ends_at && { ends_at: book.price.ends_at }),
-    }, meters);
-  });
-  const first = drafts[0] ?? empty;
-  const identity = priceDraftIdentity(first);
-  const mixed = drafts.slice(1).some(draft => priceDraftIdentity(draft) !== identity);
-  return { draft: mixed ? empty : first, mixed };
+export function priceEditorDraft(book: PriceBook|undefined,layer:string,meters: RecordValue[]) {
+ const rule=pricingObject(book?.price.rule);
+ return projectPriceDraft({layer,rule:{mode:"manual",components:records(rule.components),context_tiers:records(rule.context_tiers)},
+  ...(layer==="promotion" && book?.price.ends_at && {ends_at:book.price.ends_at})
+ },meters);
 }
 
 export function projectPriceDraft(draft: RecordValue, meters: RecordValue[]): RecordValue {

@@ -15,7 +15,7 @@ func (a *Application) tlsAsk(c *gin.Context) {
 		c.Status(403)
 		return
 	}
-	if a.officialHostname(host) {
+	if a.officialHostname(host) || a.internalHostname(host) {
 		c.Status(200)
 		return
 	}

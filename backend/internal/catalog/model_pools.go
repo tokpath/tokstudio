@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"unicode"
@@ -14,7 +15,15 @@ import (
 
 const DefaultModelPoolID = "00000000-0000-0000-0000-000000000001"
 
+const (
+	ForwardStandard = "standard"
+	ForwardDirect   = "direct"
+	ForwardInherit  = "inherit"
+)
+
 type ModelPool struct {
+	GroupName   string `json:"group_name"`
+	Forwarding  string `json:"forwarding"`
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -118,19 +127,26 @@ func (s CommerceCatalog) SaveModelPool(ctx context.Context, actor string, pool M
 		if current.Version != expected {
 			return false, ErrCatalogVersion
 		}
-		if pool.Name == current.Name && pool.Description == current.Description {
+		if pool.Name == current.Name && pool.Description == current.Description && pool.GroupName == current.GroupName && pool.Forwarding == current.Forwarding {
 			pool = current
 			return false, nil
 		}
 		pool.Version = expected + 1
 		return true, cat.DB.WithContext(ctx).Model(&current).Updates(map[string]any{
-			"name": pool.Name, "description": pool.Description, "version": pool.Version,
+			"name": pool.Name, "description": pool.Description, "group_name": pool.GroupName, "forwarding": pool.Forwarding, "version": pool.Version,
 		}).Error
 	})
 	return pool, err
 }
 
 func (pool *ModelPool) normalize() error {
+	pool.GroupName = strings.TrimSpace(pool.GroupName)
+	if pool.Forwarding == "" {
+		pool.Forwarding = ForwardStandard
+	}
+	if utf8.RuneCountInString(pool.GroupName) > 80 || strings.IndexFunc(pool.GroupName, unicode.IsControl) >= 0 || pool.Forwarding != ForwardStandard && pool.Forwarding != ForwardDirect {
+		return ErrInvalidInput
+	}
 	pool.Name, pool.Description = strings.TrimSpace(pool.Name), strings.TrimSpace(pool.Description)
 	if pool.Name == "" || utf8.RuneCountInString(pool.Name) > 200 || strings.IndexFunc(pool.Name, unicode.IsControl) >= 0 ||
 		utf8.RuneCountInString(pool.Description) > 1000 || strings.IndexFunc(pool.Description, func(r rune) bool {
@@ -180,8 +196,8 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 		query = query.Where("p.id=?", poolID)
 	}
 	if search = strings.ToLower(strings.TrimSpace(search)); search != "" {
-		query = query.Where(`(strpos(lower(p.name),?)>0 OR p.id=? OR EXISTS
-			(SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL AND strpos(lower(m.call_name),?)>0))`, search, search, search)
+		query = query.Where(`(strpos(lower(p.name),?)>0 OR strpos(lower(p.group_name),?)>0 OR p.id=? OR EXISTS
+			(SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL AND strpos(lower(m.call_name),?)>0))`, search, search, search, search)
 	}
 	if after != "" {
 		query = query.Where("p.id>?", after)
@@ -194,14 +210,26 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 	return items, err
 }
 
-func (s CommerceCatalog) PublishedPools(ctx context.Context, operator string) ([]ModelPool, error) {
+// PublicPool contains only discovery information. Call names are included so
+// searching across all authorized pools needs no per-pool price or route reads.
+type PublicPool struct {
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	GroupName   string          `json:"group_name"`
+	Description string          `json:"description"`
+	Models      json.RawMessage `json:"models"`
+}
+
+func (s CommerceCatalog) PublishedPools(ctx context.Context, operator string) ([]PublicPool, error) {
 	query, err := s.visiblePools(ctx, operator)
 	if err != nil {
 		return nil, err
 	}
-	pools := []ModelPool{}
-	err = query.Select("p.*").Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=p.id AND l.operator_id=? AND l.enabled", operator).
-		Order("lower(p.name),p.id").Scan(&pools).Error
+	pools := []PublicPool{}
+	err = query.Select(`p.id,p.name,p.group_name,p.description,
+ COALESCE((SELECT json_agg(m.call_name ORDER BY lower(m.call_name),m.call_name)
+ FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL AND m.definition->>'enabled'='true'),'[]') AS models`).Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=p.id AND l.operator_id=? AND l.enabled", operator).
+		Order("lower(p.group_name),lower(p.name),p.id").Scan(&pools).Error
 	return pools, err
 }
 

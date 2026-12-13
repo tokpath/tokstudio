@@ -1,7 +1,6 @@
 package usage
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -47,10 +46,7 @@ func TestPostgresKeyModelPoolsResolveSameNameAndPreserveLegacyKeys(t *testing.T)
 		Layer: "regular", EffectiveAt: time.Now().Add(-time.Minute), Published: true, Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{
 			{Key: "input", Unit: "token", Per: "1", Rate: "0.002"}, {Key: "output", Unit: "token", Per: "1", Rate: "0.002"}, {Key: "cache", Unit: "token", Per: "1", Rate: "0.002"},
 		}}}
-	if err = f.cat.PublishPrice(ctx, f.operator, price, func(ctx context.Context, tx *gorm.DB, _ catalog.PriceVersion) error {
-		_, err := f.coop.Coverage(ctx, tx, f.operator, time.Now().UTC())
-		return err
-	}); err != nil {
+	if err = f.cat.PublishPrice(ctx, f.operator, price); err != nil {
 		t.Fatal(err)
 	}
 	keySettings.ModelIDs = []string{model.CallName}

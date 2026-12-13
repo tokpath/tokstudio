@@ -7,25 +7,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
-func TestCacheWriteCoverageRespectsEachCapability(t *testing.T) {
-	chat, responses := modelruntime.DefaultBilling(modelruntime.Chat), modelruntime.DefaultBilling(modelruntime.Responses)
-	chat.Input[0].CacheWrite = []string{"5m"}
-	responses.Input[0].CacheWrite = []string{"1h"}
-	retail := ResolvedPrice{ModelID: "model", FactorNumerator: "1", FactorDenominator: "1", Components: []ComponentRate{
-		{Key: "input", Unit: "token", Per: "1", Rate: "4"},
-		{Key: "cache_write_1h", Unit: "token", Per: "1", Rate: "10"},
-	}}
-	supply := ResolvedPrice{ModelID: "model", FactorNumerator: "1", FactorDenominator: "1", Components: []ComponentRate{
-		{Key: "input", Unit: "token", Per: "1", Rate: "2"},
-		{Key: "cache_write_5m", Unit: "token", Per: "1", Rate: "80"},
-		{Key: "cache_write_1h", Unit: "token", Per: "1", Rate: "5"},
-	}}
-	factor, err := coverageFactor(retail, supply, []modelruntime.BillingProfile{chat, responses})
-	if err != nil || factor.RatString() != "20" {
-		t.Fatalf("coverage factor %v, error %v", factor, err)
-	}
-}
-
 func TestCacheWriteNoticesCompareEffectiveInsteadOfExplicitRates(t *testing.T) {
 	chat := modelruntime.DefaultBilling(modelruntime.Chat)
 	chat.Input[0].CacheWrite = []string{"all", "5m", "1h"}

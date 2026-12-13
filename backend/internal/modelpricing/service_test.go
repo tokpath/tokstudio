@@ -75,10 +75,6 @@ func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
 	if e = db.Raw("SELECT xmin::text FROM model_pricing_rows").Row().Scan(&originalVersion); e != nil {
 		t.Fatal(e)
 	}
-	pinned, e := s.Snapshot(ctx, "openai", "gpt-test", time.Now())
-	if e != nil {
-		t.Fatal(e)
-	}
 	if e = s.RunSync(ctx); e != nil || requests.Load() != 1 {
 		t.Fatal("scheduler refetched immediately", requests.Load(), e)
 	}
@@ -96,10 +92,6 @@ func TestPostgresSheetSyncPinsAcceptedPricesAndRetainsGoodSheet(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatal("failed sync erased cache")
 	}
-	if len(pinned) == 0 {
-		t.Fatal("accepted quote did not pin cost basis")
-	}
-
 	if e = s.RunSync(ctx); e != nil || requests.Load() != 2 {
 		t.Fatal("failed sync retried without backoff", requests.Load(), e)
 	}
@@ -147,7 +139,7 @@ func TestPostgresActualCostRegistrationStaysSimpleAndScoped(t *testing.T) {
 	s := Service{DB: db}
 	ctx := context.Background()
 	beforeRegistration := time.Now().Add(-time.Second)
-	row := ActualCost{ID: "record", ProviderID: "provider", SupplierModelID: "model", StartsAt: time.Now().Add(-time.Hour), EndsAt: time.Now(), Currency: "CNY", Amount: ledger.MustDecimal("92"), Note: "monthly bill", CreatedAt: time.Now().Add(-30 * 24 * time.Hour)}
+	row := ActualCost{ID: "record", ProviderID: "provider", StartsAt: time.Now().Add(-time.Hour), EndsAt: time.Now(), Currency: "CNY", Amount: ledger.MustDecimal("92"), Note: "monthly bill", CreatedAt: time.Now().Add(-30 * 24 * time.Hour)}
 	if e := s.SaveActual(ctx, row, 0); e != nil {
 		t.Fatal(e)
 	}
@@ -182,11 +174,11 @@ func TestPostgresActualCostRegistrationStaysSimpleAndScoped(t *testing.T) {
 		updated[0].Version != 3 || updated[0].Amount.String() != "93" || !updated[0].CreatedAt.Equal(records[0].CreatedAt) {
 		t.Fatal("supplier bill correction changed the original attribution or registration time", updated, e)
 	}
-	row.SupplierModelID = ""
+	row.SupplierModelID = "model"
 	if e = s.SaveActual(ctx, row, 3); e != ErrInput {
 		t.Fatal("reassignment to the deleted supplier was accepted", e)
 	}
-	row.ID, row.SupplierModelID = "new-record", "model"
+	row.ID, row.SupplierModelID = "new-record", ""
 	if e = s.SaveActual(ctx, row, 0); e != ErrInput {
 		t.Fatal("new registration for the deleted supplier was accepted", e)
 	}

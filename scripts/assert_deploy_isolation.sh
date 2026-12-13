@@ -73,6 +73,7 @@ pass "grok deploy/teardown artifacts are gone"
 hits="$(grep -R -n -F 'grok.tokpath.com' \
   --exclude-dir=.git \
   --exclude-dir=node_modules \
+  --exclude-dir=.next \
   --exclude=assert_deploy_isolation.sh \
   README.md DESIGN.md docs backend web deploy scripts .github .env.example Makefile docker-compose*.yml 2>/dev/null || true)"
 if [[ -n "$hits" ]]; then

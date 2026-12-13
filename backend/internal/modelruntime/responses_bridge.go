@@ -11,7 +11,7 @@ import (
 )
 
 // ResponsesFromClient adapts a Chat Completions or Messages request to an
-// existing subscription Responses capability.
+// existing Responses capability.
 func ResponsesFromClient(r Request) (Request, error) {
 	switch r.Operation {
 	case Chat:

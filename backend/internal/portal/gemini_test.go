@@ -1,7 +1,6 @@
 package portal
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,7 +21,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
-	"gorm.io/gorm"
 )
 
 const geminiTextFixture = `{
@@ -106,10 +104,10 @@ func TestGeminiFunctionHistoryAndNativeRequest(t *testing.T) {
 	}
 	assistant, result := messages[1], messages[2]
 	if assistant.Role != schemas.ChatMessageRoleAssistant || assistant.ChatAssistantMessage == nil ||
-		len(assistant.ToolCalls) != 1 || assistant.ToolCalls[0].ID == nil || *assistant.ToolCalls[0].ID != "call-weather" ||
+		len(assistant.ToolCalls) != 1 || assistant.ToolCalls[0].ID == nil || *assistant.ToolCalls[0].ID != "call-weather_ts_c2ln" ||
 		assistant.ToolCalls[0].Function.Arguments != `{"city":"Montréal"}` ||
 		len(assistant.ReasoningDetails) != 1 || assistant.ReasoningDetails[0].Data == nil || *assistant.ReasoningDetails[0].Data != "c2ln" ||
-		result.Role != schemas.ChatMessageRoleTool || result.ChatToolMessage == nil || result.ToolCallID == nil || *result.ToolCallID != "call-weather" ||
+		result.Role != schemas.ChatMessageRoleTool || result.ChatToolMessage == nil || result.ToolCallID == nil || *result.ToolCallID != *assistant.ToolCalls[0].ID ||
 		result.Content == nil || result.Content.ContentStr == nil || *result.Content.ContentStr != `{"output":{"celsius":2},"source":"fixture"}` {
 		t.Fatalf("canonical history lost call arguments, signature, or result: %s", request.Input)
 	}
@@ -188,6 +186,7 @@ func TestPostgresGeminiNativeTextSharesAuthorizationAndUsage(t *testing.T) {
 	const model = "owner/gemini%2Falias"
 	const upstreamModel = "gemini-2.5-flash"
 	const upstreamKey = "fixture-gemini-provider-key"
+	const extension = `{"contents":[{"parts":[{"text":"Question"}]}],"generationConfig":{"topK":5,"maxOutputTokens":125,"thinkingConfig":{"thinkingBudget":10}}}`
 	const candidates = `{"candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"Hello"}]},"finishReason":"MAX_TOKENS"}],"usageMetadata":{"promptTokenCount":8,"candidatesTokenCount":3,"totalTokenCount":11},"modelVersion":"gemini-2.5-flash","responseId":"fixture-reply"}`
 	const functionCandidate = `{"candidates":[{"index":0,"content":{"role":"model","parts":[{"functionCall":{"id":"fixture-call","name":"get_weather","args":{"city":"Montréal"}},"thoughtSignature":"c2ln"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":8,"candidatesTokenCount":3,"totalTokenCount":11},"modelVersion":"gemini-2.5-flash","responseId":"fixture-tool","extra_fields":{"internal":"private-marker"}}`
 	var dispatches atomic.Int64
@@ -202,7 +201,7 @@ func TestPostgresGeminiNativeTextSharesAuthorizationAndUsage(t *testing.T) {
 		}
 		var response string
 		switch string(raw) {
-		case geminiTextFixture:
+		case geminiTextFixture, extension:
 			response = candidates
 		case geminiFunctionFixture:
 			response = functionCandidate
@@ -410,6 +409,19 @@ func TestPostgresGeminiNativeTextSharesAuthorizationAndUsage(t *testing.T) {
 			t.Fatalf("native request bypassed shared settlement: %+v", row)
 		}
 	}
+	if err := f.a.DB.Exec("UPDATE tokenhub_model_pools SET forwarding='direct'").Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{generate, stream} {
+		status, headers, body := call(path, extension, uuid.NewString(), "", true)
+		if status != 200 || headers.Get("X-TokenHub-Request-ID") == "" || path == generate && headers.Get("X-TokenHub-Request-Status") != "completed" || !strings.Contains(body, "Hello") {
+			t.Fatalf("direct Gemini: %d %s", status, body)
+		}
+	}
+	rows, err = f.a.Usage.ListRequests(t.Context(), customer, 10, nil)
+	if err != nil || len(rows) != 6 || dispatches.Load() != 6 || rows[0].ChargedATG.String() != "0.011" || rows[1].ChargedATG.String() != "0.011" {
+		t.Fatalf("direct Gemini usage: %+v %v", rows, err)
+	}
 }
 
 func assertGeminiError(t *testing.T, status, expected int, body, wantCode string) {
@@ -462,10 +474,7 @@ func seedGeminiTextModel(t *testing.T, f *testApp, model, supplierModel, supplie
 			{Key: "cache", Unit: "token", Per: "1", Rate: "0.001"},
 		}},
 	}
-	if err := cat.PublishPrice(ctx, platform, price, func(ctx context.Context, db *gorm.DB, _ catalog.PriceVersion) error {
-		_, err := f.a.Cooperation.Coverage(ctx, db, platform, time.Now())
-		return err
-	}); err != nil {
+	if err := cat.PublishPrice(ctx, platform, price); err != nil {
 		t.Fatal(err)
 	}
 }

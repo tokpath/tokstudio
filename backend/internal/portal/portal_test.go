@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -19,36 +18,21 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"github.com/tokpath/tokstudio/backend/internal/platform/config"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
-	"github.com/tokpath/tokstudio/backend/internal/remediation"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
-	"gorm.io/gorm"
 )
 
 type mailbox struct {
 	mu       sync.Mutex
 	messages []mail.Message
-}
-
-func TestVerifiedPartialRefundIsAReviewableFact(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	writer := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(writer)
-	c.Request = httptest.NewRequest("POST", "/v1/operators/operator/refunds/leg/verify_manual", nil)
-	handleError(c, remediation.ErrPaymentMismatch)
-	if writer.Code != http.StatusConflict || !strings.Contains(writer.Body.String(), "refund_execution_mismatch") || strings.Contains(writer.Body.String(), `"retryable":true`) {
-		t.Fatal(writer.Code, writer.Body.String())
-	}
 }
 
 func (m *mailbox) Send(_ context.Context, v mail.Message) error {
@@ -181,7 +165,7 @@ func (f *testApp) login(t *testing.T, kind, email, password string) {
 func (f *testApp) openRegistration(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
-	_, e := f.a.Incentives.SetPolicy(ctx, nil, f.a.Installation.OwnerStaffID, f.a.Installation.OperatorID, incentives.PolicyInput{ThresholdMoney: ledger.MustDecimal("1"), DirectRate: ledger.MustDecimal("0.1"), IndirectRate: ledger.MustDecimal("0.02"), RewardValiditySeconds: 86400})
+	_, e := f.a.Incentives.SetPolicy(ctx, nil, f.a.Installation.OwnerStaffID, f.a.Installation.OperatorID, incentives.PolicyInput{ThresholdATG: ledger.MustDecimal("1"), DirectRate: ledger.MustDecimal("0.1"), IndirectRate: ledger.MustDecimal("0.02")})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -223,12 +207,12 @@ func TestPostgresBrowserIdentityCSRFAndScope(t *testing.T) {
 	f := setupPortal(t)
 	f.openRegistration(t)
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	status, out, _ := f.call(t, "GET", "/v1/operators/"+f.a.Installation.OperatorID+"/plans", nil, "")
+	status, out, _ := f.call(t, "GET", "/v1/operators/"+f.a.Installation.OperatorID+"/atg/supplies", nil, "")
 	mustOK(t, status, out)
 	// CSRF must be verified before the action handler executes.
 	saved := f.csrf
 	f.csrf = "wrong"
-	status, out, _ = f.call(t, "POST", "/v1/operators/"+f.a.Installation.OperatorID+"/commissions", map[string]any{"configuration": map[string]any{"threshold_money": "999", "expected_version": 1}}, "")
+	status, out, _ = f.call(t, "POST", "/v1/operators/"+f.a.Installation.OperatorID+"/atg/policy", map[string]any{"configuration": map[string]any{"threshold_atg": "999", "expected_version": 1}}, "")
 	if status != 403 {
 		t.Fatal(status, out)
 	}
@@ -244,13 +228,13 @@ func TestPostgresBrowserIdentityCSRFAndScope(t *testing.T) {
 	if out["customer_atg"].(map[string]any)["available"] != "0" {
 		t.Fatal(out)
 	}
-	status, out, _ = f.call(t, "GET", "/v1/operators/"+f.a.Installation.OperatorID+"/plans", nil, "")
+	status, out, _ = f.call(t, "GET", "/v1/operators/"+f.a.Installation.OperatorID+"/atg/supplies", nil, "")
 	if status != 403 {
 		t.Fatal("customer accessed staff", status, out)
 	}
 	status, out, _ = f.call(t, "POST", "/v1/me/keys", map[string]any{"name": "Primary", "model_ids": nil, "budget": map[string]any{"limit_atg": "0.000000000000000001", "period": "month", "timezone": "Asia/Shanghai"}, "rate_limit_rpm": 30, "concurrency_limit": 3}, "")
 	mustOK(t, status, out)
-	for _, resource := range []string{"invoices", "refunds", "account", "topups", "activities", "withdrawals", "credit-sources"} {
+	for _, resource := range []string{"invoices", "account", "credit-sources"} {
 		status, page, _ := f.call(t, "GET", "/v1/me/"+resource+"/workspace", nil, "")
 		mustOK(t, status, page)
 		if page["title"] == nil {
@@ -329,182 +313,6 @@ func TestPostgresRegistrationIdempotencyFinalInviteAndRecovery(t *testing.T) {
 	_ = time.Now()
 }
 
-// This opt-in test reaches the separately deployed protocol service over TCP;
-// no httptest replacement stands in for Stripe or its signed callback.
-func TestExternalStripeReceiptCallbackTopup(t *testing.T) {
-	lab := os.Getenv("TOKENHUB_INTEGRATION_LAB_URL")
-	if lab == "" {
-		lab = os.Getenv("TOKENHUB_PAYMENT_MOCK_URL")
-	}
-	if lab == "" {
-		t.Skip("requires separately running integration-lab")
-	}
-	f := setupPortal(t)
-	f.a.Config.PublicBaseURL = f.server.URL
-	if callbackHost := os.Getenv("TOKENHUB_MOCK_CALLBACK_HOST"); callbackHost != "" {
-		u, _ := url.Parse(f.server.URL)
-		f.a.Config.PublicBaseURL = "http://" + net.JoinHostPort(callbackHost, u.Port())
-	}
-	f.openRegistration(t)
-	f.registered(t, "paying@example.test")
-	f.login(t, "customer", "paying@example.test", "customer-password-test")
-	merchant := payments.Merchant{ID: uuid.NewString(), OperatorID: f.a.Installation.OperatorID, Driver: "stripe", Enabled: true, APIBaseURL: lab, Credentials: map[string]string{"secret_key": "sk_test_" + uuid.NewString(), "publishable_key": "pk_test_lab", "webhook_secret": "whsec_integration_test", "currency": "USD"}}
-	if _, e := f.a.Payments.SaveMerchant(context.Background(), f.a.Installation.OwnerStaffID, merchant, 0); e != nil {
-		t.Fatal(e)
-	}
-	modelID := f.configureExternalCatalog(t, lab)
-	for _, feature := range []organization.BusinessFeature{organization.NewPurchase, organization.ModelUsage} {
-		st, e := f.a.Organization.GetBusinessStatus(context.Background(), nil, f.a.Installation.OperatorID)
-		if e != nil {
-			t.Fatal(e)
-		}
-		if _, e = f.a.Organization.SetBusinessStatus(context.Background(), nil, organization.SetBusinessStatusInput{ActorStaffID: f.a.Installation.OwnerStaffID, OperatorID: f.a.Installation.OperatorID, Feature: feature, Enabled: true, ExpectedVersion: st.Version, EvidenceReference: "configured real HTTP contract"}, f.a); e != nil {
-			t.Fatal(e)
-		}
-	}
-	cmd := uuid.NewString()
-	input := map[string]string{"amount_money": "100", "external_method_id": merchant.ID}
-	status, out, _ := f.call(t, "POST", "/v1/me/topups", input, cmd)
-	mustOK(t, status, out)
-	orderID := out["id"].(string)
-	status, replay, _ := f.call(t, "POST", "/v1/me/topups", input, cmd)
-	mustOK(t, status, replay)
-	if replay["id"] != orderID {
-		t.Fatal("topup duplicated")
-	}
-	intent, e := f.a.Payments.PaymentIntent(context.Background(), merchant.OperatorID, merchant.ID, orderID)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if intent.ProviderID == "" {
-		t.Fatal("missing external payment")
-	}
-	control := func(path string, in any) map[string]any {
-		t.Helper()
-		b, _ := json.Marshal(in)
-		resp, e := http.Post(lab+path, "application/json", bytes.NewReader(b))
-		if e != nil {
-			t.Fatal(e)
-		}
-		defer resp.Body.Close()
-		var out map[string]any
-		_ = json.NewDecoder(resp.Body).Decode(&out)
-		if resp.StatusCode != 200 {
-			t.Fatal(resp.StatusCode, out)
-		}
-		return out
-	}
-	settled := control("/__control/payments/"+intent.ProviderID+"/settle", map[string]any{"status": "succeeded", "amount_received": 10000, "paid_at": time.Now().Unix()})
-	event := settled["event_id"].(string)
-	delivered := control("/__control/webhooks", map[string]any{"url": f.a.Config.PublicBaseURL + "/v1/payments/webhooks/" + merchant.ID, "event_id": event, "repeat": 2})
-	for _, v := range delivered["deliveries"].([]any) {
-		if v.(map[string]any)["status"] != float64(200) {
-			t.Fatal("callback rejected", delivered)
-		}
-	}
-	if _, e = f.a.Payments.RunPending(context.Background(), 10); e != nil {
-		t.Fatal(e)
-	}
-	if e = f.a.RunDeliveryJobs(context.Background(), "delivery", 10); e != nil {
-		t.Fatal(e)
-	}
-	status, out, _ = f.call(t, "GET", "/v1/me/credits", nil, "")
-	mustOK(t, status, out)
-	if out["money_balance"].(map[string]any)["available"] != "100" {
-		t.Fatal("verified receipt not credited", out)
-	}
-	if _, e = f.a.Payments.Reconcile(context.Background(), merchant.OperatorID, merchant.ID, orderID); e != nil {
-		t.Fatal(e)
-	}
-	if e = f.a.RunDeliveryJobs(context.Background(), "delivery", 10); e != nil {
-		t.Fatal(e)
-	}
-	status, out, _ = f.call(t, "GET", "/v1/me/credits", nil, "")
-	mustOK(t, status, out)
-	if out["money_balance"].(map[string]any)["available"] != "100" {
-		t.Fatal("repeat receipt doubled balance", out)
-	}
-	status, out, _ = f.call(t, "GET", "/v1/me/plans/catalog", nil, "")
-	mustOK(t, status, out)
-	var planID string
-	for _, raw := range out["items"].([]any) {
-		plan := raw.(map[string]any)
-		if plan["name"] == "Contract monthly" {
-			planID, _ = plan["id"].(string)
-			break
-		}
-	}
-	if planID == "" {
-		t.Fatal("contract monthly package is missing", out)
-	}
-	status, out, _ = f.call(t, "POST", "/v1/me/orders/quotes", map[string]any{"plan_id": planID}, "")
-	mustOK(t, status, out)
-	quote := out
-	buyKey := uuid.NewString()
-	buy := map[string]any{"quote_id": quote["id"], "terms_version": quote["terms_version"], "funding": map[string]string{"money_balance": "100", "commission_money": "0"}, "auto_renew": true, "allow_commission": false}
-	status, out, _ = f.call(t, "POST", "/v1/me/orders", buy, buyKey)
-	mustOK(t, status, out)
-	if out["status"] != "completed" {
-		t.Fatal("package not delivered", out)
-	}
-	status, out, _ = f.call(t, "GET", "/v1/me/credits", nil, "")
-	mustOK(t, status, out)
-	if out["customer_atg"].(map[string]any)["available"] != "120" {
-		t.Fatal("package credits missing", out)
-	}
-	status, out, _ = f.call(t, "POST", "/v1/me/keys", map[string]any{"name": "HTTP test", "budget": map[string]any{"limit_atg": "10", "period": "month", "timezone": "UTC"}}, "")
-	mustOK(t, status, out)
-	secret := out["secret"].(string)
-	callModel := func(key string) map[string]any {
-		t.Helper()
-		b, _ := json.Marshal(map[string]any{"model": modelID, "messages": []any{map[string]string{"role": "user", "content": "hello"}}, "max_completion_tokens": 512})
-		r, _ := http.NewRequest("POST", f.server.URL+"/v1/chat/completions", bytes.NewReader(b))
-		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("Authorization", "Bearer "+secret)
-		r.Header.Set("Idempotency-Key", key)
-		resp, e := http.DefaultClient.Do(r)
-		if e != nil {
-			t.Fatal(e)
-		}
-		defer resp.Body.Close()
-		var result map[string]any
-		_ = json.NewDecoder(resp.Body).Decode(&result)
-		mustOK(t, resp.StatusCode, result)
-		if result["model"] != modelID {
-			t.Fatal("upstream model identity leaked", result)
-		}
-		return result
-	}
-	modelKey := uuid.NewString()
-	callModel(modelKey)
-	callModel(modelKey)
-	status, out, _ = f.call(t, "GET", "/v1/me/requests", nil, "")
-	mustOK(t, status, out)
-	requests := out["items"].([]any)
-	if len(requests) != 1 || requests[0].(map[string]any)["charged_atg"] != "0.017" {
-		t.Fatal("request billing or replay failed", out)
-	}
-	status, out, _ = f.call(t, "GET", "/v1/me/credits", nil, "")
-	mustOK(t, status, out)
-	if out["customer_atg"].(map[string]any)["available"] != "119.983" {
-		t.Fatal("request not settled once", out)
-	}
-	requestID := requests[0].(map[string]any)["id"].(string)
-	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	path := "/v1/operators/" + f.a.Installation.OperatorID + "/requests/" + requestID + "/correct_charge"
-	correction := map[string]string{"amount_atg": "0.007", "evidence": "verified part of this call was overbilled"}
-	correctionKey := uuid.NewString()
-	for range 2 {
-		status, out, _ = f.call(t, "POST", path, correction, correctionKey)
-		mustOK(t, status, out)
-	}
-	f.login(t, "customer", "paying@example.test", "customer-password-test")
-	status, out, _ = f.call(t, "GET", "/v1/me/requests/"+requestID, nil, "")
-	mustOK(t, status, out)
-	if out["net_charged_atg"] != "0.01" {
-		t.Fatal("customer did not see the corrected charge", out["net_charged_atg"])
-	}
-}
 func (f *testApp) configureExternalCatalog(t *testing.T, lab string, operations ...modelruntime.Operation) string {
 	t.Helper()
 	return f.configureExternalCatalogInPool(t, catalog.DefaultModelPoolID, lab, operations...)
@@ -552,15 +360,9 @@ func (f *testApp) configureExternalCatalogInPool(t *testing.T, poolID, lab strin
 		if op == modelruntime.Image {
 			price.Rule.Components = []catalog.ComponentRate{{Key: "output_image_images", Unit: "image", Per: "1", Rate: "0.25"}}
 		}
-		if e := cat.PublishPrice(ctx, platform, price, func(ctx context.Context, tx *gorm.DB, _ catalog.PriceVersion) error {
-			_, e := f.a.Cooperation.Coverage(ctx, tx, platform, time.Now())
-			return e
-		}); e != nil {
+		if e := cat.PublishPrice(ctx, platform, price); e != nil {
 			t.Fatal(e)
 		}
-	}
-	if _, e := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{ActorStaffID: f.a.Installation.OwnerStaffID, OperatorID: platform, Name: "Contract monthly", TermsReference: "independent protocol fixture", Timezone: "UTC", PriceMoney: ledger.MustDecimal("100"), PaidATG: ledger.MustDecimal("100"), GiftATG: ledger.MustDecimal("20"), Period: ledger.Month, NewPurchaseEnabled: true, RenewalEnabled: true}); e != nil {
-		t.Fatal(e)
 	}
 	return modelID
 }
@@ -751,81 +553,8 @@ func TestPostgresLifecycleKeepsStoppedAssetsAndRequiresExplicitATGWaiver(t *test
 	}
 }
 
-func TestPostgresClosingRequiresOriginalOrderResolutionAndExactBalanceConsent(t *testing.T) {
-	f := setupPortal(t)
-	f.openRegistration(t)
-	const email = "close-balance@example.test"
-	f.registered(t, email)
-	f.login(t, "customer", email, "customer-password-test")
-	status, identity, _ := f.call(t, "GET", "/v1/auth/me", nil, "")
-	mustOK(t, status, identity)
-	customer := identity["customer"].(map[string]any)["id"].(string)
-	op, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
-	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET new_purchase=true WHERE operator_id=?", op).Error; err != nil {
-		t.Fatal(err)
-	}
-	ctx := t.Context()
-	newOrder := func(amount string) commerce.Order {
-		t.Helper()
-		o, err := f.a.Commerce.CreateTopUpOrder(ctx, nil, commerce.CreateTopUpInput{OperatorID: op, CustomerID: customer, ExpectedOwnershipVersion: 1, BusinessKey: uuid.NewString(), AmountMoney: ledger.MustDecimal(amount)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return o
-	}
-	topup := newOrder("0.005")
-	paidAt := time.Now().UTC()
-	r, err := f.a.Commerce.RecordManualReceipt(ctx, nil, owner, commerce.VerifiedReceipt{OperatorID: op, ProviderReceiptID: uuid.NewString(), Currency: "USD", GrossMoney: topup.DueMoney, OriginalAmount: topup.DueMoney.String(), FeeStatus: "pending", ValuationEvidence: "test: confirmed USD", PaidAt: &paidAt})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.a.Commerce.AllocateReceipt(ctx, nil, commerce.AllocateReceiptInput{OperatorID: op, ActorStaffID: owner, BusinessKey: uuid.NewString(), OrderID: topup.ID, ReceiptID: r.ID, AmountMoney: topup.DueMoney}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.a.Commerce.Fulfill(ctx, nil, topup.ID, owner); err != nil {
-		t.Fatal(err)
-	}
-	pending := newOrder("10")
-	status, begun, _ := f.call(t, "POST", "/v1/me/account/lifecycle/begin-close", map[string]any{"version": 1}, "")
-	mustOK(t, status, begun)
-	complete := func(waived string) (int, map[string]any) {
-		t.Helper()
-		input := map[string]any{"version": begun["version"]}
-		if waived != "" {
-			input["waive_balance_money"] = waived
-		}
-		status, result, _ := f.call(t, "POST", "/v1/me/account/lifecycle/complete-close", input, "")
-		return status, result
-	}
-	if status, result := complete("0.005"); status != 409 {
-		t.Fatal("open order did not block closure with a waiver", status, result)
-	}
-	if _, err = f.a.Commerce.CloseOrder(ctx, nil, customer, pending.ID, commerce.PaymentClosureProof{VerifiedUnpaid: true, EvidenceReference: "unpaid synthetic order"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, amount := range []string{"", "0.01"} {
-		if status, result := complete(amount); status != 409 {
-			t.Fatal("closure accepted without the exact consent amount", status, result)
-		}
-	}
-	status, out := complete("0.005")
-	mustOK(t, status, out)
-	if out["status"] != "closed" {
-		t.Fatal(out)
-	}
-	account, err := f.a.Ledger.FindAccount(ctx, nil, op, customer, "customer:money")
-	if err != nil || !account.Balance.IsZero() {
-		t.Fatal(account.Balance, err)
-	}
-	var journals int64
-	if err = f.a.DB.Table("ledger_journals").Where("source_id=? AND actor_id=? AND kind='balance_closure_waiver'", customer, customer).Count(&journals).Error; err != nil || journals != 1 {
-		t.Fatal(journals, err)
-	}
-}
-
 func TestPostgresPublicContextAndManagementActions(t *testing.T) {
 	f := setupPortalMonetary(t, false)
-	ctx := context.Background()
 	if err := f.a.DB.Exec("UPDATE ledger_monetary_settings SET atg_per_unit=2.5,effective_at=clock_timestamp()-interval '1 minute'").Error; err != nil {
 		t.Fatal(err)
 	}
@@ -837,7 +566,7 @@ func TestPostgresPublicContextAndManagementActions(t *testing.T) {
 	f.openRegistration(t)
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	scope := "/v1/operators/" + f.a.Installation.OperatorID
-	for _, resource := range []string{"overview", "customers", "plans", "orders", "payments", "payment-methods", "pricing", "marketing", "commissions", "ledger", "refunds", "withdrawals", "disputes", "invoices", "reconciliation", "reports", "exports", "operators", "procurement", "takeovers", "exits", "branding", "domains", "staff", "notifications", "business-status", "providers", "catalog", "routes", "requests", "jobs", "mail"} {
+	for _, resource := range []string{"overview", "customers", "reports", "ledger", "exports", "notifications", "operators"} {
 		status, out, _ = f.call(t, "GET", scope+"/"+resource, nil, "")
 		mustOK(t, status, out)
 		if _, has := out["items"]; !has {
@@ -852,67 +581,10 @@ func TestPostgresPublicContextAndManagementActions(t *testing.T) {
 	if status != 404 {
 		t.Fatal("removed approval inbox remains available", status, out)
 	}
-	// Legacy callers can still include paid_atg. The effective rate determines the quote.
-	action := uuid.NewString()
-	in := map[string]any{"name": "HTTP real package", "price_money": "12.345678901234567891", "paid_atg": "40", "gift_atg": "2", "period": "month", "timezone": "UTC", "terms_reference": "published terms", "new_purchase_enabled": true, "renewal_enabled": true, "expected_version": 0}
-	status, out, _ = f.call(t, "POST", scope+"/plans", in, action)
-	mustOK(t, status, out)
-	packageID := out["id"].(string)
-	status, retry, _ := f.call(t, "POST", scope+"/plans", in, action)
-	mustOK(t, status, retry)
-	if retry["id"] != packageID {
-		t.Fatal("package command retry duplicated publication")
-	}
-	rows, e := f.a.Commerce.ListPackages(ctx, nil, f.a.Installation.OperatorID)
-	if e != nil || len(rows) != 1 {
-		t.Fatal("package publication duplicated", rows, e)
-	}
-	status, out, _ = f.call(t, "GET", scope+"/plans", nil, "")
-	mustOK(t, status, out)
-	items := out["items"].([]any)
-	if len(items) != 2 {
-		t.Fatal("expected one preinstalled package and one newly published package", items)
-	}
-	first := items[0].(map[string]any)["values"].(map[string]any)
-	if first["arbitrary_amount"] != true || first["new_purchase_enabled"] != false {
-		t.Fatal("the preinstalled arbitrary-amount package must be first and off sale", first)
-	}
-	v := planItemByID(t, out, packageID)["values"].(map[string]any)
-	if v["paid_atg"] != "30.864197253086419727" || v["gift_atg"] != "2" || v["purchase_amount_out_of_date"] != nil {
-		t.Fatal("publication did not use the exact calculated purchase amount", v)
-	}
-	operations := out["operations"].([]any)
-	fields := operations[0].(map[string]any)["fields"].([]any)
-	var purchased map[string]any
-	for _, raw := range fields {
-		field := raw.(map[string]any)
-		if field["kind"] == "json" {
-			t.Fatal("ordinary package UI still asks for JSON")
-		}
-		if field["name"] == "paid_atg" {
-			purchased = field
+	for _, resource := range []string{"plans", "payments", "refunds", "risk-rules", "account-pools"} {
+		status, _, _ = f.call(t, "GET", scope+"/"+resource, nil, "")
+		if status == 200 {
+			t.Fatalf("retired %s still available", resource)
 		}
 	}
-	if purchased["kind"] != "read_only" || purchased["derived_from"] != "price_money" || purchased["required"] == true {
-		t.Fatal("purchase amount is not declared read-only and derived", purchased)
-	}
-	status, out, _ = f.call(t, "POST", scope+"/invoices", map[string]any{"instructions": "Invoice processing within three working days", "expected_version": 0}, "")
-	mustOK(t, status, out)
-	status, out, _ = f.call(t, "POST", scope+"/staff/"+uuid.NewString()+"/membership", map[string]any{"role": "owner", "status": "suspended"}, "")
-	if status == 200 {
-		t.Fatal("unknown staff member was changed")
-	}
-}
-
-func planItemByID(t *testing.T, response map[string]any, id string) map[string]any {
-	t.Helper()
-	items, _ := response["items"].([]any)
-	for _, raw := range items {
-		item, ok := raw.(map[string]any)
-		if ok && item["id"] == id {
-			return item
-		}
-	}
-	t.Fatalf("package %q missing from the list: %v", id, items)
-	return nil
 }

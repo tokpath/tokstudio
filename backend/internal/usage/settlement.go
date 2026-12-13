@@ -7,7 +7,6 @@ import (
 	"math/big"
 
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"go.opentelemetry.io/otel"
@@ -17,9 +16,8 @@ import (
 )
 
 type Settlement struct {
-	Customer    ledger.CreditResult                 `json:"customer"`
-	Procurement []cooperation.ProcurementSettlement `json:"procurement"`
-	Usage       modelruntime.Usage                  `json:"usage"`
+	Customer ledger.CreditResult `json:"customer"`
+	Usage    modelruntime.Usage  `json:"usage"`
 }
 
 const resultUnavailableReason = "temporary_result_storage_unavailable"
@@ -51,28 +49,10 @@ func (s *Service) rounded(ctx context.Context, t *gorm.DB, operator, owner, scop
 	}
 	return s.Ledger.AccumulateCharge(ctx, t, account.ID, scope, request, exact)
 }
-func (s *Service) observe(ctx context.Context, t *gorm.DB, events []ledger.GrantEvent) error {
-	for _, event := range events {
-		g, e := s.Ledger.GetGrant(ctx, t, event.GrantID)
-		if e != nil {
-			return e
-		}
-		if e = s.GrantObserver.ObserveGrantEvent(ctx, t, g, event); e != nil {
-			return e
-		}
-	}
-	return nil
-}
 
 func (s *Service) lockSettlementRequest(ctx context.Context, t *gorm.DB, observed Request) (Request, error) {
 	var request Request
 	if _, err := s.Organization.LockOwnership(ctx, t, observed.CustomerID, observed.OperatorID, observed.OwnershipVersion); err != nil {
-		return request, err
-	}
-	if err := s.Cooperation.Lock(ctx, t, observed.OperatorID); err != nil {
-		return request, err
-	}
-	if err := s.GrantObserver.LockBusiness(ctx, t, observed.OperatorID); err != nil {
 		return request, err
 	}
 	var key Key
@@ -84,7 +64,7 @@ func (s *Service) lockSettlementRequest(ctx context.Context, t *gorm.DB, observe
 }
 
 // Settle uses the accepted price snapshot even after a price change or key
-// reset. All customer/procurement debits and incentive facts share one commit.
+// reset. Only the customer and the Key budget take part in model settlement.
 func (s *Service) Settle(ctx context.Context, tx *gorm.DB, requestID string, usage modelruntime.Usage) (Request, error) {
 	return s.settle(ctx, tx, requestID, &usage, nil)
 }
@@ -194,7 +174,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 		if e != nil {
 			return e
 		}
-		result := Settlement{Procurement: []cooperation.ProcurementSettlement{}, Usage: usage}
+		result := Settlement{Usage: usage}
 		if out.CustomerHoldID != nil {
 			result.Customer, e = s.Ledger.SettleCredits(ctx, t, out.OperatorID, out.CustomerID, *out.CustomerHoldID, "usage:"+out.ID, actual, now)
 		} else if actual.Sign() > 0 {
@@ -210,39 +190,8 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 			}
 			result.Customer.ExternalEntryID = &entry.EntryID
 		}
-		if e = s.observe(ctx, t, result.Customer.Events); e != nil {
+		if e = s.releaseLegacySupply(ctx, t, out); e != nil {
 			return e
-		}
-		var holds []SupplyHold
-		if e = json.Unmarshal(out.SupplyHolds, &holds); e != nil {
-			return e
-		}
-		for _, price := range quote.Supply {
-			var hold *SupplyHold
-			for i := range holds {
-				if holds[i].BuyerID == price.Scope.BuyerID {
-					hold = &holds[i]
-				}
-			}
-			if hold == nil {
-				return ErrConflict
-			}
-			exact, e := price.ChargeUsage(quote.Billing.Billing, q, usage)
-			if e != nil {
-				return e
-			}
-			amount, e := s.rounded(ctx, t, price.Scope.BuyerID, price.Scope.BuyerID, "procurement", out.ID, exact, "ATG")
-			if e != nil {
-				return e
-			}
-			if hold.HoldID == "" && amount.IsZero() {
-				continue
-			}
-			settled, e := s.Cooperation.SettleProcurement(ctx, t, hold.BuyerID, out.ID, hold.HoldID, amount, now)
-			if e != nil {
-				return e
-			}
-			result.Procurement = append(result.Procurement, settled)
 		}
 		out.ActualATG = actual
 		out.ChargedATG = result.Customer.Debited
@@ -266,6 +215,9 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 		}
 		out.Settlement, _ = json.Marshal(result)
 		out.Status = "completed"
+		if usage.Source == modelruntime.EstimatedUsage {
+			out.Reason = "estimated_usage"
+		}
 		out.CompletedAt = &now
 		if responseTurn != nil {
 			out.CompletedAt = &responseTurn.completedAt
@@ -273,11 +225,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 		if e = t.Where("accepted_at=?", out.AcceptedAt).Save(&out).Error; e != nil {
 			return e
 		}
-		expired, e := s.Ledger.ExpireCredits(ctx, t, out.OperatorID, out.CustomerID, now)
-		if e != nil {
-			return e
-		}
-		return s.observe(ctx, t, expired)
+		return nil
 	})
 	return out, e
 }
@@ -290,16 +238,8 @@ func (s *Service) release(t *gorm.DB, ctx context.Context, out *Request, reason,
 			return e
 		}
 	}
-	var holds []SupplyHold
-	if e := json.Unmarshal(out.SupplyHolds, &holds); e != nil {
-		return e
-	}
-	for _, h := range holds {
-		if h.HoldID != "" {
-			if _, e := s.Ledger.Release(ctx, t, h.BuyerID, h.HoldID, "usage-free:"+out.ID); e != nil {
-				return e
-			}
-		}
+	if err := s.releaseLegacySupply(ctx, t, *out); err != nil {
+		return err
 	}
 	now, clockErr := s.businessTime(t)
 	if clockErr != nil {
@@ -312,12 +252,37 @@ func (s *Service) release(t *gorm.DB, ctx context.Context, out *Request, reason,
 	if e := t.Where("accepted_at=?", out.AcceptedAt).Save(out).Error; e != nil {
 		return e
 	}
-	expired, e := s.Ledger.ExpireCredits(ctx, t, out.OperatorID, out.CustomerID, now)
-	if e != nil {
-		return e
-	}
-	return s.observe(ctx, t, expired)
+	return nil
 }
+
+// finishUnmetered ends the customer hold at the end of dispatch, even
+// when the provider, output parser or the pricing projection was incomplete.
+// A successful result remains readable. No later worker recharges this call.
+func (s *Service) finishUnmetered(ctx context.Context, req Request, result modelruntime.Result) (Request, error) {
+	var out Request
+	err := s.within(ctx, nil, func(t *gorm.DB) error {
+		var e error
+		out, e = s.lockSettlementRequest(ctx, t, req)
+		if e != nil || terminal(out.Status) {
+			return e
+		}
+		if result.State == "completed" && !result.ProviderError {
+			if out.AsyncImage {
+				var n int64
+				if e = t.Model(&resultRow{}).Where("request_id=? AND state='ready'", out.ID).Count(&n).Error; e != nil {
+					return e
+				}
+				if n == 0 {
+					return s.release(t, ctx, &out, resultUnavailableReason, "free")
+				}
+			}
+			return s.release(t, ctx, &out, "usage_unavailable", "completed")
+		}
+		return s.release(t, ctx, &out, providerFailureReason(result), "failed")
+	})
+	return out, err
+}
+
 func (s *Service) ResolveTimeout(ctx context.Context, id string) (Request, error) {
 	var out Request
 	e := s.within(ctx, nil, func(t *gorm.DB) error {
@@ -396,4 +361,23 @@ func (s *Service) failUndispatched(ctx context.Context, id string, reasons ...st
 		return s.release(t, ctx, &out, reason, "failed")
 	})
 	return out, e
+}
+
+// In-flight requests admitted before inventory was transferred at sale can still carry upstream holds.
+func (s *Service) releaseLegacySupply(ctx context.Context, t *gorm.DB, out Request) error {
+	if len(out.SupplyHolds) == 0 || string(out.SupplyHolds) == "[]" {
+		return nil
+	}
+	var holds []SupplyHold
+	if e := json.Unmarshal(out.SupplyHolds, &holds); e != nil {
+		return e
+	}
+	for _, h := range holds {
+		if h.HoldID != "" {
+			if _, e := s.Ledger.Release(ctx, t, h.BuyerID, h.HoldID, "usage-free:"+out.ID); e != nil {
+				return e
+			}
+		}
+	}
+	return nil
 }

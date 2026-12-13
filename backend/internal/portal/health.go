@@ -40,7 +40,7 @@ func (a *Application) InternalRouter() *gin.Engine {
 		}
 		// Both discovery loops must have completed recently, in addition to
 		// the dependency checks on the worker's private listener.
-		lastDiscovery := min(a.workerHeartbeat.Load(), a.workerRenewalHeartbeat.Load())
+		lastDiscovery := a.workerHeartbeat.Load()
 		if time.Since(time.Unix(0, lastDiscovery)) > 2*time.Minute {
 			c.JSON(503, gin.H{"status": "worker_not_ready"})
 			return

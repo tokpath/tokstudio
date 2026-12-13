@@ -144,7 +144,7 @@ func samePriceBooks(planned, requested []PriceVersion) bool {
 // ValidateModelPriceBatch checks that all targets receive the same terms and
 // that each book and each version identifier occurs once.
 func ValidateModelPriceBatch(prices []PriceVersion) error {
-	if len(prices) == 0 {
+	if len(prices) != 1 {
 		return ErrInvalidInput
 	}
 	first := prices[0]
@@ -190,7 +190,7 @@ func (s CommerceCatalog) PreparedBillingModel(ctx context.Context, current Publi
 // PublishModelPricing records one change for the model template and its selected
 // price books. They become effective together in a single catalog transaction.
 func (c ChangeController) PublishModelPricing(ctx context.Context, actor string, in ModelPricingPublication) (CatalogChange, error) {
-	if !c.Catalog.platform(actor) || c.ValidateChange == nil || c.ValidateCoverage == nil {
+	if !c.Catalog.platform(actor) || c.ValidateChange == nil {
 		return CatalogChange{}, ErrCatalogForbidden
 	}
 	if in.ModelID == "" || len(in.Operations) == 0 || len(in.Operations) > 8 || in.Prices != nil && in.Price.ID != "" {
@@ -306,7 +306,7 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 		}
 		templateChanged := billingTemplateChanged(current, model)
 		for _, operator := range operators {
-			listed, _, err := store.priceNoticeModels(ctx, operator, model.ID, false)
+			listed, err := store.priceNoticeModels(ctx, operator, model.ID)
 			if err != nil {
 				return err
 			}
@@ -314,18 +314,7 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 				continue
 			}
 			if !templateChanged {
-				scopes, err := store.supplyScopes(ctx, operator)
-				if err != nil {
-					return err
-				}
-				retail := PriceScope{Kind: "retail", SellerID: operator}
-				index := slices.IndexFunc(prices, func(price PriceVersion) bool {
-					return price.Scope == retail || slices.Contains(scopes, price.Scope)
-				})
-				if index < 0 {
-					continue
-				}
-				impact, err := store.priceImpact(ctx, current, retail, scopes, prices[index])
+				impact, err := store.priceImpact(ctx, current, store.ServiceScope(), prices[0])
 				if err != nil {
 					return err
 				}
@@ -482,7 +471,7 @@ func (s CommerceCatalog) validateFutureModelPricingPrices(ctx context.Context, m
 }
 
 func (c ChangeController) applyModelPricing(ctx context.Context, store CommerceCatalog, change CatalogChange) error {
-	if c.ValidateCoverage == nil || c.ValidateChange == nil || change.AnnouncedAt == nil ||
+	if c.ValidateChange == nil || change.AnnouncedAt == nil ||
 		change.Fingerprint != changeFingerprint(ModelPricingChangeKind, change.ResourceID, change.Payload) {
 		return ErrChangeNotice
 	}
@@ -517,11 +506,6 @@ func (c ChangeController) applyModelPricing(ctx context.Context, store CommerceC
 	}
 	if err = c.ValidateChange(applyCtx, store.DB, change); err != nil {
 		return err
-	}
-	for _, price := range terms.Prices {
-		if err = c.ValidateCoverage(applyCtx, store.DB, price); err != nil {
-			return fmt.Errorf("price coverage validation: %w", err)
-		}
 	}
 	return nil
 }

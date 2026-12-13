@@ -37,7 +37,7 @@ services:
 
   postgres:
     restart: unless-stopped
-    # 测试环境使用每日加密全量备份；不启用尚未接通的 WAL 连续归档。
+    # 测试站不启动自动备份和 WAL 归档。
     # 归档失败会阻止旧 WAL 回收，archive_timeout=60 会快速耗尽小容量系统盘。
     command:
       - postgres

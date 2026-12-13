@@ -15,7 +15,6 @@ import (
 
 	"github.com/redis/go-redis/v9"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
@@ -41,17 +40,11 @@ var (
 	ErrResultUnavailable = errors.New("the original request completed but its temporary result is unavailable")
 )
 
-type GrantObserver interface {
-	LockBusiness(context.Context, *gorm.DB, string) error
-	ObserveGrantEvent(context.Context, *gorm.DB, ledger.Grant, ledger.GrantEvent) error
-}
 type Dependencies struct {
 	Ledger              *ledger.Service
 	Organization        *organization.Service
-	Cooperation         *cooperation.Service
 	Catalog             catalog.CommerceCatalog
 	Runtime             modelruntime.Adapter
-	GrantObserver       GrantObserver
 	EncryptionKey       string
 	UsageTimeout        time.Duration
 	ResultRetention     time.Duration
@@ -93,6 +86,11 @@ func (s *Service) fingerprint(v any) string {
 func (s *Service) requestFingerprint(r modelruntime.Request) string {
 	if len(r.WebSocketInput) > 0 {
 		return s.fingerprint(struct{ WebSocket json.RawMessage }{r.WebSocketInput})
+	}
+	if r.RequiresDirect() && r.Operation == modelruntime.Speech {
+		body := jsontext.Value(r.NativeBodyFor(modelruntime.ProtocolElevenLabsSpeech))
+		_ = body.Format(jsontext.ReorderRawObjects(true))
+		return s.fingerprint(struct{ Params, ElevenLabs json.RawMessage }{r.Params, json.RawMessage(body)})
 	}
 	if raw := r.NativeBodyFor(modelruntime.ProtocolGeminiGenerateContent); len(raw) > 0 {
 		// The URL carries the model and streaming mode. The native body also

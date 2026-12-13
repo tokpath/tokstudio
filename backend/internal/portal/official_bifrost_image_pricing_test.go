@@ -88,8 +88,12 @@ func TestPostgresBifrostImageOfficialPriceAdoptsOnlyAnUnpricedDefaultTemplate(t 
 		if err := a.Catalog.SavePublicModel(ctx, operator, model, 0); err != nil {
 			t.Fatal(err)
 		}
-		supplier := catalog.SupplierModel{ID: uuid.NewString(), CredentialID: "image-provider-credential", PricingReference: pricingRef,
+		supplier := catalog.SupplierModel{ID: uuid.NewString(), CredentialID: "image-provider-credential",
 			Provider: "openai", Model: upstreamName, Capabilities: caps, Enabled: true}
+		if pricingRef != "" {
+			supplier.ReferenceProvider = "openrouter"
+			supplier.ReferenceModel = upstreamName
+		}
 		if err := a.Catalog.SaveSupplierModel(ctx, operator, supplier, 0); err != nil {
 			t.Fatal(err)
 		}
@@ -135,7 +139,7 @@ func TestPostgresBifrostImageOfficialPriceAdoptsOnlyAnUnpricedDefaultTemplate(t 
 	if err := a.Catalog.PublishPrice(ctx, operator, catalog.PriceVersion{
 		ID: uuid.NewString(), ModelID: priced.ID, Scope: scope, Layer: "regular",
 		EffectiveAt: now.Add(-time.Minute), Published: true, Rule: perImage,
-	}, a.pricePublished); err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
 	revision, err := a.Catalog.Revision(ctx)

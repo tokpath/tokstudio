@@ -2,12 +2,7 @@ package catalog
 
 import (
 	"context"
-	"errors"
-	"math/big"
 	"strings"
-	"time"
-
-	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
 // AvailableModels respects every ancestor authorization. A retailer additionally
@@ -55,69 +50,4 @@ func (s CommerceCatalog) availableModels(ctx context.Context, operator string, r
 		out = append(out, m)
 	}
 	return out, nil
-}
-
-// MaximumLiabilityRate returns nil when no model can fulfill the obligation.
-// Retail callers must refuse new commitments in that state. Wholesale callers
-// can use PreparedLiabilityRate to reserve stock while configuration is pending.
-func (s CommerceCatalog) MaximumLiabilityRate(ctx context.Context, operator string, downstream, upstream PriceScope, at time.Time) (*big.Rat, error) {
-	maximum, _, err := s.liabilityRate(ctx, operator, downstream, upstream, at, false)
-	return maximum, err
-}
-
-// PreparedLiabilityRate retains every known component while distinguishing
-// absent models/prices from zero cost. Invalid or unbounded prices still fail.
-func (s CommerceCatalog) PreparedLiabilityRate(ctx context.Context, operator string, downstream, upstream PriceScope, at time.Time) (*big.Rat, bool, error) {
-	return s.liabilityRate(ctx, operator, downstream, upstream, at, true)
-}
-
-func (s CommerceCatalog) liabilityRate(ctx context.Context, operator string, downstream, upstream PriceScope, at time.Time, partial bool) (*big.Rat, bool, error) {
-	models, e := s.AvailableModels(ctx, operator, downstream.Kind == "retail")
-	if e != nil {
-		return nil, false, e
-	}
-	complete := len(models) > 0
-	resolver := PriceResolver{Source: s}
-	var maximum *big.Rat
-	for _, m := range models {
-		lower, e := resolver.Resolve(ctx, downstream, m.ID, at)
-		if partial && errors.Is(e, ErrPriceUnavailable) {
-			complete = false
-			continue
-		}
-		if e != nil {
-			return nil, false, e
-		}
-		higher, e := resolver.Resolve(ctx, upstream, m.ID, at)
-		if partial && errors.Is(e, ErrPriceUnavailable) {
-			complete = false
-			continue
-		}
-		if e != nil {
-			return nil, false, e
-		}
-		var factor *big.Rat
-		if m.CapabilityMode == PublicCapabilitiesFromRoute {
-			// A newly added unpriced route cannot accept calls and does not
-			// invalidate coverage for the operations already offered.
-			factor, e = routedLiabilityFactor(m, lower, higher)
-			if partial && errors.Is(e, ErrPriceUnavailable) {
-				complete = false
-				continue
-			}
-		} else {
-			profiles := make([]modelruntime.BillingProfile, 0, len(m.Capabilities))
-			for _, capability := range m.Capabilities {
-				profiles = append(profiles, m.billingProfile(capability.Operation))
-			}
-			factor, e = coverageFactor(lower, higher, profiles)
-		}
-		if e != nil {
-			return nil, false, e
-		}
-		if maximum == nil || factor.Cmp(maximum) > 0 {
-			maximum = new(big.Rat).Set(factor)
-		}
-	}
-	return maximum, complete, nil
 }

@@ -74,7 +74,8 @@ describe("seven-language presentation contract", () => {
   });
   it("keeps interpolated financial values and authored names literal", () => {
     expect(translate("ru", "订单 {id}", { id: "客户" })).toBe("Заказ 客户");
-    expect(translate("en", "赠送 0.000000000000000001 ATG；组合资格以确认报价为准")).toBe("Bonus 0.000000000000000001 ATG; combination eligibility is subject to the confirmed quote");
+    expect(translate("en", "超过 0.000000000000000001 ATG")).toBe("Above 0.000000000000000001 ATG");
+    expect(translate("en", "模型池 Vietnam 的授权状态变更计划于 2026-12-13T00:00:00Z 生效。")).toBe("Access to model pool Vietnam will change on 2026-12-13T00:00:00Z.");
     expect(translate("ja", "Заказ order-123")).toBe("注文 order-123");
     expect(translate("en", "未收录的客户自定义说明")).toBe("未收录的客户自定义说明");
     expect(translate("en", "网络 {network}", { network: "{evil}" })).toBe("网络 {evil}");

@@ -10,12 +10,12 @@ import (
 
 	"github.com/tokpath/tokstudio/backend/internal/platform/config"
 	"github.com/tokpath/tokstudio/backend/internal/platform/objectstore"
-	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 )
 
 type Config struct {
 	*config.Config
-	OfficialHost                                     string
+	OfficialHost, InternalHost                       string
+	LegacyPartnerHost                                bool
 	AppKey                                           string
 	BootstrapEmail                                   string
 	BootstrapPassword                                string
@@ -28,7 +28,6 @@ type Config struct {
 	DomainCNAMETarget                                string
 	MetricsToken                                     string
 	TestLoopback                                     bool
-	SubscriptionConnections                          subscriptionauth.Connections
 }
 
 func LoadConfig() (Config, error) {
@@ -37,10 +36,8 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	c := Config{Config: base, OfficialHost: os.Getenv("TOKENHUB_OFFICIAL_HOST"), AppKey: os.Getenv("TOKENHUB_APP_KEY"), BootstrapEmail: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_EMAIL"), BootstrapPassword: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_PASSWORD"), BootstrapName: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_NAME"), BrandName: os.Getenv("TOKENHUB_BRAND_NAME"), OperatorName: os.Getenv("TOKENHUB_OPERATOR_NAME"), LegalName: os.Getenv("TOKENHUB_LEGAL_NAME"), TestLoopback: os.Getenv("TOKENHUB_INTEGRATION_TEST_LOOPBACK") == "true"}
-	c.SubscriptionConnections, err = subscriptionauth.LoadConnections(os.Getenv("TOKENHUB_SUBSCRIPTION_CONNECTIONS"), c.TestLoopback)
-	if err != nil {
-		return Config{}, err
-	}
+	c.InternalHost = strings.ToLower(strings.TrimSpace(os.Getenv("TOKENHUB_INTERNAL_HOST")))
+	c.LegacyPartnerHost = !strings.EqualFold(os.Getenv("TOKENHUB_LEGACY_PARTNER_HOST"), "false")
 	c.CloudflareToken = os.Getenv("TOKENHUB_CLOUDFLARE_API_TOKEN")
 	c.CloudflareZone = os.Getenv("TOKENHUB_CLOUDFLARE_ZONE_ID")
 	c.CloudflareCNAME = os.Getenv("TOKENHUB_CLOUDFLARE_CNAME_TARGET")
@@ -74,6 +71,12 @@ func (c Config) Validate() error {
 	}
 	if strings.ContainsAny(c.OfficialHost, "/:?#@\\ ") {
 		return errors.New("official host must be a bare hostname")
+	}
+	if c.InternalHost != "" && (strings.ContainsAny(c.InternalHost, "/:?#@\\ ") || strings.EqualFold(c.OfficialHost, c.InternalHost) || net.ParseIP(c.InternalHost) != nil) {
+		return errors.New("TOKENHUB_INTERNAL_HOST requires a distinct DNS hostname")
+	}
+	if strings.EqualFold(c.OfficialHost, "www.tokpath.com") && c.InternalHost == "" {
+		return errors.New("configure TOKENHUB_INTERNAL_HOST before switching the public store")
 	}
 	if c.IsProduction() && (c.OfficialHost == "localhost" || net.ParseIP(c.OfficialHost) != nil) {
 		return errors.New("production official host must be a DNS name")

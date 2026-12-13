@@ -9,7 +9,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
@@ -17,7 +16,8 @@ import (
 )
 
 func (a *Application) customerRoutes(r *gin.RouterGroup) {
-	for _, resource := range []string{"invoices", "refunds", "account", "topups", "activities", "withdrawals", "credit-sources"} {
+	a.customerATGRoutes(r)
+	for _, resource := range []string{"invoices", "account", "credit-sources"} {
 		resource := resource
 		r.GET("/"+resource+"/workspace", func(c *gin.Context) {
 			c.Params = append(c.Params, gin.Param{Key: "resource", Value: resource})
@@ -30,19 +30,12 @@ func (a *Application) customerRoutes(r *gin.RouterGroup) {
 	r.POST("/notifications/read-all", a.readAllNotifications)
 	r.POST("/notifications/:id/read", a.readNotification)
 	r.POST("/notifications/preferences", a.setNotificationPreferences)
-	r.GET("/refunds/:id/destinations", a.customerRefundDestinations)
-	r.GET("/refunds/:id/voucher", a.customerRefundVoucher)
-	r.POST("/refunds/legs/:id/destination", a.proposeRefundDestination)
-	r.POST("/refunds/legs/:id/responsible-destination", a.proposeResponsibleRefundDestination)
-	r.GET("/refunds", a.refunds)
-	r.POST("/refunds", a.requestRefund)
-	r.POST("/refunds/:id/cancel", a.cancelRefund)
 	r.GET("/references/:reference", a.references)
 	r.GET("/invoices/:id/files", a.invoiceFiles)
 	r.GET("/invoices/:id/files/:fileID", a.downloadInvoiceFile)
 	r.POST("/invoices/:id/replacement", a.replaceInvoice)
 	r.POST("/invoices", a.requestInvoice)
-	r.POST("/activities", a.publishKOL)
+
 	r.POST("/account/email-changes", a.emailChange)
 	r.POST("/account/waive-credits", a.waiveClosingCredits)
 	r.POST("/account/lifecycle/:action", a.customerLifecycle)
@@ -50,10 +43,6 @@ func (a *Application) customerRoutes(r *gin.RouterGroup) {
 	r.GET("/credits", a.credits)
 	r.GET("/models", a.models)
 	r.GET("/model-pools", a.publishedModelPools)
-	r.GET("/plans/catalog", a.plans)
-	r.GET("/plans", a.subscriptions)
-	r.GET("/plans/:id/offers", a.offers)
-	r.PATCH("/plans/:id/renewal", a.renewal)
 	r.GET("/keys", a.listKeys)
 	r.GET("/keys/:id/secret", a.keySecret)
 	r.POST("/keys", a.createKey)
@@ -62,29 +51,16 @@ func (a *Application) customerRoutes(r *gin.RouterGroup) {
 	r.POST("/keys/:id/enable", a.setKeyState("active"))
 	r.POST("/keys/:id/disable", a.setKeyState("disabled"))
 	r.DELETE("/keys/:id", a.setKeyState("deleted"))
-	r.GET("/orders", a.orders)
-	r.GET("/orders/:id", a.order)
-	r.GET("/orders/:id/voucher/:kind", a.customerOrderVoucher)
-	r.POST("/orders/quotes", a.quote)
-	r.POST("/orders", a.createOrder)
-	r.POST("/orders/:id/reconcile", a.reconcileOrder)
-	r.POST("/orders/:id/cancel", a.cancelOrder)
-	r.POST("/orders/:id/payment/open", a.openCustomerKVoucherPayment)
-	r.POST("/orders/:id/payment-method", a.replacePaymentMethod)
 	r.GET("/requests", a.requests)
-	r.GET("/statement", a.customerStatement)
 	r.GET("/requests/:id", a.requestDetail)
 	r.GET("/requests/:id/result", a.requestResult)
 	r.POST("/playground", a.playground)
 	r.GET("/playground/request", a.playgroundRequest)
+	r.GET("/statement", a.customerStatement)
 	r.GET("/referrals", a.referrals)
-	r.GET("/commissions", a.commissions)
+
 	r.GET("/:resource/workspace", a.customerWorkspace)
-	r.POST("/topups", a.topup)
-	r.POST("/withdrawals", a.applyWithdrawal)
-	r.POST("/withdrawals/:id/cancel", a.cancelWithdrawal)
-	r.POST("/balance-withdrawals", a.applyBalanceWithdrawal)
-	r.POST("/balance-withdrawals/:id/cancel", a.cancelWithdrawal)
+
 }
 func (a *Application) publicOperator(c *gin.Context) (organization.Operator, error) {
 	if id := subject(c); id != nil && id.Session.Kind == "customer" {
@@ -107,6 +83,10 @@ func (a *Application) publicContext(c *gin.Context) {
 		return
 	}
 	b := brand(c)
+	if a.internalHostname(bareHost(a.requestHost(c))) {
+		c.JSON(200, gin.H{"internal": true, "brand": a.brandDTO(ctx, b), "availability": []any{}, "google_sign_in": false, "monetary": monetary})
+		return
+	}
 	op, e := a.Organization.GetOperator(ctx, nil, b.OwnerOperatorID)
 	if e != nil {
 		handleError(c, e)
@@ -150,7 +130,7 @@ func (a *Application) publicContext(c *gin.Context) {
 		handleError(c, e)
 		return
 	}
-	available := []gin.H{{"capability": "registration", "enabled": status.Registration && a.Mail.AvailableForBrand(op.BrandID)}, {"capability": "new_purchase", "enabled": status.NewPurchase}, {"capability": "renewal", "enabled": status.Renewal}, {"capability": "model_usage", "enabled": status.ModelUsage}, {"capability": "activity", "enabled": status.Activity}, {"capability": "settlement", "enabled": status.Settlement}}
+	available := []gin.H{{"capability": "registration", "enabled": status.Registration && a.Mail.AvailableForBrand(op.BrandID)}, {"capability": "new_purchase", "enabled": status.NewPurchase}, {"capability": "model_usage", "enabled": status.ModelUsage}, {"capability": "activity", "enabled": status.Activity}, {"capability": "settlement", "enabled": status.Settlement}}
 	for _, entry := range available {
 		if monetary.Status != "locked" {
 			entry["enabled"] = false
@@ -161,24 +141,10 @@ func (a *Application) publicContext(c *gin.Context) {
 			entry["reason"] = "当前经营方尚未开放或配置未完成"
 		}
 	}
-	methods, e := a.Payments.PublicMethods(ctx, op.ID)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	pm := []any{}
-	for _, m := range methods {
-		kind := "online"
-		if m.Driver == "manual" {
-			kind = "offline"
-		}
-		pm = append(pm, gin.H{"id": m.ID, "name": m.Driver, "display_name": paymentMethodName(c, m), "fee_rule_id": m.FeeRuleID, "flat_fee_money": m.FlatFeeMoney, "fee_rate": m.FeeRate, "settlement_supported": m.SettlementSupported, "unsupported_reason": m.UnsupportedReason, "kind": kind, "status": "ready", "currency": m.Currency, "instructions": m.Instructions})
-	}
-	_, googleErr := a.Organization.OpenGoogleCredential(ctx, nil, b.ID, a.googleRedirectURI(c), a.Config.AppKey, false)
-	// 官方品牌没有单独的开关，登录页和注册页始终提供 Google 登录。OEM 仍要配置并验证后才显示。
-	result := gin.H{"monetary": monetary, "brand": a.brandDTO(ctx, b), "operator": a.operatorDTO(ctx, op), "theme": theme.Theme, "availability": available, "payment_methods": pm, "google_sign_in": b.ID == a.Installation.BrandID || googleErr == nil}
-	if b.ID != a.Installation.BrandID {
-		if endpoint := officialAPIEndpoint(a.Config); endpoint != "" {
+	_, googleErr := a.openGoogleCredential(ctx, b.ID, a.googleRedirectURI(c), false)
+	result := gin.H{"internal": a.internalHostname(bareHost(a.requestHost(c))), "monetary": monetary, "brand": a.brandDTO(ctx, b), "operator": a.operatorDTO(ctx, op), "theme": theme.Theme, "availability": available, "google_sign_in": googleErr == nil}
+	if !a.recoveryHost(b.ID) {
+		if endpoint := a.brandAPIEndpoint(ctx, a.Installation.BrandID); endpoint != "" {
 			result["staff_recovery_url"] = strings.TrimSuffix(endpoint, "/v1") + "/forgot-password"
 		}
 	}
@@ -201,11 +167,29 @@ func (a *Application) publishedModelPools(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	items := make([]gin.H, 0, len(pools))
-	for _, pool := range pools {
-		items = append(items, gin.H{"id": pool.ID, "name": pool.Name, "description": pool.Description})
+	c.JSON(200, gin.H{"items": pools})
+}
+
+func (a *Application) modelComparison(c *gin.Context) {
+	op, e := a.publicOperator(c)
+	if e != nil {
+		handleError(c, e)
+		return
 	}
-	c.JSON(200, gin.H{"items": items})
+	name := strings.TrimSpace(c.Query("model"))
+	if name == "" || len(name) > 512 || strings.ContainsRune(name, 0) {
+		handleError(c, catalog.ErrInvalidInput)
+		return
+	}
+	models, err := a.Catalog.ComparePublicModel(c.Request.Context(), op.ID, name, time.Now().UTC())
+	if err == nil {
+		err = a.catalogBusinessStatus(c.Request.Context(), op, models)
+	}
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	writeCustomerModels(c, models)
 }
 
 func (a *Application) models(c *gin.Context) {
@@ -251,6 +235,9 @@ func (a *Application) models(c *gin.Context) {
 		handleError(c, e)
 		return
 	}
+	writeCustomerModels(c, models)
+}
+func writeCustomerModels(c *gin.Context, models []catalog.PublicCatalogModel) {
 	items := []any{}
 	for _, m := range models {
 		caps := []string{}
@@ -284,7 +271,7 @@ func (a *Application) models(c *gin.Context) {
 		if m.Status != "available" {
 			status = m.Status
 		}
-		item := gin.H{"id": m.ID, "name": m.Name, "status": status, "capabilities": caps, "native_protocols": protocols, "prices": prices, "upcoming_changes": m.UpcomingChanges}
+		item := gin.H{"pool_id": m.PoolID, "id": m.ID, "name": m.Name, "status": status, "capabilities": caps, "native_protocols": protocols, "prices": prices, "upcoming_changes": m.UpcomingChanges}
 		if reason := modelUnavailableReason[status]; reason != "" {
 			item["unavailable_reason"] = reason
 		}
@@ -297,7 +284,6 @@ var modelUnavailableReason = map[string]string{
 	"business_closed":     "当前经营方尚未开放模型调用。",
 	"route_unavailable":   "当前没有符合条件的可用模型路由。",
 	"pricing_unavailable": "模型的零售或供货价格尚未齐全。",
-	"procurement_empty":   "供货链上的可用采购额度不足。",
 }
 
 func (a *Application) allowedKeyModelIDs(ctx context.Context, key usage.Key) ([]string, error) {
@@ -320,19 +306,14 @@ func (a *Application) callableCatalogInPool(ctx context.Context, op organization
 	if err != nil {
 		return nil, err
 	}
+	return models, a.catalogBusinessStatus(ctx, op, models)
+}
+func (a *Application) catalogBusinessStatus(ctx context.Context, op organization.Operator, models []catalog.PublicCatalogModel) error {
 	blocked := ""
-	if err = a.Organization.RequireBusiness(ctx, nil, op.ID, organization.ModelUsage); businessUnavailable(err) {
+	if err := a.Organization.RequireBusiness(ctx, nil, op.ID, organization.ModelUsage); businessUnavailable(err) {
 		blocked = "business_closed"
 	} else if err != nil {
-		return nil, err
-	} else {
-		stock, err := a.hasProcurementStock(ctx, nil, op)
-		if err != nil {
-			return nil, err
-		}
-		if !stock {
-			blocked = "procurement_empty"
-		}
+		return err
 	}
 	if blocked != "" {
 		for i := range models {
@@ -341,121 +322,9 @@ func (a *Application) callableCatalogInPool(ctx context.Context, op organization
 			}
 		}
 	}
-	return models, nil
+	return nil
 }
 
-func validity(p ledger.Period) string {
-	if p == ledger.Lifetime {
-		return "unlimited"
-	}
-	return string(p)
-}
-func (a *Application) plans(c *gin.Context) {
-	op, e := a.publicOperator(c)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	ctx := c.Request.Context()
-	gates, e := a.Organization.EffectiveBusinessStatus(ctx, nil, op)
-	if e != nil && !businessUnavailable(e) {
-		handleError(c, e)
-		return
-	}
-	monetary, e := ledger.GetMonetary(ctx, a.DB)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	var preview *ledger.MonetarySnapshot
-	if c.Query("featured") == "1" {
-		if monetary.Status != "locked" || !gates.NewPurchase {
-			c.JSON(200, gin.H{"items": []any{}})
-			return
-		}
-		snapshot := monetary.Snapshot()
-		preview = &snapshot
-	}
-	pkgs, e := a.Commerce.PublicPackageQuotes(ctx, op.ID, preview)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	items := []any{}
-	for _, p := range pkgs {
-		q := p.PackageQuote
-		saleable := monetary.Status == "locked" && q.PurchaseAmountMatches(monetary.Snapshot())
-		status := "disabled"
-		if saleable && gates.NewPurchase && p.NewPurchaseEnabled {
-			status = "active"
-		}
-		terms := commerce.PackageTermsSummary(q)
-		item := gin.H{"id": q.PackageID, "name": p.Name, "gift_atg": q.GiftATG, "validity": validity(q.Period), "auto_renew_available": saleable && gates.Renewal && p.RenewalEnabled && q.Period != ledger.Lifetime, "status": status, "version": q.Version, "quote_id": q.ID, "terms_summary": terms, "description": terms}
-		if q.ArbitraryAmount {
-			item["arbitrary_amount"] = true
-		} else {
-			item["price_money"], item["purchase_atg"] = q.PriceMoney, q.PaidATG
-		}
-		items = append(items, item)
-	}
-	c.JSON(200, gin.H{"items": items})
-}
-func (a *Application) credits(c *gin.Context) {
-	id := subject(c)
-	ctx := c.Request.Context()
-	customer, operator := id.Customer.Customer.ID, id.Customer.Ownership.OperatorID
-	summary, e := a.Ledger.CustomerAssetSummary(ctx, nil, operator, customer, time.Time{})
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	account := func(purpose string) (ledger.Account, error) {
-		row, e := a.Ledger.FindAccount(ctx, nil, operator, customer, purpose)
-		if errors.Is(e, gorm.ErrRecordNotFound) {
-			return ledger.Account{}, nil
-		}
-		return row, e
-	}
-	usd, e := account("customer:money")
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	comm, e := account("commission:available")
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	frozen, e := account("commission:frozen")
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-
-	overview, e := a.Incentives.PromotionOverview(ctx, nil, operator, customer)
-	q := overview.Qualification
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	policy, e := a.Incentives.CurrentPolicy(ctx, nil, operator)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	spendable, e := a.Incentives.CommissionSpendable(ctx, nil, operator, customer)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	restricted := ledger.Zero()
-	if spendable.Cmp(comm.Available()) < 0 {
-		restricted = comm.Available().Sub(spendable)
-	} else {
-		spendable = comm.Available()
-	}
-	c.JSON(200, gin.H{"customer_atg": gin.H{"available": summary.AvailableATG, "held": summary.HeldATG, "purchased_remaining": summary.PurchasedRemainingATG, "gift_remaining": summary.GiftRemainingATG, "expired": summary.ExpiredATG}, "money_balance": gin.H{"available": usd.Available(), "held": usd.Held}, "commission_money": gin.H{"available": spendable, "source_restricted": restricted, "held": comm.Held, "frozen": frozen.Balance, "recovery_due": q.PendingOffsetMoney}, "qualification": gin.H{"confirmed_money": q.ConfirmedMoney, "pending_money": overview.PendingConsumptionMoney, "pending_correction_money": overview.PendingCorrectionMoney, "threshold_money": policy.QualificationThreshold(), "qualified_at": q.AcquiredAt, "function_status": overview.FunctionState.Status}})
-}
 func (a *Application) keyDTO(ctx context.Context, k usage.Key) (gin.H, error) {
 	return a.keyDTOIn(ctx, nil, k)
 }
@@ -627,15 +496,6 @@ func (a *Application) setKeyState(state string) gin.HandlerFunc {
 		})
 		jsonResponse(c, raw, e)
 	}
-}
-func (a *Application) commissions(c *gin.Context) {
-	id := subject(c)
-	rows, next, e := a.Incentives.CommissionViews(c.Request.Context(), nil, id.Customer.Ownership.OperatorID, id.Customer.Customer.ID, c.Query("cursor"), c.Query("q"), 50)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	c.JSON(200, gin.H{"items": rows, "next_cursor": next})
 }
 func inviteCode(c *gin.Context) string {
 	if v := c.Query("invite_code"); v != "" {

@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
@@ -47,7 +45,6 @@ type Takeover struct {
 	StatusVersion       int64             `json:"status_version"`
 	Snapshot            json.RawMessage   `gorm:"type:jsonb" json:"snapshot"`
 	SnapshotFingerprint string            `json:"snapshot_fingerprint"`
-	CashMoney           ledger.Decimal    `json:"cash_money"`
 	CreatedAt           time.Time         `json:"created_at"`
 	CompletedAt         *time.Time        `json:"completed_at,omitempty"`
 }
@@ -64,14 +61,11 @@ type TakeoverAsset struct {
 	Version    int64          `json:"version"`
 }
 type TakeoverSnapshot struct {
-	Customers       map[string]int64                `json:"customers"`
-	Assets          []TakeoverAsset                 `json:"assets"`
-	Procurement     cooperation.ProcurementPosition `json:"procurement"`
-	Packages        []commerce.TakeoverPackage      `json:"packages"`
-	ServiceATG      ledger.Decimal                  `json:"service_atg"`
-	CashMoney       ledger.Decimal                  `json:"cash_money"`
-	WalletMoney     ledger.Decimal                  `json:"wallet_money"`
-	CommissionMoney ledger.Decimal                  `json:"commission_money"`
+	Customers     map[string]int64 `json:"customers"`
+	Assets        []TakeoverAsset  `json:"assets"`
+	StockATG      ledger.Decimal   `json:"stock_atg"`
+	ServiceATG    ledger.Decimal   `json:"service_atg"`
+	CommissionATG ledger.Decimal   `json:"commission_atg"`
 }
 type TakeoverBlocker struct {
 	Resource string `json:"resource"`
@@ -103,7 +97,11 @@ func (s *Service) BeginTakeover(ctx context.Context, in TakeoverInput) (Takeover
 		if e != nil {
 			return e
 		}
-		if channel.Kind != organization.Channel || channel.ParentOperatorID == nil || *channel.ParentOperatorID != in.BrandOperatorID || brand.OwnerOperatorID != in.BrandOperatorID {
+		parent, err := s.Organization.GetOperator(ctx, t, in.BrandOperatorID)
+		if err != nil {
+			return err
+		}
+		if parent.Kind != organization.OEM || channel.Kind != organization.Channel || channel.ParentOperatorID == nil || *channel.ParentOperatorID != in.BrandOperatorID || brand.OwnerOperatorID != in.BrandOperatorID {
 			return ErrScope
 		}
 		e = t.First(&out, "channel_id=? AND business_key=?", in.ChannelID, in.BusinessKey).Error
@@ -142,9 +140,6 @@ func (s *Service) BeginTakeover(ctx context.Context, in TakeoverInput) (Takeover
 		if e = t.Table("organization_operator_statuses").Where("operator_id=? AND version=?", in.ChannelID, status.Version).Updates(map[string]any{"registration": false, "new_purchase": false, "renewal": false, "model_usage": false, "activity": false, "version": status.Version + 1, "updated_at": at}).Error; e != nil {
 			return e
 		}
-		if e = s.Cooperation.SuspendReplenishment(ctx, t, in.ChannelID, "takeover:"+out.ID); e != nil {
-			return e
-		}
 		return s.event(t, in.BrandOperatorID, out.ID, "takeover.preparing", in.ActorID, in.Evidence, out)
 	})
 	return out, e
@@ -170,20 +165,9 @@ func (s *Service) lockTakeover(ctx context.Context, t *gorm.DB, actor, brand, id
 	return out, e
 }
 func (s *Service) takeoverSnapshot(ctx context.Context, t *gorm.DB, p Takeover) (TakeoverSnapshot, error) {
-	out := TakeoverSnapshot{Customers: map[string]int64{}, Assets: []TakeoverAsset{}, Packages: []commerce.TakeoverPackage{}}
-	// Raw, verified money can exist without a USD receipt after the checkout
-	// expired. It must be valued and assigned before the channel is treated as
-	// settled; a closed commercial order cannot erase the real payment.
-	if e := s.requireTakeoverReceiptSettlement(ctx, t, p.ChannelID); e != nil {
-		return out, e
-	}
-	// This precedes every ledger and incentive lock, including ordinary expiry.
-	// Operator fences prevent new registrations while the complete set is valued.
-	if e := s.Cooperation.Lock(ctx, t, p.ChannelID); e != nil {
-		return out, e
-	}
-	if e := s.Cooperation.Lock(ctx, t, p.BrandOperatorID); e != nil {
-		return out, e
+	out := TakeoverSnapshot{Customers: map[string]int64{}, Assets: []TakeoverAsset{}}
+	if err := s.requireTakeoverReceiptSettlement(ctx, t, p.ChannelID); err != nil {
+		return out, err
 	}
 	for _, operator := range []string{p.ChannelID, p.BrandOperatorID} {
 		if e := s.Incentives.LockBusiness(ctx, t, operator); e != nil {
@@ -201,36 +185,10 @@ func (s *Service) takeoverSnapshot(ctx context.Context, t *gorm.DB, p Takeover) 
 		out.Customers[own.CustomerID] = own.Version
 	}
 	transfer := organization.ResponsibilityTransferInput{FromOperatorID: p.ChannelID, ToOperatorID: p.BrandOperatorID, TakeoverID: p.ID, ActorID: p.RequestedBy, Evidence: p.Evidence, Customers: out.Customers}
-	if e := s.Commerce.PreflightTransferResponsibility(ctx, t, transfer); e != nil {
-		if errors.Is(e, commerce.ErrTransferBlocked) {
-			return out, fmt.Errorf("%w: %v", ErrTakeoverBlocked, e)
-		}
-		return out, e
-	}
 	if e := s.Incentives.PreflightTransferResponsibility(ctx, t, transfer); e != nil {
 		if errors.Is(e, incentives.ErrTransferBlocked) {
 			return out, fmt.Errorf("%w: %v", ErrTakeoverBlocked, e)
 		}
-		return out, e
-	}
-	for _, spec := range []struct{ table, where string }{{"usage_requests", "operator_id=? AND status IN ('accepted','executing','submitted','awaiting_usage')"}, {"remediation_cases", "operator_id=? AND state NOT IN ('completed','cancelled','rejected')"}, {"remediation_chargebacks", "operator_id=? AND state='disputed'"}, {"cooperation_purchase_orders", "buyer_id=? AND status NOT IN ('completed','closed')"}} {
-		var n int64
-		if e := t.Table(spec.table).Where(spec.where, p.ChannelID).Count(&n).Error; e != nil {
-			return out, e
-		}
-		if n > 0 {
-			return out, fmt.Errorf("%w: %s has %d unfinished operations", ErrTakeoverBlocked, spec.table, n)
-		}
-	}
-	pendingProcurement, e := s.Cooperation.PendingProcurement(ctx, t, p.ChannelID)
-	if e != nil {
-		return out, e
-	}
-	if pendingProcurement.AutomaticAttempts+pendingProcurement.PurchaseOrders > 0 {
-		return out, ErrTakeoverBlocked
-	}
-	at, e := instant(t)
-	if e != nil {
 		return out, e
 	}
 	ids := []string{}
@@ -238,64 +196,38 @@ func (s *Service) takeoverSnapshot(ctx context.Context, t *gorm.DB, p Takeover) 
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	// Expiry is an ordinary source event, not a takeover loss. Finish its
-	// attribution before valuing and moving the remaining service obligation.
-	for _, id := range ids {
-		events, e := s.Ledger.ExpireCredits(ctx, t, p.ChannelID, id, at)
-		if e != nil {
-			return out, e
-		}
-		for _, ev := range events {
-			g, e := s.Ledger.GetGrant(ctx, t, ev.GrantID)
-			if e != nil {
-				return out, e
-			}
-			if e = s.Incentives.ObserveGrantEvent(ctx, t, g, ev); e != nil {
-				return out, e
-			}
-		}
-	}
 	if len(ids) > 0 {
-		if e = t.Table("ledger_accounts").Select("id AS account_id,owner_id AS customer_id,purpose,unit,balance,held,version").Where("operator_id=? AND owner_id IN ?", p.ChannelID, ids).Order("owner_id,purpose,id").Find(&out.Assets).Error; e != nil {
+		if e := t.Table("ledger_accounts").Select("id AS account_id,owner_id AS customer_id,purpose,unit,balance,held,version").Where("operator_id=? AND owner_id IN ?", p.ChannelID, ids).Order("owner_id,purpose,id").Find(&out.Assets).Error; e != nil {
 			return out, e
 		}
 	}
 	for _, a := range out.Assets {
-		if a.Unit != "MONEY" {
-			continue
-		}
-		if a.Purpose == "customer:money" {
-			out.WalletMoney = out.WalletMoney.Add(a.Balance)
-		}
-		if a.Purpose == "commission:available" || a.Purpose == "commission:frozen" {
-			out.CommissionMoney = out.CommissionMoney.Add(a.Balance)
-		}
-	}
-	out.CashMoney = out.WalletMoney.Add(out.CommissionMoney)
-	out.ServiceATG, e = s.Ledger.UnheldLiability(ctx, t, p.ChannelID, at)
-	if e != nil {
-		return out, e
-	}
-	out.Packages, e = s.Commerce.TakeoverPackages(ctx, t, p.ChannelID)
-	if e != nil {
-		return out, e
-	}
-	position, e := s.Cooperation.Position(ctx, t, p.ChannelID)
-	if errors.Is(e, gorm.ErrRecordNotFound) {
-		position = cooperation.ProcurementPosition{BuyerID: p.ChannelID}
-	} else if e != nil {
-		return out, e
-	}
-	out.Procurement = position
-	if position.Quantity.Sign() > 0 {
-		account, e := s.Ledger.AccountInTransaction(ctx, t, position.AccountID)
-		if e != nil {
-			return out, e
-		}
-		if account.Held.Sign() > 0 {
+		if a.Held.Sign() != 0 {
 			return out, ErrTakeoverBlocked
 		}
+		if a.Unit != "ATG" {
+			if a.Balance.Sign() != 0 {
+				return out, ErrTakeoverBlocked
+			}
+			continue
+		}
+		if a.Purpose == "customer:commission_atg" {
+			out.CommissionATG = out.CommissionATG.Add(a.Balance)
+		} else {
+			out.ServiceATG = out.ServiceATG.Add(a.Balance)
+		}
 	}
+	stock, e := s.Ledger.Stock(ctx, t, p.ChannelID)
+	if e != nil {
+		return out, e
+	}
+	if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=?", stock.ID).Take(&stock).Error; e != nil {
+		return out, e
+	}
+	if stock.Held.Sign() > 0 {
+		return out, ErrTakeoverBlocked
+	}
+	out.StockATG = stock.Balance
 	return out, nil
 }
 func (s *Service) RefreshTakeover(ctx context.Context, actor, brand, id string) (Takeover, error) {
@@ -319,35 +251,12 @@ func (s *Service) RefreshTakeover(ctx context.Context, actor, brand, id string) 
 		}
 		out.Snapshot, _ = json.Marshal(snapshot)
 		out.SnapshotFingerprint = fingerprint(snapshot)
-		out.CashMoney = snapshot.CashMoney
 		out.State = "awaiting_approval"
 		return t.Save(&out).Error
 	})
 	return out, e
 }
 
-type takeoverRemovalGuard struct {
-	s    *Service
-	plan Takeover
-}
-
-func (g takeoverRemovalGuard) RequireProcurementRemoval(ctx context.Context, t *gorm.DB, buyer string, q ledger.Decimal, mode, evidence string) error {
-	if mode != "takeover" || buyer != g.plan.ChannelID || evidence != g.plan.ContractReference {
-		return ErrScope
-	}
-	var p Takeover
-	if e := t.First(&p, "id=? AND state='executing'", g.plan.ID).Error; e != nil {
-		return e
-	}
-	var n int64
-	if e := t.Table("organization_service_ownerships").Where("operator_id=? AND ended_at IS NULL", buyer).Count(&n).Error; e != nil {
-		return e
-	}
-	if n != 0 || p.ApprovedBy == nil {
-		return ErrTakeoverBlocked
-	}
-	return nil
-}
 func (s *Service) ExecuteTakeover(ctx context.Context, actor, brand, id, expectedSnapshot string) (Takeover, error) {
 	var out Takeover
 	if expectedSnapshot == "" {
@@ -402,24 +311,24 @@ func (s *Service) ExecuteTakeover(ctx context.Context, actor, brand, id, expecte
 				transfer.HoldIDs[from] = to
 			}
 		}
-		if e = s.Commerce.TransferResponsibility(ctx, t, transfer); e != nil {
-			return fmt.Errorf("takeover commerce: %w", e)
-		}
 		if e = s.Incentives.TransferResponsibility(ctx, t, transfer); e != nil {
 			return fmt.Errorf("takeover incentives: %w", e)
-		}
-		if e = s.Cooperation.TransferSalesCommitments(ctx, t, transfer); e != nil {
-			return fmt.Errorf("takeover commitments: %w", e)
 		}
 		if _, e = s.Organization.ApplyChannelTakeoverOwnership(ctx, t, organization.TakeoverOwnershipInput{ChannelID: out.ChannelID, BrandOwnerOperatorID: brand, ExpectedVersions: snapshot.Customers, EvidenceReference: out.ContractReference}); e != nil {
 			return fmt.Errorf("takeover ownership: %w", e)
 		}
-		// Retire the channel inventory without refunding it or increasing the
-		// brand's upstream inventory. Historical quantity and cost remain auditable.
-		if snapshot.Procurement.Quantity.Sign() > 0 {
-			if _, e = s.Cooperation.RemoveProcurement(ctx, t, cooperation.RemovalInput{BuyerID: out.ChannelID, BusinessKey: "takeover:" + out.ID, ActorID: actor, Mode: "takeover", Reason: "channel exit procurement retirement", Evidence: out.ContractReference, Quantity: snapshot.Procurement.Quantity, At: at, Guard: takeoverRemovalGuard{s, out}}); e != nil {
-				return fmt.Errorf("takeover procurement: %w", e)
+		// Unissued stock goes back to the parent. Already delivered customer
+		// balances change ownership and must not be deducted a second time.
+		if snapshot.StockATG.Sign() > 0 {
+			if _, e = s.Ledger.MoveStock(ctx, t, out.ChannelID, actor, "return:"+out.ID, "return_out", out.ID, "", snapshot.StockATG.Neg()); e != nil {
+				return e
 			}
+			if _, e = s.Ledger.MoveStock(ctx, t, brand, actor, "return:"+out.ID, "return_in", out.ID, "", snapshot.StockATG); e != nil {
+				return e
+			}
+		}
+		if e = t.Table("atg_campaigns").Where("operator_id=? AND enabled", out.ChannelID).Updates(map[string]any{"enabled": false, "version": gorm.Expr("version+1")}).Error; e != nil {
+			return e
 		}
 		if e = t.Table("organization_supply_agreements").Where("buyer_id=?", out.ChannelID).Update("status", "exited").Error; e != nil {
 			return e
@@ -463,29 +372,13 @@ func (s *Service) Takeovers(ctx context.Context, actor, scope string) ([]Takeove
 }
 func (s *Service) takeoverBlockers(ctx context.Context, t *gorm.DB, channel string) ([]TakeoverBlocker, error) {
 	out := []TakeoverBlocker{}
-	for _, spec := range []struct{ table, where, resource, label string }{
-		{"commerce_orders", "operator_id=? AND status NOT IN ('completed','closed')", "orders", "待完成或关闭的客户订单"},
-		{"usage_requests", "operator_id=? AND status IN ('accepted','executing','submitted','awaiting_usage')", "", "等待已受理调用完成"},
-		{"remediation_cases", "operator_id=? AND state NOT IN ('completed','cancelled','rejected')", "refunds", "待处理的退款事项"},
-		{"remediation_chargebacks", "operator_id=? AND state='disputed'", "disputes", "待处理的付款争议"},
-		{"cooperation_purchase_orders", "buyer_id=? AND status NOT IN ('completed','closed')", "procurement", "待完成或关闭的采购订单"},
-		{"incentives_registration_promises", "operator_id=? AND status='reserved'", "", "等待已受理注册完成"},
-	} {
-		var n int64
-		if e := t.WithContext(ctx).Table(spec.table).Where(spec.where, channel).Count(&n).Error; e != nil {
-			return nil, e
-		}
-		if n > 0 {
-			out = append(out, TakeoverBlocker{spec.resource, spec.label, n})
-		}
-	}
 	checks, e := s.CheckOperatorExit(ctx, t, channel)
 	if e != nil {
 		return nil, e
 	}
 	for _, c := range checks {
 		if !c.Ready {
-			out = append(out, TakeoverBlocker{"payments", "待核实的实际收付款", 1})
+			out = append(out, TakeoverBlocker{c.Code, c.Description, 1})
 		}
 	}
 	if len(out) == 0 {

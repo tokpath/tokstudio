@@ -3,6 +3,9 @@ package modelruntime
 import "github.com/maximhq/bifrost/core/providers/openai"
 
 const (
+	ProtocolImageEdit        NativeProtocol = "openai_image_edit"
+	ProtocolTranscription    NativeProtocol = "openai_transcription"
+	ProtocolVideo            NativeProtocol = "openai_video"
 	ProtocolOpenAIEmbedding  NativeProtocol = "openai_embeddings"
 	ProtocolOpenAIImage      NativeProtocol = "openai_image_generation"
 	ProtocolOpenAISpeech     NativeProtocol = "openai_speech"
@@ -13,6 +16,12 @@ const (
 // image edits and video jobs use their existing file and task adapters.
 func protocolForOperation(op Operation) NativeProtocol {
 	switch op {
+	case Video:
+		return ProtocolVideo
+	case ImageEdit:
+		return ProtocolImageEdit
+	case Transcription:
+		return ProtocolTranscription
 	case Chat:
 		return ProtocolOpenAIChat
 	case Responses:

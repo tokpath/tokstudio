@@ -34,12 +34,6 @@ const sources = new Set<string>();
 const reverseMessages = new Map<string, string>();
 const indexedTemplates = new Set<string>();
 const templates: { expression: RegExp; keys: string[]; source: string; specificity: number }[] = [];
-// These name the setting itself, rather than an amount denominated in it.
-const currencyConcepts = new Set([
-  "全系统结算币种与 ATG 基础比例", "全系统使用同一结算币种。每 1 {currency} 对应 {ratio} ATG。",
-  "结算币种（ISO 代码）", "每 1 单位结算币种购买的 ATG",
-  "营业前请选择全系统的结算币种和 ATG 基础比例。",
-]);
 const parameter = /\{([A-Za-z_][A-Za-z0-9_]*)\}|%[sd]/g;
 const escapeExpression = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function hasLocaleDictionary(locale: Locale): boolean {
@@ -88,7 +82,7 @@ function interpolate(text: string, values: TranslationValues): string {
 
 function systemText(key: string, locale: Locale, source: string, settlementCurrency?: string): string {
   const text = dictionaries.get(locale)?.[key] || (locale === "zh" ? key : source);
-  if (!settlementCurrency || !key.includes("结算币种") || currencyConcepts.has(key)) return text;
+  if (!settlementCurrency || !key.includes("结算币种") || key === "结算币种（ISO 代码）") return text;
   // Replace the catalog template before interpolation, preserving names and
   // explicit original currencies supplied as values or authored text.
   return text.replace(/结算币种|settlement currency|決済通貨|валют(?:а|ы|е|у|ой) расч[её]тов|निपटान मुद्रा|mata wang penyelesaian|สกุลเงินที่ใช้ชำระบัญชี/gi, settlementCurrency);
@@ -110,9 +104,7 @@ export function translate(locale: Locale, source: string, values?: TranslationVa
       const match = source.match(template.expression);
       if (match) return interpolate(systemText(template.source, locale, source, settlementCurrency), Object.fromEntries(template.keys.map((key, index) => [key, match[index + 1]])));
     }
-    // This suffix is appended to several trusted notification templates.
-    const amount = source.match(/^(.*) 本次申请金额 ([\d.]+) ([A-Z]{3}|结算币种)。$/s);
-    if (amount) return translate(locale, amount[1], undefined, settlementCurrency) + translate(locale, " 本次申请金额 {amount} {currency}。", { amount: amount[2], currency: amount[3] === "结算币种" ? settlementCurrency || amount[3] : amount[3] });
+
   }
   return values ? interpolate(source, values) : source;
 }

@@ -104,11 +104,6 @@ func TestPostgresKOLGrantRequiresStaffMarketingPermissionAndCustomerOwnership(t 
 	if len(fields) != 1 || fields[0].(map[string]any)["name"] != "evidence" || fields[0].(map[string]any)["required"] != true {
 		t.Fatal("grant reason must be a required field", fields)
 	}
-	status, marketing, _ := f.call(t, "GET", base+"/marketing", nil, "")
-	mustOK(t, status, marketing)
-	if findGrant(marketing) != nil {
-		t.Fatal("grant leaked onto the general marketing page", marketing)
-	}
 	for _, bad := range []map[string]string{
 		{}, {"evidence": " \t "}, {"evidence": reason, "effective_at": "2026-01-01T00:00:00Z"}, {"evidence": reason, "actor_id": uuid.NewString()},
 	} {
@@ -117,13 +112,22 @@ func TestPostgresKOLGrantRequiresStaffMarketingPermissionAndCustomerOwnership(t 
 		}
 	}
 
-	started, key := time.Now(), uuid.NewString()
+	// Grant events use the database clock, which can differ from the test host.
+	dbNow := func() time.Time {
+		t.Helper()
+		var at time.Time
+		if err := f.a.DB.Raw("SELECT clock_timestamp()").Row().Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	started, key := dbNow(), uuid.NewString()
 	status, out, _ = f.call(t, "POST", base+commandPath, input, key)
 	mustOK(t, status, out)
 	if out["id"] != customer || out["status"] != "qualified" {
 		t.Fatal("unexpected grant result", out)
 	}
-	ended := time.Now()
+	ended := dbNow()
 	status, out, _ = f.call(t, "POST", base+commandPath, input, key)
 	mustOK(t, status, out)
 	if status, out, _ := f.call(t, "POST", base+commandPath, map[string]string{"evidence": "Different reason"}, key); status != http.StatusConflict {
@@ -156,7 +160,7 @@ func TestPostgresKOLGrantRequiresStaffMarketingPermissionAndCustomerOwnership(t 
 	f.login(t, "customer", email, "customer-password-test")
 	status, referrals, _ := f.call(t, "GET", "/v1/me/referrals", nil, "")
 	mustOK(t, status, referrals)
-	if referrals["qualified"] != true || referrals["function_status"] != "suspended" || referrals["confirmed_money"] != "0" {
+	if referrals["qualified"] != true || referrals["function_status"] != "suspended" || referrals["paid_atg"] != "0" {
 		t.Fatal("customer did not receive qualification with the existing promotion suspension", referrals)
 	}
 	if _, leaked := referrals["evidence"]; leaked {

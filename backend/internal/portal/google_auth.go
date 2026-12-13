@@ -23,7 +23,7 @@ type GoogleExchanger func(context.Context, organization.GoogleCredential, string
 // openGoogleCredential reads the saved client. The official brand stays available
 // after the secret is stored, without a separate admin switch or callback test.
 func (a *Application) openGoogleCredential(ctx context.Context, brandID, redirect string, testing bool) (organization.GoogleCredential, error) {
-	return a.Organization.OpenGoogleCredential(ctx, nil, brandID, redirect, a.Config.AppKey, testing || brandID == a.Installation.BrandID)
+	return a.Organization.OpenGoogleCredential(ctx, nil, brandID, redirect, a.Config.AppKey, testing || brandID == a.storefrontBrand())
 }
 
 func (a *Application) googleRedirectURI(c *gin.Context) string {
@@ -36,7 +36,7 @@ func (a *Application) googleRedirectURI(c *gin.Context) string {
 
 func (a *Application) googleHostAllowed(c *gin.Context, brandID string) bool {
 	host := bareHost(a.requestHost(c))
-	if brandID == a.Installation.BrandID && a.officialHostname(host) {
+	if brandID == a.storefrontBrand() && a.officialHostname(host) {
 		return true
 	}
 	resolved, err := a.Branding.ResolveHost(c.Request.Context(), nil, a.requestHost(c))
@@ -156,7 +156,7 @@ func (a *Application) googleBrandCommand(c *gin.Context, op organization.Operato
 
 func (a *Application) googleTestRedirect(c *gin.Context, brandID, hostname string) (string, error) {
 	hostname = strings.ToLower(strings.TrimSpace(hostname))
-	if brandID == a.Installation.BrandID {
+	if brandID == a.storefrontBrand() {
 		if hostname == "" {
 			if !a.googleHostAllowed(c, brandID) {
 				return "", organization.ErrGoogleConfig

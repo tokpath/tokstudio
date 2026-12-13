@@ -58,6 +58,8 @@ export function PublicModelCapabilityForm({ operatorID, model, onBlockedChange }
   const available = publicModelOperations(model.values.route_capabilities);
   const current = publicModelOperations(model.values.capabilities);
   const mode: CapabilityMode = model.values.capability_mode === "manual" ? "manual" : "route";
+  const originalForwarding=String(model.values.forwarding || "inherit");
+  const [forwarding,setForwarding]=useState(originalForwarding);
   const [draftMode, setDraftMode] = useState<CapabilityMode>();
   const [picked, setPicked] = useState<string[]>([]);
   const [startsAt, setStartsAt] = useState("");
@@ -67,8 +69,10 @@ export function PublicModelCapabilityForm({ operatorID, model, onBlockedChange }
 
   const choices = [...new Set([...available, ...(mode === "manual" ? current : [])])];
   const needsTime = model.values.capability_effective_at_required === true || command.error instanceof APIError && command.error.code === "effective_time_required";
-  const draftChanged = draftMode !== mode || picked.length !== current.length || picked.some(operation => !current.includes(operation));
-  const canSave = !!model.version && !!draftMode && draftChanged && (draftMode === "route" || picked.length > 0) && (!needsTime || !!startsAt);
+  const changedForwarding=forwarding!==originalForwarding;
+  const draftChanged = changedForwarding || draftMode && (draftMode !== mode || picked.length !== current.length || picked.some(operation => !current.includes(operation)));
+  const editing=changedForwarding || !!draftMode;
+  const canSave = !!model.version && draftChanged && (draftMode !== "manual" || picked.length > 0) && (!needsTime || !!startsAt);
 
   function start(next: CapabilityMode) {
     setDraftMode(next);
@@ -83,15 +87,15 @@ export function PublicModelCapabilityForm({ operatorID, model, onBlockedChange }
     if (command.unresolved) { await command.run(undefined); return; }
     if (!canSave) return;
     await command.run({ configuration: {
-      model: { id: model.id, capability_mode: draftMode,
-        ...(draftMode === "manual" && { capabilities: picked.map(operation => ({ operation })) }),
+      model: { id: model.id, forwarding,capability_mode: draftMode || mode,
+        ...((draftMode || mode) === "manual" && { capabilities: (draftMode?picked:current).map(operation => ({ operation })) }),
       },
       expected_version: model.version,
       ...(startsAt && { effective_at: new Date(startsAt).toISOString() }),
     } });
   }
 
-  if (command.result) return <div role="status"><Notice>{t(startsAt ? "变更已安排生效" : "能力配置已保存")}</Notice></div>;
+  if (command.result) return <div role="status"><Notice>{t(startsAt ? "变更已安排生效" : "模型设置已保存")}</Notice></div>;
 
   const displayedMode = draftMode ?? mode;
   const displayed = draftMode === "route" ? available : current;
@@ -114,16 +118,31 @@ export function PublicModelCapabilityForm({ operatorID, model, onBlockedChange }
         {choices.length > 0 && <Button type="button" variant="outline" onClick={() => start("manual")}>{t("手动调整能力")}</Button>}
         {mode === "manual" && <Button type="button" variant="ghost" onClick={() => start("route")}>{t("回到随路由")}</Button>}
       </div>}
-      {draftMode && <label className="block max-w-xs text-sm font-medium">{t("生效时间")}
+      <ForwardingControl value={forwarding} change={setForwarding} inherit/>
+      {editing && <label className="block max-w-xs text-sm font-medium">{t("生效时间")}
         <Input type="datetime-local" className="mt-2" required={needsTime} value={startsAt} onChange={event => setStartsAt(event.target.value)} />
       </label>}
     </fieldset>
     {!!command.error && <ErrorPanel error={command.error} />}
-    {draftMode && <div className="flex flex-wrap gap-2">
+    {editing && <div className="flex flex-wrap gap-2">
       <Button type="submit" disabled={command.busy || !canSave && !command.unresolved}>
         {t(command.busy ? "正在提交，请稍候…" : command.unresolved ? "重试本次操作" : "保存")}
       </Button>
-      <Button type="button" variant="ghost" disabled={locked} onClick={() => { setDraftMode(undefined); command.reset(); }}>{t("取消")}</Button>
+      <Button type="button" variant="ghost" disabled={locked} onClick={() => { setForwarding(originalForwarding);setDraftMode(undefined); command.reset(); }}>{t("取消")}</Button>
     </div>}
   </form>;
+}
+
+export function ForwardingControl({value,change,inherit=false}:{value:string;change:(v:string)=>void;inherit?:boolean}){
+ const {t}=useI18n();
+ return <div className="grid gap-2">
+  <label className="block text-sm font-medium">{t("转发方式")}
+   <select className="mt-2 block min-h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3 text-sm" value={value} onChange={e=>change(e.target.value)}>
+    {inherit && <option value="inherit">{t("跟随模型池")}</option>}
+    <option value="standard">{t("协议转换")}</option>
+    <option value="direct">{t("直接转发")}</option>
+   </select>
+  </label>
+  <p className="text-xs leading-5 text-ink-secondary">{t(value==="direct"?"保留请求协议与参数，只替换服务地址、模型名和认证信息。请确认供应商支持客户使用的接口。":value==="standard"?"使用 Bifrost 在不同协议之间转换请求和响应。":"转发方式随模型池设置更新。")}</p>
+ </div>
 }

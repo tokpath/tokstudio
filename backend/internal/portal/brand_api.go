@@ -10,7 +10,10 @@ import (
 // The official installation already has a configured host; OEMs require a
 // verified and enabled custom domain. Channels use the same brand identifier.
 func (a *Application) brandAPIEndpoint(ctx context.Context, brandID string) string {
-	if brandID == a.Installation.BrandID {
+	if brandID == a.Installation.BrandID && a.Config.InternalHost != "" {
+		return "https://" + a.Config.InternalHost + "/v1"
+	}
+	if brandID == a.Installation.BrandID || brandID == a.storefrontBrand() {
 		return officialAPIEndpoint(a.Config)
 	}
 	endpoint, err := a.Branding.APIEndpoint(ctx, nil, brandID)

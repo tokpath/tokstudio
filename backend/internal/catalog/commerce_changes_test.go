@@ -19,7 +19,7 @@ func TestPostgresPriceRevisionKeepsTheOperatorEffectiveTime(t *testing.T) {
 	c, now, sink := testController(t, s, "platform")
 	scope := PriceScope{Kind: "retail", SellerID: "platform"}
 	base := priceAt("base", scope, now.Add(-time.Hour), "1")
-	if err := s.PublishPrice(context.Background(), "platform", base, c.ValidateCoverage); err != nil {
+	if err := s.PublishPrice(context.Background(), "platform", base); err != nil {
 		t.Fatal(err)
 	}
 	missing := priceAt(uuid.NewString(), scope, time.Time{}, "2")
@@ -96,7 +96,7 @@ func testController(t *testing.T, s CommerceCatalog, actor string) (ChangeContro
 	}
 	now := time.Now().UTC()
 	sink := &testCatalogNoticeSink{}
-	c := ChangeController{Catalog: s, Audience: testNoticeAudience{}, Notices: sink, Now: func() time.Time { return now }, ValidateCoverage: func(context.Context, *gorm.DB, PriceVersion) error { return nil }, ValidateChange: func(context.Context, *gorm.DB, CatalogChange) error { return nil }}
+	c := ChangeController{Catalog: s, Audience: testNoticeAudience{}, Notices: sink, Now: func() time.Time { return now }, ValidateChange: func(context.Context, *gorm.DB, CatalogChange) error { return nil }}
 	return c, &now, sink
 }
 func applyTestAuthorizationChange(t *testing.T, s CommerceCatalog, actor, buyer, model string, enabled bool, expected uint64) {
@@ -133,13 +133,13 @@ func TestPostgresCatalogPriceRequiresActualAdvanceNotice(t *testing.T) {
 	base := priceAt("base", scope, now.Add(-time.Hour), "0.001")
 	base.Published = true
 	base.NoticeID = "first-product"
-	if e := s.PublishPrice(context.Background(), "platform", base, c.ValidateCoverage); e != nil {
+	if e := s.PublishPrice(context.Background(), "platform", base); e != nil {
 		t.Fatal(e)
 	}
 	next := priceAt(uuid.NewString(), scope, now.Add(3*time.Minute), "0.002")
 	next.Published = true
 	next.NoticeID = "invented-notice"
-	if e := s.PublishPrice(context.Background(), "platform", next, c.ValidateCoverage); !errors.Is(e, ErrChangeNotice) {
+	if e := s.PublishPrice(context.Background(), "platform", next); !errors.Is(e, ErrChangeNotice) {
 		t.Fatal("arbitrary notice string accepted as real notification")
 	}
 	sink.fail = true

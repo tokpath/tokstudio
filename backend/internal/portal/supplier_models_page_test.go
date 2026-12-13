@@ -8,13 +8,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 )
 
 func TestPostgresSupplierModelListShowsEffectiveAddressesAndMaskedKeys(t *testing.T) {
@@ -128,53 +126,6 @@ func TestPostgresSupplierModelListShowsEffectiveAddressesAndMaskedKeys(t *testin
 	}
 	if status, _, _ := f.call(t, http.MethodGet, "/v1/operators/"+child.Operator.ID+"/providers", nil, ""); status != http.StatusForbidden {
 		t.Fatalf("channel supplier list received status %d", status)
-	}
-}
-
-func TestPostgresSupplierModelListShowsPoolInferenceBasesWithoutAuthorization(t *testing.T) {
-	f := setupPortal(t)
-	ctx, operator := t.Context(), f.a.Installation.OperatorID
-	connection := subscriptionauth.Connection{
-		AuthorizationURL: "https://authorize.example.test/authorize?nonce=auth-private",
-		TokenURL:         "https://tokens.example.test/refresh", ClientSecret: "client-private", ClientID: "client-private-id",
-		InferenceURL: "https://messages.example.test/gateway/v1/messages?key=inference-private",
-	}
-	f.a.Catalog.SubscriptionConnections = subscriptionauth.Connections{subscriptionauth.Claude: connection}
-	cat := f.a.Catalog
-	pool, err := cat.SaveSubscriptionPool(ctx, operator, catalog.SubscriptionPoolInput{Name: "Claude Pool", Kind: subscriptionauth.Claude, Enabled: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := cat.SaveSubscriptionAccount(ctx, operator, catalog.SubscriptionAccountInput{PoolID: pool, Name: "Native account", Credential: "sk-ant-oat-native-private", Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
-	_, err = cat.SaveAuthorizedSubscriptionAccount(ctx, operator, subscriptionauth.Claude, catalog.SubscriptionAccountInput{PoolID: pool, Name: "OAuth account", Enabled: true}, subscriptionauth.Credential{
-		Connection: connection.Fingerprint(), AccountID: "oauth-account-private", AccessToken: "oauth-access-private", RefreshToken: "oauth-refresh-private", ExpiresAt: time.Now().Add(time.Hour),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.a.DB.Exec(`INSERT INTO model_pricing_rows (id,provider,model,mode,definition)
-		VALUES ('claude-test','anthropic','claude-test','chat','{"max_input_tokens":32768,"max_output_tokens":2048}'::jsonb)`).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := cat.SaveSupplierModel(ctx, operator, catalog.SupplierModel{ID: "pool-model", Model: "claude-test", Provider: "anthropic", CredentialID: pool,
-		Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}, 0); err != nil {
-		t.Fatal(err)
-	}
-	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	status, page, _ := f.call(t, http.MethodGet, "/v1/operators/"+operator+"/providers", nil, "")
-	mustOK(t, status, page)
-	items := page["items"].([]any)
-	if len(items) != 1 {
-		t.Fatal("pool should only appear through its supplier model")
-	}
-	row := items[0].(map[string]any)["values"].(map[string]any)
-	if row["effective_base_url"] != "https://api.anthropic.com/v1\nhttps://messages.example.test/gateway/v1" || row["subscription_kind"] != "claude" || row["key_preview"] != nil {
-		t.Fatal("supplier list did not show the pool's inference bases")
-	}
-	if raw, _ := json.Marshal(page); strings.Contains(string(raw), "-private") || strings.Contains(string(raw), "tokens.example.test") || strings.Contains(string(raw), "authorize.example.test") {
-		t.Fatal("supplier list disclosed private OAuth details")
 	}
 }
 

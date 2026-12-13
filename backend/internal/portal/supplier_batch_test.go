@@ -69,8 +69,7 @@ func TestPostgresSupplierModelBatchUsesRowProtocolsAndReusesConnection(t *testin
 			t.Fatal("streaming selection did not keep both ordinary and streaming modes", model.Capabilities)
 		}
 		if i == 2 && (model.Model != "proxy-embedding" || model.SourceModel != "models/proxy-embedding" ||
-			model.ReferenceProvider != "google" || model.ReferenceModel != "gemini-synthetic" ||
-			model.CostProvider != "gemini" || model.CostModel != "gemini-synthetic" || model.PricingReference != "fixture-cost") {
+			model.ReferenceProvider != "google" || model.ReferenceModel != "gemini-synthetic") {
 			t.Fatal("official alias changed the upstream name or missed its Bifrost reference", model)
 		}
 	}

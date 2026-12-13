@@ -50,7 +50,7 @@ func reviewChannel(t *testing.T, f *testApp) (organization.OperatorCreated, Staf
 func reviewCustomer(t *testing.T, f *testApp, actor, operator, code, email string) string {
 	t.Helper()
 	ctx := context.Background()
-	if _, e := f.a.Incentives.SetPolicy(ctx, nil, actor, operator, incentives.PolicyInput{ThresholdMoney: ledger.MustDecimal("1"), DirectRate: ledger.MustDecimal("0.1"), IndirectRate: ledger.MustDecimal("0.02"), RewardValiditySeconds: 86400}); e != nil {
+	if _, e := f.a.Incentives.SetPolicy(ctx, nil, actor, operator, incentives.PolicyInput{ThresholdATG: ledger.MustDecimal("1"), DirectRate: ledger.MustDecimal("0.1"), IndirectRate: ledger.MustDecimal("0.02")}); e != nil {
 		t.Fatal(e)
 	}
 	state, e := f.a.Organization.GetBusinessStatus(ctx, nil, operator)
@@ -117,7 +117,7 @@ func TestPostgresRestrictionReviewDueEscalationAndExactInboxScope(t *testing.T) 
 		t.Fatal(e)
 	}
 	reviewDecision(t, f, platformOwner, platform, "brand", f.a.Installation.BrandID, "registration", -26*time.Hour)
-	reviewDecision(t, f, platformOwner, platform, "operator", platform, "renewal", -time.Hour)
+	reviewDecision(t, f, platformOwner, platform, "operator", platform, "activity", -time.Hour)
 	reviewDecision(t, f, platformOwner, platform, "customer", parentCustomer, "new_purchase", -time.Hour)
 	states, e := f.a.Operations.RunRestrictionReviews(ctx, channel.Operator.ID)
 	if e != nil || len(states) != 1 || states[0].Status != "warning" || states[0].ScopeID != childCustomer {
@@ -176,10 +176,6 @@ func TestPostgresRestrictionReviewDueEscalationAndExactInboxScope(t *testing.T) 
 	if e != nil || states[0].Sequence != 3 {
 		t.Fatal("hourly reminder missing", states, e)
 	}
-	deliveries, e := f.a.Operations.RunNotifications(ctx, 100)
-	if e != nil || len(deliveries) != 0 {
-		t.Fatal(deliveries, e)
-	}
 	reminded := 0
 	for _, n := range reviewNotices(t, f, channel.Operator.ID) {
 		if n.RecipientID == finance.ID || n.RecipientID == platformOwner {
@@ -213,9 +209,6 @@ func TestPostgresRestrictionReviewDueEscalationAndExactInboxScope(t *testing.T) 
 	if e != nil || len(states) != 0 || len(reviewNotices(t, f, channel.Operator.ID)) != 5 {
 		t.Fatal("released decision kept notifying", states, e)
 	}
-	if ds, e := f.a.Operations.RunNotifications(ctx, 100); e != nil || len(ds) != 0 {
-		t.Fatal("released review queued email", ds, e)
-	}
 }
 
 func TestPostgresRestrictionReviewReleaseRescheduleRevocationAndTakeover(t *testing.T) {
@@ -247,10 +240,6 @@ func TestPostgresRestrictionReviewReleaseRescheduleRevocationAndTakeover(t *test
 					t.Fatal(e)
 				}
 			}
-			ds, e := f.a.Operations.RunNotifications(ctx, 10)
-			if e != nil || len(ds) != 0 {
-				t.Fatal("scope change triggered email", ds, e)
-			}
 			if len(f.box.messages) != 0 {
 				t.Fatal("obsolete review email reached sender")
 			}
@@ -273,10 +262,10 @@ func TestPostgresRestrictionReviewReleaseRescheduleRevocationAndTakeover(t *test
 				}
 			}
 			if change == "permission_revoked" {
-				if e = f.a.DB.Model(&operations.RestrictionReview{}).Where("operator_id=?", channel.Operator.ID).Update("last_notified_at", gorm.Expr("clock_timestamp()-interval '61 minutes'")).Error; e != nil {
+				if e := f.a.DB.Model(&operations.RestrictionReview{}).Where("operator_id=?", channel.Operator.ID).Update("last_notified_at", gorm.Expr("clock_timestamp()-interval '61 minutes'")).Error; e != nil {
 					t.Fatal(e)
 				}
-				if _, e = f.a.Operations.RunRestrictionReviews(ctx, channel.Operator.ID); e != nil {
+				if _, e := f.a.Operations.RunRestrictionReviews(ctx, channel.Operator.ID); e != nil {
 					t.Fatal(e)
 				}
 				notices := reviewNotices(t, f, channel.Operator.ID)
@@ -303,10 +292,8 @@ func TestPostgresRestrictionReviewStaysInAppDuringMailRetry(t *testing.T) {
 	if e := f.a.DB.Table("operations_deliveries").Where("notification_id=?", n.ID).Update("state", "needs_attention").Error; e != nil {
 		t.Fatal(e)
 	}
-	if e := f.a.Operations.RetryDelivery(ctx, f.a.Installation.OwnerStaffID, op, n.ID); !errors.Is(e, operations.ErrConflict) {
-		t.Fatal("legacy restriction review was allowed to retry by email", e)
-	}
-	if ds, e := f.a.Operations.RunNotifications(ctx, 10); e != nil || len(ds) != 0 {
-		t.Fatal("mail worker submitted restriction review", ds, e)
+	var count int64
+	if e := f.a.DB.Table("operations_deliveries").Where("notification_id=?", n.ID).Count(&count).Error; e != nil || count != 0 {
+		t.Fatal("unexpected email", count, e)
 	}
 }

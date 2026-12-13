@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
-	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 )
 
 type PublicCapability struct {
@@ -78,11 +77,7 @@ func (s CommerceCatalog) publicCatalog(ctx context.Context, operator, poolID str
 	if e != nil {
 		return nil, e
 	}
-	scopes, e := s.supplyScopes(ctx, operator)
-	if e != nil {
-		return nil, e
-	}
-	views, err := s.publicCatalogViews(ctx, operator, at, models, scopes, false)
+	views, err := s.publicCatalogViews(ctx, operator, at, models, false)
 	if poolID != "" {
 		useModelCallNames(views)
 	}
@@ -99,10 +94,6 @@ func (s CommerceCatalog) PublicCallablePageInPool(ctx context.Context, operator,
 	if limit <= 0 || modelIDs != nil && len(modelIDs) == 0 {
 		return out, nil
 	}
-	scopes, err := s.supplyScopes(ctx, operator)
-	if err != nil {
-		return nil, err
-	}
 	for len(out) < limit {
 		batch := min(limit-len(out), 32)
 		models, err := s.publicDirectoryInPool(ctx, operator, poolID, modelIDs, batch, after)
@@ -112,7 +103,7 @@ func (s CommerceCatalog) PublicCallablePageInPool(ctx context.Context, operator,
 		if len(models) == 0 {
 			break
 		}
-		views, err := s.publicCatalogViews(ctx, operator, at, models, scopes, true)
+		views, err := s.publicCatalogViews(ctx, operator, at, models, true)
 		if err != nil {
 			return nil, err
 		}
@@ -139,7 +130,7 @@ func useModelCallNames(models []PublicCatalogModel) {
 	}
 }
 
-func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string, at time.Time, models []PublicModel, scopes []PriceScope, detail bool) ([]PublicCatalogModel, error) {
+func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string, at time.Time, models []PublicModel, detail bool) ([]PublicCatalogModel, error) {
 	out := []PublicCatalogModel{}
 	for _, m := range models {
 		view := PublicCatalogModel{ID: m.ID, InternalID: m.ID, Name: m.CallName, PoolID: m.PoolID, Status: "available", Capabilities: []PublicCapability{}, Prices: []PublicPriceComponent{}}
@@ -147,7 +138,7 @@ func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string
 			view.Status = "disabled"
 		}
 		if !detail {
-			changes, err := s.publicChanges(ctx, operator, m, scopes, at)
+			changes, err := s.publicChanges(ctx, operator, m, at)
 			if err != nil {
 				return nil, err
 			}
@@ -161,7 +152,7 @@ func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string
 			seen[c.Operation] = true
 			view.Capabilities = append(view.Capabilities, PublicCapability{Operation: c.Operation})
 		}
-		price, e := (PriceResolver{Source: s}).Resolve(ctx, PriceScope{Kind: "retail", SellerID: operator}, m.ID, at)
+		price, e := (PriceResolver{Source: s}).Resolve(ctx, PriceScope{Kind: "retail", SellerID: s.PlatformOperatorID}, m.ID, at)
 		if e != nil {
 			if !errors.Is(e, ErrPriceUnavailable) {
 				return nil, e
@@ -180,7 +171,7 @@ func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string
 			if detail {
 				modes = &view.CallModes
 			}
-			capabilities, status, e := s.callableOperations(ctx, m, view.Capabilities, price, scopes, at, modes)
+			capabilities, status, e := s.callableOperations(ctx, m, view.Capabilities, price, at, modes)
 			if e != nil {
 				return nil, e
 			}
@@ -200,7 +191,7 @@ func (s CommerceCatalog) publicCatalogViews(ctx context.Context, operator string
 	return out, nil
 }
 
-func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, offered []PublicCapability, retail ResolvedPrice, scopes []PriceScope, at time.Time, modes *[]PublicCallMode) ([]PublicCapability, string, error) {
+func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, offered []PublicCapability, retail ResolvedPrice, at time.Time, modes *[]PublicCallMode) ([]PublicCapability, string, error) {
 	upstreams, e := s.eligibleUpstreams(ctx, m, false)
 	if e != nil {
 		return nil, "", e
@@ -208,14 +199,7 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 	if len(upstreams) == 0 {
 		return nil, "route_unavailable", nil
 	}
-	supply, e := s.resolveSupplyPrices(ctx, m.ID, scopes, at)
-	if errors.Is(e, ErrPriceUnavailable) {
-		return nil, "pricing_unavailable", nil
-	}
-	if e != nil {
-		return nil, "", e
-	}
-	priced, configured := pricedPublicRoutes(m, upstreams, retail, supply)
+	priced, configured := pricedPublicRoutes(m, upstreams, retail)
 	if len(priced) == 0 {
 		if configured {
 			return nil, "pricing_unavailable", nil
@@ -253,7 +237,7 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 	return callable, "available", nil
 }
 
-func pricedPublicRoutes(model PublicModel, upstreams []UpstreamModel, retail ResolvedPrice, supply []ResolvedPrice) ([]UpstreamModel, bool) {
+func pricedPublicRoutes(model PublicModel, upstreams []UpstreamModel, retail ResolvedPrice) ([]UpstreamModel, bool) {
 	var priced []UpstreamModel
 	configured := false
 	for _, upstream := range upstreams {
@@ -263,7 +247,7 @@ func pricedPublicRoutes(model PublicModel, upstreams []UpstreamModel, retail Res
 				continue
 			}
 			configured = true
-			if cap.Verified() && capabilityPriced(cap, retail, supply) {
+			if cap.Verified() && capabilityPriced(cap, retail) {
 				modes = append(modes, cap)
 			}
 		}
@@ -299,10 +283,6 @@ func publicCallModes(model PublicModel, priced []UpstreamModel) []PublicCallMode
 				continue
 			}
 			add(cap.Operation, "openai", cap.Streaming)
-			if cap.Operation == modelruntime.Responses && !directChat[cap.Streaming] &&
-				(upstream.SubscriptionKind == subscriptionauth.Codex || upstream.SubscriptionKind == subscriptionauth.Grok) {
-				add(modelruntime.Chat, "openai", cap.Streaming)
-			}
 			switch nativeExampleProtocol(model, upstream, cap.Operation, messagesFor[cap.Streaming], directChat[cap.Streaming]) {
 			case "anthropic":
 				add(modelruntime.Messages, "anthropic", cap.Streaming)
@@ -383,25 +363,13 @@ func hasPublicCall(priced []UpstreamModel, op modelruntime.Operation, stream boo
 	return false
 }
 
-func capabilityPriced(cap modelruntime.Capability, retail ResolvedPrice, supply []ResolvedPrice) bool {
+func capabilityPriced(cap modelruntime.Capability, retail ResolvedPrice) bool {
 	retail = activePrice(retail, cap.BillableBounds)
 	if checkMeterPrices(retail, cap) != nil {
 		return false
 	}
 	if _, e := retail.EstimateCharge(cap.Billing, cap.BillableBounds); e != nil {
 		return false
-	}
-	for _, price := range supply {
-		price = activePrice(price, cap.BillableBounds)
-		if checkMeterPrices(price, cap) != nil {
-			return false
-		}
-		if _, e := price.EstimateCharge(cap.Billing, cap.BillableBounds); e != nil {
-			return false
-		}
-		if _, e := billingCoverageFactor(retail, price, cap.Billing); e != nil {
-			return false
-		}
 	}
 	return true
 }
@@ -411,6 +379,25 @@ func (s CommerceCatalog) publicDirectory(ctx context.Context, operator string, m
 }
 
 func (s CommerceCatalog) publicDirectoryInPool(ctx context.Context, operator, poolID string, modelIDs []string, limit int, after string) ([]PublicModel, error) {
+	return s.publicDirectoryQuery(ctx, operator, poolID, modelIDs, limit, after, "")
+}
+
+// ComparePublicModel applies the same listing, authorization and visibility
+// checks as a single pool. Never expose internal model IDs as call names.
+func (s CommerceCatalog) ComparePublicModel(ctx context.Context, operator, callName string, at time.Time) ([]PublicCatalogModel, error) {
+	if callName == "" {
+		return nil, ErrInvalidInput
+	}
+	models, err := s.publicDirectoryQuery(ctx, operator, "", nil, 0, "", callName)
+	if err != nil {
+		return nil, err
+	}
+	views, err := s.publicCatalogViews(ctx, operator, at, models, false)
+	useModelCallNames(views)
+	return views, err
+}
+
+func (s CommerceCatalog) publicDirectoryQuery(ctx context.Context, operator, poolID string, modelIDs []string, limit int, after, callName string) ([]PublicModel, error) {
 	q, err := s.withPoolAuthorization(ctx, s.publicModelRows(ctx), operator, "m.pool_id")
 	if err != nil {
 		return nil, err
@@ -418,6 +405,9 @@ func (s CommerceCatalog) publicDirectoryInPool(ctx context.Context, operator, po
 	q = q.Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=m.pool_id AND l.operator_id=? AND l.enabled", operator).
 		Where("m.archived_at IS NULL")
 	order := "m.id"
+	if callName != "" {
+		q = q.Where("m.call_name=? AND m.definition->>'enabled'='true'", callName)
+	}
 	if poolID != "" {
 		q = q.Where("m.pool_id=? AND m.definition->>'enabled'='true'", poolID)
 		order = "m.call_name"
@@ -544,7 +534,7 @@ func (s CommerceCatalog) Authorizations(ctx context.Context, actor, operator str
 	return out, e
 }
 
-const credentialViewColumns = "c.id,c.name,c.provider_id,c.fingerprint,c.enabled,c.version,c.subscription_kind"
+const credentialViewColumns = "c.id,c.name,c.provider_id,c.fingerprint,c.enabled,c.version"
 
 func (s CommerceCatalog) AdminCredentials(ctx context.Context, platformActor string) ([]CredentialView, error) {
 	if platformActor != s.PlatformOperatorID {
@@ -637,19 +627,12 @@ func (s CommerceCatalog) PublicChanges(ctx context.Context, operator, model stri
 	if len(models) == 0 {
 		return []PublicCatalogChange{}, nil
 	}
-	scopes, e := s.supplyScopes(ctx, operator)
-	if e != nil {
-		return nil, e
-	}
-	return s.publicChanges(ctx, operator, models[0], scopes, at)
+	return s.publicChanges(ctx, operator, models[0], at)
 }
 
-func (s CommerceCatalog) publicChanges(ctx context.Context, operator string, model PublicModel, supply []PriceScope, at time.Time) ([]PublicCatalogChange, error) {
-	retail := PriceScope{Kind: "retail", SellerID: operator}
+func (s CommerceCatalog) publicChanges(ctx context.Context, operator string, model PublicModel, at time.Time) ([]PublicCatalogChange, error) {
+	retail := PriceScope{Kind: "retail", SellerID: s.PlatformOperatorID}
 	scopeKeys := []string{retail.Key()}
-	for _, scope := range supply {
-		scopeKeys = append(scopeKeys, scope.Key())
-	}
 	var rows []CatalogChange
 	// An active regular price can still be hidden by a promotion. Include
 	// current versions so their later retail impact can be previewed.
@@ -678,7 +661,7 @@ func (s CommerceCatalog) publicChanges(ctx context.Context, operator string, mod
 				return nil, ErrInvalidInput
 			}
 			price.Published = true
-			impact, e := s.priceImpact(ctx, model, retail, supply, price)
+			impact, e := s.priceImpact(ctx, model, retail, price)
 			if e != nil {
 				return nil, e
 			}

@@ -27,7 +27,7 @@ func (a *Application) takeoverResource(c *gin.Context, op organization.Operator,
 		}
 	}
 	for _, child := range children {
-		if child.Kind == organization.Channel && child.Lifecycle != "terminated" && !active[child.ID] {
+		if op.Kind == organization.OEM && child.Kind == organization.Channel && child.Lifecycle != "terminated" && !active[child.ID] {
 			channels = append(channels, gin.H{"id": child.ID, "name": child.Name, "legal_name": child.LegalName, "lifecycle": child.Lifecycle})
 		}
 	}

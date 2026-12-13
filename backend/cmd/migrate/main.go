@@ -18,9 +18,6 @@ func main() {
 	if err != nil {
 		logger.Fatal().Err(err).Msg("postgres_open_failed")
 	}
-	if err = db.Apply(gdb, portal.AllMigrations()); err != nil {
-		logger.Fatal().Err(err).Msg("migration_failed")
-	}
 	if cfg.S3Bucket != "" {
 		store, e := portal.NewObjectStore(context.Background(), cfg)
 		if e != nil {
@@ -33,9 +30,9 @@ func main() {
 			logger.Fatal().Err(e).Msg("object_store_lifecycle_failed")
 		}
 	}
-	installed, err := portal.Bootstrap(context.Background(), cfg, gdb)
+	installed, err := portal.Upgrade(context.Background(), cfg, gdb)
 	if err != nil {
-		logger.Fatal().Err(err).Msg("bootstrap_failed")
+		logger.Fatal().Err(err).Msg("upgrade_failed")
 	}
 	logger.Info().Str("operator_id", installed.OperatorID).Str("brand_id", installed.BrandID).Msg("migration_and_bootstrap_complete")
 }

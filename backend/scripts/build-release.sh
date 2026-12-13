@@ -7,7 +7,7 @@ mkdir -p "$output"
 # Bifrost's datasheet dependency includes CGO SQLite error types. Link that
 # dependency statically so the existing distroless runtime needs no shared libs.
 # TokenHub continues to use PostgreSQL, with Go's DNS and user lookup helpers.
-for command in api worker migrate seed-demo; do
+for command in api worker migrate; do
   CGO_ENABLED=1 GOOS=linux go build -tags netgo,osusergo,sqlite_omit_load_extension \
     -ldflags '-linkmode external -extldflags "-static"' \
     -o "$output/$command" "./cmd/$command"

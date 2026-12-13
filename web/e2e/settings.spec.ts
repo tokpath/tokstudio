@@ -7,7 +7,7 @@ test.skip(!ready, "Requires the real isolated application and PostgreSQL");
 
 test("owner manages business switches, scoped restrictions, staff permissions and readable notifications", async ({ page }, testInfo) => {
   const fixture = JSON.parse(readFileSync(ready!, "utf8"));
-  const op = fixture.personas.customers.other_operator_id;
+  const op = fixture.oem_id;
   const run = randomUUID().slice(0, 8);
   const review = `Browser scoped review ${run}`;
   const title = `Browser readable notice ${run}`;
@@ -19,19 +19,19 @@ test("owner manages business switches, scoped restrictions, staff permissions an
   await page.waitForURL(/\/manage\//);
   const root = `/manage/${op}`;
   await page.goto(`${root}/business-status`);
-  const pauseSettlement = page.getByRole("button", { name: "暂停 资金结算", exact: true });
-  const enableSettlement = page.getByRole("button", { name: "开启 资金结算", exact: true });
-  await expect(pauseSettlement.or(enableSettlement)).toBeVisible();
-  if (await enableSettlement.isVisible()) await enableSettlement.click();
-  await expect(pauseSettlement).toBeEnabled();
+  const pauseCalls = page.getByRole("button", { name: "暂停 模型调用", exact: true });
+  const enableCalls = page.getByRole("button", { name: "开启 模型调用", exact: true });
+  await expect(pauseCalls.or(enableCalls)).toBeVisible();
+  if (await enableCalls.isVisible()) await enableCalls.click();
+  await expect(pauseCalls).toBeEnabled();
   await expect(page.getByRole("textbox")).toHaveCount(0);
-  await pauseSettlement.click();
-  await expect(enableSettlement).toBeEnabled();
-  await enableSettlement.click();
-  await expect(pauseSettlement).toBeEnabled();
+  await pauseCalls.click();
+  await expect(enableCalls).toBeEnabled();
+  await enableCalls.click();
+  await expect(pauseCalls).toBeEnabled();
   const history = page.getByText("最近变更", { exact: true });
   await history.click();
-  await expect(page.getByText("资金结算 · 暂停", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("模型调用 · 暂停", { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("settings-business-switches.png"), fullPage: true });
 
   await page.goto(`${root}/restrictions`);

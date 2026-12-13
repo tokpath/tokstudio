@@ -260,7 +260,7 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 	if len(refs["customer"]) > 0 {
 		mayEmail := customer != ""
 		if !mayEmail {
-			for _, permission := range []string{"customers.read", "refunds.manage", "withdrawals.manage"} {
+			for _, permission := range []string{"customers.read", "withdrawals.manage"} {
 				if a.Organization.RequirePermission(c.Request.Context(), nil, id.Session.SubjectID, op, permission) == nil {
 					mayEmail = true
 					break

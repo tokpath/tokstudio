@@ -1,17 +1,17 @@
 "use client";
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@/lib/api-client";
 import { collection, NotificationSchema, CommandResultSchema } from "@/lib/contracts";
 import { safeAssetURL } from "@/lib/decimal";
 import { CustomerKeys } from "./customer-keys";
-import { CustomerPlans } from "./customer-plans";
+import { BuyATG, CustomerOrders } from "./customer-purchase";
 import { CustomerModels } from "./customer-models";
 import { CustomerOverview } from "./customer-overview";
-import { CustomerOrders, CustomerRequests, CursorControls, OrderDetailDrawer, RecordSearch, useCursor, useCustomerRecord } from "./customer-records";
-import { CustomerReferrals, CustomerCommissions } from "./customer-referrals";
+import { CustomerRequests, CursorControls, RecordSearch, useCursor } from "./customer-records";
+import { CustomerReferrals, CustomerCommissions, CustomerPayouts } from "./customer-referrals";
 import { CustomerActivities } from "./customer-activities";
 import { ResourceScreen } from "./management";
 import { Playground } from "./playground";
@@ -20,13 +20,13 @@ import { useUnreadNotifications } from "./notification-count";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
-export function CustomerPage({ section, initialPlan }: { section: string; initialPlan?: string }) {
+export function CustomerPage({ section }: { section: string }) {
   const { t } = useI18n();
   let content: React.ReactNode;
   switch (section) {
     case "": content = <CustomerOverview />; break;
     case "models": content = <CustomerModels />; break;
-    case "plans": content = <CustomerPlans initialPlan={initialPlan} />; break;
+    case "buy": content = <BuyATG />; break;
     case "keys": content = <CustomerKeys />; break;
     case "orders": content = <CustomerOrders />; break;
     case "requests": content = <CustomerRequests />; break;
@@ -35,23 +35,11 @@ export function CustomerPage({ section, initialPlan }: { section: string; initia
     case "commissions": content = <CustomerCommissions />; break;
     case "activities": content = <CustomerActivities />; break;
     case "notifications": content = <Notifications />; break;
-    case "topups": content = <CustomerTopups />; break;
-    case "withdrawals": case "refunds": case "invoices": case "account": case "credit-sources": content = <ResourceScreen resource={`${section}/workspace`} customer />; break;
+    case "withdrawals": content = <CustomerPayouts />; break;
+    case "invoices": case "account": case "credit-sources": content = <ResourceScreen resource={`${section}/workspace`} customer />; break;
     default: content = <Empty title={t("页面不存在")}><Link href="/workspace" className="underline">{t("返回概览")}</Link></Empty>;
   }
   return content;
-}
-function CustomerTopups() {
-  const [record, setRecord] = useCustomerRecord();
-  const createTopup = useSearchParams()?.get("create") === "1" && !record;
-  return <>
-    <ResourceScreen resource="topups/workspace" customer createTopup={createTopup} onCreateTopupOpen={() => {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("create");
-      window.history.replaceState(null, "", url);
-    }} />
-    <OrderDetailDrawer section="topups" orderID={record} onClose={setRecord} />
-  </>;
 }
 export function Notifications() {
   const { t } = useI18n();
@@ -60,7 +48,7 @@ export function Notifications() {
   const unread = useUnreadNotifications("/api/v1/me/notifications/unread-count");
   const markAll = useCommand("/api/v1/me/notifications/read-all", CommandResultSchema);
   const pageHasUnread = data.data?.items.some(item => !item.read_at) ?? false;
-  return <><Heading title={t("通知")} description={t("日常通知在站内查看。自动续费资金不足时会向已验证邮箱发送提醒。需要重新授权的事项会提供确认操作。")} actions={unread > 0 || pageHasUnread ? <Button size="sm" variant="outline" disabled={markAll.busy} onClick={() => void markAll.run({})}>{markAll.busy ? t("正在提交，请稍候…") : t("全部标为已读")}</Button> : undefined} />{!!markAll.error && <div className="mb-4"><ErrorPanel error={markAll.error} /></div>}<RecordSearch paging={paging} />{data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={t("暂无通知")} /> : <div className="space-y-4">{data.data.items.map(item => <Notification key={item.id} item={item} />)}</div>}<CursorControls paging={paging} next={data.data?.next_cursor} /></>;
+  return <><Heading title={t("通知")} description={t("在这里查看账户和服务通知。")} actions={unread > 0 || pageHasUnread ? <Button size="sm" variant="outline" disabled={markAll.busy} onClick={() => void markAll.run({})}>{markAll.busy ? t("正在提交，请稍候…") : t("全部标为已读")}</Button> : undefined} />{!!markAll.error && <div className="mb-4"><ErrorPanel error={markAll.error} /></div>}<RecordSearch paging={paging} />{data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={t("暂无通知")} /> : <div className="space-y-4">{data.data.items.map(item => <Notification key={item.id} item={item} />)}</div>}<CursorControls paging={paging} next={data.data?.next_cursor} /></>;
 }
 function Notification({ item }: { item: ReturnType<typeof NotificationSchema.parse> }) {
   const { t } = useI18n();

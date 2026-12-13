@@ -1,15 +1,8 @@
-import { expect, it } from "vitest";
-import { canonicalResolution, configurationSchema, groupResolutionPrices, prepareConfiguration, retainKnownFields, validateModelConfiguration, validatePriceConfiguration } from "./operation-config";
-import type { JSONValue, Operation } from "@/lib/contracts";
+import { expect,it } from "vitest";
+import { canonicalResolution,configurationSchema,groupResolutionPrices,prepareConfiguration,retainKnownFields,validateModelConfiguration,validatePriceConfiguration } from "./operation-config";
+import type { JSONValue,Operation } from "@/lib/contracts";
 
 const operation: Operation = { name: "price", label: "发布价格", method: "POST", path: "/api/v1/operators/operator-one/pricing", fields: [] };
-it("omits fields belonging to the other pricing mode without losing precise follow multipliers", () => {
-  const schema = configurationSchema(operation)!;
-  const value: JSONValue = { action: "price", price: { id: "follow", model_id: "model-one", scope: { kind: "retail", seller_id: "operator-one", buyer_id: "stale-buyer" }, layer: "regular", effective_at: "2026-12-01T00:00:00Z", rule: { mode: "follow", components: [{ key: "stale" }], follow: { kind: "supply", seller_id: "parent", buyer_id: "operator-one" }, multiplier: "1.000000000000000000000001", model_multipliers: { "model-one": "1.123456789012345678901234" }, extension: "preserved" }, published: true } };
-  const prepared = prepareConfiguration(value, schema) as { price: { scope: object; rule: object } };
-  expect(prepared.price.scope).toEqual({ kind: "retail", seller_id: "operator-one" });
-  expect(prepared.price.rule).toEqual({ mode: "follow", multiplier: "1.000000000000000000000001" });
-});
 it("requires a start and finite end time for promotions", () => {
   expect(() => validatePriceConfiguration({ price: { layer: "promotion" } })).toThrow("生效时间");
   expect(() => validatePriceConfiguration({ price: { layer: "promotion", effective_at: "2026-12-01T00:00:00Z" } })).toThrow("结束时间");
@@ -64,10 +57,6 @@ it("expands image and video resolution prices and keeps other meters unchanged",
   ]);
   expect(() => validatePriceConfiguration({ price: { model_id: "speech", layer: "regular", rule: { mode: "manual", components: [{ key: "input_audio_seconds", unit: "second", per: "1", rate: "1", resolutions: [{ size: "1024x1024", rate: "9" }] }] } } })).toThrow("只有图片和视频");
   expect(() => validatePriceConfiguration({ price: { model_id: "picture", layer: "regular", rule: { mode: "manual", components: [{ key: "output_image_images", unit: "image", per: "1", rate: "1", resolutions: [{ size: "big", rate: "1" }] }] } } })).toThrow("宽x高");
-});
-it("enforces the published wildcard and model override rules", () => {
-  expect(() => validatePriceConfiguration({ price: { model_id: "*", layer: "regular", rule: { mode: "manual" } } })).toThrow("默认规则");
-  expect(() => validatePriceConfiguration({ price: { model_id: "*", layer: "regular", rule: { mode: "follow", multiplier: "1", model_multipliers: { "*": "2" } } } })).toThrow("实际模型");
 });
 
 it("supports megapixels independently and hides pricing identity fields",()=>{

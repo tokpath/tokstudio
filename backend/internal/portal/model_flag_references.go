@@ -273,8 +273,11 @@ func (a *Application) modelFlagAccess(ctx context.Context, db *gorm.DB, operator
 	return condition, args, nil
 }
 
-func (a *Application) buyerReferencePage(ctx context.Context, operator, query, cursor string) ([]referenceChoice, string, error) {
+func (a *Application) buyerReferencePage(ctx context.Context, operator, query, cursor string, forSupply bool) ([]referenceChoice, string, error) {
 	stmt := a.DB.WithContext(ctx).Table("organization_operators AS buyer").Where("buyer.parent_operator_id=?", operator)
+	if forSupply {
+		stmt = stmt.Where("buyer.lifecycle='active'")
+	}
 	if cursor != "" {
 		stmt = stmt.Where("((buyer.created_at,buyer.id) > (SELECT created_at,id FROM organization_operators WHERE parent_operator_id=? AND id::text=?)) IS DISTINCT FROM FALSE", operator, cursor)
 	}

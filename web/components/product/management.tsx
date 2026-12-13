@@ -1,16 +1,44 @@
 "use client";
-
-import { FinancialReportScreen } from "./financial-report";
+import { useI18n } from "@/components/i18n";
+import { canReadResource, canUseInvoiceWorkspace } from "@/lib/navigation";
 import { DataExportsScreen } from "./data-exports";
+import { FinancialReportScreen } from "./financial-report";
 import { TakeoversScreen } from "./takeovers";
-import { FinanceReceiptsScreen, PaymentMethodsScreen } from "./finance-workspaces";
 import { OperatorOverview, OperatorWorkflowScreen } from "./operator-workflows";
-import { SubscriptionPoolsScreen } from "./subscription-pools";
 import { PartnerKeysScreen } from "./partner-keys";
-import type { SupplierPoolSelection } from "./operator-resources";
+import { StockScreen, SalesSettings } from "./atg-inventory";
+import { OperatorOrders, ReceiptExceptions, StaffPayouts } from "./atg-finance";
+import { PolicyEditor, MarketingRecords } from "./atg-marketing";
+import { useProduct } from "./context";
+import { Empty } from "./shared";
 export { ResourceScreen } from "./operator-resources";
 
-export function ManagementPage({ operatorID, resource, record, supplierPool }: { operatorID: string; resource: string; record?: string; supplierPool?: SupplierPoolSelection }) {
-  if (resource === "partner-keys") return <PartnerKeysScreen key={operatorID} operatorID={operatorID} />;
-  return resource === "overview" ? <OperatorOverview operatorID={operatorID} /> : resource === "reports" ? <FinancialReportScreen operatorID={operatorID} /> : resource === "exports" ? <DataExportsScreen operatorID={operatorID} /> : resource === "takeovers" ? <TakeoversScreen operatorID={operatorID} /> : resource === "payments" ? <FinanceReceiptsScreen operatorID={operatorID} /> : resource === "payment-methods" ? <PaymentMethodsScreen operatorID={operatorID} /> : resource === "subscription-pools" ? <SubscriptionPoolsScreen operatorID={operatorID} /> : <OperatorWorkflowScreen operatorID={operatorID} resource={resource} record={record} supplierPool={supplierPool} />;
+type PageProps = {operatorID:string;resource:string;record?:string};
+export function ManagementPage(props:PageProps) {
+  return <ScopedPage key={[props.operatorID,props.resource,props.record].join("/")} {...props}/>;
+}
+
+function ScopedPage({operatorID,resource,record}:PageProps) {
+  const {session}=useProduct();
+  const {t}=useI18n();
+  const workspace=session?.kind==="staff"?session.workspaces.find(w=>w.operator.id===operatorID):undefined;
+  if(!canReadResource(workspace,resource) && !(resource==="invoices" && canUseInvoiceWorkspace(workspace))) {
+    return <Empty title={t("没有查看权限")}>{t("此页面需要当前经营方明确授予相应权限。")}</Empty>;
+  }
+  const transition=workspace?.transition?.state;
+  switch(resource){
+    case "overview": return <OperatorOverview operatorID={operatorID}/>;
+    case "reports": return <FinancialReportScreen operatorID={operatorID}/>;
+    case "exports": return <DataExportsScreen operatorID={operatorID}/>;
+    case "takeovers": return <TakeoversScreen operatorID={operatorID}/>;
+    case "partner-keys": return <PartnerKeysScreen operatorID={operatorID}/>;
+    case "sales": return <SalesSettings operatorID={operatorID} readOnly={!!transition}/>;
+    case "procurement": case "supplies": return <StockScreen operatorID={operatorID} record={record} inbound={resource==="procurement"}/>;
+    case "payments": return <ReceiptExceptions operatorID={operatorID}/>;
+    case "orders": return <OperatorOrders operatorID={operatorID} record={record} finance={canReadResource(workspace,"payments") && transition!=="completed"}/>;
+    case "withdrawals": return <StaffPayouts operatorID={operatorID} readOnly={transition==="completed"}/>;
+    case "marketing": return <PolicyEditor operatorID={operatorID} readOnly={!!transition}/>;
+    case "activities": case "commissions": case "gifts": return <MarketingRecords operatorID={operatorID} resource={resource} readOnly={!!transition}/>;
+    default:return <OperatorWorkflowScreen operatorID={operatorID} resource={resource} record={record}/>;
+  }
 }

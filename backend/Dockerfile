@@ -18,6 +18,5 @@ FROM gcr.io/distroless/static-debian12 AS runtime
 COPY --from=build /out/api /api
 COPY --from=build /out/worker /worker
 COPY --from=build /out/migrate /migrate
-COPY --from=build /out/seed-demo /seed-demo
 USER nonroot
 ENTRYPOINT ["/api"]

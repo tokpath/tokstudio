@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, it, vi } from "vitest";
-import { ResourceCollection, ResourceScreen } from "./operator-resources";
+import { cleanup,fireEvent,render,screen,waitFor,within } from "@testing-library/react";
+import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
+import { afterEach,expect,it,vi } from "vitest";
+import { ResourceCollection,ResourceScreen } from "./operator-resources";
 import type { ResourcePage } from "@/lib/contracts";
 
 vi.mock("./context", () => ({ useProduct: () => ({ session: { kind: "staff", staff: { id: "staff-search" }, workspaces: [{ operator: { id: "operator-search", kind: "channel" }, permissions: ["*"] }] } }) }));
@@ -40,31 +40,14 @@ it("labels the unlisted pricing filter and sends its status code", async () => {
 
 it("does not advertise filtering for a source that has no complete-scope search", async () => {
   const fetch = vi.fn(async (input: RequestInfo | URL) => String(input).includes("cursor=next-page") ? result([{ id: "evidence-c", values: { reference: "Alpha page two" } }], "", false) : result([{ id: "evidence-a", values: {} }], "next-page", false));
-  vi.stubGlobal("fetch", fetch); show("evidence");
+  vi.stubGlobal("fetch", fetch); show("staff");
   await screen.findByText("evidence-a");
   expect(screen.queryByRole("textbox", { name: "搜索记录" })).toBeNull();
   expect(screen.queryByRole("combobox", { name: "筛选状态" })).toBeNull();
   expect(screen.queryByText("在当前权限范围内检索记录，结果按当前列表规则分页。")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "下一页", exact: true }));
   await screen.findByText("evidence-c");
-  expect(String(fetch.mock.calls[1][0])).toBe("/api/v1/operators/operator-search/evidence?cursor=next-page");
-});
-
-it("groups Chinese refund types by their exact case and leg IDs and keeps future record types", () => {
-  const page: ResourcePage = { title: "退款办理", description: "原退款记录", items: [
-    { id: "refund-case", values: { record_kind: "case" } },
-    { id: "refund-leg", values: { record_kind: "leg", case_id: "refund-case" } },
-    { id: "refund-payment", values: { record_kind: "actual_refund_payment", leg_id: "refund-leg" } },
-    { id: "refund-extension", values: { record_kind: "future_record_kind" } },
-  ], columns: [{ key: "id", label: "编号", kind: "text" }, { key: "record_kind", label: "记录类型", kind: "text" }], operations: [], row_operations: [] };
-  render(<ResourceCollection operatorID="operator-search" resource="refunds" page={page} record="refund-case" />);
-  for (const label of ["退款事项", "退款分项", "实际退款付款", "future_record_kind"]) expect(screen.getByText(label, { exact: true })).toBeTruthy();
-  const refund = screen.getByText("退款事项", {exact:true}).closest("section")!;
-  expect(refund.textContent).toContain("实际退款付款");
-  expect(refund.textContent).not.toContain("future_record_kind");
-  expect(refund.querySelector("details")).toBeNull();
-  expect(screen.getByText("本页其他关联记录")).toBeTruthy();
-  expect(page.items[2].values.record_kind).toBe("actual_refund_payment");
+  expect(String(fetch.mock.calls[1][0])).toBe("/api/v1/operators/operator-search/staff?cursor=next-page");
 });
 
 it("shows effective endpoints and masked credentials on the supplier tables", () => {
@@ -79,7 +62,6 @@ it("shows effective endpoints and masked credentials on the supplier tables", ()
     { id: "cred", values: { record_kind: "credential", name: "onerouter", key_preview: "sk-A••••7890" }, presentation: { title: "onerouter", labels: {} } },
     { id: "model-a", values: { record_kind: "supplier_model", name: "gpt-6.1-sol", supplier_name: "onerouter", provider: "openai", model: "gpt-6.1-sol", effective_base_url: "https://gateway.example/proxy/v1", key_preview: "sk-A••••7890" }, presentation: { title: "gpt-6.1-sol", labels: {} } },
     { id: "model-b", values: { record_kind: "supplier_model", name: "gpt-6.1-sol", supplier_name: "官方 OpenAI", provider: "openai", model: "gpt-6.1-sol", effective_base_url: "https://api.openai.com/v1", credential_mismatch: true }, presentation: { title: "gpt-6.1-sol", labels: {} } },
-    { id: "subscription-model", values: { record_kind: "supplier_model", subscription_kind: "codex", effective_base_url: "https://chatgpt.com/backend-api/codex" } },
   ], operations: [], row_operations: [] };
   render(<ResourceCollection operatorID="operator-search" resource="providers" page={page} />);
   const models = screen.getByRole("heading", { name: "供应商模型" }).closest("section")!;
@@ -90,7 +72,6 @@ it("shows effective endpoints and masked credentials on the supplier tables", ()
   expect(within(models).getByRole("columnheader", { name: "密钥掩码" })).toBeTruthy();
   expect(within(models).getByText("https://gateway.example/proxy/v1").closest("tr")?.textContent).toContain("sk-A••••7890");
   expect(within(models).getByText("https://api.openai.com/v1").closest("tr")?.textContent).toContain("与凭据地址不匹配");
-  expect(within(models).getByText("https://chatgpt.com/backend-api/codex").closest("tr")?.textContent).toContain("订阅账号池");
   const keys = screen.getByRole("heading", { name: "供应商密钥" }).closest("section")!;
   expect(within(keys).queryByRole("columnheader", { name: "供应商" })).toBeNull();
   expect(within(keys).queryByRole("columnheader", { name: "API Base URL" })).toBeNull();
@@ -108,27 +89,6 @@ it("shows one search and hides the legacy add actions on the provider page", () 
   expect(screen.getAllByRole("textbox", { name: "搜索记录" })).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "添加供应商密钥", exact: true })).toBeNull();
   expect(screen.queryByRole("button", { name: "添加供应商模型", exact: true })).toBeNull();
-});
-
-it("forwards refund queries to the server and preserves its complete case context", async () => {
-  const page: ResourcePage = { search_supported: true, status_supported: true, title: "退款办理", description: "原退款记录", items: [
-    { id: "refund-case", values: { record_kind: "case" } },
-    { id: "refund-leg", values: { record_kind: "leg", case_id: "refund-case" } },
-    { id: "refund-payment", values: { record_kind: "actual_refund_payment", leg_id: "refund-leg" } },
-  ], columns: [{ key: "id", label: "编号", kind: "text" }], operations: [], row_operations: [] };
-  const fetch = vi.fn(async () => new Response(JSON.stringify(page), { status: 200, headers: { "content-type": "application/json" } }));
-  vi.stubGlobal("fetch", fetch); show("refunds");
-  await screen.findByText("退款事项", {exact:true});
-  fireEvent.change(screen.getByLabelText("搜索记录"), { target: { value: "original-bank-proof" } });
-  fireEvent.click(screen.getByRole("button", { name: "查询", exact: true }));
-  await waitFor(() => expect(String(fetch.mock.calls.at(-1)?.[0])).toContain("q=original-bank-proof"));
-  await screen.findByText("退款事项", {exact:true});
-  expect(screen.getByText("当前页 1 条")).toBeTruthy();
-  expect(screen.queryByText("实际退款付款", {exact:true})).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "查看详情" }));
-  expect(within(screen.getByRole("dialog")).getByText("退款分项", {exact:true})).toBeTruthy();
-  expect(within(screen.getByRole("dialog")).getByText("实际退款付款", {exact:true})).toBeTruthy();
-  expect(page.items.map(item => item.values.record_kind)).toEqual(["case", "leg", "actual_refund_payment"]);
 });
 
 it("puts the invoice file on the same page as the issue result", async () => {

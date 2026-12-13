@@ -150,7 +150,7 @@ func (s CommerceCatalog) supplierConnectionsQuery(ctx context.Context, actor str
 			CASE WHEN sc.discovery_credential_version=c.version THEN sc.discovered_at END AS discovered_at,
 			CASE WHEN sc.discovery_credential_version=c.version THEN sc.discovery_status ELSE '' END AS discovery_status`).
 		Joins("LEFT JOIN tokenhub_supplier_connections sc ON sc.credential_id=c.id").
-		Where("c.subscription_kind='' AND (sc.operator_id IS NULL OR sc.operator_id=?)", actor)
+		Where("(sc.operator_id IS NULL OR sc.operator_id=?)", actor)
 }
 
 func (s CommerceCatalog) SupplierConnections(ctx context.Context, actor string) ([]SupplierConnection, error) {
@@ -189,7 +189,7 @@ func (s CommerceCatalog) LockSupplierConnection(ctx context.Context, actor, id s
 	}
 	var credential CredentialView
 	if err := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials").Select("id").
-		Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND subscription_kind=''", id).Take(&credential).Error; err != nil {
+		Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=?", id).Take(&credential).Error; err != nil {
 		return SupplierConnection{}, err
 	}
 	return s.SupplierConnection(ctx, actor, id)
@@ -311,7 +311,7 @@ func (s CommerceCatalog) SupplierConnectionSecret(ctx context.Context, actor str
 	}
 	var row struct{ Ciphertext string }
 	if err := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials").Select("ciphertext").
-		Where("id=? AND enabled AND version=? AND subscription_kind=''", current.CredentialID, current.CredentialVersion).Take(&row).Error; err != nil {
+		Where("id=? AND enabled AND version=?", current.CredentialID, current.CredentialVersion).Take(&row).Error; err != nil {
 		return "", err
 	}
 	secret, err := platformcrypto.Open(s.EncryptionKey, row.Ciphertext)

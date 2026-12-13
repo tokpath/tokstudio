@@ -261,8 +261,8 @@ func TestPostgresPlaygroundReturnsCommittedOutcomesWithoutProviderErrors(t *test
 	for _, tc := range []struct{ prompt, status, reason, charge string }{
 		{"no output", "completed", "", "0.015"},
 		{"failed dispatch", "failed", "model_execution_failed", "0"},
-		{"still pending", "awaiting_usage", "upstream_timeout", "0"},
-		{"dispatch panic", "executing", "", "0"},
+		{"still pending", "failed", "upstream_timeout", "0"},
+		{"dispatch panic", "failed", "model_execution_failed", "0"},
 	} {
 		t.Run(tc.status, func(t *testing.T) {
 			businessKey := uuid.NewString()
@@ -287,22 +287,11 @@ func TestPostgresPlaygroundReturnsCommittedOutcomesWithoutProviderErrors(t *test
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
-			if tc.status == "executing" {
+			if tc.prompt == "dispatch panic" {
 				select {
 				case <-panicStarted:
-				case <-time.After(5 * time.Second):
-					t.Fatal("panic fixture did not reach dispatch")
-				}
-				if err := f.a.DB.Model(&usage.Request{}).Where("id=?", posted["request_id"]).Update("usage_deadline", time.Now().Add(-time.Minute)).Error; err != nil {
-					t.Fatal(err)
-				}
-				if _, err := f.a.Usage.ResolveTimeout(t.Context(), posted["request_id"].(string)); err != nil {
-					t.Fatal(err)
-				}
-				status, receipt, _ := f.call(t, "GET", lookup, nil, "")
-				mustOK(t, status, receipt)
-				if receipt["status"] != "free" || receipt["reason"] != "usage_unverified_before_deadline" || receipt["charged_atg"] != "0" {
-					t.Fatalf("panicked request did not resolve via the usage deadline: %v", receipt)
+				default:
+					t.Fatal("panic fixture not reached")
 				}
 			}
 		})

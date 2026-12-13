@@ -42,6 +42,18 @@ func (r *Request) SetNativeBody(protocol NativeProtocol, body []byte) error {
 	return nil
 }
 
+// SetDirectBody records a protocol extension with no equivalent in the
+// portable request. Its projection is for admission and metering only.
+func (r *Request) SetDirectBody(protocol NativeProtocol, body []byte) error {
+	fields, err := nativeObject(body)
+	if err != nil || validateNativeControls(protocol, fields) != nil {
+		return ErrInvalidRequest
+	}
+	r.nativeProtocol, r.nativeBody, r.directOnly = protocol, bytes.Clone(body), true
+	return nil
+}
+func (r Request) RequiresDirect() bool { return r.directOnly }
+
 // nativeObject rejects ambiguous top-level keys before a request can be
 // interpreted differently by the admission parser and upstream.
 func nativeObject(body []byte) (map[string]json.RawMessage, error) {
@@ -75,11 +87,11 @@ func nativeObject(body []byte) (map[string]json.RawMessage, error) {
 
 // SupportsProtocolFor reports whether the admitted projection can be sent on
 // a particular upstream. Some native fields have no equivalent in the bridge.
-func (r Request) SupportsProtocolFor(provider, subscriptionKind string) bool {
+func (r Request) SupportsProtocolFor(provider string) bool {
 	if !r.nativeOnly {
 		return true
 	}
-	return subscriptionKind == "" && nativeTextRoute(Attempt{Provider: provider}, r)
+	return nativeTextRoute(Attempt{Provider: provider}, r)
 }
 
 func nativeTextRoute(a Attempt, r Request) bool {
@@ -98,10 +110,13 @@ func nativeTextRoute(a Attempt, r Request) bool {
 }
 
 func prepareNativeBody(a Attempt, r Request) ([]byte, error) {
-	if !r.SupportsProtocolFor(a.Provider, a.SubscriptionKind) {
+	if a.Direct && len(r.nativeBody) > 0 && len(r.WebSocketInput) == 0 {
+		return prepareDirectBody(a, r)
+	}
+	if !r.SupportsProtocolFor(a.Provider) {
 		return nil, ErrUnsupported
 	}
-	if len(r.nativeBody) == 0 || len(r.WebSocketInput) > 0 || a.SubscriptionKind != "" ||
+	if len(r.nativeBody) == 0 || len(r.WebSocketInput) > 0 ||
 		!nativeTextRoute(a, r) && !nativeMediaRoute(r.nativeProtocol, a, r) {
 		return nil, nil
 	}

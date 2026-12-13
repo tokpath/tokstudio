@@ -53,9 +53,16 @@ func TestPostgresPoolPricingUsesTheExistingCompleteOfficialOffer(t *testing.T) {
 	if summary["pricing_pools"].([]any)[0].(map[string]any)["has_current_inherited_price"] != false {
 		t.Fatal("an unpublished official offer was treated as an active price", summary)
 	}
-	status, result, _ := f.call(t, http.MethodPost, endpoint, map[string]any{"configuration": map[string]any{
+	status, _, _ = f.call(t, http.MethodPost, endpoint, map[string]any{"configuration": map[string]any{
 		"action": "pool_pricing", "pool_id": catalog.DefaultModelPoolID, "expected_version": 0,
 		"targets": []map[string]string{{"multiplier": "1.5"}, {"buyer_id": child.Operator.ID, "multiplier": "2"}},
+	}}, uuid.NewString())
+	if status != http.StatusBadRequest {
+		t.Fatal("accepted a split retail and downstream price")
+	}
+	status, result, _ := f.call(t, http.MethodPost, endpoint, map[string]any{"configuration": map[string]any{
+		"action": "pool_pricing", "pool_id": catalog.DefaultModelPoolID, "expected_version": 0,
+		"targets": []map[string]string{{"multiplier": "1.5"}},
 	}}, uuid.NewString())
 	mustOK(t, status, result)
 	status, listing, _ := f.call(t, http.MethodGet, endpoint+"?pool_id="+catalog.DefaultModelPoolID, nil, "")
@@ -73,11 +80,11 @@ func TestPostgresPoolPricingUsesTheExistingCompleteOfficialOffer(t *testing.T) {
 	mustOK(t, status, drafts)
 	draftID := drafts["items"].([]any)[0].(map[string]any)["id"].(string)
 	waitingReasons := map[string]string{partial: "official", draftID: "capabilities"}
-	status, listing, _ = f.call(t, http.MethodGet, endpoint+"?pool_id="+catalog.DefaultModelPoolID+"&price_summary=true&buyer_id="+child.Operator.ID, nil, "")
+	status, listing, _ = f.call(t, http.MethodGet, endpoint+"?pool_id="+catalog.DefaultModelPoolID+"&price_summary=true", nil, "")
 	mustOK(t, status, listing)
 	rows = listing["items"].([]any)
 	if len(rows) != 3 {
-		t.Fatal("the new model was missing from the buyer's price summaries", rows)
+		t.Fatal("the new model was missing from the unified price summaries", rows)
 	}
 	for _, item := range rows {
 		row := item.(map[string]any)
@@ -85,20 +92,20 @@ func TestPostgresPoolPricingUsesTheExistingCompleteOfficialOffer(t *testing.T) {
 		components := summary["components"].([]any)
 		if reason, waiting := waitingReasons[row["id"].(string)]; waiting {
 			pending, _ := summary["pending_pool_price"].(map[string]any)
-			if summary["status"] != "missing" || len(components) != 0 || pending["reason"] != reason || pending["multiplier"] != "2" {
+			if summary["status"] != "missing" || len(components) != 0 || pending["reason"] != reason || pending["multiplier"] != "1.5" {
 				t.Fatal("the summary should show the inherited multiplier and what the unit price is waiting for", summary)
 			}
 			continue
 		}
 		if summary["status"] != "inherited" || len(components) != 3 ||
-			components[0].(map[string]any)["amount_atg"] != "400" || components[1].(map[string]any)["amount_atg"] != "1000" ||
+			components[0].(map[string]any)["amount_atg"] != "300" || components[1].(map[string]any)["amount_atg"] != "750" ||
 			components[2].(map[string]any)["amount_atg"] != "0" {
-			t.Fatal("preparing a buyer's prices did not use its own multiplier, including the zero cache rate", summary)
+			t.Fatal("preparing platform prices did not use the pool multiplier, including the zero cache rate", summary)
 		}
 	}
 	status, _, _ = f.call(t, http.MethodGet, endpoint+"?pool_id="+catalog.DefaultModelPoolID+"&price_summary=true&buyer_id="+uuid.NewString(), nil, "")
-	if status != http.StatusForbidden {
-		t.Fatal("price summary accepted a buyer outside the seller's scope", status)
+	if status != http.StatusBadRequest {
+		t.Fatal("price summary accepted a custom buyer", status)
 	}
 	for _, id := range []string{complete, partial} {
 		status, detail, _ := f.call(t, http.MethodGet, endpoint+"?model_id="+id, nil, "")

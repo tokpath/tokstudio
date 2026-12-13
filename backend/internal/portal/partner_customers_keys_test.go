@@ -8,12 +8,28 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
 
-func managerKeyForPartnerTest(t *testing.T, f *testApp) string {
+func createPartnerChannel(t *testing.T, f *testApp) string {
+	t.Helper()
+	p := f.a.Installation
+	site, e := f.a.Organization.CreateOperator(t.Context(), nil, organization.CreateOperatorInput{ActorStaffID: p.OwnerStaffID, ParentOperatorID: p.OperatorID, Kind: organization.Channel, Name: "Integration"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = f.a.DB.Exec("UPDATE organization_operators SET lifecycle='active' WHERE id=?", site.Operator.ID).Error; e != nil {
+		t.Fatal(e)
+	}
+	if e = f.a.DB.Exec("INSERT INTO organization_staff_memberships(id,operator_id,staff_id,role) VALUES(gen_random_uuid(),?,?,'owner')", site.Operator.ID, p.OwnerStaffID).Error; e != nil {
+		t.Fatal(e)
+	}
+	return site.Operator.ID
+}
+func managerKeyForPartnerTest(t *testing.T, f *testApp, channel string) string {
 	t.Helper()
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	status, result, _ := f.call(t, "POST", "/v1/operators/"+f.a.Installation.OperatorID+"/partner-keys", map[string]any{"action": "create", "name": "Integration"}, "")
+	status, result, _ := f.call(t, "POST", "/v1/operators/"+channel+"/partner-keys", map[string]any{"action": "create", "name": "Integration"}, "")
 	if status != 200 {
 		t.Fatalf("issue management key: HTTP %d, error=%v", status, result["error"])
 	}
@@ -57,8 +73,9 @@ func TestPostgresPartnerBatchContactsAndCustomerReferences(t *testing.T) {
 	f := setupPortal(t)
 	f.openRegistration(t)
 	f.registered(t, "existing-login@example.test")
-	admin := managerKeyForPartnerTest(t, f)
-	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET registration=false,new_purchase=false WHERE operator_id=?", f.a.Installation.OperatorID).Error; err != nil {
+	channel := createPartnerChannel(t, f)
+	admin := managerKeyForPartnerTest(t, f, channel)
+	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET registration=false,new_purchase=false WHERE operator_id=?", channel).Error; err != nil {
 		t.Fatal(err)
 	}
 	const contact = "api-contact@example.test"
@@ -91,11 +108,11 @@ func TestPostgresPartnerBatchContactsAndCustomerReferences(t *testing.T) {
 		t.Fatalf("unverified contact became an identity: %d, %v", identities, err)
 	}
 	for _, search := range []string{contact, "Integration Customer", customer["customer_id"].(string)} {
-		rows, err := f.a.Organization.ListCustomersInScope(t.Context(), nil, f.a.Installation.OwnerStaffID, f.a.Installation.OperatorID, 10, "", search)
+		rows, err := f.a.Organization.ListCustomersInScope(t.Context(), nil, f.a.Installation.OwnerStaffID, channel, 10, "", search)
 		if err != nil || len(rows) != 1 || rows[0].Customer.ID != customer["customer_id"] || rows[0].EmailVerified {
 			t.Fatalf("customer search failed for %s: %v", search, err)
 		}
-		choices, _, err := f.a.Organization.ReferenceCustomers(t.Context(), nil, f.a.Installation.OwnerStaffID, f.a.Installation.OperatorID, search, "", 10)
+		choices, _, err := f.a.Organization.ReferenceCustomers(t.Context(), nil, f.a.Installation.OwnerStaffID, channel, search, "", 10)
 		if err != nil || len(choices) != 1 || choices[0].ID != customer["customer_id"] {
 			t.Fatalf("customer selector failed for %s: %v", search, err)
 		}
@@ -104,7 +121,8 @@ func TestPostgresPartnerBatchContactsAndCustomerReferences(t *testing.T) {
 
 func TestPostgresPartnerKeySnapshotAndManagementCredentialRotation(t *testing.T) {
 	f := setupPortal(t)
-	admin := managerKeyForPartnerTest(t, f)
+	channel := createPartnerChannel(t, f)
+	admin := managerKeyForPartnerTest(t, f, channel)
 	customer := partnerTestCall(t, f, admin, "customer.create", uuid.NewString(), map[string]any{"external_user_id": "keys"}, 200)["customer"].(map[string]any)
 	selector := map[string]any{"customer_id": customer["customer_id"]}
 	create := map[string]any{"customer_id": customer["customer_id"], "name": "Legacy", "secret": "thk_" + strings.Repeat("1", 48)}
@@ -142,10 +160,10 @@ func TestPostgresPartnerKeySnapshotAndManagementCredentialRotation(t *testing.T)
 		t.Fatalf("cross-method replay returned %v", got)
 	}
 	var credential partnerCredential
-	if err := f.a.DB.Take(&credential, "operator_id=?", f.a.Installation.OperatorID).Error; err != nil {
+	if err := f.a.DB.Take(&credential, "operator_id=?", channel).Error; err != nil {
 		t.Fatal(err)
 	}
-	settings := "/v1/operators/" + f.a.Installation.OperatorID + "/partner-keys"
+	settings := "/v1/operators/" + channel + "/partner-keys"
 	status, rotated, _ := f.call(t, "POST", settings, map[string]any{"action": "rotate", "key_id": credential.ID}, "")
 	if status != 200 {
 		t.Fatalf("rotate management credential: HTTP %d", status)

@@ -1,7 +1,6 @@
 package portal
 
 import (
-	"context"
 	"net/url"
 	"strings"
 	"time"
@@ -10,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"gorm.io/gorm"
 )
 
 // These are read models: saved accounts, journals and command identifiers are
@@ -38,7 +36,7 @@ type ledgerAccountDisplay struct {
 
 func ledgerPurpose(p string) string {
 	labels := map[string]string{
-		"customer:money": "支付余额", ledger.ExternalATGAccountPurpose: "外部 ATG", "control:external_atg": "外部 ATG 记账", "commission:available": "可用佣金", "commission:frozen": "冻结佣金", "procurement:atg": "采购额度",
+		"customer:money": "支付余额", ledger.ExternalATGAccountPurpose: "外部 ATG", "control:external_atg": "外部 ATG 记账", "commission:available": "可用佣金", "commission:frozen": "冻结佣金", "procurement:atg": "可售库存", ledger.CommissionATGAccountPurpose: "ATG 佣金",
 		"order:funds": "订单已分配款", "receipt:unallocated": "未分配收款", "control:receipt_obligation": "订单付款对应权益", "control:receipt_settlement": "原币到账对应记录", "control:provider_receivable": "通道未结应收", "control:external_cash": "外部收付款", "control:payment_fees": "已收支付手续费", "control:merchant_fees": "经营方收款手续费", "control:refund_fees": "经营方退款手续费", "control:sales": "套餐销售记账", "control:wholesale_sales": "供货销售记账", "control:credits": "客户权益平衡", "control:cancelled": "权益收回记账", "control:commissions": "佣金计提记账", "control:commission_payouts": "佣金付款记账", "control:withdrawal_fees": "提现手续费", "control:procurement": "采购额度平衡", "control:procurement_removal": "采购退出额度记账", "control:takeover": "接管权益对账", "control:takeover_settlement": "接管结清对账", "procurement_exit:payable": "采购退出应付款", "procurement_exit:receivable": "采购退出应收款", "control:procurement_exit_obligation": "采购退出结算记账", "control:external_receipt": "外部收款往来", "control:procurement_refund_excess": "采购退款差额记账",
 	}
 	if label := labels[p]; label != "" {
@@ -68,6 +66,9 @@ func (a *Application) ledgerSources(c *gin.Context, op string, ids []string) (ma
 	permissions := map[string]bool{}
 	link := func(resource, id string) string {
 		permission := permissionFor(resource)
+		if resource == "supplies" {
+			permission = "payments.manage"
+		}
 		allowed, checked := permissions[permission]
 		if !checked {
 			allowed = a.Organization.RequirePermission(c.Request.Context(), nil, subject(c).Session.SubjectID, op, permission) == nil
@@ -79,12 +80,42 @@ func (a *Application) ledgerSources(c *gin.Context, op string, ids []string) (ma
 		if !allowed {
 			return ""
 		}
-		parameter := "record"
-		if resource == "payments" {
-			parameter = "q"
-		}
-		return "/manage/" + op + "/" + resource + "?" + parameter + "=" + url.QueryEscape(id)
+		return "/manage/" + op + "/" + resource + "?record=" + url.QueryEscape(id)
 	}
+	// Load the entire page at once. Only include references from the current
+	// workspace. In particular, do not send a payout destination or bank note.
+	var sources []struct {
+		ID, Kind, CustomerID, BuyerID, Name, Unit, Target, Record string
+		Amount                                                    ledger.Decimal
+		At                                                        time.Time
+	}
+	if err := db.Raw(`SELECT id, '购买 ATG' AS kind, customer_id, NULL::uuid AS buyer_id, '' AS name,
+       currency AS unit, 'orders' AS target, id AS record,amount, created_at AS at
+       FROM atg_orders WHERE operator_id=? AND id IN ?
+     UNION ALL
+     SELECT s.id,CASE WHEN s.supplier_id=? THEN '登记供货' ELSE '采购记录' END,NULL,s.buyer_id,o.name,s.currency,
+       CASE WHEN s.supplier_id=? THEN 'supplies' ELSE 'procurement' END,s.id,s.amount,s.received_at
+       FROM atg_supplies s JOIN organization_operators o ON o.id=CASE WHEN s.supplier_id=? THEN s.buyer_id ELSE s.supplier_id END
+       WHERE (s.supplier_id=? OR s.buyer_id=?) AND s.id IN ?
+     UNION ALL
+     SELECT id,'ATG 佣金',customer_id,NULL,'','ATG','orders',order_id,amount,created_at FROM atg_commissions WHERE operator_id=? AND id IN ?
+     UNION ALL
+     SELECT id,CASE WHEN status='converted' THEN '佣金转入调用余额' ELSE '佣金提现' END,customer_id,NULL,'',currency,'',NULL,amount,created_at
+       FROM atg_payouts WHERE operator_id=? AND id IN ?
+     UNION ALL
+     SELECT id,CASE WHEN kind='compensation' THEN '服务补偿' ELSE '定向赠送' END,customer_id,NULL,'','ATG','',NULL,quantity,created_at
+       FROM atg_gifts WHERE operator_id=? AND id IN ?`,
+		op, ids, op, op, op, op, op, ids, op, ids, op, ids, op, ids).Scan(&sources).Error; err != nil {
+		return nil, err
+	}
+	for _, s := range sources {
+		source := &ledgerSource{Kind: s.Kind, Name: s.Name, CustomerID: s.CustomerID, BuyerID: s.BuyerID, Amount: s.Amount.String(), Unit: s.Unit, At: &s.At}
+		if s.Target != "" {
+			source.URL = link(s.Target, s.Record)
+		}
+		out[s.ID] = source
+	}
+	// Retain historical evidence, with no links to retired screens.
 	var orders []struct {
 		ID, Kind, CustomerID, Name, Amount string
 		CreatedAt                          time.Time
@@ -99,7 +130,7 @@ func (a *Application) ledgerSources(c *gin.Context, op string, ids []string) (ma
 			kind = "订单"
 		}
 		at := o.CreatedAt
-		out[o.ID] = &ledgerSource{Kind: kind, Name: o.Name, CustomerID: o.CustomerID, Amount: o.Amount, Unit: "MONEY", At: &at, URL: link("orders", o.ID)}
+		out[o.ID] = &ledgerSource{Kind: kind, Name: o.Name, CustomerID: o.CustomerID, Amount: o.Amount, Unit: "MONEY", At: &at}
 	}
 	var purchases []struct {
 		ID, BuyerID, Name, Amount string
@@ -111,7 +142,7 @@ func (a *Application) ledgerSources(c *gin.Context, op string, ids []string) (ma
 	}
 	for _, o := range purchases {
 		at := o.CreatedAt
-		out[o.ID] = &ledgerSource{Kind: "采购订单", Name: o.Name, BuyerID: o.BuyerID, Amount: o.Amount, Unit: "MONEY", At: &at, URL: link("orders", o.ID)}
+		out[o.ID] = &ledgerSource{Kind: "采购订单", Name: o.Name, BuyerID: o.BuyerID, Amount: o.Amount, Unit: "MONEY", At: &at}
 	}
 	var receipts []struct {
 		ID, CustomerID, BuyerID, Amount, Currency string
@@ -127,12 +158,12 @@ func (a *Application) ledgerSources(c *gin.Context, op string, ids []string) (ma
 	// source uses amount/time; the original receipt page owns its safe details.
 	for _, r := range receipts {
 		at := r.CreatedAt
-		out[r.ID] = &ledgerSource{Kind: "收款", CustomerID: r.CustomerID, BuyerID: r.BuyerID, Amount: r.Amount, Unit: r.Currency, At: &at, URL: link("payments", r.ID)}
+		out[r.ID] = &ledgerSource{Kind: "收款", CustomerID: r.CustomerID, BuyerID: r.BuyerID, Amount: r.Amount, Unit: r.Currency, At: &at}
 	}
 	return out, nil
 }
 
-func accountAvailability(r ledger.Account, grant ledger.Grant, now time.Time, commission map[string]ledger.Decimal) (ledger.Decimal, string) {
+func accountAvailability(r ledger.Account, grant ledger.Grant, now time.Time) (ledger.Decimal, string) {
 	switch {
 	case r.Purpose == "commission:frozen":
 		return ledger.Zero(), "等待佣金确认"
@@ -140,21 +171,9 @@ func accountAvailability(r ledger.Account, grant ledger.Grant, now time.Time, co
 		return ledger.Zero(), "尚未生效"
 	case grant.ExpiresAt != nil && !now.Before(*grant.ExpiresAt):
 		return ledger.Zero(), "已到期"
-	case r.Purpose == "commission:available" && commission[r.OwnerID].Cmp(r.Available()) < 0:
-		return commission[r.OwnerID], "部分佣金受限"
 	default:
 		return r.Available(), ""
 	}
-}
-
-func (a *Application) accountCommissionAvailability(ctx context.Context, tx *gorm.DB, operator string, accounts []ledger.Account) (map[string]ledger.Decimal, error) {
-	var owners []string
-	for _, account := range accounts {
-		if account.Purpose == "commission:available" && account.Available().Sign() > 0 {
-			owners = append(owners, account.OwnerID)
-		}
-	}
-	return a.Incentives.CommissionSpendableByCustomer(ctx, tx, operator, owners)
 }
 
 func (a *Application) ledgerDisplays(c *gin.Context, op string, accounts []ledger.Account, extraIDs []string) (map[string]ledgerAccountDisplay, map[string]*ledgerSource, error) {
@@ -169,18 +188,14 @@ func (a *Application) ledgerDisplays(c *gin.Context, op string, accounts []ledge
 	if err != nil {
 		return nil, nil, err
 	}
-	commission, err := a.accountCommissionAvailability(ctx, nil, op, accounts)
-	if err != nil {
-		return nil, nil, err
-	}
 	giftKinds := map[string]string{}
 	if len(accountIDs) > 0 {
 		var giftRows []struct{ AccountID, Kind string }
-		if err := a.DB.WithContext(c.Request.Context()).Table("ledger_grant_sources s").Select("g.account_id,s.kind").Joins("JOIN ledger_grants g ON g.id=s.grant_id").Where("g.operator_id=? AND g.account_id IN ? AND s.kind IN ?", op, accountIDs, []string{"registration_gift", "manual_gift"}).Scan(&giftRows).Error; err != nil {
+		if err := a.DB.WithContext(c.Request.Context()).Table("ledger_grant_sources s").Select("g.account_id,CASE WHEN p.kind='compensation' THEN p.kind ELSE s.kind END AS kind").Joins("JOIN ledger_grants g ON g.id=s.grant_id").Joins("LEFT JOIN atg_gifts p ON p.grant_id=g.id AND p.operator_id=g.operator_id").Where("g.operator_id=? AND g.account_id IN ? AND s.kind IN ?", op, accountIDs, []string{"registration_gift", "manual_gift", "commission"}).Scan(&giftRows).Error; err != nil {
 			return nil, nil, err
 		}
 		for _, r := range giftRows {
-			giftKinds[r.AccountID] = map[string]string{"registration_gift": "注册赠送", "manual_gift": "定向赠送"}[r.Kind]
+			giftKinds[r.AccountID] = map[string]string{"registration_gift": "注册赠送", "manual_gift": "定向赠送", "commission": "佣金转入调用余额", "compensation": "服务补偿"}[r.Kind]
 		}
 	}
 	for _, g := range grantByAccount {
@@ -218,7 +233,7 @@ func (a *Application) ledgerDisplays(c *gin.Context, op string, accounts []ledge
 		}
 		d := ledgerAccountDisplay{Owner: owner, Purpose: ledgerPurpose(r.Purpose), Auxiliary: !ledger.IsBusinessAccount(r.Purpose), Source: sources[r.OwnerID]}
 		if !d.Auxiliary {
-			n, reason := accountAvailability(r, grantByAccount[r.ID], now, commission)
+			n, reason := accountAvailability(r, grantByAccount[r.ID], now)
 			d.Available = &n
 			d.Availability = reason
 		}

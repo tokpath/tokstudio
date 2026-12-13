@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
-import { ModelPoolFlagForm, ModelPoolPricingForm, PoolModelPriceSummary, PoolModelPricingDetail, PoolPriceInheritanceNote } from "./model-pool-pricing";
+import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
+import { act,cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
+import { afterEach,expect,it,vi } from "vitest";
+import { ModelPoolFlagForm,PoolModelPriceSummary,PoolModelPricingDetail,PoolPriceInheritanceNote } from "./model-pool-pricing";
 
 const pool = { id: "pool", name: "Public pool", version: 4, model_count: 12, targets: [
   { name: "客户零售价", multiplier: "1" },
@@ -110,28 +110,6 @@ it("refreshes a stale listing revision and discards the old schedule before acce
   expect(posts).toHaveLength(1);
 });
 
-it("uses one exact pool multiplier for the selected targets and changes only the individually overridden value", async () => {
-  const posts = captureConfiguration("published");
-  render(<QueryClientProvider client={new QueryClient()}>
-    <ModelPoolPricingForm operatorID="platform" pool={{ ...pool, has_current_inherited_price: true }} allowDownstream officialBasis onBlockedChange={() => {}} />
-  </QueryClientProvider>);
-  expect(screen.getByText("以官方参考价为基准")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "全选当前结果" }));
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "共用倍率" }).value).toBe("");
-  const common = "1.125000000000000000000001";
-  fireEvent.change(screen.getByRole("textbox", { name: "共用倍率" }), { target: { value: common } });
-  fireEvent.click(screen.getByRole("checkbox", { name: "分别调整倍率" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Buyer B 的倍率" }), { target: { value: "2.5" } });
-  const save = screen.getByRole<HTMLButtonElement>("button", { name: "保存池倍率" });
-  expect(save.disabled).toBe(true);
-  const effective = "2030-06-04T06:30";
-  fireEvent.change(screen.getByLabelText("生效时间", { exact: false }), { target: { value: effective } });
-  fireEvent.click(save);
-  await waitFor(() => expect(posts).toHaveLength(1));
-  expect(posts[0]).toEqual({ configuration: { action: "pool_pricing", pool_id: pool.id, expected_version: 4, effective_at: new Date(effective).toISOString(),
-    targets: [{ multiplier: common }, { buyer_id: "buyer-a", multiplier: common }, { buyer_id: "buyer-b", multiplier: "2.5" }] } });
-});
-
 it("shows buyer authorization state and submits one scheduled revocation with both displayed versions", async () => {
   const posts = captureConfiguration("announced");
   render(<QueryClientProvider client={new QueryClient()}>
@@ -177,7 +155,6 @@ it("keeps one unit per rate group and preserves the source and explicit zero", (
 
 const pendingPriceCases = [
   { reason: "official", label: "缺少可用的官方参考价", allowFollow: false, capabilities: [{ operation: "chat" }] },
-  { reason: "procurement", label: "缺少可用的上级采购价", allowFollow: true, capabilities: [{ operation: "chat" }] },
   { reason: "capabilities", label: "待配置模型能力", allowFollow: false, capabilities: [] },
 ] as const;
 
@@ -257,20 +234,6 @@ it("refreshes the full pricing detail until its scheduled publication has applie
   }
 });
 
-it.each(pendingPriceCases)("explains the current multiplier and pending $reason in the pricing detail", async ({ allowFollow, capabilities, label }) => {
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
-    title: "模型与定价", description: "", columns: [], row_operations: [], operations: [],
-    items: [{ id: "chat", status: "disabled", values: { capabilities, inherited_prices: [{ name: "客户零售价", multiplier: "1.5", available: false }] } }],
-  })));
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <PoolModelPricingDetail operatorID="seller" modelID="chat" viewer={[]} mayEdit={false} allowDownstream={false} allowFollow={allowFollow} onBlockedChange={() => {}} />
-  </QueryClientProvider>);
-  expect(await screen.findByText(label)).toBeTruthy();
-  expect(screen.getByText("跟随池倍率 × 1.5")).toBeTruthy();
-  expect(screen.getByText("计费项目有可用的基准价后，系统会按当前倍率自动计算。")).toBeTruthy();
-  expect(screen.queryByText("尚未定价")).toBeNull();
-});
-
 it("restores a model-specific multiplier even when there is no separate price book", async () => {
   const path = "/api/v1/operators/platform/pricing";
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: false } } });
@@ -279,13 +242,17 @@ it("restores a model-specific multiplier even when there is no separate price bo
     operations: [{ name: "model_pricing", label: "微调模型价格", fields: [], path, method: "POST" }],
     items: [{ id: "chat", version: 1, values: { inherited_prices: [
       { name: "客户零售价", multiplier: "1", overridden: true, available: true },
-      { buyer_id: "channel", name: "Channel", multiplier: "1", overridden: true, available: true },
     ] } }],
   });
   render(<QueryClientProvider client={client}>
     <PoolModelPricingDetail operatorID="platform" modelID="chat" viewer={[]} mayEdit allowDownstream allowFollow={false} onBlockedChange={() => {}} />
   </QueryClientProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "恢复池价格" }));
-  expect(await screen.findByRole("checkbox", { name: "客户零售价" })).toBeTruthy();
-  expect(screen.getByRole("checkbox", { name: "Channel" })).toBeTruthy();
+  expect(await screen.findByText("恢复后，模型跟随官方价和当前池倍率。")).toBeTruthy();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  const send = vi.fn(async (_url:RequestInfo|URL,_options?:RequestInit)=>Response.json({id:"chat",status:"restored"}));
+  vi.stubGlobal("fetch",send);
+  fireEvent.click(screen.getByRole("button",{name:"恢复池价格"}));
+  await waitFor(()=>expect(send).toHaveBeenCalled());
+  expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body)).configuration).toMatchObject({action:"inherit_pool_pricing",model_id:"chat",targets:[{}]});
 });

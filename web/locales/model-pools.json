@@ -7,14 +7,6 @@
     "ms": "Cari",
     "th": "ค้นหา"
   },
-  "搜索模型池或公开模型": {
-    "en": "Search pools or public models",
-    "ja": "モデルプールまたは公開モデルを検索",
-    "ru": "Поиск пулов или публичных моделей",
-    "hi": "मॉडल पूल या सार्वजनिक मॉडल खोजें",
-    "ms": "Cari kumpulan model atau model awam",
-    "th": "ค้นหาพูลโมเดลหรือโมเดลสาธารณะ"
-  },
   "创建模型池": {
     "en": "Create model pool",
     "ja": "モデルプールを作成",
@@ -159,22 +151,6 @@
     "ms": "Simpan pengganda kumpulan",
     "th": "บันทึกตัวคูณของพูล"
   },
-  "授权此模型池": {
-    "en": "Grant access to this pool",
-    "ja": "このモデルプールへのアクセス権を付与",
-    "ru": "Разрешить доступ к этому пулу",
-    "hi": "इस मॉडल पूल की पहुँच दें",
-    "ms": "Berikan akses kepada kumpulan model ini",
-    "th": "ให้สิทธิ์เข้าถึงพูลโมเดลนี้"
-  },
-  "上架此模型池": {
-    "en": "List this model pool",
-    "ja": "このモデルプールを公開",
-    "ru": "Опубликовать этот пул моделей",
-    "hi": "इस मॉडल पूल को सूची में दिखाएँ",
-    "ms": "Senaraikan kumpulan model ini",
-    "th": "เปิดแสดงพูลโมเดลนี้"
-  },
   "查看当前价格": {
     "en": "View current prices",
     "ja": "現在の価格を表示",
@@ -230,14 +206,6 @@
     "hi": "मॉडल पूल चुनें",
     "ms": "Pilih kumpulan model",
     "th": "เลือกพูลโมเดล"
-  },
-  "请选择模型池查看目录": {
-    "en": "Select a pool to view its models",
-    "ja": "モデルプールを選択してカタログを表示",
-    "ru": "Выберите пул для просмотра моделей",
-    "hi": "मॉडल देखने के लिए पूल चुनें",
-    "ms": "Pilih kumpulan untuk melihat modelnya",
-    "th": "เลือกพูลเพื่อดูโมเดล"
   },
   "按 API Key 查看": {
     "en": "View by API Key",

@@ -99,9 +99,9 @@ it.each(["zh","en","ja","ru","hi","ms","th"] as Locale[])("explains route order 
 });
 it("opening help does not unlock or resubmit an unresolved command",async()=>{
  const calls:RequestInit[]=[];vi.stubGlobal("fetch",vi.fn(async(_path:RequestInfo|URL,init?:RequestInit)=>{calls.push(init!);if(calls.length===1)throw new TypeError("network lost");return response({id:"policy",status:"saved"})}));
- show({name:"policy",label:"保存比例",method:"POST",path:"/api/v1/operators/operator-one/commissions",fields:[{name:"direct_rate",label:"直接比例（0到1）",kind:"decimal",default_value:"0.050000000000000001",required:true}]});
- fireEvent.click(screen.getByRole("button",{name:"保存比例",exact:true}));await screen.findByRole("button",{name:"重试本次操作"});const input=screen.getByRole("textbox",{name:/^直接比例/})as HTMLInputElement;expect(input.disabled).toBe(true);
- fireEvent.click(screen.getByRole("button",{name:"了解直接比例（0到1）"}));await screen.findByRole("dialog");expect(calls).toHaveLength(1);expect(input.disabled).toBe(true);expect(input.value).toBe("0.050000000000000001");
+ show({name:"policy",label:"保存比例",method:"POST",path:"/api/v1/operators/operator-one/pricing",fields:[{name:"rate",label:"单价",kind:"decimal",default_value:"0.050000000000000001",required:true}]});
+ fireEvent.click(screen.getByRole("button",{name:"保存比例",exact:true}));await screen.findByRole("button",{name:"重试本次操作"});const input=screen.getByRole("textbox",{name:/^单价/})as HTMLInputElement;expect(input.disabled).toBe(true);
+ fireEvent.click(screen.getByRole("button",{name:"了解单价"}));await screen.findByRole("dialog");expect(calls).toHaveLength(1);expect(input.disabled).toBe(true);expect(input.value).toBe("0.050000000000000001");
  fireEvent.keyDown(document.activeElement||document.body,{key:"Escape"});await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());fireEvent.click(screen.getByRole("button",{name:"重试本次操作"}));await waitFor(()=>expect(calls).toHaveLength(2));
  expect(calls[1].body).toBe(calls[0].body);expect(new Headers(calls[1].headers).get("Idempotency-Key")).toBe(new Headers(calls[0].headers).get("Idempotency-Key"));
 });

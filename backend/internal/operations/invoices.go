@@ -13,6 +13,7 @@ import (
 
 // InvoiceBasis belongs to one completed purchase, regardless of its payment mix.
 type InvoiceBasis struct {
+	Currency       string         `json:"currency"`
 	OrderID        string         `json:"order_id"`
 	EligibleMoney  ledger.Decimal `json:"eligible_money"`
 	ReviewRequired bool           `json:"review_required"`
@@ -33,6 +34,7 @@ type InvoiceDetails struct {
 	Address string `json:"address,omitempty"`
 }
 type Invoice struct {
+	Currency          string         `json:"currency"`
 	ID                string         `json:"id"`
 	OperatorID        string         `json:"operator_id"`
 	CustomerID        string         `json:"customer_id,omitempty" gorm:"default:null"`
@@ -106,6 +108,7 @@ func (s *Service) requestInvoice(ctx context.Context, partyKind, party, operator
 			return e
 		}
 		amount := ledger.Zero()
+		currency := ""
 		for i, l := range lines {
 			if e := lock(t, "invoice-order:"+operator+":"+partyKind+":"+l.OrderID); e != nil {
 				return e
@@ -114,6 +117,10 @@ func (s *Service) requestInvoice(ctx context.Context, partyKind, party, operator
 			if e != nil {
 				return e
 			}
+			if currency != "" && currency != basis.Currency {
+				return ErrInvoiceCurrency
+			}
+			currency = basis.Currency
 			if basis.OrderID != l.OrderID || basis.ReviewRequired || basis.EligibleMoney.Sign() <= 0 || !basis.EligibleMoney.Valid() {
 				return ErrConflict
 			}
@@ -134,7 +141,7 @@ func (s *Service) requestInvoice(ctx context.Context, partyKind, party, operator
 		if e != nil {
 			return e
 		}
-		out = Invoice{ID: uuid.NewString(), OperatorID: operator, PartyKind: partyKind, BusinessKey: key, Fingerprint: fp, AmountMoney: amount, State: "requested", Instructions: instructions.Instructions, DetailsCiphertext: cipher, CreatedAt: time.Now().UTC()}
+		out = Invoice{Currency: currency, ID: uuid.NewString(), OperatorID: operator, PartyKind: partyKind, BusinessKey: key, Fingerprint: fp, AmountMoney: amount, State: "requested", Instructions: instructions.Instructions, DetailsCiphertext: cipher, CreatedAt: time.Now().UTC()}
 		if partyKind == "procurement" {
 			out.BuyerOperatorID = &party
 		} else {
@@ -312,7 +319,7 @@ func (s *Service) invoiceOrdersValid(ctx context.Context, tx *gorm.DB, i Invoice
 		if e != nil {
 			return false, e
 		}
-		if basis.ReviewRequired || basis.OrderID != l.OrderID || basis.EligibleMoney.Cmp(l.AmountMoney) != 0 {
+		if basis.Currency != i.Currency || basis.ReviewRequired || basis.OrderID != l.OrderID || basis.EligibleMoney.Cmp(l.AmountMoney) != 0 {
 			return false, nil
 		}
 	}

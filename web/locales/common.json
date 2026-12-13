@@ -23,14 +23,6 @@
     "ms": "Model & harga",
     "th": "โมเดลและราคา"
   },
-  "通用套餐": {
-    "en": "Universal plans",
-    "ja": "共通クレジットプラン",
-    "ru": "Универсальные пакеты",
-    "hi": "सार्वभौमिक योजनाएँ",
-    "ms": "Pelan universal",
-    "th": "แพ็กเกจทั่วไป"
-  },
   "客户工作台": {
     "en": "Customer workspace",
     "ja": "お客様ワークスペース",
@@ -54,14 +46,6 @@
     "hi": "साइन इन",
     "ms": "Log masuk",
     "th": "ลงชื่อเข้าใช้"
-  },
-  "创建账号": {
-    "en": "Create account",
-    "ja": "アカウント作成",
-    "ru": "Создать аккаунт",
-    "hi": "खाता बनाएँ",
-    "ms": "Cipta akaun",
-    "th": "สร้างบัญชี"
   },
   "品牌：": {
     "en": "Brand:",
@@ -295,14 +279,6 @@
     "ms": "Hanya fungsi perniagaan yang dibenarkan dalam ruang kerja ini ditunjukkan.",
     "th": "แสดงเฉพาะหน้าที่ธุรกิจที่ได้รับอนุญาตในพื้นที่ทำงานนี้"
   },
-  "套餐、额度和 Key 均由当前经营方提供。": {
-    "en": "Plans, credits and keys are provided by the current operator.",
-    "ja": "プラン、クレジット、キーは現在の事業者が提供します。",
-    "ru": "Пакеты, кредиты и ключи предоставляет текущий оператор.",
-    "hi": "योजनाएँ, क्रेडिट और Key वर्तमान संचालक प्रदान करता है।",
-    "ms": "Pelan, kredit dan Key disediakan oleh pengendali semasa.",
-    "th": "แพ็กเกจ เครดิต และ Key ให้บริการโดยผู้ดำเนินงานปัจจุบัน"
-  },
   "查看品牌网站": {
     "en": "View brand website",
     "ja": "ブランドサイトを見る",
@@ -447,22 +423,6 @@
     "ms": "Dibenarkan",
     "th": "อนุญาตแล้ว"
   },
-  "采购余额不足": {
-    "en": "Insufficient procurement balance",
-    "ja": "仕入残高不足",
-    "ru": "Недостаточный закупочный баланс",
-    "hi": "अपर्याप्त खरीद शेष राशि",
-    "ms": "Baki perolehan tidak mencukupi",
-    "th": "ยอดคงเหลือสำหรับการจัดซื้อไม่เพียงพอ"
-  },
-  "履约覆盖不足": {
-    "en": "Insufficient fulfillment coverage",
-    "ja": "履行準備額不足",
-    "ru": "Недостаточное обеспечение обязательств",
-    "hi": "अपर्याप्त पूर्ति कवरेज",
-    "ms": "Liputan pemenuhan tidak mencukupi",
-    "th": "ความครอบคลุมการปฏิบัติตามข้อตกลงไม่เพียงพอ"
-  },
   "暂停售卖": {
     "en": "Sales paused",
     "ja": "販売停止中",
@@ -470,22 +430,6 @@
     "hi": "बिक्री रुकी",
     "ms": "Jualan dijeda",
     "th": "หยุดขายชั่วคราว"
-  },
-  "已使用超卖额度": {
-    "en": "Oversell allowance in use",
-    "ja": "超過販売枠を使用中",
-    "ru": "Используется лимит сверхпродаж",
-    "hi": "अतिरिक्त बिक्री भत्ता उपयोग में",
-    "ms": "Had jualan berlebihan sedang digunakan",
-    "th": "ใช้วงเงินขายเกินแล้ว"
-  },
-  "请提前补货": {
-    "en": "Replenish in advance",
-    "ja": "早めに仕入を補充してください",
-    "ru": "Пополните закупочный баланс заранее",
-    "hi": "अग्रिम पुनःपूर्ति करें",
-    "ms": "Isi semula lebih awal",
-    "th": "เติมสินค้าล่วงหน้า"
   },
   "已受理": {
     "en": "Accepted",
@@ -574,22 +518,6 @@
     "hi": "वार्षिक",
     "ms": "Tahunan",
     "th": "รายปี"
-  },
-  "费用待确认": {
-    "en": "Fee confirmation pending",
-    "ja": "手数料確認待ち",
-    "ru": "Ожидается подтверждение комиссии",
-    "hi": "शुल्क की पुष्टि लंबित",
-    "ms": "Pengesahan fi tertunda",
-    "th": "รอยืนยันค่าธรรมเนียม"
-  },
-  "付款核实中": {
-    "en": "Payment verification in progress",
-    "ja": "支払確認中",
-    "ru": "Проверка платежа",
-    "hi": "भुगतान सत्यापन जारी",
-    "ms": "Pengesahan pembayaran sedang dijalankan",
-    "th": "กำลังตรวจสอบการชำระเงิน"
   },
   "已发放": {
     "en": "Granted",
@@ -703,14 +631,6 @@
     "ms": "Dirizabkan, menunggu pelaksanaan",
     "th": "สำรองแล้ว รอดำเนินการ"
   },
-  "已登记意图待核实": {
-    "en": "Intent recorded, awaiting verification",
-    "ja": "実行予定記録済み・確認待ち",
-    "ru": "Намерение зарегистрировано, ожидает проверки",
-    "hi": "इरादा दर्ज, सत्यापन लंबित",
-    "ms": "Niat direkodkan, menunggu pengesahan",
-    "th": "บันทึกเจตนาแล้ว รอตรวจสอบ"
-  },
   "执行中": {
     "en": "Executing",
     "ja": "実行中",
@@ -750,14 +670,6 @@
     "hi": "अपवाद समीक्षा लंबित",
     "ms": "Pengecualian menunggu semakan",
     "th": "ข้อผิดพลาดรอทบทวน"
-  },
-  "事实已核实，责任待清偿": {
-    "en": "Facts verified, obligation outstanding",
-    "ja": "事実確認済み・責任精算待ち",
-    "ru": "Факты подтверждены, обязательство не погашено",
-    "hi": "तथ्य सत्यापित, दायित्व बकाया",
-    "ms": "Fakta disahkan, tanggungjawab belum diselesaikan",
-    "th": "ตรวจสอบข้อเท็จจริงแล้ว ภาระยังค้างชำระ"
   },
   "待审批": {
     "en": "Awaiting approval",
@@ -806,22 +718,6 @@
     "hi": "खाताधारक को फिर पुष्टि करनी होगी",
     "ms": "Pemegang akaun mesti mengesahkan semula",
     "th": "เจ้าของบัญชีต้องยืนยันอีกครั้ง"
-  },
-  "通知迟到待重排": {
-    "en": "Late notice, rescheduling required",
-    "ja": "通知遅延・日程再設定待ち",
-    "ru": "Уведомление опоздало, требуется перенос",
-    "hi": "सूचना में देरी, पुनर्निर्धारण आवश्यक",
-    "ms": "Notis lewat, penjadualan semula diperlukan",
-    "th": "แจ้งล่าช้า ต้องกำหนดเวลาใหม่"
-  },
-  "生效待复核": {
-    "en": "Activation awaiting review",
-    "ja": "適用の再確認待ち",
-    "ru": "Активация ожидает проверки",
-    "hi": "सक्रियण समीक्षा लंबित",
-    "ms": "Pengaktifan menunggu semakan",
-    "th": "การเปิดใช้รอทบทวน"
   },
   "待处理": {
     "en": "Pending",
@@ -1007,46 +903,6 @@
     "ms": "Diluluskan, menunggu pelaksanaan",
     "th": "อนุมัติแล้ว รอดำเนินการ"
   },
-  "已核实付款": {
-    "en": "Payment verified",
-    "ja": "支払確認済み",
-    "ru": "Платёж подтверждён",
-    "hi": "भुगतान सत्यापित",
-    "ms": "Pembayaran disahkan",
-    "th": "ตรวจสอบการชำระเงินแล้ว"
-  },
-  "异常待处理": {
-    "en": "Exception pending",
-    "ja": "例外対応待ち",
-    "ru": "Исключение ожидает обработки",
-    "hi": "अपवाद लंबित",
-    "ms": "Pengecualian tertunda",
-    "th": "ข้อผิดพลาดรอดำเนินการ"
-  },
-  "已审批，待登记付款": {
-    "en": "Approved, awaiting payment record",
-    "ja": "承認済み・支払登録待ち",
-    "ru": "Одобрено, ожидается регистрация выплаты",
-    "hi": "मंज़ूर, भुगतान रिकॉर्ड लंबित",
-    "ms": "Diluluskan, menunggu rekod pembayaran",
-    "th": "อนุมัติแล้ว รอบันทึกการชำระเงิน"
-  },
-  "已确认未付": {
-    "en": "Confirmed unpaid",
-    "ja": "未払い確認済み",
-    "ru": "Неоплата подтверждена",
-    "hi": "अवैतनिक होना पुष्ट",
-    "ms": "Disahkan belum dibayar",
-    "th": "ยืนยันว่าไม่ได้ชำระเงิน"
-  },
-  "已核实退款": {
-    "en": "Refund verified",
-    "ja": "返金確認済み",
-    "ru": "Возврат подтверждён",
-    "hi": "धनवापसी सत्यापित",
-    "ms": "Bayaran balik disahkan",
-    "th": "ตรวจสอบการคืนเงินแล้ว"
-  },
   "待确认": {
     "en": "Awaiting confirmation",
     "ja": "確定待ち",
@@ -1159,22 +1015,6 @@
     "ms": "Penyata penggunaan",
     "th": "รายการใช้งาน"
   },
-  "套餐与资金": {
-    "en": "Plans & funds",
-    "ja": "プランと資金",
-    "ru": "Пакеты и средства",
-    "hi": "योजनाएँ और निधि",
-    "ms": "Pelan & dana",
-    "th": "แพ็กเกจและเงิน"
-  },
-  "套餐与续费": {
-    "en": "Plans & renewals",
-    "ja": "プランと更新",
-    "ru": "Пакеты и продление",
-    "hi": "योजनाएँ और नवीनीकरण",
-    "ms": "Pelan & pembaharuan",
-    "th": "แพ็กเกจและการต่ออายุ"
-  },
   "购买记录": {
     "en": "Purchase history",
     "ja": "購入履歴",
@@ -1190,22 +1030,6 @@
     "hi": "क्रेडिट स्रोत",
     "ms": "Sumber kredit",
     "th": "แหล่งเครดิต"
-  },
-  "结算币种 充值": {
-    "en": "Add settlement currency balance",
-    "ja": "決済通貨 チャージ",
-    "ru": "Пополнение валюта расчётов",
-    "hi": "निपटान मुद्रा शेष राशि जोड़ें",
-    "ms": "Tambah baki mata wang penyelesaian",
-    "th": "เติมยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชี"
-  },
-  "支付余额退款": {
-    "en": "Payment balance refunds",
-    "ja": "支払残高の返金",
-    "ru": "Возврат платёжного баланса",
-    "hi": "भुगतान शेष राशि धनवापसी",
-    "ms": "Bayaran balik baki pembayaran",
-    "th": "การคืนยอดคงเหลือสำหรับชำระเงิน"
   },
   "开票与凭证": {
     "en": "Invoices & receipts",
@@ -1279,14 +1103,6 @@
     "ms": "Akaun & keselamatan",
     "th": "บัญชีและความปลอดภัย"
   },
-  "通知与订阅": {
-    "en": "Notifications & subscriptions",
-    "ja": "通知と購読",
-    "ru": "Уведомления и подписки",
-    "hi": "सूचनाएँ और सदस्यताएँ",
-    "ms": "Pemberitahuan & langganan",
-    "th": "การแจ้งเตือนและการสมัครรับข้อมูล"
-  },
   "通知与订阅，{count} 条未读": {
     "en": "Notifications & subscriptions, {count} unread",
     "ja": "通知と購読、未読 {count} 件",
@@ -1311,14 +1127,6 @@
     "ms": "Khidmat pelanggan",
     "th": "บริการลูกค้า"
   },
-  "商品与定价": {
-    "en": "Products & pricing",
-    "ja": "商品と料金",
-    "ru": "Товары и цены",
-    "hi": "उत्पाद और मूल्य",
-    "ms": "Produk & harga",
-    "th": "ผลิตภัณฑ์และราคา"
-  },
   "模型与定价": {
     "en": "Model pricing",
     "ja": "モデル料金",
@@ -1334,22 +1142,6 @@
     "hi": "मार्केटिंग और रेफ़रल",
     "ms": "Pemasaran & rujukan",
     "th": "การตลาดและการแนะนำ"
-  },
-  "活动管理": {
-    "en": "Campaign management",
-    "ja": "キャンペーン管理",
-    "ru": "Управление акциями",
-    "hi": "अभियान प्रबंधन",
-    "ms": "Pengurusan kempen",
-    "th": "จัดการแคมเปญ"
-  },
-  "邀请与分佣规则": {
-    "en": "Referral & commission rules",
-    "ja": "紹介とコミッションのルール",
-    "ru": "Правила приглашений и комиссий",
-    "hi": "रेफ़रल और कमीशन नियम",
-    "ms": "Peraturan rujukan & komisen",
-    "th": "กฎการแนะนำและค่าคอมมิชชัน"
   },
   "赠送与补偿": {
     "en": "Gifts & compensation",
@@ -1375,46 +1167,6 @@
     "ms": "Pesanan & pemenuhan",
     "th": "คำสั่งซื้อและการส่งมอบ"
   },
-  "收款与分配": {
-    "en": "Receipts & allocation",
-    "ja": "入金と割当",
-    "ru": "Поступления и распределение",
-    "hi": "प्राप्तियाँ और आवंटन",
-    "ms": "Penerimaan & peruntukan",
-    "th": "เงินรับและการจัดสรร"
-  },
-  "收款待估值": {
-    "en": "Receipts awaiting valuation",
-    "ja": "入金の評価待ち",
-    "ru": "Поступления, ожидающие оценки",
-    "hi": "मूल्यांकन लंबित प्राप्तियाँ",
-    "ms": "Penerimaan menunggu penilaian",
-    "th": "เงินรับรอประเมินมูลค่า"
-  },
-  "退款与冲正": {
-    "en": "Refunds & reversals",
-    "ja": "返金と訂正仕訳",
-    "ru": "Возвраты и сторнирование",
-    "hi": "धनवापसी और वापसी",
-    "ms": "Bayaran balik & pembalikan",
-    "th": "การคืนเงินและการกลับรายการ"
-  },
-  "提现办理": {
-    "en": "Withdrawal processing",
-    "ja": "出金処理",
-    "ru": "Обработка вывода средств",
-    "hi": "निकासी प्रसंस्करण",
-    "ms": "Pemprosesan pengeluaran",
-    "th": "ดำเนินการถอนเงิน"
-  },
-  "争议与扣回": {
-    "en": "Disputes & chargebacks",
-    "ja": "異議申立とチャージバック",
-    "ru": "Споры и возвратные списания",
-    "hi": "विवाद और चार्जबैक",
-    "ms": "Pertikaian & pendebitan balik",
-    "th": "ข้อพิพาทและการเรียกเงินคืน"
-  },
   "票据办理": {
     "en": "Invoice processing",
     "ja": "請求書処理",
@@ -1423,14 +1175,6 @@
     "ms": "Pemprosesan invois",
     "th": "ดำเนินการใบกำกับภาษี"
   },
-  "对账与差额": {
-    "en": "Reconciliation & differences",
-    "ja": "照合と差額",
-    "ru": "Сверка и расхождения",
-    "hi": "मिलान और अंतर",
-    "ms": "Penyesuaian & perbezaan",
-    "th": "การกระทบยอดและส่วนต่าง"
-  },
   "资产账户": {
     "en": "Asset accounts",
     "ja": "資産口座",
@@ -1438,22 +1182,6 @@
     "hi": "परिसंपत्ति खाते",
     "ms": "Akaun aset",
     "th": "บัญชีสินทรัพย์"
-  },
-  "账本与占用": {
-    "en": "Ledger & reservations",
-    "ja": "台帳と確保額",
-    "ru": "Реестр и резервы",
-    "hi": "बहीखाता और आरक्षण",
-    "ms": "Lejar & rizab",
-    "th": "บัญชีแยกประเภทและยอดที่กันไว้"
-  },
-  "估值依据": {
-    "en": "Valuation evidence",
-    "ja": "評価根拠",
-    "ru": "Основания оценки",
-    "hi": "मूल्यांकन प्रमाण",
-    "ms": "Bukti penilaian",
-    "th": "หลักฐานประเมินมูลค่า"
   },
   "付款凭据": {
     "en": "Payment evidence",
@@ -1487,30 +1215,6 @@
     "ms": "Pengendali hiliran",
     "th": "ผู้ดำเนินงานในสังกัด"
   },
-  "履约与超卖": {
-    "en": "Fulfillment & overselling",
-    "ja": "履行と超過販売",
-    "ru": "Исполнение обязательств и сверхпродажи",
-    "hi": "पूर्ति और अतिरिक्त बिक्री",
-    "ms": "Pemenuhan & jualan berlebihan",
-    "th": "การปฏิบัติตามข้อตกลงและการขายเกิน"
-  },
-  "风险预警": {
-    "en": "Risk alerts",
-    "ja": "リスク警告",
-    "ru": "Предупреждения о рисках",
-    "hi": "जोखिम अलर्ट",
-    "ms": "Amaran risiko",
-    "th": "การแจ้งเตือนความเสี่ยง"
-  },
-  "采购开票": {
-    "en": "Procurement invoicing",
-    "ja": "仕入請求書",
-    "ru": "Закупочные счета",
-    "hi": "खरीद इनवॉइस",
-    "ms": "Penginvoisan perolehan",
-    "th": "การออกใบกำกับภาษีจัดซื้อ"
-  },
   "渠道接管": {
     "en": "Channel takeover",
     "ja": "チャネル引継ぎ",
@@ -1526,14 +1230,6 @@
     "hi": "कार्यभार ग्रहण निपटान",
     "ms": "Penyelesaian pengambilalihan",
     "th": "การชำระบัญชีรับช่วง"
-  },
-  "合作退出": {
-    "en": "End partnership",
-    "ja": "提携終了",
-    "ru": "Завершение сотрудничества",
-    "hi": "साझेदारी समाप्त करें",
-    "ms": "Tamatkan perkongsian",
-    "th": "ยุติความร่วมมือ"
   },
   "品牌外观": {
     "en": "Brand appearance",
@@ -1615,22 +1311,6 @@
     "ms": "Kakitangan & kebenaran",
     "th": "พนักงานและสิทธิ์"
   },
-  "复核办理": {
-    "en": "Review processing",
-    "ja": "審査処理",
-    "ru": "Обработка проверок",
-    "hi": "समीक्षा प्रसंस्करण",
-    "ms": "Pemprosesan semakan",
-    "th": "ดำเนินการทบทวน"
-  },
-  "风险阈值": {
-    "en": "Risk thresholds",
-    "ja": "リスクしきい値",
-    "ru": "Пороговые значения риска",
-    "hi": "जोखिम सीमाएँ",
-    "ms": "Ambang risiko",
-    "th": "เกณฑ์ความเสี่ยง"
-  },
   "业务限制": {
     "en": "Business restrictions",
     "ja": "業務制限",
@@ -1662,14 +1342,6 @@
     "hi": "ऑडिट लॉग",
     "ms": "Log audit",
     "th": "บันทึกการตรวจสอบ"
-  },
-  "数据保留": {
-    "en": "Data retention",
-    "ja": "データ保管",
-    "ru": "Хранение данных",
-    "hi": "डेटा प्रतिधारण",
-    "ms": "Penyimpanan data",
-    "th": "การเก็บรักษาข้อมูล"
   },
   "平台技术": {
     "en": "Platform technology",
@@ -1710,30 +1382,6 @@
     "hi": "अपस्ट्रीम मार्ग",
     "ms": "Laluan huluan",
     "th": "เส้นทางต้นทาง"
-  },
-  "选路与熔断": {
-    "en": "Routing & circuit breakers",
-    "ja": "経路選択と遮断",
-    "ru": "Маршрутизация и защита от сбоев",
-    "hi": "रूटिंग और सर्किट ब्रेकर",
-    "ms": "Penghalaan & pemutus litar",
-    "th": "การเลือกเส้นทางและตัวตัดวงจร"
-  },
-  "调用与成本核实": {
-    "en": "Usage & cost verification",
-    "ja": "呼び出しとコスト確認",
-    "ru": "Проверка запросов и затрат",
-    "hi": "उपयोग और लागत सत्यापन",
-    "ms": "Pengesahan penggunaan & kos",
-    "th": "ตรวจสอบการใช้งานและต้นทุน"
-  },
-  "任务恢复": {
-    "en": "Task recovery",
-    "ja": "タスク復旧",
-    "ru": "Восстановление задач",
-    "hi": "कार्य पुनर्प्राप्ति",
-    "ms": "Pemulihan tugas",
-    "th": "การกู้คืนงาน"
   },
   "邮件服务": {
     "en": "Email service",
@@ -1855,14 +1503,6 @@
     "ms": "Penyedia {id} · {fingerprint}",
     "th": "ผู้ให้บริการ {id} · {fingerprint}"
   },
-  "赠送 {amount} ATG；组合资格以确认报价为准": {
-    "en": "Bonus {amount} ATG; combination eligibility is subject to the confirmed quote",
-    "ja": "{amount} ATG を付与。併用条件は確定した見積もりに従います",
-    "ru": "Бонус {amount} ATG; возможность сочетания определяется подтверждённым предложением",
-    "hi": "बोनस {amount} ATG; संयोजन की पात्रता पुष्ट कोटेशन के अधीन है",
-    "ms": "Bonus {amount} ATG; kelayakan gabungan tertakluk kepada sebut harga yang disahkan",
-    "th": "ของแถม {amount} ATG; คุณสมบัติการใช้ร่วมกันเป็นไปตามใบเสนอราคาที่ยืนยันแล้ว"
-  },
   "请设置 TXT {name} = {value} 并确保有效 TLS": {
     "en": "Set TXT {name} = {value} and ensure valid TLS",
     "ja": "TXT {name} = {value} を設定し、有効な TLS を確認してください",
@@ -1878,38 +1518,6 @@
     "hi": "लोगो निजी रूप से संग्रहीत है। थीम के लोगो फ़ील्ड में यह URL दर्ज करें और संस्करण सहेजें: {url}",
     "ms": "Logo disimpan secara peribadi. Masukkan URL ini dalam medan logo tema dan simpan versi: {url}",
     "th": "เก็บโลโก้แบบส่วนตัวแล้ว ระบุ URL นี้ในช่องโลโก้ธีมและบันทึกเวอร์ชัน: {url}"
-  },
-  "总额 {amount} 结算币种，手续费 {fee} 结算币种，实付 {net} 结算币种。请刷新列表核对后，在此报价行确认收款资料。": {
-    "en": "Total {amount} settlement currency, fee {fee} settlement currency, net payment {net} settlement currency. Refresh and verify the list, then confirm recipient details on this quote.",
-    "ja": "総額 {amount} 決済通貨、手数料 {fee} 決済通貨、実支払額 {net} 決済通貨。一覧を更新して確認し、この見積もり行で受取情報を確定してください。",
-    "ru": "Всего {amount} валюта расчётов, комиссия {fee} валюта расчётов, к выплате {net} валюта расчётов. Обновите и проверьте список, затем подтвердите реквизиты получателя в этой строке предложения.",
-    "hi": "कुल {amount} निपटान मुद्रा, शुल्क {fee} निपटान मुद्रा, शुद्ध भुगतान {net} निपटान मुद्रा। सूची रीफ़्रेश करके सत्यापित करें, फिर इस कोटेशन पर प्राप्तकर्ता विवरण की पुष्टि करें।",
-    "ms": "Jumlah {amount} mata wang penyelesaian, fi {fee} mata wang penyelesaian, pembayaran bersih {net} mata wang penyelesaian. Muat semula dan sahkan senarai, kemudian sahkan butiran penerima pada sebut harga ini.",
-    "th": "ยอดรวม {amount} สกุลเงินที่ใช้ชำระบัญชี ค่าธรรมเนียม {fee} สกุลเงินที่ใช้ชำระบัญชี ยอดจ่ายสุทธิ {net} สกุลเงินที่ใช้ชำระบัญชี โปรดรีเฟรชและตรวจสอบรายการ แล้วจึงยืนยันรายละเอียดผู้รับเงินในใบเสนอราคานี้"
-  },
-  "下次续费于 {date} 到期，价格 {price} 结算币种，购买 {paid} ATG，赠送 {gift} ATG，有效期 {period}。请核对条款；不利变化需要本人重新确认，资金不足不会产生客户欠款。": {
-    "en": "The next renewal is due {date}: price {price} settlement currency, purchased credits {paid} ATG, bonus {gift} ATG, term {period}. Review the terms; adverse changes require your confirmation. Insufficient funds will not create customer debt.",
-    "ja": "次回更新は {date}、料金 {price} 決済通貨、購入分 {paid} ATG、付与分 {gift} ATG、有効期間 {period} です。条件をご確認ください。不利な変更には本人の再確認が必要です。資金不足でお客様の債務が発生することはありません。",
-    "ru": "Следующее продление: {date}; цена {price} валюта расчётов, оплаченная квота {paid} ATG, бонус {gift} ATG, срок {period}. Проверьте условия: ухудшение требует вашего подтверждения. Нехватка средств не создаёт задолженность клиента.",
-    "hi": "अगला नवीनीकरण {date} को देय है: मूल्य {price} निपटान मुद्रा, खरीदे गए क्रेडिट {paid} ATG, बोनस {gift} ATG, अवधि {period}। शर्तों की समीक्षा करें; प्रतिकूल बदलावों के लिए आपकी पुष्टि आवश्यक है। अपर्याप्त निधि से ग्राहक पर ऋण नहीं बनेगा।",
-    "ms": "Pembaharuan seterusnya perlu dibayar pada {date}: harga {price} mata wang penyelesaian, kredit dibeli {paid} ATG, bonus {gift} ATG, tempoh {period}. Semak terma; perubahan yang merugikan memerlukan pengesahan anda. Dana tidak mencukupi tidak akan mewujudkan hutang pelanggan.",
-    "th": "การต่ออายุครั้งถัดไปครบกำหนด {date}: ราคา {price} สกุลเงินที่ใช้ชำระบัญชี เครดิตที่ซื้อ {paid} ATG ของแถม {gift} ATG ระยะเวลา {period} โปรดตรวจสอบเงื่อนไข การเปลี่ยนแปลงที่เสียเปรียบต้องได้รับการยืนยันจากคุณ เงินไม่เพียงพอจะไม่ทำให้ลูกค้าเป็นหนี้"
-  },
-  " 本次申请金额 {amount} 结算币种。": {
-    "en": " Amount requested: {amount} settlement currency.",
-    "ja": " 今回の申請額は {amount} 決済通貨 です。",
-    "ru": " Сумма заявки: {amount} валюта расчётов.",
-    "hi": " अनुरोधित राशि: {amount} निपटान मुद्रा।",
-    "ms": " Jumlah dimohon: {amount} mata wang penyelesaian.",
-    "th": " จำนวนที่ขอ: {amount} สกุลเงินที่ใช้ชำระบัญชี"
-  },
-  "公开模型 {id} 的 {kind} 变更计划于 {date} 生效。请在模型目录或合作报价中查看具体条件；已受理请求继续按原快照结算。": {
-    "en": "Change {kind} for public model {id} is scheduled for {date}. Review the terms in the model catalog or supply quote; accepted requests retain their original billing snapshots.",
-    "ja": "公開モデル {id} の変更 {kind} は {date} に有効になる予定です。詳細はモデル一覧または取引見積もりで確認してください。受理済みリクエストは元の料金スナップショットで精算します。",
-    "ru": "Изменение {kind} для публичной модели {id} запланировано на {date}. Условия доступны в каталоге моделей или предложении поставки. Принятые запросы рассчитываются по исходному снимку цен.",
-    "hi": "सार्वजनिक मॉडल {id} का परिवर्तन {kind}, {date} को निर्धारित है। मॉडल कैटलॉग या आपूर्ति कोटेशन में शर्तों की समीक्षा करें; स्वीकृत अनुरोध अपने मूल बिलिंग स्नैपशॉट रखते हैं।",
-    "ms": "Perubahan {kind} bagi model awam {id} dijadualkan pada {date}. Semak terma dalam katalog model atau sebut harga bekalan; permintaan yang diterima mengekalkan rekod pengebilan asalnya.",
-    "th": "การเปลี่ยนแปลง {kind} ของโมเดลสาธารณะ {id} มีกำหนดเมื่อ {date} โปรดตรวจสอบเงื่อนไขในแค็ตตาล็อกโมเดลหรือใบเสนอราคาจัดหา คำขอที่รับแล้วยังคงใช้ข้อมูลการคิดค่าบริการเดิม"
   },
   "公开模型 {id} 已紧急停止受理新请求。已受理请求按原规则处理；可在模型目录查看状态。": {
     "en": "Public model {id} has stopped accepting new requests on an emergency basis. Accepted requests follow their original rules; check the model catalog for status.",
@@ -1934,14 +1542,6 @@
     "hi": "दायरा: {scope} / {id}; प्रतिबंध: {action}; समीक्षा समयसीमा: {date}। व्यावसायिक प्रतिबंध पृष्ठ पर समीक्षा करके निर्णय दर्ज करें। प्रतिबंध अपने आप समाप्त नहीं होते; अनसुलझे मामलों के लिए हर घंटे अनुस्मारक भेजे जाते हैं और 24 घंटे अतिदेय होने पर मामला इस संचालक के स्वामी को भेजा जाता है।",
     "ms": "Skop: {scope} / {id}; sekatan: {action}; tarikh akhir semakan: {date}. Semak dan rekodkan keputusan pada halaman sekatan perniagaan. Sekatan tidak tamat secara automatik; kes yang belum selesai mencetuskan peringatan setiap jam dan dinaikkan kepada pemilik pengendali ini selepas lewat 24 jam.",
     "th": "ขอบเขต: {scope} / {id}; ข้อจำกัด: {action}; กำหนดทบทวน: {date} โปรดทบทวนและบันทึกการตัดสินใจในหน้าข้อจำกัดทางธุรกิจ ข้อจำกัดไม่หมดอายุโดยอัตโนมัติ กรณีที่ยังไม่จัดการจะเตือนทุกชั่วโมงและยกระดับถึงผู้รับผิดชอบผู้ดำเนินงานรายนี้หลังพ้นกำหนด 24 ชั่วโมง"
-  },
-  "原采购付款或交付尚未核实，系统持续核对原记录，不会重复发起收款。原因：{reason}": {
-    "en": "The original procurement payment or delivery is unverified. The system continues checking the original record without initiating another collection. Reason: {reason}",
-    "ja": "元の仕入れの支払いまたは納品が未確認です。元の記録を継続確認し、重複請求は行いません。理由：{reason}",
-    "ru": "Оплата или поставка исходной закупки не подтверждена. Система продолжает проверять исходную запись без повторного списания. Причина: {reason}",
-    "hi": "मूल खरीद भुगतान या डिलीवरी असत्यापित है। सिस्टम दोबारा संग्रह शुरू किए बिना मूल रिकॉर्ड जाँचना जारी रखता है। कारण: {reason}",
-    "ms": "Pembayaran atau penyerahan perolehan asal belum disahkan. Sistem terus menyemak rekod asal tanpa memulakan penerimaan lain. Sebab: {reason}",
-    "th": "การชำระเงินหรือส่งมอบการจัดซื้อเดิมยังไม่ได้ตรวจสอบ ระบบตรวจสอบระเบียนเดิมต่อโดยไม่เริ่มเรียกเก็บเงินอีก เหตุผล: {reason}"
   },
   "已保存": {
     "en": "Saved",

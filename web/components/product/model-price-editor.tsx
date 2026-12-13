@@ -37,25 +37,19 @@ function meterUnit(meter: Price, t: Translator) {
   return t("每 {per} {unit}", { per: formatDecimal(String(meter.per || "1")), unit: t(units[unit] || unit) });
 }
 
-export function ModelPriceEditor({ price, schema, promotionEnd, disabled, allowFollow, allowResolutionChanges, reference, error, change }: {
+export function ModelPriceEditor({ price, schema, promotionEnd, disabled, allowResolutionChanges, reference, error, change }: {
   price: Price;
   schema: ConfigNode;
   promotionEnd: string;
   disabled: boolean;
-  allowFollow: boolean;
   allowResolutionChanges: boolean;
   reference?: JSONValue;
   error?: FieldError;
   change: (price: Price) => void;
 }) {
   const { t } = useI18n();
-  const multiplierID = useId();
   const rule = pricingObject(price.rule);
-  const follows = rule.mode === "follow";
   const fields = schema.fields!;
-  const ruleFields = fields.rule.fields!;
-  const multiplierPath = "price.rule.multiplier";
-  const multiplierHelp = businessFieldHelp(multiplierPath);
   const updateRule = (next: Price) => change({ ...price, rule: next });
 
   return <div className="min-w-0 space-y-4">
@@ -67,28 +61,11 @@ export function ModelPriceEditor({ price, schema, promotionEnd, disabled, allowF
           {fields.layer.options?.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
         </select>
       </label>
-      {(allowFollow || follows) && <label data-config-path="price.rule.mode" className="grid w-full max-w-72 gap-1 text-xs text-ink-secondary sm:w-auto">
-        {t(ruleFields.mode.label)}
-        <select className={selectControl} value={String(rule.mode)} disabled={disabled} {...fieldError("price.rule.mode", error)}
-          onChange={event => updateRule({ ...rule, mode: event.target.value })}>
-          {ruleFields.mode.options?.map(([value, label]) => <option key={value} value={value} disabled={value === "follow" && !allowFollow}>{t(label)}</option>)}
-        </select>
-      </label>}
       {price.layer === "promotion" && <label data-config-path="price.ends_at" className="grid w-full max-w-64 gap-1 text-xs text-ink-secondary sm:w-auto">
         {t(fields.ends_at.label)}
         <Input type="datetime-local" className={`${compactInput} sm:h-9 sm:min-h-9`} value={promotionEnd} required disabled={disabled} {...fieldError("price.ends_at", error)}
           onChange={event => change({ ...price, ends_at: event.target.value })} />
       </label>}
-      {follows && <div data-config-path={multiplierPath} className="min-w-0">
-        <div className="flex items-center gap-1">
-          <label htmlFor={multiplierID} className="text-xs text-ink-secondary">{t(ruleFields.multiplier.label)}</label>
-          {multiplierHelp && <FieldHelp title={t(ruleFields.multiplier.label)}>
-            {t(multiplierHelp)}{fields.rule.help && "\n\n" + t(fields.rule.help)}
-          </FieldHelp>}
-        </div>
-        <Input id={multiplierID} className={`${numericInput} max-w-36 sm:h-9 sm:min-h-9`} inputMode="decimal" value={String(rule.multiplier ?? "")} required
-          disabled={disabled} {...fieldError(multiplierPath, error)} onChange={event => updateRule({ ...rule, multiplier: event.target.value })} />
-      </div>}
     </div>
     {rule.mode === "manual" && <ManualPriceRates rule={rule} ruleSchema={fields.rule} disabled={disabled} allowResolutionChanges={allowResolutionChanges}
       reference={reference} error={error} change={updateRule} />}

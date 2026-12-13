@@ -198,14 +198,16 @@ func decodeGeminiGenerationConfig(raw []byte) (gemini.GenerationConfig, error) {
 
 func geminiModelOutput(raw []byte, model string) ([]byte, error) {
 	var native struct {
-		ModelVersion string `json:"modelVersion"`
+		ModelVersion   string          `json:"modelVersion"`
+		Candidates     json.RawMessage `json:"candidates"`
+		PromptFeedback json.RawMessage `json:"promptFeedback"`
 	}
 	if json.Unmarshal(raw, &native) != nil {
 		return nil, &modelruntime.UpstreamFailure{}
 	}
 	// Native responses have already been sanitized and labeled by modelruntime.
 	// The same JSON is stored for idempotent replay.
-	if native.ModelVersion == model {
+	if native.ModelVersion == model || native.ModelVersion == "" && (len(native.Candidates) > 0 || len(native.PromptFeedback) > 0) {
 		return raw, nil
 	}
 	var response schemas.BifrostChatResponse
@@ -270,4 +272,85 @@ func (s geminiStreamOutput) frames(raw []byte, model string) ([]json.RawMessage,
 		return nil, nil
 	}
 	return frames, nil
+}
+
+// The bridge only accepts fields it can map. In direct mode project text and
+// generation bounds for metering without decoding/re-encoding the wire body.
+func directGemini(id, model string, stream bool, raw []byte) (modelruntime.Request, error) {
+	request := modelruntime.Request{ID: id, PublicModel: model, Operation: modelruntime.Chat, Stream: stream, InputTypes: []string{"text"}}
+	if err := request.SetDirectBody(modelruntime.ProtocolGeminiGenerateContent, raw); err != nil {
+		return request, err
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return request, modelruntime.ErrInvalidRequest
+	}
+	// A provider-side cache belongs to the shared supplier account.
+	if fields["cachedContent"] != nil || fields["cached_content"] != nil {
+		return request, modelruntime.ErrUnsupported
+	}
+	aliases := func(src map[string]json.RawMessage, names map[string]string) bool {
+		for key, canonical := range names {
+			if key == canonical || src[key] == nil {
+				continue
+			}
+			if src[canonical] != nil {
+				return false
+			}
+			src[canonical] = src[key]
+		}
+		return true
+	}
+	if !aliases(fields, geminiRequestFields) {
+		return request, modelruntime.ErrInvalidRequest
+	}
+	type turn struct {
+		Parts []struct {
+			Text string `json:"text"`
+		} `json:"parts"`
+	}
+	var turns []turn
+	if json.Unmarshal(fields["contents"], &turns) != nil || len(turns) == 0 {
+		return request, modelruntime.ErrInvalidRequest
+	}
+	if raw := fields["systemInstruction"]; raw != nil {
+		var system turn
+		if json.Unmarshal(raw, &system) != nil {
+			return request, modelruntime.ErrInvalidRequest
+		}
+		turns = append(turns, system)
+	}
+	var projection []map[string]string
+	for _, t := range turns {
+		if len(t.Parts) == 0 {
+			return request, modelruntime.ErrInvalidRequest
+		}
+		for _, part := range t.Parts {
+			if part.Text != "" {
+				projection = append(projection, map[string]string{"content": part.Text})
+			}
+		}
+	}
+	params := map[string]json.RawMessage{}
+	if raw := fields["generationConfig"]; raw != nil {
+		var cfg map[string]json.RawMessage
+		if json.Unmarshal(raw, &cfg) != nil || !aliases(cfg, geminiGenerationFields) {
+			return request, modelruntime.ErrInvalidRequest
+		}
+		for k, v := range map[string]string{"maxOutputTokens": "max_completion_tokens", "candidateCount": "n"} {
+			if val := cfg[k]; val != nil {
+				var n int32
+				if json.Unmarshal(val, &n) != nil || n < 1 {
+					return request, modelruntime.ErrInvalidRequest
+				}
+				params[v] = val
+			}
+		}
+	}
+	if tools := fields["tools"]; tools != nil {
+		params["tools"] = tools
+	}
+	request.Input, _ = json.Marshal(projection)
+	request.Params, _ = json.Marshal(params)
+	return request, nil
 }

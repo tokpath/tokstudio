@@ -22,7 +22,7 @@ type PriceImpact struct {
 
 // Capture the models each audience could use when the plan was published.
 // Later listing a model must not fan out notifications for its old setup edits.
-func (s CommerceCatalog) priceNoticeModels(ctx context.Context, operator, model string, wholesale bool, pools ...string) (retail, supply []string, err error) {
+func (s CommerceCatalog) priceNoticeModels(ctx context.Context, operator, model string, pools ...string) (retail []string, err error) {
 	query := s.publicModelRows(ctx).
 		Where("m.archived_at IS NULL AND m.definition->>'enabled'='true'")
 	if model != "*" {
@@ -33,39 +33,26 @@ func (s CommerceCatalog) priceNoticeModels(ctx context.Context, operator, model 
 	}
 	listed := s.DB.WithContext(ctx).Table("tokenhub_model_pool_listings").
 		Select("pool_id").Where("operator_id=? AND enabled", operator)
-	if !wholesale {
-		query = query.Where("m.pool_id IN (?)", listed)
-	}
+	query = query.Where("m.pool_id IN (?)", listed)
 	var rows []catalogJSONRow
 	if err = query.Order("m.id").Scan(&rows).Error; err != nil {
-		return nil, nil, err
-	}
-	var listedIDs []string
-	if wholesale {
-		if err = listed.Pluck("pool_id", &listedIDs).Error; err != nil {
-			return nil, nil, err
-		}
+		return nil, err
 	}
 	for _, row := range rows {
 		public, err := row.publicModel()
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		err = s.requireModelAuthorization(ctx, operator, public, true)
 		if errors.Is(err, ErrModelNotVisible) {
 			continue
 		}
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		if !wholesale || slices.Contains(listedIDs, public.PoolID) {
-			retail = append(retail, public.ID)
-		}
-		if wholesale {
-			supply = append(supply, public.ID)
-		}
+		retail = append(retail, public.ID)
 	}
-	return retail, supply, nil
+	return retail, nil
 }
 
 type excludedPriceSource struct {
@@ -160,7 +147,7 @@ func flatPriceTerms(model PublicModel, price ResolvedPrice, components []PublicP
 	return terms, nil
 }
 
-func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, scope PriceScope, scopes []PriceScope, candidate PriceVersion) (PriceImpact, error) {
+func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, scope PriceScope, candidate PriceVersion) (PriceImpact, error) {
 	excluded := candidate.groupVersionIDs
 	if len(excluded) == 0 {
 		excluded = []string{candidate.ID}
@@ -233,11 +220,6 @@ func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, sco
 	// A regular revision can be masked by one or more promotions in the
 	// price chain. Compare again at their exact end, when it can take effect.
 	scopeKeys := []string{scope.Key()}
-	for _, item := range scopes {
-		if item != scope {
-			scopeKeys = append(scopeKeys, item.Key())
-		}
-	}
 	var endings []struct{ Starts, Ends string }
 	query := s.DB.WithContext(ctx).Table("tokenhub_model_price_versions").
 		Select("definition->>'effective_at' AS starts, definition->>'ends_at' AS ends").
@@ -280,57 +262,35 @@ func (s CommerceCatalog) priceImpact(ctx context.Context, model PublicModel, sco
 	return PriceImpact{}, nil
 }
 
-func (s CommerceCatalog) priceNoticeImpacts(ctx context.Context, operator string, candidate PriceVersion, retailModels, supplyModels []string) (retail, supply []PriceImpact, err error) {
-	if len(retailModels) == 0 && len(supplyModels) == 0 {
-		return nil, nil, nil
+func (s CommerceCatalog) priceNoticeImpacts(ctx context.Context, operator string, candidate PriceVersion, planned []string) ([]PriceImpact, error) {
+	if len(planned) == 0 {
+		return nil, nil
 	}
-	scopes, err := s.supplyScopes(ctx, operator)
+	listed, err := s.priceNoticeModels(ctx, operator, candidate.ModelID, candidate.PoolID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	visible, authorized, err := s.priceNoticeModels(ctx, operator, candidate.ModelID, len(supplyModels) > 0, candidate.PoolID)
-	if err != nil {
-		return nil, nil, err
+	visible := make(map[string]bool, len(listed))
+	for _, id := range listed {
+		visible[id] = true
 	}
-	for _, group := range []struct {
-		planned, current []string
-		scope            PriceScope
-		impacts          *[]PriceImpact
-	}{
-		{retailModels, visible, PriceScope{Kind: "retail", SellerID: operator}, &retail},
-		{supplyModels, authorized, PriceScope{}, &supply},
-	} {
-		if len(group.planned) == 0 {
+	var changes []PriceImpact
+	for _, id := range planned {
+		if !visible[id] {
 			continue
 		}
-		scope := group.scope
-		if scope.Kind == "" {
-			if len(scopes) == 0 {
-				continue
-			}
-			scope = scopes[0]
+		model, err := s.PublicModel(ctx, id)
+		if err != nil {
+			return nil, err
 		}
-		current := make(map[string]bool, len(group.current))
-		for _, id := range group.current {
-			current[id] = true
+		impact, err := s.priceImpact(ctx, model, s.ServiceScope(), candidate)
+		if err != nil {
+			return nil, err
 		}
-		for _, id := range group.planned {
-			if !current[id] {
-				continue
-			}
-			model, err := s.PublicModel(ctx, id)
-			if err != nil {
-				return nil, nil, err
-			}
-			impact, err := s.priceImpact(ctx, model, scope, scopes, candidate)
-			if err != nil {
-				return nil, nil, err
-			}
-			if impact.ModelID != "" {
-				impact.Prices = nil
-				*group.impacts = append(*group.impacts, impact)
-			}
+		if impact.ModelID != "" {
+			impact.Prices = nil
+			changes = append(changes, impact)
 		}
 	}
-	return retail, supply, nil
+	return changes, nil
 }

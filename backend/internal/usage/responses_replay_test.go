@@ -42,7 +42,7 @@ func TestPostgresWebSocketSettlesOnlyReplayableResponseTurns(t *testing.T) {
 		{name: "incomplete_response", output: json.RawMessage(`{"type":"response.incomplete","response":{"id":"resp_original","status":"incomplete"}}`), replayable: true},
 	} {
 		t.Run(sample.name, func(t *testing.T) {
-			f.s.Runtime = subscriptionTestRuntime(func(ctx context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
+			f.s.Runtime = testRuntimeFunc(func(ctx context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
 				err := emit(ctx, modelruntime.Event{Data: json.RawMessage(`{"type":"response.output_text.delta","delta":"partial output"}`)})
 				return modelruntime.Result{State: "outcome_unknown", Output: sample.output, Usage: measured("12", "5")}, err
 			})

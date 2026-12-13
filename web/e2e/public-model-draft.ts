@@ -24,15 +24,16 @@ export async function openModelPricing(page: Page, callName: string, poolOpen = 
 
 export async function openPoolAccess(page: Page, pool: Locator, mode: "listing" | "authorization") {
   const title = mode === "listing" ? "整池上架 / 下架" : "整池授权 / 撤销";
-  await pool.getByText("池设置", { exact: true }).click();
   await pool.getByRole("button", { name: title, exact: true }).click();
   return page.getByRole("dialog", { name: title, exact: true });
 }
 
 export async function selectPoolBuyer(page: Page, panel: Locator, base: string, buyerID: string) {
-  const response = await page.request.get(`${base}/pricing`, { params: { pool_id: fixturePoolID, summary_only: "true" } });
-  expect(response.ok()).toBe(true);
-  const data = await response.json();
+  const data = await page.evaluate(async path => {
+    const result=await fetch(path);
+    if (!result.ok) throw new Error("pricing " + result.status);
+    return result.json();
+  }, `${base}/pricing?pool_id=${fixturePoolID}&summary_only=true`);
   const buyer = data.pricing_pools[0].targets.find((target: { buyer_id?: string }) => target.buyer_id === buyerID);
   expect(buyer).toBeTruthy();
   await panel.getByRole("checkbox", { name: buyer.name, exact: true }).check();

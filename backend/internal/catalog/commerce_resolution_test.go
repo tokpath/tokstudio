@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
-	"gorm.io/gorm"
 )
 
 func TestResolutionPricesAttachSizesAndReuseAnExistingVariant(t *testing.T) {
@@ -81,15 +80,14 @@ func TestPublishingAResolutionPriceUpdatesAnOpenModel(t *testing.T) {
 	if e := store.SavePublicModel(ctx, "platform", model, 1); e != nil {
 		t.Fatal(e)
 	}
-	accept := func(context.Context, *gorm.DB, PriceVersion) error { return nil }
 	price := PriceVersion{ID: uuid.NewString(), Scope: PriceScope{Kind: "retail", SellerID: "platform"}, ModelID: model.ID, Layer: "regular", EffectiveAt: time.Now().UTC(), Published: true, Rule: PriceRule{Mode: "manual", Components: []ComponentRate{
 		{Key: "output_image_images", Unit: "image", Per: "1", Rate: "1"},
 		{Key: "output_image_images:1024x1024", Unit: "image", Per: "1", Rate: "3"},
 	}}}
-	if e := store.PublishPrice(WithoutResolutionChanges(ctx), "platform", price, accept); !errors.Is(e, ErrResolutionPrice) {
+	if e := store.PublishPrice(WithoutResolutionChanges(ctx), "platform", price); !errors.Is(e, ErrResolutionPrice) {
 		t.Fatal("price-only permission registered a new size", e)
 	}
-	if e := store.PublishPrice(ctx, "platform", price, accept); e != nil {
+	if e := store.PublishPrice(ctx, "platform", price); e != nil {
 		t.Fatal(e)
 	}
 	saved, e := store.PublicModel(ctx, model.ID)
@@ -102,14 +100,14 @@ func TestPublishingAResolutionPriceUpdatesAnOpenModel(t *testing.T) {
 	}
 	existing := price
 	existing.ID, existing.Scope = uuid.NewString(), PriceScope{Kind: "supply", SellerID: "platform", BuyerID: "oem"}
-	if e := store.PublishPrice(WithoutResolutionChanges(ctx), "platform", existing, accept); e != nil {
-		t.Fatal("price-only permission could not price an existing size", e)
+	if e := store.PublishPrice(WithoutResolutionChanges(ctx), "platform", existing); !errors.Is(e, ErrCatalogForbidden) {
+		t.Fatal("accepted legacy supply pricing", e)
 	}
 	channel := PriceVersion{ID: uuid.NewString(), Scope: PriceScope{Kind: "retail", SellerID: "oem"}, ModelID: model.ID, Layer: "regular", EffectiveAt: time.Now().UTC(), Published: true, Rule: PriceRule{Mode: "manual", Components: []ComponentRate{
 		{Key: "output_image_images", Unit: "image", Per: "1", Rate: "2"},
 		{Key: "output_image_images:512x512", Unit: "image", Per: "1", Rate: "4"},
 	}}}
-	if e = store.PublishPrice(ctx, "oem", channel, accept); !errors.Is(e, ErrResolutionPrice) {
+	if e = store.PublishPrice(ctx, "oem", channel); !errors.Is(e, ErrCatalogForbidden) {
 		t.Fatal(e)
 	}
 	saved, e = store.PublicModel(ctx, model.ID)

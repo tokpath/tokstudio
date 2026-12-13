@@ -51,7 +51,12 @@ func (a *Application) apiKey(c *gin.Context) (usage.Key, bool) {
 }
 
 func (a *Application) authenticateModelKey(c *gin.Context, token string) (usage.Key, bool) {
-	k, e := a.Usage.AuthenticateKey(c.Request.Context(), brand(c).ID, token)
+	site := brand(c).ID
+	var platformBrand string
+	if a.internalHostname(bareHost(a.requestHost(c))) || a.allowLegacyChannel(c, site) {
+		platformBrand = a.Installation.BrandID
+	}
+	k, e := a.Usage.AuthenticateSiteKey(c.Request.Context(), site, token, platformBrand, a.Installation.OperatorID)
 	if e != nil {
 		fail(c, 401, "invalid_api_key", "API Key 不可用或不属于当前品牌", false)
 		return k, false
@@ -99,10 +104,13 @@ func modelBody(c *gin.Context, op modelruntime.Operation) ([]byte, error) {
 	diagnostic.phase("body")
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<20)
 	if strings.HasPrefix(c.GetHeader("Content-Type"), "multipart/form-data") {
+		var upload bytes.Buffer
+		c.Request.Body = io.NopCloser(io.TeeReader(c.Request.Body, &upload))
 		if e := c.Request.ParseMultipartForm(16 << 20); e != nil {
 			return nil, e
 		}
 		defer c.Request.MultipartForm.RemoveAll()
+		c.Set("model_upload", upload.Bytes())
 		diagnostic.multipart(c.Request.MultipartForm)
 		if op == modelruntime.ImageEdit {
 			return multipartImageEdit(c)
@@ -213,6 +221,9 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 			return
 		}
 		input, e := modelruntime.DecodeProtocol(uuid.NewString(), op, raw)
+		if value, ok := c.Get("model_upload"); e == nil && ok {
+			input.SetMultipart(c.GetHeader("Content-Type"), value.([]byte))
+		}
 		if e != nil {
 			handleError(c, e)
 			return

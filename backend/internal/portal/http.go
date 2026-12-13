@@ -18,24 +18,21 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/atg"
 	"github.com/tokpath/tokstudio/backend/internal/branding"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelpricing"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/paymentmethods"
 	"github.com/tokpath/tokstudio/backend/internal/payments"
 	pc "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 	"github.com/tokpath/tokstudio/backend/internal/platform/objectstore"
 	"github.com/tokpath/tokstudio/backend/internal/remediation"
-	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
 	"gorm.io/gorm"
 )
@@ -111,6 +108,22 @@ func handleError(c *gin.Context, err error) {
 	status, code, msg, retry := 500, "internal_error", "处理失败，请沿用本次操作编号重试", true
 	var resendTooSoon *verificationResendTooSoon
 	switch {
+	case errors.Is(err, atg.ErrInvalid):
+		status, code, msg, retry = 400, "invalid_atg_input", "请检查币种、金额、ATG 数量和必填信息。", false
+	case errors.Is(err, atg.ErrStock):
+		status, code, msg, retry = 409, "insufficient_sales_capacity", "经营方可售 ATG 库存不足，本次操作未扣款。", false
+	case errors.Is(err, atg.ErrCommission):
+		status, code, msg, retry = 409, "insufficient_commission", "可用佣金不足，请核对金额和提现中的额度。", false
+	case errors.Is(err, atg.ErrRate):
+		status, code, msg, retry = 503, "exchange_rate_unavailable", "暂时无法获取当前汇率，请稍后重新试算。", false
+	case errors.Is(err, atg.ErrCampaign):
+		status, code, msg, retry = 409, "campaign_unavailable", "活动已结束、达到参与上限或让利比例不适用。", false
+	case errors.Is(err, atg.ErrQuote):
+		status, code, msg, retry = 409, "quote_expired", "报价已失效，请重新试算。", false
+	case errors.Is(err, atg.ErrConflict):
+		status, code, msg, retry = 409, "state_conflict", "记录已变更，请刷新后核对。", false
+	case errors.Is(err, atg.ErrReceipt):
+		status, code, msg, retry = 409, "duplicate_receipt", "此收款凭证已登记，请核对原记录。", false
 	case errors.Is(err, errInvalidVerificationCode):
 		status, code, msg, retry = 400, "invalid_verification_code", "验证码无效或已过期。", false
 	case errors.As(err, &resendTooSoon):
@@ -119,34 +132,14 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 429, "auth_rate", "请求过于频繁，请稍后重试", false
 	case errors.Is(err, errTemporaryUnavailable):
 		status, code, msg, retry = 503, "temporary_storage_unavailable", "临时服务不可用，请稍后重试。", true
-	case errors.Is(err, subscriptionauth.ErrOAuthNotConfigured):
-		status, code, msg, retry = 409, "subscription_oauth_not_configured", "此供应商的订阅连接尚未配置。", false
-	case errors.Is(err, subscriptionauth.ErrCredential):
-		status, code, msg, retry = 400, "invalid_subscription_credential", "凭据格式无效，请使用所选供应商的订阅授权。", false
-	case errors.Is(err, catalog.ErrSubscriptionAccountExists):
-		status, code, msg, retry = 409, "subscription_account_exists", "此账号已在当前账号池中。", false
-	case errors.Is(err, catalog.ErrSubscriptionAccountIdentity):
-		status, code, msg, retry = 409, "subscription_account_identity_mismatch", "无法核实凭据属于原账号。请使用原账号授权，或添加新账号。", false
-	case errors.Is(err, modelpricing.ErrStatementExists):
-		status, code, msg, retry = 409, "subscription_statement_exists", "此订阅账单已登记，请在已有记录中修改。", false
-	case errors.Is(err, catalog.ErrSubscriptionModelLimits):
-		status, code, msg, retry = 400, "subscription_model_limits_missing", "此供应商模型缺少可核实的 Token 上限，请同步 Bifrost 价目后核对模型名称。", false
 	case errors.Is(err, branding.ErrDomainBound):
 		status, code, msg, retry = 409, "domain_bound", "这个域名已登记，请核对现有域名记录。", false
 	case errors.Is(err, branding.ErrDomainUnverified):
 		status, code, msg, retry = 409, "domain_unverified", "请先重新检查域名，DNS、HTTPS 和品牌接入验证通过后才能启用。", false
 	case errors.Is(err, branding.ErrVerificationUnavailable):
 		status, code, msg, retry = 503, "domain_verification_unavailable", "域名验证服务暂时不可用，请稍后重试。", true
-	case errors.Is(err, paymentmethods.ErrChanged):
-		status, code, msg, retry = 409, "payment_fee_changed", "支付方式或手续费已变化，请刷新后重新核对金额。", false
-	case errors.Is(err, paymentmethods.ErrInvalid):
-		status, code, msg, retry = 400, "invalid_payment_fee", "请检查支付方式和手续费规则。", false
 	case errors.Is(err, payments.ErrQuoteUnavailable):
 		status, code, msg, retry = 409, "payment_quote_unavailable", "暂时无法取得有效付款报价，请稍后重试或选择其他付款方式；报价来源由平台配置。", true
-	case errors.Is(err, payments.ErrCheckoutMismatch):
-		status, code, msg, retry = 409, "payment_checkout_mismatch", "支付通道返回的币种或金额与本单报价不一致，付款已暂停。请保留原订单并联系经营方核实。", false
-	case errors.Is(err, payments.ErrCheckoutCartReused):
-		status, code, msg, retry = 409, "payment_checkout_cart_reused", "原通道暂未签发新的付款页。请稍后重试或核实原付款状态。", true
 	case errors.Is(err, mail.ErrSettings):
 		status, code, msg, retry = 400, "invalid_mail_settings", "邮件配置不完整或格式不正确，请核对 SMTP 主机、端口、发信地址及认证信息。", false
 	case errors.Is(err, mail.ErrCredentialRequired):
@@ -165,13 +158,11 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 400, "monetary_effective_time_elapsed", "生效时间过近，请选择稍后的时间。", false
 	case errors.Is(err, ledger.ErrMonetaryNotReady):
 		status, code, msg, retry = 409, "monetary_not_ready", "全系统清算币种和 ATG 基础比例尚未正式生效，请由平台负责人完成营业前设置。", false
-	case errors.Is(err, commerce.ErrPackagePurchaseOutOfDate):
-		status, code, msg, retry = 409, "package_purchase_out_of_date", packagePurchaseOutOfDateMessage, false
-	case errors.Is(err, catalog.ErrModelNotVisible), errors.Is(err, branding.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, organization.ErrNotFound), errors.Is(err, commerce.ErrNotFound):
+	case errors.Is(err, catalog.ErrModelNotVisible), errors.Is(err, branding.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, organization.ErrNotFound):
 		status, code, msg, retry = 404, "not_found", "记录不存在或不属于当前范围", false
 	case errors.Is(err, catalog.ErrResolutionPrice):
 		status, code, msg, retry = 403, "resolution_owner", "只有平台经营方可以为图片或视频新增分辨率，其它经营方只能为已有分辨率标价。", false
-	case errors.Is(err, usage.ErrModelNotAllowed), errors.Is(err, remediation.ErrScope), errors.Is(err, operations.ErrForbidden), errors.Is(err, payments.ErrForbidden), errors.Is(err, catalog.ErrCatalogForbidden), errors.Is(err, incentives.ErrNotEligible), errors.Is(err, organization.ErrForbidden), errors.Is(err, commerce.ErrScope), errors.Is(err, ledger.ErrScope):
+	case errors.Is(err, usage.ErrModelNotAllowed), errors.Is(err, remediation.ErrScope), errors.Is(err, operations.ErrForbidden), errors.Is(err, catalog.ErrCatalogForbidden), errors.Is(err, incentives.ErrNotEligible), errors.Is(err, organization.ErrForbidden), errors.Is(err, ledger.ErrScope):
 		status, code, msg, retry = 403, "forbidden", "当前身份没有此经营范围的操作权限", false
 	case errors.Is(err, organization.ErrPasswordPolicy):
 		status, code, msg, retry = 400, "password_policy", "密码须为 10–30 位，从数字、大写英文字母、小写英文字母、英文特殊符号中至少选用两类。", false
@@ -183,23 +174,13 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 400, "invalid_invite_code", "邀请码无效，请更正或显式移除；不会自动更改经营归属", false
 	case errors.Is(err, organization.ErrInvalidVerification):
 		status, code, msg, retry = 400, "invalid_verification", "验证凭据无效或已过期，请重新发起验证", false
-	case errors.Is(err, remediation.ErrRefundFullPayment):
-		status, code, msg, retry = 400, "invalid_input", "请按已批准的应退金额一次足额付款。用结算币种付款时无需另填金额，跨币付款只登记实际原币金额。", false
-	case errors.Is(err, incentives.ErrWithdrawalTermsChanged):
-		status, code, msg, retry = 409, "withdrawal_terms_changed", "提现方式或手续费已更新，请刷新页面，核对最新费用后重新提交。", false
-	case errors.Is(err, incentives.ErrWithdrawalMinimum):
-		status, code, msg, retry = 400, "invalid_input", "佣金最低提现不能小于 1 结算币种。", false
-	case errors.Is(err, incentives.ErrBalanceWithdrawalMinimum):
-		status, code, msg, retry = 400, "invalid_input", "余额最低提现不能小于 1 结算币种。", false
-	case errors.Is(err, incentives.ErrWithdrawalSameCurrencyAmount):
-		status, code, msg, retry = 400, "invalid_input", "用结算币种付款时，金额就是申请里已经固定的实付净额，不能再填一个不同的数字。", false
-	case errors.Is(err, incentives.ErrWithdrawalForeignAmount):
-		status, code, msg, retry = 400, "invalid_input", "跨币付款需要填写实际原币金额，以及这笔原币和实付净额的关联凭证。", false
+	case errors.Is(err, operations.ErrInvoiceCurrency):
+		status, code, msg, retry = 400, "invoice_currency", "不同币种的订单请分开申请开票。", false
 	case errors.Is(err, operations.ErrInvoiceOrderUsed):
 		status, code, msg, retry = 409, "invoice_order_used", operations.ErrInvoiceOrderUsed.Error(), false
-	case errors.Is(err, modelpricing.ErrInput), errors.Is(err, ledger.ErrAmount), errors.Is(err, cooperation.ErrExitTerms), errors.Is(err, branding.ErrInvalidInput), errors.Is(err, remediation.ErrInvalid), errors.Is(err, operations.ErrInvalid), errors.Is(err, incentives.ErrInvalidInput), errors.Is(err, catalog.ErrInvalidInput), errors.Is(err, payments.ErrInvalid), errors.Is(err, organization.ErrInvalidInput), errors.Is(err, organization.ErrInvalidRelationship), errors.Is(err, commerce.ErrInvalidInput), errors.Is(err, modelruntime.ErrInvalidRequest), errors.Is(err, usage.ErrKey):
+	case errors.Is(err, modelpricing.ErrInput), errors.Is(err, ledger.ErrAmount), errors.Is(err, branding.ErrInvalidInput), errors.Is(err, remediation.ErrInvalid), errors.Is(err, operations.ErrInvalid), errors.Is(err, incentives.ErrInvalidInput), errors.Is(err, catalog.ErrInvalidInput), errors.Is(err, organization.ErrInvalidInput), errors.Is(err, organization.ErrInvalidRelationship), errors.Is(err, modelruntime.ErrInvalidRequest), errors.Is(err, usage.ErrKey):
 		status, code, msg, retry = 400, "invalid_input", "输入不完整、不符合限制或身份凭据不可用", false
-	case errors.Is(err, modelpricing.ErrVersion), errors.Is(err, cooperation.ErrConflict), errors.Is(err, organization.ErrConflict), errors.Is(err, remediation.ErrConflict), errors.Is(err, ledger.ErrConflict), errors.Is(err, catalog.ErrCatalogVersion), errors.Is(err, incentives.ErrConflict), errors.Is(err, payments.ErrConflict), errors.Is(err, operations.ErrConflict), errors.Is(err, commerce.ErrConflict), errors.Is(err, usage.ErrConflict), errors.Is(err, branding.ErrConflict):
+	case errors.Is(err, modelpricing.ErrVersion), errors.Is(err, organization.ErrConflict), errors.Is(err, remediation.ErrConflict), errors.Is(err, ledger.ErrConflict), errors.Is(err, catalog.ErrCatalogVersion), errors.Is(err, incentives.ErrConflict), errors.Is(err, operations.ErrConflict), errors.Is(err, usage.ErrConflict), errors.Is(err, branding.ErrConflict):
 		status, code, msg, retry = 409, "version_conflict", "内容已变化或操作编号已被其它内容使用，请刷新后重新确认", false
 	case errors.Is(err, usage.ErrBudget):
 		status, code, msg, retry = 429, "request_limit", "API Key 预算已用尽", false
@@ -211,7 +192,7 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 409, "in_progress", "原请求仍在处理中，请查询原请求状态", true
 	case errors.Is(err, remediation.ErrTakeoverBlocked):
 		status, code, msg, retry = 409, "takeover_awaits_drain", "接管正在等待已受理请求、订单、退款和补货排空，请查看原事项后刷新快照", true
-	case errors.Is(err, catalog.ErrRouteUnavailable), errors.Is(err, modelruntime.ErrSubscriptionReauth), errors.Is(err, modelruntime.ErrSubscriptionAuthUnavailable):
+	case errors.Is(err, catalog.ErrRouteUnavailable):
 		status, code, msg, retry = 503, "route_unavailable", "已验证候选暂不可用或达到容量，请稍后重试；未扩大候选或更改价格", true
 	case errors.Is(err, objectstore.ErrUnavailable):
 		status, code, msg, retry = 503, "object_store_unavailable", "私有对象存储暂不可用，请保留当前事项稍后重试", true
@@ -235,7 +216,7 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 409, "public_model_disabled", "平台尚未开放此模型。请在公开模型目录启用后，再授权或上架。", false
 	case errors.Is(err, catalog.ErrModelAuthorizationRequired):
 		status, code, msg, retry = 409, "model_authorization_required", "当前经营方没有此模型的上游授权。请联系上级经营方授权。", false
-	case errors.Is(err, catalog.ErrPriceUnavailable), errors.Is(err, catalog.ErrUnboundedCoverage):
+	case errors.Is(err, catalog.ErrPriceUnavailable):
 		status, code, msg, retry = 409, "pending_configuration", "请先补齐模型及各层有效价格，系统才能核实采购与履约责任。", false
 	case errors.Is(err, operations.ErrInvoiceDocument):
 		status, code, msg, retry = 400, "invoice_document_required", "外部开具已完成前，请先上传票据文件。支持 PDF、PNG 或 JPEG。", false
@@ -243,46 +224,14 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 409, "invoice_file_kept", "已经登记开票结果的票据文件不能删除。", false
 	case errors.Is(err, operations.ErrTooLarge):
 		status, code, msg, retry = 400, "range_too_large", "记录过多，请缩小日期范围。", false
-	case errors.Is(err, remediation.ErrNotReady), errors.Is(err, operations.ErrNotReady), errors.Is(err, incentives.ErrNotReady), errors.Is(err, modelruntime.ErrUnsupported), errors.Is(err, commerce.ErrNotReady), errors.Is(err, payments.ErrNotConfigured):
+	case errors.Is(err, remediation.ErrNotReady), errors.Is(err, operations.ErrNotReady), errors.Is(err, incentives.ErrNotReady), errors.Is(err, modelruntime.ErrUnsupported):
 		status, code, msg, retry = 409, "pending_configuration", "相关能力尚未完成配置或验证，请联系当前经营方", false
-	case errors.Is(err, remediation.ErrPaymentMismatch):
-		status, code, msg, retry = 409, "refund_execution_mismatch", "实际退款事实已保留；金额或收款方不符，剩余责任与资金占用须在原记录复核", false
-	case errors.Is(err, payments.ErrUnsupported):
-		status, code, msg, retry = 400, "payment_currency_unsupported", "当前付款通道不支持本订单清算币种或操作，请选择其它方式。", false
-	case errors.Is(err, payments.ErrAwaitingSettlement):
-		status, code, msg, retry = 409, "receipt_awaiting_settlement", "原币实际款已保留，等待财务核实本笔收款对应的订单清算金额；请勿重复付款", false
-	case errors.Is(err, remediation.ErrReview):
-		status, code, msg, retry = 409, "prerequisite_required", "这笔记录还不能这样办理。请先完成原事项要求的核实。", false
-	case errors.Is(err, commerce.ErrWholePayment):
-		status, code, msg, retry = 409, "whole_payment_required", "一个订单只关联一笔足额外部付款；金额不符的款项请单独登记并按异常处理", false
-	case errors.Is(err, commerce.ErrExcessAllocation):
-		status, code, msg, retry = 409, "receipt_amount_conflict", "收款金额不足、已被使用或超出订单应付，请核对原收款和订单", false
-	case errors.Is(err, cooperation.ErrCoverage):
-		status, code, msg, retry = 409, "sales_coverage_insufficient", "供货方或当前经营方剩余销售空间不足以承接这笔订单。请核对已有权益、未付款订单占用和超卖额度，补货或释放占用后重试。", false
-	case errors.Is(err, commerce.ErrOrderExpired):
-		status, code, msg, retry = 409, "order_expired", "付款期限已过。如已付款，请保留付款凭证并核实原订单。", false
-	case errors.Is(err, commerce.ErrLatePayment):
-		status, code, msg, retry = 409, "payment_window_expired", "原订单已超出付款或保留期限。真实收款已保留，请核对原订单与付款凭证，并按异常收款处理。", false
-	case errors.Is(err, commerce.ErrTimingUnverified):
-		status, code, msg, retry = 409, "payment_timing_unverified", "尚无法核实付款是否在原订单的付款期限内。真实收款已保留，请核对原订单与付款凭证。", false
-	case errors.Is(err, cooperation.ErrLiability), errors.Is(err, remediation.ErrState), errors.Is(err, commerce.ErrOrderState), errors.Is(err, commerce.ErrNotPaid), errors.Is(err, commerce.ErrCampaignFulfillmentConflict), errors.Is(err, incentives.ErrWithdrawalState):
+	case errors.Is(err, remediation.ErrState):
 		status, code, msg, retry = 409, "state_restricted", "当前业务状态或资金条件不允许此操作，请查询原记录", false
 	case errors.Is(err, ledger.ErrInsufficient):
 		status, code, msg, retry = 409, "insufficient_asset", "可用资产不足；占用与各类资产不能互相替代", false
 	case errors.Is(err, incentives.ErrLimit):
 		status, code, msg, retry = 409, "activity_limit", "活动名额或客户使用次数已达上限", false
-	case errors.Is(err, payments.ErrSettlementReview):
-		status, code, msg, retry = 409, "refund_valuation_mismatch", "真实退款事实已保留，本次原币付款或清偿金额差异需要核实；未清偿责任仍保留占用", false
-	case errors.Is(err, commerce.ErrReceiptRestricted):
-		status, code, msg, retry = 409, "receipt_restricted", "原收款存在限制，真实收款事实已保留，不能继续新分配或重复支付", false
-	case errors.Is(err, payments.ErrNotFinal):
-		status, code, msg, retry = 409, "payment_not_final", "原通道尚未确认这笔收款。请稍后再查询，不要另付一笔。", true
-	case errors.Is(err, payments.ErrPaymentClosed):
-		status, code, msg, retry = 409, "payment_closed", "原通道已关闭本次付款，未收到款项。", false
-	case errors.Is(err, payments.ErrOutcomeUnknown):
-		status, code, msg, retry = 409, "payment_outcome_unknown", "原支付结果尚待核实，请查询原交易，重试将沿用原业务编号", true
-	case errors.Is(err, commerce.ErrPaymentUnknown):
-		status, code, msg, retry = 409, "original_payment_pending", "原订单付款尚待核实，本次操作未执行；请先查询原交易，避免重复付款", false
 	case errors.Is(err, organization.ErrFrozen):
 		status, code, msg, retry = 403, "action_frozen", "当前范围的此项操作已冻结，请联系经营方核实", false
 	case errors.Is(err, organization.ErrBusinessClosed):
@@ -387,12 +336,10 @@ func (a *Application) Router() *gin.Engine {
 	v.Use(a.resolveBrand)
 	v.GET("/branding/assets/:id/content", a.publicLogo)
 	v.GET("/public/context", a.loadIdentity(false), a.publicContext)
-	v.GET("/monetary/settings", a.monetarySettings)
-	v.POST("/monetary/settings", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.monetaryCommand)
-	v.POST("/monetary/cancel", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.monetaryCommand)
 	v.GET("/public/models", a.loadIdentity(false), a.models)
 	v.GET("/public/model-pools", a.loadIdentity(false), a.publishedModelPools)
-	v.GET("/public/plans", a.loadIdentity(false), a.plans)
+	v.GET("/public/model-comparison", a.loadIdentity(false), a.modelComparison)
+
 	v.GET("/auth/me", a.loadIdentity(false), a.sessionResponse)
 	v.POST("/auth/staff-invitations/accept", a.originGuard, a.acceptStaff)
 	v.POST("/auth/email/continue", a.originGuard, a.emailContinue)
@@ -400,19 +347,18 @@ func (a *Application) Router() *gin.Engine {
 	v.POST("/auth/google/start", a.originGuard, a.googleStart)
 	v.POST("/auth/google/test", a.originGuard, a.googleTestStart)
 	v.POST("/auth/google/finish", a.originGuard, a.googleFinish)
-	v.GET("/subscription-oauth/:kind/callback", a.loadIdentity(false), a.subscriptionOAuthCallback)
-	v.POST("/auth/registrations", a.originGuard, a.monetaryTransactionGuard, a.register)
-	v.POST("/auth/registrations/resend", a.originGuard, a.monetaryTransactionGuard, a.resendRegistration)
-	v.POST("/auth/verify", a.originGuard, a.monetaryTransactionGuard, a.verify)
+	v.POST("/auth/registrations", a.originGuard, a.register)
+	v.POST("/auth/registrations/resend", a.originGuard, a.resendRegistration)
+	v.POST("/auth/verify", a.originGuard, a.verify)
 	v.POST("/auth/password-resets", a.originGuard, a.passwordReset)
 	v.POST("/auth/password-resets/resend", a.originGuard, a.resendPasswordReset)
 	v.POST("/auth/password-resets/complete", a.originGuard, a.passwordResetComplete)
 	v.POST("/auth/staff-password", a.loadIdentity(true), a.requireCSRF, a.changeStaffPassword)
 	v.POST("/auth/language", a.loadIdentity(true), a.requireCSRF, a.mailLanguage)
 	v.POST("/auth/logout", a.loadIdentity(false), a.logout)
-	me := v.Group("/me", a.loadIdentity(true), a.requireCustomer, a.requireCSRF, a.monetaryTransactionGuard)
+	me := v.Group("/me", a.loadIdentity(true), a.requireCustomer, a.requireCSRF)
 	a.customerRoutes(me)
-	staff := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.operatorTransitionGuard, a.monetaryTransactionGuard)
+	staff := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.operatorTransitionGuard)
 	a.operatorRoutes(staff)
 	partnerSettings := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF)
 	partnerSettings.GET("/partner-keys", a.partnerCredentials)
@@ -420,8 +366,6 @@ func (a *Application) Router() *gin.Engine {
 	a.modelRoutes(v)
 	a.geminiRoutes(r.Group("/v1beta", geminiModelProtocol, a.resolveBrand))
 	a.elevenLabsRoutes(r.Group("/v1", func(c *gin.Context) { c.Set(elevenLabsModelAPI, true) }, a.resolveBrand))
-	v.POST("/payments/webhooks/kvoucher/:operatorId", a.kvoucherWebhook)
-	v.POST("/payments/webhooks/:merchantId", a.paymentWebhook)
 	r.NoRoute(func(c *gin.Context) { fail(c, 404, "not_found", "接口不存在", false) })
 	return r
 }
@@ -453,8 +397,11 @@ func bareHost(host string) string {
 }
 func (a *Application) resolveRequestBrand(c *gin.Context) (organization.Brand, error) {
 	host := a.requestHost(c)
-	if a.officialHostname(bareHost(host)) {
+	if a.internalHostname(bareHost(host)) {
 		return a.Organization.GetBrand(c.Request.Context(), nil, a.Installation.BrandID)
+	}
+	if a.officialHostname(bareHost(host)) {
+		return a.Organization.GetBrand(c.Request.Context(), nil, a.storefrontBrand())
 	}
 	return a.Branding.ResolveHost(c.Request.Context(), nil, host)
 }
@@ -467,6 +414,13 @@ func (a *Application) resolveBrand(c *gin.Context) {
 	if err != nil || b.Status != "active" {
 		fail(c, 404, "unknown_brand", "当前域名没有已验证并启用的品牌", false)
 		return
+	}
+	if a.internalHostname(bareHost(a.requestHost(c))) {
+		path := c.FullPath()
+		if strings.HasPrefix(path, "/v1/me/") || strings.HasPrefix(path, "/v1/public/model") || strings.HasPrefix(path, "/v1/auth/registration") || strings.HasPrefix(path, "/v1/auth/google") || path == "/v1/auth/verify" {
+			fail(c, 404, "not_found", "资源不存在", false)
+			return
+		}
 	}
 	c.Set("brand", b)
 	c.Set("request_host", a.requestHost(c))
@@ -597,7 +551,7 @@ func (a *Application) command(c *gin.Context, scope string, input any, fn func(*
 		e := tx.First(&old, "scope=? AND business_key=?", scope, k).Error
 		if e == nil {
 			if old.Fingerprint != fingerprint {
-				return commerce.ErrConflict
+				return organization.ErrConflict
 			}
 			out = old.Response
 			return nil

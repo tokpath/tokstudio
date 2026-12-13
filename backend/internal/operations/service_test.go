@@ -16,11 +16,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 	"io/fs"
-	"net"
-	"net/http"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -97,10 +94,6 @@ func (d operationRecipients) ResolveRecipient(_ context.Context, _ *gorm.DB, ope
 	return Recipient{ID: recipient, OperatorID: operator, Email: "customer@example.test", Brand: "Synthetic Brand", EmailVerified: true}, nil
 }
 
-func (d operationRecipients) RiskScope(_ context.Context, _ *gorm.DB, operator string) (RiskScope, error) {
-	return RiskScope{Eligible: operator == d.operator, Owners: []string{d.customer}, Staff: []string{d.customer}}, nil
-}
-
 type operationSender struct {
 	fail  atomic.Bool
 	calls atomic.Int32
@@ -123,82 +116,6 @@ func opsFixture(t *testing.T) (*Service, *operationAuth, *operationSender, strin
 	sender := &operationSender{}
 	store := &operationBlobs{data: map[string][]byte{}}
 	return &Service{DB: db, EncryptionKey: "synthetic-operations-key", Authorize: a, Recipients: operationRecipients{operator, customer}, Mail: sender, InvoiceStore: store, ExportStore: store}, a, sender, operator, customer
-}
-func TestRenewalMailQueueRecoveryAndNoticeScope(t *testing.T) {
-	s, auth, sender, operator, customer := opsFixture(t)
-	ctx := context.Background()
-	key := renewalFundsKey + "failed:" + renewalCycleKey(uuid.NewString(), time.Now())
-	n := Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "commerce:" + uuid.NewString(), Category: "mandatory", Severity: "info", Title: "Renewal needs funds"}
-	notice, e := s.emit(ctx, nil, n, key)
-	if e != nil {
-		t.Fatal(e)
-	}
-	replay, e := s.emit(ctx, nil, n, key)
-	if e != nil || notice.ID != replay.ID {
-		t.Fatal("notification identity changed")
-	}
-	n.Body = "changed"
-	if _, e = s.emit(ctx, nil, n, key); !errors.Is(e, ErrConflict) {
-		t.Fatal("notice facts overwritten")
-	}
-	if _, e = s.ListNotifications(ctx, uuid.NewString(), operator, nil, 20); !errors.Is(e, ErrForbidden) {
-		t.Fatal("cross-customer notification read")
-	}
-	sender.fail.Store(true)
-	jobs, e := s.RunNotifications(ctx, 20)
-	if e != nil || len(jobs) != 1 || jobs[0].State != "pending" {
-		t.Fatalf("failed send %+v %v", jobs, e)
-	}
-	jobs, e = s.RunNotifications(ctx, 20)
-	if e != nil || len(jobs) != 0 {
-		t.Fatal("SMTP backoff ignored")
-	}
-	sender.fail.Store(false)
-	_ = s.DB.Table("operations_deliveries").Where("notification_id=?", notice.ID).Updates(map[string]any{"state": "processing", "lease_until": time.Now().Add(-time.Second)}).Error
-	jobs, e = s.RunNotifications(ctx, 20)
-	if e != nil || len(jobs) != 1 || jobs[0].State != "accepted" || jobs[0].AcceptedAt == nil {
-		t.Fatal("crashed lease did not resume")
-	}
-	if _, e = s.SetPreferences(ctx, customer, operator, true, true); e != nil {
-		t.Fatal(e)
-	}
-	for _, category := range []string{"mandatory", "marketing", "usage"} {
-		ordinary, err := s.Announce(ctx, auth.actor, Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "announcement:" + category, Category: category, Severity: "critical", Title: n.Title, Body: n.Body, EmailKey: key})
-		if err != nil || ordinary.EmailKey != "" {
-			t.Fatal("manual notice selected an email channel", ordinary, err)
-		}
-		delivery, err := s.GetDelivery(ctx, nil, ordinary.ID)
-		if err != nil || delivery.State != "suppressed" || delivery.ErrorCode != "in_app_only" {
-			t.Fatal("ordinary notice attempted to queue email", delivery, err)
-		}
-		var rows int64
-		if err = s.DB.Table("operations_deliveries").Where("notification_id=?", ordinary.ID).Count(&rows).Error; err != nil || rows != 0 {
-			t.Fatal("ordinary notice created a delivery row", rows, err)
-		}
-		// A legacy pending delivery must be suppressed before reading its ciphertext.
-		if err = s.DB.Exec(`INSERT INTO operations_deliveries(notification_id,state,message_ciphertext,next_attempt_at)
- VALUES(?,'pending','unreadable legacy value',clock_timestamp())`, ordinary.ID).Error; err != nil {
-			t.Fatal(err)
-		}
-		before := sender.calls.Load()
-		jobs, err = s.RunNotifications(ctx, 20)
-		if err != nil || len(jobs) != 1 || jobs[0].ErrorCode != "in_app_only" || jobs[0].Attempts != 0 || sender.calls.Load() != before {
-			t.Fatal("queued ordinary mail ignored channel policy", jobs, err)
-		}
-		if err = s.DB.Table("operations_deliveries").Where("notification_id=?", ordinary.ID).Update("state", "needs_attention").Error; err != nil {
-			t.Fatal(err)
-		}
-		if err = s.RetryDelivery(ctx, auth.actor, operator, ordinary.ID); !errors.Is(err, ErrConflict) {
-			t.Fatal("manual retry enabled in-app-only email", err)
-		}
-	}
-	if e = s.ReadNotification(ctx, customer, operator, notice.ID); e != nil {
-		t.Fatal(e)
-	}
-}
-
-func upcomingFundingFixture(operator, customer string) commerce.Subscription {
-	return commerce.Subscription{ID: uuid.NewString(), OperatorID: operator, CustomerID: customer, NextDueAt: time.Now().Add(time.Hour)}
 }
 
 type metricSource struct {
@@ -330,7 +247,7 @@ func TestRealLedgerReconciliationExportAuthorizationAndRetention(t *testing.T) {
 	apply(usage.Migrations())
 	apply(commerce.Migrations())
 	us := usage.New(s.DB, usage.Dependencies{ResultStore: &operationBlobs{data: map[string][]byte{}}})
-	s.Source = DomainSource{Ledger: l, Cooperation: cooperation.New(s.DB, l, nil), Usage: us, Commerce: commerce.New(s.DB)}
+	s.Source = DomainSource{Ledger: l, Usage: us}
 	s.Results = us
 	run, e := s.RunReconciliation(ctx, a.actor, operator)
 	if e != nil || run.FindingCount != 0 {
@@ -441,63 +358,5 @@ func TestExpiredExportLeaseCannotOverwriteReadyCSV(t *testing.T) {
 	}
 	if data, err := s.DownloadExport(ctx, auth.actor, operator, export.ID); err != nil || len(data) == 0 {
 		t.Fatalf("replacement CSV is unavailable: %v", err)
-	}
-}
-
-func TestExternalSMTPSubmissionFailureAndDurableRecovery(t *testing.T) {
-	addr, base := os.Getenv("TOKENHUB_SMTP_MOCK_ADDR"), os.Getenv("TOKENHUB_PAYMENT_MOCK_URL")
-	if addr == "" || base == "" {
-		t.Skip("standalone integration-lab SMTP and control endpoints required")
-	}
-	host, portText, e := net.SplitHostPort(addr)
-	if e != nil {
-		t.Fatal(e)
-	}
-	port, e := strconv.Atoi(portText)
-	if e != nil {
-		t.Fatal(e)
-	}
-	sender, e := mail.NewSMTP(mail.SMTPOptions{Host: host, Port: port, From: "receipts@example.test", Security: "plain"})
-	if e != nil {
-		t.Fatal(e)
-	}
-	s, _, _, operator, customer := opsFixture(t)
-	s.Mail = sender
-	control := func(payload string) map[string]any {
-		t.Helper()
-		response, e := http.Post(base+"/__control/protocol/smtp", "application/json", strings.NewReader(payload))
-		if e != nil {
-			t.Fatal(e)
-		}
-		defer response.Body.Close()
-		if response.StatusCode != 200 {
-			t.Fatal("SMTP control unavailable")
-		}
-		var result map[string]any
-		if e = json.NewDecoder(response.Body).Decode(&result); e != nil {
-			t.Fatal(e)
-		}
-		return result
-	}
-	control(`{"fail_count":1}`)
-	if e = s.NotifyAdvanceRenewalShortfall(t.Context(), nil, upcomingFundingFixture(operator, customer)); e != nil {
-		t.Fatal(e)
-	}
-	attempts, e := s.RunNotifications(context.Background(), 10)
-	if e != nil || len(attempts) != 1 || attempts[0].State != "pending" {
-		t.Fatalf("SMTP451 became accepted %+v %v", attempts, e)
-	}
-	notificationID := attempts[0].NotificationID
-	if e = s.DB.Table("operations_deliveries").Where("notification_id=?", notificationID).Updates(map[string]any{"state": "processing", "lease_until": time.Now().Add(-time.Minute)}).Error; e != nil {
-		t.Fatal(e)
-	}
-	attempts, e = s.RunNotifications(context.Background(), 10)
-	if e != nil || len(attempts) != 1 || attempts[0].State != "accepted" {
-		t.Fatalf("SMTP DATA recovery %+v %v", attempts, e)
-	}
-	state := control(`{}`)
-	raw, _ := json.Marshal(state["accepted"])
-	if !strings.Contains(string(raw), notificationID+"@example.test") {
-		t.Fatal("standalone SMTP did not accept stable Message-ID")
 	}
 }

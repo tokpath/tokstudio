@@ -8,8 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
@@ -80,65 +78,6 @@ func TestPostgresCacheWriteTemplateCanActivateWithOptionalPrices(t *testing.T) {
 	}
 }
 
-func TestPostgresLegacyPackageRequiresRepublicationBeforeNewPurchase(t *testing.T) {
-	f := setupPortal(t)
-	ctx := t.Context()
-	op, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
-	f.openRegistration(t)
-	const email = "legacy-package-buyer@example.test"
-	f.registered(t, email)
-	quote, err := f.a.Commerce.PublishPackage(ctx, nil, commerce.PublishPackageInput{
-		OperatorID: op, ActorStaffID: owner, Name: "Legacy quote", PriceMoney: ledger.FromInt64(12), Period: ledger.Month,
-		NewPurchaseEnabled: true, RenewalEnabled: true,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	legacy := quote
-	legacy.ID, legacy.Version = uuid.NewString(), quote.Version+1
-	legacy.PaidATG, legacy.PaidATGRemainder = ledger.FromInt64(99), ""
-	if err = f.a.DB.Table("commerce_package_quotes").Create(&legacy).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err = f.a.DB.Table("commerce_packages").Where("id=?", quote.PackageID).Update("current_quote_id", legacy.ID).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err = f.a.DB.Exec("UPDATE organization_operator_statuses SET new_purchase=true, renewal=true WHERE operator_id=?", op).Error; err != nil {
-		t.Fatal(err)
-	}
-	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	path := "/v1/operators/" + op + "/plans"
-	status, out, _ := f.call(t, "GET", path, nil, "")
-	mustOK(t, status, out)
-	v := planItemByID(t, out, quote.PackageID)["values"].(map[string]any)
-	if v["purchase_amount_out_of_date"] != true || v["paid_atg"] != "99" {
-		t.Fatal("must flag the existing quote while preserving its published amount", v)
-	}
-	status, out, _ = f.call(t, "GET", "/v1/public/plans", nil, "")
-	mustOK(t, status, out)
-	v = planItemByID(t, out, quote.PackageID)
-	if v["status"] != "disabled" || v["auto_renew_available"] != false {
-		t.Fatal("legacy quote is available for a new agreement", v)
-	}
-	f.login(t, "customer", email, "customer-password-test")
-	status, out, _ = f.call(t, "POST", "/v1/me/orders/quotes", map[string]any{"plan_id": quote.PackageID}, "")
-	if status != 409 || out["error"].(map[string]any)["code"] != "package_purchase_out_of_date" {
-		t.Fatal("legacy price and amount were offered for a new purchase", status, out)
-	}
-	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	status, out, _ = f.call(t, "POST", path, map[string]any{
-		"package_id": quote.PackageID, "expected_version": legacy.Version, "name": "Legacy quote", "price_money": "12", "gift_atg": "0",
-		"period": "month", "new_purchase_enabled": true, "renewal_enabled": true,
-	}, "")
-	mustOK(t, status, out)
-	status, out, _ = f.call(t, "GET", "/v1/public/plans", nil, "")
-	mustOK(t, status, out)
-	v = planItemByID(t, out, quote.PackageID)
-	if v["status"] != "active" || v["auto_renew_available"] != true || v["purchase_atg"] != "12" {
-		t.Fatal("republication did not restore the new-sale option", v)
-	}
-}
-
 func TestPostgresProductPricingNeedsNoManualPublicationPaperwork(t *testing.T) {
 	f := setupPortal(t)
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
@@ -196,31 +135,6 @@ func TestPostgresProductPricingNeedsNoManualPublicationPaperwork(t *testing.T) {
 		t.Fatal("revision without an effective time was accepted", status, out)
 	}
 
-	// Package publishing accepts the business inputs without IDs, contract
-	// references or a manually chosen timezone. Editing preserves its timezone.
-	packageInput := map[string]any{"name": "Simple package", "price_money": "80", "gift_atg": "20", "period": "month", "new_purchase_enabled": true, "renewal_enabled": true, "expected_version": 0}
-	status, out, _ = f.call(t, "POST", base+"/plans", packageInput, "")
-	mustOK(t, status, out)
-	pkg, err := f.a.Commerce.GetPackage(ctx, nil, operator, out["id"].(string))
-	if err != nil {
-		t.Fatal(err)
-	}
-	quote, err := f.a.Commerce.GetQuote(ctx, nil, *pkg.CurrentQuoteID)
-	if err != nil || quote.Timezone != "Asia/Shanghai" || quote.PriceMoney.String() != "80" || quote.PaidATG.String() != "80" {
-		t.Fatal(quote, err)
-	}
-	packageInput["package_id"], packageInput["expected_version"], packageInput["new_purchase_enabled"] = pkg.ID, 1, false
-	packageInput["price_money"] = "75.125"
-	status, out, _ = f.call(t, "POST", base+"/plans", packageInput, "")
-	mustOK(t, status, out)
-	pkg, err = f.a.Commerce.GetPackage(ctx, nil, operator, pkg.ID)
-	if err != nil || pkg.NewPurchaseEnabled || !pkg.RenewalEnabled {
-		t.Fatal("new sales and renewal are coupled", pkg, err)
-	}
-	quote, err = f.a.Commerce.GetQuote(ctx, nil, *pkg.CurrentQuoteID)
-	if err != nil || quote.Timezone != "Asia/Shanghai" || quote.Version != 2 || quote.PaidATG.String() != "75.125" {
-		t.Fatal("editing lost package identity, timezone or the derived purchase amount", quote, err)
-	}
 	active := f.configureExternalCatalog(t, f.server.URL)
 	f.openRegistration(t)
 	business, err := f.a.Organization.GetBusinessStatus(ctx, nil, operator)
@@ -391,8 +305,8 @@ func TestPostgresFirstListingImmediatelyUpdatesPricingAndCustomerModels(t *testi
 		t.Fatal("first listing created a notification plan", changes, err)
 	}
 	var checks int64
-	if err := f.a.DB.Table("portal_price_checks").Where("price_id=? AND operator_id=?", "model-pool-listing:"+op+":"+pool, op).Count(&checks).Error; err != nil || checks != 1 {
-		t.Fatal("first listing did not recalculate coverage exactly once", checks, err)
+	if err := f.a.DB.Table("portal_price_checks").Where("price_id=? AND operator_id=?", "model-pool-listing:"+op+":"+pool, op).Count(&checks).Error; err != nil || checks != 0 {
+		t.Fatal("listing must not compute a supply cost", checks, err)
 	}
 	status, out, _ = f.call(t, "GET", base+"/pricing", nil, "")
 	mustOK(t, status, out)

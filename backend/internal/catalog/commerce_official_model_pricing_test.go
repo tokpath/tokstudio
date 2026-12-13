@@ -93,13 +93,14 @@ func TestPostgresOfficialPriceAndCacheLifetimesActivateTogether(t *testing.T) {
 		t.Fatalf("notice was not queued first: %+v %v", announced, err)
 	}
 	*now = effective
-	coverage := controller.ValidateCoverage
-	controller.ValidateCoverage = func(context.Context, *gorm.DB, PriceVersion) error { return ErrUnboundedCoverage }
+	check := controller.ValidateChange
+	controller.ValidateChange = func(context.Context, *gorm.DB, CatalogChange) error { return ErrPriceUnavailable }
+
 	if _, err := controller.Run(ctx, 20); err != nil {
 		t.Fatal(err)
 	}
 	checkLive(false)
-	controller.ValidateCoverage = coverage
+	controller.ValidateChange = check
 	*now = now.Add(time.Second)
 	if _, err := controller.Run(ctx, 20); err != nil {
 		t.Fatal(err)

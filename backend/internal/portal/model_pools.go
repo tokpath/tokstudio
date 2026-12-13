@@ -115,6 +115,8 @@ func (a *Application) saveModelPool(c *gin.Context) {
 	var input struct {
 		ID              string  `json:"id"`
 		Name            string  `json:"name"`
+		GroupName       *string `json:"group_name"`
+		Forwarding      *string `json:"forwarding"`
 		Description     *string `json:"description"`
 		ExpectedVersion uint64  `json:"expected_version"`
 	}
@@ -129,14 +131,21 @@ func (a *Application) saveModelPool(c *gin.Context) {
 	raw, err := a.command(c, "save-model-pool:"+op.ID, input, func(tx *gorm.DB) (any, error) {
 		cat := a.Catalog.WithDB(tx)
 		pool := catalog.ModelPool{ID: input.ID, Name: input.Name}
-		if input.Description != nil {
-			pool.Description = *input.Description
-		} else if input.ID != "" {
+		if input.ID != "" {
 			current, err := cat.ModelPool(ctx, input.ID)
 			if err != nil {
 				return nil, err
 			}
-			pool.Description = current.Description
+			pool.Description, pool.GroupName, pool.Forwarding = current.Description, current.GroupName, current.Forwarding
+		}
+		if input.Description != nil {
+			pool.Description = *input.Description
+		}
+		if input.GroupName != nil {
+			pool.GroupName = *input.GroupName
+		}
+		if input.Forwarding != nil {
+			pool.Forwarding = *input.Forwarding
 		}
 		pool, err := cat.SaveModelPool(ctx, op.ID, pool, input.ExpectedVersion)
 		if err != nil {
@@ -328,9 +337,7 @@ func (a *Application) setModelPoolFlag(c *gin.Context, authorization bool) {
 		if err = cat.SetPoolListing(ctx, op.ID, poolID, true, 0); err != nil {
 			return nil, err
 		}
-		return commandResult(poolID, "configured"), a.pricePublished(ctx, tx, catalog.PriceVersion{
-			ID: "model-pool-listing:" + op.ID + ":" + poolID, EffectiveAt: time.Now().UTC(),
-		})
+		return commandResult(poolID, "configured"), nil
 	})
 	jsonResponse(c, raw, err)
 }

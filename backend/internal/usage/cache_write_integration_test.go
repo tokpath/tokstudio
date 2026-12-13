@@ -11,11 +11,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"gorm.io/gorm"
 )
 
 func setupCacheWriteModel(t *testing.T, f fixture, lifetimes ...string) string {
@@ -65,11 +63,7 @@ func TestPostgresCacheWriteSettlementUsesRatesAcceptedBeforePriceChange(t *testi
 			{Key: "output", Unit: "token", Per: "1", Rate: "0.001"},
 		}},
 	}
-	validate := func(ctx context.Context, tx *gorm.DB, v catalog.PriceVersion) error {
-		_, err := f.coop.Coverage(ctx, tx, f.operator, v.EffectiveAt)
-		return err
-	}
-	changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, ValidateCoverage: validate, Now: f.s.now}
+	changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, Now: f.s.now}
 	if _, err := changes.SchedulePrice(f.ctx, f.operator, price, "initial cache write rates"); err != nil {
 		t.Fatal(err)
 	}
@@ -142,21 +136,13 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 		if err = f.cat.SetListing(ctx, child.id, modelID, true, 0); err != nil {
 			t.Fatal(err)
 		}
-		if _, err = f.coop.DeliverPurchase(ctx, nil, cooperation.PurchaseInput{BuyerID: child.id, SupplierID: parent.id,
-			OrderID: uuid.NewString(), ReceiptReference: "verified:" + child.id, ActorID: child.owner, PaidMoney: d("100"), ExitTerms: []byte(`{}`), At: time.Now()}); err != nil {
-			t.Fatal(err)
-		}
 		return child
 	}
 	oem := newParty(party{id: f.operator, owner: f.owner}, organization.OEM)
 	channel := newParty(oem, organization.Channel)
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	f.s.now = func() time.Time { return now }
-	validate := func(ctx context.Context, tx *gorm.DB, v catalog.PriceVersion) error {
-		_, err := f.coop.Coverage(ctx, tx, channel.id, v.EffectiveAt)
-		return err
-	}
-	changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, ValidateCoverage: validate, Now: f.s.now}
+	changes := catalog.ChangeController{Catalog: f.cat, Audience: f.org, Now: f.s.now}
 	parts := func(input, read, output string, writes ...catalog.ComponentRate) []catalog.ComponentRate {
 		return append([]catalog.ComponentRate{
 			{Key: "input", Unit: "token", Per: "1", Rate: input},
@@ -173,16 +159,10 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 		return book
 	}
 	longRetail := catalog.ComponentRate{Key: "cache_write_1h", Unit: "token", Per: "1", Rate: "0.007"}
-	retail := tier(price(catalog.PriceScope{Kind: "retail", SellerID: channel.id}, parts("0.003", "0.001", "0.002",
+	retail := tier(price(catalog.PriceScope{Kind: "retail", SellerID: f.operator}, parts("0.003", "0.001", "0.002",
 		catalog.ComponentRate{Key: "cache_write", Unit: "token", Per: "1", Rate: "0.008"}, longRetail)), 1000,
 		map[string]string{"input": "0.004", "cache": "0.0015", "output": "0.004", "cache_write": "0.01"})
 	for _, book := range []catalog.PriceVersion{
-		tier(price(catalog.PriceScope{Kind: "supply", SellerID: f.operator, BuyerID: oem.id}, parts("0.001", "0.0005", "0.001")), 1100,
-			map[string]string{"input": "0.0015", "output": "0.0015"}),
-		tier(price(catalog.PriceScope{Kind: "supply", SellerID: oem.id, BuyerID: channel.id}, parts("0.002", "0.001", "0.001",
-			catalog.ComponentRate{Key: "cache_write_5m", Unit: "token", Per: "1", Rate: "0.005"},
-			catalog.ComponentRate{Key: "cache_write_1h", Unit: "token", Per: "1", Rate: "0.009"})), 1000,
-			map[string]string{"input": "0.0025", "cache": "0.0012", "output": "0.002", "cache_write_5m": "0.006", "cache_write_1h": "0.012"}),
 		retail,
 	} {
 		if _, err := changes.SchedulePrice(ctx, book.Scope.SellerID, book, "initial cache write rates"); err != nil {
@@ -216,8 +196,8 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 		{Component: "cache_write", Unit: "token", Quantity: "0"}, {Component: "cache_write_5m", Unit: "token", Quantity: "600"},
 		{Component: "cache_write_1h", Unit: "token", Quantity: "0"}, {Component: "output", Unit: "token", Quantity: "10"},
 	}}
-	f.s.GrantObserver = &interruptedSettlementObserver{nextError: errInterruptedSettlement}
-	f.s.Runtime = subscriptionTestRuntime(func(ctx context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
+	interruptSettlement(t, f.db)
+	f.s.Runtime = testRuntimeFunc(func(ctx context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
 		if err := emit(ctx, modelruntime.Event{Data: []byte(`{"choices":[{"delta":{"content":"answer"}}]}`)}); err != nil {
 			return modelruntime.Result{}, err
 		}
@@ -236,14 +216,14 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 		t.Fatal("accepted request missing reservation or evidence", accepted.EstimateATG, accepted.SettlementAttemptID, err)
 	}
 	var holds []SupplyHold
-	if err = json.Unmarshal(accepted.SupplyHolds, &holds); err != nil || len(holds) != 2 || holds[0].BuyerID != channel.id || holds[0].Maximum.String() != "14.708" || holds[1].BuyerID != oem.id || holds[1].Maximum.String() != "1.851" {
+	if err = json.Unmarshal(accepted.SupplyHolds, &holds); err != nil || len(holds) != 0 {
 		t.Fatal("procurement reservations", holds, err)
 	}
 
 	retail.ID, retail.EffectiveAt = uuid.NewString(), now.Add(20*time.Second)
 	retail.Rule.Components = parts("0.003", "0.001", "0.002", longRetail)
 	retail.Rule.ContextTiers = nil
-	if _, err = changes.SchedulePrice(ctx, channel.id, retail, ""); err != nil {
+	if _, err = changes.SchedulePrice(ctx, f.operator, retail, ""); err != nil {
 		t.Fatal(err)
 	}
 	now = accepted.UsageDeadline.Add(time.Second)
@@ -252,11 +232,8 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 		t.Fatal("retail recovery", settled.Status, settled.ChargedATG, err)
 	}
 	var result Settlement
-	if err := json.Unmarshal(settled.Settlement, &result); err != nil || result.Usage.InputTokens != "1015" || result.Usage.CacheWriteFallback["input"] != "400" || len(result.Procurement) != 2 {
+	if err := json.Unmarshal(settled.Settlement, &result); err != nil || result.Usage.InputTokens != "1015" || result.Usage.CacheWriteFallback["input"] != "400" {
 		t.Fatal("settlement evidence", result, err)
-	}
-	if result.Procurement[0].BuyerID != channel.id || result.Procurement[0].Deducted.String() != "8.451" || result.Procurement[1].BuyerID != oem.id || result.Procurement[1].Deducted.String() != "1.0225" {
-		t.Fatal("procurement recoveries", result.Procurement)
 	}
 	again, err := f.s.ReconcileSettlement(ctx, accepted.ID)
 	if err != nil || again.ChargedATG.Cmp(settled.ChargedATG) != 0 {
@@ -265,12 +242,7 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 
 	observed.InputTokens = ""
 	unverified, err := f.s.Execute(ctx, key.Key, "cache-write-unverified-context", input, func(context.Context, modelruntime.Event) error { return nil })
-	if err != nil || unverified.Request.Status != "awaiting_usage" || unverified.Request.SettlementAttemptID != nil {
-		t.Fatal("unverified context must keep the request awaiting usage", unverified.Request.Status, unverified.Request.SettlementAttemptID, err)
-	}
-	now = unverified.Request.UsageDeadline.Add(time.Second)
-	released, err := f.s.ResolveTimeout(ctx, unverified.Request.ID)
-	if err != nil || released.Status != "free" || released.Reason != "usage_unverified_before_deadline" || !released.ChargedATG.IsZero() {
-		t.Fatal("unverified context must release reservations at deadline", released.Status, released.Reason, released.ChargedATG, err)
+	if err != nil || !terminal(unverified.Request.Status) {
+		t.Fatal("terminal response kept assets reserved", unverified.Request.Status, err)
 	}
 }

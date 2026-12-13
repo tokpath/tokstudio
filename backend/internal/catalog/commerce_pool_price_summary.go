@@ -32,36 +32,14 @@ type PoolPriceSummaryComponent struct {
 	Unit      string `json:"unit"`
 }
 
-// PoolsWithInheritedPrice checks whether changes to the operator's inherited
-// multiplier need a scheduled time. Every target uses the same procurement
-// or official base, so only the existence of a current base per pool matters.
+// PoolsWithInheritedPrice finds pools with a live official pricing basis.
 func (s CommerceCatalog) PoolsWithInheritedPrice(ctx context.Context, seller string, pools []string, at time.Time) (map[string]bool, error) {
 	out := make(map[string]bool, len(pools))
 	if len(pools) == 0 {
 		return out, nil
 	}
-	chain, err := s.supplyScopes(ctx, seller)
-	if err != nil {
-		return nil, err
-	}
-	scopes := make([]string, 0, len(chain))
-	for _, scope := range chain {
-		scopes = append(scopes, scope.Key())
-	}
 	var priced []string
-	if err := s.DB.WithContext(ctx).Raw(`
-SELECT pool.id AS pool_id FROM tokenhub_model_pools pool WHERE pool.id IN ? AND EXISTS (
- SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=pool.id AND m.archived_at IS NULL AND (
-  EXISTS (SELECT 1 FROM tokenhub_official_model_prices p WHERE p.public_model_id=m.id AND p.effective_at<=?)
-  OR EXISTS (
-   SELECT 1 FROM (
-    SELECT DISTINCT ON (p.scope_key) p.definition->'rule'->>'mode' AS mode
-    FROM tokenhub_model_price_versions p WHERE p.public_model_id=m.id AND p.scope_key IN ? AND p.pool_id IS NULL
-    AND p.effective_at<=? AND (p.ends_at IS NULL OR p.ends_at>?) AND p.definition->>'published'='true'
-    ORDER BY p.scope_key,(p.layer='promotion') DESC,p.effective_at DESC
-   ) selected WHERE mode='manual'
-  )
- ))`, pools, at, scopes, at, at).Scan(&priced).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Raw("SELECT DISTINCT m.pool_id FROM tokenhub_public_models m JOIN tokenhub_official_model_prices p ON p.public_model_id=m.id WHERE m.pool_id IN ? AND m.archived_at IS NULL AND p.effective_at<=?", pools, at).Scan(&priced).Error; err != nil {
 		return nil, err
 	}
 	for _, pool := range priced {
@@ -76,7 +54,6 @@ type poolSummaryPriceSource struct {
 	models   map[poolSummaryModelKey][]PriceVersion
 	rules    map[string]PriceVersion
 	official map[string]OfficialModelPrice
-	upstream map[string]PriceScope
 }
 
 func (s poolSummaryPriceSource) EffectivePriceVersions(_ context.Context, scope PriceScope, model string, _ time.Time) ([]PriceVersion, error) {
@@ -89,9 +66,7 @@ func (s poolSummaryPriceSource) EffectivePriceVersions(_ context.Context, scope 
 	if rule.ID == "" {
 		return explicit, nil
 	}
-	if upstream, ok := s.upstream[key]; ok {
-		rule = rule.withProcurementPoolBase(upstream)
-	} else if snapshot, ok := s.official[model]; ok {
+	if snapshot, ok := s.official[model]; ok {
 		rule = rule.withOfficialPoolBase(snapshot, model)
 	} else {
 		return explicit, nil
@@ -110,24 +85,11 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 	if scope.Validate() != nil {
 		return nil, ErrInvalidInput
 	}
-	chain, err := s.supplyScopes(ctx, scope.SellerID)
-	if err != nil {
-		return nil, err
+	if scope != s.ServiceScope() {
+		return nil, ErrCatalogForbidden
 	}
-	scopes := append([]PriceScope{scope}, chain...)
-	source := poolSummaryPriceSource{
-		models: map[poolSummaryModelKey][]PriceVersion{}, rules: map[string]PriceVersion{},
-		official: map[string]OfficialModelPrice{}, upstream: map[string]PriceScope{},
-	}
-	scopeIDs := make([]string, 0, len(scopes))
-	for i, scope := range scopes {
-		key := scope.Key()
-		scopeIDs = append(scopeIDs, key)
-		source.rules[key] = defaultPoolPriceRule(pool, scope)
-		if i+1 < len(scopes) {
-			source.upstream[key] = scopes[i+1]
-		}
-	}
+	source := poolSummaryPriceSource{models: map[poolSummaryModelKey][]PriceVersion{}, rules: map[string]PriceVersion{scope.Key(): defaultPoolPriceRule(pool, scope)}, official: map[string]OfficialModelPrice{}}
+	scopeIDs := []string{scope.Key()}
 	ids := make([]string, 0, len(models))
 	for _, model := range models {
 		ids = append(ids, model.ID)
@@ -137,9 +99,6 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 	}
 	resolver := PriceResolver{Source: source}
 	priceBasis := "official"
-	if len(chain) > 0 {
-		priceBasis = "procurement"
-	}
 	poolRule := source.rules[scope.Key()].Rule
 	for _, model := range models {
 		summary := PoolModelPriceSummary{Status: "missing", Components: []PoolPriceSummaryComponent{}}

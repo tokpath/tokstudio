@@ -7,14 +7,6 @@
     "ms": "Tambah model awam secara pukal",
     "th": "เพิ่มโมเดลสาธารณะหลายรายการ"
   },
-  "每行填写一个公开模型 ID，最多 200 个。首次配置路由时，系统会带入所选线路的能力。": {
-    "en": "Enter one public model ID per line, up to 200. When you first configure routing, the model takes on the capabilities of the selected routes.",
-    "ja": "公開モデル ID を1行に1件、最大200件入力してください。初回のルート設定時に、選択したルートの機能が適用されます。",
-    "ru": "Введите по одному ID публичной модели в строке, до 200. При первой настройке маршрутизации модель получит возможности выбранных маршрутов.",
-    "hi": "हर पंक्ति में एक सार्वजनिक मॉडल ID लिखें, अधिकतम 200। पहली बार रूट सेट करने पर चुने गए रूट की क्षमताएँ लागू होंगी।",
-    "ms": "Masukkan satu ID model awam setiap baris, hingga 200. Apabila mengkonfigurasi laluan buat kali pertama, keupayaan laluan yang dipilih akan digunakan.",
-    "th": "กรอก ID โมเดลสาธารณะบรรทัดละหนึ่งรายการ สูงสุด 200 รายการ เมื่อตั้งค่าเส้นทางครั้งแรก ระบบจะใช้ความสามารถของเส้นทางที่เลือก"
-  },
   "模型 ID 无效：{id}": {
     "en": "Invalid model ID: {id}",
     "ja": "無効なモデル ID: {id}",

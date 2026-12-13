@@ -122,7 +122,7 @@ type officialPricingOffer struct {
 	fingerprint      string
 	selectedProvider string
 	selectedModel    string
-	routeModel       string // An unreferenced upstream ID shared by all enabled routes with the same OpenAI cost model.
+	routeModel       string // An unreferenced upstream ID shared by all enabled routes with the OpenAI adapter.
 }
 
 // Keep the chosen first-party identity even when the directory has no quote.
@@ -144,7 +144,7 @@ WITH models AS (
 ), bindings AS (
  SELECT u.public_model_id,NULLIF(s.definition->>'reference_provider','') AS provider,
   NULLIF(s.definition->>'reference_model','') AS model,NULLIF(u.definition->>'model','') AS route_model,
-  u.definition->>'cost_provider' AS cost_provider,u.definition->>'cost_model' AS cost_model
+  u.definition->>'provider' AS adapter
  FROM models m JOIN tokenhub_upstreams u ON u.public_model_id=m.id AND u.definition->>'identity'=m.definition->>'identity'
  LEFT JOIN tokenhub_supplier_models s ON s.id=u.definition->>'supplier_model_id'
  WHERE u.definition->>'enabled'='true' AND COALESCE(u.definition->>'route_detached','false')='false'
@@ -153,13 +153,13 @@ WITH models AS (
  HAVING count(*)=count(provider) AND count(*)=count(model) AND min(provider)=max(provider) AND min(model)=max(model)
 ), unreferenced AS (
  SELECT public_model_id,min(route_model) AS model,
-  bool_and(COALESCE(cost_provider='openai' AND cost_model=route_model,false)) AS openai_cost_model
+  bool_and(COALESCE(adapter='openai',false)) AS openai_adapter
  FROM bindings GROUP BY public_model_id
  HAVING count(provider)=0 AND count(model)=0 AND count(*)=count(route_model) AND min(route_model)=max(route_model)
 )
 SELECT m.id,d.definition,settings.version,md5(COALESCE(d.definition->'pricing','{}'::jsonb)::text) AS fingerprint,
  chosen.provider AS selected_provider,chosen.model AS selected_model,
- CASE WHEN chosen.provider IS NULL AND exact.matches=0 AND unr.openai_cost_model THEN unr.model END AS route_model
+ CASE WHEN chosen.provider IS NULL AND exact.matches=0 AND unr.openai_adapter THEN unr.model END AS route_model
 FROM models m
 LEFT JOIN refs r ON r.public_model_id=m.id
 LEFT JOIN unreferenced unr ON unr.public_model_id=m.id
@@ -184,7 +184,7 @@ LEFT JOIN LATERAL (
 ) chosen ON TRUE
 LEFT JOIN model_directory_rows d ON d.provider=chosen.provider AND d.model_id=chosen.model
 CROSS JOIN model_directory_settings settings
-WHERE settings.id='platform' AND (chosen.provider IS NOT NULL OR exact.matches=0 AND unr.openai_cost_model)`, ids, catalog.VerifiedFirstPartyPricePrefix).Scan(&rows).Error
+WHERE settings.id='platform' AND (chosen.provider IS NOT NULL OR exact.matches=0 AND unr.openai_adapter)`, ids, catalog.VerifiedFirstPartyPricePrefix).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}

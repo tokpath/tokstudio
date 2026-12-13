@@ -60,7 +60,7 @@ func TestPostgresOverviewSummaryDoesNotGrantFinancialReports(t *testing.T) {
 	}
 	for _, item := range items {
 		metric := item.(map[string]any)["id"]
-		if metric != "active_customers" && metric != "open_packages" {
+		if metric != "active_customers" && metric != "listed_pools" {
 			t.Fatal("summary included a financial metric", metric)
 		}
 	}
@@ -81,8 +81,8 @@ func TestPostgresOverviewSummaryDoesNotGrantFinancialReports(t *testing.T) {
 		row := item.(map[string]any)
 		metrics[row["id"].(string)] = row["values"].(map[string]any)["value"]
 	}
-	if metrics["pending_order_work"] != "0" || metrics["pending_refund_work"] != "0" {
-		t.Fatal("finance overview omitted its order or refund counts", metrics)
+	if metrics["supplied_atg"] != "0" || metrics["pending_order_work"] != nil || metrics["pending_refund_work"] != nil {
+		t.Fatal("platform overview leaked retail metrics or omitted supply", metrics)
 	}
 }
 

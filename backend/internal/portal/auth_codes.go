@@ -15,9 +15,12 @@ import (
 )
 
 func (a *Application) emailAccountExists(ctx context.Context, tx *gorm.DB, brandID, email string) (bool, error) {
-	var staff bool
-	if err := tx.Raw("SELECT EXISTS (SELECT 1 FROM portal_staff WHERE email=?)", email).Scan(&staff).Error; err != nil || staff {
-		return staff, err
+	var staffID string
+	if err := tx.Table("portal_staff").Where("email=? AND status='active'", email).Limit(1).Pluck("id", &staffID).Error; err != nil {
+		return false, err
+	}
+	if staffID != "" && a.staffAtBrand(ctx, staffID, brandID) {
+		return true, nil
 	}
 	return a.Organization.RegistrationEmailInUse(ctx, tx, brandID, email)
 }
@@ -44,6 +47,10 @@ func (a *Application) emailContinue(c *gin.Context) {
 		return
 	}
 	passwordStep := gin.H{"kind": "password"}
+	if a.internalHostname(bareHost(a.requestHost(c))) {
+		c.JSON(200, passwordStep)
+		return
+	}
 	exists, err := a.emailAccountExists(ctx, a.DB.WithContext(ctx), brandID, email)
 	if err != nil {
 		handleError(c, err)
@@ -381,7 +388,7 @@ func passwordResetCodeResult(v emailVerification) gin.H {
 }
 
 func (a *Application) sendPasswordResetCodes(c *gin.Context, tx *gorm.DB, v emailVerification) error {
-	if v.BrandID == a.Installation.BrandID {
+	if a.recoveryHost(v.BrandID) {
 		var staff Staff
 		err := tx.Take(&staff, "email=? AND status='active'", v.Email).Error
 		if err == nil {
@@ -392,6 +399,9 @@ func (a *Application) sendPasswordResetCodes(c *gin.Context, tx *gorm.DB, v emai
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
+	}
+	if a.internalHostname(bareHost(a.requestHost(c))) {
+		return nil
 	}
 	ch, err := a.Organization.BeginPasswordReset(c.Request.Context(), tx, v.BrandID, v.Email)
 	if errors.Is(err, organization.ErrNotFound) || errors.Is(err, organization.ErrInvalidCredentials) {
@@ -411,7 +421,7 @@ func (a *Application) completePasswordResetCode(c *gin.Context, tx *gorm.DB, id,
 	}
 	status := "password_changed"
 	if code.Kind == "staff_password_reset" {
-		if v.BrandID != a.Installation.BrandID {
+		if !a.recoveryHost(v.BrandID) {
 			return nil, errInvalidVerificationCode
 		}
 		if err = a.resetStaffPassword(tx, code.IntentID, code.CredentialVersion, password); err != nil {

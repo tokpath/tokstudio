@@ -151,14 +151,9 @@ func TestPostgresModelPricingPublishesOnePlan(t *testing.T) {
 	if status != http.StatusConflict || conflict["error"].(map[string]any)["code"] != "model_pricing_pending" {
 		t.Fatalf("separate price bypassed pending combined plan: %d %v", status, conflict)
 	}
-	coverage := f.a.CatalogChanges.ValidateCoverage
-	block := true
-	f.a.CatalogChanges.ValidateCoverage = func(ctx context.Context, tx *gorm.DB, v catalog.PriceVersion) error {
-		if block && v.ID == secondPrice.ID {
-			return catalog.ErrPriceUnavailable
-		}
-		return coverage(ctx, tx, v)
-	}
+	check := f.a.CatalogChanges.ValidateChange
+	f.a.CatalogChanges.ValidateChange = func(context.Context, *gorm.DB, catalog.CatalogChange) error { return catalog.ErrPriceUnavailable }
+
 	clock = effective
 	if _, err := f.a.CatalogChanges.Run(ctx, 20); err != nil {
 		t.Fatal(err)
@@ -168,7 +163,7 @@ func TestPostgresModelPricingPublishesOnePlan(t *testing.T) {
 	if err := f.a.DB.First(&plan, "id=?", planID).Error; err != nil || plan.State != "announced" || plan.ErrorCode != "application_requires_review" || current().Version != live.Version {
 		t.Fatalf("failed coverage allowed half a publication: %+v %v", plan, err)
 	}
-	block = false
+	f.a.CatalogChanges.ValidateChange = check
 	clock = clock.Add(time.Second)
 	if _, err := f.a.CatalogChanges.Run(ctx, 20); err != nil {
 		t.Fatal(err)
@@ -302,7 +297,9 @@ func TestPostgresModelPricingPermissionBoundaries(t *testing.T) {
 		{Key: "output", Unit: "token", Per: "1000000", Rate: "3"},
 	}}}
 	status, out, _ = f.call(t, http.MethodPost, childPath, map[string]any{"configuration": config}, "")
-	mustOK(t, status, out)
+	if status != http.StatusForbidden {
+		t.Fatalf("child changed unified price: %d %v", status, out)
+	}
 	config["billing"], config["operations"] = modelruntime.DefaultBilling(modelruntime.Chat), []modelruntime.Operation{modelruntime.Chat}
 	status, out, _ = f.call(t, http.MethodPost, childPath, map[string]any{"configuration": config}, "")
 	if status != http.StatusForbidden {

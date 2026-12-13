@@ -1,60 +1,4 @@
 {
-  "我的 KOL 活动": {
-    "en": "My KOL campaigns",
-    "ja": "自分の KOL キャンペーン",
-    "ru": "Мои кампании KOL",
-    "hi": "मेरे KOL अभियान",
-    "ms": "Kempen KOL saya",
-    "th": "แคมเปญ KOL ของฉัน"
-  },
-  "从本人的直接佣金比例中让利，为直属受邀客户提供套餐加赠。": {
-    "en": "Share part of your direct commission rate to give extra package credits to customers you invited directly.",
-    "ja": "自身の直接紹介コミッション率の一部を還元し、直接招待した顧客にプランの追加特典を提供します。",
-    "ru": "Передавайте часть своей прямой комиссии в виде дополнительных кредитов к пакетам для лично приглашённых клиентов.",
-    "hi": "सीधे आमंत्रित ग्राहकों को अतिरिक्त पैकेज क्रेडिट देने के लिए अपनी प्रत्यक्ष कमीशन दर का हिस्सा साझा करें।",
-    "ms": "Kongsikan sebahagian kadar komisen langsung anda untuk memberikan kredit pakej tambahan kepada pelanggan yang anda jemput secara langsung.",
-    "th": "แบ่งส่วนหนึ่งของอัตราค่าคอมมิชชันโดยตรงของคุณเพื่อให้เครดิตแพ็กเกจเพิ่มเติมแก่ลูกค้าที่คุณเชิญโดยตรง"
-  },
-  "当前尚未取得可用的 KOL 推广资格。可以在邀请与收益页查看资格金额及功能状态。": {
-    "en": "KOL promotion is not currently available to you. Check your qualifying spend and feature status on Referrals & earnings.",
-    "ja": "現在、有効な KOL 紹介資格がありません。「招待と報酬」で資格対象額と機能の状態を確認できます。",
-    "ru": "Продвижение KOL пока недоступно. Проверьте зачтённые расходы и состояние функции на странице приглашений и доходов.",
-    "hi": "KOL प्रचार अभी आपके लिए उपलब्ध नहीं है। रेफ़रल और आय में अपना पात्रता खर्च और सुविधा की स्थिति जाँचें।",
-    "ms": "Promosi KOL belum tersedia kepada anda. Semak perbelanjaan kelayakan dan status ciri pada Rujukan & pendapatan.",
-    "th": "คุณยังใช้โปรโมชัน KOL ไม่ได้ โปรดตรวจสอบยอดใช้จ่ายที่เข้าเกณฑ์และสถานะคุณสมบัติในหน้าการแนะนำและรายได้"
-  },
-  "创建推广活动": {
-    "en": "Create campaign",
-    "ja": "キャンペーンを作成",
-    "ru": "Создать кампанию",
-    "hi": "अभियान बनाएँ",
-    "ms": "Cipta kempen",
-    "th": "สร้างแคมเปญ"
-  },
-  "还没有推广活动": {
-    "en": "No campaigns yet",
-    "ja": "キャンペーンはまだありません",
-    "ru": "Кампаний пока нет",
-    "hi": "अभी कोई अभियान नहीं",
-    "ms": "Belum ada kempen",
-    "th": "ยังไม่มีแคมเปญ"
-  },
-  "取得有效资格后，选择套餐、让利比例及活动期限即可发布。": {
-    "en": "Once qualified, choose a package, a concession rate and campaign dates to publish.",
-    "ja": "資格を取得すると、プラン、還元率、開催期間を選んで公開できます。",
-    "ru": "После получения права на продвижение выберите пакет, долю комиссии и сроки кампании.",
-    "hi": "पात्र होने पर प्रकाशित करने के लिए पैकेज, छूट दर और अभियान तिथियाँ चुनें।",
-    "ms": "Setelah layak, pilih pakej, kadar konsesi dan tarikh kempen untuk diterbitkan.",
-    "th": "เมื่อมีคุณสมบัติแล้ว เลือกแพ็กเกจ อัตราส่วนลด และวันที่แคมเปญเพื่อเผยแพร่"
-  },
-  "历史套餐活动": {
-    "en": "Past package campaign",
-    "ja": "過去のプランキャンペーン",
-    "ru": "Кампания для прежнего пакета",
-    "hi": "पिछला पैकेज अभियान",
-    "ms": "Kempen pakej terdahulu",
-    "th": "แคมเปญแพ็กเกจที่ผ่านมา"
-  },
   "让利 {points} 个百分点": {
     "en": "Concession: {points} percentage points",
     "ja": "還元 {points} ポイント",
@@ -111,86 +55,6 @@
     "ms": "Sehingga {count} penggunaan",
     "th": "สูงสุด {count} ครั้ง"
   },
-  "不单独限制": {
-    "en": "No separate limit",
-    "ja": "個別の上限なし",
-    "ru": "Без отдельного ограничения",
-    "hi": "अलग सीमा नहीं",
-    "ms": "Tiada had berasingan",
-    "th": "ไม่มีขีดจำกัดแยก"
-  },
-  "· 活动版本": {
-    "en": "· Campaign version",
-    "ja": "· キャンペーン版",
-    "ru": "· Версия кампании",
-    "hi": "· अभियान संस्करण",
-    "ms": "· Versi kempen",
-    "th": "· เวอร์ชันแคมเปญ"
-  },
-  "赠送预算": {
-    "en": "Bonus budget",
-    "ja": "付与予算",
-    "ru": "Бюджет бонусов",
-    "hi": "बोनस बजट",
-    "ms": "Bajet bonus",
-    "th": "งบของแถม"
-  },
-  "所有直属受邀客户": {
-    "en": "All directly invited customers",
-    "ja": "直接招待したすべての顧客",
-    "ru": "Все лично приглашённые клиенты",
-    "hi": "सभी सीधे आमंत्रित ग्राहक",
-    "ms": "Semua pelanggan yang dijemput secara langsung",
-    "th": "ลูกค้าที่เชิญโดยตรงทั้งหมด"
-  },
-  "首次购买客户": {
-    "en": "First-time buyers",
-    "ja": "初回購入の顧客",
-    "ru": "Клиенты с первой покупкой",
-    "hi": "पहली बार खरीदने वाले",
-    "ms": "Pembeli kali pertama",
-    "th": "ผู้ซื้อครั้งแรก"
-  },
-  "已有购买记录客户": {
-    "en": "Customers with past purchases",
-    "ja": "購入履歴のある顧客",
-    "ru": "Клиенты с предыдущими покупками",
-    "hi": "पिछली खरीद वाले ग्राहक",
-    "ms": "Pelanggan yang pernah membeli",
-    "th": "ลูกค้าที่เคยซื้อ"
-  },
-  "修订活动": {
-    "en": "Revise campaign",
-    "ja": "キャンペーンを改訂",
-    "ru": "Изменить кампанию",
-    "hi": "अभियान संशोधित करें",
-    "ms": "Pinda kempen",
-    "th": "แก้ไขแคมเปญ"
-  },
-  "活动让利与组合规则": {
-    "en": "Concessions and combining campaigns",
-    "ja": "還元とキャンペーン併用のルール",
-    "ru": "Передача комиссии и совмещение кампаний",
-    "hi": "छूट और अभियान संयोजन",
-    "ms": "Konsesi dan gabungan kempen",
-    "th": "ส่วนลดและการใช้แคมเปญร่วมกัน"
-  },
-  "可让利上限为本人当前直接佣金比例。额外赠送按套餐原始购买额度和套餐自带赠送之和计算，经营方活动加赠不再计入计算基数。": {
-    "en": "You can offer up to your current direct commission rate. Extra credits are calculated from the package's original purchased credits plus its included bonus; operator campaign bonuses are excluded.",
-    "ja": "還元の上限は現在の直接紹介コミッション率です。追加特典はプラン本来の購入分とプラン付属の付与分の合計を基準とし、運営者のキャンペーン特典は基準に含めません。",
-    "ru": "Максимальная доля ограничена вашей текущей прямой комиссией. Дополнительные кредиты рассчитываются от суммы исходных купленных кредитов и бонуса пакета; бонусы кампаний оператора в базу не входят.",
-    "hi": "आप अपनी वर्तमान प्रत्यक्ष कमीशन दर तक छूट दे सकते हैं। अतिरिक्त क्रेडिट पैकेज के मूल खरीदे गए क्रेडिट और शामिल बोनस से गणना होते हैं; संचालक अभियान बोनस शामिल नहीं हैं।",
-    "ms": "Anda boleh menawarkan sehingga kadar komisen langsung semasa anda. Kredit tambahan dikira daripada kredit asal yang dibeli dalam pakej serta bonus yang disertakan; bonus kempen pengendali tidak termasuk.",
-    "th": "คุณให้ส่วนลดได้สูงสุดเท่ากับอัตราค่าคอมมิชชันโดยตรงปัจจุบัน เครดิตเพิ่มเติมคำนวณจากเครดิตที่ซื้อเดิมของแพ็กเกจรวมของแถมในแพ็กเกจ โดยไม่รวมของแถมจากแคมเปญผู้ดำเนินงาน"
-  },
-  "活动仅对有效直属受邀客户生效。是否可以叠加经营方活动，由经营方明确开放，以客户购买报价为准。修订只影响后续订单，已成交的权益和比例保留。": {
-    "en": "Campaigns apply only to eligible customers you invited directly. Combining with operator campaigns requires the operator's permission and is confirmed in the purchase quote. Revisions affect future orders only; completed orders retain their credits and rates.",
-    "ja": "有効な直接招待関係のある顧客のみ対象です。運営者キャンペーンとの併用は運営者の許可が必要で、購入見積もりで確定します。改訂は今後の注文にのみ適用され、成立済みの特典と比率は維持されます。",
-    "ru": "Кампании действуют только для подходящих лично приглашённых клиентов. Совмещение с кампаниями оператора должно быть разрешено и подтверждено в расчёте покупки. Изменения касаются будущих заказов; завершённые сохраняют исходные кредиты и ставки.",
-    "hi": "अभियान केवल आपके सीधे आमंत्रित पात्र ग्राहकों पर लागू होते हैं। संचालक अभियानों के साथ संयोजन के लिए संचालक की अनुमति आवश्यक है और खरीद कोटेशन में पुष्टि होती है। संशोधन केवल भविष्य के ऑर्डर प्रभावित करते हैं; पूर्ण ऑर्डर अपने क्रेडिट और दरें रखते हैं।",
-    "ms": "Kempen hanya terpakai kepada pelanggan layak yang anda jemput secara langsung. Gabungan dengan kempen pengendali memerlukan kebenaran pengendali dan disahkan dalam sebut harga pembelian. Pindaan hanya mempengaruhi pesanan masa depan; pesanan selesai mengekalkan kredit dan kadarnya.",
-    "th": "แคมเปญใช้ได้เฉพาะลูกค้าที่คุณเชิญโดยตรงและมีสิทธิ์ การใช้ร่วมกับแคมเปญผู้ดำเนินงานต้องได้รับอนุญาตจากผู้ดำเนินงานและยืนยันในใบเสนอราคาซื้อ การแก้ไขมีผลเฉพาะคำสั่งซื้อในอนาคต คำสั่งซื้อที่เสร็จแล้วคงเครดิตและอัตราเดิม"
-  },
   "请填写大于 0 且不超过 {maximum} 的让利百分点，最多 16 位小数。": {
     "en": "Enter a concession greater than 0 and no more than {maximum} percentage points, with up to 16 decimal places.",
     "ja": "0 より大きく {maximum} ポイント以下の還元値を、小数点以下 16 桁以内で入力してください。",
@@ -198,62 +62,6 @@
     "hi": "0 से अधिक और {maximum} प्रतिशत अंक से अधिक नहीं छूट दर्ज करें, अधिकतम 16 दशमलव स्थानों सहित।",
     "ms": "Masukkan konsesi melebihi 0 dan tidak melebihi {maximum} mata peratusan, dengan sehingga 16 tempat perpuluhan.",
     "th": "ระบุส่วนลดมากกว่า 0 และไม่เกิน {maximum} จุดเปอร์เซ็นต์ โดยมีทศนิยมได้สูงสุด 16 ตำแหน่ง"
-  },
-  "启用活动时，请填写大于 0 的赠送预算 ATG，最多 18 位小数。": {
-    "en": "To enable the campaign, enter a bonus budget greater than 0 ATG, with up to 18 decimal places.",
-    "ja": "有効にするには、0 より大きい付与予算 ATG を小数点以下 18 桁以内で入力してください。",
-    "ru": "Для включения кампании укажите бюджет бонусов больше 0 ATG, до 18 знаков после запятой.",
-    "hi": "अभियान सक्षम करने के लिए 0 ATG से अधिक बोनस बजट दर्ज करें, अधिकतम 18 दशमलव स्थानों सहित।",
-    "ms": "Untuk mengaktifkan kempen, masukkan bajet bonus melebihi 0 ATG, dengan sehingga 18 tempat perpuluhan.",
-    "th": "หากเปิดใช้แคมเปญ ให้ระบุงบของแถมมากกว่า 0 ATG โดยมีทศนิยมได้สูงสุด 18 ตำแหน่ง"
-  },
-  "使用次数须为有效整数，每位客户至少可使用一次。": {
-    "en": "Usage limits must be valid integers, allowing at least one use per customer.",
-    "ja": "利用回数は整数で入力し、顧客 1 人につき最低 1 回を指定してください。",
-    "ru": "Лимиты должны быть целыми числами; каждому клиенту доступно как минимум одно использование.",
-    "hi": "उपयोग सीमाएँ वैध पूर्णांक होनी चाहिए और प्रति ग्राहक कम से कम एक उपयोग होना चाहिए।",
-    "ms": "Had penggunaan mesti berupa integer yang sah, membenarkan sekurang-kurangnya satu penggunaan setiap pelanggan.",
-    "th": "ขีดจำกัดจำนวนครั้งต้องเป็นจำนวนเต็มที่ถูกต้องและให้ลูกค้าแต่ละรายใช้ได้อย่างน้อยหนึ่งครั้ง"
-  },
-  "请核对套餐、活动起止时间并确认活动条款。": {
-    "en": "Check the package and campaign dates, then confirm the terms.",
-    "ja": "プランと開催期間を確認し、キャンペーン条件に同意してください。",
-    "ru": "Проверьте пакет и даты кампании и подтвердите условия.",
-    "hi": "पैकेज और अभियान तिथियाँ जाँचें, फिर शर्तों की पुष्टि करें।",
-    "ms": "Semak pakej dan tarikh kempen, kemudian sahkan terma.",
-    "th": "ตรวจสอบแพ็กเกจและวันที่แคมเปญ แล้วจึงยืนยันเงื่อนไข"
-  },
-  "修订推广活动": {
-    "en": "Revise promotion campaign",
-    "ja": "紹介キャンペーンを改訂",
-    "ru": "Изменить рекламную кампанию",
-    "hi": "प्रचार अभियान संशोधित करें",
-    "ms": "Pinda kempen promosi",
-    "th": "แก้ไขแคมเปญส่งเสริมการขาย"
-  },
-  "适用套餐": {
-    "en": "Eligible package",
-    "ja": "対象プラン",
-    "ru": "Подходящий пакет",
-    "hi": "पात्र पैकेज",
-    "ms": "Pakej yang layak",
-    "th": "แพ็กเกจที่ใช้ได้"
-  },
-  "原套餐（当前未开放购买）": {
-    "en": "Original package (not currently for sale)",
-    "ja": "元のプラン（現在購入不可）",
-    "ru": "Исходный пакет (сейчас не продаётся)",
-    "hi": "मूल पैकेज (अभी बिक्री पर नहीं)",
-    "ms": "Pakej asal (tidak dijual sekarang)",
-    "th": "แพ็กเกจเดิม (ยังไม่เปิดขาย)"
-  },
-  "本人让利百分点": {
-    "en": "Percentage points you give up",
-    "ja": "自分が還元するポイント数",
-    "ru": "Передаваемая доля в п. п.",
-    "hi": "आपके द्वारा छोड़े जाने वाले प्रतिशत अंक",
-    "ms": "Mata peratusan yang anda lepaskan",
-    "th": "จุดเปอร์เซ็นต์ที่คุณลดให้"
   },
   "最高 {maximum}": {
     "en": "Maximum {maximum}",
@@ -263,30 +71,6 @@
     "ms": "Maksimum {maximum}",
     "th": "สูงสุด {maximum}"
   },
-  "例如填写 10，表示让出直接佣金的 10 个百分点。": {
-    "en": "For example, enter 10 to give up 10 percentage points of your direct commission.",
-    "ja": "例えば 10 と入力すると、直接紹介コミッション率の 10 ポイント分を還元します。",
-    "ru": "Например, значение 10 передаёт клиенту 10 процентных пунктов вашей прямой комиссии.",
-    "hi": "उदाहरण के लिए, अपने प्रत्यक्ष कमीशन के 10 प्रतिशत अंक छोड़ने के लिए 10 दर्ज करें।",
-    "ms": "Contohnya, masukkan 10 untuk melepaskan 10 mata peratusan komisen langsung anda.",
-    "th": "ตัวอย่างเช่น ระบุ 10 เพื่อสละค่าคอมมิชชันโดยตรง 10 จุดเปอร์เซ็นต์"
-  },
-  "活动开始": {
-    "en": "Campaign starts",
-    "ja": "開始日時",
-    "ru": "Начало кампании",
-    "hi": "अभियान शुरू",
-    "ms": "Kempen bermula",
-    "th": "แคมเปญเริ่ม"
-  },
-  "活动结束": {
-    "en": "Campaign ends",
-    "ja": "終了日時",
-    "ru": "Окончание кампании",
-    "hi": "अभियान समाप्त",
-    "ms": "Kempen tamat",
-    "th": "แคมเปญสิ้นสุด"
-  },
   "适用客户": {
     "en": "Eligible customers",
     "ja": "対象顧客",
@@ -295,46 +79,6 @@
     "ms": "Pelanggan yang layak",
     "th": "ลูกค้าที่มีสิทธิ์"
   },
-  "每位客户最多使用次数": {
-    "en": "Maximum uses per customer",
-    "ja": "顧客 1 人あたりの利用上限",
-    "ru": "Максимум использований на клиента",
-    "hi": "प्रति ग्राहक अधिकतम उपयोग",
-    "ms": "Penggunaan maksimum setiap pelanggan",
-    "th": "จำนวนครั้งสูงสุดต่อลูกค้า"
-  },
-  "活动总使用次数上限": {
-    "en": "Total campaign usage limit",
-    "ja": "キャンペーン全体の利用上限",
-    "ru": "Общий лимит использований кампании",
-    "hi": "अभियान की कुल उपयोग सीमा",
-    "ms": "Had jumlah penggunaan kempen",
-    "th": "ขีดจำกัดจำนวนครั้งรวมของแคมเปญ"
-  },
-  "0 表示不单独限制总次数。": {
-    "en": "0 means no separate total usage limit.",
-    "ja": "0 は合計回数を個別に制限しないことを意味します。",
-    "ru": "0 означает отсутствие отдельного общего лимита.",
-    "hi": "0 का अर्थ अलग कुल उपयोग सीमा नहीं है।",
-    "ms": "0 bermaksud tiada had jumlah penggunaan berasingan.",
-    "th": "0 หมายถึงไม่จำกัดจำนวนครั้งรวมแยกต่างหาก"
-  },
-  "活动赠送预算 ATG": {
-    "en": "Campaign bonus budget (ATG)",
-    "ja": "キャンペーン付与予算 ATG",
-    "ru": "Бюджет бонусов кампании, ATG",
-    "hi": "अभियान बोनस बजट (ATG)",
-    "ms": "Bajet bonus kempen (ATG)",
-    "th": "งบของแถมแคมเปญ (ATG)"
-  },
-  "本活动额外赠送总量的上限；启用时须大于 0，用完后不再受理新订单。": {
-    "en": "The maximum extra credits this campaign can grant. It must be greater than 0 when enabled; new orders stop when the budget is exhausted.",
-    "ja": "このキャンペーンによる追加付与の総上限です。有効時は 0 より大きい値が必要で、予算消化後は新規注文を受け付けません。",
-    "ru": "Максимум дополнительных кредитов кампании. Для включения бюджет должен быть больше 0; после исчерпания новые заказы не принимаются.",
-    "hi": "अधिकतम अतिरिक्त क्रेडिट जो यह अभियान दे सकता है। सक्षम होने पर यह 0 से अधिक होना चाहिए; बजट समाप्त होने पर नए ऑर्डर रुकते हैं।",
-    "ms": "Kredit tambahan maksimum yang boleh diberikan kempen ini. Ia mesti melebihi 0 apabila diaktifkan; pesanan baharu berhenti apabila bajet habis.",
-    "th": "จำนวนเครดิตเพิ่มเติมสูงสุดที่แคมเปญนี้ให้ได้ ต้องมากกว่า 0 เมื่อเปิดใช้ และหยุดรับคำสั่งซื้อใหม่เมื่องบหมด"
-  },
   "启用活动": {
     "en": "Enable campaign",
     "ja": "キャンペーンを有効化",
@@ -342,86 +86,6 @@
     "hi": "अभियान सक्षम करें",
     "ms": "Aktifkan kempen",
     "th": "เปิดใช้แคมเปญ"
-  },
-  "我确认活动让利、期限和使用上限，发布后仅对有效直属受邀客户生效。": {
-    "en": "I confirm the concession, dates and usage limits. Once published, the campaign applies only to eligible customers I invited directly.",
-    "ja": "還元内容、期間、利用上限を確認しました。公開後は有効な直接招待関係のある顧客のみ対象となります。",
-    "ru": "Подтверждаю передаваемую долю, сроки и лимиты. После публикации кампания действует только для подходящих лично приглашённых клиентов.",
-    "hi": "मैं छूट, तिथियों और उपयोग सीमाओं की पुष्टि करता/करती हूँ। प्रकाशन के बाद अभियान केवल मेरे सीधे आमंत्रित पात्र ग्राहकों पर लागू होगा।",
-    "ms": "Saya mengesahkan konsesi, tarikh dan had penggunaan. Setelah diterbitkan, kempen hanya terpakai kepada pelanggan layak yang saya jemput secara langsung.",
-    "th": "ข้าพเจ้ายืนยันส่วนลด วันที่ และขีดจำกัดการใช้งาน หลังเผยแพร่แคมเปญใช้ได้เฉพาะลูกค้าที่ข้าพเจ้าเชิญโดยตรงและมีสิทธิ์"
-  },
-  "我确认保存此活动为停用状态。": {
-    "en": "I confirm that this campaign will be saved as disabled.",
-    "ja": "このキャンペーンを無効として保存することを確認します。",
-    "ru": "Подтверждаю сохранение кампании в отключённом состоянии.",
-    "hi": "मैं पुष्टि करता/करती हूँ कि यह अभियान निष्क्रिय रूप में सहेजा जाएगा।",
-    "ms": "Saya mengesahkan bahawa kempen ini akan disimpan dalam keadaan dinyahaktifkan.",
-    "th": "ฉันยืนยันที่จะบันทึกแคมเปญนี้ในสถานะปิดใช้งาน"
-  },
-  "正在发布…": {
-    "en": "Publishing…",
-    "ja": "公開中…",
-    "ru": "Публикация…",
-    "hi": "प्रकाशित हो रहा है…",
-    "ms": "Menerbitkan…",
-    "th": "กำลังเผยแพร่…"
-  },
-  "重试原活动发布": {
-    "en": "Retry original campaign publication",
-    "ja": "元の公開操作を再試行",
-    "ru": "Повторить исходную публикацию",
-    "hi": "मूल अभियान प्रकाशन का फिर प्रयास करें",
-    "ms": "Cuba semula penerbitan kempen asal",
-    "th": "ลองเผยแพร่แคมเปญเดิมอีกครั้ง"
-  },
-  "确认发布活动": {
-    "en": "Confirm and publish campaign",
-    "ja": "確認して公開",
-    "ru": "Подтвердить публикацию",
-    "hi": "पुष्टि करके अभियान प्रकाशित करें",
-    "ms": "Sahkan dan terbitkan kempen",
-    "th": "ยืนยันและเผยแพร่แคมเปญ"
-  },
-  "取消编辑": {
-    "en": "Cancel editing",
-    "ja": "編集をキャンセル",
-    "ru": "Отменить редактирование",
-    "hi": "संपादन रद्द करें",
-    "ms": "Batalkan pengeditan",
-    "th": "ยกเลิกการแก้ไข"
-  },
-  "所选 结算币种 支付余额超过当前可用金额。": {
-    "en": "The selected settlement currency balance exceeds the available amount.",
-    "ja": "指定した 決済通貨 残高が現在の利用可能額を超えています。",
-    "ru": "Выбранная сумма с валюта расчётов-баланса превышает доступную.",
-    "hi": "चुनी गई निपटान मुद्रा शेष राशि उपलब्ध राशि से अधिक है।",
-    "ms": "Baki mata wang penyelesaian yang dipilih melebihi jumlah tersedia.",
-    "th": "ยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีที่เลือกเกินจำนวนที่ใช้ได้"
-  },
-  "所选佣金超过当前可用金额。": {
-    "en": "The selected commission exceeds the available amount.",
-    "ja": "指定したコミッションが現在の利用可能額を超えています。",
-    "ru": "Выбранная комиссия превышает доступную сумму.",
-    "hi": "चुना गया कमीशन उपलब्ध राशि से अधिक है।",
-    "ms": "Komisen yang dipilih melebihi jumlah tersedia.",
-    "th": "ค่าคอมมิชชันที่เลือกเกินจำนวนที่ใช้ได้"
-  },
-  "支付来源合计超过本次应付，请调整分配。": {
-    "en": "Payment sources exceed the amount due. Adjust the allocation.",
-    "ja": "支払元の合計が今回の請求額を超えています。配分を調整してください。",
-    "ru": "Сумма источников оплаты превышает сумму к оплате. Измените распределение.",
-    "hi": "भुगतान स्रोत देय राशि से अधिक हैं। आवंटन समायोजित करें।",
-    "ms": "Sumber pembayaran melebihi jumlah perlu dibayar. Laraskan peruntukan.",
-    "th": "แหล่งชำระเงินรวมเกินจำนวนที่ต้องชำระ โปรดปรับการจัดสรร"
-  },
-  "请输入非负十进制 结算币种 金额，最多 24 位小数。": {
-    "en": "Enter a non-negative decimal settlement currency amount with up to 24 decimal places.",
-    "ja": "0 以上の 決済通貨 金額を、小数点以下 24 桁以内で入力してください。",
-    "ru": "Введите неотрицательную сумму валюта расчётов, до 24 знаков после запятой.",
-    "hi": "अधिकतम 24 दशमलव स्थानों वाली गैर-ऋणात्मक दशमलव निपटान मुद्रा राशि दर्ज करें।",
-    "ms": "Masukkan jumlah mata wang penyelesaian perpuluhan bukan negatif dengan sehingga 24 tempat perpuluhan.",
-    "th": "ระบุจำนวนทศนิยมที่ไม่ติดลบในสกุลเงินที่ใช้ชำระบัญชี โดยมีทศนิยมได้สูงสุด 24 ตำแหน่ง"
   },
   "为应用创建访问凭据，按需设置预算和模型范围。": {
     "en": "Create application credentials and set budgets and model access as needed.",
@@ -446,14 +110,6 @@
     "hi": "सभी Key एक ही खाता क्रेडिट पूल साझा करती हैं",
     "ms": "Semua Key berkongsi kumpulan kredit akaun yang sama",
     "th": "Key ทั้งหมดใช้เครดิตพูลบัญชีเดียวกัน"
-  },
-  "预算是使用上限，创建 Key 不会划走额度。Key 的自然预算周期与套餐有效期分别计算。": {
-    "en": "A budget is a spending limit; creating a Key does not transfer credits. Key budget periods and package validity are calculated separately.",
-    "ja": "予算は利用上限です。Key を作成してもクレジットは移動しません。Key の暦ベースの予算期間とプランの有効期間は別々に計算されます。",
-    "ru": "Бюджет ограничивает расходы; создание ключа не переводит кредиты. Календарные периоды бюджета ключа и срок пакета рассчитываются отдельно.",
-    "hi": "बजट खर्च सीमा है; Key बनाने से क्रेडिट हस्तांतरित नहीं होते। Key बजट अवधि और पैकेज वैधता अलग-अलग गणना की जाती हैं।",
-    "ms": "Bajet ialah had perbelanjaan; mencipta Key tidak memindahkan kredit. Tempoh bajet Key dan tempoh sah pakej dikira secara berasingan.",
-    "th": "งบประมาณเป็นขีดจำกัดการใช้จ่าย การสร้าง Key ไม่โอนเครดิต รอบงบประมาณ Key และอายุแพ็กเกจคำนวณแยกกัน"
   },
   "复制 Base URL 与接入代码": {
     "en": "Copy Base URL and integration code",
@@ -639,14 +295,6 @@
     "ms": "Bajet, penetapan semula dan permintaan yang sedang diproses",
     "th": "งบประมาณ การรีเซ็ต และคำขอที่กำลังดำเนินการ"
   },
-  "月、季、年预算按经营时区的自然周期重置；不限时累计预算不重置。套餐则从每次交付时起按日历期间生效，两者不会互相续期。": {
-    "en": "Monthly, quarterly and annual budgets reset on calendar boundaries in the operator's timezone. Lifetime budgets never reset. Package validity starts at each delivery and follows calendar durations; the two do not renew each other.",
-    "ja": "月・四半期・年の予算は運営タイムゾーンの暦に従ってリセットされ、累計予算はリセットされません。プランは各付与日から暦上の期間で有効となり、双方の期間は互いに更新されません。",
-    "ru": "Месячные, квартальные и годовые бюджеты сбрасываются по календарю в часовом поясе оператора. Накопительный бюджет не сбрасывается. Срок пакета начинается с предоставления и исчисляется календарными периодами; эти сроки не продлевают друг друга.",
-    "hi": "मासिक, तिमाही और वार्षिक बजट संचालक के समय क्षेत्र में कैलेंडर सीमा पर रीसेट होते हैं। आजीवन बजट कभी रीसेट नहीं होते। पैकेज वैधता प्रत्येक डिलीवरी पर शुरू होती है और कैलेंडर अवधि का पालन करती है; दोनों एक-दूसरे को नवीनीकृत नहीं करते।",
-    "ms": "Bajet bulanan, suku tahunan dan tahunan ditetapkan semula pada sempadan kalendar dalam zon waktu pengendali. Bajet seumur hidup tidak pernah ditetapkan semula. Tempoh sah pakej bermula pada setiap penyerahan dan mengikut tempoh kalendar; kedua-duanya tidak saling memperbaharui.",
-    "th": "งบประมาณรายเดือน รายไตรมาส และรายปีรีเซ็ตตามรอบปฏิทินในเขตเวลาผู้ดำเนินงาน งบตลอดชีพไม่รีเซ็ต อายุแพ็กเกจเริ่มเมื่อส่งมอบแต่ละครั้งตามช่วงปฏิทิน ทั้งสองไม่ต่ออายุซึ่งกันและกัน"
-  },
   "调整预算、停用或重置密钥都不清零当前已用与预占。停用后不再受理新请求，已受理请求继续结算。请求预占与最终扣费可在用量账单核对。": {
     "en": "Changing budgets, disabling or resetting a Key does not clear spent or reserved amounts. Disabling blocks new requests while accepted requests continue to settle. Check reservations and final charges in Usage & billing.",
     "ja": "予算の変更、無効化、再発行をしても使用済み額と仮確保額は消去されません。無効化後は新規受付を停止し、受付済みリクエストは精算を続けます。仮確保と最終料金は利用明細で確認できます。",
@@ -790,22 +438,6 @@
     "hi": "कैलेंडर अवधि संचालक के समय क्षेत्र का उपयोग करती है, जो बनाने के बाद दिखाया जाता है।",
     "ms": "Tempoh kalendar menggunakan zon waktu pengendali, yang ditunjukkan selepas penciptaan.",
     "th": "รอบปฏิทินใช้เขตเวลาของผู้ดำเนินงาน ซึ่งจะแสดงหลังสร้าง"
-  },
-  "这不会改变套餐的交付与到期时间。": {
-    "en": "This does not change package delivery or expiry times.",
-    "ja": "プランの付与時刻や有効期限は変わりません。",
-    "ru": "Это не меняет время предоставления и окончания пакета.",
-    "hi": "इससे पैकेज डिलीवरी या समाप्ति समय नहीं बदलते।",
-    "ms": "Ini tidak mengubah masa penyerahan atau tamat tempoh pakej.",
-    "th": "การดำเนินการนี้ไม่เปลี่ยนเวลาส่งมอบหรือหมดอายุแพ็กเกจ"
-  },
-  "进阶限制 · 模型、频率与并发": {
-    "en": "Advanced limits · models, rate and concurrency",
-    "ja": "詳細制限 · モデル、頻度、同時実行",
-    "ru": "Расширенные лимиты · модели, частота, параллельность",
-    "hi": "उन्नत सीमाएँ · मॉडल, दर और समवर्ती उपयोग",
-    "ms": "Had lanjutan · model, kadar dan keserentakan",
-    "th": "ขีดจำกัดขั้นสูง · โมเดล อัตรา และการทำงานพร้อมกัน"
   },
   "每分钟请求上限": {
     "en": "Requests per minute limit",
@@ -1031,14 +663,6 @@
     "ms": "Sahkan",
     "th": "ยืนยัน"
   },
-  "本次操作已完成，请关闭面板后从列表重新重置密钥，并立即保存新值。": {
-    "en": "This operation is complete. Close the panel, reset the Key from the list and save the new value immediately.",
-    "ja": "操作は完了しました。パネルを閉じ、一覧から再発行し、新しいキーをすぐに保存してください。",
-    "ru": "Операция завершена. Закройте панель, перевыпустите ключ из списка и сразу сохраните новое значение.",
-    "hi": "यह कार्रवाई पूरी है। पैनल बंद करें, सूची से Key रीसेट करें और नया मान तुरंत सहेजें।",
-    "ms": "Operasi ini selesai. Tutup panel, tetapkan semula Key daripada senarai dan simpan nilai baharu dengan segera.",
-    "th": "การดำเนินการนี้เสร็จแล้ว โปรดปิดแผง รีเซ็ต Key จากรายการ และบันทึกค่าใหม่ทันที"
-  },
   "操作已完成": {
     "en": "Operation complete",
     "ja": "操作が完了しました",
@@ -1046,22 +670,6 @@
     "hi": "कार्रवाई पूरी हुई",
     "ms": "Operasi selesai",
     "th": "ดำเนินการเสร็จแล้ว"
-  },
-  "完整密钥仅本次显示，请立即保存。": {
-    "en": "The full secret is shown only now. Save it immediately.",
-    "ja": "完全なキーは今回のみ表示されます。すぐに保存してください。",
-    "ru": "Полный ключ показывается только сейчас. Сразу сохраните его.",
-    "hi": "पूरा गुप्त मान केवल अभी दिखाया जा रहा है। इसे तुरंत सहेजें।",
-    "ms": "Rahsia penuh hanya dipaparkan sekarang. Simpannya dengan segera.",
-    "th": "ข้อมูลลับทั้งหมดแสดงเฉพาะครั้งนี้ โปรดบันทึกทันที"
-  },
-  "关闭后无法再次查看。请保存在应用的环境变量中，避免放进网页代码或公开仓库。": {
-    "en": "You cannot view it again after closing. Store it in your application's environment variables, away from webpage code or public repositories.",
-    "ja": "閉じると再表示できません。アプリの環境変数に保存し、Web ページのコードや公開リポジトリには含めないでください。",
-    "ru": "После закрытия посмотреть ключ снова нельзя. Храните его в переменных окружения приложения, не в коде веб-страницы или открытом репозитории.",
-    "hi": "बंद करने के बाद आप इसे फिर नहीं देख सकते। इसे अपने एप्लिकेशन के पर्यावरण चरों में रखें, वेबपृष्ठ कोड या सार्वजनिक रिपॉज़िटरी से दूर।",
-    "ms": "Anda tidak boleh melihatnya lagi selepas menutup. Simpannya dalam pemboleh ubah persekitaran aplikasi anda, jauh daripada kod laman web atau repositori awam.",
-    "th": "คุณดูอีกไม่ได้หลังปิด โปรดเก็บไว้ในตัวแปรสภาพแวดล้อมของแอปพลิเคชัน หลีกเลี่ยงการใส่ในโค้ดเว็บหรือที่เก็บสาธารณะ"
   },
   "密钥已创建，列表中也可以随时复制。": {
     "en": "The Key is created. You can also copy it from the list at any time.",
@@ -1151,14 +759,6 @@
     "ms": "Sambungkan model kepada aplikasi anda",
     "th": "เชื่อมต่อโมเดลกับแอปพลิเคชันของคุณ"
   },
-  "配置品牌入口、保存 Key，再运行一笔请求。": {
-    "en": "Set the branded endpoint, save your Key, then run a request.",
-    "ja": "ブランドの接続先を設定し、Key を保存してリクエストを実行します。",
-    "ru": "Укажите адрес API бренда, сохраните ключ и выполните запрос.",
-    "hi": "ब्रांडेड एंडपॉइंट सेट करें, अपनी Key सहेजें, फिर अनुरोध चलाएँ।",
-    "ms": "Tetapkan titik akhir jenama, simpan Key anda, kemudian jalankan permintaan.",
-    "th": "ตั้งค่าปลายทางแบรนด์ บันทึก Key แล้วเรียกใช้คำขอ"
-  },
   "管理 API Key": {
     "en": "Manage API Keys",
     "ja": "API Key を管理",
@@ -1183,22 +783,6 @@
     "ms": "Salin Base URL",
     "th": "คัดลอก Base URL"
   },
-  "2 · 在 API Key 页面创建密钥并保存到环境变量": {
-    "en": "2 · Create a secret on the API Key page and store it in the environment variable",
-    "ja": "2 · API Key ページでキーを作成し、環境変数に保存します：",
-    "ru": "2 · Создайте ключ на странице API-ключей и сохраните в переменной окружения",
-    "hi": "2 · API Key पृष्ठ पर गुप्त मान बनाएँ और पर्यावरण चर में रखें",
-    "ms": "2 · Cipta rahsia pada halaman API Key dan simpan dalam pemboleh ubah persekitaran",
-    "th": "2 · สร้างข้อมูลลับในหน้า API Key และเก็บไว้ในตัวแปรสภาพแวดล้อม"
-  },
-  "。完整密钥仅在创建或重置时显示。": {
-    "en": ". The full secret is shown only when created or reset.",
-    "ja": "。完全なキーは作成時または再発行時のみ表示されます。",
-    "ru": ". Полный ключ показывается только при создании или перевыпуске.",
-    "hi": "। पूरा गुप्त मान केवल बनाने या रीसेट करने पर दिखता है।",
-    "ms": ". Rahsia penuh hanya dipaparkan apabila dicipta atau ditetapkan semula.",
-    "th": "ข้อมูลลับทั้งหมดแสดงเฉพาะเมื่อสร้างหรือรีเซ็ต"
-  },
   "示例模型": {
     "en": "Example model",
     "ja": "サンプルのモデル",
@@ -1206,22 +790,6 @@
     "hi": "उदाहरण मॉडल",
     "ms": "Contoh model",
     "th": "โมเดลตัวอย่าง"
-  },
-  "3 · 选择公开模型": {
-    "en": "3 · Select a public model",
-    "ja": "3 · 公開モデルを選択",
-    "ru": "3 · Выберите публичную модель",
-    "hi": "3 · सार्वजनिक मॉडल चुनें",
-    "ms": "3 · Pilih model awam",
-    "th": "3 · เลือกโมเดลสาธารณะ"
-  },
-  "暂无可选模型": {
-    "en": "No models available",
-    "ja": "選択可能なモデルなし",
-    "ru": "Нет доступных моделей",
-    "hi": "कोई मॉडल उपलब्ध नहीं",
-    "ms": "Tiada model tersedia",
-    "th": "ไม่มีโมเดลที่ใช้ได้"
   },
   "调用能力": {
     "en": "Capability",
@@ -1286,14 +854,6 @@
     "hi": "मॉडल स्थिति जाँचें या संचालक से संपर्क करें।",
     "ms": "Semak status model atau hubungi pengendali.",
     "th": "ตรวจสอบสถานะโมเดลหรือติดต่อผู้ดำเนินงาน"
-  },
-  "API 入口尚未配置。可先查看模型与创建 Key，待经营方完成入口配置后接入。": {
-    "en": "The API endpoint is not configured yet. You can browse models and create a Key now, then integrate after the operator configures the endpoint.",
-    "ja": "API の接続先は未設定です。モデルの確認と Key の作成は可能です。運営者が接続先を設定した後に接続してください。",
-    "ru": "Адрес API ещё не настроен. Пока можно просмотреть модели и создать ключ, а подключение выполнить после настройки адреса оператором.",
-    "hi": "API एंडपॉइंट अभी कॉन्फ़िगर नहीं है। आप अभी मॉडल देख सकते हैं और Key बना सकते हैं, फिर संचालक द्वारा एंडपॉइंट कॉन्फ़िगर करने के बाद एकीकरण कर सकते हैं।",
-    "ms": "Titik akhir API belum dikonfigurasi. Anda boleh melayari model dan mencipta Key sekarang, kemudian mengintegrasikan selepas pengendali mengkonfigurasi titik akhir.",
-    "th": "ยังไม่ได้ตั้งค่าปลายทาง API คุณดูโมเดลและสร้าง Key ได้ตอนนี้ แล้วเชื่อมต่อหลังผู้ดำเนินงานตั้งค่าปลายทาง"
   },
   "打开模型体验": {
     "en": "Open model playground",
@@ -1391,14 +951,6 @@
     "ms": "dan ke atas",
     "th": "ขึ้นไป"
   },
-  "能力与调用限制": {
-    "en": "Capabilities and request limits",
-    "ja": "機能と呼び出し制限",
-    "ru": "Возможности и ограничения запросов",
-    "hi": "क्षमताएँ और अनुरोध सीमाएँ",
-    "ms": "Keupayaan dan had permintaan",
-    "th": "ความสามารถและขีดจำกัดคำขอ"
-  },
   "最大上下文：{count} token": {
     "en": "Maximum context: {count} tokens",
     "ja": "最大コンテキスト：{count} トークン",
@@ -1406,22 +958,6 @@
     "hi": "अधिकतम संदर्भ: {count} टोकन",
     "ms": "Konteks maksimum: {count} token",
     "th": "บริบทสูงสุด: {count} tokens"
-  },
-  "输入类型": {
-    "en": "Input types",
-    "ja": "入力形式",
-    "ru": "Типы входных данных",
-    "hi": "इनपुट प्रकार",
-    "ms": "Jenis input",
-    "th": "ประเภทข้อมูลเข้า"
-  },
-  "未公布": {
-    "en": "Not published",
-    "ja": "未公開",
-    "ru": "Не опубликовано",
-    "hi": "प्रकाशित नहीं",
-    "ms": "Belum diterbitkan",
-    "th": "ยังไม่ประกาศ"
   },
   "流式输出": {
     "en": "Streaming output",
@@ -1447,46 +983,6 @@
     "ms": "Tidak disokong",
     "th": "ไม่รองรับ"
   },
-  "输入上限": {
-    "en": "Input limit",
-    "ja": "入力上限",
-    "ru": "Лимит входных данных",
-    "hi": "इनपुट सीमा",
-    "ms": "Had input",
-    "th": "ขีดจำกัดข้อมูลเข้า"
-  },
-  "输出上限": {
-    "en": "Output limit",
-    "ja": "出力上限",
-    "ru": "Лимит вывода",
-    "hi": "आउटपुट सीमा",
-    "ms": "Had output",
-    "th": "ขีดจำกัดผลลัพธ์"
-  },
-  "支持参数": {
-    "en": "Supported parameters",
-    "ja": "対応パラメーター",
-    "ru": "Поддерживаемые параметры",
-    "hi": "समर्थित पैरामीटर",
-    "ms": "Parameter yang disokong",
-    "th": "พารามิเตอร์ที่รองรับ"
-  },
-  "必填参数": {
-    "en": "Required parameters",
-    "ja": "必須パラメーター",
-    "ru": "Обязательные параметры",
-    "hi": "आवश्यक पैरामीटर",
-    "ms": "Parameter yang diperlukan",
-    "th": "พารามิเตอร์ที่จำเป็น"
-  },
-  "无额外必填参数": {
-    "en": "No additional required parameters",
-    "ja": "追加の必須パラメーターなし",
-    "ru": "Без дополнительных обязательных параметров",
-    "hi": "कोई अतिरिक्त आवश्यक पैरामीटर नहीं",
-    "ms": "Tiada parameter tambahan diperlukan",
-    "th": "ไม่มีพารามิเตอร์จำเป็นเพิ่มเติม"
-  },
   "{value0} 至 {value1}": {
     "en": "{value0} to {value1}",
     "ja": "{value0} ～ {value1}",
@@ -1494,22 +990,6 @@
     "hi": "{value0} से {value1}",
     "ms": "{value0} hingga {value1}",
     "th": "{value0} ถึง {value1}"
-  },
-  "经营方尚未公布更多能力参数，请在调用前核实所需能力。": {
-    "en": "The operator has not published further capability details. Verify the capabilities you need before making requests.",
-    "ja": "運営者による追加の機能情報は未公開です。呼び出し前に必要な機能をご確認ください。",
-    "ru": "Оператор ещё не опубликовал подробные параметры. Проверьте нужные возможности перед запросом.",
-    "hi": "संचालक ने क्षमता का अधिक विवरण प्रकाशित नहीं किया है। अनुरोध करने से पहले आवश्यक क्षमताएँ सत्यापित करें।",
-    "ms": "Pengendali belum menerbitkan butiran keupayaan lanjut. Sahkan keupayaan yang anda perlukan sebelum membuat permintaan.",
-    "th": "ผู้ดำเนินงานยังไม่เผยแพร่รายละเอียดความสามารถเพิ่มเติม โปรดตรวจสอบความสามารถที่ต้องการก่อนส่งคำขอ"
-  },
-  "经营方尚未公布这项能力的调用限制。": {
-    "en": "The operator has not published call limits for this capability.",
-    "ja": "運営者はこの機能の呼び出し制限をまだ公開していません。",
-    "ru": "Оператор ещё не опубликовал ограничения вызова для этой возможности.",
-    "hi": "संचालक ने इस क्षमता की कॉल सीमाएँ प्रकाशित नहीं की हैं।",
-    "ms": "Pengendali belum menerbitkan had panggilan untuk keupayaan ini.",
-    "th": "ผู้ดำเนินงานยังไม่เผยแพร่ขีดจำกัดการเรียกใช้ความสามารถนี้"
   },
   "计划变更 · {kind}": {
     "en": "Scheduled change · {kind}",
@@ -1558,22 +1038,6 @@
     "hi": "मॉडल और एकीकरण",
     "ms": "Model & integrasi",
     "th": "โมเดลและการเชื่อมต่อ"
-  },
-  "选择模型，复制接入代码，将品牌 API 连接到你的应用。": {
-    "en": "Choose a model, copy the code and connect the brand's API to your application.",
-    "ja": "モデルを選んで接続コードをコピーし、ブランド API をアプリに接続します。",
-    "ru": "Выберите модель, скопируйте код и подключите API бренда к приложению.",
-    "hi": "मॉडल चुनें, कोड कॉपी करें और ब्रांड की API अपने एप्लिकेशन से जोड़ें।",
-    "ms": "Pilih model, salin kod dan sambungkan API jenama kepada aplikasi anda.",
-    "th": "เลือกโมเดล คัดลอกโค้ด และเชื่อมต่อ API ของแบรนด์กับแอปพลิเคชันของคุณ"
-  },
-  "创建或管理 Key": {
-    "en": "Create or manage Keys",
-    "ja": "Key の作成・管理",
-    "ru": "Создать или настроить ключи",
-    "hi": "Key बनाएँ या प्रबंधित करें",
-    "ms": "Cipta atau urus Key",
-    "th": "สร้างหรือจัดการ Key"
   },
   "模型目录与价格": {
     "en": "Model catalog & pricing",
@@ -1631,14 +1095,6 @@
     "ms": "Gambaran keseluruhan perkhidmatan",
     "th": "ภาพรวมบริการ"
   },
-  "查看可用额度、接入应用，核对每一笔消费。": {
-    "en": "Check available credits, connect applications and track every charge.",
-    "ja": "利用可能クレジットを確認し、アプリを接続して、すべての利用料金を確認できます。",
-    "ru": "Проверяйте доступные кредиты, подключайте приложения и отслеживайте каждый расход.",
-    "hi": "उपलब्ध क्रेडिट जाँचें, एप्लिकेशन जोड़ें और हर शुल्क का पता लगाएँ।",
-    "ms": "Semak kredit tersedia, sambungkan aplikasi dan jejak setiap caj.",
-    "th": "ตรวจสอบเครดิตที่ใช้ได้ เชื่อมต่อแอปพลิเคชัน และติดตามการเรียกเก็บทุกรายการ"
-  },
   "购买套餐": {
     "en": "Buy a package",
     "ja": "プランを購入",
@@ -1686,62 +1142,6 @@
     "hi": "चल रहे अनुरोधों के लिए आरक्षित",
     "ms": "Dirizabkan untuk permintaan yang sedang diproses",
     "th": "สำรองสำหรับคำขอที่กำลังดำเนินการ"
-  },
-  "查看来源与到期记录": {
-    "en": "View sources and expiry records",
-    "ja": "出所と有効期限の記録を確認",
-    "ru": "Источники и сроки действия",
-    "hi": "स्रोत और समाप्ति रिकॉर्ड देखें",
-    "ms": "Lihat sumber dan rekod tamat tempoh",
-    "th": "ดูแหล่งที่มาและระเบียนวันหมดอายุ"
-  },
-  "用于购买与续费的 结算币种 余额": {
-    "en": "settlement currency balance for purchases and renewals",
-    "ja": "購入・更新用の 決済通貨 残高",
-    "ru": "валюта расчётов-баланс для покупок и продления",
-    "hi": "खरीद और नवीनीकरण के लिए निपटान मुद्रा शेष राशि",
-    "ms": "Baki mata wang penyelesaian untuk pembelian dan pembaharuan",
-    "th": "ยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีสำหรับการซื้อและต่ออายุ"
-  },
-  "另有占用": {
-    "en": "Also reserved: ",
-    "ja": "別途確保中：",
-    "ru": "Также зарезервировано: ",
-    "hi": "यह भी आरक्षित: ",
-    "ms": "Juga dirizabkan: ",
-    "th": "กันไว้เพิ่มเติม: "
-  },
-  "。支付余额不会自动兑换为调用额度。": {
-    "en": ". Payment balance is not automatically converted to model credits.",
-    "ja": "。支払残高は呼び出し用クレジットには自動交換されません。",
-    "ru": ". Платёжный баланс не конвертируется автоматически в кредиты для моделей.",
-    "hi": "। भुगतान शेष राशि अपने आप मॉडल क्रेडिट में नहीं बदलती।",
-    "ms": ". Baki pembayaran tidak ditukar secara automatik kepada kredit model.",
-    "th": "ยอดคงเหลือสำหรับชำระเงินไม่ถูกแปลงเป็นเครดิตโมเดลโดยอัตโนมัติ"
-  },
-  "充值余额": {
-    "en": "Top up balance",
-    "ja": "残高をチャージ",
-    "ru": "Пополнить баланс",
-    "hi": "शेष राशि टॉप-अप करें",
-    "ms": "Tambah nilai baki",
-    "th": "เติมยอดคงเหลือ"
-  },
-  "订单与到账": {
-    "en": "Orders & delivery",
-    "ja": "注文と反映",
-    "ru": "Заказы и зачисления",
-    "hi": "ऑर्डर और डिलीवरी",
-    "ms": "Pesanan & penyerahan",
-    "th": "คำสั่งซื้อและการส่งมอบ"
-  },
-  "当前没有可用调用额度。可购买套餐；已付款订单可在订单记录核对交付状态。": {
-    "en": "No model credits are available. Buy a package, or check delivery status in your order records if you have already paid.",
-    "ja": "現在、利用可能な呼び出しクレジットがありません。プランを購入するか、支払済みの場合は注文記録で付与状況を確認してください。",
-    "ru": "Доступных кредитов нет. Купите пакет; если уже оплатили, проверьте предоставление кредитов в заказах.",
-    "hi": "कोई मॉडल क्रेडिट उपलब्ध नहीं है। पैकेज खरीदें, या भुगतान कर चुके हों तो ऑर्डर रिकॉर्ड में डिलीवरी स्थिति जाँचें।",
-    "ms": "Tiada kredit model tersedia. Beli pakej, atau semak status penyerahan dalam rekod pesanan jika anda sudah membayar.",
-    "th": "ไม่มีเครดิตโมเดลที่ใช้ได้ โปรดซื้อแพ็กเกจ หรือหากชำระเงินแล้วให้ตรวจสอบสถานะส่งมอบในระเบียนคำสั่งซื้อ"
   },
   "查看订单": {
     "en": "View orders",
@@ -1855,14 +1255,6 @@
     "ms": "ATG tersedia. Anda boleh mencipta atau menggunakan Key.",
     "th": "มี ATG ที่ใช้ได้ คุณสร้างหรือใช้ Key ได้"
   },
-  "购买套餐，成功交付后额度即可用于调用。": {
-    "en": "Buy a package; credits become available after successful delivery.",
-    "ja": "プランを購入し、付与が完了すると呼び出しに使用できます。",
-    "ru": "Купите пакет; кредиты доступны после успешного предоставления.",
-    "hi": "पैकेज खरीदें; सफल डिलीवरी के बाद क्रेडिट उपलब्ध होंगे।",
-    "ms": "Beli pakej; kredit tersedia selepas penyerahan berjaya.",
-    "th": "ซื้อแพ็กเกจ เครดิตจะใช้ได้หลังส่งมอบสำเร็จ"
-  },
   "额度状态未读取，请先核实资产。": {
     "en": "Credits have not loaded. Verify your assets first.",
     "ja": "クレジット情報を取得できていません。先に資産を確認してください。",
@@ -1870,14 +1262,6 @@
     "hi": "क्रेडिट लोड नहीं हुए। पहले अपनी परिसंपत्तियाँ सत्यापित करें।",
     "ms": "Kredit belum dimuatkan. Sahkan aset anda dahulu.",
     "th": "ยังไม่โหลดเครดิต โปรดตรวจสอบสินทรัพย์ก่อน"
-  },
-  "查看套餐": {
-    "en": "View packages",
-    "ja": "プランを見る",
-    "ru": "Посмотреть пакеты",
-    "hi": "पैकेज देखें",
-    "ms": "Lihat pakej",
-    "th": "ดูแพ็กเกจ"
   },
   "创建并保存 API Key": {
     "en": "Create and save an API Key",
@@ -1935,54 +1319,6 @@
     "ms": "API Base URL jenama",
     "th": "API Base URL ของแบรนด์"
   },
-  "套餐与下一次续费": {
-    "en": "Packages & next renewal",
-    "ja": "プランと次回の更新",
-    "ru": "Пакеты и следующее продление",
-    "hi": "पैकेज और अगला नवीनीकरण",
-    "ms": "Pakej & pembaharuan seterusnya",
-    "th": "แพ็กเกจและการต่ออายุครั้งถัดไป"
-  },
-  "管理全部": {
-    "en": "Manage all",
-    "ja": "すべて管理",
-    "ru": "Управлять всеми",
-    "hi": "सभी प्रबंधित करें",
-    "ms": "Urus semua",
-    "th": "จัดการทั้งหมด"
-  },
-  "最近到期时间": {
-    "en": "Next expiry",
-    "ja": "次の有効期限",
-    "ru": "Ближайшее окончание срока",
-    "hi": "अगली समाप्ति",
-    "ms": "Tamat tempoh seterusnya",
-    "th": "วันหมดอายุถัดไป"
-  },
-  "购买剩余": {
-    "en": "Purchased remaining",
-    "ja": "購入分の残り",
-    "ru": "Остаток купленных",
-    "hi": "शेष खरीदा गया",
-    "ms": "Baki yang dibeli",
-    "th": "ยอดที่ซื้อคงเหลือ"
-  },
-  "赠送剩余": {
-    "en": "Bonus remaining",
-    "ja": "付与分の残り",
-    "ru": "Остаток бонусных",
-    "hi": "शेष बोनस",
-    "ms": "Baki bonus",
-    "th": "ยอดของแถมคงเหลือ"
-  },
-  "到期续费：": {
-    "en": "Renew at expiry: ",
-    "ja": "期限時の更新：",
-    "ru": "Продление по окончании: ",
-    "hi": "समाप्ति पर नवीनीकरण: ",
-    "ms": "Perbaharui pada tamat tempoh: ",
-    "th": "ต่ออายุเมื่อหมดอายุ: "
-  },
   "已开启": {
     "en": "Enabled",
     "ja": "有効",
@@ -1998,62 +1334,6 @@
     "hi": "सक्षम नहीं",
     "ms": "Tidak diaktifkan",
     "th": "ยังไม่เปิดใช้"
-  },
-  "续费条款已变化，需要你重新确认。": {
-    "en": "Renewal terms have changed and need your confirmation.",
-    "ja": "更新条件が変更されました。再確認が必要です。",
-    "ru": "Условия продления изменились и требуют подтверждения.",
-    "hi": "नवीनीकरण शर्तें बदली हैं और आपकी पुष्टि आवश्यक है।",
-    "ms": "Terma pembaharuan telah berubah dan memerlukan pengesahan anda.",
-    "th": "เงื่อนไขต่ออายุเปลี่ยนแล้วและต้องได้รับการยืนยันจากคุณ"
-  },
-  "核对套餐与续费设置": {
-    "en": "Check packages and renewal settings",
-    "ja": "プランと更新設定を確認",
-    "ru": "Проверить пакеты и настройки продления",
-    "hi": "पैकेज और नवीनीकरण सेटिंग जाँचें",
-    "ms": "Semak pakej dan tetapan pembaharuan",
-    "th": "ตรวจสอบแพ็กเกจและการตั้งค่าต่ออายุ"
-  },
-  "当前没有即将到期的限时套餐": {
-    "en": "No time-limited packages expire soon",
-    "ja": "まもなく期限を迎える期間限定プランはありません",
-    "ru": "Нет срочных пакетов с близким окончанием",
-    "hi": "कोई सीमित अवधि पैकेज जल्द समाप्त नहीं होगा",
-    "ms": "Tiada pakej terhad masa yang akan tamat tidak lama lagi",
-    "th": "ไม่มีแพ็กเกจจำกัดเวลาที่จะหมดอายุเร็ว ๆ นี้"
-  },
-  "当前没有有效套餐": {
-    "en": "No active packages",
-    "ja": "有効なプランがありません",
-    "ru": "Нет действующих пакетов",
-    "hi": "कोई सक्रिय पैकेज नहीं",
-    "ms": "Tiada pakej aktif",
-    "th": "ไม่มีแพ็กเกจที่ใช้งานอยู่"
-  },
-  "不限时套餐及全部历史可在套餐页查看。": {
-    "en": "View unlimited packages and the full history on the packages page.",
-    "ja": "無期限プランと全履歴はプランページで確認できます。",
-    "ru": "Бессрочные пакеты и полная история доступны на странице пакетов.",
-    "hi": "पैकेज पृष्ठ पर असीमित पैकेज और पूरा इतिहास देखें।",
-    "ms": "Lihat pakej tanpa had dan sejarah penuh pada halaman pakej.",
-    "th": "ดูแพ็กเกจไม่จำกัดเวลาและประวัติทั้งหมดในหน้าแพ็กเกจ"
-  },
-  "选择套餐后按需购买，已有赠送额度仍按其来源规则使用。": {
-    "en": "Choose a package when needed. Existing bonus credits continue under their source rules.",
-    "ja": "必要に応じてプランを購入できます。すでにある付与クレジットは各出所のルールに従って利用できます。",
-    "ru": "Покупайте пакеты по мере необходимости. Имеющиеся бонусные кредиты действуют по правилам своих источников.",
-    "hi": "ज़रूरत होने पर पैकेज चुनें। मौजूदा बोनस क्रेडिट अपने स्रोत नियमों के तहत जारी रहते हैं।",
-    "ms": "Pilih pakej apabila diperlukan. Kredit bonus sedia ada terus mengikut peraturan sumbernya.",
-    "th": "เลือกแพ็กเกจเมื่อจำเป็น เครดิตของแถมที่มีอยู่ยังเป็นไปตามกฎแหล่งที่มา"
-  },
-  "到期不会结转剩余额度，提前用完也不会提前自动续费。账户中多份套餐分别保留有效期。": {
-    "en": "Unused credits do not roll over at expiry, and early exhaustion does not trigger early renewal. Each package in the account keeps its own validity period.",
-    "ja": "期限切れの残りは繰り越されず、早く使い切っても自動更新は前倒しされません。アカウント内の各プランはそれぞれの有効期間を維持します。",
-    "ru": "Неиспользованные кредиты не переносятся, а досрочное исчерпание не запускает раннее продление. Каждый пакет сохраняет собственный срок.",
-    "hi": "अप्रयुक्त क्रेडिट समाप्ति पर आगे नहीं जाते और जल्दी समाप्त होने से नवीनीकरण जल्दी शुरू नहीं होता। खाते का प्रत्येक पैकेज अपनी वैधता अवधि रखता है।",
-    "ms": "Kredit yang belum digunakan tidak dibawa ke hadapan pada tamat tempoh, dan kehabisan awal tidak mencetuskan pembaharuan awal. Setiap pakej dalam akaun mengekalkan tempoh sahnya sendiri.",
-    "th": "เครดิตที่เหลือไม่ทบไปเมื่อหมดอายุ และการใช้หมดก่อนเวลาไม่ทำให้ต่ออายุก่อน แต่ละแพ็กเกจในบัญชีมีอายุแยกกัน"
   },
   "最近调用": {
     "en": "Recent requests",
@@ -2111,134 +1391,6 @@
     "ms": "Jemput rakan & jana pendapatan",
     "th": "เชิญเพื่อนและรับรายได้"
   },
-  "每个正式客户都有邀请链接。可用佣金": {
-    "en": "Every registered customer has an invite link. Available commission: ",
-    "ja": "正式登録済みの顧客には招待リンクがあります。利用可能コミッション：",
-    "ru": "У каждого зарегистрированного клиента есть ссылка приглашения. Доступная комиссия: ",
-    "hi": "प्रत्येक पंजीकृत ग्राहक के पास आमंत्रण लिंक है। उपलब्ध कमीशन: ",
-    "ms": "Setiap pelanggan berdaftar mempunyai pautan jemputan. Komisen tersedia: ",
-    "th": "ลูกค้าที่ลงทะเบียนทุกคนมีลิงก์เชิญ ค่าคอมมิชชันที่ใช้ได้: "
-  },
-  "，待确认冻结": {
-    "en": "; frozen pending confirmation: ",
-    "ja": "、確認待ち凍結額：",
-    "ru": "; заморожено до подтверждения: ",
-    "hi": "; पुष्टि लंबित होने से फ़्रीज़: ",
-    "ms": "; dibekukan menunggu pengesahan: ",
-    "th": "; ระงับรอการยืนยัน: "
-  },
-  "查看邀请链接、资格与佣金": {
-    "en": "View invite link, qualification and commission",
-    "ja": "招待リンク・資格・コミッションを確認",
-    "ru": "Ссылка приглашения, право на продвижение и комиссия",
-    "hi": "आमंत्रण लिंक, पात्रता और कमीशन देखें",
-    "ms": "Lihat pautan jemputan, kelayakan dan komisen",
-    "th": "ดูลิงก์เชิญ คุณสมบัติ และค่าคอมมิชชัน"
-  },
-  "套餐与资金": {
-    "en": "Packages & funds",
-    "ja": "プランと資金",
-    "ru": "Пакеты и средства",
-    "hi": "पैकेज और निधि",
-    "ms": "Pakej & dana",
-    "th": "แพ็กเกจและเงิน"
-  },
-  "选择通用额度套餐，确认本次权益与支付方式。购买后可接入任一已开放模型。": {
-    "en": "Choose a shared-credit package and confirm the credits and payment method. After purchase, use any available model.",
-    "ja": "共通クレジットのプランを選び、特典と支払方法を確認します。購入後は公開されている任意のモデルを利用できます。",
-    "ru": "Выберите пакет общих кредитов и подтвердите его состав и оплату. После покупки доступны любые открытые модели.",
-    "hi": "साझा क्रेडिट पैकेज चुनें और क्रेडिट तथा भुगतान विधि की पुष्टि करें। खरीद के बाद कोई भी उपलब्ध मॉडल उपयोग करें।",
-    "ms": "Pilih pakej kredit bersama dan sahkan kredit serta kaedah pembayaran. Selepas pembelian, gunakan mana-mana model yang tersedia.",
-    "th": "เลือกแพ็กเกจเครดิตร่วมและยืนยันเครดิตกับวิธีชำระเงิน หลังซื้อใช้โมเดลที่พร้อมใช้งานได้"
-  },
-  "查看订单与到账": {
-    "en": "View orders and delivery",
-    "ja": "注文と反映を確認",
-    "ru": "Заказы и зачисления",
-    "hi": "ऑर्डर और डिलीवरी देखें",
-    "ms": "Lihat pesanan dan penyerahan",
-    "th": "ดูคำสั่งซื้อและการส่งมอบ"
-  },
-  "充值支付余额": {
-    "en": "Top up payment balance",
-    "ja": "支払残高をチャージ",
-    "ru": "Пополнить платёжный баланс",
-    "hi": "भुगतान शेष राशि टॉप-अप करें",
-    "ms": "Tambah nilai baki pembayaran",
-    "th": "เติมยอดคงเหลือสำหรับชำระเงิน"
-  },
-  "为后续购买与续费备款": {
-    "en": "Prepare funds for future purchases and renewals",
-    "ja": "今後の購入・更新用に入金",
-    "ru": "Подготовить средства для покупок и продления",
-    "hi": "भविष्य की खरीद और नवीनीकरण के लिए निधि तैयार करें",
-    "ms": "Sediakan dana untuk pembelian dan pembaharuan masa depan",
-    "th": "เตรียมเงินสำหรับการซื้อและต่ออายุในอนาคต"
-  },
-  "额度与到期记录": {
-    "en": "Credits & expiry records",
-    "ja": "クレジットと期限の記録",
-    "ru": "Кредиты и сроки действия",
-    "hi": "क्रेडिट और समाप्ति रिकॉर्ड",
-    "ms": "Rekod kredit & tamat tempoh",
-    "th": "เครดิตและระเบียนวันหมดอายุ"
-  },
-  "查看购买、赠送及来源": {
-    "en": "View purchased credits, bonuses and sources",
-    "ja": "購入分・付与分・出所を確認",
-    "ru": "Купленные кредиты, бонусы и источники",
-    "hi": "खरीदे गए क्रेडिट, बोनस और स्रोत देखें",
-    "ms": "Lihat kredit yang dibeli, bonus dan sumber",
-    "th": "ดูเครดิตที่ซื้อ ของแถม และแหล่งที่มา"
-  },
-  "结算币种 余额退款": {
-    "en": "settlement currency balance refund",
-    "ja": "決済通貨 残高の返金",
-    "ru": "Возврат валюта расчётов-баланса",
-    "hi": "निपटान मुद्रा शेष राशि धनवापसी",
-    "ms": "Bayaran balik baki mata wang penyelesaian",
-    "th": "การคืนยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชี"
-  },
-  "退回未使用且未占用余额": {
-    "en": "Return unused and unreserved balance",
-    "ja": "未使用・未確保の残高を返金",
-    "ru": "Вернуть неиспользованный и незарезервированный остаток",
-    "hi": "अप्रयुक्त और अनारक्षित शेष राशि लौटाएँ",
-    "ms": "Pulangkan baki yang belum digunakan dan belum dirizabkan",
-    "th": "คืนยอดคงเหลือที่ยังไม่ใช้และไม่ถูกกันไว้"
-  },
-  "购买通用套餐": {
-    "en": "Buy shared-credit packages",
-    "ja": "共通クレジットのプランを購入",
-    "ru": "Купить пакет общих кредитов",
-    "hi": "साझा क्रेडिट पैकेज खरीदें",
-    "ms": "Beli pakej kredit bersama",
-    "th": "ซื้อแพ็กเกจเครดิตร่วม"
-  },
-  "可直接购包，无须预先充值": {
-    "en": "Buy directly without topping up first",
-    "ja": "事前チャージなしで直接購入可能",
-    "ru": "Можно купить без предварительного пополнения",
-    "hi": "पहले टॉप-अप किए बिना सीधे खरीदें",
-    "ms": "Beli terus tanpa tambah nilai dahulu",
-    "th": "ซื้อโดยตรงได้โดยไม่ต้องเติมเงินก่อน"
-  },
-  "暂无可购买套餐": {
-    "en": "No packages available to buy",
-    "ja": "購入可能なプランがありません",
-    "ru": "Нет пакетов для покупки",
-    "hi": "खरीदने के लिए कोई पैकेज उपलब्ध नहीं",
-    "ms": "Tiada pakej tersedia untuk dibeli",
-    "th": "ไม่มีแพ็กเกจที่ซื้อได้"
-  },
-  "经营方完成商品、收款及履约配置后开放购买，已有权益仍可在下方查询。": {
-    "en": "Purchases open after the operator configures products, payments and delivery. Existing credits remain visible below.",
-    "ja": "運営者による商品、決済、付与の設定後に購入できます。既存の特典は以下で引き続き確認できます。",
-    "ru": "Покупка откроется после настройки продуктов, платежей и предоставления кредитов оператором. Имеющиеся пакеты доступны ниже.",
-    "hi": "संचालक द्वारा उत्पाद, भुगतान और डिलीवरी कॉन्फ़िगर करने के बाद खरीद खुलेगी। मौजूदा क्रेडिट नीचे दिखते रहेंगे।",
-    "ms": "Pembelian dibuka selepas pengendali mengkonfigurasi produk, pembayaran dan penyerahan. Kredit sedia ada masih kelihatan di bawah.",
-    "th": "เปิดขายหลังผู้ดำเนินงานตั้งค่าผลิตภัณฑ์ การชำระเงิน และการส่งมอบ เครดิตที่มีอยู่ยังแสดงด้านล่าง"
-  },
   "购买额度": {
     "en": "Purchased credits",
     "ja": "購入クレジット",
@@ -2254,78 +1406,6 @@
     "hi": "पैकेज बोनस",
     "ms": "Bonus pakej",
     "th": "ของแถมแพ็กเกจ"
-  },
-  "可授权到期续费": {
-    "en": "Renewal at expiry can be authorized",
-    "ja": "期限時の自動更新を設定可能",
-    "ru": "Доступно разрешение на продление",
-    "hi": "समाप्ति पर नवीनीकरण अधिकृत किया जा सकता है",
-    "ms": "Pembaharuan pada tamat tempoh boleh dibenarkan",
-    "th": "สามารถอนุญาตการต่ออายุเมื่อหมดอายุ"
-  },
-  "单次购买": {
-    "en": "One-time purchase",
-    "ja": "単発購入",
-    "ru": "Разовая покупка",
-    "hi": "एक बार की खरीद",
-    "ms": "Pembelian sekali sahaja",
-    "th": "ซื้อครั้งเดียว"
-  },
-  "已选择 · 查看本次购买": {
-    "en": "Selected · Review this purchase",
-    "ja": "選択済み · 今回の購入を確認",
-    "ru": "Выбрано · Проверить покупку",
-    "hi": "चयनित · इस खरीद की समीक्षा करें",
-    "ms": "Dipilih · Semak pembelian ini",
-    "th": "เลือกแล้ว · ตรวจสอบการซื้อครั้งนี้"
-  },
-  "选择此套餐": {
-    "en": "Choose this package",
-    "ja": "このプランを選択",
-    "ru": "Выбрать пакет",
-    "hi": "यह पैकेज चुनें",
-    "ms": "Pilih pakej ini",
-    "th": "เลือกแพ็กเกจนี้"
-  },
-  "链接中的套餐当前不可购买，请选择目录中的可用套餐。": {
-    "en": "The package in the link is not currently available. Choose an available package from the catalog.",
-    "ja": "リンク先のプランは現在購入できません。一覧から購入可能なプランを選択してください。",
-    "ru": "Пакет по ссылке сейчас недоступен. Выберите доступный пакет из каталога.",
-    "hi": "लिंक वाला पैकेज अभी उपलब्ध नहीं है। कैटलॉग से उपलब्ध पैकेज चुनें।",
-    "ms": "Pakej dalam pautan ini tidak tersedia sekarang. Pilih pakej yang tersedia daripada katalog.",
-    "th": "แพ็กเกจในลิงก์ไม่พร้อมให้ซื้อ โปรดเลือกแพ็กเกจที่ใช้ได้จากแค็ตตาล็อก"
-  },
-  "我的套餐与续费": {
-    "en": "My packages & renewals",
-    "ja": "自分のプランと更新",
-    "ru": "Мои пакеты и продления",
-    "hi": "मेरे पैकेज और नवीनीकरण",
-    "ms": "Pakej & pembaharuan saya",
-    "th": "แพ็กเกจและการต่ออายุของฉัน"
-  },
-  "查看所有额度来源": {
-    "en": "View all credit sources",
-    "ja": "すべてのクレジットの出所を確認",
-    "ru": "Все источники кредитов",
-    "hi": "सभी क्रेडिट स्रोत देखें",
-    "ms": "Lihat semua sumber kredit",
-    "th": "ดูแหล่งเครดิตทั้งหมด"
-  },
-  "还没有已交付套餐": {
-    "en": "No delivered packages yet",
-    "ja": "付与済みのプランはまだありません",
-    "ru": "Предоставленных пакетов пока нет",
-    "hi": "अभी कोई पैकेज डिलीवर नहीं हुआ",
-    "ms": "Belum ada pakej yang diserahkan",
-    "th": "ยังไม่มีแพ็กเกจที่ส่งมอบ"
-  },
-  "完成付款并交付后，剩余额度、有效期与续费设置会显示在这里。": {
-    "en": "Remaining credits, validity and renewal settings appear here after payment and delivery.",
-    "ja": "支払と付与が完了すると、残高、有効期間、更新設定がここに表示されます。",
-    "ru": "После оплаты и предоставления здесь появятся остаток кредитов, срок действия и настройки продления.",
-    "hi": "भुगतान और डिलीवरी के बाद शेष क्रेडिट, वैधता और नवीनीकरण सेटिंग यहाँ दिखेंगी।",
-    "ms": "Baki kredit, tempoh sah dan tetapan pembaharuan dipaparkan di sini selepas pembayaran dan penyerahan.",
-    "th": "เครดิตคงเหลือ อายุ และการตั้งค่าต่ออายุจะแสดงที่นี่หลังชำระเงินและส่งมอบ"
   },
   "生效时间": {
     "en": "Effective from",
@@ -2351,230 +1431,6 @@
     "ms": "Tiada tamat tempoh",
     "th": "ไม่มีวันหมดอายุ"
   },
-  "权益编号": {
-    "en": "Credit grant ID",
-    "ja": "特典 ID",
-    "ru": "ID предоставления кредитов",
-    "hi": "क्रेडिट अनुदान ID",
-    "ms": "ID pemberian kredit",
-    "th": "ID การให้เครดิต"
-  },
-  "购买、到期与退款规则": {
-    "en": "Purchases, expiry and refunds",
-    "ja": "購入・期限・返金のルール",
-    "ru": "Покупка, срок действия и возврат",
-    "hi": "खरीद, समाप्ति और धनवापसी",
-    "ms": "Pembelian, tamat tempoh dan bayaran balik",
-    "th": "การซื้อ การหมดอายุ และการคืนเงิน"
-  },
-  "每次成功交付形成独立权益和有效期。月、季、年按交付日起的日历期间计算；多份套餐可以并存，正常到期余量不结转，提前用完不会提前自动续费。": {
-    "en": "Each successful delivery creates a separate credit grant and validity period. Monthly, quarterly and annual terms follow calendar durations from delivery. Packages can coexist; unused credits do not roll over at normal expiry, and early exhaustion does not trigger early renewal.",
-    "ja": "付与ごとに独立した特典と有効期間が生じます。月・四半期・年は付与日から暦で計算されます。複数プランは併存でき、期限切れの残りは繰り越されず、早期消化で自動更新が前倒しされることもありません。",
-    "ru": "Каждое предоставление создаёт отдельные кредиты и срок. Месяц, квартал и год исчисляются по календарю от даты предоставления. Пакеты могут действовать одновременно; остаток не переносится, досрочное исчерпание не вызывает раннего продления.",
-    "hi": "हर सफल डिलीवरी से अलग क्रेडिट अनुदान और वैधता अवधि बनती है। मासिक, तिमाही और वार्षिक अवधि डिलीवरी से कैलेंडर अवधि का पालन करती हैं। पैकेज साथ रह सकते हैं; अप्रयुक्त क्रेडिट सामान्य समाप्ति पर आगे नहीं जाते और जल्दी समाप्त होने से नवीनीकरण जल्दी शुरू नहीं होता।",
-    "ms": "Setiap penyerahan yang berjaya mewujudkan pemberian kredit dan tempoh sah berasingan. Tempoh bulanan, suku tahunan dan tahunan mengikut tempoh kalendar dari penyerahan. Pakej boleh wujud bersama; kredit yang belum digunakan tidak dibawa ke hadapan pada tamat tempoh biasa, dan kehabisan awal tidak mencetuskan pembaharuan awal.",
-    "th": "การส่งมอบสำเร็จแต่ละครั้งสร้างเครดิตและอายุแยกกัน ระยะรายเดือน รายไตรมาส และรายปีนับตามปฏิทินจากวันส่งมอบ แพ็กเกจอยู่ร่วมกันได้ เครดิตที่เหลือไม่ทบไปเมื่อหมดอายุตามปกติ และการใช้หมดก่อนเวลาไม่ทำให้ต่ออายุก่อน"
-  },
-  "套餐不提供一般性退款。重复、错误交易、未交付或无法履约的问题通过异常流程办理；未使用且未占用的 结算币种 支付余额可申请退回。": {
-    "en": "Packages do not offer general refunds. Duplicate or incorrect transactions, non-delivery and inability to fulfill are handled through the exception process. Unused, unreserved settlement currency balance can be refunded.",
-    "ja": "プランの通常返金はありません。重複・誤取引、未付与、履行不能は例外対応で処理します。未使用・未確保の 決済通貨 支払残高は返金を申請できます。",
-    "ru": "Обычный возврат пакетов не предусмотрен. Дубли, ошибочные транзакции, непредоставление и невозможность исполнения решаются через разбор исключений. Неиспользованный и незарезервированный валюта расчётов-баланс можно вернуть.",
-    "hi": "पैकेज पर सामान्य धनवापसी नहीं है। दोहरे या गलत लेनदेन, डिलीवरी न होने और पूर्ति में असमर्थता अपवाद प्रक्रिया से संभाली जाती है। अप्रयुक्त, अनारक्षित निपटान मुद्रा शेष राशि लौटाई जा सकती है।",
-    "ms": "Pakej tidak menawarkan bayaran balik umum. Transaksi berulang atau salah, bukan penyerahan dan ketidakupayaan memenuhi perkhidmatan diurus melalui proses pengecualian. Baki mata wang penyelesaian yang belum digunakan dan belum dirizabkan boleh dibayar balik.",
-    "th": "แพ็กเกจไม่มีการคืนเงินทั่วไป ธุรกรรมซ้ำหรือผิดพลาด การไม่ส่งมอบ และการไม่สามารถปฏิบัติตามข้อตกลงจัดการผ่านกระบวนการข้อผิดพลาด ยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีที่ยังไม่ใช้และไม่ถูกกันไว้ขอคืนได้"
-  },
-  "购买进度": {
-    "en": "Purchase progress",
-    "ja": "購入の進捗",
-    "ru": "Этапы покупки",
-    "hi": "खरीद की प्रगति",
-    "ms": "Kemajuan pembelian",
-    "th": "ความคืบหน้าการซื้อ"
-  },
-  "1 · 已选": {
-    "en": "1 · Selected",
-    "ja": "1 · 選択済み",
-    "ru": "1 · Выбрано",
-    "hi": "1 · चुना गया",
-    "ms": "1 · Dipilih",
-    "th": "1 · เลือกแล้ว"
-  },
-  "2 · 核对活动与成交条款": {
-    "en": "2 · Review offers and terms",
-    "ja": "2 · キャンペーンと取引条件を確認",
-    "ru": "2 · Проверить акции и условия",
-    "hi": "2 · ऑफ़र और शर्तों की समीक्षा",
-    "ms": "2 · Semak tawaran dan terma",
-    "th": "2 · ตรวจสอบข้อเสนอและเงื่อนไข"
-  },
-  "3 · 确认支付与到账": {
-    "en": "3 · Confirm payment and delivery",
-    "ja": "3 · 支払と反映を確認",
-    "ru": "3 · Подтвердить оплату и зачисление",
-    "hi": "3 · भुगतान और डिलीवरी की पुष्टि",
-    "ms": "3 · Sahkan pembayaran dan penyerahan",
-    "th": "3 · ยืนยันการชำระเงินและส่งมอบ"
-  },
-  "确认本次购买": {
-    "en": "Confirm this purchase",
-    "ja": "今回の購入を確認",
-    "ru": "Подтвердить покупку",
-    "hi": "इस खरीद की पुष्टि करें",
-    "ms": "Sahkan pembelian ini",
-    "th": "ยืนยันการซื้อครั้งนี้"
-  },
-  "活动可选。核实报价后统一展示最终价格、权益和有效期。": {
-    "en": "Offers are optional. The final price, credits and validity appear together after quote verification.",
-    "ja": "キャンペーン利用は任意です。見積もり確認後、最終価格、特典、有効期間をまとめて表示します。",
-    "ru": "Акции необязательны. Итоговая цена, кредиты и срок будут показаны после проверки расчёта.",
-    "hi": "ऑफ़र वैकल्पिक हैं। कोटेशन सत्यापन के बाद अंतिम मूल्य, क्रेडिट और वैधता साथ दिखते हैं।",
-    "ms": "Tawaran adalah pilihan. Harga akhir, kredit dan tempoh sah dipaparkan bersama selepas pengesahan sebut harga.",
-    "th": "ข้อเสนอเป็นทางเลือก ราคาสุดท้าย เครดิต และอายุจะแสดงพร้อมกันหลังตรวจสอบใบเสนอราคา"
-  },
-  "经营方套餐活动": {
-    "en": "Operator package campaign",
-    "ja": "運営者のプランキャンペーン",
-    "ru": "Кампания пакета от оператора",
-    "hi": "संचालक पैकेज अभियान",
-    "ms": "Kempen pakej pengendali",
-    "th": "แคมเปญแพ็กเกจผู้ดำเนินงาน"
-  },
-  "直属邀请 KOL 活动": {
-    "en": "Direct inviter's KOL campaign",
-    "ja": "直接招待した KOL のキャンペーン",
-    "ru": "Кампания пригласившего вас KOL",
-    "hi": "प्रत्यक्ष आमंत्रक का KOL अभियान",
-    "ms": "Kempen KOL pengundang langsung",
-    "th": "แคมเปญ KOL ของผู้เชิญโดยตรง"
-  },
-  "不使用本类活动": {
-    "en": "Do not use this type of offer",
-    "ja": "この種類のキャンペーンを使わない",
-    "ru": "Не использовать акции этого типа",
-    "hi": "इस प्रकार का ऑफ़र उपयोग न करें",
-    "ms": "Jangan gunakan tawaran jenis ini",
-    "th": "ไม่ใช้ข้อเสนอประเภทนี้"
-  },
-  "正在加载可用活动，也可以不使用活动继续购买。": {
-    "en": "Loading available offers. You can also continue without an offer.",
-    "ja": "利用可能なキャンペーンを読込中です。使わずに購入を続けることもできます。",
-    "ru": "Загрузка акций. Можно продолжить покупку без акции.",
-    "hi": "उपलब्ध ऑफ़र लोड हो रहे हैं। आप बिना ऑफ़र के भी जारी रख सकते हैं।",
-    "ms": "Memuatkan tawaran tersedia. Anda juga boleh meneruskan tanpa tawaran.",
-    "th": "กำลังโหลดข้อเสนอที่ใช้ได้ คุณดำเนินการต่อโดยไม่ใช้ข้อเสนอได้"
-  },
-  "活动暂不可用，可重试或按不使用活动的条款继续。": {
-    "en": "Offers are temporarily unavailable. Retry or continue without an offer.",
-    "ja": "キャンペーンは一時的に利用できません。再試行するか、使わずに続けてください。",
-    "ru": "Акции временно недоступны. Повторите попытку или продолжите без акции.",
-    "hi": "ऑफ़र अस्थायी रूप से अनुपलब्ध हैं। फिर प्रयास करें या बिना ऑफ़र जारी रखें।",
-    "ms": "Tawaran tidak tersedia buat sementara waktu. Cuba semula atau teruskan tanpa tawaran.",
-    "th": "ข้อเสนอไม่พร้อมใช้งานชั่วคราว ลองอีกครั้งหรือดำเนินการต่อโดยไม่ใช้ข้อเสนอ"
-  },
-  "所选活动未开放组合，请只保留一种。": {
-    "en": "These offers cannot be combined. Keep only one.",
-    "ja": "選択したキャンペーンは併用できません。いずれか一つにしてください。",
-    "ru": "Выбранные акции нельзя совмещать. Оставьте одну.",
-    "hi": "ये ऑफ़र संयुक्त नहीं हो सकते। केवल एक रखें।",
-    "ms": "Tawaran ini tidak boleh digabungkan. Kekalkan satu sahaja.",
-    "th": "ข้อเสนอเหล่านี้ใช้ร่วมกันไม่ได้ โปรดเลือกเพียงหนึ่งรายการ"
-  },
-  "正在核实报价…": {
-    "en": "Verifying quote…",
-    "ja": "見積もりを確認中…",
-    "ru": "Проверка расчёта…",
-    "hi": "कोटेशन सत्यापित हो रहा है…",
-    "ms": "Mengesahkan sebut harga…",
-    "th": "กำลังตรวจสอบใบเสนอราคา…"
-  },
-  "重试原报价": {
-    "en": "Retry original quote",
-    "ja": "元の見積もりを再試行",
-    "ru": "Повторить исходный расчёт",
-    "hi": "मूल कोटेशन का फिर प्रयास करें",
-    "ms": "Cuba semula sebut harga asal",
-    "th": "ลองตรวจสอบใบเสนอราคาเดิมอีกครั้ง"
-  },
-  "继续，核对成交条款": {
-    "en": "Continue to review terms",
-    "ja": "続けて取引条件を確認",
-    "ru": "Продолжить к проверке условий",
-    "hi": "शर्तों की समीक्षा के लिए जारी रखें",
-    "ms": "Teruskan untuk menyemak terma",
-    "th": "ดำเนินการต่อเพื่อตรวจสอบเงื่อนไข"
-  },
-  "本次报价结果待核实，重试将沿用原选择。": {
-    "en": "This quote is being verified. Retrying keeps your original choices.",
-    "ja": "見積もり結果を確認中です。再試行では元の選択を使用します。",
-    "ru": "Результат расчёта проверяется. При повторе сохраняется исходный выбор.",
-    "hi": "यह कोटेशन सत्यापित हो रहा है। फिर प्रयास करने पर आपके मूल विकल्प बने रहेंगे।",
-    "ms": "Sebut harga ini sedang disahkan. Percubaan semula mengekalkan pilihan asal anda.",
-    "th": "กำลังตรวจสอบใบเสนอราคานี้ การลองอีกครั้งจะใช้ตัวเลือกเดิมของคุณ"
-  },
-  "订单已建立。请按下方状态完成支付与到账核实。": {
-    "en": "Order created. Use the status below to complete payment and verify delivery.",
-    "ja": "注文を作成しました。以下の状態を確認して支払と反映確認を完了してください。",
-    "ru": "Заказ создан. Завершите оплату и проверьте зачисление по статусу ниже.",
-    "hi": "ऑर्डर बनाया गया। भुगतान पूरा करने और डिलीवरी सत्यापित करने के लिए नीचे की स्थिति उपयोग करें।",
-    "ms": "Pesanan dicipta. Gunakan status di bawah untuk menyelesaikan pembayaran dan mengesahkan penyerahan.",
-    "th": "สร้างคำสั่งซื้อแล้ว ใช้สถานะด้านล่างเพื่อชำระเงินและตรวจสอบการส่งมอบ"
-  },
-  "本次成交摘要": {
-    "en": "Purchase summary",
-    "ja": "今回の取引概要",
-    "ru": "Сводка покупки",
-    "hi": "खरीद सारांश",
-    "ms": "Ringkasan pembelian",
-    "th": "สรุปการซื้อ"
-  },
-  "含相关税费 · 实际经营方": {
-    "en": "Applicable taxes included · Operator",
-    "ja": "関連税金込み · 実際の運営者",
-    "ru": "Налоги включены · Оператор",
-    "hi": "लागू कर शामिल · संचालक",
-    "ms": "Termasuk cukai berkenaan · Pengendali",
-    "th": "รวมภาษีที่เกี่ยวข้อง · ผู้ดำเนินงาน"
-  },
-  "经营方活动赠送": {
-    "en": "Operator campaign bonus",
-    "ja": "運営者キャンペーンの付与分",
-    "ru": "Бонус кампании оператора",
-    "hi": "संचालक अभियान बोनस",
-    "ms": "Bonus kempen pengendali",
-    "th": "ของแถมแคมเปญผู้ดำเนินงาน"
-  },
-  "KOL 活动加赠": {
-    "en": "Extra KOL campaign bonus",
-    "ja": "KOL キャンペーンの追加特典",
-    "ru": "Дополнительный бонус кампании KOL",
-    "hi": "अतिरिक्त KOL अभियान बोनस",
-    "ms": "Bonus tambahan kempen KOL",
-    "th": "ของแถมเพิ่มเติมจากแคมเปญ KOL"
-  },
-  "合计服务额度": {
-    "en": "Total service credits",
-    "ja": "サービスクレジット合計",
-    "ru": "Всего сервисных кредитов",
-    "hi": "कुल सेवा क्रेडिट",
-    "ms": "Jumlah kredit perkhidmatan",
-    "th": "เครดิตบริการรวม"
-  },
-  "权益期限：": {
-    "en": "Credit validity: ",
-    "ja": "特典の有効期間：",
-    "ru": "Срок действия кредитов: ",
-    "hi": "क्रेडिट वैधता: ",
-    "ms": "Tempoh sah kredit: ",
-    "th": "อายุเครดิต: "
-  },
-  "付款并成功交付后生效，精确时间见交付记录。": {
-    "en": "Valid after payment and successful delivery. See the delivery record for exact times.",
-    "ja": "支払・付与の完了後に有効になります。正確な日時は付与記録をご確認ください。",
-    "ru": "Действуют после оплаты и предоставления. Точное время указано в записи предоставления.",
-    "hi": "भुगतान और सफल डिलीवरी के बाद वैध। सटीक समय के लिए डिलीवरी रिकॉर्ड देखें।",
-    "ms": "Sah selepas pembayaran dan penyerahan berjaya. Lihat rekod penyerahan untuk masa tepat.",
-    "th": "มีผลหลังชำระเงินและส่งมอบสำเร็จ ดูเวลาที่แน่นอนในระเบียนการส่งมอบ"
-  },
   "报价有效至": {
     "en": "Quote valid until",
     "ja": "見積もり有効期限",
@@ -2582,78 +1438,6 @@
     "hi": "कोटेशन इस समय तक वैध",
     "ms": "Sebut harga sah sehingga",
     "th": "ใบเสนอราคาใช้ได้ถึง"
-  },
-  "条款版本：": {
-    "en": "Terms version: ",
-    "ja": "条件の版：",
-    "ru": "Версия условий: ",
-    "hi": "शर्तों का संस्करण: ",
-    "ms": "Versi terma: ",
-    "th": "เวอร์ชันเงื่อนไข: "
-  },
-  "报价已到期，重新核实": {
-    "en": "Quote expired — verify again",
-    "ja": "見積もり期限切れ · 再確認",
-    "ru": "Расчёт истёк — проверить снова",
-    "hi": "कोटेशन समाप्त — फिर सत्यापित करें",
-    "ms": "Sebut harga tamat tempoh — sahkan semula",
-    "th": "ใบเสนอราคาหมดอายุ — ตรวจสอบอีกครั้ง"
-  },
-  "返回调整活动或重新报价": {
-    "en": "Back to adjust offers or get a new quote",
-    "ja": "戻ってキャンペーン変更・再見積もり",
-    "ru": "Назад к выбору акций или новому расчёту",
-    "hi": "ऑफ़र समायोजित करने या नया कोटेशन पाने के लिए वापस जाएँ",
-    "ms": "Kembali untuk melaraskan tawaran atau mendapatkan sebut harga baharu",
-    "th": "กลับไปปรับข้อเสนอหรือขอใบเสนอราคาใหม่"
-  },
-  "请检查本次支付来源金额。": {
-    "en": "Check the amounts allocated to payment sources.",
-    "ja": "今回の支払元の金額を確認してください。",
-    "ru": "Проверьте суммы выбранных источников оплаты.",
-    "hi": "भुगतान स्रोतों को आवंटित राशियाँ जाँचें।",
-    "ms": "Semak jumlah yang diperuntukkan kepada sumber pembayaran.",
-    "th": "ตรวจสอบจำนวนที่จัดสรรให้แหล่งชำระเงิน"
-  },
-  "选择付款来源": {
-    "en": "Choose payment sources",
-    "ja": "支払元を選択",
-    "ru": "Выберите источники оплаты",
-    "hi": "भुगतान स्रोत चुनें",
-    "ms": "Pilih sumber pembayaran",
-    "th": "เลือกแหล่งชำระเงิน"
-  },
-  "优先建议使用 结算币种 支付余额，剩余直接付款。佣金由你主动选择。": {
-    "en": "We suggest using your settlement currency balance first, then paying the rest directly. Using commission is your choice.",
-    "ja": "決済通貨 支払残高を先に使い、残りを直接支払う配分を提案します。コミッションの利用は任意です。",
-    "ru": "Рекомендуется сначала использовать валюта расчётов-баланс, остаток оплатить напрямую. Комиссию можно выбрать самостоятельно.",
-    "hi": "हम पहले आपकी निपटान मुद्रा शेष राशि उपयोग करने और शेष सीधे चुकाने का सुझाव देते हैं। कमीशन उपयोग करना आपकी पसंद है।",
-    "ms": "Kami mencadangkan baki mata wang penyelesaian anda digunakan dahulu, kemudian bayar selebihnya secara langsung. Penggunaan komisen ialah pilihan anda.",
-    "th": "เราแนะนำให้ใช้ยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีก่อน แล้วชำระส่วนที่เหลือโดยตรง คุณเลือกได้ว่าจะใช้ค่าคอมมิชชันหรือไม่"
-  },
-  "正在读取可用余额…": {
-    "en": "Loading available balance…",
-    "ja": "利用可能残高を読込中…",
-    "ru": "Загрузка доступного баланса…",
-    "hi": "उपलब्ध शेष राशि लोड हो रही है…",
-    "ms": "Memuatkan baki tersedia…",
-    "th": "กำลังโหลดยอดคงเหลือที่ใช้ได้…"
-  },
-  "余额暂未读取，可不使用内部资金直接付款。": {
-    "en": "Balance is not available yet. You can pay directly without using internal funds.",
-    "ja": "残高を取得できていません。内部資金を使わず、直接支払うこともできます。",
-    "ru": "Баланс пока не загружен. Можно оплатить напрямую без внутренних средств.",
-    "hi": "शेष राशि अभी उपलब्ध नहीं है। आप आंतरिक निधि उपयोग किए बिना सीधे भुगतान कर सकते हैं।",
-    "ms": "Baki belum tersedia. Anda boleh membayar secara langsung tanpa menggunakan dana dalaman.",
-    "th": "ยอดคงเหลือยังไม่พร้อม คุณชำระโดยตรงโดยไม่ใช้เงินภายในได้"
-  },
-  "结算币种 支付余额": {
-    "en": "settlement currency payment balance",
-    "ja": "決済通貨 支払残高",
-    "ru": "Платёжный баланс валюта расчётов",
-    "hi": "निपटान मुद्रा भुगतान शेष राशि",
-    "ms": "Baki pembayaran mata wang penyelesaian",
-    "th": "ยอดคงเหลือสำหรับชำระเงินในสกุลเงินที่ใช้ชำระบัญชี"
   },
   "尚未读取": {
     "en": "Not loaded yet",
@@ -2663,318 +1447,6 @@
     "ms": "Belum dimuatkan",
     "th": "ยังไม่โหลด"
   },
-  "本次使用 结算币种 支付余额": {
-    "en": "settlement currency balance to use now",
-    "ja": "今回使う 決済通貨 支払残高",
-    "ru": "Использовать с валюта расчётов-баланса",
-    "hi": "अभी उपयोग की जाने वाली निपटान मुद्रा शेष राशि",
-    "ms": "Baki mata wang penyelesaian untuk digunakan sekarang",
-    "th": "ยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีที่จะใช้ครั้งนี้"
-  },
-  "使用可用佣金补足": {
-    "en": "Use available commission for the shortfall",
-    "ja": "不足分に利用可能コミッションを使用",
-    "ru": "Покрыть остаток доступной комиссией",
-    "hi": "कमी के लिए उपलब्ध कमीशन उपयोग करें",
-    "ms": "Gunakan komisen tersedia untuk menampung kekurangan",
-    "th": "ใช้ค่าคอมมิชชันที่ใช้ได้ชดเชยส่วนที่ขาด"
-  },
-  "（可用": {
-    "en": "(available ",
-    "ja": "（利用可能 ",
-    "ru": "(доступно ",
-    "hi": "(उपलब्ध ",
-    "ms": "(tersedia ",
-    "th": "(ใช้ได้ "
-  },
-  "本次使用可用佣金 结算币种": {
-    "en": "Available commission to use now (settlement currency)",
-    "ja": "今回使うコミッション 決済通貨",
-    "ru": "Использовать комиссию, валюта расчётов",
-    "hi": "अभी उपयोग के लिए उपलब्ध कमीशन (निपटान मुद्रा)",
-    "ms": "Komisen tersedia untuk digunakan sekarang (mata wang penyelesaian)",
-    "th": "ค่าคอมมิชชันที่ใช้ได้ที่จะใช้ครั้งนี้ (สกุลเงินที่ใช้ชำระบัญชี)"
-  },
-  "恢复建议分配": {
-    "en": "Restore suggested allocation",
-    "ja": "提案された配分に戻す",
-    "ru": "Восстановить рекомендуемое распределение",
-    "hi": "सुझाया आवंटन बहाल करें",
-    "ms": "Pulihkan peruntukan yang dicadangkan",
-    "th": "คืนการจัดสรรที่แนะนำ"
-  },
-  "其余直接支付": {
-    "en": "Pay the remainder directly",
-    "ja": "残りを直接支払う",
-    "ru": "Оплатить остаток напрямую",
-    "hi": "शेष सीधे चुकाएँ",
-    "ms": "Bayar baki secara langsung",
-    "th": "ชำระส่วนที่เหลือโดยตรง"
-  },
-  "支付方式": {
-    "en": "Payment method",
-    "ja": "支払方法",
-    "ru": "Способ оплаты",
-    "hi": "भुगतान विधि",
-    "ms": "Kaedah pembayaran",
-    "th": "วิธีชำระเงิน"
-  },
-  "选择已就绪的支付方式": {
-    "en": "Select a ready payment method",
-    "ja": "利用可能な支払方法を選択",
-    "ru": "Выберите готовый способ оплаты",
-    "hi": "तैयार भुगतान विधि चुनें",
-    "ms": "Pilih kaedah pembayaran yang sedia",
-    "th": "เลือกวิธีชำระเงินที่พร้อม"
-  },
-  "经营方尚未提供已就绪的外部支付方式。可使用足额内部余额，或联系经营方完成配置。": {
-    "en": "The operator has no ready external payment method. Use sufficient internal funds or ask the operator to finish setup.",
-    "ja": "運営者による外部決済の準備が整っていません。十分な内部残高を使うか、運営者に設定の完了を依頼してください。",
-    "ru": "Оператор ещё не подготовил внешний способ оплаты. Используйте достаточный внутренний баланс или попросите оператора завершить настройку.",
-    "hi": "संचालक की कोई बाहरी भुगतान विधि तैयार नहीं है। पर्याप्त आंतरिक निधि उपयोग करें या संचालक से सेटअप पूरा करने को कहें।",
-    "ms": "Pengendali tiada kaedah pembayaran luaran yang sedia. Gunakan dana dalaman yang mencukupi atau minta pengendali menyelesaikan persediaan.",
-    "th": "ผู้ดำเนินงานไม่มีวิธีชำระเงินภายนอกที่พร้อม ใช้เงินภายในให้เพียงพอหรือขอให้ผู้ดำเนินงานตั้งค่าให้เสร็จ"
-  },
-  "本次由所选内部资金支付，无须进入外部通道。": {
-    "en": "The selected internal funds cover this purchase. No external payment is needed.",
-    "ja": "選択した内部資金で全額支払うため、外部決済は不要です。",
-    "ru": "Покупка полностью оплачивается выбранными внутренними средствами. Внешняя оплата не нужна.",
-    "hi": "चुनी गई आंतरिक निधि इस खरीद के लिए पर्याप्त है। बाहरी भुगतान आवश्यक नहीं है।",
-    "ms": "Dana dalaman yang dipilih meliputi pembelian ini. Tiada pembayaran luaran diperlukan.",
-    "th": "เงินภายในที่เลือกครอบคลุมการซื้อนี้ ไม่ต้องชำระเงินภายนอก"
-  },
-  "分配仅为付款建议，以服务端核实和订单实际收款为准。可以直接购包，无须先充值。": {
-    "en": "This allocation is a payment suggestion only. Server verification and actual receipts determine the result. You can buy a package directly without topping up first.",
-    "ja": "配分は支払提案であり、サーバーでの確認と実際の入金に従います。事前チャージなしで直接購入できます。",
-    "ru": "Распределение — лишь рекомендация. Результат определяется серверной проверкой и фактическим поступлением. Пакет можно купить без предварительного пополнения.",
-    "hi": "यह आवंटन केवल भुगतान सुझाव है। सर्वर सत्यापन और वास्तविक प्राप्तियाँ परिणाम तय करते हैं। आप पहले टॉप-अप किए बिना सीधे पैकेज खरीद सकते हैं।",
-    "ms": "Peruntukan ini hanya cadangan pembayaran. Pengesahan pelayan dan penerimaan sebenar menentukan hasilnya. Anda boleh membeli pakej secara langsung tanpa tambah nilai dahulu.",
-    "th": "การจัดสรรนี้เป็นเพียงคำแนะนำ ผลขึ้นอยู่กับการตรวจสอบของเซิร์ฟเวอร์และเงินรับจริง คุณซื้อแพ็กเกจโดยตรงได้โดยไม่ต้องเติมเงินก่อน"
-  },
-  "授权到期自动续费": {
-    "en": "Authorize automatic renewal at expiry",
-    "ja": "期限時の自動更新を許可",
-    "ru": "Разрешить автопродление по окончании",
-    "hi": "समाप्ति पर स्वचालित नवीनीकरण अधिकृत करें",
-    "ms": "Benarkan pembaharuan automatik pada tamat tempoh",
-    "th": "อนุญาตให้ต่ออายุอัตโนมัติเมื่อหมดอายุ"
-  },
-  "到期时优先用 结算币种 支付余额，不会自动向外部钱包扣款。条件变差时须重新授权，提前用完不触发提前续费。": {
-    "en": "Renewal uses settlement currency balance first and never automatically charges an external wallet. Less favorable terms require new authorization. Early exhaustion does not trigger early renewal.",
-    "ja": "更新時は 決済通貨 支払残高を優先し、外部ウォレットから自動引き落としはしません。不利な条件変更には再同意が必要です。早期消化で更新は前倒しされません。",
-    "ru": "При продлении сначала используется валюта расчётов-баланс; внешние кошельки автоматически не списываются. Ухудшение условий требует нового разрешения. Досрочное исчерпание не запускает раннее продление.",
-    "hi": "नवीनीकरण पहले निपटान मुद्रा शेष राशि उपयोग करता है और बाहरी वॉलेट से कभी स्वचालित शुल्क नहीं लेता। कम अनुकूल शर्तों के लिए नया प्राधिकरण आवश्यक है। जल्दी समाप्त होने से नवीनीकरण जल्दी शुरू नहीं होता।",
-    "ms": "Pembaharuan menggunakan baki mata wang penyelesaian dahulu dan tidak pernah mencaj dompet luaran secara automatik. Terma yang kurang baik memerlukan kebenaran baharu. Kehabisan awal tidak mencetuskan pembaharuan awal.",
-    "th": "การต่ออายุใช้ยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีก่อนและไม่หักเงินจากกระเป๋าภายนอกโดยอัตโนมัติ เงื่อนไขที่เสียเปรียบกว่าต้องได้รับอนุญาตใหม่ การใช้หมดก่อนเวลาไม่ทำให้ต่ออายุก่อน"
-  },
-  "未来续费也允许使用可用佣金补足": {
-    "en": "Also allow available commission for future renewals",
-    "ja": "今後の更新でも不足分にコミッションを使用可",
-    "ru": "Разрешить доступную комиссию для будущих продлений",
-    "hi": "भविष्य के नवीनीकरण के लिए उपलब्ध कमीशन की भी अनुमति दें",
-    "ms": "Benarkan juga komisen tersedia untuk pembaharuan masa depan",
-    "th": "อนุญาตให้ใช้ค่าคอมมิชชันที่ใช้ได้สำหรับการต่ออายุในอนาคตด้วย"
-  },
-  "我确认本次价格、购赠组成和有效期。套餐无一般退款；续费条件变差须重新授权。": {
-    "en": "I confirm the price, purchased and bonus credits, and validity. Packages have no general refund; less favorable renewal terms require new authorization.",
-    "ja": "価格、購入分・付与分の内訳、有効期間を確認しました。プランの通常返金はなく、不利な更新条件には再同意が必要です。",
-    "ru": "Подтверждаю цену, купленные и бонусные кредиты и срок. Обычный возврат пакетов не предусмотрен; ухудшение условий продления требует нового разрешения.",
-    "hi": "मैं मूल्य, खरीदे गए और बोनस क्रेडिट तथा वैधता की पुष्टि करता/करती हूँ। पैकेज पर सामान्य धनवापसी नहीं है; कम अनुकूल नवीनीकरण शर्तों के लिए नया प्राधिकरण आवश्यक है।",
-    "ms": "Saya mengesahkan harga, kredit yang dibeli dan bonus, serta tempoh sah. Pakej tiada bayaran balik umum; terma pembaharuan yang kurang baik memerlukan kebenaran baharu.",
-    "th": "ข้าพเจ้ายืนยันราคา เครดิตที่ซื้อและของแถม และอายุ แพ็กเกจไม่มีการคืนเงินทั่วไป เงื่อนไขต่ออายุที่เสียเปรียบกว่าต้องได้รับอนุญาตใหม่"
-  },
-  "报价已到期，请返回重新核实价格与权益。": {
-    "en": "The quote has expired. Go back to verify the price and credits again.",
-    "ja": "見積もりの期限が切れました。戻って価格と特典を再確認してください。",
-    "ru": "Расчёт истёк. Вернитесь и снова проверьте цену и кредиты.",
-    "hi": "कोटेशन समाप्त हो गया है। मूल्य और क्रेडिट फिर सत्यापित करने के लिए वापस जाएँ।",
-    "ms": "Sebut harga telah tamat tempoh. Kembali untuk mengesahkan harga dan kredit semula.",
-    "th": "ใบเสนอราคาหมดอายุ โปรดกลับไปตรวจสอบราคาและเครดิตอีกครั้ง"
-  },
-  "订单结果待核实，支付选择已锁定。请重试原操作，避免再次付款。": {
-    "en": "The order result is being verified and payment choices are locked. Retry the original operation to avoid paying again.",
-    "ja": "注文結果を確認中のため支払設定はロックされています。重複支払を避けるため、元の操作を再試行してください。",
-    "ru": "Результат заказа проверяется, выбор оплаты заблокирован. Повторите исходную операцию, чтобы не заплатить повторно.",
-    "hi": "ऑर्डर परिणाम सत्यापित हो रहा है और भुगतान विकल्प लॉक हैं। दोबारा भुगतान से बचने के लिए मूल कार्रवाई का फिर प्रयास करें।",
-    "ms": "Hasil pesanan sedang disahkan dan pilihan pembayaran dikunci. Cuba semula operasi asal untuk mengelakkan pembayaran berulang.",
-    "th": "กำลังตรวจสอบผลคำสั่งซื้อและล็อกตัวเลือกชำระเงิน โปรดลองดำเนินการเดิมอีกครั้งเพื่อหลีกเลี่ยงการชำระซ้ำ"
-  },
-  "在新窗口核对订单记录": {
-    "en": "Check order records in a new window",
-    "ja": "新しいウィンドウで注文記録を確認",
-    "ru": "Проверить заказы в новом окне",
-    "hi": "नई विंडो में ऑर्डर रिकॉर्ड जाँचें",
-    "ms": "Semak rekod pesanan dalam tetingkap baharu",
-    "th": "ตรวจสอบระเบียนคำสั่งซื้อในหน้าต่างใหม่"
-  },
-  "正在建立订单…": {
-    "en": "Creating order…",
-    "ja": "注文を作成中…",
-    "ru": "Создание заказа…",
-    "hi": "ऑर्डर बनाया जा रहा है…",
-    "ms": "Mencipta pesanan…",
-    "th": "กำลังสร้างคำสั่งซื้อ…"
-  },
-  "重试原订单操作": {
-    "en": "Retry original order operation",
-    "ja": "元の注文操作を再試行",
-    "ru": "Повторить исходное создание заказа",
-    "hi": "मूल ऑर्डर कार्रवाई का फिर प्रयास करें",
-    "ms": "Cuba semula operasi pesanan asal",
-    "th": "ลองดำเนินการคำสั่งซื้อเดิมอีกครั้ง"
-  },
-  "确认订单，继续支付": {
-    "en": "Confirm order and continue to payment",
-    "ja": "注文を確定して支払へ",
-    "ru": "Подтвердить заказ и перейти к оплате",
-    "hi": "ऑर्डर की पुष्टि करें और भुगतान पर जारी रखें",
-    "ms": "Sahkan pesanan dan teruskan ke pembayaran",
-    "th": "ยืนยันคำสั่งซื้อและดำเนินการชำระเงินต่อ"
-  },
-  "确认购买并核实到账": {
-    "en": "Confirm purchase and verify delivery",
-    "ja": "購入を確定して反映を確認",
-    "ru": "Подтвердить покупку и проверить зачисление",
-    "hi": "खरीद की पुष्टि और डिलीवरी सत्यापित करें",
-    "ms": "Sahkan pembelian dan sahkan penyerahan",
-    "th": "ยืนยันการซื้อและตรวจสอบการส่งมอบ"
-  },
-  "到期续费设置": {
-    "en": "Renewal at expiry settings",
-    "ja": "期限時の更新設定",
-    "ru": "Настройки продления по окончании",
-    "hi": "समाप्ति पर नवीनीकरण सेटिंग",
-    "ms": "Tetapan pembaharuan pada tamat tempoh",
-    "th": "ตั้งค่าต่ออายุเมื่อหมดอายุ"
-  },
-  "续费条件已变化，需要你重新确认": {
-    "en": "Renewal terms changed — please confirm again",
-    "ja": "更新条件が変更されました。再確認が必要です",
-    "ru": "Условия продления изменились — подтвердите снова",
-    "hi": "नवीनीकरण शर्तें बदलीं — कृपया फिर पुष्टि करें",
-    "ms": "Terma pembaharuan berubah — sila sahkan semula",
-    "th": "เงื่อนไขต่ออายุเปลี่ยนแล้ว — โปรดยืนยันอีกครั้ง"
-  },
-  "接管后续费套餐": {
-    "en": "Renewal package after takeover",
-    "ja": "運営引継ぎ後の更新プラン",
-    "ru": "Пакет продления после передачи управления",
-    "hi": "कार्यभार हस्तांतरण के बाद नवीनीकरण पैकेज",
-    "ms": "Pakej pembaharuan selepas pengambilalihan",
-    "th": "แพ็กเกจต่ออายุหลังรับช่วง"
-  },
-  "选择当前品牌方套餐": {
-    "en": "Select a package from the current brand",
-    "ja": "現在のブランドのプランを選択",
-    "ru": "Выберите пакет текущего бренда",
-    "hi": "वर्तमान ब्रांड से पैकेज चुनें",
-    "ms": "Pilih pakej daripada jenama semasa",
-    "th": "เลือกแพ็กเกจจากแบรนด์ปัจจุบัน"
-  },
-  "正在读取可续费套餐…": {
-    "en": "Loading renewable packages…",
-    "ja": "更新可能なプランを読込中…",
-    "ru": "Загрузка пакетов для продления…",
-    "hi": "नवीकरण योग्य पैकेज लोड हो रहे हैं…",
-    "ms": "Memuatkan pakej yang boleh diperbaharui…",
-    "th": "กำลังโหลดแพ็กเกจที่ต่ออายุได้…"
-  },
-  "确认以上新条款": {
-    "en": "Confirm the new terms above",
-    "ja": "上記の新条件を確認",
-    "ru": "Подтвердить новые условия выше",
-    "hi": "ऊपर नई शर्तों की पुष्टि करें",
-    "ms": "Sahkan terma baharu di atas",
-    "th": "ยืนยันเงื่อนไขใหม่ข้างต้น"
-  },
-  "到期自动续费": {
-    "en": "Automatically renew at expiry",
-    "ja": "期限時に自動更新",
-    "ru": "Автопродление по окончании",
-    "hi": "समाप्ति पर स्वचालित नवीनीकरण",
-    "ms": "Perbaharui secara automatik pada tamat tempoh",
-    "th": "ต่ออายุอัตโนมัติเมื่อหมดอายุ"
-  },
-  "续费可用佣金补足": {
-    "en": "Allow commission for renewal shortfalls",
-    "ja": "更新の不足分にコミッションを使用可",
-    "ru": "Разрешить комиссию для продления",
-    "hi": "नवीनीकरण की कमी के लिए कमीशन अनुमति दें",
-    "ms": "Benarkan komisen untuk kekurangan pembaharuan",
-    "th": "อนุญาตให้ใช้ค่าคอมมิชชันชดเชยส่วนขาดในการต่ออายุ"
-  },
-  "续费优先使用 结算币种 支付余额；佣金须单独授权。可停止未来续费，当前权益按原期限保留。": {
-    "en": "Renewal uses settlement currency balance first; commission requires separate authorization. You can stop future renewals while keeping current credits until their original expiry.",
-    "ja": "更新には 決済通貨 支払残高を優先します。コミッションは別途許可が必要です。今後の更新は停止でき、現在の特典は元の期限まで維持されます。",
-    "ru": "Сначала используется валюта расчётов-баланс; для комиссии нужно отдельное разрешение. Будущие продления можно отключить, текущие кредиты действуют до исходного срока.",
-    "hi": "नवीनीकरण पहले निपटान मुद्रा शेष राशि उपयोग करता है; कमीशन के लिए अलग प्राधिकरण आवश्यक है। आप वर्तमान क्रेडिट उनकी मूल समाप्ति तक रखते हुए भविष्य के नवीनीकरण रोक सकते हैं।",
-    "ms": "Pembaharuan menggunakan baki mata wang penyelesaian dahulu; komisen memerlukan kebenaran berasingan. Anda boleh menghentikan pembaharuan masa depan sambil mengekalkan kredit semasa sehingga tamat tempoh asalnya.",
-    "th": "การต่ออายุใช้ยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีก่อน ส่วนค่าคอมมิชชันต้องได้รับอนุญาตแยก คุณหยุดการต่ออายุในอนาคตได้โดยคงเครดิตปัจจุบันไว้จนหมดอายุเดิม"
-  },
-  "保存中…": {
-    "en": "Saving…",
-    "ja": "保存中…",
-    "ru": "Сохранение…",
-    "hi": "सहेजा जा रहा है…",
-    "ms": "Menyimpan…",
-    "th": "กำลังบันทึก…"
-  },
-  "重试原授权": {
-    "en": "Retry original authorization",
-    "ja": "元の許可操作を再試行",
-    "ru": "Повторить исходное разрешение",
-    "hi": "मूल प्राधिकरण का फिर प्रयास करें",
-    "ms": "Cuba semula kebenaran asal",
-    "th": "ลองการอนุญาตเดิมอีกครั้ง"
-  },
-  "保存续费设置": {
-    "en": "Save renewal settings",
-    "ja": "更新設定を保存",
-    "ru": "Сохранить настройки продления",
-    "hi": "नवीनीकरण सेटिंग सहेजें",
-    "ms": "Simpan tetapan pembaharuan",
-    "th": "บันทึกการตั้งค่าต่ออายุ"
-  },
-  "续费设置已保存": {
-    "en": "Renewal settings saved",
-    "ja": "更新設定を保存しました",
-    "ru": "Настройки продления сохранены",
-    "hi": "नवीनीकरण सेटिंग सहेजी गईं",
-    "ms": "Tetapan pembaharuan disimpan",
-    "th": "บันทึกการตั้งค่าต่ออายุแล้ว"
-  },
-  "授权结果待核实，请重试原授权；当前选择已锁定。": {
-    "en": "The authorization result is being verified. Retry the original authorization; current choices are locked.",
-    "ja": "許可結果を確認中です。元の操作を再試行してください。現在の選択はロックされています。",
-    "ru": "Результат разрешения проверяется. Повторите исходное действие; текущий выбор заблокирован.",
-    "hi": "प्राधिकरण परिणाम सत्यापित हो रहा है। मूल प्राधिकरण का फिर प्रयास करें; वर्तमान विकल्प लॉक हैं।",
-    "ms": "Hasil kebenaran sedang disahkan. Cuba semula kebenaran asal; pilihan semasa dikunci.",
-    "th": "กำลังตรวจสอบผลการอนุญาต โปรดลองการอนุญาตเดิมอีกครั้ง ตัวเลือกปัจจุบันถูกล็อกไว้"
-  },
-  "结算币种 支付余额充值": {
-    "en": "settlement currency payment balance top-up",
-    "ja": "決済通貨 支払残高のチャージ",
-    "ru": "Пополнение платёжного валюта расчётов-баланса",
-    "hi": "निपटान मुद्रा भुगतान शेष राशि टॉप-अप",
-    "ms": "Tambah nilai baki pembayaran mata wang penyelesaian",
-    "th": "เติมยอดคงเหลือสำหรับชำระเงินในสกุลเงินที่ใช้ชำระบัญชี"
-  },
-  "本次订单": {
-    "en": "This order",
-    "ja": "今回の注文",
-    "ru": "Этот заказ",
-    "hi": "यह ऑर्डर",
-    "ms": "Pesanan ini",
-    "th": "คำสั่งซื้อครั้งนี้"
-  },
-  "订单状态": {
-    "en": "Order status",
-    "ja": "注文の状態",
-    "ru": "Статус заказа",
-    "hi": "ऑर्डर स्थिति",
-    "ms": "Status pesanan",
-    "th": "สถานะคำสั่งซื้อ"
-  },
   "订单已建立": {
     "en": "Order created",
     "ja": "注文作成済み",
@@ -2982,54 +1454,6 @@
     "hi": "ऑर्डर बनाया गया",
     "ms": "Pesanan dicipta",
     "th": "สร้างคำสั่งซื้อแล้ว"
-  },
-  "收款已核实": {
-    "en": "Payment verified",
-    "ja": "入金確認済み",
-    "ru": "Оплата подтверждена",
-    "hi": "भुगतान सत्यापित",
-    "ms": "Pembayaran disahkan",
-    "th": "ตรวจสอบการชำระเงินแล้ว"
-  },
-  "等待足额核实": {
-    "en": "Awaiting full payment verification",
-    "ja": "全額の入金確認待ち",
-    "ru": "Ожидается проверка полной оплаты",
-    "hi": "पूर्ण भुगतान सत्यापन लंबित",
-    "ms": "Menunggu pengesahan pembayaran penuh",
-    "th": "รอตรวจสอบการชำระครบ"
-  },
-  "资产已交付": {
-    "en": "Credits delivered",
-    "ja": "クレジット付与済み",
-    "ru": "Кредиты предоставлены",
-    "hi": "क्रेडिट डिलीवर हुए",
-    "ms": "Kredit diserahkan",
-    "th": "ส่งมอบเครดิตแล้ว"
-  },
-  "等待交付": {
-    "en": "Awaiting delivery",
-    "ja": "付与待ち",
-    "ru": "Ожидается предоставление",
-    "hi": "डिलीवरी लंबित",
-    "ms": "Menunggu penyerahan",
-    "th": "รอส่งมอบ"
-  },
-  "最终应付": {
-    "en": "Final amount due",
-    "ja": "最終請求額",
-    "ru": "Итог к оплате",
-    "hi": "अंतिम देय राशि",
-    "ms": "Jumlah akhir perlu dibayar",
-    "th": "ยอดสุดท้ายที่ต้องชำระ"
-  },
-  "已核实收款": {
-    "en": "Verified receipts",
-    "ja": "確認済み入金額",
-    "ru": "Подтверждённые поступления",
-    "hi": "सत्यापित प्राप्तियाँ",
-    "ms": "Penerimaan yang disahkan",
-    "th": "เงินรับที่ตรวจสอบแล้ว"
   },
   "实际经营方": {
     "en": "Operating merchant",
@@ -3039,22 +1463,6 @@
     "ms": "Pedagang operasi",
     "th": "ผู้ค้าผู้ดำเนินงาน"
   },
-  "订单建立": {
-    "en": "Order created",
-    "ja": "注文作成日時",
-    "ru": "Время создания заказа",
-    "hi": "ऑर्डर बनाया गया",
-    "ms": "Pesanan dicipta",
-    "th": "สร้างคำสั่งซื้อแล้ว"
-  },
-  "付款截止": {
-    "en": "Payment deadline",
-    "ja": "支払期限",
-    "ru": "Срок оплаты",
-    "hi": "भुगतान समयसीमा",
-    "ms": "Tarikh akhir pembayaran",
-    "th": "กำหนดชำระ"
-  },
   "交付时间": {
     "en": "Delivered at",
     "ja": "付与日時",
@@ -3062,30 +1470,6 @@
     "hi": "डिलीवरी समय",
     "ms": "Diserahkan pada",
     "th": "เวลาส่งมอบ"
-  },
-  "购买服务额度": {
-    "en": "Purchased service credits",
-    "ja": "購入サービスクレジット",
-    "ru": "Купленные сервисные кредиты",
-    "hi": "खरीदे गए सेवा क्रेडिट",
-    "ms": "Kredit perkhidmatan yang dibeli",
-    "th": "เครดิตบริการที่ซื้อ"
-  },
-  "赠送服务额度": {
-    "en": "Bonus service credits",
-    "ja": "付与サービスクレジット",
-    "ru": "Бонусные сервисные кредиты",
-    "hi": "बोनस सेवा क्रेडिट",
-    "ms": "Kredit perkhidmatan bonus",
-    "th": "เครดิตบริการของแถม"
-  },
-  "结算币种 余额已到账，可继续购买套餐。": {
-    "en": "settlement currency balance credited. You can now buy a package.",
-    "ja": "決済通貨 残高が反映されました。プランを購入できます。",
-    "ru": "валюта расчётов зачислены. Можно купить пакет.",
-    "hi": "निपटान मुद्रा शेष राशि जमा हुई। अब आप पैकेज खरीद सकते हैं।",
-    "ms": "Baki mata wang penyelesaian dikreditkan. Anda kini boleh membeli pakej.",
-    "th": "ยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีเข้าบัญชีแล้ว คุณซื้อแพ็กเกจได้"
   },
   "服务额度已到账，可以开始使用。": {
     "en": "Service credits delivered. You can start using them.",
@@ -3095,278 +1479,6 @@
     "ms": "Kredit perkhidmatan diserahkan. Anda boleh mula menggunakannya.",
     "th": "ส่งมอบเครดิตบริการแล้ว คุณเริ่มใช้ได้"
   },
-  "选择套餐": {
-    "en": "Choose a package",
-    "ja": "プランを選択",
-    "ru": "Выбрать пакет",
-    "hi": "पैकेज चुनें",
-    "ms": "Pilih pakej",
-    "th": "เลือกแพ็กเกจ"
-  },
-  "重新充值": {
-    "en": "Start a new top-up",
-    "ja": "チャージし直す",
-    "ru": "Начать новое пополнение",
-    "hi": "नया टॉप-अप शुरू करें",
-    "ms": "Mulakan tambah nilai baharu",
-    "th": "เริ่มเติมเงินใหม่"
-  },
-  "重新选择套餐": {
-    "en": "Choose a package again",
-    "ja": "プランを選び直す",
-    "ru": "Выбрать пакет заново",
-    "hi": "पैकेज फिर से चुनें",
-    "ms": "Pilih pakej semula",
-    "th": "เลือกแพ็กเกจอีกครั้ง"
-  },
-  "查看接入代码": {
-    "en": "View integration code",
-    "ja": "接続コードを確認",
-    "ru": "Посмотреть код подключения",
-    "hi": "एकीकरण कोड देखें",
-    "ms": "Lihat kod integrasi",
-    "th": "ดูโค้ดเชื่อมต่อ"
-  },
-  "此订单已结束。若已实际付款且仍未到账，请凭本订单联系经营方核实，勿重新向原订单转账。": {
-    "en": "This order has ended. If you paid but have not received credit, contact the operator with this order. Do not transfer funds to the original order again.",
-    "ja": "この注文は終了しています。支払済みで未反映の場合は、この注文を添えて運営者に確認してください。元の注文に再送金しないでください。",
-    "ru": "Заказ закрыт. Если вы оплатили, но зачисления нет, обратитесь к оператору с этим заказом. Не переводите деньги повторно по старым реквизитам.",
-    "hi": "यह ऑर्डर समाप्त हो गया है। यदि भुगतान किया लेकिन क्रेडिट नहीं मिला, तो इस ऑर्डर के साथ संचालक से संपर्क करें। मूल ऑर्डर में दोबारा निधि हस्तांतरित न करें।",
-    "ms": "Pesanan ini telah tamat. Jika anda telah membayar tetapi belum menerima kredit, hubungi pengendali dengan pesanan ini. Jangan pindahkan dana kepada pesanan asal lagi.",
-    "th": "คำสั่งซื้อนี้สิ้นสุดแล้ว หากคุณชำระเงินจริงแต่ยังไม่ได้รับเครดิต โปรดติดต่อผู้ดำเนินงานโดยอ้างอิงคำสั่งซื้อนี้ อย่าโอนเงินไปยังคำสั่งซื้อเดิมอีก"
-  },
-  "已足额核实收款，正在处理资产交付。请保留本订单，经营方会继续办理，无须再次付款。": {
-    "en": "Full payment is verified and credits are being delivered. Keep this order; the operator will continue processing it. No further payment is needed.",
-    "ja": "全額の入金を確認し、付与を処理中です。この注文を保管してください。運営者が継続して処理するため、再支払は不要です。",
-    "ru": "Полная оплата подтверждена, кредиты предоставляются. Сохраните заказ; оператор продолжит обработку. Повторная оплата не нужна.",
-    "hi": "पूर्ण भुगतान सत्यापित है और क्रेडिट डिलीवर हो रहे हैं। यह ऑर्डर रखें; संचालक इसे संसाधित करना जारी रखेगा। और भुगतान आवश्यक नहीं है।",
-    "ms": "Pembayaran penuh telah disahkan dan kredit sedang diserahkan. Simpan pesanan ini; pengendali akan terus memprosesnya. Tiada pembayaran lanjut diperlukan.",
-    "th": "ตรวจสอบการชำระครบแล้วและกำลังส่งมอบเครดิต โปรดเก็บคำสั่งซื้อนี้ไว้ ผู้ดำเนินงานจะดำเนินการต่อ ไม่ต้องชำระเพิ่ม"
-  },
-  "款项已记入原订单。该活动名额已被使用，请联系经营方处理原订单。": {
-    "en": "Your payment was posted to the original order. The promotion slot has already been used. Please contact the operator to resolve the order.",
-    "ja": "お支払いは元の注文に計上されました。キャンペーンの利用枠はすでに使われています。この注文について運営者にお問い合わせください。",
-    "ru": "Платёж зачислен по исходному заказу. Лимит участия в акции уже исчерпан. Обратитесь к оператору по этому заказу.",
-    "hi": "भुगतान मूल ऑर्डर में दर्ज है। इस ऑफ़र का कोटा पहले ही इस्तेमाल हो चुका है। मूल ऑर्डर के बारे में संचालक से संपर्क करें।",
-    "ms": "Pembayaran telah direkodkan pada pesanan asal. Kuota promosi ini telah digunakan. Hubungi pengendali untuk menyelesaikan pesanan asal.",
-    "th": "บันทึกการชำระเงินในคำสั่งซื้อเดิมแล้ว โควตาโปรโมชันนี้ถูกใช้ไปแล้ว โปรดติดต่อผู้ดำเนินงานโดยอ้างอิงคำสั่งซื้อเดิม"
-  },
-  "付款期限已过，请先刷新原订单并核实收款状态，勿继续向原指引付款。已实际付款的款项仍按原订单处理。": {
-    "en": "The payment deadline passed. Refresh the original order and verify receipts before paying; do not follow expired instructions. Funds already paid are still handled under this order.",
-    "ja": "支払期限を過ぎています。元の注文を更新して入金状況を確認し、古い案内に従って支払わないでください。支払済みの資金は引き続き元の注文で処理されます。",
-    "ru": "Срок оплаты прошёл. Обновите исходный заказ и проверьте поступления; не платите по просроченной инструкции. Уже оплаченные средства обрабатываются в этом же заказе.",
-    "hi": "भुगतान समयसीमा बीत गई। भुगतान से पहले मूल ऑर्डर रीफ़्रेश करें और प्राप्तियाँ सत्यापित करें; समाप्त निर्देशों का पालन न करें। पहले से चुकाई गई निधि इसी ऑर्डर के तहत संभाली जाएगी।",
-    "ms": "Tarikh akhir pembayaran telah berlalu. Muat semula pesanan asal dan sahkan penerimaan sebelum membayar; jangan ikut arahan yang tamat tempoh. Dana yang telah dibayar masih diurus di bawah pesanan ini.",
-    "th": "พ้นกำหนดชำระแล้ว โปรดรีเฟรชคำสั่งซื้อเดิมและตรวจสอบเงินรับก่อนชำระ อย่าใช้คำแนะนำที่หมดอายุ เงินที่ชำระแล้วจะยังจัดการตามคำสั่งซื้อนี้"
-  },
-  "付款期限已过。如已付款，请保留付款凭证并核实原订单。": {
-    "en": "The payment deadline has passed. If you already paid, keep your proof of payment and check the original order.",
-    "ja": "支払期限を過ぎています。支払済みの場合は、支払証明を保管し、元の注文を確認してください。",
-    "ru": "Срок оплаты истёк. Если вы уже заплатили, сохраните подтверждение оплаты и проверьте исходный заказ.",
-    "hi": "भुगतान की समयसीमा बीत चुकी है। अगर आपने भुगतान कर दिया है, तो भुगतान का प्रमाण रखें और मूल ऑर्डर देखें।",
-    "ms": "Tarikh akhir pembayaran telah berlalu. Jika anda sudah membayar, simpan bukti pembayaran dan semak pesanan asal.",
-    "th": "พ้นกำหนดชำระเงินแล้ว หากชำระเงินแล้ว โปรดเก็บหลักฐานการชำระเงินและตรวจสอบคำสั่งซื้อเดิม"
-  },
-  "付款期限已过，原订单仍在保留期内。若已付款，请保留付款凭证，勿重复付款。": {
-    "en": "The payment deadline has passed and the original order is still reserved. If you paid, keep your proof of payment and avoid paying again.",
-    "ja": "支払期限を過ぎました。元の注文は引き続き確保されています。支払済みの場合は支払証明を保管し、再度支払わないでください。",
-    "ru": "Срок оплаты истёк, но резерв по исходному заказу ещё действует. Если вы заплатили, сохраните подтверждение и не платите повторно.",
-    "hi": "भुगतान की समयसीमा बीत गई है और मूल ऑर्डर का आरक्षण अभी जारी है। अगर आपने भुगतान किया है, तो प्रमाण रखें और दोबारा भुगतान न करें।",
-    "ms": "Tempoh pembayaran telah tamat dan pesanan asal masih ditempah. Jika anda sudah membayar, simpan bukti pembayaran dan elakkan membayar semula.",
-    "th": "พ้นกำหนดชำระเงินแล้ว แต่ยังกันสิทธิ์ของคำสั่งซื้อเดิมไว้ หากชำระเงินแล้ว โปรดเก็บหลักฐานและอย่าชำระซ้ำ"
-  },
-  "订单保留期已结束。如已付款，请凭原订单编号和付款凭证联系经营方核实。": {
-    "en": "The order reservation period has ended. If you paid, contact the operator with the original order number and proof of payment.",
-    "ja": "注文の確保期間が終了しました。支払済みの場合は、元の注文番号と支払証明を添えて運営者にお問い合わせください。",
-    "ru": "Срок резервирования заказа истёк. Если вы заплатили, сообщите оператору номер исходного заказа и предоставьте подтверждение оплаты.",
-    "hi": "ऑर्डर की आरक्षण अवधि खत्म हो गई है। अगर आपने भुगतान किया है, तो मूल ऑर्डर नंबर और भुगतान के प्रमाण के साथ संचालक से संपर्क करें।",
-    "ms": "Tempoh tempahan pesanan telah tamat. Jika anda sudah membayar, hubungi pengendali dengan nombor pesanan asal dan bukti pembayaran.",
-    "th": "สิ้นสุดระยะเวลาการกันสิทธิ์ของคำสั่งซื้อแล้ว หากชำระเงินแล้ว โปรดติดต่อผู้ดำเนินงานพร้อมหมายเลขคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
-  },
-  "订单占用已释放，已记录的款项将按异常收款处理。请凭原订单编号和付款凭证联系经营方。": {
-    "en": "The order reservation was released. The recorded payment will be handled as a payment exception. Contact the operator with the original order number and proof of payment.",
-    "ja": "注文の確保枠は解除されました。記録された入金は個別対応となります。元の注文番号と支払証明を添えて運営者にお問い合わせください。",
-    "ru": "Резерв по заказу снят. Зарегистрированный платёж будет обработан в порядке исключения. Передайте оператору номер исходного заказа и подтверждение оплаты.",
-    "hi": "ऑर्डर का आरक्षण छोड़ दिया गया है। दर्ज भुगतान को अपवाद के रूप में संभाला जाएगा। मूल ऑर्डर नंबर और भुगतान के प्रमाण के साथ संचालक से संपर्क करें।",
-    "ms": "Tempahan pesanan telah dilepaskan. Bayaran yang direkodkan akan diurus sebagai pengecualian pembayaran. Hubungi pengendali dengan nombor pesanan asal dan bukti pembayaran.",
-    "th": "ยกเลิกการกันสิทธิ์ของคำสั่งซื้อแล้ว รายการชำระเงินที่บันทึกไว้จะเข้าสู่การจัดการกรณียกเว้น โปรดติดต่อผู้ดำเนินงานพร้อมหมายเลขคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
-  },
-  "原订单已关闭，占用已释放。如已付款，请凭原订单编号和付款凭证联系经营方核实异常款项。": {
-    "en": "The original order is closed and its reservation was released. If you paid, contact the operator with the original order number and proof of payment so they can review the payment exception.",
-    "ja": "元の注文は終了し、確保枠は解除されました。支払済みの場合は、元の注文番号と支払証明を添えて、入金の個別確認を運営者にご依頼ください。",
-    "ru": "Исходный заказ закрыт, резерв снят. Если вы заплатили, передайте оператору номер исходного заказа и подтверждение оплаты для проверки платежа.",
-    "hi": "मूल ऑर्डर बंद हो गया है और आरक्षण छोड़ दिया गया है। अगर आपने भुगतान किया है, तो मूल ऑर्डर नंबर और भुगतान के प्रमाण के साथ संचालक से संपर्क करें ताकि वह भुगतान की जाँच कर सके।",
-    "ms": "Pesanan asal telah ditutup dan tempahannya dilepaskan. Jika anda sudah membayar, hubungi pengendali dengan nombor pesanan asal dan bukti pembayaran untuk semakan pengecualian pembayaran.",
-    "th": "ปิดคำสั่งซื้อเดิมและยกเลิกการกันสิทธิ์แล้ว หากชำระเงินแล้ว โปรดติดต่อผู้ดำเนินงานพร้อมหมายเลขคำสั่งซื้อเดิมและหลักฐานการชำระเงินเพื่อตรวจสอบรายการ"
-  },
-  "占用保留至": {
-    "en": "Reservation held until",
-    "ja": "確保期限",
-    "ru": "Резерв до",
-    "hi": "आरक्षण की समयसीमा",
-    "ms": "Tempahan dikekalkan sehingga",
-    "th": "กันสิทธิ์ไว้จนถึง"
-  },
-  "复制订单编号": {
-    "en": "Copy order number",
-    "ja": "注文番号をコピー",
-    "ru": "Копировать номер заказа",
-    "hi": "ऑर्डर नंबर कॉपी करें",
-    "ms": "Salin nombor pesanan",
-    "th": "คัดลอกหมายเลขคำสั่งซื้อ"
-  },
-  "请在下单后 20 分钟内付款。付款未核实的订单最迟保留至下单后 1 小时。": {
-    "en": "Pay within 20 minutes of placing the order. Orders with unverified payments are held for at most one hour from creation.",
-    "ja": "注文から20分以内にお支払いください。入金を確認できない注文の確保は、注文から最長1時間です。",
-    "ru": "Оплатите заказ в течение 20 минут после оформления. Заказы с неподтверждённой оплатой резервируются не дольше часа с момента создания.",
-    "hi": "ऑर्डर करने के 20 मिनट के भीतर भुगतान करें। जिन ऑर्डर का भुगतान सत्यापित नहीं हुआ है, उनका आरक्षण ऑर्डर बनते ही अधिकतम एक घंटे तक रहता है।",
-    "ms": "Bayar dalam masa 20 minit selepas membuat pesanan. Pesanan yang bayarannya belum disahkan dikekalkan selama maksimum satu jam dari masa dicipta.",
-    "th": "โปรดชำระเงินภายใน 20 นาทีหลังสร้างคำสั่งซื้อ ระบบจะกันสิทธิ์สำหรับคำสั่งซื้อที่ยังไม่ได้ยืนยันการชำระเงินไม่เกิน 1 ชั่วโมงนับจากเวลาที่สร้าง"
-  },
-  "原通道尚未确认这笔收款。付款期限已过。若已付款，请稍后刷新原订单。": {
-    "en": "The original payment provider has yet to confirm receipt. The payment deadline has passed. If you already paid, refresh the original order later.",
-    "ja": "元の決済サービスでは入金を確認できていません。支払期限を過ぎています。支払済みの場合は、しばらくしてから元の注文を更新してください。",
-    "ru": "Платёжная система пока не подтвердила поступление средств. Срок оплаты истёк. Если вы уже заплатили, обновите исходный заказ позже.",
-    "hi": "मूल भुगतान प्रदाता ने अभी तक रकम मिलने की पुष्टि नहीं की है। भुगतान की समयसीमा बीत चुकी है। अगर आपने भुगतान कर दिया है, तो बाद में मूल ऑर्डर रीफ़्रेश करें।",
-    "ms": "Penyedia pembayaran asal belum mengesahkan penerimaan. Tarikh akhir pembayaran telah berlalu. Jika anda sudah membayar, muat semula pesanan asal kemudian.",
-    "th": "ผู้ให้บริการชำระเงินเดิมยังไม่ได้ยืนยันการรับเงิน พ้นกำหนดชำระเงินแล้ว หากชำระเงินแล้ว โปรดกลับมารีเฟรชคำสั่งซื้อเดิมในภายหลัง"
-  },
-  "目前仅核实部分款项，请按原订单核对付款。": {
-    "en": "Only part of the payment is verified. Check payment against the original order.",
-    "ja": "一部の入金のみ確認されています。元の注文に沿って支払をご確認ください。",
-    "ru": "Подтверждена только часть оплаты. Проверьте её по исходному заказу.",
-    "hi": "भुगतान का केवल कुछ भाग सत्यापित है। मूल ऑर्डर के विरुद्ध भुगतान जाँचें।",
-    "ms": "Hanya sebahagian pembayaran disahkan. Semak pembayaran terhadap pesanan asal.",
-    "th": "ตรวจสอบการชำระเงินได้เพียงบางส่วน โปรดตรวจสอบการชำระเงินตามคำสั่งซื้อเดิม"
-  },
-  "付款结果正在核实，请保留原订单及付款依据。": {
-    "en": "Payment is being verified. Keep the original order and payment evidence.",
-    "ja": "支払結果を確認中です。元の注文と支払証明を保管してください。",
-    "ru": "Оплата проверяется. Сохраните исходный заказ и подтверждение платежа.",
-    "hi": "भुगतान सत्यापित हो रहा है। मूल ऑर्डर और भुगतान प्रमाण रखें।",
-    "ms": "Pembayaran sedang disahkan. Simpan pesanan asal dan bukti pembayaran.",
-    "th": "กำลังตรวจสอบการชำระเงิน โปรดเก็บคำสั่งซื้อเดิมและหลักฐานการชำระเงิน"
-  },
-  "订单尚未足额核实付款，完成支付后在此查看到账与交付。": {
-    "en": "Full payment has not been verified. Complete payment, then check credit and delivery here.",
-    "ja": "全額の支払が未確認です。支払後、ここで入金と付与をご確認ください。",
-    "ru": "Полная оплата ещё не подтверждена. Завершите оплату и проверьте зачисление здесь.",
-    "hi": "पूर्ण भुगतान सत्यापित नहीं हुआ है। भुगतान पूरा करें, फिर यहाँ क्रेडिट और डिलीवरी जाँचें।",
-    "ms": "Pembayaran penuh belum disahkan. Selesaikan pembayaran, kemudian semak kredit dan penyerahan di sini.",
-    "th": "ยังไม่ตรวจสอบว่าชำระครบ โปรดชำระเงินแล้วตรวจสอบเครดิตและการส่งมอบที่นี่"
-  },
-  "完成本订单付款": {
-    "en": "Complete payment for this order",
-    "ja": "この注文の支払を完了",
-    "ru": "Завершить оплату заказа",
-    "hi": "इस ऑर्डर का भुगतान पूरा करें",
-    "ms": "Selesaikan pembayaran untuk pesanan ini",
-    "th": "ชำระเงินสำหรับคำสั่งซื้อนี้ให้เสร็จ"
-  },
-  "前往支付通道": {
-    "en": "Go to payment provider",
-    "ja": "決済サービスへ",
-    "ru": "Перейти к оплате",
-    "hi": "भुगतान प्रदाता पर जाएँ",
-    "ms": "Pergi ke penyedia pembayaran",
-    "th": "ไปยังผู้ให้บริการชำระเงิน"
-  },
-  "前往 GKash 付款": {
-    "en": "Continue to Gkash",
-    "ja": "Gkash で支払う",
-    "ru": "Перейти к оплате в Gkash",
-    "hi": "Gkash पर जारी रखें",
-    "ms": "Teruskan ke Gkash",
-    "th": "ดำเนินการต่อไปยัง Gkash"
-  },
-  "重新打开 GKash 付款": {
-    "en": "Reopen Gkash payment",
-    "ja": "Gkash の支払いページを開き直す",
-    "ru": "Снова открыть оплату в Gkash",
-    "hi": "Gkash भुगतान फिर से खोलें",
-    "ms": "Buka semula pembayaran Gkash",
-    "th": "เปิดหน้าชำระเงิน Gkash อีกครั้ง"
-  },
-  "正在打开 Gkash 付款页…": {
-    "en": "Opening the Gkash payment page…",
-    "ja": "Gkash の支払いページを開いています…",
-    "ru": "Открываем страницу оплаты Gkash…",
-    "hi": "Gkash भुगतान पेज खोला जा रहा है…",
-    "ms": "Membuka halaman pembayaran Gkash…",
-    "th": "กำลังเปิดหน้าชำระเงิน Gkash…"
-  },
-  "付款窗口未能打开。请允许弹出窗口后从原订单继续。": {
-    "en": "The payment window could not open. Allow pop-ups and continue from this order.",
-    "ja": "支払いウィンドウを開けませんでした。ポップアップを許可し、この注文から続けてください。",
-    "ru": "Не удалось открыть окно оплаты. Разрешите всплывающие окна и продолжите из этого заказа.",
-    "hi": "भुगतान विंडो नहीं खुल सकी। पॉप-अप की अनुमति दें और इसी ऑर्डर से जारी रखें।",
-    "ms": "Tetingkap pembayaran tidak dapat dibuka. Benarkan tetingkap timbul dan teruskan daripada pesanan ini.",
-    "th": "เปิดหน้าต่างชำระเงินไม่ได้ โปรดอนุญาตหน้าต่างป๊อปอัปแล้วดำเนินการต่อจากคำสั่งซื้อนี้"
-  },
-  "原 Gkash 付款页已打开过。请核实原付款状态。": {
-    "en": "The Gkash payment page for this order was already opened. Check the original payment status.",
-    "ja": "この注文の Gkash 支払いページは既に開かれています。元の支払い状況を確認してください。",
-    "ru": "Страница оплаты Gkash для этого заказа уже открывалась. Проверьте статус исходного платежа.",
-    "hi": "इस ऑर्डर का Gkash भुगतान पेज पहले खोला जा चुका है। मूल भुगतान की स्थिति जाँचें।",
-    "ms": "Halaman pembayaran Gkash untuk pesanan ini sudah pernah dibuka. Semak status pembayaran asal.",
-    "th": "หน้าชำระเงิน Gkash ของคำสั่งซื้อนี้เคยเปิดแล้ว โปรดตรวจสอบสถานะการชำระเงินเดิม"
-  },
-  "改用其它付款方式": {
-    "en": "Choose another payment method",
-    "ja": "別の支払方法に戻る",
-    "ru": "Выбрать другой способ оплаты",
-    "hi": "दूसरी भुगतान विधि चुनें",
-    "ms": "Pilih kaedah pembayaran lain",
-    "th": "เลือกวิธีชำระเงินอื่น"
-  },
-  "选择其它付款方式": {
-    "en": "Another payment method",
-    "ja": "別の支払方法",
-    "ru": "Другой способ оплаты",
-    "hi": "अन्य भुगतान विधि",
-    "ms": "Kaedah pembayaran lain",
-    "th": "วิธีชำระเงินอื่น"
-  },
-  "确认更换付款方式": {
-    "en": "Confirm the new payment method",
-    "ja": "支払方法を変更する",
-    "ru": "Подтвердить новый способ оплаты",
-    "hi": "नई भुगतान विधि की पुष्टि करें",
-    "ms": "Sahkan kaedah pembayaran baharu",
-    "th": "ยืนยันวิธีชำระเงินใหม่"
-  },
-  "正在更换付款方式…": {
-    "en": "Changing the payment method…",
-    "ja": "支払方法を変更しています…",
-    "ru": "Меняем способ оплаты…",
-    "hi": "भुगतान विधि बदली जा रही है…",
-    "ms": "Menukar kaedah pembayaran…",
-    "th": "กำลังเปลี่ยนวิธีชำระเงิน…"
-  },
-  "留下当前付款方式": {
-    "en": "Keep this payment method",
-    "ja": "今の支払方法のままにする",
-    "ru": "Оставить текущий способ",
-    "hi": "यह भुगतान विधि रखें",
-    "ms": "Kekalkan kaedah pembayaran ini",
-    "th": "ใช้วิธีชำระเงินนี้ต่อ"
-  },
-  "付款页金额": {
-    "en": "Amount on the payment page",
-    "ja": "支払ページの金額",
-    "ru": "Сумма на странице оплаты",
-    "hi": "भुगतान पृष्ठ पर राशि",
-    "ms": "Jumlah pada halaman pembayaran",
-    "th": "จำนวนในหน้าชำระเงิน"
-  },
-  "Gkash 付款页在新窗口打开，本页会留下来。请先看清付款页金额；不合适就改用其它付款方式。如果已经在 Gkash 付过，请先核实原通道，不要更换。": {
-    "en": "Gkash opens in a new window and this page stays here. Check the amount there. If it is not right, choose another method. If you already paid in Gkash, verify that payment before changing methods.",
-    "ja": "Gkash は新しいウィンドウで開き、このページは残ります。金額を確認し、合わなければ別の支払方法に戻ってください。すでに Gkash で支払った場合は、変更する前に元の決済を確認してください。",
-    "ru": "Gkash откроется в новом окне, а эта страница останется. Проверьте сумму. Если она не подходит, выберите другой способ. Если оплата в Gkash уже прошла, сначала проверьте её и не меняйте способ.",
-    "hi": "Gkash नई विंडो में खुलता है और यह पृष्ठ यहीं रहता है। वहाँ राशि जाँचें। सही न हो तो दूसरी विधि चुनें। यदि Gkash में पहले ही भुगतान किया है तो विधि बदलने से पहले वह भुगतान सत्यापित करें।",
-    "ms": "Gkash dibuka dalam tetingkap baharu dan halaman ini kekal di sini. Semak jumlah di sana. Jika tidak betul, pilih kaedah lain. Jika anda sudah membayar dalam Gkash, sahkan pembayaran itu sebelum menukar kaedah.",
-    "th": "Gkash เปิดในหน้าต่างใหม่และหน้านี้ยังอยู่ โปรดตรวจสอบจำนวนที่นั่น หากไม่ถูกต้องให้เลือกวิธีอื่น หากชำระใน Gkash แล้ว โปรดตรวจสอบการชำระเงินนั้นก่อนเปลี่ยนวิธี"
-  },
   "付款币种": {
     "en": "Payment currency",
     "ja": "支払通貨",
@@ -3374,22 +1486,6 @@
     "hi": "भुगतान मुद्रा",
     "ms": "Mata wang pembayaran",
     "th": "สกุลเงินที่ชำระ"
-  },
-  "以本订单收款说明为准": {
-    "en": "Follow this order's payment instructions",
-    "ja": "この注文の入金案内に従ってください",
-    "ru": "Согласно инструкции по оплате этого заказа",
-    "hi": "इस ऑर्डर के भुगतान निर्देशों का पालन करें",
-    "ms": "Ikuti arahan pembayaran pesanan ini",
-    "th": "ทำตามคำแนะนำชำระเงินของคำสั่งซื้อนี้"
-  },
-  "应付原币金额": {
-    "en": "Amount due in payment currency",
-    "ja": "支払通貨での請求額",
-    "ru": "Сумма в валюте оплаты",
-    "hi": "भुगतान मुद्रा में देय राशि",
-    "ms": "Jumlah perlu dibayar dalam mata wang pembayaran",
-    "th": "จำนวนที่ต้องชำระในสกุลเงินที่ชำระ"
   },
   "原币": {
     "en": "Payment currency",
@@ -3399,54 +1495,6 @@
     "ms": "Mata wang pembayaran",
     "th": "สกุลเงินที่ชำระ"
   },
-  "收款账号 / 收款参考": {
-    "en": "Payee account / payment reference",
-    "ja": "入金口座 / 支払参照",
-    "ru": "Счёт получателя / назначение платежа",
-    "hi": "प्राप्तकर्ता खाता / भुगतान संदर्भ",
-    "ms": "Akaun penerima / rujukan pembayaran",
-    "th": "บัญชีผู้รับเงิน / เลขอ้างอิงการชำระเงิน"
-  },
-  "收款信息见本订单付款说明": {
-    "en": "See this order's payment instructions for payee details",
-    "ja": "入金情報はこの注文の支払案内をご確認ください",
-    "ru": "Реквизиты указаны в инструкции по оплате заказа",
-    "hi": "प्राप्तकर्ता विवरण के लिए इस ऑर्डर के भुगतान निर्देश देखें",
-    "ms": "Lihat arahan pembayaran pesanan ini untuk butiran penerima",
-    "th": "ดูรายละเอียดผู้รับเงินในคำแนะนำชำระเงินของคำสั่งซื้อนี้"
-  },
-  "复制收款账号": {
-    "en": "Copy payee account",
-    "ja": "入金口座をコピー",
-    "ru": "Скопировать счёт получателя",
-    "hi": "प्राप्तकर्ता खाता कॉपी करें",
-    "ms": "Salin akaun penerima",
-    "th": "คัดลอกบัญชีผู้รับเงิน"
-  },
-  "请按本订单说明付款并保留银行回单或付款凭据。人工核实后更新原订单收款与交付状态。": {
-    "en": "Follow this order's instructions and keep the bank receipt or payment proof. The original order's payment and delivery status updates after manual verification.",
-    "ja": "注文の案内に従って支払い、銀行の控えや支払証明を保管してください。手動確認後に元の注文の入金・付与状況が更新されます。",
-    "ru": "Платите по инструкции заказа и сохраните банковскую квитанцию или подтверждение. После ручной проверки обновятся статусы оплаты и предоставления исходного заказа.",
-    "hi": "इस ऑर्डर के निर्देशों का पालन करें और बैंक रसीद या भुगतान प्रमाण रखें। मैन्युअल सत्यापन के बाद मूल ऑर्डर की भुगतान और डिलीवरी स्थिति अपडेट होती है।",
-    "ms": "Ikuti arahan pesanan ini dan simpan resit bank atau bukti pembayaran. Status pembayaran dan penyerahan pesanan asal dikemas kini selepas pengesahan manual.",
-    "th": "ทำตามคำแนะนำของคำสั่งซื้อนี้และเก็บใบเสร็จธนาคารหรือหลักฐานชำระเงิน สถานะการชำระเงินและส่งมอบของคำสั่งซื้อเดิมจะอัปเดตหลังตรวจสอบด้วยตนเอง"
-  },
-  "准确网络": {
-    "en": "Exact network",
-    "ja": "正確なネットワーク",
-    "ru": "Точная сеть",
-    "hi": "सटीक नेटवर्क",
-    "ms": "Rangkaian tepat",
-    "th": "เครือข่ายที่แน่นอน"
-  },
-  "未提供，勿转账": {
-    "en": "Not provided — do not transfer",
-    "ja": "未提供のため送金しないでください",
-    "ru": "Не указано — не переводите средства",
-    "hi": "नहीं दिया गया — हस्तांतरण न करें",
-    "ms": "Tidak diberikan — jangan pindahkan",
-    "th": "ไม่มีข้อมูล — ห้ามโอน"
-  },
   "币种": {
     "en": "Currency",
     "ja": "通貨",
@@ -3454,262 +1502,6 @@
     "hi": "मुद्रा",
     "ms": "Mata wang",
     "th": "สกุลเงิน"
-  },
-  "足额要求": {
-    "en": "Required full amount",
-    "ja": "必要な全額",
-    "ru": "Требуемая полная сумма",
-    "hi": "आवश्यक पूरी राशि",
-    "ms": "Jumlah penuh yang diperlukan",
-    "th": "จำนวนเต็มที่ต้องชำระ"
-  },
-  "待核实，勿转账": {
-    "en": "Unverified — do not transfer",
-    "ja": "未確認のため送金しないでください",
-    "ru": "Не проверено — не переводите средства",
-    "hi": "असत्यापित — हस्तांतरण न करें",
-    "ms": "Belum disahkan — jangan pindahkan",
-    "th": "ยังไม่ตรวจสอบ — ห้ามโอน"
-  },
-  "收款地址": {
-    "en": "Receiving address",
-    "ja": "入金アドレス",
-    "ru": "Адрес получателя",
-    "hi": "प्राप्ति पता",
-    "ms": "Alamat penerima",
-    "th": "ที่อยู่รับเงิน"
-  },
-  "尚未提供收款地址": {
-    "en": "Receiving address not provided yet",
-    "ja": "入金アドレスは未提供です",
-    "ru": "Адрес получателя ещё не указан",
-    "hi": "प्राप्ति पता अभी नहीं दिया गया",
-    "ms": "Alamat penerima belum diberikan",
-    "th": "ยังไม่มีที่อยู่รับเงิน"
-  },
-  "复制地址": {
-    "en": "Copy address",
-    "ja": "アドレスをコピー",
-    "ru": "Скопировать адрес",
-    "hi": "पता कॉपी करें",
-    "ms": "Salin alamat",
-    "th": "คัดลอกที่อยู่"
-  },
-  "核对币种、网络、地址及足额要求后再转账；发送手续费由付款方承担。交易哈希只作核实线索，错币、错网或确认不足不会自动记账。": {
-    "en": "Verify the currency, network, address and full amount before transferring. The payer covers transfer fees. A transaction hash is only a verification clue; incorrect currency, network or insufficient confirmations do not credit automatically.",
-    "ja": "通貨、ネットワーク、アドレス、必要全額を確認して送金してください。送金手数料は支払者負担です。取引ハッシュは確認の手掛かりにすぎず、通貨・ネットワークの誤りや確認不足では自動反映されません。",
-    "ru": "Проверьте валюту, сеть, адрес и полную сумму перед переводом. Комиссии перевода оплачивает отправитель. Хеш служит лишь для проверки; неверная валюта, сеть или недостаток подтверждений не приводят к автоматическому зачислению.",
-    "hi": "हस्तांतरण से पहले मुद्रा, नेटवर्क, पता और पूरी राशि सत्यापित करें। हस्तांतरण शुल्क भुगतानकर्ता देता है। लेनदेन हैश केवल सत्यापन का संकेत है; गलत मुद्रा, नेटवर्क या अपर्याप्त पुष्टिकरण पर अपने आप जमा नहीं होता।",
-    "ms": "Sahkan mata wang, rangkaian, alamat dan jumlah penuh sebelum memindahkan. Pembayar menanggung fi pemindahan. Hash transaksi hanya petunjuk pengesahan; mata wang atau rangkaian yang salah atau pengesahan tidak mencukupi tidak dikreditkan secara automatik.",
-    "th": "ตรวจสอบสกุลเงิน เครือข่าย ที่อยู่ และจำนวนเงินที่ต้องโอนให้ครบก่อนโอน ผู้ชำระเงินรับผิดชอบค่าธรรมเนียมโอน Hash ธุรกรรมเป็นเพียงเบาะแสตรวจสอบ หากสกุลเงินหรือเครือข่ายผิด หรือการยืนยันไม่เพียงพอ จะไม่ลงบัญชีอัตโนมัติ"
-  },
-  "本订单尚未提供外部付款指引。可刷新记录或联系经营方核实，确认原订单状态后再付款。": {
-    "en": "External payment instructions are not available yet. Refresh the record or contact the operator, and verify the original order status before paying.",
-    "ja": "外部決済の案内はまだありません。記録の更新または運営者への問い合わせにより、元の注文状態を確認してからお支払いください。",
-    "ru": "Инструкция по внешней оплате ещё не доступна. Обновите запись или обратитесь к оператору; перед оплатой проверьте статус исходного заказа.",
-    "hi": "बाहरी भुगतान निर्देश अभी उपलब्ध नहीं हैं। रिकॉर्ड रीफ़्रेश करें या संचालक से संपर्क करें और भुगतान से पहले मूल ऑर्डर की स्थिति सत्यापित करें।",
-    "ms": "Arahan pembayaran luaran belum tersedia. Muat semula rekod atau hubungi pengendali, dan sahkan status pesanan asal sebelum membayar.",
-    "th": "ยังไม่มีคำแนะนำชำระเงินภายนอก โปรดรีเฟรชระเบียนหรือติดต่อผู้ดำเนินงาน และตรวจสอบสถานะคำสั่งซื้อเดิมก่อนชำระ"
-  },
-  "支付组件尚未就绪，请联系经营方检查配置，勿重复创建订单。": {
-    "en": "The payment component is not ready. Ask the operator to check the setup; do not create duplicate orders.",
-    "ja": "決済画面の準備が整っていません。運営者に設定の確認を依頼し、注文を重複作成しないでください。",
-    "ru": "Платёжный компонент не готов. Попросите оператора проверить настройки; не создавайте дубли заказов.",
-    "hi": "भुगतान घटक तैयार नहीं है। संचालक से सेटअप जाँचने को कहें; दोहरे ऑर्डर न बनाएँ।",
-    "ms": "Komponen pembayaran belum sedia. Minta pengendali menyemak persediaan; jangan cipta pesanan berulang.",
-    "th": "องค์ประกอบชำระเงินยังไม่พร้อม โปรดขอให้ผู้ดำเนินงานตรวจสอบการตั้งค่า อย่าสร้างคำสั่งซื้อซ้ำ"
-  },
-  "支付链接暂不可用，请刷新原订单或联系经营方。": {
-    "en": "The payment link is temporarily unavailable. Refresh the original order or contact the operator.",
-    "ja": "支払リンクは一時的に利用できません。元の注文を更新するか運営者にお問い合わせください。",
-    "ru": "Ссылка оплаты временно недоступна. Обновите исходный заказ или обратитесь к оператору.",
-    "hi": "भुगतान लिंक अस्थायी रूप से अनुपलब्ध है। मूल ऑर्डर रीफ़्रेश करें या संचालक से संपर्क करें।",
-    "ms": "Pautan pembayaran tidak tersedia buat sementara waktu. Muat semula pesanan asal atau hubungi pengendali.",
-    "th": "ลิงก์ชำระเงินไม่พร้อมใช้งานชั่วคราว โปรดรีเฟรชคำสั่งซื้อเดิมหรือติดต่อผู้ดำเนินงาน"
-  },
-  "更新中…": {
-    "en": "Updating…",
-    "ja": "更新中…",
-    "ru": "Обновление…",
-    "hi": "अपडेट हो रहा है…",
-    "ms": "Mengemas kini…",
-    "th": "กำลังอัปเดต…"
-  },
-  "刷新订单记录": {
-    "en": "Refresh order record",
-    "ja": "注文記録を更新",
-    "ru": "Обновить запись заказа",
-    "hi": "ऑर्डर रिकॉर्ड रीफ़्रेश करें",
-    "ms": "Muat semula rekod pesanan",
-    "th": "รีเฟรชระเบียนคำสั่งซื้อ"
-  },
-  "正在核实原交易…": {
-    "en": "Verifying original transaction…",
-    "ja": "元の取引を確認中…",
-    "ru": "Проверка исходной транзакции…",
-    "hi": "मूल लेनदेन सत्यापित हो रहा है…",
-    "ms": "Mengesahkan transaksi asal…",
-    "th": "กำลังตรวจสอบธุรกรรมเดิม…"
-  },
-  "重试原状态核实": {
-    "en": "Retry original status verification",
-    "ja": "元の状態確認を再試行",
-    "ru": "Повторить исходную проверку статуса",
-    "hi": "मूल स्थिति सत्यापन का फिर प्रयास करें",
-    "ms": "Cuba semula pengesahan status asal",
-    "th": "ลองตรวจสอบสถานะเดิมอีกครั้ง"
-  },
-  "我已付款，核实原通道": {
-    "en": "I've paid — verify with original provider",
-    "ja": "支払済み · 元の決済先で確認",
-    "ru": "Я оплатил — проверить через исходный канал",
-    "hi": "मैंने भुगतान किया है — मूल प्रदाता से सत्यापित करें",
-    "ms": "Saya sudah membayar — sahkan dengan penyedia asal",
-    "th": "ฉันชำระแล้ว — ตรวจสอบกับผู้ให้บริการเดิม"
-  },
-  "取消订单": {
-    "en": "Cancel order",
-    "ja": "注文をキャンセル",
-    "ru": "Отменить заказ",
-    "hi": "ऑर्डर रद्द करें",
-    "ms": "Batalkan pesanan",
-    "th": "ยกเลิกคำสั่งซื้อ"
-  },
-  "这张订单还没有记录到付款。取消后请不要再按本订单付款；已经占用的余额和活动名额会释放。如果已经转账，请不要取消。": {
-    "en": "No payment has been recorded for this order. After cancellation, do not pay using these instructions. Held balance and campaign places are released. If you already transferred money, do not cancel.",
-    "ja": "この注文には、まだ入金の記録がありません。キャンセル後は、この案内で支払わないでください。確保中の残高とキャンペーン枠は戻ります。すでに振り込んだ場合はキャンセルしないでください。",
-    "ru": "По этому заказу оплата ещё не записана. После отмены не платите по этой инструкции. Удержанный баланс и места акции освобождаются. Если вы уже перевели деньги, не отменяйте заказ.",
-    "hi": "इस ऑर्डर के लिए कोई भुगतान दर्ज नहीं है। रद्द करने के बाद इन निर्देशों से भुगतान न करें। आरक्षित शेष राशि और अभियान स्थान मुक्त होंगे। यदि आपने पहले ही पैसा भेजा है तो रद्द न करें।",
-    "ms": "Tiada pembayaran direkodkan untuk pesanan ini. Selepas pembatalan, jangan bayar menggunakan arahan ini. Baki dan tempat kempen yang ditahan dilepaskan. Jika anda sudah memindahkan wang, jangan batalkan.",
-    "th": "ยังไม่มีการบันทึกการชำระเงินสำหรับคำสั่งซื้อนี้ หลังยกเลิกอย่าชำระเงินตามคำแนะนำนี้ ยอดคงเหลือและสิทธิ์แคมเปญที่กันไว้จะถูกปล่อย หากโอนเงินแล้วอย่ายกเลิก"
-  },
-  "正在取消订单…": {
-    "en": "Cancelling order…",
-    "ja": "注文をキャンセルしています…",
-    "ru": "Отмена заказа…",
-    "hi": "ऑर्डर रद्द हो रहा है…",
-    "ms": "Membatalkan pesanan…",
-    "th": "กำลังยกเลิกคำสั่งซื้อ…"
-  },
-  "重试原取消": {
-    "en": "Retry the original cancellation",
-    "ja": "元のキャンセルを再試行",
-    "ru": "Повторить исходную отмену",
-    "hi": "मूल रद्दीकरण का फिर प्रयास करें",
-    "ms": "Cuba semula pembatalan asal",
-    "th": "ลองยกเลิกรายการเดิมอีกครั้ง"
-  },
-  "确认取消订单": {
-    "en": "Confirm cancellation",
-    "ja": "キャンセルを確定",
-    "ru": "Подтвердить отмену",
-    "hi": "रद्दीकरण की पुष्टि करें",
-    "ms": "Sahkan pembatalan",
-    "th": "ยืนยันการยกเลิก"
-  },
-  "留下这张订单": {
-    "en": "Keep this order",
-    "ja": "この注文を残す",
-    "ru": "Оставить этот заказ",
-    "hi": "यह ऑर्डर रखें",
-    "ms": "Kekalkan pesanan ini",
-    "th": "คงคำสั่งซื้อนี้ไว้"
-  },
-  "到付款截止时间仍未记下到账，系统会自动取消订单，并释放占用的库存、余额和活动名额。": {
-    "en": "If no payment is recorded by the deadline, the system cancels the order and releases the reserved inventory, balance, and campaign places.",
-    "ja": "支払期限までに入金が記録されない場合、システムが注文をキャンセルし、確保中の在庫・残高・キャンペーン枠を解放します。",
-    "ru": "Если к сроку оплата не записана, система отменяет заказ и освобождает занятые запасы, баланс и места акции.",
-    "hi": "समयसीमा तक भुगतान दर्ज न होने पर सिस्टम ऑर्डर रद्द करके आरक्षित स्टॉक, शेष राशि और अभियान स्थान मुक्त करता है।",
-    "ms": "Jika tiada pembayaran direkodkan menjelang tarikh akhir, sistem membatalkan pesanan dan melepaskan inventori, baki dan tempat kempen yang dirizabkan.",
-    "th": "หากไม่มีการบันทึกการชำระเงินภายในกำหนด ระบบจะยกเลิกคำสั่งซื้อและปล่อยสินค้าคงคลัง ยอดคงเหลือ และสิทธิ์แคมเปญที่สำรองไว้"
-  },
-  "订单已取消。请不要再向原收款信息付款。": {
-    "en": "The order is cancelled. Do not send money to the original payment details.",
-    "ja": "注文をキャンセルしました。元の受取情報へは支払わないでください。",
-    "ru": "Заказ отменён. Не отправляйте деньги по прежним реквизитам.",
-    "hi": "ऑर्डर रद्द है। मूल भुगतान विवरण पर पैसा न भेजें।",
-    "ms": "Pesanan dibatalkan. Jangan hantar wang kepada butiran pembayaran asal.",
-    "th": "ยกเลิกคำสั่งซื้อแล้ว อย่าส่งเงินไปยังรายละเอียดชำระเงินเดิม"
-  },
-  "全部订单": {
-    "en": "All orders",
-    "ja": "すべての注文",
-    "ru": "Все заказы",
-    "hi": "सभी ऑर्डर",
-    "ms": "Semua pesanan",
-    "th": "คำสั่งซื้อทั้งหมด"
-  },
-  "已提交原通道核实，最新结果将更新到本订单记录。": {
-    "en": "Verification with the original provider has been requested. The latest result will appear in this order.",
-    "ja": "元の決済先への確認を依頼しました。最新の結果はこの注文に反映されます。",
-    "ru": "Проверка через исходный канал запрошена. Последний результат появится в этом заказе.",
-    "hi": "मूल प्रदाता से सत्यापन का अनुरोध किया गया है। नवीनतम परिणाम इस ऑर्डर में दिखेगा।",
-    "ms": "Pengesahan dengan penyedia asal telah diminta. Hasil terkini akan muncul dalam pesanan ini.",
-    "th": "ส่งคำขอตรวจสอบกับผู้ให้บริการเดิมแล้ว ผลล่าสุดจะแสดงในคำสั่งซื้อนี้"
-  },
-  "付款与到账为什么分开显示": {
-    "en": "Why payment and delivery appear separately",
-    "ja": "支払と反映を別々に表示する理由",
-    "ru": "Почему оплата и зачисление показаны отдельно",
-    "hi": "भुगतान और डिलीवरी अलग क्यों दिखते हैं",
-    "ms": "Mengapa pembayaran dan penyerahan dipaparkan secara berasingan",
-    "th": "เหตุใดการชำระเงินและส่งมอบจึงแสดงแยกกัน"
-  },
-  "支付通道成功不等于权益已交付，资产以本订单的核实与交付记录为准。少付、多付、迟付和已收款未交付均处理原订单；重复查询不会再扣款。": {
-    "en": "Payment provider success does not mean credits were delivered; this order's verification and delivery records determine your assets. Underpayment, overpayment, late payment and paid-but-undelivered cases stay with the original order. Rechecking never charges again.",
-    "ja": "決済成功だけでは特典の付与完了を意味しません。資産はこの注文の確認・付与記録に従います。不足・過払・遅延・入金済み未付与は元の注文で処理され、再照会で再請求は発生しません。",
-    "ru": "Успех у платёжного провайдера не означает предоставление кредитов; баланс определяется проверкой и записями этого заказа. Недоплата, переплата, поздняя оплата и оплата без предоставления обрабатываются в исходном заказе. Повторная проверка не списывает деньги.",
-    "hi": "भुगतान प्रदाता की सफलता का अर्थ क्रेडिट डिलीवर होना नहीं है; इस ऑर्डर के सत्यापन और डिलीवरी रिकॉर्ड आपकी परिसंपत्तियाँ तय करते हैं। कम भुगतान, अधिक भुगतान, देर से भुगतान और भुगतान के बाद डिलीवरी न होने के मामले मूल ऑर्डर में रहते हैं। दोबारा जाँच से कभी दोबारा शुल्क नहीं लगता।",
-    "ms": "Kejayaan penyedia pembayaran tidak bermakna kredit telah diserahkan; rekod pengesahan dan penyerahan pesanan ini menentukan aset anda. Bayaran kurang, bayaran berlebihan, pembayaran lewat dan kes dibayar tetapi belum diserahkan kekal dengan pesanan asal. Semakan semula tidak pernah mencaj lagi.",
-    "th": "การชำระเงินสำเร็จกับผู้ให้บริการไม่ได้หมายความว่าส่งมอบเครดิตแล้ว ระเบียนตรวจสอบและส่งมอบของคำสั่งซื้อนี้เป็นตัวกำหนดสินทรัพย์ของคุณ การชำระขาด เกิน ล่าช้า และชำระแล้วแต่ยังไม่ส่งมอบยังจัดการตามคำสั่งซื้อเดิม การตรวจสอบซ้ำไม่เรียกเก็บเงินอีก"
-  },
-  "支付组件加载失败": {
-    "en": "Failed to load payment component",
-    "ja": "決済コンポーネントの読込に失敗しました",
-    "ru": "Не удалось загрузить платёжный компонент",
-    "hi": "भुगतान घटक लोड नहीं हुआ",
-    "ms": "Gagal memuatkan komponen pembayaran",
-    "th": "โหลดองค์ประกอบชำระเงินไม่สำเร็จ"
-  },
-  "支付已提交，服务端将继续核实收款与交付，请刷新原订单记录。": {
-    "en": "Payment submitted. The server will continue verifying receipts and delivery. Refresh the original order record.",
-    "ja": "支払を送信しました。サーバーで入金と付与を確認します。元の注文記録を更新してください。",
-    "ru": "Оплата отправлена. Сервер продолжит проверять поступление и предоставление. Обновите исходный заказ.",
-    "hi": "भुगतान सबमिट हुआ। सर्वर प्राप्तियाँ और डिलीवरी सत्यापित करना जारी रखेगा। मूल ऑर्डर रिकॉर्ड रीफ़्रेश करें।",
-    "ms": "Pembayaran dihantar. Pelayan akan terus mengesahkan penerimaan dan penyerahan. Muat semula rekod pesanan asal.",
-    "th": "ส่งการชำระเงินแล้ว เซิร์ฟเวอร์จะตรวจสอบเงินรับและการส่งมอบต่อ โปรดรีเฟรชระเบียนคำสั่งซื้อเดิม"
-  },
-  "支付未完成": {
-    "en": "Payment not completed",
-    "ja": "支払が完了していません",
-    "ru": "Оплата не завершена",
-    "hi": "भुगतान पूरा नहीं हुआ",
-    "ms": "Pembayaran tidak selesai",
-    "th": "ชำระเงินไม่เสร็จ"
-  },
-  "支付提交结果待核实，请刷新原订单核对收款状态。": {
-    "en": "The payment submission result is being verified. Refresh the original order to check receipts.",
-    "ja": "支払送信の結果を確認中です。元の注文を更新して入金状況を確認してください。",
-    "ru": "Результат отправки оплаты проверяется. Обновите исходный заказ и проверьте поступление.",
-    "hi": "भुगतान सबमिशन का परिणाम सत्यापित हो रहा है। प्राप्तियाँ जाँचने के लिए मूल ऑर्डर रीफ़्रेश करें।",
-    "ms": "Hasil penyerahan pembayaran sedang disahkan. Muat semula pesanan asal untuk menyemak penerimaan.",
-    "th": "กำลังตรวจสอบผลการส่งชำระเงิน โปรดรีเฟรชคำสั่งซื้อเดิมเพื่อตรวจสอบเงินรับ"
-  },
-  "正在提交支付…": {
-    "en": "Submitting payment…",
-    "ja": "支払を送信中…",
-    "ru": "Отправка оплаты…",
-    "hi": "भुगतान सबमिट हो रहा है…",
-    "ms": "Menghantar pembayaran…",
-    "th": "กำลังส่งการชำระเงิน…"
-  },
-  "确认通道支付": {
-    "en": "Confirm provider payment",
-    "ja": "決済を確定",
-    "ru": "Подтвердить оплату через провайдера",
-    "hi": "प्रदाता भुगतान की पुष्टि करें",
-    "ms": "Sahkan pembayaran penyedia",
-    "th": "ยืนยันการชำระเงินกับผู้ให้บริการ"
   },
   "搜索明细": {
     "en": "Search records",
@@ -3759,30 +1551,6 @@
     "ms": "Seterusnya",
     "th": "ถัดไป"
   },
-  "从付款到交付，核对每笔套餐购买和续费。已收款未交付时继续处理原订单。余额充值记录在充值页面查看。": {
-    "en": "Track every package purchase and renewal from payment to delivery. Paid but undelivered orders continue under the original order. Balance top-ups are listed on the top-up page.",
-    "ja": "支払から付与まで、プランの購入と更新を確認できます。入金済み・未付与は元の注文で処理を続けます。残高チャージの記録はチャージページにあります。",
-    "ru": "Отслеживайте каждую покупку и продление пакета от оплаты до зачисления. Оплаченные, но не исполненные заказы продолжают обрабатываться в исходном заказе. Пополнения баланса показаны на странице пополнения.",
-    "hi": "हर पैकेज खरीद और नवीनीकरण को भुगतान से डिलीवरी तक ट्रैक करें। भुगतान के बाद डिलीवर न हुए ऑर्डर मूल ऑर्डर के तहत जारी रहते हैं। शेष राशि टॉप-अप टॉप-अप पृष्ठ पर सूचीबद्ध हैं।",
-    "ms": "Jejak setiap pembelian dan pembaharuan pakej daripada pembayaran hingga penyerahan. Pesanan yang dibayar tetapi belum diserahkan terus diurus di bawah pesanan asal. Tambah nilai baki disenaraikan pada halaman tambah nilai.",
-    "th": "ติดตามการซื้อและต่ออายุแพ็กเกจแต่ละครั้งตั้งแต่ชำระเงินจนส่งมอบ คำสั่งซื้อที่ชำระแล้วแต่ยังไม่ส่งมอบยังดำเนินการตามคำสั่งซื้อเดิม รายการเติมยอดคงเหลืออยู่ในหน้าเติมเงิน"
-  },
-  "从付款到交付，核对每笔购包和充值。已收款未交付时继续处理原订单。": {
-    "en": "Track every package purchase and top-up from payment to delivery. Paid but undelivered orders continue under the original order.",
-    "ja": "支払から付与まで、すべてのプラン購入とチャージを確認できます。入金済み・未付与は元の注文で処理を続けます。",
-    "ru": "Отслеживайте каждую покупку и пополнение от оплаты до зачисления. Оплаченные, но не исполненные заказы продолжают обрабатываться в исходном заказе.",
-    "hi": "हर पैकेज खरीद और टॉप-अप को भुगतान से डिलीवरी तक ट्रैक करें। भुगतान के बाद डिलीवर न हुए ऑर्डर मूल ऑर्डर के तहत जारी रहते हैं।",
-    "ms": "Jejak setiap pembelian pakej dan tambah nilai daripada pembayaran hingga penyerahan. Pesanan yang dibayar tetapi belum diserahkan terus diurus di bawah pesanan asal.",
-    "th": "ติดตามการซื้อแพ็กเกจและเติมเงินแต่ละครั้งตั้งแต่ชำระเงินจนส่งมอบ คำสั่งซื้อที่ชำระแล้วแต่ยังไม่ส่งมอบยังดำเนินการตามคำสั่งซื้อเดิม"
-  },
-  "搜索订单编号或套餐名称": {
-    "en": "Search order ID or package name",
-    "ja": "注文 ID またはプラン名で検索",
-    "ru": "Поиск по ID заказа или названию пакета",
-    "hi": "ऑर्डर ID या पैकेज नाम खोजें",
-    "ms": "Cari ID pesanan atau nama pakej",
-    "th": "ค้นหา ID คำสั่งซื้อหรือชื่อแพ็กเกจ"
-  },
   "订单详情": {
     "en": "Order details",
     "ja": "注文の詳細",
@@ -3798,126 +1566,6 @@
     "hi": "विवरण छिपाएँ",
     "ms": "Sembunyikan butiran",
     "th": "ซ่อนรายละเอียด"
-  },
-  "开票与交易凭证": {
-    "en": "Invoices & transaction receipts",
-    "ja": "請求書と取引証明",
-    "ru": "Счета и подтверждения транзакций",
-    "hi": "इनवॉइस और लेनदेन रसीदें",
-    "ms": "Invois & resit transaksi",
-    "th": "ใบกำกับภาษีและใบเสร็จธุรกรรม"
-  },
-  "退款与异常办理": {
-    "en": "Refunds & exceptions",
-    "ja": "返金と例外対応",
-    "ru": "Возвраты и разбор исключений",
-    "hi": "धनवापसी और अपवाद",
-    "ms": "Bayaran balik & pengecualian",
-    "th": "การคืนเงินและข้อผิดพลาด"
-  },
-  "没有找到匹配订单": {
-    "en": "No matching orders",
-    "ja": "一致する注文がありません",
-    "ru": "Подходящих заказов нет",
-    "hi": "कोई मेल खाता ऑर्डर नहीं",
-    "ms": "Tiada pesanan sepadan",
-    "th": "ไม่มีคำสั่งซื้อที่ตรงกัน"
-  },
-  "还没有购买记录": {
-    "en": "No purchases yet",
-    "ja": "購入記録はまだありません",
-    "ru": "Покупок пока нет",
-    "hi": "अभी कोई खरीद नहीं",
-    "ms": "Belum ada pembelian",
-    "th": "ยังไม่มีการซื้อ"
-  },
-  "购买套餐后，订单会显示在这里。余额充值记录在充值页面查看。": {
-    "en": "Package orders appear here after you buy one. Balance top-ups are listed on the top-up page.",
-    "ja": "プランを購入すると、注文がここに表示されます。残高チャージの記録はチャージページで確認できます。",
-    "ru": "Заказы на пакеты появятся здесь после покупки. Пополнения баланса показаны на странице пополнения.",
-    "hi": "पैकेज खरीदने के बाद उसके ऑर्डर यहाँ दिखेंगे। शेष राशि टॉप-अप टॉप-अप पृष्ठ पर सूचीबद्ध हैं।",
-    "ms": "Pesanan pakej muncul di sini selepas anda membelinya. Tambah nilai baki disenaraikan pada halaman tambah nilai.",
-    "th": "คำสั่งซื้อแพ็กเกจจะแสดงที่นี่หลังซื้อ รายการเติมยอดคงเหลืออยู่ในหน้าเติมเงิน"
-  },
-  "还没有购买或充值订单": {
-    "en": "No purchase or top-up orders yet",
-    "ja": "購入・チャージの注文はまだありません",
-    "ru": "Заказов на покупку или пополнение пока нет",
-    "hi": "अभी कोई खरीद या टॉप-अप ऑर्डर नहीं",
-    "ms": "Belum ada pesanan pembelian atau tambah nilai",
-    "th": "ยังไม่มีคำสั่งซื้อหรือเติมเงิน"
-  },
-  "检查订单编号或清除搜索后重试。": {
-    "en": "Check the order ID or clear the search and try again.",
-    "ja": "注文 ID を確認するか、検索をクリアして再試行してください。",
-    "ru": "Проверьте ID заказа или очистите поиск и повторите попытку.",
-    "hi": "ऑर्डर ID जाँचें या खोज साफ़ करके फिर प्रयास करें।",
-    "ms": "Semak ID pesanan atau kosongkan carian dan cuba semula.",
-    "th": "ตรวจสอบ ID คำสั่งซื้อหรือล้างการค้นหาแล้วลองอีกครั้ง"
-  },
-  "可以直接购买套餐，也可先充值 结算币种 支付余额。": {
-    "en": "Buy a package directly, or top up your settlement currency balance first.",
-    "ja": "プランは直接購入することも、先に 決済通貨 残高をチャージすることもできます。",
-    "ru": "Можно купить пакет напрямую или сначала пополнить валюта расчётов-баланс.",
-    "hi": "पैकेज सीधे खरीदें या पहले अपनी निपटान मुद्रा शेष राशि टॉप-अप करें।",
-    "ms": "Beli pakej secara langsung, atau tambah nilai baki mata wang penyelesaian dahulu.",
-    "th": "ซื้อแพ็กเกจโดยตรงหรือเติมยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีก่อน"
-  },
-  "查看可购买套餐": {
-    "en": "View available packages",
-    "ja": "購入可能なプランを確認",
-    "ru": "Доступные пакеты",
-    "hi": "उपलब्ध पैकेज देखें",
-    "ms": "Lihat pakej tersedia",
-    "th": "ดูแพ็กเกจที่ใช้ได้"
-  },
-  "结算币种 余额充值": {
-    "en": "settlement currency balance top-up",
-    "ja": "決済通貨 残高のチャージ",
-    "ru": "Пополнение валюта расчётов-баланса",
-    "hi": "निपटान मुद्रा शेष राशि टॉप-अप",
-    "ms": "Tambah nilai baki mata wang penyelesaian",
-    "th": "เติมยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชี"
-  },
-  "套餐订单": {
-    "en": "Package order",
-    "ja": "プランの注文",
-    "ru": "Заказ пакета",
-    "hi": "पैकेज ऑर्डर",
-    "ms": "Pesanan pakej",
-    "th": "คำสั่งซื้อแพ็กเกจ"
-  },
-  "继续付款 / 查看详情": {
-    "en": "Continue payment / view details",
-    "ja": "支払を続ける / 詳細を確認",
-    "ru": "Продолжить оплату / подробности",
-    "hi": "भुगतान जारी रखें / विवरण देखें",
-    "ms": "Teruskan pembayaran / lihat butiran",
-    "th": "ชำระเงินต่อ / ดูรายละเอียด"
-  },
-  "查看订单详情": {
-    "en": "View order details",
-    "ja": "注文詳細を確認",
-    "ru": "Посмотреть детали заказа",
-    "hi": "ऑर्डर विवरण देखें",
-    "ms": "Lihat butiran pesanan",
-    "th": "ดูรายละเอียดคำสั่งซื้อ"
-  },
-  "付款成功后为什么还未到账": {
-    "en": "Why hasn't credit arrived after successful payment?",
-    "ja": "支払成功後に反映されない理由",
-    "ru": "Почему после успешной оплаты нет зачисления?",
-    "hi": "सफल भुगतान के बाद क्रेडिट क्यों नहीं पहुँचा?",
-    "ms": "Mengapa kredit belum tiba selepas pembayaran berjaya?",
-    "th": "เหตุใดจึงยังไม่ได้รับเครดิตหลังชำระเงินสำเร็จ"
-  },
-  "足额付款和资产交付是两个步骤。请先刷新原订单记录；已收款未交付不需要重新支付。金额、时间或币种存在差异时，经营方将保留异常记录继续核实。": {
-    "en": "Full payment and credit delivery are separate steps. Refresh the original order first; paid but undelivered orders do not need another payment. If amount, timing or currency differs, the operator keeps the exception record and continues verification.",
-    "ja": "全額支払とクレジット付与は別の工程です。まず元の注文を更新してください。入金済み・未付与であれば再支払は不要です。金額・時刻・通貨に差異がある場合は、運営者が例外記録を保管して確認を続けます。",
-    "ru": "Полная оплата и предоставление кредитов — отдельные этапы. Сначала обновите исходный заказ; повторная оплата не нужна. При расхождении суммы, времени или валюты оператор сохраняет запись исключения и продолжает проверку.",
-    "hi": "पूर्ण भुगतान और क्रेडिट डिलीवरी अलग चरण हैं। पहले मूल ऑर्डर रीफ़्रेश करें; भुगतान किए गए लेकिन डिलीवर न हुए ऑर्डर के लिए दोबारा भुगतान आवश्यक नहीं है। राशि, समय या मुद्रा अलग होने पर संचालक अपवाद रिकॉर्ड रखता है और सत्यापन जारी रखता है।",
-    "ms": "Pembayaran penuh dan penyerahan kredit ialah langkah berasingan. Muat semula pesanan asal dahulu; pesanan yang dibayar tetapi belum diserahkan tidak memerlukan pembayaran lain. Jika jumlah, masa atau mata wang berbeza, pengendali mengekalkan rekod pengecualian dan meneruskan pengesahan.",
-    "th": "การชำระครบและส่งมอบเครดิตเป็นคนละขั้นตอน โปรดรีเฟรชคำสั่งซื้อเดิมก่อน คำสั่งซื้อที่ชำระแล้วแต่ยังไม่ส่งมอบไม่ต้องชำระซ้ำ หากจำนวน เวลา หรือสกุลเงินต่างกัน ผู้ดำเนินงานจะเก็บระเบียนข้อผิดพลาดและตรวจสอบต่อ"
   },
   "用量与账单": {
     "en": "Usage & billing",
@@ -4247,14 +1895,6 @@
     "ms": "Kredit bonus",
     "th": "เครดิตของแถม"
   },
-  "有偿基数": {
-    "en": "Paid-spend basis",
-    "ja": "有償利用の基準額",
-    "ru": "База оплаченного использования",
-    "hi": "भुगतान किए खर्च का आधार",
-    "ms": "Asas perbelanjaan berbayar",
-    "th": "ฐานการใช้จ่ายแบบชำระเงิน"
-  },
   "查看来源订单与交付": {
     "en": "View source order and delivery",
     "ja": "元の注文と付与を確認",
@@ -4327,14 +1967,6 @@
     "ms": "Rujukan & pendapatan",
     "th": "การแนะนำและรายได้"
   },
-  "分享专属入口，查看邀请效果和 KOL 资格。同一账号即可管理普通邀请与 KOL 推广。": {
-    "en": "Share your link, track referrals and check KOL qualification. Manage regular referrals and KOL promotion with one account.",
-    "ja": "専用リンクの共有、紹介実績、KOL 資格を確認できます。通常の紹介と KOL 紹介を同じアカウントで管理できます。",
-    "ru": "Делитесь ссылкой, отслеживайте приглашения и право на продвижение KOL. Обычные приглашения и продвижение KOL доступны в одном аккаунте.",
-    "hi": "अपना लिंक साझा करें, रेफ़रल ट्रैक करें और KOL पात्रता जाँचें। एक खाते से सामान्य रेफ़रल और KOL प्रचार प्रबंधित करें।",
-    "ms": "Kongsi pautan anda, jejak rujukan dan semak kelayakan KOL. Urus rujukan biasa dan promosi KOL dengan satu akaun.",
-    "th": "แชร์ลิงก์ ติดตามการแนะนำ และตรวจสอบคุณสมบัติ KOL จัดการการแนะนำทั่วไปและโปรโมชัน KOL ด้วยบัญชีเดียว"
-  },
   "佣金明细": {
     "en": "Commission details",
     "ja": "コミッション明細",
@@ -4351,30 +1983,6 @@
     "ms": "JEMPUT RAKAN",
     "th": "เชิญเพื่อน"
   },
-  "邀请朋友使用模型": {
-    "en": "Invite friends to use models",
-    "ja": "友達を招待してモデルを利用",
-    "ru": "Приглашайте друзей пользоваться моделями",
-    "hi": "मॉडल उपयोग करने के लिए मित्रों को आमंत्रित करें",
-    "ms": "Jemput rakan menggunakan model",
-    "th": "เชิญเพื่อนใช้โมเดล"
-  },
-  "新用户完成注册时确认邀请关系和所属经营方。": {
-    "en": "New users confirm their inviter and operator when completing registration.",
-    "ja": "新規ユーザーは正式登録の完了時に紹介関係と所属運営者を確認します。",
-    "ru": "Новые пользователи подтверждают пригласившего и оператора при завершении регистрации.",
-    "hi": "नए उपयोगकर्ता पंजीकरण पूरा करते समय अपने आमंत्रक और संचालक की पुष्टि करते हैं।",
-    "ms": "Pengguna baharu mengesahkan pengundang dan pengendali mereka semasa melengkapkan pendaftaran.",
-    "th": "ผู้ใช้ใหม่ยืนยันผู้เชิญและผู้ดำเนินงานเมื่อลงทะเบียนเสร็จ"
-  },
-  "你的邀请链接": {
-    "en": "Your invite link",
-    "ja": "自分の招待リンク",
-    "ru": "Ваша ссылка приглашения",
-    "hi": "आपका आमंत्रण लिंक",
-    "ms": "Pautan jemputan anda",
-    "th": "ลิงก์เชิญของคุณ"
-  },
   "复制邀请链接": {
     "en": "Copy invite link",
     "ja": "招待リンクをコピー",
@@ -4382,14 +1990,6 @@
     "hi": "आमंत्रण लिंक कॉपी करें",
     "ms": "Salin pautan jemputan",
     "th": "คัดลอกลิงก์เชิญ"
-  },
-  "邀请码：": {
-    "en": "Invite code: ",
-    "ja": "招待コード：",
-    "ru": "Код приглашения: ",
-    "hi": "आमंत्रण कोड: ",
-    "ms": "Kod jemputan: ",
-    "th": "รหัสเชิญ: "
   },
   "复制邀请码": {
     "en": "Copy invite code",
@@ -4399,14 +1999,6 @@
     "ms": "Salin kod jemputan",
     "th": "คัดลอกรหัสเชิญ"
   },
-  "邀请仅限同一经营方。已注册客户打开其他链接不会改变已有归属或邀请人。": {
-    "en": "Referrals must be within the same operator. Opening another link does not change an existing customer's operator or inviter.",
-    "ja": "招待は同じ運営者内に限られます。登録済み顧客が他のリンクを開いても、所属や紹介者は変わりません。",
-    "ru": "Приглашения действуют в рамках одного оператора. Открытие другой ссылки не меняет оператора и пригласившего у зарегистрированного клиента.",
-    "hi": "रेफ़रल उसी संचालक के भीतर होने चाहिए। दूसरा लिंक खोलने से मौजूदा ग्राहक का संचालक या आमंत्रक नहीं बदलता।",
-    "ms": "Rujukan mesti dalam pengendali yang sama. Membuka pautan lain tidak mengubah pengendali atau pengundang pelanggan sedia ada.",
-    "th": "การแนะนำต้องอยู่ภายในผู้ดำเนินงานเดียวกัน การเปิดลิงก์อื่นไม่เปลี่ยนผู้ดำเนินงานหรือผู้เชิญของลูกค้าที่มีอยู่"
-  },
   "直接邀请": {
     "en": "Direct referrals",
     "ja": "直接招待",
@@ -4414,14 +2006,6 @@
     "hi": "प्रत्यक्ष रेफ़रल",
     "ms": "Rujukan langsung",
     "th": "การแนะนำโดยตรง"
-  },
-  "通过你的邀请入口完成注册的客户": {
-    "en": "Customers who registered through your invite link",
-    "ja": "自分の招待リンクで登録した顧客",
-    "ru": "Клиенты, зарегистрировавшиеся по вашей ссылке",
-    "hi": "आपके आमंत्रण लिंक से पंजीकृत ग्राहक",
-    "ms": "Pelanggan yang mendaftar melalui pautan jemputan anda",
-    "th": "ลูกค้าที่ลงทะเบียนผ่านลิงก์เชิญของคุณ"
   },
   "间接邀请": {
     "en": "Indirect referrals",
@@ -4431,14 +2015,6 @@
     "ms": "Rujukan tidak langsung",
     "th": "การแนะนำทางอ้อม"
   },
-  "直接邀请客户继续邀请的客户，仅保留两跳关系": {
-    "en": "Customers invited by your direct referrals; only two referral levels are retained",
-    "ja": "直接招待した顧客が招待した顧客。紹介関係は 2 段階まで保持",
-    "ru": "Клиенты, приглашённые вашими прямыми приглашёнными; сохраняются только два уровня",
-    "hi": "आपके प्रत्यक्ष रेफ़रल द्वारा आमंत्रित ग्राहक; केवल दो रेफ़रल स्तर रखे जाते हैं",
-    "ms": "Pelanggan yang dijemput oleh rujukan langsung anda; hanya dua tahap rujukan dikekalkan",
-    "th": "ลูกค้าที่ผู้ได้รับเชิญโดยตรงของคุณเชิญต่อ เก็บความสัมพันธ์การแนะนำเพียงสองระดับ"
-  },
   "已取得 KOL 资格": {
     "en": "KOL qualification earned",
     "ja": "KOL 資格を取得済み",
@@ -4446,150 +2022,6 @@
     "hi": "KOL पात्रता अर्जित",
     "ms": "Kelayakan KOL diperoleh",
     "th": "ได้รับคุณสมบัติ KOL แล้ว"
-  },
-  "成为 KOL，开启推广收益": {
-    "en": "Become a KOL and earn from referrals",
-    "ja": "KOL になって紹介報酬を得る",
-    "ru": "Станьте KOL и зарабатывайте на приглашениях",
-    "hi": "KOL बनें और रेफ़रल से कमाएँ",
-    "ms": "Jadi KOL dan jana pendapatan daripada rujukan",
-    "th": "เป็น KOL และรับรายได้จากการแนะนำ"
-  },
-  "资格取得记录与当前推广功能状态分别保留。": {
-    "en": "Qualification history and current promotion feature status are tracked separately.",
-    "ja": "資格の取得履歴と現在の紹介機能の状態は別々に記録されます。",
-    "ru": "История получения права и текущий статус продвижения учитываются отдельно.",
-    "hi": "पात्रता इतिहास और वर्तमान प्रचार सुविधा की स्थिति अलग ट्रैक की जाती है।",
-    "ms": "Sejarah kelayakan dan status ciri promosi semasa dijejaki secara berasingan.",
-    "th": "ประวัติคุณสมบัติและสถานะคุณสมบัติส่งเสริมการขายปัจจุบันติดตามแยกกัน"
-  },
-  "按本账号已确认的真实有偿支出累计，达到经营方公布门槛后取得资格。": {
-    "en": "Qualification is earned when confirmed paid spending on this account reaches the operator's published threshold.",
-    "ja": "このアカウントの確認済み有償支出の累計が運営者の公開基準に達すると、資格を取得できます。",
-    "ru": "Право возникает, когда подтверждённые оплаченные расходы аккаунта достигают опубликованного порога оператора.",
-    "hi": "इस खाते का पुष्ट भुगतान खर्च संचालक की प्रकाशित सीमा तक पहुँचने पर पात्रता मिलती है।",
-    "ms": "Kelayakan diperoleh apabila perbelanjaan berbayar yang disahkan pada akaun ini mencapai ambang yang diterbitkan pengendali.",
-    "th": "ได้รับคุณสมบัติเมื่อยอดใช้จ่ายแบบชำระเงินที่ยืนยันแล้วของบัญชีนี้ถึงเกณฑ์ที่ผู้ดำเนินงานประกาศ"
-  },
-  "已确认资格金额": {
-    "en": "Confirmed qualifying spend",
-    "ja": "確認済みの資格対象額",
-    "ru": "Зачтённые расходы",
-    "hi": "पुष्ट पात्रता खर्च",
-    "ms": "Perbelanjaan kelayakan yang disahkan",
-    "th": "ยอดใช้จ่ายที่เข้าเกณฑ์และยืนยันแล้ว"
-  },
-  "待确认金额": {
-    "en": "Pending amount",
-    "ja": "確認待ち金額",
-    "ru": "Сумма к подтверждению",
-    "hi": "लंबित राशि",
-    "ms": "Jumlah tertunda",
-    "th": "ยอดรอยืนยัน"
-  },
-  "当前资格门槛": {
-    "en": "Current qualification threshold",
-    "ja": "現在の資格基準額",
-    "ru": "Текущий порог получения права",
-    "hi": "वर्तमान पात्रता सीमा",
-    "ms": "Ambang kelayakan semasa",
-    "th": "เกณฑ์คุณสมบัติปัจจุบัน"
-  },
-  "待确认金额尚不计入资格。购买部分的实际有偿调用、按规则确认的到期未用价值计入资格；赠送部分不计入。充值或购包金额本身不会立即全部确认为资格金额。": {
-    "en": "Pending amounts do not count yet. Actual paid usage of purchased credits and unused value recognized at expiry under the rules count; bonus credits do not. Top-up or purchase amounts are not immediately counted in full.",
-    "ja": "確認待ち金額はまだ資格に含まれません。購入分の実際の有償利用と、規則に従って期限時に認識された未使用価値が対象です。付与分は対象外で、チャージ額や購入額が直ちに全額加算されるわけではありません。",
-    "ru": "Неподтверждённые суммы пока не учитываются. Учитывается фактическое платное использование купленных кредитов и признанная по правилам неиспользованная стоимость при истечении срока; бонусы не учитываются. Пополнение и покупка не засчитываются сразу целиком.",
-    "hi": "लंबित राशियाँ अभी नहीं गिनी जातीं। खरीदे गए क्रेडिट का वास्तविक भुगतान उपयोग और नियमों के तहत समाप्ति पर मान्य अप्रयुक्त मूल्य गिने जाते हैं; बोनस क्रेडिट नहीं। टॉप-अप या खरीद राशि तुरंत पूरी नहीं गिनी जाती।",
-    "ms": "Jumlah tertunda belum dikira. Penggunaan berbayar sebenar kredit yang dibeli dan nilai belum digunakan yang diiktiraf pada tamat tempoh mengikut peraturan dikira; kredit bonus tidak. Jumlah tambah nilai atau pembelian tidak serta-merta dikira sepenuhnya.",
-    "th": "ยอดรอยืนยันยังไม่นับ รวมการใช้เครดิตที่ซื้อแบบชำระเงินจริงและมูลค่าที่ไม่ได้ใช้ซึ่งรับรู้เมื่อหมดอายุตามกฎ ไม่นับเครดิตของแถม จำนวนเติมเงินหรือซื้อไม่ถูกนับเต็มจำนวนทันที"
-  },
-  "管理 KOL 推广活动": {
-    "en": "Manage KOL campaigns",
-    "ja": "KOL キャンペーンを管理",
-    "ru": "Управлять кампаниями KOL",
-    "hi": "KOL अभियान प्रबंधित करें",
-    "ms": "Urus kempen KOL",
-    "th": "จัดการแคมเปญ KOL"
-  },
-  "佣金提现与付款记录": {
-    "en": "Commission withdrawals & payments",
-    "ja": "コミッション出金と支払記録",
-    "ru": "Вывод комиссии и платежи",
-    "hi": "कमीशन निकासी और भुगतान",
-    "ms": "Pengeluaran & pembayaran komisen",
-    "th": "การถอนค่าคอมมิชชันและการชำระเงิน"
-  },
-  "取得资格后可在此管理 KOL 套餐加赠活动与佣金提现。": {
-    "en": "After qualifying, manage KOL package bonus campaigns and commission withdrawals here.",
-    "ja": "資格取得後、ここで KOL のプラン追加特典キャンペーンとコミッション出金を管理できます。",
-    "ru": "После получения права здесь можно управлять бонусными кампаниями KOL и выводом комиссии.",
-    "hi": "पात्र होने के बाद यहाँ KOL पैकेज बोनस अभियान और कमीशन निकासी प्रबंधित करें।",
-    "ms": "Selepas layak, urus kempen bonus pakej KOL dan pengeluaran komisen di sini.",
-    "th": "หลังได้รับคุณสมบัติ จัดการแคมเปญของแถมแพ็กเกจ KOL และการถอนค่าคอมมิชชันที่นี่"
-  },
-  "邀请奖励、KOL 活动与两跳佣金如何计算": {
-    "en": "Referral rewards, KOL campaigns and two-level commissions",
-    "ja": "招待報酬・KOL 活動・2 段階コミッションの計算",
-    "ru": "Награды за приглашения, кампании KOL и комиссии двух уровней",
-    "hi": "रेफ़रल पुरस्कार, KOL अभियान और दो स्तर के कमीशन",
-    "ms": "Ganjaran rujukan, kempen KOL dan komisen dua peringkat",
-    "th": "รางวัลการแนะนำ แคมเปญ KOL และค่าคอมมิชชันสองระดับ"
-  },
-  "正式注册完成后，按适用规则发放注册奖励；普通用户与 KOL 邀请人的奖励规则，以被邀请人正式注册时的身份确定。具体活动权益在购买报价中核实。": {
-    "en": "Registration rewards are granted after registration completes under the applicable rules. Reward rules for regular and KOL inviters use their status when the invitee registers. Specific campaign benefits are verified in the purchase quote.",
-    "ja": "正式登録後、適用ルールに従って登録報酬を付与します。通常紹介者・KOL 紹介者の報酬ルールは、招待された人の正式登録時の紹介者の身分で決まります。具体的な特典は購入見積もりで確認します。",
-    "ru": "Награды за регистрацию выдаются после её завершения по применимым правилам. Правила для обычного пригласившего и KOL определяются его статусом при регистрации приглашённого. Конкретные бонусы проверяются в расчёте покупки.",
-    "hi": "पंजीकरण पूरा होने पर लागू नियमों के तहत पंजीकरण पुरस्कार दिए जाते हैं। सामान्य और KOL आमंत्रकों के पुरस्कार नियम आमंत्रित के पंजीकरण के समय की स्थिति उपयोग करते हैं। विशिष्ट अभियान लाभ खरीद कोटेशन में सत्यापित होते हैं।",
-    "ms": "Ganjaran pendaftaran diberikan selepas pendaftaran selesai mengikut peraturan yang berkenaan. Peraturan ganjaran untuk pengundang biasa dan KOL menggunakan status mereka apabila orang yang dijemput mendaftar. Manfaat kempen khusus disahkan dalam sebut harga pembelian.",
-    "th": "ให้รางวัลลงทะเบียนหลังลงทะเบียนเสร็จตามกฎที่ใช้ กฎรางวัลผู้เชิญทั่วไปและ KOL ใช้สถานะเมื่อผู้ได้รับเชิญลงทะเบียน สิทธิ์แคมเปญเฉพาะตรวจสอบในใบเสนอราคาซื้อ"
-  },
-  "购买时固定直接比例": {
-    "en": "At purchase, the direct rate is fixed at ",
-    "ja": "購入時に直接比率を固定：",
-    "ru": "При покупке фиксируется прямая ставка: ",
-    "hi": "खरीद पर प्रत्यक्ष दर तय होती है ",
-    "ms": "Pada pembelian, kadar langsung ditetapkan pada ",
-    "th": "เมื่อซื้อ อัตราโดยตรงกำหนดที่ "
-  },
-  "、间接比例": {
-    "en": " and the indirect rate at ",
-    "ja": "、間接比率：",
-    "ru": ", косвенная ставка: ",
-    "hi": " और अप्रत्यक्ष दर ",
-    "ms": " dan kadar tidak langsung pada ",
-    "th": " และอัตราทางอ้อมที่ "
-  },
-  "；下级实际发生有偿调用时，分别核实两跳邀请人的有效资格。赠送、到期金额及经营方承担的额度缺口不产生佣金。": {
-    "en": ". When downstream customers incur actual paid usage, each of the two inviters' qualifications is verified. Bonuses, expired value and operator-covered shortfalls generate no commission.",
-    "ja": "。下位顧客の有償利用時に、2 段階それぞれの紹介者の有効資格を確認します。付与分、期限切れ額、運営者負担の不足分からコミッションは生じません。",
-    "ru": ". При фактическом платном использовании нижестоящего клиента проверяется право обоих пригласивших. Бонусы, истёкшая стоимость и покрытый оператором дефицит не создают комиссию.",
-    "hi": "। जब अधीनस्थ ग्राहक वास्तविक भुगतान उपयोग करते हैं, तो दोनों आमंत्रकों की पात्रता सत्यापित होती है। बोनस, समाप्त मूल्य और संचालक द्वारा कवर कमी से कमीशन नहीं बनता।",
-    "ms": ". Apabila pelanggan hiliran melakukan penggunaan berbayar sebenar, kelayakan setiap satu daripada dua pengundang disahkan. Bonus, nilai tamat tempoh dan kekurangan yang ditanggung pengendali tidak menghasilkan komisen.",
-    "th": "เมื่อลูกค้าใต้สังกัดใช้แบบชำระเงินจริง จะตรวจสอบคุณสมบัติของผู้เชิญทั้งสองระดับแยกกัน ของแถม มูลค่าที่หมดอายุ และส่วนขาดที่ผู้ดำเนินงานรับผิดชอบไม่ก่อให้เกิดค่าคอมมิชชัน"
-  },
-  "KOL 活动可在允许范围内提供套餐加赠，组合条件以本次报价为准。下级客户身份脱敏，其余额、Key 和请求内容不会向推广者开放。": {
-    "en": "KOL campaigns can offer extra package credits within permitted limits. Combination rules follow the quote. Downstream identities are masked; their balances, Keys and request content are never shared with promoters.",
-    "ja": "KOL 活動は許可範囲内でプラン特典を追加できます。併用条件は今回の見積もりに従います。下位顧客の身元は匿名化され、残高、Key、リクエスト内容は紹介者に公開されません。",
-    "ru": "Кампании KOL могут давать дополнительные кредиты в разрешённых пределах. Совмещение определяется расчётом. Личности нижестоящих клиентов скрыты; их баланс, ключи и содержимое запросов недоступны продвигающим.",
-    "hi": "KOL अभियान अनुमत सीमाओं में अतिरिक्त पैकेज क्रेडिट दे सकते हैं। संयोजन नियम कोटेशन के अनुसार हैं। अधीनस्थ पहचान छिपी रहती है; उनकी शेष राशि, Key और अनुरोध सामग्री प्रचारकों से कभी साझा नहीं होती।",
-    "ms": "Kempen KOL boleh menawarkan kredit pakej tambahan dalam had yang dibenarkan. Peraturan gabungan mengikut sebut harga. Identiti hiliran disamarkan; baki, Key dan kandungan permintaan mereka tidak pernah dikongsi dengan pihak yang membuat promosi.",
-    "th": "แคมเปญ KOL ให้เครดิตแพ็กเกจเพิ่มเติมได้ภายในขีดจำกัดที่อนุญาต กฎการใช้ร่วมกันเป็นไปตามใบเสนอราคา ตัวตนผู้ใต้สังกัดถูกปกปิด และยอดคงเหลือ Key กับเนื้อหาคำขอจะไม่เปิดเผยแก่ผู้แนะนำ"
-  },
-  "佣金钱包": {
-    "en": "Commission wallet",
-    "ja": "コミッションウォレット",
-    "ru": "Кошелёк комиссии",
-    "hi": "कमीशन वॉलेट",
-    "ms": "Dompet komisen",
-    "th": "กระเป๋าค่าคอมมิชชัน"
-  },
-  "查看来源与确认明细": {
-    "en": "View sources and confirmation details",
-    "ja": "出所と確認明細を見る",
-    "ru": "Источники и подтверждения",
-    "hi": "स्रोत और पुष्टि विवरण देखें",
-    "ms": "Lihat sumber dan butiran pengesahan",
-    "th": "ดูแหล่งที่มาและรายละเอียดการยืนยัน"
   },
   "当前可用": {
     "en": "Available now",
@@ -4599,166 +2031,6 @@
     "ms": "Tersedia sekarang",
     "th": "ใช้ได้ตอนนี้"
   },
-  "提现手续费由你承担。经营方单人审批后付款。": {
-    "en": "You bear the withdrawal fee. One person at the operator approves it, then pays.",
-    "ja": "出金手数料はあなたが負担します。事業者の1人が承認したあと支払います。",
-    "ru": "Комиссию за вывод оплачиваете вы. Один сотрудник оператора одобряет заявку, затем выплачивает.",
-    "hi": "निकासी शुल्क आप देते हैं। संचालक का एक व्यक्ति मंज़ूरी देता है, फिर भुगतान करता है।",
-    "ms": "Anda menanggung fi pengeluaran. Seorang individu di pihak pengendali meluluskannya, kemudian membayar.",
-    "th": "คุณรับผิดชอบค่าธรรมเนียมการถอนเงิน ผู้ดำเนินงานหนึ่งคนอนุมัติแล้วจ่ายเงิน"
-  },
-  "可用金额": {
-    "en": "Available amount",
-    "ja": "利用可能額",
-    "ru": "Доступная сумма",
-    "hi": "उपलब्ध राशि",
-    "ms": "Jumlah tersedia",
-    "th": "จำนวนที่ใช้ได้"
-  },
-  "冻结金额": {
-    "en": "Frozen amount",
-    "ja": "凍結額",
-    "ru": "Замороженная сумма",
-    "hi": "फ़्रीज़ राशि",
-    "ms": "Jumlah dibekukan",
-    "th": "จำนวนที่ระงับ"
-  },
-  "占用金额": {
-    "en": "Amount on hold",
-    "ja": "占用額",
-    "ru": "Зарезервированная сумма",
-    "hi": "आरक्षित राशि",
-    "ms": "Jumlah ditahan",
-    "th": "จำนวนที่กันไว้"
-  },
-  "待确认冻结": {
-    "en": "Frozen pending confirmation",
-    "ja": "確認待ちで凍結中",
-    "ru": "Заморожено до подтверждения",
-    "hi": "पुष्टि लंबित होने से फ़्रीज़",
-    "ms": "Dibekukan menunggu pengesahan",
-    "th": "ระงับรอการยืนยัน"
-  },
-  "已经占用": {
-    "en": "Reserved",
-    "ja": "確保済み",
-    "ru": "Зарезервировано",
-    "hi": "आरक्षित",
-    "ms": "Dirizabkan",
-    "th": "กันไว้แล้ว"
-  },
-  "错误佣金待抵扣": {
-    "en": "Incorrect commission to recover",
-    "ja": "誤コミッションの控除待ち",
-    "ru": "Ошибочная комиссия к возмещению",
-    "hi": "वसूल किया जाने वाला गलत कमीशन",
-    "ms": "Komisen tidak betul untuk dipulihkan",
-    "th": "ค่าคอมมิชชันผิดพลาดรอหักกลบ"
-  },
-  "来源受限": {
-    "en": "Source-restricted amount: ",
-    "ja": "出所制限額：",
-    "ru": "Ограничено по источнику: ",
-    "hi": "स्रोत-प्रतिबंधित राशि: ",
-    "ms": "Jumlah dengan sumber disekat: ",
-    "th": "จำนวนที่ถูกจำกัดตามแหล่งที่มา: "
-  },
-  "，限制部分不可新花或提现。": {
-    "en": ". Restricted funds cannot be newly spent or withdrawn.",
-    "ja": "。制限対象分は新規支出や出金に使えません。",
-    "ru": ". Ограниченные средства нельзя тратить или выводить.",
-    "hi": "। प्रतिबंधित निधि नया खर्च या निकाली नहीं जा सकती।",
-    "ms": ". Dana yang disekat tidak boleh dibelanjakan atau dikeluarkan lagi.",
-    "th": "เงินที่ถูกจำกัดนำไปใช้ใหม่หรือถอนเงินไม่ได้"
-  },
-  "用可用佣金购买套餐": {
-    "en": "Buy packages with available commission",
-    "ja": "利用可能コミッションでプランを購入",
-    "ru": "Купить пакет за доступную комиссию",
-    "hi": "उपलब्ध कमीशन से पैकेज खरीदें",
-    "ms": "Beli pakej dengan komisen tersedia",
-    "th": "ซื้อแพ็กเกจด้วยค่าคอมมิชชันที่ใช้ได้"
-  },
-  "申请提现 / 查看付款": {
-    "en": "Request withdrawal / view payments",
-    "ja": "出金を申請 / 支払を確認",
-    "ru": "Запросить вывод / платежи",
-    "hi": "निकासी अनुरोध / भुगतान देखें",
-    "ms": "Mohon pengeluaran / lihat pembayaran",
-    "th": "ขอถอนเงิน / ดูการชำระเงิน"
-  },
-  "佣金购买须主动选择；提现申请与审批都不等于已付款。冻结、占用及待抵扣分别记录，不动用正常支付余额或 ATG。": {
-    "en": "Using commission for purchases requires your choice. A withdrawal request or approval does not mean payment has been made. Frozen, reserved and recovery amounts are tracked separately, without using normal settlement currency balance or ATG.",
-    "ja": "購入へのコミッション利用は明示的な選択が必要です。出金の申請・承認は支払完了を意味しません。凍結・確保・控除待ちは別々に記録し、通常の支払残高や ATG は使用しません。",
-    "ru": "Использование комиссии для покупок нужно выбрать явно. Заявка на вывод или её одобрение не означают выплату. Замороженные, зарезервированные суммы и суммы к возмещению учитываются отдельно и не затрагивают обычный валюта расчётов-баланс или ATG.",
-    "hi": "खरीद के लिए कमीशन उपयोग आपकी पसंद पर निर्भर है। निकासी अनुरोध या मंज़ूरी का अर्थ भुगतान हो जाना नहीं है। फ़्रीज़, आरक्षित और वसूली राशियाँ सामान्य निपटान मुद्रा शेष राशि या ATG उपयोग किए बिना अलग ट्रैक होती हैं।",
-    "ms": "Menggunakan komisen untuk pembelian memerlukan pilihan anda. Permintaan atau kelulusan pengeluaran tidak bermakna pembayaran telah dibuat. Jumlah dibekukan, dirizabkan dan pemulihan dijejaki secara berasingan, tanpa menggunakan baki mata wang penyelesaian biasa atau ATG.",
-    "th": "การใช้ค่าคอมมิชชันซื้อสินค้าต้องเป็นทางเลือกของคุณ คำขอถอนเงินหรือการอนุมัติไม่ได้หมายความว่าชำระเงินแล้ว ยอดที่ระงับ สำรอง และรอหักกลบติดตามแยกกัน โดยไม่ใช้ยอดคงเหลือสกุลเงินที่ใช้ชำระบัญชีปกติหรือ ATG"
-  },
-  "核对每笔推广收益的来源、有偿基数和确认时间。": {
-    "en": "Check the source, paid-spend basis and confirmation time of every commission.",
-    "ja": "各コミッションの出所、有償利用基準額、確認時刻を確認できます。",
-    "ru": "Проверяйте источник, базу оплаченного использования и время подтверждения каждой комиссии.",
-    "hi": "प्रत्येक कमीशन का स्रोत, भुगतान खर्च आधार और पुष्टि समय जाँचें।",
-    "ms": "Semak sumber, asas perbelanjaan berbayar dan masa pengesahan setiap komisen.",
-    "th": "ตรวจสอบแหล่งที่มา ฐานการใช้จ่ายแบบชำระเงิน และเวลายืนยันของค่าคอมมิชชันแต่ละรายการ"
-  },
-  "提现与付款记录": {
-    "en": "Withdrawals & payment records",
-    "ja": "出金と支払記録",
-    "ru": "Выводы и записи выплат",
-    "hi": "निकासी और भुगतान रिकॉर्ड",
-    "ms": "Rekod pengeluaran & pembayaran",
-    "th": "ระเบียนการถอนเงินและการชำระเงิน"
-  },
-  "没有匹配的佣金记录": {
-    "en": "No matching commission records",
-    "ja": "一致するコミッション記録がありません",
-    "ru": "Подходящих записей комиссии нет",
-    "hi": "कोई मेल खाता कमीशन रिकॉर्ड नहीं",
-    "ms": "Tiada rekod komisen sepadan",
-    "th": "ไม่มีระเบียนค่าคอมมิชชันที่ตรงกัน"
-  },
-  "还没有佣金记录": {
-    "en": "No commission records yet",
-    "ja": "コミッション記録はまだありません",
-    "ru": "Записей комиссии пока нет",
-    "hi": "अभी कोई कमीशन रिकॉर्ड नहीं",
-    "ms": "Belum ada rekod komisen",
-    "th": "ยังไม่มีระเบียนค่าคอมมิชชัน"
-  },
-  "取得有效 KOL 资格后，两跳下级的实际有偿调用按已固定的订单规则产生佣金。": {
-    "en": "After obtaining active KOL qualification, actual paid usage from two downstream levels earns commission under the order's fixed rules.",
-    "ja": "有効な KOL 資格の取得後、2 段階下位の実際の有償利用から、注文時に固定した規則でコミッションが発生します。",
-    "ru": "После получения действующего права KOL фактическое платное использование клиентов двух уровней создаёт комиссию по зафиксированным правилам заказа.",
-    "hi": "सक्रिय KOL पात्रता प्राप्त होने के बाद दो अधीनस्थ स्तरों का वास्तविक भुगतान उपयोग ऑर्डर के तय नियमों के तहत कमीशन अर्जित करता है।",
-    "ms": "Selepas memperoleh kelayakan KOL aktif, penggunaan berbayar sebenar daripada dua tahap hiliran menghasilkan komisen mengikut peraturan tetap pesanan.",
-    "th": "หลังได้รับคุณสมบัติ KOL ที่ใช้งานได้ การใช้งานแบบชำระเงินจริงของผู้ใต้สังกัดสองระดับสร้างค่าคอมมิชชันตามกฎที่กำหนดไว้ในคำสั่งซื้อ"
-  },
-  "调用佣金": {
-    "en": "Usage commission",
-    "ja": "利用コミッション",
-    "ru": "Комиссия за использование",
-    "hi": "उपयोग कमीशन",
-    "ms": "Komisen penggunaan",
-    "th": "ค่าคอมมิชชันการใช้งาน"
-  },
-  "佣金纠正": {
-    "en": "Commission correction",
-    "ja": "コミッション訂正",
-    "ru": "Исправление комиссии",
-    "hi": "कमीशन सुधार",
-    "ms": "Pembetulan komisen",
-    "th": "การแก้ไขค่าคอมมิชชัน"
-  },
-  "错误佣金抵扣": {
-    "en": "Incorrect commission recovery",
-    "ja": "誤コミッションの控除",
-    "ru": "Возмещение ошибочной комиссии",
-    "hi": "गलत कमीशन वसूली",
-    "ms": "Pemulihan komisen tidak betul",
-    "th": "การหักกลบค่าคอมมิชชันที่ผิดพลาด"
-  },
   "第 {hop} 跳": {
     "en": "Level {hop}",
     "ja": "第 {hop} 段階",
@@ -4767,46 +2039,6 @@
     "ms": "Tahap {hop}",
     "th": "ระดับ {hop}"
   },
-  "本笔佣金": {
-    "en": "This commission",
-    "ja": "今回のコミッション",
-    "ru": "Эта комиссия",
-    "hi": "यह कमीशन",
-    "ms": "Komisen ini",
-    "th": "ค่าคอมมิชชันรายการนี้"
-  },
-  "有偿消费基数": {
-    "en": "Paid-spend basis",
-    "ja": "有償消費の基準額",
-    "ru": "База оплаченных расходов",
-    "hi": "भुगतान किए खर्च का आधार",
-    "ms": "Asas perbelanjaan berbayar",
-    "th": "ฐานการใช้จ่ายแบบชำระเงิน"
-  },
-  "应确认时间": {
-    "en": "Scheduled confirmation",
-    "ja": "確認予定日時",
-    "ru": "Ожидаемое подтверждение",
-    "hi": "निर्धारित पुष्टि",
-    "ms": "Pengesahan dijadualkan",
-    "th": "กำหนดยืนยัน"
-  },
-  "查看关联编号": {
-    "en": "View related IDs",
-    "ja": "関連 ID を確認",
-    "ru": "Связанные идентификаторы",
-    "hi": "संबंधित ID देखें",
-    "ms": "Lihat ID berkaitan",
-    "th": "ดู ID ที่เกี่ยวข้อง"
-  },
-  "佣金记录编号": {
-    "en": "Commission record ID",
-    "ja": "コミッション記録 ID",
-    "ru": "ID записи комиссии",
-    "hi": "कमीशन रिकॉर्ड ID",
-    "ms": "ID rekod komisen",
-    "th": "ID ระเบียนค่าคอมมิชชัน"
-  },
   "来源记录编号": {
     "en": "Source record ID",
     "ja": "出所の記録 ID",
@@ -4814,30 +2046,6 @@
     "hi": "स्रोत रिकॉर्ड ID",
     "ms": "ID rekod sumber",
     "th": "ID ระเบียนต้นทาง"
-  },
-  "来源用于核对自己的佣金依据，不开放下级客户的账单、余额、Key 或调用内容。": {
-    "en": "Sources let you verify your own commission basis; downstream customers' bills, balances, Keys and request content are not exposed.",
-    "ja": "出所は自分のコミッション根拠の確認用です。下位顧客の請求、残高、Key、呼び出し内容は公開されません。",
-    "ru": "Источники позволяют проверить основание своей комиссии; счета, балансы, ключи и содержимое запросов нижестоящих клиентов не раскрываются.",
-    "hi": "स्रोत आपको अपना कमीशन आधार सत्यापित करने देते हैं; अधीनस्थ ग्राहकों के बिल, शेष राशि, Key और अनुरोध सामग्री उजागर नहीं होती।",
-    "ms": "Sumber membolehkan anda mengesahkan asas komisen sendiri; bil, baki, Key dan kandungan permintaan pelanggan hiliran tidak didedahkan.",
-    "th": "แหล่งที่มาให้คุณตรวจสอบฐานค่าคอมมิชชันของตน ไม่เปิดเผยใบแจ้งหนี้ ยอดคงเหลือ Key และเนื้อหาคำขอของลูกค้าใต้สังกัด"
-  },
-  "冻结、冲正与结清规则": {
-    "en": "Freezing, reversals and settlement",
-    "ja": "凍結・取消訂正・精算ルール",
-    "ru": "Заморозка, сторнирование и расчёт",
-    "hi": "फ़्रीज़, वापसी और निपटान",
-    "ms": "Pembekuan, pembalikan dan penyelesaian",
-    "th": "การระงับ การกลับรายการ และการชำระบัญชี"
-  },
-  "佣金在消费确认且无相关争议后按规则释放。正确佣金不因后续调价或善意补偿追溯修改；错误佣金单独冲正，余额不足时进入待抵扣。": {
-    "en": "Commission is released under the rules after usage confirmation and resolution of related disputes. Correct commission is not changed retroactively by later price changes or goodwill compensation. Incorrect commission is reversed separately and becomes a recovery balance if funds are insufficient.",
-    "ja": "コミッションは利用確認と関連紛争の解決後、規則に従って解放されます。正しいコミッションは後日の価格変更や善意の補償で遡及変更されません。誤りは別途訂正し、残高不足時は控除待ちに記録します。",
-    "ru": "Комиссия освобождается по правилам после подтверждения использования и разрешения споров. Корректная комиссия не пересчитывается задним числом из-за изменения цен или компенсации доброй воли. Ошибочная сторнируется отдельно; при нехватке средств возникает остаток к возмещению.",
-    "hi": "उपयोग की पुष्टि और संबंधित विवाद सुलझने के बाद नियमों के तहत कमीशन मुक्त होता है। बाद के मूल्य परिवर्तन या सद्भावना मुआवज़े से सही कमीशन पूर्वप्रभाव से नहीं बदलता। गलत कमीशन अलग वापस होता है और निधि अपर्याप्त होने पर वसूली शेष राशि बनता है।",
-    "ms": "Komisen dilepaskan mengikut peraturan selepas pengesahan penggunaan dan penyelesaian pertikaian berkaitan. Komisen yang betul tidak diubah secara surut oleh perubahan harga kemudian atau pampasan ihsan. Komisen tidak betul dibalikkan secara berasingan dan menjadi baki pemulihan jika dana tidak mencukupi.",
-    "th": "ค่าคอมมิชชันถูกปล่อยตามกฎหลังยืนยันการใช้งานและแก้ไขข้อพิพาทที่เกี่ยวข้องแล้ว ค่าคอมมิชชันที่ถูกต้องไม่ถูกเปลี่ยนย้อนหลังเพราะปรับราคาหรือชดเชยโดยสมัครใจภายหลัง ค่าคอมมิชชันที่ผิดพลาดถูกกลับรายการแยกและกลายเป็นยอดรอหักกลบหากเงินไม่เพียงพอ"
   },
   "已复制": {
     "en": "Copied",
@@ -4886,14 +2094,6 @@
     "hi": "सूचनाएँ",
     "ms": "Pemberitahuan",
     "th": "การแจ้งเตือน"
-  },
-  "资金、资产、安全、履约与重要规则属于必要业务通知。营销退订不关闭这些通知；需要重新授权的事项会单独提供确认操作。": {
-    "en": "Funds, assets, security, fulfillment and important rules are essential business notifications. Unsubscribing from marketing does not turn them off. Items requiring renewed authorization include a separate confirmation action.",
-    "ja": "資金、資産、安全、履行、重要ルールに関する通知は必要な業務通知です。マーケティング配信を解除しても停止されません。再同意が必要な事項には個別の確認操作が用意されます。",
-    "ru": "Средства, активы, безопасность, исполнение и важные правила относятся к обязательным деловым уведомлениям. Отказ от маркетинга их не отключает. Для повторного разрешения предусмотрено отдельное подтверждение.",
-    "hi": "निधि, परिसंपत्ति, सुरक्षा, पूर्ति और महत्वपूर्ण नियम आवश्यक व्यावसायिक सूचनाएँ हैं। मार्केटिंग सदस्यता हटाने से वे बंद नहीं होतीं। नए प्राधिकरण की आवश्यकता वाली मदों में अलग पुष्टि कार्रवाई होती है।",
-    "ms": "Dana, aset, keselamatan, pemenuhan dan peraturan penting ialah pemberitahuan perniagaan yang penting. Menyahlanggan pemasaran tidak mematikannya. Perkara yang memerlukan kebenaran semula termasuk tindakan pengesahan berasingan.",
-    "th": "เงิน สินทรัพย์ ความปลอดภัย การปฏิบัติตามข้อตกลง และกฎสำคัญเป็นการแจ้งเตือนทางธุรกิจที่จำเป็น การยกเลิกสมัครรับการตลาดไม่ปิดการแจ้งเตือนเหล่านี้ รายการที่ต้องอนุญาตใหม่มีการยืนยันแยก"
   },
   "暂无通知": {
     "en": "No notifications",
@@ -5023,22 +2223,6 @@
     "ms": "Satu bulan kalendar",
     "th": "หนึ่งเดือนปฏิทิน"
   },
-  "三个日历月": {
-    "en": "Three calendar months",
-    "ja": "3 暦月",
-    "ru": "Три календарных месяца",
-    "hi": "तीन कैलेंडर महीने",
-    "ms": "Tiga bulan kalendar",
-    "th": "สามเดือนปฏิทิน"
-  },
-  "十二个日历月": {
-    "en": "Twelve calendar months",
-    "ja": "12 暦月",
-    "ru": "Двенадцать календарных месяцев",
-    "hi": "बारह कैलेंडर महीने",
-    "ms": "Dua belas bulan kalendar",
-    "th": "สิบสองเดือนปฏิทิน"
-  },
   "不限时累计": {
     "en": "Lifetime cumulative",
     "ja": "無期限累計",
@@ -5070,22 +2254,6 @@
     "hi": "कैलेंडर वर्ष",
     "ms": "Tahun kalendar",
     "th": "ปีปฏิทิน"
-  },
-  "无下限": {
-    "en": "No minimum",
-    "ja": "下限なし",
-    "ru": "Без минимума",
-    "hi": "कोई न्यूनतम नहीं",
-    "ms": "Tiada minimum",
-    "th": "ไม่มีขั้นต่ำ"
-  },
-  "无上限": {
-    "en": "No maximum",
-    "ja": "上限なし",
-    "ru": "Без максимума",
-    "hi": "कोई अधिकतम नहीं",
-    "ms": "Tiada maksimum",
-    "th": "ไม่มีขั้นสูง"
   },
   "输入": {
     "en": "Input",
@@ -5383,14 +2551,6 @@
     "ms": "WeChat Pay",
     "th": "WeChat Pay"
   },
-  "人工核实付款": {
-    "en": "Manually verified payment",
-    "ja": "手動確認の支払",
-    "ru": "Оплата с ручной проверкой",
-    "hi": "मैन्युअल सत्यापित भुगतान",
-    "ms": "Pembayaran yang disahkan secara manual",
-    "th": "การชำระเงินที่ตรวจสอบด้วยตนเอง"
-  },
   "注册赠送": {
     "en": "Registration bonus",
     "ja": "登録特典",
@@ -5415,70 +2575,6 @@
     "ms": "Mohon pengeluaran",
     "th": "ขอถอนเงิน"
   },
-  "选择提现方式并填写金额后，可以立刻比较手续费。选定后填写该方式要求的收款资料，一次提交。": {
-    "en": "After you choose a method and enter an amount, compare the fees immediately. Then fill in that method's recipient details and submit once.",
-    "ja": "方式と金額を選ぶと手数料をすぐ比較できます。その方式の受取情報を記入して一度で送信します。",
-    "ru": "После выбора способа и суммы сразу сравните комиссию. Затем заполните реквизиты этого способа и отправьте одну заявку.",
-    "hi": "विधि चुनकर राशि दर्ज करने के बाद तुरंत शुल्क की तुलना करें। फिर उस विधि के प्राप्तकर्ता विवरण भरें और एक बार सबमिट करें।",
-    "ms": "Selepas anda memilih kaedah dan memasukkan jumlah, bandingkan fi dengan segera. Kemudian isi butiran penerima yang diperlukan kaedah itu dan hantar sekali.",
-    "th": "หลังเลือกวิธีและระบุจำนวน คุณเปรียบเทียบค่าธรรมเนียมได้ทันที จากนั้นกรอกรายละเอียดผู้รับเงินที่วิธีนั้นกำหนดและส่งครั้งเดียว"
-  },
-  "提现金额 结算币种": {
-    "en": "Withdrawal amount settlement currency",
-    "ja": "出金額 決済通貨",
-    "ru": "Сумма вывода валюта расчётов",
-    "hi": "निकासी राशि की निपटान मुद्रा",
-    "ms": "Jumlah pengeluaran dalam mata wang penyelesaian",
-    "th": "จำนวนถอนเงินในสกุลเงินที่ใช้ชำระบัญชี"
-  },
-  "不足最小支付单位的尾数仍留在佣金钱包，不计入本次申请。": {
-    "en": "Any remainder below the smallest payable unit stays in the commission wallet and is not part of this request.",
-    "ja": "最小支払単位未満の端数はコミッション財布に残り、今回の申請には含まれません。",
-    "ru": "Остаток меньше минимальной единицы платежа остаётся в кошельке комиссии и не входит в эту заявку.",
-    "hi": "सबसे छोटी देय इकाई से कम कोई भी शेष कमीशन वॉलेट में रहता है और इस अनुरोध का हिस्सा नहीं है।",
-    "ms": "Sebarang baki di bawah unit terkecil yang boleh dibayar kekal dalam dompet komisen dan bukan sebahagian daripada permintaan ini.",
-    "th": "เศษที่ต่ำกว่าหน่วยชำระเล็กที่สุดยังคงอยู่ในกระเป๋าค่าคอมมิชชันและไม่รวมในคำขอนี้"
-  },
-  "不足最小支付单位的尾数仍留在支付余额，不计入本次申请。": {
-    "en": "Any remainder below the smallest payable unit stays in the payment balance and is not part of this request.",
-    "ja": "最小支払単位未満の端数は支払残高に残り、今回の申請には含まれません。",
-    "ru": "Остаток меньше минимальной единицы платежа остаётся на платёжном балансе и не входит в эту заявку.",
-    "hi": "सबसे छोटी देय इकाई से कम कोई भी शेष भुगतान शेष राशि में रहता है और इस अनुरोध का हिस्सा नहीं है।",
-    "ms": "Sebarang baki di bawah unit terkecil yang boleh dibayar kekal dalam baki pembayaran dan bukan sebahagian daripada permintaan ini.",
-    "th": "เศษที่ต่ำกว่าหน่วยชำระเล็กที่สุดยังคงอยู่ในยอดคงเหลือสำหรับชำระเงินและไม่รวมในคำขอนี้"
-  },
-  "提现方式": {
-    "en": "Withdrawal method",
-    "ja": "出金方法",
-    "ru": "Способ вывода",
-    "hi": "निकासी विधि",
-    "ms": "Kaedah pengeluaran",
-    "th": "วิธีถอนเงิน"
-  },
-  "按比例收取手续费": {
-    "en": "A percentage fee applies",
-    "ja": "割合で手数料を取ります",
-    "ru": "Комиссия взимается в процентах",
-    "hi": "प्रतिशत शुल्क लागू है",
-    "ms": "Fi peratusan dikenakan",
-    "th": "คิดค่าธรรมเนียมตามเปอร์เซ็นต์"
-  },
-  "按固定金额收取手续费": {
-    "en": "A fixed fee applies",
-    "ja": "固定額の手数料を取ります",
-    "ru": "Комиссия взимается фиксированной суммой",
-    "hi": "निश्चित शुल्क लागू है",
-    "ms": "Fi tetap dikenakan",
-    "th": "คิดค่าธรรมเนียมคงที่"
-  },
-  "这个方式尚未指定收款材料。请联系经营方选定支付方式和收款材料后再申请。": {
-    "en": "This method does not specify recipient details yet. Ask the operator to choose a payment method and its materials before you apply.",
-    "ja": "この方式には受取情報がまだ指定されていません。申請前に事業者へ支払方法と必要資料の選択を依頼してください。",
-    "ru": "Для этого способа ещё не заданы реквизиты. Попросите оператора выбрать способ оплаты и необходимые данные.",
-    "hi": "इस विधि में अभी प्राप्तकर्ता विवरण निर्दिष्ट नहीं हैं। आवेदन से पहले संचालक से भुगतान विधि और उसकी सामग्री चुनने को कहें।",
-    "ms": "Kaedah ini belum menyatakan butiran penerima. Minta pengendali memilih kaedah pembayaran dan bahan yang diperlukan sebelum anda memohon.",
-    "th": "วิธีนี้ยังไม่ระบุรายละเอียดผู้รับเงิน โปรดขอให้ผู้ดำเนินงานเลือกวิธีชำระเงินและข้อมูลที่ต้องใช้ก่อนยื่นคำขอ"
-  },
   "收款资料": {
     "en": "Recipient details",
     "ja": "受取情報",
@@ -5486,62 +2582,6 @@
     "hi": "प्राप्तकर्ता का विवरण",
     "ms": "Butiran penerima",
     "th": "รายละเอียดผู้รับเงิน"
-  },
-  "本次申请总额": {
-    "en": "Amount requested this time",
-    "ja": "今回の申請総額",
-    "ru": "Сумма этой заявки",
-    "hi": "इस बार अनुरोधित राशि",
-    "ms": "Jumlah dimohon kali ini",
-    "th": "จำนวนที่ขอครั้งนี้"
-  },
-  "请输入提现金额。": {
-    "en": "Enter a withdrawal amount.",
-    "ja": "出金額を入力してください。",
-    "ru": "Введите сумму вывода.",
-    "hi": "निकासी राशि दर्ज करें।",
-    "ms": "Masukkan jumlah pengeluaran.",
-    "th": "ระบุจำนวนถอนเงิน"
-  },
-  "可支付金额为 0。不足最小支付单位的尾数仍留在佣金钱包。": {
-    "en": "The payable amount is 0. A remainder below the smallest payable unit stays in the commission wallet.",
-    "ja": "支払可能額は 0 です。最小支払単位未満の端数はコミッション財布に残ります。",
-    "ru": "Сумма к выплате равна 0. Остаток меньше минимальной единицы остаётся в кошельке комиссии.",
-    "hi": "देय राशि 0 है। सबसे छोटी देय इकाई से कम शेष कमीशन वॉलेट में रहता है।",
-    "ms": "Jumlah yang boleh dibayar ialah 0. Baki di bawah unit terkecil yang boleh dibayar kekal dalam dompet komisen.",
-    "th": "จำนวนที่จ่ายได้เป็น 0 เศษที่ต่ำกว่าหน่วยชำระเล็กที่สุดยังคงอยู่ในกระเป๋าค่าคอมมิชชัน"
-  },
-  "可支付金额为 0。不足最小支付单位的尾数仍留在支付余额。": {
-    "en": "The payable amount is 0. A remainder below the smallest payable unit stays in the payment balance.",
-    "ja": "支払可能額は 0 です。最小支払単位未満の端数は支払残高に残ります。",
-    "ru": "Сумма к выплате равна 0. Остаток меньше минимальной единицы остаётся на платёжном балансе.",
-    "hi": "देय राशि 0 है। सबसे छोटी देय इकाई से कम शेष भुगतान शेष राशि में रहता है।",
-    "ms": "Jumlah yang boleh dibayar ialah 0. Baki di bawah unit terkecil yang boleh dibayar kekal dalam baki pembayaran.",
-    "th": "จำนวนที่จ่ายได้เป็น 0 เศษที่ต่ำกว่าหน่วยชำระเล็กที่สุดยังคงอยู่ในยอดคงเหลือสำหรับชำระเงิน"
-  },
-  "低于最低提现额度。": {
-    "en": "Below the minimum withdrawal amount.",
-    "ja": "最低出金額を下回っています。",
-    "ru": "Ниже минимальной суммы вывода.",
-    "hi": "न्यूनतम निकासी राशि से कम।",
-    "ms": "Di bawah jumlah pengeluaran minimum.",
-    "th": "ต่ำกว่ายอดถอนเงินขั้นต่ำ"
-  },
-  "手续费不低于可支付金额，无法申请。": {
-    "en": "The fee is not lower than the payable amount, so this request cannot be submitted.",
-    "ja": "手数料が支払可能額以上のため申請できません。",
-    "ru": "Комиссия не меньше суммы к выплате, заявку отправить нельзя.",
-    "hi": "शुल्क देय राशि से कम नहीं है, इसलिए यह अनुरोध सबमिट नहीं किया जा सकता।",
-    "ms": "Fi tidak lebih rendah daripada jumlah yang boleh dibayar, jadi permintaan ini tidak boleh dihantar.",
-    "th": "ค่าธรรมเนียมไม่น้อยกว่าจำนวนที่จ่ายได้ จึงส่งคำขอนี้ไม่ได้"
-  },
-  "提交提现申请": {
-    "en": "Submit withdrawal request",
-    "ja": "出金申請を送信",
-    "ru": "Отправить заявку на вывод",
-    "hi": "निकासी अनुरोध सबमिट करें",
-    "ms": "Hantar permintaan pengeluaran",
-    "th": "ส่งคำขอถอนเงิน"
   },
   "正在提交…": {
     "en": "Submitting…",
@@ -5567,70 +2607,6 @@
     "ms": "Anda terima",
     "th": "คุณได้รับ"
   },
-  "尚未审核的申请可以取消。取消后释放这笔佣金占用。": {
-    "en": "A request can be cancelled before review. Cancellation releases the reserved commission.",
-    "ja": "審査前の申請は取り消せます。取り消すと確保されたコミッションが戻ります。",
-    "ru": "Заявку можно отменить до проверки. Отмена освобождает зарезервированную комиссию.",
-    "hi": "समीक्षा से पहले अनुरोध रद्द किया जा सकता है। रद्द करने पर आरक्षित कमीशन मुक्त होता है।",
-    "ms": "Permintaan boleh dibatalkan sebelum semakan. Pembatalan melepaskan komisen yang dirizabkan.",
-    "th": "ยกเลิกคำขอได้ก่อนตรวจสอบ การยกเลิกจะปล่อยค่าคอมมิชชันที่สำรองไว้"
-  },
-  "尚未审核的申请可以取消。取消后释放这笔支付余额占用。": {
-    "en": "A request can be cancelled before review. Cancellation releases the reserved payment balance.",
-    "ja": "審査前の申請は取り消せます。取り消すと確保された支払残高が戻ります。",
-    "ru": "Заявку можно отменить до проверки. Отмена освобождает зарезервированный платёжный баланс.",
-    "hi": "समीक्षा से पहले अनुरोध रद्द किया जा सकता है। रद्द करने पर आरक्षित भुगतान शेष राशि मुक्त होती है।",
-    "ms": "Permintaan boleh dibatalkan sebelum semakan. Pembatalan melepaskan baki pembayaran yang dirizabkan.",
-    "th": "ยกเลิกคำขอได้ก่อนตรวจสอบ การยกเลิกจะปล่อยยอดคงเหลือสำหรับชำระเงินที่สำรองไว้"
-  },
-  "还没有提现申请。": {
-    "en": "There are no withdrawal requests yet.",
-    "ja": "出金申請はまだありません。",
-    "ru": "Заявок на вывод пока нет.",
-    "hi": "अभी कोई निकासी अनुरोध नहीं है।",
-    "ms": "Belum ada permintaan pengeluaran.",
-    "th": "ยังไม่มีคำขอถอนเงิน"
-  },
-  "取消申请": {
-    "en": "Cancel request",
-    "ja": "申請を取り消す",
-    "ru": "Отменить заявку",
-    "hi": "अनुरोध रद्द करें",
-    "ms": "Batalkan permintaan",
-    "th": "ยกเลิกคำขอ"
-  },
-  "尚未选择收款材料": {
-    "en": "Recipient details not selected",
-    "ja": "受取情報が未選択",
-    "ru": "Реквизиты ещё не выбраны",
-    "hi": "प्राप्तकर्ता विवरण नहीं चुना गया",
-    "ms": "Butiran penerima belum dipilih",
-    "th": "ยังไม่ได้เลือกรายละเอียดผู้รับเงิน"
-  },
-  "经营方还没有为这个提现方式选定支付方式和收款材料。": {
-    "en": "The operator has not chosen a payment method and recipient details for this withdrawal method.",
-    "ja": "事業者はこの出金方法の支払方法と受取情報をまだ選んでいません。",
-    "ru": "Оператор ещё не выбрал способ оплаты и реквизиты для этого метода вывода.",
-    "hi": "संचालक ने इस निकासी विधि के लिए भुगतान विधि और प्राप्तकर्ता विवरण नहीं चुना है।",
-    "ms": "Pengendali belum memilih kaedah pembayaran dan butiran penerima untuk kaedah pengeluaran ini.",
-    "th": "ผู้ดำเนินงานยังไม่ได้เลือกวิธีชำระเงินและรายละเอียดผู้รับเงินสำหรับวิธีถอนเงินนี้"
-  },
-  "境内银行卡": {
-    "en": "Domestic bank card",
-    "ja": "国内銀行カード",
-    "ru": "Внутренняя банковская карта",
-    "hi": "घरेलू बैंक कार्ड",
-    "ms": "Kad bank domestik",
-    "th": "บัตรธนาคารในประเทศ"
-  },
-  "国际电汇": {
-    "en": "International wire",
-    "ja": "国際電信送金",
-    "ru": "Международный перевод",
-    "hi": "अंतरराष्ट्रीय वायर",
-    "ms": "Pindahan kawat antarabangsa",
-    "th": "โอนเงินระหว่างประเทศ"
-  },
   "支付宝实名": {
     "en": "Alipay legal name",
     "ja": "Alipay 実名",
@@ -5646,22 +2622,6 @@
     "hi": "Alipay खाता",
     "ms": "Akaun Alipay",
     "th": "บัญชี Alipay"
-  },
-  "须与支付宝账号的实名一致。用登录账号收款时，支付宝要求填写真实姓名。": {
-    "en": "Must match the Alipay account's verified name. Alipay requires the legal name when paying a login account.",
-    "ja": "Alipay アカウントの実名と一致させてください。ログインアカウントへの支払では実名が必要です。",
-    "ru": "Должно совпадать с подтверждённым именем Alipay. Для выплаты на логин Alipay требует настоящее имя.",
-    "hi": "Alipay खाते के सत्यापित नाम से मेल खाना चाहिए। लॉगिन खाते पर भुगतान के लिए Alipay कानूनी नाम माँगता है।",
-    "ms": "Mesti sepadan dengan nama yang disahkan pada akaun Alipay. Alipay memerlukan nama sah apabila membayar ke akaun log masuk.",
-    "th": "ต้องตรงกับชื่อที่ยืนยันของบัญชี Alipay โดย Alipay ต้องใช้ชื่อจริงเมื่อจ่ายเข้าบัญชีเข้าสู่ระบบ"
-  },
-  "填写支付宝登录用的手机号或邮箱。如果这个手机号绑定了多个支付宝账号，改填 2088 开头的用户号。": {
-    "en": "Enter the mobile number or email used to sign in to Alipay. If that number is linked to more than one Alipay account, use the user ID that starts with 2088.",
-    "ja": "Alipay のログイン用携帯番号またはメールを入力してください。その番号が複数のアカウントに紐づく場合は 2088 で始まるユーザー番号を使ってください。",
-    "ru": "Укажите телефон или почту входа Alipay. Если номер привязан к нескольким аккаунтам, укажите идентификатор, начинающийся с 2088.",
-    "hi": "Alipay में साइन इन के लिए उपयोग मोबाइल नंबर या ईमेल दर्ज करें। वह नंबर एक से अधिक Alipay खातों से जुड़ा हो तो 2088 से शुरू होने वाली उपयोगकर्ता ID उपयोग करें।",
-    "ms": "Masukkan nombor mudah alih atau e-mel yang digunakan untuk log masuk ke Alipay. Jika nombor itu dipautkan kepada lebih daripada satu akaun Alipay, gunakan ID pengguna yang bermula dengan 2088.",
-    "th": "ระบุหมายเลขโทรศัพท์มือถือหรืออีเมลที่ใช้ลงชื่อเข้าใช้ Alipay หากหมายเลขนั้นผูกกับบัญชี Alipay มากกว่าหนึ่งบัญชี ให้ใช้ ID ผู้ใช้ที่ขึ้นต้นด้วย 2088"
   },
   "微信实名": {
     "en": "WeChat legal name",
@@ -5679,22 +2639,6 @@
     "ms": "ID WeChat atau nombor mudah alih yang dipautkan",
     "th": "WeChat ID หรือหมายเลขโทรศัพท์มือถือที่ผูกไว้"
   },
-  "用于核对收款人。微信单笔转账金额达到 2000 元时必须与实名一致。": {
-    "en": "Used to check the recipient. WeChat requires the legal name when a single transfer reaches 2,000 yuan.",
-    "ja": "受取人の確認に使います。WeChat は 1 回の送金が 2000 元以上のとき実名を要求します。",
-    "ru": "Нужно для проверки получателя. WeChat требует настоящее имя, если один перевод достигает 2000 юаней.",
-    "hi": "प्राप्तकर्ता जाँचने के लिए उपयोग होता है। एक हस्तांतरण 2,000 युआन तक पहुँचने पर WeChat कानूनी नाम माँगता है।",
-    "ms": "Digunakan untuk menyemak penerima. WeChat memerlukan nama sah apabila satu pemindahan mencapai 2,000 yuan.",
-    "th": "ใช้ตรวจสอบผู้รับ WeChat กำหนดให้ใช้ชื่อจริงเมื่อโอนครั้งเดียวถึง 2,000 หยวน"
-  },
-  "经营方按此线下付款。微信线上转账使用的 OpenID 不会在这里收集。": {
-    "en": "The operator pays offline with this information. The OpenID used for an online WeChat transfer is not collected here.",
-    "ja": "事業者はこの情報でオフライン支払いをします。オンライン送金用の OpenID はここでは収集しません。",
-    "ru": "Оператор платит офлайн по этим данным. OpenID для онлайн-перевода WeChat здесь не собирается.",
-    "hi": "संचालक इस जानकारी से ऑफ़लाइन भुगतान करता है। ऑनलाइन WeChat हस्तांतरण का OpenID यहाँ एकत्र नहीं किया जाता।",
-    "ms": "Pengendali membayar di luar talian menggunakan maklumat ini. OpenID yang digunakan untuk pemindahan WeChat dalam talian tidak dikumpulkan di sini.",
-    "th": "ผู้ดำเนินงานใช้ข้อมูลนี้จ่ายแบบออฟไลน์ ไม่มีการเก็บ OpenID ที่ใช้โอนผ่าน WeChat ออนไลน์ที่นี่"
-  },
   "收款人姓名": {
     "en": "Recipient name",
     "ja": "受取人氏名",
@@ -5702,14 +2646,6 @@
     "hi": "प्राप्तकर्ता का नाम",
     "ms": "Nama penerima",
     "th": "ชื่อผู้รับเงิน"
-  },
-  "须与银行卡户名一致。": {
-    "en": "Must match the bank account name.",
-    "ja": "銀行口座名義と一致させてください。",
-    "ru": "Должно совпадать с именем владельца счёта.",
-    "hi": "बैंक खाते के नाम से मेल खाना चाहिए।",
-    "ms": "Mesti sepadan dengan nama akaun bank.",
-    "th": "ต้องตรงกับชื่อบัญชีธนาคาร"
   },
   "开户银行": {
     "en": "Bank name",
@@ -5719,14 +2655,6 @@
     "ms": "Nama bank",
     "th": "ชื่อธนาคาร"
   },
-  "填写开户银行名称，例如中国工商银行。": {
-    "en": "Enter the bank name, for example Industrial and Commercial Bank of China.",
-    "ja": "開設銀行名を入力してください。例：中国工商銀行。",
-    "ru": "Укажите банк, например Industrial and Commercial Bank of China.",
-    "hi": "बैंक का नाम दर्ज करें, उदाहरण Industrial and Commercial Bank of China।",
-    "ms": "Masukkan nama bank, contohnya Industrial and Commercial Bank of China.",
-    "th": "ระบุชื่อธนาคาร เช่น Industrial and Commercial Bank of China"
-  },
   "银行卡号": {
     "en": "Bank card number",
     "ja": "銀行カード番号",
@@ -5734,14 +2662,6 @@
     "hi": "बैंक कार्ड नंबर",
     "ms": "Nombor kad bank",
     "th": "หมายเลขบัตรธนาคาร"
-  },
-  "填写银行卡号，不要包含空格。": {
-    "en": "Enter the card number without spaces.",
-    "ja": "カード番号を空白なしで入力してください。",
-    "ru": "Введите номер карты без пробелов.",
-    "hi": "बिना रिक्त स्थान के कार्ड नंबर दर्ज करें।",
-    "ms": "Masukkan nombor kad tanpa ruang.",
-    "th": "ระบุหมายเลขบัตรโดยไม่มีช่องว่าง"
   },
   "开户支行": {
     "en": "Bank branch",
@@ -5751,14 +2671,6 @@
     "ms": "Cawangan bank",
     "th": "สาขาธนาคาร"
   },
-  "跨行或对公转账通常需要支行名称。": {
-    "en": "Cross-bank or business transfers usually need the branch name.",
-    "ja": "他行または法人口座への送金では通常、支店名が必要です。",
-    "ru": "Для межбанковского или корпоративного перевода обычно нужно отделение.",
-    "hi": "दूसरे बैंक या व्यावसायिक हस्तांतरण के लिए आमतौर पर शाखा का नाम आवश्यक होता है।",
-    "ms": "Pemindahan antara bank atau perniagaan biasanya memerlukan nama cawangan.",
-    "th": "การโอนข้ามธนาคารหรือโอนธุรกิจมักต้องใช้ชื่อสาขา"
-  },
   "PayPal 邮箱": {
     "en": "PayPal email",
     "ja": "PayPal メール",
@@ -5766,14 +2678,6 @@
     "hi": "PayPal ईमेल",
     "ms": "E-mel PayPal",
     "th": "อีเมล PayPal"
-  },
-  "填写已验证的 PayPal 邮箱。PayPal 按邮箱、手机号或付款人编号发款。": {
-    "en": "Enter a verified PayPal email. PayPal pays by email, mobile number, or payer ID.",
-    "ja": "確認済みの PayPal メールを入力してください。PayPal はメール、携帯番号、または支払人 ID で送金します。",
-    "ru": "Укажите подтверждённую почту PayPal. PayPal платит по почте, телефону или идентификатору плательщика.",
-    "hi": "सत्यापित PayPal ईमेल दर्ज करें। PayPal ईमेल, मोबाइल नंबर या भुगतानकर्ता ID से भुगतान करता है।",
-    "ms": "Masukkan e-mel PayPal yang disahkan. PayPal membayar melalui e-mel, nombor mudah alih atau ID pembayar.",
-    "th": "ระบุอีเมล PayPal ที่ยืนยันแล้ว PayPal จ่ายผ่านอีเมล หมายเลขโทรศัพท์มือถือ หรือ ID ผู้ชำระเงิน"
   },
   "账户姓名": {
     "en": "Account name",
@@ -5783,14 +2687,6 @@
     "ms": "Nama akaun",
     "th": "ชื่อบัญชี"
   },
-  "供经营方核对。PayPal 发款以邮箱为准。": {
-    "en": "For the operator to check. PayPal sends the payout to the email.",
-    "ja": "事業者の確認用です。PayPal の送金先はメールです。",
-    "ru": "Для проверки оператором. PayPal отправляет выплату на эту почту.",
-    "hi": "संचालक की जाँच के लिए। PayPal भुगतान ईमेल पर भेजता है।",
-    "ms": "Untuk semakan pengendali. PayPal menghantar pembayaran ke e-mel.",
-    "th": "สำหรับผู้ดำเนินงานตรวจสอบ PayPal ส่งเงินไปยังอีเมล"
-  },
   "收款人英文姓名": {
     "en": "Recipient name in English",
     "ja": "受取人の英語氏名",
@@ -5798,14 +2694,6 @@
     "hi": "अंग्रेज़ी में प्राप्तकर्ता का नाम",
     "ms": "Nama penerima dalam bahasa Inggeris",
     "th": "ชื่อผู้รับเงินเป็นภาษาอังกฤษ"
-  },
-  "与收款银行账户上的英文姓名一致。": {
-    "en": "Must match the English name on the receiving bank account.",
-    "ja": "受取銀行口座の英語氏名と一致させてください。",
-    "ru": "Должно совпадать с английским именем на банковском счёте.",
-    "hi": "प्राप्तकर्ता बैंक खाते के अंग्रेज़ी नाम से मेल खाना चाहिए।",
-    "ms": "Mesti sepadan dengan nama bahasa Inggeris pada akaun bank penerima.",
-    "th": "ต้องตรงกับชื่อภาษาอังกฤษในบัญชีธนาคารผู้รับ"
   },
   "收款银行": {
     "en": "Receiving bank",
@@ -5815,14 +2703,6 @@
     "ms": "Bank penerima",
     "th": "ธนาคารผู้รับ"
   },
-  "填写收款银行的英文名称。": {
-    "en": "Enter the receiving bank's English name.",
-    "ja": "受取銀行の英語名を入力してください。",
-    "ru": "Укажите английское название банка получателя.",
-    "hi": "प्राप्तकर्ता बैंक का अंग्रेज़ी नाम दर्ज करें।",
-    "ms": "Masukkan nama bahasa Inggeris bank penerima.",
-    "th": "ระบุชื่อภาษาอังกฤษของธนาคารผู้รับ"
-  },
   "账号或 IBAN": {
     "en": "Account number or IBAN",
     "ja": "口座番号または IBAN",
@@ -5830,14 +2710,6 @@
     "hi": "खाता संख्या या IBAN",
     "ms": "Nombor akaun atau IBAN",
     "th": "หมายเลขบัญชีหรือ IBAN"
-  },
-  "填写收款账号或 IBAN，不要包含空格。": {
-    "en": "Enter the account number or IBAN without spaces.",
-    "ja": "口座番号または IBAN を空白なしで入力してください。",
-    "ru": "Введите номер счёта или IBAN без пробелов.",
-    "hi": "बिना रिक्त स्थान के खाता संख्या या IBAN दर्ज करें।",
-    "ms": "Masukkan nombor akaun atau IBAN tanpa ruang.",
-    "th": "ระบุหมายเลขบัญชีหรือ IBAN โดยไม่มีช่องว่าง"
   },
   "银行所在国家或地区": {
     "en": "Bank country or region",
@@ -5847,14 +2719,6 @@
     "ms": "Negara atau wilayah bank",
     "th": "ประเทศหรือภูมิภาคของธนาคาร"
   },
-  "填写收款银行所在的国家或地区。": {
-    "en": "Enter the country or region of the receiving bank.",
-    "ja": "受取銀行の所在国または地域を入力してください。",
-    "ru": "Укажите страну или регион банка получателя.",
-    "hi": "प्राप्तकर्ता बैंक का देश या क्षेत्र दर्ज करें।",
-    "ms": "Masukkan negara atau wilayah bank penerima.",
-    "th": "ระบุประเทศหรือภูมิภาคของธนาคารผู้รับ"
-  },
   "收款人地址": {
     "en": "Recipient address",
     "ja": "受取人住所",
@@ -5863,14 +2727,6 @@
     "ms": "Alamat penerima",
     "th": "ที่อยู่ผู้รับเงิน"
   },
-  "填写收款人地址，电汇通常需要它才能入账。": {
-    "en": "Enter the recipient address. A wire usually needs it before the funds can be credited.",
-    "ja": "受取人住所を入力してください。電信送金の入金には通常必要です。",
-    "ru": "Укажите адрес получателя. Для зачисления перевода он обычно нужен.",
-    "hi": "प्राप्तकर्ता का पता दर्ज करें। वायर से निधि जमा होने से पहले आमतौर पर इसकी आवश्यकता होती है।",
-    "ms": "Masukkan alamat penerima. Pindahan kawat biasanya memerlukannya sebelum dana boleh dikreditkan.",
-    "th": "ระบุที่อยู่ผู้รับเงิน โดยปกติการโอนเงินต้องใช้ก่อนนำเงินเข้าบัญชี"
-  },
   "网络": {
     "en": "Network",
     "ja": "ネットワーク",
@@ -5878,45 +2734,5 @@
     "hi": "नेटवर्क",
     "ms": "Rangkaian",
     "th": "เครือข่าย"
-  },
-  "客户需填写与银行卡一致的户名、开户银行、卡号和开户支行。跨行或对公转账通常要靠支行名称入账。": {
-    "en": "The customer must enter the account name, bank, card number, and branch that match the card. Cross-bank or business transfers usually rely on the branch name.",
-    "ja": "顧客はカードと一致する名義、銀行、カード番号、支店を入力します。他行または法人口座への送金では通常、支店名が必要です。",
-    "ru": "Клиент указывает имя, банк, номер карты и отделение. Для межбанковского или корпоративного перевода обычно нужно отделение.",
-    "hi": "ग्राहक को कार्ड से मेल खाते नाम, बैंक, कार्ड नंबर और शाखा दर्ज करनी होगी। दूसरे बैंक या व्यावसायिक हस्तांतरण आमतौर पर शाखा के नाम पर निर्भर करते हैं।",
-    "ms": "Pelanggan mesti memasukkan nama akaun, bank, nombor kad dan cawangan yang sepadan dengan kad. Pemindahan antara bank atau perniagaan biasanya bergantung pada nama cawangan.",
-    "th": "ลูกค้าต้องระบุชื่อบัญชี ธนาคาร หมายเลขบัตร และสาขาที่ตรงกับบัตร การโอนข้ามธนาคารหรือโอนธุรกิจมักอาศัยชื่อสาขา"
-  },
-  "支付宝用登录账号收款时，必须同时提供与该账号实名一致的姓名。": {
-    "en": "When Alipay pays a login account, the name must match that account's verified identity.",
-    "ja": "Alipay がログインアカウントへ支払うときは、その実名と一致する氏名が必要です。",
-    "ru": "Когда Alipay платит на логин, имя должно совпадать с подтверждённой личностью.",
-    "hi": "Alipay के लॉगिन खाते पर भुगतान करते समय नाम उस खाते की सत्यापित पहचान से मेल खाना चाहिए।",
-    "ms": "Apabila Alipay membayar ke akaun log masuk, nama mesti sepadan dengan identiti yang disahkan pada akaun tersebut.",
-    "th": "เมื่อ Alipay จ่ายไปยังบัญชีเข้าสู่ระบบ ชื่อต้องตรงกับตัวตนที่ยืนยันของบัญชีนั้น"
-  },
-  "经营方按微信号或绑定手机号线下付款。微信线上转账使用的 OpenID 不在这里收集；单笔达到 2000 元时，微信要求姓名与实名一致。": {
-    "en": "The operator pays offline using the WeChat ID or bound mobile number. The OpenID for an online WeChat transfer is not collected here; at 2,000 yuan WeChat requires the legal name.",
-    "ja": "事業者は WeChat ID または登録携帯番号でオフライン支払いをします。オンライン送金の OpenID は収集せず、2000 元以上では実名が必要です。",
-    "ru": "Оператор платит офлайн по WeChat ID или телефону. OpenID онлайн-перевода здесь не собирается; от 2000 юаней WeChat требует настоящее имя.",
-    "hi": "संचालक WeChat ID या जुड़े मोबाइल नंबर से ऑफ़लाइन भुगतान करता है। ऑनलाइन WeChat हस्तांतरण का OpenID यहाँ एकत्र नहीं होता; 2,000 युआन पर WeChat कानूनी नाम माँगता है।",
-    "ms": "Pengendali membayar di luar talian menggunakan ID WeChat atau nombor mudah alih yang dipautkan. OpenID untuk pemindahan WeChat dalam talian tidak dikumpulkan di sini; pada 2,000 yuan WeChat memerlukan nama sah.",
-    "th": "ผู้ดำเนินงานจ่ายแบบออฟไลน์โดยใช้ WeChat ID หรือหมายเลขโทรศัพท์มือถือที่ผูกไว้ ไม่มีการเก็บ OpenID สำหรับโอน WeChat ออนไลน์ที่นี่ เมื่อถึง 2,000 หยวน WeChat ต้องใช้ชื่อจริง"
-  },
-  "PayPal 按邮箱定位收款账户。姓名供经营方核对，邮箱错误会使款项进入错误账户。": {
-    "en": "PayPal finds the account by email. The name lets the operator check it; a wrong email sends the money to the wrong account.",
-    "ja": "PayPal はメールで口座を特定します。氏名は事業者の確認用で、メールを誤ると別の口座へ入ります。",
-    "ru": "PayPal находит счёт по почте. Имя нужно оператору для проверки; ошибка в почте отправит деньги на другой счёт.",
-    "hi": "PayPal ईमेल से खाता खोजता है। नाम से संचालक जाँच करता है; गलत ईमेल से पैसा गलत खाते में जाता है।",
-    "ms": "PayPal mencari akaun melalui e-mel. Nama membolehkan pengendali menyemaknya; e-mel yang salah menghantar wang ke akaun yang salah.",
-    "th": "PayPal ค้นหาบัญชีด้วยอีเมล ชื่อช่วยให้ผู้ดำเนินงานตรวจสอบ อีเมลผิดจะส่งเงินไปยังบัญชีผิด"
-  },
-  "国际电汇需要收款人英文姓名、银行、账号或 IBAN、SWIFT/BIC、银行所在地和收款人地址。": {
-    "en": "An international wire needs the recipient's English name, bank, account number or IBAN, SWIFT/BIC, bank location, and address.",
-    "ja": "国際電信送金には英語氏名、銀行、口座番号または IBAN、SWIFT/BIC、銀行所在地、住所が必要です。",
-    "ru": "Международный перевод требует английское имя, банк, счёт или IBAN, SWIFT/BIC, место банка и адрес.",
-    "hi": "अंतरराष्ट्रीय वायर के लिए प्राप्तकर्ता का अंग्रेज़ी नाम, बैंक, खाता संख्या या IBAN, SWIFT/BIC, बैंक स्थान और पता आवश्यक हैं।",
-    "ms": "Pindahan kawat antarabangsa memerlukan nama bahasa Inggeris penerima, bank, nombor akaun atau IBAN, SWIFT/BIC, lokasi bank dan alamat.",
-    "th": "การโอนเงินระหว่างประเทศต้องใช้ชื่อภาษาอังกฤษของผู้รับ ธนาคาร หมายเลขบัญชีหรือ IBAN, SWIFT/BIC ที่ตั้งธนาคาร และที่อยู่"
   }
 }

@@ -1,7 +1,7 @@
-import { Decimal, SubscriptionVendorSchema, type JSONValue, type Operation } from "@/lib/contracts";
+import { Decimal,type JSONValue,type Operation } from "@/lib/contracts";
 import { compareDecimal } from "@/lib/decimal";
-import { translate, type Locale } from "@/lib/i18n";
-import { cacheWriteLifetimes, contextPriceHelp, isCacheWritePriceComponent } from "@/lib/model-billing";
+import { translate,type Locale } from "@/lib/i18n";
+import { cacheWriteLifetimes,contextPriceHelp,isCacheWritePriceComponent } from "@/lib/model-billing";
 
 export type ConfigNode = {
   label: string;
@@ -15,7 +15,7 @@ export type ConfigNode = {
   item?: ConfigNode;
   options?: [string, string][];
   when?: { field: string; values: string[] };
-  lookup?: "models" | "credentials" | "buyers" | "suppliers" | "routes" | "supplier-models" | "pricing-models";
+  lookup?: "models" | "credentials" | "buyers" | "suppliers" | "routes" | "supplier-models";
   lookupPurpose?: "routing" | "billing";
   lookupBy?: { field: string; values: Record<string, "buyers" | "routes"> };
   lookupWhen?: { field: string; values: string[] };
@@ -42,15 +42,13 @@ const object = (label: string, fields: Record<string, ConfigNode>, help?: string
 const array = (label: string, item: ConfigNode, help?: string): ConfigNode => ({ kind: "array", label, item, default: [], help });
 const record = (label: string, item: ConfigNode, help?: string): ConfigNode => ({ kind: "record", label, item, help });
 const operations: [string, string][] = [["chat", "对话"], ["responses", "Responses"], ["embedding", "向量"], ["image_generation", "图片生成"], ["image_edit", "图片编辑"], ["speech", "语音生成"], ["transcription", "语音转写"], ["video_generation", "视频生成"], ["video_retrieve", "视频任务查询"], ["video_download", "视频结果下载"]];
-const strings = (label: string) => array(label, text("值"));
 const capability: ConfigNode = object("供应商能力", {
   operation: select("调用能力", operations.filter(([key]) => key !== "video_retrieve" && key !== "video_download")),
   streaming: { ...boolean("支持流式输出"), help: "选择是时，同时支持普通调用与流式调用。用量由系统适配读取。" },
 });
 const scope = (label: string, operatorID?: string) => object(label, {
-  kind: select("价目用途", [["retail", "客户零售价"], ["supply", "对下级供货价"]], "retail"),
+  kind: {...text("价目用途"), default:"retail", readOnly:true},
   seller_id: { ...text("定价经营方（自动带入）"), default: operatorID, readOnly: true },
-  buyer_id: { ...text("供货采购方"), lookupBy: {field:"kind",values:{supply:"buyers"}}, when: { field: "kind", values: ["supply"] } },
 });
 const resolutionPrice: ConfigNode = { ...object("分辨率价格", {
   size: text("分辨率", true, "例如 1024x1024 或 1280x720"),
@@ -127,32 +125,28 @@ function billingItem(direction:"input"|"output"):ConfigNode{return object("计�
 
 export function configurationSchema(operation: Operation, operatorID?: string, billingEffectiveAtRequired?: boolean): ConfigNode | undefined {
   if (/\/providers$/.test(operation.path) && operation.name === "model") return object("供应商模型", {
-    supplier_model: object("供应商模型与成本价", {
+    supplier_model: object("供应商模型", {
       id: { ...text("供应商模型标识"), generated: "uuid", readOnly: true },
       credential_id: { ...text("供应商连接"), lookup: "credentials" },
       provider_id: { ...text("供应商引用（选择连接后自动带入）", false), readOnly: true },
-      subscription_kind: { ...text("订阅计费", false), hidden: true },
       provider: select("接口协议", [["openai", "OpenAI 兼容"], ["anthropic", "Claude"], ["gemini", "Gemini"], ["openrouter", "OpenRouter"], ["elevenlabs", "ElevenLabs"]], "openai"),
       model: text("供应商模型名称", true, "供应商要求填写的模型名。客户请求里的名字写在公开模型上。"),
       enabled: { ...boolean("启用这个供应商模型"), default: true },
-      base_url: { ...text("API Base URL", false, "留空使用所选协议的官方地址。使用代理或兼容服务时，填写其 API Base URL，系统会生成具体调用路径。"), hideWhen: { field: "subscription_kind", values: SubscriptionVendorSchema.options } },
+      base_url: { ...text("API Base URL", false, "留空使用所选协议的官方地址。使用代理或兼容服务时，填写其 API Base URL，系统会生成具体调用路径。") },
       keep_base_url: { kind: "boolean", label: "API Base URL", hidden: true },
-      pricing_reference: { ...text("Bifrost 参考计价模型", false), lookup: "pricing-models", help: "选择参考价目中的供应商与模型，用于系统核算成本。未匹配的成本会标为待核实，不会记成免费。", hideWhen: { field: "subscription_kind", values: SubscriptionVendorSchema.options } },
-      cost_provider: { ...text("参考价目供应商", false), readOnly: true },
-      cost_model: { ...text("参考计价模型", false), readOnly: true },
       capabilities: { ...array("供应商支持的能力", capability, "勾选供应商实际支持的能力；支持流式的能力可以单独开启。"), presentation: "supplier-operations", options: operations.filter(([key]) => key !== "video_retrieve" && key !== "video_download") },
-    }, "选择供应商连接与模型，确认实际能力，并选择用于成本核算的参考计价模型。"),
+    }, "选择供应商连接与模型，确认协议与调用能力。"),
     expected_version: { ...integer("当前记录版本（自动带入）", 0), readOnly: true },
   });
   if (/\/routes$/.test(operation.path)) return object("路由配置", {
     route: object("公开模型的路由", {
       public_model_id: { ...text("公开模型"), lookup: "models", lookupPurpose: "routing" },
-      strategy: { ...select("选路策略", [["priority", "按列表顺序优先"], ["lowest_latency", "最低延迟"], ["lowest_cost", "预估最低成本"]], "priority"), help: "选择预估最低成本且存在订阅线路时，按列表顺序选路。" },
+      strategy: select("选路策略", [["priority","按列表顺序优先"],["lowest_latency","最低延迟"]],"priority"),
       bindings: { ...array("绑定的供应商模型", object("绑定", {
         id: { ...text("绑定标识"), generated: "uuid", readOnly: true },
         supplier_model_id: { ...text("供应商模型"), lookup: "supplier-models" },
         enabled: { ...boolean("这条绑定接单"), default: true },
-      }), "排在前面的优先使用；也作为延迟或成本相同时的选择顺序。故障暂停与恢复由系统自动处理。"), presentation: "routes" },
+      }), "顺序优先时先使用排在前面的线路。选择最低延迟时，延迟相同按列表顺序选择。"), presentation: "routes" },
     }, "选择公开模型后会带入已有路由。只需选择供应商模型、调整顺序和选路策略。"),
     expected_version: { ...integer("当前策略版本（自动带入）", 0), readOnly: true },
   });
@@ -179,11 +173,10 @@ export function configurationSchema(operation: Operation, operatorID?: string, b
       model_id: text("公开模型"), scope: scope("本次定价范围", operatorID),
       layer: select("价格类别", [["regular", "常规价格"], ["promotion", "限时促销价"]], "regular"), effective_at: scheduledEffectiveTime, ends_at: { ...datetime("促销结束时间", true), when: { field: "layer", values: ["promotion"] } },
       rule: object("计价方式", {
-        mode: select("计价方式", [["manual", "设置单价"], ["follow", "跟随上级供货价"]], "manual"),
+        mode: {...text("计价方式"), default:"manual", readOnly:true},
         components: { ...array("组件价格", component), when: { field: "mode", values: ["manual"] } },
         context_tiers: { ...array("上下文价格档位", contextTier, contextPriceHelp), when: { field: "mode", values: ["manual"] } },
-        multiplier: { ...{ ...decimal("上级供货价的倍率"), default: "1" }, when: { field: "mode", values: ["follow"] } },
-      }, "零售价使用客户 ATG，供货价使用采购 ATG。供应商成本由 Bifrost 独立核算。倍率不是利润率。"),
+      }, "模型调用按平台统一定价，所有经营方使用相同的 ATG 单价。"),
     }),
   });
 }
@@ -355,23 +348,7 @@ export function validatePriceConfiguration(value: JSONValue, pricedScopes?: JSON
   if (price.ends_at && new Date(String(price.ends_at)).getTime() <= new Date(String(price.effective_at)).getTime()) throw new ConfigurationError("价格结束时间必须晚于生效时间。", "price.ends_at");
   const rule = price.rule as Record<string, JSONValue>;
   if (!rule) throw new ConfigurationError("请填写计价方式。", "price.rule");
-  if (price.model_id === "*" && (price.layer !== "regular" || rule.mode !== "follow")) throw new ConfigurationError("全部模型的默认规则仅适用于常规自动跟随价格。", "price.model_id");
-  for (const [scopePath, scope] of [["price.scope", price.scope], ["price.rule.follow", rule.mode === "follow" ? rule.follow : undefined]] as const) {
-    if (!scope || typeof scope !== "object" || Array.isArray(scope)) continue;
-    if ((scope.kind === "supply" || scope.kind === "supplier") && scope.seller_id === scope.buyer_id) throw new ConfigurationError("买方经营方或上游路由不能与卖方相同。", `${scopePath}.buyer_id`);
-  }
-  if (rule.mode === "follow") {
-    const scope = price.scope as Record<string, JSONValue> | undefined, follow = rule.follow as Record<string, JSONValue> | undefined;
-
-    if (follow?.kind && follow.kind !== "supply") throw new ConfigurationError("自动跟随须使用直接上级对本经营方的供货价。", "price.rule.follow.kind");
-    if (scope && follow && ["kind", "seller_id", "buyer_id"].every(key => (scope[key] || "") === (follow[key] || ""))) throw new ConfigurationError("自动跟随的价目不能是本次定价范围本身。", "price.rule.follow");
-    if (compareDecimal(String(rule.multiplier), "0") <= 0) throw new ConfigurationError("自动跟随倍率必须大于 0。", "price.rule.multiplier");
-    for (const [key, multiplier] of Object.entries((rule.model_multipliers || {}) as Record<string, string>)) {
-      if (key === "*") throw new ConfigurationError("指定模型倍率须填写实际模型；默认倍率请使用上方字段。", `price.rule.model_multipliers.${key}`);
-      if (compareDecimal(multiplier, "0") <= 0) throw new ConfigurationError("指定模型的倍率必须大于 0。", `price.rule.model_multipliers.${key}`);
-    }
-    return;
-  }
+  if(rule.mode!=="manual" || scope && scope.kind!=="retail") throw new ConfigurationError("仅平台可设置统一调用价。","price.rule");
   rule.components = expandResolutionPrices((rule.components || []) as Record<string, JSONValue>[]);
   const components = rule.components as Record<string, JSONValue>[];
   if (!components.length) throw new ConfigurationError("手动定价至少需要一个计费组件。", "price.rule.components");

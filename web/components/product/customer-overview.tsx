@@ -2,48 +2,54 @@
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Code2, KeyRound, ReceiptText } from "lucide-react";
+import { ArrowRight,Code2,KeyRound,ReceiptText } from "lucide-react";
 import { request } from "@/lib/api-client";
-import { collection, CreditsSchema, RequestSchema, SubscriptionSchema } from "@/lib/contracts";
+import { collection,RequestSchema } from "@/lib/contracts";
 import { compareDecimal } from "@/lib/decimal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { customerKeyList } from "./resource-page-query";
+import { useCredits } from "./atg-ui";
 import { useProduct } from "./context";
-import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, When } from "./shared";
-import { CopyButton, TaskLink } from "./customer-ui";
-import { FieldHelp } from "./field-help";
+import { Empty,ErrorPanel,Heading,Loading,Money,Notice,Status,When } from "./shared";
+import { CopyButton,TaskLink } from "./customer-ui";
 
 export function CustomerOverview() {
   const { t } = useI18n();
   const { session, context } = useProduct();
-  const credits = useQuery({ queryKey: ["credits"], queryFn: () => request("/api/v1/me/credits", CreditsSchema) });
+  const credits=useCredits();
   const keys = useQuery(customerKeyList(session));
-  const subscriptions = useQuery({ queryKey: ["subscriptions"], queryFn: () => request("/api/v1/me/plans", collection(SubscriptionSchema)) });
   const requests = useQuery({ queryKey: ["requests", "", ""], queryFn: () => request("/api/v1/me/requests", collection(RequestSchema)) });
   const value = credits.data, baseURL = session?.kind === "customer" ? session.brand.api_base_url : context?.brand.api_base_url;
   const activeKeys = keys.data?.items.filter(key => key.status === "active");
   const firstUse = requests.isSuccess && requests.data.items.length === 0;
-  const upcoming = subscriptions.data?.items.filter(plan => plan.status === "active" && plan.expires_at && new Date(plan.expires_at).getTime() > Date.now()).sort((a, b) => new Date(a.expires_at!).getTime() - new Date(b.expires_at!).getTime())[0];
-  const needsRenewal = subscriptions.data?.items.some(plan => plan.status === "active" && plan.requires_confirmation);
   return <>
-    <Heading eyebrow={t("YOUR WORKSPACE")} title={firstUse && session?.kind === "customer" ? t("{name}，开始使用模型", { name: session.customer.display_name }) : t("服务概览")} description={firstUse ? t("准备额度和 Key，完成第一次调用。") : t("查看可用额度、近期调用和套餐到期情况。")} actions={<Button asChild><Link href="/workspace/plans">{t("购买套餐")}<ArrowRight /></Link></Button>} />
+    <Heading eyebrow={t("YOUR WORKSPACE")} title={firstUse && session?.kind === "customer" ? t("{name}，开始使用模型", { name: session.customer.display_name }) : t("服务概览")} description={firstUse ? t("准备额度和 Key，完成第一次调用。") : t("查看可用 ATG、API Key 和最近调用。")} actions={<Button asChild><Link href="/workspace/buy">{t("购买 ATG")}<ArrowRight /></Link></Button>} />
     {!baseURL && <div className="mb-5"><Notice>{t("品牌 API 入口尚未配置，请联系经营方完成域名接入。")}</Notice></div>}
     <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
       {credits.isPending ? <Loading /> : credits.isError ? <ErrorPanel error={credits.error} retry={() => void credits.refetch()} /> : value && <Card className="th-balance-card">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-ink-secondary">{t("当前可用服务额度")}</p><p className="my-4 break-words text-4xl font-semibold tracking-tight sm:text-5xl"><Money value={value.customer_atg.available} /></p></div><span className="rounded-full bg-brand-soft px-3 py-1.5 text-xs text-ink-secondary">{t("所有 Key 共享")}</span></div>
-        <div className="grid gap-4 border-t border-hairline pt-4 sm:grid-cols-3">{[{ label: t("购买来源剩余"), amount: value.customer_atg.purchased_remaining }, { label: t("赠送来源剩余"), amount: value.customer_atg.gift_remaining }, { label: t("请求在途预占"), amount: value.customer_atg.held }].map(item => <div key={item.label}><p className="mb-2 text-xs text-ink-mute">{item.label}</p><Money value={item.amount} /></div>)}</div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4 text-sm"><Link href="/workspace/credit-sources" className="text-brand-emphasis underline">{t("查看来源与到期记录")}</Link><span className="inline-flex items-center gap-1.5">{t("结算币种 支付余额")} <Money value={value.money_balance.available} unit="MONEY" /><FieldHelp title={t("支付余额与调用额度")}><p>{t("例如：充值 10 结算币种 只增加支付余额；购买并交付套餐后才增加 ATG 调用额度。")}</p><p>{t("另有占用")} <Money value={value.money_balance.held} unit="MONEY" /></p><Link href="/workspace/topups" className="underline">{t("充值余额")}</Link><Link href="/workspace/orders" className="ml-3 underline">{t("订单与到账")}</Link></FieldHelp></span></div>
+        <div className="grid gap-4 border-t border-hairline pt-4 sm:grid-cols-2 xl:grid-cols-5">{[{ label: t("购买来源剩余"), amount: value.customer_atg.purchased_remaining }, { label: t("赠送来源剩余"), amount: value.customer_atg.gift_remaining }, { label: t("佣金转入剩余"),amount:value.customer_atg.converted_remaining }, { label: t("外部发放剩余"), amount: value.customer_atg.external_remaining }, { label: t("请求在途预占"), amount: value.customer_atg.held }].map(item => <div key={item.label}><p className="mb-2 text-xs text-ink-mute">{item.label}</p><Money value={item.amount} /></div>)}</div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4 text-sm">
+          <Link href="/workspace/credit-sources" className="text-brand-emphasis">{t("额度来源")} →</Link>
+          <Link href="/workspace/orders" className="text-brand-emphasis">{t("购买记录")} →</Link>
+        </div>
       </Card>}
-      <Card><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{t("套餐与下一次续费")}</h2><Link href="/workspace/plans#my-plans" className="text-sm text-brand-emphasis underline">{t("管理全部")}</Link></div>
-        {subscriptions.isPending ? <Loading /> : subscriptions.isError ? <ErrorPanel error={subscriptions.error} retry={() => void subscriptions.refetch()} compact /> : upcoming ? <><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-medium">{upcoming.name}</h3><Status value={upcoming.status} /></div><p className="mt-4 text-xs text-ink-mute">{t("最近到期时间")}</p><p className="my-2 text-lg font-medium"><When value={upcoming.expires_at} /></p><p className="text-sm text-ink-secondary">{t("到期续费：")}{upcoming.auto_renew ? t("已开启") : t("未开启")}</p><Button asChild variant="outline" className="mt-5"><Link href="/workspace/plans#my-plans">{t("核对套餐与续费设置")}</Link></Button></> : <Empty title={subscriptions.data.items.some(plan => plan.status === "active") ? t("当前没有即将到期的限时套餐") : t("当前没有有效套餐")}>{subscriptions.data.items.some(plan => plan.status === "active") ? t("不限时套餐及全部历史可在套餐页查看。") : t("选择套餐后按需购买，已有赠送额度仍按其来源规则使用。")}</Empty>}
-        {needsRenewal && <div className="mt-4"><Notice>{t("续费条款已变化，需要你重新确认。")}</Notice></div>}
+      <Card className="flex flex-col">
+        <h2 className="mb-4 font-semibold">{t("快速接入")}</h2>
+        <span className="text-xs text-ink-secondary">API Base URL</span>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-control bg-canvas p-3">
+          <code className="min-w-0 break-all text-sm">{baseURL || "—"}</code>{baseURL && <CopyButton value={baseURL} iconOnly/>}
+        </div>
+        <div className="mt-auto flex flex-wrap items-center gap-3 pt-5"><Button asChild variant="outline"><Link href="/workspace/models">{t("浏览模型")}<ArrowRight/></Link></Button>
+          <Link href="/workspace/playground" className="text-sm font-medium text-brand-emphasis">{t("在线体验")}</Link>
+        </div>
       </Card>
     </div>
-    {value && compareDecimal(value.customer_atg.available, "0") === 0 && <div className="mt-4"><Notice>{t("当前没有可用调用额度。可购买套餐；已付款订单可在订单记录核对交付状态。")}<Link href="/workspace/orders" className="ml-2 underline">{t("查看订单")}</Link></Notice></div>}
+    {value && compareDecimal(value.customer_atg.available, "0") === 0 && <div className="mt-4"><Notice>{t("暂无可用 ATG，请先购买或查看订单进度。")}</Notice></div>}
     <div className="my-6 grid gap-3 md:grid-cols-3"><TaskLink href="/workspace/keys" title={activeKeys?.length ? t("管理应用 Key") : t("创建 API Key")} icon={<KeyRound className="h-4 w-4" />}>{keys.isPending ? t("正在读取 Key 状态") : keys.isError ? t("打开 Key 页面核实访问凭据") : t("{count} 个有效 Key，分别管理应用预算", { count: activeKeys?.length || 0 })}</TaskLink><TaskLink href="/workspace/models" title={t("选择模型并接入")} icon={<Code2 className="h-4 w-4" />}>{t("复制品牌 API 入口、模型 ID 和调用示例")}</TaskLink><TaskLink href="/workspace/requests" title={t("查看用量账单")} icon={<ReceiptText className="h-4 w-4" />}>{t("追溯实际扣费、在途预占和结果")}</TaskLink></div>
-    {firstUse && <Card className="mb-7"><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">{t("接入你的第一个应用")}</h2><Link href="/workspace/playground" className="text-sm text-brand-emphasis underline">{t("先体验模型")}</Link></div><ol className="grid gap-5 md:grid-cols-3">{[{ title: t("准备服务额度"), copy: value ? compareDecimal(value.customer_atg.available, "0") > 0 ? t("已有可用 ATG，可以继续创建或使用 Key。") : t("购买套餐，成功交付后额度即可用于调用。") : t("额度状态未读取，请先核实资产。"), href: "/workspace/plans", action: t("查看套餐") }, { title: t("创建并保存 API Key"), copy: activeKeys?.length ? t("已有有效 Key。若未保存完整密钥，可重置或为新应用单独创建。") : t("每个应用使用独立 Key，可设置使用预算和模型范围。"), href: "/workspace/keys", action: t("管理 Key") }, { title: t("运行请求，核对消费"), copy: t("在接入页选择模型并复制代码。运行后在用量账单查看稳定请求编号。"), href: "/workspace/models", action: t("获取接入代码") }].map((step, index) => <li key={step.title} className="flex items-start gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-soft font-mono text-xs text-brand-emphasis">{index + 1}</span><div className="min-w-0"><p className="text-sm font-medium">{step.title}</p><p className="mt-1 text-xs leading-6 text-ink-secondary">{step.copy}</p><Link href={step.href} className="mt-1 inline-block text-xs text-brand-emphasis underline">{step.action}</Link></div></li>)}</ol>{baseURL && <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-hairline pt-4"><span className="text-xs text-ink-mute">{t("品牌 API Base URL")}</span><code className="min-w-0 break-all text-xs">{baseURL}</code><CopyButton value={baseURL} label={t("复制 Base URL")} /></div>}</Card>}
+    {firstUse && <Card className="mb-7"><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">{t("接入你的第一个应用")}</h2><Link href="/workspace/playground" className="text-sm text-brand-emphasis underline">{t("先体验模型")}</Link></div><ol className="grid gap-5 md:grid-cols-3">{[{ title: t("准备服务额度"), copy: value ? compareDecimal(value.customer_atg.available, "0") > 0 ? t("已有可用 ATG，可以继续创建或使用 Key。") : t("购买 ATG，成功交付后额度即可用于调用。") : t("额度状态未读取，请先核实资产。"), href: "/workspace/buy", action: t("购买 ATG") }, { title: t("创建并保存 API Key"), copy: activeKeys?.length ? t("已有有效 Key。若未保存完整密钥，可重置或为新应用单独创建。") : t("每个应用使用独立 Key，可设置使用预算和模型范围。"), href: "/workspace/keys", action: t("管理 Key") }, { title: t("运行请求，核对消费"), copy: t("在接入页选择模型并复制代码。运行后在用量账单查看稳定请求编号。"), href: "/workspace/models", action: t("获取接入代码") }].map((step, index) => <li key={step.title} className="flex items-start gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-soft font-mono text-xs text-brand-emphasis">{index + 1}</span><div className="min-w-0"><p className="text-sm font-medium">{step.title}</p><p className="mt-1 text-xs leading-6 text-ink-secondary">{step.copy}</p><Link href={step.href} className="mt-1 inline-block text-xs text-brand-emphasis underline">{step.action}</Link></div></li>)}</ol></Card>}
     <section><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{t("最近调用")}</h2><Link href="/workspace/requests" className="text-sm text-brand-emphasis underline">{t("查看全部用量")}</Link></div>{requests.isPending ? <Loading /> : requests.isError ? <ErrorPanel error={requests.error} retry={() => void requests.refetch()} compact /> : !requests.data.items.length ? <Empty title={t("还没有调用记录")}><Link href="/workspace/models" className="text-brand-emphasis underline">{t("接入应用")}</Link>{t("或")}<Link href="/workspace/playground" className="text-brand-emphasis underline">{t("打开模型体验")}</Link>{t("，首笔调用后在这里核对费用。")}</Empty> : <div className="overflow-hidden rounded-card border border-hairline bg-canvas-raised">{requests.data.items.slice(0, 5).map(item => <Link href={`/workspace/requests?record=${encodeURIComponent(item.id)}`} key={item.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-5 py-4 last:border-0 hover:bg-canvas"><div className="min-w-0"><p className="break-all text-sm font-medium">{item.model_id}</p><p className="mt-1 text-xs text-ink-mute">{item.key_name} · <When value={item.created_at} /></p></div><div className="flex items-center gap-4"><Money value={item.net_charged_atg ?? item.charged_atg} /><Status value={item.status} /><ArrowRight className="h-4 w-4 text-ink-mute" /></div></Link>)}</div>}</section>
-    {value && <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4 text-sm text-ink-secondary"><Link href="/workspace/referrals" className="text-brand-emphasis underline">{t("邀请朋友与推广收益")}</Link><span>{t("可用佣金")} <Money value={value.commission_money.available} unit="MONEY" /> · {t("待确认冻结")} <Money value={value.commission_money.frozen} unit="MONEY" /></span></div>}
+    {value && <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4 text-sm text-ink-secondary"><Link href="/workspace/referrals" className="text-brand-emphasis underline">{t("邀请朋友与推广收益")}</Link><span>{t("可用佣金")} <Money value={value.commission_atg.available} /> · {t("提现预占")} <Money value={value.commission_atg.held} /></span></div>}
   </>;
 }

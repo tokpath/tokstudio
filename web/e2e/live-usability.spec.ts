@@ -1,5 +1,4 @@
 import {test,expect,type Page} from "@playwright/test";
-import {chooseControl} from "./choose-control";
 import {readFileSync} from "node:fs";
 import {randomUUID} from "node:crypto";
 const fixturePath=process.env.TOKENHUB_FRONTEND_ACCEPTANCE_FILE;
@@ -28,14 +27,33 @@ test('new operator, manual owner and first login can be completed without intern
  await expect(staff.locator('body')).toContainText(name);
  }finally{await admin.close().catch(()=>{});await owner.close().catch(()=>{});}
 });
-test('optional contracts, named procurement choices and platform alert removal work through the browser',async({page},info)=>{
+test('optional contracts, named stock delivery and controlled correction work through the browser',async({page},info)=>{
  test.setTimeout(120000);page.setDefaultTimeout(15000);const f=JSON.parse(readFileSync(fixturePath!,'utf8'));await login(page,f.owner_email,f.owner_password);await expect(page).toHaveURL(/\/manage\//);
  await page.goto(`/manage/${f.operator_id}/contracts`);await page.getByRole('button',{name:'上传可选合作合同',exact:true}).click();let panel=page.getByRole('dialog').last();
- const filename='验收合作合同.pdf';await panel.locator('input[type=file]').setInputFiles({name:filename,mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n% SYNTHETIC ACCEPTANCE CONTRACT\n%%EOF')});await panel.getByRole('button',{name:'上传可选合作合同',exact:true}).click();await expect(panel.getByRole('status')).toContainText('合同已加密保存');await page.getByRole('button',{name:'关闭办理面板'}).click();await expect(page.getByRole('row').filter({hasText:filename})).toBeVisible();
- await page.goto(`/manage/${f.operator_id}/procurement`);await page.getByRole('tab',{name:'供货报价',exact:true}).click();await page.getByRole('button',{name:'向直属采购方发布供货报价',exact:true}).click();panel=page.getByRole('dialog').last();await optionalSections(page);
- await expect(panel.getByLabel('办理类型',{exact:true})).toHaveCount(0);const buyer=panel.getByRole('combobox',{name:'直属采购方',exact:true});await buyer.focus();await expect(page.getByRole('option',{name:/联调渠道/})).toBeVisible();await chooseControl(buyer,'联调渠道 · 合成渠道主体');
- await panel.getByRole('textbox',{name:'本段赠送 %',exact:true}).fill('25');await panel.getByRole('textbox',{name:/试算采购金额/}).fill('80');await expect(panel.getByText('购买 80 ATG + 赠送 20 ATG = 合计 100 ATG')).toBeVisible();await chooseControl(panel.getByRole('combobox',{name:'已上传合作合同（可选）',exact:true}),filename);
- await panel.getByRole('button',{name:'向直属采购方发布供货报价',exact:true}).click();await expect(panel.getByRole('status')).toBeVisible();await expect(panel.locator('[role=alert]')).toHaveCount(0);await page.getByRole('button',{name:'关闭办理面板'}).click();
- await page.goto(`/manage/${f.operator_id}/overview`);await expect(page.getByRole('heading',{name:'经营总览与待办',exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'风险预警',exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{name:'服务风险',exact:true})).toHaveCount(0);expect((await page.request.get(`/api/v1/operators/${f.operator_id}/alerts`)).status()).toBe(404);
- await page.goto(`/manage/${f.operator_id}/coverage`);await page.getByRole('button',{name:/了解预警缓冲/}).first().click();await expect(page.getByRole('dialog').last()).toContainText('超卖额度不计入');await page.screenshot({path:info.outputPath('coverage-help.png'),fullPage:true});
+ const filename=`验收合同-${randomUUID().slice(0,6)}.pdf`;await panel.locator('input[type=file]').setInputFiles({name:filename,mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n% SYNTHETIC ACCEPTANCE CONTRACT\n%%EOF')});await panel.getByRole('button',{name:'上传可选合作合同',exact:true}).click();await expect(panel.getByRole('status')).toContainText('合同已加密保存');await page.getByRole('button',{name:'关闭办理面板'}).click();await expect(page.getByRole('row').filter({hasText:filename})).toBeVisible();
+ await page.goto(`/manage/${f.operator_id}/supplies`);
+ await page.getByRole("button",{name:"登记收款并供货",exact:true}).click();
+ panel=page.getByRole("dialog").last();
+ const buyer=panel.getByRole("combobox",{name:/采购方/});
+ await buyer.fill("TokPath");
+ await page.getByRole("option",{name:/TokPath/}).first().click();
+ await panel.getByLabel("实收币种").fill("JPY");
+ await panel.getByLabel("实收金额").fill("1200");
+ await panel.getByLabel("供货数量").fill("845");
+ const reference=`manual-${randomUUID().slice(0,10)}`;
+ await panel.getByLabel("收款流水号").fill(reference);
+ await panel.getByRole("button",{name:"核对供货信息"}).click();
+ await expect(panel).toContainText("JPY");
+ await expect(panel).toContainText("TokPath");
+ await panel.getByRole("button",{name:"确认到账并发放"}).click();
+ const delivery=page.getByRole("row").filter({hasText:reference});
+ await expect(delivery).toContainText("已到账");
+ await expect(delivery).toContainText("845");
+ await delivery.getByRole("button",{name:"详情"}).click();
+ panel=page.getByRole("dialog").last();
+ await panel.getByText("冲正错误登记").click();
+ await panel.getByLabel("冲正原因").fill("隔离环境验证录入错误");
+ await panel.getByRole("button",{name:"确认冲正"}).click();
+ await expect(delivery).toContainText("已冲正");
+ await page.screenshot({path:info.outputPath("stock-correction.png"),fullPage:true});
 });

@@ -1,0 +1,76 @@
+// ATG browser operations. Response objects come from the same Zod decoders as the UI.
+module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid, integer, timestamp, decimal, query}) {
+ const currency={...str,pattern:'^[A-Z]{3}$', description:'Currency of this particular payment.'};
+ const rate={...decimal,description:'Decimal fraction. 0.85 means 85% of the base amount.'};
+ const quantity={...decimal,description:'Positive quantity in ATG. 100 ATG have a service value of USD 1.'};
+ const customer='/v1/me/atg/', staff='/v1/operators/{operatorId}/atg/';
+ const permissions={
+   inventory:'cooperation.manage',incoming:'cooperation.manage',
+   settings:'payments.manage',supplies:'payments.manage',reverse:'payments.manage',receive:'payments.manage',
+   orders:'sales.manage',exceptions:'payments.manage',resolve:'payments.manage',
+   gifts:'marketing.manage',campaigns:'marketing.manage',commissions:'marketing.manage',policy:'marketing.manage',function:'marketing.manage',
+   payouts:'withdrawals.manage',
+ };
+ function read(base,name,summary,result,paginated=false){
+   const schema=paginated?obj({items:array(ref(result)),has_more:bool}):result;
+   const op=add('get',base+name,summary,schema,null,'browser',base===staff?{'x-required-permission':permissions[name]}:{});
+   if(paginated) op.parameters.push({...query('offset','Zero-based start of the next page of up to 30 rows.'),schema:{...integer,maximum:1000000}});
+   if(name==='orders')op.parameters.push({...query('order_id','Exact order ID.'),schema:uuid},{...query('status','Current order state.'),schema:{enum:['pending','completed','closed','expired']}});
+   if(base===staff&&['orders','campaigns','commissions','gifts','payouts'].includes(name))op.parameters.push(query('customer','Exact customer ID or email within the current operation.'));
+   if(base===staff&&name==='exceptions')op.parameters.push(query('status','Use pending to select unresolved exceptions.'));
+   if(base===staff&&name==='payouts')op.parameters.push(query('status','Requested payout state.'));
+   if(base===staff&&['supplies','incoming'].includes(name))op.parameters.push(query('supply_id','Supply registration ID.'));
+   if(base===staff&&name==='supplies')op.parameters.push(query('buyer_id','Direct buyer operator ID.'));
+ }
+ function write(section,summary,response,request){
+   add('post',staff+section,summary,response,request,'browser',{'x-required-permission':permissions[section]});
+ }
+ read(customer,'terms','Sale currencies, marginal tiers and available promotions','ATGTerms');
+ read(customer,'history','Own purchases before the ATG cutover','ATGHistoricalOrder',true);
+ for(const [id,label,schema] of [['orders','ATG purchases','ATGOrder'],['commissions','purchase commissions','ATGCommission'],['campaigns','KOL campaigns','ATGCampaign'],['payouts','commission transfers and payouts','ATGPayout']]){
+   read(customer,id,'Own '+label,schema,true);
+   read(staff,id,'Operator '+label,schema,true);
+ }
+ const quote=obj({currency,quantity,amount:decimal,campaign_id:str},['currency']);
+ quote.oneOf=[{required:['quantity']},{required:['amount']}];
+ add('post',customer+'quote','Lock a price and FX rate for 120 seconds by ATG quantity or payment amount','ATGPreview',quote);
+ add('post',customer+'orders','Reserve inventory including promised commissions for 15 minutes','ATGOrder',obj({token:str}));
+ add('post',customer+'orders/{id}/close','Close an unpaid order and release inventory and activity capacity','ATGOrder',obj({}));
+ add('post',customer+'campaigns','Create or update one KOL concession','ATGCampaign',obj({
+   id:uuid,version:integer,name:str,concession:rate,starts_at:timestamp,ends_at:timestamp,enabled:bool,
+   per_customer:integer,max_uses:integer
+ },['name','concession','starts_at','ends_at','enabled']));
+ add('post',customer+'payout-quote','Convert commission ATG to a payout quote','ATGPayoutQuote',obj({quantity,currency}));
+ add('post',customer+'payouts','Move commission into the service balance, or hold it for a quoted withdrawal','ATGPayout',{
+   oneOf:[obj({quantity}),obj({quantity,token:str,destination:{...str,writeOnly:true,maxLength:1000}})]
+ });
+ read(staff,'inventory','Available ATG after sales reservations, with an estimated seven-day stock threshold','ATGStock');
+ read(staff,'incoming','Inventory delivered by the parent operator','ATGSupply',true);
+ read(staff,'supplies','Offline payments recorded and inventory delivered to direct buyers','ATGSupply',true);
+ read(staff,'settings','Current sales rules','ATGSettings');
+ read(staff,'policy','Purchase qualification and reward rules','ATGPolicy');
+ read(staff,'gifts','Permanent grants and compensation','ATGGift',true);
+ read(staff,'exceptions','Unmatched, late or duplicate payment reports','ATGException',true);
+ write('settings','Edit sales terms and withdrawal minimum','ATGSettings',obj({
+   version:integer,currencies:array(currency),instructions:str,withdrawal_minimum:decimal,tiers:array(obj({after_atg:decimal,rate}))
+ },['currencies','instructions']));
+ write('policy','Update referral and commission policy','ATGPolicy',obj({
+   expected_version:integer,threshold_atg:{...decimal,description:'Cumulative paid ATG value. Zero disables automatic qualification.'},
+   direct_rate:rate, indirect_rate:rate,invitee_atg:decimal,inviter_atg:decimal,kol_cross_activity_limit:integer,evidence:str
+ },['expected_version']));
+ write('function','Suspend, restore or terminate a customer’s promotional rights',{},obj({
+   customer_id:uuid,status:{enum:['active','suspended','terminated']},evidence:str,release_blocked:bool
+ },['customer_id','status','evidence']));
+ write('supplies','Confirm one offline payment and deliver the agreed ATG quantity','ATGSupply',
+   obj({buyer_id:uuid,currency,amount:decimal,quantity,received_at:timestamp,reference:str,note:str},['buyer_id','currency','amount','quantity','reference']));
+ write('reverse','Reverse an erroneous inventory delivery from available stock only','ATGSupply',obj({id:uuid,reason:str}));
+ write('gifts','Fund a permanent gift or compensation from available inventory','ATGGift',
+   obj({customer_id:uuid,kind:{enum:['gift','compensation']},reason:str,quantity}));
+ write('receive','Record a payment against an ATG order, or preserve an exception without delivery','ATGReceipt',
+   obj({order_id:uuid,reference:str,currency,amount:decimal,note:str},['order_id','reference','currency','amount']));
+ write('resolve','Document the resolution of a payment exception','CommandResult',obj({id:uuid,reason:str}));
+ write('payouts','Confirm a completed transfer or reject and release the commission hold','ATGPayout',
+   obj({id:uuid,status:{enum:['paid','declined']},note:str}));
+ add('get',staff+'payouts/{id}/destination','Read the destination of a pending payout for processing',
+   obj({destination:str}),null,'browser',{'x-required-permission':permissions.payouts});
+};

@@ -1,0 +1,3162 @@
+{
+  "订单与收款": {
+    "en": "Orders and payments",
+    "ja": "注文と入金",
+    "ru": "Заказы и поступления",
+    "hi": "ऑर्डर और भुगतान",
+    "ms": "Pesanan dan bayaran",
+    "th": "คำสั่งซื้อและการรับเงิน"
+  },
+  "客户完成转账后，按订单登记实收。金额和币种一致且订单有效时立即发放。": {
+    "en": "Record the transfer against the order. ATG is delivered immediately if the amount and currency match and the order is valid.",
+    "ja": "振込後、注文に入金を記録します。金額と通貨が一致し、注文が有効ならすぐに付与されます。",
+    "ru": "Внесите перевод по заказу. Если заказ действителен и сумма и валюта совпадают, ATG зачисляются сразу.",
+    "hi": "ऑर्डर में प्राप्त राशि दर्ज करें। ऑर्डर वैध होने और राशि व मुद्रा मिलने पर ATG तुरंत दिए जाएँगे।",
+    "ms": "Daftar pindahan mengikut pesanan. ATG dikreditkan segera jika amaun dan mata wang sepadan serta pesanan masih sah.",
+    "th": "บันทึกยอดโอนตามคำสั่งซื้อ ระบบจะโอน ATG ทันทีหากยอดและสกุลเงินตรงกันและคำสั่งซื้อยังมีผล"
+  },
+  "到账额度": {
+    "en": "ATG credited",
+    "ja": "付与額",
+    "ru": "Зачислено ATG",
+    "hi": "जमा ATG",
+    "ms": "ATG dikreditkan",
+    "th": "ATG ที่ได้รับ"
+  },
+  "收款流水号": {
+    "en": "Payment reference",
+    "ja": "入金取引番号",
+    "ru": "Номер платежа",
+    "hi": "भुगतान संदर्भ",
+    "ms": "Rujukan bayaran",
+    "th": "เลขอ้างอิงรับเงิน"
+  },
+  "已记入异常收款，未发放 ATG。": {
+    "en": "Recorded as a payment exception. No ATG was issued.",
+    "ja": "入金の例外として記録しました。ATG は付与されていません。",
+    "ru": "Платёж записан как исключение. ATG не зачислены.",
+    "hi": "भुगतान में विसंगति दर्ज की गई। ATG नहीं दिए गए।",
+    "ms": "Direkod sebagai bayaran luar biasa. Tiada ATG dikeluarkan.",
+    "th": "บันทึกเป็นยอดผิดปกติแล้ว ยังไม่ได้โอน ATG"
+  },
+  "异常收款": {
+    "en": "Payment exceptions",
+    "ja": "入金の例外",
+    "ru": "Проблемные платежи",
+    "hi": "भुगतान विसंगतियाँ",
+    "ms": "Bayaran luar biasa",
+    "th": "ยอดรับผิดปกติ"
+  },
+  "已确认收款并发放 ATG": {
+    "en": "Payment confirmed and ATG credited",
+    "ja": "入金確認と ATG 付与が完了しました",
+    "ru": "Платёж подтверждён, ATG зачислены",
+    "hi": "भुगतान की पुष्टि हुई और ATG जमा किए गए",
+    "ms": "Bayaran disahkan dan ATG dikreditkan",
+    "th": "ยืนยันรับเงินและโอน ATG แล้ว"
+  },
+  "登记线下收款": {
+    "en": "Record offline payment",
+    "ja": "オフライン入金を記録",
+    "ru": "Внести офлайн-платёж",
+    "hi": "ऑफ़लाइन भुगतान दर्ज करें",
+    "ms": "Rekod bayaran luar talian",
+    "th": "บันทึกการรับเงินออฟไลน์"
+  },
+  "登记迟到或重复收款": {
+    "en": "Record late or duplicate payment",
+    "ja": "遅延・重複入金を記録",
+    "ru": "Внести запоздалый или повторный платёж",
+    "hi": "देर से या दोबारा मिला भुगतान दर्ज करें",
+    "ms": "Rekod bayaran lewat atau berganda",
+    "th": "บันทึกยอดโอนล่าช้าหรือซ้ำ"
+  },
+  "核对收款信息": {
+    "en": "Review payment",
+    "ja": "入金内容を確認",
+    "ru": "Сверить платёж",
+    "hi": "भुगतान जाँचें",
+    "ms": "Semak bayaran",
+    "th": "ตรวจสอบการรับเงิน"
+  },
+  "订单已结束或实收与订单不符。仅登记异常，不发放 ATG。": {
+    "en": "The order has ended or the payment differs. This records an exception without issuing ATG.",
+    "ja": "注文終了または入金不一致のため、例外のみ記録し、ATG は付与しません。",
+    "ru": "Заказ закрыт или платёж не совпадает. Будет записано исключение без начисления ATG.",
+    "hi": "ऑर्डर बंद है या भुगतान मेल नहीं खाता। केवल विसंगति दर्ज होगी और ATG नहीं मिलेंगे।",
+    "ms": "Pesanan telah tamat atau bayaran tidak sepadan. Hanya pengecualian direkod tanpa pengeluaran ATG.",
+    "th": "คำสั่งซื้อสิ้นสุดแล้วหรือยอดไม่ตรงกัน จะบันทึกข้อผิดปกติโดยไม่โอน ATG"
+  },
+  "确认登记异常": {
+    "en": "Confirm exception",
+    "ja": "例外を記録",
+    "ru": "Подтвердить исключение",
+    "hi": "विसंगति दर्ज करें",
+    "ms": "Sahkan pengecualian",
+    "th": "ยืนยันบันทึกความผิดปกติ"
+  },
+  "确认到账并发放": {
+    "en": "Confirm payment and issue ATG",
+    "ja": "入金を確認して付与",
+    "ru": "Подтвердить платёж и зачислить ATG",
+    "hi": "भुगतान की पुष्टि कर ATG दें",
+    "ms": "Sahkan bayaran dan keluarkan ATG",
+    "th": "ยืนยันรับเงินและโอน ATG"
+  },
+  "仅登记迟到、重复或金额不符的收款。线下处理后在此记录结果。": {
+    "en": "Record late, duplicate or mismatched payments here. Resolve them offline and record the outcome.",
+    "ja": "遅延、重複、金額不一致の入金を記録し、個別に処理した結果を入力します。",
+    "ru": "Вносите сюда просроченные, повторные и несовпадающие платежи. Укажите результат после сверки вне системы.",
+    "hi": "यहाँ देर से, दोबारा या अलग राशि में मिले भुगतान दर्ज करें। ऑफ़लाइन समाधान के बाद नतीजा दर्ज करें।",
+    "ms": "Rekod bayaran lewat, berganda atau tidak sepadan. Catat hasil selepas penyelesaian luar talian.",
+    "th": "บันทึกเฉพาะยอดล่าช้า ยอดซ้ำ หรือยอดไม่ตรงกัน เมื่อจัดการนอกระบบแล้วให้บันทึกผลที่นี่"
+  },
+  "已处理": {
+    "en": "Resolved",
+    "ja": "処理済み",
+    "ru": "Решено",
+    "hi": "निपटाया गया",
+    "ms": "Selesai",
+    "th": "จัดการแล้ว"
+  },
+  "处理结果": {
+    "en": "Resolution",
+    "ja": "処理結果",
+    "ru": "Результат",
+    "hi": "समाधान",
+    "ms": "Hasil penyelesaian",
+    "th": "ผลการดำเนินการ"
+  },
+  "登记处理结果": {
+    "en": "Record resolution",
+    "ja": "処理結果を記録",
+    "ru": "Записать результат",
+    "hi": "समाधान दर्ज करें",
+    "ms": "Rekod penyelesaian",
+    "th": "บันทึกผล"
+  },
+  "到账金额": {
+    "en": "Amount received",
+    "ja": "受取額",
+    "ru": "Сумма к получению",
+    "hi": "प्राप्त राशि",
+    "ms": "Amaun diterima",
+    "th": "ยอดรับ"
+  },
+  "申请编号": {
+    "en": "Request ID",
+    "ja": "申請番号",
+    "ru": "Номер заявки",
+    "hi": "आवेदन आईडी",
+    "ms": "ID permohonan",
+    "th": "เลขที่คำขอ"
+  },
+  "已付款": {
+    "en": "Paid",
+    "ja": "支払済み",
+    "ru": "Оплачено",
+    "hi": "भुगतान हो गया",
+    "ms": "Dibayar",
+    "th": "จ่ายแล้ว"
+  },
+  "付款凭证或流水号": {
+    "en": "Payment receipt or transaction ID",
+    "ja": "支払証明または取引番号",
+    "ru": "Квитанция или номер перевода",
+    "hi": "भुगतान रसीद या लेनदेन आईडी",
+    "ms": "Resit atau ID transaksi",
+    "th": "หลักฐานการชำระเงินหรือเลขธุรกรรม"
+  },
+  "客户可见，请勿填写敏感信息。": {
+    "en": "Visible to the customer. Omit sensitive details.",
+    "ja": "顧客に表示されます。機密情報を含めないでください。",
+    "ru": "Видно клиенту. Не вводите конфиденциальные данные.",
+    "hi": "ग्राहक इसे देख सकते हैं। संवेदनशील जानकारी न लिखें।",
+    "ms": "Dapat dilihat pelanggan. Elakkan maklumat sensitif.",
+    "th": "ลูกค้าเห็นข้อความนี้ได้ โปรดอย่าใส่ข้อมูลที่ละเอียดอ่อน"
+  },
+  "确认已付款": {
+    "en": "Confirm paid",
+    "ja": "支払済みとして確定",
+    "ru": "Подтвердить выплату",
+    "hi": "भुगतान की पुष्टि करें",
+    "ms": "Sahkan telah dibayar",
+    "th": "ยืนยันว่าจ่ายแล้ว"
+  },
+  "拒绝并释放佣金": {
+    "en": "Decline and release commission",
+    "ja": "却下して報酬の保留を解除",
+    "ru": "Отклонить и разблокировать комиссию",
+    "hi": "अस्वीकार कर कमीशन मुक्त करें",
+    "ms": "Tolak dan lepaskan komisen",
+    "th": "ปฏิเสธและคืนยอดคอมมิชชัน"
+  },
+  "库存与采购": {
+    "en": "Stock and purchases",
+    "ja": "在庫と仕入れ",
+    "ru": "Остаток и закупки",
+    "hi": "स्टॉक और खरीद",
+    "ms": "Stok dan pembelian",
+    "th": "คลังและการจัดซื้อ"
+  },
+  "登记供货": {
+    "en": "Record supply",
+    "ja": "供給を記録",
+    "ru": "Оформить поставку",
+    "hi": "आपूर्ति दर्ज करें",
+    "ms": "Rekod bekalan",
+    "th": "บันทึกการจัดสรร"
+  },
+  "线下付款后，由上级登记到账并发放库存。": {
+    "en": "After offline payment, your supplier records receipt and adds ATG to stock.",
+    "ja": "オフラインでの支払い後、供給元が入金を記録し、在庫を追加します。",
+    "ru": "После оплаты вне системы поставщик регистрирует платёж и пополняет запас ATG.",
+    "hi": "ऑफ़लाइन भुगतान के बाद आपका आपूर्तिकर्ता प्राप्ति दर्ज कर स्टॉक में ATG जोड़ेगा।",
+    "ms": "Selepas bayaran luar talian, pembekal merekod penerimaan dan menambah stok ATG.",
+    "th": "หลังชำระเงินนอกระบบ ผู้จัดหาจะบันทึกยอดรับและเพิ่ม ATG ในคลัง"
+  },
+  "确认收到线下付款后，按约定发放 ATG。": {
+    "en": "Once the offline payment arrives, issue the agreed amount of ATG.",
+    "ja": "入金確認後、合意した数量の ATG を付与します。",
+    "ru": "После поступления офлайн-платежа зачислите согласованное количество ATG.",
+    "hi": "ऑफ़लाइन भुगतान मिलने पर तय मात्रा में ATG दें।",
+    "ms": "Setelah bayaran luar talian diterima, keluarkan ATG mengikut jumlah yang dipersetujui.",
+    "th": "เมื่อได้รับเงินนอกระบบแล้ว ให้จัดสรร ATG ตามจำนวนที่ตกลง"
+  },
+  "登记收款并供货": {
+    "en": "Record payment and issue stock",
+    "ja": "入金を記録して供給",
+    "ru": "Принять платёж и пополнить запас",
+    "hi": "भुगतान दर्ज कर स्टॉक दें",
+    "ms": "Rekod bayaran dan bekalkan stok",
+    "th": "บันทึกรับเงินและจัดสรรเข้าคลัง"
+  },
+  "采购记录": {
+    "en": "Purchase history",
+    "ja": "仕入れ履歴",
+    "ru": "История закупок",
+    "hi": "खरीद इतिहास",
+    "ms": "Sejarah pembelian",
+    "th": "ประวัติการจัดซื้อ"
+  },
+  "供货数量": {
+    "en": "Quantity supplied",
+    "ja": "供給量",
+    "ru": "Объём поставки",
+    "hi": "आपूर्ति मात्रा",
+    "ms": "Kuantiti dibekalkan",
+    "th": "จำนวนที่จัดสรร"
+  },
+  "已到账": {
+    "en": "Credited",
+    "ja": "入金済み",
+    "ru": "Зачислено",
+    "hi": "जमा हो गया",
+    "ms": "Dikreditkan",
+    "th": "ได้รับแล้ว"
+  },
+  "核对供货信息": {
+    "en": "Review supply details",
+    "ja": "供給内容を確認",
+    "ru": "Сверить поставку",
+    "hi": "आपूर्ति की जाँच करें",
+    "ms": "Semak bekalan",
+    "th": "ตรวจสอบการจัดสรร"
+  },
+  "供货详情": {
+    "en": "Supply details",
+    "ja": "供給の詳細",
+    "ru": "Детали поставки",
+    "hi": "आपूर्ति विवरण",
+    "ms": "Butiran bekalan",
+    "th": "รายละเอียดการจัดสรร"
+  },
+  "冲正时间": {
+    "en": "Reversal time",
+    "ja": "訂正日時",
+    "ru": "Время сторнирования",
+    "hi": "प्रविष्टि पलटने का समय",
+    "ms": "Masa pembalikan",
+    "th": "เวลาที่กลับรายการ"
+  },
+  "冲正原因": {
+    "en": "Reason for reversal",
+    "ja": "訂正理由",
+    "ru": "Причина сторнирования",
+    "hi": "प्रविष्टि पलटने का कारण",
+    "ms": "Sebab pembalikan",
+    "th": "เหตุผลที่กลับรายการ"
+  },
+  "冲正错误登记": {
+    "en": "Reverse incorrect entry",
+    "ja": "誤登録を取り消す",
+    "ru": "Сторнировать ошибочную запись",
+    "hi": "गलत प्रविष्टि पलटें",
+    "ms": "Balikkan catatan salah",
+    "th": "กลับรายการที่บันทึกผิด"
+  },
+  "仅限登记错误。采购方可售库存足够时，才可整笔收回。": {
+    "en": "For recording errors only. The buyer must have enough available stock to return the full amount.",
+    "ja": "登録ミスの場合に限ります。仕入先に全量を戻せる販売可能在庫が必要です。",
+    "ru": "Только для ошибок учёта. У покупателя должно хватать свободного запаса для полного списания.",
+    "hi": "केवल दर्ज करने में हुई गलतियों के लिए। पूरी मात्रा वापस लेने के लिए खरीदार के पास पर्याप्त उपलब्ध स्टॉक होना चाहिए।",
+    "ms": "Untuk kesilapan catatan sahaja. Stok tersedia pembeli mesti cukup untuk memulangkan jumlah penuh.",
+    "th": "ใช้กรณีบันทึกผิดเท่านั้น ผู้ซื้อต้องมีสต็อกพร้อมขายเพียงพอให้เรียกคืนทั้งรายการ"
+  },
+  "确认冲正": {
+    "en": "Confirm reversal",
+    "ja": "取り消しを確定",
+    "ru": "Подтвердить сторно",
+    "hi": "पलटने की पुष्टि करें",
+    "ms": "Sahkan pembalikan",
+    "th": "ยืนยันกลับรายการ"
+  },
+  "销售设置": {
+    "en": "Sales settings",
+    "ja": "販売設定",
+    "ru": "Настройки продаж",
+    "hi": "बिक्री सेटिंग",
+    "ms": "Tetapan jualan",
+    "th": "ตั้งค่าการขาย"
+  },
+  "所有模型按平台统一服务价扣费。这里调整客户购买 ATG 的价格。": {
+    "en": "Model usage is billed at platform rates. Set the price your customers pay for ATG here.",
+    "ja": "モデルの利用料金はプラットフォーム共通です。ここでは顧客の ATG 購入価格を設定します。",
+    "ru": "Для моделей действуют единые тарифы платформы. Здесь задаётся цена покупки ATG для клиентов.",
+    "hi": "मॉडल की दरें पूरे प्लेटफ़ॉर्म पर एक हैं। यहाँ ग्राहकों के लिए ATG की खरीद कीमत तय करें।",
+    "ms": "Kadar penggunaan model ditetapkan oleh platform. Tetapkan harga pembelian ATG untuk pelanggan di sini.",
+    "th": "การใช้โมเดลคิดตามราคาเดียวของแพลตฟอร์ม ตั้งราคาขาย ATG ให้ลูกค้าที่นี่"
+  },
+  "阶梯折扣": {
+    "en": "Volume discounts",
+    "ja": "段階割引",
+    "ru": "Скидки за объём",
+    "hi": "मात्रा के अनुसार छूट",
+    "ms": "Diskaun bertingkat",
+    "th": "ส่วนลดขั้นบันได"
+  },
+  "1 USD = 100 ATG。默认全价，仅超出门槛的部分按对应比例计价。": {
+    "en": "1 USD = 100 ATG at full price. Each rate applies only to the portion above its threshold.",
+    "ja": "通常は 1 USD = 100 ATG です。各料率はしきい値を超えた部分だけに適用されます。",
+    "ru": "Полная цена — 1 USD за 100 ATG. Ставка применяется только к части сверх порога.",
+    "hi": "पूरी कीमत पर 1 USD = 100 ATG। हर दर केवल उस सीमा से ऊपर के हिस्से पर लगेगी।",
+    "ms": "Harga penuh ialah 1 USD = 100 ATG. Setiap kadar hanya dikenakan pada bahagian yang melebihi ambang.",
+    "th": "ราคาเต็ม 1 USD = 100 ATG คิดราคาแต่ละขั้นเฉพาะส่วนที่เกินเกณฑ์"
+  },
+  "超过": {
+    "en": "Above",
+    "ja": "超過分",
+    "ru": "Свыше",
+    "hi": "इससे अधिक",
+    "ms": "Melebihi",
+    "th": "เกิน"
+  },
+  "计价比例": {
+    "en": "Price as % of full rate",
+    "ja": "通常価格に対する割合",
+    "ru": "Процент от полной цены",
+    "hi": "पूरी कीमत का प्रतिशत",
+    "ms": "Peratus harga penuh",
+    "th": "ร้อยละของราคาเต็ม"
+  },
+  "删除档位": {
+    "en": "Remove tier",
+    "ja": "段階を削除",
+    "ru": "Удалить ступень",
+    "hi": "स्तर हटाएँ",
+    "ms": "Buang peringkat",
+    "th": "ลบขั้น"
+  },
+  "添加档位": {
+    "en": "Add tier",
+    "ja": "段階を追加",
+    "ru": "Добавить ступень",
+    "hi": "स्तर जोड़ें",
+    "ms": "Tambah peringkat",
+    "th": "เพิ่มขั้น"
+  },
+  "门槛须逐档递增，计价比例须逐档降低且介于 0% 和 100% 之间。": {
+    "en": "Increase thresholds and decrease rates at each tier. Rates must be above 0% and below 100%.",
+    "ja": "段階ごとにしきい値を上げ、料率を下げてください。料率は 0% 超、100% 未満です。",
+    "ru": "Пороги должны расти, а ставки снижаться. Ставка должна быть выше 0% и ниже 100%.",
+    "hi": "हर स्तर पर सीमा बढ़ाएँ और दर घटाएँ। दर 0% से अधिक और 100% से कम होनी चाहिए।",
+    "ms": "Ambang mesti meningkat dan kadar mesti menurun pada setiap peringkat. Kadar perlu melebihi 0% dan kurang daripada 100%.",
+    "th": "เกณฑ์ต้องเพิ่มขึ้นและอัตราต้องลดลงในแต่ละขั้น อัตราต้องมากกว่า 0% และน้อยกว่า 100%"
+  },
+  "收款与提现": {
+    "en": "Payments and withdrawals",
+    "ja": "入金と出金",
+    "ru": "Платежи и вывод",
+    "hi": "भुगतान और निकासी",
+    "ms": "Bayaran dan pengeluaran",
+    "th": "การรับและถอนเงิน"
+  },
+  "支持币种": {
+    "en": "Supported currencies",
+    "ja": "対応通貨",
+    "ru": "Доступные валюты",
+    "hi": "समर्थित मुद्राएँ",
+    "ms": "Mata wang disokong",
+    "th": "สกุลเงินที่รองรับ"
+  },
+  "使用三位币种代码，以逗号分隔。": {
+    "en": "Separate three-letter currency codes with commas.",
+    "ja": "3 文字の通貨コードをカンマ区切りで入力してください。",
+    "ru": "Разделяйте трёхбуквенные коды валют запятыми.",
+    "hi": "तीन अक्षरों के मुद्रा कोड अल्पविराम से अलग करें।",
+    "ms": "Asingkan kod mata wang tiga huruf dengan koma.",
+    "th": "คั่นรหัสสกุลเงิน 3 ตัวอักษรด้วยจุลภาค"
+  },
+  "付款说明": {
+    "en": "Payment instructions",
+    "ja": "支払方法の案内",
+    "ru": "Инструкции по оплате",
+    "hi": "भुगतान निर्देश",
+    "ms": "Arahan bayaran",
+    "th": "วิธีชำระเงิน"
+  },
+  "客户下单后可见。留空将暂停新的购买。": {
+    "en": "Shown after checkout. Leave blank to pause new purchases.",
+    "ja": "注文後に顧客に表示されます。空欄で新規購入を停止します。",
+    "ru": "Видны клиенту после оформления заказа. Оставьте поле пустым, чтобы приостановить продажи.",
+    "hi": "ऑर्डर के बाद ग्राहकों को दिखेगा। नई खरीद रोकने के लिए खाली छोड़ें।",
+    "ms": "Dipaparkan selepas pesanan dibuat. Kosongkan untuk menjeda pembelian baharu.",
+    "th": "แสดงหลังสั่งซื้อ เว้นว่างเพื่อหยุดรับคำสั่งซื้อใหม่"
+  },
+  "保存销售设置": {
+    "en": "Save sales settings",
+    "ja": "販売設定を保存",
+    "ru": "Сохранить условия продаж",
+    "hi": "बिक्री सेटिंग सहेजें",
+    "ms": "Simpan tetapan jualan",
+    "th": "บันทึกการตั้งค่าการขาย"
+  },
+  "注册奖励和佣金从可售库存发放，模型调用不再产生佣金。": {
+    "en": "Sign-up rewards and commissions come from available stock. Model calls earn no commission.",
+    "ja": "登録特典と報酬は販売可能在庫から付与します。モデル利用で報酬は発生しません。",
+    "ru": "Бонусы за регистрацию и комиссии списываются из доступного запаса. За вызовы моделей комиссия не начисляется.",
+    "hi": "पंजीकरण बोनस और कमीशन उपलब्ध स्टॉक से दिए जाते हैं। मॉडल कॉल पर कमीशन नहीं मिलता।",
+    "ms": "Ganjaran pendaftaran dan komisen ditolak daripada stok tersedia. Panggilan model tidak menjana komisen.",
+    "th": "รางวัลสมัครและค่าคอมมิชชันหักจากสต็อกพร้อมขาย การเรียกโมเดลไม่มีค่าคอมมิชชัน"
+  },
+  "注册奖励": {
+    "en": "Sign-up reward",
+    "ja": "登録特典",
+    "ru": "Бонус за регистрацию",
+    "hi": "पंजीकरण बोनस",
+    "ms": "Ganjaran pendaftaran",
+    "th": "รางวัลสมัคร"
+  },
+  "填 0 表示不发放。赠送的 ATG 永久有效。": {
+    "en": "Enter 0 to disable the reward. Free ATG never expires.",
+    "ja": "0 で特典なし。付与した ATG は無期限です。",
+    "ru": "Укажите 0, чтобы отключить бонус. Подарочные ATG бессрочны.",
+    "hi": "बोनस बंद करने के लिए 0 दर्ज करें। मुफ़्त ATG की अवधि समाप्त नहीं होती।",
+    "ms": "Isi 0 untuk mematikan ganjaran. ATG percuma tidak luput.",
+    "th": "ใส่ 0 เพื่อปิดรางวัล ATG ที่ให้ฟรีไม่มีวันหมดอายุ"
+  },
+  "受邀人注册奖励": {
+    "en": "Reward for the invitee",
+    "ja": "招待された人の登録特典",
+    "ru": "Бонус приглашённому",
+    "hi": "आमंत्रित व्यक्ति का पंजीकरण बोनस",
+    "ms": "Ganjaran penerima jemputan",
+    "th": "รางวัลสำหรับผู้ได้รับเชิญ"
+  },
+  "邀请人奖励": {
+    "en": "Reward for the referrer",
+    "ja": "招待者の特典",
+    "ru": "Бонус пригласившему",
+    "hi": "आमंत्रित करने वाले का बोनस",
+    "ms": "Ganjaran perujuk",
+    "th": "รางวัลสำหรับผู้เชิญ"
+  },
+  "KOL 资格与分佣": {
+    "en": "KOL eligibility and commissions",
+    "ja": "KOL 資格と報酬",
+    "ru": "Статус KOL и комиссии",
+    "hi": "KOL पात्रता और कमीशन",
+    "ms": "Kelayakan KOL dan komisen",
+    "th": "สิทธิ์ KOL และค่าคอมมิชชัน"
+  },
+  "累计有偿购买门槛": {
+    "en": "Cumulative paid purchase threshold",
+    "ja": "累計有償購入額の基準",
+    "ru": "Порог оплаченных покупок",
+    "hi": "कुल सशुल्क खरीद की सीमा",
+    "ms": "Ambang pembelian berbayar terkumpul",
+    "th": "เกณฑ์ยอดซื้อที่ชำระจริงสะสม"
+  },
+  "0 表示关闭自动达标。已取得的资格保留。": {
+    "en": "0 turns off automatic qualification. Existing qualifications are retained.",
+    "ja": "0 で自動認定を停止します。取得済みの資格は維持されます。",
+    "ru": "0 отключает автоматическое присвоение. Действующий статус сохраняется.",
+    "hi": "0 से स्वतः पात्रता बंद होती है। मौजूदा पात्रता बनी रहेगी।",
+    "ms": "0 mematikan kelayakan automatik. Kelayakan sedia ada dikekalkan.",
+    "th": "0 ปิดการให้สิทธิ์อัตโนมัติ ผู้ได้รับสิทธิ์เดิมยังคงสิทธิ์"
+  },
+  "直接分佣比例": {
+    "en": "Direct commission rate",
+    "ja": "直接紹介の報酬率",
+    "ru": "Ставка прямой комиссии",
+    "hi": "प्रत्यक्ष कमीशन दर",
+    "ms": "Kadar komisen langsung",
+    "th": "อัตราคอมมิชชันทางตรง"
+  },
+  "间接分佣比例": {
+    "en": "Indirect commission rate",
+    "ja": "間接紹介の報酬率",
+    "ru": "Ставка косвенной комиссии",
+    "hi": "अप्रत्यक्ष कमीशन दर",
+    "ms": "Kadar komisen tidak langsung",
+    "th": "อัตราคอมมิชชันทางอ้อม"
+  },
+  "下级购买到账时，按实付价值和有效分佣比例结算。": {
+    "en": "Commission is calculated on delivery using the value paid by the referral and the applicable rate.",
+    "ja": "紹介先への付与時に、実際の支払額と適用報酬率で計算します。",
+    "ru": "При зачислении покупки комиссия рассчитывается по фактически оплаченной сумме и действующей ставке.",
+    "hi": "रेफ़रल की खरीद जमा होने पर वास्तविक भुगतान और लागू दर से कमीशन निकलेगा।",
+    "ms": "Komisen dikira semasa pengkreditan berdasarkan nilai sebenar yang dibayar oleh pelanggan rujukan dan kadar berkuat kuasa.",
+    "th": "เมื่อลูกค้าที่แนะนำได้รับ ATG จะคำนวณค่าคอมมิชชันจากยอดจ่ายจริงและอัตราที่ใช้"
+  },
+  "每人参加同一 KOL 所有活动的次数上限": {
+    "en": "Uses per person across campaigns by the same KOL",
+    "ja": "同じ KOL の全キャンペーンでの 1 人あたりの利用上限",
+    "ru": "Лимит на человека по всем акциям одного KOL",
+    "hi": "एक KOL के सभी अभियानों में प्रति व्यक्ति सीमा",
+    "ms": "Had seorang untuk semua kempen KOL yang sama",
+    "th": "จำนวนครั้งต่อคนรวมทุกแคมเปญของ KOL คนเดียวกัน"
+  },
+  "跨活动合计，0 表示不限。": {
+    "en": "Combined across campaigns. Enter 0 for unlimited.",
+    "ja": "全キャンペーンの合計です。0 で無制限。",
+    "ru": "Общий лимит по акциям. 0 — без ограничений.",
+    "hi": "सभी अभियानों को मिलाकर। असीमित के लिए 0 डालें।",
+    "ms": "Jumlah seluruh kempen. 0 bermaksud tanpa had.",
+    "th": "นับรวมทุกแคมเปญ ใส่ 0 เพื่อไม่จำกัด"
+  },
+  "变更说明": {
+    "en": "Reason for change",
+    "ja": "変更理由",
+    "ru": "Причина изменения",
+    "hi": "बदलाव का कारण",
+    "ms": "Sebab perubahan",
+    "th": "เหตุผลที่เปลี่ยน"
+  },
+  "保存设置": {
+    "en": "Save settings",
+    "ja": "設定を保存",
+    "ru": "Сохранить настройки",
+    "hi": "सेटिंग सहेजें",
+    "ms": "Simpan tetapan",
+    "th": "บันทึกการตั้งค่า"
+  },
+  "推广活动": {
+    "en": "Campaigns",
+    "ja": "キャンペーン",
+    "ru": "Акции",
+    "hi": "अभियान",
+    "ms": "Kempen",
+    "th": "แคมเปญ"
+  },
+  "发放 ATG": {
+    "en": "Issue ATG",
+    "ja": "ATG を付与",
+    "ru": "Начислить ATG",
+    "hi": "ATG दें",
+    "ms": "Keluarkan ATG",
+    "th": "มอบ ATG"
+  },
+  "服务补偿": {
+    "en": "Service compensation",
+    "ja": "サービス補償",
+    "ru": "Компенсация за услуги",
+    "hi": "सेवा मुआवज़ा",
+    "ms": "Pampasan perkhidmatan",
+    "th": "การชดเชยบริการ"
+  },
+  "发放数量": {
+    "en": "Quantity to issue",
+    "ja": "付与量",
+    "ru": "Объём начисления",
+    "hi": "देय मात्रा",
+    "ms": "Kuantiti dikeluarkan",
+    "th": "จำนวนที่มอบ"
+  },
+  "邀请关系": {
+    "en": "Referral relationship",
+    "ja": "紹介関係",
+    "ru": "Реферальная связь",
+    "hi": "रेफ़रल संबंध",
+    "ms": "Hubungan rujukan",
+    "th": "ความสัมพันธ์การแนะนำ"
+  },
+  "有偿购买价值": {
+    "en": "Paid purchase value",
+    "ja": "実質購入額",
+    "ru": "Оплаченная стоимость",
+    "hi": "सशुल्क खरीद मूल्य",
+    "ms": "Nilai pembelian berbayar",
+    "th": "มูลค่าซื้อที่จ่ายจริง"
+  },
+  "分佣比例": {
+    "en": "Commission rate",
+    "ja": "報酬率",
+    "ru": "Ставка комиссии",
+    "hi": "कमीशन दर",
+    "ms": "Kadar komisen",
+    "th": "อัตราคอมมิชชัน"
+  },
+  "从可售库存等额扣减。永久有效，不计佣金或 KOL 达标金额。": {
+    "en": "Deducted in full from available stock. Never expires and does not count toward commission or KOL qualification.",
+    "ja": "同額を在庫から差し引きます。無期限で、報酬や KOL 資格の計算には含まれません。",
+    "ru": "Списывается из запаса полностью. Бессрочно, без начисления комиссии и учёта для статуса KOL.",
+    "hi": "उपलब्ध स्टॉक से पूरी मात्रा घटेगी। अवधि समाप्त नहीं होगी और कमीशन या KOL पात्रता में नहीं गिनी जाएगी।",
+    "ms": "Ditolak sepenuhnya daripada stok tersedia. Tidak luput dan tidak diambil kira untuk komisen atau kelayakan KOL.",
+    "th": "หักเต็มจำนวนจากสต็อกพร้อมขาย ไม่มีวันหมดอายุ ไม่นับเป็นค่าคอมมิชชันหรือยอดรับสิทธิ์ KOL"
+  },
+  "确认发放": {
+    "en": "Confirm issue",
+    "ja": "付与を確定",
+    "ru": "Подтвердить начисление",
+    "hi": "देने की पुष्टि करें",
+    "ms": "Sahkan pengeluaran",
+    "th": "ยืนยันการมอบ"
+  },
+  "核对发放信息": {
+    "en": "Review allocation",
+    "ja": "付与内容を確認",
+    "ru": "Проверить начисление",
+    "hi": "आवंटन जाँचें",
+    "ms": "Semak peruntukan",
+    "th": "ตรวจสอบการมอบ"
+  },
+  "搜索下级经营方": {
+    "en": "Search downstream operators",
+    "ja": "下位事業者を検索",
+    "ru": "Найти подчинённого оператора",
+    "hi": "अधीनस्थ ऑपरेटर खोजें",
+    "ms": "Cari pengendali bawahan",
+    "th": "ค้นหาผู้ประกอบการระดับถัดไป"
+  },
+  "搜索客户": {
+    "en": "Search customers",
+    "ja": "顧客を検索",
+    "ru": "Найти клиента",
+    "hi": "ग्राहक खोजें",
+    "ms": "Cari pelanggan",
+    "th": "ค้นหาลูกค้า"
+  },
+  "加载中": {
+    "en": "Loading",
+    "ja": "読み込み中",
+    "ru": "Загрузка",
+    "hi": "लोड हो रहा है",
+    "ms": "Memuatkan",
+    "th": "กำลังโหลด"
+  },
+  "实收币种": {
+    "en": "Currency received",
+    "ja": "入金通貨",
+    "ru": "Валюта поступления",
+    "hi": "प्राप्त मुद्रा",
+    "ms": "Mata wang diterima",
+    "th": "สกุลเงินที่ได้รับ"
+  },
+  "待交付预留": {
+    "en": "Reserved for delivery",
+    "ja": "引き渡し待ち",
+    "ru": "Зарезервировано к выдаче",
+    "hi": "डिलीवरी के लिए आरक्षित",
+    "ms": "Ditempah untuk pengkreditan",
+    "th": "สำรองรอส่งมอบ"
+  },
+  "七天预警线": {
+    "en": "Seven-day alert threshold",
+    "ja": "7 日分の警告基準",
+    "ru": "Порог на семь дней",
+    "hi": "सात दिन की चेतावनी सीमा",
+    "ms": "Ambang amaran tujuh hari",
+    "th": "เกณฑ์เตือนสต็อก 7 วัน"
+  },
+  "可售库存不足，请及时补货。已发放的 ATG 仍可使用。": {
+    "en": "Available stock is low. Restock soon. Issued ATG remains usable.",
+    "ja": "販売可能在庫が不足しています。補充してください。付与済みの ATG は引き続き使えます。",
+    "ru": "Запас на исходе. Пополните его. Уже выданные ATG остаются доступны.",
+    "hi": "बिक्री के लिए स्टॉक कम है। जल्द भरें। पहले दिए गए ATG इस्तेमाल हो सकते हैं।",
+    "ms": "Stok tersedia rendah. Sila tambah stok. ATG yang sudah diberi masih boleh digunakan.",
+    "th": "สต็อกพร้อมขายเหลือน้อย โปรดเติมสต็อก ATG ที่ให้แล้วใช้ได้ตามเดิม"
+  },
+  "近 {days} 个完整日净出库 {amount} ATG，按日均出库量估算一周用量。": {
+    "en": "Net outflow over the last {days} full days was {amount} ATG. The weekly estimate uses the daily average.",
+    "ja": "直近の完了した {days} 日間の純出庫は {amount} ATG です。日平均から 1 週間分を推定します。",
+    "ru": "Чистый расход за последние {days} полных дней — {amount} ATG. Прогноз на неделю рассчитан по среднему за день.",
+    "hi": "पिछले {days} पूरे दिनों में शुद्ध निकासी {amount} ATG थी। साप्ताहिक अनुमान दैनिक औसत पर आधारित है।",
+    "ms": "Aliran keluar bersih bagi {days} hari penuh terakhir ialah {amount} ATG. Anggaran mingguan berdasarkan purata harian.",
+    "th": "ยอดออกสุทธิใน {days} วันเต็มที่ผ่านมาเท่ากับ {amount} ATG ประเมินรายสัปดาห์จากค่าเฉลี่ยรายวัน"
+  },
+  "尚无完整日出库记录，售罄时提醒。": {
+    "en": "No full-day stock history yet. You will be alerted when stock runs out.",
+    "ja": "まだ 1 日分の出庫履歴がありません。在庫がなくなると通知します。",
+    "ru": "Пока нет данных за полный день. Уведомим, когда запас закончится.",
+    "hi": "पूरे दिन का रिकॉर्ड अभी नहीं है। स्टॉक खत्म होने पर सूचना मिलेगी।",
+    "ms": "Belum ada rekod sehari penuh. Amaran dihantar apabila stok habis.",
+    "th": "ยังไม่มีประวัติเบิกเต็มวัน จะแจ้งเตือนเมื่อสต็อกหมด"
+  },
+  "汇率": {
+    "en": "Exchange rate",
+    "ja": "為替レート",
+    "ru": "Курс",
+    "hi": "विनिमय दर",
+    "ms": "Kadar tukaran",
+    "th": "อัตราแลกเปลี่ยน"
+  },
+  "活动让利": {
+    "en": "Campaign discount",
+    "ja": "キャンペーン割引",
+    "ru": "Скидка по акции",
+    "hi": "अभियान छूट",
+    "ms": "Diskaun kempen",
+    "th": "ส่วนลดแคมเปญ"
+  },
+  "待办理": {
+    "en": "Pending review",
+    "ja": "処理待ち",
+    "ru": "Ожидает обработки",
+    "hi": "कार्रवाई लंबित",
+    "ms": "Menunggu tindakan",
+    "th": "รอดำเนินการ"
+  },
+  "已转入调用余额": {
+    "en": "Converted to usage credit",
+    "ja": "利用残高に振替済み",
+    "ru": "Переведено на баланс для вызовов",
+    "hi": "कॉल बैलेंस में जमा",
+    "ms": "Dipindah ke baki penggunaan",
+    "th": "โอนไปยังยอดเรียกใช้แล้ว"
+  },
+  "可售 ATG 已用完。请联系上级补货。已发放的 ATG 仍可调用模型。": {
+    "en": "No ATG left to sell. Contact your supplier to restock. Issued ATG still works for model calls.",
+    "ja": "販売可能な ATG がなくなりました。供給元に補充をご依頼ください。付与済みの ATG は引き続き利用できます。",
+    "ru": "ATG для продажи закончились. Запросите пополнение у поставщика. Выданные ATG можно использовать для вызовов моделей.",
+    "hi": "बिक्री के ATG खत्म हो गए। आपूर्तिकर्ता से स्टॉक भरवाएँ। पहले मिले ATG से मॉडल कॉल जारी रह सकते हैं।",
+    "ms": "ATG untuk dijual telah habis. Hubungi pembekal untuk tambah stok. ATG yang telah diberi masih boleh digunakan untuk panggilan model.",
+    "th": "ATG พร้อมขายหมดแล้ว ติดต่อผู้จัดหาเพื่อเติมสต็อก ATG ที่มอบไปแล้วยังเรียกโมเดลได้"
+  },
+  "按近期实际出库量计算，当前可售 ATG 不足七天。请及时补货。": {
+    "en": "At the recent rate of stock use, less than seven days of ATG remain. Please restock soon.",
+    "ja": "直近の出庫実績から、販売可能な ATG は 7 日分未満です。早めに補充してください。",
+    "ru": "При текущем расходе запаса ATG хватит менее чем на семь дней. Пополните его заранее.",
+    "hi": "हाल की निकासी के आधार पर सात दिन से कम का ATG स्टॉक बचा है। कृपया जल्द भरें।",
+    "ms": "Berdasarkan pengeluaran terkini, ATG tersedia cukup untuk kurang daripada tujuh hari. Sila tambah stok segera.",
+    "th": "จากอัตราเบิกล่าสุด ATG พร้อมขายจะเหลือใช้ไม่ถึงเจ็ดวัน กรุณาเติมสต็อก"
+  },
+  "ATG 库存不足": {
+    "en": "Low ATG stock",
+    "ja": "ATG 在庫不足",
+    "ru": "Мало ATG в запасе",
+    "hi": "ATG स्टॉक कम है",
+    "ms": "Stok ATG rendah",
+    "th": "สต็อก ATG ต่ำ"
+  },
+  "经营人员登录": {
+    "en": "Staff sign-in",
+    "ja": "運営担当者ログイン",
+    "ru": "Вход для сотрудников",
+    "hi": "कर्मचारी लॉगिन",
+    "ms": "Log masuk kakitangan",
+    "th": "เข้าสู่ระบบพนักงาน"
+  },
+  "可用 ATG": {
+    "en": "Available ATG",
+    "ja": "利用可能 ATG",
+    "ru": "Доступно ATG",
+    "hi": "उपलब्ध ATG",
+    "ms": "ATG tersedia",
+    "th": "ATG ที่ใช้ได้"
+  },
+  "受邀客户购买 ATG 时可选一个活动。让利比例从你的直接分佣比例中扣除。": {
+    "en": "Invited customers can choose one campaign when buying ATG. The discount is deducted from your direct commission rate.",
+    "ja": "招待された顧客は ATG 購入時に 1 件のキャンペーンを選択できます。割引率は直接紹介の報酬率から差し引かれます。",
+    "ru": "При покупке ATG приглашённый клиент может выбрать одну акцию. Скидка вычитается из вашей ставки прямой комиссии.",
+    "hi": "आमंत्रित ग्राहक ATG खरीदते समय एक अभियान चुन सकते हैं। छूट की दर आपके प्रत्यक्ष कमीशन की दर से घटेगी।",
+    "ms": "Pelanggan jemputan boleh memilih satu kempen semasa membeli ATG. Diskaun ditolak daripada kadar komisen langsung anda.",
+    "th": "ผู้ได้รับเชิญเลือกได้หนึ่งแคมเปญเมื่อซื้อ ATG อัตราส่วนลดจะหักจากอัตราคอมมิชชันทางตรงของคุณ"
+  },
+  "创建活动": {
+    "en": "Create campaign",
+    "ja": "キャンペーンを作成",
+    "ru": "Создать акцию",
+    "hi": "अभियान बनाएँ",
+    "ms": "Cipta kempen",
+    "th": "สร้างแคมเปญ"
+  },
+  "发布活动需要有效 KOL 资格、已开放的活动权限和直接分佣比例。": {
+    "en": "Publishing requires active KOL status, campaign access and a direct commission rate.",
+    "ja": "公開には有効な KOL 資格、キャンペーンの利用許可、直接紹介の報酬率が必要です。",
+    "ru": "Для публикации нужны действующий статус KOL, доступ к акциям и ставка прямой комиссии.",
+    "hi": "प्रकाशन के लिए मान्य KOL दर्जा, अभियान की अनुमति और प्रत्यक्ष कमीशन दर चाहिए।",
+    "ms": "Penerbitan memerlukan status KOL aktif, akses kempen dan kadar komisen langsung.",
+    "th": "ต้องมีสิทธิ์ KOL ที่ใช้งานได้ เปิดใช้แคมเปญ และมีอัตราคอมมิชชันทางตรงจึงจะเผยแพร่ได้"
+  },
+  "活动名称": {
+    "en": "Campaign name",
+    "ja": "キャンペーン名",
+    "ru": "Название акции",
+    "hi": "अभियान का नाम",
+    "ms": "Nama kempen",
+    "th": "ชื่อแคมเปญ"
+  },
+  "让利比例": {
+    "en": "Discount rate",
+    "ja": "割引率",
+    "ru": "Скидка",
+    "hi": "छूट दर",
+    "ms": "Kadar diskaun",
+    "th": "อัตราส่วนลด"
+  },
+  "每人上限": {
+    "en": "Limit per person",
+    "ja": "1 人あたりの上限",
+    "ru": "Лимит на человека",
+    "hi": "प्रति व्यक्ति सीमा",
+    "ms": "Had seorang",
+    "th": "ขีดจำกัดต่อคน"
+  },
+  "不限": {
+    "en": "Unlimited",
+    "ja": "無制限",
+    "ru": "Без ограничений",
+    "hi": "असीमित",
+    "ms": "Tanpa had",
+    "th": "ไม่จำกัด"
+  },
+  "进行中": {
+    "en": "Active",
+    "ja": "開催中",
+    "ru": "Идёт",
+    "hi": "जारी",
+    "ms": "Sedang berlangsung",
+    "th": "กำลังดำเนินอยู่"
+  },
+  "编辑活动": {
+    "en": "Edit campaign",
+    "ja": "キャンペーンを編集",
+    "ru": "Изменить акцию",
+    "hi": "अभियान संपादित करें",
+    "ms": "Edit kempen",
+    "th": "แก้ไขแคมเปญ"
+  },
+  "上限 {rate}%": {
+    "en": "Up to {rate}%",
+    "ja": "上限 {rate}%",
+    "ru": "До {rate}%",
+    "hi": "अधिकतम {rate}%",
+    "ms": "Sehingga {rate}%",
+    "th": "สูงสุด {rate}%"
+  },
+  "0 表示不限。": {
+    "en": "Enter 0 for no limit.",
+    "ja": "0 で無制限です。",
+    "ru": "0 — без ограничений.",
+    "hi": "असीमित के लिए 0 डालें।",
+    "ms": "0 bermaksud tanpa had.",
+    "th": "ใส่ 0 เพื่อไม่จำกัด"
+  },
+  "时间按当前设备时区填写。未付款订单关闭或到期后会归还名额。": {
+    "en": "Enter times in your device time zone. Unpaid orders free up their slots when closed or expired.",
+    "ja": "時刻はこの端末のタイムゾーンで入力してください。未払い注文を閉じるか期限が切れると枠が戻ります。",
+    "ru": "Введите время в часовом поясе устройства. Закрытые и просроченные неоплаченные заказы освобождают место.",
+    "hi": "अपने डिवाइस के समय क्षेत्र में समय दें। बिना भुगतान के ऑर्डर बंद होने या समय निकलने पर जगह खाली हो जाएगी।",
+    "ms": "Masukkan masa mengikut zon waktu peranti. Kuota dipulangkan apabila pesanan belum dibayar ditutup atau luput.",
+    "th": "กรอกเวลาตามเขตเวลาของอุปกรณ์ คืนสิทธิ์เมื่อคำสั่งซื้อที่ยังไม่จ่ายถูกปิดหรือหมดอายุ"
+  },
+  "保存活动": {
+    "en": "Save campaign",
+    "ja": "キャンペーンを保存",
+    "ru": "Сохранить акцию",
+    "hi": "अभियान सहेजें",
+    "ms": "Simpan kempen",
+    "th": "บันทึกแคมเปญ"
+  },
+  "月、季、年预算按经营时区的自然周期重置；不限时累计预算不重置。预算重置不改变 ATG 余额。": {
+    "en": "Monthly, quarterly and yearly budgets reset on calendar boundaries in the operator’s time zone. Lifetime budgets never reset. Resets do not affect the ATG balance.",
+    "ja": "月、四半期、年の予算は運営者のタイムゾーンで暦に合わせてリセットされます。累計予算はリセットされず、ATG 残高は変わりません。",
+    "ru": "Бюджеты на месяц, квартал и год обновляются по календарю в часовом поясе оператора. Бессрочный лимит не сбрасывается. Баланс ATG не меняется.",
+    "hi": "मासिक, तिमाही और सालाना बजट ऑपरेटर के समय क्षेत्र के कैलेंडर के अनुसार रीसेट होते हैं। कुल बजट रीसेट नहीं होता। ATG बैलेंस नहीं बदलता।",
+    "ms": "Bajet bulanan, suku tahunan dan tahunan ditetapkan semula mengikut kalendar zon waktu pengendali. Bajet sepanjang hayat tidak ditetapkan semula. Baki ATG tidak berubah.",
+    "th": "งบรายเดือน รายไตรมาส และรายปีรีเซ็ตตามปฏิทินในเขตเวลาของผู้ประกอบการ งบสะสมไม่รีเซ็ต ยอด ATG จะไม่เปลี่ยน"
+  },
+  "使用当前品牌公布的 API 地址。账号、余额和 Key 仍归注册时确认的经营方。": {
+    "en": "Use this brand’s API address. Your account, ATG and Keys stay with the operator chosen at sign-up.",
+    "ja": "現在のブランドの API アドレスを使います。アカウント、残高、Key は登録時に確認した事業者に属します。",
+    "ru": "Используйте адрес API этого бренда. Аккаунт, баланс и ключи остаются у оператора, выбранного при регистрации.",
+    "hi": "इस ब्रांड का API पता इस्तेमाल करें। खाता, बैलेंस और Key पंजीकरण के समय चुने ऑपरेटर के पास रहेंगे।",
+    "ms": "Gunakan alamat API jenama ini. Akaun, baki dan Key kekal dengan pengendali semasa pendaftaran.",
+    "th": "ใช้ที่อยู่ API ของแบรนด์นี้ บัญชี ยอดคงเหลือและคีย์ยังอยู่กับผู้ประกอบการที่เลือกตอนสมัคร"
+  },
+  "Python 转写示例需要 requests。": {
+    "en": "The Python transcription example requires requests.",
+    "ja": "Python の文字起こし例には requests が必要です。",
+    "ru": "Для примера транскрипции на Python нужен пакет requests.",
+    "hi": "Python ट्रांसक्रिप्शन उदाहरण के लिए requests चाहिए।",
+    "ms": "Contoh transkripsi Python memerlukan requests.",
+    "th": "ตัวอย่างถอดเสียง Python ต้องใช้ requests"
+  },
+  "跨池搜索模型": {
+    "en": "Find models across pools",
+    "ja": "全プールからモデルを検索",
+    "ru": "Поиск по всем пулам",
+    "hi": "सभी पूल में मॉडल खोजें",
+    "ms": "Cari model merentas kumpulan",
+    "th": "ค้นหาโมเดลข้ามพูล"
+  },
+  "查看可用 ATG、API Key 和最近调用。": {
+    "en": "View your available ATG, API Keys and recent calls.",
+    "ja": "利用可能な ATG、API Key、最近の呼び出しを確認します。",
+    "ru": "Проверьте остаток ATG, ключи API и последние вызовы.",
+    "hi": "उपलब्ध ATG, API Key और हाल की कॉल देखें।",
+    "ms": "Lihat ATG tersedia, API Key dan panggilan terkini.",
+    "th": "ดู ATG คงเหลือ คีย์ API และการเรียกล่าสุด"
+  },
+  "外部发放剩余": {
+    "en": "Remaining external credits",
+    "ja": "外部付与分の残高",
+    "ru": "Остаток внешних начислений",
+    "hi": "शेष बाहरी क्रेडिट",
+    "ms": "Baki kredit luar",
+    "th": "ยอดคงเหลือจากภายนอก"
+  },
+  "快速接入": {
+    "en": "Quick start",
+    "ja": "クイックスタート",
+    "ru": "Быстрый старт",
+    "hi": "त्वरित शुरुआत",
+    "ms": "Mula pantas",
+    "th": "เริ่มใช้งาน"
+  },
+  "浏览模型": {
+    "en": "Browse models",
+    "ja": "モデルを探す",
+    "ru": "Все модели",
+    "hi": "मॉडल देखें",
+    "ms": "Lihat model",
+    "th": "ดูโมเดล"
+  },
+  "暂无可用 ATG，请先购买或查看订单进度。": {
+    "en": "No ATG available. Buy ATG or check your order status.",
+    "ja": "利用可能な ATG がありません。購入するか、注文状況を確認してください。",
+    "ru": "Нет доступных ATG. Купите ATG или проверьте статус заказа.",
+    "hi": "ATG उपलब्ध नहीं हैं। ATG खरीदें या ऑर्डर की स्थिति देखें।",
+    "ms": "Tiada ATG tersedia. Beli ATG atau semak status pesanan.",
+    "th": "ไม่มี ATG พร้อมใช้ ซื้อ ATG หรือตรวจสอบคำสั่งซื้อ"
+  },
+  "购买 ATG，成功交付后额度即可用于调用。": {
+    "en": "Buy ATG to start making calls once credited.",
+    "ja": "ATG を購入し、付与後に呼び出しを開始できます。",
+    "ru": "Купите ATG. После зачисления можно выполнять вызовы.",
+    "hi": "ATG खरीदें। जमा होते ही कॉल कर सकेंगे।",
+    "ms": "Beli ATG dan mula membuat panggilan selepas dikreditkan.",
+    "th": "ซื้อ ATG แล้วเริ่มเรียกโมเดลได้เมื่อได้รับยอด"
+  },
+  "提现预占": {
+    "en": "Held for withdrawal",
+    "ja": "出金申請中",
+    "ru": "Зарезервировано для вывода",
+    "hi": "निकासी हेतु आरक्षित",
+    "ms": "Ditahan untuk pengeluaran",
+    "th": "สำรองรอถอน"
+  },
+  "搜索分组、模型池或模型": {
+    "en": "Search groups, pools or models",
+    "ja": "グループ、プール、モデルを検索",
+    "ru": "Поиск групп, пулов и моделей",
+    "hi": "समूह, पूल या मॉडल खोजें",
+    "ms": "Cari kategori, kumpulan atau model",
+    "th": "ค้นหากลุ่ม พูล หรือโมเดล"
+  },
+  "未分组": {
+    "en": "Ungrouped",
+    "ja": "グループなし",
+    "ru": "Без группы",
+    "hi": "बिना समूह",
+    "ms": "Tanpa kategori",
+    "th": "ไม่จัดกลุ่ม"
+  },
+  "1 USD = 100 ATG，按下单时的汇率结算。": {
+    "en": "1 USD = 100 ATG. The exchange rate is locked at checkout.",
+    "ja": "1 USD = 100 ATG。注文時の為替レートを適用します。",
+    "ru": "1 USD = 100 ATG. Курс фиксируется при оформлении заказа.",
+    "hi": "1 USD = 100 ATG। ऑर्डर देते समय विनिमय दर तय होती है।",
+    "ms": "1 USD = 100 ATG. Kadar tukaran dikunci ketika membuat pesanan.",
+    "th": "1 USD = 100 ATG ใช้อัตราแลกเปลี่ยนตอนสั่งซื้อ"
+  },
+  "暂未开放购买": {
+    "en": "Purchases are unavailable",
+    "ja": "現在購入できません",
+    "ru": "Покупки пока недоступны",
+    "hi": "खरीद अभी उपलब्ध नहीं है",
+    "ms": "Pembelian belum tersedia",
+    "th": "ยังไม่เปิดให้ซื้อ"
+  },
+  "已到账的 ATG 仍可正常使用。": {
+    "en": "ATG already credited can still be used.",
+    "ja": "付与済みの ATG は引き続き利用できます。",
+    "ru": "Ранее зачисленные ATG доступны для использования.",
+    "hi": "पहले जमा किए गए ATG इस्तेमाल कर सकते हैं।",
+    "ms": "ATG yang telah dikreditkan masih boleh digunakan.",
+    "th": "ATG ที่ได้รับแล้วยังใช้ได้ตามปกติ"
+  },
+  "单笔购买分段计价，只有超过门槛的部分才享受对应折扣。": {
+    "en": "Each purchase is priced in tiers. Only the amount above each threshold receives its discount.",
+    "ja": "1 回の購入ごとに、各しきい値を超えた分だけを割り引きます。",
+    "ru": "Каждый заказ рассчитывается отдельно. Скидка действует только на часть сверх порога.",
+    "hi": "हर खरीद पर अलग-अलग स्तर लागू होते हैं। केवल सीमा से ऊपर के हिस्से पर संबंधित छूट मिलती है।",
+    "ms": "Harga dikira mengikut peringkat setiap pembelian. Hanya bahagian melebihi ambang menerima diskaun.",
+    "th": "คิดราคาแต่ละคำสั่งซื้อแบบขั้นบันได ลดเฉพาะส่วนที่เกินเกณฑ์แต่ละขั้น"
+  },
+  "超过 {amount} ATG": {
+    "en": "Above {amount} ATG",
+    "ja": "{amount} ATG 超",
+    "ru": "Свыше {amount} ATG",
+    "hi": "{amount} ATG से अधिक",
+    "ms": "Melebihi {amount} ATG",
+    "th": "มากกว่า {amount} ATG"
+  },
+  "按 {rate}% 计价": {
+    "en": "Pay {rate}% of the price",
+    "ja": "通常価格の {rate}%",
+    "ru": "{rate}% от цены",
+    "hi": "कीमत का {rate}% दें",
+    "ms": "Bayar {rate}% harga",
+    "th": "คิด {rate}% ของราคา"
+  },
+  "按 ATG 数量": {
+    "en": "By ATG quantity",
+    "ja": "ATG 数量で指定",
+    "ru": "По количеству ATG",
+    "hi": "ATG मात्रा से",
+    "ms": "Mengikut kuantiti ATG",
+    "th": "ตามจำนวน ATG"
+  },
+  "按付款金额": {
+    "en": "By payment amount",
+    "ja": "支払額で指定",
+    "ru": "По сумме платежа",
+    "hi": "भुगतान राशि से",
+    "ms": "Mengikut amaun bayaran",
+    "th": "ตามยอดชำระ"
+  },
+  "购买数量": {
+    "en": "Quantity to buy",
+    "ja": "購入量",
+    "ru": "Количество к покупке",
+    "hi": "खरीद मात्रा",
+    "ms": "Kuantiti pembelian",
+    "th": "จำนวนที่ซื้อ"
+  },
+  "付款金额": {
+    "en": "Payment amount",
+    "ja": "支払額",
+    "ru": "Сумма платежа",
+    "hi": "भुगतान राशि",
+    "ms": "Amaun bayaran",
+    "th": "ยอดชำระ"
+  },
+  "链接中的活动当前不可参加。请核对折扣和应付金额后再下单。": {
+    "en": "The linked campaign is unavailable. Check the discount and total before ordering.",
+    "ja": "リンク先のキャンペーンは利用できません。割引と支払額を確認してから注文してください。",
+    "ru": "Акция по ссылке недоступна. Проверьте скидку и итоговую сумму перед заказом.",
+    "hi": "लिंक वाला अभियान उपलब्ध नहीं है। ऑर्डर से पहले छूट और देय राशि जाँचें।",
+    "ms": "Kempen dalam pautan tidak tersedia. Semak diskaun dan jumlah sebelum membuat pesanan.",
+    "th": "แคมเปญในลิงก์ใช้ไม่ได้ โปรดตรวจส่วนลดและยอดชำระก่อนสั่งซื้อ"
+  },
+  "不参加活动": {
+    "en": "No campaign",
+    "ja": "参加しない",
+    "ru": "Без акции",
+    "hi": "कोई अभियान नहीं",
+    "ms": "Tanpa kempen",
+    "th": "ไม่เข้าร่วม"
+  },
+  "正在计算": {
+    "en": "Calculating",
+    "ja": "計算中",
+    "ru": "Расчёт",
+    "hi": "गणना जारी",
+    "ms": "Mengira",
+    "th": "กำลังคำนวณ"
+  },
+  "重新报价": {
+    "en": "Refresh quote",
+    "ja": "再見積もり",
+    "ru": "Обновить расчёт",
+    "hi": "नई कीमत पाएँ",
+    "ms": "Kemas kini sebut harga",
+    "th": "คำนวณราคาใหม่"
+  },
+  "查看报价": {
+    "en": "Get quote",
+    "ja": "見積もりを確認",
+    "ru": "Рассчитать цену",
+    "hi": "कीमत देखें",
+    "ms": "Lihat sebut harga",
+    "th": "ดูราคา"
+  },
+  "报价已过期，请重新报价。": {
+    "en": "Quote expired. Request a new one.",
+    "ja": "見積もりの有効期限が切れました。再度取得してください。",
+    "ru": "Срок расчёта истёк. Запросите новый.",
+    "hi": "कीमत की अवधि समाप्त हो गई। फिर से गणना करें।",
+    "ms": "Sebut harga luput. Minta yang baharu.",
+    "th": "ราคาหมดอายุ กรุณาขอราคาใหม่"
+  },
+  "确认下单": {
+    "en": "Place order",
+    "ja": "注文を確定",
+    "ru": "Оформить заказ",
+    "hi": "ऑर्डर करें",
+    "ms": "Sahkan pesanan",
+    "th": "ยืนยันคำสั่งซื้อ"
+  },
+  "历史订单": {
+    "en": "Past orders",
+    "ja": "過去の注文",
+    "ru": "Архив заказов",
+    "hi": "पुराने ऑर्डर",
+    "ms": "Pesanan lama",
+    "th": "คำสั่งซื้อเดิม"
+  },
+  "刷新状态": {
+    "en": "Refresh status",
+    "ja": "状態を更新",
+    "ru": "Обновить статус",
+    "hi": "स्थिति ताज़ा करें",
+    "ms": "Muat semula status",
+    "th": "รีเฟรชสถานะ"
+  },
+  "已转账请勿重复付款，等待经营方确认到账。": {
+    "en": "Already paid? Wait for confirmation from the operator. Do not pay again.",
+    "ja": "振込済みなら再度支払わず、運営者の入金確認をお待ちください。",
+    "ru": "Если вы уже перевели деньги, дождитесь подтверждения оператора. Не платите повторно.",
+    "hi": "भुगतान कर चुके हैं तो ऑपरेटर की पुष्टि की प्रतीक्षा करें। दोबारा भुगतान न करें।",
+    "ms": "Jika sudah membayar, tunggu pengesahan pengendali. Jangan bayar semula.",
+    "th": "หากโอนแล้ว โปรดรอผู้ประกอบการยืนยัน อย่าชำระซ้ำ"
+  },
+  "仅在尚未付款时关闭订单。已付款请联系经营方。": {
+    "en": "Only close an order if you have not paid. If you already paid, contact the operator.",
+    "ja": "未払いの場合のみ注文を閉じてください。支払済みなら運営者にご連絡ください。",
+    "ru": "Закрывайте только неоплаченные заказы. Если уже оплатили, свяжитесь с оператором.",
+    "hi": "भुगतान नहीं किया है तभी ऑर्डर बंद करें। भुगतान कर चुके हैं तो ऑपरेटर से संपर्क करें।",
+    "ms": "Tutup hanya pesanan belum dibayar. Jika sudah bayar, hubungi pengendali.",
+    "th": "ปิดเฉพาะคำสั่งซื้อที่ยังไม่ได้จ่าย หากชำระแล้วกรุณาติดต่อผู้ประกอบการ"
+  },
+  "确认未付款，关闭订单": {
+    "en": "Confirm unpaid and close",
+    "ja": "未払いを確認して閉じる",
+    "ru": "Подтвердить отсутствие оплаты и закрыть",
+    "hi": "भुगतान न होने की पुष्टि कर बंद करें",
+    "ms": "Sahkan belum bayar dan tutup",
+    "th": "ยืนยันว่ายังไม่ชำระและปิด"
+  },
+  "关闭未付款订单": {
+    "en": "Close unpaid order",
+    "ja": "未払い注文を閉じる",
+    "ru": "Закрыть неоплаченный заказ",
+    "hi": "अवैतनिक ऑर्डर बंद करें",
+    "ms": "Tutup pesanan belum dibayar",
+    "th": "ปิดคำสั่งซื้อที่ยังไม่ชำระ"
+  },
+  "此订单已停止收款。如已转账，请联系经营方。": {
+    "en": "This order no longer accepts payments. If you transferred funds, contact the operator.",
+    "ja": "この注文の支払い受付は終了しました。送金済みの場合は運営者にご連絡ください。",
+    "ru": "Заказ закрыт для оплаты. Если вы перевели деньги, свяжитесь с оператором.",
+    "hi": "इस ऑर्डर के लिए भुगतान बंद है। पैसे भेज चुके हैं तो ऑपरेटर से संपर्क करें।",
+    "ms": "Pesanan ini tidak lagi menerima bayaran. Hubungi pengendali jika sudah membuat pindahan.",
+    "th": "คำสั่งซื้อนี้ปิดรับเงินแล้ว หากโอนเงินแล้วโปรดติดต่อผู้ประกอบการ"
+  },
+  "重新购买": {
+    "en": "Buy again",
+    "ja": "再購入",
+    "ru": "Купить снова",
+    "hi": "फिर खरीदें",
+    "ms": "Beli lagi",
+    "th": "ซื้ออีกครั้ง"
+  },
+  "订单不存在": {
+    "en": "Order not found",
+    "ja": "注文が見つかりません",
+    "ru": "Заказ не найден",
+    "hi": "ऑर्डर नहीं मिला",
+    "ms": "Pesanan tidak dijumpai",
+    "th": "ไม่พบคำสั่งซื้อ"
+  },
+  "邀请朋友": {
+    "en": "Invite friends",
+    "ja": "友だちを招待",
+    "ru": "Пригласить друзей",
+    "hi": "मित्रों को आमंत्रित करें",
+    "ms": "Jemput rakan",
+    "th": "เชิญเพื่อน"
+  },
+  "累计有偿购买价值": {
+    "en": "Total paid purchase value",
+    "ja": "累計有償購入額",
+    "ru": "Всего оплачено",
+    "hi": "कुल सशुल्क खरीद मूल्य",
+    "ms": "Jumlah nilai pembelian berbayar",
+    "th": "ยอดซื้อที่ชำระจริงสะสม"
+  },
+  "暂未开放自动达标。": {
+    "en": "Automatic qualification is disabled.",
+    "ja": "自動認定は現在無効です。",
+    "ru": "Автоматическое присвоение статуса отключено.",
+    "hi": "स्वतः पात्रता बंद है।",
+    "ms": "Kelayakan automatik dimatikan.",
+    "th": "ยังไม่เปิดการให้สิทธิ์อัตโนมัติ"
+  },
+  "购买到账时按实付金额折算 ATG。折扣、赠送和外部发放不计入。": {
+    "en": "When the order is credited, the amount paid is converted to ATG. Discounts, gifts and external credits are excluded.",
+    "ja": "購入分の付与時に実際の支払額を ATG に換算します。割引、特典、外部からの付与は含みません。",
+    "ru": "При зачислении фактически уплаченная сумма пересчитывается в ATG. Скидки, подарки и внешние начисления исключаются.",
+    "hi": "ऑर्डर जमा होने पर वास्तविक भुगतान को ATG में बदला जाता है। छूट, उपहार और बाहरी क्रेडिट शामिल नहीं हैं।",
+    "ms": "Amaun sebenar yang dibayar ditukar kepada ATG semasa pengkreditan. Diskaun, hadiah dan kredit luar dikecualikan.",
+    "th": "เมื่อได้รับยอดซื้อ จะคิดเป็น ATG จากยอดชำระจริง ไม่รวมส่วนลด ของขวัญ และยอดจากภายนอก"
+  },
+  "转入余额或提现": {
+    "en": "Convert or withdraw",
+    "ja": "残高へ振替・出金",
+    "ru": "Перевести или вывести",
+    "hi": "बैलेंस में डालें या निकालें",
+    "ms": "Pindah atau keluarkan",
+    "th": "โอนเข้ายอดใช้หรือถอน"
+  },
+  "办理记录": {
+    "en": "Transaction history",
+    "ja": "手続き履歴",
+    "ru": "История операций",
+    "hi": "लेनदेन इतिहास",
+    "ms": "Sejarah urus niaga",
+    "th": "ประวัติรายการ"
+  },
+  "转入调用余额": {
+    "en": "Convert to usage credit",
+    "ja": "利用残高へ振替",
+    "ru": "На баланс для вызовов",
+    "hi": "कॉल बैलेंस में डालें",
+    "ms": "Pindah ke baki penggunaan",
+    "th": "โอนไปยังยอดเรียกใช้"
+  },
+  "按 1∶1 转入调用余额，转入后不可提现。": {
+    "en": "Convert 1:1 to usage credit. Converted ATG cannot be withdrawn.",
+    "ja": "1 対 1 で利用残高へ振り替えます。振替後は出金できません。",
+    "ru": "Перевод на баланс для вызовов по курсу 1 к 1. После перевода вывод недоступен.",
+    "hi": "1:1 पर कॉल बैलेंस में डालें। इसके बाद ये ATG निकाले नहीं जा सकते।",
+    "ms": "Pindahkan pada nisbah 1:1 ke baki penggunaan. ATG ini tidak lagi boleh dikeluarkan.",
+    "th": "โอนเข้ายอดเรียกใช้ในอัตรา 1 ต่อ 1 เมื่อโอนแล้วจะถอนไม่ได้"
+  },
+  "提现币种": {
+    "en": "Withdrawal currency",
+    "ja": "出金通貨",
+    "ru": "Валюта вывода",
+    "hi": "निकासी मुद्रा",
+    "ms": "Mata wang pengeluaran",
+    "th": "สกุลเงินที่ถอน"
+  },
+  "佣金数量": {
+    "en": "Commission amount",
+    "ja": "報酬額",
+    "ru": "Размер комиссии",
+    "hi": "कमीशन राशि",
+    "ms": "Amaun komisen",
+    "th": "จำนวนคอมมิชชัน"
+  },
+  "预计到账": {
+    "en": "Estimated receipt",
+    "ja": "受取予定額",
+    "ru": "К получению",
+    "hi": "अनुमानित प्राप्ति",
+    "ms": "Anggaran penerimaan",
+    "th": "ยอดรับโดยประมาณ"
+  },
+  "确认转入": {
+    "en": "Confirm conversion",
+    "ja": "振替を確定",
+    "ru": "Подтвердить перевод",
+    "hi": "रूपांतरण की पुष्टि",
+    "ms": "Sahkan pindahan",
+    "th": "ยืนยันการโอน"
+  },
+  "提现申请已提交": {
+    "en": "Withdrawal request submitted",
+    "ja": "出金申請を送信しました",
+    "ru": "Заявка на вывод подана",
+    "hi": "निकासी आवेदन भेजा गया",
+    "ms": "Permohonan pengeluaran dihantar",
+    "th": "ส่งคำขอถอนแล้ว"
+  },
+  "核对数量": {
+    "en": "Review quantity",
+    "ja": "数量を確認",
+    "ru": "Проверить количество",
+    "hi": "मात्रा जाँचें",
+    "ms": "Semak kuantiti",
+    "th": "ตรวจจำนวน"
+  },
+  "确认提现": {
+    "en": "Confirm withdrawal",
+    "ja": "出金を確定",
+    "ru": "Подтвердить вывод",
+    "hi": "निकासी की पुष्टि",
+    "ms": "Sahkan pengeluaran",
+    "th": "ยืนยันถอน"
+  },
+  "未取得可靠用量，本次未扣费，预占已释放。": {
+    "en": "No reliable usage was available. No charge was made and the hold was released.",
+    "ja": "信頼できる使用量を取得できなかったため、課金せず保留を解除しました。",
+    "ru": "Нет надёжных данных о расходе. Списания не было, резерв снят.",
+    "hi": "भरोसेमंद उपयोग डेटा नहीं मिला। कोई शुल्क नहीं लगा और आरक्षित राशि मुक्त की गई।",
+    "ms": "Tiada data penggunaan yang boleh dipercayai. Tiada caj dikenakan dan pegangan dilepaskan.",
+    "th": "ไม่มีข้อมูลการใช้ที่เชื่อถือได้ จึงไม่คิดค่าบริการและคืนยอดสำรองแล้ว"
+  },
+  "服务商未提供完整用量，按可核实的输入和输出估算扣费。": {
+    "en": "The provider returned incomplete usage. Charges were estimated from verifiable input and output.",
+    "ja": "供給元の使用量情報が不完全なため、確認できた入出力から料金を推定しました。",
+    "ru": "Поставщик передал неполные данные. Списание оценено по подтверждённым входным и выходным данным.",
+    "hi": "प्रदाता ने अधूरा उपयोग भेजा। सत्यापित इनपुट और आउटपुट से अनुमानित शुल्क लिया गया।",
+    "ms": "Data penggunaan pembekal tidak lengkap. Caj dianggarkan daripada input dan output yang boleh disahkan.",
+    "th": "ผู้ให้บริการส่งข้อมูลการใช้ไม่ครบ คิดค่าบริการโดยประมาณจากข้อมูลเข้าและออกที่ตรวจสอบได้"
+  },
+  "在这里查看账户和服务通知。": {
+    "en": "View account and service notifications here.",
+    "ja": "アカウントとサービスのお知らせを確認します。",
+    "ru": "Здесь отображаются уведомления об аккаунте и услугах.",
+    "hi": "खाते और सेवा की सूचनाएँ यहाँ देखें।",
+    "ms": "Lihat pemberitahuan akaun dan perkhidmatan di sini.",
+    "th": "ดูการแจ้งเตือนบัญชีและบริการที่นี่"
+  },
+  "平台管理": {
+    "en": "Platform administration",
+    "ja": "プラットフォーム管理",
+    "ru": "Управление платформой",
+    "hi": "प्लेटफ़ॉर्म प्रबंधन",
+    "ms": "Pentadbiran platform",
+    "th": "จัดการแพลตฟอร์ม"
+  },
+  "进入工作台": {
+    "en": "Go to workspace",
+    "ja": "ワークスペースへ",
+    "ru": "В рабочую область",
+    "hi": "कार्यस्थान खोलें",
+    "ms": "Ke ruang kerja",
+    "th": "เข้าสู่พื้นที่ทำงาน"
+  },
+  "选择模型，接入应用": {
+    "en": "Find a model for your app",
+    "ja": "アプリに合うモデルを選択",
+    "ru": "Подберите модель для приложения",
+    "hi": "अपने ऐप के लिए मॉडल चुनें",
+    "ms": "Pilih model untuk aplikasi anda",
+    "th": "เลือกโมเดลสำหรับแอป"
+  },
+  "每把 Key 绑定一个模型池，所有 Key 共用 ATG 余额。按调用用量扣费，余额长期有效。": {
+    "en": "Each Key belongs to one model pool. All Keys share your ATG balance. You pay for usage and your balance never expires.",
+    "ja": "各 Key は 1 つのモデルプールに紐づき、全 Key で ATG 残高を共有します。従量課金で残高は無期限です。",
+    "ru": "Каждый ключ привязан к одному пулу моделей. Все ключи используют общий бессрочный баланс ATG. Оплата по объёму использования.",
+    "hi": "हर Key एक मॉडल पूल से जुड़ी है। सभी Key साझा ATG बैलेंस इस्तेमाल करती हैं। शुल्क उपयोग के हिसाब से है और बैलेंस कभी समाप्त नहीं होता।",
+    "ms": "Setiap Key terikat kepada satu kumpulan model. Semua Key berkongsi baki ATG. Caj mengikut penggunaan dan baki tidak luput.",
+    "th": "แต่ละคีย์ผูกกับพูลโมเดลเดียว ทุกคีย์ใช้ยอด ATG ร่วมกัน คิดค่าบริการตามการใช้ ยอดไม่มีวันหมดอายุ"
+  },
+  "1 USD 对应 100 ATG": {
+    "en": "1 USD buys 100 ATG",
+    "ja": "1 USD で 100 ATG",
+    "ru": "1 USD за 100 ATG",
+    "hi": "1 USD में 100 ATG",
+    "ms": "1 USD bersamaan 100 ATG",
+    "th": "1 USD เท่ากับ 100 ATG"
+  },
+  "每百万 Token 收取 2 ATG 时，数量填 1000000，单价填 2。": {
+    "en": "For 2 ATG per million tokens, enter 1000000 for quantity and 2 for price.",
+    "ja": "100 万トークンあたり 2 ATG なら、数量に 1000000、単価に 2 を入力します。",
+    "ru": "Для тарифа 2 ATG за миллион токенов укажите количество 1000000 и цену 2.",
+    "hi": "प्रति दस लाख टोकन 2 ATG के लिए मात्रा 1000000 और कीमत 2 डालें।",
+    "ms": "Bagi 2 ATG setiap sejuta token, masukkan kuantiti 1000000 dan harga 2.",
+    "th": "หากคิด 2 ATG ต่อล้านโทเคน ให้ใส่จำนวน 1000000 และราคา 2"
+  },
+  "允许客户下单购买 ATG。暂停后仍可处理已受理订单。": {
+    "en": "Customers can order ATG. Existing orders can still be processed while sales are paused.",
+    "ja": "ATG の注文を受け付けます。停止中も受注済みの注文は処理できます。",
+    "ru": "Клиенты могут купить ATG. При приостановке продаж можно обработать ранее принятые заказы.",
+    "hi": "ग्राहक ATG खरीद सकते हैं। बिक्री रुकने पर भी मौजूदा ऑर्डर पूरे कर सकते हैं।",
+    "ms": "Benarkan pelanggan membeli ATG. Pesanan terdahulu masih boleh diproses ketika jualan dijeda.",
+    "th": "อนุญาตให้ลูกค้าซื้อ ATG ระหว่างหยุดขายยังจัดการคำสั่งซื้อเดิมได้"
+  },
+  "按原币分别统计收付。库存与客户数显示当前值，其余按所选期间统计。": {
+    "en": "Payments are grouped by original currency. Stock and customer counts are current. Other figures cover the selected period.",
+    "ja": "収支は原通貨別です。在庫と顧客数は現在値、それ以外は選択期間の集計です。",
+    "ru": "Платежи сгруппированы по исходной валюте. Запас и число клиентов указаны на сегодня, остальные данные — за выбранный период.",
+    "hi": "भुगतान मूल मुद्रा के अनुसार हैं। स्टॉक और ग्राहक संख्या वर्तमान हैं। बाकी आँकड़े चुनी अवधि के हैं।",
+    "ms": "Bayaran dikumpulkan mengikut mata wang asal. Stok dan bilangan pelanggan ialah nilai semasa. Angka lain mengikut tempoh pilihan.",
+    "th": "แยกรับจ่ายตามสกุลเงินเดิม สต็อกและจำนวนลูกค้าเป็นค่าปัจจุบัน ตัวเลขอื่นเป็นของช่วงที่เลือก"
+  },
+  "登记供应商成本": {
+    "en": "Record supplier costs",
+    "ja": "供給元の費用を記録",
+    "ru": "Внести затраты на поставщика",
+    "hi": "आपूर्तिकर्ता की लागत दर्ज करें",
+    "ms": "Rekod kos pembekal",
+    "th": "บันทึกต้นทุนผู้ให้บริการ"
+  },
+  "下级经营情况": {
+    "en": "Downstream performance",
+    "ja": "下位事業者の業績",
+    "ru": "Показатели подчинённых операторов",
+    "hi": "अधीनस्थ ऑपरेटर का प्रदर्शन",
+    "ms": "Prestasi pengendali bawahan",
+    "th": "ผลประกอบการระดับถัดไป"
+  },
+  "搜索经营方": {
+    "en": "Search operators",
+    "ja": "事業者を検索",
+    "ru": "Найти оператора",
+    "hi": "ऑपरेटर खोजें",
+    "ms": "Cari pengendali",
+    "th": "ค้นหาผู้ประกอบการ"
+  },
+  "客户数": {
+    "en": "Customers",
+    "ja": "顧客数",
+    "ru": "Клиенты",
+    "hi": "ग्राहक",
+    "ms": "Pelanggan",
+    "th": "จำนวนลูกค้า"
+  },
+  "外部净发放": {
+    "en": "Net external credits",
+    "ja": "外部純付与額",
+    "ru": "Внешние начисления нетто",
+    "hi": "शुद्ध बाहरी क्रेडिट",
+    "ms": "Kredit luar bersih",
+    "th": "ยอดภายนอกสุทธิ"
+  },
+  "请求数": {
+    "en": "Requests",
+    "ja": "リクエスト数",
+    "ru": "Запросы",
+    "hi": "अनुरोध",
+    "ms": "Permintaan",
+    "th": "จำนวนคำขอ"
+  },
+  "调用扣费": {
+    "en": "Usage charges",
+    "ja": "利用料金",
+    "ru": "Списания за вызовы",
+    "hi": "कॉल शुल्क",
+    "ms": "Caj penggunaan",
+    "th": "ค่าเรียกใช้"
+  },
+  "原币收支": {
+    "en": "Cash flow by currency",
+    "ja": "通貨別収支",
+    "ru": "Расчёты по валютам",
+    "hi": "मुद्रावार आय-व्यय",
+    "ms": "Aliran tunai mengikut mata wang",
+    "th": "รับจ่ายตามสกุลเงิน"
+  },
+  "本期暂无收付记录": {
+    "en": "No payments in this period",
+    "ja": "この期間の入出金はありません",
+    "ru": "За период нет платежей",
+    "hi": "इस अवधि में कोई भुगतान नहीं",
+    "ms": "Tiada bayaran dalam tempoh ini",
+    "th": "ไม่มีรายการรับจ่ายในช่วงนี้"
+  },
+  "未登记": {
+    "en": "Not recorded",
+    "ja": "未記録",
+    "ru": "Не внесено",
+    "hi": "दर्ज नहीं",
+    "ms": "Belum direkod",
+    "th": "ยังไม่บันทึก"
+  },
+  "采购支出": {
+    "en": "Purchasing costs",
+    "ja": "仕入支出",
+    "ru": "Расходы на закупки",
+    "hi": "खरीद खर्च",
+    "ms": "Belanja pembelian",
+    "th": "ค่าใช้จ่ายจัดซื้อ"
+  },
+  "成本按供应商账单服务期结束日归集。未登记时不估算成本。": {
+    "en": "Costs are counted on the last service day on each supplier bill. Unrecorded costs are not estimated.",
+    "ja": "費用は請求書のサービス期間終了日に計上します。未登録の費用は推定しません。",
+    "ru": "Затраты учитываются по дате окончания услуг в счёте поставщика. Для отсутствующих записей оценки не строятся.",
+    "hi": "लागत बिल की सेवा अवधि के अंतिम दिन गिनी जाती है। बिना दर्ज लागत का अनुमान नहीं लगाया जाता।",
+    "ms": "Kos dikira pada tarikh akhir perkhidmatan dalam bil pembekal. Kos yang belum direkod tidak dianggarkan.",
+    "th": "นับต้นทุนตามวันสิ้นสุดบริการในบิลผู้ให้บริการ ไม่ประมาณต้นทุนที่ยังไม่ได้บันทึก"
+  },
+  "ATG 流转": {
+    "en": "ATG movements",
+    "ja": "ATG の増減",
+    "ru": "Движение ATG",
+    "hi": "ATG लेनदेन",
+    "ms": "Pergerakan ATG",
+    "th": "การเคลื่อนไหว ATG"
+  },
+  "对下级供货": {
+    "en": "Supplied downstream",
+    "ja": "下位への供給",
+    "ru": "Поставки подчинённым операторам",
+    "hi": "अधीनस्थों को आपूर्ति",
+    "ms": "Bekalan kepada pengendali bawahan",
+    "th": "จัดสรรให้ระดับถัดไป"
+  },
+  "失败请求": {
+    "en": "Failed requests",
+    "ja": "失敗したリクエスト",
+    "ru": "Неудачные запросы",
+    "hi": "विफल अनुरोध",
+    "ms": "Permintaan gagal",
+    "th": "คำขอที่ล้มเหลว"
+  },
+  "估算扣费": {
+    "en": "Estimated charges",
+    "ja": "推定課金",
+    "ru": "Расчётные списания",
+    "hi": "अनुमानित शुल्क",
+    "ms": "Caj anggaran",
+    "th": "ค่าบริการโดยประมาณ"
+  },
+  "无法计量": {
+    "en": "Unmetered",
+    "ja": "計測不能",
+    "ru": "Без данных о расходе",
+    "hi": "माप उपलब्ध नहीं",
+    "ms": "Tidak dapat diukur",
+    "th": "วัดไม่ได้"
+  },
+  "官方价倍率": {
+    "en": "Official price multiplier",
+    "ja": "公式価格の倍率",
+    "ru": "Множитель официальной цены",
+    "hi": "आधिकारिक कीमत का गुणक",
+    "ms": "Pengganda harga rasmi",
+    "th": "ตัวคูณราคาทางการ"
+  },
+  "全平台按官方价乘以此倍率计费。新增模型自动跟随，独立定价的模型保持原价。没有官方价时，请单独设置。": {
+    "en": "The platform uses official prices multiplied by this factor. New models follow automatically. Custom prices stay unchanged. Set a price manually if none is published.",
+    "ja": "全体に公式価格とこの倍率を適用します。追加モデルは自動追従し、個別価格は維持します。公式価格がない場合は手動設定してください。",
+    "ru": "Официальные цены умножаются на этот коэффициент для всей платформы. Новые модели подключаются автоматически. Индивидуальные цены сохраняются. При отсутствии официальной цены задайте её вручную.",
+    "hi": "पूरे प्लेटफ़ॉर्म पर आधिकारिक कीमत को इस गुणक से गुणा किया जाता है। नए मॉडल इसे स्वतः अपनाएँगे। अलग से तय कीमतें बनी रहेंगी। आधिकारिक कीमत न हो तो स्वयं तय करें।",
+    "ms": "Platform menggunakan harga rasmi didarab faktor ini. Model baharu mengikutinya secara automatik. Harga tersuai kekal. Tetapkan harga manual jika tiada harga rasmi.",
+    "th": "ใช้ราคาทางการคูณค่านี้ทั้งแพลตฟอร์ม โมเดลใหม่จะใช้โดยอัตโนมัติ ราคาที่ตั้งแยกไม่เปลี่ยน หากไม่มีราคาทางการให้กำหนดเอง"
+  },
+  "恢复后，模型跟随官方价和当前池倍率。": {
+    "en": "The model will follow the official price and the current pool multiplier.",
+    "ja": "復元後は公式価格と現在のプール倍率に従います。",
+    "ru": "Модель будет следовать официальной цене и текущему множителю пула.",
+    "hi": "मॉडल आधिकारिक कीमत और मौजूदा पूल गुणक का अनुसरण करेगा।",
+    "ms": "Model akan mengikut harga rasmi dan pengganda kumpulan semasa.",
+    "th": "โมเดลจะใช้ราคาทางการและตัวคูณพูลปัจจุบัน"
+  },
+  "官方价 ×{multiplier}": {
+    "en": "Official price ×{multiplier}",
+    "ja": "公式価格 ×{multiplier}",
+    "ru": "Официальная цена ×{multiplier}",
+    "hi": "आधिकारिक कीमत ×{multiplier}",
+    "ms": "Harga rasmi ×{multiplier}",
+    "th": "ราคาทางการ ×{multiplier}"
+  },
+  "直接转发": {
+    "en": "Direct forwarding",
+    "ja": "直接転送",
+    "ru": "Прямая пересылка",
+    "hi": "सीधे फ़ॉरवर्ड करें",
+    "ms": "Teruskan langsung",
+    "th": "ส่งต่อตรง"
+  },
+  "协议转换": {
+    "en": "Protocol conversion",
+    "ja": "プロトコル変換",
+    "ru": "Преобразование протокола",
+    "hi": "प्रोटोकॉल रूपांतरण",
+    "ms": "Penukaran protokol",
+    "th": "แปลงโพรโทคอล"
+  },
+  "分组名称（可选）": {
+    "en": "Group name (optional)",
+    "ja": "グループ名（任意）",
+    "ru": "Группа (необязательно)",
+    "hi": "समूह का नाम (वैकल्पिक)",
+    "ms": "Nama kategori (pilihan)",
+    "th": "ชื่อกลุ่ม (ไม่บังคับ)"
+  },
+  "同名分组会一起展示": {
+    "en": "Pools with the same group name appear together",
+    "ja": "同じグループ名のプールはまとめて表示されます",
+    "ru": "Пулы с одной группой показываются вместе",
+    "hi": "समान समूह नाम वाले पूल साथ दिखेंगे",
+    "ms": "Kumpulan dengan nama kategori sama dipaparkan bersama",
+    "th": "พูลที่ตั้งชื่อกลุ่มเหมือนกันจะแสดงด้วยกัน"
+  },
+  "ATG 余额": {
+    "en": "ATG balance",
+    "ja": "ATG 残高",
+    "ru": "Баланс ATG",
+    "hi": "ATG बैलेंस",
+    "ms": "Baki ATG",
+    "th": "ยอด ATG"
+  },
+  "ATG 库存": {
+    "en": "ATG stock",
+    "ja": "ATG 在庫",
+    "ru": "Запас ATG",
+    "hi": "ATG स्टॉक",
+    "ms": "Stok ATG",
+    "th": "สต็อก ATG"
+  },
+  "组织与合作": {
+    "en": "Organization and partners",
+    "ja": "組織と提携",
+    "ru": "Организация и партнёры",
+    "hi": "संगठन और साझेदार",
+    "ms": "Organisasi dan rakan",
+    "th": "องค์กรและพันธมิตร"
+  },
+  "供应商成本": {
+    "en": "Supplier costs",
+    "ja": "供給元の費用",
+    "ru": "Затраты на поставщиков",
+    "hi": "आपूर्तिकर्ता लागत",
+    "ms": "Kos pembekal",
+    "th": "ต้นทุนผู้ให้บริการ"
+  },
+  "请求调用": {
+    "en": "Model requests",
+    "ja": "モデル呼び出し",
+    "ru": "Вызовы моделей",
+    "hi": "मॉडल अनुरोध",
+    "ms": "Permintaan model",
+    "th": "คำขอใช้โมเดล"
+  },
+  "选择供应商连接与模型，确认协议与调用能力。": {
+    "en": "Select a supplier connection and model, then confirm the protocol and capabilities.",
+    "ja": "供給元の接続とモデルを選び、プロトコルと対応機能を確認します。",
+    "ru": "Выберите подключение и модель поставщика. Проверьте протокол и возможности.",
+    "hi": "आपूर्तिकर्ता कनेक्शन और मॉडल चुनें, फिर प्रोटोकॉल और क्षमताएँ जाँचें।",
+    "ms": "Pilih sambungan pembekal dan model, kemudian sahkan protokol serta keupayaan.",
+    "th": "เลือกการเชื่อมต่อผู้ให้บริการและโมเดล แล้วยืนยันโพรโทคอลและความสามารถ"
+  },
+  "顺序优先时先使用排在前面的线路。选择最低延迟时，延迟相同按列表顺序选择。": {
+    "en": "Priority uses list order. Lowest latency breaks ties using list order.",
+    "ja": "優先順ではリストの先頭から使用します。最低遅延では同値の場合にリスト順を使います。",
+    "ru": "Приоритет задаётся порядком в списке. При равной задержке выбирается первый маршрут.",
+    "hi": "प्राथमिकता में सूची क्रम लागू होता है। न्यूनतम विलंब समान होने पर सूची का क्रम तय करेगा।",
+    "ms": "Keutamaan mengikut susunan senarai. Jika kependaman minimum sama, laluan pertama dipilih.",
+    "th": "โหมดลำดับใช้เส้นทางบนสุดก่อน โหมดความหน่วงต่ำสุดใช้ลำดับรายการเมื่อตัวเลขเท่ากัน"
+  },
+  "模型调用按平台统一定价，所有经营方使用相同的 ATG 单价。": {
+    "en": "All operators use the same platform ATG rates for model calls.",
+    "ja": "全事業者がプラットフォーム共通の ATG 単価でモデルを利用します。",
+    "ru": "У всех операторов единые тарифы платформы на вызовы в ATG.",
+    "hi": "सभी ऑपरेटर मॉडल कॉल के लिए प्लेटफ़ॉर्म की एक समान ATG दरें अपनाते हैं।",
+    "ms": "Semua pengendali menggunakan kadar ATG platform yang sama bagi panggilan model.",
+    "th": "ผู้ประกอบการทั้งหมดคิดค่าเรียกโมเดลตามอัตรา ATG เดียวกันของแพลตฟอร์ม"
+  },
+  "仅平台可设置统一调用价。": {
+    "en": "Only the platform can set usage rates.",
+    "ja": "共通料金を設定できるのはプラットフォームのみです。",
+    "ru": "Только платформа задаёт тарифы.",
+    "hi": "केवल प्लेटफ़ॉर्म उपयोग दर तय कर सकता है।",
+    "ms": "Hanya platform boleh menetapkan kadar penggunaan.",
+    "th": "เฉพาะแพลตฟอร์มเท่านั้นที่ตั้งอัตราได้"
+  },
+  "金额使用原币，额度使用 ATG。比例使用 0 到 1 的小数；精确值按原样提交。": {
+    "en": "Use original currencies for payments and ATG for credits. Enter rates as decimals from 0 to 1. Exact values are submitted unchanged.",
+    "ja": "金額は原通貨、利用枠は ATG、率は 0～1 の小数で入力します。入力精度を保って送信します。",
+    "ru": "Суммы указывайте в исходной валюте, лимиты в ATG, доли от 0 до 1. Точные значения сохраняются.",
+    "hi": "भुगतान मूल मुद्रा में, क्रेडिट ATG में और दर 0 से 1 के बीच दशमलव में दें। मान ज्यों के त्यों भेजे जाते हैं।",
+    "ms": "Gunakan mata wang asal untuk bayaran dan ATG untuk kredit. Kadar ialah perpuluhan 0 hingga 1. Nilai tepat dihantar tanpa perubahan.",
+    "th": "ใช้สกุลเงินเดิมสำหรับยอดเงินและ ATG สำหรับเครดิต ระบุอัตราเป็นทศนิยม 0 ถึง 1 ค่าจะถูกส่งโดยไม่ปัดเศษ"
+  },
+  "金额使用原币，额度使用 ATG，精确值按原样提交。": {
+    "en": "Use original currencies for payments and ATG for credits. Exact values are submitted unchanged.",
+    "ja": "金額は原通貨、利用枠は ATG です。入力した精度で送信します。",
+    "ru": "Суммы указывайте в исходной валюте, лимиты в ATG. Точные значения передаются без изменений.",
+    "hi": "भुगतान मूल मुद्रा में और क्रेडिट ATG में दें। सटीक मान ज्यों के त्यों भेजे जाएँगे।",
+    "ms": "Bayaran dalam mata wang asal dan kredit dalam ATG. Nilai tepat dihantar tanpa perubahan.",
+    "th": "ใช้สกุลเงินเดิมสำหรับยอดเงินและ ATG สำหรับเครดิต ค่าจะถูกส่งโดยไม่ปัดเศษ"
+  },
+  "供应商模型 {name} 登记了 {count} 项能力。": {
+    "en": "Supplier model {name} has {count} registered capabilities.",
+    "ja": "供給元モデル {name} に {count} 件の機能が登録されています。",
+    "ru": "У модели поставщика {name} зарегистрировано функций — {count}.",
+    "hi": "आपूर्तिकर्ता मॉडल {name} की {count} क्षमताएँ पंजीकृत हैं।",
+    "ms": "Model pembekal {name} mempunyai {count} keupayaan berdaftar.",
+    "th": "โมเดลผู้ให้บริการ {name} ลงทะเบียนความสามารถไว้ {count} รายการ"
+  },
+  "价格按请求受理时固定。已受理请求保留原价格。": {
+    "en": "The rate is locked when a request is accepted. Accepted requests keep their original rate.",
+    "ja": "受付時に料金が確定し、受け付けたリクエストは元の料金で処理します。",
+    "ru": "Цена фиксируется при приёме запроса. Для принятых запросов она сохраняется.",
+    "hi": "अनुरोध स्वीकार होते ही दर तय हो जाती है। स्वीकार किए गए अनुरोधों की दर नहीं बदलती।",
+    "ms": "Kadar dikunci semasa permintaan diterima. Permintaan diterima kekal pada kadar asal.",
+    "th": "ล็อกราคาเมื่อรับคำขอ คำขอที่รับแล้วใช้ราคาเดิม"
+  },
+  "· 还有后续记录": {
+    "en": "· More records",
+    "ja": "· 続きあり",
+    "ru": "· Есть ещё записи",
+    "hi": "· और रिकॉर्ड हैं",
+    "ms": "· Ada lagi rekod",
+    "th": "· มีรายการเพิ่มเติม"
+  },
+  "核对供应商地址、协议和实际调用名。": {
+    "en": "Verify the provider URL, protocol and exact model ID.",
+    "ja": "供給元の URL、プロトコル、実際のモデル名を確認してください。",
+    "ru": "Проверьте URL поставщика, протокол и точное имя модели.",
+    "hi": "प्रदाता का URL, प्रोटोकॉल और वास्तविक मॉडल आईडी जाँचें।",
+    "ms": "Semak URL pembekal, protokol dan nama model sebenar.",
+    "th": "ตรวจสอบ URL โพรโทคอล และชื่อโมเดลจริงของผู้ให้บริการ"
+  },
+  "请继续处理已受理的存量事项。新购、补货、营销和恢复营业已暂停，接管进度由所属品牌办理。": {
+    "en": "Complete existing work. New purchases, restocking, promotions and reopening are paused while the brand manages the takeover.",
+    "ja": "未処理事項を完了してください。ブランドが引き継ぐ間、新規購入、補充、販促、営業再開を停止しています。",
+    "ru": "Завершите текущие операции. Покупки, пополнение запаса, акции и возобновление работы приостановлены до передачи бренду.",
+    "hi": "मौजूदा काम पूरा करें। ब्रांड के अधिग्रहण के दौरान नई खरीद, स्टॉक भरना, प्रचार और फिर से खोलना रुका है।",
+    "ms": "Selesaikan kerja sedia ada. Pembelian baharu, penambahan stok, promosi dan pembukaan semula dijeda semasa jenama mengurus pengambilalihan.",
+    "th": "โปรดจัดการงานเดิมให้เสร็จ ระหว่างแบรนด์รับช่วงจะหยุดซื้อใหม่ เติมสต็อก โปรโมชัน และเปิดบริการอีกครั้ง"
+  },
+  "已上架模型池": {
+    "en": "Listed pools",
+    "ja": "公開中のプール",
+    "ru": "Доступные пулы",
+    "hi": "सूचीबद्ध पूल",
+    "ms": "Kumpulan disenaraikan",
+    "th": "พูลที่เปิดขาย"
+  },
+  "运营中的 OEM": {
+    "en": "Active OEMs",
+    "ja": "営業中の OEM",
+    "ru": "Активные OEM",
+    "hi": "सक्रिय OEM",
+    "ms": "OEM aktif",
+    "th": "OEM ที่เปิดอยู่"
+  },
+  "本月供货": {
+    "en": "Supplied this month",
+    "ja": "今月の供給",
+    "ru": "Поставлено за месяц",
+    "hi": "इस महीने की आपूर्ति",
+    "ms": "Bekalan bulan ini",
+    "th": "จัดสรรเดือนนี้"
+  },
+  "订单预留": {
+    "en": "Reserved for orders",
+    "ja": "注文引当分",
+    "ru": "Резерв заказов",
+    "hi": "ऑर्डर हेतु आरक्षित",
+    "ms": "Rizab pesanan",
+    "th": "สำรองตามคำสั่งซื้อ"
+  },
+  "本月调用": {
+    "en": "Calls this month",
+    "ja": "今月の呼び出し",
+    "ru": "Вызовы за месяц",
+    "hi": "इस महीने की कॉल",
+    "ms": "Panggilan bulan ini",
+    "th": "การเรียกเดือนนี้"
+  },
+  "本月调用扣费": {
+    "en": "Usage charges this month",
+    "ja": "今月の利用料金",
+    "ru": "Списания за месяц",
+    "hi": "इस महीने का कॉल शुल्क",
+    "ms": "Caj bulan ini",
+    "th": "ค่าเรียกใช้เดือนนี้"
+  },
+  "待付款订单": {
+    "en": "Orders awaiting payment",
+    "ja": "支払い待ちの注文",
+    "ru": "Заказы к оплате",
+    "hi": "भुगतान की प्रतीक्षा वाले ऑर्डर",
+    "ms": "Pesanan menunggu bayaran",
+    "th": "คำสั่งซื้อรอชำระ"
+  },
+  "待办提现": {
+    "en": "Pending withdrawals",
+    "ja": "未処理の出金",
+    "ru": "Выводы в ожидании",
+    "hi": "लंबित निकासी",
+    "ms": "Pengeluaran tertunda",
+    "th": "ยอดถอนรอดำเนินการ"
+  },
+  "本月用量估算或缺失": {
+    "en": "Estimated or missing usage this month",
+    "ja": "今月の推定・不明な使用量",
+    "ru": "Оценки и пропуски за месяц",
+    "hi": "इस महीने का अनुमानित या अज्ञात उपयोग",
+    "ms": "Anggaran atau penggunaan hilang bulan ini",
+    "th": "ข้อมูลใช้โดยประมาณหรือขาดหายเดือนนี้"
+  },
+  "本月用量待核实": {
+    "en": "Usage awaiting review this month",
+    "ja": "今月の確認待ち使用量",
+    "ru": "Расход за месяц на проверке",
+    "hi": "इस महीने का लंबित उपयोग सत्यापन",
+    "ms": "Penggunaan menunggu semakan bulan ini",
+    "th": "ยอดใช้รอตรวจเดือนนี้"
+  },
+  "常用操作": {
+    "en": "Quick actions",
+    "ja": "よく使う操作",
+    "ru": "Быстрые действия",
+    "hi": "त्वरित कार्य",
+    "ms": "Tindakan pantas",
+    "th": "เมนูด่วน"
+  },
+  "需要关注": {
+    "en": "Needs attention",
+    "ja": "要確認",
+    "ru": "Требует внимания",
+    "hi": "ध्यान दें",
+    "ms": "Perlu perhatian",
+    "th": "ต้องตรวจสอบ"
+  },
+  "钱包地址": {
+    "en": "Wallet address",
+    "ja": "ウォレットアドレス",
+    "ru": "Адрес кошелька",
+    "hi": "वॉलेट पता",
+    "ms": "Alamat dompet",
+    "th": "ที่อยู่กระเป๋า"
+  },
+  "可用额度不足，请查看余额或购买 ATG。": {
+    "en": "Insufficient credit. Check your balance or buy ATG.",
+    "ja": "利用枠が足りません。残高を確認するか ATG を購入してください。",
+    "ru": "Недостаточно средств. Проверьте баланс или купите ATG.",
+    "hi": "क्रेडिट कम है। बैलेंस जाँचें या ATG खरीदें।",
+    "ms": "Kredit tidak mencukupi. Semak baki atau beli ATG.",
+    "th": "เครดิตไม่พอ ตรวจยอดหรือซื้อ ATG"
+  },
+  "模型设置已保存": {
+    "en": "Model settings saved",
+    "ja": "モデル設定を保存しました",
+    "ru": "Настройки модели сохранены",
+    "hi": "मॉडल सेटिंग सहेजी गई",
+    "ms": "Tetapan model disimpan",
+    "th": "บันทึกการตั้งค่าโมเดลแล้ว"
+  },
+  "转发方式": {
+    "en": "Forwarding mode",
+    "ja": "転送方式",
+    "ru": "Режим пересылки",
+    "hi": "फ़ॉरवर्ड मोड",
+    "ms": "Mod penerusan",
+    "th": "วิธีส่งต่อ"
+  },
+  "跟随模型池": {
+    "en": "Use pool setting",
+    "ja": "プール設定に従う",
+    "ru": "Как у пула",
+    "hi": "पूल सेटिंग अपनाएँ",
+    "ms": "Ikut tetapan kumpulan",
+    "th": "ตามการตั้งค่าพูล"
+  },
+  "保留请求协议与参数，只替换服务地址、模型名和认证信息。请确认供应商支持客户使用的接口。": {
+    "en": "Preserves the request protocol and parameters. Only the endpoint, model name and credentials change. Check that the provider supports the client API.",
+    "ja": "リクエストのプロトコルとパラメーターを保ち、接続先、モデル名、認証情報だけを置換します。クライアントの API に供給元が対応していることを確認してください。",
+    "ru": "Протокол и параметры сохраняются. Меняются только адрес, имя модели и данные авторизации. Проверьте поддержку клиентского API у поставщика.",
+    "hi": "अनुरोध का प्रोटोकॉल और पैरामीटर बनाए रखता है। केवल पता, मॉडल नाम और प्रमाणीकरण बदलते हैं। प्रदाता का क्लाइंट API समर्थन जाँचें।",
+    "ms": "Protokol dan parameter permintaan dikekalkan. Hanya alamat, nama model dan pengesahan diganti. Pastikan pembekal menyokong API pelanggan.",
+    "th": "คงโพรโทคอลและพารามิเตอร์ของคำขอ เปลี่ยนเฉพาะที่อยู่ ชื่อโมเดล และข้อมูลยืนยันตัวตน ตรวจว่าผู้ให้บริการรองรับ API ของลูกค้า"
+  },
+  "使用 Bifrost 在不同协议之间转换请求和响应。": {
+    "en": "Bifrost converts requests and responses between protocols.",
+    "ja": "Bifrost でプロトコル間のリクエストと応答を変換します。",
+    "ru": "Bifrost преобразует запросы и ответы между протоколами.",
+    "hi": "Bifrost अलग प्रोटोकॉल के बीच अनुरोध और जवाब बदलता है।",
+    "ms": "Bifrost menukar permintaan dan respons antara protokol.",
+    "th": "ใช้ Bifrost แปลงคำขอและคำตอบระหว่างโพรโทคอล"
+  },
+  "转发方式随模型池设置更新。": {
+    "en": "Changes to the pool’s forwarding setting apply to this model.",
+    "ja": "プールの転送設定の変更をこのモデルに適用します。",
+    "ru": "Модель наследует изменения режима пула.",
+    "hi": "पूल की फ़ॉरवर्ड सेटिंग बदलने पर यह मॉडल भी बदलेगा।",
+    "ms": "Model ini mengikut perubahan tetapan penerusan kumpulan.",
+    "th": "วิธีส่งต่อจะเปลี่ยนตามการตั้งค่าพูล"
+  },
+  "缺少用量，未扣费": {
+    "en": "Usage unavailable, no charge",
+    "ja": "使用量不明、課金なし",
+    "ru": "Нет данных, списания нет",
+    "hi": "उपयोग अज्ञात, शुल्क नहीं",
+    "ms": "Tiada data, tiada caj",
+    "th": "ไม่มีข้อมูล ไม่คิดเงิน"
+  },
+  "用量估算或缺失": {
+    "en": "Estimated or missing usage",
+    "ja": "使用量の推定・欠損",
+    "ru": "Оценка или нет данных",
+    "hi": "अनुमानित या अज्ञात उपयोग",
+    "ms": "Anggaran atau data tiada",
+    "th": "ข้อมูลโดยประมาณหรือขาดหาย"
+  },
+  "查看停业告知和渠道接管进度。OEM 接管下属渠道的客户、余额、佣金和剩余库存。": {
+    "en": "Track closure notices and channel takeovers. The OEM assumes the channel’s customers, balances, commissions and stock.",
+    "ja": "営業終了通知と引き継ぎを確認します。OEM は下位チャネルの顧客、残高、報酬、残り在庫を引き継ぎます。",
+    "ru": "Уведомления о закрытии и ход передачи. OEM принимает клиентов, балансы, комиссии и остаток канала.",
+    "hi": "बंदी सूचनाएँ और चैनल अधिग्रहण देखें। OEM चैनल के ग्राहक, बैलेंस, कमीशन और स्टॉक संभालेगा।",
+    "ms": "Jejaki notis penutupan dan pengambilalihan saluran. OEM mengambil alih pelanggan, baki, komisen dan stok saluran.",
+    "th": "ดูประกาศปิดและความคืบหน้าการรับช่วง OEM จะรับช่วงลูกค้า ยอดเงิน คอมมิชชัน และสต็อกคงเหลือของช่องทาง"
+  },
+  "停业前请处理客户权益和未办结的订单。": {
+    "en": "Settle customer entitlements and open orders before closing.",
+    "ja": "営業終了前に顧客の権利と未完了の注文を処理してください。",
+    "ru": "До закрытия урегулируйте права клиентов и незакрытые заказы.",
+    "hi": "बंद करने से पहले ग्राहक के अधिकारों और खुले ऑर्डर का निपटारा करें।",
+    "ms": "Selesaikan hak pelanggan dan pesanan terbuka sebelum penutupan.",
+    "th": "จัดการสิทธิ์ลูกค้าและคำสั่งซื้อค้างก่อนปิด"
+  },
+  "确认暂停渠道新增注册、销售、调用和补货。取消接管后，由渠道负责人检查并恢复营业。": {
+    "en": "Pause channel registrations, sales, model calls and restocking. If the takeover is cancelled, the channel owner must review and reopen operations.",
+    "ja": "チャネルの新規登録、販売、呼び出し、補充を停止します。中止時はチャネル責任者が確認し営業を再開してください。",
+    "ru": "Приостановить регистрации, продажи, вызовы и пополнение. При отмене передачи владелец канала проверяет и возобновляет работу.",
+    "hi": "चैनल के नए पंजीकरण, बिक्री, कॉल और स्टॉक भरना रोकें। अधिग्रहण रद्द होने पर चैनल मालिक जाँचकर सेवा फिर खोले।",
+    "ms": "Jeda pendaftaran, jualan, panggilan dan penambahan stok saluran. Jika dibatalkan, pemilik saluran perlu menyemak dan membuka semula operasi.",
+    "th": "หยุดสมัครใหม่ ขาย เรียกโมเดล และเติมสต็อก หากยกเลิกการรับช่วง เจ้าของช่องทางต้องตรวจสอบและเปิดบริการอีกครั้ง"
+  },
+  "以下事项完成后，请重新检查并继续办理接管。": {
+    "en": "Complete these items, check again and continue the takeover.",
+    "ja": "以下を完了し、再確認してから引き継ぎを続けてください。",
+    "ru": "Завершите эти действия, повторите проверку и продолжите передачу.",
+    "hi": "ये कार्य पूरे करें, फिर से जाँचें और अधिग्रहण जारी रखें।",
+    "ms": "Selesaikan perkara berikut, semak semula dan teruskan pengambilalihan.",
+    "th": "จัดการรายการเหล่านี้ ตรวจสอบอีกครั้ง แล้วดำเนินการรับช่วงต่อ"
+  },
+  "已承接客户权益和库存，原渠道已结束经营。": {
+    "en": "Customer entitlements and stock have been transferred. The channel has closed.",
+    "ja": "顧客の権利と在庫を引き継ぎ、チャネルの営業は終了しました。",
+    "ru": "Права клиентов и запас переданы. Канал закрыт.",
+    "hi": "ग्राहक अधिकार और स्टॉक हस्तांतरित हो गए। चैनल बंद है।",
+    "ms": "Hak pelanggan dan stok telah dipindahkan. Saluran telah ditutup.",
+    "th": "โอนสิทธิ์ลูกค้าและสต็อกแล้ว ช่องทางเดิมปิดแล้ว"
+  },
+  "所属品牌已承接客户权益和库存，原渠道已结束经营。": {
+    "en": "The brand has assumed customer entitlements and stock. The channel has closed.",
+    "ja": "ブランドが顧客の権利と在庫を引き継ぎ、チャネルの営業は終了しました。",
+    "ru": "Бренд принял права клиентов и запас. Канал закрыт.",
+    "hi": "ब्रांड ने ग्राहक अधिकार और स्टॉक संभाल लिया है। चैनल बंद है।",
+    "ms": "Jenama mengambil alih hak pelanggan dan stok. Saluran telah ditutup.",
+    "th": "แบรนด์รับช่วงสิทธิ์ลูกค้าและสต็อกแล้ว ช่องทางเดิมปิดแล้ว"
+  },
+  "客户佣金余额": {
+    "en": "Customer commission balance",
+    "ja": "顧客の報酬残高",
+    "ru": "Остаток комиссии клиентов",
+    "hi": "ग्राहक कमीशन बैलेंस",
+    "ms": "Baki komisen pelanggan",
+    "th": "ยอดคอมมิชชันลูกค้า"
+  },
+  "剩余库存": {
+    "en": "Remaining stock",
+    "ja": "残り在庫",
+    "ru": "Остаток запаса",
+    "hi": "शेष स्टॉक",
+    "ms": "Baki stok",
+    "th": "สต็อกคงเหลือ"
+  },
+  "确认接管客户权益、佣金及剩余库存，并结束原渠道经营。": {
+    "en": "Confirm the transfer of customer entitlements, commissions and remaining stock and close the channel.",
+    "ja": "顧客の権利、報酬、残り在庫を引き継ぎ、チャネルの営業を終了します。",
+    "ru": "Подтвердите передачу прав клиентов, комиссий и остатков и закройте канал.",
+    "hi": "ग्राहक अधिकार, कमीशन और शेष स्टॉक के हस्तांतरण की पुष्टि कर चैनल बंद करें।",
+    "ms": "Sahkan pengambilalihan hak pelanggan, komisen serta baki stok dan tutup saluran.",
+    "th": "ยืนยันรับช่วงสิทธิ์ลูกค้า ค่าคอมมิชชัน และสต็อกคงเหลือ แล้วปิดช่องทางเดิม"
+  },
+  "通知，{count} 条未读": {
+    "en": "Notifications, {count} unread",
+    "ja": "通知、未読 {count} 件",
+    "ru": "Уведомления, непрочитанных — {count}",
+    "hi": "सूचनाएँ, {count} अपठित",
+    "ms": "Pemberitahuan, {count} belum dibaca",
+    "th": "การแจ้งเตือน ยังไม่ได้อ่าน {count} รายการ"
+  },
+  "余额和 Key 归属当前经营方。": {
+    "en": "Your balance and Keys belong to this operator.",
+    "ja": "残高と Key はこの事業者に属します。",
+    "ru": "Баланс и ключи относятся к этому оператору.",
+    "hi": "बैलेंस और Key इस ऑपरेटर के हैं।",
+    "ms": "Baki dan Key milik pengendali ini.",
+    "th": "ยอดและคีย์อยู่กับผู้ประกอบการนี้"
+  },
+  "可售库存足以发放注册奖励": {
+    "en": "Enough stock for sign-up rewards",
+    "ja": "登録特典に十分な在庫",
+    "ru": "Достаточно запаса для бонусов регистрации",
+    "hi": "पंजीकरण बोनस के लिए पर्याप्त स्टॉक",
+    "ms": "Stok cukup untuk ganjaran pendaftaran",
+    "th": "สต็อกพอสำหรับรางวัลสมัคร"
+  },
+  "已设置收款币种和线下付款说明": {
+    "en": "Currencies and offline payment instructions configured",
+    "ja": "通貨と振込案内を設定済み",
+    "ru": "Валюты и инструкции по оплате заданы",
+    "hi": "मुद्राएँ और ऑफ़लाइन भुगतान निर्देश तय हैं",
+    "ms": "Mata wang dan arahan bayaran luar talian ditetapkan",
+    "th": "ตั้งค่าสกุลเงินและวิธีชำระนอกระบบแล้ว"
+  },
+  "有可售 ATG 库存": {
+    "en": "ATG in stock for sale",
+    "ja": "販売可能な ATG あり",
+    "ru": "Есть ATG для продажи",
+    "hi": "बिक्री के लिए ATG उपलब्ध",
+    "ms": "ATG tersedia untuk dijual",
+    "th": "มี ATG พร้อมขาย"
+  },
+  "model 包含 id、forwarding、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。": {
+    "en": "Include id, forwarding, capability_mode and manual capabilities in model. Pass expected_version separately.",
+    "ja": "model に id、forwarding、capability_mode と手動の capabilities を含めます。expected_version は別に渡します。",
+    "ru": "В model передайте id, forwarding, capability_mode и выбранные capabilities. expected_version передаётся отдельно.",
+    "hi": "model में id, forwarding, capability_mode और चुनी capabilities दें। expected_version अलग से दें।",
+    "ms": "Sertakan id, forwarding, capability_mode dan capabilities manual dalam model. Hantar expected_version berasingan.",
+    "th": "ใส่ id, forwarding, capability_mode และ capabilities ที่เลือกใน model ส่ง expected_version แยก"
+  },
+  "选择 API 密钥连接供应商模型，随后在路由配置中绑定公开模型。": {
+    "en": "Choose an API key for the supplier model. Link the public model in routing settings.",
+    "ja": "供給元モデルの API キーを選び、ルーティング設定で公開モデルを紐付けます。",
+    "ru": "Выберите ключ API поставщика и привяжите публичную модель при настройке маршрута.",
+    "hi": "आपूर्तिकर्ता मॉडल के लिए API Key चुनें और रूटिंग में सार्वजनिक मॉडल जोड़ें।",
+    "ms": "Pilih kunci API untuk model pembekal, kemudian pautkan model awam dalam tetapan laluan.",
+    "th": "เลือกคีย์ API ของโมเดลผู้ให้บริการ แล้วผูกโมเดลสาธารณะในหน้าตั้งค่าเส้นทาง"
+  },
+  "supplier_model：凭据、协议、供应商模型名称与能力、expected_version": {
+    "en": "supplier_model with credentials, protocol, model name, capabilities and expected_version",
+    "ja": "supplier_model の認証情報、プロトコル、モデル名、機能、expected_version",
+    "ru": "supplier_model с учётными данными, протоколом, именем модели, функциями и expected_version",
+    "hi": "supplier_model में प्रमाणीकरण, प्रोटोकॉल, मॉडल नाम, क्षमताएँ और expected_version",
+    "ms": "supplier_model dengan kelayakan, protokol, nama model, keupayaan dan expected_version",
+    "th": "supplier_model พร้อมข้อมูลรับรอง โพรโทคอล ชื่อโมเดล ความสามารถ และ expected_version"
+  },
+  "修改这个供应商模型的协议与能力。已经绑定的路由会跟着更新。": {
+    "en": "Edit the supplier model’s protocol and capabilities. Linked routes update automatically.",
+    "ja": "供給元モデルのプロトコルと機能を編集します。紐付いたルートも更新されます。",
+    "ru": "Измените протокол и возможности модели поставщика. Связанные маршруты обновятся автоматически.",
+    "hi": "प्रदाता मॉडल का प्रोटोकॉल और क्षमताएँ बदलें। जुड़े रूट स्वतः अपडेट होंगे।",
+    "ms": "Edit protokol dan keupayaan model pembekal. Laluan dipautkan dikemas kini secara automatik.",
+    "th": "แก้โพรโทคอลและความสามารถของโมเดลผู้ให้บริการ ระบบอัปเดตเส้นทางที่เชื่อมโยงเอง"
+  },
+  "选择公开模型和供应商模型，按列表顺序或最低延迟选路。": {
+    "en": "Choose a public model and supplier models. Route by list order or lowest latency.",
+    "ja": "公開モデルと供給元モデルを選び、リスト順または最低遅延で振り分けます。",
+    "ru": "Выберите публичную модель и модели поставщиков. Маршрутизация по порядку или минимальной задержке.",
+    "hi": "सार्वजनिक और प्रदाता मॉडल चुनें। सूची क्रम या सबसे कम विलंब से रूट तय करें।",
+    "ms": "Pilih model awam dan model pembekal. Pilih laluan mengikut susunan atau kependaman terendah.",
+    "th": "เลือกโมเดลสาธารณะและโมเดลผู้ให้บริการ จัดเส้นทางตามลำดับหรือความหน่วงต่ำสุด"
+  },
+  "route：public_model_id、strategy、bindings（供应商模型、启用，数组顺序即优先顺序）、expected_version": {
+    "en": "route with public_model_id, strategy, bindings (model and enabled in priority order) and expected_version",
+    "ja": "route に public_model_id、strategy、bindings（優先順のモデルと有効状態）、expected_version を指定",
+    "ru": "route с public_model_id, strategy, bindings (модели и состояние в порядке приоритета) и expected_version",
+    "hi": "route में public_model_id, strategy, bindings (प्राथमिकता क्रम में मॉडल व सक्रियता), expected_version",
+    "ms": "route dengan public_model_id, strategy, bindings (model dan status aktif mengikut keutamaan) dan expected_version",
+    "th": "route มี public_model_id, strategy, bindings (โมเดลและสถานะตามลำดับ) และ expected_version"
+  },
+  "平台统一设置调用价格，经营方管理模型池上架与授权。": {
+    "en": "The platform sets usage rates. Operators manage pool listings and access.",
+    "ja": "利用料金はプラットフォームが設定し、事業者はプールの公開と許可を管理します。",
+    "ru": "Платформа задаёт тарифы. Операторы управляют публикацией пулов и доступом.",
+    "hi": "प्लेटफ़ॉर्म दरें तय करता है। ऑपरेटर पूल की सूची और पहुँच संभालते हैं।",
+    "ms": "Platform menetapkan kadar. Pengendali mengurus penyenaraian dan akses kumpulan.",
+    "th": "แพลตฟอร์มกำหนดอัตรา ผู้ประกอบการจัดการการเปิดใช้และให้สิทธิ์พูล"
+  },
+  "可同时发布计费模板和调用价。": {
+    "en": "Publish the billing template and usage rate together.",
+    "ja": "課金テンプレートと利用料金を同時に公開できます。",
+    "ru": "Шаблон тарификации и цену можно опубликовать вместе.",
+    "hi": "बिलिंग टेम्पलेट और कॉल दर साथ में प्रकाशित करें।",
+    "ms": "Terbitkan templat bil dan kadar penggunaan bersama.",
+    "th": "เผยแพร่แม่แบบคิดเงินและอัตราใช้พร้อมกัน"
+  },
+  "恢复池定价": {
+    "en": "Restore pool pricing",
+    "ja": "プール料金に戻す",
+    "ru": "Вернуть цену пула",
+    "hi": "पूल मूल्य बहाल करें",
+    "ms": "Pulihkan harga kumpulan",
+    "th": "คืนราคาตามพูล"
+  },
+  "action:listing 或 authorization、model_id、buyer_id（授权时）、enabled、expected_version、effective_at": {
+    "en": "Use action listing or authorization, model_id, buyer_id for grants, enabled, expected_version and effective_at.",
+    "ja": "action は listing または authorization。model_id、許可時の buyer_id、enabled、expected_version、effective_at を指定します。",
+    "ru": "Укажите action listing или authorization, model_id, buyer_id для доступа, enabled, expected_version и effective_at.",
+    "hi": "action listing या authorization, model_id, अनुमति पर buyer_id, enabled, expected_version और effective_at दें।",
+    "ms": "Gunakan action listing atau authorization, model_id, buyer_id untuk kebenaran, enabled, expected_version dan effective_at.",
+    "th": "ใช้ action listing หรือ authorization, model_id, buyer_id เมื่อให้สิทธิ์, enabled, expected_version และ effective_at"
+  },
+  "导出失败，请重试": {
+    "en": "Export failed. Please try again.",
+    "ja": "エクスポートに失敗しました。再試行してください。",
+    "ru": "Не удалось экспортировать. Повторите попытку.",
+    "hi": "निर्यात विफल। फिर प्रयास करें।",
+    "ms": "Eksport gagal. Cuba lagi.",
+    "th": "ส่งออกไม่สำเร็จ โปรดลองอีกครั้ง"
+  },
+  "下单时间": {
+    "en": "Ordered at",
+    "ja": "注文日時",
+    "ru": "Время заказа",
+    "hi": "ऑर्डर का समय",
+    "ms": "Masa pesanan",
+    "th": "เวลาสั่งซื้อ"
+  },
+  "有偿价值 ATG": {
+    "en": "Paid value in ATG",
+    "ja": "支払相当額 ATG",
+    "ru": "Оплачено в ATG",
+    "hi": "भुगतान मूल्य ATG",
+    "ms": "Nilai dibayar dalam ATG",
+    "th": "มูลค่าจ่ายจริง ATG"
+  },
+  "佣金 ATG": {
+    "en": "Commission in ATG",
+    "ja": "報酬 ATG",
+    "ru": "Комиссия в ATG",
+    "hi": "कमीशन ATG",
+    "ms": "Komisen ATG",
+    "th": "ค่าคอมมิชชัน ATG"
+  },
+  "应付金额": {
+    "en": "Total due",
+    "ja": "支払総額",
+    "ru": "К оплате",
+    "hi": "देय राशि",
+    "ms": "Jumlah perlu dibayar",
+    "th": "ยอดที่ต้องชำระ"
+  },
+  "收款时间": {
+    "en": "Received at",
+    "ja": "入金日時",
+    "ru": "Время поступления",
+    "hi": "प्राप्ति समय",
+    "ms": "Masa penerimaan",
+    "th": "เวลารับเงิน"
+  },
+  "收款类型": {
+    "en": "Payment type",
+    "ja": "入金種別",
+    "ru": "Тип платежа",
+    "hi": "भुगतान प्रकार",
+    "ms": "Jenis bayaran",
+    "th": "ประเภทการรับเงิน"
+  },
+  "实收金额": {
+    "en": "Amount received",
+    "ja": "実際の入金額",
+    "ru": "Полученная сумма",
+    "hi": "प्राप्त राशि",
+    "ms": "Amaun diterima",
+    "th": "ยอดรับจริง"
+  },
+  "交付 ATG": {
+    "en": "ATG delivered",
+    "ja": "付与済み ATG",
+    "ru": "Зачислено ATG",
+    "hi": "दिए गए ATG",
+    "ms": "ATG diserahkan",
+    "th": "ATG ที่ส่งมอบ"
+  },
+  "关联编号": {
+    "en": "Related ID",
+    "ja": "関連番号",
+    "ru": "Связанный номер",
+    "hi": "संबंधित आईडी",
+    "ms": "ID berkaitan",
+    "th": "เลขอ้างอิงที่เกี่ยวข้อง"
+  },
+  "登记金额": {
+    "en": "Recorded amount",
+    "ja": "記録金額",
+    "ru": "Указанная сумма",
+    "hi": "दर्ज राशि",
+    "ms": "Amaun direkod",
+    "th": "ยอดที่บันทึก"
+  },
+  "纠错时间": {
+    "en": "Corrected at",
+    "ja": "訂正日時",
+    "ru": "Время исправления",
+    "hi": "सुधार समय",
+    "ms": "Masa pembetulan",
+    "th": "เวลาแก้ไข"
+  },
+  "登记编号": {
+    "en": "Record ID",
+    "ja": "登録番号",
+    "ru": "Номер записи",
+    "hi": "रिकॉर्ड आईडी",
+    "ms": "ID rekod",
+    "th": "เลขรายการ"
+  },
+  "核算说明": {
+    "en": "Accounting notes",
+    "ja": "集計方法",
+    "ru": "Примечания к расчёту",
+    "hi": "लेखा विवरण",
+    "ms": "Nota pengiraan",
+    "th": "คำอธิบายยอด"
+  },
+  "售出": {
+    "en": "Sold",
+    "ja": "販売",
+    "ru": "Продано",
+    "hi": "बिक्री",
+    "ms": "Dijual",
+    "th": "ขาย"
+  },
+  "供货": {
+    "en": "Supplied",
+    "ja": "供給",
+    "ru": "Поставлено",
+    "hi": "आपूर्ति",
+    "ms": "Dibekalkan",
+    "th": "จัดสรร"
+  },
+  "佣金": {
+    "en": "Commission",
+    "ja": "報酬",
+    "ru": "Комиссия",
+    "hi": "कमीशन",
+    "ms": "Komisen",
+    "th": "ค่าคอมมิชชัน"
+  },
+  "模型用量扣费": {
+    "en": "Model charges",
+    "ja": "モデル利用料",
+    "ru": "Списания за модели",
+    "hi": "मॉडल शुल्क",
+    "ms": "Caj model",
+    "th": "ค่าใช้โมเดล"
+  },
+  "调用次数": {
+    "en": "Calls",
+    "ja": "呼び出し回数",
+    "ru": "Вызовы",
+    "hi": "कॉल",
+    "ms": "Panggilan",
+    "th": "จำนวนครั้งที่เรียก"
+  },
+  "原币收款": {
+    "en": "Receipts in original currency",
+    "ja": "原通貨の入金",
+    "ru": "Поступления в исходной валюте",
+    "hi": "मूल मुद्रा में प्राप्तियाँ",
+    "ms": "Terimaan mata wang asal",
+    "th": "ยอดรับสกุลเดิม"
+  },
+  "原币采购": {
+    "en": "Purchases in original currency",
+    "ja": "原通貨の仕入れ",
+    "ru": "Закупки в исходной валюте",
+    "hi": "मूल मुद्रा में खरीद",
+    "ms": "Pembelian mata wang asal",
+    "th": "จัดซื้อสกุลเดิม"
+  },
+  "佣金付款": {
+    "en": "Commission payments",
+    "ja": "報酬支払",
+    "ru": "Выплаты комиссий",
+    "hi": "कमीशन भुगतान",
+    "ms": "Bayaran komisen",
+    "th": "การจ่ายค่าคอมมิชชัน"
+  },
+  "已登记供应商成本": {
+    "en": "Recorded supplier costs",
+    "ja": "記録済み供給元費用",
+    "ru": "Учтённые расходы на поставщиков",
+    "hi": "दर्ज आपूर्तिकर्ता लागत",
+    "ms": "Kos pembekal direkod",
+    "th": "ต้นทุนผู้ให้บริการที่บันทึก"
+  },
+  "客户清算币种余额": {
+    "en": "Customer settlement balance",
+    "ja": "顧客の決済残高",
+    "ru": "Расчётный баланс клиента",
+    "hi": "ग्राहक निपटान शेष",
+    "ms": "Baki penyelesaian pelanggan",
+    "th": "ยอดชำระลูกค้า"
+  },
+  "外部 ATG": {
+    "en": "External ATG",
+    "ja": "外部 ATG",
+    "ru": "Внешние ATG",
+    "hi": "बाहरी ATG",
+    "ms": "ATG luar",
+    "th": "ATG ภายนอก"
+  },
+  "外部 ATG 放弃": {
+    "en": "External ATG waived",
+    "ja": "外部 ATG 放棄",
+    "ru": "Отказ от внешних ATG",
+    "hi": "बाहरी ATG त्याग",
+    "ms": "Pelepasan ATG luar",
+    "th": "สละ ATG ภายนอก"
+  },
+  "购买分佣": {
+    "en": "Purchase commission",
+    "ja": "購入報酬",
+    "ru": "Комиссия с покупки",
+    "hi": "खरीद कमीशन",
+    "ms": "Komisen pembelian",
+    "th": "ค่าคอมมิชชันจากการซื้อ"
+  },
+  "佣金转入调用余额": {
+    "en": "Commission converted to usage credit",
+    "ja": "報酬の利用残高振替",
+    "ru": "Комиссия на баланс вызовов",
+    "hi": "कॉल बैलेंस में कमीशन",
+    "ms": "Komisen ke baki penggunaan",
+    "th": "โอนคอมมิชชันเป็นยอดเรียกใช้"
+  },
+  "经营方管理 API 发放": {
+    "en": "Operator API credit",
+    "ja": "事業者管理 API から付与",
+    "ru": "Начисление через API оператора",
+    "hi": "ऑपरेटर API जमा",
+    "ms": "Kredit API pengendali",
+    "th": "เพิ่มผ่าน API ผู้ประกอบการ"
+  },
+  "经营方管理 API 扣减": {
+    "en": "Operator API debit",
+    "ja": "事業者管理 API で減額",
+    "ru": "Списание через API оператора",
+    "hi": "ऑपरेटर API कटौती",
+    "ms": "Debit API pengendali",
+    "th": "หักผ่าน API ผู้ประกอบการ"
+  },
+  "ATG 按业务发生时统计。收付与已登记成本按原币列示，各币种分别计算。": {
+    "en": "ATG is counted when posted. Payments and recorded costs are grouped by original currency.",
+    "ja": "ATG は取引時点で集計し、収支と登録費用は原通貨ごとに表示します。",
+    "ru": "ATG учитываются по времени операции. Платежи и затраты группируются по исходной валюте.",
+    "hi": "ATG लेनदेन के समय गिने जाते हैं। भुगतान और दर्ज लागत मूल मुद्रा के अनुसार हैं।",
+    "ms": "ATG dikira pada masa transaksi. Bayaran dan kos direkod diasingkan mengikut mata wang asal.",
+    "th": "นับ ATG ตามเวลาทำรายการ แสดงรับจ่ายและต้นทุนที่บันทึกแยกตามสกุลเงินเดิม"
+  },
+  "售出 ATG": {
+    "en": "ATG sold",
+    "ja": "販売 ATG",
+    "ru": "Продано ATG",
+    "hi": "बेचे गए ATG",
+    "ms": "ATG dijual",
+    "th": "ATG ที่ขาย"
+  },
+  "供货 ATG": {
+    "en": "ATG supplied",
+    "ja": "供給 ATG",
+    "ru": "Поставлено ATG",
+    "hi": "आपूर्ति ATG",
+    "ms": "ATG dibekalkan",
+    "th": "ATG ที่จัดสรร"
+  },
+  "请检查币种、金额、ATG 数量和必填信息。": {
+    "en": "Check the currency, amount, ATG quantity and required fields.",
+    "ja": "通貨、金額、ATG 数量、必須項目を確認してください。",
+    "ru": "Проверьте валюту, сумму, количество ATG и обязательные поля.",
+    "hi": "मुद्रा, राशि, ATG मात्रा और अनिवार्य जानकारी जाँचें।",
+    "ms": "Semak mata wang, amaun, kuantiti ATG dan medan wajib.",
+    "th": "ตรวจสอบสกุลเงิน ยอดเงิน จำนวน ATG และช่องที่จำเป็น"
+  },
+  "经营方可售 ATG 库存不足，本次操作未扣款。": {
+    "en": "The operator has insufficient ATG stock. You were not charged.",
+    "ja": "事業者の販売可能な ATG が不足しています。課金はありません。",
+    "ru": "У оператора недостаточно ATG. Списаний не было.",
+    "hi": "ऑपरेटर के पास पर्याप्त ATG नहीं हैं। कोई शुल्क नहीं लिया गया।",
+    "ms": "Stok ATG pengendali tidak mencukupi. Tiada caj dikenakan.",
+    "th": "ผู้ประกอบการมี ATG ไม่พอ ไม่มีการหักเงิน"
+  },
+  "可用佣金不足，请核对金额和提现中的额度。": {
+    "en": "Insufficient available commission. Check the amount and pending withdrawals.",
+    "ja": "利用可能な報酬が足りません。金額と出金申請中の残高を確認してください。",
+    "ru": "Недостаточно доступной комиссии. Проверьте сумму и заявки на вывод.",
+    "hi": "उपलब्ध कमीशन कम है। राशि और लंबित निकासी जाँचें।",
+    "ms": "Komisen tersedia tidak mencukupi. Semak amaun dan pengeluaran tertunda.",
+    "th": "ยอดคอมมิชชันไม่พอ โปรดตรวจจำนวนและยอดรอถอน"
+  },
+  "暂时无法获取当前汇率，请稍后重新试算。": {
+    "en": "The exchange rate is unavailable. Try a new quote later.",
+    "ja": "為替レートを取得できません。しばらくしてから再計算してください。",
+    "ru": "Курс временно недоступен. Повторите расчёт позже.",
+    "hi": "विनिमय दर उपलब्ध नहीं है। बाद में फिर गणना करें।",
+    "ms": "Kadar tukaran tidak tersedia. Cuba sebut harga baharu kemudian.",
+    "th": "ไม่สามารถดึงอัตราแลกเปลี่ยนได้ โปรดขอราคาใหม่ภายหลัง"
+  },
+  "活动已结束、达到参与上限或让利比例不适用。": {
+    "en": "The campaign has ended, its limit was reached or the discount no longer applies.",
+    "ja": "キャンペーンは終了したか、参加上限に達したか、割引率が適用できません。",
+    "ru": "Акция завершилась, исчерпан лимит или скидка больше не действует.",
+    "hi": "अभियान समाप्त हुआ, सीमा पूरी हुई या छूट लागू नहीं है।",
+    "ms": "Kempen tamat, had dicapai atau diskaun tidak terpakai.",
+    "th": "แคมเปญสิ้นสุด ถึงขีดจำกัด หรือส่วนลดใช้ไม่ได้"
+  },
+  "报价已失效，请重新试算。": {
+    "en": "This quote is no longer valid. Request a new one.",
+    "ja": "見積もりが無効です。再計算してください。",
+    "ru": "Расчёт недействителен. Запросите новый.",
+    "hi": "कीमत अब मान्य नहीं है। फिर से गणना करें।",
+    "ms": "Sebut harga tidak lagi sah. Mohon yang baharu.",
+    "th": "ราคาใช้ไม่ได้แล้ว กรุณาขอราคาใหม่"
+  },
+  "记录已变更，请刷新后核对。": {
+    "en": "The record changed. Refresh and review it.",
+    "ja": "記録が変更されました。更新して確認してください。",
+    "ru": "Запись изменилась. Обновите страницу и проверьте данные.",
+    "hi": "रिकॉर्ड बदला है। रीफ़्रेश करके जाँचें।",
+    "ms": "Rekod berubah. Muat semula dan semak.",
+    "th": "รายการเปลี่ยนแล้ว โปรดรีเฟรชและตรวจสอบ"
+  },
+  "此收款凭证已登记，请核对原记录。": {
+    "en": "This payment reference is already recorded. Check the original entry.",
+    "ja": "この入金は記録済みです。元の記録を確認してください。",
+    "ru": "Платёж уже зарегистрирован. Проверьте исходную запись.",
+    "hi": "यह भुगतान पहले दर्ज है। मूल रिकॉर्ड जाँचें।",
+    "ms": "Rujukan bayaran ini sudah direkod. Semak rekod asal.",
+    "th": "บันทึกเลขอ้างอิงนี้แล้ว โปรดตรวจรายการเดิม"
+  },
+  "不同币种的订单请分开申请开票。": {
+    "en": "Request separate invoices for different currencies.",
+    "ja": "通貨ごとに分けて請求書を申請してください。",
+    "ru": "Оформляйте отдельные счета для разных валют.",
+    "hi": "हर मुद्रा के लिए अलग इनवॉइस माँगें।",
+    "ms": "Mohon invois berasingan mengikut mata wang.",
+    "th": "ขอใบแจ้งหนี้แยกตามสกุลเงิน"
+  },
+  "平台尚未开放此模型。请在公开模型目录启用后，再授权或上架。": {
+    "en": "This model is disabled. Enable it in the public model catalog before granting access or listing it.",
+    "ja": "このモデルは無効です。公開モデル一覧で有効にしてから許可または公開してください。",
+    "ru": "Модель отключена. Включите её в каталоге перед выдачей доступа или публикацией.",
+    "hi": "मॉडल बंद है। अनुमति या सूचीबद्ध करने से पहले इसे सार्वजनिक सूची में चालू करें।",
+    "ms": "Model belum diaktifkan. Aktifkan dalam katalog awam sebelum memberi akses atau menyenaraikannya.",
+    "th": "โมเดลยังไม่เปิด โปรดเปิดในแค็ตตาล็อกสาธารณะก่อนให้สิทธิ์หรือนำขึ้นรายการ"
+  },
+  "当前经营方没有此模型的上游授权。请联系上级经营方授权。": {
+    "en": "Your operator lacks access to this model. Ask the parent operator to grant it.",
+    "ja": "このモデルの利用許可がありません。上位事業者に許可を依頼してください。",
+    "ru": "У оператора нет доступа к модели. Обратитесь к вышестоящему оператору.",
+    "hi": "इस मॉडल की अनुमति नहीं है। ऊपर के ऑपरेटर से अनुमति लें।",
+    "ms": "Pengendali anda tiada akses kepada model ini. Minta kebenaran daripada pengendali induk.",
+    "th": "ยังไม่มีสิทธิ์โมเดลนี้ โปรดขอสิทธิ์จากผู้ประกอบการระดับบน"
+  },
+  "资源不存在": {
+    "en": "Resource not found",
+    "ja": "リソースがありません",
+    "ru": "Ресурс не найден",
+    "hi": "संसाधन नहीं मिला",
+    "ms": "Sumber tidak dijumpai",
+    "th": "ไม่พบทรัพยากร"
+  },
+  "累计有偿购买已达到本经营方推广门槛，请查看资格及推广规则。": {
+    "en": "Your total paid purchases have reached this operator’s KOL threshold. Review your eligibility and campaign rules.",
+    "ja": "累計有償購入額が事業者の KOL 基準に達しました。資格と規約を確認してください。",
+    "ru": "Сумма оплаченных покупок достигла порога KOL. Проверьте статус и условия акций.",
+    "hi": "आपकी सशुल्क खरीद KOL सीमा तक पहुँच गई है। पात्रता और प्रचार नियम देखें।",
+    "ms": "Pembelian berbayar terkumpul mencapai ambang KOL pengendali. Semak kelayakan dan peraturan kempen.",
+    "th": "ยอดชำระจริงสะสมถึงเกณฑ์ KOL แล้ว โปรดตรวจสิทธิ์และกติกา"
+  },
+  "注册赠送的 ATG 已到账，永久有效。": {
+    "en": "Your sign-up ATG has been credited and never expires.",
+    "ja": "登録特典の ATG を付与しました。有効期限はありません。",
+    "ru": "Бонусные ATG за регистрацию зачислены и не имеют срока действия.",
+    "hi": "पंजीकरण के ATG जमा हो गए हैं और कभी समाप्त नहीं होंगे।",
+    "ms": "ATG pendaftaran dikreditkan tanpa tarikh luput.",
+    "th": "ได้รับ ATG จากการสมัครแล้ว ไม่มีวันหมดอายุ"
+  },
+  "本次申请金额": {
+    "en": "Amount requested",
+    "ja": "申請額",
+    "ru": "Сумма заявки",
+    "hi": "आवेदन राशि",
+    "ms": "Amaun dipohon",
+    "th": "ยอดที่ขอ"
+  },
+  "拒绝理由：": {
+    "en": "Reason for decline",
+    "ja": "却下理由",
+    "ru": "Причина отказа",
+    "hi": "अस्वीकार करने का कारण",
+    "ms": "Sebab penolakan",
+    "th": "เหตุผลที่ปฏิเสธ"
+  },
+  "开票金额": {
+    "en": "Invoice amount",
+    "ja": "請求金額",
+    "ru": "Сумма счёта",
+    "hi": "इनवॉइस राशि",
+    "ms": "Amaun invois",
+    "th": "ยอดใบแจ้งหนี้"
+  },
+  "拒绝申请": {
+    "en": "Decline request",
+    "ja": "申請を却下",
+    "ru": "Отклонить заявку",
+    "hi": "आवेदन अस्वीकार करें",
+    "ms": "Tolak permohonan",
+    "th": "ปฏิเสธคำขอ"
+  },
+  "拒绝原因": {
+    "en": "Reason for decline",
+    "ja": "却下理由",
+    "ru": "Причина отказа",
+    "hi": "अस्वीकृति का कारण",
+    "ms": "Sebab penolakan",
+    "th": "เหตุผลที่ปฏิเสธ"
+  },
+  "外部 ATG 记账": {
+    "en": "External ATG entry",
+    "ja": "外部 ATG 記帳",
+    "ru": "Внешняя проводка ATG",
+    "hi": "बाहरी ATG प्रविष्टि",
+    "ms": "Catatan ATG luar",
+    "th": "บันทึก ATG ภายนอก"
+  },
+  "可售库存": {
+    "en": "Available stock",
+    "ja": "販売可能在庫",
+    "ru": "Доступный запас",
+    "hi": "उपलब्ध स्टॉक",
+    "ms": "Stok tersedia",
+    "th": "สต็อกพร้อมขาย"
+  },
+  "ATG 佣金": {
+    "en": "ATG commission",
+    "ja": "ATG 報酬",
+    "ru": "Комиссия ATG",
+    "hi": "ATG कमीशन",
+    "ms": "Komisen ATG",
+    "th": "คอมมิชชัน ATG"
+  },
+  "请先处理未完成的购买和异常收款。": {
+    "en": "Resolve open purchases and payment exceptions first.",
+    "ja": "先に未完了の購入と入金の例外を処理してください。",
+    "ru": "Сначала обработайте незакрытые покупки и проблемные платежи.",
+    "hi": "पहले अधूरी खरीद और भुगतान विसंगतियाँ निपटाएँ।",
+    "ms": "Selesaikan pembelian terbuka dan bayaran luar biasa dahulu.",
+    "th": "โปรดจัดการคำสั่งซื้อค้างและยอดรับผิดปกติก่อน"
+  },
+  "佣金须先转余额或完成提现。": {
+    "en": "Convert your commission to usage credit or complete withdrawal first.",
+    "ja": "先に報酬を利用残高へ振り替えるか、出金を完了してください。",
+    "ru": "Сначала переведите комиссию на баланс для вызовов или завершите вывод.",
+    "hi": "पहले कमीशन को कॉल बैलेंस में डालें या निकासी पूरी करें।",
+    "ms": "Pindahkan komisen ke baki penggunaan atau selesaikan pengeluaran dahulu.",
+    "th": "โอนคอมมิชชันไปยังยอดเรียกใช้หรือถอนให้เสร็จก่อน"
+  },
+  "购买或佣金转入的 ATG 需先使用或由本人明确放弃。": {
+    "en": "Use or explicitly waive the ATG from purchases and converted commissions first.",
+    "ja": "購入分と報酬から振り替えた ATG を使い切るか、ご本人が明示的に放棄してください。",
+    "ru": "Используйте или явно откажитесь от ATG из покупок и переведённых комиссий.",
+    "hi": "पहले खरीदे या कमीशन से मिले ATG इस्तेमाल करें या स्पष्ट रूप से छोड़ें।",
+    "ms": "Gunakan atau lepaskan ATG daripada pembelian dan komisen yang dipindahkan secara nyata dahulu.",
+    "th": "ใช้หรือยืนยันสละ ATG จากการซื้อและการโอนคอมมิชชันก่อน"
+  },
+  "剩余外部 ATG 须由经营方处理，或由本人明确放弃。": {
+    "en": "Ask your operator to handle remaining external ATG or explicitly waive it yourself.",
+    "ja": "残りの外部 ATG は事業者に処理を依頼するか、ご本人が明示的に放棄してください。",
+    "ru": "Попросите оператора обработать остаток внешних ATG или явно откажитесь от него.",
+    "hi": "शेष बाहरी ATG के लिए ऑपरेटर से संपर्क करें या स्वयं स्पष्ट रूप से छोड़ें।",
+    "ms": "Minta pengendali mengurus baki ATG luar atau lepaskan sendiri secara nyata.",
+    "th": "ให้ผู้ประกอบการจัดการ ATG ภายนอกที่เหลือหรือยืนยันสละด้วยตนเอง"
+  },
+  "当前客户": {
+    "en": "Current customer",
+    "ja": "現在の顧客",
+    "ru": "Текущий клиент",
+    "hi": "वर्तमान ग्राहक",
+    "ms": "Pelanggan semasa",
+    "th": "ลูกค้าปัจจุบัน"
+  },
+  "正常应计": {
+    "en": "Accrue normally",
+    "ja": "通常付与",
+    "ru": "Начислять",
+    "hi": "सामान्य रूप से जोड़ें",
+    "ms": "Akru seperti biasa",
+    "th": "สะสมตามปกติ"
+  },
+  "暂停应计（可恢复）": {
+    "en": "Pause accrual (reversible)",
+    "ja": "付与を一時停止（再開可）",
+    "ru": "Приостановить (можно возобновить)",
+    "hi": "अर्जन रोकें (फिर शुरू कर सकते हैं)",
+    "ms": "Jeda akruan (boleh disambung)",
+    "th": "หยุดสะสมชั่วคราว (เปิดใหม่ได้)"
+  },
+  "永久停止（不可恢复）": {
+    "en": "Stop permanently (irreversible)",
+    "ja": "永久停止（再開不可）",
+    "ru": "Прекратить навсегда (необратимо)",
+    "hi": "स्थायी रूप से रोकें (अपरिवर्तनीय)",
+    "ms": "Hentikan selamanya (tidak boleh diundur)",
+    "th": "หยุดถาวร (ย้อนกลับไม่ได้)"
+  },
+  "暂缓佣金使用": {
+    "en": "Hold commission use",
+    "ja": "報酬の利用を保留",
+    "ru": "Заблокировать использование комиссии",
+    "hi": "कमीशन उपयोग रोकें",
+    "ms": "Tahan penggunaan komisen",
+    "th": "ระงับการใช้คอมมิชชัน"
+  },
+  "处理说明": {
+    "en": "Handling notes",
+    "ja": "処理内容",
+    "ru": "Пояснение",
+    "hi": "कार्रवाई का विवरण",
+    "ms": "Catatan tindakan",
+    "th": "รายละเอียดการดำเนินการ"
+  },
+  "暂停或永久停止才会阻止后续分佣。": {
+    "en": "Only pausing or stopping accrual prevents future commissions.",
+    "ja": "今後の報酬を止めるには一時停止または永久停止を選択してください。",
+    "ru": "Только пауза или полное отключение прекращают будущие начисления.",
+    "hi": "केवल अर्जन रोकने या स्थायी रूप से बंद करने से आगे का कमीशन बंद होगा।",
+    "ms": "Hanya jeda atau hentian kekal menghalang komisen akan datang.",
+    "th": "การหยุดชั่วคราวหรือถาวรเท่านั้นที่จะหยุดคอมมิชชันในอนาคต"
+  },
+  "已取得的资格、佣金和邀请关系保留。永久停止后不能恢复。": {
+    "en": "Existing qualifications, commissions and referrals are retained. A permanent stop cannot be undone.",
+    "ja": "取得した資格、報酬、紹介関係は保持されます。永久停止は取り消せません。",
+    "ru": "Статус, комиссии и связи сохраняются. Постоянное отключение необратимо.",
+    "hi": "मौजूदा पात्रता, कमीशन और रेफ़रल रहेंगे। स्थायी रोक वापस नहीं ली जा सकती।",
+    "ms": "Kelayakan, komisen dan rujukan sedia ada dikekalkan. Hentian kekal tidak boleh diundur.",
+    "th": "สิทธิ์ คอมมิชชันและการแนะนำเดิมยังอยู่ การหยุดถาวรย้อนกลับไม่ได้"
+  },
+  "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 补充模型参考价与计费单位。可分别设置自动同步间隔，失败时保留上次成功的数据。": {
+    "en": "models.dev provides model names, input and output types and public prices. Bifrost adds reference rates and billing units. Schedule each source separately. Failed syncs keep the last good data.",
+    "ja": "models.dev は公式モデル、入出力の種類、公開価格を提供します。Bifrost は参考価格と課金単位を補います。更新間隔は個別に設定でき、失敗時は前回のデータを維持します。",
+    "ru": "models.dev предоставляет модели, типы данных и опубликованные цены. Bifrost дополняет тарифы и единицы. Задайте интервал для каждого источника. При ошибке предыдущие данные сохраняются.",
+    "hi": "models.dev मूल मॉडल, इनपुट और आउटपुट प्रकार तथा प्रकाशित दरें देता है। Bifrost संदर्भ कीमत और इकाइयाँ जोड़ता है। दोनों का अंतराल अलग तय करें। विफल होने पर पिछला डेटा रहेगा।",
+    "ms": "models.dev membekalkan model asal, jenis input dan output serta harga awam. Bifrost menambah harga rujukan dan unit bil. Jadualkan setiap sumber secara berasingan. Data lama kekal jika gagal.",
+    "th": "models.dev ให้ข้อมูลโมเดล ชนิดอินพุตและเอาต์พุต และราคาสาธารณะ Bifrost เพิ่มราคาอ้างอิงและหน่วยคิดเงิน ตั้งรอบแยกกันได้ หากล้มเหลวจะเก็บข้อมูลล่าสุดที่สำเร็จ"
+  },
+  "提交后，后台更新 Bifrost 参考价目。": {
+    "en": "Bifrost reference rates update in the background after submission.",
+    "ja": "送信後、バックグラウンドで Bifrost の参考価格を更新します。",
+    "ru": "После отправки цены Bifrost обновятся в фоне.",
+    "hi": "सबमिट करने के बाद Bifrost दरें पृष्ठभूमि में अपडेट होंगी।",
+    "ms": "Harga rujukan Bifrost dikemas kini di latar selepas dihantar.",
+    "th": "ระบบจะอัปเดตราคาอ้างอิง Bifrost เบื้องหลังหลังส่งข้อมูล"
+  },
+  "按供应商和服务期间登记实际费用。未登记不影响模型调用。": {
+    "en": "Record actual costs by supplier and service period. Model calls work without cost records.",
+    "ja": "供給元と提供期間ごとに実費を記録します。未登録でもモデルは利用できます。",
+    "ru": "Вносите фактические затраты по поставщикам и периодам. Отсутствие записей не мешает вызовам.",
+    "hi": "आपूर्तिकर्ता और सेवा अवधि के अनुसार वास्तविक लागत दर्ज करें। इसके बिना भी मॉडल कॉल चलेंगी।",
+    "ms": "Rekod kos sebenar mengikut pembekal dan tempoh perkhidmatan. Panggilan model berjalan tanpa rekod kos.",
+    "th": "บันทึกต้นทุนจริงตามผู้ให้บริการและระยะเวลา การไม่บันทึกไม่กระทบการเรียกโมเดล"
+  },
+  "选择已完成的同一币种 ATG 购买订单。": {
+    "en": "Select completed ATG orders in the same currency.",
+    "ja": "同じ通貨の完了した ATG 注文を選択してください。",
+    "ru": "Выберите завершённые заказы ATG в одной валюте.",
+    "hi": "एक मुद्रा के पूरे हुए ATG ऑर्डर चुनें।",
+    "ms": "Pilih pesanan ATG lengkap dalam mata wang sama.",
+    "th": "เลือกคำสั่งซื้อ ATG ที่สำเร็จและใช้สกุลเงินเดียวกัน"
+  },
+  "库存为当前可售数量。调用量和扣费从本月首日 UTC 起统计。": {
+    "en": "Stock shows the amount available now. Calls and charges are counted from the first day of this month in UTC.",
+    "ja": "在庫は現在販売できる数量です。呼び出しと料金は UTC の今月初日から集計します。",
+    "ru": "Показан доступный запас. Вызовы и списания считаются с начала месяца по UTC.",
+    "hi": "स्टॉक वर्तमान उपलब्ध मात्रा है। कॉल और शुल्क इस महीने के पहले दिन से UTC में गिने जाते हैं।",
+    "ms": "Stok ialah kuantiti tersedia sekarang. Panggilan dan caj dikira sejak awal bulan mengikut UTC.",
+    "th": "สต็อกแสดงจำนวนพร้อมขายขณะนี้ จำนวนเรียกและยอดคิดเงินนับตั้งแต่ต้นเดือนตาม UTC"
+  },
+  "收件人": {
+    "en": "Recipient",
+    "ja": "受取人",
+    "ru": "Получатель",
+    "hi": "प्राप्तकर्ता",
+    "ms": "Penerima",
+    "th": "ผู้รับ"
+  },
+  "发送时间": {
+    "en": "Sent at",
+    "ja": "送信日時",
+    "ru": "Время отправки",
+    "hi": "भेजने का समय",
+    "ms": "Masa dihantar",
+    "th": "เวลาส่ง"
+  },
+  "收件人、通知类别、标题和正文": {
+    "en": "Recipient, category, title and message",
+    "ja": "宛先、通知種別、件名と本文",
+    "ru": "Получатель, категория, заголовок и текст",
+    "hi": "प्राप्तकर्ता, श्रेणी, शीर्षक और संदेश",
+    "ms": "Penerima, kategori, tajuk dan mesej",
+    "th": "ผู้รับ ประเภท หัวข้อ และเนื้อหา"
+  },
+  "按日期导出当前经营方的数据，生成后下载 CSV。": {
+    "en": "Select a date range for this operator and download the CSV when ready.",
+    "ja": "この事業者の期間を指定し、作成後に CSV をダウンロードします。",
+    "ru": "Выберите период и скачайте готовый CSV по этому оператору.",
+    "hi": "ऑपरेटर के लिए तारीखें चुनें और तैयार होने पर CSV डाउनलोड करें।",
+    "ms": "Pilih tempoh pengendali ini dan muat turun CSV apabila siap.",
+    "th": "เลือกช่วงวันที่ของผู้ประกอบการนี้แล้วดาวน์โหลด CSV เมื่อพร้อม"
+  },
+  "经营方可售 ATG 库存不足，本次未增加客户余额。": {
+    "en": "Insufficient operator ATG stock. The customer balance was not increased.",
+    "ja": "事業者の ATG 在庫不足のため、顧客残高は増えていません。",
+    "ru": "У оператора недостаточно ATG. Баланс клиента не пополнен.",
+    "hi": "ऑपरेटर का ATG स्टॉक कम है। ग्राहक का बैलेंस नहीं बढ़ाया गया।",
+    "ms": "Stok ATG pengendali tidak mencukupi. Baki pelanggan tidak ditambah.",
+    "th": "สต็อก ATG ไม่พอ ยังไม่ได้เพิ่มยอดให้ลูกค้า"
+  },
+  "还有待完成或关闭的购买订单。": {
+    "en": "Complete or close outstanding purchases.",
+    "ja": "未完了の購入を完了するか閉じてください。",
+    "ru": "Завершите или закройте текущие покупки.",
+    "hi": "लंबित खरीद पूरी या बंद करें।",
+    "ms": "Selesaikan atau tutup pembelian tertunda.",
+    "th": "ดำเนินการซื้อค้างให้เสร็จหรือปิด"
+  },
+  "请先处理异常收款。": {
+    "en": "Resolve payment exceptions first.",
+    "ja": "入金の例外を先に処理してください。",
+    "ru": "Сначала обработайте проблемные платежи.",
+    "hi": "पहले भुगतान विसंगतियाँ निपटाएँ।",
+    "ms": "Selesaikan bayaran luar biasa dahulu.",
+    "th": "จัดการยอดรับผิดปกติก่อน"
+  },
+  "请先完成佣金提现处理。": {
+    "en": "Complete commission withdrawals first.",
+    "ja": "報酬の出金手続きを完了してください。",
+    "ru": "Завершите вывод комиссий.",
+    "hi": "पहले कमीशन निकासी पूरी करें।",
+    "ms": "Selesaikan pengeluaran komisen dahulu.",
+    "th": "ดำเนินการถอนคอมมิชชันให้เสร็จก่อน"
+  },
+  "请等待已受理调用结束。": {
+    "en": "Wait for accepted requests to finish.",
+    "ja": "受理済みの呼び出しが終わるまでお待ちください。",
+    "ru": "Дождитесь завершения принятых вызовов.",
+    "hi": "स्वीकृत कॉल खत्म होने दें।",
+    "ms": "Tunggu panggilan yang diterima selesai.",
+    "th": "รอคำขอที่รับไว้สิ้นสุดก่อน"
+  },
+  "请等待已受理的注册完成。": {
+    "en": "Wait for accepted registrations to finish.",
+    "ja": "受付済みの登録完了をお待ちください。",
+    "ru": "Дождитесь завершения начатой регистрации.",
+    "hi": "स्वीकृत पंजीकरण पूरे होने दें।",
+    "ms": "Tunggu pendaftaran yang diterima selesai.",
+    "th": "รอการลงทะเบียนที่รับไว้เสร็จก่อน"
+  },
+  "统一调用价": {
+    "en": "Platform rate",
+    "ja": "共通利用料金",
+    "ru": "Единый тариф",
+    "hi": "समान कॉल दर",
+    "ms": "Kadar platform",
+    "th": "อัตราใช้กลาง"
+  },
+  "确认冲正本次调用的错误计价。按原扣费记录返还 ATG，购买时已确认的资格和佣金保持不变。": {
+    "en": "Reverse the incorrect model charge and return the ATG originally deducted. Purchase qualifications and commissions will remain unchanged.",
+    "ja": "誤課金を取り消し、元の記録に基づいて ATG を返還します。購入時の資格と報酬は保持されます。",
+    "ru": "Отмените ошибочное списание и верните ATG по исходной записи. Статус и комиссии за покупку не изменятся.",
+    "hi": "गलत कॉल शुल्क पलटकर मूल कटौती के ATG लौटाएँ। खरीद की पात्रता और कमीशन नहीं बदलेंगे।",
+    "ms": "Balikkan caj salah dan pulangkan ATG yang ditolak. Kelayakan dan komisen pembelian kekal.",
+    "th": "กลับรายการที่คิดผิดและคืน ATG ตามยอดเดิม สิทธิ์และคอมมิชชันจากการซื้อไม่เปลี่ยน"
+  },
+  "调用记录": {
+    "en": "Call history",
+    "ja": "呼び出し履歴",
+    "ru": "История вызовов",
+    "hi": "कॉल इतिहास",
+    "ms": "Sejarah panggilan",
+    "th": "ประวัติการเรียก"
+  },
+  "管理订单与模型上架": {
+    "en": "Manage orders and model listings",
+    "ja": "注文とモデル公開の管理",
+    "ru": "Управление заказами и публикацией моделей",
+    "hi": "ऑर्डर और मॉडल सूची सँभालें",
+    "ms": "Urus pesanan dan penyenaraian model",
+    "th": "จัดการคำสั่งซื้อและรายการโมเดล"
+  },
+  "图片生成任务": {
+    "en": "Image generation job",
+    "ja": "画像生成タスク",
+    "ru": "Задание генерации изображений",
+    "hi": "चित्र बनाने का कार्य",
+    "ms": "Tugas penjanaan imej",
+    "th": "งานสร้างรูป"
+  },
+  "库存预警": {
+    "en": "Stock alert",
+    "ja": "在庫警告",
+    "ru": "Оповещение о запасе",
+    "hi": "स्टॉक चेतावनी",
+    "ms": "Amaran stok",
+    "th": "เตือนสต็อก"
+  },
+  "月度分区维护": {
+    "en": "Monthly partition maintenance",
+    "ja": "月次パーティション管理",
+    "ru": "Обслуживание месячных разделов",
+    "hi": "मासिक विभाजन रखरखाव",
+    "ms": "Penyelenggaraan petak bulanan",
+    "th": "ดูแลพาร์ทิชันรายเดือน"
+  },
+  "有偿消费": {
+    "en": "Paid spending",
+    "ja": "有償利用額",
+    "ru": "Оплаченные расходы",
+    "hi": "सशुल्क खर्च",
+    "ms": "Belanja berbayar",
+    "th": "ยอดชำระจริง"
+  },
+  "到账时间": {
+    "en": "Credited at",
+    "ja": "入金日時",
+    "ru": "Время зачисления",
+    "hi": "जमा समय",
+    "ms": "Masa dikreditkan",
+    "th": "เวลารับยอด"
+  },
+  "累计有偿消费": {
+    "en": "Cumulative paid spending",
+    "ja": "累計支払額",
+    "ru": "Сумма оплаченных расходов",
+    "hi": "कुल सशुल्क खर्च",
+    "ms": "Belanja berbayar terkumpul",
+    "th": "ยอดชำระจริงสะสม"
+  },
+  "KOL 资格": {
+    "en": "KOL status",
+    "ja": "KOL 資格",
+    "ru": "Статус KOL",
+    "hi": "KOL पात्रता",
+    "ms": "Kelayakan KOL",
+    "th": "สิทธิ์ KOL"
+  },
+  "推广功能": {
+    "en": "Promotion status",
+    "ja": "紹介機能",
+    "ru": "Статус продвижения",
+    "hi": "प्रचार स्थिति",
+    "ms": "Status promosi",
+    "th": "สถานะการโปรโมต"
+  },
+  "佣金提取": {
+    "en": "Commission withdrawal",
+    "ja": "報酬の出金",
+    "ru": "Вывод комиссии",
+    "hi": "कमीशन निकासी",
+    "ms": "Pengeluaran komisen",
+    "th": "ถอนค่าคอมมิชชัน"
+  },
+  "实付金额": {
+    "en": "Amount paid",
+    "ja": "実際の支払額",
+    "ru": "Фактически оплачено",
+    "hi": "भुगतान की गई राशि",
+    "ms": "Amaun dibayar",
+    "th": "ยอดชำระจริง"
+  },
+  "合作合同加密保存，建立合作时可选择已上传的合同。仅供货方和关联采购方可查看。": {
+    "en": "Contracts are encrypted. Choose an uploaded file when you set up the partnership. Only the supplier and the linked buyer can view it.",
+    "ja": "契約書は暗号化して保存されます。提携時にアップロード済みの契約書を選べます。供給者と関連付けられた購入者のみ閲覧できます。",
+    "ru": "Договоры хранятся в зашифрованном виде. При оформлении сотрудничества можно выбрать загруженный файл. Просмотр доступен только поставщику и связанному покупателю.",
+    "hi": "अनुबंध एन्क्रिप्ट करके रखे जाते हैं। साझेदारी बनाते समय अपलोड किया गया अनुबंध चुन सकते हैं। केवल आपूर्तिकर्ता और उससे जुड़ा खरीदार इसे देख सकते हैं।",
+    "ms": "Kontrak disimpan secara tersulit. Pilih kontrak yang dimuat naik semasa mewujudkan kerjasama. Hanya pembekal dan pembeli yang berkaitan boleh melihatnya.",
+    "th": "สัญญาจะถูกจัดเก็บแบบเข้ารหัส เลือกไฟล์ที่อัปโหลดไว้เมื่อเริ่มความร่วมมือได้ เฉพาะผู้จัดหาและผู้ซื้อที่เชื่อมโยงกันเท่านั้นที่ดูได้"
+  },
+  "查看全部记录": {
+    "en": "View all records",
+    "ja": "すべての記録を見る",
+    "ru": "Все записи",
+    "hi": "सभी रिकॉर्ड देखें",
+    "ms": "Lihat semua rekod",
+    "th": "ดูรายการทั้งหมด"
+  },
+  "佣金转入剩余": {
+    "en": "Remaining converted commission",
+    "ja": "振替済み報酬の残高",
+    "ru": "Остаток переведённых комиссионных",
+    "hi": "बदले गए कमीशन का शेष",
+    "ms": "Baki komisen yang dipindahkan",
+    "th": "ยอดคงเหลือจากการโอนค่าคอมมิชชัน"
+  },
+  "期初库存调整": {
+    "en": "Opening stock adjustment",
+    "ja": "期首在庫調整",
+    "ru": "Корректировка начального запаса",
+    "hi": "प्रारंभिक स्टॉक समायोजन",
+    "ms": "Pelarasan stok awal",
+    "th": "ปรับยอดสต็อกยกมา"
+  },
+  "销售出库": {
+    "en": "Stock issued for a sale",
+    "ja": "販売による出庫",
+    "ru": "Списание при продаже",
+    "hi": "बिक्री पर स्टॉक जारी",
+    "ms": "Stok keluar untuk jualan",
+    "th": "ตัดสต็อกเมื่อขาย"
+  },
+  "供货出库": {
+    "en": "Stock supplied",
+    "ja": "供給による出庫",
+    "ru": "Передача запаса покупателю",
+    "hi": "आपूर्ति के लिए स्टॉक जारी",
+    "ms": "Stok dibekalkan",
+    "th": "จ่ายสต็อกให้ผู้ซื้อ"
+  },
+  "供货冲正": {
+    "en": "Supply reversal",
+    "ja": "供給の訂正",
+    "ru": "Сторно поставки",
+    "hi": "आपूर्ति प्रविष्टि वापस",
+    "ms": "Pembalikan bekalan",
+    "th": "กลับรายการจ่ายสต็อก"
+  },
+  "采购冲正": {
+    "en": "Purchase reversal",
+    "ja": "仕入れの訂正",
+    "ru": "Сторно закупки",
+    "hi": "खरीद प्रविष्टि वापस",
+    "ms": "Pembalikan pembelian",
+    "th": "กลับรายการจัดซื้อ"
+  },
+  "外部 ATG 发放": {
+    "en": "External ATG credited",
+    "ja": "外部 ATG 付与",
+    "ru": "Начисление внешних ATG",
+    "hi": "बाहरी ATG जोड़े गए",
+    "ms": "ATG luaran dikreditkan",
+    "th": "เพิ่ม ATG จากภายนอก"
+  },
+  "外部 ATG 收回": {
+    "en": "External ATG reclaimed",
+    "ja": "外部 ATG 回収",
+    "ru": "Возврат внешних ATG",
+    "hi": "बाहरी ATG वापस लिए गए",
+    "ms": "ATG luaran diambil semula",
+    "th": "เรียกคืน ATG ภายนอก"
+  },
+  "接管库存转入": {
+    "en": "Stock received on takeover",
+    "ja": "引継ぎによる入庫",
+    "ru": "Запас принят при передаче дел",
+    "hi": "हस्तांतरण में स्टॉक मिला",
+    "ms": "Stok diterima semasa pengambilalihan",
+    "th": "รับโอนสต็อกเมื่อรับช่วง"
+  },
+  "接管库存转出": {
+    "en": "Stock transferred on takeover",
+    "ja": "引継ぎによる出庫",
+    "ru": "Запас передан при передаче дел",
+    "hi": "हस्तांतरण में स्टॉक भेजा गया",
+    "ms": "Stok dipindahkan semasa pengambilalihan",
+    "th": "โอนสต็อกออกเมื่อส่งมอบ"
+  },
+  "经营方已建立。请邀请首位负责人，再办理供货和模型池授权。": {
+    "en": "Operator created. Invite the first owner, then supply ATG and authorize model pools.",
+    "ja": "運営者を作成しました。最初の責任者を招待し、ATG の供給とモデルプールの利用許可を行ってください。",
+    "ru": "Оператор создан. Пригласите первого руководителя, затем передайте ATG и откройте доступ к пулам моделей.",
+    "hi": "संचालक बना दिया गया है। पहले स्वामी को आमंत्रित करें, फिर ATG की आपूर्ति करें और मॉडल पूल की अनुमति दें।",
+    "ms": "Pengendali telah dicipta. Jemput pemilik pertama, kemudian bekalkan ATG dan benarkan akses kepada kumpulan model.",
+    "th": "สร้างผู้ดำเนินการแล้ว เชิญเจ้าของคนแรก จากนั้นจ่าย ATG และอนุญาตให้ใช้พูลโมเดล"
+  },
+  "查看 ATG 账户、预留和记账流水。": {
+    "en": "Review ATG accounts, holds and ledger entries.",
+    "ja": "ATG 口座、確保額、仕訳を確認します。",
+    "ru": "Просмотр счетов ATG, резервов и проводок.",
+    "hi": "ATG खाते, आरक्षित राशि और लेनदेन देखें।",
+    "ms": "Semak akaun ATG, amaun tertahan dan catatan lejar.",
+    "th": "ดูบัญชี ATG ยอดกันไว้ และรายการบัญชี"
+  },
+  "营业开关": {
+    "en": "Business controls",
+    "ja": "営業設定",
+    "ru": "Управление операциями",
+    "hi": "कारोबार नियंत्रण",
+    "ms": "Kawalan operasi",
+    "th": "เปิดหรือปิดการดำเนินงาน"
+  },
+  "本人明确放弃剩余购买、赠送和外部 ATG 的确认（可选）": {
+    "en": "Confirmation to give up remaining purchased, gifted and external ATG (optional)",
+    "ja": "購入・付与・外部 ATG の残高を放棄する確認（任意）",
+    "ru": "Подтверждение отказа от остатка купленных, подарочных и внешних ATG (необязательно)",
+    "hi": "खरीदे, उपहार और बाहरी ATG का शेष छोड़ने की पुष्टि (वैकल्पिक)",
+    "ms": "Pengesahan untuk melepaskan baki ATG yang dibeli, diberi dan diterima daripada pihak luar (pilihan)",
+    "th": "ยืนยันการสละ ATG คงเหลือจากการซื้อ ของขวัญ และภายนอก (ไม่บังคับ)"
+  },
+  "留空会保留全部 ATG。填写表示本人明确放弃剩余 ATG。": {
+    "en": "Leave blank to keep all ATG. Entering a confirmation waives your remaining ATG.",
+    "ja": "空欄にすると全額を保持します。入力すると残りの ATG を放棄します。",
+    "ru": "Оставьте поле пустым, чтобы сохранить все ATG. Подтверждение означает отказ от остатка ATG.",
+    "hi": "सभी ATG रखने के लिए खाली छोड़ें। पुष्टि भरने पर आप शेष ATG छोड़ देंगे।",
+    "ms": "Kosongkan untuk menyimpan semua ATG. Dengan mengisi pengesahan ini, anda melepaskan baki ATG.",
+    "th": "เว้นว่างเพื่อเก็บ ATG ไว้ทั้งหมด การกรอกคำยืนยันคือการสละ ATG ที่เหลือ"
+  },
+  "本人明确放弃购买、赠送和外部 ATG 的确认": {
+    "en": "Confirm waiver of purchased, gifted and external ATG",
+    "ja": "購入・付与・外部 ATG の放棄を確認",
+    "ru": "Подтверждаю отказ от купленных, подарочных и внешних ATG",
+    "hi": "खरीदे, उपहार और बाहरी ATG छोड़ने की पुष्टि करें",
+    "ms": "Sahkan pelepasan ATG pembelian, hadiah dan luaran",
+    "th": "ยืนยันสละ ATG จากการซื้อ ของขวัญ และภายนอก"
+  },
+  "仅注销清算中可执行。将撤销全部未使用的购买、赠送和外部 ATG。系统保留本次放弃的记录。": {
+    "en": "Available only during account closure. All unused purchased, gifted and external ATG will be cancelled. This waiver will be recorded.",
+    "ja": "退会精算中のみ実行できます。購入・付与・外部 ATG の未使用分をすべて取り消し、放棄の記録を残します。",
+    "ru": "Доступно только при закрытии аккаунта. Все неиспользованные купленные, подарочные и внешние ATG будут аннулированы. Отказ будет зафиксирован.",
+    "hi": "केवल खाता बंद करने के दौरान। खरीदे गए, उपहार और बाहरी सभी अप्रयुक्त ATG रद्द होंगे। इसका रिकॉर्ड रखा जाएगा।",
+    "ms": "Hanya semasa penutupan akaun. Semua baki ATG pembelian, hadiah dan luaran akan dibatalkan. Pelepasan ini akan direkodkan.",
+    "th": "ทำได้เฉพาะระหว่างการปิดบัญชี จะยกเลิก ATG ที่ไม่ได้ใช้จากการซื้อ ของขวัญ และภายนอกทั้งหมด พร้อมเก็บบันทึกการสละสิทธิ์"
+  },
+  "合作类型、经营方名称、实际经营主体；OEM 另填品牌名称。可选合作约定、退出规则和合同。供货关系随创建生效，营业项目仍须单独开放。": {
+    "en": "Enter the partnership type, operator and legal entity. OEMs also need a brand name. Terms, exit rules and contracts are optional. The supply relationship starts immediately. Enable each business separately.",
+    "ja": "提携形態、運営者名、運営主体を入力します。OEM はブランド名も必要です。提携条件、終了規則、契約は任意です。供給関係は作成時に有効となり、各事業は個別に開始します。",
+    "ru": "Укажите тип сотрудничества, оператора и юридическое лицо. Для OEM нужно также название бренда. Условия, правила выхода и договор необязательны. Поставки доступны сразу. Каждое направление включается отдельно.",
+    "hi": "साझेदारी का प्रकार, संचालक और कानूनी संस्था दर्ज करें। OEM के लिए ब्रांड भी दें। शर्तें, निकास नियम और अनुबंध वैकल्पिक हैं। आपूर्ति संबंध तुरंत शुरू होता है। हर सेवा अलग से चालू करें।",
+    "ms": "Isikan jenis kerjasama, pengendali dan entiti sah. OEM juga perlu nama jenama. Syarat, peraturan keluar dan kontrak adalah pilihan. Hubungan bekalan bermula serta-merta. Aktifkan setiap perkhidmatan secara berasingan.",
+    "th": "กรอกประเภทความร่วมมือ ชื่อผู้ดำเนินการและนิติบุคคล สำหรับ OEM ให้ระบุแบรนด์ด้วย ข้อตกลง เงื่อนไขการออกและสัญญาเป็นทางเลือก ความสัมพันธ์ด้านการจัดหามีผลทันที เปิดแต่ละบริการแยกกัน"
+  },
+  "所选 API Key 的模型范围不包含此模型。": {
+    "en": "This model is outside the selected API Key's scope.",
+    "ja": "選択した API Key の対象にこのモデルは含まれません。",
+    "ru": "Выбранный API Key не разрешает эту модель.",
+    "hi": "चयनित API Key में यह मॉडल शामिल नहीं है।",
+    "ms": "Model ini di luar skop API Key yang dipilih.",
+    "th": "โมเดลนี้อยู่นอกขอบเขตของ API Key ที่เลือก"
+  },
+  "所选 API Key 不可用，请选择当前账号的有效 Key。": {
+    "en": "The selected API Key is unavailable. Choose an active Key for this account.",
+    "ja": "選択した API Key は利用できません。このアカウントの有効な Key を選んでください。",
+    "ru": "Выбранный API Key недоступен. Выберите активный ключ этого аккаунта.",
+    "hi": "चयनित API Key उपलब्ध नहीं है। इस खाते की सक्रिय Key चुनें।",
+    "ms": "API Key yang dipilih tidak tersedia. Pilih Key aktif untuk akaun ini.",
+    "th": "ใช้ API Key นี้ไม่ได้ โปรดเลือก Key ที่ใช้งานได้ของบัญชีนี้"
+  },
+  "用途": {
+    "en": "Purpose",
+    "ja": "用途",
+    "ru": "Назначение",
+    "hi": "उद्देश्य",
+    "ms": "Tujuan",
+    "th": "วัตถุประสงค์"
+  },
+  "付款时间": {
+    "en": "Payment time",
+    "ja": "支払日時",
+    "ru": "Время платежа",
+    "hi": "भुगतान का समय",
+    "ms": "Masa bayaran",
+    "th": "เวลาชำระ"
+  },
+  "KOL 达标门槛": {
+    "en": "KOL qualification threshold",
+    "ja": "KOL 資格基準",
+    "ru": "Порог получения статуса KOL",
+    "hi": "KOL पात्रता सीमा",
+    "ms": "Ambang kelayakan KOL",
+    "th": "เกณฑ์คุณสมบัติ KOL"
+  },
+  "ATG 数量": {
+    "en": "ATG quantity",
+    "ja": "ATG 数量",
+    "ru": "Количество ATG",
+    "hi": "ATG की मात्रा",
+    "ms": "Kuantiti ATG",
+    "th": "จำนวน ATG"
+  },
+  "模型池 {name} 的上架状态变更计划于 {date} 生效。": {
+    "en": "The listing status of model pool {name} will change on {date}.",
+    "ja": "モデルプール {name} の公開状態は {date} に変わります。",
+    "ru": "Статус публикации пула {name} изменится {date}.",
+    "hi": "मॉडल पूल {name} की उपलब्धता {date} को बदलेगी।",
+    "ms": "Status penyenaraian kumpulan model {name} akan berubah pada {date}.",
+    "th": "สถานะการเปิดให้ใช้พูลโมเดล {name} จะเปลี่ยนเมื่อ {date}"
+  },
+  "模型池 {name} 的授权状态变更计划于 {date} 生效。": {
+    "en": "Access to model pool {name} will change on {date}.",
+    "ja": "モデルプール {name} の利用許可は {date} に変わります。",
+    "ru": "Права доступа к пулу {name} изменятся {date}.",
+    "hi": "मॉडल पूल {name} की अनुमति {date} को बदलेगी।",
+    "ms": "Akses kepada kumpulan model {name} akan berubah pada {date}.",
+    "th": "สิทธิ์การใช้พูลโมเดล {name} จะเปลี่ยนเมื่อ {date}"
+  },
+  "请求内容过大": {
+    "en": "The request is too large.",
+    "ja": "リクエストが大きすぎます。",
+    "ru": "Слишком большой запрос.",
+    "hi": "अनुरोध बहुत बड़ा है।",
+    "ms": "Permintaan terlalu besar.",
+    "th": "คำขอมีขนาดใหญ่เกินไป"
+  },
+  "结果暂不可用，请使用原请求编号重试": {
+    "en": "Result unavailable. Retry with the original request ID.",
+    "ja": "結果を取得できません。元のリクエスト ID で再試行してください。",
+    "ru": "Результат пока недоступен. Повторите с исходным ID запроса.",
+    "hi": "परिणाम अभी उपलब्ध नहीं है। मूल अनुरोध आईडी से दोबारा प्रयास करें।",
+    "ms": "Hasil belum tersedia. Cuba semula dengan ID permintaan asal.",
+    "th": "ผลลัพธ์ยังไม่พร้อม โปรดลองอีกครั้งโดยใช้รหัสคำขอเดิม"
+  },
+  "外部可用额度不足，本次未扣减": {
+    "en": "Insufficient available external ATG. Nothing was deducted.",
+    "ja": "外部 ATG が不足しています。引き落としは行われませんでした。",
+    "ru": "Недостаточно доступных внешних ATG. Списания не было.",
+    "hi": "पर्याप्त बाहरी ATG नहीं हैं। कुछ नहीं काटा गया।",
+    "ms": "ATG luaran tidak mencukupi. Tiada potongan dibuat.",
+    "th": "ATG ภายนอกที่ใช้ได้ไม่พอ ไม่มีการหักยอด"
+  },
+  "请使用 WebSocket 连接": {
+    "en": "Use a WebSocket connection.",
+    "ja": "WebSocket 接続を使用してください。",
+    "ru": "Используйте WebSocket.",
+    "hi": "WebSocket कनेक्शन का उपयोग करें।",
+    "ms": "Gunakan sambungan WebSocket.",
+    "th": "โปรดเชื่อมต่อด้วย WebSocket"
+  },
+  "下单后请在 15 分钟内完成付款。ATG 到账后永久有效，不支持退款。": {
+    "en": "Pay within 15 minutes of placing your order. Credited ATG never expires and is non-refundable.",
+    "ja": "注文後15分以内にお支払いください。付与されたATGは無期限で、返金はできません。",
+    "ru": "Оплатите заказ в течение 15 минут. Срок действия зачисленных ATG не ограничен. Возврат не предусмотрен.",
+    "hi": "ऑर्डर करने के 15 मिनट के भीतर भुगतान करें। जमा हुए ATG की कोई समाप्ति तिथि नहीं है और उनका रिफ़ंड नहीं मिलता।",
+    "ms": "Bayar dalam masa 15 minit selepas membuat pesanan. ATG yang dikreditkan tidak luput dan tidak boleh dikembalikan.",
+    "th": "โปรดชำระเงินภายใน 15 นาทีหลังสั่งซื้อ ATG ที่ได้รับไม่มีวันหมดอายุและขอคืนเงินไม่ได้"
+  },
+  "请在下单后 15 分钟内完成付款。": {
+    "en": "Pay within 15 minutes of placing your order.",
+    "ja": "注文後15分以内にお支払いください。",
+    "ru": "Оплатите заказ в течение 15 минут после оформления.",
+    "hi": "ऑर्डर करने के 15 मिनट के भीतर भुगतान करें।",
+    "ms": "Bayar dalam masa 15 minit selepas membuat pesanan.",
+    "th": "โปรดชำระเงินภายใน 15 นาทีหลังสั่งซื้อ"
+  },
+  "停用所有模型 Key，保留 ATG、推广资格和佣金。恢复使用后需手动重新启用 Key。": {
+    "en": "All model keys will be disabled. You keep your ATG, referral eligibility and commissions. Re-enable keys manually after resuming service.",
+    "ja": "すべてのモデルキーを無効にします。ATG、紹介資格、報酬は保持されます。利用再開後にキーを手動で有効にしてください。",
+    "ru": "Все ключи моделей будут отключены. ATG, права на продвижение и комиссии сохранятся. После возобновления работы включите ключи вручную.",
+    "hi": "सभी मॉडल कुंजियाँ बंद हो जाएँगी। ATG, प्रचार पात्रता और कमीशन बने रहेंगे। सेवा फिर शुरू करने पर कुंजियाँ खुद चालू करें।",
+    "ms": "Semua kunci model akan dinyahaktifkan. ATG, kelayakan promosi dan komisen dikekalkan. Aktifkan semula kunci secara manual apabila menyambung perkhidmatan.",
+    "th": "ระบบจะปิดคีย์โมเดลทั้งหมด โดยเก็บ ATG สิทธิ์โปรโมตและค่าคอมมิชชันไว้ เมื่อกลับมาใช้งานให้เปิดคีย์ด้วยตนเอง"
+  },
+  "注销前须处理未完成的订单和收款，结清佣金。开始注销后将停止模型调用和后续分佣。": {
+    "en": "Resolve all outstanding orders, payments and commissions before closing your account. Model calls and future commissions stop when closure starts.",
+    "ja": "退会前に未処理の注文と入金を確認し、報酬を精算してください。退会手続きの開始後はモデルの利用と新たな報酬の付与が停止します。",
+    "ru": "До закрытия аккаунта завершите заказы и расчёты по платежам и комиссиям. С начала закрытия вызовы моделей и начисление комиссий прекращаются.",
+    "hi": "खाता बंद करने से पहले लंबित ऑर्डर, भुगतान और कमीशन का निपटारा करें। प्रक्रिया शुरू होते ही मॉडल कॉल और नया कमीशन बंद हो जाएँगे।",
+    "ms": "Selesaikan pesanan, bayaran dan komisen tertunggak sebelum menutup akaun. Panggilan model dan komisen baharu berhenti apabila proses penutupan bermula.",
+    "th": "ก่อนปิดบัญชีให้จัดการคำสั่งซื้อ การรับเงินและค่าคอมมิชชันที่ค้างอยู่ เมื่อเริ่มปิดบัญชีจะเรียกโมเดลและรับค่าคอมมิชชันใหม่ไม่ได้"
+  },
+  "公开模型 {id} 的变更计划于 {date} 生效。请在模型目录查看变更。已受理请求按原规则结算。": {
+    "en": "Changes to {id} take effect on {date}. See the model catalog for details. Accepted requests keep their original rates.",
+    "ja": "公開モデル {id} の変更は {date} に適用されます。詳細はモデル一覧をご覧ください。受付済みのリクエストには従来の料金が適用されます。",
+    "ru": "Изменения модели {id} вступят в силу {date}. Подробности в каталоге. Для принятых запросов сохраняются прежние тарифы.",
+    "hi": "मॉडल {id} में बदलाव {date} से लागू होंगे। मॉडल सूची देखें। स्वीकार किए गए अनुरोधों पर पुरानी दरें लगेंगी।",
+    "ms": "Perubahan pada model {id} berkuat kuasa pada {date}. Semak katalog model. Permintaan yang diterima kekal pada kadar asal.",
+    "th": "การเปลี่ยนแปลงโมเดล {id} มีผลวันที่ {date} ดูรายละเอียดในแค็ตตาล็อก คำขอที่รับแล้วใช้อัตราเดิม"
+  }
+}

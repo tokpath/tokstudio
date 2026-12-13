@@ -103,6 +103,10 @@ func elevenLabsSpeechInput(voiceID, rawQuery string, body []byte) (modelruntime.
 		return modelruntime.Request{}, modelruntime.ErrInvalidRequest
 	}
 	fields, err := strictModelObject(body, elevenLabsSpeechFields)
+	direct := errors.Is(err, modelruntime.ErrUnsupported)
+	if direct {
+		err = json.Unmarshal(body, &fields)
+	}
 	if err != nil {
 		return modelruntime.Request{}, modelruntime.ErrInvalidRequest
 	}
@@ -123,6 +127,10 @@ func elevenLabsSpeechInput(voiceID, rawQuery string, body []byte) (modelruntime.
 	input, err := modelruntime.DecodeProtocol(uuid.NewString(), modelruntime.Speech, canonical)
 	if err != nil {
 		return modelruntime.Request{}, err
+	}
+	if direct {
+		err = input.SetDirectBody(modelruntime.ProtocolElevenLabsSpeech, body)
+		return input, err
 	}
 	if err := input.SetNativeBody(modelruntime.ProtocolElevenLabsSpeech, body); err != nil {
 		return modelruntime.Request{}, err

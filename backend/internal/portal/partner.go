@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/tokpath/tokstudio/backend/internal/atg"
 	"io"
 	"net/http"
 	"reflect"
@@ -16,8 +17,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
@@ -56,16 +55,16 @@ func partnerFailure(err error) partnerError {
 	switch {
 	case errors.Is(err, organization.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound):
 		return *partnerNotFound()
-	case errors.Is(err, organization.ErrInvalidInput), errors.Is(err, commerce.ErrInvalidInput), errors.Is(err, ledger.ErrAmount), errors.Is(err, ledger.ErrPeriod), errors.Is(err, usage.ErrKey):
+	case errors.Is(err, organization.ErrInvalidInput), errors.Is(err, ledger.ErrAmount), errors.Is(err, ledger.ErrPeriod), errors.Is(err, usage.ErrKey):
 		return partnerError{Status: 400, Code: "invalid_params", Message: "请求参数格式错误或超出限制"}
 	case errors.Is(err, organization.ErrForbidden), errors.Is(err, organization.ErrFrozen), errors.Is(err, organization.ErrBusinessClosed), errors.Is(err, ledger.ErrMonetaryNotReady):
 		return partnerError{Status: 403, Code: "forbidden", Message: "当前经营状态或权限不允许本次操作"}
-	case errors.Is(err, organization.ErrConflict), errors.Is(err, commerce.ErrConflict):
+	case errors.Is(err, organization.ErrConflict):
 		return partnerError{Status: 409, Code: "conflict", Message: "当前记录与请求存在冲突"}
 	case errors.Is(err, usage.ErrConflict):
 		return partnerError{Status: 409, Code: "state_conflict", Message: "当前对象状态不允许本次操作"}
-	case errors.Is(err, cooperation.ErrCoverage):
-		return partnerError{Status: 409, Code: "insufficient_sales_capacity", Message: "可售额度不足，本次未发放。"}
+	case errors.Is(err, atg.ErrStock):
+		return partnerError{Status: 409, Code: "insufficient_sales_capacity", Message: "经营方可售 ATG 库存不足，本次未增加客户余额。"}
 	case errors.Is(err, incentives.ErrNotReady), errors.Is(err, context.DeadlineExceeded):
 		return partnerError{Status: 503, Code: "service_unavailable", Message: "临时服务不可用，请稍后重试。", Retryable: true}
 	default:

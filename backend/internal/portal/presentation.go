@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/gin-gonic/gin"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"strings"
 )
 
@@ -25,12 +24,6 @@ func (a *Application) resourceResponse(c *gin.Context, p gin.H) {
 }
 func (a *Application) prepareResourcePage(c *gin.Context, p gin.H, resource string) {
 	prepareResourceFilters(c, p, resource)
-	settlementCurrency := ""
-	if a.DB != nil {
-		if settings, err := ledger.GetMonetary(c.Request.Context(), a.DB); err == nil {
-			settlementCurrency = settings.Currency
-		}
-	}
 	scope := "/api/v1/me"
 	if c.Param("operatorId") != "" {
 		scope = "/api/v1/operators/" + c.Param("operatorId")
@@ -64,29 +57,8 @@ func (a *Application) prepareResourcePage(c *gin.Context, p gin.H, resource stri
 				}
 				ops[i].Fields = details
 			}
-			if resource == "payment-methods" && ops[i].Name == "configure" && a.Config.TestLoopback {
-				ops[i].Fields = append(ops[i].Fields, optional("api_base_url", "独立协议测试地址（仅隔离测试）", "text"))
-			}
 			for j := range ops[i].Fields {
 				f := &ops[i].Fields[j]
-				if f.Name == "currency" && f.Default == nil && settlementCurrency != "" {
-					f.Default = settlementCurrency
-				}
-				if ops[i].Name == "receipt" && strings.HasSuffix(ops[i].Path, "/payments") && settlementCurrency != "" &&
-					(f.Name == "original_amount" || f.Name == "settlement_evidence") {
-					f.VisibleWhen = &fieldVisibility{Not: true, Field: "currency", Values: []string{settlementCurrency}}
-				}
-				// The application already fixed the settlement net. Paying in that
-				// currency records the net itself, so both payout wallets hide the
-				// amount and its link until the operator changes the currency.
-				if (resource == "withdrawals" || resource == "balance-withdrawals") && (f.Name == "original_amount" || f.Name == "valuation_evidence") && settlementCurrency != "" && f.VisibleWhen == nil {
-					f.VisibleWhen = &fieldVisibility{Not: true, Field: "currency", Values: []string{settlementCurrency}}
-				}
-				if resource == "refunds" && ops[i].Name == "verify_manual" && f.Name == "amount" && settlementCurrency != "" {
-					f.Required = true
-					f.VisibleWhen = &fieldVisibility{Not: true, Field: "currency", Values: []string{settlementCurrency}}
-					f.Help = "用结算币种足额付款时，系统直接记录应退金额；跨币付款填写实际付出的原币金额。"
-				}
 				if f.Name == "delivery_mode" && !a.operatorMailAvailable(c) {
 					options := []gin.H{}
 					for _, option := range f.Options {
@@ -107,7 +79,7 @@ func (a *Application) prepareResourcePage(c *gin.Context, p gin.H, resource stri
 					}
 					// Nested configuration fields already carry their own policy CAS;
 					// the first business record is not that configuration's version.
-					if (f.Name == "expected_version" || f.Name == "version") && key == "operations" && contains([]string{"commissions", "business-status", "branding", "channel-themes", "coverage"}, resource) {
+					if (f.Name == "expected_version" || f.Name == "version") && key == "operations" && contains([]string{"business-status", "branding", "channel-themes"}, resource) {
 						f.Default = version
 					}
 				}
@@ -119,64 +91,25 @@ func (a *Application) prepareResourcePage(c *gin.Context, p gin.H, resource stri
 					lookup = "contracts"
 				case "target_operator_id":
 					lookup = "branding-brands"
-				case "package_id", "plan_id":
-					lookup = "plans"
 				case "scope_id":
 					lookup = "scope-subjects"
 				case "customer_id":
 					lookup = "customers"
 				case "lines.0.order_id":
 					lookup = "invoice-orders"
-				case "order_id":
-					lookup = "orders"
-				case "receipt_id", "lines.0.receipt_id", "proof.receipt_id":
-					lookup = "receipts"
 				case "buyer_id", "channel_id":
 					lookup = "buyers"
 				case "supplier_id":
 					lookup = "suppliers"
-				case "quote_id":
-					lookup = "purchase-quotes"
-				case "campaign_id", "merchant_campaign_id", "kol_campaign_id":
-					lookup = "campaigns"
-				case "merchant_id":
-					lookup = "merchants"
-					if resource == "procurement" {
-						lookup = "supplier-methods"
-					}
 				case "id":
-					if resource == "payment-methods" {
-						lookup = "merchants"
-					} else if resource == "providers" {
+					if resource == "providers" {
 						lookup = "credentials"
 					}
 				}
 				if lookup != "" && f.Kind != "hidden" {
 					f.LookupURL = scope + "/references/" + lookup
-					if resource == "refunds" && ops[i].Name == "procurement_nondelivery" && lookup == "orders" {
-						f.LookupURL += "?purpose=procurement-refund"
-					}
-					if lookup == "orders" && (strings.HasSuffix(ops[i].Path, "/payments") || strings.HasSuffix(ops[i].Path, "/allocate") && strings.Contains(ops[i].Path, "/payments/")) {
-						f.LookupURL += "?purpose=collection"
-					}
-					if f.Name == "kol_campaign_id" {
-						f.LookupURL += "?campaign_kind=kol"
-					}
-					if (resource == "procurement" || resource == "payments" || resource == "order-context") && lookup == "receipts" {
-						f.LookupURL += "?whole=true"
-					}
 					f.Label = strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(f.Label, " ID", ""), "ID", ""), "编号", "")
 
-				}
-				if resource == "payment-methods" && strings.HasPrefix(f.Name, "credentials.") {
-					name := strings.TrimPrefix(f.Name, "credentials.")
-					for _, material := range paymentMaterials {
-						if material.Key == name {
-							f.Label = material.Label
-							f.VisibleWhen = &fieldVisibility{Field: "driver", Values: material.Drivers}
-							break
-						}
-					}
 				}
 			}
 		}
@@ -220,25 +153,12 @@ type fieldVisibility struct {
 	Field          string   `json:"field"`
 	Values         []string `json:"values"`
 }
-type paymentMaterial struct {
-	Key, Label string
-	Drivers    []string
-}
-
-var paymentMaterials = []paymentMaterial{
-	{"currency", "收款币种（大写，例如USD/CNY）", []string{"stripe", "manual"}}, {"recipient_reference", "线下收款信息（可选）", []string{"manual"}}, {"instructions", "对付款人展示的付款说明", []string{"manual"}},
-	{"secret_key", "Stripe服务端密钥", []string{"stripe"}}, {"publishable_key", "Stripe可发布密钥", []string{"stripe"}}, {"webhook_secret", "Stripe回调签名密钥", []string{"stripe"}},
-	{"app_id", "商户应用App ID", []string{"alipay", "wechat"}}, {"app_private_key", "支付宝应用RSA2私钥PEM", []string{"alipay"}}, {"alipay_public_key", "支付宝验签公钥PEM", []string{"alipay"}}, {"seller_id", "支付宝签约卖家ID", []string{"alipay"}},
-	{"mch_id", "微信支付商户号", []string{"wechat"}}, {"merchant_api_private_key", "微信商户API私钥PEM", []string{"wechat"}}, {"cert_serial", "微信商户证书序列号", []string{"wechat"}}, {"api_v3_key", "微信API v3加密密钥", []string{"wechat"}}, {"wechat_public_key", "微信平台验签公钥PEM", []string{"wechat"}}, {"public_key_id", "微信平台公钥ID", []string{"wechat"}},
-	{"kvoucher_api_key", "KVoucher API Key", []string{"kvoucher"}}, {"kvoucher_api_secret", "KVoucher API Secret", []string{"kvoucher"}},
-}
-var _ fmt.Stringer
 
 // These sources load their complete authorized scope. Filtering them here is
 // equivalent to a database predicate before pagination. Bounded or paged sources
 // must declare their own capabilities only after applying predicates in SQL.
 func prepareResourceFilters(c *gin.Context, p gin.H, resource string) {
-	complete := c.Param("operatorId") != "" && contains([]string{"plans", "payment-methods", "operators", "marketing", "commissions", "business-status", "staff", "catalog", "providers", "routes", "pricing", "coverage", "mail", "branding", "channel-themes", "domains", "alerts", "overview"}, resource)
+	complete := c.Param("operatorId") != "" && contains([]string{"operators", "business-status", "staff", "catalog", "providers", "routes", "pricing", "mail", "branding", "channel-themes", "domains", "overview"}, resource)
 	if _, exists := p["search_supported"]; !exists {
 		p["search_supported"] = complete
 	}

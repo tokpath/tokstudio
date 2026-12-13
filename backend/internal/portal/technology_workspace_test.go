@@ -118,7 +118,7 @@ func TestPostgresTechnologyRoutesLoadOrderRemoveAndProtectCapabilities(t *testin
 	}
 	start := make(chan struct{})
 	attempts := make(chan attempt, 2)
-	for supplier, strategy := range map[string]string{"primary": "lowest_latency", "backup": "lowest_cost"} {
+	for supplier, strategy := range map[string]string{"primary": "lowest_latency", "backup": "priority"} {
 		route := catalog.RouteConfiguration{PublicModelID: "tech-empty", Strategy: strategy, Bindings: []catalog.RouteBinding{{SupplierModelID: supplier, Enabled: true}}}
 		go func() {
 			<-start

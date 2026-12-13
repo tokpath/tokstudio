@@ -111,14 +111,6 @@
     "ms": "Perubahan telah dijadualkan",
     "th": "กำหนดเวลาให้การเปลี่ยนแปลงแล้ว"
   },
-  "能力配置已保存": {
-    "en": "Capabilities saved",
-    "ja": "機能設定を保存しました",
-    "ru": "Настройки функций сохранены",
-    "hi": "क्षमताएँ सहेजी गईं",
-    "ms": "Keupayaan disimpan",
-    "th": "บันทึกความสามารถแล้ว"
-  },
   "模型已恢复，仍未开放": {
     "en": "Model restored. It is still disabled.",
     "ja": "モデルを復元しました。まだ公開されていません。",

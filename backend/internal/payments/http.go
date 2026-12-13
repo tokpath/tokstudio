@@ -31,25 +31,25 @@ func NewTransport(allowTestLoopback bool) *Transport {
 		for _, ip := range ips {
 			if ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
 				if !(allowTestLoopback && ip.IsLoopback()) {
-					return nil, ErrForbidden
+					return nil, ErrQuoteUnavailable
 				}
 			}
 		}
 		if len(ips) == 0 {
-			return nil, ErrProvider
+			return nil, ErrQuoteUnavailable
 		}
 		return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].String(), port))
 	}}
 	return &Transport{Client: &http.Client{Timeout: 15 * time.Second, Transport: httpTransport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, AllowTestLoopback: allowTestLoopback}
 }
-func (t *Transport) endpoint(m Merchant, official string) (string, error) {
-	base := m.APIBaseURL
+func (t *Transport) endpoint(base, official string) (string, error) {
+
 	if base == "" {
 		base = official
 	}
 	u, e := url.Parse(base)
 	if e != nil || u.User != nil || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
-		return "", ErrInvalid
+		return "", ErrQuoteUnavailable
 	}
 	expected, _ := url.Parse(official)
 	if u.Scheme == "https" && u.Host == expected.Host {
@@ -59,46 +59,31 @@ func (t *Transport) endpoint(m Merchant, official string) (string, error) {
 	if t != nil && t.AllowTestLoopback && e == nil && ip.IsLoopback() && u.Scheme == "http" {
 		return strings.TrimRight(base, "/"), nil
 	}
-	return "", ErrForbidden
+	return "", ErrQuoteUnavailable
 }
 func (t *Transport) do(ctx context.Context, method, target string, body []byte, headers http.Header) ([]byte, http.Header, error) {
 	if t == nil || t.Client == nil {
-		return nil, nil, ErrNotConfigured
+		return nil, nil, ErrQuoteUnavailable
 	}
 	request, e := http.NewRequestWithContext(ctx, method, target, bytes.NewReader(body))
 	if e != nil {
-		return nil, nil, ErrInvalid
+		return nil, nil, ErrQuoteUnavailable
 	}
 	request.Header = headers.Clone()
 	response, e := t.Client.Do(request)
 	if e != nil {
-		return nil, nil, ErrOutcomeUnknown
+		return nil, nil, ErrQuoteUnavailable
 	}
 	defer response.Body.Close()
 	raw, e := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
 	if e != nil || len(raw) > 1<<20 {
-		return nil, response.Header, ErrOutcomeUnknown
+		return nil, response.Header, ErrQuoteUnavailable
 	}
 	if response.StatusCode >= 500 || response.StatusCode == 408 {
-		return nil, response.Header, ErrOutcomeUnknown
+		return nil, response.Header, ErrQuoteUnavailable
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, response.Header, ErrProvider
+		return nil, response.Header, ErrQuoteUnavailable
 	}
 	return raw, response.Header, nil
-}
-func required(m Merchant, fields ...string) []string {
-	missing := []string{}
-	for _, field := range fields {
-		if strings.TrimSpace(m.Credentials[field]) == "" {
-			missing = append(missing, field)
-		}
-	}
-	return missing
-}
-func ready(m Merchant, d Driver) error {
-	if m.ID == "" || m.OperatorID == "" || !m.Enabled || m.Driver != d.Name() || len(d.Validate(m)) > 0 {
-		return ErrNotConfigured
-	}
-	return nil
 }

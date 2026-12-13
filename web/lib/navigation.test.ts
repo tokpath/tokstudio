@@ -2,42 +2,23 @@ import { describe, expect, it } from "vitest";
 import { canReadResource, customerSections, operatorNav, operatorLanding, operatorResourcePath, sectionForResource, staffNotificationPath, visibleOperatorSections } from "./navigation";
 
 describe("task navigation and organization boundaries", () => {
-  it("removes platform risk settings while keeping both buyer workspaces reachable",()=>{
-    expect(canReadResource({operator:{kind:"platform"},permissions:["*"]},"alerts")).toBe(false);
-    for(const kind of ["oem","channel"]) expect(canReadResource({operator:{kind},permissions:["*"]},"alerts")).toBe(true);
-  });
-  it("keeps every established operator capability reachable once without duplicate risk or content storage settings", () => {
+  it("splits stock, retail and platform work without duplicate entries",()=>{
     const resources = operatorNav.flatMap(section => section.items.map(([resource]) => resource));
-    expect(resources).toHaveLength(42);
     expect(new Set(resources).size).toBe(resources.length);
-    expect(resources).not.toContain("withdrawals");
-    expect(resources).not.toContain("procurement-invoices");
-    expect(resources).toContain("routes");
-    expect(resources).toContain("payment-quotes");
-    expect(sectionForResource(operatorNav,"partner-keys")?.id).toBe("settings");
-    expect(canReadResource({operator:{kind:"channel"},permissions:["*"]},"partner-keys")).toBe(true);
-    expect(canReadResource({operator:{kind:"channel"},permissions:["partner-keys.read"]},"partner-keys")).toBe(false);
-    expect(resources).not.toContain("audit");
-    expect(resources).not.toContain("payment-assets");
-    for(const kind of ["platform","oem","channel"]) expect(canReadResource({operator:{kind},permissions:["*"]},"payment-assets")).toBe(false);
-    expect(sectionForResource(operatorNav,"payment-quotes")?.id).toBe("technology");
-    expect(sectionForResource(operatorNav,"subscription-pools")?.id).toBe("technology");
-    expect(canReadResource({operator:{kind:"platform"},permissions:["subscription-pools.read"]},"subscription-pools")).toBe(true);
-    for (const kind of ["oem", "channel"]) expect(canReadResource({operator:{kind},permissions:["*"]},"subscription-pools")).toBe(false);
-    for(const kind of ["platform","oem","channel"]) expect(canReadResource({operator:{kind},permissions:["*"]},"audit")).toBe(false);
-    for(const kind of ["oem","channel"]) expect(canReadResource({operator:{kind},permissions:["*"]},"payment-quotes")).toBe(false);
-    expect(resources).toContain("pricing");
-    expect(resources).not.toContain("risk");
-    expect(resources).not.toContain("retention");
-    expect(resources).not.toContain("approvals");
-    expect(sectionForResource(operatorNav,"reconciliation")?.id).toBe("finance");
-    expect(resources).not.toContain("routing");
-    expect(resources).not.toContain("catalog-changes");
-    expect(resources).not.toContain("takeover-settlements");
-    expect(resources).not.toContain("exits");
+    expect(resources).toEqual(expect.arrayContaining(["routes","pricing","sales","withdrawals","supplies","orders","marketing"]));
+    const visible=(kind:string,resource:string,partner_api=false)=>canReadResource({operator:{kind,partner_api},permissions:["*"]},resource);
+    for(const item of ["customers","marketing","sales","orders","procurement"]) {
+      expect(visible("platform",item)).toBe(false);
+      for (const kind of ["channel","oem"]) expect(visible(kind,item)).toBe(true);
+    }
+    for (const kind of ["platform","oem"]) expect(visible(kind,"supplies")).toBe(true);
+    expect(visible("channel","supplies")).toBe(false);
+    expect(visible("channel","partner-keys",true)).toBe(true);
+    expect(visible("channel","partner-keys")).toBe(false);
+    expect(canReadResource({operator:{kind:"channel",partner_api:true},permissions:["partner-keys.read"]},"partner-keys")).toBe(false);
     expect(operatorResourcePath("channel","exits")).toBe("/manage/channel/takeovers");
     expect(customerSections).toHaveLength(7);
-    for(const route of ["topups","credit-sources","refunds","invoices","activities","notifications","orders"]) expect(sectionForResource(customerSections, route)).toBeDefined();
+    for(const route of ["buy","credit-sources","invoices","activities","notifications","orders"]) expect(sectionForResource(customerSections, route)).toBeDefined();
   });
   it("does not grant a parent workspace any permission to downstream business", () => {
     expect(canReadResource({operator:{kind:"oem"},permissions:["organization.read","operators.read"]}, "customers")).toBe(false);
@@ -62,15 +43,15 @@ describe("task navigation and organization boundaries", () => {
     expect(staffNotificationPath(workspaces, "/models", "two")).toBe("/manage/one/notifications");
   });
   it("lands staff on an authorized task instead of an inaccessible overview", () => {
-    expect(operatorLanding({operator:{id:"finance",kind:"oem"},permissions:["payments.read"]})).toBe("/manage/finance/payments");
-    expect(sectionForResource(operatorNav,"refunds/record")?.id).toBe("finance");
+    expect(operatorLanding({operator:{id:"finance",kind:"oem"},permissions:["payments.read"]})).toBe("/manage/finance/supplies");
+    expect(sectionForResource(operatorNav,"payments/record")?.id).toBe("finance");
   });
-  it("gives payout staff the combined entry without granting commission rule access", () => {
+  it("gives payout staff a direct entry without granting commission rule access", () => {
     const finance = {operator:{id:"finance",kind:"oem"},permissions:["withdrawals.read", "withdrawals.manage"]};
     expect(canReadResource(finance,"commissions")).toBe(false);
-    expect(visibleOperatorSections(finance).flatMap(group=>group.items)).toEqual([["commissions","邀请与分佣"]]);
-    expect(operatorLanding(finance)).toBe("/manage/finance/commissions");
-    expect(operatorResourcePath("finance","withdrawals")).toBe("/manage/finance/commissions?section=requests");
+    expect(visibleOperatorSections(finance).flatMap(group=>group.items)).toEqual([["withdrawals","佣金提现"]]);
+    expect(operatorLanding(finance)).toBe("/manage/finance/withdrawals");
+    expect(operatorResourcePath("finance","withdrawals")).toBe("/manage/finance/withdrawals");
     expect(sectionForResource(customerSections,"withdrawals")?.id).toBe("promotion");
   });
 });

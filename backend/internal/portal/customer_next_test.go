@@ -12,13 +12,13 @@ func TestSafeCustomerNext(t *testing.T) {
 		{"/workspace/models?model=public-model", "/workspace/models?model=public-model"},
 		{"/workspace/models?pool_id=00000000-0000-0000-0000-000000000002&model=shared%2Fchat&next=https%3A%2F%2Fevil.test", "/workspace/models?model=shared%2Fchat&pool_id=00000000-0000-0000-0000-000000000002"},
 		{"/workspace/playground?model=public-model&key_id=00000000-0000-0000-0000-000000000003&pool_id=invalid", "/workspace/playground?model=public-model&key_id=00000000-0000-0000-0000-000000000003"},
-		{"/workspace/plans?kol_activity=kol-one&plan=plan-one&invite=forged", "/workspace/plans?plan=plan-one&kol_activity=kol-one"},
+		{"/workspace/buy?campaign_id=kol-one&invite=forged", "/workspace/buy?campaign_id=kol-one"},
 		{"/workspace/playground?model=model-one&next=https%3A%2F%2Fevil.test", "/workspace/playground?model=model-one"},
 		{"/workspace/models?plan=unrelated", "/workspace/models"},
-		{"/workspace/plans?plan=first&plan=second", "/workspace/plans?plan=first"},
+		{"/workspace/buy?campaign_id=first&campaign_id=second", "/workspace/buy?campaign_id=first"},
 		{"/workspace/models?model=%5C%5Cevil.test", "/workspace/models"},
 	}
-	for _, raw := range []string{"", "https://evil.test/workspace/models", "//evil.test/workspace/plans", "/\\evil.test/workspace/models", "/workspace/models\\evil", "/workspace/plans/../models", "/workspace%2fmodels", "/workspace/models/", "/workspace/orders", "/manage/operator/plans", "/workspace/models#//evil", "/workspace/models?model=%ZZ", "/workspace/models?model=bad\nvalue"} {
+	for _, raw := range []string{"", "https://evil.test/workspace/models", "//evil.test/workspace/buy", "/\\evil.test/workspace/models", "/workspace/models\\evil", "/workspace/buy/../models", "/workspace%2fmodels", "/workspace/models/", "/workspace/orders", "/manage/operator/plans", "/workspace/models#//evil", "/workspace/models?model=%ZZ", "/workspace/models?model=bad\nvalue"} {
 		cases = append(cases, struct{ raw, want string }{raw, ""})
 	}
 	for _, tc := range cases {
@@ -33,7 +33,7 @@ func TestSafeCustomerNext(t *testing.T) {
 func TestPortalRegistrationContinuationStaysOutOfVerificationMail(t *testing.T) {
 	f := setupPortal(t)
 	f.openRegistration(t)
-	for i, next := range []string{"/workspace/plans?plan=plan-one&kol_activity=kol-one&invite=forged", "//evil.test/workspace/plans"} {
+	for i, next := range []string{"/workspace/buy?campaign_id=kol-one&invite=forged", "//evil.test/workspace/buy"} {
 		status, out, _ := f.call(t, "POST", "/v1/auth/registrations", map[string]any{"email": fmt.Sprintf("continuation-%d@example.test", i), "password": "customer-password-test", "display_name": "Customer", "next": next}, "")
 		mustOK(t, status, out)
 		id := out["registration_id"].(string)

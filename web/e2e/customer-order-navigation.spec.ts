@@ -1,114 +1,89 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const brand = { id: "brand", name: "TokenHub", api_base_url: "https://api.example.test/v1", theme: {} };
-const operator = { id: "operator", name: "测试经营方", kind: "platform", brand_id: brand.id };
-const monetary = { currency: "USD", atg_per_unit: "1", version: 1 };
-const method = { id: "manual", name: "线下办理", kind: "offline", status: "ready" };
-const plan = { id: "test-plan", name: "合成测试套餐", price_money: "10", purchase_atg: "10", gift_atg: "0", validity: "unlimited", auto_renew_available: false, status: "active", version: 1 };
-const unpaid = {
-  status: "pending_payment", operator_name: operator.name, amount_money: "10", paid_money: "0",
-  created_at: "2020-01-01T00:00:00Z", expires_at: "2020-01-01T01:00:00Z", monetary_snapshot: monetary,
-  cancel_allowed: true, payment_action: { kind: "redirect", url: "https://payment.example.test/expired" },
+import {expect,test,type Page} from "@playwright/test";
+const brand={id:"brand",name:"TokPath",api_base_url:"https://test.example/v1",theme:{}};
+const operator={id:"oem",name:"零售",kind:"oem",brand_id:brand.id};
+const base="/api/v1/me/atg";
+const preview={
+  currency:"CNY",rate:"7.2",rate_date:"2026-12-01",quantity:"100",amount:"6.48",paid_atg:"90",
+  tier_subtotal:"90",concession:"0",
+  segments:[{quantity:"50",rate:"1",subtotal:"50"},{quantity:"50",rate:"0.8",subtotal:"40"}],
+  token:"test-only-quote",instructions:"向测试账户转账",
 };
-const topup = { ...unpaid, id: "expired-topup", kind: "topup" };
-const purchase = { ...unpaid, id: "expired-package", kind: "package", plan_name: plan.name };
-
-async function customerAPI(page: Page) {
-  const session = { kind: "customer", customer: { id: "customer", email: "customer@example.test", display_name: "测试客户" }, operator, brand, csrf_token: "synthetic" };
-  const context = { brand, operator, theme: {}, availability: [], monetary: { ...monetary, status: "locked" }, payment_methods: [method] };
-  const pendingTopup = {
-    id: topup.id, status: topup.status, version: 1,
-    values: { id: topup.id, kind: topup.kind, due_money: topup.amount_money, external_allocated_money: topup.paid_money, monetary_snapshot: monetary, created_at: topup.created_at, expires_at: topup.expires_at },
-  };
-  const topupPage = {
-    title: "结算币种 充值", description: "", items: [pendingTopup], row_operations: [],
-    columns: [{ key: "due_money", label: "应付", kind: "money" }],
-    operations: [{ name: "topup", label: "创建充值订单", method: "POST", path: "/api/v1/me/topups", fields: [
-      { name: "amount_money", label: "充值金额 结算币种", kind: "decimal", required: true },
-      { name: "external_method_id", label: "收款方式", kind: "select", options: [{ value: method.id, label: method.name }] },
-    ] }],
-  };
-  const routes: Record<string, unknown> = {
-    "/api/v1/public/context": context,
-    "/api/v1/auth/me": session,
-    "/api/v1/auth/language": { id: "customer", status: "updated" },
-    "/api/v1/me/credits": {
-      customer_atg: { available: "0", held: "0", purchased_remaining: "0", gift_remaining: "0" },
-      money_balance: { available: "0", held: "0" },
-      commission_money: { available: "0", held: "0", frozen: "0", recovery_due: "0" },
-      qualification: { confirmed_money: "0", pending_money: "0", threshold_money: "100", qualified_at: null, function_status: "normal" },
-    },
-    "/api/v1/me/notifications/unread-count": { count: 0 },
-    "/api/v1/me/topups/workspace": topupPage,
-    "/api/v1/me/orders": { items: [purchase] },
-    [`/api/v1/me/orders/${topup.id}`]: topup,
-    [`/api/v1/me/orders/${purchase.id}`]: purchase,
-    "/api/v1/me/plans/catalog": { items: [plan] },
-  };
-  await page.route("**/api/v1/**", route => route.fulfill({ json: routes[new URL(route.request().url()).pathname] ?? { items: [] } }));
+const terms={currencies:["USD","CNY"],tiers:[{after_atg:"50",rate:"0.8"}],withdrawal_minimum:"0",open:true,offers:[],atg_per_usd:100};
+async function customerAPI(page:Page,expired=false) {
+  const now=Date.now();
+  const created=expired ? now-15*60_000-1 : now-5000;
+  const order={...preview,quote:{...preview,valid_until:new Date(now+120_000).toISOString()},customer_id:"customer",status:"pending",id:"synthetic-order",created_at:new Date(created).toISOString(),expires_at:new Date(created+15*60_000).toISOString()};
+  const attempts:Array<{key:string;body:unknown}>=[];
+  const quotes:unknown[]=[];
+  await page.route("**/api/v1/**",async route=>{
+    const req=route.request();
+    const path=new URL(req.url()).pathname;
+    let data:unknown={items:[],has_more:false};
+    if(path==="/api/v1/public/context")data={brand,operator,theme:{},availability:[]};
+    if(path==="/api/v1/auth/me")data={kind:"customer",customer:{id:"customer",email:"demo@test.example",display_name:"验收"},brand,operator,csrf_token:"synthetic-token"};
+    if(path==="/api/v1/me/credits")data={customer_atg:{available:"20",held:"0",purchased_remaining:"20",gift_remaining:"0",converted_remaining:"0",external_remaining:"0"},commission_atg:{balance:"0",available:"0",held:"0"}};
+    if(path===base+"/terms")data=terms;
+    if(path===base+"/quote"){quotes.push(req.postDataJSON());data=order.quote}
+    if(path===base+"/orders"){
+      if(req.method()==="POST"){
+        attempts.push({key:req.headers()["idempotency-key"],body:req.postDataJSON()});
+        if(attempts.length===1)return route.abort("connectionreset");
+        data=order;
+      }else data={items:[order],has_more:false};
+    }
+    if(req.method()==="POST"&&path.startsWith(base))expect([base+"/quote",base+"/orders"]).toContain(path);
+    await route.fulfill({json:data});
+  });
+  return {attempts,quotes,order};
 }
 
-function navLink(page: Page, section: "topups" | "orders") {
-  return page.locator('nav[aria-label="工作台"]').locator(`a[href="/workspace/${section}"]`);
-}
-
-test("a top-up detail stays in USD top-ups through its list, history, reload and a legacy link", async ({ page }) => {
-  await customerAPI(page);
-  const detailURL = `/workspace/topups?record=${topup.id}`;
-  const dialog = page.getByRole("dialog", { name: "订单详情", exact: true });
-  await page.goto("/workspace/topups");
-  await expect(page.getByRole("heading", { name: "USD 充值", exact: true })).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: "已过期" })).toHaveCount(1);
-  const detailLink = page.getByRole("link", { name: "查看订单详情", exact: true });
-  await expect(detailLink).toHaveAttribute("href", detailURL);
-  await detailLink.click();
-  await expect(page).toHaveURL(detailURL);
-  await expect(dialog.getByText(topup.id, { exact: true })).toBeVisible();
-  await expect(navLink(page, "topups")).toHaveAttribute("aria-current", "page");
-  await expect(navLink(page, "orders")).not.toHaveAttribute("aria-current", "page");
-  await expect(dialog.getByText("已过期", { exact: true }).first()).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "前往支付通道" })).toHaveCount(0);
-
-  await page.reload();
-  await expect(dialog.getByText(topup.id, { exact: true })).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL("/workspace/topups");
-  await expect(dialog).toHaveCount(0);
-  await page.goForward();
-  await expect(page).toHaveURL(detailURL);
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("link", { name: "充值记录", exact: true }).click();
-  await expect(page).toHaveURL("/workspace/topups");
-  await expect(dialog).toHaveCount(0);
-  await expect(navLink(page, "topups")).toHaveAttribute("aria-current", "page");
-
-  await page.goto(`/workspace/orders?record=${topup.id}`);
-  await expect(page).toHaveURL(detailURL);
-  await expect(dialog.getByText(topup.id, { exact: true })).toBeVisible();
-  await expect(navLink(page, "topups")).toHaveAttribute("aria-current", "page");
-  await dialog.getByRole("link", { name: "重新充值", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "创建充值订单", exact: true })).toBeVisible();
-  await expect(page).toHaveURL("/workspace/topups");
-  await expect(dialog).toHaveCount(0);
+test("ATG and currency inputs share one authoritative marginal quote. A failed response replays the signed checkout",async({page},info)=>{
+  const {attempts,quotes}=await customerAPI(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/workspace/buy");
+  await page.getByLabel("付款币种").selectOption("CNY");
+  await page.getByLabel(/^购买数量/).fill("100");
+  await page.getByRole("button",{name:"查看报价"}).click();
+  const confirm=page.getByRole("button",{name:"确认下单"});
+  await expect(confirm).toBeVisible();
+  await expect(page.getByText("下单后请在 15 分钟内完成付款。ATG 到账后永久有效，不支持退款。")).toBeVisible();
+  await expect(page.getByText(/1 USD = 7.2 CNY/)).toBeVisible();
+  await expect(page.getByLabel("6.48 CNY",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"按付款金额"}).click();
+  await expect(confirm).toHaveCount(0);
+  await page.getByLabel(/^付款金额/).fill("6.48");
+  await page.getByRole("button",{name:"查看报价"}).click();
+  await expect(confirm).toBeVisible();
+  expect(quotes).toEqual([{quantity:"100",currency:"CNY",campaign_id:""},{amount:"6.48",currency:"CNY",campaign_id:""}]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({path:info.outputPath("mobile-checkout.png"),fullPage:true});
+  await confirm.click();
+  await expect(page.getByLabel(/^付款金额/)).toBeDisabled();
+  await expect(page.getByLabel("付款币种")).toBeDisabled();
+  await page.getByRole("button",{name:"重试本次操作",exact:true}).click();
+  await expect(page.getByRole("dialog")).toContainText(preview.instructions);
+  await expect(page.getByRole("dialog")).toContainText("请在下单后 15 分钟内完成付款。");
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toEqual(attempts[1]);
+  expect(attempts[0].key).toHaveLength(36);
+  expect(attempts[0].body).toEqual({token:preview.token});
 });
 
-test("an expired package stays in purchase history and can return to package selection", async ({ page }) => {
-  await customerAPI(page);
+test("expired orders retain price and terms across reload but no payment details or refund action",async({page})=>{
+  const {attempts,order}=await customerAPI(page,true);
   await page.goto("/workspace/orders");
-  await expect(page.getByRole("heading", { name: purchase.plan_name, exact: true })).toBeVisible();
-  await expect(page.getByText(topup.id, { exact: true })).toHaveCount(0);
-  const purchaseCard = page.locator("section").filter({ has: page.getByRole("heading", { name: purchase.plan_name, exact: true }) });
-  await expect(purchaseCard.getByText("已过期", { exact: true })).toBeVisible();
-  await expect(purchaseCard.getByRole("button", { name: "继续付款 / 查看详情", exact: true })).toHaveCount(0);
-  await purchaseCard.getByRole("button", { name: "查看订单详情", exact: true }).click();
-  await expect(page).toHaveURL(`/workspace/orders?record=${purchase.id}`);
-  await expect(navLink(page, "orders")).toHaveAttribute("aria-current", "page");
-  const dialog = page.getByRole("dialog", { name: "订单详情", exact: true });
-  await expect(dialog.getByText(purchase.id, { exact: true })).toBeVisible();
-  await expect(dialog.getByText("已过期", { exact: true }).first()).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "前往支付通道" })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "取消订单", exact: true })).toHaveCount(0);
-  await dialog.getByRole("link", { name: "重新选择套餐", exact: true }).click();
-  await expect(page).toHaveURL("/workspace/plans#buy-plans");
-  await expect(page.getByRole("heading", { name: plan.name, exact: true })).toBeVisible();
+  const row=page.getByRole("button",{name:/synthetic-order/});
+  await expect(row).toContainText("已过期");
+  await row.click();
+  await expect(page).toHaveURL(/record=synthetic-order/);
+  await page.reload();
+  const panel=page.getByRole("dialog");
+  await expect(panel).toContainText(order.id);
+  await expect(panel).toContainText("已过期");
+  await expect(panel).toContainText("6.48");
+  await expect(panel.getByText(preview.instructions)).toHaveCount(0);
+  await expect(panel.getByRole("button",{name:/退款|付款/})).toHaveCount(0);
+  await panel.getByRole("link",{name:/重新/}).click();
+  await expect(page).toHaveURL(/workspace\/buy$/);
+  expect(attempts).toHaveLength(0);
 });

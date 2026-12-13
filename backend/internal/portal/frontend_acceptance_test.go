@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/payments"
 )
 
 // Opt-in browser fixture: an actual application and isolated PostgreSQL schema,
-// using the separately deployed model/payment protocol service. No production
+// using the separately deployed model protocol service. No production
 // database, real provider credential or external money transfer is involved.
 // Delete the ready file to stop, or let the bounded lifetime expire. The normal
 // regression does not claim this manually driven server as an acceptance test.
@@ -35,7 +35,7 @@ func TestExternalFrontendAcceptanceServer(t *testing.T) {
 	// The local Next proxy sends the original browser Host. Trust only its
 	// loopback source, exactly as a configured ingress is trusted in deployment.
 	f.a.Config.TrustedProxies = []string{"127.0.0.1", "::1"}
-	listener, err := net.Listen("tcp", "0.0.0.0:18081")
+	listener, err := net.Listen("tcp", "127.0.0.1:18081")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,15 +54,7 @@ func TestExternalFrontendAcceptanceServer(t *testing.T) {
 	ctx := context.Background()
 	op := f.a.Installation.OperatorID
 	owner := f.a.Installation.OwnerStaffID
-	manual, err := f.a.Payments.SaveMerchant(ctx, owner, payments.Merchant{ID: uuid.NewString(), OperatorID: op, Driver: "manual", Enabled: true, Credentials: map[string]string{"currency": "USD", "recipient_reference": "合成测试收款账户", "instructions": "仅限隔离联调：登记合成到账事实后交付，不要向任何真实账户付款。"}}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stripe, err := f.a.Payments.SaveMerchant(ctx, owner, payments.Merchant{ID: uuid.NewString(), OperatorID: op, Driver: "stripe", Enabled: true, APIBaseURL: lab, Credentials: map[string]string{"secret_key": "sk_test_frontend_" + uuid.NewString(), "publishable_key": "pk_test_frontend", "webhook_secret": "whsec_integration_test", "currency": "USD"}}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, feature := range []organization.BusinessFeature{organization.NewPurchase, organization.ModelUsage} {
+	for _, feature := range []organization.BusinessFeature{organization.ModelUsage} {
 		state, e := f.a.Organization.GetBusinessStatus(ctx, nil, op)
 		if e != nil {
 			t.Fatal(e)
@@ -78,14 +70,30 @@ func TestExternalFrontendAcceptanceServer(t *testing.T) {
 	if err = os.MkdirAll(filepath.Dir(ready), 0700); err != nil {
 		t.Fatal(err)
 	}
-	var personas map[string]any
-	simulation := os.Getenv("TOKENHUB_SIMULATION") == "1"
-	if simulation {
-		personas = map[string]any{}
-		personas["customers"] = f.seedCustomerSimulation(t, lab)
+	if err = InstallRetail(ctx, f.a.DB, f.a.Installation); err != nil {
+		t.Fatal(err)
+	}
+	if err = f.a.DB.Table("atg_cutover").Take(&f.a.Retail).Error; err != nil {
+		t.Fatal(err)
+	}
+	store := f.a.Retail.OperatorID
+	invoiceProcurementOrder(t, f, op, store, 5000)
+	if err = f.a.DB.Exec("UPDATE organization_operator_statuses SET new_purchase=true,activity=true,model_usage=true WHERE operator_id=?", store).Error; err != nil {
+		t.Fatal(err)
+	}
+	var persons []string
+	if err = f.a.DB.Table("organization_service_ownerships").Where("operator_id=? AND ended_at IS NULL", store).Pluck("customer_id", &persons).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range persons {
+		if _, err = f.a.ATG.Gift(ctx, nil, store, owner, uuid.NewString(), id, "gift", "demo", ledger.FromInt64(50)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	personas := map[string]any{}
+	if os.Getenv("TOKENHUB_SIMULATION") == "1" {
 		personas["operators"] = f.seedOperatorSimulation(t, lab)
 		personas["platform"] = f.seedPlatformSimulation(t, lab)
-		personas["finance"] = f.seedFinanceSimulation(t)
 	}
 	mailboxFile := filepath.Join(filepath.Dir(ready), "mailbox.json")
 	writeMailbox := func() {
@@ -103,12 +111,12 @@ func TestExternalFrontendAcceptanceServer(t *testing.T) {
 		}
 	}
 	writeMailbox()
-	data, _ := json.MarshalIndent(map[string]any{"api_url": server.URL, "web_url": f.a.Config.WebOrigin, "operator_id": op, "model_id": model, "manual_method_id": manual.ID, "stripe_method_id": stripe.ID, "channel_id": child.Operator.ID, "owner_email": "owner@example.test", "owner_password": "owner-password-test", "customer_email": "customer@frontend.test", "customer_password": "customer-password-test", "started_at": time.Now(), "personas": personas, "mailbox_file": mailboxFile, "model_mock_url": lab}, "", "  ")
+	data, _ := json.MarshalIndent(map[string]any{"api_url": server.URL, "web_url": f.a.Config.WebOrigin, "operator_id": op, "oem_id": store, "model_id": model, "channel_id": child.Operator.ID, "owner_email": "owner@example.test", "owner_password": "owner-password-test", "customer_email": "customer@frontend.test", "customer_password": "customer-password-test", "started_at": time.Now(), "personas": personas, "mailbox_file": mailboxFile, "model_mock_url": lab}, "", "  ")
 	if err = os.WriteFile(ready, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	t.Log("Isolated acceptance application ready; remove the explicitly supplied ready file to finish")
-	if simulation {
+	{
 		workerCtx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})
 		go func() {
@@ -130,11 +138,7 @@ func TestExternalFrontendAcceptanceServer(t *testing.T) {
 				return
 			}
 			writeMailbox()
-			if !simulation {
-				if e := f.a.RunDeliveryJobs(ctx, "frontend-acceptance", 20); e != nil {
-					t.Log("delivery worker:", e)
-				}
-			}
+
 		}
 	}
 }

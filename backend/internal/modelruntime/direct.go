@@ -1,0 +1,286 @@
+package modelruntime
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/maximhq/bifrost/core/schemas"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
+)
+
+// Direct mode keeps the client's protocol, irrespective of the standard
+// provider adapter on the route. Bifrost owns credentials, transport and the
+// native usage decoder; TokenHub still owns endpoint checks and settlement.
+func (b *Bifrost) direct(ctx context.Context, bc *schemas.BifrostContext, a Attempt, r Request, body []byte, emit Emit, out Result) (Result, error) {
+	raw := a.ProviderBaseURL
+	if raw == "" {
+		raw = a.BaseURL
+	}
+	if raw == "" {
+		raw = DefaultProviderBaseURL(a.Provider)
+	}
+	base, err := b.checkedEndpoint(ctx, raw)
+	if err != nil {
+		return out, err
+	}
+	provider, req, err := directRequest(a, r, base, body)
+	if err != nil {
+		return out, err
+	}
+	client, release, err := b.providerClients.acquire(provider, base.Scheme+"://"+base.Host)
+	if err != nil {
+		return out, err
+	}
+	defer release()
+	out.State, out.ErrorCode = "outcome_unknown", ""
+	if r.Stream {
+		stream, failure := client.PassthroughStream(bc, provider, req)
+		if failure != nil {
+			return executionFailure(out, failure)
+		}
+		return b.directStream(ctx, stream, a, r, emit, out)
+	}
+	res, failure := client.Passthrough(bc, provider, req)
+	if failure != nil {
+		return executionFailure(out, failure)
+	}
+	if res == nil {
+		return out, &UpstreamFailure{}
+	}
+	bad := res.StatusCode < 200 || res.StatusCode >= 300
+	if r.Operation == Speech && !bad && !json.Valid(res.Body) && len(res.Body) > 0 {
+		out.Binary = res.Body
+		out.ContentType = "audio/mpeg"
+		for name, value := range res.Headers {
+			if strings.EqualFold(name, "Content-Type") && strings.HasPrefix(value, "audio/") {
+				out.ContentType = value
+			}
+		}
+		out.Usage = extractBilledUsage(&schemas.BifrostSpeechResponse{Audio: res.Body}, a.Capability, r)
+		out.State = "completed"
+		return out, nil
+	}
+	meter := directMeter{}
+	meter.observe(res.Body)
+	out.Usage = meter.usage(a, r, res.PassthroughUsage)
+	if bad {
+		out.ProviderError, out.State = true, "failed"
+		return out, &UpstreamFailure{Status: res.StatusCode}
+	}
+	output, err := directOutput(res.Body, a.PublicModel)
+	if err != nil {
+		out.ProviderError = true
+		return out, err
+	}
+	out.Output, out.State = output, "completed"
+	if r.Operation == Video {
+		out.TaskID = gjson.GetBytes(output, "id").String()
+		if out.TaskID == "" {
+			return out, &UpstreamFailure{}
+		}
+		if gjson.GetBytes(output, "status").String() != "completed" {
+			out.State = "submitted"
+		}
+	}
+	if r.Operation.IsImage() && r.Async {
+		var image schemas.BifrostImageGenerationResponse
+		out.Output = nil
+		if json.Unmarshal(res.Body, &image) != nil {
+			return out, ErrUsageUnknown
+		}
+		retained, e := b.retainImageResponse(ctx, &image)
+		if e != nil {
+			return out, e
+		}
+		out.Output, err = publicOutput(retained, a.PublicModel)
+	}
+	return out, err
+}
+
+// Do not marshal customer responses through a narrower compatibility DTO.
+// Replace provider-only model names and never surface supplier error bodies.
+func directOutput(raw []byte, model string) (json.RawMessage, error) {
+	if !json.Valid(raw) || !gjson.ParseBytes(raw).IsObject() {
+		return nil, &UpstreamFailure{}
+	}
+	for _, prefix := range []string{"", "response.", "message."} {
+		// SDK diagnostic envelopes may contain upstream headers or request metadata.
+		if gjson.GetBytes(raw, prefix+"extra_fields").Exists() {
+			sanitized, err := sjson.DeleteBytes(raw, prefix+"extra_fields")
+			if err != nil {
+				return nil, ErrInvalidRequest
+			}
+			raw = sanitized
+		}
+		value := gjson.GetBytes(raw, prefix+"error")
+		kind := gjson.GetBytes(raw, prefix+"type").String()
+		if value.Exists() && value.Type != gjson.Null || kind == "error" || kind == "response.failed" || gjson.GetBytes(raw, prefix+"status").String() == "failed" {
+			return nil, &UpstreamFailure{}
+		}
+		for _, field := range []string{"model", "modelVersion"} {
+			if gjson.GetBytes(raw, prefix+field).Type == gjson.String {
+				mapped, err := sjson.SetBytes(raw, prefix+field, model)
+				if err != nil {
+					return nil, ErrInvalidRequest
+				}
+				raw = mapped
+			}
+		}
+	}
+	return raw, nil
+}
+
+// Keep only the last metering frame, not a second copy of a long answer.
+type directMeter struct {
+	raw json.RawMessage
+}
+
+func (m *directMeter) observe(raw []byte) {
+	if len(raw) == 0 || !json.Valid(raw) {
+		return
+	}
+	if res := gjson.GetBytes(raw, "response"); res.IsObject() {
+		raw = []byte(res.Raw)
+	}
+	if len(m.raw) == 0 || gjson.GetBytes(raw, "usage").IsObject() || gjson.GetBytes(raw, "usageMetadata").IsObject() {
+		m.raw = bytes.Clone(raw)
+	}
+}
+func (m *directMeter) usage(a Attempt, r Request, sdk *schemas.BifrostPassthroughUsage) Usage {
+	c := a.Capability
+	if sdk != nil && sdk.LLMUsage != nil && (c.Operation == Chat || c.Operation == Responses || c.Operation == Embedding) {
+		chat := withBilledChatReasoning(&schemas.BifrostChatResponse{Usage: sdk.LLMUsage})
+		chat.ExtraFields.RawResponse = json.RawMessage(m.raw)
+		if c.Operation == Responses {
+			// The LLM counters already include native cache reads/writes and reasoning.
+			// For native Responses, keep the upstream's finer modality breakdown.
+			if gjson.GetBytes(m.raw, "usage.input_tokens").Exists() && r.nativeProtocol == ProtocolOpenAIResponses {
+				if u := extractBilledUsage(m.raw, c, r); u.Reliable {
+					return u
+				}
+			}
+			c.Operation = Chat
+			r.Operation = Chat
+		}
+		if u := extractBilledUsage(chat, c, r); u.Reliable {
+			return u
+		}
+	}
+	if c.Operation == Chat || c.Operation == Embedding {
+		var wire struct {
+			Usage *chatWireUsage `json:"usage"`
+		}
+		if json.Unmarshal(m.raw, &wire) == nil && wire.Usage.complete() {
+			chat := &schemas.BifrostChatResponse{}
+			if json.Unmarshal(m.raw, chat) == nil && chat.Usage != nil {
+				chat.ExtraFields.RawResponse = json.RawMessage(m.raw)
+				return extractBilledUsage(withBilledChatReasoning(chat), c, r)
+			}
+		}
+	}
+	return extractBilledUsage(m.raw, c, r)
+}
+
+func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostStreamChunk, a Attempt, r Request, emit Emit, out Result) (Result, error) {
+	var meter directMeter
+	var sdk *schemas.BifrostPassthroughUsage
+	var pending []byte
+	var sawEvent bool
+	send := func(raw []byte) error {
+		var kind string
+		var parts [][]byte
+		for _, line := range bytes.Split(raw, []byte("\n")) {
+			line = bytes.TrimSpace(line)
+			switch {
+			case bytes.HasPrefix(line, []byte("data:")):
+				parts = append(parts, bytes.TrimSpace(line[5:]))
+			case bytes.HasPrefix(line, []byte("event:")):
+				kind = strings.TrimSpace(string(line[6:]))
+			}
+		}
+		data := bytes.Join(parts, []byte("\n"))
+		if len(data) == 0 || bytes.Equal(data, []byte("[DONE]")) {
+			return nil
+		}
+		meter.observe(data)
+		mapped, err := directOutput(data, r.PublicModel)
+		if err != nil {
+			return err
+		}
+		if bytes.ContainsAny(mapped, "\r\n") {
+			var compact bytes.Buffer
+			if json.Compact(&compact, mapped) != nil {
+				return ErrInvalidRequest
+			}
+			mapped = compact.Bytes()
+		}
+		event := Event{Data: mapped, Type: kind}
+		if r.nativeProtocol == ProtocolGeminiGenerateContent {
+			event.NativeBody = mapped
+		}
+		if err = emit(ctx, event); err != nil {
+			return err
+		}
+		sawEvent = true
+		out.OutputDelivered = out.OutputDelivered || event.HasDeliverableOutput()
+		return nil
+	}
+	for chunk := range ch {
+		if chunk == nil {
+			continue
+		}
+		if chunk.BifrostError != nil {
+			out.Usage = meter.usage(a, r, sdk)
+			return executionFailure(out, chunk.BifrostError)
+		}
+		res := chunk.BifrostPassthroughResponse
+		if res == nil {
+			continue
+		}
+		if res.StatusCode >= 300 {
+			out.ProviderError, out.State = true, "failed"
+			return out, &UpstreamFailure{Status: res.StatusCode}
+		}
+		if res.PassthroughUsage != nil {
+			sdk = res.PassthroughUsage
+		}
+		pending = append(pending, res.Body...)
+		if len(pending) > 32<<20 {
+			return out, fmt.Errorf("model stream event too large")
+		}
+		for {
+			i, n := bytes.Index(pending, []byte("\n\n")), 2
+			if j := bytes.Index(pending, []byte("\r\n\r\n")); j >= 0 && (i < 0 || j < i) {
+				i, n = j, 4
+			}
+			if i < 0 {
+				break
+			}
+			if err := send(pending[:i]); err != nil {
+				out.Usage = meter.usage(a, r, sdk)
+				out.ProviderError = errors.As(err, new(*UpstreamFailure))
+				return out, err
+			}
+			pending = pending[i+n:]
+		}
+	}
+	if len(pending) > 0 {
+		if err := send(pending); err != nil {
+			return out, err
+		}
+	}
+	out.Usage = meter.usage(a, r, sdk)
+	if ctx.Err() != nil {
+		return out, ctx.Err()
+	}
+	if !sawEvent {
+		return out, &UpstreamFailure{}
+	}
+	out.State = "completed"
+	return out, nil
+}

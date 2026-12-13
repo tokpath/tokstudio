@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"net/url"
 	"slices"
@@ -28,7 +27,7 @@ type OfficialModelPricingPublication struct {
 // PublishOfficialModelPricing schedules a verified first-party price with its
 // measuring contract. Existing model-pricing notices and activation handle it.
 func (c ChangeController) PublishOfficialModelPricing(ctx context.Context, actor string, in OfficialModelPricingPublication) (CatalogChange, error) {
-	if !c.Catalog.platform(actor) || c.ValidateChange == nil || c.ValidateCoverage == nil || c.Audience == nil || c.Notices == nil {
+	if !c.Catalog.platform(actor) || c.ValidateChange == nil || c.Audience == nil || c.Notices == nil {
 		return CatalogChange{}, ErrCatalogForbidden
 	}
 	if in.ModelID == "" || in.OfficialPrice.ModelID != in.ModelID {
@@ -118,7 +117,7 @@ func (c ChangeController) PublishOfficialModelPricing(ctx context.Context, actor
 			return err
 		}
 		for _, operator := range operators {
-			listed, _, err := store.priceNoticeModels(ctx, operator, current.ID, false)
+			listed, err := store.priceNoticeModels(ctx, operator, current.ID)
 			if err != nil {
 				return err
 			}
@@ -225,7 +224,7 @@ func (c ChangeController) applyOfficialModelPricing(ctx context.Context, store C
 	}
 	price := *terms.OfficialPrice
 	price.EffectiveAt = change.EffectiveAt
-	official, err := verifiedOfficialPriceVersion(change.OperatorID, next, price)
+	_, err = verifiedOfficialPriceVersion(change.OperatorID, next, price)
 	if err != nil {
 		return err
 	}
@@ -257,12 +256,6 @@ func (c ChangeController) applyOfficialModelPricing(ctx context.Context, store C
 	}
 	if err := c.ValidateChange(ctx, store.DB, change); err != nil {
 		return err
-	}
-	for _, price := range append(terms.Prices, official) {
-		price.EffectiveAt = change.EffectiveAt
-		if err := c.ValidateCoverage(ctx, store.DB, price); err != nil {
-			return fmt.Errorf("price coverage validation: %w", err)
-		}
 	}
 	return nil
 }

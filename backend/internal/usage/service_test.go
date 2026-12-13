@@ -15,12 +15,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/maximhq/bifrost/framework/configstore/tables"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
-	"github.com/tokpath/tokstudio/backend/internal/modelpricing"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
@@ -29,16 +27,6 @@ import (
 )
 
 func d(s string) ledger.Decimal { return ledger.MustDecimal(s) }
-
-// Test observer persists unique same-transaction facts. Incentive policy and
-// qualification calculations have their own module integration tests.
-type observer struct{}
-
-func (observer) LockBusiness(context.Context, *gorm.DB, string) error { return nil }
-
-func (observer) ObserveGrantEvent(_ context.Context, t *gorm.DB, g ledger.Grant, e ledger.GrantEvent) error {
-	return t.Exec("INSERT INTO test_observed_grants(id,paid_money) VALUES(?,?) ON CONFLICT DO NOTHING", e.ID, e.PaidMoney).Error
-}
 
 type ready struct{}
 
@@ -52,7 +40,6 @@ type fixture struct {
 	db                               *gorm.DB
 	org                              *organization.Service
 	l                                *ledger.Service
-	coop                             *cooperation.Service
 	cat                              catalog.CommerceCatalog
 	customer, operator, brand, owner string
 	key                              KeySecret
@@ -92,9 +79,6 @@ func setupWithMonetaryRatio(t *testing.T, credits string, limit *ledger.Decimal,
 		t.Fatal(e)
 	}
 	apply(Migrations())
-	if e := db.Exec("CREATE TABLE test_observed_grants(id UUID PRIMARY KEY,paid_money NUMERIC(38,18))").Error; e != nil {
-		t.Fatal(e)
-	}
 	ctx := context.Background()
 	org := organization.New(db)
 	l := ledger.New(db)
@@ -124,8 +108,7 @@ func setupWithMonetaryRatio(t *testing.T, credits string, limit *ledger.Decimal,
 	if e != nil {
 		t.Fatal(e)
 	}
-	coop := cooperation.New(db, l, org)
-	cat := catalog.CommerceCatalog{DB: db, PlatformOperatorID: p.Operator.ID, Operators: cooperation.CatalogDirectory{Organization: org}, EncryptionKey: "integration-only-encryption-key", Costs: &testCostCatalog{rate: .001}}
+	cat := catalog.CommerceCatalog{DB: db, PlatformOperatorID: p.Operator.ID, Operators: cooperation.CatalogDirectory{Organization: org}, EncryptionKey: "integration-only-encryption-key"}
 	capability := modelruntime.Capability{Operation: modelruntime.Chat, BillableBounds: map[string]string{"input": "1000", "output": "1000"}, UsageRules: []modelruntime.UsageRule{{Component: "input", Unit: "token", Path: "/prompt_tokens"}, {Component: "output", Unit: "token", Path: "/completion_tokens"}}}
 	if len(capabilityOverride) > 0 {
 		capability = capabilityOverride[0]
@@ -173,24 +156,14 @@ func setupWithMonetaryRatio(t *testing.T, credits string, limit *ledger.Decimal,
 		}
 		// Fixture bootstrap has no sold liabilities. The production callback uses
 		// CatalogRates and emits coverage risk facts for affected operators.
-		if e = cat.PublishPrice(ctx, p.Operator.ID, price, func(_ context.Context, t *gorm.DB, _ catalog.PriceVersion) error {
-			var count int64
-			if e := t.Model(&ledger.Grant{}).Count(&count).Error; e != nil {
-				return e
-			}
-			if count != 0 {
-				return errors.New("fixture expected no sold grants")
-			}
-			return nil
-		}); e != nil {
+		if e = cat.PublishPrice(ctx, p.Operator.ID, price); e != nil {
 			t.Fatal(e)
 		}
 	}
-	coop.Rates = cooperation.CatalogRates{Catalog: cat, Organization: org}
 	if _, e = l.IssueGrant(ctx, nil, ledger.GrantInput{OperatorID: p.Operator.ID, CustomerID: registered.Customer.ID, OrderID: "fixture-order", BusinessKey: "fixture-grant", ActorID: owner, Reason: "test funded credits", PaidMoney: d(credits), Sources: []ledger.GrantSource{{Kind: "paid", Amount: d(credits)}}, EffectiveAt: time.Now().Add(-time.Minute)}); e != nil {
 		t.Fatal(e)
 	}
-	s := New(db, Dependencies{Ledger: l, Organization: org, Cooperation: coop, Catalog: cat, GrantObserver: observer{}, EncryptionKey: cat.EncryptionKey, UsageTimeout: time.Minute})
+	s := New(db, Dependencies{Ledger: l, Organization: org, Catalog: cat, EncryptionKey: cat.EncryptionKey, UsageTimeout: time.Minute})
 	if endpoint := os.Getenv("TOKENHUB_TEST_S3_ENDPOINT"); endpoint != "" {
 		store, e := objectstore.New(ctx, objectstore.Settings{Endpoint: endpoint, Region: "us-east-1", Bucket: os.Getenv("TOKENHUB_TEST_S3_BUCKET"), AccessKey: os.Getenv("TOKENHUB_TEST_S3_ACCESS_KEY"), SecretKey: os.Getenv("TOKENHUB_TEST_S3_SECRET_KEY"), ForcePathStyle: true})
 		if e != nil {
@@ -208,7 +181,7 @@ func setupWithMonetaryRatio(t *testing.T, credits string, limit *ledger.Decimal,
 	if revealed, err := s.OpenKeySecret(key.Key); err != nil || revealed != key.Secret {
 		t.Fatal(revealed, key.Secret, err)
 	}
-	return fixture{ctx, s, db, org, l, coop, cat, registered.Customer.ID, p.Operator.ID, p.Brand.ID, owner, key}
+	return fixture{ctx, s, db, org, l, cat, registered.Customer.ID, p.Operator.ID, p.Brand.ID, owner, key}
 }
 func request(t *testing.T, stream bool) modelruntime.Request {
 	t.Helper()
@@ -303,13 +276,6 @@ func TestPostgresActualOverageNoCustomerDebtAndKeyResetPreservesBudget(t *testin
 	if e != nil || again.ChargedATG.Cmp(settled.ChargedATG) != 0 {
 		t.Fatal("settlement not idempotent", e)
 	}
-	var observed ledger.Decimal
-	if e = f.db.Raw("SELECT COALESCE(sum(paid_money),0)::text FROM test_observed_grants").Row().Scan(&observed); e != nil {
-		t.Fatal(e)
-	}
-	if observed.String() != "0.7" {
-		t.Fatalf("shortfall counted toward incentives %s", observed)
-	}
 }
 func TestPostgresConcurrentSharedPoolAndUnknownUsageFinality(t *testing.T) {
 	f := setup(t, "1", nil)
@@ -379,7 +345,7 @@ func TestExternalModelToLedgerHTTPIdempotencyAndMissingUsage(t *testing.T) {
 	if f.s.ResultStore == nil {
 		t.Fatal("HTTP replay integration requires TOKENHUB_TEST_S3_ENDPOINT and private bucket credentials")
 	}
-	runtime, e := modelruntime.NewBifrost(f.ctx, modelruntime.BifrostConfig{Providers: []string{"openai"}, AllowTestLoopback: true, Credentials: f.cat, Costs: &modelpricing.Service{}, EndpointGuard: func(_ context.Context, target string) error {
+	runtime, e := modelruntime.NewBifrost(f.ctx, modelruntime.BifrostConfig{Providers: []string{"openai"}, AllowTestLoopback: true, Credentials: f.cat, EndpointGuard: func(_ context.Context, target string) error {
 		u, e := url.Parse(target)
 		if e != nil || u.Host != origin.Host {
 			return modelruntime.ErrInvalidRequest
@@ -419,37 +385,14 @@ func TestExternalModelToLedgerHTTPIdempotencyAndMissingUsage(t *testing.T) {
 		t.Fatal(e)
 	}
 	missing, e := f.s.Execute(f.ctx, f.key.Key, "missing-usage", request(t, false), nil)
-	if !errors.Is(e, modelruntime.ErrUsageUnknown) || missing.Request.Status != "awaiting_usage" {
-		t.Fatalf("missing usage %+v %v", missing.Request, e)
+	if e != nil || missing.Request.Status != "completed" || missing.Request.Reason != "estimated_usage" || missing.Request.ChargedATG.Sign() <= 0 {
+		t.Fatalf("missing usage was not estimated on returned text: %s %s %v", missing.Request.Status, missing.Request.Reason, e)
 	}
-	f.s.now = func() time.Time { return time.Now().Add(2 * time.Minute) }
-	free, e := f.s.ResolveTimeout(f.ctx, missing.Request.ID)
-	if e != nil || free.Status != "free" || !free.ChargedATG.IsZero() {
-		t.Fatalf("unverified result %+v %v", free, e)
+	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Now())
+	if err != nil || !budget.HeldATG.IsZero() {
+		t.Fatal(budget, err)
 	}
-}
 
-type testCostCatalog struct{ rate float64 }
-
-func (c *testCostCatalog) Snapshots(_ context.Context, _ *gorm.DB, keys []modelruntime.CostModel, at time.Time) (map[modelruntime.CostModel]json.RawMessage, error) {
-	rate := c.rate
-	snapshots := make(map[modelruntime.CostModel]json.RawMessage, len(keys))
-	for _, key := range keys {
-		rows := []tables.TableModelPricing{{Provider: key.Provider, Model: key.Model, Mode: "chat", InputCostPerToken: &rate, OutputCostPerToken: &rate, CacheReadInputTokenCost: &rate}}
-		if strings.Contains(key.Model, "video") {
-			videoRate := .01
-			rows = []tables.TableModelPricing{{Provider: key.Provider, Model: key.Model, Mode: "video_generation", OutputCostPerSecond: &videoRate}}
-		}
-		raw, e := json.Marshal(modelpricing.Snapshot{Version: fmt.Sprint(rate), AcceptedAt: at, Rows: rows})
-		if e != nil {
-			return nil, e
-		}
-		snapshots[key] = raw
-	}
-	return snapshots, nil
-}
-func (c *testCostCatalog) Estimate(ctx context.Context, snapshot json.RawMessage, r modelruntime.Request, cap modelruntime.Capability) *string {
-	return (&modelpricing.Service{}).Estimate(ctx, snapshot, r, cap)
 }
 
 type unavailableInputRuntime struct{}
@@ -473,7 +416,7 @@ func TestUnmeasurableInputReleasesAllHoldsWithoutBreakingSupplierCircuit(t *test
 		t.Fatal(account, e)
 	}
 	var attempt AttemptRecord
-	if e = f.db.Where("request_id=?", ex.Request.ID).Take(&attempt).Error; e != nil || attempt.State != "not_dispatched" || attempt.CostStatus != "confirmed" || attempt.ReferenceCostAmount != nil || attempt.ReportedCostAmount != nil {
+	if e = f.db.Where("request_id=?", ex.Request.ID).Take(&attempt).Error; e != nil || attempt.State != "not_dispatched" || attempt.CostStatus != "manual" {
 		t.Fatal(attempt, e)
 	}
 	health, _, e := f.cat.RouteHealth(f.ctx, "public")

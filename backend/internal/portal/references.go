@@ -2,16 +2,12 @@ package portal
 
 import (
 	"context"
-	"fmt"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 )
 
@@ -83,18 +79,6 @@ func (a *Application) references(c *gin.Context) {
 				},
 			})
 		}
-	case "pricing-models":
-		if customer || operator != a.Installation.OperatorID || !require("catalog.manage") {
-			return
-		}
-		rows, e := a.ModelPricing.Rows(ctx, query)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		for _, r := range rows {
-			add(r.ID, humanJoin(r.Model, r.Provider, r.Mode), gin.H{"cost_provider": r.Provider, "cost_model": r.Model, "model": r.Model})
-		}
 	case "cost-suppliers":
 		if customer || operator != a.Installation.OperatorID || !require("platform.manage") {
 			return
@@ -107,7 +91,7 @@ func (a *Application) references(c *gin.Context) {
 		seen := map[string]bool{}
 		for _, r := range rows {
 			if !seen[r.ProviderID] {
-				add(r.ProviderID, r.Name, gin.H{"subscription_kind": r.SubscriptionKind})
+				add(r.ProviderID, r.Name, gin.H{})
 				seen[r.ProviderID] = true
 			}
 		}
@@ -382,111 +366,6 @@ func (a *Application) references(c *gin.Context) {
 		for _, r := range rows {
 			add(r.ID, humanJoin(r.DisplayName, r.Email), gin.H{"customer_id": r.ID})
 		}
-	case "plans":
-		if !require("sales.manage", "marketing.manage", "refunds.manage") {
-			return
-		}
-		rows := []commerce.Package{}
-		var e error
-		if customer {
-			rows, e = a.Commerce.ListPackages(ctx, nil, operator)
-		} else {
-			e = a.DB.WithContext(ctx).Table("commerce_packages").Where("operator_id=?", operator).Order("created_at,id").Find(&rows).Error
-		}
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		for _, r := range rows {
-			if r.ArbitraryAmount {
-				continue
-			}
-			defaults := gin.H{"package_id": r.ID, "name": r.Name, "new_purchase_enabled": r.NewPurchaseEnabled, "renewal_enabled": r.RenewalEnabled}
-			label := r.Name
-			if r.CurrentQuoteID != nil {
-				q, e := a.Commerce.GetQuote(ctx, nil, *r.CurrentQuoteID)
-				if e != nil {
-					handleError(c, e)
-					return
-				}
-				defaults["expected_version"] = q.Version
-				for k, v := range values(q) {
-					if k != "id" && k != "package_id" {
-						defaults[k] = v
-					}
-				}
-				label += " · " + q.PriceMoney.String() + " " + monetary.Currency
-			}
-			add(r.ID, label, defaults)
-		}
-	case "orders":
-		if customer {
-			handleError(c, organization.ErrForbidden)
-			return
-		}
-		if !require("sales.manage", "refunds.manage", "payments.manage") {
-			return
-		}
-		if c.Query("purpose") == "procurement-refund" {
-			if !require("refunds.manage") {
-				return
-			}
-			var rows []struct {
-				ID, BuyerName string
-				DueMoney      ledger.Decimal
-				CreatedAt     time.Time
-			}
-			err := a.DB.WithContext(ctx).Table("cooperation_purchase_orders o").
-				Select("o.id,b.name AS buyer_name,o.due_money,o.created_at").
-				Joins("JOIN organization_operators b ON b.id=o.buyer_id").
-				Where("o.supplier_id=? AND o.status IN ('paid','exception') AND o.allocated_money=o.due_money", operator).
-				Where("NOT EXISTS(SELECT 1 FROM cooperation_procurement_lots l WHERE l.order_id=o.id::text)").
-				Where("o.id::text>? AND (b.name ILIKE ? OR o.id::text ILIKE ?)", c.Query("cursor"), "%"+query+"%", "%"+query+"%").
-				Order("o.id").Limit(51).Find(&rows).Error
-			if err != nil {
-				handleError(c, err)
-				return
-			}
-			if len(rows) > 50 {
-				rows = rows[:50]
-				next = rows[49].ID
-			}
-			for _, r := range rows {
-				add(r.ID, humanJoin("供货采购", r.BuyerName, r.DueMoney.String()+" "+monetary.Currency, r.CreatedAt.UTC().Format("2006-01-02 15:04:05 UTC")), gin.H{"order_id": r.ID})
-			}
-			break
-		}
-		if c.Query("purpose") == "collection" {
-			if !require("payments.manage") {
-				return
-			}
-			rows, e := a.salesOrders(ctx, operator, c.Query("cursor"), query, "", 51, true)
-			if e != nil {
-				handleError(c, e)
-				return
-			}
-			if len(rows) > 50 {
-				rows = rows[:50]
-				next = rows[49].cursor()
-			}
-			for _, r := range rows {
-				v := r.row()["values"].(gin.H)
-				add(r.ID, humanJoin(map[string]string{"topup": "余额充值", "package": "套餐购买", "renewal": "套餐续费", "supply": "供货采购"}[r.Kind], r.Counterparty, fmt.Sprint(v["due_money"])+" "+monetary.Currency, r.CreatedAt.UTC().Format("2006-01-02 15:04:05 UTC")), gin.H{"order_id": r.ID})
-			}
-			break
-		}
-		rows, e := a.Commerce.ListOperatorOrders(ctx, nil, operator, c.Query("cursor"), query, 51)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		if len(rows) > 50 {
-			rows = rows[:50]
-			next = commerce.NextOrderCursor(rows[49])
-		}
-		for _, r := range rows {
-			add(r.ID, humanJoin(map[string]string{"topup": "余额充值", "package": "套餐购买", "renewal": "套餐续费"}[r.Kind], r.DueMoney.String()+" "+monetary.Currency, r.CreatedAt.UTC().Format("2006-01-02 15:04:05 UTC")), gin.H{"order_id": r.ID, "customer_id": r.CustomerID})
-		}
 	case "invoice-orders":
 		if !customer {
 			if _, _, ok := a.staffScope(c, "procurement-invoices"); !ok {
@@ -495,44 +374,6 @@ func (a *Application) references(c *gin.Context) {
 		}
 		a.invoiceOrderChoices(c, customer, actor, operator, query, monetary.Currency)
 		return
-	case "receipts":
-
-		if customer {
-			rows, e := a.Commerce.CustomerHistoricalReceiptReferences(ctx, nil, actor, query, c.Query("cursor"), 50)
-			if e != nil {
-				handleError(c, e)
-				return
-			}
-			if len(rows) == 50 {
-				more, e := a.Commerce.CustomerHistoricalReceiptReferences(ctx, nil, actor, query, rows[49].ID, 1)
-				if e != nil {
-					handleError(c, e)
-					return
-				}
-				if len(more) > 0 {
-					next = rows[49].ID
-				}
-			}
-			for _, r := range rows {
-				add(r.ID, humanJoin(r.Provider, r.GrossMoney.String()+" "+monetary.Currency, readableIdentifier(r.ProviderReceiptID)), gin.H{"issuer_id": r.OperatorID})
-			}
-			break
-		}
-		if !require("payments.manage", "refunds.manage", "invoices.manage") {
-			return
-		}
-		rows, e := a.operatorReceipts(ctx, operator, c.Query("cursor"), query, "", c.Query("whole") == "true")
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		if len(rows) > workspacePageSize {
-			rows = rows[:workspacePageSize]
-			next = rows[workspacePageSize-1].ID
-		}
-		for _, r := range rows {
-			add(r.ID, r.Provider+" · "+r.GrossMoney.String()+" "+monetary.Currency+" · "+r.ProviderReceiptID, gin.H{"receipt_id": r.ID, "amount_money": r.GrossMoney.Sub(r.AllocatedMoney).String(), "currency": r.Currency})
-		}
 	case "supplier-models", "cost-models":
 		permission := "catalog.manage"
 		if kind == "cost-models" {
@@ -591,61 +432,19 @@ func (a *Application) references(c *gin.Context) {
 		}
 		for _, r := range rows {
 			label := credentialChoiceLabel(r.Name, r.ProviderID, r.Fingerprint)
-			defaults := gin.H{"id": r.ID, "name": r.Name, "provider_id": r.ProviderID, "enabled": r.Enabled, "expected_version": r.Version, "subscription_kind": r.SubscriptionKind}
-			if r.SubscriptionKind != "" {
-				label = humanJoin(label, "订阅账号池")
-			}
+			defaults := gin.H{"id": r.ID, "name": r.Name, "provider_id": r.ProviderID, "enabled": r.Enabled, "expected_version": r.Version}
 			add(r.ID, label, defaults)
-		}
-	case "merchants":
-		if customer {
-			handleError(c, organization.ErrForbidden)
-			return
-		}
-		if !require("payments.manage") {
-			return
-		}
-		rows, e := a.Payments.ListMerchantConfigs(ctx, actor, operator)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		for _, r := range rows {
-			add(r.ID, humanJoin(r.Driver, map[bool]string{true: "已启用", false: "未启用"}[r.Enabled]), gin.H{"id": r.ID, "driver": r.Driver, "enabled": r.Enabled, "expected_version": r.Version})
-		}
-	case "supplier-methods":
-		if customer {
-			handleError(c, organization.ErrForbidden)
-			return
-		}
-		if !require("cooperation.manage") {
-			return
-		}
-		edge, e := a.Organization.GetSupplyAgreement(ctx, nil, operator)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		rows, e := a.Payments.PublicMethods(ctx, edge.SupplierID)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		for _, r := range rows {
-			if r.SettlementSupported {
-				add(r.ID, paymentMethodName(c, r), gin.H{"method_id": r.ID, "fee_rule": gin.H{"driver": r.Driver, "fee_rule_id": r.FeeRuleID, "flat_fee_money": r.FlatFeeMoney, "fee_rate": r.FeeRate}})
-			}
 		}
 	case "buyers", "suppliers":
 		if customer {
 			handleError(c, organization.ErrForbidden)
 			return
 		}
-		if !require("cooperation.manage", "organization.create", "organization.read", "sales.manage") {
+		if !require("cooperation.manage", "organization.create", "organization.read", "sales.manage", "payments.manage") {
 			return
 		}
 		if kind == "buyers" {
-			items, next, e := a.buyerReferencePage(ctx, operator, query, c.Query("cursor"))
+			items, next, e := a.buyerReferencePage(ctx, operator, query, c.Query("cursor"), c.Query("for_supply") == "true")
 			if e != nil {
 				handleError(c, e)
 				return
@@ -664,78 +463,6 @@ func (a *Application) references(c *gin.Context) {
 				return
 			}
 			add(supplier.ID, supplier.Name+" · "+supplier.LegalName, nil)
-		}
-	case "purchase-quotes":
-		if customer {
-			handleError(c, organization.ErrForbidden)
-			return
-		}
-		if !require("cooperation.manage") {
-			return
-		}
-		rows, e := a.Cooperation.ListBuyerQuotes(ctx, nil, actor, operator)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		for _, r := range rows {
-			if r.Enabled && len(r.GiftTiers) > 0 && (r.ValidUntil == nil || time.Now().Before(*r.ValidUntil)) {
-				label := r.Name
-				if monetary.Status == "locked" {
-					label = humanJoin(label, "1 "+monetary.Currency+" = "+monetary.AtgPerUnit.String()+" ATG + 阶梯赠送")
-				}
-				add(r.ID, label, gin.H{"quote_id": r.ID, "supplier_id": r.SupplierID, "gift_tiers": r.GiftTiers})
-			}
-		}
-	case "campaigns":
-		if customer {
-			rows, e := a.Incentives.OwnCampaigns(ctx, nil, operator, actor)
-			if e != nil {
-				handleError(c, e)
-				return
-			}
-			for _, r := range rows {
-				if kindFilter := c.Query("campaign_kind"); kindFilter != "" && r.Campaign.Kind != kindFilter {
-					continue
-				}
-				if packageFilter := c.Query("package_id"); packageFilter != "" && r.Version.PackageID != packageFilter {
-					continue
-				}
-				defaults := values(r.Version)
-				defaults["campaign_id"] = r.Campaign.ID
-				defaults["expected_version"] = r.Version.Version
-				add(r.Campaign.ID, r.Version.Name, defaults)
-			}
-		} else {
-			if !require("marketing.manage") {
-				return
-			}
-			rows, e := a.Incentives.CampaignsForOperator(ctx, nil, actor, operator)
-			if e != nil {
-				handleError(c, e)
-				return
-			}
-			for _, r := range rows {
-				if kindFilter := c.Query("campaign_kind"); kindFilter != "" && r.Campaign.Kind != kindFilter {
-					continue
-				}
-				if packageFilter := c.Query("package_id"); packageFilter != "" && r.Version.PackageID != packageFilter {
-					continue
-				}
-				defaults := values(r.Version)
-				defaults["campaign_id"] = r.Campaign.ID
-				defaults["expected_version"] = r.Version.Version
-				label := r.Version.Name
-				if r.Campaign.OwnerCustomerID != nil {
-					email, err := a.Organization.CustomerEmail(ctx, nil, *r.Campaign.OwnerCustomerID)
-					if err != nil {
-						handleError(c, err)
-						return
-					}
-					label = humanJoin(label, email)
-				}
-				add(r.Campaign.ID, label, defaults)
-			}
 		}
 	default:
 		handleError(c, organization.ErrInvalidInput)
@@ -782,5 +509,3 @@ func (a *Application) loadRoutingReferenceDefaults(ctx context.Context, operator
 	defaults["route_bindings"] = bindings
 	return nil
 }
-
-var _ payments.Merchant

@@ -129,19 +129,5 @@ func prepareSupplierBatchModel(ctx context.Context, pricing *modelpricing.Servic
 		return model, err
 	}
 	model.ReferenceProvider, model.ReferenceModel = ref.Provider, ref.ID
-	costProvider, costModel := ref.Provider, ref.ID
-	if costProvider == "google" {
-		costProvider = "gemini"
-	}
-	if costProvider == "gemini" {
-		costModel = strings.TrimPrefix(strings.TrimPrefix(costModel, "google/"), "models/")
-	}
-	var price modelpricing.Row
-	err = pricing.DB.WithContext(ctx).Select("id").Where("provider=? AND model=? AND COALESCE(definition->>'is_deprecated','false')='false'", costProvider, costModel).
-		Order("mode,id").Take(&price).Error
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return model, err
-	}
-	model.PricingReference = price.ID
 	return model, nil
 }

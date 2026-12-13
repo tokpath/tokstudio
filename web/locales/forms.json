@@ -103,22 +103,6 @@
     "ms": "Keupayaan API",
     "th": "ความสามารถ API"
   },
-  "允许的输入": {
-    "en": "Allowed input",
-    "ja": "許可する入力",
-    "ru": "Допустимый ввод",
-    "hi": "अनुमत इनपुट",
-    "ms": "Input yang dibenarkan",
-    "th": "ข้อมูลเข้าที่อนุญาต"
-  },
-  "勾选这项能力接受的内容种类，可以同时选多项。": {
-    "en": "Select the kinds of content this capability accepts. More than one can be selected.",
-    "ja": "この機能が受け付ける内容の種類を選択します。複数選択できます。",
-    "ru": "Выберите виды содержимого, которые принимает эта возможность. Можно выбрать несколько.",
-    "hi": "इस क्षमता द्वारा स्वीकार सामग्री के प्रकार चुनें। एक से अधिक चुने जा सकते हैं।",
-    "ms": "Pilih jenis kandungan yang diterima keupayaan ini. Lebih daripada satu boleh dipilih.",
-    "th": "เลือกประเภทเนื้อหาที่ความสามารถนี้รับได้ เลือกได้มากกว่าหนึ่งประเภท"
-  },
   "文字": {
     "en": "Text",
     "ja": "テキスト",
@@ -134,246 +118,6 @@
     "hi": "छवि",
     "ms": "Imej",
     "th": "ภาพ"
-  },
-  "接受的参数": {
-    "en": "Accepted parameters",
-    "ja": "受け付けるパラメータ",
-    "ru": "Принимаемые параметры",
-    "hi": "स्वीकार पैरामीटर",
-    "ms": "Parameter yang diterima",
-    "th": "พารามิเตอร์ที่รับ"
-  },
-  "只填写已经向供应商核实、调用时可以传入的参数，例如 max_completion_tokens。": {
-    "en": "Enter only parameters the supplier confirmed can be sent, for example max_completion_tokens.",
-    "ja": "供給元が受け付けると確認したパラメータだけ記入します。例：max_completion_tokens。",
-    "ru": "Указывайте только параметры, которые поставщик подтвердил, например max_completion_tokens.",
-    "hi": "केवल वे पैरामीटर दर्ज करें जिन्हें आपूर्तिकर्ता ने भेजने योग्य पुष्ट किया है, जैसे max_completion_tokens।",
-    "ms": "Masukkan hanya parameter yang disahkan pembekal boleh dihantar, contohnya max_completion_tokens.",
-    "th": "ระบุเฉพาะพารามิเตอร์ที่ผู้จัดหายืนยันว่าส่งได้ เช่น max_completion_tokens"
-  },
-  "必须填写的参数": {
-    "en": "Required parameters",
-    "ja": "必須パラメータ",
-    "ru": "Обязательные параметры",
-    "hi": "आवश्यक पैरामीटर",
-    "ms": "Parameter yang diperlukan",
-    "th": "พารามิเตอร์ที่จำเป็น"
-  },
-  "这里的每一项都必须同时出现在「接受的参数」里。": {
-    "en": "Every item here must also appear in Accepted parameters.",
-    "ja": "ここにある項目は、すべて「受け付けるパラメータ」にも含まれている必要があります。",
-    "ru": "Каждый пункт здесь также должен быть в списке принимаемых параметров.",
-    "hi": "यहाँ प्रत्येक मद स्वीकार पैरामीटर में भी होनी चाहिए।",
-    "ms": "Setiap item di sini juga mesti muncul dalam Parameter yang diterima.",
-    "th": "ทุกรายการที่นี่ต้องปรากฏในพารามิเตอร์ที่รับด้วย"
-  },
-  "供应商可以持续一段一段返回内容时再勾选。": {
-    "en": "Check this only when the supplier can return the result in parts.",
-    "ja": "供給元が結果を少しずつ返せる場合だけオンにします。",
-    "ru": "Отмечайте, только если поставщик возвращает результат частями.",
-    "hi": "इसे केवल तब चुनें जब आपूर्तिकर्ता परिणाम भागों में लौटा सकता हो।",
-    "ms": "Pilih ini hanya apabila pembekal boleh mengembalikan hasil secara berbahagian.",
-    "th": "เลือกข้อนี้เฉพาะเมื่อผู้จัดหาส่งผลลัพธ์เป็นส่วน ๆ ได้"
-  },
-  "按字节填写，必须大于 0。例如 1 MB 填写 1048576。": {
-    "en": "Enter a size in bytes greater than 0. For 1 MB, enter 1048576.",
-    "ja": "バイト数で、0 より大きい値を記入します。1 MB なら 1048576。",
-    "ru": "Укажите размер в байтах больше 0. Для 1 МБ введите 1048576.",
-    "hi": "0 से अधिक बाइट आकार दर्ज करें। 1 MB के लिए 1048576 दर्ज करें।",
-    "ms": "Masukkan saiz dalam bait yang melebihi 0. Untuk 1 MB, masukkan 1048576.",
-    "th": "ระบุขนาดเป็นไบต์ที่มากกว่า 0 สำหรับ 1 MB ระบุ 1048576"
-  },
-  "客户选择模型时看到的名字，例如「对话 Pro」。以后可以修改。": {
-    "en": "The name customers see when choosing a model, for example “Chat Pro”. You can change it later.",
-    "ja": "お客様がモデルを選ぶときに見る名前です。例：「対話 Pro」。後から変更できます。",
-    "ru": "Имя, которое клиент видит при выборе модели, например «Chat Pro». Его можно изменить позже.",
-    "hi": "मॉडल चुनते समय ग्राहकों को दिखने वाला नाम, जैसे “Chat Pro”। आप इसे बाद में बदल सकते हैं।",
-    "ms": "Nama yang dilihat pelanggan semasa memilih model, contohnya “Chat Pro”. Anda boleh mengubahnya kemudian.",
-    "th": "ชื่อที่ลูกค้าเห็นเมื่อเลือกโมเดล เช่น “Chat Pro” คุณเปลี่ยนภายหลังได้"
-  },
-  "第一次登记先不要勾选。每一项能力保存时都必须已经核实通过；勾选开放还要求已经有健康的上游路由。": {
-    "en": "Leave this unchecked the first time. Every capability must already be verified before it can be saved. Turning the model on also requires a healthy upstream route.",
-    "ja": "初回登録ではオフのままにします。各機能は検証済みでないと保存できません。公開するには、正常な上流ルートも必要です。",
-    "ru": "При первом добавлении не включайте. Каждую возможность можно сохранить только после проверки. Для открытия также нужен исправный маршрут.",
-    "hi": "पहली बार इसे अचयनित छोड़ें। सहेजने से पहले प्रत्येक क्षमता सत्यापित होनी चाहिए। मॉडल चालू करने के लिए स्वस्थ अपस्ट्रीम मार्ग भी आवश्यक है।",
-    "ms": "Jangan pilih ini pada kali pertama. Setiap keupayaan mesti telah disahkan sebelum boleh disimpan. Mengaktifkan model juga memerlukan laluan huluan yang sihat.",
-    "th": "ครั้งแรกอย่าเลือกข้อนี้ ทุกความสามารถต้องตรวจสอบแล้วก่อนบันทึก การเปิดโมเดลยังต้องมีเส้นทางต้นทางที่ทำงานปกติ"
-  },
-  "每一项都是一种客户可以调用的能力，例如对话或图片生成。": {
-    "en": "Each item is one capability a customer can call, such as chat or image generation.",
-    "ja": "各項目は、お客様が呼び出せる機能です。例：対話、画像生成。",
-    "ru": "Каждый пункт — возможность, которую вызывает клиент, например диалог или генерация изображений.",
-    "hi": "प्रत्येक मद ग्राहक द्वारा कॉल की जा सकने वाली एक क्षमता है, जैसे चैट या छवि जनरेशन।",
-    "ms": "Setiap item ialah satu keupayaan yang boleh dipanggil pelanggan, seperti sembang atau penjanaan imej.",
-    "th": "แต่ละรายการคือความสามารถหนึ่งอย่างที่ลูกค้าเรียกใช้ได้ เช่น แชตหรือสร้างภาพ"
-  },
-  "保存这项能力前，需要选择调用能力、填写最大输入、至少一项计费，以及验证依据、时间和下面四项确认。": {
-    "en": "Before this capability can be saved, choose what it does, enter the maximum input, add at least one charge, and complete the evidence, time, and four confirmations below.",
-    "ja": "この機能を保存するには、呼び出し機能、最大入力、1 件以上の課金、検証根拠、日時、下の 4 つの確認が必要です。",
-    "ru": "Чтобы сохранить возможность, выберите действие, укажите максимальный ввод, добавьте хотя бы одну тарификацию и заполните основание, время и четыре подтверждения ниже.",
-    "hi": "इस क्षमता को सहेजने से पहले उसका कार्य चुनें, अधिकतम इनपुट दर्ज करें, कम से कम एक शुल्क जोड़ें और नीचे प्रमाण, समय तथा चारों पुष्टियाँ पूरी करें।",
-    "ms": "Sebelum keupayaan ini boleh disimpan, pilih fungsinya, masukkan input maksimum, tambah sekurang-kurangnya satu caj, dan lengkapkan bukti, masa dan empat pengesahan di bawah.",
-    "th": "ก่อนบันทึกความสามารถนี้ ให้เลือกสิ่งที่ทำ ระบุข้อมูลเข้าสูงสุด เพิ่มรายการคิดค่าบริการอย่างน้อยหนึ่งรายการ และกรอกหลักฐาน เวลา และการยืนยันสี่ข้อด้านล่าง"
-  },
-  "怎么调用": {
-    "en": "How it is called",
-    "ja": "呼び出し方",
-    "ru": "Как вызывается",
-    "hi": "इसे कैसे कॉल किया जाता है",
-    "ms": "Cara dipanggil",
-    "th": "วิธีเรียกใช้"
-  },
-  "写清这项能力接受什么输入和参数，以及最大能接收多大的输入。": {
-    "en": "State which inputs and parameters this capability accepts, and the largest input it can receive.",
-    "ja": "この機能が受け付ける入力とパラメータ、および最大入力サイズを記入します。",
-    "ru": "Укажите, какие ввод и параметры принимает возможность, и максимальный размер ввода.",
-    "hi": "बताएँ कि यह क्षमता कौन से इनपुट और पैरामीटर स्वीकार करती है और अधिकतम कितना इनपुट ले सकती है।",
-    "ms": "Nyatakan input dan parameter yang diterima keupayaan ini serta input terbesar yang boleh diterimanya.",
-    "th": "ระบุข้อมูลเข้าและพารามิเตอร์ที่ความสามารถนี้รับได้ และข้อมูลเข้าขนาดใหญ่สุดที่รับได้"
-  },
-  "选择调用方式。客户请求会原样转发，不用在这里限制正文大小或填写参数名。": {
-    "en": "Choose how this capability is called. Customer requests are forwarded as written. Do not limit the body size or list parameter names here.",
-    "ja": "呼び出し方を選びます。お客様のリクエストはそのまま転送されます。本文の大きさやパラメータ名はここでは制限しません。",
-    "ru": "Выберите способ вызова. Запрос клиента пересылается как есть. Здесь не ограничивают размер текста и не перечисляют имена параметров.",
-    "hi": "चुनें कि इस क्षमता को कैसे कॉल किया जाता है। ग्राहक अनुरोध लिखे अनुसार अग्रेषित होते हैं। यहाँ बॉडी आकार सीमित न करें या पैरामीटर नाम सूचीबद्ध न करें।",
-    "ms": "Pilih cara keupayaan ini dipanggil. Permintaan pelanggan dimajukan seperti ditulis. Jangan hadkan saiz badan atau senaraikan nama parameter di sini.",
-    "th": "เลือกวิธีเรียกใช้ความสามารถนี้ คำขอลูกค้าส่งต่อตามต้นฉบับ ไม่ต้องจำกัดขนาดเนื้อหาหรือระบุชื่อพารามิเตอร์ที่นี่"
-  },
-  "保存这项能力前，选择调用方式，并至少填写一项计费。": {
-    "en": "Before saving this capability, choose how it is called and add at least one charge.",
-    "ja": "この機能を保存する前に、呼び出し方を選び、課金を 1 件以上記入します。",
-    "ru": "Перед сохранением выберите способ вызова и добавьте хотя бы одну тарификацию.",
-    "hi": "यह क्षमता सहेजने से पहले उसका कॉल तरीका चुनें और कम से कम एक शुल्क जोड़ें।",
-    "ms": "Sebelum menyimpan keupayaan ini, pilih cara ia dipanggil dan tambah sekurang-kurangnya satu caj.",
-    "th": "ก่อนบันทึกความสามารถนี้ ให้เลือกวิธีเรียกใช้และเพิ่มรายการคิดค่าบริการอย่างน้อยหนึ่งรายการ"
-  },
-  "只有用量里有一部分被重复计算时再填写。参数名不用在这里配置。": {
-    "en": "Fill this in only when part of the usage would otherwise be counted twice. Parameter names are not configured here.",
-    "ja": "使用量の一部が重複して計算される場合だけ記入します。パラメータ名はここでは設定しません。",
-    "ru": "Заполняйте только если часть расхода иначе посчитается дважды. Имена параметров здесь не задаются.",
-    "hi": "इसे केवल तब भरें जब उपयोग का कोई भाग अन्यथा दो बार गिना जाएगा। पैरामीटर नाम यहाँ कॉन्फ़िगर नहीं होते।",
-    "ms": "Isi ini hanya apabila sebahagian penggunaan sebaliknya akan dikira dua kali. Nama parameter tidak dikonfigurasi di sini.",
-    "th": "กรอกเฉพาะเมื่อการใช้งานบางส่วนจะถูกนับซ้ำ ไม่ได้ตั้งชื่อพารามิเตอร์ที่นี่"
-  },
-  "已确认按客户原文转发": {
-    "en": "Confirmed: the customer request is forwarded unchanged",
-    "ja": "お客様のリクエストを原文のまま転送することを確認済み",
-    "ru": "Подтверждено: запрос клиента пересылается без изменений",
-    "hi": "पुष्ट: ग्राहक अनुरोध बिना बदलाव अग्रेषित होता है",
-    "ms": "Disahkan: permintaan pelanggan dimajukan tanpa perubahan",
-    "th": "ยืนยันแล้ว: ส่งต่อคำขอลูกค้าโดยไม่เปลี่ยนแปลง"
-  },
-  "客户要求一段一段返回时，选「是」。这不影响预估金额。": {
-    "en": "Choose yes when the customer asks for the reply in pieces. This does not change the estimated amount.",
-    "ja": "お客様が分割して受け取る場合は「はい」を選びます。見積金額には影響しません。",
-    "ru": "Выберите «да», если клиент просит ответ частями. На оценочную сумму это не влияет.",
-    "hi": "ग्राहक द्वारा जवाब हिस्सों में माँगने पर हाँ चुनें। इससे अनुमानित राशि नहीं बदलती।",
-    "ms": "Pilih ya apabila pelanggan meminta jawapan secara berbahagian. Ini tidak mengubah jumlah anggaran.",
-    "th": "เลือกใช่เมื่อลูกค้าขอผลลัพธ์เป็นส่วน ๆ การเลือกนี้ไม่เปลี่ยนจำนวนประมาณการ"
-  },
-  "按字节填写，必须大于 0。例如 1 MB 填写 1048576。超过这个大小的请求不会受理。": {
-    "en": "Enter bytes, greater than 0. For example, 1 MB is 1048576. A larger request is not accepted.",
-    "ja": "バイト数で、0 より大きく記入します。例：1 MB は 1048576。これを超えるリクエストは受け付けません。",
-    "ru": "Укажите байты, больше 0. Например, 1 МБ — это 1048576. Более крупный запрос не принимается.",
-    "hi": "0 से अधिक बाइट दर्ज करें। उदाहरण के लिए, 1 MB, 1048576 है। इससे बड़ा अनुरोध स्वीकार नहीं होता।",
-    "ms": "Masukkan bait, melebihi 0. Contohnya, 1 MB ialah 1048576. Permintaan yang lebih besar tidak diterima.",
-    "th": "ระบุไบต์ที่มากกว่า 0 ตัวอย่าง 1 MB เท่ากับ 1048576 ไม่รับคำขอที่ใหญ่กว่า"
-  },
-  "能力的转发确认、计量、用量上界和恢复验证必须全部通过。": {
-    "en": "Forwarding confirmation, metering, usage bounds, and recovery verification must all be complete.",
-    "ja": "転送確認、計量、使用量上限、復旧検証はすべて完了している必要があります。",
-    "ru": "Подтверждение пересылки, учёт, пределы расхода и проверка восстановления должны быть заполнены.",
-    "hi": "अग्रेषण पुष्टि, मीटरिंग, उपयोग सीमाएँ और पुनर्प्राप्ति सत्यापन सभी पूरे होने चाहिए।",
-    "ms": "Pengesahan pemajuan, pemeteran, had penggunaan dan pengesahan pemulihan mesti lengkap.",
-    "th": "ต้องยืนยันการส่งต่อ การวัด ขีดจำกัดการใช้งาน และตรวจสอบการกู้คืนให้ครบ"
-  },
-  "怎么计费": {
-    "en": "How it is billed",
-    "ja": "課金方法",
-    "ru": "Как тарифицируется",
-    "hi": "बिलिंग कैसे होती है",
-    "ms": "Cara dibilkan",
-    "th": "วิธีคิดค่าบริการ"
-  },
-  "每一行是一项计费。名称以后要和价格里的组件一致，例如 input_tokens。用量路径是供应商返回用量里的位置，例如 /input_tokens。": {
-    "en": "Each row is one charge. The name must later match the price component, for example input_tokens. The usage path is where that quantity appears in the supplier response, for example /input_tokens.",
-    "ja": "1 行が 1 つの課金です。名称は後で価格の構成要素と一致させます。例：input_tokens。使用量パスは、供給元の応答でその数量がある場所です。例：/input_tokens。",
-    "ru": "Каждая строка — одна тарификация. Имя позже должно совпасть с компонентом цены, например input_tokens. Путь — место количества в ответе поставщика, например /input_tokens.",
-    "hi": "प्रत्येक पंक्ति एक शुल्क है। नाम बाद में मूल्य घटक से बिल्कुल मेल खाना चाहिए, जैसे input_tokens। उपयोग पथ वह स्थान है जहाँ आपूर्तिकर्ता प्रतिक्रिया में मात्रा दिखती है, जैसे /input_tokens।",
-    "ms": "Setiap baris ialah satu caj. Namanya mesti sepadan kemudian dengan komponen harga, contohnya input_tokens. Laluan penggunaan ialah lokasi kuantiti tersebut dalam respons pembekal, contohnya /input_tokens.",
-    "th": "แต่ละแถวเป็นค่าบริการหนึ่งรายการ ชื่อต้องตรงกับองค์ประกอบราคาในภายหลัง เช่น input_tokens พาธการใช้งานคือตำแหน่งจำนวนดังกล่าวในการตอบกลับของผู้จัดหา เช่น /input_tokens"
-  },
-  "保存前确认": {
-    "en": "Confirm before saving",
-    "ja": "保存前の確認",
-    "ru": "Подтверждение перед сохранением",
-    "hi": "सहेजने से पहले पुष्टि करें",
-    "ms": "Sahkan sebelum menyimpan",
-    "th": "ยืนยันก่อนบันทึก"
-  },
-  "四项都要勾上，并填写验证依据和时间。缺任何一项都无法保存这项能力。": {
-    "en": "Check all four boxes and enter the evidence and time. The capability cannot be saved if any of these are missing.",
-    "ja": "4 つすべてをオンにし、検証根拠と日時を記入します。一つでも欠けると、この機能は保存できません。",
-    "ru": "Отметьте все четыре пункта и укажите основание и время. Без любого из них возможность не сохранится.",
-    "hi": "चारों बॉक्स चुनें और प्रमाण तथा समय दर्ज करें। इनमें कुछ भी न होने पर क्षमता सहेजी नहीं जा सकती।",
-    "ms": "Tandakan keempat-empat kotak dan masukkan bukti serta masa. Keupayaan tidak boleh disimpan jika mana-mana tiada.",
-    "th": "เลือกครบทั้งสี่ช่องและระบุหลักฐานกับเวลา หากขาดข้อใดจะบันทึกความสามารถไม่ได้"
-  },
-  "特殊规则（一般不用填）": {
-    "en": "Special rules (usually leave blank)",
-    "ja": "特別な規則（通常は空欄）",
-    "ru": "Особые правила (обычно не заполняют)",
-    "hi": "विशेष नियम (आमतौर पर खाली छोड़ें)",
-    "ms": "Peraturan khas (biasanya biarkan kosong)",
-    "th": "กฎพิเศษ (โดยปกติเว้นว่าง)"
-  },
-  "只有供应商限制了输出数量、参数取值范围，或有重复计算的用量时再填写。": {
-    "en": "Fill this in only when the supplier limits output size, restricts a parameter, or counts the same usage twice.",
-    "ja": "供給元が出力数やパラメータ範囲を制限している場合、または同じ使用量を二重に数える場合だけ記入します。",
-    "ru": "Заполняйте, только если поставщик ограничивает объём вывода, диапазон параметра или дважды считает одно и то же использование.",
-    "hi": "इसे केवल तब भरें जब आपूर्तिकर्ता आउटपुट आकार सीमित करता है, पैरामीटर प्रतिबंधित करता है या समान उपयोग दो बार गिनता है।",
-    "ms": "Isi ini hanya apabila pembekal mengehadkan saiz output, menyekat parameter atau mengira penggunaan yang sama dua kali.",
-    "th": "กรอกเฉพาะเมื่อผู้จัดหาจำกัดขนาดผลลัพธ์ จำกัดพารามิเตอร์ หรือนับการใช้งานเดียวกันซ้ำ"
-  },
-  "添加计费项目": {
-    "en": "Add a charge",
-    "ja": "課金項目を追加",
-    "ru": "Добавить тарификацию",
-    "hi": "शुल्क जोड़ें",
-    "ms": "Tambah caj",
-    "th": "เพิ่มรายการคิดค่าบริการ"
-  },
-  "计费名称": {
-    "en": "Charge name",
-    "ja": "課金名",
-    "ru": "Название тарификации",
-    "hi": "शुल्क नाम",
-    "ms": "Nama caj",
-    "th": "ชื่อค่าบริการ"
-  },
-  "验证过的最大用量": {
-    "en": "Verified maximum quantity",
-    "ja": "検証済みの最大使用量",
-    "ru": "Проверенный максимальный объём",
-    "hi": "सत्यापित अधिकतम मात्रा",
-    "ms": "Kuantiti maksimum yang disahkan",
-    "th": "จำนวนสูงสุดที่ตรวจสอบแล้ว"
-  },
-  "没有这项用量时按 0": {
-    "en": "Treat a missing quantity as 0",
-    "ja": "この使用量が無いときは 0",
-    "ru": "Если количества нет, считать 0",
-    "hi": "गायब मात्रा को 0 मानें",
-    "ms": "Anggap kuantiti yang tiada sebagai 0",
-    "th": "ถือว่าจำนวนที่ขาดเป็น 0"
-  },
-  "尚未添加计费项目。对话常见的是输入和输出 token。": {
-    "en": "No charges yet. Chat models usually bill input and output tokens.",
-    "ja": "課金項目はまだありません。対話では入力と出力の token が一般的です。",
-    "ru": "Тарификаций пока нет. Для диалога обычно считают входные и выходные токены.",
-    "hi": "अभी कोई शुल्क नहीं। चैट मॉडल आमतौर पर इनपुट और आउटपुट टोकन का बिल बनाते हैं।",
-    "ms": "Belum ada caj. Model sembang biasanya mengebil token input dan output.",
-    "th": "ยังไม่มีรายการคิดค่าบริการ โมเดลแชตมักคิดตามโทเคนข้อมูลเข้าและผลลัพธ์"
   },
   "{label} {index}": {
     "en": "{label} {index}",
@@ -407,62 +151,6 @@
     "ms": "Menyokong penstriman",
     "th": "รองรับสตรีม"
   },
-  "允许输入类型": {
-    "en": "Allowed input types",
-    "ja": "許可する入力形式",
-    "ru": "Допустимые типы ввода",
-    "hi": "अनुमत इनपुट प्रकार",
-    "ms": "Jenis input yang dibenarkan",
-    "th": "ประเภทข้อมูลเข้าที่อนุญาต"
-  },
-  "保留并支持的参数": {
-    "en": "Preserved and supported parameters",
-    "ja": "保持・対応するパラメータ",
-    "ru": "Сохраняемые и поддерживаемые параметры",
-    "hi": "सुरक्षित और समर्थित पैरामीटर",
-    "ms": "Parameter yang dikekalkan dan disokong",
-    "th": "พารามิเตอร์ที่คงไว้และรองรับ"
-  },
-  "调用必填参数": {
-    "en": "Required request parameters",
-    "ja": "呼び出しに必須のパラメータ",
-    "ru": "Обязательные параметры запроса",
-    "hi": "आवश्यक अनुरोध पैरामीटर",
-    "ms": "Parameter permintaan yang diperlukan",
-    "th": "พารามิเตอร์คำขอที่จำเป็น"
-  },
-  "最大输入大小（字节）": {
-    "en": "Maximum input size (bytes)",
-    "ja": "最大入力サイズ（バイト）",
-    "ru": "Максимальный размер ввода (байты)",
-    "hi": "अधिकतम इनपुट आकार (बाइट)",
-    "ms": "Saiz input maksimum (bait)",
-    "th": "ขนาดข้อมูลเข้าสูงสุด (ไบต์)"
-  },
-  "最大输出数量（无输出上限参数时可为 0）": {
-    "en": "Maximum output count (0 if no output limit parameter)",
-    "ja": "最大出力量（出力上限パラメータがなければ 0）",
-    "ru": "Максимальный объём вывода (0 при отсутствии параметра ограничения)",
-    "hi": "अधिकतम आउटपुट संख्या (आउटपुट सीमा पैरामीटर न होने पर 0)",
-    "ms": "Bilangan output maksimum (0 jika tiada parameter had output)",
-    "th": "จำนวนผลลัพธ์สูงสุด (0 หากไม่มีพารามิเตอร์จำกัดผลลัพธ์)"
-  },
-  "输出上限参数名称": {
-    "en": "Output limit parameter name",
-    "ja": "出力上限パラメータ名",
-    "ru": "Имя параметра ограничения вывода",
-    "hi": "आउटपुट सीमा पैरामीटर नाम",
-    "ms": "Nama parameter had output",
-    "th": "ชื่อพารามิเตอร์จำกัดผลลัพธ์"
-  },
-  "各计费组件的有限用量上界": {
-    "en": "Finite usage bounds for each billing component",
-    "ja": "各課金項目の有限な使用量上限",
-    "ru": "Конечные пределы использования для каждого компонента оплаты",
-    "hi": "प्रत्येक बिलिंग घटक के लिए सीमित उपयोग सीमाएँ",
-    "ms": "Had penggunaan terhingga bagi setiap komponen pengebilan",
-    "th": "ขีดจำกัดการใช้งานที่มีขอบเขตของแต่ละองค์ประกอบค่าบริการ"
-  },
   "用量上界": {
     "en": "Usage upper bound",
     "ja": "使用量上限",
@@ -470,22 +158,6 @@
     "hi": "उपयोग की ऊपरी सीमा",
     "ms": "Had atas penggunaan",
     "th": "ขีดจำกัดการใช้งาน"
-  },
-  "使用精确数量；可填写经验证的分数，例如 1/2。": {
-    "en": "Use exact quantities; verified fractions such as 1/2 are accepted.",
-    "ja": "正確な数量を入力してください。1/2 など検証済みの分数も使用できます。",
-    "ru": "Укажите точное количество; допустимы проверенные дроби, например 1/2.",
-    "hi": "सटीक मात्राएँ उपयोग करें; 1/2 जैसे सत्यापित भिन्न स्वीकार हैं।",
-    "ms": "Gunakan kuantiti tepat; pecahan yang disahkan seperti 1/2 diterima.",
-    "th": "ใช้จำนวนที่แน่นอน รับเศษส่วนที่ตรวจสอบแล้ว เช่น 1/2"
-  },
-  "计量组件": {
-    "en": "Metering components",
-    "ja": "計量項目",
-    "ru": "Компоненты учёта",
-    "hi": "मीटरिंग घटक",
-    "ms": "Komponen pemeteran",
-    "th": "องค์ประกอบการวัด"
   },
   "计量规则": {
     "en": "Metering rule",
@@ -511,30 +183,6 @@
     "ms": "Unit pemeteran",
     "th": "หน่วยวัด"
   },
-  "用量路径": {
-    "en": "Usage path",
-    "ja": "使用量パス",
-    "ru": "Путь к использованию",
-    "hi": "उपयोग पथ",
-    "ms": "Laluan penggunaan",
-    "th": "พาธการใช้งาน"
-  },
-  "供应商标准化用量中的 RFC 6901 路径，例如 /input_tokens。": {
-    "en": "RFC 6901 path in normalized supplier usage, such as /input_tokens.",
-    "ja": "供給元の正規化済み使用量における RFC 6901 パス。例：/input_tokens。",
-    "ru": "Путь RFC 6901 в нормализованных данных использования поставщика, например /input_tokens.",
-    "hi": "सामान्यीकृत आपूर्तिकर्ता उपयोग में RFC 6901 पथ, जैसे /input_tokens।",
-    "ms": "Laluan RFC 6901 dalam penggunaan pembekal yang dinormalkan, seperti /input_tokens.",
-    "th": "พาธ RFC 6901 ในข้อมูลการใช้งานมาตรฐานของผู้จัดหา เช่น /input_tokens"
-  },
-  "缺少此用量时可确认是零": {
-    "en": "Missing usage is verified as zero",
-    "ja": "使用量の欠落をゼロと確認済み",
-    "ru": "Отсутствующее значение использования подтверждено как нулевое",
-    "hi": "गायब उपयोग शून्य के रूप में सत्यापित है",
-    "ms": "Penggunaan yang tiada disahkan sebagai sifar",
-    "th": "ยืนยันว่าการใช้งานที่ขาดเป็นศูนย์"
-  },
   "参数允许范围": {
     "en": "Allowed parameter ranges",
     "ja": "パラメータの許容範囲",
@@ -542,110 +190,6 @@
     "hi": "अनुमत पैरामीटर रेंज",
     "ms": "Julat parameter yang dibenarkan",
     "th": "ช่วงพารามิเตอร์ที่อนุญาต"
-  },
-  "参数限制": {
-    "en": "Parameter constraint",
-    "ja": "パラメータ制約",
-    "ru": "Ограничение параметра",
-    "hi": "पैरामीटर बाधा",
-    "ms": "Kekangan parameter",
-    "th": "ข้อจำกัดพารามิเตอร์"
-  },
-  "最小值": {
-    "en": "Minimum",
-    "ja": "最小値",
-    "ru": "Минимум",
-    "hi": "न्यूनतम",
-    "ms": "Minimum",
-    "th": "ค่าต่ำสุด"
-  },
-  "最大值": {
-    "en": "Maximum",
-    "ja": "最大値",
-    "ru": "Максимум",
-    "hi": "अधिकतम",
-    "ms": "Maksimum",
-    "th": "ค่าสูงสุด"
-  },
-  "允许值（与数值范围二选一）": {
-    "en": "Allowed values (instead of a numeric range)",
-    "ja": "許容値（数値範囲といずれか一方）",
-    "ru": "Допустимые значения (вместо числового диапазона)",
-    "hi": "अनुमत मान (संख्यात्मक रेंज के बजाय)",
-    "ms": "Nilai yang dibenarkan (sebagai ganti julat angka)",
-    "th": "ค่าที่อนุญาต (แทนช่วงตัวเลข)"
-  },
-  "需要扣除的重复子用量": {
-    "en": "Duplicate subusage to subtract",
-    "ja": "差し引く重複使用量",
-    "ru": "Дублирующее подиспользование для вычитания",
-    "hi": "घटाने के लिए दोहराया उप-उपयोग",
-    "ms": "Subpenggunaan berganda untuk ditolak",
-    "th": "การใช้งานย่อยซ้ำที่ต้องหัก"
-  },
-  "扣除路径": {
-    "en": "Subtraction paths",
-    "ja": "差し引きパス",
-    "ru": "Пути вычитания",
-    "hi": "घटाव पथ",
-    "ms": "Laluan penolakan",
-    "th": "พาธการหัก"
-  },
-  "能力验证证据引用": {
-    "en": "Capability verification evidence reference",
-    "ja": "機能検証の証拠参照",
-    "ru": "Ссылка на подтверждение проверки возможности",
-    "hi": "क्षमता सत्यापन प्रमाण संदर्भ",
-    "ms": "Rujukan bukti pengesahan keupayaan",
-    "th": "เลขอ้างอิงหลักฐานตรวจสอบความสามารถ"
-  },
-  "验证完成时间": {
-    "en": "Verification completed at",
-    "ja": "検証完了日時",
-    "ru": "Время завершения проверки",
-    "hi": "सत्यापन पूरा होने का समय",
-    "ms": "Pengesahan selesai pada",
-    "th": "เวลาตรวจสอบเสร็จ"
-  },
-  "已验证参数完整保留": {
-    "en": "Complete parameter preservation verified",
-    "ja": "パラメータの完全保持を検証済み",
-    "ru": "Полное сохранение параметров проверено",
-    "hi": "पैरामीटर का पूर्ण संरक्षण सत्यापित",
-    "ms": "Pengekalan parameter lengkap disahkan",
-    "th": "ตรวจสอบแล้วว่าพารามิเตอร์ถูกเก็บครบถ้วน"
-  },
-  "已验证用量可靠": {
-    "en": "Usage reliability verified",
-    "ja": "使用量の信頼性を検証済み",
-    "ru": "Достоверность использования проверена",
-    "hi": "उपयोग विश्वसनीयता सत्यापित",
-    "ms": "Kebolehpercayaan penggunaan disahkan",
-    "th": "ตรวจสอบความน่าเชื่อถือของการใช้งานแล้ว"
-  },
-  "已验证用量上界": {
-    "en": "Usage bounds verified",
-    "ja": "使用量上限を検証済み",
-    "ru": "Пределы использования проверены",
-    "hi": "उपयोग सीमाएँ सत्यापित",
-    "ms": "Had penggunaan disahkan",
-    "th": "ตรวจสอบขีดจำกัดการใช้งานแล้ว"
-  },
-  "已验证失败恢复": {
-    "en": "Failure recovery verified",
-    "ja": "障害復旧を検証済み",
-    "ru": "Восстановление после сбоя проверено",
-    "hi": "विफलता पुनर्प्राप्ति सत्यापित",
-    "ms": "Pemulihan kegagalan disahkan",
-    "th": "ตรวจสอบการกู้คืนเมื่อเกิดความล้มเหลวแล้ว"
-  },
-  "仅填写已核实的真实能力。参数、计量、上界和恢复证据全部通过后才可开放。": {
-    "en": "Enter only verified capabilities. Enable access only after parameter, metering, bound, and recovery evidence all pass verification.",
-    "ja": "確認済みの実際の機能のみ入力してください。パラメータ、計量、上限、復旧の証拠がすべて検証されてから公開できます。",
-    "ru": "Указывайте только проверенные возможности. Доступ можно открыть после проверки параметров, учёта, пределов и восстановления.",
-    "hi": "केवल सत्यापित क्षमताएँ दर्ज करें। पैरामीटर, मीटरिंग, सीमा और पुनर्प्राप्ति प्रमाण सभी के सत्यापन में सफल होने के बाद ही पहुँच सक्षम करें।",
-    "ms": "Masukkan hanya keupayaan yang disahkan. Aktifkan akses hanya selepas bukti parameter, pemeteran, had dan pemulihan semuanya lulus pengesahan.",
-    "th": "ระบุเฉพาะความสามารถที่ตรวจสอบแล้ว เปิดใช้เฉพาะหลังหลักฐานพารามิเตอร์ การวัด ขีดจำกัด และการกู้คืนผ่านการตรวจสอบทั้งหมด"
   },
   "价目用途": {
     "en": "Price list purpose",
@@ -663,46 +207,6 @@
     "ms": "Harga runcit pelanggan",
     "th": "ราคาขายปลีกลูกค้า"
   },
-  "对下级供货价": {
-    "en": "Supply price for subordinate operators",
-    "ja": "下位事業者への供給価格",
-    "ru": "Цена поставки нижестоящим операторам",
-    "hi": "अधीनस्थ संचालकों के लिए आपूर्ति मूल्य",
-    "ms": "Harga bekalan untuk pengendali bawahan",
-    "th": "ราคาจัดหาให้ผู้ดำเนินงานในสังกัด"
-  },
-  "供应商成本价（原币种）": {
-    "en": "Supplier cost (original currency)",
-    "ja": "供給元の原価（元通貨）",
-    "ru": "Себестоимость поставщика (исходная валюта)",
-    "hi": "आपूर्तिकर्ता लागत (मूल मुद्रा)",
-    "ms": "Kos pembekal (mata wang asal)",
-    "th": "ต้นทุนผู้จัดหา (สกุลเดิม)"
-  },
-  "卖方经营方 / 供应商引用": {
-    "en": "Selling operator / supplier reference",
-    "ja": "販売事業者 / 供給元参照",
-    "ru": "Оператор-продавец / ссылка на поставщика",
-    "hi": "विक्रेता संचालक / आपूर्तिकर्ता संदर्भ",
-    "ms": "Rujukan pengendali penjual / pembekal",
-    "th": "การอ้างอิงผู้ดำเนินงานผู้ขาย / ผู้จัดหา"
-  },
-  "供应商成本价填写供应商引用；其他价格填写负责定价的经营方。": {
-    "en": "For supplier costs, enter the supplier reference; for other prices, enter the operator responsible for pricing.",
-    "ja": "供給元原価には供給元参照を、その他の価格には価格設定を担当する事業者を入力してください。",
-    "ru": "Для себестоимости укажите ссылку на поставщика, для остальных цен — оператора, отвечающего за ценообразование.",
-    "hi": "आपूर्तिकर्ता लागत के लिए आपूर्तिकर्ता संदर्भ दर्ज करें; अन्य मूल्यों के लिए मूल्य निर्धारण का जिम्मेदार संचालक दर्ज करें।",
-    "ms": "Untuk kos pembekal, masukkan rujukan pembekal; untuk harga lain, masukkan pengendali yang bertanggungjawab menetapkan harga.",
-    "th": "สำหรับต้นทุนผู้จัดหา ให้ระบุการอ้างอิงผู้จัดหา สำหรับราคาอื่นให้ระบุผู้ดำเนินงานที่รับผิดชอบกำหนดราคา"
-  },
-  "买方经营方 / 上游路由": {
-    "en": "Buying operator / upstream route",
-    "ja": "購入事業者 / 上流ルート",
-    "ru": "Оператор-покупатель / вышестоящий маршрут",
-    "hi": "खरीदार संचालक / अपस्ट्रीम मार्ग",
-    "ms": "Pengendali pembeli / laluan huluan",
-    "th": "ผู้ดำเนินงานผู้ซื้อ / เส้นทางต้นทาง"
-  },
   "计费组件": {
     "en": "Billing component",
     "ja": "課金項目",
@@ -710,22 +214,6 @@
     "hi": "बिलिंग घटक",
     "ms": "Komponen pengebilan",
     "th": "องค์ประกอบค่าบริการ"
-  },
-  "与模型计量组件完全一致，例如 input_tokens 或 image:1024x1024:high。": {
-    "en": "Must exactly match the model's metering component, such as input_tokens or image:1024x1024:high.",
-    "ja": "モデルの計量項目と完全に一致させてください。例：input_tokens、image:1024x1024:high。",
-    "ru": "Должен точно совпадать с компонентом учёта модели, например input_tokens или image:1024x1024:high.",
-    "hi": "मॉडल के मीटरिंग घटक से बिल्कुल मेल खाना चाहिए, जैसे input_tokens या image:1024x1024:high।",
-    "ms": "Mesti sepadan tepat dengan komponen pemeteran model, seperti input_tokens atau image:1024x1024:high.",
-    "th": "ต้องตรงกับองค์ประกอบการวัดของโมเดลทุกประการ เช่น input_tokens หรือ image:1024x1024:high"
-  },
-  "例如 token、image、second、request。": {
-    "en": "For example: token, image, second, request.",
-    "ja": "例：token、image、second、request。",
-    "ru": "Например: token, image, second, request.",
-    "hi": "उदाहरण: token, image, second, request।",
-    "ms": "Contohnya: token, image, second, request.",
-    "th": "ตัวอย่าง: token, image, second, request"
   },
   "每多少单位": {
     "en": "Units per price",
@@ -855,14 +343,6 @@
     "ms": "Model awam",
     "th": "โมเดลสาธารณะ"
   },
-  "模型身份与公开能力": {
-    "en": "Model identity and public capabilities",
-    "ja": "モデルの同一性と公開機能",
-    "ru": "Идентичность модели и публичные возможности",
-    "hi": "मॉडल पहचान और सार्वजनिक क्षमताएँ",
-    "ms": "Identiti model dan keupayaan awam",
-    "th": "ตัวตนโมเดลและความสามารถสาธารณะ"
-  },
   "公开模型标识": {
     "en": "Public model ID",
     "ja": "公開モデル ID",
@@ -870,30 +350,6 @@
     "hi": "सार्वजनिक मॉडल ID",
     "ms": "ID model awam",
     "th": "ID โมเดลสาธารณะ"
-  },
-  "客户请求和页面都使用这个标识，例如 demo-chat。创建后不能修改。": {
-    "en": "Requests and pages use this identifier, for example demo-chat. It cannot be changed after creation.",
-    "ja": "リクエストと画面の両方でこの識別子を使います。例：demo-chat。作成後は変更できません。",
-    "ru": "Запросы и страницы используют этот идентификатор, например demo-chat. После создания его нельзя изменить.",
-    "hi": "अनुरोध और पृष्ठ यह पहचानकर्ता उपयोग करते हैं, उदाहरण demo-chat। इसे बनाने के बाद बदला नहीं जा सकता।",
-    "ms": "Permintaan dan halaman menggunakan pengecam ini, contohnya demo-chat. Ia tidak boleh diubah selepas dicipta.",
-    "th": "คำขอและหน้าเว็บใช้ตัวระบุนี้ เช่น demo-chat เปลี่ยนไม่ได้หลังสร้าง"
-  },
-  "待填写公开模型标识": {
-    "en": "Public model ID needed",
-    "ja": "公開モデル ID を入力",
-    "ru": "Нужен идентификатор публичной модели",
-    "hi": "सार्वजनिक मॉडल ID आवश्यक",
-    "ms": "ID model awam diperlukan",
-    "th": "ต้องระบุ ID โมเดลสาธารณะ"
-  },
-  "已核实模型身份与修订版本": {
-    "en": "Verified model identity and revision",
-    "ja": "確認済みのモデル同一性とリビジョン",
-    "ru": "Проверенная идентичность и версия модели",
-    "hi": "सत्यापित मॉडल पहचान और संशोधन",
-    "ms": "Identiti dan semakan model yang disahkan",
-    "th": "ตัวตนและรุ่นแก้ไขโมเดลที่ตรวจสอบแล้ว"
   },
   "开放模型": {
     "en": "Enable model",
@@ -903,14 +359,6 @@
     "ms": "Aktifkan model",
     "th": "เปิดใช้โมเดล"
   },
-  "已验证能力": {
-    "en": "Verified capabilities",
-    "ja": "検証済み機能",
-    "ru": "Проверенные возможности",
-    "hi": "सत्यापित क्षमताएँ",
-    "ms": "Keupayaan yang disahkan",
-    "th": "ความสามารถที่ตรวจสอบแล้ว"
-  },
   "当前记录版本（自动带入）": {
     "en": "Current record version (filled automatically)",
     "ja": "現在のレコードバージョン（自動入力）",
@@ -918,30 +366,6 @@
     "hi": "वर्तमान रिकॉर्ड संस्करण (अपने आप भरा गया)",
     "ms": "Versi rekod semasa (diisi secara automatik)",
     "th": "เวอร์ชันระเบียนปัจจุบัน (กรอกอัตโนมัติ)"
-  },
-  "计划生效时间（修订已开放模型时填写）": {
-    "en": "Scheduled effective time (required when revising an enabled model)",
-    "ja": "適用予定日時（公開済みモデルの変更時に入力）",
-    "ru": "Запланированное время вступления в силу (при изменении доступной модели)",
-    "hi": "निर्धारित प्रभावी समय (सक्षम मॉडल संशोधित करते समय आवश्यक)",
-    "ms": "Masa kuat kuasa dijadualkan (wajib apabila meminda model yang diaktifkan)",
-    "th": "เวลาที่กำหนดให้มีผล (จำเป็นเมื่อแก้ไขโมเดลที่เปิดใช้)"
-  },
-  "变更及通知依据": {
-    "en": "Change and notification evidence",
-    "ja": "変更と通知の根拠",
-    "ru": "Основание изменения и уведомления",
-    "hi": "परिवर्तन और सूचना प्रमाण",
-    "ms": "Bukti perubahan dan pemberitahuan",
-    "th": "หลักฐานการเปลี่ยนแปลงและแจ้งเตือน"
-  },
-  "紧急停用（须有真实事件依据）": {
-    "en": "Emergency disable (requires actual incident evidence)",
-    "ja": "緊急停止（実際の事象の根拠が必要）",
-    "ru": "Экстренное отключение (требует подтверждения реального инцидента)",
-    "hi": "आपातकालीन निष्क्रियकरण (वास्तविक घटना प्रमाण आवश्यक)",
-    "ms": "Nyahaktifkan kecemasan (memerlukan bukti kejadian sebenar)",
-    "th": "ปิดใช้ฉุกเฉิน (ต้องมีหลักฐานเหตุการณ์จริง)"
   },
   "上游路由": {
     "en": "Upstream route",
@@ -951,22 +375,6 @@
     "ms": "Laluan huluan",
     "th": "เส้นทางต้นทาง"
   },
-  "路由身份与供应商": {
-    "en": "Route identity and supplier",
-    "ja": "ルートの同一性と供給元",
-    "ru": "Идентичность маршрута и поставщик",
-    "hi": "मार्ग पहचान और आपूर्तिकर्ता",
-    "ms": "Identiti laluan dan pembekal",
-    "th": "ตัวตนเส้นทางและผู้จัดหา"
-  },
-  "路由标识": {
-    "en": "Route ID",
-    "ja": "ルート ID",
-    "ru": "Идентификатор маршрута",
-    "hi": "मार्ग ID",
-    "ms": "ID laluan",
-    "th": "ID เส้นทาง"
-  },
   "对应公开模型": {
     "en": "Corresponding public model",
     "ja": "対応する公開モデル",
@@ -974,14 +382,6 @@
     "hi": "संबंधित सार्वजनिक मॉडल",
     "ms": "Model awam yang sepadan",
     "th": "โมเดลสาธารณะที่สอดคล้อง"
-  },
-  "与公开模型一致的身份与版本": {
-    "en": "Identity and revision matching the public model",
-    "ja": "公開モデルと一致する同一性とバージョン",
-    "ru": "Идентичность и версия, совпадающие с публичной моделью",
-    "hi": "सार्वजनिक मॉडल से मेल खाती पहचान और संशोधन",
-    "ms": "Identiti dan semakan yang sepadan dengan model awam",
-    "th": "ตัวตนและรุ่นแก้ไขที่ตรงกับโมเดลสาธารณะ"
   },
   "供应商引用": {
     "en": "Supplier reference",
@@ -1007,54 +407,6 @@
     "ms": "Nama model pembekal",
     "th": "ชื่อโมเดลผู้จัดหา"
   },
-  "已保存的供应商凭据引用": {
-    "en": "Saved supplier credential reference",
-    "ja": "保存済みの供給元認証情報参照",
-    "ru": "Ссылка на сохранённые учётные данные поставщика",
-    "hi": "सहेजा गया आपूर्तिकर्ता क्रेडेंशियल संदर्भ",
-    "ms": "Rujukan kelayakan pembekal yang disimpan",
-    "th": "การอ้างอิงข้อมูลรับรองผู้จัดหาที่บันทึกแล้ว"
-  },
-  "允许进入选路": {
-    "en": "Eligible for routing",
-    "ja": "ルーティング対象にする",
-    "ru": "Допустить к маршрутизации",
-    "hi": "रूटिंग के लिए पात्र",
-    "ms": "Layak untuk penghalaan",
-    "th": "มีสิทธิ์เข้าสู่การเลือกเส้นทาง"
-  },
-  "已核实健康": {
-    "en": "Health verified",
-    "ja": "正常性を確認済み",
-    "ru": "Работоспособность подтверждена",
-    "hi": "स्वास्थ्य सत्यापित",
-    "ms": "Kesihatan disahkan",
-    "th": "ตรวจสอบสถานะการทำงานแล้ว"
-  },
-  "选路优先级（数字越小越优先）": {
-    "en": "Routing priority (smaller numbers are tried first)",
-    "ja": "ルーティング優先度（数字が小さいほど先に使う）",
-    "ru": "Приоритет маршрутизации (меньшее число используется раньше)",
-    "hi": "रूटिंग प्राथमिकता (छोटी संख्या पहले आज़माई जाती है)",
-    "ms": "Keutamaan penghalaan (nombor lebih kecil dicuba dahulu)",
-    "th": "ลำดับความสำคัญเส้นทาง (ลองตัวเลขน้อยก่อน)"
-  },
-  "已核实的完整服务端点": {
-    "en": "Verified complete service endpoints",
-    "ja": "確認済みの完全なサービスエンドポイント",
-    "ru": "Проверенные полные адреса сервиса",
-    "hi": "सत्यापित पूर्ण सेवा एंडपॉइंट",
-    "ms": "Titik akhir perkhidmatan lengkap yang disahkan",
-    "th": "ปลายทางบริการทั้งหมดที่ตรวจสอบแล้ว"
-  },
-  "HTTPS 服务地址": {
-    "en": "HTTPS service URL",
-    "ja": "HTTPS サービス URL",
-    "ru": "HTTPS-адрес сервиса",
-    "hi": "HTTPS सेवा URL",
-    "ms": "URL perkhidmatan HTTPS",
-    "th": "URL บริการ HTTPS"
-  },
   "键为调用能力，例如 chat、video_generation、video_retrieve、video_download；视频查询/下载必须使用 {task_id} 路径模板。": {
     "en": "Keys are API capabilities, such as chat, video_generation, video_retrieve, and video_download. Video status/download endpoints must use the {task_id} path template.",
     "ja": "キーは chat、video_generation、video_retrieve、video_download などの呼び出し機能です。動画の照会・ダウンロードには {task_id} パステンプレートが必要です。",
@@ -1062,30 +414,6 @@
     "hi": "Key API क्षमताएँ हैं, जैसे chat, video_generation, video_retrieve और video_download। वीडियो स्थिति/डाउनलोड एंडपॉइंट में {task_id} पथ टेम्पलेट उपयोग होना चाहिए।",
     "ms": "Kunci ialah keupayaan API, seperti chat, video_generation, video_retrieve dan video_download. Titik akhir status/muat turun video mesti menggunakan templat laluan {task_id}.",
     "th": "Key คือความสามารถ API เช่น chat, video_generation, video_retrieve และ video_download ปลายทางสถานะ/ดาวน์โหลดวิดีโอต้องใช้เทมเพลตพาธ {task_id}"
-  },
-  "容量、熔断与恢复": {
-    "en": "Capacity, circuit breaking, and recovery",
-    "ja": "容量、サーキットブレーカー、復旧",
-    "ru": "Ёмкость, автоматическое отключение и восстановление",
-    "hi": "क्षमता, सर्किट ब्रेकिंग और पुनर्प्राप्ति",
-    "ms": "Kapasiti, pemutus litar dan pemulihan",
-    "th": "ความจุ การตัดวงจร และการกู้คืน"
-  },
-  "路由已验证能力": {
-    "en": "Verified route capabilities",
-    "ja": "ルートの検証済み機能",
-    "ru": "Проверенные возможности маршрута",
-    "hi": "सत्यापित मार्ग क्षमताएँ",
-    "ms": "Keupayaan laluan yang disahkan",
-    "th": "ความสามารถเส้นทางที่ตรวจสอบแล้ว"
-  },
-  "当前路由版本（自动带入）": {
-    "en": "Current route version (filled automatically)",
-    "ja": "現在のルートバージョン（自動入力）",
-    "ru": "Текущая версия маршрута (заполняется автоматически)",
-    "hi": "वर्तमान मार्ग संस्करण (अपने आप भरा गया)",
-    "ms": "Versi laluan semasa (diisi secara automatik)",
-    "th": "เวอร์ชันเส้นทางปัจจุบัน (กรอกอัตโนมัติ)"
   },
   "授权与上架": {
     "en": "Authorization and listing",
@@ -1103,54 +431,6 @@
     "ms": "Tindakan diminta",
     "th": "การดำเนินการที่ขอ"
   },
-  "本经营方上架 / 下架": {
-    "en": "List / unlist for this operator",
-    "ja": "この事業者で公開 / 非公開",
-    "ru": "Опубликовать / снять с публикации у этого оператора",
-    "hi": "इस संचालक के लिए सूचीबद्ध / सूची से हटाएँ",
-    "ms": "Senaraikan / nyahsenarai untuk pengendali ini",
-    "th": "ลงรายการ / นำออกสำหรับผู้ดำเนินงานรายนี้"
-  },
-  "授权 / 撤销下级模型权限": {
-    "en": "Grant / revoke subordinate model access",
-    "ja": "下位事業者のモデル権限を付与 / 取消",
-    "ru": "Выдать / отозвать доступ нижестоящего оператора к модели",
-    "hi": "अधीनस्थ मॉडल पहुँच दें / निरस्त करें",
-    "ms": "Berikan / batalkan akses model bawahan",
-    "th": "ให้ / เพิกถอนสิทธิ์เข้าถึงโมเดลของผู้ใต้สังกัด"
-  },
-  "被授权的直属下级": {
-    "en": "Direct subordinate receiving access",
-    "ja": "権限を付与する直属の下位事業者",
-    "ru": "Прямой нижестоящий оператор для выдачи доступа",
-    "hi": "पहुँच प्राप्त करने वाला सीधा अधीनस्थ",
-    "ms": "Pihak bawahan langsung yang menerima akses",
-    "th": "ผู้ใต้สังกัดโดยตรงที่ได้รับสิทธิ์"
-  },
-  "允许使用此模型": {
-    "en": "Allow use of this model",
-    "ja": "このモデルの使用を許可",
-    "ru": "Разрешить использование этой модели",
-    "hi": "इस मॉडल के उपयोग की अनुमति दें",
-    "ms": "Benarkan penggunaan model ini",
-    "th": "อนุญาตให้ใช้โมเดลนี้"
-  },
-  "当前上架 / 授权版本（自动带入）": {
-    "en": "Current listing / authorization version (filled automatically)",
-    "ja": "現在の公開 / 権限バージョン（自動入力）",
-    "ru": "Текущая версия публикации / разрешения (заполняется автоматически)",
-    "hi": "वर्तमान सूचीकरण / प्राधिकरण संस्करण (अपने आप भरा गया)",
-    "ms": "Versi penyenaraian / kebenaran semasa (diisi secara automatik)",
-    "th": "เวอร์ชันการลงรายการ / อนุญาตปัจจุบัน (กรอกอัตโนมัติ)"
-  },
-  "计划生效时间": {
-    "en": "Scheduled effective time",
-    "ja": "適用予定日時",
-    "ru": "Запланированное время вступления в силу",
-    "hi": "निर्धारित प्रभावी समय",
-    "ms": "Masa kuat kuasa yang dijadualkan",
-    "th": "เวลาที่กำหนดให้มีผล"
-  },
   "模型价格": {
     "en": "Model pricing",
     "ja": "モデル料金",
@@ -1158,30 +438,6 @@
     "hi": "मॉडल मूल्य निर्धारण",
     "ms": "Harga model",
     "th": "ราคาโมเดล"
-  },
-  "发布方式": {
-    "en": "Publication method",
-    "ja": "公開方法",
-    "ru": "Способ публикации",
-    "hi": "प्रकाशन विधि",
-    "ms": "Kaedah penerbitan",
-    "th": "วิธีเผยแพร่"
-  },
-  "按通知规则发布价格": {
-    "en": "Publish pricing under notification rules",
-    "ja": "通知ルールに従って料金を公開",
-    "ru": "Опубликовать цены по правилам уведомления",
-    "hi": "सूचना नियमों के तहत मूल्य प्रकाशित करें",
-    "ms": "Terbitkan harga mengikut peraturan pemberitahuan",
-    "th": "เผยแพร่ราคาตามกฎการแจ้งเตือน"
-  },
-  "初始化价格（仅首次开通）": {
-    "en": "Initialize pricing (first activation only)",
-    "ja": "料金の初期設定（初回有効化のみ）",
-    "ru": "Инициализировать цены (только при первом запуске)",
-    "hi": "मूल्य प्रारंभ करें (केवल पहली सक्रियता)",
-    "ms": "Mulakan harga (pengaktifan pertama sahaja)",
-    "th": "กำหนดราคาเริ่มต้น (เปิดใช้ครั้งแรกเท่านั้น)"
   },
   "价目与适用范围": {
     "en": "Price list and scope",
@@ -1198,14 +454,6 @@
     "hi": "इस मूल्य संस्करण की ID",
     "ms": "ID untuk versi harga ini",
     "th": "ID สำหรับเวอร์ชันราคานี้"
-  },
-  "公开模型（自动跟随可用 * 表示默认规则）": {
-    "en": "Public model (* sets the default auto-follow rule)",
-    "ja": "公開モデル（自動追従では * で既定ルールを指定可）",
-    "ru": "Публичная модель (* — правило автоматического следования по умолчанию)",
-    "hi": "सार्वजनिक मॉडल (* डिफ़ॉल्ट स्वतः अनुसरण नियम सेट करता है)",
-    "ms": "Model awam (* menetapkan peraturan lalai ikut automatik)",
-    "th": "โมเดลสาธารณะ (* กำหนดกฎติดตามอัตโนมัติเริ่มต้น)"
   },
   "本次定价范围": {
     "en": "Scope of this pricing",
@@ -1239,22 +487,6 @@
     "ms": "Harga promosi terhad masa",
     "th": "ราคาโปรโมชันจำกัดเวลา"
   },
-  "价格生效时间": {
-    "en": "Price effective time",
-    "ja": "料金適用日時",
-    "ru": "Время начала действия цены",
-    "hi": "मूल्य प्रभावी समय",
-    "ms": "Masa kuat kuasa harga",
-    "th": "เวลาที่ราคามีผล"
-  },
-  "价格结束时间（促销必填）": {
-    "en": "Price end time (required for promotions)",
-    "ja": "料金終了日時（キャンペーンは必須）",
-    "ru": "Время окончания действия цены (обязательно для акций)",
-    "hi": "मूल्य समाप्ति समय (प्रचार के लिए आवश्यक)",
-    "ms": "Masa tamat harga (wajib untuk promosi)",
-    "th": "เวลาสิ้นสุดราคา (จำเป็นสำหรับโปรโมชัน)"
-  },
   "计价方式": {
     "en": "Pricing method",
     "ja": "料金計算方法",
@@ -1262,22 +494,6 @@
     "hi": "मूल्य निर्धारण विधि",
     "ms": "Kaedah penetapan harga",
     "th": "วิธีกำหนดราคา"
-  },
-  "逐组件手动定价": {
-    "en": "Set prices manually by component",
-    "ja": "項目ごとに手動で料金設定",
-    "ru": "Задать цены вручную по компонентам",
-    "hi": "घटक अनुसार मैन्युअल मूल्य सेट करें",
-    "ms": "Tetapkan harga secara manual mengikut komponen",
-    "th": "กำหนดราคาด้วยตนเองตามองค์ประกอบ"
-  },
-  "自动跟随上级价目": {
-    "en": "Automatically follow the parent's price list",
-    "ja": "上位事業者の価格表に自動追従",
-    "ru": "Автоматически следовать прайс-листу вышестоящего оператора",
-    "hi": "मूल संचालक की मूल्य सूची का स्वतः अनुसरण करें",
-    "ms": "Ikut senarai harga induk secara automatik",
-    "th": "ติดตามรายการราคาของผู้ดำเนินงานระดับแม่อัตโนมัติ"
   },
   "组件价格": {
     "en": "Component prices",
@@ -1287,86 +503,6 @@
     "ms": "Harga komponen",
     "th": "ราคาองค์ประกอบ"
   },
-  "跟随的上级价目": {
-    "en": "Parent price list to follow",
-    "ja": "追従する上位の価格表",
-    "ru": "Прайс-лист вышестоящего оператора для следования",
-    "hi": "अनुसरण करने वाली मूल संचालक की मूल्य सूची",
-    "ms": "Senarai harga induk untuk diikuti",
-    "th": "รายการราคาระดับแม่ที่จะติดตาม"
-  },
-  "跟随价目用途": {
-    "en": "Purpose of followed price list",
-    "ja": "追従先価格表の用途",
-    "ru": "Назначение прайс-листа для следования",
-    "hi": "अनुसरण की गई मूल्य सूची का उद्देश्य",
-    "ms": "Tujuan senarai harga yang diikuti",
-    "th": "วัตถุประสงค์รายการราคาที่ติดตาม"
-  },
-  "直接上级对本经营方的供货价": {
-    "en": "Direct parent's supply price for this operator",
-    "ja": "直属の上位事業者からの供給価格",
-    "ru": "Цена поставки этому оператору от прямого вышестоящего оператора",
-    "hi": "इस संचालक के लिए सीधे मूल संचालक का आपूर्ति मूल्य",
-    "ms": "Harga bekalan induk langsung untuk pengendali ini",
-    "th": "ราคาจัดหาจากระดับแม่โดยตรงสำหรับผู้ดำเนินงานรายนี้"
-  },
-  "直接上级经营方": {
-    "en": "Direct parent operator",
-    "ja": "直属の上位事業者",
-    "ru": "Прямой вышестоящий оператор",
-    "hi": "सीधा मूल संचालक",
-    "ms": "Pengendali induk langsung",
-    "th": "ผู้ดำเนินงานระดับแม่โดยตรง"
-  },
-  "供货买方（本经营方）": {
-    "en": "Supply buyer (this operator)",
-    "ja": "供給先の購入者（この事業者）",
-    "ru": "Покупатель поставки (этот оператор)",
-    "hi": "आपूर्ति खरीदार (यह संचालक)",
-    "ms": "Pembeli bekalan (pengendali ini)",
-    "th": "ผู้ซื้อสินค้าจัดหา (ผู้ดำเนินงานรายนี้)"
-  },
-  "默认倍率（定价参数）": {
-    "en": "Default multiplier (pricing parameter)",
-    "ja": "既定倍率（料金パラメータ）",
-    "ru": "Множитель по умолчанию (параметр цены)",
-    "hi": "डिफ़ॉल्ट गुणक (मूल्य निर्धारण पैरामीटर)",
-    "ms": "Pengganda lalai (parameter harga)",
-    "th": "ตัวคูณเริ่มต้น (พารามิเตอร์กำหนดราคา)"
-  },
-  "指定模型倍率覆盖（可选）": {
-    "en": "Model-specific multiplier overrides (optional)",
-    "ja": "モデル別倍率の上書き（任意）",
-    "ru": "Множители для отдельных моделей (необязательно)",
-    "hi": "मॉडल-विशिष्ट गुणक ओवरराइड (वैकल्पिक)",
-    "ms": "Penggantian pengganda khusus model (pilihan)",
-    "th": "ตัวคูณเฉพาะโมเดลที่กำหนดทับ (ไม่บังคับ)"
-  },
-  "模型倍率": {
-    "en": "Model multiplier",
-    "ja": "モデル倍率",
-    "ru": "Множитель модели",
-    "hi": "मॉडल गुणक",
-    "ms": "Pengganda model",
-    "th": "ตัวคูณโมเดล"
-  },
-  "零售价使用客户 ATG，供货价使用采购 ATG，供应商成本价使用 原币种。倍率不是利润率。": {
-    "en": "Retail prices use customer ATG, supply prices use procurement ATG, and supplier costs use original currency. A multiplier is not a profit margin.",
-    "ja": "小売価格は顧客 ATG、供給価格は仕入 ATG、供給元原価は 元通貨 を使用します。倍率は利益率ではありません。",
-    "ru": "Розничные цены указываются в клиентских ATG, цены поставки — в закупочных ATG, себестоимость — в исходная валюта. Множитель не является нормой прибыли.",
-    "hi": "खुदरा मूल्य ग्राहक ATG, आपूर्ति मूल्य खरीद ATG और आपूर्तिकर्ता लागत मूल मुद्रा उपयोग करते हैं। गुणक लाभ मार्जिन नहीं है।",
-    "ms": "Harga runcit menggunakan ATG pelanggan, harga bekalan menggunakan ATG perolehan dan kos pembekal menggunakan mata wang asal. Pengganda bukan margin keuntungan.",
-    "th": "ราคาขายปลีกใช้ ATG ลูกค้า ราคาจัดหาใช้ ATG จัดซื้อ และต้นทุนผู้จัดหาใช้สกุลเดิม ตัวคูณไม่ใช่อัตรากำไร"
-  },
-  "客户通知记录引用": {
-    "en": "Customer notification record reference",
-    "ja": "顧客通知記録の参照",
-    "ru": "Ссылка на запись уведомления клиента",
-    "hi": "ग्राहक सूचना रिकॉर्ड संदर्भ",
-    "ms": "Rujukan rekod pemberitahuan pelanggan",
-    "th": "การอ้างอิงระเบียนแจ้งเตือนลูกค้า"
-  },
   "发布此价格版本": {
     "en": "Publish this price version",
     "ja": "この料金バージョンを公開",
@@ -1374,14 +510,6 @@
     "hi": "यह मूल्य संस्करण प्रकाशित करें",
     "ms": "Terbitkan versi harga ini",
     "th": "เผยแพร่เวอร์ชันราคานี้"
-  },
-  "发布与通知依据": {
-    "en": "Publication and notification evidence",
-    "ja": "公開と通知の根拠",
-    "ru": "Основание публикации и уведомления",
-    "hi": "प्रकाशन और सूचना प्रमाण",
-    "ms": "Bukti penerbitan dan pemberitahuan",
-    "th": "หลักฐานการเผยแพร่และแจ้งเตือน"
   },
   "非负": {
     "en": "Nonnegative",
@@ -1406,102 +534,6 @@
     "hi": "गैर-ऋणात्मक पूर्णांक",
     "ms": "Integer bukan negatif",
     "th": "จำนวนเต็มไม่ติดลบ"
-  },
-  "开放模型或路由前，至少需要一项已验证能力。": {
-    "en": "At least one verified capability is required before enabling a model or route.",
-    "ja": "モデルやルートを公開するには、検証済みの機能が 1 つ以上必要です。",
-    "ru": "Для открытия модели или маршрута требуется хотя бы одна проверенная возможность.",
-    "hi": "मॉडल या मार्ग सक्षम करने से पहले कम से कम एक सत्यापित क्षमता आवश्यक है।",
-    "ms": "Sekurang-kurangnya satu keupayaan yang disahkan diperlukan sebelum mengaktifkan model atau laluan.",
-    "th": "ต้องมีความสามารถที่ตรวจสอบแล้วอย่างน้อยหนึ่งรายการก่อนเปิดโมเดลหรือเส้นทาง"
-  },
-  "已验证能力的最大输入大小必须大于 0。": {
-    "en": "The maximum input size of a verified capability must be greater than 0.",
-    "ja": "検証済み機能の最大入力サイズは 0 より大きい値にしてください。",
-    "ru": "Максимальный размер ввода проверенной возможности должен быть больше 0.",
-    "hi": "सत्यापित क्षमता का अधिकतम इनपुट आकार 0 से अधिक होना चाहिए।",
-    "ms": "Saiz input maksimum keupayaan yang disahkan mesti melebihi 0.",
-    "th": "ขนาดข้อมูลเข้าสูงสุดของความสามารถที่ตรวจสอบแล้วต้องมากกว่า 0"
-  },
-  "能力的参数、计量、用量上界和恢复验证必须全部通过。": {
-    "en": "Capability parameter, metering, usage bound, and recovery checks must all pass.",
-    "ja": "機能のパラメータ、計量、使用量上限、復旧の検証をすべて完了してください。",
-    "ru": "Проверки параметров, учёта, пределов использования и восстановления должны быть успешно пройдены.",
-    "hi": "क्षमता पैरामीटर, मीटरिंग, उपयोग सीमा और पुनर्प्राप्ति जाँच सभी सफल होनी चाहिए।",
-    "ms": "Semakan parameter, pemeteran, had penggunaan dan pemulihan keupayaan semuanya mesti lulus.",
-    "th": "การตรวจสอบพารามิเตอร์ความสามารถ การวัด ขีดจำกัดการใช้งาน และการกู้คืนต้องผ่านทั้งหมด"
-  },
-  "调用必填参数必须包含在保留并支持的参数中。": {
-    "en": "Required request parameters must be included in the preserved and supported parameters.",
-    "ja": "呼び出しの必須パラメータは、保持・対応するパラメータに含めてください。",
-    "ru": "Обязательные параметры запроса должны входить в список сохраняемых и поддерживаемых параметров.",
-    "hi": "आवश्यक अनुरोध पैरामीटर सुरक्षित और समर्थित पैरामीटर में शामिल होने चाहिए।",
-    "ms": "Parameter permintaan yang diperlukan mesti disertakan dalam parameter yang dikekalkan dan disokong.",
-    "th": "พารามิเตอร์คำขอที่จำเป็นต้องรวมอยู่ในพารามิเตอร์ที่คงไว้และรองรับ"
-  },
-  "输出上限参数须已验证支持，并填写大于 0 的最大输出数量。": {
-    "en": "Verify support for the output limit parameter and enter a maximum output count greater than 0.",
-    "ja": "出力上限パラメータへの対応を検証し、最大出力量を 0 より大きい値にしてください。",
-    "ru": "Подтвердите поддержку параметра ограничения вывода и укажите максимальный объём больше 0.",
-    "hi": "आउटपुट सीमा पैरामीटर का समर्थन सत्यापित करें और 0 से अधिक अधिकतम आउटपुट संख्या दर्ज करें।",
-    "ms": "Sahkan sokongan parameter had output dan masukkan bilangan output maksimum yang melebihi 0.",
-    "th": "ตรวจสอบการรองรับพารามิเตอร์จำกัดผลลัพธ์และระบุจำนวนผลลัพธ์สูงสุดที่มากกว่า 0"
-  },
-  "至少需要一个可靠的计量组件及对应有限用量上界。": {
-    "en": "At least one reliable metering component and its finite usage bound are required.",
-    "ja": "信頼できる計量項目と対応する有限の使用量上限が 1 組以上必要です。",
-    "ru": "Требуется хотя бы один надёжный компонент учёта с соответствующим конечным пределом использования.",
-    "hi": "कम से कम एक विश्वसनीय मीटरिंग घटक और उसकी सीमित उपयोग सीमा आवश्यक है।",
-    "ms": "Sekurang-kurangnya satu komponen pemeteran yang boleh dipercayai dan had penggunaan terhingganya diperlukan.",
-    "th": "ต้องมีองค์ประกอบการวัดที่เชื่อถือได้อย่างน้อยหนึ่งรายการและขีดจำกัดการใช้งานที่มีขอบเขต"
-  },
-  "计量组件标识不能重复。": {
-    "en": "Metering component IDs must be unique.",
-    "ja": "計量項目 ID は重複できません。",
-    "ru": "Идентификаторы компонентов учёта не должны повторяться.",
-    "hi": "मीटरिंग घटक ID अद्वितीय होनी चाहिए।",
-    "ms": "ID komponen pemeteran mesti unik.",
-    "th": "ID องค์ประกอบการวัดต้องไม่ซ้ำกัน"
-  },
-  "每个计量组件都须有对应的有限用量上界。": {
-    "en": "Each metering component needs a corresponding finite usage bound.",
-    "ja": "各計量項目に対応する有限の使用量上限が必要です。",
-    "ru": "Каждому компоненту учёта нужен соответствующий конечный предел использования.",
-    "hi": "प्रत्येक मीटरिंग घटक की संबंधित सीमित उपयोग सीमा आवश्यक है।",
-    "ms": "Setiap komponen pemeteran memerlukan had penggunaan terhingga yang sepadan.",
-    "th": "แต่ละองค์ประกอบการวัดต้องมีขีดจำกัดการใช้งานที่มีขอบเขตสอดคล้องกัน"
-  },
-  "用量上界与计量组件须一一对应。": {
-    "en": "Usage bounds must match metering components one to one.",
-    "ja": "使用量上限と計量項目は一対一で対応させてください。",
-    "ru": "Пределы использования должны соответствовать компонентам учёта один к одному.",
-    "hi": "उपयोग सीमाएँ और मीटरिंग घटक एक-से-एक मेल खाने चाहिए।",
-    "ms": "Had penggunaan mesti sepadan satu dengan satu dengan komponen pemeteran.",
-    "th": "ขีดจำกัดการใช้งานต้องตรงกับองค์ประกอบการวัดแบบหนึ่งต่อหนึ่ง"
-  },
-  "参数限制只能用于已验证支持的参数。": {
-    "en": "Constraints may only apply to parameters with verified support.",
-    "ja": "制約は対応を検証済みのパラメータにのみ設定できます。",
-    "ru": "Ограничения можно задавать только для параметров с проверенной поддержкой.",
-    "hi": "बाधाएँ केवल सत्यापित समर्थन वाले पैरामीटर पर लागू हो सकती हैं।",
-    "ms": "Kekangan hanya boleh terpakai kepada parameter dengan sokongan yang disahkan.",
-    "th": "ใช้ข้อจำกัดได้เฉพาะกับพารามิเตอร์ที่ตรวจสอบแล้วว่ารองรับ"
-  },
-  "参数限制请在允许值与数值范围中选择一种。": {
-    "en": "Choose either allowed values or a numeric range for each parameter constraint.",
-    "ja": "パラメータ制約は許容値か数値範囲のどちらかを選択してください。",
-    "ru": "Для ограничения параметра выберите допустимые значения или числовой диапазон.",
-    "hi": "प्रत्येक पैरामीटर बाधा के लिए अनुमत मान या संख्यात्मक रेंज में से एक चुनें।",
-    "ms": "Pilih sama ada nilai yang dibenarkan atau julat angka bagi setiap kekangan parameter.",
-    "th": "เลือกค่าที่อนุญาตหรือช่วงตัวเลขอย่างใดอย่างหนึ่งสำหรับข้อจำกัดพารามิเตอร์แต่ละรายการ"
-  },
-  "参数最小值不能大于最大值。": {
-    "en": "The parameter minimum cannot exceed its maximum.",
-    "ja": "パラメータの最小値は最大値以下にしてください。",
-    "ru": "Минимум параметра не может превышать максимум.",
-    "hi": "पैरामीटर का न्यूनतम उसके अधिकतम से अधिक नहीं हो सकता।",
-    "ms": "Minimum parameter tidak boleh melebihi maksimumnya.",
-    "th": "ค่าต่ำสุดของพารามิเตอร์ต้องไม่เกินค่าสูงสุด"
   },
   "请确认发布此价格版本后再提交。": {
     "en": "Confirm publication of this price version before submitting.",
@@ -1534,70 +566,6 @@
     "hi": "मूल्य निर्धारण विधि दर्ज करें।",
     "ms": "Masukkan kaedah penetapan harga.",
     "th": "ระบุวิธีกำหนดราคา"
-  },
-  "全部模型的默认规则仅适用于常规自动跟随价格。": {
-    "en": "The default rule for all models is only available for regular auto-follow pricing.",
-    "ja": "全モデルの既定ルールは、通常料金の自動追従にのみ使用できます。",
-    "ru": "Правило по умолчанию для всех моделей доступно только для обычных цен с автоматическим следованием.",
-    "hi": "सभी मॉडलों का डिफ़ॉल्ट नियम केवल नियमित स्वतः अनुसरण मूल्य निर्धारण के लिए उपलब्ध है।",
-    "ms": "Peraturan lalai untuk semua model hanya tersedia bagi harga biasa ikut automatik.",
-    "th": "กฎเริ่มต้นสำหรับทุกโมเดลใช้ได้เฉพาะราคาติดตามอัตโนมัติแบบปกติ"
-  },
-  "买方经营方或上游路由不能与卖方相同。": {
-    "en": "The buying operator or upstream route cannot be the same as the seller.",
-    "ja": "購入事業者または上流ルートを売り手と同じにすることはできません。",
-    "ru": "Оператор-покупатель или вышестоящий маршрут не может совпадать с продавцом.",
-    "hi": "खरीदार संचालक या अपस्ट्रीम मार्ग विक्रेता के समान नहीं हो सकता।",
-    "ms": "Pengendali pembeli atau laluan huluan tidak boleh sama dengan penjual.",
-    "th": "ผู้ดำเนินงานผู้ซื้อหรือเส้นทางต้นทางต้องไม่เป็นรายเดียวกับผู้ขาย"
-  },
-  "供应商成本价须逐组件手动定价。": {
-    "en": "Supplier costs must be set manually for each component.",
-    "ja": "供給元原価は項目ごとに手動で設定してください。",
-    "ru": "Себестоимость поставщика необходимо задавать вручную по компонентам.",
-    "hi": "आपूर्तिकर्ता लागत प्रत्येक घटक के लिए मैन्युअल सेट होनी चाहिए।",
-    "ms": "Kos pembekal mesti ditetapkan secara manual bagi setiap komponen.",
-    "th": "ต้องกำหนดต้นทุนผู้จัดหาด้วยตนเองสำหรับแต่ละองค์ประกอบ"
-  },
-  "自动跟随须使用直接上级对本经营方的供货价。": {
-    "en": "Auto-follow must use the direct parent's supply price for this operator.",
-    "ja": "自動追従には直属の上位事業者からこの事業者への供給価格を使用してください。",
-    "ru": "Для автоматического следования используйте цену поставки этому оператору от прямого вышестоящего оператора.",
-    "hi": "स्वतः अनुसरण में इस संचालक के लिए सीधे मूल संचालक का आपूर्ति मूल्य उपयोग होना चाहिए।",
-    "ms": "Ikut automatik mesti menggunakan harga bekalan induk langsung untuk pengendali ini.",
-    "th": "การติดตามอัตโนมัติต้องใช้ราคาจัดหาจากระดับแม่โดยตรงสำหรับผู้ดำเนินงานรายนี้"
-  },
-  "自动跟随的价目不能是本次定价范围本身。": {
-    "en": "The followed price list cannot be the same as the pricing scope being edited.",
-    "ja": "追従先の価格表を今回設定する価格範囲と同じにすることはできません。",
-    "ru": "Прайс-лист для следования не может совпадать с редактируемой областью цен.",
-    "hi": "अनुसरण की गई मूल्य सूची संपादित मूल्य दायरे के समान नहीं हो सकती।",
-    "ms": "Senarai harga yang diikuti tidak boleh sama dengan skop harga yang diedit.",
-    "th": "รายการราคาที่ติดตามต้องไม่เป็นขอบเขตราคาที่กำลังแก้ไข"
-  },
-  "自动跟随倍率必须大于 0。": {
-    "en": "The auto-follow multiplier must be greater than 0.",
-    "ja": "自動追従倍率は 0 より大きい値にしてください。",
-    "ru": "Множитель автоматического следования должен быть больше 0.",
-    "hi": "स्वतः अनुसरण गुणक 0 से अधिक होना चाहिए।",
-    "ms": "Pengganda ikut automatik mesti melebihi 0.",
-    "th": "ตัวคูณติดตามอัตโนมัติต้องมากกว่า 0"
-  },
-  "指定模型倍率须填写实际模型；默认倍率请使用上方字段。": {
-    "en": "Use an actual model for a model-specific multiplier; enter the default multiplier in the field above.",
-    "ja": "モデル別倍率には実際のモデルを指定してください。既定倍率は上の欄で設定します。",
-    "ru": "Для отдельного множителя укажите конкретную модель; множитель по умолчанию задаётся в поле выше.",
-    "hi": "मॉडल-विशिष्ट गुणक के लिए वास्तविक मॉडल उपयोग करें; डिफ़ॉल्ट गुणक ऊपर के फ़ील्ड में दर्ज करें।",
-    "ms": "Gunakan model sebenar untuk pengganda khusus model; masukkan pengganda lalai dalam medan di atas.",
-    "th": "ใช้โมเดลจริงสำหรับตัวคูณเฉพาะโมเดล ระบุตัวคูณเริ่มต้นในฟิลด์ด้านบน"
-  },
-  "指定模型的倍率必须大于 0。": {
-    "en": "The model-specific multiplier must be greater than 0.",
-    "ja": "モデル別倍率は 0 より大きい値にしてください。",
-    "ru": "Множитель отдельной модели должен быть больше 0.",
-    "hi": "मॉडल-विशिष्ट गुणक 0 से अधिक होना चाहिए।",
-    "ms": "Pengganda khusus model mesti melebihi 0.",
-    "th": "ตัวคูณเฉพาะโมเดลต้องมากกว่า 0"
   },
   "手动定价至少需要一个计费组件。": {
     "en": "Manual pricing requires at least one billing component.",
@@ -1671,22 +639,6 @@
     "ms": "Tinggalkan dan tutup",
     "th": "ละทิ้งและปิด"
   },
-  "关闭并核对状态": {
-    "en": "Close and check status",
-    "ja": "閉じて状態を確認",
-    "ru": "Закрыть и проверить статус",
-    "hi": "बंद करें और स्थिति जाँचें",
-    "ms": "Tutup dan semak status",
-    "th": "ปิดและตรวจสอบสถานะ"
-  },
-  "重试会沿用原提交和操作编号。关闭后请先核对模型的上架或授权状态，再决定是否重新提交。": {
-    "en": "Retrying uses the original submission and action ID. If you close this panel, check the model’s listing or authorization status before submitting again.",
-    "ja": "再試行では元の送信内容と操作 ID を使用します。パネルを閉じる場合は、再送信の前にモデルの掲載または承認状況を確認してください。",
-    "ru": "При повторе используются исходные данные и номер операции. Если вы закроете панель, проверьте статус публикации модели или разрешения на неё перед новой отправкой.",
-    "hi": "फिर से कोशिश करने पर मूल सबमिशन और कार्रवाई आईडी का इस्तेमाल होगा। पैनल बंद करने के बाद दोबारा सबमिट करने से पहले मॉडल की लिस्टिंग या अनुमति की स्थिति जाँचें।",
-    "ms": "Percubaan semula menggunakan penghantaran dan ID tindakan asal. Jika panel ditutup, semak status penyenaraian atau kebenaran model sebelum menghantar semula.",
-    "th": "การลองอีกครั้งจะใช้ข้อมูลที่ส่งและรหัสการดำเนินการเดิม หากปิดแผง ให้ตรวจสอบสถานะการลงรายการหรือการอนุญาตของโมเดลก่อนส่งใหม่"
-  },
   "尚未上架": {
     "en": "Unlisted",
     "ja": "未掲載",
@@ -1711,22 +663,6 @@
     "ms": "Kebenaran dijadualkan",
     "th": "กำหนดให้การอนุญาตมีผลแล้ว"
   },
-  "撤销授权待生效": {
-    "en": "Revocation scheduled",
-    "ja": "承認取り消しの発効待ち",
-    "ru": "Отзыв разрешения запланирован",
-    "hi": "अनुमति रद्द होना तय है",
-    "ms": "Pembatalan kebenaran dijadualkan",
-    "th": "กำหนดให้การเพิกถอนมีผลแล้ว"
-  },
-  "未获上级授权": {
-    "en": "No authorization from your parent operator",
-    "ja": "上位事業者からの承認なし",
-    "ru": "Нет разрешения от вышестоящего оператора",
-    "hi": "मूल ऑपरेटर से अनुमति नहीं मिली",
-    "ms": "Tiada kebenaran daripada pengendali induk",
-    "th": "ไม่ได้รับอนุญาตจากผู้ดำเนินการต้นสังกัด"
-  },
   "可以放弃并关闭，回到列表后重新填写。": {
     "en": "You can abandon and close, then fill it in again from the list.",
     "ja": "放棄して閉じ、一覧に戻ってから書き直せます。",
@@ -1742,14 +678,6 @@
     "hi": "कोई मार्ग कॉन्फ़िगर नहीं है, इसलिए इसे खोला नहीं जा सकता",
     "ms": "Tiada laluan dikonfigurasi, jadi ini tidak boleh dibuka",
     "th": "ไม่ได้ตั้งค่าเส้นทาง จึงเปิดใช้ไม่ได้"
-  },
-  "是否对客户开放，在公开模型列表里切换。没有配置路由时不能打开。": {
-    "en": "Whether customers can call it is switched in the public model list. It cannot be opened until a route is configured.",
-    "ja": "顧客に公開するかは公開モデル一覧で切り替えます。ルートが未設定のときは開けません。",
-    "ru": "Доступ для клиентов переключается в списке публичных моделей. Без настроенного маршрута открыть нельзя.",
-    "hi": "ग्राहक इसे कॉल कर सकते हैं या नहीं, यह सार्वजनिक मॉडल सूची में बदला जाता है। मार्ग कॉन्फ़िगर होने तक इसे खोला नहीं जा सकता।",
-    "ms": "Sama ada pelanggan boleh memanggilnya ditogol dalam senarai model awam. Ia tidak boleh dibuka sehingga laluan dikonfigurasi.",
-    "th": "สลับการอนุญาตให้ลูกค้าเรียกใช้ในรายการโมเดลสาธารณะ เปิดใช้ไม่ได้จนกว่าจะตั้งค่าเส้นทาง"
   },
   "在列表里打开后，客户才能调用。没有配置路由时不能打开。": {
     "en": "Customers can call it after it is opened in the list. It cannot be opened until a route is configured.",
@@ -1839,22 +767,6 @@
     "ms": "Pilih rekod perniagaan sebenar",
     "th": "เลือกระเบียนธุรกิจจริง"
   },
-  "请先选择被授权的直属下级": {
-    "en": "Select the direct subordinate first",
-    "ja": "先に権限を付与する直属の下位事業者を選択",
-    "ru": "Сначала выберите прямого нижестоящего оператора",
-    "hi": "पहले सीधा अधीनस्थ चुनें",
-    "ms": "Pilih pihak bawahan langsung dahulu",
-    "th": "เลือกผู้ใต้สังกัดโดยตรงก่อน"
-  },
-  "全部模型的默认跟随规则（*）": {
-    "en": "Default follow rule for all models (*)",
-    "ja": "全モデルの既定追従ルール（*）",
-    "ru": "Правило следования по умолчанию для всех моделей (*)",
-    "hi": "सभी मॉडलों के लिए डिफ़ॉल्ट अनुसरण नियम (*)",
-    "ms": "Peraturan ikut lalai untuk semua model (*)",
-    "th": "กฎติดตามเริ่มต้นสำหรับทุกโมเดล (*)"
-  },
   "更多记录": {
     "en": "More records",
     "ja": "さらに表示",
@@ -1878,14 +790,6 @@
     "hi": "चैनल कनेक्शन क्रेडेंशियल",
     "ms": "Kelayakan sambungan saluran",
     "th": "ข้อมูลรับรองเชื่อมต่อช่องทาง"
-  },
-  "依据与办理说明": {
-    "en": "Evidence and action details",
-    "ja": "根拠と手続き説明",
-    "ru": "Основания и описание действия",
-    "hi": "प्रमाण और कार्रवाई विवरण",
-    "ms": "Bukti dan butiran tindakan",
-    "th": "หลักฐานและรายละเอียดการดำเนินการ"
   },
   "时间与有效期": {
     "en": "Timing and validity",
@@ -1927,14 +831,6 @@
     "ms": "Masukkan perkara yang anda mahu simpan.",
     "th": "ระบุสิ่งที่ต้องการบันทึก"
   },
-  "按字段标示的 结算币种、ATG 或原币种填写。比例使用 0 到 1 的小数；精确值按原样提交。": {
-    "en": "Use settlement currency, ATG, or the original currency as indicated. Enter ratios as decimals from 0 to 1; exact values are submitted unchanged.",
-    "ja": "各欄に示す 決済通貨、ATG、または元の通貨で入力してください。比率は 0 から 1 の小数を使用し、正確な値のまま送信されます。",
-    "ru": "Используйте валюта расчётов, ATG или исходную валюту, указанную у поля. Доли задавайте десятичными числами от 0 до 1; точные значения отправляются без изменения.",
-    "hi": "बताए अनुसार निपटान मुद्रा, ATG या मूल मुद्रा उपयोग करें। अनुपात 0 से 1 तक दशमलव में दर्ज करें; सटीक मान बिना बदलाव सबमिट होते हैं।",
-    "ms": "Gunakan mata wang penyelesaian, ATG atau mata wang asal seperti yang ditunjukkan. Masukkan nisbah sebagai perpuluhan dari 0 hingga 1; nilai tepat dihantar tanpa perubahan.",
-    "th": "ใช้สกุลเงินที่ใช้ชำระบัญชี ATG หรือสกุลเดิมตามที่ระบุ ระบุอัตราส่วนเป็นทศนิยมตั้งแต่ 0 ถึง 1 โดยค่าที่แน่นอนส่งตามที่ระบุ"
-  },
   "时间按当前设备时区显示，提交时保存为统一时刻。": {
     "en": "Times are shown in your device's time zone and saved as a universal instant.",
     "ja": "時刻は端末のタイムゾーンで表示し、送信時に共通の時点として保存します。",
@@ -1942,14 +838,6 @@
     "hi": "समय आपके उपकरण के समय क्षेत्र में दिखते हैं और सार्वभौमिक समय बिंदु के रूप में सहेजे जाते हैं।",
     "ms": "Masa ditunjukkan dalam zon waktu peranti anda dan disimpan sebagai masa sejagat.",
     "th": "เวลาแสดงตามเขตเวลาอุปกรณ์และบันทึกเป็นเวลาสากล"
-  },
-  "填写可追溯的原始凭证、规则或核实依据，便于后续复核。": {
-    "en": "Provide traceable original documents, rules, or verification evidence for later review.",
-    "ja": "後で確認できるよう、追跡可能な原本資料、ルール、確認根拠を入力してください。",
-    "ru": "Укажите проверяемые первичные документы, правила или подтверждения для последующей проверки.",
-    "hi": "बाद की समीक्षा के लिए पता लगाए जा सकने वाले मूल दस्तावेज़, नियम या सत्यापन प्रमाण दें।",
-    "ms": "Berikan dokumen asal, peraturan atau bukti pengesahan yang boleh dijejaki untuk semakan kemudian.",
-    "th": "ระบุเอกสารเดิม กฎ หรือหลักฐานตรวจสอบที่ตรวจสอบย้อนกลับได้เพื่อทบทวนภายหลัง"
   },
   "只展示所选通道需要的材料。启用前请确认材料与实际商户一致。": {
     "en": "Only credentials required by the selected channel are shown. Verify that they match the actual merchant before enabling it.",
@@ -2231,14 +1119,6 @@
     "ms": "Konfigurasi perniagaan belum lengkap. Semak medan di atas.",
     "th": "การตั้งค่าธุรกิจยังไม่ครบ โปรดตรวจสอบฟิลด์ด้านบน"
   },
-  "待填写模型名称": {
-    "en": "Model name needed",
-    "ja": "モデル名を入力",
-    "ru": "Требуется название модели",
-    "hi": "मॉडल नाम आवश्यक",
-    "ms": "Nama model diperlukan",
-    "th": "ต้องระบุชื่อโมเดล"
-  },
   "待填写": {
     "en": "Not entered",
     "ja": "未入力",
@@ -2255,14 +1135,6 @@
     "ms": "Laluan",
     "th": "เส้นทาง"
   },
-  "将开放": {
-    "en": " will be enabled",
-    "ja": "を公開",
-    "ru": " будет открыт",
-    "hi": " सक्षम होगा",
-    "ms": " akan diaktifkan",
-    "th": " จะเปิดใช้"
-  },
   "保持停用": {
     "en": " will remain disabled",
     "ja": "を停止のまま維持",
@@ -2271,30 +1143,6 @@
     "ms": " akan kekal dinyahaktifkan",
     "th": " จะยังคงปิดใช้"
   },
-  "项已登记能力": {
-    "en": "registered capabilities",
-    "ja": "件の登録済み機能",
-    "ru": "зарегистрированных возможностей",
-    "hi": "पंजीकृत क्षमताएँ",
-    "ms": "keupayaan berdaftar",
-    "th": "ความสามารถที่ลงทะเบียน"
-  },
-  "尚未确认健康": {
-    "en": "Health not yet verified",
-    "ja": "正常性は未確認",
-    "ru": "Работоспособность ещё не подтверждена",
-    "hi": "स्वास्थ्य अभी सत्यापित नहीं",
-    "ms": "Kesihatan belum disahkan",
-    "th": "ยังไม่ตรวจสอบสถานะการทำงาน"
-  },
-  "身份与版本：": {
-    "en": "Identity and revision: ",
-    "ja": "同一性とバージョン：",
-    "ru": "Идентичность и версия: ",
-    "hi": "पहचान और संशोधन: ",
-    "ms": "Identiti dan semakan: ",
-    "th": "ตัวตนและรุ่นแก้ไข: "
-  },
   "待核实": {
     "en": "Pending verification",
     "ja": "確認待ち",
@@ -2302,22 +1150,6 @@
     "hi": "सत्यापन लंबित",
     "ms": "Menunggu pengesahan",
     "th": "รอการตรวจสอบ"
-  },
-  "选路优先级：": {
-    "en": "Routing priority: ",
-    "ja": "ルーティング優先度：",
-    "ru": "Приоритет маршрутизации: ",
-    "hi": "रूटिंग प्राथमिकता: ",
-    "ms": "Keutamaan penghalaan: ",
-    "th": "ลำดับความสำคัญเส้นทาง: "
-  },
-  "。请核对路由与公开模型的身份、能力及计量是否一致。": {
-    "en": ". Verify that the route matches the public model's identity, capabilities, and metering.",
-    "ja": "。ルートと公開モデルの同一性、機能、計量が一致することを確認してください。",
-    "ru": ". Проверьте соответствие маршрута публичной модели по идентичности, возможностям и учёту.",
-    "hi": "। सत्यापित करें कि मार्ग सार्वजनिक मॉडल की पहचान, क्षमताओं और मीटरिंग से मेल खाता है।",
-    "ms": ". Sahkan laluan sepadan dengan identiti, keupayaan dan pemeteran model awam.",
-    "th": "ตรวจสอบว่าเส้นทางตรงกับตัวตน ความสามารถ และการวัดของโมเดลสาธารณะ"
   },
   "采购 ATG": {
     "en": "Procurement ATG",
@@ -2343,22 +1175,6 @@
     "ms": "Promosi terhad masa",
     "th": "โปรโมชันจำกัดเวลา"
   },
-  "自动跟随上级价目，默认倍率": {
-    "en": "Automatically follows the parent's price list; default multiplier",
-    "ja": "上位価格表に自動追従。既定倍率",
-    "ru": "Автоматическое следование вышестоящему прайс-листу; множитель по умолчанию",
-    "hi": "मूल संचालक की मूल्य सूची का स्वतः अनुसरण करता है; डिफ़ॉल्ट गुणक",
-    "ms": "Mengikut senarai harga induk secara automatik; pengganda lalai",
-    "th": "ติดตามรายการราคาของระดับแม่อัตโนมัติ ตัวคูณเริ่มต้น"
-  },
-  "项模型倍率覆盖。": {
-    "en": "model multiplier overrides.",
-    "ja": "件のモデル別倍率上書き。",
-    "ru": "переопределений множителей моделей.",
-    "hi": "मॉडल गुणक ओवरराइड।",
-    "ms": "penggantian pengganda model.",
-    "th": "รายการตัวคูณโมเดลที่กำหนดทับ"
-  },
   "每": {
     "en": "Per",
     "ja": "各",
@@ -2375,46 +1191,6 @@
     "ms": "unit",
     "th": "หน่วย"
   },
-  "，基础单价": {
-    "en": ", base unit price",
-    "ja": "、基本単価",
-    "ru": ", базовая цена единицы",
-    "hi": ", मूल इकाई मूल्य",
-    "ms": ", harga asas seunit",
-    "th": ", ราคาพื้นฐานต่อหน่วย"
-  },
-  "价格按请求受理时固定。本次变更将按通知规则生效，并重算已售责任覆盖；已受理请求保留原价格。": {
-    "en": "Prices are fixed when a request is accepted. This change takes effect under notification rules and recalculates coverage of sold obligations; accepted requests retain their original prices.",
-    "ja": "料金はリクエスト受付時に確定します。この変更は通知ルールに従って適用され、販売済み責任のカバー状況を再計算します。受付済みリクエストの料金は維持されます。",
-    "ru": "Цена фиксируется при принятии запроса. Изменение вступит в силу по правилам уведомления и пересчитает покрытие проданных обязательств; принятые запросы сохраняют исходные цены.",
-    "hi": "अनुरोध स्वीकार होने पर मूल्य तय होते हैं। यह परिवर्तन सूचना नियमों के तहत प्रभावी होता है और बेचे गए दायित्वों का कवरेज दोबारा गणना करता है; स्वीकृत अनुरोध अपने मूल मूल्य रखते हैं।",
-    "ms": "Harga ditetapkan apabila permintaan diterima. Perubahan ini berkuat kuasa mengikut peraturan pemberitahuan dan mengira semula liputan tanggungjawab yang dijual; permintaan yang diterima mengekalkan harga asalnya.",
-    "th": "ราคากำหนดตายตัวเมื่อรับคำขอ การเปลี่ยนแปลงนี้มีผลตามกฎการแจ้งเตือนและคำนวณความครอบคลุมภาระที่ขายแล้วอีกครั้ง คำขอที่รับแล้วยังคงใช้ราคาเดิม"
-  },
-  "调整直属下级模型授权": {
-    "en": "Adjust direct subordinate model access",
-    "ja": "直属の下位事業者のモデル権限を変更",
-    "ru": "Изменить доступ прямого нижестоящего оператора к модели",
-    "hi": "सीधे अधीनस्थ की मॉडल पहुँच समायोजित करें",
-    "ms": "Laraskan akses model pihak bawahan langsung",
-    "th": "ปรับสิทธิ์เข้าถึงโมเดลของผู้ใต้สังกัดโดยตรง"
-  },
-  "调整本经营方模型上架": {
-    "en": "Adjust this operator's model listing",
-    "ja": "この事業者のモデル公開設定を変更",
-    "ru": "Изменить публикацию модели этого оператора",
-    "hi": "इस संचालक की मॉडल सूची समायोजित करें",
-    "ms": "Laraskan penyenaraian model pengendali ini",
-    "th": "ปรับการลงรายการโมเดลของผู้ดำเนินงานรายนี้"
-  },
-  "本次将": {
-    "en": "This will ",
-    "ja": "今回の変更により",
-    "ru": "Это действие будет ",
-    "hi": "यह ",
-    "ms": "Tindakan ini akan ",
-    "th": "การดำเนินการนี้จะ "
-  },
   "允许": {
     "en": "allow",
     "ja": "許可",
@@ -2430,14 +1206,6 @@
     "hi": "रोकेगा",
     "ms": "menghentikan",
     "th": "หยุด"
-  },
-  "后续使用此模型；已受理请求按原责任处理。": {
-    "en": " future use of this model; accepted requests remain subject to the original obligations.",
-    "ja": "今後のモデル使用に適用します。受付済みリクエストは元の責任に従って処理します。",
-    "ru": " дальнейшее использование модели; принятые запросы обрабатываются по исходным обязательствам.",
-    "hi": " इस मॉडल का भविष्य का उपयोग; स्वीकृत अनुरोध मूल दायित्वों के अधीन रहेंगे।",
-    "ms": " penggunaan model ini pada masa depan; permintaan yang diterima kekal tertakluk kepada tanggungjawab asal.",
-    "th": " การใช้โมเดลนี้ในอนาคต คำขอที่รับแล้วยังคงเป็นไปตามภาระเดิม"
   },
   "已填写业务配置，请核对上方条款与实际依据。": {
     "en": "Business configuration entered. Review the terms above against the actual evidence.",
@@ -2526,14 +1294,6 @@
     "hi": "पंजीकरण आपका संचालक और आमंत्रण संबंध तय करता है। सबमिट करने से पहले उनकी समीक्षा करें।",
     "ms": "Pendaftaran menentukan pengendali dan hubungan jemputan anda. Semaknya sebelum menghantar.",
     "th": "การลงทะเบียนกำหนดผู้ดำเนินงานและความสัมพันธ์การเชิญของคุณ โปรดตรวจสอบก่อนส่ง"
-  },
-  "账号由当前品牌识别。客户与经营人员使用各自的登录权限。": {
-    "en": "Accounts are identified by the current brand. Customers and operator staff use their respective sign-in permissions.",
-    "ja": "アカウントは現在のブランドに紐づきます。顧客と運営スタッフはそれぞれの権限でログインします。",
-    "ru": "Аккаунт определяется текущим брендом. Клиенты и сотрудники оператора используют соответствующие права входа.",
-    "hi": "खातों की पहचान वर्तमान ब्रांड से होती है। ग्राहक और संचालक कर्मचारी अपनी-अपनी साइन इन अनुमतियाँ उपयोग करते हैं।",
-    "ms": "Akaun dikenal pasti oleh jenama semasa. Pelanggan dan kakitangan pengendali menggunakan kebenaran log masuk masing-masing.",
-    "th": "บัญชีระบุตามแบรนด์ปัจจุบัน ลูกค้าและพนักงานผู้ดำเนินงานใช้สิทธิ์ลงชื่อเข้าใช้ของตน"
   },
   "登录身份": {
     "en": "Sign in as",
@@ -2735,14 +1495,6 @@
     "ms": "Log masuk",
     "th": "ลงชื่อเข้าใช้"
   },
-  "确认归属并注册": {
-    "en": "Confirm operator and register",
-    "ja": "所属を確認して登録",
-    "ru": "Подтвердить оператора и зарегистрироваться",
-    "hi": "संचालक की पुष्टि करके पंजीकरण करें",
-    "ms": "Sahkan pengendali dan daftar",
-    "th": "ยืนยันผู้ดำเนินงานและลงทะเบียน"
-  },
   "确认归属并发送验证码": {
     "en": "Confirm operator and send code",
     "ja": "所属を確認してコードを送信",
@@ -2839,14 +1591,6 @@
     "ms": "Ubah alamat e-mel",
     "th": "กลับไปแก้ไขอีเมล"
   },
-  "发送找回邮件": {
-    "en": "Send recovery email",
-    "ja": "再設定メールを送信",
-    "ru": "Отправить письмо для восстановления",
-    "hi": "पुनर्प्राप्ति ईमेल भेजें",
-    "ms": "Hantar e-mel pemulihan",
-    "th": "ส่งอีเมลกู้คืน"
-  },
   "更新密码": {
     "en": "Update password",
     "ja": "パスワードを更新",
@@ -2870,14 +1614,6 @@
     "hi": "साइन इन पर जाएँ",
     "ms": "Pergi ke log masuk",
     "th": "ไปยังหน้าลงชื่อเข้าใช้"
-  },
-  "如该账号可找回，验证邮件将发送到对应邮箱。": {
-    "en": "If the account is eligible for recovery, a verification email will be sent to its address.",
-    "ja": "再設定が可能なアカウントの場合、登録先に確認メールを送信します。",
-    "ru": "Если аккаунт можно восстановить, письмо для подтверждения будет отправлено на соответствующий адрес.",
-    "hi": "खाता पुनर्प्राप्ति के लिए पात्र होने पर उसके पते पर सत्यापन ईमेल भेजा जाएगा।",
-    "ms": "Jika akaun layak untuk pemulihan, e-mel pengesahan akan dihantar ke alamatnya.",
-    "th": "หากบัญชีมีสิทธิ์กู้คืน อีเมลยืนยันจะส่งไปยังที่อยู่ของบัญชีนั้น"
   },
   "密码已更新。": {
     "en": "Password updated.",
@@ -2919,30 +1655,6 @@
     "ms": "Bonus pelan",
     "th": "ของแถมแพ็กเกจ"
   },
-  "可单独授权到期续费": {
-    "en": "Renewal at expiry can be authorized separately",
-    "ja": "期限時の更新を別途承認可能",
-    "ru": "Продление по окончании можно разрешить отдельно",
-    "hi": "समाप्ति पर नवीनीकरण अलग से अधिकृत किया जा सकता है",
-    "ms": "Pembaharuan pada tamat tempoh boleh dibenarkan secara berasingan",
-    "th": "อนุญาตการต่ออายุเมื่อหมดอายุแยกต่างหากได้"
-  },
-  "单次购买": {
-    "en": "One-time purchase",
-    "ja": "1 回限りの購入",
-    "ru": "Разовая покупка",
-    "hi": "एक बार की खरीद",
-    "ms": "Pembelian sekali sahaja",
-    "th": "ซื้อครั้งเดียว"
-  },
-  "选择套餐，核对成交条款": {
-    "en": "Choose a plan and review the terms",
-    "ja": "プランを選んで取引条件を確認",
-    "ru": "Выбрать план и проверить условия",
-    "hi": "योजना चुनें और शर्तों की समीक्षा करें",
-    "ms": "Pilih pelan dan semak terma",
-    "th": "เลือกแพ็กเกจและตรวจสอบเงื่อนไข"
-  },
   "一个品牌入口，": {
     "en": "One brand, one gateway,",
     "ja": "ひとつのブランド窓口で、",
@@ -2958,46 +1670,6 @@
     "hi": "आपके मॉडल और ऐप को जोड़ता हुआ।",
     "ms": "menyambungkan model dan aplikasi anda.",
     "th": "เชื่อมต่อโมเดลและแอปของคุณ"
-  },
-  "选择模型，购买通用额度，用一个 API 入口接入你的应用。多个 Key 分别管理访问和预算，每笔消费都能找到依据。": {
-    "en": "Choose models, buy shared credit, and connect your apps through one API gateway. Manage access and budgets with separate keys, and trace every charge.",
-    "ja": "モデルを選び、共通利用枠を購入し、ひとつの API 窓口でアプリに接続。Key ごとにアクセスと予算を管理し、すべての料金の根拠を確認できます。",
-    "ru": "Выбирайте модели, покупайте общий объём и подключайте приложения через единый API. Управляйте доступом и бюджетом отдельными ключами и проверяйте каждое списание.",
-    "hi": "मॉडल चुनें, साझा क्रेडिट खरीदें और अपने ऐप एक API गेटवे से जोड़ें। अलग Key से पहुँच और बजट प्रबंधित करें और हर शुल्क का पता लगाएँ।",
-    "ms": "Pilih model, beli kredit bersama dan sambungkan aplikasi anda melalui satu gerbang API. Urus akses dan bajet dengan Key berasingan, dan jejak setiap caj.",
-    "th": "เลือกโมเดล ซื้อเครดิตร่วม และเชื่อมต่อแอปของคุณผ่าน API เกตเวย์เดียว จัดการการเข้าถึงและงบประมาณด้วยคีย์แยก และตรวจสอบยอดเรียกเก็บทุกรายการย้อนหลัง"
-  },
-  "接入模型": {
-    "en": "Connect a model",
-    "ja": "モデルを接続",
-    "ru": "Подключить модель",
-    "hi": "मॉडल जोड़ें",
-    "ms": "Sambungkan model",
-    "th": "เชื่อมต่อโมเดล"
-  },
-  "创建账号，开始接入": {
-    "en": "Create an account to get started",
-    "ja": "アカウントを作成して接続",
-    "ru": "Создать аккаунт и начать подключение",
-    "hi": "शुरू करने के लिए खाता बनाएँ",
-    "ms": "Cipta akaun untuk bermula",
-    "th": "สร้างบัญชีเพื่อเริ่มต้น"
-  },
-  "选择通用套餐": {
-    "en": "Choose a shared-credit plan",
-    "ja": "共通利用枠プランを選択",
-    "ru": "Выбрать план общего объёма",
-    "hi": "साझा क्रेडिट योजना चुनें",
-    "ms": "Pilih pelan kredit bersama",
-    "th": "เลือกแพ็กเกจเครดิตร่วม"
-  },
-  "先查看模型与价格": {
-    "en": "Browse models and prices first",
-    "ja": "先にモデルと料金を確認",
-    "ru": "Сначала посмотреть модели и цены",
-    "hi": "पहले मॉडल और मूल्य देखें",
-    "ms": "Lihat model dan harga dahulu",
-    "th": "ดูโมเดลและราคาก่อน"
   },
   "品牌 API Base URL": {
     "en": "Brand API base URL",
@@ -3023,62 +1695,6 @@
     "ms": "Salin Base URL",
     "th": "คัดลอก base URL"
   },
-  "选择模型与套餐": {
-    "en": "Choose models and a plan",
-    "ja": "モデルとプランを選択",
-    "ru": "Выберите модели и план",
-    "hi": "मॉडल और योजना चुनें",
-    "ms": "Pilih model dan pelan",
-    "th": "เลือกโมเดลและแพ็กเกจ"
-  },
-  "同一账号额度适用于当前经营方开放的模型。": {
-    "en": "Your account credit works across models enabled by the current operator.",
-    "ja": "同じアカウントの利用枠を、現在の事業者が公開するモデルで使用できます。",
-    "ru": "Объём аккаунта доступен для моделей, открытых текущим оператором.",
-    "hi": "आपका खाता क्रेडिट वर्तमान संचालक द्वारा सक्षम सभी मॉडलों पर काम करता है।",
-    "ms": "Kredit akaun anda boleh digunakan merentas model yang diaktifkan oleh pengendali semasa.",
-    "th": "เครดิตบัญชีของคุณใช้ได้กับโมเดลที่ผู้ดำเนินงานปัจจุบันเปิดใช้"
-  },
-  "创建应用 Key": {
-    "en": "Create an application key",
-    "ja": "アプリ用 Key を作成",
-    "ru": "Создайте ключ приложения",
-    "hi": "एप्लिकेशन Key बनाएँ",
-    "ms": "Cipta Key aplikasi",
-    "th": "สร้างคีย์แอปพลิเคชัน"
-  },
-  "保存密钥，按需限制预算与模型。": {
-    "en": "Save your key and set budget and model limits as needed.",
-    "ja": "キーを保存し、必要に応じて予算とモデルを制限します。",
-    "ru": "Сохраните ключ и при необходимости ограничьте бюджет и модели.",
-    "hi": "अपनी Key सहेजें और आवश्यकतानुसार बजट और मॉडल सीमाएँ सेट करें।",
-    "ms": "Simpan Key anda dan tetapkan had bajet dan model mengikut keperluan.",
-    "th": "บันทึกคีย์และตั้งงบประมาณกับขีดจำกัดโมเดลตามต้องการ"
-  },
-  "复制代码，核对消费": {
-    "en": "Copy code and review charges",
-    "ja": "コードをコピーして料金を確認",
-    "ru": "Скопируйте код и проверьте расходы",
-    "hi": "कोड कॉपी करें और शुल्क की समीक्षा करें",
-    "ms": "Salin kod dan semak caj",
-    "th": "คัดลอกโค้ดและตรวจสอบยอดเรียกเก็บ"
-  },
-  "在接入页获取示例，运行后查看请求账单。": {
-    "en": "Get examples on the integration page and review request charges after running them.",
-    "ja": "接続ページでサンプルを取得し、実行後にリクエスト明細を確認します。",
-    "ru": "Получите примеры на странице подключения и после запуска проверьте счета запросов.",
-    "hi": "एकीकरण पृष्ठ पर उदाहरण पाएँ और चलाने के बाद अनुरोध शुल्क की समीक्षा करें।",
-    "ms": "Dapatkan contoh pada halaman integrasi dan semak caj permintaan selepas menjalankannya.",
-    "th": "รับตัวอย่างในหน้าเชื่อมต่อและตรวจสอบยอดเรียกเก็บคำขอหลังเรียกใช้"
-  },
-  "查看接入指南与代码": {
-    "en": "View integration guide and code",
-    "ja": "接続ガイドとコードを表示",
-    "ru": "Руководство по подключению и код",
-    "hi": "एकीकरण मार्गदर्शिका और कोड देखें",
-    "ms": "Lihat panduan dan kod integrasi",
-    "th": "ดูคู่มือและโค้ดเชื่อมต่อ"
-  },
   "品牌": {
     "en": "Brand ",
     "ja": "ブランド",
@@ -3087,30 +1703,6 @@
     "ms": "Jenama ",
     "th": "แบรนด์ "
   },
-  "· 当前由": {
-    "en": " · Operated by ",
-    "ja": " · 運営・集金・履行担当：",
-    "ru": " · Оператор: ",
-    "hi": " · संचालित करता है ",
-    "ms": " · Dikendalikan oleh ",
-    "th": " · ดำเนินงานโดย "
-  },
-  "经营、收款并履约。注册时确认的经营方决定账号、套餐、余额及推广关系的归属。": {
-    "en": ", which collects payments and delivers services. The operator confirmed at registration determines ownership of the account, plans, balances, and referral relationships.",
-    "ja": "。登録時に確認した事業者によって、アカウント、プラン、残高、紹介関係の所属が決まります。",
-    "ru": ", принимающий платежи и оказывающий услуги. Оператор, подтверждённый при регистрации, определяет принадлежность аккаунта, планов, остатков и реферальных связей.",
-    "hi": ", जो भुगतान एकत्र करता और सेवाएँ प्रदान करता है। पंजीकरण पर पुष्ट संचालक खाते, योजनाओं, शेष राशि और रेफ़रल संबंधों का स्वामित्व तय करता है।",
-    "ms": ", yang menerima pembayaran dan menyampaikan perkhidmatan. Pengendali yang disahkan semasa pendaftaran menentukan pemilikan akaun, pelan, baki dan hubungan rujukan.",
-    "th": "ซึ่งเป็นผู้รับชำระเงินและให้บริการ ผู้ดำเนินงานที่ยืนยันเมื่อลงทะเบียนเป็นผู้กำหนดสังกัดของบัญชี แพ็กเกจ ยอดคงเหลือ และความสัมพันธ์การแนะนำ"
-  },
-  "当前尚未开放：": {
-    "en": "Currently unavailable: ",
-    "ja": "現在利用できない機能：",
-    "ru": "Сейчас недоступно: ",
-    "hi": "अभी अनुपलब्ध: ",
-    "ms": "Tidak tersedia sekarang: ",
-    "th": "ยังไม่พร้อมใช้งาน: "
-  },
   "客户注册": {
     "en": "Customer registration",
     "ja": "顧客登録",
@@ -3118,22 +1710,6 @@
     "hi": "ग्राहक पंजीकरण",
     "ms": "Pendaftaran pelanggan",
     "th": "การลงทะเบียนลูกค้า"
-  },
-  "套餐新购": {
-    "en": "New plan purchases",
-    "ja": "プラン新規購入",
-    "ru": "Новые покупки планов",
-    "hi": "नई योजना खरीद",
-    "ms": "Pembelian pelan baharu",
-    "th": "การซื้อแพ็กเกจใหม่"
-  },
-  "自动续费": {
-    "en": "Automatic renewal",
-    "ja": "自動更新",
-    "ru": "Автоматическое продление",
-    "hi": "स्वचालित नवीनीकरण",
-    "ms": "Pembaharuan automatik",
-    "th": "การต่ออายุอัตโนมัติ"
   },
   "模型调用": {
     "en": "Model requests",
@@ -3159,14 +1735,6 @@
     "ms": "Penyelesaian",
     "th": "การชำระบัญชี"
   },
-  "选择适合应用的模型": {
-    "en": "Find the right models for your apps",
-    "ja": "アプリに合うモデルを選択",
-    "ru": "Выберите модели для ваших приложений",
-    "hi": "अपने ऐप के लिए सही मॉडल खोजें",
-    "ms": "Cari model yang sesuai untuk aplikasi anda",
-    "th": "ค้นหาโมเดลที่เหมาะกับแอปของคุณ"
-  },
   "全部模型与价格": {
     "en": "All models and prices",
     "ja": "すべてのモデルと料金",
@@ -3174,62 +1742,6 @@
     "hi": "सभी मॉडल और मूल्य",
     "ms": "Semua model dan harga",
     "th": "โมเดลและราคาทั้งหมด"
-  },
-  "模型目录准备中": {
-    "en": "Model catalog is being prepared",
-    "ja": "モデル一覧を準備中",
-    "ru": "Каталог моделей готовится",
-    "hi": "मॉडल कैटलॉग तैयार हो रहा है",
-    "ms": "Katalog model sedang disediakan",
-    "th": "กำลังเตรียมแค็ตตาล็อกโมเดล"
-  },
-  "经营方完成授权、价格和路由验证后将开放调用。": {
-    "en": "Requests will be enabled after the operator verifies authorization, pricing, and routing.",
-    "ja": "事業者が権限、料金、ルートの検証を完了すると呼び出し可能になります。",
-    "ru": "Запросы станут доступны после проверки оператором разрешений, цен и маршрутизации.",
-    "hi": "संचालक द्वारा प्राधिकरण, मूल्य और रूटिंग सत्यापित करने के बाद अनुरोध सक्षम होंगे।",
-    "ms": "Permintaan akan diaktifkan selepas pengendali mengesahkan kebenaran, harga dan penghalaan.",
-    "th": "จะเปิดรับคำขอหลังผู้ดำเนินงานตรวจสอบสิทธิ์ ราคา และการกำหนดเส้นทางแล้ว"
-  },
-  "查看价格与能力": {
-    "en": "View pricing and capabilities",
-    "ja": "料金と機能を表示",
-    "ru": "Посмотреть цены и возможности",
-    "hi": "मूल्य और क्षमताएँ देखें",
-    "ms": "Lihat harga dan keupayaan",
-    "th": "ดูราคาและความสามารถ"
-  },
-  "通用额度，按需购买": {
-    "en": "Shared credit, bought as needed",
-    "ja": "必要な分だけ共通利用枠を購入",
-    "ru": "Общий объём по потребности",
-    "hi": "साझा क्रेडिट, आवश्यकतानुसार खरीदा गया",
-    "ms": "Kredit bersama, dibeli mengikut keperluan",
-    "th": "เครดิตใช้ร่วมกัน ซื้อได้ตามต้องการ"
-  },
-  "全部套餐与条款": {
-    "en": "All plans and terms",
-    "ja": "すべてのプランと条件",
-    "ru": "Все планы и условия",
-    "hi": "सभी योजनाएँ और शर्तें",
-    "ms": "Semua pelan dan terma",
-    "th": "แพ็กเกจและเงื่อนไขทั้งหมด"
-  },
-  "当前没有可购买套餐": {
-    "en": "No plans available for purchase",
-    "ja": "現在購入できるプランはありません",
-    "ru": "Нет доступных для покупки планов",
-    "hi": "खरीद के लिए कोई योजना उपलब्ध नहीं",
-    "ms": "Tiada pelan tersedia untuk dibeli",
-    "th": "ไม่มีแพ็กเกจให้ซื้อ"
-  },
-  "商品与收款方式就绪后在此展示。": {
-    "en": "Plans appear here once products and payment methods are ready.",
-    "ja": "商品と支払方法の準備が整うと、ここに表示されます。",
-    "ru": "Планы появятся здесь после настройки продуктов и способов оплаты.",
-    "hi": "उत्पाद और भुगतान विधियाँ तैयार होने पर योजनाएँ यहाँ दिखेंगी।",
-    "ms": "Pelan muncul di sini apabila produk dan kaedah pembayaran sedia.",
-    "th": "แพ็กเกจจะแสดงที่นี่เมื่อสินค้าและวิธีชำระเงินพร้อม"
   },
   "一个额度池，多种模型": {
     "en": "One credit pool, multiple models",
@@ -3239,14 +1751,6 @@
     "ms": "Satu kumpulan kredit, pelbagai model",
     "th": "เครดิตกองเดียว ใช้ได้หลายโมเดล"
   },
-  "购买与赠送保留各自来源和期限，多个有效套餐可以并存。": {
-    "en": "Purchased and bonus credit retain their own sources and expiry dates. Multiple active plans can coexist.",
-    "ja": "購入分と特典分はそれぞれの出所と有効期限を維持し、複数の有効なプランを同時に持てます。",
-    "ru": "Купленный и бонусный объём сохраняют свои источники и сроки действия. Можно иметь несколько действующих планов одновременно.",
-    "hi": "खरीदे गए और बोनस क्रेडिट अपने स्रोत और समाप्ति तिथियाँ रखते हैं। कई सक्रिय योजनाएँ साथ रह सकती हैं।",
-    "ms": "Kredit yang dibeli dan bonus mengekalkan sumber dan tarikh tamat tempoh masing-masing. Pelbagai pelan aktif boleh wujud bersama.",
-    "th": "เครดิตที่ซื้อและเครดิตโบนัสมีแหล่งที่มาและวันหมดอายุของตนเอง แพ็กเกจที่มีผลหลายรายการสามารถใช้ร่วมกันได้"
-  },
   "为每个应用单独建 Key": {
     "en": "A separate key for each app",
     "ja": "アプリごとに専用 Key",
@@ -3254,14 +1758,6 @@
     "hi": "प्रत्येक ऐप के लिए अलग Key",
     "ms": "Key berasingan untuk setiap aplikasi",
     "th": "Key แยกสำหรับแต่ละแอป"
-  },
-  "分别设定预算、模型与并发，所有 Key 共享账号有效额度。": {
-    "en": "Set budgets, models, and concurrency per key. All keys share the account's active credit.",
-    "ja": "Key ごとに予算、モデル、同時実行数を設定。すべての Key がアカウントの有効な利用枠を共有します。",
-    "ru": "Задавайте бюджет, модели и параллелизм для каждого ключа. Все ключи используют действующий объём аккаунта.",
-    "hi": "प्रत्येक Key का बजट, मॉडल और समवर्ती उपयोग सेट करें। सभी Key खाते का सक्रिय क्रेडिट साझा करती हैं।",
-    "ms": "Tetapkan bajet, model dan keserentakan bagi setiap Key. Semua Key berkongsi kredit aktif akaun.",
-    "th": "ตั้งงบประมาณ โมเดล และจำนวนคำขอพร้อมกันแยกตาม Key ทุก Key ใช้เครดิตที่มีผลของบัญชีร่วมกัน"
   },
   "从请求追溯每笔费用": {
     "en": "Trace every charge to its request",
@@ -3271,14 +1767,6 @@
     "ms": "Jejak setiap caj kepada permintaannya",
     "th": "ตรวจสอบค่าบริการแต่ละรายการย้อนไปถึงคำขอ"
   },
-  "查看受理价格、实际用量、额度来源和净扣费，预占与消费分开记录。": {
-    "en": "Inspect accepted prices, actual usage, credit sources, and net charges. Holds and consumption are recorded separately.",
-    "ja": "受付時の料金、実際の使用量、利用枠の出所、純請求額を確認。一時確保と消費は別々に記録します。",
-    "ru": "Проверяйте цену при принятии, фактическое использование, источник объёма и чистое списание. Резервы и расходы записываются отдельно.",
-    "hi": "स्वीकृत मूल्य, वास्तविक उपयोग, क्रेडिट स्रोत और शुद्ध शुल्क देखें। आरक्षण और खपत अलग दर्ज होते हैं।",
-    "ms": "Periksa harga yang diterima, penggunaan sebenar, sumber kredit dan caj bersih. Penahanan dan penggunaan direkodkan secara berasingan.",
-    "th": "ตรวจสอบราคาที่รับคำขอ การใช้งานจริง แหล่งเครดิต และค่าบริการสุทธิ ระบบบันทึกยอดที่กันไว้และยอดใช้แยกกัน"
-  },
   "模型与价格": {
     "en": "Models and pricing",
     "ja": "モデルと料金",
@@ -3286,14 +1774,6 @@
     "hi": "मॉडल और मूल्य",
     "ms": "Model dan harga",
     "th": "โมเดลและราคา"
-  },
-  "查看当前经营方开放的模型、能力与计量价格，选择后即可前往接入。": {
-    "en": "Browse models, capabilities, and usage prices enabled by the current operator, then proceed to integration.",
-    "ja": "現在の事業者が公開するモデル、機能、従量料金を確認し、接続に進めます。",
-    "ru": "Посмотрите модели, возможности и цены использования, доступные у текущего оператора, и перейдите к подключению.",
-    "hi": "वर्तमान संचालक द्वारा सक्षम मॉडल, क्षमताएँ और उपयोग मूल्य देखें, फिर एकीकरण पर जाएँ।",
-    "ms": "Lihat model, keupayaan dan harga penggunaan yang diaktifkan oleh pengendali semasa, kemudian teruskan ke integrasi.",
-    "th": "ดูโมเดล ความสามารถ และราคาการใช้งานที่ผู้ดำเนินงานปัจจุบันเปิดให้ใช้ แล้วดำเนินการเชื่อมต่อ"
   },
   "接入指南": {
     "en": "Integration guide",
@@ -3303,46 +1783,6 @@
     "ms": "Panduan integrasi",
     "th": "คู่มือการเชื่อมต่อ"
   },
-  "调用价格与服务范围": {
-    "en": "Request pricing and service scope",
-    "ja": "呼び出し料金とサービス範囲",
-    "ru": "Цены запросов и область обслуживания",
-    "hi": "अनुरोध मूल्य निर्धारण और सेवा दायरा",
-    "ms": "Harga permintaan dan skop perkhidmatan",
-    "th": "ราคาคำขอและขอบเขตบริการ"
-  },
-  "调用按受理时的价格快照结算，始终使用你指定的公开模型。可调用范围同时受经营方上架状态、有效权益与 Key 范围约束。": {
-    "en": "Requests are settled at the price snapshot recorded on acceptance and always use your specified public model. Availability depends on operator listings, active entitlements, and key scope.",
-    "ja": "呼び出しは受付時の料金スナップショットで精算し、指定した公開モデルを使用します。利用範囲は事業者の公開状態、有効な権益、Key の範囲に従います。",
-    "ru": "Запросы оплачиваются по снимку цены на момент принятия и всегда используют указанную публичную модель. Доступ зависит от публикации оператором, действующих прав и области ключа.",
-    "hi": "अनुरोध स्वीकृति पर दर्ज मूल्य स्नैपशॉट से निपटते हैं और हमेशा आपके निर्दिष्ट सार्वजनिक मॉडल का उपयोग करते हैं। उपलब्धता संचालक सूचीकरण, सक्रिय अधिकार और Key दायरे पर निर्भर है।",
-    "ms": "Permintaan diselesaikan pada rekod harga semasa penerimaan dan sentiasa menggunakan model awam yang anda tentukan. Ketersediaan bergantung pada penyenaraian pengendali, hak aktif dan skop Key.",
-    "th": "คำขอคิดค่าบริการตามราคาที่บันทึกเมื่อรับคำขอ และใช้โมเดลสาธารณะที่คุณระบุเสมอ การใช้งานขึ้นอยู่กับการเปิดขายของผู้ดำเนินงาน สิทธิ์ที่มีผล และขอบเขต Key"
-  },
-  "选择通用 ATG 套餐": {
-    "en": "Choose a shared ATG plan",
-    "ja": "共通 ATG プランを選択",
-    "ru": "Выбрать общий план ATG",
-    "hi": "साझा ATG योजना चुनें",
-    "ms": "Pilih pelan ATG bersama",
-    "th": "เลือกแพ็กเกจ ATG ใช้ร่วมกัน"
-  },
-  "通用 ATG 套餐": {
-    "en": "Shared ATG plans",
-    "ja": "共通 ATG プラン",
-    "ru": "Общие планы ATG",
-    "hi": "साझा ATG योजनाएँ",
-    "ms": "Pelan ATG bersama",
-    "th": "แพ็กเกจ ATG ใช้ร่วมกัน"
-  },
-  "为当前经营方的开放模型购买通用服务额度。可直接购包，无须先充值。": {
-    "en": "Buy shared service credit for the current operator's enabled models. Purchase a plan directly without topping up first.",
-    "ja": "現在の事業者が公開するモデル用の共通利用枠を購入できます。事前チャージなしで直接プランを購入できます。",
-    "ru": "Покупайте общий сервисный объём для моделей текущего оператора. План можно приобрести напрямую без предварительного пополнения.",
-    "hi": "वर्तमान संचालक के सक्षम मॉडलों के लिए साझा सेवा क्रेडिट खरीदें। पहले टॉप-अप किए बिना सीधे योजना खरीदें।",
-    "ms": "Beli kredit perkhidmatan bersama untuk model yang diaktifkan oleh pengendali semasa. Beli pelan secara langsung tanpa tambah nilai dahulu.",
-    "th": "ซื้อเครดิตบริการใช้ร่วมกันสำหรับโมเดลที่ผู้ดำเนินงานปัจจุบันเปิดให้ใช้ ซื้อแพ็กเกจได้โดยไม่ต้องเติมเงินก่อน"
-  },
   "由": {
     "en": "Payments and delivery by ",
     "ja": "集金・提供事業者：",
@@ -3350,78 +1790,6 @@
     "hi": "भुगतान और डिलीवरी: ",
     "ms": "Pembayaran dan penyerahan oleh ",
     "th": "รับชำระเงินและส่งมอบโดย "
-  },
-  "收款并负责交付，价格包含相关税费。最终活动权益、有效期和支付方式在结算前统一确认。": {
-    "en": ". Prices include applicable taxes and fees. Final promotional benefits, validity, and payment options are confirmed before checkout.",
-    "ja": "。料金には関連する税・手数料が含まれます。最終的な特典、有効期間、支払方法は決済前にまとめて確認します。",
-    "ru": ". Цены включают применимые налоги и сборы. Итоговые бонусы акций, срок действия и способы оплаты подтверждаются перед оплатой.",
-    "hi": "। मूल्यों में लागू कर और शुल्क शामिल हैं। चेकआउट से पहले अंतिम प्रचार लाभ, वैधता और भुगतान विकल्पों की पुष्टि होती है।",
-    "ms": ". Harga termasuk cukai dan fi yang berkenaan. Manfaat promosi akhir, tempoh sah dan pilihan pembayaran disahkan sebelum pembayaran.",
-    "th": ". ราคารวมภาษีและค่าธรรมเนียมที่เกี่ยวข้อง สิทธิ์ส่งเสริมการขาย ระยะเวลา และตัวเลือกชำระเงินสุดท้ายจะได้รับการยืนยันก่อนชำระเงิน"
-  },
-  "当前没有可购买的套餐": {
-    "en": "No plans are currently available to purchase",
-    "ja": "現在購入できるプランはありません",
-    "ru": "Сейчас нет планов для покупки",
-    "hi": "अभी खरीद के लिए कोई योजना उपलब्ध नहीं है",
-    "ms": "Tiada pelan tersedia untuk dibeli sekarang",
-    "th": "ขณะนี้ไม่มีแพ็กเกจให้ซื้อ"
-  },
-  "经营方完成商品与收款配置后会在这里展示。": {
-    "en": "Plans will appear here once the operator finishes product and payment setup.",
-    "ja": "事業者が商品と決済の設定を完了すると、ここに表示されます。",
-    "ru": "Планы появятся здесь после завершения оператором настройки продуктов и приёма оплаты.",
-    "hi": "संचालक द्वारा उत्पाद और भुगतान सेटअप पूरा होने पर योजनाएँ यहाँ दिखेंगी।",
-    "ms": "Pelan akan muncul di sini selepas pengendali menyelesaikan persediaan produk dan pembayaran.",
-    "th": "แพ็กเกจจะแสดงที่นี่เมื่อผู้ดำเนินงานตั้งค่าสินค้าและการชำระเงินเสร็จ"
-  },
-  "套餐怎样生效与到期": {
-    "en": "Plan activation and expiry",
-    "ja": "プランの開始と有効期限",
-    "ru": "Активация и окончание планов",
-    "hi": "योजना सक्रियण और समाप्ति",
-    "ms": "Pengaktifan dan tamat tempoh pelan",
-    "th": "การเริ่มใช้งานและหมดอายุของแพ็กเกจ"
-  },
-  "足额付款并成功交付后生效。每份套餐独立计算有效期，月、季、年均从交付日起按日历期间计算。多份可并存，正常到期余量不结转。": {
-    "en": "Plans activate after full payment and successful delivery. Each has its own validity; months, quarters, and years are calendar periods from delivery. Multiple plans can coexist; unused credit does not roll over on normal expiry.",
-    "ja": "全額の支払いと提供完了後に有効になります。各プランの有効期間は独立し、月・四半期・年は提供日から暦で計算します。複数を同時に持てますが、通常の期限終了時に残量は繰り越しません。",
-    "ru": "План активируется после полной оплаты и успешной выдачи. Срок каждого плана независим; месяцы, кварталы и годы считаются по календарю с даты выдачи. Несколько планов могут действовать одновременно; остаток при обычном окончании не переносится.",
-    "hi": "पूर्ण भुगतान और सफल डिलीवरी के बाद योजनाएँ सक्रिय होती हैं। प्रत्येक की अपनी वैधता है; महीने, तिमाही और वर्ष डिलीवरी से कैलेंडर अवधि हैं। कई योजनाएँ साथ रह सकती हैं; सामान्य समाप्ति पर अप्रयुक्त क्रेडिट आगे नहीं जाता।",
-    "ms": "Pelan diaktifkan selepas pembayaran penuh dan penyerahan berjaya. Setiap pelan mempunyai tempoh sah sendiri; bulan, suku tahun dan tahun ialah tempoh kalendar dari penyerahan. Pelbagai pelan boleh wujud bersama; kredit belum digunakan tidak dibawa ke hadapan pada tamat tempoh biasa.",
-    "th": "แพ็กเกจเริ่มมีผลหลังชำระครบและส่งมอบสำเร็จ แต่ละแพ็กเกจมีระยะเวลาของตนเอง โดยเดือน ไตรมาส และปีนับตามปฏิทินตั้งแต่ส่งมอบ สามารถมีหลายแพ็กเกจพร้อมกันได้ เครดิตที่เหลือจะไม่ยกยอดเมื่อหมดอายุตามปกติ"
-  },
-  "自动续费需要单独授权；提前用完不会提前自动续费，续费条件变差须重新确认。": {
-    "en": "Automatic renewal requires separate authorization. Early exhaustion does not trigger early renewal, and less favorable renewal terms require confirmation again.",
-    "ja": "自動更新には別途承認が必要です。早く使い切っても早期更新は行われず、更新条件が不利になる場合は再確認が必要です。",
-    "ru": "Автопродление требует отдельного разрешения. Досрочное исчерпание не запускает продление, а ухудшение условий требует нового подтверждения.",
-    "hi": "स्वचालित नवीनीकरण के लिए अलग प्राधिकरण आवश्यक है। जल्दी समाप्त होने से नवीनीकरण जल्दी शुरू नहीं होता और कम अनुकूल नवीनीकरण शर्तों की फिर पुष्टि आवश्यक है।",
-    "ms": "Pembaharuan automatik memerlukan kebenaran berasingan. Kehabisan awal tidak mencetuskan pembaharuan awal, dan terma pembaharuan yang kurang baik memerlukan pengesahan semula.",
-    "th": "การต่ออายุอัตโนมัติต้องได้รับอนุญาตแยกต่างหาก การใช้หมดก่อนเวลาไม่ทำให้ต่ออายุก่อนกำหนด และเงื่อนไขต่ออายุที่ด้อยลงต้องได้รับการยืนยันอีกครั้ง"
-  },
-  "付款、退款与使用记录": {
-    "en": "Payments, refunds, and usage records",
-    "ja": "支払い、返金、利用記録",
-    "ru": "Оплата, возвраты и история использования",
-    "hi": "भुगतान, धनवापसी और उपयोग रिकॉर्ड",
-    "ms": "Rekod pembayaran, bayaran balik dan penggunaan",
-    "th": "บันทึกการชำระเงิน การคืนเงิน และการใช้งาน"
-  },
-  "套餐不提供一般性退款；重复、错误交易、未交付或无法履约的问题通过异常流程办理。未使用且未占用的 结算币种 支付余额可申请退回。": {
-    "en": "Plans do not offer general refunds. Duplicate or incorrect transactions, non-delivery, and fulfillment failures follow the exception process. Unused, unreserved settlement currency payment balances may be requested back.",
-    "ja": "プランの一般的な返金はありません。重複・誤取引、未提供、履行不能は例外手続きで対応します。未使用かつ未確保の 決済通貨 支払残高は返金申請が可能です。",
-    "ru": "Общий возврат по планам не предусмотрен. Дублирующие или ошибочные операции, невыдача и невозможность исполнения обрабатываются через исключения. Неиспользованный и незарезервированный остаток валюта расчётов можно запросить к возврату.",
-    "hi": "योजनाओं पर सामान्य धनवापसी नहीं है। दोहरे या गलत लेनदेन, डिलीवरी न होने और पूर्ति विफलता अपवाद प्रक्रिया का पालन करते हैं। अप्रयुक्त, अनारक्षित निपटान मुद्रा भुगतान शेष राशि वापस माँगी जा सकती है।",
-    "ms": "Pelan tidak menawarkan bayaran balik umum. Transaksi berulang atau salah, bukan penyerahan dan kegagalan pemenuhan mengikut proses pengecualian. Baki pembayaran mata wang penyelesaian yang belum digunakan dan belum dirizabkan boleh dimohon semula.",
-    "th": "แพ็กเกจไม่รองรับการคืนเงินทั่วไป ธุรกรรมซ้ำหรือผิดพลาด การไม่ส่งมอบ และการไม่สามารถให้บริการตามสัญญาอยู่ภายใต้กระบวนการข้อยกเว้น สามารถขอคืนยอดชำระเงินในสกุลเงินที่ใช้ชำระบัญชีที่ยังไม่ได้ใช้และไม่ได้กันไว้ได้"
-  },
-  "购买后在工作台创建 Key、获取接入代码，并在用量账单查看价格与费用依据。": {
-    "en": "After purchase, create keys and get integration code in your workspace, then review pricing and charge evidence in usage billing.",
-    "ja": "購入後、ワークスペースで Key を作成して接続コードを取得し、利用明細で料金の根拠を確認できます。",
-    "ru": "После покупки создавайте ключи и получайте код подключения в рабочем пространстве, а в счетах использования проверяйте цены и основания списаний.",
-    "hi": "खरीद के बाद कार्यक्षेत्र में Key बनाएँ और एकीकरण कोड पाएँ, फिर उपयोग बिलिंग में मूल्य और शुल्क प्रमाण देखें।",
-    "ms": "Selepas pembelian, cipta Key dan dapatkan kod integrasi dalam ruang kerja anda, kemudian semak bukti harga dan caj dalam pengebilan penggunaan.",
-    "th": "หลังซื้อ ให้สร้าง Key และรับโค้ดเชื่อมต่อในพื้นที่ทำงาน จากนั้นตรวจสอบราคาและหลักฐานค่าบริการในใบแจ้งค่าการใช้งาน"
   },
   "MODEL SERVICES": {
     "en": "MODEL SERVICES",
@@ -3467,30 +1835,6 @@
     "ms": "Suara",
     "th": "เสียง"
   },
-  "结果格式": {
-    "en": "Response format",
-    "ja": "結果形式",
-    "ru": "Формат результата",
-    "hi": "प्रतिक्रिया प्रारूप",
-    "ms": "Format respons",
-    "th": "รูปแบบผลลัพธ์"
-  },
-  "期望秒数": {
-    "en": "Requested duration (seconds)",
-    "ja": "希望の秒数",
-    "ru": "Желаемая длительность (секунды)",
-    "hi": "अनुरोधित अवधि (सेकंड)",
-    "ms": "Tempoh diminta (saat)",
-    "th": "ระยะเวลาที่ต้องการ (วินาที)"
-  },
-  "输出尺寸": {
-    "en": "Output size",
-    "ja": "出力サイズ",
-    "ru": "Размер вывода",
-    "hi": "आउटपुट आकार",
-    "ms": "Saiz output",
-    "th": "ขนาดผลลัพธ์"
-  },
   "质量": {
     "en": "Quality",
     "ja": "品質",
@@ -3499,46 +1843,6 @@
     "ms": "Kualiti",
     "th": "คุณภาพ"
   },
-  "输出数量": {
-    "en": "Output count",
-    "ja": "出力数",
-    "ru": "Количество результатов",
-    "hi": "आउटपुट संख्या",
-    "ms": "Bilangan output",
-    "th": "จำนวนผลลัพธ์"
-  },
-  "随机程度": {
-    "en": "Temperature",
-    "ja": "ランダム性",
-    "ru": "Температура",
-    "hi": "तापमान",
-    "ms": "Suhu",
-    "th": "อุณหภูมิ"
-  },
-  "采样范围": {
-    "en": "Sampling range",
-    "ja": "サンプリング範囲",
-    "ru": "Диапазон выборки",
-    "hi": "सैंपलिंग रेंज",
-    "ms": "Julat pensampelan",
-    "th": "ช่วงการสุ่มตัวอย่าง"
-  },
-  "最大输出 token": {
-    "en": "Maximum output tokens",
-    "ja": "最大出力トークン数",
-    "ru": "Максимум токенов вывода",
-    "hi": "अधिकतम आउटपुट टोकन",
-    "ms": "Token output maksimum",
-    "th": "จำนวนโทเคนผลลัพธ์สูงสุด"
-  },
-  "输入语言": {
-    "en": "Input language",
-    "ja": "入力言語",
-    "ru": "Язык ввода",
-    "hi": "इनपुट भाषा",
-    "ms": "Bahasa input",
-    "th": "ภาษาขาเข้า"
-  },
   "语速": {
     "en": "Speech speed",
     "ja": "話す速度",
@@ -3546,14 +1850,6 @@
     "hi": "वाणी की गति",
     "ms": "Kelajuan pertuturan",
     "th": "ความเร็วเสียงพูด"
-  },
-  "随机种子": {
-    "en": "Random seed",
-    "ja": "乱数シード",
-    "ru": "Случайное зерно",
-    "hi": "रैंडम सीड",
-    "ms": "Benih rawak",
-    "th": "ค่าเริ่มต้นแบบสุ่ม"
   },
   "向量维度": {
     "en": "Embedding dimensions",
@@ -3594,22 +1890,6 @@
     "hi": "आज़माने के लिए कोई मॉडल उपलब्ध नहीं",
     "ms": "Tiada model tersedia untuk dicuba",
     "th": "ไม่มีโมเดลให้ทดลอง"
-  },
-  "经营方开放模型后可在此体验。": {
-    "en": "Try models here once the operator enables them.",
-    "ja": "事業者がモデルを公開すると、ここで体験できます。",
-    "ru": "Модели можно будет попробовать здесь после открытия доступа оператором.",
-    "hi": "संचालक द्वारा सक्षम करने पर यहाँ मॉडल आज़माएँ।",
-    "ms": "Cuba model di sini selepas pengendali mengaktifkannya.",
-    "th": "ทดลองโมเดลได้ที่นี่เมื่อผู้ดำเนินงานเปิดใช้งาน"
-  },
-  "查看模型目录": {
-    "en": "View model catalog",
-    "ja": "モデル一覧を表示",
-    "ru": "Посмотреть каталог моделей",
-    "hi": "मॉडल कैटलॉग देखें",
-    "ms": "Lihat katalog model",
-    "th": "ดูแค็ตตาล็อกโมเดล"
   },
   "本次体验结果": {
     "en": "Results of this request",
@@ -3707,30 +1987,6 @@
     "ms": "Parameter model",
     "th": "พารามิเตอร์โมเดล"
   },
-  " · 包含必填项": {
-    "en": " · Includes required fields",
-    "ja": " · 必須項目あり",
-    "ru": " · Есть обязательные поля",
-    "hi": " · आवश्यक फ़ील्ड शामिल",
-    "ms": " · Termasuk medan wajib",
-    "th": " · มีช่องบังคับ"
-  },
-  " · 可选": {
-    "en": " · Optional",
-    "ja": " · 任意",
-    "ru": " · Необязательно",
-    "hi": " · वैकल्पिक",
-    "ms": " · Pilihan",
-    "th": " · ไม่บังคับ"
-  },
-  "（必填）": {
-    "en": " (required)",
-    "ja": "（必須）",
-    "ru": " (обязательно)",
-    "hi": " (आवश्यक)",
-    "ms": " (wajib)",
-    "th": " (บังคับ)"
-  },
   "（可选）": {
     "en": " (optional)",
     "ja": "（任意）",
@@ -3738,30 +1994,6 @@
     "hi": " (वैकल्पिक)",
     "ms": " (pilihan)",
     "th": " (ไม่บังคับ)"
-  },
-  "使用模型默认行为": {
-    "en": "Use model defaults",
-    "ja": "モデルの既定動作を使用",
-    "ru": "Использовать настройки модели по умолчанию",
-    "hi": "मॉडल डिफ़ॉल्ट उपयोग करें",
-    "ms": "Gunakan lalai model",
-    "th": "ใช้ค่าเริ่มต้นของโมเดล"
-  },
-  "此能力需要完整结构化参数": {
-    "en": "This capability requires full structured parameters: ",
-    "ja": "この機能には完全な構造化パラメータが必要です：",
-    "ru": "Для этой возможности требуются полные структурированные параметры: ",
-    "hi": "इस क्षमता के लिए पूर्ण संरचित पैरामीटर आवश्यक हैं: ",
-    "ms": "Keupayaan ini memerlukan parameter berstruktur yang lengkap: ",
-    "th": "ความสามารถนี้ต้องใช้พารามิเตอร์แบบมีโครงสร้างครบถ้วน: "
-  },
-  "，请前往接入页使用 API 提交。": {
-    "en": ". Submit them through the API using the integration page.",
-    "ja": "。接続ページから API を使用して送信してください。",
-    "ru": ". Отправьте их через API со страницы подключения.",
-    "hi": "। उन्हें एकीकरण पृष्ठ से API द्वारा सबमिट करें।",
-    "ms": ". Hantarkannya melalui API menggunakan halaman integrasi.",
-    "th": ". โปรดส่งผ่าน API โดยใช้หน้าเชื่อมต่อ"
   },
   "点击发送会按实际用量计费。当前内容只用于本次体验，不建立长期会话历史。": {
     "en": "Sending incurs charges based on actual usage. Content is used only for this request and does not create a long-term conversation history.",
@@ -3899,38 +2131,6 @@
     "ms": "dan ke atas",
     "th": "ขึ้นไป"
   },
-  "输入上限": {
-    "en": "Input limit ",
-    "ja": "入力上限 ",
-    "ru": "Предел ввода ",
-    "hi": "इनपुट सीमा ",
-    "ms": "Had input ",
-    "th": "ขีดจำกัดข้อมูลเข้า "
-  },
-  "bytes · 输出上限": {
-    "en": "bytes · Output limit ",
-    "ja": "バイト · 出力上限 ",
-    "ru": "байт · Предел вывода ",
-    "hi": "बाइट · आउटपुट सीमा ",
-    "ms": "bait · Had output ",
-    "th": "ไบต์ · ขีดจำกัดข้อมูลออก "
-  },
-  "模型支持流式": {
-    "en": "Streaming supported",
-    "ja": "ストリーミング対応",
-    "ru": "Потоковый вывод поддерживается",
-    "hi": "स्ट्रीमिंग समर्थित",
-    "ms": "Penstriman disokong",
-    "th": "รองรับการสตรีม"
-  },
-  "模型不支持流式": {
-    "en": "Streaming not supported",
-    "ja": "ストリーミング非対応",
-    "ru": "Потоковый вывод не поддерживается",
-    "hi": "स्ट्रीमिंग समर्थित नहीं",
-    "ms": "Penstriman tidak disokong",
-    "th": "ไม่รองรับการสตรีม"
-  },
   "先选择一个模型，在这里核对其公布的计量价格与限制。": {
     "en": "Choose a model to review its published usage prices and limits here.",
     "ja": "モデルを選択すると、公開されている従量料金と制限をここで確認できます。",
@@ -3987,22 +2187,6 @@
     "ms": "Terima jemputan kakitangan pengendali",
     "th": "ตอบรับคำเชิญพนักงานผู้ดำเนินงาน"
   },
-  "邀请邮箱与经营范围由邮件中的验证凭据确定。经营人员使用独立于客户账号的密码。": {
-    "en": "The invitation email and operator scope are determined by the email's verification token. Staff use a password separate from customer accounts.",
-    "ja": "招待先メールと事業範囲はメール内の確認トークンで確定します。運営スタッフは顧客アカウントと別のパスワードを使用します。",
-    "ru": "Почта приглашённого и область оператора определяются токеном из письма. Сотрудники используют пароль, отдельный от клиентского аккаунта.",
-    "hi": "आमंत्रण ईमेल और संचालक दायरा ईमेल के सत्यापन टोकन से तय होते हैं। कर्मचारी ग्राहक खातों से अलग पासवर्ड उपयोग करते हैं।",
-    "ms": "E-mel jemputan dan skop pengendali ditentukan oleh token pengesahan e-mel. Kakitangan menggunakan kata laluan berasingan daripada akaun pelanggan.",
-    "th": "อีเมลที่ได้รับเชิญและขอบเขตผู้ดำเนินงานกำหนดโดยโทเคนยืนยันในอีเมล พนักงานใช้รหัสผ่านแยกจากบัญชีลูกค้า"
-  },
-  "已有经营人员账号请使用原密码；首次加入请设置至少 12 位密码。接受后通过经营人员登录进入已授权范围。": {
-    "en": "Existing staff should use their current password. New staff must set a password of at least 12 characters. After accepting, sign in as staff to access the authorized scope.",
-    "ja": "既存スタッフは現在のパスワードを使用してください。初参加の場合は 12 文字以上のパスワードを設定します。承諾後、スタッフとしてログインすると許可された範囲に入れます。",
-    "ru": "Действующим сотрудникам следует использовать текущий пароль. Новым нужен пароль не короче 12 символов. После принятия войдите как сотрудник для доступа к разрешённой области.",
-    "hi": "मौजूदा कर्मचारी अपना वर्तमान पासवर्ड उपयोग करें। नए कर्मचारियों को कम से कम 12 अक्षरों का पासवर्ड सेट करना होगा। स्वीकार करने के बाद अधिकृत दायरे तक पहुँचने के लिए कर्मचारी के रूप में साइन इन करें।",
-    "ms": "Kakitangan sedia ada perlu menggunakan kata laluan semasa. Kakitangan baharu mesti menetapkan kata laluan sekurang-kurangnya 12 aksara. Selepas menerima, log masuk sebagai kakitangan untuk mengakses skop yang dibenarkan.",
-    "th": "พนักงานเดิมควรใช้รหัสผ่านปัจจุบัน พนักงานใหม่ต้องตั้งรหัสผ่านอย่างน้อย 12 ตัวอักษร หลังตอบรับ ให้เข้าสู่ระบบในฐานะพนักงานเพื่อเข้าถึงขอบเขตที่ได้รับอนุญาต"
-  },
   "经营人员密码": {
     "en": "Staff password",
     "ja": "運営スタッフ用パスワード",
@@ -4019,14 +2203,6 @@
     "ms": "Cuba semula pengesahan jemputan asal",
     "th": "ลองยืนยันคำเชิญเดิมอีกครั้ง"
   },
-  "验证邮箱并接受邀请": {
-    "en": "Verify email and accept invitation",
-    "ja": "メールを確認して招待を承諾",
-    "ru": "Подтвердить почту и принять приглашение",
-    "hi": "ईमेल सत्यापित करें और आमंत्रण स्वीकार करें",
-    "ms": "Sahkan e-mel dan terima jemputan",
-    "th": "ยืนยันอีเมลและตอบรับคำเชิญ"
-  },
   "邀请已接受。": {
     "en": "Invitation accepted.",
     "ja": "招待を承諾しました。",
@@ -4035,62 +2211,6 @@
     "ms": "Jemputan diterima.",
     "th": "ตอบรับคำเชิญแล้ว"
   },
-  "使用经营人员身份登录": {
-    "en": "Sign in as operator staff",
-    "ja": "運営スタッフとしてログイン",
-    "ru": "Войти как сотрудник оператора",
-    "hi": "संचालक कर्मचारी के रूप में साइन इन करें",
-    "ms": "Log masuk sebagai kakitangan pengendali",
-    "th": "เข้าสู่ระบบในฐานะพนักงานผู้ดำเนินงาน"
-  },
-  "邮件授权": {
-    "en": "Email consent",
-    "ja": "メール送信の同意",
-    "ru": "Согласие на письма",
-    "hi": "ईमेल सहमति",
-    "ms": "Persetujuan e-mel",
-    "th": "ความยินยอมทางอีเมล"
-  },
-  "本人授权营销邮件（可随时撤回）": {
-    "en": "I consent to marketing emails (withdraw at any time)",
-    "ja": "マーケティングメールに同意する（いつでも撤回可能）",
-    "ru": "Я согласен на маркетинговые письма (можно отозвать в любое время)",
-    "hi": "मैं मार्केटिंग ईमेल के लिए सहमत हूँ (कभी भी वापस ले सकते हैं)",
-    "ms": "Saya bersetuju menerima e-mel pemasaran (boleh ditarik balik pada bila-bila masa)",
-    "th": "ฉันยินยอมรับอีเมลการตลาด (ถอนความยินยอมได้ทุกเมื่อ)"
-  },
-  "用量邮件提醒": {
-    "en": "Usage email reminders",
-    "ja": "使用量のメール通知",
-    "ru": "Напоминания об использовании по почте",
-    "hi": "उपयोग ईमेल अनुस्मारक",
-    "ms": "Peringatan penggunaan melalui e-mel",
-    "th": "อีเมลแจ้งเตือนการใช้งาน"
-  },
-  "必要的资金、资产、安全与履约通知继续发送。修改会立即作用于尚未发送的邮件。": {
-    "en": "Essential payment, asset, security, and fulfillment notices will still be sent. Changes apply immediately to emails not yet sent.",
-    "ja": "必要な資金、資産、安全、履行に関する通知は引き続き送信します。変更は未送信のメールに直ちに適用されます。",
-    "ru": "Необходимые уведомления о платежах, активах, безопасности и исполнении продолжат поступать. Изменения сразу применяются к ещё не отправленным письмам.",
-    "hi": "आवश्यक भुगतान, परिसंपत्ति, सुरक्षा और पूर्ति सूचनाएँ फिर भी भेजी जाएँगी। बदलाव अभी तक न भेजे गए ईमेल पर तुरंत लागू होते हैं।",
-    "ms": "Notis pembayaran, aset, keselamatan dan pemenuhan yang penting masih akan dihantar. Perubahan terpakai serta-merta kepada e-mel yang belum dihantar.",
-    "th": "ยังคงส่งประกาศที่จำเป็นเกี่ยวกับการชำระเงิน สินทรัพย์ ความปลอดภัย และการส่งมอบ การเปลี่ยนแปลงมีผลทันทีต่ออีเมลที่ยังไม่ได้ส่ง"
-  },
-  "重试原授权修改": {
-    "en": "Retry the original consent change",
-    "ja": "元の同意変更を再試行",
-    "ru": "Повторить исходное изменение согласия",
-    "hi": "मूल सहमति परिवर्तन का फिर प्रयास करें",
-    "ms": "Cuba semula perubahan persetujuan asal",
-    "th": "ลองเปลี่ยนความยินยอมเดิมอีกครั้ง"
-  },
-  "保存邮件授权": {
-    "en": "Save email consent",
-    "ja": "メール同意を保存",
-    "ru": "Сохранить согласие на письма",
-    "hi": "ईमेल सहमति सहेजें",
-    "ms": "Simpan persetujuan e-mel",
-    "th": "บันทึกความยินยอมทางอีเมล"
-  },
   "文件不得超过10MiB。": {
     "en": "The file must not exceed 10 MiB.",
     "ja": "ファイルは 10 MiB 以下にしてください。",
@@ -4098,14 +2218,6 @@
     "hi": "फ़ाइल 10 MiB से अधिक नहीं होनी चाहिए।",
     "ms": "Fail tidak boleh melebihi 10 MiB.",
     "th": "ไฟล์ต้องมีขนาดไม่เกิน 10 MiB"
-  },
-  "真实票据与收件资料": {
-    "en": "Issued invoices and recipient details",
-    "ja": "実際の請求書と受領者情報",
-    "ru": "Выданные документы и данные получателя",
-    "hi": "जारी इनवॉइस और प्राप्तकर्ता विवरण",
-    "ms": "Invois yang dikeluarkan dan butiran penerima",
-    "th": "ใบแจ้งหนี้ที่ออกแล้วและข้อมูลผู้รับ"
   },
   "抬头": {
     "en": "Invoice title",
@@ -4203,14 +2315,6 @@
     "ms": "Belum sedia",
     "th": "ยังไม่พร้อม"
   },
-  "先在本页上传已出具的票据文件（PDF、PNG 或 JPEG，不超过 10MiB）。选择「外部开具已完成」前，必须已经保存一份文件，再填写下方的开票结果。": {
-    "en": "Upload the issued invoice file on this page first (PDF, PNG, or JPEG, up to 10 MiB). Before marking it issued, save a file, then fill in the result below.",
-    "ja": "このページで、発行済みの請求書ファイルを先にアップロードしてください（PDF、PNG、JPEG、10 MiB 以下）。「外部発行完了」を選ぶ前にファイルを保存し、その下の結果を記入します。",
-    "ru": "Сначала загрузите на этой странице файл выданного документа (PDF, PNG или JPEG, до 10 МиБ). Перед отметкой о выдаче сохраните файл, затем заполните результат ниже.",
-    "hi": "पहले इस पृष्ठ पर जारी इनवॉइस फ़ाइल अपलोड करें (PDF, PNG या JPEG, अधिकतम 10 MiB)। जारी चिह्नित करने से पहले फ़ाइल सहेजें, फिर नीचे परिणाम भरें।",
-    "ms": "Muat naik fail invois yang dikeluarkan pada halaman ini dahulu (PDF, PNG atau JPEG, sehingga 10 MiB). Sebelum menandakannya sebagai dikeluarkan, simpan fail, kemudian isi hasil di bawah.",
-    "th": "อัปโหลดไฟล์ใบแจ้งหนี้ที่ออกแล้วในหน้านี้ก่อน (PDF, PNG หรือ JPEG ขนาดไม่เกิน 10 MiB) ก่อนทำเครื่องหมายว่าออกแล้ว ให้บันทึกไฟล์ จากนั้นกรอกผลด้านล่าง"
-  },
   "票据文件（PDF/PNG/JPEG，不超过10MiB）": {
     "en": "Invoice file (PDF/PNG/JPEG, up to 10 MiB)",
     "ja": "請求書ファイル（PDF/PNG/JPEG、10 MiB 以下）",
@@ -4226,14 +2330,6 @@
     "hi": "मूल फ़ाइल अपलोड का फिर प्रयास करें",
     "ms": "Cuba semula muat naik fail asal",
     "th": "ลองอัปโหลดไฟล์เดิมอีกครั้ง"
-  },
-  "正在上传，请保持页面": {
-    "en": "Uploading. Keep this page open.",
-    "ja": "アップロード中です。このページを開いたままにしてください。",
-    "ru": "Идёт загрузка. Не закрывайте эту страницу.",
-    "hi": "अपलोड हो रहा है। यह पृष्ठ खुला रखें।",
-    "ms": "Memuat naik. Kekalkan halaman ini terbuka.",
-    "th": "กำลังอัปโหลด โปรดเปิดหน้านี้ไว้"
   },
   "正在上传 {percent}%，请保持页面": {
     "en": "Uploading {percent}%. Keep this page open.",
@@ -4274,30 +2370,6 @@
     "hi": "फ़ाइल सहेजी गई। स्थिति: ",
     "ms": "Fail disimpan. Status: ",
     "th": "บันทึกไฟล์แล้ว สถานะ: "
-  },
-  "已转账后可提交查找线索。系统只读核实准确网络、合约、收款地址、Transfer事件和确认数；交易哈希不是付款成功凭据，足额核实后仍须等待原订单交付。": {
-    "en": "After transferring, submit details to locate the payment. The system performs read-only checks of the exact network, contract, recipient address, Transfer event, and confirmations. A transaction hash is not proof of successful payment; after full payment is verified, wait for the original order's delivery.",
-    "ja": "送金後、入金の検索情報を送信できます。システムは正確なネットワーク、コントラクト、受取先、Transfer イベント、確認数を読み取り専用で検証します。取引ハッシュだけでは支払成功の証明になりません。全額確認後も元の注文の提供完了をお待ちください。",
-    "ru": "После перевода укажите данные для поиска платежа. Система только читает и проверяет сеть, контракт, адрес получателя, событие Transfer и число подтверждений. Хеш транзакции не доказывает оплату; после проверки полной суммы дождитесь исполнения исходного заказа.",
-    "hi": "हस्तांतरण के बाद भुगतान खोजने का विवरण सबमिट करें। सिस्टम सटीक नेटवर्क, अनुबंध, प्राप्तकर्ता पता, Transfer इवेंट और पुष्टिकरण की केवल-पठन जाँच करता है। लेनदेन हैश सफल भुगतान का प्रमाण नहीं है; पूर्ण भुगतान सत्यापित होने पर मूल ऑर्डर की डिलीवरी की प्रतीक्षा करें।",
-    "ms": "Selepas memindahkan, hantar butiran untuk mencari pembayaran. Sistem menjalankan semakan baca sahaja terhadap rangkaian, kontrak, alamat penerima, peristiwa Transfer dan pengesahan yang tepat. Hash transaksi bukan bukti pembayaran berjaya; selepas pembayaran penuh disahkan, tunggu penyerahan pesanan asal.",
-    "th": "หลังโอนเงิน ให้ส่งรายละเอียดเพื่อค้นหาการชำระเงิน ระบบตรวจสอบเครือข่าย สัญญา ที่อยู่ผู้รับ เหตุการณ์ Transfer และจำนวนการยืนยันที่ถูกต้องแบบอ่านอย่างเดียว แฮชธุรกรรมไม่ใช่หลักฐานการชำระเงินสำเร็จ หลังตรวจสอบยอดเต็มแล้วให้รอการส่งมอบคำสั่งซื้อเดิม"
-  },
-  "实际转账交易哈希": {
-    "en": "Actual transfer transaction hash",
-    "ja": "実際の送金トランザクションハッシュ",
-    "ru": "Хеш фактической транзакции перевода",
-    "hi": "वास्तविक हस्तांतरण लेनदेन हैश",
-    "ms": "Hash transaksi pemindahan sebenar",
-    "th": "แฮชธุรกรรมการโอนจริง"
-  },
-  "重试原查找线索": {
-    "en": "Retry the original payment lookup",
-    "ja": "元の入金検索を再試行",
-    "ru": "Повторить исходный поиск платежа",
-    "hi": "मूल भुगतान खोज का फिर प्रयास करें",
-    "ms": "Cuba semula carian pembayaran asal",
-    "th": "ลองค้นหาการชำระเงินเดิมอีกครั้ง"
   },
   "{label}（{context}）": {
     "en": "{label} ({context})",
@@ -4402,22 +2474,6 @@
     "hi": "{operation} स्वीकार हुआ",
     "ms": "{operation} diterima",
     "th": "รับ {operation} แล้ว"
-  },
-  "本次将允许后续使用此模型；已受理请求按原责任处理。": {
-    "en": "This will allow future use of this model; accepted requests remain subject to the original obligations.",
-    "ja": "この変更により今後のモデル使用を許可します。受付済みリクエストは元の責任に従って処理します。",
-    "ru": "Дальнейшее использование модели будет разрешено; принятые запросы обрабатываются по исходным обязательствам.",
-    "hi": "इससे मॉडल का भविष्य का उपयोग अनुमत होगा; स्वीकृत अनुरोध मूल दायित्वों के अधीन रहेंगे।",
-    "ms": "Ini akan membenarkan penggunaan model ini pada masa depan; permintaan yang diterima kekal tertakluk kepada tanggungjawab asal.",
-    "th": "การดำเนินการนี้จะอนุญาตให้ใช้โมเดลนี้ในอนาคต คำขอที่รับแล้วอยู่ภายใต้ภาระเดิม"
-  },
-  "本次将停止后续使用此模型；已受理请求按原责任处理。": {
-    "en": "This will stop future use of this model; accepted requests remain subject to the original obligations.",
-    "ja": "この変更により今後のモデル使用を停止します。受付済みリクエストは元の責任に従って処理します。",
-    "ru": "Дальнейшее использование модели будет прекращено; принятые запросы обрабатываются по исходным обязательствам.",
-    "hi": "इससे मॉडल का भविष्य का उपयोग रुकेगा; स्वीकृत अनुरोध मूल दायित्वों के अधीन रहेंगे।",
-    "ms": "Ini akan menghentikan penggunaan model ini pada masa depan; permintaan yang diterima kekal tertakluk kepada tanggungjawab asal.",
-    "th": "การดำเนินการนี้จะหยุดการใช้โมเดลนี้ในอนาคต คำขอที่รับแล้วอยู่ภายใต้ภาระเดิม"
   },
   "{path}应为一组业务字段": {
     "en": "{path} must be a set of business fields",
@@ -4667,30 +2723,6 @@
     "ms": "Nama model dan keupayaan",
     "th": "ชื่อและความสามารถของโมเดล"
   },
-  "选「是」后客户才能调用。每一项已勾选的能力都要已经在路由配置里绑上可用的供应商模型。": {
-    "en": "Customers can call it only after you choose yes. Each checked capability needs an available supplier model in route setup.",
-    "ja": "「はい」を選ぶと顧客が呼び出せます。選択した各能力には、ルート設定で使える供給元モデルが必要です。",
-    "ru": "Клиенты смогут вызывать модель только после «да». Для каждой отмеченной возможности в настройке маршрутов нужна доступная модель поставщика.",
-    "hi": "आपके हाँ चुनने के बाद ही ग्राहक इसे कॉल कर सकते हैं। प्रत्येक चुनी क्षमता के लिए मार्ग सेटअप में उपलब्ध आपूर्तिकर्ता मॉडल आवश्यक है।",
-    "ms": "Pelanggan hanya boleh memanggilnya selepas anda memilih ya. Setiap keupayaan yang dipilih memerlukan model pembekal yang tersedia dalam persediaan laluan.",
-    "th": "ลูกค้าเรียกใช้ได้หลังจากคุณเลือกใช่เท่านั้น แต่ละความสามารถที่เลือกต้องมีโมเดลผู้ให้บริการที่พร้อมใช้งานในการตั้งค่าเส้นทาง"
-  },
-  "可调用的能力": {
-    "en": "Capabilities customers can call",
-    "ja": "呼び出せる能力",
-    "ru": "Возможности, которые может вызвать клиент",
-    "hi": "ग्राहक द्वारा कॉल योग्य क्षमताएँ",
-    "ms": "Keupayaan yang boleh dipanggil pelanggan",
-    "th": "ความสามารถที่ลูกค้าเรียกใช้ได้"
-  },
-  "供应商模型与成本价": {
-    "en": "Supplier model and cost",
-    "ja": "供給元モデルとコスト",
-    "ru": "Модель поставщика и себестоимость",
-    "hi": "आपूर्तिकर्ता मॉडल और लागत",
-    "ms": "Model dan kos pembekal",
-    "th": "โมเดลและต้นทุนของผู้ให้บริการ"
-  },
   "供应商模型标识": {
     "en": "Supplier model ID",
     "ja": "供給元モデル ID",
@@ -4707,14 +2739,6 @@
     "ms": "Rahsia pembekal",
     "th": "ข้อมูลลับของผู้ให้บริการ"
   },
-  "供应商引用（选择密钥后自动带入）": {
-    "en": "Supplier reference, filled in after you choose the secret",
-    "ja": "鍵を選ぶと入る供給元参照",
-    "ru": "Ссылка на поставщика, подставляется после выбора ключа",
-    "hi": "आपूर्तिकर्ता संदर्भ, सीक्रेट चुनने के बाद भरा जाता है",
-    "ms": "Rujukan pembekal, diisi selepas anda memilih rahsia",
-    "th": "ข้อมูลอ้างอิงผู้ให้บริการ ซึ่งกรอกหลังเลือกข้อมูลลับ"
-  },
   "协议名称": {
     "en": "Protocol name",
     "ja": "プロトコル名",
@@ -4722,14 +2746,6 @@
     "hi": "प्रोटोकॉल नाम",
     "ms": "Nama protokol",
     "th": "ชื่อโปรโตคอล"
-  },
-  "例如 openai。这是转发时使用的协议，不是给客户看的名字。": {
-    "en": "For example, openai. This is the protocol used when forwarding, not the name customers see.",
-    "ja": "例：openai。転送時に使うプロトコルであり、顧客に見せる名前ではありません。",
-    "ru": "Например, openai. Это протокол пересылки, а не имя, которое видит клиент.",
-    "hi": "उदाहरण के लिए, openai। यह अग्रेषण का प्रोटोकॉल है, ग्राहकों को दिखने वाला नाम नहीं।",
-    "ms": "Contohnya, openai. Ini ialah protokol yang digunakan semasa pemajuan, bukan nama yang dilihat pelanggan.",
-    "th": "ตัวอย่างเช่น openai นี่คือโปรโตคอลที่ใช้ส่งต่อ ไม่ใช่ชื่อที่ลูกค้าเห็น"
   },
   "供应商要求填写的模型名。客户请求里的名字写在公开模型上。": {
     "en": "The model name the supplier expects. The name in the customer request is the public model.",
@@ -4763,22 +2779,6 @@
     "ms": "Biasanya biarkan kosong. Alamat lalai protokol digunakan. Status dan muat turun video memerlukan alamat yang mengandungi {task_id}.",
     "th": "โดยปกติให้เว้นว่างเพื่อใช้ที่อยู่เริ่มต้นของโปรโตคอล การตรวจสอบสถานะและดาวน์โหลดวิดีโอต้องใช้ที่อยู่ที่มี {task_id}"
   },
-  "每一项是一种调用。计费名称要和下面的成本价一致。": {
-    "en": "Each row is one way to call the model. Its charge name must match the cost below.",
-    "ja": "各行は 1 つの呼び出し方です。課金名は下のコストと一致させます。",
-    "ru": "Каждая строка — один способ вызова. Название тарифа должно совпасть с себестоимостью ниже.",
-    "hi": "प्रत्येक पंक्ति मॉडल कॉल करने का एक तरीका है। इसका शुल्क नाम नीचे लागत से मेल खाना चाहिए।",
-    "ms": "Setiap baris ialah satu cara memanggil model. Nama cajnya mesti sepadan dengan kos di bawah.",
-    "th": "แต่ละแถวคือวิธีเรียกใช้โมเดลหนึ่งวิธี ชื่อค่าบริการต้องตรงกับต้นทุนด้านล่าง"
-  },
-  "成本价（原币种）": {
-    "en": "Cost (original currency)",
-    "ja": "コスト（元通貨）",
-    "ru": "Себестоимость (исходная валюта)",
-    "hi": "लागत (मूल मुद्रा)",
-    "ms": "Kos (mata wang asal)",
-    "th": "ต้นทุน (สกุลเงินเดิม)"
-  },
   "成本价": {
     "en": "Cost",
     "ja": "コスト",
@@ -4786,38 +2786,6 @@
     "hi": "लागत",
     "ms": "Kos",
     "th": "ต้นทุน"
-  },
-  "与上面的计费名称一致，例如 input。": {
-    "en": "Use the same charge name as above, for example input.",
-    "ja": "上の課金名と一致させます。例：input。",
-    "ru": "Используйте то же название тарифа, что выше, например input.",
-    "hi": "ऊपर वाला ही शुल्क नाम उपयोग करें, जैसे input।",
-    "ms": "Gunakan nama caj yang sama seperti di atas, contohnya input.",
-    "th": "ใช้ชื่อค่าบริการเดียวกับด้านบน เช่น input"
-  },
-  "单价（结算币种）": {
-    "en": "Unit price (settlement currency)",
-    "ja": "単価（決済通貨）",
-    "ru": "Цена за единицу (валюта расчётов)",
-    "hi": "इकाई मूल्य (निपटान मुद्रा)",
-    "ms": "Harga seunit (mata wang penyelesaian)",
-    "th": "ราคาต่อหน่วย (สกุลเงินที่ใช้ชำระบัญชี)"
-  },
-  "这是平台付给供应商的价格，不是客户看到的零售价。": {
-    "en": "This is what the platform pays the supplier, not the retail price customers see.",
-    "ja": "これはプラットフォームが供給元に払う価格であり、顧客が見る小売価格ではありません。",
-    "ru": "Это цена, которую платформа платит поставщику, а не розничная цена для клиента.",
-    "hi": "यह प्लेटफ़ॉर्म द्वारा आपूर्तिकर्ता को चुकाई जाने वाली राशि है, ग्राहकों को दिखने वाला खुदरा मूल्य नहीं।",
-    "ms": "Ini ialah bayaran platform kepada pembekal, bukan harga runcit yang dilihat pelanggan.",
-    "th": "นี่คือราคาที่แพลตฟอร์มจ่ายให้ผู้ให้บริการ ไม่ใช่ราคาปลีกที่ลูกค้าเห็น"
-  },
-  "填写供应商那边的模型名称、怎么读取用量，以及 原币种 成本价。": {
-    "en": "Enter the supplier's model name, how to read usage, and the original currency cost.",
-    "ja": "供給元のモデル名、使用量の読み取り方、元通貨 コストを記入します。",
-    "ru": "Укажите имя модели у поставщика, как читать расход и себестоимость в исходная валюта.",
-    "hi": "आपूर्तिकर्ता मॉडल नाम, उपयोग पढ़ने का तरीका और मूल मुद्रा लागत दर्ज करें।",
-    "ms": "Masukkan nama model pembekal, cara membaca penggunaan dan kos mata wang asal.",
-    "th": "กรอกชื่อโมเดลของผู้ให้บริการ วิธีอ่านการใช้งาน และต้นทุนในสกุลเงินเดิม"
   },
   "路由配置": {
     "en": "Route setup",
@@ -4891,70 +2859,6 @@
     "ms": "Pemutus litar",
     "th": "ตัวตัดวงจร"
   },
-  "一个公开模型可以绑多个供应商模型。数字小的优先级先被考虑。": {
-    "en": "One public model can bind several supplier models. A smaller priority number is considered first.",
-    "ja": "1 つの公開モデルに複数の供給元モデルを紐付けできます。優先度の数字が小さい方が先に考慮されます。",
-    "ru": "К одной публичной модели можно привязать несколько моделей поставщика. Меньший приоритет рассматривается раньше.",
-    "hi": "एक सार्वजनिक मॉडल कई आपूर्तिकर्ता मॉडल से जुड़ सकता है। छोटी प्राथमिकता संख्या पहले मानी जाती है।",
-    "ms": "Satu model awam boleh mengikat beberapa model pembekal. Nombor keutamaan yang lebih kecil dipertimbangkan dahulu.",
-    "th": "โมเดลสาธารณะหนึ่งรายการผูกกับโมเดลผู้ให้บริการได้หลายรายการ หมายเลขลำดับความสำคัญที่น้อยกว่าจะได้รับการพิจารณาก่อน"
-  },
-  "零售价使用客户 ATG，供货价使用采购 ATG。供应商的 原币种 成本价写在供应商模型上。倍率不是利润率。": {
-    "en": "Retail prices use customer ATG. Supply prices use procurement ATG. The supplier original currency cost is entered on the supplier model. A multiplier is not a profit margin.",
-    "ja": "小売価格は顧客 ATG、供給価格は調達 ATG です。供給元の 元通貨 コストは供給元モデルに記入します。倍率は利益率ではありません。",
-    "ru": "Розница считается в ATG клиента, поставка — в закупочном ATG. Себестоимость поставщика в исходная валюта указывается у модели поставщика. Множитель — это не норма прибыли.",
-    "hi": "खुदरा मूल्य ग्राहक ATG उपयोग करते हैं। आपूर्ति मूल्य खरीद ATG उपयोग करते हैं। आपूर्तिकर्ता की मूल मुद्रा लागत आपूर्तिकर्ता मॉडल पर दर्ज होती है। गुणक लाभ मार्जिन नहीं है।",
-    "ms": "Harga runcit menggunakan ATG pelanggan. Harga bekalan menggunakan ATG perolehan. Kos mata wang asal pembekal dimasukkan pada model pembekal. Pengganda bukan margin keuntungan.",
-    "th": "ราคาปลีกใช้ ATG ของลูกค้า ราคาขายส่งใช้ ATG การจัดซื้อ กรอกต้นทุนสกุลเงินเดิมของผู้ให้บริการในโมเดลผู้ให้บริการ ตัวคูณไม่ใช่อัตรากำไร"
-  },
-  "开放模型前，至少勾选一项能力。": {
-    "en": "Check at least one capability before enabling the model.",
-    "ja": "モデルを開放する前に、能力を 1 つ以上選択してください。",
-    "ru": "Перед включением модели отметьте хотя бы одну возможность.",
-    "hi": "मॉडल सक्षम करने से पहले कम से कम एक क्षमता जाँचें।",
-    "ms": "Pilih sekurang-kurangnya satu keupayaan sebelum mengaktifkan model.",
-    "th": "เลือกอย่างน้อยหนึ่งความสามารถก่อนเปิดใช้งานโมเดล"
-  },
-  "请选择调用能力。": {
-    "en": "Choose a capability.",
-    "ja": "呼び出し能力を選択してください。",
-    "ru": "Выберите возможность.",
-    "hi": "क्षमता चुनें।",
-    "ms": "Pilih keupayaan.",
-    "th": "เลือกความสามารถ"
-  },
-  "同一种调用能力只需要勾选一次。": {
-    "en": "Each capability only needs to be checked once.",
-    "ja": "同じ呼び出し能力は 1 回だけ選択します。",
-    "ru": "Одну и ту же возможность достаточно отметить один раз.",
-    "hi": "प्रत्येक क्षमता केवल एक बार जाँचनी है।",
-    "ms": "Setiap keupayaan hanya perlu dipilih sekali.",
-    "th": "แต่ละความสามารถต้องเลือกเพียงครั้งเดียว"
-  },
-  "至少需要一项计费。": {
-    "en": "Add at least one charge.",
-    "ja": "課金を 1 件以上追加してください。",
-    "ru": "Добавьте хотя бы одну тарификацию.",
-    "hi": "कम से कम एक शुल्क जोड़ें।",
-    "ms": "Tambah sekurang-kurangnya satu caj.",
-    "th": "เพิ่มค่าบริการอย่างน้อยหนึ่งรายการ"
-  },
-  "每一项成本价都要对应一个不重复的计费名称。": {
-    "en": "Each cost needs its own charge name.",
-    "ja": "各コストには重複しない課金名が必要です。",
-    "ru": "У каждой себестоимости должно быть своё название тарифа.",
-    "hi": "प्रत्येक लागत का अपना शुल्क नाम आवश्यक है।",
-    "ms": "Setiap kos memerlukan nama cajnya sendiri.",
-    "th": "ต้นทุนแต่ละรายการต้องมีชื่อค่าบริการของตนเอง"
-  },
-  "成本价的名称和单位要与计费一致。": {
-    "en": "The cost name and unit must match the metering row.",
-    "ja": "コストの名前と単位は計量と一致させます。",
-    "ru": "Название и единица себестоимости должны совпасть с учётом.",
-    "hi": "लागत नाम और इकाई मीटरिंग पंक्ति से मेल खाने चाहिए।",
-    "ms": "Nama dan unit kos mesti sepadan dengan baris pemeteran.",
-    "th": "ชื่อต้นทุนและหน่วยต้องตรงกับแถวการวัด"
-  },
   "请选择供应商模型。": {
     "en": "Choose a supplier model.",
     "ja": "供給元モデルを選択してください。",
@@ -4995,54 +2899,6 @@
     "ms": "Belum dipilih",
     "th": "ยังไม่ได้เลือก"
   },
-  "供应商报价": {
-    "en": "Provider price",
-    "ja": "提供元の価格",
-    "ru": "Цена поставщика",
-    "hi": "प्रदाता मूल्य",
-    "ms": "Harga penyedia",
-    "th": "ราคาผู้ให้บริการ"
-  },
-  "最大用量": {
-    "en": "Maximum quantity",
-    "ja": "最大使用量",
-    "ru": "Максимальный объём",
-    "hi": "अधिकतम मात्रा",
-    "ms": "Kuantiti maksimum",
-    "th": "จำนวนสูงสุด"
-  },
-  "可以留空": {
-    "en": "Can be left blank",
-    "ja": "空欄可",
-    "ru": "Можно оставить пустым",
-    "hi": "खाली छोड़ा जा सकता है",
-    "ms": "Boleh dibiarkan kosong",
-    "th": "เว้นว่างได้"
-  },
-  "美元 / 每 100 万 token": {
-    "en": "USD per 1 million tokens",
-    "ja": "100万トークンあたりの米ドル",
-    "ru": "USD за 1 миллион токенов",
-    "hi": "प्रति 1 मिलियन टोकन USD",
-    "ms": "USD setiap 1 juta token",
-    "th": "USD ต่อ 1 ล้านโทเคน"
-  },
-  "美元 / 每张图片": {
-    "en": "USD per image",
-    "ja": "画像1枚あたりの米ドル",
-    "ru": "USD за изображение",
-    "hi": "प्रति छवि USD",
-    "ms": "USD setiap imej",
-    "th": "USD ต่อภาพ"
-  },
-  "美元 / 每 100 万字符": {
-    "en": "USD per 1 million characters",
-    "ja": "100万文字あたりの米ドル",
-    "ru": "USD за 1 миллион символов",
-    "hi": "प्रति 1 मिलियन अक्षर USD",
-    "ms": "USD setiap 1 juta aksara",
-    "th": "USD ต่อ 1 ล้านตัวอักษร"
-  },
   "美元 / 每秒": {
     "en": "USD per second",
     "ja": "1秒あたりの米ドル",
@@ -5067,30 +2923,6 @@
     "ms": "Kuantiti maksimum {label}",
     "th": "จำนวนสูงสุดของ {label}"
   },
-  "先选择调用能力，再填写这种能力的报价。": {
-    "en": "Choose a capability, then enter that capability's provider price.",
-    "ja": "呼び出し能力を選んでから、その能力の提供元価格を入力します。",
-    "ru": "Сначала выберите возможность, затем укажите цену поставщика для неё.",
-    "hi": "क्षमता चुनें, फिर उस क्षमता का प्रदाता मूल्य दर्ज करें।",
-    "ms": "Pilih keupayaan, kemudian masukkan harga penyedia bagi keupayaan tersebut.",
-    "th": "เลือกความสามารถ แล้วกรอกราคาของผู้ให้บริการสำหรับความสามารถนั้น"
-  },
-  "选择调用方式和转发协议。客户请求会原样转发。": {
-    "en": "Choose how the model is called. The customer request is forwarded as sent.",
-    "ja": "呼び出し方を選びます。顧客のリクエストはそのまま転送されます。",
-    "ru": "Выберите способ вызова. Запрос клиента пересылается как есть.",
-    "hi": "मॉडल को कॉल करने का तरीका चुनें। ग्राहक अनुरोध भेजे गए रूप में अग्रेषित होता है।",
-    "ms": "Pilih cara model dipanggil. Permintaan pelanggan dimajukan seperti dihantar.",
-    "th": "เลือกวิธีเรียกใช้โมเดล คำขอของลูกค้าจะถูกส่งต่อไปตามที่ส่งมา"
-  },
-  "这是模型提供商的报价，只对当前这种能力生效。文本按输入、输出和缓存命中计价；图片按张，语音按字符，转写和视频按秒。缓存命中可以留空，留空时输入按全部 token 计价。最大用量用于客户没有写明数量时占用额度。": {
-    "en": "This is the model provider's price for this capability. Text is priced by input, output, and cache hits. Images are priced per image, speech per character, and transcription or video per second. Leave cache blank to price all input tokens together. The maximum quantity is reserved when the customer does not state a quantity.",
-    "ja": "これはこの能力に対するモデル提供元の価格です。テキストは入力、出力、キャッシュヒットで計算します。画像は枚数、音声は文字数、文字起こしと動画は秒数です。キャッシュヒットは空欄にでき、空欄なら入力は全トークンで計算します。最大使用量は、顧客が数量を書かないときの占有に使います。",
-    "ru": "Это цена поставщика модели для этой возможности. Текст считается по входу, выходу и попаданиям в кэш. Изображения — по штукам, речь — по символам, расшифровка и видео — по секундам. Кэш можно оставить пустым: тогда вход считается по всем токенам. Максимальный объём резервируется, если клиент не указал количество.",
-    "hi": "यह इस क्षमता का मॉडल प्रदाता मूल्य है। पाठ का मूल्य इनपुट, आउटपुट और कैश हिट से तय होता है। छवि का मूल्य प्रति छवि, वाणी का प्रति अक्षर और ट्रांसक्रिप्शन या वीडियो का प्रति सेकंड है। सभी इनपुट टोकन का एक साथ मूल्य तय करने के लिए कैश खाली छोड़ें। ग्राहक द्वारा मात्रा न बताने पर अधिकतम मात्रा आरक्षित होती है।",
-    "ms": "Ini ialah harga penyedia model untuk keupayaan ini. Teks dihargakan mengikut input, output dan padanan cache. Imej dihargakan setiap imej, pertuturan setiap aksara, dan transkripsi atau video setiap saat. Biarkan cache kosong untuk menghargakan semua token input bersama. Kuantiti maksimum dirizabkan apabila pelanggan tidak menyatakan kuantiti.",
-    "th": "นี่คือราคาของผู้ให้บริการโมเดลสำหรับความสามารถนี้ ข้อความคิดราคาตามข้อมูลเข้า ข้อมูลออก และการอ่านแคช ภาพคิดต่อภาพ เสียงพูดคิดต่อตัวอักษร และการถอดเสียงหรือวิดีโอคิดต่อวินาที เว้นช่องแคชว่างเพื่อคิดราคาโทเคนขาเข้าทั้งหมดรวมกัน ระบบกันจำนวนสูงสุดไว้เมื่อลูกค้าไม่ระบุจำนวน"
-  },
   "请填写{label}的供应商报价。": {
     "en": "Enter the provider price for {label}.",
     "ja": "{label}の提供元価格を入力してください。",
@@ -5106,22 +2938,6 @@
     "hi": "{label} की अधिकतम मात्रा दर्ज करें।",
     "ms": "Masukkan kuantiti maksimum untuk {label}.",
     "th": "กรอกจำนวนสูงสุดสำหรับ {label}"
-  },
-  "请为这项能力填写供应商报价。": {
-    "en": "Enter a provider price for this capability.",
-    "ja": "この能力の提供元価格を入力してください。",
-    "ru": "Укажите цену поставщика для этой возможности.",
-    "hi": "इस क्षमता का प्रदाता मूल्य दर्ज करें।",
-    "ms": "Masukkan harga penyedia untuk keupayaan ini.",
-    "th": "กรอกราคาผู้ให้บริการสำหรับความสามารถนี้"
-  },
-  "同一种用量只能有一个供应商报价。": {
-    "en": "Each usage item can have only one provider price.",
-    "ja": "同じ使用量項目の提供元価格は一つだけです。",
-    "ru": "У одного вида расхода может быть только одна цена поставщика.",
-    "hi": "प्रत्येक उपयोग मद का केवल एक प्रदाता मूल्य हो सकता है।",
-    "ms": "Setiap item penggunaan hanya boleh mempunyai satu harga penyedia.",
-    "th": "รายการใช้งานแต่ละรายการมีราคาผู้ให้บริการได้เพียงหนึ่งราคา"
   },
   "供应商模型 {name} 写了 {count} 项供应商报价，报价和调用能力对应。": {
     "en": "Supplier model {name} has {count} provider prices, each tied to a capability.",
@@ -5139,14 +2955,6 @@
     "ms": "Key disimpan dalam bentuk disulitkan dan tidak dipaparkan lagi. Biarkan kosong untuk mengekalkan Key semasa.",
     "th": "Key ถูกเข้ารหัสเมื่อจัดเก็บและจะไม่แสดงอีก เว้นว่างเพื่อใช้ Key ปัจจุบันต่อ"
   },
-  "每个模型填写协议、能力和供应商报价。文本按输入、输出、缓存命中计价；图片按张，语音按字符，转写和视频按秒。": {
-    "en": "Each model has a protocol, capabilities, and provider prices. Text is priced by input, output, and cache hits; images per image; speech per character; transcription and video per second.",
-    "ja": "各モデルにプロトコル、能力、提供元価格を記入します。テキストは入力・出力・キャッシュヒット、画像は枚数、音声は文字数、文字起こしと動画は秒数です。",
-    "ru": "Для каждой модели указывают протокол, возможности и цены поставщика. Текст считается по входу, выходу и кэшу; изображения — по штукам; речь — по символам; расшифровка и видео — по секундам.",
-    "hi": "प्रत्येक मॉडल का प्रोटोकॉल, क्षमताएँ और प्रदाता मूल्य हैं। पाठ का मूल्य इनपुट, आउटपुट और कैश हिट; छवि का प्रति छवि; वाणी का प्रति अक्षर; ट्रांसक्रिप्शन और वीडियो का प्रति सेकंड है।",
-    "ms": "Setiap model mempunyai protokol, keupayaan dan harga penyedia. Teks dihargakan mengikut input, output dan padanan cache; imej setiap imej; pertuturan setiap aksara; transkripsi dan video setiap saat.",
-    "th": "แต่ละโมเดลมีโปรโตคอล ความสามารถ และราคาผู้ให้บริการ ข้อความคิดราคาตามข้อมูลเข้า ข้อมูลออก และการอ่านแคช ภาพคิดต่อภาพ เสียงพูดคิดต่อตัวอักษร การถอดเสียงและวิดีโอคิดต่อวินาที"
-  },
   "添加供应商模型": {
     "en": "Add supplier model",
     "ja": "供給元モデルを追加",
@@ -5155,14 +2963,6 @@
     "ms": "Tambah model pembekal",
     "th": "เพิ่มโมเดลผู้ให้บริการ"
   },
-  "这一页上面管理供应商密钥，下面为每个模型填写协议、能力和供应商报价。报价是模型提供商的价格，按能力对应。": {
-    "en": "Keys are managed at the top of this page. Each model below has a protocol, capabilities, and the provider's price for those capabilities.",
-    "ja": "このページの上部で供給元の鍵を管理し、下部で各モデルのプロトコル、能力、提供元価格を記入します。価格は能力に対応します。",
-    "ru": "Сверху на этой странице управляют ключами поставщика. Ниже у каждой модели указывают протокол, возможности и цену поставщика для этих возможностей.",
-    "hi": "Key इस पृष्ठ के ऊपर प्रबंधित होती हैं। नीचे प्रत्येक मॉडल का प्रोटोकॉल, क्षमताएँ और उन क्षमताओं का प्रदाता मूल्य है।",
-    "ms": "Key diurus di bahagian atas halaman ini. Setiap model di bawah mempunyai protokol, keupayaan dan harga penyedia bagi keupayaan tersebut.",
-    "th": "จัดการ Key ที่ด้านบนของหน้านี้ แต่ละโมเดลด้านล่างมีโปรโตคอล ความสามารถ และราคาของผู้ให้บริการสำหรับความสามารถเหล่านั้น"
-  },
   "管理密钥": {
     "en": "Manage keys",
     "ja": "鍵を管理",
@@ -5170,54 +2970,6 @@
     "hi": "Key प्रबंधित करें",
     "ms": "Urus Key",
     "th": "จัดการ Key"
-  },
-  "选择密钥，填写协议和模型名称，再按能力填写报价。": {
-    "en": "Choose a key, enter the protocol and model name, then price each capability.",
-    "ja": "鍵を選び、プロトコルとモデル名を入力し、能力ごとに価格を記入します。",
-    "ru": "Выберите ключ, укажите протокол и имя модели, затем цену каждой возможности.",
-    "hi": "Key चुनें, प्रोटोकॉल और मॉडल नाम दर्ज करें, फिर प्रत्येक क्षमता का मूल्य तय करें।",
-    "ms": "Pilih Key, masukkan protokol dan nama model, kemudian tetapkan harga setiap keupayaan.",
-    "th": "เลือก Key กรอกโปรโตคอลและชื่อโมเดล แล้วตั้งราคาแต่ละความสามารถ"
-  },
-  "上半部分管理供应商密钥。下半部分为每个供应商模型填写协议、能力和供应商报价。文本按输入、输出和缓存命中计价；图片、语音、转写和视频按各自的数量计价。": {
-    "en": "Manage provider keys in the upper part. In the lower part, each supplier model has a protocol, capabilities, and provider prices. Text uses input, output, and cache hits; images, speech, transcription, and video use their own quantities.",
-    "ja": "上部で供給元の鍵を管理します。下部では各モデルにプロトコル、能力、提供元価格を記入します。テキストは入力・出力・キャッシュヒット、画像・音声・文字起こし・動画はそれぞれの数量です。",
-    "ru": "В верхней части управляют ключами поставщика. В нижней у каждой модели указывают протокол, возможности и цены поставщика. Текст считается по входу, выходу и кэшу; изображения, речь, расшифровка и видео — по своим количествам.",
-    "hi": "ऊपरी भाग में प्रदाता Key प्रबंधित करें। निचले भाग में प्रत्येक आपूर्तिकर्ता मॉडल का प्रोटोकॉल, क्षमताएँ और प्रदाता मूल्य हैं। पाठ इनपुट, आउटपुट और कैश हिट उपयोग करता है; छवि, वाणी, ट्रांसक्रिप्शन और वीडियो अपनी मात्राएँ उपयोग करते हैं।",
-    "ms": "Urus Key penyedia di bahagian atas. Di bahagian bawah, setiap model pembekal mempunyai protokol, keupayaan dan harga penyedia. Teks menggunakan input, output dan padanan cache; imej, pertuturan, transkripsi dan video menggunakan kuantiti masing-masing.",
-    "th": "จัดการ Key ของผู้ให้บริการในส่วนบน ในส่วนล่างแต่ละโมเดลผู้ให้บริการมีโปรโตคอล ความสามารถ และราคาผู้ให้บริการ ข้อความใช้ข้อมูลเข้า ข้อมูลออก และการอ่านแคช ส่วนภาพ เสียงพูด การถอดเสียง และวิดีโอใช้จำนวนของแต่ละประเภท"
-  },
-  "选择已经保存的供应商密钥，填写协议、供应商模型名称，以及这种能力对应的供应商报价。": {
-    "en": "Choose a saved provider key, then enter the protocol, the provider model name, and the price for each capability.",
-    "ja": "保存済みの供給元鍵を選び、プロトコル、供給元モデル名、能力に対応する提供元価格を入力します。",
-    "ru": "Выберите сохранённый ключ поставщика, затем укажите протокол, имя модели и цену каждой возможности.",
-    "hi": "सहेजी गई प्रदाता Key चुनें, फिर प्रोटोकॉल, प्रदाता मॉडल नाम और प्रत्येक क्षमता का मूल्य दर्ज करें।",
-    "ms": "Pilih Key penyedia yang disimpan, kemudian masukkan protokol, nama model penyedia dan harga bagi setiap keupayaan.",
-    "th": "เลือก Key ผู้ให้บริการที่บันทึกไว้ แล้วกรอกโปรโตคอล ชื่อโมเดลผู้ให้บริการ และราคาของแต่ละความสามารถ"
-  },
-  "修改这个供应商模型的协议、能力和供应商报价。已经绑定的路由会跟着更新。": {
-    "en": "Change this supplier model's protocol, capabilities, and provider prices. Routes already bound to it are updated.",
-    "ja": "この供給元モデルのプロトコル、能力、提供元価格を変更します。紐づいたルートも更新されます。",
-    "ru": "Измените протокол, возможности и цены этой модели поставщика. Уже привязанные маршруты обновятся.",
-    "hi": "इस आपूर्तिकर्ता मॉडल का प्रोटोकॉल, क्षमताएँ और प्रदाता मूल्य बदलें। इससे पहले से जुड़े मार्ग अपडेट होते हैं।",
-    "ms": "Ubah protokol, keupayaan dan harga penyedia model pembekal ini. Laluan yang sudah terikat padanya dikemas kini.",
-    "th": "เปลี่ยนโปรโตคอล ความสามารถ และราคาผู้ให้บริการของโมเดลนี้ เส้นทางที่ผูกไว้แล้วจะอัปเดตตาม"
-  },
-  "勾选客户可以调用的能力。计费模板和零售、批发 ATG 价格在「模型与定价」设置；供应商模型上的参考价目仅用于核算上游成本。是否对客户开放，在列表里切换。": {
-    "en": "Select the capabilities customers can call. Set billing templates and retail/wholesale ATG prices in Model pricing. Reference prices on supplier models are used only to calculate upstream costs. Toggle customer availability in the list.",
-    "ja": "顧客が呼び出せる機能を選択します。課金テンプレートと小売・卸売 ATG 価格は「モデルと価格」で設定します。供給元モデルの参考価格表は上流コストの計算にのみ使用します。顧客への公開は一覧で切り替えます。",
-    "ru": "Выберите доступные клиентам возможности. Шаблоны тарификации и розничные/оптовые цены в ATG задаются в разделе «Модели и цены». Справочные цены моделей поставщиков используются только для расчёта затрат. Доступ для клиентов переключается в списке.",
-    "hi": "ग्राहक द्वारा कॉल योग्य क्षमताएँ चुनें। मॉडल मूल्य निर्धारण में बिलिंग टेम्पलेट और खुदरा/थोक ATG मूल्य सेट करें। आपूर्तिकर्ता मॉडल के संदर्भ मूल्य केवल अपस्ट्रीम लागत गणना के लिए उपयोग होते हैं। सूची में ग्राहक उपलब्धता बदलें।",
-    "ms": "Pilih keupayaan yang boleh dipanggil pelanggan. Tetapkan templat pengebilan dan harga ATG runcit/borong dalam Harga model. Harga rujukan pada model pembekal hanya digunakan untuk mengira kos huluan. Togol ketersediaan pelanggan dalam senarai.",
-    "th": "เลือกความสามารถที่ลูกค้าเรียกใช้ได้ ตั้งค่าแม่แบบการคิดค่าบริการและราคา ATG ปลีก/ส่งในราคาโมเดล ราคาอ้างอิงของโมเดลผู้ให้บริการใช้คำนวณต้นทุนต้นทางเท่านั้น เปิดหรือปิดให้ลูกค้าใช้ในรายการ"
-  },
-  "最大并发请求数": {
-    "en": "Maximum concurrent requests",
-    "ja": "最大同時リクエスト数",
-    "ru": "Максимум одновременных запросов",
-    "hi": "अधिकतम समवर्ती अनुरोध",
-    "ms": "Permintaan serentak maksimum",
-    "th": "จำนวนคำขอพร้อมกันสูงสุด"
   },
   "连续失败次数": {
     "en": "Consecutive failure limit",
@@ -5250,62 +3002,6 @@
     "hi": "विफलता कूलडाउन (सेकंड)",
     "ms": "Tempoh bertenang kegagalan (saat)",
     "th": "เวลาพักหลังล้มเหลว (วินาที)"
-  },
-  "选择可用的供应商模型和选路策略。熔断参数已填入系统默认值，通常无需修改。": {
-    "en": "Choose available supplier models and a routing strategy. Circuit breaker settings are prefilled with system defaults and usually need no changes.",
-    "ja": "利用可能な供給元モデルとルーティング方式を選択します。障害時の停止・復旧設定には既定値が入力済みで、通常は変更不要です。",
-    "ru": "Выберите доступные модели поставщиков и стратегию маршрутизации. Параметры защиты уже заполнены системными значениями; обычно менять их не нужно.",
-    "hi": "उपलब्ध आपूर्तिकर्ता मॉडल और रूटिंग रणनीति चुनें। सर्किट ब्रेकर सेटिंग में सिस्टम डिफ़ॉल्ट पहले से भरे हैं और आमतौर पर बदलाव की आवश्यकता नहीं होती।",
-    "ms": "Pilih model pembekal yang tersedia dan strategi penghalaan. Tetapan pemutus litar telah diisi dengan lalai sistem dan biasanya tidak perlu diubah.",
-    "th": "เลือกโมเดลผู้ให้บริการที่พร้อมใช้และกลยุทธ์การกำหนดเส้นทาง การตั้งค่าตัดวงจรใส่ค่าเริ่มต้นของระบบไว้แล้วและโดยปกติไม่ต้องเปลี่ยน"
-  },
-  "这条绑定连续出错或用量无法核实时，暂时停止接单；暂停结束后逐个放行新请求，确认成功且用量可靠后恢复。不会停用其他正常绑定。": {
-    "en": "Temporarily stop this binding after repeated failures or unverified usage. After the cooldown, admit new requests one at a time and restore normal traffic after verified successes. Other healthy bindings remain available.",
-    "ja": "この接続で失敗や使用量未確認が続くと、一時的に受付を停止します。停止時間後は新規リクエストを一件ずつ通し、成功と使用量を確認して復旧します。他の正常な接続は停止しません。",
-    "ru": "При повторных сбоях или неподтверждённом расходе эта привязка временно перестаёт принимать запросы. После паузы новые запросы пропускаются по одному до подтверждённого восстановления. Другие исправные привязки продолжают работать.",
-    "hi": "बार-बार विफलता या असत्यापित उपयोग के बाद इस बाइंडिंग को अस्थायी रूप से रोकें। कूलडाउन के बाद एक बार में एक नया अनुरोध स्वीकार करें और सत्यापित सफलताओं के बाद सामान्य ट्रैफ़िक बहाल करें। अन्य स्वस्थ बाइंडिंग उपलब्ध रहती हैं।",
-    "ms": "Hentikan ikatan ini buat sementara waktu selepas kegagalan berulang atau penggunaan tidak disahkan. Selepas tempoh bertenang, terima permintaan baharu satu demi satu dan pulihkan trafik biasa selepas kejayaan yang disahkan. Ikatan lain yang sihat kekal tersedia.",
-    "th": "หยุดการผูกนี้ชั่วคราวหลังล้มเหลวซ้ำหรือไม่สามารถยืนยันการใช้งาน หลังเวลาพักให้รับคำขอใหม่ครั้งละหนึ่งรายการ และคืนการจราจรปกติหลังยืนยันความสำเร็จ การผูกอื่นที่ปกติยังใช้ได้"
-  },
-  "限制这条绑定同时处理的请求数。填 0 表示不额外限制，但仍受客户、供应商等其他并发限制约束。": {
-    "en": "Limit concurrent requests on this binding. Enter 0 for no additional limit; customer, supplier, and other concurrency limits still apply.",
-    "ja": "この接続で同時に処理するリクエスト数です。0 は追加制限なしですが、顧客や供給元などの同時実行制限は引き続き適用されます。",
-    "ru": "Ограничение одновременных запросов для этой привязки. 0 — без дополнительного ограничения; ограничения клиента, поставщика и другие лимиты сохраняются.",
-    "hi": "इस बाइंडिंग पर समवर्ती अनुरोध सीमित करें। अतिरिक्त सीमा न रखने के लिए 0 दर्ज करें; ग्राहक, आपूर्तिकर्ता और अन्य समवर्ती सीमाएँ फिर भी लागू हैं।",
-    "ms": "Hadkan permintaan serentak pada ikatan ini. Masukkan 0 untuk tiada had tambahan; had keserentakan pelanggan, pembekal dan lain-lain masih terpakai.",
-    "th": "จำกัดคำขอพร้อมกันในการผูกนี้ กรอก 0 หากไม่จำกัดเพิ่มเติม โดยยังใช้ขีดจำกัดพร้อมกันของลูกค้า ผู้ให้บริการ และข้อจำกัดอื่น"
-  },
-  "连续失败或用量无法核实的请求达到此次数时，暂停这条绑定。成功且用量可核实的请求会清零计数。填 0 采用系统默认 3 次，不表示关闭熔断。": {
-    "en": "Pause this binding after this many consecutive failed requests or requests with unverified usage. A successful request with verified usage resets the counter. Entering 0 uses the system default of 3; it does not disable protection.",
-    "ja": "失敗または使用量を確認できないリクエストがこの回数連続すると停止します。成功し使用量も確認できたリクエストで回数がリセットされます。0 は既定の 3 回を使用し、保護を無効にはしません。",
-    "ru": "Приостановить привязку после указанного числа последовательных сбоев или запросов с неподтверждённым расходом. Успешный запрос с подтверждённым расходом сбрасывает счётчик. 0 означает системное значение 3, а не отключение защиты.",
-    "hi": "इतने लगातार विफल या असत्यापित उपयोग वाले अनुरोधों के बाद बाइंडिंग रोकें। सत्यापित उपयोग वाला सफल अनुरोध काउंटर रीसेट करता है। 0 दर्ज करने पर सिस्टम डिफ़ॉल्ट 3 उपयोग होता है; सुरक्षा निष्क्रिय नहीं होती।",
-    "ms": "Jeda ikatan ini selepas bilangan permintaan gagal berturut-turut atau permintaan dengan penggunaan tidak disahkan ini. Permintaan berjaya dengan penggunaan disahkan menetapkan semula kiraan. Memasukkan 0 menggunakan lalai sistem 3; ia tidak menyahaktifkan perlindungan.",
-    "th": "หยุดการผูกนี้เมื่อคำขอล้มเหลวต่อเนื่องหรือมีการใช้งานที่ยังไม่ยืนยันครบจำนวนนี้ คำขอที่สำเร็จและยืนยันการใช้งานแล้วจะรีเซ็ตตัวนับ กรอก 0 เพื่อใช้ค่าเริ่มต้นของระบบ 3 ไม่ใช่ปิดการป้องกัน"
-  },
-  "自上次成功且用量可核实的请求后，用量仍无法核实的请求累计达到此次数时，暂停这条绑定。填 0 采用系统默认 2 次，不表示关闭熔断。": {
-    "en": "Pause this binding when requests with unverified usage reach this count since the last successful request with verified usage. Entering 0 uses the system default of 2; it does not disable protection.",
-    "ja": "直近の成功かつ使用量確認済みのリクエスト以降、使用量を確認できないリクエストがこの回数に達すると停止します。0 は既定の 2 回を使用し、保護を無効にはしません。",
-    "ru": "Приостановить привязку, когда после последнего успешного запроса с подтверждённым расходом число запросов с неподтверждённым расходом достигнет этого порога. 0 означает системное значение 2, а не отключение защиты.",
-    "hi": "पिछले सत्यापित उपयोग वाले सफल अनुरोध के बाद असत्यापित उपयोग वाले अनुरोध इस संख्या तक पहुँचने पर बाइंडिंग रोकें। 0 पर सिस्टम डिफ़ॉल्ट 2 उपयोग होता है; सुरक्षा निष्क्रिय नहीं होती।",
-    "ms": "Jeda ikatan ini apabila permintaan dengan penggunaan tidak disahkan mencapai kiraan ini sejak permintaan berjaya terakhir dengan penggunaan disahkan. Memasukkan 0 menggunakan lalai sistem 2; ia tidak menyahaktifkan perlindungan.",
-    "th": "หยุดการผูกนี้เมื่อคำขอที่ยังไม่ยืนยันการใช้งานถึงจำนวนนี้นับตั้งแต่คำขอสำเร็จล่าสุดที่ยืนยันการใช้งานแล้ว กรอก 0 เพื่อใช้ค่าเริ่มต้นของระบบ 2 ไม่ใช่ปิดการป้องกัน"
-  },
-  "暂停结束后，每次只放行一个新请求尝试恢复。连续成功且用量可核实达到此次数后恢复正常；失败则重新暂停。填 0 采用系统默认 2 次。": {
-    "en": "After the cooldown, admit one new request at a time. Restore normal traffic after this many consecutive successes with verified usage; a failure starts another cooldown. Entering 0 uses the system default of 2.",
-    "ja": "停止時間後、新規リクエストを一件ずつ通します。使用量を確認できる成功がこの回数連続すると通常運転に戻り、失敗すると再び停止します。0 は既定の 2 回を使用します。",
-    "ru": "После паузы пропускать новые запросы по одному. Обычная работа возобновляется после указанного числа последовательных успешных запросов с подтверждённым расходом; сбой снова запускает паузу. 0 означает системное значение 2.",
-    "hi": "कूलडाउन के बाद एक बार में एक नया अनुरोध स्वीकार करें। सत्यापित उपयोग वाली इतनी लगातार सफलताओं के बाद सामान्य ट्रैफ़िक बहाल करें; विफलता से दूसरा कूलडाउन शुरू होता है। 0 पर सिस्टम डिफ़ॉल्ट 2 उपयोग होता है।",
-    "ms": "Selepas tempoh bertenang, terima satu permintaan baharu pada satu masa. Pulihkan trafik biasa selepas bilangan kejayaan berturut-turut ini dengan penggunaan disahkan; kegagalan memulakan tempoh bertenang lain. Memasukkan 0 menggunakan lalai sistem 2.",
-    "th": "หลังเวลาพักให้รับคำขอใหม่ครั้งละหนึ่งรายการ คืนการจราจรปกติหลังสำเร็จต่อเนื่องและยืนยันการใช้งานครบจำนวนนี้ หากล้มเหลวจะเริ่มเวลาพักใหม่ กรอก 0 เพื่อใช้ค่าเริ่มต้นของระบบ 2"
-  },
-  "故障后暂停接单的秒数，到期后等待新请求逐个尝试恢复，并非立即恢复全部流量。填 0 采用系统默认 60 秒，不表示不暂停。": {
-    "en": "Seconds to stop accepting requests after a failure. When the cooldown ends, wait for new requests to test recovery one at a time rather than restoring all traffic immediately. Entering 0 uses the system default of 60 seconds; it does not skip the cooldown.",
-    "ja": "障害後に受付を停止する秒数です。時間経過後は新規リクエストで一件ずつ復旧を確認し、直ちに全トラフィックを戻すわけではありません。0 は既定の 60 秒を使用し、停止を省略しません。",
-    "ru": "Время остановки приёма запросов после сбоя в секундах. После паузы восстановление проверяется новыми запросами по одному, а не немедленным возвратом всего потока. 0 означает системные 60 секунд, а не отсутствие паузы.",
-    "hi": "विफलता के बाद अनुरोध स्वीकार करना रोकने की अवधि सेकंड में। कूलडाउन समाप्त होने पर तुरंत पूरा ट्रैफ़िक बहाल करने के बजाय एक-एक नए अनुरोध से पुनर्प्राप्ति जाँचें। 0 पर सिस्टम डिफ़ॉल्ट 60 सेकंड उपयोग होता है; कूलडाउन छोड़ा नहीं जाता।",
-    "ms": "Bilangan saat untuk berhenti menerima permintaan selepas kegagalan. Apabila tempoh bertenang tamat, tunggu permintaan baharu untuk menguji pemulihan satu demi satu, bukan terus memulihkan semua trafik. Memasukkan 0 menggunakan lalai sistem 60 saat; ia tidak melangkau tempoh bertenang.",
-    "th": "จำนวนวินาทีที่หยุดรับคำขอหลังล้มเหลว เมื่อเวลาพักสิ้นสุดให้รอคำขอใหม่เพื่อทดสอบการกู้คืนทีละรายการ แทนการคืนการจราจรทั้งหมดทันที กรอก 0 เพื่อใช้ค่าเริ่มต้นของระบบ 60 วินาที ไม่ใช่ข้ามเวลาพัก"
   },
   "开票说明": {
     "en": "Invoice instructions",
@@ -5355,78 +3051,6 @@
     "ms": "Catatan tambahan (pilihan)",
     "th": "หมายเหตุเพิ่มเติม (ไม่บังคับ)"
   },
-  "付款备注（可选）": {
-    "en": "Payment notes (optional)",
-    "ja": "支払いの備考（任意）",
-    "ru": "Примечание к платежу (необязательно)",
-    "hi": "भुगतान टिप्पणियाँ (वैकल्पिक)",
-    "ms": "Catatan pembayaran (pilihan)",
-    "th": "หมายเหตุการชำระเงิน (ไม่บังคับ)"
-  },
-  "费用说明（可选）": {
-    "en": "Fee notes (optional)",
-    "ja": "手数料の備考（任意）",
-    "ru": "Примечание к комиссии (необязательно)",
-    "hi": "शुल्क टिप्पणियाँ (वैकल्पिक)",
-    "ms": "Catatan fi (pilihan)",
-    "th": "หมายเหตุค่าธรรมเนียม (ไม่บังคับ)"
-  },
-  "付款说明（跨币付款时必填）": {
-    "en": "Payment notes (required for a different currency)",
-    "ja": "支払いの説明（異なる通貨の場合は必須）",
-    "ru": "Пояснение к платежу (обязательно для другой валюты)",
-    "hi": "भुगतान टिप्पणियाँ (अलग मुद्रा के लिए आवश्यक)",
-    "ms": "Catatan pembayaran (wajib untuk mata wang berbeza)",
-    "th": "หมายเหตุการชำระเงิน (บังคับเมื่อชำระต่างสกุลเงิน)"
-  },
-  "取消原因": {
-    "en": "Cancellation reason",
-    "ja": "取消理由",
-    "ru": "Причина отмены",
-    "hi": "रद्दीकरण का कारण",
-    "ms": "Sebab pembatalan",
-    "th": "เหตุผลในการยกเลิก"
-  },
-  "可补充付款情况或凭证。系统自动记录经办人、付款金额与时间。": {
-    "en": "You may add payment details or supporting documents. The system records the handler, amount and time automatically.",
-    "ja": "支払いの詳細や資料を任意で補足できます。担当者・金額・日時は自動記録されます。",
-    "ru": "При необходимости добавьте детали платежа или документы. Исполнитель, сумма и время записываются автоматически.",
-    "hi": "आप भुगतान विवरण या सहायक दस्तावेज़ जोड़ सकते हैं। सिस्टम प्रबंधक, राशि और समय अपने आप दर्ज करता है।",
-    "ms": "Anda boleh menambah butiran pembayaran atau dokumen sokongan. Sistem merekodkan pengendali, jumlah dan masa secara automatik.",
-    "th": "คุณอาจเพิ่มรายละเอียดการชำระเงินหรือเอกสารประกอบ ระบบบันทึกผู้ดำเนินการ จำนวนเงิน และเวลาโดยอัตโนมัติ"
-  },
-  "补充接管约定（可选）": {
-    "en": "Additional takeover terms (optional)",
-    "ja": "引継ぎの補足合意（任意）",
-    "ru": "Дополнительные условия передачи (необязательно)",
-    "hi": "अतिरिक्त कार्यभार ग्रहण शर्तें (वैकल्पिक)",
-    "ms": "Terma pengambilalihan tambahan (pilihan)",
-    "th": "เงื่อนไขการรับโอนเพิ่มเติม (ไม่บังคับ)"
-  },
-  "接管原因": {
-    "en": "Takeover reason",
-    "ja": "引継ぎ理由",
-    "ru": "Причина передачи",
-    "hi": "कार्यभार ग्रहण का कारण",
-    "ms": "Sebab pengambilalihan",
-    "th": "เหตุผลในการรับโอน"
-  },
-  "可补充双方约定的承接范围或结清安排。系统自动保存本次方案，无需编写合同编号。": {
-    "en": "You may add the agreed scope or settlement arrangements. The system saves this plan automatically; no contract number is needed.",
-    "ja": "合意した引継ぎ範囲や精算方法を補足できます。計画は自動保存され、契約番号は不要です。",
-    "ru": "Можно дополнить согласованный объем передачи или порядок расчета. План сохраняется автоматически; номер договора не нужен.",
-    "hi": "आप सहमत दायरा या निपटान व्यवस्था जोड़ सकते हैं। सिस्टम यह योजना अपने आप सहेजता है; अनुबंध संख्या आवश्यक नहीं है।",
-    "ms": "Anda boleh menambah skop atau aturan penyelesaian yang dipersetujui. Sistem menyimpan pelan ini secara automatik; tiada nombor kontrak diperlukan.",
-    "th": "คุณอาจเพิ่มขอบเขตที่ตกลงกันหรือข้อตกลงการชำระบัญชี ระบบบันทึกแผนนี้โดยอัตโนมัติ ไม่ต้องระบุเลขสัญญา"
-  },
-  "核对本次接管方案与实际办理事项。": {
-    "en": "Check this takeover plan and the action being recorded.",
-    "ja": "今回の引継ぎ計画と実際の手続きを確認してください。",
-    "ru": "Проверьте план передачи и регистрируемое действие.",
-    "hi": "यह कार्यभार ग्रहण योजना और दर्ज की जा रही कार्रवाई जाँचें।",
-    "ms": "Semak pelan pengambilalihan ini dan tindakan yang direkodkan.",
-    "th": "ตรวจสอบแผนรับโอนนี้และการดำเนินการที่กำลังบันทึก"
-  },
   "办理说明": {
     "en": "Processing notes",
     "ja": "手続きの説明",
@@ -5450,69 +3074,5 @@
     "hi": "वास्तविक परिस्थितियाँ बताएँ और चाहें तो सहायक सामग्री जोड़ें। प्रमाण पहचानकर्ता आवश्यक नहीं है; प्रबंधक और समय अपने आप दर्ज होते हैं।",
     "ms": "Terangkan keadaan sebenar dan tambah bahan sokongan jika mahu. Tiada pengecam bukti diperlukan; pengendali dan masa direkodkan secara automatik.",
     "th": "อธิบายสถานการณ์จริงและอาจเพิ่มเอกสารประกอบ ไม่ต้องระบุรหัสหลักฐาน ระบบบันทึกผู้ดำเนินการและเวลาโดยอัตโนมัติ"
-  },
-  "原采购订单状态": {
-    "en": "Original purchase order status",
-    "ja": "元の仕入注文の状態",
-    "ru": "Статус исходного заказа на закупку",
-    "hi": "मूल खरीद ऑर्डर स्थिति",
-    "ms": "Status pesanan pembelian asal",
-    "th": "สถานะคำสั่งซื้อเดิม"
-  },
-  "正在读取原订单…": {
-    "en": "Reading the original order…",
-    "ja": "元の注文を読み込み中…",
-    "ru": "Загрузка исходного заказа…",
-    "hi": "मूल ऑर्डर पढ़ा जा रहा है…",
-    "ms": "Membaca pesanan asal…",
-    "th": "กำลังอ่านคำสั่งซื้อเดิม…"
-  },
-  "采购付款与库存交付已完成，无须再次付款。": {
-    "en": "Purchase payment and inventory delivery are complete. No further payment is needed.",
-    "ja": "仕入代金の支払いと在庫の引き渡しが完了しました。再度の支払いは不要です。",
-    "ru": "Оплата закупки и передача запасов завершены. Повторная оплата не требуется.",
-    "hi": "खरीद भुगतान और स्टॉक डिलीवरी पूरी है। और भुगतान आवश्यक नहीं है।",
-    "ms": "Pembayaran pembelian dan penyerahan inventori selesai. Tiada pembayaran lanjut diperlukan.",
-    "th": "ชำระเงินจัดซื้อและส่งมอบสินค้าคงคลังเสร็จแล้ว ไม่ต้องชำระเพิ่ม"
-  },
-  "已足额核实收款，正在处理库存交付，无须再次付款。": {
-    "en": "Full payment is verified. Inventory delivery is being processed; no further payment is needed.",
-    "ja": "全額の入金を確認しました。在庫を引き渡し中です。再度の支払いは不要です。",
-    "ru": "Полная оплата подтверждена. Передача запасов выполняется; повторная оплата не требуется.",
-    "hi": "पूर्ण भुगतान सत्यापित है। स्टॉक डिलीवरी संसाधित हो रही है; और भुगतान आवश्यक नहीं है।",
-    "ms": "Pembayaran penuh disahkan. Penyerahan inventori sedang diproses; tiada pembayaran lanjut diperlukan.",
-    "th": "ตรวจสอบการชำระครบแล้ว กำลังดำเนินการส่งมอบสินค้าคงคลัง ไม่ต้องชำระเพิ่ม"
-  },
-  "请返回采购订单查看最新记录及后续办理事项。": {
-    "en": "Return to the purchase order to see the latest records and next steps.",
-    "ja": "仕入注文に戻って最新の記録と次の手続きを確認してください。",
-    "ru": "Вернитесь к заказу на закупку, чтобы увидеть актуальные записи и дальнейшие действия.",
-    "hi": "नवीनतम रिकॉर्ड और अगले चरण देखने के लिए खरीद ऑर्डर पर लौटें।",
-    "ms": "Kembali ke pesanan pembelian untuk melihat rekod terkini dan langkah seterusnya.",
-    "th": "กลับไปที่คำสั่งซื้อเพื่อดูบันทึกล่าสุดและขั้นตอนถัดไป"
-  },
-  "系统会自动更新原订单状态。可以关闭面板或刷新页面，稍后从原订单继续核实；请勿另付一笔。": {
-    "en": "The original order status updates automatically. You may close this panel or refresh the page and check the same order later. Do not make another payment.",
-    "ja": "元の注文の状態は自動更新されます。パネルを閉じるかページを更新し、後で同じ注文から確認を続けられます。別の支払いは行わないでください。",
-    "ru": "Статус исходного заказа обновляется автоматически. Можно закрыть панель или обновить страницу и проверить тот же заказ позже. Не выполняйте повторную оплату.",
-    "hi": "मूल ऑर्डर स्थिति अपने आप अपडेट होती है। आप यह पैनल बंद कर सकते हैं या पृष्ठ रीफ़्रेश करके बाद में वही ऑर्डर जाँच सकते हैं। दूसरा भुगतान न करें।",
-    "ms": "Status pesanan asal dikemas kini secara automatik. Anda boleh menutup panel ini atau memuat semula halaman dan menyemak pesanan yang sama kemudian. Jangan buat pembayaran lain.",
-    "th": "สถานะคำสั่งซื้อเดิมอัปเดตโดยอัตโนมัติ คุณปิดแผงนี้หรือรีเฟรชหน้าและตรวจสอบคำสั่งซื้อเดิมภายหลังได้ ห้ามชำระเงินอีกครั้ง"
-  },
-  "查询只核实原付款，不会发起新的扣款。": {
-    "en": "Checking only verifies the original payment; it does not create another charge.",
-    "ja": "照会は元の支払いの確認のみを行い、新たな引き落としは発生しません。",
-    "ru": "Проверка только уточняет исходный платёж и не создаёт нового списания.",
-    "hi": "जाँच केवल मूल भुगतान सत्यापित करती है; दूसरा शुल्क नहीं बनाती।",
-    "ms": "Semakan hanya mengesahkan pembayaran asal; ia tidak mencipta caj lain.",
-    "th": "การตรวจสอบเป็นการยืนยันการชำระเงินเดิมเท่านั้น ไม่สร้างการเรียกเก็บใหม่"
-  },
-  "返回采购订单": {
-    "en": "Return to purchase orders",
-    "ja": "仕入注文に戻る",
-    "ru": "Вернуться к заказам на закупку",
-    "hi": "खरीद ऑर्डर पर लौटें",
-    "ms": "Kembali ke pesanan pembelian",
-    "th": "กลับไปยังคำสั่งซื้อ"
   }
 }

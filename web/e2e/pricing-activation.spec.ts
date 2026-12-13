@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 test("pricing explains pending activation and updates when the listing takes effect", async ({ page }) => {
  const operator = { id: "platform", name: "TokenHub", kind: "platform", brand_id: "brand", theme: {} };
  const brand = { id: "brand", name: "TokenHub", api_base_url: "https://api.example.test/v1", theme: {} };
+ const next = new Date(Date.now()+3500).toISOString();
  let reads = 0;
  let active = false;
  await page.route("**/api/v1/**", async route => {
@@ -15,13 +16,13 @@ test("pricing explains pending activation and updates when the listing takes eff
   else if (path === "/api/v1/operators/platform/pricing") {
    reads++;
    data = { title: "模型与定价", description: "", items: [], pricing_pools: [{ id: "pool-fixture", name: "Studio pool", model_count: 1, version: 0,
-    listed: active, ...(active ? {} : { listing_pending_enabled: true, listing_effective_at: "2030-01-01T00:00:00Z" }), targets: [] }], columns: [], operations: [], row_operations: [] };
+    listed: active, ...(active ? {} : { listing_pending_enabled: true, listing_effective_at: next }), targets: [] }], columns: [], operations: [], row_operations: [] };
   }
   await route.fulfill({ json: data });
  });
  await page.goto("/manage/platform/pricing");
  await expect(page.getByText(/上架待生效/)).toBeVisible();
- await expect(page.locator('time[datetime="2030-01-01T00:00:00Z"]')).toBeVisible();
+ await expect(page.locator(`time[datetime="${next}"]`)).toBeVisible();
  await expect(page.getByText("尚未上架，可先准备计费与价格", { exact: true })).toHaveCount(0);
  active = true;
  await expect(page.getByText(/已上架/)).toBeVisible({ timeout: 10_000 });

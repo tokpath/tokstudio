@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
@@ -108,11 +107,6 @@ func (a *Application) discoverWorkerTasks(ctx context.Context, background bool) 
 	if e := a.discoverGlobalWorkerTasks(ctx, !background); e != nil {
 		return false, e
 	}
-	if !background {
-		if _, e := a.discoverUnpaidOrderWork(ctx); e != nil {
-			return false, e
-		}
-	}
 	domains, domainErr := a.Branding.PendingDomainChecks(ctx)
 	if domainErr != nil {
 		return false, domainErr
@@ -151,87 +145,15 @@ func (a *Application) discoverWorkerTasks(ctx context.Context, background bool) 
 	if e = a.setProgress(ctx, "operators", cursor, next); e != nil {
 		return false, e
 	}
-	cursor, e = a.progress(ctx, "customers")
-	if e != nil {
-		return false, e
-	}
-	customers, e := a.Incentives.DueQualificationPage(ctx, cursor, 100)
-	if e != nil {
-		return false, e
-	}
-	next = ""
-	for _, customer := range customers {
-		if e = a.schedule(ctx, "qualification", customer.OperatorID+":"+customer.CustomerID, workerPayload{OperatorID: customer.OperatorID, CustomerID: customer.CustomerID}, time.Minute); e != nil {
-			return false, e
-		}
-		next = customer.CustomerID
-	}
-	if len(customers) < 100 {
-		next = ""
-	}
-	if e = a.setProgress(ctx, "customers", cursor, next); e != nil {
-		return false, e
-	}
-	cursor, e = a.progress(ctx, "expiry")
-	if e != nil {
-		return false, e
-	}
-	expiring, e := a.Ledger.ExpiringCustomerCreditsPage(ctx, nil, time.Now().UTC(), cursor, 100)
-	if e != nil {
-		return false, e
-	}
-	next = ""
-	for _, customer := range expiring {
-		if e = a.schedule(ctx, "expiry", customer.OperatorID+":"+customer.CustomerID, workerPayload{OperatorID: customer.OperatorID, CustomerID: customer.CustomerID}, time.Minute); e != nil {
-			return false, e
-		}
-		next = customer.OperatorID + ":" + customer.CustomerID
-	}
-	if len(expiring) < 100 {
-		next = ""
-	}
-	if e = a.setProgress(ctx, "expiry", cursor, next); e != nil {
-		return false, e
-	}
-	if !background {
-		if e := a.discoverRenewalTasks(ctx); e != nil {
-			return false, e
-		}
-	}
 	if !background {
 		if _, e = a.discoverUsageWorkerTasks(ctx); e != nil {
-			return false, e
-		}
-		if _, e = a.discoverDeliveryWorkerTasks(ctx); e != nil {
 			return false, e
 		}
 		if _, e = a.discoverRegistrationRewards(ctx); e != nil {
 			return false, e
 		}
 	}
-	return len(operators) == 100 || len(customers) == 100 || len(expiring) == 100, nil
-}
-
-func (a *Application) discoverDeliveryWorkerTasks(ctx context.Context) (bool, error) {
-	cursor, e := a.progress(ctx, "deliveries")
-	if e != nil {
-		return false, e
-	}
-	orders, e := a.Commerce.PendingDeliveriesPage(ctx, nil, cursor, 100)
-	if e != nil {
-		return false, e
-	}
-	next := ""
-	for _, o := range orders {
-		if e = a.schedule(ctx, "delivery", o.ID, workerPayload{ID: o.ID, CustomerID: o.CustomerID, OperatorID: o.OperatorID}, time.Minute); e != nil {
-			return false, e
-		}
-		next = o.ID
-	}
-	if len(orders) < 100 {
-		next = ""
-	}
-	return len(orders) == 100 || cursor != "", a.setProgress(ctx, "deliveries", cursor, next)
+	return len(operators) == 100, nil
 }
 
 func (a *Application) discoverRegistrationRewards(ctx context.Context) (bool, error) {
@@ -282,25 +204,16 @@ func (a *Application) discoverUsageWorkerTasks(ctx context.Context) (bool, error
 	return len(requests) > 0 || cursor != "", a.setProgress(ctx, "usage", cursor, next)
 }
 
-func (a *Application) queueCommerceNotifications(ctx context.Context) error {
-	_, err := a.discoverCommerceNotifications(ctx)
-	return err
-}
-
 func (a *Application) queueIncentiveNotifications(ctx context.Context) error {
 	_, err := a.discoverIncentiveNotifications(ctx)
 	return err
-}
-
-func (a *Application) discoverCommerceNotifications(ctx context.Context) (bool, error) {
-	return a.queueEventNotifications(ctx, "commerce_events", "portal-commerce-notifications", "commerce_notification", operations.HasCommerceNotification)
 }
 
 func (a *Application) discoverIncentiveNotifications(ctx context.Context) (bool, error) {
 	return a.queueEventNotifications(ctx, "incentives_events", "portal-incentive-notifications", "incentive_notification", operations.HasIncentiveNotification)
 }
 
-// The table and job names are fixed by the two callers above, never user input.
+// Table and job names are internal, never user input.
 func (a *Application) queueEventNotifications(ctx context.Context, table, queue, kind string, supported func(string) bool) (bool, error) {
 	var more bool
 	err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -346,49 +259,12 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 	case "registration_release":
 		_, e := a.Incentives.ReleaseExpiredRegistrationPromises(ctx, nil, 100)
 		return e
-	case "unpaid_orders":
-		orderErr := a.expireUnpaidOrders(ctx, 50)
-		campaignErr := a.Incentives.ExpireCampaignReservations(ctx, 50)
-		return errors.Join(orderErr, campaignErr, a.reconcileExpiredPayments(ctx))
-	case "kvoucher_payments":
-		// Pending jobs created by the previous scheduler remain runnable.
-		_, e := a.reconcileOpenKVoucher(ctx, 10)
-		return e
 	case "registration_reward":
 		return a.Incentives.DeliverRegistrationRewards(ctx, nil, p.ID)
-	case "remediation_events":
-		_, e := a.Remediation.RelayEvents(ctx, nil, 100, a.publishRemediationEvent)
-		return e
 	case "incentive_events":
 		return a.queueIncentiveNotifications(ctx)
 	case "incentive_notification":
 		return a.Incentives.PublishEvent(ctx, nil, p.ID, operations.IncentiveNotifications{Operations: a.Operations, Audience: a.Incentives})
-	case "commerce_notification":
-		return a.Commerce.PublishEvent(ctx, nil, p.ID, operations.CommerceNotifications{Operations: a.Operations, Audience: a.Commerce})
-	case "qualification":
-		return a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			own, e := a.Organization.CurrentOwnership(ctx, tx, p.CustomerID)
-			if e != nil {
-				return e
-			}
-			if own.OperatorID != p.OperatorID {
-				return nil
-			}
-			var at time.Time
-			if e = tx.Raw("SELECT clock_timestamp()").Row().Scan(&at); e != nil {
-				return e
-			}
-			_, e = a.Incentives.Advance(ctx, tx, p.OperatorID, p.CustomerID, at)
-			return e
-		})
-	case "expiry":
-		return a.Usage.ExpireCustomerCredits(ctx, p.OperatorID, p.CustomerID)
-	case "renewal":
-		return a.runScheduledRenewal(ctx, job)
-	case "renewal_pause":
-		return a.runRenewalPause(ctx, p)
-	case "package_change":
-		return a.runPackageChange(ctx, p)
 	case "usage":
 		r, e := a.Usage.GetRequest(ctx, p.CustomerID, p.ID)
 		if e != nil {
@@ -417,15 +293,8 @@ func (a *Application) runMaintenance(ctx context.Context, job jobs.Job) error {
 			return e
 		}
 		return a.Usage.RunImageTask(ctx, r)
-	case "delivery":
-		o, e := a.Commerce.GetOrder(ctx, nil, p.CustomerID, p.ID)
-		if e != nil {
-			return e
-		}
-		return a.deliverPaidCustomerOrder(ctx, o, "system:delivery-recovery")
-	case "risks":
-		_, e := a.Operations.RunRisks(ctx, p.OperatorID)
-		return e
+	case "stock_alert":
+		return a.stockAlerts(ctx)
 	case "restriction_reviews":
 		_, e := a.Operations.RunRestrictionReviews(ctx, p.OperatorID)
 		return e
@@ -446,8 +315,6 @@ func safeWorkerError(kind string, e error) string {
 		return kind + ": business_closed"
 	case errors.Is(e, ledger.ErrInsufficient):
 		return kind + ": insufficient_asset"
-	case errors.Is(e, commerce.ErrNotPaid):
-		return kind + ": original_order_not_fully_paid"
 	case errors.Is(e, organization.ErrStaleOwnership):
 		return kind + ": ownership_changed"
 	}
@@ -528,7 +395,7 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 	}
 	var workers sync.WaitGroup
 	generalWake, imageWake, discoveryWake := newWorkerWake(), newWorkerWake(), newWorkerWake()
-	pricingWake, renewalsWake := make(chan struct{}, 1), make(chan struct{}, 1)
+	pricingWake, atgWake, stockWake := make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	directoryWake := make(chan struct{}, 1)
 	generalQueues := a.generalWorkerQueues()
 	imageQueues := []workerQueue{{imageTaskQueue, "image_task", func(ctx context.Context, owner string) error {
@@ -537,14 +404,8 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 	workers.Go(func() { a.runWorkerPool(ctx, "worker", concurrency, generalQueues, generalWake, report) })
 	workers.Go(func() { a.runWorkerPool(ctx, "image-worker", min(concurrency, 4), imageQueues, imageWake, report) })
 	workers.Go(func() { a.runWorkerDiscovery(ctx, discoveryWake, report) })
-	workers.Go(func() {
-		a.runRenewalChecks(ctx, renewalsWake, func(task string, err error) {
-			if err == nil {
-				a.workerRenewalHeartbeat.Store(time.Now().UnixNano())
-			}
-			report(task, err)
-		})
-	})
+	workers.Go(func() { a.runATGOrders(ctx, atgWake, report) })
+	workers.Go(func() { a.runStockAlerts(ctx, stockWake, report) })
 	workers.Go(func() {
 		pollWorker(ctx, 5*time.Second, time.Minute, func() bool {
 			err := a.listenWorkerWakes(ctx, func(name string) {
@@ -555,17 +416,20 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 					discoveryWake.send(name)
 					signalWorker(pricingWake)
 					signalWorker(directoryWake)
-					signalWorker(renewalsWake)
+					signalWorker(atgWake)
+					signalWorker(stockWake)
 				case imageTaskQueue:
 					imageWake.send(name)
-				case "unpaid_orders", "usage", "commerce_events", "incentive_events", "remediation_events", "delivery_recovery", "registration_rewards":
+				case "usage", "incentive_events", "registration_rewards":
 					discoveryWake.send(name)
 				case "model_pricing":
 					signalWorker(pricingWake)
 				case "model_directory":
 					signalWorker(directoryWake)
-				case "renewals":
-					signalWorker(renewalsWake)
+				case "atg_orders":
+					signalWorker(atgWake)
+				case "stock":
+					signalWorker(stockWake)
 				default:
 					for _, queue := range generalQueues {
 						if name == queue.name {
@@ -589,26 +453,6 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 			})
 		})
 	}
-	kvoucherWake := make(chan struct{}, 1)
-	workers.Go(func() {
-		pollWorker(ctx, 5*time.Second, time.Minute, func() bool {
-			report("kvoucher_wakeup", a.listenKVoucherChecks(ctx, kvoucherWake))
-			return false
-		})
-	})
-	workers.Go(func() { a.runKVoucherChecks(ctx, kvoucherWake, report) })
-	workers.Go(func() {
-		pollWorker(ctx, time.Minute, time.Minute, func() bool {
-			report("risk_checks", a.runRiskChecks(ctx))
-			return false
-		})
-	})
-	workers.Go(func() {
-		pollWorker(ctx, time.Minute, time.Minute, func() bool {
-			report("payment_quote_rates", a.Payments.RefreshQuoteRates(ctx))
-			return false
-		})
-	})
 	workers.Go(func() {
 		pollWorker(ctx, 2*time.Second, time.Minute, func() bool {
 			work, cancel := context.WithTimeout(ctx, 45*time.Second)

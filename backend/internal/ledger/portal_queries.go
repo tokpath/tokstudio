@@ -13,7 +13,7 @@ import (
 // These read models require an authenticated application scope. Every query is
 // constrained to an exact operator and, for customer views, an exact owner.
 type CustomerAssetSummary struct {
-	AvailableATG, HeldATG, PurchasedRemainingATG, GiftRemainingATG, ExternalRemainingATG, ExpiredATG Decimal
+	AvailableATG, HeldATG, PurchasedRemainingATG, GiftRemainingATG, ConvertedRemainingATG, ExternalRemainingATG, ExpiredATG Decimal
 }
 
 func validPortalScope(operator, owner string) bool {
@@ -57,15 +57,17 @@ FROM (
 ) credits`, at, at, operator, customer, operator, customer, ExternalATGAccountPurpose).Scan(&result).Error; err != nil {
 			return err
 		}
-		var sources struct{ PurchasedRemainingATG, GiftRemainingATG Decimal }
+		var sources struct{ PurchasedRemainingATG, GiftRemainingATG, ConvertedRemainingATG Decimal }
 		err := t.Raw(`SELECT
  COALESCE(sum(CASE WHEN src.kind='paid' THEN src.quantity-src.consumed-src.expired-src.cancelled ELSE 0 END),0)::text AS purchased_remaining_atg,
-			COALESCE(sum(CASE WHEN src.kind<>'paid' THEN src.quantity-src.consumed-src.expired-src.cancelled ELSE 0 END),0)::text AS gift_remaining_atg
+			COALESCE(sum(CASE WHEN src.kind NOT IN ('paid','commission') THEN src.quantity-src.consumed-src.expired-src.cancelled ELSE 0 END),0)::text AS gift_remaining_atg,
+            COALESCE(sum(CASE WHEN src.kind='commission' THEN src.quantity-src.consumed-src.expired-src.cancelled ELSE 0 END),0)::text AS converted_remaining_atg
 			FROM ledger_grant_sources src JOIN ledger_grants g ON g.id=src.grant_id
 			WHERE g.operator_id=? AND g.customer_id=? AND g.effective_at<=?
 			AND (g.expires_at IS NULL OR g.expires_at>?)`, operator, customer, at, at).Scan(&sources).Error
 		result.PurchasedRemainingATG = sources.PurchasedRemainingATG
 		result.GiftRemainingATG = sources.GiftRemainingATG
+		result.ConvertedRemainingATG = sources.ConvertedRemainingATG
 		return err
 	})
 	return result, err
@@ -110,7 +112,9 @@ func (s *Service) ListOperatorAccounts(ctx context.Context, tx *gorm.DB, operato
 	return s.listOperatorAccounts(ctx, tx, operator, owner, cursor, query, limit, false, false, statuses...)
 }
 
-var businessAccountPurposes = []string{"customer:money", "commission:available", "commission:frozen", "procurement:atg"}
+const CommissionATGAccountPurpose = "customer:commission_atg"
+
+var businessAccountPurposes = []string{CommissionATGAccountPurpose, "procurement:atg"}
 
 const customerGrantAccountPrefix = "customer:atg:"
 
@@ -214,6 +218,9 @@ func accountPurposesMatching(query string) []string {
 		return nil
 	}
 	labels := map[string]string{
+		"可售库存": "procurement:atg", "available stock": "procurement:atg",
+		"atg 佣金": CommissionATGAccountPurpose, "atg commission": CommissionATGAccountPurpose,
+		"外部 atg": ExternalATGAccountPurpose, "external atg": ExternalATGAccountPurpose,
 		"支付余额":                 "customer:money",
 		"payment balance":      "customer:money",
 		"支払残高":                 "customer:money",

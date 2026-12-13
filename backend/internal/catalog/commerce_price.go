@@ -1,6 +1,6 @@
 package catalog
 
-// This file defines versioned TokenHub retail and supply pricing.
+// Platform service prices are denominated in ATG for every brand.
 
 import (
 	"context"
@@ -16,9 +16,8 @@ import (
 )
 
 var (
-	ErrPriceUnavailable  = errors.New("effective price unavailable")
-	ErrUnboundedCoverage = errors.New("positive procurement price requires positive retail price")
-	priceDecimalPattern  = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.[0-9]{1,24})?$`)
+	ErrPriceUnavailable = errors.New("effective price unavailable")
+	priceDecimalPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.[0-9]{1,24})?$`)
 )
 
 // PriceDecimal accepts unsigned decimal strings, at most 24 fractional digits.
@@ -34,29 +33,21 @@ func PriceDecimal(value string) (*big.Rat, error) {
 	return r, nil
 }
 
-// PriceScope identifies either an operator's retail book, or a directed supply
-// edge. ATG and procurement ATG have separate books even when numbers coincide.
+// PriceScope uses the historical platform retail key to preserve existing prices.
 type PriceScope struct {
-	Kind     string `json:"kind"` // retail | supply
+	Kind     string `json:"kind"`
 	SellerID string `json:"seller_id"`
 	BuyerID  string `json:"buyer_id,omitempty"`
 }
 
 func (s PriceScope) Key() string { return s.Kind + ":" + s.SellerID + ":" + s.BuyerID }
 func (s PriceScope) Validate() error {
-	if s.SellerID == "" || (s.Kind != "retail" && s.Kind != "supply") || (s.Kind == "supply" && (s.BuyerID == "" || s.BuyerID == s.SellerID)) || (s.Kind == "retail" && s.BuyerID != "") {
+	if s.SellerID == "" || s.Kind != "retail" || s.BuyerID != "" {
 		return ErrInvalidInput
 	}
 	return nil
 }
-func (s PriceScope) AssetUnit() string {
-	switch s.Kind {
-	case "supply":
-		return "procurement_ATG"
-	default:
-		return "ATG"
-	}
-}
+func (s PriceScope) AssetUnit() string { return "ATG" }
 
 // ComponentRate describes one billable unit and one exact specification. Keys
 // include specification/condition identity, e.g. image:1024x1024:high. The same
@@ -69,7 +60,7 @@ type ComponentRate struct {
 	Rate string `json:"rate"`
 }
 type PriceRule struct {
-	Mode             string             `json:"mode"` // manual | follow | inherit
+	Mode             string             `json:"mode"` // manual | inherit
 	Components       []ComponentRate    `json:"components,omitempty"`
 	ContextTiers     []ContextPriceTier `json:"context_tiers,omitempty"`
 	Follow           *PriceScope        `json:"follow,omitempty"`
@@ -102,8 +93,7 @@ type PriceLineage struct {
 	Multiplier string     `json:"multiplier,omitempty"`
 }
 
-// ResolvedPrice is immutable request evidence, including the whole follow chain.
-// Rational factors preserve exact follow multiplication without decimal rounding.
+// ResolvedPrice preserves the accepted template and exact official price multiplier.
 type ResolvedPrice struct {
 	AssetUnit         string             `json:"asset_unit"`
 	Scope             PriceScope         `json:"scope"`
@@ -121,15 +111,7 @@ func (r PriceResolver) Resolve(ctx context.Context, scope PriceScope, model stri
 	if r.Source == nil || scope.Validate() != nil || model == "" || at.IsZero() {
 		return ResolvedPrice{}, ErrInvalidInput
 	}
-	return r.resolve(ctx, scope, model, at.UTC(), map[string]bool{})
-}
-func (r PriceResolver) resolve(ctx context.Context, scope PriceScope, model string, at time.Time, seen map[string]bool) (ResolvedPrice, error) {
-	key := scope.Key() + ":" + model
-	if seen[key] || len(seen) >= 16 {
-		return ResolvedPrice{}, errors.New("price follow cycle or excessive depth")
-	}
-	seen[key] = true
-	defer delete(seen, key)
+	at = at.UTC()
 	versions, err := r.Source.EffectivePriceVersions(ctx, scope, model, at)
 	if err != nil {
 		return ResolvedPrice{}, err
@@ -197,22 +179,7 @@ func (r PriceResolver) resolve(ctx context.Context, scope PriceScope, model stri
 		}
 		return price, nil
 	}
-	base, err := r.resolve(ctx, *v.Rule.Follow, model, at, seen)
-	if err != nil {
-		return ResolvedPrice{}, err
-	}
-	factor, err := base.Factor()
-	if err != nil {
-		return ResolvedPrice{}, err
-	}
-	mult, _ := PriceDecimal(multiplier)
-	factor.Mul(factor, mult)
-	base.Scope = scope
-	base.AssetUnit = scope.AssetUnit()
-	base.FactorNumerator = factor.Num().String()
-	base.FactorDenominator = factor.Denom().String()
-	base.Lineage = append([]PriceLineage{line}, base.Lineage...)
-	return base, nil
+	return ResolvedPrice{}, ErrPriceUnavailable
 }
 func ValidatePriceVersion(v PriceVersion) error {
 	if v.ID == "" || v.ModelID == "" || v.Scope.Validate() != nil || v.EffectiveAt.IsZero() || (v.Layer != "regular" && v.Layer != "promotion") || (v.EndsAt != nil && !v.EndsAt.After(v.EffectiveAt)) || (v.Layer == "promotion" && v.EndsAt == nil) {
@@ -222,20 +189,6 @@ func ValidatePriceVersion(v PriceVersion) error {
 	case "inherit":
 		if v.ModelID == "*" || v.Layer != "regular" || v.EndsAt != nil || v.Rule.Follow != nil || v.Rule.Multiplier != "" || len(v.Rule.Components) != 0 || len(v.Rule.ContextTiers) != 0 || len(v.Rule.ModelMultipliers) != 0 {
 			return ErrInvalidInput
-		}
-	case "follow":
-		if v.Rule.Follow == nil || v.Rule.Follow.Validate() != nil || *v.Rule.Follow == v.Scope || len(v.Rule.Components) > 0 || len(v.Rule.ContextTiers) > 0 {
-			return ErrInvalidInput
-		}
-		m, e := PriceDecimal(v.Rule.Multiplier)
-		if e != nil || m.Sign() <= 0 {
-			return ErrInvalidInput
-		}
-		for model, value := range v.Rule.ModelMultipliers {
-			m, e := PriceDecimal(value)
-			if model == "" || model == "*" || e != nil || m.Sign() <= 0 {
-				return ErrInvalidInput
-			}
 		}
 	case "manual":
 		if v.ModelID == "*" || len(v.Rule.Components) == 0 || v.Rule.Follow != nil || v.Rule.Multiplier != "" || len(v.Rule.ModelMultipliers) > 0 {
@@ -447,141 +400,6 @@ func (p ResolvedPrice) charge(quantities map[string]string) (*big.Rat, error) {
 	return total.Mul(total, factor), nil
 }
 
-// CoverageFactor is a conservative upper bound over every component, including a
-// resolution that one side prices specifically and the other side prices on the base meter.
-// A fixed per-request fee is represented by a request component on both books.
-func CoverageFactor(retail, procurement ResolvedPrice) (*big.Rat, error) {
-	return coverageFactor(retail, procurement, nil)
-}
-
-func billingCoverageFactor(retail, procurement ResolvedPrice, billing *modelruntime.BillingProfile) (*big.Rat, error) {
-	if billing == nil {
-		return CoverageFactor(retail, procurement)
-	}
-	return coverageFactor(retail, procurement, []modelruntime.BillingProfile{*billing})
-}
-
-func coverageFactor(retail, procurement ResolvedPrice, profiles []modelruntime.BillingProfile) (*big.Rat, error) {
-	maximum, err := flatCoverageFactor(retail.withContextRates(nil), procurement.withContextRates(nil), profiles)
-	if err != nil {
-		return nil, err
-	}
-	for _, threshold := range contextPriceThresholds(retail.ContextTiers, procurement.ContextTiers) {
-		factor, err := flatCoverageFactor(retail.aboveContextThreshold(threshold), procurement.aboveContextThreshold(threshold), profiles)
-		if err != nil {
-			return nil, err
-		}
-		if factor.Cmp(maximum) > 0 {
-			maximum = factor
-		}
-	}
-	return maximum, nil
-}
-
-func flatCoverageFactor(retail, procurement ResolvedPrice, profiles []modelruntime.BillingProfile) (*big.Rat, error) {
-	if retail.ModelID != procurement.ModelID {
-		return nil, ErrInvalidInput
-	}
-	rf, e := retail.Factor()
-	if e != nil {
-		return nil, e
-	}
-	pf, e := procurement.Factor()
-	if e != nil {
-		return nil, e
-	}
-	keys := map[string]bool{}
-	for _, component := range retail.Components {
-		keys[component.Key] = true
-	}
-	for _, component := range procurement.Components {
-		keys[component.Key] = true
-	}
-	max := new(big.Rat)
-	include := func(key string, retailRate, procurementRate ComponentRate) error {
-		if retailRate.Unit != procurementRate.Unit {
-			return fmt.Errorf("%w: incomparable component %s", ErrUnboundedCoverage, key)
-		}
-		pr, e := extremeRate(procurementRate, false)
-		if e != nil {
-			return e
-		}
-		pr.Mul(pr, pf)
-		if pr.Sign() == 0 {
-			return nil
-		}
-		rr, e := extremeRate(retailRate, true)
-		if e != nil {
-			return e
-		}
-		rr.Mul(rr, rf)
-		if rr.Sign() == 0 {
-			return fmt.Errorf("%w: %s", ErrUnboundedCoverage, key)
-		}
-		k := new(big.Rat).Quo(pr, rr)
-		if k.Cmp(max) > 0 {
-			max = k
-		}
-		return nil
-	}
-	for key := range keys {
-		if profiles != nil && modelruntime.IsCacheWriteComponent(key) {
-			continue
-		}
-		retailRate, e := pricedForCoverage(retail, key)
-		if e != nil {
-			return nil, e
-		}
-		procurementRate, e := pricedForCoverage(procurement, key)
-		if e != nil {
-			return nil, e
-		}
-		if e = include(key, retailRate, procurementRate); e != nil {
-			return nil, e
-		}
-	}
-	// A measured category can use a different rate on either book. Compare
-	// the rates each book would actually use for every possible classification.
-	for _, profile := range profiles {
-		for _, item := range profile.Input {
-			if len(item.CacheWrite) == 0 {
-				continue
-			}
-			retailPrices, e := retail.cacheWritePrices(item)
-			if e != nil {
-				return nil, e
-			}
-			procurementPrices, e := procurement.cacheWritePrices(item)
-			if e != nil {
-				return nil, e
-			}
-			for _, ttl := range item.CacheWrite {
-				key := item.CacheWriteKey(ttl)
-				if e = include(key, retailPrices.effective(key).rate, procurementPrices.effective(key).rate); e != nil {
-					return nil, e
-				}
-			}
-			key := unmatchedCacheWriteComponent(item.Key("input"))
-			if e = include(key, retailPrices.fallback.rate, procurementPrices.fallback.rate); e != nil {
-				return nil, e
-			}
-		}
-	}
-	return max, nil
-}
-func pricedForCoverage(price ResolvedPrice, key string) (ComponentRate, error) {
-	if rate, ok := price.matchingRate(key); ok {
-		return rate, nil
-	}
-	rate, ok, e := price.childRate(key)
-	if e != nil {
-		return ComponentRate{}, e
-	}
-	if !ok {
-		return ComponentRate{}, fmt.Errorf("%w: incomparable component %s", ErrUnboundedCoverage, key)
-	}
-	return rate, nil
-}
 func extremeRate(c ComponentRate, min bool) (*big.Rat, error) {
 	per, e := PriceDecimal(c.Per)
 	if e != nil || per.Sign() <= 0 {

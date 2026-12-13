@@ -21,11 +21,11 @@ func (s *Service) ReferenceCustomers(ctx context.Context, tx *gorm.DB, actor, op
 	}
 	allowed := false
 	mayEmail := false
-	for _, permission := range []string{"customers.read", "refunds.manage", "withdrawals.manage", "marketing.manage", "security.manage"} {
+	for _, permission := range []string{"customers.read", "withdrawals.manage", "marketing.manage", "security.manage", "payments.manage", "sales.manage"} {
 		e := s.RequirePermission(ctx, tx, actor, operator, permission)
 		if e == nil {
 			allowed = true
-			mayEmail = permission == "customers.read" || permission == "refunds.manage" || permission == "withdrawals.manage"
+			mayEmail = permission == "customers.read" || permission == "withdrawals.manage"
 			break
 		}
 		if e != ErrForbidden {

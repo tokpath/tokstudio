@@ -21,7 +21,7 @@ func TestPostgresModelArchiveKeepsNameConfigurationAndAcceptedRoutes(t *testing.
 	controller, now, _ := testController(t, store, actor)
 	scope := PriceScope{Kind: "retail", SellerID: actor}
 	price := priceAt("archived-history", scope, now.Add(-time.Hour), "1")
-	if err := store.PublishPrice(ctx, actor, price, controller.ValidateCoverage); err != nil {
+	if err := store.PublishPrice(ctx, actor, price); err != nil {
 		t.Fatal(err)
 	}
 	r, err := modelruntime.DecodeProtocol(uuid.NewString(), modelruntime.Chat, []byte(`{"model":"model","messages":[{"role":"user","content":"hi"}],"max_tokens":10}`))

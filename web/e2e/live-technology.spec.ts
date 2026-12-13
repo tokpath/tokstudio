@@ -19,6 +19,7 @@ async function submit(page: Page, dialog: Locator, path: string) {
 
 test("route setup reopens the saved route in place while the list refresh is pending", async ({page}, info) => {
   test.setTimeout(120_000);
+  page.setDefaultTimeout(15_000);
   const f = JSON.parse(readFileSync(fixturePath!, "utf8")), base = `/api/v1/operators/${f.operator_id}`;
   await page.goto("/login");
   await page.getByLabel("邮箱", {exact:true}).fill(f.owner_email);

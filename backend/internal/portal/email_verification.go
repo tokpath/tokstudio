@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"math/big"
 	"strconv"
 	"time"
@@ -16,7 +17,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
 	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
@@ -263,7 +263,7 @@ func (a *Application) matchVerificationCode(c *gin.Context, tx *gorm.DB, kind, i
 	}
 	if prior, ok := values[1].(string); ok {
 		if prior != fingerprint {
-			return v, emailVerificationCode{}, commerce.ErrConflict
+			return v, emailVerificationCode{}, organization.ErrConflict
 		}
 		return v, emailVerificationCode{}, errInvalidVerificationCode
 	}

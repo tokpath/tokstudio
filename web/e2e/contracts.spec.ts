@@ -5,7 +5,7 @@ const operator = { id: "channel-1", name: "星河渠道", kind: "channel", brand
 const brandOperator = { id: "oem-1", name: "山海直属", kind: "oem", brand_id: "brand-1", legal_name: "山海服务主体" };
 const context = { brand, operator, brand_operator: brandOperator, theme: { primary_color: "#775522", accent_color: "#163377" }, availability: [], payment_methods: [] };
 const customer = { kind: "customer", customer: { id: "customer-1", email: "customer@example.test", display_name: "林同学" }, brand, operator, csrf_token: "csrf_test" };
-const credits = { customer_atg: { available: "12.000000000000000001", held: "0.01", purchased_remaining: "10.000000000000000001", gift_remaining: "2" }, money_balance: { available: "20", held: "0" }, commission_money: { available: "3", held: "1", frozen: "0.000000000000000001", recovery_due: "0" }, qualification: { confirmed_money: "50", pending_money: "5", threshold_money: "100", qualified_at: null, function_status: "normal" } };
+const credits = { customer_atg: { available: "12.000000000000000001", held: "0.01", purchased_remaining: "10.000000000000000001", gift_remaining: "2",converted_remaining:"0",external_remaining:"0" }, commission_atg:{ available:"3",held:"1",balance:"4" } };
 const model = { id: "public-chat", name: "公开文本模型", capabilities: ["chat"], status: "published", prices: [{ component: "输入", amount_atg: "0.00000001", unit: "token" }] };
 const key = { id: "key-1", name: "应用 Key", prefix: "th_lab_prefix", status: "active", model_ids: null, budget: { limit_atg: "5.000000000000000001", period: "month", timezone: "Asia/Shanghai", spent_atg: "0", held_atg: "0", overage_atg: "0", window_start: null, window_end: null }, rate_limit_rpm: null, concurrency_limit: null, version: 1, created_at: "2026-10-16T00:00:00Z" };
 function resource(title: string) { return { title, description: "核实实际事实后办理，结果不明时继续查询。", items: [], columns: [{ key: "id", label: "事项", kind: "text" }], operations: [], row_operations: [] }; }
@@ -63,16 +63,16 @@ test("shows every published pool on the homepage and opens the selected catalog 
 
   await page.goto("/");
   await expect(page.getByText("实际经营方：星河渠道")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /一个品牌入口.*连接你的模型与应用/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^查看池内模型 / })).toHaveCount(pools.length);
+  await expect(page.getByRole("heading", { name: "选择模型，接入应用" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /查看池内模型/ })).toHaveCount(pools.length);
   for (const pool of pools) {
     await expect(page.getByRole("heading", { name: pool.name, exact: true })).toBeVisible();
     await expect(page.getByText(pool.description, { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: `查看池内模型 ${pool.name}`, exact: true })).toHaveAttribute("href", `/models?pool_id=${pool.id}`);
+    await expect(page.getByRole("link").filter({has:page.getByRole("heading",{name:pool.name,exact:true})})).toHaveAttribute("href", `/models?pool_id=${pool.id}`);
   }
   expect(poolReads).toBe(1);
   expect(modelReads).toEqual([]);
-  await page.getByRole("link", { name: `查看池内模型 ${selected.name}`, exact: true }).click();
+  await page.getByRole("link").filter({has:page.getByRole("heading",{name:selected.name,exact:true})}).click();
   await expect(page).toHaveURL(`/models?pool_id=${selected.id}`, { timeout: 25_000 });
   await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
   await expect(page.getByLabel("0.00000001 ATG", { exact: true })).toContainText("0.00000001");
@@ -284,7 +284,7 @@ test("customer amounts stay precise and a created key secret disappears when clo
   await api(page); let created = false;
   await page.route("**/api/v1/me/keys", async route => { if (route.request().method() === "POST") { const body = route.request().postDataJSON(); expect(body.budget.limit_atg).toBe("5.000000000000000001"); expect(body.pool_id).toBe("00000000-0000-0000-0000-000000000001"); created = true; await route.fulfill({ json: { key, secret: "th_secret_shown_once" } }); } else await route.fulfill({ json: { items: created ? [key] : [] } }); });
   await page.goto("/workspace");
-  await expect(page.getByLabel("12.000000000000000001 ATG", { exact: true })).toBeVisible();
+  await expect(page.locator(".th-balance-card").getByLabel("12.000000000000000001 ATG", { exact: true })).toBeVisible();
   await page.goto("/workspace/keys");
   await page.getByRole("button", { name: "创建 Key", exact: true }).click();
   await expect(page.getByText("Pool for standard API access.", { exact: true })).toBeVisible();
@@ -296,13 +296,6 @@ test("customer amounts stay precise and a created key secret disappears when clo
   await page.getByRole("button", { name: "关闭", exact: true }).click();
   await expect(page.getByText("th_secret_shown_once")).toHaveCount(0);
   await expect(page.getByText("th_lab_prefix…")).toBeVisible();
-});
-
-test("unknown financial action freezes input and retries its exact key and body", async ({ page }) => {
-  await api(page); const attempts: { key: string; body: string | null }[] = [];
-  await page.route("**/api/v1/me/refunds/workspace", route => route.fulfill({ json: { ...resource("退款办理"), operations: [{ name: "apply", label: "申请退款", method: "POST", path: "/api/v1/me/refunds", fields: [{ name: "amount_money", label: "申请金额 结算币种", kind: "decimal", required: true }], confirmation: "已核对适用费用与净应付，审核通过后仍需实际付款核实。" }] } }));
-  await page.route("**/api/v1/me/refunds", async route => { attempts.push({ key: route.request().headers()["idempotency-key"], body: route.request().postData() }); if (attempts.length === 1) await route.abort("connectionreset"); else await route.fulfill({ json: { id: "refund-1", status: "pending", message: "退款已申请，款项尚未支付" } }); });
-  await page.goto("/workspace/refunds"); await page.getByRole("button", { name: "申请退款" }).click(); await page.getByLabel("申请金额 结算币种").fill("0.000000000000000001"); await page.getByRole("checkbox").check(); await page.getByRole("button", { name: "申请退款" }).last().click(); await expect(page.getByText("连接中断，操作结果尚未核实。请沿用本次操作重试或查询记录。")).toBeVisible(); await expect(page.getByLabel("申请金额 结算币种")).toBeDisabled(); await page.getByRole("button", { name: "重试本次操作" }).click(); await expect(page.getByText("退款已申请，款项尚未支付")).toBeVisible(); expect(attempts).toHaveLength(2); expect(attempts[0]).toEqual(attempts[1]);
 });
 
 test("staff notification entry sits at the bottom of the sidebar", async ({ page }) => {
@@ -334,10 +327,10 @@ test("mobile workspace exposes all customer flows without horizontal overflow", 
   await page.getByRole("button", { name: "打开工作台导航", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "移动工作台", exact: true });
   await expect(nav.getByRole("link")).toHaveCount(6);
-  for (const title of ["概览", "模型与接入", "API Key", "用量与账单", "套餐与资金", "邀请与收益"]) await expect(nav.getByRole("link", { name: title, exact: true })).toBeVisible();
+  for (const title of ["概览", "模型与接入", "API Key", "调用账单", "ATG 余额", "邀请与收益"]) await expect(nav.getByRole("link", { name: title, exact: true })).toBeVisible();
   const tools = page.getByRole("navigation", { name: "移动工作台工具", exact: true });
   await expect(tools.getByRole("link", { name: "账号与安全", exact: true })).toBeVisible();
-  await expect(tools.getByRole("link", { name: "通知与订阅", exact: true })).toBeVisible();
+  await expect(tools.getByRole("link", { name: "通知", exact: true })).toBeVisible();
   await nav.getByRole("link", { name: "邀请与收益", exact: true }).click();
   await page.getByRole("button", { name: "打开工作台导航", exact: true }).click();
   await expect(nav.getByRole("navigation", { name: "邀请与收益内导航", exact: true }).getByRole("link", { name: "佣金明细", exact: true })).toBeVisible();
@@ -347,8 +340,8 @@ test("mobile workspace exposes all customer flows without horizontal overflow", 
 
 test("takeover reviews readable rights without cash settlement",async({page})=>{
  await api(page,{kind:"staff",staff:{id:"reviewer",email:"owner@example.test",display_name:"负责人"},workspaces:[{operator:{...operator,kind:"oem"},permissions:["*"]}],active_operator_id:operator.id});
- const snapshot={customers:{"customer-one":4},assets:[],procurement:{quantity:"200"},packages:[{id:"old-plan",quote_id:"old-quote",name:"渠道月套餐",price_money:"80",paid_atg:"80",gift_atg:"20",period:"month"}],service_atg:"100",cash_money:"25",wallet_money:"20",commission_money:"5"};
- const item={id:"takeover-one",channel_id:"old-channel",channel_name:"星河渠道",brand_operator_id:operator.id,state:"awaiting_approval",requested_by:"reviewer",terms_summary:"",evidence:"",snapshot,snapshot_fingerprint:"snapshot-review-fingerprint",cash_money:"25",created_at:"2026-10-16T00:00:00Z"};
+ const snapshot={customers:{"customer-one":4},assets:[],stock_atg:"200",service_atg:"100",commission_atg:"5"};
+ const item={id:"takeover-one",channel_id:"old-channel",channel_name:"星河渠道",brand_operator_id:operator.id,state:"awaiting_approval",requested_by:"reviewer",terms_summary:"",evidence:"",snapshot,snapshot_fingerprint:"snapshot-review-fingerprint",created_at:"2026-10-16T00:00:00Z"};
  const submitted:unknown[]=[];
  await page.route("**/api/v1/operators/channel-1/takeovers**",async route=>{
   if(route.request().method()==="GET")return route.fulfill({json:{items:[item],channels:[]}});
@@ -359,7 +352,7 @@ test("takeover reviews readable rights without cash settlement",async({page})=>{
  await expect(page.getByRole("heading",{name:"星河渠道",exact:true})).toBeVisible();
  await expect(page.getByText("customer-one",{exact:false})).toHaveCount(0);
  await page.getByRole("button",{name:"确认接管",exact:true}).click();
- const panel=page.getByRole("dialog");await expect(panel.getByText("渠道月套餐",{exact:true})).toBeVisible();
+ const panel=page.getByRole("dialog");await expect(panel.getByText("客户佣金余额",{exact:true})).toBeVisible();
  await expect(panel.getByRole("textbox")).toHaveCount(0);
  await panel.getByRole("checkbox").check();await panel.getByRole("button",{name:"确认提交"}).click();
  await expect(page.getByText("接管完成",{exact:true})).toBeVisible();

@@ -17,7 +17,7 @@ func TestPostgresReadinessStampRejectsLedgerChangeAndOlderApplication(t *testing
 	ctx := t.Context()
 	now := time.Now().UnixNano()
 	f.a.workerHeartbeat.Store(now)
-	f.a.workerRenewalHeartbeat.Store(now)
+
 	api, worker := f.a.Router(), f.a.InternalRouter()
 	checkProbes := func(wantReady bool) {
 		t.Helper()

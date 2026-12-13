@@ -9,23 +9,15 @@ import (
 
 // Pool books and official snapshots are published as versioned facts before
 // computing their impact. The existing notice outbox delivers the saved impact
-// only to affected customer and procurement recipients.
-func (c ChangeController) recordDerivedPriceChange(ctx context.Context, store CommerceCatalog, version PriceVersion, official bool) error {
+// only to affected customers.
+func (c ChangeController) recordDerivedPriceChange(ctx context.Context, store CommerceCatalog, version PriceVersion) error {
 	if c.Audience == nil {
 		return ErrChangeNotice
 	}
 	operator := version.Scope.SellerID
-	operators := []string{operator}
-	if official || version.Scope.Kind == "supply" {
-		start := operator
-		if !official {
-			start = version.Scope.BuyerID
-		}
-		var err error
-		operators, err = c.Audience.CatalogNotificationOperators(ctx, store.DB, start)
-		if err != nil {
-			return err
-		}
+	operators, err := c.Audience.CatalogNotificationOperators(ctx, store.DB, operator)
+	if err != nil {
+		return err
 	}
 	now := c.now()
 	raw, err := json.Marshal(version)
@@ -39,16 +31,15 @@ func (c ChangeController) recordDerivedPriceChange(ctx context.Context, store Co
 	}
 	saved := false
 	for _, audienceOperator := range operators {
-		wholesale := version.Scope.Kind == "supply" || official && audienceOperator != operator
-		retailModels, supplyModels, err := store.priceNoticeModels(ctx, audienceOperator, version.ModelID, wholesale, version.PoolID)
+		retailModels, err := store.priceNoticeModels(ctx, audienceOperator, version.ModelID, version.PoolID)
 		if err != nil {
 			return err
 		}
-		retail, supply, err := store.priceNoticeImpacts(ctx, audienceOperator, version, retailModels, supplyModels)
+		retail, err := store.priceNoticeImpacts(ctx, audienceOperator, version, retailModels)
 		if err != nil {
 			return err
 		}
-		if len(retail) == 0 && len(supply) == 0 {
+		if len(retail) == 0 {
 			continue
 		}
 		if !saved {
@@ -58,12 +49,10 @@ func (c ChangeController) recordDerivedPriceChange(ctx context.Context, store Co
 			saved = true
 		}
 		retailModelJSON, _ := json.Marshal(retailModels)
-		supplyModelJSON, _ := json.Marshal(supplyModels)
 		retailJSON, _ := json.Marshal(retail)
-		supplyJSON, _ := json.Marshal(supply)
 		if err := store.DB.WithContext(ctx).Table("tokenhub_catalog_change_audiences").Create(map[string]any{
 			"change_id": change.ID, "operator_id": audienceOperator, "retail_models": string(retailModelJSON),
-			"supply_models": string(supplyModelJSON), "retail_impacts": string(retailJSON), "supply_impacts": string(supplyJSON),
+			"retail_impacts": string(retailJSON),
 		}).Error; err != nil {
 			return err
 		}

@@ -176,7 +176,7 @@ test("keeps an existing route's supplier search through focus changes and delaye
   await input.press("Enter");
   await expect(input).toHaveValue(new RegExp(long.model));
   const saved = page.waitForResponse(response => new URL(response.url()).pathname === `${f.base}/routes` && response.request().method() === "POST");
-  await editor.locator('button[type="submit"]').click();
+  await editor.locator('button[type="submit"]:visible').click();
   const response = await saved;
   expect(response.ok()).toBe(true);
   expect(response.request().postDataJSON()).toMatchObject({ configuration: {

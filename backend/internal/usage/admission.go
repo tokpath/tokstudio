@@ -42,8 +42,8 @@ func Estimate(q catalog.ModelQuote, r modelruntime.Request) (ledger.Decimal, err
 	return ceiling(exact)
 }
 
-// Admit atomically checks the current key and ownership, captures all prices,
-// and reserves the customer estimate and each level's procurement estimate.
+// Admit atomically checks the current key and ownership, captures the platform price,
+// and reserves only the customer estimate.
 // No network model request happens until this transaction commits.
 func (s *Service) Admit(ctx context.Context, authenticated Key, businessKey string, r modelruntime.Request) (Request, bool, error) {
 	request, created, err := s.admit(ctx, nil, authenticated, SourceAPI, businessKey, r, time.Time{})
@@ -64,7 +64,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 	}()
 	var out Request
 	created := false
-	if businessKey == "" || len(businessKey) > 160 || s.Ledger == nil || s.Organization == nil || s.Cooperation == nil || s.GrantObserver == nil || s.EncryptionKey == "" {
+	if businessKey == "" || len(businessKey) > 160 || s.Ledger == nil || s.Organization == nil || s.EncryptionKey == "" {
 		return out, false, ErrNotReady
 	}
 	fp := s.requestFingerprint(r)
@@ -80,14 +80,6 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 		cat.Operators = cooperation.CatalogDirectory{Organization: s.Organization, Tx: t}
 		if _, e = cat.LockRevision(ctx); e != nil {
 			return e
-		}
-		// Platform calls have no wholesale inventory to reserve. Their key
-		// and customer balances already serialize admissions, independently
-		// of other customers and package sales.
-		if ownership.OperatorID != cat.PlatformOperatorID {
-			if e = s.Cooperation.Lock(ctx, t, ownership.OperatorID); e != nil {
-				return e
-			}
 		}
 		var k Key
 		if e = t.Omit("secret_ciphertext").Clauses(clause.Locking{Strength: "UPDATE"}).First(&k, "id=? AND customer_id=? AND kind='api'", authenticated.ID, authenticated.CustomerID).Error; errors.Is(e, gorm.ErrRecordNotFound) {
@@ -199,7 +191,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 			if !r.Operation.IsImage() || r.Stream {
 				return modelruntime.ErrUnsupported
 			}
-			raw, err := json.Marshal(r)
+			raw, err := r.MarshalQueued()
 			if err != nil {
 				return err
 			}
@@ -217,20 +209,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 			}
 			out.CustomerHoldID = &hold.ID
 		}
-		holds, e := estimateSupplyReservations(quote, r)
-		if e != nil {
-			return e
-		}
-		for i := range holds {
-			if holds[i].Maximum.Sign() > 0 {
-				h, e := s.Cooperation.ReserveProcurement(ctx, t, holds[i].BuyerID, out.ID, holds[i].Maximum, out.UsageDeadline)
-				if e != nil {
-					return e
-				}
-				holds[i].HoldID = h.ID
-			}
-		}
-		out.SupplyHolds, _ = json.Marshal(holds)
+		out.SupplyHolds = json.RawMessage("[]")
 		out.PriceSnapshot, _ = json.Marshal(quote)
 		out.Candidates, _ = json.Marshal(quote.Candidates)
 		// The durable transaction rolls all reservations back when Redis is

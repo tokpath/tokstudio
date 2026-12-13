@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, it, vi } from "vitest";
-import type { Operation, ResourcePage } from "@/lib/contracts";
+import { cleanup,fireEvent,render,screen,waitFor,within } from "@testing-library/react";
+import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
+import { afterEach,expect,it,vi } from "vitest";
+import type { Operation,ResourcePage } from "@/lib/contracts";
 import { ResourceCollection } from "./operator-resources";
 import { OperationForm } from "./operation-form";
 import { businessFieldHelp } from "./business-field-help";
@@ -13,7 +13,7 @@ afterEach(() => { cleanup();vi.unstubAllGlobals(); });
 const rowID="260f9ca6-dbb4-4137-bbcc-0904c9d59c33", supplierID="5d461bcb-a676-4648-a1cf-3c56ebfb8571";
 function show(node:React.ReactNode){return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{node}</QueryClientProvider>);}
 function response(body:unknown){return new Response(JSON.stringify(body),{status:200,headers:{"content-type":"application/json"}});}
-function resource():ResourcePage {return {title:"下属经营方",description:"",items:[{id:rowID,version:7,values:{supplier_id:supplierID,buyer_id:"buyer",warning_buffer:"30",action:"create",expected_version:7},presentation:{title:"已签供货约定",subtitle:"华东经营公司",labels:{supplier_id:"云服务公司 · cloud@example.test",buyer_id:"渠道甲 · channel@example.test"}}}],columns:[{key:"supplier_id",label:"供货方",kind:"text"},{key:"buyer_id",label:"采购方",kind:"text"},{key:"warning_buffer",label:"预警缓冲",kind:"atg"},{key:"action",label:"action",kind:"text"},{key:"expected_version",label:"当前版本",kind:"text"}],operations:[],row_operations:[]};}
+function resource():ResourcePage {return {title:"下属经营方",description:"",items:[{id:rowID,version:7,values:{supplier_id:supplierID,buyer_id:"buyer",rate:"30",action:"create",expected_version:7},presentation:{title:"已签供货约定",subtitle:"华东经营公司",labels:{supplier_id:"云服务公司 · cloud@example.test",buyer_id:"渠道甲 · channel@example.test"}}}],columns:[{key:"supplier_id",label:"供货方",kind:"text"},{key:"buyer_id",label:"采购方",kind:"text"},{key:"rate",label:"单价",kind:"atg"},{key:"action",label:"action",kind:"text"},{key:"expected_version",label:"当前版本",kind:"text"}],operations:[],row_operations:[]};}
 
 it("shows real relation labels and preserves the full original ID only in details",async()=>{
  const clipboard={writeText:vi.fn().mockResolvedValue(undefined)};vi.stubGlobal("navigator",{...navigator,clipboard});
@@ -28,11 +28,11 @@ it("shows real relation labels and preserves the full original ID only in detail
 });
 
 it("opens the same business explanation from a column title without requiring hover",()=>{
- show(<ResourceCollection operatorID="workspace" resource="coverage" embedded page={resource()} />);
- fireEvent.click(screen.getByRole("button",{name:"了解预警缓冲"}));
- expect(screen.getByRole("dialog").textContent).toContain("超卖额度不计入");
- expect(screen.getByRole("dialog").textContent).toContain("小于或等于此值");
- expect(businessFieldHelp("coverage.warning")).toBe(businessFieldHelp("warning_buffer"));
+ show(<ResourceCollection operatorID="workspace" resource="pricing" embedded page={resource()} />);
+ fireEvent.click(screen.getByRole("button",{name:"了解单价"}));
+ expect(screen.getByRole("dialog").textContent).toContain("每百万 Token");
+ expect(screen.getByRole("dialog").textContent).toContain("单价填 2");
+ expect(businessFieldHelp("prices.rate")).toBe(businessFieldHelp("rate"));
 });
 
 it("restores a chosen reference beyond the first result page and reviews its name while submitting the ID",async()=>{
@@ -65,12 +65,6 @@ it("keeps public model identifiers readable and never disguises an internal UUID
  expect(readableResourceValue(row,"public_model_id")).toBe("text-pro-v1");
  expect(readableResourceValue(row,"purpose")).toBe("客户 ATG 权益");
  expect(row.values.customer_id).toBe(supplierID);
-});
-
-it("explains the warning buffer inside the editable coverage form",()=>{
- show(<OperationForm operatorID="workspace" operation={{name:"oversell",label:"设置授权超卖与缓冲",method:"POST",path:"/api/v1/operators/workspace/coverage?target_operator_id=channel",fields:[{name:"warning",label:"预警缓冲 ATG",kind:"decimal",required:true}]}} />);
- fireEvent.click(screen.getByRole("button",{name:"了解预警缓冲 ATG"}));
- expect(screen.getByRole("dialog").textContent).toContain("超卖额度不计入");
 });
 
 

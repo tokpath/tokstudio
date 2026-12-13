@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { act, renderHook } from "@testing-library/react";
-import { QueryClient, QueryClientProvider, useQueries } from "@tanstack/react-query";
-import { afterEach, expect, it, vi } from "vitest";
+import { act,renderHook } from "@testing-library/react";
+import { QueryClient,QueryClientProvider,useQueries } from "@tanstack/react-query";
+import { afterEach,expect,it,vi } from "vitest";
 import type { ReactNode } from "react";
 import { useCommand } from "./shared";
-import { CommandResultSchema, type Session } from "@/lib/contracts";
+import { CommandResultSchema,type Session } from "@/lib/contracts";
 import { refreshCommandQueries } from "@/lib/command-refresh";
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 it("retries the same unknown operation with its exact body, then gives a new action a new key", async () => {
@@ -71,35 +71,25 @@ it.each([
   {
     action: "/api/v1/me/account/waive-credits",
     otherAction: "/api/v1/me/account/email-changes",
-    keys: [["credits"], ["subscriptions"], ["credit-sources"]],
+    keys: [["credits"], ["credit-sources"]],
   },
   {
     action: "/api/v1/operators/one/requests/request-one/correct_charge",
     otherAction: "/api/v1/operators/two/requests/request-one/correct_charge",
-    keys: [["resource", "/api/v1/operators/one/ledger"], ["resource", "/api/v1/operators/one/commissions"]],
+    keys: [["resource", "/api/v1/operators/one/ledger"], ["resource", "/api/v1/operators/one/reports"]],
   },
   {
     action: "/api/v1/operators/one/takeovers/takeover-one/execute",
     otherAction: "/api/v1/operators/two/takeovers/takeover-one/execute",
     keys: [
       ["resource", "/api/v1/operators/one/customers"], ["resource", "/api/v1/operators/one/orders"],
-      ["resource", "/api/v1/operators/one/plans"], ["resource", "/api/v1/operators/one/ledger"],
+      ["resource", "/api/v1/operators/one/atg/settings"], ["resource", "/api/v1/operators/one/ledger"],
       ["resource", "/api/v1/operators/one/commissions"], ["resource", "/api/v1/operators/one/gifts"],
     ],
   },
   {
-    action: "/api/v1/operators/one/disputes/dispute-one/recover",
-    otherAction: "/api/v1/operators/two/disputes",
-    keys: [["resource", "/api/v1/operators/one/ledger"], ["financial-report", "one"]],
-  },
-  {
-    action: "/api/v1/operators/one/disputes/dispute-one/resolve",
-    otherAction: "/api/v1/operators/one/disputes/dispute-one/recover",
-    keys: [
-      ["operator-subject", "/api/v1/operators/one/order-context/order-one"],
-      ["operator-subject", "/api/v1/operators/one/customer-context/customer-one"],
-      ["resource", "/api/v1/operators/one/commissions"],
-    ],
+    action:"/api/v1/operators/one/atg/receive",otherAction:"/api/v1/operators/two/atg/receive",
+    keys:[["operator-subject","/api/v1/operators/one/customer-context/customer-one"],["resource","/api/v1/operators/one/atg/inventory"],["financial-report","one"]]
   },
 ])("invalidates dependent records after $action", ({ action, otherAction, keys }) => {
   const cache = new QueryClient();

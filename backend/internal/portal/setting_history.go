@@ -57,7 +57,7 @@ func (a *Application) staffSettingHistory(ctx context.Context, operator string, 
 func presentSettingChanges(rows []settingEvent, business bool) (map[string][]settingChange, error) {
 	out := map[string][]settingChange{}
 	roles := map[string]string{"owner": "负责人", "operations": "运营", "finance": "财务", "support": "客服", "readonly": "只读", "custom": "明确自定义"}
-	features := map[string]string{"registration": "新客户注册", "new_purchase": "套餐新购", "renewal": "套餐续费", "model_usage": "模型调用", "activity": "营销活动", "settlement": "资金结算"}
+	features := map[string]string{"registration": "新客户注册", "new_purchase": "购买 ATG", "renewal": "套餐续费", "model_usage": "模型调用", "activity": "营销活动", "settlement": "资金结算"}
 	for _, row := range rows {
 		var payload struct {
 			Role, Status, Feature string

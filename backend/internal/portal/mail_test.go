@@ -123,7 +123,7 @@ func TestPostgresBrandMailWorkspaceBoundariesAndReadiness(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(hints["monetary_foundation"], "等待平台负责人") {
+	if hints["monetary_foundation"] != "" || !strings.Contains(hints["verification_mail"], "所属品牌") {
 		t.Fatal(hints)
 	}
 	post(oem.ID, map[string]any{"mode": "custom", "enabled": false})

@@ -2,9 +2,9 @@ import { z } from "zod";
 
 export const defaultModelPoolID = "00000000-0000-0000-0000-000000000001";
 
-export const ModelPoolOptionSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional() });
+export const ModelPoolOptionSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), group_name:z.string().optional(), models:z.array(z.string()).optional() });
 export const ModelPoolSchema = ModelPoolOptionSchema.extend({
-  version: z.number().int().nonnegative(),
+  version: z.number().int().nonnegative(), forwarding:z.enum(["direct","standard"]).optional(),
   model_count: z.number().int().nonnegative(),
   listing_enabled: z.boolean().optional(),
   listing_version: z.number().int().nonnegative().optional(),
@@ -17,7 +17,7 @@ export const ModelPoolSchema = ModelPoolOptionSchema.extend({
 });
 
 export const PoolPriceTargetSchema = z.object({
-  buyer_id: z.string().nullish(), name: z.string(), multiplier: z.string(), effective_at: z.string().nullish(),
+  buyer_id: z.string().nullish(), name: z.string(), multiplier: z.string().optional(), effective_at: z.string().nullish(),
   next_multiplier: z.string().nullish(), next_effective_at: z.string().nullish(),
   authorization_enabled: z.boolean().optional(), authorization_version: z.number().int().nonnegative().optional(),
   authorization_pending_enabled: z.boolean().optional(), authorization_effective_at: z.string().nullish(),
@@ -27,7 +27,7 @@ export const PoolModelPriceSummarySchema = z.object({
   components: z.array(z.object({ component: z.string(), label: z.string(), amount_atg: z.string(), per: z.string(), unit: z.string() })),
   context_tiered: z.boolean().optional(),
   pending_pool_price: z.object({
-    multiplier: z.string(), reason: z.enum(["capabilities", "official", "procurement"]),
+    multiplier: z.string(), reason: z.enum(["capabilities", "official"]),
   }).optional(),
 });
 export const PricingPoolSchema = ModelPoolSchema.extend({

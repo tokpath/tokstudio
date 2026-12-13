@@ -254,26 +254,7 @@ func (a *Application) acceptStaff(c *gin.Context) {
 	}
 	jsonResponse(c, raw, e)
 }
-func (a *Application) publishKOL(c *gin.Context) {
-	raw, ok := decodeConfiguration(c)
-	if !ok {
-		return
-	}
-	id := subject(c)
-	out, e := a.command(c, "kol:"+id.Customer.Customer.ID, raw, func(tx *gorm.DB) (any, error) {
-		var in incentives.CampaignInput
-		if json.Unmarshal(raw, &in) != nil {
-			return nil, incentives.ErrInvalidInput
-		}
-		in.OperatorID = id.Customer.Ownership.OperatorID
-		in.ActorStaffID = ""
-		in.OwnerCustomerID = id.Customer.Customer.ID
-		in.Kind = "kol"
-		out, e := a.Incentives.PublishKOLCampaign(c.Request.Context(), tx, id.Customer.Customer.ID, in)
-		return gin.H{"id": out.CampaignID, "status": "published", "version": out.Version}, e
-	})
-	jsonResponse(c, out, e)
-}
+
 func (a *Application) emailChange(c *gin.Context) {
 	var in struct {
 		CurrentPassword string `json:"current_password"`

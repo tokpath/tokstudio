@@ -6,8 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -45,20 +43,17 @@ type CatalogNoticeAudience interface {
 	CatalogNotificationOperators(context.Context, *gorm.DB, string) ([]string, error)
 	CatalogNotificationAudience(context.Context, *gorm.DB, string, string, int) ([]string, error)
 	CatalogCustomerNotificationAudienceAt(context.Context, *gorm.DB, string, string, time.Time, int) ([]string, error)
-	CatalogSupplyNotificationAudienceAt(context.Context, *gorm.DB, string, string, time.Time, int) ([]string, error)
 }
 type CatalogPriceNotice struct {
-	Retail  bool
 	Impacts []PriceImpact
 }
 type CatalogNoticeSink interface {
 	RecordCatalogNotice(context.Context, *gorm.DB, CatalogChange, string, string, *CatalogPriceNotice) error
 }
 type ChangeController struct {
-	Catalog          CommerceCatalog
-	Audience         CatalogNoticeAudience
-	Notices          CatalogNoticeSink
-	ValidateCoverage func(context.Context, *gorm.DB, PriceVersion) error
+	Catalog  CommerceCatalog
+	Audience CatalogNoticeAudience
+	Notices  CatalogNoticeSink
 	// ValidateChange evaluates actual outstanding obligations after a model,
 	// listing or authorization change, in the same transaction as that change.
 	ValidateChange func(context.Context, *gorm.DB, CatalogChange) error
@@ -143,9 +138,9 @@ func (c ChangeController) schedule(ctx context.Context, actor, kind, resource, e
 			}
 		}
 		affected := []string{actor}
-		if kind == "model" || kind == "authorization" || kind == "price" && scope.Kind == "supply" {
+		if kind == "model" || kind == "authorization" || kind == "price" {
 			start := actor
-			if scope.Kind == "supply" || kind == "authorization" {
+			if kind == "authorization" {
 				start = scope.BuyerID
 			}
 			affected, e = c.Audience.CatalogNotificationOperators(ctx, tx.DB, start)
@@ -169,16 +164,15 @@ func (c ChangeController) schedule(ctx context.Context, actor, kind, resource, e
 		for _, operator := range affected {
 			audience := map[string]any{"change_id": out.ID, "operator_id": operator}
 			if kind == "price" {
-				retail, supply, err := tx.priceNoticeModels(ctx, operator, resource, scope.Kind == "supply")
+				retail, err := tx.priceNoticeModels(ctx, operator, resource)
 				if err != nil {
 					return err
 				}
-				if len(retail) == 0 && len(supply) == 0 {
+				if len(retail) == 0 {
 					continue
 				}
 				retailJSON, _ := json.Marshal(retail)
-				supplyJSON, _ := json.Marshal(supply)
-				audience["retail_models"], audience["supply_models"] = string(retailJSON), string(supplyJSON)
+				audience["retail_models"] = string(retailJSON)
 			}
 			if e = tx.DB.Table("tokenhub_catalog_change_audiences").Create(audience).Error; e != nil {
 				return e
@@ -190,7 +184,7 @@ func (c ChangeController) schedule(ctx context.Context, actor, kind, resource, e
 				return err
 			}
 			v.NoticeID = out.ID
-			if err := tx.publishPrice(context.WithValue(ctx, catalogApplyKey{}, true), actor, v, c.ValidateCoverage); err != nil {
+			if err := tx.publishPrice(context.WithValue(ctx, catalogApplyKey{}, true), actor, v); err != nil {
 				return err
 			}
 			out.State = "applied"
@@ -211,17 +205,8 @@ func (c ChangeController) schedule(ctx context.Context, actor, kind, resource, e
 // The committed change is a durable outbox entry. Run expands its audience in
 // bounded transactions after the publication transaction has released its locks.
 func (c ChangeController) SchedulePrice(ctx context.Context, actor string, v PriceVersion, evidence string) (CatalogChange, error) {
-	if v.Scope.SellerID != actor {
+	if !c.Catalog.platform(actor) || v.Scope != c.Catalog.ServiceScope() {
 		return CatalogChange{}, ErrCatalogForbidden
-	}
-	if v.Scope.Kind == "supply" {
-		if c.Catalog.Operators == nil {
-			return CatalogChange{}, ErrCatalogForbidden
-		}
-		buyer, e := c.Catalog.Operators.CatalogOperator(ctx, v.Scope.BuyerID)
-		if e != nil || buyer.ParentID != actor {
-			return CatalogChange{}, ErrCatalogForbidden
-		}
 	}
 	if v.EffectiveAt.IsZero() {
 		return CatalogChange{}, ErrEffectiveTimeRequired
@@ -272,9 +257,9 @@ func (c ChangeController) HasDueChanges(ctx context.Context) (bool, error) {
 }
 
 type catalogChangeAudience struct {
-	OperatorID, Cursor           string
-	RetailModels, SupplyModels   json.RawMessage
-	RetailImpacts, SupplyImpacts json.RawMessage
+	OperatorID, Cursor string
+	RetailModels       json.RawMessage
+	RetailImpacts      json.RawMessage
 }
 
 type catalogNoticeRecipient struct {
@@ -287,7 +272,7 @@ const catalogNoticeBatch = 200
 func (c ChangeController) noticePage(ctx context.Context, tx *gorm.DB, change CatalogChange, audience catalogChangeAudience) ([]catalogNoticeRecipient, error) {
 	var page []catalogNoticeRecipient
 	if change.Kind == ModelPricingChangeKind {
-		listed, _, err := c.Catalog.WithDB(tx).priceNoticeModels(ctx, audience.OperatorID, change.ResourceID, false)
+		listed, err := c.Catalog.WithDB(tx).priceNoticeModels(ctx, audience.OperatorID, change.ResourceID)
 		if err != nil || len(listed) == 0 {
 			return nil, err
 		}
@@ -308,7 +293,7 @@ func (c ChangeController) noticePage(ctx context.Context, tx *gorm.DB, change Ca
 		return page, err
 	}
 
-	retail, supply, err := c.noticeImpacts(ctx, tx, change, audience)
+	retail, err := c.noticeImpacts(ctx, tx, change, audience)
 	if err != nil {
 		return nil, err
 	}
@@ -317,52 +302,39 @@ func (c ChangeController) noticePage(ctx context.Context, tx *gorm.DB, change Ca
 		if err != nil {
 			return nil, err
 		}
-		notice := &CatalogPriceNotice{Retail: true, Impacts: retail}
+		notice := &CatalogPriceNotice{Impacts: retail}
 		for _, id := range ids {
 			page = append(page, catalogNoticeRecipient{ID: id, Price: notice})
 		}
 	}
-	if len(supply) > 0 {
-		ids, err := c.Audience.CatalogSupplyNotificationAudienceAt(ctx, tx, audience.OperatorID, audience.Cursor, change.CreatedAt, catalogNoticeBatch)
-		if err != nil {
-			return nil, err
-		}
-		notice := &CatalogPriceNotice{Impacts: supply}
-		for _, id := range ids {
-			page = append(page, catalogNoticeRecipient{ID: id, Price: notice})
-		}
-	}
-	slices.SortFunc(page, func(a, b catalogNoticeRecipient) int { return strings.Compare(a.ID, b.ID) })
-	page = slices.CompactFunc(page, func(a, b catalogNoticeRecipient) bool { return a.ID == b.ID })
-	return page[:min(len(page), catalogNoticeBatch)], nil
+	return page, nil
 }
 
-func (c ChangeController) noticeImpacts(ctx context.Context, tx *gorm.DB, change CatalogChange, audience catalogChangeAudience) (retail, supply []PriceImpact, err error) {
-	// Older price plans did not capture listing evidence. Preserve their
-	// history without sending any remaining general-audience notices.
-	if len(audience.RetailModels) == 0 && len(audience.SupplyModels) == 0 {
-		return nil, nil, nil
+func (c ChangeController) noticeImpacts(ctx context.Context, tx *gorm.DB, change CatalogChange, audience catalogChangeAudience) (retail []PriceImpact, err error) {
+	if len(audience.RetailModels) == 0 {
+		return nil, nil
 	}
-	if len(audience.RetailImpacts) > 0 && len(audience.SupplyImpacts) > 0 {
-		if json.Unmarshal(audience.RetailImpacts, &retail) != nil || json.Unmarshal(audience.SupplyImpacts, &supply) != nil {
-			return nil, nil, ErrInvalidInput
+	if len(audience.RetailImpacts) > 0 {
+		if json.Unmarshal(audience.RetailImpacts, &retail) != nil {
+			return nil, ErrInvalidInput
 		}
-		return retail, supply, nil
+		return retail, nil
 	}
 	var price PriceVersion
-	var retailModels, supplyModels []string
-	if json.Unmarshal(change.Payload, &price) != nil || json.Unmarshal(audience.RetailModels, &retailModels) != nil || json.Unmarshal(audience.SupplyModels, &supplyModels) != nil {
-		return nil, nil, ErrInvalidInput
+	var models []string
+	if json.Unmarshal(change.Payload, &price) != nil || json.Unmarshal(audience.RetailModels, &models) != nil {
+		return nil, ErrInvalidInput
 	}
-	retail, supply, err = c.Catalog.WithDB(tx).priceNoticeImpacts(ctx, audience.OperatorID, price, retailModels, supplyModels)
+	if price.Scope != c.Catalog.ServiceScope() {
+		return nil, nil
+	}
+	retail, err = c.Catalog.WithDB(tx).priceNoticeImpacts(ctx, audience.OperatorID, price, models)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	retailJSON, _ := json.Marshal(retail)
-	supplyJSON, _ := json.Marshal(supply)
-	err = tx.Table("tokenhub_catalog_change_audiences").Where("change_id=? AND operator_id=?", change.ID, audience.OperatorID).
-		Updates(map[string]any{"retail_impacts": string(retailJSON), "supply_impacts": string(supplyJSON)}).Error
-	return retail, supply, err
+	raw, _ := json.Marshal(retail)
+	err = tx.Table("tokenhub_catalog_change_audiences").Where("change_id=? AND operator_id=?", change.ID, audience.OperatorID).Update("retail_impacts", string(raw)).Error
+	return retail, err
 }
 
 // Run fans out notices independently of the operator's chosen activation time.
@@ -477,7 +449,7 @@ func (c ChangeController) Run(ctx context.Context, limit int) ([]CatalogChange, 
 						return ErrInvalidInput
 					}
 					v.NoticeID = current.ID
-					if e := store.publishPrice(applyCtx, current.OperatorID, v, c.ValidateCoverage); e != nil {
+					if e := store.publishPrice(applyCtx, current.OperatorID, v); e != nil {
 						return e
 					}
 				case "model":

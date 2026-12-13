@@ -17,7 +17,7 @@ func TestPostgresPartnerWalletWritesWithOneConnectionAndClosedStorefront(t *test
 	f := setupPortal(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	operator, actor, brand := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID, f.a.Installation.BrandID
+	operator, actor, brand := createPartnerChannel(t, f), f.a.Installation.OwnerStaffID, f.a.Installation.BrandID
 	status, err := f.a.Organization.GetBusinessStatus(ctx, nil, operator)
 	if err != nil || status.NewPurchase {
 		t.Fatalf("fixture storefront must be closed: %+v, %v", status, err)
@@ -50,6 +50,15 @@ func TestPostgresPartnerWalletWritesWithOneConnectionAndClosedStorefront(t *test
 	}
 	account := registered.Customer.ID
 	credit := params(map[string]string{"customer_id": account, "transaction_id": "credit-1", "amount_atg": "25.5"})
+	if _, e := f.a.partnerWallet(ctx, operator, actor, "wallet.credit", credit, resolve); e == nil {
+		t.Fatal("issued from empty inventory")
+	}
+	if err := f.a.DB.Transaction(func(tx *gorm.DB) error {
+		_, err := f.a.Ledger.MoveStock(ctx, tx, operator, actor, "supply", "supply", uuid.NewString(), "", ledger.MustDecimal("50"))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	out, err := f.a.partnerWallet(ctx, operator, actor, "wallet.credit", credit, resolve)
 	if err != nil {
 		t.Fatal(err)
@@ -76,6 +85,10 @@ func TestPostgresPartnerWalletWritesWithOneConnectionAndClosedStorefront(t *test
 	out, err = f.a.partnerWallet(ctx, operator, actor, "wallet.credit", credit, resolve)
 	if err != nil || out.(ledger.ExternalWalletEntry).EntryID != entry.EntryID || out.(ledger.ExternalWalletEntry).After.AvailableATG.String() != "25.5" {
 		t.Fatalf("credit replay changed its historical snapshot: %+v, %v", out, err)
+	}
+	stock, e := f.a.ATG.Stock(ctx, nil, operator)
+	if e != nil || stock.Available.String() != "49.5" {
+		t.Fatalf("stock not returned on debit or credited twice: %v, %v", stock, e)
 	}
 	get := params(map[string]string{"entry_id": entry.EntryID})
 	if _, err := f.a.partnerWallet(ctx, uuid.NewString(), actor, "wallet.getTransaction", get, resolve); !errors.Is(err, gorm.ErrRecordNotFound) {

@@ -104,7 +104,7 @@ func (s *Service) IssueGrant(ctx context.Context, tx *gorm.DB, in GrantInput) (G
 	if in.OperatorID == "" || in.CustomerID == "" || in.BusinessKey == "" || in.ActorID == "" || in.Reason == "" || in.PaidMoney.Sign() < 0 || in.EffectiveAt.IsZero() || (in.ExpiresAt != nil && !in.ExpiresAt.After(in.EffectiveAt)) {
 		return Grant{}, ErrAmount
 	}
-	allowed := map[string]bool{"paid": true, "package_gift": true, "merchant_gift": true, "kol_gift": true, "registration_gift": true, "manual_gift": true}
+	allowed := map[string]bool{"paid": true, "package_gift": true, "merchant_gift": true, "kol_gift": true, "registration_gift": true, "manual_gift": true, "commission": true}
 	quantities := map[string]Decimal{}
 	total := Zero()
 	for _, source := range in.Sources {

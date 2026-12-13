@@ -12,7 +12,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 )
 
 func TestPostgresSupplierConnectionDeletionRequiresCurrentAuthorizedPreview(t *testing.T) {
@@ -28,10 +27,6 @@ func TestPostgresSupplierConnectionDeletionRequiresCurrentAuthorizedPreview(t *t
 	}
 	const alternateKey = "alternate-key"
 	if _, err := cat.SaveCredential(ctx, operator, alternateKey, alternateKey, "Alternate supplier", "synthetic-alternate-key", true, 0); err != nil {
-		t.Fatal(err)
-	}
-	poolID, err := cat.SaveSubscriptionPool(ctx, operator, catalog.SubscriptionPoolInput{Name: "Subscription pool", Kind: subscriptionauth.Claude, Enabled: true})
-	if err != nil {
 		t.Fatal(err)
 	}
 	const targetModel, alternateModel, publicModel = "target-supplier-model", "alternate-supplier-model", "public-preview-model"
@@ -91,9 +86,6 @@ func TestPostgresSupplierConnectionDeletionRequiresCurrentAuthorizedPreview(t *t
 		if slices.Contains(row["allowed_actions"].([]any), any(deleteSupplierCredentialAction)) != wantDelete {
 			t.Fatal("deletion eligibility did not match credential rows", row)
 		}
-	}
-	if status, _, _ := f.call(t, http.MethodGet, connections+poolID+"/delete-preview", nil, ""); status != http.StatusNotFound {
-		t.Fatalf("preview accepted a subscription account pool, status %d", status)
 	}
 	if status, _, _ := f.call(t, http.MethodPost, deletePath, struct{}{}, ""); status != http.StatusBadRequest {
 		t.Fatalf("deletion without confirmation returned %d", status)

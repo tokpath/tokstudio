@@ -38,10 +38,6 @@ func TestNativeChatBodyPreservesToolsAndStreamingOptions(t *testing.T) {
 	if wire, err := prepareNativeBody(a, r); err != nil || wire != nil {
 		t.Fatalf("raw body escaped the protocol: %s, %v", wire, err)
 	}
-	a.Provider, a.SubscriptionKind = "openai", "codex"
-	if wire, err := prepareNativeBody(a, r); err != nil || wire != nil {
-		t.Fatalf("raw body escaped the subscription gate: %s, %v", wire, err)
-	}
 }
 
 func TestNativeResponseBodyDoesNotSurviveContextExpansion(t *testing.T) {
@@ -163,7 +159,7 @@ func TestNativeMessagesKeepsVendorFieldsOnAnthropic(t *testing.T) {
 			t.Fatal(err)
 		}
 		a := testAttempt("", DefaultBilling(op).Capability(op, false))
-		if in.SupportsProtocolFor("openai", "") {
+		if in.SupportsProtocolFor("openai") {
 			t.Fatal("Messages-only field was admitted to a bridge that would drop it")
 		}
 		a.Provider = "anthropic"
@@ -186,7 +182,7 @@ func TestBridgeAcceptsEmptyToolRequiredWithoutIgnoringUnknownFields(t *testing.T
 			t.Fatal(err)
 		}
 		r, err = ResponsesFromClient(r)
-		if err != nil || !r.SupportsProtocolFor("openai", "") || !strings.Contains(string(r.Params), `"name":"lookup"`) {
+		if err != nil || !r.SupportsProtocolFor("openai") || !strings.Contains(string(r.Params), `"name":"lookup"`) {
 			t.Fatalf("%s conversion returned %s, %v", op, r.Params, err)
 		}
 	}

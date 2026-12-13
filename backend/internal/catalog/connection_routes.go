@@ -167,7 +167,7 @@ func (s CommerceCatalog) checkSupplierConnectionRoute(ctx context.Context, route
 }
 
 func supplierConnectionRouteAllowed(base string, route UpstreamModel) bool {
-	if route.SubscriptionKind != "" || !modelruntime.SameProviderOrigin(base, legacyUpstreamBase(route)) {
+	if !modelruntime.SameProviderOrigin(base, legacyUpstreamBase(route)) {
 		return false
 	}
 	if modelruntime.UsesNativeBaseURL(route.Provider) {

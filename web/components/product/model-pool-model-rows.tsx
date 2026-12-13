@@ -52,7 +52,6 @@ function OpenState({ enabled }: { enabled: boolean }) {
 const routeStrategyLabels: Record<string, string> = {
   priority: "按列表顺序优先",
   lowest_latency: "最低延迟",
-  lowest_cost: "预估最低成本",
 };
 
 const columns = "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.55fr)] sm:px-4";

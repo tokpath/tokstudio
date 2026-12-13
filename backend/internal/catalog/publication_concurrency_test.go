@@ -30,7 +30,7 @@ func TestPublicationAndAdmissionsDoNotWaitForNotificationFanout(t *testing.T) {
 		t.Fatal(err)
 	}
 	scope := PriceScope{Kind: "retail", SellerID: "platform"}
-	if err := s.PublishPrice(t.Context(), "platform", priceAt(uuid.NewString(), scope, now.Add(-time.Hour), "1"), c.ValidateCoverage); err != nil {
+	if err := s.PublishPrice(t.Context(), "platform", priceAt(uuid.NewString(), scope, now.Add(-time.Hour), "1")); err != nil {
 		t.Fatal(err)
 	}
 	blocked := blockedPublicationSink{CatalogNoticeSink: sink, entered: make(chan struct{}), release: make(chan struct{})}

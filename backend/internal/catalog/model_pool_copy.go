@@ -20,6 +20,11 @@ func (s CommerceCatalog) CopyModelPool(ctx context.Context, actor, sourcePoolID,
 	}
 	var count int
 	err := s.mutate(ctx, func(store CommerceCatalog) error {
+		source, err := store.ModelPool(ctx, sourcePoolID)
+		if err != nil {
+			return err
+		}
+		pool.Forwarding, pool.GroupName = source.Forwarding, source.GroupName
 		models, err := store.AdminModelsInPoolPage(ctx, actor, sourcePoolID, "", "", 0, false)
 		if err != nil {
 			return err

@@ -30,7 +30,7 @@ type CustomerLifecycleHandler interface {
 	Close(context.Context, *gorm.DB, CustomerLifecycleInput) error
 }
 
-var CustomerClosureRequirements = []string{"in_flight", "pending_usage", "pending_receipts", "money_balance", "commission_frozen", "commission_available", "payouts", "pending_offsets", "disputes", "remaining_paid_grants", "remaining_external_atg", "remaining_gifts"}
+var CustomerClosureRequirements = []string{"in_flight", "pending_usage", "pending_receipts", "commission_atg", "remaining_paid_grants", "remaining_external_atg", "remaining_gifts"}
 
 func customerCanAuthenticate(status string) bool {
 	return status == "active" || status == "stopped" || status == "closing"
@@ -87,7 +87,7 @@ func (s *Service) customerLifecycle(ctx context.Context, tx *gorm.DB, in Custome
 		case "active":
 			if c.Status != "stopped" {
 				return ErrConflict
-			} // Keys and renewal require explicit re-enablement.
+			} // Keys require explicit re-enablement.
 		case "closing":
 			if c.Status != "active" && c.Status != "stopped" {
 				return ErrConflict
@@ -182,7 +182,7 @@ type ScopeFreezeInput struct {
 
 func freezeAction(action string) bool {
 	switch action {
-	case "registration", "new_purchase", "renewal", "model_usage", "activity", "withdrawal", "balance_withdrawal", "customer_login", "all_new_business":
+	case "registration", "new_purchase", "model_usage", "activity", "withdrawal", "customer_login", "all_new_business":
 		return true
 	}
 	return false
@@ -256,7 +256,7 @@ func (s *Service) RequireUnfrozen(ctx context.Context, tx *gorm.DB, brand, opera
 	}
 	actions := []string{action}
 	switch action {
-	case "registration", "new_purchase", "renewal", "model_usage", "activity":
+	case "registration", "new_purchase", "model_usage", "activity":
 		actions = append(actions, "all_new_business")
 	}
 	q := s.dbFor(ctx, tx).Model(&ScopeFreeze{}).Where("enabled=true AND action IN ?", actions)
@@ -287,7 +287,7 @@ func (s *Service) RequireCustomerAction(ctx context.Context, tx *gorm.DB, custom
 		return ErrForbidden
 	}
 	switch action {
-	case "new_purchase", "renewal", "model_usage", "activity":
+	case "new_purchase", "model_usage", "activity":
 		if c.Status != "active" {
 			return ErrBusinessClosed
 		}

@@ -16,16 +16,15 @@ func (a *Application) canEditBillingTemplates(ctx context.Context, tx *gorm.DB, 
 	return operator == a.Installation.OperatorID && a.Organization.RequirePermission(ctx, tx, actor, operator, "catalog.manage") == nil
 }
 
-// The workspace shows the operator's own retail and direct supply books. It
-// never exposes the parent's other prices, supplier costs or credentials.
+// All authorized operators read the same service prices. Historical supply books are excluded.
 func (a *Application) pricingBooks(ctx context.Context, operator string, modelIDs []string, at time.Time) ([]catalog.PriceVersion, error) {
 	var rows []struct{ Definition json.RawMessage }
 	e := a.DB.WithContext(ctx).Raw(`SELECT definition FROM tokenhub_model_price_versions
-WHERE definition->'scope'->>'seller_id'=? AND public_model_id IN ? AND (effective_at>? OR id IN (
+WHERE scope_key=? AND public_model_id IN ? AND (effective_at>? OR id IN (
  SELECT DISTINCT ON (scope_key,public_model_id,layer) id FROM tokenhub_model_price_versions
- WHERE definition->'scope'->>'seller_id'=? AND public_model_id IN ? AND effective_at<=?
+ WHERE scope_key=? AND public_model_id IN ? AND effective_at<=?
  ORDER BY scope_key,public_model_id,layer,effective_at DESC,id DESC))
-ORDER BY effective_at DESC,id DESC`, operator, modelIDs, at, operator, modelIDs, at).Scan(&rows).Error
+ORDER BY effective_at DESC,id DESC`, a.Catalog.ServiceScope().Key(), modelIDs, at, a.Catalog.ServiceScope().Key(), modelIDs, at).Scan(&rows).Error
 	if e != nil {
 		return nil, e
 	}
@@ -85,16 +84,8 @@ func (a *Application) pricingWorkspaceModels(ctx context.Context, op organizatio
 	}
 	var changes []catalog.CatalogChange
 	if e = a.DB.WithContext(ctx).Where("operator_id=? AND resource_id IN ? AND state IN ?",
-		op.ID, append(modelIDs, "*"), []string{"announcing", "announced"}).Order("created_at DESC,id").Find(&changes).Error; e != nil {
+		a.Installation.OperatorID, append(modelIDs, "*"), []string{"announcing", "announced"}).Order("created_at DESC,id").Find(&changes).Error; e != nil {
 		return nil, e
-	}
-	children, e := a.Organization.Children(ctx, nil, op.ID)
-	if e != nil {
-		return nil, e
-	}
-	names := map[string]string{}
-	for _, child := range children {
-		names[child.ID] = child.Name
 	}
 	items := []any{}
 	for _, model := range models {
@@ -131,13 +122,7 @@ func (a *Application) pricingWorkspaceModels(ctx context.Context, op organizatio
 		pricedScopes := map[string]bool{}
 		overrides := map[string]bool{}
 		bookEntry := func(price catalog.PriceVersion, status string) gin.H {
-			name := "客户零售价"
-			if price.Scope.Kind == "supply" {
-				name = names[price.Scope.BuyerID]
-				if name == "" {
-					name = "直属下级"
-				}
-			}
+			name := "统一调用价"
 			return gin.H{"name": name, "status": status, "price": price}
 		}
 		for _, price := range books {
@@ -187,7 +172,7 @@ func (a *Application) pricingWorkspaceModels(ctx context.Context, op organizatio
 					return nil, err
 				}
 				for _, price := range prices {
-					if price.Scope.SellerID != op.ID {
+					if price.Scope != a.Catalog.ServiceScope() {
 						continue
 					}
 					book := bookEntry(price, "scheduled")
@@ -201,7 +186,7 @@ func (a *Application) pricingWorkspaceModels(ctx context.Context, op organizatio
 		}
 		v["price_books"], v["pending_changes"] = entries, pending
 		if includeInheritance {
-			inherited, err := a.inheritedModelPrices(ctx, op, model, names, overrides, now, pricedScopes)
+			inherited, err := a.inheritedModelPrices(ctx, model, overrides, now, pricedScopes)
 			if err != nil {
 				return nil, err
 			}

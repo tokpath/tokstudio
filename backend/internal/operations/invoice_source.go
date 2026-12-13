@@ -2,45 +2,26 @@ package operations
 
 import (
 	"context"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"errors"
+
 	"gorm.io/gorm"
 )
 
-// Receipt adjustments remain a projection of external payment facts. They do
-// not determine invoice capacity for later purchases funded from a wallet.
-type ReceiptAdjustment struct {
-	ReceiptID      string         `json:"receipt_id"`
-	RemovedMoney   ledger.Decimal `json:"removed_money"`
-	ReviewRequired bool           `json:"review_required"`
-	Reference      string         `json:"reference"`
-}
-type ReceiptAdjustments interface {
-	InvoiceReceiptAdjustments(context.Context, *gorm.DB, string, []string) ([]ReceiptAdjustment, error)
-}
-type PartyReceiptAdjustments interface {
-	InvoicePartyReceiptAdjustments(context.Context, *gorm.DB, string, string, []string) ([]ReceiptAdjustment, error)
-}
-type OrderInvoiceAdjustments interface {
-	InvoiceOrderReview(context.Context, *gorm.DB, string, string, string) (bool, error)
-}
-type CommerceInvoiceSource struct {
-	Commerce    *commerce.Service
-	Adjustments OrderInvoiceAdjustments
-}
+var ErrInvoiceCurrency = errors.New("invoice: purchases must have the same currency")
 
-func (d CommerceInvoiceSource) InvoiceBasis(ctx context.Context, tx *gorm.DB, operator, customer, order string) (InvoiceBasis, error) {
-	out := InvoiceBasis{OrderID: order}
-	if d.Commerce == nil || d.Adjustments == nil {
-		return out, ErrNotReady
-	}
-	purchase, e := d.Commerce.InvoicePurchase(ctx, tx, operator, customer, order)
-	if e != nil {
-		return out, e
-	}
-	out.EligibleMoney = purchase.DueMoney
-	out.ReviewRequired = purchase.Status != "completed"
-	review, e := d.Adjustments.InvoiceOrderReview(ctx, tx, operator, "customer", order)
-	out.ReviewRequired = out.ReviewRequired || review
-	return out, e
+type ATGInvoiceSource struct{}
+
+// Invoice only what the buyer paid, in the original currency. Lock the source
+// through submission so that reversing a supply and issuing cannot race.
+func (ATGInvoiceSource) InvoiceBasis(ctx context.Context, tx *gorm.DB, operator, customer, order string) (InvoiceBasis, error) {
+	var out InvoiceBasis
+	err := tx.WithContext(ctx).Raw(`SELECT id AS order_id, amount AS eligible_money, currency
+ FROM atg_orders WHERE id=? AND operator_id=? AND customer_id=? AND status='completed' FOR SHARE`, order, operator, customer).Scan(&out).Error
+	return out, err
+}
+func (ATGInvoiceSource) ProcurementInvoiceBasis(ctx context.Context, tx *gorm.DB, supplier, buyer, order string) (InvoiceBasis, error) {
+	var out InvoiceBasis
+	err := tx.WithContext(ctx).Raw(`SELECT id AS order_id,amount AS eligible_money,currency
+ FROM atg_supplies WHERE id=? AND supplier_id=? AND buyer_id=? AND reversed_at IS NULL FOR SHARE`, order, supplier, buyer).Scan(&out).Error
+	return out, err
 }

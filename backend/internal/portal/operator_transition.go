@@ -45,19 +45,16 @@ func channelCommandAllowed(state, path string) bool {
 		action = parts[len(parts)-1]
 	}
 	switch resource {
-	case "plans", "pricing", "marketing", "commissions", "gifts", "coverage", "alerts", "branding", "channel-themes", "domains", "payment-methods", "payment-quotes", "mail", "contracts", "exits", "business-status", "takeovers":
+	case "pricing", "model-pools", "marketing", "commissions", "gifts", "branding", "channel-themes", "domains", "mail", "exits", "business-status", "takeovers", "partner-keys":
 		return false
-	case "procurement":
-		return state != "completed" && contains([]string{"cancel", "cancel_authorization", "query_payment"}, action)
-	case "customers", "customer-context", "orders", "order-context", "requests":
+	case "atg":
+		return action == "resolve" || state != "completed" && (action == "receive" || action == "payouts")
+	case "customers", "customer-context", "requests":
 		return state != "completed"
-	case "payments":
-		// A stopped business may still verify a historical receipt or record its fee.
-		return action != ""
 	case "notifications":
 		return action == "read" || action == "read-all"
 	}
-	// Historical invoices, refunds, evidence, reports and staff access remain
+	// Historical invoices, evidence, reports and staff access remain
 	// subject to their original permissions and exact record ownership checks.
 	return true
 }
@@ -87,6 +84,11 @@ func (a *Application) operatorTransitionGuard(c *gin.Context) {
 	op, e := a.Organization.GetOperator(c.Request.Context(), nil, c.Param("operatorId"))
 	if e != nil {
 		handleError(c, e)
+		c.Abort()
+		return
+	}
+	if !a.canEnterStaffBrand(brand(c).ID, op.BrandID) {
+		handleError(c, organization.ErrForbidden)
 		c.Abort()
 		return
 	}

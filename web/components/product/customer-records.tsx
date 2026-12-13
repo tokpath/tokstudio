@@ -2,28 +2,25 @@
 import { billingLabel } from "@/lib/model-billing";
 import { useI18n } from "@/components/i18n";
 import { localizeNumberText } from "@/lib/i18n";
-import { customerOrderRecordHref, customerOrderSection, type CustomerOrderSection } from "@/lib/customer-order-navigation";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
-import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Search } from "lucide-react";
-import { downloadCSV, request } from "@/lib/api-client";
-import { collection, OrderSchema, RequestSchema } from "@/lib/contracts";
+import { useSearchParams } from "next/navigation";
+import { useEffect,useId,useRef,useState } from "react";
+import { useIsFetching,useQuery,useQueryClient } from "@tanstack/react-query";
+import { ArrowRight,Search } from "lucide-react";
+import { downloadCSV,request } from "@/lib/api-client";
+import { collection,RequestSchema } from "@/lib/contracts";
 import { compareDecimal } from "@/lib/decimal";
-import { customerRequestReason, pendingRequestStatuses as inFlight } from "@/lib/customer-request";
-import { customerOrderStatus, customerOrderStatusLabels, paymentDeadlinePassed } from "@/lib/customer-order-status";
+import { customerRequestReason,pendingRequestStatuses as inFlight } from "@/lib/customer-request";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, statusLabels, Table, When } from "./shared";
-import { ContextHelp, CopyButton, DetailPairs, useOrderDeadlineClock } from "./customer-ui";
+import { Empty,ErrorPanel,Heading,Loading,Money,Notice,Status,statusLabels,Table,When } from "./shared";
+import { ContextHelp,CopyButton,DetailPairs } from "./customer-ui";
 import { CustomerDrawer } from "./customer-drawer";
 import { useProduct } from "./context";
 import { modelTerm } from "./customer-models";
-import { CancelUnpaidOrder, PaymentAction } from "./customer-plans";
 import { CustomerRequestResult } from "./customer-request-result";
-import { ReportPeriod, monthRange, type ReportRange } from "./report-period";
+import { ReportPeriod,monthRange,type ReportRange } from "./report-period";
 import { resourceViewerKey } from "./resource-page-query";
 
 export function useCursor(namespace: string) {
@@ -55,68 +52,7 @@ export function useCustomerRecord() {
     window.history.replaceState(null, "", url);
   }] as const;
 }
-export function CustomerOrders() {
-  const { t } = useI18n();
-  const paging = useCursor("orders"), [selected, setSelected] = useCustomerRecord();
-  const data = useQuery({ queryKey: ["orders", paging.cursor, paging.search], queryFn: ({signal}) => request(paging.path("/api/v1/me/orders"), collection(OrderSchema), {signal}), refetchInterval: query => query.state.data?.items.some(item => ["pending", "pending_payment", "partially_paid", "paid", "paid_pending_delivery", "pending_verification"].includes(item.status)) ? 5000 : false });
-  const now = useOrderDeadlineClock(data.data?.items.flatMap(item => [item.expires_at, item.payment_action?.payment_quote?.expires_at]) || []);
-  return <>
-    <Heading title={t("订单与到账")} description={t("从付款到交付，核对每笔套餐购买和续费。已收款未交付时继续处理原订单。余额充值记录在充值页面查看。")} actions={<Button asChild><Link href="/workspace/plans">{t("购买套餐")}</Link></Button>} />
-    <RecordSearch paging={paging} placeholder={t("搜索订单编号、订单类型或状态")} statuses={["pending_payment", "paid_pending_delivery", "fulfilled", "pending_verification", "expired", "refunded"]} statusNames={customerOrderStatusLabels} hint={t("查询套餐购买和续费；选择状态会替换当前关键词。")} />
-    <OrderDetailDrawer section="orders" orderID={selected} onClose={setSelected} />
-    {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={paging.search ? t("没有找到匹配订单") : t("还没有购买记录")}>{paging.search ? t("检查订单编号或清除搜索后重试。") : <><p>{t("购买套餐后，订单会显示在这里。余额充值记录在充值页面查看。")}</p><Button asChild variant="outline" className="mt-4"><Link href="/workspace/plans">{t("查看可购买套餐")}</Link></Button></>}</Empty> : <div className="space-y-3">
-      {data.data.items.map(item => {
-        const status = customerOrderStatus(item, now);
-        const deadlinePassed = paymentDeadlinePassed(item, now);
-        const canContinuePayment = ["pending", "pending_payment", "awaiting_payment"].includes(status) && !deadlinePassed;
-        return <Card key={item.id} className={item.id === selected ? "border-brand" : ""}>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="font-medium">{item.plan_name || t("套餐订单")}</h2>
-              <p className="mt-2 break-all font-mono text-xs text-ink-mute">{item.id}</p>
-              <p className="mt-2 text-xs text-ink-secondary">{item.operator_name} · <When value={item.created_at} /></p>
-            </div>
-            <Status value={status} labels={customerOrderStatusLabels} />
-          </div>
-          <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-hairline pt-4">
-            <div className="flex flex-wrap gap-x-8 gap-y-3">
-              <div><p className="mb-1 text-xs text-ink-mute">{t("订单本金")}</p><Money value={item.amount_money} unit={item.monetary_snapshot?.currency || "MONEY"} /></div>
-              <div><p className="mb-1 text-xs text-ink-mute">{t("已核实本金")}</p><Money value={item.paid_money} unit={item.monetary_snapshot?.currency || "MONEY"} /></div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {item.cancel_allowed && !deadlinePassed && !item.has_verified_receipt && <CancelUnpaidOrder orderID={item.id} onCancelled={() => { setSelected(item.id); void data.refetch(); }} />}
-              <Button variant="outline" size="sm" onClick={() => setSelected(item.id)}>{canContinuePayment ? t("继续付款 / 查看详情") : t("查看订单详情")}<ArrowRight /></Button>
-            </div>
-          </div>
-        </Card>;
-      })}
-    </div>}
-    <CursorControls paging={paging} next={data.data?.next_cursor} />
-    <div className="mt-6"><ContextHelp title={t("付款成功后为什么还未到账")}><p>{t("足额付款和资产交付是两个步骤。请先刷新原订单记录；已收款未交付不需要重新支付。金额、时间或币种存在差异时，经营方将保留异常记录继续核实。")}</p></ContextHelp></div>
-  </>;
-}
-export function OrderDetailDrawer({ section, orderID, onClose }: { section: CustomerOrderSection; orderID?: string; onClose: () => void }) {
-  const { t } = useI18n();
-  const router = useRouter();
-  const detail = useQuery({ queryKey: ["order-detail", orderID], queryFn: ({ signal }) => request(`/api/v1/me/orders/${encodeURIComponent(orderID || "")}`, OrderSchema, { signal }), enabled: !!orderID });
-  const order = detail.data;
-  const destination = order && customerOrderSection(order.kind) !== section ? customerOrderRecordHref(order.kind, order.id) : undefined;
-  useEffect(() => {
-    if (destination) router.replace(destination);
-  }, [destination, router]);
-  if (!orderID || destination) return null;
-  const topup = section === "topups";
-  const description = detail.isPending ? t("正在加载当前记录…") : topup ? t("结算币种 余额充值") : t("从付款到交付，核对每笔套餐购买和续费。已收款未交付时继续处理原订单。余额充值记录在充值页面查看。");
-  return <CustomerDrawer title={t("订单详情")} description={description} close={onClose} closeLabel={t("收起详情")}>
-    {detail.isPending ? <Loading /> : detail.isError ? <ErrorPanel error={detail.error} retry={() => void detail.refetch()} /> : order && <PaymentAction key={order.id} order={order} />}
-    {order && <div className="mt-5 flex flex-wrap gap-5 text-sm text-brand-emphasis">
-      <a href={`/api/v1/me/orders/${encodeURIComponent(order.id)}/voucher/order`} className="underline" download>{t("下载订单凭证")}</a>
-      {order.receipt_voucher_available && <a href={`/api/v1/me/orders/${encodeURIComponent(order.id)}/voucher/receipt`} className="underline" download>{t("下载收款凭证")}</a>}
-    </div>}
-    <div className="mt-5 flex flex-wrap gap-5 border-t border-hairline pt-5 text-sm text-brand-emphasis">{!topup && <><Link href="/workspace/credit-sources" className="underline">{t("额度与到期记录")}</Link><Link href="/workspace/invoices" className="underline">{t("开票与交易凭证")}</Link></>}<Link href="/workspace/refunds" className="underline">{t("余额提现")}</Link></div>
-  </CustomerDrawer>;
-}
-const creditSourceLabels: Record<string, string> = { paid: "购买额度", purchase: "购买额度", purchased: "购买额度", package_gift: "套餐赠送", plan_gift: "套餐赠送", merchant_gift: "经营方赠送", operator_gift: "经营方赠送", kol_gift: "KOL 赠送", registration_gift: "注册赠送", manual_gift: "独立赠送", gift: "赠送额度" };
+const creditSourceLabels: Record<string, string> = { commission: "佣金转入调用余额", external_atg: "外部 ATG", paid: "购买额度", purchase: "购买额度", purchased: "购买额度", package_gift: "套餐赠送", plan_gift: "套餐赠送", merchant_gift: "经营方赠送", operator_gift: "经营方赠送", kol_gift: "KOL 赠送", registration_gift: "注册赠送", manual_gift: "独立赠送", gift: "赠送额度" };
 function CustomerStatement() {
   const { t } = useI18n();
   const [range] = useState(monthRange);
@@ -168,7 +104,26 @@ export function CustomerRequests() {
       }}>
       {detail.isPending ? <Loading /> : detail.isError ? <ErrorPanel error={detail.error} requestIdLabel="HTTP 追踪编号" retry={() => void detail.refetch()} /> : <RequestDetail key={JSON.stringify([viewer, detail.data.id])} item={detail.data} />}
     </CustomerDrawer>}
-    {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} requestIdLabel="HTTP 追踪编号" retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={paging.search ? t("没有找到匹配请求") : t("还没有模型调用")}>{paging.search ? t("检查请求编号或清除搜索后重试。") : <div className="mt-4 flex flex-wrap justify-center gap-3"><Button asChild variant="outline"><Link href="/workspace/models">{t("接入应用")}</Link></Button><Button asChild><Link href="/workspace/playground">{t("体验模型")}</Link></Button></div>}</Empty> : <div className="space-y-3">{data.data.items.map(item => <Card key={item.id} className={item.id === selected ? "border-brand" : ""}><div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><h2 className="break-all font-medium">{item.model_id}</h2><p className="mt-2 text-xs text-ink-secondary">{item.key_name} · {item.source && <>{t(item.source === "playground" ? "网页体验" : "API 调用")} · </>}<When value={item.created_at} /></p><p className="mt-2 break-all font-mono text-xs text-ink-mute">{item.id}</p></div><Status value={item.status} /></div><div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-hairline pt-4"><div className="flex flex-wrap gap-x-8 gap-y-3"><div><p className="mb-1 text-xs text-ink-mute">{t("实际净扣费")}</p><Money value={item.net_charged_atg ?? item.charged_atg} /></div><div><p className="mb-1 text-xs text-ink-mute">{t("在途预占")}</p><Money value={item.held_atg} /></div></div><Button size="sm" variant="outline" onClick={event => { detailTrigger.current = { id: item.id, button: event.currentTarget }; setSelected(item.id); }}>{t("费用明细与结果")}<ArrowRight /></Button></div>{item.reason && <p className="mt-3 text-xs leading-6 text-hold">{t(customerRequestReason(item.reason, item.status))}</p>}</Card>)}</div>}<CursorControls paging={paging} next={data.data?.next_cursor} /><div className="mt-6"><ContextHelp title={t("预占、实际费用与内容保留")}><p>{t("预占是请求执行中的临时占用，实际结算后释放差额；重复查询或取得同一结果不会新增调用费。模型价格在受理时锁定，账单保留元数据及纠正关联。")}</p><p>{t("不提供长期会话或请求内容存储。暂存结果请在显示期限内取得，到期清理不会撤销已正确发生的费用。")}</p></ContextHelp></div></>;
+    {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} requestIdLabel="HTTP 追踪编号" retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={paging.search ? t("没有找到匹配请求") : t("还没有模型调用")}>{paging.search ? t("检查请求编号或清除搜索后重试。") : <div className="mt-4 flex flex-wrap justify-center gap-3"><Button asChild variant="outline"><Link href="/workspace/models">{t("接入应用")}</Link></Button><Button asChild><Link href="/workspace/playground">{t("体验模型")}</Link></Button></div>}</Empty> : <Card className="divide-y divide-hairline !py-0">
+        {data.data.items.map(item => <article key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 text-sm lg:grid-cols-[minmax(0,1fr)_minmax(6rem,auto)_minmax(7rem,auto)_auto]">
+          <div className="min-w-0">
+            <h2 className="break-all font-medium">{item.model_id}</h2>
+            <p className="mt-1 break-words text-xs text-ink-secondary">
+             {item.key_name} · {item.source && <>{t(item.source === "playground" ? "网页体验" : "API 调用")} · </>}<When value={item.created_at}/>
+            </p>
+            <p className="mt-1 break-all font-mono text-[11px] text-ink-mute">{item.id}</p>
+          </div>
+          <div className="text-right lg:text-left"><Status value={item.status}/></div>
+          <div className="min-w-0 tabular-nums lg:text-right">
+            <p className="mb-1 text-xs text-ink-mute">{t("实际净扣费")}</p>
+            <Money value={item.net_charged_atg ?? item.charged_atg}/>
+            {compareDecimal(item.held_atg,"0")>0 && <p className="mt-1 text-xs text-hold">{t("在途预占")} <Money value={item.held_atg}/></p>}
+          </div>
+          <Button size="sm" variant="outline" className="max-w-40 justify-self-end" onClick={event => { detailTrigger.current = { id: item.id, button: event.currentTarget }; setSelected(item.id); }}>{t("费用明细与结果")}<ArrowRight /></Button>
+          {item.reason && <p className="col-span-full text-xs leading-5 text-hold">{t(customerRequestReason(item.reason, item.status))}</p>}
+        </article>)}
+      </Card>}
+   <CursorControls paging={paging} next={data.data?.next_cursor} /><div className="mt-6"><ContextHelp title={t("预占、实际费用与内容保留")}><p>{t("预占是请求执行中的临时占用，实际结算后释放差额；重复查询或取得同一结果不会新增调用费。模型价格在受理时锁定，账单保留元数据及纠正关联。")}</p><p>{t("不提供长期会话或请求内容存储。暂存结果请在显示期限内取得，到期清理不会撤销已正确发生的费用。")}</p></ContextHelp></div></>;
 }
 const cacheWritePriceBasisLabels = {
   cache_write_unified: "统一缓存写入价",
@@ -198,7 +153,7 @@ function RequestDetail({ item }: { item: ReturnType<typeof RequestSchema.parse> 
         { label: t("金额"), cell: component => <Money value={component.amount_atg} /> },
       ]} /> : <p className="text-sm text-ink-mute">{inFlight.includes(item.status) ? t("请求仍在处理，结算后展示计量及价格依据。") : t("该请求尚无计量明细。")}</p>}
     </section>
-    <section><h3 className="mb-3 text-sm font-semibold">{t("扣减了哪些额度")}</h3>{item.allocations?.length ? <div className="space-y-3">{item.allocations.map((allocation, index) => { const orderID = allocation.source_name.startsWith("订单 ") ? allocation.source_name.slice(3) : undefined; return <div key={`${allocation.source_name}:${index}`} className="rounded-control border border-hairline p-4"><div className="flex flex-wrap justify-between gap-3"><p className="break-all text-sm">{orderID || allocation.source_name.startsWith("权益来源 ") ? t(allocation.source_name) : allocation.source_name}</p><Money value={allocation.amount_atg} /></div><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-secondary">{allocation.sources?.length ? allocation.sources.map((source, i) => <span key={i}>{t(creditSourceLabels[source.kind] || source.kind)} <Money value={source.amount_atg} /></span>) : <span>{allocation.kind.split(" + ").map(kind => t(creditSourceLabels[kind] || kind)).join(" + ")}</span>}<span>{t("有偿基数")} <Money value={allocation.paid_basis_money} unit="MONEY" /></span></div>{orderID && <Link href={`/workspace/orders?record=${encodeURIComponent(orderID)}`} className="mt-3 inline-block text-xs text-brand-emphasis underline">{t("查看来源订单与交付")}</Link>}</div>; })}</div> : <p className="text-sm text-ink-mute">{t("尚无额度扣减来源记录。")}</p>}</section>
+    <section><h3 className="mb-3 text-sm font-semibold">{t("扣减了哪些额度")}</h3>{item.allocations?.length ? <div className="space-y-3">{item.allocations.map((allocation, index) => { const orderID = allocation.source_name.startsWith("订单 ") ? allocation.source_name.slice(3) : undefined; return <div key={`${allocation.source_name}:${index}`} className="rounded-control border border-hairline p-4"><div className="flex flex-wrap justify-between gap-3"><p className="break-all text-sm">{orderID || allocation.source_name==="外部 ATG" || allocation.source_name.startsWith("权益来源 ") ? t(allocation.source_name) : allocation.source_name}</p><Money value={allocation.amount_atg} /></div><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-secondary">{allocation.sources?.length ? allocation.sources.map((source, i) => <span key={i}>{t(creditSourceLabels[source.kind] || source.kind)} <Money value={source.amount_atg} /></span>) : <span>{allocation.kind.split(" + ").map(kind => t(creditSourceLabels[kind] || kind)).join(" + ")}</span>}</div>{orderID && <Link href={`/workspace/orders?record=${encodeURIComponent(orderID)}`} className="mt-3 inline-block text-xs text-brand-emphasis underline">{t("查看来源订单与交付")}</Link>}</div>; })}</div> : <p className="text-sm text-ink-mute">{t("尚无额度扣减来源记录。")}</p>}</section>
     {(item.result_url || item.result_expires_at || ["completed", "succeeded"].includes(item.status)) && <CustomerRequestResult requestID={item.id} resultURL={item.result_url} expiresAt={item.result_expires_at} />}
   </div>;
 }

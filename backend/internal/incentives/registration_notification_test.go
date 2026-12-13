@@ -33,7 +33,7 @@ func TestPostgresRegistrationDeliveryNotifiesOnlyRewardRecipients(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
 			policy, err = f.s.SetPolicy(f.ctx, nil, f.owner, f.operator, PolicyInput{
-				ExpectedVersion: policy.Version, ThresholdMoney: d("60"), RewardValiditySeconds: 3600,
+				ExpectedVersion: policy.Version, ThresholdATG: d("60"),
 				InviteeATG: d(tc.inviteeATG), InviterATG: d(tc.inviterATG),
 			})
 			if err != nil {
@@ -50,8 +50,12 @@ func TestPostgresRegistrationDeliveryNotifiesOnlyRewardRecipients(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := f.s.PrepareRegistrationPromise(f.ctx, nil, v.Intent); err != nil {
+			promise, err := f.s.PrepareRegistrationPromise(f.ctx, nil, v.Intent)
+			if err != nil {
 				t.Fatal(err)
+			}
+			if tc.qualifiedInviter && (!promise.InviterATG.IsZero() || promise.CoverageReference != "") {
+				t.Fatal("an existing KOL should not reserve inventory for an ordinary inviter gift")
 			}
 			if _, err := f.org.VerifyEmail(f.ctx, nil, v.Intent.ID, v.VerificationToken); err != nil {
 				t.Fatal(err)

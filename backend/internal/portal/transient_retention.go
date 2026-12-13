@@ -30,9 +30,6 @@ func (a *Application) purgeExpiredTransientPortalData(ctx context.Context, at ti
 			OR scope LIKE 'password-reset-code:%' OR scope LIKE 'password-reset-resend:%'
 			OR scope LIKE 'mail-test:%')
 			ORDER BY created_at,scope,business_key LIMIT ? FOR UPDATE SKIP LOCKED)`, at.Add(-verificationResendWindow-verificationCodeLifetime), limit).Error,
-		db.Exec(`DELETE FROM portal_commands WHERE (scope,business_key) IN (
-			SELECT scope,business_key FROM portal_commands WHERE scope LIKE 'subscription-oauth:%' AND created_at<=?
-			ORDER BY created_at,scope,business_key LIMIT ? FOR UPDATE SKIP LOCKED)`, at.Add(-10*time.Minute), limit).Error,
 		db.Exec(`UPDATE portal_commands SET response=(response-'access_url') || jsonb_build_object('message','此邀请链接已失效。若对方尚未加入，请重新邀请。')
 			WHERE (scope,business_key) IN (SELECT scope,business_key FROM portal_commands
 			WHERE (scope LIKE 'staff-invite:%' OR scope LIKE 'first-owner-invite:%')
@@ -66,7 +63,5 @@ func (a *Application) purgeExpiredTransientPortalData(ctx context.Context, at ti
 			SELECT id FROM organization_google_states WHERE expires_at<=? ORDER BY expires_at,id LIMIT ? FOR UPDATE SKIP LOCKED)`, at, limit).Error,
 		db.Exec(`DELETE FROM organization_google_tests WHERE id IN (
 			SELECT id FROM organization_google_tests WHERE expires_at<=? ORDER BY expires_at,id LIMIT ? FOR UPDATE SKIP LOCKED)`, at, limit).Error,
-		db.Exec(`DELETE FROM portal_subscription_oauth WHERE state_hash IN (
-			SELECT state_hash FROM portal_subscription_oauth WHERE expires_at<=? ORDER BY expires_at,state_hash LIMIT ? FOR UPDATE SKIP LOCKED)`, at, limit).Error,
 	)
 }

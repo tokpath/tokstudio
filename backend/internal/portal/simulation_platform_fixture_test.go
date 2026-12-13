@@ -53,12 +53,7 @@ func (f *testApp) seedPlatformSimulation(t *testing.T, lab string) map[string]an
 	}
 	oem := create(organization.OEM, "平台品牌仿真OEM")
 	channel := create(organization.Channel, "平台品牌仿真渠道")
-	f.registered(t, "platform-customer@simulation.test")
-	f.login(t, "customer", "platform-customer@simulation.test", "customer-password-test")
-	status, me, _ := f.call(t, "GET", "/v1/auth/me", nil, "")
-	mustOK(t, status, me)
-	customer := map[string]any{"id": me["customer"].(map[string]any)["id"], "email": "platform-customer@simulation.test", "password": "customer-password-test"}
-	return map[string]any{"operator_id": op, "tech": tech, "brand": brand, "restricted": restricted, "customer": customer, "oem_id": oem.ID, "oem_brand_id": oem.BrandID, "channel_id": channel.ID, "model_id": "simulation-chat-" + uuid.NewString(), "route_id": uuid.NewString(), "lab_url": lab, "invite_email": "platform-invited@simulation.test"}
+	return map[string]any{"operator_id": op, "tech": tech, "brand": brand, "restricted": restricted, "oem_id": oem.ID, "oem_brand_id": oem.BrandID, "channel_id": channel.ID, "model_id": "simulation-chat-" + uuid.NewString(), "route_id": uuid.NewString(), "lab_url": lab, "invite_email": "platform-invited@simulation.test"}
 }
 
 func TestPostgresStaffWorkspaceIdentifiesPeopleAndOffersNamedInvitationRoles(t *testing.T) {

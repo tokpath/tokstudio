@@ -59,7 +59,7 @@ const playgroundErrorMessages: Record<string, string> = {
   playground_key_required: "请选择用于网页体验的 API Key。",
   playground_key_unavailable: "所选 API Key 已不可用，请重新选择或前往 Key 管理。",
   playground_model_not_allowed: "所选 API Key 无权调用此模型，请调整模型范围或选择其他 Key。",
-  insufficient_asset: "可用调用额度不足，请查看额度或购买套餐。",
+  insufficient_asset: "可用额度不足，请查看余额或购买 ATG。",
   pending_configuration: "相关能力尚未完成配置或验证，请联系当前经营方",
   route_unavailable: "模型暂时不可用，请稍后重试。",
   admission_unavailable: "模型暂时不可用，请稍后重试。",

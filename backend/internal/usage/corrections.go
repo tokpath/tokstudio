@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -39,15 +38,14 @@ type ChargeCorrection struct {
 func (ChargeCorrection) TableName() string { return "usage_charge_corrections" }
 
 // CorrectCustomerCharge corrects the retail charge and original Key window.
-// It cannot fabricate a procurement refund: supplier billing corrections are
-// approved separately by the responsible seller against its original charge.
-func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in ChargeCorrectionInput, commissions *incentives.Service) (ChargeCorrection, error) {
+// A usage correction does not change the purchase or the resulting commission.
+func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in ChargeCorrectionInput) (ChargeCorrection, error) {
 	var out ChargeCorrection
-	if !in.AmountATG.Valid() || in.AmountATG.Sign() <= 0 || in.BusinessKey == "" || len(in.BusinessKey) > 150 || in.Evidence == "" || commissions == nil {
+	if !in.AmountATG.Valid() || in.AmountATG.Sign() <= 0 || in.BusinessKey == "" || len(in.BusinessKey) > 150 || in.Evidence == "" {
 		return out, ErrConflict
 	}
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
-		if e := s.Organization.RequirePermission(ctx, t, in.ActorID, in.OperatorID, "refunds.manage"); e != nil {
+		if e := s.Organization.RequirePermission(ctx, t, in.ActorID, in.OperatorID, "payments.manage"); e != nil {
 			return e
 		}
 		var req Request
@@ -59,12 +57,6 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 			return e
 		}
 		if _, e = s.Organization.LockOwnership(ctx, t, req.CustomerID, in.OperatorID, own.Version); e != nil {
-			return e
-		}
-		if e = s.Cooperation.Lock(ctx, t, in.OperatorID); e != nil {
-			return e
-		}
-		if e = commissions.LockBusiness(ctx, t, in.OperatorID); e != nil {
 			return e
 		}
 		var key Key
@@ -132,14 +124,6 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 				}
 				r, e := s.Ledger.ReverseUsage(ctx, t, ledger.ReverseUsageInput{OperatorID: in.OperatorID, CustomerID: req.CustomerID, OriginalEventID: event.ID, BusinessKey: "request:" + req.ID + ":" + in.BusinessKey + ":" + event.ID, ActorID: in.ActorID, Reason: in.Evidence, Amount: parts[i], At: at})
 				if e != nil {
-					return e
-				}
-				if r.Reversal.PaidMoney.Sign() > 0 {
-					if e = commissions.ReverseEvent(ctx, t, incentives.CorrectionInput{ActorStaffID: in.ActorID, OperatorID: in.OperatorID, OriginalEventID: event.ID, BusinessKey: "usage-correction:" + r.Reversal.ID, Evidence: in.Evidence, AmountMoney: r.Reversal.PaidMoney}); e != nil {
-						return e
-					}
-				}
-				if e = s.observe(ctx, t, r.ExpiryEvents); e != nil {
 					return e
 				}
 				reversals = append(reversals, r.Reversal)

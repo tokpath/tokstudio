@@ -16,7 +16,7 @@ func TestPostgresSupplierConnectionDeletionWaitsForRetainedVideo(t *testing.T) {
 	f.s.ResultStore = imageTestStore{}
 	f.cat.SupplierDeletionPendingRequests = f.s.SupplierDeletionPendingRequests
 	const credential, task = "credential", "original-task"
-	f.s.Runtime = subscriptionTestRuntime(func(ctx context.Context, attempt modelruntime.Attempt, input modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(ctx context.Context, attempt modelruntime.Attempt, input modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
 		if _, err := f.cat.ResolveCredential(ctx, attempt.UpstreamID, attempt.CredentialID); err != nil {
 			return modelruntime.Result{}, err
 		}

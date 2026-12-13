@@ -22,8 +22,8 @@ func TestPostgresOfficialGoogleEnvIsAdoptedForItsRedirect(t *testing.T) {
 	f := setupPortal(t)
 	status, out, _ := f.call(t, "GET", "/v1/public/context", nil, "")
 	mustOK(t, status, out)
-	if out["google_sign_in"] != true {
-		t.Fatal("official brand hid Google sign-in before a configuration existed", out["google_sign_in"])
+	if out["google_sign_in"] != false {
+		t.Fatal("exposed unconfigured Google sign-in", out["google_sign_in"])
 	}
 	redirect := f.server.URL + "/login/oauth/google"
 	if err := f.a.Organization.AdoptOfficialGoogleEnv(context.Background(), f.a.Installation.BrandID, f.a.Config.AppKey, "official-env.apps.googleusercontent.com", "env-secret", redirect); err != nil {

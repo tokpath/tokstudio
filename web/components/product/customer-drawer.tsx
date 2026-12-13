@@ -1,5 +1,6 @@
 "use client";
 
+import { recordPickerEvent } from "./record-picker";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
@@ -32,8 +33,9 @@ export function CustomerDrawer({ title, description, close, closeLabel, blocked,
           event.preventDefault();
           returnFocus()?.focus({ preventScroll: true });
         }}
-        onEscapeKeyDown={event => { if (blocked) event.preventDefault(); }}
-        onInteractOutside={event => { if (blocked) event.preventDefault(); }}
+        onEscapeKeyDown={event => { if (blocked || event.target instanceof Element && event.target.hasAttribute("data-record-picker-escape")) event.preventDefault(); }}
+        onPointerDownOutside={event => { if (blocked || recordPickerEvent(event)) event.preventDefault(); }}
+        onInteractOutside={event => { if (blocked || recordPickerEvent(event)) event.preventDefault(); }}
       >
         <div className="mb-6 flex items-start justify-between gap-4 border-b border-hairline pb-5">
           <div className="min-w-0">

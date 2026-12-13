@@ -77,7 +77,11 @@ func (a *Application) geminiGenerateContent(c *gin.Context) {
 		return
 	}
 	diagnostic.body(raw)
-	input, err := decodeGemini(c.Request.Context(), uuid.NewString(), model, stream, raw)
+	id := uuid.NewString()
+	input, err := decodeGemini(c.Request.Context(), id, model, stream, raw)
+	if errors.Is(err, modelruntime.ErrUnsupported) {
+		input, err = directGemini(id, model, stream, raw)
+	}
 	if errors.Is(err, modelruntime.ErrUnsupported) {
 		fail(c, http.StatusBadRequest, "invalid_input", "Gemini 接口支持文本对话、自定义函数和部分生成参数", false)
 		return

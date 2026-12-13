@@ -30,6 +30,7 @@ func operatorIdentityDTO(op organization.Operator) gin.H {
 }
 func (a *Application) operatorDTO(ctx context.Context, op organization.Operator) gin.H {
 	result := operatorIdentityDTO(op)
+	result["partner_api"] = op.Kind == organization.Channel && op.ParentOperatorID != nil && *op.ParentOperatorID == a.Installation.OperatorID
 	theme, e := a.Branding.ResolveTheme(ctx, nil, op.BrandID, channelThemeID(op))
 	if e == nil {
 		result["theme"] = theme.Theme
@@ -69,12 +70,15 @@ func (a *Application) sessionResponse(c *gin.Context) {
 	}
 	items := []any{}
 	for _, ws := range workspaces {
+		if !a.canEnterStaffBrand(brand(c).ID, ws.Operator.BrandID) {
+			continue
+		}
 		transition, err := a.operatorTransition(ctx, ws.Operator)
 		if err != nil {
 			handleError(c, err)
 			return
 		}
-		items = append(items, gin.H{"operator": a.operatorDTO(ctx, ws.Operator), "transition": transition, "permissions": navigationPermissions(ws.Permissions, ws.Operator.Kind), "can_manage_monetary": ws.Operator.ID == a.Installation.OperatorID && ws.Membership.Role == "owner"})
+		items = append(items, gin.H{"operator": a.operatorDTO(ctx, ws.Operator), "transition": transition, "permissions": navigationPermissions(ws.Permissions, ws.Operator.Kind)})
 	}
 	c.JSON(200, gin.H{"kind": "staff", "staff": gin.H{"id": id.Staff.ID, "email": id.Staff.Email, "display_name": id.Staff.DisplayName}, "workspaces": items, "requires_password_change": id.Staff.MustChangePassword, "csrf_token": a.csrf(id.Token, id.Session.BrandID)})
 }
@@ -87,15 +91,9 @@ func navigationPermissions(domain []string, kind organization.OperatorKind) []st
 			return []string{"*"}
 		}
 	}
-	resources := []string{"overview", "customers", "plans", "orders", "payments", "payment-methods", "payment-quotes", "evidence", "valuations", "receipt-valuations", "pricing", "gifts", "marketing", "commissions", "ledger", "refunds", "balance-withdrawals", "withdrawals", "disputes", "invoices", "reconciliation", "reports", "exports", "operators", "contracts", "procurement", "procurement-invoices", "coverage", "alerts", "takeovers", "exits", "branding", "domains", "channel-themes", "staff", "restrictions", "notifications", "business-status", "providers", "catalog", "routes", "requests", "jobs", "mail", "bifrost", "supplier-costs", "subscription-pools"}
+	resources := []string{"overview", "customers", "orders", "payments", "pricing", "gifts", "marketing", "commissions", "ledger", "withdrawals", "invoices", "reports", "exports", "operators", "contracts", "procurement", "procurement-invoices", "takeovers", "exits", "branding", "domains", "channel-themes", "staff", "restrictions", "notifications", "business-status", "providers", "catalog", "routes", "requests", "jobs", "mail", "bifrost", "supplier-costs"}
 	for _, resource := range resources {
-		if resource == "mail" && kind == organization.Channel {
-			continue
-		}
-		if (resource == "payment-quotes" || resource == "subscription-pools") && kind != organization.Platform {
-			continue
-		}
-		if (resource == "alerts" || resource == "procurement-invoices") && kind == organization.Platform {
+		if resource == "mail" && kind == organization.Channel || resource == "procurement-invoices" && kind == organization.Platform {
 			continue
 		}
 		if resource == "notifications" {
@@ -103,7 +101,7 @@ func navigationPermissions(domain []string, kind organization.OperatorKind) []st
 			continue
 		}
 
-		if allowed[permissionFor(resource)] || resource == "overview" && allowed["reports.summary"] || resource == "orders" && allowed["payments.manage"] || resource == "refunds" && allowed["payments.manage"] || resource == "takeovers" && allowed["ledger.read"] {
+		if allowed[permissionFor(resource)] || resource == "overview" && allowed["reports.summary"] || (resource == "orders" || resource == "procurement") && allowed["payments.manage"] || resource == "takeovers" && allowed["ledger.read"] {
 			out = append(out, resource+".read")
 		}
 	}
@@ -126,6 +124,9 @@ func (a *Application) login(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
+	if a.internalHostname(bareHost(a.requestHost(c))) {
+		in.Kind = "staff"
+	}
 	if in.Kind == "" {
 		var candidate Staff
 		staffErr := a.DB.WithContext(ctx).First(&candidate, "email=? AND status='active'", email).Error
@@ -133,7 +134,7 @@ func (a *Application) login(c *gin.Context) {
 			handleError(c, staffErr)
 			return
 		}
-		staffMatch := staffErr == nil && organization.CheckPassword(candidate.PasswordHash, in.Password)
+		staffMatch := staffErr == nil && organization.CheckPassword(candidate.PasswordHash, in.Password) && a.staffAtBrand(ctx, candidate.ID, brand(c).ID)
 		_, customerErr := a.Organization.AuthenticateCredentials(ctx, nil, brand(c).ID, email, in.Password)
 		if customerErr != nil && !errors.Is(customerErr, organization.ErrInvalidCredentials) && !errors.Is(customerErr, organization.ErrBusinessClosed) && !errors.Is(customerErr, organization.ErrFrozen) {
 			handleError(c, customerErr)
@@ -163,7 +164,7 @@ func (a *Application) login(c *gin.Context) {
 		}
 	} else if in.Kind == "staff" {
 		e = a.DB.WithContext(ctx).First(&id.Staff, "email=? AND status='active'", email).Error
-		if e == nil && !organization.CheckPassword(id.Staff.PasswordHash, in.Password) {
+		if e == nil && (!organization.CheckPassword(id.Staff.PasswordHash, in.Password) || !a.staffAtBrand(ctx, id.Staff.ID, brand(c).ID)) {
 			e = organization.ErrInvalidCredentials
 		}
 		if e == nil {
@@ -366,7 +367,7 @@ func (a *Application) passwordResetComplete(c *gin.Context) {
 			return nil, e
 		}
 		if ch.Kind == "staff_password_reset" {
-			if ch.BrandID != a.Installation.BrandID {
+			if !a.recoveryHost(ch.BrandID) {
 				return nil, organization.ErrInvalidVerification
 			}
 			if e = a.completeStaffPasswordReset(tx, ch, in.Password); e != nil {

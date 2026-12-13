@@ -4,7 +4,6 @@ import (
 	"context"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
@@ -48,8 +47,20 @@ func (s *Service) PrepareRegistrationPromise(ctx context.Context, tx *gorm.DB, i
 		inviterReward := p.InviterATG
 		if intent.InviterID == nil {
 			inviterReward = ledger.Zero()
+		} else if inviterReward.Sign() > 0 {
+			// A qualified inviter cannot earn the ordinary referral gift. Do
+			// not reserve it even temporarily when stock is tight.
+			var qualified bool
+			if err := tx.Model(&qualificationRow{}).Select("count(*)>0").
+				Where("operator_id=? AND customer_id=? AND acquired_at<=?", intent.OperatorID, *intent.InviterID, instant.At).
+				Scan(&qualified).Error; err != nil {
+				return err
+			}
+			if qualified {
+				inviterReward = ledger.Zero()
+			}
 		}
-		r := promiseRow{IntentID: intent.ID, OperatorID: intent.OperatorID, InviterID: intent.InviterID, PolicyID: p.ID, InviteeATG: p.InviteeATG, InviterATG: inviterReward, RewardValiditySeconds: p.RewardValiditySeconds, ExpiresAt: intent.ExpiresAt, Status: "reserved", CreatedAt: instant.At}
+		r := promiseRow{IntentID: intent.ID, OperatorID: intent.OperatorID, InviterID: intent.InviterID, PolicyID: p.ID, InviteeATG: p.InviteeATG, InviterATG: inviterReward, ExpiresAt: intent.ExpiresAt, Status: "reserved", CreatedAt: instant.At}
 		if r.InviteeATG.Add(r.InviterATG).Sign() > 0 {
 			if s.rewardCoverage == nil {
 				return ErrNotReady
@@ -111,10 +122,7 @@ func (s *Service) OnRegistered(ctx context.Context, tx *gorm.DB, result organiza
 			return ErrRewardPromise
 		}
 		actual := r.InviterATG
-		if r.InviterID != nil {
-			if err := s.advance(ctx, tx, operator, *r.InviterID, result.Customer.RegisteredAt); err != nil {
-				return err
-			}
+		if r.InviterID != nil && actual.Sign() > 0 {
 			qualification, err := s.ensureQualification(tx, operator, *r.InviterID)
 			if err != nil {
 				return err
@@ -178,7 +186,6 @@ func (s *Service) deliverRegistration(ctx context.Context, tx *gorm.DB, p Regist
 	if p.CustomerID == nil || p.RegisteredAt == nil {
 		return ErrRewardPromise
 	}
-	end := p.RegisteredAt.Add(time.Duration(p.RewardValiditySeconds) * time.Second)
 	hasDeliveries := false
 	for _, reward := range []struct {
 		customer *string
@@ -194,7 +201,7 @@ func (s *Service) deliverRegistration(ctx context.Context, tx *gorm.DB, p Regist
 		if ownership.OperatorID != p.OperatorID {
 			return organization.ErrStaleOwnership
 		}
-		grant, err := s.ledger.IssueGrant(ctx, tx, ledger.GrantInput{OperatorID: p.OperatorID, CustomerID: *reward.customer, OrderID: "", BusinessKey: "registration:" + p.IntentID + ":" + *reward.customer, ActorID: "system:registration", Reason: "funded formal registration reward", PaidMoney: ledger.Zero(), Sources: []ledger.GrantSource{{Kind: "registration_gift", Amount: reward.amount}}, EffectiveAt: *p.RegisteredAt, ExpiresAt: &end})
+		grant, err := s.ledger.IssueGrant(ctx, tx, ledger.GrantInput{OperatorID: p.OperatorID, CustomerID: *reward.customer, OrderID: "", BusinessKey: "registration:" + p.IntentID + ":" + *reward.customer, ActorID: "system:registration", Reason: "funded formal registration reward", PaidMoney: ledger.Zero(), Sources: []ledger.GrantSource{{Kind: "registration_gift", Amount: reward.amount}}, EffectiveAt: *p.RegisteredAt})
 		if err != nil {
 			return err
 		}
@@ -217,7 +224,7 @@ func (s *Service) deliverRegistration(ctx context.Context, tx *gorm.DB, p Regist
 	if !hasDeliveries {
 		return nil
 	}
-	return s.event(tx, p.OperatorID, p.IntentID, "registration.rewards_delivered", map[string]any{"customer_id": p.CustomerID, "invitee_atg": p.InviteeATG, "inviter_atg": p.ActualInviterATG, "expires_at": end})
+	return s.event(tx, p.OperatorID, p.IntentID, "registration.rewards_delivered", map[string]any{"customer_id": p.CustomerID, "invitee_atg": p.InviteeATG, "inviter_atg": p.ActualInviterATG})
 }
 func (s *Service) ReleaseExpiredRegistrationPromises(ctx context.Context, tx *gorm.DB, limit int) (count int, err error) {
 	if limit < 1 || limit > 1000 {

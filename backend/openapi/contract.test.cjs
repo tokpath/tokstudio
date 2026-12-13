@@ -123,55 +123,19 @@ test('channel invitations require exact channel customer access and expose a typ
  for(const field of ['invite_code','invite_url','brand_name','enabled','registration_open']) assert.ok(schema.required.includes(field));
 });
 
-test('supplier cost drill-downs expose the exact scoped filters and statement detail', () => {
-  const requests = operation('requests', 'get');
-  const statements = operation('supplier-costs', 'get');
-  for (const op of [requests, statements]) {
-    assert.equal(op['x-required-permission'], 'platform.manage');
-    assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/ResourcePage');
-    const parameters = Object.fromEntries(op.parameters.filter(parameter => parameter.in === 'query').map(parameter => [parameter.name, parameter]));
-    for (const key of ['cursor', 'supplier', 'currency', 'view', 'record', 'basis', 'from', 'to']) assert.ok(parameters[key], key);
-    assert.equal(parameters.currency.schema.pattern, '^[A-Z]{2,12}$');
-    assert.equal(parameters.record.schema.format, 'uuid');
-    assert.equal(parameters.from.schema.format, 'date-time');
-    assert.equal(parameters.to.schema.format, 'date-time');
-  }
-
-  const queryOf = (op, name) => op.parameters.find(parameter => parameter.in === 'query' && parameter.name === name);
-  assert.deepEqual(queryOf(requests, 'view').schema.enum, ['requests', 'supplier-costs']);
-  assert.deepEqual(queryOf(requests, 'basis').schema.enum, ['recorded']);
-  assert.match(queryOf(requests, 'basis').description, /accepted_month.*reported.*has_reference/);
-  assert.match('2026-12', new RegExp(queryOf(requests, 'accepted_month').schema.pattern));
-  assert.doesNotMatch('2026-13', new RegExp(queryOf(requests, 'accepted_month').schema.pattern));
-  for (const status of ['awaiting_usage', 'missing_evidence', 'reported', 'has_reference', 'reference_only']) {
-    assert.ok(queryOf(requests, 'status').schema.enum.includes(status), status);
-  }
-  assert.match(requests.description, /own calls.*Charge correction additionally requires refunds.manage/);
-  assert.match(requests.description, /attempts across operating scopes/);
-
-  assert.deepEqual(queryOf(statements, 'view').schema.enum, ['all', 'api-billed', 'subscription-billed']);
-  assert.deepEqual(queryOf(statements, 'basis').schema.enum, ['service']);
-  assert.equal(queryOf(statements, 'q'), undefined);
-  assert.equal(queryOf(statements, 'status'), undefined);
-  assert.match(statements.description, /exact metered statement lookup.*supplier-reported costs grouped by original currency/);
-});
-
-test('receipt inputs record gross cash without routine merchant-fee entry',()=>{
- const receipt=body('payments');
- assert.equal(receipt.properties.net_money,undefined);
- assert.match(receipt.properties.settlement_amount.description,/含支付手续费/);
- assert.equal(receipt.properties.original_fee_amount,undefined);
- assert.equal(receipt.properties.fee_money,undefined);
- assert.equal(document.paths['/v1/operators/{operatorId}/payments/{id}/accounting'],undefined);
- const feePath='payments/{id}/confirm_receipt_fee';
- const confirm=body(feePath);
- assert.equal(operation(feePath)['x-required-permission'],'payments.manage');
- assert.deepEqual(confirm.required,['original_fee_amount','evidence']);
- assert.match('0',new RegExp(resolve(confirm.properties.original_fee_amount).pattern));
- assert.doesNotMatch('-1',new RegExp(resolve(confirm.properties.original_fee_amount).pattern));
- const progress=operation('payments','get').parameters.find(p=>p.name==='status').schema.enum;
- assert.ok(progress.includes('allocated') && progress.includes('unallocated'));
- assert.ok(!progress.includes('pending') && !progress.includes('confirmed'));
+test('platform audit combines call status and charge fallback, while supplier costs stay period totals',()=>{
+ const params = operation('requests','get').parameters;
+ assert.deepEqual(params.find(p=>p.name==='view').schema.enum,['requests']);
+ const statuses=params.find(p=>p.name==='status').schema.enum;
+ for (const status of ['metering_exception','usage_unavailable','estimated_usage']) assert.ok(statuses.includes(status));
+ assert.equal(operation('requests/{id}/correct_charge')['x-required-permission'],'payments.manage');
+ const statements=operation('supplier-costs','get');
+ assert.equal(statements['x-required-permission'],'platform.manage');
+ for (const query of ['record','cursor','supplier','currency','from','to','basis']) assert.ok(statements.parameters.find(p=>p.name===query));
+ for(const schema of body('supplier-costs').oneOf.map(resolve)){
+   for(const field of ['provider_id','starts_at','ends_at','currency','amount'])assert.ok(schema.required.includes(field));
+   for(const field of ['account_coverage','subscription_kind','supplier_model_id'])assert.ok(!(field in schema.properties));
+ }
 });
 
 test('reports export only content and dates and download a private CSV', () => {
@@ -180,7 +144,8 @@ test('reports export only content and dates and download a private CSV', () => {
   assert.deepEqual(input.properties.kind.enum, ['financial','orders','payments','requests','procurement','ledger']);
   assert.ok(document.paths['/v1/operators/{operatorId}/exports/{id}/download'].get.responses['200'].content['text/csv']);
   const report = document.components.schemas.FinancialReport;
-  for (const field of ['sales','procurement','usage']) assert.ok(report.required.includes(field));
+  for(const field of ['self','operators']) assert.ok(report.required.includes(field));
+  for(const field of ['stock','held','sold_atg','supplied_atg','gift_atg','external_atg','charged_atg','money']) assert.ok(report.properties.self.properties[field]);
 });
 
 test('settings remove unused workspaces and avoid duplicate human evidence inputs', () => {
@@ -198,21 +163,6 @@ test('settings remove unused workspaces and avoid duplicate human evidence input
   assert.equal(restriction.fields.find(field => field.name === 'scope_kind').kind, 'hidden');
   assert.equal(restriction.fields.some(field => field.name === 'evidence'), false);
   assert.ok(restriction.fields.find(field => field.name === 'scope_id').lookup_url);
-});
-
-test('marketing uses named offers and usage limits while KOL only concedes commission', () => {
-  const merchant = document.components.schemas.Operator_marketing_publish;
-  assert.ok(merchant.properties.name);
-  assert.ok(merchant.properties.total_use_limit);
-  assert.equal(merchant.properties.gift_budget_atg, undefined);
-  assert.equal(merchant.properties.discount_budget_money, undefined);
-  const kol = resolve(document.paths['/v1/me/activities'].post.requestBody.content['application/json'].schema);
-  assert.ok(kol.properties.concession_rate);
-  assert.equal(kol.properties.final_price_money, undefined);
-  assert.equal(kol.properties.gift_atg, undefined);
-  const policy = document.components.schemas.Operator_commissions_policy;
-  assert.ok(policy.properties.direct_percent);
-  assert.equal(policy.properties.direct_rate, undefined);
 });
 
 test('manual KOL qualification requires staff marketing authority and a reason for the exact customer', () => {
@@ -234,13 +184,6 @@ test('manual KOL qualification requires staff marketing authority and a reason f
 });
 
 test('workflow target templates become query parameters without inventing path parameters', () => {
-  for (const resource of ['coverage']) {
-    const action = operation(resource);
-    const target = action.parameters.find(parameter => parameter.name === 'target_operator_id');
-    assert.equal(target.in, 'query');
-    assert.equal(target.schema.format, 'uuid');
-    assert.deepEqual(action.parameters.filter(parameter => parameter.in === 'path').map(parameter => parameter.name), ['operatorId']);
-  }
   for (const [url, methods] of Object.entries(document.paths)) {
     assert.doesNotMatch(url, /[?#]/);
     const expected = [...url.matchAll(/\{([^}]+)\}/g)].map(match => match[1]).sort();
@@ -278,7 +221,7 @@ test('permissions retain mutation authority for staff and organization creation'
   assert.equal(operation('staff')['x-required-permission'], 'staff.manage');
   assert.equal(operation('staff/{id}/membership')['x-required-permission'], 'staff.manage');
   assert.equal(operation('operators')['x-required-permission'], 'organization.create');
-  assert.equal(operation('coverage')['x-required-permission'], 'cooperation.manage');
+  assert.equal(operation('atg/supplies')['x-required-permission'], 'payments.manage');
   assert.equal(operation('branding')['x-required-permission'], 'branding.manage');
   assert.ok(metadata.every(item => item.permission));
 });
@@ -306,7 +249,7 @@ test('model selectors document revisions, direct-buyer scope and billing effecti
   assert.ok(operation('references/branding-brands', 'get').description.includes('channels are excluded'));
 });
 
-test('a model publication accepts a multi-capability profile and multiple price books with a shared effective time', () => {
+test('the platform publishes one shared price and a multi-capability billing profile at one effective time', () => {
   const publication = resolve(body('pricing')).oneOf.find(schema => schema.properties.action.const === 'model_pricing');
   assert.deepEqual(publication.required, ['action', 'model_id', 'expected_version']);
   assert.deepEqual(publication.anyOf, [{required:['billing']}, {required:['price']}, {required:['prices']}]);
@@ -317,6 +260,9 @@ test('a model publication accepts a multi-capability profile and multiple price 
   assert.equal(publication.properties.effective_at.format, 'date-time');
   assert.equal(publication.properties.price.properties.rule.$ref, '#/components/schemas/PriceRule');
   assert.equal(publication.properties.prices.minItems, 1);
+  assert.equal(publication.properties.prices.maxItems, 1);
+  assert.equal(document.components.schemas.PriceScope.properties.kind.const,'retail');
+  assert.equal(document.components.schemas.PriceScope.properties.buyer_id,undefined);
   assert.deepEqual(publication.properties.prices.items, publication.properties.price);
 });
 
@@ -341,7 +287,7 @@ test('bulk listing and authorization keep a revision for every selected scope', 
 test('pool pricing exposes scoped summaries with precise amounts and units', () => {
   const query = operation('pricing', 'get').parameters;
   assert.equal(query.find(p => p.name === 'price_summary').schema.type, 'boolean');
-  assert.equal(query.find(p => p.name === 'buyer_id').schema.format, 'uuid');
+  assert.ok(!query.some(p=>p.name==='buyer_id'));
   const summary = document.components.schemas.PoolModelPriceSummary.properties;
   assert.deepEqual(summary.status.enum, ['inherited', 'override', 'promotion', 'missing']);
   assert.equal(summary.components.maxItems, 3);
@@ -370,11 +316,10 @@ test('technical capability names match actual runtime operations and output DTOs
   assert.ok(binding.supplier_model_id);
   assert.ok(document.components.schemas.OperatorContext.properties.subject_operations);
   const customerContext = document.paths['/v1/operators/{operatorId}/customer-context/{id}'].get;
-  const orderContext = document.paths['/v1/operators/{operatorId}/order-context/{id}'].get;
   assert.deepEqual(customerContext.parameters.filter(p => p.in === 'query').map(p => p.name), ['section', 'cursor', 'q', 'status', 'unit', 'from', 'to']);
-  assert.deepEqual(orderContext.parameters.filter(p => p.in === 'query').map(p => p.name), ['section', 'cursor']);
   assert.ok(document.components.schemas.OperatorContext.properties.sections.items.properties.filters);
-  assert.ok(document.paths['/v1/operators/{operatorId}/order-context/{id}/allocate']);
+  assert.ok(operation('atg/orders','get').parameters.find(p=>p.name==='order_id'));
+  assert.equal(document.paths['/v1/operators/{operatorId}/order-context/{id}/allocate'],undefined);
 });
 
 test('ledger inputs retain 18-place precision while price inputs and output reading retain 24 places', () => {
@@ -384,7 +329,7 @@ test('ledger inputs retain 18-place precision while price inputs and output read
   assert.equal(ledger.test('0.1234567890123456789'), false);
   assert.ok(price.test('0.123456789012345678901234'));
   assert.equal(document.components.schemas.PriceRule.properties.multiplier.$ref, '#/components/schemas/Decimal');
-  assert.equal(document.components.schemas.TopUpInput.properties.amount_money.$ref, '#/components/schemas/LedgerDecimal');
+  assert.equal(body('atg/supplies').properties.quantity.$ref, '#/components/schemas/LedgerDecimal');
   const signed = new RegExp(document.components.schemas.SignedLedgerDecimal.pattern);
   assert.ok(signed.test('-0.123456789012345678'));
 });
@@ -407,65 +352,62 @@ test('cache write price inputs accept both rate types and request charges identi
   }
 });
 
-test('fixed replenishment settings expose two metrics and revision checks without rule creation fields', () => {
-  assert.equal(operation('alerts')['x-required-permission'], 'operations.manage');
-  const settings=document.components.schemas.Operator_alerts_risk_settings;
-  assert.deepEqual(settings.properties.metric.enum,['sales_space_atg','procurement_available_atg']);
-  assert.equal(settings.properties.expected_version.type,'integer');
-  assert.equal(settings.properties.recipients.type,'array');
-  for(const field of ['id','name','critical','direction','escalation_recipients','escalate_minutes']) assert.equal(settings.properties[field],undefined);
-  assert.equal(metadata.filter(item=>item.resource==='alerts').length,1);
+test('payment amounts are locked separately from sale quantities, grants and withdrawals',()=>{
+ const schemas=document.components.schemas;
+ const customer=(name,method='post')=>document.paths['/v1/me/atg/'+name][method];
+ const input=name=>customer(name).requestBody.content['application/json'].schema;
+ assert.equal(schemas.ATGTerms.properties.atg_per_usd.const,100);
+ assert.deepEqual(input('quote').oneOf,[{required:['quantity']},{required:['amount']}]);
+ assert.equal(input('quote').properties.campaign_id.type,'string');
+ assert.deepEqual(input('orders').required,['token']);
+ assert.ok(schemas.ATGPreview.required.includes('rate_date'));
+ assert.ok(schemas.ATGPreview.required.includes('paid_atg'));
+ assert.ok(schemas.ATGOrder.required.includes('expires_at'));
+ assert.ok(customer('orders/{id}/close'));
+ assert.deepEqual(body('atg/receive').required,['order_id','reference','currency','amount']);
+ assert.deepEqual(body('atg/supplies').required,['buyer_id','currency','amount','quantity','reference']);
+ assert.deepEqual(body('atg/reverse').required,['id','reason']);
+ assert.deepEqual(body('atg/gifts').properties.kind.enum,['gift','compensation']);
+ assert.equal(body('atg/gifts').properties.expires_at,undefined);
+ assert.equal(input('payouts').oneOf[1].properties.destination.writeOnly,true);
+ assert.equal(schemas.ATGPayout.properties.destination,undefined);
+ assert.equal(operation('atg/payouts/{id}/destination','get')['x-required-permission'],'withdrawals.manage');
+ assert.equal(schemas.Credits.properties.money_balance,undefined);
+ assert.ok(schemas.Credits.properties.commission_atg);
 });
 
-test('procurement revisions explicitly retain authorization identity and require fresh consent', () => {
-  const create = document.components.schemas.Operator_procurement_authorization;
-  const revise = document.components.schemas.Operator_procurement_authorization_revision;
-  assert.ok(create.required.includes('consent_confirmed'));
-  assert.equal(create.properties.single_limit_money, undefined);
-  assert.equal(create.properties.consent_reference, undefined);
-  assert.equal(create.properties.id, undefined);
-  assert.ok(revise.required.includes('id'));
-  assert.ok(revise.required.includes('consent_confirmed'));
-  assert.equal(revise.properties.renewed_consent_reference, undefined);
-  assert.equal(revise.properties.consent_reference, undefined);
-  assert.equal(revise.properties.expected_version.type, 'integer');
-  assert.equal(revise.properties.payment.properties.payment_method.writeOnly, true);
-  assert.equal(revise.properties.payment.properties.customer_ref.writeOnly, true);
+test('KOL eligibility, campaigns and commissions refer to a paid purchase',()=>{
+ const policy=body('atg/policy').properties;
+ assert.match(policy.threshold_atg.description,/Zero disables/);
+ assert.ok(policy.direct_rate&&policy.indirect_rate);
+ const campaign=document.paths['/v1/me/atg/campaigns'].post.requestBody.content['application/json'].schema;
+ for(const k of ['starts_at','ends_at','name','concession'])assert.ok(campaign.required.includes(k));
+ assert.ok(campaign.properties.per_customer);
+ assert.equal(campaign.properties.package_id,undefined);
+ const commission=document.components.schemas.ATGCommission;
+ assert.ok(commission.required.includes('order_id')&&commission.required.includes('basis'));
 });
 
-test('payout methods retain their actual concurrency fields', () => {
-  assert.equal(document.components.schemas.Operator_refunds_policy, undefined);
-  for (const name of ['Operator_payment_methods_open_method']) {
-    const method = document.components.schemas[name];
-    assert.equal(method.properties.expected_version.type, 'integer');
-    assert.equal(method.properties.payout_kind,undefined);
-    assert.equal(method.properties.name,undefined);
-    assert.ok(method.properties.method_kind.enum.includes('kvoucher'));
-    assert.ok(method.properties.method_kind.enum.includes('offline'));
-    assert.ok(method.properties.credentials);
-    assert.ok(method.properties.payout_enabled);
-    assert.equal(document.components.schemas.Operator_withdrawals_method, undefined);
-    assert.equal(document.components.schemas.Operator_withdrawals_edit_method, undefined);
-    assert.deepEqual(method.properties.fee_mode.enum, ['none', 'fixed', 'percent']);
-    assert.equal(method.properties.fee_percent.$ref, '#/components/schemas/LedgerDecimal');
-    assert.equal(method.properties.configuration, undefined);
-    assert.equal(method.properties.requires_dual_approval, undefined);
-    assert.equal(method.properties.minimum_money, undefined);
-  }
-  const apply = document.paths['/v1/me/withdrawals'].post.requestBody.content['application/json'].schema;
-  assert.equal(apply.properties.method_id.format, 'uuid');
-  for (const wallet of ['withdrawals','balance-withdrawals']) {
-    const input=document.paths['/v1/me/'+wallet].post.requestBody.content['application/json'].schema;
-    assert.equal(input.properties.policy_id.format,'uuid');
-    assert.ok(input.required.includes('policy_id'));
-  }
-  assert.equal(apply.required.includes('recipient'), true);
-  assert.equal(document.paths['/v1/me/withdrawals/quotes'], undefined);
-  assert.equal(document.paths['/v1/me/withdrawals/quotes/{id}/confirm'], undefined);
-  const source = document.components.schemas.Operator_payment_quotes_configure;
-  assert.deepEqual(source.properties.source.enum, ['frankfurter']);
-  assert.equal(source.properties.enabled.type, 'boolean');
-  assert.equal(source.properties.rate, undefined);
+test('display groups do not change key identity and forwarding can be overridden for one model',()=>{
+ const schemas=document.components.schemas;
+ const pool=body('model-pools').properties;
+ assert.equal(pool.group_name.maxLength,80);
+ assert.deepEqual(pool.forwarding.enum,['direct','standard']);
+ assert.deepEqual(schemas.PublicModelInput.properties.forwarding.enum,['inherit','direct','standard']);
+ assert.deepEqual(schemas.RouteConfiguration.properties.route.properties.strategy.enum,['priority','lowest_latency']);
+ assert.equal(schemas.SupplierModelWrite.properties.supplier_model.properties.pricing_reference,undefined);
+ assert.ok(document.paths['/v1/public/model-comparison'].get.parameters.some(p=>p.name==='model'&&p.required));
+ const actions=resolve(body('pricing')).oneOf;
+ for(const name of ['pool_pricing','inherit_pool_pricing']){
+   const targets=actions.find(a=>a.properties.action.const===name).properties.targets;
+   assert.equal(targets.maxItems,1); assert.equal(targets.items.properties.buyer_id,undefined);
+ }
+});
+
+test('retired checkout, subscription accounts, wallet and refund operations are absent',()=>{
+ const retired=/\/(?:plans|monetary|refunds|payment-methods|payment-quotes|balance-withdrawals|subscription-pools|subscription-oauth|coverage|webhooks)(?:\/|$)/;
+ for (const url of Object.keys(document.paths))assert.doesNotMatch(url,retired);
+ assert.equal(document.paths['/v1/me/orders'],undefined);
 });
 
 test('generator check is reproducible and does not write reviewed or generated artifacts', () => {
@@ -486,102 +428,9 @@ test('automatic login and managed staff onboarding do not require an upfront ide
   assert.ok(document.paths['/v1/auth/staff-password'].post);
 });
 
-test('contracts are private multipart uploads and renewal consent can identify the reviewed quote', () => {
+test('contracts remain private multipart uploads',()=>{
   assert.ok(operation('contracts').requestBody.content['multipart/form-data']);
   assert.ok(operation('contracts/{id}/content', 'get').security.length);
-  const renewal = document.paths['/v1/me/plans/{id}/renewal'].patch;
-  assert.equal(renewal.requestBody.content['application/json'].schema.properties.quote_id.format, 'uuid');
-  assert.ok(document.components.schemas.Quote.properties.terms_summary);
-});
-
-test('package publication accepts a price and displays purchased ATG as a derived field', () => {
-  const input = body('plans');
-  assert.ok(input.required.includes('price_money'));
-  assert.ok(input.properties.gift_atg);
-  assert.equal(input.properties.paid_atg, undefined);
-  const field = metadata.find(item => item.resource === 'plans').fields.find(item => item.name === 'paid_atg');
-  assert.equal(field.kind, 'read_only');
-  assert.equal(field.derived_from, 'price_money');
-  const fieldSchema = document.components.schemas.Field;
-  assert.ok(fieldSchema.properties.kind.enum.includes('read_only'));
-  assert.equal(fieldSchema.properties.derived_from.type, 'string');
-});
-
-test('procurement uses progressive bonus bands and one whole external payment per order', () => {
-  const schemas = document.components.schemas;
-  const quote = schemas.Operator_procurement_quote;
-  assert.equal(quote.properties.price_money, undefined);
-  assert.equal(quote.properties.paid_atg, undefined);
-  assert.equal(quote.properties.gift_tiers.type, 'array');
-  assert.equal(quote.properties.gift_tiers.items.properties.gift_percent.$ref, '#/components/schemas/LedgerDecimal');
-  assert.ok(schemas.Operator_procurement_purchase.required.includes('amount_money'));
-  assert.deepEqual(Object.keys(schemas.Operator_procurement_fund.properties), ['receipt_id']);
-  assert.deepEqual(Object.keys(schemas.Operator_procurement_offline_purchase.properties), ['receipt_id','amount_money','external_method_id','fee_rule_id']);
-  assert.ok(schemas.Operator_procurement_authorization.required.includes('amount_money'));
-});
-
-test('finance commands derive same-settlement-currency values and retain independent original fees',()=>{
- const schemas=document.components.schemas,receipt=schemas.Operator_payments_receipt;
- for(const key of ['provider','net_money','observed_at'])assert.equal(receipt.properties[key],undefined);
- assert.ok(receipt.properties.order_id);
- assert.equal(receipt.required.includes('original_amount'),false);
- assert.equal(receipt.required.includes('valuation_evidence'),false);
- assert.equal(receipt.properties.valuation_evidence,undefined);
- assert.equal(receipt.properties.original_amount['x-required-when-currency-differs-from-settlement'],true);
- assert.equal(receipt.properties.original_fee_amount,undefined);
- assert.equal(receipt.required.includes('original_fee_amount'),false);
- assert.equal(receipt.required.includes('fee_money'),false);
- assert.ok(receipt.anyOf.some(rule=>rule.required.includes('settlement_amount')));
- const refund=schemas.Operator_refunds_verify_manual;
- assert.equal(refund.required.includes('actual_money'),false);
- assert.equal(refund.required.includes('fee_money'),true);
- assert.equal(refund.properties.fee_status,undefined);
- assert.ok(schemas.Operator_refunds_execute_api);
- assert.equal(schemas.Operator_refunds_execute_api.properties.money.properties.amount['x-required-when-visible'],true);
- assert.ok(schemas.Operator_refunds_query_api);
- assert.ok(schemas.Operator_requests_correct_charge.required.includes('amount_atg'));
- assert.equal(schemas.Operator_refunds_begin_manual,undefined);
- assert.ok(schemas.Operator_refunds_confirm_fee);
- assert.equal(refund.properties.actual_money,undefined);
- assert.equal(schemas.Operator_refunds_close_execution,undefined);
- assert.equal(schemas.Operator_refunds_verify_manual_failure,undefined);
- const withdrawal=schemas.Operator_withdrawals_verify_paid;
- assert.equal(withdrawal.required.includes('original_amount'),false);
- assert.equal(withdrawal.required.includes('valuation_evidence'),false);
-});
-
-test('finance exposes one account workspace and allocates full order amounts server-side',()=>{
- assert.equal(document.paths['/v1/operators/{operatorId}/assets'],undefined);
- assert.equal(document.paths['/v1/operators/{operatorId}/evidence']?.get,undefined);
- assert.ok(document.paths['/v1/operators/{operatorId}/evidence']?.post);
- assert.equal(document.paths['/v1/operators/{operatorId}/payments/{id}/accounting'],undefined);
- const allocate=document.components.schemas.Operator_payments_allocate;
- assert.equal(allocate.properties.amount_money,undefined);
- const context=document.paths['/v1/operators/{operatorId}/order-context/{id}/allocate'].post.requestBody.content['application/json'].schema;
- assert.equal(context.properties.amount_money,undefined);
-});
-
-test('collection references include supplier sales without widening retail refund or delivery authority',()=>{
- for(const action of ['receipt','allocate']){
-  const entry=metadata.find(op=>op.resource==='payments'&&op.name===action);
-  assert.ok(entry.fields.find(field=>field.name==='order_id').lookup_url.endsWith('/orders?purpose=collection'));
- }
- const refund=metadata.find(op=>op.resource==='refunds'&&op.fields.some(field=>field.name==='order_id'));
- assert.ok(refund.fields.find(field=>field.name==='order_id').lookup_url.endsWith('/orders'));
- assert.equal(document.paths['/v1/operators/{operatorId}/orders/{id}/fulfill_supply'].post['x-required-permission'],'payments.manage');
- assert.equal(document.paths['/v1/operators/{operatorId}/orders/{id}/fulfill'].post['x-required-permission'],'sales.manage');
-});
-
-test('offline cash registration does not require bank details or external transaction numbers',()=>{
- const schemas=document.components.schemas;
- const receipt=schemas.Operator_payments_receipt;
- for(const field of ['provider_receipt_id','recipient_reference','payer_reference','verification_evidence']) assert.equal(receipt.required.includes(field),false);
- for(const field of ['currency','paid_at']) assert.ok(receipt.required.includes(field));
- assert.ok(receipt.anyOf.some(rule=>rule.required.includes('settlement_amount')));
- assert.equal(schemas.Operator_withdrawals_verify_paid.required.includes('payment_reference'),false);
- assert.equal(schemas.Operator_refunds_verify_manual.required.includes('reference'),false);
- assert.equal(schemas.Operator_exits_verify_manual,undefined);
- assert.equal(schemas.TakeoverSettlement,undefined);
 });
 
 test('operator and end-user APIs keep their distinct credentials, selectors and idempotency rules', () => {
@@ -603,9 +452,6 @@ test('operator and end-user APIs keep their distinct credentials, selectors and 
     assert.deepEqual(document.paths[path].get.security, [{ModelKey: []}]);
   }
   assert.deepEqual(document.paths['/v1/usage'].get.parameters.map(p => p.name), ['from','to','limit','cursor']);
-  const quote = document.components.schemas.QuoteInput;
-  assert.ok(quote.properties.amount_money);
-  assert.deepEqual(quote.required, ['plan_id']);
 });
 
 test('supplier connections protect credentials and document billable model verification', () => {

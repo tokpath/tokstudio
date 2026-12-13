@@ -181,11 +181,7 @@ func (a *Application) publishModelFlagBatch(ctx context.Context, tx *gorm.DB, op
 		}
 	}
 	if immediate {
-		if listing {
-			if err := a.pricePublished(ctx, tx, catalog.PriceVersion{ID: "listing_batch:" + op.ID + ":" + uuid.NewString(), EffectiveAt: time.Now().UTC()}); err != nil {
-				return nil, err
-			}
-		}
+
 		out := commandResult(id, "configured")
 		if !pools {
 			out["message"] = "所选模型的变更已生效。"

@@ -19,9 +19,31 @@ fi
 # image now so startup never initiates another build when that profile is on.
 "${COMPOSE[@]}" build api web backup
 "${COMPOSE[@]}" up -d postgres redis minio minio-init
-# Re-run the explicit migrator on every selected build. It refuses a legacy DB
-# and verifies immutable migration checksums before API or worker can start.
-"${COMPOSE[@]}" run --rm migrate
+# The initial ATG migration changes both the writer contract and the point of
+# inventory deduction. Quiesce only this Compose project's existing writers.
+# A new installation or a subsequent release needs no maintenance stop.
+pre_atg() {
+  "${COMPOSE[@]}" exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -U tokenhub -d tokenhub_v2 \
+    -c "SELECT to_regclass('public.portal_installation') IS NOT NULL AND to_regclass('public.atg_cutover') IS NULL"
+}
+running="$("${COMPOSE[@]}" ps --status running -q api worker)"
+paused=()
+if [[ -n "$running" ]]; then
+  previous="$(pre_atg)"
+  if [[ "$previous" == t ]]; then
+    while read -r id; do [[ -z "$id" ]] || paused+=("$id"); done <<< "$running"
+    echo 'Stopping preview API and worker for the ATG inventory cutover.'
+    docker stop --time 60 "${paused[@]}"
+  fi
+fi
+# The migrator wraps schema, ownership and ledger changes in one transaction.
+# Restart old containers only on confirmed rollback, never after a commit.
+"${COMPOSE[@]}" run --rm migrate || {
+  if [[ -n "${paused[*]:-}" && "$(pre_atg)" == t ]]; then
+    docker start "${paused[@]}"
+  fi
+  exit 1
+}
 TOKENHUB_COMPOSE_NO_BUILD=1 bash "$ROOT/scripts/compose_up_with_minio_recovery.sh" -f docker-compose.yml -f docker-compose.token.yml
 
 NOVA_CADDY="${NOVA_CADDY:-/root/workspace/nova/Caddyfile}"

@@ -27,10 +27,21 @@ func walletTestChange(ctx context.Context, s *Service, op, customer, transaction
 	return entry, err
 }
 
+func seedWalletStock(t *testing.T, s *Service, op string) {
+	t.Helper()
+	err := s.within(t.Context(), nil, func(tx *gorm.DB) error {
+		_, err := s.MoveStock(t.Context(), tx, op, op, "opening", "receipt", uuid.NewString(), "", FromInt64(400))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 func TestPostgresExternalWalletReplaysAcrossMonthsAndRacesWithModelHold(t *testing.T) {
 	ctx := context.Background()
 	s := New(testDB(t))
 	op, customer := uuid.NewString(), uuid.NewString()
+	seedWalletStock(t, s, op)
 	nov := time.Date(2025, 11, 30, 23, 59, 59, 0, time.UTC)
 	dec := nov.Add(2 * time.Second)
 	type response struct {
@@ -106,6 +117,7 @@ func TestPostgresExternalWalletFundsMixedUsageAndMovesOnTakeover(t *testing.T) {
 	ctx := context.Background()
 	s := New(testDB(t))
 	op, customer, next, request := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	seedWalletStock(t, s, op)
 	at := time.Now().UTC().Truncate(time.Microsecond)
 	expiresAt := at.Add(time.Hour)
 	for i, expires := range []*time.Time{&expiresAt, nil} {

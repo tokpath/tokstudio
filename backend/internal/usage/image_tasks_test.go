@@ -8,10 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/platform/objectstore"
-	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 )
 
 type imageTestStore map[string][]byte
@@ -90,7 +88,7 @@ func TestAsyncImageWorkerSettlesWithoutCustomerPolling(t *testing.T) {
 	store := imageTestStore{}
 	f.s.ResultStore = store
 	calls := 0
-	f.s.Runtime = subscriptionTestRuntime(func(_ context.Context, attempt modelruntime.Attempt, input modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(_ context.Context, attempt modelruntime.Attempt, input modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
 		calls++
 		if !input.Async || input.ID != attempt.RequestID || !strings.Contains(string(input.Input), "test image prompt") {
 			t.Fatal("worker did not use the persisted request")
@@ -173,10 +171,9 @@ func TestPostgresAsyncImageChargesOnlyRecoverableOriginalResult(t *testing.T) {
 				f.s.UsageTimeout = time.Second
 			}
 			calls := 0
-			f.s.Runtime = subscriptionTestRuntime(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+			f.s.Runtime = testRuntimeFunc(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
 				calls++
 				result := imageResultForTest()
-				result.Cost = &modelruntime.CostObservation{ReportedCost: &modelruntime.Money{Currency: "USD", Amount: "0.15"}}
 				if sample.invalidResult {
 					result.Output = nil
 					return result, modelruntime.ErrUsageUnknown
@@ -203,8 +200,8 @@ func TestPostgresAsyncImageChargesOnlyRecoverableOriginalResult(t *testing.T) {
 				t.Fatalf("missing image was not closed as unavailable: %s %v", done.Reason, readErr)
 			}
 			var attempt AttemptRecord
-			if err = f.db.Take(&attempt, "request_id=? AND request_accepted_at=?", r.ID, r.AcceptedAt).Error; err != nil || attempt.ReportedCostAmount == nil || *attempt.ReportedCostAmount != "0.15" {
-				t.Fatalf("supplier cost was not retained: %+v %v", attempt.ReportedCostAmount, err)
+			if err = f.db.Take(&attempt, "request_id=? AND request_accepted_at=?", r.ID, r.AcceptedAt).Error; err != nil || attempt.CostStatus != "manual" {
+				t.Fatalf("unexpected automatic costing: %+v %v", attempt.CostStatus, err)
 			}
 			if err = f.s.RunImageTask(f.ctx, r); err != nil || calls != 1 {
 				t.Fatalf("original image was generated again: %d %v", calls, err)
@@ -217,7 +214,7 @@ func TestPostgresAsyncImageRecoveryDoesNotReleaseActiveStorage(t *testing.T) {
 	f := setup(t, "10", nil, modelruntime.DefaultBilling(modelruntime.Image).Capability(modelruntime.Image, false))
 	store := &pausedImageStore{imageTestStore: imageTestStore{}, started: make(chan struct{}), proceed: make(chan struct{})}
 	f.s.ResultStore = store
-	f.s.Runtime = subscriptionTestRuntime(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
 		return imageResultForTest(), nil
 	})
 	r, err := f.s.SubmitImage(f.ctx, f.key.Key, "store-in-flight", imageForTest(t, false))
@@ -259,9 +256,9 @@ func TestPostgresAsyncImageRecoveryDoesNotReleaseActiveStorage(t *testing.T) {
 func TestPostgresAsyncImageRecoversOriginalObjectAfterMissingStorageAck(t *testing.T) {
 	f := setup(t, "10", nil, modelruntime.DefaultBilling(modelruntime.Image).Capability(modelruntime.Image, false))
 	f.s.ResultStore = imageTestStore{}
-	f.s.GrantObserver = &interruptedSettlementObserver{nextError: errInterruptedSettlement}
+	interruptSettlement(t, f.db)
 	var generations int
-	f.s.Runtime = subscriptionTestRuntime(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
 		generations++
 		return imageResultForTest(), nil
 	})
@@ -294,78 +291,13 @@ func TestPostgresAsyncImageRecoversOriginalObjectAfterMissingStorageAck(t *testi
 	}
 }
 
-func TestRetiredSubscriptionImageTasksReleaseOrUseExistingMeteredRoute(t *testing.T) {
-	f := setup(t, "10", nil, modelruntime.DefaultBilling(modelruntime.Image).Capability(modelruntime.Image, false))
-	f.s.ResultStore = imageTestStore{}
-	calls := 0
-	f.s.Runtime = subscriptionTestRuntime(func(_ context.Context, a modelruntime.Attempt, _ modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
-		if a.SubscriptionKind != "" {
-			t.Fatal("worker dispatched to a retired subscription route")
-		}
-		calls++
-		return imageResultForTest(), nil
-	})
-	input := imageForTest(t, false)
-	sole, err := f.s.SubmitImage(f.ctx, f.key.Key, "old-subscription-image", input)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mixed, err := f.s.SubmitImage(f.ctx, f.key.Key, "existing-metered-fallback", input)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var candidates []catalog.UpstreamModel
-	if err = json.Unmarshal(mixed.Candidates, &candidates); err != nil || len(candidates) != 1 {
-		t.Fatal("expected one metered fixture route", err)
-	}
-	retired := candidates[0]
-	retired.ID, retired.SubscriptionKind = "retired-subscription-route", subscriptionauth.Grok
-	for _, sample := range []struct {
-		id     string
-		routes []catalog.UpstreamModel
-	}{{sole.ID, []catalog.UpstreamModel{retired}}, {mixed.ID, []catalog.UpstreamModel{retired, candidates[0]}}} {
-		definition, err := json.Marshal(sample.routes)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err = f.db.Model(&Request{}).Where("id=?", sample.id).Update("candidates", string(definition)).Error; err != nil {
-			t.Fatal(err)
-		}
-	}
-	migration, err := migrations.ReadFile("migrate/0014_retire_subscription_media_tasks.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = f.db.Exec(string(migration)).Error; err != nil {
-		t.Fatal(err)
-	}
-	for _, sample := range []struct {
-		id, status, charge string
-	}{{sole.ID, "free", "0"}, {mixed.ID, "completed", "0.5"}} {
-		request, err := f.s.GetRequest(f.ctx, f.customer, sample.id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err = f.s.RunImageTask(f.ctx, request); err != nil {
-			t.Fatal(err)
-		}
-		request, err = f.s.GetRequest(f.ctx, f.customer, request.ID)
-		if err != nil || request.Status != sample.status || request.ChargedATG.String() != sample.charge || request.AsyncInput != "" {
-			t.Fatalf("unexpected migrated task %s: %s, %s, %v", sample.id, request.Status, request.ChargedATG, err)
-		}
-	}
-	if calls != 1 {
-		t.Fatalf("metered fallback dispatched %d times", calls)
-	}
-}
-
 func TestImagePreviewDisconnectKeepsReceiptAndVerifiedSettlement(t *testing.T) {
 	f := setup(t, "10", nil, modelruntime.DefaultBilling(modelruntime.Image).Capability(modelruntime.Image, false))
 	f.s.ResultStore = imageTestStore{}
 	client, disconnect := context.WithCancel(f.ctx)
 	defer disconnect()
 	var firstDelivery time.Time
-	f.s.Runtime = subscriptionTestRuntime(func(upstream context.Context, attempt modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(upstream context.Context, attempt modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
 		for i := 0; i < 3; i++ {
 			if err := emit(upstream, modelruntime.Event{Data: json.RawMessage(`{"type":"image_generation.partial_image"}`)}); err != nil {
 				return modelruntime.Result{}, err

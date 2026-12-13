@@ -2,17 +2,16 @@ package usage
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
-	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/platform/pagecursor"
 	"gorm.io/gorm"
 )
 
 type OperationalUsage struct {
+	OperatorID string         `json:"operator_id"`
 	ID         string         `json:"id"`
 	CustomerID string         `json:"customer_id"`
 	ModelID    string         `json:"model_id"`
@@ -23,20 +22,15 @@ type OperationalUsage struct {
 	ActualATG  ledger.Decimal `json:"actual_atg"`
 	// EstimateATG is the pre-call customer reservation. Only the platform audit
 	// export receives it; downstream operators do not use it to judge metering.
-	EstimateATG            *ledger.Decimal      `json:"estimate_atg,omitempty"`
-	ChargedATG             ledger.Decimal       `json:"charged_atg"`
-	CorrectedATG           ledger.Decimal       `json:"corrected_atg"`
-	CorrectedChargedATG    ledger.Decimal       `json:"corrected_charged_atg"`
-	NetActualATG           ledger.Decimal       `json:"net_actual_atg"`
-	NetChargedATG          ledger.Decimal       `json:"net_charged_atg"`
-	MerchantShortfall      ledger.Decimal       `json:"merchant_shortfall"`
-	FulfillmentCostMoney   ledger.Decimal       `json:"fulfillment_cost_money"`
-	SupplierReferenceCosts []modelruntime.Money `json:"supplier_reference_costs,omitempty" gorm:"-"`
-	SupplierReportedCosts  []modelruntime.Money `json:"supplier_reported_costs,omitempty" gorm:"-"`
-	UnverifiedAttempts     *int64               `json:"unverified_attempts,omitempty"`
-	SubscriptionAccounts   string               `json:"subscription_accounts,omitempty"`
-	AcceptedAt             time.Time            `json:"accepted_at"`
-	UsageDeadline          *time.Time           `json:"usage_deadline,omitempty"`
+	EstimateATG         *ledger.Decimal `json:"estimate_atg,omitempty"`
+	ChargedATG          ledger.Decimal  `json:"charged_atg"`
+	CorrectedATG        ledger.Decimal  `json:"corrected_atg"`
+	CorrectedChargedATG ledger.Decimal  `json:"corrected_charged_atg"`
+	NetActualATG        ledger.Decimal  `json:"net_actual_atg"`
+	NetChargedATG       ledger.Decimal  `json:"net_charged_atg"`
+	MerchantShortfall   ledger.Decimal  `json:"merchant_shortfall"`
+	AcceptedAt          time.Time       `json:"accepted_at"`
+	UsageDeadline       *time.Time      `json:"usage_deadline,omitempty"`
 }
 
 func (s *Service) OperationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int) ([]OperationalUsage, error) {
@@ -75,23 +69,16 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 			}
 			from, to = accepted, accepted.Add(time.Microsecond)
 		}
-		fields := `r.id,r.customer_id,r.model_id,r.operation,r.source,r.status,r.reason,r.actual_atg::text,r.charged_atg::text,r.corrected_atg::text,r.corrected_charged_atg::text,(r.actual_atg-r.corrected_atg)::text AS net_actual_atg,(r.charged_atg-r.corrected_charged_atg)::text AS net_charged_atg,r.merchant_shortfall::text,r.accepted_at`
+		fields := `r.id,r.operator_id,r.customer_id,r.model_id,r.operation,r.source,r.status,r.reason,r.actual_atg::text,r.charged_atg::text,r.corrected_atg::text,r.corrected_charged_atg::text,(r.actual_atg-r.corrected_atg)::text AS net_actual_atg,(r.charged_atg-r.corrected_charged_atg)::text AS net_charged_atg,r.merchant_shortfall::text,r.accepted_at`
 		if newest {
 			fields += `,CASE WHEN r.status IN ('accepted','executing','submitted','awaiting_usage') THEN r.usage_deadline END AS usage_deadline`
 		}
-		q := t.Table("usage_requests r").Where("r.operator_id=? AND r.accepted_at>=? AND r.accepted_at<?", operator, from, to)
-		if operator == s.Catalog.PlatformOperatorID {
-			fields += `,r.estimate_atg::text,0::text AS fulfillment_cost_money,COALESCE(a.pending,0) AS unverified_attempts,
-			 COALESCE((SELECT string_agg(DISTINCT p.name||' · '||a.name, '、')
-			 FROM usage_attempts u JOIN tokenhub_subscription_accounts a ON a.id=u.definition->>'subscription_account_id'
-			 JOIN tokenhub_provider_credentials p ON p.id=a.pool_id WHERE u.request_id=r.id AND u.request_accepted_at=r.accepted_at AND u.cost_status='subscription'),'') AS subscription_accounts`
-			q = q.Joins(`LEFT JOIN LATERAL (SELECT count(*) FILTER(WHERE (` + supplierEvidenceState + `)='missing_evidence')pending FROM usage_attempts a WHERE a.request_id=r.id AND a.request_accepted_at=r.accepted_at)a ON true`)
-		} else {
-			// A downstream merchant can export its own historical procurement
-			// cost, never the platform's provider cost or another supply edge.
-			// The accepted settlement belongs to this domain and is immutable.
-			fields += `,COALESCE((SELECT sum((p->>'cost_money')::numeric) FROM jsonb_array_elements(r.settlement->'procurement')p WHERE p->>'buyer_id'=r.operator_id::text),0)::text AS fulfillment_cost_money`
+		q := t.Table("usage_requests r").Where("r.accepted_at>=? AND r.accepted_at<?", from, to)
+		// Only platform technical staff have a global request audit page. Customer and export queries always stay within the selected operator.
+		if !newest || operator != s.Catalog.PlatformOperatorID {
+			q = q.Where("r.operator_id=?", operator)
 		}
+		fields += ",r.estimate_atg::text"
 		q = q.Select(fields)
 		if customer != "" {
 			q = q.Where("r.customer_id=?", customer)
@@ -99,7 +86,11 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 		if id != "" {
 			q = q.Where("r.id=?", id)
 		}
-		if status != "" {
+		if status == "metering_exception" {
+			q = q.Where("r.reason IN ('estimated_usage','usage_unavailable')")
+		} else if status == "estimated_usage" || status == "usage_unavailable" {
+			q = q.Where("r.reason=?", status)
+		} else if status != "" {
 			q = q.Where("r.status=?", status)
 		}
 		if before != nil {
@@ -111,36 +102,6 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 		}
 		if err := q.Order(order).Limit(limit).Scan(&out).Error; err != nil {
 			return err
-		}
-		if operator != s.Catalog.PlatformOperatorID || len(out) == 0 {
-			return nil
-		}
-		ids := make([]string, len(out))
-		byID := map[string]*OperationalUsage{}
-		for i := range out {
-			ids[i] = out[i].ID
-			byID[out[i].ID] = &out[i]
-		}
-		var costs []struct{ RequestID, Currency, Amount, Kind string }
-		// IDs come from the database's UUID column. Bind the whole array as one
-		// parameter so an export can use its full row limit with pgx's default protocol.
-		if err := t.Raw(`SELECT a.request_id,c.currency,sum(c.amount)::text AS amount,c.kind
- FROM usage_attempts a CROSS JOIN LATERAL (VALUES
-  (a.reference_cost_currency,a.reference_cost_amount,'reference'),
-  (a.reported_cost_currency,a.reported_cost_amount,'reported')
- ) c(currency,amount,kind)
- WHERE a.request_accepted_at>=? AND a.request_accepted_at<? AND a.request_id=ANY(?::uuid[]) AND c.amount IS NOT NULL
- GROUP BY a.request_id,c.currency,c.kind ORDER BY a.request_id,c.currency,c.kind`, from, to, "{"+strings.Join(ids, ",")+"}").Scan(&costs).Error; err != nil {
-			return err
-		}
-		for _, c := range costs {
-			row := byID[c.RequestID]
-			money := modelruntime.Money{Currency: c.Currency, Amount: c.Amount}
-			if c.Kind == "reference" {
-				row.SupplierReferenceCosts = append(row.SupplierReferenceCosts, money)
-			} else {
-				row.SupplierReportedCosts = append(row.SupplierReportedCosts, money)
-			}
 		}
 		return nil
 	})

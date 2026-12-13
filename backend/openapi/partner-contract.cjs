@@ -100,7 +100,7 @@ module.exports = function addPartnerContract({add, schemas, obj, ref, array, str
 
   const credential = obj({id:uuid,name:str,status:str,created_at:timestamp,updated_at:timestamp,revoked_at:nullable(timestamp)});
   const endpoint = '/v1/operators/{operatorId}/partner-keys';
-  const owner = {'x-required-role':'owner', description:'Requires an active owner of the exact operator and brand.'};
+  const owner = {'x-required-role':'owner', description:'Requires the active owner of a direct platform channel on its management host.'};
   add('get',endpoint,'List the operator’s management credentials',obj({items:array(credential),api_origin:str}),null,'browser',owner);
   add('post',endpoint,'Issue, rotate or revoke a management credential',obj({key:credential,secret:nullable(str)}),
     {oneOf:[obj({action:{const:'create'},name:str}),obj({action:enumeration('rotate','revoke'),key_id:uuid})]},'browser',owner);

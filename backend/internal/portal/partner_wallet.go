@@ -6,12 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/tokpath/tokstudio/backend/internal/atg"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
@@ -160,28 +160,21 @@ func (a *Application) changePartnerWallet(ctx context.Context, operator, actor, 
 		if status != "active" && status != "stopped" && (credit || status != "closing") {
 			return &partnerError{Status: 409, Code: "state_conflict", Message: "当前客户状态不允许本次操作"}
 		}
-		if err = a.Cooperation.Lock(ctx, tx, operator); err != nil {
-			return err
-		}
 		var at time.Time
 		if err = tx.Raw("SELECT clock_timestamp()").Row().Scan(&at); err != nil {
 			return err
 		}
 		delta := amount.Neg()
 		if credit {
-			fits, err := a.Cooperation.SaleFits(ctx, tx, operator, at, amount)
-			if err != nil {
-				return err
-			}
-			if !fits {
-				return cooperation.ErrCoverage
-			}
 			delta = amount
 		}
 		result, err = a.Ledger.ChangeExternalWallet(ctx, tx, ledger.ExternalWalletChange{
 			OperatorID: operator, CustomerID: customer, ActorID: actor, TransactionID: params.TransactionID,
 			Fingerprint: fingerprint, Delta: delta, At: at,
 		})
+		if errors.Is(err, ledger.ErrInsufficient) {
+			return atg.ErrStock
+		}
 		var insufficient *ledger.ExternalWalletInsufficient
 		if errors.As(err, &insufficient) {
 			return &partnerError{

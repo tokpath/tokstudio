@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { JSONValue } from "@/lib/contracts";
 import { request } from "@/lib/api-client";
-import { subscriptionVendor } from "@/lib/subscription-vendors";
 import { configDefaults, nodeVisible, retainKnownFields, type ConfigNode } from "./operation-config";
 import { RecordPicker, ReferenceSchema, type RecordChoice } from "./record-picker";
 import { BillingTemplateEditor } from "./billing-template-editor";
@@ -98,9 +97,6 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
       }
       if(key==="template" && (selected==="tokens" || selected==="characters"))next.variants=[];
       if(key==="modality") {next.template=selected==="image"?"images":selected==="audio" || selected==="video"?"seconds":"tokens";next.variants=[];}
-      if (key === "kind" && node.fields?.seller_id?.readOnly && node.fields?.buyer_id?.lookupBy) { next.buyer_id="";next.seller_id=selected==="supplier"?"":node.fields.seller_id.default || ""; }
-      if (key === "buyer_id" && data.kind === "supplier" && typeof defaults?.provider_id === "string") next.seller_id=defaults.provider_id;
-      if (key === "pricing_reference") { next.cost_provider=String(defaults?.cost_provider || ""); next.cost_model=String(defaults?.cost_model || ""); if (!data.model && defaults?.model) next.model=String(defaults.model); }
       if (key === "model_id" && data.action === "billing") {
         const profiles=asObject(defaults?.billing as JSONValue);setModelMetadata(profiles);
         const op=Object.keys(profiles)[0] || "chat";next.operation=op;next.billing=profiles[op] || {input:[],output:[]};
@@ -111,32 +107,23 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
       if (key === "operation" && data.action === "billing") next.billing=modelMetadata[String(selected)] || {input:[],output:[]};
       if (key === "credential_id") {
         next.provider_id = String(defaults?.provider_id || "");
-        next.subscription_kind = String(defaults?.subscription_kind || "");
-        const vendor = subscriptionVendor(next.subscription_kind);
-        if (vendor) {
-          next.provider = vendor.provider;
-          next.capabilities = [{ operation: vendor.operation, streaming: true }];
-          next.base_url = "";
-          next.pricing_reference = "";
-          next.cost_provider = "";
-          next.cost_model = "";
-        } else if (data.subscription_kind) {
-          next.capabilities = [];
+        if (selected!==data.credential_id) {
+          next.keep_base_url=false;
+          next.base_url=String(defaults?.base_url || "");
         }
       }
       change(next);
     };
-    const poolOperation = subscriptionVendor(data.subscription_kind)?.operation;
-    const children = <div className="grid gap-4 sm:grid-cols-2">{Object.entries(node.fields || {}).filter(([key, child]) => !child.hidden && !child.readOnly && !child.generated && !(key === "scope" && fieldPath === "price" && referenceContext?.allow_downstream === false) && key !== "version" && key !== "expected_version" && !key.endsWith("_version") && nodeVisible(child, data)).map(([key, child]) => <div key={key} className={["object", "array", "record", "textarea"].includes(child.kind) ? "min-w-0 sm:col-span-2" : "min-w-0"}><NodeEditor
+    const children = <div className="grid gap-4 sm:grid-cols-2">{Object.entries(node.fields || {}).filter(([key, child]) => !child.hidden && !child.readOnly && !child.generated && key !== "version" && key !== "expected_version" && !key.endsWith("_version") && nodeVisible(child, data)).map(([key, child]) => <div key={key} className={["object", "array", "record", "textarea"].includes(child.kind) ? "min-w-0 sm:col-span-2" : "min-w-0"}><NodeEditor
       node={data.action==="billing" && key==="operation" && Object.keys(modelMetadata).length ? {...child,options:child.options?.filter(([op])=>Object.hasOwn(modelMetadata,op))} : key==="template" && typeof data.modality==="string" ? {...child,options:child.options?.filter(([template])=>(data.modality==="all"?["tokens"]:data.modality==="text"?["tokens","characters"]:data.modality==="image"?["tokens","images","megapixels"]:["tokens","seconds"]).includes(template))} : child.lookupBy ? {...child,lookup:child.lookupBy.values[String(data[child.lookupBy.field])]} : child.lookupWhen && !child.lookupWhen.values.includes(String(data[child.lookupWhen.field])) ? { ...child, lookup: undefined } : child}
-      value={data[key]} disabled={disabled || !!child.readOnly || (key === "provider" && !!poolOperation)} operatorID={operatorID} referenceContext={{ ...(referenceContext || {}), ...data }}
+      value={data[key]} disabled={disabled || !!child.readOnly} operatorID={operatorID} referenceContext={{ ...(referenceContext || {}), ...data }}
       context={root ? context : [context, t(node.label)].filter(Boolean).join(" · ")} fieldPath={fieldPath ? `${fieldPath}.${key}` : key}
       change={next => update(key, next)} choose={(selected, defaults) => update(key, selected, defaults)}
     /></div>)}</div>;
     return root ? children : <fieldset className="min-w-0 rounded-control border border-hairline bg-canvas/40 p-4"><legend className="px-2 text-sm font-semibold">{t(node.label)}{help && <FieldHelp title={t(node.label)}>{t(help)}</FieldHelp>}</legend>{children}</fieldset>;
   }
   if (node.kind === "array" && node.presentation === "supplier-operations") {
-    return <SupplierCapabilityEditor node={node} value={value} label={label} fieldPath={fieldPath} help={help} disabled={disabled} change={change} context={referenceContext} />;
+    return <SupplierCapabilityEditor node={node} value={value} label={label} fieldPath={fieldPath} help={help} disabled={disabled} change={change} />;
   }
   if (node.kind === "array") {
     const items = Array.isArray(value) ? value : [];
@@ -173,12 +160,11 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
   </div>;
 }
 
-function SupplierCapabilityEditor({ node, value, label, fieldPath, help, disabled, change, context }: { node: ConfigNode; value: JSONValue | undefined; label: string; fieldPath: string; help?: string; disabled: boolean; change: (value: JSONValue) => void; context?: Record<string, JSONValue> }) {
+function SupplierCapabilityEditor({ node, value, label, fieldPath, help, disabled, change }: { node: ConfigNode; value: JSONValue | undefined; label: string; fieldPath: string; help?: string; disabled: boolean; change: (value: JSONValue) => void; }) {
   const { t } = useI18n();
-  const pool = subscriptionVendor(context?.subscription_kind);
   const items = Array.isArray(value) ? value : [];
   const selected = new Map(items.map(item => { const cap = asObject(item); return [String(cap.operation || ""), cap]; }));
-  const choices = (node.options || []).filter(([op]) => !pool || op === pool.operation);
+  const choices = (node.options || []);
   const choose = (op: string, checked: boolean) => change(choices.filter(([key]) => key === op ? checked : selected.has(key)).map(([key]) => selected.get(key) || { operation: key, streaming: false }));
   return <fieldset data-config-path={fieldPath} className="min-w-0 text-sm sm:col-span-2">
     <legend className="text-sm font-medium">{label}{help && <FieldHelp title={label}>{t(help)}</FieldHelp>}</legend>
@@ -210,9 +196,8 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
   const [choosing, setChoosing] = useState(false), [choiceError, setChoiceError] = useState<unknown>();
   const choiceSequence = useRef(0);
   const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/references/${node.lookup}`;
-  const pricingReference = node.lookup === "pricing-models";
   const supplierModelReference = node.lookup === "supplier-models";
-  const explicitChoice = pricingReference || supplierModelReference;
+  const explicitChoice = supplierModelReference;
   const routingReference = node.lookupPurpose === "routing";
   const routingPool = routingReference ? String(referenceContext?.routing_pool_id || "") : "";
   const modelID = supplierModelReference ? String(referenceContext?.public_model_id || "") : "";
@@ -221,7 +206,7 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
   const data = useQuery({ queryKey: ["references", path, deferred, cursor, extra], enabled: listEnabled, queryFn: ({ signal }) => request(`${path}?q=${encodeURIComponent(deferred)}&cursor=${encodeURIComponent(cursor)}${extra}`, ReferenceSchema, { signal }) });
   const selected = useReferenceLabel(path, value, !routingReference && !data.data?.items.some(item => item.value === value), extra);
   const currentChoice = data.data?.items.find(item => item.value === value) ?? selected.data?.items.find(item => item.value === value);
-  const currentLabel = !value ? "" : currentChoice?.label ?? (selectedLabel || (routingReference && value === referenceContext?.selected_model_id ? String(referenceContext.selected_model_name || value) : pricingReference || routingReference ? value : t(selected.isPending ? "正在读取关联记录名称…" : "已选择关联记录")));
+  const currentLabel = !value ? "" : currentChoice?.label ?? (selectedLabel || (routingReference && value === referenceContext?.selected_model_id ? String(referenceContext.selected_model_name || value) : routingReference ? value : t(selected.isPending ? "正在读取关联记录名称…" : "已选择关联记录")));
   const waitingForSearch = explicitChoice && search !== deferred;
   const results = waitingForSearch ? undefined : data.data;
   const nextCursor = results?.next_cursor;
@@ -244,7 +229,7 @@ function ConfigReference({ node, label, value, operatorID, disabled, change, ref
   return <div className="min-w-0 text-sm"><div className="flex min-h-7 items-center max-sm:min-h-11"><span className="text-ink-secondary">{t(node.label)}</span>{node.required && <span className="ml-1 text-danger" aria-hidden="true">*</span>}{node.help && <FieldHelp title={t(node.label)}>{t(node.help)}</FieldHelp>}</div>
     <RecordPicker label={label} required={node.required} disabled={disabled || choosing} value={value} displayLabel={currentLabel} options={choices}
       placeholder={t("按名称或业务编号搜索")}
-      emptyLabel={t(pricingReference ? "不选择关联记录" : "请选择实际业务记录")}
+      emptyLabel={t("请选择实际业务记录")}
       explicitChoiceMessage={explicitChoice ? t("请选择实际业务记录") : undefined}
       loading={waitingForSearch || data.isPending || choosing} loadingLabel={explicitChoice ? t("正在加载当前记录…") : undefined}
       error={choiceError || (!waitingForSearch && data.isError ? data.error : undefined)}

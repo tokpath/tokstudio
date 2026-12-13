@@ -7,11 +7,11 @@ const scopedID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 // the registration flow and is never inferred from a continuation URL.
 export function safeCustomerNext(value?: string | null): string | undefined {
   if (!value || value.length > 2048 || /[\u0000-\u0020\u007f\\#]/.test(value) || /%(?![\da-f]{2})/i.test(value)) return;
-  const match = value.match(/^(\/workspace\/(models|plans|playground))(?:\?[^#]*)?$/);
+  const match = value.match(/^(\/workspace\/(models|buy|playground))(?:\?[^#]*)?$/);
   if (!match) return;
   const source = new URLSearchParams(value.split("?").slice(1).join("?"));
   const result = new URLSearchParams();
-  const keys = match[2] === "plans" ? ["plan", "kol_activity"] : ["model", "pool_id", "key_id"];
+  const keys = match[2] === "buy" ? ["campaign_id"] : ["model", "pool_id", "key_id"];
   for (const key of keys) {
     const entry = source.get(key);
     if (!entry || /[\u0000-\u001f\u007f\\]/.test(entry)) continue;

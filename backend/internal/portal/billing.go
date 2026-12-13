@@ -94,11 +94,22 @@ func (a *Application) billingDetails(ctx context.Context, r usage.Request, out g
 	out["actual_atg"] = r.ActualATG
 	out["merchant_shortfall_atg"] = r.MerchantShortfall
 	allocations := []any{}
-	for _, event := range settlement.Customer.Events {
-		g, e := a.Ledger.GetGrant(ctx, nil, event.GrantID)
-		if e != nil {
-			return e
+	// A single call may draw from several previous purchases and gifts.
+	grants := make(map[string]string, len(settlement.Customer.Events))
+	if len(settlement.Customer.Events) > 0 {
+		ids := make([]string, 0, len(settlement.Customer.Events))
+		for _, event := range settlement.Customer.Events {
+			ids = append(ids, event.GrantID)
 		}
+		var rows []ledger.Grant
+		if err := a.DB.WithContext(ctx).Select("id,order_id").Where("customer_id=? AND id IN ?", r.CustomerID, ids).Find(&rows).Error; err != nil {
+			return err
+		}
+		for _, g := range rows {
+			grants[g.ID] = g.OrderID
+		}
+	}
+	for _, event := range settlement.Customer.Events {
 		var sources []ledger.GrantSource
 		if e = json.Unmarshal(event.Sources, &sources); e != nil {
 			return e
@@ -109,17 +120,16 @@ func (a *Application) billingDetails(ctx context.Context, r usage.Request, out g
 			kinds = append(kinds, source.Kind)
 			parts = append(parts, gin.H{"kind": source.Kind, "amount_atg": source.Amount})
 		}
-		name := "权益来源 " + g.ID
-		if g.OrderID != "" {
-			name = "订单 " + g.OrderID
+		name := "权益来源 " + event.GrantID
+		if orderID := grants[event.GrantID]; orderID != "" {
+			name = "订单 " + orderID
 		}
-		allocations = append(allocations, gin.H{"source_name": name, "kind": strings.Join(kinds, " + "), "amount_atg": event.Amount, "paid_basis_money": event.PaidMoney, "sources": parts})
+		allocations = append(allocations, gin.H{"source_name": name, "kind": strings.Join(kinds, " + "), "amount_atg": event.Amount, "sources": parts})
 	}
 	if external := settlement.Customer.ExternalDebited; external != nil {
 		allocations = append(allocations, gin.H{
 			"source_name": "外部 ATG", "kind": "external_atg", "amount_atg": *external,
-			"paid_basis_money": ledger.Zero(),
-			"sources":          []gin.H{{"kind": "external_atg", "amount_atg": *external}},
+			"sources": []gin.H{{"kind": "external_atg", "amount_atg": *external}},
 		})
 	}
 	out["allocations"] = allocations

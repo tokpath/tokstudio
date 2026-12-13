@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"context"
-	"math/big"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"gorm.io/gorm"
@@ -14,7 +13,7 @@ const (
 )
 
 // A routing policy is structural. A transient circuit break or unavailable
-// subscription account does not delete a capability from the model editor.
+// route does not delete a capability from the model editor.
 func (s CommerceCatalog) publicModelRows(ctx context.Context) *gorm.DB {
 	return s.DB.WithContext(ctx).Table("tokenhub_public_models m").Select(`m.*,
  COALESCE((SELECT jsonb_agg(DISTINCT c->>'operation' ORDER BY c->>'operation')
@@ -87,31 +86,9 @@ func (p ResolvedPrice) CoversAnyRoutedOperation(model PublicModel) bool {
 	}
 	for _, item := range model.Capabilities {
 		capability := model.billingProfile(item.Operation).Capability(item.Operation, false)
-		if capabilityPriced(capability, p, nil) {
+		if capabilityPriced(capability, p) {
 			return true
 		}
 	}
 	return false
-}
-
-func routedLiabilityFactor(model PublicModel, retail, procurement ResolvedPrice) (*big.Rat, error) {
-	var max *big.Rat
-	for _, item := range model.Capabilities {
-		capability := model.billingProfile(item.Operation).Capability(item.Operation, false)
-		if !capabilityPriced(capability, retail, []ResolvedPrice{procurement}) {
-			continue
-		}
-		lower, upper := activePrice(retail, capability.BillableBounds), activePrice(procurement, capability.BillableBounds)
-		factor, err := billingCoverageFactor(lower, upper, capability.Billing)
-		if err != nil {
-			return nil, err
-		}
-		if max == nil || factor.Cmp(max) > 0 {
-			max = factor
-		}
-	}
-	if max == nil {
-		return nil, ErrPriceUnavailable
-	}
-	return max, nil
 }

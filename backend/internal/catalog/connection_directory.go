@@ -102,9 +102,6 @@ func (s CommerceCatalog) supplierConnectionDirectory(ctx context.Context, conn S
 			row.PublicModelID = routes[supplier.ID][0].PublicModelID
 		}
 		row.ReferenceProvider, row.ReferenceModel = supplier.ReferenceProvider, supplier.ReferenceModel
-		if row.ReferenceProvider == "" && supplier.PricingReference != "" {
-			row.ReferenceProvider, row.ReferenceModel = supplier.CostProvider, supplier.CostModel
-		}
 		existing[row.ID] = row
 	}
 	for _, route := range routes[""] {

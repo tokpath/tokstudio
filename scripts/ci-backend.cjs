@@ -6,18 +6,15 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { appendFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 
-const divisions = { portal: 6, remediation: 2, core: 2, organization: 1, incentives: 1, commerce: 1, usage: 1 };
+const divisions = { portal: 6, core: 2, organization: 1, incentives: 1, atg: 1, usage: 1 };
 const shards = Object.entries(divisions).flatMap(([group, count]) => count === 1
   ? [group]
   : Array.from({ length: count }, (_, index) => `${group}-${index + 1}`));
 function packageShard(pkg) {
   if (pkg.endsWith('/internal/portal')) return 'portal';
-  if (pkg.endsWith('/internal/remediation')) return 'remediation';
   if (pkg.endsWith('/internal/organization')) return 'organization';
   if (pkg.endsWith('/internal/incentives')) return 'incentives';
-  // These two integration suites dominated one core runner when bundled with
-  // each other and all remaining packages. Give each its own infrastructure.
-  if (pkg.endsWith('/internal/commerce')) return 'commerce';
+  if (pkg.endsWith('/internal/atg')) return 'atg';
   if (pkg.endsWith('/internal/usage')) return 'usage';
   // New packages are included automatically, including packages without tests.
   return 'core';
@@ -65,7 +62,7 @@ function run(shard) {
   capture(['list', '-race', '-deps', '-test', '-export', ...selected]);
   const args = ['test', '-race', '-p', '1', '-count=1', '-timeout', '15m'];
   let inventory = selected.join('\n');
-  if (shardGroup(shard) === 'portal' || shardGroup(shard) === 'remediation') {
+  if (shardGroup(shard) === 'portal') {
     // Ask Go for runnable tests, examples and fuzz seeds; do not parse source
     // files or rely on a hand-maintained list that can omit future tests.
     const tests = portalTests(capture(['test', '-race', '-list', '.', ...selected]), shard);

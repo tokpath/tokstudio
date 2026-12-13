@@ -40,8 +40,6 @@ func TestPostgresPoolPricesFollowAndKeepAcceptedTerms(t *testing.T) {
 		}
 	}
 	retail := poolPriceScope("platform", "")
-	dist := poolPriceScope("platform", "oem")
-	oem := poolPriceScope("oem", "")
 	if _, err := (PriceResolver{Source: store}).Resolve(ctx, retail, model.ID, *now); !errors.Is(err, ErrPriceUnavailable) {
 		t.Fatalf("an official price was published from stale bindings: %v", err)
 	}
@@ -71,22 +69,20 @@ func TestPostgresPoolPricesFollowAndKeepAcceptedTerms(t *testing.T) {
 			t.Fatalf("charge=%v, want %d, error=%v", amount, want, err)
 		}
 	}
-	accepted := resolve(oem, *now)
+	accepted := resolve(retail, *now)
 	assertCharge(accepted, 700)
-	targets := []PoolPriceTarget{{Multiplier: "1.5"}, {BuyerID: "oem", Multiplier: "2"}}
+	targets := []PoolPriceTarget{{Multiplier: "1.5"}}
 	if _, _, err := controller.PublishPoolPricing(ctx, "platform", model.PoolID, 0, targets, time.Time{}); !errors.Is(err, ErrEffectiveTimeRequired) {
-		t.Fatalf("retail and supply changed without a date: %v", err)
+		t.Fatalf("platform rate changed without a date: %v", err)
 	}
 	effective := now.Add(time.Minute)
 	if _, changed, err := controller.PublishPoolPricing(ctx, "platform", model.PoolID, 0, targets, effective); err != nil || !changed {
-		t.Fatalf("publishing both target prices: changed=%v, error=%v", changed, err)
+		t.Fatalf("publishing platform price: changed=%v, error=%v", changed, err)
 	}
-	if _, changed, err := controller.PublishPoolPricing(ctx, "oem", model.PoolID, 0, []PoolPriceTarget{{Multiplier: "3"}}, effective); err != nil || !changed {
-		t.Fatalf("publishing the real procurement multiplier: changed=%v, error=%v", changed, err)
+	if _, changed, err := controller.PublishPoolPricing(ctx, "oem", model.PoolID, 0, []PoolPriceTarget{{Multiplier: "3"}}, effective); err == nil || changed {
+		t.Fatalf("accepted an OEM override: changed=%v, error=%v", changed, err)
 	}
 	assertCharge(resolve(retail, effective), 1050)
-	assertCharge(resolve(dist, effective), 1400)
-	assertCharge(resolve(oem, effective), 4200)
 	var frozen ResolvedPrice
 	raw, _ := json.Marshal(accepted)
 	if err := json.Unmarshal(raw, &frozen); err != nil {
@@ -142,7 +138,7 @@ func TestPostgresPoolPricesFollowAndKeepAcceptedTerms(t *testing.T) {
 	}
 	var notices int64
 	if err := store.DB.Table("test_catalog_announcements").Where("operator_id=?", "oem").Count(&notices).Error; err != nil || notices == 0 {
-		t.Fatalf("downstream customer/procurement changes did not reach existing notices: %d, %v", notices, err)
+		t.Fatalf("downstream customer changes did not reach existing notices: %d, %v", notices, err)
 	}
 }
 

@@ -27,7 +27,6 @@ afterEach(() => {
 const selected: Entity = { id: "key-a", version: 4, values: { record_kind: "credential", name: "Production key", key_preview: "sk-a••••1234" }, allowed_actions: ["delete_credential"] };
 const other: Entity = { ...selected, id: "key-b", values: { ...selected.values, key_preview: "sk-b••••5678" } };
 const linkedModel: Entity = { ...selected, id: "supplier-model", values: { record_kind: "supplier_model", name: "Linked supplier model" } };
-const poolCredential: Entity = { ...selected, id: "pool-key", values: { ...selected.values, name: "Account pool", subscription_kind: "openai" } };
 const unverifiable: Entity = { id: "key-read-only", values: { record_kind: "credential", name: "Record without a delete action" } };
 
 function providers(items: Entity[]): ResourcePage {
@@ -61,7 +60,7 @@ function showProviders() {
 }
 
 it("requires the actual credential row action and catalog write permission", () => {
-  const page = providers([selected, poolCredential, linkedModel, unverifiable]);
+  const page = providers([selected, {...other,allowed_actions:[]}, linkedModel, unverifiable]);
   const rendered = render(<ResourceCollection operatorID={operatorID} resource="providers" page={page} />);
   expect(screen.getAllByRole("button", { name: "删除密钥" })).toHaveLength(1);
   const action = within(screen.getByRole("row", { name: /sk-a••••1234/ })).getByRole("button", { name: "删除密钥" });

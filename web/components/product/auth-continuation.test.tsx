@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, it, vi } from "vitest";
+import { act,cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
+import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
+import { afterEach,expect,it,vi } from "vitest";
 import { AuthPage } from "./auth";
 
 const route = vi.hoisted(() => ({ search: "", push: vi.fn() }));
@@ -113,7 +113,7 @@ it("normalizes six-character codes without losing leading zeroes or truncating a
 });
 
 it("registers on the same page with a pasted code and carries the whitelisted continuation to login", async () => {
-  const next = "/workspace/plans?plan=plan-one&kol_activity=kol-one&invite=forged";
+  const next = "/workspace/buy?campaign_id=kol-one&invite=forged";
   route.search = new URLSearchParams({ next }).toString();
   const calls: { path: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
@@ -127,7 +127,7 @@ it("registers on the same page with a pasted code and carries the whitelisted co
   fireEvent.click(screen.getByRole("button", { name: "确认归属并发送验证码" }));
   const input = await screen.findByLabelText("邮箱验证码") as HTMLInputElement;
   expect(screen.getByRole("status").textContent).toBe(codeDelivery.message);
-  expect(calls[0]).toEqual({ path: "/api/v1/auth/registrations", body: { email: "customer@example.test", password: "customer-password", display_name: "新客户", next: "/workspace/plans?plan=plan-one&kol_activity=kol-one" } });
+  expect(calls[0]).toEqual({ path: "/api/v1/auth/registrations", body: { email: "customer@example.test", password: "customer-password", display_name: "新客户", next: "/workspace/buy?campaign_id=kol-one" } });
   const confirm = screen.getByRole("button", { name: "完成注册" }) as HTMLButtonElement;
   expect(confirm.disabled).toBe(true);
   fireEvent.change(input, { target: { value: " 0a12 b34c\n" } });
@@ -137,7 +137,7 @@ it("registers on the same page with a pasted code and carries the whitelisted co
   const link = await screen.findByRole("link", { name: "前往登录" });
   expect(calls).toHaveLength(2);
   expect(calls[1]).toEqual({ path: "/api/v1/auth/verify", body: { registration_id: "registration-one", code: "0A12B34C" } });
-  expect(new URL(link.getAttribute("href")!, "https://brand.test").searchParams.get("next")).toBe("/workspace/plans?plan=plan-one&kol_activity=kol-one");
+  expect(new URL(link.getAttribute("href")!, "https://brand.test").searchParams.get("next")).toBe("/workspace/buy?campaign_id=kol-one");
 });
 
 it("keeps the existing token confirmation route for email changes", async () => {

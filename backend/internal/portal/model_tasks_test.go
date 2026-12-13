@@ -313,7 +313,7 @@ func TestPostgresImageBatchAPIProvidesPrivateItemsAndArchive(t *testing.T) {
 		}
 	}
 	waitFor("reach readiness", func() bool {
-		if f.a.workerHeartbeat.Load() == 0 || f.a.workerRenewalHeartbeat.Load() == 0 {
+		if f.a.workerHeartbeat.Load() == 0 {
 			return false
 		}
 		var listening bool

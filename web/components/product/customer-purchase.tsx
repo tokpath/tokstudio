@@ -1,0 +1,168 @@
+"use client";
+import { z } from "zod";
+import Link from "next/link";
+import { useState } from "react";
+import { ArrowRight, Clock3, ListFilter, RotateCw } from "lucide-react";
+import { useI18n } from "@/components/i18n";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { HistoricalOrderSchema, OrderSchema, PreviewSchema, TermsSchema, percent, saleStatus, type Terms, type Order } from "@/lib/atg";
+import { ATGField, ATGPage, AmountInput, Pair, QuoteDetails, Segments, fieldClass, me, saleLabels, useATG, useCredits } from "./atg-ui";
+import { CustomerDrawer } from "./customer-drawer";
+import { useCustomerRecord } from "./customer-records";
+import { CopyButton, useOrderDeadlineClock } from "./customer-ui";
+import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, Table, When, useCommand } from "./shared";
+
+export function BuyATG() {
+  const { t } = useI18n();
+  const terms = useATG(me+"/terms", TermsSchema);
+  const balance = useCredits();
+  return <>
+    <Heading title={t("购买 ATG")} description={t("1 USD = 100 ATG，按下单时的汇率结算。")} actions={<Button variant="outline" asChild><Link href="/workspace/orders">{t("购买记录")}<ArrowRight/></Link></Button>}/>
+    {terms.isPending ? <Loading/> : terms.isError ? <ErrorPanel error={terms.error} retry={terms.refetch}/> :
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(260px,1fr)]">
+        {terms.data.open ? <BuyForm terms={terms.data}/> :
+          <Card><Empty title={t("暂未开放购买")}>{t("已到账的 ATG 仍可正常使用。")}</Empty></Card>}
+        <div className="space-y-4">
+          <Card className="th-balance-card">
+            <p className="text-sm text-ink-secondary">{t("当前可用服务额度")}</p>
+            {balance.data ? <p className="my-3 text-2xl font-semibold"><Money value={balance.data.customer_atg.available}/></p> :
+              balance.isError && <ErrorPanel error={balance.error} retry={balance.refetch}/>}
+            <Link href="/workspace/credit-sources" className="text-sm font-medium text-brand-emphasis">{t("额度来源")} →</Link>
+          </Card>
+          {terms.data.tiers.length > 0 && terms.data.open && <Card><h2 className="mb-3 font-semibold">{t("阶梯折扣")}</h2>
+            <p className="mb-2 text-sm leading-6 text-ink-secondary">{t("单笔购买分段计价，只有超过门槛的部分才享受对应折扣。")}</p>
+            <dl className="divide-y divide-hairline">
+              {terms.data.tiers.map(tier=><Pair key={tier.after_atg} label={t("超过 {amount} ATG",{amount:tier.after_atg})}>{t("按 {rate}% 计价",{rate:percent(tier.rate)})}</Pair>)}
+            </dl>
+          </Card>}
+        </div>
+      </div>}
+  </>;
+}
+
+function BuyForm({terms}: {terms:Terms}) {
+  const { t } = useI18n();
+  const [unit, setUnit] = useState<"quantity"|"amount">("quantity");
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState(terms.currencies[0]);
+  const [suggested]=useState(()=>typeof window==="undefined"?null:new URLSearchParams(window.location.search).get("campaign_id"));
+  const [campaign,setCampaign]=useState(()=>terms.offers.find(item=>item.id===suggested)?.id||"");
+  const preview = useCommand(me+"/quote", PreviewSchema, "POST", { invalidateQueries:false, isUnresolved:()=>false });
+  const accept = useCommand(me+"/orders", OrderSchema);
+  const [order, setOrder] = useState<Order>();
+  const locked = preview.busy || accept.busy || accept.unresolved;
+  const quote = preview.result;
+  const now = useOrderDeadlineClock([quote?.valid_until]);
+  const expired = quote && now >= Date.parse(quote.valid_until);
+  function change() { preview.reset(); accept.reset(); }
+  async function submit() {
+    const next = await accept.run({token:quote?.token});
+    if (next) { setOrder(next); change(); setAmount(""); setCampaign(""); }
+  }
+  return <Card className="min-w-0">
+    <form className="space-y-5" onSubmit={e=>{e.preventDefault(); if (!locked) void preview.run({currency, [unit]:amount, campaign_id:campaign});}}>
+      <fieldset className="grid min-w-0 gap-5" disabled={locked}>
+        <Segments choices={[["quantity","按 ATG 数量"],["amount","按付款金额"]]} value={unit} change={v=>{ if (unit !== v) { change(); setAmount(""); setUnit(v); } }}/>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(100px,0.45fr)] gap-3">
+          <ATGField label={unit==="quantity"?"购买数量":"付款金额"}><AmountInput unit={unit==="quantity"?"ATG":currency} value={amount} placeholder="0" onChange={e=>{change();setAmount(e.target.value);}}/></ATGField>
+          <ATGField label="付款币种"><select className={fieldClass} value={currency} onChange={e=>{change();setCurrency(e.target.value);}}>{terms.currencies.map(c=><option key={c}>{c}</option>)}</select></ATGField>
+        </div>
+        {suggested && !terms.offers.some(item=>item.id===suggested) && <Notice>{t("链接中的活动当前不可参加。请核对折扣和应付金额后再下单。")}</Notice>}
+        {terms.offers.length>0 && <ATGField label="推广活动"><select className={fieldClass} value={campaign} onChange={e=>{change();setCampaign(e.target.value);}}>
+          <option value="">{t("不参加活动")}</option>
+          {terms.offers.map(o=><option value={o.id} key={o.id}>{o.name} · −{percent(o.concession)}%</option>)}
+        </select></ATGField>}
+        {(!quote || expired && !accept.unresolved) && <Button type="submit" disabled={!amount}>{preview.busy?t("正在计算"):quote?t("重新报价"):t("查看报价")}<ArrowRight/></Button>}
+      </fieldset>
+      {!!preview.error && <ErrorPanel compact error={preview.error}/>}
+    </form>
+    {quote && <div className="mt-5 border-t border-hairline pt-2" aria-live="polite">
+      <QuoteDetails quote={quote}/>
+      <p className="mb-3 mt-1 flex items-center gap-2 text-xs text-ink-mute"><Clock3 size={14}/>{expired?t("报价已过期，请重新报价。"):t("报价有效至")}{!expired && <When value={quote.valid_until} seconds/>}</p>
+      <p className="mb-4 text-sm leading-6 text-ink-secondary">{t("下单后请在 15 分钟内完成付款。ATG 到账后永久有效，不支持退款。")}</p>
+      {!!accept.error && <ErrorPanel compact error={accept.error}/>}
+      {(!expired || accept.unresolved) && <Button className="w-full" disabled={accept.busy} onClick={submit}>{accept.unresolved?t("重试本次操作"):t("确认下单")}</Button>}
+    </div>}
+    {order && <CustomerOrderDrawer id={order.id} original={order} close={()=>setOrder(undefined)}/>}
+  </Card>;
+}
+
+export function CustomerOrders() {
+  const { t } = useI18n();
+  const [record, setRecord] = useCustomerRecord();
+  const [filter,setFilter] = useState("");
+  return <>
+    <Heading title={t("购买记录")} actions={<Button asChild><Link href="/workspace/buy">{t("购买 ATG")}</Link></Button>}/>
+    <Card>
+      <label className="mb-4 flex w-fit items-center gap-2 text-sm"><ListFilter className="shrink-0" size={16}/>{t("状态")}
+        <select className={fieldClass+" w-auto"} value={filter} onChange={e=>setFilter(e.target.value)}>
+          <option value="">{t("全部")}</option>{Object.entries(saleLabels).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}
+          <option value="history">{t("历史订单")}</option>
+        </select>
+      </label>
+      {filter==="history" ? <ATGPage path={me+"/history"} schema={HistoricalOrderSchema}>{rows=>
+        <Table rows={rows} getID={r=>r.id} columns={[
+          {label:"订单编号",cell:r=><span className="font-mono text-xs">{r.id}</span>},
+          {label:"创建时间",cell:r=><When value={r.created_at}/>},
+          {label:"状态",cell:r=><Status value={r.status}/>},
+          {label:"购买数量",cell:r=><Money value={r.quantity}/>},
+        ]}/>}
+      </ATGPage> : <ATGPage path={me+"/orders?status="+filter} schema={OrderSchema}>{rows=><OrderList orders={rows} view={setRecord}/>}</ATGPage>}
+    </Card>
+    {record && <CustomerOrderDrawer id={record} close={()=>setRecord()}/>}
+  </>;
+}
+
+function OrderList({orders,view}:{orders:Order[];view:(id:string)=>void}) {
+  const {t}=useI18n();
+  const now = useOrderDeadlineClock(orders.map(o=>o.status==="pending"?o.expires_at:null));
+  if (!orders.length) return <Empty/>;
+  return <div className="divide-y divide-hairline">
+    {orders.map(o=><button key={o.id} onClick={()=>view(o.id)} className="grid w-full grid-cols-2 items-center gap-3 py-4 text-left text-sm hover:text-brand-emphasis sm:grid-cols-[minmax(120px,1.7fr)_1fr_1fr_1fr_auto]">
+      <span className="min-w-0"><When value={o.created_at}/><span className="mt-1 block truncate font-mono text-xs text-ink-mute">{o.id}</span></span>
+      <span className="text-right font-semibold sm:text-left"><Money value={o.quantity}/></span>
+      <Money value={o.amount} unit={o.currency}/>
+      <span className="text-right sm:text-left"><Status labels={saleLabels} value={saleStatus(o,now)}/></span>
+      <span className="hidden items-center gap-2 text-brand-emphasis sm:flex">{t("详情")}<ArrowRight size={14}/></span>
+    </button>)}
+  </div>;
+}
+
+function CustomerOrderDrawer({id, original, close}:{id:string; original?:Order; close:()=>void}) {
+  const {t}=useI18n();
+  const data = useATG(me+"/orders?order_id="+encodeURIComponent(id),z.object({items:z.array(OrderSchema)}).transform(page=>page.items[0] ?? null));
+  const stop = useCommand(me+"/orders/"+encodeURIComponent(id)+"/close", OrderSchema);
+  const [confirm,setConfirm]=useState(false);
+  const o = stop.result ?? data.data ?? original;
+  const now = useOrderDeadlineClock([o?.expires_at]);
+  const status = o && saleStatus(o,now);
+  return <CustomerDrawer title={t("订单详情")} close={close} blocked={stop.busy}>
+    {!!data.error && <ErrorPanel error={data.error} retry={data.refetch}/>}
+    {o && status ? <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Status value={status} labels={saleLabels}/>
+        <Button variant="outline" size="sm" disabled={data.isFetching || stop.busy} onClick={()=>void data.refetch()}><RotateCw/>{t("刷新状态")}</Button>
+      </div>
+      <dl><Pair label="订单编号"><span className="font-mono text-xs">{id}</span><CopyButton iconOnly value={id}/></Pair><Pair label="创建时间"><When value={o.created_at}/></Pair>
+        {o.completed_at && <Pair label="到账时间"><When value={o.completed_at}/></Pair>}
+      </dl>
+      {status==="pending" && <div className="my-4 rounded-control bg-brand-soft p-4 text-sm leading-6">
+        <h3 className="font-semibold">{t("付款说明")}</h3><p className="my-2 whitespace-pre-wrap break-words">{o.instructions}</p>
+        <p className="font-semibold">{t("请在下单后 15 分钟内完成付款。")}</p>
+        <p>{t("付款期限")} <When value={o.expires_at} seconds/></p>
+        <p>{t("已转账请勿重复付款，等待经营方确认到账。")}</p>
+      </div>}
+      {o.quote && <QuoteDetails quote={o.quote}/>}
+      <div className="mt-6 space-y-3">
+        {status==="pending" && (confirm ? <>
+          <Notice>{t("仅在尚未付款时关闭订单。已付款请联系经营方。")}</Notice>
+          <div className="flex gap-2"><Button variant="destructive" disabled={stop.busy} onClick={()=>void stop.run({})}>{t("确认未付款，关闭订单")}</Button>
+            <Button variant="outline" onClick={()=>setConfirm(false)}>{t("返回")}</Button></div>
+        </> : <Button variant="outline" onClick={()=>setConfirm(true)}>{t("关闭未付款订单")}</Button>)}
+        {!!stop.error && <ErrorPanel error={stop.error}/>}
+        {(status==="expired" || status==="closed") && <><Notice>{t("此订单已停止收款。如已转账，请联系经营方。")}</Notice><Button asChild><Link href="/workspace/buy">{t("重新购买")}</Link></Button></>}
+      </div>
+    </> : data.isPending ? <Loading/> : !data.error && <Empty title={t("订单不存在")}/>}
+  </CustomerDrawer>;
+}

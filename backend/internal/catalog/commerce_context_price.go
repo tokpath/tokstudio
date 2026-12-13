@@ -145,7 +145,7 @@ func (p ResolvedPrice) ForUsage(billing *modelruntime.BillingProfile, quantities
 // HasVerifiedInputContext checks whether an attempt can be retained as
 // settlement evidence for every accepted price book.
 func (q ModelQuote) HasVerifiedInputContext(usage modelruntime.Usage) bool {
-	if len(q.Retail.ContextTiers) == 0 && !slices.ContainsFunc(q.Supply, func(p ResolvedPrice) bool { return len(p.ContextTiers) > 0 }) {
+	if len(q.Retail.ContextTiers) == 0 {
 		return true
 	}
 	quantities := make(map[string]string, len(usage.Measurements))

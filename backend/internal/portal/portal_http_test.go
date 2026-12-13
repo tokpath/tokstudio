@@ -17,20 +17,17 @@ import (
 func TestPostgresTakeoverHTTPPreparationAndSnapshotReview(t *testing.T) {
 	f := setupPortal(t)
 	ctx := context.Background()
-	f.openRegistration(t)
+	actors := riskOperators(t, f)
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	scope := "/v1/operators/" + f.a.Installation.OperatorID
-	child, e := f.a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: f.a.Installation.OwnerStaffID, ParentOperatorID: f.a.Installation.OperatorID, Kind: organization.Channel, Name: "HTTP Channel", LegalName: "Channel Legal"})
-	if e != nil {
-		t.Fatal(e)
-	}
+	scope := "/v1/operators/" + actors[organization.OEM]
+	child := actors[organization.Channel]
 	status, out, _ := f.call(t, "GET", scope+"/takeovers", nil, "")
 	mustOK(t, status, out)
 	if len(out["channels"].([]any)) != 1 {
 		t.Fatal("channel selector unavailable", out)
 	}
 	action := uuid.NewString()
-	input := map[string]any{"channel_id": child.Operator.ID, "terms_summary": "signed no-asset takeover", "evidence": "explicit brand decision"}
+	input := map[string]any{"channel_id": child, "terms_summary": "signed no-asset takeover", "evidence": "explicit brand decision"}
 	status, out, _ = f.call(t, "POST", scope+"/takeovers", input, action)
 	mustOK(t, status, out)
 	id := out["id"].(string)
@@ -48,7 +45,7 @@ func TestPostgresTakeoverHTTPPreparationAndSnapshotReview(t *testing.T) {
 	}
 	status, out, _ = f.call(t, "POST", scope+"/takeovers/"+id+"/cancel", map[string]any{"evidence": "cancel preparation while reviewing contract"}, "")
 	mustOK(t, status, out)
-	gates, e := f.a.Organization.GetBusinessStatus(ctx, nil, child.Operator.ID)
+	gates, e := f.a.Organization.GetBusinessStatus(ctx, nil, child)
 	if e != nil {
 		t.Fatal(e)
 	}

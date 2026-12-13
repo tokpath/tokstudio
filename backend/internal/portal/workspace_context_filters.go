@@ -25,45 +25,35 @@ type customerSectionSearch struct {
 
 var withdrawalContextSearch = customerSectionSearch{
 	dateColumn: "created_at", statusColumn: "status",
-	keywordSQL: "id::text, method_name, recipient_reference, payment_reference",
-	filters:    customerSectionFilters{Statuses: []string{"requested", "approved", "paid", "cancelled", "failed"}},
+	keywordSQL: "id::text, currency, note",
+	filters:    customerSectionFilters{Statuses: []string{"pending", "paid", "declined", "converted"}},
 }
 
 var customerSectionSearches = map[string]customerSectionSearch{
 	"orders": {
 		dateColumn: "created_at", statusColumn: "status",
-		keywordSQL: `id::text, kind, CASE kind WHEN 'package' THEN '套餐购买' WHEN 'renewal' THEN '套餐续费' WHEN 'topup' THEN '余额充值' END,
-			(SELECT p.name FROM commerce_package_quotes q JOIN commerce_packages p ON p.id=q.package_id
-			 WHERE q.id=commerce_orders.quote_id)`,
-		filters: customerSectionFilters{Statuses: []string{"pending", "partial", "paid", "completed", "closed", "exception"}},
+		keywordSQL: "id::text,currency,reference",
+		filters:    customerSectionFilters{Statuses: []string{"pending", "completed", "closed", "expired"}},
 	},
 	"assets": {
 		dateColumn: "created_at",
 		keywordSQL: `id::text, purpose, unit, CASE
 			WHEN purpose='customer:atg:external' THEN '外部 ATG'
 			WHEN purpose LIKE 'customer:atg:%' THEN '客户 ATG 权益'
-			WHEN purpose='customer:money' THEN '支付余额 现金余额'
-			WHEN purpose='commission:available' THEN '可用佣金'
-			WHEN purpose='commission:frozen' THEN '冻结佣金' END`,
-		filters: customerSectionFilters{Units: []string{"ATG", "MONEY"}},
+			WHEN purpose='customer:commission_atg' THEN 'ATG 佣金' END`,
+		filters: customerSectionFilters{Units: []string{"ATG"}},
 	},
 	"requests": {
 		dateColumn: "accepted_at", statusColumn: "status",
 		keywordSQL: "id::text, model_id, operation",
 		filters:    customerSectionFilters{Statuses: []string{"accepted", "executing", "submitted", "awaiting_usage", "completed", "failed", "free", "cancelled"}},
 	},
-	"withdrawals":         withdrawalContextSearch,
-	"balance-withdrawals": withdrawalContextSearch,
+	"withdrawals": withdrawalContextSearch,
 	"invoices": {
 		dateColumn: "created_at", statusColumn: "state",
 		keywordSQL: `id::text, invoice_reference,
 			(SELECT string_agg(src.order_id::text, ' ') FROM operations_invoice_orders src WHERE src.invoice_id=operations_invoices.id)`,
 		filters: customerSectionFilters{Statuses: []string{"requested", "issued", "rejected", "review_required", "voided"}},
-	},
-	"refunds": {
-		dateColumn: "created_at", statusColumn: "state",
-		keywordSQL: "id::text, order_id::text, kind, reason",
-		filters:    customerSectionFilters{Statuses: []string{"pending_review", "approved", "completed", "rejected", "cancelled", "exception"}},
 	},
 }
 
@@ -120,12 +110,7 @@ func customerContextRows[T any](db *gorm.DB, resource string, q customerContextQ
 		db = db.Where("strpos(lower(concat_ws(' ', "+spec.keywordSQL+")), lower(?)) > 0", q.keyword)
 	}
 	if q.status != "" {
-		if resource == "refunds" && q.status == "approved" {
-			// Both states share the same visible “awaiting payment” status.
-			db = db.Where("state IN ?", []string{"approved", "paying"})
-		} else {
-			db = db.Where(spec.statusColumn+" = ?", q.status)
-		}
+		db = db.Where(spec.statusColumn+" = ?", q.status)
 	}
 	if q.unit != "" {
 		db = db.Where("unit = ?", q.unit)

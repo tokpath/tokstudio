@@ -18,7 +18,6 @@ export function ReadinessAction({ requirement, workspace, operatorID, label = "�
   const resource = requirement.resource;
   if (resource && canReadResource(workspace, resource)) return <Link className="shrink-0 text-sm text-brand-emphasis underline" href={`/manage/${encodeURIComponent(operatorID)}/${resource}`}>{t(label)}</Link>;
   let hint = requirement.action_hint;
-  if (!hint && requirement.code === "monetary_foundation") hint = workspace?.operator.kind === "platform" ? "请由平台负责人完成基础设置并等待生效。" : "等待平台负责人完成清算币种和 ATG 基础比例设置并生效。";
   if (!hint && requirement.code === "verification_mail" && workspace?.operator.kind === "channel") hint = "等待所属品牌方配置可用的邮件服务。";
   if (!hint && resource && workspace && !canReadResource({ ...workspace, permissions: ["*"] }, resource)) hint = "等待平台完成配置。";
   return <span className="text-xs leading-5 text-ink-mute">{t(hint || "请联系本经营方负责人授权或办理。")}</span>;

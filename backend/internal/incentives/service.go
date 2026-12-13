@@ -12,7 +12,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
@@ -34,17 +33,15 @@ type Service struct {
 	db             *gorm.DB
 	org            *organization.Service
 	ledger         *ledger.Service
-	commerce       *commerce.Service
 	rewardCoverage RegistrationCoverage
 }
 
 func New(db *gorm.DB) *Service {
-	return &Service{db: db, org: organization.New(db), ledger: ledger.New(db), commerce: commerce.New(db)}
+	return &Service{db: db, org: organization.New(db), ledger: ledger.New(db)}
 }
 func (s *Service) SetRegistrationCoverage(c RegistrationCoverage) { s.rewardCoverage = c }
 func (s *Service) SetMonetaryReadiness(check func(context.Context, *gorm.DB) error) {
 	s.org.SetMonetaryReadiness(check)
-	s.commerce.SetMonetaryReadiness(check)
 }
 func (s *Service) within(ctx context.Context, tx *gorm.DB, f func(*gorm.DB) error) error {
 	if tx != nil {
@@ -117,15 +114,6 @@ func (s *Service) event(tx *gorm.DB, operator, aggregate, kind string, payload a
 	}
 	return tx.Exec(`INSERT INTO incentives_events(id,operator_id,aggregate_id,kind,payload,created_at) VALUES(?,?,?,?,?::jsonb,clock_timestamp())`, uuid.NewString(), operator, aggregate, kind, string(b)).Error
 }
-func (s *Service) account(ctx context.Context, tx *gorm.DB, operator, customer, purpose string) (ledger.Account, error) {
-	return s.ledger.EnsureAccount(ctx, tx, ledger.Account{OperatorID: operator, OwnerID: customer, Purpose: purpose, Unit: "MONEY", AllowNegative: len(purpose) >= 8 && purpose[:8] == "control:"})
-}
-func minimum(a, b ledger.Decimal) ledger.Decimal {
-	if a.Cmp(b) < 0 {
-		return a
-	}
-	return b
-}
 func rateValid(v ledger.Decimal) bool {
 	return v.Valid() && v.Sign() >= 0 && v.Cmp(ledger.FromInt64(1)) <= 0
 }
@@ -142,37 +130,13 @@ type functionRow FunctionState
 
 func (functionRow) TableName() string { return "incentives_function_states" }
 
-type campaignRow Campaign
-
-func (campaignRow) TableName() string { return "incentives_campaigns" }
-
-type campaignVersionRow CampaignVersion
-
-func (campaignVersionRow) TableName() string { return "incentives_campaign_versions" }
-
-type snapshotRow OrderSnapshot
-
-func (snapshotRow) TableName() string { return "incentives_order_snapshots" }
-
-type confirmationRow ConfirmationEvent
-
-func (confirmationRow) TableName() string { return "incentives_confirmation_events" }
-
-type commissionRow CommissionEntry
-
-func (commissionRow) TableName() string { return "incentives_commission_entries" }
-
-type withdrawalRow Withdrawal
-
-func (withdrawalRow) TableName() string { return "incentives_withdrawals" }
-
 type promiseRow RegistrationPromise
 
 func (promiseRow) TableName() string { return "incentives_registration_promises" }
 func (Event) TableName() string      { return "incentives_events" }
 
 func (s *Service) SetPolicy(ctx context.Context, tx *gorm.DB, actorID, operatorID string, in PolicyInput) (out Policy, err error) {
-	if !validID(operatorID) || in.ExpectedVersion < 0 || in.ThresholdMoney.Sign() < 0 || !in.ThresholdMoney.Valid() || !rateValid(in.DirectRate) || !rateValid(in.IndirectRate) || in.DirectRate.Add(in.IndirectRate).Cmp(ledger.FromInt64(1)) > 0 || in.ConfirmationSeconds < 0 || in.ConfirmationSeconds > 31536000 || in.InviteeATG.Sign() < 0 || in.InviterATG.Sign() < 0 || !in.InviteeATG.Valid() || !in.InviterATG.Valid() || in.RewardValiditySeconds <= 0 || in.RewardValiditySeconds > 315360000 || in.KOLCrossActivityLimit < 0 {
+	if !validID(operatorID) || in.ExpectedVersion < 0 || in.ThresholdATG.Sign() < 0 || !in.ThresholdATG.Valid() || !rateValid(in.DirectRate) || !rateValid(in.IndirectRate) || in.DirectRate.Add(in.IndirectRate).Cmp(ledger.FromInt64(1)) > 0 || in.InviteeATG.Sign() < 0 || in.InviterATG.Sign() < 0 || !in.InviteeATG.Valid() || !in.InviterATG.Valid() || in.KOLCrossActivityLimit < 0 {
 		return out, ErrInvalidInput
 	}
 	err = s.within(ctx, tx, func(tx *gorm.DB) error {
@@ -194,11 +158,17 @@ func (s *Service) SetPolicy(ctx context.Context, tx *gorm.DB, actorID, operatorI
 		if err != nil {
 			return err
 		}
-		r := policyRow{ID: uuid.NewString(), OperatorID: operatorID, Version: current.Version + 1, ThresholdMoney: in.ThresholdMoney, DirectRate: in.DirectRate, IndirectRate: in.IndirectRate, ConfirmationSeconds: in.ConfirmationSeconds, InviteeATG: in.InviteeATG, InviterATG: in.InviterATG, RewardValiditySeconds: in.RewardValiditySeconds, KOLCrossActivityLimit: in.KOLCrossActivityLimit, EffectiveAt: instant.At, BusinessSequence: instant.Sequence}
+		r := policyRow{ID: uuid.NewString(), OperatorID: operatorID, Version: current.Version + 1, ThresholdATG: in.ThresholdATG, DirectRate: in.DirectRate, IndirectRate: in.IndirectRate, InviteeATG: in.InviteeATG, InviterATG: in.InviterATG, KOLCrossActivityLimit: in.KOLCrossActivityLimit, EffectiveAt: instant.At, BusinessSequence: instant.Sequence}
 		if err = tx.Create(&r).Error; err != nil {
 			return err
 		}
 		out = Policy(r)
+		if r.ThresholdATG.Sign() > 0 {
+			// Lowering a threshold takes effect for prior purchases immediately.
+			if err = tx.Model(&qualificationRow{}).Where("operator_id=? AND acquired_at IS NULL AND paid_atg>=?", operatorID, r.ThresholdATG).Updates(map[string]any{"acquired_at": instant.At, "acquired_policy_id": r.ID, "acquisition_source": "automatic"}).Error; err != nil {
+				return err
+			}
+		}
 		var before any
 		if q.RowsAffected > 0 {
 			before = Policy(current)
@@ -209,7 +179,9 @@ func (s *Service) SetPolicy(ctx context.Context, tx *gorm.DB, actorID, operatorI
 }
 func (s *Service) policyAt(tx *gorm.DB, operator string, at time.Time) (Policy, error) {
 	var r policyRow
-	q := tx.Where("operator_id=? AND effective_at<=?", operator, at).Order("effective_at DESC,business_sequence DESC").Limit(1).Find(&r)
+	// Version zero is the empty policy created with the operator. A transferred
+	// policy retains its original effective time, which can predate that row.
+	q := tx.Where("operator_id=? AND effective_at<=?", operator, at).Order("version DESC").Limit(1).Find(&r)
 	if q.Error != nil {
 		return Policy{}, q.Error
 	}
@@ -267,9 +239,6 @@ func (s *Service) SetFunctionState(ctx context.Context, tx *gorm.DB, actor, oper
 		}
 		instant, err := s.BusinessInstant(ctx, tx)
 		if err != nil {
-			return err
-		}
-		if err = s.advance(ctx, tx, operator, customer, instant.At); err != nil {
 			return err
 		}
 		current, err := s.stateAt(tx, operator, customer, instant.At)

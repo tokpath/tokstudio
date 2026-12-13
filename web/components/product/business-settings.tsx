@@ -8,16 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useProduct } from "./context";
 import { Empty, ErrorPanel, Notice, useCommand } from "./shared";
-import { MonetarySettings } from "./monetary-settings";
 
 import { ReadinessAction, ReadinessSchema } from "./readiness";
 const features = [
   ["registration", "新客户注册", "允许新客户注册和建立邀请关系。"],
-  ["new_purchase", "套餐新购", "允许客户购买新套餐，暂停不会取消已经购买的权益。"],
-  ["renewal", "套餐续费", "允许执行客户已授权的续费，客户仍可自行取消。"],
+  ["new_purchase", "购买 ATG", "允许客户下单购买 ATG。暂停后仍可处理已受理订单。"],
   ["model_usage", "模型调用", "允许使用 API 和网页体验，已受理请求继续按原规则处理。"],
   ["activity", "营销活动", "允许客户参加活动，已有订单保留成交优惠。"],
-  ["settlement", "资金结算", "办理存量退款与佣金等资金责任，和新增销售分别控制。"],
 ] as const;
 
 export function BusinessSettings({ row, operatorID }: { row?: Entity; operatorID: string }) {
@@ -36,10 +33,9 @@ export function BusinessSettings({ row, operatorID }: { row?: Entity; operatorID
     if (result) setPending(undefined);
   }
   return <div className="space-y-5">
-    <MonetarySettings canManage={workspace?.can_manage_monetary === true} />
     {!!command.error && <ErrorPanel error={command.error} />}
     {command.unresolved && <Notice>{t("正在核实营业设置，请重试原操作或刷新查看最新状态。")}<Button className="ml-3" variant="outline" onClick={() => void command.run(undefined).then(result => { if (result) setPending(undefined); })} disabled={command.busy}>{t("重试原操作")}</Button></Notice>}
-    <div className="grid gap-4 lg:grid-cols-2">{features.map(([feature, label, help]) => {
+    <div className="grid gap-4 lg:grid-cols-2">{features.filter(([name])=>workspace?.operator.kind!=="platform" || name==="model_usage").map(([feature, label, help]) => {
       const enabled = row.values[feature] === true;
       const requirements = checks.success ? checks.data.find(item => item.feature === feature)?.requirements : undefined;
       const missing = requirements?.filter(item => !item.ready) || [];

@@ -68,7 +68,7 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 	if e != nil {
 		return request, e
 	}
-	result, e := s.Runtime.Execute(ctx, attempt, input, nil)
+	result, e := s.invoke(ctx, attempt, input, nil)
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	if result.TaskID != "" && result.TaskID != row.TaskID {
@@ -86,7 +86,7 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 		// error returned by the lookup only describes that lookup.
 		taskFailed := result.TaskFailed || e == nil && result.State == "failed"
 		outcome := attemptOutcome{delivered: result.OutputDelivered, pollFailed: e != nil && !taskFailed}
-		if taskFailed && !result.HasUsageEvidence() {
+		if taskFailed && !result.Usage.Reliable {
 			outcome.releaseReason = providerFailureReason(result)
 		}
 		finalized, recordErr := s.recordAttempt(recordCtx, id, row.ID, result, outcome)
@@ -95,6 +95,16 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 		}
 		if finalized != nil {
 			return *finalized, nil
+		}
+		if taskFailed && result.Usage.Reliable {
+			return s.Settle(recordCtx, nil, id, result.Usage)
+		}
+		if result.State == "completed" && !result.Usage.Reliable {
+			request, e = s.finishUnmetered(recordCtx, request, result)
+			if e == nil && len(result.Output) > 0 {
+				e = s.StoreResult(recordCtx, request, result)
+			}
+			return request, e
 		}
 	}
 	if e != nil {
@@ -120,9 +130,6 @@ func (s *Service) lifecycleAttempt(request Request, row AttemptRecord, operation
 	var attempt modelruntime.Attempt
 	if e := json.Unmarshal(row.Definition, &attempt); e != nil {
 		return attempt, modelruntime.Request{}, e
-	}
-	if attempt.SubscriptionKind != "" {
-		return attempt, modelruntime.Request{}, ErrResultUnavailable
 	}
 	var candidates []catalog.UpstreamModel
 	if e := json.Unmarshal(request.Candidates, &candidates); e != nil {
@@ -225,7 +232,7 @@ func (s *Service) downloadVideo(ctx context.Context, request Request) (modelrunt
 	if e != nil {
 		return modelruntime.Result{}, e
 	}
-	return s.Runtime.Execute(ctx, a, input, nil)
+	return s.invoke(ctx, a, input, nil)
 }
 func (s *Service) RequestForKey(ctx context.Context, key Key, id string) (Request, error) {
 	request, e := s.GetRequest(ctx, key.CustomerID, id)

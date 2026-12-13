@@ -10,8 +10,7 @@ import (
 
 const manualQualificationEvent = "qualification.manually_granted"
 
-// GrantQualification records a first-time qualification for one customer after
-// settling any automatic acquisition already due at the current business time.
+// GrantQualification grants KOL status once, independently of paid ATG.
 func (s *Service) GrantQualification(ctx context.Context, tx *gorm.DB, actor, operator, customer, evidence string) (out Qualification, err error) {
 	evidence = strings.TrimSpace(evidence)
 	if !validID(operator) || !validID(customer) || evidence == "" {
@@ -53,13 +52,6 @@ func (s *Service) GrantQualification(ctx context.Context, tx *gorm.DB, actor, op
 		}
 		instant, err := s.BusinessInstant(ctx, tx)
 		if err != nil {
-			return err
-		}
-		if err = s.advance(ctx, tx, operator, customer, instant.At); err != nil {
-			return err
-		}
-		out, err = s.ensureQualification(tx, operator, customer)
-		if err != nil || out.AcquiredAt != nil {
 			return err
 		}
 		policy, err := s.policyAt(tx, operator, instant.At)

@@ -9,18 +9,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/atg"
 	"github.com/tokpath/tokstudio/backend/internal/branding"
-	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/payments"
 )
 
-// Only synthetic opening facts are prepared here. The browser subsequently
-// creates quotes, procurement orders, payments, model listings, retail prices,
-// packages, replenishment mandates, exits and the takeover itself.
+// Synthetic roles and initial inventory. The browser registers real ATG transfers and exercises OEM and channel permissions.
 func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]any {
 	t.Helper()
 	ctx := context.Background()
@@ -75,7 +71,7 @@ func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]an
 	if err = f.a.DB.Table("branding_domains").Create(&domain).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.a.Cooperation.DeliverPurchase(ctx, nil, cooperation.PurchaseInput{BuyerID: oem.Operator.ID, SupplierID: platform, OrderID: uuid.NewString(), ReceiptReference: "synthetic-operator-opening-inventory", ActorID: platformOwner, PaidMoney: d("1000"), ExitTerms: json.RawMessage(`{"version":1,"voluntary_refund":false,"method":"non_refundable","terms_reference":"synthetic-opening"}`), At: now}); err != nil {
+	if _, err = f.a.ATG.Supply(ctx, nil, platform, platformOwner, atg.SupplyInput{BuyerID: oem.Operator.ID, Quantity: d("100000"), Amount: d("1000"), Currency: "USD", Reference: "oem-1"}); err != nil {
 		t.Fatal(err)
 	}
 	if err = f.a.Catalog.SetAuthorization(ctx, platform, oem.Operator.ID, model, true, 0); err != nil {
@@ -84,28 +80,8 @@ func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]an
 	if err = f.a.Catalog.SetListing(ctx, oem.Operator.ID, model, true, 0); err != nil {
 		t.Fatal(err)
 	}
-	for _, scope := range []catalog.PriceScope{{Kind: "supply", SellerID: platform, BuyerID: oem.Operator.ID}, {Kind: "retail", SellerID: oem.Operator.ID}, {Kind: "supply", SellerID: oem.Operator.ID, BuyerID: channel.Operator.ID}, {Kind: "supply", SellerID: oem.Operator.ID, BuyerID: spare.Operator.ID}} {
-		rate := "0.002"
-		if scope.SellerID == platform {
-			rate = "0.001"
-		}
-		price := catalog.PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: model, Layer: "regular", EffectiveAt: now.Add(-time.Minute), Published: true, NoticeID: "synthetic opening supply price", Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input", Unit: "token", Per: "1", Rate: rate}, {Key: "output", Unit: "token", Per: "1", Rate: rate}, {Key: "cache", Unit: "token", Per: "1", Rate: rate}}}}
-		if err = f.a.Catalog.PublishPrice(ctx, scope.SellerID, price, f.a.pricePublished); err != nil {
-			t.Fatal(err)
-		}
-	}
-	manual := func(actor, operator, name string) string {
-		t.Helper()
-		merchant, e := f.a.Payments.SaveMerchant(ctx, actor, payments.Merchant{ID: uuid.NewString(), OperatorID: operator, Driver: "manual", Enabled: true, Credentials: map[string]string{"currency": "USD", "recipient_reference": name + " 合成收款账号", "instructions": "隔离仿真，无真实资金转移"}}, 0)
-		if e != nil {
-			t.Fatal(e)
-		}
-		return merchant.ID
-	}
-	oemMerchant := manual(oemOwner.ID, oem.Operator.ID, "山海 OEM")
-	channelMerchant := manual(channelOwner.ID, channel.Operator.ID, "星河渠道")
 	for _, pair := range [][2]string{{oem.Operator.ID, oemOwner.ID}, {channel.Operator.ID, channelOwner.ID}, {spare.Operator.ID, spareOwner.ID}} {
-		if _, err = f.a.Incentives.SetPolicy(ctx, nil, pair[1], pair[0], incentives.PolicyInput{ThresholdMoney: d("60"), DirectRate: d("0.1"), IndirectRate: d("0.02"), RewardValiditySeconds: 86400, Evidence: "synthetic opening incentive terms"}); err != nil {
+		if _, err = f.a.Incentives.SetPolicy(ctx, nil, pair[1], pair[0], incentives.PolicyInput{ThresholdATG: d("60"), DirectRate: d("0.1"), IndirectRate: d("0.02"), Evidence: "synthetic opening incentive terms"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -137,7 +113,7 @@ func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]an
 	person := func(p Staff) map[string]any {
 		return map[string]any{"id": p.ID, "email": p.Email, "password": password}
 	}
-	return map[string]any{"origin": "http://operators.localhost:13003", "oem_id": oem.Operator.ID, "brand_id": oem.Brand.ID, "channel_id": channel.Operator.ID, "channel_code": channel.InviteCode, "other_channel_id": spare.Operator.ID, "model_id": model, "oem_manual_method_id": oemMerchant, "channel_manual_method_id": channelMerchant, "oem_owner": person(oemOwner), "channel_owner": person(channelOwner), "other_owner": person(spareOwner), "finance": person(finance), "support": person(support), "readonly": person(readonly), "customer": map[string]any{"id": customer.Customer.ID, "email": "sim-channel-customer@operator.test", "password": "simulation-customer-password"}}
+	return map[string]any{"origin": "http://operators.localhost:13003", "oem_id": oem.Operator.ID, "brand_id": oem.Brand.ID, "channel_id": channel.Operator.ID, "channel_code": channel.InviteCode, "other_channel_id": spare.Operator.ID, "model_id": model, "oem_owner": person(oemOwner), "channel_owner": person(channelOwner), "other_owner": person(spareOwner), "finance": person(finance), "support": person(support), "readonly": person(readonly), "customer": map[string]any{"id": customer.Customer.ID, "email": "sim-channel-customer@operator.test", "password": "simulation-customer-password"}}
 }
 
 func TestPostgresIndependentChannelOwnerCannotCreateDescendantsOrExposeParentCustomerAuthority(t *testing.T) {

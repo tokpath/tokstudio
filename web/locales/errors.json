@@ -765,14 +765,6 @@
     "ms": "Masukkan e-mel yang sah",
     "th": "ระบุอีเมลที่ถูกต้อง"
   },
-  "不是推广主体": {
-    "en": "Not a promotion principal",
-    "ja": "紹介主体ではありません",
-    "ru": "Аккаунт не является участником продвижения",
-    "hi": "प्रचार का प्रधान नहीं",
-    "ms": "Bukan prinsipal promosi",
-    "th": "ไม่ใช่ผู้มีสิทธิ์ส่งเสริมการขาย"
-  },
   "结果尚未确认，请回查或重试原操作。": {
     "en": "The result is unconfirmed. Check or retry the original operation.",
     "ja": "結果が未確認です。元の操作を確認するか再試行してください。",
@@ -829,14 +821,6 @@
     "ms": "Log masuk Google gagal.",
     "th": "ลงชื่อเข้าใช้ Google ไม่สำเร็จ"
   },
-  "读取 2FA 失败": {
-    "en": "Could not read 2FA status",
-    "ja": "2FA の状態を読み込めませんでした",
-    "ru": "Не удалось прочитать состояние двухфакторной аутентификации",
-    "hi": "2FA स्थिति पढ़ी नहीं जा सकी",
-    "ms": "Tidak dapat membaca status 2FA",
-    "th": "อ่านสถานะ 2FA ไม่สำเร็จ"
-  },
   "邮箱已注册": {
     "en": "This email is already registered for this brand.",
     "ja": "このメールはこのブランドで登録済みです。",
@@ -844,22 +828,6 @@
     "hi": "यह ईमेल इस ब्रांड के लिए पहले से पंजीकृत है।",
     "ms": "E-mel ini sudah didaftarkan untuk jenama ini.",
     "th": "อีเมลนี้ลงทะเบียนกับแบรนด์นี้แล้ว"
-  },
-  "密码至少 8 位，UTF-8 编码不超过 72 字节": {
-    "en": "Use at least 8 characters and no more than 72 UTF-8 bytes for the password.",
-    "ja": "パスワードは8文字以上、UTF-8で72バイト以内にしてください。",
-    "ru": "Пароль должен содержать не менее 8 символов и занимать не более 72 байтов UTF-8.",
-    "hi": "पासवर्ड में कम से कम 8 अक्षर और अधिकतम 72 UTF-8 बाइट उपयोग करें।",
-    "ms": "Gunakan sekurang-kurangnya 8 aksara dan tidak lebih daripada 72 bait UTF-8 untuk kata laluan.",
-    "th": "ใช้รหัสผ่านอย่างน้อย 8 อักขระและไม่เกิน 72 ไบต์ UTF-8"
-  },
-  "推广码无效": {
-    "en": "The promotion code is invalid.",
-    "ja": "紹介コードが無効です。",
-    "ru": "Код приглашения недействителен.",
-    "hi": "प्रचार कोड अमान्य है।",
-    "ms": "Kod promosi tidak sah.",
-    "th": "รหัสโปรโมชันไม่ถูกต้อง"
   },
   "渠道归属不可自行切换": {
     "en": "You cannot change your channel membership yourself.",

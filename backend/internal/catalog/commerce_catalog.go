@@ -8,13 +8,11 @@ import (
 	"fmt"
 	"io/fs"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	platformcrypto "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
-	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -42,6 +40,7 @@ var credentialNameSchema string
 //go:embed commerce_schema_15_model_pools.sql
 //go:embed commerce_schema_16_model_pool_prices.sql
 //go:embed commerce_schema_17_model_archive.sql
+//go:embed commerce_schema_18_gateway.sql
 var commerceMigrationFS embed.FS
 
 //go:embed commerce_schema_03_supplier_models.sql
@@ -89,10 +88,13 @@ var modelPoolPricesSchema string
 //go:embed commerce_schema_17_model_archive.sql
 var publicModelArchiveSchema string
 
+//go:embed commerce_schema_18_gateway.sql
+var gatewaySchema string
+
 func CommerceMigrations() (string, fs.FS) { return "catalog_v2", commerceMigrationFS }
 
 func CommerceSchema() string {
-	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema + "\n" + publicModelArchiveSchema
+	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema + "\n" + publicModelArchiveSchema + "\n" + gatewaySchema
 }
 
 var ErrCatalogForbidden = errors.New("catalog action outside operator authority")
@@ -117,15 +119,10 @@ type CommerceCatalog struct {
 	Operators                       OperatorDirectory
 	PlatformOperatorID              string
 	EncryptionKey                   string
-	SubscriptionConnections         subscriptionauth.Connections
-	SubscriptionGuard               subscriptionauth.DestinationGuard
 	SupplierDeletionPendingRequests func(context.Context, *gorm.DB, string) ([]string, error)
-	Costs                           interface {
-		Snapshots(context.Context, *gorm.DB, []modelruntime.CostModel, time.Time) (map[modelruntime.CostModel]json.RawMessage, error)
-		Estimate(context.Context, json.RawMessage, modelruntime.Request, modelruntime.Capability) *string
-	}
 }
 type PublicModel struct {
+	Forwarding        string                                                 `json:"forwarding,omitempty"`
 	ArchivedAt        *time.Time                                             `json:"archived_at,omitempty"`
 	ArchiveVersion    uint64                                                 `json:"archive_version"`
 	Billing           map[modelruntime.Operation]modelruntime.BillingProfile `json:"billing"`
@@ -143,8 +140,7 @@ type PublicModel struct {
 	Version           uint64                                                 `json:"version"`
 }
 type UpstreamModel struct {
-	CostProvider  string `json:"cost_provider"`
-	CostModel     string `json:"cost_model"`
+	Direct        bool   `json:"direct,omitempty"`
 	ID            string `json:"id"`
 	PublicModelID string `json:"public_model_id"`
 	Identity      string `json:"identity"`
@@ -155,26 +151,22 @@ type UpstreamModel struct {
 	// Endpoints are exact verified URLs, not customer-controlled base URLs.
 	Endpoints map[modelruntime.Operation]string `json:"endpoints,omitempty"`
 	// ProviderBaseURL lets a native adapter derive operation-specific paths.
-	ProviderBaseURL         string                    `json:"provider_base_url,omitempty"`
-	Capabilities            []modelruntime.Capability `json:"capabilities"`
-	Enabled                 bool                      `json:"enabled"`
-	Healthy                 bool                      `json:"healthy"`
-	Priority                int                       `json:"priority"`
-	Detached                bool                      `json:"route_detached,omitempty"`
-	SupplierModelID         string                    `json:"supplier_model_id,omitempty"`
-	SubscriptionKind        string                    `json:"subscription_kind,omitempty"`
-	SubscriptionInputLimit  int64                     `json:"subscription_input_limit,omitempty"`
-	SubscriptionOutputLimit int64                     `json:"subscription_output_limit,omitempty"`
-	Version                 uint64                    `json:"version"`
+	ProviderBaseURL string                    `json:"provider_base_url,omitempty"`
+	Capabilities    []modelruntime.Capability `json:"capabilities"`
+	Enabled         bool                      `json:"enabled"`
+	Healthy         bool                      `json:"healthy"`
+	Priority        int                       `json:"priority"`
+	Detached        bool                      `json:"route_detached,omitempty"`
+	SupplierModelID string                    `json:"supplier_model_id,omitempty"`
+	Version         uint64                    `json:"version"`
 }
 type CredentialView struct {
-	ID               string `json:"id"`
-	Name             string `json:"name"`
-	ProviderID       string `json:"provider_id"`
-	Fingerprint      string `json:"fingerprint"`
-	Enabled          bool   `json:"enabled"`
-	Version          uint64 `json:"version"`
-	SubscriptionKind string `json:"subscription_kind,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	ProviderID  string `json:"provider_id"`
+	Fingerprint string `json:"fingerprint"`
+	Enabled     bool   `json:"enabled"`
+	Version     uint64 `json:"version"`
 }
 type catalogJSONRow struct {
 	ArchivedAt      *time.Time
@@ -321,6 +313,9 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 	if in.ID == "" {
 		return ErrInvalidInput
 	}
+	if in.Forwarding != "" && in.Forwarding != ForwardInherit && in.Forwarding != ForwardDirect && in.Forwarding != ForwardStandard {
+		return ErrInvalidInput
+	}
 	scopedIdentity := in.PoolID != "" || in.CallName != ""
 	var previous *PublicModel
 	if expected > 0 {
@@ -338,6 +333,9 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 			in.Enabled = false
 		}
 		previous = &old
+		if in.Forwarding == "" {
+			in.Forwarding = old.Forwarding
+		}
 		if in.PoolID == "" {
 			in.PoolID = old.PoolID
 		}
@@ -482,20 +480,11 @@ func (s CommerceCatalog) saveUpstream(ctx context.Context, actor string, in Upst
 		if !publicOperation(c.Operation) {
 			return ErrInvalidInput
 		}
-		if in.SubscriptionKind != "" && string(c.Operation) != subscriptionauth.Operation(in.SubscriptionKind) {
-			return modelruntime.ErrUnsupported
-		}
 		p, ok := model.Billing[c.Operation]
 		if !ok {
 			p = modelruntime.DefaultBilling(c.Operation)
 		}
 		in.Capabilities[i] = p.Capability(c.Operation, c.Streaming)
-	}
-	if in.CostProvider == "" {
-		in.CostProvider = in.Provider
-	}
-	if in.CostModel == "" {
-		in.CostModel = in.Model
 	}
 
 	in.Version = expected + 1
@@ -585,7 +574,7 @@ func (s CommerceCatalog) saveCredential(ctx context.Context, actor, id, provider
 	var e error
 	if secret == "" {
 		var row struct{ Ciphertext, Fingerprint string }
-		e = s.DB.WithContext(ctx).Table("tokenhub_provider_credentials").Select("ciphertext,fingerprint").Where("id=? AND provider_id=? AND version=? AND subscription_kind=''", id, providerID, expected).Take(&row).Error
+		e = s.DB.WithContext(ctx).Table("tokenhub_provider_credentials").Select("ciphertext,fingerprint").Where("id=? AND provider_id=? AND version=?", id, providerID, expected).Take(&row).Error
 		if e != nil {
 			return CredentialView{}, ErrCatalogVersion
 		}
@@ -602,7 +591,7 @@ func (s CommerceCatalog) saveCredential(ctx context.Context, actor, id, provider
 		e = s.DB.WithContext(ctx).Table("tokenhub_provider_credentials").Create(fields).Error
 	} else {
 		delete(fields, "id")
-		r := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials").Where("id=? AND provider_id=? AND version=? AND subscription_kind=''", id, providerID, expected).Updates(fields)
+		r := s.DB.WithContext(ctx).Table("tokenhub_provider_credentials").Where("id=? AND provider_id=? AND version=?", id, providerID, expected).Updates(fields)
 		e = r.Error
 		if e == nil && r.RowsAffected != 1 {
 			e = ErrCatalogVersion
@@ -622,7 +611,7 @@ func (s CommerceCatalog) ResolveCredential(ctx context.Context, upstreamID, cred
 		Select("c.id,c.ciphertext,u.definition,COALESCE(sc.base_url,'') AS base_url").
 		Joins("JOIN tokenhub_upstreams u ON u.provider_id=c.provider_id AND u.id=? AND u.definition->>'credential_id'=c.id AND (u.definition->>'enabled')::boolean=true", upstreamID).
 		Joins("LEFT JOIN tokenhub_supplier_connections sc ON sc.credential_id=c.id").
-		Where("c.id=? AND c.enabled=true AND c.subscription_kind=''", credentialID).Take(&row).Error
+		Where("c.id=? AND c.enabled=true", credentialID).Take(&row).Error
 	if e != nil {
 		return modelruntime.Credential{}, e
 	}
@@ -759,7 +748,6 @@ type routedOperation struct {
 	request    modelruntime.Request
 	upstreams  []UpstreamModel
 	selections map[string]RouteSelection
-	dropsLimit map[string]bool
 }
 
 // Each accepted quote uses one billing operation for its full list of fallback
@@ -780,7 +768,7 @@ func (s CommerceCatalog) chooseRouteOperation(ctx context.Context, brand, operat
 	var prepared []modelruntime.Request
 	var conversionErr, priceErr error
 	for _, op := range operations {
-		request, err := prepareRouteRequest(r, op)
+		request, err := PrepareRouteRequest(r, op, len(upstreams) > 0 && upstreams[0].Direct)
 		if err != nil {
 			if conversionErr == nil {
 				conversionErr = err
@@ -799,7 +787,7 @@ func (s CommerceCatalog) chooseRouteOperation(ctx context.Context, brand, operat
 		if err == nil {
 			return routed, nil
 		}
-		if !errors.Is(err, ErrPriceUnavailable) && !errors.Is(err, ErrUnboundedCoverage) {
+		if !errors.Is(err, ErrPriceUnavailable) {
 			return routedOperation{}, err
 		}
 		if priceErr == nil {
@@ -812,7 +800,7 @@ func (s CommerceCatalog) chooseRouteOperation(ctx context.Context, brand, operat
 	if len(prepared) == 0 && conversionErr != nil {
 		return routedOperation{}, conversionErr
 	}
-	// Report temporary capacity when a compatible subscription route is cooling.
+	// Report temporary capacity when a compatible route is cooling.
 	cooling, err := s.eligibleUpstreams(ctx, m, true)
 	if err != nil {
 		return routedOperation{}, err
@@ -841,7 +829,16 @@ func requestOperations(offered []modelruntime.Capability, r modelruntime.Request
 	return operations
 }
 
-func prepareRouteRequest(r modelruntime.Request, op modelruntime.Operation) (modelruntime.Request, error) {
+// PrepareRouteRequest uses a projection for authorization and measurement only.
+// Direct calls always retain the caller's native request alongside it.
+func PrepareRouteRequest(r modelruntime.Request, op modelruntime.Operation, direct bool) (modelruntime.Request, error) {
+	if r.RequiresDirect() && !direct {
+		return r, modelruntime.ErrInvalidRequest
+	}
+	if direct && r.Operation != op && len(r.WebSocketInput) == 0 {
+		r.ClientProtocol, r.Operation = r.Operation, op
+		return r, nil
+	}
 	if r.Operation == op {
 		return r, nil
 	}
@@ -852,19 +849,15 @@ func prepareRouteRequest(r modelruntime.Request, op modelruntime.Operation) (mod
 }
 
 func selectUpstreams(upstreams []UpstreamModel, r modelruntime.Request) routedOperation {
-	out := routedOperation{request: r, selections: map[string]RouteSelection{}, dropsLimit: map[string]bool{}}
+	out := routedOperation{request: r, selections: map[string]RouteSelection{}}
 	for _, u := range upstreams {
 		if selected, err := SelectRoute(u, r); err == nil {
 			out.upstreams = append(out.upstreams, u)
 			out.selections[u.ID] = selected
-			out.dropsLimit[u.ID] = selected.DropsOutputLimit
 		}
 	}
 	sort.SliceStable(out.upstreams, func(i, j int) bool {
 		a, b := out.upstreams[i], out.upstreams[j]
-		if out.dropsLimit[a.ID] != out.dropsLimit[b.ID] {
-			return !out.dropsLimit[a.ID]
-		}
 		if a.Priority != b.Priority {
 			return a.Priority < b.Priority
 		}
@@ -877,19 +870,18 @@ func selectUpstreams(upstreams []UpstreamModel, r modelruntime.Request) routedOp
 func (s CommerceCatalog) eligibleUpstreams(ctx context.Context, m PublicModel, includeCooling bool) ([]UpstreamModel, error) {
 	var rows []struct {
 		Definition json.RawMessage
+		Forwarding string
 	}
-	accountState := subscriptionSchedulable
 	routeReady := "(h.open_until IS NULL OR h.open_until<=clock_timestamp())"
 	if includeCooling {
-		accountState = subscriptionEligible
-		routeReady = "(c.subscription_kind<>'' OR " + routeReady + ")"
+		routeReady = "true"
 	}
-	if e := s.DB.WithContext(ctx).Table("tokenhub_upstreams u").Select("u.definition").
-		Joins("JOIN tokenhub_provider_credentials c ON c.id=u.definition->>'credential_id' AND c.provider_id=u.provider_id AND c.enabled AND c.subscription_kind=COALESCE(u.definition->>'subscription_kind','')").
+	if e := s.DB.WithContext(ctx).Table("tokenhub_upstreams u").Select("u.definition, p.forwarding").
+		Joins("JOIN tokenhub_model_pools p ON p.id=?", m.PoolID).
+		Joins("JOIN tokenhub_provider_credentials c ON c.id=u.definition->>'credential_id' AND c.provider_id=u.provider_id AND c.enabled").
 		Joins("LEFT JOIN tokenhub_route_health h ON h.upstream_id=u.id").
 		Where("u.public_model_id=? AND u.definition->>'enabled'='true' AND u.definition->>'healthy'='true' AND u.definition->>'identity'=?", m.ID, m.Identity).
 		Where(routeReady).
-		Where("c.subscription_kind='' OR EXISTS (SELECT 1 FROM tokenhub_subscription_accounts a WHERE a.pool_id=c.id AND " + accountState + ")").
 		Order("u.id").Scan(&rows).Error; e != nil {
 		return nil, e
 	}
@@ -899,19 +891,14 @@ func (s CommerceCatalog) eligibleUpstreams(ctx context.Context, m PublicModel, i
 		if e := json.Unmarshal(row.Definition, &u); e != nil {
 			return nil, e
 		}
+		u.Direct = m.Forwarding == ForwardDirect || (m.Forwarding == "" || m.Forwarding == ForwardInherit) && row.Forwarding == ForwardDirect
 		var capabilities []modelruntime.Capability
 		for _, c := range u.Capabilities {
-			if u.SubscriptionKind != "" && string(c.Operation) != subscriptionauth.Operation(u.SubscriptionKind) {
-				continue
-			}
 			p, ok := m.Billing[c.Operation]
 			if !ok {
 				p = modelruntime.DefaultBilling(c.Operation)
 			}
 			verified := p.Capability(c.Operation, c.Streaming)
-			if u.SubscriptionKind != "" {
-				verified = subscriptionBounds(u, verified)
-			}
 			capabilities = append(capabilities, verified)
 		}
 		if len(capabilities) == 0 {
@@ -925,21 +912,14 @@ func (s CommerceCatalog) eligibleUpstreams(ctx context.Context, m PublicModel, i
 
 // SelectCapability returns the exact verified capability admitted for a request.
 func SelectCapability(u UpstreamModel, r modelruntime.Request) (modelruntime.Capability, error) {
-	if !r.SupportsProtocolFor(u.Provider, u.SubscriptionKind) {
+	if !u.Direct && !r.SupportsProtocolFor(u.Provider) {
 		return modelruntime.Capability{}, modelruntime.ErrUnsupported
 	}
-	// A Responses-only listing has historically bridged chat through its
-	// Codex/Grok pool. An unrelated metered route must not displace that
-	// connection just because it also offers Responses. Native examples add
-	// bridges only for the corresponding public protocol families.
-	if r.Operation == modelruntime.Responses && r.ClientProtocol != "" && !supportsResponsesBridge(r.PublicModel, u, r.ClientProtocol) {
-		return modelruntime.Capability{}, modelruntime.ErrUnsupported
-	}
-	if u.SubscriptionKind != "" && modelruntime.ValidateSubscriptionRequest(u.SubscriptionKind, u.SubscriptionOutputLimit, r) != nil {
+	if !u.Direct && r.Operation == modelruntime.Responses && r.ClientProtocol != "" && !supportsResponsesBridge(r.PublicModel, u, r.ClientProtocol) {
 		return modelruntime.Capability{}, modelruntime.ErrUnsupported
 	}
 	for _, c := range u.Capabilities {
-		if requestSupported([]modelruntime.Capability{c}, r) {
+		if requestSupported([]modelruntime.Capability{c}, r, u.Direct) {
 			return c, nil
 		}
 	}
@@ -947,71 +927,26 @@ func SelectCapability(u UpstreamModel, r modelruntime.Request) (modelruntime.Cap
 }
 
 func supportsResponsesBridge(publicModel string, route UpstreamModel, client modelruntime.Operation) bool {
-	if route.SubscriptionKind == subscriptionauth.Codex || route.SubscriptionKind == subscriptionauth.Grok {
-		return true
-	}
 	family := modelProtocolFamily(publicModel, route)
 	return client == modelruntime.Messages && family == "anthropic" || client == modelruntime.Chat && family == "gemini"
 }
 
 type RouteSelection struct {
-	Capability               modelruntime.Capability
-	Request                  modelruntime.Request
-	DropsOutputLimit         bool
-	SubscriptionOutputTokens int64
+	Capability modelruntime.Capability
+	Request    modelruntime.Request
 }
 
-// SelectRoute prepares parameters for one eligible candidate. The quote orders
-// candidates that can honor a client-supplied cap before candidates that drop it.
+// SelectRoute validates the priced capability of an eligible candidate.
 func SelectRoute(u UpstreamModel, r modelruntime.Request) (RouteSelection, error) {
 	selection := RouteSelection{Request: r}
-	if u.SubscriptionKind != "" {
-		var params map[string]json.RawMessage
-		if len(r.Params) > 0 && json.Unmarshal(r.Params, &params) != nil {
-			return RouteSelection{}, modelruntime.ErrInvalidRequest
-		}
-		param := "max_output_tokens"
-		if r.Operation == modelruntime.Chat {
-			param = "max_completion_tokens"
-		}
-		selection.SubscriptionOutputTokens = modelruntime.SubscriptionDefaultOutputTokens
-		if raw, ok := params[param]; ok {
-			var limit int64
-			if json.Unmarshal(raw, &limit) != nil || limit < 1 {
-				return RouteSelection{}, modelruntime.ErrInvalidRequest
-			}
-			if u.SubscriptionKind == subscriptionauth.Codex && r.Operation == modelruntime.Responses {
-				delete(params, param)
-				selection.Request.Params, _ = json.Marshal(params)
-				selection.DropsOutputLimit = true
-			} else {
-				selection.SubscriptionOutputTokens = limit
-			}
-		}
-	}
 	var err error
 	selection.Capability, err = SelectCapability(u, selection.Request)
 	return selection, err
 }
 
-func subscriptionBounds(u UpstreamModel, c modelruntime.Capability) modelruntime.Capability {
-	for _, rule := range c.UsageRules {
-		if rule.Unit != "token" || u.SubscriptionInputLimit <= 0 || u.SubscriptionOutputLimit <= 0 {
-			// A subscription connection is a token-metered text capability.
-			c.BillableBounds = nil
-			return c
-		}
-		limit := u.SubscriptionInputLimit
-		if strings.HasPrefix(rule.Component, "output") {
-			limit = u.SubscriptionOutputLimit
-		}
-		c.BillableBounds[rule.Component] = strconv.FormatInt(limit, 10)
-	}
-	return c
-}
-func requestSupported(capabilities []modelruntime.Capability, r modelruntime.Request) bool {
+func requestSupported(capabilities []modelruntime.Capability, r modelruntime.Request, direct bool) bool {
 	for _, c := range capabilities {
-		a := modelruntime.Attempt{ID: "validate", RequestID: r.ID, UpstreamID: "validate", CredentialID: "validate", PublicModel: r.PublicModel, UpstreamModel: "validate", Deadline: time.Now().Add(time.Minute), Capability: c}
+		a := modelruntime.Attempt{Direct: direct, ID: "validate", RequestID: r.ID, UpstreamID: "validate", CredentialID: "validate", PublicModel: r.PublicModel, UpstreamModel: "validate", Deadline: time.Now().Add(time.Minute), Capability: c}
 		if modelruntime.ValidateRequest(a, r) == nil {
 			return true
 		}
@@ -1092,27 +1027,17 @@ func (s CommerceCatalog) hasPriceHistoryAt(ctx context.Context, scope PriceScope
 }
 
 type ModelQuote struct {
-	Billing                  modelruntime.Capability `json:"billing"`
-	CatalogVersion           uint64                  `json:"catalog_version"`
-	ModelID                  string                  `json:"model_id"`
-	AcceptedAt               time.Time               `json:"accepted_at"`
-	Retail                   ResolvedPrice           `json:"retail"`
-	Supply                   []ResolvedPrice         `json:"supply"` // serving operator outward to platform
-	Supplier                 []SupplierPriceSnapshot `json:"supplier"`
-	Bounds                   map[string]string       `json:"bounds"`
-	Candidates               []UpstreamModel         `json:"-"`
-	PreparedRequest          *modelruntime.Request   `json:"-"`
-	SubscriptionOutputTokens int64                   `json:"-"`
-}
-type SupplierPriceSnapshot struct {
-	EstimateMoney *string         `json:"estimate_money,omitempty"`
-	Snapshot      json.RawMessage `json:"snapshot"`
-	UpstreamID    string          `json:"upstream_id"`
+	Billing         modelruntime.Capability `json:"billing"`
+	CatalogVersion  uint64                  `json:"catalog_version"`
+	ModelID         string                  `json:"model_id"`
+	AcceptedAt      time.Time               `json:"accepted_at"`
+	Retail          ResolvedPrice           `json:"retail"`
+	Bounds          map[string]string       `json:"bounds"`
+	Candidates      []UpstreamModel         `json:"-"`
+	PreparedRequest *modelruntime.Request   `json:"-"`
 }
 
-// Quote resolves all price books and takes a component-wise maximum across
-// every eligible fallback candidate. Invoke it on the same caller transaction
-// that locks the catalog/coverage version and creates reservations.
+// Quote pins one platform price and computes a safe hold across eligible routes.
 func (s CommerceCatalog) Quote(ctx context.Context, brand, operator string, r modelruntime.Request, at time.Time) (ModelQuote, error) {
 	return s.QuoteModel(ctx, brand, operator, r.PublicModel, r, at)
 }
@@ -1126,19 +1051,18 @@ func (s CommerceCatalog) QuoteModel(ctx context.Context, brand, operator, modelI
 	}
 	var q ModelQuote
 	var retail ResolvedPrice
-	var supply []ResolvedPrice
 	var priceErr error
 	loadedPrices := false
 	routed, e := s.chooseRouteOperation(ctx, brand, operator, modelID, r, func(candidate routedOperation) error {
 		if !loadedPrices {
-			retail, supply, priceErr = s.resolveQuotePrices(ctx, operator, modelID, at)
+			retail, priceErr = (PriceResolver{Source: s}).Resolve(ctx, s.ServiceScope(), modelID, at)
 			loadedPrices = true
 		}
 		if priceErr != nil {
 			return priceErr
 		}
 		q = ModelQuote{CatalogVersion: revision, ModelID: modelID, AcceptedAt: at, Candidates: candidate.upstreams, Bounds: map[string]string{}}
-		return applyQuotePrices(&q, candidate, retail, supply)
+		return applyQuotePrices(&q, candidate, retail)
 	})
 	if e != nil {
 		return ModelQuote{}, e
@@ -1146,67 +1070,15 @@ func (s CommerceCatalog) QuoteModel(ctx context.Context, brand, operator, modelI
 	if routed.request.Operation != r.Operation {
 		q.PreparedRequest = &routed.request
 	}
-	var costModels []modelruntime.CostModel
-	if s.Costs != nil {
-		for _, u := range routed.upstreams {
-			if u.SubscriptionKind == "" {
-				costModels = append(costModels, modelruntime.CostModel{Provider: u.CostProvider, Model: u.CostModel})
-			}
-		}
-	}
-	var snapshots map[modelruntime.CostModel]json.RawMessage
-	if len(costModels) > 0 {
-		snapshots, e = s.Costs.Snapshots(ctx, s.DB, costModels, at)
-		if e != nil {
-			return ModelQuote{}, e
-		}
-	}
-	for _, u := range routed.upstreams {
-		if u.SubscriptionKind != "" {
-			continue
-		}
-		price := SupplierPriceSnapshot{UpstreamID: u.ID}
-		if s.Costs != nil {
-			price.Snapshot = snapshots[modelruntime.CostModel{Provider: u.CostProvider, Model: u.CostModel}]
-			price.EstimateMoney = s.Costs.Estimate(ctx, price.Snapshot, routed.request, routed.selections[u.ID].Capability)
-		}
-		q.Supplier = append(q.Supplier, price)
-	}
-	if e = s.rankRoutes(ctx, &q, routed.dropsLimit); e != nil {
+	if e = s.rankRoutes(ctx, &q); e != nil {
 		return ModelQuote{}, e
 	}
 	first := routed.selections[q.Candidates[0].ID]
-	q.Billing, q.SubscriptionOutputTokens = first.Capability, first.SubscriptionOutputTokens
+	q.Billing = first.Capability
 	return q, nil
 }
 
-func (s CommerceCatalog) resolveQuotePrices(ctx context.Context, operator, modelID string, at time.Time) (ResolvedPrice, []ResolvedPrice, error) {
-	retail, e := (PriceResolver{Source: s}).Resolve(ctx, PriceScope{Kind: "retail", SellerID: operator}, modelID, at)
-	if e != nil {
-		return ResolvedPrice{}, nil, e
-	}
-	scopes, e := s.supplyScopes(ctx, operator)
-	if e != nil {
-		return ResolvedPrice{}, nil, e
-	}
-	supply, e := s.resolveSupplyPrices(ctx, modelID, scopes, at)
-	return retail, supply, e
-}
-
-func (s CommerceCatalog) resolveSupplyPrices(ctx context.Context, modelID string, scopes []PriceScope, at time.Time) ([]ResolvedPrice, error) {
-	var supply []ResolvedPrice
-	resolver := PriceResolver{Source: s}
-	for _, scope := range scopes {
-		price, e := resolver.Resolve(ctx, scope, modelID, at)
-		if e != nil {
-			return nil, e
-		}
-		supply = append(supply, price)
-	}
-	return supply, nil
-}
-
-func applyQuotePrices(q *ModelQuote, routed routedOperation, retail ResolvedPrice, supply []ResolvedPrice) error {
+func applyQuotePrices(q *ModelQuote, routed routedOperation, retail ResolvedPrice) error {
 	for _, u := range routed.upstreams {
 		cap := routed.selections[u.ID].Capability
 		for key, raw := range cap.BillableBounds {
@@ -1230,19 +1102,6 @@ func applyQuotePrices(q *ModelQuote, routed routedOperation, retail ResolvedPric
 	if _, e := retail.EstimateCharge(initial.Billing, q.Bounds); e != nil {
 		return e
 	}
-	for _, price := range supply {
-		price = activePrice(price, q.Bounds)
-		if e := checkMeterPrices(price, initial); e != nil {
-			return e
-		}
-		if _, e := price.EstimateCharge(initial.Billing, q.Bounds); e != nil {
-			return e
-		}
-		if _, e := billingCoverageFactor(retail, price, initial.Billing); e != nil {
-			return e
-		}
-		q.Supply = append(q.Supply, price)
-	}
 	q.Retail = retail
 	return nil
 }
@@ -1262,30 +1121,14 @@ func checkMeterPrices(price ResolvedPrice, capability modelruntime.Capability) e
 	return nil
 }
 
-func (s CommerceCatalog) supplyScopes(ctx context.Context, operator string) ([]PriceScope, error) {
-	var scopes []PriceScope
-	for operator != s.PlatformOperatorID {
-		if operator == "" || len(scopes) == 3 || s.Operators == nil {
-			return nil, ErrCatalogForbidden
-		}
-		o, e := s.Operators.CatalogOperator(ctx, operator)
-		if e != nil {
-			return nil, e
-		}
-		scopes = append(scopes, PriceScope{Kind: "supply", SellerID: o.ParentID, BuyerID: operator})
-		operator = o.ParentID
-	}
-	return scopes, nil
-}
-
 // PublishPrice requires a caller's coverage computation in the same transaction.
 // The validator must lock/check the authoritative coverage version; simply
 // returning nil without checking coverage is not an acceptable integration.
-func (s CommerceCatalog) PublishPrice(ctx context.Context, actor string, v PriceVersion, validateCoverage func(context.Context, *gorm.DB, PriceVersion) error) error {
-	return s.mutate(ctx, func(tx CommerceCatalog) error { return tx.publishPrice(ctx, actor, v, validateCoverage) })
+func (s CommerceCatalog) PublishPrice(ctx context.Context, actor string, v PriceVersion) error {
+	return s.mutate(ctx, func(tx CommerceCatalog) error { return tx.publishPrice(ctx, actor, v) })
 }
-func (s CommerceCatalog) publishPrice(ctx context.Context, actor string, v PriceVersion, validateCoverage func(context.Context, *gorm.DB, PriceVersion) error) error {
-	if actor != v.Scope.SellerID || validateCoverage == nil || v.PoolID != "" || v.Official {
+func (s CommerceCatalog) publishPrice(ctx context.Context, actor string, v PriceVersion) error {
+	if !s.platform(actor) || v.Scope != s.ServiceScope() || v.PoolID != "" || v.Official {
 		return ErrCatalogForbidden
 	}
 	if e := validatePriceDefinition(v); e != nil {
@@ -1329,7 +1172,7 @@ func (s CommerceCatalog) publishPrice(ctx context.Context, actor string, v Price
 	if e := s.validatePriceScope(ctx, actor, v); e != nil {
 		return e
 	}
-	return s.insertPublishedPrice(ctx, v, validateCoverage)
+	return s.insertPriceVersion(ctx, v)
 }
 
 func validatePriceDefinition(v PriceVersion) error {
@@ -1344,33 +1187,12 @@ func validatePriceDefinition(v PriceVersion) error {
 	return nil
 }
 
-func (s CommerceCatalog) validatePriceScope(ctx context.Context, actor string, v PriceVersion) error {
-	if actor != v.Scope.SellerID {
+func (s CommerceCatalog) ServiceScope() PriceScope {
+	return PriceScope{Kind: "retail", SellerID: s.PlatformOperatorID}
+}
+func (s CommerceCatalog) validatePriceScope(_ context.Context, actor string, v PriceVersion) error {
+	if !s.platform(actor) || v.Scope != s.ServiceScope() || v.Rule.Follow != nil {
 		return ErrCatalogForbidden
-	}
-	if v.Scope.Kind == "supply" {
-		if s.Operators == nil {
-			return ErrCatalogForbidden
-		}
-		buyer, e := s.Operators.CatalogOperator(ctx, v.Scope.BuyerID)
-		if e != nil {
-			return e
-		}
-		if buyer.ParentID != actor {
-			return ErrCatalogForbidden
-		}
-	}
-	if v.Rule.Mode == "follow" {
-		if s.Operators == nil {
-			return ErrCatalogForbidden
-		}
-		seller, e := s.Operators.CatalogOperator(ctx, actor)
-		if e != nil {
-			return e
-		}
-		if v.Rule.Follow.Kind != "supply" || v.Rule.Follow.SellerID != seller.ParentID || v.Rule.Follow.BuyerID != actor {
-			return ErrCatalogForbidden
-		}
 	}
 	return nil
 }
@@ -1391,18 +1213,6 @@ func (s CommerceCatalog) validatePromotionWindow(ctx context.Context, v PriceVer
 }
 
 var errPromotionOverlap = errors.New("overlapping model promotions")
-
-func (s CommerceCatalog) insertPublishedPrice(ctx context.Context, v PriceVersion, validateCoverage func(context.Context, *gorm.DB, PriceVersion) error) error {
-	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if e := s.WithDB(tx).insertPriceVersion(ctx, v); e != nil {
-			return e
-		}
-		if e := validateCoverage(ctx, tx, v); e != nil {
-			return fmt.Errorf("price coverage validation: %w", e)
-		}
-		return nil
-	})
-}
 
 func (s CommerceCatalog) insertPriceVersion(ctx context.Context, v PriceVersion) error {
 	tx := s.DB.WithContext(ctx)

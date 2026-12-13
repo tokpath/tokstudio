@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math/big"
 	"sort"
 	"time"
 
@@ -52,15 +51,13 @@ type RouteHealth struct {
 func (RouteHealth) TableName() string { return "tokenhub_route_health" }
 
 type routeLease struct {
-	AttemptID                  string `gorm:"primaryKey"`
-	UpstreamID, RequestID      string
-	Epoch                      int64
-	Probe                      bool
-	Limits                     json.RawMessage `gorm:"type:jsonb"`
-	StartedAt, ExpiresAt       time.Time
-	FinishedAt                 *time.Time
-	SubscriptionAccountID      *string
-	SubscriptionAccountVersion *uint64
+	AttemptID             string `gorm:"primaryKey"`
+	UpstreamID, RequestID string
+	Epoch                 int64
+	Probe                 bool
+	Limits                json.RawMessage `gorm:"type:jsonb"`
+	StartedAt, ExpiresAt  time.Time
+	FinishedAt            *time.Time
 }
 
 func (routeLease) TableName() string { return "tokenhub_route_leases" }
@@ -88,7 +85,7 @@ func (s CommerceCatalog) SaveRoutingPolicy(ctx context.Context, actor string, p 
 	return s.mutate(ctx, func(c CommerceCatalog) error { return c.writeRoutingPolicy(ctx, p, expected) })
 }
 func validRouteStrategy(strategy string) bool {
-	return strategy == "priority" || strategy == "lowest_latency" || strategy == "lowest_cost"
+	return strategy == "priority" || strategy == "lowest_latency"
 }
 func (s CommerceCatalog) writeRoutingPolicy(ctx context.Context, p RoutingPolicy, expected uint64) error {
 	if _, e := s.activePublicModel(ctx, p.ModelID); e != nil {
@@ -148,7 +145,7 @@ func (s CommerceCatalog) routeHealth(ctx context.Context, model string) (map[str
 	}
 	return out, now, e
 }
-func (s CommerceCatalog) rankRoutes(ctx context.Context, q *ModelQuote, dropsLimit map[string]bool) error {
+func (s CommerceCatalog) rankRoutes(ctx context.Context, q *ModelQuote) error {
 	p, e := s.RoutingPolicy(ctx, q.ModelID)
 	if e != nil {
 		return e
@@ -156,44 +153,12 @@ func (s CommerceCatalog) rankRoutes(ctx context.Context, q *ModelQuote, dropsLim
 	if p.Strategy == "priority" {
 		return nil
 	}
-	if p.Strategy == "lowest_cost" {
-		for _, candidate := range q.Candidates {
-			if candidate.SubscriptionKind != "" && !dropsLimit[candidate.ID] {
-				return nil
-			}
-		}
-	}
 	health, _, e := s.routeHealth(ctx, q.ModelID)
 	if e != nil {
 		return e
 	}
-	costs := map[string]*big.Rat{}
-	if p.Strategy == "lowest_cost" {
-		for _, p := range q.Supplier {
-			if p.EstimateMoney != nil {
-				if v, e := PriceDecimal(*p.EstimateMoney); e == nil {
-					costs[p.UpstreamID] = v
-				}
-			}
-		}
-	}
 	sort.SliceStable(q.Candidates, func(i, j int) bool {
 		a, b := q.Candidates[i], q.Candidates[j]
-		// A request can drop its cap after the candidates that honor it are exhausted.
-		if dropsLimit[a.ID] != dropsLimit[b.ID] {
-			return !dropsLimit[a.ID]
-		}
-		if p.Strategy == "lowest_cost" {
-			x, y := costs[a.ID], costs[b.ID]
-			if x != nil && y != nil {
-				if n := x.Cmp(y); n != 0 {
-					return n < 0
-				}
-			}
-			if (x != nil) != (y != nil) {
-				return x != nil
-			}
-		}
 		if p.Strategy == "lowest_latency" {
 			x, y := health[a.ID].LatencyMicros, health[b.ID].LatencyMicros
 			// Unmeasured routes keep configured priority instead of pretending 0 ms.
@@ -317,12 +282,6 @@ func (s CommerceCatalog) ObserveRoute(ctx context.Context, attempt string, resul
 		var now time.Time
 		if e = t.Raw("SELECT clock_timestamp()").Row().Scan(&now); e != nil {
 			return e
-		}
-		if lease.SubscriptionAccountID != nil && modelruntime.SubscriptionRejection(result) {
-			if e = observeSubscriptionAccount(t, lease, result, now); e != nil {
-				return e
-			}
-			return t.Model(&routeLease{}).Where("attempt_id=?", attempt).Update("finished_at", now).Error
 		}
 		if result.State == "not_dispatched" {
 			return t.Model(&routeLease{}).Where("attempt_id=?", attempt).Update("finished_at", now).Error

@@ -3,14 +3,11 @@ package portal
 import (
 	"context"
 	"errors"
-	"maps"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
@@ -22,7 +19,7 @@ func (a *Application) pricingPoolWorkspace(c *gin.Context, op organization.Opera
 	ctx := c.Request.Context()
 	pool, model, cursor := c.Query("pool_id"), c.Query("model_id"), c.Query("cursor")
 	poolCursor, search := c.Query("pool_cursor"), strings.TrimSpace(c.Query("q"))
-	if (pool != "" && !validModelPoolID(pool)) || (poolCursor != "" && !validModelPoolID(poolCursor)) ||
+	if c.Query("buyer_id") != "" || (pool != "" && !validModelPoolID(pool)) || (poolCursor != "" && !validModelPoolID(poolCursor)) ||
 		len(search) > 200 || strings.ContainsRune(search, 0) || len(model) > 255 || len(cursor) > 255 ||
 		strings.ContainsRune(model, 0) || strings.ContainsRune(cursor, 0) {
 		return nil, catalog.ErrInvalidInput
@@ -64,7 +61,7 @@ func (a *Application) pricingPoolWorkspace(c *gin.Context, op organization.Opera
 		}
 		var prices map[string]catalog.PoolModelPriceSummary
 		if c.Query("price_summary") == "true" {
-			prices, err = a.poolModelPriceSummaries(ctx, op.ID, pool, c.Query("buyer_id"), models)
+			prices, err = a.Catalog.PoolModelPriceSummaries(ctx, a.Catalog.ServiceScope(), pool, models, time.Now().UTC())
 			if err != nil {
 				return nil, err
 			}
@@ -90,25 +87,6 @@ func (a *Application) pricingPoolWorkspace(c *gin.Context, op organization.Opera
 	return a.pricingWorkspaceModels(ctx, op, models, canEditBilling, model != "")
 }
 
-func (a *Application) poolModelPriceSummaries(ctx context.Context, operator, pool, buyer string, models []catalog.PublicModel) (map[string]catalog.PoolModelPriceSummary, error) {
-	scope := catalog.PriceScope{Kind: "retail", SellerID: operator}
-	if buyer != "" {
-		id, err := uuid.Parse(buyer)
-		if err != nil {
-			return nil, catalog.ErrInvalidInput
-		}
-		allowed, err := modelFlagBuyers(a.DB.WithContext(ctx), operator, []string{id.String()})
-		if err != nil {
-			return nil, err
-		}
-		if !allowed[id.String()] {
-			return nil, catalog.ErrCatalogForbidden
-		}
-		scope.Kind, scope.BuyerID = "supply", id.String()
-	}
-	return a.Catalog.PoolModelPriceSummaries(ctx, scope, pool, models, time.Now().UTC())
-}
-
 func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.Operator, pool, search, cursor string) ([]gin.H, error) {
 	summaries, err := a.Catalog.ModelPoolSummaries(ctx, op.ID, "", pool, search, cursor, modelPoolPageSize+1)
 	if err != nil {
@@ -127,11 +105,11 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 	for _, summary := range summaries {
 		ids = append(ids, summary.ID)
 	}
-	rules, err := a.Catalog.PoolPriceStates(ctx, op.ID, ids, now)
+	rules, err := a.Catalog.PoolPriceStates(ctx, a.Installation.OperatorID, ids, now)
 	if err != nil {
 		return nil, err
 	}
-	priced, err := a.Catalog.PoolsWithInheritedPrice(ctx, op.ID, ids, now)
+	priced, err := a.Catalog.PoolsWithInheritedPrice(ctx, a.Installation.OperatorID, ids, now)
 	if err != nil {
 		return nil, err
 	}
@@ -156,11 +134,10 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 	}
 	for _, summary := range summaries {
 		state := rules[summary.ID]
-		retail := pricingPoolTarget(state, catalog.PriceScope{Kind: "retail", SellerID: op.ID}, "客户零售价")
+		retail := pricingPoolTarget(state, a.Catalog.ServiceScope(), "统一调用价")
 		targets := []gin.H{retail}
 		for _, child := range children {
-			scope := catalog.PriceScope{Kind: "supply", SellerID: op.ID, BuyerID: child.ID}
-			target := pricingPoolTarget(state, scope, child.Name)
+			target := gin.H{"name": child.Name, "buyer_id": child.ID}
 			flag := authorizations[modelFlagKey{summary.ID, child.ID}]
 			target["authorization_enabled"], target["authorization_version"] = flag.Enabled, flag.Version
 			if flag.Plan != nil && flag.Plan.ExpectedVersion == flag.Version {
@@ -168,7 +145,7 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 			}
 			targets = append(targets, target)
 		}
-		item := gin.H{"id": summary.ID, "name": summary.Name, "description": summary.Description, "model_count": summary.ModelCount,
+		item := gin.H{"id": summary.ID, "name": summary.Name, "description": summary.Description, "group_name": summary.GroupName, "model_count": summary.ModelCount,
 			"version": state.Version, "pool_version": summary.Version, "listed": summary.ListingEnabled, "authorized": true,
 			"listing_version": summary.ListingVersion, "targets": targets, "has_current_inherited_price": priced[summary.ID]}
 		if plan, exists := listingPlans[summary.ID]; exists {
@@ -182,9 +159,6 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 func pricingPoolTarget(state catalog.PoolPriceState, scope catalog.PriceScope, name string) gin.H {
 	rule, pending := state.Current[scope.Key()], state.Next[scope.Key()]
 	target := gin.H{"name": name, "multiplier": "1"}
-	if scope.BuyerID != "" {
-		target["buyer_id"] = scope.BuyerID
-	}
 	if rule.ID != "" {
 		target["multiplier"], target["effective_at"] = rule.Rule.Multiplier, rule.EffectiveAt
 	}
@@ -194,22 +168,15 @@ func pricingPoolTarget(state catalog.PoolPriceState, scope catalog.PriceScope, n
 	return target
 }
 
-func (a *Application) inheritedModelPrices(ctx context.Context, op organization.Operator, model catalog.PublicModel, names map[string]string, overrides map[string]bool, at time.Time, priced map[string]bool) ([]gin.H, error) {
-	retail := catalog.PriceScope{Kind: "retail", SellerID: op.ID}
-	scopes := []catalog.PriceScope{retail}
-	for _, buyer := range slices.Sorted(maps.Keys(names)) {
-		scopes = append(scopes, catalog.PriceScope{Kind: "supply", SellerID: op.ID, BuyerID: buyer})
-	}
-	rules, err := a.Catalog.PoolPriceStates(ctx, op.ID, []string{model.PoolID}, at)
+func (a *Application) inheritedModelPrices(ctx context.Context, model catalog.PublicModel, overrides map[string]bool, at time.Time, priced map[string]bool) ([]gin.H, error) {
+	scopes := []catalog.PriceScope{a.Catalog.ServiceScope()}
+	rules, err := a.Catalog.PoolPriceStates(ctx, a.Installation.OperatorID, []string{model.PoolID}, at)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]gin.H, 0, len(scopes))
 	for _, scope := range scopes {
-		name := "客户零售价"
-		if scope.BuyerID != "" {
-			name = names[scope.BuyerID]
-		}
+		name := "统一调用价"
 		target := pricingPoolTarget(rules[model.PoolID], scope, name)
 		current := rules[model.PoolID].Current[scope.Key()].Rule.ModelMultipliers
 		multiplier, adjusted := current[model.ID]

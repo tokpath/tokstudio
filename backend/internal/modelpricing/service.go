@@ -1,4 +1,4 @@
-// Package modelpricing owns supplier cost estimates, reference data, and
+// Package modelpricing owns model pricing references and
 // manually recorded actual costs.
 package modelpricing
 
@@ -13,24 +13,19 @@ import (
 	"gorm.io/gorm/clause"
 	"io"
 	"io/fs"
-	"math"
-	"math/big"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/maximhq/bifrost/core/network"
 	"github.com/maximhq/bifrost/framework/configstore"
 	"github.com/maximhq/bifrost/framework/configstore/tables"
 	"github.com/maximhq/bifrost/framework/modelcatalog/datasheet"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
-	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"gorm.io/gorm"
 )
 
@@ -43,7 +38,6 @@ func Migrations() (string, fs.FS) { f, _ := fs.Sub(migrations, "migrate"); retur
 
 var ErrInput = errors.New("invalid model pricing input")
 var ErrVersion = errors.New("model pricing version conflict")
-var ErrStatementExists = errors.New("subscription statement already registered")
 
 type Settings struct {
 	ID                  string     `json:"id"`
@@ -69,25 +63,17 @@ type Row struct {
 
 func (Row) TableName() string { return "model_pricing_rows" }
 
-type Snapshot struct {
-	Version    string                     `json:"version"`
-	AcceptedAt time.Time                  `json:"accepted_at"`
-	Rows       []tables.TableModelPricing `json:"rows"`
-}
 type ActualCost struct {
-	ID                 string         `json:"id"`
-	ProviderID         string         `json:"provider_id"`
-	SupplierModelID    string         `json:"supplier_model_id"`
-	StartsAt           time.Time      `json:"starts_at"`
-	EndsAt             time.Time      `json:"ends_at"`
-	Currency           string         `json:"currency"`
-	Amount             ledger.Decimal `json:"amount"`
-	Note               string         `json:"note"`
-	SubscriptionKind   string         `json:"subscription_kind,omitempty"`
-	StatementReference string         `json:"statement_reference,omitempty"`
-	AccountCoverage    string         `json:"account_coverage,omitempty"`
-	Version            uint64         `json:"version"`
-	CreatedAt          time.Time      `json:"created_at"`
+	ID              string         `json:"id"`
+	ProviderID      string         `json:"provider_id"`
+	SupplierModelID string         `json:"supplier_model_id"`
+	StartsAt        time.Time      `json:"starts_at"`
+	EndsAt          time.Time      `json:"ends_at"`
+	Currency        string         `json:"currency"`
+	Amount          ledger.Decimal `json:"amount"`
+	Note            string         `json:"note"`
+	Version         uint64         `json:"version"`
+	CreatedAt       time.Time      `json:"created_at"`
 }
 
 func (ActualCost) TableName() string { return "model_actual_costs" }
@@ -327,58 +313,6 @@ func (s *Service) Rows(ctx context.Context, search string) ([]Row, error) {
 	e := q.Find(&rows).Error
 	return rows, e
 }
-func (s *Service) Snapshot(ctx context.Context, provider, model string, at time.Time) (json.RawMessage, error) {
-	key := modelruntime.CostModel{Provider: provider, Model: model}
-	snapshots, e := s.Snapshots(ctx, s.DB, []modelruntime.CostModel{key}, at)
-	return snapshots[key], e
-}
-
-// Snapshots reads all requested models from one price sheet using the caller's
-// database handle. One statement keeps the version and rows consistent even
-// inside a read-committed transaction while a price sheet refresh commits.
-func (s *Service) Snapshots(ctx context.Context, db *gorm.DB, models []modelruntime.CostModel, at time.Time) (map[modelruntime.CostModel]json.RawMessage, error) {
-	if len(models) == 0 {
-		return nil, nil
-	}
-	requested, e := json.Marshal(models)
-	if e != nil {
-		return nil, e
-	}
-	var rows []struct {
-		Provider, Model, SheetVersion string
-		Definitions                   []byte
-	}
-	e = db.WithContext(ctx).Raw(`
-WITH requested AS (
-	SELECT DISTINCT provider, model
-	FROM jsonb_to_recordset(?::jsonb) AS pairs(provider text, model text)
-)
-SELECT requested.provider, requested.model, settings.sheet_version,
-	(SELECT jsonb_agg(prices.definition ORDER BY prices.id)
-	 FROM model_pricing_rows prices
-	 WHERE prices.provider=requested.provider AND prices.model=requested.model) AS definitions
-FROM model_pricing_settings settings CROSS JOIN requested
-WHERE settings.id='platform'`, string(requested)).Scan(&rows).Error
-	if e != nil {
-		return nil, e
-	}
-	if len(rows) == 0 {
-		return nil, gorm.ErrRecordNotFound
-	}
-	snapshots := make(map[modelruntime.CostModel]json.RawMessage, len(rows))
-	for _, row := range rows {
-		snapshot := Snapshot{Version: row.SheetVersion, AcceptedAt: at}
-		if row.Definitions != nil && json.Unmarshal(row.Definitions, &snapshot.Rows) != nil {
-			return nil, ErrInput
-		}
-		raw, e := json.Marshal(snapshot)
-		if e != nil {
-			return nil, e
-		}
-		snapshots[modelruntime.CostModel{Provider: row.Provider, Model: row.Model}] = raw
-	}
-	return snapshots, nil
-}
 func validCurrency(currency string) bool {
 	if len(currency) < 2 || len(currency) > 12 {
 		return false
@@ -400,7 +334,7 @@ func (s *Service) SaveActual(ctx context.Context, in ActualCost, expected uint64
 	db := s.DB.WithContext(ctx)
 	var previous ActualCost
 	if expected > 0 {
-		err := db.Select("provider_id", "supplier_model_id", "subscription_kind").Take(&previous, "id=? AND version=?", in.ID, expected).Error
+		err := db.Select("provider_id", "supplier_model_id").Take(&previous, "id=? AND version=?", in.ID, expected).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrVersion
 		}
@@ -409,35 +343,19 @@ func (s *Service) SaveActual(ctx context.Context, in ActualCost, expected uint64
 		}
 	}
 	// A correction to the original bill keeps its recorded supplier attribution.
-	in.SubscriptionKind = previous.SubscriptionKind
-	if expected == 0 || in.ProviderID != previous.ProviderID || in.SupplierModelID != previous.SupplierModelID {
-		var supplier struct{ SubscriptionKind string }
-		if err := db.Table("tokenhub_provider_credentials").Select("subscription_kind").
-			Where("provider_id=?", in.ProviderID).Take(&supplier).Error; errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrInput
-		} else if err != nil {
-			return err
-		}
-		in.SubscriptionKind = supplier.SubscriptionKind
-		if in.SupplierModelID != "" {
-			var count int64
-			if err := db.Table("tokenhub_supplier_models").Where("id=? AND provider_id=?", in.SupplierModelID, in.ProviderID).Count(&count).Error; err != nil {
-				return err
-			}
-			if count == 0 {
-				return ErrInput
-			}
-		}
-	}
-	in.StatementReference = strings.TrimSpace(in.StatementReference)
-	in.AccountCoverage = strings.TrimSpace(in.AccountCoverage)
-	if in.SubscriptionKind != "" {
-		if in.SupplierModelID != "" || in.StatementReference == "" || len([]rune(in.StatementReference)) > 160 || len([]rune(in.AccountCoverage)) > 500 {
-			return ErrInput
-		}
-	} else if in.StatementReference != "" || in.AccountCoverage != "" {
+	if in.SupplierModelID != "" && (expected == 0 || in.SupplierModelID != previous.SupplierModelID) {
 		return ErrInput
 	}
+	if expected == 0 || in.ProviderID != previous.ProviderID {
+		var found bool
+		if err := db.Raw("SELECT EXISTS(SELECT 1 FROM tokenhub_provider_credentials WHERE provider_id=?)", in.ProviderID).Scan(&found).Error; err != nil {
+			return err
+		}
+		if !found {
+			return ErrInput
+		}
+	}
+	in.SupplierModelID = previous.SupplierModelID
 	in.Version = expected + 1
 	if expected == 0 {
 		if in.ID == "" {
@@ -448,17 +366,16 @@ func (s *Service) SaveActual(ctx context.Context, in ActualCost, expected uint64
 		if e := db.Raw("SELECT clock_timestamp()").Scan(&in.CreatedAt).Error; e != nil {
 			return e
 		}
-		return actualCostError(db.Create(&in).Error)
+		return db.Create(&in).Error
 	}
 	r := db.Model(&ActualCost{}).Where("id=? AND version=?", in.ID, expected).
 		Updates(map[string]any{
 			"provider_id": in.ProviderID, "supplier_model_id": in.SupplierModelID,
 			"starts_at": in.StartsAt, "ends_at": in.EndsAt, "currency": in.Currency, "amount": in.Amount,
-			"note": in.Note, "version": in.Version, "subscription_kind": in.SubscriptionKind,
-			"statement_reference": in.StatementReference, "account_coverage": in.AccountCoverage,
+			"note": in.Note, "version": in.Version,
 		})
 	if r.Error != nil {
-		return actualCostError(r.Error)
+		return r.Error
 	}
 	if r.RowsAffected != 1 {
 		return ErrVersion
@@ -466,24 +383,17 @@ func (s *Service) SaveActual(ctx context.Context, in ActualCost, expected uint64
 	return nil
 }
 
-func actualCostError(err error) error {
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.ConstraintName == "model_actual_cost_unique_subscription_statement" {
-		return ErrStatementExists
-	}
-	return err
-}
 func (s *Service) Actuals(ctx context.Context, id string) ([]ActualCost, error) {
 	return s.ActualsPage(ctx, ActualCostFilter{ID: id, Limit: 100})
 }
 
 type ActualCostFilter struct {
-	ID, Currency, Supplier, Kind string
-	From, To, Before             time.Time
-	RegisteredBefore             time.Time
-	ServicePeriod                bool
-	BeforeID                     string
-	Limit                        int
+	ID, Currency, Supplier string
+	From, To, Before       time.Time
+	RegisteredBefore       time.Time
+	ServicePeriod          bool
+	BeforeID               string
+	Limit                  int
 }
 
 func (s *Service) ActualsPage(ctx context.Context, filter ActualCostFilter) ([]ActualCost, error) {
@@ -497,15 +407,6 @@ func (s *Service) ActualsPage(ctx context.Context, filter ActualCostFilter) ([]A
 	}
 	if filter.Supplier != "" {
 		q = q.Where("provider_id=?", filter.Supplier)
-	}
-	switch filter.Kind {
-	case "", "all":
-	case "api-billed":
-		q = q.Where("subscription_kind=''")
-	case "subscription-billed":
-		q = q.Where("subscription_kind<>''")
-	default:
-		return nil, ErrInput
 	}
 	if filter.ServicePeriod {
 		q = q.Where("ends_at>? AND starts_at<?", filter.From, filter.To)
@@ -525,49 +426,4 @@ func (s *Service) ActualsPage(ctx context.Context, filter ActualCostFilter) ([]A
 	}
 	e := q.Find(&out).Error
 	return out, e
-}
-
-type SubscriptionStatement struct {
-	ID                 string         `json:"id"`
-	ProviderID         string         `json:"-"`
-	StatementReference string         `json:"statement_reference"`
-	Currency           string         `json:"currency"`
-	Amount             ledger.Decimal `json:"amount"`
-}
-
-func (s *Service) LatestSubscriptionStatements(ctx context.Context) (map[string]SubscriptionStatement, error) {
-	var rows []SubscriptionStatement
-	err := s.DB.WithContext(ctx).Model(&ActualCost{}).
-		Select("DISTINCT ON (provider_id) id,provider_id,statement_reference,currency,amount").
-		Where("subscription_kind<>''").Order("provider_id,created_at DESC,id DESC").Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]SubscriptionStatement, len(rows))
-	for _, row := range rows {
-		out[row.ProviderID] = row
-	}
-	return out, nil
-}
-
-func rowStore(ctx context.Context, snapshot Snapshot) (*datasheet.Store, error) {
-	p := &priceRows{rows: snapshot.Rows}
-	store := datasheet.New(p, bifrost.NewNoOpLogger(), datasheet.Config{})
-	if e := store.LoadFromDB(ctx); e != nil {
-		return nil, e
-	}
-	return store, nil
-}
-func nonnegative(value float64) *string {
-	if value < 0 || math.IsNaN(value) || math.IsInf(value, 0) {
-		return nil
-	}
-	raw := strconv.FormatFloat(value, 'f', -1, 64)
-	if len(raw) > 100 {
-		return nil
-	}
-	if n, ok := new(big.Rat).SetString(raw); !ok || n.Sign() < 0 {
-		return nil
-	}
-	return &raw
 }

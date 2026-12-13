@@ -316,12 +316,30 @@ func (s *Service) rotateModelKey(tx *gorm.DB, key Key) (KeySecret, error) {
 	}
 	return KeySecret{key, secret}, nil
 }
+
 func (s *Service) AuthenticateKey(ctx context.Context, brand, secret string) (Key, error) {
+	return s.AuthenticateSiteKey(ctx, brand, secret, "", "")
+}
+
+// Where the first OEM temporarily shares an API host with the platform,
+// the second branch accepts only keys of currently assigned direct channels.
+func (s *Service) AuthenticateSiteKey(ctx context.Context, brand, secret, platformBrand, platform string) (Key, error) {
 	var k Key
 	if len(secret) < 24 || len(secret) > 256 {
 		return k, ErrKey
 	}
-	e := s.DB.WithContext(ctx).First(&k, "token_hash=? AND brand_id=? AND kind='api' AND status='active'", platformcrypto.HashToken(secret), brand).Error
+	q := s.DB.WithContext(ctx).Where("token_hash=? AND kind='api' AND status='active'", platformcrypto.HashToken(secret))
+	if platformBrand == "" {
+		q = q.Where("brand_id=?", brand)
+	} else {
+		scope := "(brand_id=? AND EXISTS (SELECT 1 FROM organization_service_ownerships so JOIN organization_operators op ON op.id=so.operator_id WHERE so.customer_id=usage_keys.customer_id AND so.ended_at IS NULL AND so.brand_id=usage_keys.brand_id AND op.kind='channel' AND op.parent_operator_id=?))"
+		if brand == platformBrand {
+			q = q.Where(scope, platformBrand, platform)
+		} else {
+			q = q.Where("(brand_id=? OR "+scope+")", brand, platformBrand, platform)
+		}
+	}
+	e := q.First(&k).Error
 	if e != nil {
 		return Key{}, ErrKey
 	}

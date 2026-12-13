@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
@@ -25,7 +26,7 @@ func TestPostgresImageBatchSettlesOriginalItemsAndReplaysOnce(t *testing.T) {
 		{CustomID: "first", Request: initial}, {CustomID: "unavailable", Request: bad}, {CustomID: "last", Request: initial},
 	}}
 	calls := 0
-	f.s.Runtime = subscriptionTestRuntime(func(_ context.Context, attempt modelruntime.Attempt, r modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(_ context.Context, attempt modelruntime.Attempt, r modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
 		calls++
 		if !r.Async || attempt.RequestID != r.ID {
 			t.Fatal("batch bypassed the original async task")
@@ -57,7 +58,7 @@ func TestPostgresImageBatchSettlesOriginalItemsAndReplaysOnce(t *testing.T) {
 		replay.Items[2].Status != "completed" || replay.Items[2].ChargedATG.String() != "0.5" {
 		t.Fatalf("wrong batch settlement %+v", replay.Items)
 	}
-	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, f.s.wallNow())
+	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
 	if err != nil || budget.SpentATG.String() != "1" || !budget.HeldATG.IsZero() {
 		t.Fatalf("batch left an incorrect hold %+v %v", budget, err)
 	}
@@ -91,7 +92,7 @@ func TestPostgresImageBatchSettlesOriginalItemsAndReplaysOnce(t *testing.T) {
 func TestPostgresImageBatchRollsBackOnAnUnaffordableItem(t *testing.T) {
 	f := setup(t, "0.75", nil, modelruntime.DefaultBilling(modelruntime.Image).Capability(modelruntime.Image, false))
 	f.s.ResultStore = imageTestStore{}
-	f.s.Runtime = subscriptionTestRuntime(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
 		t.Fatal("failed admission dispatched an image")
 		return modelruntime.Result{}, nil
 	})
@@ -111,7 +112,7 @@ func TestPostgresImageBatchRollsBackOnAnUnaffordableItem(t *testing.T) {
 	if err != nil || len(batches) != 0 {
 		t.Fatalf("a batch was left visible after rollback: %+v, %v", batches, err)
 	}
-	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, f.s.wallNow())
+	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
 	if err != nil || !budget.HeldATG.IsZero() || !budget.SpentATG.IsZero() {
 		t.Fatalf("batch rollback left a charge or hold %+v %v", budget, err)
 	}

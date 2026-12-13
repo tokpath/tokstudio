@@ -14,7 +14,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
-	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -148,92 +147,6 @@ func TestNativeExamplesFollowPublicFamilyAndBillableOperation(t *testing.T) {
 	}
 }
 
-func TestSubscriptionMediaMigrationKeepsTextAndMeteredRoutes(t *testing.T) {
-	s := newCommerceTestStore(t)
-	ctx := t.Context()
-	pool, err := s.SaveSubscriptionPool(ctx, "platform", SubscriptionPoolInput{Name: "Codex", Kind: subscriptionauth.Codex, Enabled: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.SaveCredential(ctx, "platform", "metered", "metered", "Metered", "test-key", true, 0); err != nil {
-		t.Fatal(err)
-	}
-	text := modelruntime.Capability{Operation: modelruntime.Responses, Streaming: true}
-	image := modelruntime.Capability{Operation: modelruntime.Image}
-	for _, public := range []PublicModel{
-		{ID: "mixed", Identity: "model", Capabilities: []modelruntime.Capability{text, image}},
-		{ID: "image-only", Identity: "model", Capabilities: []modelruntime.Capability{image}},
-	} {
-		if err = s.SavePublicModel(ctx, "platform", public, 0); err != nil {
-			t.Fatal(err)
-		}
-		if err = s.writeRoutingPolicy(ctx, RoutingPolicy{ModelID: public.ID, Strategy: "priority"}, 0); err != nil {
-			t.Fatal(err)
-		}
-	}
-	mixed := SupplierModel{ID: "subscription-mixed", ProviderID: pool, CredentialID: pool, Provider: "openai", Model: "mixed",
-		SubscriptionKind: subscriptionauth.Codex, Capabilities: []modelruntime.Capability{text, image}, Enabled: true, Version: 1}
-	pure := mixed
-	pure.ID, pure.Model, pure.Capabilities = "subscription-image", "image", []modelruntime.Capability{image}
-	metered := pure
-	metered.ID, metered.ProviderID, metered.CredentialID, metered.SubscriptionKind = "metered-image", "metered", "metered", ""
-	if err = s.SaveSupplierModel(ctx, "platform", pure, 0); !errors.Is(err, modelruntime.ErrUnsupported) {
-		t.Fatal("supplier model accepted a new subscription image capability", err)
-	}
-	for _, model := range []SupplierModel{mixed, pure, metered} {
-		if err = s.saveDefinition(ctx, "tokenhub_supplier_models", model.ID, model, 0, map[string]any{"provider_id": model.ProviderID}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, sample := range []struct {
-		public, id string
-		model      SupplierModel
-	}{
-		{"mixed", "keep-text", mixed}, {"mixed", "retire-image", pure}, {"image-only", "detach-mismatch", mixed}, {"mixed", "keep-metered", metered},
-	} {
-		route := UpstreamModel{ID: sample.id, PublicModelID: sample.public, Enabled: true, Healthy: true, Version: 1}
-		applySupplierModel(&route, sample.model, "model")
-		if err = s.saveDefinition(ctx, "tokenhub_upstreams", route.ID, route, 0, map[string]any{"provider_id": route.ProviderID, "public_model_id": route.PublicModelID}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err = s.DB.Exec(`ALTER TABLE tokenhub_subscription_accounts ADD COLUMN connection_hash text NOT NULL DEFAULT '';` + subscriptionTextOnlySchema).Error; err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.SupplierModel(ctx, pure.ID); !errors.Is(err, gorm.ErrRecordNotFound) {
-		t.Fatal("media-only subscription model survived migration", err)
-	}
-	for _, sample := range []struct {
-		id        string
-		operation modelruntime.Operation
-		version   uint64
-	}{{mixed.ID, modelruntime.Responses, 2}, {metered.ID, modelruntime.Image, 1}} {
-		model, err := s.SupplierModel(ctx, sample.id)
-		if err != nil || !model.Enabled || model.Version != sample.version || len(model.Capabilities) != 1 || model.Capabilities[0].Operation != sample.operation {
-			t.Fatalf("incorrect model %s after migration: %+v %v", sample.id, model, err)
-		}
-	}
-	for _, public := range []string{"mixed", "image-only"} {
-		routes, err := s.upstreams(ctx, public)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, route := range routes {
-			detached := route.ID == "retire-image" || route.ID == "detach-mismatch"
-			if route.Detached != detached || route.Enabled == detached || route.Healthy == detached {
-				t.Fatalf("incorrect route %s status after migration: %+v", route.ID, route)
-			}
-			if route.ID == "keep-text" && (route.Version != 2 || len(route.Capabilities) != 1 || !route.Capabilities[0].Streaming || route.Capabilities[0].Operation != modelruntime.Responses) ||
-				route.ID == "keep-metered" && (route.Version != 1 || len(route.Capabilities) != 1 || route.Capabilities[0].Operation != modelruntime.Image) {
-				t.Fatalf("incorrect route %s capabilities after migration: %+v", route.ID, route)
-			}
-		}
-		policy, err := s.RoutingPolicy(ctx, public)
-		if err != nil || policy.Version != 2 {
-			t.Fatal("route version did not advance", policy, err)
-		}
-	}
-}
 func TestCommerceAuthorizationListingIdentityAndCredentials(t *testing.T) {
 	s := newCommerceTestStore(t)
 	seedCommerceModel(t, s)
@@ -286,7 +199,6 @@ func TestCommerceConcurrentPromotionPublicationAndRollback(t *testing.T) {
 	at := time.Now().UTC()
 	end := at.Add(time.Hour)
 	var success atomic.Int32
-	var callbacks atomic.Int32
 	var wg sync.WaitGroup
 	for _, id := range []string{"promotion-a", "promotion-b"} {
 		wg.Add(1)
@@ -297,21 +209,22 @@ func TestCommerceConcurrentPromotionPublicationAndRollback(t *testing.T) {
 			v.EndsAt = &end
 			v.NoticeID = "notice"
 			v.Rule.Components = append(v.Rule.Components, ComponentRate{Key: "output", Unit: "token", Per: "1000000", Rate: "0"}, ComponentRate{Key: "cache", Unit: "token", Per: "1000000", Rate: "0"})
-			e := s.PublishPrice(ctx, "platform", v, func(context.Context, *gorm.DB, PriceVersion) error { callbacks.Add(1); return nil })
+			e := s.PublishPrice(ctx, "platform", v)
 			if e == nil {
 				success.Add(1)
 			}
 		}(id)
 	}
 	wg.Wait()
-	if success.Load() != 1 || callbacks.Load() != 1 {
-		t.Fatalf("published=%d callbacks=%d", success.Load(), callbacks.Load())
+	if success.Load() != 1 {
+		t.Fatalf("published=%d", success.Load())
 	}
 	v := priceAt("rejected", PriceScope{Kind: "retail", SellerID: "platform"}, at, "1")
 	v.NoticeID = "notice"
 	v.Rule.Components = append(v.Rule.Components, ComponentRate{Key: "output", Unit: "token", Per: "1000000", Rate: "0"}, ComponentRate{Key: "cache", Unit: "token", Per: "1000000", Rate: "0"})
-	if e := s.PublishPrice(ctx, "platform", v, func(context.Context, *gorm.DB, PriceVersion) error { return ErrUnboundedCoverage }); e == nil {
-		t.Fatal("coverage failure committed")
+	v.Scope = PriceScope{Kind: "retail", SellerID: "oem"}
+	if e := s.PublishPrice(ctx, "oem", v); !errors.Is(e, ErrCatalogForbidden) {
+		t.Fatal("accepted downstream service price", e)
 	}
 	var count int64
 	_ = s.DB.Table("tokenhub_model_price_versions").Where("id='rejected'").Count(&count).Error
@@ -319,7 +232,7 @@ func TestCommerceConcurrentPromotionPublicationAndRollback(t *testing.T) {
 		t.Fatal("failed price left published version")
 	}
 }
-func TestCommerceQuoteLocksEverySupplyPriceAndMaximum(t *testing.T) {
+func TestCommerceQuoteUsesOnlyThePlatformPriceAndMaximum(t *testing.T) {
 	s := newCommerceTestStore(t)
 	seedCommerceModel(t, s)
 	ctx := context.Background()
@@ -332,11 +245,11 @@ func TestCommerceQuoteLocksEverySupplyPriceAndMaximum(t *testing.T) {
 	if e := s.SetListing(ctx, "channel", "model", true, 0); e != nil {
 		t.Fatal(e)
 	}
-	for i, scope := range []PriceScope{{Kind: "retail", SellerID: "channel"}, {Kind: "supply", SellerID: "oem", BuyerID: "channel"}, {Kind: "supply", SellerID: "platform", BuyerID: "oem"}} {
-		v := priceAt(uuid.NewString(), scope, at, []string{"10", "6", "4"}[i])
+	for _, scope := range []PriceScope{s.ServiceScope()} {
+		v := priceAt(uuid.NewString(), scope, at, "4")
 		v.NoticeID = "notice"
 		v.Rule.Components = append(v.Rule.Components, ComponentRate{Key: "output", Unit: "token", Per: "1000000", Rate: "0"}, ComponentRate{Key: "cache", Unit: "token", Per: "1000000", Rate: "0"})
-		if e := s.PublishPrice(ctx, scope.SellerID, v, func(context.Context, *gorm.DB, PriceVersion) error { return nil }); e != nil {
+		if e := s.PublishPrice(ctx, scope.SellerID, v); e != nil {
 			t.Fatal(e)
 		}
 	}
@@ -345,16 +258,16 @@ func TestCommerceQuoteLocksEverySupplyPriceAndMaximum(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(q.Supply) != 2 || q.Supply[0].Scope.SellerID != "oem" || q.Supply[1].Scope.SellerID != "platform" {
-		t.Fatalf("supply chain %#v", q.Supply)
+	if q.Retail.Scope != s.ServiceScope() {
+		t.Fatal(q.Retail.Scope)
 	}
 	if q.Bounds["input"] != "131072" {
 		t.Fatal("lost maximum")
 	}
-	if len(q.Supplier) != 1 || q.Supplier[0].UpstreamID != "upstream" {
-		t.Fatal("supplier USD cost snapshot missing")
+	if len(q.Candidates) != 1 || q.Candidates[0].ID != "upstream" {
+		t.Fatal("unexpected upstream")
 	}
-	charge, e := q.Supply[1].MaximumCharge(q.Bounds)
+	charge, e := q.Retail.MaximumCharge(q.Bounds)
 	if e != nil || charge.RatString() != "8192/15625" {
 		t.Fatalf("maximum %v %v", charge, e)
 	}
@@ -458,13 +371,13 @@ func TestSupplierBindingDoesNotRequireManualSupplierPrices(t *testing.T) {
 	retail := priceAt(uuid.NewString(), PriceScope{Kind: "retail", SellerID: "platform"}, at, "2")
 	retail.NoticeID = "notice"
 	retail.Rule.Components = append(retail.Rule.Components, ComponentRate{Key: "output", Unit: "token", Per: "1000000", Rate: "0"}, ComponentRate{Key: "cache", Unit: "token", Per: "1000000", Rate: "0"})
-	if e := s.PublishPrice(ctx, "platform", retail, func(context.Context, *gorm.DB, PriceVersion) error { return nil }); e != nil {
+	if e := s.PublishPrice(ctx, "platform", retail); e != nil {
 		t.Fatal(e)
 	}
 	request, _ := modelruntime.DecodeProtocol("request", modelruntime.Chat, []byte(`{"model":"model","messages":[{"role":"user","content":"hi"}],"max_tokens":10}`))
 	quote, e := s.Quote(ctx, "official", "platform", request, at)
-	if e != nil || len(quote.Supplier) != 1 || quote.Supplier[0].UpstreamID == "" {
-		t.Fatalf("%v %#v", e, quote.Supplier)
+	if e != nil || len(quote.Candidates) != 1 || quote.Candidates[0].ID == "" {
+		t.Fatal(e, quote.Candidates)
 	}
 }
 

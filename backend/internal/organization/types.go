@@ -69,7 +69,6 @@ type BusinessFeature string
 const (
 	Registration BusinessFeature = "registration"
 	NewPurchase  BusinessFeature = "new_purchase"
-	Renewal      BusinessFeature = "renewal"
 	ModelUsage   BusinessFeature = "model_usage"
 	Activity     BusinessFeature = "activity"
 	Settlement   BusinessFeature = "settlement"
@@ -79,7 +78,6 @@ type BusinessStatus struct {
 	OperatorID   string    `json:"operator_id" gorm:"primaryKey"`
 	Registration bool      `json:"registration"`
 	NewPurchase  bool      `json:"new_purchase"`
-	Renewal      bool      `json:"renewal"`
 	ModelUsage   bool      `json:"model_usage"`
 	Activity     bool      `json:"activity"`
 	Settlement   bool      `json:"settlement"`

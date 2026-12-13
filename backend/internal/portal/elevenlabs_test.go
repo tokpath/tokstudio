@@ -1,7 +1,6 @@
 package portal
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,7 +17,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
-	"gorm.io/gorm"
 )
 
 func TestElevenLabsSpeechInput(t *testing.T) {
@@ -40,7 +38,6 @@ func TestElevenLabsSpeechInput(t *testing.T) {
 		{"unsupported query", voice, "enable_logging=false", body},
 		{"invalid query encoding", voice, "output_format=%0", body},
 		{"no implicit supplier model", voice, "", `{"text":"hello"}`},
-		{"unsupported voice options", voice, "", `{"model_id":"public/speech","text":"hello","voice_settings":{"stability":0.5}}`},
 		{"case-sensitive request fields", voice, "", `{"model_id":"public/speech","TEXT":"hello"}`},
 		{"duplicate JSON key", voice, "", `{"model_id":"public/speech","text":"first","text":"last"}`},
 		{"empty text", voice, "", `{"model_id":"public/speech","text":"  "}`},
@@ -65,17 +62,25 @@ func TestPostgresElevenLabsSpeechSharesAuthorizationAndUsage(t *testing.T) {
 	const path = "/v1/text-to-speech/" + voice
 	var dispatches atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		dispatches.Add(1)
-		if r.Method != http.MethodPost || r.URL.RequestURI() != path+"?output_format=mp3_44100_128" ||
+		dispatch := dispatches.Add(1)
+		target := path
+		if dispatch == 1 {
+			target += "?output_format=mp3_44100_128"
+		}
+		if r.Method != http.MethodPost || r.URL.RequestURI() != target ||
 			r.Header.Get("xi-api-key") != upstreamKey || r.Header.Get("Authorization") != "" {
 			t.Errorf("unexpected supplier request %s %s", r.Method, r.URL.RequestURI())
 		}
 		var input struct {
-			ModelID string `json:"model_id"`
-			Text    string `json:"text"`
+			ModelID  string             `json:"model_id"`
+			Text     string             `json:"text"`
+			Settings map[string]float64 `json:"voice_settings"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input.ModelID != upstreamModel || input.Text != prompt {
 			t.Errorf("supplier received a changed request: %+v, %v", input, err)
+		}
+		if dispatch == 2 && input.Settings["stability"] != 0.5 {
+			t.Error("missing voice options")
 		}
 		w.Header().Set("Content-Type", "audio/mpeg")
 		fmt.Fprint(w, audio)
@@ -160,6 +165,24 @@ func TestPostgresElevenLabsSpeechSharesAuthorizationAndUsage(t *testing.T) {
 		row.Status != "completed" || row.ChargedATG.String() != "0.14" {
 		t.Fatalf("speech did not settle through the public model: %+v", row)
 	}
+	extension := strings.TrimSuffix(payload, "}") + `,"voice_settings":{"stability":0.5}}`
+	status, _, body = call(path, "", extension, "unsupported-standard", "xi-api-key")
+	if status != 400 || dispatches.Load() != 1 {
+		t.Fatalf("should not drop voice settings %d %s", status, body)
+	}
+	if err := f.a.DB.Exec("UPDATE tokenhub_model_pools SET forwarding='direct'").Error; err != nil {
+		t.Fatal(err)
+	}
+	status, _, body = call(path, "", extension, "voice-options", "xi-api-key")
+	if status != 200 || body != audio {
+		t.Fatalf("direct speech: %d %s", status, body)
+	}
+	status, _, body = call(path, "", strings.Replace(extension, "0.5", "0.6", 1), "voice-options", "xi-api-key")
+	assertElevenLabsError(t, status, 409, body, "version_conflict")
+	rows, err = f.a.Usage.ListRequests(t.Context(), customer, 10, nil)
+	if err != nil || dispatches.Load() != 2 || len(rows) != 2 || rows[0].ChargedATG.String() != "0.14" {
+		t.Fatalf("direct speech usage: %+v %v", rows, err)
+	}
 }
 
 func assertElevenLabsError(t *testing.T, status, expected int, body, code string) {
@@ -203,10 +226,7 @@ func seedElevenLabsSpeechModel(t *testing.T, f *testApp, model, supplierModel, s
 		Layer: "regular", EffectiveAt: time.Now().Add(-time.Hour), Published: true, NoticeID: "ElevenLabs speech fixture",
 		Rule: catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input_text_characters", Unit: "character", Per: "1", Rate: "0.02"}}},
 	}
-	if err := cat.PublishPrice(ctx, platform, price, func(ctx context.Context, db *gorm.DB, _ catalog.PriceVersion) error {
-		_, err := f.a.Cooperation.Coverage(ctx, db, platform, time.Now())
-		return err
-	}); err != nil {
+	if err := cat.PublishPrice(ctx, platform, price); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -132,7 +132,7 @@ func TestPostgresRoutingCapacityCircuitRecoveryAndLateObservation(t *testing.T) 
 	}
 }
 
-func TestPostgresRoutingPoliciesChooseCostAndLatencyWithAuthority(t *testing.T) {
+func TestPostgresRoutingPoliciesRejectRemovedStrategyAndChooseLatencyWithAuthority(t *testing.T) {
 	c := newCommerceTestStore(t)
 	seedCommerceModel(t, c)
 	ctx := context.Background()
@@ -140,16 +140,13 @@ func TestPostgresRoutingPoliciesChooseCostAndLatencyWithAuthority(t *testing.T) 
 	if e := c.SaveRoutingPolicy(ctx, "oem", p, 0); !errors.Is(e, ErrCatalogForbidden) {
 		t.Fatal("OEM set platform strategy")
 	}
+	if e := c.SaveRoutingPolicy(ctx, "platform", p, 0); e == nil {
+		t.Fatal("cost strategy still accepted")
+	}
+	q := ModelQuote{ModelID: "model"}
+	p.Strategy = "priority"
 	if e := c.SaveRoutingPolicy(ctx, "platform", p, 0); e != nil {
 		t.Fatal(e)
-	}
-	expensive, cheap := "2", "1"
-	q := ModelQuote{ModelID: "model", Candidates: []UpstreamModel{{ID: "expensive", Priority: 0}, {ID: "cheap", Priority: 1}}, Supplier: []SupplierPriceSnapshot{{UpstreamID: "expensive", EstimateMoney: &expensive}, {UpstreamID: "cheap", EstimateMoney: &cheap}}}
-	if e := c.rankRoutes(ctx, &q, nil); e != nil {
-		t.Fatal(e)
-	}
-	if q.Candidates[0].ID != "cheap" {
-		t.Fatal("cost policy ignored")
 	}
 	p.Strategy = "lowest_latency"
 	if e := c.SaveRoutingPolicy(ctx, "platform", p, 1); e != nil {
@@ -171,7 +168,7 @@ func TestPostgresRoutingPoliciesChooseCostAndLatencyWithAuthority(t *testing.T) 
 		}
 	}
 	q.Candidates = []UpstreamModel{{ID: "upstream", Priority: 0}, {ID: "second", Priority: 1}}
-	if e := c.rankRoutes(ctx, &q, nil); e != nil {
+	if e := c.rankRoutes(ctx, &q); e != nil {
 		t.Fatal(e)
 	}
 	if q.Candidates[0].ID != "second" {

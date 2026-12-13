@@ -2,35 +2,13 @@ package operations
 
 import (
 	"context"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"gorm.io/gorm"
 )
 
 type ProcurementInvoiceSource interface {
 	ProcurementInvoiceBasis(context.Context, *gorm.DB, string, string, string) (InvoiceBasis, error)
 }
-type DomainProcurementInvoiceSource struct {
-	Cooperation *cooperation.Service
-	Commerce    *commerce.Service
-	Adjustments OrderInvoiceAdjustments
-}
 
-func (d DomainProcurementInvoiceSource) ProcurementInvoiceBasis(ctx context.Context, tx *gorm.DB, supplier, buyer, order string) (InvoiceBasis, error) {
-	out := InvoiceBasis{OrderID: order}
-	if d.Cooperation == nil || d.Adjustments == nil {
-		return out, ErrNotReady
-	}
-	purchase, e := d.Cooperation.InvoicePurchase(ctx, tx, supplier, buyer, order)
-	if e != nil {
-		return out, e
-	}
-	out.EligibleMoney = purchase.DueMoney
-	out.ReviewRequired = purchase.Status != "completed"
-	review, e := d.Adjustments.InvoiceOrderReview(ctx, tx, supplier, "procurement", order)
-	out.ReviewRequired = out.ReviewRequired || review
-	return out, e
-}
 func (s *Service) invoiceBasis(ctx context.Context, tx *gorm.DB, i Invoice, receipt string) (InvoiceBasis, error) {
 	if i.PartyKind == "procurement" {
 		if s.ProcurementInvoices == nil || i.BuyerOperatorID == nil {

@@ -10,24 +10,24 @@ import (
 
 func TestChannelTransitionCommandBoundary(t *testing.T) {
 	for _, state := range []string{"preparing", "awaiting_approval", "completed"} {
-		for _, path := range []string{"plans", "pricing", "marketing", "gifts", "business-status", "exits", "procurement", "procurement/quote/purchase", "procurement/order/checkout", "payments", "notifications"} {
+		for _, path := range []string{"pricing", "marketing", "gifts", "business-status", "exits", "atg/settings", "atg/gifts", "atg/policy", "atg/function", "notifications"} {
 			if channelCommandAllowed(state, path) {
 				t.Errorf("%s allowed new business %s", state, path)
 			}
 		}
-		for _, path := range []string{"invoices/invoice/register", "invoices/invoice/files", "procurement-invoices", "payments/receipt/fee", "refunds/case/review", "evidence", "exports", "notifications/read-all", "notifications/notice/read", "staff"} {
+		for _, path := range []string{"invoices/invoice/register", "invoices/invoice/files", "procurement-invoices", "atg/resolve", "evidence", "exports", "notifications/read-all", "notifications/notice/read", "staff"} {
 			if !channelCommandAllowed(state, path) {
 				t.Errorf("%s blocked historical work %s", state, path)
 			}
 		}
 	}
-	if !channelCommandAllowed("preparing", "procurement/order/cancel") || !channelCommandAllowed("preparing", "procurement/order/query_payment") || channelCommandAllowed("completed", "procurement/order/cancel") {
+	if !channelCommandAllowed("preparing", "atg/receive") || !channelCommandAllowed("preparing", "atg/payouts") || channelCommandAllowed("completed", "atg/receive") || channelCommandAllowed("completed", "atg/payouts") {
 		t.Fatal("outstanding preparation boundary")
 	}
 }
 
 func TestPostgresCancelledTakeoverRestoresActionsWithoutReopeningBusiness(t *testing.T) {
-	s := setupExitAcceptance(t)
+	s := stockSetup(t)
 	f := s.f
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	base := "/v1/operators/" + s.oem + "/takeovers"

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"math/big"
 	"strconv"
 	"unicode/utf8"
 
@@ -15,7 +14,6 @@ type billingStream struct {
 	images           map[int]schemas.ImageData
 	audio            []byte
 	audioOverflow    bool
-	imageCosts       map[int]*CostObservation
 	textCharacters   int64
 	outputModalities map[string]bool
 	chatInputDetails map[string]any
@@ -150,48 +148,4 @@ func (s *billingStream) measure(ctx context.Context, b *Bifrost, chunk *schemas.
 		return extractBilledUsage(&schemas.BifrostSpeechResponse{Audio: s.audio, Usage: speech.Usage}, c, r)
 	}
 	return extractBilledUsage(chunk, c, r)
-}
-
-// Completed image events are indexed, rather than cumulative usage snapshots.
-// Replayed events replace the same index and never add a second charge.
-func (s *billingStream) cost(ctx context.Context, meter CostMeter, a Attempt, chunk *schemas.BifrostStreamChunk) *CostObservation {
-	observation := meter.Observe(ctx, a, chunk)
-	image := chunk.BifrostImageGenerationStreamResponse
-	if !completedImageEvent(image) {
-		return observation
-	}
-	if s.imageCosts == nil {
-		s.imageCosts = map[int]*CostObservation{}
-	}
-	s.imageCosts[image.Index] = observation
-	total := &CostObservation{Source: "unavailable"}
-	sum := func(field func(*CostObservation) *Money) *Money {
-		value := new(big.Rat)
-		currency := ""
-		for _, item := range s.imageCosts {
-			if item == nil || field(item) == nil {
-				return nil
-			}
-			money := field(item)
-			if money.Currency == "" || currency != "" && money.Currency != currency {
-				return nil
-			}
-			currency = money.Currency
-			n, ok := new(big.Rat).SetString(money.Amount)
-			if !ok || n.Sign() < 0 {
-				return nil
-			}
-			value.Add(value, n)
-		}
-		return &Money{Currency: currency, Amount: value.FloatString(24)}
-	}
-	total.ReferenceCost = sum(func(v *CostObservation) *Money { return v.ReferenceCost })
-	total.ReportedCost = sum(func(v *CostObservation) *Money { return v.ReportedCost })
-	if observation != nil {
-		total.Version = observation.Version
-		if total.ReferenceCost != nil || total.ReportedCost != nil {
-			total.Source = observation.Source
-		}
-	}
-	return total
 }

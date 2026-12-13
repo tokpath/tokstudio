@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, it, vi } from "vitest";
-import { I18nProvider, useI18n } from "@/components/i18n";
-import { translate, type Locale } from "@/lib/i18n";
+import { cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
+import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
+import { afterEach,expect,it,vi } from "vitest";
+import { I18nProvider,useI18n } from "@/components/i18n";
+import { translate,type Locale } from "@/lib/i18n";
 import { OperationForm } from "./operation-form";
 import { ConfigurationEditor } from "./operation-config-editor";
-import { ConfigurationError, prepareConfiguration, type ConfigNode } from "./operation-config";
+import { ConfigurationError,prepareConfiguration,type ConfigNode } from "./operation-config";
 import type { Operation } from "@/lib/contracts";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -15,20 +15,6 @@ function show(operation: Operation) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<I18nProvider><LocaleButtons /><QueryClientProvider client={client}><OperationForm operation={operation} /></QueryClientProvider></I18nProvider>);
 }
-it("translates receipt net amounts without losing entered gross or fee values",()=>{
-  show({name:"receipt",label:"登记人工核实收款",method:"POST",path:"/api/v1/operators/operator-one/payments",fields:[
-    {name:"gross_money",label:"收款总额（扣手续费前） 结算币种",kind:"decimal",required:true,default_value:"1000"},
-    {name:"fee_status",label:"收款手续费核实状态",kind:"hidden",default_value:"confirmed"},
-    {name:"fee_money",label:"己方承担的收款手续费 结算币种",kind:"decimal",required:true,default_value:"10"},
-  ]});
-  for(const locale of ["en","ja","ru","hi","ms","th","zh"] as Locale[]) {
-    fireEvent.click(screen.getByRole("button",{name:locale,exact:true}));
-    expect(screen.getByRole("region",{name:translate(locale,"收款金额核对")})).toBeTruthy();
-    expect((screen.getByLabelText(translate(locale,"收款总额（扣手续费前） 结算币种"),{exact:true}) as HTMLInputElement).value).toBe("1000");
-    expect((screen.getByLabelText(translate(locale,"己方承担的收款手续费 结算币种"),{exact:true}) as HTMLInputElement).value).toBe("10");
-    expect(screen.getByLabelText("990 USD")).toBeTruthy();
-  }
-});
 it("changes form labels and existing validation in every locale without replacing entered data", () => {
   const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
   show({ name: "email", label: "更新密码", method: "POST", path: "/api/v1/me/email", fields: [{ name: "email", label: "邮箱", kind: "email", required: true }] });

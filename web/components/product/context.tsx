@@ -1,23 +1,24 @@
 "use client";
-import { useI18n, LanguageControl } from "@/components/i18n";
+import { useI18n,LanguageControl } from "@/components/i18n";
 import Link from "next/link";
 import { allowNavigation } from "@/lib/navigation-guard";
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode, type CSSProperties } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
-import { ThemeSchema, PublicContextSchema, SessionSchema, CommandResultSchema, type PublicContext, type Session } from "@/lib/contracts";
-import { request, onBrowserSessionFailure, warmConnection, newActionKey } from "@/lib/api-client";
-import { applySessionIdentity, browserSessionChangeKey, recordBrowserSession } from "@/lib/browser-session";
+import { createContext,useContext,useEffect,useMemo,useRef,type ReactNode,type CSSProperties } from "react";
+import { useQuery,useQueryClient } from "@tanstack/react-query";
+import { usePathname,useRouter } from "next/navigation";
+import { creditsQuery } from "./resource-page-query";
+import { ThemeSchema,PublicContextSchema,SessionSchema,CommandResultSchema,type PublicContext,type Session } from "@/lib/contracts";
+import { request,onBrowserSessionFailure,warmConnection,newActionKey } from "@/lib/api-client";
+import { applySessionIdentity,browserSessionChangeKey,recordBrowserSession } from "@/lib/browser-session";
 import { operatorQueryScope } from "@/lib/command-refresh";
-import { safeAssetURL } from "@/lib/decimal";
-import { brandForeground, resolveTheme } from "@/lib/theme";
+import { formatDecimal,safeAssetURL } from "@/lib/decimal";
+import { brandForeground,resolveTheme } from "@/lib/theme";
 import { operatorLanding } from "@/lib/navigation";
 import { Monitor } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import { ErrorPanel, useCommand } from "./shared";
-import { MonetaryProvider, monetaryRefetchInterval } from "./monetary";
-import { SiteFooter, SiteIdentity } from "./site-identity";
+import { ErrorPanel,useCommand } from "./shared";
+import { MonetaryProvider } from "./monetary";
+import { SiteFooter,SiteIdentity } from "./site-identity";
 
 const Context = createContext<{ context?: PublicContext; session?: Session; sessionError?: unknown; reload: () => void }>({ reload: () => {} });
 export function useProduct() { return useContext(Context); }
@@ -27,14 +28,7 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   const cache = useQueryClient();
   const insideWorkspace = pathname.startsWith("/workspace") || pathname.startsWith("/manage/");
   const routeOperator = pathname.startsWith("/manage/") ? pathname.split("/")[2] : undefined;
-  const context = useQuery({ queryKey: ["public-context"], queryFn: () => request("/api/v1/public/context", PublicContextSchema), refetchInterval: query => monetaryRefetchInterval(query.state.data?.monetary) });
-  const monetaryStatus = context.data?.monetary.status, previousMonetaryStatus = useRef(monetaryStatus);
-  useEffect(() => {
-    // Availability and readiness were fetched while business was closed. Once
-    // the server confirms activation, refresh those dependent pages as well.
-    if (previousMonetaryStatus.current === "scheduled" && monetaryStatus === "locked") void cache.invalidateQueries({ predicate: query => !["public-context", "session"].includes(String(query.queryKey[0])) });
-    previousMonetaryStatus.current = monetaryStatus;
-  }, [cache, monetaryStatus]);
+  const context = useQuery({ queryKey: ["public-context"], queryFn: () => request("/api/v1/public/context", PublicContextSchema) });
   const session = useQuery<Session>({
     queryKey: ["session"],
     refetchInterval: query => query.state.data?.kind === "staff" ? 30_000 : false,
@@ -114,6 +108,7 @@ export function ProductProvider({ children }: { children: ReactNode }) {
       ? `/api/v1/operators/${encodeURIComponent(activeStaffWorkspace.operator.id)}/branding/assets/${rawLogo.split("/")[4]}/content`
       : `/api${rawLogo}?operator_id=${encodeURIComponent(presentationOperator?.id || "")}`
     : rawLogo;
+  const internal=context.data?.internal;
   const authEntry = pathname === "/login" || pathname === "/register";
   const presentationName = activeStaffWorkspace?.operator.name || (current?.kind === "customer" ? current.brand.name : context.data?.brand.name) || "TokenHub";
 
@@ -123,13 +118,15 @@ export function ProductProvider({ children }: { children: ReactNode }) {
       <header className={insideWorkspace ? "th-app-header" : "border-b border-hairline bg-canvas-raised"}>
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 lg:px-8">
           <Link href="/" className="flex shrink-0 items-center gap-3 whitespace-nowrap font-semibold tracking-tight">{logo ? <img alt="" src={logo} className="h-8 w-8 object-contain" /> : <span className="grid size-8 place-items-center rounded-[10px] bg-brand text-sm text-on-brand shadow-sm">T</span>}<span>{presentationName}</span></Link>
-          <nav aria-label={t("网站")} className={`${insideWorkspace ? "hidden xl:flex" : "order-3 flex w-full sm:order-none sm:w-auto"} items-center gap-5 whitespace-nowrap text-sm text-ink-secondary sm:flex-1`}><Link className="th-header-link" href="/models" aria-current={pathname === "/models" ? "page" : undefined}>{t("模型与价格")}</Link><Link className="th-header-link" href="/plans" aria-current={pathname === "/plans" ? "page" : undefined}>{t("通用套餐")}</Link></nav>
-          {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><Link href="/workspace">{t("客户工作台")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.customer.display_name}</span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><Link href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.staff.display_name}</span><Logout /></div> : <Button asChild size="sm" className="ml-auto shrink-0"><Link href="/login">{t("登录或注册")}</Link></Button>}
+          {!internal && current?.kind!=="staff" && <nav aria-label={t("网站")} className={`${insideWorkspace ? "hidden xl:flex" : "order-3 flex w-full sm:order-none sm:w-auto"} items-center gap-5 whitespace-nowrap text-sm text-ink-secondary sm:flex-1`}>
+          <Link className="th-header-link" href="/models" aria-current={pathname === "/models" ? "page" : undefined}>{t("模型与价格")}</Link>
+          <Link className="th-header-link" href="/workspace/buy" aria-current={pathname === "/workspace/buy" ? "page" : undefined}>{t("购买 ATG")}</Link></nav>}
+          {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><HeaderBalance/><Link className="hidden sm:inline" href="/workspace">{t("客户工作台")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.customer.display_name}</span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><Link href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.staff.display_name}</span><Logout /></div> : <Button asChild size="sm" className="ml-auto shrink-0"><Link href="/login">{t(internal?"经营人员登录":"登录或注册")}</Link></Button>}
           <LanguageControl /><ThemeControl />
         </div>
       </header>
       {context.isError && <div className="mx-auto max-w-[1500px] px-5 pt-4"><ErrorPanel error={context.error} retry={() => void context.refetch()} compact /></div>}
-      {context.data && !insideWorkspace && !authEntry && <SiteIdentity brandName={context.data.brand.name} operator={presentationOperator} />}
+      {!internal && context.data && !insideWorkspace && !authEntry && <SiteIdentity brandName={context.data.brand.name} operator={presentationOperator} />}
       <div id="site-content">{children}</div>
       {!authEntry && <SiteFooter operator={presentationOperator} insideWorkspace={insideWorkspace} />}
     </div></MonetaryProvider>
@@ -146,4 +143,14 @@ function ThemeControl() {
   const { t } = useI18n();
   const { theme, setTheme } = useTheme();
   return <label className="flex items-center gap-1 rounded-control px-1 text-ink-mute hover:bg-canvas"><Monitor size={15} aria-hidden="true" /><select aria-label={t("显示主题")} value={theme || "system"} onChange={event => setTheme(event.target.value)} className="min-h-10 max-w-40 rounded-control bg-transparent px-1 text-xs"><option value="system">{t("跟随系统")}</option><option value="light">{t("浅色")}</option><option value="dark">{t("深色")}</option></select></label>;
+}
+
+function HeaderBalance(){
+ const {session}=useProduct();
+ const {t}=useI18n();
+ const query=useQuery(creditsQuery(session));
+ if(!query.data) return null;
+ return <Link className="inline-flex min-w-0 items-center gap-2 rounded-control bg-brand-soft px-2 py-1.5 font-medium tabular-nums text-brand-emphasis" title={t("可用 ATG")} href="/workspace/buy">
+  <span className="max-w-36 truncate">{formatDecimal(query.data.customer_atg.available)} ATG</span><span aria-hidden>＋</span>
+ </Link>
 }

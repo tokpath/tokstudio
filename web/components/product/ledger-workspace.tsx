@@ -8,6 +8,11 @@ import { Heading, Money, Table, When } from "./shared";
 import { OperatorPanel, ReadFacts } from "./operator-resources";
 
 export const ledgerEventLabels: Record<string, string> = {
+ stock_opening:"期初库存调整", stock_sale:"销售出库", stock_supply_out:"供货出库", stock_supply_in:"采购入库",
+ stock_supply_reversal_out:"供货冲正",stock_supply_reversal_in:"采购冲正",stock_gift:"定向赠送", stock_compensation:"服务补偿", stock_registration:"注册奖励发放",
+ external_wallet_credit:"外部 ATG 发放",external_wallet_debit:"外部 ATG 收回",external_usage_reversal:"调用扣费冲正",commission:"ATG 佣金",
+ commission_transfer:"佣金转入调用余额", stock_return_in:"接管库存转入", stock_return_out:"接管库存转出",
+ // Old journals keep their historical event names in the read-only ledger.
  external_receipt:"外部收款入账", receipt_allocation:"收款分配到订单", wallet_topup:"余额充值入账", topup:"余额充值入账", package_payment:"套餐付款", grant:"权益发放", usage:"模型调用扣费", expiry:"权益到期", rights_cancellation:"权益收回", usage_reversal:"调用扣费冲正", commission_accrual:"佣金计提", commission_release:"佣金解冻", commission_recovery:"佣金待抵扣结清", commission_correction:"佣金冲正", procurement:"采购额度入账", wholesale_sale:"供货交付记账", procurement_usage_reversal:"采购扣费冲正", procurement_removal:"采购退出额度收回", merchant_fee:"收款手续费记账", refund_merchant_fee:"退款手续费记账", procurement_refund_fee:"采购退款手续费记账", provider_settlement:"通道结算到账", external_refund:"退款付款记账", package_nondelivery_refund:"未交付套餐退款", procurement_nondelivery_refund:"未交付采购退款", external_chargeback:"外部扣回记账", chargeback_recovery:"扣回款项追偿", invalid_payment_assets:"无效付款权益处理", customer_responsibility_in:"接管客户权益转入", customer_responsibility_out:"接管客户权益转出", takeover_cash_settlement:"接管资金结算", takeover_counterparty_settlement:"接管双方结清", procurement_exit_obligation:"采购退出应收应付确认", procurement_exit_refund:"采购退出退款付款", procurement_exit_refund_received:"采购退出退款收款", supplier_cost:"供应商调用成本", correction:"账务冲正", commission_payout:"佣金提现付款", balance_payout:"余额提现付款", commission_withdrawal:"佣金提现付款", balance_withdrawal:"余额提现付款", balance_closure_waiver:"注销时放弃支付余额",
 };
 type Source = {kind: string; name: string; at?: string; url?: string; amount?: string; unit?: string};

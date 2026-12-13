@@ -3,8 +3,6 @@ package operations
 import (
 	"context"
 	"encoding/json"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
 	"gorm.io/gorm"
@@ -34,25 +32,19 @@ type ResultRetention interface {
 	PurgeExpiredResults(context.Context, time.Time, int) (int64, error)
 }
 
-// DomainSource uses only public domain reads. Missing dependencies fail the
-// report; unknown costs are explicit metrics rather than zero cost estimates.
 type DomainSource struct {
-	Ledger      *ledger.Service
-	Cooperation *cooperation.Service
-	Usage       *usage.Service
-	Commerce    *commerce.Service
-	Refunds     RefundFinancialSource
-	Payments    PendingPaymentSource
+	Ledger *ledger.Service
+	Usage  *usage.Service
 }
 
 func (d DomainSource) ready() error {
-	if d.Ledger == nil || d.Cooperation == nil || d.Usage == nil {
+	if d.Ledger == nil || d.Usage == nil {
 		return ErrNotReady
 	}
 	return nil
 }
 func (d DomainSource) Reconcile(ctx context.Context, tx *gorm.DB, operator string) ([]Finding, error) {
-	if d.Ledger == nil || d.Cooperation == nil || d.Commerce == nil {
+	if d.Ledger == nil {
 		return nil, ErrNotReady
 	}
 	out := []Finding{}
@@ -63,73 +55,42 @@ func (d DomainSource) Reconcile(ctx context.Context, tx *gorm.DB, operator strin
 	for _, r := range l {
 		out = append(out, Finding{"ledger", r.Kind, r.Reference, r.Unit, r.Expected, r.Actual})
 	}
-	c, e := d.Cooperation.OperationalIntegrity(ctx, tx, operator)
-	if e != nil {
-		return nil, e
-	}
-	for _, r := range c {
-		out = append(out, Finding{"cooperation", r.Kind, r.Reference, r.Unit, r.Expected, r.Actual})
-	}
-	orders, e := d.Commerce.OperationalIntegrity(ctx, tx, operator)
-	if e != nil {
-		return nil, e
-	}
-	for _, r := range orders {
-		out = append(out, Finding{"commerce", r.Kind, r.Reference, r.Unit, r.Expected, r.Actual})
-	}
 	return out, nil
 }
 func (d DomainSource) Metrics(ctx context.Context, tx *gorm.DB, operator string, at time.Time) (map[string]ledger.Decimal, error) {
 	if e := d.ready(); e != nil {
 		return nil, e
 	}
-	if d.Payments == nil {
-		return nil, ErrNotReady
-	}
-	funds, e := d.Payments.PendingReceiptObligations(ctx, tx, operator, nil)
-	if e != nil {
-		return nil, e
-	}
-	settlementCount := int64(0)
-	for _, fact := range funds {
-		if fact.State == "awaiting_settlement" {
-			settlementCount++
-		}
-	}
-	coverage, e := d.Cooperation.ReadCoverage(ctx, tx, operator, at)
-	if e != nil {
-		return nil, e
-	}
-	from := usage.ReviewWindowStart(at)
-	pending, e := d.Usage.PendingUsageCount(ctx, tx, operator, from, at)
-	if e != nil {
-		return nil, e
-	}
-	periods, e := d.Usage.SupplierEvidencePeriods(ctx, tx, operator, from, at)
-	if e != nil {
-		return nil, e
-	}
-	var unverified int64
-	for _, period := range periods {
-		unverified += period.MissingEvidence
-	}
-	oversellUsed := coverage.Required.Add(coverage.Pending).Sub(coverage.ProcurementAvailable)
-	if oversellUsed.Sign() < 0 {
-		oversellUsed = ledger.Zero()
-	}
-	return map[string]ledger.Decimal{"sales_space_atg": coverage.Space, "procurement_available_atg": coverage.ProcurementAvailable, "oversell_used_atg": oversellUsed, "pending_usage": ledger.FromInt64(pending), "unverified_costs": ledger.FromInt64(unverified), "pending_receipt_facts": ledger.FromInt64(int64(len(funds))), "awaiting_settlement_receipts": ledger.FromInt64(settlementCount)}, nil
-}
-
-func (d DomainSource) RiskMetrics(ctx context.Context, tx *gorm.DB, operator string, at time.Time) (map[string]ledger.Decimal, error) {
-	if d.Cooperation == nil {
-		return nil, ErrNotReady
-	}
-	coverage, err := d.Cooperation.ReadCoverage(ctx, tx, operator, at)
+	out, err := d.RiskMetrics(ctx, tx, operator, at)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]ledger.Decimal{"sales_space_atg": coverage.Space, "procurement_available_atg": coverage.ProcurementAvailable}, nil
+	var stats struct {
+		Requests, Anomalies, Pending int64
+		Charged                      ledger.Decimal
+	}
+	from := time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC)
+	err = tx.WithContext(ctx).Raw(`SELECT count(*) requests, count(*) FILTER(WHERE reason IN ('usage_unavailable','estimated_usage')) anomalies,
+ count(*) FILTER(WHERE status='awaiting_usage') pending,coalesce(sum(charged_atg-corrected_charged_atg),0) charged
+ FROM usage_requests WHERE (operator_id=? OR EXISTS(SELECT 1 FROM organization_operators WHERE id=? AND kind='platform')) AND accepted_at>=? AND accepted_at<?`, operator, operator, from, at).Scan(&stats).Error
+	if err != nil {
+		return nil, err
+	}
+	out["month_requests"] = ledger.FromInt64(stats.Requests)
+	out["month_charged_atg"] = stats.Charged
+	out["usage_estimates"] = ledger.FromInt64(stats.Anomalies)
+	out["pending_usage"] = ledger.FromInt64(stats.Pending)
+	return out, nil
 }
+
+func (d DomainSource) RiskMetrics(ctx context.Context, tx *gorm.DB, operator string, at time.Time) (map[string]ledger.Decimal, error) {
+	var stock struct{ Balance, Held ledger.Decimal }
+	if err := tx.WithContext(ctx).Table("ledger_accounts").Select("balance,held").Where("operator_id=? AND owner_id=? AND purpose='procurement:atg' AND unit='ATG'", operator, operator).Limit(1).Find(&stock).Error; err != nil {
+		return nil, err
+	}
+	return map[string]ledger.Decimal{"stock_atg": stock.Balance.Sub(stock.Held), "stock_held_atg": stock.Held}, nil
+}
+
 func jsonRows[T any](rows []T) ([]json.RawMessage, error) {
 	out := make([]json.RawMessage, 0, len(rows))
 	for _, r := range rows {
@@ -151,26 +112,20 @@ func (d DomainSource) Export(ctx context.Context, tx *gorm.DB, operator string, 
 		if e != nil {
 			return nil, e
 		}
-		return jsonCurrencyRows(ctx, tx, rows)
+		return jsonRows(rows)
 	case "requests":
 		rows, e := d.Usage.OperationalRequests(ctx, tx, operator, "", q.From, q.To, 100001)
 		if e != nil {
 			return nil, e
 		}
-		return jsonCurrencyRows(ctx, tx, rows)
-	case "procurement":
-		rows, e := d.Cooperation.OperationalPurchaseOrders(ctx, tx, operator, "", q.From, q.To, 100001)
-		if e != nil {
-			return nil, e
-		}
-		return jsonCurrencyRows(ctx, tx, rows)
+		return jsonRows(rows)
 	case "financial":
 		report, e := d.FinancialReport(ctx, tx, operator, q.From, q.To)
 		if e != nil {
 			return nil, e
 		}
 		return financialExportRows(report)
-	case "orders", "payments":
+	case "orders", "payments", "procurement":
 		return d.salesExport(ctx, tx, operator, q)
 	default:
 		return nil, ErrInvalid
@@ -180,15 +135,5 @@ func (d DomainSource) HasAdjustment(ctx context.Context, tx *gorm.DB, finding Di
 	if d.Ledger == nil {
 		return false, ErrNotReady
 	}
-	if ok, err := d.Ledger.HasAdjustment(ctx, tx, finding.OperatorID, id); ok || err != nil {
-		return ok, err
-	}
-	switch finding.Domain {
-	case "commerce":
-		return d.Commerce.HasOrderReconciliationEvidence(ctx, tx, finding.OperatorID, finding.Reference, finding.Kind, id)
-	case "cooperation":
-		return d.Cooperation.HasPurchaseReconciliationEvidence(ctx, tx, finding.OperatorID, finding.Reference, finding.Kind, id)
-	default:
-		return false, nil
-	}
+	return d.Ledger.HasAdjustment(ctx, tx, finding.OperatorID, id)
 }

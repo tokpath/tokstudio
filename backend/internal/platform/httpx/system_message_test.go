@@ -20,7 +20,7 @@ func TestSystemMailTranslatesDynamicMessagesWithoutChangingFacts(t *testing.T) {
 				}
 			}
 		}
-		source = "公开模型 Example 的价格或使用条件将于 2026-11-11T12:00:00Z 生效。通知已在提交时发送，生效时间按填写执行。已受理请求继续按原快照结算。"
+		source = "公开模型 Example 的变更计划于 2026-11-11T12:00:00Z 生效。请在模型目录查看变更。已受理请求按原规则结算。"
 		got = LocalizedSystemMessage(locale, source)
 		if got == source || !strings.Contains(got, "Example") || !strings.Contains(got, "2026-11-11T12:00:00Z") {
 			t.Fatal(locale, got)

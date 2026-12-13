@@ -142,14 +142,6 @@ func (a *Application) openAPICatalog(ctx context.Context, operator organization.
 		result.Status = "endpoint_unavailable"
 		return result, nil
 	}
-	hasStock, err := a.hasProcurementStock(ctx, nil, operator)
-	if err != nil {
-		return result, err
-	}
-	if !hasStock {
-		result.Status = "procurement_empty"
-		return result, nil
-	}
 	result.Models, err = a.Catalog.PublicCallablePageInPool(ctx, operator.ID, poolID, result.AsOf, position.ID, limit+1, allowed)
 	if err != nil {
 		return result, err

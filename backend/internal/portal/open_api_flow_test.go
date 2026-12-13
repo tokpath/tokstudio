@@ -9,6 +9,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/atg"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
@@ -21,12 +24,23 @@ func TestPostgresPartnerCustomerFromEmptyStorefrontThroughInference(t *testing.T
 	}))
 	t.Cleanup(upstream.Close)
 	model := f.configureExternalCatalog(t, upstream.URL, modelruntime.Chat)
-	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET model_usage=true WHERE operator_id=?", f.a.Installation.OperatorID).Error; err != nil {
+	channel := createPartnerChannel(t, f)
+	p := f.a.Installation
+	if _, err := f.a.ATG.Supply(t.Context(), nil, p.OperatorID, p.OwnerStaffID, atg.SupplyInput{BuyerID: channel, Currency: "USD", Amount: ledger.MustDecimal("1"), Quantity: ledger.MustDecimal("25"), Reference: "partner-stock"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.Catalog.SetPoolAuthorization(t.Context(), p.OperatorID, channel, catalog.DefaultModelPoolID, true, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.Catalog.SetPoolListing(t.Context(), channel, catalog.DefaultModelPoolID, true, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET model_usage=true WHERE operator_id=?", channel).Error; err != nil {
 		t.Fatal(err)
 	}
 	f.a.Usage.ResultStore = &modelTaskTestStore{}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
-	status, issued, _ := f.call(t, "POST", "/v1/operators/"+f.a.Installation.OperatorID+"/partner-keys", map[string]string{"action": "create", "name": "Integration"}, "")
+	status, issued, _ := f.call(t, "POST", "/v1/operators/"+channel+"/partner-keys", map[string]string{"action": "create", "name": "Integration"}, "")
 	if status != http.StatusOK {
 		t.Fatalf("issue integration credential: %d, error=%v", status, issued["error"])
 	}
@@ -118,4 +132,9 @@ func TestPostgresPartnerCustomerFromEmptyStorefrontThroughInference(t *testing.T
 	if len(calls) != 1 || len(entries) != 2 || calls[0].(map[string]any)["model_request_id"] != u["model_request_id"] || entries[0].(map[string]any)["model_request_id"] != u["model_request_id"] {
 		t.Fatal("usage and external ledger cannot be reconciled by model request ID")
 	}
+	stock, err := f.a.ATG.Stock(t.Context(), nil, channel)
+	if err != nil || !stock.Available.IsZero() {
+		t.Fatal("model calls should still work with zero remaining stock", stock, err)
+	}
+
 }

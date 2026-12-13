@@ -156,14 +156,14 @@ func (s *Service) ChangeExternalWallet(ctx context.Context, tx *gorm.DB, in Exte
 		Type: kind, AmountATG: in.Delta, CreatedAt: in.At,
 	}
 	entry.describe()
-	control, err := s.EnsureAccount(ctx, t, Account{OperatorID: in.OperatorID, OwnerID: in.OperatorID, Purpose: "control:external_atg", Unit: "ATG", AllowNegative: true})
+	stock, err := s.Stock(ctx, t, in.OperatorID)
 	if err != nil {
 		return ExternalWalletEntry{}, err
 	}
 	journal, err := s.Post(ctx, t, Posting{
 		OperatorID: in.OperatorID, BusinessKey: "external-wallet:" + entry.EntryID, Kind: "external_wallet_" + kind,
 		SourceID: entry.EntryID, ActorID: in.ActorID, Reason: *entry.Reason,
-		Lines: []Line{{AccountID: account.ID, Amount: in.Delta}, {AccountID: control.ID, Amount: in.Delta.Neg()}},
+		Lines: []Line{{AccountID: account.ID, Amount: in.Delta}, {AccountID: stock.ID, Amount: in.Delta.Neg()}},
 	})
 	if err != nil {
 		return ExternalWalletEntry{}, err

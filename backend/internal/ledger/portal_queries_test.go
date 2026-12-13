@@ -100,12 +100,12 @@ func TestPostgresLedgerWorkspaceFilterAndChronologicalCursor(t *testing.T) {
 	op, other := uuid.NewString(), uuid.NewString()
 	var wallet, control Account
 	for _, scope := range []string{op, other} {
-		for _, purpose := range []string{"customer:money", "control:credits", "order:funds"} {
-			row, err := s.EnsureAccount(ctx, nil, Account{OperatorID: scope, OwnerID: uuid.NewString(), Purpose: purpose, Unit: MoneyUnit, AllowNegative: strings.HasPrefix(purpose, "control:")})
+		for _, purpose := range []string{CommissionATGAccountPurpose, "control:credits", "order:funds"} {
+			row, err := s.EnsureAccount(ctx, nil, Account{OperatorID: scope, OwnerID: uuid.NewString(), Purpose: purpose, Unit: "ATG", AllowNegative: strings.HasPrefix(purpose, "control:")})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if scope == op && purpose == "customer:money" {
+			if scope == op && purpose == CommissionATGAccountPurpose {
 				wallet = row
 			}
 			if scope == op && purpose == "control:credits" {
@@ -134,7 +134,7 @@ func TestPostgresLedgerWorkspaceFilterAndChronologicalCursor(t *testing.T) {
 				return err
 			}
 			n := FromInt64(int64(i + 1))
-			for _, line := range []Entry{{ID: uuid.NewString(), JournalID: id, AccountID: wallet.ID, Unit: MoneyUnit, Amount: FromInt64(1), BalanceAfter: n, CreatedAt: created}, {ID: uuid.NewString(), JournalID: id, AccountID: control.ID, Unit: MoneyUnit, Amount: FromInt64(-1), BalanceAfter: n.Neg(), CreatedAt: created}} {
+			for _, line := range []Entry{{ID: uuid.NewString(), JournalID: id, AccountID: wallet.ID, Unit: "ATG", Amount: FromInt64(1), BalanceAfter: n, CreatedAt: created}, {ID: uuid.NewString(), JournalID: id, AccountID: control.ID, Unit: "ATG", Amount: FromInt64(-1), BalanceAfter: n.Neg(), CreatedAt: created}} {
 				if err := tx.Create(&line).Error; err != nil {
 					return err
 				}

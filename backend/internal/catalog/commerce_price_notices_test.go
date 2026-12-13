@@ -4,8 +4,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestPostgresLatePriceFanoutDoesNotNotifyForPrelistingEdits(t *testing.T) {
@@ -14,7 +12,7 @@ func TestPostgresLatePriceFanoutDoesNotNotifyForPrelistingEdits(t *testing.T) {
 	ctx := t.Context()
 	controller, now, _ := testController(t, s, "platform")
 	scope := PriceScope{Kind: "retail", SellerID: "platform"}
-	if err := s.PublishPrice(ctx, "platform", priceAt("setup-base", scope, now.Add(-time.Hour), "1"), controller.ValidateCoverage); err != nil {
+	if err := s.PublishPrice(ctx, "platform", priceAt("setup-base", scope, now.Add(-time.Hour), "1")); err != nil {
 		t.Fatal(err)
 	}
 	next := priceAt("setup-revision", scope, now.Add(time.Minute), "2")
@@ -47,7 +45,7 @@ func TestPostgresPriceNoticeFollowsEffectivePricesAndPromotionMasking(t *testing
 	seedCommerceModel(t, s)
 	ctx := t.Context()
 	controller, now, _ := testController(t, s, "platform")
-	controller.Audience = testNoticeAudience{descendants: map[string][]string{"oem": {"channel"}}}
+	controller.Audience = testNoticeAudience{descendants: map[string][]string{"platform": {"oem", "channel"}}}
 	for _, link := range [][2]string{{"platform", "oem"}, {"oem", "channel"}} {
 		if err := s.SetAuthorization(ctx, link[0], link[1], "model", true, 0); err != nil {
 			t.Fatal(err)
@@ -56,31 +54,17 @@ func TestPostgresPriceNoticeFollowsEffectivePricesAndPromotionMasking(t *testing
 			t.Fatal(err)
 		}
 	}
-	platformSupply := PriceScope{Kind: "supply", SellerID: "platform", BuyerID: "oem"}
-	channelSupply := PriceScope{Kind: "supply", SellerID: "oem", BuyerID: "channel"}
-	oemRetail := PriceScope{Kind: "retail", SellerID: "oem"}
-	channelRetail := PriceScope{Kind: "retail", SellerID: "channel"}
-	start := now.Add(-time.Hour)
-	follow := func(scope, parent PriceScope, model, multiplier string, at time.Time) PriceVersion {
-		return PriceVersion{ID: uuid.NewString(), Scope: scope, ModelID: model, Layer: "regular", EffectiveAt: at, Published: true, Rule: PriceRule{Mode: "follow", Follow: &parent, Multiplier: multiplier}}
-	}
-	for _, price := range []PriceVersion{
-		priceAt("platform-base", platformSupply, start, "1"),
-		follow(channelSupply, platformSupply, "*", "2", start),
-		priceAt("oem-manual", oemRetail, start, "3"),
-		follow(channelRetail, channelSupply, "model", "1", start),
-	} {
-		if err := s.PublishPrice(ctx, price.Scope.SellerID, price, controller.ValidateCoverage); err != nil {
-			t.Fatal(err)
-		}
-	}
-	promo := priceAt("channel-promo", channelRetail, now.Add(2*time.Minute), "0.5")
-	end := now.Add(15 * time.Minute).Truncate(time.Microsecond)
-	promo.Layer, promo.EndsAt = "promotion", &end
-	if _, err := controller.SchedulePrice(ctx, "channel", promo, ""); err != nil {
+	platform := s.ServiceScope()
+	if err := s.PublishPrice(ctx, "platform", priceAt("platform-base", platform, now.Add(-time.Hour), "1")); err != nil {
 		t.Fatal(err)
 	}
-	revision, err := controller.SchedulePrice(ctx, "platform", priceAt("platform-revised", platformSupply, now.Add(5*time.Minute), "2"), "")
+	promo := priceAt("platform-promo", platform, now.Add(2*time.Minute), "0.5")
+	end := now.Add(15 * time.Minute).Truncate(time.Microsecond)
+	promo.Layer, promo.EndsAt = "promotion", &end
+	if _, err := controller.SchedulePrice(ctx, "platform", promo, ""); err != nil {
+		t.Fatal(err)
+	}
+	revision, err := controller.SchedulePrice(ctx, "platform", priceAt("platform-revised", platform, now.Add(5*time.Minute), "2"), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,8 +85,8 @@ func TestPostgresPriceNoticeFollowsEffectivePricesAndPromotionMasking(t *testing
 			t.Fatal("retail price preview did not reflect effective terms", changes)
 		}
 	}
-	assertPreview("oem", revision.ID, "", time.Time{})
-	assertPreview("channel", revision.ID, "4", end)
+	assertPreview("oem", revision.ID, "2", end)
+	assertPreview("channel", revision.ID, "2", end)
 	for range 4 {
 		if _, err = controller.Run(ctx, 100); err != nil {
 			t.Fatal(err)
@@ -113,35 +97,17 @@ func TestPostgresPriceNoticeFollowsEffectivePricesAndPromotionMasking(t *testing
 		Order("operator_id,recipient_id").Pluck("operator_id||':'||recipient_id", &recipients).Error; err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(recipients, []string{"channel:test-customer", "channel:test-staff", "oem:test-staff"}) {
+	if !slices.Equal(recipients, []string{"channel:test-customer", "oem:test-customer"}) {
 		t.Fatal("price-chain recipients did not reflect who was affected", recipients)
 	}
 
-	overrideAt := now.Add(25 * time.Minute)
-	if _, err = controller.SchedulePrice(ctx, "oem", priceAt("concrete-override", channelSupply, overrideAt, "4"), ""); err != nil {
-		t.Fatal(err)
-	}
-	wildcard := follow(channelSupply, platformSupply, "*", "3", now.Add(30*time.Minute))
-	change, err := controller.SchedulePrice(ctx, "oem", wildcard, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertPreview("channel", change.ID, "", time.Time{})
-	if _, err = controller.Run(ctx, 100); err != nil {
-		t.Fatal(err)
-	}
-	var noticeCount int64
-	if err = s.DB.Table("test_catalog_announcements").Where("change_id=?", change.ID).Count(&noticeCount).Error; err != nil || noticeCount != 0 {
-		t.Fatal("masked all-model price sent a notice", noticeCount, err)
-	}
-
-	sameAfterPromo := priceAt("same-after-promotion", channelRetail, now.Add(40*time.Minute), "6")
+	sameAfterPromo := priceAt("same-after-promotion", platform, now.Add(40*time.Minute), "6")
 	ends := now.Add(50 * time.Minute)
 	sameAfterPromo.Layer, sameAfterPromo.EndsAt = "promotion", &ends
-	if _, err = controller.SchedulePrice(ctx, "channel", sameAfterPromo, ""); err != nil {
+	if _, err = controller.SchedulePrice(ctx, "platform", sameAfterPromo, ""); err != nil {
 		t.Fatal(err)
 	}
-	revision, err = controller.SchedulePrice(ctx, "oem", priceAt("current-promo-rate", channelSupply, now.Add(45*time.Minute), "6"), "")
+	revision, err = controller.SchedulePrice(ctx, "platform", priceAt("current-promo-rate", platform, now.Add(45*time.Minute), "6"), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +119,7 @@ func TestPostgresPriceNoticeFollowsEffectivePricesAndPromotionMasking(t *testing
 	if err = s.DB.Table("test_catalog_announcements").Where("change_id=?", revision.ID).Pluck("recipient_id", &recipients).Error; err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(recipients, []string{"test-staff"}) {
-		t.Fatal("a new supply price may leave the retail price unchanged at the end of a promotion", recipients)
+	if len(recipients) > 0 {
+		t.Fatal("unchanged effective price triggered a notice", recipients)
 	}
 }

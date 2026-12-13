@@ -4,12 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/incentives"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 )
@@ -80,31 +76,6 @@ func entity(id, status string, version int64, v any) gin.H {
 	return gin.H{"id": id, "status": status, "version": version, "values": values(v)}
 }
 func col(key, label, kind string) gin.H { return gin.H{"key": key, "label": label, "kind": kind} }
-func (a *Application) referrals(c *gin.Context) {
-	id := subject(c)
-	ctx := c.Request.Context()
-	op, customer := id.Customer.Ownership.OperatorID, id.Customer.Customer.ID
-	overview, e := a.Incentives.PromotionOverview(ctx, nil, op, customer)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	policy, e := a.Incentives.CurrentPolicy(ctx, nil, op)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	code, e := a.Organization.CustomerInvite(ctx, nil, customer)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	scheme := "https"
-	if !a.Config.IsProduction() {
-		scheme = "http"
-	}
-	c.JSON(200, gin.H{"invite_code": code, "invite_url": scheme + "://" + a.requestHost(c) + "/register?invite=" + code, "direct_count": overview.DirectInvites, "indirect_count": overview.IndirectInvites, "qualified": overview.Qualification.AcquiredAt != nil, "function_status": overview.FunctionState.Status, "confirmed_money": overview.Qualification.ConfirmedMoney, "pending_money": overview.PendingConsumptionMoney, "threshold_money": policy.QualificationThreshold(), "direct_rate": policy.DirectRate, "indirect_rate": policy.IndirectRate})
-}
 func (a *Application) customerWorkspace(c *gin.Context) {
 	id := subject(c)
 	ctx := c.Request.Context()
@@ -112,86 +83,6 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 	resource := c.Param("resource")
 	p := page(resource)
 	switch resource {
-	case "refunds":
-		a.customerWithdrawalWorkspace(c, p, op, customer, "balance")
-		return
-	case "topups":
-		p["title"] = "结算币种 充值"
-		rows, e := a.Commerce.ListCustomerOrdersPage(ctx, nil, customer, c.Query("cursor"), "topup", 50)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		paymentByOrder, e := a.customerOrderPayments(ctx, customer, rows)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		items := []any{}
-		for _, o := range rows {
-			payment := paymentByOrder[o.ID]
-			v := values(o)
-			v["status"] = payment.Status
-			v["has_verified_receipt"] = payment.HasVerifiedReceipt
-			v["can_reconcile_payment"] = payment.canReconcile()
-			v["reservation_closed"] = o.Status == "closed" && payment.Status == "expired"
-			if payment.PaymentState != "" {
-				v["payment_state"] = payment.PaymentState
-			}
-			items = append(items, gin.H{"id": o.ID, "status": payment.Status, "version": int64(1), "values": v})
-		}
-		p["items"] = items
-		p["columns"] = []gin.H{col("id", "订单", "text"), col("due_money", "应付", "money"), col("external_allocated_money", "已分配", "money"), col("created_at", "创建时间", "datetime")}
-		methods, e := a.Payments.PublicMethods(ctx, op)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		options := []gin.H{}
-		for _, m := range methods {
-			options = append(options, gin.H{"value": m.ID, "label": paymentMethodName(c, m), "fee_rule": gin.H{"driver": m.Driver, "fee_rule_id": m.FeeRuleID, "flat_fee_money": m.FlatFeeMoney, "fee_rate": m.FeeRate}})
-		}
-		if len(options) > 0 {
-			method := f("external_method_id", "收款方式", "select")
-			method.Options = options
-			p["operations"] = []operation{{Name: "topup", Label: "创建充值订单", Method: "POST", Path: "/api/v1/me/topups", Fields: []field{f("amount_money", "充值金额 结算币种", "decimal"), method}, Confirmation: "确认按当前经营方收款方式创建充值订单。支付完成并核实后才进入 结算币种 余额。"}}
-		}
-	case "activities":
-		rows, e := a.Incentives.OwnCampaigns(ctx, nil, op, customer)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		policy, e := a.Incentives.CurrentPolicy(ctx, nil, op)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		actionErr := a.Organization.RequireUnfrozen(ctx, nil, id.Customer.Customer.BrandID, op, customer, string(organization.Activity))
-		if actionErr != nil && !errors.Is(actionErr, organization.ErrFrozen) {
-			handleError(c, actionErr)
-			return
-		}
-		businessErr := a.Organization.RequireBusiness(ctx, nil, op, organization.Activity)
-		if businessErr != nil && !businessUnavailable(businessErr) {
-			handleError(c, businessErr)
-			return
-		}
-		restricted := actionErr != nil || businessErr != nil || id.Customer.Customer.Status == "closing"
-		p["activity_restricted"] = restricted
-		now := time.Now()
-		items := []any{}
-		for _, row := range rows {
-			v := values(row.Version)
-			v["kind"] = row.Campaign.Kind
-			v["used_uses"], v["reserved_uses"] = row.Campaign.UsedUses, row.Campaign.ReservedUses
-			status := kolCampaignStatus(row.Version, now, policy.DirectRate, restricted)
-			items = append(items, entity(row.Campaign.ID, status, row.Version.Version, v))
-		}
-		p["title"] = "我的 KOL 活动"
-		p["items"] = items
-		p["columns"] = []gin.H{col("package_id", "套餐", "text"), col("gift_atg", "赠送", "atg"), col("concession_rate", "本人佣金让利比例", "decimal"), col("starts_at", "开始", "datetime"), col("ends_at", "结束", "datetime")}
-		p["operations"] = []operation{{Name: "publish", Label: "发布或修订活动", Method: "POST", Path: "/api/v1/me/activities", Fields: []field{jsonField("经营范围及活动归属由服务器确定；填写 campaign_id、package_id、gift_atg、concession_rate、starts_at、ends_at、per_customer_limit、enabled、expected_version 等实际条款。")}, Confirmation: "确认按当前资格及让利额度发布，活动只对有效直属受邀客户生效。"}}
 	case "credit-sources":
 		at, beforeID, e := organization.ParseAuditCursor(c.Query("cursor"))
 		if e != nil {
@@ -211,14 +102,11 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 		for i, g := range rows {
 			events[i] = organization.AuditEvent{ID: g.ID, CreatedAt: g.CreatedAt}
 		}
-		p["title"] = "ATG 来源与期限"
+		p["title"] = "ATG 来源"
 		p["description"] = "按发放时间从新到旧查看每一笔额度来源。"
 		p["items"] = items
 		p["next_cursor"] = organization.NextAuditCursor(events, 50)
 		p["columns"] = []gin.H{col("order_id", "来源订单", "text"), col("total", "总额", "atg"), col("consumed", "已消费", "atg"), col("expired", "已过期", "atg"), col("cancelled", "已取消", "atg"), col("created_at", "发放时间", "datetime"), col("expires_at", "到期", "datetime")}
-	case "withdrawals":
-		a.customerWithdrawalWorkspace(c, p, op, customer, "commission")
-		return
 	case "account":
 		email, e := a.Organization.CustomerEmail(ctx, nil, customer)
 		if e != nil {
@@ -241,51 +129,29 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 		}
 		accountRow := p["items"].([]any)[0].(gin.H)
 		accountRow["allowed_actions"] = actions
-		waiver := field{Name: "waiver_evidence", Label: "本人明确放弃剩余购买、赠送和外部 ATG 的确认（可选）", Kind: "textarea", Help: "留空会保留全部 ATG。填写表示本人明确放弃剩余 ATG。支付余额在注销清算中另行处理。"}
-		p["row_operations"] = []operation{{Name: "stop", Label: "停止使用服务", Method: "POST", Path: "/api/v1/me/account/lifecycle/stop", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea")}, Confirmation: "停用Key及未来续费，保留全部资产、推广资格和历史佣金。恢复使用后需本人明确重新启用Key与续费。"}, {Name: "resume", Label: "恢复使用", Method: "POST", Path: "/api/v1/me/account/lifecycle/resume", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea")}}, {Name: "begin_close", Label: "开始注销清算", Method: "POST", Path: "/api/v1/me/account/lifecycle/begin-close", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea"), waiver}, Confirmation: "开始注销会停止调用、续费与未来分佣。办结其他清算事项后，可结清支付余额，或明确放弃剩余支付余额并注销。"}, {Name: "complete_close", Label: "核实清算并完成注销", Method: "POST", Path: "/api/v1/me/account/lifecycle/complete-close", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea")}, Confirmation: "完成后撤销登录凭据。服务器逐项校验清算，不能通过点击抹去未结资产。"}}
+		waiver := field{Name: "waiver_evidence", Label: "本人明确放弃剩余购买、赠送和外部 ATG 的确认（可选）", Kind: "textarea", Help: "留空会保留全部 ATG。填写表示本人明确放弃剩余 ATG。"}
+		p["row_operations"] = []operation{{Name: "stop", Label: "停止使用服务", Method: "POST", Path: "/api/v1/me/account/lifecycle/stop", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea")}, Confirmation: "停用所有模型 Key，保留 ATG、推广资格和佣金。恢复使用后需手动重新启用 Key。"}, {Name: "resume", Label: "恢复使用", Method: "POST", Path: "/api/v1/me/account/lifecycle/resume", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea")}}, {Name: "begin_close", Label: "开始注销清算", Method: "POST", Path: "/api/v1/me/account/lifecycle/begin-close", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea"), waiver}, Confirmation: "注销前须处理未完成的订单和收款，结清佣金。开始注销后将停止模型调用和后续分佣。"}, {Name: "complete_close", Label: "核实清算并完成注销", Method: "POST", Path: "/api/v1/me/account/lifecycle/complete-close", IncludeVersion: true, Fields: []field{optional("evidence", "补充说明（可选）", "textarea")}, Confirmation: "完成后撤销登录凭据。服务器逐项校验清算，不能通过点击抹去未结资产。"}}
 
 		rowOps := p["row_operations"].([]operation)
 		rowOps = append(rowOps, operation{Name: "waive", Label: "本人明确放弃剩余ATG", Method: "POST", Path: "/api/v1/me/account/waive-credits", IncludeVersion: true, Fields: []field{f("waiver_evidence", "本人明确放弃购买、赠送和外部 ATG 的确认", "textarea")}, Confirmation: "仅注销清算中可执行。将撤销全部未使用的购买、赠送和外部 ATG。系统保留本次放弃的记录。"})
 		p["row_operations"] = rowOps
 		if customerState == "closing" {
 			var closureChecks []organization.Requirement
-			var wallet ledger.Account
 			if e := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 				var err error
 				closureChecks, err = a.CheckClose(ctx, tx, organization.CustomerLifecycleInput{CustomerID: customer, OperatorID: op, ActorID: customer})
-				if err != nil {
-					return err
-				}
-				wallet, err = a.Ledger.FindAccount(ctx, tx, op, customer, "customer:money")
-				if errors.Is(err, gorm.ErrRecordNotFound) {
-					return nil
-				}
 				return err
 			}); e != nil {
 				handleError(c, e)
 				return
 			}
 			summary := []gin.H{}
-			canWaive := wallet.Balance.Sign() > 0 && wallet.Held.IsZero()
-			if wallet.Balance.Sign() > 0 {
-				summary = append(summary, gin.H{"label": "剩余支付余额", "value": wallet.Balance.String(), "unit": "MONEY"})
-			}
 			for _, check := range closureChecks {
 				state := "待处理"
 				if check.Ready {
 					state = "已满足"
-				} else if check.Code != "money_balance" {
-					canWaive = false
 				}
 				summary = append(summary, gin.H{"label": check.Description, "value": state})
-			}
-			if canWaive {
-				accountRow["allowed_actions"] = append(actions, "waive_balance_close")
-				p["row_operations"] = append(p["row_operations"].([]operation), operation{
-					Name: "waive_balance_close", Label: "放弃剩余余额并注销", Method: "POST", Path: "/api/v1/me/account/lifecycle/complete-close", IncludeVersion: true,
-					Fields:       []field{defaultField("waive_balance_money", "已确认放弃的支付余额", "hidden", wallet.Balance.String())},
-					Confirmation: "我同意永久放弃页面显示的全部剩余支付余额，并完成注销。该余额将无法取回。",
-				})
 			}
 			p["summary"] = summary
 		}
@@ -300,6 +166,7 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 	a.resourceResponse(c, p)
 }
 func (a *Application) operatorRoutes(r *gin.RouterGroup) {
+	a.operatorATGRoutes(r)
 	r.GET("/supplier-model-directory", a.supplierModelDirectory)
 	r.POST("/supplier-model-batches", a.saveSupplierModelBatch)
 	r.POST("/public-model-batches", a.createPublicModelBatch)
@@ -322,9 +189,6 @@ func (a *Application) operatorRoutes(r *gin.RouterGroup) {
 	r.GET("/customer-invitation", a.channelCustomerInvitation)
 	r.GET("/customer-context/:id", a.customerContext)
 	r.POST("/marketing/customers/:id/kol-qualification", a.grantCustomerKOLQualification)
-	r.GET("/order-context/:id", a.orderContext)
-	r.POST("/order-context/:id/allocate", a.allocateOrderReceipt)
-	r.GET("/refunds/:id/destination", a.staffRefundDestination)
 	r.GET("/reports/financial", a.financialReport)
 	r.GET("/notifications/unread-count", a.staffUnreadNotifications)
 	r.GET("/notifications/notices", a.staffNotificationNotices)
@@ -339,7 +203,6 @@ func (a *Application) operatorRoutes(r *gin.RouterGroup) {
 	r.POST("/:resource/:id/replacement", a.replaceInvoice)
 	r.POST("/mail/test", a.testMail)
 	r.POST("/branding/logo", a.uploadLogo)
-	r.POST("/subscription-pools/oauth/start", a.subscriptionOAuthStart)
 	r.GET("/branding/assets/:id/content", a.ownLogo)
 	r.GET("/:resource", a.operatorResource)
 	r.POST("/:resource", a.operatorCommand)
@@ -352,9 +215,9 @@ func permissionFor(resource string) string {
 		return "reports.view"
 	case "customers":
 		return "customers.read"
-	case "plans", "orders", "pricing":
+	case "orders", "pricing":
 		return "sales.manage"
-	case "payments", "payment-methods", "payment-quotes", "valuations", "receipt-valuations", "evidence":
+	case "payments", "evidence":
 		return "payments.manage"
 	case "marketing", "commissions", "gifts":
 		return "marketing.manage"
@@ -362,7 +225,7 @@ func permissionFor(resource string) string {
 		return "ledger.read"
 	case "operators":
 		return "organization.read"
-	case "procurement", "coverage", "exits", "procurement-invoices", "contracts":
+	case "procurement", "procurement-invoices", "exits", "contracts":
 		return "cooperation.manage"
 	case "branding", "channel-themes":
 		return "branding.manage"
@@ -372,28 +235,24 @@ func permissionFor(resource string) string {
 		return "staff.read"
 	case "business-status":
 		return "business.manage"
-	case "catalog", "providers", "routes", "bifrost", "subscription-pools":
+	case "catalog", "providers", "routes", "bifrost":
 		return "catalog.manage"
 	case "mail":
 		return "branding.manage"
 	case "requests", "jobs", "supplier-costs":
 		return "platform.manage"
-	case "notifications", "alerts":
+	case "notifications":
 		return "operations.manage"
 	case "exports":
 		return "reports.export"
 	case "invoices":
 		return "invoices.manage"
-	case "reconciliation":
-		return "reports.view"
 	case "restrictions":
 		return "security.manage"
-	case "withdrawals", "balance-withdrawals":
+	case "withdrawals":
 		return "withdrawals.manage"
 	case "takeovers":
 		return "cooperation.manage"
-	case "refunds", "disputes":
-		return "refunds.manage"
 	}
 	return ""
 }
@@ -404,16 +263,12 @@ func (a *Application) staffScope(c *gin.Context, resource string) (organization.
 		handleError(c, e)
 		return op, actor, false
 	}
-	if (resource == "alerts" || resource == "procurement-invoices") && op.Kind == organization.Platform {
-		fail(c, 404, "not_found", "经营资源不存在", false)
-		return op, actor, false
-	}
 	permission := permissionFor(resource)
-	if permission == "" {
+	if permission == "" || resource == "procurement-invoices" && op.Kind == organization.Platform {
 		fail(c, 404, "not_found", "经营资源不存在", false)
 		return op, actor, false
 	}
-	if strings.HasPrefix(permission, "platform.") || permission == "catalog.manage" || resource == "payment-quotes" {
+	if strings.HasPrefix(permission, "platform.") || permission == "catalog.manage" {
 		if op.ID != a.Installation.OperatorID {
 			fail(c, 403, "platform_required", "此能力只由平台维护", false)
 			return op, actor, false
@@ -433,17 +288,11 @@ func (a *Application) staffScope(c *gin.Context, resource string) (organization.
 
 	// Finance may inspect exact orders to allocate receipts, without receiving
 	// permission to publish products or force delivery. Writes still use sales.manage.
-	if e != nil && resource == "orders" && c.Request.Method == "GET" {
+	if e != nil && (resource == "orders" || resource == "procurement") && c.Request.Method == "GET" {
 		e = a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, "payments.manage")
 	}
-	// Exit inventory stays with cooperation. Approving a supply failure needs
-	// refund authority, and paying that refund needs payment authority. Retail
-	// channel execution is likewise a payment action inside the refund workspace.
 	if resource == "takeovers" && c.Request.Method == "GET" {
 		e = a.Organization.RequireTakeoverRead(c.Request.Context(), nil, actor, op.ID)
-	}
-	if e != nil && resource == "refunds" {
-		e = a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, "payments.manage")
 	}
 	if e != nil {
 		handleError(c, e)
@@ -484,29 +333,17 @@ func (a *Application) operatorResource(c *gin.Context) {
 	base := "/api/v1/operators/" + op.ID + "/" + resource
 	items := []any{}
 	switch resource {
-	case "receipt-valuations":
-		a.receiptValuationsResource(c, op, actor)
-		return
-	case "gifts":
-		a.manualGiftsResource(c, op, actor, p, base)
-		return
 	case "takeovers":
 		a.takeoverResource(c, op, actor)
 		return
 	case "evidence", "assets":
 		fail(c, 404, "not_found", "页面不存在", false)
 		return
-	case "procurement-invoices":
-		a.procurementInvoicesResource(c, op, actor, p, base)
-		return
 	case "restrictions":
 		a.restrictionsResource(c, op, actor, p, base)
 		return
 	case "bifrost":
 		a.modelSettingsResource(c, p, base)
-		return
-	case "subscription-pools":
-		a.subscriptionPoolsResource(c, op)
 		return
 	case "supplier-costs":
 		a.actualCostResource(c, op, actor, p, base)
@@ -520,14 +357,11 @@ func (a *Application) operatorResource(c *gin.Context) {
 	case "requests":
 		a.platformRequestsResource(c, op, actor, p)
 		return
-	case "disputes":
-		a.disputesResource(c, op, actor, p, base)
+	case "procurement-invoices":
+		a.procurementInvoicesResource(c, op, actor, p, base)
 		return
 	case "contracts":
 		a.contractResource(c, op, actor, p, base)
-		return
-	case "procurement":
-		a.procurementResource(c, op, actor, p, base)
 		return
 	case "customers":
 		p["search_supported"], p["status_supported"] = true, true
@@ -544,87 +378,9 @@ func (a *Application) operatorResource(c *gin.Context) {
 			items = append(items, entity(row.Customer.ID, row.Customer.Status, row.Ownership.Version, gin.H{"email": row.Email, "email_verified": row.EmailVerified, "name": row.Customer.DisplayName, "registered_at": row.Customer.RegisteredAt, "ownership_version": row.Ownership.Version}))
 		}
 		p["columns"] = []gin.H{col("email", "邮箱", "text"), col("name", "名称", "text"), col("registered_at", "注册", "datetime")}
-	case "plans":
-		monetary, e := ledger.GetMonetary(ctx, a.DB)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		rows := []commerce.Package{}
-		e = a.DB.WithContext(ctx).Table("commerce_packages").Where("operator_id=?", op.ID).Order("arbitrary_amount DESC,created_at,id").Find(&rows).Error
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		for _, row := range rows {
-			v := values(row)
-			if row.SourceOperatorID != nil {
-				source, e := a.Organization.GetOperator(ctx, nil, *row.SourceOperatorID)
-				if e != nil {
-					handleError(c, e)
-					return
-				}
-				v["source_operator_name"] = source.Name
-			}
-			ver := int64(0)
-			if row.CurrentQuoteID != nil {
-				q, e := a.Commerce.GetQuote(ctx, nil, *row.CurrentQuoteID)
-				if e != nil {
-					handleError(c, e)
-					return
-				}
-				for k, value := range values(q) {
-					v[k] = value
-				}
-				if row.ArbitraryAmount {
-					delete(v, "price_money")
-					delete(v, "paid_atg")
-				}
-				if monetary.Status == "locked" && !q.PurchaseAmountMatches(monetary.Snapshot()) {
-					v["purchase_amount_out_of_date"] = true
-				}
-				ver = q.Version
-			}
-			items = append(items, entity(row.ID, "configured", ver, v))
-		}
-		p["columns"] = []gin.H{col("name", "名称", "text"), col("price_money", "价格", "money"), col("paid_atg", "购买", "atg"), col("gift_atg", "赠送", "atg"), col("period", "有效期", "text"), col("terms_summary", "服务约定", "text"), col("new_purchase_enabled", "新购", "boolean"), col("renewal_enabled", "续费", "boolean")}
-		p["operations"] = []operation{{Name: "publish", Label: "创建套餐", Method: "POST", Path: base, Description: "填写售价、赠送额度和有效期。购买额度按售价和全系统 ATG 基础比例自动计算。保存即发布，已有订单按成交时条款履约。", Fields: []field{jsonField("")}}}
-	case "orders":
-		p["search_supported"], p["status_supported"] = true, true
-		rows, e := a.salesOrders(ctx, op.ID, c.Query("cursor"), c.Query("q"), c.Query("status"), 51, false)
-		if e != nil {
-			handleError(c, e)
-			return
-		}
-		if len(rows) > 50 {
-			rows = rows[:50]
-			p["next_cursor"] = rows[49].cursor()
-		}
-		for _, row := range rows {
-			items = append(items, row.row())
-		}
-		p["columns"] = []gin.H{col("kind", "业务类型", "text"), col("counterparty_name", "客户或采购方", "text"), col("due_money", "应付", "money"), col("external_allocated_money", "外部已分配", "money"), col("paid_atg", "购买权益", "atg"), col("created_at", "创建", "datetime")}
-		p["row_operations"] = []operation{{Name: "fulfill", Label: "重试交付", Permission: "sales.manage", Method: "POST", Path: base + "/{id}/fulfill", Fields: []field{}, Confirmation: "核实原订单资金、覆盖及资格后重试，不能跳过付款条件。"}}
-		p["row_operations"] = append(p["row_operations"].([]operation), operation{Name: "fulfill_supply", Label: "重试供货交付", Permission: "payments.manage", Method: "POST", Path: base + "/{id}/fulfill_supply", Fields: []field{}})
-	case "payment-quotes":
-		a.paymentQuoteSettingsResource(c, op, p, base)
-		return
-	case "payment-methods":
-		a.paymentMethodRules(c, op, p, base)
-		return
-	case "payments":
-		if c.Query("view") == "kvoucher-review" {
-			a.kvoucherReviewResource(c, op.ID, actor, base, p)
-			return
-		}
-		a.operatorReceiptsResource(c, op.ID, base, p)
-		return
-	case "valuations":
-		fail(c, 404, "not_found", "汇率配置已移除", false)
-		return
 	case "ledger":
 		p["views"] = []gin.H{{"value": "accounts", "label": "资产账户"}, {"value": "journals", "label": "记账流水"}}
-		p["description"] = "资产账户列出每个主体名下的余额和占用。记账流水列出改变这些余额的入账记录。收款、退款和提现在各自的办理页处理，不在这里办理。"
+		p["description"] = "查看 ATG 账户、预留和记账流水。"
 		if c.Query("view") == "journals" {
 			a.ledgerJournalsResource(c, op, p)
 			return
@@ -685,48 +441,6 @@ func (a *Application) operatorResource(c *gin.Context) {
 			p["operations"] = []operation{}
 		}
 		p["row_operations"] = []operation{{Name: "invite_owner", Label: "开通首位负责人", Method: "POST", Path: base + "/{id}/invite_owner", Fields: ownerAccessFields(true), Description: "为直属经营方开通首位负责人。可手动交付登录信息或发送邮件邀请；已有账号须本人接受邀请。重新邀请后，上一封未接受的邀请失效。"}}
-	case "coverage":
-		a.coverageResource(c, op, base, p)
-		return
-	case "marketing":
-		a.marketingResource(c, op, actor, base, p)
-		return
-	case "commissions":
-		p["search_supported"], p["status_supported"] = false, false
-		policy, e := a.Incentives.CurrentPolicy(ctx, nil, op.ID)
-		if e != nil && !errors.Is(e, incentives.ErrNotReady) {
-			handleError(c, e)
-			return
-		}
-		withdrawal, withdrawalErr := a.Incentives.CurrentWithdrawalPolicy(ctx, nil, op.ID)
-		if withdrawalErr != nil && !errors.Is(withdrawalErr, incentives.ErrNotReady) {
-			handleError(c, withdrawalErr)
-			return
-		}
-		if e == nil {
-			shown := values(policy)
-			shown["threshold_money"] = policy.QualificationThreshold()
-			delete(shown, "direct_rate")
-			delete(shown, "indirect_rate")
-			shown["direct_percent"] = ratePercentage(policy.DirectRate)
-			shown["indirect_percent"] = ratePercentage(policy.IndirectRate)
-			shown["confirmation_days"] = policyDays(policy.ConfirmationSeconds)
-			shown["reward_validity_days"] = policyDays(policy.RewardValiditySeconds)
-			if withdrawalErr == nil {
-				shown["minimum_money"] = withdrawal.MinimumMoney
-			}
-			items = append(items, entity(policy.ID, "effective", policy.Version, shown))
-		}
-		fields := businessFields(operation{Path: base, Fields: []field{jsonField("threshold_money、direct_percent、indirect_percent、confirmation_days、invitee_atg、inviter_atg、reward_validity_days、kol_cross_activity_limit、minimum_money、expected_version")}})
-		if withdrawalErr == nil {
-			for i := range fields {
-				if fields[i].Name == "minimum_money" {
-					fields[i].Default = withdrawal.MinimumMoney
-				}
-			}
-		}
-		p["columns"] = []gin.H{col("threshold_money", "资格门槛", "money"), col("direct_percent", "直接邀请佣金 %", "decimal"), col("indirect_percent", "间接邀请佣金 %", "decimal"), col("confirmation_days", "确认等待天数", "text"), col("reward_validity_days", "注册奖励有效天数", "text"), col("invitee_atg", "受邀奖励", "atg"), col("inviter_atg", "邀请奖励", "atg"), col("kol_cross_activity_limit", "同一 KOL 跨活动每人限次", "text"), col("minimum_money", "佣金最低提现 结算币种", "money")}
-		p["operations"] = []operation{{Name: "policy", Label: "设置邀请与分佣规则", Method: "POST", Path: base, Fields: fields, Description: "注册赠送、资格门槛、两级佣金和佣金最低提现额度在此统一设置。比例填写百分数，例如 15 表示 15%。提现手续费由申请人承担，审批为单人。提高门槛不影响已取得的资格，已有订单保留成交规则。"}}
 	case "business-status":
 		row, e := a.Organization.GetBusinessStatus(ctx, nil, op.ID)
 		if e != nil {
@@ -735,8 +449,12 @@ func (a *Application) operatorResource(c *gin.Context) {
 		}
 		v := values(row)
 		readiness := []gin.H{}
-		destinations := map[string]string{"verification_mail": "mail", "reward_coverage": "coverage", "package": "plans", "payment": "payment-methods", "catalog_pricing": "pricing", "coverage": "coverage"}
-		for _, feature := range []organization.BusinessFeature{organization.Registration, organization.NewPurchase, organization.Renewal, organization.ModelUsage, organization.Activity, organization.Settlement} {
+		destinations := map[string]string{"verification_mail": "mail", "reward_coverage": "procurement", "payment": "sales", "catalog_pricing": "pricing", "inventory": "procurement"}
+		features := []organization.BusinessFeature{organization.Registration, organization.NewPurchase, organization.ModelUsage, organization.Activity}
+		if op.Kind == organization.Platform {
+			features = []organization.BusinessFeature{organization.ModelUsage}
+		}
+		for _, feature := range features {
 			requirements, err := a.Check(ctx, nil, op, feature)
 			if err != nil {
 				handleError(c, err)
@@ -746,13 +464,6 @@ func (a *Application) operatorResource(c *gin.Context) {
 			for _, requirement := range requirements {
 				resource := destinations[requirement.Code]
 				hint := ""
-				if requirement.Code == "monetary_foundation" {
-					resource = "business-status"
-					if op.Kind != organization.Platform {
-						resource = ""
-						hint = "等待平台负责人完成清算币种和 ATG 基础比例设置并生效。"
-					}
-				}
 				if requirement.Code == "verification_mail" && op.Kind == organization.Channel {
 					resource = ""
 					hint = "等待所属品牌方配置可用的邮件服务。"
@@ -769,9 +480,9 @@ func (a *Application) operatorResource(c *gin.Context) {
 		}
 		v["change_history"] = history
 		items = append(items, entity(op.ID, op.Lifecycle, row.Version, v))
-		p["columns"] = []gin.H{col("registration", "注册", "boolean"), col("new_purchase", "新购", "boolean"), col("renewal", "续费", "boolean"), col("model_usage", "调用", "boolean"), col("activity", "营销", "boolean"), col("settlement", "结算", "boolean")}
+		p["columns"] = []gin.H{col("registration", "注册", "boolean"), col("new_purchase", "购买 ATG", "boolean"), col("model_usage", "调用", "boolean"), col("activity", "营销", "boolean"), col("settlement", "结算", "boolean")}
 		p["search_supported"], p["status_supported"] = false, false
-		p["operations"] = []operation{{Name: "set", Label: "调整营业开关", Method: "POST", Path: base, Fields: []field{jsonField("feature(registration/new_purchase/renewal/model_usage/activity/settlement)、enabled、expected_version；只有通过真实依赖检查才会开放。")}}}
+		p["operations"] = []operation{{Name: "set", Label: "调整营业开关", Method: "POST", Path: base, Fields: []field{jsonField("营业开关")}}}
 	case "branding", "channel-themes":
 		a.brandingResource(c, op, actor, resource, base, p)
 		return
@@ -813,15 +524,6 @@ func (a *Application) operatorResource(c *gin.Context) {
 		}
 		p["row_operations"] = []operation{{Name: "membership", Label: "调整当前成员角色", Method: "POST", Path: base + "/{id}/membership", Fields: []field{selectField("role", "角色", "owner|负责人", "operations|运营", "finance|财务", "support|客服", "readonly|只读", "custom|明确自定义"), selectField("status", "成员状态", "active|启用", "suspended|停用"), grants}, Confirmation: "仅调整当前经营方成员；最后一位负责人不能被移除。"}}
 		p["operations"] = []operation{{Name: "invite", Label: "开通或邀请经营人员", Method: "POST", Path: base, Fields: ownerAccessFields(false), Description: "为新账号设置初始密码并手动交付，或选择邮件邀请。已有账号保留原密码，由本人接受邀请加入当前经营方。"}}
-	case "refunds":
-		a.refundStaffResource(c, op, actor, p, base)
-		return
-	case "withdrawals":
-		a.withdrawalStaffResource(c, op, actor, p, base, "commission")
-		return
-	case "balance-withdrawals":
-		a.withdrawalStaffResource(c, op, actor, p, base, "balance")
-		return
 	case "catalog", "providers", "routes", "pricing":
 		if a.catalogResource(c, op, actor, resource, p, base) {
 			return

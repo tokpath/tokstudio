@@ -182,7 +182,7 @@ func (s *Service) SetSupplyStatus(ctx context.Context, tx *gorm.DB, actorID, buy
 
 func validFeature(f BusinessFeature) bool {
 	switch f {
-	case Registration, NewPurchase, Renewal, ModelUsage, Activity, Settlement:
+	case Registration, NewPurchase, ModelUsage, Activity, Settlement:
 		return true
 	}
 	return false
@@ -201,8 +201,7 @@ func (st BusinessStatus) Enabled(feature BusinessFeature) bool {
 		return st.Registration
 	case NewPurchase:
 		return st.NewPurchase
-	case Renewal:
-		return st.Renewal
+
 	case ModelUsage:
 		return st.ModelUsage
 	case Activity:
@@ -282,7 +281,7 @@ func (s *Service) EffectiveBusinessStatus(ctx context.Context, tx *gorm.DB, op O
 		}
 	}
 	closed := BusinessStatus{OperatorID: st.OperatorID, Settlement: st.Settlement, Version: st.Version, UpdatedAt: st.UpdatedAt}
-	if !st.Registration && !st.NewPurchase && !st.Renewal && !st.ModelUsage && !st.Activity {
+	if !st.Registration && !st.NewPurchase && !st.ModelUsage && !st.Activity {
 		return closed, nil
 	}
 	if err = s.requireNewBusinessScope(ctx, tx, op); err != nil {
@@ -305,8 +304,7 @@ func (s *Service) EffectiveBusinessStatus(ctx context.Context, tx *gorm.DB, op O
 			st.Registration = false
 		case string(NewPurchase):
 			st.NewPurchase = false
-		case string(Renewal):
-			st.Renewal = false
+
 		case string(ModelUsage):
 			st.ModelUsage = false
 		case string(Activity):

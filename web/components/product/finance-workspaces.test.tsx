@@ -1,34 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, it, vi } from "vitest";
-import { FinanceReceiptsScreen, PaymentMethodsScreen } from "./finance-workspaces";
-import { FinanceEvidenceLinks, FinanceEvidenceUpload } from "./finance-evidence";
+import { cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
+import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
+import { afterEach,expect,it,vi } from "vitest";
+import { FinanceEvidenceLinks,FinanceEvidenceUpload } from "./finance-evidence";
 
 vi.mock("./operator-resources",()=>({ResourceScreen:({resource,controlledView}:{resource:string;controlledView?:string})=><div data-testid="resource" data-view={controlledView}>{resource}</div>}));
 afterEach(()=>{cleanup();vi.unstubAllGlobals();window.history.replaceState({},"","/");});
-
-it("keeps pending receipts in the receipt workspace and resets unrelated filters when switching",async()=>{
-  window.history.replaceState({},"","/manage/operator/payments?section=pending&q=old-search");
-  render(<FinanceReceiptsScreen operatorID="operator"/>);
-  await waitFor(()=>expect(screen.getByTestId("resource").textContent).toBe("receipt-valuations"));
-  fireEvent.click(screen.getByRole("button",{name:"已入账收款"}));
-  expect(screen.getByTestId("resource").textContent).toBe("payments");
-  expect(window.location.search).toBe("");
-  fireEvent.click(screen.getByRole("button",{name:"待核实收款"}));
-  expect(window.location.search).toBe("?section=pending");
-  fireEvent.click(screen.getByRole("button", {name: "KVoucher 通道复核"}));
-  expect(screen.getByTestId("resource").textContent).toBe("payments");
-  expect(screen.getByTestId("resource").getAttribute("data-view")).toBe("kvoucher-review");
-  expect(window.location.search).toBe("?section=kvoucher-review");
-});
-
-it("offers payment channels without an exchange-rate configuration entry",()=>{
-  render(<PaymentMethodsScreen operatorID="operator"/>);
-  expect(screen.getAllByTestId("resource").map(node=>node.textContent)).toEqual(["payment-methods"]);
-  expect(screen.queryByText("外币收款报价依据")).toBeNull();
-  expect(screen.queryByText("valuations")).toBeNull();
-});
 
 it("retries an uncertain private attachment with its original file and key",async()=>{
   const attach=vi.fn(),pending=vi.fn();

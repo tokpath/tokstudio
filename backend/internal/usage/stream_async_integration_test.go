@@ -12,7 +12,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/modelpricing"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 )
 
@@ -22,7 +21,7 @@ func TestPostgresDisconnectBeforeFirstEventSettlesVerifiedPartialOutput(t *testi
 	defer disconnect()
 	upstreamFailure := errors.New("supplier closed after confirmed usage")
 	deliveries := 0
-	f.s.Runtime = subscriptionTestRuntime(func(upstream context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(upstream context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
 		disconnect()
 		if upstream.Err() != nil {
 			t.Fatal("client disconnect interrupted the admitted request")
@@ -64,7 +63,7 @@ func externalRuntime(t *testing.T, f fixture) string {
 	if f.s.ResultStore == nil {
 		t.Fatal("private S3 required")
 	}
-	runtime, err := modelruntime.NewBifrost(f.ctx, modelruntime.BifrostConfig{Providers: []string{"openai"}, AllowTestLoopback: true, Credentials: f.cat, Costs: &modelpricing.Service{}, EndpointGuard: func(_ context.Context, target string) error {
+	runtime, err := modelruntime.NewBifrost(f.ctx, modelruntime.BifrostConfig{Providers: []string{"openai"}, AllowTestLoopback: true, Credentials: f.cat, EndpointGuard: func(_ context.Context, target string) error {
 		u, err := url.Parse(target)
 		if err != nil || u.Host != origin.Host {
 			return modelruntime.ErrInvalidRequest

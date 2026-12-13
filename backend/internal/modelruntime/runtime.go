@@ -84,7 +84,10 @@ func (c Capability) Verified() bool {
 type Request struct {
 	nativeProtocol NativeProtocol
 	nativeBody     json.RawMessage
+	multipartBody  []byte
+	multipartType  string
 	nativeOnly     bool
+	directOnly     bool
 
 	InputFacts     map[string]string `json:"-"`
 	WebSocketInput json.RawMessage   `json:"-"`
@@ -132,24 +135,21 @@ func (r *Request) ResponsesContext(previous []json.RawMessage) error {
 // Attempt contains references only. Secret resolution is platform owned and is
 // performed immediately before execution, never exposed through request JSON.
 type Attempt struct {
-	InputFacts              map[string]string `json:"input_facts,omitempty"`
-	BillingParams           json.RawMessage   `json:"billing_params,omitempty"`
-	CostSnapshot            json.RawMessage   `json:"cost_snapshot,omitempty"`
-	ID                      string            `json:"attempt_id"`
-	RequestID               string            `json:"request_id"`
-	UpstreamID              string            `json:"upstream_id"`
-	Provider                string            `json:"provider"`
-	UpstreamModel           string            `json:"upstream_model"`
-	PublicModel             string            `json:"public_model"`
-	CredentialID            string            `json:"credential_id"`
-	SubscriptionKind        string            `json:"subscription_kind,omitempty"`
-	SubscriptionAccountID   string            `json:"subscription_account_id,omitempty"`
-	SubscriptionOutputLimit int64             `json:"subscription_output_limit,omitempty"`
-	BaseURL                 string            `json:"-"`
-	ProviderBaseURL         string            `json:"-"`
-	Deadline                time.Time         `json:"deadline"`
-	Capability              Capability        `json:"capability"`
-	TaskID                  string            `json:"task_id,omitempty"`
+	Direct          bool              `json:"direct,omitempty"`
+	InputFacts      map[string]string `json:"input_facts,omitempty"`
+	BillingParams   json.RawMessage   `json:"billing_params,omitempty"`
+	ID              string            `json:"attempt_id"`
+	RequestID       string            `json:"request_id"`
+	UpstreamID      string            `json:"upstream_id"`
+	Provider        string            `json:"provider"`
+	UpstreamModel   string            `json:"upstream_model"`
+	PublicModel     string            `json:"public_model"`
+	CredentialID    string            `json:"credential_id"`
+	BaseURL         string            `json:"-"`
+	ProviderBaseURL string            `json:"-"`
+	Deadline        time.Time         `json:"deadline"`
+	Capability      Capability        `json:"capability"`
+	TaskID          string            `json:"task_id,omitempty"`
 }
 type Credential struct {
 	ID           string
@@ -158,16 +158,6 @@ type Credential struct {
 }
 type CredentialSource interface {
 	ResolveCredential(context.Context, string, string) (Credential, error)
-}
-
-type SubscriptionCredential struct {
-	AccessToken string
-	AccountID   string
-	Endpoint    string
-}
-
-type SubscriptionCredentialSource interface {
-	ResolveSubscriptionCredential(context.Context, Attempt, Operation) (SubscriptionCredential, error)
 }
 
 type Measurement struct {
@@ -191,7 +181,6 @@ type Usage struct {
 }
 type Result struct {
 	InputFacts        map[string]string `json:"input_facts,omitempty"`
-	Cost              *CostObservation  `json:"cost,omitempty"`
 	AttemptID         string            `json:"attempt_id"`
 	State             string            `json:"state"` // completed | submitted | failed | outcome_unknown
 	Output            json.RawMessage   `json:"-"`
@@ -204,39 +193,16 @@ type Result struct {
 	ErrorCode         string            `json:"error_code,omitempty"`
 	// Only the HTTP status and a system-owned ErrorCode cross the SDK boundary.
 	// Supplier error text is never returned or recorded.
-	ProviderStatus      int        `json:"provider_status,omitempty"`
-	ProviderError       bool       `json:"-"` // An explicit error response or failed task status.
-	TaskFailed          bool       `json:"-"` // The provider returned a terminal failure for the original task.
-	PartialUsage        bool       `json:"-"` // Provider usage that has not passed the request's metering profile.
-	SubscriptionRetryAt *time.Time `json:"-"`
+	ProviderStatus int  `json:"provider_status,omitempty"`
+	ProviderError  bool `json:"-"` // An explicit error response or failed task status.
+	TaskFailed     bool `json:"-"` // The provider returned a terminal failure for the original task.
+	PartialUsage   bool `json:"-"` // Provider usage that has not passed the request's metering profile.
 }
 
 func (r Result) HasUsageEvidence() bool {
 	return r.Usage.Reliable || len(r.Usage.Measurements) > 0 || r.PartialUsage
 }
 
-// Money preserves the currency documented by the source. Supplier observations
-// never become the platform's internal settlement asset or an FX conversion.
-type Money struct {
-	Currency string `json:"currency"`
-	Amount   string `json:"amount"`
-}
-
-// CostModel identifies a model in the supplier price sheet.
-type CostModel struct {
-	Provider string `json:"provider"`
-	Model    string `json:"model"`
-}
-
-type CostObservation struct {
-	ReferenceCost *Money `json:"reference_cost,omitempty"`
-	ReportedCost  *Money `json:"reported_cost,omitempty"`
-	Source        string `json:"source"`
-	Version       string `json:"version,omitempty"`
-}
-type CostMeter interface {
-	Observe(context.Context, Attempt, any) *CostObservation
-}
 type Event struct {
 	Data       json.RawMessage
 	NativeBody json.RawMessage `json:"-"`
@@ -253,6 +219,9 @@ type Adapter interface {
 }
 
 func ValidateRequest(a Attempt, r Request) error {
+	if r.directOnly && !a.Direct {
+		return ErrInvalidRequest
+	}
 	if a.ID == "" || a.RequestID != r.ID || r.ID == "" || r.PublicModel == "" || a.PublicModel != r.PublicModel || a.UpstreamModel == "" || a.CredentialID == "" || a.UpstreamID == "" || a.Deadline.IsZero() {
 		return ErrInvalidRequest
 	}
@@ -274,7 +243,7 @@ func ValidateRequest(a Attempt, r Request) error {
 	if len(r.Input) == 0 || !json.Valid(r.Input) {
 		return ErrInvalidRequest
 	}
-	if r.Operation == Chat {
+	if r.Operation == Chat && !a.Direct {
 		var messages []struct {
 			Role      string          `json:"role"`
 			Content   json.RawMessage `json:"content"`
@@ -300,7 +269,7 @@ func ValidateRequest(a Attempt, r Request) error {
 		return ErrInvalidRequest
 	}
 	for k, v := range params {
-		if string(v) == "null" {
+		if string(v) == "null" && !a.Direct {
 			return fmt.Errorf("%w: null parameter %s", ErrInvalidRequest, k)
 		}
 		// Provider routing, caching and automatic tool loops never come from

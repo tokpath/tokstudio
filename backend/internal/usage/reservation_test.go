@@ -108,20 +108,11 @@ func TestCacheWriteReservationUsesHighestUnitRateInEachPriceBook(t *testing.T) {
 	q := catalog.ModelQuote{
 		Billing: profile.Capability(modelruntime.Chat, false),
 		Retail:  price("", "0.001", "0.003", "0.005", "0.008", "0.001"),
-		Supply: []catalog.ResolvedPrice{
-			price("channel", "0.001", "0.001", "0.007", "0.004", "0.0001"),
-			price("oem", "0.001", "0.002", "0.0002", "0.0004", "0.0001"),
-		},
 	}
-	// The same 34 input tokens take the 1h write rate in retail, the 5m
-	// write rate in channel supply, and the read rate in OEM supply.
 	r := request(t, false)
 	retail, err := Estimate(q, r)
 	if err != nil || retail.Cmp(d("0.656")) != 0 {
 		t.Fatalf("retail reservation %s, error %v", retail, err)
 	}
-	holds, err := estimateSupplyReservations(q, r)
-	if err != nil || len(holds) != 2 || holds[0].BuyerID != "channel" || holds[0].Maximum.Cmp(d("0.171")) != 0 || holds[1].BuyerID != "oem" || holds[1].Maximum.Cmp(d("0.12")) != 0 {
-		t.Fatalf("supply reservations %+v, error %v", holds, err)
-	}
+
 }

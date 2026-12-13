@@ -15,15 +15,19 @@ import (
 
 var errInterruptedSettlement = errors.New("test settlement interrupted")
 
-type interruptedSettlementObserver struct {
-	observer
-	nextError error
-}
-
-func (o *interruptedSettlementObserver) LockBusiness(context.Context, *gorm.DB, string) error {
-	err := o.nextError
-	o.nextError = nil
-	return err
+// Simulate failure of the final request write without coupling settlement
+// to a per-token marketing hook.
+func interruptSettlement(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	var armed atomic.Bool
+	armed.Store(true)
+	if err := db.Callback().Update().Before("gorm:update").Register("test:interrupt_settlement", func(tx *gorm.DB) {
+		if r, ok := tx.Statement.Dest.(*Request); ok && terminal(r.Status) && armed.CompareAndSwap(true, false) {
+			tx.AddError(errInterruptedSettlement)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestPostgresStreamSettlementRecoversOnlyTimelyDeliveredContent(t *testing.T) {
@@ -45,9 +49,9 @@ func TestPostgresStreamSettlementRecoversOnlyTimelyDeliveredContent(t *testing.T
 				t.Fatal(err)
 			}
 			f.s.now = func() time.Time { return clock }
-			f.s.GrantObserver = &interruptedSettlementObserver{nextError: errInterruptedSettlement}
+			interruptSettlement(t, f.db)
 			tries := 0
-			f.s.Runtime = subscriptionTestRuntime(func(ctx context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
+			f.s.Runtime = testRuntimeFunc(func(ctx context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
 				tries++
 				if e := emit(ctx, modelruntime.Event{Data: json.RawMessage(sample.frame)}); e != nil {
 					t.Fatal(e)
@@ -115,7 +119,7 @@ func TestPostgresStreamSettlementRecoversOnlyTimelyDeliveredContent(t *testing.T
 
 func TestPostgresDefiniteMeteredRejectionReleasesImmediately(t *testing.T) {
 	f := setup(t, "100", nil)
-	f.s.Runtime = subscriptionTestRuntime(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
 		return modelruntime.Result{State: "failed", ProviderStatus: 429}, &modelruntime.UpstreamFailure{Status: 429}
 	})
 	out, err := f.s.Execute(f.ctx, f.key.Key, "all-routes-refused", request(t, false), nil)
@@ -144,10 +148,10 @@ func TestPostgresProviderFailureClosesOnlyUnmeteredRequests(t *testing.T) {
 		{name: "async image", wantStatus: "failed", providerError: true, image: true, async: true},
 		{name: "video submission", wantStatus: "failed", providerError: true, video: true},
 		{name: "metered stream interruption", wantStatus: "completed", providerError: true, stream: true, metered: measured("12", "5")},
-		{name: "partially metered interruption", wantStatus: "awaiting_usage", providerError: true, stream: true, metered: modelruntime.Usage{
+		{name: "partially metered interruption", wantStatus: "failed", providerError: true, stream: true, metered: modelruntime.Usage{
 			Measurements: []modelruntime.Measurement{{Component: "input", Unit: "token", Quantity: "12"}},
 		}},
-		{name: "connection loss after output", wantStatus: "awaiting_usage", stream: true},
+		{name: "connection loss after output", wantStatus: "failed", stream: true},
 	} {
 		t.Run(sample.name, func(t *testing.T) {
 			var f fixture
@@ -165,15 +169,14 @@ func TestPostgresProviderFailureClosesOnlyUnmeteredRequests(t *testing.T) {
 				input = request(t, sample.stream)
 			}
 			calls := 0
-			f.s.Runtime = subscriptionTestRuntime(func(ctx context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
+			f.s.Runtime = testRuntimeFunc(func(ctx context.Context, _ modelruntime.Attempt, _ modelruntime.Request, emit modelruntime.Emit) (modelruntime.Result, error) {
 				calls++
 				if sample.stream {
 					if err := emit(ctx, modelruntime.Event{Data: json.RawMessage(`{"choices":[{"delta":{"content":"partial answer"}}]}`)}); err != nil {
 						t.Fatal(err)
 					}
 				}
-				return modelruntime.Result{State: "outcome_unknown", ProviderError: sample.providerError, ProviderStatus: 502, Usage: sample.metered,
-					Cost: &modelruntime.CostObservation{ReportedCost: &modelruntime.Money{Currency: "USD", Amount: "0.03"}}}, &modelruntime.UpstreamFailure{Status: 502}
+				return modelruntime.Result{State: "outcome_unknown", ProviderError: sample.providerError, ProviderStatus: 502, Usage: sample.metered}, &modelruntime.UpstreamFailure{Status: 502}
 			})
 			var result Request
 			if sample.async {
@@ -205,13 +208,13 @@ func TestPostgresProviderFailureClosesOnlyUnmeteredRequests(t *testing.T) {
 				t.Fatalf("status %q, calls %d", result.Status, calls)
 			}
 			budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Now())
-			if err != nil || budget.HeldATG.IsZero() == (sample.wantStatus == "awaiting_usage") {
+			if err != nil || !budget.HeldATG.IsZero() {
 				t.Fatalf("unexpected remaining reservation: %+v, %v", budget, err)
 			}
 			var attempt AttemptRecord
 			if err = f.db.First(&attempt, "request_id=?", result.ID).Error; err != nil ||
-				attempt.ReportedCostAmount == nil || *attempt.ReportedCostAmount != "0.03" {
-				t.Fatalf("supplier cost was not preserved: %+v, %v", attempt.ReportedCostAmount, err)
+				attempt.CostStatus != "manual" {
+				t.Fatalf("unexpected automatic costing: %s, %v", attempt.CostStatus, err)
 			}
 			switch sample.wantStatus {
 			case "failed":
@@ -247,7 +250,7 @@ func TestPostgresVideoLookupFailureKeepsOriginalTaskUntilItFails(t *testing.T) {
 	var submissions, lookups atomic.Int32
 	lookupStarted := make(chan struct{}, 2)
 	finishLookup := make(chan struct{})
-	f.s.Runtime = subscriptionTestRuntime(func(ctx context.Context, attempt modelruntime.Attempt, input modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
+	f.s.Runtime = testRuntimeFunc(func(ctx context.Context, attempt modelruntime.Attempt, input modelruntime.Request, _ modelruntime.Emit) (modelruntime.Result, error) {
 		if input.Operation == modelruntime.Video {
 			submissions.Add(1)
 			return modelruntime.Result{State: "submitted", TaskID: taskID}, nil
@@ -264,8 +267,7 @@ func TestPostgresVideoLookupFailureKeepsOriginalTaskUntilItFails(t *testing.T) {
 		case <-ctx.Done():
 			return modelruntime.Result{}, ctx.Err()
 		}
-		return modelruntime.Result{State: "failed", TaskID: taskID, ProviderError: true, TaskFailed: true,
-			Cost: &modelruntime.CostObservation{ReferenceCost: &modelruntime.Money{Currency: "USD", Amount: "0.04"}}}, &modelruntime.UpstreamFailure{}
+		return modelruntime.Result{State: "failed", TaskID: taskID, ProviderError: true, TaskFailed: true}, &modelruntime.UpstreamFailure{}
 	})
 	started, err := f.s.Execute(f.ctx, f.key.Key, "video-failure", videoForFailureTest(t), nil)
 	if err != nil || started.Request.Status != "submitted" {
@@ -313,15 +315,6 @@ func TestPostgresVideoLookupFailureKeepsOriginalTaskUntilItFails(t *testing.T) {
 		if failed.err != nil || failed.request.Status != "failed" || !failed.request.ChargedATG.IsZero() {
 			t.Fatalf("concurrent task failure did not close once: %s, %v", failed.request.Status, failed.err)
 		}
-	}
-	if err = f.s.RecordAttempt(f.ctx, requestID, attempt.ID, modelruntime.Result{State: "failed",
-		Cost: &modelruntime.CostObservation{ReportedCost: &modelruntime.Money{Currency: "USD", Amount: "0.03"}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err = f.db.First(&attempt, "id=?", attempt.ID).Error; err != nil || attempt.ReferenceCostAmount == nil || *attempt.ReferenceCostAmount != "0.04" ||
-		attempt.ReportedCostAmount == nil || *attempt.ReportedCostAmount != "0.03" {
-		t.Fatalf("supplier cost observations were not preserved: %+v, %v", attempt, err)
 	}
 	again, err := f.s.RefreshAsync(f.ctx, requestID)
 	if err != nil || again.Status != "failed" || !again.ChargedATG.IsZero() || submissions.Load() != 1 || lookups.Load() != 3 {

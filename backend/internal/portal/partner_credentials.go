@@ -54,8 +54,13 @@ func (a *Application) authenticatePartner(c *gin.Context) (partnerCaller, error)
 	if err != nil {
 		return caller, err
 	}
+	if brand.ID != a.Installation.BrandID && !a.allowLegacyChannel(c, brand.ID) {
+		return caller, denied
+	}
 	var key partnerCredential
-	err = a.DB.WithContext(c.Request.Context()).Take(&key, "brand_id=? AND token_hash=? AND revoked_at IS NULL", brand.ID, pc.HashToken(token)).Error
+	err = a.DB.WithContext(c.Request.Context()).Table("portal_partner_keys k").Select("k.*").
+		Joins("JOIN organization_operators o ON o.id=k.operator_id AND o.brand_id=k.brand_id").
+		Where("k.brand_id=? AND k.token_hash=? AND k.revoked_at IS NULL AND o.kind='channel' AND o.parent_operator_id=?", a.Installation.BrandID, pc.HashToken(token), a.Installation.OperatorID).Take(&key).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return caller, denied
 	}
@@ -75,6 +80,10 @@ func (a *Application) partnerCredentialStaff(c *gin.Context) (organization.Opera
 	op, err := a.Organization.GetOperator(ctx, nil, operatorID)
 	if err != nil {
 		handleError(c, err)
+		return op, actor, false
+	}
+	if op.Kind != organization.Channel || op.ParentOperatorID == nil || *op.ParentOperatorID != a.Installation.OperatorID || !a.canEnterStaffBrand(brand(c).ID, op.BrandID) {
+		handleError(c, organization.ErrForbidden)
 		return op, actor, false
 	}
 	return op, actor, true

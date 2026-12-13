@@ -12,11 +12,10 @@ import { ConfigurationError, prepareConfiguration, validateModelConfiguration, v
 import { ErrorPanel, Notice, useCommand } from "./shared";
 import { PriceRates } from "./pricing-cards";
 import { ModelPriceEditor } from "./model-price-editor";
-import { ModelPricingTargets } from "./model-pricing-targets";
 import {
   billingOperationNames, billingProfileIdentity, groupBillingProfiles, inheritedModelPriceBooks, modelBillingProfiles, modelPriceBooks,
-  priceBookForTarget, priceDraftIdentity, priceEditorDraft, priceMeters, priceTargetScope, pricingEditorSchemas, pricingObject,
-  projectPriceDraft, selectedPriceBooks,
+  priceBookForLayer, priceDraftIdentity, priceEditorDraft, priceMeters, pricingEditorSchemas, pricingObject,
+  projectPriceDraft, pricingPlan,
 } from "./model-pricing-config";
 
 type RecordValue = Record<string, JSONValue>;
@@ -27,9 +26,9 @@ function localTime(value: string) {
   return Number.isNaN(date.getTime()) ? "" : new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-export function ModelPricingForm({ row, operatorID, operation, allowFollow, allowDownstream, onBlockedChange, initialBuyerID = "" }: {
-  row: Entity; operatorID: string; operation?: Operation; allowFollow: boolean; allowDownstream: boolean;
-  onBlockedChange: (blocked: boolean) => void; initialBuyerID?: string;
+export function ModelPricingForm({ row, operatorID, operation, onBlockedChange }: {
+  row: Entity; operatorID: string; operation?: Operation;
+  onBlockedChange: (blocked: boolean) => void;
 }) {
   const { t, locale } = useI18n();
   const timeID = useId();
@@ -44,12 +43,8 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
   const [books] = useState(() => modelPriceBooks(row));
   const [inheritedBooks] = useState(() => inheritedModelPriceBooks(row));
   const [layer, setLayer] = useState("regular");
-  const [targets, setTargets] = useState(() => {
-    const initial = [allowDownstream ? initialBuyerID : ""];
-    const { plannedTargets } = selectedPriceBooks(books, initial, layer);
-    return allowDownstream && plannedTargets.length ? plannedTargets : initial;
-  });
-  const { selectedBooks, plannedTargets, plan } = selectedPriceBooks(books, targets, layer);
+  const book=priceBookForLayer(books,layer);
+  const plan=pricingPlan(book);
   const [priceEdits, setPriceEdits] = useState<RecordValue>();
   const [selected, setSelected] = useState(() => plan?.operations?.filter(op => op in profiles) || groups[0]?.operations || []);
   const [profile, setProfile] = useState(() => profiles[selected[0]] || { input: [], output: [] });
@@ -67,22 +62,19 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
   const changedOperations = canEditBilling ? selected.filter(op => profileKey !== billingProfileIdentity(profiles[op])) : [];
   const draftProfiles = { ...profiles, ...Object.fromEntries(changedOperations.map(op => [op, profile])) };
   const meters = priceMeters(row, draftProfiles, changedOperations.length > 0);
-  const { draft: initialPrice, mixed } = priceEditorDraft(selectedBooks.map((book, index) => book ?? priceBookForTarget(inheritedBooks, targets[index], layer)), layer, meters);
+  const initialPrice=priceEditorDraft(book ?? priceBookForLayer(inheritedBooks,layer),layer,meters);
   const visiblePrice = priceEdits ? projectPriceDraft(priceEdits, meters) : initialPrice;
-  const priceChanged = targets.length > 0 && priceDraftIdentity(visiblePrice) !== priceDraftIdentity(initialPrice);
+  const priceChanged = priceDraftIdentity(visiblePrice) !== priceDraftIdentity(initialPrice);
   const existingPlan = plan?.operations || [];
-  const planConflict = plannedTargets.length > 0 && !plan;
   const planNeedsBillingPermission = existingPlan.length > 0 && !canEditBilling;
   const reschedule = !!plan && (effectiveAt !== plan.price.effective_at || changedOperations.length > 0);
   const includePrice = canEditPrices && (priceChanged || reschedule);
   const saveOperations = changedOperations.length ? changedOperations : includePrice && canEditBilling ? existingPlan : [];
   const saveProfile = changedOperations.length ? profile : profiles[saveOperations[0]];
-  const changed = !planConflict && !planNeedsBillingPermission && (includePrice || changedOperations.length > 0);
+  const changed = !planNeedsBillingPermission && (includePrice || changedOperations.length > 0);
   const knownScopes = pricingObject(row.values.priced_scopes);
-  const priceNeedsTime = includePrice && (layer === "promotion" || selectedBooks.some(Boolean) || targets.some(target => {
-    const scope = priceTargetScope(operatorID, target);
-    return knownScopes[`${scope.kind}:${scope.seller_id}:${scope.buyer_id || ""}`] === true;
-  }));
+  const scope={kind:"retail",seller_id:operatorID};
+  const priceNeedsTime=includePrice && (layer==="promotion" || !!book || knownScopes[`retail:${operatorID}:`]===true);
   const timeRequired = serverNeedsTime || priceNeedsTime || saveOperations.length > 0 && row.values.billing_effective_at_required === true;
   const selectedLabel = (operations: string[]) => operations.map(op => t(billingOperationNames[op] || op)).join("、");
 
@@ -98,22 +90,20 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
     setError(undefined);
   }
 
-  function choosePriceTargets(nextTargets: string[], nextLayer = layer) {
-    const nextPlan = selectedPriceBooks(books, nextTargets, nextLayer).plan;
-    setTargets(nextTargets);
+  function chooseLayer(nextLayer:string) {
+    const nextPlan=pricingPlan(priceBookForLayer(books,nextLayer));
     setLayer(nextLayer);
     setError(undefined);
     setServerNeedsTime(false);
     if (timeError) command.reset();
-    const changesPlan = nextLayer !== layer || nextPlan !== plan;
-    if (changesPlan || !nextTargets.some(target => targets.includes(target))) setPriceEdits(undefined);
-    if (changesPlan) setEffectiveAt(String(nextPlan?.price.effective_at || ""));
+    setPriceEdits(undefined);
+    setEffectiveAt(String(nextPlan?.price.effective_at || ""));
     if (!changedOperations.length && nextPlan !== plan && nextPlan?.operations?.length) useGroup(nextPlan.operations.filter(op => op in profiles));
   }
 
   function editPrice(next: RecordValue) {
     if (next.layer !== "regular" && next.layer !== "promotion") return;
-    if (next.layer !== layer) choosePriceTargets(targets, next.layer);
+    if (next.layer !== layer) chooseLayer(next.layer);
     else {
       setPriceEdits(next);
       setError(undefined);
@@ -139,21 +129,17 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
         for (const op of saveOperations) validateModelConfiguration({ action: "billing", operation: op, billing: preparedBilling });
       }
       const time = effectiveAt && new Date(effectiveAt).toISOString();
-      let preparedPrices: RecordValue[] = [];
+      let price:RecordValue|undefined;
       if (includePrice) {
         const prepared = pricingObject(prepareConfiguration({ price: visiblePrice }, priceSchema));
         const draft = pricingObject(prepared.price);
-        preparedPrices = targets.map(target => {
-          const price = { ...draft, scope: priceTargetScope(operatorID, target), rule: { ...pricingObject(draft.rule) } };
-          validatePriceConfiguration({ price: { ...price, model_id: row.id, effective_at: time } }, row.values.priced_scopes);
-          return price;
-        });
+        price={...draft,scope,rule:{...pricingObject(draft.rule)}};
+        validatePriceConfiguration({price:{...price,model_id:row.id,effective_at:time}},row.values.priced_scopes);
       }
       const configuration = {
         action: "model_pricing", model_id: row.id, expected_version: Number(row.values.model_version ?? row.version ?? 0),
         ...(preparedBilling && { operations: saveOperations, billing: preparedBilling }),
-        ...(preparedPrices.length === 1 && { price: preparedPrices[0] }),
-        ...(preparedPrices.length > 1 && { prices: preparedPrices }),
+        ...(price && {price}),
         ...(time && { effective_at: time }),
       };
       setError(undefined);
@@ -201,19 +187,11 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
       </div>
     </details>
     {canEditPrices ? <>
-      <ModelPricingTargets operatorID={operatorID} allowDownstream={allowDownstream} books={[...books, ...inheritedBooks]} layer={layer} targets={targets}
-        disabled={locked} onChange={choosePriceTargets} />
       {existingPlan.length > 0 && <Notice>{t("正在编辑待生效的计费与价格计划。")} {selectedLabel(existingPlan)}</Notice>}
-      {planConflict && <Notice>
-        <p>{t("所选对象中有待生效的计费与价格计划。编辑该计划时须保持原来的定价对象。")}</p>
-        <Button className="mt-2" type="button" size="sm" variant="outline" disabled={locked} onClick={() => choosePriceTargets(plannedTargets)}>{t("选中原计划对象")}</Button>
-      </Notice>}
       {planNeedsBillingPermission && <Notice>{t("此待生效计划包含计费模板，需要计费模板管理权限才能编辑。")}</Notice>}
-      {mixed && !planConflict && <Notice>{t("所选对象的价目不同或部分尚未定价。生效后，所有勾选对象都将使用此处填写的价目。")}</Notice>}
-      {targets.length > 0 ? <ModelPriceEditor price={visiblePrice} schema={priceSchema.fields!.price} promotionEnd={localTime(String(visiblePrice.ends_at || ""))}
-        disabled={locked} allowFollow={allowFollow} allowResolutionChanges={canEditBilling} reference={row.values.reference_context_prices}
+      <ModelPriceEditor price={visiblePrice} schema={priceSchema.fields!.price} promotionEnd={localTime(String(visiblePrice.ends_at || ""))}
+        disabled={locked} allowResolutionChanges={canEditBilling} reference={row.values.reference_context_prices}
         error={error && !timeInputError ? { path: error.fieldPath, id: priceErrorID } : undefined} change={editPrice} />
-        : <p className="text-sm text-ink-secondary">{t("选择定价对象后可编辑价目。")}</p>}
       {error && !timeInputError && <p id={priceErrorID} role="alert" className="text-sm text-danger">{error.localized(locale)}</p>}
       {!!command.error && <ErrorPanel error={command.error} />}
       <div className="th-form-actions items-start justify-between gap-3 py-4 max-sm:static">
@@ -232,8 +210,7 @@ export function ModelPricingForm({ row, operatorID, operation, allowFollow, allo
       </div>
     </> : <div className="space-y-4">{books.map(({ price }, index) => {
       const rule = pricingObject(price.rule);
-      return rule.mode === "follow" ? <p key={index} className="text-sm text-ink-secondary">{t("跟随上级供货价")} × {String(rule.multiplier)}</p>
-        : <PriceRates key={index} components={rule.components} contextTiers={rule.context_tiers} />;
+      return <PriceRates key={index} components={rule.components} contextTiers={rule.context_tiers} />;
     })}</div>}
   </form>;
 }

@@ -15,21 +15,17 @@ import (
 
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
-	"github.com/tokpath/tokstudio/backend/internal/subscriptionauth"
 )
 
 // BifrostConfig permits platform-owned credentials only. EndpointGuard must
 // enforce the platform's URL allowlist and DNS/private-network policy for a
 // configured endpoint. It is deliberately not supplied by customer requests.
 type BifrostConfig struct {
-	Costs                     CostMeter
-	Providers                 []string
-	Credentials               CredentialSource
-	Subscriptions             SubscriptionCredentialSource
-	EndpointGuard             func(context.Context, string) error
-	ResourceGuard             func(context.Context, string) error
-	AllowTestLoopback         bool
-	subscriptionTestEndpoints map[string]string
+	Providers         []string
+	Credentials       CredentialSource
+	EndpointGuard     func(context.Context, string) error
+	ResourceGuard     func(context.Context, string) error
+	AllowTestLoopback bool
 }
 type Bifrost struct {
 	client          *bifrost.Bifrost
@@ -150,11 +146,6 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 	if err = ValidateRequest(a, r); err != nil {
 		return out, err
 	}
-	if a.SubscriptionKind != "" {
-		if err = ValidateSubscriptionRequest(a.SubscriptionKind, a.SubscriptionOutputLimit, r); err != nil {
-			return out, err
-		}
-	}
 	if !time.Now().Before(a.Deadline) {
 		return out, context.DeadlineExceeded
 	}
@@ -191,7 +182,6 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 					if _, known := r.InputFacts[component.Key]; !known {
 						out.State = "not_dispatched"
 						out.ErrorCode = "input_quantity_unavailable"
-						out.Cost = &CostObservation{Source: "not_dispatched"}
 						return out, ErrUsageUnknown
 					}
 				}
@@ -217,12 +207,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		bc.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
 	}
 	var platformSecret string
-	if a.SubscriptionKind != "" {
-		if err = b.subscriptionContext(ctx, bc, a, r.Operation); err != nil {
-			out.ErrorCode = Diagnostic(err)
-			return out, err
-		}
-	} else {
+	{
 		credential, err := b.config.Credentials.ResolveCredential(ctx, a.UpstreamID, a.CredentialID)
 		if err != nil || credential.ID != a.CredentialID || strings.TrimSpace(credential.Secret) == "" {
 			return out, fmt.Errorf("selected platform credential unavailable")
@@ -240,11 +225,14 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		platformSecret = credential.Secret
 		bc.SetValue(schemas.BifrostContextKeyDirectKey, schemas.Key{ID: credential.ID, Name: credential.ID, Value: *schemas.NewSecretVar(credential.Secret), Models: schemas.WhiteList{a.UpstreamModel}, Weight: 1})
 	}
+	if a.Direct && len(nativeBody) > 0 && len(r.WebSocketInput) == 0 {
+		return b.direct(ctx, bc, a, r, nativeBody, emit, out)
+	}
 	provider := schemas.ModelProvider(a.Provider)
 	client := b.client
 	var elevenVersionedBase string
 	if a.ProviderBaseURL != "" {
-		if a.BaseURL != "" || a.SubscriptionKind != "" || !UsesNativeBaseURL(a.Provider) {
+		if a.BaseURL != "" || !UsesNativeBaseURL(a.Provider) {
 			return out, ErrInvalidRequest
 		}
 		u, e := b.checkedEndpoint(ctx, a.ProviderBaseURL)
@@ -305,10 +293,6 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 			return out, err
 		}
 		q.RawRequestBody = useNativeBody(bc, nativeBody)
-		if a.SubscriptionKind != "" && q.Params.MaxCompletionTokens == nil {
-			limit := int(min(a.SubscriptionOutputLimit, SubscriptionDefaultOutputTokens))
-			q.Params.MaxCompletionTokens = &limit
-		}
 		if r.Stream {
 			out.State = "failed"
 			out.ErrorCode = ""
@@ -330,32 +314,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		if err = decodeRequestFields(r.Params, q.Params, len(nativeBody) > 0); err != nil {
 			return out, err
 		}
-		if a.SubscriptionKind == subscriptionauth.Codex {
-			store := false
-			q.Params.Store = &store
-			if r.ClientProtocol != "" {
-				q.Params.MaxOutputTokens = nil
-				for i := range q.Input {
-					if item := &q.Input[i]; item.Role != nil && *item.Role == schemas.ResponsesInputMessageRoleSystem {
-						item.Role = schemas.Ptr(schemas.ResponsesInputMessageRoleDeveloper)
-					}
-				}
-			}
-			if q.Params.Instructions == nil {
-				instructions := "You are a helpful assistant."
-				q.Params.Instructions = &instructions
-			}
-			out.State, out.ErrorCode = "failed", ""
-			stream, failure = client.ResponsesStreamRequest(bc, &q)
-			if !r.Stream && failure == nil {
-				response, failure, err = finishSubscriptionResponse(ctx, stream, a)
-				if err != nil {
-					out.State = "outcome_unknown"
-					out.ErrorCode = Diagnostic(err)
-					return out, err
-				}
-			}
-		} else if r.Stream {
+		if r.Stream {
 			out.State = "failed"
 			out.ErrorCode = ""
 			stream, failure = client.ResponsesStreamRequest(bc, &q)
@@ -517,9 +476,6 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		return out, ErrUnsupported
 	}
 	if failure != nil {
-		if a.SubscriptionKind != "" && failure.StatusCode != nil && *failure.StatusCode == 429 {
-			out.SubscriptionRetryAt = subscriptionRetryAt(bc)
-		}
 		return executionFailure(out, failure)
 	}
 	if r.Stream {
@@ -571,9 +527,6 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 					continue
 				}
 				if chunk.BifrostError != nil {
-					if a.SubscriptionKind != "" && chunk.BifrostError.StatusCode != nil && *chunk.BifrostError.StatusCode == 429 {
-						out.SubscriptionRetryAt = subscriptionRetryAt(bc)
-					}
 					return executionFailure(out, chunk.BifrostError)
 				}
 				if image := chunk.BifrostImageGenerationStreamResponse; imageTokenInput && image != nil {
@@ -598,12 +551,6 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 					measured, terminalChatReasoning = measurements.chatMeteringChunk(chunk)
 				}
 				usage := measurements.measure(ctx, b, measured, a.Capability, r)
-				if b.config.Costs != nil && a.SubscriptionKind == "" {
-					observation := measurements.cost(ctx, b.config.Costs, a, measured)
-					if observation != nil && (observation.ReportedCost != nil || observation.ReferenceCost != nil || chunk.BifrostImageGenerationStreamResponse != nil) {
-						out.Cost = observation
-					}
-				}
 				terminal := chunk.BifrostResponsesStreamResponse
 				if usage.Reliable || terminalChatReasoning || cacheWrites && responseStreamCompletion(terminal) && terminal.Response != nil && terminal.Response.Usage != nil {
 					out.Usage = usage
@@ -663,13 +610,6 @@ func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r
 		measured = withBilledChatReasoning(chat)
 	}
 	out.Usage = extractBilledUsage(measured, a.Capability, r)
-	if b.config.Costs != nil && a.SubscriptionKind == "" {
-		costResponse := measured
-		if _, ok := measured.(map[string]any); ok {
-			costResponse = response
-		}
-		out.Cost = b.config.Costs.Observe(ctx, a, costResponse)
-	}
 	video, _ := response.(*schemas.BifrostVideoGenerationResponse)
 	if video != nil && video.Status == schemas.VideoStatusFailed {
 		out.State = "failed"

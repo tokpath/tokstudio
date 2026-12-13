@@ -13,7 +13,7 @@ import (
 var rolePermissions = map[string][]string{
 	"owner":      {"*"},
 	"operations": {"organization.read", "organization.create", "cooperation.manage", "business.manage", "staff.read", "branding.manage", "domains.manage", "customers.read", "sales.manage", "marketing.manage", "operations.manage", "reports.summary", "reports.view"},
-	"finance":    {"organization.read", "staff.read", "ledger.read", "payments.manage", "refunds.manage", "withdrawals.manage", "invoices.manage", "reports.financial", "reports.view", "reports.export"},
+	"finance":    {"organization.read", "staff.read", "ledger.read", "payments.manage", "withdrawals.manage", "invoices.manage", "reports.financial", "reports.view", "reports.export"},
 	"support":    {"organization.read", "customers.read", "support.manage"},
 	"readonly":   {"organization.read", "staff.read", "reports.summary"},
 }

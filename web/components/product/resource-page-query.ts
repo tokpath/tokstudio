@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { request } from "@/lib/api-client";
-import { collection, KeySchema, ModelSchema, PlanSchema, ResourcePageSchema, type Session } from "@/lib/contracts";
+import { collection, CreditsSchema, KeySchema, ModelSchema, ResourcePageSchema, type Session } from "@/lib/contracts";
 import { canReadResource } from "@/lib/navigation";
 import { ModelPoolOptionSchema, ModelPoolSchema } from "@/lib/model-pool-contracts";
 import type { ResourceListState } from "./operator-list-state";
@@ -38,14 +38,14 @@ export function resourcePageQuery(operatorID: string | undefined, resource: stri
   if (filters.view) parameters.set("view", filters.view);
   if (filters.status) parameters.set("status", filters.status);
   if (record) parameters.set("record", record);
-  else if (resourceName === "procurement") parameters.set("section", filters.section || "orders");
+
   const path = `${scope}/${resource}${parameters.size ? `?${parameters}` : ""}`;
   return queryOptions({ queryKey: ["resource", path, viewer] as const, queryFn: ({ signal }) => request(path, ResourcePageSchema, { signal }) });
 }
 
 // Only audited operator reads are speculative. Some GET handlers also advance
 // business state, and specialized screens can use different query keys.
-const prefetchable = new Set(["customers", "plans", "marketing", "commissions", "gifts", "orders", "payments", "withdrawals"]);
+const prefetchable = new Set(["customers","providers","staff","operators"]);
 
 export function prefetchOperatorResource(cache: QueryClient, session: StaffSession, workspace: StaffWorkspace, resource: string, view = "") {
   if (session.requires_password_change || !prefetchable.has(resource) || !canReadResource(workspace, resource)) return;
@@ -53,6 +53,10 @@ export function prefetchOperatorResource(cache: QueryClient, session: StaffSessi
   if (!viewer.length) return;
   const filters = { q: "", status: "", cursor: "", view };
   void cache.prefetchQuery(resourcePageQuery(workspace.operator.id, resource, filters, viewer));
+}
+
+export function creditsQuery(session?: Session) {
+  return queryOptions({ queryKey:["credits",resourceViewerKey(session)], queryFn:({signal})=>request("/api/v1/me/credits",CreditsSchema,{signal}), staleTime:15_000 });
 }
 
 export function customerKeyList(session?: Session) {
@@ -112,13 +116,4 @@ export function publicModelPools() {
 export function publicModelList(poolID?: string) {
   const path = `/api/v1/public/models${poolID ? `?${new URLSearchParams({ pool_id: poolID })}` : ""}`;
   return queryOptions({ queryKey: ["public-models", ...(poolID ? [poolID] : [])], queryFn: ({ signal }) => request(path, collection(ModelSchema), { signal }) });
-}
-
-export function publicPlanList({ invite, featured }: { invite?: string; featured?: boolean } = {}) {
-  const query = new URLSearchParams();
-  if (invite) query.set("invite_code", invite);
-  if (featured) query.set("featured", "1");
-  const queryKey = ["public-plans", ...(featured ? ["featured"] : []), ...(invite ? ["invite", invite] : [])];
-  const path = `/api/v1/public/plans${query.size ? `?${query}` : ""}`;
-  return queryOptions({ queryKey, queryFn: ({ signal }) => request(path, collection(PlanSchema), { signal }) });
 }

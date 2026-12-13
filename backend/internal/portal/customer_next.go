@@ -19,8 +19,8 @@ func safeCustomerNext(raw string) string {
 	switch target.Path {
 	case "/workspace/models", "/workspace/playground":
 		keys = []string{"model", "pool_id", "key_id"}
-	case "/workspace/plans":
-		keys = []string{"plan", "kol_activity"}
+	case "/workspace/buy":
+		keys = []string{"campaign_id"}
 	default:
 		return ""
 	}

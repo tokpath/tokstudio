@@ -10,16 +10,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 )
 
@@ -29,23 +25,17 @@ var migrations embed.FS
 func Migrations() (string, fs.FS) { f, _ := fs.Sub(migrations, "migrate"); return "remediation", f }
 
 var (
-	ErrInvalid           = errors.New("invalid financial exception input")
-	ErrConflict          = errors.New("financial exception conflicts with its original facts")
-	ErrState             = errors.New("financial exception cannot transition from its current state")
-	ErrScope             = errors.New("financial exception is outside the responsible operator or customer")
-	ErrNotReady          = errors.New("financial exception dependency is unavailable")
-	ErrReview            = errors.New("financial exception is blocked until the required fact is recorded")
-	ErrRefundFullPayment = errors.New("manual refunds require one full approved payment")
-	ErrPaymentMismatch   = errors.New("actual external settlement requires reconciliation")
+	ErrInvalid  = errors.New("invalid financial exception input")
+	ErrConflict = errors.New("financial exception conflicts with its original facts")
+	ErrState    = errors.New("financial exception cannot transition from its current state")
+	ErrScope    = errors.New("financial exception is outside the responsible operator or customer")
+	ErrNotReady = errors.New("financial exception dependency is unavailable")
 )
 
 type Dependencies struct {
 	Ledger       *ledger.Service
 	Organization *organization.Service
-	Commerce     *commerce.Service
-	Cooperation  *cooperation.Service
 	Incentives   *incentives.Service
-	Payments     *payments.Service
 }
 type Service struct {
 	DB *gorm.DB
@@ -69,11 +59,8 @@ func instant(t *gorm.DB) (time.Time, error) {
 	e := t.Raw("SELECT clock_timestamp()").Row().Scan(&at)
 	return at.UTC(), e
 }
-func validID(id string) bool            { _, e := uuid.Parse(id); return e == nil }
-func validAmount(d ledger.Decimal) bool { return d.Valid() && d.Sign() > 0 }
-func (s *Service) account(ctx context.Context, t *gorm.DB, op, owner, purpose string) (ledger.Account, error) {
-	return s.Ledger.EnsureAccount(ctx, t, ledger.Account{OperatorID: op, OwnerID: owner, Purpose: purpose, Unit: "MONEY", AllowNegative: strings.HasPrefix(purpose, "control:")})
-}
+func validID(id string) bool { _, e := uuid.Parse(id); return e == nil }
+
 func lock(t *gorm.DB, key string) error {
 	return t.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "remediation:"+key).Error
 }
@@ -87,79 +74,4 @@ func (s *Service) event(t *gorm.DB, op, subject, action, actor, evidence string,
 		return e
 	}
 	return t.Exec("INSERT INTO remediation_events(id,operator_id,subject_id,action,actor_id,evidence,data,created_at) VALUES(?,?,?,?,?,?,?::jsonb,?)", uuid.NewString(), op, subject, action, actor, evidence, string(b), at).Error
-}
-
-type Case struct {
-	ID              string         `json:"id"`
-	OperatorID      string         `json:"operator_id"`
-	CustomerID      *string        `json:"customer_id,omitempty"`
-	BusinessKey     string         `json:"business_key"`
-	Fingerprint     string         `json:"-"`
-	Kind            string         `json:"kind"`
-	OrderID         *string        `json:"order_id,omitempty"`
-	GrantID         *string        `json:"grant_id,omitempty"`
-	GrantHoldID     *string        `json:"grant_hold_id,omitempty"`
-	AmountMoney     ledger.Decimal `json:"amount_money"`
-	CreditATG       ledger.Decimal `json:"credit_atg"`
-	InternalMoney   ledger.Decimal `json:"internal_money"`
-	CommissionMoney ledger.Decimal `json:"commission_money"`
-	State           string         `json:"state"`
-	Reason          string         `json:"reason"`
-	Evidence        string         `json:"evidence"`
-	RequestedBy     string         `json:"requested_by"`
-	CreatedAt       time.Time      `json:"created_at"`
-	CompletedAt     *time.Time     `json:"completed_at,omitempty"`
-}
-
-func (Case) TableName() string { return "remediation_cases" }
-
-type RefundLeg struct {
-	ID                 string         `json:"id"`
-	CaseID             string         `json:"case_id"`
-	OperatorID         string         `json:"operator_id"`
-	SourceOperatorID   string         `json:"source_operator_id"`
-	ReceiptID          string         `json:"receipt_id"`
-	AmountMoney        ledger.Decimal `json:"amount_money"`
-	SettledMoney       ledger.Decimal `json:"settled_money"`
-	ExcessMoney        ledger.Decimal `json:"excess_money"`
-	MisdirectedMoney   ledger.Decimal `json:"misdirected_money"`
-	HoldID             *string        `json:"hold_id,omitempty"`
-	SourceAccountID    *string        `json:"source_account_id,omitempty"`
-	State              string         `json:"state"`
-	ExecutionKey       string         `json:"execution_key"`
-	RouteVersion       int64          `json:"route_version" gorm:"default:1"`
-	ExecutionMode      string         `json:"execution_mode"`
-	ExecutionReference string         `json:"execution_reference"`
-	PaymentRefundID    string         `json:"payment_refund_id"`
-	CompletedAt        *time.Time     `json:"completed_at,omitempty"`
-	CreatedAt          time.Time      `json:"created_at"`
-}
-
-func (RefundLeg) TableName() string { return "remediation_refund_legs" }
-func (s *Service) GetCase(ctx context.Context, tx *gorm.DB, op, id string) (Case, error) {
-	var out Case
-	t := tx
-	if t == nil {
-		t = s.DB
-	}
-	e := t.WithContext(ctx).First(&out, "id=? AND operator_id=?", id, op).Error
-	return out, e
-}
-func (s *Service) Cases(ctx context.Context, op, customer string) ([]Case, error) {
-	q := s.DB.WithContext(ctx).Where("operator_id=?", op)
-	if customer != "" {
-		q = q.Where("customer_id=?", customer)
-	}
-	var out []Case
-	e := q.Order("created_at DESC,id").Limit(200).Find(&out).Error
-	return out, e
-}
-func (s *Service) Legs(ctx context.Context, tx *gorm.DB, op, id string) ([]RefundLeg, error) {
-	t := tx
-	if t == nil {
-		t = s.DB
-	}
-	var out []RefundLeg
-	e := t.WithContext(ctx).Where("operator_id=? AND case_id=?", op, id).Order("created_at,id").Find(&out).Error
-	return out, e
 }

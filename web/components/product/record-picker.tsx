@@ -19,6 +19,11 @@ export const ReferenceSchema = z.object({
 export type RecordChoice = z.infer<typeof RecordChoiceSchema>;
 
 // One field searches and chooses. Typing asks for matches; choosing a row keeps its id.
+export function recordPickerEvent(event: { detail?: { originalEvent?: Event } }) {
+  const target = event.detail?.originalEvent?.target;
+  return target instanceof Element && !!target.closest("[data-record-picker-menu]");
+}
+
 export function RecordPicker({ label, required, invalid, disabled, ready = true, value, displayLabel, options, placeholder, emptyLabel, explicitChoiceMessage, loading, loadingLabel = placeholder, error, onRetry, moreLabel, onMore, onQuery, onChoose }: {
   label: string;
   required?: boolean;
@@ -47,7 +52,7 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
   chooseRef.current = onChoose;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
-  const [box, setBox] = useState<{ top: number; left: number; width: number }>();
+  const [box, setBox] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number }>();
   const [activeValue, setActiveValue] = useState<string>();
   const picked = useRef("");
   const explicitChoice = !!explicitChoiceMessage;
@@ -83,7 +88,13 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
       const target = event?.target;
       if (target instanceof Node && list.current?.contains(target)) return;
       const rect = root.current?.getBoundingClientRect();
-      if (rect) setBox({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+      if (!rect) return;
+      const below = window.innerHeight - rect.bottom, above = rect.top;
+      const up = below < 200 && above > below;
+      const width = Math.min(rect.width, Math.max(0,window.innerWidth-16));
+      const left = Math.max(8, Math.min(rect.left,window.innerWidth-width-8));
+      setBox({ ...(up?{bottom: window.innerHeight-rect.top+4}:{top: rect.bottom+4}),
+        left, width, maxHeight: Math.max(48,Math.min(240,(up?above:below)-12)) });
     };
     const close = (event: PointerEvent) => {
       const target = event.target as Node;
@@ -92,10 +103,17 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
       if (!explicitChoice) setDraft(null);
     };
     place();
+    // A drawer may still be sliding in when the picker receives focus.
+    // Its final position does not trigger scroll or resize.
+    const dialog = root.current?.closest('[role="dialog"]');
+    dialog?.addEventListener("animationend",place);
+    dialog?.addEventListener("transitionend",place);
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
     document.addEventListener("pointerdown", close);
     return () => {
+      dialog?.removeEventListener("animationend",place);
+      dialog?.removeEventListener("transitionend",place);
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
       document.removeEventListener("pointerdown", close);
@@ -161,7 +179,7 @@ export function RecordPicker({ label, required, invalid, disabled, ready = true,
     }
   }
 
-  const menu = open && box ? <ul ref={list} id={listId} role="listbox" aria-label={label} aria-busy={explicitChoice && loading || undefined} data-record-picker-menu="" style={{ top: box.top, left: box.left, width: box.width, pointerEvents: "auto" }} className="pointer-events-auto fixed z-[80] max-h-60 overflow-auto overscroll-contain rounded-control border border-hairline bg-canvas-raised py-1 text-sm shadow-lg">
+  const menu = open && box ? <ul ref={list} id={listId} role="listbox" aria-label={label} aria-busy={explicitChoice && loading || undefined} data-record-picker-menu="" style={{ ...box, pointerEvents: "auto" }} className="pointer-events-auto fixed z-[80] max-h-60 overflow-auto overscroll-contain rounded-control border border-hairline bg-canvas-raised py-1 text-sm shadow-lg">
     {choices.map((item, index) => <li key={item === emptyChoice ? `${listId}-empty` : item.value}>
       <button id={choiceId(index)} type="button" value={item.value} tabIndex={explicitChoice ? -1 : undefined} role="option" aria-selected={item.value === value} className={`block min-h-11 w-full px-3 text-left hover:bg-canvas ${item === emptyChoice ? "text-ink-secondary" : ""} ${index === activeIndex ? "bg-canvas" : ""}`} onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}>{item.label}</button>
     </li>)}

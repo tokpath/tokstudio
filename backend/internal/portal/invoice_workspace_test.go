@@ -14,38 +14,20 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/commerce"
-	"github.com/tokpath/tokstudio/backend/internal/cooperation"
+	"github.com/tokpath/tokstudio/backend/internal/atg"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
 
-func invoiceProcurementOrder(t *testing.T, f *testApp, supplier, buyer string, amount int64) cooperation.PurchaseOrder {
+func invoiceProcurementOrder(t *testing.T, f *testApp, supplier, buyer string, amount int64) atg.Supply {
 	t.Helper()
-	ctx, owner := context.Background(), f.a.Installation.OwnerStaffID
-	quote, err := f.a.Cooperation.PublishPurchaseQuote(ctx, nil, owner, cooperation.PurchaseQuote{SupplierID: supplier, BuyerID: buyer, Name: "Invoice procurement", GiftTiers: []cooperation.PurchaseGiftTier{{FromMoney: ledger.Zero(), GiftPercent: ledger.Zero()}}, ExitTerms: json.RawMessage(`{"version":1,"voluntary_refund":false,"method":"non_refundable","terms_reference":"test terms"}`), TermsReference: "test terms", Enabled: true})
+	result, err := f.a.ATG.Supply(t.Context(), nil, supplier, f.a.Installation.OwnerStaffID, atg.SupplyInput{BuyerID: buyer, Amount: ledger.FromInt64(amount), Currency: "USD", Quantity: ledger.FromInt64(amount * 100), Reference: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	order, err := f.a.Cooperation.CreatePurchaseOrder(ctx, nil, owner, buyer, quote.ID, uuid.NewString(), ledger.FromInt64(amount))
-	if err != nil {
-		t.Fatal(err)
-	}
-	zero, now := ledger.Zero(), time.Now().UTC()
-	receipt, err := f.a.Commerce.RecordManualReceipt(ctx, nil, owner, commerce.VerifiedReceipt{OperatorID: supplier, ProviderReceiptID: uuid.NewString(), ValuationEvidence: "USD", Network: "cash", GrossMoney: order.DueMoney, NetMoney: &order.DueMoney, FeeMoney: &zero, FeeStatus: "confirmed", Currency: "USD", OriginalAmount: order.DueMoney.String(), PaidAt: &now, ObservedAt: now, SettledAt: &now})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.a.Cooperation.ApplyVerifiedPurchaseReceipt(ctx, nil, f.a.Commerce, order.ID, receipt.ID, uuid.NewString(), order.DueMoney); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.a.Cooperation.FulfillPurchase(ctx, nil, order.ID, owner); err != nil {
-		t.Fatal(err)
-	}
-	return order
+	return result
 }
-
 func TestInvoiceWorkspaceRolesAndProcurementApplications(t *testing.T) {
 	f := setupPortal(t)
 	f.a.Operations.InvoiceStore = &invoiceWorkspaceBlobs{data: map[string][]byte{}}
@@ -73,9 +55,12 @@ func TestInvoiceWorkspaceRolesAndProcurementApplications(t *testing.T) {
 			t.Fatal(code)
 		}
 	}
+	if err := f.a.DB.Exec("UPDATE organization_operators SET lifecycle=\x27active\x27 WHERE id IN ?", []string{oem, channel}).Error; err != nil {
+		t.Fatal(err)
+	}
 	first := invoiceProcurementOrder(t, f, platform, oem, 1000)
 	second := invoiceProcurementOrder(t, f, oem, channel, 40)
-	for _, order := range []cooperation.PurchaseOrder{first, second} {
+	for _, order := range []atg.Supply{first, second} {
 		buyerBase := "/v1/operators/" + order.BuyerID + "/procurement-invoices"
 		issuerBase := "/v1/operators/" + order.SupplierID + "/invoices"
 		code, page, _ := f.call(t, "GET", buyerBase, nil, "")
@@ -100,7 +85,7 @@ func TestInvoiceWorkspaceRolesAndProcurementApplications(t *testing.T) {
 			code, application, _ := f.call(t, "GET", base+"/"+id+"/files", nil, "")
 			mustOK(t, code, application)
 			orders := application["orders"].([]any)
-			if len(orders) != 1 || orders[0].(map[string]any)["order_id"] != order.ID || orders[0].(map[string]any)["amount_money"] != order.DueMoney.String() {
+			if len(orders) != 1 || orders[0].(map[string]any)["order_id"] != order.ID || orders[0].(map[string]any)["amount_money"] != order.Amount.String() {
 				t.Fatal(application)
 			}
 			if application["details"].(map[string]any)["title"] != "Procurement buyer" {
@@ -156,7 +141,7 @@ func TestInvoiceWorkspaceRolesAndProcurementApplications(t *testing.T) {
 		code, result, _ = f.call(t, "POST", buyerBase+"/"+issuedID+"/replacement", map[string]any{"details": map[string]string{"title": "Replacement buyer", "tax_id": "TEST-123", "email": "billing@example.test"}}, uuid.NewString())
 		mustOK(t, code, result)
 		replacement, err := f.a.Operations.ReadInvoiceApplication(t.Context(), f.a.Installation.OwnerStaffID, order.BuyerID, result["id"].(string), false, order.BuyerID)
-		if err != nil || len(replacement.Orders) != 1 || replacement.Orders[0].OrderID != order.ID || replacement.Orders[0].AmountMoney.Cmp(order.DueMoney) != 0 {
+		if err != nil || len(replacement.Orders) != 1 || replacement.Orders[0].OrderID != order.ID || replacement.Orders[0].AmountMoney.Cmp(order.Amount) != 0 {
 			t.Fatal(replacement, err)
 		}
 		code, _, _ = f.call(t, "GET", "/v1/operators/"+channel+"/invoices/"+id+"/files", nil, "")
@@ -168,7 +153,7 @@ func TestInvoiceWorkspaceRolesAndProcurementApplications(t *testing.T) {
 
 func TestInvoiceApplicationDetailsAndSearchStayScoped(t *testing.T) {
 	f, customer, orders := pooledInvoiceFixture(t)
-	op, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
+	op, owner := f.a.Retail.OperatorID, f.a.Installation.OwnerStaffID
 	invoice, err := f.a.Operations.RequestInvoice(t.Context(), customer, op, uuid.NewString(), []operations.InvoiceLine{{OrderID: orders[0].ID}}, operations.InvoiceDetails{Title: "Private buyer", TaxID: "TEST", Email: "billing@example.test"})
 	if err != nil {
 		t.Fatal(err)
@@ -176,7 +161,7 @@ func TestInvoiceApplicationDetailsAndSearchStayScoped(t *testing.T) {
 	f.login(t, "customer", "pooled-invoice@example.test", "customer-password-test")
 	code, application, _ := f.call(t, "GET", "/v1/me/invoices/"+invoice.ID+"/files", nil, "")
 	mustOK(t, code, application)
-	if application["files_available"] != false || application["orders"].([]any)[0].(map[string]any)["name"] != "Purchase A" {
+	if application["files_available"] != false || application["orders"].([]any)[0].(map[string]any)["name"] != "1000 ATG" {
 		t.Fatal(application)
 	}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")

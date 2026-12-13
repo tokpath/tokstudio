@@ -170,8 +170,8 @@ func TestPostgresBulkModelListing(t *testing.T) {
 	}
 	assertListings(true, 3)
 	var checks int64
-	if err := f.a.DB.Table("portal_price_checks").Where("operator_id=? AND price_id LIKE 'listing_batch:%'", operator).Count(&checks).Error; err != nil || checks != 1 {
-		t.Fatal("bulk first listing coverage should be recalculated once", checks, err)
+	if err := f.a.DB.Table("portal_price_checks").Where("operator_id=? AND price_id LIKE 'listing_batch:%'", operator).Count(&checks).Error; err != nil || checks != 0 {
+		t.Fatal("bulk first listing wrote a legacy coverage check", checks, err)
 	}
 	effective := time.Now().UTC().Truncate(time.Second).Add(2 * time.Minute)
 	status, out = post(false, effective, "", target(first, 1), target(second, 1), target(closed.ID, 0))

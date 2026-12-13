@@ -90,15 +90,15 @@ func (a *Application) invoiceApplicationOrders(c *gin.Context, application opera
 		}
 		db := a.DB.WithContext(c.Request.Context())
 		if application.Invoice.PartyKind == "procurement" {
-			if err := db.Raw("SELECT name,'procurement' AS kind,created_at FROM cooperation_purchase_orders WHERE id=? AND supplier_id=? AND buyer_id=?", line.OrderID, application.Invoice.OperatorID, application.Invoice.BuyerOperatorID).Scan(&order).Error; err != nil {
+			if err := db.Raw("SELECT trim_scale(quantity)::text||' ATG' AS name,'procurement' AS kind,created_at FROM atg_supplies WHERE id=? AND supplier_id=? AND buyer_id=?", line.OrderID, application.Invoice.OperatorID, application.Invoice.BuyerOperatorID).Scan(&order).Error; err != nil {
 				return nil, err
 			}
 		} else {
-			if err := db.Raw(`SELECT COALESCE(p.name,'') AS name,o.kind,o.created_at FROM commerce_orders o LEFT JOIN commerce_package_quotes q ON q.id=o.quote_id LEFT JOIN commerce_packages p ON p.id=q.package_id WHERE o.id=? AND o.original_operator_id=? AND o.customer_id=?`, line.OrderID, application.Invoice.OperatorID, application.Invoice.CustomerID).Scan(&order).Error; err != nil {
+			if err := db.Raw(`SELECT trim_scale(o.quantity)::text||' ATG' AS name,'atg' AS kind,o.created_at FROM atg_orders o WHERE o.id=? AND o.operator_id=? AND o.customer_id=?`, line.OrderID, application.Invoice.OperatorID, application.Invoice.CustomerID).Scan(&order).Error; err != nil {
 				return nil, err
 			}
 		}
-		kind := map[string]string{"package": "套餐购买", "renewal": "套餐续费", "procurement": "采购订单"}[order.Kind]
+		kind := map[string]string{"atg": "购买 ATG", "procurement": "采购订单"}[order.Kind]
 		if kind == "" {
 			kind = "购买订单"
 		}
@@ -111,7 +111,7 @@ func (a *Application) invoiceApplicationOrders(c *gin.Context, application opera
 func (a *Application) procurementInvoiceInstructions(c *gin.Context, op organization.Operator, page gin.H) error {
 	var suppliers []struct{ Name, Instructions string }
 	err := a.DB.WithContext(c.Request.Context()).Raw(`SELECT o.name,p.instructions FROM organization_operators o JOIN operations_invoice_instructions p ON p.operator_id=o.id
- WHERE p.instructions<>'' AND (o.id=(SELECT parent_operator_id FROM organization_operators WHERE id=?) OR o.id IN (SELECT supplier_id FROM cooperation_purchase_orders WHERE buyer_id=? AND status='completed')) ORDER BY o.name`, op.ID, op.ID).Scan(&suppliers).Error
+ WHERE p.instructions<>'' AND (o.id=(SELECT parent_operator_id FROM organization_operators WHERE id=?) OR o.id IN (SELECT supplier_id FROM atg_supplies WHERE buyer_id=? AND reversed_at IS NULL)) ORDER BY o.name`, op.ID, op.ID).Scan(&suppliers).Error
 	if err != nil {
 		return err
 	}

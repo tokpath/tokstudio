@@ -18,7 +18,14 @@ function deployment(t, failure = '') {
   mock('docker', `printf '%s\\n' "$*" >> "$DEPLOY_BUILD_LOG"
 case " $* " in
   *" build "*) if [ "$DEPLOY_BUILD_FAILURE" = build ]; then exit 71; fi ;;
-  *" run --rm migrate "*) if [ "$DEPLOY_BUILD_FAILURE" = migrate ]; then exit 72; fi ;;
+  *" ps --status running -q api worker "*) printf '%s\\n' old-api old-worker ;;
+  *" exec -T postgres psql "*)
+    case "$DEPLOY_BUILD_FAILURE" in
+      legacy|rollback) echo t ;;
+      committed) if grep -q 'run --rm migrate' "$DEPLOY_BUILD_LOG"; then echo f; else echo t; fi ;;
+      *) echo f ;;
+    esac ;;
+  *" run --rm migrate "*) case "$DEPLOY_BUILD_FAILURE" in migrate|rollback|committed) exit 72 ;; esac ;;
 esac`);
   mock('df', 'printf "Filesystem 1024-blocks Used Available Capacity Mounted\\nmock 20000000 1000000 19000000 5%% /\\n"');
   mock('curl', `output= format= address= url=
@@ -91,4 +98,24 @@ for (const [failure, description] of [
   assert.match(result.stderr, /Preview did not become ready/);
   assert.ok(commands.some(line => line.endsWith(' up --no-build -d')));
   assert.equal(commands.some(line => / worker \/worker --(?:healthcheck|release-check)$/.test(line)), false);
+});
+
+test('one-time ATG cutover pauses only the current preview writers after building', t => {
+  const { result, commands } = deployment(t, 'legacy');
+  assert.equal(result.status, 0, result.stderr);
+  const stop = commands.indexOf('stop --time 60 old-api old-worker');
+  assert.ok(stop > commands.findIndex(line => line.includes(' build ')));
+  assert.ok(stop < commands.findIndex(line => line.endsWith(' run --rm migrate')));
+  assert.equal(commands.some(line => line.startsWith('start ')), false);
+  assert.equal(deployment(t).commands.some(line => line.startsWith('stop ')), false);
+});
+
+test('only confirmed ATG transaction rollback resumes the original writers', t => {
+  for (const scenario of ['rollback', 'committed']) {
+    const { result, commands } = deployment(t, scenario);
+    assert.notEqual(result.status, 0);
+    assert.ok(commands.includes('stop --time 60 old-api old-worker'));
+    assert.equal(commands.includes('start old-api old-worker'), scenario === 'rollback');
+    assert.equal(commands.some(line => line.includes(' up --no-build ')), false);
+  }
 });

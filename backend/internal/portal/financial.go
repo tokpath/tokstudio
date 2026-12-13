@@ -44,10 +44,10 @@ func (a *Application) financialResource(c *gin.Context, op organization.Operator
 		handleError(c, e)
 		return
 	}
-	p["title"] = "经营财务事实"
-	p["description"] = "同一数据库快照列示清算币种业务事实与各币种原始收支。供应商参考、报告与登记成本分别呈现，不折算，不计算跨币种利润。"
+	p["title"] = "经营报表"
+	p["description"] = "ATG 按业务发生时统计。收付与已登记成本按原币列示，各币种分别计算。"
 	p["items"] = []any{}
-	p["summary"] = []gin.H{{"label": "已确认收入", "value": report.Revenue.TotalMoney.String(), "unit": report.SettlementCurrency}, {"label": "结算币种业务成本", "value": report.Costs.TotalMoney.String(), "unit": report.SettlementCurrency}}
+	p["summary"] = []gin.H{{"label": "售出 ATG", "value": report.Self.SoldATG.String(), "unit": "ATG"}, {"label": "供货 ATG", "value": report.Self.SuppliedATG.String(), "unit": "ATG"}}
 	p["report"] = report
 	a.resourceResponse(c, p)
 }
@@ -58,25 +58,5 @@ func (a *Application) readFinancialReport(c *gin.Context, operator, actor string
 		return operations.FinancialReport{}, err
 	}
 	ctx := c.Request.Context()
-	report, err := a.Operations.FinancialReport(ctx, actor, operator, from, to)
-	if err != nil || len(report.SupplierEvidencePeriods) == 0 {
-		return report, err
-	}
-	credentials, err := a.Catalog.AdminCredentials(ctx, operator)
-	if err != nil {
-		return report, err
-	}
-	names := map[string]string{}
-	for _, credential := range credentials {
-		if names[credential.ProviderID] == "" {
-			names[credential.ProviderID] = credential.Name
-		}
-	}
-	for i := range report.SupplierEvidencePeriods {
-		period := &report.SupplierEvidencePeriods[i]
-		if name := names[period.Supplier]; name != "" {
-			period.SupplierName = name
-		}
-	}
-	return report, nil
+	return a.Operations.FinancialReport(ctx, actor, operator, from, to)
 }

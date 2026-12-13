@@ -1,16 +1,13 @@
 package catalog
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"math/big"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
-	"gorm.io/gorm"
 )
 
 func TestPostgresNewRouteCapabilityKeepsExistingCallsAndRequiresItsOwnPrice(t *testing.T) {
@@ -47,19 +44,16 @@ func TestPostgresNewRouteCapabilityKeepsExistingCallsAndRequiresItsOwnPrice(t *t
 		t.Fatal(err)
 	}
 	at := time.Now().UTC().Truncate(time.Microsecond)
-	retailScope := PriceScope{Kind: "retail", SellerID: "oem"}
-	supplyScope := PriceScope{Kind: "supply", SellerID: "platform", BuyerID: "oem"}
-	retail := priceAt("retail-chat", retailScope, at, "10")
-	supply := priceAt("supply-chat", supplyScope, at, "4")
-	for _, book := range []*PriceVersion{&retail, &supply} {
+	retail := priceAt("retail-chat", s.ServiceScope(), at, "10")
+	{
+		book := &retail
 		book.Rule.Components = append(book.Rule.Components,
 			ComponentRate{Key: "output", Unit: "token", Per: "1000000", Rate: "1"},
 			ComponentRate{Key: "cache", Unit: "token", Per: "1000000", Rate: "0"})
 	}
-	// A procurement rate alone cannot activate the image operation for customers.
-	supply.Rule.Components = append(supply.Rule.Components, ComponentRate{Key: "output_image_images", Unit: "image", Per: "1", Rate: "1"})
-	for _, book := range []PriceVersion{supply, retail} {
-		if err := s.PublishPrice(ctx, book.Scope.SellerID, book, func(context.Context, *gorm.DB, PriceVersion) error { return nil }); err != nil {
+	{
+		book := retail
+		if err := s.PublishPrice(ctx, book.Scope.SellerID, book); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -94,10 +88,6 @@ func TestPostgresNewRouteCapabilityKeepsExistingCallsAndRequiresItsOwnPrice(t *t
 	if _, err := s.Quote(ctx, "oem-brand", "oem", image, at); !errors.Is(err, ErrPriceUnavailable) {
 		t.Fatal("an enabled image route without retail prices should be unpriceable", err)
 	}
-	factor, complete, err := s.PreparedLiabilityRate(ctx, "oem", retailScope, supplyScope, at)
-	if err != nil || !complete || factor.Cmp(big.NewRat(1, 1)) != 0 {
-		t.Fatal("the new unpriced operation changed the known chat liability", factor, complete, err)
-	}
 }
 
 func TestPostgresCompatibleProtocolsKeepTheirPricedRoute(t *testing.T) {
@@ -113,7 +103,7 @@ func TestPostgresCompatibleProtocolsKeepTheirPricedRoute(t *testing.T) {
 			ctx := t.Context()
 			unpriced := modelruntime.DefaultBilling(tc.added)
 			unpriced.Output = []modelruntime.BillingItem{{Modality: "text", Template: "characters"}}
-			model := PublicModel{ID: "model", PoolID: DefaultModelPoolID, CallName: tc.callName,
+			model := PublicModel{ID: "model", PoolID: DefaultModelPoolID, CallName: tc.callName, Forwarding: ForwardStandard,
 				Billing: map[modelruntime.Operation]modelruntime.BillingProfile{tc.added: unpriced}}
 			if err := store.SavePublicModel(ctx, "platform", model, 0); err != nil {
 				t.Fatal(err)
@@ -146,17 +136,16 @@ func TestPostgresCompatibleProtocolsKeepTheirPricedRoute(t *testing.T) {
 				t.Fatal(err)
 			}
 			at := time.Now().UTC().Truncate(time.Microsecond)
-			retail := priceAt("retail", PriceScope{Kind: "retail", SellerID: "oem"}, at, "10")
-			supply := priceAt("supply", PriceScope{Kind: "supply", SellerID: "platform", BuyerID: "oem"}, at, "4")
-			for _, book := range []*PriceVersion{&retail, &supply} {
+			retail := priceAt("retail", store.ServiceScope(), at, "10")
+			{
+				book := &retail
 				book.Rule.Components = append(book.Rule.Components,
 					ComponentRate{Key: "output", Unit: "token", Per: "1000000", Rate: "2"},
 					ComponentRate{Key: "cache", Unit: "token", Per: "1000000", Rate: "0"})
 			}
-			// The competing operation has complete retail rates and lacks its upstream price.
-			retail.Rule.Components = append(retail.Rule.Components, ComponentRate{Key: "output_text_characters", Unit: "character", Per: "1000000", Rate: "1"})
-			for _, book := range []PriceVersion{supply, retail} {
-				if err := store.PublishPrice(ctx, book.Scope.SellerID, book, func(context.Context, *gorm.DB, PriceVersion) error { return nil }); err != nil {
+			{
+				book := retail
+				if err := store.PublishPrice(ctx, book.Scope.SellerID, book); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -180,12 +169,12 @@ func TestPostgresCompatibleProtocolsKeepTheirPricedRoute(t *testing.T) {
 						t.Fatal(err)
 					}
 					q, err := store.QuoteModel(ctx, "oem-brand", "oem", model.ID, request, at)
-					if err != nil || q.Billing.Operation != tc.priced || q.Billing.Streaming != stream || len(q.Candidates) != 1 || q.Candidates[0].SupplierModelID != string(tc.priced) || q.PreparedRequest == nil || q.PreparedRequest.ClientProtocol != tc.client || len(q.Supply) != 1 || q.Supply[0].Lineage[0].VersionID != supply.ID {
-						t.Fatal("the accepted request changed its protocol or procurement price", attached, stream, q, err)
+					if err != nil || q.Billing.Operation != tc.priced || q.Billing.Streaming != stream || len(q.Candidates) != 1 || q.Candidates[0].SupplierModelID != string(tc.priced) || q.PreparedRequest == nil || q.PreparedRequest.ClientProtocol != tc.client || q.Retail.Lineage[0].VersionID != retail.ID {
+						t.Fatal("the accepted request changed its protocol or platform price", attached, stream, q, err)
 					}
-					charge, err := q.Supply[0].EstimateCharge(q.Billing.Billing, q.Bounds)
+					charge, err := q.Retail.EstimateCharge(q.Billing.Billing, q.Bounds)
 					if err != nil || charge.Sign() <= 0 {
-						t.Fatal("the bridge lacked a charged procurement snapshot", charge, err)
+						t.Fatal("the bridge lacked a charged platform snapshot", charge, err)
 					}
 				}
 			}

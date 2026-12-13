@@ -68,7 +68,7 @@ func TestPostgresRequestReviewPagesAndHistoricLookup(t *testing.T) {
 	}
 	second := fetch("?cursor=" + url.QueryEscape(next))
 	secondRows := second["items"].([]any)
-	if len(secondRows) != 3 {
+	if len(secondRows) != 4 {
 		t.Fatalf("second page contains %d", len(secondRows))
 	}
 	previous := ""
@@ -79,9 +79,23 @@ func TestPostgresRequestReviewPagesAndHistoricLookup(t *testing.T) {
 		}
 		previous = id
 	}
-	for search, count := range map[string]int{old: 1, foreign: 0} {
+	for search, count := range map[string]int{old: 1, foreign: 1} {
 		if rows := fetch("?q=" + search)["items"].([]any); len(rows) != count {
 			t.Fatalf("lookup %s returned %d", search, len(rows))
+		}
+	}
+	// The platform-wide technical view must not change exports or customer lookups.
+	rows, err := f.a.Usage.OperationalRequests(t.Context(), nil, op, "", now.Add(-time.Hour*2), now, 100)
+	if err != nil || len(rows) != 53 {
+		t.Fatal("export scope changed", len(rows), err)
+	}
+	if err = f.a.DB.Exec("UPDATE usage_requests SET reason='estimated_usage' WHERE id=? AND accepted_at=?", foreign, now.Add(-time.Hour)).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, filter := range []string{"metering_exception", "estimated_usage"} {
+		rows := fetch("?status=" + filter)["items"].([]any)
+		if len(rows) != 1 || rows[0].(map[string]any)["id"] != foreign {
+			t.Fatalf("incorrect %s filter: %v", filter, rows)
 		}
 	}
 }

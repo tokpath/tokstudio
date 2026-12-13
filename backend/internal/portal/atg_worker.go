@@ -1,0 +1,98 @@
+package portal
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/atg"
+	"github.com/tokpath/tokstudio/backend/internal/operations"
+	"gorm.io/gorm"
+)
+
+// There is one deadline per pending order. An INSERT wakes the timer after
+// commit. Re-read the indexed minimum after reconnect or an early closure.
+// The long safety interval covers dropped notifications without creating jobs.
+func (a *Application) runATGOrders(ctx context.Context, wake <-chan struct{}, report func(string, error)) {
+	const fallback = 10 * time.Minute
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		case <-wake:
+		}
+		var next sql.NullTime
+		wait := fallback
+		err := a.DB.WithContext(ctx).Raw("SELECT min(expires_at) FROM atg_orders WHERE status='pending'").Row().Scan(&next)
+		if err == nil && next.Valid {
+			wait = min(wait, time.Until(next.Time))
+			if wait <= 0 {
+				var count int
+				count, err = a.ATG.Expire(ctx, 200)
+				wait = 100 * time.Millisecond
+				if count == 0 {
+					wait = 2 * time.Second
+				}
+			}
+		}
+		if err != nil {
+			wait = 10 * time.Second
+		}
+		report("atg_order_deadline", err)
+		timer.Reset(wait)
+	}
+}
+
+func (a *Application) stockAlerts(ctx context.Context) error {
+	return a.ATG.CheckStock(ctx, func(tx *gorm.DB, stock atg.Stock) error {
+		var recipients []string
+		if err := tx.Table("organization_staff_memberships m").Joins("JOIN portal_staff p ON p.id=m.staff_id AND p.status='active'").
+			Where("m.operator_id=? AND m.status='active' AND m.role IN ('owner','finance','operations')", stock.OperatorID).Pluck("m.staff_id", &recipients).Error; err != nil {
+			return err
+		}
+		key := "risk:atg-stock:" + uuid.NewString()
+		text := "可售 ATG 已用完。请联系上级补货。已发放的 ATG 仍可调用模型。"
+		if stock.Available.Sign() > 0 {
+			text = "按近期实际出库量计算，当前可售 ATG 不足七天。请及时补货。"
+		}
+		for _, staff := range recipients {
+			if _, err := a.Operations.Emit(ctx, tx, operations.Notification{BusinessKey: key, OperatorID: stock.OperatorID, RecipientID: staff, Category: "mandatory", Severity: "warning", Title: "ATG 库存不足", Body: text, Reference: "atg:inventory"}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// Coalesce bursts of grants and reservations. In steady state the threshold
+// changes only at a UTC day boundary. A reconnect also wakes this check.
+func (a *Application) runStockAlerts(ctx context.Context, wake <-chan struct{}, report func(string, error)) {
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	var earliest time.Time
+	for ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		case <-wake:
+		}
+		if left := time.Until(earliest); left > 0 {
+			timer.Reset(left)
+			continue
+		}
+		err := a.stockAlerts(ctx)
+		report("stock_alert", a.recordWorkerScan(ctx, "stock_alert", "global", workerPayload{}, err))
+		now := time.Now().UTC()
+		earliest = now.Add(time.Minute)
+		delay := min(time.Hour, time.Until(now.Truncate(24*time.Hour).Add(24*time.Hour)))
+		if err != nil {
+			delay = time.Minute
+		}
+		timer.Reset(delay)
+	}
+}

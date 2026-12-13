@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, it, vi } from "vitest";
-import { I18nProvider, useI18n } from "@/components/i18n";
-import { locales, translate } from "@/lib/i18n";
+import { cleanup,fireEvent,render,screen,within } from "@testing-library/react";
+import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
+import { afterEach,expect,it,vi } from "vitest";
+import { I18nProvider,useI18n } from "@/components/i18n";
+import { locales,translate } from "@/lib/i18n";
 import customerMessages from "@/locales/customer.json";
 import { CustomerPage } from "./customer";
 import { CustomerKeys } from "./customer-keys";
 import { apiExample } from "./customer-models";
-import { fundingPreview } from "./customer-finance";
 
 vi.mock("./workspace-shell", () => ({ WorkspaceShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 
@@ -49,14 +48,13 @@ it("switches a customer form and its validation through all supported languages 
   }
 });
 
-it("localizes the generated example file placeholder and finance validation while retaining model identifiers", () => {
+it("localizes the generated example file placeholder while retaining model identifiers", () => {
   for (const locale of locales) {
     const model = "原始模型-id";
     const example = apiExample("https://api.example.test/v1", model, "transcription", "curl", locale);
     expect(example).toContain(model);
     expect(example).toContain(translate(locale, "<本地音频路径>"));
     expect(example).toContain('-H "Idempotency-Key: $REQUEST_ID"');
-    expect(fundingPreview("1", "2", "0", undefined, undefined, locale).error).toBe(translate(locale, "支付来源合计超过本次应付，请调整分配。"));
   }
 });
 

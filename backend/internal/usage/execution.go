@@ -7,11 +7,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	platformcrypto "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"go.opentelemetry.io/otel"
@@ -32,20 +32,12 @@ var errResultTooLarge = errors.New("temporary result exceeds storage limit")
 
 type AttemptRecord struct {
 	SupplierModelID                       string
-	CostObservation                       json.RawMessage `gorm:"type:jsonb"`
-	ReferenceCostCurrency                 string
-	ReferenceCostAmount                   *string
-	ReferenceCostRecordedAt               *time.Time
-	ReportedCostCurrency                  string
-	ReportedCostAmount                    *string
-	ReportedCostRecordedAt                *time.Time
 	ID, RequestID, UpstreamID, ProviderID string
 	Definition                            json.RawMessage `gorm:"type:jsonb"`
 	State, ProviderRequestID, TaskID      string
 	Usage                                 json.RawMessage `gorm:"type:jsonb"`
 	CostStatus, ErrorCode                 string
 	ProviderStatus                        int
-	CostRecordedAt                        *time.Time
 	OutputDelivered                       bool
 	StartedAt                             time.Time
 	CompletedAt                           *time.Time
@@ -139,11 +131,11 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 		}
 		return out, e
 	}
-	if req.Operation == modelruntime.Chat && input.Operation == modelruntime.Messages {
-		input, e = modelruntime.MessagesForOperation(input, modelruntime.Chat)
-	} else if req.Operation == modelruntime.Responses && input.Operation != modelruntime.Responses {
-		input, e = modelruntime.ResponsesFromClient(input)
+	var candidates []catalog.UpstreamModel
+	if e = json.Unmarshal(req.Candidates, &candidates); e != nil {
+		return out, e
 	}
+	input, e = catalog.PrepareRouteRequest(input, req.Operation, len(candidates) > 0 && candidates[0].Direct)
 	if e != nil {
 		return out, e
 	}
@@ -163,110 +155,63 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 	out.Request = req
 	input.ID = req.ID
 	input.PublicModel = req.CallName()
-	var candidates []catalog.UpstreamModel
-	if e = json.Unmarshal(req.Candidates, &candidates); e != nil {
-		return out, e
-	}
 	var acceptedQuote catalog.ModelQuote
 	if e = json.Unmarshal(req.PriceSnapshot, &acceptedQuote); e != nil {
 		return out, e
 	}
-	costs := make(map[string]json.RawMessage, len(acceptedQuote.Supplier))
-	for _, price := range acceptedQuote.Supplier {
-		costs[price.UpstreamID] = price.Snapshot
-	}
 	var last modelruntime.Result
-	var lastErr, reservationErr error
+	var lastErr error
 	requiresSettlement := false
-	excluded := map[string][]string{}
-routes:
 	for _, upstream := range candidates {
 		selected, e := catalog.SelectRoute(upstream, input)
 		if e != nil {
 			continue
 		}
 		billingParams := modelruntime.BillingParameters(selected.Request.Params)
-		for executionCtx.Err() == nil {
-			attempt := modelruntime.Attempt{
-				ID: uuid.NewString(), RequestID: req.ID, UpstreamID: upstream.ID, Provider: upstream.Provider,
-				UpstreamModel: upstream.Model, PublicModel: req.CallName(), CredentialID: upstream.CredentialID,
-				BaseURL: upstream.Endpoints[input.Operation], Deadline: req.UsageDeadline, Capability: selected.Capability,
-				ProviderBaseURL: upstream.ProviderBaseURL,
-				BillingParams:   billingParams, CostSnapshot: costs[upstream.ID],
-				SubscriptionKind: upstream.SubscriptionKind, SubscriptionOutputLimit: upstream.SubscriptionOutputLimit,
-			}
-			row := AttemptRecord{SupplierModelID: upstream.SupplierModelID, ID: attempt.ID, RequestID: req.ID, UpstreamID: upstream.ID,
-				ProviderID: upstream.ProviderID, State: "dispatching", CostStatus: "pending", StartedAt: s.wallNow(), RequestAcceptedAt: &req.AcceptedAt}
-			if attempt.SubscriptionKind != "" {
-				row.CostStatus = "subscription"
-				row.CostObservation = json.RawMessage(`{"source":"subscription"}`)
-			}
-			updated := req
-			e = s.DB.WithContext(executionCtx).Transaction(func(t *gorm.DB) error {
-				if err := s.reserveSubscriptionRoute(executionCtx, t, &updated, acceptedQuote, selected); err != nil {
-					return err
-				}
-				cat := s.Catalog.WithDB(t)
-				if err := cat.ClaimRoute(executionCtx, upstream.ID, attempt.ID, req.ID, req.UsageDeadline); err != nil {
-					return err
-				}
-				if err := cat.ClaimSubscriptionAccount(executionCtx, &attempt, excluded[upstream.CredentialID]); err != nil {
-					return err
-				}
-				definition, err := json.Marshal(attempt)
-				if err != nil {
-					return err
-				}
-				row.Definition = definition
-				return t.Create(&row).Error
-			})
-			if errors.Is(e, catalog.ErrRouteUnavailable) || errors.Is(e, catalog.ErrSubscriptionUnavailable) {
-				break
-			}
-			if errors.Is(e, ErrBudget) || errors.Is(e, ledger.ErrInsufficient) {
-				reservationErr = e
-				break
-			}
-			if e != nil {
-				return out, e
-			}
-			req = updated
-			result, finalized, runtimeErr, recordErr := s.executeAttempt(executionCtx, req, acceptedQuote, attempt, selected.Request, emit, upstream.ProviderID)
-			if recordErr != nil {
-				return out, recordErr
-			}
-			if finalized != nil {
-				out.Request, out.Result = *finalized, result
-				return out, runtimeErr
-			}
-			if attempt.SubscriptionKind != "" && result.State == "failed" && result.ProviderStatus == 403 && !result.OutputDelivered && !result.HasUsageEvidence() {
-				if !requiresSettlement {
-					last, lastErr = result, runtimeErr
-				}
-				break routes
-			}
-			rejected := attempt.SubscriptionAccountID != "" && !result.HasUsageEvidence() && modelruntime.SubscriptionRejection(result)
-			if rejected {
-				excluded[upstream.CredentialID] = append(excluded[upstream.CredentialID], attempt.SubscriptionAccountID)
-				if !requiresSettlement {
-					last, lastErr = result, runtimeErr
-				}
-				continue
-			}
-			if result.State == "not_dispatched" && !result.OutputDelivered && !result.Usage.Reliable || definiteProviderRejection(result) {
-				if !requiresSettlement {
-					last, lastErr = result, runtimeErr
-				}
-				break
-			}
-			last, lastErr = result, runtimeErr
-			requiresSettlement = true
-			if last.State == "submitted" || last.State == "outcome_unknown" || last.ProviderError || last.OutputDelivered || attempt.SubscriptionKind != "" && last.Usage.Reliable || lastErr == nil {
-				break routes
-			}
-			// A failed, undelivered attempt can move to the next verified route.
+		if executionCtx.Err() != nil {
 			break
 		}
+		attempt := modelruntime.Attempt{
+			ID: uuid.NewString(), RequestID: req.ID, UpstreamID: upstream.ID, Provider: upstream.Provider,
+			UpstreamModel: upstream.Model, PublicModel: req.CallName(), CredentialID: upstream.CredentialID,
+			BaseURL: upstream.Endpoints[input.Operation], Deadline: req.UsageDeadline, Capability: selected.Capability,
+			ProviderBaseURL: upstream.ProviderBaseURL, Direct: upstream.Direct,
+			BillingParams: billingParams,
+		}
+		row := AttemptRecord{SupplierModelID: upstream.SupplierModelID, ID: attempt.ID, RequestID: req.ID, UpstreamID: upstream.ID,
+			ProviderID: upstream.ProviderID, State: "dispatching", CostStatus: "manual", StartedAt: s.wallNow(), RequestAcceptedAt: &req.AcceptedAt}
+		e = s.DB.WithContext(executionCtx).Transaction(func(t *gorm.DB) error {
+			cat := s.Catalog.WithDB(t)
+			if err := cat.ClaimRoute(executionCtx, upstream.ID, attempt.ID, req.ID, req.UsageDeadline); err != nil {
+				return err
+			}
+			definition, err := json.Marshal(attempt)
+			if err != nil {
+				return err
+			}
+			row.Definition = definition
+			return t.Create(&row).Error
+		})
+		if errors.Is(e, catalog.ErrRouteUnavailable) {
+			continue
+		}
+		if e != nil {
+			return out, e
+		}
+		result, finalized, runtimeErr, recordErr := s.executeAttempt(executionCtx, req, acceptedQuote, attempt, selected.Request, emit, upstream.ProviderID)
+		if recordErr != nil {
+			return out, recordErr
+		}
+		if finalized != nil {
+			out.Request, out.Result = *finalized, result
+			return out, runtimeErr
+		}
+		last, lastErr = result, runtimeErr
+		if result.State == "not_dispatched" && !result.OutputDelivered && !result.Usage.Reliable || definiteProviderRejection(result) {
+			continue
+		}
+		requiresSettlement = true
+		break
 	}
 	finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer finishCancel()
@@ -283,9 +228,6 @@ routes:
 		if lastErr != nil {
 			return out, lastErr
 		}
-		if reservationErr != nil {
-			return out, reservationErr
-		}
 		if last.State == "not_dispatched" {
 			// An adapter may return a definitive outcome without a transport error.
 			// The failed request is final and should not fail the worker job.
@@ -293,25 +235,24 @@ routes:
 		}
 		return out, catalog.ErrRouteUnavailable
 	}
-	settlesUsage := last.Usage.Reliable && (last.State == "completed" || last.OutputDelivered)
+	settlesUsage := last.Usage.Reliable && last.State != "submitted"
 	retainsResponseTurn := len(input.WebSocketInput) > 0 && settlesUsage
 	if retainsResponseTurn {
 		out.Request, e = s.finishResponseTurn(finishCtx, req, last)
 	} else if settlesUsage {
 		out.Request, e = s.Settle(finishCtx, nil, req.ID, last.Usage)
 	} else {
-		state := "awaiting_usage"
-		if last.State == "submitted" {
-			state = "submitted"
+		if last.State == "submitted" && last.TaskID != "" {
+			e = s.DB.WithContext(finishCtx).Model(&Request{}).Where("id=? AND accepted_at=? AND status='executing'", req.ID, req.AcceptedAt).Update("status", "submitted").Error
+			if e == nil {
+				out.Request, e = s.GetRequest(finishCtx, req.CustomerID, req.ID)
+			}
+		} else {
+			out.Request, e = s.finishUnmetered(finishCtx, req, last)
 		}
-		reason := failureReason(last)
-		if reason == "" {
-			reason = "upstream_outcome_pending"
-		}
-		e = s.DB.WithContext(finishCtx).Model(&Request{}).Where("id=? AND accepted_at=? AND status='executing'", req.ID, req.AcceptedAt).Updates(map[string]any{"status": state, "reason": reason}).Error
-		if e == nil {
-			out.Request, e = s.GetRequest(finishCtx, req.CustomerID, req.ID)
-		}
+	}
+	if errors.Is(e, modelruntime.ErrUsageUnknown) || errors.Is(e, catalog.ErrPriceUnavailable) || errors.Is(e, modelruntime.ErrBoundExceeded) {
+		out.Request, e = s.finishUnmetered(finishCtx, req, last)
 	}
 	out.Result = last
 	if e != nil {
@@ -338,8 +279,23 @@ func retainsImage(req Request) bool {
 	return req.Operation.IsImage() && (req.AsyncImage || req.Streaming)
 }
 
+// An adapter may panic while decoding an unexpected successful response.
+// Convert only the adapter boundary to a terminal failure. Never expose a
+// panic value (it may contain credentials), or dispatch the same call twice.
+func (s *Service) invoke(ctx context.Context, attempt modelruntime.Attempt, input modelruntime.Request, emit modelruntime.Emit) (result modelruntime.Result, err error) {
+	defer func() {
+		if recover() != nil {
+			slog.ErrorContext(ctx, "model_adapter_aborted", "request_id", attempt.RequestID, "attempt_id", attempt.ID)
+			result = modelruntime.Result{State: "outcome_unknown", ErrorCode: "model_execution_failed"}
+			err = &modelruntime.UpstreamFailure{Status: 502}
+		}
+	}()
+	return s.Runtime.Execute(ctx, attempt, input, emit)
+}
+
 func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog.ModelQuote, attempt modelruntime.Attempt, input modelruntime.Request, emit modelruntime.Emit, providerID string) (modelruntime.Result, *Request, error, error) {
 	observed, delivered, detached, streamedOutput := false, false, false, false
+	var textBytes int64
 	recoverStream := input.Stream && len(input.WebSocketInput) == 0
 	wrapped := func(c context.Context, event modelruntime.Event) error {
 		if emit == nil {
@@ -358,6 +314,9 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 			return nil
 		}
 		observed = true
+		if input.Operation == modelruntime.Chat || input.Operation == modelruntime.Responses {
+			textBytes += modelruntime.TextBytes(event.Data, true)
+		}
 		if recoverStream && !detached && !streamedOutput {
 			streamedOutput = event.HasDeliverableOutput()
 		}
@@ -374,8 +333,17 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 	}
 	attemptCtx, span := otel.Tracer("tokenhub/usage").Start(ctx, "model.upstream_attempt")
 	span.SetAttributes(attribute.String("tokenhub.attempt_id", attempt.ID), attribute.String("tokenhub.upstream_id", attempt.UpstreamID), attribute.String("tokenhub.provider_id", providerID))
-	result, err := s.Runtime.Execute(attemptCtx, attempt, input, wrapped)
+	result, err := s.invoke(attemptCtx, attempt, input, wrapped)
 	result.Usage.Reliable = result.Usage.Reliable && quote.HasVerifiedInputContext(result.Usage)
+	if result.State == "completed" && !result.Usage.Reliable && (err == nil || errors.Is(err, modelruntime.ErrUsageUnknown)) {
+		result.Usage = modelruntime.FallbackUsage(attempt.Capability, input, result, textBytes)
+		if len(result.Output) > 0 || len(result.Binary) > 0 || streamedOutput {
+			err = nil
+		}
+		if !result.Usage.Reliable {
+			result.ErrorCode = "usage_unavailable"
+		}
+	}
 	result.ErrorCode = modelruntime.SafeErrorCode(result.ErrorCode)
 	result.ProviderStatus = modelruntime.SafeProviderStatus(result.ProviderStatus)
 	if result.ErrorCode == "" && err != nil {
@@ -392,12 +360,11 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 		_, quantityErr := quantities(result.Usage)
 		settlementEvidence = quantityErr == nil
 	}
-	// Preserve the provider's cost and trustworthy usage before trying the
-	// private result store. An image can only be charged once it is available.
+	// Record the attempt before publishing a recoverable result.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	end := attemptOutcome{delivered: delivered || !input.Stream && result.OutputDelivered, settlementEvidence: settlementEvidence}
-	canRetry := definiteProviderRejection(result) || attempt.SubscriptionAccountID != "" && modelruntime.SubscriptionRejection(result)
-	if result.ProviderError && !result.HasUsageEvidence() && !canRetry {
+	canRetry := definiteProviderRejection(result)
+	if result.ProviderError && !result.Usage.Reliable && !canRetry && result.State != "submitted" {
 		end.releaseReason = providerFailureReason(result)
 	}
 	finalized, recordErr := s.recordAttempt(recordCtx, attempt.RequestID, attempt.ID, result, end)
@@ -408,11 +375,12 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 	if finalized != nil {
 		return result, finalized, err, nil
 	}
-	if retainsImage(req) && result.Usage.Reliable && (result.State == "completed" || result.OutputDelivered) && len(result.Output) > 0 {
+	if retainsImage(req) && (result.State == "completed" || result.OutputDelivered) && len(result.Output) > 0 {
 		ready := s.wallNow()
 		req.Status, req.CompletedAt = "completed", &ready
 		if storeErr := s.storeImageResult(ctx, req, result); storeErr != nil && err == nil {
 			err = storeErr
+			result.ErrorCode = "model_execution_failed"
 		}
 	}
 	return result, nil, err, nil
@@ -425,8 +393,7 @@ type attemptOutcome struct {
 	releaseReason      string
 }
 
-// RecordAttempt books every reliably observed vendor cost independently of
-// customer success. Unknown costs remain pending instead of appearing as zero.
+// RecordAttempt records supplier outcomes without requiring a cost sheet.
 func (s *Service) RecordAttempt(ctx context.Context, requestID, attemptID string, result modelruntime.Result) error {
 	_, err := s.recordAttempt(ctx, requestID, attemptID, result, attemptOutcome{delivered: result.OutputDelivered})
 	return err
@@ -463,20 +430,14 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 		if result.State == "not_dispatched" && row.State != "dispatching" {
 			return nil
 		}
-		costUpdates, err := s.attemptCostUpdates(t, row, result)
-		if err != nil {
-			return err
-		}
+		var err error
 		// A failed status lookup cannot change the original task's outcome.
 		if outcome.pollFailed || row.State == "completed" && !result.Usage.Reliable {
 			if result.Usage.Reliable && len(row.Usage) == 0 {
 				raw, _ := json.Marshal(result.Usage)
-				costUpdates["usage"] = raw
+				return t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Update("usage", raw).Error
 			}
-			if len(costUpdates) == 0 {
-				return nil
-			}
-			return t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Updates(costUpdates).Error
+			return nil
 		}
 		if result.TaskID == "" {
 			result.TaskID = row.TaskID
@@ -504,9 +465,6 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 		if result.Usage.Reliable {
 			raw, _ := json.Marshal(result.Usage)
 			updates["usage"] = raw
-		}
-		for field, value := range costUpdates {
-			updates[field] = value
 		}
 		if e := t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Updates(updates).Error; e != nil {
 			return e
@@ -543,73 +501,6 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 	return finalized, err
 }
 
-// A later retrieval may supply a source the original submission did not. Keep
-// the first reliable amount and observation time for each source independently.
-func (s *Service) attemptCostUpdates(t *gorm.DB, row AttemptRecord, result modelruntime.Result) (map[string]any, error) {
-	if row.CostStatus == "subscription" || row.State == "not_dispatched" {
-		return nil, nil
-	}
-	observation := result.Cost
-	if result.State == "not_dispatched" {
-		observation = &modelruntime.CostObservation{Source: "not_dispatched"}
-	}
-	if observation == nil {
-		return nil, nil
-	}
-	combined := *observation
-	if len(row.CostObservation) > 0 && row.ReferenceCostAmount != nil {
-		var previous modelruntime.CostObservation
-		if json.Unmarshal(row.CostObservation, &previous) == nil {
-			combined.Version = previous.Version
-		}
-	}
-	updates := map[string]any{}
-	recorded := []string{}
-	for _, source := range []struct {
-		prefix, currency string
-		stored           *string
-		observed         **modelruntime.Money
-	}{
-		{"reference_cost", row.ReferenceCostCurrency, row.ReferenceCostAmount, &combined.ReferenceCost},
-		{"reported_cost", row.ReportedCostCurrency, row.ReportedCostAmount, &combined.ReportedCost},
-	} {
-		if source.stored != nil {
-			*source.observed = &modelruntime.Money{Currency: source.currency, Amount: *source.stored}
-			continue
-		}
-		if money := *source.observed; money != nil {
-			if !validObservedMoney(*money) {
-				return nil, ErrConflict
-			}
-			updates[source.prefix+"_currency"], updates[source.prefix+"_amount"] = money.Currency, money.Amount
-			recorded = append(recorded, source.prefix+"_recorded_at")
-		}
-	}
-	if len(recorded) == 0 && row.CostStatus != "pending" {
-		return nil, nil
-	}
-	if combined.ReportedCost != nil {
-		combined.Source = "provider_reported"
-	} else if combined.ReferenceCost != nil {
-		combined.Source = "bifrost_calculated"
-	}
-	raw, _ := json.Marshal(combined)
-	updates["cost_observation"] = raw
-	if len(recorded) > 0 || result.State == "not_dispatched" {
-		at, err := s.businessTime(t)
-		if err != nil {
-			return nil, err
-		}
-		updates["cost_status"] = "confirmed"
-		for _, field := range recorded {
-			updates[field] = at
-		}
-		if row.CostRecordedAt == nil {
-			updates["cost_recorded_at"] = at
-		}
-	}
-	return updates, nil
-}
 func (s *Service) StoreResult(ctx context.Context, r Request, result modelruntime.Result) error {
 	if r.Status != "completed" || r.CompletedAt == nil {
 		return ErrInProgress
@@ -802,29 +693,4 @@ func (s *Service) purgeExpiredResults(ctx context.Context, at time.Time, limit i
 		}
 	}
 	return count, cleanupErr
-}
-
-func validObservedMoney(m modelruntime.Money) bool {
-	if len(m.Currency) < 2 || len(m.Currency) > 12 || len(m.Amount) == 0 || len(m.Amount) > 100 {
-		return false
-	}
-	for _, c := range m.Currency {
-		if c < 'A' || c > 'Z' {
-			return false
-		}
-	}
-	digits, dots := 0, 0
-	for _, c := range m.Amount {
-		if c == '.' {
-			dots++
-			if dots > 1 {
-				return false
-			}
-		} else if c >= '0' && c <= '9' {
-			digits++
-		} else {
-			return false
-		}
-	}
-	return digits > 0 && m.Amount[0] != '.' && m.Amount[len(m.Amount)-1] != '.'
 }

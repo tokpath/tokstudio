@@ -42,7 +42,7 @@ test("copies a pool from its settings and opens the destination without the sour
   });
 
   await page.goto("/manage/platform/catalog", { waitUntil: "domcontentloaded" });
-  const search = page.getByRole("searchbox", { name: "搜索模型池或公开模型" });
+  const search = page.getByRole("searchbox", { name: "搜索分组、模型池或模型" });
   await search.fill("shared-chat");
   await search.press("Enter");
   await page.getByRole("button", { name: `${second.name} 查看池内模型` }).click();
@@ -262,10 +262,12 @@ test("scopes same-name drafts and in-place route choices to the selected pool", 
   const description = edit.getByRole("textbox", { name: "模型池简介（可选）" });
   await expect(description).toHaveValue(second.description);
   await description.fill("");
+  await edit.getByLabel("分组名称（可选）").fill("亚太");
+  await edit.getByLabel("转发方式").selectOption("direct");
   await edit.getByRole("button", { name: "保存", exact: true }).click();
   await expect(pool).toBeVisible();
   await expect(pool.getByRole("button", { name: "模型池简介" })).toHaveCount(0);
-  expect(writes[0]).toEqual({ id: second.id, name: second.name, description: "", expected_version: second.version });
+  expect(writes[0]).toEqual({ id: second.id, name: second.name, description: "", group_name:"亚太", forwarding:"direct", expected_version: second.version });
 
   const row = pool.getByRole("row").filter({ hasText: "shared-chat" });
   await expect(row.getByText("shared-chat", { exact: true })).toHaveCount(1);
@@ -351,11 +353,12 @@ test("scopes same-name drafts and in-place route choices to the selected pool", 
   expect(list?.searchParams.get("pool_id")).toBe(second.id);
 });
 
-test("shows scoped sale prices, restores the model list and locks a multiplier update", async ({ page }, info) => {
+test("shows the shared service price, restores the model list and locks a multiplier update", async ({ page }, info) => {
   const reads: URL[] = [], writes: unknown[] = [];
   let finishWrite!: () => void;
   const pendingWrite = new Promise<void>(resolve => { finishWrite = resolve; });
   const buyer = { buyer_id: "buyer", name: "分销经营方", multiplier: "0.8", authorization_enabled: true };
+  const pendingAt = new Date(Date.now()+4000).toISOString();
   let activated = false;
   const filler = Array.from({ length: 23 }, (_, index) => ({
     id: `model-${index}`, status: index === 1 ? "disabled" : "enabled", values: { call_name: `catalog-model-${index}`, pool_id: second.id },
@@ -364,35 +367,35 @@ test("shows scoped sale prices, restores the model list and locks a multiplier u
     if (url.pathname !== `${base}/pricing`) return;
     if (method === "POST") { writes.push(body); await pendingWrite; return { id: second.id, status: "saved" }; }
     reads.push(url);
-    const wholesale = url.searchParams.get("buyer_id") === buyer.buyer_id;
-    const retail = activated ? { name: "客户零售价", multiplier: "0.85" } : { name: "客户零售价", multiplier: "0.75", next_multiplier: "0.85",
-      next_effective_at: "2030-01-01T00:00:00Z" };
+
+    const retail = activated ? { name: "统一服务价", multiplier: "0.85" } : { name: "统一服务价", multiplier: "0.75", next_multiplier: "0.85",
+      next_effective_at: pendingAt };
     const targets = [retail, buyer, { buyer_id: "other", name: "另一经营方", multiplier: "1" }];
     const price = { rule: { mode: "manual", components: [{ key: "input", rate: "2", unit: "token", per: "1000000" }] } };
     const detail = { ...model, values: { ...model.values, inherited_prices: [
-      { name: "客户零售价", multiplier: "0.75", available: true, price }, { ...buyer, available: true, price },
+      { name: "统一服务价", multiplier: retail.multiplier, available: true, price },
     ] } };
     const rows = [...filler, model].map((item, index) => {
-      const promotion = wholesale && (item.id === model.id || index === 2);
+      const promotion = index === 2;
       return { ...item, values: { ...item.values, price_summary: { status: promotion ? "promotion" : "inherited", components: [
         { component: "input", label: "输入", amount_atg: promotion ? "1" : activated ? "3" : "2", per: "1000000", unit: "token" },
         { component: "output", label: "输出", amount_atg: promotion ? "4" : "5", per: "1000000", unit: "token" },
       ] } } };
     });
-    return { ...emptyPage, pricing_pools: [{ ...first, listed: true, targets: [{ name: "客户零售价", multiplier: "1" }] },
+    return { ...emptyPage, pricing_pools: [{ ...first, listed: true, targets: [{ name: "统一服务价", multiplier: "1" }] },
       { ...second, model_count: filler.length + 1, targets }],
       items: url.searchParams.has("summary_only") ? [] : url.searchParams.has("model_id") ? [detail] : rows,
     };
   });
   await page.goto("/manage/platform/pricing", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "模型与定价", exact: true, level: 1 })).toHaveCount(1);
-  await expect(page.getByText("零售 ×0.75", { exact: true })).toBeVisible();
-  await expect(page.getByText("供货 ×0.8–1", { exact: true })).toBeVisible();
+  await expect(page.getByText("官方价 ×0.75", { exact: true })).toBeVisible();
+  await expect(page.getByText(/供货 ×/)).toHaveCount(0);
   await expect(page.getByText(buyer.name, { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("pricing-pools-desktop.png") });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByText("零售 ×0.75", { exact: true })).toBeVisible();
-  await expect(page.getByText("供货 ×0.8–1", { exact: true })).toBeVisible();
+  await expect(page.getByText("官方价 ×0.75", { exact: true })).toBeVisible();
+  await expect(page.getByText(/供货 ×/)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("pricing-pools-phone.png") });
   await page.setViewportSize({ width: 1365, height: 960 });
 
@@ -407,12 +410,10 @@ test("shows scoped sale prices, restores the model list and locks a multiplier u
   await expect.poll(retailReads, { timeout: 10_000 }).toBeGreaterThan(beforeActivation);
   await expect(target.getByText("3", { exact: true })).toBeVisible();
   await expect(target.getByText("尚未上架", { exact: true })).toBeVisible();
-  await expect(pool.getByRole("combobox", { name: "售价对象" })).toHaveValue("");
-  await pool.getByRole("combobox", { name: "售价对象" }).selectOption(buyer.buyer_id);
-  await expect(target.getByText("限时促销价", { exact: true })).toBeVisible();
-  await expect(pool.getByText("默认跟随池价格", { exact: true })).toHaveCount(1);
-  expect(reads.some(url => url.searchParams.get("pool_id") === second.id && url.searchParams.get("buyer_id") === buyer.buyer_id &&
-    url.searchParams.get("price_summary") === "true")).toBe(true);
+  await expect(pool.getByRole("combobox", { name: "售价对象" })).toHaveCount(0);
+  await expect(pool.getByText("限时促销价", { exact: true })).toHaveCount(1);
+  expect(reads.every(url => !url.searchParams.has("buyer_id"))).toBe(true);
+  expect(reads.some(url => url.searchParams.get("pool_id") === second.id && url.searchParams.get("price_summary") === "true")).toBe(true);
   expect(reads.every(url => !url.searchParams.has("model_id"))).toBe(true);
   await pool.screenshot({ path: info.outputPath("pool-price-list-desktop.png") });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -428,22 +429,19 @@ test("shows scoped sale prices, restores the model list and locks a multiplier u
   const detail = page.getByRole("dialog", { name: "shared-chat" });
   await expect(detail).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(1);
-  await expect(detail.getByRole("combobox", { name: "定价对象" })).toHaveValue(buyer.buyer_id);
-  await expect(detail.getByText("继承池价格 × 0.8", { exact: true })).toBeVisible();
+  await expect(detail.getByRole("combobox", { name: "定价对象" })).toHaveCount(0);
+  await expect(detail.getByText("继承池价格 × 0.85", { exact: true })).toBeVisible();
   expect(reads.find(url => url.searchParams.has("model_id"))?.searchParams.get("model_id")).toBe(model.id);
   expect(await detail.evaluate(element => element.scrollTop)).toBe(0);
   await detail.getByRole("button", { name: "返回池内模型" }).click();
   await expect(open).toBeFocused();
-  await expect(pool.getByRole("combobox", { name: "售价对象" })).toHaveValue(buyer.buyer_id);
+  await expect(pool.getByRole("combobox", { name: "售价对象" })).toHaveCount(0);
   expect(await pool.evaluate(element => element.scrollTop)).toBe(scrollBeforeOpen);
 
-  await pool.getByRole("button", { name: "池设置" }).click();
   await pool.getByRole("button", { name: "设置池倍率" }).click();
   const form = page.getByRole("dialog", { name: "设置池倍率" });
-  await form.getByRole("checkbox", { name: buyer.name }).check();
-  await form.getByRole("checkbox", { name: "分别调整倍率" }).check();
-  await form.getByLabel("客户零售价 的倍率").fill("1.15");
-  await form.getByLabel("分销经营方 的倍率").fill("0.8");
+  await expect(form.getByRole("checkbox", { name: buyer.name })).toHaveCount(0);
+  await form.getByLabel("官方价倍率").fill("1.15");
   await form.getByRole("button", { name: "保存池倍率" }).click();
   try {
     await expect(form.getByRole("button", { name: "返回池内模型" })).toBeDisabled();
@@ -455,9 +453,9 @@ test("shows scoped sale prices, restores the model list and locks a multiplier u
   }
   await expect(form.getByText("操作已完成")).toBeVisible();
   await form.getByRole("button", { name: "返回池内模型" }).click();
-  await expect(pool.getByRole("button", { name: "池设置" })).toBeFocused();
+  await expect(pool.getByRole("button", { name: "设置池倍率" })).toBeFocused();
   expect(writes).toEqual([{ configuration: { action: "pool_pricing", pool_id: second.id, expected_version: 4,
-    targets: [{ multiplier: "1.15" }, { buyer_id: buyer.buyer_id, multiplier: "0.8" }] } }]);
+    targets: [{ multiplier: "1.15" }] } }]);
 });
 
 test("truncates pool introductions in aligned rows and shows the full text on a phone", async ({ page }, info) => {

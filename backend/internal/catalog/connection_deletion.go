@@ -154,7 +154,7 @@ func (s CommerceCatalog) planSupplierConnectionDeletion(ctx context.Context, act
 			Joins(`LEFT JOIN tokenhub_upstreams u ON u.public_model_id=m.id AND u.id NOT IN ?
 				AND COALESCE(u.definition->>'route_detached','false')='false'`, routeIDs).
 			Joins(`LEFT JOIN tokenhub_provider_credentials c ON c.id=u.definition->>'credential_id' AND c.provider_id=u.provider_id
-				AND c.enabled AND c.subscription_kind=COALESCE(u.definition->>'subscription_kind','')`).
+				AND c.enabled`).
 			Where("m.id IN ?", publicModelIDs).Group("m.id,p.id").Order("m.call_name,p.name,m.id").Find(&preview.PublicModels).Error; err != nil {
 			return supplierDeletionPlan{}, err
 		}
@@ -239,7 +239,7 @@ func (s CommerceCatalog) deleteSupplierConnection(ctx context.Context, plan supp
 		"DELETE FROM tokenhub_supplier_connection_models WHERE connection_id=?",
 		"DELETE FROM tokenhub_supplier_models WHERE definition->>'credential_id'=?",
 		"DELETE FROM tokenhub_supplier_connections WHERE credential_id=?",
-		"DELETE FROM tokenhub_provider_credentials WHERE id=? AND subscription_kind=''",
+		"DELETE FROM tokenhub_provider_credentials WHERE id=?",
 	} {
 		if err := db.Exec(statement, id).Error; err != nil {
 			return err

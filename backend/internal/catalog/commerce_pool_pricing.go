@@ -176,11 +176,6 @@ func (v PriceVersion) withOfficialPoolBase(official OfficialModelPrice, model st
 	return v
 }
 
-func (v PriceVersion) withProcurementPoolBase(scope PriceScope) PriceVersion {
-	v.Rule.Mode, v.Rule.Follow = "follow", &scope
-	return v
-}
-
 func (s CommerceCatalog) officialModelPrice(ctx context.Context, model string, at time.Time, excluded ...string) (OfficialModelPrice, error) {
 	var row catalogJSONRow
 	err := s.DB.WithContext(ctx).Table("tokenhub_official_model_prices").
@@ -214,24 +209,14 @@ func (s CommerceCatalog) inheritedPoolVersion(ctx context.Context, scope PriceSc
 	if err != nil {
 		return PriceVersion{}, err
 	}
-	if s.platform(scope.SellerID) {
-		official, err := s.officialModelPrice(ctx, model, at, excluded...)
-		if err != nil || official.ID == "" {
-			return PriceVersion{}, err
-		}
-		return version.withOfficialPoolBase(official, model), nil
+	if scope != s.ServiceScope() {
+		return PriceVersion{}, ErrCatalogForbidden
 	}
-	if s.Operators == nil {
-		return PriceVersion{}, nil
-	}
-	seller, err := s.Operators.CatalogOperator(ctx, scope.SellerID)
-	if err != nil {
+	official, err := s.officialModelPrice(ctx, model, at, excluded...)
+	if err != nil || official.ID == "" {
 		return PriceVersion{}, err
 	}
-	if seller.ParentID == "" {
-		return PriceVersion{}, nil
-	}
-	return version.withProcurementPoolBase(PriceScope{Kind: "supply", SellerID: seller.ParentID, BuyerID: scope.SellerID}), nil
+	return version.withOfficialPoolBase(official, model), nil
 }
 
 // ResolveInheritedPoolPrice excludes the current scope's own exceptions but
@@ -337,7 +322,7 @@ func (c ChangeController) PublishPoolPricesWithOfficialBases(ctx context.Context
 }
 
 func (c ChangeController) publishPoolPricing(ctx context.Context, actor, pool string, expected uint64, targets []PoolPriceTarget, prices []OfficialModelPrice, effective time.Time) (string, bool, error) {
-	if actor == "" || pool == "" || len(targets) == 0 || len(targets) > 200 || c.ValidateCoverage == nil {
+	if !c.Catalog.platform(actor) || pool == "" || len(targets) != 1 || targets[0].BuyerID != "" {
 		return "", false, ErrInvalidInput
 	}
 	now := c.now().Truncate(time.Microsecond)
@@ -395,16 +380,6 @@ func (c ChangeController) publishPoolPricing(ctx context.Context, actor, pool st
 				}
 				v.Rule.ModelMultipliers = maps.Clone(target.ModelMultipliers)
 			}
-			if !store.platform(actor) {
-				if store.Operators == nil {
-					return false, ErrCatalogForbidden
-				}
-				seller, err := store.Operators.CatalogOperator(ctx, actor)
-				if err != nil {
-					return false, err
-				}
-				v.Rule.Mode, v.Rule.Follow = "follow", &PriceScope{Kind: "supply", SellerID: seller.ParentID, BuyerID: actor}
-			}
 			if err = store.validatePriceScope(ctx, actor, v); err != nil {
 				return false, err
 			}
@@ -455,12 +430,12 @@ func (c ChangeController) publishPoolPricing(ctx context.Context, actor, pool st
 			}
 		}
 		for _, version := range notices {
-			if err := c.recordDerivedPriceChange(ctx, store, version, version.Official); err != nil {
+			if err := c.recordDerivedPriceChange(ctx, store, version); err != nil {
 				return false, err
 			}
 		}
 		resultID = notices[0].ID
-		return true, c.ValidateCoverage(ctx, store.DB, notices[0])
+		return true, nil
 	})
 	if err != nil || resultID == "" {
 		return pool, false, err
@@ -555,7 +530,7 @@ func (c ChangeController) RestorePoolPricing(ctx context.Context, actor, modelID
 }
 
 func (c ChangeController) InheritPoolPricing(ctx context.Context, actor, modelID string, expected uint64, buyers []string, effective time.Time) (string, bool, error) {
-	if len(buyers) == 0 || len(buyers) > 200 || modelID == "" || modelID == "*" || c.ValidateCoverage == nil {
+	if !c.Catalog.platform(actor) || len(buyers) != 1 || buyers[0] != "" || modelID == "" || modelID == "*" {
 		return modelID, false, ErrInvalidInput
 	}
 	now := c.now().Truncate(time.Microsecond)
@@ -624,14 +599,14 @@ func (c ChangeController) InheritPoolPricing(ctx context.Context, actor, modelID
 			}
 		}
 		for _, version := range versions {
-			if err := c.recordDerivedPriceChange(ctx, store, version, false); err != nil {
+			if err := c.recordDerivedPriceChange(ctx, store, version); err != nil {
 				return false, err
 			}
 		}
 		if len(versions) == 0 {
 			return false, nil
 		}
-		return true, c.ValidateCoverage(ctx, store.DB, versions[0])
+		return true, nil
 	})
 	if err != nil || len(versions) == 0 {
 		return modelID, false, err
@@ -657,7 +632,7 @@ func (s CommerceCatalog) inheritancePreservesPricedRoutes(ctx context.Context, m
 	}
 	for _, item := range model.Capabilities {
 		capability := model.billingProfile(item.Operation).Capability(item.Operation, false)
-		if !capabilityPriced(capability, inherited, nil) && capabilityPriced(capability, current, nil) {
+		if !capabilityPriced(capability, inherited) && capabilityPriced(capability, current) {
 			return false, nil
 		}
 	}
@@ -667,7 +642,7 @@ func (s CommerceCatalog) inheritancePreservesPricedRoutes(ctx context.Context, m
 // RefreshOfficialModelPrices reconciles complete rate books against the catalog
 // revision used to read model capabilities and route bindings.
 func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor string, expectedCatalogRevision uint64, prices []OfficialModelPrice) error {
-	if !c.Catalog.platform(actor) || c.ValidateCoverage == nil {
+	if !c.Catalog.platform(actor) {
 		return ErrCatalogForbidden
 	}
 	return c.Catalog.mutateIfChanged(ctx, func(store CommerceCatalog) (bool, error) {
@@ -811,7 +786,7 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 				return false, err
 			}
 			if changedExistingRates {
-				if err := c.recordDerivedPriceChange(ctx, store, version, true); err != nil {
+				if err := c.recordDerivedPriceChange(ctx, store, version); err != nil {
 					return false, err
 				}
 			}
@@ -820,13 +795,6 @@ func (c ChangeController) RefreshOfficialModelPrices(ctx context.Context, actor 
 			}
 			if version.EffectiveAt.After(now) && next == nil {
 				next = &version
-			}
-		}
-		for _, version := range []*PriceVersion{first, next} {
-			if version != nil {
-				if err := c.ValidateCoverage(ctx, store.DB, *version); err != nil {
-					return false, err
-				}
 			}
 		}
 		return verifiedSnapshotWritten || first != nil || next != nil, nil

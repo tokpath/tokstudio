@@ -68,7 +68,7 @@ func (a *Application) contractResource(c *gin.Context, op organization.Operator,
 		items = append(items, entity(row.ID, row.Status, 0, v))
 	}
 	p["title"] = "合作合同附件"
-	p["description"] = "可选上传合作合同，文件加密保存。先上传，再在建立合作或发布报价时选择；仅供货方和关联采购方可查看。实际供货金额、额度和退出规则以订单接受的报价为准。"
+	p["description"] = "合作合同加密保存，建立合作时可选择已上传的合同。仅供货方和关联采购方可查看。"
 	p["items"] = items
 	p["columns"] = []gin.H{col("filename", "合同文件", "text"), col("content_type", "格式", "text"), col("created_at", "上传时间", "datetime"), col("download_url", "查看合同", "link")}
 	p["operations"] = []operation{{Name: "upload", Label: "上传可选合作合同", Method: "POST", Path: base, Fields: []field{f("file", "PDF/PNG/JPEG合同（不超过10MiB）", "file")}}}

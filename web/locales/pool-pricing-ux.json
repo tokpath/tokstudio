@@ -1,36 +1,4 @@
 {
-  "以官方参考价为基准": {
-    "en": "Based on official reference prices",
-    "ja": "公式参考価格を基準にします",
-    "ru": "На основе официальных справочных цен",
-    "hi": "आधिकारिक संदर्भ कीमतों के आधार पर",
-    "ms": "Berdasarkan harga rujukan rasmi",
-    "th": "อ้างอิงราคาอย่างเป็นทางการ"
-  },
-  "以向上级采购该模型的单价为基准": {
-    "en": "Based on the unit price you pay your upstream supplier for each model",
-    "ja": "各モデルの上位事業者からの仕入単価を基準にします",
-    "ru": "На основе закупочной цены за единицу использования каждой модели у вышестоящего поставщика",
-    "hi": "हर मॉडल के लिए अपने आपूर्तिकर्ता को दी जाने वाली प्रति इकाई कीमत के आधार पर",
-    "ms": "Berdasarkan harga seunit yang anda bayar kepada pembekal huluan bagi setiap model",
-    "th": "อ้างอิงราคาต่อหน่วยที่คุณจ่ายให้ผู้จัดหาต้นทางสำหรับแต่ละโมเดล"
-  },
-  "共用倍率": {
-    "en": "Shared multiplier",
-    "ja": "共通倍率",
-    "ru": "Общий множитель",
-    "hi": "साझा गुणक",
-    "ms": "Pengganda bersama",
-    "th": "ตัวคูณร่วม"
-  },
-  "分别调整倍率": {
-    "en": "Adjust multipliers individually",
-    "ja": "倍率を個別に調整",
-    "ru": "Настроить множители по отдельности",
-    "hi": "गुणक अलग-अलग समायोजित करें",
-    "ms": "Laras pengganda secara berasingan",
-    "th": "ปรับตัวคูณแยกกัน"
-  },
   "授权选中下级": {
     "en": "Authorize selected buyers",
     "ja": "選択した下位事業者に許可",
@@ -206,14 +174,6 @@
     "hi": "लागू आधिकारिक संदर्भ कीमत उपलब्ध नहीं है",
     "ms": "Tiada harga rujukan rasmi yang terpakai",
     "th": "ยังไม่มีราคาอ้างอิงอย่างเป็นทางการที่ใช้ได้"
-  },
-  "缺少可用的上级采购价": {
-    "en": "No applicable upstream purchase price",
-    "ja": "適用できる上位事業者からの仕入価格がありません",
-    "ru": "Нет применимой закупочной цены у вышестоящего поставщика",
-    "hi": "आपूर्तिकर्ता से खरीद की लागू कीमत उपलब्ध नहीं है",
-    "ms": "Tiada harga belian huluan yang terpakai",
-    "th": "ยังไม่มีราคาจัดซื้อจากผู้จัดหาต้นทางที่ใช้ได้"
   },
   "计费项目有可用的基准价后，系统会按当前倍率自动计算。": {
     "en": "Prices are calculated automatically with the current multiplier once a base price covers the billing meters.",

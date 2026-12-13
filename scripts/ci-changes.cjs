@@ -37,9 +37,26 @@ function changes(base, head, capture = execFileSync) {
   }
 }
 
-module.exports = { classify, changes };
+// A lockfile fix can supersede a failed or cancelled release which also
+// changed the API. Its immediate parent is not a tested baseline in that case.
+function releaseChanges(env, capture = execFileSync) {
+  const {CI_BASE_SHA: base, CI_HEAD_SHA: head} = env;
+  const suites = changes(base, head, capture);
+  if (suites.backend && suites.frontend || env.GITHUB_EVENT_NAME !== 'push' ||
+      env.GITHUB_REF !== 'refs/heads/release/v0.1.0') return suites;
+  try {
+    const path = `repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=push&head_sha=${base}&branch=release%2Fv0.1.0&per_page=1`;
+    const {workflow_runs} = JSON.parse(capture('gh', ['api', path], {encoding: 'utf8', timeout: 15000}));
+    if (workflow_runs[0]?.head_sha === base && workflow_runs[0].conclusion === 'success') return suites;
+  } catch {
+    // Missing Actions history runs the full suite as well.
+  }
+  return {backend: true, frontend: true};
+}
+
+module.exports = { classify, changes, releaseChanges };
 if (require.main === module) {
-  const result = changes(process.env.CI_BASE_SHA, process.env.CI_HEAD_SHA);
+  const result = releaseChanges(process.env);
   for (const [key, value] of Object.entries(result)) {
     console.log(`${key}=${value}`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);

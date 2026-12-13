@@ -37585,416 +37585,318 @@
         "additionalProperties": true
       },
       "PublicContext": {
-        "type": "object",
-        "properties": {
-          "internal": {
-            "type": "boolean"
-          },
-          "monetary": {
+        "anyOf": [
+          {
             "type": "object",
             "properties": {
-              "currency": {
-                "type": "string"
-              },
-              "atg_per_unit": {
-                "type": "string",
-                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "unconfigured",
-                  "scheduled",
-                  "locked"
-                ]
-              },
-              "effective_at": {
-                "type": "string"
-              },
-              "version": {
-                "type": "integer"
-              },
-              "configured_by": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "currency",
-              "atg_per_unit",
-              "status",
-              "version"
-            ],
-            "additionalProperties": true
-          },
-          "brand": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "name": {
-                "type": "string"
-              },
-              "api_base_url": {
-                "type": "string"
-              },
-              "theme": {
+              "monetary": {
                 "type": "object",
                 "properties": {
-                  "primary_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "accent_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "background_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "text_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "logo_url": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "additionalProperties": true
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "api_base_url",
-              "theme"
-            ],
-            "additionalProperties": true
-          },
-          "operator": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "name": {
-                "type": "string"
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "platform",
-                  "oem",
-                  "channel"
-                ]
-              },
-              "partner_api": {
-                "type": "boolean"
-              },
-              "brand_id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "lifecycle": {
-                "type": "string"
-              },
-              "contact_email": {
-                "type": "string"
-              },
-              "legal_name": {
-                "type": "string"
-              },
-              "theme": {
-                "type": "object",
-                "properties": {
-                  "primary_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "accent_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "background_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "text_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "logo_url": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "additionalProperties": true
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "kind",
-              "brand_id"
-            ],
-            "additionalProperties": true
-          },
-          "brand_operator": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "name": {
-                "type": "string"
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "platform",
-                  "oem",
-                  "channel"
-                ]
-              },
-              "partner_api": {
-                "type": "boolean"
-              },
-              "brand_id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "lifecycle": {
-                "type": "string"
-              },
-              "contact_email": {
-                "type": "string"
-              },
-              "legal_name": {
-                "type": "string"
-              },
-              "theme": {
-                "type": "object",
-                "properties": {
-                  "primary_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "accent_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "background_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "text_color": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^#[\\da-fA-F]{6}$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "logo_url": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "additionalProperties": true
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "kind",
-              "brand_id"
-            ],
-            "additionalProperties": true
-          },
-          "theme": {
-            "type": "object",
-            "properties": {
-              "primary_color": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^#[\\da-fA-F]{6}$"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "accent_color": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^#[\\da-fA-F]{6}$"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "background_color": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^#[\\da-fA-F]{6}$"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "text_color": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^#[\\da-fA-F]{6}$"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "logo_url": {
-                "anyOf": [
-                  {
+                  "currency": {
                     "type": "string"
                   },
-                  {
-                    "type": "null"
+                  "atg_per_unit": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unconfigured",
+                      "scheduled",
+                      "locked"
+                    ]
+                  },
+                  "effective_at": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "configured_by": {
+                    "type": "string"
                   }
-                ]
+                },
+                "required": [
+                  "currency",
+                  "atg_per_unit",
+                  "status",
+                  "version"
+                ],
+                "additionalProperties": true
+              },
+              "brand": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "api_base_url": {
+                    "type": "string"
+                  },
+                  "theme": {
+                    "type": "object",
+                    "properties": {
+                      "primary_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "accent_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "background_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "logo_url": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "api_base_url",
+                  "theme"
+                ],
+                "additionalProperties": true
+              },
+              "availability": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "capability": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "next_action": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "capability",
+                    "enabled"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "internal": {
+                "const": true,
+                "type": "boolean"
+              },
+              "google_sign_in": {
+                "const": false,
+                "type": "boolean"
               }
             },
+            "required": [
+              "brand",
+              "availability",
+              "internal"
+            ],
             "additionalProperties": true
           },
-          "invitation": {
+          {
             "type": "object",
             "properties": {
-              "code": {
-                "type": "string"
+              "monetary": {
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "type": "string"
+                  },
+                  "atg_per_unit": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unconfigured",
+                      "scheduled",
+                      "locked"
+                    ]
+                  },
+                  "effective_at": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "configured_by": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "atg_per_unit",
+                  "status",
+                  "version"
+                ],
+                "additionalProperties": true
               },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "valid",
-                  "invalid",
-                  "disabled",
-                  "wrong_brand"
-                ]
+              "brand": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "api_base_url": {
+                    "type": "string"
+                  },
+                  "theme": {
+                    "type": "object",
+                    "properties": {
+                      "primary_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "accent_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "background_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "logo_url": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "api_base_url",
+                  "theme"
+                ],
+                "additionalProperties": true
               },
-              "type": {
-                "type": "string",
-                "enum": [
-                  "user",
-                  "channel"
-                ]
+              "availability": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "capability": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "next_action": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "capability",
+                    "enabled"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "internal": {
+                "const": false,
+                "type": "boolean"
               },
               "operator": {
                 "type": "object",
@@ -38099,59 +38001,324 @@
                 ],
                 "additionalProperties": true
               },
-              "inviter_display_name": {
-                "type": "string"
+              "brand_operator": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "platform",
+                      "oem",
+                      "channel"
+                    ]
+                  },
+                  "partner_api": {
+                    "type": "boolean"
+                  },
+                  "brand_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "lifecycle": {
+                    "type": "string"
+                  },
+                  "contact_email": {
+                    "type": "string"
+                  },
+                  "legal_name": {
+                    "type": "string"
+                  },
+                  "theme": {
+                    "type": "object",
+                    "properties": {
+                      "primary_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "accent_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "background_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "logo_url": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "kind",
+                  "brand_id"
+                ],
+                "additionalProperties": true
               },
-              "message": {
-                "type": "string"
+              "theme": {
+                "type": "object",
+                "properties": {
+                  "primary_color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[\\da-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "accent_color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[\\da-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "background_color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[\\da-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text_color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[\\da-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "logo_url": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              },
+              "invitation": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "disabled",
+                      "wrong_brand"
+                    ]
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "channel"
+                    ]
+                  },
+                  "operator": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "platform",
+                          "oem",
+                          "channel"
+                        ]
+                      },
+                      "partner_api": {
+                        "type": "boolean"
+                      },
+                      "brand_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "lifecycle": {
+                        "type": "string"
+                      },
+                      "contact_email": {
+                        "type": "string"
+                      },
+                      "legal_name": {
+                        "type": "string"
+                      },
+                      "theme": {
+                        "type": "object",
+                        "properties": {
+                          "primary_color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^#[\\da-fA-F]{6}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "accent_color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^#[\\da-fA-F]{6}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "background_color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^#[\\da-fA-F]{6}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "text_color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^#[\\da-fA-F]{6}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "logo_url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "kind",
+                      "brand_id"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "inviter_display_name": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "status"
+                ],
+                "additionalProperties": true
+              },
+              "google_sign_in": {
+                "type": "boolean"
+              },
+              "staff_recovery_url": {
+                "type": "string",
+                "format": "uri"
               }
             },
             "required": [
-              "code",
-              "status"
+              "brand",
+              "availability",
+              "operator",
+              "theme"
             ],
             "additionalProperties": true
-          },
-          "availability": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "capability": {
-                  "type": "string"
-                },
-                "enabled": {
-                  "type": "boolean"
-                },
-                "reason": {
-                  "type": "string"
-                },
-                "next_action": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "capability",
-                "enabled"
-              ],
-              "additionalProperties": true
-            }
-          },
-          "google_sign_in": {
-            "type": "boolean"
-          },
-          "staff_recovery_url": {
-            "type": "string",
-            "format": "uri"
           }
-        },
-        "required": [
-          "brand",
-          "operator",
-          "theme",
-          "availability"
-        ],
-        "additionalProperties": true
+        ]
       },
       "Session": {
         "oneOf": [

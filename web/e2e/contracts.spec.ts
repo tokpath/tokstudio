@@ -40,6 +40,48 @@ async function api(page: Page, session: unknown = customer) {
   });
 }
 
+test("internal host accepts the platform context and signs in staff without retail discovery", async ({ page }) => {
+  const platform = { id: "platform", name: "TokPath", api_base_url: "https://inner.example.test/v1", theme: { primary_color: "#2563eb" } };
+  const employee = { id: "staff-1", email: "staff@example.test", display_name: "Staff" };
+  const workspace = { operator: { id: "op-1", name: "Platform", kind: "platform", brand_id: platform.id }, permissions: ["*"] };
+  const staff = { kind: "staff", staff: employee, workspaces: [workspace], active_operator_id: workspace.operator.id };
+  let signedIn = false;
+  const unexpected: string[] = [];
+  await api(page, { kind: "anonymous" });
+  await page.route("**/api/v1/**", async route => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.pathname === "/api/v1/public/context" && !url.search) {
+      return route.fulfill({ json: {
+        internal: true, brand: platform, availability: [], google_sign_in: false,
+        monetary: { currency: "USD", atg_per_unit: "100", status: "locked", version: 1 },
+      } });
+    }
+    if (url.pathname === "/api/v1/auth/login") {
+      expect(request.postDataJSON()).toMatchObject({ email: employee.email, kind: "staff" });
+      signedIn = true;
+      return route.fulfill({ json: staff });
+    }
+    if (url.pathname === "/api/v1/auth/me" && signedIn) return route.fulfill({ json: staff });
+    if (/^\/api\/v1\/(public\/|auth\/(email|registrations|google))/.test(url.pathname)) unexpected.push(url.pathname);
+    return route.fallback();
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "平台管理" })).toBeVisible();
+  await expect(page.getByText("contract_mismatch", { exact: false })).toHaveCount(0);
+  await expect(page.locator('a[href="/models"], a[href="/workspace/buy"]')).toHaveCount(0);
+  await page.getByRole("main").getByRole("link", { name: "经营人员登录" }).click();
+  await expect(page.getByRole("heading", { name: "经营人员登录" })).toBeVisible();
+  await expect(page.locator('input[type="password"]')).toBeVisible();
+  await page.goto("/register?invite_code=BAD001");
+  await expect(page.getByRole("heading", { name: "经营人员登录" })).toBeVisible();
+  await expect(page.getByText(/登录或注册|新邮箱会收到验证码|探索模型与价格|邀请码/)).toHaveCount(0);
+  await page.getByLabel("邮箱", { exact: true }).fill(employee.email);
+  await page.locator('input[type="password"]').fill("synthetic-test-only");
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page).toHaveURL(/\/manage\/op-1\//);
+  expect(unexpected).toEqual([]);
+});
+
 test("shows every published pool on the homepage and opens the selected catalog without login", async ({ page }) => {
   await api(page, { kind: "anonymous" });
   const pools = Array.from({ length: 4 }, (_, index) => ({

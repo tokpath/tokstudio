@@ -72,9 +72,9 @@ export function PublicHome() {
 export function ModelsPage() {
   const {t}=useI18n();
   const {context}=useProduct();
-  if(context?.internal) return <PublicHome/>;
+  if (!context || context.internal) return <PublicHome/>;
   return <main className="mx-auto max-w-[1360px] px-5 py-8 lg:px-8">
-    <Heading eyebrow={context?.operator.name} title={t("模型与价格")} actions={<Button asChild variant="outline"><Link href="/workspace/buy">{t("购买 ATG")}</Link></Button>}/>
+    <Heading eyebrow={context.operator.name} title={t("模型与价格")} actions={<Button asChild variant="outline"><Link href="/workspace/buy">{t("购买 ATG")}</Link></Button>}/>
     <PublicPoolModelCatalog/>
   </main>
 }

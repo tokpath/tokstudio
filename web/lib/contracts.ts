@@ -23,14 +23,26 @@ export const OperatorSchema = z.object({ id: ID, name: z.string(), kind: z.enum(
 export const OperatorTransitionSchema=z.object({state:z.string(),brand_name:z.string(),takeover_id:ID,completed_at:z.string().optional()});
 export type Operator = z.infer<typeof OperatorSchema>;
 export const AvailabilitySchema = z.object({ capability: z.string(), enabled: z.boolean(), reason: z.string().optional(), next_action: z.string().optional() });
-export const PublicContextSchema = z.object({
-  internal:z.boolean().optional(),
+const SiteContextSchema = z.object({
   monetary: MonetarySchema.prefault(defaultMonetary),
-  brand: BrandSchema, operator: OperatorSchema, brand_operator: OperatorSchema.optional(), theme: ThemeSchema,
-  invitation: z.object({ code: z.string(), status: z.enum(["valid", "invalid", "disabled", "wrong_brand"]), type: z.enum(["user", "channel"]).optional(), operator: OperatorSchema.optional(), inviter_display_name: z.string().optional(), message: z.string().optional() }).optional(),
+  brand: BrandSchema,
   availability: z.array(AvailabilitySchema),
-  google_sign_in: z.boolean().optional(), staff_recovery_url: z.url().optional(),
 });
+export const PublicContextSchema = z.union([
+  SiteContextSchema.extend({
+    internal: z.literal(true),
+    google_sign_in: z.literal(false).optional(),
+  }),
+  SiteContextSchema.extend({
+    internal: z.literal(false).optional(),
+    operator: OperatorSchema,
+    brand_operator: OperatorSchema.optional(),
+    theme: ThemeSchema,
+    invitation: z.object({ code: z.string(), status: z.enum(["valid", "invalid", "disabled", "wrong_brand"]), type: z.enum(["user", "channel"]).optional(), operator: OperatorSchema.optional(), inviter_display_name: z.string().optional(), message: z.string().optional() }).optional(),
+    google_sign_in: z.boolean().optional(),
+    staff_recovery_url: z.url().optional(),
+  }),
+]);
 export type PublicContext = z.infer<typeof PublicContextSchema>;
 const PersonSchema = z.object({ id: ID, email: z.string(), display_name: z.string() });
 export const SessionSchema = z.discriminatedUnion("kind", [

@@ -80,13 +80,14 @@ export function ProductProvider({ children }: { children: ReactNode }) {
     void request("/api/v1/auth/language", CommandResultSchema, {method:"POST",body:{operator_id:mailOperator,language:locale},actionKey:newActionKey(),signal:controller.signal}).catch(() => {});
     return () => controller.abort();
   }, [mailRecipient, mailOperator, locale]);
-  const presentationOperator = current?.kind === "customer" ? current.operator : activeStaffWorkspace?.operator || context.data?.operator;
+  const retail = context.data?.internal ? undefined : context.data;
+  const presentationOperator = current?.kind === "customer" ? current.operator : activeStaffWorkspace?.operator || retail?.operator;
   // Staff may enter another brand's workspace through the shared login host.
   // Its session already carries that workspace's resolved brand/channel theme.
   const theme = ThemeSchema.parse(activeStaffWorkspace
-    ? activeStaffWorkspace.operator.theme ?? (activeStaffWorkspace.operator.brand_id === context.data?.brand.id ? context.data?.theme : {})
+    ? activeStaffWorkspace.operator.theme ?? (activeStaffWorkspace.operator.brand_id === context.data?.brand.id ? retail?.theme ?? context.data?.brand.theme ?? {} : {})
     : current?.kind === "customer" ? resolveTheme(current.brand.theme, current.operator.theme)
-    : resolveTheme(context.data?.brand.theme, context.data?.theme));
+    : resolveTheme(context.data?.brand.theme, retail?.theme));
   const style = useMemo(() => ({ ...(theme.primary_color ? { "--oem-brand": theme.primary_color, "--brand": theme.primary_color, "--brand-primary": theme.primary_color, "--on-brand": brandForeground(theme.primary_color), "--on-brand-press": brandForeground(theme.accent_color || "#2452ca"), "--brand-soft": `color-mix(in srgb, ${theme.primary_color} 12%, var(--canvas-raised))` } : {}), ...(theme.accent_color ? { "--oem-brand-press": theme.accent_color, "--brand-press": theme.accent_color, "--on-brand-press": brandForeground(theme.accent_color) } : {}), ...(theme.background_color ? { "--branding-background": theme.background_color } : {}), ...(theme.text_color ? { "--branding-text": theme.text_color } : {}) }) as CSSProperties, [theme.primary_color, theme.accent_color, theme.background_color, theme.text_color]);
   useEffect(() => {
     // Dialogs render under body, outside the page wrapper. Give them the same
@@ -118,17 +119,17 @@ export function ProductProvider({ children }: { children: ReactNode }) {
       <header className={insideWorkspace ? "th-app-header" : "border-b border-hairline bg-canvas-raised"}>
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 lg:px-8">
           <Link href="/" className="flex shrink-0 items-center gap-3 whitespace-nowrap font-semibold tracking-tight">{logo ? <img alt="" src={logo} className="h-8 w-8 object-contain" /> : <span className="grid size-8 place-items-center rounded-[10px] bg-brand text-sm text-on-brand shadow-sm">T</span>}<span>{presentationName}</span></Link>
-          {!internal && current?.kind!=="staff" && <nav aria-label={t("网站")} className={`${insideWorkspace ? "hidden xl:flex" : "order-3 flex w-full sm:order-none sm:w-auto"} items-center gap-5 whitespace-nowrap text-sm text-ink-secondary sm:flex-1`}>
+          {retail && current?.kind!=="staff" && <nav aria-label={t("网站")} className={`${insideWorkspace ? "hidden xl:flex" : "order-3 flex w-full sm:order-none sm:w-auto"} items-center gap-5 whitespace-nowrap text-sm text-ink-secondary sm:flex-1`}>
           <Link className="th-header-link" href="/models" aria-current={pathname === "/models" ? "page" : undefined}>{t("模型与价格")}</Link>
           <Link className="th-header-link" href="/workspace/buy" aria-current={pathname === "/workspace/buy" ? "page" : undefined}>{t("购买 ATG")}</Link></nav>}
-          {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><HeaderBalance/><Link className="hidden sm:inline" href="/workspace">{t("客户工作台")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.customer.display_name}</span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><Link href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.staff.display_name}</span><Logout /></div> : <Button asChild size="sm" className="ml-auto shrink-0"><Link href="/login">{t(internal?"经营人员登录":"登录或注册")}</Link></Button>}
+          {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><HeaderBalance/><Link className="hidden sm:inline" href="/workspace">{t("客户工作台")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.customer.display_name}</span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><Link href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.staff.display_name}</span><Logout /></div> : context.data && <Button asChild size="sm" className="ml-auto shrink-0"><Link href="/login">{t(internal?"经营人员登录":"登录或注册")}</Link></Button>}
           <LanguageControl /><ThemeControl />
         </div>
       </header>
       {context.isError && <div className="mx-auto max-w-[1500px] px-5 pt-4"><ErrorPanel error={context.error} retry={() => void context.refetch()} compact /></div>}
-      {!internal && context.data && !insideWorkspace && !authEntry && <SiteIdentity brandName={context.data.brand.name} operator={presentationOperator} />}
+      {retail && !insideWorkspace && !authEntry && <SiteIdentity brandName={retail.brand.name} operator={presentationOperator} />}
       <div id="site-content">{children}</div>
-      {!authEntry && <SiteFooter operator={presentationOperator} insideWorkspace={insideWorkspace} />}
+      {retail && !authEntry && <SiteFooter operator={presentationOperator} insideWorkspace={insideWorkspace} />}
     </div></MonetaryProvider>
   </Context.Provider>;
 }

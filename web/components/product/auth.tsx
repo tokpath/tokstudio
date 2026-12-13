@@ -5,14 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type ComponentProps, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { PublicContextSchema, RegistrationResultSchema, PasswordResetCodeResultSchema, EmailContinueResultSchema, LoginResultSchema, CommandResultSchema } from "@/lib/contracts";
+import { type PublicContext, PublicContextSchema, RegistrationResultSchema, PasswordResetCodeResultSchema, EmailContinueResultSchema, LoginResultSchema, CommandResultSchema } from "@/lib/contracts";
 import { authContinuation, safeCustomerNext, safeWorkspaceNext } from "@/lib/customer-next";
 import { canReadResource, canUseInvoiceWorkspace, operatorLanding } from "@/lib/navigation";
 import { passwordPolicy, validNewPassword } from "@/lib/password";
 import { APIError, request } from "@/lib/api-client";
 import { recordBrowserSession } from "@/lib/browser-session";
 import { useProduct } from "./context";
-import { ErrorPanel, Heading, Notice, useCommand } from "./shared";
+import { ErrorPanel, Heading, Loading, Notice, useCommand } from "./shared";
 import { SiteFooter, SiteIdentity } from "./site-identity";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -31,14 +31,24 @@ function storePendingCode(key: string, value?: PendingCode) {
   } catch { /* The current form remains usable when storage is unavailable. */ }
 }
 
-export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "forgot" | "reset" }) {
+type AuthMode = "login" | "register" | "verify" | "forgot" | "reset";
+
+export function AuthPage({ mode }: { mode: AuthMode }) {
+  const { context } = useProduct();
+  if (!context) return <main className="mx-auto max-w-lg px-5 py-12"><Loading /></main>;
+  const staffEntry = context.internal && (mode === "register" || mode === "verify");
+  return <AuthForm mode={staffEntry ? "login" : mode} context={context} />;
+}
+
+function AuthForm({ mode, context }: { mode: AuthMode; context: PublicContext }) {
   const { t } = useI18n();
   const router = useRouter(), search = useSearchParams(), queryClient = useQueryClient();
-  const { context } = useProduct();
+  const retail = context.internal ? undefined : context;
+  const staffLogin = context.internal && mode === "login";
   const [passwordStep, setPasswordStep] = useState<{ next?: string }>();
   const next = safeCustomerNext(search.get("next"));
   const workspaceNext = safeWorkspaceNext(passwordStep?.next ?? search.get("next"));
-  const invite = search.get("invite_code") || search.get("invite") || undefined;
+  const invite = context.internal ? undefined : search.get("invite_code") || search.get("invite") || undefined;
   const initialCode = (invite || "").trim().toUpperCase();
   const [editedCode, setEditedCode] = useState<{ initial: string; value: string }>();
   const code = editedCode?.initial === initialCode ? editedCode.value : initialCode;
@@ -46,7 +56,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
   const continueEmail = useCommand("/api/v1/auth/email/continue", EmailContinueResultSchema, "POST", { invalidateQueries: false });
   const login = useCommand("/api/v1/auth/login", LoginResultSchema, "POST", { invalidateQueries: false });
   const [choices, setChoices] = useState<string[]>([]);
-  const canRegister = mode === "register" || mode === "login";
+  const canRegister = !context.internal && (mode === "register" || mode === "login");
   const codeDeliveryPath = canRegister ? "/api/v1/auth/registrations" : "/api/v1/auth/password-resets";
   const send = useCommand(codeDeliveryPath, codeDeliverySchema, "POST", { invalidateQueries: false });
   const resend = useCommand(`${codeDeliveryPath}/resend`, codeDeliverySchema, "POST", { invalidateQueries: false });
@@ -58,8 +68,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
   const codeScope = canRegister ? initialCode : "";
   const [pendingCode, setPendingCode] = useState<PendingCode>();
   const delivery = codeStorageKey && pendingCode?.scope === codeScope ? pendingCode : undefined;
-  const emailEntry = mode === "login" && !delivery && !passwordStep;
-  const passwordLogin = mode === "login" && !delivery && !!passwordStep;
+  const emailEntry = !staffLogin && mode === "login" && !delivery && !passwordStep;
+  const passwordLogin = staffLogin || (mode === "login" && !delivery && !!passwordStep);
   const unifiedRegistration = mode === "login" && !!delivery;
   const editAttribution = (mode === "register" && !delivery) || unifiedRegistration;
   const [emailCode, setEmailCode] = useState("");
@@ -100,19 +110,19 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
 
   const attribution = useQuery({ queryKey: ["registration-context", code], queryFn: () => request(`/api/v1/public/context?invite_code=${encodeURIComponent(code)}`, PublicContextSchema), enabled: (editAttribution || emailEntry) && !!code });
   const title = {
-    login: unifiedRegistration ? t("创建客户账号") : passwordLogin ? t("登录你的空间") : t("登录或注册"),
+    login: staffLogin ? t("经营人员登录") : unifiedRegistration ? t("创建客户账号") : passwordLogin ? t("登录你的空间") : t("登录或注册"),
     register: delivery ? t("验证邮箱") : t("创建客户账号"),
     verify: t("验证邮箱"), forgot: delivery ? t("设置新密码") : t("找回密码"), reset: t("设置新密码"),
   }[mode];
   const action = delivery ? completion : emailEntry ? continueEmail : passwordLogin ? login : mode === "verify" ? verify : mode === "reset" ? reset : send;
-  const invitation = attribution.data?.invitation;
+  const invitation = attribution.data?.internal ? undefined : attribution.data?.invitation;
   const invitedOperator = !attribution.isError && invitation?.status === "valid" ? invitation.operator : undefined;
   const sentRegistration = resend.result ?? send.result;
   const verifiedOperator = delivery && sentRegistration && "operator" in sentRegistration ? sentRegistration.operator : undefined;
-  const targetOperator = delivery && !unifiedRegistration ? verifiedOperator : code ? invitedOperator : context?.brand_operator ?? context?.operator;
-  const displayedOperator = mode === "register" || unifiedRegistration || emailEntry && code ? targetOperator : context?.operator;
+  const targetOperator = delivery && !unifiedRegistration ? verifiedOperator : code ? invitedOperator : retail?.brand_operator ?? retail?.operator;
+  const displayedOperator = mode === "register" || unifiedRegistration || emailEntry && code ? targetOperator : retail?.operator;
   const registrationReady = !!targetOperator || send.unresolved;
-  const brandName = context?.brand.name ?? attribution.data?.brand.name;
+  const brandName = context.brand.name;
   const description = editAttribution ? t("正式注册完成后确定经营归属和邀请关系，请核对后再提交。")
     : delivery ? undefined
     : emailEntry ? t("输入邮箱继续。新邮箱会收到验证码。")
@@ -196,7 +206,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
         if (result?.kind === "registration") receiveCode(result);
         else if (result?.kind === "password") setPasswordStep({});
       } else if (passwordLogin) {
-        const result = await login.run({ kind, email, password });
+        const result = await login.run({ kind: staffLogin ? "staff" : kind, email, password });
         if (result?.kind === "workspace_choice") { setChoices(result.choices); setKind(undefined); }
         if (result && result.kind !== "anonymous" && result.kind !== "workspace_choice") {
           recordBrowserSession(queryClient, result);
@@ -255,12 +265,14 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
   const showInviteInput = editAttribution || emailEntry && (!!initialCode || continueEmail.error instanceof APIError && ["business_restricted", "invalid_invite_code"].includes(continueEmail.error.code));
   return <>
     {canRegister && brandName && <SiteIdentity brandName={brandName} operator={displayedOperator} />}
-    <main className="th-auth-layout"><aside className="th-auth-intro"><span aria-hidden="true" className="th-auth-mark">{(brandName || "TokenHub").slice(0, 1)}</span><p className="th-eyebrow mb-5 text-brand-emphasis">{brandName || "TokenHub"}</p><h2 className="text-[38px] font-semibold leading-[1.2] tracking-tight">{t("一个品牌入口，")}<br />{t("连接你的模型与应用。")}</h2><div className="mt-8 space-y-5">{[{ icon: Layers3, title: "一个额度池，多种模型" }, { icon: KeyRound, title: "为每个应用单独建 Key" }, { icon: ReceiptText, title: "从请求追溯每笔费用" }].map(item => <p key={item.title} className="flex items-center gap-3 text-sm text-ink-secondary"><item.icon className="size-4 text-brand-emphasis" />{t(item.title)}</p>)}</div><Link href="/models" className="mt-10 inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-emphasis">{t("探索模型与价格")}<ArrowUpRight className="size-4" /></Link></aside><div className="th-auth-card"><Card><Heading eyebrow={brandName} title={title} description={description} />
+    <main className={context.internal ? "mx-auto max-w-lg px-5 py-12 sm:py-20" : "th-auth-layout"}>
+      {!context.internal && <aside className="th-auth-intro"><span aria-hidden="true" className="th-auth-mark">{(brandName || "TokenHub").slice(0, 1)}</span><p className="th-eyebrow mb-5 text-brand-emphasis">{brandName || "TokenHub"}</p><h2 className="text-[38px] font-semibold leading-[1.2] tracking-tight">{t("一个品牌入口，")}<br />{t("连接你的模型与应用。")}</h2><div className="mt-8 space-y-5">{[{ icon: Layers3, title: "一个额度池，多种模型" }, { icon: KeyRound, title: "为每个应用单独建 Key" }, { icon: ReceiptText, title: "从请求追溯每笔费用" }].map(item => <p key={item.title} className="flex items-center gap-3 text-sm text-ink-secondary"><item.icon className="size-4 text-brand-emphasis" />{t(item.title)}</p>)}</div><Link href="/models" className="mt-10 inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-emphasis">{t("探索模型与价格")}<ArrowUpRight className="size-4" /></Link></aside>}
+      <div className="th-auth-card"><Card><Heading eyebrow={brandName} title={title} description={description} />
     {!delivery && context?.google_sign_in && canRegister && <div className="mb-6 space-y-3"><Button type="button" variant="outline" className="w-full" disabled={inputsLocked || (mode === "register" && !targetOperator)} onClick={async () => { const result = await google.run({ ...(code ? { invite_code: code } : {}), ...(next ? { next } : {}) }); if (result?.url) window.location.assign(result.url); }}>{google.busy ? t("正在前往 Google…") : t("使用 Google 账号继续")}</Button>{!!google.error && <ErrorPanel error={google.error} />}<p className="text-xs leading-6 text-ink-mute">{t("Google 登录只进入当前品牌。新账号按本页归属注册；已经用密码注册的邮箱仍使用密码登录。")}</p><div className="flex items-center gap-3 pt-2 text-[11px] text-ink-mute"><span className="h-px flex-1 bg-hairline" /><span>{t("使用邮箱继续")}</span><span className="h-px flex-1 bg-hairline" /></div></div>}
     {!completed && <form className="space-y-5" onSubmit={submit}>
       {passwordLogin && choices.length > 0 && <fieldset className="flex gap-4 rounded-control border border-hairline p-3 text-sm"><legend className="px-1 text-ink-mute">{t("此账号可进入两个空间，请选择本次要办理的业务")}</legend>{[["customer", t("客户服务")], ["staff", t("经营管理")]].filter(([value]) => choices.includes(value)).map(([value, label]) => <label key={value} className="flex items-center gap-2"><input type="radio" checked={kind === value} onChange={() => setKind(value as "customer" | "staff")} disabled={inputsLocked} />{t(label)}</label>)}</fieldset>}
       {!delivery && mode === "register" && <label className="block text-sm">{t("显示名称")}<Input value={name} onChange={e => setName(e.target.value)} autoComplete="nickname" required maxLength={80} disabled={inputsLocked} className="mt-2" /></label>}
-      {!delivery && (canRegister || mode === "forgot") && <label className="block text-sm">{t("邮箱")}<Input type="email" name="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete={mode === "login" ? "username" : "email"} readOnly={passwordLogin} required disabled={inputsLocked} className="mt-2" /></label>}
+      {!delivery && (canRegister || staffLogin || mode === "forgot") && <label className="block text-sm">{t("邮箱")}<Input type="email" name="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete={mode === "login" ? "username" : "email"} readOnly={passwordLogin && !staffLogin} required disabled={inputsLocked} className="mt-2" /></label>}
       {delivery && <>
         <div role="status"><Notice>{secondsLeft > 0 ? t("已发送验证码，请在5分钟内使用") : t("验证码已过期，请重新发送。")}</Notice></div>
         <p className="break-all text-sm text-ink-secondary">{t("邮箱：{email}", { email: delivery.email })}</p>
@@ -301,8 +313,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "verify" | "fo
       ? <button type="button" className="ml-2 underline" onClick={() => { editDetails(); setPasswordStep({ next: loginNext }); }}>{t("前往登录")}</button>
       : <Link href={authContinuation("/login", loginNext)} className="ml-2 underline">{t("前往登录")}</Link>}</Notice>}
     {reset.result && (mode === "reset" || mode === "forgot" && completed) && <Notice>{t(reset.result.message || "密码已更新。")}<Link href={authContinuation("/login", loginNext)} className="ml-2 underline">{t("重新登录")}</Link></Notice>}
-    {(emailEntry || passwordLogin) && <div className="mt-6 flex justify-between text-sm text-brand-emphasis"><Link href={authContinuation("/forgot-password", passwordStep?.next ?? next)}>{t("忘记密码")}</Link>{passwordLogin && <button type="button" onClick={editDetails} disabled={inputsLocked} className="underline">{t("返回修改邮箱")}</button>}</div>}
-    {mode === "forgot" && context?.staff_recovery_url && <a href={context.staff_recovery_url} className="mt-6 block text-sm text-brand-emphasis underline">{t("经营人员请到平台找回密码")}</a>}
+    {(emailEntry || passwordLogin) && <div className="mt-6 flex justify-between text-sm text-brand-emphasis"><Link href={authContinuation("/forgot-password", passwordStep?.next ?? next)}>{t("忘记密码")}</Link>{passwordLogin && !staffLogin && <button type="button" onClick={editDetails} disabled={inputsLocked} className="underline">{t("返回修改邮箱")}</button>}</div>}
+    {mode === "forgot" && retail?.staff_recovery_url && <a href={retail.staff_recovery_url} className="mt-6 block text-sm text-brand-emphasis underline">{t("经营人员请到平台找回密码")}</a>}
   </Card></div></main>
   {canRegister && <SiteFooter operator={displayedOperator} brandName={brandName} />}
   </>;

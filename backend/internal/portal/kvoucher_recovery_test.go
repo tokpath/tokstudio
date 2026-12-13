@@ -212,9 +212,17 @@ func TestPostgresKVoucherUnpaidReviewRetainsLaterTimelyReceipt(t *testing.T) {
 }
 
 func TestPostgresKVoucherSignedOrderWithoutMetadata(t *testing.T) {
+	for _, scenario := range []string{"order-no", "custom-direct"} {
+		t.Run(scenario, func(t *testing.T) { testKVoucherLateWebhook(t, scenario) })
+	}
+}
+func testKVoucherLateWebhook(t *testing.T, scenario string) {
 	var paid atomic.Bool
-	f, merchant, rule, _ := setupCheckoutWithLookup(t, "order-no", &paid, func() (string, time.Time) {
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, scenario, &paid, func() (string, time.Time) {
 		if paid.Load() {
+			if scenario == "custom-direct" {
+				return "payment_verified", time.Time{}
+			}
 			return "pins_loaded", time.Time{}
 		}
 		return "expired", time.Time{}
@@ -244,6 +252,11 @@ func TestPostgresKVoucherSignedOrderWithoutMetadata(t *testing.T) {
 		t.Fatal("callback alone booked a receipt", count, err)
 	}
 	paid.Store(true)
+	if scenario == "custom-direct" {
+		if _, err := f.a.Payments.Reconcile(ctx, op, merchant, id); !errors.Is(err, payments.ErrNotFinal) {
+			t.Fatal("polling alone established custom payment", err)
+		}
+	}
 	sendKVoucherWebhook(t, f, merchant, `{"event_id":"loaded","event":"order.pins_loaded","data":{"order_no":"B2B-1","currency":"MYR","amount":8.71}}`, http.StatusOK)
 	for _, event := range []string{"paid", "loaded"} {
 		if _, err := f.a.Payments.ProcessInbox(ctx, merchant, event); err != nil {
@@ -427,5 +440,39 @@ func TestPostgresKVoucherLateTimingEvidenceCannotReopenReservation(t *testing.T)
 	var order commerce.Order
 	if err := f.a.DB.Table("commerce_orders").Where("id=?", id).Take(&order).Error; err != nil || order.Status != "closed" || !order.ClosedForReservationExpiry || !order.ExternalAllocatedMoney.IsZero() {
 		t.Fatal("late evidence prolonged the reservation or allocated funds", order, err)
+	}
+}
+
+func TestPostgresKVoucherLiveCustomPayment(t *testing.T) {
+	var paid atomic.Bool
+	f, merchant, rule, _ := setupCheckoutWithLookup(t, "custom-direct", &paid, func() (string, time.Time) {
+		return "payment_verified", time.Time{}
+	})
+	ctx := t.Context()
+	status, out, _ := f.call(t, "POST", "/v1/me/topups", map[string]any{"amount_money": "2", "external_method_id": merchant, "fee_rule_id": rule}, "")
+	mustOK(t, status, out)
+	id := out["id"].(string)
+	for _, tc := range []struct {
+		event, kind, amount string
+		want                error
+	}{
+		{"completed", "order.completed", "8.71", payments.ErrNotFinal},
+		{"wrong", "order.payment_verified", "8.33", payments.ErrConflict},
+		{"paid", "order.payment_verified", "8.71", nil},
+		{"retry", "order.payment_verified", "8.71", nil},
+	} {
+		body := fmt.Sprintf(`{"event_id":%q,"event":%q,"data":{"order_no":"B2B-1","amount":%s,"currency":"MYR","payment_ref":"fixture-ref"}}`, tc.event, tc.kind, tc.amount)
+		sendKVoucherWebhook(t, f, merchant, body, http.StatusOK)
+		if _, err := f.a.Payments.ProcessInbox(ctx, merchant, tc.event); !errors.Is(err, tc.want) {
+			t.Fatal(tc.event, err)
+		}
+	}
+	if err := f.a.RunDeliveryJobs(ctx, "custom-payment", 10); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := f.a.DB.Raw(`SELECT count(*) FROM commerce_orders o JOIN commerce_receipts r ON r.verified_order_id=o.id
+ WHERE o.id=? AND o.status='completed' AND r.original_amount='8.33' AND r.allocated_money=2.04`, id).Row().Scan(&count); err != nil || count != 1 {
+		t.Fatal("expected one delivered order funded by the custom subtotal", count, err)
 	}
 }

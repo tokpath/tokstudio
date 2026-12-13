@@ -365,3 +365,46 @@ func TestGkashFormDecodesStringsAndPreservesNumericFieldText(t *testing.T) {
 		}
 	}
 }
+
+func TestKVoucherLiveCustomPaymentVerification(t *testing.T) {
+	const query = `{"id":67,"order_no":"B2B-1","currency":"MYR","payment_ref":"fixture","status":"payment_verified","metadata":{"order_ref":"local"},"items":[{"custom":true,"denomination":41.50,"qty":1}],"subtotal":41.50,"total_fees":1.91,"total_amount":43.41}`
+	var order kvoucherOrder
+	if err := json.Unmarshal([]byte(query), &order); err != nil {
+		t.Fatal(err)
+	}
+	m := Merchant{ID: "merchant", OperatorID: "operator", Driver: "kvoucher"}
+	o := paymentTestOrder(m, "MYR")
+	o.ID, o.ProviderID, o.kvoucherOrderNo = "local", "67", "B2B-1"
+	o.Money.Amount = ledger.MustDecimal("41.50")
+	o.kvoucherCheckoutTotal = &Money{Currency: "MYR", Amount: ledger.MustDecimal("43.41")}
+	for _, tc := range []struct {
+		name, event, amount, ref, fees string
+		want                           error
+	}{
+		{"verified", "order.payment_verified", "43.41", "fixture", "1.91", nil},
+		{"no event", "", "", "", "1.91", ErrNotFinal},
+		{"other receipt", "order.completed", "43.41", "", "1.91", ErrNotFinal},
+		{"face as total", "order.payment_verified", "41.5", "", "1.91", ErrConflict},
+		{"wrong fee", "order.payment_verified", "43.41", "", "0.91", ErrConflict},
+		{"wrong reference", "order.payment_verified", "43.41", "other", "1.91", ErrConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := o
+			if tc.event != "" {
+				input.kvoucherVerification = &kvoucherVerification{Event: tc.event, Amount: tc.amount}
+				if tc.ref != "" {
+					input.kvoucherVerification.PaymentRefHash = fingerprint(tc.ref)
+				}
+			}
+			result := order
+			result.Fees = json.Number(tc.fees)
+			fact, err := result.customReceipt(m, input, input.Money.Amount)
+			if !errors.Is(err, tc.want) {
+				t.Fatal(err)
+			}
+			if err == nil && (!fact.Verified() || fact.Money.Amount.String() != "41.5" || fact.MerchantNet != nil || fact.OccurredAt != nil || bytes.Contains(fact.Evidence, []byte("fixture"))) {
+				t.Fatal(fact)
+			}
+		})
+	}
+}

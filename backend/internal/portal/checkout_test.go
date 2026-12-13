@@ -49,10 +49,14 @@ func setupCheckoutWithLookup(t *testing.T, scenario string, paid *atomic.Bool, l
 	}
 	calls := &atomic.Int32{}
 	var signedForms atomic.Int32
+	var customRef atomic.Value
 	var usedCarts sync.Map
 	var upstream *httptest.Server
 	upstream = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if scenario == "custom-direct" && strings.Contains(r.URL.Path, "/stock/") {
+			t.Error("custom payment used stock")
+		}
 		switch r.URL.Path {
 		case "/api/kv/merchant/v1/webhooks":
 			if r.Method == http.MethodGet {
@@ -70,7 +74,16 @@ func setupCheckoutWithLookup(t *testing.T, scenario string, paid *atomic.Bool, l
 			_, _ = w.Write([]byte(`{"base":"MYR","rates":{"USD":0.245}}`))
 		case "/api/kv/merchant/v1/orders":
 			calls.Add(1)
-			if scenario == "order-no" {
+			if scenario == "custom-direct" {
+				var body struct {
+					Metadata map[string]string `json:"metadata"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+				}
+				customRef.Store(body.Metadata["order_ref"])
+			}
+			if scenario == "order-no" || scenario == "custom-direct" {
 				_, _ = w.Write([]byte(`{"ok":true,"data":{"order":{"id":51,"order_no":"B2B-1","status":"pending_payment"}}}`))
 				return
 			}
@@ -113,6 +126,12 @@ func setupCheckoutWithLookup(t *testing.T, scenario string, paid *atomic.Bool, l
 				}
 			}
 			order := map[string]any{"id": 51, "order_no": "B2B-1", "status": status, "items": []map[string]any{{"denomination": 8.33, "qty": 1}}, "status_timeline": timeline}
+			if scenario == "custom-direct" {
+				order["items"] = []map[string]any{{"custom": true, "denomination": 8.33, "qty": 1}}
+				order["metadata"] = map[string]any{"order_ref": customRef.Load()}
+				order["currency"], order["payment_ref"] = "MYR", "fixture-ref"
+				order["subtotal"], order["total_fees"], order["total_amount"] = 8.33, 0.38, 8.71
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": map[string]any{"order": order}})
 		case "/api/kv/merchant/v1/stock/redeemed":
 			_, _ = w.Write([]byte(`{"ok":true,"data":{"items":[]}}`))

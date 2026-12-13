@@ -118,7 +118,10 @@ type Merchant struct {
 	APIBaseURL string `json:"api_base_url,omitempty"`
 }
 type Order struct {
-	kvoucherOrderNo string
+	kvoucherOrderNo       string
+	kvoucherCheckoutTotal *Money
+	kvoucherVerification  *kvoucherVerification
+
 	FeeQuote        *paymentmethods.Quote `json:"fee_quote,omitempty"`
 	PaymentQuote    *PaymentQuote         `json:"payment_quote,omitempty"`
 	ID              string                `json:"id"`
@@ -206,6 +209,8 @@ type Webhook struct {
 	ReceivedAt time.Time
 }
 type Hint struct {
+	KVoucherVerification *kvoucherVerification `json:"kvoucher_verification,omitempty"`
+
 	EventID           string     `json:"event_id"`
 	Kind              string     `json:"kind"`
 	OrderID           string     `json:"order_id,omitempty"`

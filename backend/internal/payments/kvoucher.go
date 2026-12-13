@@ -100,14 +100,27 @@ func (k KVoucher) create(ctx context.Context, m Merchant, o Order, saveOrder fun
 	return checkout, nil
 }
 
+// Persist only the signed payment information needed to cross-check the
+// independent order lookup. A generic receipt hint is insufficient.
+type kvoucherVerification struct {
+	Event          string `json:"event"`
+	Amount         string `json:"amount,omitempty"`
+	PaymentRefHash string `json:"payment_ref_hash,omitempty"`
+}
+
 type kvoucherOrder struct {
-	ID       json.Number                `json:"id"`
-	OrderNo  string                     `json:"order_no"`
-	Status   string                     `json:"status"`
-	Currency string                     `json:"currency"`
-	Metadata map[string]json.RawMessage `json:"metadata"`
-	Timeline json.RawMessage            `json:"status_timeline"`
-	Items    []struct {
+	Subtotal   json.Number                `json:"subtotal"`
+	Fees       json.Number                `json:"total_fees"`
+	Total      json.Number                `json:"total_amount"`
+	PaymentRef string                     `json:"payment_ref"`
+	ID         json.Number                `json:"id"`
+	OrderNo    string                     `json:"order_no"`
+	Status     string                     `json:"status"`
+	Currency   string                     `json:"currency"`
+	Metadata   map[string]json.RawMessage `json:"metadata"`
+	Timeline   json.RawMessage            `json:"status_timeline"`
+	Items      []struct {
+		Custom       bool        `json:"custom"`
 		Denomination json.Number `json:"denomination"`
 		Qty          int         `json:"qty"`
 	} `json:"items"`
@@ -241,12 +254,19 @@ func (k KVoucher) Lookup(ctx context.Context, m Merchant, o Order) (Fact, error)
 	if e = order.terminalOutcome(); e != nil {
 		return Fact{}, e
 	}
+	var sandbox bool
 	switch order.Status {
 	case "payment_verified", "pins_loaded", "completed":
+		if len(order.Items) == 1 && order.Items[0].Custom {
+			sandbox, e = k.sandbox(ctx, m)
+			if e != nil {
+				return Fact{}, e
+			}
+		}
 	case "pending_payment", "payment_submitted":
 		// A live Gkash payment moves the order out of these states before a code exists.
 		// The sandbox never does that: it issues a dummy code without a completed payment.
-		sandbox, e := k.sandbox(ctx, m)
+		sandbox, e = k.sandbox(ctx, m)
 		if e != nil {
 			return Fact{}, e
 		}
@@ -262,6 +282,9 @@ func (k KVoucher) Lookup(ctx context.Context, m Merchant, o Order) (Fact, error)
 	amount, e := order.denominationFor(o)
 	if e != nil {
 		return Fact{}, e
+	}
+	if order.Items[0].Custom && !sandbox {
+		return order.customReceipt(m, o, amount)
 	}
 	pins, e := k.pins(ctx, m, o.ID, order.Items[0].Denomination.String(), order.Items[0].Qty)
 	if e != nil {
@@ -298,6 +321,39 @@ func (k KVoucher) Lookup(ctx context.Context, m Merchant, o Order) (Fact, error)
 	// KVoucher is an agreed exception: receipt is the voucher asset itself.
 	// Its later redemption is outside this system, not an inferred cash payout.
 	fact.MerchantNet = &gross
+	return fact, err
+}
+
+// Live custom GKash orders have no PIN. Match the face value to the order
+// and the fee-inclusive total to the signed checkout. Neither is a payout.
+func (order kvoucherOrder) customReceipt(m Merchant, o Order, amount ledger.Decimal) (Fact, error) {
+	v := o.kvoucherVerification
+	if v == nil || v.Event != "order.payment_verified" || (order.Status != "payment_verified" && order.Status != "completed") {
+		return Fact{}, ErrNotFinal
+	}
+	if o.kvoucherOrderNo == "" || order.Metadata["order_ref"] == nil || order.Currency != "MYR" || strings.TrimSpace(order.PaymentRef) == "" ||
+		(v.PaymentRefHash != "" && fingerprint(order.PaymentRef) != v.PaymentRefHash) {
+		return Fact{}, ErrConflict
+	}
+	subtotal, e1 := ledger.ParseDecimal(order.Subtotal.String())
+	fees, e2 := ledger.ParseDecimal(order.Fees.String())
+	total, e3 := ledger.ParseDecimal(order.Total.String())
+	checkout := o.kvoucherCheckoutTotal
+	if e1 != nil || e2 != nil || e3 != nil || fees.Sign() < 0 || subtotal.Cmp(amount) != 0 || subtotal.Add(fees).Cmp(total) != 0 ||
+		checkout == nil || checkout.Currency != "MYR" || checkout.Amount.Cmp(total) != 0 || (v.Amount != "" && v.Amount != total.String()) {
+		return Fact{}, ErrConflict
+	}
+	if _, err := checkout.Minor(2); err != nil {
+		return Fact{}, ErrConflict
+	}
+	evidence := map[string]any{"kvoucher_order_id": order.ID.String(), "kvoucher_order_no": order.OrderNo, "status": order.Status,
+		"event": v.Event, "custom": true, "payer_total_myr": total.String(), "payer_fees_myr": fees.String(), "subtotal_myr": subtotal.String()}
+	verifiedAt := order.firstPaymentVerification(o)
+	if !verifiedAt.IsZero() {
+		evidence["provider_payment_verified_at"] = verifiedAt
+	}
+	fact, err := receiptFact(m, o, order.ID.String(), Money{Currency: "MYR", Amount: amount}, nil, evidence)
+	fact.verifiedObservation = verifiedAt
 	return fact, err
 }
 
@@ -376,10 +432,12 @@ func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, e
 		EventID string `json:"event_id"`
 		Event   string `json:"event"`
 		Data    struct {
-			ID       json.Number `json:"id"`
-			OrderNo  string      `json:"order_no"`
-			Currency string      `json:"currency"`
-			Metadata struct {
+			Amount     json.Number `json:"amount"`
+			PaymentRef string      `json:"payment_ref"`
+			ID         json.Number `json:"id"`
+			OrderNo    string      `json:"order_no"`
+			Currency   string      `json:"currency"`
+			Metadata   struct {
 				OrderRef string `json:"order_ref"`
 			} `json:"metadata"`
 		} `json:"data"`
@@ -402,7 +460,7 @@ func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, e
 		return hint, nil
 	}
 	// KVoucher sends the public order number and the payer total (including
-	// fees). Only the worker's order lookup and voucher establish a receipt.
+	// fees). The worker verifies the original order before booking a receipt.
 	hint.ReferenceID = event.Data.OrderNo
 	hint.OrderID = event.Data.Metadata.OrderRef
 	if event.Data.Currency != "" && event.Data.Currency != "MYR" {
@@ -410,6 +468,20 @@ func (KVoucher) VerifyWebhook(_ context.Context, m Merchant, w Webhook) (Hint, e
 	}
 	if hint.ReferenceID == "" && (hint.ProviderID == "" || hint.OrderID == "") {
 		return Hint{}, ErrInvalid
+	}
+	if event.Event == "order.payment_verified" {
+		v := &kvoucherVerification{Event: event.Event}
+		if event.Data.Amount != "" {
+			amount, err := ledger.ParseDecimal(event.Data.Amount.String())
+			if err != nil || amount.Sign() <= 0 || event.Data.Currency != "MYR" {
+				return Hint{}, ErrInvalid
+			}
+			v.Amount = amount.String()
+		}
+		if event.Data.PaymentRef != "" {
+			v.PaymentRefHash = fingerprint(event.Data.PaymentRef)
+		}
+		hint.KVoucherVerification = v
 	}
 	return hint, nil
 }
@@ -569,12 +641,12 @@ func (k KVoucher) sandbox(ctx context.Context, m Merchant) (bool, error) {
 		return false, e
 	}
 	var account struct {
-		Test bool `json:"is_test_mode"`
+		Test *bool `json:"is_test_mode"`
 	}
-	if json.Unmarshal(raw, &account) != nil {
+	if json.Unmarshal(raw, &account) != nil || account.Test == nil {
 		return false, ErrProvider
 	}
-	return account.Test, nil
+	return *account.Test, nil
 }
 func (k KVoucher) usdPerMYR(ctx context.Context, m Merchant) (ledger.Decimal, error) {
 	origin, e := k.origin(m)

@@ -500,6 +500,15 @@ func (s *Service) loadOrder(ctx context.Context, m Merchant, id string) (Order, 
 	}
 	o.ProviderID = row.ProviderID
 	o.kvoucherOrderNo = row.KVoucherOrderNo
+	if m.Driver == "kvoucher" && row.CheckoutCiphertext != "" {
+		var c storedCheckout
+		if err := s.open(row.CheckoutCiphertext, &c); err != nil {
+			return o, err
+		}
+		if c.ProviderID == o.ProviderID && c.KVoucherSingleUse && !c.KVoucherFormPending && len(c.FormFields) > 0 {
+			o.kvoucherCheckoutTotal = c.PayMoney
+		}
+	}
 	return o, nil
 }
 
@@ -757,6 +766,11 @@ func (s *Service) ProcessInbox(ctx context.Context, merchant, eventID string) (F
 		return Fact{}, ErrUnsupported
 	}
 	return s.withKVoucherLookup(ctx, m, o, func(s *Service) (Fact, error) {
+		// Only authenticated inbox events may authorize a voucherless checkout.
+		if m.Driver == "kvoucher" && hint.Kind == "receipt" && hint.Final && hint.PaymentObserved &&
+			hint.EventID == eventID && hint.ReferenceID != "" && hint.ReferenceID == o.kvoucherOrderNo {
+			o.kvoucherVerification = hint.KVoucherVerification
+		}
 		return s.processPaymentHint(ctx, d, m, o, hint, inbox.ReceivedAt)
 	})
 }

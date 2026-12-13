@@ -132,7 +132,7 @@ func (s *billingStream) measure(ctx context.Context, b *Bifrost, chunk *schemas.
 		for _, image := range s.images {
 			images = append(images, image)
 		}
-		response := &schemas.BifrostImageGenerationResponse{Data: images, Usage: image.Usage}
+		response := &schemas.BifrostImageGenerationResponse{Data: images, Usage: image.Usage, ExtraFields: image.ExtraFields}
 		return extractBilledUsage(b.measurableResponse(ctx, response, c), c, r)
 	}
 	if speech := chunk.BifrostSpeechStreamResponse; speech != nil {

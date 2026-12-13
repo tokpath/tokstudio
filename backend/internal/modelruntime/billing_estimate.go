@@ -64,7 +64,11 @@ func EstimateUsage(c Capability, r Request) map[string]string {
 					if strings.HasPrefix(component.Key, "cache") {
 						q = new(big.Rat)
 					} else if direction == "output" {
-						if limit.Sign() > 0 && (r.ClientProtocol == "" || limit.Cmp(q) < 0) {
+						// Image endpoints return pictures. Optional text counters are
+						// settled when reported, not reserved as a full chat reply.
+						if r.Operation.IsImage() && item.Modality == "text" && c.Billing.Has("output", "image", "images") {
+							q = new(big.Rat)
+						} else if limit.Sign() > 0 && (r.ClientProtocol == "" || limit.Cmp(q) < 0) {
 							q = new(big.Rat).Mul(limit, count)
 						}
 					} else if item.Modality == "text" || len(layout.kinds()) <= 1 && len(layout.text) > 0 {

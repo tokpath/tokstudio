@@ -19,15 +19,32 @@ func extractBilledUsage(response any, c Capability, r Request) Usage {
 	if c.Billing == nil {
 		return extractUsage(response, c)
 	}
-	raw, e := json.Marshal(response)
-	if e != nil {
-		return Usage{Source: "unknown"}
+	raw, ok := response.(json.RawMessage)
+	if !ok {
+		var err error
+		raw, err = json.Marshal(response)
+		if err != nil {
+			return Usage{Source: "unknown"}
+		}
 	}
 	var body map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if decoder.Decode(&body) != nil {
 		return Usage{Source: "unknown"}
+	}
+	if c.countsImages() {
+		// Some providers leave empty entries for images they did not create.
+		if data, ok := body["data"].([]any); ok {
+			valid := data[:0]
+			for _, entry := range data {
+				if _, ok := imageEntry(entry); ok {
+					valid = append(valid, entry)
+				}
+			}
+			body["data"] = valid
+		}
+		return measureBilledUsage(response, c, r, body, countedImageTokens(body))
 	}
 	var nativeDetails map[string]any
 	var anthropic anthropicCacheEvidence
@@ -39,6 +56,8 @@ func extractBilledUsage(response any, c Capability, r Request) Usage {
 
 func measureBilledUsage(response any, c Capability, r Request, body map[string]any, tokens tokenFacts) Usage {
 	facts := map[string]*big.Rat{}
+	source := UsageSourceNormalized
+	countImages := c.countsImages()
 	var fallback map[string]string
 	for _, direction := range []string{"input", "output"} {
 		for _, item := range c.Billing.Items(direction) {
@@ -46,13 +65,24 @@ func measureBilledUsage(response any, c Capability, r Request, body map[string]a
 				facts[component.Key] = new(big.Rat)
 			}
 			if item.Template == "tokens" {
-				total, cache := tokens.part(direction, item.Modality, r, body)
-				if total == nil {
-					return Usage{Source: "unknown"}
+				var total, cache *big.Rat
+				if countImages && item.Modality == "text" {
+					total, cache = tokens.imageTextPart(direction, r, body)
+				} else {
+					total, cache = tokens.part(direction, item.Modality, r, body)
+				}
+				if total == nil || direction == "input" && (cache == nil || total.Cmp(cache) < 0) {
+					if !countImages {
+						return Usage{Source: "unknown"}
+					}
+					// Only this subtotal is missing. Preserve measured images
+					// and any other independently verified token counters.
+					source = EstimatedUsage
+					continue
 				}
 				if direction == "input" {
-					if cache == nil || total.Cmp(cache) < 0 {
-						return Usage{Source: "unknown"}
+					if countImages && !tokens.inputVerified {
+						source = EstimatedUsage
 					}
 					total = new(big.Rat).Sub(total, cache)
 					facts[item.cacheReadKey()] = cache
@@ -175,26 +205,39 @@ func measureBilledUsage(response any, c Capability, r Request, body map[string]a
 	if tokens.inputVerified {
 		inputTokens = tokens.input.FloatString(0)
 	}
-	return Usage{Reliable: true, Source: UsageSourceNormalized, Measurements: measurements, Evidence: encoded, InputTokens: inputTokens, CacheWriteFallback: fallback}
+	return Usage{Reliable: true, Source: source, Measurements: measurements, Evidence: encoded, InputTokens: inputTokens, CacheWriteFallback: fallback}
 }
+
+// An already verified streaming frame retains dimensions only. No encoded
+// image is held in memory between events just to count it at settlement.
+type imageSize struct{ w, h int }
+
+func imageEntry(raw any) (map[string]any, bool) {
+	entry, _ := raw.(map[string]any)
+	address, _ := entry["url"].(string)
+	encoded, _ := entry["b64_json"].(string)
+	return entry, strings.TrimSpace(address) != "" || strings.TrimSpace(encoded) != ""
+}
+
 func imageOutputFacts(item BillingItem, r Request, body map[string]any, facts map[string]*big.Rat) bool {
 	data, ok := outputImages(body)
-	if !ok {
+	if !ok || r.Operation.IsImage() && len(data) == 0 {
 		return false
 	}
 	for _, raw := range data {
-		entry, ok := raw.(map[string]any)
-		if !ok {
-			return false
-		}
-		address, _ := entry["url"].(string)
-		encoded, _ := entry["b64_json"].(string)
-		if strings.TrimSpace(address) == "" && strings.TrimSpace(encoded) == "" {
-			return false
+		size, streamed := raw.(imageSize)
+		if !streamed {
+			entry, ok := imageEntry(raw)
+			if !ok {
+				return false
+			}
+			if item.Template == "megapixels" || len(item.Variants) > 0 {
+				size.w, size.h = imageDimensions(entry)
+			}
 		}
 		quantity := big.NewRat(1, 1)
 		selector := r.Params
-		w, h := imageDimensions(entry)
+		w, h := size.w, size.h
 		if item.Template == "megapixels" {
 			if w <= 0 || h <= 0 {
 				return false

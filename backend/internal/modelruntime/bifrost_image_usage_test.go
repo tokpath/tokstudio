@@ -61,6 +61,17 @@ func TestBifrostImageEditPreservesNativeCacheMeasurements(t *testing.T) {
 			}
 			assertCacheUsage(t, out.Usage, tc.want)
 			checkOutput(out.Output)
+
+			if tc.stream {
+				// The adapter must also retain that cache split when only
+				// text uses tokens and the two pictures are billed by count.
+				a.Capability = countedImageProfile().Capability(ImageEdit, true)
+				result, err := newTestRuntime(t).Execute(t.Context(), a, r, func(context.Context, Event) error { return nil })
+				if err != nil {
+					t.Fatal(err)
+				}
+				checkCountedImages(t, result.Usage, UsageSourceNormalized, 1, 1, 8, 2, 0)
+			}
 		})
 	}
 }

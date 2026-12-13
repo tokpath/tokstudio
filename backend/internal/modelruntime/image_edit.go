@@ -40,14 +40,16 @@ func decodeImageEdit(fields map[string]json.RawMessage) (json.RawMessage, error)
 		if json.Unmarshal(raw, &image) != nil {
 			return nil, ErrInvalidRequest
 		}
-		var alias struct {
-			ImageURL string `json:"image_url"`
-		}
-		if bytes.TrimSpace(raw)[0] == '{' && json.Unmarshal(raw, &alias) == nil && alias.ImageURL != "" {
-			if len(image.Image) > 0 || image.URL != "" {
+		// Bifrost maps both URL spellings into ImageInput.URL. Only an
+		// object containing both aliases is ambiguous.
+		if image.URL != "" && bytes.TrimSpace(raw)[0] == '{' {
+			var urls struct {
+				URL      string `json:"url"`
+				ImageURL string `json:"image_url"`
+			}
+			if json.Unmarshal(raw, &urls) != nil || urls.URL != "" && urls.ImageURL != "" {
 				return nil, ErrInvalidRequest
 			}
-			image.URL = alias.ImageURL
 		}
 		if image.URL != "" && len(image.Image) > 0 || image.URL == "" && len(image.Image) == 0 {
 			return nil, ErrInvalidRequest

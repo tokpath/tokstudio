@@ -65,9 +65,12 @@ func (b *Bifrost) direct(ctx context.Context, bc *schemas.BifrostContext, a Atte
 		out.State = "completed"
 		return out, nil
 	}
-	meter := directMeter{}
-	meter.observe(res.Body)
-	out.Usage = meter.usage(a, r, res.PassthroughUsage)
+	countImages := a.Capability.countsImages()
+	if !countImages {
+		meter := directMeter{}
+		meter.observe(res.Body)
+		out.Usage = meter.usage(a, r, res.PassthroughUsage)
+	}
 	if bad {
 		out.ProviderError, out.State = true, "failed"
 		return out, &UpstreamFailure{Status: res.StatusCode}
@@ -76,6 +79,10 @@ func (b *Bifrost) direct(ctx context.Context, bc *schemas.BifrostContext, a Atte
 	if err != nil {
 		out.ProviderError = true
 		return out, err
+	}
+	if countImages {
+		// A rejected envelope is not evidence of a delivered picture.
+		out.Usage = extractBilledUsage(output, a.Capability, r)
 	}
 	out.Output, out.State = output, "completed"
 	if r.Operation == Video {
@@ -137,7 +144,8 @@ func directOutput(raw []byte, model string) (json.RawMessage, error) {
 
 // Keep only the last metering frame, not a second copy of a long answer.
 type directMeter struct {
-	raw json.RawMessage
+	raw    json.RawMessage
+	images map[int]imageSize
 }
 
 func (m *directMeter) observe(raw []byte) {
@@ -151,8 +159,58 @@ func (m *directMeter) observe(raw []byte) {
 		m.raw = bytes.Clone(raw)
 	}
 }
+
+// Count final images, never progressive previews or a repeated index.
+// A trailing usage-only frame augments rather than replaces the result.
+func (m *directMeter) observeImage(raw []byte, kind string, profile BillingProfile) {
+	if name := gjson.GetBytes(raw, "type"); name.Type == gjson.String {
+		kind = name.String()
+	}
+	if usage := gjson.GetBytes(raw, "usage"); usage.IsObject() {
+		m.raw = json.RawMessage(usage.Raw)
+	}
+	if kind != "image_generation.completed" && kind != "image_edit.completed" {
+		return
+	}
+	fields := gjson.GetManyBytes(raw, "index", "b64_json", "url")
+	if (fields[1].Type != gjson.String || strings.TrimSpace(fields[1].String()) == "") && (fields[2].Type != gjson.String || strings.TrimSpace(fields[2].String()) == "") {
+		return
+	}
+	index := len(m.images)
+	if fields[0].Type == gjson.Number {
+		index = int(fields[0].Int())
+	}
+	if index < 0 || index >= 10 {
+		return
+	}
+	if m.images == nil {
+		m.images = map[int]imageSize{}
+	}
+	var size imageSize
+	if needsImageMetadata(profile) {
+		size.w, size.h = imageDimensions(map[string]any{"b64_json": fields[1].String()})
+	}
+	m.images[index] = size
+}
+
 func (m *directMeter) usage(a Attempt, r Request, sdk *schemas.BifrostPassthroughUsage) Usage {
 	c := a.Capability
+	if len(m.images) > 0 {
+		data := make([]any, 0, len(m.images))
+		for _, image := range m.images {
+			data = append(data, image)
+		}
+		body := map[string]any{"data": data}
+		if len(m.raw) > 0 {
+			dec := json.NewDecoder(bytes.NewReader(m.raw))
+			dec.UseNumber()
+			var usage map[string]any
+			if dec.Decode(&usage) == nil {
+				body["usage"] = usage
+			}
+		}
+		return measureBilledUsage(nil, c, r, body, countedImageTokens(body))
+	}
 	if sdk != nil && sdk.LLMUsage != nil && (c.Operation == Chat || c.Operation == Responses || c.Operation == Embedding) {
 		chat := withBilledChatReasoning(&schemas.BifrostChatResponse{Usage: sdk.LLMUsage})
 		chat.ExtraFields.RawResponse = json.RawMessage(m.raw)
@@ -191,6 +249,7 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 	var sdk *schemas.BifrostPassthroughUsage
 	var pending []byte
 	var sawEvent bool
+	countImages := a.Capability.countsImages()
 	send := func(raw []byte) error {
 		var kind string
 		var parts [][]byte
@@ -207,7 +266,9 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 		if len(data) == 0 || bytes.Equal(data, []byte("[DONE]")) {
 			return nil
 		}
-		meter.observe(data)
+		if !countImages {
+			meter.observe(data)
+		}
 		mapped, err := directOutput(data, r.PublicModel)
 		if err != nil {
 			return err
@@ -225,6 +286,9 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 		}
 		if err = emit(ctx, event); err != nil {
 			return err
+		}
+		if countImages {
+			meter.observeImage(data, kind, *a.Capability.Billing)
 		}
 		sawEvent = true
 		out.OutputDelivered = out.OutputDelivered || event.HasDeliverableOutput()

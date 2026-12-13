@@ -87,9 +87,14 @@ func correctionFixture(t *testing.T, withExternal ...bool) (fixture, *incentives
 			if _, err := f.l.MoveStock(f.ctx, tx, f.operator, f.owner, "seed", "supply_in", f.customer, "", d("1")); err != nil {
 				return err
 			}
-			_, err := f.l.ChangeExternalWallet(f.ctx, tx, ledger.ExternalWalletChange{
+			// Use the same database clock as partner credit and settlement.
+			at, err := f.s.businessTime(tx)
+			if err != nil {
+				return err
+			}
+			_, err = f.l.ChangeExternalWallet(f.ctx, tx, ledger.ExternalWalletChange{
 				OperatorID: f.operator, CustomerID: f.customer, ActorID: f.owner, TransactionID: "external-for-correction",
-				Fingerprint: "external-for-correction", Delta: d("0.1"), At: time.Now().UTC(),
+				Fingerprint: "external-for-correction", Delta: d("0.1"), At: at,
 			})
 			return err
 		}); e != nil {

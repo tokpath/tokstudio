@@ -40,6 +40,10 @@ func readTokenFacts(response any, c Capability, body map[string]any, nativeDetai
 			return tokenFacts{}
 		}
 		_, inputReported = fields["input_tokens"]
+		if _, outputReported := fields["output_tokens"]; op.IsImage() && !inputReported && !outputReported {
+			// An aggregate alone cannot prove both directions were zero.
+			return tokenFacts{}
+		}
 		normalized := map[string]any{}
 		for key, value := range fields {
 			normalized[key] = value

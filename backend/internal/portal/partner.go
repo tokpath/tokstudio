@@ -57,7 +57,7 @@ func partnerFailure(err error) partnerError {
 		return *partnerNotFound()
 	case errors.Is(err, organization.ErrInvalidInput), errors.Is(err, ledger.ErrAmount), errors.Is(err, ledger.ErrPeriod), errors.Is(err, usage.ErrKey):
 		return partnerError{Status: 400, Code: "invalid_params", Message: "请求参数格式错误或超出限制"}
-	case errors.Is(err, organization.ErrForbidden), errors.Is(err, organization.ErrFrozen), errors.Is(err, organization.ErrBusinessClosed), errors.Is(err, ledger.ErrMonetaryNotReady):
+	case errors.Is(err, organization.ErrForbidden), errors.Is(err, organization.ErrFrozen), errors.Is(err, organization.ErrBusinessClosed):
 		return partnerError{Status: 403, Code: "forbidden", Message: "当前经营状态或权限不允许本次操作"}
 	case errors.Is(err, organization.ErrConflict):
 		return partnerError{Status: 409, Code: "conflict", Message: "当前记录与请求存在冲突"}

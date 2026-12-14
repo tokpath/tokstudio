@@ -6,7 +6,7 @@ const operator = { id: "operator-i18n", name: "星河渠道", kind: "channel", b
 const publicContext = { brand, operator, theme: {}, availability: [], payment_methods: [] };
 const customer = { kind: "customer", customer: { id: "customer-i18n", email: "customer@example.test", display_name: "林同学" }, brand, operator, csrf_token: "csrf_i18n" };
 const staff = { kind: "staff", staff: { id: "staff-i18n", email: "staff@example.test", display_name: "财务" }, workspaces: [{ operator, permissions: ["*"] }], active_operator_id: operator.id, csrf_token: "csrf_i18n" };
-const credits = { customer_atg: { available: "12.000000000000000001", held: "0.01", purchased_remaining: "10.000000000000000001", gift_remaining: "2",converted_remaining:"0",external_remaining:"0"},commission_atg:{balance:"3",available:"2",held:"1"} };
+const credits = { customer_atg: { available: "12.000000000000000001", held: "0.01", ordinary_remaining: "12.010000000000000001",external_remaining:"0"},commission_atg:{settled:"0",balance:"3",available:"2",held:"1"} };
 const model = { id: "public-chat", name: "公开文本模型", capabilities: ["chat"], status: "published", prices: [{ component: "输入", amount_atg: "0.00000001", unit: "token" }] };
 const existingKey = { id: "key-existing-i18n", name: "应用密钥", prefix: "th_existing_prefix", status: "active", model_ids: null, budget: { limit_atg: "5.000000000000000001", period: "month", timezone: "Asia/Shanghai", spent_atg: "0", held_atg: "0", overage_atg: "0", window_start: null, window_end: null }, rate_limit_rpm: null, concurrency_limit: null, version: 3, created_at: "2026-10-16T00:00:00Z" };
 function resource(title = "业务记录") { return { title, description: "当前经营范围的真实记录；金额按原始高精度十进制展示", items: [], columns: [], operations: [], row_operations: [] }; }
@@ -173,9 +173,9 @@ for (const locale of ["zh", "en", "ja", "ru", "hi", "ms", "th"] as const) {
   test(`invoice workspace and original purchase details render in ${locale}`, async ({ page }) => {
     await api(page, staff);
     await page.route(`**/api/v1/operators/${operator.id}/invoices**`, route => route.fulfill({json:route.request().url().endsWith("/files") ? {
-      items:[],files_available:false,details:{title:"Buyer Inc",tax_id:"TEST-1",email:"buyer@example.test"},orders:[{order_id:"purchase-one",name:"ATG purchase A",kind:"购买 ATG",created_at:"2026-11-06T10:00:00Z",amount_money:"40"}]
-    } : {...resource("我方开票"),items:[{id:"invoice-one",status:"requested",values:{name:"Invoice application",applicant:"Buyer Inc",applicant_kind:"客户购买",amount_money:"40"}}],columns:[{key:"applicant",label:"申请人",kind:"text"},{key:"applicant_kind",label:"申请类型",kind:"text"},{key:"amount_money",label:"开票金额",kind:"money"}]} }));
-    await page.route(`**/api/v1/operators/${operator.id}/procurement-invoices**`, route => route.fulfill({json:{...resource("我方收票"),items:[{id:"received-one",status:"requested",values:{name:"Supplier invoice"}}],summary:[{label:"Supplier",value:"Three working days"}]}}));
+      items:[],files_available:false,details:{title:"Buyer Inc",tax_id:"TEST-1",email:"buyer@example.test"},orders:[{order_id:"purchase-one",name:"ATG purchase A",kind:"购买 ATG",created_at:"2026-11-06T10:00:00Z",amount_money:"40",currency:"MYR"}]
+    } : {...resource("我方开票"),status_supported:true,search_supported:true,items:[{id:"invoice-one",status:"requested",values:{name:"Invoice application",applicant:"Buyer Inc",applicant_kind:"客户购买",amount_money:"40",currency:"MYR"}}],columns:[{key:"applicant",label:"申请人",kind:"text"},{key:"applicant_kind",label:"申请类型",kind:"text"},{key:"amount_money",label:"开票金额",kind:"money"}]} }));
+    await page.route(`**/api/v1/operators/${operator.id}/procurement-invoices**`, route => route.fulfill({json:{...resource("我方收票"),status_supported:true,search_supported:true,items:[{id:"received-one",status:"requested",values:{name:"Supplier invoice"}}],summary:[{label:"Supplier",value:"Three working days"}]}}));
     await page.goto(`/manage/${operator.id}/invoices`);
     await page.getByTestId("language-selector").selectOption(locale);
     await expect(page.getByRole("tab",{name:text(locale,"我方开票"),exact:true})).toBeVisible();
@@ -189,6 +189,11 @@ for (const locale of ["zh", "en", "ja", "ru", "hi", "ms", "th"] as const) {
     await expect(dialog.getByText(text(locale,"购买 ATG")+" · ATG purchase A",{exact:true})).toBeVisible();
     await page.screenshot({path:test.info().outputPath(`invoice-details-${locale}.png`),fullPage:true});
     await dialog.getByRole("button",{name:text(locale,"关闭办理面板"),exact:true}).click();
+    await page.setViewportSize({width:360,height:800});
+    const status = page.getByRole("combobox", { name:text(locale,"筛选状态"), exact:true });
+    await expect(status).toBeVisible();
+    await expect.poll(() => status.evaluate(el => el.getBoundingClientRect().right <= (el.closest("form")?.getBoundingClientRect().right ?? 0) + 1)).toBe(true);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
     await page.getByRole("tab",{name:text(locale,"我方收票"),exact:true}).click();
     await expect(page.getByText("Supplier invoice",{exact:true})).toBeVisible();
     await expect(page.getByText("Three working days",{exact:true})).toBeVisible();
@@ -234,3 +239,70 @@ for (const locale of ["zh","en","ja","ru","hi","ms","th"] as const) {
   await page.screenshot({path:test.info().outputPath(`invoice-simple-${locale}.png`),fullPage:true});
  });
 }
+
+test("old receipt and exit links retain the invoice, list filters and correct tab", async ({page})=>{
+  await api(page, staff);
+  const base = "/manage/"+operator.id;
+  const original = new URLSearchParams({q:"Finance & Trade", status:"requested", cursor:"next", previous:"", detail:"received-one", section:"issued"});
+  await page.route("**/api/v1/operators/"+operator.id+"/procurement-invoices**",route=>{
+    const query = new URL(route.request().url());
+    if(query.pathname.endsWith("/files")) return route.fulfill({json:{items:[],files_available:false}});
+    return route.fulfill({json:{
+      ...resource("我方收票"), search_supported:true, status_supported:true,
+      items: query.searchParams.get("q")==="received-one" ||
+        (query.searchParams.get("q")===original.get("q") && query.searchParams.get("cursor")==="next" && query.searchParams.get("status")==="requested")
+        ? [{id:"received-one",status:"requested",values:{name:"Supplier invoice"}}] : []
+    }});
+  });
+  await page.goto(base+"/procurement-invoices?"+original);
+  const received = page.getByRole("tab", {name:"我方收票",exact:true});
+  await expect(page.getByRole("dialog")).toContainText("received-one");
+  await page.reload();
+  await page.getByRole("button",{name:"关闭办理面板", exact:true}).click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(received).toHaveAttribute("aria-selected","true");
+  const restored = new URL(page.url());
+  expect(restored.pathname).toBe(base+"/invoices");
+  expect(restored.searchParams.get("section")).toBe("received");
+  for(const key of ["q","status","cursor","previous"]) expect(restored.searchParams.getAll(key)).toEqual(original.getAll(key));
+  expect(restored.searchParams.has("detail")).toBe(false);
+  await page.goto(base+"/procurement-invoices?record=received-one");
+  await expect(page.getByRole("dialog")).toContainText("received-one");
+  await page.route("**/api/v1/operators/"+operator.id+"/takeovers",route=>route.fulfill({json:{items:[],channels:[]}}));
+  await page.goto(base+"/exits");
+  await expect(page).toHaveURL(base+"/takeovers");
+  await expect(page.getByRole("heading",{name:"停业与接管",exact:true})).toBeVisible();
+});
+
+test.describe("touch and keyboard navigation",()=>{
+  test.use({hasTouch:true,viewport:{width:768,height:1024}});
+
+  test("page search respects scoped permissions and Chinese composition",async({page})=>{
+    await api(page,{...staff,workspaces:[{operator,permissions:["invoices.read","notifications.read"]}]});
+    const base = "/manage/"+operator.id;
+    await page.goto(base+"/invoices");
+    const button = page.getByRole("button",{name:"搜索页面和操作",exact:true});
+    await button.tap();
+    const dialog=page.getByRole("dialog",{name:"搜索页面和操作"});
+    const search=dialog.getByRole("textbox");
+    await expect(search).toBeFocused();
+    const destinations=await dialog.getByRole("link").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("href")).sort());
+    expect(destinations).toEqual([base+"/invoices",base+"/notifications"]);
+    await search.fill("供应商");
+    await expect(dialog.getByRole("status")).toContainText("没有匹配的页面");
+    await search.dispatchEvent("compositionstart");
+    await search.fill("通知");
+    await search.dispatchEvent("keydown",{key:"Enter",code:"Enter",isComposing:true});
+    await search.dispatchEvent("compositionend",{data:"通知"});
+    await expect(dialog).toBeVisible();
+    await expect(search).toHaveValue("通知");
+    await search.press("Enter");
+    await expect(page).toHaveURL(base+"/notifications");
+    await expect(dialog).not.toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+    await expect(page).toHaveURL(base+"/notifications");
+  });
+});

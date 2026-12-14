@@ -16,6 +16,9 @@ import (
 )
 
 type Supply struct {
+	ProofName      string     `json:"proof_name,omitempty"`
+	ProofType      string     `json:"-"`
+	ProofDigest    string     `json:"-"`
 	ID             string     `json:"id"`
 	SupplierID     string     `json:"supplier_id"`
 	BuyerID        string     `json:"buyer_id"`
@@ -35,13 +38,16 @@ type Supply struct {
 func (Supply) TableName() string { return "atg_supplies" }
 
 type SupplyInput struct {
-	BuyerID    string    `json:"buyer_id"`
-	Currency   string    `json:"currency"`
-	Amount     Amount    `json:"amount"`
-	Quantity   Amount    `json:"quantity"`
-	Reference  string    `json:"reference"`
-	ReceivedAt time.Time `json:"received_at"`
-	Note       string    `json:"note"`
+	ProofName   string    `json:"-"`
+	ProofType   string    `json:"-"`
+	ProofDigest string    `json:"-"`
+	BuyerID     string    `json:"buyer_id"`
+	Currency    string    `json:"currency"`
+	Amount      Amount    `json:"amount"`
+	Quantity    Amount    `json:"quantity"`
+	Reference   string    `json:"reference"`
+	ReceivedAt  time.Time `json:"received_at"`
+	Note        string    `json:"note"`
 }
 
 func (s *Service) supplyStock(ctx context.Context, tx *gorm.DB, supplier organization.Operator, record Supply, actor string, reverse bool) error {
@@ -65,7 +71,7 @@ func (s *Service) Supply(ctx context.Context, tx *gorm.DB, seller, actor string,
 	var result Supply
 	in.Reference = strings.TrimSpace(in.Reference)
 	in.Currency = currencyCode(in.Currency)
-	if !validID(in.BuyerID) || in.Currency == "" || !positive(in.Amount) || !positive(in.Quantity) || !required(in.Reference, 160) || !textOK(in.Note, 1000) {
+	if !validID(in.BuyerID) || in.Currency == "" || !positive(in.Amount) || fiat(in.Amount.Rat(), in.Currency, false).Cmp(in.Amount) != 0 || !positive(in.Quantity) || !required(in.Reference, 160) || !textOK(in.Note, 1000) {
 		return result, ErrInvalid
 	}
 	err := s.within(ctx, tx, func(t *gorm.DB) error {
@@ -77,7 +83,7 @@ func (s *Service) Supply(ctx context.Context, tx *gorm.DB, seller, actor string,
 		}
 		prev := t.Where("supplier_id=? AND reference=?", seller, in.Reference).Take(&result)
 		if prev.Error == nil {
-			if result.BuyerID != in.BuyerID || result.Currency != in.Currency || in.Amount.Cmp(result.Amount) != 0 || in.Quantity.Cmp(result.Quantity) != 0 || in.Note != result.Note || !in.ReceivedAt.IsZero() && !in.ReceivedAt.Truncate(time.Microsecond).Equal(result.ReceivedAt) {
+			if result.ProofName != in.ProofName || result.ProofType != in.ProofType || result.ProofDigest != in.ProofDigest || result.BuyerID != in.BuyerID || result.Currency != in.Currency || in.Amount.Cmp(result.Amount) != 0 || in.Quantity.Cmp(result.Quantity) != 0 || in.Note != result.Note || !in.ReceivedAt.IsZero() && !in.ReceivedAt.Truncate(time.Microsecond).Equal(result.ReceivedAt) {
 				return ErrReceipt
 			}
 			return nil
@@ -86,7 +92,7 @@ func (s *Service) Supply(ctx context.Context, tx *gorm.DB, seller, actor string,
 			return prev.Error
 		}
 		var used bool
-		if err := t.Raw("SELECT EXISTS(SELECT 1 FROM atg_orders WHERE operator_id=? AND reference=?) OR EXISTS(SELECT 1 FROM atg_payment_exceptions WHERE operator_id=? AND reference=?)", seller, in.Reference, seller, in.Reference).Scan(&used).Error; err != nil {
+		if err := t.Raw("SELECT EXISTS(SELECT 1 FROM atg_receipts WHERE operator_id=? AND reference=?)", seller, in.Reference).Scan(&used).Error; err != nil {
 			return err
 		}
 		if used {
@@ -127,7 +133,7 @@ func (s *Service) Supply(ctx context.Context, tx *gorm.DB, seller, actor string,
 		if in.ReceivedAt.After(at.Add(time.Minute)) {
 			return ErrInvalid
 		}
-		result = Supply{ID: uuid.NewString(), SupplierID: seller, BuyerID: buyer.ID, Currency: in.Currency, Amount: in.Amount, Quantity: in.Quantity, Reference: in.Reference, ReceivedAt: in.ReceivedAt.UTC(), Note: in.Note, StaffID: actor, CreatedAt: at}
+		result = Supply{ProofName: in.ProofName, ProofType: in.ProofType, ProofDigest: in.ProofDigest, ID: uuid.NewString(), SupplierID: seller, BuyerID: buyer.ID, Currency: in.Currency, Amount: in.Amount, Quantity: in.Quantity, Reference: in.Reference, ReceivedAt: in.ReceivedAt.UTC(), Note: in.Note, StaffID: actor, CreatedAt: at}
 		if err = t.Create(&result).Error; err != nil {
 			return err
 		}
@@ -189,15 +195,15 @@ func (s *Service) ReverseSupply(ctx context.Context, tx *gorm.DB, seller, actor,
 }
 
 type Gift struct {
-	ID         string    `json:"id"`
-	OperatorID string    `json:"operator_id"`
-	CustomerID string    `json:"customer_id"`
-	StaffID    string    `json:"staff_id"`
-	Kind       string    `json:"kind"`
-	Quantity   Amount    `json:"quantity"`
-	Reason     string    `json:"reason"`
-	CreatedAt  time.Time `json:"created_at"`
-	GrantID    string    `json:"grant_id"`
+	ID              string    `json:"id"`
+	OperatorID      string    `json:"operator_id"`
+	CustomerID      string    `json:"customer_id"`
+	StaffID         string    `json:"staff_id"`
+	Kind            string    `json:"kind"`
+	Quantity        Amount    `json:"quantity"`
+	Reason          string    `json:"reason"`
+	CreatedAt       time.Time `json:"created_at"`
+	CreditJournalID string    `json:"credit_journal_id"`
 }
 
 func (Gift) TableName() string { return "atg_gifts" }
@@ -239,11 +245,11 @@ func (s *Service) Gift(ctx context.Context, tx *gorm.DB, operator, actor, id, cu
 		if _, err = s.Ledger.MoveStock(ctx, t, operator, actor, "gift:"+id, kind, id, "", quantity.Neg()); err != nil {
 			return stockError(err)
 		}
-		grant, err := s.Ledger.IssueGrant(ctx, t, ledger.GrantInput{OperatorID: operator, CustomerID: customer, BusinessKey: "gift:" + id, ActorID: actor, Reason: reason, EffectiveAt: at, Sources: []ledger.GrantSource{{Kind: "manual_gift", Amount: quantity}}})
+		credit, err := s.Ledger.IssueCredit(ctx, t, ledger.CreditInput{OperatorID: operator, CustomerID: customer, BusinessKey: "gift:" + id, ActorID: actor, Reason: reason, SourceID: id, Kind: map[string]string{"gift": "manual_gift", "compensation": "compensation"}[kind], Amount: quantity})
 		if err != nil {
 			return err
 		}
-		out = Gift{ID: id, OperatorID: operator, CustomerID: customer, StaffID: actor, Kind: kind, Quantity: quantity, Reason: reason, CreatedAt: at, GrantID: grant.ID}
+		out = Gift{ID: id, OperatorID: operator, CustomerID: customer, StaffID: actor, Kind: kind, Quantity: quantity, Reason: reason, CreatedAt: at, CreditJournalID: credit.ID}
 		return t.Create(&out).Error
 	})
 	return out, err
@@ -299,9 +305,8 @@ func (s *Service) Stocks(ctx context.Context, tx *gorm.DB, ids []string, at time
  WHERE o.kind<>'platform' AND o.id IN ?
  ), flows AS (
  SELECT i.*,coalesce(x.outflow,0) AS outflow FROM inventory i LEFT JOIN LATERAL (
- SELECT greatest(0,-sum(e.amount) FILTER(WHERE j.kind IN ('stock_sale','stock_supply_out','stock_supply_reversal_out','stock_gift','stock_compensation','stock_registration')),0)
- +greatest(0,-sum(e.amount) FILTER(WHERE j.kind IN ('external_wallet_credit','external_wallet_debit'))) AS outflow
- FROM ledger_entries e JOIN ledger_journals j ON j.id=e.journal_id
+ SELECT greatest(0,-sum(e.amount) FILTER(WHERE j.kind IN ('stock_sale','stock_supply_out','stock_supply_reversal_out','stock_gift','stock_compensation','stock_registration','external_wallet_credit','external_wallet_debit'))) AS outflow
+ FROM ledger_entries e JOIN ledger_journal_identities k ON k.id=e.journal_id JOIN ledger_journals j ON j.id=k.id AND j.created_at=k.created_at
  WHERE e.account_id=i.account_id AND e.created_at>=? AND e.created_at<?) x ON true
  ) SELECT operator_id,balance,held,balance-held AS available,days,outflow,
  coalesce(trunc(7*outflow/nullif(days,0),18),0) AS threshold,
@@ -323,12 +328,15 @@ func (s *Service) Stock(ctx context.Context, tx *gorm.DB, operator string) (Stoc
 // CheckStock processes threshold transitions only. The caller delivers the
 // notification inside this same transaction. No heartbeat or empty job row.
 func (s *Service) CheckStock(ctx context.Context, notify func(*gorm.DB, Stock) error) error {
+	return s.checkStockAt(ctx, time.Now(), notify)
+}
+func (s *Service) checkStockAt(ctx context.Context, at time.Time, notify func(*gorm.DB, Stock) error) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var ids []string
 		if err := tx.Table("organization_operators").Where("kind<>'platform' AND lifecycle='active'").Pluck("id", &ids).Error; err != nil {
 			return err
 		}
-		stocks, err := s.Stocks(ctx, tx, ids, time.Now())
+		stocks, err := s.Stocks(ctx, tx, ids, at)
 		if err != nil {
 			return err
 		}

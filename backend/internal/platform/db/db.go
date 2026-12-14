@@ -33,12 +33,3 @@ func Open(databaseURL string) (*gorm.DB, error) {
 	}
 	return gdb, nil
 }
-
-// Ping 检查数据库是否可用。
-func Ping(ctx context.Context, gdb *gorm.DB) error {
-	sqlDB, err := gdb.DB()
-	if err != nil {
-		return err
-	}
-	return sqlDB.PingContext(ctx)
-}

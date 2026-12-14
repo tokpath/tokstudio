@@ -33,7 +33,7 @@ export function AppearanceForm({operation,row,operatorID,onBlockedChange}:{opera
  const [uploading,setUploading]=useState(false),[progress,setProgress]=useState(0),[error,setError]=useState<unknown>(),[local,setLocal]=useState("");
  const command=useCommand(operation.path,CommandResultSchema);
  const blocked=uploading||command.busy||command.unresolved, locked=blocked||!!command.result;
- useNavigationBlock(blocked);
+ useNavigationBlock(uploading||command.busy);
  useEffect(()=>{onBlockedChange(blocked);return()=>onBlockedChange(false)},[blocked,onBlockedChange]);
  useEffect(()=>()=>{if(local)URL.revokeObjectURL(local)},[local]);
  async function upload(file?:File){

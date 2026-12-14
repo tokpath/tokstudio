@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
 	"gorm.io/gorm"
@@ -52,6 +53,8 @@ func TestPostgresPlaygroundRequestSourceMigration(t *testing.T) {
 		}
 	}
 	modules[1].FS = usageFiles
+	module, org := organization.Migrations()
+	modules = append(modules, db.ModuleMigrations{Module: module, FS: org})
 	if err := gdb.Exec(catalog.CommerceSchema()).Error; err != nil {
 		t.Fatal(err)
 	}

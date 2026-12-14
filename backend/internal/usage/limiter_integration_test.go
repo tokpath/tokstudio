@@ -72,18 +72,15 @@ func TestExternalRedisAdmissionConcurrentResetAndFailureKeepDurableLimits(t *tes
 		t.Fatal(e)
 	}
 	f.s.AdmissionLimiter = RedisLimiter{down}
-	grants, e := f.l.CustomerGrants(f.ctx, nil, f.operator, f.customer)
-	if e != nil {
-		t.Fatal(e)
-	}
-	before, e := f.l.AccountInTransaction(f.ctx, nil, grants[0].AccountID)
+
+	before, e := f.l.AccountInTransaction(f.ctx, nil, f.ordinaryAccount(t).ID)
 	if e != nil {
 		t.Fatal(e)
 	}
 	if _, _, e = f.s.Admit(f.ctx, second.Key, "redis-unavailable", request(t, false)); !errors.Is(e, ErrAdmissionUnavailable) {
 		t.Fatal(e)
 	}
-	after, e := f.l.AccountInTransaction(f.ctx, nil, grants[0].AccountID)
+	after, e := f.l.AccountInTransaction(f.ctx, nil, f.ordinaryAccount(t).ID)
 	if e != nil || after.Held.Cmp(before.Held) != 0 || after.Balance.Cmp(before.Balance) != 0 {
 		t.Fatal("outage leaked customer reservation", before, after, e)
 	}

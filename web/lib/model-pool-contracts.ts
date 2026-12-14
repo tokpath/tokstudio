@@ -2,7 +2,8 @@ import { z } from "zod";
 
 export const defaultModelPoolID = "00000000-0000-0000-0000-000000000001";
 
-export const ModelPoolOptionSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), group_name:z.string().optional(), models:z.array(z.string()).optional() });
+const PoolRate=z.object({component:z.string(),label:z.string(),amount_atg:z.string(),per:z.string(),unit:z.string()});
+export const ModelPoolOptionSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), group_name:z.string().optional(), models:z.array(z.string()).optional(), capabilities:z.record(z.string(),z.array(z.string())).optional(),example:z.string().optional(),rates:z.array(PoolRate).optional() });
 export const ModelPoolSchema = ModelPoolOptionSchema.extend({
   version: z.number().int().nonnegative(), forwarding:z.enum(["direct","standard"]).optional(),
   model_count: z.number().int().nonnegative(),
@@ -31,6 +32,7 @@ export const PoolModelPriceSummarySchema = z.object({
   }).optional(),
 });
 export const PricingPoolSchema = ModelPoolSchema.extend({
+  open_count:z.number().optional(), missing_count:z.number().optional(), override_count:z.number().optional(), following_count:z.number().optional(),
   listed: z.boolean().optional(),
   authorized: z.boolean().optional(),
   has_current_inherited_price: z.boolean().optional(),

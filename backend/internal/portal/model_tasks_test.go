@@ -55,11 +55,7 @@ func (f *testApp) modelTaskClient(t *testing.T, email string) (customer, secret 
 	status, view, _ := f.call(t, "GET", "/v1/auth/me", nil, "")
 	mustOK(t, status, view)
 	customer = view["customer"].(map[string]any)["id"].(string)
-	if _, err := f.a.Ledger.IssueGrant(t.Context(), nil, ledger.GrantInput{
-		OperatorID: installation.OperatorID, CustomerID: customer, OrderID: uuid.NewString(), BusinessKey: uuid.NewString(),
-		ActorID: installation.OwnerStaffID, Reason: "Synthetic inference test", EffectiveAt: time.Now().Add(-time.Minute),
-		Sources: []ledger.GrantSource{{Kind: "manual_gift", Amount: ledger.FromInt64(100)}},
-	}); err != nil {
+	if _, err := f.a.Ledger.IssueCredit(t.Context(), nil, ledger.CreditInput{OperatorID: installation.OperatorID, CustomerID: customer, ActorID: installation.OwnerStaffID, BusinessKey: uuid.NewString(), Reason: "Synthetic inference test", SourceID: uuid.NewString(), Kind: "manual_gift", Amount: ledger.FromInt64(100)}); err != nil {
 		t.Fatal(err)
 	}
 	status, key, _ := f.call(t, "POST", "/v1/me/keys", map[string]any{"name": "Fixture key", "budget": map[string]string{"period": "lifetime"}}, "")

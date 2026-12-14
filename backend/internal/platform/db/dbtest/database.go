@@ -4,6 +4,7 @@ package dbtest
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -33,9 +34,25 @@ func New(t *testing.T) *gorm.DB {
 	if err := admin.Exec("CREATE SCHEMA " + schema).Error; err != nil {
 		t.Fatal(err)
 	}
-	config, err := pgx.ParseConfig(url)
+	t.Cleanup(func() {
+		if err := admin.Exec("DROP SCHEMA " + schema + " CASCADE").Error; err != nil {
+			t.Error(fmt.Errorf("cleanup schema: %w", err))
+		}
+		_ = adminSQL.Close()
+	})
+	return Attach(t, schema)
+}
+
+// Attach lets process-loss tests reopen a parent's private schema without
+// granting a subprocess ownership of creation or cleanup.
+func Attach(t *testing.T, schema string) *gorm.DB {
+	t.Helper()
+	if !regexp.MustCompile(`^infra_[0-9a-f]{32}$`).MatchString(schema) {
+		t.Fatal("isolated parent schema required")
+	}
+	config, err := pgx.ParseConfig(os.Getenv("TOKENHUB_DATABASE_URL"))
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal("invalid isolated database connection")
 	}
 	config.RuntimeParams["search_path"] = schema
 	sqlDB := stdlib.OpenDB(*config)
@@ -46,10 +63,6 @@ func New(t *testing.T) *gorm.DB {
 	}
 	t.Cleanup(func() {
 		_ = sqlDB.Close()
-		if err := admin.Exec("DROP SCHEMA " + schema + " CASCADE").Error; err != nil {
-			t.Error(fmt.Errorf("cleanup schema: %w", err))
-		}
-		_ = adminSQL.Close()
 	})
 	return gdb
 }

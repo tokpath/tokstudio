@@ -1,8 +1,5 @@
 import { Decimal, SignedDecimal } from "./contracts";
 
-export const ledgerScale = 10n ** 18n;
-export const ledgerAmountLimit = 10n ** 38n;
-
 export function ledgerAtoms(value: unknown, invalidMessage: string): bigint {
   if (typeof value !== "string" || !/^(0|[1-9][0-9]*)(\.[0-9]{1,18})?$/.test(value)) throw new Error(invalidMessage);
   const [whole, fraction = ""] = value.split(".");
@@ -16,19 +13,14 @@ export function formatLedgerAtoms(value: bigint): string {
   return digits.slice(0, -18) + (fraction ? `.${fraction}` : "");
 }
 
-// Match the ledger's truncation toward zero at 18 fractional digits.
-export function purchasedCreditAtoms(amount: bigint, atgPerUnit: string) {
-  const ratio = ledgerAtoms(atgPerUnit, "ATG 比例须为正数，整数最多 20 位，小数最多 18 位。");
-  if (ratio <= 0n) throw new Error("ATG 基础比例必须大于 0。");
-  const paid = amount * ratio / ledgerScale;
-  if (paid <= 0n) throw new Error("金额过小，换算后不足最小 ATG 单位。");
-  if (paid >= ledgerAmountLimit) throw new Error("金额超出支持范围。");
-  return { paid, ratio };
+function scaleSigned(value:string){
+  SignedDecimal.parse(value);
+  const [whole,fraction=""]=value.split(".");
+  return BigInt(whole+fraction.padEnd(24,"0"));
 }
 
 export function subtractDecimal(a:string,b:string):string {
-  const scale=(value:string)=>{SignedDecimal.parse(value);const negative=value.startsWith("-"),[whole,fraction=""]=(negative?value.slice(1):value).split(".");return BigInt(whole+fraction.padEnd(24,"0"))*(negative?-1n:1n);};
-  const value=scale(a)-scale(b),negative=value<0n,digits=(negative?-value:value).toString().padStart(25,"0");
+  const value=scaleSigned(a)-scaleSigned(b),negative=value<0n,digits=(negative?-value:value).toString().padStart(25,"0");
   const fraction=digits.slice(-24).replace(/0+$/,"");return (negative?"-":"")+digits.slice(0,-24)+(fraction?"."+fraction:"");
 }
 
@@ -53,9 +45,7 @@ export function previewDecimal(value:string,places=6):string {
   return "≈"+formatDecimal((negative?"-":"")+digits.slice(0,-places)+"."+digits.slice(-places));
 }
 export function compareDecimal(a: string, b: string): -1 | 0 | 1 {
-  Decimal.parse(a); Decimal.parse(b);
-  const scale = (value: string) => { const [whole, fraction = ""] = value.split("."); return BigInt(whole + fraction.padEnd(24, "0")); };
-  const left = scale(a), right = scale(b);
+  const left = scaleSigned(a), right = scaleSigned(b);
   return left < right ? -1 : left > right ? 1 : 0;
 }
 export function safeAssetURL(value?: string | null): string | undefined {

@@ -66,7 +66,8 @@ test('brand mail contracts cover platform SMTP and OEM inheritance with brand-sc
   assert.equal(op['x-required-permission'], 'branding.manage');
   assert.equal(operation('mail/test')['x-required-permission'], 'branding.manage');
   assert.deepEqual(body('mail/test').properties, {});
-  assert.deepEqual(resolve(document.paths['/v1/auth/language'].post.requestBody.content['application/json'].schema).properties.language.enum, ['zh','en','ja','ru','hi','ms','th']);
+  assert.equal(document.paths['/v1/auth/language'], undefined);
+  assert.equal(document.paths['/v1/me/notifications/preferences'], undefined);
   assert.match(op.description, /Channels.*cannot configure SMTP/);
   const alternatives = op.requestBody.content['application/json'].schema.oneOf.map(resolve);
   assert.equal(alternatives.length, 2);
@@ -364,7 +365,14 @@ test('payment amounts are locked separately from sale quantities, grants and wit
  assert.ok(schemas.ATGPreview.required.includes('paid_atg'));
  assert.ok(schemas.ATGOrder.required.includes('expires_at'));
  assert.ok(customer('orders/{id}/close'));
- assert.deepEqual(body('atg/receive').required,['order_id','reference','currency','amount']);
+ assert.deepEqual(body('atg/receive').required,['order_id','reference','currency','amount','paid_at']);
+ assert.ok(input('quote').properties.method_id);
+ assert.equal(body('atg/settings').properties.methods.type,'array');
+ assert.equal(body('atg/settings').properties.instructions,undefined);
+ assert.deepEqual(body('atg/supplement').required,['id','reason']);
+ assert.equal(operation('atg/supplement')['x-required-permission'],'payments.manage');
+ assert.deepEqual(operation('atg/supplies').requestBody.content['multipart/form-data'].schema.required,['data','file']);
+ assert.equal(operation('atg/supplies/{id}/proof','get')['x-required-permission'],'payments.manage');
  assert.deepEqual(body('atg/supplies').required,['buyer_id','currency','amount','quantity','reference']);
  assert.deepEqual(body('atg/reverse').required,['id','reason']);
  assert.deepEqual(body('atg/gifts').properties.kind.enum,['gift','compensation']);
@@ -522,4 +530,39 @@ test('pool copies use the technical catalog permission and return the new pool',
   assert.deepEqual(input.required,['name']);
   assert.deepEqual(Object.keys(input.properties),['name','description']);
   assert.equal(endpoint.responses['200'].content['application/json'].schema.$ref,'#/components/schemas/ModelPool');
+});
+
+test('scoped history, original-currency filters and billing status are documented',()=>{
+ const param=(op,name)=>op.parameters.find(p=>p.name===name).schema;
+ const staff=operation('atg/history','get'), own=document.paths['/v1/me/atg/history'].get;
+ for(const op of [staff,own]){
+   assert.equal(param(op,'record').format,'uuid');
+   assert.ok(param(op,'view').enum.includes('commissions'));
+ }
+ assert.ok(param(staff,'view').enum.includes('receipts'));
+ assert.equal(param(own,'view').enum.includes('receipts'),false);
+ for(const filter of ['subject_id','model_id','pool_id','currency','provider','offset'])assert.ok(param(operation('reports/financial','get'),filter));
+ const usage=document.paths['/v1/me/requests'].get;
+ for(const name of ['from','until','model','key_id','status','charge','overview'])assert.ok(param(usage,name));
+ assert.ok(usage.responses['200'].content['application/json'].schema.properties.totals);
+ for(const filter of ['payment_status','delivery_status'])assert.ok(param(operation('atg/orders','get'),filter));
+});
+
+test('integration guides exercise every management method and explain the same settlement fields', () => {
+  function examples(name) {
+    const guide = fs.readFileSync(path.join(root, 'docs/product-spec', 'TokenHub'+name+'API接入手册-v1.md'), 'utf8');
+    return [...guide.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]));
+  }
+  const partner = examples('经营方管理'), user = examples('用户');
+  const rpc = document.paths['/partner/v1'].post;
+  const methods = rpc.requestBody.content['application/json'].schema.oneOf.map(v => v.properties.method.const);
+  assert.deepEqual(partner.filter(v => v.method).map(v => v.method).sort(), methods.slice().sort());
+  const usage = partner[partner.findIndex(v => v.method === 'usage.list')+1].result.items[0];
+  const own = user.find(v => v.items?.[0]?.model_request_id).items[0];
+  const responses = rpc.responses['200'].content['application/json'].schema.properties.result.anyOf;
+  const operatorItem = responses[methods.indexOf('usage.list')].properties.items.items;
+  for (const field of ['charged_atg','corrected_charged_atg','net_charged_atg']) {
+    assert.ok(Object.hasOwn(usage,field) && Object.hasOwn(own,field));
+    assert.deepEqual(operatorItem.properties[field], document.components.schemas.OpenKeyUsage.properties[field]);
+  }
 });

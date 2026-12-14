@@ -137,7 +137,7 @@ func (s *Service) BeginTakeover(ctx context.Context, in TakeoverInput) (Takeover
 		if e = s.Organization.LockChannelForTakeover(ctx, t, in.ChannelID, out.ID); e != nil {
 			return e
 		}
-		if e = t.Table("organization_operator_statuses").Where("operator_id=? AND version=?", in.ChannelID, status.Version).Updates(map[string]any{"registration": false, "new_purchase": false, "renewal": false, "model_usage": false, "activity": false, "version": status.Version + 1, "updated_at": at}).Error; e != nil {
+		if e = t.Table("organization_operator_statuses").Where("operator_id=? AND version=?", in.ChannelID, status.Version).Updates(map[string]any{"registration": false, "new_purchase": false, "model_usage": false, "activity": false, "version": status.Version + 1, "updated_at": at}).Error; e != nil {
 			return e
 		}
 		return s.event(t, in.BrandOperatorID, out.ID, "takeover.preparing", in.ActorID, in.Evidence, out)

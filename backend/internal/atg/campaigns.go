@@ -135,8 +135,7 @@ func referrers(t *gorm.DB, op, customer string) (referrals, error) {
 func campaignAvailable(t *gorm.DB, c Campaign, customer string, crossLimit int, at time.Time) (bool, error) {
 	var counts struct{ Total, Personal int64 }
 	if err := t.Raw(`SELECT count(*) AS total,count(*) FILTER (WHERE customer_id=?) AS personal
- FROM atg_orders WHERE campaign_id=? AND status IN ('pending','completed')
- AND (status='completed' OR expires_at>?)`, customer, c.ID, at).Scan(&counts).Error; err != nil {
+ FROM atg_orders WHERE campaign_id=? AND (completed_at IS NOT NULL OR (status='pending' AND expires_at>?))`, customer, c.ID, at).Scan(&counts).Error; err != nil {
 		return false, err
 	}
 	if c.MaxUses > 0 && counts.Total >= int64(c.MaxUses) || counts.Personal >= int64(c.PerCustomer) {
@@ -144,7 +143,7 @@ func campaignAvailable(t *gorm.DB, c Campaign, customer string, crossLimit int, 
 	}
 	if crossLimit > 0 {
 		var count int64
-		if err := t.Model(&Order{}).Where("operator_id=? AND promoter_id=? AND customer_id=? AND campaign_id IS NOT NULL AND (status='completed' OR (status='pending' AND expires_at>?))", c.OperatorID, c.PromoterID, customer, at).Count(&count).Error; err != nil {
+		if err := t.Model(&Order{}).Where("operator_id=? AND promoter_id=? AND customer_id=? AND campaign_id IS NOT NULL AND (completed_at IS NOT NULL OR (status='pending' AND expires_at>?))", c.OperatorID, c.PromoterID, customer, at).Count(&count).Error; err != nil {
 			return false, err
 		}
 		if count >= int64(crossLimit) {

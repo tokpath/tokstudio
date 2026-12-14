@@ -24,7 +24,7 @@ async function customerAPI(page: Page) {
     let data: unknown = { items: [] };
     if (path === "/api/v1/public/context") data = { brand, operator, theme: {}, availability: [], payment_methods: [] };
     else if (path === "/api/v1/auth/me") data = { kind: "customer", customer: { id: "customer-one", display_name: "林同学", email: "lin@example.test" }, brand, operator, csrf_token: "csrf_customer_test" };
-    else if (path === "/api/v1/me/credits") data = { customer_atg: { available: "20", held: "0", purchased_remaining: "20", gift_remaining:"0",converted_remaining:"0",external_remaining:"0"},commission_atg:{balance:"0",available:"0",held:"0"} };
+    else if (path === "/api/v1/me/credits") data = { customer_atg: { available: "20", held: "0", ordinary_remaining: "20",external_remaining:"0"},commission_atg:{settled:"0",balance:"0",available:"0",held:"0"} };
     else if (path === "/api/v1/me/model-pools") data = { items: [{ id: "00000000-0000-0000-0000-000000000001", name: "语音池" }] };
     await route.fulfill({ json: data });
   });
@@ -48,8 +48,9 @@ async function fillSpeechInput(page: Page) {
 test("overview puts API Key management before model integration and usage", async ({ page }) => {
   await customerAPI(page);
   await page.goto("/workspace", { waitUntil: "domcontentloaded" });
-  const actions = page.getByRole("main").getByRole("link", { name: /^(创建 API Key|选择模型并接入|查看用量账单)/ });
-  await expect(actions).toHaveText([/^创建 API Key/, /^选择模型并接入/, /^查看用量账单/]);
+  const guide = page.getByRole("navigation", { name: "快速接入", exact:true });
+  await expect(guide.getByRole("link")).toHaveText(["创建 API Key","选择模型并接入","在线体验"]);
+  await expect(page.getByRole("link",{name:/今日失败/})).toHaveAttribute("href", /status=failed/);
 });
 
 test("playground without an active Key directs the customer to Key management", async ({ page }) => {
@@ -124,7 +125,7 @@ test("playground permits navigation during submission and checks the original re
       const prior = Array.from({ length: 12 }, (_, index) => ({ ...usage, id: `completed-${index}`, status: "completed", held_atg: "0" }));
       return route.fulfill({ json: { items: [...prior, usage] } });
     }
-    return route.fulfill({ json: { items: [usage], next_cursor: searchParams.has("q") ? "page-two" : "" } });
+    return route.fulfill({ json: { items: [usage], next_cursor: searchParams.get("model")===speechModel.id ? "page-two" : "" } });
   });
   try {
     await page.goto("/workspace/playground", { waitUntil: "domcontentloaded" });
@@ -132,7 +133,7 @@ test("playground permits navigation during submission and checks the original re
     await fillSpeechInput(page);
     await page.getByRole("button", { name: "确认计费并发送" }).click();
     await expect.poll(() => submits.length).toBe(1);
-    await page.getByRole("navigation", { name: "工作台", exact: true }).getByRole("link", { name: "API Key", exact: true }).click();
+    await page.getByRole("navigation", { name: "模型服务内导航", exact: true }).getByRole("link", { name: "API Key", exact: true }).click();
     await expect(page).toHaveURL(/\/workspace\/keys$/);
     releasePost();
     await page.goBack({ waitUntil: "domcontentloaded" });
@@ -154,7 +155,7 @@ test("playground permits navigation during submission and checks the original re
     await expect(drawer).toHaveCount(0);
     await expect(page).toHaveURL(/\/workspace\/requests$/);
 
-    const search = page.getByRole("searchbox", { name: "搜索明细" });
+    const search = page.getByRole("textbox", { name: "模型", exact:true });
     await search.fill(speechModel.id);
     await page.getByRole("button", { name: "查询", exact: true }).click();
     await page.getByRole("button", { name: "下一页" }).click();
@@ -164,7 +165,8 @@ test("playground permits navigation during submission and checks the original re
     const scroll = await page.evaluate(() => window.scrollY);
     expect(scroll).toBeGreaterThan(0);
     await detail.click();
-    await expect(page).toHaveURL(/\/workspace\/requests\?record=pending-speech$/);
+    await expect(page).toHaveURL(url => url.pathname==="/workspace/requests" && url.searchParams.get("record")==="pending-speech" &&
+      url.searchParams.get("model")===speechModel.id && url.searchParams.get("cursor")==="page-two");
     await expect(drawer.getByRole("heading", { name: "本次请求如何计费" })).toBeFocused();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
     await drawer.getByRole("button", { name: "收起详情" }).click();

@@ -15,11 +15,6 @@ func (s *Service) RequirePartnerBusiness(ctx context.Context, tx *gorm.DB, opera
 	if !validFeature(feature) || feature == Settlement {
 		return ErrInvalidInput
 	}
-	if s.monetaryReady != nil {
-		if err := s.monetaryReady(ctx, s.dbFor(ctx, tx)); err != nil {
-			return err
-		}
-	}
 	op, err := s.GetOperator(ctx, tx, operatorID)
 	if err != nil {
 		return err

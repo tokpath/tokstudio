@@ -100,6 +100,9 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 		}
 		e = t.First(&out, requestByBusinessKey, k.ID, source, businessKey).Error
 		if e == nil {
+			if err := checkKeyOwnership(t, k, out); err != nil {
+				return err
+			}
 			if !s.sameRequestFingerprint(out.Fingerprint, fp, r) {
 				return ErrConflict
 			}
@@ -209,7 +212,6 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 			}
 			out.CustomerHoldID = &hold.ID
 		}
-		out.SupplyHolds = json.RawMessage("[]")
 		out.PriceSnapshot, _ = json.Marshal(quote)
 		out.Candidates, _ = json.Marshal(quote.Candidates)
 		// The durable transaction rolls all reservations back when Redis is

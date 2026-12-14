@@ -16,7 +16,7 @@ type ATGInvoiceSource struct{}
 func (ATGInvoiceSource) InvoiceBasis(ctx context.Context, tx *gorm.DB, operator, customer, order string) (InvoiceBasis, error) {
 	var out InvoiceBasis
 	err := tx.WithContext(ctx).Raw(`SELECT id AS order_id, amount AS eligible_money, currency
- FROM atg_orders WHERE id=? AND operator_id=? AND customer_id=? AND status='completed' FOR SHARE`, order, operator, customer).Scan(&out).Error
+ FROM atg_orders WHERE id=? AND operator_id=? AND customer_id=? AND completed_at IS NOT NULL FOR SHARE`, order, operator, customer).Scan(&out).Error
 	return out, err
 }
 func (ATGInvoiceSource) ProcurementInvoiceBasis(ctx context.Context, tx *gorm.DB, supplier, buyer, order string) (InvoiceBasis, error) {

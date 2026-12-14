@@ -2,14 +2,9 @@ package portal
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"net"
-	"net/http/httptest"
 	"net/url"
-	"os"
 	"testing"
-	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/branding"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
@@ -98,7 +93,7 @@ func TestPostgresChannelInvitationUsesOwnBrandAndPreservesDirectRegistration(t *
 }
 
 func TestPostgresChannelInvitationIsVisibleBeforeMonetaryActivation(t *testing.T) {
-	f := setupPortalMonetary(t, false)
+	f := setupPortal(t)
 	ctx := t.Context()
 	op, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
 	channel, err := f.a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: owner, ParentOperatorID: op, Kind: organization.Channel, Name: "Opening channel"})
@@ -117,56 +112,5 @@ func TestPostgresChannelInvitationIsVisibleBeforeMonetaryActivation(t *testing.T
 	mustOK(t, status, out)
 	if out["invite_code"] != channel.InviteCode || out["invite_url"] == "" || out["registration_open"] != false {
 		t.Fatal(out)
-	}
-}
-
-func TestExternalChannelInvitationAcceptanceServer(t *testing.T) {
-	ready := os.Getenv("TOKENHUB_INVITATION_ACCEPTANCE_FILE")
-	if ready == "" {
-		t.Skip("explicit isolated channel invitation browser acceptance only")
-	}
-	f := setupPortal(t)
-	ctx := context.Background()
-	owner := f.a.Installation.OwnerStaffID
-	channel, err := f.a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: owner, ParentOperatorID: f.a.Installation.OperatorID, Kind: organization.Channel, Name: "Invite channel"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	in, err := f.a.Organization.InviteStaff(ctx, nil, owner, channel.Operator.ID, "owner@example.test", "owner")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.a.Organization.AcceptStaffInvitation(ctx, nil, in.Token, organization.VerifiedStaff{ID: owner, Email: "owner@example.test", EmailVerified: true}); err != nil {
-		t.Fatal(err)
-	}
-	if err = f.a.DB.Exec("UPDATE organization_operators SET lifecycle='active' WHERE id=?", channel.Operator.ID).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err = f.a.DB.Exec("UPDATE organization_operator_statuses SET registration=true WHERE operator_id IN ?", []string{channel.Operator.ID, f.a.Installation.OperatorID}).Error; err != nil {
-		t.Fatal(err)
-	}
-	f.server.Close()
-	f.a.Config.TrustedProxies = []string{"127.0.0.1", "::1"}
-	f.a.Config.WebOrigin = "http://127.0.0.1:13003"
-	f.a.Config.PublicBaseURL = f.a.Config.WebOrigin
-	listener, err := net.Listen("tcp", "0.0.0.0:18081")
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewUnstartedServer(f.a.Router())
-	server.Listener.Close()
-	server.Listener = listener
-	server.Start()
-	f.server = server
-	t.Cleanup(server.Close)
-	data, _ := json.Marshal(map[string]string{"operator_id": channel.Operator.ID, "platform_id": f.a.Installation.OperatorID, "invite_code": channel.InviteCode, "owner_email": "owner@example.test", "owner_password": "owner-password-test"})
-	if err = os.WriteFile(ready, data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	for {
-		if _, err = os.Stat(ready); os.IsNotExist(err) {
-			return
-		}
-		time.Sleep(200 * time.Millisecond)
 	}
 }

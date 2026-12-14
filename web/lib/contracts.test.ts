@@ -1,7 +1,7 @@
 import { expect,it } from "vitest";
-import { defaultMonetary,PublicContextSchema } from "./contracts";
+import { PublicContextSchema } from "./contracts";
 
-it("fills in missing settlement settings on earlier public context responses", () => {
+it("does not invent a settlement currency for a brand", () => {
   const context = {
     brand: { id: "brand-1", name: "Test Brand", api_base_url: "https://brand.example.test/v1", theme: {} },
     operator: { id: "operator-1", name: "Test Operator", kind: "platform", brand_id: "brand-1" },
@@ -10,15 +10,12 @@ it("fills in missing settlement settings on earlier public context responses", (
     payment_methods: [],
   };
 
-  expect(PublicContextSchema.parse(context).monetary).toEqual(defaultMonetary);
-  const invalidMonetary = { ...defaultMonetary, atg_per_unit: "invalid" };
-  expect(PublicContextSchema.safeParse({ ...context, monetary: invalidMonetary }).success).toBe(false);
+  expect(PublicContextSchema.parse(context)).not.toHaveProperty("monetary");
 });
 
 it("requires a merchant and resolved theme only on retail hosts", () => {
   const common = {
     brand: { id: "platform", name: "Platform", api_base_url: "https://inner.example.test/v1", theme: {} },
-    monetary: defaultMonetary,
     availability: [],
     google_sign_in: false,
   };

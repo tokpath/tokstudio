@@ -21,11 +21,13 @@ case " $* " in
   *" ps --status running -q api worker "*) printf '%s\\n' old-api old-worker ;;
   *" exec -T postgres psql "*)
     case "$DEPLOY_BUILD_FAILURE" in
-      legacy|rollback) echo t ;;
-      committed) if grep -q 'run --rm migrate' "$DEPLOY_BUILD_LOG"; then echo f; else echo t; fi ;;
-      *) echo f ;;
+      legacy|rollback) echo legacy ;;
+      committed) if grep -q 'run --rm migrate' "$DEPLOY_BUILD_LOG"; then echo current; else echo legacy; fi ;;
+      unconfirmed) if grep -q 'run --rm migrate' "$DEPLOY_BUILD_LOG"; then exit 70; else echo legacy; fi ;;
+      invalid) echo unknown ;;
+      *) echo current ;;
     esac ;;
-  *" run --rm migrate "*) case "$DEPLOY_BUILD_FAILURE" in migrate|rollback|committed) exit 72 ;; esac ;;
+  *" run --rm migrate "*) case "$DEPLOY_BUILD_FAILURE" in migrate|rollback|committed|unconfirmed) exit 72 ;; esac ;;
 esac`);
   mock('df', 'printf "Filesystem 1024-blocks Used Available Capacity Mounted\\nmock 20000000 1000000 19000000 5%% /\\n"');
   mock('curl', `output= format= address= url=
@@ -60,9 +62,13 @@ printf '%s' "$status"`);
   // Check each deterministic probe result once and fast-forward the retry delay.
   mock('seq', 'printf "%s\\n" 1');
   mock('sleep', 'exit 0');
+  const shared = join(root, 'shared-caddy');
+  mkdirSync(join(root, 'deploy'));
+  writeFileSync(join(root, 'deploy', 'caddy-test.tokpath.com.caddy'), 'test.tokpath.com {}\n');
+  writeFileSync(shared, 'test.tokpath.com {}\n');
   const result = spawnSync('bash', [join(scripts, 'deploy_token.sh')], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOVA_CADDY: join(root, 'absent-caddy'), DEPLOY_BUILD_LOG: log, DEPLOY_BUILD_FAILURE: failure, TOKENHUB_RESET_PREVIEW_MINIO_VOLUME: '0' },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOVA_CADDY: shared, DEPLOY_BUILD_LOG: log, DEPLOY_BUILD_FAILURE: failure, TOKENHUB_RESET_PREVIEW_MINIO_VOLUME: '0' },
   });
   return { result, commands: readFileSync(log, 'utf8').trim().split('\n') };
 }
@@ -70,6 +76,7 @@ printf '%s' "$status"`);
 test('deployment builds once, migrates, then starts the already-built images', t => {
   const { result, commands } = deployment(t);
   assert.equal(result.status, 0, result.stderr);
+  assert.ok(!commands.some(line => line.includes('exec caddy')), 'an existing test route never reloads the shared proxy');
   const builds = commands.filter(line => line.includes(' build '));
   assert.equal(builds.length, 1);
   assert.ok(builds[0].endsWith(' build api web backup'));
@@ -104,6 +111,10 @@ test('one-time ATG cutover pauses only the current preview writers after buildin
   const { result, commands } = deployment(t, 'legacy');
   assert.equal(result.status, 0, result.stderr);
   const stop = commands.indexOf('stop --time 60 old-api old-worker');
+  const ddl = commands.join('\n');
+  assert.match(ddl, /pg_advisory_lock\(8817260142\)/);
+  assert.match(ddl, /public\.ledger_grants.*IS NOT NULL.*public\.history_orders.*IS NULL/);
+  assert.doesNotMatch(ddl, /public\.atg_cutover/);
   assert.ok(stop > commands.findIndex(line => line.includes(' build ')));
   assert.ok(stop < commands.findIndex(line => line.endsWith(' run --rm migrate')));
   assert.equal(commands.some(line => line.startsWith('start ')), false);
@@ -111,11 +122,17 @@ test('one-time ATG cutover pauses only the current preview writers after buildin
 });
 
 test('only confirmed ATG transaction rollback resumes the original writers', t => {
-  for (const scenario of ['rollback', 'committed']) {
+  for (const scenario of ['rollback', 'committed', 'unconfirmed']) {
     const { result, commands } = deployment(t, scenario);
     assert.notEqual(result.status, 0);
     assert.ok(commands.includes('stop --time 60 old-api old-worker'));
     assert.equal(commands.includes('start old-api old-worker'), scenario === 'rollback');
     assert.equal(commands.some(line => line.includes(' up --no-build ')), false);
   }
+});
+
+test('unrecognized preview schema cannot start the migrator or replace containers', t => {
+  const { result, commands } = deployment(t, 'invalid');
+  assert.notEqual(result.status, 0);
+  assert.equal(commands.some(line => /^(stop|start) |run --rm migrate|up --no-build/.test(line)), false);
 });

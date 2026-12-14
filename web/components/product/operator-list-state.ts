@@ -1,6 +1,6 @@
 import { isAuditList } from "./request-audit";
 
-const auditRangeKeys = ["from", "to", "supplier", "currency", "basis", "accepted_month"] as const;
+const auditRangeKeys = ["from", "to", "supplier", "currency", "basis", "accepted_month","model"] as const;
 const supplierModelSortKeys = ["name", "supplier_name", "provider", "model"] as const;
 export type SupplierModelSortKey = typeof supplierModelSortKeys[number];
 export type ResourceFilter = { q: string; status: string; view: string; section?: string; include_auxiliary?: string; sort?: SupplierModelSortKey; direction?: "asc" | "desc" } & Partial<Record<typeof auditRangeKeys[number], string>>;
@@ -10,18 +10,11 @@ export function isSupplierModelSortKey(key: string): key is SupplierModelSortKey
   return supplierModelSortKeys.some(field => field === key);
 }
 
-export function withControlledView(state: ResourceListState, controlledView?: string): ResourceListState {
-  return controlledView === undefined ? state : { ...state, view: controlledView };
-}
-
-// withdrawals and pending receipts are shown inside another page, so the
-// address that owns their search is that page, not the data resource name.
+// The two invoice directions share a single page and own separate filters.
 export function resourceListPage(operatorID: string | undefined, resource: string, customer: boolean): string {
   const name = resource.split("/")[0];
   if (customer) return `/workspace/${name}`;
   const base = `/manage/${encodeURIComponent(operatorID || "")}`;
-  if (name === "withdrawals") return `${base}/commissions`;
-  if (name === "receipt-valuations") return `${base}/payments`;
   if (name === "procurement-invoices") return `${base}/invoices`;
   return `${base}/${name}`;
 }
@@ -30,27 +23,14 @@ export function isForeignResourceList(path: string, owner: string): boolean {
   return path !== owner && /^\/(manage|workspace)\//.test(path);
 }
 
-export function resourceListLocation(controlledView?: string): string {
-  if (typeof window === "undefined") return "";
-  const { pathname, search } = window.location;
-  if (controlledView === undefined) return pathname;
-  const section = new URLSearchParams(search).get("section") || "";
-  return `${pathname}?section=${encodeURIComponent(section)}`;
-}
+const parentSectionResources = new Set(["invoices", "procurement-invoices"]);
 
-const parentSectionResources = new Set(["payments", "receipt-valuations", "commissions", "withdrawals", "invoices", "procurement-invoices"]);
-
-// A new page starts empty. section stays only for pages that use it, such as
-// 待核实收款. A search already on this page, including a refreshed link, stays.
-export function arrivingListState(resource: string, controlledView: string | undefined, fromAnotherPage: boolean): ResourceListState {
+export function arrivingListState(resource: string, fromAnotherPage: boolean): ResourceListState {
   const read = readResourceListState();
   const name = resource.split("/")[0];
-  if (!fromAnotherPage || name === "providers") {
-    const oldFeeFilter = name === "payments" && ["pending", "confirmed"].includes(read.status);
-    return withControlledView(oldFeeFilter ? { ...read, status: "", cursor: "", history: [] } : read, controlledView);
-  }
-  const section = name === "procurement" || parentSectionResources.has(name) ? read.section : undefined;
-  return withControlledView({ q: "", status: "", view: "", cursor: "", history: [], ...(section ? { section } : {}) }, controlledView);
+  if (!fromAnotherPage || name === "providers") return read;
+  const section = parentSectionResources.has(name) ? read.section : undefined;
+  return { q: "", status: "", view: "", cursor: "", history: [], ...(section ? { section } : {}) };
 }
 
 export function readResourceListState(): ResourceListState {

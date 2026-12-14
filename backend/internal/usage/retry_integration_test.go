@@ -4,8 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
@@ -50,8 +55,9 @@ func TestExternalFailedAttemptRetriesSameModelAndPreservesAcceptedPlatformPrice(
 	if e = f.db.Where("request_id=?", ex.Request.ID).Order("started_at,id").Find(&attempts).Error; e != nil || len(attempts) != 2 {
 		t.Fatal("expected exactly one failed and one successful actual attempt", attempts, e)
 	}
-	if attempts[0].CostStatus != "manual" || attempts[1].CostStatus != "manual" {
-		t.Fatal("retries must not enqueue supplier costing", attempts)
+	var n int64
+	if err := f.db.Table("ledger_holds").Where("purpose <> 'model'").Count(&n).Error; err != nil || n != 0 {
+		t.Fatal("retries must not reserve procurement inventory", n, err)
 	}
 	replay, e := f.s.Execute(f.ctx, f.key.Key, "retry-at-original-price", request(t, true), func(context.Context, modelruntime.Event) error { return nil })
 	if (e != nil && !errors.Is(e, ErrResultUnavailable)) || !replay.Replay {
@@ -61,15 +67,95 @@ func TestExternalFailedAttemptRetriesSameModelAndPreservesAcceptedPlatformPrice(
 	if e = f.db.Model(&AttemptRecord{}).Where("request_id=?", ex.Request.ID).Count(&count).Error; e != nil || count != 2 {
 		t.Fatal("replay created another provider attempt", count, e)
 	}
-	grants, e := f.l.CustomerGrants(f.ctx, nil, f.operator, f.customer)
-	if e != nil || len(grants) != 1 {
-		t.Fatal(grants, e)
-	}
-	account, e := f.l.AccountInTransaction(f.ctx, nil, grants[0].AccountID)
+
+	account, e := f.l.AccountInTransaction(f.ctx, nil, f.ordinaryAccount(t).ID)
 	if e != nil || account.Balance.String() != "99.983" || !account.Held.IsZero() {
 		t.Fatal("internal retry charged twice or retained a hold", account, e)
 	}
 	if e = f.l.Reconcile(f.ctx, nil, account.ID); e != nil {
 		t.Fatal(e)
+	}
+}
+
+// Use the real Bifrost HTTP client and two healthy routes. The final count is
+// taken at the supplier boundary, independent of the number of attempt rows.
+func TestPostgresRetryBoundaryCountsSupplierRequests(t *testing.T) {
+	for _, sc := range []struct {
+		name       string
+		status     int
+		meter      string
+		direct     bool
+		wantCalls  int32
+		wantCharge string
+	}{
+		{"rejected", 429, "", true, 2, "0.017"},
+		{"timeout", 524, "", true, 1, "0"},
+		{"aggregate", 429, `,"usage":{"total_tokens":29}`, true, 1, "0"},
+		{"partial", 429, `,"usage":{"prompt_tokens":29}`, true, 1, "0.029"},
+		{"zero", 429, `,"usage":{"total_tokens":0}`, true, 2, "0.017"},
+		{"adapter-partial", 429, `,"usage":{"prompt_tokens":29}`, false, 1, "0.029"},
+	} {
+		t.Run(sc.name, func(t *testing.T) {
+			var hits atomic.Int32
+			origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var payload struct{ Model string }
+				err := json.NewDecoder(r.Body).Decode(&payload)
+				n := hits.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				if n == 1 {
+					if err != nil || payload.Model != "test-chat" {
+						t.Error("wrong first call", err, payload.Model)
+					}
+					w.WriteHeader(sc.status)
+					fmt.Fprintf(w, `{"error":{"message":"rejected"}%s}`, sc.meter)
+					return
+				}
+				if err != nil || payload.Model != "alternate" {
+					t.Error("wrong second call", err, payload.Model)
+				}
+				fmt.Fprint(w, `{"id":"answer","object":"chat.completion","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"ok"}}],"usage":{"prompt_tokens":12,"completion_tokens":5,"total_tokens":17}}`)
+			}))
+			defer origin.Close()
+			t.Setenv("TOKENHUB_MODEL_MOCK_URL", origin.URL)
+			f := setup(t, "100", nil, modelruntime.DefaultBilling(modelruntime.Chat).Capability(modelruntime.Chat, false))
+			externalRuntime(t, f)
+			pool, err := f.cat.ModelPool(f.ctx, catalog.DefaultModelPoolID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sc.direct {
+				pool.Forwarding = catalog.ForwardDirect
+				if _, err = f.cat.SaveModelPool(f.ctx, f.operator, pool, pool.Version); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var row struct{ Definition []byte }
+			if err = f.db.Table("tokenhub_upstreams").Select("definition").Where("id='upstream'").Take(&row).Error; err != nil {
+				t.Fatal(err)
+			}
+			var second catalog.UpstreamModel
+			if err = json.Unmarshal(row.Definition, &second); err != nil {
+				t.Fatal(err)
+			}
+			second.ID, second.Model, second.Priority = "fallback", "alternate", 99
+			if err = f.cat.SaveUpstream(f.ctx, f.operator, second, 0); err != nil {
+				t.Fatal(err)
+			}
+			key := "no-paid-retry-" + sc.name
+			out, callErr := f.s.Execute(f.ctx, f.key.Key, key, request(t, false), nil)
+			again, _ := f.s.Execute(f.ctx, f.key.Key, key, request(t, false), nil)
+			if !again.Replay || !terminal(out.Request.Status) || (callErr == nil) != (sc.wantCalls == 2) || hits.Load() != sc.wantCalls || out.Request.ChargedATG.String() != sc.wantCharge {
+				t.Fatal(again.Replay, out.Request.Status, out.Request.Reason, callErr, hits.Load(), out.Request.ChargedATG, out.Result.ProviderStatus, out.Result.PartialUsage)
+			}
+			budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
+			if err != nil || !budget.HeldATG.IsZero() || budget.SpentATG.String() != sc.wantCharge {
+				t.Fatal(budget, err)
+			}
+			wallet, err := f.l.AccountInTransaction(f.ctx, nil, f.ordinaryAccount(t).ID)
+			if err != nil || !wallet.Held.IsZero() || wallet.Balance.Add(budget.SpentATG).String() != "100" {
+				t.Fatal(wallet, err)
+			}
+			t.Logf("%d HTTP calls including replay, %s ATG, both holds 0", hits.Load(), budget.SpentATG)
+		})
 	}
 }

@@ -5,7 +5,7 @@ const operator = { id: "channel-1", name: "星河渠道", kind: "channel", brand
 const brandOperator = { id: "oem-1", name: "山海直属", kind: "oem", brand_id: "brand-1", legal_name: "山海服务主体" };
 const context = { brand, operator, brand_operator: brandOperator, theme: { primary_color: "#775522", accent_color: "#163377" }, availability: [], payment_methods: [] };
 const customer = { kind: "customer", customer: { id: "customer-1", email: "customer@example.test", display_name: "林同学" }, brand, operator, csrf_token: "csrf_test" };
-const credits = { customer_atg: { available: "12.000000000000000001", held: "0.01", purchased_remaining: "10.000000000000000001", gift_remaining: "2",converted_remaining:"0",external_remaining:"0" }, commission_atg:{ available:"3",held:"1",balance:"4" } };
+const credits = { customer_atg: { available: "12.000000000000000001", held: "0.01", ordinary_remaining: "12.010000000000000001",external_remaining:"0" }, commission_atg:{settled:"0", available:"3",held:"1",balance:"4" } };
 const model = { id: "public-chat", name: "公开文本模型", capabilities: ["chat"], status: "published", prices: [{ component: "输入", amount_atg: "0.00000001", unit: "token" }] };
 const key = { id: "key-1", name: "应用 Key", prefix: "th_lab_prefix", status: "active", model_ids: null, budget: { limit_atg: "5.000000000000000001", period: "month", timezone: "Asia/Shanghai", spent_atg: "0", held_atg: "0", overage_atg: "0", window_start: null, window_end: null }, rate_limit_rpm: null, concurrency_limit: null, version: 1, created_at: "2026-10-16T00:00:00Z" };
 function resource(title: string) { return { title, description: "核实实际事实后办理，结果不明时继续查询。", items: [], columns: [{ key: "id", label: "事项", kind: "text" }], operations: [], row_operations: [] }; }
@@ -53,7 +53,6 @@ test("internal host accepts the platform context and signs in staff without reta
     if (url.pathname === "/api/v1/public/context" && !url.search) {
       return route.fulfill({ json: {
         internal: true, brand: platform, availability: [], google_sign_in: false,
-        monetary: { currency: "USD", atg_per_unit: "100", status: "locked", version: 1 },
       } });
     }
     if (url.pathname === "/api/v1/auth/login") {
@@ -207,9 +206,8 @@ test("compares pool descriptions and creates a Key for the selected same-name mo
   await editor.getByRole("button", { name: "创建 Key", exact: true }).click();
   const retry = editor.getByRole("button", { name: "重试本次操作" });
   await expect(retry).toBeVisible();
-  await expect(editor.getByRole("button", { name: "关闭办理面板" })).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(retry).toBeVisible();
+  await expect(editor.getByRole("button", { name: "关闭办理面板" })).toBeEnabled();
+  await expect(editor.getByLabel("名称", { exact: true })).toBeDisabled();
   await retry.click();
   await expect(editor.getByText("th_scoped_fixture", { exact: true })).toBeVisible();
   expect(attempts).toHaveLength(2);
@@ -354,7 +352,7 @@ test("staff notification entry sits at the bottom of the sidebar", async ({ page
   await expect(page).toHaveURL(new RegExp(`/manage/${operator.id}/notifications$`));
   await expect(page.getByRole("navigation", { name: "设置内导航", exact: true })).toHaveCount(0);
   const aside = page.locator("aside");
-  const note = page.locator("aside").locator("div.mt-auto");
+  const note = tools;
   const asideBox = await aside.boundingBox();
   const noteBox = await note.boundingBox();
   expect(asideBox && noteBox && asideBox.y + asideBox.height - (noteBox.y + noteBox.height) < 32).toBeTruthy();
@@ -368,14 +366,21 @@ test("mobile workspace exposes all customer flows without horizontal overflow", 
   await api(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/workspace");
   await page.getByRole("button", { name: "打开工作台导航", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "移动工作台", exact: true });
-  await expect(nav.getByRole("link")).toHaveCount(6);
-  for (const title of ["概览", "模型与接入", "API Key", "调用账单", "ATG 余额", "邀请与收益"]) await expect(nav.getByRole("link", { name: title, exact: true })).toBeVisible();
-  const tools = page.getByRole("navigation", { name: "移动工作台工具", exact: true });
-  await expect(tools.getByRole("link", { name: "账号与安全", exact: true })).toBeVisible();
-  await expect(tools.getByRole("link", { name: "通知", exact: true })).toBeVisible();
-  await nav.getByRole("link", { name: "邀请与收益", exact: true }).click();
-  await page.getByRole("button", { name: "打开工作台导航", exact: true }).click();
-  await expect(nav.getByRole("navigation", { name: "邀请与收益内导航", exact: true }).getByRole("link", { name: "佣金明细", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link")).toHaveCount(5);
+  for (const title of ["概览", "模型服务", "资产", "推广", "个人设置"]) await expect(nav.getByRole("link", { name: title, exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "移动工作台工具", exact: true }).getByRole("link", { name: "通知", exact: true })).toBeVisible();
+  for (const [group,items] of [
+    ["模型服务",["模型广场","API Key","在线体验","使用记录"]],
+    ["资产",["购买 ATG","购买记录","余额明细","开票与凭证"]],
+    ["个人设置",["账号与安全","通知"]],
+    ["推广",["邀请与资格","我的推广活动","佣金明细","佣金提现"]]
+  ] as const) {
+    if(!await nav.isVisible())await page.getByRole("button",{name:"打开工作台导航",exact:true}).click();
+    await nav.getByRole("link", { name: group, exact: true }).click();
+    const tabs=page.getByRole("navigation",{name:group+"内导航",exact:true});
+    for(const name of items)await expect(tabs.getByRole("link",{name,exact:true})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/customer-mobile.png", fullPage: true });
 });

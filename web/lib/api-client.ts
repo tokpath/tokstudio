@@ -15,8 +15,8 @@ export function onBrowserSessionFailure(callback: () => void) {
   return () => { if (recheckSession === callback) recheckSession = undefined; };
 }
 function reportSessionFailure(path: string, status: number, code?: string) {
-  if (code === "csrf_required" || (status === 401 && (code === "session_expired" || code === "unauthenticated" ||
-    /^\/api\/v1\/(me\/|operators\/|monetary\/)/.test(path)))) recheckSession?.();
+  if (code === "csrf_required" || (status === 403 && path.startsWith("/api/v1/operators/")) || (status === 401 && (code === "session_expired" || code === "unauthenticated" ||
+    /^\/api\/v1\/(me\/|operators\/)/.test(path)))) recheckSession?.();
 }
 
 const requestTimeoutMs = 12_000;

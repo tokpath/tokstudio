@@ -34,6 +34,10 @@ func (a *Application) grantCustomerKOLQualification(c *gin.Context) {
 	if !ok || !validContextID(c) {
 		return
 	}
+	if op.Kind == organization.Platform {
+		handleError(c, organization.ErrForbidden)
+		return
+	}
 	var input struct {
 		Evidence string `json:"evidence"`
 	}

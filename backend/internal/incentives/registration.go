@@ -201,11 +201,11 @@ func (s *Service) deliverRegistration(ctx context.Context, tx *gorm.DB, p Regist
 		if ownership.OperatorID != p.OperatorID {
 			return organization.ErrStaleOwnership
 		}
-		grant, err := s.ledger.IssueGrant(ctx, tx, ledger.GrantInput{OperatorID: p.OperatorID, CustomerID: *reward.customer, OrderID: "", BusinessKey: "registration:" + p.IntentID + ":" + *reward.customer, ActorID: "system:registration", Reason: "funded formal registration reward", PaidMoney: ledger.Zero(), Sources: []ledger.GrantSource{{Kind: "registration_gift", Amount: reward.amount}}, EffectiveAt: *p.RegisteredAt})
+		credit, err := s.ledger.IssueCredit(ctx, tx, ledger.CreditInput{OperatorID: p.OperatorID, CustomerID: *reward.customer, BusinessKey: "registration:" + p.IntentID + ":" + *reward.customer, ActorID: "system:registration", Reason: "funded formal registration reward", SourceID: p.IntentID, Kind: "registration_gift", Amount: reward.amount})
 		if err != nil {
 			return err
 		}
-		if err = tx.Exec(`INSERT INTO incentives_registration_deliveries(intent_id,customer_id,grant_id) VALUES(?,?,?) ON CONFLICT DO NOTHING`, p.IntentID, *reward.customer, grant.ID).Error; err != nil {
+		if err = tx.Exec(`INSERT INTO incentives_registration_deliveries(intent_id,customer_id,credit_journal_id) VALUES(?,?,?) ON CONFLICT DO NOTHING`, p.IntentID, *reward.customer, credit.ID).Error; err != nil {
 			return err
 		}
 		hasDeliveries = true

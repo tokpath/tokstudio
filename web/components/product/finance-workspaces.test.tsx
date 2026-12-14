@@ -4,7 +4,6 @@ import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { afterEach,expect,it,vi } from "vitest";
 import { FinanceEvidenceLinks,FinanceEvidenceUpload } from "./finance-evidence";
 
-vi.mock("./operator-resources",()=>({ResourceScreen:({resource,controlledView}:{resource:string;controlledView?:string})=><div data-testid="resource" data-view={controlledView}>{resource}</div>}));
 afterEach(()=>{cleanup();vi.unstubAllGlobals();window.history.replaceState({},"","/");});
 
 it("retries an uncertain private attachment with its original file and key",async()=>{

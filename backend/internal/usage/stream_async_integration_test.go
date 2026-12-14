@@ -4,9 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -37,7 +41,7 @@ func TestPostgresDisconnectBeforeFirstEventSettlesVerifiedPartialOutput(t *testi
 		deliveries++
 		return ErrClientDisconnected
 	})
-	if !errors.Is(err, upstreamFailure) || out.Request.Status != "completed" || out.Request.ChargedATG.String() != "0.017" {
+	if !errors.Is(err, upstreamFailure) || out.Request.Status != "failed" || out.Request.Reason != "upstream_error" || out.Request.ChargedATG.String() != "0.017" {
 		t.Fatalf("verified partial output did not settle: status=%s charge=%s err=%v", out.Request.Status, out.Request.ChargedATG, err)
 	}
 	if deliveries != 1 || out.Request.DeliveredAt != nil {
@@ -56,12 +60,18 @@ func externalRuntime(t *testing.T, f fixture) string {
 	if base == "" {
 		t.Skip("separately deployed model mock required")
 	}
+	if f.s.ResultStore == nil {
+		t.Fatal("private S3 required")
+	}
+	loopbackRuntime(t, f, base)
+	return base
+}
+
+func loopbackRuntime(t *testing.T, f fixture, base string) {
+	t.Helper()
 	origin, err := url.Parse(base)
 	if err != nil || origin.Hostname() != "127.0.0.1" {
 		t.Fatal("explicit test loopback required")
-	}
-	if f.s.ResultStore == nil {
-		t.Fatal("private S3 required")
 	}
 	runtime, err := modelruntime.NewBifrost(f.ctx, modelruntime.BifrostConfig{Providers: []string{"openai"}, AllowTestLoopback: true, Credentials: f.cat, EndpointGuard: func(_ context.Context, target string) error {
 		u, err := url.Parse(target)
@@ -75,7 +85,6 @@ func externalRuntime(t *testing.T, f fixture) string {
 	}
 	t.Cleanup(runtime.Close)
 	f.s.Runtime = runtime
-	return base
 }
 
 func TestExternalStreamingBillsReliableDisconnectedUsageAndNeverRegenerates(t *testing.T) {
@@ -138,17 +147,21 @@ func TestExternalStreamingBillsReliableDisconnectedUsageAndNeverRegenerates(t *t
 					t.Fatal("reliable stream not settled", result.Request, err)
 				}
 			} else {
-				if result.Request.Status != "awaiting_usage" || !result.Request.ChargedATG.IsZero() {
-					t.Fatal("unverified stream charged", result.Request, err)
+				wantStatus, wantCharge, reason := "failed", "0", "upstream_error"
+				if tc.model == "test-chat-usage-missing" {
+					// Successful output with 2 input + 6 output estimated tokens.
+					wantStatus, wantCharge, reason = "completed", "0.008", "estimated_usage"
 				}
-				f.s.now = func() time.Time { return time.Now().Add(2 * time.Minute) }
-				free, err := f.s.ResolveTimeout(f.ctx, result.Request.ID)
-				if err != nil || free.Status != "free" {
-					t.Fatal(free, err)
+				if result.Request.Status != wantStatus || result.Request.ChargedATG.String() != wantCharge || result.Request.Reason != reason {
+					t.Fatal("wrong terminal stream outcome", result.Request.Status, result.Request.ChargedATG, result.Request.Reason, err)
+				}
+				budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
+				if err != nil || !budget.HeldATG.IsZero() || budget.SpentATG.String() != wantCharge {
+					t.Fatal(budget, err)
 				}
 				late, err := f.s.Settle(f.ctx, nil, result.Request.ID, measured("10", "7"))
-				if err != nil || !late.ChargedATG.IsZero() || late.Status != "free" {
-					t.Fatal("late usage charged customer", late, err)
+				if err != nil || late.ChargedATG.String() != wantCharge || late.Status != wantStatus {
+					t.Fatal("late usage changed customer charge", late, err)
 				}
 			}
 			_, _ = f.s.Execute(f.ctx, f.key.Key, "stream", request(t, true), func(context.Context, modelruntime.Event) error { return nil })
@@ -156,14 +169,8 @@ func TestExternalStreamingBillsReliableDisconnectedUsageAndNeverRegenerates(t *t
 			if err := f.db.Model(&AttemptRecord{}).Where("request_id=?", result.Request.ID).Count(&attempts).Error; err != nil || attempts != 1 {
 				t.Fatal("stream regenerated", attempts, err)
 			}
-			grants, err := f.l.CustomerGrants(f.ctx, nil, f.operator, f.customer)
-			if err != nil {
+			if err = f.l.Reconcile(f.ctx, nil, f.ordinaryAccount(t).ID); err != nil {
 				t.Fatal(err)
-			}
-			for _, g := range grants {
-				if err = f.l.Reconcile(f.ctx, nil, g.AccountID); err != nil {
-					t.Fatal(err)
-				}
 			}
 		})
 	}
@@ -226,5 +233,69 @@ func TestExternalAsyncVideoUsesOriginalTaskAndBillsOnceAcrossPollingAndDownloads
 	f.s.now = func() time.Time { return time.Now().Add(25 * time.Hour) }
 	if _, err = f.s.DownloadAsync(f.ctx, f.customer, started.Request.ID); err == nil {
 		t.Fatal("provider retention bypassed local retention")
+	}
+}
+
+// Exercise both SDK paths through an actual task URL. An accepted duration
+// and a lookup error are not billable findings. Only terminal usage is.
+func TestVideoTerminalUsageThroughBifrost(t *testing.T) {
+	for _, mode := range []string{catalog.ForwardStandard, catalog.ForwardDirect} {
+		t.Run(mode, func(t *testing.T) {
+			var created, polled atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.Method + " " + r.URL.Path {
+				case "POST /v1/videos":
+					created.Add(1)
+					fmt.Fprint(w, `{"id":"original-task","model":"test-video","status":"queued","seconds":"8"}`)
+				case "GET /v1/videos/original-task":
+					if polled.Add(1) == 1 {
+						w.WriteHeader(503)
+						fmt.Fprint(w, `{"error":{"code":"temporary","message":"retry lookup"}}`)
+						return
+					}
+					fmt.Fprint(w, `{"id":"original-task","model":"test-video","status":"failed","seconds":"8","usage":{"video_seconds":2},"error":{"code":"generation_failed","message":"interrupted"}}`)
+				default:
+					t.Error("unexpected task request", r.Method, r.URL.Path)
+					w.WriteHeader(400)
+				}
+			}))
+			defer server.Close()
+			t.Setenv("TOKENHUB_MODEL_MOCK_URL", server.URL)
+			f := setup(t, "20", nil, modelruntime.DefaultBilling(modelruntime.Video).Capability(modelruntime.Video, false))
+			loopbackRuntime(t, f, server.URL)
+			p, e := f.cat.ModelPool(f.ctx, catalog.DefaultModelPoolID)
+			if e != nil {
+				t.Fatal(e)
+			}
+			p.Forwarding = mode
+			if _, e = f.cat.SaveModelPool(f.ctx, f.operator, p, p.Version); e != nil {
+				t.Fatal(e)
+			}
+			r, e := modelruntime.DecodeProtocol("incoming", modelruntime.Video, []byte(`{"model":"public-model","prompt":"blue","seconds":"8","size":"720x1280"}`))
+			if e != nil {
+				t.Fatal(e)
+			}
+			first, e := f.s.Execute(f.ctx, f.key.Key, "metered-video", r, nil)
+			if e != nil || first.Request.Status != "submitted" || first.Request.EstimateATG.String() != "0.08" {
+				t.Fatal(e, first.Request.Status, first.Request.EstimateATG)
+			}
+			id := first.Request.ID
+			if pending, e := f.s.RefreshAsync(f.ctx, id); e == nil || pending.Status != "submitted" || f.ordinaryAccount(t).Held.String() != "0.08" {
+				t.Fatal("query error was treated as terminal", pending.Status, e)
+			}
+			for range 2 {
+				done, e := f.s.RefreshAsync(f.ctx, id)
+				if e != nil || done.Status != "failed" || done.ChargedATG.String() != "0.02" {
+					t.Fatal("failed task lost verified usage", done.Status, done.Reason, done.ChargedATG, e)
+				}
+			}
+			budget, e := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
+			balance := f.ordinaryAccount(t)
+			if e != nil || budget.SpentATG.String() != "0.02" || !budget.HeldATG.IsZero() || balance.Balance.String() != "19.98" || !balance.Held.IsZero() || created.Load() != 1 || polled.Load() != 2 {
+				t.Fatal("unexpected lifecycle", budget, balance.Balance, balance.Held, e, created.Load(), polled.Load())
+			}
+			t.Log("8s requested, first lookup 503, task failed after 2s, charged=0.02 once, held=0, one submission, two lookups")
+		})
 	}
 }

@@ -74,7 +74,7 @@ func fixture(t *testing.T) (*Service, string, Account, Account) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	customer, e := s.EnsureAccount(ctx, nil, Account{OperatorID: op, OwnerID: uuid.NewString(), Purpose: "customer:atg", Unit: "ATG"})
+	customer, e := s.EnsureAccount(ctx, nil, Account{OperatorID: op, OwnerID: uuid.NewString(), Purpose: OrdinaryATGAccountPurpose, Unit: "ATG"})
 	if e != nil {
 		t.Fatal(e)
 	}

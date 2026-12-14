@@ -49,14 +49,13 @@ func (a *Application) CheckClose(ctx context.Context, tx *gorm.DB, in organizati
 	var open struct{ Unfinished, Commission bool }
 	if e := tx.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM atg_orders WHERE operator_id=? AND status='pending' AND
  (customer_id=? OR snapshot->'commissions' @> jsonb_build_array(jsonb_build_object('customer_id',?::text))))
- OR EXISTS(SELECT 1 FROM atg_payment_exceptions ex JOIN atg_orders o ON o.id=ex.order_id WHERE o.customer_id=? AND ex.resolved_at IS NULL) AS unfinished,
+ OR EXISTS(SELECT 1 FROM atg_receipts ex JOIN atg_orders o ON o.id=ex.order_id WHERE o.customer_id=? AND ex.exception_code<>'' AND ex.resolved_at IS NULL) AS unfinished,
  EXISTS(SELECT 1 FROM ledger_accounts WHERE owner_id=? AND purpose='customer:commission_atg' AND balance>0) AS commission`, in.OperatorID, in.CustomerID, in.CustomerID, in.CustomerID, in.CustomerID).Scan(&open).Error; e != nil {
 		return nil, e
 	}
 	checks = append(checks, organization.Requirement{Code: "pending_receipts", Description: "请先处理未完成的购买和异常收款。", Ready: !open.Unfinished}, organization.Requirement{Code: "commission_atg", Description: "佣金须先转余额或完成提现。", Ready: !open.Commission})
-	var paid bool
-	if e := tx.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM ledger_grants g JOIN ledger_grant_sources src ON src.grant_id=g.id
-		WHERE g.operator_id=? AND g.customer_id=? AND src.kind IN ('paid','commission') AND src.quantity-src.consumed-src.expired-src.cancelled>0)`, in.OperatorID, in.CustomerID).Scan(&paid).Error; e != nil {
+	paid, e := a.Ledger.HasProtectedCredits(ctx, tx, in.OperatorID, in.CustomerID)
+	if e != nil {
 		return nil, e
 	}
 	external, e := a.Ledger.ExternalWalletBalance(ctx, tx, in.OperatorID, in.CustomerID)

@@ -13,7 +13,10 @@ import (
 
 func TestPostgresKOLGrantRequiresStaffMarketingPermissionAndCustomerOwnership(t *testing.T) {
 	f := setupPortal(t)
-	f.openRegistration(t)
+	f.installTestStorefront(t)
+	if err := f.a.DB.Exec("UPDATE organization_operator_statuses SET registration=true,activity=true WHERE operator_id=?", f.a.Retail.OperatorID).Error; err != nil {
+		t.Fatal(err)
+	}
 	const email = "kol-grant@example.test"
 	f.registered(t, email)
 	f.login(t, "customer", email, "customer-password-test")
@@ -22,7 +25,7 @@ func TestPostgresKOLGrantRequiresStaffMarketingPermissionAndCustomerOwnership(t 
 	customer := me["customer"].(map[string]any)["id"].(string)
 
 	ctx := t.Context()
-	op, actor := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
+	op, actor := f.a.Retail.OperatorID, f.a.Installation.OwnerStaffID
 	base := "/v1/operators/" + op
 	commandPath := "/marketing/customers/" + customer + "/kol-qualification"
 	contextPath := base + "/customer-context/" + customer + "?section=commissions"
@@ -165,5 +168,43 @@ func TestPostgresKOLGrantRequiresStaffMarketingPermissionAndCustomerOwnership(t 
 	}
 	if _, leaked := referrals["evidence"]; leaked {
 		t.Fatal("grant evidence exposed to the customer", referrals)
+	}
+}
+
+// Use a legacy platform customer so neither a missing record nor another
+// operator's ownership can accidentally satisfy a denial assertion.
+func TestPlatformRejectsLegacyRetailAndOEMPartnerControls(t *testing.T) {
+	f := setupPortal(t)
+	f.openRegistration(t)
+	f.registered(t, "former-buyer@example.test")
+	f.login(t, "customer", "former-buyer@example.test", "customer-password-test")
+	status, me, _ := f.call(t, "GET", "/v1/auth/me", nil, "")
+	mustOK(t, status, me)
+	customer := me["customer"].(map[string]any)["id"].(string)
+	ops := riskOperators(t, f)
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	base := "/v1/operators/" + ops[organization.Platform]
+	status, pages, _ := f.call(t, "GET", base+"/customer-context/"+customer+"?section=commissions", nil, "")
+	mustOK(t, status, pages)
+	if len(pages["sections"].([]any)) != 0 {
+		t.Fatal("platform can issue promotion commands")
+	}
+	for _, path := range []string{"/marketing/customers/" + customer + "/kol-qualification", "/atg/function", "/atg/settings", "/atg/policy", "/atg/gifts", "/atg/trial-price", "/atg/receive"} {
+		status, _, _ := f.call(t, "POST", base+path, map[string]any{"evidence": "manual"}, "")
+		if status != http.StatusForbidden {
+			t.Fatalf("platform retail path %s returned %d", path, status)
+		}
+	}
+	for kind, id := range ops {
+		for _, method := range []string{"GET", "POST"} {
+			var data any
+			if method == "POST" {
+				data = map[string]any{"action": "create", "name": "Integration"}
+			}
+			status, _, _ := f.call(t, method, "/v1/operators/"+id+"/partner-keys", data, "")
+			if status != http.StatusForbidden {
+				t.Fatalf("partner credential settings reachable on %s, %s returned %d", kind, method, status)
+			}
+		}
 	}
 }

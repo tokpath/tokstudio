@@ -381,3 +381,27 @@ it.each(["image", "video"])("sends the %s prompt without a vendor parameter form
   await screen.findByText("生成完成");
   expect(JSON.parse(String(posts()[0].body))).toEqual({ key_id: primaryKey.id, model: "public-model", capability, input: "海边的日出" });
 });
+
+it.each(["chat","responses"])("keeps empty required arrays and previews %s calls without executing any tools",async capability=>{
+  const {posts,resultReads}=mockAPI(capability,{post:()=>response({
+    request_id:detail.id,status:detail.status,charged_atg:detail.charged_atg,...retained,
+    tool_calls:[{id:"call-one",name:"get_current_time",arguments:'{"id":9223372036854775807}'}]
+  })});
+  show();
+  await selectKey();
+  await selectModel(capability);
+  fireEvent.change(screen.getByLabelText("本次输入"),{target:{value:"询问当前时间"}});
+  fireEvent.click(screen.getByLabelText("附带工具声明"));
+  const editor=screen.getByLabelText("工具声明 JSON");
+  fireEvent.change(editor,{target:{value:"[{"}});
+  expect(send().disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button",{name:"恢复示例"}));
+  fireEvent.click(send());
+  await screen.findByText("get_current_time");
+  expect(screen.getByText('{"id":9223372036854775807}')).toBeTruthy();
+  expect(posts()).toHaveLength(1);
+  const tool=JSON.parse(String(posts()[0].body)).parameters.tools[0];
+  expect((capability==="chat"?tool.function:tool).parameters.required).toEqual([]);
+  expect(screen.getByRole("link",{name:"下载原始结果"}).getAttribute("href")).toBe(retained.result_url);
+  expect(resultReads()).toHaveLength(0);
+});

@@ -119,17 +119,8 @@ func TestPostgresExternalWalletFundsMixedUsageAndMovesOnTakeover(t *testing.T) {
 	op, customer, next, request := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	seedWalletStock(t, s, op)
 	at := time.Now().UTC().Truncate(time.Microsecond)
-	expiresAt := at.Add(time.Hour)
-	for i, expires := range []*time.Time{&expiresAt, nil} {
-		key, amount := "finite", "1"
-		if i == 1 {
-			key, amount = "permanent", "5"
-		}
-		if _, err := s.IssueGrant(ctx, nil, GrantInput{
-			OperatorID: op, CustomerID: customer, BusinessKey: key, ActorID: op, Reason: "test fixtures",
-			Sources: []GrantSource{{Kind: "manual_gift", Amount: MustDecimal(amount)}}, EffectiveAt: at,
-			ExpiresAt: expires,
-		}); err != nil {
+	for _, amount := range []string{"1", "5"} {
+		if _, err := s.IssueCredit(ctx, nil, CreditInput{OperatorID: op, CustomerID: customer, BusinessKey: amount, ActorID: op, Reason: "test", Kind: "manual_gift", Amount: MustDecimal(amount)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -144,17 +135,8 @@ func TestPostgresExternalWalletFundsMixedUsageAndMovesOnTakeover(t *testing.T) {
 	if replay, err := s.ReserveCredits(ctx, nil, reservation); err != nil || replay.ID != hold.ID {
 		t.Fatalf("replayed reservation omitted external allocation: %+v, %v", replay, err)
 	}
-	if balance, err := s.ExternalWalletBalance(ctx, nil, op, customer); err != nil || balance.HeldATG.String() != "1" {
-		t.Fatalf("external hold was not second: %+v, %v", balance, err)
-	}
-	if liability, err := s.UnheldLiability(ctx, nil, op, at); err != nil || liability.String() != "6" {
-		t.Fatalf("unheld liability: %s, %v", liability, err)
-	}
-	if err := s.db.Transaction(func(tx *gorm.DB) error {
-		reservation.Estimate = MustDecimal("2.5")
-		return s.IncreaseCreditReservation(ctx, tx, hold.ID, reservation)
-	}); err != nil {
-		t.Fatal(err)
+	if balance, err := s.ExternalWalletBalance(ctx, nil, op, customer); err != nil || balance.HeldATG.String() != "2" {
+		t.Fatalf("external hold was not first: %+v, %v", balance, err)
 	}
 	var debit ExternalWalletEntry
 	if err := s.db.Transaction(func(tx *gorm.DB) error {
@@ -162,7 +144,7 @@ func TestPostgresExternalWalletFundsMixedUsageAndMovesOnTakeover(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if settled.Debited.String() != "2.75" || settled.ExternalDebited == nil || settled.ExternalDebited.String() != "1.75" || len(settled.Events) != 1 || !settled.PaidMoney.IsZero() {
+		if settled.Debited.String() != "2.75" || settled.ExternalDebited == nil || settled.ExternalDebited.String() != "2" || settled.OrdinaryDebited().String() != "0.75" {
 			t.Fatalf("mixed settlement used the wrong sources: %+v", settled)
 		}
 		debit, err = s.RecordExternalModelUsage(ctx, tx, op, customer, request, *settled.JournalID, *settled.ExternalDebited, at)
@@ -170,7 +152,7 @@ func TestPostgresExternalWalletFundsMixedUsageAndMovesOnTakeover(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if debit.After.BalanceATG.String() != "0.25" || !debit.After.HeldATG.IsZero() {
+	if !debit.After.BalanceATG.IsZero() || !debit.After.HeldATG.IsZero() {
 		t.Fatalf("settlement snapshot: %+v", debit)
 	}
 	if err := s.db.Transaction(func(tx *gorm.DB) error {
@@ -187,12 +169,20 @@ func TestPostgresExternalWalletFundsMixedUsageAndMovesOnTakeover(t *testing.T) {
 	}
 	if err := s.db.Transaction(func(tx *gorm.DB) error {
 		entry, err := s.ReverseExternalUsage(ctx, tx, next, customer, request, debit.EntryID, uuid.NewString(), next, "verified overcharge", MustDecimal("0.5"), at)
-		if err == nil && (entry.Type != "correction" || entry.After.BalanceATG.String() != "0.75") {
+		if err == nil && (entry.Type != "correction" || entry.After.BalanceATG.String() != "0.5") {
 			t.Fatalf("correction did not restore transferred pool: %+v", entry)
 		}
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+	incoming, err := s.CreditMovements(ctx, nil, customer, nil, "", MovementFilter{Direction: "in", Wallet: "external_atg"}, 10)
+	if err != nil || len(incoming) < 2 || incoming[0].Kind != "external_usage_reversal" || incoming[0].RequestID != request || incoming[0].Amount.String() != "0.5" {
+		t.Fatal(err, incoming)
+	}
+	outside, err := s.CreditMovements(ctx, nil, uuid.NewString(), nil, "", MovementFilter{EntryID: incoming[0].ID}, 1)
+	if err != nil || len(outside) > 0 {
+		t.Fatal("wallet detail leaked", err)
 	}
 	if err := s.db.Transaction(func(tx *gorm.DB) error {
 		return s.CancelClosureGifts(ctx, tx, next, customer, "closing", customer, "formal close", at)
@@ -206,5 +196,81 @@ func TestPostgresExternalWalletFundsMixedUsageAndMovesOnTakeover(t *testing.T) {
 	}
 	if balance, err := s.ExternalWalletBalance(ctx, nil, next, customer); err != nil || !balance.BalanceATG.IsZero() {
 		t.Fatalf("explicit waiver failed: %+v, %v", balance, err)
+	}
+}
+
+func TestTwoWalletBoundaries(t *testing.T) {
+	for _, mode := range []string{"call", "debit"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := t.Context()
+			s := New(testDB(t))
+			op, customer := uuid.NewString(), uuid.NewString()
+			seedWalletStock(t, s, op)
+			at := time.Now().UTC().Truncate(time.Microsecond)
+			if _, err := s.IssueCredit(ctx, nil, CreditInput{OperatorID: op, CustomerID: customer, Kind: "paid", Amount: FromInt64(200), ActorID: op, BusinessKey: "purchase", Reason: "purchase"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := walletTestChange(ctx, s, op, customer, "issue", "issued", FromInt64(400), at); err != nil {
+				t.Fatal(err)
+			}
+			amount := int64(450)
+			if mode == "debit" {
+				amount = 50
+			}
+			h, err := s.ReserveCredits(ctx, nil, CreditReservation{op, customer, "usage:test", FromInt64(amount), at, at.Add(time.Minute)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			check := func(total, held, stock, ordinary int64) {
+				t.Helper()
+				e, err := s.ExternalWalletBalance(ctx, nil, op, customer)
+				if err != nil || e.BalanceATG.Cmp(FromInt64(total)) != 0 || e.HeldATG.Cmp(FromInt64(held)) != 0 {
+					t.Fatal(e, err)
+				}
+				a, err := s.FindAccount(ctx, nil, op, customer, OrdinaryATGAccountPurpose)
+				if err != nil || a.Balance.Cmp(FromInt64(ordinary)) != 0 || a.Held.Sign() != 0 {
+					t.Fatal(a, err)
+				}
+				b, err := s.Stock(ctx, nil, op)
+				if err != nil || b.Balance.Cmp(FromInt64(stock)) != 0 {
+					t.Fatal(b, err)
+				}
+				t.Logf("external=%s held=%s ordinary=%s stock=%s", e.BalanceATG, e.HeldATG, a.Balance, b.Balance)
+			}
+			reject := func(n int64) {
+				t.Helper()
+				var insufficient *ExternalWalletInsufficient
+				if _, err := walletTestChange(ctx, s, op, customer, "rejected", "reject", FromInt64(-n), at); !errors.As(err, &insufficient) {
+					t.Fatal(err)
+				}
+			}
+			if mode == "debit" {
+				reject(351)
+				check(400, 50, 0, 200)
+				for range 2 {
+					if _, err := walletTestChange(ctx, s, op, customer, "return", "returned", FromInt64(-350), at); err != nil {
+						t.Fatal(err)
+					}
+					check(50, 50, 350, 200)
+				}
+			} else {
+				err := s.db.Transaction(func(tx *gorm.DB) error {
+					r, err := s.SettleCredits(ctx, tx, op, customer, h.ID, "consumption:test", FromInt64(450), at)
+					if err != nil {
+						return err
+					}
+					if r.Debited.String() != "450" || r.ExternalDebited == nil || r.ExternalDebited.String() != "400" {
+						return errors.New("missed priority")
+					}
+					_, err = s.RecordExternalModelUsage(ctx, tx, op, customer, uuid.NewString(), *r.JournalID, *r.ExternalDebited, at)
+					return err
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				reject(1)
+				check(0, 0, 0, 150)
+			}
+		})
 	}
 }

@@ -33,7 +33,7 @@ func TestPostgresPlaygroundVideoResultReturnsOriginalBinary(t *testing.T) {
 	request := usage.Request{ID: id, ModelID: "fixture-video", Operation: modelruntime.Video, Status: "completed", Source: usage.SourcePlayground,
 		CustomerID: customer, BrandID: brand, OperatorID: operator, OwnershipVersion: 1, KeyID: key.ID, BusinessKey: uuid.NewString(),
 		AcceptedAt: now, CompletedAt: &now, UsageDeadline: now.Add(time.Minute), WindowStart: now,
-		Fingerprint: "synthetic-video", PriceSnapshot: json.RawMessage(`{}`), SupplyHolds: json.RawMessage(`[]`), Candidates: candidates}
+		Fingerprint: "synthetic-video", PriceSnapshot: json.RawMessage(`{}`), Candidates: candidates}
 	if err = f.a.DB.Create(&request).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestPostgresPlaygroundVideoResultReturnsOriginalBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	attempt := usage.AttemptRecord{ID: attemptID, RequestID: id, UpstreamID: upstream, State: "completed", CostStatus: "pending", TaskID: "original-video", Definition: definition, RequestAcceptedAt: &now, StartedAt: now}
+	attempt := usage.AttemptRecord{ID: attemptID, RequestID: id, UpstreamID: upstream, State: "completed", TaskID: "original-video", Definition: definition, RequestAcceptedAt: &now, StartedAt: now}
 	if err = f.a.DB.Create(&attempt).Error; err != nil {
 		t.Fatal(err)
 	}

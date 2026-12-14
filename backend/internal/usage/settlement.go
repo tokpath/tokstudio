@@ -42,12 +42,19 @@ func quantities(u modelruntime.Usage) (map[string]string, error) {
 	}
 	return out, nil
 }
-func (s *Service) rounded(ctx context.Context, t *gorm.DB, operator, owner, scope, request string, exact *big.Rat, unit string) (ledger.Decimal, error) {
+func (s *Service) rounded(ctx context.Context, t *gorm.DB, operator, owner, scope string, exact *big.Rat, unit string) (ledger.Decimal, error) {
+	// An integral number of atoms cannot change a carry smaller than one atom.
+	if amount, remainder := ledger.Quantize(exact); remainder.Sign() == 0 {
+		if !amount.Valid() || amount.Sign() < 0 {
+			return ledger.Zero(), ledger.ErrAmount
+		}
+		return amount, nil
+	}
 	account, e := s.Ledger.EnsureAccount(ctx, t, ledger.Account{OperatorID: operator, OwnerID: owner, Purpose: "control:rounding:" + scope, Unit: unit, AllowNegative: true})
 	if e != nil {
 		return ledger.Zero(), e
 	}
-	return s.Ledger.AccumulateCharge(ctx, t, account.ID, scope, request, exact)
+	return s.Ledger.AccumulateCharge(ctx, t, account.ID, scope, exact)
 }
 
 func (s *Service) lockSettlementRequest(ctx context.Context, t *gorm.DB, observed Request) (Request, error) {
@@ -123,7 +130,10 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 		if responseTurn != nil && !responseTurn.stored {
 			return s.release(t, ctx, &out, resultUnavailableReason, "free")
 		}
-		if out.AsyncImage {
+		// Remember an upstream failure independently of whether it was billed.
+		// Failed tasks have no media result to retain.
+		failed := recorded && out.Reason != ""
+		if out.AsyncImage && !failed {
 			var result resultRow
 			err := t.Select("request_id").Take(&result, "request_id=? AND state='ready' AND expires_at>?", requestID, now).Error
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -170,7 +180,7 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 		if e != nil {
 			return e
 		}
-		actual, e := s.rounded(ctx, t, out.OperatorID, out.CustomerID, "retail", out.ID, exact, "ATG")
+		actual, e := s.rounded(ctx, t, out.OperatorID, out.CustomerID, "retail", exact, "ATG")
 		if e != nil {
 			return e
 		}
@@ -189,9 +199,6 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 				return err
 			}
 			result.Customer.ExternalEntryID = &entry.EntryID
-		}
-		if e = s.releaseLegacySupply(ctx, t, out); e != nil {
-			return e
 		}
 		out.ActualATG = actual
 		out.ChargedATG = result.Customer.Debited
@@ -215,7 +222,9 @@ func (s *Service) settle(ctx context.Context, tx *gorm.DB, requestID string, mea
 		}
 		out.Settlement, _ = json.Marshal(result)
 		out.Status = "completed"
-		if usage.Source == modelruntime.EstimatedUsage {
+		if failed {
+			out.Status = "failed"
+		} else if usage.Source == modelruntime.EstimatedUsage {
 			out.Reason = "estimated_usage"
 		}
 		out.CompletedAt = &now
@@ -237,9 +246,6 @@ func (s *Service) release(t *gorm.DB, ctx context.Context, out *Request, reason,
 		if _, e := s.Ledger.Release(ctx, t, out.OperatorID, *out.CustomerHoldID, "usage-free:"+out.ID); e != nil {
 			return e
 		}
-	}
-	if err := s.releaseLegacySupply(ctx, t, *out); err != nil {
-		return err
 	}
 	now, clockErr := s.businessTime(t)
 	if clockErr != nil {
@@ -361,23 +367,4 @@ func (s *Service) failUndispatched(ctx context.Context, id string, reasons ...st
 		return s.release(t, ctx, &out, reason, "failed")
 	})
 	return out, e
-}
-
-// In-flight requests admitted before inventory was transferred at sale can still carry upstream holds.
-func (s *Service) releaseLegacySupply(ctx context.Context, t *gorm.DB, out Request) error {
-	if len(out.SupplyHolds) == 0 || string(out.SupplyHolds) == "[]" {
-		return nil
-	}
-	var holds []SupplyHold
-	if e := json.Unmarshal(out.SupplyHolds, &holds); e != nil {
-		return e
-	}
-	for _, h := range holds {
-		if h.HoldID != "" {
-			if _, e := s.Ledger.Release(ctx, t, h.BuyerID, h.HoldID, "usage-free:"+out.ID); e != nil {
-				return e
-			}
-		}
-	}
-	return nil
 }

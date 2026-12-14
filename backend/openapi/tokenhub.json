@@ -122,7 +122,7 @@
     "/v1/me/atg/history": {
       "get": {
         "operationId": "get__v1_me_atg_history",
-        "summary": "Own purchases before the ATG cutover",
+        "summary": "Original transactions before cutover. Staff access depends on the selected view.",
         "tags": [
           "Customer browser API"
         ],
@@ -133,14 +133,36 @@
         ],
         "parameters": [
           {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "description": "Default orders. Incoming shows procurements as buyer.",
+            "schema": {
+              "enum": [
+                "orders",
+                "commissions",
+                "payouts"
+              ]
+            }
+          },
+          {
+            "name": "record",
+            "in": "query",
+            "required": false,
+            "description": "For orders and incoming, returns the order with its visible timeline. Other views remain paginated.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "offset",
             "in": "query",
             "required": false,
-            "description": "Zero-based start of the next page of up to 30 rows.",
+            "description": "Zero-based position in the filtered list.",
             "schema": {
               "type": "integer",
-              "minimum": 0,
-              "maximum": 1000000
+              "minimum": 0
             }
           }
         ],
@@ -150,23 +172,243 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ATGHistoricalOrder"
-                      }
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ATGHistoricalOrder"
+                          }
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "has_more"
+                      ],
+                      "additionalProperties": false
                     },
-                    "has_more": {
-                      "type": "boolean"
+                    {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ATGHistoryFact"
+                          }
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "has_more"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "$ref": "#/components/schemas/ATGHistoricalDetail"
                     }
-                  },
-                  "required": [
-                    "items",
-                    "has_more"
-                  ],
-                  "additionalProperties": false
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/operators/{operatorId}/atg/history": {
+      "get": {
+        "operationId": "get__v1_operators_operatorId_atg_history",
+        "summary": "Original transactions before cutover. Staff access depends on the selected view.",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "description": "Default orders. Incoming shows procurements as buyer.",
+            "schema": {
+              "enum": [
+                "orders",
+                "commissions",
+                "payouts",
+                "incoming",
+                "receipts",
+                "events"
+              ]
+            }
+          },
+          {
+            "name": "record",
+            "in": "query",
+            "required": false,
+            "description": "For orders and incoming, returns the order with its visible timeline. Other views remain paginated.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Zero-based position in the filtered list.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ATGHistoricalOrder"
+                          }
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "has_more"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ATGHistoryFact"
+                          }
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "has_more"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "$ref": "#/components/schemas/ATGHistoricalDetail"
+                    }
+                  ]
                 }
               }
             }
@@ -299,6 +541,35 @@
                 "completed",
                 "closed",
                 "expired"
+              ]
+            }
+          },
+          {
+            "name": "payment_status",
+            "in": "query",
+            "required": false,
+            "description": "Payment state.",
+            "schema": {
+              "enum": [
+                "paid",
+                "unpaid",
+                "exception",
+                "offline_pending"
+              ]
+            }
+          },
+          {
+            "name": "delivery_status",
+            "in": "query",
+            "required": false,
+            "description": "Delivery state.",
+            "schema": {
+              "enum": [
+                "waiting",
+                "processing",
+                "delivered",
+                "supplemented",
+                "closed"
               ]
             }
           }
@@ -597,6 +868,35 @@
                 "completed",
                 "closed",
                 "expired"
+              ]
+            }
+          },
+          {
+            "name": "payment_status",
+            "in": "query",
+            "required": false,
+            "description": "Payment state.",
+            "schema": {
+              "enum": [
+                "paid",
+                "unpaid",
+                "exception",
+                "offline_pending"
+              ]
+            }
+          },
+          {
+            "name": "delivery_status",
+            "in": "query",
+            "required": false,
+            "description": "Delivery state.",
+            "schema": {
+              "enum": [
+                "waiting",
+                "processing",
+                "delivered",
+                "supplemented",
+                "closed"
               ]
             }
           },
@@ -1790,6 +2090,16 @@
             }
           },
           {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "Exact record within this workspace.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "customer",
             "in": "query",
             "required": false,
@@ -2074,7 +2384,7 @@
     "/v1/me/atg/quote": {
       "post": {
         "operationId": "post__v1_me_atg_quote",
-        "summary": "Lock a price and FX rate for 120 seconds by ATG quantity or payment amount",
+        "summary": "Preview by ATG quantity or payment amount. Valid for up to 120 seconds without reserving stock",
         "tags": [
           "Customer browser API"
         ],
@@ -2190,6 +2500,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "method_id": {
+                    "type": "string",
+                    "description": "Enabled method returned by terms."
+                  },
                   "currency": {
                     "type": "string",
                     "pattern": "^[A-Z]{3}$",
@@ -3097,6 +3411,66 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "type": "object",
+                      "properties": {
+                        "buyer_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$",
+                          "description": "Currency of this particular payment."
+                        },
+                        "amount": {
+                          "$ref": "#/components/schemas/LedgerDecimal"
+                        },
+                        "quantity": {
+                          "$ref": "#/components/schemas/LedgerDecimal",
+                          "description": "Positive quantity in ATG. 100 ATG have a service value of USD 1."
+                        },
+                        "received_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "reference": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "buyer_id",
+                        "currency",
+                        "amount",
+                        "quantity",
+                        "reference"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Optional proof up to 10 MiB. Use JSON without an attachment."
+                  }
+                },
+                "required": [
+                  "data",
+                  "file"
+                ],
+                "additionalProperties": false
+              }
             }
           }
         }
@@ -3357,9 +3731,6 @@
                       "description": "Currency of this particular payment."
                     }
                   },
-                  "instructions": {
-                    "type": "string"
-                  },
                   "withdrawal_minimum": {
                     "$ref": "#/components/schemas/LedgerDecimal"
                   },
@@ -3382,11 +3753,50 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "methods": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "currencies": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[A-Z]{3}$",
+                            "description": "Currency of this particular payment."
+                          }
+                        },
+                        "instructions": {
+                          "type": "string"
+                        },
+                        "provider": {
+                          "type": "string"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "currencies",
+                        "provider",
+                        "enabled"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
                   "currencies",
-                  "instructions"
+                  "methods",
+                  "version"
                 ],
                 "additionalProperties": false
               }
@@ -4021,6 +4431,16 @@
             }
           },
           {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "Exact record within this workspace.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -4139,6 +4559,176 @@
           }
         },
         "x-required-permission": "payments.manage"
+      }
+    },
+    "/v1/operators/{operatorId}/atg/trial-price": {
+      "post": {
+        "operationId": "post__v1_operators_operatorId_atg_trial_price",
+        "summary": "Preview a proposed marginal discount without saving it or reserving stock",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ATGTrial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "payments.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$",
+                    "description": "Currency of this particular payment."
+                  },
+                  "quantity": {
+                    "$ref": "#/components/schemas/LedgerDecimal",
+                    "description": "Positive quantity in ATG. 100 ATG have a service value of USD 1."
+                  },
+                  "tiers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "after_atg": {
+                          "$ref": "#/components/schemas/LedgerDecimal"
+                        },
+                        "rate": {
+                          "$ref": "#/components/schemas/LedgerDecimal",
+                          "description": "Decimal fraction. 0.85 means 85% of the base amount."
+                        }
+                      },
+                      "required": [
+                        "after_atg",
+                        "rate"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "currency",
+                  "quantity",
+                  "tiers"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/v1/operators/{operatorId}/atg/function": {
@@ -4295,6 +4885,144 @@
             }
           }
         }
+      }
+    },
+    "/v1/operators/{operatorId}/atg/supplies/{id}/proof": {
+      "get": {
+        "operationId": "get__v1_operators_operatorId_atg_supplies_id_proof",
+        "summary": "Read original proof as the selling operator",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "payments.manage"
       }
     },
     "/v1/operators/{operatorId}/atg/reverse": {
@@ -4587,6 +5315,10 @@
                   "amount": {
                     "$ref": "#/components/schemas/LedgerDecimal"
                   },
+                  "paid_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
                   "note": {
                     "type": "string"
                   }
@@ -4595,7 +5327,155 @@
                   "order_id",
                   "reference",
                   "currency",
-                  "amount"
+                  "amount",
+                  "paid_at"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/operators/{operatorId}/atg/supplement": {
+      "post": {
+        "operationId": "post__v1_operators_operatorId_atg_supplement",
+        "summary": "Deliver once against a verified on-time payment after reservation release, subject to current stock and eligibility",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ATGReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "payments.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "reason"
                 ],
                 "additionalProperties": false
               }
@@ -6321,152 +7201,6 @@
         }
       }
     },
-    "/v1/auth/language": {
-      "post": {
-        "operationId": "post__v1_auth_language",
-        "summary": "Remember the signed-in recipient’s UI language for system emails, without changing notification consent",
-        "tags": [
-          "Authentication"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/CSRF"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "operator_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "language": {
-                    "enum": [
-                      "zh",
-                      "en",
-                      "ja",
-                      "ru",
-                      "hi",
-                      "ms",
-                      "th"
-                    ]
-                  }
-                },
-                "required": [
-                  "operator_id",
-                  "language"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/auth/logout": {
       "post": {
         "operationId": "post__v1_auth_logout",
@@ -7749,7 +8483,7 @@
     "/v1/me/credits": {
       "get": {
         "operationId": "get__v1_me_credits",
-        "summary": "Available, held, purchased, gifted, external and commission ATG",
+        "summary": "Available, held, ordinary, external and commission ATG",
         "tags": [
           "Customer browser API"
         ],
@@ -8260,6 +8994,82 @@
         ],
         "parameters": [
           {
+            "name": "key_id",
+            "in": "query",
+            "required": false,
+            "description": "Own model Key.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "description": "Model name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive start.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "description": "Exclusive end.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Request state.",
+            "schema": {
+              "enum": [
+                "pending",
+                "completed",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "charge",
+            "in": "query",
+            "required": false,
+            "description": "Charging state.",
+            "schema": {
+              "enum": [
+                "charged",
+                "uncharged",
+                "corrected"
+              ]
+            }
+          },
+          {
+            "name": "overview",
+            "in": "query",
+            "required": false,
+            "description": "Overview totals.",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -8297,6 +9107,28 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "requests": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "charged_atg": {
+                          "$ref": "#/components/schemas/LedgerDecimal"
+                        }
+                      },
+                      "required": [
+                        "requests",
+                        "failed",
+                        "charged_atg"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -9419,7 +10251,7 @@
     "/v1/me/requests/{id}": {
       "get": {
         "operationId": "get__v1_me_requests_id_",
-        "summary": "Own usage, exact billing components and source allocation",
+        "summary": "Own usage, metering evidence, price components and final charge",
         "tags": [
           "Customer browser API"
         ],
@@ -10421,237 +11253,6 @@
             }
           }
         }
-      }
-    },
-    "/v1/me/notifications/preferences": {
-      "get": {
-        "operationId": "get__v1_me_notifications_preferences",
-        "summary": "Read stored legacy notification preferences",
-        "tags": [
-          "Customer browser API"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationPreferencesInput"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "deprecated": true
-      },
-      "post": {
-        "operationId": "post__v1_me_notifications_preferences",
-        "summary": "Store legacy notification preferences without changing delivery channels",
-        "tags": [
-          "Customer browser API"
-        ],
-        "security": [
-          {
-            "BrowserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/CSRF"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input or missing idempotency key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found in authenticated scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Business state, configuration, version, or unknown outcome requires review",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Temporary result expired or unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Request budget, rate, or concurrency limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency or verified route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NotificationPreferencesInput"
-              }
-            }
-          }
-        },
-        "deprecated": true
       }
     },
     "/v1/me/notifications/read-all": {
@@ -12013,6 +12614,40 @@
             "description": "Server-side search",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "wallet",
+            "in": "query",
+            "required": false,
+            "description": "Credit movements by balance.",
+            "schema": {
+              "enum": [
+                "ordinary_atg",
+                "external_atg"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "description": "Credit movement sign.",
+            "schema": {
+              "enum": [
+                "in",
+                "out"
+              ]
+            }
+          },
+          {
+            "name": "record",
+            "in": "query",
+            "required": false,
+            "description": "Exact credit movement ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -19193,8 +19828,19 @@
                 "cancelled",
                 "metering_exception",
                 "estimated_usage",
-                "usage_unavailable"
+                "usage_unavailable",
+                "partial_usage",
+                "billed_failure"
               ]
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "description": "Filter on the public call name.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -20151,7 +20797,7 @@
             "name": "basis",
             "in": "query",
             "required": false,
-            "description": "Use service period instead of date of entry.",
+            "description": "Select bills by the last service instant before the exclusive period end.",
             "schema": {
               "enum": [
                 "service"
@@ -20809,7 +21455,7 @@
     "/v1/operators/{operatorId}/reports/financial": {
       "get": {
         "operationId": "get__v1_operators_operatorId_reports_financial",
-        "summary": "Repeatable-read exact financial report; 1–366 days",
+        "summary": "Activity and original-currency movements for 1–366 days",
         "tags": [
           "Operator browser API"
         ],
@@ -20843,6 +21489,63 @@
             "schema": {
               "type": "string",
               "format": "date-time"
+            }
+          },
+          {
+            "name": "subject_id",
+            "in": "query",
+            "required": false,
+            "description": "Limit to one authorized operator.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pool_id",
+            "in": "query",
+            "required": false,
+            "description": "Filter calls by pool ID.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "query",
+            "required": false,
+            "description": "Filter calls by public model ID.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "description": "Filter movements by original currency.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2,12}$"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "description": "Registered supplier costs only.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start of next movement page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
             }
           }
         ],
@@ -27348,7 +28051,6 @@
                               "enum": [
                                 "ready",
                                 "business_closed",
-                                "procurement_empty",
                                 "endpoint_unavailable"
                               ]
                             },
@@ -27868,6 +28570,26 @@
                                       }
                                     ]
                                   },
+                                  "corrected_charged_atg": {
+                                    "anyOf": [
+                                      {
+                                        "$ref": "#/components/schemas/LedgerDecimal"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "net_charged_atg": {
+                                    "anyOf": [
+                                      {
+                                        "$ref": "#/components/schemas/LedgerDecimal"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "measurements": {
                                     "anyOf": [
                                       {
@@ -27922,6 +28644,8 @@
                                   "accepted_at",
                                   "completed_at",
                                   "charged_atg",
+                                  "corrected_charged_atg",
+                                  "net_charged_atg",
                                   "measurements",
                                   "customer_id",
                                   "key_id"
@@ -37317,42 +38041,6 @@
         },
         "additionalProperties": true
       },
-      "Monetary": {
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string"
-          },
-          "atg_per_unit": {
-            "type": "string",
-            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "unconfigured",
-              "scheduled",
-              "locked"
-            ]
-          },
-          "effective_at": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          },
-          "configured_by": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "currency",
-          "atg_per_unit",
-          "status",
-          "version"
-        ],
-        "additionalProperties": true
-      },
       "Brand": {
         "type": "object",
         "properties": {
@@ -37589,42 +38277,6 @@
           {
             "type": "object",
             "properties": {
-              "monetary": {
-                "type": "object",
-                "properties": {
-                  "currency": {
-                    "type": "string"
-                  },
-                  "atg_per_unit": {
-                    "type": "string",
-                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "unconfigured",
-                      "scheduled",
-                      "locked"
-                    ]
-                  },
-                  "effective_at": {
-                    "type": "string"
-                  },
-                  "version": {
-                    "type": "integer"
-                  },
-                  "configured_by": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "currency",
-                  "atg_per_unit",
-                  "status",
-                  "version"
-                ],
-                "additionalProperties": true
-              },
               "brand": {
                 "type": "object",
                 "properties": {
@@ -37751,42 +38403,6 @@
           {
             "type": "object",
             "properties": {
-              "monetary": {
-                "type": "object",
-                "properties": {
-                  "currency": {
-                    "type": "string"
-                  },
-                  "atg_per_unit": {
-                    "type": "string",
-                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "unconfigured",
-                      "scheduled",
-                      "locked"
-                    ]
-                  },
-                  "effective_at": {
-                    "type": "string"
-                  },
-                  "version": {
-                    "type": "integer"
-                  },
-                  "configured_by": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "currency",
-                  "atg_per_unit",
-                  "status",
-                  "version"
-                ],
-                "additionalProperties": true
-              },
               "brand": {
                 "type": "object",
                 "properties": {
@@ -38735,9 +39351,6 @@
                       "items": {
                         "type": "string"
                       }
-                    },
-                    "can_manage_monetary": {
-                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -39183,9 +39796,6 @@
                           "items": {
                             "type": "string"
                           }
-                        },
-                        "can_manage_monetary": {
-                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -39683,15 +40293,7 @@
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               },
-              "purchased_remaining": {
-                "type": "string",
-                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-              },
-              "gift_remaining": {
-                "type": "string",
-                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-              },
-              "converted_remaining": {
+              "ordinary_remaining": {
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               },
@@ -39703,9 +40305,7 @@
             "required": [
               "available",
               "held",
-              "purchased_remaining",
-              "gift_remaining",
-              "converted_remaining",
+              "ordinary_remaining",
               "external_remaining"
             ],
             "additionalProperties": true
@@ -39724,12 +40324,17 @@
               "balance": {
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "settled": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               }
             },
             "required": [
               "available",
               "held",
-              "balance"
+              "balance",
+              "settled"
             ],
             "additionalProperties": true
           }
@@ -40253,6 +40858,36 @@
           "model_id": {
             "type": "string",
             "minLength": 1
+          },
+          "reserved_atg": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "released_atg": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "meter_source": {
+            "type": "string"
+          },
+          "meter_origin": {
+            "type": "string"
+          },
+          "unmeasured": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pool_name": {
+            "type": "string"
           },
           "key_name": {
             "type": "string"
@@ -47008,6 +47643,28 @@
           "reason": {
             "type": "string"
           },
+          "tool_calls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "arguments": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "arguments"
+              ],
+              "additionalProperties": false
+            }
+          },
           "text": {
             "type": "string"
           },
@@ -47070,22 +47727,6 @@
           "request_id",
           "status",
           "charged_atg"
-        ],
-        "additionalProperties": true
-      },
-      "NotificationPreferences": {
-        "type": "object",
-        "properties": {
-          "marketing": {
-            "type": "boolean"
-          },
-          "usage_email": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "marketing",
-          "usage_email"
         ],
         "additionalProperties": true
       },
@@ -47661,6 +48302,9 @@
           "to": {
             "type": "string"
           },
+          "as_of": {
+            "type": "string"
+          },
           "self": {
             "type": "object",
             "properties": {
@@ -47682,8 +48326,63 @@
               "name": {
                 "type": "string"
               },
+              "requests": {
+                "type": "integer"
+              },
+              "successful": {
+                "type": "integer"
+              },
+              "errors": {
+                "type": "integer"
+              },
+              "in_flight": {
+                "type": "integer"
+              },
+              "unknown": {
+                "type": "integer"
+              },
+              "active_customers": {
+                "type": "integer"
+              },
+              "successful_customers": {
+                "type": "integer"
+              },
+              "estimated": {
+                "type": "integer"
+              },
+              "partial": {
+                "type": "integer"
+              },
+              "unmetered": {
+                "type": "integer"
+              },
+              "billed_failures": {
+                "type": "integer"
+              },
+              "charged_atg": {
+                "type": "string",
+                "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "shortfall_atg": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "success_rate": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "customers": {
                 "type": "integer"
+              },
+              "balance": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               },
               "stock": {
                 "type": "string",
@@ -47699,7 +48398,11 @@
               },
               "supplied_atg": {
                 "type": "string",
-                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "purchased_atg": {
+                "type": "string",
+                "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               },
               "commission_atg": {
                 "type": "string",
@@ -47709,25 +48412,13 @@
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               },
-              "external_atg": {
-                "type": "string",
-                "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-              },
-              "charged_atg": {
+              "compensation_atg": {
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               },
-              "requests": {
-                "type": "integer"
-              },
-              "errors": {
-                "type": "integer"
-              },
-              "estimated": {
-                "type": "integer"
-              },
-              "unmetered": {
-                "type": "integer"
+              "external_atg": {
+                "type": "string",
+                "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               },
               "money": {
                 "type": "array",
@@ -47739,11 +48430,23 @@
                     },
                     "income": {
                       "type": "string",
+                      "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "retail": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "supply": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "unmatched": {
+                      "type": "string",
                       "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                     },
                     "purchases": {
                       "type": "string",
-                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                     },
                     "payouts": {
                       "type": "string",
@@ -47755,15 +48458,33 @@
                     },
                     "cost_entries": {
                       "type": "integer"
+                    },
+                    "historical_in": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "historical_out": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "historical_fees": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                     }
                   },
                   "required": [
                     "currency",
                     "income",
+                    "retail",
+                    "supply",
+                    "unmatched",
                     "purchases",
                     "payouts",
                     "cost",
-                    "cost_entries"
+                    "cost_entries",
+                    "historical_in",
+                    "historical_out",
+                    "historical_fees"
                   ],
                   "additionalProperties": true
                 }
@@ -47774,19 +48495,31 @@
               "parent_id",
               "kind",
               "name",
+              "requests",
+              "successful",
+              "errors",
+              "in_flight",
+              "unknown",
+              "active_customers",
+              "successful_customers",
+              "estimated",
+              "partial",
+              "unmetered",
+              "billed_failures",
+              "charged_atg",
+              "shortfall_atg",
+              "success_rate",
               "customers",
+              "balance",
               "stock",
               "held",
               "sold_atg",
               "supplied_atg",
+              "purchased_atg",
               "commission_atg",
               "gift_atg",
+              "compensation_atg",
               "external_atg",
-              "charged_atg",
-              "requests",
-              "errors",
-              "estimated",
-              "unmetered",
               "money"
             ],
             "additionalProperties": true
@@ -47814,8 +48547,63 @@
                 "name": {
                   "type": "string"
                 },
+                "requests": {
+                  "type": "integer"
+                },
+                "successful": {
+                  "type": "integer"
+                },
+                "errors": {
+                  "type": "integer"
+                },
+                "in_flight": {
+                  "type": "integer"
+                },
+                "unknown": {
+                  "type": "integer"
+                },
+                "active_customers": {
+                  "type": "integer"
+                },
+                "successful_customers": {
+                  "type": "integer"
+                },
+                "estimated": {
+                  "type": "integer"
+                },
+                "partial": {
+                  "type": "integer"
+                },
+                "unmetered": {
+                  "type": "integer"
+                },
+                "billed_failures": {
+                  "type": "integer"
+                },
+                "charged_atg": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "shortfall_atg": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "success_rate": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "customers": {
                   "type": "integer"
+                },
+                "balance": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                 },
                 "stock": {
                   "type": "string",
@@ -47831,7 +48619,11 @@
                 },
                 "supplied_atg": {
                   "type": "string",
-                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "purchased_atg": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                 },
                 "commission_atg": {
                   "type": "string",
@@ -47841,25 +48633,13 @@
                   "type": "string",
                   "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                 },
-                "external_atg": {
-                  "type": "string",
-                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-                },
-                "charged_atg": {
+                "compensation_atg": {
                   "type": "string",
                   "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                 },
-                "requests": {
-                  "type": "integer"
-                },
-                "errors": {
-                  "type": "integer"
-                },
-                "estimated": {
-                  "type": "integer"
-                },
-                "unmetered": {
-                  "type": "integer"
+                "external_atg": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                 },
                 "money": {
                   "type": "array",
@@ -47871,11 +48651,23 @@
                       },
                       "income": {
                         "type": "string",
+                        "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "retail": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "supply": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "unmatched": {
+                        "type": "string",
                         "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                       },
                       "purchases": {
                         "type": "string",
-                        "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                        "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                       },
                       "payouts": {
                         "type": "string",
@@ -47887,15 +48679,33 @@
                       },
                       "cost_entries": {
                         "type": "integer"
+                      },
+                      "historical_in": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "historical_out": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "historical_fees": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                       }
                     },
                     "required": [
                       "currency",
                       "income",
+                      "retail",
+                      "supply",
+                      "unmatched",
                       "purchases",
                       "payouts",
                       "cost",
-                      "cost_entries"
+                      "cost_entries",
+                      "historical_in",
+                      "historical_out",
+                      "historical_fees"
                     ],
                     "additionalProperties": true
                   }
@@ -47906,30 +48716,241 @@
                 "parent_id",
                 "kind",
                 "name",
+                "requests",
+                "successful",
+                "errors",
+                "in_flight",
+                "unknown",
+                "active_customers",
+                "successful_customers",
+                "estimated",
+                "partial",
+                "unmetered",
+                "billed_failures",
+                "charged_atg",
+                "shortfall_atg",
+                "success_rate",
                 "customers",
+                "balance",
                 "stock",
                 "held",
                 "sold_atg",
                 "supplied_atg",
+                "purchased_atg",
                 "commission_atg",
                 "gift_atg",
+                "compensation_atg",
                 "external_atg",
-                "charged_atg",
-                "requests",
-                "errors",
-                "estimated",
-                "unmetered",
                 "money"
               ],
               "additionalProperties": true
             }
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "operator_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "parent_id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "platform",
+                    "oem",
+                    "channel"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "operator_id",
+                "parent_id",
+                "kind",
+                "name"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requests": {
+                  "type": "integer"
+                },
+                "successful": {
+                  "type": "integer"
+                },
+                "errors": {
+                  "type": "integer"
+                },
+                "in_flight": {
+                  "type": "integer"
+                },
+                "unknown": {
+                  "type": "integer"
+                },
+                "active_customers": {
+                  "type": "integer"
+                },
+                "successful_customers": {
+                  "type": "integer"
+                },
+                "estimated": {
+                  "type": "integer"
+                },
+                "partial": {
+                  "type": "integer"
+                },
+                "unmetered": {
+                  "type": "integer"
+                },
+                "billed_failures": {
+                  "type": "integer"
+                },
+                "charged_atg": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "shortfall_atg": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "success_rate": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "operator_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "pool_id": {
+                  "type": "string"
+                },
+                "pool_name": {
+                  "type": "string"
+                },
+                "model_id": {
+                  "type": "string"
+                },
+                "model_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requests",
+                "successful",
+                "errors",
+                "in_flight",
+                "unknown",
+                "active_customers",
+                "successful_customers",
+                "estimated",
+                "partial",
+                "unmetered",
+                "billed_failures",
+                "charged_atg",
+                "shortfall_atg",
+                "success_rate",
+                "operator_id",
+                "pool_id",
+                "pool_name",
+                "model_id",
+                "model_name"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "movements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "operator_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "source_id": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "starts_at": {
+                  "type": "string"
+                },
+                "occurred_at": {
+                  "type": "string"
+                },
+                "registered_at": {
+                  "type": "string"
+                },
+                "applied_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "operator_id",
+                "kind",
+                "currency",
+                "amount",
+                "registered_at",
+                "applied_at"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "has_more": {
+            "type": "boolean"
           }
         },
         "required": [
           "from",
           "to",
+          "as_of",
           "self",
-          "operators"
+          "operators",
+          "subjects",
+          "models",
+          "movements",
+          "has_more"
         ],
         "additionalProperties": true
       },
@@ -47957,9 +48978,19 @@
                   "type": "string"
                 },
                 "created_at": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "amount_money": {
+                  "type": "string"
+                },
+                "currency": {
                   "type": "string"
                 }
               },
@@ -47968,7 +48999,8 @@
                 "name",
                 "kind",
                 "created_at",
-                "amount_money"
+                "amount_money",
+                "currency"
               ],
               "additionalProperties": true
             }
@@ -48341,19 +49373,16 @@
           },
           "parameters": {
             "type": "object",
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "boolean"
+            "properties": {
+              "tools": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
                 }
-              ]
-            }
+              }
+            },
+            "additionalProperties": true
           },
           "file": {
             "type": "string",
@@ -48380,22 +49409,6 @@
         },
         "required": [
           "version"
-        ],
-        "additionalProperties": false
-      },
-      "NotificationPreferencesInput": {
-        "type": "object",
-        "properties": {
-          "marketing": {
-            "type": "boolean"
-          },
-          "usage_email": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "marketing",
-          "usage_email"
         ],
         "additionalProperties": false
       },
@@ -48436,8 +49449,43 @@
           "version": {
             "type": "integer"
           },
-          "instructions": {
-            "type": "string"
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "currencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "instructions": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "provider",
+                "currencies",
+                "instructions",
+                "enabled"
+              ],
+              "additionalProperties": true
+            }
           }
         },
         "required": [
@@ -48445,7 +49493,7 @@
           "currencies",
           "withdrawal_minimum",
           "version",
-          "instructions"
+          "methods"
         ],
         "additionalProperties": true
       },
@@ -48624,6 +49672,44 @@
           "open": {
             "type": "boolean"
           },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "currencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "instructions": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "provider",
+                "currencies",
+                "instructions",
+                "enabled"
+              ],
+              "additionalProperties": true
+            }
+          },
           "offers": {
             "type": "array",
             "items": {
@@ -48693,8 +49779,88 @@
           "currencies",
           "withdrawal_minimum",
           "open",
+          "methods",
           "offers",
           "atg_per_usd"
+        ],
+        "additionalProperties": true
+      },
+      "ATGTrial": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "rate_date": {
+            "type": "string"
+          },
+          "rate_source": {
+            "type": "string"
+          },
+          "fetched_at": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "paid_atg": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "tier_subtotal": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "concession": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "rate": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "subtotal": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                }
+              },
+              "required": [
+                "quantity",
+                "rate",
+                "subtotal"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "rate",
+          "rate_date",
+          "quantity",
+          "amount",
+          "paid_atg",
+          "tier_subtotal",
+          "concession",
+          "segments"
         ],
         "additionalProperties": true
       },
@@ -48711,6 +49877,12 @@
           "rate_date": {
             "type": "string"
           },
+          "rate_source": {
+            "type": "string"
+          },
+          "fetched_at": {
+            "type": "string"
+          },
           "quantity": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -48723,9 +49895,6 @@
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
-          "valid_until": {
-            "type": "string"
-          },
           "tier_subtotal": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -48733,9 +49902,6 @@
           "concession": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-          },
-          "campaign_name": {
-            "type": "string"
           },
           "segments": {
             "type": "array",
@@ -48762,6 +49928,21 @@
               ],
               "additionalProperties": true
             }
+          },
+          "method_name": {
+            "type": "string"
+          },
+          "method_id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "valid_until": {
+            "type": "string"
+          },
+          "campaign_name": {
+            "type": "string"
           }
         },
         "required": [
@@ -48771,10 +49952,13 @@
           "quantity",
           "amount",
           "paid_atg",
-          "valid_until",
           "tier_subtotal",
           "concession",
-          "segments"
+          "segments",
+          "method_name",
+          "method_id",
+          "provider",
+          "valid_until"
         ],
         "additionalProperties": true
       },
@@ -48791,6 +49975,12 @@
           "rate_date": {
             "type": "string"
           },
+          "rate_source": {
+            "type": "string"
+          },
+          "fetched_at": {
+            "type": "string"
+          },
           "quantity": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -48803,9 +49993,6 @@
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
-          "valid_until": {
-            "type": "string"
-          },
           "tier_subtotal": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -48813,9 +50000,6 @@
           "concession": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-          },
-          "campaign_name": {
-            "type": "string"
           },
           "segments": {
             "type": "array",
@@ -48843,6 +50027,21 @@
               "additionalProperties": true
             }
           },
+          "method_name": {
+            "type": "string"
+          },
+          "method_id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "valid_until": {
+            "type": "string"
+          },
+          "campaign_name": {
+            "type": "string"
+          },
           "token": {
             "type": "string"
           },
@@ -48857,12 +50056,117 @@
           "quantity",
           "amount",
           "paid_atg",
-          "valid_until",
           "tier_subtotal",
           "concession",
           "segments",
+          "method_name",
+          "method_id",
+          "provider",
+          "valid_until",
           "token",
           "instructions"
+        ],
+        "additionalProperties": true
+      },
+      "ATGException": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "party_name": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "note": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "exception_code": {
+            "type": "string"
+          },
+          "notified_at": {
+            "type": "string"
+          },
+          "paid_at": {
+            "type": "string"
+          },
+          "staff_id": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "type": "string"
+          },
+          "resolved_by": {
+            "type": "string"
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "supplied": {
+            "type": "boolean"
+          },
+          "impact": {
+            "type": "object",
+            "properties": {
+              "quantity": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "commission": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "required": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "available": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "after": {
+                "type": "string",
+                "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              }
+            },
+            "required": [
+              "quantity",
+              "commission",
+              "required",
+              "available",
+              "after"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "order_id",
+          "reference",
+          "currency",
+          "amount",
+          "note",
+          "provider",
+          "supplied"
         ],
         "additionalProperties": true
       },
@@ -48905,28 +50209,131 @@
           "completed_at": {
             "type": "string"
           },
-          "instructions": {
+          "payment_status": {
             "type": "string"
           },
-          "reference": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "delivery_status": {
+            "type": "string"
           },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
+          "has_exception": {
+            "type": "boolean"
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "party_name": {
+                  "type": "string"
+                },
+                "order_id": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "exception_code": {
+                  "type": "string"
+                },
+                "notified_at": {
+                  "type": "string"
+                },
+                "paid_at": {
+                  "type": "string"
+                },
+                "staff_id": {
+                  "type": "string"
+                },
+                "resolved_at": {
+                  "type": "string"
+                },
+                "resolved_by": {
+                  "type": "string"
+                },
+                "resolution": {
+                  "type": "string"
+                },
+                "supplied": {
+                  "type": "boolean"
+                },
+                "impact": {
+                  "type": "object",
+                  "properties": {
+                    "quantity": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "commission": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "required": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "available": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "after": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    }
+                  },
+                  "required": [
+                    "quantity",
+                    "commission",
+                    "required",
+                    "available",
+                    "after"
+                  ],
+                  "additionalProperties": true
+                }
               },
-              {
-                "type": "null"
-              }
-            ]
+              "required": [
+                "id",
+                "created_at",
+                "order_id",
+                "reference",
+                "currency",
+                "amount",
+                "note",
+                "provider",
+                "supplied"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "paid_at": {
+            "type": "string"
+          },
+          "closed_at": {
+            "type": "string"
+          },
+          "delivery_error": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
           },
           "commission_atg": {
             "type": "string",
@@ -48945,6 +50352,12 @@
               "rate_date": {
                 "type": "string"
               },
+              "rate_source": {
+                "type": "string"
+              },
+              "fetched_at": {
+                "type": "string"
+              },
               "quantity": {
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -48957,9 +50370,6 @@
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               },
-              "valid_until": {
-                "type": "string"
-              },
               "tier_subtotal": {
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -48967,9 +50377,6 @@
               "concession": {
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-              },
-              "campaign_name": {
-                "type": "string"
               },
               "segments": {
                 "type": "array",
@@ -48996,6 +50403,21 @@
                   ],
                   "additionalProperties": true
                 }
+              },
+              "method_name": {
+                "type": "string"
+              },
+              "method_id": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "valid_until": {
+                "type": "string"
+              },
+              "campaign_name": {
+                "type": "string"
               }
             },
             "required": [
@@ -49005,10 +50427,13 @@
               "quantity",
               "amount",
               "paid_atg",
-              "valid_until",
               "tier_subtotal",
               "concession",
-              "segments"
+              "segments",
+              "method_name",
+              "method_id",
+              "provider",
+              "valid_until"
             ],
             "additionalProperties": true
           }
@@ -49042,7 +50467,45 @@
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
+          "bonus_atg": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
           "status": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "seller": {
+            "type": "string"
+          },
+          "terms": {
+            "type": "string"
+          },
+          "terms_ref": {
+            "type": "string"
+          },
+          "contract_id": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": "string"
+          },
+          "closed_at": {
+            "type": "string"
+          },
+          "expires_at": {
             "type": "string"
           }
         },
@@ -49050,11 +50513,14 @@
           "id",
           "created_at",
           "quantity",
-          "status"
+          "bonus_atg",
+          "amount",
+          "status",
+          "kind"
         ],
         "additionalProperties": true
       },
-      "ATGException": {
+      "ATGHistoryFact": {
         "type": "object",
         "properties": {
           "id": {
@@ -49066,37 +50532,211 @@
           "party_name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string"
+          },
           "order_id": {
+            "type": "string"
+          },
+          "receipt_id": {
+            "type": "string"
+          },
+          "parent_ref": {
             "type": "string"
           },
           "reference": {
             "type": "string"
           },
-          "currency": {
+          "evidence_ref": {
+            "type": "string"
+          },
+          "status": {
             "type": "string"
           },
           "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "basis": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
-          "note": {
-            "type": "string"
+          "rate": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
-          "resolved_at": {
-            "type": "string"
+          "fee": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
-          "resolution": {
-            "type": "string"
+          "reversed": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           }
         },
         "required": [
           "id",
           "created_at",
-          "order_id",
-          "reference",
-          "currency",
-          "amount",
-          "note"
+          "kind"
+        ],
+        "additionalProperties": true
+      },
+      "ATGHistoricalDetail": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "party_name": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "bonus_atg": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "status": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "seller": {
+                "type": "string"
+              },
+              "terms": {
+                "type": "string"
+              },
+              "terms_ref": {
+                "type": "string"
+              },
+              "contract_id": {
+                "type": "string"
+              },
+              "completed_at": {
+                "type": "string"
+              },
+              "closed_at": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "created_at",
+              "quantity",
+              "bonus_atg",
+              "amount",
+              "status",
+              "kind"
+            ],
+            "additionalProperties": true
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "party_name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "occurred_at": {
+                  "type": "string"
+                },
+                "order_id": {
+                  "type": "string"
+                },
+                "receipt_id": {
+                  "type": "string"
+                },
+                "parent_ref": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "evidence_ref": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                },
+                "basis": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "rate": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "fee": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "reversed": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                }
+              },
+              "required": [
+                "id",
+                "created_at",
+                "kind"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "order",
+          "facts"
         ],
         "additionalProperties": true
       },
@@ -49142,28 +50782,131 @@
               "completed_at": {
                 "type": "string"
               },
-              "instructions": {
+              "payment_status": {
                 "type": "string"
               },
-              "reference": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+              "delivery_status": {
+                "type": "string"
               },
-              "note": {
-                "anyOf": [
-                  {
-                    "type": "string"
+              "has_exception": {
+                "type": "boolean"
+              },
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "party_name": {
+                      "type": "string"
+                    },
+                    "order_id": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "exception_code": {
+                      "type": "string"
+                    },
+                    "notified_at": {
+                      "type": "string"
+                    },
+                    "paid_at": {
+                      "type": "string"
+                    },
+                    "staff_id": {
+                      "type": "string"
+                    },
+                    "resolved_at": {
+                      "type": "string"
+                    },
+                    "resolved_by": {
+                      "type": "string"
+                    },
+                    "resolution": {
+                      "type": "string"
+                    },
+                    "supplied": {
+                      "type": "boolean"
+                    },
+                    "impact": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                        },
+                        "commission": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                        },
+                        "required": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                        },
+                        "available": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                        },
+                        "after": {
+                          "type": "string",
+                          "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                        }
+                      },
+                      "required": [
+                        "quantity",
+                        "commission",
+                        "required",
+                        "available",
+                        "after"
+                      ],
+                      "additionalProperties": true
+                    }
                   },
-                  {
-                    "type": "null"
-                  }
-                ]
+                  "required": [
+                    "id",
+                    "created_at",
+                    "order_id",
+                    "reference",
+                    "currency",
+                    "amount",
+                    "note",
+                    "provider",
+                    "supplied"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "paid_at": {
+                "type": "string"
+              },
+              "closed_at": {
+                "type": "string"
+              },
+              "delivery_error": {
+                "type": "string"
+              },
+              "instructions": {
+                "type": "string"
               },
               "commission_atg": {
                 "type": "string",
@@ -49182,6 +50925,12 @@
                   "rate_date": {
                     "type": "string"
                   },
+                  "rate_source": {
+                    "type": "string"
+                  },
+                  "fetched_at": {
+                    "type": "string"
+                  },
                   "quantity": {
                     "type": "string",
                     "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -49194,9 +50943,6 @@
                     "type": "string",
                     "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                   },
-                  "valid_until": {
-                    "type": "string"
-                  },
                   "tier_subtotal": {
                     "type": "string",
                     "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -49204,9 +50950,6 @@
                   "concession": {
                     "type": "string",
                     "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
-                  },
-                  "campaign_name": {
-                    "type": "string"
                   },
                   "segments": {
                     "type": "array",
@@ -49233,6 +50976,21 @@
                       ],
                       "additionalProperties": true
                     }
+                  },
+                  "method_name": {
+                    "type": "string"
+                  },
+                  "method_id": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "valid_until": {
+                    "type": "string"
+                  },
+                  "campaign_name": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -49242,10 +51000,13 @@
                   "quantity",
                   "amount",
                   "paid_atg",
-                  "valid_until",
                   "tier_subtotal",
                   "concession",
-                  "segments"
+                  "segments",
+                  "method_name",
+                  "method_id",
+                  "provider",
+                  "valid_until"
                 ],
                 "additionalProperties": true
               }
@@ -49260,6 +51021,108 @@
               "customer_id",
               "status",
               "expires_at"
+            ],
+            "additionalProperties": true
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "party_name": {
+                "type": "string"
+              },
+              "order_id": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "note": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "exception_code": {
+                "type": "string"
+              },
+              "notified_at": {
+                "type": "string"
+              },
+              "paid_at": {
+                "type": "string"
+              },
+              "staff_id": {
+                "type": "string"
+              },
+              "resolved_at": {
+                "type": "string"
+              },
+              "resolved_by": {
+                "type": "string"
+              },
+              "resolution": {
+                "type": "string"
+              },
+              "supplied": {
+                "type": "boolean"
+              },
+              "impact": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "commission": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "required": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "available": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "after": {
+                    "type": "string",
+                    "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "commission",
+                  "required",
+                  "available",
+                  "after"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "id",
+              "created_at",
+              "order_id",
+              "reference",
+              "currency",
+              "amount",
+              "note",
+              "provider",
+              "supplied"
             ],
             "additionalProperties": true
           },
@@ -49291,11 +51154,65 @@
               "note": {
                 "type": "string"
               },
+              "provider": {
+                "type": "string"
+              },
+              "exception_code": {
+                "type": "string"
+              },
+              "notified_at": {
+                "type": "string"
+              },
+              "paid_at": {
+                "type": "string"
+              },
+              "staff_id": {
+                "type": "string"
+              },
               "resolved_at": {
+                "type": "string"
+              },
+              "resolved_by": {
                 "type": "string"
               },
               "resolution": {
                 "type": "string"
+              },
+              "supplied": {
+                "type": "boolean"
+              },
+              "impact": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "commission": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "required": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "available": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "after": {
+                    "type": "string",
+                    "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "commission",
+                  "required",
+                  "available",
+                  "after"
+                ],
+                "additionalProperties": true
               }
             },
             "required": [
@@ -49305,13 +51222,16 @@
               "reference",
               "currency",
               "amount",
-              "note"
+              "note",
+              "provider",
+              "supplied"
             ],
             "additionalProperties": true
           }
         },
         "required": [
-          "order"
+          "order",
+          "payment"
         ],
         "additionalProperties": true
       },
@@ -49380,6 +51300,29 @@
           "rate_date": {
             "type": "string"
           },
+          "rate_source": {
+            "type": "string"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quoted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "quantity": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -49429,6 +51372,12 @@
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
           "rate_date": {
+            "type": "string"
+          },
+          "rate_source": {
+            "type": "string"
+          },
+          "fetched_at": {
             "type": "string"
           },
           "quantity": {
@@ -49527,6 +51476,47 @@
           },
           "received_at": {
             "type": "string"
+          },
+          "proof_name": {
+            "type": "string"
+          },
+          "staff_id": {
+            "type": "string"
+          },
+          "reversed_by": {
+            "type": "string"
+          },
+          "supplier_before": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "supplier_after": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "supplier_reversal_before": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "supplier_reversal_after": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "stock_before": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "stock_after": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "reversal_before": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "reversal_after": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
           "reversed_at": {
             "type": "string"
@@ -49921,6 +51911,26 @@
               }
             ]
           },
+          "corrected_charged_atg": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "net_charged_atg": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LedgerDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "measurements": {
             "anyOf": [
               {
@@ -49957,26 +51967,6 @@
                 "type": "null"
               }
             ]
-          },
-          "corrected_charged_atg": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LedgerDecimal"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "net_charged_atg": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LedgerDecimal"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
@@ -49987,9 +51977,9 @@
           "accepted_at",
           "completed_at",
           "charged_atg",
-          "measurements",
           "corrected_charged_atg",
-          "net_charged_atg"
+          "net_charged_atg",
+          "measurements"
         ],
         "additionalProperties": false
       },
@@ -53692,6 +55682,49 @@
             "items": {
               "type": "string"
             }
+          },
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "example": {
+            "type": "string"
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "amount_atg": {
+                  "type": "string"
+                },
+                "per": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "component",
+                "label",
+                "amount_atg",
+                "per",
+                "unit"
+              ],
+              "additionalProperties": true
+            }
           }
         },
         "required": [
@@ -53719,6 +55752,49 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "example": {
+            "type": "string"
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "amount_atg": {
+                  "type": "string"
+                },
+                "per": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "component",
+                "label",
+                "amount_atg",
+                "per",
+                "unit"
+              ],
+              "additionalProperties": true
             }
           },
           "version": {
@@ -53951,6 +56027,49 @@
               "type": "string"
             }
           },
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "example": {
+            "type": "string"
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "amount_atg": {
+                  "type": "string"
+                },
+                "per": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "component",
+                "label",
+                "amount_atg",
+                "per",
+                "unit"
+              ],
+              "additionalProperties": true
+            }
+          },
           "version": {
             "type": "integer"
           },
@@ -54001,6 +56120,18 @@
                 "type": "null"
               }
             ]
+          },
+          "open_count": {
+            "type": "number"
+          },
+          "missing_count": {
+            "type": "number"
+          },
+          "override_count": {
+            "type": "number"
+          },
+          "following_count": {
+            "type": "number"
           },
           "listed": {
             "type": "boolean"

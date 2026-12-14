@@ -32,27 +32,12 @@ type PoolPriceSummaryComponent struct {
 	Unit      string `json:"unit"`
 }
 
-// PoolsWithInheritedPrice finds pools with a live official pricing basis.
-func (s CommerceCatalog) PoolsWithInheritedPrice(ctx context.Context, seller string, pools []string, at time.Time) (map[string]bool, error) {
-	out := make(map[string]bool, len(pools))
-	if len(pools) == 0 {
-		return out, nil
-	}
-	var priced []string
-	if err := s.DB.WithContext(ctx).Raw("SELECT DISTINCT m.pool_id FROM tokenhub_public_models m JOIN tokenhub_official_model_prices p ON p.public_model_id=m.id WHERE m.pool_id IN ? AND m.archived_at IS NULL AND p.effective_at<=?", pools, at).Scan(&priced).Error; err != nil {
-		return nil, err
-	}
-	for _, pool := range priced {
-		out[pool] = true
-	}
-	return out, nil
-}
-
 type poolSummaryModelKey struct{ scope, model string }
 
 type poolSummaryPriceSource struct {
 	models   map[poolSummaryModelKey][]PriceVersion
 	rules    map[string]PriceVersion
+	pools    map[string]string
 	official map[string]OfficialModelPrice
 }
 
@@ -62,7 +47,7 @@ func (s poolSummaryPriceSource) EffectivePriceVersions(_ context.Context, scope 
 	if slices.ContainsFunc(explicit, func(v PriceVersion) bool { return v.Layer == "regular" && v.Rule.Mode != "inherit" }) {
 		return explicit, nil
 	}
-	rule := s.rules[key]
+	rule := s.rules[s.pools[model]]
 	if rule.ID == "" {
 		return explicit, nil
 	}
@@ -74,9 +59,8 @@ func (s poolSummaryPriceSource) EffectivePriceVersions(_ context.Context, scope 
 	return append(slices.Clone(explicit), rule), nil
 }
 
-// PoolModelPriceSummaries reads only the current page and the scopes needed to
-// resolve the selected buyer or retail book. The regular pricing resolver still
-// determines which version actually applies.
+// Resolve the complete page with one price query. A model belongs to exactly
+// one pool and every pool uses the same platform service scope.
 func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope PriceScope, pool string, models []PublicModel, at time.Time) (map[string]PoolModelPriceSummary, error) {
 	out := make(map[string]PoolModelPriceSummary, len(models))
 	if len(models) == 0 {
@@ -88,19 +72,30 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 	if scope != s.ServiceScope() {
 		return nil, ErrCatalogForbidden
 	}
-	source := poolSummaryPriceSource{models: map[poolSummaryModelKey][]PriceVersion{}, rules: map[string]PriceVersion{scope.Key(): defaultPoolPriceRule(pool, scope)}, official: map[string]OfficialModelPrice{}}
-	scopeIDs := []string{scope.Key()}
+	source := poolSummaryPriceSource{models: map[poolSummaryModelKey][]PriceVersion{}, rules: map[string]PriceVersion{}, pools: map[string]string{}, official: map[string]OfficialModelPrice{}}
 	ids := make([]string, 0, len(models))
+	var pools []string
 	for _, model := range models {
+		id := model.PoolID
+		if id == "" {
+			id = pool
+		}
+		if id == "" || pool != "" && pool != id {
+			return nil, ErrInvalidInput
+		}
+		if _, ok := source.rules[id]; !ok {
+			pools = append(pools, id)
+			source.rules[id] = defaultPoolPriceRule(id, scope)
+		}
+		source.pools[model.ID] = id
 		ids = append(ids, model.ID)
 	}
-	if err := s.readPoolSummaryPriceVersions(ctx, &source, pool, scopeIDs, ids, at); err != nil {
+	if err := s.readPoolSummaryPriceVersions(ctx, &source, pools, []string{scope.Key()}, ids, at); err != nil {
 		return nil, err
 	}
 	resolver := PriceResolver{Source: source}
-	priceBasis := "official"
-	poolRule := source.rules[scope.Key()].Rule
 	for _, model := range models {
+		poolRule := source.rules[source.pools[model.ID]].Rule
 		summary := PoolModelPriceSummary{Status: "missing", Components: []PoolPriceSummaryComponent{}}
 		price, err := resolver.Resolve(ctx, scope, model.ID, at)
 		if err != nil && !errors.Is(err, ErrPriceUnavailable) {
@@ -121,7 +116,7 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 				return nil, err
 			}
 		} else if !hasLegacyOverride && !slices.ContainsFunc(versions, func(v PriceVersion) bool { return v.Rule.Mode != "inherit" }) {
-			reason := priceBasis
+			reason := "official"
 			if model.AwaitingCapabilities() {
 				reason = "capabilities"
 			}
@@ -132,17 +127,17 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 	return out, nil
 }
 
-func (s CommerceCatalog) readPoolSummaryPriceVersions(ctx context.Context, source *poolSummaryPriceSource, pool string, scopes, models []string, at time.Time) error {
+func (s CommerceCatalog) readPoolSummaryPriceVersions(ctx context.Context, source *poolSummaryPriceSource, pools, scopes, models []string, at time.Time) error {
 	var rows []struct {
-		PublicModelID, ScopeKey string
-		Definition              json.RawMessage
-		Pool, Official          bool
+		PublicModelID, ScopeKey, PoolID string
+		Definition                      json.RawMessage
+		Official                        bool
 	}
 	if err := s.DB.WithContext(ctx).Raw(`
 WITH available AS (
  SELECT public_model_id,pool_id,scope_key,layer,definition,effective_at
  FROM tokenhub_model_price_versions WHERE scope_key IN ?
- AND (pool_id=? OR pool_id IS NULL AND public_model_id IN ?)
+ AND (pool_id IN ? OR pool_id IS NULL AND public_model_id IN ?)
  AND effective_at<=? AND (ends_at IS NULL OR ends_at>?) AND definition->>'published'='true'
 ), regular AS (
  SELECT DISTINCT ON (scope_key,pool_id,CASE WHEN pool_id IS NULL THEN public_model_id ELSE '' END)
@@ -152,9 +147,9 @@ WITH available AS (
  SELECT DISTINCT ON (public_model_id) public_model_id,definition FROM tokenhub_official_model_prices
  WHERE public_model_id IN ? AND effective_at<=? ORDER BY public_model_id,effective_at DESC
 )
-SELECT public_model_id,scope_key,definition,pool_id IS NOT NULL AS pool,false AS official FROM regular
-UNION ALL SELECT public_model_id,scope_key,definition,false,false FROM available WHERE layer='promotion' AND pool_id IS NULL
-UNION ALL SELECT public_model_id,'',definition,false,true FROM official`, scopes, pool, models, at, at, models, at).Scan(&rows).Error; err != nil {
+SELECT public_model_id,scope_key,definition,pool_id,false AS official FROM regular
+UNION ALL SELECT public_model_id,scope_key,definition,NULL,false FROM available WHERE layer='promotion' AND pool_id IS NULL
+UNION ALL SELECT public_model_id,'',definition,NULL,true FROM official`, scopes, pools, models, at, at, models, at).Scan(&rows).Error; err != nil {
 		return err
 	}
 	for _, row := range rows {
@@ -170,9 +165,9 @@ UNION ALL SELECT public_model_id,'',definition,false,true FROM official`, scopes
 		if err := json.Unmarshal(row.Definition, &price); err != nil {
 			return err
 		}
-		if row.Pool {
-			price.PoolID = pool
-			source.rules[row.ScopeKey] = price
+		if row.PoolID != "" {
+			price.PoolID = row.PoolID
+			source.rules[row.PoolID] = price
 		} else {
 			key := poolSummaryModelKey{row.ScopeKey, row.PublicModelID}
 			source.models[key] = append(source.models[key], price)

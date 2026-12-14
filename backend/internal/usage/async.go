@@ -57,6 +57,9 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 	if !completed && !s.wallNow().Before(request.UsageDeadline) {
 		return s.ResolveTimeout(ctx, id)
 	}
+	if !completed && request.SettlementAttemptID != nil {
+		return s.ReconcileSettlement(ctx, id)
+	}
 	if request.Operation != modelruntime.Video {
 		return request, ErrInProgress
 	}
@@ -86,6 +89,7 @@ func (s *Service) RefreshAsync(ctx context.Context, id string) (Request, error) 
 		// error returned by the lookup only describes that lookup.
 		taskFailed := result.TaskFailed || e == nil && result.State == "failed"
 		outcome := attemptOutcome{delivered: result.OutputDelivered, pollFailed: e != nil && !taskFailed}
+		outcome.settlementEvidence = result.Usage.Reliable && (taskFailed || !outcome.pollFailed && result.State == "completed")
 		if taskFailed && !result.Usage.Reliable {
 			outcome.releaseReason = providerFailureReason(result)
 		}
@@ -168,8 +172,8 @@ func (s *Service) DownloadAsync(ctx context.Context, customer, id string) (model
 
 // ReadCustomerResult returns the original output for the customer's workspace.
 // A video status receipt is not the video's playable content.
-func (s *Service) ReadCustomerResult(ctx context.Context, customer, id string) (modelruntime.Result, error) {
-	request, e := s.GetRequest(ctx, customer, id)
+func (s *Service) ReadCustomerResult(ctx context.Context, customer, brand, id string) (modelruntime.Result, error) {
+	request, e := s.CustomerRequest(ctx, customer, brand, id)
 	if e != nil {
 		return modelruntime.Result{}, e
 	}
@@ -181,8 +185,8 @@ func (s *Service) ReadCustomerResult(ctx context.Context, customer, id string) (
 
 // ReadCustomerResultPreview reads a retained result without invoking a provider.
 // Playable audio and video previews only need the retention record.
-func (s *Service) ReadCustomerResultPreview(ctx context.Context, customer, id string) (Request, *ResultInfo, modelruntime.Result, error) {
-	request, err := s.GetRequest(ctx, customer, id)
+func (s *Service) ReadCustomerResultPreview(ctx context.Context, customer, brand, id string) (Request, *ResultInfo, modelruntime.Result, error) {
+	request, err := s.CustomerRequest(ctx, customer, brand, id)
 	if err != nil {
 		return request, nil, modelruntime.Result{}, err
 	}
@@ -239,10 +243,31 @@ func (s *Service) RequestForKey(ctx context.Context, key Key, id string) (Reques
 	if e != nil {
 		return request, e
 	}
-	if request.KeyID != key.ID || request.BrandID != key.BrandID || request.Source != SourceAPI {
+	if request.Source != SourceAPI {
 		return Request{}, ErrKey
 	}
+	if err := checkKeyOwnership(s.DB.WithContext(ctx), key, request); err != nil {
+		return Request{}, err
+	}
 	return request, nil
+}
+
+func checkKeyOwnership(db *gorm.DB, key Key, r Request) error {
+	if r.CustomerID != key.CustomerID || r.KeyID != key.ID {
+		return ErrKey
+	}
+	if r.BrandID == key.BrandID {
+		return nil
+	}
+	var n int64
+	if err := db.Table("usage_requests r").Scopes(KeyHistory(key.BrandID, key.CustomerID, key.ID)).
+		Where("r.id=? AND r.accepted_at=?", r.ID, r.AcceptedAt).Count(&n).Error; err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrKey
+	}
+	return nil
 }
 
 type ResultInfo struct {

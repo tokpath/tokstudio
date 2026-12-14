@@ -1,5 +1,6 @@
 "use client";
 
+import { HistoryButton } from "./atg-history";
 import Link from "next/link";
 import { useState } from "react";
 import { useI18n } from "@/components/i18n";
@@ -22,8 +23,8 @@ export function CustomerReferrals() {
   const progress = r.qualified ? 100 : goal ? Math.min(100, Number(ledgerAtoms(r.paid_atg, "")*100n/goal)) : 0;
   return <>
     <Heading title={t("邀请与收益")} actions={<Button asChild variant="outline"><Link href="/workspace/commissions">{t("佣金明细")}</Link></Button>}/>
-    <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Card>
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <Card className="min-w-0">
         <h2 className="font-semibold">{t("邀请朋友")}</h2>
         <div className="my-4 flex flex-wrap items-center justify-between gap-2">
           <code className="text-2xl tracking-widest">{r.invite_code}</code><CopyButton value={r.invite_code} label="复制邀请码"/>
@@ -70,6 +71,7 @@ function CommissionWallet({action=false}:{action?:boolean}) {
       <div><p className="mb-2 text-sm text-ink-secondary">{t("可用佣金")}</p>
         <p className="text-2xl font-semibold"><Money value={wallet.available} exact/></p></div>
       <div><p className="mb-2 text-sm text-ink-secondary">{t("提现预占")}</p><Money value={wallet.held}/></div>
+      <div><p className="mb-2 text-sm text-ink-secondary">{t("累计已结算")}</p><Money value={wallet.settled} exact/></div>
       {action && <Button asChild><Link href="/workspace/withdrawals">{t("转入余额或提现")}</Link></Button>}
     </div>
   </Card>;
@@ -77,7 +79,7 @@ function CommissionWallet({action=false}:{action?:boolean}) {
 export function CustomerCommissions() {
   const { t } = useI18n();
   return <>
-    <Heading title={t("佣金明细")} description={t("下级购买到账时，按实付价值和有效分佣比例结算。")}/>
+    <Heading title={t("佣金明细")} actions={<HistoryButton base={me} view="commissions"/>} description={t("下级购买到账时，按实付价值和有效分佣比例结算。")}/>
     <CommissionWallet action/>
     <Card className="mt-4"><ATGPage path={me+"/commissions"} schema={CommissionSchema}>{items=>
       <Table rows={items} getID={r=>r.id} columns={[
@@ -95,7 +97,7 @@ export function CustomerPayouts() {
   const {t} = useI18n();
   const terms=useATG(me+"/terms",TermsSchema);
   return <>
-    <Heading title={t("转入余额或提现")}/>
+    <Heading title={t("转入余额或提现")} actions={<HistoryButton base={me} view="payouts"/>}/>
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <CommissionWallet/>
       {terms.isPending ? <Loading/> : terms.isError ? <ErrorPanel error={terms.error} retry={terms.refetch}/> : <PayoutForm terms={terms.data}/>}

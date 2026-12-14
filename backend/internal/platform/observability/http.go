@@ -94,7 +94,9 @@ func (m *Metrics) HTTP() gin.HandlerFunc {
 func (m *Metrics) Job(kind string, failed bool) {
 	// Never promote a caller-supplied subject or customer ID into a metric label.
 	switch kind {
-	case "mail", "delivery", "price", "expiry", "renewal", "payments", "registration", "qualification", "usage", "risk", "invoice", "retention", "export", "procurement", "notification":
+	case "brand_domain", "catalog_changes", "registration_release", "registration_reward", "incentive_events",
+		"incentive_notification", "usage", "image_task", "stock_alert", "restriction_reviews",
+		"invoice_review", "retention", "partition_maintenance":
 	default:
 		kind = "other"
 	}

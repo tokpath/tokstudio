@@ -127,22 +127,6 @@
     "ms": "{label} {index}",
     "th": "{label} {index}"
   },
-  "没有这项用量时按 0 {index}": {
-    "en": "Treat a missing quantity as 0 {index}",
-    "ja": "この使用量が無いときは 0 {index}",
-    "ru": "Если количества нет, считать 0 {index}",
-    "hi": "गायब मात्रा को 0 मानें {index}",
-    "ms": "Anggap kuantiti yang tiada sebagai 0 {index}",
-    "th": "ถือว่าจำนวนที่ขาดเป็น 0 {index}"
-  },
-  "移除计费项目 {index}": {
-    "en": "Remove charge {index}",
-    "ja": "課金項目 {index} を削除",
-    "ru": "Удалить тарификацию {index}",
-    "hi": "शुल्क {index} हटाएँ",
-    "ms": "Buang caj {index}",
-    "th": "นำรายการคิดค่าบริการ {index} ออก"
-  },
   "支持流式输出": {
     "en": "Supports streaming",
     "ja": "ストリーミング対応",
@@ -407,14 +391,6 @@
     "ms": "Nama model pembekal",
     "th": "ชื่อโมเดลผู้จัดหา"
   },
-  "键为调用能力，例如 chat、video_generation、video_retrieve、video_download；视频查询/下载必须使用 {task_id} 路径模板。": {
-    "en": "Keys are API capabilities, such as chat, video_generation, video_retrieve, and video_download. Video status/download endpoints must use the {task_id} path template.",
-    "ja": "キーは chat、video_generation、video_retrieve、video_download などの呼び出し機能です。動画の照会・ダウンロードには {task_id} パステンプレートが必要です。",
-    "ru": "Ключи — возможности API, например chat, video_generation, video_retrieve, video_download. Для статуса и загрузки видео обязателен шаблон пути {task_id}.",
-    "hi": "Key API क्षमताएँ हैं, जैसे chat, video_generation, video_retrieve और video_download। वीडियो स्थिति/डाउनलोड एंडपॉइंट में {task_id} पथ टेम्पलेट उपयोग होना चाहिए।",
-    "ms": "Kunci ialah keupayaan API, seperti chat, video_generation, video_retrieve dan video_download. Titik akhir status/muat turun video mesti menggunakan templat laluan {task_id}.",
-    "th": "Key คือความสามารถ API เช่น chat, video_generation, video_retrieve และ video_download ปลายทางสถานะ/ดาวน์โหลดวิดีโอต้องใช้เทมเพลตพาธ {task_id}"
-  },
   "授权与上架": {
     "en": "Authorization and listing",
     "ja": "権限と公開設定",
@@ -623,22 +599,6 @@
     "ms": "Konfigurasi tidak dapat dibaca. Tutup dan buka semula.",
     "th": "อ่านการตั้งค่าไม่ได้ โปรดปิดแล้วเปิดอีกครั้ง"
   },
-  "可以重试原来的内容。写错了或改变主意时，放弃并关闭，回到列表后重新填写。如果列表里已经有这条记录，不要用同一个标识再添加一次。": {
-    "en": "You can retry the original contents. If something was entered incorrectly or you changed your mind, abandon and close, then fill it in again from the list. If the record is already there, do not add it again with the same identifier.",
-    "ja": "元の内容を再試行できます。入力を間違えた、または気が変わった場合は、放棄して閉じてから一覧に戻って書き直してください。一覧にすでに記録があるときは、同じ識別子でもう一度追加しないでください。",
-    "ru": "Можно повторить исходное содержимое. Если что-то введено неверно или вы передумали, откажитесь и закройте панель, затем заполните заново из списка. Если запись уже есть, не добавляйте её снова с тем же идентификатором.",
-    "hi": "आप मूल सामग्री का फिर प्रयास कर सकते हैं। कुछ गलत दर्ज हुआ हो या आपने विचार बदला हो तो छोड़कर बंद करें, फिर सूची से दोबारा भरें। रिकॉर्ड पहले से मौजूद हो तो उसी पहचानकर्ता से फिर न जोड़ें।",
-    "ms": "Anda boleh mencuba semula kandungan asal. Jika terdapat kesilapan atau anda berubah fikiran, tinggalkan dan tutup, kemudian isi semula daripada senarai. Jika rekod sudah ada, jangan tambah lagi dengan pengecam yang sama.",
-    "th": "คุณลองเนื้อหาเดิมอีกครั้งได้ หากกรอกผิดหรือเปลี่ยนใจ ให้ละทิ้งและปิด แล้วกรอกอีกครั้งจากรายการ หากมีระเบียนอยู่แล้ว อย่าเพิ่มซ้ำด้วยตัวระบุเดียวกัน"
-  },
-  "放弃并关闭": {
-    "en": "Abandon and close",
-    "ja": "放棄して閉じる",
-    "ru": "Отменить и закрыть",
-    "hi": "छोड़ें और बंद करें",
-    "ms": "Tinggalkan dan tutup",
-    "th": "ละทิ้งและปิด"
-  },
   "尚未上架": {
     "en": "Unlisted",
     "ja": "未掲載",
@@ -662,14 +622,6 @@
     "hi": "अनुमति लागू होना तय है",
     "ms": "Kebenaran dijadualkan",
     "th": "กำหนดให้การอนุญาตมีผลแล้ว"
-  },
-  "可以放弃并关闭，回到列表后重新填写。": {
-    "en": "You can abandon and close, then fill it in again from the list.",
-    "ja": "放棄して閉じ、一覧に戻ってから書き直せます。",
-    "ru": "Можно отменить и закрыть, затем заполнить заново из списка.",
-    "hi": "आप छोड़कर बंद कर सकते हैं, फिर सूची से दोबारा भर सकते हैं।",
-    "ms": "Anda boleh tinggalkan dan tutup, kemudian isi semula daripada senarai.",
-    "th": "คุณละทิ้งและปิด แล้วกรอกอีกครั้งจากรายการได้"
   },
   "还没有配置路由，不能开放": {
     "en": "No route is configured, so this cannot be opened",
@@ -1158,14 +1110,6 @@
     "hi": "खरीद ATG",
     "ms": "ATG perolehan",
     "th": "ATG จัดซื้อ"
-  },
-  "供应商成本价": {
-    "en": "Supplier cost",
-    "ja": "供給元原価",
-    "ru": "Себестоимость поставщика",
-    "hi": "आपूर्तिकर्ता लागत",
-    "ms": "Kos pembekal",
-    "th": "ต้นทุนผู้จัดหา"
   },
   "限时促销": {
     "en": "Limited-time promotion",
@@ -1791,42 +1735,6 @@
     "ms": "Pembayaran dan penyerahan oleh ",
     "th": "รับชำระเงินและส่งมอบโดย "
   },
-  "MODEL SERVICES": {
-    "en": "MODEL SERVICES",
-    "ja": "モデルサービス",
-    "ru": "СЕРВИСЫ МОДЕЛЕЙ",
-    "zh": "模型服务",
-    "hi": "मॉडल सेवाएँ",
-    "ms": "PERKHIDMATAN MODEL",
-    "th": "บริการโมเดล"
-  },
-  "YOUR MODEL WORKSPACE": {
-    "en": "YOUR MODEL WORKSPACE",
-    "ja": "モデルワークスペース",
-    "ru": "ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО МОДЕЛЕЙ",
-    "zh": "你的模型工作空间",
-    "hi": "आपका मॉडल कार्यक्षेत्र",
-    "ms": "RUANG KERJA MODEL ANDA",
-    "th": "พื้นที่ทำงานโมเดลของคุณ"
-  },
-  "MODELS": {
-    "en": "MODELS",
-    "ja": "モデル",
-    "ru": "МОДЕЛИ",
-    "zh": "模型",
-    "hi": "मॉडल",
-    "ms": "MODEL",
-    "th": "โมเดล"
-  },
-  "PLANS": {
-    "en": "PLANS",
-    "ja": "プラン",
-    "ru": "ПЛАНЫ",
-    "zh": "套餐",
-    "hi": "योजनाएँ",
-    "ms": "PELAN",
-    "th": "แพ็กเกจ"
-  },
   "音色": {
     "en": "Voice",
     "ja": "声質",
@@ -1842,14 +1750,6 @@
     "hi": "गुणवत्ता",
     "ms": "Kualiti",
     "th": "คุณภาพ"
-  },
-  "语速": {
-    "en": "Speech speed",
-    "ja": "話す速度",
-    "ru": "Скорость речи",
-    "hi": "वाणी की गति",
-    "ms": "Kelajuan pertuturan",
-    "th": "ความเร็วเสียงพูด"
   },
   "向量维度": {
     "en": "Embedding dimensions",
@@ -2059,13 +1959,13 @@
     "ms": "Penahanan sedang diproses ",
     "th": "ยอดกันไว้ระหว่างดำเนินการ "
   },
-  "正在跟进原任务。可离开本页，稍后到用量账单查询；查询原任务不会再次调用模型。": {
-    "en": "Tracking the original task. You can leave and check usage billing later; checking the task does not call the model again.",
-    "ja": "元のタスクを追跡しています。このページを離れ、後で利用明細から確認できます。タスク照会でモデルが再実行されることはありません。",
-    "ru": "Отслеживается исходная задача. Можно уйти и позже проверить счета использования; проверка задачи не вызывает модель повторно.",
-    "hi": "मूल कार्य ट्रैक हो रहा है। आप जा सकते हैं और बाद में उपयोग बिलिंग जाँच सकते हैं; कार्य जाँचने से मॉडल दोबारा कॉल नहीं होता।",
-    "ms": "Menjejak tugas asal. Anda boleh meninggalkan halaman dan menyemak pengebilan penggunaan kemudian; menyemak tugas tidak memanggil model lagi.",
-    "th": "กำลังติดตามงานเดิม คุณออกจากหน้านี้และตรวจสอบใบแจ้งค่าการใช้งานภายหลังได้ การตรวจสอบงานไม่เรียกใช้โมเดลซ้ำ"
+  "任务仍在处理。可离开本页，稍后在「使用记录」查询。查询进度不会再次调用模型。": {
+    "en": "Your task is in progress. You can leave this page and check Usage history later. Checking progress won’t call the model again.",
+    "ja": "処理中です。このページを離れても、後から「利用履歴」で確認できます。確認時にモデルが再実行されることはありません。",
+    "ru": "Задача выполняется. Можно уйти со страницы и проверить результат позже в истории запросов. Проверка не вызовет модель повторно.",
+    "hi": "काम जारी है। आप यह पेज छोड़कर बाद में उपयोग के इतिहास में स्थिति देख सकते हैं। स्थिति देखने से मॉडल को फिर से नहीं बुलाया जाएगा।",
+    "ms": "Tugas sedang diproses. Anda boleh meninggalkan halaman ini dan menyemak Sejarah penggunaan kemudian. Semakan tidak akan memanggil model lagi.",
+    "th": "ระบบกำลังประมวลผล คุณออกจากหน้านี้แล้วตรวจสอบภายหลังในประวัติการใช้งานได้ การตรวจสอบสถานะจะไม่เรียกโมเดลซ้ำ"
   },
   "取得暂存结果": {
     "en": "Get temporary result",
@@ -2451,22 +2351,6 @@
     "ms": "Kebenaran sambungan sedia ada · {permission}",
     "th": "สิทธิ์เพิ่มเติมที่มีอยู่ · {permission}"
   },
-  "上游模型：{model}": {
-    "en": "Upstream model: {model}",
-    "ja": "上流モデル：{model}",
-    "ru": "Вышестоящая модель: {model}",
-    "hi": "अपस्ट्रीम मॉडल: {model}",
-    "ms": "Model huluan: {model}",
-    "th": "โมเดลต้นทาง: {model}"
-  },
-  "组件 {index}": {
-    "en": "Component {index}",
-    "ja": "項目 {index}",
-    "ru": "Компонент {index}",
-    "hi": "घटक {index}",
-    "ms": "Komponen {index}",
-    "th": "องค์ประกอบ {index}"
-  },
   "{operation}已受理": {
     "en": "{operation} accepted",
     "ja": "{operation}を受け付けました",
@@ -2530,22 +2414,6 @@
     "hi": "{path}: अधिकतम 24 दशमलव स्थानों वाला गैर-ऋणात्मक दशमलव दर्ज करें",
     "ms": "{path}: masukkan perpuluhan bukan negatif dengan sehingga 24 tempat perpuluhan",
     "th": "{path}: กรอกทศนิยมที่ไม่ติดลบและมีทศนิยมไม่เกิน 24 ตำแหน่ง"
-  },
-  "{path}请输入精确数量或有效分数，分母须大于 0": {
-    "en": "{path}: enter an exact quantity or valid fraction with a denominator greater than 0",
-    "ja": "{path}には正確な数量または有効な分数を入力してください。分母は 0 より大きい値が必要です",
-    "ru": "{path}: введите точное количество или допустимую дробь со знаменателем больше 0",
-    "hi": "{path}: सटीक मात्रा या 0 से अधिक हर वाला वैध भिन्न दर्ज करें",
-    "ms": "{path}: masukkan kuantiti tepat atau pecahan sah dengan penyebut melebihi 0",
-    "th": "{path}: กรอกจำนวนที่แน่นอนหรือเศษส่วนที่ถูกต้องซึ่งมีตัวส่วนมากกว่า 0"
-  },
-  "{path}请输入非负精确数量或有效分数，分母须大于 0": {
-    "en": "{path}: enter a nonnegative exact quantity or valid fraction with a denominator greater than 0",
-    "ja": "{path}には非負の正確な数量または有効な分数を入力してください。分母は 0 より大きい値が必要です",
-    "ru": "{path}: введите неотрицательное точное количество или допустимую дробь со знаменателем больше 0",
-    "hi": "{path}: गैर-ऋणात्मक सटीक मात्रा या 0 से अधिक हर वाला वैध भिन्न दर्ज करें",
-    "ms": "{path}: masukkan kuantiti tepat bukan negatif atau pecahan sah dengan penyebut melebihi 0",
-    "th": "{path}: กรอกจำนวนที่แน่นอนและไม่ติดลบหรือเศษส่วนที่ถูกต้องซึ่งมีตัวส่วนมากกว่า 0"
   },
   "{path}应为安全整数": {
     "en": "{path} must be a safe integer",
@@ -2627,14 +2495,6 @@
     "ms": "Masukkan {label}",
     "th": "กรอก {label}"
   },
-  "{label}请输入十进制数，最多 18 位小数": {
-    "en": "{label}: enter a decimal with up to 18 decimal places",
-    "ja": "{label}には小数点以下 18 桁以内の十進数を入力してください",
-    "ru": "{label}: введите десятичное число, не более 18 знаков после запятой",
-    "hi": "{label}: अधिकतम 18 दशमलव स्थानों वाला दशमलव दर्ज करें",
-    "ms": "{label}: masukkan perpuluhan dengan sehingga 18 tempat perpuluhan",
-    "th": "{label}: กรอกทศนิยมไม่เกิน 18 ตำแหน่ง"
-  },
   "{label}请输入非负十进制数，最多 18 位小数": {
     "en": "{label}: enter a nonnegative decimal with up to 18 decimal places",
     "ja": "{label}には小数点以下 18 桁以内の非負の十進数を入力してください",
@@ -2642,14 +2502,6 @@
     "hi": "{label}: अधिकतम 18 दशमलव स्थानों वाला गैर-ऋणात्मक दशमलव दर्ज करें",
     "ms": "{label}: masukkan perpuluhan bukan negatif dengan sehingga 18 tempat perpuluhan",
     "th": "{label}: กรอกทศนิยมที่ไม่ติดลบและมีทศนิยมไม่เกิน 18 ตำแหน่ง"
-  },
-  "{label}应使用 0 到 1 的精确小数，例如 5% 填写 0.05": {
-    "en": "{label}: use an exact decimal from 0 to 1; for example, enter 0.05 for 5%",
-    "ja": "{label}は 0 から 1 の正確な小数で入力してください。例：5% は 0.05",
-    "ru": "{label}: используйте точное десятичное число от 0 до 1; например, для 5% введите 0.05",
-    "hi": "{label}: 0 से 1 तक सटीक दशमलव उपयोग करें; उदाहरण के लिए 5% के लिए 0.05 दर्ज करें",
-    "ms": "{label}: gunakan perpuluhan tepat dari 0 hingga 1; contohnya, masukkan 0.05 untuk 5%",
-    "th": "{label}: ใช้ทศนิยมที่แน่นอนตั้งแต่ 0 ถึง 1 เช่น กรอก 0.05 สำหรับ 5%"
   },
   "{label}应为非负整数": {
     "en": "{label} must be a nonnegative integer",
@@ -2771,22 +2623,6 @@
     "ms": "Alamat perkhidmatan",
     "th": "ที่อยู่บริการ"
   },
-  "一般留空，系统按协议使用默认地址。视频查询和下载要填写带 {task_id} 的地址。": {
-    "en": "Usually leave this empty. The protocol's default address is used. Video status and download need an address containing {task_id}.",
-    "ja": "通常は空欄にします。プロトコルの既定アドレスを使います。動画の照会とダウンロードには {task_id} を含むアドレスが必要です。",
-    "ru": "Обычно оставьте пустым: используется адрес протокола. Для статуса и скачивания видео нужен адрес с {task_id}.",
-    "hi": "आमतौर पर इसे खाली छोड़ें। प्रोटोकॉल का डिफ़ॉल्ट पता उपयोग होता है। वीडियो स्थिति और डाउनलोड के लिए {task_id} युक्त पता आवश्यक है।",
-    "ms": "Biasanya biarkan kosong. Alamat lalai protokol digunakan. Status dan muat turun video memerlukan alamat yang mengandungi {task_id}.",
-    "th": "โดยปกติให้เว้นว่างเพื่อใช้ที่อยู่เริ่มต้นของโปรโตคอล การตรวจสอบสถานะและดาวน์โหลดวิดีโอต้องใช้ที่อยู่ที่มี {task_id}"
-  },
-  "成本价": {
-    "en": "Cost",
-    "ja": "コスト",
-    "ru": "Себестоимость",
-    "hi": "लागत",
-    "ms": "Kos",
-    "th": "ต้นทุน"
-  },
   "路由配置": {
     "en": "Route setup",
     "ja": "ルート設定",
@@ -2851,14 +2687,6 @@
     "ms": "Ikatan ini menerima permintaan",
     "th": "การผูกนี้รับคำขอ"
   },
-  "熔断": {
-    "en": "Circuit breaker",
-    "ja": "遮断",
-    "ru": "Защита от сбоев",
-    "hi": "सर्किट ब्रेकर",
-    "ms": "Pemutus litar",
-    "th": "ตัวตัดวงจร"
-  },
   "请选择供应商模型。": {
     "en": "Choose a supplier model.",
     "ja": "供給元モデルを選択してください。",
@@ -2883,14 +2711,6 @@
     "ms": "Model awam {model} mempunyai {count} model pembekal yang terikat. Strategi penghalaan ialah {strategy}.",
     "th": "โมเดลสาธารณะ {model} ผูกกับโมเดลผู้ให้บริการ {count} รายการ กลยุทธ์การกำหนดเส้นทางคือ {strategy}"
   },
-  "供应商模型 {name} 写了 {count} 项 原币种 成本价。": {
-    "en": "Supplier model {name} has {count} original currency cost rows.",
-    "ja": "供給元モデル {name} には 元通貨 コストが {count} 件あります。",
-    "ru": "У модели поставщика {name} указано строк себестоимости в исходная валюта: {count}.",
-    "hi": "आपूर्तिकर्ता मॉडल {name} की {count} मूल मुद्रा लागत पंक्तियाँ हैं।",
-    "ms": "Model pembekal {name} mempunyai {count} baris kos mata wang asal.",
-    "th": "โมเดลผู้ให้บริการ {name} มีแถวต้นทุนสกุลเงินเดิม {count} รายการ"
-  },
   "待选择": {
     "en": "Not chosen yet",
     "ja": "未選択",
@@ -2914,38 +2734,6 @@
     "hi": "{label} मूल्य",
     "ms": "Harga {label}",
     "th": "ราคา {label}"
-  },
-  "{label}最大用量": {
-    "en": "{label} maximum quantity",
-    "ja": "{label}の最大使用量",
-    "ru": "Максимальный объём: {label}",
-    "hi": "{label} अधिकतम मात्रा",
-    "ms": "Kuantiti maksimum {label}",
-    "th": "จำนวนสูงสุดของ {label}"
-  },
-  "请填写{label}的供应商报价。": {
-    "en": "Enter the provider price for {label}.",
-    "ja": "{label}の提供元価格を入力してください。",
-    "ru": "Укажите цену поставщика для {label}.",
-    "hi": "{label} का प्रदाता मूल्य दर्ज करें।",
-    "ms": "Masukkan harga penyedia untuk {label}.",
-    "th": "กรอกราคาของผู้ให้บริการสำหรับ {label}"
-  },
-  "请填写{label}的最大用量。": {
-    "en": "Enter the maximum quantity for {label}.",
-    "ja": "{label}の最大使用量を入力してください。",
-    "ru": "Укажите максимальный объём для {label}.",
-    "hi": "{label} की अधिकतम मात्रा दर्ज करें।",
-    "ms": "Masukkan kuantiti maksimum untuk {label}.",
-    "th": "กรอกจำนวนสูงสุดสำหรับ {label}"
-  },
-  "供应商模型 {name} 写了 {count} 项供应商报价，报价和调用能力对应。": {
-    "en": "Supplier model {name} has {count} provider prices, each tied to a capability.",
-    "ja": "供給元モデル {name} には能力に対応する提供元価格が {count} 件あります。",
-    "ru": "У модели поставщика {name} есть {count} цен, каждая соответствует возможности.",
-    "hi": "आपूर्तिकर्ता मॉडल {name} के {count} प्रदाता मूल्य हैं, प्रत्येक एक क्षमता से जुड़ा है।",
-    "ms": "Model pembekal {name} mempunyai {count} harga penyedia, setiap satu terikat kepada keupayaan.",
-    "th": "โมเดลผู้ให้บริการ {name} มีราคาผู้ให้บริการ {count} รายการ แต่ละรายการเชื่อมกับความสามารถหนึ่งอย่าง"
   },
   "密钥加密保存，页面不再显示原文。更换时留空表示继续用原来的密钥。": {
     "en": "The key is stored encrypted and is not shown again. Leave it blank to keep the current key.",

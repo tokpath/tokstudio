@@ -15,15 +15,15 @@ func TestReferenceSyncSchedulesUseIndependentIntervalsAndFailureBackoff(t *testi
 	now := time.Unix(100000, 0)
 	reference := Settings{LastSuccessAt: &now, LastAttemptAt: &now, SyncIntervalHours: 3}
 	directory := DirectorySettings{LastSuccessAt: &now, LastAttemptAt: &now, SyncIntervalHours: 6}
-	if !reference.nextSyncAt().Equal(now.Add(3*time.Hour)) || !directory.nextSyncAt().Equal(now.Add(6*time.Hour)) {
+	if !reference.NextSyncAt().Equal(now.Add(3*time.Hour)) || !directory.NextSyncAt().Equal(now.Add(6*time.Hour)) {
 		t.Fatal("feed schedules do not use their own intervals")
 	}
 	reference.LastError, directory.LastError = "failed", "failed"
-	if !reference.nextSyncAt().Equal(now.Add(5*time.Minute)) || !directory.nextSyncAt().Equal(now.Add(5*time.Minute)) {
+	if !reference.NextSyncAt().Equal(now.Add(5*time.Minute)) || !directory.NextSyncAt().Equal(now.Add(5*time.Minute)) {
 		t.Fatal("a failed feed did not schedule a retry independently of the regular interval")
 	}
 	reference.SyncRequested, directory.SyncRequested = true, true
-	if !reference.nextSyncAt().IsZero() || !directory.nextSyncAt().IsZero() {
+	if !reference.NextSyncAt().IsZero() || !directory.NextSyncAt().IsZero() {
 		t.Fatal("manual sync did not override the retry wait")
 	}
 }

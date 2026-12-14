@@ -217,11 +217,6 @@ func (s *Service) RequireBusiness(ctx context.Context, tx *gorm.DB, operatorID s
 	if !validFeature(feature) {
 		return ErrInvalidInput
 	}
-	if s.monetaryReady != nil {
-		if e := s.monetaryReady(ctx, s.dbFor(ctx, tx)); e != nil {
-			return e
-		}
-	}
 	st, err := s.GetBusinessStatus(ctx, tx, operatorID)
 	if err != nil {
 		return err
@@ -275,11 +270,6 @@ func (s *Service) EffectiveBusinessStatus(ctx context.Context, tx *gorm.DB, op O
 	if err != nil {
 		return BusinessStatus{}, err
 	}
-	if s.monetaryReady != nil {
-		if err = s.monetaryReady(ctx, s.dbFor(ctx, tx)); err != nil {
-			return BusinessStatus{}, err
-		}
-	}
 	closed := BusinessStatus{OperatorID: st.OperatorID, Settlement: st.Settlement, Version: st.Version, UpdatedAt: st.UpdatedAt}
 	if !st.Registration && !st.NewPurchase && !st.ModelUsage && !st.Activity {
 		return closed, nil
@@ -319,11 +309,6 @@ func (s *Service) SetBusinessStatus(ctx context.Context, tx *gorm.DB, in SetBusi
 		return out, ErrInvalidInput
 	}
 	err = s.withTx(ctx, tx, func(tx *gorm.DB) error {
-		if in.Enabled && s.monetaryReady != nil {
-			if e := s.monetaryReady(ctx, tx); e != nil {
-				return e
-			}
-		}
 		if err := s.RequirePermission(ctx, tx, in.ActorStaffID, in.OperatorID, "business.manage"); err != nil {
 			return err
 		}

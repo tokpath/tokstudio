@@ -3,7 +3,6 @@ package portal
 import (
 	"context"
 	"encoding/json"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
@@ -94,37 +93,11 @@ func (a *Application) billingDetails(ctx context.Context, r usage.Request, out g
 	out["actual_atg"] = r.ActualATG
 	out["merchant_shortfall_atg"] = r.MerchantShortfall
 	allocations := []any{}
-	// A single call may draw from several previous purchases and gifts.
-	grants := make(map[string]string, len(settlement.Customer.Events))
-	if len(settlement.Customer.Events) > 0 {
-		ids := make([]string, 0, len(settlement.Customer.Events))
-		for _, event := range settlement.Customer.Events {
-			ids = append(ids, event.GrantID)
-		}
-		var rows []ledger.Grant
-		if err := a.DB.WithContext(ctx).Select("id,order_id").Where("customer_id=? AND id IN ?", r.CustomerID, ids).Find(&rows).Error; err != nil {
-			return err
-		}
-		for _, g := range rows {
-			grants[g.ID] = g.OrderID
-		}
-	}
-	for _, event := range settlement.Customer.Events {
-		var sources []ledger.GrantSource
-		if e = json.Unmarshal(event.Sources, &sources); e != nil {
-			return e
-		}
-		kinds := []string{}
-		parts := []any{}
-		for _, source := range sources {
-			kinds = append(kinds, source.Kind)
-			parts = append(parts, gin.H{"kind": source.Kind, "amount_atg": source.Amount})
-		}
-		name := "权益来源 " + event.GrantID
-		if orderID := grants[event.GrantID]; orderID != "" {
-			name = "订单 " + orderID
-		}
-		allocations = append(allocations, gin.H{"source_name": name, "kind": strings.Join(kinds, " + "), "amount_atg": event.Amount, "sources": parts})
+	out["meter_source"] = settlement.Usage.Source
+	out["meter_origin"] = settlement.Usage.Origin
+	out["unmeasured"] = settlement.Usage.Omitted
+	if ordinary := settlement.Customer.OrdinaryDebited(); ordinary.Sign() > 0 {
+		allocations = append(allocations, gin.H{"source_name": "普通 ATG", "kind": "ordinary_atg", "amount_atg": ordinary, "sources": []gin.H{{"kind": "ordinary_atg", "amount_atg": ordinary}}})
 	}
 	if external := settlement.Customer.ExternalDebited; external != nil {
 		allocations = append(allocations, gin.H{

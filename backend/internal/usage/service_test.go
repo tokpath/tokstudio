@@ -154,13 +154,11 @@ func setupWithMonetaryRatio(t *testing.T, credits string, limit *ledger.Decimal,
 		} else if capability.Operation.IsImage() {
 			price.Rule.Components = []catalog.ComponentRate{{Key: "output_image_images", Unit: "image", Per: "1", Rate: "0.25"}}
 		}
-		// Fixture bootstrap has no sold liabilities. The production callback uses
-		// CatalogRates and emits coverage risk facts for affected operators.
 		if e = cat.PublishPrice(ctx, p.Operator.ID, price); e != nil {
 			t.Fatal(e)
 		}
 	}
-	if _, e = l.IssueGrant(ctx, nil, ledger.GrantInput{OperatorID: p.Operator.ID, CustomerID: registered.Customer.ID, OrderID: "fixture-order", BusinessKey: "fixture-grant", ActorID: owner, Reason: "test funded credits", PaidMoney: d(credits), Sources: []ledger.GrantSource{{Kind: "paid", Amount: d(credits)}}, EffectiveAt: time.Now().Add(-time.Minute)}); e != nil {
+	if _, e = l.IssueCredit(ctx, nil, ledger.CreditInput{OperatorID: p.Operator.ID, CustomerID: registered.Customer.ID, ActorID: owner, BusinessKey: "fixture-grant", Reason: "test funded credits", SourceID: "fixture-order", Kind: "paid", Amount: d(credits)}); e != nil {
 		t.Fatal(e)
 	}
 	s := New(db, Dependencies{Ledger: l, Organization: org, Catalog: cat, EncryptionKey: cat.EncryptionKey, UsageTimeout: time.Minute})
@@ -268,7 +266,7 @@ func TestPostgresActualOverageNoCustomerDebtAndKeyResetPreservesBudget(t *testin
 	if settled.ActualATG.String() != "0.8" || settled.ChargedATG.String() != "0.7" || settled.MerchantShortfall.String() != "0.1" || settled.BudgetOverage.String() != "0.2" {
 		t.Fatalf("settlement %+v", settled)
 	}
-	b, e := f.s.KeyBudget(f.ctx, nil, reset.Key, time.Now())
+	b, e := f.s.KeyBudget(f.ctx, nil, reset.Key, time.Time{})
 	if e != nil || b.SpentATG.String() != "0.8" || !b.HeldATG.IsZero() {
 		t.Fatalf("reset erased budget: %+v %v", b, e)
 	}
@@ -323,11 +321,8 @@ func TestPostgresConcurrentSharedPoolAndUnknownUsageFinality(t *testing.T) {
 	if e != nil || !late.ChargedATG.IsZero() {
 		t.Fatalf("late usage charged: %+v %v", late, e)
 	}
-	grants, e := f.l.CustomerGrants(f.ctx, nil, f.operator, f.customer)
-	if e != nil {
-		t.Fatal(e)
-	}
-	a, e := f.l.AccountInTransaction(f.ctx, nil, grants[0].AccountID)
+
+	a, e := f.l.AccountInTransaction(f.ctx, nil, f.ordinaryAccount(t).ID)
 	if e != nil || a.Available().String() != "1" {
 		t.Fatalf("released balance %+v %v", a, e)
 	}
@@ -388,7 +383,7 @@ func TestExternalModelToLedgerHTTPIdempotencyAndMissingUsage(t *testing.T) {
 	if e != nil || missing.Request.Status != "completed" || missing.Request.Reason != "estimated_usage" || missing.Request.ChargedATG.Sign() <= 0 {
 		t.Fatalf("missing usage was not estimated on returned text: %s %s %v", missing.Request.Status, missing.Request.Reason, e)
 	}
-	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Now())
+	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
 	if err != nil || !budget.HeldATG.IsZero() {
 		t.Fatal(budget, err)
 	}
@@ -407,16 +402,13 @@ func TestUnmeasurableInputReleasesAllHoldsWithoutBreakingSupplierCircuit(t *test
 	if !errors.Is(e, modelruntime.ErrUsageUnknown) || ex.Request.Status != "failed" || !ex.Request.ChargedATG.IsZero() {
 		t.Fatal(ex.Request, e)
 	}
-	grants, e := f.l.CustomerGrants(f.ctx, nil, f.operator, f.customer)
-	if e != nil || len(grants) != 1 {
-		t.Fatal(grants, e)
-	}
-	account, e := f.l.AccountInTransaction(f.ctx, nil, grants[0].AccountID)
+
+	account, e := f.l.AccountInTransaction(f.ctx, nil, f.ordinaryAccount(t).ID)
 	if e != nil || account.Balance.String() != "100" || !account.Held.IsZero() {
 		t.Fatal(account, e)
 	}
 	var attempt AttemptRecord
-	if e = f.db.Where("request_id=?", ex.Request.ID).Take(&attempt).Error; e != nil || attempt.State != "not_dispatched" || attempt.CostStatus != "manual" {
+	if e = f.db.Where("request_id=?", ex.Request.ID).Take(&attempt).Error; e != nil || attempt.State != "not_dispatched" {
 		t.Fatal(attempt, e)
 	}
 	health, _, e := f.cat.RouteHealth(f.ctx, "public")
@@ -446,7 +438,7 @@ func TestPostgresKeyBudgetFollowsCurrentTimezoneAndOriginalUsage(t *testing.T) {
 		{10, "completed", "8", "3", "10"},
 	} {
 		at := accepted.Add(time.Duration(sample.minutes) * time.Minute)
-		row := Request{ID: uuid.NewString(), CustomerID: key.CustomerID, OperatorID: f.operator, BrandID: key.BrandID, OwnershipVersion: 1, KeyID: key.ID, BusinessKey: fmt.Sprintf("timezone-edge-%d", i), Fingerprint: "budget-fixture", ModelID: "test", Operation: modelruntime.Chat, Status: sample.status, AcceptedAt: at, UsageDeadline: at.Add(time.Hour), WindowStart: at, EstimateATG: d(sample.estimate), ActualATG: d(sample.actual), CorrectedATG: d(sample.corrected), SupplyHolds: []byte("[]"), PriceSnapshot: []byte("{}"), Candidates: []byte("[]")}
+		row := Request{ID: uuid.NewString(), CustomerID: key.CustomerID, OperatorID: f.operator, BrandID: key.BrandID, OwnershipVersion: 1, KeyID: key.ID, BusinessKey: fmt.Sprintf("timezone-edge-%d", i), Fingerprint: "budget-fixture", ModelID: "test", Operation: modelruntime.Chat, Status: sample.status, AcceptedAt: at, UsageDeadline: at.Add(time.Hour), WindowStart: at, EstimateATG: d(sample.estimate), ActualATG: d(sample.actual), CorrectedATG: d(sample.corrected), PriceSnapshot: []byte("{}"), Candidates: []byte("[]")}
 		if err := f.db.Create(&row).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -473,5 +465,104 @@ func TestPostgresKeyBudgetFollowsCurrentTimezoneAndOriginalUsage(t *testing.T) {
 	total, err := f.s.KeyBudget(f.ctx, nil, key, queryAt)
 	if err != nil || !total.HeldATG.IsZero() || total.SpentATG.String() != "16" {
 		t.Fatal(total, err)
+	}
+}
+func (f fixture) ordinaryAccount(t *testing.T) ledger.Account {
+	t.Helper()
+	a, err := f.l.FindAccount(f.ctx, nil, f.operator, f.customer, ledger.OrdinaryATGAccountPurpose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// One short message adds 34 estimated input tokens. At .001 ATG per
+// token the 4,966 requested output tokens bring the reservation to exactly 5.
+func TestPostgresFiveATGReservationAndFinalKeyBudget(t *testing.T) {
+	for _, tc := range []struct {
+		name, opening, limit, charge, left, gap string
+		failure                                 bool
+	}{
+		{"key-boundary", "20", "5", "8", "12", "0", false},
+		{"wallet-boundary", "6", "20", "6", "0", "2", false},
+		{"upstream-refused", "20", "5", "0", "20", "0", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			limit := d(tc.limit)
+			f := setup(t, tc.opening, &limit)
+			input, e := modelruntime.DecodeProtocol("incoming", modelruntime.Chat, []byte(`{"model":"public-model","messages":[{"role":"user","content":"hello"}],"max_tokens":4966}`))
+			if e != nil {
+				t.Fatal(e)
+			}
+			stock, e := f.l.Stock(f.ctx, nil, f.operator)
+			if e != nil {
+				t.Fatal(e)
+			}
+			type attempt struct {
+				req Request
+				err error
+			}
+			const n = 8
+			responses := make(chan attempt, n)
+			for range n {
+				go func() {
+					r, _, err := f.s.Admit(f.ctx, f.key.Key, uuid.NewString(), input)
+					responses <- attempt{r, err}
+				}()
+			}
+			var winner Request
+			denied := ErrBudget
+			if tc.name == "wallet-boundary" {
+				denied = ledger.ErrInsufficient
+			}
+			for range n {
+				a := <-responses
+				if a.err != nil {
+					if !errors.Is(a.err, denied) {
+						t.Fatal("denied by wrong boundary", a.err)
+					}
+					continue
+				}
+				if winner.ID != "" {
+					t.Fatal("duplicate hold")
+				}
+				winner = a.req
+			}
+			if winner.ID == "" || winner.EstimateATG.String() != "5" || f.ordinaryAccount(t).Held.String() != "5" {
+				t.Fatal("reservation", winner.EstimateATG)
+			}
+			b, e := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
+			if e != nil || b.HeldATG.String() != "5" {
+				t.Fatal("key held", b.HeldATG, e)
+			}
+			var final Request
+			if tc.failure {
+				f.s.Runtime = testRuntimeFunc(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+					return modelruntime.Result{State: "failed", ProviderStatus: 502, ProviderError: true}, &modelruntime.UpstreamFailure{Status: 502}
+				})
+				out, err := f.s.executeAdmitted(f.ctx, winner, input, nil, false)
+				if err == nil || out.Request.Status != "failed" {
+					t.Fatal("expected terminal failure", out.Request.Status, err)
+				}
+				final = out.Request
+			} else {
+				for range 2 {
+					final, e = f.s.Settle(f.ctx, nil, winner.ID, measured("4000", "4000"))
+					if e != nil {
+						t.Fatal(e)
+					}
+				}
+			}
+			remaining := f.ordinaryAccount(t)
+			b, e = f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
+			if e != nil || !b.HeldATG.IsZero() || b.SpentATG.Cmp(final.ActualATG) != 0 || !remaining.Held.IsZero() || remaining.Balance.String() != tc.left || final.ChargedATG.String() != tc.charge || final.MerchantShortfall.String() != tc.gap {
+				t.Fatal(e, b, remaining.Balance, remaining.Held, final.ActualATG, final.ChargedATG, final.MerchantShortfall)
+			}
+			after, e := f.l.Stock(f.ctx, nil, f.operator)
+			if e != nil || after.Balance.Cmp(stock.Balance) != 0 || after.Held.Cmp(stock.Held) != 0 {
+				t.Fatal("inventory changed at consumption", e)
+			}
+			t.Logf("parallel=%d admitted=1 wallet=%s budget=%s reserved=5 actual=%s charged=%s shortfall=%s available=%s held=0 keyHeld=0 stockDelta=0", n, tc.opening, tc.limit, final.ActualATG, final.ChargedATG, final.MerchantShortfall, remaining.Available())
+		})
 	}
 }

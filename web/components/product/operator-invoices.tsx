@@ -44,7 +44,7 @@ export function OperatorInvoicesScreen({ operatorID, received = false }: { opera
   const select = (section: string) => {
     if (section === selected.id || !allowNavigation()) return;
     const url = new URL(window.location.href);
-    for (const key of ["q", "status", "cursor", "previous", "view", "record", "returnTo"]) url.searchParams.delete(key);
+    for (const key of ["q", "status", "cursor", "previous", "view", "record", "detail", "returnTo"]) url.searchParams.delete(key);
     url.searchParams.set("section", section);
     window.history.pushState(window.history.state, "", url);
     setCurrent({ section });

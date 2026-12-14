@@ -127,14 +127,6 @@
     "ms": "Cari model dalam kumpulan ini",
     "th": "ค้นหาโมเดลในพูลนี้"
   },
-  "{target} 的倍率": {
-    "en": "Multiplier for {target}",
-    "ja": "{target} の倍率",
-    "ru": "Коэффициент для {target}",
-    "hi": "{target} का गुणक",
-    "ms": "Pengganda untuk {target}",
-    "th": "ตัวคูณสำหรับ {target}"
-  },
   "倍率必须是大于零的小数。": {
     "en": "Enter a multiplier greater than zero.",
     "ja": "0 より大きい倍率を入力してください。",

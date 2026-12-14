@@ -4,12 +4,11 @@ import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { afterEach,expect,it,vi } from "vitest";
 import { I18nProvider } from "@/components/i18n";
 import type { ResourcePage } from "@/lib/contracts";
-import { MonetaryProvider } from "./monetary";
 import { ResourceCollection } from "./operator-resources";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function show(children: React.ReactNode) {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><I18nProvider><MonetaryProvider value={{ currency: "CNY", atg_per_unit: "10.25", status: "locked", version: 7 }}>{children}</MonetaryProvider></I18nProvider></QueryClientProvider>);
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><I18nProvider>{children}</I18nProvider></QueryClientProvider>);
 }
 const page: ResourcePage = { title: "收款", description: "", columns: [{ key: "amount_money", label: "金额", kind: "money" }], items: [{ id: "receipt", values: { name: "Original USD receipt", currency: "USD", amount_money: "3" } }], operations: [], row_operations: [] };
 

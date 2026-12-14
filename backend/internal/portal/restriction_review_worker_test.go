@@ -6,17 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
+	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
 )
 
 // This helper attaches to its parent's isolated, already-migrated schema. It
@@ -27,20 +22,7 @@ func TestRestrictionReviewWorkerProcessHelper(t *testing.T) {
 	if schema == "" {
 		t.Skip("private independent worker helper")
 	}
-	if !regexp.MustCompile(`^infra_[0-9a-f]{32}$`).MatchString(schema) {
-		t.Fatal("isolated parent schema required")
-	}
-	pg, e := pgx.ParseConfig(os.Getenv("TOKENHUB_DATABASE_URL"))
-	if e != nil {
-		t.Fatal("invalid isolated database connection")
-	}
-	pg.RuntimeParams["search_path"] = schema
-	connection := stdlib.OpenDB(*pg)
-	defer connection.Close()
-	gdb, e := gorm.Open(postgres.New(postgres.Config{Conn: connection}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	if e != nil {
-		t.Fatal(e)
-	}
+	gdb := dbtest.Attach(t, schema)
 	raw, e := os.ReadFile(os.Getenv("TOKENHUB_REVIEW_WORKER_CONFIG"))
 	if e != nil {
 		t.Fatal("private parent configuration unavailable")
@@ -70,7 +52,7 @@ func TestRestrictionReviewWorkerProcessHelper(t *testing.T) {
 			t.Fatal(e)
 		}
 		var inbox int64
-		if e = gdb.Table("operations_notifications n").Joins("LEFT JOIN operations_deliveries d ON n.id=d.notification_id").Where("n.business_key LIKE 'restriction-review:%' AND d.notification_id IS NULL").Count(&inbox).Error; e != nil {
+		if e = gdb.Table("operations_notifications n").Where("n.business_key LIKE 'restriction-review:%' AND n.mail_state IS NULL").Count(&inbox).Error; e != nil {
 			t.Fatal(e)
 		}
 		if job.Status == "completed" && inbox == 1 {

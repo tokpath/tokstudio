@@ -15,14 +15,11 @@ import (
 )
 
 func TestPostgresPoolPricingUsesTheExistingCompleteOfficialOffer(t *testing.T) {
-	f := setupPortalMonetary(t, false)
+	f := setupPortal(t)
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	a := f.a
 	operator := a.Installation.OperatorID
 	ctx := t.Context()
-	if err := a.DB.Exec("UPDATE ledger_monetary_settings SET currency='USD',atg_per_unit=100,effective_at=clock_timestamp()-interval '1 minute' WHERE id='platform'").Error; err != nil {
-		t.Fatal(err)
-	}
 	const complete, partial = "gpt-test-complete", "gpt-test-partial"
 	child, err := a.Organization.CreateOperator(ctx, nil, organization.CreateOperatorInput{ActorStaffID: a.Installation.OwnerStaffID,
 		ParentOperatorID: operator, Kind: organization.Channel, Name: "Price summary buyer"})
@@ -131,14 +128,11 @@ func TestPostgresPoolPricingUsesTheExistingCompleteOfficialOffer(t *testing.T) {
 }
 
 func TestPostgresOfficialDirectoryPreservesVerifiedRatesAndAcceptsCompleteRepricing(t *testing.T) {
-	f := setupPortalMonetary(t, false)
+	f := setupPortal(t)
 	a, ctx := f.a, t.Context()
 	operator := a.Installation.OperatorID
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	a.CatalogChanges.Now = func() time.Time { return now }
-	if err := a.DB.Exec("UPDATE ledger_monetary_settings SET currency='USD',atg_per_unit=1,effective_at=? WHERE id='platform'", now.Add(-time.Minute)).Error; err != nil {
-		t.Fatal(err)
-	}
 	const id, provider, threshold = "gpt-verified-rates", "openai", 200_000
 	model := catalog.PublicModel{ID: id, OfficialProvider: provider, OfficialModel: id,
 		Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
@@ -230,7 +224,8 @@ func TestPostgresOfficialDirectoryPreservesVerifiedRatesAndAcceptsCompleteRepric
 	}
 	assertRates(now, "4", "8")
 	now = now.Add(time.Hour)
-	assertRates(now, "6", "9")
+	// New quotes are in the global unit of 100 ATG per USD.
+	assertRates(now, "600", "900")
 	storeOffer("old-quote-returned", old)
 	refresh(2)
 }
@@ -248,14 +243,11 @@ func writeOfficialDirectoryOffer(t *testing.T, a *Application, offer modelpricin
 }
 
 func TestPostgresOfficialDirectoryPrefersVerifiedRegionalIdentityToRouteReference(t *testing.T) {
-	f := setupPortalMonetary(t, false)
+	f := setupPortal(t)
 	a, ctx := f.a, t.Context()
 	operator := a.Installation.OperatorID
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	a.CatalogChanges.Now = func() time.Time { return now }
-	if err := a.DB.Exec("UPDATE ledger_monetary_settings SET currency='USD',atg_per_unit=1,effective_at=? WHERE id='platform'", now.Add(-time.Minute)).Error; err != nil {
-		t.Fatal(err)
-	}
 	const id, officialID = "regional-test", "qwen-test"
 	chat := []modelruntime.Capability{{Operation: modelruntime.Chat}}
 	if err := a.Catalog.SavePublicModel(ctx, operator, catalog.PublicModel{ID: id, Capabilities: chat}, 0); err != nil {

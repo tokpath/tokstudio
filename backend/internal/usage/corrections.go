@@ -21,18 +21,18 @@ type ChargeCorrectionInput struct {
 	AmountATG   ledger.Decimal `json:"amount_atg"`
 }
 type ChargeCorrection struct {
-	ID          string          `json:"id"`
-	RequestID   string          `json:"request_id"`
-	OperatorID  string          `json:"operator_id"`
-	BusinessKey string          `json:"business_key"`
-	Fingerprint string          `json:"-"`
-	AmountATG   ledger.Decimal  `json:"amount_atg"`
-	ReturnedATG ledger.Decimal  `json:"returned_atg"`
-	PaidMoney   ledger.Decimal  `json:"paid_money"`
-	Reversals   json.RawMessage `gorm:"type:jsonb" json:"reversals"`
-	Evidence    string          `json:"evidence"`
-	ActorID     string          `json:"actor_id"`
-	CreatedAt   time.Time       `json:"created_at"`
+	ID          string         `json:"id"`
+	RequestID   string         `json:"request_id"`
+	OperatorID  string         `json:"operator_id"`
+	BusinessKey string         `json:"business_key"`
+	Fingerprint string         `json:"-"`
+	AmountATG   ledger.Decimal `json:"amount_atg"`
+	ReturnedATG ledger.Decimal `json:"returned_atg"`
+
+	Reversals json.RawMessage `gorm:"type:jsonb" json:"reversals"`
+	Evidence  string          `json:"evidence"`
+	ActorID   string          `json:"actor_id"`
+	CreatedAt time.Time       `json:"created_at"`
 }
 
 func (ChargeCorrection) TableName() string { return "usage_charge_corrections" }
@@ -76,7 +76,7 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e
 		}
-		if req.Status != "completed" || req.CorrectedATG.Add(in.AmountATG).Cmp(req.ActualATG) > 0 {
+		if req.Status != "completed" && req.Status != "failed" || req.CorrectedATG.Add(in.AmountATG).Cmp(req.ActualATG) > 0 {
 			return ErrConflict
 		}
 		at, e := s.businessTime(t)
@@ -96,49 +96,42 @@ func (s *Service) CorrectCustomerCharge(ctx context.Context, tx *gorm.DB, in Cha
 			return e
 		}
 		correctionID := uuid.NewString()
-		reversals := []ledger.GrantReversal{}
-		paid := ledger.Zero()
+		// Correct only the two actual sources. A prior shortfall is resolved
+		// before any return. The original issuance price/commission is unaffected.
+		reversals := []string{}
 		if toReturn.Sign() > 0 {
-			weights := []ledger.Decimal{}
-			for _, event := range settlement.Customer.Events {
-				var previous ledger.Decimal
-				if e = t.Model(&ledger.GrantReversal{}).Select("COALESCE(sum(amount),0)::text").Where("original_event_id=?", event.ID).Row().Scan(&previous); e != nil {
-					return e
-				}
-				weights = append(weights, event.Amount.Sub(previous))
-			}
-			if original := settlement.Customer.ExternalEntryID; original != nil {
-				available, err := s.Ledger.ExternalUsageReversible(ctx, t, *original, req.CustomerID, req.ID)
-				if err != nil {
-					return err
-				}
-				weights = append(weights, available)
-			}
-			parts, e := ledger.Proportional(toReturn, weights)
-			if e != nil {
-				return e
-			}
-			for i, event := range settlement.Customer.Events {
-				if parts[i].IsZero() {
-					continue
-				}
-				r, e := s.Ledger.ReverseUsage(ctx, t, ledger.ReverseUsageInput{OperatorID: in.OperatorID, CustomerID: req.CustomerID, OriginalEventID: event.ID, BusinessKey: "request:" + req.ID + ":" + in.BusinessKey + ":" + event.ID, ActorID: in.ActorID, Reason: in.Evidence, Amount: parts[i], At: at})
+			available := req.ChargedATG.Sub(req.CorrectedChargedATG)
+			external := ledger.Zero()
+			if id := settlement.Customer.ExternalEntryID; id != nil {
+				external, e = s.Ledger.ExternalUsageReversible(ctx, t, *id, req.CustomerID, req.ID)
 				if e != nil {
 					return e
 				}
-				reversals = append(reversals, r.Reversal)
-				paid = paid.Add(r.Reversal.PaidMoney)
 			}
-			if original := settlement.Customer.ExternalEntryID; original != nil {
-				if externalAmount := parts[len(parts)-1]; externalAmount.Sign() > 0 {
-					if _, e = s.Ledger.ReverseExternalUsage(ctx, t, in.OperatorID, req.CustomerID, req.ID, *original, correctionID, in.ActorID, in.Evidence, externalAmount, at); e != nil {
-						return e
-					}
+			if external.Cmp(available) > 0 {
+				return ErrConflict
+			}
+			parts, err := ledger.Proportional(toReturn, []ledger.Decimal{available.Sub(external), external})
+			if err != nil {
+				return err
+			}
+			if parts[0].Sign() > 0 {
+				j, err := s.Ledger.IssueCredit(ctx, t, ledger.CreditInput{OperatorID: in.OperatorID, CustomerID: req.CustomerID, BusinessKey: "correction:" + correctionID, SourceID: req.ID, ActorID: in.ActorID, Reason: in.Evidence, Kind: "usage_correction", Amount: parts[0]})
+				if err != nil {
+					return err
 				}
+				reversals = append(reversals, j.ID)
+			}
+			if parts[1].Sign() > 0 {
+				entry, err := s.Ledger.ReverseExternalUsage(ctx, t, in.OperatorID, req.CustomerID, req.ID, *settlement.Customer.ExternalEntryID, correctionID, in.ActorID, in.Evidence, parts[1], at)
+				if err != nil {
+					return err
+				}
+				reversals = append(reversals, entry.JournalID)
 			}
 		}
 		b, _ := json.Marshal(reversals)
-		out = ChargeCorrection{ID: correctionID, RequestID: req.ID, OperatorID: in.OperatorID, BusinessKey: in.BusinessKey, Fingerprint: s.fingerprint(in), AmountATG: in.AmountATG, ReturnedATG: toReturn, PaidMoney: paid, Reversals: b, Evidence: in.Evidence, ActorID: in.ActorID, CreatedAt: at}
+		out = ChargeCorrection{ID: correctionID, RequestID: req.ID, OperatorID: in.OperatorID, BusinessKey: in.BusinessKey, Fingerprint: s.fingerprint(in), AmountATG: in.AmountATG, ReturnedATG: toReturn, Reversals: b, Evidence: in.Evidence, ActorID: in.ActorID, CreatedAt: at}
 		if e = t.Create(&out).Error; e != nil {
 			return e
 		}

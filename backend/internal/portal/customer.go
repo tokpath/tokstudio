@@ -3,7 +3,6 @@ package portal
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 	"time"
 
@@ -24,12 +23,12 @@ func (a *Application) customerRoutes(r *gin.RouterGroup) {
 			a.customerWorkspace(c)
 		})
 	}
-	r.GET("/notifications/preferences", a.notificationPreferences)
+
 	r.GET("/notifications/unread-count", a.unreadNotifications)
 	r.GET("/notifications", a.notifications)
 	r.POST("/notifications/read-all", a.readAllNotifications)
 	r.POST("/notifications/:id/read", a.readNotification)
-	r.POST("/notifications/preferences", a.setNotificationPreferences)
+
 	r.GET("/references/:reference", a.references)
 	r.GET("/invoices/:id/files", a.invoiceFiles)
 	r.GET("/invoices/:id/files/:fileID", a.downloadInvoiceFile)
@@ -77,14 +76,9 @@ func (a *Application) publicOperator(c *gin.Context) (organization.Operator, err
 }
 func (a *Application) publicContext(c *gin.Context) {
 	ctx := c.Request.Context()
-	monetary, err := ledger.GetMonetary(ctx, a.DB)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
 	b := brand(c)
 	if a.internalHostname(bareHost(a.requestHost(c))) {
-		c.JSON(200, gin.H{"internal": true, "brand": a.brandDTO(ctx, b), "availability": []any{}, "google_sign_in": false, "monetary": monetary})
+		c.JSON(200, gin.H{"internal": true, "brand": a.brandDTO(ctx, b), "availability": []any{}, "google_sign_in": false})
 		return
 	}
 	op, e := a.Organization.GetOperator(ctx, nil, b.OwnerOperatorID)
@@ -126,23 +120,18 @@ func (a *Application) publicContext(c *gin.Context) {
 		return
 	}
 	status, e := a.Organization.EffectiveBusinessStatus(ctx, nil, op)
-	if e != nil && !errors.Is(e, ledger.ErrMonetaryNotReady) {
+	if e != nil {
 		handleError(c, e)
 		return
 	}
 	available := []gin.H{{"capability": "registration", "enabled": status.Registration && a.Mail.AvailableForBrand(op.BrandID)}, {"capability": "new_purchase", "enabled": status.NewPurchase}, {"capability": "model_usage", "enabled": status.ModelUsage}, {"capability": "activity", "enabled": status.Activity}, {"capability": "settlement", "enabled": status.Settlement}}
 	for _, entry := range available {
-		if monetary.Status != "locked" {
-			entry["enabled"] = false
-			entry["reason"] = "全系统清算币种和 ATG 基础比例尚未正式生效，请由平台负责人完成营业前设置。"
-			continue
-		}
 		if !entry["enabled"].(bool) {
 			entry["reason"] = "当前经营方尚未开放或配置未完成"
 		}
 	}
 	_, googleErr := a.openGoogleCredential(ctx, b.ID, a.googleRedirectURI(c), false)
-	result := gin.H{"internal": a.internalHostname(bareHost(a.requestHost(c))), "monetary": monetary, "brand": a.brandDTO(ctx, b), "operator": a.operatorDTO(ctx, op), "theme": theme.Theme, "availability": available, "google_sign_in": googleErr == nil}
+	result := gin.H{"internal": a.internalHostname(bareHost(a.requestHost(c))), "brand": a.brandDTO(ctx, b), "operator": a.operatorDTO(ctx, op), "theme": theme.Theme, "availability": available, "google_sign_in": googleErr == nil}
 	if !a.recoveryHost(b.ID) {
 		if endpoint := a.brandAPIEndpoint(ctx, a.Installation.BrandID); endpoint != "" {
 			result["staff_recovery_url"] = strings.TrimSuffix(endpoint, "/v1") + "/forgot-password"

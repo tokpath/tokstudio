@@ -1,5 +1,8 @@
 "use client";
-import { useState,type ReactNode,type InputHTMLAttributes } from "react";
+import { type ReactNode,type InputHTMLAttributes } from "react";
+import { useSearchParams } from "next/navigation";
+import { setListQuery, useDrawerScroll } from "./list-location";
+import { CustomerDrawer } from "./customer-drawer";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { ChevronLeft,ChevronRight } from "lucide-react";
@@ -7,12 +10,12 @@ import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { request } from "@/lib/api-client";
-import { percent,type Quote } from "@/lib/atg";
+import { percent,type Quote,type TrialSchema } from "@/lib/atg";
 import { ReferralSchema } from "@/lib/contracts";
 import { creditsQuery,resourceViewerKey } from "./resource-page-query";
 import { useProduct } from "./context";
 import { CopyButton } from "./customer-ui";
-import { ErrorPanel,Loading,Money } from "./shared";
+import { ErrorPanel,Loading,Money,When } from "./shared";
 
 export const me = "/api/v1/me/atg";
 export const fieldClass = "w-full rounded-control border border-hairline bg-canvas-raised px-3 py-2.5 text-sm text-ink focus:border-brand min-h-11";
@@ -37,8 +40,12 @@ export function ATGPage<T>({ path, schema, children }: { path: string; schema: z
 }
 function PageBody<T>({path, schema, children}: { path:string; schema:z.ZodType<T>; children:(rows:T[])=>ReactNode }) {
   const { t } = useI18n();
-  const [offset, setOffset] = useState(0);
+  const key=path.split("?")[0].split("/").at(-1)+"_page";
+  const index=Number(useSearchParams()?.get(key));
+  const offset=Number.isInteger(index)&&index>0&&index<=33333?index*30:0;
+  const setOffset=(n:number)=>setListQuery({[key]:n>0?String(n/30):""});
   const page = useATG(path + (path.includes("?") ? "&" : "?") + "offset=" + offset, z.object({ items: z.array(schema), has_more: z.boolean() }));
+  useDrawerScroll(!!page.data);
   if (page.isPending) return <Loading/>;
   if (page.isError) return <ErrorPanel error={page.error} retry={page.refetch}/>;
   return <>{children(page.data.items)}
@@ -71,21 +78,22 @@ export function Pair({label, children}: {label:string; children:ReactNode}) {
   </div>;
 }
 
-export function Conversion({value}:{value:{rate:string; currency:string; rate_date:string}}) {
+export function Conversion({value}:{value:{rate:string; currency:string; rate_date:string;rate_source?:string;fetched_at?:string|null;quoted_at?:string|null}}) {
   return value.currency !== "USD" && value.currency !== "ATG" ? <Pair label="汇率">
-    1 USD = {value.rate} {value.currency}<span className="ml-2 text-xs text-ink-mute">{value.rate_date.slice(0,10)}</span>
+    1 USD = {value.rate} {value.currency}<span className="ml-2 text-xs text-ink-mute">{value.rate_source} <When value={value.quoted_at||value.rate_date} seconds/></span>
   </Pair> : null;
 }
-export function QuoteDetails({quote}:{quote:Quote}) {
+export function QuoteDetails({quote}:{quote:Quote|z.infer<typeof TrialSchema>}) {
   const { t } = useI18n();
   return <dl className="divide-y divide-hairline">
+    {"method_name" in quote&&<Pair label="付款方式">{quote.method_name}</Pair>}
     {quote.segments.length > 1 && <div className="space-y-2 py-3 text-sm">
       {quote.segments.map((s,i)=><div key={i} className="flex flex-wrap justify-between gap-1">
         <dt className="text-ink-secondary"><Money value={s.quantity}/> × {percent(s.rate)}%</dt>
         <dd><Money value={s.subtotal}/></dd>
       </div>)}
     </div>}
-    {quote.campaign_name && <Pair label="活动让利">{quote.campaign_name} · −{percent(quote.concession)}%</Pair>}
+    {"campaign_name" in quote&&quote.campaign_name && <Pair label="活动让利">{quote.campaign_name} · −{percent(quote.concession)}%</Pair>}
     <Conversion value={quote}/>
     <Pair label="有偿购买价值"><Money value={quote.paid_atg} exact/></Pair>
     <Pair label="到账额度"><span className="text-lg font-semibold text-brand-emphasis"><Money value={quote.quantity} exact/></span></Pair>
@@ -101,10 +109,24 @@ export function Segments<K extends string>({choices, value, change}: {choices: r
   </div>;
 }
 
+export const paymentLabels = {unpaid:"未确认收款", paid:"已确认收款", exception:"异常收款"};
+export const deliveryLabels = {waiting:"待收款", processing:"交付中", delivered:"已到账", supplemented:"已补交付", closed:"已关闭"};
 export const saleLabels = {pending:"待付款", completed:"已到账", closed:"已关闭", expired:"已过期"};
 export const payoutLabels = {pending:"待办理", converted:"已转入调用余额", paid:"已付款", declined:"已拒绝"};
 
 export function Done({message="已保存"}:{message?:string}) {
   const { t } = useI18n();
   return <p role="status" className="text-sm font-medium text-success">{t(message)}</p>;
+}
+
+export function ATGRecord<T extends {id:string}>({path,id,schema,close,children,param="id"}:{
+  path:string;id:string;schema:z.ZodType<T>;close:()=>void;children:(r:T)=>ReactNode;param?:string;
+}){
+  const {t}=useI18n();
+  const query=useATG(path+"?"+new URLSearchParams({[param]:id}),z.object({items:z.array(schema)}));
+  const row=query.data?.items.find(v=>v.id===id);
+  if(row)return children(row);
+  return <CustomerDrawer title={t("详情")} close={close}>
+    {query.isPending?<Loading/>:query.isError?<ErrorPanel error={query.error} retry={query.refetch}/>:<p>{t("未找到记录")}</p>}
+  </CustomerDrawer>;
 }

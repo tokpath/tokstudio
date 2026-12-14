@@ -10,7 +10,7 @@ type StaffSession = Extract<Session, { kind: "staff" }>;
 type StaffWorkspace = StaffSession["workspaces"][number];
 
 export function resourceViewerKey(session?: Session, workspace?: StaffWorkspace) {
-  if (session?.kind === "staff" && session.staff?.id && workspace) return [session.kind, session.staff.id, workspace.operator.brand_id, [...workspace.permissions].sort(), workspace.transition?.state];
+  if (session?.kind === "staff" && session.staff?.id && workspace) return [session.kind, session.staff.id, workspace.operator.id, workspace.operator.brand_id, [...workspace.permissions].sort(), workspace.transition?.state];
   if (session?.kind === "customer" && session.customer?.id && session.brand?.id && session.operator?.id) return [session.kind, session.customer.id, session.brand.id, session.operator.id];
   return [];
 }
@@ -25,7 +25,7 @@ export function resourcePageQuery(operatorID: string | undefined, resource: stri
     parameters.set("direction", filters.direction || "asc");
   }
   if (isAuditList(resourceName)) {
-    for (const key of ["supplier", "currency", "basis", "accepted_month"] as const) {
+    for (const key of ["supplier", "currency", "basis", "accepted_month","model"] as const) {
       if (filters[key]) parameters.set(key, filters[key]);
     }
     if (!filters.q && !record) {
@@ -64,7 +64,8 @@ export function customerKeyList(session?: Session) {
 }
 
 const keyChoices = collection(KeySchema.pick({ id: true, name: true, prefix: true, status: true, pool_id: true, pool_name: true }).extend({
-  budget: KeySchema.shape.budget.pick({ limit_atg: true }).optional(),
+  model_ids: KeySchema.shape.model_ids.optional(),
+  budget: KeySchema.shape.budget.pick({ limit_atg: true, spent_atg:true, held_atg:true }).partial().optional(),
 }));
 
 export function customerKeyChoices(session?: Session) {
@@ -100,10 +101,11 @@ export function customerModelList(session: Session | undefined, scope: { poolID?
   return queryOptions({ queryKey: ["customer-models", path, resourceViewerKey(session)], queryFn: ({ signal }) => request(path, collection(ModelSchema), { signal }) });
 }
 
-export function operatorModelPools(operatorID: string, viewer: ReturnType<typeof resourceViewerKey>, query = "", cursor = "") {
+export function operatorModelPools(operatorID: string, viewer: ReturnType<typeof resourceViewerKey>, query = "", cursor = "", poolID = "") {
   const params = new URLSearchParams();
   if (query) params.set("q", query);
   if (cursor) params.set("cursor", cursor);
+  if (poolID) params.set("pool_id",poolID);
   const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/model-pools${params.size ? `?${params}` : ""}`;
   return queryOptions({ queryKey: ["model-pools", path, viewer], queryFn: ({ signal }) => request(path, collection(ModelPoolSchema), { signal }) });
 }

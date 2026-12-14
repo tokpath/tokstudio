@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"gorm.io/gorm"
 )
 
@@ -132,10 +131,6 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 	if op == "" {
 		return nil
 	}
-	monetary, monetaryErr := ledger.GetMonetary(c.Request.Context(), a.DB)
-	if monetaryErr != nil {
-		return monetaryErr
-	}
 	refs := map[string][]string{}
 	add := func(group, value string) {
 		// Domain audit subjects can be business keys, not UUID entities. Do
@@ -190,7 +185,6 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 				case "commerce":
 					add("order", text)
 					add("receipt", text)
-					add("package", text)
 					add("grant", text)
 				case "incentives":
 					add("customer", text)
@@ -225,8 +219,6 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 				add("receipt", text)
 			case "contract_attachment_id":
 				add("contract", text)
-			case "package_id", "plan_id":
-				add("package", text)
 			case "public_model_id", "model_id":
 				add("model", text)
 			}
@@ -305,13 +297,9 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 			labels[r.ID] = credentialChoiceLabel(r.Name, r.ProviderID, r.Fingerprint)
 		}
 	}
-	packageQ := db.Table("commerce_packages").Select("id,name AS label").Where("operator_id=?", op)
-	if err := load("package", packageQ); err != nil {
-		return err
-	}
 	if len(refs["order"]) > 0 {
-		var found []struct{ ID, Kind, Price, Created, Package string }
-		q := db.Table("commerce_orders o").Select("o.id,o.kind,o.due_money::text AS price,to_char(o.created_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') AS created,coalesce(p.name,'') AS package").Joins("LEFT JOIN commerce_package_quotes q ON q.id=o.quote_id").Joins("LEFT JOIN commerce_packages p ON p.id=q.package_id").Where("o.id IN ?", refs["order"])
+		var found []struct{ ID, Kind, Price, Created, Package, Currency string }
+		q := db.Table("history_orders o").Select("o.id,o.kind,o.amount::text AS price,o.currency,to_char(o.created_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') AS created,o.name AS package").Where("o.id IN ?", refs["order"])
 		if customer != "" {
 			q = q.Where("o.customer_id=?", customer)
 		} else {
@@ -325,14 +313,14 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 			if kind == "" {
 				kind = "订单"
 			}
-			labels[r.ID] = humanJoin(kind, r.Package, r.Price+" "+monetary.Currency, r.Created+" UTC")
+			labels[r.ID] = humanJoin(kind, r.Package, r.Price+" "+r.Currency, r.Created+" UTC")
 		}
 	}
 	if len(refs["receipt"]) > 0 {
 		var found []struct{ ID, ProviderReceiptID, Currency, OriginalAmount string }
-		q := db.Table("commerce_receipts r").Select("DISTINCT r.id,r.provider_receipt_id,r.currency,r.original_amount").Where("r.id IN ?", refs["receipt"])
+		q := db.Table("history_receipts r").Select("DISTINCT r.id,r.reference AS provider_receipt_id,r.currency,r.amount::text AS original_amount").Where("r.id IN ?", refs["receipt"])
 		if customer != "" {
-			q = q.Where("EXISTS (SELECT 1 FROM commerce_receipt_allocations a JOIN commerce_orders o ON o.id=a.order_id WHERE a.receipt_id=r.id AND o.customer_id=?)", customer)
+			q = q.Where("EXISTS (SELECT 1 FROM history_allocations a JOIN history_orders o ON o.id=a.order_id WHERE a.receipt_id=r.id AND o.customer_id=?)", customer)
 		} else {
 			q = q.Where("r.operator_id=?", op)
 		}
@@ -345,13 +333,13 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 		if customer == "" {
 			// A purchase allocation permits only a minimal label for its
 			// original receipt, never the supplier's payer or merchant data.
-			var purchases []struct{ ID, Price, Created string }
-			if err := db.Table("commerce_receipts r").Select("DISTINCT r.id,a.amount_money::text AS price,to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') AS created").Joins("JOIN cooperation_purchase_allocations a ON a.receipt_id=r.id").Joins("JOIN cooperation_purchase_orders o ON o.id=a.order_id").Where("r.id IN ? AND o.buyer_id=?", refs["receipt"], op).Scan(&purchases).Error; err != nil {
+			var purchases []struct{ ID, Price, Created, Currency string }
+			if err := db.Table("history_receipts r").Select("DISTINCT r.id,o.currency,a.amount::text AS price,to_char(r.registered_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') AS created").Joins("JOIN history_allocations a ON a.receipt_id=r.id").Joins("JOIN history_orders o ON o.id=a.order_id").Where("r.id IN ? AND o.buyer_id=?", refs["receipt"], op).Scan(&purchases).Error; err != nil {
 				return err
 			}
 			for _, r := range purchases {
 				if labels[r.ID] == "" {
-					labels[r.ID] = humanJoin(r.Price+" "+monetary.Currency, r.Created+" UTC")
+					labels[r.ID] = humanJoin(r.Price+" "+r.Currency, r.Created+" UTC")
 				}
 			}
 		}
@@ -384,25 +372,11 @@ func (a *Application) projectResourceLabels(c *gin.Context, p gin.H, resource st
 			labels[r.ID] = r.Label
 		}
 	}
-	if len(refs["grant"]) > 0 {
-		var found []struct{ ID, AccountID, Created, Total string }
-		q := db.Table("ledger_grants").Select("id,account_id,total::text AS total,to_char(effective_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') AS created").Where("operator_id=? AND (id IN ? OR account_id IN ?)", op, refs["grant"], refs["grant"])
-		if customer != "" {
-			q = q.Where("customer_id=?", customer)
-		}
-		if err := q.Scan(&found).Error; err != nil {
-			return err
-		}
-		for _, r := range found {
-			labels[r.ID] = humanJoin(r.Total+" ATG", r.Created+" UTC")
-			labels[r.AccountID] = labels[r.ID]
-		}
-	}
 	if len(refs["campaign"]) > 0 {
 		var found []humanLabelRow
-		q := db.Table("incentives_campaigns c").Select("c.id,concat_ws(' · ',NULLIF(NULLIF(v.name,''),p.name),p.name) AS label").Joins("JOIN incentives_campaign_versions v ON v.campaign_id=c.id AND v.version=c.current_version").Joins("JOIN commerce_packages p ON p.id=v.package_id").Where("c.operator_id=? AND c.id IN ?", op, refs["campaign"])
+		q := db.Table("atg_campaigns c").Select("c.id,c.name AS label").Where("c.operator_id=? AND c.id IN ?", op, refs["campaign"])
 		if customer != "" {
-			q = q.Where("c.owner_customer_id=?", customer)
+			q = q.Where("c.promoter_id=?", customer)
 		}
 		if err := q.Scan(&found).Error; err != nil {
 			return err

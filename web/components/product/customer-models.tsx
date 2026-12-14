@@ -1,6 +1,6 @@
 "use client";
 import { localizeNumberText, type Translator } from "@/lib/i18n";
-import { formatDecimal } from "@/lib/decimal";
+import { formatDecimal,compareDecimal,subtractDecimal } from "@/lib/decimal";
 import { billingLabel, cacheWriteFallbackHelp, isCacheReadPriceComponent, isCacheWritePriceComponent } from "@/lib/model-billing";
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
@@ -19,11 +19,12 @@ import { useProduct } from "./context";
 import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, When } from "./shared";
 import { CopyButton } from "./customer-ui";
 import { FieldHelp } from "./field-help";
-import { customerKeyChoices, customerModelList, customerModelPools, publicModelList, publicModelPools } from "./resource-page-query";
+import { resourceViewerKey, customerKeyChoices, customerModelList, customerModelPools, publicModelList, publicModelPools } from "./resource-page-query";
 import { KeyEditor } from "./customer-keys";
-import { CustomerPoolPicker, CustomerPoolSummary } from "./customer-pool-picker";
+import { CustomerPoolSummary } from "./customer-pool-picker";
 import { apiExample, exampleProtocols, sdkBaseURL, type ExampleProtocol } from "./customer-api-example";
-import { ContextPriceNote, TieredPrice } from "./pricing-cards";
+import { setListQuery,useListFilter } from "./list-location";
+import { RateTable } from "./pricing-cards";
 
 export { apiExample, browserCapability } from "./customer-api-example";
 
@@ -158,20 +159,20 @@ export function ConnectionGuide({ models, initialModel, poolID, keyID, compact =
     <div className="mt-5 flex flex-wrap gap-5 text-sm text-brand-emphasis"><Link href={`/workspace/playground${experience.size ? `?${experience}` : ""}`} className="inline-flex items-center gap-1">{t("打开模型体验")}<ArrowRight className="h-3 w-3" /></Link><Link href="/workspace/requests" className="underline">{t("查看请求与用量")}</Link></div>
   </Card>;
 }
-export function CacheWritePriceNote({ prices }: { prices: Model["prices"] }) {
+function CacheWritePriceNote({ prices }: { prices: Model["prices"] }) {
   const { t } = useI18n();
   if (!prices.some(price => isCacheWritePriceComponent(price.component))) return null;
   return <p className="text-xs leading-6 text-ink-mute">{t(cacheWriteFallbackHelp)}</p>;
 }
 
 export function PublicPriceRates({ prices, compact = false }: { prices: Model["prices"]; compact?: boolean }) {
-  const { t, locale } = useI18n();
-  return <div className="space-y-2">
-    {prices.map(price => <div key={price.component} className={`flex flex-wrap justify-between gap-x-4 gap-y-1 [overflow-wrap:anywhere] ${compact ? "text-xs" : "text-sm"}`}>
-      <span className="min-w-0 text-ink-secondary">{price.label ? billingLabel(price.label, t, price.component) : modelTerm(price.component, t)}</span>
-      <TieredPrice amount={price.amount_atg} tiers={price.context_tiers} exact suffix={<span className="text-xs text-ink-mute"> / {localizeNumberText(formatDecimal(price.per || "1"), locale)} {modelTerm(price.unit, t)}</span>} />
-    </div>)}
-    {prices.some(price => price.context_tiers?.length) && <ContextPriceNote />}
+  const { t }=useI18n();
+  if(!prices.length)return <p className="text-xs text-ink-mute">{t("价格待公布")}</p>;
+  return <div className="min-w-0 space-y-2">
+    <RateTable compact={compact} rows={prices.map(price=>({
+      component:price.component,label:price.label?billingLabel(price.label,t,price.component):modelTerm(price.component,t),
+      per:price.per||"1",unit:price.unit,amount:price.amount_atg,tiers:price.context_tiers
+    }))}/>
     <CacheWritePriceNote prices={prices} />
   </div>;
 }
@@ -193,7 +194,8 @@ function primaryPrices(prices: Model["prices"]) {
   return input || output ? [input, output].filter(rate => rate !== undefined) : ordinary.slice(0, 2);
 }
 
-function CatalogModelRow({ model, selected, onSelect, poolID, poolLabel, locked }: {
+function CatalogModelRow({ model, selected, onSelect, poolID, poolLabel, locked, keys }: {
+  keys?:DirectoryKey[];
   model: Model;
   poolLabel?:string;
   selected: boolean;
@@ -202,6 +204,7 @@ function CatalogModelRow({ model, selected, onSelect, poolID, poolLabel, locked 
   locked: boolean;
 }) {
   const { t, locale } = useI18n();
+  const eligible=poolID?keys?.filter(k=>supportsCall(k,poolID,model.id)):undefined;
   const pricesID = useId();
   const [pricesOpen, setPricesOpen] = useState(false);
   const available = availableStatuses.includes(model.status);
@@ -225,6 +228,7 @@ function CatalogModelRow({ model, selected, onSelect, poolID, poolLabel, locked 
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {poolLabel && <span className="w-full break-words text-xs font-medium text-brand-emphasis">{poolLabel}</span>}
+          {eligible&&<div className="w-full text-xs text-ink-secondary">{eligible.length?"Key · "+eligible.map(k=>k.name).join(" · "):<Link className="text-brand-emphasis" href={`/workspace/keys?create=1&pool_id=${encodeURIComponent(poolID!)}`}>{t("为此池创建 Key")}</Link>}</div>}
           <h2 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{model.name || model.id}</h2>
           <CopyButton value={model.id} label={t("复制 ID")} iconOnly />
           {!available && <Status value={model.status} />}
@@ -255,7 +259,7 @@ function CatalogModelRow({ model, selected, onSelect, poolID, poolLabel, locked 
           <Button asChild variant="outline" size="sm"><Link href={`/workspace/models?${modelParams}`}>{t("接入此模型")}<ArrowRight aria-hidden="true" /></Link></Button>}
       </div>
     </div>
-    <div id={pricesID} hidden={!pricesOpen} className="mt-3 rounded-control bg-canvas p-3">
+    <div id={pricesID} hidden={!pricesOpen} className="mt-3 min-w-0">
       {pricesOpen && <PublicPriceRates prices={model.prices} />}
     </div>
     {model.upcoming_changes?.map(change => <details className="mt-1" key={change.id}>
@@ -268,9 +272,9 @@ function CatalogModelRow({ model, selected, onSelect, poolID, poolLabel, locked 
   </li>;
 }
 
-export function ModelCatalog({ models, onSelect, selectedModel, poolID, locked = false }: { models: Model[]; onSelect?: (id: string) => void; selectedModel?: string; poolID?: string; locked?: boolean }) {
+export function ModelCatalog({ models, onSelect, selectedModel, poolID, keys, locked = false }: { keys?:DirectoryKey[]; models: Model[]; onSelect?: (id: string) => void; selectedModel?: string; poolID?: string; locked?: boolean }) {
   const { t } = useI18n();
-  const [search, setSearch] = useState(""), [capability, setCapability] = useState(""), [availability, setAvailability] = useState("");
+  const [search, setSearch] = useListFilter("model_q"), [capability, setCapability] = useListFilter("cap"), [availability, setAvailability] = useListFilter("availability");
   const capabilities = [...new Set(models.flatMap(model => model.capabilities))];
   const term = search.trim().toLowerCase();
   const filtering = !!(search || capability || availability);
@@ -288,38 +292,99 @@ export function ModelCatalog({ models, onSelect, selectedModel, poolID, locked =
     {filtering && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-mute"><span role="status">{t("显示 {shown} / {total} 个模型", { shown: filtered.length, total: models.length })}</span><Button type="button" variant="link" size="sm" className="text-xs" onClick={() => { setSearch(""); setCapability(""); setAvailability(""); }}>{t("清除筛选")}</Button></div>}
     {!filtered.length ? <Empty title={t("没有匹配的模型")}>{t("换一个名称或能力试试。")}</Empty> :
       <ul aria-label={t("模型目录与价格")} className="divide-y divide-hairline rounded-card border border-hairline bg-canvas-raised">
-        {filtered.map(model => <CatalogModelRow key={model.id} model={model} selected={model.id === selectedModel} onSelect={onSelect} poolID={poolID} locked={locked} />)}
+        {filtered.map(model => <CatalogModelRow key={model.id} model={model} keys={keys} selected={model.id === selectedModel} onSelect={onSelect} poolID={poolID} locked={locked} />)}
       </ul>}
   </>;
 }
 
-function ComparePools({pools,disabled,onSelect}:{pools:ModelPoolOption[]; disabled?:boolean;onSelect?:(poolID:string,name:string)=>void}) {
+type DirectoryKey = {
+  status:string; id:string; name:string; pool_id?:string; model_ids?:string[]|null;
+  budget?:{limit_atg?:string|null; spent_atg?:string; held_atg?:string};
+};
+function supportsCall(key:DirectoryKey,pool:string,model:string){
+ const budget=key.budget;
+ if (key.status!=="active" || (key.pool_id||defaultModelPoolID)!==pool ||
+    (key.model_ids?.length&&!key.model_ids.includes(model))) return false;
+ return !budget?.limit_atg || compareDecimal(subtractDecimal(budget.limit_atg,budget.spent_atg||"0"),budget.held_atg||"0")>0;
+}
+
+function BrowsePools({pools,selected,disabled=false,keys,onChoose,onSelect}:{
+  pools:ModelPoolOption[];selected?:ModelPoolOption;disabled?:boolean;keys?:DirectoryKey[];
+  onChoose:(id:string)=>void;onSelect?:(id:string,model:string)=>void;
+}){
  const {t}=useI18n();
- const [term,setTerm]=useState("");
- const [selected,setSelected]=useState("");
- const allNames=new Map<string,number>();
- for(const p of pools)for(const n of p.models||[])allNames.set(n,(allNames.get(n)||0)+1);
- const filter=term.trim().toLowerCase();
- const matches=filter ? [...allNames.keys()].filter(n=>n.toLowerCase().includes(filter)).sort((a,b)=>Number(b.toLowerCase()===filter)-Number(a.toLowerCase()===filter)||a.localeCompare(b)).slice(0,12):[];
- const active=allNames.has(selected)?selected:"";
- const compare=useQuery({queryKey:["public-models","compare",active],enabled:!!active,queryFn:({signal})=>request(`/api/v1/public/model-comparison?${new URLSearchParams({model:active})}`,collection(ModelSchema),{signal})});
- if(pools.length<2 || !allNames.size)return null;
+ const {session,context}=useProduct();
+ const [term,setTerm]=useListFilter("q"), [groupLabel,setGroup]=useListFilter("group"), [cap,setCap]=useListFilter("pool_cap");
+ const group=groupLabel.startsWith("g-")?groupLabel.slice(2):undefined;
+ const [selectedName,setName]=useListFilter("compare");
+ const groups=[...new Set(pools.map(p=>p.group_name||""))];
+ const capabilities=[...new Set(pools.flatMap(p=>Object.values(p.capabilities||{}).flat()))].sort();
+ const search=term.toLowerCase().trim();
+ const names=new Map<string,number>();
+ const visible=pools.filter(p=>{
+   if(group!==undefined&&(p.group_name||"")!==group)return false;
+   const matching=(p.models||[]).filter(name=>(!cap||p.capabilities?.[name]?.includes(cap)));
+   for(const name of matching)if(search&&name.toLowerCase().includes(search))names.set(name,(names.get(name)||0)+1);
+   if(cap&&!matching.length)return false;
+   return !search||[p.group_name,p.name,p.description,...matching].some(v=>v?.toLowerCase().includes(search));
+ });
+ const results=[...names.keys()].sort((a,b)=>Number(b.toLowerCase()===search)-Number(a.toLowerCase()===search)||a.localeCompare(b)).slice(0,12);
+ const active=!selected&&names.has(selectedName)?selectedName:"";
+ const compare=useQuery({queryKey:["public-models","compare",context?.internal?undefined:context?.operator.id,resourceViewerKey(session),active],enabled:!!active,
+    queryFn:({signal})=>request(`/api/v1/public/model-comparison?${new URLSearchParams({model:active})}`,collection(ModelSchema),{signal})});
+ const filtering=!!(term||cap||group!==undefined);
+ function reset(){setTerm("");setName("");setGroup("");setCap("")}
+ function choose(pool:string,model?:string){
+    if(model&&onSelect)onSelect(pool,model);else onChoose(pool);
+ }
+ if (selected) return <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="min-w-0 flex-1"><CustomerPoolSummary {...selected}/></div>
+    {pools.length>1&&<Button type="button" disabled={disabled} variant="outline" size="sm" onClick={()=>onChoose("")}>{t("切换模型池")}</Button>}
+ </div>;
  return <div className="min-w-0 space-y-3">
-   <form className="flex min-w-0 items-center gap-2" onSubmit={e=>{e.preventDefault();if(matches.length && !disabled)setSelected(matches[0])}}>
-    <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3.5 size-4 text-ink-mute" aria-hidden/>
-    <Input className="pl-9" type="search" aria-label={t("跨池搜索模型")} placeholder={t("跨池搜索模型")} disabled={disabled} value={term} onChange={e=>{setTerm(e.target.value);setSelected("")}}/></div>
-    {term && <Button variant="ghost" type="button" disabled={disabled} onClick={()=>{setSelected("");setTerm("")}}>{t("清除")}</Button>}
+   <form className="flex min-w-0 flex-wrap items-center gap-2" onSubmit={e=>{e.preventDefault();if(!disabled&&results.length)setName(results[0])}}>
+    <div className="relative min-w-0 flex-1 basis-52">
+      <Search className="absolute left-3 top-3.5 size-4 text-ink-mute" aria-hidden/>
+      <Input className="pl-9" type="search" aria-label={t("跨池搜索模型")} placeholder={t("搜索分组、模型池或模型")} disabled={disabled}
+        value={term} onChange={e=>{setTerm(e.target.value);setName("")}}/>
+    </div>
+    {!!capabilities.length&&<select className={selectClass} disabled={disabled} aria-label={t("跨池筛选能力")} value={cap} onChange={e=>setCap(e.target.value)}>
+      <option value="">{t("全部能力")}</option>
+      {capabilities.map(c=><option key={c} value={c}>{t(capabilityLabels[c] || c)}</option>)}
+    </select>}
+    {filtering&&<Button variant="ghost" type="button" disabled={disabled} onClick={reset}>{t("清除")}</Button>}
    </form>
-   {filter && !active && <div className="flex flex-wrap gap-2">{matches.map(name=><Button key={name} type="button" disabled={disabled} size="sm" variant="outline" className="max-w-full" onClick={()=>setSelected(name)}><span className="truncate">{name}</span><span className="text-ink-mute">{allNames.get(name)}</span></Button>)}
-     {!matches.length && <p role="status" className="text-xs text-ink-mute">{t("没有匹配的模型")}</p>}</div>}
-   {active && (compare.isPending?<Loading/>:compare.isError?<ErrorPanel error={compare.error} retry={()=>void compare.refetch()}/>:<ul className="divide-y divide-hairline rounded-card border border-hairline bg-canvas-raised">
+   {groups.length>1&&<div role="group" aria-label={t("分组")} className="flex flex-wrap gap-1.5">
+     {[undefined,...groups].map(g=><button key={g===undefined?"all":"g-"+g} type="button" aria-pressed={group===g} disabled={disabled}
+       onClick={()=>setGroup(g===undefined?"":"g-"+g)} className="min-h-9 rounded-control px-3 text-sm text-ink-secondary hover:bg-canvas-raised aria-pressed:bg-brand-soft aria-pressed:text-brand-emphasis">
+       {g===undefined?t("全部分组"):g||t("未分组")}
+     </button>)}
+   </div>}
+   {!!results.length&&<div className="flex flex-wrap gap-2">
+     {results.map(name=><Button key={name} type="button" disabled={disabled} size="sm" variant={active===name?"secondary":"outline"} className="max-w-full" onClick={()=>setName(name)}>
+       <span className="truncate">{name}</span><span className="text-ink-secondary">{names.get(name)}</span>
+     </Button>)}
+   </div>}
+   {active?(compare.isPending?<Loading/>:compare.isError?<ErrorPanel error={compare.error} retry={compare.refetch}/>:<ul className="divide-y divide-hairline rounded-card border border-hairline bg-canvas-raised">
     {compare.data.items.map(model=>{
-     const pool=pools.find(p=>p.id===model.pool_id);
-     if(!pool)return null;
-     return <CatalogModelRow key={pool.id} model={model} selected={false} poolID={pool.id} poolLabel={[pool.group_name,pool.name].filter(Boolean).join(" / ")} locked={!!disabled} onSelect={onSelect && (name=>{setTerm("");setSelected("");onSelect(pool.id,name)})}/>
+      const pool=visible.find(p=>p.id===model.pool_id);
+      if(!pool||cap&&!model.capabilities.includes(cap))return null;
+      return <CatalogModelRow key={pool.id} model={model} selected={false} poolID={pool.id} keys={keys}
+        poolLabel={[pool.group_name,pool.name].filter(Boolean).join(" / ")} locked={disabled} onSelect={onSelect&&(name=>choose(pool.id,name))}/>;
     })}
-    {!compare.data.items.length && <li className="p-4 text-sm">{t("没有匹配的模型")}</li>}
-   </ul>)}
+    {!compare.data.items.length&&<li className="p-4 text-sm">{t("没有匹配的模型")}</li>}
+   </ul>):<div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3" role="group" aria-label={t("模型池")}>
+     {visible.map(p=><button type="button" key={p.id} aria-label={p.name} disabled={disabled} onClick={()=>choose(p.id)}
+       className="min-w-0 rounded-card border border-hairline bg-canvas-raised p-4 text-left hover:border-brand">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 font-semibold">{p.name}</span>
+          <span className="shrink-0 text-xs text-ink-secondary">{p.models?.length??"—"} {t("模型")}</span>
+        </span>
+        {p.group_name&&<span className="mt-1 block text-xs text-brand-emphasis">{p.group_name}</span>}
+        <span className="mt-2 block text-sm leading-5 text-ink-secondary">{p.description||p.models?.slice(0,3).join(" · ")}</span>
+     </button>)}
+     {!visible.length&&<p role="status" className="text-sm text-ink-secondary">{t("没有匹配的模型")}</p>}
+   </div>}
  </div>
 }
 
@@ -327,16 +392,15 @@ export function PublicPoolModelCatalog() {
   const { t } = useI18n();
   const pools = useQuery(publicModelPools());
   const [poolID, setPoolID] = useState<string>();
-  useEffect(() => { setPoolID(new URLSearchParams(window.location.search).get("pool_id") || ""); }, []);
+  const param=useSearchParams()?.get("pool_id");
+  useEffect(() => { setPoolID(param ?? new URLSearchParams(window.location.search).get("pool_id") ?? ""); }, [param]);
   const options = pools.data?.items ?? [];
   const selected = options.find(pool => pool.id === poolID) ?? (poolID === "" && options.length === 1 ? options[0] : undefined);
   const models = usePublicModels(selected?.id);
 
   function choosePool(id: string) {
     setPoolID(id);
-    const url = new URL(window.location.href);
-    url.searchParams.set("pool_id", id);
-    window.history.replaceState(window.history.state, "", url);
+    setListQuery({pool_id:id,model_q:"",cap:"",availability:""}, {push:true});
   }
 
   if (pools.isPending || poolID === undefined) return <Loading />;
@@ -344,9 +408,8 @@ export function PublicPoolModelCatalog() {
   if (!options.length) return <Empty title={t("暂未上架模型")} />;
 
   return <div className="space-y-4">
-    <ComparePools pools={options}/>
     {poolID && !selected && <Notice>{t("模型池暂不可用")}</Notice>}
-    <CustomerPoolPicker pools={options} selected={selected} onChoose={choosePool} />
+    <BrowsePools pools={options} selected={selected} onChoose={choosePool} />
     {selected && (models.isPending ? <Loading /> : models.isError ? <ErrorPanel error={models.error} retry={() => void models.refetch()} /> :
       <ModelCatalog key={selected.id} models={models.data.items} poolID={selected.id} />)}
   </div>;
@@ -378,12 +441,10 @@ export function CustomerModels() {
   function select(next: NonNullable<typeof selection>) {
     if (disabled) return;
     setSelection(next);
-    const url = new URL(window.location.href);
-    for (const [key, value] of Object.entries({ key_id: next.keyID, pool_id: next.poolID, model: next.modelID })) {
-      if (value) url.searchParams.set(key, value);
-      else url.searchParams.delete(key);
-    }
-    window.history.replaceState(window.history.state, "", url);
+    const changedScope=selection?.keyID!==next.keyID||(!next.keyID&&selectedPool?.id!==next.poolID);
+    setListQuery({key_id:next.keyID,pool_id:next.poolID,model:next.modelID,
+      ...(changedScope?{model_q:"",cap:"",availability:""}:{})},
+      {push:changedScope||!selection?.modelID});
   }
 
   function selectModel(id: string) {
@@ -392,13 +453,12 @@ export function CustomerModels() {
 
   const keyPool = options.find(pool => pool.id === scopePoolID);
   return <>
-    <Heading title={t("模型与接入")} actions={<Button asChild variant="outline"><Link href="/workspace/keys">{t("管理 API Key")}</Link></Button>} />
+    <Heading title={t("模型广场")} actions={<Button asChild variant="outline"><Link href="/workspace/keys">{t("管理 API Key")}</Link></Button>} />
     {!selection ? <Loading /> : <div className="space-y-4">
       {selection.keyID ? selectedKey && <CustomerPoolSummary name={selectedKey.pool_name || keyPool?.name || t("模型池暂不可用")} description={keyPool?.description} /> :
         pools.isPending ? <Loading /> : pools.isError ? <ErrorPanel error={pools.error} retry={() => void pools.refetch()} /> : <>
-          <ComparePools pools={options} disabled={disabled} onSelect={(id,name)=>select({poolID:id,keyID:"",modelID:name})}/>
           {selection.poolID && !selectedPool && <Notice>{t("模型池暂不可用")}</Notice>}
-          <CustomerPoolPicker pools={options} selected={selectedPool} disabled={disabled} onChoose={id => select({ poolID: id, keyID: "", modelID: "" })} />
+          <BrowsePools pools={options} keys={keys.data} onSelect={(id,name)=>select({poolID:id,keyID:"",modelID:name})} selected={selectedPool} disabled={disabled} onChoose={id => select({ poolID: id, keyID: "", modelID: "" })} />
           {!options.length && <Empty title={t("暂未上架模型")} />}
         </>}
       {(!!activeKeys.length || selection.keyID) && <details open={selection.keyID ? true : undefined} className="text-xs text-ink-secondary">
@@ -420,7 +480,7 @@ export function CustomerModels() {
           <div className="mb-2 flex justify-end">
             <FieldHelp title={t("价格与模型发生变化时")}><p>{t("每次请求受理时锁定价格。模型不会被自动替换，已受理的流式及异步请求沿用原价格。模型访问同时取决于经营方开放状态和 Key 的模型范围。")}</p></FieldHelp>
           </div>
-          <ModelCatalog key={selectedKey?.id || scopePoolID} models={data.data.items} onSelect={selectModel} selectedModel={selection.modelID} locked={disabled} />
+          <ModelCatalog keys={keys.data} poolID={scopePoolID} key={selectedKey?.id || scopePoolID} models={data.data.items} onSelect={selectModel} selectedModel={selection.modelID} locked={disabled} />
         </section>
       </>)}
     </div>}

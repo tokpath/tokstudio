@@ -50,9 +50,6 @@ func validContextCursor(c *gin.Context, cursor string) bool {
 	}
 	return true
 }
-func validContextSelection(c *gin.Context) bool {
-	return validContextID(c) && validContextCursor(c, c.Query("cursor"))
-}
 func contextRows[T any](q *gorm.DB, cursor string) ([]T, error) {
 	if cursor != "" {
 		q = q.Where("id < ?", cursor)
@@ -144,17 +141,9 @@ func (a *Application) customerContext(c *gin.Context) {
 			if err != nil {
 				return err
 			}
-			accountIDs := make([]string, 0, len(rows))
-			for _, row := range rows {
-				accountIDs = append(accountIDs, row.ID)
-			}
-			grants, now, err := a.Ledger.AccountGrants(ctx, tx, op.ID, accountIDs)
-			if err != nil {
-				return err
-			}
 			p := contextPage("客户资产", rows, []gin.H{col("purpose", "资产用途", "text"), col("unit", "单位", "text"), col("balance", "账面余额", "decimal"), col("held", "占用", "decimal"), col("available", "可用", "decimal"), col("created_at", "创建时间", "datetime")}, func(r ledger.Account) gin.H {
 				v := values(r)
-				v["available"], _ = accountAvailability(r, grants[r.ID], now)
+				v["available"] = r.Available()
 				return entity(r.ID, "open", r.Version, v)
 			})
 			a.appendCustomerContextSection(c, &out, "assets", "客户资产", p, next)
@@ -180,7 +169,7 @@ func (a *Application) customerContext(c *gin.Context) {
 			}
 			a.appendCustomerContextSection(c, &out, "requests", "模型调用", p, next)
 		}
-		if a.contextSection(c, tx, actor, op.ID, "commissions") {
+		if op.Kind != organization.Platform && a.contextSection(c, tx, actor, op.ID, "commissions") {
 			rows, err := contextRows[atg.Commission](tx.Where("operator_id=? AND customer_id=?", op.ID, customerID), "")
 			if err != nil {
 				return err

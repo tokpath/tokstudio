@@ -47,6 +47,7 @@ type Service struct {
 	Organization *organization.Service
 	Incentives   *incentives.Service
 	Rates        Rates
+	Gateways     map[string]Gateway
 	Secret       string
 }
 

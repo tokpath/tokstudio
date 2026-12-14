@@ -15,7 +15,7 @@ const platform = { id: "platform", name: "平台", kind: "platform" as const, br
 const oem = { id: "oem", name: "OEM 品牌", kind: "oem" as const, brand_id: "other-brand", theme: { primary_color: "#ba39e9", background_color: "#808080", text_color: "#172334", logo_url: "/v1/branding/assets/oem-logo/content" } };
 const channel = { ...oem, id: "channel", name: "渠道", kind: "channel" as const, theme: { ...oem.theme, primary_color: "#087f5b" } };
 const publicContext = PublicContextSchema.parse({ brand: { id: "official", name: "平台品牌", api_base_url: "https://official.test/v1", theme: platform.theme }, operator: platform, theme: platform.theme, availability: [], payment_methods: [] });
-const staff = (): Session => ({ kind: "staff", staff: { id: "staff", email: "staff@example.test", display_name: "员工" }, workspaces: [platform, oem, channel].map(operator => ({ operator, permissions: ["*"], can_manage_monetary: false })) });
+const staff = (): Session => ({ kind: "staff", staff: { id: "staff", email: "staff@example.test", display_name: "员工" }, workspaces: [platform, oem, channel].map(operator => ({ operator, permissions: ["*"] })) });
 const clients: QueryClient[] = [];
 
 function mount(session: Session, content: ReactNode = <p>业务页面</p>) {

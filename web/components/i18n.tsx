@@ -3,7 +3,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Globe } from "lucide-react";
 import { hasLocaleDictionary, installLocaleDictionary, localeCookie, localeNames, localeTags, locales, normalizeLocale, translate, type Locale, type LocaleDictionary, type Translator } from "@/lib/i18n";
-import { useMonetary } from "./product/monetary";
 
 type I18nContext = { locale: Locale; setLocale: (locale: Locale) => void; localeLoadFailed?: boolean };
 const Context = createContext<I18nContext>({ locale: "zh", setLocale: () => {} });
@@ -45,9 +44,8 @@ export function I18nProvider({ initialLocale = "zh", dictionary, chineseDictiona
 }
 
 export function useI18n() {
-  const context = useContext(Context), monetary = useMonetary();
-  const currency = monetary.status === "unconfigured" ? undefined : monetary.currency;
-  const t = useCallback<Translator>((source, values) => translate(context.locale, source, values, currency), [context.locale, currency]);
+  const context = useContext(Context);
+  const t = useCallback<Translator>((source, values) => translate(context.locale, source, values), [context.locale]);
   return { ...context, t };
 }
 
@@ -55,12 +53,12 @@ export function LanguageControl({ compact = false }: { compact?: boolean } = {})
   const { locale, t, setLocale, localeLoadFailed } = useI18n();
   return <div className="flex items-center gap-1">
     <label title={compact ? t("显示语言") : undefined} className={compact
-      ? "relative flex size-10 items-center justify-center rounded-control text-ink-mute hover:bg-canvas focus-within:ring-2 focus-within:ring-brand"
+      ? "relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-control text-ink-mute hover:bg-canvas focus-within:ring-2 focus-within:ring-brand"
       : "flex min-h-10 shrink-0 items-center gap-1 text-ink-secondary"}>
       <Globe size={16} aria-hidden="true" />
       <select data-testid="language-selector" aria-label={t("显示语言")} value={locale}
         onChange={event => { const next = normalizeLocale(event.target.value); if (next) setLocale(next); }}
-        className={compact ? "absolute inset-0 size-full cursor-pointer opacity-0" : "min-h-10 max-w-36 rounded-control bg-transparent px-1 text-sm"}>
+        className={compact ? "absolute inset-0 size-full min-w-0 cursor-pointer appearance-none opacity-0" : "min-h-10 max-w-36 rounded-control bg-transparent px-1 text-sm"}>
         {locales.map(item => <option key={item} value={item} lang={localeTags[item]}>{localeNames[item]}</option>)}
       </select>
     </label>

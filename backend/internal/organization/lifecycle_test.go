@@ -9,11 +9,11 @@ import (
 )
 
 // This adapter exercises organization transaction fences. The application
-// tests must supply actual usage/ledger/subscription/commission dependencies.
+// tests must supply actual usage/ledger/commission dependencies.
 type lifecycleBoundary struct{ failStop bool }
 
 func (h lifecycleBoundary) Stop(_ context.Context, tx *gorm.DB, _ CustomerLifecycleInput) error {
-	if e := tx.Exec(`UPDATE test_lifecycle SET key_active=false,renewal_active=false`).Error; e != nil {
+	if e := tx.Exec(`UPDATE test_lifecycle SET key_active=false`).Error; e != nil {
 		return e
 	}
 	if h.failStop {
@@ -53,7 +53,7 @@ func TestPostgresCustomerLifecyclePreservesSettlementAccessAndRequiresAllObligat
 	w := world(t)
 	registered := w.register(t, w.platform.Brand.ID, "lifecycle@example.test", "")
 	child := w.register(t, w.platform.Brand.ID, "descendant@example.test", registered.InviteCode)
-	if e := w.db.Exec(`CREATE TABLE test_lifecycle(key_active BOOLEAN,renewal_active BOOLEAN,promotion_active BOOLEAN,pending_usage BOOLEAN,gifts_active BOOLEAN); INSERT INTO test_lifecycle VALUES(true,true,true,true,true)`).Error; e != nil {
+	if e := w.db.Exec(`CREATE TABLE test_lifecycle(key_active BOOLEAN,promotion_active BOOLEAN,pending_usage BOOLEAN,gifts_active BOOLEAN); INSERT INTO test_lifecycle VALUES(true,true,true,true)`).Error; e != nil {
 		t.Fatal(e)
 	}
 	login, e := w.s.Login(w.ctx, nil, w.platform.Brand.ID, "lifecycle@example.test", testPassword)
@@ -92,8 +92,8 @@ func TestPostgresCustomerLifecyclePreservesSettlementAccessAndRequiresAllObligat
 	if e != nil {
 		t.Fatal(e)
 	}
-	if e = w.db.Raw(`SELECT renewal_active FROM test_lifecycle`).Row().Scan(&keyActive); e != nil || keyActive {
-		t.Fatal("resume implicitly restored renewal consent")
+	if e = w.db.Raw(`SELECT key_active FROM test_lifecycle`).Row().Scan(&keyActive); e != nil || keyActive {
+		t.Fatal("resume implicitly re-enabled a disabled model key")
 	}
 	in.ExpectedVersion = resumed.Version
 	closing, e := w.s.BeginCustomerClosure(w.ctx, nil, in, lifecycleBoundary{})

@@ -1,7 +1,8 @@
 package portal
 
 import (
-	"strings"
+	"io"
+	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -58,7 +59,8 @@ func (a *Application) saleTerms(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	open := status.NewPurchase && strings.TrimSpace(settings.Instructions) != ""
+	methods := a.ATG.EnabledMethods(settings)
+	open := status.NewPurchase && len(methods) > 0
 	offers := []atg.Campaign{}
 	if open && status.Activity {
 		offers, err = a.ATG.Offers(ctx, op, id)
@@ -67,7 +69,7 @@ func (a *Application) saleTerms(c *gin.Context) {
 			return
 		}
 	}
-	c.JSON(200, gin.H{"open": open, "tiers": settings.Tiers, "currencies": settings.Currencies, "offers": offers,
+	c.JSON(200, gin.H{"open": open, "methods": methods, "tiers": settings.Tiers, "currencies": settings.Currencies, "offers": offers,
 		"withdrawal_minimum": settings.WithdrawalMinimum, "atg_per_usd": atg.PerUSD})
 }
 
@@ -86,11 +88,28 @@ func (a *Application) quoteATG(c *gin.Context) {
 func purchaseView(o atg.Order) gin.H {
 	item := values(o)
 	item["quote"] = o.Snapshot.Quote
+	item["payment_status"] = "unpaid"
+	item["delivery_status"] = "waiting"
+	if o.ReceiptID != nil {
+		item["payment_status"] = "paid"
+		item["delivery_status"] = "processing"
+	}
+	if o.CompletedAt != nil {
+		item["delivery_status"] = "delivered"
+		if o.ClosedAt != nil {
+			item["delivery_status"] = "supplemented"
+		}
+	} else if o.ClosedAt != nil {
+		item["delivery_status"] = "closed"
+	}
 	if o.Status == "pending" {
 		if time.Now().Before(o.ExpiresAt) {
-			item["instructions"] = o.Snapshot.Instructions
+			if o.ReceiptID == nil {
+				item["instructions"] = o.Snapshot.Instructions
+			}
 		} else {
 			item["status"] = "expired"
+			item["delivery_status"] = "closed"
 		}
 	}
 	return item
@@ -119,22 +138,9 @@ func (a *Application) closeATGOrder(c *gin.Context) {
 func (a *Application) customerATGOrders(c *gin.Context) {
 	op, id := atgParties(c)
 	db := a.DB.WithContext(c.Request.Context()).Where("operator_id=? AND customer_id=?", op, id)
-	ordersPage(c, db, false)
+	ordersPage(c, db, false, false)
 }
 
-func (a *Application) customerATGHistory(c *gin.Context) {
-	_, id := atgParties(c)
-	// Historical statements remain readable after the change of service owner.
-	type original struct {
-		ID        string         `json:"id"`
-		Kind      string         `json:"kind"`
-		Status    string         `json:"status"`
-		ATG       ledger.Decimal `json:"quantity"`
-		CreatedAt time.Time      `json:"created_at"`
-	}
-	q := a.DB.WithContext(c.Request.Context()).Table("commerce_orders").Select("id,kind,status,created_at,paid_atg+package_gift_atg+merchant_gift_atg+kol_gift_atg AS atg").Where("customer_id=?", id)
-	atgPage[original](c, q, nil)
-}
 func (a *Application) customerATGCommissions(c *gin.Context) {
 	op, id := atgParties(c)
 	q := a.DB.WithContext(c.Request.Context()).Where("operator_id=? AND customer_id=?", op, id)
@@ -238,5 +244,23 @@ func (a *Application) credits(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	c.JSON(200, gin.H{"customer_atg": gin.H{"available": summary.AvailableATG, "held": summary.HeldATG, "purchased_remaining": summary.PurchasedRemainingATG, "gift_remaining": summary.GiftRemainingATG, "converted_remaining": summary.ConvertedRemainingATG, "external_remaining": summary.ExternalRemainingATG}, "commission_atg": balance})
+	c.JSON(200, gin.H{"customer_atg": gin.H{"available": summary.AvailableATG, "held": summary.HeldATG, "ordinary_remaining": summary.OrdinaryRemainingATG, "external_remaining": summary.ExternalRemainingATG}, "commission_atg": balance})
+}
+
+func (a *Application) paymentCallback(c *gin.Context) {
+	provider := c.Param("provider")
+	if a.ATG.Gateways[provider].Verify == nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10))
+	if err != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	if err = a.ATG.Notify(c.Request.Context(), provider, c.Request.Header, raw); err != nil {
+		handleError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

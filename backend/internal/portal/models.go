@@ -3,7 +3,6 @@ package portal
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -96,109 +95,6 @@ func strictModelObject(raw []byte, allowed map[string]string) (map[string]json.R
 		return nil, modelruntime.ErrInvalidRequest
 	}
 	return fields, nil
-}
-
-func modelBody(c *gin.Context, op modelruntime.Operation) ([]byte, error) {
-	capture, _ := c.Get(modelDiagnosticContextKey)
-	diagnostic, _ := capture.(*modelDiagnosticCapture)
-	diagnostic.phase("body")
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<20)
-	if strings.HasPrefix(c.GetHeader("Content-Type"), "multipart/form-data") {
-		var upload bytes.Buffer
-		c.Request.Body = io.NopCloser(io.TeeReader(c.Request.Body, &upload))
-		if e := c.Request.ParseMultipartForm(16 << 20); e != nil {
-			return nil, e
-		}
-		defer c.Request.MultipartForm.RemoveAll()
-		c.Set("model_upload", upload.Bytes())
-		diagnostic.multipart(c.Request.MultipartForm)
-		if op == modelruntime.ImageEdit {
-			return multipartImageEdit(c)
-		}
-		obj := map[string]any{}
-		for k, v := range c.Request.MultipartForm.Value {
-			if len(v) != 1 {
-				return nil, modelruntime.ErrInvalidRequest
-			}
-			obj[k] = v[0]
-		}
-		file, header, e := c.Request.FormFile("file")
-		if e != nil {
-			return nil, e
-		}
-		defer file.Close()
-		raw, e := io.ReadAll(io.LimitReader(file, (16<<20)+1))
-		if e != nil || len(raw) > 16<<20 {
-			return nil, modelruntime.ErrInvalidRequest
-		}
-		obj["file"] = base64.StdEncoding.EncodeToString(raw)
-		obj["filename"] = header.Filename
-		return json.Marshal(obj)
-	}
-	raw, err := io.ReadAll(c.Request.Body)
-	if err == nil {
-		diagnostic.body(raw)
-	}
-	return raw, err
-}
-func multipartImageEdit(c *gin.Context) ([]byte, error) {
-	form := c.Request.MultipartForm
-	body := make(map[string]any, len(form.Value)+2)
-	for key, vals := range form.Value {
-		if len(vals) != 1 {
-			return nil, modelruntime.ErrInvalidRequest
-		}
-		switch key {
-		case "n", "output_compression", "partial_images":
-			value, err := strconv.Atoi(vals[0])
-			if err != nil {
-				return nil, modelruntime.ErrInvalidRequest
-			}
-			body[key] = value
-		case "stream":
-			if vals[0] != "true" && vals[0] != "false" {
-				return nil, modelruntime.ErrInvalidRequest
-			}
-			body[key] = vals[0] == "true"
-		default:
-			body[key] = vals[0]
-		}
-	}
-	images := make([]map[string][]byte, 0)
-	if len(form.File["image"]) > 0 && len(form.File["image[]"]) > 0 {
-		return nil, modelruntime.ErrInvalidRequest
-	}
-	for key, files := range form.File {
-		if key != "image" && key != "image[]" && key != "mask" || key == "mask" && len(files) != 1 {
-			return nil, modelruntime.ErrInvalidRequest
-		}
-		for _, header := range files {
-			f, err := header.Open()
-			if err != nil {
-				return nil, err
-			}
-			raw, err := io.ReadAll(io.LimitReader(f, (16<<20)+1))
-			_ = f.Close()
-			if err != nil || len(raw) == 0 || len(raw) > 16<<20 {
-				return nil, modelruntime.ErrInvalidRequest
-			}
-			if key == "mask" {
-				if body["mask"] != nil {
-					return nil, modelruntime.ErrInvalidRequest
-				}
-				body["mask"] = raw
-			} else {
-				images = append(images, map[string][]byte{"image": raw})
-			}
-		}
-	}
-	if len(images) > 0 {
-		if body["image"] != nil || body["images"] != nil {
-			return nil, modelruntime.ErrInvalidRequest
-		}
-		body["images"] = images
-	}
-	return json.Marshal(body)
 }
 
 func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.HandlerFunc {
@@ -455,6 +351,15 @@ func (a *Application) requestDTO(ctx context.Context, r usage.Request) (gin.H, e
 		keyName = &key.Name
 	}
 	out := requestSummaryDTO(r, keyName)
+	out["reserved_atg"] = r.EstimateATG
+	switch r.Status {
+	case "completed", "failed", "free", "cancelled":
+		released := r.EstimateATG.Sub(r.ChargedATG)
+		if released.Sign() < 0 {
+			released = ledger.Zero()
+		}
+		out["released_atg"] = released
+	}
 	meta, e := a.Usage.ResultMetadata(ctx, r.CustomerID, r.ID)
 	if e != nil {
 		return nil, e
@@ -469,7 +374,18 @@ func (a *Application) requestDTO(ctx context.Context, r usage.Request) (gin.H, e
 	return out, nil
 }
 func (a *Application) requests(c *gin.Context) {
-	rows, e := a.Usage.ListRequestsPage(c.Request.Context(), subject(c).Customer.Customer.ID, c.Query("cursor"), c.Query("q"), 51)
+	filter := usage.StatementFilter{Customer: subject(c).Customer.Customer.ID, Brand: brand(c).ID, Cursor: c.Query("cursor"), Query: c.Query("q"), Key: c.Query("key_id"), Model: c.Query("model"), Status: c.Query("status"), Charge: c.Query("charge"), Overview: c.Query("overview") == "1"}
+	for name, target := range map[string]*time.Time{"from": &filter.From, "until": &filter.Until} {
+		if v := c.Query(name); v != "" {
+			parsed, err := time.Parse(time.RFC3339Nano, v)
+			if err != nil {
+				handleError(c, usage.ErrKey)
+				return
+			}
+			*target = parsed
+		}
+	}
+	rows, totals, e := a.Usage.CustomerStatement(c.Request.Context(), filter)
 	if e != nil {
 		handleError(c, e)
 		return
@@ -481,12 +397,20 @@ func (a *Application) requests(c *gin.Context) {
 	}
 	items := make([]gin.H, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, requestSummaryDTO(r.Request, r.KeyName))
+		entry := requestSummaryDTO(r.Request, r.KeyName)
+		if r.PoolName != "" {
+			entry["pool_name"] = r.PoolName
+		}
+		items = append(items, entry)
 	}
-	c.JSON(200, gin.H{"items": items, "next_cursor": next})
+	out := gin.H{"items": items, "next_cursor": next}
+	if totals != nil {
+		out["totals"] = totals
+	}
+	c.JSON(200, out)
 }
 func (a *Application) requestDetail(c *gin.Context) {
-	r, e := a.Usage.GetRequest(c.Request.Context(), subject(c).Customer.Customer.ID, c.Param("id"))
+	r, e := a.Usage.CustomerRequest(c.Request.Context(), subject(c).Customer.Customer.ID, brand(c).ID, c.Param("id"))
 	if e != nil {
 		handleError(c, e)
 		return
@@ -513,7 +437,7 @@ func (a *Application) requestResult(c *gin.Context) {
 				return
 			}
 		}
-		request, meta, result, err := a.Usage.ReadCustomerResultPreview(ctx, customerID, requestID)
+		request, meta, result, err := a.Usage.ReadCustomerResultPreview(ctx, customerID, brand(c).ID, requestID)
 		if err != nil {
 			handleError(c, err)
 			return
@@ -525,7 +449,7 @@ func (a *Application) requestResult(c *gin.Context) {
 		writeResultPreview(c, http.StatusOK, request, meta, result)
 		return
 	}
-	result, e := a.Usage.ReadCustomerResult(ctx, customerID, requestID)
+	result, e := a.Usage.ReadCustomerResult(ctx, customerID, brand(c).ID, requestID)
 	if e != nil {
 		handleError(c, e)
 		return
@@ -639,6 +563,12 @@ func (a *Application) playground(c *gin.Context) {
 	if e != nil {
 		handleError(c, e)
 		return
+	}
+	if _, ok := c.Get("model_upload"); ok {
+		if err := playgroundUpload(&input, c.Request.MultipartForm.File["file"][0], in.File, obj); err != nil {
+			handleError(c, err)
+			return
+		}
 	}
 	out, e := a.Usage.ExecutePlayground(diagnostic.admission(c.Request.Context()), customerID, brand(c).ID, in.KeyID, businessKey, input)
 	if c.Request.Context().Err() != nil {

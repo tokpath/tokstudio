@@ -2,10 +2,7 @@ package portal
 
 import (
 	"context"
-	"errors"
 	"testing"
-
-	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
 
 func TestChannelTransitionCommandBoundary(t *testing.T) {
@@ -48,49 +45,4 @@ func TestPostgresCancelledTakeoverRestoresActionsWithoutReopeningBusiness(t *tes
 	}
 	status, out, _ = f.call(t, "POST", "/v1/operators/"+s.channel+"/exits", map[string]any{}, "")
 	mustOK(t, status, out)
-}
-
-func assertTakeoverWorkspaceState(t *testing.T, f *testApp, channel, state string) {
-	t.Helper()
-	base := "/v1/operators/" + channel
-	status, out, _ := f.call(t, "GET", "/v1/auth/me", nil, "")
-	mustOK(t, status, out)
-	found := false
-	for _, v := range out["workspaces"].([]any) {
-		w := v.(map[string]any)
-		if w["operator"].(map[string]any)["id"] != channel {
-			continue
-		}
-		tr := w["transition"].(map[string]any)
-		if tr["state"] != state || tr["brand_name"] != "星河品牌" {
-			t.Fatal("workspace transition", w)
-		}
-		found = true
-	}
-	if !found {
-		t.Fatal("channel workspace missing")
-	}
-	status, out, _ = f.call(t, "GET", base+"/takeovers", nil, "")
-	mustOK(t, status, out)
-	if out["can_notify"] != false || len(out["items"].([]any)) != 1 {
-		t.Fatal("direct takeover not visible without notice", out)
-	}
-	if _, e := f.a.Organization.ReportExit(context.Background(), nil, f.a.Installation.OwnerStaffID, channel, "stale page"); !errors.Is(e, organization.ErrBusinessClosed) {
-		t.Fatal("domain accepted late exit", e)
-	}
-	for _, resource := range []string{"exits", "plans", "pricing", "marketing", "business-status", "procurement"} {
-		status, out, _ = f.call(t, "POST", base+"/"+resource, map[string]any{}, "")
-		if status != 409 || out["error"].(map[string]any)["code"] != "channel_takeover_restricted" {
-			t.Fatalf("%s stale command: %d %#v", resource, status, out)
-		}
-	}
-	for _, resource := range []string{"plans", "procurement", "ledger", "invoices", "payments", "exits", "business-status"} {
-		status, out, _ = f.call(t, "GET", base+"/"+resource, nil, "")
-		mustOK(t, status, out)
-		if resource == "plans" || resource == "exits" || resource == "business-status" {
-			if len(out["operations"].([]any)) != 0 {
-				t.Fatal("unavailable action advertised", resource, out)
-			}
-		}
-	}
 }

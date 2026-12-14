@@ -34,7 +34,7 @@ func TestExactDecimal(t *testing.T) {
 		t.Fatal("accepted JSON float")
 	}
 }
-func TestCarryAndOrderShare(t *testing.T) {
+func TestSubatomicCarry(t *testing.T) {
 	fee := new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Exp(big.NewInt(10), big.NewInt(20), nil))
 	carry := new(big.Rat)
 	posted := Zero()
@@ -45,21 +45,6 @@ func TestCarryAndOrderShare(t *testing.T) {
 	}
 	if posted.String() != "0.000000000000000001" || carry.Sign() != 0 {
 		t.Fatal(posted, carry)
-	}
-	share, _, e := CumulativeShare(FromInt64(80), FromInt64(110), FromInt64(22), Zero())
-	if e != nil || share.String() != "16" {
-		t.Fatal(share, e)
-	}
-	all := Zero()
-	for q := int64(1); q <= 110; q++ {
-		d, _, e := CumulativeShare(FromInt64(80), FromInt64(110), FromInt64(q), all)
-		if e != nil {
-			t.Fatal(e)
-		}
-		all = all.Add(d)
-	}
-	if all.String() != "80" {
-		t.Fatal(all)
 	}
 }
 func TestProportionProperties(t *testing.T) {
@@ -86,35 +71,8 @@ func TestProportionProperties(t *testing.T) {
 		}
 	}
 }
-func TestCostAndCoverage(t *testing.T) {
-	p := Position{}
-	p, e := p.Receive(FromInt64(100), FromInt64(80))
-	if e != nil {
-		t.Fatal(e)
-	}
-	p, c, _, e := p.Remove(FromInt64(25))
-	if e != nil || c.String() != "20" {
-		t.Fatal(p, c, e)
-	}
-	p, e = p.Receive(FromInt64(125), FromInt64(90))
-	if e != nil {
-		t.Fatal(e)
-	}
-	p, c, _, e = p.Remove(FromInt64(40))
-	if e != nil || c.String() != "30" || p.Cost.String() != "120" {
-		t.Fatal(p, c, e)
-	}
-	n, total, e := (Coverage{FromInt64(200), FromInt64(20), FromInt64(30), FromInt64(60), FromInt64(90), FromInt64(10)}).Space()
-	if e != nil || n.String() != "20" || total.String() != "50" {
-		t.Fatal(n, total, e)
-	}
-}
-func TestCalendarClampsAndNaturalWindows(t *testing.T) {
+func TestNaturalBudgetWindow(t *testing.T) {
 	start := time.Date(2024, 1, 31, 10, 0, 0, 0, time.UTC)
-	end, e := PeriodEnd(start, Month, "UTC")
-	if e != nil || end.Day() != 29 || end.Month() != 2 {
-		t.Fatal(end, e)
-	}
 	accepted := time.Date(2026, 10, 31, 16, 1, 0, 0, time.UTC)
 	w, e := BudgetWindow(accepted, start, Month, "Asia/Shanghai")
 	if e != nil || !w.Start.Equal(time.Date(2026, 10, 31, 16, 0, 0, 0, time.UTC)) {

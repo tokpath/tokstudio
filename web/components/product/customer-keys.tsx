@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -7,12 +8,14 @@ import { z } from "zod";
 import { ArrowRight, Check, Copy, KeyRound } from "lucide-react";
 import { APIError, request } from "@/lib/api-client";
 import { KeySchema, KeySecretSchema, KeyRevealSchema, CommandResultSchema, Decimal, type APIKey, type KeyInput } from "@/lib/contracts";
-import { compareDecimal } from "@/lib/decimal";
+import { useCredits } from "./atg-ui";
+import { showRecord,hideRecord,setListQuery,useDrawerScroll } from "./list-location";
+import { compareDecimal,subtractDecimal } from "@/lib/decimal";
 import { defaultModelPoolID } from "@/lib/model-pool-contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { AlertText, Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, When, useCommand } from "./shared";
+import { AlertText, Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, Table, When, useCommand } from "./shared";
 import { ContextHelp, CopyButton, useCustomerPendingGuard } from "./customer-ui";
 import { CustomerDrawer } from "./customer-drawer";
 import { CustomerPoolPicker, CustomerPoolSummary } from "./customer-pool-picker";
@@ -22,28 +25,98 @@ import { FieldHelp } from "./field-help";
 const budgetPeriods = { lifetime: "不限时累计", month: "自然月", quarter: "自然季", year: "自然年" };
 
 
+const canChange=(key:APIKey)=>key.status==="active"||key.status==="disabled";
+
+export function keyAvailable(key:APIKey,account?:string){
+  if(key.status!=="active")return canChange(key)||key.status==="deleted"?"0":undefined;
+  if(account===undefined)return undefined;
+  const {limit_atg,spent_atg,held_atg}=key.budget;
+  if(compareDecimal(account,"0")<=0)return "0";
+  if(limit_atg===null)return account;
+  const remaining=subtractDecimal(subtractDecimal(limit_atg,spent_atg),held_atg);
+  return compareDecimal(remaining,"0")<0?"0":compareDecimal(remaining,account)<0?remaining:account;
+}
+
 export function CustomerKeys() {
   const { t } = useI18n();
   const { session, context } = useProduct();
   const baseURL = session?.kind === "customer" ? session.brand.api_base_url : context?.brand.api_base_url;
-  const [editing, setEditing] = useState<APIKey | null | undefined>();
+  const params=useSearchParams();
+  const [editor,setEditor]=useState<string|undefined>(()=>params?.get("create")==="1"?"new":params?.get("record")||undefined);
+  useEffect(()=>{
+    function restore(){
+      const url=new URL(window.location.href);
+      setEditor(url.searchParams.get("create")==="1"?"new":url.searchParams.get("record")||undefined);
+    }
+    window.addEventListener("popstate",restore);
+    return ()=>window.removeEventListener("popstate",restore);
+  },[]);
   const [acting, setActing] = useState<string>();
   const listHeading = useRef<HTMLDivElement>(null);
   const editorTrigger = useRef<HTMLButtonElement>(null);
   const data = useQuery(customerKeyList(session));
   const pools = useQuery(customerModelPools(session));
+  const credits=useCredits();
+  const keys=data.data?.items??[];
+  useDrawerScroll(!!data.data);
+  const editing=editor==="new"?null:keys.find(k=>k.id===editor&&canChange(k));
   const poolNames = new Map(pools.data?.items.map(pool => [pool.id, pool.name]));
   function openEditor(key: APIKey | null, trigger: HTMLButtonElement) {
     editorTrigger.current = trigger;
-    setEditing(key);
+    setEditor(key?.id||"new");
+    showRecord(key?.id||"new");
+  }
+  function closeEditor(){
+    setEditor(undefined);
+    if(params?.get("create"))setListQuery({create:"",pool_id:"",record:""});
+    else hideRecord();
   }
   return <><div ref={listHeading} tabIndex={-1}><Heading title="API Key" description={t("为应用创建访问凭据，按需设置预算和模型范围。")} actions={<Button disabled={editing !== undefined || !!acting} onClick={event => openEditor(null, event.currentTarget)}><KeyRound />{t("创建 Key")}</Button>} /></div>
     {!baseURL && <div className="mb-5"><Notice>{t("品牌 API 入口尚未配置，请联系经营方完成域名接入。")}</Notice></div>}
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-secondary"><span className="inline-flex items-center gap-1.5">{t("所有 Key 使用同一个账号额度池")}<FieldHelp title={t("Key 预算如何生效")}><p>{t("例如：账号有 100 ATG，给某个 Key 设置每月 20 ATG 预算，该 Key 当月最多使用 20 ATG；创建时不会划走这 20 ATG，其他 Key 仍共享账号可用额度。")}</p><p>{t("调整预算、停用或重置密钥都不清零当前已用与预占。停用后不再受理新请求，已受理请求继续结算。")}</p></FieldHelp></span><Link href="/workspace/models" className="inline-flex items-center gap-2 text-brand-emphasis">{t("复制 Base URL 与接入代码")}<ArrowRight className="h-4 w-4" /></Link></div>
-    {editing !== undefined && <KeyEditor key={editing?.id || "new"} existing={editing || undefined} close={() => setEditing(undefined)}
+    {editor&&editing===undefined&&data.data&&<CustomerDrawer title={t("编辑 Key 配置")} close={closeEditor}><Notice>{t("未找到记录")}</Notice></CustomerDrawer>}
+    {editing !== undefined && <KeyEditor key={editing?.id || "new"} existing={editing || undefined} initialPoolID={params?.get("pool_id")||undefined} close={closeEditor}
       drawerReturnFocus={() => editorTrigger.current?.isConnected ? editorTrigger.current : listHeading.current} />}
-    {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={t("为第一个应用创建 Key")}><p>{t("完整密钥可以随时从列表复制。你可以随时停用、重置或调整预算。")}</p><Button className="mt-5" disabled={editing !== undefined} onClick={event => openEditor(null, event.currentTarget)}>{t("创建第一个 Key")}</Button></Empty> : <div className="space-y-4">{data.data.items.map(apiKey => <Card key={apiKey.id}><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex flex-wrap items-center gap-3"><h2 className="font-semibold">{apiKey.name}</h2><Status value={apiKey.status} /></div><p className="mt-2 flex items-center gap-2 font-mono text-xs text-ink-mute"><span className="break-all">{apiKey.prefix}…</span>{["active", "disabled"].includes(apiKey.status) && <KeyCopy key={apiKey.version} keyID={apiKey.id} />}</p></div>{["active", "disabled"].includes(apiKey.status) && <Button size="sm" variant="outline" disabled={editing !== undefined || !!acting} onClick={event => openEditor(apiKey, event.currentTarget)}>{t("编辑配置")}</Button>}</div><div className="my-4 grid gap-x-6 gap-y-4 border-t border-hairline pt-4 md:grid-cols-3"><div><p className="mb-2 text-xs text-ink-mute">{t("{period}预算上限", { period: t(budgetPeriods[apiKey.budget.period]) })}</p><p className="text-sm font-medium">{apiKey.budget.limit_atg !== null ? <Money value={apiKey.budget.limit_atg} /> : t("使用账号有效额度，不额外限额")}</p><details className="mt-2 text-xs text-ink-mute"><summary className="cursor-pointer">{t("预算周期详情")}</summary><p className="mt-2 leading-6">{apiKey.budget.timezone}{apiKey.budget.window_end && <> {t("· 本窗口至")} <When value={apiKey.budget.window_end} /></>}</p></details></div><div><p className="mb-2 text-xs text-ink-mute">{t("当前窗口")}</p><p className="text-sm">{t("已用")} <Money value={apiKey.budget.spent_atg} /></p><p className="mt-2 text-xs text-ink-secondary">{t("在途预占")} <Money value={apiKey.budget.held_atg} /></p>{compareDecimal(apiKey.budget.overage_atg, "0") > 0 && <p className="mt-2 text-xs text-hold">{t("实际超额")} <Money value={apiKey.budget.overage_atg} /></p>}</div><div><p className="mb-2 text-xs text-ink-mute">{t("访问范围")}</p>{(apiKey.pool_name || poolNames.get(apiKey.pool_id || defaultModelPoolID)) && <p className="mb-2 break-words text-sm font-medium">{apiKey.pool_name || poolNames.get(apiKey.pool_id || defaultModelPoolID)}</p>}<p className="break-words text-sm">{apiKey.model_ids === null ? t("全部当前已授权并上架模型") : apiKey.model_ids.length ? t("已限定 {count} 个模型", { count: apiKey.model_ids.length }) : t("未允许任何模型")}</p>{!!apiKey.model_ids?.length && <details className="mt-2 text-xs text-ink-mute"><summary className="cursor-pointer">{t("查看模型范围")}</summary><p className="mt-2 break-all leading-6">{apiKey.model_ids.join(", ")}</p></details>}<p className="mt-2 text-xs text-ink-mute">{apiKey.rate_limit_rpm === null ? t("不额外限频") : t("{value0} 次/分钟", { value0: apiKey.rate_limit_rpm })} · {apiKey.concurrency_limit === null ? t("不额外限并发") : t("{value0} 并发", { value0: apiKey.concurrency_limit })}</p></div></div><div className="flex flex-wrap items-start justify-between gap-3"><p className="text-xs text-ink-mute">{t("创建于")} <When value={apiKey.created_at} /></p>{apiKey.status === "deleted" ? <p className="text-xs text-ink-mute">{t("密钥已永久失效，历史继续保留")}</p> : ["active", "disabled"].includes(apiKey.status) ? <KeyActions apiKey={apiKey} disabled={editing !== undefined || (!!acting && acting !== apiKey.id)} onActiveChange={setActing} /> : <Button variant="outline" size="sm" onClick={() => void data.refetch()} disabled={data.isFetching}>{t("状态待核实，刷新记录")}</Button>}</div></Card>)}</div>}
-    <div className="mt-6"><ContextHelp title={t("预算、重置和在途请求如何处理")}><p>{t("月、季、年预算按经营时区的自然周期重置；不限时累计预算不重置。预算重置不改变 ATG 余额。")}</p><p>{t("调整预算、停用或重置密钥都不清零当前已用与预占。停用后不再受理新请求，已受理请求继续结算。请求预占与最终扣费可在用量账单核对。")}</p><Link href="/workspace/requests" className="text-brand-emphasis underline">{t("查看请求与用量")}</Link></ContextHelp></div>
+    {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={t("为第一个应用创建 Key")}><p>{t("完整密钥可以随时从列表复制。你可以随时停用、重置或调整预算。")}</p><Button className="mt-5" disabled={editing !== undefined} onClick={event => openEditor(null, event.currentTarget)}>{t("创建第一个 Key")}</Button></Empty> : <Card className="th-key-list">
+      <Table rows={keys} getID={k=>k.id} columns={[
+        {label:"名称",cell:k=><div className="min-w-32">
+          <div className="flex flex-wrap items-center gap-2"><h2 className="max-w-52 break-all font-semibold">{k.name}</h2><Status value={k.status}/></div>
+          <div className="mt-1 flex items-center gap-1 font-mono text-xs text-ink-mute"><span>{k.prefix}…</span>{canChange(k)&&<KeyCopy key={k.version} keyID={k.id}/>}</div>
+        </div>},
+        {label:"模型池与范围",cell:k=><div className="min-w-28 max-w-64 break-words">
+          <div className="font-medium">{k.pool_name||poolNames.get(k.pool_id||defaultModelPoolID)||"—"}</div>
+          <details className="mt-1 text-xs text-ink-secondary">
+            <summary className="cursor-pointer py-1">{k.model_ids===null?t("池内全部可用模型"):k.model_ids.length?t("已限定 {count} 个模型",{count:k.model_ids.length}):t("未允许任何模型")}</summary>
+            {!!k.model_ids?.length&&<div className="break-all leading-6">{k.model_ids.join(", ")}</div>}
+            <div>{k.rate_limit_rpm===null?t("不额外限频"):t("{value0} 次/分钟",{value0:k.rate_limit_rpm})} · {k.concurrency_limit===null?t("不额外限并发"):t("{value0} 并发",{value0:k.concurrency_limit})}</div>
+            <div>{t("创建于")} <When value={k.created_at}/></div>
+          </details>
+        </div>},
+        {label:"预算上限",align:"right",cell:k=><>
+          {k.budget.limit_atg===null?t("不额外限额"):<Money value={k.budget.limit_atg}/>}
+          {k.budget.limit_atg!==null&&<details className="mt-1 text-xs text-ink-secondary">
+            <summary className="cursor-pointer py-1">{t(budgetPeriods[k.budget.period])}</summary>
+            {k.budget.timezone}{k.budget.window_end&&<> {t("· 本窗口至")} <When value={k.budget.window_end}/></>}
+          </details>}
+        </>},
+        {label:"已用",align:"right",cell:k=><>
+          <Money value={k.budget.spent_atg}/>
+          {compareDecimal(k.budget.overage_atg,"0")>0&&<div className="text-xs text-hold">{t("实际超额")} <Money value={k.budget.overage_atg}/></div>}
+        </>},
+        {label:"在途预占",align:"right",cell:k=><Money value={k.budget.held_atg}/>},
+        {label:"当前可用",help:"取整户可用额度与当前预算剩余量的较小值。",align:"right",cell:k=>{
+          const amount=keyAvailable(k,credits.data?.customer_atg.available);
+          return amount===undefined?"—":<strong><Money value={amount}/></strong>;
+        }},
+        {label:"操作",align:"right",cell:k=>k.status==="deleted"?<span className="text-ink-mute">{t("密钥已永久失效，历史继续保留")}</span>:canChange(k)?
+          <div className="min-w-36">
+            <Button size="sm" variant="ghost" disabled={editing!==undefined||!!acting} onClick={e=>openEditor(k,e.currentTarget)}>{t("编辑配置")}</Button>
+            <KeyActions apiKey={k} disabled={editing!==undefined||!!acting&&acting!==k.id} onActiveChange={setActing}/>
+          </div>:<Button variant="outline" size="sm" onClick={()=>void data.refetch()} disabled={data.isFetching}>{t("状态待核实，刷新记录")}</Button>}
+      ]}/>
+    </Card>}
+    {credits.isError&&<div className="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">{t("暂时无法获取可用额度。")}<Button variant="outline" size="sm" onClick={()=>void credits.refetch()}>{t("重试")}</Button></div>}
+    <div className="mt-6"><ContextHelp title={t("预算、重置和在途请求如何处理")}><p>{t("月、季、年预算按经营时区的自然周期重置；不限时累计预算不重置。预算重置不改变 ATG 余额。")}</p><p>{t("调整预算、停用或重置 Key 都不会清零已用和预占。停用后只结算已受理的请求。可在「使用记录」核对预占和实扣。")}</p><Link href="/workspace/requests" className="text-brand-emphasis underline">{t("查看请求与用量")}</Link></ContextHelp></div>
   </>;
 }
 export function KeyEditor({ item, existing = item, close, initialModelIDs, initialPoolID, onLockChange, drawerReturnFocus }: {
@@ -79,8 +152,8 @@ export function KeyEditor({ item, existing = item, close, initialModelIDs, initi
   const update = useCommand(`/api/v1/me/keys/${existing?.id || "new"}`, KeySchema, "PATCH");
   const command = existing ? update : create;
   const replay = useCompletedKeyCommand(command.error);
-  const blockedNavigation = useCustomerPendingGuard(command.busy || command.unresolved);
-  useEffect(() => { onLockChange?.(command.busy || command.unresolved || !!create.result); }, [command.busy, command.unresolved, create.result, onLockChange]);
+  const blockedNavigation = useCustomerPendingGuard(command.busy);
+  useEffect(() => { onLockChange?.(command.busy || !!create.result); }, [command.busy, create.result, onLockChange]);
   useEffect(() => () => onLockChange?.(false), [onLockChange]);
 
   function counter(value: string) { return value ? z.coerce.number().int().positive().parse(value) : null; }
@@ -122,7 +195,7 @@ export function KeyEditor({ item, existing = item, close, initialModelIDs, initi
   const content = <>
     {!drawerReturnFocus && <div className="mb-5 flex items-center justify-between gap-3">
       <h2 className="text-lg font-semibold">{title}</h2>
-      {!create.result && <Button variant="ghost" size="sm" onClick={close} disabled={command.busy || command.unresolved}>{t("关闭")}</Button>}
+      {!create.result && <Button variant="ghost" size="sm" onClick={close} disabled={command.busy}>{t("关闭")}</Button>}
     </div>}
     {create.result ? <>
       <Secret secret={create.result.secret} />
@@ -201,14 +274,14 @@ export function KeyEditor({ item, existing = item, close, initialModelIDs, initi
       {command.unresolved && <Notice>{t("操作结果待核实，配置已锁定，再次提交会重试原请求。")}</Notice>}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={command.busy || !existing && !canCreate && !command.unresolved}>{command.busy ? t("提交中…") : command.unresolved ? t("重试本次操作") : existing ? t("保存配置") : t("创建 Key")}</Button>
-        <Button type="button" variant="ghost" onClick={close} disabled={command.busy || command.unresolved}>{t("取消")}</Button>
+        <Button type="button" variant="ghost" onClick={close} disabled={command.busy}>{t("取消")}</Button>
       </div>
       {update.result && <Notice>{t("配置已保存，Key 历史和预算记录继续保留。")}</Notice>}
     </form>}
   </>;
 
   if (drawerReturnFocus) {
-    return <CustomerDrawer title={title} description={existing?.name} close={close} returnFocus={drawerReturnFocus} blocked={command.busy || command.unresolved || !!create.result}>
+    return <CustomerDrawer title={title} description={existing?.name} close={close} returnFocus={drawerReturnFocus} blocked={command.busy || !!create.result}>
       {content}
     </CustomerDrawer>;
   }
@@ -219,7 +292,7 @@ function KeyActions({ apiKey, disabled, onActiveChange }: { apiKey: APIKey; disa
   const [action, setAction] = useState<"reset" | "disable" | "enable" | "delete">();
   useEffect(() => () => onActiveChange(undefined), [onActiveChange]);
   function choose(next: "reset" | "disable" | "enable" | "delete") { setAction(next); onActiveChange(apiKey.id); }
-  return <div><div className="flex flex-wrap justify-end gap-x-5 gap-y-3"><button type="button" className="text-xs text-brand-emphasis underline disabled:opacity-50" disabled={disabled || !!action} onClick={() => choose("reset")}>{t("重置密钥")}</button><button type="button" className="text-xs text-brand-emphasis underline disabled:opacity-50" disabled={disabled || !!action} onClick={() => choose(apiKey.status === "disabled" ? "enable" : "disable")}>{apiKey.status === "disabled" ? t("恢复使用") : t("停用")}</button><button type="button" className="text-xs text-danger underline disabled:opacity-50" disabled={disabled || !!action} onClick={() => choose("delete")}>{t("删除")}</button></div>{action && <KeyAction key={action} apiKey={apiKey} action={action} close={() => { setAction(undefined); onActiveChange(undefined); }} />}</div>;
+  return <div><div className="flex flex-wrap justify-end gap-x-3 gap-y-1"><button type="button" className="min-h-8 text-xs text-brand-emphasis hover:underline disabled:opacity-50" disabled={disabled || !!action} onClick={() => choose("reset")}>{t("重置密钥")}</button><button type="button" className="min-h-8 text-xs text-brand-emphasis hover:underline disabled:opacity-50" disabled={disabled || !!action} onClick={() => choose(apiKey.status === "disabled" ? "enable" : "disable")}>{apiKey.status === "disabled" ? t("恢复使用") : t("停用")}</button><button type="button" className="min-h-8 text-xs text-danger hover:underline disabled:opacity-50" disabled={disabled || !!action} onClick={() => choose("delete")}>{t("删除")}</button></div>{action && <KeyAction key={action} apiKey={apiKey} action={action} close={() => { setAction(undefined); onActiveChange(undefined); }} />}</div>;
 }
 function KeyAction({ apiKey, action, close }: { apiKey: APIKey; action: "reset" | "disable" | "enable" | "delete"; close: () => void }) {
   const { t } = useI18n();
@@ -227,9 +300,9 @@ function KeyAction({ apiKey, action, close }: { apiKey: APIKey; action: "reset" 
   const change = useCommand(`/api/v1/me/keys/${apiKey.id}${action === "delete" ? "" : `/${action}`}`, CommandResultSchema, action === "delete" ? "DELETE" : "POST");
   const command = action === "reset" ? reset : change;
   const replay = useCompletedKeyCommand(command.error);
-  const blockedNavigation = useCustomerPendingGuard(command.busy || command.unresolved);
+  const blockedNavigation = useCustomerPendingGuard(command.busy);
   const text = { reset: t("重置后旧密钥立即停止受理新请求，配置与当前预算保留。"), disable: t("停用后停止受理新请求，已受理请求继续结算。"), enable: t("恢复后继续使用当前预算记录。"), delete: t("删除后永久失效，必要账务历史继续保留。") }[action];
-  return <div className="mt-4 max-w-xl space-y-3 rounded-control border border-hairline bg-canvas p-4"><h3 className="text-sm font-medium">{t("确认{action}「{name}」", { action: ({ reset: t("重置"), disable: t("停用"), enable: t("恢复"), delete: t("删除") })[action], name: apiKey.name })}</h3><p className="text-xs leading-6">{text}</p>{!!command.error && !replay && <ErrorPanel error={command.error} />}{command.unresolved && <p className="text-xs text-hold">{t("结果待核实，请沿用原操作重试。")}</p>}{blockedNavigation && <div role="alert"><Notice>{blockedNavigation}</Notice></div>}<div className="flex gap-2">{!command.result && !replay && <Button size="sm" variant={action === "delete" ? "destructive" : "outline"} disabled={command.busy} onClick={() => void (action === "reset" ? reset.run({ version: apiKey.version }) : change.run({ version: apiKey.version }))}>{command.busy ? t("处理中…") : command.unresolved ? t("重试原操作") : t("确认")}</Button>}<Button size="sm" variant="ghost" disabled={command.busy || command.unresolved} onClick={close}>{t("关闭")}</Button></div>{replay && <><Notice>{t("本次 Key 操作已完成。你可以复制当前密钥。")}</Notice><KeyCopy keyID={replay.keyID || apiKey.id} /></>}{reset.result && <Secret secret={reset.result.secret} />}{change.result && <p className="text-xs text-success">{t("操作已完成")}</p>}</div>;
+  return <div className="mt-4 max-w-xl space-y-3 rounded-control border border-hairline bg-canvas p-4"><h3 className="text-sm font-medium">{t("确认{action}「{name}」", { action: ({ reset: t("重置"), disable: t("停用"), enable: t("恢复"), delete: t("删除") })[action], name: apiKey.name })}</h3><p className="text-xs leading-6">{text}</p>{!!command.error && !replay && <ErrorPanel error={command.error} />}{command.unresolved && <p className="text-xs text-hold">{t("结果待核实，请沿用原操作重试。")}</p>}{blockedNavigation && <div role="alert"><Notice>{blockedNavigation}</Notice></div>}<div className="flex gap-2">{!command.result && !replay && <Button size="sm" variant={action === "delete" ? "destructive" : "outline"} disabled={command.busy} onClick={() => void (action === "reset" ? reset.run({ version: apiKey.version }) : change.run({ version: apiKey.version }))}>{command.busy ? t("处理中…") : command.unresolved ? t("重试原操作") : t("确认")}</Button>}<Button size="sm" variant="ghost" disabled={command.busy} onClick={close}>{t("关闭")}</Button></div>{replay && <><Notice>{t("本次 Key 操作已完成。你可以复制当前密钥。")}</Notice><KeyCopy keyID={replay.keyID || apiKey.id} /></>}{reset.result && <Secret secret={reset.result.secret} />}{change.result && <p className="text-xs text-success">{t("操作已完成")}</p>}</div>;
 }
 function KeyCopy({ keyID }: { keyID: string }) {
   const { t } = useI18n();

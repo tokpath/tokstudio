@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -40,6 +41,18 @@ func TestPostgresModelDirectorySettingsAndReference(t *testing.T) {
 	if directoryValues["last_success_at"] == nil || directoryValues["version_label"] == "" || directoryValues["sync_requested"] != false {
 		t.Fatal(directoryValues)
 	}
+	checkDue := func(values map[string]any, after string, delay time.Duration) {
+		t.Helper()
+		at, err := time.Parse(time.RFC3339Nano, fmt.Sprint(values[after]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		due, err := time.Parse(time.RFC3339Nano, fmt.Sprint(values["next_sync_at"]))
+		if err != nil || !due.Equal(at.Add(delay)) {
+			t.Fatal("page and scheduler disagree", at, due, delay, err)
+		}
+	}
+	checkDue(directoryValues, "last_success_at", time.Hour)
 	for _, row := range []map[string]any{bifrost, directory} {
 		if values := row["values"].(map[string]any); values["sync_interval_hours"] != float64(1) || values["sync_settings_version"] != float64(1) {
 			t.Fatal("unexpected default feed interval", values)
@@ -55,6 +68,26 @@ func TestPostgresModelDirectorySettingsAndReference(t *testing.T) {
 			t.Fatal("invalid feed interval was accepted", status, out)
 		}
 	}
+	throttled := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "private feed diagnostic", http.StatusTooManyRequests)
+	}))
+	t.Cleanup(throttled.Close)
+	f.a.ModelPricing.TestSourceURL = throttled.URL
+	if err := f.a.ModelPricing.RequestSync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.ModelPricing.RunSync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	status, page, _ = f.call(t, "GET", base+"/bifrost", nil, "")
+	mustOK(t, status, page)
+	rows = page["items"].([]any)
+	failed := rows[0].(map[string]any)["values"].(map[string]any)
+	checkDue(failed, "last_attempt_at", 5*time.Minute)
+	if failed["sync_note"] != "数据源限制请求频率，稍后自动重试。" {
+		t.Fatal(failed["sync_note"])
+	}
+	checkDue(rows[1].(map[string]any)["values"].(map[string]any), "last_success_at", 17*time.Hour)
 	status, search, _ := f.call(t, "GET", base+"/references/official-models?provider=gemini&q=portal-fixture", nil, "")
 	mustOK(t, status, search)
 	results := search["items"].([]any)

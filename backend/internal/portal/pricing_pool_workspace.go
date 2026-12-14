@@ -25,26 +25,64 @@ func (a *Application) pricingPoolWorkspace(c *gin.Context, op organization.Opera
 		return nil, catalog.ErrInvalidInput
 	}
 	summaryOnly, _ := strconv.ParseBool(c.Query("summary_only"))
-	poolSearch := search
-	if pool != "" || model != "" {
-		poolSearch = ""
+	filter := c.Query("price_status")
+	if filter != "" && (pool == "" || model != "" || (filter != "missing" && filter != "override" && filter != "inherited")) {
+		return nil, catalog.ErrInvalidInput
 	}
-	summaries, err := a.pricingPoolSummaries(ctx, op, pool, poolSearch, poolCursor)
-	if err != nil {
-		return nil, err
+	if summaryOnly || pool == "" || c.Query("price_summary") != "true" {
+		poolSearch := search
+		if pool != "" || model != "" {
+			poolSearch = ""
+		}
+		summaries, err := a.pricingPoolSummaries(ctx, op, pool, poolSearch, poolCursor, search == "" || summaryOnly && c.Query("price_summary") == "true")
+		if err != nil {
+			return nil, err
+		}
+		page["next_pool_cursor"] = ""
+		if len(summaries) > modelPoolPageSize {
+			summaries = summaries[:modelPoolPageSize]
+			page["next_pool_cursor"] = summaries[len(summaries)-1]["id"]
+		}
+		page["pricing_pools"] = summaries
+		if summaryOnly {
+			return []any{}, nil
+		}
 	}
-	page["next_pool_cursor"] = ""
-	if len(summaries) > modelPoolPageSize {
-		summaries = summaries[:modelPoolPageSize]
-		page["next_pool_cursor"] = summaries[len(summaries)-1]["id"]
-	}
-	page["pricing_pools"] = summaries
-	if summaryOnly {
-		return []any{}, nil
-	}
-	models, err := a.Catalog.PricingModelsPage(ctx, op.ID, pool, model, search, cursor, pricingModelPageSize+1)
-	if err != nil {
-		return nil, err
+	var models []catalog.PublicModel
+	var prices map[string]catalog.PoolModelPriceSummary
+	var err error
+	// Filter before paging. The designation depends on the effective book
+	// (including overrides), so evaluate it with the same pricing resolver.
+	if filter != "" {
+		prices = make(map[string]catalog.PoolModelPriceSummary)
+		stamp := time.Now().UTC()
+		for len(models) <= pricingModelPageSize {
+			const batch = 120
+			rows, readErr := a.Catalog.PricingModelsPage(ctx, op.ID, pool, "", search, cursor, batch)
+			if readErr != nil {
+				return nil, readErr
+			}
+			batchPrices, readErr := a.Catalog.PoolModelPriceSummaries(ctx, a.Catalog.ServiceScope(), pool, rows, stamp)
+			if readErr != nil {
+				return nil, readErr
+			}
+			for _, m := range rows {
+				p := batchPrices[m.ID]
+				if p.Status == filter || filter == "override" && p.Status == "promotion" {
+					prices[m.ID] = p
+					models = append(models, m)
+				}
+			}
+			if len(rows) < batch {
+				break
+			}
+			cursor = rows[len(rows)-1].ID
+		}
+	} else {
+		models, err = a.Catalog.PricingModelsPage(ctx, op.ID, pool, model, search, cursor, pricingModelPageSize+1)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if model != "" && len(models) == 0 {
 		return nil, gorm.ErrRecordNotFound
@@ -59,8 +97,7 @@ func (a *Application) pricingPoolWorkspace(c *gin.Context, op organization.Opera
 		if err != nil {
 			return nil, err
 		}
-		var prices map[string]catalog.PoolModelPriceSummary
-		if c.Query("price_summary") == "true" {
+		if prices == nil && c.Query("price_summary") == "true" {
 			prices, err = a.Catalog.PoolModelPriceSummaries(ctx, a.Catalog.ServiceScope(), pool, models, time.Now().UTC())
 			if err != nil {
 				return nil, err
@@ -87,7 +124,7 @@ func (a *Application) pricingPoolWorkspace(c *gin.Context, op organization.Opera
 	return a.pricingWorkspaceModels(ctx, op, models, canEditBilling, model != "")
 }
 
-func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.Operator, pool, search, cursor string) ([]gin.H, error) {
+func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.Operator, pool, search, cursor string, countPrices bool) ([]gin.H, error) {
 	summaries, err := a.Catalog.ModelPoolSummaries(ctx, op.ID, "", pool, search, cursor, modelPoolPageSize+1)
 	if err != nil {
 		return nil, err
@@ -109,9 +146,14 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 	if err != nil {
 		return nil, err
 	}
-	priced, err := a.Catalog.PoolsWithInheritedPrice(ctx, a.Installation.OperatorID, ids, now)
-	if err != nil {
-		return nil, err
+	// Search suggestions and single-model lookups don't need to resolve the
+	// price of every model matching the pool list. The full index asks once.
+	var coverage map[string]catalog.PoolCoverage
+	if countPrices {
+		coverage, err = a.Catalog.PoolCoverage(ctx, ids, now)
+		if err != nil {
+			return nil, err
+		}
 	}
 	var authorizations map[modelFlagKey]modelFlagState
 	if len(children) > 0 {
@@ -147,7 +189,12 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 		}
 		item := gin.H{"id": summary.ID, "name": summary.Name, "description": summary.Description, "group_name": summary.GroupName, "model_count": summary.ModelCount,
 			"version": state.Version, "pool_version": summary.Version, "listed": summary.ListingEnabled, "authorized": true,
-			"listing_version": summary.ListingVersion, "targets": targets, "has_current_inherited_price": priced[summary.ID]}
+			"listing_version": summary.ListingVersion, "targets": targets}
+		if countPrices {
+			n := coverage[summary.ID]
+			item["has_current_inherited_price"] = n.Following > 0
+			item["open_count"], item["override_count"], item["missing_count"], item["following_count"] = n.Open, n.Overrides, n.Missing, n.Following
+		}
 		if plan, exists := listingPlans[summary.ID]; exists {
 			item["listing_pending_enabled"], item["listing_effective_at"] = plan.Enabled, plan.EffectiveAt
 		}

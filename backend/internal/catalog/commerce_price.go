@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"math/big"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -426,8 +425,4 @@ func extremeRate(c ComponentRate, min bool) (*big.Rat, error) {
 // MaximumCharge bounds the cost over the supplied quantity and context limits.
 func (p ResolvedPrice) MaximumCharge(bounds map[string]string) (*big.Rat, error) {
 	return p.EstimateCharge(nil, bounds)
-}
-
-func SortPriceVersions(v []PriceVersion) {
-	sort.Slice(v, func(i, j int) bool { return v[i].EffectiveAt.Before(v[j].EffectiveAt) })
 }

@@ -85,7 +85,7 @@ func TestInvoiceWorkspaceRolesAndProcurementApplications(t *testing.T) {
 			code, application, _ := f.call(t, "GET", base+"/"+id+"/files", nil, "")
 			mustOK(t, code, application)
 			orders := application["orders"].([]any)
-			if len(orders) != 1 || orders[0].(map[string]any)["order_id"] != order.ID || orders[0].(map[string]any)["amount_money"] != order.Amount.String() {
+			if len(orders) != 1 || orders[0].(map[string]any)["order_id"] != order.ID || orders[0].(map[string]any)["amount_money"] != order.Amount.String() || orders[0].(map[string]any)["currency"] != order.Currency {
 				t.Fatal(application)
 			}
 			if application["details"].(map[string]any)["title"] != "Procurement buyer" {
@@ -161,7 +161,7 @@ func TestInvoiceApplicationDetailsAndSearchStayScoped(t *testing.T) {
 	f.login(t, "customer", "pooled-invoice@example.test", "customer-password-test")
 	code, application, _ := f.call(t, "GET", "/v1/me/invoices/"+invoice.ID+"/files", nil, "")
 	mustOK(t, code, application)
-	if application["files_available"] != false || application["orders"].([]any)[0].(map[string]any)["name"] != "1000 ATG" {
+	if application["files_available"] != false || application["orders"].([]any)[0].(map[string]any)["name"] != "1000 ATG" || application["orders"].([]any)[0].(map[string]any)["currency"] != orders[0].Currency {
 		t.Fatal(application)
 	}
 	f.login(t, "staff", "owner@example.test", "owner-password-test")

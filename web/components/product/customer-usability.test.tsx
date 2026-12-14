@@ -11,13 +11,26 @@ import customerUX from "@/locales/customer-ux.json";
 
 const product = vi.hoisted(() => ({ baseURL: "https://brand.example.test/v1" }));
 vi.mock("./context", () => ({ useProduct: () => ({ context: { brand: { api_base_url: product.baseURL }, payment_methods: [{ id: "bank", name: "银行转账", status: "ready" }] } }) }));
-const credits = { customer_atg:{available:"100",held:"2",purchased_remaining:"90",gift_remaining:"10",converted_remaining:"0",external_remaining:"0"}, commission_atg:{available:"2",held:"0",balance:"2"} };
+const credits = { customer_atg:{available:"100",held:"2",ordinary_remaining: "102",external_remaining:"0"}, commission_atg:{settled:"0",available:"2",held:"0",balance:"2"} };
 const fixturePool = { id: "fixture-pool", name: "Test library" };
 const apiKey = { id: "key-one", name: "生产应用", prefix: "th_production", status: "active", model_ids: null, budget: { limit_atg: "20", period: "month", timezone: "Asia/Shanghai", spent_atg: "1", held_atg: "0", overage_atg: "0", window_start: null, window_end: null }, rate_limit_rpm: null, concurrency_limit: null, version: 1, created_at: "2026-10-18T00:00:00Z" };
 const call = { id: "request-one", model_id: "public-model", key_name: "生产应用", status: "completed", charged_atg: "0.01", held_atg: "0", created_at: "2026-10-18T00:00:00Z" };
 const response = (data: unknown) => new Response(JSON.stringify(data), { status: 200 });
 function mount(children: ReactNode) { const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return render(<QueryClientProvider client={cache}>{children}</QueryClientProvider>); }
-function overviewFetch(items: unknown[]) { return vi.fn(async (path: RequestInfo | URL) => { const url = String(path); return response(url.endsWith("/credits") ? credits : { items: url.endsWith("/requests") ? items : url.endsWith("/keys") ? [apiKey] : [] }); }); }
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (notify: () => void) => {
+    window.addEventListener("popstate", notify);
+    return () => window.removeEventListener("popstate", notify);
+  };
+  return {
+    usePathname: () => window.location.pathname,
+    useRouter: () => ({ replace: vi.fn() }),
+    useSearchParams: () => new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
+  };
+});
+
+function overviewFetch(items: unknown[]) { return vi.fn(async (path: RequestInfo | URL) => { const url = String(path); return response(url.endsWith("/credits") ? credits : { items: url.includes("/requests?") ? items : url.endsWith("/keys") ? [apiKey] : [] }); }); }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); product.baseURL = "https://brand.example.test/v1"; window.history.replaceState(null, "", "/"); });
 
 it("shows pending domain setup on overview without offering a fabricated API address", async () => {
@@ -71,7 +84,7 @@ it("prioritizes recent calls for returning customers without repeating the first
 });
 
 it("does not present a failed usage lookup as a new customer", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL) => { if (String(path).endsWith("/requests")) throw new TypeError("network lost"); return response(String(path).endsWith("/credits") ? credits : { items: [] }); }));
+  vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL) => { if (String(path).includes("/requests?")) throw new TypeError("network lost"); return response(String(path).endsWith("/credits") ? credits : { items: [] }); }));
   mount(<CustomerOverview />); await screen.findByRole("alert");
   expect(screen.queryByText("接入你的第一个应用")).toBeNull();
 });
@@ -115,13 +128,19 @@ it("queries all request records by status and resets the cursor when the search 
   const fetch = vi.fn(async (path: RequestInfo | URL) => response({ items: [call], next_cursor: String(path).includes("cursor=") || String(path).includes("q=") ? "" : "page-two" }));
   vi.stubGlobal("fetch", fetch); mount(<CustomerRequests />);
   fireEvent.click(await screen.findByRole("button", { name: "下一页" }));
-  await waitFor(() => expect(fetch.mock.calls.some(([path]) => String(path).endsWith("requests?cursor=page-two"))).toBe(true));
-  fireEvent.change(screen.getByLabelText("快捷查询状态"), { target: { value: "awaiting_usage" } });
-  await waitFor(() => expect(fetch.mock.calls.some(([path]) => String(path).endsWith("requests?q=awaiting_usage"))).toBe(true));
-  expect((screen.getByLabelText("搜索明细") as HTMLInputElement).value).toBe("awaiting_usage");
-  expect(screen.queryByRole("button", { name: "上一页" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "清除", exact: true }));
-  expect((screen.getByLabelText("搜索明细") as HTMLInputElement).value).toBe("");
+  fireEvent.popState(window);
+  const queries=()=>fetch.mock.calls.filter(([p])=>String(p).includes("/requests?")).map(([p])=>new URL(String(p),window.location.origin).searchParams);
+  await waitFor(()=>expect(queries().at(-1)?.get("cursor")).toBe("page-two"));
+  fireEvent.change(screen.getByLabelText("调用状态"), {target:{value:"pending"}});
+  fireEvent.click(screen.getByRole("button",{name:"查询",exact:true}));
+  fireEvent.popState(window);
+  await waitFor(()=>expect(queries().at(-1)?.get("status")).toBe("pending"));
+  expect(queries().at(-1)?.has("cursor")).toBe(false);
+  expect(queries().filter(q=>q.has("status"))).toHaveLength(1);
+  expect(screen.queryByRole("button",{name:"上一页"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"重置",exact:true}));
+  fireEvent.popState(window);
+  expect((screen.getByLabelText("调用状态") as HTMLSelectElement).value).toBe("");
 });
 
 it("provides complete UX translations with matching named placeholders", () => {

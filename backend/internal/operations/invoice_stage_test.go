@@ -8,7 +8,7 @@ import (
 )
 
 func TestInvoiceInstructionsOptionalAndVersioned(t *testing.T) {
-	s, a, _, op, customer := opsFixture(t)
+	s, a, op, customer := opsFixture(t)
 	ctx := context.Background()
 	if _, err := s.SaveInvoiceInstructions(ctx, a.actor, op, "", 0); err != nil {
 		t.Fatal(err)

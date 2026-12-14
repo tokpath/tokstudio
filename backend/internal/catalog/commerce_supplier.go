@@ -374,19 +374,3 @@ func supplierEndpoints(model SupplierModel) map[modelruntime.Operation]string {
 	}
 	return out
 }
-
-// SupplierSupportsModel permits capability-specific fallback routes but rejects
-// bindings that cannot handle any operation exposed by the public model.
-func SupplierSupportsModel(supplier SupplierModel, public PublicModel) bool {
-	for _, offered := range supplier.Capabilities {
-		if public.capabilityMode() == PublicCapabilitiesFromRoute && publicOperation(offered.Operation) {
-			return true
-		}
-		for _, requested := range public.Capabilities {
-			if offered.Operation == requested.Operation {
-				return true
-			}
-		}
-	}
-	return false
-}

@@ -1,12 +1,4 @@
 {
-  "准备额度和 Key，完成第一次调用。": {
-    "en": "Prepare credits and a Key for your first call.",
-    "ja": "クレジットと Key を準備して、初回の呼び出しを行いましょう。",
-    "ru": "Подготовьте кредиты и Key для первого вызова.",
-    "hi": "अपनी पहली कॉल के लिए क्रेडिट और Key तैयार करें।",
-    "ms": "Sediakan kredit dan Key untuk panggilan pertama anda.",
-    "th": "เตรียมเครดิตและ Key สำหรับการเรียกใช้ครั้งแรก"
-  },
   "Key 预算如何生效": {
     "en": "How Key budgets work",
     "ja": "Key 予算の仕組み",
@@ -31,14 +23,6 @@
     "ms": "Mengubah bajet, menyahaktifkan atau menetapkan semula Key tidak menetapkan semula jumlah yang digunakan atau ditahan. Penyahaktifan menghentikan permintaan baharu; permintaan yang diterima masih diselesaikan.",
     "th": "การเปลี่ยนงบประมาณ ปิดใช้ หรือรีเซ็ต Key ไม่ล้างยอดที่ใช้หรือกันไว้ การปิดใช้หยุดคำขอใหม่ แต่คำขอที่รับแล้วยังคงชำระบัญชี"
   },
-  "预算周期详情": {
-    "en": "Budget period details",
-    "ja": "予算期間の詳細",
-    "ru": "Период бюджета",
-    "hi": "बजट अवधि विवरण",
-    "ms": "Butiran tempoh bajet",
-    "th": "รายละเอียดรอบงบประมาณ"
-  },
   "已限定 {count} 个模型": {
     "en": "Limited to {count} models",
     "ja": "{count} 個のモデルに制限",
@@ -46,14 +30,6 @@
     "hi": "{count} मॉडल तक सीमित",
     "ms": "Terhad kepada {count} model",
     "th": "จำกัดที่ {count} โมเดล"
-  },
-  "查看模型范围": {
-    "en": "View allowed models",
-    "ja": "許可されたモデルを確認",
-    "ru": "Доступные модели",
-    "hi": "अनुमत मॉडल देखें",
-    "ms": "Lihat model yang dibenarkan",
-    "th": "ดูโมเดลที่อนุญาต"
   },
   "状态待核实，刷新记录": {
     "en": "Status unverified — refresh",
@@ -71,14 +47,6 @@
     "ms": "Masukkan Base URL dan Key ini dalam aplikasi anda, kemudian pilih ID model untuk mula membuat panggilan.",
     "th": "ระบุ Base URL และ Key นี้ในแอปของคุณ จากนั้นเลือก ID โมเดลเพื่อเริ่มเรียกใช้"
   },
-  "未来续费": {
-    "en": "Future renewals",
-    "ja": "今後の更新",
-    "ru": "Будущие продления",
-    "hi": "भविष्य के नवीनीकरण",
-    "ms": "Pembaharuan masa depan",
-    "th": "การต่ออายุในอนาคต"
-  },
   "快捷查询状态": {
     "en": "Search by status",
     "ja": "状態ですばやく検索",
@@ -86,22 +54,6 @@
     "hi": "स्थिति से खोजें",
     "ms": "Cari mengikut status",
     "th": "ค้นหาตามสถานะ"
-  },
-  "搜索请求编号、模型 ID 或状态": {
-    "en": "Search request ID, model ID, or status",
-    "ja": "リクエスト番号、モデル ID、状態で検索",
-    "ru": "ID запроса, модели или статус",
-    "hi": "अनुरोध ID, मॉडल ID या स्थिति खोजें",
-    "ms": "Cari ID permintaan, ID model atau status",
-    "th": "ค้นหา ID คำขอ ID โมเดล หรือสถานะ"
-  },
-  "查询全部调用；选择状态会替换当前关键词。": {
-    "en": "Search all calls. Selecting a status replaces the current search term.",
-    "ja": "すべての呼び出しを検索します。状態を選択すると現在のキーワードが置き換わります。",
-    "ru": "Поиск по всем вызовам. Выбранный статус заменит текущий поисковый запрос.",
-    "hi": "सभी कॉल खोजें। स्थिति चुनने से वर्तमान खोज शब्द बदल जाता है।",
-    "ms": "Cari semua panggilan. Memilih status menggantikan istilah carian semasa.",
-    "th": "ค้นหาการเรียกใช้ทั้งหมด การเลือกสถานะจะแทนคำค้นปัจจุบัน"
   },
   "移动工作台工具": {
     "en": "Mobile workspace tools",
@@ -479,13 +431,13 @@
     "ms": "Perkhidmatan model menerima terlalu banyak permintaan. Cuba lagi nanti.",
     "th": "บริการโมเดลได้รับคำขอมากเกินไป โปรดลองอีกครั้งในภายหลัง"
   },
-  "模型服务未返回可确认的结果。": {
-    "en": "The model service did not return a verifiable result.",
-    "ja": "モデルサービスから確認可能な結果が返りませんでした。",
-    "ru": "Сервис модели не вернул результат, который можно подтвердить.",
-    "hi": "मॉडल सेवा से ऐसा परिणाम नहीं मिला जिसकी पुष्टि हो सके।",
-    "ms": "Perkhidmatan model tidak mengembalikan hasil yang boleh disahkan.",
-    "th": "บริการโมเดลไม่ได้ส่งผลลัพธ์ที่ตรวจสอบได้กลับมา"
+  "模型服务未返回有效结果。请稍后重试或切换模型。": {
+    "en": "The model service returned no usable result. Try again later or switch models.",
+    "ja": "モデルから有効な結果を取得できませんでした。時間をおいて再試行するか、別のモデルを選んでください。",
+    "ru": "Сервис модели не вернул пригодный результат. Попробуйте позже или выберите другую модель.",
+    "hi": "मॉडल सेवा से उपयोगी परिणाम नहीं मिला। बाद में फिर कोशिश करें या दूसरा मॉडल चुनें।",
+    "ms": "Perkhidmatan model tidak memberikan hasil yang boleh digunakan. Cuba lagi kemudian atau pilih model lain.",
+    "th": "บริการโมเดลไม่ได้ส่งผลลัพธ์ที่ใช้งานได้ โปรดลองอีกครั้งภายหลังหรือเปลี่ยนโมเดล"
   },
   "无法核实本次请求的输入用量。": {
     "en": "The request’s input usage could not be verified.",
@@ -511,13 +463,13 @@
     "ms": "Model tidak dapat memproses input. Semak kandungan yang dimasukkan.",
     "th": "โมเดลประมวลผลข้อมูลที่ส่งไม่ได้ โปรดตรวจสอบข้อมูลที่ป้อน"
   },
-  "模型服务响应超时。": {
-    "en": "The model service timed out.",
-    "ja": "モデルサービスの応答がタイムアウトしました。",
-    "ru": "Истекло время ожидания ответа сервиса модели.",
-    "hi": "मॉडल सेवा के जवाब का समय समाप्त हो गया।",
-    "ms": "Masa menunggu respons perkhidmatan model telah tamat.",
-    "th": "หมดเวลารอการตอบกลับจากบริการโมเดล"
+  "模型响应超时。请先在「使用记录」核对本次费用，再决定是否重试。": {
+    "en": "The model timed out. Check the charge in Usage history before trying again.",
+    "ja": "モデルの応答がタイムアウトしました。再試行の前に「利用履歴」で今回の料金をご確認ください。",
+    "ru": "Время ожидания ответа модели истекло. Перед повторной попыткой проверьте списание в истории запросов.",
+    "hi": "मॉडल के जवाब का समय समाप्त हो गया। दोबारा कोशिश करने से पहले उपयोग के इतिहास में इस अनुरोध का शुल्क देखें।",
+    "ms": "Masa menunggu respons model tamat. Semak caj dalam Sejarah penggunaan sebelum mencuba lagi.",
+    "th": "หมดเวลารอโมเดลตอบกลับ โปรดตรวจสอบค่าบริการในประวัติการใช้งานก่อนลองอีกครั้ง"
   },
   "模型请求结果仍待核实。": {
     "en": "The model request outcome is still unconfirmed.",
@@ -551,20 +503,20 @@
     "ms": "Penggunaan permintaan ini melebihi julat pemeteran yang disahkan.",
     "th": "ปริมาณการใช้งานของคำขอนี้เกินช่วงการวัดที่ยืนยันไว้"
   },
-  "结果暂存服务不可用，请在用量账单查看本次费用。": {
-    "en": "Temporary result storage is unavailable. Check your usage bill for the charge.",
-    "ja": "結果の一時保存サービスは利用できません。料金は利用明細で確認してください。",
-    "ru": "Временное хранилище результатов недоступно. Проверьте начисление в счёте за использование.",
-    "hi": "अस्थायी परिणाम संग्रह उपलब्ध नहीं है। शुल्क देखने के लिए उपयोग का बिल देखें।",
-    "ms": "Storan hasil sementara tidak tersedia. Semak bil penggunaan untuk cajnya.",
-    "th": "บริการจัดเก็บผลลัพธ์ชั่วคราวไม่พร้อมใช้งาน โปรดตรวจสอบค่าใช้จ่ายในรายการเรียกเก็บเงิน"
+  "暂时无法保存结果。请在「使用记录」查看本次费用。": {
+    "en": "We couldn't store the result. Check the charge in Usage history.",
+    "ja": "結果を一時保存できませんでした。「利用履歴」で今回の料金をご確認ください。",
+    "ru": "Не удалось сохранить результат. Проверьте списание в истории запросов.",
+    "hi": "परिणाम सहेजा नहीं जा सका। उपयोग के इतिहास में इस अनुरोध का शुल्क देखें।",
+    "ms": "Hasil tidak dapat disimpan. Semak caj dalam Sejarah penggunaan.",
+    "th": "บันทึกผลลัพธ์ไม่ได้ โปรดตรวจสอบค่าบริการในประวัติการใช้งาน"
   },
-  "请在用量账单查看本次请求的状态及费用。": {
-    "en": "Check your usage bill for this request’s status and charge.",
-    "ja": "このリクエストの状況と料金は利用明細で確認してください。",
-    "ru": "Статус и стоимость этого запроса смотрите в счёте за использование.",
-    "hi": "इस अनुरोध की स्थिति और शुल्क उपयोग के बिल में देखें।",
-    "ms": "Semak status dan caj permintaan ini dalam bil penggunaan.",
-    "th": "ดูสถานะและค่าใช้จ่ายของคำขอนี้ในรายการเรียกเก็บเงิน"
+  "请在「使用记录」查看本次请求的状态及费用。": {
+    "en": "Check this request's status and charge in Usage history.",
+    "ja": "「利用履歴」でこのリクエストのステータスと料金をご確認ください。",
+    "ru": "Статус и стоимость этого запроса доступны в истории запросов.",
+    "hi": "उपयोग के इतिहास में इस अनुरोध की स्थिति और शुल्क देखें।",
+    "ms": "Semak status dan caj permintaan ini dalam Sejarah penggunaan.",
+    "th": "ดูสถานะและค่าบริการของคำขอนี้ในประวัติการใช้งาน"
   }
 }

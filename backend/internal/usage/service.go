@@ -122,12 +122,6 @@ func (s *Service) sameRequestFingerprint(stored, current string, r modelruntime.
 	return stored == s.fingerprint(r)
 }
 
-type SupplyHold struct {
-	BuyerID string         `json:"buyer_id"`
-	HoldID  string         `json:"hold_id,omitempty"`
-	Maximum ledger.Decimal `json:"maximum"`
-}
-
 type RequestSource string
 
 const (
@@ -168,7 +162,6 @@ type Request struct {
 	MerchantShortfall   ledger.Decimal         `json:"merchant_shortfall"`
 	BudgetOverage       ledger.Decimal         `json:"budget_overage"`
 	CustomerHoldID      *string                `json:"-"`
-	SupplyHolds         json.RawMessage        `json:"-" gorm:"type:jsonb"`
 	PriceSnapshot       json.RawMessage        `json:"-" gorm:"type:jsonb"`
 	Candidates          json.RawMessage        `json:"-" gorm:"type:jsonb"`
 	Settlement          json.RawMessage        `json:"settlement,omitempty" gorm:"type:jsonb"`

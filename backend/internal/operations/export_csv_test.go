@@ -32,3 +32,16 @@ func TestExportCSVPreservesPrecisionAndAuthoredText(t *testing.T) {
 		t.Fatal("CSV localization changed authored text or amount", rows, err)
 	}
 }
+
+func TestReportExportLocalizesOnlySystemValues(t *testing.T) {
+	raw := []byte("项目,数值,供应商,单位,来源,收款类型\n供应商成本,未登记,未登记,USD,网页体验,供货冲正\n调用客户,1,网页体验,人,API,零售收款\n")
+	got, err := LocalizeExportCSV(raw, func(s string) string {
+		if v := map[string]string{"项目": "Metric", "供应商成本": "Cost", "未登记": "Unrecorded", "网页体验": "Playground", "供货冲正": "Reversed", "调用客户": "Users", "人": "Users", "零售收款": "Sale"}[s]; v != "" {
+			return v
+		}
+		return s
+	})
+	if err != nil || !strings.Contains(string(got), "Cost,Unrecorded,未登记,USD,Playground,Reversed\nUsers,1,网页体验,Users,API,Sale") {
+		t.Fatal(err, string(got))
+	}
+}

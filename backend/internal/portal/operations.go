@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/url"
 	"strings"
 	"time"
@@ -15,54 +14,35 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
-	"github.com/tokpath/tokstudio/backend/internal/usage"
 	"gorm.io/gorm"
 )
 
 type recipientDirectory struct{ Application *Application }
 
 func (d recipientDirectory) ResolveRecipient(ctx context.Context, tx *gorm.DB, operator, actor string) (operations.Recipient, error) {
-	a := d.Application
-	op, e := a.Organization.GetOperator(ctx, tx, operator)
-	if e != nil {
-		return operations.Recipient{}, e
+	// Only the exact current customer relationship or an active membership
+	// permits reading the inbox. Resolve it in one query, without loading
+	// email addresses or unrelated staff workspaces on every navigation.
+	if tx == nil {
+		tx = d.Application.DB
 	}
-	b, e := a.Organization.GetBrand(ctx, tx, op.BrandID)
-	if e != nil {
-		return operations.Recipient{}, e
+	var out operations.Recipient
+	err := tx.WithContext(ctx).Raw(`SELECT o.id AS operator_id,o.brand_id,b.name AS brand
+ FROM organization_operators o JOIN organization_brands b ON b.id=o.brand_id
+ WHERE o.id=? AND CASE WHEN EXISTS(SELECT FROM organization_customers WHERE id=?)
+  THEN EXISTS(SELECT FROM organization_service_ownerships WHERE customer_id=? AND operator_id=o.id AND ended_at IS NULL)
+  ELSE EXISTS(SELECT FROM portal_staff s JOIN organization_staff_memberships m ON m.staff_id=s.id
+   WHERE s.id=? AND m.operator_id=o.id AND s.status='active' AND m.status='active') END`, operator, actor, actor, actor).Scan(&out).Error
+	if err != nil {
+		return operations.Recipient{}, err
 	}
-	customer, e := a.Organization.GetCustomer(ctx, tx, actor)
-	if e == nil {
-		own, e := a.Organization.CurrentOwnership(ctx, tx, actor)
-		if e != nil || own.OperatorID != operator {
-			return operations.Recipient{}, operations.ErrForbidden
-		}
-		email, e := a.Organization.CustomerEmail(ctx, tx, actor)
-		verified := e == nil
-		if errors.Is(e, organization.ErrNotFound) {
-			e = nil
-		}
-		return operations.Recipient{ID: customer.ID, OperatorID: operator, Email: email, Brand: b.Name, BrandID: op.BrandID, EmailVerified: verified}, e
+	if out.OperatorID == "" {
+		return operations.Recipient{}, operations.ErrForbidden
 	}
-	var staff Staff
-	gdb := a.DB.WithContext(ctx)
-	if tx != nil {
-		gdb = tx.WithContext(ctx)
-	}
-	if e = gdb.First(&staff, "id=? AND status='active'", actor).Error; e != nil {
-		return operations.Recipient{}, e
-	}
-	workspaces, e := a.Organization.MembershipsForStaff(ctx, tx, actor)
-	if e != nil {
-		return operations.Recipient{}, e
-	}
-	for _, ws := range workspaces {
-		if ws.Operator.ID == operator {
-			return operations.Recipient{ID: staff.ID, OperatorID: operator, Email: staff.Email, Brand: b.Name, BrandID: op.BrandID, EmailVerified: staff.EmailVerified}, nil
-		}
-	}
-	return operations.Recipient{}, operations.ErrForbidden
+	out.ID = actor
+	return out, nil
 }
+
 func (a *Application) unreadNotifications(c *gin.Context) {
 	id := subject(c)
 	count, e := a.Operations.UnreadNotificationCount(c.Request.Context(), id.Customer.Customer.ID, id.Customer.Ownership.OperatorID)
@@ -116,15 +96,6 @@ func (a *Application) notifications(c *gin.Context) {
 		items = append(items, item)
 	}
 	c.JSON(200, gin.H{"items": items, "next_cursor": next})
-}
-func (a *Application) notificationPreferences(c *gin.Context) {
-	id := subject(c)
-	p, e := a.Operations.Preferences(c.Request.Context(), id.Customer.Customer.ID, id.Customer.Ownership.OperatorID)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	c.JSON(200, p)
 }
 func (a *Application) readNotification(c *gin.Context) {
 	id := subject(c)
@@ -199,41 +170,16 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		return true
 	case "overview":
 		var metrics map[string]ledger.Decimal
-		at := time.Now().UTC().Truncate(time.Microsecond)
+		var at time.Time
 		summaryOnly := c.GetBool("overview_summary_only")
 		e := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			if summaryOnly {
-				var summary struct{ ActiveCustomers, ListedPools int64 }
-				err := tx.Raw(`SELECT
-				 (SELECT count(*) FROM organization_service_ownerships o JOIN organization_customers c ON c.id=o.customer_id
-				  WHERE o.operator_id=? AND o.ended_at IS NULL AND c.status='active') AS active_customers,
-				 (SELECT count(*) FROM tokenhub_model_pool_listings WHERE operator_id=? AND enabled) AS listed_pools`, op.ID, op.ID).Scan(&summary).Error
-				metrics = map[string]ledger.Decimal{"active_customers": ledger.FromInt64(summary.ActiveCustomers), "listed_pools": ledger.FromInt64(summary.ListedPools)}
+			var err error
+			if err = tx.Raw("SELECT transaction_timestamp()").Row().Scan(&at); err != nil {
 				return err
 			}
-			var e error
-			metrics, e = a.Operations.Source.Metrics(ctx, tx, op.ID, at)
-			if e != nil {
-				return e
-			}
-			if op.Kind == organization.Platform {
-				var stats struct {
-					OEMs     int64 `gorm:"column:oems"`
-					Channels int64
-					Supplied ledger.Decimal
-				}
-				if err := tx.Raw(`SELECT count(*) FILTER(WHERE kind='oem') AS oems,
-  count(*) FILTER(WHERE kind='channel' AND parent_operator_id=?) AS channels,
-  (SELECT COALESCE(sum(quantity),0) FROM atg_supplies WHERE supplier_id=? AND reversed_at IS NULL AND received_at>=? AND received_at<?) AS supplied
-  FROM organization_operators WHERE lifecycle='active'`, op.ID, op.ID, time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC), at).Scan(&stats).Error; err != nil {
-					return err
-				}
-				delete(metrics, "stock_atg")
-				delete(metrics, "stock_held_atg")
-				metrics["oems"], metrics["channels"], metrics["supplied_atg"] = ledger.FromInt64(stats.OEMs), ledger.FromInt64(stats.Channels), stats.Supplied
-				return nil
-			}
-			return a.overviewTaskCounts(c, tx, actor, op.ID, metrics)
+			at = at.UTC()
+			metrics, items, err = a.overview(c, tx, op, actor, at, summaryOnly)
+			return err
 		})
 		if e != nil {
 			handleError(c, e)
@@ -241,8 +187,11 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		}
 		for name, v := range metrics {
 			values := gin.H{"metric": name, "value": v}
-			if name == "pending_usage" || name == "usage_estimates" {
-				values["review_from"], values["review_to"] = usage.ReviewWindowStart(at), at
+			if !summaryOnly {
+				values["review_from"], values["review_to"] = time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC), at
+				if name == "today_sold_atg" {
+					values["review_from"] = at.Truncate(24 * time.Hour)
+				}
 			}
 			items = append(items, entity(name, "calculated", 1, values))
 		}
@@ -505,23 +454,6 @@ func (a *Application) requestInvoice(c *gin.Context) {
 	}
 	c.JSON(200, commandResult(out.ID, out.State))
 }
-func (a *Application) setNotificationPreferences(c *gin.Context) {
-	var in struct {
-		Marketing  bool `json:"marketing"`
-		UsageEmail bool `json:"usage_email"`
-	}
-	if !body(c, &in) {
-		return
-	}
-	id := subject(c)
-	_, e := a.Operations.SetPreferences(c.Request.Context(), id.Customer.Customer.ID, id.Customer.Ownership.OperatorID, in.Marketing, in.UsageEmail)
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	c.JSON(200, commandResult(id.Customer.Customer.ID, "preferences_updated"))
-}
-
 func (a *Application) labelNotificationRecipients(c *gin.Context, operator, actor string, personal *operations.NotificationGroup, events []operations.NotificationGroup) error {
 	ids := []string{}
 	seen := map[string]bool{}
@@ -583,8 +515,6 @@ func (a *Application) labelNotificationRecipients(c *gin.Context, operator, acto
 	}
 	return nil
 }
-
-var _ = errors.Is
 
 // Recipient details are loaded only when opened and are cursor-paginated.
 func (a *Application) staffNotificationNotices(c *gin.Context) {

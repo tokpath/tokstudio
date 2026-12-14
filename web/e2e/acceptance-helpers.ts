@@ -33,3 +33,10 @@ export async function emailCode(email: string, subject: string) {
   }, { timeout: 40_000 }).toBe(true);
   return code;
 }
+
+export const mobileScreen = { viewport: { width: 360, height: 810 }, hasTouch: true };
+export const tabletScreen = { viewport: { width: 768, height: 1024 }, hasTouch: true };
+
+export async function noPageOverflow(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+}

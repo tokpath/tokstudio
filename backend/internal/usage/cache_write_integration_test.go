@@ -182,9 +182,7 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 		t.Fatal("customer registration", registration.Ownership.OperatorID, err)
 	}
 	customer := registration.Customer.ID
-	if _, err = f.l.IssueGrant(ctx, nil, ledger.GrantInput{OperatorID: channel.id, CustomerID: customer, OrderID: "cache-write-grant-order",
-		BusinessKey: "cache-write-grant", ActorID: channel.owner, Reason: "test funded credits", EffectiveAt: now.Add(-time.Minute),
-		Sources: []ledger.GrantSource{{Kind: "paid", Amount: d("100")}}, PaidMoney: d("100")}); err != nil {
+	if _, err = f.l.IssueCredit(ctx, nil, ledger.CreditInput{OperatorID: channel.id, CustomerID: customer, ActorID: channel.owner, BusinessKey: "cache-write-grant", Reason: "test funded credits", SourceID: "cache-write-grant-order", Kind: "paid", Amount: d("100")}); err != nil {
 		t.Fatal(err)
 	}
 	key, err := f.s.CreateKey(ctx, customer, "cache-write-key", KeyInput{Name: "cache write", Period: ledger.Month, Timezone: "UTC"})
@@ -215,9 +213,9 @@ func TestPostgresCacheWriteFallbackReplaysEachAcceptedPriceBook(t *testing.T) {
 	if err = f.db.First(&accepted, requestByBusinessKey, key.Key.ID, SourceAPI, "cache-write-recovery").Error; err != nil || accepted.SettlementAttemptID == nil || accepted.EstimateATG.String() != "12.28" {
 		t.Fatal("accepted request missing reservation or evidence", accepted.EstimateATG, accepted.SettlementAttemptID, err)
 	}
-	var holds []SupplyHold
-	if err = json.Unmarshal(accepted.SupplyHolds, &holds); err != nil || len(holds) != 0 {
-		t.Fatal("procurement reservations", holds, err)
+	var upstreamHolds int64
+	if err = f.db.Table("ledger_holds").Where("purpose <> 'model'").Count(&upstreamHolds).Error; err != nil || upstreamHolds != 0 {
+		t.Fatal("unexpected procurement hold", upstreamHolds, err)
 	}
 
 	retail.ID, retail.EffectiveAt = uuid.NewString(), now.Add(20*time.Second)

@@ -319,14 +319,6 @@
     "ms": "Jenis rekod",
     "th": "ประเภทระเบียน"
   },
-  "向直属采购方发布供货报价": {
-    "en": "Publish a supply quote to a direct buyer",
-    "ja": "直属購入者へ供給見積もりを公開",
-    "ru": "Опубликовать предложение прямому покупателю",
-    "hi": "प्रत्यक्ष खरीदार के लिए आपूर्ति कोटेशन प्रकाशित करें",
-    "ms": "Terbitkan sebut harga bekalan kepada pembeli langsung",
-    "th": "เผยแพร่ใบเสนอราคาจัดหาให้ผู้ซื้อโดยตรง"
-  },
   "退出条款编号": {
     "en": "Exit terms reference",
     "ja": "終了条件番号",
@@ -631,22 +623,6 @@
     "ms": "Penerangan",
     "th": "คำอธิบาย"
   },
-  "申请金额 结算币种": {
-    "en": "Requested amount settlement currency",
-    "ja": "申請額 決済通貨",
-    "ru": "Запрошенная сумма валюта расчётов",
-    "hi": "अनुरोधित राशि की निपटान मुद्रा",
-    "ms": "Jumlah dimohon dalam mata wang penyelesaian",
-    "th": "จำนวนเงินที่ขอในสกุลเงินที่ใช้ชำระบัญชี"
-  },
-  "拒绝并保留审核原因": {
-    "en": "Reject and retain review reason",
-    "ja": "却下して審査理由を保持",
-    "ru": "Отклонить и сохранить причину проверки",
-    "hi": "अस्वीकार करें और समीक्षा कारण सुरक्षित रखें",
-    "ms": "Tolak dan simpan sebab semakan",
-    "th": "ปฏิเสธและเก็บเหตุผลการตรวจสอบ"
-  },
   "实际失败": {
     "en": "Actually failed",
     "ja": "実際に失敗",
@@ -750,14 +726,6 @@
     "hi": "जारी करने का समय",
     "ms": "Dikeluarkan pada",
     "th": "เวลาที่ออก"
-  },
-  "按发放时间从新到旧查看每一笔额度来源。": {
-    "en": "Each credit source is listed from newest to oldest.",
-    "ja": "付与時刻の新しい順に、それぞれの枠の出どころを表示します。",
-    "ru": "Каждый источник лимита показан от новых к старым.",
-    "hi": "हर क्रेडिट स्रोत नवीनतम से सबसे पुराने क्रम में सूचीबद्ध है।",
-    "ms": "Setiap sumber kredit disenaraikan daripada yang terbaru kepada yang terlama.",
-    "th": "แสดงแหล่งเครดิตแต่ละรายการจากใหม่สุดไปเก่าสุด"
   },
   "来源订单": {
     "en": "Source order",
@@ -871,14 +839,6 @@
     "ms": "Penerimaan",
     "th": "รายการรับเงิน"
   },
-  "分配金额 结算币种": {
-    "en": "Allocation amount settlement currency",
-    "ja": "割当額 決済通貨",
-    "ru": "Сумма распределения валюта расчётов",
-    "hi": "आवंटन राशि की निपटान मुद्रा",
-    "ms": "Jumlah peruntukan dalam mata wang penyelesaian",
-    "th": "จำนวนที่จัดสรรในสกุลเงินที่ใช้ชำระบัญชี"
-  },
   "来源依据": {
     "en": "Source evidence",
     "ja": "出所の根拠",
@@ -894,14 +854,6 @@
     "hi": "प्रत्यक्ष चैनल बनाएँ",
     "ms": "Cipta saluran langsung",
     "th": "สร้างช่องทางในสังกัดโดยตรง"
-  },
-  "供货条款": {
-    "en": "Supply terms",
-    "ja": "供給条件",
-    "ru": "Условия поставки",
-    "hi": "आपूर्ति शर्तें",
-    "ms": "Terma bekalan",
-    "th": "เงื่อนไขการจัดหา"
   },
   "可疑审查：暂缓解冻与新使用": {
     "en": "Suspicion review: defer releases and new use",
@@ -1110,14 +1062,6 @@
     "hi": "सबसे कम सत्यापित विलंबता",
     "ms": "Kependaman terendah yang disahkan",
     "th": "ความหน่วงต่ำสุดที่ตรวจสอบแล้ว"
-  },
-  "lines:[{receipt_id,amount_money}]、details:{title,tax_id,email,address}。同一外部收款跨充值与购包只可开票一次。": {
-    "en": "lines:[{receipt_id,amount_money}], details:{title,tax_id,email,address}. The same external receipt can be invoiced only once across top-ups and package purchases.",
-    "ja": "lines:[{receipt_id,amount_money}]、details:{title,tax_id,email,address}。同じ外部入金はチャージ・プラン購入を通じて一度のみ発行できます。",
-    "ru": "lines:[{receipt_id,amount_money}], details:{title,tax_id,email,address}. По одному внешнему поступлению счёт оформляется лишь один раз для пополнений и покупок пакетов.",
-    "hi": "lines:[{receipt_id,amount_money}], details:{title,tax_id,email,address}। एक ही बाहरी प्राप्ति पर टॉप-अप और पैकेज खरीद मिलाकर केवल एक बार इनवॉइस बनाया जा सकता है।",
-    "ms": "lines:[{receipt_id,amount_money}], details:{title,tax_id,email,address}. Penerimaan luaran yang sama hanya boleh diinvoiskan sekali merentas tambah nilai dan pembelian pakej.",
-    "th": "lines:[{receipt_id,amount_money}], details:{title,tax_id,email,address} เงินรับภายนอกรายการเดียวกันออกใบกำกับได้เพียงครั้งเดียวรวมทั้งการเติมเงินและซื้อแพ็กเกจ"
   },
   "办理规则": {
     "en": "Processing rules",
@@ -1375,14 +1319,6 @@
     "ms": "Kesihatan",
     "th": "สถานะการทำงาน"
   },
-  "upstream 对象 id、public_model_id、identity、provider_id、provider、model、credential_id、endpoints、capabilities、enabled、healthy、priority、expected_version。视频还必须配置 endpoints.video_retrieve 为 https://供应商/v1/videos/{task_id}、video_download 为 https://供应商/v1/videos/{task_id}/content；填路径模板而非具体任务ID。能力证据不足不能开放。": {
-    "en": "upstream object: id, public_model_id, identity, provider_id, provider, model, credential_id, endpoints, capabilities, enabled, healthy, priority, expected_version. Video also requires endpoints.video_retrieve as https://supplier/v1/videos/{task_id} and video_download as https://supplier/v1/videos/{task_id}/content. Enter path templates, not actual task IDs. Insufficient capability evidence prevents enabling.",
-    "ja": "upstream オブジェクト：id、public_model_id、identity、provider_id、provider、model、credential_id、endpoints、capabilities、enabled、healthy、priority、expected_version。動画には endpoints.video_retrieve を https://supplier/v1/videos/{task_id}、video_download を https://supplier/v1/videos/{task_id}/content に設定する必要があります。具体的なタスク ID ではなくパステンプレートを入力します。能力証憑が不足する場合は開放できません。",
-    "ru": "Объект upstream: id, public_model_id, identity, provider_id, provider, model, credential_id, endpoints, capabilities, enabled, healthy, priority, expected_version. Для видео нужны endpoints.video_retrieve: https://supplier/v1/videos/{task_id} и video_download: https://supplier/v1/videos/{task_id}/content. Указывайте шаблоны путей, а не конкретные ID задач. При недостаточном подтверждении возможностей включение запрещено.",
-    "hi": "upstream ऑब्जेक्ट: id, public_model_id, identity, provider_id, provider, model, credential_id, endpoints, capabilities, enabled, healthy, priority, expected_version। वीडियो के लिए endpoints.video_retrieve का https://supplier/v1/videos/{task_id} और video_download का https://supplier/v1/videos/{task_id}/content भी आवश्यक है। पथ टेम्पलेट दर्ज करें, वास्तविक कार्य ID नहीं। अपर्याप्त क्षमता प्रमाण होने पर सक्षम नहीं किया जा सकता।",
-    "ms": "Objek upstream: id, public_model_id, identity, provider_id, provider, model, credential_id, endpoints, capabilities, enabled, healthy, priority, expected_version. Video juga memerlukan endpoints.video_retrieve sebagai https://supplier/v1/videos/{task_id} dan video_download sebagai https://supplier/v1/videos/{task_id}/content. Masukkan templat laluan, bukan ID tugas sebenar. Bukti keupayaan yang tidak mencukupi menghalang pengaktifan.",
-    "th": "ออบเจ็กต์ upstream: id, public_model_id, identity, provider_id, provider, model, credential_id, endpoints, capabilities, enabled, healthy, priority, expected_version สำหรับวิดีโอต้องกำหนด endpoints.video_retrieve เป็น https://supplier/v1/videos/{task_id} และ video_download เป็น https://supplier/v1/videos/{task_id}/content ระบุเทมเพลตพาธ ไม่ใช่ ID งานจริง หากหลักฐานความสามารถไม่เพียงพอจะเปิดใช้ไม่ได้"
-  },
   "计划生效": {
     "en": "Scheduled effective time",
     "ja": "適用予定日時",
@@ -1430,14 +1366,6 @@
     "hi": "प्रोटोकॉल",
     "ms": "Protokol",
     "th": "โปรโตคอล"
-  },
-  "合约": {
-    "en": "Contract",
-    "ja": "コントラクト",
-    "ru": "Контракт",
-    "hi": "अनुबंध",
-    "ms": "Kontrak",
-    "th": "สัญญา"
   },
   "当前版本": {
     "en": "Current version",
@@ -1615,14 +1543,6 @@
     "ms": "Pengeluaran minimum",
     "th": "ยอดถอนเงินขั้นต่ำ"
   },
-  "单笔提现总额不能低于经营方公布的最低额度 {amount} 结算币种。": {
-    "en": "Each withdrawal total must be at least the operator's published minimum of {amount} settlement currency.",
-    "ja": "1回の出金合計は、事業者が公表した最低額 {amount} 決済通貨 以上である必要があります。",
-    "ru": "Сумма одного вывода не может быть ниже опубликованного оператором минимума {amount} валюта расчётов.",
-    "hi": "प्रत्येक निकासी का कुल कम से कम संचालक द्वारा प्रकाशित न्यूनतम {amount} निपटान मुद्रा होना चाहिए।",
-    "ms": "Setiap jumlah pengeluaran mestilah sekurang-kurangnya {amount} mata wang penyelesaian, iaitu minimum yang diterbitkan oleh pengendali.",
-    "th": "ยอดถอนเงินรวมแต่ละครั้งต้องไม่น้อยกว่าขั้นต่ำ {amount} สกุลเงินที่ใช้ชำระบัญชีที่ผู้ดำเนินงานประกาศ"
-  },
   "预警缓冲 ATG": {
     "en": "Warning buffer ATG",
     "ja": "警告バッファ ATG",
@@ -1702,14 +1622,6 @@
     "hi": "थीम ओवरराइड कॉन्फ़िगरेशन",
     "ms": "Konfigurasi penggantian tema",
     "th": "การตั้งค่าธีมที่กำหนดทับ"
-  },
-  "%s 活动 %s": {
-    "en": "%s campaign %s",
-    "ja": "%s キャンペーン %s",
-    "ru": "%s акция %s",
-    "hi": "%s अभियान %s",
-    "ms": "%s kempen %s",
-    "th": "%s แคมเปญ %s"
   },
   "通知负责人": {
     "en": "Notification owner",
@@ -2559,14 +2471,6 @@
     "ms": "Model awam, harga lengkap dan keupayaan huluan yang disahkan",
     "th": "โมเดลสาธารณะ ราคาครบถ้วน และความสามารถต้นทางที่ตรวจสอบแล้ว"
   },
-  " 结算币种 · 原开票方 ": {
-    "en": " settlement currency · Original issuer ",
-    "ja": " 決済通貨 · 元の発行者 ",
-    "ru": " валюта расчётов · Исходный выставитель счёта ",
-    "hi": " निपटान मुद्रा · मूल जारीकर्ता ",
-    "ms": " mata wang penyelesaian · Pengeluar asal ",
-    "th": " สกุลเงินที่ใช้ชำระบัญชี · ผู้ออกเดิม "
-  },
   "登记时间": {
     "en": "Recorded at",
     "ja": "登録日時",
@@ -2870,14 +2774,6 @@
     "hi": "मूल अनुरोध",
     "ms": "Permintaan asal",
     "th": "คำขอเดิม"
-  },
-  "批准按原责任办理": {
-    "en": "Approve under original liability",
-    "ja": "元の責任に沿う処理を承認",
-    "ru": "Одобрить по исходному обязательству",
-    "hi": "मूल देयता के तहत मंज़ूर करें",
-    "ms": "Luluskan berdasarkan tanggungjawab asal",
-    "th": "อนุมัติตามภาระเดิม"
   },
   "真实核实时刻": {
     "en": "Actual verification time",
@@ -3711,14 +3607,6 @@
     "ms": "Model",
     "th": "โมเดล"
   },
-  "action:'price'、price:{id,scope:{kind,seller_id,buyer_id?},model_id,layer,effective_at,ends_at?,rule,notice_id,published:true}。调价后将重算已售责任覆盖。": {
-    "en": "action:'price', price:{id,scope:{kind,seller_id,buyer_id?},model_id,layer,effective_at,ends_at?,rule,notice_id,published:true}. Repricing recalculates coverage of sold liabilities.",
-    "ja": "action:'price'、price:{id,scope:{kind,seller_id,buyer_id?},model_id,layer,effective_at,ends_at?,rule,notice_id,published:true}。価格変更後、販売済み責任のカバーを再計算します。",
-    "ru": "action:'price', price:{id,scope:{kind,seller_id,buyer_id?},model_id,layer,effective_at,ends_at?,rule,notice_id,published:true}. Изменение цены пересчитывает покрытие проданных обязательств.",
-    "hi": "action:'price', price:{id,scope:{kind,seller_id,buyer_id?},model_id,layer,effective_at,ends_at?,rule,notice_id,published:true}। मूल्य बदलने से बेची गई देनदारियों के कवरेज की पुनर्गणना होती है।",
-    "ms": "action:'price', price:{id,scope:{kind,seller_id,buyer_id?},model_id,layer,effective_at,ends_at?,rule,notice_id,published:true}. Perubahan harga mengira semula liputan liabiliti yang dijual.",
-    "th": "action:'price', price:{id,scope:{kind,seller_id,buyer_id?},model_id,layer,effective_at,ends_at?,rule,notice_id,published:true} การปรับราคาจะคำนวณความครอบคลุมภาระที่ขายแล้วอีกครั้ง"
-  },
   "原收款": {
     "en": "Original receipt",
     "ja": "元の入金",
@@ -3953,33 +3841,6 @@
     "ms": "pengesahan penggunaan mesti diselesaikan atau tamat tempoh tanpa caj",
     "th": "ปริมาณใช้งานที่รอตรวจสอบต้องชำระบัญชีหรือหมดเวลาโดยไม่คิดค่าบริการ"
   },
-  "all requested, approved and uncertain withdrawals must be resolved": {
-    "zh": "已申请、已批准和结果待核实的提现须全部处理完毕",
-    "en": "all requested, approved and uncertain withdrawals must be resolved",
-    "ja": "申請済み・承認済み・結果未確認の出金をすべて解決する必要があります",
-    "ru": "Все заявленные, одобренные и неподтверждённые выплаты должны быть урегулированы",
-    "hi": "सभी अनुरोधित, मंज़ूर और अनिश्चित निकासी सुलझनी चाहिए",
-    "ms": "semua pengeluaran yang dimohon, diluluskan dan tidak pasti mesti diselesaikan",
-    "th": "การถอนเงินที่ขอ อนุมัติ และไม่ทราบผลทั้งหมดต้องได้รับการจัดการ"
-  },
-  "refunds must be paid or explicitly cancelled before closure": {
-    "zh": "注销前须付清退款或明确取消退款事项",
-    "en": "refunds must be paid or explicitly cancelled before closure",
-    "ja": "アカウント削除前に返金の支払いまたは明示的な取消を完了してください",
-    "ru": "Перед закрытием возвраты должны быть выплачены или явно отменены",
-    "hi": "बंद करने से पहले धनवापसी का भुगतान या स्पष्ट रद्दीकरण होना चाहिए",
-    "ms": "bayaran balik mesti dibayar atau dibatalkan secara jelas sebelum penutupan",
-    "th": "ต้องชำระหรือยกเลิกการคืนเงินอย่างชัดเจนก่อนปิดบัญชี"
-  },
-  "original payment disputes must be resolved before closure": {
-    "zh": "注销前须解决原收款争议",
-    "en": "original payment disputes must be resolved before closure",
-    "ja": "アカウント削除前に元の支払いの異議を解決してください",
-    "ru": "Споры по исходным платежам должны быть разрешены до закрытия",
-    "hi": "बंद करने से पहले मूल भुगतान विवाद सुलझने चाहिए",
-    "ms": "pertikaian pembayaran asal mesti diselesaikan sebelum penutupan",
-    "th": "ต้องแก้ไขข้อพิพาทการชำระเงินเดิมก่อนปิดบัญชี"
-  },
   "closure dependency did not report its status": {
     "zh": "注销依赖事项尚未返回核实状态",
     "en": "closure dependency did not report its status",
@@ -3997,51 +3858,6 @@
     "hi": "वास्तविक मूल मुद्रा प्राप्ति दायित्व नहीं जाँचे गए",
     "ms": "tanggungjawab penerimaan sebenar dalam mata wang asal belum disemak",
     "th": "ยังไม่ได้ตรวจสอบภาระเงินรับจริงในสกุลเดิม"
-  },
-  "actual procurement payments collected by suppliers must be valued and matched before exit": {
-    "zh": "退出前须核实并匹配供货方已实收的采购款及估值",
-    "en": "actual procurement payments collected by suppliers must be valued and matched before exit",
-    "ja": "退出前に供給元が実際に受領した仕入代金の評価と照合を完了してください",
-    "ru": "Перед выходом необходимо оценить и сопоставить закупочные платежи, фактически полученные поставщиками",
-    "hi": "निकास से पहले आपूर्तिकर्ताओं द्वारा प्राप्त वास्तविक खरीद भुगतानों का मूल्यांकन और मिलान होना चाहिए",
-    "ms": "pembayaran perolehan sebenar yang diterima pembekal mesti dinilai dan dipadankan sebelum keluar",
-    "th": "ต้องประเมินมูลค่าและจับคู่เงินจัดซื้อที่ผู้จัดหาได้รับจริงก่อนออก"
-  },
-  "frozen commission 结算币种: {amount}": {
-    "zh": "冻结佣金 结算币种：{amount}",
-    "en": "frozen commission settlement currency: {amount}",
-    "ja": "凍結中の報酬 決済通貨：{amount}",
-    "ru": "Замороженная комиссия валюта расчётов: {amount}",
-    "hi": "फ़्रीज़ कमीशन की निपटान मुद्रा: {amount}",
-    "ms": "komisen dibekukan dalam mata wang penyelesaian: {amount}",
-    "th": "ค่าคอมมิชชันที่ระงับในสกุลเงินที่ใช้ชำระบัญชี: {amount}"
-  },
-  "available/held commission 结算币种: {available} / {held}": {
-    "zh": "可用／已占用佣金 结算币种：{available} / {held}",
-    "en": "available/held commission settlement currency: {available} / {held}",
-    "ja": "利用可能／確保中の報酬 決済通貨：{available} / {held}",
-    "ru": "Доступная / зарезервированная комиссия валюта расчётов: {available} / {held}",
-    "hi": "उपलब्ध/आरक्षित कमीशन की निपटान मुद्रा: {available} / {held}",
-    "ms": "komisen tersedia/ditahan dalam mata wang penyelesaian: {available} / {held}",
-    "th": "ค่าคอมมิชชันที่ใช้ได้/กันไว้ในสกุลเงินที่ใช้ชำระบัญชี: {available} / {held}"
-  },
-  "pending commission recovery 结算币种: {amount}": {
-    "zh": "佣金待抵扣 结算币种：{amount}",
-    "en": "pending commission recovery settlement currency: {amount}",
-    "ja": "未相殺の報酬回収額 決済通貨：{amount}",
-    "ru": "Комиссия к удержанию валюта расчётов: {amount}",
-    "hi": "लंबित कमीशन वसूली की निपटान मुद्रा: {amount}",
-    "ms": "pemulihan komisen tertunda dalam mata wang penyelesaian: {amount}",
-    "th": "ค่าคอมมิชชันรอหักกลบในสกุลเงินที่ใช้ชำระบัญชี: {amount}"
-  },
-  "{receipts} actual original-currency receipts await verified valuation or receipt matching; {recorded} recorded receipts retain unallocated principal": {
-    "zh": "{receipts} 笔原币实际收款待核实估值或匹配；{recorded} 笔已登记收款仍有未分配本金",
-    "en": "{receipts} actual original-currency receipts await verified valuation or receipt matching; {recorded} recorded receipts retain unallocated principal",
-    "ja": "元通貨の実受領金 {receipts} 件が評価確認または照合待ちです。登録済み入金 {recorded} 件に未配分元本が残っています",
-    "ru": "{receipts} фактических поступлений в исходной валюте ожидают проверки оценки или сопоставления; {recorded} зарегистрированных поступлений содержат нераспределённую основную сумму",
-    "hi": "{receipts} वास्तविक मूल मुद्रा प्राप्तियाँ सत्यापित मूल्यांकन या प्राप्ति मिलान की प्रतीक्षा में हैं; {recorded} दर्ज प्राप्तियों की मूल राशि अनावंटित है",
-    "ms": "{receipts} penerimaan sebenar dalam mata wang asal menunggu penilaian yang disahkan atau pemadanan penerimaan; {recorded} penerimaan yang direkodkan masih mempunyai prinsipal belum diperuntukkan",
-    "th": "เงินรับจริงในสกุลเดิม {receipts} รายการรอการตรวจสอบมูลค่าหรือจับคู่เงินรับ เงินรับที่บันทึกแล้ว {recorded} รายการยังมีเงินต้นที่ไม่จัดสรร"
   },
   "使用 Google 账号继续": {
     "en": "Continue with Google",
@@ -4283,14 +4099,6 @@
     "ms": "Strategi penghalaan",
     "th": "กลยุทธ์เลือกเส้นทาง"
   },
-  "熔断": {
-    "en": "Circuit breaker",
-    "ja": "遮断",
-    "ru": "Защита от сбоев",
-    "hi": "सर्किट ब्रेकर",
-    "ms": "Pemutus litar",
-    "th": "ตัวตัดวงจร"
-  },
   "可接单": {
     "en": "Accepting",
     "ja": "受付中",
@@ -4378,14 +4186,6 @@
     "hi": "आमंत्रण और कमीशन",
     "ms": "Jemputan & komisen",
     "th": "คำเชิญและค่าคอมมิชชัน"
-  },
-  "剩余支付余额": {
-    "en": "Remaining payment balance",
-    "ja": "支払い残高",
-    "ru": "Остаток платёжного баланса",
-    "hi": "शेष भुगतान राशि",
-    "ms": "Baki bayaran",
-    "th": "ยอดเงินชำระคงเหลือ"
   },
   "剩余赠送 ATG 将在正式注销时失效。": {
     "en": "Remaining bonus ATG expires when the account is closed.",

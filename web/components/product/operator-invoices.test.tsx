@@ -10,6 +10,7 @@ import { OperatorInvoicesScreen } from "./operator-invoices";
 let permissions = ["*"];
 let kind = "oem";
 vi.mock("./context", () => ({ useProduct: () => ({ session: {kind:"staff",workspaces:[{operator:{id:"operator-one",kind,name:"OEM"},permissions}]} as Session }) }));
+vi.mock("next/navigation",()=>import("./history-fixture"));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); permissions=["*"];kind="oem";window.history.replaceState(null,"","/"); });
 function mount() {
  const calls:string[]=[];
@@ -37,13 +38,15 @@ it("invoice staff do not fetch procurement applications",async()=>{
 it.each(["zh","en","ja","ru"] as const)("renders the invoice workspace and purchase context in %s",async(locale)=>{
  window.history.replaceState(null,"","/manage/operator-one/invoices");
  vi.stubGlobal("fetch",vi.fn(async(input:RequestInfo|URL)=>new Response(JSON.stringify(String(input).endsWith("/files") ? {
-   items:[],files_available:true,details:{title:"Buyer Inc",tax_id:"TEST-1",email:"buyer@example.test"},orders:[{order_id:"order-one",name:"Package A",kind:"套餐购买",created_at:"2026-11-06T10:00:00Z",amount_money:"40"}]
+   items:[],files_available:true,details:{title:"Buyer Inc",tax_id:"TEST-1",email:"buyer@example.test"},orders:[{order_id:"order-one",name:"Package A",kind:"套餐购买",created_at:"2026-11-06T10:00:00Z",amount_money:"40",currency:"MYR"}]
  } : {title:"我方开票",description:"",items:[{id:"invoice-one",status:"requested",values:{name:"Application",applicant:"Buyer Inc",applicant_kind:"客户购买"}}],columns:[{key:"applicant",label:"申请人",kind:"text"},{key:"applicant_kind",label:"申请类型",kind:"text"}],operations:[],row_operations:[]}),{status:200})));
  render(<I18nProvider initialLocale={locale}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><OperatorInvoicesScreen operatorID="operator-one"/></QueryClientProvider></I18nProvider>);
  await screen.findByText("Application");
  for(const label of ["我方开票","我方收票"]) expect(screen.getByRole("tab",{name:translate(locale,label)})).toBeTruthy();
  expect(screen.getByText(translate(locale,"客户购买"))).toBeTruthy();
  fireEvent.click(screen.getByRole("button",{name:translate(locale,"查看详情"),exact:true}));
+ expect(new URLSearchParams(window.location.search).get("detail")).toBe("invoice-one");
+ fireEvent(window,new PopStateEvent("popstate"));
  expect(await screen.findByRole("heading",{name:translate(locale,"本次开票的购买订单")})).toBeTruthy();
  expect(screen.getByText(translate(locale,"套餐购买")+" · Package A")).toBeTruthy();
  expect(screen.getByText(translate(locale,"订单实付金额"))).toBeTruthy();

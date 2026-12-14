@@ -44,7 +44,7 @@ func TestExternalBifrostProtocolContracts(t *testing.T) {
 		bounds                map[string]string
 	}
 	samples := []sample{
-		{Chat, "/v1/chat/completions", "test-chat", `{"model":"public-model","messages":[{"role":"user","content":"hello"}],"max_tokens":20,"temperature":0.3}`, []UsageRule{{"input", "token", "/prompt_tokens", false}, {"output", "token", "/completion_tokens", false}}, map[string]string{"input": "100000", "output": "100000"}},
+		{Chat, "/v1/chat/completions", "test-chat", `{"model":"public-model","messages":[{"role":"user","content":"hello"}],"max_tokens":20,"temperature":0.3,"user":"protocol-contract"}`, []UsageRule{{"input", "token", "/prompt_tokens", false}, {"output", "token", "/completion_tokens", false}}, map[string]string{"input": "100000", "output": "100000"}},
 		{Responses, "/v1/responses", "test-responses", `{"model":"public-model","input":"hello","max_output_tokens":20}`, []UsageRule{{"input", "token", "/input_tokens", false}, {"output", "token", "/output_tokens", false}}, map[string]string{"input": "100000", "output": "100000"}},
 		{Embedding, "/v1/embeddings", "test-embedding", `{"model":"public-model","input":["hello","world"],"dimensions":3}`, []UsageRule{{"input", "token", "/prompt_tokens", false}}, map[string]string{"input": "100000"}},
 		{Image, "/v1/images/generations", "test-image", `{"model":"public-model","prompt":"a blue dot","n":1,"size":"1024x1024","response_format":"b64_json"}`, []UsageRule{{"image", "image", "/output_count", false}}, map[string]string{"image": "1"}},
@@ -239,7 +239,7 @@ func TestExternalBifrostProtocolContracts(t *testing.T) {
 			if err := json.Unmarshal(raw, &record); err != nil {
 				t.Fatal(err)
 			}
-			if record.Path == "/v1/chat/completions" && string(record.Body["model"]) == `"test-chat"` {
+			if record.Path == "/v1/chat/completions" && string(record.Body["model"]) == `"test-chat"` && string(record.Body["user"]) == `"protocol-contract"` {
 				found = true
 				if string(record.Body["max_tokens"]) != "20" || record.Body["max_completion_tokens"] != nil ||
 					string(record.Body["temperature"]) != "0.3" {

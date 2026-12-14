@@ -44,6 +44,23 @@ type InvoiceDownload struct {
 	Data                  []byte
 }
 
+// ValidateDocument checks the payload before any business posting or object write.
+func ValidateDocument(in *InvoiceUpload) (string, error) {
+	if len(in.Data) == 0 || len(in.Data) > MaxInvoiceBytes || in.Filename == "" || len(in.Filename) > 180 || filepath.Base(in.Filename) != in.Filename || strings.ContainsAny(in.Filename, "\\\r\n\x00") {
+		return "", ErrInvalid
+	}
+	mime := http.DetectContentType(in.Data)
+	if mime != "application/pdf" && mime != "image/png" && mime != "image/jpeg" {
+		return "", ErrInvalid
+	}
+	if in.ContentType != "" && in.ContentType != mime {
+		return "", ErrInvalid
+	}
+	in.ContentType = mime
+	sum := sha256.Sum256(in.Data)
+	return hex.EncodeToString(sum[:]), nil
+}
+
 // UploadInvoiceFile claims one immutable payload before S3 I/O. A repeated
 // business key resumes that same encrypted object after a crash; changed bytes
 // cannot replace a previously uploaded legal document.
@@ -52,19 +69,14 @@ func (s *Service) UploadInvoiceFile(ctx context.Context, actor, operator, invoic
 	if s.InvoiceStore == nil || s.EncryptionKey == "" {
 		return out, ErrNotReady
 	}
-	if key == "" || len(in.Data) == 0 || len(in.Data) > MaxInvoiceBytes || in.Filename == "" || len(in.Filename) > 180 || filepath.Base(in.Filename) != in.Filename || strings.ContainsAny(in.Filename, "\\\r\n\x00") {
+	if key == "" {
 		return out, ErrInvalid
 	}
-	mime := http.DetectContentType(in.Data)
-	if mime != "application/pdf" && mime != "image/png" && mime != "image/jpeg" {
-		return out, ErrInvalid
+	digest, err := ValidateDocument(&in)
+	if err != nil {
+		return out, err
 	}
-	if in.ContentType != "" && in.ContentType != mime {
-		return out, ErrInvalid
-	}
-	in.ContentType = mime
-	sum := sha256.Sum256(in.Data)
-	digest := hex.EncodeToString(sum[:])
+	mime := in.ContentType
 	fp := hash([]string{in.Filename, mime, digest})
 	e := s.within(ctx, nil, func(tx *gorm.DB) error {
 		if e := s.require(ctx, tx, actor, operator, "invoices.manage"); e != nil {
@@ -98,11 +110,7 @@ func (s *Service) UploadInvoiceFile(ctx context.Context, actor, operator, invoic
 	if e != nil || out.State == "ready" {
 		return out, e
 	}
-	sealed, e := s.seal(in.Data)
-	if e != nil {
-		return out, e
-	}
-	if e = s.InvoiceStore.Put(ctx, out.ObjectKey, []byte(sealed), "application/octet-stream", time.Time{}); e != nil {
+	if e = s.StoreDocument(ctx, out.ObjectKey, in.Data); e != nil {
 		return out, e
 	}
 	e = s.within(ctx, nil, func(tx *gorm.DB) error {
@@ -238,16 +246,11 @@ func (s *Service) downloadInvoiceFile(ctx context.Context, actor, operator, id, 
 	if e := s.within(ctx, nil, authorize); e != nil {
 		return out, e
 	}
-	encrypted, e := s.InvoiceStore.Get(ctx, f.ObjectKey)
+	data, e := s.ReadDocument(ctx, f.ObjectKey, f.Filename, f.ContentType, f.SHA256)
 	if e != nil {
 		return out, e
 	}
-	var data []byte
-	if e = s.open(string(encrypted), &data); e != nil {
-		return out, e
-	}
-	sum := sha256.Sum256(data)
-	if int64(len(data)) != f.SizeBytes || hex.EncodeToString(sum[:]) != f.SHA256 {
+	if int64(len(data)) != f.SizeBytes {
 		return out, ErrConflict
 	}
 	e = s.within(ctx, nil, func(tx *gorm.DB) error {

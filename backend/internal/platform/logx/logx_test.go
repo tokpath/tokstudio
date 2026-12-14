@@ -1,24 +1,17 @@
 package logx
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
-func TestIsSensitiveKey(t *testing.T) {
-	cases := []string{"password", "Authorization", "api-key", "secret_ciphertext", "TOKENHUB_BOOTSTRAP_ADMIN_TOKEN"}
-	for _, key := range cases {
-		if !IsSensitiveKey(key) {
-			t.Fatalf("expected %q to be sensitive", key)
+func TestErrorMessage(t *testing.T) {
+	for _, raw := range []string{"Bearer super-secret", "open postgres://user:secret@host", "dial REDISS://ignored", "password=unsafe", "GET https://example.test/object?X-Amz-Signature=example", "Authorization: Basic unsafe"} {
+		if ErrorMessage(errors.New(raw)) != "[REDACTED]" {
+			t.Fatal("credential-bearing error was logged")
 		}
 	}
-	if IsSensitiveKey("request_id") {
-		t.Fatal("request_id must not be treated as secret")
-	}
-}
-
-func TestRedactString(t *testing.T) {
-	if RedactString("Bearer super-secret") != "[REDACTED]" {
-		t.Fatal("bearer token must be redacted")
-	}
-	if RedactString("health check ok") != "health check ok" {
-		t.Fatal("ordinary text must stay intact")
+	if ErrorMessage(errors.New("health check failed")) != "health check failed" || ErrorMessage(nil) != "" {
+		t.Fatal("ordinary error text changed")
 	}
 }

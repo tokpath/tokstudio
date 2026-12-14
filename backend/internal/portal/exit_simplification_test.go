@@ -8,7 +8,7 @@ import (
 )
 
 func TestPostgresExitNoticesRespectScopeWithoutRefundsOrMonetarySetup(t *testing.T) {
-	f := setupPortalMonetary(t, false)
+	f := setupPortal(t)
 	ctx := context.Background()
 	parent, owner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
 	f.login(t, "staff", "owner@example.test", "owner-password-test")

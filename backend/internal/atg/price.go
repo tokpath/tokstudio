@@ -13,18 +13,21 @@ import (
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"golang.org/x/text/currency"
 	"gorm.io/gorm"
 )
 
 type Rates interface {
 	// LatestRate returns the number of quote currency units per USD.
-	LatestRate(ctx context.Context, quote string) (Amount, time.Time, error)
+	LatestRate(ctx context.Context, quote string) (payments.MarketRate, error)
 }
 type Conversion struct {
-	Currency string    `json:"currency"`
-	Rate     Amount    `json:"rate"`
-	RateDate time.Time `json:"rate_date"`
+	Currency   string    `json:"currency"`
+	Rate       Amount    `json:"rate"`
+	RateDate   time.Time `json:"rate_date"`
+	RateSource string    `json:"rate_source"`
+	FetchedAt  time.Time `json:"fetched_at"`
 }
 
 func currencyCode(in string) string {
@@ -54,16 +57,17 @@ func (s *Service) conversion(ctx context.Context, code string) (Conversion, erro
 		return Conversion{}, ErrInvalid
 	}
 	if code == "USD" {
-		return Conversion{code, ledger.FromInt64(1), time.Now().UTC().Truncate(24 * time.Hour)}, nil
+		now := time.Now().UTC()
+		return Conversion{Currency: code, Rate: ledger.FromInt64(1), RateDate: now, RateSource: "USD", FetchedAt: now}, nil
 	}
-	if s.Rates == nil {
+	if code == "USDT" || code == "USDC" || s.Rates == nil {
 		return Conversion{}, ErrRate
 	}
-	rate, at, err := s.Rates.LatestRate(ctx, code)
-	if err != nil || !positive(rate) || at.IsZero() || time.Since(at) > 7*24*time.Hour || at.After(time.Now().Add(time.Minute)) {
+	rate, err := s.Rates.LatestRate(ctx, code)
+	if err != nil || !rate.Fresh(time.Now().UTC()) {
 		return Conversion{}, ErrRate
 	}
-	return Conversion{code, rate, at.UTC()}, nil
+	return Conversion{Currency: code, Rate: rate.Rate, RateDate: rate.QuotedAt.UTC(), RateSource: rate.Source, FetchedAt: rate.FetchedAt.UTC()}, nil
 }
 
 func quant(n *big.Rat) Amount    { v, _ := ledger.Quantize(n); return v }
@@ -91,14 +95,14 @@ type Tier struct {
 	Rate     Amount `json:"rate"`
 }
 type Settings struct {
-	OperatorID        string    `json:"operator_id" gorm:"primaryKey"`
-	Tiers             []Tier    `json:"tiers" gorm:"type:jsonb;serializer:json"`
-	Currencies        []string  `json:"currencies" gorm:"type:jsonb;serializer:json"`
-	Instructions      string    `json:"instructions"`
-	WithdrawalMinimum Amount    `json:"withdrawal_minimum"`
-	Version           int64     `json:"version"`
-	UpdatedBy         string    `json:"-"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	OperatorID        string          `json:"operator_id" gorm:"primaryKey"`
+	Tiers             []Tier          `json:"tiers" gorm:"type:jsonb;serializer:json"`
+	Currencies        []string        `json:"currencies" gorm:"type:jsonb;serializer:json"`
+	Methods           []PaymentMethod `json:"methods" gorm:"type:jsonb;serializer:json"`
+	WithdrawalMinimum Amount          `json:"withdrawal_minimum"`
+	Version           int64           `json:"version"`
+	UpdatedBy         string          `json:"-"`
+	UpdatedAt         time.Time       `json:"updated_at"`
 }
 
 func (Settings) TableName() string { return "atg_settings" }
@@ -122,12 +126,12 @@ func (s *Service) Settings(ctx context.Context, tx *gorm.DB, id string) (Setting
 	var v Settings
 	err := tx.WithContext(ctx).Take(&v, "operator_id=?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return Settings{OperatorID: id, Tiers: []Tier{}, Currencies: []string{"USD"}}, nil
+		return Settings{OperatorID: id, Tiers: []Tier{}, Methods: []PaymentMethod{}, Currencies: []string{"USD"}}, nil
 	}
 	return v, err
 }
 func (s *Service) SaveSettings(ctx context.Context, tx *gorm.DB, id, actor string, in Settings) (Settings, error) {
-	if !validateTiers(in.Tiers) || len(in.Currencies) == 0 || len(in.Currencies) > 50 || !textOK(in.Instructions, 2000) || in.WithdrawalMinimum.Sign() < 0 || !in.WithdrawalMinimum.Valid() {
+	if !validateTiers(in.Tiers) || len(in.Currencies) == 0 || len(in.Currencies) > 50 || in.WithdrawalMinimum.Sign() < 0 || !in.WithdrawalMinimum.Valid() {
 		return Settings{}, ErrInvalid
 	}
 	if in.Tiers == nil {
@@ -157,6 +161,9 @@ func (s *Service) SaveSettings(ctx context.Context, tx *gorm.DB, id, actor strin
 		if in.Version != current.Version {
 			return ErrConflict
 		}
+		if err = s.prepareMethods(&in, current); err != nil {
+			return err
+		}
 		in.OperatorID, in.UpdatedBy, in.UpdatedAt = id, actor, time.Now().UTC()
 		in.Version++
 		if current.Version == 0 {
@@ -180,6 +187,19 @@ type Price struct {
 	TierSubtotal Amount    `json:"tier_subtotal"`
 	Concession   Amount    `json:"concession"`
 	Segments     []Segment `json:"segments"`
+}
+
+// TrialPrice uses the checkout calculation without issuing a quote, touching
+// inventory or writing the proposed sales settings.
+func (s *Service) TrialPrice(ctx context.Context, tiers []Tier, currency string, quantity Amount) (Price, error) {
+	if !validateTiers(tiers) || !positive(quantity) {
+		return Price{}, ErrInvalid
+	}
+	fx, err := s.conversion(ctx, currency)
+	if err != nil {
+		return Price{}, err
+	}
+	return calculate(tiers, fx, quantity, ledger.Zero(), ledger.Zero())
 }
 
 func calculate(tiers []Tier, fx Conversion, qty, money, concession Amount) (Price, error) {

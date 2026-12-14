@@ -15,7 +15,7 @@ async function api(page: Page, session: unknown) {
     else if (path === "/api/v1/auth/me") data = session;
     else if (["/api/v1/public/model-pools", "/api/v1/me/model-pools"].includes(path)) data = { items: [{ id: "00000000-0000-0000-0000-000000000001", name: "Test Pool", description: "Pool for standard API access." }] };
     else if (["/api/v1/public/models", "/api/v1/me/models"].includes(path)) data = { items: models };
-    else if (path === "/api/v1/me/credits") data = { customer_atg: { available: "1248.7506", held: "0.03", purchased_remaining: "1000", gift_remaining: "248.7506",converted_remaining:"0",external_remaining:"0" }, commission_atg:{available:"12.5",held:"0",balance:"12.5"} };
+    else if (path === "/api/v1/me/credits") data = { customer_atg: { available: "1248.7506", held: "0.03", ordinary_remaining: "1248.7806",external_remaining:"0" }, commission_atg:{settled:"0",available:"12.5",held:"0",balance:"12.5"} };
     else if (path === "/api/v1/me/requests") data = { items: [{ id: "request-visual", model_id: "chat-pro", key_name: "我的开发应用", status: "completed", charged_atg: "0.0235", held_atg: "0", created_at: "2026-10-20T08:00:00Z" }] };
     else if (path.startsWith(`/api/v1/operators/${operator.id}/`)) data = pageResource;
     return route.fulfill({ json: data });

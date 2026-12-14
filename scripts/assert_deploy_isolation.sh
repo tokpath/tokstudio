@@ -32,6 +32,9 @@ grep -qF 'secrets.TOKEN_DEPLOY_SSH_KEY' .github/workflows/deploy.yml || fail "de
 grep -qF 'host: ${{ secrets.ALIYUN_HOST }}' .github/workflows/deploy.yml || fail "deploy.yml host is not secrets.ALIYUN_HOST"
 pass "deploy-token pins host and key to secrets"
 
+if grep -E 'docker[[:space:]]+(system|volume|image|builder|buildx|container|network)[[:space:]]+prune' .github/workflows/deploy.yml scripts/deploy_token.sh; then
+  fail "preview deployment must not prune the shared host"
+fi
 grep -qF 'group: deploy-token' .github/workflows/deploy.yml || fail "deploy.yml concurrency"
 if grep -qF 'group: deploy-grok' .github/workflows/deploy.yml; then
   fail "deploy-token must not use deploy-grok concurrency"

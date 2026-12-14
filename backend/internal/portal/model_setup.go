@@ -27,12 +27,13 @@ func (a *Application) modelSettingsResource(c *gin.Context, p gin.H, base string
 	p["description"] = "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 补充模型参考价与计费单位。可分别设置自动同步间隔，失败时保留上次成功的数据。"
 	p["summary"] = []gin.H{{"label": "Bifrost Core", "value": bifrostDependencyVersion("core")}, {"label": "Bifrost Framework", "value": bifrostDependencyVersion("framework")}}
 	bifrost := entity("platform", modelReferenceStatus(settings.SyncRequested, settings.LastSuccessAt, settings.LastError), int64(settings.Version), settings)
-	modelFeedPresentation(bifrost, "Bifrost", "https://getbifrost.ai/datasheet", settings.SheetVersion, "sync", "set_sync_interval")
+	modelFeedPresentation(bifrost, settings.NextSyncAt(), "Bifrost", "https://getbifrost.ai/datasheet", settings.SheetVersion, "sync", "set_sync_interval")
 	modelsDev := entity("models.dev", modelReferenceStatus(directory.SyncRequested, directory.LastSuccessAt, directory.LastError), 0, directory)
-	modelFeedPresentation(modelsDev, "models.dev", modelpricing.ModelsDevSourceURL, directory.Version, "sync_directory", "set_directory_interval")
+	modelFeedPresentation(modelsDev, directory.NextSyncAt(), "models.dev", modelpricing.ModelsDevSourceURL, directory.Version, "sync_directory", "set_directory_interval")
 	p["items"] = []any{bifrost, modelsDev}
 	p["columns"] = []gin.H{
 		col("last_success_at", "上次成功同步", "datetime"),
+		col("next_sync_at", "下次同步", "datetime"),
 		col("last_attempt_at", "最近尝试", "datetime"),
 		col("sync_interval_hours", "自动同步间隔（小时）", "text"),
 		col("version_label", "数据版本", "text"),
@@ -47,12 +48,15 @@ func (a *Application) modelSettingsResource(c *gin.Context, p gin.H, base string
 	a.resourceResponse(c, p)
 }
 
-func modelFeedPresentation(row gin.H, name, sourceURL, version string, actions ...string) {
+func modelFeedPresentation(row gin.H, next time.Time, name, sourceURL, version string, actions ...string) {
 	row["allowed_actions"] = actions
 	fields := row["values"].(gin.H)
 	fields["name"], fields["identity"], fields["source_url"] = name, sourceURL, sourceURL
 	fields["version_label"] = version[:min(len(version), 12)]
 	fields["sync_note"] = fields["last_error"]
+	if !next.IsZero() {
+		fields["next_sync_at"] = next
+	}
 }
 
 func modelSyncIntervalOperation(path, action string, hours int, version uint64) operation {

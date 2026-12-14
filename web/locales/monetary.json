@@ -1,20 +1,4 @@
 {
-  "预约基础规则：每 1 {currency} 对应 {ratio} ATG，将于预约时间生效。": {
-    "en": "Scheduled base rules: 1 {currency} equals {ratio} ATG, effective at the scheduled time.",
-    "ja": "予約済みの基準規則：1 {currency} は {ratio} ATG に相当し、予約時刻に発効します。",
-    "ru": "Запланированные базовые правила: 1 {currency} соответствует {ratio} ATG; они вступят в силу в назначенное время.",
-    "hi": "निर्धारित आधार नियम: 1 {currency} बराबर {ratio} ATG, निर्धारित समय पर प्रभावी।",
-    "ms": "Peraturan asas dijadualkan: 1 {currency} bersamaan {ratio} ATG, berkuat kuasa pada masa dijadualkan.",
-    "th": "กฎพื้นฐานที่กำหนดไว้: 1 {currency} เท่ากับ {ratio} ATG มีผลตามเวลาที่กำหนด"
-  },
-  "money:{currency,amount}、settlement_amount、settlement_evidence；跨币填写本笔真实交易对应的清偿清算金额，原merchant/order由服务器解析。": {
-    "en": "money:{currency,amount}, settlement_amount, settlement_evidence. For different currencies, enter the verified obligation amount settled by this transaction. The server resolves the original merchant/order.",
-    "ja": "money:{currency,amount}、settlement_amount、settlement_evidence。異通貨では今回の実取引に対応する確認済み弁済額を入力します。元の merchant/order はサーバーで特定します。",
-    "ru": "money:{currency,amount}, settlement_amount, settlement_evidence. При разных валютах укажите подтверждённую сумму обязательства, погашенную этой транзакцией. Исходные merchant/order определяет сервер.",
-    "hi": "money:{currency,amount}, settlement_amount, settlement_evidence। अलग मुद्राओं के लिए इस लेनदेन से निपटाई गई सत्यापित दायित्व राशि दर्ज करें। सर्वर मूल व्यापारी/ऑर्डर निर्धारित करता है।",
-    "ms": "money:{currency,amount}, settlement_amount, settlement_evidence. Untuk mata wang berbeza, masukkan jumlah tanggungjawab yang disahkan diselesaikan oleh transaksi ini. Pelayan menentukan merchant/order asal.",
-    "th": "money:{currency,amount}, settlement_amount, settlement_evidence สำหรับสกุลเงินที่ต่างกัน ให้กรอกยอดภาระที่ตรวจสอบแล้วว่าชำระด้วยธุรกรรมนี้ เซิร์ฟเวอร์กำหนด merchant/order เดิม"
-  },
   "账单币种": {
     "en": "Invoice currency",
     "ja": "請求書通貨",
@@ -55,14 +39,6 @@
     "ms": "Akaun penerimaan",
     "th": "บัญชีรับเงิน"
   },
-  "结算币种": {
-    "en": "Settlement currency",
-    "ja": "決済通貨",
-    "ru": "Валюта расчётов",
-    "hi": "निपटान मुद्रा",
-    "ms": "mata wang penyelesaian",
-    "th": "สกุลเงินที่ใช้ชำระบัญชี"
-  },
   "待核实结算金额": {
     "en": "Awaiting settlement confirmation",
     "ja": "決済額の確認待ち",
@@ -70,14 +46,6 @@
     "hi": "निपटान पुष्टि लंबित",
     "ms": "Menunggu pengesahan penyelesaian",
     "th": "รอยืนยันยอดชำระบัญชี"
-  },
-  "每 1 {currency} = {ratio} ATG（版本 {version}）": {
-    "en": "1 {currency} = {ratio} ATG (version {version})",
-    "ja": "1 {currency} = {ratio} ATG（バージョン {version}）",
-    "ru": "1 {currency} = {ratio} ATG (версия {version})",
-    "hi": "1 {currency} = {ratio} ATG (संस्करण {version})",
-    "ms": "1 {currency} = {ratio} ATG (versi {version})",
-    "th": "1 {currency} = {ratio} ATG (เวอร์ชัน {version})"
   },
   "供应商实际账单": {
     "en": "Actual supplier bill",
@@ -87,22 +55,6 @@
     "ms": "Bil pembekal sebenar",
     "th": "ใบแจ้งหนี้จริงของผู้ให้บริการ"
   },
-  "结算币种（ISO 代码）": {
-    "en": "Settlement currency (ISO code)",
-    "ja": "決済通貨（ISO コード）",
-    "ru": "Валюта расчётов (код ISO)",
-    "hi": "निपटान मुद्रा (ISO कोड)",
-    "ms": "mata wang penyelesaian (kod ISO)",
-    "th": "สกุลเงินที่ใช้ชำระบัญชี (รหัส ISO)"
-  },
-  "请再次确认：{currency}，每 1 单位购买 {ratio} ATG，生效于：": {
-    "en": "Confirm again: {currency}, {ratio} ATG per unit, effective at:",
-    "ja": "再確認：{currency}、1 単位あたり {ratio} ATG、発効日時：",
-    "ru": "Подтвердите ещё раз: {currency}, {ratio} ATG за единицу, вступает в силу:",
-    "hi": "फिर पुष्टि करें: {currency}, प्रति इकाई {ratio} ATG, प्रभावी समय:",
-    "ms": "Sahkan semula: {currency}, {ratio} ATG seunit, berkuat kuasa pada:",
-    "th": "ยืนยันอีกครั้ง: {currency}, {ratio} ATG ต่อหน่วย มีผลเมื่อ:"
-  },
   "返回修改": {
     "en": "Back to edit",
     "ja": "編集に戻る",
@@ -110,54 +62,6 @@
     "hi": "संपादन पर लौटें",
     "ms": "Kembali untuk mengedit",
     "th": "กลับไปแก้ไข"
-  },
-  "每 1 {currency} 购买 {ratio} ATG；赠送按本单金额分段累加，不跨订单累计。": {
-    "en": "1 {currency} purchases {ratio} ATG. Bonuses accumulate by tier within this order only.",
-    "ja": "1 {currency} で {ratio} ATG を購入します。特典はこの注文の金額を段階別に累計し、注文間では累計しません。",
-    "ru": "1 {currency} позволяет купить {ratio} ATG. Бонусы суммируются по ступеням только в рамках этого заказа.",
-    "hi": "1 {currency} से {ratio} ATG खरीदा जाता है। बोनस केवल इसी ऑर्डर के भीतर स्तरों के अनुसार जुड़ता है।",
-    "ms": "1 {currency} membeli {ratio} ATG. Bonus terkumpul mengikut peringkat dalam pesanan ini sahaja.",
-    "th": "1 {currency} ซื้อได้ {ratio} ATG โบนัสสะสมตามขั้นภายในคำสั่งซื้อนี้เท่านั้น"
-  },
-  "每 1 {currency} 购买 {ratio} ATG。赠送只计算落在本阶区间的金额，填 1 表示 1%，最后一阶没有上限。": {
-    "en": "1 {currency} purchases {ratio} ATG. A tier’s bonus applies only to the amount within that tier. Enter 1 for 1%; the final tier has no upper limit.",
-    "ja": "1 {currency} で {ratio} ATG を購入します。特典は各段階の範囲内の金額にのみ適用され、1 は 1% を表します。最終段階に上限はありません。",
-    "ru": "1 {currency} позволяет купить {ratio} ATG. Бонус ступени применяется только к сумме в её диапазоне. Введите 1 для 1%; последняя ступень не ограничена сверху.",
-    "hi": "1 {currency} से {ratio} ATG खरीदा जाता है। स्तर का बोनस केवल उसी स्तर की राशि पर लागू होता है। 1% के लिए 1 दर्ज करें; अंतिम स्तर की ऊपरी सीमा नहीं है।",
-    "ms": "1 {currency} membeli {ratio} ATG. Bonus sesuatu peringkat hanya terpakai kepada jumlah dalam peringkat itu. Masukkan 1 untuk 1%; peringkat akhir tiada had atas.",
-    "th": "1 {currency} ซื้อได้ {ratio} ATG โบนัสของแต่ละขั้นใช้เฉพาะยอดในขั้นนั้น กรอก 1 สำหรับ 1% ขั้นสุดท้ายไม่มีขีดจำกัดสูงสุด"
-  },
-  "ATG 基础比例必须大于 0。": {
-    "en": "The base ATG rate must be greater than zero.",
-    "ja": "ATG 基準比率は 0 より大きくする必要があります。",
-    "ru": "Базовое соотношение ATG должно быть больше нуля.",
-    "hi": "आधार ATG दर शून्य से अधिक होनी चाहिए।",
-    "ms": "Kadar asas ATG mesti melebihi sifar.",
-    "th": "อัตรา ATG พื้นฐานต้องมากกว่าศูนย์"
-  },
-  "时间按当前设备时区 {timezone} 输入，保存为统一时刻。": {
-    "en": "Enter the time in your device time zone, {timezone}; it is saved as one universal instant.",
-    "ja": "現在の端末のタイムゾーン {timezone} で入力してください。同じ時刻として保存されます。",
-    "ru": "Введите время в часовом поясе устройства {timezone}; оно сохраняется как единый момент времени.",
-    "hi": "अपने उपकरण के समय क्षेत्र {timezone} में समय दर्ज करें; यह एक सार्वभौमिक समय बिंदु के रूप में सहेजा जाता है।",
-    "ms": "Masukkan masa dalam zon waktu peranti anda, {timezone}; ia disimpan sebagai satu masa sejagat.",
-    "th": "กรอกเวลาในเขตเวลาของอุปกรณ์ {timezone} ระบบบันทึกเป็นเวลาสากลเดียวกัน"
-  },
-  "清算币种和 ATG 基础比例已正式生效，永久锁定；暂停营业也不能修改。": {
-    "en": "The settlement currency and ATG base ratio are effective and permanently locked. Pausing business does not unlock them.",
-    "ja": "決済通貨と ATG 基本比率は発効済みで永久に固定されています。営業を停止しても変更できません。",
-    "ru": "Расчётная валюта и базовое соотношение ATG вступили в силу и заблокированы навсегда. Приостановка работы не снимает блокировку.",
-    "hi": "निपटान मुद्रा और ATG आधार अनुपात प्रभावी और स्थायी रूप से लॉक हैं। व्यवसाय रोकने से वे अनलॉक नहीं होते।",
-    "ms": "mata wang penyelesaian dan nisbah asas ATG berkuat kuasa dan dikunci secara kekal. Menjeda perniagaan tidak membuka kuncinya.",
-    "th": "สกุลเงินที่ใช้ชำระบัญชีและอัตราพื้นฐาน ATG มีผลและล็อกถาวรแล้ว การหยุดธุรกิจไม่ปลดล็อก"
-  },
-  "全系统清算币种和 ATG 基础比例尚未正式生效，请由平台负责人完成营业前设置。": {
-    "en": "The system settlement currency and ATG base ratio are not effective yet. The platform owner must complete the pre-opening setup.",
-    "ja": "システム全体の決済通貨と ATG 基本比率はまだ発効していません。プラットフォーム責任者が営業開始前の設定を完了してください。",
-    "ru": "Расчётная валюта системы и базовое соотношение ATG ещё не вступили в силу. Владелец платформы должен завершить настройки до начала работы.",
-    "hi": "सिस्टम निपटान मुद्रा और ATG आधार अनुपात अभी प्रभावी नहीं हैं। प्लेटफ़ॉर्म स्वामी को खोलने से पहले का सेटअप पूरा करना होगा।",
-    "ms": "mata wang penyelesaian sistem dan nisbah asas ATG belum berkuat kuasa. Pemilik platform mesti melengkapkan persediaan sebelum pembukaan.",
-    "th": "สกุลเงินที่ใช้ชำระบัญชีของระบบและอัตราพื้นฐาน ATG ยังไม่มีผล เจ้าของแพลตฟอร์มต้องตั้งค่าก่อนเปิดธุรกิจให้เสร็จ"
   },
   "尚未启用": {
     "en": "Not enabled",
@@ -255,22 +159,6 @@
     "ms": "Pengeluaran",
     "th": "การถอนเงิน"
   },
-  "收款银行地址": {
-    "en": "Recipient bank address",
-    "ja": "受取銀行の住所",
-    "ru": "Адрес банка получателя",
-    "hi": "प्राप्तकर्ता बैंक पता",
-    "ms": "Alamat bank penerima",
-    "th": "ที่อยู่ธนาคารผู้รับ"
-  },
-  "补充汇款资料": {
-    "en": "Additional transfer details",
-    "ja": "追加の送金情報",
-    "ru": "Дополнительные реквизиты перевода",
-    "hi": "अतिरिक्त हस्तांतरण विवरण",
-    "ms": "Butiran pemindahan tambahan",
-    "th": "รายละเอียดการโอนเพิ่มเติม"
-  },
   "请检查输入内容。": {
     "en": "Please check your input.",
     "ja": "入力内容を確認してください。",
@@ -279,14 +167,6 @@
     "ms": "Sila semak maklumat yang dimasukkan.",
     "th": "โปรดตรวจสอบข้อมูลที่กรอก"
   },
-  "请填写有效的三位 ISO 结算币种代码。": {
-    "en": "Enter a valid three-letter ISO settlement currency code.",
-    "ja": "有効な3文字のISO決済通貨コードを入力してください。",
-    "ru": "Введите действительный трёхбуквенный код ISO для валюты расчётов.",
-    "hi": "निपटान मुद्रा का मान्य तीन-अक्षर वाला ISO कोड दर्ज करें।",
-    "ms": "Masukkan kod ISO tiga huruf yang sah untuk mata wang penyelesaian.",
-    "th": "กรอกรหัส ISO สามตัวอักษรที่ถูกต้องของสกุลเงินที่ใช้ชำระบัญชี"
-  },
   "请选择生效时间。": {
     "en": "Choose when the settings take effect.",
     "ja": "適用日時を選択してください。",
@@ -294,46 +174,6 @@
     "hi": "सेटिंग लागू होने का समय चुनें।",
     "ms": "Pilih masa tetapan mula berkuat kuasa.",
     "th": "เลือกเวลาที่การตั้งค่าจะเริ่มมีผล"
-  },
-  "生效时间过近，请选择稍后的时间。": {
-    "en": "The effective time is too close. Choose a later time.",
-    "ja": "適用時刻が近すぎます。もう少し先の時刻を選択してください。",
-    "ru": "Время вступления в силу слишком близко. Выберите более позднее время.",
-    "hi": "लागू होने का समय बहुत नज़दीक है। थोड़ा बाद का समय चुनें।",
-    "ms": "Masa kuat kuasa terlalu hampir. Pilih masa yang lebih lewat.",
-    "th": "เวลาเริ่มมีผลใกล้เกินไป โปรดเลือกเวลาที่ช้ากว่านี้"
-  },
-  "ATG 比例须为正数，整数最多 20 位，小数最多 18 位。": {
-    "en": "The ATG ratio must be positive, with up to 20 integer digits and 18 decimal places.",
-    "ja": "ATG比率は正の数で、整数部は20桁、小数部は18桁までです。",
-    "ru": "Коэффициент ATG должен быть положительным, до 20 цифр до запятой и до 18 после.",
-    "hi": "ATG अनुपात धनात्मक होना चाहिए। पूर्णांक भाग में अधिकतम 20 और दशमलव भाग में अधिकतम 18 अंक रखें।",
-    "ms": "Nisbah ATG mestilah positif, dengan sehingga 20 digit integer dan 18 tempat perpuluhan.",
-    "th": "อัตราส่วน ATG ต้องเป็นจำนวนบวก โดยมีส่วนจำนวนเต็มไม่เกิน 20 หลักและทศนิยมไม่เกิน 18 ตำแหน่ง"
-  },
-  "金额过小，换算后不足最小 ATG 单位。": {
-    "en": "The amount converts to less than the smallest ATG unit.",
-    "ja": "金額が小さく、換算後にATGの最小単位に達しません。",
-    "ru": "Сумма после пересчёта меньше минимальной единицы ATG.",
-    "hi": "बदलने पर राशि ATG की सबसे छोटी इकाई से कम होती है।",
-    "ms": "Jumlah selepas penukaran lebih kecil daripada unit ATG minimum.",
-    "th": "ยอดเงินเมื่อแปลงแล้วน้อยกว่าหน่วย ATG ที่เล็กที่สุด"
-  },
-  "按售价自动计算，每 1 {currency} 购买 {ratio} ATG。": {
-    "en": "Calculated from the package price at {ratio} ATG per 1 {currency}.",
-    "ja": "販売価格から自動計算します。1 {currency} あたり {ratio} ATGです。",
-    "ru": "Рассчитывается по цене пакета из расчёта {ratio} ATG за 1 {currency}.",
-    "hi": "पैकेज की कीमत से, हर 1 {currency} पर {ratio} ATG की दर से गणना होती है।",
-    "ms": "Dikira daripada harga pakej pada kadar {ratio} ATG bagi setiap 1 {currency}.",
-    "th": "คำนวณจากราคาขายแพ็กเกจในอัตรา {ratio} ATG ต่อ 1 {currency}"
-  },
-  "本笔收款原币为 {currency}。确认没有收款方费用时，请填写 0。": {
-    "en": "The original receipt currency is {currency}. Enter 0 when you have confirmed the recipient paid no fee.",
-    "ja": "この入金の元の通貨は {currency} です。受取側の手数料が発生していないと確認した場合は 0 を入力してください。",
-    "ru": "Исходная валюта поступления — {currency}. Введите 0, если подтверждено отсутствие комиссии получателя.",
-    "hi": "इस प्राप्ति की मूल मुद्रा {currency} है। प्राप्तकर्ता का कोई शुल्क न होने की पुष्टि होने पर 0 दर्ज करें।",
-    "ms": "Mata wang asal terimaan ini ialah {currency}. Masukkan 0 jika disahkan penerima tidak dikenakan fi.",
-    "th": "สกุลเงินเดิมของยอดรับนี้คือ {currency} กรอก 0 เมื่อยืนยันแล้วว่าผู้รับไม่เสียค่าธรรมเนียม"
   },
   " 本次申请金额 {amount} {currency}。": {
     "en": " Requested amount: {amount} {currency}.",

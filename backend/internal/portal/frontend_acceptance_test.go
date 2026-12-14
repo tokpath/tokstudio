@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
 
@@ -92,7 +94,12 @@ func TestExternalFrontendAcceptanceServer(t *testing.T) {
 	}
 	personas := map[string]any{}
 	if os.Getenv("TOKENHUB_SIMULATION") == "1" {
-		personas["operators"] = f.seedOperatorSimulation(t, lab)
+		personas["playground"] = map[string]string{
+			"tool":    f.configureLabModel(t, catalog.DefaultModelPoolID, lab, "test-tool"),
+			"image":   f.configureLabModel(t, catalog.DefaultModelPoolID, lab, "test-image", modelruntime.Image),
+			"failure": f.configureLabModel(t, catalog.DefaultModelPoolID, lab, "test-503"),
+		}
+		personas["operators"] = f.seedOperatorSimulation(t, model, child.Operator.ID)
 		personas["platform"] = f.seedPlatformSimulation(t, lab)
 	}
 	mailboxFile := filepath.Join(filepath.Dir(ready), "mailbox.json")

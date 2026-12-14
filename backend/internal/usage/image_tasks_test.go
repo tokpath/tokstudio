@@ -200,8 +200,8 @@ func TestPostgresAsyncImageChargesOnlyRecoverableOriginalResult(t *testing.T) {
 				t.Fatalf("missing image was not closed as unavailable: %s %v", done.Reason, readErr)
 			}
 			var attempt AttemptRecord
-			if err = f.db.Take(&attempt, "request_id=? AND request_accepted_at=?", r.ID, r.AcceptedAt).Error; err != nil || attempt.CostStatus != "manual" {
-				t.Fatalf("unexpected automatic costing: %+v %v", attempt.CostStatus, err)
+			if err = f.db.Take(&attempt, "request_id=? AND request_accepted_at=?", r.ID, r.AcceptedAt).Error; err != nil || attempt.CompletedAt == nil {
+				t.Fatalf("image attempt outcome missing: %v", err)
 			}
 			if err = f.s.RunImageTask(f.ctx, r); err != nil || calls != 1 {
 				t.Fatalf("original image was generated again: %d %v", calls, err)

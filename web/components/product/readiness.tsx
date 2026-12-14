@@ -5,7 +5,7 @@ import { z } from "zod";
 import { useI18n } from "@/components/i18n";
 import { canReadResource } from "@/lib/navigation";
 
-export const ReadinessRequirementSchema = z.object({ code: z.string(), description: z.string(), ready: z.boolean(), resource: z.string().optional(), action_hint: z.string().optional() });
+const ReadinessRequirementSchema = z.object({ code: z.string(), description: z.string(), ready: z.boolean(), resource: z.string().optional(), action_hint: z.string().optional() });
 export const ReadinessSchema = z.array(z.object({ feature: z.string(), requirements: z.array(ReadinessRequirementSchema) }));
 
 export function ReadinessAction({ requirement, workspace, operatorID, label = "去配置" }: {

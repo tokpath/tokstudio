@@ -7,16 +7,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
-	"gorm.io/driver/postgres"
+	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 // The helper runs as a separate OS process and attaches only to the parent
@@ -27,20 +23,7 @@ func TestJobWorkerProcessHelper(t *testing.T) {
 		t.Skip("private subprocess helper")
 	}
 	schema := os.Getenv("TOKENHUB_JOB_CRASH_SCHEMA")
-	if !regexp.MustCompile(`^infra_[0-9a-f]{32}$`).MatchString(schema) {
-		t.Fatal("isolated parent test schema required")
-	}
-	cfg, err := pgx.ParseConfig(os.Getenv("TOKENHUB_DATABASE_URL"))
-	if err != nil {
-		t.Fatal("invalid isolated test connection")
-	}
-	cfg.RuntimeParams["search_path"] = schema
-	conn := stdlib.OpenDB(*cfg)
-	defer conn.Close()
-	gdb, err := gorm.Open(postgres.New(postgres.Config{Conn: conn}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	gdb := dbtest.Attach(t, schema)
 	s := New(gdb)
 	owner := "process-" + mode
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -65,7 +48,7 @@ func TestJobWorkerProcessHelper(t *testing.T) {
 		return tx.Exec(`INSERT INTO crash_effects(job_id) VALUES (?) ON CONFLICT DO NOTHING`, job.ID).Error
 	}
 	if mode == "complete" {
-		if err = gdb.Transaction(func(tx *gorm.DB) error {
+		if err := gdb.Transaction(func(tx *gorm.DB) error {
 			if err := write(tx); err != nil {
 				return err
 			}
@@ -76,13 +59,13 @@ func TestJobWorkerProcessHelper(t *testing.T) {
 		return
 	}
 	if mode == "effect_committed" {
-		if err = gdb.Transaction(write); err != nil {
+		if err := gdb.Transaction(write); err != nil {
 			t.Fatal(err)
 		}
 	} else if mode == "uncommitted" {
 		tx := gdb.Begin()
 		defer tx.Rollback()
-		if err = write(tx); err != nil {
+		if err := write(tx); err != nil {
 			t.Fatal(err)
 		}
 	} else {

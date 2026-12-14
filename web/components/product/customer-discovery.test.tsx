@@ -4,7 +4,7 @@ import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { afterEach,expect,it,vi } from "vitest";
 import { I18nProvider } from "@/components/i18n";
 import { type Locale } from "@/lib/i18n";
-import type { Model,Plan } from "@/lib/contracts";
+import type { Model } from "@/lib/contracts";
 import { activityShareURL } from "./customer-discovery";
 import { ConnectionGuide,CustomerModels,ModelCatalog,PublicPoolModelCatalog } from "./customer-models";
 import { Playground } from "./playground";
@@ -17,9 +17,6 @@ const models: Model[] = [
   { id: "paused-model", name: "Paused model", capabilities: ["image"], status: "disabled", prices: [] },
 ];
 const fixturePool = { id: "fixture-pool", name: "Production pool", description: "Customer-visible pool description" };
-const plan: Plan = { id: "plan-one", name: "Synthetic plan", price_money: "10", purchase_atg: "100", gift_atg: "20", validity: "month", auto_renew_available: false, status: "active", version: 1 };
-const referral = { invite_code: "ORIG01", invite_url: "https://brand.example.test/register?invite=ORIG01", direct_count: 3, indirect_count: 1, qualified: true, function_status: "active", confirmed_money: "10", pending_money: "2", threshold_money: "10", direct_rate: "0.3", indirect_rate: "0.1" };
-const page = { title: "", description: "", items: [], columns: [], operations: [], row_operations: [] };
 const response = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
 function show(component: React.ReactNode, locale: Locale = "zh") { const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return { ...render(<I18nProvider initialLocale={locale}><QueryClientProvider client={cache}>{component}</QueryClientProvider></I18nProvider>), cache }; }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); scenario.customer = true; window.history.replaceState({}, "", "/"); });
@@ -74,21 +71,28 @@ it("distinguishes text and image cache reads on the public price card and planne
 });
 
 it("lets customers compare public pool descriptions before loading a scoped catalog", async () => {
-  const experiment = { id: "experiment-pool", name: "Experiment pool", description: "Early access with separate prices" };
+  const experiment = { id: "experiment-pool", name: "Experiment pool", description: "Early access with separate prices", models:["selected/model"], capabilities:{"selected/model":["chat","image"]} };
   const fetch = vi.fn(async (path: string) => response({ items: path.endsWith("/model-pools") ? [fixturePool, experiment] : models }));
   vi.stubGlobal("fetch", fetch);
   show(<PublicPoolModelCatalog />);
   const pick = await screen.findByRole("button", { name: experiment.name });
   expect(screen.getByText(fixturePool.description)).toBeTruthy();
   expect(screen.getByText(experiment.description)).toBeTruthy();
+  const capability = within(screen.getByLabelText("跨池筛选能力"));
+  expect(capability.getByRole<HTMLOptionElement>("option", { name: "文本对话" }).value).toBe("chat");
+  expect(capability.getByRole<HTMLOptionElement>("option", { name: "图像生成" }).value).toBe("image");
   expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/v1/public/model-pools"]);
   fireEvent.click(pick);
   const link = (await screen.findAllByRole("link", { name: "接入此模型" }))[0];
   expect(link.getAttribute("href")).toBe(`/workspace/models?model=selected%2Fmodel&pool_id=${experiment.id}`);
   expect(new URLSearchParams(window.location.search).get("pool_id")).toBe(experiment.id);
   expect(screen.queryByText(fixturePool.description)).toBeNull();
+  expect(screen.queryByLabelText("跨池搜索模型")).toBeNull();
+  expect(screen.getByLabelText("搜索模型")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "切换模型池" }));
   expect(screen.getByText(fixturePool.description)).toBeTruthy();
+  expect(screen.queryByLabelText("搜索模型")).toBeNull();
+  expect(screen.getByLabelText("跨池搜索模型")).toBeTruthy();
 });
 
 it("keeps separate denominators when the main billing meters differ", () => {
@@ -128,8 +132,8 @@ it("keeps the model Key drawer and selection through an unknown result and exact
   fireEvent.click(within(editor).getByRole("button", { name: "创建 Key", exact: true }));
   await screen.findByRole("button", { name: "重试本次操作" });
   expect(catalogActions.every(button => button.disabled)).toBe(true);
-  expect(within(editor).getByRole<HTMLButtonElement>("button", { name: "关闭办理面板" }).disabled).toBe(true);
-  fireEvent.keyDown(document, { key: "Escape" });
+  expect(within(editor).getByRole<HTMLButtonElement>("button", { name: "关闭办理面板" }).disabled).toBe(false);
+
   expect(screen.getByRole("dialog", { name: "创建新的 API Key" })).toBe(editor);
   act(() => { cache.setQueriesData({ queryKey: ["customer-models", `/api/v1/me/models?pool_id=${fixturePool.id}`] }, { items: models.slice(1) }); });
   expect(screen.getByLabelText("名称", { exact: true }).matches(":disabled")).toBe(true);

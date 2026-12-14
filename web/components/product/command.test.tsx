@@ -43,7 +43,7 @@ it("also refreshes the active resource in the current staff workspace", async ()
   cache.setQueryData<Session>(["session"], {
     kind: "staff",
     staff: { id: "staff", email: "staff@example.test", display_name: "Staff" },
-    workspaces: ["one", "two"].map(id => ({ operator: { id, name: id, kind: "oem", brand_id: "brand" }, permissions: ["*"], can_manage_monetary: false })),
+    workspaces: ["one", "two"].map(id => ({ operator: { id, name: id, kind: "oem", brand_id: "brand" }, permissions: ["*"] })),
   });
   const readCurrent = vi.fn(async () => "updated");
   const readUnrelated = vi.fn(async () => "updated");

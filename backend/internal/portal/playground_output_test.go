@@ -304,3 +304,22 @@ func TestPostgresPlaygroundImagePreviewAndOriginalResult(t *testing.T) {
 		mustPlaygroundError(t, status, failure, http.StatusGone, "result_unavailable")
 	}
 }
+
+func TestToolPreviewPreservesArgumentsAndSeparatesCallIDs(t *testing.T) {
+	for _, tc := range []struct {
+		op   modelruntime.Operation
+		data string
+	}{
+		{modelruntime.Chat, `{"choices":[{"message":{"content":null,"tool_calls":[{"id":"local-1","function":{"name":"now","arguments":"{}"}},{"id":"local-2","function":{"name":"later","arguments":{"id":123456789123456789}}}]}}]}`},
+		{modelruntime.Responses, `{"response":{"output":[{"type":"function_call","id":"event","call_id":"local-1","name":"now","arguments":"{}"},{"type":"function_call","call_id":"local-2","name":"later","arguments":"{\"id\":123456789123456789}"}]}}`},
+		{modelruntime.Messages, `{"content":[{"type":"tool_use","id":"local-1","name":"now","input":{}},{"type":"tool_use","id":"local-2","name":"later","input":{"id":123456789123456789}}]}`},
+	} {
+		result := playgroundOutput(tc.op, []byte(tc.data), 4, true)
+		fields := map[string]any{}
+		result.write(fields, "")
+		tools, ok := fields["tool_calls"].([]toolPreview)
+		if !ok || len(tools) != 2 || tools[0] != (toolPreview{"local-1", "now", "{}"}) || tools[1] != (toolPreview{"local-2", "later", `{"id":123456789123456789}`}) {
+			t.Fatalf("%v: %v", tc.op, fields)
+		}
+	}
+}

@@ -98,7 +98,7 @@ func TestExternalConcurrentCallingAndSalesSoak(t *testing.T) {
 	buy := func(ctx context.Context, key string) error {
 		return f.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			at := time.Now().UTC()
-			if _, err := f.l.IssueGrant(ctx, tx, ledger.GrantInput{OperatorID: f.operator, CustomerID: f.customer, OrderID: key, BusinessKey: key, ActorID: f.owner, Reason: "load", PaidMoney: d("1"), EffectiveAt: at, Sources: []ledger.GrantSource{{Kind: "paid", Amount: d("100")}}}); err != nil {
+			if _, err := f.l.IssueCredit(ctx, tx, ledger.CreditInput{OperatorID: f.operator, CustomerID: f.customer, ActorID: f.owner, BusinessKey: key, Reason: "load", SourceID: key, Kind: "paid", Amount: d("100")}); err != nil {
 				return err
 			}
 			return inc.RecordPurchase(ctx, tx, f.operator, f.customer, d("100"), at)

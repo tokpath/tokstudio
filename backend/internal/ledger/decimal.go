@@ -184,17 +184,3 @@ func Proportional(total Decimal, weights []Decimal) ([]Decimal, error) {
 	}
 	return out, nil
 }
-
-// CumulativeShare avoids drift when an order is consumed in many tiny pieces.
-func CumulativeShare(value, totalQuantity, consumedQuantity, alreadyPosted Decimal) (Decimal, *big.Rat, error) {
-	if value.Sign() < 0 || totalQuantity.Sign() <= 0 || consumedQuantity.Sign() < 0 || consumedQuantity.Cmp(totalQuantity) > 0 || alreadyPosted.Sign() < 0 {
-		return Zero(), nil, ErrAmount
-	}
-	exact := new(big.Rat).Mul(value.Rat(), new(big.Rat).Quo(consumedQuantity.Rat(), totalQuantity.Rat()))
-	target, rem := Quantize(exact)
-	delta := target.Sub(alreadyPosted)
-	if delta.Sign() < 0 {
-		return Zero(), nil, ErrAmount
-	}
-	return delta, rem, nil
-}

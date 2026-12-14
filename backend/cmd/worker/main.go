@@ -23,14 +23,14 @@ func main() {
 	}
 	cfg, err := portal.LoadConfig()
 	if err != nil {
-		panic(err)
+		panic(logx.ErrorMessage(err))
 	}
 	logger := logx.New(cfg.LogLevel, os.Stdout)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	telemetryShutdown, err := otelx.Setup(ctx, "tokenhub-worker", cfg.OTELEndpoint)
 	if err != nil {
-		logger.Fatal().Err(err).Msg("telemetry_configuration_failed")
+		logger.Fatal().Str("error", logx.ErrorMessage(err)).Msg("telemetry_configuration_failed")
 	}
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -39,7 +39,7 @@ func main() {
 	}()
 	gdb, err := db.Open(cfg.DatabaseURL)
 	if err != nil {
-		logger.Fatal().Err(err).Msg("postgres_open_failed")
+		logger.Fatal().Str("error", logx.ErrorMessage(err)).Msg("postgres_open_failed")
 	}
 	if len(os.Args) == 3 && os.Args[1] == "--read-model-diagnostic" {
 		readCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -49,20 +49,20 @@ func main() {
 			logger.Fatal().Msg("diagnostic_store_unavailable")
 		}
 		if err := portal.ReadModelDiagnostic(readCtx, gdb, store, os.Args[2], os.Stdout); err != nil {
-			logger.Fatal().Err(err).Msg("model_diagnostic_read_failed")
+			logger.Fatal().Str("error", logx.ErrorMessage(err)).Msg("model_diagnostic_read_failed")
 		}
 		return
 	}
 	application, err := portal.New(ctx, cfg, gdb)
 	if err != nil {
-		logger.Fatal().Err(err).Msg("worker_not_ready")
+		logger.Fatal().Str("error", logx.ErrorMessage(err)).Msg("worker_not_ready")
 	}
 	defer application.Close()
 	if len(os.Args) == 2 && os.Args[1] == "--release-check" {
 		check, cancel := context.WithTimeout(ctx, time.Minute)
 		defer cancel()
 		if err := application.ReleaseCheck(check); err != nil {
-			logger.Fatal().Err(err).Msg("release_check_failed")
+			logger.Fatal().Str("error", logx.ErrorMessage(err)).Msg("release_check_failed")
 		}
 		logger.Info().Msg("release_check_passed")
 		return

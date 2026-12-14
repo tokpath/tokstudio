@@ -6,7 +6,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 )
@@ -19,11 +18,6 @@ type referenceChoice struct {
 
 func (a *Application) references(c *gin.Context) {
 	ctx := c.Request.Context()
-	monetary, monetaryErr := ledger.GetMonetary(ctx, a.DB)
-	if monetaryErr != nil {
-		handleError(c, monetaryErr)
-		return
-	}
 	kind := c.Param("reference")
 	id := subject(c)
 	customer := id.Session.Kind == "customer"
@@ -343,28 +337,28 @@ func (a *Application) references(c *gin.Context) {
 		if op.Kind != organization.Channel {
 			add(op.BrandID, "本品牌", gin.H{"scope_kind": "brand"})
 		}
-		rows, cursor, e := a.Organization.ReferenceCustomers(ctx, nil, actor, operator, query, c.Query("cursor"), 48)
+		rows, cursor, e := a.customerDirectory(ctx, actor, operator, query, "", c.Query("cursor"), 48, true)
 		if e != nil {
 			handleError(c, e)
 			return
 		}
 		next = cursor
 		for _, r := range rows {
-			items = append(items, referenceChoice{Value: r.ID, Label: humanJoin(r.DisplayName, r.Email, "客户"), Defaults: gin.H{"scope_kind": "customer"}})
+			items = append(items, referenceChoice{Value: r.ID, Label: humanJoin(r.label(), "客户"), Defaults: gin.H{"scope_kind": "customer"}})
 		}
 	case "customers":
 		if customer {
 			handleError(c, organization.ErrForbidden)
 			return
 		}
-		rows, cursor, e := a.Organization.ReferenceCustomers(ctx, nil, actor, operator, query, c.Query("cursor"), 50)
+		rows, cursor, e := a.customerDirectory(ctx, actor, operator, query, "", c.Query("cursor"), 50, true)
 		if e != nil {
 			handleError(c, e)
 			return
 		}
 		next = cursor
 		for _, r := range rows {
-			add(r.ID, humanJoin(r.DisplayName, r.Email), gin.H{"customer_id": r.ID})
+			add(r.ID, r.label(), gin.H{"customer_id": r.ID})
 		}
 	case "invoice-orders":
 		if !customer {
@@ -372,7 +366,7 @@ func (a *Application) references(c *gin.Context) {
 				return
 			}
 		}
-		a.invoiceOrderChoices(c, customer, actor, operator, query, monetary.Currency)
+		a.invoiceOrderChoices(c, customer, actor, operator, query)
 		return
 	case "supplier-models", "cost-models":
 		permission := "catalog.manage"

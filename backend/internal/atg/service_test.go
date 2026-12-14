@@ -3,6 +3,7 @@ package atg
 import (
 	"context"
 	"errors"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"io/fs"
 	"testing"
 	"time"
@@ -54,11 +55,12 @@ func TestMarginalPricingBothDirections(t *testing.T) {
 
 type fixedRates struct{ value string }
 
-func (r *fixedRates) LatestRate(context.Context, string) (Amount, time.Time, error) {
+func (r *fixedRates) LatestRate(context.Context, string) (payments.MarketRate, error) {
 	if r.value == "" {
-		return Amount{}, time.Time{}, ErrRate
+		return payments.MarketRate{}, ErrRate
 	}
-	return amt(r.value), time.Now().UTC().Truncate(24 * time.Hour), nil
+	now := time.Now().UTC()
+	return payments.MarketRate{Source: "test", Rate: amt(r.value), QuotedAt: now, FetchedAt: now}, nil
 }
 
 type fixture struct {
@@ -110,7 +112,7 @@ func setup(t *testing.T) fixture {
 	check(t, err)
 	check(t, db.Exec("UPDATE organization_operators SET lifecycle='active' WHERE id=?", f.op).Error)
 	check(t, db.Exec("UPDATE organization_operator_statuses SET registration=true,activity=true,new_purchase=true WHERE operator_id=?", f.op).Error)
-	_, err = f.SaveSettings(ctx, nil, f.op, f.owner, Settings{Tiers: tiers, Currencies: []string{"USD", "CNY", "JPY"}, Instructions: "Transfer to test account"})
+	_, err = f.SaveSettings(ctx, nil, f.op, f.owner, Settings{Tiers: tiers, Currencies: []string{"USD", "CNY", "JPY"}, Methods: []PaymentMethod{{Name: "Bank", Enabled: true, Instructions: "Transfer to test account", Currencies: []string{"USD", "CNY", "JPY"}}}})
 	check(t, err)
 	return f
 }
@@ -177,7 +179,7 @@ func TestPurchaseAllocatesStockAndCommissionExactlyOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		receipt, err := f.Receive(ctx, nil, f.op, f.owner, Receipt{OrderID: o.ID, Currency: "CNY", Amount: amt("5040"), Reference: "order-1"})
+		receipt, err := f.Receive(ctx, nil, f.op, f.owner, Receipt{PaidAt: o.CreatedAt, OrderID: o.ID, Currency: "CNY", Amount: amt("5040"), Reference: "order-1"})
 		check(t, err)
 		if receipt.Order.Status != "completed" || receipt.Exception != nil {
 			t.Fatal(receipt)
@@ -189,10 +191,10 @@ func TestPurchaseAllocatesStockAndCommissionExactlyOnce(t *testing.T) {
 	if q.PaidATG.String() != "70000" || q.AcquiredAt == nil {
 		t.Fatal(q)
 	}
-	grants, err := f.Ledger.CustomerGrants(ctx, nil, f.op, customer)
+	wallet, err := f.Ledger.FindAccount(ctx, nil, f.op, customer, ledger.OrdinaryATGAccountPurpose)
 	check(t, err)
-	if len(grants) != 1 || grants[0].Total.String() != "80000" || grants[0].ExpiresAt != nil {
-		t.Fatal(grants)
+	if wallet.Balance.String() != "80000" {
+		t.Fatal(wallet)
 	}
 	balance, err := f.CommissionBalance(ctx, f.op, sponsor.Customer.ID)
 	check(t, err)
@@ -208,7 +210,7 @@ func TestPurchaseAllocatesStockAndCommissionExactlyOnce(t *testing.T) {
 	}
 	assets, err := f.Ledger.CustomerAssetSummary(ctx, nil, f.op, sponsor.Customer.ID, time.Time{})
 	check(t, err)
-	if !assets.GiftRemainingATG.IsZero() || assets.ConvertedRemainingATG.String() != "500" || assets.AvailableATG.String() != "500" {
+	if !assets.ExternalRemainingATG.IsZero() || assets.OrdinaryRemainingATG.String() != "500" || assets.AvailableATG.String() != "500" {
 		t.Fatal(assets)
 	}
 	cash, err := f.QuotePayout(ctx, f.op, sponsor.Customer.ID, "CNY", amt("3000"))
@@ -262,28 +264,28 @@ func TestAbandonedOfferRestoresSlotAndLatePaymentIsAnException(t *testing.T) {
 	if order.ExpiresAt.Sub(order.CreatedAt) != 15*time.Minute || !hold.ExpiresAt.Equal(order.ExpiresAt) {
 		t.Fatalf("payment and stock must expire together after 15 minutes: order %v–%v hold %v", order.CreatedAt, order.ExpiresAt, hold.ExpiresAt)
 	}
-	check(t, f.DB.Exec("UPDATE atg_orders SET created_at=now()-interval '14 minutes',expires_at=now()+interval '1 minute' WHERE id=?", order.ID).Error)
+	check(t, f.DB.Exec("UPDATE atg_orders SET expires_at=clock_timestamp()+interval '1 minute' WHERE id=?", order.ID).Error)
 	early, err := f.Expire(ctx, 10)
 	check(t, err)
 	if early != 0 {
 		t.Fatal("order released before payment deadline")
 	}
 	f.stock(t, "9980", "1039.6")
-	check(t, f.DB.Exec("UPDATE atg_orders SET created_at=now()-interval '15 minutes',expires_at=now() WHERE id=?", order.ID).Error)
+	check(t, f.DB.Exec("UPDATE atg_orders SET expires_at=clock_timestamp() WHERE id=?", order.ID).Error)
 	n, err := f.Expire(ctx, 10)
 	check(t, err)
 	if n != 1 {
 		t.Fatal(n)
 	}
 	f.stock(t, "9980", "0")
-	late, err := f.Receive(ctx, nil, f.op, f.owner, Receipt{OrderID: order.ID, Reference: "late", Amount: order.Amount, Currency: order.Currency})
+	late, err := f.Receive(ctx, nil, f.op, f.owner, Receipt{PaidAt: time.Now().UTC(), OrderID: order.ID, Reference: "late", Amount: order.Amount, Currency: order.Currency})
 	check(t, err)
 	if late.Exception == nil || late.Order.Status != "expired" {
 		t.Fatal(late)
 	}
 	order, err = f.Accept(ctx, nil, f.op, user, "two", preview.Token)
 	check(t, err)
-	_, err = f.Receive(ctx, nil, f.op, f.owner, Receipt{OrderID: order.ID, Reference: "ok", Amount: order.Amount, Currency: order.Currency})
+	_, err = f.Receive(ctx, nil, f.op, f.owner, Receipt{PaidAt: order.CreatedAt, OrderID: order.ID, Reference: "ok", Amount: order.Amount, Currency: order.Currency})
 	check(t, err)
 	if _, err = f.Accept(ctx, nil, f.op, user, "three", preview.Token); !errors.Is(err, ErrCampaign) {
 		t.Fatal(err)
@@ -354,7 +356,7 @@ func TestConcurrentLastStockAndSevenDayWarning(t *testing.T) {
 	receipts := make(chan error, 4)
 	for range 4 {
 		go func() {
-			_, err := f.Receive(ctx, nil, f.op, f.owner, Receipt{OrderID: winner.ID, Currency: "USD", Amount: amt("1"), Reference: "bank-confirmed"})
+			_, err := f.Receive(ctx, nil, f.op, f.owner, Receipt{PaidAt: winner.CreatedAt, OrderID: winner.ID, Currency: "USD", Amount: amt("1"), Reference: "bank-confirmed"})
 			receipts <- err
 		}()
 	}
@@ -362,10 +364,10 @@ func TestConcurrentLastStockAndSevenDayWarning(t *testing.T) {
 		check(t, <-receipts)
 	}
 	f.stock(t, "25", "0")
-	grants, err := f.Ledger.CustomerGrants(ctx, nil, f.op, winner.CustomerID)
+	wallet, err := f.Ledger.FindAccount(ctx, nil, f.op, winner.CustomerID, ledger.OrdinaryATGAccountPurpose)
 	check(t, err)
-	if len(grants) != 1 || grants[0].Total.String() != "100" {
-		t.Fatal("duplicate customer allocation", grants)
+	if wallet.Balance.String() != "100" {
+		t.Fatal("duplicate customer allocation", wallet)
 	}
 	// Evaluate the same outflow at different UTC day boundaries without mutating
 	// immutable ledger entries. Exact coverage of seven days is still adequate.

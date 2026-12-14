@@ -93,10 +93,16 @@ type auditCursor struct {
 
 func (a *Application) readAuditCursor(c *gin.Context, operator, actor, resource string) (auditCursor, error) {
 	filters := url.Values{"operator": {operator}, "actor": {actor}, "resource": {resource}}
-	for _, key := range []string{"from", "to", "q", "record", "status", "view", "supplier", "currency", "basis", "accepted_month"} {
+	for _, key := range []string{"from", "to", "q", "record", "status", "view", "supplier", "currency", "basis", "accepted_month", "model"} {
 		filters.Set(key, c.Query(key))
 	}
-	now := time.Now().UTC()
+	// The upper bound belongs to the same clock as the newly committed row.
+	// Even sub-second application/database drift can hide a just-saved bill.
+	var now time.Time
+	if err := a.DB.WithContext(c.Request.Context()).Raw("SELECT clock_timestamp()").Row().Scan(&now); err != nil {
+		return auditCursor{}, err
+	}
+	now = now.UTC()
 	out := auditCursor{AsOf: now, Scope: filters.Encode()}
 	raw := c.Query("cursor")
 	if raw == "" {
@@ -152,7 +158,8 @@ func auditRange(c *gin.Context, asOf time.Time, historical bool) (time.Time, tim
 
 func (a *Application) platformRequestsResource(c *gin.Context, op organization.Operator, actor string, p gin.H) {
 	view, status := c.Query("view"), c.Query("status")
-	if view != "" && view != "requests" {
+	model := strings.TrimSpace(c.Query("model"))
+	if len(model) > 255 || strings.ContainsRune(model, 0) || view != "" && view != "requests" {
 		handleError(c, organization.ErrInvalidInput)
 		return
 	}
@@ -175,14 +182,14 @@ func (a *Application) platformRequestsResource(c *gin.Context, op organization.O
 	}
 	p["search_supported"], p["status_supported"] = true, true
 	switch status {
-	case "metering_exception", "estimated_usage", "usage_unavailable", "", "accepted", "executing", "submitted", "awaiting_usage", "completed", "failed", "free", "cancelled":
+	case "metering_exception", "estimated_usage", "usage_unavailable", "partial_usage", "billed_failure", "", "accepted", "executing", "submitted", "awaiting_usage", "completed", "failed", "free", "cancelled":
 	default:
 		handleError(c, organization.ErrInvalidInput)
 		return
 	}
 	var rows []usage.OperationalUsage
 	if from.Before(to) {
-		rows, err = a.Usage.OperationalRequestPage(c.Request.Context(), op.ID, from, to, auditPageSize+1, lookup, status, cursor.Before)
+		rows, err = a.Usage.OperationalRequestPage(c.Request.Context(), op.ID, from, to, auditPageSize+1, lookup, status, model, cursor.Before)
 		if err != nil {
 			handleError(c, err)
 			return
@@ -198,7 +205,7 @@ func (a *Application) platformRequestsResource(c *gin.Context, op organization.O
 	for _, r := range rows {
 		row := entity(r.ID, r.Status, 0, r)
 		row["allowed_actions"] = []string{}
-		if canCorrect && r.OperatorID == op.ID && r.Status == "completed" && r.ActualATG.Cmp(r.CorrectedATG) > 0 {
+		if canCorrect && r.OperatorID == op.ID && (r.Status == "completed" || r.Status == "failed") && r.ActualATG.Cmp(r.CorrectedATG) > 0 {
 			row["allowed_actions"] = []string{"correct_charge"}
 		}
 		items = append(items, row)
@@ -213,7 +220,10 @@ func (a *Application) platformRequestsResource(c *gin.Context, op organization.O
 		col("id", "请求编号", "text"),
 		col("operator_id", "经营方", "text"),
 		col("customer_id", "客户", "text"),
+		col("pool_name", "模型池", "text"),
+		col("model_call_name", "模型调用名", "text"),
 		col("model_id", "公开模型", "text"),
+		col("metering", "计量说明", "status"),
 		col("source", "来源", "text"),
 		col("status", "请求状态", "status"),
 		col("reason", "处理说明", "text"),

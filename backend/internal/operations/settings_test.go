@@ -11,7 +11,7 @@ import (
 )
 
 func TestManagedNotificationsSearchPaginationReadStateAndAuthorization(t *testing.T) {
-	s, auth, _, operator, customer := opsFixture(t)
+	s, auth, operator, customer := opsFixture(t)
 	ctx := context.Background()
 	var target Notification
 	for i := 0; i < 53; i++ {
@@ -72,9 +72,7 @@ func TestManagedNotificationsSearchPaginationReadStateAndAuthorization(t *testin
 		if err = s.DB.Create(&row).Error; err != nil {
 			t.Fatal(err)
 		}
-		if err = s.DB.Table("operations_deliveries").Create(map[string]any{"notification_id": row.ID, "message_ciphertext": "synthetic", "state": "pending", "next_attempt_at": time.Now(), "error_code": ""}).Error; err != nil {
-			t.Fatal(err)
-		}
+
 	}
 	s.Recipients = operationRecipients{operator: operator, customer: auth.actor}
 	personal, events, groupCursor, err := s.ListNotificationGroups(ctx, auth.actor, operator, "", "", "", 50)
@@ -106,7 +104,7 @@ func TestManagedNotificationsSearchPaginationReadStateAndAuthorization(t *testin
 }
 
 func TestReadAllNotificationsClearsOnlyTheActorsUnread(t *testing.T) {
-	s, _, _, operator, customer := opsFixture(t)
+	s, _, operator, customer := opsFixture(t)
 	ctx := context.Background()
 	first, err := s.Emit(ctx, nil, Notification{OperatorID: operator, RecipientID: customer, BusinessKey: "read-all:1", Category: "mandatory", Severity: "info", Title: "One", Body: "Body", Reference: "order"})
 	if err != nil {
@@ -166,7 +164,7 @@ func TestRemoveUnusedContentRepositoryWithExistingData(t *testing.T) {
 	if err := db.Exec(`INSERT INTO operations_retention_access(id,item_id,actor_id,action,reason,at) VALUES (?,?,?,'hold','synthetic',?)`, uuid.NewString(), item, recipient, time.Now()).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Omit("EmailKey").Create(&Notification{ID: notice, OperatorID: op, RecipientID: recipient, BusinessKey: "keep", Category: "mandatory", Severity: "info", Title: "Receipt", Body: "Keep this fact", Reference: "order", Fingerprint: "synthetic", CreatedAt: time.Now()}).Error; err != nil {
+	if err := db.Create(&Notification{ID: notice, OperatorID: op, RecipientID: recipient, BusinessKey: "keep", Category: "mandatory", Severity: "info", Title: "Receipt", Body: "Keep this fact", Reference: "order", Fingerprint: "synthetic", CreatedAt: time.Now()}).Error; err != nil {
 		t.Fatal(err)
 	}
 	data, err := migrations.ReadFile("migrate/0005_remove_unused_content_repository.sql")

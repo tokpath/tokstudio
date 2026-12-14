@@ -1,0 +1,2778 @@
+{
+  "正在加载…": {
+    "en": "Loading…",
+    "ja": "読み込み中…",
+    "ru": "Загрузка…",
+    "hi": "लोड हो रहा है…",
+    "ms": "Memuatkan…",
+    "th": "กำลังโหลด…"
+  },
+  "正在核实邀请…": {
+    "en": "Checking invitation…",
+    "ja": "招待を確認中…",
+    "ru": "Проверяем приглашение…",
+    "hi": "आमंत्रण की जाँच हो रही है…",
+    "ms": "Menyemak jemputan…",
+    "th": "กำลังตรวจสอบคำเชิญ…"
+  },
+  "线上收款自动交付。线下转账请核对实际到账时间、流水和金额后登记。": {
+    "en": "Online payments are fulfilled automatically. For bank transfers, verify the time received, reference and amount before recording the payment.",
+    "ja": "オンライン決済は自動で付与されます。振込は入金日時、取引番号、金額を確認してから登録してください。",
+    "ru": "Онлайн-платежи обрабатываются автоматически. Перед регистрацией перевода проверьте время зачисления, номер операции и сумму.",
+    "hi": "ऑनलाइन भुगतान पर ATG अपने आप मिलते हैं। बैंक ट्रांसफ़र दर्ज करने से पहले प्राप्ति का समय, लेनदेन नंबर और राशि जाँचें।",
+    "ms": "Bayaran dalam talian diproses secara automatik. Untuk pindahan bank, semak masa penerimaan, rujukan dan amaun sebelum merekodkan bayaran.",
+    "th": "ระบบส่งมอบอัตโนมัติเมื่อชำระเงินออนไลน์ สำหรับการโอนเงิน ให้ตรวจสอบเวลารับเงิน เลขอ้างอิง และยอดเงินก่อนบันทึก"
+  },
+  "收款状态": {
+    "en": "Payment status",
+    "ja": "入金状況",
+    "ru": "Статус оплаты",
+    "hi": "भुगतान की स्थिति",
+    "ms": "Status bayaran",
+    "th": "สถานะการรับเงิน"
+  },
+  "交付进度": {
+    "en": "Delivery status",
+    "ja": "付与状況",
+    "ru": "Статус зачисления",
+    "hi": "वितरण की स्थिति",
+    "ms": "Status pengkreditan",
+    "th": "สถานะการส่งมอบ"
+  },
+  "已确认收款，正在交付 ATG，请勿重复付款。": {
+    "en": "Payment confirmed. ATG is being credited. Do not pay again.",
+    "ja": "入金を確認し、ATG を付与中です。再度支払わないでください。",
+    "ru": "Оплата подтверждена, ATG зачисляются. Не платите повторно.",
+    "hi": "भुगतान की पुष्टि हो गई है। ATG जमा हो रहे हैं। दोबारा भुगतान न करें।",
+    "ms": "Bayaran disahkan. ATG sedang dikreditkan. Jangan bayar lagi.",
+    "th": "ยืนยันการรับเงินแล้ว กำลังเพิ่ม ATG โปรดอย่าชำระซ้ำ"
+  },
+  "实际到账时间": {
+    "en": "Funds received at",
+    "ja": "実際の入金日時",
+    "ru": "Время поступления средств",
+    "hi": "राशि मिलने का समय",
+    "ms": "Masa wang diterima",
+    "th": "เวลาที่ได้รับเงินจริง"
+  },
+  "关单后确认": {
+    "en": "Confirmed after closure",
+    "ja": "終了後に入金確認",
+    "ru": "Подтверждено после закрытия",
+    "hi": "बंद होने के बाद पुष्टि",
+    "ms": "Disahkan selepas ditutup",
+    "th": "ยืนยันหลังปิดคำสั่งซื้อ"
+  },
+  "交付超时": {
+    "en": "Delivery timed out",
+    "ja": "付与タイムアウト",
+    "ru": "Время зачисления истекло",
+    "hi": "वितरण का समय समाप्त",
+    "ms": "Masa pengkreditan tamat",
+    "th": "ส่งมอบเกินเวลา"
+  },
+  "金额或币种不符": {
+    "en": "Amount or currency mismatch",
+    "ja": "金額または通貨が不一致",
+    "ru": "Не совпадает сумма или валюта",
+    "hi": "राशि या मुद्रा मेल नहीं खाती",
+    "ms": "Amaun atau mata wang tidak sepadan",
+    "th": "จำนวนเงินหรือสกุลเงินไม่ตรงกัน"
+  },
+  "重复付款": {
+    "en": "Duplicate payment",
+    "ja": "二重払い",
+    "ru": "Повторная оплата",
+    "hi": "दोहरा भुगतान",
+    "ms": "Bayaran berganda",
+    "th": "ชำระเงินซ้ำ"
+  },
+  "付款早于下单": {
+    "en": "Payment predates order",
+    "ja": "注文前の入金",
+    "ru": "Оплата до создания заказа",
+    "hi": "ऑर्डर से पहले भुगतान",
+    "ms": "Bayaran mendahului pesanan",
+    "th": "ชำระเงินก่อนสร้างคำสั่งซื้อ"
+  },
+  "逾期付款": {
+    "en": "Late payment",
+    "ja": "期限後の入金",
+    "ru": "Оплата после срока",
+    "hi": "देर से भुगतान",
+    "ms": "Bayaran lewat",
+    "th": "ชำระล่าช้า"
+  },
+  "历史异常收款": {
+    "en": "Past payment issues",
+    "ja": "過去の入金例外",
+    "ru": "Прошлые проблемы с оплатой",
+    "hi": "पिछले भुगतान की समस्याएँ",
+    "ms": "Isu bayaran terdahulu",
+    "th": "ปัญหาการรับเงินในอดีต"
+  },
+  "异常原因": {
+    "en": "Reason for exception",
+    "ja": "例外の理由",
+    "ru": "Причина отклонения",
+    "hi": "अपवाद का कारण",
+    "ms": "Sebab pengecualian",
+    "th": "สาเหตุของปัญหา"
+  },
+  "已补交付": {
+    "en": "Credited after review",
+    "ja": "確認後に追加付与済み",
+    "ru": "Зачислено после проверки",
+    "hi": "जाँच के बाद जमा",
+    "ms": "Dikreditkan selepas semakan",
+    "th": "เพิ่มยอดหลังตรวจสอบแล้ว"
+  },
+  "处理时间": {
+    "en": "Processed at",
+    "ja": "処理日時",
+    "ru": "Время обработки",
+    "hi": "कार्रवाई का समय",
+    "ms": "Masa diproses",
+    "th": "เวลาดำเนินการ"
+  },
+  "处理人": {
+    "en": "Processed by",
+    "ja": "処理担当者",
+    "ru": "Исполнитель",
+    "hi": "कार्रवाई करने वाला",
+    "ms": "Diproses oleh",
+    "th": "ผู้ดำเนินการ"
+  },
+  "按时到账但未交付的款项可核实后补交付。迟付、重复或金额不符的款项只登记处理结果。": {
+    "en": "After verification, credit orders paid on time but not delivered. For late, duplicate or mismatched payments, only record the resolution.",
+    "ja": "期限内に入金済みで未付与の注文は確認後に付与できます。期限後、重複、金額不一致の入金は対応結果のみ記録してください。",
+    "ru": "После проверки можно зачислить ATG по оплаченным вовремя заказам без выдачи. Для поздних, повторных платежей и неверных сумм запишите только результат проверки.",
+    "hi": "समय पर भुगतान के बाद भी ATG नहीं मिले तो जाँच कर जमा करें। देर से आए, दोहरे या गलत राशि वाले भुगतान के लिए सिर्फ़ नतीजा दर्ज करें।",
+    "ms": "Selepas semakan, kreditkan pesanan yang dibayar tepat pada masa tetapi belum diterima. Untuk bayaran lewat, berganda atau amaun yang salah, rekodkan hasil sahaja.",
+    "th": "ตรวจสอบแล้วเพิ่ม ATG ให้คำสั่งซื้อที่ชำระทันเวลาแต่ยังไม่ได้รับ ส่วนยอดล่าช้า ซ้ำ หรือไม่ตรงกัน ให้บันทึกผลการจัดการเท่านั้น"
+  },
+  "线下已处理": {
+    "en": "Resolved offline",
+    "ja": "システム外で対応済み",
+    "ru": "Решено вне системы",
+    "hi": "ऑफ़लाइन समाधान हो गया",
+    "ms": "Selesai di luar sistem",
+    "th": "จัดการนอกระบบแล้ว"
+  },
+  "补交付 ATG": {
+    "en": "Credit missing ATG",
+    "ja": "未付与の ATG を付与",
+    "ru": "Дозачислить ATG",
+    "hi": "बाकी ATG जमा करें",
+    "ms": "Kreditkan ATG tertunggak",
+    "th": "เพิ่ม ATG ที่ยังไม่ได้รับ"
+  },
+  "客户到账": {
+    "en": "Customer receives",
+    "ja": "顧客への付与量",
+    "ru": "Зачисление клиенту",
+    "hi": "ग्राहक को मिलेंगे",
+    "ms": "Pelanggan menerima",
+    "th": "ลูกค้าได้รับ"
+  },
+  "本次出库": {
+    "en": "Stock to deduct",
+    "ja": "今回の在庫減少量",
+    "ru": "Списание со склада",
+    "hi": "स्टॉक से कटौती",
+    "ms": "Potongan stok",
+    "th": "ตัดสต็อกครั้งนี้"
+  },
+  "库存缺口": {
+    "en": "Stock shortfall",
+    "ja": "在庫不足分",
+    "ru": "Дефицит запаса",
+    "hi": "स्टॉक की कमी",
+    "ms": "Kekurangan stok",
+    "th": "ยอดสต็อกที่ขาด"
+  },
+  "交付后可售": {
+    "en": "Available after delivery",
+    "ja": "付与後の販売可能量",
+    "ru": "Доступно после выдачи",
+    "hi": "वितरण के बाद उपलब्ध",
+    "ms": "Tersedia selepas pemberian",
+    "th": "ขายได้หลังส่งมอบ"
+  },
+  "可售库存不足，暂时无法补交付。": {
+    "en": "Insufficient stock to credit this order.",
+    "ja": "販売可能な在庫が不足し、付与できません。",
+    "ru": "Недостаточно запаса для зачисления.",
+    "hi": "इस ऑर्डर के लिए पर्याप्त स्टॉक नहीं है।",
+    "ms": "Stok tidak cukup untuk mengkreditkan pesanan ini.",
+    "th": "สต็อกไม่เพียงพอสำหรับการส่งมอบนี้"
+  },
+  "请确认流水真实、按时付清且未另行处理。系统将按原订单重新检查库存、活动和交付记录。": {
+    "en": "Confirm the transaction is genuine, paid in full on time and still unresolved. Stock, promotion eligibility and past deliveries will be checked against the original order.",
+    "ja": "実際に期限内に全額の入金があり、未対応であることを確認してください。元の注文に基づいて在庫、キャンペーン条件、付与履歴を再確認します。",
+    "ru": "Убедитесь, что платёж подлинный, поступил вовремя и полностью, а вопрос ещё не решён. Система сверит запас, условия акции и прошлые выдачи с исходным заказом.",
+    "hi": "जाँचें कि भुगतान असली है, पूरी राशि समय पर मिली है और पहले कार्रवाई नहीं हुई है। सिस्टम मूल ऑर्डर के अनुसार स्टॉक, ऑफ़र की पात्रता और पिछले वितरण की जाँच करेगा।",
+    "ms": "Pastikan transaksi sah, dibayar penuh tepat pada masa dan belum diuruskan. Stok, kelayakan promosi dan rekod pemberian akan disemak dengan pesanan asal.",
+    "th": "ยืนยันว่ารายการถูกต้อง ชำระครบตรงเวลา และยังไม่ได้ดำเนินการ ระบบจะตรวจสอบสต็อก สิทธิ์โปรโมชัน และประวัติการส่งมอบตามคำสั่งซื้อเดิม"
+  },
+  "核实并补交付": {
+    "en": "Verify and credit",
+    "ja": "確認して付与",
+    "ru": "Проверить и зачислить",
+    "hi": "जाँच कर जमा करें",
+    "ms": "Sahkan dan kreditkan",
+    "th": "ยืนยันแล้วเพิ่มยอด"
+  },
+  "历史采购": {
+    "en": "Past procurement",
+    "ja": "過去の仕入れ",
+    "ru": "Архив закупок",
+    "hi": "पिछली खरीद",
+    "ms": "Perolehan terdahulu",
+    "th": "ประวัติการจัดซื้อ"
+  },
+  "历史提现": {
+    "en": "Past withdrawals",
+    "ja": "過去の出金",
+    "ru": "Архив выплат",
+    "hi": "पिछली निकासियाँ",
+    "ms": "Pengeluaran terdahulu",
+    "th": "ประวัติการถอน"
+  },
+  "历史佣金": {
+    "en": "Past commissions",
+    "ja": "過去の報酬",
+    "ru": "Архив комиссионных",
+    "hi": "पिछले कमीशन",
+    "ms": "Komisen terdahulu",
+    "th": "ประวัติค่าคอมมิชชัน"
+  },
+  "历史收款": {
+    "en": "Past receipts",
+    "ja": "過去の入金",
+    "ru": "Архив поступлений",
+    "hi": "पिछली प्राप्तियाँ",
+    "ms": "Penerimaan terdahulu",
+    "th": "ประวัติการรับเงิน"
+  },
+  "历史调整": {
+    "en": "Past adjustments",
+    "ja": "過去の調整",
+    "ru": "Архив корректировок",
+    "hi": "पिछले समायोजन",
+    "ms": "Pelarasan terdahulu",
+    "th": "ประวัติการปรับยอด"
+  },
+  "收款分配": {
+    "en": "Payment allocation",
+    "ja": "入金の割当",
+    "ru": "Распределение платежа",
+    "hi": "भुगतान आवंटन",
+    "ms": "Peruntukan bayaran",
+    "th": "การจัดสรรยอดรับ"
+  },
+  "售后处理": {
+    "en": "After-sales service",
+    "ja": "購入後の対応",
+    "ru": "Послепродажное обслуживание",
+    "hi": "बिक्री के बाद सेवा",
+    "ms": "Khidmat selepas jualan",
+    "th": "บริการหลังการขาย"
+  },
+  "退款办理": {
+    "en": "Refund processing",
+    "ja": "返金手続き",
+    "ru": "Обработка возврата",
+    "hi": "रिफ़ंड प्रक्रिया",
+    "ms": "Proses bayaran balik",
+    "th": "การดำเนินการคืนเงิน"
+  },
+  "退款付款": {
+    "en": "Refund payment",
+    "ja": "返金の支払い",
+    "ru": "Выплата возврата",
+    "hi": "रिफ़ंड का भुगतान",
+    "ms": "Pembayaran balik",
+    "th": "ยอดจ่ายคืน"
+  },
+  "退款结果": {
+    "en": "Refund result",
+    "ja": "返金結果",
+    "ru": "Результат возврата",
+    "hi": "रिफ़ंड का नतीजा",
+    "ms": "Hasil bayaran balik",
+    "th": "ผลการคืนเงิน"
+  },
+  "退款手续费": {
+    "en": "Refund fee",
+    "ja": "返金手数料",
+    "ru": "Сбор за возврат",
+    "hi": "रिफ़ंड शुल्क",
+    "ms": "Fi bayaran balik",
+    "th": "ค่าธรรมเนียมคืนเงิน"
+  },
+  "渠道支付": {
+    "en": "Payment via provider",
+    "ja": "決済代行経由の支払い",
+    "ru": "Оплата через провайдера",
+    "hi": "प्रदाता के ज़रिए भुगतान",
+    "ms": "Bayaran melalui penyedia",
+    "th": "ชำระผ่านผู้ให้บริการ"
+  },
+  "渠道复核": {
+    "en": "Payment provider review",
+    "ja": "決済事業者の確認",
+    "ru": "Проверка провайдера",
+    "hi": "भुगतान प्रदाता की जाँच",
+    "ms": "Semakan penyedia bayaran",
+    "th": "การตรวจสอบของผู้ให้บริการชำระเงิน"
+  },
+  "渠道退款": {
+    "en": "Refund via provider",
+    "ja": "決済代行経由の返金",
+    "ru": "Возврат через провайдера",
+    "hi": "प्रदाता के ज़रिए रिफ़ंड",
+    "ms": "Bayaran balik melalui penyedia",
+    "th": "คืนเงินผ่านผู้ให้บริการ"
+  },
+  "拒付": {
+    "en": "Chargeback",
+    "ja": "チャージバック",
+    "ru": "Оспаривание платежа",
+    "hi": "चार्जबैक",
+    "ms": "Caj balik",
+    "th": "ยอดเรียกเงินคืน"
+  },
+  "追回": {
+    "en": "Recovery",
+    "ja": "回収",
+    "ru": "Взыскание",
+    "hi": "वसूली",
+    "ms": "Kutipan semula",
+    "th": "ยอดเรียกคืน"
+  },
+  "资格贡献": {
+    "en": "Qualifying contribution",
+    "ja": "資格判定への加算",
+    "ru": "Вклад в квалификацию",
+    "hi": "पात्रता में योगदान",
+    "ms": "Sumbangan kelayakan",
+    "th": "ยอดสะสมเพื่อรับสิทธิ์"
+  },
+  "历史退款": {
+    "en": "Past refunds",
+    "ja": "過去の返金",
+    "ru": "Архив возвратов",
+    "hi": "पिछले रिफ़ंड",
+    "ms": "Bayaran balik terdahulu",
+    "th": "ประวัติการคืนเงิน"
+  },
+  "历史供应成本": {
+    "en": "Past supply costs",
+    "ja": "過去の仕入原価",
+    "ru": "Архив затрат поставщика",
+    "hi": "पिछली आपूर्ति लागत",
+    "ms": "Kos bekalan terdahulu",
+    "th": "ประวัติต้นทุนการจัดหา"
+  },
+  "收款计价": {
+    "en": "Payment valuation",
+    "ja": "入金評価額",
+    "ru": "Оценка платежа",
+    "hi": "भुगतान का मूल्यांकन",
+    "ms": "Penilaian bayaran",
+    "th": "การประเมินยอดรับ"
+  },
+  "佣金调整": {
+    "en": "Commission adjustment",
+    "ja": "報酬調整",
+    "ru": "Корректировка комиссионных",
+    "hi": "कमीशन समायोजन",
+    "ms": "Pelarasan komisen",
+    "th": "การปรับค่าคอมมิชชัน"
+  },
+  "复核": {
+    "en": "Review",
+    "ja": "確認",
+    "ru": "Проверка",
+    "hi": "समीक्षा",
+    "ms": "Semakan",
+    "th": "ตรวจสอบ"
+  },
+  "历史订阅": {
+    "en": "Past subscriptions",
+    "ja": "過去の定期購入",
+    "ru": "Архив подписок",
+    "hi": "पिछली सदस्यताएँ",
+    "ms": "Langganan terdahulu",
+    "th": "ประวัติการสมัครสมาชิก"
+  },
+  "币种未记录": {
+    "en": "Currency not recorded",
+    "ja": "通貨の記録なし",
+    "ru": "Валюта не указана",
+    "hi": "मुद्रा दर्ज नहीं है",
+    "ms": "Mata wang tidak direkodkan",
+    "th": "ไม่ได้บันทึกสกุลเงิน"
+  },
+  "渠道核实记录": {
+    "en": "Payment provider checks",
+    "ja": "決済確認履歴",
+    "ru": "Проверки провайдера",
+    "hi": "भुगतान प्रदाता की जाँच का रिकॉर्ड",
+    "ms": "Rekod semakan penyedia bayaran",
+    "th": "บันทึกการตรวจสอบของผู้ให้บริการ"
+  },
+  "收款编号": {
+    "en": "Receipt ID",
+    "ja": "入金 ID",
+    "ru": "ID поступления",
+    "hi": "प्राप्ति आईडी",
+    "ms": "ID penerimaan",
+    "th": "รหัสการรับเงิน"
+  },
+  "流水号": {
+    "en": "Transaction reference",
+    "ja": "取引番号",
+    "ru": "Номер операции",
+    "hi": "लेनदेन संदर्भ",
+    "ms": "Rujukan transaksi",
+    "th": "เลขที่รายการ"
+  },
+  "佣金基数": {
+    "en": "Commission basis",
+    "ja": "報酬の計算基準",
+    "ru": "База комиссионных",
+    "hi": "कमीशन का आधार",
+    "ms": "Asas komisen",
+    "th": "ฐานคำนวณค่าคอมมิชชัน"
+  },
+  "佣金比例": {
+    "en": "Commission rate",
+    "ja": "報酬率",
+    "ru": "Ставка комиссионных",
+    "hi": "कमीशन दर",
+    "ms": "Kadar komisen",
+    "th": "อัตราค่าคอมมิชชัน"
+  },
+  "本方收款手续费": {
+    "en": "Our payment processing fee",
+    "ja": "当方負担の入金手数料",
+    "ru": "Наш сбор за приём платежа",
+    "hi": "हमारा भुगतान प्राप्ति शुल्क",
+    "ms": "Fi penerimaan yang kami tanggung",
+    "th": "ค่ารับชำระที่ฝ่ายเรารับผิดชอบ"
+  },
+  "发生时间": {
+    "en": "Occurred at",
+    "ja": "発生日時",
+    "ru": "Время операции",
+    "hi": "घटना का समय",
+    "ms": "Masa berlaku",
+    "th": "เวลาที่เกิดรายการ"
+  },
+  "历史未记录": {
+    "en": "No historical record",
+    "ja": "過去の記録なし",
+    "ru": "В архиве не указано",
+    "hi": "पुराना रिकॉर्ड उपलब्ध नहीं है",
+    "ms": "Tiada rekod terdahulu",
+    "th": "ไม่มีบันทึกเดิม"
+  },
+  "原经营方": {
+    "en": "Original operator",
+    "ja": "元の運営者",
+    "ru": "Исходный оператор",
+    "hi": "मूल संचालक",
+    "ms": "Pengendali asal",
+    "th": "ผู้ดำเนินการเดิม"
+  },
+  "订单金额": {
+    "en": "Order total",
+    "ja": "注文金額",
+    "ru": "Сумма заказа",
+    "hi": "ऑर्डर राशि",
+    "ms": "Jumlah pesanan",
+    "th": "ยอดคำสั่งซื้อ"
+  },
+  "订单数量": {
+    "en": "Order quantity",
+    "ja": "注文数量",
+    "ru": "Объём заказа",
+    "hi": "ऑर्डर की मात्रा",
+    "ms": "Kuantiti pesanan",
+    "th": "จำนวนที่สั่ง"
+  },
+  "其中赠送": {
+    "en": "Bonus included",
+    "ja": "うち特典分",
+    "ru": "В том числе бонус",
+    "hi": "शामिल बोनस",
+    "ms": "Termasuk bonus",
+    "th": "รวมโบนัส"
+  },
+  "关闭时间": {
+    "en": "Closed at",
+    "ja": "終了日時",
+    "ru": "Время закрытия",
+    "hi": "बंद होने का समय",
+    "ms": "Masa ditutup",
+    "th": "เวลาปิด"
+  },
+  "成交条款": {
+    "en": "Agreed terms",
+    "ja": "取引条件",
+    "ru": "Условия сделки",
+    "hi": "तय शर्तें",
+    "ms": "Syarat dipersetujui",
+    "th": "เงื่อนไขที่ตกลง"
+  },
+  "条款编号": {
+    "en": "Terms ID",
+    "ja": "条件 ID",
+    "ru": "ID условий",
+    "hi": "शर्तों की आईडी",
+    "ms": "ID syarat",
+    "th": "รหัสเงื่อนไข"
+  },
+  "合同编号": {
+    "en": "Contract ID",
+    "ja": "契約 ID",
+    "ru": "ID договора",
+    "hi": "अनुबंध आईडी",
+    "ms": "ID kontrak",
+    "th": "รหัสสัญญา"
+  },
+  "收款凭证（可选）": {
+    "en": "Proof of receipt (optional)",
+    "ja": "入金証憑（任意）",
+    "ru": "Подтверждение поступления (необязательно)",
+    "hi": "प्राप्ति प्रमाण (वैकल्पिक)",
+    "ms": "Bukti penerimaan (pilihan)",
+    "th": "หลักฐานรับเงิน (ไม่บังคับ)"
+  },
+  "PDF、PNG 或 JPEG，最大 10 MB。仅本方收款人员可查看。": {
+    "en": "PDF, PNG or JPEG, up to 10 MB. Only your payment staff can view it.",
+    "ja": "PDF、PNG、JPEG、10 MB 以下。当方の入金担当者のみ閲覧できます。",
+    "ru": "PDF, PNG или JPEG до 10 МБ. Доступно только вашим сотрудникам по приёму платежей.",
+    "hi": "PDF, PNG या JPEG, अधिकतम 10 MB। सिर्फ़ आपके भुगतान कर्मचारी इसे देख सकते हैं।",
+    "ms": "PDF, PNG atau JPEG, hingga 10 MB. Hanya kakitangan penerimaan bayaran anda boleh melihatnya.",
+    "th": "PDF, PNG หรือ JPEG ไม่เกิน 10 MB เฉพาะเจ้าหน้าที่รับชำระของคุณเท่านั้นที่ดูได้"
+  },
+  "文件不能超过 10 MB。": {
+    "en": "File size must not exceed 10 MB.",
+    "ja": "ファイルは 10 MB 以下にしてください。",
+    "ru": "Файл не должен превышать 10 МБ.",
+    "hi": "फ़ाइल 10 MB से बड़ी नहीं हो सकती।",
+    "ms": "Fail tidak boleh melebihi 10 MB.",
+    "th": "ขนาดไฟล์ต้องไม่เกิน 10 MB"
+  },
+  "收款凭证": {
+    "en": "Proof of receipt",
+    "ja": "入金証憑",
+    "ru": "Подтверждение поступления",
+    "hi": "प्राप्ति प्रमाण",
+    "ms": "Bukti penerimaan",
+    "th": "หลักฐานรับเงิน"
+  },
+  "采购方库存变化": {
+    "en": "Buyer stock change",
+    "ja": "購入者の在庫変動",
+    "ru": "Изменение запаса покупателя",
+    "hi": "खरीदार के स्टॉक में बदलाव",
+    "ms": "Perubahan stok pembeli",
+    "th": "การเปลี่ยนแปลงสต็อกของผู้ซื้อ"
+  },
+  "冲正人": {
+    "en": "Reversed by",
+    "ja": "取消担当者",
+    "ru": "Автор сторнирования",
+    "hi": "रिवर्सल करने वाला",
+    "ms": "Dilaraskan oleh",
+    "th": "ผู้กลับรายการ"
+  },
+  "冲正前后库存": {
+    "en": "Stock before and after reversal",
+    "ja": "取消前後の在庫",
+    "ru": "Запас до и после сторнирования",
+    "hi": "रिवर्सल से पहले और बाद का स्टॉक",
+    "ms": "Stok sebelum dan selepas pembalikan",
+    "th": "สต็อกก่อนและหลังกลับรายการ"
+  },
+  "添加线下方式": {
+    "en": "Add offline method",
+    "ja": "オフライン決済を追加",
+    "ru": "Добавить способ офлайн-оплаты",
+    "hi": "ऑफ़लाइन तरीका जोड़ें",
+    "ms": "Tambah kaedah luar talian",
+    "th": "เพิ่มวิธีชำระเงินออฟไลน์"
+  },
+  "没有启用的收款方式，客户无法新建购买订单。": {
+    "en": "No payment methods are enabled. Customers cannot place new orders.",
+    "ja": "有効な支払方法がないため、顧客は新規注文できません。",
+    "ru": "Нет активных способов оплаты. Клиенты не могут создать заказ.",
+    "hi": "कोई भुगतान तरीका चालू नहीं है। ग्राहक नए ऑर्डर नहीं दे सकते।",
+    "ms": "Tiada kaedah bayaran aktif. Pelanggan tidak boleh membuat pesanan baharu.",
+    "th": "ไม่มีวิธีชำระเงินที่เปิดใช้งาน ลูกค้าจึงสร้างคำสั่งซื้อใหม่ไม่ได้"
+  },
+  "方式名称": {
+    "en": "Method name",
+    "ja": "支払方法名",
+    "ru": "Название способа",
+    "hi": "तरीके का नाम",
+    "ms": "Nama kaedah",
+    "th": "ชื่อวิธีชำระเงิน"
+  },
+  "可用币种": {
+    "en": "Supported currencies",
+    "ja": "利用可能な通貨",
+    "ru": "Доступные валюты",
+    "hi": "उपलब्ध मुद्राएँ",
+    "ms": "Mata wang disokong",
+    "th": "สกุลเงินที่รองรับ"
+  },
+  "上移": {
+    "en": "Move up",
+    "ja": "上へ",
+    "ru": "Вверх",
+    "hi": "ऊपर करें",
+    "ms": "Alih ke atas",
+    "th": "เลื่อนขึ้น"
+  },
+  "下移": {
+    "en": "Move down",
+    "ja": "下へ",
+    "ru": "Вниз",
+    "hi": "नीचे करें",
+    "ms": "Alih ke bawah",
+    "th": "เลื่อนลง"
+  },
+  "请核对三位币种代码，并为每种收款方式至少选一个支持的币种。": {
+    "en": "Check the three-letter currency codes. Select at least one supported currency per payment method.",
+    "ja": "3 文字の通貨コードを確認し、支払方法ごとに対応通貨を 1 つ以上選択してください。",
+    "ru": "Проверьте трёхбуквенные коды валют и укажите хотя бы одну поддерживаемую валюту для каждого способа оплаты.",
+    "hi": "तीन अक्षर वाले मुद्रा कोड जाँचें। हर भुगतान तरीके के लिए कम से कम एक समर्थित मुद्रा चुनें।",
+    "ms": "Semak kod mata wang tiga huruf dan pilih sekurang-kurangnya satu mata wang yang disokong bagi setiap kaedah bayaran.",
+    "th": "ตรวจสอบรหัสสกุลเงินสามตัวอักษร และเลือกอย่างน้อยหนึ่งสกุลเงินที่รองรับสำหรับแต่ละวิธีชำระ"
+  },
+  "未确认收款": {
+    "en": "Payment unconfirmed",
+    "ja": "入金未確認",
+    "ru": "Оплата не подтверждена",
+    "hi": "भुगतान की पुष्टि नहीं हुई",
+    "ms": "Bayaran belum disahkan",
+    "th": "ยังไม่ยืนยันการรับเงิน"
+  },
+  "已确认收款": {
+    "en": "Payment confirmed",
+    "ja": "入金確認済み",
+    "ru": "Оплата подтверждена",
+    "hi": "भुगतान की पुष्टि हुई",
+    "ms": "Bayaran disahkan",
+    "th": "ยืนยันการรับเงินแล้ว"
+  },
+  "待收款": {
+    "en": "Awaiting payment",
+    "ja": "入金待ち",
+    "ru": "Ожидает оплаты",
+    "hi": "भुगतान की प्रतीक्षा",
+    "ms": "Menunggu bayaran",
+    "th": "รอรับเงิน"
+  },
+  "交付中": {
+    "en": "Crediting",
+    "ja": "付与中",
+    "ru": "Зачисляется",
+    "hi": "जमा हो रहा है",
+    "ms": "Sedang dikreditkan",
+    "th": "กำลังเพิ่มยอด"
+  },
+  "未找到记录": {
+    "en": "Record not found",
+    "ja": "記録が見つかりません",
+    "ru": "Запись не найдена",
+    "hi": "रिकॉर्ड नहीं मिला",
+    "ms": "Rekod tidak ditemui",
+    "th": "ไม่พบรายการ"
+  },
+  "请填写 IANA 时区名称，例如 Asia/Shanghai。": {
+    "en": "Enter an IANA time zone, such as Asia/Shanghai.",
+    "ja": "Asia/Shanghai などの IANA タイムゾーン名を入力してください。",
+    "ru": "Укажите часовой пояс IANA, например Asia/Shanghai.",
+    "hi": "IANA समय क्षेत्र दर्ज करें, जैसे Asia/Shanghai।",
+    "ms": "Masukkan zon waktu IANA, seperti Asia/Shanghai.",
+    "th": "ป้อนชื่อเขตเวลา IANA เช่น Asia/Shanghai"
+  },
+  "佣金转入余额": {
+    "en": "Commission to balance",
+    "ja": "報酬から残高へ振替",
+    "ru": "Перевод комиссионных на баланс",
+    "hi": "कमीशन से बैलेंस में",
+    "ms": "Komisen ke baki",
+    "th": "โอนค่าคอมมิชชันเข้ายอดคงเหลือ"
+  },
+  "调用冲正": {
+    "en": "Usage reversal",
+    "ja": "利用料の取消",
+    "ru": "Сторнирование списания",
+    "hi": "उपयोग शुल्क रिवर्सल",
+    "ms": "Pembalikan caj penggunaan",
+    "th": "กลับรายการค่าใช้งาน"
+  },
+  "管理 API 发放": {
+    "en": "Partner API credit",
+    "ja": "管理 API から付与",
+    "ru": "Начисление через API управления",
+    "hi": "प्रबंधन API से जमा",
+    "ms": "Kredit API pengurusan",
+    "th": "เพิ่มยอดผ่าน API จัดการ"
+  },
+  "管理 API 回收": {
+    "en": "Partner API debit",
+    "ja": "管理 API から回収",
+    "ru": "Списание через API управления",
+    "hi": "प्रबंधन API से कटौती",
+    "ms": "Debit API pengurusan",
+    "th": "หักยอดผ่าน API จัดการ"
+  },
+  "服务接管转入": {
+    "en": "Service transfer in",
+    "ja": "引継ぎによる入金",
+    "ru": "Зачисление при передаче обслуживания",
+    "hi": "सेवा हस्तांतरण में प्राप्त",
+    "ms": "Pindahan perkhidmatan masuk",
+    "th": "รับโอนจากการส่งมอบบริการ"
+  },
+  "服务接管转出": {
+    "en": "Service transfer out",
+    "ja": "引継ぎによる出金",
+    "ru": "Списание при передаче обслуживания",
+    "hi": "सेवा हस्तांतरण में भेजा",
+    "ms": "Pindahan perkhidmatan keluar",
+    "th": "โอนออกจากการส่งมอบบริการ"
+  },
+  "主动放弃": {
+    "en": "Voluntarily waived",
+    "ja": "本人による放棄",
+    "ru": "Добровольный отказ",
+    "hi": "स्वेच्छा से त्याग",
+    "ms": "Dilepaskan secara sukarela",
+    "th": "สละสิทธิ์เอง"
+  },
+  "历史到期": {
+    "en": "Past expiry",
+    "ja": "過去の失効",
+    "ru": "Истечение срока в прошлом",
+    "hi": "पिछली समाप्ति",
+    "ms": "Tamat tempoh terdahulu",
+    "th": "ยอดหมดอายุเดิม"
+  },
+  "历史购买": {
+    "en": "Past purchase",
+    "ja": "過去の購入",
+    "ru": "Прошлая покупка",
+    "hi": "पिछली खरीदारी",
+    "ms": "Pembelian terdahulu",
+    "th": "การซื้อในอดีต"
+  },
+  "历史发放": {
+    "en": "Past credit",
+    "ja": "過去の付与",
+    "ru": "Прошлое начисление",
+    "hi": "पिछला क्रेडिट",
+    "ms": "Kredit terdahulu",
+    "th": "ยอดเพิ่มเดิม"
+  },
+  "其他支出": {
+    "en": "Other debits",
+    "ja": "その他の支出",
+    "ru": "Прочие списания",
+    "hi": "अन्य कटौतियाँ",
+    "ms": "Debit lain",
+    "th": "รายการหักอื่น"
+  },
+  "其他转入": {
+    "en": "Other credits",
+    "ja": "その他の入金",
+    "ru": "Прочие зачисления",
+    "hi": "अन्य जमा",
+    "ms": "Kredit lain",
+    "th": "รายการรับอื่น"
+  },
+  "外部余额": {
+    "en": "External balance",
+    "ja": "外部残高",
+    "ru": "Внешний баланс",
+    "hi": "बाहरी बैलेंस",
+    "ms": "Baki luaran",
+    "th": "ยอดภายนอก"
+  },
+  "普通余额": {
+    "en": "Standard balance",
+    "ja": "通常残高",
+    "ru": "Основной баланс",
+    "hi": "सामान्य बैलेंस",
+    "ms": "Baki biasa",
+    "th": "ยอดทั่วไป"
+  },
+  "余额明细": {
+    "en": "Balance history",
+    "ja": "残高明細",
+    "ru": "Движение средств",
+    "hi": "बैलेंस का विवरण",
+    "ms": "Sejarah baki",
+    "th": "ประวัติยอดคงเหลือ"
+  },
+  "账户": {
+    "en": "Account",
+    "ja": "口座",
+    "ru": "Счёт",
+    "hi": "खाता",
+    "ms": "Akaun",
+    "th": "บัญชี"
+  },
+  "全部账户": {
+    "en": "All accounts",
+    "ja": "すべての口座",
+    "ru": "Все счета",
+    "hi": "सभी खाते",
+    "ms": "Semua akaun",
+    "th": "ทุกบัญชี"
+  },
+  "变动方向": {
+    "en": "Direction",
+    "ja": "入出金区分",
+    "ru": "Направление",
+    "hi": "दिशा",
+    "ms": "Arah",
+    "th": "ทิศทาง"
+  },
+  "全部变动": {
+    "en": "All movements",
+    "ja": "すべての変動",
+    "ru": "Все операции",
+    "hi": "सभी लेनदेन",
+    "ms": "Semua perubahan",
+    "th": "ทุกรายการ"
+  },
+  "转入": {
+    "en": "Credit",
+    "ja": "入金",
+    "ru": "Зачисление",
+    "hi": "जमा",
+    "ms": "Masuk",
+    "th": "รับเข้า"
+  },
+  "转出": {
+    "en": "Debit",
+    "ja": "出金",
+    "ru": "Списание",
+    "hi": "कटौती",
+    "ms": "Keluar",
+    "th": "จ่ายออก"
+  },
+  "余额包含在途预占。调用时优先使用外部余额。": {
+    "en": "Balances include active holds. Model calls use the external balance first.",
+    "ja": "残高には処理中の確保額が含まれます。呼び出しでは外部残高を優先します。",
+    "ru": "В баланс включены зарезервированные средства. При вызовах сначала расходуется внешний баланс.",
+    "hi": "बैलेंस में आरक्षित राशि शामिल है। मॉडल कॉल पहले बाहरी बैलेंस इस्तेमाल करते हैं।",
+    "ms": "Baki termasuk amaun yang ditahan. Panggilan model menggunakan baki luaran dahulu.",
+    "th": "ยอดคงเหลือรวมยอดที่กันไว้ การเรียกโมเดลใช้ยอดภายนอกก่อน"
+  },
+  "变动类型": {
+    "en": "Transaction type",
+    "ja": "取引種別",
+    "ru": "Тип операции",
+    "hi": "लेनदेन का प्रकार",
+    "ms": "Jenis transaksi",
+    "th": "ประเภทรายการ"
+  },
+  "流水编号": {
+    "en": "Journal ID",
+    "ja": "仕訳 ID",
+    "ru": "ID проводки",
+    "hi": "जर्नल आईडी",
+    "ms": "ID jurnal",
+    "th": "รหัสรายการบัญชี"
+  },
+  "模型池与范围": {
+    "en": "Model pool and scope",
+    "ja": "モデルプールと範囲",
+    "ru": "Пул и доступные модели",
+    "hi": "मॉडल पूल और दायरा",
+    "ms": "Kumpulan model dan skop",
+    "th": "พูลโมเดลและขอบเขต"
+  },
+  "池内全部可用模型": {
+    "en": "All available models in pool",
+    "ja": "プール内の全利用可能モデル",
+    "ru": "Все доступные модели пула",
+    "hi": "पूल के सभी उपलब्ध मॉडल",
+    "ms": "Semua model tersedia dalam kumpulan",
+    "th": "ทุกโมเดลที่ใช้ได้ในพูล"
+  },
+  "预算上限": {
+    "en": "Budget limit",
+    "ja": "予算上限",
+    "ru": "Лимит бюджета",
+    "hi": "बजट सीमा",
+    "ms": "Had bajet",
+    "th": "วงเงินงบประมาณ"
+  },
+  "不额外限额": {
+    "en": "No extra limit",
+    "ja": "追加制限なし",
+    "ru": "Без доп. лимита",
+    "hi": "कोई अतिरिक्त सीमा नहीं",
+    "ms": "Tiada had tambahan",
+    "th": "ไม่มีขีดจำกัดเพิ่มเติม"
+  },
+  "取整户可用额度与当前预算剩余量的较小值。": {
+    "en": "The lower of the available account balance and the remaining Key budget.",
+    "ja": "アカウントの利用可能残高と Key の残り予算の小さい方です。",
+    "ru": "Меньшее из двух значений — доступного баланса и остатка бюджета ключа.",
+    "hi": "खाते के उपलब्ध बैलेंस और Key के बचे बजट में से कम राशि।",
+    "ms": "Nilai yang lebih kecil antara baki akaun tersedia dengan baki bajet Key.",
+    "th": "ใช้ค่าที่น้อยกว่าระหว่างยอดใช้ได้ของบัญชีกับงบคงเหลือของ Key"
+  },
+  "暂时无法获取可用额度。": {
+    "en": "Available balance is temporarily unavailable.",
+    "ja": "利用可能残高を取得できません。",
+    "ru": "Не удалось получить доступный остаток.",
+    "hi": "उपलब्ध बैलेंस अभी नहीं मिल रहा है।",
+    "ms": "Baki tersedia tidak dapat dimuatkan sekarang.",
+    "th": "ไม่สามารถดึงยอดใช้ได้ในขณะนี้"
+  },
+  "重试": {
+    "en": "Retry",
+    "ja": "再試行",
+    "ru": "Повторить",
+    "hi": "फिर कोशिश करें",
+    "ms": "Cuba lagi",
+    "th": "ลองอีกครั้ง"
+  },
+  "为此池创建 Key": {
+    "en": "Create Key for this pool",
+    "ja": "このプールの Key を作成",
+    "ru": "Создать ключ для пула",
+    "hi": "पूल के लिए Key बनाएँ",
+    "ms": "Cipta Key untuk kumpulan ini",
+    "th": "สร้าง Key สำหรับพูลนี้"
+  },
+  "跨池筛选能力": {
+    "en": "Filter by capability across pools",
+    "ja": "全プールを機能で絞り込み",
+    "ru": "Фильтр по возможностям во всех пулах",
+    "hi": "सभी पूल में क्षमता से छाँटें",
+    "ms": "Tapis keupayaan merentas kumpulan",
+    "th": "กรองความสามารถข้ามพูล"
+  },
+  "分组": {
+    "en": "Group",
+    "ja": "グループ",
+    "ru": "Группа",
+    "hi": "समूह",
+    "ms": "Kumpulan",
+    "th": "กลุ่ม"
+  },
+  "全部分组": {
+    "en": "All groups",
+    "ja": "すべてのグループ",
+    "ru": "Все группы",
+    "hi": "सभी समूह",
+    "ms": "Semua kumpulan",
+    "th": "ทุกกลุ่ม"
+  },
+  "模型广场": {
+    "en": "Model catalog",
+    "ja": "モデル一覧",
+    "ru": "Каталог моделей",
+    "hi": "मॉडल सूची",
+    "ms": "Katalog model",
+    "th": "แค็ตตาล็อกโมเดล"
+  },
+  "今日消耗": {
+    "en": "Spent today",
+    "ja": "本日の消費",
+    "ru": "Расход за сегодня",
+    "hi": "आज का खर्च",
+    "ms": "Penggunaan hari ini",
+    "th": "ใช้ไปวันนี้"
+  },
+  "扣除已冲正金额": {
+    "en": "Net of reversals",
+    "ja": "取消分を控除済み",
+    "ru": "За вычетом сторно",
+    "hi": "रिवर्सल घटाकर",
+    "ms": "Selepas pembalikan",
+    "th": "หักยอดกลับรายการแล้ว"
+  },
+  "今日请求": {
+    "en": "Requests today",
+    "ja": "本日のリクエスト",
+    "ru": "Запросы за сегодня",
+    "hi": "आज के अनुरोध",
+    "ms": "Permintaan hari ini",
+    "th": "คำขอวันนี้"
+  },
+  "今日失败": {
+    "en": "Failed today",
+    "ja": "本日の失敗",
+    "ru": "Ошибки за сегодня",
+    "hi": "आज की विफलताएँ",
+    "ms": "Gagal hari ini",
+    "th": "ล้มเหลววันนี้"
+  },
+  "核对原因与扣费": {
+    "en": "Check reasons and charges",
+    "ja": "原因と料金を確認",
+    "ru": "Проверить причины и списания",
+    "hi": "कारण और शुल्क जाँचें",
+    "ms": "Semak sebab dan caj",
+    "th": "ตรวจสอบสาเหตุและค่าใช้จ่าย"
+  },
+  "使用记录": {
+    "en": "Usage history",
+    "ja": "利用履歴",
+    "ru": "История запросов",
+    "hi": "उपयोग का इतिहास",
+    "ms": "Sejarah penggunaan",
+    "th": "ประวัติการใช้งาน"
+  },
+  "暂无可用的付款方式": {
+    "en": "No payment methods available",
+    "ja": "利用可能な支払方法がありません",
+    "ru": "Нет доступных способов оплаты",
+    "hi": "भुगतान का कोई तरीका उपलब्ध नहीं",
+    "ms": "Tiada kaedah bayaran tersedia",
+    "th": "ไม่มีวิธีชำระเงินที่ใช้ได้"
+  },
+  "实际付款时间": {
+    "en": "Paid at",
+    "ja": "実際の支払日時",
+    "ru": "Время оплаты",
+    "hi": "भुगतान का समय",
+    "ms": "Masa bayaran sebenar",
+    "th": "เวลาชำระจริง"
+  },
+  "原订单已关闭，已按原条件补交付。": {
+    "en": "The original order was closed. ATG has been credited on the original terms.",
+    "ja": "元の注文は終了し、元の条件に基づく付与が完了しました。",
+    "ru": "Исходный заказ закрыт. ATG зачислены на первоначальных условиях.",
+    "hi": "मूल ऑर्डर बंद हो चुका है। मूल शर्तों पर ATG जमा कर दिए गए हैं।",
+    "ms": "Pesanan asal ditutup. ATG telah dikreditkan mengikut syarat asal.",
+    "th": "คำสั่งซื้อเดิมปิดแล้ว ระบบเพิ่ม ATG ตามเงื่อนไขเดิมแล้ว"
+  },
+  "已收到款项，正在核实，请勿重复付款。": {
+    "en": "Payment received and under review. Do not pay again.",
+    "ja": "入金済みで確認中です。再度支払わないでください。",
+    "ru": "Платёж получен и проверяется. Не платите повторно.",
+    "hi": "भुगतान मिल गया है और जाँच चल रही है। दोबारा भुगतान न करें।",
+    "ms": "Bayaran diterima dan sedang disemak. Jangan bayar lagi.",
+    "th": "ได้รับเงินแล้ว กำลังตรวจสอบ กรุณาอย่าชำระซ้ำ"
+  },
+  "支付成功后自动到账，请勿重复付款。": {
+    "en": "ATG is credited automatically after successful payment. Do not pay again.",
+    "ja": "決済完了後に自動で付与されます。再度支払わないでください。",
+    "ru": "После оплаты ATG зачисляются автоматически. Не платите повторно.",
+    "hi": "भुगतान सफल होने पर ATG अपने आप जमा होंगे। दोबारा भुगतान न करें।",
+    "ms": "ATG dikreditkan secara automatik selepas bayaran berjaya. Jangan bayar lagi.",
+    "th": "ระบบเพิ่ม ATG อัตโนมัติเมื่อชำระเงินสำเร็จ กรุณาอย่าชำระซ้ำ"
+  },
+  "调用状态": {
+    "en": "Request status",
+    "ja": "呼び出し状況",
+    "ru": "Статус запроса",
+    "hi": "अनुरोध की स्थिति",
+    "ms": "Status permintaan",
+    "th": "สถานะคำขอ"
+  },
+  "扣费": {
+    "en": "Charges",
+    "ja": "課金",
+    "ru": "Списания",
+    "hi": "शुल्क",
+    "ms": "Caj",
+    "th": "การคิดค่าใช้จ่าย"
+  },
+  "已扣费": {
+    "en": "Charged",
+    "ja": "課金済み",
+    "ru": "Списано",
+    "hi": "शुल्क लिया गया",
+    "ms": "Dicaj",
+    "th": "คิดค่าใช้จ่ายแล้ว"
+  },
+  "未扣费": {
+    "en": "No charge",
+    "ja": "課金なし",
+    "ru": "Без списания",
+    "hi": "कोई शुल्क नहीं",
+    "ms": "Tiada caj",
+    "th": "ไม่คิดค่าใช้จ่าย"
+  },
+  "请选择不超过 31 天的有效日期范围。": {
+    "en": "Select a valid date range of up to 31 days.",
+    "ja": "31 日以内の有効な期間を選択してください。",
+    "ru": "Выберите корректный период до 31 дня.",
+    "hi": "31 दिनों तक की सही अवधि चुनें।",
+    "ms": "Pilih julat tarikh yang sah sehingga 31 hari.",
+    "th": "เลือกช่วงวันที่ที่ถูกต้องไม่เกิน 31 วัน"
+  },
+  "受理时预占": {
+    "en": "Initially held",
+    "ja": "受付時の確保額",
+    "ru": "Исходный резерв",
+    "hi": "पहले आरक्षित",
+    "ms": "Ditahan pada awalnya",
+    "th": "ยอดที่กันไว้ตอนรับคำขอ"
+  },
+  "未扣部分已释放": {
+    "en": "Unused hold released",
+    "ja": "未使用分の解放額",
+    "ru": "Освобождено из резерва",
+    "hi": "अप्रयुक्त आरक्षण जारी",
+    "ms": "Tahanan tidak digunakan dilepaskan",
+    "th": "คืนยอดที่กันไว้และไม่ได้ใช้แล้ว"
+  },
+  "本次调用失败。服务商已提供用量，费用按下列计量记录结算。": {
+    "en": "The request failed. The provider reported usage, so the charges below apply.",
+    "ja": "呼び出しは失敗しました。提供元が報告した利用量に基づき、以下の料金を計上しました。",
+    "ru": "Запрос завершился ошибкой. Расход рассчитан по данным провайдера, указанным ниже.",
+    "hi": "अनुरोध विफल हुआ। प्रदाता के बताए उपयोग पर नीचे दिखाया गया शुल्क लगा है।",
+    "ms": "Permintaan gagal. Caj di bawah berdasarkan penggunaan yang dilaporkan oleh penyedia.",
+    "th": "คำขอล้มเหลว ผู้ให้บริการแจ้งยอดใช้งาน จึงคิดค่าใช้จ่ายตามรายการด้านล่าง"
+  },
+  "部分用量无法确认，仅收取可核实部分的费用。": {
+    "en": "Some usage could not be verified. Only verified usage is charged.",
+    "ja": "利用量の一部を確認できなかったため、確認可能な分のみ課金しました。",
+    "ru": "Часть расхода не подтверждена. Плата взята только за подтверждённый объём.",
+    "hi": "कुछ उपयोग की पुष्टि नहीं हो सकी। केवल पुष्ट उपयोग का शुल्क लिया गया है।",
+    "ms": "Sebahagian penggunaan tidak dapat disahkan. Hanya penggunaan yang disahkan dicaj.",
+    "th": "ยืนยันการใช้งานได้เพียงบางส่วน คิดค่าใช้จ่ายเฉพาะส่วนที่ยืนยันได้"
+  },
+  "权益来源": {
+    "en": "Credit source",
+    "ja": "付与元",
+    "ru": "Источник начисления",
+    "hi": "क्रेडिट का स्रोत",
+    "ms": "Sumber kredit",
+    "th": "แหล่งที่มาของเครดิต"
+  },
+  "累计已结算": {
+    "en": "Total settled",
+    "ja": "精算済み累計",
+    "ru": "Всего выплачено",
+    "hi": "कुल निपटान",
+    "ms": "Jumlah diselesaikan",
+    "th": "ชำระสะสม"
+  },
+  "沿用报表筛选": {
+    "en": "Use report filters",
+    "ja": "レポートの絞り込みを使用",
+    "ru": "Применить фильтры отчёта",
+    "hi": "रिपोर्ट के फ़िल्टर इस्तेमाल करें",
+    "ms": "Gunakan penapis laporan",
+    "th": "ใช้ตัวกรองรายงาน"
+  },
+  "零售收款": {
+    "en": "Retail receipts",
+    "ja": "小売入金",
+    "ru": "Розничные поступления",
+    "hi": "खुदरा प्राप्तियाँ",
+    "ms": "Penerimaan runcit",
+    "th": "ยอดรับจากการขายปลีก"
+  },
+  "供货收款": {
+    "en": "Supply receipts",
+    "ja": "供給代金の入金",
+    "ru": "Поступления за поставки",
+    "hi": "आपूर्ति प्राप्तियाँ",
+    "ms": "Penerimaan bekalan",
+    "th": "ยอดรับจากการจัดหา"
+  },
+  "历史收款手续费": {
+    "en": "Past processing fees",
+    "ja": "過去の入金手数料",
+    "ru": "Прежние сборы за приём платежей",
+    "hi": "पिछले प्राप्ति शुल्क",
+    "ms": "Fi penerimaan terdahulu",
+    "th": "ค่ารับชำระในอดีต"
+  },
+  "收付按原币列示。库存和客户数显示当前值，其余按所选期间统计。": {
+    "en": "Payments are shown in their original currencies. Stock and total customers are current values. Other metrics cover the selected period.",
+    "ja": "入出金は原通貨で表示します。在庫と顧客総数は現在値、その他の指標は選択期間の集計です。",
+    "ru": "Платежи показаны в исходных валютах. Запас и общее число клиентов указаны на данный момент, остальные показатели — за выбранный период.",
+    "hi": "भुगतान मूल मुद्रा में दिखते हैं। स्टॉक और कुल ग्राहक अभी के हैं। बाकी आँकड़े चुनी हुई अवधि के हैं।",
+    "ms": "Bayaran dipaparkan dalam mata wang asal. Stok dan jumlah pelanggan ialah nilai semasa. Metrik lain mengikut tempoh pilihan.",
+    "th": "แสดงยอดรับจ่ายตามสกุลเงินเดิม สต็อกและจำนวนลูกค้ารวมเป็นค่าปัจจุบัน ข้อมูลอื่นนับตามช่วงเวลาที่เลือก"
+  },
+  "全部经营方": {
+    "en": "All operators",
+    "ja": "すべての運営者",
+    "ru": "Все операторы",
+    "hi": "सभी संचालक",
+    "ms": "Semua pengendali",
+    "th": "ผู้ดำเนินการทั้งหมด"
+  },
+  "经营概览": {
+    "en": "Business overview",
+    "ja": "運営状況",
+    "ru": "Обзор деятельности",
+    "hi": "कारोबार का सारांश",
+    "ms": "Gambaran perniagaan",
+    "th": "ภาพรวมธุรกิจ"
+  },
+  "原币流水": {
+    "en": "Transactions by currency",
+    "ja": "原通貨別の明細",
+    "ru": "Операции в исходных валютах",
+    "hi": "मूल मुद्रा लेनदेन",
+    "ms": "Transaksi mata wang asal",
+    "th": "รายการตามสกุลเงินเดิม"
+  },
+  "活跃客户": {
+    "en": "Active customers",
+    "ja": "利用顧客数",
+    "ru": "Активные клиенты",
+    "hi": "सक्रिय ग्राहक",
+    "ms": "Pelanggan aktif",
+    "th": "ลูกค้าที่ใช้งาน"
+  },
+  "成功率": {
+    "en": "Success rate",
+    "ja": "成功率",
+    "ru": "Доля успешных",
+    "hi": "सफलता दर",
+    "ms": "Kadar kejayaan",
+    "th": "อัตราสำเร็จ"
+  },
+  "查看流水": {
+    "en": "View transactions",
+    "ja": "明細を見る",
+    "ru": "Открыть операции",
+    "hi": "लेनदेन देखें",
+    "ms": "Lihat transaksi",
+    "th": "ดูรายการ"
+  },
+  "历史业务": {
+    "en": "Past transactions",
+    "ja": "過去の取引",
+    "ru": "Прежние операции",
+    "hi": "पिछले लेनदेन",
+    "ms": "Urus niaga terdahulu",
+    "th": "ธุรกรรมเดิม"
+  },
+  "历史支出": {
+    "en": "Past expenses",
+    "ja": "過去の支出",
+    "ru": "Прежние расходы",
+    "hi": "पिछले खर्च",
+    "ms": "Perbelanjaan terdahulu",
+    "th": "รายจ่ายเดิม"
+  },
+  "供应商账单仅计入服务期最后一刻所在的区间。": {
+    "en": "Each provider bill is counted once in the period containing the final instant of service.",
+    "ja": "仕入先請求は、サービス期間の最終時点を含む区間にのみ計上します。",
+    "ru": "Счёт поставщика учитывается один раз в периоде, в который попадает последний момент оказания услуги.",
+    "hi": "प्रदाता का बिल केवल उस अवधि में एक बार गिना जाता है जिसमें सेवा का अंतिम क्षण आता है।",
+    "ms": "Bil penyedia dikira sekali dalam tempoh yang merangkumi saat akhir perkhidmatan.",
+    "th": "นับใบเรียกเก็บเงินของผู้ให้บริการครั้งเดียวในช่วงที่ครอบคลุมวินาทีสุดท้ายของบริการ"
+  },
+  "当前库存": {
+    "en": "Current stock",
+    "ja": "現在庫",
+    "ru": "Текущий запас",
+    "hi": "वर्तमान स्टॉक",
+    "ms": "Stok semasa",
+    "th": "สต็อกปัจจุบัน"
+  },
+  "按模型查看": {
+    "en": "View by model",
+    "ja": "モデル別に表示",
+    "ru": "По моделям",
+    "hi": "मॉडल के अनुसार देखें",
+    "ms": "Lihat mengikut model",
+    "th": "ดูตามโมเดล"
+  },
+  "成功调用客户": {
+    "en": "Customers with successful calls",
+    "ja": "呼び出し成功顧客数",
+    "ru": "Клиенты с успешными запросами",
+    "hi": "सफल कॉल वाले ग्राहक",
+    "ms": "Pelanggan dengan panggilan berjaya",
+    "th": "ลูกค้าที่เรียกโมเดลสำเร็จ"
+  },
+  "受理请求": {
+    "en": "Accepted requests",
+    "ja": "受付リクエスト",
+    "ru": "Принятые запросы",
+    "hi": "स्वीकृत अनुरोध",
+    "ms": "Permintaan diterima",
+    "th": "คำขอที่รับแล้ว"
+  },
+  "暂无数据": {
+    "en": "No data",
+    "ja": "データなし",
+    "ru": "Нет данных",
+    "hi": "डेटा नहीं है",
+    "ms": "Tiada data",
+    "th": "ไม่มีข้อมูล"
+  },
+  "成功 / 失败 / 在途": {
+    "en": "Successful / failed / in progress",
+    "ja": "成功 / 失敗 / 処理中",
+    "ru": "Успешно / ошибки / в работе",
+    "hi": "सफल / विफल / जारी",
+    "ms": "Berjaya / gagal / berjalan",
+    "th": "สำเร็จ / ล้มเหลว / กำลังดำเนินการ"
+  },
+  "结果未判定": {
+    "en": "Outcome unknown",
+    "ja": "結果未確定",
+    "ru": "Результат неизвестен",
+    "hi": "नतीजा अज्ञात",
+    "ms": "Hasil belum diketahui",
+    "th": "ไม่ทราบผล"
+  },
+  "失败且扣费": {
+    "en": "Failed with charges",
+    "ja": "課金ありの失敗",
+    "ru": "Ошибки со списанием",
+    "hi": "शुल्क वाली विफलताएँ",
+    "ms": "Gagal dengan caj",
+    "th": "ล้มเหลวแต่มีค่าใช้จ่าย"
+  },
+  "部分计量 / 估算 / 无法计量": {
+    "en": "Partial / estimated / unmetered",
+    "ja": "一部計測 / 推定 / 計測不能",
+    "ru": "Частично / оценка / нет данных",
+    "hi": "आंशिक / अनुमानित / अमापित",
+    "ms": "Separa / anggaran / tidak diukur",
+    "th": "บางส่วน / ประมาณการ / วัดไม่ได้"
+  },
+  "调用净扣费": {
+    "en": "Net usage charges",
+    "ja": "差引利用料",
+    "ru": "Чистые списания",
+    "hi": "शुद्ध उपयोग शुल्क",
+    "ms": "Caj penggunaan bersih",
+    "th": "ค่าใช้งานสุทธิ"
+  },
+  "经营方承担": {
+    "en": "Covered by operator",
+    "ja": "運営者負担",
+    "ru": "За счёт оператора",
+    "hi": "संचालक द्वारा वहन",
+    "ms": "Ditanggung pengendali",
+    "th": "ผู้ดำเนินการรับผิดชอบ"
+  },
+  "成功率按成功与失败请求计算。客户按受理请求去重，鉴权拒绝和线路重试不计入。": {
+    "en": "Success rate uses successful and failed requests. Active customers are counted once by accepted request. Authentication failures and route retries are excluded.",
+    "ja": "成功率の分母は成功と失敗の合計です。受け付けたリクエストの顧客を重複なく集計し、認証拒否と経路の再試行は除外します。",
+    "ru": "Доля успеха рассчитана среди успешных и неудачных запросов. Клиенты учитываются один раз по принятым запросам. Отказы авторизации и повторы маршрута исключены.",
+    "hi": "सफलता दर में सफल और विफल अनुरोध गिने जाते हैं। स्वीकृत अनुरोध वाले हर ग्राहक को एक बार गिना जाता है। अस्वीकृत प्रमाणीकरण और रूट के दोबारा प्रयास शामिल नहीं हैं।",
+    "ms": "Kadar kejayaan mengambil kira permintaan berjaya dan gagal. Pelanggan dikira sekali mengikut permintaan diterima. Penolakan pengesahan dan cubaan semula laluan dikecualikan.",
+    "th": "คำนวณอัตราสำเร็จจากคำขอที่สำเร็จและล้มเหลว นับลูกค้าที่มีคำขอที่รับแล้วรายละหนึ่งครั้ง ไม่นับการปฏิเสธสิทธิ์และการลองเส้นทางซ้ำ"
+  },
+  "全部模型池": {
+    "en": "All model pools",
+    "ja": "すべてのモデルプール",
+    "ru": "Все пулы моделей",
+    "hi": "सभी मॉडल पूल",
+    "ms": "Semua kumpulan model",
+    "th": "ทุกพูลโมเดล"
+  },
+  "全部模型": {
+    "en": "All models",
+    "ja": "すべてのモデル",
+    "ru": "Все модели",
+    "hi": "सभी मॉडल",
+    "ms": "Semua model",
+    "th": "ทุกโมเดล"
+  },
+  "搜索经营方、模型或池": {
+    "en": "Search operators, models or pools",
+    "ja": "運営者、モデル、プールを検索",
+    "ru": "Поиск оператора, модели или пула",
+    "hi": "संचालक, मॉडल या पूल खोजें",
+    "ms": "Cari pengendali, model atau kumpulan",
+    "th": "ค้นหาผู้ดำเนินการ โมเดล หรือพูล"
+  },
+  "暂无调用记录": {
+    "en": "No calls recorded",
+    "ja": "呼び出し履歴なし",
+    "ru": "Запросов нет",
+    "hi": "कॉल का रिकॉर्ड नहीं",
+    "ms": "Tiada rekod panggilan",
+    "th": "ไม่มีประวัติการเรียก"
+  },
+  "模型 / 模型池": {
+    "en": "Model / pool",
+    "ja": "モデル / プール",
+    "ru": "Модель / пул",
+    "hi": "मॉडल / पूल",
+    "ms": "Model / kumpulan",
+    "th": "โมเดล / พูล"
+  },
+  "失败 / 在途": {
+    "en": "Failed / in progress",
+    "ja": "失敗 / 処理中",
+    "ru": "Ошибки / в работе",
+    "hi": "विफल / जारी",
+    "ms": "Gagal / berjalan",
+    "th": "ล้มเหลว / กำลังดำเนินการ"
+  },
+  "全部币种": {
+    "en": "All currencies",
+    "ja": "すべての通貨",
+    "ru": "Все валюты",
+    "hi": "सभी मुद्राएँ",
+    "ms": "Semua mata wang",
+    "th": "ทุกสกุลเงิน"
+  },
+  "收支类型": {
+    "en": "Transaction category",
+    "ja": "入出金種別",
+    "ru": "Вид операции",
+    "hi": "लेनदेन की श्रेणी",
+    "ms": "Jenis aliran tunai",
+    "th": "ประเภทรายรับรายจ่าย"
+  },
+  "关联 ATG": {
+    "en": "Related ATG",
+    "ja": "関連 ATG",
+    "ru": "Связанные ATG",
+    "hi": "संबंधित ATG",
+    "ms": "ATG berkaitan",
+    "th": "ATG ที่เกี่ยวข้อง"
+  },
+  "线下转账": {
+    "en": "Bank transfer",
+    "ja": "銀行振込",
+    "ru": "Банковский перевод",
+    "hi": "बैंक ट्रांसफ़र",
+    "ms": "Pindahan bank",
+    "th": "โอนเงินผ่านธนาคาร"
+  },
+  "关联单据": {
+    "en": "Related document",
+    "ja": "関連伝票",
+    "ru": "Связанный документ",
+    "hi": "संबंधित दस्तावेज़",
+    "ms": "Dokumen berkaitan",
+    "th": "เอกสารที่เกี่ยวข้อง"
+  },
+  "查看关联单据": {
+    "en": "View related document",
+    "ja": "関連伝票を表示",
+    "ru": "Открыть документ",
+    "hi": "संबंधित दस्तावेज़ देखें",
+    "ms": "Lihat dokumen berkaitan",
+    "th": "ดูเอกสารที่เกี่ยวข้อง"
+  },
+  "跟随调整": {
+    "en": "Follow changes",
+    "ja": "変更に追従",
+    "ru": "Следуют изменениям",
+    "hi": "बदलाव अपनाएँ",
+    "ms": "Ikut perubahan",
+    "th": "ปรับตาม"
+  },
+  "保留单独定价": {
+    "en": "Keep individual prices",
+    "ja": "個別価格を維持",
+    "ru": "Сохранить свои цены",
+    "hi": "व्यक्तिगत मूल्य रखें",
+    "ms": "Kekalkan harga tersendiri",
+    "th": "คงราคาเฉพาะ"
+  },
+  "待补价": {
+    "en": "Needs pricing",
+    "ja": "価格設定待ち",
+    "ru": "Нужна цена",
+    "hi": "कीमत देनी है",
+    "ms": "Perlu harga",
+    "th": "รอกำหนดราคา"
+  },
+  "编辑倍率": {
+    "en": "Edit multiplier",
+    "ja": "倍率を編集",
+    "ru": "Изменить множитель",
+    "hi": "गुणक संपादित करें",
+    "ms": "Edit pengganda",
+    "th": "แก้ไขตัวคูณ"
+  },
+  "单独定价": {
+    "en": "Individual pricing",
+    "ja": "個別価格",
+    "ru": "Своя цена",
+    "hi": "व्यक्तिगत मूल्य",
+    "ms": "Harga tersendiri",
+    "th": "ราคาเฉพาะ"
+  },
+  "缺价": {
+    "en": "Missing price",
+    "ja": "価格なし",
+    "ru": "Нет цены",
+    "hi": "कीमत नहीं",
+    "ms": "Tiada harga",
+    "th": "ไม่มีราคา"
+  },
+  "路由明细": {
+    "en": "Route details",
+    "ja": "経路の詳細",
+    "ru": "Данные маршрута",
+    "hi": "रूट विवरण",
+    "ms": "Butiran laluan",
+    "th": "รายละเอียดเส้นทาง"
+  },
+  "模型明细": {
+    "en": "Model details",
+    "ja": "モデルの詳細",
+    "ru": "Данные модели",
+    "hi": "मॉडल विवरण",
+    "ms": "Butiran model",
+    "th": "รายละเอียดโมเดล"
+  },
+  "授权管理": {
+    "en": "Manage access",
+    "ja": "権限管理",
+    "ru": "Управление доступом",
+    "hi": "पहुँच प्रबंधित करें",
+    "ms": "Urus akses",
+    "th": "จัดการสิทธิ์"
+  },
+  "上架计划": {
+    "en": "Listing schedule",
+    "ja": "公開予定",
+    "ru": "График публикации",
+    "hi": "प्रकाशन समय-सारणी",
+    "ms": "Jadual penerbitan",
+    "th": "กำหนดการเปิดขาย"
+  },
+  "开放 / 总数": {
+    "en": "Enabled / total",
+    "ja": "有効 / 合計",
+    "ru": "Включено / всего",
+    "hi": "सक्रिय / कुल",
+    "ms": "Aktif / jumlah",
+    "th": "เปิดใช้ / ทั้งหมด"
+  },
+  "整池倍率": {
+    "en": "Pool multiplier",
+    "ja": "プール倍率",
+    "ru": "Множитель пула",
+    "hi": "पूल गुणक",
+    "ms": "Pengganda kumpulan",
+    "th": "ตัวคูณทั้งพูล"
+  },
+  "上架状态": {
+    "en": "Listing status",
+    "ja": "公開状況",
+    "ru": "Статус публикации",
+    "hi": "प्रकाशन स्थिति",
+    "ms": "Status penerbitan",
+    "th": "สถานะการเปิดขาย"
+  },
+  "同时重命名整个分组「{group}」，更新组内所有池": {
+    "en": "Rename group “{group}” for all its pools",
+    "ja": "グループ「{group}」全体を改名し、所属プールすべてに反映",
+    "ru": "Переименовать группу «{group}» для всех её пулов",
+    "hi": "सभी पूल के लिए “{group}” समूह का नाम बदलें",
+    "ms": "Namakan semula “{group}” dan kemas kini semua kumpulan model di dalamnya",
+    "th": "เปลี่ยนชื่อกลุ่ม “{group}” สำหรับทุกพูลในกลุ่ม"
+  },
+  "定价状态": {
+    "en": "Pricing status",
+    "ja": "価格設定状況",
+    "ru": "Статус цены",
+    "hi": "कीमत की स्थिति",
+    "ms": "Status harga",
+    "th": "สถานะการตั้งราคา"
+  },
+  "全部价格": {
+    "en": "All prices",
+    "ja": "すべての価格",
+    "ru": "Все цены",
+    "hi": "सभी कीमतें",
+    "ms": "Semua harga",
+    "th": "ทุกราคา"
+  },
+  "跟随池倍率": {
+    "en": "Follow pool multiplier",
+    "ja": "プール倍率に追従",
+    "ru": "По множителю пула",
+    "hi": "पूल गुणक अपनाएँ",
+    "ms": "Ikut pengganda kumpulan",
+    "th": "ตามตัวคูณพูล"
+  },
+  "重试将沿用同一操作编号和内容。也可先关闭查看记录，核对结果前请勿再次发起。": {
+    "en": "A retry uses the same operation ID and data. You can also close this panel and check the records. Verify the result before starting another operation.",
+    "ja": "再試行では同じ操作 ID と内容を使います。閉じて履歴を確認することもできます。結果を確認するまで新しい操作を開始しないでください。",
+    "ru": "При повторе сохранятся номер и данные операции. Можно закрыть окно и проверить записи. Не создавайте новую операцию до проверки результата.",
+    "hi": "फिर कोशिश करने पर वही आईडी और डेटा इस्तेमाल होंगे। पैनल बंद करके रिकॉर्ड भी देख सकते हैं। नतीजा जाँचे बिना नई कार्रवाई शुरू न करें।",
+    "ms": "Cubaan semula menggunakan ID dan data operasi yang sama. Anda juga boleh menutup panel untuk menyemak rekod. Sahkan hasil sebelum memulakan operasi lain.",
+    "th": "การลองซ้ำใช้รหัสและข้อมูลเดิม คุณปิดแผงเพื่อตรวจสอบประวัติได้ โปรดตรวจสอบผลก่อนเริ่มรายการใหม่"
+  },
+  "关闭并查看记录": {
+    "en": "Close and check records",
+    "ja": "閉じて履歴を確認",
+    "ru": "Закрыть и проверить записи",
+    "hi": "बंद करके रिकॉर्ड देखें",
+    "ms": "Tutup dan semak rekod",
+    "th": "ปิดและตรวจสอบรายการ"
+  },
+  "模型调用名": {
+    "en": "Model call name",
+    "ja": "呼び出しモデル名",
+    "ru": "Имя модели для вызова",
+    "hi": "कॉल में मॉडल का नाम",
+    "ms": "Nama panggilan model",
+    "th": "ชื่อโมเดลที่ใช้เรียก"
+  },
+  "失败且有扣费": {
+    "en": "Failed with charges",
+    "ja": "失敗・課金あり",
+    "ru": "Ошибка со списанием",
+    "hi": "शुल्क सहित विफल",
+    "ms": "Gagal dengan caj",
+    "th": "ล้มเหลวแต่มีค่าใช้จ่าย"
+  },
+  "部分计量": {
+    "en": "Partial metering",
+    "ja": "一部計測",
+    "ru": "Частичный учёт",
+    "hi": "आंशिक माप",
+    "ms": "Pengukuran separa",
+    "th": "วัดได้บางส่วน"
+  },
+  "计量异常": {
+    "en": "Metering issues",
+    "ja": "計測の異常",
+    "ru": "Проблемы учёта",
+    "hi": "मापन की समस्याएँ",
+    "ms": "Isu pengukuran",
+    "th": "ปัญหาการวัด"
+  },
+  "模型服务": {
+    "en": "Model services",
+    "ja": "モデルサービス",
+    "ru": "Сервисы моделей",
+    "hi": "मॉडल सेवाएँ",
+    "ms": "Perkhidmatan model",
+    "th": "บริการโมเดล"
+  },
+  "搜索页面和操作": {
+    "en": "Search pages and actions",
+    "ja": "ページと操作を検索",
+    "ru": "Поиск страниц и действий",
+    "hi": "पेज और क्रियाएँ खोजें",
+    "ms": "Cari halaman dan tindakan",
+    "th": "ค้นหาหน้าและการดำเนินการ"
+  },
+  "搜索结果": {
+    "en": "Search results",
+    "ja": "検索結果",
+    "ru": "Результаты поиска",
+    "hi": "खोज परिणाम",
+    "ms": "Hasil carian",
+    "th": "ผลการค้นหา"
+  },
+  "没有匹配的页面": {
+    "en": "No matching pages",
+    "ja": "該当するページはありません",
+    "ru": "Страницы не найдены",
+    "hi": "कोई पेज नहीं मिला",
+    "ms": "Tiada halaman sepadan",
+    "th": "ไม่พบหน้าที่ตรงกัน"
+  },
+  "正在加载": {
+    "en": "Loading",
+    "ja": "読み込み中",
+    "ru": "Загрузка",
+    "hi": "लोड हो रहा है",
+    "ms": "Memuatkan",
+    "th": "กำลังโหลด"
+  },
+  "资产": {
+    "en": "Funds",
+    "ja": "資産",
+    "ru": "Средства",
+    "hi": "निधि",
+    "ms": "Dana",
+    "th": "สินทรัพย์"
+  },
+  "推广": {
+    "en": "Referrals",
+    "ja": "紹介",
+    "ru": "Рекомендации",
+    "hi": "रेफ़रल",
+    "ms": "Rujukan",
+    "th": "การแนะนำ"
+  },
+  "个人设置": {
+    "en": "Personal settings",
+    "ja": "個人設定",
+    "ru": "Личные настройки",
+    "hi": "व्यक्तिगत सेटिंग",
+    "ms": "Tetapan peribadi",
+    "th": "ตั้งค่าส่วนตัว"
+  },
+  "库存与收款": {
+    "en": "Stock and payments",
+    "ja": "在庫と入金",
+    "ru": "Запас и платежи",
+    "hi": "स्टॉक और भुगतान",
+    "ms": "Stok dan bayaran",
+    "th": "สต็อกและการรับเงิน"
+  },
+  "经营分析": {
+    "en": "Business analytics",
+    "ja": "経営分析",
+    "ru": "Аналитика",
+    "hi": "कारोबार विश्लेषण",
+    "ms": "Analisis perniagaan",
+    "th": "วิเคราะห์ธุรกิจ"
+  },
+  "组织与设置": {
+    "en": "Organization and settings",
+    "ja": "組織と設定",
+    "ru": "Организация и настройки",
+    "hi": "संगठन और सेटिंग",
+    "ms": "Organisasi dan tetapan",
+    "th": "องค์กรและการตั้งค่า"
+  },
+  "池编号": {
+    "en": "Pool ID",
+    "ja": "プール ID",
+    "ru": "ID пула",
+    "hi": "पूल आईडी",
+    "ms": "ID kumpulan",
+    "th": "รหัสพูล"
+  },
+  "公开模型编号": {
+    "en": "Public model ID",
+    "ja": "公開モデル ID",
+    "ru": "ID публичной модели",
+    "hi": "सार्वजनिक मॉडल आईडी",
+    "ms": "ID model awam",
+    "th": "รหัสโมเดลสาธารณะ"
+  },
+  "服务开始 UTC": {
+    "en": "Service start (UTC)",
+    "ja": "サービス開始（UTC）",
+    "ru": "Начало обслуживания (UTC)",
+    "hi": "सेवा आरंभ (UTC)",
+    "ms": "Mula perkhidmatan (UTC)",
+    "th": "เริ่มบริการ (UTC)"
+  },
+  "发生或账期结束 UTC": {
+    "en": "Transaction or billing period end (UTC)",
+    "ja": "取引日時または請求期間末（UTC）",
+    "ru": "Время операции или конец расчётного периода (UTC)",
+    "hi": "लेनदेन या बिल अवधि का अंत (UTC)",
+    "ms": "Masa transaksi atau akhir tempoh bil (UTC)",
+    "th": "เวลารายการหรือสิ้นรอบบิล (UTC)"
+  },
+  "登记时间 UTC": {
+    "en": "Recorded at (UTC)",
+    "ja": "登録日時（UTC）",
+    "ru": "Время регистрации (UTC)",
+    "hi": "दर्ज होने का समय (UTC)",
+    "ms": "Masa direkodkan (UTC)",
+    "th": "เวลาบันทึก (UTC)"
+  },
+  "成功": {
+    "en": "Successful",
+    "ja": "成功",
+    "ru": "Успешно",
+    "hi": "सफल",
+    "ms": "Berjaya",
+    "th": "สำเร็จ"
+  },
+  "在途": {
+    "en": "In progress",
+    "ja": "処理中",
+    "ru": "В работе",
+    "hi": "जारी",
+    "ms": "Sedang berjalan",
+    "th": "กำลังดำเนินการ"
+  },
+  "未判定": {
+    "en": "Unknown outcome",
+    "ja": "未確定",
+    "ru": "Не определено",
+    "hi": "अनिर्धारित",
+    "ms": "Belum ditentukan",
+    "th": "ยังไม่ทราบผล"
+  },
+  "估算": {
+    "en": "Estimated",
+    "ja": "推定",
+    "ru": "Оценка",
+    "hi": "अनुमानित",
+    "ms": "Anggaran",
+    "th": "ประมาณการ"
+  },
+  "未计量": {
+    "en": "Unmetered",
+    "ja": "未計測",
+    "ru": "Без учёта",
+    "hi": "अमापित",
+    "ms": "Tidak diukur",
+    "th": "ไม่ได้วัด"
+  },
+  "调用客户": {
+    "en": "Calling customers",
+    "ja": "利用顧客数",
+    "ru": "Клиенты с запросами",
+    "hi": "कॉल करने वाले ग्राहक",
+    "ms": "Pelanggan yang memanggil",
+    "th": "ลูกค้าที่ส่งคำขอ"
+  },
+  "人": {
+    "en": "people",
+    "ja": "人",
+    "ru": "чел.",
+    "hi": "व्यक्ति",
+    "ms": "orang",
+    "th": "คน"
+  },
+  "分模型": {
+    "en": "By model",
+    "ja": "モデル別",
+    "ru": "По моделям",
+    "hi": "मॉडल अनुसार",
+    "ms": "Mengikut model",
+    "th": "แยกตามโมเดล"
+  },
+  "补偿": {
+    "en": "Compensation",
+    "ja": "補償",
+    "ru": "Компенсация",
+    "hi": "मुआवज़ा",
+    "ms": "Pampasan",
+    "th": "ชดเชย"
+  },
+  "管理 API 净发放": {
+    "en": "Net Partner API credits",
+    "ja": "管理 API 純付与量",
+    "ru": "Нетто-начисления через API управления",
+    "hi": "प्रबंधन API से शुद्ध क्रेडिट",
+    "ms": "Kredit bersih API pengurusan",
+    "th": "ยอดเพิ่มสุทธิผ่าน API จัดการ"
+  },
+  "当前预留": {
+    "en": "Currently held",
+    "ja": "現在の確保量",
+    "ru": "В резерве сейчас",
+    "hi": "अभी आरक्षित",
+    "ms": "Ditahan sekarang",
+    "th": "กันไว้ปัจจุบัน"
+  },
+  "当前可售": {
+    "en": "Available for sale",
+    "ja": "現在の販売可能量",
+    "ru": "Сейчас в продаже",
+    "hi": "अभी बिक्री के लिए उपलब्ध",
+    "ms": "Tersedia untuk jualan",
+    "th": "ขายได้ปัจจุบัน"
+  },
+  "原币明细": {
+    "en": "Original currency details",
+    "ja": "原通貨の明細",
+    "ru": "Детали в исходной валюте",
+    "hi": "मूल मुद्रा का विवरण",
+    "ms": "Butiran mata wang asal",
+    "th": "รายละเอียดตามสกุลเงินเดิม"
+  },
+  "普通 ATG": {
+    "en": "Standard ATG",
+    "ja": "通常 ATG",
+    "ru": "Основные ATG",
+    "hi": "सामान्य ATG",
+    "ms": "ATG biasa",
+    "th": "ATG ทั่วไป"
+  },
+  "已启用至少一种收款方式": {
+    "en": "At least one payment method is enabled",
+    "ja": "1 つ以上の支払方法が有効です",
+    "ru": "Включён хотя бы один способ оплаты",
+    "hi": "कम से कम एक भुगतान तरीका चालू है",
+    "ms": "Sekurang-kurangnya satu kaedah bayaran aktif",
+    "th": "เปิดใช้อย่างน้อยหนึ่งวิธีชำระเงินแล้ว"
+  },
+  "在对应品牌域名打开链接。测试只核对 Google 能否回到这个域名，不会创建客户或登录。": {
+    "en": "Open the link on the matching brand domain. This only tests the Google return address and does not create a customer or sign in.",
+    "ja": "該当ブランドのドメインでリンクを開いてください。Google からの戻り先のみを確認し、顧客の作成やログインは行いません。",
+    "ru": "Откройте ссылку на домене бренда. Проверяется только возврат из Google, без создания клиента и входа.",
+    "hi": "लिंक संबंधित ब्रांड के डोमेन पर खोलें। इससे सिर्फ़ Google का वापसी पता जाँचा जाता है। कोई ग्राहक नहीं बनेगा और न ही लॉगिन होगा।",
+    "ms": "Buka pautan pada domain jenama berkenaan. Ujian hanya menyemak alamat kembali Google tanpa mencipta pelanggan atau log masuk.",
+    "th": "เปิดลิงก์ที่โดเมนของแบรนด์นั้น ระบบทดสอบเฉพาะการกลับจาก Google โดยไม่สร้างลูกค้าหรือเข้าสู่ระบบ"
+  },
+  "view 须为 detail": {
+    "en": "view must be detail",
+    "ja": "view には detail を指定してください",
+    "ru": "Значение view должно быть detail",
+    "hi": "view का मान detail होना चाहिए",
+    "ms": "view mesti bernilai detail",
+    "th": "view ต้องเป็น detail"
+  },
+  "查询参数格式错误": {
+    "en": "Invalid query parameters",
+    "ja": "クエリパラメータが無効です",
+    "ru": "Неверные параметры запроса",
+    "hi": "क्वेरी पैरामीटर अमान्य हैं",
+    "ms": "Parameter pertanyaan tidak sah",
+    "th": "พารามิเตอร์ค้นหาไม่ถูกต้อง"
+  },
+  "查询含有未知或重复的参数": {
+    "en": "Unknown or duplicate query parameter",
+    "ja": "不明または重複したパラメータがあります",
+    "ru": "Неизвестный или повторный параметр",
+    "hi": "अज्ञात या दोहराया गया पैरामीटर",
+    "ms": "Parameter tidak dikenali atau berulang",
+    "th": "มีพารามิเตอร์ที่ไม่รู้จักหรือซ้ำกัน"
+  },
+  "分页游标无效，请从首页重新查询": {
+    "en": "Invalid cursor. Start again from the first page.",
+    "ja": "カーソルが無効です。最初のページから再検索してください。",
+    "ru": "Неверный курсор. Начните с первой страницы.",
+    "hi": "कर्सर अमान्य है। पहले पेज से फिर खोजें।",
+    "ms": "Kursor tidak sah. Mulakan semula dari halaman pertama.",
+    "th": "เคอร์เซอร์ไม่ถูกต้อง โปรดค้นหาใหม่ตั้งแต่หน้าแรก"
+  },
+  "key_id 须为模型 Key UUID": {
+    "en": "key_id must be a model Key UUID",
+    "ja": "key_id にモデル Key の UUID を指定してください",
+    "ru": "key_id должен содержать UUID ключа модели",
+    "hi": "key_id मॉडल Key का UUID होना चाहिए",
+    "ms": "key_id mestilah UUID Key model",
+    "th": "key_id ต้องเป็น UUID ของ Key โมเดล"
+  },
+  "from 须为 UTC RFC 3339 时间": {
+    "en": "from must be a UTC RFC 3339 timestamp",
+    "ja": "from は RFC 3339 形式の UTC 日時で指定してください",
+    "ru": "from должно быть временем UTC в формате RFC 3339",
+    "hi": "from में UTC RFC 3339 समय दें",
+    "ms": "from mestilah masa UTC RFC 3339",
+    "th": "from ต้องระบุเวลา UTC รูปแบบ RFC 3339"
+  },
+  "to 须为 UTC RFC 3339 时间": {
+    "en": "to must be a UTC RFC 3339 timestamp",
+    "ja": "to は RFC 3339 形式の UTC 日時で指定してください",
+    "ru": "to должно быть временем UTC в формате RFC 3339",
+    "hi": "to में UTC RFC 3339 समय दें",
+    "ms": "to mestilah masa UTC RFC 3339",
+    "th": "to ต้องระบุเวลา UTC รูปแบบ RFC 3339"
+  },
+  "用量查询区间须在最近一个 UTC 日历月内，且起点早于截止": {
+    "en": "Usage must be queried within the past calendar month in UTC. Start must precede end.",
+    "ja": "利用量の検索範囲は UTC の直近 1 暦月以内で、開始を終了より前にしてください。",
+    "ru": "Период должен быть в пределах последнего календарного месяца UTC, начало — раньше конца.",
+    "hi": "उपयोग की अवधि पिछले एक UTC कैलेंडर महीने में होनी चाहिए और आरंभ अंत से पहले होना चाहिए।",
+    "ms": "Tempoh penggunaan mestilah dalam sebulan kalendar terakhir UTC dan mula sebelum tamat.",
+    "th": "ช่วงการใช้งานต้องอยู่ในหนึ่งเดือนปฏิทินล่าสุดตาม UTC โดยเวลาเริ่มต้องก่อนเวลาสิ้นสุด"
+  },
+  "请提供 transaction_id 或 entry_id 其中之一": {
+    "en": "Provide either transaction_id or entry_id",
+    "ja": "transaction_id または entry_id のいずれか一方を指定してください",
+    "ru": "Укажите либо transaction_id, либо entry_id",
+    "hi": "transaction_id या entry_id में से एक दें",
+    "ms": "Berikan sama ada transaction_id atau entry_id",
+    "th": "ระบุ transaction_id หรือ entry_id เพียงค่าเดียว"
+  },
+  "entry_id 必须为 UUID": {
+    "en": "entry_id must be a UUID",
+    "ja": "entry_id は UUID で指定してください",
+    "ru": "entry_id должен быть UUID",
+    "hi": "entry_id एक UUID होना चाहिए",
+    "ms": "entry_id mestilah UUID",
+    "th": "entry_id ต้องเป็น UUID"
+  },
+  "transaction_id 须为 1–128 字符": {
+    "en": "transaction_id must be 1–128 characters",
+    "ja": "transaction_id は 1～128 文字で指定してください",
+    "ru": "Длина transaction_id — от 1 до 128 символов",
+    "hi": "transaction_id में 1 से 128 अक्षर होने चाहिए",
+    "ms": "transaction_id mestilah 1–128 aksara",
+    "th": "transaction_id ต้องมี 1–128 อักขระ"
+  },
+  "钱包方法不存在": {
+    "en": "Unknown wallet method",
+    "ja": "ウォレットのメソッドが存在しません",
+    "ru": "Неизвестный метод кошелька",
+    "hi": "वॉलेट का तरीका मौजूद नहीं",
+    "ms": "Kaedah dompet tidak dikenali",
+    "th": "ไม่พบเมธอดกระเป๋าเงิน"
+  },
+  "请提供 customer_id 或 external_user_id 其中之一": {
+    "en": "Provide either customer_id or external_user_id",
+    "ja": "customer_id または external_user_id の一方を指定してください",
+    "ru": "Укажите либо customer_id, либо external_user_id",
+    "hi": "customer_id या external_user_id में से एक दें",
+    "ms": "Berikan sama ada customer_id atau external_user_id",
+    "th": "ระบุ customer_id หรือ external_user_id เพียงค่าเดียว"
+  },
+  "amount_atg 须为大于零的 ATG 十进制字符串": {
+    "en": "amount_atg must be a positive decimal string in ATG",
+    "ja": "amount_atg は ATG 単位の正の十進数文字列で指定してください",
+    "ru": "amount_atg должна быть строкой с положительным десятичным числом в ATG",
+    "hi": "amount_atg में ATG की धनात्मक दशमलव स्ट्रिंग दें",
+    "ms": "amount_atg mestilah rentetan perpuluhan positif dalam ATG",
+    "th": "amount_atg ต้องเป็นสตริงเลขทศนิยมบวกในหน่วย ATG"
+  },
+  "钱包流水查询区间须大于零且最多 31 天": {
+    "en": "The wallet history range must be positive and at most 31 days",
+    "ja": "ウォレット履歴の期間は 0 より長く 31 日以内で指定してください",
+    "ru": "Период операций кошелька должен быть больше нуля и не длиннее 31 дня",
+    "hi": "वॉलेट इतिहास की अवधि शून्य से अधिक और 31 दिनों तक होनी चाहिए",
+    "ms": "Julat sejarah dompet mesti melebihi sifar dan sehingga 31 hari",
+    "th": "ช่วงประวัติกระเป๋าเงินต้องมากกว่าศูนย์และไม่เกิน 31 วัน"
+  },
+  "ATG 余额明细": {
+    "en": "ATG balance history",
+    "ja": "ATG 残高明細",
+    "ru": "История баланса ATG",
+    "hi": "ATG बैलेंस का विवरण",
+    "ms": "Sejarah baki ATG",
+    "th": "ประวัติยอด ATG"
+  },
+  "按时间查看普通余额和外部余额的每笔变动。": {
+    "en": "View changes in standard and external balances by time.",
+    "ja": "通常残高と外部残高の変動を時系列で表示します。",
+    "ru": "Изменения основного и внешнего балансов по времени.",
+    "hi": "सामान्य और बाहरी बैलेंस में बदलाव समय के अनुसार देखें।",
+    "ms": "Lihat perubahan baki biasa dan luaran mengikut masa.",
+    "th": "ดูรายการเปลี่ยนแปลงของยอดทั่วไปและยอดภายนอกตามเวลา"
+  },
+  "时间": {
+    "en": "Time",
+    "ja": "時刻",
+    "ru": "Время",
+    "hi": "समय",
+    "ms": "Masa",
+    "th": "เวลา"
+  },
+  "变动 ATG": {
+    "en": "ATG change",
+    "ja": "ATG 変動",
+    "ru": "Изменение ATG",
+    "hi": "ATG में बदलाव",
+    "ms": "Perubahan ATG",
+    "th": "ยอด ATG ที่เปลี่ยน"
+  },
+  "启用限制": {
+    "en": "Enable restriction",
+    "ja": "制限を有効にする",
+    "ru": "Включить ограничение",
+    "hi": "प्रतिबंध चालू करें",
+    "ms": "Aktifkan sekatan",
+    "th": "เปิดใช้ข้อจำกัด"
+  },
+  "计量说明": {
+    "en": "Metering notes",
+    "ja": "計測の補足",
+    "ru": "Сведения об учёте",
+    "hi": "मापन विवरण",
+    "ms": "Nota pengukuran",
+    "th": "รายละเอียดการวัด"
+  },
+  "模型服务暂时不可用，请稍后重试或联系经营方，并提供请求编号": {
+    "en": "Model service is temporarily unavailable. Retry later or contact your operator with the request ID.",
+    "ja": "モデルサービスを一時的に利用できません。後で再試行するか、リクエスト ID を添えて運営者にお問い合わせください。",
+    "ru": "Сервис модели временно недоступен. Повторите позже или передайте оператору ID запроса.",
+    "hi": "मॉडल सेवा अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें या अनुरोध आईडी के साथ संचालक से संपर्क करें।",
+    "ms": "Perkhidmatan model tidak tersedia buat sementara. Cuba lagi kemudian atau berikan ID permintaan kepada pengendali.",
+    "th": "บริการโมเดลไม่พร้อมใช้งานชั่วคราว โปรดลองใหม่ภายหลังหรือติดต่อผู้ดำเนินการพร้อมรหัสคำขอ"
+  },
+  "在该品牌域名打开测试链接。测试只核对回调，不会创建客户或登录。": {
+    "en": "Open the test link on the brand domain. This checks only the callback and does not sign in or create a customer.",
+    "ja": "ブランドのドメインでテストリンクを開いてください。コールバックのみチェックし、顧客作成やログインは行いません。",
+    "ru": "Откройте тестовую ссылку на домене бренда. Проверяется только обратный вызов, без создания клиента или входа.",
+    "hi": "ब्रांड के डोमेन पर टेस्ट लिंक खोलें। यह सिर्फ़ कॉलबैक जाँचता है। इससे ग्राहक नहीं बनेगा और न ही लॉगिन होगा।",
+    "ms": "Buka pautan ujian pada domain jenama. Ujian hanya menyemak panggilan balik tanpa mencipta pelanggan atau melog masuk.",
+    "th": "เปิดลิงก์ทดสอบบนโดเมนของแบรนด์ ระบบจะตรวจสอบเฉพาะการเรียกกลับ โดยไม่สร้างลูกค้าหรือเข้าสู่ระบบ"
+  },
+  "Google 登录配置已保存，当前版本 {version}。请把品牌域名的 /login/oauth/google 登记到 Google 客户端，完成测试后再启用。": {
+    "en": "Google sign-in settings saved (version {version}). Register /login/oauth/google on the brand domain with your Google client and complete testing before enabling sign-in.",
+    "ja": "Google ログイン設定を保存しました（バージョン {version}）。ブランドドメインの /login/oauth/google を Google クライアントに登録し、テスト後に有効にしてください。",
+    "ru": "Настройки входа через Google сохранены (версия {version}). Зарегистрируйте /login/oauth/google на домене бренда в клиенте Google и завершите проверку перед включением.",
+    "hi": "Google लॉगिन सेटिंग सहेजी गईं (संस्करण {version})। चालू करने से पहले Google क्लाइंट में ब्रांड डोमेन का /login/oauth/google दर्ज करें और जाँच पूरी करें।",
+    "ms": "Tetapan log masuk Google disimpan (versi {version}). Daftar /login/oauth/google pada domain jenama dalam klien Google dan lengkapkan ujian sebelum mengaktifkannya.",
+    "th": "บันทึกการตั้งค่าเข้าสู่ระบบ Google แล้ว (เวอร์ชัน {version}) ลงทะเบียน /login/oauth/google ของโดเมนแบรนด์กับไคลเอนต์ Google และทดสอบให้เสร็จก่อนเปิดใช้งาน"
+  },
+  "历史记账单位": {
+    "en": "Legacy accounting unit",
+    "ja": "旧記帳単位",
+    "ru": "Прежняя единица учёта",
+    "hi": "पुरानी लेखा इकाई",
+    "ms": "Unit perakaunan lama",
+    "th": "หน่วยบัญชีเดิม"
+  },
+  "本月计量异常": {
+    "en": "Metering issues this month",
+    "ja": "今月の計測異常",
+    "ru": "Ошибки учёта за месяц",
+    "hi": "इस महीने की मीटरिंग समस्याएँ",
+    "ms": "Isu pengukuran bulan ini",
+    "th": "ปัญหาการวัดการใช้งานเดือนนี้"
+  },
+  "有效管理 Key": {
+    "en": "Active management Keys",
+    "ja": "有効な管理キー",
+    "ru": "Активные ключи управления",
+    "hi": "सक्रिय प्रबंधन कुंजियाँ",
+    "ms": "Key pengurusan aktif",
+    "th": "คีย์จัดการที่ใช้งานได้"
+  },
+  "本月采购": {
+    "en": "Purchases this month",
+    "ja": "今月の仕入れ",
+    "ru": "Закупки за месяц",
+    "hi": "इस महीने की खरीद",
+    "ms": "Belian bulan ini",
+    "th": "ยอดซื้อเดือนนี้"
+  },
+  "本月外部净发放": {
+    "en": "Net API credits this month",
+    "ja": "今月の外部純付与",
+    "ru": "Чистое начисление через API за месяц",
+    "hi": "इस महीने API से शुद्ध आवंटन",
+    "ms": "Kredit API bersih bulan ini",
+    "th": "ยอดจัดสรรผ่าน API สุทธิเดือนนี้"
+  },
+  "暂停中的线路": {
+    "en": "Paused routes",
+    "ja": "一時停止中のルート",
+    "ru": "Приостановленные маршруты",
+    "hi": "रोके गए रूट",
+    "ms": "Laluan dijeda",
+    "th": "เส้นทางที่หยุดชั่วคราว"
+  },
+  "已收款待交付": {
+    "en": "Paid, awaiting delivery",
+    "ja": "入金済み・付与待ち",
+    "ru": "Оплачено, ожидает выдачи",
+    "hi": "भुगतान मिला, वितरण लंबित",
+    "ms": "Dibayar, menunggu penyerahan",
+    "th": "รับเงินแล้ว รอส่งมอบ"
+  },
+  "下级库存与采购": {
+    "en": "Direct partners’ stock and purchases",
+    "ja": "直下の事業者の在庫と仕入れ",
+    "ru": "Запасы и закупки прямых партнёров",
+    "hi": "प्रत्यक्ष पार्टनरों का स्टॉक व खरीद",
+    "ms": "Stok dan belian rakan niaga langsung",
+    "th": "สต็อกและยอดซื้อของคู่ค้าโดยตรง"
+  },
+  "待确认线下收款": {
+    "en": "Offline payments to confirm",
+    "ja": "確認待ちのオフライン入金",
+    "ru": "Подтверждение офлайн-платежей",
+    "hi": "पुष्टि के लिए ऑफ़लाइन भुगतान",
+    "ms": "Bayaran luar talian untuk disahkan",
+    "th": "ยอดรับออฟไลน์ที่รอยืนยัน"
+  },
+  "本月失败": {
+    "en": "Failures this month",
+    "ja": "今月の失敗",
+    "ru": "Ошибки за месяц",
+    "hi": "इस महीने की विफलताएँ",
+    "ms": "Kegagalan bulan ini",
+    "th": "คำขอที่ล้มเหลวเดือนนี้"
+  },
+  "统计时区": {
+    "en": "Reporting time zone",
+    "ja": "集計タイムゾーン",
+    "ru": "Часовой пояс отчёта",
+    "hi": "रिपोर्ट का समय क्षेत्र",
+    "ms": "Zon waktu laporan",
+    "th": "เขตเวลาที่ใช้สรุป"
+  },
+  "今日销售": {
+    "en": "Sales today",
+    "ja": "本日の販売",
+    "ru": "Продажи за сегодня",
+    "hi": "आज की बिक्री",
+    "ms": "Jualan hari ini",
+    "th": "ยอดขายวันนี้"
+  },
+  "单价": {
+    "en": "Unit price",
+    "ja": "単価",
+    "ru": "Цена за единицу",
+    "hi": "इकाई मूल्य",
+    "ms": "Harga seunit",
+    "th": "ราคาต่อหน่วย"
+  },
+  "计价单位": {
+    "en": "Billing unit",
+    "ja": "課金単位",
+    "ru": "Единица тарификации",
+    "hi": "बिलिंग इकाई",
+    "ms": "Unit bil",
+    "th": "หน่วยคิดราคา"
+  },
+  "工具调用": {
+    "en": "Tool calls",
+    "ja": "ツール呼び出し",
+    "ru": "Вызовы инструментов",
+    "hi": "टूल कॉल",
+    "ms": "Panggilan alat",
+    "th": "การเรียกใช้เครื่องมือ"
+  },
+  "附带工具声明": {
+    "en": "Include tool definitions",
+    "ja": "ツール定義を添付",
+    "ru": "Добавить описания инструментов",
+    "hi": "टूल परिभाषाएँ जोड़ें",
+    "ms": "Sertakan takrifan alat",
+    "th": "แนบคำจำกัดความเครื่องมือ"
+  },
+  "工具声明 JSON": {
+    "en": "Tool definitions (JSON)",
+    "ja": "ツール定義 JSON",
+    "ru": "Описание инструментов в JSON",
+    "hi": "टूल परिभाषाएँ (JSON)",
+    "ms": "Takrifan alat (JSON)",
+    "th": "คำจำกัดความเครื่องมือ (JSON)"
+  },
+  "仅展示模型请求的工具和参数，未执行工具。": {
+    "en": "These are the model’s requested tools and arguments. No tool was run.",
+    "ja": "モデルが要求したツールと引数のみ表示しています。ツールは実行されていません。",
+    "ru": "Показаны инструменты и аргументы, запрошенные моделью. Инструменты не запускались.",
+    "hi": "मॉडल द्वारा माँगे गए टूल और आर्ग्युमेंट दिखाए गए हैं। कोई टूल नहीं चला।",
+    "ms": "Hanya alat dan argumen yang diminta oleh model dipaparkan. Tiada alat dijalankan.",
+    "th": "แสดงเฉพาะเครื่องมือและอาร์กิวเมนต์ที่โมเดลขอ ยังไม่ได้เรียกใช้เครื่องมือ"
+  },
+  "请按示例填写当前接口的函数工具数组。": {
+    "en": "Enter an array of function tools in the format shown for this API.",
+    "ja": "例に従ってこの API 用の関数ツール配列を入力してください。",
+    "ru": "Укажите массив функций по примеру для этого API.",
+    "hi": "इस API के उदाहरण के अनुसार फ़ंक्शन टूल की ऐरे दर्ज करें।",
+    "ms": "Masukkan tatasusunan alat fungsi mengikut contoh API ini.",
+    "th": "ระบุอาร์เรย์เครื่องมือฟังก์ชันตามตัวอย่างของ API นี้"
+  },
+  "请在输入中要求模型调用工具。这里仅预览调用参数。": {
+    "en": "Ask the model to use a tool in your prompt. Only the requested arguments will be shown.",
+    "ja": "入力欄でモデルにツールを呼び出すよう依頼してください。ここでは引数のみを確認できます。",
+    "ru": "Попросите модель вызвать инструмент. Здесь можно только просмотреть аргументы.",
+    "hi": "प्रॉम्प्ट में मॉडल से टूल चलाने को कहें। यहाँ केवल आर्ग्युमेंट दिखेंगे।",
+    "ms": "Minta model menggunakan alat dalam arahan anda. Hanya argumen yang diminta akan dipaparkan.",
+    "th": "ระบุในข้อความให้โมเดลเรียกเครื่องมือ ที่นี่จะแสดงตัวอย่างอาร์กิวเมนต์เท่านั้น"
+  },
+  "恢复示例": {
+    "en": "Restore example",
+    "ja": "例に戻す",
+    "ru": "Вернуть пример",
+    "hi": "उदाहरण बहाल करें",
+    "ms": "Pulihkan contoh",
+    "th": "คืนค่าตัวอย่าง"
+  },
+  "试算数量": {
+    "en": "Test quantity",
+    "ja": "試算数量",
+    "ru": "Количество для расчёта",
+    "hi": "गणना हेतु मात्रा",
+    "ms": "Kuantiti percubaan",
+    "th": "จำนวนที่ทดลองคำนวณ"
+  },
+  "本方库存": {
+    "en": "Our stock",
+    "ja": "自社在庫",
+    "ru": "Наш запас",
+    "hi": "हमारा स्टॉक",
+    "ms": "Stok kami",
+    "th": "สต็อกของเรา"
+  },
+  "搜索姓名、邮箱、客户号或外部用户 ID": {
+    "en": "Name, email, customer ID or external user ID",
+    "ja": "名前、メール、顧客番号、外部ユーザー ID で検索",
+    "ru": "Имя, почта, ID клиента или внешний ID",
+    "hi": "नाम, ईमेल, ग्राहक आईडी या बाहरी यूज़र आईडी",
+    "ms": "Nama, e-mel, ID pelanggan atau ID pengguna luar",
+    "th": "ชื่อ อีเมล รหัสลูกค้า หรือรหัสผู้ใช้ภายนอก"
+  },
+  "不含推广活动，不预留库存。": {
+    "en": "Excludes promotions. No stock is reserved.",
+    "ja": "キャンペーンは含みません。在庫は確保されません。",
+    "ru": "Без акций и резервирования запаса.",
+    "hi": "प्रचार शामिल नहीं हैं। स्टॉक आरक्षित नहीं होगा।",
+    "ms": "Tidak termasuk promosi. Tiada stok ditempah.",
+    "th": "ไม่รวมโปรโมชันและไม่มีการจองสต็อก"
+  },
+  "按当前档位试算": {
+    "en": "Preview these tiers",
+    "ja": "現在の段階料金で試算",
+    "ru": "Расчёт по выбранным ступеням",
+    "hi": "इन दरों पर गणना देखें",
+    "ms": "Pratonton kadar bertingkat ini",
+    "th": "ทดลองคำนวณตามขั้นราคาปัจจุบัน"
+  },
+  "可售库存不足": {
+    "en": "Insufficient stock for sale",
+    "ja": "販売可能在庫が不足しています",
+    "ru": "Недостаточно доступного запаса",
+    "hi": "बिक्री योग्य स्टॉक अपर्याप्त है",
+    "ms": "Stok untuk dijual tidak mencukupi",
+    "th": "สต็อกพร้อมขายไม่เพียงพอ"
+  },
+  "试算": {
+    "en": "Calculate",
+    "ja": "試算",
+    "ru": "Рассчитать",
+    "hi": "गणना करें",
+    "ms": "Kira",
+    "th": "คำนวณ"
+  },
+  "支付币种": {
+    "en": "Payment currency",
+    "ja": "支払い通貨",
+    "ru": "Валюта платежа",
+    "hi": "भुगतान की मुद्रा",
+    "ms": "Mata wang pembayaran",
+    "th": "สกุลเงินที่ชำระ"
+  },
+  "供货方冲正前后库存": {
+    "en": "Supplier stock before and after reversal",
+    "ja": "取消前後の供給元在庫",
+    "ru": "Запас поставщика до и после сторно",
+    "hi": "वापसी से पहले और बाद में आपूर्तिकर्ता का स्टॉक",
+    "ms": "Stok pembekal sebelum dan selepas pembalikan",
+    "th": "สต็อกของผู้จัดหาก่อนและหลังกลับรายการ"
+  },
+  "采购方冲正前后库存": {
+    "en": "Buyer stock before and after reversal",
+    "ja": "取消前後の購入側在庫",
+    "ru": "Запас покупателя до и после сторно",
+    "hi": "वापसी से पहले और बाद में खरीदार का स्टॉक",
+    "ms": "Stok pembeli sebelum dan selepas pembalikan",
+    "th": "สต็อกของผู้ซื้อก่อนและหลังกลับรายการ"
+  },
+  "供货方库存变化": {
+    "en": "Supplier stock change",
+    "ja": "供給元の在庫変動",
+    "ru": "Изменение запаса поставщика",
+    "hi": "आपूर्तिकर्ता के स्टॉक में बदलाव",
+    "ms": "Perubahan stok pembekal",
+    "th": "การเปลี่ยนแปลงสต็อกของผู้จัดหา"
+  },
+  "验证邮件服务未就绪": {
+    "en": "Verification email is not ready",
+    "ja": "認証メールを送信できません",
+    "ru": "Отправка писем для подтверждения не настроена",
+    "hi": "सत्यापन ईमेल सेवा तैयार नहीं है",
+    "ms": "E-mel pengesahan belum tersedia",
+    "th": "บริการอีเมลยืนยันยังไม่พร้อม"
+  },
+  "可售库存不足以发放注册奖励": {
+    "en": "Not enough available stock for registration rewards",
+    "ja": "登録特典を付与するための販売可能在庫が不足しています",
+    "ru": "Недостаточно доступного запаса для бонусов за регистрацию",
+    "hi": "पंजीकरण पुरस्कारों के लिए उपलब्ध स्टॉक कम है",
+    "ms": "Stok tersedia tidak cukup untuk ganjaran pendaftaran",
+    "th": "ยอดคงเหลือพร้อมขายไม่พอสำหรับรางวัลสมัคร"
+  },
+  "没有可用的收款方式": {
+    "en": "No payment method is available",
+    "ja": "利用できる支払い方法がありません",
+    "ru": "Нет доступных способов приёма оплаты",
+    "hi": "कोई भुगतान विधि उपलब्ध नहीं है",
+    "ms": "Tiada kaedah bayaran yang tersedia",
+    "th": "ไม่มีวิธีรับชำระที่พร้อมใช้งาน"
+  },
+  "可售 ATG 库存不足": {
+    "en": "Insufficient ATG available for sale",
+    "ja": "販売可能な ATG が不足しています",
+    "ru": "Недостаточно ATG для продажи",
+    "hi": "बिक्री के लिए पर्याप्त ATG नहीं है",
+    "ms": "Stok ATG untuk dijual tidak mencukupi",
+    "th": "ATG ที่พร้อมขายไม่เพียงพอ"
+  },
+  "暂无可调用模型，请核对授权、上架、价格及路由": {
+    "en": "No models available. Check access, listings, pricing and routes.",
+    "ja": "呼び出せるモデルがありません。権限、公開状態、価格、ルートを確認してください",
+    "ru": "Нет доступных моделей. Проверьте допуск, публикацию, цены и маршруты.",
+    "hi": "कोई मॉडल उपलब्ध नहीं है। पहुँच, लिस्टिंग, मूल्य और रूट जाँचें।",
+    "ms": "Tiada model tersedia. Semak kebenaran, penyenaraian, harga dan laluan.",
+    "th": "ไม่มีโมเดลพร้อมใช้งาน โปรดตรวจสอบสิทธิ์ สถานะการเผยแพร่ ราคา และเส้นทาง"
+  },
+  "搜索通知标题或内容": {
+    "en": "Search notification titles or text",
+    "ja": "通知の件名や本文を検索",
+    "ru": "Поиск по заголовку или тексту уведомления",
+    "hi": "सूचना के शीर्षक या सामग्री में खोजें",
+    "ms": "Cari tajuk atau kandungan pemberitahuan",
+    "th": "ค้นหาชื่อหรือเนื้อหาการแจ้งเตือน"
+  },
+  "此记录不在当前列表中，请关闭详情后重新查询。": {
+    "en": "This record is no longer on this page. Close the details and search again.",
+    "ja": "この記録は現在の一覧にありません。詳細を閉じて再検索してください。",
+    "ru": "Записи нет на этой странице. Закройте сведения и повторите поиск.",
+    "hi": "यह रिकॉर्ड इस सूची में नहीं है। विवरण बंद करके फिर से खोजें।",
+    "ms": "Rekod tiada dalam senarai ini. Tutup butiran dan cari semula.",
+    "th": "ไม่พบรายการในหน้านี้ โปรดปิดรายละเอียดแล้วค้นหาอีกครั้ง"
+  },
+  "佣金抵扣": {
+    "en": "Commission offset",
+    "ja": "報酬の相殺",
+    "ru": "Зачёт комиссии",
+    "hi": "कमीशन का समायोजन",
+    "ms": "Tolakan komisen",
+    "th": "หักกลบค่าคอมมิชชัน"
+  },
+  "佣金使用": {
+    "en": "Commission used",
+    "ja": "報酬の利用",
+    "ru": "Использование комиссии",
+    "hi": "कमीशन का उपयोग",
+    "ms": "Komisen digunakan",
+    "th": "ใช้ค่าคอมมิชชัน"
+  },
+  "佣金退回": {
+    "en": "Commission returned",
+    "ja": "報酬の返還",
+    "ru": "Возврат комиссии",
+    "hi": "कमीशन वापसी",
+    "ms": "Komisen dikembalikan",
+    "th": "คืนค่าคอมมิชชัน"
+  },
+  "佣金冻结": {
+    "en": "Commission hold",
+    "ja": "報酬の保留",
+    "ru": "Удержание комиссии",
+    "hi": "कमीशन रोका गया",
+    "ms": "Komisen ditahan",
+    "th": "กันค่าคอมมิชชัน"
+  },
+  "佣金限制": {
+    "en": "Commission restriction",
+    "ja": "報酬の制限",
+    "ru": "Ограничение комиссии",
+    "hi": "कमीशन पर रोक",
+    "ms": "Sekatan komisen",
+    "th": "ข้อจำกัดค่าคอมมิชชัน"
+  },
+  "贡献争议": {
+    "en": "Disputed contribution",
+    "ja": "貢献額への異議",
+    "ru": "Спорный вклад",
+    "hi": "योगदान पर विवाद",
+    "ms": "Sumbangan dipertikaikan",
+    "th": "ข้อโต้แย้งยอดผลงาน"
+  },
+  "来源限制": {
+    "en": "Source restriction",
+    "ja": "資金源の制限",
+    "ru": "Ограничение источника",
+    "hi": "स्रोत पर रोक",
+    "ms": "Sekatan sumber",
+    "th": "ข้อจำกัดแหล่งที่มา"
+  },
+  "订单限制": {
+    "en": "Order restriction",
+    "ja": "注文の制限",
+    "ru": "Ограничение заказа",
+    "hi": "ऑर्डर पर रोक",
+    "ms": "Sekatan pesanan",
+    "th": "ข้อจำกัดคำสั่งซื้อ"
+  },
+  "退款路径": {
+    "en": "Refund destination",
+    "ja": "返金先",
+    "ru": "Реквизиты возврата",
+    "hi": "रिफ़ंड का गंतव्य",
+    "ms": "Destinasi bayaran balik",
+    "th": "ปลายทางคืนเงิน"
+  },
+  "退款失败": {
+    "en": "Refund failed",
+    "ja": "返金失敗",
+    "ru": "Ошибка возврата",
+    "hi": "रिफ़ंड विफल",
+    "ms": "Bayaran balik gagal",
+    "th": "คืนเงินไม่สำเร็จ"
+  },
+  "退款核销": {
+    "en": "Refund matched",
+    "ja": "返金の照合",
+    "ru": "Сверка возврата",
+    "hi": "रिफ़ंड का मिलान",
+    "ms": "Padanan bayaran balik",
+    "th": "กระทบยอดคืนเงิน"
+  },
+  "拒付认领": {
+    "en": "Chargeback claim",
+    "ja": "チャージバック申立て",
+    "ru": "Заявка по чарджбэку",
+    "hi": "चार्जबैक का दावा",
+    "ms": "Tuntutan caj balik",
+    "th": "คำร้องเรียกเงินคืน"
+  },
+  "拒付处理": {
+    "en": "Chargeback handling",
+    "ja": "チャージバック対応",
+    "ru": "Обработка чарджбэка",
+    "hi": "चार्जबैक प्रक्रिया",
+    "ms": "Pengendalian caj balik",
+    "th": "จัดการการเรียกเงินคืน"
+  },
+  "拒付冻结": {
+    "en": "Chargeback hold",
+    "ja": "チャージバック保留",
+    "ru": "Удержание по чарджбэку",
+    "hi": "चार्जबैक के लिए रोक",
+    "ms": "Tahanan caj balik",
+    "th": "กันยอดเรียกเงินคืน"
+  },
+  "历史余额来源": {
+    "en": "Previous balance source",
+    "ja": "旧残高の資金源",
+    "ru": "Источник старого баланса",
+    "hi": "पुरानी शेष राशि का स्रोत",
+    "ms": "Sumber baki terdahulu",
+    "th": "ที่มาของยอดเดิม"
+  },
+  "历史余额抵扣": {
+    "en": "Previous balance applied",
+    "ja": "旧残高の充当",
+    "ru": "Списание старого баланса",
+    "hi": "पुरानी शेष राशि से कटौती",
+    "ms": "Baki terdahulu digunakan",
+    "th": "ใช้ยอดคงเหลือเดิม"
+  },
+  "历史库存调减": {
+    "en": "Past stock deduction",
+    "ja": "旧在庫の減額",
+    "ru": "Прежнее списание запаса",
+    "hi": "पुराने स्टॉक की कटौती",
+    "ms": "Potongan stok terdahulu",
+    "th": "ลดสต็อกเดิม"
+  },
+  "历史补货": {
+    "en": "Past replenishment",
+    "ja": "過去の補充",
+    "ru": "Прежнее пополнение запаса",
+    "hi": "पुरानी स्टॉक पूर्ति",
+    "ms": "Penambahan stok terdahulu",
+    "th": "ประวัติการเติมสต็อก"
+  },
+  "责任移交": {
+    "en": "Transfer of responsibility",
+    "ja": "責任の移管",
+    "ru": "Передача ответственности",
+    "hi": "ज़िम्मेदारी का हस्तांतरण",
+    "ms": "Pemindahan tanggungjawab",
+    "th": "โอนความรับผิดชอบ"
+  },
+  "历史差异": {
+    "en": "Past discrepancy",
+    "ja": "過去の差異",
+    "ru": "Прежнее расхождение",
+    "hi": "पुराना अंतर",
+    "ms": "Perbezaan terdahulu",
+    "th": "ผลต่างในอดีต"
+  },
+  "退款提议": {
+    "en": "Refund proposal",
+    "ja": "返金案",
+    "ru": "Предложение о возврате",
+    "hi": "रिफ़ंड का प्रस्ताव",
+    "ms": "Cadangan bayaran balik",
+    "th": "ข้อเสนอคืนเงิน"
+  },
+  "退款预留": {
+    "en": "Refund reservation",
+    "ja": "返金引当",
+    "ru": "Резерв на возврат",
+    "hi": "रिफ़ंड के लिए आरक्षित",
+    "ms": "Rizab bayaran balik",
+    "th": "สำรองคืนเงิน"
+  },
+  "历史采购结存": {
+    "en": "Past procurement balance",
+    "ja": "旧仕入残高",
+    "ru": "Прежний остаток закупок",
+    "hi": "पुरानी खरीद का शेष",
+    "ms": "Baki perolehan terdahulu",
+    "th": "ยอดจัดซื้อคงเหลือเดิม"
+  },
+  "发票来源": {
+    "en": "Invoice source",
+    "ja": "請求書の発行元データ",
+    "ru": "Основание счёта",
+    "hi": "इनवॉइस का स्रोत",
+    "ms": "Sumber invois",
+    "th": "ที่มาของใบแจ้งหนี้"
+  },
+  "历史汇率": {
+    "en": "Past exchange rate",
+    "ja": "過去の為替レート",
+    "ru": "Прежний валютный курс",
+    "hi": "पुरानी विनिमय दर",
+    "ms": "Kadar pertukaran terdahulu",
+    "th": "อัตราแลกเปลี่ยนเดิม"
+  },
+  "历史库存预留": {
+    "en": "Past stock reservation",
+    "ja": "旧在庫の引当",
+    "ru": "Прежний резерв запаса",
+    "hi": "पुराना स्टॉक आरक्षण",
+    "ms": "Tempahan stok terdahulu",
+    "th": "ยอดกันสต็อกเดิม"
+  },
+  "销售记录": {
+    "en": "Sales record",
+    "ja": "販売記録",
+    "ru": "Запись о продаже",
+    "hi": "बिक्री का रिकॉर्ड",
+    "ms": "Rekod jualan",
+    "th": "บันทึกการขาย"
+  },
+  "采购合同": {
+    "en": "Purchase agreement",
+    "ja": "仕入契約",
+    "ru": "Договор закупки",
+    "hi": "खरीद अनुबंध",
+    "ms": "Perjanjian pembelian",
+    "th": "สัญญาจัดซื้อ"
+  },
+  "渠道退款结案": {
+    "en": "Provider refund closed",
+    "ja": "決済事業者の返金完了",
+    "ru": "Закрытие возврата провайдером",
+    "hi": "प्रदाता का रिफ़ंड मामला बंद",
+    "ms": "Kes bayaran balik penyedia ditutup",
+    "th": "ปิดเรื่องคืนเงินของผู้ให้บริการ"
+  },
+  "渠道退款核销": {
+    "en": "Provider refund matched",
+    "ja": "決済事業者の返金照合",
+    "ru": "Сверка возврата у провайдера",
+    "hi": "प्रदाता के रिफ़ंड का मिलान",
+    "ms": "Padanan bayaran balik penyedia",
+    "th": "กระทบยอดคืนเงินกับผู้ให้บริการ"
+  },
+  "历史供应商报费": {
+    "en": "Past cost reported by provider",
+    "ja": "過去の事業者報告額",
+    "ru": "Прежняя стоимость по данным поставщика",
+    "hi": "प्रदाता की बताई पुरानी लागत",
+    "ms": "Kos lama yang dilaporkan penyedia",
+    "th": "ต้นทุนเดิมตามที่ผู้ให้บริการแจ้ง"
+  },
+  "历史参考成本": {
+    "en": "Past reference cost",
+    "ja": "過去の参考原価",
+    "ru": "Прежняя справочная стоимость",
+    "hi": "पुरानी संदर्भ लागत",
+    "ms": "Kos rujukan terdahulu",
+    "th": "ต้นทุนอ้างอิงในอดีต"
+  },
+  "历史采购预占": {
+    "en": "Past procurement hold",
+    "ja": "旧仕入の確保額",
+    "ru": "Прежний резерв на закупку",
+    "hi": "पुरानी खरीद की आरक्षित राशि",
+    "ms": "Rizab perolehan terdahulu",
+    "th": "ยอดกันสำหรับการจัดซื้อเดิม"
+  },
+  "历史推广规则": {
+    "en": "Past referral rules",
+    "ja": "過去の紹介ルール",
+    "ru": "Прежние правила рекомендаций",
+    "hi": "पिछले रेफ़रल नियम",
+    "ms": "Peraturan rujukan terdahulu",
+    "th": "กฎการแนะนำเดิม"
+  },
+  "历史达标进度": {
+    "en": "Past qualification progress",
+    "ja": "過去の資格取得状況",
+    "ru": "Прогресс квалификации до перехода",
+    "hi": "पात्रता की पिछली प्रगति",
+    "ms": "Kemajuan kelayakan terdahulu",
+    "th": "ความคืบหน้าการผ่านเกณฑ์เดิม"
+  },
+  "历史奖励规则": {
+    "en": "Past reward rules",
+    "ja": "過去の特典ルール",
+    "ru": "Прежние правила вознаграждений",
+    "hi": "पिछले पुरस्कार नियम",
+    "ms": "Peraturan ganjaran terdahulu",
+    "th": "กฎรางวัลเดิม"
+  },
+  "历史供应商账单": {
+    "en": "Past supplier statement",
+    "ja": "過去の仕入先請求書",
+    "ru": "Прежний счёт поставщика",
+    "hi": "आपूर्तिकर्ता का पिछला बिल",
+    "ms": "Penyata pembekal terdahulu",
+    "th": "ใบเรียกเก็บเงินเดิมของผู้ให้บริการ"
+  },
+  "历史调用纠错金额": {
+    "en": "Past usage correction amount",
+    "ja": "過去の利用料訂正額",
+    "ru": "Сумма прежней корректировки вызова",
+    "hi": "पिछले उपयोग सुधार की राशि",
+    "ms": "Amaun pembetulan penggunaan terdahulu",
+    "th": "ยอดปรับแก้ค่าใช้งานเดิม"
+  },
+  "历史移交金额": {
+    "en": "Past handover amount",
+    "ja": "過去の引継ぎ金額",
+    "ru": "Сумма прежней передачи",
+    "hi": "पिछले हस्तांतरण की राशि",
+    "ms": "Amaun serahan terdahulu",
+    "th": "ยอดส่งมอบเดิม"
+  },
+  "下次同步": {
+    "en": "Next sync",
+    "ja": "次回の同期",
+    "ru": "Следующая синхронизация",
+    "hi": "अगला सिंक",
+    "ms": "Penyegerakan seterusnya",
+    "th": "ซิงค์ครั้งถัดไป"
+  },
+  "数据源限制请求频率，稍后自动重试。": {
+    "en": "The source rate limit was reached. We’ll retry automatically.",
+    "ja": "データ提供元のリクエスト上限に達しました。後ほど自動で再試行します。",
+    "ru": "Источник ограничил частоту запросов. Повторим попытку автоматически.",
+    "hi": "स्रोत की अनुरोध सीमा पूरी हो गई है। कुछ देर में अपने आप फिर कोशिश होगी।",
+    "ms": "Had permintaan sumber telah dicapai. Sistem akan mencuba semula secara automatik.",
+    "th": "แหล่งข้อมูลจำกัดความถี่ของคำขอ ระบบจะลองอีกครั้งโดยอัตโนมัติ"
+  },
+  "数据源返回异常状态，稍后自动重试。": {
+    "en": "The source returned an unexpected status. We’ll retry automatically.",
+    "ja": "データ提供元から異常なステータスが返されました。後ほど自動で再試行します。",
+    "ru": "Источник вернул неожиданный статус. Повторим попытку автоматически.",
+    "hi": "स्रोत से अप्रत्याशित स्थिति मिली है। कुछ देर में अपने आप फिर कोशिश होगी।",
+    "ms": "Sumber memulangkan status luar jangka. Sistem akan mencuba semula secara automatik.",
+    "th": "แหล่งข้อมูลส่งสถานะผิดปกติกลับมา ระบบจะลองอีกครั้งโดยอัตโนมัติ"
+  },
+  "数据超过 32 MiB，暂未更新。": {
+    "en": "Data exceeds 32 MiB. The update was skipped.",
+    "ja": "データが 32 MiB を超えたため、更新を見送りました。",
+    "ru": "Размер данных превышает 32 МиБ. Обновление пропущено.",
+    "hi": "डेटा 32 MiB से अधिक है। अपडेट नहीं किया गया।",
+    "ms": "Data melebihi 32 MiB. Kemas kini dilangkau.",
+    "th": "ข้อมูลเกิน 32 MiB จึงข้ามการอัปเดตครั้งนี้"
+  },
+  "无法读取数据源，稍后自动重试。": {
+    "en": "Couldn’t read the source. We’ll retry automatically.",
+    "ja": "データ提供元から読み取れません。後ほど自動で再試行します。",
+    "ru": "Не удалось получить данные из источника. Повторим попытку автоматически.",
+    "hi": "स्रोत से डेटा नहीं पढ़ा जा सका। कुछ देर में अपने आप फिर कोशिश होगी।",
+    "ms": "Sumber tidak dapat dibaca. Sistem akan mencuba semula secara automatik.",
+    "th": "อ่านแหล่งข้อมูลไม่ได้ ระบบจะลองอีกครั้งโดยอัตโนมัติ"
+  },
+  "未能解析有效数据，已保留原配置。": {
+    "en": "No valid data could be parsed. Previous settings were kept.",
+    "ja": "有効なデータを読み取れなかったため、以前の設定を維持しました。",
+    "ru": "Не удалось прочитать данные. Прежние настройки сохранены.",
+    "hi": "मान्य डेटा नहीं मिला। पिछली सेटिंग रखी गई है।",
+    "ms": "Data yang sah tidak dapat dibaca. Tetapan sebelumnya dikekalkan.",
+    "th": "แยกข้อมูลที่ใช้งานได้ไม่สำเร็จ ระบบจึงเก็บการตั้งค่าเดิมไว้"
+  }
+}

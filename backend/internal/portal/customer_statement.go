@@ -41,7 +41,7 @@ func statementTime(at *time.Time) string {
 
 func (a *Application) customerStatement(c *gin.Context) {
 	customer := subject(c).Customer.Customer
-	from, to, err := reportRange(c)
+	from, to, err := a.reportRange(c)
 	if err != nil || !to.After(from) || to.Sub(from) > 366*24*time.Hour {
 		handleError(c, operations.ErrInvalid)
 		return
@@ -55,7 +55,7 @@ func (a *Application) customerStatement(c *gin.Context) {
 	err = a.DB.WithContext(c.Request.Context()).Raw(`SELECT j.id,j.kind,e.unit,j.source_id,COALESCE(NULLIF(o.legal_name,''),o.name) AS legal_name,e.created_at,e.amount::text,e.balance_after::text,
  a.id AS account_id,a.purpose
  FROM ledger_accounts a JOIN ledger_entries e ON e.account_id=a.id
- JOIN ledger_journals j ON j.id=e.journal_id JOIN organization_operators o ON o.id=a.operator_id
+ JOIN ledger_journal_identities k ON k.id=e.journal_id JOIN ledger_journals j ON j.id=k.id AND j.created_at=k.created_at JOIN organization_operators o ON o.id=a.operator_id
  WHERE a.owner_id=? AND (a.purpose='customer:commission_atg' OR a.purpose LIKE 'customer:atg:%')
  AND e.created_at>=? AND e.created_at<? ORDER BY e.created_at,e.id LIMIT 10001`, customer.ID, from, to).Scan(&records).Error
 	if err != nil {

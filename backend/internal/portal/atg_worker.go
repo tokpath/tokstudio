@@ -2,7 +2,6 @@ package portal
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,7 +14,6 @@ import (
 // commit. Re-read the indexed minimum after reconnect or an early closure.
 // The long safety interval covers dropped notifications without creating jobs.
 func (a *Application) runATGOrders(ctx context.Context, wake <-chan struct{}, report func(string, error)) {
-	const fallback = 10 * time.Minute
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for ctx.Err() == nil {
@@ -25,18 +23,14 @@ func (a *Application) runATGOrders(ctx context.Context, wake <-chan struct{}, re
 		case <-timer.C:
 		case <-wake:
 		}
-		var next sql.NullTime
-		wait := fallback
-		err := a.DB.WithContext(ctx).Raw("SELECT min(expires_at) FROM atg_orders WHERE status='pending'").Row().Scan(&next)
-		if err == nil && next.Valid {
-			wait = min(wait, time.Until(next.Time))
-			if wait <= 0 {
-				var count int
-				count, err = a.ATG.Expire(ctx, 200)
-				wait = 100 * time.Millisecond
-				if count == 0 {
-					wait = 2 * time.Second
-				}
+		wait, err := a.ATG.ExpiryDelay(ctx)
+		if err == nil && wait <= 0 {
+			var count int
+			count, err = a.ATG.Expire(ctx, 200)
+			wait = 100 * time.Millisecond
+			if count == 0 {
+				// Another worker may have the earliest due rows locked.
+				wait = 2 * time.Second
 			}
 		}
 		if err != nil {
@@ -94,5 +88,28 @@ func (a *Application) runStockAlerts(ctx context.Context, wake <-chan struct{}, 
 			delay = time.Minute
 		}
 		timer.Reset(delay)
+	}
+}
+
+func (a *Application) runPaymentConfirmations(ctx context.Context, wake <-chan struct{}, report func(string, error)) {
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		case <-wake:
+		}
+		wait, err := a.ATG.ConfirmationDelay(ctx)
+		if err == nil && wait <= 0 {
+			err = a.ATG.ConfirmDue(ctx)
+			wait = 100 * time.Millisecond
+		}
+		if err != nil {
+			report("atg_payment_confirmation", err)
+			wait = 5 * time.Second
+		}
+		timer.Reset(wait)
 	}
 }

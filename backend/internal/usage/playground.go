@@ -101,7 +101,8 @@ func (s *Service) GetPlaygroundRequest(ctx context.Context, customer, brand, key
 		return Request{}, modelruntime.ErrInvalidRequest
 	}
 	var row Request
-	err = s.DB.WithContext(ctx).Select("id,customer_id,operation,status,charged_atg,reason").Take(&row,
-		requestByBusinessKey+" AND customer_id=? AND brand_id=?", id.String(), SourcePlayground, businessKey, customer, brand).Error
+	err = s.DB.WithContext(ctx).Table("usage_requests AS r").Select("r.id,r.customer_id,r.operation,r.status,r.charged_atg,r.reason").
+		Scopes(KeyHistory(brand, customer, id.String())).
+		Where(requestByBusinessKey, id.String(), SourcePlayground, businessKey).Take(&row).Error
 	return row, err
 }

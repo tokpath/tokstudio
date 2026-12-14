@@ -1,3 +1,4 @@
+import service from "@/locales/service.json";
 import atg from "@/locales/atg.json";
 import supplierSetup from "@/locales/supplier-setup.json";
 import modelCatalogBatch from "@/locales/model-catalog-batch.json";
@@ -23,7 +24,7 @@ import supplierCostAudit from "@/locales/supplier-cost-audit.json";
 
 import type { Locale, LocaleDictionary, Message } from "./i18n";
 
-export const catalogs = { common, customer, operator, forms, backend, errors, help, customerUx, operatorUx, discoveryUx, usabilityUx, monetary, supplierCostAudit, modelCatalogBatch, supplierSetup, modelPools, modelReferenceSync, poolWorkspaceUx, poolPricingUx, poolCustomerUx, publicModelLifecycle, atg };
+export const catalogs = { common, customer, operator, forms, backend, errors, help, customerUx, operatorUx, discoveryUx, usabilityUx, monetary, supplierCostAudit, modelCatalogBatch, supplierSetup, modelPools, modelReferenceSync, poolWorkspaceUx, poolPricingUx, poolCustomerUx, publicModelLifecycle, atg, service };
 export const messages: Record<string, Message> = Object.assign({}, ...Object.values(catalogs));
 
 const dictionaries = new Map<Locale, LocaleDictionary>();
@@ -33,8 +34,8 @@ export function localeDictionary(locale: Locale): LocaleDictionary {
   if (existing) return existing;
   const dictionary = Object.fromEntries(Object.entries(messages).flatMap(([source, message]) => {
     // Chinese is the source language. Send only overrides and text that
-    // needs recognition for interpolation or settlement-currency display.
-    if (locale === "zh" && (!message.zh || message.zh === source) && !source.includes("结算币种") && !/\{[A-Za-z_]\w*\}|%[sd]/.test(source)) return [];
+    // needs recognition for interpolation.
+    if (locale === "zh" && (!message.zh || message.zh === source) && !/\{[A-Za-z_]\w*\}|%[sd]/.test(source)) return [];
     return [[source, message[locale] || source]];
   }));
   dictionaries.set(locale, dictionary);

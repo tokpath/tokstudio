@@ -169,9 +169,8 @@ func TestPostgresBulkModelListing(t *testing.T) {
 		t.Fatal("listing batch replay changed its receipt", replay)
 	}
 	assertListings(true, 3)
-	var checks int64
-	if err := f.a.DB.Table("portal_price_checks").Where("operator_id=? AND price_id LIKE 'listing_batch:%'", operator).Count(&checks).Error; err != nil || checks != 0 {
-		t.Fatal("bulk first listing wrote a legacy coverage check", checks, err)
+	if f.a.DB.Migrator().HasTable("portal_price_checks") {
+		t.Fatal("listing must not require a per-model supply cost or a legacy price check table")
 	}
 	effective := time.Now().UTC().Truncate(time.Second).Add(2 * time.Minute)
 	status, out = post(false, effective, "", target(first, 1), target(second, 1), target(closed.ID, 0))

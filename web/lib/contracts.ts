@@ -3,7 +3,7 @@ import { z } from "zod";
 // Amounts cross the API as decimal strings. No asset or price decision may use
 // JavaScript Number. Integer counters/limits and timestamps have separate types.
 export const Decimal = z.string().regex(/^(0|[1-9]\d*)(\.\d{1,24})?$/, { error: "请输入非负十进制金额，最多 24 位小数" });
-export type DecimalString = z.infer<typeof Decimal>;
+type DecimalString = z.infer<typeof Decimal>;
 export const SignedDecimal = z.string().regex(/^-?(0|[1-9]\d*)(\.\d{1,24})?$/);
 const ID = z.string().min(1);
 export const ThemeSchema = z.object({
@@ -14,17 +14,12 @@ export const ThemeSchema = z.object({
   logo_url: z.string().nullable().optional(),
 });
 export type Theme = z.infer<typeof ThemeSchema>;
-export const MonetarySchema = z.object({ currency: z.string(), atg_per_unit: Decimal, status: z.enum(["unconfigured", "scheduled", "locked"]), effective_at: z.string().optional(), version: z.number().int(), configured_by: z.string().optional() });
-export type Monetary = z.infer<typeof MonetarySchema>;
-export const defaultMonetary: Monetary = { currency: "USD", atg_per_unit: "100", status: "locked", version: 1 };
 export const BrandSchema = z.object({ id: ID, name: z.string(), api_base_url: z.string(), theme: ThemeSchema });
-export type Brand = z.infer<typeof BrandSchema>;
 export const OperatorSchema = z.object({ id: ID, name: z.string(), kind: z.enum(["platform", "oem", "channel"]), partner_api:z.boolean().optional(), brand_id: ID, lifecycle:z.string().optional(), contact_email: z.string().optional(), legal_name: z.string().optional(), theme: ThemeSchema.optional() });
 export const OperatorTransitionSchema=z.object({state:z.string(),brand_name:z.string(),takeover_id:ID,completed_at:z.string().optional()});
 export type Operator = z.infer<typeof OperatorSchema>;
 export const AvailabilitySchema = z.object({ capability: z.string(), enabled: z.boolean(), reason: z.string().optional(), next_action: z.string().optional() });
 const SiteContextSchema = z.object({
-  monetary: MonetarySchema.prefault(defaultMonetary),
   brand: BrandSchema,
   availability: z.array(AvailabilitySchema),
 });
@@ -48,14 +43,12 @@ const PersonSchema = z.object({ id: ID, email: z.string(), display_name: z.strin
 export const SessionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("anonymous") }),
   z.object({ kind: z.literal("customer"), customer: PersonSchema, brand: BrandSchema, operator: OperatorSchema, csrf_token: z.string().optional() }),
-  z.object({ kind: z.literal("staff"), requires_password_change:z.boolean().optional(), staff: PersonSchema, workspaces: z.array(z.object({ operator: OperatorSchema, transition:OperatorTransitionSchema.nullish(), permissions: z.array(z.string()), can_manage_monetary: z.boolean().default(false) })), active_operator_id: z.string().optional(), csrf_token: z.string().optional() }),
+  z.object({ kind: z.literal("staff"), requires_password_change:z.boolean().optional(), staff: PersonSchema, workspaces: z.array(z.object({ operator: OperatorSchema, transition:OperatorTransitionSchema.nullish(), permissions: z.array(z.string()) })), active_operator_id: z.string().optional(), csrf_token: z.string().optional() }),
 ]);
 export const LoginResultSchema = z.union([SessionSchema, z.object({kind:z.literal("workspace_choice"),choices:z.array(z.enum(["customer","staff"]))})]);
 export type Session = z.infer<typeof SessionSchema>;
 export const APIErrorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), request_id: z.string(), retryable: z.boolean(), next_action: z.string().optional(), key_id: z.string().optional(), model_id: z.string().optional(), buyer_id: z.string().optional(), pool_id: z.string().optional() }) });
-export type APIErrorBody = z.infer<typeof APIErrorSchema>;
 export const CommandResultSchema = z.object({ id: ID, status: z.string(), version: z.number().int().optional(), message: z.string().optional(),access_url:z.string().optional(),email:z.string().optional(),requires_password_change:z.boolean().optional() });
-export type CommandResult = z.infer<typeof CommandResultSchema>;
 const VerificationCodeDeliverySchema = z.object({ message: z.string(), expires_at: z.iso.datetime({ offset: true }), server_time: z.iso.datetime({ offset: true }) });
 export const RegistrationResultSchema = VerificationCodeDeliverySchema.extend({ registration_id: ID, verification_required: z.boolean(), operator: OperatorSchema.optional() });
 export const EmailContinueResultSchema = z.discriminatedUnion("kind", [
@@ -65,10 +58,9 @@ export const EmailContinueResultSchema = z.discriminatedUnion("kind", [
 export const PasswordResetCodeResultSchema = VerificationCodeDeliverySchema.extend({ id: ID, status: z.literal("accepted") });
 export const BalanceSchema = z.object({ available: Decimal, held: Decimal });
 export const CreditsSchema = z.object({
-  customer_atg: BalanceSchema.extend({ purchased_remaining: Decimal, gift_remaining: Decimal, converted_remaining: Decimal, external_remaining: Decimal }),
-  commission_atg: BalanceSchema.extend({ balance: Decimal }),
+  customer_atg: BalanceSchema.extend({ ordinary_remaining: Decimal, external_remaining: Decimal }),
+  commission_atg: BalanceSchema.extend({ balance: Decimal, settled: Decimal }),
 });
-export type Credits = z.infer<typeof CreditsSchema>;
 const ContextPriceAmount = z.object({ above_input_tokens: z.number().int().positive(), amount_atg: Decimal });
 export type ContextPriceAmount = z.infer<typeof ContextPriceAmount>;
 const PublicModelPrice=z.object({component:z.string(),label:z.string().optional(),per:z.string().optional(),amount_atg:Decimal,unit:z.string(),context_tiers:z.array(ContextPriceAmount).optional()});
@@ -90,7 +82,7 @@ const RequestChargeComponent = z.object({
   price_component: z.string().optional(), price_label: z.string().optional(),
   price_basis: z.enum(["cache_write_unified", "cache_write_highest_tier", "cache_write_input"]).optional(),
 });
-export const RequestSchema = z.object({ id: ID, model_id: ID, key_name: z.string(), source: z.enum(["api", "playground"]).optional(), status: z.string(), charged_atg: Decimal, corrected_atg:Decimal.optional(),corrected_charged_atg:Decimal.optional(),net_actual_atg:Decimal.optional(),net_charged_atg:Decimal.optional(), held_atg: Decimal, created_at: z.string(), delivered_at: z.string().optional(), result_expires_at: z.string().nullable().optional(), result_url: z.string().nullable().optional(), reason: z.string().optional(), actual_atg: Decimal.optional(), merchant_shortfall_atg: Decimal.optional(), components: z.array(RequestChargeComponent).optional(), allocations: z.array(z.object({ source_name: z.string(), kind: z.string(), amount_atg: Decimal, sources: z.array(z.object({kind:z.string(),amount_atg:Decimal})).optional() })).optional() });
+export const RequestSchema = z.object({ id: ID, model_id: ID, reserved_atg:Decimal.optional(),released_atg:Decimal.optional(),meter_source:z.string().optional(),meter_origin:z.string().optional(),unmeasured:z.array(z.string()).nullish(), pool_name: z.string().optional(), key_name: z.string(), source: z.enum(["api", "playground"]).optional(), status: z.string(), charged_atg: Decimal, corrected_atg:Decimal.optional(),corrected_charged_atg:Decimal.optional(),net_actual_atg:Decimal.optional(),net_charged_atg:Decimal.optional(), held_atg: Decimal, created_at: z.string(), delivered_at: z.string().optional(), result_expires_at: z.string().nullable().optional(), result_url: z.string().nullable().optional(), reason: z.string().optional(), actual_atg: Decimal.optional(), merchant_shortfall_atg: Decimal.optional(), components: z.array(RequestChargeComponent).optional(), allocations: z.array(z.object({ source_name: z.string(), kind: z.string(), amount_atg: Decimal, sources: z.array(z.object({kind:z.string(),amount_atg:Decimal})).optional() })).optional() });
 export const InviteCodeSchema = z.string().regex(/^[0-9A-Z]{6}$/);
 export const ReferralSchema = z.object({
  invite_code:InviteCodeSchema,invite_url:z.string(),direct_count:z.number().int(),indirect_count:z.number().int(),qualified:z.boolean(),function_status:z.string(),
@@ -118,19 +110,17 @@ export const ResourcePageSchema = z.object({can_edit_pricing:z.boolean().optiona
 });
 export type ResourcePage = z.infer<typeof ResourcePageSchema>;
 
-export type LoginInput = { kind?: "customer" | "staff"; email: string; password: string };
-export type RegistrationInput = { email: string; password: string; display_name: string; invite_code?: string; next?: string };
 export type KeyInput = { name: string; pool_id?: string; model_ids: string[] | null; budget: { limit_atg: DecimalString | null; period: "lifetime" | "month" | "quarter" | "year" }; rate_limit_rpm: number | null; concurrency_limit: number | null };
 
 export const PlaygroundResultSchema = z.object({
   request_id: ID, status: z.string(), charged_atg: Decimal, reason: z.string().optional(),
+  tool_calls: z.array(z.object({id:z.string().optional(),name:z.string(),arguments:z.string()})).optional(),
   text: z.string().optional(), images: z.array(z.string()).optional(), media_kind: z.enum(["image", "audio", "video"]).optional(),
   vector_summary: z.object({ count: z.number().int().nonnegative(), dimensions: z.number().int().positive().optional() }).optional(),
   result_url: z.string().nullable().optional(), result_expires_at: z.string().nullable().optional(),
 });
 export type PlaygroundResult = z.infer<typeof PlaygroundResultSchema>;
 
-export const NotificationPreferencesSchema = z.object({ marketing: z.boolean(), usage_email: z.boolean() });
 
 export const TakeoverSnapshotSchema = z.object({
  customers:z.record(z.string(),z.number().int()),
@@ -146,16 +136,38 @@ export type Takeover=z.infer<typeof TakeoverSchema>;
 export const ExitNoticeSchema=z.object({id:ID,operator_id:ID,operator_name:z.string(),kind:z.enum(["oem","channel"]),note:z.string(),created_at:z.string()});
 export type ExitNotice=z.infer<typeof ExitNoticeSchema>;
 export const TakeoversSchema=z.object({notices:z.array(ExitNoticeSchema).default([]),can_notify:z.boolean().default(false),items:z.array(TakeoverSchema),channels:z.array(z.object({id:ID,name:z.string(),legal_name:z.string(),lifecycle:z.string()}))});
-const PerformanceSchema = z.object({
-  operator_id: ID, parent_id: z.string(), kind: z.enum(["platform","oem","channel"]), name:z.string(),
-  customers:z.number().int(), stock:Decimal, held:Decimal, sold_atg:Decimal, supplied_atg:Decimal,
-  commission_atg:Decimal, gift_atg:Decimal, external_atg:SignedDecimal, charged_atg:Decimal,
-  requests:z.number().int(), errors:z.number().int(), estimated:z.number().int(), unmetered:z.number().int(),
-  money:z.array(z.object({ currency:z.string(), income:Decimal, purchases:Decimal, payouts:Decimal, cost:Decimal, cost_entries:z.number().int() }))
+const ReportSubjectSchema=z.object({
+  operator_id:ID,parent_id:z.string(),kind:z.enum(["platform","oem","channel"]),name:z.string(),
 });
-export type PerformanceRow = z.infer<typeof PerformanceSchema>;
+const CallMetricsSchema=z.object({
+  requests:z.number().int(), successful:z.number().int(), errors:z.number().int(), in_flight:z.number().int(),
+  unknown:z.number().int(), active_customers:z.number().int(), successful_customers:z.number().int(),
+  estimated:z.number().int(), partial:z.number().int(), unmetered:z.number().int(), billed_failures:z.number().int(),
+  charged_atg:SignedDecimal, shortfall_atg:Decimal, success_rate:z.number().nullable()
+});
+const PerformanceSchema=ReportSubjectSchema.merge(CallMetricsSchema).extend({
+  customers:z.number().int(),balance:Decimal,stock:Decimal,held:Decimal,sold_atg:Decimal,
+  supplied_atg:SignedDecimal,purchased_atg:SignedDecimal,commission_atg:Decimal,gift_atg:Decimal,
+  compensation_atg:Decimal,external_atg:SignedDecimal,
+  money:z.array(z.object({
+    currency:z.string(),income:SignedDecimal,retail:Decimal,supply:SignedDecimal,unmatched:Decimal,
+    purchases:SignedDecimal,payouts:Decimal,cost:Decimal,cost_entries:z.number().int(),
+    historical_in:Decimal,historical_out:Decimal,historical_fees:Decimal
+  }))
+});
+export type PerformanceRow=z.infer<typeof PerformanceSchema>;
+const CashMovementSchema=z.object({
+  id:ID,operator_id:ID,kind:z.string(),source_id:z.string().optional(),reference:z.string().optional(),
+  currency:z.string(),amount:SignedDecimal,quantity:SignedDecimal.optional(),provider:z.string().optional(),
+  starts_at:z.string().optional(),occurred_at:z.string().optional(),registered_at:z.string(),applied_at:z.string()
+});
 export const FinancialReportSchema=z.object({
-  from:z.string(),to:z.string(),self:PerformanceSchema,operators:z.array(PerformanceSchema)
+  from:z.string(),to:z.string(),as_of:z.string(),self:PerformanceSchema,operators:z.array(PerformanceSchema),
+  subjects:z.array(ReportSubjectSchema),models:z.array(CallMetricsSchema.extend({
+    operator_id:ID,pool_id:z.string(),pool_name:z.string(),model_id:z.string(),model_name:z.string()
+  })),
+  movements:z.array(CashMovementSchema),has_more:z.boolean()
 });
+export type FinancialReport=z.infer<typeof FinancialReportSchema>;
 
-export const InvoiceFilesSchema = z.object({instructions:z.string().optional(),files_available:z.boolean().optional(),orders:z.array(z.object({order_id:z.string(),name:z.string(),kind:z.string(),created_at:z.string(),amount_money:z.string()})).optional(),items:z.array(z.object({id:z.string(),filename:z.string(),content_type:z.string(),size_bytes:z.number().int(),state:z.string(),created_at:z.string(),download_url:z.string()})),details:z.object({title:z.string(),tax_id:z.string(),email:z.string(),address:z.string().optional()}).optional()});
+export const InvoiceFilesSchema = z.object({instructions:z.string().optional(),files_available:z.boolean().optional(),orders:z.array(z.object({order_id:z.string(),name:z.string(),kind:z.string(),created_at:z.string().nullable(),amount_money:z.string(),currency:z.string()})).optional(),items:z.array(z.object({id:z.string(),filename:z.string(),content_type:z.string(),size_bytes:z.number().int(),state:z.string(),created_at:z.string(),download_url:z.string()})),details:z.object({title:z.string(),tax_id:z.string(),email:z.string(),address:z.string().optional()}).optional()});

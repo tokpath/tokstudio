@@ -104,7 +104,13 @@ func (a runtimeAccount) GetConfigForProvider(p schemas.ModelProvider) (*schemas.
 	if a.baseURL != "" {
 		workers = schemas.ConcurrencyAndBufferSize{Concurrency: 64, BufferSize: 256}
 	}
-	return &schemas.ProviderConfig{NetworkConfig: network, ProxyConfig: a.proxy, ConcurrencyAndBufferSize: workers}, nil
+	// Some gateways include the only proof of paid work in an HTTP error.
+	// Keep it in-process for metering. Successful responses require an
+	// explicit opt-in below. Never store or send raw SDK envelopes to clients.
+	return &schemas.ProviderConfig{
+		NetworkConfig: network, ProxyConfig: a.proxy, ConcurrencyAndBufferSize: workers,
+		SendBackRawResponse: true, RawRequestResponseMode: schemas.RawRequestResponseModeErrorsOnly,
+	}, nil
 }
 
 // The SDK may format bodies, credentials and provider error strings into logs.
@@ -225,7 +231,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		platformSecret = credential.Secret
 		bc.SetValue(schemas.BifrostContextKeyDirectKey, schemas.Key{ID: credential.ID, Name: credential.ID, Value: *schemas.NewSecretVar(credential.Secret), Models: schemas.WhiteList{a.UpstreamModel}, Weight: 1})
 	}
-	if a.Direct && len(nativeBody) > 0 && len(r.WebSocketInput) == 0 {
+	if a.Direct {
 		return b.direct(ctx, bc, a, r, nativeBody, emit, out)
 	}
 	provider := schemas.ModelProvider(a.Provider)
@@ -476,7 +482,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 		return out, ErrUnsupported
 	}
 	if failure != nil {
-		return executionFailure(out, failure)
+		return NormalizeBifrostFailure(a, r, out, failure)
 	}
 	if r.Stream {
 		if stream == nil {
@@ -527,7 +533,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 					continue
 				}
 				if chunk.BifrostError != nil {
-					return executionFailure(out, chunk.BifrostError)
+					return NormalizeBifrostFailure(a, r, out, chunk.BifrostError)
 				}
 				if image := chunk.BifrostImageGenerationStreamResponse; imageTokenInput && image != nil {
 					retainNativeImageUsage(&image.ExtraFields, completedImageEvent(image))
@@ -612,6 +618,13 @@ func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r
 	out.Usage = extractBilledUsage(measured, a.Capability, r)
 	video, _ := response.(*schemas.BifrostVideoGenerationResponse)
 	if video != nil && video.Status == schemas.VideoStatusFailed {
+		native, _ := json.Marshal(video.ExtraFields.RawResponse)
+		if len(native) > 0 && native[0] == '"' {
+			var text string
+			_ = json.Unmarshal(native, &text)
+			native = []byte(text)
+		}
+		out.Usage = failedVideoUsage(a, r, native)
 		out.State = "failed"
 		out.TaskID = NativeVideoTaskID(video.ID, a.Provider)
 		out.TaskFailed, out.ProviderError = true, true
@@ -689,12 +702,7 @@ func executionFailure(out Result, f *schemas.BifrostError) (Result, error) {
 		status = SafeProviderStatus(*f.StatusCode)
 	}
 	if f != nil {
-		if usage := f.ExtraFields.BilledUsage; usage != nil && usage.Estimation == nil {
-			// An upstream can report some usage with an error. Incomplete
-			// counts cannot be charged through the accepted pricing profile.
-			out.PartialUsage = usage.PromptTokens > 0 || usage.CompletionTokens > 0 || usage.TotalTokens > 0 ||
-				usage.AudioSeconds != nil && *usage.AudioSeconds > 0 || usage.SearchUnits != nil && *usage.SearchUnits > 0
-		}
+		out.PartialUsage = out.PartialUsage || hasReportedUsage(f.ExtraFields.BilledUsage)
 	}
 	out.ProviderStatus = status
 	out.ProviderError = providerErrorResponse(f, status)

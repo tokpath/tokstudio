@@ -104,22 +104,6 @@
       "ID klien Google ini sudah ditugaskan kepada jenama lain.",
       "ID ไคลเอนต์ Google นี้กำหนดให้แบรนด์อื่นแล้ว"
     ],
-    "commission_conflict": [
-      "The commission record has changed. Reload and review it.",
-      "コミッション記録が変更されています。再読み込みして確認してください。",
-      "Запись комиссии изменилась. Обновите и проверьте её.",
-      "कमीशन रिकॉर्ड बदल गया है। फिर लोड करके समीक्षा करें।",
-      "Rekod komisen telah berubah. Muat semula dan semaknya.",
-      "ระเบียนค่าคอมมิชชันเปลี่ยนแล้ว โปรดโหลดและตรวจสอบอีกครั้ง"
-    ],
-    "commission_wallet_mismatch": [
-      "The commission wallet does not match the settlement facts.",
-      "コミッションウォレットが精算記録と一致しません。",
-      "Комиссионный кошелёк не соответствует фактам расчёта.",
-      "कमीशन वॉलेट निपटान तथ्यों से मेल नहीं खाता।",
-      "Dompet komisen tidak sepadan dengan fakta penyelesaian.",
-      "กระเป๋าค่าคอมมิชชันไม่ตรงกับข้อเท็จจริงการชำระบัญชี"
-    ],
     "configuration_error": [
       "The service configuration is incomplete or invalid.",
       "サービス設定が未完了または無効です。",
@@ -432,14 +416,6 @@
       "Anda tidak mempunyai kebenaran untuk mengakses rekod ini atau melakukan operasi ini.",
       "คุณไม่มีสิทธิ์เข้าถึงระเบียนนี้หรือดำเนินการนี้"
     ],
-    "plan_name_taken": [
-      "A plan with this name already exists.",
-      "同じ名前のプランが既に存在します。",
-      "Пакет с таким названием уже существует.",
-      "इस नाम की योजना पहले से मौजूद है।",
-      "Pelan dengan nama ini sudah wujud.",
-      "มีแพ็กเกจชื่อนี้อยู่แล้ว"
-    ],
     "playground_key_required": [
       "Select an API key for the playground.",
       "プレイグラウンドで使う API キーを選択してください。",
@@ -544,22 +520,6 @@
       "Rekod pemulihan telah berubah. Muat semula rekod asal.",
       "ระเบียนการเรียกคืนเปลี่ยนแล้ว โปรดโหลดระเบียนเดิมอีกครั้ง"
     ],
-    "refund_failed": [
-      "The refund could not be completed. Check the original operation before retrying.",
-      "返金を完了できませんでした。再試行前に元の操作を確認してください。",
-      "Возврат не завершён. Проверьте исходную операцию перед повторной попыткой.",
-      "धनवापसी पूरी नहीं हो सकी। फिर प्रयास करने से पहले मूल कार्रवाई जाँचें।",
-      "Bayaran balik tidak dapat diselesaikan. Semak operasi asal sebelum mencuba semula.",
-      "การคืนเงินไม่สำเร็จ โปรดตรวจสอบการดำเนินการเดิมก่อนลองอีกครั้ง"
-    ],
-    "refund_needs_review": [
-      "This refund requires a financial review before it can proceed.",
-      "この返金を進めるには財務による確認が必要です。",
-      "Для продолжения возврата требуется финансовая проверка.",
-      "आगे बढ़ने से पहले इस धनवापसी की वित्तीय समीक्षा आवश्यक है।",
-      "Bayaran balik ini memerlukan semakan kewangan sebelum boleh diteruskan.",
-      "การคืนเงินนี้ต้องได้รับการทบทวนทางการเงินก่อนดำเนินการต่อ"
-    ],
     "request_outcome_unknown": [
       "The request result is unconfirmed. Check the original request before retrying.",
       "リクエスト結果が未確認です。再試行前に元のリクエストを確認してください。",
@@ -623,14 +583,6 @@
       "आपूर्तिकर्ता रिकॉर्ड मौजूदा वित्तीय तथ्यों से टकराता है।",
       "Rekod pembekal bercanggah dengan fakta kewangan sedia ada.",
       "ระเบียนผู้จัดหาขัดกับข้อเท็จจริงทางการเงินที่มีอยู่"
-    ],
-    "topup_status_conflict": [
-      "The top-up status does not permit this operation.",
-      "チャージの状態がこの操作を許可していません。",
-      "Состояние пополнения не допускает эту операцию.",
-      "टॉप-अप स्थिति इस कार्रवाई की अनुमति नहीं देती।",
-      "Status tambah nilai tidak membenarkan operasi ini.",
-      "สถานะการเติมเงินไม่อนุญาตการดำเนินการนี้"
     ],
     "totp_required": [
       "Enter a valid authenticator code for this operation.",

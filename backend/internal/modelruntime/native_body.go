@@ -110,7 +110,13 @@ func nativeTextRoute(a Attempt, r Request) bool {
 }
 
 func prepareNativeBody(a Attempt, r Request) ([]byte, error) {
-	if a.Direct && len(r.nativeBody) > 0 && len(r.WebSocketInput) == 0 {
+	if a.Direct {
+		if r.Operation == VideoRetrieve || r.Operation == VideoDownload {
+			return nil, nil
+		}
+		if len(r.nativeBody) == 0 {
+			return nil, ErrUnsupported
+		}
 		return prepareDirectBody(a, r)
 	}
 	if !r.SupportsProtocolFor(a.Provider) {

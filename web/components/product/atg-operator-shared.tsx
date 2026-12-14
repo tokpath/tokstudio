@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { setListQuery } from "./list-location";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n";
 import { request } from "@/lib/api-client";
@@ -10,12 +12,23 @@ import { RecordPicker, ReferenceSchema, type RecordChoice } from "./record-picke
 import { StockSchema } from "@/lib/atg";
 import { useProduct } from "./context";
 
-export function partyScope(operatorID:string) { return "/api/v1/operators/"+encodeURIComponent(operatorID); }
+function partyScope(operatorID:string) { return "/api/v1/operators/"+encodeURIComponent(operatorID); }
 export function atgScope(operatorID:string) { return partyScope(operatorID)+"/atg"; }
 
 export function Party({id, name}:{id:string;name?:string}) {
   return <div className="min-w-0"><span className="block max-w-56 truncate" title={name}>{name}</span><RecordID value={id}/></div>;
 }
+// Only the scoped identifier belongs in the URL. Labels can contain email.
+export function usePartyFilter(section:string,key="customer"){
+  const id=useSearchParams()?.get(key);
+  const [choice,setChoice]=useState<RecordChoice>();
+  const select=(value?:RecordChoice)=>{
+    setChoice(value);
+    setListQuery({[key]:value?.value||"",[section+"_page"]:""});
+  };
+  return [id?(choice?.value===id?choice:{value:id,label:id}):undefined,select] as const;
+}
+
 export function PartyPicker({operatorID, selected, change, buyers=false, required=false, disabled=false}:{
   operatorID:string;selected?: RecordChoice;change:(value?:RecordChoice)=>void;buyers?:boolean;required?:boolean;disabled?:boolean;
 }) {

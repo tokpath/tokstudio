@@ -48,15 +48,12 @@ func TestDirectReleasesImmediatelyAndNeverChargesTheEstimate(t *testing.T) {
 			if !terminal(r.Status) || r.Reason != tc.reason || (r.ChargedATG.Sign() > 0) != tc.charge || r.ChargedATG.Cmp(r.EstimateATG) >= 0 {
 				t.Fatal(r.Status, r.Reason, r.ChargedATG, r.EstimateATG, err)
 			}
-			budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Now())
+			budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
 			if err != nil || !budget.HeldATG.IsZero() {
 				t.Fatal(budget, err)
 			}
-			grants, err := f.l.CustomerGrants(f.ctx, nil, f.operator, f.customer)
-			if err != nil || len(grants) != 1 {
-				t.Fatal(err)
-			}
-			wallet, err := f.l.AccountInTransaction(f.ctx, nil, grants[0].AccountID)
+
+			wallet, err := f.l.AccountInTransaction(f.ctx, nil, f.ordinaryAccount(t).ID)
 			if err != nil || !wallet.Held.IsZero() {
 				t.Fatal(wallet, err)
 			}

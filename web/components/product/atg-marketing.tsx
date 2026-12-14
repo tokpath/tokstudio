@@ -5,9 +5,13 @@ import { useI18n } from "@/components/i18n";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CampaignSchema, CommissionSchema, GiftSchema, PolicySchema, percent, ratio } from "@/lib/atg";
-import { ATGField, ATGPage, AmountInput, Done, RecordID, Segments, fieldClass, useATG } from "./atg-ui";
-import { Party, PartyPicker, asText, atgScope } from "./atg-operator-shared";
+import { useProduct } from "./context";
+import { canReadResource } from "@/lib/navigation";
+import { compareDecimal,subtractDecimal } from "@/lib/decimal";
+import { StockSchema, CampaignSchema, CommissionSchema, GiftSchema, PolicySchema, percent, ratio } from "@/lib/atg";
+import { ATGField, ATGPage, AmountInput, Done,Pair, RecordID, Segments, fieldClass, useATG } from "./atg-ui";
+import { HistoryButton } from "./atg-history";
+import { Party, PartyPicker, usePartyFilter, asText, atgScope } from "./atg-operator-shared";
 import { CustomerDrawer } from "./customer-drawer";
 import { CampaignTable } from "./customer-activities";
 import type { RecordChoice } from "./record-picker";
@@ -63,12 +67,12 @@ export function PolicyEditor({operatorID,readOnly}:{operatorID:string;readOnly?:
 
 export function MarketingRecords({operatorID,resource,readOnly}:{operatorID:string;readOnly?:boolean;resource:"activities"|"commissions"|"gifts"}) {
   const {t}=useI18n();
-  const [customer,setCustomer]=useState<RecordChoice>();
+  const [customer,setCustomer]=usePartyFilter(resource==="activities"?"campaigns":resource);
   const [open,setOpen]=useState(false);
   const path=atgScope(operatorID)+"/"+(resource==="activities"?"campaigns":resource)+(customer?"?customer="+encodeURIComponent(customer.value):"");
   return <>
     <Heading title={t(resource==="activities"?"推广活动":resource==="commissions"?"佣金明细":"赠送与补偿")}
-      actions={!readOnly && resource==="gifts" && <Button onClick={()=>setOpen(true)}><Gift/>{t("发放 ATG")}</Button>}/>
+      actions={resource==="commissions"?<HistoryButton base={atgScope(operatorID)} view="commissions"/>:!readOnly && resource==="gifts" && <Button onClick={()=>setOpen(true)}><Gift/>{t("发放 ATG")}</Button>}/>
     <Card>
       <div className="mb-4 max-w-sm"><PartyPicker operatorID={operatorID} selected={customer} change={setCustomer}/></div>
       {resource==="activities" && <ATGPage path={path} schema={CampaignSchema}>{rows=><CampaignTable rows={rows} staff/>}</ATGPage>}
@@ -103,6 +107,10 @@ export function GiftDrawer({operatorID,customer,close}:{operatorID:string;custom
   const [reason,setReason]=useState("");
   const [confirm,setConfirm]=useState(false);
   const save=useCommand(atgScope(operatorID)+"/gifts",GiftSchema);
+  const {session}=useProduct();
+  const workspace=session?.kind==="staff"?session.workspaces.find(row=>row.operator.id===operatorID):undefined;
+  const inventory=useATG(atgScope(operatorID)+"/inventory",StockSchema,confirm&&canReadResource(workspace,"procurement"));
+  const available=inventory.data?.available;
   return <CustomerDrawer title={t("发放 ATG")} close={close} blocked={save.busy}>
     <form className="space-y-4" onSubmit={async e=>{
       e.preventDefault();
@@ -117,7 +125,13 @@ export function GiftDrawer({operatorID,customer,close}:{operatorID:string;custom
         <ATGField label="原因"><textarea required className={fieldClass} rows={3} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></ATGField>
       </fieldset>
       <Notice>{t("从可售库存等额扣减。永久有效，不计佣金或 KOL 达标金额。")}</Notice>
-      {confirm && <p>{target?.label} · <Money value={quantity} exact/></p>}
+      {confirm&&target&&<dl className="divide-y divide-hairline">
+        <Pair label="客户"><Party id={target.value} name={target.label}/></Pair>
+        <Pair label="客户到账">+ <Money value={quantity} exact/></Pair>
+        <Pair label="本方库存">− <Money value={quantity} exact/></Pair>
+        {available&&<Pair label="可售库存"><Money value={available} exact/> → {compareDecimal(available,quantity)<0?
+          <span className="text-danger">{t("可售库存不足")}</span>:<Money value={subtractDecimal(available,quantity)} exact/>}</Pair>}
+      </dl>}
       {!!save.error && <ErrorPanel error={save.error}/>}
       <div className="flex gap-2"><Button disabled={save.busy||!target}>{save.unresolved?t("重试本次操作"):confirm?t("确认发放"):t("核对发放信息")}</Button>
         {confirm && <Button type="button" variant="outline" disabled={save.busy||save.unresolved} onClick={()=>{save.reset();setConfirm(false);}}>{t("返回修改")}</Button>}

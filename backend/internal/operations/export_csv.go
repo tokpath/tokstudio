@@ -9,6 +9,9 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
+
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 
 	"gorm.io/gorm"
 )
@@ -17,9 +20,9 @@ type exportColumn struct{ Key, Label string }
 
 var exportColumns = map[string][]exportColumn{
 	"orders":      {{"created_at", "下单时间"}, {"customer_name", "客户"}, {"quantity", "购买 ATG"}, {"paid_atg", "有偿价值 ATG"}, {"commission_atg", "佣金 ATG"}, {"status", "状态"}, {"currency", "币种"}, {"amount", "应付金额"}, {"id", "订单编号"}},
-	"payments":    {{"paid_at", "收款时间"}, {"kind", "收款类型"}, {"currency", "原币"}, {"amount", "实收金额"}, {"quantity", "交付 ATG"}, {"id", "关联编号"}},
+	"payments":    {{"paid_at", "收款时间"}, {"registered_at", "登记时间"}, {"reference", "流水号"}, {"kind", "收款类型"}, {"currency", "原币"}, {"amount", "实收金额"}, {"quantity", "交付 ATG"}, {"id", "关联编号"}},
 	"procurement": {{"created_at", "登记时间"}, {"supplier_name", "供货方"}, {"buyer_name", "采购方"}, {"currency", "币种"}, {"amount", "登记金额"}, {"quantity", "采购 ATG"}, {"reversed_at", "纠错时间"}, {"id", "登记编号"}},
-	"financial":   {{"section", "分类"}, {"metric", "指标"}, {"value", "数值"}, {"unit", "单位"}},
+	"financial":   {{"group", "分类"}, {"section", "经营方"}, {"operator", "经营方编号"}, {"metric", "项目"}, {"value", "数值"}, {"unit", "单位"}, {"quantity", "关联 ATG"}, {"pool", "模型池"}, {"pool_id", "池编号"}, {"model", "模型"}, {"public_id", "公开模型编号"}, {"starts", "服务开始 UTC"}, {"occurred", "发生或账期结束 UTC"}, {"registered", "登记时间 UTC"}, {"related", "关联单据"}, {"identifier", "记录编号"}, {"reference", "流水号"}, {"supplier", "供应商"}},
 	"requests":    {{"accepted_at", "受理时间"}, {"customer_name", "客户"}, {"model_id", "模型"}, {"operation", "调用类型"}, {"source", "来源"}, {"status", "状态"}, {"net_charged_atg", "净扣费 ATG"}, {"net_actual_atg", "实际消耗 ATG"}, {"corrected_charged_atg", "已冲正 ATG"}, {"merchant_shortfall", "经营方承担 ATG"}, {"reason", "核算说明"}, {"id", "记录编号"}},
 	"ledger":      {{"created_at", "入账时间"}, {"owner_id", "主体编号"}, {"kind", "账务事项"}, {"purpose", "账户用途"}, {"unit", "单位"}, {"amount", "变动金额"}, {"balance_after", "变动后余额"}, {"journal_id", "账务记录编号"}, {"source_id", "来源记录编号"}},
 }
@@ -33,14 +36,17 @@ func (d DomainSource) salesExport(ctx context.Context, tx *gorm.DB, operator str
 	case "orders":
 		query = `SELECT id,created_at,customer_id,quantity::text,paid_atg::text,commission_atg::text,status,currency,amount::text FROM atg_orders WHERE operator_id=@op AND created_at>=@start AND created_at<@end ORDER BY created_at,id`
 	case "payments":
-		query = `SELECT id,completed_at AS paid_at,'零售' AS kind,currency,amount::text,quantity::text FROM atg_orders WHERE operator_id=@op AND status='completed' AND completed_at>=@start AND completed_at<@end
- UNION ALL SELECT id,received_at,'供货',currency,amount::text,quantity::text FROM atg_supplies WHERE supplier_id=@op AND reversed_at IS NULL AND received_at>=@start AND received_at<@end ORDER BY paid_at,id`
+		// Use the same source/time and signed reversals as the financial
+		// report. The receipts export is limited to this operator.
+		query = `WITH scope AS (SELECT id,kind FROM organization_operators WHERE id=@op)` + movements + `
+SELECT source_id AS id,occurred_at AS paid_at,registered_at,reference,kind,currency,amount::text,quantity::text
+FROM movements WHERE kind IN('sale','unmatched','supply','supply_reversal','historical_receipt') ORDER BY applied_at,kind,id`
 	case "procurement":
 		query = `SELECT id,created_at,supplier_id,buyer_id,currency,amount::text,quantity::text,reversed_at FROM atg_supplies WHERE (buyer_id=@op OR supplier_id=@op) AND created_at>=@start AND created_at<@end ORDER BY created_at,id`
 	default:
 		return nil, ErrInvalid
 	}
-	result, err := tx.WithContext(ctx).Raw("SELECT row_to_json(r) FROM ("+query+" LIMIT 100001) r", map[string]any{"op": operator, "start": q.From, "end": q.To}).Rows()
+	result, err := tx.WithContext(ctx).Raw("SELECT row_to_json(r) FROM ("+query+" LIMIT 100001) r", map[string]any{"op": operator, "start": q.From, "end": q.To, "currency": "", "provider": ""}).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -57,23 +63,107 @@ func (d DomainSource) salesExport(ctx context.Context, tx *gorm.DB, operator str
 
 func financialExportRows(r FinancialReport) ([]json.RawMessage, error) {
 	rows := []map[string]string{}
-	add := func(section, metric, value, unit string) {
-		rows = append(rows, map[string]string{"section": section, "metric": metric, "value": value, "unit": unit})
+	names := map[string]string{}
+	stamp := func(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
+	metric := func(id, name, value, unit string) map[string]string {
+		row := map[string]string{"operator": id, "section": names[id], "metric": name, "value": value, "unit": unit}
+		rows = append(rows, row)
+		return row
+	}
+	calls := func(id string, c CallMetrics, model *ModelPerformance) {
+		first := len(rows)
+		for _, v := range []struct {
+			label string
+			n     int64
+		}{
+			{"受理请求", c.Requests}, {"成功", c.Successful}, {"失败", c.Errors}, {"失败且扣费", c.BilledFailures},
+			{"在途", c.InFlight}, {"未判定", c.Unknown}, {"部分计量", c.Partial}, {"估算", c.Estimated}, {"未计量", c.Unmetered},
+		} {
+			metric(id, v.label, fmt.Sprint(v.n), "次")
+		}
+		metric(id, "调用客户", fmt.Sprint(c.ActiveCustomers), "人")
+		metric(id, "成功调用客户", fmt.Sprint(c.SuccessfulCustomers), "人")
+		metric(id, "调用净扣费", c.ChargedATG.String(), "ATG")
+		metric(id, "经营方承担", c.ShortfallATG.String(), "ATG")
+		rate := ""
+		if c.SuccessRate != nil {
+			rate = fmt.Sprintf("%.4f", *c.SuccessRate*100)
+		}
+		metric(id, "成功率", rate, "%")
+		if model != nil {
+			for _, row := range rows[first:] {
+				row["pool"] = model.PoolName
+				row["pool_id"] = model.PoolID
+				row["model"] = model.ModelName
+				row["public_id"] = model.ModelID
+				row["group"] = "分模型"
+			}
+		}
 	}
 	for _, p := range append([]Performance{r.Self}, r.Operators...) {
-		add(p.Name, "售出", p.SoldATG.String(), "ATG")
-		add(p.Name, "供货", p.SuppliedATG.String(), "ATG")
-		add(p.Name, "佣金", p.CommissionATG.String(), "ATG")
-		add(p.Name, "模型用量扣费", p.ChargedATG.String(), "ATG")
-		add(p.Name, "调用次数", fmt.Sprint(p.Requests), "次")
-		for _, c := range p.Money {
-			add(p.Name, "原币收款", c.Income.String(), c.Currency)
-			add(p.Name, "原币采购", c.Purchases.String(), c.Currency)
-			add(p.Name, "佣金付款", c.Payouts.String(), c.Currency)
-			add(p.Name, "已登记供应商成本", c.Cost.String(), c.Currency)
+		id := p.OperatorID
+		names[id] = p.Name
+		metric(id, "当前客户", fmt.Sprint(p.Customers), "人")
+		for _, v := range []struct {
+			label  string
+			amount ledger.Decimal
+		}{
+			{"售出", p.SoldATG}, {"供货", p.SuppliedATG}, {"采购", p.PurchasedATG}, {"赠送", p.GiftATG},
+			{"补偿", p.CompensationATG}, {"管理 API 净发放", p.ExternalATG}, {"佣金", p.CommissionATG},
+		} {
+			metric(id, v.label, v.amount.String(), "ATG")
+		}
+		if p.Kind != "platform" {
+			metric(id, "当前库存", p.Balance.String(), "ATG")["occurred"] = stamp(r.AsOf)
+			metric(id, "当前预留", p.Held.String(), "ATG")["occurred"] = stamp(r.AsOf)
+			metric(id, "当前可售", p.Stock.String(), "ATG")["occurred"] = stamp(r.AsOf)
+		}
+		calls(id, p.CallMetrics, nil)
+		var costs int64
+		for _, v := range p.Money {
+			for _, m := range []struct {
+				label  string
+				amount ledger.Decimal
+			}{
+				{"零售收款", v.Retail}, {"供货收款", v.Supply}, {"异常收款", v.Unmatched}, {"采购支出", v.Purchases}, {"佣金付款", v.Payouts},
+				{"历史收款", v.HistoricalIn}, {"历史支出", v.HistoricalOut}, {"历史收款手续费", v.HistoricalFees},
+			} {
+				metric(id, m.label, m.amount.String(), v.Currency)
+			}
+			if v.Entries > 0 {
+				metric(id, "已登记供应商成本", v.Cost.String(), v.Currency)
+				costs += v.Entries
+			}
+		}
+		if p.Kind == "platform" && costs == 0 {
+			metric(id, "供应商成本", "未登记", "")
+		}
+	}
+	for _, m := range r.Models {
+		calls(m.OperatorID, m.CallMetrics, &m)
+	}
+	for _, v := range r.Movements {
+		row := metric(v.OperatorID, movementNames[v.Kind], v.Amount.String(), v.Currency)
+		row["group"] = "原币明细"
+		row["identifier"], row["related"], row["reference"], row["supplier"] = v.ID, v.SourceID, v.Reference, v.Provider
+		row["registered"] = stamp(v.RegisteredAt)
+		if v.OccurredAt != nil {
+			row["occurred"] = stamp(*v.OccurredAt)
+		}
+		if v.StartsAt != nil {
+			row["starts"] = stamp(*v.StartsAt)
+		}
+		if v.Quantity != nil {
+			row["quantity"] = v.Quantity.String()
 		}
 	}
 	return jsonRows(rows)
+}
+
+var movementNames = map[string]string{
+	"sale": "零售收款", "unmatched": "异常收款", "supply": "供货收款", "purchase": "采购支出",
+	"supply_reversal": "供货冲正", "purchase_reversal": "采购冲正", "payout": "佣金付款", "provider_cost": "供应商成本",
+	"historical_receipt": "历史收款", "historical_refund": "历史退款", "historical_payout": "历史提现", "historical_fee": "历史收款手续费",
 }
 
 func buildExportCSV(ctx context.Context, tx *gorm.DB, operator, kind string, raw []json.RawMessage) ([]byte, error) {
@@ -109,7 +199,7 @@ func buildExportCSV(ctx context.Context, tx *gorm.DB, operator, kind string, raw
 		for start := 0; start < len(keys); start += 5000 {
 			batch := keys[start:min(start+5000, len(keys))]
 			var found []struct{ ID, Name string }
-			if err := tx.WithContext(ctx).Raw(`SELECT id::text,name FROM organization_operators WHERE id IN ? AND (id=? OR parent_operator_id=? OR id=(SELECT parent_operator_id FROM organization_operators WHERE id=?)) UNION ALL SELECT c.id::text,c.display_name AS name FROM organization_customers c WHERE c.id IN ? AND (EXISTS(SELECT 1 FROM organization_service_ownerships o WHERE o.customer_id=c.id AND o.operator_id=?) OR EXISTS(SELECT 1 FROM commerce_orders o WHERE o.customer_id=c.id AND (o.operator_id=? OR o.original_operator_id=?)))`, batch, operator, operator, operator, batch, operator, operator, operator).Scan(&found).Error; err != nil {
+			if err := tx.WithContext(ctx).Raw(`SELECT id::text,name FROM organization_operators WHERE id IN ? AND (id=? OR parent_operator_id=? OR id=(SELECT parent_operator_id FROM organization_operators WHERE id=?)) UNION ALL SELECT c.id::text,c.display_name AS name FROM organization_customers c WHERE c.id IN ? AND (EXISTS(SELECT 1 FROM organization_service_ownerships o WHERE o.customer_id=c.id AND o.operator_id=?) OR EXISTS(SELECT 1 FROM history_orders o WHERE o.customer_id=c.id AND (o.operator_id=? OR o.responsible_id=?)))`, batch, operator, operator, operator, batch, operator, operator, operator).Scan(&found).Error; err != nil {
 				return nil, err
 			}
 			for _, r := range found {
@@ -177,8 +267,13 @@ func SafeCSVCell(value string) string {
 
 // ExportLabel returns a business label for a known value in a system column.
 func ExportLabel(key, value string) string {
-	if !strings.Contains("|kind|status|fee_status|operation|purpose|provider|source|", "|"+key+"|") {
+	switch key {
+	case "kind", "status", "fee_status", "operation", "purpose", "provider", "source":
+	default:
 		return value
+	}
+	if key == "kind" && movementNames[value] != "" {
+		return movementNames[value]
 	}
 	if key == "provider" {
 		value = strings.SplitN(value, ":", 2)[0]
@@ -190,6 +285,7 @@ func ExportLabel(key, value string) string {
 		"grant":                   "权益发放",
 		"usage":                   "模型调用扣费",
 		"expiry":                  "权益到期",
+		"customer:atg:ordinary":   "普通 ATG",
 		"customer:atg:external":   "外部 ATG",
 		"external_wallet_credit":  "经营方管理 API 发放",
 		"external_wallet_debit":   "经营方管理 API 扣减",
@@ -239,14 +335,14 @@ func LocalizeExportCSV(raw []byte, translate func(string) string) ([]byte, error
 	if len(records) == 0 {
 		return nil, ErrInvalid
 	}
-	translateColumns := map[string]bool{"分类": true, "指标": true, "单位": true, "业务类型": true, "状态": true, "收款方式": true, "手续费状态": true, "调用类型": true, "账务事项": true, "账户用途": true}
+	translateColumns := map[string]bool{"分类": true, "项目": true, "单位": true, "收款类型": true, "来源": true, "状态": true, "调用类型": true, "账务事项": true, "账户用途": true}
 	var content bytes.Buffer
 	content.WriteString("\ufeff")
 	writer := csv.NewWriter(&content)
 	headers := append([]string(nil), records[0]...)
 	for i, record := range records {
 		for j, value := range record {
-			if i == 0 || translateColumns[headers[j]] {
+			if i == 0 || translateColumns[headers[j]] || (headers[j] == "数值" && value == "未登记") {
 				record[j] = SafeCSVCell(translate(value))
 			}
 		}

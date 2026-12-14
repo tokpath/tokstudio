@@ -295,17 +295,3 @@ func Readiness(ctx context.Context, gdb *gorm.DB, modules []ModuleMigrations) er
 		return verifyApplied(migrations, modules, applied, true)
 	})
 }
-
-// Applied returns migration versions for operational inspection.
-func Applied(gdb *gorm.DB) (map[string][]string, error) {
-	type row struct{ Module, Version string }
-	var rows []row
-	if err := gdb.Raw(`SELECT module,version FROM schema_migrations ORDER BY module,version`).Scan(&rows).Error; err != nil {
-		return nil, err
-	}
-	result := map[string][]string{}
-	for _, item := range rows {
-		result[item.Module] = append(result[item.Module], item.Version)
-	}
-	return result, nil
-}

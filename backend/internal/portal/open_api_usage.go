@@ -81,12 +81,10 @@ func openAPIUsageOutput(row openAPIUsageRow, partner bool) gin.H {
 	item := gin.H{
 		"model_request_id": row.ID, "model_id": row.ModelID, "operation": row.Operation,
 		"status": row.Status, "accepted_at": row.AcceptedAt.UTC(), "completed_at": completed,
-		"charged_atg": charged, "measurements": verified,
+		"charged_atg": charged, "corrected_charged_atg": corrected, "net_charged_atg": net, "measurements": verified,
 	}
 	if partner {
 		item["customer_id"], item["key_id"] = row.CustomerID, row.KeyID
-	} else {
-		item["corrected_charged_atg"], item["net_charged_atg"] = corrected, net
 	}
 	return item
 }
@@ -206,12 +204,12 @@ func (a *Application) openAPIUsage(ctx context.Context, filter openAPIUsageScope
 		q = q.Where(`r.operator_id=? AND EXISTS (
  SELECT 1 FROM organization_service_ownerships own
  WHERE own.customer_id=r.customer_id AND own.operator_id=? AND own.brand_id=r.brand_id AND own.ended_at IS NULL)
- AND EXISTS (SELECT 1 FROM usage_keys k WHERE k.id=r.key_id AND k.pool_id=?)`, filter.OperatorID, filter.OperatorID, catalog.DefaultModelPoolID)
+ AND EXISTS (SELECT 1 FROM usage_keys k WHERE k.id=r.key_id AND k.customer_id=r.customer_id AND k.pool_id=?)`, filter.OperatorID, filter.OperatorID, catalog.DefaultModelPoolID)
+		if filter.KeyID != "" {
+			q = q.Where("r.key_id=?", filter.KeyID)
+		}
 	} else {
-		q = q.Where("r.brand_id=?", filter.BrandID)
-	}
-	if filter.KeyID != "" {
-		q = q.Where("r.key_id=?", filter.KeyID)
+		q = q.Scopes(usage.KeyHistory(filter.BrandID, filter.CustomerID, filter.KeyID))
 	}
 	if position.ID != "" {
 		q = q.Where("(r.accepted_at,r.id)<(?,?)", position.At, position.ID)

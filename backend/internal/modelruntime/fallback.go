@@ -103,7 +103,22 @@ func FallbackUsage(c Capability, r Request, out Result, streamedBytes int64) Usa
 	if !hasOutput {
 		output, hasOutput = tokenCount(wire.Get("completion_tokens"))
 	}
+	// A partially populated success can carry SDK-generated counters. Never
+	// relabel them as upstream observations when recovering the other side.
+	if wire.Get("estimation.prompt").Bool() {
+		hasInput = false
+	}
+	if wire.Get("estimation.completion").Bool() {
+		hasOutput = false
+	}
 	if text <= 0 && !hasOutput {
+		if hasInput && input > 0 && (r.Operation == Chat || r.Operation == Responses) {
+			m := directMeter{raw: out.Output}
+			if u := m.failedUsage(Attempt{Capability: c}, r, nil); u.Reliable {
+				u.Origin = "provider_partial_usage"
+				return u
+			}
+		}
 		return unknown
 	}
 	if !hasInput {
@@ -166,7 +181,7 @@ func FallbackUsage(c Capability, r Request, out Result, streamedBytes int64) Usa
 		quantities[textKey], quantities[imageKey] = textPart, total-textPart
 	}
 	// If a reliable cached fraction is available do not charge full input for it.
-	if len(c.Billing.Input) == 1 {
+	if hasInput && len(c.Billing.Input) == 1 {
 		item := c.Billing.Input[0]
 		for _, key := range []string{"prompt_tokens_details.cached_tokens", "input_tokens_details.cached_tokens", "prompt_tokens_details.cached_read_tokens"} {
 			if cached, ok := tokenCount(wire.Get(key)); ok && cached <= input {

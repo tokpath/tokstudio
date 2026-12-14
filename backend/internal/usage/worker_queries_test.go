@@ -42,7 +42,7 @@ func TestPostgresPendingRequestsPageDiscoversDueUsageAndMedia(t *testing.T) {
 			Streaming:  s.operation == modelruntime.Chat && s.status == "executing",
 			AsyncImage: s.asyncImage, Status: s.status, CompletedAt: s.completedAt,
 			AcceptedAt: accepted, UsageDeadline: now.Add(time.Hour), WindowStart: accepted,
-			SupplyHolds: []byte("[]"), PriceSnapshot: []byte("{}"), Candidates: []byte("[]"),
+			PriceSnapshot: []byte("{}"), Candidates: []byte("[]"),
 		}
 		if s.asyncImage {
 			row.DeliveredAt = &accepted

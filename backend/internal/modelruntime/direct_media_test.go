@@ -29,6 +29,7 @@ func TestDirectProtocolPathsAndUsage(t *testing.T) {
 	}{
 		{"gemini", Chat, chat, ProtocolGeminiGenerateContent, geminiRequest, "/proxy/v1beta/models/upstream-exact-model:generateContent", "x-goog-api-key", geminiResult, false},
 		{"gemini-sse", Chat, chat, ProtocolGeminiGenerateContent, geminiRequest, "/proxy/v1beta/models/upstream-exact-model:streamGenerateContent?alt=sse", "x-goog-api-key", geminiResult, true},
+		{"speech", Speech, `{"model":"public-model","input":"hello","voice":"alloy","response_format":"mp3","speed":1.2}`, "", "", "/proxy/v1/audio/speech", "Authorization", "binaryvoice", false},
 		{"eleven", Speech, `{"model":"public-model","input":"hello","voice":"JBFqnCBsd6RMkjVDRZzb","response_format":"mp3"}`, ProtocolElevenLabsSpeech, speechRequest, "/proxy/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb", "xi-api-key", "binaryvoice", false},
 		{"responses", Responses, `{"model":"public-model","input":"hello","tools":[{"type":"function","name":"echo","parameters":{"type":"object","required":[]}}]}`, "", "", "/proxy/v1/responses", "Authorization", `{"id":"resp","model":"private","output":[{"type":"message","content":[{"type":"output_text","text":"hi"}]}],"usage":{"input_tokens":3,"output_tokens":2,"total_tokens":5}}`, false},
 		{"image", Image, `{"model":"public-model","prompt":"hello","custom":true}`, "", "", "/proxy/v1/images/generations", "Authorization", `{"data":[{"b64_json":"dGVzdA==","vendor":true}]}`, false},

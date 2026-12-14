@@ -39,7 +39,7 @@ it("returns to and refreshes the first page on search without changing the filte
 });
 it("refreshes unchanged customer record searches as well",async()=>{
   let hasRequest=false;
-  const fetch=vi.fn(async()=>response({items:hasRequest?[{id:"request-one",model_id:"新模型调用",key_name:"应用",status:"completed",charged_atg:"1",held_atg:"0",created_at:"2026-10-28T00:00:00Z"}]:[]}));vi.stubGlobal("fetch",fetch);
+  const fetch=vi.fn(async(input:RequestInfo|URL)=>response({items:String(input).includes("/requests?")&&hasRequest?[{id:"request-one",model_id:"新模型调用",key_name:"应用",status:"completed",charged_atg:"1",held_atg:"0",created_at:"2026-10-28T00:00:00Z"}]:[]}));vi.stubGlobal("fetch",fetch);
   mount(<CustomerRequests/>);await screen.findByText("还没有模型调用");hasRequest=true;
-  fireEvent.click(screen.getByRole("button",{name:"查询",exact:true}));await screen.findByRole("heading",{name:"新模型调用"});expect(fetch).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button",{name:"查询",exact:true}));await screen.findByRole("heading",{name:"新模型调用"});expect(fetch.mock.calls.filter(args=>String(args[0]).includes("/requests?"))).toHaveLength(2);
 });

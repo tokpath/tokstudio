@@ -22,7 +22,7 @@ func pooledInvoiceFixture(t *testing.T) (*testApp, string, []atg.Order) {
 		t.Fatal(err)
 	}
 	invoiceProcurementOrder(t, f, app.Installation.OperatorID, op, 200)
-	if _, err := app.ATG.SaveSettings(ctx, nil, op, app.Installation.OwnerStaffID, atg.Settings{Currencies: []string{"USD"}, Instructions: "Pay the OEM"}); err != nil {
+	if _, err := app.ATG.SaveSettings(ctx, nil, op, app.Installation.OwnerStaffID, atg.Settings{Currencies: []string{"USD"}, Methods: []atg.PaymentMethod{{Name: "Bank", Instructions: "Pay the OEM", Enabled: true, Currencies: []string{"USD"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	f.registered(t, "pooled-invoice@example.test")
@@ -35,13 +35,8 @@ func pooledInvoiceFixture(t *testing.T) (*testApp, string, []atg.Order) {
 	if e := app.DB.First(&order, "id=?", o["id"]).Error; e != nil {
 		t.Fatal(e)
 	}
-	if _, e := app.ATG.Receive(ctx, nil, op, app.Installation.OwnerStaffID, atg.Receipt{OrderID: order.ID, Reference: "buy", Amount: order.Amount, Currency: order.Currency}); e != nil {
+	if _, e := app.ATG.Receive(ctx, nil, op, app.Installation.OwnerStaffID, atg.Receipt{PaidAt: order.CreatedAt, OrderID: order.ID, Reference: "buy", Amount: order.Amount, Currency: order.Currency}); e != nil {
 		t.Fatal(e)
 	}
 	return f, order.CustomerID, []atg.Order{order}
-}
-func errorMessage(out map[string]any) string {
-	body, _ := out["error"].(map[string]any)
-	message, _ := body["message"].(string)
-	return message
 }

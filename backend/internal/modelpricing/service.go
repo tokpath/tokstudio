@@ -9,8 +9,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	bifrost "github.com/maximhq/bifrost/core"
-	"gorm.io/gorm/clause"
 	"io"
 	"io/fs"
 	"net"
@@ -21,12 +19,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/network"
 	"github.com/maximhq/bifrost/framework/configstore"
 	"github.com/maximhq/bifrost/framework/configstore/tables"
 	"github.com/maximhq/bifrost/framework/modelcatalog/datasheet"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 //go:embed migrate/*.sql
@@ -98,7 +98,7 @@ func (s *Service) RequestSync(ctx context.Context) error {
 
 func (s *Service) NextSyncAt(ctx context.Context) (time.Time, error) {
 	cfg, err := s.Settings(ctx)
-	return cfg.nextSyncAt(), err
+	return cfg.NextSyncAt(), err
 }
 
 // priceRows exposes only the two ConfigStore methods used by Bifrost's
@@ -153,7 +153,7 @@ func (s *Service) RunSync(ctx context.Context) error {
 		if e != nil {
 			// Keep the last good sheet. An unavailable feed must not erase prices or
 			// make every process retry it once per request.
-			return tx.Model(&Settings{}).Where("id='platform'").Updates(map[string]any{"last_attempt_at": now, "last_error": "价目同步失败，系统将自动重试。已有价目继续使用。", "sync_requested": false}).Error
+			return tx.Model(&Settings{}).Where("id='platform'").Updates(map[string]any{"last_attempt_at": now, "last_error": feedFailureNote(e), "sync_requested": false}).Error
 		}
 		if version == cfg.SheetVersion {
 			return tx.Model(&Settings{}).Where("id='platform'").Updates(map[string]any{"last_attempt_at": now, "last_success_at": now, "last_error": "", "sync_requested": false}).Error
@@ -180,10 +180,10 @@ func (s *Service) RunSync(ctx context.Context) error {
 }
 
 func (s Settings) syncDue(now time.Time) bool {
-	return !now.Before(s.nextSyncAt())
+	return !now.Before(s.NextSyncAt())
 }
 
-func (s Settings) nextSyncAt() time.Time {
+func (s Settings) NextSyncAt() time.Time {
 	return nextModelReferenceSync(s.SyncRequested, s.LastSuccessAt, s.LastAttemptAt, s.LastError, s.SyncIntervalHours)
 }
 
@@ -295,12 +295,18 @@ func (s *Service) fetch(ctx context.Context, source string, allowRedirects bool)
 		return nil, e
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, ErrInput
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return nil, errFeedRate
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, errFeedHTTP
 	}
 	raw, e := io.ReadAll(io.LimitReader(resp.Body, 32<<20+1))
-	if e != nil || len(raw) > 32<<20 {
-		return nil, ErrInput
+	if e != nil {
+		return nil, errFeedRead
+	}
+	if len(raw) > 32<<20 {
+		return nil, errFeedSize
 	}
 	return raw, nil
 }
@@ -409,7 +415,9 @@ func (s *Service) ActualsPage(ctx context.Context, filter ActualCostFilter) ([]A
 		q = q.Where("provider_id=?", filter.Supplier)
 	}
 	if filter.ServicePeriod {
-		q = q.Where("ends_at>? AND starts_at<?", filter.From, filter.To)
+		// Attribute the bill once, in the period containing its last service
+		// instant. This matches the report and CSV, including midnight ends.
+		q = q.Where("ends_at>? AND ends_at<=?", filter.From, filter.To)
 	} else {
 		if !filter.From.IsZero() {
 			q = q.Where("created_at>=?", filter.From)

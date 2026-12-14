@@ -2,7 +2,6 @@ package portal
 
 import (
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
 	"strings"
@@ -22,9 +21,22 @@ func TestInstallInitialStorefrontAndPlatform(t *testing.T) {
 	if err = gdb.Table("organization_staff_memberships").Where("staff_id=? AND role='owner'", installation.OwnerStaffID).Count(&members).Error; err != nil || members != 2 {
 		t.Fatalf("the initial owner needs platform and storefront access, got %d (%v)", members, err)
 	}
-	m, err := ledger.RequireMonetary(ctx, gdb)
-	if err != nil || m.Currency != "USD" || m.AtgPerUnit.String() != "100" {
-		t.Fatalf("missing global ATG value: %+v %v", m, err)
+	for _, query := range []string{
+		"SELECT count(*)=2 AND count(*) FILTER(WHERE kind='platform')=1 AND count(*) FILTER(WHERE kind='oem')=1 FROM organization_operators",
+		"SELECT count(*)=1 FROM portal_staff",
+		"SELECT NOT EXISTS(SELECT 1 FROM organization_customers)",
+		"SELECT NOT EXISTS(SELECT 1 FROM ledger_accounts WHERE balance<>0 OR held<>0)",
+		"SELECT NOT EXISTS(SELECT 1 FROM tokenhub_provider_credentials)",
+		"SELECT NOT EXISTS(SELECT 1 FROM atg_orders)",
+		"SELECT NOT EXISTS(SELECT 1 FROM atg_supplies)",
+	} {
+		var ok bool
+		if err := gdb.Raw(query).Row().Scan(&ok); err != nil || !ok {
+			t.Fatal("unexpected initial data", query, err)
+		}
+	}
+	if gdb.Migrator().HasTable("ledger_monetary_settings") {
+		t.Fatal("stale monetary configuration")
 	}
 }
 func TestUpgradeRollsBackBeforeRetiringCredentialsAndReplaysExactlyOnce(t *testing.T) {
@@ -68,7 +80,7 @@ func TestUpgradeRollsBackBeforeRetiringCredentialsAndReplaysExactlyOnce(t *testi
 	// An unresolved legacy obligation would otherwise lose its unit at cutover.
 	id := uuid.NewString()
 	exec(`INSERT INTO ledger_accounts(id,operator_id,owner_id,purpose,unit,balance) VALUES(?,?,?,'customer:money','MONEY',14)`, id, old.OperatorID, uuid.NewString())
-	if _, err = Upgrade(ctx, cfg, gdb); err == nil || !strings.Contains(err.Error(), "ATG cutover postponed") {
+	if _, err = Upgrade(ctx, cfg, gdb); err == nil || !strings.Contains(err.Error(), "Unsettled historical funds") {
 		t.Fatal("expected outstanding money to stop upgrade", err)
 	}
 	check("SELECT to_regclass('atg_cutover') IS NULL")

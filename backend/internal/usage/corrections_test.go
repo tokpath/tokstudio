@@ -73,7 +73,7 @@ func correctionFixture(t *testing.T, withExternal ...bool) (fixture, *incentives
 		if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
 			return err
 		}
-		if _, err := f.l.IssueGrant(f.ctx, tx, ledger.GrantInput{OperatorID: f.operator, CustomerID: f.customer, OrderID: "paid-order", BusinessKey: "correction-grant", ActorID: f.owner, Reason: "paid", PaidMoney: d("80"), EffectiveAt: at, Sources: []ledger.GrantSource{{Kind: "paid", Amount: d("0.7")}}}); err != nil {
+		if _, err := f.l.IssueCredit(f.ctx, tx, ledger.CreditInput{OperatorID: f.operator, CustomerID: f.customer, ActorID: f.owner, BusinessKey: "correction-grant", Reason: "paid", SourceID: "paid-order", Kind: "paid", Amount: d("0.7")}); err != nil {
 			return err
 		}
 		return inc.RecordPurchase(f.ctx, tx, f.operator, f.customer, d("80"), at)
@@ -127,7 +127,7 @@ func TestPostgresChargeCorrectionConservesActualFundingAndOriginalKeyBudget(t *t
 	}
 	input := ChargeCorrectionInput{OperatorID: f.operator, RequestID: req.ID, BusinessKey: "shortfall-only", ActorID: f.owner, Evidence: "verified retail mischarge", AmountATG: d("0.05")}
 	first, e := f.s.CorrectCustomerCharge(f.ctx, nil, input)
-	if e != nil || !first.ReturnedATG.IsZero() || !first.PaidMoney.IsZero() {
+	if e != nil || !first.ReturnedATG.IsZero() {
 		t.Fatalf("merchant shortfall refunded customer=%+v %v", first, e)
 	}
 	input.BusinessKey, input.AmountATG = "partial-return", d("0.15")
@@ -145,29 +145,18 @@ func TestPostgresChargeCorrectionConservesActualFundingAndOriginalKeyBudget(t *t
 	}
 	input.BusinessKey, input.AmountATG = "final-return", d("0.6")
 	last, e := f.s.CorrectCustomerCharge(f.ctx, nil, input)
-	if e != nil || last.ReturnedATG.Cmp(d("0.6")) != 0 || partial.PaidMoney.Add(last.PaidMoney).Cmp(d("80")) != 0 {
-		t.Fatalf("paid discount attribution lost=%+v / %+v %v", partial, last, e)
+	if e != nil || last.ReturnedATG.Cmp(d("0.6")) != 0 {
+		t.Fatalf("correction must not change paid consideration=%+v / %+v %v", partial, last, e)
 	}
 	q, _, e = inc.PromotionStatus(f.ctx, nil, f.operator, f.customer, time.Now())
 	if e != nil || q.PaidATG.String() != "80" || q.AcquiredAt == nil {
 		t.Fatalf("usage correction changed the purchase=%+v %v", q, e)
 	}
-	b, e := f.s.KeyBudget(f.ctx, nil, reset.Key, time.Now())
+	b, e := f.s.KeyBudget(f.ctx, nil, reset.Key, time.Time{})
 	if e != nil || !b.SpentATG.IsZero() {
 		t.Fatalf("rotated key original usage budget=%+v %v", b, e)
 	}
-	grants, e := f.l.CustomerGrants(f.ctx, nil, f.operator, f.customer)
-	if e != nil {
-		t.Fatal(e)
-	}
-	var available ledger.Decimal
-	for _, g := range grants {
-		a, e := f.l.AccountInTransaction(f.ctx, nil, g.AccountID)
-		if e != nil {
-			t.Fatal(e)
-		}
-		available = available.Add(a.Available())
-	}
+	available := f.ordinaryAccount(t).Available()
 	if available.Cmp(d("0.7")) != 0 {
 		t.Fatalf("customer rights minted/lost=%s", available)
 	}
@@ -221,7 +210,7 @@ func TestPostgresMixedUsageCorrectionReturnsExternalAllocationOnce(t *testing.T)
 		Evidence: "verified half of the original charge", AmountATG: d("0.4"),
 	}
 	correction, err := f.s.CorrectCustomerCharge(f.ctx, nil, in)
-	if err != nil || correction.ReturnedATG.String() != "0.4" || correction.PaidMoney.String() != "40" {
+	if err != nil || correction.ReturnedATG.String() != "0.4" {
 		t.Fatalf("mixed charge reversal: %+v, %v", correction, err)
 	}
 	if replay, err := f.s.CorrectCustomerCharge(f.ctx, nil, in); err != nil || replay.ID != correction.ID {

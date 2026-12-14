@@ -10,30 +10,6 @@ import (
 	"gorm.io/gorm"
 )
 
-func TestPostgresLiveAssetSummaryUsesFulfillmentClock(t *testing.T) {
-	s := New(testDB(t))
-	ctx := context.Background()
-	op, customer := uuid.NewString(), uuid.NewString()
-	var now time.Time
-	if err := s.db.Raw("SELECT clock_timestamp()").Row().Scan(&now); err != nil {
-		t.Fatal(err)
-	}
-	for i, at := range []time.Time{now, now.Add(time.Hour)} {
-		_, err := s.IssueGrant(ctx, nil, GrantInput{OperatorID: op, CustomerID: customer, OrderID: uuid.NewString(), BusinessKey: uuid.NewString(), ActorID: "test", Reason: "database-clock delivery", PaidMoney: FromInt64(10), Sources: []GrantSource{{Kind: "paid", Amount: FromInt64(10)}, {Kind: "package_gift", Amount: FromInt64(2)}}, EffectiveAt: at})
-		if err != nil {
-			t.Fatal(i, err)
-		}
-	}
-	live, err := s.CustomerAssetSummary(ctx, nil, op, customer, time.Time{})
-	if err != nil || live.AvailableATG.String() != "12" || live.PurchasedRemainingATG.String() != "10" || live.GiftRemainingATG.String() != "2" {
-		t.Fatal("live view missed delivered rights or included future rights", live, err)
-	}
-	historical, err := s.CustomerAssetSummary(ctx, nil, op, customer, now.Add(-time.Minute))
-	if err != nil || !historical.AvailableATG.IsZero() {
-		t.Fatal("explicit historical time was replaced", historical, err)
-	}
-}
-
 func TestAccountSearchUsesTheVisibleOwnerAndPurpose(t *testing.T) {
 	s := New(testDB(t))
 	ctx := context.Background()
@@ -85,9 +61,12 @@ CREATE TABLE organization_operators (id uuid PRIMARY KEY, name text, legal_name 
 	if byRights[frozen.ID] || !byRights[rights.ID] {
 		t.Fatal("ATG rights label did not find the grant account", byRights)
 	}
-	byCurrency := ids("USD")
+	if len(ids("USD")) != 0 {
+		t.Fatal("legacy book accounts have no implicit USD conversion")
+	}
+	byCurrency := ids(MoneyUnit)
 	if !byCurrency[frozen.ID] || byCurrency[rights.ID] {
-		t.Fatal("settlement currency did not stay on money accounts", byCurrency)
+		t.Fatal("historical unit did not stay on money accounts", byCurrency)
 	}
 	if page := ids("资产账户"); len(page) != 0 {
 		t.Fatal("the page name is not an account field", page)

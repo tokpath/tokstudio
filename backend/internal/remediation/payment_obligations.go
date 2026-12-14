@@ -17,7 +17,7 @@ func (s *Service) CheckOperatorExit(ctx context.Context, tx *gorm.DB, operator s
 	checks := []organization.Requirement{}
 	for _, v := range []struct{ table, predicate, code, title string }{
 		{"atg_orders", "status='pending'", "atg-orders", "还有待完成或关闭的购买订单。"},
-		{"atg_payment_exceptions", "resolved_at IS NULL", "atg-receipts", "请先处理异常收款。"},
+		{"atg_receipts", "exception_code<>'' AND resolved_at IS NULL", "atg-receipts", "请先处理异常收款。"},
 		{"atg_payouts", "status='pending'", "atg-payouts", "请先完成佣金提现处理。"},
 		{"usage_requests", "status IN ('accepted','executing','submitted','awaiting_usage')", "calls", "请等待已受理调用结束。"},
 		{"incentives_registration_promises", "status='reserved'", "customers", "请等待已受理的注册完成。"},

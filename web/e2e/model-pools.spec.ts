@@ -14,7 +14,7 @@ async function mockWorkspace(page: Page, handle: (url: URL, method: string, body
   await page.route("**/api/v1/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.pathname === "/api/v1/public/context") return route.fulfill({ json: { brand, operator, theme: {}, monetary: { currency: "USD", atg_per_unit: "1", status: "locked", version: 1 }, availability: [], payment_methods: [] } });
+    if (url.pathname === "/api/v1/public/context") return route.fulfill({ json: { brand, operator, theme: {}, availability: [], payment_methods: [] } });
     if (url.pathname === "/api/v1/auth/me") return route.fulfill({ json: { kind: "staff", staff: { id: "owner", email: "owner@example.test", display_name: "平台主管" }, workspaces: [{ operator, permissions }], csrf_token: "synthetic-csrf" } });
     const result = await handle(url, request.method(), request.method() === "GET" ? null : request.postDataJSON());
     return route.fulfill({ json: result ?? emptyPage });
@@ -72,7 +72,7 @@ test("copies a pool from its settings and opens the destination without the sour
   const retry = form.getByRole("button", { name: "重试本次操作" });
   await expect(retry).toBeVisible();
   await expect(name).toBeDisabled();
-  await expect(form.getByRole("button", { name: "关闭办理面板" })).toBeDisabled();
+  await expect(form.getByRole("button", { name: "关闭办理面板" })).toBeEnabled();
   await retry.click();
 
   const destination = page.getByRole("dialog", { name: copied.name });
@@ -477,7 +477,7 @@ test("truncates pool introductions in aligned rows and shows the full text on a 
   expect((await sidebar.boundingBox())!.height).toBeGreaterThan(closedHeight + 44);
   await page.getByRole("button", { name: "收起工作台导航" }).click();
   expect((await sidebar.boundingBox())!.height).toBe(closedHeight);
-  const row = page.locator("section.th-card").filter({ has: page.getByRole("heading", { name: longPool.name, exact: true }) });
+  const row = page.getByRole("region",{name:longPool.name,exact:true});
   const clipped = row.locator("p");
   await expect(clipped).toBeVisible();
   expect(await clipped.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(40);
@@ -494,4 +494,90 @@ test("truncates pool introductions in aligned rows and shows the full text on a 
   expect(await full.evaluate(element => element.getAttribute("hidden"))).toBeNull();
   expect(await pool.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await pool.screenshot({ path: info.outputPath("catalog-pool-phone.png") });
+});
+
+test("restores a pool and its price filter after a reload and closes to the original search",async({page})=>{
+  const lookups:URL[]=[];
+  await mockWorkspace(page,(url,method)=>{
+    if(url.pathname!==base+"/pricing"||method!=="GET")return;
+    lookups.push(url);
+    return {...emptyPage,pricing_pools:[{...second,targets:[{name:"统一服务价",multiplier:"0.75"}]}],
+      items:url.searchParams.has("summary_only")?[]:[model]};
+  });
+  await page.goto("/manage/platform/pricing?q=shared");
+  await page.getByRole("button",{name:second.name+" 查看池内模型"}).click();
+  const drawer=page.getByRole("dialog",{name:second.name});
+  await expect(drawer.getByRole("searchbox")).toHaveValue("shared");
+  await drawer.getByRole("combobox",{name:"定价状态"}).selectOption("missing");
+  await expect.poll(()=>new URL(page.url()).searchParams.get("price_status")).toBe("missing");
+  await expect(drawer.getByText("shared-chat",{exact:true})).toBeVisible();
+  lookups.length=0;
+  await page.reload();
+  await expect(drawer.getByRole("combobox",{name:"定价状态"})).toHaveValue("missing");
+  await expect(drawer.getByText("shared-chat",{exact:true})).toBeVisible();
+  expect(lookups.some(url=>url.searchParams.get("pool_id")===second.id&&url.searchParams.get("price_status")==="missing"&&url.searchParams.get("q")==="shared")).toBe(true);
+  await page.goBack();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole("searchbox")).toHaveValue("shared");
+  await page.goForward();
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button",{name:"关闭办理面板"}).click();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/pricing\?q=shared$/);
+});
+
+test("removes a live price editor on permission downgrade and rejects the old deep link",async({page})=>{
+  const permissions=["*"];
+  const requests:string[]=[];
+  await mockWorkspace(page,url=>{
+    if(url.pathname!==base+"/pricing")return;
+    requests.push(url.pathname);
+    return {...emptyPage,pricing_pools:[{...first,listed:true,targets:[{name:"统一服务价",multiplier:"0.75"}]}]};
+  },permissions);
+  await page.goto("/manage/platform/pricing");
+  await page.getByRole("button",{name:/编辑倍率/}).click();
+  await expect(page.getByRole("dialog")).toContainText("设置池倍率");
+  const deep=page.url();
+  permissions.splice(0,1,"overview.read");
+  await page.evaluate(()=>window.dispatchEvent(new StorageEvent("storage",{key:"tokstudio:session-change"})));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("没有查看权限")).toBeVisible();
+  const n=requests.length;
+  await page.goto(deep);
+  await expect(page.getByText("没有查看权限")).toBeVisible();
+  await expect(page.getByRole("button",{name:/编辑倍率/})).toHaveCount(0);
+  expect(requests).toHaveLength(n);
+});
+
+test("tablet shows what the pool count means and searches only for authorized pricing actions", async ({page}) => {
+  const permissions = ["pricing.read", "sales.manage"];
+  await mockWorkspace(page, url => {
+    if (url.pathname !== base + "/pricing") return;
+    return {...emptyPage, pricing_pools:[{...first,model_count:6,open_count:4,targets:[{name:"统一服务价",multiplier:"0.75"}]}]};
+  }, permissions);
+  await page.setViewportSize({width:1024,height:768});
+  await page.goto("/manage/platform/pricing");
+  const pool=page.getByRole("region",{name:first.name,exact:true});
+  const openLabel=pool.getByText("已开放",{exact:true});
+  await expect(openLabel).toBeVisible();
+  expect((await openLabel.boundingBox())?.width).toBeGreaterThan(8);
+  await expect(pool).toContainText("4 / 6");
+  const search = page.getByRole("button",{name:"搜索页面和操作",exact:true});
+  const dialog = page.getByRole("dialog",{name:"搜索页面和操作"});
+  await search.click();
+  await dialog.getByRole("textbox").fill("倍率");
+  const link = dialog.getByRole("link");
+  await expect(link).toHaveCount(1);
+  await expect(link).toContainText("整池倍率");
+  await expect(link).toHaveAttribute("href","/manage/platform/pricing");
+  await page.keyboard.press("Escape");
+  permissions.pop();
+  await page.reload();
+  await expect(pool).toBeVisible();
+  await expect(pool.getByRole("button",{name:/编辑倍率/})).toHaveCount(0);
+  await search.click();
+  await dialog.getByRole("textbox").fill("倍率");
+  await expect(dialog.getByRole("status")).toHaveText("没有匹配的页面");
+  await dialog.getByRole("textbox").fill("定价");
+  await expect(link).toHaveCount(1);
 });

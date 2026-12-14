@@ -108,9 +108,9 @@ it("shows base, long-context, and scheduled rates from the public catalog contra
   render(<ModelCatalog models={[model]} />);
   expect(screen.queryByText("超过 100,000 输入 Token")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "完整价格" }));
-  const currentTier = screen.getByText("超过 100,000 输入 Token").parentElement!;
-  expect(within(currentTier.parentElement!).getByText("基础单价")).toBeTruthy();
+  const currentTier = screen.getByText("超过 100,000 输入 Token").closest("table")!;
+  expect(within(currentTier).getByRole("columnheader",{name:"基础单价"})).toBeTruthy();
   expect(within(currentTier).getByLabelText("0 ATG")).toBeTruthy();
   fireEvent.click(screen.getByText("计划变更 · 价格"));
-  expect(within(screen.getByText("超过 200,000 输入 Token").parentElement!).getByLabelText("3 ATG")).toBeTruthy();
+  expect(within(screen.getByText("超过 200,000 输入 Token").closest("table")!).getByLabelText("3 ATG")).toBeTruthy();
 });

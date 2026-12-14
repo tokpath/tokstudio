@@ -10,7 +10,7 @@ import (
 )
 
 // The command independently rechecks ownership, state, and the fixed amount.
-func (a *Application) invoiceOrderChoices(c *gin.Context, customer bool, actor, operator, query, currency string) {
+func (a *Application) invoiceOrderChoices(c *gin.Context, customer bool, actor, operator, query string) {
 	type choice struct {
 		ID, Issuer, Name, Kind, Amount, Currency string
 		CreatedAt                                time.Time
@@ -21,7 +21,7 @@ func (a *Application) invoiceOrderChoices(c *gin.Context, customer bool, actor, 
 	if customer {
 		party = actor
 		sql = `SELECT o.id::text,o.operator_id::text AS issuer,trim_scale(o.quantity)::text||' ATG' AS name,'atg' AS kind,o.currency,o.amount::text AS amount,o.created_at
- FROM atg_orders o WHERE o.customer_id=? AND o.status='completed'
+ FROM atg_orders o WHERE o.customer_id=? AND o.completed_at IS NOT NULL
  AND NOT EXISTS(SELECT 1 FROM operations_invoice_orders l JOIN operations_invoices i ON i.id=l.invoice_id WHERE l.order_id=o.id AND i.party_kind='customer' AND i.state NOT IN ('rejected','voided'))`
 	} else {
 		party = operator

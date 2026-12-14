@@ -13,7 +13,7 @@ import (
 // These read models require an authenticated application scope. Every query is
 // constrained to an exact operator and, for customer views, an exact owner.
 type CustomerAssetSummary struct {
-	AvailableATG, HeldATG, PurchasedRemainingATG, GiftRemainingATG, ConvertedRemainingATG, ExternalRemainingATG, ExpiredATG Decimal
+	AvailableATG, HeldATG, OrdinaryRemainingATG, ExternalRemainingATG Decimal
 }
 
 func validPortalScope(operator, owner string) bool {
@@ -34,68 +34,12 @@ func (s *Service) CustomerAssetSummary(ctx context.Context, tx *gorm.DB, operato
 		return result, ErrScope
 	}
 	err := s.within(ctx, tx, func(t *gorm.DB) error {
-		// Delivery and invocation use the database clock. A live balance must
-		// use the same clock, even when an API host is a little ahead/behind.
-		// An explicit time remains available for historical/domain queries.
-		if at.IsZero() {
-			if err := t.Raw("SELECT clock_timestamp()").Row().Scan(&at); err != nil {
-				return err
-			}
-		}
-
-		if err := t.Raw(`SELECT COALESCE(sum(credits.available),0)::text AS available_atg,
- COALESCE(sum(credits.held),0)::text AS held_atg,
- COALESCE(sum(credits.expired),0)::text AS expired_atg,
- COALESCE(sum(credits.external_balance),0)::text AS external_remaining_atg
-FROM (
- SELECT CASE WHEN g.effective_at<=? AND (g.expires_at IS NULL OR g.expires_at>?)
-   THEN a.balance-a.held ELSE 0 END AS available, a.held, g.expired, 0 AS external_balance
- FROM ledger_grants g JOIN ledger_accounts a ON a.id=g.account_id WHERE g.operator_id=? AND g.customer_id=?
- UNION ALL
- SELECT a.balance-a.held,a.held,0,a.balance FROM ledger_accounts a
- WHERE a.operator_id=? AND a.owner_id=? AND a.purpose=? AND a.unit='ATG'
-) credits`, at, at, operator, customer, operator, customer, ExternalATGAccountPurpose).Scan(&result).Error; err != nil {
-			return err
-		}
-		var sources struct{ PurchasedRemainingATG, GiftRemainingATG, ConvertedRemainingATG Decimal }
-		err := t.Raw(`SELECT
- COALESCE(sum(CASE WHEN src.kind='paid' THEN src.quantity-src.consumed-src.expired-src.cancelled ELSE 0 END),0)::text AS purchased_remaining_atg,
-			COALESCE(sum(CASE WHEN src.kind NOT IN ('paid','commission') THEN src.quantity-src.consumed-src.expired-src.cancelled ELSE 0 END),0)::text AS gift_remaining_atg,
-            COALESCE(sum(CASE WHEN src.kind='commission' THEN src.quantity-src.consumed-src.expired-src.cancelled ELSE 0 END),0)::text AS converted_remaining_atg
-			FROM ledger_grant_sources src JOIN ledger_grants g ON g.id=src.grant_id
-			WHERE g.operator_id=? AND g.customer_id=? AND g.effective_at<=?
-			AND (g.expires_at IS NULL OR g.expires_at>?)`, operator, customer, at, at).Scan(&sources).Error
-		result.PurchasedRemainingATG = sources.PurchasedRemainingATG
-		result.GiftRemainingATG = sources.GiftRemainingATG
-		result.ConvertedRemainingATG = sources.ConvertedRemainingATG
-		return err
+		return spendable(t, operator, customer).Model(&Account{}).Select(`
+ COALESCE(sum(balance-held),0)::text AS available_atg, COALESCE(sum(held),0)::text AS held_atg,
+ COALESCE(sum(balance) FILTER(WHERE purpose=?),0)::text AS ordinary_remaining_atg,
+ COALESCE(sum(balance) FILTER(WHERE purpose=?),0)::text AS external_remaining_atg`, OrdinaryATGAccountPurpose, ExternalATGAccountPurpose).Scan(&result).Error
 	})
 	return result, err
-}
-
-// AccountGrants returns timing and source information for the selected page
-// of accounts, along with the database time used to evaluate availability.
-func (s *Service) AccountGrants(ctx context.Context, tx *gorm.DB, operator string, accounts []string) (map[string]Grant, time.Time, error) {
-	out := make(map[string]Grant)
-	if len(accounts) == 0 {
-		return out, time.Time{}, nil
-	}
-	db := s.db.WithContext(ctx)
-	if tx != nil {
-		db = tx.WithContext(ctx)
-	}
-	var now time.Time
-	if err := db.Raw("SELECT clock_timestamp()").Row().Scan(&now); err != nil {
-		return nil, now, err
-	}
-	var grants []Grant
-	if err := db.Where("operator_id=? AND account_id IN ?", operator, accounts).Find(&grants).Error; err != nil {
-		return nil, now, err
-	}
-	for _, g := range grants {
-		out[g.AccountID] = g
-	}
-	return out, now, nil
 }
 
 func (s *Service) FindAccount(ctx context.Context, tx *gorm.DB, operator, owner, purpose string) (Account, error) {
@@ -172,10 +116,10 @@ func (s *Service) listOperatorAccounts(ctx context.Context, tx *gorm.DB, operato
 				// Auxiliary accounts belong to a business record. Search by the
 				// same customer or buyer shown by that record, before pagination.
 				clauses = append(clauses,
-					`EXISTS (SELECT 1 FROM commerce_orders o JOIN organization_customers c ON c.id=o.customer_id LEFT JOIN organization_customer_identities i ON i.customer_id=c.id AND i.is_current=true WHERE o.operator_id=ledger_accounts.operator_id AND o.id=ledger_accounts.owner_id AND (c.display_name ILIKE ? ESCAPE '\' OR i.email_normalized ILIKE ? ESCAPE '\'))`,
-					`EXISTS (SELECT 1 FROM commerce_receipts r JOIN commerce_receipt_allocations al ON al.receipt_id=r.id JOIN commerce_orders o ON o.id=al.order_id AND o.operator_id=r.operator_id JOIN organization_customers c ON c.id=o.customer_id LEFT JOIN organization_customer_identities i ON i.customer_id=c.id AND i.is_current=true WHERE r.operator_id=ledger_accounts.operator_id AND r.id=ledger_accounts.owner_id AND (c.display_name ILIKE ? ESCAPE '\' OR i.email_normalized ILIKE ? ESCAPE '\'))`,
-					`EXISTS (SELECT 1 FROM cooperation_purchase_orders p JOIN organization_operators o ON o.id=p.buyer_id WHERE (p.supplier_id=ledger_accounts.operator_id OR p.buyer_id=ledger_accounts.operator_id) AND p.id=ledger_accounts.owner_id AND (o.name ILIKE ? ESCAPE '\' OR COALESCE(o.legal_name,'') ILIKE ? ESCAPE '\'))`,
-					`EXISTS (SELECT 1 FROM commerce_receipts r JOIN cooperation_purchase_allocations al ON al.receipt_id=r.id JOIN cooperation_purchase_orders p ON p.id=al.order_id AND p.supplier_id=r.operator_id JOIN organization_operators o ON o.id=p.buyer_id WHERE r.operator_id=ledger_accounts.operator_id AND r.id=ledger_accounts.owner_id AND (o.name ILIKE ? ESCAPE '\' OR COALESCE(o.legal_name,'') ILIKE ? ESCAPE '\'))`,
+					`EXISTS (SELECT 1 FROM history_orders o JOIN organization_customers c ON c.id=o.customer_id LEFT JOIN organization_customer_identities i ON i.customer_id=c.id AND i.is_current=true WHERE o.operator_id=ledger_accounts.operator_id AND o.id=ledger_accounts.owner_id AND (c.display_name ILIKE ? ESCAPE '\' OR i.email_normalized ILIKE ? ESCAPE '\'))`,
+					`EXISTS (SELECT 1 FROM history_receipts r JOIN history_allocations al ON al.receipt_id=r.id JOIN history_orders o ON o.id=al.order_id AND o.operator_id=r.operator_id JOIN organization_customers c ON c.id=o.customer_id LEFT JOIN organization_customer_identities i ON i.customer_id=c.id AND i.is_current=true WHERE r.operator_id=ledger_accounts.operator_id AND r.id=ledger_accounts.owner_id AND (c.display_name ILIKE ? ESCAPE '\' OR i.email_normalized ILIKE ? ESCAPE '\'))`,
+					`EXISTS (SELECT 1 FROM history_orders p JOIN organization_operators o ON o.id=p.buyer_id WHERE (p.operator_id=ledger_accounts.operator_id OR p.buyer_id=ledger_accounts.operator_id) AND p.id=ledger_accounts.owner_id AND (o.name ILIKE ? ESCAPE '\' OR COALESCE(o.legal_name,'') ILIKE ? ESCAPE '\'))`,
+					`EXISTS (SELECT 1 FROM history_receipts r JOIN history_allocations al ON al.receipt_id=r.id JOIN history_orders p ON p.id=al.order_id AND p.operator_id=r.operator_id JOIN organization_operators o ON o.id=p.buyer_id WHERE r.operator_id=ledger_accounts.operator_id AND r.id=ledger_accounts.owner_id AND (o.name ILIKE ? ESCAPE '\' OR COALESCE(o.legal_name,'') ILIKE ? ESCAPE '\'))`,
 				)
 				for i := 0; i < 8; i++ {
 					args = append(args, term)
@@ -189,7 +133,7 @@ func (s *Service) listOperatorAccounts(ctx context.Context, tx *gorm.DB, operato
 				}
 				clauses = append(clauses, "("+strings.Join(parts, " OR ")+")")
 			}
-			if currency, err := currentSettlementCurrency(t); err == nil && strings.EqualFold(strings.TrimSpace(query), currency) {
+			if strings.EqualFold(strings.TrimSpace(query), "MONEY") {
 				clauses = append(clauses, "unit = 'MONEY'")
 			}
 			q = q.Where(strings.Join(clauses, " OR "), args...)
@@ -202,12 +146,6 @@ func (s *Service) listOperatorAccounts(ctx context.Context, tx *gorm.DB, operato
 func likePattern(query string) string {
 	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.TrimSpace(query))
 	return "%" + escaped + "%"
-}
-
-func currentSettlementCurrency(tx *gorm.DB) (string, error) {
-	var currency string
-	err := tx.Raw(`SELECT currency FROM ledger_monetary_settings ORDER BY effective_at DESC LIMIT 1`).Row().Scan(&currency)
-	return currency, err
 }
 
 // accountPurposesMatching maps the words shown on the account list back to the
@@ -359,7 +297,7 @@ func (s *Service) ListJournals(ctx context.Context, tx *gorm.DB, operator, owner
 		q := t.Where("operator_id=?", operator).Order("created_at DESC, id DESC").Limit(limit)
 		if cursor != "" {
 			var anchor Journal
-			if err := t.Where("operator_id=? AND id=?", operator, cursor).Take(&anchor).Error; err != nil {
+			if err := t.Table("ledger_journal_identities").Select("id,created_at").Where("operator_id=? AND id=?", operator, cursor).Take(&anchor).Error; err != nil {
 				return ErrScope
 			}
 			q = q.Where("(created_at,id) < (?,?)", anchor.CreatedAt, anchor.ID)
@@ -380,37 +318,11 @@ func (s *Service) JournalEntries(ctx context.Context, tx *gorm.DB, operator, own
 	}
 	var result []Entry
 	err := s.within(ctx, tx, func(t *gorm.DB) error {
-		q := t.Table("ledger_entries e").Select("e.*").Joins("JOIN ledger_journals j ON j.id=e.journal_id").Joins("JOIN ledger_accounts a ON a.id=e.account_id").Where("j.operator_id=? AND a.operator_id=? AND j.id=?", operator, operator, journal).Order("e.id")
+		q := t.Table("ledger_entries e").Select("e.*").Joins("JOIN ledger_journal_identities j ON j.id=e.journal_id").Joins("JOIN ledger_accounts a ON a.id=e.account_id").Where("j.operator_id=? AND a.operator_id=? AND j.id=?", operator, operator, journal).Order("e.id")
 		if owner != "" {
 			q = q.Where("a.owner_id=?", owner)
 		}
 		return q.Find(&result).Error
 	})
 	return result, err
-}
-
-type GrantRemaining struct {
-	GrantID               string
-	PurchasedATG, GiftATG Decimal
-}
-
-// GrantRemainders returns exact remaining source balances, including cancellation.
-func (s *Service) GrantRemainders(ctx context.Context, tx *gorm.DB, operator, customer string, ids []string) ([]GrantRemaining, error) {
-	if !validPortalScope(operator, customer) || customer == "" || len(ids) > 100 {
-		return nil, ErrScope
-	}
-	for _, id := range ids {
-		if _, e := uuid.Parse(id); e != nil {
-			return nil, ErrScope
-		}
-	}
-	rows := []GrantRemaining{}
-	e := s.within(ctx, tx, func(t *gorm.DB) error {
-		return t.Raw(`SELECT src.grant_id,
- COALESCE(sum(CASE WHEN src.kind='paid' THEN src.quantity-src.consumed-src.expired-src.cancelled ELSE 0 END),0)::text AS purchased_atg,
- COALESCE(sum(CASE WHEN src.kind<>'paid' THEN src.quantity-src.consumed-src.expired-src.cancelled ELSE 0 END),0)::text AS gift_atg
- FROM ledger_grant_sources src JOIN ledger_grants g ON g.id=src.grant_id
- WHERE g.operator_id=? AND g.customer_id=? AND g.id IN ? GROUP BY src.grant_id`, operator, customer, ids).Scan(&rows).Error
-	})
-	return rows, e
 }

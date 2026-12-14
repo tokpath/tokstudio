@@ -1,17 +1,15 @@
 "use client";
 import { useI18n } from "@/components/i18n";
 
-import Link from "next/link";
 import { useEffect,useState,type ComponentType,type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { ArrowRight } from "lucide-react";
 import { request } from "@/lib/api-client";
-import { EntitySchema,OperationSchema,ResourcePageSchema,SignedDecimal,type Entity } from "@/lib/contracts";
-import { canReadResource,operatorResourcePath,resourceLabel } from "@/lib/navigation";
+import { EntitySchema,OperationSchema,ResourcePageSchema,type Entity } from "@/lib/contracts";
+import { canReadResource,resourceLabel } from "@/lib/navigation";
 import { useProduct } from "./context";
 import { ResourceCollection,ResourceScreen,OperatorPanel,OperatorPage,ReadFacts } from "./operator-resources";
-import { Heading,Empty,ErrorPanel,Loading,Notice,Stat,Status,When } from "./shared";
+import { Heading,Empty,ErrorPanel,Loading,Notice,Status,When } from "./shared";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { subjectURL,subjectReturnURL } from "./operator-list-state";
@@ -21,7 +19,6 @@ import { ModelPoolWorkspace } from "./model-pool-workspace";
 import { ChannelInvitationCard } from "./channel-invitation";
 import { OperatorInvoicesScreen } from "./operator-invoices";
 import { CustomerContextFilters,emptyCustomerContextFilters,type CustomerContextFilterValues } from "./customer-context-filters";
-import { resourceViewerKey } from "./resource-page-query";
 
 export function OperatorWorkflowScreen({ operatorID, resource, record }: { operatorID: string; resource: string; record?: string }) {
   const { t } = useI18n();
@@ -46,43 +43,6 @@ export function OperatorWorkflowScreen({ operatorID, resource, record }: { opera
     </div>
     {subject && <OperatorSubjectContent key={`${subject.resource}:${subject.row.id}`} operatorID={operatorID} resource={subject.resource} row={subject.row} close={close} fullPage />}
   </>;
-}
-
-export function OperatorOverview({ operatorID }: { operatorID: string }) {
-  const { t } = useI18n();
-  const { session } = useProduct();
-  const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
-  const isPlatform = workspace?.operator.kind === "platform";
-  const overview=useQuery({queryKey:["operator-home",operatorID,"overview",resourceViewerKey(session,workspace)],queryFn:({signal})=>request(`/api/v1/operators/${encodeURIComponent(operatorID)}/overview`,ResourcePageSchema,{signal}),enabled:canReadResource(workspace,"overview")});
-  const metrics:Record<string,string>=Object.fromEntries((overview.data?.items || []).flatMap(item=>typeof item.values.metric==="string" && SignedDecimal.safeParse(item.values.value).success ? [[item.values.metric, item.values.value as string]]:[]));
-  const tiles: [string,string,string,string?][]=[
-    ["active_customers","有效客户","customers"],["listed_pools","已上架模型池","pricing"],
-    ["oems","运营中的 OEM","operators"],["channels","直属渠道","operators"],["supplied_atg","本月供货","supplies","ATG"],
-    ["stock_atg","可售库存","procurement","ATG"],["stock_held_atg","订单预留","orders","ATG"],
-    ["month_requests","本月调用","requests"],["month_charged_atg","本月调用扣费","reports","ATG"]
-  ];
-  const tasks:[string,string,string][]=[
-    ["pending_receipt_exceptions","异常收款","payments"],["pending_order_work","待付款订单","orders"],
-    ["pending_commission_withdrawal_work","待办提现","withdrawals"],["usage_estimates","本月用量估算或缺失","requests"],["pending_usage","本月用量待核实","requests"]
-  ];
-  const links=(isPlatform?["reports","supplies","operators","catalog","providers","pricing"]:["reports","procurement","sales","pricing","customers","business-status"]).filter(r=>canReadResource(workspace,r));
-  return <>
-    <Heading eyebrow={workspace?.operator.name} title={t("工作台")}/>
-    {overview.isPending?<Loading/>:overview.isError?<ErrorPanel error={overview.error} retry={()=>void overview.refetch()}/>:<>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">{tiles.filter(([key])=>key in metrics).map(([key,label,resource,unit])=>{
-        const stat=<Stat label={t(label)} value={metrics[key]} unit={unit}/>;
-        return canReadResource(workspace,resource)?<Link className="min-w-0 rounded-panel hover:ring-1 hover:ring-brand" key={key} href={operatorResourcePath(operatorID,resource)}>{stat}</Link>:<div className="min-w-0" key={key}>{stat}</div>;
-      })}</div>
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
-        {!!links.length && <Card><h2 className="mb-3 font-medium">{t("常用操作")}</h2><div className="grid grid-cols-2 gap-2">{links.map(r=><Button asChild key={r} variant="outline"><Link href={operatorResourcePath(operatorID,r)}>{t(resourceLabel(r))}</Link></Button>)}</div></Card>}
-        {tasks.some(([key,,r])=>key in metrics && canReadResource(workspace,r)) && <Card><h2 className="mb-1 font-medium">{t("需要关注")}</h2>
-        {tasks.filter(([key,,r])=>key in metrics && canReadResource(workspace,r)).map(([key,label,r])=>
-          <Link key={key} className="flex items-center gap-2 border-b border-hairline py-3 text-sm last:border-none hover:text-brand-emphasis" href={operatorResourcePath(operatorID,r)+(key==="pending_usage"?"?status=awaiting_usage":key==="usage_estimates"?"?status=metering_exception":"")}>
-            <span className="flex-1">{t(label)}</span><strong className={metrics[key]==="0"?"text-ink-mute":"text-brand-emphasis"}>{metrics[key]}</strong><ArrowRight size={14}/>
-          </Link>)}</Card>}
-      </div>
-    </>}
-  </>
 }
 
 const SubjectContextSchema = z.object({ subject: EntitySchema, sections: z.array(z.object({

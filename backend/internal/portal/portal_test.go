@@ -51,9 +51,6 @@ type testApp struct {
 }
 
 func setupPortal(t *testing.T) *testApp {
-	return setupPortalMonetary(t, true)
-}
-func setupPortalMonetary(t *testing.T, active bool) *testApp {
 	t.Helper()
 	redisURL := os.Getenv("TOKENHUB_TEST_REDIS_URL")
 	if redisURL == "" {
@@ -74,11 +71,6 @@ func setupPortalMonetary(t *testing.T, active bool) *testApp {
 	cfg.S3ForcePathStyle = true
 	if _, e := Bootstrap(context.Background(), cfg, gdb); e != nil {
 		t.Fatal(e)
-	}
-	if active {
-		if e := gdb.Exec("UPDATE ledger_monetary_settings SET effective_at=clock_timestamp()-interval '1 minute',configured_by='synthetic fixture' WHERE id='platform'").Error; e != nil {
-			t.Fatal(e)
-		}
 	}
 	a, e := New(context.Background(), cfg, gdb)
 	if e != nil {
@@ -320,6 +312,11 @@ func (f *testApp) configureExternalCatalog(t *testing.T, lab string, operations 
 
 func (f *testApp) configureExternalCatalogInPool(t *testing.T, poolID, lab string, operations ...modelruntime.Operation) string {
 	t.Helper()
+	return f.configureLabModel(t, poolID, lab, "test-chat", operations...)
+}
+
+func (f *testApp) configureLabModel(t *testing.T, poolID, lab, upstreamName string, operations ...modelruntime.Operation) string {
+	t.Helper()
 	ctx := context.Background()
 	cat := f.a.Catalog
 	platform := f.a.Installation.OperatorID
@@ -345,7 +342,7 @@ func (f *testApp) configureExternalCatalogInPool(t *testing.T, poolID, lab strin
 	if _, e := cat.SaveCredential(ctx, platform, credentialID, providerID, "fixture provider key", "fixture-provider-key", true, 0); e != nil {
 		t.Fatal(e)
 	}
-	upstream := catalog.UpstreamModel{ID: upstreamID, PublicModelID: modelID, Identity: modelID, ProviderID: providerID, Provider: "openai", Model: "test-chat", CredentialID: credentialID, Endpoints: map[modelruntime.Operation]string{op: lab + path}, Capabilities: []modelruntime.Capability{cap}, Enabled: true, Healthy: true}
+	upstream := catalog.UpstreamModel{ID: upstreamID, PublicModelID: modelID, Identity: modelID, ProviderID: providerID, Provider: "openai", Model: upstreamName, CredentialID: credentialID, Endpoints: map[modelruntime.Operation]string{op: lab + path}, Capabilities: []modelruntime.Capability{cap}, Enabled: true, Healthy: true}
 	if e := cat.SaveUpstream(ctx, platform, upstream, 0); e != nil {
 		t.Fatal(e)
 	}
@@ -490,7 +487,7 @@ func TestPostgresRetentionKeepsLiveRouteLeases(t *testing.T) {
 	if err := gdb.Create(&key).Error; err != nil {
 		t.Fatal(err)
 	}
-	request := usage.Request{ID: uuid.NewString(), CustomerID: key.CustomerID, OperatorID: f.a.Installation.OperatorID, BrandID: key.BrandID, OwnershipVersion: 1, KeyID: key.ID, BusinessKey: "route-retention", ModelID: "retention-model", Operation: modelruntime.Chat, Status: "awaiting_usage", AcceptedAt: old, UsageDeadline: old.Add(15 * time.Minute), WindowStart: old, SupplyHolds: json.RawMessage(`[]`), PriceSnapshot: json.RawMessage(`{}`), Candidates: json.RawMessage(`[]`)}
+	request := usage.Request{ID: uuid.NewString(), CustomerID: key.CustomerID, OperatorID: f.a.Installation.OperatorID, BrandID: key.BrandID, OwnershipVersion: 1, KeyID: key.ID, BusinessKey: "route-retention", ModelID: "retention-model", Operation: modelruntime.Chat, Status: "awaiting_usage", AcceptedAt: old, UsageDeadline: old.Add(15 * time.Minute), WindowStart: old, PriceSnapshot: json.RawMessage(`{}`), Candidates: json.RawMessage(`[]`)}
 	if err := gdb.Create(&request).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -517,7 +514,7 @@ func TestPostgresLifecycleKeepsStoppedAssetsAndRequiresExplicitATGWaiver(t *test
 	mustOK(t, status, session)
 	customer := session["customer"].(map[string]any)["id"].(string)
 	ctx := context.Background()
-	grant, e := f.a.Ledger.IssueGrant(ctx, nil, ledger.GrantInput{OperatorID: f.a.Installation.OperatorID, CustomerID: customer, BusinessKey: "lifecycle-explicit-fixture", ActorID: f.a.Installation.OwnerStaffID, Reason: "isolated lifecycle test funded grant", PaidMoney: ledger.MustDecimal("5"), Sources: []ledger.GrantSource{{Kind: "paid", Amount: ledger.MustDecimal("5")}, {Kind: "package_gift", Amount: ledger.MustDecimal("2")}}, EffectiveAt: time.Now().Add(-time.Minute)})
+	_, e := f.a.Ledger.IssueCredit(ctx, nil, ledger.CreditInput{OperatorID: f.a.Installation.OperatorID, CustomerID: customer, ActorID: f.a.Installation.OwnerStaffID, BusinessKey: "lifecycle-explicit-fixture", Reason: "isolated lifecycle test funded grant", Kind: "paid", Amount: ledger.MustDecimal("7")})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -526,8 +523,8 @@ func TestPostgresLifecycleKeepsStoppedAssetsAndRequiresExplicitATGWaiver(t *test
 	if out["status"] != "stopped" {
 		t.Fatal(out)
 	}
-	g, e := f.a.Ledger.GetGrant(ctx, nil, grant.ID)
-	if e != nil || g.Cancelled.Sign() != 0 {
+	g, e := f.a.Ledger.FindAccount(ctx, nil, f.a.Installation.OperatorID, customer, ledger.OrdinaryATGAccountPurpose)
+	if e != nil || g.Balance.String() != "7" {
 		t.Fatal("stop destroyed assets", g, e)
 	}
 	status, out, _ = f.call(t, "POST", "/v1/me/account/lifecycle/begin-close", map[string]any{"version": 2}, "")
@@ -538,8 +535,8 @@ func TestPostgresLifecycleKeepsStoppedAssetsAndRequiresExplicitATGWaiver(t *test
 	}
 	status, out, _ = f.call(t, "POST", "/v1/me/account/waive-credits", map[string]any{"version": 3, "waiver_evidence": "I explicitly waive my remaining purchased and gift ATG for closure"}, "")
 	mustOK(t, status, out)
-	g, e = f.a.Ledger.GetGrant(ctx, nil, grant.ID)
-	if e != nil || g.Cancelled.String() != "7" {
+	g, e = f.a.Ledger.FindAccount(ctx, nil, f.a.Installation.OperatorID, customer, ledger.OrdinaryATGAccountPurpose)
+	if e != nil || !g.Balance.IsZero() {
 		t.Fatal("explicit waiver not recorded", g, e)
 	}
 	status, out, _ = f.call(t, "POST", "/v1/me/account/lifecycle/complete-close", map[string]any{"version": 3, "evidence": "customer confirms all obligations settled"}, "")
@@ -554,10 +551,7 @@ func TestPostgresLifecycleKeepsStoppedAssetsAndRequiresExplicitATGWaiver(t *test
 }
 
 func TestPostgresPublicContextAndManagementActions(t *testing.T) {
-	f := setupPortalMonetary(t, false)
-	if err := f.a.DB.Exec("UPDATE ledger_monetary_settings SET atg_per_unit=2.5,effective_at=clock_timestamp()-interval '1 minute'").Error; err != nil {
-		t.Fatal(err)
-	}
+	f := setupPortal(t)
 	status, out, _ := f.call(t, "GET", "/v1/public/context", nil, "")
 	mustOK(t, status, out)
 	if out["operator"].(map[string]any)["id"] != f.a.Installation.OperatorID {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 )
@@ -93,5 +94,14 @@ func TestPostgresPartnerWalletWritesWithOneConnectionAndClosedStorefront(t *test
 	get := params(map[string]string{"entry_id": entry.EntryID})
 	if _, err := f.a.partnerWallet(ctx, uuid.NewString(), actor, "wallet.getTransaction", get, resolve); !errors.Is(err, gorm.ErrRecordNotFound) {
 		t.Fatalf("cross-operator wallet entry read: %v", err)
+	}
+	_ = managerKeyForPartnerTest(t, f, operator)
+	facts := overviewFacts(t, f, operator)
+	if facts["external_atg"]["value"] != "0.5" || facts["stock_atg"]["value"] != "49.5" || facts["active_partner_keys"]["value"] != "1" || facts["today_sold_atg"] != nil {
+		t.Fatal(facts)
+	}
+	r, err := f.a.Operations.FinancialReport(t.Context(), actor, operator, time.Now().Add(-time.Hour), time.Now().Add(time.Minute), operations.ReportFilter{}, 0)
+	if err != nil || r.Self.ExternalATG.String() != "0.5" || !r.Self.SoldATG.IsZero() || !r.Self.CommissionATG.IsZero() || r.Self.Stock.String() != "49.5" || len(r.Self.Money) != 0 {
+		t.Fatal("API credit was recorded as a sale", r.Self, err)
 	}
 }

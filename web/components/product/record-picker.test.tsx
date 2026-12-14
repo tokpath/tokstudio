@@ -111,6 +111,11 @@ it("keeps focus and the full supplier search while results arrive in either orde
 
   fireEvent.keyDown(picker, { key: "ArrowDown" });
   expect(picker.getAttribute("aria-activedescendant")).toBe(option.id);
+  fireEvent.compositionStart(picker);
+  fireEvent.keyDown(picker, { key: "Enter", isComposing: true });
+  expect(picker.value).toBe(longModel.value);
+  expect(picker.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.compositionEnd(picker);
   fireEvent.keyDown(picker, { key: "Enter" });
   expect(picker.value).toBe(longModel.label);
   fireEvent.click(screen.getByRole("button", { name: supplierOperation.label, exact: true }));

@@ -35,7 +35,9 @@ func (s *Service) ListNotificationsPage(ctx context.Context, actor, operator, cu
 		if cursor != "" {
 			q = q.Where("(created_at,id)<(?,?)", c.At, c.ID)
 		}
-		if query != "" {
+		if id, ok := strings.CutPrefix(query, "id:"); ok && validID(id) {
+			q = q.Where("id=?", id)
+		} else if query != "" {
 			pattern := "%" + strings.TrimSpace(query) + "%"
 			q = q.Where("(title ILIKE ? OR body ILIKE ?)", pattern, pattern)
 		}

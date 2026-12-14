@@ -22,8 +22,22 @@ import { FieldHelp } from "./field-help";
 import { customerKeyChoices, customerModelList, resourceViewerKey } from "./resource-page-query";
 import { Empty, ErrorPanel, Heading, Loading, Money, Notice, Status, statusLabels } from "./shared";
 
+function toolExample(capability:string) {
+  const fn={name:"get_current_time",description:"Get the current time in UTC",parameters:{type:"object",properties:{},required:[]}};
+  return JSON.stringify([capability==="responses"?{type:"function",...fn}:{type:"function",function:fn}],null,2);
+}
+function parsedFunctions(capability:string,raw:string) {
+  try {
+    const list:unknown=JSON.parse(raw);
+    if(Array.isArray(list)&&list.length&&list.every(item=>{
+      const fn=capability==="responses"?item:item?.function;
+      return item?.type==="function"&&typeof fn?.name==="string"&&fn.name.trim();
+    }))return list;
+  }catch{}
+}
+
 const modelStatuses = ["active", "published", "ready", "available"];
-const selectClass = "mt-2 h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3";
+const selectClass = "mt-2 h-11 w-full min-w-0 max-w-full rounded-control border border-hairline bg-canvas-raised px-3";
 const attemptSchema = z.object({ keyID: z.string().min(1).max(128), actionKey: z.uuid(), modelID: z.string().min(1) });
 type Attempt = z.infer<typeof attemptSchema>;
 
@@ -97,6 +111,12 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
   const [poolID, setPoolID] = useState("");
   const [capability, setCapability] = useState("");
   const [input, setInput] = useState("");
+  const [functionSources,setFunctionSources]=useState<Record<string,string>>({});
+  const supportsTools=capability==="chat"||capability==="responses";
+  const [useTools,setUseTools]=useState(false);
+  const editingTools=useTools&&supportsTools;
+  const source=functionSources[capability]??toolExample(capability);
+  const tools=editingTools?parsedFunctions(capability,source):undefined;
   const [file, setFile] = useState<File>();
   const [attempt, setAttempt] = useState<Attempt | null>();
   const [busy, setBusy] = useState(false);
@@ -139,7 +159,7 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
 
   const model = models.data?.items.find(item => item.id === modelID);
   const availableModel = !!model && modelStatuses.includes(model.status);
-  const canSend = !models.isError && !keys.isError && !keys.isFetching && !!selectedKeyID && availableModel && !!model?.capabilities.includes(capability);
+  const canSend = (!editingTools||!!tools) && !models.isError && !keys.isError && !keys.isFetching && !!selectedKeyID && availableModel && !!model?.capabilities.includes(capability);
   const displayModelID = attempt?.modelID || modelID;
   const displayModel = models.data?.items.find(item => item.id === displayModelID);
   const modelLink = new URLSearchParams();
@@ -176,7 +196,9 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
     if ((needsFile && !file) || (capability !== "transcription" && !input)) return;
 
     const current = { keyID: selectedKeyID, actionKey: newActionKey(), modelID };
-    let body: FormData | { key_id: string; model: string; capability: string; input: string } = { key_id: selectedKeyID, model: modelID, capability, input };
+    let body: FormData | { key_id: string; model: string; capability: string; input: string; parameters?:{tools:unknown[]} } = {
+      key_id:selectedKeyID,model:modelID,capability,input,...(tools&&{parameters:{tools}})
+    };
     if (needsFile && file) {
       const form = new FormData();
       form.append("key_id", selectedKeyID);
@@ -195,6 +217,7 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
     try {
       setResponse(await request("/api/v1/me/playground", PlaygroundResultSchema, { method: "POST", body, actionKey: current.actionKey }));
       setInput("");
+      setUseTools(false);
       setFile(undefined);
     } catch (error) {
       setError(error);
@@ -233,7 +256,7 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
       <Button asChild variant="outline"><Link href="/workspace/keys">{t("管理 API Key")}</Link></Button>
       <Button asChild variant="outline"><Link href={integrationLink}>{t("获取 API 接入代码")}<ArrowRight /></Link></Button>
     </>} />
-    <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <Card>
         <div className="mb-6 flex items-center gap-3">
           <FlaskConical className="h-5 w-5 shrink-0 text-brand-emphasis" aria-hidden="true" />
@@ -249,7 +272,7 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
             {lookupTrace && <p className="break-all font-mono text-xs text-ink-mute">{t("HTTP 追踪编号")} {lookupTrace}</p>}
             <div className="flex flex-wrap gap-3">
               {!busy && <Button type="button" onClick={() => void lookup.refetch()} disabled={lookup.isFetching}>{t("核实原请求")}</Button>}
-              <Button asChild variant="outline"><Link href="/workspace/requests">{t("查看用量账单")}<ArrowRight /></Link></Button>
+              <Button asChild variant="outline"><Link href="/workspace/requests">{t("查看使用记录")}<ArrowRight /></Link></Button>
               {!busy && !lookup.isFetching && <Button type="button" variant="outline" onClick={startNewExperience}>{t("开始新的体验")}</Button>}
             </div>
             {!busy && <p className="text-xs leading-6 text-ink-mute">{t("可以离开此页并返回核实。若另行发送新请求，原请求仍可能受理并计费。")}</p>}
@@ -269,7 +292,7 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
               !activeKeys.length ? <Notice>{t(poolID ? "此模型池暂无可用的 API Key。" : "没有可用的 API Key。请创建或启用一个 Key 后再体验。")}</Notice> :
               keyID && !selectedKey ? <Notice>{t("所选 API Key 已不可用，请重新选择或前往 Key 管理。")}</Notice> : null}
             {selectedKeyID && (models.isPending ? <Loading /> : models.isError ? <ExperienceError error={models.error} retry={() => void models.refetch()} /> : !models.data.items.length ? <Empty title={t("当前没有可体验模型")}>{t("这个 Key 暂无可用模型。请核对模型范围或选择其他 Key。")}</Empty> : null)}
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <label className="block text-sm">{t("公开模型")}
                 <select className={selectClass} required value={modelID} disabled={!selectedKeyID || !models.isSuccess} onChange={event => selectModel(event.target.value)}>
                   <option value="">{t("选择要体验的模型")}</option>
@@ -295,6 +318,20 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
             </label> : <label className="block text-sm">{capability === "embedding" ? t("需要向量化的文本") : capability === "speech" ? t("合成语音文本") : t("本次输入")}
               <textarea required value={input} onChange={event => setInput(event.target.value)} placeholder={capability === "image_edit" ? t("描述你想怎么修改原图") : capability === "image" || capability === "video" ? t("描述你想生成的内容") : t("输入要发送给模型的内容")} className="mt-2 min-h-44 w-full rounded-control border border-hairline bg-canvas-raised p-3 text-sm leading-7" />
             </label>}
+            {supportsTools&&<div className="space-y-2">
+              <label className="inline-flex min-h-9 items-center gap-2 text-sm">
+                <input type="checkbox" checked={useTools} onChange={event=>setUseTools(event.target.checked)}/>{t("附带工具声明")}
+              </label>
+              {editingTools&&<>
+                <textarea className="min-h-48 w-full rounded-control border border-hairline bg-canvas p-3 font-mono text-xs leading-5" aria-label={t("工具声明 JSON")} aria-invalid={!tools} spellCheck={false}
+                  value={source} onChange={e=>setFunctionSources({...functionSources,[capability]:e.target.value})}/>
+                {!tools&&<p role="alert" className="text-sm text-danger">{t("请按示例填写当前接口的函数工具数组。")}</p>}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
+                  <span>{t("请在输入中要求模型调用工具。这里仅预览调用参数。")}</span>
+                  <Button type="button" variant="link" size="sm" onClick={()=>setFunctionSources({...functionSources,[capability]:toolExample(capability)})}>{t("恢复示例")}</Button>
+                </div>
+              </>}
+            </div>}
             {!!error && <ExperienceError error={error} />}
             <p className="text-xs leading-6 text-ink-mute">{t("点击发送会按实际用量计费。当前内容只用于本次体验，不建立长期会话历史。")}</p>
             <div className="flex flex-wrap gap-3">
@@ -323,7 +360,7 @@ function ExperienceResult({ result, keyName, integrationLink, refreshOutput, sta
   const resultURL = customerRequestResultURL(result.request_id, task.data?.result_url ?? result.result_url);
   const resolvedKeyName = task.data?.key_name || keyName;
   const completed = ["completed", "succeeded"].includes(current.status);
-  const hasOutput = Boolean(result.text || result.images?.length || result.vector_summary);
+  const hasOutput = Boolean(result.text || result.images?.length || result.tool_calls?.length || result.vector_summary);
   const needsLookup = completed && !resultURL && !hasOutput && !(Date.parse(expiry ?? "") <= Date.now());
   const awaitingOutput = needsLookup && pendingRequestStatuses.includes(result.status);
   const missingOutput = needsLookup && ["completed", "succeeded"].includes(result.status);
@@ -348,7 +385,7 @@ function ExperienceResult({ result, keyName, integrationLink, refreshOutput, sta
       <p className="text-xl font-semibold"><Money value={task.data?.net_charged_atg ?? current.charged_atg} /></p>
       {task.data && <p className="mt-2 text-xs text-ink-mute">{t("在途预占")} <Money value={task.data.held_atg} /></p>}
     </div>
-    {pending && <Notice>{t("正在跟进原任务。可离开本页，稍后到用量账单查询；查询原任务不会再次调用模型。")}</Notice>}
+    {pending && <Notice>{t("任务仍在处理。可离开本页，稍后在「使用记录」查询。查询进度不会再次调用模型。")}</Notice>}
     {reason && <Notice>{t(reason)}</Notice>}
     {(completed || hasOutput || resultURL || expiry) && <CustomerRequestResult requestID={result.request_id} resultURL={resultURL} expiresAt={expiry} initial={result} />}
     {task.isError && <ExperienceError error={task.error} retry={() => void task.refetch()} />}

@@ -148,9 +148,6 @@ func (s *Service) TransferCustomerAssets(ctx context.Context, t *gorm.DB, in Cus
 		out.HoldIDs[holds[i].ID] = h.ID
 	}
 	for oldID, newID := range out.AccountIDs {
-		if e = t.Model(&Grant{}).Where("account_id=? AND operator_id=? AND customer_id=?", oldID, in.FromOperatorID, in.CustomerID).Updates(map[string]any{"operator_id": in.ToOperatorID, "account_id": newID}).Error; e != nil {
-			return out, e
-		}
 		// Rounding state is an asset provenance projection too; carry fractions must
 		// not vanish or survive twice after ownership changes.
 		var carries []struct{ SourceKey, Numerator, Denominator string }

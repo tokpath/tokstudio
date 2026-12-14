@@ -271,6 +271,22 @@ func TestCommerceQuoteUsesOnlyThePlatformPriceAndMaximum(t *testing.T) {
 	if e != nil || charge.RatString() != "8192/15625" {
 		t.Fatalf("maximum %v %v", charge, e)
 	}
+	pool, e := s.ModelPool(ctx, DefaultModelPoolID)
+	if e != nil {
+		t.Fatal(e)
+	}
+	pool.Forwarding = ForwardDirect
+	if _, e = s.SaveModelPool(ctx, "platform", pool, pool.Version); e != nil {
+		t.Fatal(e)
+	}
+	projected := modelruntime.Request{ID: r.ID, PublicModel: r.PublicModel, Operation: r.Operation, Input: r.Input, InputTypes: r.InputTypes, Params: r.Params}
+	if _, err := s.Quote(ctx, "oem-brand", "channel", projected, at); !errors.Is(err, modelruntime.ErrUnsupported) {
+		t.Fatalf("projected direct request should fail before reservation, got %v", err)
+	}
+	direct, e := s.Quote(ctx, "oem-brand", "channel", r, at)
+	if e != nil || len(direct.Candidates) != 1 || !direct.Candidates[0].Direct {
+		t.Fatal("valid wire request did not keep direct mode", e)
+	}
 }
 func TestCommerceRevisionLockSerializesAdmissionAndChanges(t *testing.T) {
 	s := newCommerceTestStore(t)

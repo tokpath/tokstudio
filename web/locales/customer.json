@@ -1,12 +1,4 @@
 {
-  "让利 {points} 个百分点": {
-    "en": "Concession: {points} percentage points",
-    "ja": "還元 {points} ポイント",
-    "ru": "Передаваемая доля: {points} п. п.",
-    "hi": "छूट: {points} प्रतिशत अंक",
-    "ms": "Konsesi: {points} mata peratusan",
-    "th": "ส่วนลด: {points} จุดเปอร์เซ็นต์"
-  },
   "已启用": {
     "en": "Enabled",
     "ja": "有効",
@@ -31,14 +23,6 @@
     "ms": "hingga",
     "th": "ถึง"
   },
-  "每位客户最多 {count} 次": {
-    "en": "Up to {count} uses per customer",
-    "ja": "顧客 1 人につき最大 {count} 回",
-    "ru": "До {count} использований на клиента",
-    "hi": "प्रति ग्राहक अधिकतम {count} उपयोग",
-    "ms": "Sehingga {count} penggunaan setiap pelanggan",
-    "th": "สูงสุด {count} ครั้งต่อลูกค้า"
-  },
   "总次数": {
     "en": "Total uses",
     "ja": "合計利用回数",
@@ -54,22 +38,6 @@
     "hi": "अधिकतम {count} उपयोग",
     "ms": "Sehingga {count} penggunaan",
     "th": "สูงสุด {count} ครั้ง"
-  },
-  "请填写大于 0 且不超过 {maximum} 的让利百分点，最多 16 位小数。": {
-    "en": "Enter a concession greater than 0 and no more than {maximum} percentage points, with up to 16 decimal places.",
-    "ja": "0 より大きく {maximum} ポイント以下の還元値を、小数点以下 16 桁以内で入力してください。",
-    "ru": "Введите долю больше 0 и не выше {maximum} п. п., до 16 знаков после запятой.",
-    "hi": "0 से अधिक और {maximum} प्रतिशत अंक से अधिक नहीं छूट दर्ज करें, अधिकतम 16 दशमलव स्थानों सहित।",
-    "ms": "Masukkan konsesi melebihi 0 dan tidak melebihi {maximum} mata peratusan, dengan sehingga 16 tempat perpuluhan.",
-    "th": "ระบุส่วนลดมากกว่า 0 และไม่เกิน {maximum} จุดเปอร์เซ็นต์ โดยมีทศนิยมได้สูงสุด 16 ตำแหน่ง"
-  },
-  "最高 {maximum}": {
-    "en": "Maximum {maximum}",
-    "ja": "最大 {maximum}",
-    "ru": "Максимум {maximum}",
-    "hi": "अधिकतम {maximum}",
-    "ms": "Maksimum {maximum}",
-    "th": "สูงสุด {maximum}"
   },
   "适用客户": {
     "en": "Eligible customers",
@@ -167,14 +135,6 @@
     "ms": "Had bajet {period}",
     "th": "ขีดจำกัดงบประมาณ {period}"
   },
-  "使用账号有效额度，不额外限额": {
-    "en": "Use available account credits without an extra limit",
-    "ja": "アカウントの有効クレジットを使用し、追加上限なし",
-    "ru": "Доступные кредиты аккаунта без отдельного лимита",
-    "hi": "बिना अतिरिक्त सीमा के उपलब्ध खाता क्रेडिट उपयोग करें",
-    "ms": "Gunakan kredit akaun tersedia tanpa had tambahan",
-    "th": "ใช้เครดิตบัญชีที่มีโดยไม่จำกัดเพิ่มเติม"
-  },
   "· 本窗口至": {
     "en": "· Current period ends",
     "ja": "· 現在の期間の終了",
@@ -182,14 +142,6 @@
     "hi": "· वर्तमान अवधि समाप्त",
     "ms": "· Tempoh semasa tamat",
     "th": "· รอบปัจจุบันสิ้นสุด"
-  },
-  "当前窗口": {
-    "en": "Current period",
-    "ja": "現在の予算期間",
-    "ru": "Текущий период",
-    "hi": "वर्तमान अवधि",
-    "ms": "Tempoh semasa",
-    "th": "รอบปัจจุบัน"
   },
   "已用": {
     "en": "Used",
@@ -222,14 +174,6 @@
     "hi": "पहुँच का दायरा",
     "ms": "Skop akses",
     "th": "ขอบเขตการเข้าถึง"
-  },
-  "全部当前已授权并上架模型": {
-    "en": "All currently authorized and listed models",
-    "ja": "現在認可・公開されているすべてのモデル",
-    "ru": "Все авторизованные и опубликованные модели",
-    "hi": "सभी वर्तमान अधिकृत और सूचीबद्ध मॉडल",
-    "ms": "Semua model yang kini dibenarkan dan disenaraikan",
-    "th": "โมเดลทั้งหมดที่ได้รับอนุญาตและลงรายการในปัจจุบัน"
   },
   "未允许任何模型": {
     "en": "No models allowed",
@@ -295,13 +239,13 @@
     "ms": "Bajet, penetapan semula dan permintaan yang sedang diproses",
     "th": "งบประมาณ การรีเซ็ต และคำขอที่กำลังดำเนินการ"
   },
-  "调整预算、停用或重置密钥都不清零当前已用与预占。停用后不再受理新请求，已受理请求继续结算。请求预占与最终扣费可在用量账单核对。": {
-    "en": "Changing budgets, disabling or resetting a Key does not clear spent or reserved amounts. Disabling blocks new requests while accepted requests continue to settle. Check reservations and final charges in Usage & billing.",
-    "ja": "予算の変更、無効化、再発行をしても使用済み額と仮確保額は消去されません。無効化後は新規受付を停止し、受付済みリクエストは精算を続けます。仮確保と最終料金は利用明細で確認できます。",
-    "ru": "Изменение бюджета, отключение или перевыпуск ключа не обнуляет расходы и резерв. После отключения новые запросы не принимаются, а принятые продолжают рассчитываться. Резервы и итоговые списания доступны в расходах и счетах.",
-    "hi": "बजट बदलने, Key निष्क्रिय या रीसेट करने से खर्च या आरक्षित राशि साफ़ नहीं होती। निष्क्रिय करने से नए अनुरोध रुकते हैं जबकि स्वीकृत अनुरोधों का निपटान जारी रहता है। उपयोग और बिलिंग में आरक्षण और अंतिम शुल्क जाँचें।",
-    "ms": "Mengubah bajet, menyahaktifkan atau menetapkan semula Key tidak mengosongkan jumlah yang digunakan atau dirizabkan. Penyahaktifan menyekat permintaan baharu sementara permintaan yang diterima terus diselesaikan. Semak rizab dan caj akhir dalam Penggunaan & pengebilan.",
-    "th": "การเปลี่ยนงบประมาณ ปิดใช้ หรือรีเซ็ต Key ไม่ล้างยอดที่ใช้หรือสำรองไว้ การปิดใช้บล็อกคำขอใหม่ ขณะที่คำขอที่รับแล้วยังคงชำระบัญชี ตรวจสอบยอดสำรองและยอดเรียกเก็บสุดท้ายในหน้าการใช้งานและการเรียกเก็บเงิน"
+  "调整预算、停用或重置 Key 都不会清零已用和预占。停用后只结算已受理的请求。可在「使用记录」核对预占和实扣。": {
+    "en": "Changing the budget, disabling the Key or rotating it keeps spent and held amounts. After disabling, only accepted requests can settle. Check holds and charges in Usage history.",
+    "ja": "予算の変更やキーの無効化、再発行でも利用済み額と仮押さえ額はリセットされません。無効化後は受け付け済みのリクエストのみ精算します。「利用履歴」で仮押さえ額と請求額をご確認ください。",
+    "ru": "При смене бюджета, отключении или замене ключа расходы и резервы сохраняются. После отключения рассчитываются только принятые запросы. Резервы и списания видны в истории запросов.",
+    "hi": "बजट बदलने, Key बंद करने या बदलने पर खर्च और आरक्षित राशि बनी रहती है। बंद करने के बाद केवल पहले स्वीकार किए गए अनुरोधों का निपटान होगा। उपयोग के इतिहास में आरक्षित राशि और कटौती देखें।",
+    "ms": "Menukar bajet, menyahaktifkan atau mengganti Key tidak menetapkan semula jumlah digunakan dan ditahan. Selepas dinyahaktifkan, hanya permintaan yang telah diterima akan diselesaikan. Semak jumlah ditahan dan caj dalam Sejarah penggunaan.",
+    "th": "การเปลี่ยนงบประมาณ ปิดใช้ หรือเปลี่ยนคีย์จะไม่ล้างยอดที่ใช้ไปและยอดที่กันไว้ หลังปิดใช้จะคิดค่าบริการเฉพาะคำขอที่รับไว้แล้ว ตรวจสอบยอดที่กันไว้และยอดที่หักในประวัติการใช้งาน"
   },
   "查看请求与用量": {
     "en": "View requests and usage",
@@ -743,14 +687,6 @@
     "ms": "<ID model awam>",
     "th": "<ID โมเดลสาธารณะ>"
   },
-  "QUICK START": {
-    "en": "QUICK START",
-    "ja": "クイックスタート",
-    "ru": "БЫСТРЫЙ СТАРТ",
-    "hi": "त्वरित शुरुआत",
-    "ms": "MULA PANTAS",
-    "th": "เริ่มต้นอย่างรวดเร็ว"
-  },
   "将模型接入你的应用": {
     "en": "Connect models to your application",
     "ja": "モデルをアプリに接続",
@@ -951,14 +887,6 @@
     "ms": "dan ke atas",
     "th": "ขึ้นไป"
   },
-  "最大上下文：{count} token": {
-    "en": "Maximum context: {count} tokens",
-    "ja": "最大コンテキスト：{count} トークン",
-    "ru": "Максимальный контекст: {count} токенов",
-    "hi": "अधिकतम संदर्भ: {count} टोकन",
-    "ms": "Konteks maksimum: {count} token",
-    "th": "บริบทสูงสุด: {count} tokens"
-  },
   "流式输出": {
     "en": "Streaming output",
     "ja": "ストリーミング出力",
@@ -1015,14 +943,6 @@
     "ms": "/ setiap",
     "th": "/ ต่อ"
   },
-  "获取接入代码": {
-    "en": "Get integration code",
-    "ja": "接続コードを取得",
-    "ru": "Получить код подключения",
-    "hi": "एकीकरण कोड प्राप्त करें",
-    "ms": "Dapatkan kod integrasi",
-    "th": "รับโค้ดเชื่อมต่อ"
-  },
   "查看接入指南": {
     "en": "View integration guide",
     "ja": "接続ガイドを確認",
@@ -1031,14 +951,6 @@
     "ms": "Lihat panduan integrasi",
     "th": "ดูคู่มือการเชื่อมต่อ"
   },
-  "模型与接入": {
-    "en": "Models & integration",
-    "ja": "モデルと接続",
-    "ru": "Модели и подключение",
-    "hi": "मॉडल और एकीकरण",
-    "ms": "Model & integrasi",
-    "th": "โมเดลและการเชื่อมต่อ"
-  },
   "模型目录与价格": {
     "en": "Model catalog & pricing",
     "ja": "モデル一覧と価格",
@@ -1046,14 +958,6 @@
     "hi": "मॉडल कैटलॉग और मूल्य",
     "ms": "Katalog & harga model",
     "th": "แค็ตตาล็อกโมเดลและราคา"
-  },
-  "{count} 个已展示模型 · 调用还受 Key 范围限制": {
-    "en": "{count} models listed · Key access restrictions also apply",
-    "ja": "{count} 件のモデルを表示 · Key の範囲制限も適用されます",
-    "ru": "Опубликовано моделей: {count} · Также действуют ограничения ключа",
-    "hi": "{count} मॉडल सूचीबद्ध · Key पहुँच प्रतिबंध भी लागू हैं",
-    "ms": "{count} model disenaraikan · Sekatan akses Key juga terpakai",
-    "th": "มีโมเดล {count} รายการ · ยังใช้ข้อจำกัดการเข้าถึง Key ด้วย"
   },
   "价格与模型发生变化时": {
     "en": "When prices or models change",
@@ -1071,22 +975,6 @@
     "ms": "Harga dikunci apabila setiap permintaan diterima. Model tidak pernah diganti secara automatik; permintaan penstriman dan tak segerak yang diterima mengekalkan harga asal. Akses bergantung pada ketersediaan pengendali dan skop model Key.",
     "th": "ราคาล็อกเมื่อรับคำขอแต่ละรายการ โมเดลไม่ถูกแทนที่โดยอัตโนมัติ คำขอสตรีมและแบบอะซิงโครนัสที่รับแล้วยังคงใช้ราคาเดิม การเข้าถึงขึ้นอยู่กับการเปิดให้บริการของผู้ดำเนินงานและขอบเขตโมเดลของ Key"
   },
-  "YOUR WORKSPACE": {
-    "en": "YOUR WORKSPACE",
-    "ja": "ワークスペース",
-    "ru": "ВАШЕ ПРОСТРАНСТВО",
-    "hi": "आपका कार्यक्षेत्र",
-    "ms": "RUANG KERJA ANDA",
-    "th": "พื้นที่ทำงานของคุณ"
-  },
-  "{name}，开始使用模型": {
-    "en": "{name}, start using models",
-    "ja": "{name}さん、モデルを使ってみましょう",
-    "ru": "{name}, начните пользоваться моделями",
-    "hi": "{name}, मॉडल का उपयोग शुरू करें",
-    "ms": "{name}, mula menggunakan model",
-    "th": "{name} เริ่มใช้โมเดล"
-  },
   "服务概览": {
     "en": "Service overview",
     "ja": "サービス概要",
@@ -1095,14 +983,6 @@
     "ms": "Gambaran keseluruhan perkhidmatan",
     "th": "ภาพรวมบริการ"
   },
-  "购买套餐": {
-    "en": "Buy a package",
-    "ja": "プランを購入",
-    "ru": "Купить пакет",
-    "hi": "पैकेज खरीदें",
-    "ms": "Beli pakej",
-    "th": "ซื้อแพ็กเกจ"
-  },
   "当前可用服务额度": {
     "en": "Available service credits",
     "ja": "現在利用可能なサービスクレジット",
@@ -1110,38 +990,6 @@
     "hi": "उपलब्ध सेवा क्रेडिट",
     "ms": "Kredit perkhidmatan tersedia",
     "th": "เครดิตบริการที่ใช้ได้"
-  },
-  "所有 Key 共享": {
-    "en": "Shared by all Keys",
-    "ja": "すべての Key で共有",
-    "ru": "Общий баланс для всех ключей",
-    "hi": "सभी Key द्वारा साझा",
-    "ms": "Dikongsi oleh semua Key",
-    "th": "Key ทั้งหมดใช้ร่วมกัน"
-  },
-  "购买来源剩余": {
-    "en": "Purchased credits remaining",
-    "ja": "購入分の残高",
-    "ru": "Остаток купленных кредитов",
-    "hi": "शेष खरीदे गए क्रेडिट",
-    "ms": "Baki kredit yang dibeli",
-    "th": "เครดิตที่ซื้อคงเหลือ"
-  },
-  "赠送来源剩余": {
-    "en": "Bonus credits remaining",
-    "ja": "付与分の残高",
-    "ru": "Остаток бонусных кредитов",
-    "hi": "शेष बोनस क्रेडिट",
-    "ms": "Baki kredit bonus",
-    "th": "เครดิตของแถมคงเหลือ"
-  },
-  "请求在途预占": {
-    "en": "Reserved for requests in progress",
-    "ja": "処理中リクエストの仮確保",
-    "ru": "Резерв для выполняемых запросов",
-    "hi": "चल रहे अनुरोधों के लिए आरक्षित",
-    "ms": "Dirizabkan untuk permintaan yang sedang diproses",
-    "th": "สำรองสำหรับคำขอที่กำลังดำเนินการ"
   },
   "查看订单": {
     "en": "View orders",
@@ -1158,14 +1006,6 @@
     "hi": "मॉडल चुनें और एकीकृत करें",
     "ms": "Pilih dan integrasikan model",
     "th": "เลือกและเชื่อมต่อโมเดล"
-  },
-  "复制品牌 API 入口、模型 ID 和调用示例": {
-    "en": "Copy the brand's API endpoint, model ID and example request",
-    "ja": "ブランドの API 接続先、モデル ID、呼び出し例をコピー",
-    "ru": "Скопировать адрес API бренда, ID модели и пример запроса",
-    "hi": "ब्रांड का API एंडपॉइंट, मॉडल ID और उदाहरण अनुरोध कॉपी करें",
-    "ms": "Salin titik akhir API jenama, ID model dan contoh permintaan",
-    "th": "คัดลอกปลายทาง API ของแบรนด์ ID โมเดล และคำขอตัวอย่าง"
   },
   "管理应用 Key": {
     "en": "Manage application Keys",
@@ -1191,37 +1031,13 @@
     "ms": "Memuatkan status Key",
     "th": "กำลังโหลดสถานะ Key"
   },
-  "打开 Key 页面核实访问凭据": {
-    "en": "Open Keys to verify credentials",
-    "ja": "Key ページで認証情報を確認",
-    "ru": "Откройте ключи для проверки доступа",
-    "hi": "क्रेडेंशियल सत्यापित करने के लिए Key खोलें",
-    "ms": "Buka Key untuk mengesahkan kelayakan",
-    "th": "เปิด Key เพื่อตรวจสอบข้อมูลรับรอง"
-  },
-  "{count} 个有效 Key，分别管理应用预算": {
-    "en": "{count} active Keys with separate application budgets",
-    "ja": "有効な Key {count} 件でアプリごとの予算を管理",
-    "ru": "Активных ключей: {count}; бюджеты приложений задаются отдельно",
-    "hi": "अलग एप्लिकेशन बजट वाली {count} सक्रिय Key",
-    "ms": "{count} Key aktif dengan bajet aplikasi berasingan",
-    "th": "Key ที่ใช้งานอยู่ {count} รายการพร้อมงบประมาณแอปพลิเคชันแยกกัน"
-  },
-  "查看用量账单": {
-    "en": "View usage bills",
-    "ja": "利用明細を確認",
-    "ru": "Расходы и счета",
-    "hi": "उपयोग बिल देखें",
-    "ms": "Lihat bil penggunaan",
-    "th": "ดูใบแจ้งค่าการใช้งาน"
-  },
-  "追溯实际扣费、在途预占和结果": {
-    "en": "Trace actual charges, reservations and results",
-    "ja": "実際の料金、仮確保、結果を追跡",
-    "ru": "Проверить списания, резервы и результаты",
-    "hi": "वास्तविक शुल्क, आरक्षण और परिणामों का पता लगाएँ",
-    "ms": "Jejak caj sebenar, rizab dan hasil",
-    "th": "ตรวจสอบยอดเรียกเก็บจริง ยอดสำรอง และผลลัพธ์ย้อนหลัง"
+  "查看使用记录": {
+    "en": "View usage history",
+    "ja": "利用履歴を見る",
+    "ru": "История запросов",
+    "hi": "उपयोग का इतिहास देखें",
+    "ms": "Lihat sejarah penggunaan",
+    "th": "ดูประวัติการใช้งาน"
   },
   "接入你的第一个应用": {
     "en": "Connect your first application",
@@ -1231,22 +1047,6 @@
     "ms": "Sambungkan aplikasi pertama anda",
     "th": "เชื่อมต่อแอปพลิเคชันแรกของคุณ"
   },
-  "先体验模型": {
-    "en": "Try a model first",
-    "ja": "まずモデルを体験",
-    "ru": "Сначала попробовать модель",
-    "hi": "पहले मॉडल आज़माएँ",
-    "ms": "Cuba model dahulu",
-    "th": "ลองใช้โมเดลก่อน"
-  },
-  "准备服务额度": {
-    "en": "Prepare service credits",
-    "ja": "サービスクレジットを用意",
-    "ru": "Подготовить сервисные кредиты",
-    "hi": "सेवा क्रेडिट तैयार करें",
-    "ms": "Sediakan kredit perkhidmatan",
-    "th": "เตรียมเครดิตบริการ"
-  },
   "已有可用 ATG，可以继续创建或使用 Key。": {
     "en": "ATG is available. You can create or use a Key.",
     "ja": "利用可能な ATG があります。Key を作成または使用できます。",
@@ -1255,38 +1055,6 @@
     "ms": "ATG tersedia. Anda boleh mencipta atau menggunakan Key.",
     "th": "มี ATG ที่ใช้ได้ คุณสร้างหรือใช้ Key ได้"
   },
-  "额度状态未读取，请先核实资产。": {
-    "en": "Credits have not loaded. Verify your assets first.",
-    "ja": "クレジット情報を取得できていません。先に資産を確認してください。",
-    "ru": "Кредиты не загружены. Сначала проверьте баланс.",
-    "hi": "क्रेडिट लोड नहीं हुए। पहले अपनी परिसंपत्तियाँ सत्यापित करें।",
-    "ms": "Kredit belum dimuatkan. Sahkan aset anda dahulu.",
-    "th": "ยังไม่โหลดเครดิต โปรดตรวจสอบสินทรัพย์ก่อน"
-  },
-  "创建并保存 API Key": {
-    "en": "Create and save an API Key",
-    "ja": "API Key を作成して保存",
-    "ru": "Создать и сохранить API-ключ",
-    "hi": "API Key बनाएँ और सहेजें",
-    "ms": "Cipta dan simpan API Key",
-    "th": "สร้างและบันทึก API Key"
-  },
-  "已有有效 Key。若未保存完整密钥，可重置或为新应用单独创建。": {
-    "en": "You have an active Key. If you did not save the full secret, reset it or create a separate Key for a new application.",
-    "ja": "有効な Key があります。完全なキーを保存していない場合は再発行するか、新しいアプリ用に別の Key を作成してください。",
-    "ru": "У вас есть активный ключ. Если полный ключ не сохранён, перевыпустите его или создайте отдельный для нового приложения.",
-    "hi": "आपकी सक्रिय Key है। यदि पूरा गुप्त मान नहीं सहेजा, तो उसे रीसेट करें या नए एप्लिकेशन के लिए अलग Key बनाएँ।",
-    "ms": "Anda mempunyai Key aktif. Jika anda tidak menyimpan rahsia penuh, tetapkan semula atau cipta Key berasingan untuk aplikasi baharu.",
-    "th": "คุณมี Key ที่ใช้งานอยู่ หากไม่ได้บันทึกข้อมูลลับทั้งหมด ให้รีเซ็ตหรือสร้าง Key แยกสำหรับแอปพลิเคชันใหม่"
-  },
-  "每个应用使用独立 Key，可设置使用预算和模型范围。": {
-    "en": "Use a separate Key per application, with its own budget and model access.",
-    "ja": "アプリごとに Key を分け、予算と利用モデルを設定できます。",
-    "ru": "Используйте отдельный ключ для каждого приложения с собственным бюджетом и доступом к моделям.",
-    "hi": "प्रत्येक एप्लिकेशन के लिए अपना बजट और मॉडल पहुँच वाली अलग Key उपयोग करें।",
-    "ms": "Gunakan Key berasingan bagi setiap aplikasi, dengan bajet dan akses model sendiri.",
-    "th": "ใช้ Key แยกต่อแอปพลิเคชัน โดยมีงบประมาณและสิทธิ์เข้าถึงโมเดลของตน"
-  },
   "管理 Key": {
     "en": "Manage Keys",
     "ja": "Key を管理",
@@ -1294,22 +1062,6 @@
     "hi": "Key प्रबंधित करें",
     "ms": "Urus Key",
     "th": "จัดการ Key"
-  },
-  "运行请求，核对消费": {
-    "en": "Run a request and check the charge",
-    "ja": "リクエストを実行し料金を確認",
-    "ru": "Выполнить запрос и проверить расход",
-    "hi": "अनुरोध चलाएँ और शुल्क जाँचें",
-    "ms": "Jalankan permintaan dan semak caj",
-    "th": "เรียกใช้คำขอและตรวจสอบยอดเรียกเก็บ"
-  },
-  "在接入页选择模型并复制代码。运行后在用量账单查看稳定请求编号。": {
-    "en": "Select a model and copy code on the integration page. After running it, find the stable request ID in Usage & billing.",
-    "ja": "接続ページでモデルを選び、コードをコピーします。実行後、利用明細で一意のリクエスト ID を確認できます。",
-    "ru": "Выберите модель и скопируйте код на странице подключения. После запуска найдите постоянный ID запроса в расходах и счетах.",
-    "hi": "एकीकरण पृष्ठ पर मॉडल चुनें और कोड कॉपी करें। चलाने के बाद उपयोग और बिलिंग में स्थिर अनुरोध ID खोजें।",
-    "ms": "Pilih model dan salin kod pada halaman integrasi. Selepas menjalankannya, cari ID permintaan stabil dalam Penggunaan & pengebilan.",
-    "th": "เลือกโมเดลและคัดลอกโค้ดในหน้าเชื่อมต่อ หลังเรียกใช้ให้ค้นหา ID คำขอที่คงที่ในหน้าการใช้งานและการเรียกเก็บเงิน"
   },
   "品牌 API Base URL": {
     "en": "Brand API Base URL",
@@ -1343,22 +1095,6 @@
     "ms": "Permintaan terkini",
     "th": "คำขอล่าสุด"
   },
-  "查看全部用量": {
-    "en": "View all usage",
-    "ja": "すべての利用状況を確認",
-    "ru": "Всё использование",
-    "hi": "सभी उपयोग देखें",
-    "ms": "Lihat semua penggunaan",
-    "th": "ดูการใช้งานทั้งหมด"
-  },
-  "还没有调用记录": {
-    "en": "No requests yet",
-    "ja": "呼び出し履歴はまだありません",
-    "ru": "Запросов пока нет",
-    "hi": "अभी कोई अनुरोध नहीं",
-    "ms": "Belum ada permintaan",
-    "th": "ยังไม่มีคำขอ"
-  },
   "接入应用": {
     "en": "Connect an application",
     "ja": "アプリを接続",
@@ -1374,22 +1110,6 @@
     "hi": "या",
     "ms": "atau",
     "th": "หรือ"
-  },
-  "，首笔调用后在这里核对费用。": {
-    "en": ", then check the cost here after your first request.",
-    "ja": "。最初の呼び出し後にここで料金を確認できます。",
-    "ru": ", затем проверьте стоимость первого запроса здесь.",
-    "hi": ", फिर अपने पहले अनुरोध के बाद यहाँ लागत जाँचें।",
-    "ms": ", kemudian semak kos di sini selepas permintaan pertama anda.",
-    "th": "แล้วตรวจสอบค่าใช้จ่ายที่นี่หลังคำขอแรก"
-  },
-  "邀请朋友与推广收益": {
-    "en": "Invite friends & earn",
-    "ja": "友達紹介と報酬",
-    "ru": "Приглашения и доход",
-    "hi": "मित्रों को आमंत्रित करें और कमाएँ",
-    "ms": "Jemput rakan & jana pendapatan",
-    "th": "เชิญเพื่อนและรับรายได้"
   },
   "购买额度": {
     "en": "Purchased credits",
@@ -1566,22 +1286,6 @@
     "hi": "विवरण छिपाएँ",
     "ms": "Sembunyikan butiran",
     "th": "ซ่อนรายละเอียด"
-  },
-  "用量与账单": {
-    "en": "Usage & billing",
-    "ja": "利用状況と請求",
-    "ru": "Использование и счета",
-    "hi": "उपयोग और बिलिंग",
-    "ms": "Penggunaan & pengebilan",
-    "th": "การใช้งานและการเรียกเก็บเงิน"
-  },
-  "按请求核对模型、Key 和费用，获取尚在保留期的异步结果。": {
-    "en": "Check models, Keys and charges per request, and retrieve asynchronous results within their retention period.",
-    "ja": "リクエストごとにモデル、Key、料金を確認し、保存期間内の非同期結果を取得できます。",
-    "ru": "Проверяйте модели, ключи и расходы по запросам, получайте асинхронные результаты до окончания срока хранения.",
-    "hi": "प्रति अनुरोध मॉडल, Key और शुल्क जाँचें और अतुल्यकालिक परिणाम उनकी प्रतिधारण अवधि में प्राप्त करें।",
-    "ms": "Semak model, Key dan caj bagi setiap permintaan, dan dapatkan hasil tak segerak dalam tempoh penyimpanannya.",
-    "th": "ตรวจสอบโมเดล Key และยอดเรียกเก็บต่อคำขอ และรับผลลัพธ์อะซิงโครนัสภายในระยะเวลาเก็บรักษา"
   },
   "刷新记录": {
     "en": "Refresh records",
@@ -1974,14 +1678,6 @@
     "hi": "कमीशन विवरण",
     "ms": "Butiran komisen",
     "th": "รายละเอียดค่าคอมมิชชัน"
-  },
-  "INVITE FRIENDS": {
-    "en": "INVITE FRIENDS",
-    "ja": "友達を招待",
-    "ru": "ПРИГЛАСИТЬ ДРУЗЕЙ",
-    "hi": "मित्रों को आमंत्रित करें",
-    "ms": "JEMPUT RAKAN",
-    "th": "เชิญเพื่อน"
   },
   "复制邀请链接": {
     "en": "Copy invite link",
@@ -2598,141 +2294,5 @@
     "hi": "निकासी अनुरोध",
     "ms": "Permintaan pengeluaran",
     "th": "คำขอถอนเงิน"
-  },
-  "实得": {
-    "en": "You receive",
-    "ja": "受取額",
-    "ru": "К получению",
-    "hi": "आपको मिलेगा",
-    "ms": "Anda terima",
-    "th": "คุณได้รับ"
-  },
-  "支付宝实名": {
-    "en": "Alipay legal name",
-    "ja": "Alipay 実名",
-    "ru": "Настоящее имя Alipay",
-    "hi": "Alipay कानूनी नाम",
-    "ms": "Nama sah Alipay",
-    "th": "ชื่อจริง Alipay"
-  },
-  "支付宝账号": {
-    "en": "Alipay account",
-    "ja": "Alipay アカウント",
-    "ru": "Аккаунт Alipay",
-    "hi": "Alipay खाता",
-    "ms": "Akaun Alipay",
-    "th": "บัญชี Alipay"
-  },
-  "微信实名": {
-    "en": "WeChat legal name",
-    "ja": "WeChat 実名",
-    "ru": "Настоящее имя WeChat",
-    "hi": "WeChat कानूनी नाम",
-    "ms": "Nama sah WeChat",
-    "th": "ชื่อจริง WeChat"
-  },
-  "微信号或绑定手机号": {
-    "en": "WeChat ID or bound mobile number",
-    "ja": "WeChat ID または登録携帯番号",
-    "ru": "WeChat ID или привязанный телефон",
-    "hi": "WeChat ID या जुड़ा मोबाइल नंबर",
-    "ms": "ID WeChat atau nombor mudah alih yang dipautkan",
-    "th": "WeChat ID หรือหมายเลขโทรศัพท์มือถือที่ผูกไว้"
-  },
-  "收款人姓名": {
-    "en": "Recipient name",
-    "ja": "受取人氏名",
-    "ru": "Имя получателя",
-    "hi": "प्राप्तकर्ता का नाम",
-    "ms": "Nama penerima",
-    "th": "ชื่อผู้รับเงิน"
-  },
-  "开户银行": {
-    "en": "Bank name",
-    "ja": "開設銀行",
-    "ru": "Банк",
-    "hi": "बैंक का नाम",
-    "ms": "Nama bank",
-    "th": "ชื่อธนาคาร"
-  },
-  "银行卡号": {
-    "en": "Bank card number",
-    "ja": "銀行カード番号",
-    "ru": "Номер карты",
-    "hi": "बैंक कार्ड नंबर",
-    "ms": "Nombor kad bank",
-    "th": "หมายเลขบัตรธนาคาร"
-  },
-  "开户支行": {
-    "en": "Bank branch",
-    "ja": "支店",
-    "ru": "Отделение банка",
-    "hi": "बैंक शाखा",
-    "ms": "Cawangan bank",
-    "th": "สาขาธนาคาร"
-  },
-  "PayPal 邮箱": {
-    "en": "PayPal email",
-    "ja": "PayPal メール",
-    "ru": "Почта PayPal",
-    "hi": "PayPal ईमेल",
-    "ms": "E-mel PayPal",
-    "th": "อีเมล PayPal"
-  },
-  "账户姓名": {
-    "en": "Account name",
-    "ja": "口座名義",
-    "ru": "Имя счёта",
-    "hi": "खाताधारक का नाम",
-    "ms": "Nama akaun",
-    "th": "ชื่อบัญชี"
-  },
-  "收款人英文姓名": {
-    "en": "Recipient name in English",
-    "ja": "受取人の英語氏名",
-    "ru": "Имя получателя на английском",
-    "hi": "अंग्रेज़ी में प्राप्तकर्ता का नाम",
-    "ms": "Nama penerima dalam bahasa Inggeris",
-    "th": "ชื่อผู้รับเงินเป็นภาษาอังกฤษ"
-  },
-  "收款银行": {
-    "en": "Receiving bank",
-    "ja": "受取銀行",
-    "ru": "Банк получателя",
-    "hi": "प्राप्तकर्ता बैंक",
-    "ms": "Bank penerima",
-    "th": "ธนาคารผู้รับ"
-  },
-  "账号或 IBAN": {
-    "en": "Account number or IBAN",
-    "ja": "口座番号または IBAN",
-    "ru": "Номер счёта или IBAN",
-    "hi": "खाता संख्या या IBAN",
-    "ms": "Nombor akaun atau IBAN",
-    "th": "หมายเลขบัญชีหรือ IBAN"
-  },
-  "银行所在国家或地区": {
-    "en": "Bank country or region",
-    "ja": "銀行所在国または地域",
-    "ru": "Страна или регион банка",
-    "hi": "बैंक का देश या क्षेत्र",
-    "ms": "Negara atau wilayah bank",
-    "th": "ประเทศหรือภูมิภาคของธนาคาร"
-  },
-  "收款人地址": {
-    "en": "Recipient address",
-    "ja": "受取人住所",
-    "ru": "Адрес получателя",
-    "hi": "प्राप्तकर्ता का पता",
-    "ms": "Alamat penerima",
-    "th": "ที่อยู่ผู้รับเงิน"
-  },
-  "网络": {
-    "en": "Network",
-    "ja": "ネットワーク",
-    "ru": "Сеть",
-    "hi": "नेटवर्क",
-    "ms": "Rangkaian",
-    "th": "เครือข่าย"
   }
 }

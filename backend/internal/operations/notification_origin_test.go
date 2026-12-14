@@ -39,7 +39,7 @@ func TestAnnouncementRejectsReservedSystemNamespaces(t *testing.T) {
 }
 
 func TestAnnouncementCannotImpersonateSystemNoticeAndRetainsRetryIdentity(t *testing.T) {
-	s, auth, _, operator, customer := opsFixture(t)
+	s, auth, operator, customer := opsFixture(t)
 	in := Notification{OperatorID: operator, RecipientID: customer, BusinessKey: uuid.NewString(), Category: "mandatory", Severity: "info", Title: "订单已创建", Body: "Operator-authored evidence remains unchanged", Reference: "operator-authored-reference"}
 	first, err := s.Announce(context.Background(), auth.actor, in)
 	if err != nil {

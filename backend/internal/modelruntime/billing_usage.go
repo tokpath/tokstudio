@@ -16,6 +16,9 @@ import (
 )
 
 func extractBilledUsage(response any, c Capability, r Request) Usage {
+	if mixed := interruptedCounts(response); mixed != nil {
+		return errorUsage(Attempt{Capability: c}, r, mixed, "bifrost_partial_usage")
+	}
 	if c.Billing == nil {
 		return extractUsage(response, c)
 	}

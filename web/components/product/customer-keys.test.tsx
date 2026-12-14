@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import type { APIKey } from "@/lib/contracts";
-import { CustomerKeys } from "./customer-keys";
+import { CustomerKeys, keyAvailable } from "./customer-keys";
 
 const apiKey: APIKey = { id: "key-one", name: "现有应用", prefix: "th_prefix", status: "active", model_ids: null, budget: { limit_atg: "5.000000000000000001", period: "month", timezone: "Asia/Shanghai", spent_atg: "1.000000000000000001", held_atg: "0.000000000000000001", overage_atg: "0", window_start: null, window_end: null }, rate_limit_rpm: null, concurrency_limit: null, version: 3, created_at: "2026-10-18T00:00:00Z" };
 const selectedPool = { id: "selected-pool", name: "运营提供的模型池", description: "原样显示的池简介" };
@@ -12,7 +12,16 @@ function show() {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={cache}><CustomerKeys /></QueryClientProvider>);
 }
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null,"","/"); });
+
+it("caps each active key by unheld wallet and window budget without rounding up",()=>{
+  expect(keyAvailable(apiKey,"100")).toBe("3.999999999999999999");
+  expect(keyAvailable(apiKey,"1.25")).toBe("1.25");
+  expect(keyAvailable({...apiKey,status:"disabled"},"100")).toBe("0");
+  expect(keyAvailable({...apiKey,budget:{...apiKey.budget,spent_atg:"9"}},"100")).toBe("0");
+  expect(keyAvailable({...apiKey,budget:{...apiKey.budget,limit_atg:null}},"100")).toBe("100");
+  expect(keyAvailable(apiKey)).toBeUndefined();
+});
 
 it("copies a stored key from the list at any time", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
@@ -79,7 +88,7 @@ it("requires an explicit pool choice when several are offered", async () => {
   expect(within(editor).getByText(other.description)).toBeTruthy();
 });
 
-it("retains unknown Key creation through disabled close and edit actions and retries the exact request", async () => {
+it("retains unknown Key creation while allowing close and blocking competing edits and retries the exact request", async () => {
   const calls: RequestInit[] = [];
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") { calls.push(init); if (calls.length === 1) throw new TypeError("connection lost"); return response({ key: apiKey, secret: "synthetic_recovered_secret" }); }
@@ -93,7 +102,7 @@ it("retains unknown Key creation through disabled close and edit actions and ret
   fireEvent.click(screen.getByRole("button", { name: "创建 Key", exact: true }));
   await screen.findByRole("button", { name: "重试本次操作" });
   expect(screen.getByLabelText("名称", { exact: true }).matches(":disabled")).toBe(true);
-  expect((screen.getByRole("button", { name: "关闭办理面板" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "关闭办理面板" }) as HTMLButtonElement).disabled).toBe(false);
   expect((screen.getByRole("button", { name: "编辑配置", hidden: true }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "重试本次操作" }));
   await screen.findByText("synthetic_recovered_secret");
@@ -114,7 +123,7 @@ it("does not replace an unresolved reset with a second destructive action", asyn
   await screen.findByRole("button", { name: "重试原操作" });
   expect((screen.getByRole("button", { name: "停用", exact: true }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole("button", { name: "删除", exact: true }) as HTMLButtonElement).disabled).toBe(true);
-  expect((screen.getByRole("button", { name: "关闭", exact: true }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "关闭", exact: true }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "重试原操作" }));
   await screen.findByText("synthetic_reset_secret");
   await waitFor(() => expect(calls).toHaveLength(2));
@@ -122,7 +131,7 @@ it("does not replace an unresolved reset with a second destructive action", asyn
   expect(JSON.parse(String(calls[0].body))).toEqual({ version: 3 });
 });
 
-it("keeps the Key editor drawer locked through an exact retry and uses the returned version", async () => {
+it("keeps submitted Key changes immutable through an exact retry and uses the returned version", async () => {
   const versions: number[] = [], keys: (string | null)[] = [];
   vi.stubGlobal("fetch", vi.fn(async (path: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "PATCH") {
@@ -142,9 +151,9 @@ it("keeps the Key editor drawer locked through an exact retry and uses the retur
   fireEvent.change(screen.getByLabelText("名称", { exact: true }), { target: { value: "第一次调整" } });
   fireEvent.click(screen.getByRole("button", { name: "保存配置", exact: true }));
   const retry = await screen.findByRole("button", { name: "重试本次操作" });
-  fireEvent.keyDown(document, { key: "Escape" });
+
   expect(screen.getByRole("dialog", { name: "编辑 Key 配置" })).toBe(drawer);
-  expect((screen.getByRole("button", { name: "关闭办理面板" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "关闭办理面板" }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(retry);
   await screen.findByText("配置已保存，Key 历史和预算记录继续保留。");
   expect(keys[0]).toBeTruthy();

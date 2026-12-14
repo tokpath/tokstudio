@@ -72,7 +72,7 @@ export function CustomerRequestResult({ requestID, resultURL, expiresAt, initial
   const downloadURL = customerRequestResultURL(requestID, resultURL);
   const initialImages = useMemo(() => previewImages(requestID, initial?.images), [requestID, initial?.images]);
   const inlineURL = customerRequestResultURL(requestID, initial?.result_url);
-  const hasInline = Boolean(initial?.text?.trim() || initialImages.length || initial?.vector_summary || playableMedia(initial, inlineURL));
+  const hasInline = Boolean(initial?.text?.trim() || initialImages.length || initial?.tool_calls?.length || initial?.vector_summary || playableMedia(initial, inlineURL));
   const shouldFetch = Boolean(downloadURL && !(Date.parse(expiresAt ?? "") <= Date.now()) && !hasInline && (initial || requested));
   const preview = useQuery({
     queryKey: ["request-result-preview", resourceViewerKey(session), requestID],
@@ -101,7 +101,7 @@ export function CustomerRequestResult({ requestID, resultURL, expiresAt, initial
   const media = playableMedia(result, mediaURL);
   const text = result?.text;
   const vectors = result?.vector_summary;
-  const hasPreview = Boolean(text?.trim() || images.length || media || vectors);
+  const hasPreview = Boolean(text?.trim() || images.length || media || result?.tool_calls?.length || vectors);
   const showDownload = downloadURL && !expired && !unavailable;
   const showGet = showDownload && !initial && !requested;
   const showRetry = showDownload && shouldFetch && preview.isError && !loading;
@@ -129,6 +129,14 @@ export function CustomerRequestResult({ requestID, resultURL, expiresAt, initial
     {message && <p role={showRetry ? "alert" : "status"} className={`text-sm ${showRetry ? "text-danger" : "text-ink-secondary"}`}>{message}</p>}
     {hasPreview && <div className="space-y-3">
       {text?.trim() && <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap break-words rounded-control bg-canvas-raised p-4 text-sm leading-7">{text}</pre>}
+      {!!result?.tool_calls?.length&&<section className="space-y-2">
+        <h4 className="text-sm font-medium">{t("工具调用")}</h4>
+        {result.tool_calls.map((call,i)=><div key={i} className="min-w-0 rounded-control bg-canvas-raised p-3">
+          <div className="flex flex-wrap items-baseline gap-x-2 break-all font-mono text-sm"><strong>{call.name}</strong><span className="text-xs text-ink-secondary">{call.id}</span></div>
+          <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words text-sm">{call.arguments}</pre>
+        </div>)}
+        <p className="text-xs text-ink-secondary">{t("仅展示模型请求的工具和参数，未执行工具。")}</p>
+      </section>}
       {images.length > 0 && <div className={images.length > 1 ? "grid gap-3 sm:grid-cols-2" : undefined}>
         {images.map((src, index) => <ResultImage key={index} src={src} index={index + 1} />)}
       </div>}

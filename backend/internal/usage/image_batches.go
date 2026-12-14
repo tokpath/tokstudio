@@ -96,9 +96,11 @@ func (s *Service) SubmitImageBatch(ctx context.Context, key Key, businessKey str
 		var existing ImageBatch
 		err = tx.Where("key_id=? AND business_key=?", key.ID, businessKey).Take(&existing).Error
 		if err == nil {
-			if existing.Fingerprint != batch.Fingerprint || existing.CustomerID != key.CustomerID || existing.BrandID != key.BrandID {
+			if existing.Fingerprint != batch.Fingerprint || existing.CustomerID != key.CustomerID {
 				return ErrConflict
 			}
+			// ReadImageBatch below checks the current or transferred brand
+			// before returning even a replay. Never create a second batch.
 			batch = existing
 			return nil
 		}
@@ -140,8 +142,16 @@ func (s *Service) SubmitImageBatch(ctx context.Context, key Key, businessKey str
 }
 
 func (s *Service) imageBatches(ctx context.Context, key Key) *gorm.DB {
+	// A batch is created atomically with at least one request. Check its
+	// first item for the original brand, and scope every item read below.
+	proof := s.DB.WithContext(ctx).Table("usage_image_batch_items i").Select("1").
+		Joins("JOIN usage_request_identities k ON k.id=i.request_id").
+		Joins("JOIN usage_requests r ON r.id=k.id AND r.accepted_at=k.accepted_at").
+		Scopes(KeyHistory(key.BrandID, key.CustomerID, key.ID)).
+		Where("i.batch_id=usage_image_batches.id AND i.position=0 AND r.brand_id=usage_image_batches.brand_id AND r.source=?", SourceAPI)
 	return s.DB.WithContext(ctx).Model(&ImageBatch{}).
-		Where("key_id=? AND customer_id=? AND brand_id=?", key.ID, key.CustomerID, key.BrandID)
+		Where("key_id=? AND customer_id=?", key.ID, key.CustomerID).
+		Where("(brand_id=? OR EXISTS (?))", key.BrandID, proof)
 }
 
 func (s *Service) ReadImageBatch(ctx context.Context, key Key, id string) (ImageBatch, error) {
@@ -152,7 +162,7 @@ func (s *Service) ReadImageBatch(ctx context.Context, key Key, id string) (Image
 	if err := s.imageBatches(ctx, key).Take(&batch, "id=?", id).Error; err != nil {
 		return batch, err
 	}
-	items, err := s.imageBatchItems(ctx, []string{batch.ID})
+	items, err := s.imageBatchItems(ctx, key, []string{batch.ID})
 	batch.Items = items[batch.ID]
 	return batch, err
 }
@@ -186,14 +196,14 @@ func (s *Service) ListImageBatches(ctx context.Context, key Key, cursor string, 
 	for i, batch := range rows {
 		ids[i] = batch.ID
 	}
-	items, err := s.imageBatchItems(ctx, ids)
+	items, err := s.imageBatchItems(ctx, key, ids)
 	for i := range rows {
 		rows[i].Items = items[rows[i].ID]
 	}
 	return rows, next, err
 }
 
-func (s *Service) imageBatchItems(ctx context.Context, ids []string) (map[string][]ImageBatchItem, error) {
+func (s *Service) imageBatchItems(ctx context.Context, key Key, ids []string) (map[string][]ImageBatchItem, error) {
 	items := make(map[string][]ImageBatchItem, len(ids))
 	if len(ids) == 0 {
 		return items, nil
@@ -203,7 +213,8 @@ func (s *Service) imageBatchItems(ctx context.Context, ids []string) (map[string
 		Select("i.*,r.status,r.reason,r.estimate_atg,r.charged_atg,r.completed_at").
 		Joins("JOIN usage_request_identities locator ON locator.id=i.request_id").
 		Joins("JOIN usage_requests r ON r.id=locator.id AND r.accepted_at=locator.accepted_at").
-		Where("i.batch_id IN ?", ids).Order("i.position").Scan(&rows).Error
+		Scopes(KeyHistory(key.BrandID, key.CustomerID, key.ID)).
+		Where("i.batch_id IN ? AND r.source=?", ids, SourceAPI).Order("i.position").Scan(&rows).Error
 	for _, row := range rows {
 		items[row.BatchID] = append(items[row.BatchID], row)
 	}

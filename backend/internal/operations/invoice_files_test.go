@@ -45,7 +45,7 @@ func invoicePDFFixture() []byte {
 func TestPrivateInvoiceFilesAndVoidReplacement(t *testing.T) { testPrivateInvoiceFiles(t, false) }
 
 func TestRefundReviewDoesNotPublishUnissuedInvoiceFiles(t *testing.T) {
-	s, actor, _, operator, customer := opsFixture(t)
+	s, actor, operator, customer := opsFixture(t)
 	basis := &invoiceBasis{value: ledger.FromInt64(10)}
 	s.Invoices = basis
 	ctx := t.Context()
@@ -78,7 +78,7 @@ func TestExternalS3PrivateInvoiceFilesAndVoidReplacement(t *testing.T) {
 	testPrivateInvoiceFiles(t, true)
 }
 func testPrivateInvoiceFiles(t *testing.T, realS3 bool) {
-	s, a, _, operator, customer := opsFixture(t)
+	s, a, operator, customer := opsFixture(t)
 	ctx := context.Background()
 	if realS3 {
 		store, e := objectstore.New(ctx, objectstore.Settings{Endpoint: os.Getenv("TOKENHUB_TEST_S3_ENDPOINT"), Region: "us-east-1", Bucket: os.Getenv("TOKENHUB_TEST_S3_BUCKET"), AccessKey: os.Getenv("TOKENHUB_TEST_S3_ACCESS_KEY"), SecretKey: os.Getenv("TOKENHUB_TEST_S3_SECRET_KEY"), ForcePathStyle: true})
@@ -150,7 +150,7 @@ func testPrivateInvoiceFiles(t *testing.T, realS3 bool) {
 }
 
 func TestInvoiceFileCanBeRemovedBeforeTheResultIsRegistered(t *testing.T) {
-	s, a, _, operator, customer := opsFixture(t)
+	s, a, operator, customer := opsFixture(t)
 	ctx := context.Background()
 	s.Invoices = &invoiceBasis{value: ledger.FromInt64(10)}
 	receipt := uuid.NewString()
@@ -208,7 +208,7 @@ func (b *delayedInvoiceBlobs) Put(ctx context.Context, key string, data []byte, 
 	return b.operationBlobs.Put(ctx, key, data, mime, at)
 }
 func TestInvoiceFileDeletedDuringUploadStaysRemoved(t *testing.T) {
-	s, a, _, operator, customer := opsFixture(t)
+	s, a, operator, customer := opsFixture(t)
 	ctx := context.Background()
 	s.Invoices = &invoiceBasis{value: ledger.FromInt64(10)}
 	inv, err := s.RequestInvoice(ctx, customer, operator, "invoice", []InvoiceLine{{OrderID: uuid.NewString()}}, InvoiceDetails{Title: "Buyer"})

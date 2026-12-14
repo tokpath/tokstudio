@@ -1,14 +1,18 @@
 package portal
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
 	"gorm.io/gorm"
@@ -47,17 +51,51 @@ func TestRetailCutoverPreservesAssetsAndChannel(t *testing.T) {
 		_, e := a.Ledger.MoveStock(ctx, tx, ch.Operator.ID, old.OwnerStaffID, "stock", "legacy", uuid.NewString(), "", ledger.MustDecimal("100"))
 		return e
 	}))
-	until := time.Now().Add(time.Hour)
 	for _, u := range []organization.RegistrationResult{r, direct} {
-		_, e := a.Ledger.IssueGrant(ctx, nil, ledger.GrantInput{OperatorID: u.Ownership.OperatorID, CustomerID: u.Customer.ID, OrderID: uuid.NewString(), BusinessKey: "legacy", ActorID: old.OwnerStaffID, Reason: "gift", Sources: []ledger.GrantSource{{Kind: "manual_gift", Amount: ledger.MustDecimal("14")}}, EffectiveAt: time.Now(), ExpiresAt: &until})
+		_, e := a.Ledger.IssueCredit(ctx, nil, ledger.CreditInput{OperatorID: u.Ownership.OperatorID, CustomerID: u.Customer.ID, ActorID: old.OwnerStaffID, BusinessKey: "legacy", Reason: "gift", SourceID: uuid.NewString(), Kind: "manual_gift", Amount: ledger.MustDecimal("14")})
 		must(e)
 	}
 	partnerKey, err := a.Usage.CreateKey(ctx, direct.Customer.ID, "direct-key", usage.KeyInput{Name: "direct", Period: "lifetime", Timezone: "UTC"})
 	must(err)
 	must(db.Exec("INSERT INTO organization_staff_memberships(id,operator_id,staff_id,role) VALUES(gen_random_uuid(),?,?,'owner')", ch.Operator.ID, old.OwnerStaffID).Error)
 	manager := managerKeyForPartnerTest(t, f, ch.Operator.ID)
+	link := map[string]any{"customer_id": direct.Customer.ID, "external_user_id": "legacy-client"}
+	bind := uuid.NewString()
+	for _, token := range []string{bind, bind, uuid.NewString()} {
+		res := partnerTestCall(t, f, manager, "customer.bindExternalId", token, link, 200)
+		if res["customer"].(map[string]any)["customer_id"] != direct.Customer.ID {
+			t.Fatal("binding replaced original customer")
+		}
+	}
+	link["external_user_id"] = "other-client"
+	if conflict := partnerTestCall(t, f, manager, "customer.bindExternalId", uuid.NewString(), link, 409); conflict["code"] != "conflict" {
+		t.Fatal("duplicate binding accepted")
+	}
+	link["customer_id"] = r.Customer.ID
+	partnerTestCall(t, f, manager, "customer.bindExternalId", uuid.NewString(), link, 404)
 	key, err := a.Usage.CreateKey(ctx, r.Customer.ID, "key", usage.KeyInput{Name: "before", Period: "lifetime", Timezone: "UTC"})
 	must(err)
+	// Include both supported sources and a deliberately unrelated brand.
+	var before time.Time
+	must(db.Raw("SELECT clock_timestamp()").Row().Scan(&before))
+	ids := []string{}
+	unrelated := uuid.NewString()
+	for i, source := range []usage.RequestSource{usage.SourceAPI, usage.SourcePlayground, usage.SourceAPI} {
+		brand := old.BrandID
+		if i == 2 {
+			brand = unrelated
+		}
+		id := uuid.NewString()
+		ids = append(ids, id)
+		must(db.Create(&usage.Request{ID: id, CustomerID: r.Customer.ID, OperatorID: old.OperatorID, BrandID: brand, OwnershipVersion: r.Ownership.Version, KeyID: key.Key.ID, Source: source, BusinessKey: id, Fingerprint: "cutover-history", ModelID: "archived", Operation: modelruntime.Chat, Status: "completed", AcceptedAt: before, CompletedAt: &before, UsageDeadline: before.Add(time.Minute), WindowStart: before, PriceSnapshot: json.RawMessage("{}"), Candidates: json.RawMessage("[]")}).Error)
+	}
+	batch := usage.ImageBatch{ID: uuid.NewString(), KeyID: key.Key.ID, CustomerID: r.Customer.ID, BrandID: old.BrandID, BusinessKey: uuid.NewString(), Fingerprint: "batch", ModelID: "archived", TaskName: "example", CreatedAt: before}
+	must(db.Create(&batch).Error)
+	must(db.Exec("INSERT INTO usage_image_batch_items(batch_id,custom_id,position,request_id) VALUES(?,?,0,?)", batch.ID, "first", ids[0]).Error)
+	wrong := batch
+	wrong.ID, wrong.BusinessKey, wrong.BrandID = uuid.NewString(), uuid.NewString(), unrelated
+	must(db.Create(&wrong).Error)
+	must(db.Exec("INSERT INTO usage_image_batch_items(batch_id,custom_id,position,request_id) VALUES(?,?,0,?)", wrong.ID, "other", ids[2]).Error)
 	policy, err := a.Incentives.SetPolicy(ctx, nil, old.OwnerStaffID, old.OperatorID, incentives.PolicyInput{
 		ThresholdATG: ledger.MustDecimal("50"), DirectRate: ledger.MustDecimal("0.05"),
 	})
@@ -87,8 +125,93 @@ func TestRetailCutoverPreservesAssetsAndChannel(t *testing.T) {
 	}
 	_, err = a.Organization.AuthenticateCredentials(ctx, nil, old.BrandID, "partner@example.test", "valid-test-password")
 	must(err)
-	_, err = a.Usage.AuthenticateKey(ctx, site.BrandID, key.Secret)
+	moved, err := a.Usage.AuthenticateKey(ctx, site.BrandID, key.Secret)
 	must(err)
+	page, err := a.openAPIUsage(ctx, openAPIUsageScope{BrandID: site.BrandID, CustomerID: r.Customer.ID, KeyID: key.Key.ID}, openAPIUsageParams{})
+	must(err)
+	items := page["items"].([]gin.H)
+	if len(items) != 2 {
+		t.Fatalf("expected two transferred requests, got %d", len(items))
+	}
+	for _, item := range items {
+		if item["model_request_id"] == ids[2] {
+			t.Fatal("unrelated brand leaked")
+		}
+	}
+	original, err := a.Usage.RequestForKey(ctx, moved, ids[0])
+	must(err)
+	if original.BrandID != old.BrandID || original.OperatorID != old.OperatorID {
+		t.Fatal("historical attribution overwritten")
+	}
+	if _, err := a.Usage.RequestForKey(ctx, moved, ids[2]); err == nil {
+		t.Fatal("unrelated request readable")
+	}
+	// The same migration proof is required on each browser path. An
+	// unrelated request with this very Key must not leak through totals,
+	// detail, downloads, or result recovery.
+	filter := usage.StatementFilter{Customer: r.Customer.ID, Brand: site.BrandID, From: before.Add(-time.Minute), Until: before.Add(time.Minute)}
+	statement, totals, err := a.Usage.CustomerStatement(ctx, filter)
+	must(err)
+	if len(statement) != 2 || totals.Requests != 2 {
+		t.Fatalf("customer statement after transfer: %d rows / %d totals", len(statement), totals.Requests)
+	}
+	for _, row := range statement {
+		if row.ID != ids[0] && row.ID != ids[1] {
+			t.Fatal("wrong request in customer statement")
+		}
+	}
+	for _, id := range ids[:2] {
+		v, err := a.Usage.CustomerRequest(ctx, r.Customer.ID, site.BrandID, id)
+		must(err)
+		if v.ID != id || v.BrandID != old.BrandID {
+			t.Fatal("incorrect customer attribution")
+		}
+	}
+	playback, err := a.Usage.GetPlaygroundRequest(ctx, r.Customer.ID, site.BrandID, key.Key.ID, ids[1])
+	must(err)
+	if playback.ID != ids[1] {
+		t.Fatal("lost transferred playground request")
+	}
+	assertHidden := func(err error) {
+		t.Helper()
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("unrelated or unproven request returned: %v", err)
+		}
+	}
+	_, err = a.Usage.CustomerRequest(ctx, r.Customer.ID, site.BrandID, ids[2])
+	assertHidden(err)
+	_, err = a.Usage.CustomerRequest(ctx, direct.Customer.ID, site.BrandID, ids[0])
+	assertHidden(err)
+	// The same mailbox can legitimately exist in another brand. Only the
+	// original customer owns this history, even on the original domain.
+	email := "retail@example.test"
+	var other organization.RegistrationResult
+	must(db.Transaction(func(tx *gorm.DB) error {
+		var e error
+		other, e = a.Organization.CreatePartnerCustomer(ctx, tx, ch.Operator.ID, old.OwnerStaffID, uuid.NewString(), "Other account", &email, nil)
+		return e
+	}))
+	if other.Customer.ID == r.Customer.ID || other.Customer.BrandID != old.BrandID {
+		t.Fatal("same email was merged across independent brands")
+	}
+	_, err = a.Usage.CustomerRequest(ctx, other.Customer.ID, old.BrandID, ids[0])
+	assertHidden(err)
+	_, err = a.Usage.GetPlaygroundRequest(ctx, r.Customer.ID, site.BrandID, partnerKey.Key.ID, ids[1])
+	assertHidden(err)
+	_, _, _, err = a.Usage.ReadCustomerResultPreview(ctx, r.Customer.ID, site.BrandID, ids[2])
+	assertHidden(err)
+	_, err = a.Usage.ReadCustomerResult(ctx, r.Customer.ID, site.BrandID, ids[2])
+	assertHidden(err)
+	list, _, err := a.Usage.ListImageBatches(ctx, moved, "", 10)
+	must(err)
+	if len(list) != 1 || len(list[0].Items) != 1 || list[0].Items[0].RequestID != ids[0] {
+		t.Fatal("historical batch missing after transfer")
+	}
+	_, err = a.Usage.ReadImageBatch(ctx, moved, wrong.ID)
+	assertHidden(err)
+	_, err = a.Usage.ReadImageBatch(ctx, partnerKey.Key, batch.ID)
+	assertHidden(err)
+	t.Log("cutover history: 1 API + 1 playground in browser, API and detail, unrelated brand denied for detail, preview and raw result")
 	stock, e := a.ATG.Stock(ctx, nil, ch.Operator.ID)
 	must(e)
 	if stock.Available.String() != "86" {
@@ -99,13 +222,10 @@ func TestRetailCutoverPreservesAssetsAndChannel(t *testing.T) {
 	if balance.Available().String() != "14" {
 		t.Fatal(balance)
 	}
-	var n int64
-	must(db.Table("ledger_grants").Where("expires_at IS NOT NULL").Count(&n).Error)
-	if n != 0 {
-		t.Fatal("unspent credits retained an expiry")
+	if balance.Purpose != ledger.OrdinaryATGAccountPurpose {
+		t.Fatal("expected a permanent ordinary balance")
 	}
-	m, err := ledger.RequireMonetary(ctx, db)
-	must(err)
+
 	a.Retail = site
 	a.Config.InternalHost = "inner.example.test"
 	a.Config.LegacyPartnerHost = true
@@ -129,6 +249,11 @@ func TestRetailCutoverPreservesAssetsAndChannel(t *testing.T) {
 	}
 	checkHost(a.Config.OfficialHost, key.Secret, 200)
 	checkHost(a.Config.InternalHost, key.Secret, 401)
+	_, err = a.Usage.SetKeyState(ctx, r.Customer.ID, moved.ID, "disabled", moved.Version)
+	must(err)
+	openCall(t, f, a.Config.OfficialHost)("GET", "/v1/usage", key.Secret, "", nil, 401)
+	_, err = a.Usage.CustomerRequest(ctx, r.Customer.ID, site.BrandID, ids[0])
+	must(err)
 	for _, secret := range []string{partnerKey.Secret, manager} {
 		a.Config.LegacyPartnerHost = true
 		checkHost(a.Config.OfficialHost, secret, 200)
@@ -138,7 +263,9 @@ func TestRetailCutoverPreservesAssetsAndChannel(t *testing.T) {
 		checkHost(a.Config.OfficialHost, secret, 401)
 		checkHost(a.Config.InternalHost, secret, 200)
 	}
-	if m.Currency != "USD" || m.AtgPerUnit.String() != "100" {
-		t.Fatal(m)
+	a.Config.LegacyPartnerHost = true
+	checkPartnerTransition(t, f, ch.Operator.ID, direct.Customer.ID, manager, partnerKey.Secret)
+	if db.Migrator().HasTable("ledger_monetary_settings") {
+		t.Fatal("mutable base conversion retained")
 	}
 }

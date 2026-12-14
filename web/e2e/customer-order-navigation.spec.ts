@@ -2,17 +2,19 @@ import {expect,test,type Page} from "@playwright/test";
 const brand={id:"brand",name:"TokPath",api_base_url:"https://test.example/v1",theme:{}};
 const operator={id:"oem",name:"零售",kind:"oem",brand_id:brand.id};
 const base="/api/v1/me/atg";
+const method={id:"bank",name:"银行转账",provider:"offline",enabled:true,currencies:["USD","CNY"],instructions:"向测试账户转账"};
 const preview={
+  provider:method.provider,method_id:method.id,method_name:method.name,
   currency:"CNY",rate:"7.2",rate_date:"2026-12-01",quantity:"100",amount:"6.48",paid_atg:"90",
   tier_subtotal:"90",concession:"0",
   segments:[{quantity:"50",rate:"1",subtotal:"50"},{quantity:"50",rate:"0.8",subtotal:"40"}],
   token:"test-only-quote",instructions:"向测试账户转账",
 };
-const terms={currencies:["USD","CNY"],tiers:[{after_atg:"50",rate:"0.8"}],withdrawal_minimum:"0",open:true,offers:[],atg_per_usd:100};
+const terms={methods:[method],currencies:["USD","CNY"],tiers:[{after_atg:"50",rate:"0.8"}],withdrawal_minimum:"0",open:true,offers:[],atg_per_usd:100};
 async function customerAPI(page:Page,expired=false) {
   const now=Date.now();
   const created=expired ? now-15*60_000-1 : now-5000;
-  const order={...preview,quote:{...preview,valid_until:new Date(now+120_000).toISOString()},customer_id:"customer",status:"pending",id:"synthetic-order",created_at:new Date(created).toISOString(),expires_at:new Date(created+15*60_000).toISOString()};
+  const order={...preview,quote:{...preview,valid_until:new Date(now+120_000).toISOString()},customer_id:"customer",status:"pending",payment_status:"unpaid",delivery_status:expired?"closed":"waiting",id:"synthetic-order",created_at:new Date(created).toISOString(),expires_at:new Date(created+15*60_000).toISOString()};
   const attempts:Array<{key:string;body:unknown}>=[];
   const quotes:unknown[]=[];
   await page.route("**/api/v1/**",async route=>{
@@ -21,7 +23,7 @@ async function customerAPI(page:Page,expired=false) {
     let data:unknown={items:[],has_more:false};
     if(path==="/api/v1/public/context")data={brand,operator,theme:{},availability:[]};
     if(path==="/api/v1/auth/me")data={kind:"customer",customer:{id:"customer",email:"demo@test.example",display_name:"验收"},brand,operator,csrf_token:"synthetic-token"};
-    if(path==="/api/v1/me/credits")data={customer_atg:{available:"20",held:"0",purchased_remaining:"20",gift_remaining:"0",converted_remaining:"0",external_remaining:"0"},commission_atg:{balance:"0",available:"0",held:"0"}};
+    if(path==="/api/v1/me/credits")data={customer_atg:{available:order.status==="completed"?"120":"20",held:"0",ordinary_remaining: order.status==="completed"?"120":"20",external_remaining:"0"},commission_atg:{settled:"0",balance:"0",available:"0",held:"0"}};
     if(path===base+"/terms")data=terms;
     if(path===base+"/quote"){quotes.push(req.postDataJSON());data=order.quote}
     if(path===base+"/orders"){
@@ -43,7 +45,6 @@ test("ATG and currency inputs share one authoritative marginal quote. A failed r
   await page.goto("/workspace/buy");
   await page.getByLabel("付款币种").selectOption("CNY");
   await page.getByLabel(/^购买数量/).fill("100");
-  await page.getByRole("button",{name:"查看报价"}).click();
   const confirm=page.getByRole("button",{name:"确认下单"});
   await expect(confirm).toBeVisible();
   await expect(page.getByText("下单后请在 15 分钟内完成付款。ATG 到账后永久有效，不支持退款。")).toBeVisible();
@@ -52,9 +53,8 @@ test("ATG and currency inputs share one authoritative marginal quote. A failed r
   await page.getByRole("button",{name:"按付款金额"}).click();
   await expect(confirm).toHaveCount(0);
   await page.getByLabel(/^付款金额/).fill("6.48");
-  await page.getByRole("button",{name:"查看报价"}).click();
   await expect(confirm).toBeVisible();
-  expect(quotes).toEqual([{quantity:"100",currency:"CNY",campaign_id:""},{amount:"6.48",currency:"CNY",campaign_id:""}]);
+  expect(quotes).toEqual([{method_id:method.id,quantity:"100",currency:"CNY",campaign_id:""},{method_id:method.id,amount:"6.48",currency:"CNY",campaign_id:""}]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({path:info.outputPath("mobile-checkout.png"),fullPage:true});
   await confirm.click();
@@ -63,6 +63,9 @@ test("ATG and currency inputs share one authoritative marginal quote. A failed r
   await page.getByRole("button",{name:"重试本次操作",exact:true}).click();
   await expect(page.getByRole("dialog")).toContainText(preview.instructions);
   await expect(page.getByRole("dialog")).toContainText("请在下单后 15 分钟内完成付款。");
+  await expect(page).toHaveURL(/buy\?record=synthetic-order/);
+  await page.reload();
+  await expect(page.getByRole("dialog")).toContainText(preview.instructions);
   expect(attempts).toHaveLength(2);
   expect(attempts[0]).toEqual(attempts[1]);
   expect(attempts[0].key).toHaveLength(36);
@@ -85,5 +88,23 @@ test("expired orders retain price and terms across reload but no payment details
   await expect(panel.getByRole("button",{name:/退款|付款/})).toHaveCount(0);
   await panel.getByRole("link",{name:/重新/}).click();
   await expect(page).toHaveURL(/workspace\/buy$/);
+  expect(attempts).toHaveLength(0);
+});
+
+test("a payment confirmation hides pay actions and delivery refreshes the balance and list",async({page})=>{
+  const {order,attempts}=await customerAPI(page);
+  order.payment_status="paid";
+  order.delivery_status="processing";
+  await page.goto("/workspace/orders?record=synthetic-order");
+  const panel=page.getByRole("dialog");
+  await expect(panel).toContainText("已确认收款");
+  await expect(panel.getByText(preview.instructions)).toHaveCount(0);
+  await expect(panel.getByRole("button",{name:/关闭未付款|重新付款/})).toHaveCount(0);
+  Object.assign(order,{status:"completed",delivery_status:"delivered",completed_at:new Date().toISOString()});
+  await panel.getByRole("button",{name:"刷新状态"}).click();
+  await expect(panel).toContainText("已到账");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("link",{name:"120 ATG",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:/synthetic-order/})).toContainText("已到账");
   expect(attempts).toHaveLength(0);
 });

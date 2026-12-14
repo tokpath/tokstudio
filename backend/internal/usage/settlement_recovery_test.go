@@ -30,7 +30,7 @@ func interruptSettlement(t *testing.T, db *gorm.DB) {
 	}
 }
 
-func TestPostgresStreamSettlementRecoversOnlyTimelyDeliveredContent(t *testing.T) {
+func TestPostgresStreamSettlementRecoversTimelyUpstreamUsage(t *testing.T) {
 	for _, sample := range []struct {
 		name, frame string
 		disconnect  bool
@@ -38,8 +38,8 @@ func TestPostgresStreamSettlementRecoversOnlyTimelyDeliveredContent(t *testing.T
 		wantCharge  bool
 	}{
 		{name: "delivered output", frame: `{"choices":[{"delta":{"content":"answer"}}]}`, wantCharge: true},
-		{name: "delivery failed", frame: `{"choices":[{"delta":{"content":"answer"}}]}`, disconnect: true},
-		{name: "metadata only", frame: `{"choices":[{"delta":{"role":"assistant"}}]}`},
+		{name: "delivery failed", frame: `{"choices":[{"delta":{"content":"answer"}}]}`, disconnect: true, wantCharge: true},
+		{name: "metadata only", frame: `{"choices":[{"delta":{"role":"assistant"}}]}`, wantCharge: true},
 		{name: "late usage", frame: `{"choices":[{"delta":{"content":"answer"}}]}`, late: true},
 	} {
 		t.Run(sample.name, func(t *testing.T) {
@@ -127,13 +127,13 @@ func TestPostgresDefiniteMeteredRejectionReleasesImmediately(t *testing.T) {
 	if !errors.As(err, &failure) || out.Request.Status != "failed" || out.Request.Reason != "rate_limited" {
 		t.Fatalf("definite refusal was kept pending: %s %s %v", out.Request.Status, out.Request.Reason, err)
 	}
-	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Now())
+	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
 	if err != nil || !budget.HeldATG.IsZero() || !budget.SpentATG.IsZero() {
 		t.Fatalf("rejection retained a budget hold: %+v %v", budget, err)
 	}
 }
 
-func TestPostgresProviderFailureClosesOnlyUnmeteredRequests(t *testing.T) {
+func TestPostgresProviderFailureSettlesOnlyVerifiedUsage(t *testing.T) {
 	for _, sample := range []struct {
 		name, wantStatus string
 		stream, image    bool
@@ -147,7 +147,7 @@ func TestPostgresProviderFailureClosesOnlyUnmeteredRequests(t *testing.T) {
 		{name: "sync image", wantStatus: "failed", providerError: true, image: true},
 		{name: "async image", wantStatus: "failed", providerError: true, image: true, async: true},
 		{name: "video submission", wantStatus: "failed", providerError: true, video: true},
-		{name: "metered stream interruption", wantStatus: "completed", providerError: true, stream: true, metered: measured("12", "5")},
+		{name: "metered stream interruption", wantStatus: "failed", providerError: true, stream: true, metered: measured("12", "5")},
 		{name: "partially metered interruption", wantStatus: "failed", providerError: true, stream: true, metered: modelruntime.Usage{
 			Measurements: []modelruntime.Measurement{{Component: "input", Unit: "token", Quantity: "12"}},
 		}},
@@ -207,17 +207,18 @@ func TestPostgresProviderFailureClosesOnlyUnmeteredRequests(t *testing.T) {
 			if result.Status != sample.wantStatus || calls != 1 {
 				t.Fatalf("status %q, calls %d", result.Status, calls)
 			}
-			budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Now())
+			budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
 			if err != nil || !budget.HeldATG.IsZero() {
 				t.Fatalf("unexpected remaining reservation: %+v, %v", budget, err)
 			}
 			var attempt AttemptRecord
-			if err = f.db.First(&attempt, "request_id=?", result.ID).Error; err != nil ||
-				attempt.CostStatus != "manual" {
-				t.Fatalf("unexpected automatic costing: %s, %v", attempt.CostStatus, err)
+			if err = f.db.First(&attempt, "request_id=?", result.ID).Error; err != nil || attempt.CompletedAt == nil {
+				t.Fatalf("attempt outcome missing: %v", err)
 			}
-			switch sample.wantStatus {
-			case "failed":
+			if result.Reason == "" {
+				t.Fatal("lost upstream error code")
+			}
+			if !sample.metered.Reliable {
 				if result.CompletedAt == nil || !result.CompletedAt.Before(result.UsageDeadline) || !result.ChargedATG.IsZero() {
 					t.Fatalf("unmetered provider failure did not close before its deadline: %+v", result)
 				}
@@ -225,8 +226,8 @@ func TestPostgresProviderFailureClosesOnlyUnmeteredRequests(t *testing.T) {
 				if err != nil || late.Status != "failed" || !late.ChargedATG.IsZero() {
 					t.Fatalf("late usage changed a closed request: %+v, %v", late, err)
 				}
-			case "completed":
-				if result.ChargedATG.String() != "0.017" {
+			} else {
+				if budget.SpentATG.String() != "0.017" || result.ChargedATG.String() != "0.017" {
 					t.Fatalf("verified partial execution was not charged: %s ATG", result.ChargedATG)
 				}
 			}
@@ -283,7 +284,7 @@ func TestPostgresVideoLookupFailureKeepsOriginalTaskUntilItFails(t *testing.T) {
 	if err = f.db.First(&attempt, "request_id=?", requestID).Error; err != nil || attempt.State != "submitted" || attempt.TaskID != taskID {
 		t.Fatalf("lookup failure changed the original attempt: %+v, %v", attempt, err)
 	}
-	pendingBudget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Now())
+	pendingBudget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
 	if err != nil || pendingBudget.HeldATG.IsZero() {
 		t.Fatalf("active video lost its reservation: %+v, %v", pendingBudget, err)
 	}
@@ -320,8 +321,30 @@ func TestPostgresVideoLookupFailureKeepsOriginalTaskUntilItFails(t *testing.T) {
 	if err != nil || again.Status != "failed" || !again.ChargedATG.IsZero() || submissions.Load() != 1 || lookups.Load() != 3 {
 		t.Fatalf("failed task changed or repeated: %s, %d submissions, %d lookups, %v", again.Status, submissions.Load(), lookups.Load(), err)
 	}
-	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Now())
+	budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
 	if err != nil || !budget.HeldATG.IsZero() || !budget.SpentATG.IsZero() {
 		t.Fatalf("failed task changed available credits: %+v, %v", budget, err)
+	}
+}
+
+func TestChargedFailureSurvivesInterruption(t *testing.T) {
+	f := setup(t, "100", nil)
+	interruptSettlement(t, f.db)
+	f.s.Runtime = testRuntimeFunc(func(context.Context, modelruntime.Attempt, modelruntime.Request, modelruntime.Emit) (modelruntime.Result, error) {
+		return modelruntime.Result{State: "failed", ProviderError: true, ProviderStatus: 502, ErrorCode: "upstream_error", Usage: measured("150", "50")}, &modelruntime.UpstreamFailure{Status: 502}
+	})
+	out, err := f.s.Execute(f.ctx, f.key.Key, "failure-recovery", request(t, false), nil)
+	if !errors.Is(err, errInterruptedSettlement) {
+		t.Fatal(err)
+	}
+	for range 2 {
+		done, err := f.s.ReconcileSettlement(f.ctx, out.Request.ID)
+		if err != nil || done.Status != "failed" || done.Reason != "upstream_error" || done.ChargedATG.String() != "0.2" {
+			t.Fatal(done.Status, done.Reason, done.ChargedATG, err)
+		}
+		budget, err := f.s.KeyBudget(f.ctx, nil, f.key.Key, time.Time{})
+		if err != nil || budget.SpentATG.String() != "0.2" || !budget.HeldATG.IsZero() {
+			t.Fatal(budget, err)
+		}
 	}
 }

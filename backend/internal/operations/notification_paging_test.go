@@ -7,7 +7,7 @@ import (
 )
 
 func TestNotificationSummariesAreBoundedAndPersonalDetailsRemainPrivate(t *testing.T) {
-	s, auth, _, operator, _ := opsFixture(t)
+	s, auth, operator, _ := opsFixture(t)
 	s.Recipients = operationRecipients{operator: operator, customer: auth.actor}
 	for i := 0; i < 65; i++ {
 		for _, recipient := range []string{auth.actor, uuid.NewString()} {
@@ -19,9 +19,7 @@ func TestNotificationSummariesAreBoundedAndPersonalDetailsRemainPrivate(t *testi
 			if err := s.DB.Create(&n).Error; err != nil {
 				t.Fatal(err)
 			}
-			if err := s.DB.Table("operations_deliveries").Create(map[string]any{"notification_id": n.ID, "message_ciphertext": "fixture", "state": "pending", "next_attempt_at": time.Now(), "error_code": ""}).Error; err != nil {
-				t.Fatal(err)
-			}
+
 		}
 	}
 	personal, groups, _, err := s.ListNotificationGroups(t.Context(), auth.actor, operator, "", "", "", 1)

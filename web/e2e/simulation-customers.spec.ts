@@ -1,5 +1,5 @@
 import {test,expect} from "@playwright/test";
-import {login,post,get,emailCode} from "./acceptance-helpers";
+import {login,post,get,emailCode,mobileScreen,noPageOverflow} from "./acceptance-helpers";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 
@@ -15,7 +15,7 @@ test("new customer uses emailed registration and recovery codes and preserves th
   await sponsor.close();
   const f={new_password:"Synthet1c-customer",operator_id:root.oem_id};
   const email=`visitor-${randomUUID().slice(0,12)}@frontend.test`;
-  const context = await browser.newContext({ locale: "zh-CN" }); const page = await context.newPage();
+  const context = await browser.newContext({ locale: "zh-CN", ...mobileScreen }); const page = await context.newPage();
   page.setDefaultTimeout(12_000);
   try {
     await page.goto("/register?invite=INVALID-SYNTHETIC-CODE");
@@ -26,7 +26,8 @@ test("new customer uses emailed registration and recovery codes and preserves th
     await page.getByLabel("邮箱", { exact: true }).fill(email);
     await page.getByLabel("密码", { exact: true }).fill(f.new_password);
     const registration = page.waitForResponse(response => response.url().endsWith("/api/v1/auth/registrations") && response.request().method() === "POST");
-    await page.getByRole("button", { name: "确认归属并发送验证码", exact: true }).click();
+    await noPageOverflow(page);
+    await page.getByRole("button", { name: "确认归属并发送验证码", exact: true }).tap();
     const registered = await registration;
     expect(registered.status()).toBe(200);
     const { registration_id } = await registered.json();
@@ -62,6 +63,7 @@ test("new customer uses emailed registration and recovery codes and preserves th
     expect(referral).toMatchObject({paid_atg:"0",qualified:false});
     const duplicate=await post(page,"/auth/registrations",{email,password:f.new_password,display_name:"不得重复注册",invite_code:invitation.invite_code});
     expect([400,403,409]).toContain(duplicate.status());
+    await noPageOverflow(page);
     await page.screenshot({ path: testInfo.outputPath("registered-ordinary-customer.png"), fullPage: true });
     await testInfo.attach("registration-facts", { body: JSON.stringify({ customer_id: me.customer.id, operator_id: me.operator.id, verified_twice_without_duplicate: true, reset_with_email_code: true, duplicate_cross_channel_status: duplicate.status() }), contentType: "application/json" });
   } finally { await context.close(); }

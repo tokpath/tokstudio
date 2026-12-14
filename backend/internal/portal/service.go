@@ -38,7 +38,7 @@ import (
 	"gorm.io/gorm"
 )
 
-//go:embed migrate/*.sql
+//go:embed migrate/*.sql transition/*.sql
 var migrations embed.FS
 
 func Migrations() (string, fs.FS) { f, _ := fs.Sub(migrations, "migrate"); return "portal", f }
@@ -63,6 +63,10 @@ func AllMigrations() []db.ModuleMigrations {
 	add(remediation.Migrations())
 	add(Migrations())
 	add(atg.Migrations())
+	// Cross-module retirement is intentionally last. Previously applied
+	// migrations remain verifiable for both fresh and upgraded installations.
+	next, _ := fs.Sub(migrations, "transition")
+	add("transition", next)
 	return out
 }
 
@@ -152,7 +156,6 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 		a.ObjectStore = store
 	}
 	a.Organization = organization.New(gdb)
-	a.Organization.SetMonetaryReadiness(func(ctx context.Context, tx *gorm.DB) error { _, e := ledger.RequireMonetary(ctx, tx); return e })
 	if err := a.Organization.AdoptOfficialGoogleEnv(ctx, a.storefrontBrand(), c.AppKey, c.GoogleClientID, c.GoogleClientSecret, c.GoogleRedirect); err != nil {
 		return nil, err
 	}
@@ -174,12 +177,11 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 		PlatformOperatorID: a.Installation.OperatorID, EncryptionKey: c.AppKey,
 	}
 	a.Incentives = incentives.New(gdb)
-	a.Incentives.SetMonetaryReadiness(func(ctx context.Context, tx *gorm.DB) error { _, e := ledger.RequireMonetary(ctx, tx); return e })
 
 	a.Jobs = jobs.New(gdb)
 	a.Mail = mail.NewService(gdb, c.AppKey, mail.SMTPOptions{Host: c.SMTPHost, Port: c.SMTPPort, Username: c.SMTPUsername, Password: c.SMTPPassword, From: c.SMTPFrom, Security: c.SMTPSecurity, Production: c.IsProduction()}, a.Installation.BrandID)
 	a.Payments = &payments.Service{DB: gdb, FXTransport: payments.NewTransport(c.TestLoopback)}
-	a.ATG = &atg.Service{DB: gdb, Ledger: a.Ledger, Organization: a.Organization, Incentives: a.Incentives, Rates: a.Payments, Secret: c.AppKey}
+	a.ATG = &atg.Service{DB: gdb, Ledger: a.Ledger, Organization: a.Organization, Incentives: a.Incentives, Rates: payments.NewLiveRates(c.LiveFXKey, a.Payments.FXTransport), Secret: c.AppKey}
 	a.Incentives.SetRegistrationCoverage(a.ATG)
 	runtime, err := modelruntime.NewBifrost(ctx, modelruntime.BifrostConfig{AllowTestLoopback: c.TestLoopback, Providers: []string{"openai", "anthropic", "gemini", "openrouter", "elevenlabs"}, Credentials: a.Catalog, EndpointGuard: a.guardEndpoint, ResourceGuard: a.guardResource})
 	if err != nil {
@@ -188,7 +190,7 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 	a.Runtime = runtime
 	a.Usage = usage.New(gdb, usage.Dependencies{Ledger: a.Ledger, Organization: a.Organization, Catalog: a.Catalog, Runtime: runtime, EncryptionKey: c.AppKey, ResultStore: a.ObjectStore, ResponseReplayCache: a.Redis, AdmissionLimiter: usage.RedisLimiter{Client: a.Redis}})
 	a.Catalog.SupplierDeletionPendingRequests = a.Usage.SupplierDeletionPendingRequests
-	a.Operations = &operations.Service{DB: gdb, EncryptionKey: c.AppKey, Authorize: a.Organization, Recipients: recipientDirectory{a}, Mail: a.Mail, Source: operations.DomainSource{Ledger: a.Ledger, Usage: a.Usage}, Results: a.Usage, InvoiceStore: a.ObjectStore, ExportStore: a.ObjectStore}
+	a.Operations = &operations.Service{DB: gdb, EncryptionKey: c.AppKey, Authorize: a.Organization, Recipients: recipientDirectory{a}, Source: operations.DomainSource{Ledger: a.Ledger, Usage: a.Usage}, Results: a.Usage, InvoiceStore: a.ObjectStore, ExportStore: a.ObjectStore}
 	a.Operations.Restrictions = a.Organization
 	a.Remediation = remediation.New(gdb, remediation.Dependencies{Organization: a.Organization, Ledger: a.Ledger, Incentives: a.Incentives})
 	a.Organization.SetOperatorExitChecker(a.Remediation)

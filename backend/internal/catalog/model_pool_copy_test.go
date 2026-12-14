@@ -173,3 +173,123 @@ func TestPostgresCopyModelPoolCopiesOnlyCurrentTechnicalConfiguration(t *testing
 	}
 	assertCount(0, "tokenhub_official_model_prices", "public_model_id = ?", futureOnly.ID)
 }
+
+func TestForwardingOnResolvedPoolRoutes(t *testing.T) {
+	store := newCommerceTestStore(t)
+	ctx, actor := t.Context(), "platform"
+	seedCommerceModel(t, store)
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	fresh, e := store.SaveModelPool(ctx, actor, ModelPool{Name: "New"}, 0)
+	must(e)
+	if fresh.Forwarding != ForwardStandard {
+		t.Fatalf("new pool defaults to %q", fresh.Forwarding)
+	}
+	update := func(id, mode string) {
+		t.Helper()
+		p, e := store.ModelPool(ctx, id)
+		must(e)
+		p.Forwarding = mode
+		_, e = store.SaveModelPool(ctx, actor, p, p.Version)
+		must(e)
+	}
+	controller, now, _ := testController(t, store, actor)
+	override := func(id, mode string) {
+		t.Helper()
+		model, e := store.ResolvePoolModel(ctx, id, "model")
+		must(e)
+		prior := model.Forwarding
+		model.Forwarding = mode
+		effective := now.Add(2 * time.Minute).Truncate(time.Microsecond)
+		_, e = controller.SchedulePublicModel(ctx, actor, model, model.Version, effective, "test model forwarding")
+		must(e)
+		pending, e := store.ResolvePoolModel(ctx, id, "model")
+		must(e)
+		if pending.Forwarding != prior {
+			t.Fatal("model override applied early")
+		}
+		*now = effective
+		_, e = controller.Run(ctx, 20)
+		must(e)
+	}
+	check := func(id string, direct bool) string {
+		t.Helper()
+		model, e := store.ResolvePoolModel(ctx, id, "model")
+		must(e)
+		routes, e := store.eligibleUpstreams(ctx, model, false)
+		must(e)
+		if len(routes) != 1 || routes[0].Direct != direct || routes[0].PublicModelID != model.ID {
+			t.Fatalf("wrong effective mode for %s, model override %q, want direct=%v; got %d routes", id, model.Forwarding, direct, len(routes))
+		}
+		return routes[0].ID
+	}
+	update(DefaultModelPoolID, ForwardDirect)
+	original := check(DefaultModelPoolID, true)
+	override(DefaultModelPoolID, ForwardStandard)
+	check(DefaultModelPoolID, false)
+	clone, e := store.CopyModelPool(ctx, actor, DefaultModelPoolID, "Clone", "")
+	must(e)
+	if clone.Forwarding != ForwardDirect || check(clone.ID, false) == original {
+		t.Fatal("technical copy lost the pool default or shared a route")
+	}
+	override(clone.ID, ForwardInherit)
+	check(clone.ID, true)
+	check(DefaultModelPoolID, false)
+	update(clone.ID, ForwardStandard)
+	check(clone.ID, false)
+	override(clone.ID, ForwardDirect)
+	check(clone.ID, true)
+	override(DefaultModelPoolID, ForwardInherit)
+	if check(DefaultModelPoolID, true) != original {
+		t.Fatal("changed route identity")
+	}
+	t.Log("new=standard; direct pool overridden to standard; clone inherited independently; direct model over standard; original ID preserved")
+}
+
+func TestPoolGroupsFilterAndRenameWithoutChangingAccess(t *testing.T) {
+	s, ctx := newCommerceTestStore(t), t.Context()
+	newPool := func(group, name string) ModelPool {
+		t.Helper()
+		p, err := s.SaveModelPool(ctx, "platform", ModelPool{Name: name, GroupName: group, Description: "Sample " + name}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	b, a := newPool("Fast", "Bravo"), newPool("Fast", "Alpha")
+	newPool("Other", "Zulu")
+	if err := s.SetPoolAuthorization(ctx, "platform", "oem", b.ID, true, 0); err != nil {
+		t.Fatal(err)
+	}
+	page := func(operator, query, cursor string, n int) []ModelPoolSummary {
+		t.Helper()
+		items, err := s.ModelPoolSummaries(ctx, operator, "", "", query, cursor, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return items
+	}
+	first, next := page("platform", "FAST", "", 1), page("platform", "fast", a.ID, 1)
+	if len(first) != 1 || len(next) != 1 || first[0].ID != a.ID || next[0].ID != b.ID {
+		t.Fatal("wrong group order", first, next)
+	}
+	a.GroupName = "Other"
+	if _, err := s.UpdatePool(ctx, "platform", a, a.Version, true); !errors.Is(err, ErrCatalogVersion) {
+		t.Fatal("unexpected merge", err)
+	}
+	a.GroupName = "Renamed"
+	if _, err := s.UpdatePool(ctx, "platform", a, a.Version, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveModelPool(ctx, "platform", b, b.Version); !errors.Is(err, ErrCatalogVersion) {
+		t.Fatal("stale write replaced group", err)
+	}
+	visible := page("oem", "renamed", "", 10)
+	if len(page("platform", "Fast", "", 10)) != 0 || len(page("platform", "renamed", "", 10)) != 2 || len(visible) != 1 || visible[0].ID != b.ID || visible[0].Description != b.Description {
+		t.Fatal("classification changed access or metadata", visible)
+	}
+}

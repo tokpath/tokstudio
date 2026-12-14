@@ -62,7 +62,7 @@ func (s *Service) ApplyChannelTakeoverOwnership(ctx context.Context, tx *gorm.DB
 			out = append(out, Ownership(next))
 		}
 		// Existing settlement remains open; new channel business is stopped.
-		if err = tx.Model(&businessRow{}).Where("operator_id=?", channel.ID).Updates(map[string]any{"registration": false, "new_purchase": false, "renewal": false, "model_usage": false, "activity": false, "version": gorm.Expr("version+1"), "updated_at": now}).Error; err != nil {
+		if err = tx.Model(&businessRow{}).Where("operator_id=?", channel.ID).Updates(map[string]any{"registration": false, "new_purchase": false, "model_usage": false, "activity": false, "version": gorm.Expr("version+1"), "updated_at": now}).Error; err != nil {
 			return err
 		}
 		return s.event(tx, channel.ID, "", "channel.ownership_taken_over", in.EvidenceReference, map[string]any{"to_operator_id": in.BrandOwnerOperatorID, "customers": len(rows)})

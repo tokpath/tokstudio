@@ -81,7 +81,7 @@ it("translates trusted system notifications and preserves authored broadcasts wi
     fireEvent.click(screen.getByRole("button", { name: locale, exact: true }));
     expect(screen.getByText(translate(locale, "订单已建立"))).toBeTruthy();
     expect(screen.getByText(translate(locale, "服务额度已到账，可以开始使用。"))).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "通知", exact: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /通知\s*名称/ }).getAttribute("aria-haspopup")).toBe("dialog");
     expect(screen.getByText("名称")).toBeTruthy();
   }
 });

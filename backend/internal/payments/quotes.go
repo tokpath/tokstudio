@@ -15,8 +15,7 @@ import (
 
 var ErrQuoteUnavailable = errors.New("payment currency quote unavailable")
 
-// PaymentQuote prices one payment. It never rewrites asset balances, upstream
-// costs, or accounting currency. The original receipt remains original money.
+// Service caches daily references solely for official catalog price imports.
 type Service struct {
 	DB          *gorm.DB
 	FXTransport *Transport
@@ -47,23 +46,6 @@ func (r fxRateRow) usableAt(now time.Time) bool {
 	return r.Rate.Sign() > 0 && now.Sub(r.FetchedAt) < 24*time.Hour && now.Sub(r.RateDate) < 7*24*time.Hour
 }
 
-// LatestRate is used at checkout and withdrawal only. A successful source
-// response can be shared for 60 seconds. When refresh fails a stale reference
-// rate must not become a new customer commitment.
-func (s *Service) LatestRate(ctx context.Context, quote string) (ledger.Decimal, time.Time, error) {
-	if _, ok := fiatMinorDigits(quote); !ok {
-		return ledger.Zero(), time.Time{}, ErrQuoteUnavailable
-	}
-	if quote == "USD" {
-		return ledger.FromInt64(1), time.Now().UTC().Truncate(24 * time.Hour), nil
-	}
-	rate, err := s.referenceRate(ctx, "USD", quote, true)
-	if err != nil || !rate.usableAt(time.Now().UTC()) || time.Since(rate.FetchedAt) > time.Minute {
-		return ledger.Zero(), time.Time{}, ErrQuoteUnavailable
-	}
-	return rate.Rate, rate.RateDate, nil
-}
-
 // ReferenceExchangeRate reads a market quote without creating a payment
 // intent. Catalog commands use only cached evidence while holding DB locks.
 func (s *Service) ReferenceExchangeRate(ctx context.Context, base, quote string, cachedOnly bool) (ledger.Decimal, error) {
@@ -77,7 +59,7 @@ func (s *Service) ReferenceExchangeRate(ctx context.Context, base, quote string,
 		return ledger.FromInt64(1), nil
 	}
 	if !cachedOnly {
-		rate, err := s.referenceRate(ctx, base, quote, false)
+		rate, err := s.referenceRate(ctx, base, quote)
 		return rate.Rate, err
 	}
 	settings, err := s.FXSettings(ctx)
@@ -97,7 +79,7 @@ func (s *Service) ReferenceExchangeRate(ctx context.Context, base, quote string,
 	return cached.Rate, nil
 }
 
-func (s *Service) referenceRate(ctx context.Context, base, quote string, force bool) (fxRateRow, error) {
+func (s *Service) referenceRate(ctx context.Context, base, quote string) (fxRateRow, error) {
 	settings, err := s.FXSettings(ctx)
 	if err != nil {
 		return fxRateRow{}, err
@@ -111,7 +93,7 @@ func (s *Service) referenceRate(ctx context.Context, base, quote string, force b
 	}
 	now := time.Now().UTC()
 	usable := cached.usableAt(now)
-	if usable && (force && now.Sub(cached.FetchedAt) < time.Minute || !force && now.Sub(cached.AttemptedAt) < time.Duration(settings.RefreshIntervalHours)*time.Hour) {
+	if usable && now.Sub(cached.AttemptedAt) < time.Duration(settings.RefreshIntervalHours)*time.Hour {
 		return cached, nil
 	}
 	if s.FXTransport == nil {

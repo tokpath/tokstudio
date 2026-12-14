@@ -3,7 +3,6 @@ package httpx
 import (
 	_ "embed"
 	"encoding/json"
-	"regexp"
 	"strings"
 )
 
@@ -36,33 +35,7 @@ func LocalizedText(locale, source string) string {
 	if value, ok := uiCatalog[source]; ok {
 		return value[index]
 	}
-	for _, template := range requirementTemplates {
-		if match := template.pattern.FindStringSubmatch(source); match != nil {
-			message, ok := uiCatalog[template.source]
-			if !ok || message[index] == "" {
-				return source
-			}
-			text := message[index]
-			for i, key := range template.keys {
-				text = strings.ReplaceAll(text, "{"+key+"}", match[i+1])
-			}
-			return text
-		}
-	}
 	return source
-}
-
-// Only domain-generated closure balances/counts use dynamic rendering here.
-// Amount strings are never parsed or rounded, and authored content is excluded.
-var requirementTemplates = []struct {
-	pattern *regexp.Regexp
-	source  string
-	keys    []string
-}{
-	{regexp.MustCompile(`^frozen commission 结算币种: (-?[0-9.]+)$`), "frozen commission 结算币种: {amount}", []string{"amount"}},
-	{regexp.MustCompile(`^pending commission recovery 结算币种: (-?[0-9.]+)$`), "pending commission recovery 结算币种: {amount}", []string{"amount"}},
-	{regexp.MustCompile(`^available/held commission 结算币种: (-?[0-9.]+) / (-?[0-9.]+)$`), "available/held commission 结算币种: {available} / {held}", []string{"available", "held"}},
-	{regexp.MustCompile(`^([0-9]+) actual original-currency receipts await verified valuation or receipt matching; ([0-9]+) recorded receipts retain unallocated principal$`), "{receipts} actual original-currency receipts await verified valuation or receipt matching; {recorded} recorded receipts retain unallocated principal", []string{"receipts", "recorded"}},
 }
 
 func localeIndex(locale string) int {
@@ -82,10 +55,6 @@ func localeIndex(locale string) int {
 	default:
 		return -1
 	}
-}
-
-func localizedErrorMessage(locale, code, message string) string {
-	return LocalizedErrorMessage(locale, code, message)
 }
 
 const UpstreamUnavailableMessage = "模型服务暂时不可用，请稍后重试或联系经营方，并提供请求编号"

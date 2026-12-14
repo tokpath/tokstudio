@@ -31,7 +31,11 @@ func (a *Application) ledgerJournalsResource(c *gin.Context, op organization.Ope
 	}
 	lines := []line{}
 	if len(ids) > 0 {
-		err = a.DB.WithContext(c.Request.Context()).Table("ledger_entries e").Select("e.journal_id,e.account_id,a.purpose,a.owner_id,e.unit,e.amount,e.balance_after").Joins("JOIN ledger_accounts a ON a.id=e.account_id AND a.operator_id=?", op.ID).Joins("JOIN ledger_journals j ON j.id=e.journal_id AND j.operator_id=?", op.ID).Where("e.journal_id IN ?", ids).Order("e.id").Scan(&lines).Error
+		err = a.DB.WithContext(c.Request.Context()).Table("ledger_entry_identities x").
+			Select("e.journal_id,e.account_id,a.purpose,a.owner_id,e.unit,e.amount,e.balance_after").
+			Joins("JOIN ledger_entries e ON e.id=x.id AND e.created_at=x.created_at").
+			Joins("JOIN ledger_accounts a ON a.id=e.account_id AND a.operator_id=?", op.ID).
+			Where("x.journal_id IN ?", ids).Order("e.id").Scan(&lines).Error
 		if err != nil {
 			handleError(c, err)
 			return

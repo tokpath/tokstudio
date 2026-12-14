@@ -18,6 +18,7 @@ import (
 // select the issuer, the funds account or a permission in its JSON body.
 func (a *Application) operatorATGRoutes(r *gin.RouterGroup) {
 	r.GET("/atg/:section", a.operatorATG)
+	r.GET("/atg/supplies/:id/proof", a.supplyProof)
 	r.GET("/atg/payouts/:id/destination", a.payoutDestination)
 	r.POST("/atg/:section", a.atgMutation)
 }
@@ -90,7 +91,13 @@ func atgPage[T any](c *gin.Context, q *gorm.DB, present func(T) gin.H) {
 	}
 	atgReply(c, gin.H{"items": items, "has_more": more}, nil)
 }
-func ordersPage(c *gin.Context, q *gorm.DB, staff bool) {
+
+type orderRow struct {
+	atg.Order
+	Payments []atg.Payment `gorm:"foreignKey:OrderID"`
+}
+
+func ordersPage(c *gin.Context, q *gorm.DB, staff, finance bool) {
 	if id := c.Query("order_id"); id != "" {
 		if _, err := uuid.Parse(id); err != nil {
 			handleError(c, atg.ErrInvalid)
@@ -110,13 +117,62 @@ func ordersPage(c *gin.Context, q *gorm.DB, staff bool) {
 		handleError(c, atg.ErrInvalid)
 		return
 	}
-	atgPage(c, q, func(o atg.Order) gin.H {
+	const exception = "EXISTS (SELECT 1 FROM atg_receipts r WHERE r.order_id=atg_orders.id AND r.exception_code<>'' AND r.resolved_at IS NULL)"
+	switch c.Query("payment_status") {
+	case "":
+	case "offline_pending":
+		q = q.Where(pendingOfflineSQL)
+	case "paid":
+		q = q.Where("receipt_id IS NOT NULL")
+	case "unpaid":
+		q = q.Where("receipt_id IS NULL AND NOT " + exception)
+	case "exception":
+		q = q.Where(exception)
+	default:
+		handleError(c, atg.ErrInvalid)
+		return
+	}
+	switch c.Query("delivery_status") {
+	case "":
+	case "waiting":
+		q = q.Where("status='pending' AND expires_at>statement_timestamp() AND receipt_id IS NULL")
+	case "processing":
+		q = q.Where("status='pending' AND expires_at>statement_timestamp() AND receipt_id IS NOT NULL")
+	case "delivered":
+		q = q.Where("status='completed'")
+	case "supplemented":
+		q = q.Where("completed_at IS NOT NULL AND closed_at IS NOT NULL")
+	case "closed":
+		q = q.Where("completed_at IS NULL AND (closed_at IS NOT NULL OR expires_at<=statement_timestamp())")
+	default:
+		handleError(c, atg.ErrInvalid)
+		return
+	}
+	if staff && c.Query("payment_status") == "" && c.Query("status") == "" {
+		q = q.Order("CASE WHEN status='pending' AND receipt_id IS NOT NULL THEN 0 WHEN status='pending' AND expires_at>statement_timestamp() AND snapshot->'quote'->>'provider'='offline' THEN 1 ELSE 2 END")
+	}
+	q = q.Preload("Payments", func(tx *gorm.DB) *gorm.DB { return tx.Order("created_at DESC,id DESC") })
+	atgPage(c, q, func(row orderRow) gin.H {
+		o := row.Order
 		view := purchaseView(o)
+		for _, p := range row.Payments {
+			if o.ReceiptID != nil && p.ID == *o.ReceiptID {
+				view["paid_at"] = p.PaidAt
+			}
+			if p.ExceptionCode != "" && p.ResolvedAt == nil {
+				view["has_exception"] = true
+				if o.ReceiptID == nil {
+					view["payment_status"] = "exception"
+					delete(view, "instructions")
+				}
+			}
+		}
 		if staff {
 			view["commission_atg"] = o.CommissionATG
-			view["reference"] = o.Reference
-			view["note"] = o.Note
-			view["staff_id"] = o.StaffID
+			if finance {
+				view["receipts"] = row.Payments
+			}
+			view["delivery_error"] = o.DeliveryError
 		}
 		return view
 	})
@@ -127,7 +183,7 @@ func atgStaffResource(section string) string {
 		return "procurement"
 	case "orders":
 		return "orders"
-	case "settings", "receive", "supplies", "reverse", "exceptions", "resolve":
+	case "trial-price", "settings", "receive", "supplies", "reverse", "exceptions", "resolve", "supplement":
 		return "payments"
 	case "policy", "campaigns", "commissions", "gifts", "function":
 		return "marketing"
@@ -138,7 +194,11 @@ func atgStaffResource(section string) string {
 }
 func (a *Application) operatorATG(c *gin.Context) {
 	section := c.Param("section")
-	op, _, ok := a.staffScope(c, atgStaffResource(section))
+	if section == "history" {
+		a.staffATGHistory(c)
+		return
+	}
+	op, actor, ok := a.staffScope(c, atgStaffResource(section))
 	if !ok {
 		return
 	}
@@ -149,6 +209,13 @@ func (a *Application) operatorATG(c *gin.Context) {
 		return
 	}
 	byOp := db.Where("operator_id=?", op.ID)
+	if id := c.Query("id"); id != "" && (section == "exceptions" || section == "payouts") {
+		if _, err := uuid.Parse(id); err != nil {
+			handleError(c, atg.ErrInvalid)
+			return
+		}
+		byOp = byOp.Where("id=?", id)
+	}
 	if selector := strings.TrimSpace(c.Query("customer")); selector != "" && (section == "orders" || section == "campaigns" || section == "commissions" || section == "gifts" || section == "payouts") {
 		column := "customer_id"
 		if section == "campaigns" {
@@ -185,9 +252,46 @@ func (a *Application) operatorATG(c *gin.Context) {
 			}
 			q = q.Where("buyer_id=?", buyer)
 		}
-		atgPage(c, q, func(s atg.Supply) gin.H {
+		type stockReceipt struct {
+			atg.Supply
+			StockAfter            *ledger.Decimal `json:"stock_after,omitempty"`
+			ReversalAfter         *ledger.Decimal `json:"reversal_after,omitempty" gorm:"column:stock_reversal_after"`
+			SupplierAfter         *ledger.Decimal `json:"supplier_after,omitempty"`
+			SupplierReversalAfter *ledger.Decimal `json:"supplier_reversal_after,omitempty"`
+		}
+		// Read exact before/after balances from the existing immutable journal.
+		// Only expose the buyer's balances to the buyer and its direct supplier.
+		balances := func(owner, prefix string) string {
+			// Lookup through the posting identity to avoid touching older journal partitions.
+			const head = `(SELECT e.balance_after FROM ledger_journal_identities j
+            JOIN ledger_entry_identities x ON x.journal_id=j.id
+            JOIN ledger_entries e ON e.id=x.id AND e.created_at=x.created_at
+            JOIN ledger_accounts a ON a.id=e.account_id AND a.purpose='procurement:atg'
+            WHERE j.operator_id=atg_supplies.`
+			lookup := head + owner + "_id AND j.business_key="
+			return "," + lookup + "'stock:'||atg_supplies.id::text) AS " + prefix + "_after, CASE WHEN reversed_at IS NOT NULL THEN " + lookup + "'stock:reverse:'||atg_supplies.id::text) END AS " + prefix + "_reversal_after"
+		}
+		projection := "atg_supplies.*" + balances("buyer", "stock")
+		if section == "supplies" && op.Kind == organization.OEM {
+			projection += balances("supplier", "supplier")
+		}
+		q = q.Select(projection)
+		atgPage(c, q, func(s stockReceipt) gin.H {
 			item := values(s)
+			if s.StockAfter != nil {
+				item["stock_before"] = s.StockAfter.Sub(s.Quantity)
+			}
+			if s.ReversalAfter != nil {
+				item["reversal_before"] = s.ReversalAfter.Add(s.Quantity)
+			}
+			if s.SupplierAfter != nil {
+				item["supplier_before"] = s.SupplierAfter.Add(s.Quantity)
+			}
+			if s.SupplierReversalAfter != nil {
+				item["supplier_reversal_before"] = s.SupplierReversalAfter.Sub(s.Quantity)
+			}
 			if section == "incoming" {
+				delete(item, "proof_name")
 				delete(item, "note")
 				delete(item, "staff_id")
 				delete(item, "reversed_by")
@@ -195,12 +299,27 @@ func (a *Application) operatorATG(c *gin.Context) {
 			return item
 		})
 	case "orders":
-		ordersPage(c, byOp, true)
+		ordersPage(c, byOp, true, a.Organization.RequirePermission(ctx, nil, actor, op.ID, "payments.manage") == nil)
 	case "exceptions":
 		if c.Query("status") == "pending" {
 			byOp = byOp.Where("resolved_at IS NULL")
 		}
-		atgPage[atg.Exception](c, byOp, nil)
+		byOp = byOp.Where("exception_code<>''")
+		if c.Query("id") == "" {
+			atgPage[atg.Payment](c, byOp, nil)
+			return
+		}
+		var row atg.Payment
+		if err := byOp.Take(&row).Error; err != nil {
+			handleError(c, err)
+			return
+		}
+		impact, err := a.ATG.SupplementPreview(ctx, row)
+		item := values(row)
+		if impact != nil {
+			item["impact"] = impact
+		}
+		atgReply(c, gin.H{"items": []gin.H{item}, "has_more": false}, err)
 	case "gifts":
 		atgPage[atg.Gift](c, byOp, nil)
 	case "campaigns":
@@ -270,6 +389,17 @@ func (a *Application) atgMutation(c *gin.Context) {
 	ctx := c.Request.Context()
 	scope := "manage-atg:" + op.ID + ":" + actor + ":" + section
 	switch section {
+	case "trial-price":
+		var in struct {
+			Quantity ledger.Decimal `json:"quantity"`
+			Currency string         `json:"currency"`
+			Tiers    []atg.Tier     `json:"tiers"`
+		}
+		if !body(c, &in) {
+			return
+		}
+		price, err := a.ATG.TrialPrice(ctx, in.Tiers, in.Currency, in.Quantity)
+		atgReply(c, price, err)
 	case "settings":
 		atgCommand(a, c, scope, func(tx *gorm.DB, in atg.Settings) (any, error) { return a.ATG.SaveSettings(ctx, tx, op.ID, actor, in) })
 	case "policy":
@@ -281,7 +411,7 @@ func (a *Application) atgMutation(c *gin.Context) {
 			return a.Incentives.SetFunctionState(ctx, tx, actor, op.ID, in.CustomerID, in.Status, in.Evidence, in.ReleaseBlocked)
 		})
 	case "supplies":
-		atgCommand(a, c, scope, func(tx *gorm.DB, in atg.SupplyInput) (any, error) { return a.ATG.Supply(ctx, tx, op.ID, actor, in) })
+		a.supplyCommand(c, scope, op.ID, actor)
 	case "reverse":
 		atgCommand(a, c, scope, func(tx *gorm.DB, in atgReason) (any, error) {
 			return a.ATG.ReverseSupply(ctx, tx, op.ID, actor, in.ID, in.Reason)
@@ -292,6 +422,10 @@ func (a *Application) atgMutation(c *gin.Context) {
 		})
 	case "receive":
 		atgCommand(a, c, scope, func(tx *gorm.DB, in atg.Receipt) (any, error) { return a.ATG.Receive(ctx, tx, op.ID, actor, in) })
+	case "supplement":
+		atgCommand(a, c, scope, func(tx *gorm.DB, in atgReason) (any, error) {
+			return a.ATG.Supplement(ctx, tx, op.ID, actor, in.ID, in.Reason)
+		})
 	case "resolve":
 		atgCommand(a, c, scope, func(tx *gorm.DB, in atgReason) (any, error) {
 			return gin.H{"id": in.ID, "status": "resolved"}, a.ATG.Resolve(ctx, tx, op.ID, actor, in.ID, in.Reason)

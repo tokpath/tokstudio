@@ -13,9 +13,8 @@ BEGIN
  UPDATE organization_operator_statuses s SET registration=p.registration, new_purchase=p.new_purchase,
    activity=p.activity, model_usage=p.model_usage, updated_at=now()
  FROM organization_operator_statuses p WHERE s.operator_id=retail AND p.operator_id=platform;
- UPDATE organization_operator_statuses SET registration=false,new_purchase=false,activity=false,renewal=false,updated_at=now()
+ UPDATE organization_operator_statuses SET registration=false,new_purchase=false,activity=false,updated_at=now()
  WHERE operator_id=platform;
- UPDATE organization_operator_statuses SET renewal=false WHERE renewal;
  INSERT INTO incentives_policies(id,operator_id,version,threshold_atg,direct_rate,indirect_rate,
    invitee_atg,inviter_atg,kol_cross_activity_limit,effective_at)
  SELECT gen_random_uuid(),retail,version,threshold_atg,direct_rate,indirect_rate,invitee_atg,inviter_atg,kol_cross_activity_limit,effective_at
@@ -47,10 +46,5 @@ BEGIN
  ALTER TABLE organization_referral_edges ENABLE TRIGGER organization_referral_immutable;
  UPDATE usage_keys SET brand_id=storefront WHERE customer_id IN (SELECT customer_id FROM retail_customers);
  UPDATE incentives_qualification_accounts SET operator_id=retail WHERE operator_id=platform AND customer_id IN (SELECT customer_id FROM retail_customers);
- UPDATE ledger_grants SET expires_at=NULL WHERE expires_at>now() AND total>consumed+expired+cancelled;
 
- ALTER TABLE ledger_monetary_settings DISABLE TRIGGER ledger_monetary_locked;
- UPDATE ledger_monetary_settings SET currency='USD',atg_per_unit=100,effective_at=least(effective_at,now()),
-   configured_by='atg_cutover', confirmed_at=now(),version=version+1 WHERE id='platform';
- ALTER TABLE ledger_monetary_settings ENABLE TRIGGER ledger_monetary_locked;
 END $$;

@@ -9,24 +9,15 @@ import (
 	"time"
 )
 
-type Finding struct {
-	Domain    string         `json:"domain"`
-	Kind      string         `json:"kind"`
-	Reference string         `json:"reference"`
-	Unit      string         `json:"unit"`
-	Expected  ledger.Decimal `json:"expected"`
-	Actual    ledger.Decimal `json:"actual"`
-}
 type ExportQuery struct {
-	Kind string    `json:"kind"`
-	From time.Time `json:"from"`
-	To   time.Time `json:"to"`
+	Filter ReportFilter `json:"filter"`
+	Kind   string       `json:"kind"`
+	From   time.Time    `json:"from"`
+	To     time.Time    `json:"to"`
 }
 type Source interface {
-	Reconcile(context.Context, *gorm.DB, string) ([]Finding, error)
 	Metrics(context.Context, *gorm.DB, string, time.Time) (map[string]ledger.Decimal, error)
 	Export(context.Context, *gorm.DB, string, ExportQuery) ([]json.RawMessage, error)
-	HasAdjustment(context.Context, *gorm.DB, Discrepancy, string) (bool, error)
 }
 type ResultRetention interface {
 	PurgeExpiredResults(context.Context, time.Time, int) (int64, error)
@@ -43,20 +34,6 @@ func (d DomainSource) ready() error {
 	}
 	return nil
 }
-func (d DomainSource) Reconcile(ctx context.Context, tx *gorm.DB, operator string) ([]Finding, error) {
-	if d.Ledger == nil {
-		return nil, ErrNotReady
-	}
-	out := []Finding{}
-	l, e := d.Ledger.OperationalIntegrity(ctx, tx, operator)
-	if e != nil {
-		return nil, e
-	}
-	for _, r := range l {
-		out = append(out, Finding{"ledger", r.Kind, r.Reference, r.Unit, r.Expected, r.Actual})
-	}
-	return out, nil
-}
 func (d DomainSource) Metrics(ctx context.Context, tx *gorm.DB, operator string, at time.Time) (map[string]ledger.Decimal, error) {
 	if e := d.ready(); e != nil {
 		return nil, e
@@ -66,13 +43,14 @@ func (d DomainSource) Metrics(ctx context.Context, tx *gorm.DB, operator string,
 		return nil, err
 	}
 	var stats struct {
-		Requests, Anomalies, Pending int64
-		Charged                      ledger.Decimal
+		Requests, Anomalies, Pending, Failed int64
+		Charged                              ledger.Decimal
 	}
 	from := time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC)
-	err = tx.WithContext(ctx).Raw(`SELECT count(*) requests, count(*) FILTER(WHERE reason IN ('usage_unavailable','estimated_usage')) anomalies,
+	err = tx.WithContext(ctx).Raw(`SELECT count(*) requests, count(*) FILTER(WHERE `+usage.MeteringExceptionSQL+`) anomalies,
+ count(*) FILTER(WHERE status='failed') failed,
  count(*) FILTER(WHERE status='awaiting_usage') pending,coalesce(sum(charged_atg-corrected_charged_atg),0) charged
- FROM usage_requests WHERE (operator_id=? OR EXISTS(SELECT 1 FROM organization_operators WHERE id=? AND kind='platform')) AND accepted_at>=? AND accepted_at<?`, operator, operator, from, at).Scan(&stats).Error
+ FROM usage_requests r WHERE (operator_id=? OR EXISTS(SELECT 1 FROM organization_operators WHERE id=? AND kind='platform')) AND accepted_at>=? AND accepted_at<?`, operator, operator, from, at).Scan(&stats).Error
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +58,7 @@ func (d DomainSource) Metrics(ctx context.Context, tx *gorm.DB, operator string,
 	out["month_charged_atg"] = stats.Charged
 	out["usage_estimates"] = ledger.FromInt64(stats.Anomalies)
 	out["pending_usage"] = ledger.FromInt64(stats.Pending)
+	out["failed_requests"] = ledger.FromInt64(stats.Failed)
 	return out, nil
 }
 
@@ -120,9 +99,12 @@ func (d DomainSource) Export(ctx context.Context, tx *gorm.DB, operator string, 
 		}
 		return jsonRows(rows)
 	case "financial":
-		report, e := d.FinancialReport(ctx, tx, operator, q.From, q.To)
+		report, e := d.FinancialReport(ctx, tx, operator, q.From, q.To, q.Filter, 0, 100000)
 		if e != nil {
 			return nil, e
+		}
+		if report.HasMore {
+			return nil, ErrTooLarge
 		}
 		return financialExportRows(report)
 	case "orders", "payments", "procurement":
@@ -130,10 +112,4 @@ func (d DomainSource) Export(ctx context.Context, tx *gorm.DB, operator string, 
 	default:
 		return nil, ErrInvalid
 	}
-}
-func (d DomainSource) HasAdjustment(ctx context.Context, tx *gorm.DB, finding Discrepancy, id string) (bool, error) {
-	if d.Ledger == nil {
-		return false, ErrNotReady
-	}
-	return d.Ledger.HasAdjustment(ctx, tx, finding.OperatorID, id)
 }

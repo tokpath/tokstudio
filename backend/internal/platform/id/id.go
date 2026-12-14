@@ -15,8 +15,3 @@ func New(prefix string) string {
 	}
 	return prefix + "_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 }
-
-// RequestID 生成请求 ID。
-func RequestID() string {
-	return New("req")
-}

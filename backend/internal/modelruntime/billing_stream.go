@@ -42,6 +42,9 @@ func responseStreamTokenEvidence(event *schemas.BifrostResponsesStreamResponse) 
 }
 
 func (s *billingStream) measure(ctx context.Context, b *Bifrost, chunk *schemas.BifrostStreamChunk, c Capability, r Request) Usage {
+	if mixed := interruptedCounts(chunk); mixed != nil {
+		return errorUsage(Attempt{Capability: c}, r, mixed, "bifrost_partial_usage")
+	}
 	responses := chunk.BifrostResponsesStreamResponse
 	tokenEvidence := len(r.WebSocketInput) == 0 || responseStreamTokenEvidence(responses)
 	if c.Billing == nil {

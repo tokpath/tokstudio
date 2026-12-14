@@ -327,14 +327,6 @@
     "ms": "Cari dalam kebenaran anda; hasil mengikut peraturan penomboran halaman senarai semasa.",
     "th": "ค้นหาภายในสิทธิ์ของคุณ ผลลัพธ์แบ่งหน้าตามกฎของรายการปัจจุบัน"
   },
-  "本页匹配 {matched} / {count} 条": {
-    "en": "{matched} / {count} records match on this page",
-    "ja": "このページで {matched} / {count} 件が一致",
-    "ru": "На странице найдено {matched} из {count}",
-    "hi": "इस पृष्ठ पर {matched} / {count} रिकॉर्ड मेल खाते हैं",
-    "ms": "{matched} / {count} rekod sepadan pada halaman ini",
-    "th": "ตรงกัน {matched} / {count} ระเบียนในหน้านี้"
-  },
   "当前页 {count} 条": {
     "en": "{count} records on this page",
     "ja": "現在のページ：{count} 件",
@@ -679,14 +671,6 @@
     "ms": "Jumlah mata wang asal",
     "th": "จำนวนเงินสกุลเดิม"
   },
-  "金额 结算币种": {
-    "en": "Amount settlement currency",
-    "ja": "金額 決済通貨",
-    "ru": "Сумма валюта расчётов",
-    "hi": "राशि की निपटान मुद्रा",
-    "ms": "Jumlah dalam mata wang penyelesaian",
-    "th": "จำนวนเงินในสกุลเงินที่ใช้ชำระบัญชี"
-  },
   "余额": {
     "en": "Balance",
     "ja": "残高",
@@ -815,14 +799,6 @@
     "ms": "Edit laluan",
     "th": "แก้ไขเส้นทาง"
   },
-  "{operator}的待办、营业项目和服务责任。所有数据均来自当前空间已授权的经营范围。": {
-    "en": "Tasks, business features, and service obligations for {operator}. All data is within the authorized scope of this workspace.",
-    "ja": "{operator}のタスク、営業項目、サービス責任です。すべて現在のワークスペースで許可された事業範囲のデータです。",
-    "ru": "Задачи, направления работы и обязательства {operator}. Все данные относятся к разрешённой области этого пространства.",
-    "hi": "{operator} के कार्य, व्यावसायिक सुविधाएँ और सेवा दायित्व। सभी डेटा इस कार्यक्षेत्र के अधिकृत दायरे में हैं।",
-    "ms": "Tugas, ciri perniagaan dan tanggungjawab perkhidmatan untuk {operator}. Semua data dalam skop ruang kerja ini yang dibenarkan.",
-    "th": "งาน คุณสมบัติธุรกิจ และภาระบริการของ {operator} ข้อมูลทั้งหมดอยู่ในขอบเขตที่ได้รับอนุญาตของพื้นที่ทำงานนี้"
-  },
   "当前经营方": {
     "en": "Current operator",
     "ja": "現在の事業者",
@@ -862,14 +838,6 @@
     "hi": "{count} मदें",
     "ms": "{count} item",
     "th": "{count} รายการ"
-  },
-  "{count} 条已读取": {
-    "en": "{count} records loaded",
-    "ja": "{count} 件を取得済み",
-    "ru": "Загружено записей: {count}",
-    "hi": "{count} रिकॉर्ड लोड हुए",
-    "ms": "{count} rekod dimuatkan",
-    "th": "โหลดแล้ว {count} ระเบียน"
   },
   "当前值": {
     "en": "Current value",
@@ -1063,14 +1031,6 @@
     "ms": "Khidmat pelanggan",
     "th": "บริการลูกค้า"
   },
-  "营销与推广": {
-    "en": "Marketing and referrals",
-    "ja": "マーケティングと紹介",
-    "ru": "Маркетинг и продвижение",
-    "hi": "मार्केटिंग और रेफ़रल",
-    "ms": "Pemasaran dan rujukan",
-    "th": "การตลาดและการแนะนำ"
-  },
   "采购与合作": {
     "en": "Procurement and cooperation",
     "ja": "調達と提携",
@@ -1135,14 +1095,6 @@
     "ms": "Selesai",
     "th": "เสร็จสิ้น"
   },
-  "结清方向：{direction}，合同结清额": {
-    "en": "Settlement direction: {direction}; contract amount",
-    "ja": "精算方向：{direction}、契約精算額",
-    "ru": "Направление расчёта: {direction}; сумма по договору",
-    "hi": "निपटान दिशा: {direction}; अनुबंध राशि",
-    "ms": "Arah penyelesaian: {direction}; jumlah kontrak",
-    "th": "ทิศทางการชำระบัญชี: {direction}; จำนวนตามสัญญา"
-  },
   "登记实际收付款": {
     "en": "Record actual payment or receipt",
     "ja": "実際の入出金を登録",
@@ -1182,14 +1134,6 @@
     "hi": "मूल खरीद स्टॉक स्थिति",
     "ms": "Kedudukan inventori perolehan asal",
     "th": "สถานะสินค้าคงคลังจัดซื้อเดิม"
-  },
-  "渠道接管 {id} · 合同 {contract}": {
-    "en": "Channel takeover {id} · Contract {contract}",
-    "ja": "チャネル引継ぎ {id} · 契約 {contract}",
-    "ru": "Передача канала {id} · Договор {contract}",
-    "hi": "चैनल कार्यभार ग्रहण {id} · अनुबंध {contract}",
-    "ms": "Pengambilalihan saluran {id} · Kontrak {contract}",
-    "th": "การรับช่วงช่องทาง {id} · สัญญา {contract}"
   },
   "实际币种金额": {
     "en": "Actual currency amount",
@@ -1246,14 +1190,6 @@
     "hi": "स्नैपशॉट",
     "ms": "Rekod keadaan",
     "th": "ข้อมูล ณ เวลาที่บันทึก"
-  },
-  "原币实际款尚待入账 {receipts} 笔，其中估值待核实 {valuations} 笔。": {
-    "en": "Actual original currency receipts awaiting posting: {receipts}, including {valuations} awaiting valuation.",
-    "ja": "原通貨の実入金計上待ち {receipts} 件、うち評価未確認 {valuations} 件。",
-    "ru": "Фактических поступлений в исходной валюте к зачислению: {receipts}, из них ожидают оценки: {valuations}.",
-    "hi": "बही प्रविष्टि लंबित वास्तविक मूल मुद्रा प्राप्तियाँ: {receipts}, जिनमें {valuations} मूल्यांकन लंबित हैं।",
-    "ms": "Penerimaan sebenar mata wang asal menunggu pengkreditan: {receipts}, termasuk {valuations} menunggu penilaian.",
-    "th": "เงินรับจริงในสกุลเดิมที่รอลงบัญชี: {receipts} รายการ รวม {valuations} รายการที่รอประเมินมูลค่า"
   },
   "（{count}笔）": {
     "en": " ({count} items)",
@@ -1318,14 +1254,6 @@
     "hi": "खरीद स्टॉक ATG",
     "ms": "ATG inventori perolehan",
     "th": "สินค้าคงคลังจัดซื้อ ATG"
-  },
-  "采购账面成本 结算币种": {
-    "en": "Procurement book cost settlement currency",
-    "ja": "調達帳簿原価 決済通貨",
-    "ru": "Балансовая стоимость закупки валюта расчётов",
-    "hi": "खरीद बही लागत की निपटान मुद्रा",
-    "ms": "Kos buku perolehan dalam mata wang penyelesaian",
-    "th": "ต้นทุนจัดซื้อตามบัญชีในสกุลเงินที่ใช้ชำระบัญชี"
   },
   "已承诺服务所需覆盖 ATG": {
     "en": "Coverage for committed service ATG",
@@ -1542,51 +1470,6 @@
     "hi": "बाहरी नकद हस्तांतरण",
     "ms": "Pemindahan tunai luaran",
     "th": "การโอนเงินสดภายนอก"
-  },
-  "Revenue is paid consumption less corrections, posted unused paid expiry, direct-buyer wholesale consumption less reversals, and explicitly retained withdrawal fees. Sales and wallet deposits are not added again.": {
-    "zh": "收入包括扣除更正后的有偿消费、已入账的未使用购买权益到期确认、扣除冲销后的直属采购方供货消费，以及明确保留的提现手续费。销售成交额与钱包充值不重复计入。",
-    "en": "Revenue is paid consumption less corrections, posted unused paid expiry, direct-buyer wholesale consumption less reversals, and explicitly retained withdrawal fees. Sales and wallet deposits are not added again.",
-    "ja": "収益は、更正控除後の有償消費、計上済みの未使用購入利用枠の期限切れ、取消控除後の直属購入者の卸売消費、明示的に留保した出金手数料です。販売額とウォレット入金は重複計上しません。",
-    "ru": "Выручка включает платное потребление за вычетом корректировок, отражённое истечение неиспользованных купленных единиц, оптовое потребление прямых покупателей за вычетом сторно и явно удержанные комиссии за вывод. Продажи и пополнения кошелька повторно не прибавляются.",
-    "hi": "राजस्व में सुधार घटाने के बाद की सशुल्क खपत, बही में दर्ज अप्रयुक्त खरीदे अधिकारों की समाप्ति पर पुष्ट राशि, प्रतिवर्तन घटाने के बाद प्रत्यक्ष खरीदारों की थोक खपत और स्पष्ट रूप से रखे गए निकासी शुल्क शामिल हैं। बिक्री की राशि और वॉलेट में जमा फिर से नहीं जोड़े जाते।",
-    "ms": "Hasil ialah penggunaan berbayar selepas pembetulan, nilai tamat tempoh berbayar yang tidak digunakan dan dikreditkan, penggunaan borong pembeli langsung selepas pembalikan, serta fi pengeluaran yang dikekalkan secara jelas. Jualan dan deposit dompet tidak ditambah lagi.",
-    "th": "รายได้ประกอบด้วยการใช้แบบชำระเงินหลังหักการแก้ไข มูลค่าเครดิตที่ซื้อและไม่ได้ใช้ซึ่งรับรู้เมื่อหมดอายุและลงบัญชีแล้ว การใช้บริการจัดหาของผู้ซื้อโดยตรงหลังหักรายการกลับบัญชี และค่าธรรมเนียมการถอนเงินที่เก็บไว้อย่างชัดเจน ไม่นับยอดขายและเงินฝากกระเป๋าซ้ำ"
-  },
-  "Fulfillment cost is consumed weighted procurement cost, or verified supplier cost for the platform. Gift cost is a subset and is not deducted twice. Pending costs are unknown, not zero.": {
-    "zh": "履约成本为已消费的加权采购成本；平台则采用已核实的供应商成本。赠送成本是其中的子集，不重复扣除。未决成本为未知，并非零。",
-    "en": "Fulfillment cost is consumed weighted procurement cost, or verified supplier cost for the platform. Gift cost is a subset and is not deducted twice. Pending costs are unknown, not zero.",
-    "ja": "履行原価は消費済みの加重調達原価で、プラットフォームでは確認済み供給元原価を用います。特典原価は内数のため二重控除しません。未確定原価は不明であり、ゼロではありません。",
-    "ru": "Затраты на исполнение — потреблённая средневзвешенная закупочная стоимость, а для платформы — проверенная стоимость поставщика. Затраты на бонусы входят в эту сумму и не вычитаются повторно. Неподтверждённые затраты неизвестны, а не равны нулю.",
-    "hi": "पूर्ति लागत उपयोग की गई भारित खरीद लागत या प्लेटफ़ॉर्म के लिए सत्यापित आपूर्तिकर्ता लागत है। उपहार लागत उसका भाग है और दो बार नहीं काटी जाती। लंबित लागत अज्ञात हैं, शून्य नहीं।",
-    "ms": "Kos pemenuhan ialah kos perolehan berwajaran yang digunakan, atau kos pembekal yang disahkan untuk platform. Kos hadiah ialah subset dan tidak ditolak dua kali. Kos tertunda tidak diketahui, bukan sifar.",
-    "th": "ต้นทุนการปฏิบัติตามข้อตกลงคือต้นทุนจัดซื้อถัวเฉลี่ยถ่วงน้ำหนักที่ใช้ไป หรือสำหรับแพลตฟอร์มคือต้นทุนผู้จัดหาที่ตรวจสอบแล้ว ต้นทุนของแถมเป็นส่วนย่อยและไม่หักซ้ำ ต้นทุนที่ค้างยังไม่ทราบ ไม่ใช่ศูนย์"
-  },
-  "Cash shows verified recorded transfers. Procurement payments and net commission payouts are included once; supplier payables are accrued obligations, not confirmed supplier cash payments.": {
-    "zh": "资金项目展示已核实并入账的转账。采购付款与佣金净提现只计入一次；供应商应付款属于已计提责任，并不代表已核实的供应商现金付款。",
-    "en": "Cash shows verified recorded transfers. Procurement payments and net commission payouts are included once; supplier payables are accrued obligations, not confirmed supplier cash payments.",
-    "ja": "資金欄は確認・記帳済みの送金を表示します。調達支払いと紹介報酬の純出金は一度だけ計上します。供給元未払金は計上済み責任であり、確認済み現金支払いではありません。",
-    "ru": "Денежные потоки отражают проверенные и записанные переводы. Закупочные платежи и чистые выплаты вознаграждений учитываются один раз; задолженность поставщикам — начисленные обязательства, а не подтверждённые денежные выплаты поставщикам.",
-    "hi": "नकद सत्यापित दर्ज हस्तांतरण दिखाता है। खरीद भुगतान और शुद्ध कमीशन भुगतान एक बार शामिल हैं; आपूर्तिकर्ता देय अर्जित दायित्व हैं, पुष्ट आपूर्तिकर्ता नकद भुगतान नहीं।",
-    "ms": "Tunai menunjukkan pemindahan yang disahkan dan direkodkan. Pembayaran perolehan dan pembayaran bersih komisen disertakan sekali; hutang pembekal ialah tanggungjawab terakru, bukan pembayaran tunai pembekal yang disahkan.",
-    "th": "รายการเงินสดแสดงการโอนที่ตรวจสอบและลงบัญชีแล้ว การชำระเงินจัดซื้อและการจ่ายถอนค่าคอมมิชชันสุทธินับเพียงครั้งเดียว เจ้าหนี้ผู้จัดหาเป็นภาระค้างจ่าย ไม่ใช่การชำระเงินสดให้ผู้จัดหาที่ตรวจสอบแล้ว"
-  },
-  "Takeover settlements and their fees are shown separately and excluded from operating result. This is an operating projection from recorded facts, not a tax or statutory profit statement.": {
-    "zh": "接管结清及其手续费单独列示，不计入经营结果。本报表根据已记录事实形成经营视图，不属于税务或法定利润报表。",
-    "en": "Takeover settlements and their fees are shown separately and excluded from operating result. This is an operating projection from recorded facts, not a tax or statutory profit statement.",
-    "ja": "引継ぎ精算と関連手数料は別記し、事業損益から除外します。これは記録済み事実による事業上の集計であり、税務・法定利益計算書ではありません。",
-    "ru": "Расчёты по передаче канала и их комиссии показаны отдельно и исключены из операционного результата. Это операционное представление по записанным фактам, а не налоговый или обязательный отчёт о прибыли.",
-    "hi": "कार्यभार ग्रहण निपटान और उनके शुल्क अलग दिखते हैं और परिचालन परिणाम से बाहर हैं। यह दर्ज तथ्यों पर आधारित परिचालन दृश्य है, कर या वैधानिक लाभ विवरण नहीं।",
-    "ms": "Penyelesaian pengambilalihan dan finya ditunjukkan secara berasingan dan tidak dimasukkan dalam keputusan operasi. Ini ialah paparan operasi berdasarkan fakta yang direkodkan, bukan penyata keuntungan cukai atau berkanun.",
-    "th": "การชำระบัญชีรับช่วงและค่าธรรมเนียมแสดงแยกและไม่รวมในผลการดำเนินงาน รายงานนี้เป็นมุมมองการดำเนินงานจากข้อเท็จจริงที่บันทึกไว้ ไม่ใช่รายงานกำไรเพื่อภาษีหรือตามกฎหมาย"
-  },
-  "Flows use the selected window; closing balances use To. Pending statuses and CurrentHeld are current at CapturedAt, including earlier unresolved items.": {
-    "zh": "资金流使用所选区间；期末余额截至区间截止时间。待处理状态与当前占用均以快照采集时间为准，包含此前仍未解决的事项。",
-    "en": "Flows use the selected window; closing balances use To. Pending statuses and CurrentHeld are current at CapturedAt, including earlier unresolved items.",
-    "ja": "フローは選択期間、期末残高は終了時点に基づきます。未確定状態と現在の保留額はスナップショット取得時点の値で、以前からの未解決案件も含みます。",
-    "ru": "Потоки относятся к выбранному периоду, конечные остатки — к его окончанию. Неподтверждённые статусы и текущие резервы указаны на момент снимка, включая более ранние нерешённые позиции.",
-    "hi": "प्रवाह चुनी अवधि उपयोग करते हैं; अंतिम शेष राशि To उपयोग करती है। लंबित स्थितियाँ और CurrentHeld, CapturedAt के समय की हैं, जिनमें पहले की अनसुलझी मदें शामिल हैं।",
-    "ms": "Aliran menggunakan tempoh yang dipilih; baki penutup menggunakan To. Status tertunda dan CurrentHeld adalah semasa pada CapturedAt, termasuk perkara terdahulu yang belum selesai.",
-    "th": "กระแสเงินใช้ช่วงเวลาที่เลือก ยอดคงเหลือปลายงวดใช้เวลา To สถานะค้างและ CurrentHeld เป็นสถานะปัจจุบัน ณ CapturedAt รวมรายการก่อนหน้าที่ยังไม่แก้ไข"
   },
   "。": {
     "en": ".",

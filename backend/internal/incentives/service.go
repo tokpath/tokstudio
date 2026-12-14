@@ -40,9 +40,6 @@ func New(db *gorm.DB) *Service {
 	return &Service{db: db, org: organization.New(db), ledger: ledger.New(db)}
 }
 func (s *Service) SetRegistrationCoverage(c RegistrationCoverage) { s.rewardCoverage = c }
-func (s *Service) SetMonetaryReadiness(check func(context.Context, *gorm.DB) error) {
-	s.org.SetMonetaryReadiness(check)
-}
 func (s *Service) within(ctx context.Context, tx *gorm.DB, f func(*gorm.DB) error) error {
 	if tx != nil {
 		return classify(f(tx.WithContext(ctx)))

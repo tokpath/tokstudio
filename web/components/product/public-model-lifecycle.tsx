@@ -25,8 +25,7 @@ export function PublicModelLifecycleForm({ action, operatorID, model, onBlockedC
   const { t } = useI18n();
   const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/catalog/${encodeURIComponent(model.id)}/${action}`;
   const command = useCommand(path, CommandResultSchema);
-  const locked = command.busy || command.unresolved;
-  useEffect(() => { onBlockedChange(locked); return () => onBlockedChange(false); }, [locked, onBlockedChange]);
+  useEffect(() => { onBlockedChange(command.busy); return () => onBlockedChange(false); }, [command.busy, onBlockedChange]);
 
   const archiving = action === "archive";
   const version = typeof model.values.archive_version === "number" ? model.values.archive_version : 0;
@@ -65,7 +64,7 @@ export function PublicModelCapabilityForm({ operatorID, model, onBlockedChange }
   const [startsAt, setStartsAt] = useState("");
   const command = useCommand(`/api/v1/operators/${encodeURIComponent(operatorID)}/catalog`, CommandResultSchema);
   const locked = command.busy || command.unresolved;
-  useEffect(() => { onBlockedChange(locked); return () => onBlockedChange(false); }, [locked, onBlockedChange]);
+  useEffect(() => { onBlockedChange(command.busy); return () => onBlockedChange(false); }, [command.busy, onBlockedChange]);
 
   const choices = [...new Set([...available, ...(mode === "manual" ? current : [])])];
   const needsTime = model.values.capability_effective_at_required === true || command.error instanceof APIError && command.error.code === "effective_time_required";
@@ -128,7 +127,7 @@ export function PublicModelCapabilityForm({ operatorID, model, onBlockedChange }
       <Button type="submit" disabled={command.busy || !canSave && !command.unresolved}>
         {t(command.busy ? "正在提交，请稍候…" : command.unresolved ? "重试本次操作" : "保存")}
       </Button>
-      <Button type="button" variant="ghost" disabled={locked} onClick={() => { setForwarding(originalForwarding);setDraftMode(undefined); command.reset(); }}>{t("取消")}</Button>
+      <Button type="button" variant="ghost" disabled={command.busy} onClick={() => { setForwarding(originalForwarding);setDraftMode(undefined); command.reset(); }}>{t("取消")}</Button>
     </div>}
   </form>;
 }

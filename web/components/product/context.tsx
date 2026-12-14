@@ -5,25 +5,26 @@ import { allowNavigation } from "@/lib/navigation-guard";
 import { createContext,useContext,useEffect,useMemo,useRef,type ReactNode,type CSSProperties } from "react";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { usePathname,useRouter } from "next/navigation";
-import { creditsQuery } from "./resource-page-query";
+import { WorkspaceSearch } from "./workspace-search";
+import { StockSchema } from "@/lib/atg";
+import { creditsQuery, resourceViewerKey } from "./resource-page-query";
 import { ThemeSchema,PublicContextSchema,SessionSchema,CommandResultSchema,type PublicContext,type Session } from "@/lib/contracts";
-import { request,onBrowserSessionFailure,warmConnection,newActionKey } from "@/lib/api-client";
-import { applySessionIdentity,browserSessionChangeKey,recordBrowserSession } from "@/lib/browser-session";
+import { request,onBrowserSessionFailure,warmConnection } from "@/lib/api-client";
+import { applySessionIdentity,browserSessionChangeKey,recordBrowserSession,sessionScope } from "@/lib/browser-session";
 import { operatorQueryScope } from "@/lib/command-refresh";
 import { formatDecimal,safeAssetURL } from "@/lib/decimal";
 import { brandForeground,resolveTheme } from "@/lib/theme";
-import { operatorLanding } from "@/lib/navigation";
-import { Monitor } from "lucide-react";
+import { canReadResource, operatorLanding } from "@/lib/navigation";
+import { LogOut, Monitor } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { ErrorPanel,useCommand } from "./shared";
-import { MonetaryProvider } from "./monetary";
 import { SiteFooter,SiteIdentity } from "./site-identity";
 
 const Context = createContext<{ context?: PublicContext; session?: Session; sessionError?: unknown; reload: () => void }>({ reload: () => {} });
 export function useProduct() { return useContext(Context); }
 export function ProductProvider({ children }: { children: ReactNode }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const pathname = usePathname();
   const cache = useQueryClient();
   const insideWorkspace = pathname.startsWith("/workspace") || pathname.startsWith("/manage/");
@@ -32,7 +33,7 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   const session = useQuery<Session>({
     queryKey: ["session"],
     refetchInterval: query => query.state.data?.kind === "staff" ? 30_000 : false,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: "always",
     queryFn: async ({ signal }) => {
       const value = await request("/api/v1/auth/me", SessionSchema, { signal });
       if (!signal.aborted) applySessionIdentity(cache, value);
@@ -72,14 +73,6 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   }, [cache, transitions]);
   const current = session.data;
   const activeStaffWorkspace = current?.kind === "staff" ? current.workspaces.find(item => encodeURIComponent(item.operator.id) === routeOperator) : undefined;
-  const mailRecipient = current?.kind === "customer" ? current.customer.id : current?.kind === "staff" ? current.staff.id : undefined;
-  const mailOperator = current?.kind === "customer" ? current.operator.id : activeStaffWorkspace?.operator.id;
-  useEffect(() => {
-    if (!mailRecipient || !mailOperator) return;
-    const controller = new AbortController();
-    void request("/api/v1/auth/language", CommandResultSchema, {method:"POST",body:{operator_id:mailOperator,language:locale},actionKey:newActionKey(),signal:controller.signal}).catch(() => {});
-    return () => controller.abort();
-  }, [mailRecipient, mailOperator, locale]);
   const retail = context.data?.internal ? undefined : context.data;
   const presentationOperator = current?.kind === "customer" ? current.operator : activeStaffWorkspace?.operator || retail?.operator;
   // Staff may enter another brand's workspace through the shared login host.
@@ -114,36 +107,37 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   const presentationName = activeStaffWorkspace?.operator.name || (current?.kind === "customer" ? current.brand.name : context.data?.brand.name) || "TokenHub";
 
   return <Context.Provider value={{ context: context.data, session: current, sessionError: session.error, reload: () => { void context.refetch(); void session.refetch(); } }}>
-    <MonetaryProvider value={context.data?.monetary}><div style={style} className="product-theme min-h-screen bg-canvas text-ink">
+    <div key={insideWorkspace && current ? sessionScope(current) : "public"} style={style} className="product-theme min-h-screen bg-canvas text-ink">
       <a href={insideWorkspace ? "#workspace-content" : "#site-content"} className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-canvas-raised focus:px-4 focus:py-3">{t("跳到页面内容")}</a>
       <header className={insideWorkspace ? "th-app-header" : "border-b border-hairline bg-canvas-raised"}>
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 lg:px-8">
-          <Link href="/" className="flex shrink-0 items-center gap-3 whitespace-nowrap font-semibold tracking-tight">{logo ? <img alt="" src={logo} className="h-8 w-8 object-contain" /> : <span className="grid size-8 place-items-center rounded-[10px] bg-brand text-sm text-on-brand shadow-sm">T</span>}<span>{presentationName}</span></Link>
-          {retail && current?.kind!=="staff" && <nav aria-label={t("网站")} className={`${insideWorkspace ? "hidden xl:flex" : "order-3 flex w-full sm:order-none sm:w-auto"} items-center gap-5 whitespace-nowrap text-sm text-ink-secondary sm:flex-1`}>
+        <div className={`mx-auto flex max-w-[1680px] items-center gap-x-1 gap-y-1 px-3 py-2 md:gap-x-3 lg:px-6 ${insideWorkspace?"flex-nowrap":"flex-wrap"}`}>
+          <Link href="/" className="flex min-w-0 items-center gap-2 whitespace-nowrap font-semibold tracking-tight">{logo ? <img alt="" src={logo} className="h-8 w-8 object-contain" /> : <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-brand text-sm text-on-brand shadow-sm">T</span>}<span className={insideWorkspace?"sr-only max-w-40 truncate sm:not-sr-only sm:truncate":"max-w-40 truncate"}>{presentationName}</span></Link>
+          {insideWorkspace && (activeStaffWorkspace || current?.kind==="customer") && <WorkspaceSearch key={activeStaffWorkspace?.operator.id||"personal"} workspace={activeStaffWorkspace}/>}
+          {retail && !insideWorkspace && current?.kind!=="staff" && <nav aria-label={t("网站")} className={`order-3 flex w-full sm:order-none sm:w-auto items-center gap-5 whitespace-nowrap text-sm text-ink-secondary sm:flex-1`}>
           <Link className="th-header-link" href="/models" aria-current={pathname === "/models" ? "page" : undefined}>{t("模型与价格")}</Link>
           <Link className="th-header-link" href="/workspace/buy" aria-current={pathname === "/workspace/buy" ? "page" : undefined}>{t("购买 ATG")}</Link></nav>}
-          {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><HeaderBalance/><Link className="hidden sm:inline" href="/workspace">{t("客户工作台")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.customer.display_name}</span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[13px]"><Link href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.staff.display_name}</span><Logout /></div> : context.data && <Button asChild size="sm" className="ml-auto shrink-0"><Link href="/login">{t(internal?"经营人员登录":"登录或注册")}</Link></Button>}
-          <LanguageControl /><ThemeControl />
+          {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3"><HeaderBalance/><Link className="hidden xl:inline" href="/workspace">{t("客户工作台")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.customer.display_name}</span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3">{activeStaffWorkspace && canReadResource(activeStaffWorkspace,"procurement") && <HeaderStock session={current} workspace={activeStaffWorkspace}/>}<Link className="hidden xl:inline" href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.staff.display_name}</span><Logout /></div> : context.data && <Button asChild size="sm" className="ml-auto shrink-0"><Link href="/login">{t(internal?"经营人员登录":"登录或注册")}</Link></Button>}
+          <LanguageControl compact={insideWorkspace}/><ThemeControl />
         </div>
       </header>
       {context.isError && <div className="mx-auto max-w-[1500px] px-5 pt-4"><ErrorPanel error={context.error} retry={() => void context.refetch()} compact /></div>}
       {retail && !insideWorkspace && !authEntry && <SiteIdentity brandName={retail.brand.name} operator={presentationOperator} />}
       <div id="site-content">{children}</div>
       {retail && !authEntry && <SiteFooter operator={presentationOperator} insideWorkspace={insideWorkspace} />}
-    </div></MonetaryProvider>
+    </div>
   </Context.Provider>;
 }
 function Logout() {
   const { t } = useI18n();
   const command = useCommand("/api/v1/auth/logout", CommandResultSchema, "POST", { invalidateQueries: false });
  const queryClient = useQueryClient(), router = useRouter();
-  return <span><button className="rounded-control px-1 py-2 text-xs text-ink-mute transition-colors hover:text-ink" disabled={command.busy} onClick={async () => { if (!allowNavigation()) return; const result = await command.run({}); if (result) { recordBrowserSession(queryClient, { kind: "anonymous" }); router.replace("/login"); } }}>{command.unresolved ? t("重试退出") : t("退出")}</button>{!!command.error && <span role="alert" className="ml-2 text-danger">{command.error instanceof Error ? t(command.error.message) : t("退出失败")}</span>}</span>;
+  return <span className="relative shrink-0"><button className="grid size-10 place-items-center rounded-control text-xs md:block md:w-auto md:px-1 text-ink-mute transition-colors hover:text-ink" disabled={command.busy} onClick={async () => { if (!allowNavigation()) return; const result = await command.run({}); if (result) { recordBrowserSession(queryClient, { kind: "anonymous" }); router.replace("/login"); } }}><LogOut aria-hidden size={16} className="md:hidden"/><span className="sr-only md:not-sr-only">{command.unresolved ? t("重试退出") : t("退出")}</span></button>{!!command.error && <span role="alert" className="absolute right-0 top-full z-10 w-44 rounded-control border border-hairline bg-canvas-raised p-2 text-danger">{command.error instanceof Error ? t(command.error.message) : t("退出失败")}</span>}</span>;
 }
 
 function ThemeControl() {
   const { t } = useI18n();
   const { theme, setTheme } = useTheme();
-  return <label className="flex items-center gap-1 rounded-control px-1 text-ink-mute hover:bg-canvas"><Monitor size={15} aria-hidden="true" /><select aria-label={t("显示主题")} value={theme || "system"} onChange={event => setTheme(event.target.value)} className="min-h-10 max-w-40 rounded-control bg-transparent px-1 text-xs"><option value="system">{t("跟随系统")}</option><option value="light">{t("浅色")}</option><option value="dark">{t("深色")}</option></select></label>;
+  return <label className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-control text-ink-mute hover:bg-canvas focus-within:ring-2 focus-within:ring-brand"><Monitor size={15} aria-hidden="true" /><select aria-label={t("显示主题")} value={theme || "system"} onChange={event => setTheme(event.target.value)} className="absolute inset-0 size-full min-w-0 cursor-pointer appearance-none opacity-0"><option value="system">{t("跟随系统")}</option><option value="light">{t("浅色")}</option><option value="dark">{t("深色")}</option></select></label>;
 }
 
 function HeaderBalance(){
@@ -152,6 +146,15 @@ function HeaderBalance(){
  const query=useQuery(creditsQuery(session));
  if(!query.data) return null;
  return <Link className="inline-flex min-w-0 items-center gap-2 rounded-control bg-brand-soft px-2 py-1.5 font-medium tabular-nums text-brand-emphasis" title={t("可用 ATG")} href="/workspace/buy">
-  <span className="max-w-36 truncate">{formatDecimal(query.data.customer_atg.available)} ATG</span><span aria-hidden>＋</span>
+  <span className="max-w-36 truncate">{formatDecimal(query.data.customer_atg.available)} ATG</span><span className="hidden sm:inline" aria-hidden>＋</span>
+ </Link>
+}
+
+function HeaderStock({ session, workspace }: {session: Extract<Session,{kind:"staff"}>; workspace: Extract<Session,{kind:"staff"}>["workspaces"][number]}){
+ const {t}=useI18n();
+ const id=encodeURIComponent(workspace.operator.id),path="/api/v1/operators/"+id+"/atg/inventory";
+ const stock=useQuery({queryKey:["atg",path,resourceViewerKey(session,workspace)],queryFn:({signal})=>request(path, StockSchema,{signal}),staleTime:15000});
+ return <Link href={`/manage/${id}/procurement`} className={`flex min-w-0 items-center gap-1.5 rounded-control px-2 py-1.5 text-xs font-medium tabular-nums ${stock.data?.low?"bg-hold-soft text-hold":"bg-brand-soft text-brand-emphasis"}`}>
+    <span className="sr-only sm:not-sr-only">{t("可售库存")}</span><span className="max-w-32 truncate">{stock.data?formatDecimal(stock.data.available):"—"} ATG</span>
  </Link>
 }

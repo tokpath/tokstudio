@@ -61,9 +61,6 @@ func instant(t *gorm.DB) (time.Time, error) {
 }
 func validID(id string) bool { _, e := uuid.Parse(id); return e == nil }
 
-func lock(t *gorm.DB, key string) error {
-	return t.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "remediation:"+key).Error
-}
 func (s *Service) event(t *gorm.DB, op, subject, action, actor, evidence string, v any) error {
 	b, e := json.Marshal(v)
 	if e != nil {

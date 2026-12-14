@@ -42,14 +42,11 @@ func TestBifrostImageTokenRatesRequireAllPublishedFields(t *testing.T) {
 }
 
 func TestPostgresBifrostImageOfficialPriceAdoptsOnlyAnUnpricedDefaultTemplate(t *testing.T) {
-	f := setupPortalMonetary(t, false)
+	f := setupPortal(t)
 	a, ctx := f.a, t.Context()
 	operator := a.Installation.OperatorID
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	a.CatalogChanges.Now = func() time.Time { return now }
-	if err := a.DB.Exec("UPDATE ledger_monetary_settings SET currency='USD',atg_per_unit=100,effective_at=? WHERE id='platform'", now.Add(-time.Minute)).Error; err != nil {
-		t.Fatal(err)
-	}
 	if err := a.DB.Exec("UPDATE model_pricing_settings SET sheet_version='sheet-image-test' WHERE id='platform'").Error; err != nil {
 		t.Fatal(err)
 	}

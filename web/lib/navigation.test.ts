@@ -17,7 +17,9 @@ describe("task navigation and organization boundaries", () => {
     expect(visible("channel","partner-keys")).toBe(false);
     expect(canReadResource({operator:{kind:"channel",partner_api:true},permissions:["partner-keys.read"]},"partner-keys")).toBe(false);
     expect(operatorResourcePath("channel","exits")).toBe("/manage/channel/takeovers");
-    expect(customerSections).toHaveLength(7);
+    expect(customerSections).toHaveLength(5);
+    const paths=customerSections.flatMap(s=>s.items.map(i=>i[0]));
+    expect(new Set(paths).size).toBe(15);
     for(const route of ["buy","credit-sources","invoices","activities","notifications","orders"]) expect(sectionForResource(customerSections, route)).toBeDefined();
   });
   it("does not grant a parent workspace any permission to downstream business", () => {
@@ -43,8 +45,8 @@ describe("task navigation and organization boundaries", () => {
     expect(staffNotificationPath(workspaces, "/models", "two")).toBe("/manage/one/notifications");
   });
   it("lands staff on an authorized task instead of an inaccessible overview", () => {
-    expect(operatorLanding({operator:{id:"finance",kind:"oem"},permissions:["payments.read"]})).toBe("/manage/finance/supplies");
-    expect(sectionForResource(operatorNav,"payments/record")?.id).toBe("finance");
+    expect(operatorLanding({operator:{id:"finance",kind:"oem"},permissions:["payments.read"]})).toBe("/manage/finance/payments");
+    expect(sectionForResource(operatorNav,"payments/record")?.id).toBe("inventory");
   });
   it("gives payout staff a direct entry without granting commission rule access", () => {
     const finance = {operator:{id:"finance",kind:"oem"},permissions:["withdrawals.read", "withdrawals.manage"]};

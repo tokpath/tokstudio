@@ -146,18 +146,6 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 400, "mail_credentials_required", "更换 SMTP 主机、端口、传输方式或用户名时，请重新填写对应的 SMTP 密码。", false
 	case errors.Is(err, mail.ErrUnavailable):
 		status, code, msg, retry = 409, "mail_unavailable", "邮件服务尚未就绪，请由当前品牌负责人检查配置；使用默认服务时请等待平台配置。", false
-	case errors.Is(err, ledger.ErrMonetaryLocked):
-		status, code, msg, retry = 409, "monetary_locked", "清算币种和 ATG 基础比例已正式生效，永久锁定；暂停营业也不能修改。", false
-	case errors.Is(err, ledger.ErrMonetaryCurrency):
-		status, code, msg, retry = 400, "invalid_monetary_currency", "请填写有效的三位 ISO 结算币种代码。", false
-	case errors.Is(err, ledger.ErrMonetaryRatio):
-		status, code, msg, retry = 400, "invalid_monetary_ratio", "ATG 比例须为正数，整数最多 20 位，小数最多 18 位。", false
-	case errors.Is(err, ledger.ErrMonetaryEffectiveTimeRequired):
-		status, code, msg, retry = 400, "monetary_effective_time_required", "请选择生效时间。", false
-	case errors.Is(err, ledger.ErrMonetaryEffectiveTimeElapsed):
-		status, code, msg, retry = 400, "monetary_effective_time_elapsed", "生效时间过近，请选择稍后的时间。", false
-	case errors.Is(err, ledger.ErrMonetaryNotReady):
-		status, code, msg, retry = 409, "monetary_not_ready", "全系统清算币种和 ATG 基础比例尚未正式生效，请由平台负责人完成营业前设置。", false
 	case errors.Is(err, catalog.ErrModelNotVisible), errors.Is(err, branding.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, organization.ErrNotFound):
 		status, code, msg, retry = 404, "not_found", "记录不存在或不属于当前范围", false
 	case errors.Is(err, catalog.ErrResolutionPrice):
@@ -332,6 +320,7 @@ func (a *Application) Router() *gin.Engine {
 	r.GET("/v1/public/tls-check", a.tlsAsk)
 	r.GET("/.well-known/tokenhub-domain", a.domainProof)
 	r.POST("/partner/v1", a.partnerAPI)
+	r.POST("/v1/payments/:provider/notify", a.paymentCallback)
 	v := r.Group("/v1")
 	v.Use(a.resolveBrand)
 	v.GET("/branding/assets/:id/content", a.publicLogo)
@@ -354,7 +343,6 @@ func (a *Application) Router() *gin.Engine {
 	v.POST("/auth/password-resets/resend", a.originGuard, a.resendPasswordReset)
 	v.POST("/auth/password-resets/complete", a.originGuard, a.passwordResetComplete)
 	v.POST("/auth/staff-password", a.loadIdentity(true), a.requireCSRF, a.changeStaffPassword)
-	v.POST("/auth/language", a.loadIdentity(true), a.requireCSRF, a.mailLanguage)
 	v.POST("/auth/logout", a.loadIdentity(false), a.logout)
 	me := v.Group("/me", a.loadIdentity(true), a.requireCustomer, a.requireCSRF)
 	a.customerRoutes(me)

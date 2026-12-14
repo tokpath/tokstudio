@@ -72,12 +72,12 @@ it("opens the exact priced model in a bookmarked link and returns to pool pricin
 it("keeps search authoritative across pages without saving filter presets", async () => {
   const calls: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => { calls.push(String(input)); return response(page([{ id: "untrimmed-server-result", values: {} }], { next_cursor: "next" })); }));
-  show(<ResourceScreen operatorID="operator-one" resource="payments" />);
+  show(<ResourceScreen operatorID="operator-one" resource="invoices" />);
   await screen.findByText("untrimmed-server-result");
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "bank-a" } } ); fireEvent.click(screen.getByRole("button", { name: "查询", exact: true }));
   await screen.findByText("untrimmed-server-result"); await waitFor(() => expect(calls.at(-1)).toContain("q=bank-a"));
   expect(screen.queryByRole("button", { name: "保存常用筛选" })).toBeNull();
-  expect(localStorage.getItem("resource-filters:staff-1:/api/v1/operators/operator-one:payments")).toBeNull();
+  expect(localStorage.getItem("resource-filters:staff-1:/api/v1/operators/operator-one:invoices")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "下一页" }));
   await waitFor(() => expect(calls.at(-1)).toContain("cursor=next&q=bank-a"));
 });
@@ -109,29 +109,29 @@ it("does not copy one page's search onto the next page", async () => {
   window.history.replaceState(null, "", "/manage/operator-one/gifts?q=kol%40tokenhub.local&view=requests&section=requests");
   const fetch = vi.fn(async (input: RequestInfo | URL) => { expect(String(input)).not.toContain("q=kol"); return response(page([])); });
   vi.stubGlobal("fetch", fetch);
-  show(<MoveAddress href="/manage/operator-one/orders?q=kol%40tokenhub.local&view=requests&section=requests"><ResourceScreen operatorID="operator-one" resource="orders" /></MoveAddress>);
+  show(<MoveAddress href="/manage/operator-one/staff?q=kol%40tokenhub.local&view=requests&section=requests"><ResourceScreen operatorID="operator-one" resource="staff" /></MoveAddress>);
   expect((await screen.findByRole("textbox", { name: "搜索记录" }) as HTMLInputElement).value).toBe("");
   const search = new URLSearchParams(window.location.search);
   expect(search.get("q")).toBeNull();
   expect(search.get("view")).toBeNull();
   expect(search.get("section")).toBeNull();
-  expect(window.location.pathname).toBe("/manage/operator-one/orders");
+  expect(window.location.pathname).toBe("/manage/operator-one/staff");
 });
 
 it("keeps a search already present on the opened page", async () => {
-  window.history.replaceState(null, "", "/manage/operator-one/orders?q=kept");
+  window.history.replaceState(null, "", "/manage/operator-one/staff?q=kept");
   vi.stubGlobal("fetch", vi.fn(async () => response(page([]))));
-  show(<ResourceScreen operatorID="operator-one" resource="orders" />);
+  show(<ResourceScreen operatorID="operator-one" resource="staff" />);
   expect((await screen.findByRole("textbox", { name: "搜索记录" }) as HTMLInputElement).value).toBe("kept");
   expect(new URLSearchParams(window.location.search).get("q")).toBe("kept");
 });
 
 it("drops carried search text but keeps a section the new page uses", () => {
-  window.history.replaceState(null, "", "/manage/operator-one/payments?section=pending&q=kol%40tokenhub.local&view=requests");
-  expect(arrivingListState("payments", undefined, true)).toEqual({ q: "", status: "", view: "", cursor: "", history: [], section: "pending" });
-  expect(arrivingListState("gifts", undefined, true)).toEqual({ q: "", status: "", view: "", cursor: "", history: [] });
-  window.history.replaceState(null, "", "/manage/operator-one/orders?q=kept");
-  expect(arrivingListState("orders", undefined, false).q).toBe("kept");
+  window.history.replaceState(null, "", "/manage/operator-one/invoices?section=received&q=kol%40tokenhub.local&view=requests");
+  expect(arrivingListState("invoices", true)).toEqual({ q: "", status: "", view: "", cursor: "", history: [], section: "received" });
+  expect(arrivingListState("gifts", true)).toEqual({ q: "", status: "", view: "", cursor: "", history: [] });
+  window.history.replaceState(null, "", "/manage/operator-one/staff?q=kept");
+  expect(arrivingListState("staff", false).q).toBe("kept");
 });
 
 it("restores deep-link filters and accepts only same-operator return destinations", () => {

@@ -19,7 +19,7 @@ func (b scopedInvoiceSource) InvoiceBasis(_ context.Context, _ *gorm.DB, operato
 	return InvoiceBasis{OrderID: receipt, EligibleMoney: value}, nil
 }
 func TestInvoiceHistoryAndInstructionsSurviveCurrentRelationshipChange(t *testing.T) {
-	s, a, _, op, customer := opsFixture(t)
+	s, a, op, customer := opsFixture(t)
 	ctx := context.Background()
 	receipt := uuid.NewString()
 	s.Invoices = scopedInvoiceSource{customer, op, receipt}

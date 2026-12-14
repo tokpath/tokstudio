@@ -221,17 +221,15 @@ func (s *Service) post(t *gorm.DB, p Posting) (Journal, error) {
 		return Journal{}, e
 	}
 	var recordedAt time.Time
-	if e := t.Raw("SELECT clock_timestamp()").Row().Scan(&recordedAt); e != nil {
+	var prior *time.Time
+	if e := t.Raw(`SELECT clock_timestamp(),(SELECT created_at FROM ledger_journal_identities
+ WHERE operator_id=? AND business_key=?)`, p.OperatorID, p.BusinessKey).Row().Scan(&recordedAt, &prior); e != nil {
 		return Journal{}, e
 	}
 	j := Journal{ID: uuid.NewString(), OperatorID: p.OperatorID, BusinessKey: p.BusinessKey, Kind: p.Kind, SourceID: p.SourceID, Fingerprint: fingerprint(p), ActorID: p.ActorID, Reason: p.Reason, OriginalID: p.OriginalID, CreatedAt: recordedAt.UTC()}
-	created := t.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "operator_id"}, {Name: "business_key"}}, DoNothing: true}).Create(&j)
-	if created.Error != nil {
-		return Journal{}, created.Error
-	}
-	if created.RowsAffected == 0 {
+	if prior != nil {
 		var old Journal
-		if e := t.Where("operator_id=? AND business_key=?", p.OperatorID, p.BusinessKey).First(&old).Error; e != nil {
+		if e := t.Where("operator_id=? AND business_key=? AND created_at=?", p.OperatorID, p.BusinessKey, *prior).First(&old).Error; e != nil {
 			return old, e
 		}
 		if old.Fingerprint != j.Fingerprint {
@@ -239,9 +237,12 @@ func (s *Service) post(t *gorm.DB, p Posting) (Journal, error) {
 		}
 		return old, nil
 	}
+	if err := t.Create(&j).Error; err != nil {
+		return Journal{}, err
+	}
 	if p.OriginalID != nil {
 		var original Journal
-		if e := t.First(&original, "id=?", *p.OriginalID).Error; e != nil {
+		if e := t.First(&original, "id=? AND created_at=(SELECT created_at FROM ledger_journal_identities WHERE id=?)", *p.OriginalID, *p.OriginalID).Error; e != nil {
 			return Journal{}, e
 		}
 		if original.OperatorID != p.OperatorID {

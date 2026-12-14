@@ -30,18 +30,7 @@ type taskCursor struct {
 var taskIDPattern = regexp.MustCompile(`^job_[0-9a-f]{32}$`)
 var taskCycleSuffix = regexp.MustCompile(`:[0-9]+$`)
 
-func (a *Application) taskExceptions(ctx context.Context, cursor string, limit int) ([]taskException, error) {
-	if limit < 1 || limit > 100 {
-		return nil, organization.ErrInvalidInput
-	}
-	var after taskCursor
-	if cursor != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(cursor)
-		if err != nil || json.Unmarshal(raw, &after) != nil || after.At.IsZero() || !taskIDPattern.MatchString(after.ID) {
-			return nil, organization.ErrInvalidInput
-		}
-	}
-	query := `WITH exceptions AS (
+const taskExceptionsSQL = `WITH exceptions AS (
 	 SELECT failed.*,s.id AS schedule_id,current.id AS current_job_id,current.status AS current_status
 	 FROM portal_schedules s
 	 JOIN durable_jobs current ON current.id=s.last_job_id
@@ -62,7 +51,20 @@ func (a *Application) taskExceptions(ctx context.Context, cursor string, limit i
 	 AND NOT (j.queue='portal-mail' AND (COALESCE((j.payload->>'expires_at')::timestamptz<=now(),false)
 	  OR EXISTS (SELECT 1 FROM portal_messages m
 	   WHERE m.id::text=j.payload->>'message_id' AND (m.expires_at<=now() OR m.status='accepted'))))
-	) SELECT id,queue,kind,payload,max_attempts,last_error,exhausted_at,current_job_id,current_status FROM exceptions WHERE true`
+	)`
+
+func (a *Application) taskExceptions(ctx context.Context, cursor string, limit int) ([]taskException, error) {
+	if limit < 1 || limit > 100 {
+		return nil, organization.ErrInvalidInput
+	}
+	var after taskCursor
+	if cursor != "" {
+		raw, err := base64.RawURLEncoding.DecodeString(cursor)
+		if err != nil || json.Unmarshal(raw, &after) != nil || after.At.IsZero() || !taskIDPattern.MatchString(after.ID) {
+			return nil, organization.ErrInvalidInput
+		}
+	}
+	query := taskExceptionsSQL + ` SELECT id,queue,kind,payload,max_attempts,last_error,exhausted_at,current_job_id,current_status FROM exceptions WHERE true`
 	args := []any{}
 	if cursor != "" {
 		query += ` AND (exhausted_at,id) < (?,?)`

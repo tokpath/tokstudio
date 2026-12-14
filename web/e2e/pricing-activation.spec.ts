@@ -11,7 +11,7 @@ test("pricing explains pending activation and updates when the listing takes eff
  await page.route("**/api/v1/**", async route => {
   const path = new URL(route.request().url()).pathname;
   let data: unknown = { title: "", description: "", items: [], columns: [], operations: [], row_operations: [] };
-  if (path === "/api/v1/public/context") data = { brand, operator, theme: {}, monetary: { currency: "USD", atg_per_unit: "1", status: "locked", version: 1 }, availability: [], payment_methods: [] };
+  if (path === "/api/v1/public/context") data = { brand, operator, theme: {}, availability: [], payment_methods: [] };
   else if (path === "/api/v1/auth/me") data = { kind: "staff", staff: { id: "owner", email: "owner@example.test", display_name: "负责人" }, workspaces: [{ operator, permissions: ["*"] }], csrf_token: "synthetic-csrf" };
   else if (path === "/api/v1/operators/platform/pricing") {
    reads++;

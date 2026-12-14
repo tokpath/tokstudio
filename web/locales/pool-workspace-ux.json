@@ -15,14 +15,6 @@
     "ms": "Pengganda harga",
     "th": "ตัวคูณราคา"
   },
-  "零售 ×{multiplier}": {
-    "en": "Retail ×{multiplier}",
-    "ja": "小売 ×{multiplier}",
-    "ru": "Розница ×{multiplier}",
-    "hi": "खुदरा ×{multiplier}",
-    "ms": "Runcit ×{multiplier}",
-    "th": "ราคาขายปลีก ×{multiplier}"
-  },
   "供货 ×{multiplier}": {
     "en": "Wholesale ×{multiplier}",
     "ja": "卸売 ×{multiplier}",

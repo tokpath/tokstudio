@@ -1,11 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useI18n } from "@/components/i18n";
 import type { ContextPriceAmount,JSONValue } from "@/lib/contracts";
 import { formatDecimal } from "@/lib/decimal";
 import { localizeNumberText } from "@/lib/i18n";
-import { billingLabel,contextPriceHelp } from "@/lib/model-billing";
+import { billingLabel,contextPriceHelp,isCacheReadPriceComponent,isCacheWritePriceComponent } from "@/lib/model-billing";
 import { Money } from "./shared";
 
 
@@ -17,20 +16,42 @@ export function PriceRateUnit({ per, unit }: { per: string; unit: string }) {
   return <> / {localizeNumberText(formatDecimal(per), locale)} {t(units[unit] || unit)}</>;
 }
 
-export function TieredPrice({ amount, tiers, suffix, exact }: { amount: string; tiers?: ContextPriceAmount[]; suffix?: ReactNode; exact?: boolean }) {
-  const { t, locale } = useI18n();
-  return <div className="text-right">
-    <div>{!!tiers?.length && <span className="mr-2 text-xs text-ink-mute">{t("基础单价")}</span>}<Money value={amount} exact={exact} />{suffix}</div>
-    {tiers?.map(tier => <div key={tier.above_input_tokens} className="mt-1 flex flex-wrap items-baseline justify-end gap-x-2">
-      <span className="text-xs text-ink-mute">{t("超过 {tokens} 输入 Token", { tokens: new Intl.NumberFormat(locale).format(tier.above_input_tokens) })}</span>
-      <span><Money value={tier.amount_atg} exact={exact} />{suffix}</span>
-    </div>)}
+type Rate = {component:string; label:string; per:string; unit:string; amount:string; tiers?:ContextPriceAmount[]};
+
+function sequence(component:string) {
+  if(isCacheWritePriceComponent(component))return 2;
+  if(isCacheReadPriceComponent(component))return 1;
+  return component.startsWith("output")?3:0;
+}
+
+export function RateTable({rows,compact=false}:{rows:Rate[];compact?:boolean}) {
+  const { t,locale }=useI18n();
+  const thresholds=[...new Set(rows.flatMap(row=>row.tiers?.map(tier=>tier.above_input_tokens)??[]))].sort((a,b)=>a-b);
+  const amounts=[...rows].sort((a,b)=>sequence(a.component)-sequence(b.component));
+  const number=new Intl.NumberFormat(locale);
+  return <div className="min-w-0 space-y-2">
+    <div className="th-rates th-scrollbar">
+      <table className={"w-full text-left "+(compact?"text-xs":"text-sm")}>
+        <thead><tr>
+          <th scope="col">{t("计费项目")}</th><th scope="col">{t("计价单位")}</th>
+          <th scope="col" className="text-right">{t(thresholds.length?"基础单价":"单价")}</th>
+          {thresholds.map(v=><th key={v} scope="col" className="text-right">{t("超过 {tokens} 输入 Token",{tokens:number.format(v)})}</th>)}
+        </tr></thead>
+        <tbody>{amounts.map((row,i)=><tr key={row.component+":"+i}>
+          <th scope="row">{row.label}</th>
+          <td className="text-ink-secondary">{localizeNumberText(formatDecimal(row.per),locale)} {t(units[row.unit]||row.unit)}</td>
+          <td className="text-right"><Money exact value={row.amount}/></td>
+          {thresholds.map(v=><td key={v} className="text-right"><Money exact value={row.tiers?.find(tier=>tier.above_input_tokens===v)?.amount_atg??row.amount}/></td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    {!!thresholds.length&&<ContextPriceNote/>}
   </div>;
 }
 
-export function ContextPriceNote() {
-  const { t } = useI18n();
-  return <p className="text-xs leading-6 text-ink-mute">{t(contextPriceHelp)}</p>;
+function ContextPriceNote() {
+  const {t}=useI18n();
+  return <p className="text-xs leading-5 text-ink-mute">{t(contextPriceHelp)}</p>;
 }
 
 export function PriceRates({ components, contextTiers }: { components: JSONValue | undefined; contextTiers?: JSONValue }) {
@@ -38,16 +59,10 @@ export function PriceRates({ components, contextTiers }: { components: JSONValue
   const items: Record<string, JSONValue>[] = (Array.isArray(components) ? components.map(object) : []).flatMap(item => [item, ...(Array.isArray(item.resolutions) ? item.resolutions.map(row => { const resolution = object(row); return { ...item, label: `${String(item.label || item.key)} · ${String(resolution.size)}`, rate: resolution.rate, resolutions: [] }; }) : [])]);
   if (!items.length) return <p className="text-sm text-hold">{t("价格未配齐，暂不可调用")}</p>;
   const tiers = Array.isArray(contextTiers) ? contextTiers.map(object) : [];
-  return <div className="space-y-2"><ul className="space-y-2 text-sm">{items.map((item, index) => {
-    const key = String(item.component || item.key);
-    const amount = String(item.rate ?? item.amount_atg ?? "0");
-    const amounts = tiers.some(tier => typeof object(tier.rates)[key] === "string") ? tiers.map(tier => ({
-      above_input_tokens: Number(tier.above_input_tokens), amount_atg: String(object(tier.rates)[key] ?? amount),
-    })) : undefined;
-    const suffix = <PriceRateUnit per={String(item.per || "1")} unit={String(item.unit)} />;
-    return <li key={index} className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-      <span className="text-ink-secondary">{billingLabel(String(item.label || key), t, key)}</span>
-      <TieredPrice amount={amount} tiers={amounts} suffix={suffix} />
-    </li>;
-  })}</ul>{tiers.length > 0 && <ContextPriceNote />}</div>;
+  return <RateTable rows={items.map(item=>{
+    const component=String(item.component||item.key);
+    const amount=String(item.rate??item.amount_atg??"0");
+    return {component,label:billingLabel(String(item.label||component),t,component),per:String(item.per||"1"),unit:String(item.unit),amount,
+      tiers:tiers.map(tier=>({above_input_tokens:Number(tier.above_input_tokens),amount_atg:String(object(tier.rates)[component]??amount)}))};
+  })}/>;
 }

@@ -16,35 +16,6 @@ const (
 
 var ErrPeriod = errors.New("invalid period or timezone")
 
-func PeriodEnd(start time.Time, period Period, timezone string) (*time.Time, error) {
-	loc, err := time.LoadLocation(timezone)
-	if err != nil {
-		return nil, ErrPeriod
-	}
-	months := 0
-	switch period {
-	case Lifetime:
-		return nil, nil
-	case Month:
-		months = 1
-	case Quarter:
-		months = 3
-	case Year:
-		months = 12
-	default:
-		return nil, ErrPeriod
-	}
-	s := start.In(loc)
-	first := time.Date(s.Year(), s.Month()+time.Month(months), 1, s.Hour(), s.Minute(), s.Second(), s.Nanosecond(), loc)
-	last := time.Date(first.Year(), first.Month()+1, 0, 12, 0, 0, 0, loc).Day()
-	day := s.Day()
-	if day > last {
-		day = last
-	}
-	end := time.Date(first.Year(), first.Month(), day, s.Hour(), s.Minute(), s.Second(), s.Nanosecond(), loc).UTC()
-	return &end, nil
-}
-
 type Window struct {
 	Start time.Time  `json:"start"`
 	End   *time.Time `json:"end,omitempty"`

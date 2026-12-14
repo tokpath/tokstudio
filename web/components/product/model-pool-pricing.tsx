@@ -50,7 +50,7 @@ function CommandFeedback({ command, configuredLabel }: { command: { error: unkno
 function usePanelCommand(path: string, onBlockedChange: (blocked: boolean) => void) {
   const command = useCommand(path, CommandResultSchema);
   const locked = command.busy || command.unresolved;
-  useEffect(() => { onBlockedChange(locked); return () => onBlockedChange(false); }, [locked, onBlockedChange]);
+  useEffect(() => { onBlockedChange(command.busy); return () => onBlockedChange(false); }, [command.busy, onBlockedChange]);
   return { command, locked };
 }
 
@@ -132,6 +132,11 @@ export function ModelPoolPricingForm({operatorID,pool,onBlockedChange}:{operator
    void command.run({configuration:{action:"pool_pricing",pool_id:pool.id,expected_version:original.version,targets:[{multiplier}],effective_at:chosen}});
  }
  return <form className="max-w-lg space-y-5" onSubmit={submit}>
+   <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-hairline pb-3 text-sm text-ink-secondary">
+    <span>{t("跟随调整")} <b className="text-ink">{pool.following_count??"—"}</b></span>
+    <span>{t("保留单独定价")} <b className="text-ink">{pool.override_count??"—"}</b></span>
+    <span>{t("待补价")} <b className="text-hold">{pool.missing_count??"—"}</b></span>
+   </div>
    <fieldset disabled={locked || !!command.result} className="space-y-4">
     <label className="block text-sm font-medium">{t("官方价倍率")}
       <Input className="mt-2 max-w-44 tabular-nums" inputMode="decimal" value={multiplier} required onChange={e=>setMultiplier(e.target.value.trim())}/>

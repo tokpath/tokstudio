@@ -12,7 +12,7 @@ test("aligns base and context rates and keeps all tiers editable on a phone", as
     const url = new URL(route.request().url());
     let data: unknown = { title: "", description: "", items: [], columns: [], operations: [], row_operations: [] };
     if (url.pathname === "/api/v1/public/context") {
-      data = { brand, operator, theme: {}, monetary: { currency: "USD", atg_per_unit: "100", status: "locked", version: 1 }, availability: [], payment_methods: [] };
+      data = { brand, operator, theme: {}, availability: [], payment_methods: [] };
     } else if (url.pathname === "/api/v1/auth/me") {
       data = { kind: "staff", staff: { id: "owner", email: "owner@example.test", display_name: "负责人" }, workspaces: [{ operator, permissions: ["*"] }], csrf_token: "synthetic-csrf" };
     } else if (url.pathname === path) {

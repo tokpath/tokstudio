@@ -277,7 +277,7 @@ func TestPostgresRestrictionReviewReleaseRescheduleRevocationAndTakeover(t *test
 	}
 }
 
-func TestPostgresRestrictionReviewStaysInAppDuringMailRetry(t *testing.T) {
+func TestPostgresRestrictionReviewStaysInAppDuringRetry(t *testing.T) {
 	f := setupPortal(t)
 	ctx := context.Background()
 	op := f.a.Installation.OperatorID
@@ -289,11 +289,8 @@ func TestPostgresRestrictionReviewStaysInAppDuringMailRetry(t *testing.T) {
 	if _, e := f.a.Operations.RunRestrictionReviews(ctx, op); e != nil || len(reviewNotices(t, f, op)) != 1 {
 		t.Fatal("maintenance retry duplicated the original notice", e)
 	}
-	if e := f.a.DB.Table("operations_deliveries").Where("notification_id=?", n.ID).Update("state", "needs_attention").Error; e != nil {
-		t.Fatal(e)
-	}
 	var count int64
-	if e := f.a.DB.Table("operations_deliveries").Where("notification_id=?", n.ID).Count(&count).Error; e != nil || count != 0 {
+	if e := f.a.DB.Table("operations_notifications").Where("id=? AND mail_state IS NOT NULL", n.ID).Count(&count).Error; e != nil || count != 0 {
 		t.Fatal("unexpected email", count, e)
 	}
 }

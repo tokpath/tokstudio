@@ -157,10 +157,10 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
   const billingTimeError = modelTemplate && invalidConfigPath === "effective_at" ? validationMessage : undefined;
   const submitting = useRef(false);
   const feedbackRef = useScrollIntoView<HTMLDivElement>((!billingTimeError && validationError) || commandError || (command.unresolved ? "pending" : "") || (command.result ? "done" : ""), "end");
-  const canLeave = /\/(providers|routes)$/.test(operation.path);
+  const canLeave = !!(onAbandon || onClose);
   const busy = command.busy;
   const frozen = busy || command.unresolved || !!command.result;
-  const dismissLocked = busy || evidencePending || (command.unresolved && !canLeave);
+  const dismissLocked = busy || evidencePending;
   const disabled = frozen || evidencePending;
   const scoped = operatorID ? path.startsWith(`/api/v1/operators/${encodeURIComponent(operatorID)}/`) : path.startsWith("/api/v1/me/");
   const fields = commandFields.filter(field => visible(field, values, row));
@@ -277,14 +277,14 @@ function OperationFormBody({ operation, row, operatorID, routingPoolID, initialV
       {!!commandError && <ErrorPanel error={commandError} />}
       {command.unresolved && <Notice>
         <p className="font-medium text-ink">{t("本次办理结果待核实")}</p>
-        <p>{canLeave ? t("可以重试原来的内容。写错了或改变主意时，放弃并关闭，回到列表后重新填写。如果列表里已经有这条记录，不要用同一个标识再添加一次。") : t("请保持此办理面板，查询业务记录或重试本次操作。重试会复用原提交内容与同一操作编号，避免重复办理。")}</p>
+        <p>{t("重试将沿用同一操作编号和内容。也可先关闭查看记录，核对结果前请勿再次发起。")}</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          {canLeave && <Button type="button" variant="outline" size="sm" onClick={leaveUnresolved}>{t("放弃并关闭")}</Button>}
+          {canLeave && <Button type="button" variant="outline" size="sm" onClick={leaveUnresolved}>{t("关闭并查看记录")}</Button>}
           <details className="text-xs"><summary className="cursor-pointer">{t("查看核对编号")}</summary><span className="mt-1 block break-all font-mono">{command.actionKey}</span></details>
         </div>
       </Notice>}
       {command.result && <div role="status" className="rounded-control border border-success/30 bg-success/5 p-5"><CheckCircle2 className="mb-3 size-6 text-success" aria-hidden="true" /><h3 className="font-semibold">{operation.name === "reconcile" ? t("对账已完成") : t("{operation}已受理", { operation: t(operation.label) })}</h3><p className="mt-2 text-sm leading-7 text-ink-secondary">{t(command.result.message || "本次办理已保存。返回业务记录即可查看最新进展及后续可办理事项。")}</p>{command.result.access_url && <AccessHandoff url={command.result.access_url} email={command.result.email} password={values.initial_password} requiresPasswordChange={command.result.requires_password_change} />}</div>}
-      <div className="th-form-actions"><Button type="submit" disabled={command.busy || configurationPending || evidencePending || !scoped || !!command.result}>{command.busy ? t("正在提交，请稍候…") : command.unresolved ? t("重试本次操作") : command.result ? t("本次操作已完成，关闭后查看最新记录") : t(operation.label)}</Button>{!command.result && <p className="text-xs leading-6 text-ink-mute">{command.busy ? t("正在保存，请保持页面。") : command.unresolved ? (canLeave ? t("可以放弃并关闭，回到列表后重新填写。") : t("原提交内容已锁定，等待核实。")) : t(/\/(pricing)$/.test(operation.path) ? "保存后系统会自动处理版本与通知，已购权益不重算。" : finance ? "保存后可查看最新办理结果。" : /\/domains(?:\/|$)/.test(operation.path) ? "域名状态以页面检查结果和平台启用结果为准。" : simpleProduct ? "保存后配置生效。" : "请先核对填写内容与实际凭证。")}</p>}</div>
+      <div className="th-form-actions"><Button type="submit" disabled={command.busy || configurationPending || evidencePending || !scoped || !!command.result}>{command.busy ? t("正在提交，请稍候…") : command.unresolved ? t("重试本次操作") : command.result ? t("本次操作已完成，关闭后查看最新记录") : t(operation.label)}</Button>{!command.result && <p className="text-xs leading-6 text-ink-mute">{command.busy ? t("正在保存，请保持页面。") : command.unresolved ? t("原提交内容已锁定，等待核实。") : t(/\/(pricing)$/.test(operation.path) ? "保存后系统会自动处理版本与通知，已购权益不重算。" : finance ? "保存后可查看最新办理结果。" : /\/domains(?:\/|$)/.test(operation.path) ? "域名状态以页面检查结果和平台启用结果为准。" : simpleProduct ? "保存后配置生效。" : "请先核对填写内容与实际凭证。")}</p>}</div>
       </div>
     </form></>;
   return embedded ? <section className="min-w-0">{content}</section> : <Card className="my-5">{content}</Card>;

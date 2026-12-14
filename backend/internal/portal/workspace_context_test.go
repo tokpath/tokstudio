@@ -2,7 +2,6 @@ package portal
 
 import (
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
@@ -36,7 +35,7 @@ func TestPostgresStaffEditorPreservesCurrentCustomPermissions(t *testing.T) {
 	}
 }
 
-func TestPostgresExpiredGrantIsUnavailableAcrossCustomerAndOperatorViews(t *testing.T) {
+func TestPostgresOrdinaryCreditIsAvailableAcrossCustomerAndOperatorViews(t *testing.T) {
 	f := setupPortal(t)
 	ctx := t.Context()
 	op, actor := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
@@ -46,12 +45,11 @@ func TestPostgresExpiredGrantIsUnavailableAcrossCustomerAndOperatorViews(t *test
 	status, session, _ := f.call(t, "GET", "/v1/auth/me", nil, "")
 	mustOK(t, status, session)
 	customer := session["customer"].(map[string]any)["id"].(string)
-	var now time.Time
-	if err := f.a.DB.Raw("SELECT clock_timestamp()").Row().Scan(&now); err != nil {
+	_, err := f.a.Ledger.IssueCredit(ctx, nil, ledger.CreditInput{OperatorID: op, CustomerID: customer, ActorID: actor, BusinessKey: "audit-credit", Reason: "ordinary wallet", SourceID: uuid.NewString(), Kind: "manual_gift", Amount: ledger.MustDecimal("20")})
+	if err != nil {
 		t.Fatal(err)
 	}
-	expires := now.Add(-time.Second)
-	grant, err := f.a.Ledger.IssueGrant(ctx, nil, ledger.GrantInput{OperatorID: op, CustomerID: customer, OrderID: uuid.NewString(), BusinessKey: "audit-expired-grant", ActorID: actor, Reason: "isolated expired grant before expiry worker", Sources: []ledger.GrantSource{{Kind: "manual_gift", Amount: ledger.MustDecimal("20")}}, EffectiveAt: now.Add(-time.Minute), ExpiresAt: &expires})
+	account, err := f.a.Ledger.FindAccount(ctx, nil, op, customer, ledger.OrdinaryATGAccountPurpose)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,18 +69,18 @@ func TestPostgresExpiredGrantIsUnavailableAcrossCustomerAndOperatorViews(t *test
 		}
 		for _, raw := range page["items"].([]any) {
 			row := raw.(map[string]any)
-			if row["id"] == grant.AccountID {
+			if row["id"] == account.ID {
 				staffWorkbench = row["values"].(map[string]any)["available"]
 			}
 		}
 	}
 	for _, raw := range accounts["items"].([]any) {
 		row := raw.(map[string]any)
-		if row["id"] == grant.AccountID {
+		if row["id"] == account.ID {
 			staffLedger = row["values"].(map[string]any)["display"].(map[string]any)["available"]
 		}
 	}
-	if customerAvailable := credits["customer_atg"].(map[string]any)["available"]; customerAvailable != "0" || staffWorkbench != "0" || staffLedger != "0" {
-		t.Fatalf("expired grant availability: customer=%v customer context=%v operator ledger=%v", customerAvailable, staffWorkbench, staffLedger)
+	if customerAvailable := credits["customer_atg"].(map[string]any)["available"]; customerAvailable != "20" || staffWorkbench != "20" || staffLedger != "20" {
+		t.Fatalf("ordinary credit availability: customer=%v customer context=%v operator ledger=%v", customerAvailable, staffWorkbench, staffLedger)
 	}
 }

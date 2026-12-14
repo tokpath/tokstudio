@@ -15,31 +15,6 @@ import (
 	"gorm.io/gorm"
 )
 
-func (a *Application) mailLanguage(c *gin.Context) {
-	var in struct {
-		OperatorID string `json:"operator_id"`
-		Language   string `json:"language"`
-	}
-	if !body(c, &in) {
-		return
-	}
-	id := subject(c)
-	actor := id.Staff.ID
-	if id.Session.Kind == "customer" {
-		actor = id.Customer.Customer.ID
-		in.OperatorID = id.Customer.Ownership.OperatorID
-	}
-	if uuid.Validate(in.OperatorID) != nil {
-		handleError(c, organization.ErrInvalidInput)
-		return
-	}
-	if err := a.Operations.SetMailLanguage(c.Request.Context(), actor, in.OperatorID, in.Language); err != nil {
-		handleError(c, err)
-		return
-	}
-	c.JSON(200, commandResult(actor, "saved"))
-}
-
 type testMailSendError struct{ cause error }
 
 func (e *testMailSendError) Error() string { return "test mail submission failed" }

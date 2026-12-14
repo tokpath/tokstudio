@@ -10,7 +10,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/cooperation"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -91,49 +90,27 @@ func (d operationRecipients) ResolveRecipient(_ context.Context, _ *gorm.DB, ope
 	if operator != d.operator || recipient != d.customer {
 		return Recipient{}, ErrForbidden
 	}
-	return Recipient{ID: recipient, OperatorID: operator, Email: "customer@example.test", Brand: "Synthetic Brand", EmailVerified: true}, nil
+	return Recipient{ID: recipient, OperatorID: operator, Brand: "Synthetic Brand"}, nil
 }
 
-type operationSender struct {
-	fail  atomic.Bool
-	calls atomic.Int32
-}
-
-func (m *operationSender) Send(_ context.Context, msg mail.Message) error {
-	m.calls.Add(1)
-	if m.fail.Load() {
-		return errors.New("synthetic SMTP unavailable")
-	}
-	if msg.To != "customer@example.test" {
-		return ErrInvalid
-	}
-	return nil
-}
-func opsFixture(t *testing.T) (*Service, *operationAuth, *operationSender, string, string) {
+func opsFixture(t *testing.T) (*Service, *operationAuth, string, string) {
 	db := operationsDB(t)
 	operator, customer := uuid.NewString(), uuid.NewString()
 	a := &operationAuth{actor: uuid.NewString()}
-	sender := &operationSender{}
+
 	store := &operationBlobs{data: map[string][]byte{}}
-	return &Service{DB: db, EncryptionKey: "synthetic-operations-key", Authorize: a, Recipients: operationRecipients{operator, customer}, Mail: sender, InvoiceStore: store, ExportStore: store}, a, sender, operator, customer
+	return &Service{DB: db, EncryptionKey: "synthetic-operations-key", Authorize: a, Recipients: operationRecipients{operator, customer}, InvoiceStore: store, ExportStore: store}, a, operator, customer
 }
 
 type metricSource struct {
-	value    ledger.Decimal
-	findings []Finding
+	value ledger.Decimal
 }
 
-func (m *metricSource) Reconcile(context.Context, *gorm.DB, string) ([]Finding, error) {
-	return m.findings, nil
-}
 func (m *metricSource) Metrics(context.Context, *gorm.DB, string, time.Time) (map[string]ledger.Decimal, error) {
 	return map[string]ledger.Decimal{"sales_space_atg": m.value, "procurement_available_atg": ledger.FromInt64(200)}, nil
 }
 func (m *metricSource) Export(context.Context, *gorm.DB, string, ExportQuery) ([]json.RawMessage, error) {
 	return []json.RawMessage{json.RawMessage(`{"amount":"2.5"}`)}, nil
-}
-func (m *metricSource) HasAdjustment(context.Context, *gorm.DB, Discrepancy, string) (bool, error) {
-	return true, nil
 }
 
 type invoiceBasis struct {
@@ -145,7 +122,7 @@ func (b *invoiceBasis) InvoiceBasis(_ context.Context, _ *gorm.DB, _, _, receipt
 	return InvoiceBasis{OrderID: receipt, EligibleMoney: b.value, ReviewRequired: b.review.Load()}, nil
 }
 func TestInvoiceCapacityConcurrentAndRefundReview(t *testing.T) {
-	s, a, _, operator, customer := opsFixture(t)
+	s, a, operator, customer := opsFixture(t)
 	basis := &invoiceBasis{value: ledger.FromInt64(10)}
 	s.Invoices = basis
 	receipt := uuid.NewString()
@@ -206,8 +183,8 @@ func installLedger(t *testing.T, db *gorm.DB) {
 		}
 	}
 }
-func TestRealLedgerReconciliationExportAuthorizationAndRetention(t *testing.T) {
-	s, a, _, operator, customer := opsFixture(t)
+func TestRealLedgerIntegrityExportAuthorizationAndRetention(t *testing.T) {
+	s, a, operator, customer := opsFixture(t)
 	ctx := context.Background()
 	installLedger(t, s.DB)
 	l := ledger.New(s.DB)
@@ -249,23 +226,16 @@ func TestRealLedgerReconciliationExportAuthorizationAndRetention(t *testing.T) {
 	us := usage.New(s.DB, usage.Dependencies{ResultStore: &operationBlobs{data: map[string][]byte{}}})
 	s.Source = DomainSource{Ledger: l, Usage: us}
 	s.Results = us
-	run, e := s.RunReconciliation(ctx, a.actor, operator)
-	if e != nil || run.FindingCount != 0 {
-		t.Fatalf("balanced domain report %+v %v", run, e)
+	findings, e := l.OperationalIntegrity(ctx, s.DB, operator)
+	if e != nil || len(findings) != 0 {
+		t.Fatal(findings, e)
 	}
 	if e = s.DB.Model(&ledger.Account{}).Where("id=?", account.ID).Update("balance", "11").Error; e != nil {
 		t.Fatal(e)
 	}
-	run, e = s.RunReconciliation(ctx, a.actor, operator)
-	if e != nil || run.FindingCount != 1 {
-		t.Fatal("materialized corruption not detected")
-	}
-	rows, _, e := s.ListDiscrepancies(ctx, a.actor, operator, "", "", 10)
-	if e != nil || rows[0].Expected.Cmp(ledger.FromInt64(10)) != 0 {
-		t.Fatal("reconciliation lost exact amount")
-	}
-	if e = s.ResolveDiscrepancy(ctx, a.actor, operator, rows[0].ID, uuid.NewString(), "hide mismatch"); e == nil {
-		t.Fatal("mismatch hidden with arbitrary reference")
+	findings, e = l.OperationalIntegrity(ctx, s.DB, operator)
+	if e != nil || len(findings) != 1 || findings[0].Expected.Cmp(ledger.FromInt64(10)) != 0 {
+		t.Fatal("materialized corruption not detected", findings, e)
 	}
 	export, e := s.RequestExport(ctx, a.actor, operator, ExportQuery{Kind: "ledger", From: time.Now().Add(-time.Hour), To: time.Now().Add(time.Hour)})
 	if e != nil {
@@ -322,7 +292,7 @@ func (s *exportLeaseSource) Export(ctx context.Context, tx *gorm.DB, operator st
 }
 
 func TestExpiredExportLeaseCannotOverwriteReadyCSV(t *testing.T) {
-	s, auth, _, operator, _ := opsFixture(t)
+	s, auth, operator, _ := opsFixture(t)
 	installLedger(t, s.DB)
 	source := &exportLeaseSource{firstStarted: make(chan struct{}), firstRelease: make(chan struct{})}
 	s.Source = source

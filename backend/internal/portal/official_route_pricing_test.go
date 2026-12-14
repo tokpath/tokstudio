@@ -13,15 +13,12 @@ import (
 )
 
 func TestPostgresPoolPricingProjectsNewAndExistingModelsFromExactRoutes(t *testing.T) {
-	f := setupPortalMonetary(t, false)
+	f := setupPortal(t)
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	a, ctx := f.a, t.Context()
 	operator := a.Installation.OperatorID
 	base := "/v1/operators/" + operator
 	pool := catalog.DefaultModelPoolID
-	if err := a.DB.Exec("UPDATE ledger_monetary_settings SET currency='USD',atg_per_unit=100,effective_at=clock_timestamp()-interval '1 minute' WHERE id='platform'").Error; err != nil {
-		t.Fatal(err)
-	}
 	status, out, _ := f.call(t, http.MethodPost, base+"/pricing", map[string]any{"configuration": map[string]any{
 		"action": "pool_pricing", "pool_id": pool, "expected_version": 0, "targets": []map[string]string{{"multiplier": "1.5"}},
 	}}, "")
@@ -100,14 +97,11 @@ func TestPostgresPoolPricingProjectsNewAndExistingModelsFromExactRoutes(t *testi
 }
 
 func TestPostgresPoolPricingProjectsAfterCompatibleBillingIsSaved(t *testing.T) {
-	f := setupPortalMonetary(t, false)
+	f := setupPortal(t)
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	a, ctx := f.a, t.Context()
 	operator := a.Installation.OperatorID
 	base := "/v1/operators/" + operator
-	if err := a.DB.Exec("UPDATE ledger_monetary_settings SET currency='USD',atg_per_unit=100,effective_at=clock_timestamp()-interval '1 minute' WHERE id='platform'").Error; err != nil {
-		t.Fatal(err)
-	}
 	const id = "gpt-pricing-after-template-edit"
 	writeOfficialDirectoryOffer(t, a, modelpricing.DirectoryModel{Provider: "openai", ID: id, Source: "models.dev",
 		InputModalities: []string{"text"}, OutputModalities: []string{"text"},

@@ -15,14 +15,6 @@
     "ms": "Tetapkan pemilik pertama untuk rakan niaga langsung. Kongsi butiran log masuk secara manual atau hantar jemputan melalui e-mel. Pemegang akaun sedia ada perlu menerima sendiri jemputan mereka. Jemputan baharu menggantikan jemputan sebelumnya yang belum diterima.",
     "th": "ตั้งเจ้าของคนแรกของคู่ค้าโดยตรง ส่งข้อมูลเข้าสู่ระบบด้วยตนเองหรือส่งคำเชิญทางอีเมล ผู้ที่มีบัญชีอยู่แล้วต้องตอบรับคำเชิญด้วยตนเอง เมื่อส่งคำเชิญใหม่ คำเชิญเดิมที่ยังไม่ได้ตอบรับจะหมดผล"
   },
-  "%s ATG / %s 结算币种 供货报价": {
-    "en": "Supply quote: %s ATG / %s settlement currency",
-    "ja": "供給見積：%s ATG / %s 決済通貨",
-    "ru": "Предложение поставки: %s ATG / %s валюта расчётов",
-    "hi": "आपूर्ति कोटेशन: %s ATG / %s निपटान मुद्रा",
-    "ms": "Sebut harga bekalan: %s ATG / %s mata wang penyelesaian",
-    "th": "ใบเสนอราคาจัดหา: %s ATG / %s สกุลเงินที่ใช้ชำระบัญชี"
-  },
   "待完成验证并启用": {
     "en": "Awaiting verification and activation",
     "ja": "検証・有効化待ち",
@@ -414,14 +406,6 @@
     "hi": "PDF/PNG/JPEG अनुबंध (अधिकतम 10 MiB)",
     "ms": "Kontrak PDF/PNG/JPEG (sehingga 10 MiB)",
     "th": "สัญญา PDF/PNG/JPEG (สูงสุด 10 MiB)"
-  },
-  "合同已加密保存，可在合作或供货报价中选择此附件。": {
-    "en": "The contract is stored encrypted and can be selected for a cooperation relationship or supply quote.",
-    "ja": "契約書を暗号化して保存しました。提携や供給見積でこの添付ファイルを選択できます。",
-    "ru": "Договор сохранён в зашифрованном виде. Его можно выбрать для сотрудничества или предложения поставки.",
-    "hi": "अनुबंध एन्क्रिप्ट करके रखा गया है और सहयोग संबंध या आपूर्ति कोटेशन के लिए चुना जा सकता है।",
-    "ms": "Kontrak disimpan dalam bentuk disulitkan dan boleh dipilih untuk hubungan kerjasama atau sebut harga bekalan.",
-    "th": "สัญญาถูกเก็บแบบเข้ารหัสและเลือกใช้กับความสัมพันธ์ความร่วมมือหรือใบเสนอราคาจัดหาได้"
   },
   "供应商凭据": {
     "en": "Supplier credentials",
@@ -870,14 +854,6 @@
     "hi": "समर्थित आपूर्तिकर्ता क्षमताएँ",
     "ms": "Keupayaan pembekal yang disokong",
     "th": "ความสามารถของผู้จัดหาที่รองรับ"
-  },
-  "供应商模型 {name} 登记了 {count} 项能力，成本使用供应商报告或 Bifrost 参考价目核算。": {
-    "en": "Supplier model {name} has {count} capabilities. Costs use supplier reports or Bifrost reference prices.",
-    "ja": "供給元モデル {name} には {count} 個の機能があります。原価は供給元の報告または Bifrost 参照料金で計算します。",
-    "ru": "Для модели поставщика {name} зарегистрировано возможностей: {count}. Затраты определяются по данным поставщика или справочнику Bifrost.",
-    "hi": "आपूर्तिकर्ता मॉडल {name} की {count} क्षमताएँ हैं। लागत आपूर्तिकर्ता रिपोर्ट या Bifrost संदर्भ मूल्य उपयोग करती है।",
-    "ms": "Model pembekal {name} mempunyai {count} keupayaan. Kos menggunakan laporan pembekal atau harga rujukan Bifrost.",
-    "th": "โมเดลผู้จัดหา {name} มี {count} ความสามารถ ต้นทุนใช้รายงานผู้จัดหาหรือราคาอ้างอิง Bifrost"
   },
   "供应商能力": {
     "en": "Supplier capability",
@@ -1463,14 +1439,6 @@
     "ms": "Pembekal dan tempoh",
     "th": "ผู้จัดหาและช่วงเวลา"
   },
-  "{count} 次调用缺少核算金额": {
-    "en": "{count} calls without a calculated cost",
-    "ja": "{count} 件の呼び出しの計算原価が未取得",
-    "ru": "Нет расчётной стоимости для {count} вызовов",
-    "hi": "बिना गणना लागत वाली {count} कॉल",
-    "ms": "{count} panggilan tanpa kos yang dikira",
-    "th": "การเรียก {count} รายการที่ยังไม่ได้คำนวณต้นทุน"
-  },
   "已登记": {
     "en": "Recorded",
     "ja": "登録済み",
@@ -1518,14 +1486,6 @@
     "hi": "इकाई मूल्य सेट करें",
     "ms": "Tetapkan harga seunit",
     "th": "กำหนดราคาต่อหน่วย"
-  },
-  "跟随上级供货价": {
-    "en": "Follow upstream supply prices",
-    "ja": "上位の供給価格に追従",
-    "ru": "Следовать закупочной цене поставщика",
-    "hi": "अपस्ट्रीम आपूर्ति मूल्य का अनुसरण करें",
-    "ms": "Ikut harga bekalan huluan",
-    "th": "ใช้ราคาจัดหาของต้นทาง"
   },
   "请选择该模态支持的计量方式。": {
     "en": "Choose a measurement supported by this modality.",
@@ -1647,14 +1607,6 @@
     "ms": "Bezakan mengikut saiz atau kualiti (pilihan)",
     "th": "แยกตามขนาดหรือคุณภาพ (ไม่บังคับ)"
   },
-  "尚未上架，可先准备计费与价格": {
-    "en": "Not listed yet; prepare billing and prices first",
-    "ja": "未公開です。先に計量方式と価格を設定できます",
-    "ru": "Ещё не выставлено; можно подготовить тарификацию и цены",
-    "hi": "अभी सूचीबद्ध नहीं; पहले बिलिंग और मूल्य तैयार करें",
-    "ms": "Belum disenaraikan; sediakan pengebilan dan harga dahulu",
-    "th": "ยังไม่แสดงในรายการ เตรียมการเรียกเก็บเงินและราคาก่อน"
-  },
   "价格未配齐，暂不可调用": {
     "en": "Pricing is incomplete; requests are unavailable",
     "ja": "価格設定が未完了のため利用できません",
@@ -1679,14 +1631,6 @@
     "ms": "Tetapkan harga",
     "th": "กำหนดราคา"
   },
-  "供货价": {
-    "en": "Supply price",
-    "ja": "供給価格",
-    "ru": "Цена поставки",
-    "hi": "आपूर्ति मूल्य",
-    "ms": "Harga bekalan",
-    "th": "ราคาจัดหา"
-  },
   "待生效": {
     "en": "Scheduled",
     "ja": "適用待ち",
@@ -1695,14 +1639,6 @@
     "ms": "Dijadualkan",
     "th": "กำหนดเวลาแล้ว"
   },
-  "在售": {
-    "en": "On sale",
-    "ja": "販売中",
-    "ru": "В продаже",
-    "hi": "बिक्री पर",
-    "ms": "Dijual",
-    "th": "เปิดขาย"
-  },
   "系统暂时无法安排变更通知，请稍后重试；当前有效配置不变。": {
     "en": "Change notices cannot be scheduled right now. Try again later; current settings remain effective.",
     "ja": "現在、変更通知を設定できません。後でもう一度お試しください。現在の設定は変わりません。",
@@ -1710,14 +1646,6 @@
     "hi": "परिवर्तन सूचनाएँ अभी निर्धारित नहीं की जा सकतीं। बाद में फिर प्रयास करें; वर्तमान सेटिंग प्रभावी रहती हैं।",
     "ms": "Notis perubahan tidak dapat dijadualkan sekarang. Cuba lagi kemudian; tetapan semasa kekal berkuat kuasa.",
     "th": "ขณะนี้ไม่สามารถกำหนดเวลาส่งแจ้งเปลี่ยนแปลงได้ ลองอีกครั้งภายหลัง การตั้งค่าปัจจุบันยังมีผล"
-  },
-  "设置计费模板": {
-    "en": "Set billing template",
-    "ja": "計量テンプレートを設定",
-    "ru": "Настроить шаблон тарификации",
-    "hi": "बिलिंग टेम्पलेट सेट करें",
-    "ms": "Tetapkan templat pengebilan",
-    "th": "กำหนดเทมเพลตการเรียกเก็บเงิน"
   },
   "授权与上架": {
     "en": "Authorization and listing",
@@ -1774,14 +1702,6 @@
     "hi": "सहेजते ही बिलिंग टेम्पलेट लागू करने के लिए इसे खाली छोड़ें।",
     "ms": "Biarkan kosong untuk mengenakan templat pengebilan serta-merta selepas disimpan.",
     "th": "เว้นว่างไว้เพื่อให้เทมเพลตการเรียกเก็บเงินมีผลทันทีเมื่อบันทึก"
-  },
-  "全模型默认": {
-    "en": "All-model default",
-    "ja": "全モデルの既定値",
-    "ru": "По умолчанию для всех моделей",
-    "hi": "सभी मॉडल डिफ़ॉल्ट",
-    "ms": "Lalai semua model",
-    "th": "ค่าเริ่มต้นทุกโมเดล"
   },
   "保存后系统会自动处理版本与通知，已购权益不重算。": {
     "en": "The system handles versions and notices after saving. Existing purchases are not recalculated.",
@@ -1935,14 +1855,6 @@
     "ms": "Terma tambahan (pilihan)",
     "th": "เงื่อนไขเพิ่มเติม (ไม่บังคับ)"
   },
-  "已核实的原付款人账户：{account}": {
-    "en": "Verified original payer account: {account}",
-    "ja": "確認済みの元の支払人の口座：{account}",
-    "ru": "Подтверждённый счёт исходного плательщика: {account}",
-    "hi": "सत्यापित मूल भुगतानकर्ता खाता: {account}",
-    "ms": "Akaun pembayar asal yang disahkan: {account}",
-    "th": "บัญชีผู้ชำระเงินเดิมที่ตรวจสอบแล้ว: {account}"
-  },
   "请先补齐模型及各层有效价格，系统才能核实采购与履约责任。": {
     "en": "Complete the model prices at every supply level so procurement and service obligations can be verified.",
     "ja": "仕入と履行責任を確認できるよう、各供給階層の有効なモデル価格を設定してください。",
@@ -2087,30 +1999,6 @@
     "ms": "Lihat hasil pemprosesan terkini selepas menyimpan.",
     "th": "ดูผลการดำเนินการที่อัปเดตหลังบันทึก"
   },
-  "共 {count} 个名额": {
-    "en": "{count} uses in total",
-    "ja": "合計 {count} 枠",
-    "ru": "Всего {count} использований",
-    "hi": "कुल {count} उपयोग",
-    "ms": "{count} penggunaan keseluruhan",
-    "th": "ใช้ได้ทั้งหมด {count} ครั้ง"
-  },
-  "已用 {used}，待付款占用 {reserved}": {
-    "en": "Used: {used}; reserved for payment: {reserved}",
-    "ja": "利用済み {used}、支払待ち予約 {reserved}",
-    "ru": "Использовано: {used}; ожидают оплаты: {reserved}",
-    "hi": "उपयोग: {used}; भुगतान के लिए आरक्षित: {reserved}",
-    "ms": "Digunakan: {used}; dirizabkan untuk pembayaran: {reserved}",
-    "th": "ใช้แล้ว: {used}; กันไว้สำหรับการชำระเงิน: {reserved}"
-  },
-  "已开放组合：{names}": {
-    "en": "Can combine with: {names}",
-    "ja": "併用可能：{names}",
-    "ru": "Можно сочетать с: {names}",
-    "hi": "इसके साथ संयुक्त हो सकता है: {names}",
-    "ms": "Boleh digabungkan dengan: {names}",
-    "th": "ใช้ร่วมกับ: {names}"
-  },
   "注册赠送": {
     "en": "Registration gifts",
     "ja": "登録特典",
@@ -2126,30 +2014,6 @@
     "hi": "आमंत्रित ग्राहक",
     "ms": "Pelanggan yang dijemput",
     "th": "ลูกค้าที่ได้รับเชิญ"
-  },
-  "有效 {days} 天；KOL 邀请人不再获得注册赠送。": {
-    "en": "Valid for {days} days. KOL inviters no longer receive registration gifts.",
-    "ja": "有効期間は {days} 日です。KOL 招待者には登録特典は付与されません。",
-    "ru": "Действуют {days} дней. Пригласившие KOL больше не получают подарки за регистрацию.",
-    "hi": "{days} दिनों तक वैध। KOL आमंत्रकों को अब पंजीकरण उपहार नहीं मिलते।",
-    "ms": "Sah selama {days} hari. Pengundang KOL tidak lagi menerima hadiah pendaftaran.",
-    "th": "มีอายุ {days} วัน ผู้เชิญ KOL ไม่ได้รับของขวัญลงทะเบียนอีกต่อไป"
-  },
-  "有偿调用确认等待 {days} 天，确认后计入资格并解冻佣金。": {
-    "en": "Paid usage is confirmed after {days} days, then counts toward qualification and releases commissions.",
-    "ja": "有料利用は {days} 日の確認待ち後に資格へ加算され、コミッションの凍結が解除されます。",
-    "ru": "Платное использование подтверждается через {days} дней, после чего учитывается для статуса и разблокирует комиссию.",
-    "hi": "भुगतान उपयोग {days} दिनों के बाद पुष्ट होता है, फिर पात्रता में गिना जाता है और कमीशन मुक्त होते हैं।",
-    "ms": "Penggunaan berbayar disahkan selepas {days} hari, kemudian dikira untuk kelayakan dan melepaskan komisen.",
-    "th": "การใช้งานที่ชำระเงินจะได้รับการยืนยันหลัง {days} วัน จากนั้นจึงนับเป็นคุณสมบัติและปล่อยค่าคอมมิชชัน"
-  },
-  "同一 KOL 跨活动每人最多 {count} 次": {
-    "en": "At most {count} uses per customer across the same KOL's activities",
-    "ja": "同じ KOL の活動を通じて1人最大 {count} 回",
-    "ru": "Не более {count} использований на клиента во всех акциях одного KOL",
-    "hi": "एक ही KOL की गतिविधियों में प्रति ग्राहक अधिकतम {count} उपयोग",
-    "ms": "Paling banyak {count} penggunaan setiap pelanggan merentas aktiviti KOL yang sama",
-    "th": "ลูกค้าแต่ละรายใช้ได้สูงสุด {count} ครั้งรวมทุกกิจกรรมของ KOL รายเดียวกัน"
   },
   "管理推广功能": {
     "en": "Manage referral access",
@@ -2214,22 +2078,6 @@
     "hi": "समाप्त",
     "ms": "Tamat",
     "th": "สิ้นสุดแล้ว"
-  },
-  "活动价 {amount} 结算币种": {
-    "en": "Activity price {amount} settlement currency",
-    "ja": "活動価格 {amount} 決済通貨",
-    "ru": "Цена акции {amount} валюта расчётов",
-    "hi": "गतिविधि मूल्य {amount} निपटान मुद्रा",
-    "ms": "Harga aktiviti {amount} mata wang penyelesaian",
-    "th": "ราคากิจกรรม {amount} สกุลเงินที่ใช้ชำระบัญชี"
-  },
-  "额外赠送 {amount} ATG": {
-    "en": "Extra {amount} ATG",
-    "ja": "追加特典 {amount} ATG",
-    "ru": "Дополнительно {amount} ATG",
-    "hi": "अतिरिक्त {amount} ATG",
-    "ms": "Tambahan {amount} ATG",
-    "th": "เพิ่ม {amount} ATG"
   },
   "活动时间": {
     "en": "Activity dates",
@@ -2463,14 +2311,6 @@
     "ms": "Pembayaran luar talian disahkan oleh kakitangan",
     "th": "พนักงานตรวจสอบการชำระเงินออฟไลน์แล้ว"
   },
-  "已核实的原付款方资料：{account}": {
-    "en": "Verified original payer details: {account}",
-    "ja": "確認済みの元の支払者情報：{account}",
-    "ru": "Проверенные данные исходного плательщика: {account}",
-    "hi": "सत्यापित मूल भुगतानकर्ता विवरण: {account}",
-    "ms": "Butiran pembayar asal yang disahkan: {account}",
-    "th": "รายละเอียดผู้ชำระเงินเดิมที่ตรวจสอบแล้ว: {account}"
-  },
   "收款信息": {
     "en": "Collection details",
     "ja": "受取情報",
@@ -2670,14 +2510,6 @@
     "hi": "अपवाद",
     "ms": "Pengecualian",
     "th": "ข้อยกเว้น"
-  },
-  "手续费状态": {
-    "en": "Fee status",
-    "ja": "手数料の状態",
-    "ru": "Статус сборов",
-    "hi": "शुल्क स्थिति",
-    "ms": "Status fi",
-    "th": "สถานะค่าธรรมเนียม"
   },
   "批发销售": {
     "en": "Wholesale sales",
@@ -3031,14 +2863,6 @@
     "ms": "Tamat tempoh",
     "th": "หมดอายุแล้ว"
   },
-  "收款币种": {
-    "en": "Receipt currency",
-    "ja": "入金通貨",
-    "ru": "Валюта поступления",
-    "hi": "प्राप्ति मुद्रा",
-    "ms": "Mata wang penerimaan",
-    "th": "สกุลเงินที่รับ"
-  },
   "渠道邀请": {
     "en": "Channel invitations",
     "ja": "チャネル招待",
@@ -3367,14 +3191,6 @@
     "ms": "Penyahsenaraian dijadualkan",
     "th": "กำหนดเวลานำออกจากรายการแล้ว"
   },
-  "预计生效时间": {
-    "en": "Expected activation",
-    "ja": "反映予定日時",
-    "ru": "Ожидаемое вступление в силу",
-    "hi": "अपेक्षित सक्रियण",
-    "ms": "Pengaktifan dijangka",
-    "th": "เวลาที่คาดว่าจะมีผล"
-  },
   "包含记账辅助账户": {
     "en": "Include bookkeeping accounts",
     "ja": "記帳補助口座を含める",
@@ -3542,14 +3358,6 @@
     "hi": "ग्राहक क्रेडिट संतुलन",
     "ms": "Penyeimbangan kredit pelanggan",
     "th": "บัญชีปรับสมดุลเครดิตลูกค้า"
-  },
-  "尚未生效": {
-    "en": "Not yet effective",
-    "ja": "適用前",
-    "ru": "Ещё не действует",
-    "hi": "अभी प्रभावी नहीं",
-    "ms": "Belum berkuat kuasa",
-    "th": "ยังไม่มีผล"
   },
   "当前没有记账流水。": {
     "en": "No ledger entries yet.",
@@ -3766,14 +3574,6 @@
     "hi": "ग्राहक या संचालक",
     "ms": "Pelanggan atau pengendali",
     "th": "ลูกค้าหรือผู้ดำเนินงาน"
-  },
-  "等待佣金确认": {
-    "en": "Awaiting commission confirmation",
-    "ja": "コミッション確定待ち",
-    "ru": "Ожидает подтверждения комиссии",
-    "hi": "कमीशन पुष्टि लंबित",
-    "ms": "Menunggu pengesahan komisen",
-    "th": "รอยืนยันค่าคอมมิชชัน"
   },
   "经营方收款手续费": {
     "en": "Operator receipt fees",
@@ -4415,14 +4215,6 @@
     "ms": "Jeda perniagaan baharu, tunggu kerja yang diterima selesai, kemudian semak dan pindahkan hak pelanggan.",
     "th": "หยุดธุรกิจใหม่ รอให้งานที่รับแล้วเสร็จ จากนั้นตรวจทานและโอนสิทธิของลูกค้า"
   },
-  "来自渠道：{name}": {
-    "en": "From channel: {name}",
-    "ja": "引継ぎ元チャネル：{name}",
-    "ru": "Исходный канал: {name}",
-    "hi": "चैनल से: {name}",
-    "ms": "Daripada saluran: {name}",
-    "th": "จากช่องทาง: {name}"
-  },
   "查看渠道接管": {
     "en": "View channel takeover",
     "ja": "チャネル引継ぎを表示",
@@ -4937,14 +4729,6 @@
     "ms": "Senarai harga",
     "th": "รายการราคา"
   },
-  "全模型默认跟随价": {
-    "en": "Default inherited pricing for all models",
-    "ja": "全モデルの既定の連動価格",
-    "ru": "Цены по умолчанию для всех моделей по прайсу поставщика",
-    "hi": "सभी मॉडलों के लिए डिफ़ॉल्ट आपूर्ति-आधारित मूल्य",
-    "ms": "Harga lalai ikut harga bekalan untuk semua model",
-    "th": "ราคาเริ่มต้นตามราคาจัดหาสำหรับทุกรุ่น"
-  },
   "计费与价格已保存。": {
     "en": "Billing and pricing saved.",
     "ja": "計量と料金を保存しました。",
@@ -5049,14 +4833,6 @@
     "ms": "Harga belum ditetapkan",
     "th": "ยังไม่ได้ตั้งราคา"
   },
-  "已选 {count} 个定价对象": {
-    "en": "Selected pricing targets ({count})",
-    "ja": "料金の設定先を {count} 件選択済み",
-    "ru": "Выбранные области применения ({count})",
-    "hi": "चुने गए मूल्य निर्धारण लक्ष्य ({count})",
-    "ms": "{count} sasaran harga dipilih",
-    "th": "เลือกกลุ่มที่จะกำหนดราคาแล้ว {count} กลุ่ม"
-  },
   "此待生效计划包含计费模板，需要计费模板管理权限才能编辑。": {
     "en": "This scheduled change includes a billing template. You need permission to manage billing templates to edit it.",
     "ja": "適用前のこの変更には計量テンプレートが含まれます。編集には計量テンプレートの管理権限が必要です。",
@@ -5112,46 +4888,6 @@
     "hi": "दिख रहे सभी परिणाम चुनें",
     "ms": "Pilih semua hasil yang dipaparkan",
     "th": "เลือกผลลัพธ์ที่แสดงทั้งหมด"
-  },
-  "已选 {count} 个模型": {
-    "en": "Models selected ({count})",
-    "ja": "モデルを {count} 件選択済み",
-    "ru": "Выбранные модели ({count})",
-    "hi": "चुने गए मॉडल ({count})",
-    "ms": "{count} model dipilih",
-    "th": "เลือกแล้ว {count} โมเดล"
-  },
-  "已选 {models} 个模型 × {buyers} 个直属下级，共 {count} 项": {
-    "en": "{models} models × {buyers} direct buyers, {count} targets total",
-    "ja": "{models} モデル × 直属の下位事業者 {buyers} 件、計 {count} 件を選択済み",
-    "ru": "Выбрано {models} моделей × {buyers} прямых покупателей, всего {count} позиций",
-    "hi": "{models} मॉडल × {buyers} सीधे अधीनस्थ संचालक, कुल {count} लक्ष्य",
-    "ms": "{models} model × {buyers} pengendali bawahan langsung, jumlah {count} sasaran",
-    "th": "เลือก {models} โมเดล × ผู้ดำเนินงานในสังกัดโดยตรง {buyers} ราย รวม {count} รายการ"
-  },
-  "一次最多提交 {count} 项，请减少模型或下级。": {
-    "en": "You can submit up to {count} targets at once. Select fewer models or buyers.",
-    "ja": "一度に送信できるのは {count} 件までです。モデルまたは下位事業者の選択を減らしてください。",
-    "ru": "За один раз можно отправить до {count} позиций. Выберите меньше моделей или покупателей.",
-    "hi": "एक बार में अधिकतम {count} लक्ष्य भेज सकते हैं। कम मॉडल या अधीनस्थ संचालक चुनें।",
-    "ms": "Anda boleh menghantar sehingga {count} sasaran sekali gus. Kurangkan bilangan model atau pembeli.",
-    "th": "ส่งได้ครั้งละไม่เกิน {count} รายการ โปรดลดจำนวนโมเดลหรือผู้ดำเนินงานในสังกัด"
-  },
-  "{count}/{total} 个下级已授权": {
-    "en": "Direct buyers with access ({count}/{total})",
-    "ja": "利用許可済みの下位事業者 {count}/{total}",
-    "ru": "Покупатели с доступом ({count}/{total})",
-    "hi": "पहुँच वाले अधीनस्थ संचालक ({count}/{total})",
-    "ms": "Pengendali bawahan dengan akses ({count}/{total})",
-    "th": "ผู้ดำเนินงานในสังกัดที่ได้รับสิทธิ์ {count}/{total} ราย"
-  },
-  "{count} 项授权变更待生效": {
-    "en": "Scheduled access changes ({count})",
-    "ja": "適用前の利用許可の変更 {count} 件",
-    "ru": "Запланированные изменения доступа ({count})",
-    "hi": "निर्धारित पहुँच बदलाव ({count})",
-    "ms": "{count} perubahan akses menunggu kuat kuasa",
-    "th": "การเปลี่ยนสิทธิ์ที่ยังไม่มีผล {count} รายการ"
   },
   "所选模型的变更已生效。": {
     "en": "The changes to the selected models are now effective.",
@@ -5248,5 +4984,13 @@
     "hi": "इनपुट टोकन के लिए सामान्य इनपुट और कैश रीड की दरें अलग-अलग दिखाई जाती हैं।",
     "ms": "Input token memaparkan kadar berasingan untuk input biasa dan bacaan cache.",
     "th": "อินพุตโทเค็นจะแสดงราคาแยกสำหรับอินพุตปกติและการอ่านแคช"
+  },
+  "合同已加密保存，建立合作时可选择此附件。": {
+    "en": "The contract is stored encrypted. Select it when setting up a partnership.",
+    "ja": "契約書を暗号化して保存しました。提携の設定時にこの添付ファイルを選択できます。",
+    "ru": "Договор сохранён в зашифрованном виде. Вы можете выбрать его при оформлении сотрудничества.",
+    "hi": "अनुबंध एन्क्रिप्ट करके सहेज लिया गया है। साझेदारी बनाते समय आप इसे चुन सकते हैं।",
+    "ms": "Kontrak disimpan dalam bentuk disulitkan. Pilih lampiran ini semasa menetapkan kerjasama.",
+    "th": "บันทึกสัญญาแบบเข้ารหัสแล้ว คุณสามารถเลือกเอกสารนี้เมื่อสร้างความร่วมมือ"
   }
 }

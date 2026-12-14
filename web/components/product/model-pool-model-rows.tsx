@@ -25,11 +25,10 @@ function Availability({ row, operatorID, disabled, showState, onBlockedChange }:
   const { t } = useI18n();
   const enabled = row.values.enabled === true;
   const command = useCommand(`/api/v1/operators/${encodeURIComponent(operatorID)}/catalog/${encodeURIComponent(row.id)}/availability`, CommandResultSchema);
-  const locked = command.busy || command.unresolved;
   useEffect(() => {
-    onBlockedChange(row.id, locked);
+    onBlockedChange(row.id, command.busy);
     return () => onBlockedChange(row.id, false);
-  }, [locked, onBlockedChange, row.id]);
+  }, [command.busy, onBlockedChange, row.id]);
   function change() {
     void command.run(command.unresolved ? undefined : { enabled: !enabled, expected_version: row.version ?? 0 });
   }

@@ -34,9 +34,10 @@ module.exports = function addPartnerContract({add, schemas, obj, ref, array, str
   const measurement = obj({component: str, unit: str, quantity: nullable(priceDecimal)});
   const usage = {
     model_request_id: uuid, model_id: str, operation: str, status: str, accepted_at: timestamp,
-    completed_at: nullable(timestamp), charged_atg: nullable(decimal), measurements: nullable(array(measurement)),
+    completed_at: nullable(timestamp), charged_atg: nullable(decimal), corrected_charged_atg: nullable(decimal),
+    net_charged_atg: nullable(decimal), measurements: nullable(array(measurement)),
   };
-  schemas.OpenKeyUsage = obj({...usage, corrected_charged_atg: nullable(decimal), net_charged_atg: nullable(decimal)});
+  schemas.OpenKeyUsage = obj(usage);
   add('get','/v1/usage','Read usage and settlement of the current logical model key',resultPage(ref('OpenKeyUsage')),null,'model',{
     parameters: queryParams({...interval, ...page}),
     description: 'Accepted time in [from,to) within the latest UTC calendar month. Pagination preserves the first page’s time window.',
@@ -66,7 +67,7 @@ module.exports = function addPartnerContract({add, schemas, obj, ref, array, str
   const failure = obj({code: str, message: str, retryable: bool, details: {type: 'object'}}, ['code','message','retryable']);
   const methods = {
     'model.list': [obj(page, []), obj({api_origin: nullable({type: 'string', format:'uri'}), as_of: timestamp,
-      catalog_status: enumeration('ready','business_closed','procurement_empty','endpoint_unavailable'),
+      catalog_status: enumeration('ready','business_closed','endpoint_unavailable'),
       items: array(obj({model_id: str, name: str, capabilities})), next_cursor: nullable(str)})],
     'customer.create': [createCustomer, created],
     'customer.batchCreate': [obj({items: {...array(createCustomer), minItems:1, maxItems:100}}), obj({items: array({

@@ -3,12 +3,9 @@ package atg
 import (
 	"context"
 	"errors"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -17,12 +14,17 @@ import (
 const paymentWindow = 15 * time.Minute
 
 type QuoteInput struct {
+	MethodID   string `json:"method_id"`
 	Currency   string `json:"currency"`
 	Quantity   Amount `json:"quantity"`
 	Amount     Amount `json:"amount"`
 	CampaignID string `json:"campaign_id"`
 }
 type Quote struct {
+	MethodID   string `json:"method_id"`
+	MethodName string `json:"method_name"`
+	Provider   string `json:"provider"`
+	PolicyID   string `json:"policy_id"`
 	Price
 	OperatorID      string    `json:"operator_id"`
 	CustomerID      string    `json:"customer_id"`
@@ -45,29 +47,31 @@ type OrderSnapshot struct {
 }
 
 type Order struct {
-	ID            string        `json:"id"`
-	OperatorID    string        `json:"operator_id"`
-	CustomerID    string        `json:"customer_id"`
-	BusinessKey   string        `json:"-"`
-	Fingerprint   string        `json:"-"`
-	Currency      string        `json:"currency"`
-	Amount        Amount        `json:"amount"`
-	Quantity      Amount        `json:"quantity"`
-	PaidATG       Amount        `json:"paid_atg"`
-	CommissionATG Amount        `json:"-"`
-	Snapshot      OrderSnapshot `json:"-" gorm:"type:jsonb;serializer:json"`
-	HoldID        string        `json:"-"`
-	CampaignID    *string       `json:"campaign_id,omitempty"`
-	PromoterID    *string       `json:"-"`
-	Status        string        `json:"status"`
-	CreatedAt     time.Time     `json:"created_at"`
-	ExpiresAt     time.Time     `json:"expires_at"`
-	CompletedAt   *time.Time    `json:"completed_at,omitempty"`
-	ClosedAt      *time.Time    `json:"closed_at,omitempty"`
-	GrantID       *string       `json:"grant_id,omitempty"`
-	Reference     *string       `json:"-"`
-	StaffID       *string       `json:"-"`
-	Note          string        `json:"-"`
+	ID              string        `json:"id" gorm:"primaryKey"`
+	OperatorID      string        `json:"operator_id"`
+	CustomerID      string        `json:"customer_id"`
+	BusinessKey     string        `json:"-"`
+	Fingerprint     string        `json:"-"`
+	Currency        string        `json:"currency"`
+	Amount          Amount        `json:"amount"`
+	Quantity        Amount        `json:"quantity"`
+	PaidATG         Amount        `json:"paid_atg"`
+	CommissionATG   Amount        `json:"-"`
+	Snapshot        OrderSnapshot `json:"-" gorm:"type:jsonb;serializer:json"`
+	HoldID          string        `json:"-"`
+	CampaignID      *string       `json:"campaign_id,omitempty"`
+	PromoterID      *string       `json:"-"`
+	Status          string        `json:"status"`
+	CreatedAt       time.Time     `json:"created_at" gorm:"primaryKey"`
+	ExpiresAt       time.Time     `json:"expires_at"`
+	CompletedAt     *time.Time    `json:"completed_at,omitempty"`
+	ClosedAt        *time.Time    `json:"closed_at,omitempty"`
+	CreditJournalID *string       `json:"credit_journal_id,omitempty"`
+	ReceiptID       *string       `json:"-"`
+	NextCheckAt     *time.Time    `json:"-"`
+	RetryAt         *time.Time    `json:"-"`
+	RetryCount      int           `json:"-"`
+	DeliveryError   string        `json:"-"`
 }
 
 func (Order) TableName() string { return "atg_orders" }
@@ -93,7 +97,8 @@ func (s *Service) Preview(ctx context.Context, op, customer string, in QuoteInpu
 	if err != nil {
 		return Preview{}, err
 	}
-	if !slices.Contains(settings.Currencies, in.Currency) || strings.TrimSpace(settings.Instructions) == "" {
+	method, ok := s.method(settings, in.MethodID, in.Currency)
+	if !ok {
 		return Preview{}, ErrInvalid
 	}
 	policy, err := s.Incentives.CurrentPolicy(ctx, t, op)
@@ -116,9 +121,9 @@ func (s *Service) Preview(ctx context.Context, op, customer string, in QuoteInpu
 	if c.ID != "" && c.EndsAt.Before(expiry) {
 		expiry = c.EndsAt
 	}
-	q := Quote{Price: price, ValidUntil: expiry, OperatorID: op, CustomerID: customer, SettingsVersion: settings.Version, CampaignID: c.ID, CampaignVersion: c.Version, CampaignName: c.Name}
+	q := Quote{MethodID: method.ID, MethodName: method.Name, Provider: method.Provider, PolicyID: policy.ID, Price: price, ValidUntil: expiry, OperatorID: op, CustomerID: customer, SettingsVersion: settings.Version, CampaignID: c.ID, CampaignVersion: c.Version, CampaignName: c.Name}
 	token, err := s.sign(q)
-	return Preview{q, token, settings.Instructions}, err
+	return Preview{q, token, method.Instructions}, err
 }
 
 // Accept verifies the stateless quote again under the relevant campaign and
@@ -134,7 +139,7 @@ func (s *Service) Accept(ctx context.Context, tx *gorm.DB, op, customer, busines
 		if err := lock(t, "buyer:"+customer); err != nil {
 			return err
 		}
-		err := t.Where("customer_id=? AND business_key=?", customer, businessKey).Take(&out).Error
+		err := t.Where("customer_id=? AND business_key=? AND created_at=(SELECT created_at FROM atg_order_identities WHERE customer_id=? AND business_key=?)", customer, businessKey, customer, businessKey).Take(&out).Error
 		if err == nil {
 			if out.Fingerprint != fp || out.OperatorID != op {
 				return ErrConflict
@@ -161,12 +166,16 @@ func (s *Service) Accept(ctx context.Context, tx *gorm.DB, op, customer, busines
 		if err != nil {
 			return err
 		}
-		if settings.Version != q.SettingsVersion {
+		method, ok := s.method(settings, q.MethodID, q.Currency)
+		if !ok || settings.Version != q.SettingsVersion || q.MethodName != method.Name || q.Provider != method.Provider {
 			return ErrQuote
 		}
 		policy, err := s.Incentives.CurrentPolicy(ctx, t, op)
 		if err != nil {
 			return err
+		}
+		if q.PolicyID != policy.ID {
+			return ErrQuote
 		}
 		campaign, err := s.offer(ctx, t, op, customer, q.CampaignID, policy, at, true)
 		if err != nil {
@@ -187,12 +196,16 @@ func (s *Service) Accept(ctx context.Context, tx *gorm.DB, op, customer, busines
 		for _, entry := range commissions {
 			out.CommissionATG = out.CommissionATG.Add(entry.Amount)
 		}
-		out.Snapshot = OrderSnapshot{Quote: q, PolicyID: policy.ID, Commissions: commissions, Instructions: settings.Instructions}
+		out.Snapshot = OrderSnapshot{Quote: q, PolicyID: policy.ID, Commissions: commissions, Instructions: method.Instructions}
 		hold, err := s.Ledger.ReserveStock(ctx, t, op, "order:"+out.ID, out.Quantity.Add(out.CommissionATG), out.ExpiresAt)
 		if err != nil {
 			return stockError(err)
 		}
 		out.HoldID = hold.ID
+		if method.Provider != Offline && s.Gateways[method.Provider].Lookup != nil {
+			check := at.Add(time.Minute)
+			out.NextCheckAt = &check
+		}
 		return t.Create(&out).Error
 	})
 	return out, err
@@ -210,6 +223,12 @@ func (s *Service) closeLocked(ctx context.Context, t *gorm.DB, o *Order, at time
 		o.Status = "expired"
 	}
 	o.ClosedAt = &at
+	o.RetryAt = nil
+	if o.ReceiptID != nil {
+		if err := t.Model(&Payment{}).Where("id=? AND order_id=? AND exception_code=''", *o.ReceiptID, o.ID).Update("exception_code", "delivery_timeout").Error; err != nil {
+			return err
+		}
+	}
 	return t.Save(o).Error
 }
 
@@ -221,14 +240,14 @@ func (s *Service) Close(ctx context.Context, tx *gorm.DB, op, customer, id strin
 		return out, ErrInvalid
 	}
 	err := s.within(ctx, tx, func(t *gorm.DB) error {
-		if err := t.Clauses(clause.Locking{Strength: "UPDATE"}).Where("operator_id=? AND customer_id=? AND id=?", op, customer, id).Take(&out).Error; err != nil {
+		if err := t.Clauses(clause.Locking{Strength: "UPDATE"}).Where("operator_id=? AND customer_id=? AND id=? AND created_at=(SELECT created_at FROM atg_order_identities WHERE id=?)", op, customer, id, id).Take(&out).Error; err != nil {
 			return err
 		}
 		at, err := now(t)
 		if err != nil {
 			return err
 		}
-		if out.Status == "completed" {
+		if out.ReceiptID != nil || out.CompletedAt != nil {
 			return ErrConflict
 		}
 		return s.closeLocked(ctx, t, &out, at)
@@ -261,140 +280,4 @@ func (s *Service) Expire(ctx context.Context, limit int) (int, error) {
 		return nil
 	})
 	return count, err
-}
-
-type Receipt struct {
-	OrderID   string `json:"order_id"`
-	Reference string `json:"reference"`
-	Currency  string `json:"currency"`
-	Amount    Amount `json:"amount"`
-	Note      string `json:"note"`
-}
-type Exception struct {
-	ID         string     `json:"id"`
-	OperatorID string     `json:"operator_id"`
-	OrderID    string     `json:"order_id"`
-	Reference  string     `json:"reference"`
-	Currency   string     `json:"currency"`
-	Amount     Amount     `json:"amount"`
-	StaffID    string     `json:"staff_id"`
-	Note       string     `json:"note"`
-	CreatedAt  time.Time  `json:"created_at"`
-	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
-	ResolvedBy *string    `json:"resolved_by,omitempty"`
-	Resolution string     `json:"resolution,omitempty"`
-}
-
-func (Exception) TableName() string { return "atg_payment_exceptions" }
-
-type Received struct {
-	Order     Order      `json:"order"`
-	Exception *Exception `json:"exception,omitempty"`
-}
-
-func (s *Service) Receive(ctx context.Context, tx *gorm.DB, op, actor string, in Receipt) (Received, error) {
-	var result Received
-	in.Reference = strings.TrimSpace(in.Reference)
-	if !validID(in.OrderID) || !positive(in.Amount) || currencyCode(in.Currency) == "" || !required(in.Reference, 160) || !textOK(in.Note, 500) {
-		return result, ErrInvalid
-	}
-	err := s.within(ctx, tx, func(t *gorm.DB) error {
-		if err := s.Organization.RequirePermission(ctx, t, actor, op, "payments.manage"); err != nil {
-			return err
-		}
-		if err := lock(t, "receipt:"+op+":"+in.Reference); err != nil {
-			return err
-		}
-		o := &result.Order
-		if err := t.Clauses(clause.Locking{Strength: "UPDATE"}).Take(o, "id=? AND operator_id=?", in.OrderID, op).Error; err != nil {
-			return err
-		}
-		if o.Reference != nil && *o.Reference == in.Reference {
-			if o.Currency != in.Currency || o.Amount.Cmp(in.Amount) != 0 {
-				return ErrReceipt
-			}
-			return nil
-		}
-		var previous Exception
-		err := t.Where("operator_id=? AND reference=?", op, in.Reference).Take(&previous).Error
-		if err == nil {
-			if previous.OrderID != o.ID || previous.Currency != in.Currency || previous.Amount.Cmp(in.Amount) != 0 {
-				return ErrReceipt
-			}
-			result.Exception = &previous
-			return nil
-		}
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return err
-		}
-		var used bool
-		if err = t.Raw("SELECT EXISTS(SELECT 1 FROM atg_orders WHERE operator_id=? AND reference=?) OR EXISTS(SELECT 1 FROM atg_supplies WHERE supplier_id=? AND reference=?)", op, in.Reference, op, in.Reference).Scan(&used).Error; err != nil {
-			return err
-		}
-		if used {
-			return ErrReceipt
-		}
-		at, err := now(t)
-		if err != nil {
-			return err
-		}
-		if o.Status == "pending" && !at.Before(o.ExpiresAt) {
-			if err = s.closeLocked(ctx, t, o, at); err != nil {
-				return err
-			}
-		}
-		// Late, duplicate and mismatched receipts stay in the exception register.
-		// Do not reopen the order or seize stock that has already been released.
-		if o.Status != "pending" || o.Amount.Cmp(in.Amount) != 0 || o.Currency != in.Currency {
-			result.Exception = &Exception{ID: uuid.NewString(), OperatorID: op, OrderID: o.ID, Reference: in.Reference, Currency: in.Currency, Amount: in.Amount, StaffID: actor, CreatedAt: at, Note: in.Note}
-			return t.Create(result.Exception).Error
-		}
-		if err = s.customer(ctx, t, op, o.CustomerID, true); err != nil {
-			return err
-		}
-		if err = s.Incentives.LockBusiness(ctx, t, op); err != nil {
-			return err
-		}
-		if _, err = s.Ledger.MoveStock(ctx, t, op, actor, "order:"+o.ID, "sale", o.ID, o.HoldID, o.Quantity.Add(o.CommissionATG).Neg()); err != nil {
-			return stockError(err)
-		}
-		grant, err := s.Ledger.IssueGrant(ctx, t, ledger.GrantInput{OperatorID: op, CustomerID: o.CustomerID, OrderID: o.ID, BusinessKey: "order:" + o.ID, ActorID: actor, Reason: "ATG purchase", EffectiveAt: at, Sources: []ledger.GrantSource{{Kind: "paid", Amount: o.Quantity}}})
-		if err != nil {
-			return err
-		}
-		if err = s.Incentives.RecordPurchase(ctx, t, op, o.CustomerID, o.PaidATG, at); err != nil {
-			return err
-		}
-		for _, commission := range o.Snapshot.Commissions {
-			commission.CreatedAt = at
-			if err = t.Create(&commission).Error; err != nil {
-				return err
-			}
-			if err = s.moveCommission(ctx, t, op, commission.CustomerID, actor, commission.ID, "commission", "", commission.Amount); err != nil {
-				return err
-			}
-		}
-		o.Status, o.CompletedAt, o.GrantID, o.Reference, o.StaffID, o.Note = "completed", &at, &grant.ID, &in.Reference, &actor, in.Note
-		return t.Save(o).Error
-	})
-	return result, err
-}
-
-func (s *Service) Resolve(ctx context.Context, tx *gorm.DB, op, actor, id, reason string) error {
-	if !validID(id) || !required(reason, 500) {
-		return ErrInvalid
-	}
-	return s.within(ctx, tx, func(t *gorm.DB) error {
-		if err := s.Organization.RequirePermission(ctx, t, actor, op, "payments.manage"); err != nil {
-			return err
-		}
-		update := t.Model(&Exception{}).Where("operator_id=? AND id=? AND resolved_at IS NULL", op, id).Updates(map[string]any{"resolved_at": gorm.Expr("clock_timestamp()"), "resolved_by": actor, "resolution": reason})
-		if update.Error != nil {
-			return update.Error
-		}
-		if update.RowsAffected != 1 {
-			return ErrConflict
-		}
-		return nil
-	})
 }

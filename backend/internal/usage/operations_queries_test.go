@@ -34,9 +34,9 @@ func TestPostgresPlatformUsageExportSupportsFullPage(t *testing.T) {
 	to := from.Add(time.Minute)
 	if err := f.db.Exec(`INSERT INTO usage_requests
  (id,customer_id,operator_id,brand_id,ownership_version,key_id,source,business_key,fingerprint,model_id,operation,streaming,status,
-  accepted_at,usage_deadline,window_start,estimate_atg,supply_holds,price_snapshot,candidates)
+  accepted_at,usage_deadline,window_start,estimate_atg,price_snapshot,candidates)
  SELECT gen_random_uuid(),?,?,?,1,?,'api','bulk-'||n,'synthetic','public-model','chat',false,'completed',
-  ?::timestamptz+n*interval '1 microsecond',?::timestamptz,?,0,'[]','{}','[]'
+  ?::timestamptz+n*interval '1 microsecond',?::timestamptz,?,0,'{}','[]'
  FROM generate_series(1,100001) n`, f.customer, f.operator, f.brand, f.key.Key.ID, from, to, from).Error; err != nil {
 		t.Fatal(err)
 	}

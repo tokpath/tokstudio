@@ -7,22 +7,6 @@
     "ms": "{count} permintaan",
     "th": "คำขอ {count} รายการ"
   },
-  "{count} 次尝试": {
-    "en": "{count} attempts",
-    "ja": "{count} 回の試行",
-    "ru": "Попытки: {count}",
-    "hi": "{count} प्रयास",
-    "ms": "{count} percubaan",
-    "th": "การลอง {count} ครั้ง"
-  },
-  "{count} 次尝试缺少金额证据": {
-    "en": "{count} attempts without amount evidence",
-    "ja": "金額の証拠がない試行 {count} 件",
-    "ru": "Попыток без сведений о сумме: {count}",
-    "hi": "{count} प्रयासों में राशि का प्रमाण नहीं है",
-    "ms": "{count} percubaan tanpa bukti amaun",
-    "th": "การลอง {count} ครั้งขาดหลักฐานยอดเงิน"
-  },
   "原请求编号": {
     "en": "Original request ID",
     "ja": "元のリクエスト ID",
@@ -102,13 +86,5 @@
     "hi": "प्रयास",
     "ms": "percubaan",
     "th": "ครั้งที่ลอง"
-  },
-  "订阅账单": {
-    "en": "Subscription statements",
-    "ja": "サブスクリプションの請求明細",
-    "ru": "Счета за подписку",
-    "hi": "सब्सक्रिप्शन बिल",
-    "ms": "Penyata langganan",
-    "th": "ใบแจ้งหนี้การสมัครใช้บริการ"
   }
 }

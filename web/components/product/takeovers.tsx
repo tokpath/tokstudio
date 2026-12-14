@@ -40,13 +40,13 @@ function ExitNoticeForm({scope,oem,close}:{scope:string;oem:boolean;close:()=>vo
  const {t}=useI18n();const command=useCommand(`${scope}/exits`,CommandResultSchema);
  const label=oem?"告知平台停止经营":"通知品牌办理退出";
  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const note=String(new FormData(event.currentTarget).get("note")||"");if(await command.run({note}))close()}
- return <OperatorPanel open title={t(label)} description={t("停业前请处理客户权益和未办结的订单。")} blocked={command.busy||command.unresolved} close={close}><form onSubmit={submit} className="space-y-5"><fieldset disabled={command.busy||command.unresolved} className="space-y-5"><label className="block text-sm">{t("补充说明（可选）")}<textarea name="note" maxLength={2000} rows={3} className="mt-2 w-full rounded-control border border-hairline bg-canvas-raised p-3"/></label><label className="block text-sm leading-7"><input type="checkbox" required className="mr-2"/>{t(oem?"仅告知平台，不申请退款或接管。营业设置和客户、下属渠道的存量责任由本 OEM 自行处理。":"通知所属品牌办理客户接管。采购余额不退；接管前继续由本渠道负责客户业务。")}</label></fieldset>{!!command.error&&<ErrorPanel error={command.error}/>}<Button disabled={command.busy}>{t(command.unresolved?"重试原操作":label)}</Button></form></OperatorPanel>;
+ return <OperatorPanel open title={t(label)} description={t("停业前请处理客户权益和未办结的订单。")} blocked={command.busy} close={close}><form onSubmit={submit} className="space-y-5"><fieldset disabled={command.busy||command.unresolved} className="space-y-5"><label className="block text-sm">{t("补充说明（可选）")}<textarea name="note" maxLength={2000} rows={3} className="mt-2 w-full rounded-control border border-hairline bg-canvas-raised p-3"/></label><label className="block text-sm leading-7"><input type="checkbox" required className="mr-2"/>{t(oem?"仅告知平台，不申请退款或接管。营业设置和客户、下属渠道的存量责任由本 OEM 自行处理。":"通知所属品牌办理客户接管。采购余额不退；接管前继续由本渠道负责客户业务。")}</label></fieldset>{!!command.error&&<ErrorPanel error={command.error}/>}<Button disabled={command.busy}>{t(command.unresolved?"重试原操作":label)}</Button></form></OperatorPanel>;
 }
 
 function BeginTakeover({scope,channels,selected,close}:{scope:string;channels:{id:string;name:string}[];selected:string;close:()=>void}){
  const {t}=useI18n();const command=useCommand(`${scope}/takeovers`,TakeoverSchema);
  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const fields=new FormData(e.currentTarget);if(await command.run(Object.fromEntries(fields.entries())))close()}
- return <OperatorPanel open title={t("接管渠道")} description={t("暂停新增业务，等待已受理事项完成后，核对并承接客户权益。")} blocked={command.busy||command.unresolved} close={close}>
+ return <OperatorPanel open title={t("接管渠道")} description={t("暂停新增业务，等待已受理事项完成后，核对并承接客户权益。")} blocked={command.busy} close={close}>
  <form onSubmit={submit} className="space-y-5"><fieldset disabled={command.busy||command.unresolved} className="space-y-5">
  <label className="block text-sm">{t("直属渠道")}<select required name="channel_id" defaultValue={selected} className="mt-2 w-full rounded-control border border-hairline bg-canvas-raised p-3"><option value="">{t("请选择")}</option>{channels.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
  <label className="block text-sm">{t("补充说明（可选）")}<textarea name="evidence" maxLength={2000} rows={3} className="mt-2 w-full rounded-control border border-hairline bg-canvas-raised p-3"/></label>
@@ -85,7 +85,7 @@ function TakeoverSummary({item}:{item:Takeover}){
 function TakeoverAction({action,scope,item,close}:{action:"execute"|"cancel";scope:string;item:Takeover;close:()=>void}){
  const {t}=useI18n();const command=useCommand(`${scope}/takeovers/${item.id}/${action}`,TakeoverSchema);
  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const input=action==="execute"?{expected_snapshot:item.snapshot_fingerprint}:{evidence:""};if(await command.run(input))close()}
- return <OperatorPanel open title={t(action==="execute"?"确认接管":"取消接管")} description={t("核对本次办理结果。")} blocked={command.busy||command.unresolved} close={close}>
+ return <OperatorPanel open title={t(action==="execute"?"确认接管":"取消接管")} description={t("核对本次办理结果。")} blocked={command.busy} close={close}>
  {action==="execute"&&<TakeoverSummary item={item}/>}<form onSubmit={submit} className="space-y-5"><fieldset disabled={command.busy||command.unresolved}><label className="block text-sm leading-7"><input required type="checkbox" className="mr-2"/>{t(action==="execute"?"确认接管客户权益、佣金及剩余库存，并结束原渠道经营。":"确认取消接管；渠道营业由负责人检查后恢复。")}</label></fieldset>
  {!!command.error&&<ErrorPanel error={command.error}/>}<Button disabled={command.busy}>{command.unresolved?t("重试原操作"):t("确认提交")}</Button></form></OperatorPanel>;
 }

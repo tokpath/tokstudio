@@ -106,3 +106,75 @@ func TestDirectMessagesRetainsNativeFields(t *testing.T) {
 		t.Fatal(err, out.State, out.ErrorCode, out.Usage, string(out.Output))
 	}
 }
+
+func TestDirectWebSocketPreservesToolsAndExpandsOnlyHistory(t *testing.T) {
+	const wire = `{"model":"public-model","stream":true,"input":[{"role":"user","content":"next"}],"tools":[{"type":"function","name":"tick","parameters":{"type":"object","required":[]}}],"vendor_flag":{"keep":true}}`
+	const response = `{"type":"response.completed","response":{"id":"resp_01","status":"completed","model":"private","output":[],"usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		body, _ := io.ReadAll(q.Body)
+		if q.URL.Path != "/v1/responses" || gjson.GetBytes(body, "tools.0.parameters.required").Raw != "[]" || !gjson.GetBytes(body, "vendor_flag.keep").Bool() || gjson.GetBytes(body, "input.0.content").String() != "before" || gjson.GetBytes(body, "input.#").Int() != 2 {
+			t.Error("invalid upstream body", q.URL.Path, string(body))
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: "+response+"\n\n")
+		w.(http.Flusher).Flush()
+	}))
+	defer server.Close()
+	r, err := DecodeProtocol("request", Responses, []byte(wire))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.WebSocketInput = []byte(wire)
+	if err = r.ResponsesContext([]json.RawMessage{json.RawMessage(`{"role":"assistant","content":"before"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	a := testAttempt(server.URL+"/v1/responses", DefaultBilling(Responses).Capability(Responses, true))
+	a.Direct = true
+	out, err := newTestRuntime(t).Execute(t.Context(), a, r, func(context.Context, Event) error { return nil })
+	if err != nil || !out.Usage.Reliable || gjson.GetBytes(out.Output, "response.model").String() != "public-model" {
+		t.Fatal(err, out.State, string(out.Output), out.Usage)
+	}
+	r.nativeBody = nil
+	if ValidateRequest(a, r) != ErrUnsupported {
+		t.Fatal("direct call with lost payload accepted")
+	}
+}
+
+func TestDirectVideoDoesNotRegenerateOrChargeRequestedDuration(t *testing.T) {
+	var paths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		paths = append(paths, q.Method+" "+q.URL.Path)
+		switch q.Method + " " + q.URL.Path {
+		case "POST /v1/videos":
+			fmt.Fprint(w, `{"id":"t01","status":"queued","seconds":"8"}`)
+		case "GET /v1/videos/t01":
+			fmt.Fprint(w, `{"id":"t01","status":"failed","seconds":"8","usage":{"video_seconds":2},"error":"interrupted"}`)
+		default:
+			t.Error("unexpected call", q.Method, q.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer server.Close()
+	r, err := DecodeProtocol("request", Video, []byte(`{"model":"public-model","prompt":"test","seconds":"8"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := testAttempt(server.URL+"/v1/videos", DefaultBilling(Video).Capability(Video, false))
+	a.Direct = true
+	b := newTestRuntime(t)
+	out, err := b.Execute(t.Context(), a, r, nil)
+	if err != nil || out.State != "submitted" || out.Usage.Reliable {
+		t.Fatal(err, out)
+	}
+	a.TaskID = out.TaskID
+	a.BaseURL += "/" + a.TaskID
+	r.Operation = VideoRetrieve
+	out, err = b.Execute(t.Context(), a, r, nil)
+	if err == nil || !out.TaskFailed || !out.Usage.Reliable || !strings.HasPrefix(out.Usage.Measurements[0].Quantity, "2.") || len(paths) != 2 {
+		t.Fatal(err, paths, out)
+	}
+	if failedVideoUsage(a, r, []byte(`{"seconds":"8"}`)).Reliable {
+		t.Fatal("requested duration was billed")
+	}
+}

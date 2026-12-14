@@ -128,6 +128,20 @@ func (r *Request) ResponsesContext(previous []json.RawMessage) error {
 	items = append(append([]json.RawMessage{}, previous...), items...)
 	r.Input, _ = json.Marshal(items)
 	r.InputTypes = detectInputTypes(r.Input)
+	// A WebSocket turn uses the Responses HTTP stream upstream. Keep every
+	// extension from the decoded turn. Replace input only if history was expanded.
+	if len(r.WebSocketInput) > 0 && r.nativeProtocol == ProtocolOpenAIResponses {
+		if len(previous) > 0 {
+			fields, err := nativeObject(r.nativeBody)
+			if err != nil {
+				return err
+			}
+			fields["input"] = r.Input
+			r.nativeBody, err = json.Marshal(fields)
+			return err
+		}
+		return nil
+	}
 	r.nativeProtocol, r.nativeBody = "", nil
 	return nil
 }
@@ -170,6 +184,10 @@ type Measurement struct {
 const UsageSourceNormalized = "normalized_quantities"
 
 type Usage struct {
+	// Origin identifies the provider counter source. Omitted directions are
+	// zero in the charge calculation, not a claim that the provider reported zero.
+	Origin       string          `json:"origin,omitempty"`
+	Omitted      []string        `json:"omitted,omitempty"`
 	Source       string          `json:"source"` // provider_usage | verified_output | unknown
 	Evidence     json.RawMessage `json:"evidence,omitempty"`
 	Measurements []Measurement   `json:"measurements,omitempty"`
@@ -231,6 +249,11 @@ func ValidateRequest(a Attempt, r Request) error {
 			return ErrUnsupported
 		}
 		return nil
+	}
+	if a.Direct && (len(r.nativeBody) == 0 || r.nativeProtocol == "") {
+		// A projected request has lost supplier extensions. Reject it before
+		// reserving funds rather than silently choosing a different wire format.
+		return ErrUnsupported
 	}
 	if c.Billing != nil {
 		if e := c.Billing.ValidateSpecifications(r.Params); e != nil {

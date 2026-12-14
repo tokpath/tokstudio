@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -8,8 +9,14 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 )
 
-func reportRange(c *gin.Context) (time.Time, time.Time, error) {
-	to := time.Now().UTC()
+func (a *Application) reportRange(c *gin.Context) (time.Time, time.Time, error) {
+	var to time.Time
+	if c.Query("to") == "" || c.Query("from") == "" {
+		if err := a.DB.WithContext(c.Request.Context()).Raw("SELECT clock_timestamp()").Row().Scan(&to); err != nil {
+			return to, to, err
+		}
+		to = to.UTC()
+	}
 	from := time.Date(to.Year(), to.Month(), 1, 0, 0, 0, 0, time.UTC)
 	var e error
 	if c.Query("from") != "" {
@@ -53,10 +60,16 @@ func (a *Application) financialResource(c *gin.Context, op organization.Operator
 }
 
 func (a *Application) readFinancialReport(c *gin.Context, operator, actor string) (operations.FinancialReport, error) {
-	from, to, err := reportRange(c)
+	from, to, err := a.reportRange(c)
 	if err != nil {
 		return operations.FinancialReport{}, err
 	}
 	ctx := c.Request.Context()
-	return a.Operations.FinancialReport(ctx, actor, operator, from, to)
+	offset, err := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	if err != nil {
+		return operations.FinancialReport{}, operations.ErrInvalid
+	}
+	return a.Operations.FinancialReport(ctx, actor, operator, from, to, operations.ReportFilter{
+		SubjectID: c.Query("subject_id"), PoolID: c.Query("pool_id"), ModelID: c.Query("model_id"),
+		Currency: c.Query("currency"), Provider: c.Query("provider")}, offset)
 }

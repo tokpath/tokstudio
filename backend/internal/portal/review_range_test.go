@@ -39,8 +39,8 @@ func TestPostgresRequestReviewPagesAndHistoricLookup(t *testing.T) {
 	path := "/v1/operators/" + op + "/requests"
 	add := func(id, operator string, at time.Time) {
 		t.Helper()
-		if err := f.a.DB.Exec(`INSERT INTO usage_requests(id, customer_id,operator_id,brand_id,ownership_version,key_id,business_key,fingerprint,model_id,operation,streaming,status,accepted_at,usage_deadline,window_start,estimate_atg,supply_holds,price_snapshot,candidates)
- VALUES(?,?,?,?,1,?,?,'fixture','fixture','chat',false,'free',?,?,?,0,'[]','{}','[]')`, id, customer, operator, brand, key, id, at, at, at).Error; err != nil {
+		if err := f.a.DB.Exec(`INSERT INTO usage_requests(id, customer_id,operator_id,brand_id,ownership_version,key_id,business_key,fingerprint,model_id,operation,streaming,status,accepted_at,usage_deadline,window_start,estimate_atg,price_snapshot,candidates)
+ VALUES(?,?,?,?,1,?,?,'fixture','fixture','chat',false,'free',?,?,?,0,'{}','[]')`, id, customer, operator, brand, key, id, at, at, at).Error; err != nil {
 			t.Fatal(err)
 		}
 	}

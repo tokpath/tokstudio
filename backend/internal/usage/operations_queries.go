@@ -10,11 +10,22 @@ import (
 	"gorm.io/gorm"
 )
 
+// MeteringExceptionSQL is shared by the workbench count and its filtered list.
+// The request table must be aliased as r.
+const (
+	partialUsageSQL      = "coalesce(r.settlement->'usage'->'omitted','[]'::jsonb)<>'[]'::jsonb"
+	missingUsageSQL      = "r.reason IN ('usage_unavailable','usage_unverified_before_deadline')"
+	MeteringExceptionSQL = "(r.reason='estimated_usage' OR " + missingUsageSQL + " OR " + partialUsageSQL + ")"
+)
+
 type OperationalUsage struct {
 	OperatorID string         `json:"operator_id"`
 	ID         string         `json:"id"`
 	CustomerID string         `json:"customer_id"`
 	ModelID    string         `json:"model_id"`
+	CallName   string         `json:"model_call_name,omitempty"`
+	PoolName   string         `json:"pool_name,omitempty"`
+	Metering   string         `json:"metering,omitempty"`
 	Operation  string         `json:"operation"`
 	Source     RequestSource  `json:"source"`
 	Status     string         `json:"status"`
@@ -34,16 +45,16 @@ type OperationalUsage struct {
 }
 
 func (s *Service) OperationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int) ([]OperationalUsage, error) {
-	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, false, "", "", nil)
+	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, false, "", "", "", nil)
 }
 
 // OperationalRequestPage is the staff audit view. Exports keep their original
 // chronological order and independently authorized reporting period.
-func (s *Service) OperationalRequestPage(ctx context.Context, operator string, from, to time.Time, limit int, id, status string, before *pagecursor.Position) ([]OperationalUsage, error) {
-	return s.operationalRequests(ctx, nil, operator, "", from, to, limit, true, id, status, before)
+func (s *Service) OperationalRequestPage(ctx context.Context, operator string, from, to time.Time, limit int, id, status, model string, before *pagecursor.Position) ([]OperationalUsage, error) {
+	return s.operationalRequests(ctx, nil, operator, "", from, to, limit, true, id, status, model, before)
 }
 
-func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int, newest bool, id, status string, before *pagecursor.Position) ([]OperationalUsage, error) {
+func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int, newest bool, id, status, model string, before *pagecursor.Position) ([]OperationalUsage, error) {
 	if _, e := uuid.Parse(operator); e != nil {
 		return nil, e
 	}
@@ -71,9 +82,16 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 		}
 		fields := `r.id,r.operator_id,r.customer_id,r.model_id,r.operation,r.source,r.status,r.reason,r.actual_atg::text,r.charged_atg::text,r.corrected_atg::text,r.corrected_charged_atg::text,(r.actual_atg-r.corrected_atg)::text AS net_actual_atg,(r.charged_atg-r.corrected_charged_atg)::text AS net_charged_atg,r.merchant_shortfall::text,r.accepted_at`
 		if newest {
+			fields += ",coalesce(nullif(r.model_call_name,''),r.model_id) AS call_name,p.name AS pool_name,CASE WHEN r.reason='estimated_usage' THEN 'estimated_usage' WHEN " + missingUsageSQL + " THEN 'usage_unavailable' WHEN " + partialUsageSQL + " THEN 'partial_usage' ELSE '' END AS metering"
 			fields += `,CASE WHEN r.status IN ('accepted','executing','submitted','awaiting_usage') THEN r.usage_deadline END AS usage_deadline`
 		}
 		q := t.Table("usage_requests r").Where("r.accepted_at>=? AND r.accepted_at<?", from, to)
+		if newest {
+			q = q.Joins("LEFT JOIN usage_keys k ON k.id=r.key_id AND k.customer_id=r.customer_id").Joins("LEFT JOIN tokenhub_model_pools p ON p.id=k.pool_id")
+			if model != "" {
+				q = q.Where("(r.model_id=? OR strpos(lower(coalesce(nullif(r.model_call_name,''),r.model_id)),lower(?))>0)", model, model)
+			}
+		}
 		// Only platform technical staff have a global request audit page. Customer and export queries always stay within the selected operator.
 		if !newest || operator != s.Catalog.PlatformOperatorID {
 			q = q.Where("r.operator_id=?", operator)
@@ -86,11 +104,19 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 		if id != "" {
 			q = q.Where("r.id=?", id)
 		}
-		if status == "metering_exception" {
-			q = q.Where("r.reason IN ('estimated_usage','usage_unavailable')")
-		} else if status == "estimated_usage" || status == "usage_unavailable" {
+		switch status {
+		case "metering_exception":
+			q = q.Where(MeteringExceptionSQL)
+		case "partial_usage":
+			q = q.Where(partialUsageSQL)
+		case "usage_unavailable":
+			q = q.Where(missingUsageSQL)
+		case "estimated_usage":
 			q = q.Where("r.reason=?", status)
-		} else if status != "" {
+		case "billed_failure":
+			q = q.Where("r.status='failed' AND r.charged_atg>r.corrected_charged_atg")
+		case "":
+		default:
 			q = q.Where("r.status=?", status)
 		}
 		if before != nil {

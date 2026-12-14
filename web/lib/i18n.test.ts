@@ -109,14 +109,11 @@ describe("seven-language presentation contract", () => {
     expect(translate("zh", "仍有未满足事项：")).toBe("仍有未满足事项：");
   });
 
-  it.each(["zh", "en", "ja", "ru", "hi", "ms", "th"] as const)("shows the configured settlement currency only in marked system templates in %s", locale => {
-    const amount = translate(locale, "金额 结算币种", undefined, "CNY");
-    expect(amount).toContain("CNY");
-    expect(amount).not.toMatch(/结算币种|settlement currency|決済通貨|валюта расчётов/);
-    const authoredName = "结算币种 settlement currency USD";
-    expect(translate(locale, "{provider} · {amount} 结算币种 · 原开票方 {issuer}", { provider: authoredName, amount: "1.000000000000000001", issuer: "供货方" }, "CNY")).toContain(authoredName + " · 1.000000000000000001 CNY");
-    expect(translate(locale, "自定义结算币种 USD 别名", undefined, "CNY")).toBe("自定义结算币种 USD 别名");
-    expect(translate(locale, "结算币种（ISO 代码）", undefined, "CNY")).toBe(translate(locale, "结算币种（ISO 代码）"));
-    expect(translate(locale, "美元 / 每秒", undefined, "CNY")).toBe(translate(locale, "美元 / 每秒"));
+  it.each(["zh", "en", "ja", "ru", "hi", "ms", "th"] as const)("keeps each source currency and exact amount in %s", locale => {
+    for (const unit of ["CNY", "MYR", "JPY", "ATG"]) {
+      const value = "1.000000000000000001";
+      expect(translate(locale, "{value} {unit} · 双击复制精确值", {value, unit})).toContain(value + " " + unit);
+    }
+    expect(translate(locale, "自定义结算币种 USD 别名")).toBe("自定义结算币种 USD 别名");
   });
 });

@@ -19,11 +19,11 @@ func (s *Service) CancelClosureGifts(ctx context.Context, t *gorm.DB, operator, 
 	if e := lockCustomer(t, operator, customer); e != nil {
 		return e
 	}
-	var paid int64
-	if e := t.WithContext(ctx).Table("ledger_grant_sources s").Joins("JOIN ledger_grants g ON g.id=s.grant_id").Where("g.operator_id=? AND g.customer_id=? AND s.kind IN ('paid','commission') AND s.quantity-s.consumed-s.expired-s.cancelled>0", operator, customer).Count(&paid).Error; e != nil {
-		return e
+	paid, err := s.HasProtectedCredits(ctx, t, operator, customer)
+	if err != nil {
+		return err
 	}
-	if paid > 0 {
+	if paid {
 		return ErrScope
 	}
 	external, err := s.ExternalWalletBalance(ctx, t, operator, customer)
@@ -33,7 +33,7 @@ func (s *Service) CancelClosureGifts(ctx context.Context, t *gorm.DB, operator, 
 	if !external.BalanceATG.IsZero() {
 		return ErrScope
 	}
-	return s.waiveCustomerGrants(ctx, t, operator, customer, "closure-gifts:"+key, actor, evidence, at)
+	return s.waiveOrdinary(ctx, t, operator, customer, "closure-gifts:"+key, actor, evidence, at)
 }
 
 // WaiveCustomerCredits applies the customer's recorded explicit waiver. It
@@ -45,7 +45,7 @@ func (s *Service) WaiveCustomerCredits(ctx context.Context, t *gorm.DB, operator
 	if err := lockCustomer(t, operator, customer); err != nil {
 		return err
 	}
-	if err := s.waiveCustomerGrants(ctx, t, operator, customer, key, actor, evidence, at); err != nil {
+	if err := s.waiveOrdinary(ctx, t, operator, customer, key, actor, evidence, at); err != nil {
 		return err
 	}
 	account, err := externalAccount(t, operator, customer)
@@ -73,29 +73,34 @@ func (s *Service) WaiveCustomerCredits(ctx context.Context, t *gorm.DB, operator
 	return err
 }
 
-func (s *Service) waiveCustomerGrants(ctx context.Context, t *gorm.DB, operator, customer, key, actor, evidence string, at time.Time) error {
-	grants, e := s.CustomerGrants(ctx, t, operator, customer)
-	if e != nil {
-		return e
+func (s *Service) waiveOrdinary(ctx context.Context, t *gorm.DB, operator, customer, key, actor, evidence string, at time.Time) error {
+	a, err := s.FindAccount(ctx, t, operator, customer, OrdinaryATGAccountPurpose)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
 	}
-	for _, g := range grants {
-		a, e := s.AccountInTransaction(ctx, t, g.AccountID)
-		if e != nil {
-			return e
-		}
-		if a.Held.Sign() > 0 {
-			return ErrHoldState
-		}
-		if a.Balance.IsZero() {
-			continue
-		}
-		h, e := s.Reserve(ctx, t, Reservation{OperatorID: operator, BusinessKey: "waiver:" + key + ":" + g.ID, Purpose: "waiver", ExpiresAt: at.AddDate(10, 0, 0), Amounts: []Line{{g.AccountID, a.Balance}}})
-		if e != nil {
-			return e
-		}
-		if _, e = s.CancelReservedGrant(ctx, t, operator, customer, g.ID, h.ID, "waiver:"+key+":"+g.ID, actor, evidence, at); e != nil {
-			return e
-		}
+	if err != nil {
+		return err
 	}
-	return nil
+	if a.Held.Sign() > 0 {
+		return ErrHoldState
+	}
+	if a.Balance.IsZero() {
+		return nil
+	}
+	control, err := s.EnsureAccount(ctx, t, Account{OperatorID: operator, OwnerID: operator, Purpose: "control:cancelled", Unit: "ATG", AllowNegative: true})
+	if err != nil {
+		return err
+	}
+	_, err = s.Post(ctx, t, Posting{OperatorID: operator, BusinessKey: "waiver:" + key, Kind: "credit_waiver", SourceID: customer, ActorID: actor, Reason: evidence, Lines: []Line{{a.ID, a.Balance.Neg()}, {control.ID, a.Balance}}})
+	return err
+}
+
+// After consolidation we do not infer which purchase was spent. If a wallet
+// ever received paid rights, require explicit consent for a positive remainder.
+func (s *Service) HasProtectedCredits(ctx context.Context, t *gorm.DB, operator, customer string) (bool, error) {
+	var paid bool
+	err := t.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM ledger_accounts WHERE operator_id=? AND owner_id=? AND purpose=? AND balance>0)
+ AND EXISTS(SELECT 1 FROM ledger_accounts a JOIN ledger_entries e ON a.id=e.account_id JOIN ledger_journal_identities k ON k.id=e.journal_id JOIN ledger_journals j ON j.id=k.id AND j.created_at=k.created_at
+ WHERE a.owner_id=? AND a.purpose=? AND e.amount>0 AND j.kind IN ('grant','credit:paid','credit:commission','credit:usage_correction'))`, operator, customer, OrdinaryATGAccountPurpose, customer, OrdinaryATGAccountPurpose).Scan(&paid).Error
+	return paid, err
 }

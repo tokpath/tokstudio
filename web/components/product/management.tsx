@@ -4,7 +4,8 @@ import { canReadResource, canUseInvoiceWorkspace } from "@/lib/navigation";
 import { DataExportsScreen } from "./data-exports";
 import { FinancialReportScreen } from "./financial-report";
 import { TakeoversScreen } from "./takeovers";
-import { OperatorOverview, OperatorWorkflowScreen } from "./operator-workflows";
+import { OperatorOverview } from "./operator-overview";
+import { OperatorWorkflowScreen } from "./operator-workflows";
 import { PartnerKeysScreen } from "./partner-keys";
 import { StockScreen, SalesSettings } from "./atg-inventory";
 import { OperatorOrders, ReceiptExceptions, StaffPayouts } from "./atg-finance";
@@ -15,7 +16,7 @@ export { ResourceScreen } from "./operator-resources";
 
 type PageProps = {operatorID:string;resource:string;record?:string};
 export function ManagementPage(props:PageProps) {
-  return <ScopedPage key={[props.operatorID,props.resource,props.record].join("/")} {...props}/>;
+  return <ScopedPage key={[props.operatorID,props.resource,["orders","withdrawals","payments","procurement","supplies"].includes(props.resource)?"":props.record].join("/")} {...props}/>;
 }
 
 function ScopedPage({operatorID,resource,record}:PageProps) {
@@ -33,9 +34,9 @@ function ScopedPage({operatorID,resource,record}:PageProps) {
     case "takeovers": return <TakeoversScreen operatorID={operatorID}/>;
     case "partner-keys": return <PartnerKeysScreen operatorID={operatorID}/>;
     case "sales": return <SalesSettings operatorID={operatorID} readOnly={!!transition}/>;
-    case "procurement": case "supplies": return <StockScreen operatorID={operatorID} record={record} inbound={resource==="procurement"}/>;
+    case "procurement": case "supplies": return <StockScreen operatorID={operatorID} inbound={resource==="procurement"}/>;
     case "payments": return <ReceiptExceptions operatorID={operatorID}/>;
-    case "orders": return <OperatorOrders operatorID={operatorID} record={record} finance={canReadResource(workspace,"payments") && transition!=="completed"}/>;
+    case "orders": return <OperatorOrders operatorID={operatorID} finance={canReadResource(workspace,"payments") && transition!=="completed"}/>;
     case "withdrawals": return <StaffPayouts operatorID={operatorID} readOnly={transition==="completed"}/>;
     case "marketing": return <PolicyEditor operatorID={operatorID} readOnly={!!transition}/>;
     case "activities": case "commissions": case "gifts": return <MarketingRecords operatorID={operatorID} resource={resource} readOnly={!!transition}/>;

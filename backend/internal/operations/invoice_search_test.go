@@ -12,7 +12,7 @@ import (
 )
 
 func TestPostgresInvoiceSearchPrecedesLimitAndRetainsIssuerAndCustomerScope(t *testing.T) {
-	s, auth, _, operator, customer := opsFixture(t)
+	s, auth, operator, customer := opsFixture(t)
 	ctx := context.Background()
 	makeRow := func(op, owner, reference string, age time.Duration) Invoice {
 		return Invoice{ID: uuid.NewString(), OperatorID: op, CustomerID: owner, PartyKind: "customer", BusinessKey: uuid.NewString(), Fingerprint: "synthetic search fixture", AmountMoney: ledger.FromInt64(1), State: "issued", DetailsCiphertext: "synthetic encrypted details", CreatedAt: time.Now().Add(-age), InvoiceReference: reference, EvidenceReference: "verified-search-proof"}

@@ -1,11 +1,13 @@
 package portal
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -58,7 +60,7 @@ func TestPostgresOpenAPIUsageKeepsKeyHistoryAndSeparatesOperatorScope(t *testing
 			KeyID: key.ID, Source: source, BusinessKey: uuid.NewString(), Fingerprint: "usage-query-fixture",
 			ModelID: "model-in-use", Operation: modelruntime.Chat, Status: "awaiting_usage",
 			AcceptedAt: at, UsageDeadline: at.Add(time.Minute), WindowStart: at,
-			SupplyHolds: json.RawMessage("[]"), PriceSnapshot: json.RawMessage("{}"), Candidates: json.RawMessage("[]"),
+			PriceSnapshot: json.RawMessage("{}"), Candidates: json.RawMessage("[]"),
 		}
 		if finished {
 			row.Status = "completed"
@@ -173,4 +175,133 @@ func TestPostgresOpenAPIUsageKeepsKeyHistoryAndSeparatesOperatorScope(t *testing
 	if len(itemsOfOperator) != 1 || itemsOfOperator[0]["model_request_id"] != current {
 		t.Fatalf("operator saw a different ownership, brand or Key: %+v", itemsOfOperator)
 	}
+
+	// A retail Key outside the integration pool must work for its holder
+	// without becoming visible through either partner query.
+	pool := createFlagTestPool(t, f, "Separate pool")
+	if err := f.a.Catalog.SetPoolListing(ctx, op, pool, true, 0); err != nil {
+		t.Fatal(err)
+	}
+	separate, err := f.a.Usage.CreateKey(ctx, customer, uuid.NewString(), usage.KeyInput{Name: "Separate", PoolID: pool, Period: ledger.Month, Timezone: "UTC"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := addUsage(separate.Key, brand, op, usage.SourceAPI, now.Add(-time.Second), true)
+	if _, holder := get(separate.Secret, "", 200); len(holder["items"].([]any)) != 1 || holder["items"].([]any)[0].(map[string]any)["model_request_id"] != own {
+		t.Fatal("retail key missing its own usage")
+	}
+	for _, k := range []string{"", separate.Key.ID} {
+		p := map[string]string{"customer_id": customer}
+		n := 2
+		if k != "" {
+			p["key_id"], n = k, 0
+		}
+		raw, _ := json.Marshal(p)
+		result, err := f.a.partnerUsageList(ctx, op, raw, resolve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.(gin.H)["items"].([]gin.H)) != n {
+			t.Fatal("partner saw activity from outside the integration pool")
+		}
+	}
+
+	// Keep the real HTTP cursor and partner decoder in the test. Two calls
+	// share a timestamp, and the third is one microsecond into the prior
+	// partition. Both surfaces should return the same identities in order.
+	monthly := newKey("UTC reporting")
+	now = now.UTC()
+	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	before := start.Add(-time.Microsecond)
+	last := addUsage(monthly.Key, brand, op, usage.SourceAPI, before, true)
+	want := []string{addUsage(monthly.Key, brand, op, usage.SourceAPI, start, true), addUsage(monthly.Key, brand, op, usage.SourcePlayground, start, true), last}
+	if want[0] < want[1] {
+		want[0], want[1] = want[1], want[0]
+	}
+	// Capture just the two SELECTs submitted to PostgreSQL and inspect
+	// their plans. The bound IDs and values never go to the test log.
+	type statement struct {
+		sql    string
+		values []any
+	}
+	plans := make(chan statement, 2)
+	if err := f.a.DB.Callback().Row().After("gorm:row").Register("test:month_plan", func(q *gorm.DB) {
+		text := q.Statement.SQL.String()
+		if strings.Contains(text, " AS measurements") && strings.Contains(text, "usage_requests") {
+			select {
+			case plans <- statement{text, append([]any(nil), q.Statement.Vars...)}:
+			default:
+			}
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	db, err := f.a.DB.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPlan := func() {
+		t.Helper()
+		select {
+		case captured := <-plans:
+			var plan []byte
+			if err := db.QueryRowContext(ctx, "EXPLAIN (FORMAT JSON) "+captured.sql, captured.values...).Scan(&plan); err != nil {
+				t.Fatal(err)
+			}
+			tables := regexp.MustCompile(`"Relation Name": "usage_requests_([0-9]{4}_[0-9]{2})"`).FindAllSubmatch(plan, -1)
+			if len(tables) != 2 || !bytes.Contains(plan, []byte("usage_requests_"+before.Format("2006_01"))) || !bytes.Contains(plan, []byte("usage_requests_"+start.Format("2006_01"))) {
+				t.Fatalf("expected the adjacent monthly partitions, got %q", tables)
+			}
+		default:
+			t.Fatal("no usage query captured")
+		}
+	}
+	clientCursor, partnerCursor := "", ""
+	for index, id := range want {
+		query := "?limit=1"
+		input := map[string]any{"customer_id": customer, "key_id": monthly.Key.ID, "limit": 1}
+		if index > 0 {
+			if clientCursor == "" || partnerCursor == "" {
+				t.Fatal("missing next page")
+			}
+			query += "&cursor=" + url.QueryEscape(clientCursor)
+			input["cursor"] = partnerCursor
+		}
+		_, client := get(monthly.Secret, query, 200)
+		if index == 0 {
+			assertPlan()
+		}
+		body, _ := json.Marshal(input)
+		listed, err := f.a.partnerUsageList(ctx, op, body, resolve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if index == 0 {
+			assertPlan()
+		}
+		var partner map[string]any
+		wire, err := json.Marshal(listed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(wire, &partner); err != nil {
+			t.Fatal(err)
+		}
+		for _, response := range []map[string]any{client, partner} {
+			rows := response["items"].([]any)
+			if len(rows) != 1 {
+				t.Fatal("unexpected page size", len(rows))
+			}
+			row := rows[0].(map[string]any)
+			if row["model_request_id"] != id || row["charged_atg"] != "1.25" || row["corrected_charged_atg"] != "0.25" || row["net_charged_atg"] != "1" {
+				t.Fatalf("wrong order or correction on page %d", index+1)
+			}
+		}
+		clientCursor, _ = client["next_cursor"].(string)
+		partnerCursor, _ = partner["next_cursor"].(string)
+	}
+	if clientCursor != "" || partnerCursor != "" {
+		t.Fatal("unexpected continuation after last row")
+	}
+	t.Log("3 records, two tied timestamps, model Key and operator 3 pages each, gross 1.25, correction 0.25, net 1; both SELECT plans only visit", before.Format("2006_01"), start.Format("2006_01"))
 }

@@ -36,7 +36,7 @@ type AttemptRecord struct {
 	Definition                            json.RawMessage `gorm:"type:jsonb"`
 	State, ProviderRequestID, TaskID      string
 	Usage                                 json.RawMessage `gorm:"type:jsonb"`
-	CostStatus, ErrorCode                 string
+	ErrorCode                             string
 	ProviderStatus                        int
 	OutputDelivered                       bool
 	StartedAt                             time.Time
@@ -57,9 +57,17 @@ func providerFailureReason(result modelruntime.Result) string {
 	return "upstream_error"
 }
 
-func definiteProviderRejection(result modelruntime.Result) bool {
-	return result.State == "failed" && !result.OutputDelivered && !result.HasUsageEvidence() && result.TaskID == "" &&
-		result.ProviderStatus >= 400 && result.ProviderStatus < 500 && result.ProviderStatus != 408
+// One retry decision for both immediate settlement and route selection.
+// Even unusable counters can be evidence that a provider accepted a request.
+func retryableAttempt(result modelruntime.Result) bool {
+	if result.OutputDelivered || result.HasUsageEvidence() || result.TaskID != "" {
+		return false
+	}
+	if result.State == "not_dispatched" {
+		return true
+	}
+	return result.State == "failed" && result.ProviderStatus >= 400 && result.ProviderStatus < 500 &&
+		result.ProviderStatus != 408 && result.ProviderStatus != 499
 }
 
 type resultRow struct {
@@ -101,7 +109,8 @@ func (s *Service) ReplayResponseTurn(ctx context.Context, key Key, businessKey s
 	var result Execution
 	err := s.DB.WithContext(ctx).Table("usage_requests r").Select("r.*").
 		Joins("JOIN usage_keys k ON k.id=r.key_id AND k.status='active' AND k.token_hash=?", key.TokenHash).
-		Where("(r.id,r.accepted_at)=(SELECT id,accepted_at FROM usage_request_identities WHERE key_id=? AND source=? AND business_key=?) AND r.customer_id=? AND r.brand_id=?", key.ID, SourceAPI, businessKey, key.CustomerID, key.BrandID).
+		Where("(r.id,r.accepted_at)=(SELECT id,accepted_at FROM usage_request_identities WHERE key_id=? AND source=? AND business_key=?)", key.ID, SourceAPI, businessKey).
+		Scopes(KeyHistory(key.BrandID, key.CustomerID, key.ID)).
 		Take(&result.Request).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return result, false, nil
@@ -179,7 +188,7 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 			BillingParams: billingParams,
 		}
 		row := AttemptRecord{SupplierModelID: upstream.SupplierModelID, ID: attempt.ID, RequestID: req.ID, UpstreamID: upstream.ID,
-			ProviderID: upstream.ProviderID, State: "dispatching", CostStatus: "manual", StartedAt: s.wallNow(), RequestAcceptedAt: &req.AcceptedAt}
+			ProviderID: upstream.ProviderID, State: "dispatching", StartedAt: s.wallNow(), RequestAcceptedAt: &req.AcceptedAt}
 		e = s.DB.WithContext(executionCtx).Transaction(func(t *gorm.DB) error {
 			cat := s.Catalog.WithDB(t)
 			if err := cat.ClaimRoute(executionCtx, upstream.ID, attempt.ID, req.ID, req.UsageDeadline); err != nil {
@@ -207,7 +216,7 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 			return out, runtimeErr
 		}
 		last, lastErr = result, runtimeErr
-		if result.State == "not_dispatched" && !result.OutputDelivered && !result.Usage.Reliable || definiteProviderRejection(result) {
+		if retryableAttempt(result) {
 			continue
 		}
 		requiresSettlement = true
@@ -236,7 +245,7 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 		return out, catalog.ErrRouteUnavailable
 	}
 	settlesUsage := last.Usage.Reliable && last.State != "submitted"
-	retainsResponseTurn := len(input.WebSocketInput) > 0 && settlesUsage
+	retainsResponseTurn := len(input.WebSocketInput) > 0 && settlesUsage && !last.ProviderError && lastErr == nil
 	if retainsResponseTurn {
 		out.Request, e = s.finishResponseTurn(finishCtx, req, last)
 	} else if settlesUsage {
@@ -355,7 +364,10 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 	// closes. Only data passed to the client records a streamed delivery time.
 	result.OutputDelivered = result.OutputDelivered || observed ||
 		err == nil && (result.State == "completed" || result.State == "submitted" && result.TaskID != "")
-	settlementEvidence := result.Usage.Reliable && (streamedOutput || req.AsyncImage && (result.State == "completed" || result.OutputDelivered))
+	// Record the upstream result even if the downstream disconnected. A successful
+	// WebSocket turn is special: it must have a replayable response before debit.
+	settlementEvidence := result.Usage.Reliable && result.State != "submitted" &&
+		(len(input.WebSocketInput) == 0 || result.ProviderError || err != nil)
 	if settlementEvidence {
 		_, quantityErr := quantities(result.Usage)
 		settlementEvidence = quantityErr == nil
@@ -363,7 +375,7 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 	// Record the attempt before publishing a recoverable result.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	end := attemptOutcome{delivered: delivered || !input.Stream && result.OutputDelivered, settlementEvidence: settlementEvidence}
-	canRetry := definiteProviderRejection(result)
+	canRetry := retryableAttempt(result)
 	if result.ProviderError && !result.Usage.Reliable && !canRetry && result.State != "submitted" {
 		end.releaseReason = providerFailureReason(result)
 	}
@@ -432,11 +444,7 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 		}
 		var err error
 		// A failed status lookup cannot change the original task's outcome.
-		if outcome.pollFailed || row.State == "completed" && !result.Usage.Reliable {
-			if result.Usage.Reliable && len(row.Usage) == 0 {
-				raw, _ := json.Marshal(result.Usage)
-				return t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Update("usage", raw).Error
-			}
+		if outcome.pollFailed || request.SettlementAttemptID != nil || row.State == "completed" && !result.Usage.Reliable {
 			return nil
 		}
 		if result.TaskID == "" {
@@ -462,7 +470,7 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 			encoded, _ := json.Marshal(definition)
 			updates["definition"] = encoded
 		}
-		if result.Usage.Reliable {
+		if result.Usage.Reliable || len(result.Usage.Measurements) > 0 {
 			raw, _ := json.Marshal(result.Usage)
 			updates["usage"] = raw
 		}
@@ -472,8 +480,15 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 		if outcome.settlementEvidence && now.Before(request.UsageDeadline) {
 			// The same row lock fences timeout release. A terminal request never
 			// gains a new settlement attempt, even when usage arrives later.
-			if e := t.Model(&Request{}).Where("id=? AND accepted_at=? AND status='executing' AND settlement_attempt_id IS NULL", requestID, request.AcceptedAt).
-				Updates(map[string]any{"settlement_attempt_id": attemptID, "settlement_recover_at": now.Add(settlementRecoveryGrace)}).Error; e != nil {
+			evidence := map[string]any{"settlement_attempt_id": attemptID, "settlement_recover_at": now.Add(settlementRecoveryGrace)}
+			if result.State != "completed" || result.ProviderError {
+				evidence["reason"] = providerFailureReason(result)
+			}
+			if request.Status == "submitted" {
+				evidence["status"] = "awaiting_usage"
+			}
+			if e := t.Model(&Request{}).Where("id=? AND accepted_at=? AND status IN ('executing','submitted','awaiting_usage') AND settlement_attempt_id IS NULL", requestID, request.AcceptedAt).
+				Updates(evidence).Error; e != nil {
 				return e
 			}
 		}
@@ -485,7 +500,7 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 		}
 		if outcome.releaseReason != "" && finalized == nil && request.SettlementAttemptID == nil {
 			var observedUsage bool
-			e := t.Raw("SELECT EXISTS (SELECT 1 FROM usage_attempts WHERE request_id=? AND request_accepted_at=? AND usage IS NOT NULL AND usage <> 'null'::jsonb)", requestID, request.AcceptedAt).Scan(&observedUsage).Error
+			e := t.Raw("SELECT EXISTS (SELECT 1 FROM usage_attempts WHERE request_id=? AND request_accepted_at=? AND usage->>'reliable'='true')", requestID, request.AcceptedAt).Scan(&observedUsage).Error
 			if e != nil {
 				return e
 			}

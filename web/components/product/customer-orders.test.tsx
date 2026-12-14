@@ -7,20 +7,7 @@ import { CustomerRequests } from "./customer-records";
 
 const viewer = vi.hoisted(() => ({ customerID: "customer-one" }));
 vi.mock("./context", () => ({ useProduct: () => ({ session: { kind: "customer", customer: { id: viewer.customerID }, brand: { id: "brand" }, operator: { id: "operator" } }, context: { payment_methods: [] } }) }));
-vi.mock("next/navigation", async () => {
-  const { useSyncExternalStore } = await import("react");
-  const subscribe = (notify: () => void) => {
-    window.addEventListener("popstate", notify);
-    return () => window.removeEventListener("popstate", notify);
-  };
-  return {
-    usePathname: () => window.location.pathname,
-    useRouter: () => ({ replace: vi.fn() }),
-    useSearchParams: () => new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
-  };
-});
-
-const order = { id: "order-one", status: "pending", kind: "package", operator_name: "TokenHub 平台", plan_name: "测试套餐", amount_money: "80", paid_money: "0", created_at: "2026-10-29T12:00:00Z", cancel_allowed: true, payment_action: { kind: "offline", address: "TEST-ONLY", currency: "USD", amount: "80", instructions: "测试收款说明" } };
+vi.mock("next/navigation",()=>import("./history-fixture"));
 const usage = { id: "request-one", model_id: "public-model", key_name: "测试 Key", status: "executing", charged_atg: "0", held_atg: "0.01", created_at: "2026-10-29T12:00:00Z" };
 const previewResult = { request_id: usage.id, status: "completed", charged_atg: "0.01", result_url: "/api/v1/me/requests/request-one/result", result_expires_at: "2099-10-29T12:00:00Z" };
 const retainedUsage = { ...usage, ...previewResult, held_atg: "0" };
@@ -40,9 +27,11 @@ it("opens an in-flight usage record in a drawer and returns to the filtered page
     return response(url.endsWith("/request-one") ? usage : { items: [usage], next_cursor: url.includes("cursor=") ? "" : "page-two" });
   }));
   mount(<CustomerRequests />);
-  fireEvent.change(screen.getByLabelText("搜索明细"), { target: { value: "public-model" } });
+  fireEvent.change(screen.getByLabelText("模型"), { target: { value: "public-model" } });
   fireEvent.click(screen.getByRole("button", { name: "查询", exact: true }));
+  fireEvent.popState(window);
   fireEvent.click(await screen.findByRole("button", { name: "下一页" }));
+  fireEvent.popState(window);
   const trigger = await screen.findByRole("button", { name: "费用明细与结果" });
   fireEvent.click(trigger);
   fireEvent.popState(window);
@@ -51,14 +40,17 @@ it("opens an in-flight usage record in a drawer and returns to the filtered page
   expect(document.activeElement).toBe(within(dialog).getByRole("heading", { name: "本次请求如何计费" }));
   expect(await within(dialog).findByText("价格快照与计量")).toBeTruthy();
   expect(within(dialog).queryByRole("button", { name: /取消原请求/ })).toBeNull();
-  expect(window.location.search).toBe("?keep=1&record=request-one");
+  const params=new URLSearchParams(window.location.search);
+  expect(params.get("model")).toBe("public-model");
+  expect(params.get("cursor")).toBe("page-two");
+  expect(params.get("record")).toBe("request-one");
   fireEvent.keyDown(document, { key: "Escape" });
-  fireEvent.popState(window);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(trigger));
-  expect(window.location.search).toBe("?keep=1");
+  params.delete("record");
+  expect(window.location.search).toBe("?"+params);
   expect(screen.getByText("第 2 页")).toBeTruthy();
-  expect((screen.getByLabelText("搜索明细") as HTMLInputElement).value).toBe("public-model");
+  expect((screen.getByLabelText("模型") as HTMLInputElement).value).toBe("public-model");
 });
 
 it("shows which price was applied to unmatched or unpriced cache writes in the usage detail", async () => {
@@ -95,7 +87,7 @@ it("opens a direct usage link and restores focus to the list when its record is 
   expect(await within(dialog).findByText("本次请求已取消。")).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: "收起详情" }));
   fireEvent.popState(window);
-  const heading = screen.getByRole("heading", { name: "用量与账单" });
+  const heading = screen.getByRole("heading", { name: "使用记录" });
   await waitFor(() => expect(document.activeElement).toBe(heading.closest("[tabindex='-1']")));
   expect(window.location.search).toBe("?keep=1");
 });

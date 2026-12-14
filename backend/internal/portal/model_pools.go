@@ -116,6 +116,7 @@ func (a *Application) saveModelPool(c *gin.Context) {
 		ID              string  `json:"id"`
 		Name            string  `json:"name"`
 		GroupName       *string `json:"group_name"`
+		RenameGroup     bool    `json:"rename_group"`
 		Forwarding      *string `json:"forwarding"`
 		Description     *string `json:"description"`
 		ExpectedVersion uint64  `json:"expected_version"`
@@ -147,7 +148,7 @@ func (a *Application) saveModelPool(c *gin.Context) {
 		if input.Forwarding != nil {
 			pool.Forwarding = *input.Forwarding
 		}
-		pool, err := cat.SaveModelPool(ctx, op.ID, pool, input.ExpectedVersion)
+		pool, err := cat.UpdatePool(ctx, op.ID, pool, input.ExpectedVersion, input.RenameGroup)
 		if err != nil {
 			return nil, err
 		}

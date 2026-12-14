@@ -18,13 +18,15 @@ import (
 // protocol and upload bytes; they never belong in public DTOs or usage rows.
 type queuedRequest struct {
 	Request
+	Protocol    NativeProtocol  `json:"protocol,omitempty"`
+	DirectOnly  bool            `json:"direct_only,omitempty"`
 	Wire        json.RawMessage `json:"wire,omitempty"`
 	Form        []byte          `json:"form,omitempty"`
 	ContentType string          `json:"content_type,omitempty"`
 }
 
 func (r Request) MarshalQueued() ([]byte, error) {
-	return json.Marshal(queuedRequest{r, r.nativeBody, r.multipartBody, r.multipartType})
+	return json.Marshal(queuedRequest{Request: r, Protocol: r.nativeProtocol, DirectOnly: r.directOnly, Wire: r.nativeBody, Form: r.multipartBody, ContentType: r.multipartType})
 }
 func (r *Request) UnmarshalQueued(body []byte) error {
 	var q queuedRequest
@@ -34,7 +36,13 @@ func (r *Request) UnmarshalQueued(body []byte) error {
 	*r = q.Request
 	r.SetMultipart(q.ContentType, q.Form)
 	if len(q.Wire) > 0 {
-		return r.SetNativeBody(protocolForOperation(r.Operation), q.Wire)
+		if q.Protocol == "" {
+			q.Protocol = protocolForOperation(r.Operation)
+		}
+		if q.DirectOnly {
+			return r.SetDirectBody(q.Protocol, q.Wire)
+		}
+		return r.SetNativeBody(q.Protocol, q.Wire)
 	}
 	return nil
 }
@@ -138,6 +146,26 @@ func directRequest(a Attempt, r Request, base *url.URL, body []byte) (schemas.Mo
 		version = "v1"
 	}
 	req := &schemas.BifrostPassthroughRequest{Model: a.UpstreamModel, Method: "POST", Body: body, SafeHeaders: map[string]string{"Content-Type": "application/json"}}
+	if r.Operation == VideoRetrieve || r.Operation == VideoDownload {
+		// These are read-only calls on the same route. A fully configured
+		// endpoint has already had its single {task_id} segment resolved.
+		req.UpstreamURL = base.Scheme + "://" + base.Host
+		req.Method = "GET"
+		req.Body = nil
+		req.SafeHeaders = nil
+		if a.BaseURL != "" {
+			req.Path = base.EscapedPath()
+		} else {
+			if a.TaskID == "" || a.TaskID == "." || a.TaskID == ".." || strings.ContainsAny(a.TaskID, "\x00\r\n") {
+				return "", nil, ErrInvalidRequest
+			}
+			req.Path = prefix + "/" + version + "/videos/" + url.PathEscape(a.TaskID)
+			if r.Operation == VideoDownload {
+				req.Path += "/content"
+			}
+		}
+		return provider, req, nil
+	}
 	switch r.nativeProtocol {
 	case ProtocolAnthropicMessages:
 		provider = schemas.Anthropic

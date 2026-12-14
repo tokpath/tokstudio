@@ -41,7 +41,7 @@ test("platform creates a grouped direct pool and changes multimodal rates once f
   expect(lab, "isolated model service URL").toBeTruthy();
   await bindFixtureModelRoute(page, base, modelID, lab, ["chat", "responses"]);
   await page.reload();
-  await page.getByRole("button", { name: `${poolName} 查看池内模型`, exact: true }).click();
+  await expect(page.getByRole("dialog",{name:poolName,exact:true})).toBeVisible();
   await page.getByRole("row").filter({hasText:model}).getByRole("button",{name:"编辑模型",exact:true}).click();
   let panel=page.getByRole("dialog").last();
   const openCapabilities = panel.getByRole("group", { name: "对客户开放的能力" });

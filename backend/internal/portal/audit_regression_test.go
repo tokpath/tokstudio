@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
@@ -52,8 +51,7 @@ func TestPostgresSuccessfulStreamReturnsBilledRequestNumber(t *testing.T) {
 	status, view, _ := f.call(t, "GET", "/v1/auth/me", nil, "")
 	mustOK(t, status, view)
 	customer := view["customer"].(map[string]any)["id"].(string)
-	now := time.Now().UTC()
-	if _, err := f.a.Ledger.IssueGrant(ctx, nil, ledger.GrantInput{OperatorID: op, CustomerID: customer, OrderID: uuid.NewString(), BusinessKey: uuid.NewString(), ActorID: owner, Reason: "synthetic audit", Sources: []ledger.GrantSource{{Kind: "manual_gift", Amount: ledger.FromInt64(1000)}}, EffectiveAt: now.Add(-time.Minute)}); err != nil {
+	if _, err := f.a.Ledger.IssueCredit(ctx, nil, ledger.CreditInput{OperatorID: op, CustomerID: customer, ActorID: owner, BusinessKey: uuid.NewString(), Reason: "synthetic audit", SourceID: uuid.NewString(), Kind: "manual_gift", Amount: ledger.FromInt64(1000)}); err != nil {
 		t.Fatal(err)
 	}
 	status, key, _ := f.call(t, "POST", "/v1/me/keys", map[string]any{"name": "Streaming audit", "budget": map[string]string{"period": "lifetime"}}, "")

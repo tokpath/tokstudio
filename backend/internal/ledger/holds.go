@@ -3,7 +3,6 @@ package ledger
 import (
 	"context"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,6 +11,7 @@ import (
 )
 
 type Hold struct {
+	ShortfallATG  Decimal    `json:"-"`
 	ID            string     `json:"id"`
 	OperatorID    string     `json:"operator_id"`
 	BusinessKey   string     `json:"business_key"`
@@ -64,15 +64,19 @@ func (s *Service) Reserve(ctx context.Context, tx *gorm.DB, r Reservation) (Hold
 	}
 	sort.Slice(r.Amounts, func(i, j int) bool { return r.Amounts[i].AccountID < r.Amounts[j].AccountID })
 	r.ExpiresAt = r.ExpiresAt.UTC()
-	h := Hold{ID: uuid.NewString(), OperatorID: r.OperatorID, BusinessKey: r.BusinessKey, Fingerprint: fingerprint(r), Purpose: r.Purpose, Status: "active", ExpiresAt: r.ExpiresAt, CreatedAt: time.Now().UTC()}
+	h := Hold{ID: uuid.NewString(), OperatorID: r.OperatorID, BusinessKey: r.BusinessKey, Fingerprint: fingerprint(r), Purpose: r.Purpose, Status: "active", ExpiresAt: r.ExpiresAt}
 	err := s.within(ctx, tx, func(t *gorm.DB) error {
-		insert := t.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "operator_id"}, {Name: "business_key"}}, DoNothing: true}).Create(&h)
-		if insert.Error != nil {
-			return insert.Error
+		if e := t.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", r.OperatorID+":hold:"+r.BusinessKey).Error; e != nil {
+			return e
 		}
-		if insert.RowsAffected == 0 {
+		var prior *time.Time
+		if e := t.Raw(`SELECT clock_timestamp(),(SELECT created_at FROM ledger_hold_identities
+ WHERE operator_id=? AND business_key=?)`, r.OperatorID, r.BusinessKey).Row().Scan(&h.CreatedAt, &prior); e != nil {
+			return e
+		}
+		if prior != nil {
 			var old Hold
-			if e := t.Where("operator_id=? AND business_key=?", r.OperatorID, r.BusinessKey).First(&old).Error; e != nil {
+			if e := t.Where("operator_id=? AND business_key=? AND created_at=?", r.OperatorID, r.BusinessKey, *prior).First(&old).Error; e != nil {
 				return e
 			}
 			if old.Fingerprint != h.Fingerprint {
@@ -83,6 +87,9 @@ func (s *Service) Reserve(ctx context.Context, tx *gorm.DB, r Reservation) (Hold
 		}
 		if !r.ExpiresAt.After(h.CreatedAt) {
 			return ErrHoldState
+		}
+		if e := t.Create(&h).Error; e != nil {
+			return e
 		}
 		ids := []string{}
 		for _, l := range r.Amounts {
@@ -119,7 +126,7 @@ func (s *Service) Reserve(ctx context.Context, tx *gorm.DB, r Reservation) (Hold
 // lockHold locks accounts first, then the hold, consistently across capture/release.
 func lockHold(t *gorm.DB, operator, id string, extra []string) (Hold, []HoldAllocation, map[string]Account, error) {
 	var allocations []HoldAllocation
-	if e := t.Where("hold_id=? AND hold_created_at=(SELECT created_at FROM ledger_holds WHERE id=?)", id, id).
+	if e := t.Where("hold_id=? AND hold_created_at=(SELECT created_at FROM ledger_hold_identities WHERE id=?)", id, id).
 		Order("account_id").Find(&allocations).Error; e != nil {
 		return Hold{}, nil, nil, e
 	}
@@ -132,7 +139,7 @@ func lockHold(t *gorm.DB, operator, id string, extra []string) (Hold, []HoldAllo
 		return Hold{}, nil, nil, e
 	}
 	var h Hold
-	if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND operator_id=?", id, operator).First(&h).Error; e != nil {
+	if e = t.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND operator_id=? AND created_at=(SELECT created_at FROM ledger_hold_identities WHERE id=?)", id, operator, id).First(&h).Error; e != nil {
 		return h, nil, nil, e
 	}
 	for _, a := range accounts {
@@ -180,7 +187,7 @@ func (s *Service) Release(ctx context.Context, tx *gorm.DB, operator, holdID, re
 		h.Status = "released"
 		h.ResolutionKey = &resolutionKey
 		h.ResolvedAt = &now
-		if e = t.Model(&Hold{}).Where("id=?", h.ID).Updates(map[string]any{"status": h.Status, "resolution_key": resolutionKey, "resolved_at": now}).Error; e != nil {
+		if e = t.Model(&Hold{}).Where("id=? AND created_at=?", h.ID, h.CreatedAt).Updates(map[string]any{"status": h.Status, "resolution_key": resolutionKey, "resolved_at": now}).Error; e != nil {
 			return e
 		}
 		result = h
@@ -193,16 +200,6 @@ func (s *Service) Release(ctx context.Context, tx *gorm.DB, operator, holdID, re
 // allowExtra lists ONLY customer accounts explicitly eligible for unheld overage;
 // all other held assets are bounded by their reservation.
 func (s *Service) Capture(ctx context.Context, tx *gorm.DB, holdID string, p Posting, allowExtra map[string]bool) (Journal, error) {
-	return s.capture(ctx, tx, holdID, p, allowExtra, false)
-}
-
-// CaptureProcurement can use unheld procurement ATG of the account covered by
-// this reservation. Other account types remain bounded by their reservation.
-func (s *Service) CaptureProcurement(ctx context.Context, tx *gorm.DB, holdID string, p Posting) (Journal, error) {
-	return s.capture(ctx, tx, holdID, p, nil, true)
-}
-
-func (s *Service) capture(ctx context.Context, tx *gorm.DB, holdID string, p Posting, allowExtra map[string]bool, procurement bool) (Journal, error) {
 	p, e := normalizePosting(p)
 	if e != nil {
 		return Journal{}, e
@@ -222,7 +219,7 @@ func (s *Service) capture(ctx context.Context, tx *gorm.DB, holdID string, p Pos
 		}
 		if h.Status != "active" {
 			if h.Status == "captured" && h.JournalID != nil {
-				if e = t.First(&result, "id=?", *h.JournalID).Error; e != nil {
+				if e = t.First(&result, "id=? AND created_at=(SELECT created_at FROM ledger_journal_identities WHERE id=?)", *h.JournalID, *h.JournalID).Error; e != nil {
 					return e
 				}
 				if result.Fingerprint != fingerprint(p) {
@@ -243,13 +240,9 @@ func (s *Service) capture(ctx context.Context, tx *gorm.DB, holdID string, p Pos
 			}
 			debit := l.Amount.Neg()
 			if allowExtra[l.AccountID] {
-				if a.Purpose != "customer:atg" && !strings.HasPrefix(a.Purpose, "customer:atg:") {
+				if a.Purpose != OrdinaryATGAccountPurpose && a.Purpose != ExternalATGAccountPurpose {
 					return ErrScope
 				}
-				continue
-			}
-			if procurement && h.Purpose == "procurement" && a.Purpose == "procurement:atg" &&
-				a.Unit == "ATG" && a.OwnerID == p.OperatorID && reserved[l.AccountID].Sign() > 0 {
 				continue
 			}
 			if debit.Cmp(reserved[l.AccountID]) > 0 {
@@ -258,7 +251,7 @@ func (s *Service) capture(ctx context.Context, tx *gorm.DB, holdID string, p Pos
 		}
 		// A business key used outside this hold must not be adopted to consume it.
 		var existing int64
-		if e = t.Model(&Journal{}).Where("operator_id=? AND business_key=?", p.OperatorID, p.BusinessKey).Count(&existing).Error; e != nil {
+		if e = t.Table("ledger_journal_identities").Where("operator_id=? AND business_key=?", p.OperatorID, p.BusinessKey).Count(&existing).Error; e != nil {
 			return e
 		}
 		if existing != 0 {
@@ -272,7 +265,7 @@ func (s *Service) capture(ctx context.Context, tx *gorm.DB, holdID string, p Pos
 			return e
 		}
 		now := time.Now().UTC()
-		return t.Model(&Hold{}).Where("id=?", h.ID).Updates(map[string]any{"status": "captured", "resolution_key": p.BusinessKey, "journal_id": result.ID, "resolved_at": now}).Error
+		return t.Model(&Hold{}).Where("id=? AND created_at=?", h.ID, h.CreatedAt).Updates(map[string]any{"status": "captured", "resolution_key": p.BusinessKey, "journal_id": result.ID, "resolved_at": now}).Error
 	})
 	return result, err
 }

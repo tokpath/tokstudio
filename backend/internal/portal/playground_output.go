@@ -29,6 +29,32 @@ type playgroundPreview struct {
 	text    string
 	images  []playgroundPreviewImage
 	vectors gin.H
+	tools   []toolPreview
+}
+
+type toolPreview struct {
+	ID        string `json:"id,omitempty"`
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+}
+
+// Expose only the requested function and its arguments. The browser never
+// executes tool calls. Preserve the original argument text even if incomplete.
+func (p *playgroundPreview) tool(id any, call map[string]any, arguments any) {
+	name, _ := call["name"].(string)
+	if name == "" {
+		return
+	}
+	key, _ := id.(string)
+	args, ok := arguments.(string)
+	if !ok && arguments != nil {
+		raw, err := json.Marshal(arguments)
+		if err != nil {
+			return
+		}
+		args = string(raw)
+	}
+	p.tools = append(p.tools, toolPreview{ID: key, Name: name, Arguments: args})
 }
 
 type playgroundPreviewImage struct {
@@ -42,7 +68,7 @@ func (a *Application) writePlaygroundResult(c *gin.Context, status int, r usage.
 	if r.Status == "completed" {
 		ctx := c.Request.Context()
 		if len(result.Output) == 0 && len(result.Binary) == 0 {
-			_, meta, result, _ = a.Usage.ReadCustomerResultPreview(ctx, r.CustomerID, r.ID)
+			_, meta, result, _ = a.Usage.ReadCustomerResultPreview(ctx, r.CustomerID, brand(c).ID, r.ID)
 		} else {
 			meta, _ = a.Usage.ResultMetadata(ctx, r.CustomerID, r.ID)
 		}
@@ -90,6 +116,9 @@ func writeResultPreviewImage(c *gin.Context, r usage.Request, result modelruntim
 func (p playgroundPreview) write(out gin.H, resultURL string) {
 	if p.text != "" {
 		out["text"] = p.text
+	}
+	if len(p.tools) > 0 {
+		out["tool_calls"] = p.tools
 	}
 	if p.vectors != nil {
 		out["vector_summary"] = p.vectors
@@ -181,6 +210,8 @@ func playgroundOutput(operation modelruntime.Operation, data []byte, imageLimit 
 		for _, item := range previewList(raw) {
 			part := previewObject(item)
 			switch part["type"] {
+			case "tool_use":
+				preview.tool(part["id"], part, part["input"])
 			case "image_url", "output_image", "image":
 				addImagePart(part)
 			default:
@@ -200,6 +231,14 @@ func playgroundOutput(operation modelruntime.Operation, data []byte, imageLimit 
 		for _, item := range previewList(value["choices"]) {
 			message := previewObject(previewObject(item)["message"])
 			addContent(message["content"])
+			for _, raw := range previewList(message["tool_calls"]) {
+				call := previewObject(raw)
+				fn := previewObject(call["function"])
+				preview.tool(call["id"], fn, fn["arguments"])
+			}
+			if fn := previewObject(message["function_call"]); fn != nil {
+				preview.tool(nil, fn, fn["arguments"])
+			}
 			for _, image := range previewList(message["images"]) {
 				addImagePart(previewObject(image))
 			}
@@ -208,6 +247,8 @@ func playgroundOutput(operation modelruntime.Operation, data []byte, imageLimit 
 		for _, item := range previewList(value["output"]) {
 			output := previewObject(item)
 			switch output["type"] {
+			case "function_call":
+				preview.tool(output["call_id"], output, output["arguments"])
 			case "image_generation_call":
 				addImage(nil, output["result"])
 			case "output_image":

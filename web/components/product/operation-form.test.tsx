@@ -3,10 +3,9 @@ import { render,fireEvent,screen,waitFor,cleanup,within } from "@testing-library
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { afterEach,expect,it,vi } from "vitest";
 import { OperationForm } from "./operation-form";
-import { MonetaryProvider } from "./monetary";
-import type { Operation,Entity,JSONValue,Monetary } from "@/lib/contracts";
+import type { Operation,Entity,JSONValue } from "@/lib/contracts";
 afterEach(()=>{cleanup();sessionStorage.clear();vi.unstubAllGlobals();vi.restoreAllMocks();vi.useRealTimers()});
-function show(operation:Operation,row?:Entity){const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<QueryClientProvider client={cache}><MonetaryProvider value={{currency:"USD",atg_per_unit:"1",status:"locked",version:1}}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/")?undefined:"operator-one"} operation={operation} row={row}/></MonetaryProvider></QueryClientProvider>)}
+function show(operation:Operation,row?:Entity){const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<QueryClientProvider client={cache}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/")?undefined:"operator-one"} operation={operation} row={row}/></QueryClientProvider>)}
 
 it("selects named staff permissions and preserves existing extension grants",async()=>{
   const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"membership",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
@@ -147,9 +146,9 @@ it("keeps a hidden supplier address when editing the rest of its configuration",
   expect(posts[0].configuration.supplier_model).not.toHaveProperty("base_url");
 });
 
-function mount(operation: Operation, props: Partial<React.ComponentProps<typeof OperationForm>> = {}, monetary: Monetary = { currency: "USD", atg_per_unit: "1", status: "locked", version: 1 }) {
+function mount(operation: Operation, props: Partial<React.ComponentProps<typeof OperationForm>> = {}) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={cache}><MonetaryProvider value={monetary}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/") ? undefined : "operator-one"} operation={operation} {...props} /></MonetaryProvider></QueryClientProvider>);
+  return render(<QueryClientProvider client={cache}><OperationForm operatorID={operation.path.startsWith("/api/v1/me/") ? undefined : "operator-one"} operation={operation} {...props} /></QueryClientProvider>);
 }
 function referenceFetch(){return vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify(String(input).includes("/references/")?{items:[{value:"model-one",label:"业务模型一"}]}:{id:"saved",status:"published"}),{status:200}));}
 
@@ -254,18 +253,18 @@ it("keeps the billing draft and focuses the time field when the server reports a
   expect(second).toEqual({ ...first, effective_at: new Date(local).toISOString() });
 });
 
-it("prevents dismissal of an unknown result and retries the exact original command",async()=>{
+it("keeps the payload fixed for a safe retry without locking navigation",async()=>{
   const close=vi.fn(),blocked=vi.fn();
   const fetch=vi.fn().mockRejectedValueOnce(new TypeError("connection lost")).mockImplementation(async()=>new Response(JSON.stringify({id:"withdrawal",status:"requested"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"withdraw",label:"申请提现",method:"POST",path:"/api/v1/operators/operator-one/withdrawals",fields:[{name:"amount_money",label:"申请金额 结算币种",kind:"decimal",required:true}]},{onClose:close,onBlockedChange:blocked});
-  const amount=screen.getByLabelText("申请金额 USD",{exact:false});
+  mount({name:"withdraw",label:"申请提现",method:"POST",path:"/api/v1/operators/operator-one/withdrawals",fields:[{name:"amount_money",label:"申请金额 MYR",kind:"decimal",required:true}]},{onClose:close,onBlockedChange:blocked});
+  const amount=screen.getByLabelText("申请金额 MYR",{exact:false});
   fireEvent.change(amount,{target:{value:"0.000000000000000001"}});
   fireEvent.click(screen.getByRole("button",{name:"申请提现",exact:true}));
   await screen.findByText("本次办理结果待核实");
   expect((amount as HTMLInputElement).disabled).toBe(true);
-  expect((screen.getByRole("button",{name:"关闭",exact:true})as HTMLButtonElement).disabled).toBe(true);
-  expect(blocked).toHaveBeenLastCalledWith(true);
-  fireEvent.click(screen.getByRole("button",{name:"关闭",exact:true}));expect(close).not.toHaveBeenCalled();
+  expect((screen.getByRole("button",{name:"关闭",exact:true})as HTMLButtonElement).disabled).toBe(false);
+  expect(blocked).toHaveBeenLastCalledWith(false);
+  expect(close).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button",{name:"重试本次操作",exact:true}));
   await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(2));
   expect(fetch.mock.calls[1][1].body).toBe(fetch.mock.calls[0][1].body);
@@ -408,8 +407,8 @@ it("never prefills secrets from records and omits untouched optional secrets ins
 
 it("requires a new review after changed input and permits correction after a known rejection",async()=>{
   const fetch=vi.fn().mockImplementationOnce(async()=>new Response(JSON.stringify({error:{code:"invalid_amount",message:"核实金额后重试",request_id:"known-rejection",retryable:false}}),{status:400})).mockImplementation(async()=>new Response(JSON.stringify({id:"withdrawal",status:"requested"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"withdraw",label:"申请提现",method:"POST",path:"/api/v1/operators/operator-one/withdrawals",confirmation:"确认已核实金额和收款资料",fields:[{name:"amount_money",label:"申请金额 结算币种",kind:"decimal",required:true}]},{onClose:vi.fn()});
-  const amount=screen.getByLabelText("申请金额 USD",{exact:false}),confirmation=screen.getByRole("checkbox",{name:"确认已核实金额和收款资料"});
+  mount({name:"withdraw",label:"申请提现",method:"POST",path:"/api/v1/operators/operator-one/withdrawals",confirmation:"确认已核实金额和收款资料",fields:[{name:"amount_money",label:"申请金额 MYR",kind:"decimal",required:true}]},{onClose:vi.fn()});
+  const amount=screen.getByLabelText("申请金额 MYR",{exact:false}),confirmation=screen.getByRole("checkbox",{name:"确认已核实金额和收款资料"});
   fireEvent.change(amount,{target:{value:"1"}});fireEvent.click(confirmation);fireEvent.click(screen.getByRole("button",{name:"申请提现",exact:true}));
   await screen.findByText("核实金额后重试");
   expect((amount as HTMLInputElement).disabled).toBe(false);expect((screen.getByRole("button",{name:"关闭",exact:true})as HTMLButtonElement).disabled).toBe(false);
@@ -422,17 +421,17 @@ it("requires a new review after changed input and permits correction after a kno
 
 it.each(["{malformed",JSON.stringify({unexpected:"response"})])("locks an unverified response and preserves the original operation",async response=>{
   const fetch=vi.fn(async()=>new Response(response,{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"allocate",label:"关联款项",method:"POST",path:"/api/v1/operators/operator-one/payments/receipt/allocate",fields:[{name:"amount_money",label:"分配金额 结算币种",kind:"decimal",default_value:"0.000000000000000001"}]},{onClose:vi.fn()});
+  mount({name:"allocate",label:"关联款项",method:"POST",path:"/api/v1/operators/operator-one/payments/receipt/allocate",fields:[{name:"amount_money",label:"分配金额 MYR",kind:"decimal",default_value:"0.000000000000000001"}]},{onClose:vi.fn()});
   fireEvent.click(screen.getByRole("button",{name:"关联款项",exact:true}));await screen.findByText("本次办理结果待核实");
-  expect((screen.getByRole("button",{name:"关闭",exact:true})as HTMLButtonElement).disabled).toBe(true);
-  expect((screen.getByLabelText("分配金额 USD")as HTMLInputElement).disabled).toBe(true);
+  expect((screen.getByRole("button",{name:"关闭",exact:true})as HTMLButtonElement).disabled).toBe(false);
+  expect((screen.getByLabelText("分配金额 MYR")as HTMLInputElement).disabled).toBe(true);
   expect(screen.queryByText("关联款项已受理")).toBeNull();
 });
 
 it("accepts the ledger's exact eighteenth decimal place and rejects a nineteenth before submitting",async()=>{
   const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(JSON.stringify({id:"receipt",status:"saved"}),{status:200}));vi.stubGlobal("fetch",fetch);
-  mount({name:"receipt",label:"登记精确金额",method:"POST",path:"/api/v1/operators/operator-one/payments",fields:[{name:"amount_money",label:"金额 结算币种",kind:"decimal",required:true}]});
-  const amount=screen.getByLabelText("金额 USD",{exact:false});fireEvent.change(amount,{target:{value:"0.0000000000000000001"}});fireEvent.click(screen.getByRole("button",{name:"登记精确金额",exact:true}));
+  mount({name:"receipt",label:"登记精确金额",method:"POST",path:"/api/v1/operators/operator-one/payments",fields:[{name:"amount_money",label:"金额 MYR",kind:"decimal",required:true}]});
+  const amount=screen.getByLabelText("金额 MYR",{exact:false});fireEvent.change(amount,{target:{value:"0.0000000000000000001"}});fireEvent.click(screen.getByRole("button",{name:"登记精确金额",exact:true}));
   expect(screen.getByRole("alert").textContent).toContain("最多 18 位小数");expect(fetch).not.toHaveBeenCalled();
   fireEvent.change(amount,{target:{value:"0.000000000000000001"}});fireEvent.click(screen.getByRole("button",{name:"登记精确金额",exact:true}));await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1));
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({amount_money:"0.000000000000000001"});
@@ -478,4 +477,17 @@ it("submits the chosen invoice action instead of copying the saved state",async(
  fireEvent.change(screen.getByLabelText("拒绝原因",{exact:true}),{target:{value:"请核对抬头"}});
  fireEvent.click(screen.getByRole("button",{name:"拒绝申请",exact:true}));
  await waitFor(()=>expect(attempts).toEqual([{state:"rejected",reason:"请核对抬头"}]));
+});
+
+it("can leave an unknown save to check the list without replaying it",async()=>{
+  const close=vi.fn(),blocked=vi.fn();
+  const fetch=vi.fn().mockRejectedValue(new TypeError("connection lost"));vi.stubGlobal("fetch",fetch);
+  mount({name:"review",label:"登记处理结果",method:"POST",path:"/api/v1/operators/operator-one/payments",fields:[{name:"reason",label:"处理结果",kind:"text",required:true}]},{onClose:close,onBlockedChange:blocked});
+  fireEvent.change(screen.getByLabelText("处理结果",{exact:false}),{target:{value:"lookup"}});
+  fireEvent.click(screen.getByRole("button",{name:"登记处理结果",exact:true}));
+  await screen.findByText("本次办理结果待核实");
+  fireEvent.click(screen.getByRole("button",{name:"关闭并查看记录"}));
+  expect(close).toHaveBeenCalledOnce();
+  expect(blocked).toHaveBeenLastCalledWith(false);
+  expect(fetch).toHaveBeenCalledOnce();
 });

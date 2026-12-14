@@ -13,7 +13,7 @@ import (
 )
 
 func TestPostgresBrandMailWorkspaceBoundariesAndReadiness(t *testing.T) {
-	f := setupPortalMonetary(t, false)
+	f := setupPortal(t)
 	ctx := context.Background()
 	owner, platform := f.a.Installation.OwnerStaffID, f.a.Installation.OperatorID
 	create := func(parent string, kind organization.OperatorKind, name string) organization.Operator {

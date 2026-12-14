@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 [[ -f .env ]] || { echo "Prepare deployment .env and new installation credentials first." >&2; exit 1; }
 export TOKENHUB_ENV=production
+export TOKENHUB_RESET_PREVIEW_MINIO_VOLUME=0
 export TOKENHUB_OFFICIAL_HOST=test.tokpath.com
 export TOKENHUB_PUBLIC_BASE_URL=https://test.tokpath.com
 export TOKENHUB_WEB_ORIGIN=https://test.tokpath.com
@@ -19,27 +20,34 @@ fi
 # image now so startup never initiates another build when that profile is on.
 "${COMPOSE[@]}" build api web backup
 "${COMPOSE[@]}" up -d postgres redis minio minio-init
-# The initial ATG migration changes both the writer contract and the point of
-# inventory deduction. Quiesce only this Compose project's existing writers.
-# A new installation or a subsequent release needs no maintenance stop.
-pre_atg() {
+# Sites with atg_cutover already installed still write per-grant balances.
+# Wait for the same lock as db.Apply before inspecting committed state. If the
+# migrator lost its connection, never infer rollback from the exit code alone.
+writer_schema() {
   "${COMPOSE[@]}" exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -U tokenhub -d tokenhub_v2 \
-    -c "SELECT to_regclass('public.portal_installation') IS NOT NULL AND to_regclass('public.atg_cutover') IS NULL"
+    -c "SET lock_timeout='30s'" -c 'DO $$ BEGIN PERFORM pg_advisory_lock(8817260142); END $$;' \
+    -c "SELECT CASE WHEN to_regclass('public.portal_installation') IS NULL THEN 'empty'
+         WHEN to_regclass('public.ledger_grants') IS NOT NULL AND to_regclass('public.history_orders') IS NULL THEN 'legacy'
+         WHEN to_regclass('public.ledger_grants') IS NULL AND to_regclass('public.history_orders') IS NOT NULL THEN 'current'
+         ELSE 'unknown' END"
 }
 running="$("${COMPOSE[@]}" ps --status running -q api worker)"
 paused=()
 if [[ -n "$running" ]]; then
-  previous="$(pre_atg)"
-  if [[ "$previous" == t ]]; then
+  previous="$(writer_schema)"
+  if [[ "$previous" == legacy ]]; then
     while read -r id; do [[ -z "$id" ]] || paused+=("$id"); done <<< "$running"
-    echo 'Stopping preview API and worker for the ATG inventory cutover.'
+    echo 'Stopping preview API and worker for the ATG balance cutover.'
     docker stop --time 60 "${paused[@]}"
+  elif [[ "$previous" != current ]]; then
+    echo 'Unable to identify the running writers. Check the preview database before deploying.' >&2
+    exit 1
   fi
 fi
 # The migrator wraps schema, ownership and ledger changes in one transaction.
 # Restart old containers only on confirmed rollback, never after a commit.
 "${COMPOSE[@]}" run --rm migrate || {
-  if [[ -n "${paused[*]:-}" && "$(pre_atg)" == t ]]; then
+  if [[ -n "${paused[*]:-}" && "$(writer_schema)" == legacy ]]; then
     docker start "${paused[@]}"
   fi
   exit 1
@@ -52,9 +60,9 @@ if [[ -f "$CADDY_SNIPPET" && -f "$NOVA_CADDY" ]]; then
   if ! grep -qF 'test.tokpath.com' "$NOVA_CADDY"; then
     printf '\n' >> "$NOVA_CADDY"
     cat "$CADDY_SNIPPET" >> "$NOVA_CADDY"
+    docker exec caddy caddy validate --config /etc/caddy/Caddyfile
+    docker exec caddy caddy reload --config /etc/caddy/Caddyfile
   fi
-  docker exec caddy caddy validate --config /etc/caddy/Caddyfile
-  docker exec caddy caddy reload --config /etc/caddy/Caddyfile
 fi
 probe_dir="$(mktemp -d)"
 trap 'rm -rf "$probe_dir"' EXIT

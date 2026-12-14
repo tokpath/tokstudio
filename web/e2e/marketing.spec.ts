@@ -1,7 +1,7 @@
 import {test,expect,type Page} from "@playwright/test";
 import {readFileSync} from "node:fs";
 import {randomUUID} from "node:crypto";
-import {login,post,get,emailCode} from "./acceptance-helpers";
+import {login,post,get,emailCode,mobileScreen,tabletScreen,noPageOverflow} from "./acceptance-helpers";
 
 const file=process.env.TOKENHUB_FRONTEND_ACCEPTANCE_FILE;
 test.skip(!file,"Requires the isolated application, local email inbox and PostgreSQL");
@@ -16,14 +16,14 @@ async function apply(page:Page,path:string,body:unknown){
 test("a paid order qualifies the promoter, a gift does not. An unpaid checkout restores its slot, and payment credits commission once",async({browser},info)=>{
   test.setTimeout(120000);
   const f=JSON.parse(readFileSync(file!,"utf8"));
-  const staff=await browser.newPage(),promoter=await browser.newPage(),buyer=await browser.newPage();
+  const staff=await browser.newPage(tabletScreen),promoter=await browser.newPage(mobileScreen),buyer=await browser.newPage(mobileScreen);
   for(const p of [staff,promoter,buyer])p.setDefaultTimeout(12000);
   const atg="/me/atg/",store=`/operators/${f.oem_id}/atg/`;
   try{
     await login(staff,{email:f.owner_email,password:f.owner_password},true);
     await login(promoter,{email:f.customer_email,password:f.customer_password});
     const settings=await get(staff,store+"settings");
-    await apply(staff,store+"settings",{version:settings.version,tiers:[],currencies:["USD"],instructions:"合成收款账户",withdrawal_minimum:"0"});
+    await apply(staff,store+"settings",{version:settings.version,tiers:[],currencies:["USD"],methods:[{name:"测试银行",provider:"offline",currencies:["USD"],enabled:true,instructions:"合成收款账户"}],withdrawal_minimum:"0"});
     await staff.goto(`/manage/${f.oem_id}/marketing`);
     for(const [name,value] of Object.entries({threshold:"50",direct:"10",indirect:"1",inviter:"1",invitee:"60",cross:"0"})){
       await staff.locator(`input[name="${name}"]`).fill(value);
@@ -38,7 +38,7 @@ test("a paid order qualifies the promoter, a gift does not. An unpaid checkout r
       return apply(page,atg+"orders",{token:quote.token});
     };
     const receive=async(o:{id:string,amount:string})=>{
-      const body={order_id:o.id,reference:randomUUID(),currency:"USD",amount:o.amount};
+      const body={order_id:o.id,reference:randomUUID(),currency:"USD",amount:o.amount,paid_at:o.created_at};
       for(let i=0;i<2;i++){
         const receipt=await apply(staff,store+"receive",body);
         expect(receipt.order.status).toBe("completed");
@@ -69,7 +69,7 @@ test("a paid order qualifies the promoter, a gift does not. An unpaid checkout r
     await login(buyer,person);
     // A qualified KOL receives purchase commission, never the ordinary inviter gift.
     expect(before-await stock()).toBeCloseTo(60,7);
-    expect((await get(buyer,"/me/credits")).customer_atg.gift_remaining).toBe("60");
+    expect((await get(buyer,"/me/credits")).customer_atg.ordinary_remaining).toBe("60");
     expect(await get(buyer,"/me/referrals")).toMatchObject({qualified:false,paid_atg:"0"});
     const offered=async()=>(await get(buyer,atg+"terms")).offers.some((c:{id:string})=>c.id===campaign.id);
     expect(await offered()).toBe(true);
@@ -86,6 +86,7 @@ test("a paid order qualifies the promoter, a gift does not. An unpaid checkout r
     expect(before-await stock()).toBeCloseTo(60+100+7.84,7);
     await promoter.goto("/workspace/commissions");
     await expect(promoter.getByLabel("7.84 ATG",{exact:true}).first()).toBeVisible();
+    await noPageOverflow(promoter);
     await promoter.screenshot({path:info.outputPath("commission.png"),fullPage:true});
     const balance=async()=>Number((await get(promoter,"/me/credits")).commission_atg.available);
     const initial=await balance();
@@ -102,7 +103,8 @@ test("a paid order qualifies the promoter, a gift does not. An unpaid checkout r
     await promoter.getByLabel(/^收款信息/).fill(destination);
     await promoter.getByRole("button",{name:"查看报价"}).click();
     const pending=promoter.waitForResponse(r=>r.request().method()==="POST"&&r.url().endsWith("/me/atg/payouts"));
-    await promoter.getByRole("button",{name:"确认提现"}).click();
+    await noPageOverflow(promoter);
+    await promoter.getByRole("button",{name:"确认提现"}).tap();
     const withdrawal=await (await pending).json();
     expect(withdrawal).toMatchObject({amount:"0.05",currency:"USD",status:"pending"});
     expect(JSON.stringify(withdrawal)).not.toContain(destination);
@@ -111,6 +113,7 @@ test("a paid order qualifies the promoter, a gift does not. An unpaid checkout r
     await staff.getByRole("button",{name:"办理",exact:true}).first().click();
     const drawer=staff.getByRole("dialog").last();
     await expect(drawer.getByText(destination)).toBeVisible();
+    await noPageOverflow(staff);
     await drawer.locator('input[name="note"]').fill("paid-"+randomUUID());
     const payment=staff.waitForResponse(r=>r.request().method()==="POST"&&r.url().endsWith(store+"payouts"));
     await drawer.getByRole("button",{name:"确认已付款"}).click();

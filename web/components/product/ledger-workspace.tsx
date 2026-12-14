@@ -4,10 +4,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import type { Entity, JSONValue, ResourcePage } from "@/lib/contracts";
+import { HistoryButton } from "./atg-history";
+import { atgScope } from "./atg-operator-shared";
 import { Heading, Money, Table, When } from "./shared";
 import { OperatorPanel, ReadFacts } from "./operator-resources";
 
-export const ledgerEventLabels: Record<string, string> = {
+const ledgerEventLabels: Record<string, string> = {
  stock_opening:"期初库存调整", stock_sale:"销售出库", stock_supply_out:"供货出库", stock_supply_in:"采购入库",
  stock_supply_reversal_out:"供货冲正",stock_supply_reversal_in:"采购冲正",stock_gift:"定向赠送", stock_compensation:"服务补偿", stock_registration:"注册奖励发放",
  external_wallet_credit:"外部 ATG 发放",external_wallet_debit:"外部 ATG 收回",external_usage_reversal:"调用扣费冲正",commission:"ATG 佣金",
@@ -48,7 +50,7 @@ function TechnicalRecord({row}:{row:Entity}) {
  if (Array.isArray(raw.entries)) raw.entries=raw.entries.map(entry=>{const v={...(entry as Record<string,JSONValue>)};delete v.display;return v;});
  return <details className="mt-7 border-t border-hairline pt-4"><summary className="cursor-pointer text-sm text-ink-secondary">{t("原始记录与编号")}</summary><div className="mt-4 space-y-4"><div className="flex flex-wrap items-center gap-2 text-xs"><code className="break-all">{row.id}</code><Button variant="outline" size="sm" onClick={async()=>{try {await navigator.clipboard.writeText(row.id);setCopied(true);} catch {setCopied(false);}}}>{t(copied ? "已复制" : "复制编号")}</Button></div><ReadFacts value={raw} /></div></details>;
 }
-export function LedgerCollection({page,view,toolbar}:{page:ResourcePage;view:string;toolbar?:ReactNode}) {
+export function LedgerCollection({page,view,toolbar,operatorID}:{operatorID?:string;page:ResourcePage;view:string;toolbar?:ReactNode}) {
  const {t}=useI18n(); const [selected,setSelected]=useState<Entity>();
  useEffect(()=>setSelected(undefined),[view,page]);
  const journals=view==="journals";
@@ -66,7 +68,7 @@ export function LedgerCollection({page,view,toolbar}:{page:ResourcePage;view:str
   {label:"详情",cell:inspect},
  ]} />;
  return <>
-  <Heading title={t("资产与账本")} description={t(journals ? "按入账时间查看业务引起的账户变化。金额与入账后余额保留原币种和 ATG 单位。" : "查看客户与经营方的余额、占用和可用资产。订单、收款和内部记账账户可按需一并查看。")} />
+  <Heading title={t("资产与账本")} actions={operatorID&&<HistoryButton base={atgScope(operatorID)} view="events"/>} description={t(journals ? "按入账时间查看业务引起的账户变化。金额与入账后余额保留原币种和 ATG 单位。" : "查看客户与经营方的余额、占用和可用资产。订单、收款和内部记账账户可按需一并查看。")} />
   {toolbar && <div className="th-toolbar">{toolbar}</div>}
   {journals ? <Table rows={page.items} getID={row=>row.id} empty="当前没有记账流水。" columns={[
    {label:"入账时间",cell:row=><div className="min-w-32"><When value={String(row.values.created_at)} /></div>},

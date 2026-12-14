@@ -61,7 +61,6 @@ type Qualification struct {
 	AcquiredAt         *time.Time     `json:"acquired_at"`
 	AcquiredPolicyID   *string        `json:"acquired_policy_id"`
 	AcquisitionSource  string         `json:"acquisition_source"`
-	PendingOffsetMoney ledger.Decimal `json:"pending_offset_money"`
 }
 type FunctionState struct {
 	OriginalOperatorID string    `json:"original_operator_id" gorm:"default:(-)"`

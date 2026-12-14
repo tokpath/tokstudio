@@ -82,29 +82,48 @@ func invoiceIssuanceOperations(base string) []operation {
 }
 
 func (a *Application) invoiceApplicationOrders(c *gin.Context, application operations.InvoiceApplication) ([]gin.H, error) {
-	orders := []gin.H{}
+	invoice := application.Invoice
+	rows := make([]gin.H, 0, len(application.Orders))
+	if len(application.Orders) == 0 {
+		return rows, nil
+	}
+	// Lines were authorized against this original invoice. Resolve all of
+	// their source documents together, preserving the original issuer,
+	// customer/buyer and amount even after a change of operator.
+	type document struct {
+		ID, Name, Kind, Currency string
+		CreatedAt                *time.Time
+	}
+	var docs []document
+	err := a.DB.WithContext(c.Request.Context()).Raw(`SELECT line.order_id AS id,
+ COALESCE(trim_scale(COALESCE(o.quantity,s.quantity))::text || ' ATG',h.name,'') AS name,
+ CASE WHEN o.id IS NOT NULL THEN 'atg' WHEN s.id IS NOT NULL THEN 'procurement' ELSE h.kind END AS kind,
+ COALESCE(h.currency,o.currency,s.currency,i.currency) AS currency,
+ COALESCE(o.created_at,s.created_at,h.created_at) AS created_at
+ FROM operations_invoice_orders line JOIN operations_invoices i ON i.id=line.invoice_id
+ LEFT JOIN atg_order_identities k ON i.party_kind='customer' AND k.id=line.order_id
+ LEFT JOIN atg_orders o ON o.id=k.id AND o.created_at=k.created_at AND o.operator_id=i.operator_id AND o.customer_id=i.customer_id
+ LEFT JOIN atg_supplies s ON i.party_kind='procurement' AND s.id=line.order_id AND s.supplier_id=i.operator_id AND s.buyer_id=i.buyer_operator_id
+ LEFT JOIN history_orders h ON h.id=line.order_id AND h.operator_id=i.operator_id AND o.id IS NULL AND s.id IS NULL
+ AND ((i.party_kind='customer' AND h.customer_id=i.customer_id) OR (i.party_kind='procurement' AND h.buyer_id=i.buyer_operator_id))
+ WHERE line.invoice_id=?`, invoice.ID).Scan(&docs).Error
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]document, len(docs))
+	for _, doc := range docs {
+		byID[doc.ID] = doc
+	}
+	labels := map[string]string{"atg": "购买 ATG", "procurement": "采购订单", "package": "套餐购买", "renewal": "套餐续费", "topup": "余额充值"}
 	for _, line := range application.Orders {
-		var order struct {
-			Name, Kind string
-			CreatedAt  time.Time
-		}
-		db := a.DB.WithContext(c.Request.Context())
-		if application.Invoice.PartyKind == "procurement" {
-			if err := db.Raw("SELECT trim_scale(quantity)::text||' ATG' AS name,'procurement' AS kind,created_at FROM atg_supplies WHERE id=? AND supplier_id=? AND buyer_id=?", line.OrderID, application.Invoice.OperatorID, application.Invoice.BuyerOperatorID).Scan(&order).Error; err != nil {
-				return nil, err
-			}
-		} else {
-			if err := db.Raw(`SELECT trim_scale(o.quantity)::text||' ATG' AS name,'atg' AS kind,o.created_at FROM atg_orders o WHERE o.id=? AND o.operator_id=? AND o.customer_id=?`, line.OrderID, application.Invoice.OperatorID, application.Invoice.CustomerID).Scan(&order).Error; err != nil {
-				return nil, err
-			}
-		}
-		kind := map[string]string{"atg": "购买 ATG", "procurement": "采购订单"}[order.Kind]
+		doc := byID[line.OrderID]
+		kind := labels[doc.Kind]
 		if kind == "" {
 			kind = "购买订单"
 		}
-		orders = append(orders, gin.H{"order_id": line.OrderID, "name": order.Name, "kind": kind, "created_at": order.CreatedAt, "amount_money": line.AmountMoney.String()})
+		rows = append(rows, gin.H{"order_id": line.OrderID, "name": doc.Name, "kind": kind, "created_at": doc.CreatedAt, "amount_money": line.AmountMoney.String(), "currency": doc.Currency})
 	}
-	return orders, nil
+	return rows, nil
 }
 
 // Show only human-readable instructions, including historical suppliers.

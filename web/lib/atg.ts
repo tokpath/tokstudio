@@ -1,14 +1,16 @@
 import { z } from "zod";
-import { Decimal } from "./contracts";
+import { Decimal,SignedDecimal } from "./contracts";
 import { formatLedgerAtoms, ledgerAtoms } from "./decimal";
 
 const text = z.string(), count = z.number().int();
 const record = z.object({ id: text, created_at: text, party_name: text.optional() });
-const conversion = z.object({ currency: text, rate: Decimal, rate_date: text });
+const conversion = z.object({ currency: text, rate: Decimal, rate_date: text, rate_source:text.optional(), fetched_at:text.optional() });
 const sale = { quantity: Decimal, amount: Decimal, paid_atg: Decimal };
 const tier = z.object({ after_atg: Decimal, rate: Decimal });
 const rules = z.object({ tiers: z.array(tier), currencies: z.array(text).min(1), withdrawal_minimum: Decimal });
-export const SettingsSchema = rules.extend({ version: count, instructions: text });
+const MethodSchema = z.object({id:text,name:text,provider:text,currencies:z.array(text),instructions:text,enabled:z.boolean()});
+export const SettingsSchema = rules.extend({ version: count, methods:z.array(MethodSchema) });
+export type PaymentMethod = z.infer<typeof MethodSchema>;
 export const PolicySchema = z.object({
   version: count, threshold_atg: Decimal, direct_rate: Decimal, indirect_rate: Decimal,
   invitee_atg: Decimal, inviter_atg: Decimal, kol_cross_activity_limit: count
@@ -20,31 +22,50 @@ export const CampaignSchema = record.extend({
   promoter_id: text, name: text, starts_at: text, ends_at: text, concession: Decimal,
   per_customer: count, max_uses: count, enabled: z.boolean(), version: count
 });
-export const TermsSchema = rules.extend({ open: z.boolean(), offers: z.array(CampaignSchema), atg_per_usd: z.literal(100) });
-export const QuoteSchema = conversion.extend({
-  ...sale, valid_until: text, tier_subtotal: Decimal, concession: Decimal, campaign_name: text.optional(),
+export const TermsSchema = rules.extend({ open: z.boolean(), methods:z.array(MethodSchema), offers: z.array(CampaignSchema), atg_per_usd: z.literal(100) });
+export const TrialSchema = conversion.extend({
+  ...sale, tier_subtotal: Decimal, concession: Decimal,
   segments: z.array(z.object({ quantity: Decimal, rate: Decimal, subtotal: Decimal }))
 });
+export const QuoteSchema = TrialSchema.extend({method_name:text, method_id:text, provider:text, valid_until: text,campaign_name: text.optional()});
 export const PreviewSchema = QuoteSchema.extend({ token: text, instructions: text });
+export const ExceptionSchema = record.extend({
+  order_id:text, reference:text, currency:text, amount:Decimal, note:text, provider:text, exception_code:text.optional(),
+  notified_at:text.optional(), paid_at:text.optional(), staff_id:text.optional(), resolved_at:text.optional(),
+  resolved_by:text.optional(), resolution:text.optional(), supplied:z.boolean(),
+  impact:z.object({quantity:Decimal,commission:Decimal,required:Decimal,available:Decimal,after:SignedDecimal}).optional()
+});
 export const OrderSchema = record.extend({
   ...sale, currency: text, customer_id: text, status: text, expires_at: text, completed_at: text.optional(),
-  instructions: text.optional(), reference: text.nullish(), note: text.nullish(), commission_atg: Decimal.optional(),
+  payment_status:text.optional(), delivery_status:text.optional(), has_exception:z.boolean().optional(),
+  receipts:z.array(ExceptionSchema).optional(), paid_at:text.optional(), closed_at:text.optional(), delivery_error:text.optional(),
+  instructions: text.optional(), commission_atg: Decimal.optional(),
   quote: QuoteSchema.optional()
 });
-export const HistoricalOrderSchema = record.extend({ quantity: Decimal, status: text });
-export const ExceptionSchema = record.extend({
-  order_id: text, reference: text, currency: text, amount: Decimal, note: text, resolved_at: text.optional(), resolution: text.optional()
+export const HistoricalOrderSchema=record.extend({
+  quantity:Decimal,bonus_atg:Decimal,amount:Decimal,status:text,kind:text,name:text.optional(),
+  currency:text.optional(),seller:text.optional(),terms:text.optional(),terms_ref:text.optional(),contract_id:text.optional(),
+  completed_at:text.optional(),closed_at:text.optional(),expires_at:text.optional(),
 });
-export const ReceiptSchema = z.object({ order: OrderSchema, exception: ExceptionSchema.optional() });
+export const HistoryFactSchema=record.extend({
+  kind:text,occurred_at:text.optional(),order_id:text.optional(),receipt_id:text.optional(),parent_ref:text.optional(),
+  reference:text.optional(),evidence_ref:text.optional(),status:text.optional(),amount:z.string().optional(),
+  currency:text.optional(),quantity:z.string().optional(),basis:Decimal.optional(),rate:Decimal.optional(),
+  fee:Decimal.optional(),reversed:Decimal.optional()
+});
+export const HistoricalDetailSchema=z.object({order:HistoricalOrderSchema,facts:z.array(HistoryFactSchema)});
+export const ReceiptSchema = z.object({ order: OrderSchema, payment:ExceptionSchema, exception: ExceptionSchema.optional() });
 export const CommissionSchema = record.extend({ order_id: text, customer_id: text, hop: count, basis: Decimal, amount: Decimal, rate: Decimal });
-export const PayoutSchema = record.extend({ rate: Decimal, rate_date:text,
+export const PayoutSchema = record.extend({ rate: Decimal, rate_date:text, rate_source:text.optional(), fetched_at:text.nullish(), quoted_at:text.nullish(),
   quantity: Decimal, currency: text, amount: Decimal, status: text, note: text, customer_id: text, completed_at: text.optional()
 });
 export const PayoutQuoteSchema = conversion.extend({ quantity: Decimal, amount: Decimal, valid_until: text, token: text });
 export const GiftSchema = record.extend({ quantity: Decimal, kind: text, customer_id: text, reason: text });
 export const SupplySchema = record.extend({
   supplier_id: text, buyer_id: text, amount: Decimal, currency: text, quantity: Decimal, reference: text,
-  received_at: text, reversed_at: text.optional(), reversal_reason: text.optional(), note: text.optional()
+  received_at: text, proof_name:text.optional(), staff_id:text.optional(), reversed_by:text.optional(),
+  supplier_before:Decimal.optional(),supplier_after:Decimal.optional(),supplier_reversal_before:Decimal.optional(),supplier_reversal_after:Decimal.optional(),
+  stock_before:Decimal.optional(), stock_after:Decimal.optional(), reversal_before:Decimal.optional(), reversal_after:Decimal.optional(), reversed_at: text.optional(), reversal_reason: text.optional(), note: text.optional()
 });
 export type Order = z.infer<typeof OrderSchema>;
 export type Campaign = z.infer<typeof CampaignSchema>;

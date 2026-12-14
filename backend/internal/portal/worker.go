@@ -397,6 +397,7 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 	generalWake, imageWake, discoveryWake := newWorkerWake(), newWorkerWake(), newWorkerWake()
 	pricingWake, atgWake, stockWake := make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	directoryWake := make(chan struct{}, 1)
+	confirmationWake := make(chan struct{}, 1)
 	generalQueues := a.generalWorkerQueues()
 	imageQueues := []workerQueue{{imageTaskQueue, "image_task", func(ctx context.Context, owner string) error {
 		return a.runPortalJobs(ctx, imageTaskQueue, owner, 1)
@@ -405,6 +406,7 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 	workers.Go(func() { a.runWorkerPool(ctx, "image-worker", min(concurrency, 4), imageQueues, imageWake, report) })
 	workers.Go(func() { a.runWorkerDiscovery(ctx, discoveryWake, report) })
 	workers.Go(func() { a.runATGOrders(ctx, atgWake, report) })
+	workers.Go(func() { a.runPaymentConfirmations(ctx, confirmationWake, report) })
 	workers.Go(func() { a.runStockAlerts(ctx, stockWake, report) })
 	workers.Go(func() {
 		pollWorker(ctx, 5*time.Second, time.Minute, func() bool {
@@ -417,6 +419,7 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 					signalWorker(pricingWake)
 					signalWorker(directoryWake)
 					signalWorker(atgWake)
+					signalWorker(confirmationWake)
 					signalWorker(stockWake)
 				case imageTaskQueue:
 					imageWake.send(name)
@@ -428,6 +431,7 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 					signalWorker(directoryWake)
 				case "atg_orders":
 					signalWorker(atgWake)
+					signalWorker(confirmationWake)
 				case "stock":
 					signalWorker(stockWake)
 				default:

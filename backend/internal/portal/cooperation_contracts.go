@@ -49,8 +49,8 @@ func (a *Application) listOwnedCooperationContracts(ctx context.Context, operato
 func cooperationContractScope(db *gorm.DB, operator string) *gorm.DB {
 	return db.Where(`operator_id=? OR (status='ready' AND (
  EXISTS(SELECT 1 FROM organization_supply_agreements a WHERE a.contract_attachment_id=organization_cooperation_contracts.id::text AND a.supplier_id=organization_cooperation_contracts.operator_id AND a.buyer_id=?) OR
- EXISTS(SELECT 1 FROM cooperation_purchase_quotes q WHERE q.contract_attachment_id=organization_cooperation_contracts.id::text AND q.supplier_id=organization_cooperation_contracts.operator_id AND q.buyer_id=?) OR
- EXISTS(SELECT 1 FROM cooperation_purchase_orders o WHERE o.contract_attachment_id=organization_cooperation_contracts.id::text AND o.supplier_id=organization_cooperation_contracts.operator_id AND o.buyer_id=?)))`, operator, operator, operator, operator)
+ EXISTS(SELECT 1 FROM history_events q WHERE q.kind='purchase_contract' AND q.reference=organization_cooperation_contracts.id::text AND q.operator_id=organization_cooperation_contracts.operator_id AND q.parent_ref=?) OR
+ EXISTS(SELECT 1 FROM history_orders o WHERE o.contract_id=organization_cooperation_contracts.id::text AND o.operator_id=organization_cooperation_contracts.operator_id AND o.buyer_id=?)))`, operator, operator, operator, operator)
 }
 
 func (a *Application) contractResource(c *gin.Context, op organization.Operator, actor string, p gin.H, base string) {
@@ -155,7 +155,7 @@ func (a *Application) uploadContract(c *gin.Context, op organization.Operator, a
 			return
 		}
 	}
-	c.JSON(200, gin.H{"id": row.ID, "status": "ready", "message": "合同已加密保存，可在合作或供货报价中选择此附件。"})
+	c.JSON(200, gin.H{"id": row.ID, "status": "ready", "message": "合同已加密保存，建立合作时可选择此附件。"})
 }
 func cooperationContractDigest(contentType, filename string, data []byte) string {
 	hash := sha256.Sum256(append([]byte(contentType+":"+filename+":"), data...))

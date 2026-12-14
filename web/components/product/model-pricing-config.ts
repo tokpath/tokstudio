@@ -4,8 +4,8 @@ import { cacheWriteLifetimes } from "@/lib/model-billing";
 import { configurationSchema, groupResolutionPrices, resolutionPriceable, type ConfigNode } from "./operation-config";
 
 type RecordValue = Record<string, JSONValue>;
-export type BillingProfiles = Record<string, RecordValue>;
-export type PriceBook = { price: RecordValue; name: string; status: string; changeID?: string; operations?: string[] };
+type BillingProfiles = Record<string, RecordValue>;
+type PriceBook = { price: RecordValue; name: string; status: string; changeID?: string; operations?: string[] };
 
 export const billingOperationNames: Record<string, string> = {
   chat: "对话", responses: "Responses", embedding: "向量", image_generation: "图片生成",

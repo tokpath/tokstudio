@@ -304,9 +304,8 @@ func TestPostgresFirstListingImmediatelyUpdatesPricingAndCustomerModels(t *testi
 	if err := f.a.DB.Table("tokenhub_catalog_changes").Where("operator_id=? AND kind='listing' AND resource_id=?", op, pool).Count(&changes).Error; err != nil || changes != 0 {
 		t.Fatal("first listing created a notification plan", changes, err)
 	}
-	var checks int64
-	if err := f.a.DB.Table("portal_price_checks").Where("price_id=? AND operator_id=?", "model-pool-listing:"+op+":"+pool, op).Count(&checks).Error; err != nil || checks != 0 {
-		t.Fatal("listing must not compute a supply cost", checks, err)
+	if f.a.DB.Migrator().HasTable("portal_price_checks") {
+		t.Fatal("listing must not require a per-model supply cost or a legacy price check table")
 	}
 	status, out, _ = f.call(t, "GET", base+"/pricing", nil, "")
 	mustOK(t, status, out)

@@ -3,6 +3,7 @@ package modelpricing
 import (
 	"context"
 	"errors"
+	"net/url"
 	"time"
 
 	"gorm.io/gorm"
@@ -46,7 +47,7 @@ func (s *Service) NextDirectoryWorkAt(ctx context.Context) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	next := settings.nextSyncAt()
+	next := settings.NextSyncAt()
 	if projection, pending := settings.nextPriceProjectionAt(); pending && projection.Before(next) {
 		next = projection
 	}
@@ -82,4 +83,29 @@ func (s *Service) RunDirectoryWork(ctx context.Context, refresh func(context.Con
 		return tx.Model(&DirectorySettings{}).Where("id='platform'").Updates(updates).Error
 	})
 	return errors.Join(syncErr, err, refreshErr)
+}
+
+var (
+	errFeedRate = errors.New("model feed rate limited")
+	errFeedHTTP = errors.New("model feed HTTP response failed")
+	errFeedRead = errors.New("model feed read failed")
+	errFeedSize = errors.New("model feed exceeded the payload limit")
+)
+
+// Only display known failure categories. The underlying errors can include
+// the service URL, remote response body or temporary file path.
+func feedFailureNote(err error) string {
+	var transport *url.Error
+	switch {
+	case errors.Is(err, errFeedRate):
+		return "数据源限制请求频率，稍后自动重试。"
+	case errors.Is(err, errFeedHTTP):
+		return "数据源返回异常状态，稍后自动重试。"
+	case errors.Is(err, errFeedSize):
+		return "数据超过 32 MiB，暂未更新。"
+	case errors.As(err, &transport), errors.Is(err, errFeedRead), errors.Is(err, context.DeadlineExceeded):
+		return "无法读取数据源，稍后自动重试。"
+	default:
+		return "未能解析有效数据，已保留原配置。"
+	}
 }

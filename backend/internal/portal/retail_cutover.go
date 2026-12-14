@@ -47,7 +47,6 @@ func InstallRetail(ctx context.Context, db *gorm.DB, installed Installation) err
 		if err := tx.Raw(`SELECT EXISTS(SELECT 1 FROM ledger_accounts WHERE
    (unit='MONEY' AND balance<>0 AND purpose IN ('customer:money','commission:available','commission:frozen'))
    OR (held>0 AND (purpose='procurement:atg' OR owner_id IN (SELECT customer_id FROM retail_customers))))
-   OR EXISTS(SELECT 1 FROM commerce_orders WHERE status IN ('pending','partial','paid'))
    OR EXISTS(SELECT 1 FROM usage_requests WHERE customer_id IN (SELECT customer_id FROM retail_customers)
     AND status IN ('accepted','executing','submitted','awaiting_usage'))`).Scan(&blocked).Error; err != nil {
 			return err
@@ -98,9 +97,7 @@ func openingStock(ctx context.Context, tx *gorm.DB, book *ledger.Service, actor 
 	}
 	if err := tx.Raw(`SELECT o.id AS operator_id,coalesce(a.balance,0) AS original,
   coalesce((SELECT sum(c.balance) FROM ledger_accounts c
-    LEFT JOIN ledger_grants g ON g.account_id=c.id
-    WHERE c.operator_id=o.id AND c.unit='ATG' AND c.purpose LIKE 'customer:atg:%'
-    AND (g.expires_at IS NULL OR g.expires_at>now())),0)
+    WHERE c.operator_id=o.id AND c.unit='ATG' AND c.purpose IN ('customer:atg:external','customer:atg:ordinary')),0)
    + coalesce((SELECT sum(b.balance) FROM organization_operators child
       JOIN ledger_accounts b ON b.operator_id=child.id AND b.owner_id=child.id AND b.purpose='procurement:atg'
       WHERE child.parent_operator_id=o.id AND b.unit='ATG'),0) AS issued

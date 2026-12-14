@@ -91,7 +91,7 @@ func (s *Service) RequestDirectorySync(ctx context.Context) error {
 		UpdateColumn("requested_version", gorm.Expr("requested_version + 1")).Error
 }
 
-func (s DirectorySettings) nextSyncAt() time.Time {
+func (s DirectorySettings) NextSyncAt() time.Time {
 	return nextModelReferenceSync(s.SyncRequested, s.LastSuccessAt, s.LastAttemptAt, s.LastError, s.SyncIntervalHours)
 }
 
@@ -109,7 +109,7 @@ func (s *Service) RunDirectorySync(ctx context.Context) error {
 			return err
 		}
 		now := time.Now().UTC()
-		if now.Before(settings.nextSyncAt()) {
+		if now.Before(settings.NextSyncAt()) {
 			return nil
 		}
 		updates := map[string]any{"last_attempt_at": now, "completed_version": settings.RequestedVersion}
@@ -120,7 +120,7 @@ func (s *Service) RunDirectorySync(ctx context.Context) error {
 		models, proxies, version, err := scoped.fetchDirectory(ctx, source)
 		if err != nil {
 			syncErr = err
-			updates["last_error"] = "目录同步失败，系统将自动重试。上次成功同步的数据继续可用。"
+			updates["last_error"] = feedFailureNote(err)
 		} else {
 			acceptedAt := time.Now().UTC()
 			if version != settings.Version {

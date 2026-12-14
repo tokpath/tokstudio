@@ -5,12 +5,11 @@ import { Search } from "lucide-react";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useMonetary } from "./monetary";
 import { resourceFilterStatusLabel } from "./operator-resources";
 import { AlertText } from "./shared";
 
 export type CustomerContextFilterValues = { q: string; status: string; unit: string; from: string; to: string };
-export type CustomerContextFilterChoices = { statuses?: string[]; units?: string[] };
+type CustomerContextFilterChoices = { statuses?: string[]; units?: string[] };
 export const emptyCustomerContextFilters: CustomerContextFilterValues = { q: "", status: "", unit: "", from: "", to: "" };
 
 function filterQuery(values: CustomerContextFilterValues) {
@@ -39,7 +38,6 @@ export function CustomerContextFilters({ resource, choices, value, disabled, fet
   onApply: (value: CustomerContextFilterValues, query: string) => void;
 }) {
   const { t } = useI18n();
-  const { currency } = useMonetary();
   const [draft, setDraft] = useState(value);
   const [invalidDate, setInvalidDate] = useState(false);
   const change = (key: keyof CustomerContextFilterValues, text: string) => {
@@ -74,7 +72,7 @@ export function CustomerContextFilters({ resource, choices, value, disabled, fet
         <span>{t("单位")}</span>
         <select className={selectClass} value={draft.unit} onChange={event => change("unit", event.target.value)}>
           <option value="">{t("全部")}</option>
-          {choices.units.map(unit => <option key={unit} value={unit}>{unit === "MONEY" ? currency : unit}</option>)}
+          {choices.units.map(unit => <option key={unit} value={unit}>{unit === "MONEY" ? t("历史记账单位") : unit}</option>)}
         </select>
       </label>}
       <label className="min-w-0 space-y-1 text-xs text-ink-secondary">

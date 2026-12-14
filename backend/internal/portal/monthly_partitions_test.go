@@ -19,10 +19,15 @@ import (
 	"gorm.io/gorm"
 )
 
-const insertPartitionRequestSQL = `INSERT INTO usage_requests
+const insertLegacyPartitionRequestSQL = `INSERT INTO usage_requests
  (id,customer_id,operator_id,brand_id,ownership_version,key_id,business_key,fingerprint,model_id,operation,streaming,status,
   accepted_at,usage_deadline,window_start,estimate_atg,supply_holds,price_snapshot,candidates)
  VALUES (?,?,?,?,1,?,?,'fp','model','chat',false,'accepted',?,?,?,1,'[]','{}','[]')`
+
+const insertPartitionRequestSQL = `INSERT INTO usage_requests
+ (id,customer_id,operator_id,brand_id,ownership_version,key_id,business_key,fingerprint,model_id,operation,streaming,status,
+  accepted_at,usage_deadline,window_start,estimate_atg,price_snapshot,candidates)
+ VALUES (?,?,?,?,1,?,?,'fp','model','chat',false,'accepted',?,?,?,1,'{}','[]')`
 
 func TestPostgresUpgradeMonthlyPartitions(t *testing.T) {
 	gdb := dbtest.New(t)
@@ -70,10 +75,10 @@ func TestPostgresUpgradeMonthlyPartitions(t *testing.T) {
 	mustPartitionExec(t, gdb, `INSERT INTO usage_keys(id,customer_id,brand_id,name,prefix,token_hash,status,period,timezone,version,created_at,updated_at)
  VALUES (?,?,?,'key','test','unique-hash','active','lifetime','UTC',1,?,?)`, key, customer, brand, prior, prior)
 
-	mustPartitionExec(t, gdb, insertPartitionRequestSQL, request, customer, buyer, brand, key, "unchanged", prior, next, prior)
-	mustPartitionExec(t, gdb, insertPartitionRequestSQL, cancelled, customer, buyer, brand, key, "historic-cancellation", prior, next, prior)
+	mustPartitionExec(t, gdb, insertLegacyPartitionRequestSQL, request, customer, buyer, brand, key, "unchanged", prior, next, prior)
+	mustPartitionExec(t, gdb, insertLegacyPartitionRequestSQL, cancelled, customer, buyer, brand, key, "historic-cancellation", prior, next, prior)
 	mustPartitionExec(t, gdb, "UPDATE usage_requests SET status='cancelled', reason='request_cancelled_before_dispatch', cancel_requested=true WHERE id=?", cancelled)
-	mustPartitionExec(t, gdb, insertPartitionRequestSQL, settled, customer, buyer, brand, key, "historic-charge", prior, next, prior)
+	mustPartitionExec(t, gdb, insertLegacyPartitionRequestSQL, settled, customer, buyer, brand, key, "historic-charge", prior, next, prior)
 	mustPartitionExec(t, gdb, "UPDATE usage_requests SET status='completed', actual_atg=1, charged_atg=1, completed_at=? WHERE id=?", prior, settled)
 	mustPartitionExec(t, gdb, `INSERT INTO usage_attempts(id,request_id,upstream_id,provider_id,definition,state,started_at,reported_cost_currency,reported_cost_amount)
  VALUES (?,?,'upstream','provider','{}','completed',?,'EUR',0.125)`, attempt, request, next)
@@ -103,6 +108,23 @@ func TestPostgresUpgradeMonthlyPartitions(t *testing.T) {
 	if err := gdb.Raw("SELECT cancel_requested FROM usage_requests WHERE id=? AND accepted_at=?", cancelled, prior).Scan(&wasRequested).Error; err != nil || !wasRequested {
 		t.Fatalf("pre-upgrade cancellation flag missing in the partition: %v, %v", wasRequested, err)
 	}
+	// Prove the constraints and late corrections on the last legacy schema
+	// before retiring the old procurement and commission tables.
+	current := time.Now().UTC()
+	partitionSQLState(t, "23505", gdb.Exec(insertSettlement, request, buyer, nil, current, platform).Error)
+	partitionSQLState(t, "23505", gdb.Exec(insertSettlement, uuid.NewString(), buyer, hold, current, platform).Error)
+	partitionSQLState(t, "23505", gdb.Exec(insertConfirmation, uuid.NewString(), source, buyer, customer, order, buyer, next, next, next).Error)
+	partitionSQLState(t, "23505", gdb.Exec(insertCommission, uuid.NewString(), event, buyer, order, customer, next, next).Error)
+	partitionSQLState(t, "23514", gdb.Exec("UPDATE incentives_confirmation_events SET paid_money=3 WHERE id=?", event).Error)
+	mustPartitionExec(t, gdb, "UPDATE incentives_confirmation_events SET status='confirmed' WHERE id=?", event)
+
+	lateEvent := uuid.NewString()
+	mustPartitionExec(t, gdb, `INSERT INTO incentives_confirmation_events
+ (id,source_event_id,operator_id,customer_id,order_id,kind,paid_money,policy_id,occurred_at,source_occurred_at,confirm_at,status,fingerprint,original_event_id)
+ SELECT ?,gen_random_uuid(),operator_id,customer_id,order_id,'correction',-1,policy_id,?,?,confirm_at,'pending','correction',id
+ FROM incentives_confirmation_events WHERE id=?`, lateEvent, next, next, event)
+	mustPartitionExec(t, gdb, `INSERT INTO incentives_commission_funding_lots
+ (entry_id,operator_id,original_operator_id,customer_id,amount_money,created_at) VALUES (?,?,?,?,0.125,?)`, commission, buyer, buyer, customer, next)
 	if err := db.Apply(gdb, AllMigrations()); err != nil {
 		t.Fatal(err)
 	}
@@ -131,11 +153,9 @@ func TestPostgresUpgradeMonthlyPartitions(t *testing.T) {
 		{"usage_requests", "id", request, prior},
 		{"usage_attempts", "id", attempt, prior},
 		{"ledger_entries", "id", entry, prior},
+		{"ledger_journals", "id", journal, prior},
+		{"ledger_holds", "id", hold, prior},
 		{"ledger_hold_allocations", "hold_id", hold, prior},
-		{"cooperation_procurement_settlements", "request_id", request, next},
-		{"incentives_confirmation_events", "id", event, prior},
-		{"incentives_commission_entries", "id", commission, prior},
-		{"incentives_commission_bases", "event_id", event, prior},
 	} {
 		var got string
 		err := gdb.Table(row.table).Select("tableoid::regclass::text").Where(row.column+"=?", row.id).Scan(&got).Error
@@ -143,33 +163,31 @@ func TestPostgresUpgradeMonthlyPartitions(t *testing.T) {
 			t.Fatalf("%s: partition %q, want %q, error %v", row.table, got, expected, err)
 		}
 	}
+	var saved bool
+	if err := gdb.Raw(`SELECT to_regclass('incentives_commission_entries') IS NULL
+ AND to_regclass('cooperation_procurement_settlements') IS NULL
+ AND EXISTS(SELECT 1 FROM history_events WHERE kind='usage_cost' AND parent_ref=? AND amount=0.125 AND quantity=1)
+ AND EXISTS(SELECT 1 FROM history_commissions WHERE event_id=? AND entry_id=? AND operator_id=? AND basis=2 AND amount=0.125 AND status='frozen')
+ AND EXISTS(SELECT 1 FROM history_events WHERE source_key=? AND amount=-1)`, request, event, commission, buyer, lateEvent).Row().Scan(&saved); err != nil || !saved {
+		t.Fatalf("historical procurement, commission or correction lost: %v", err)
+	}
 	var budget, cost string
 	if err := gdb.Raw("SELECT held_atg::text FROM usage_key_budget_totals WHERE key_id=? AND bucket_start='-infinity'", key).Scan(&budget).Error; err != nil || budget != "1.000000000000000000" {
 		t.Fatalf("budget copied or lost: %q, %v", budget, err)
 	}
-	if err := gdb.Raw("SELECT reported_cost_amount::text FROM usage_attempts WHERE id=? AND started_at=?", attempt, next).Scan(&cost).Error; err != nil || cost != "0.125" {
+	if err := gdb.Raw("SELECT amount::text FROM history_events WHERE kind='supplier_charge' AND source_key=? AND parent_ref=? AND currency='EUR' AND operator_id=?", attempt, request, platform).Scan(&cost).Error; err != nil || cost != "0.125" {
 		t.Fatalf("late cost copied or lost: %q, %v", cost, err)
 	}
+	if err := gdb.Raw(`SELECT count(*)=0 FROM information_schema.columns WHERE table_schema=current_schema()
+		AND ((table_name='usage_requests' AND column_name='supply_holds') OR
+		(table_name='usage_attempts' AND column_name LIKE '%cost%'))`).Row().Scan(&saved); err != nil || !saved {
+		t.Fatal("obsolete per-call procurement or cost fields still active", err)
+	}
 	partitionSQLState(t, "23505", gdb.Exec(insertPartitionRequestSQL, uuid.NewString(), customer, buyer, brand, key, "unchanged", next, next.Add(time.Hour), next).Error)
-	current := time.Now().UTC()
-	partitionSQLState(t, "23505", gdb.Exec(insertSettlement, request, buyer, nil, current, platform).Error)
-	partitionSQLState(t, "23505", gdb.Exec(insertSettlement, uuid.NewString(), buyer, hold, current, platform).Error)
-	partitionSQLState(t, "23505", gdb.Exec(insertConfirmation, uuid.NewString(), source, buyer, customer, order, buyer, next, next, next).Error)
-	partitionSQLState(t, "23505", gdb.Exec(insertCommission, uuid.NewString(), event, buyer, order, customer, next, next).Error)
 	partitionSQLState(t, "23503", gdb.Exec(`INSERT INTO usage_attempts
  (id,request_id,upstream_id,provider_id,definition,state,started_at,request_accepted_at)
  VALUES (gen_random_uuid(),?,'upstream','provider','{}','pending',?,?)`, request, next, next).Error)
 	partitionSQLState(t, "23503", gdb.Exec("DELETE FROM usage_requests WHERE id=?", request).Error)
-	partitionSQLState(t, "23514", gdb.Exec("UPDATE incentives_confirmation_events SET paid_money=3 WHERE id=?", event).Error)
-	mustPartitionExec(t, gdb, "UPDATE incentives_confirmation_events SET status='confirmed' WHERE id=?", event)
-
-	lateEvent := uuid.NewString()
-	mustPartitionExec(t, gdb, `INSERT INTO incentives_confirmation_events
- (id,source_event_id,operator_id,customer_id,order_id,kind,paid_money,policy_id,occurred_at,source_occurred_at,confirm_at,status,fingerprint,original_event_id)
- SELECT ?,gen_random_uuid(),operator_id,customer_id,order_id,'correction',-1,policy_id,?,?,confirm_at,'pending','correction',id
- FROM incentives_confirmation_events WHERE id=?`, lateEvent, next, next, event)
-	mustPartitionExec(t, gdb, `INSERT INTO incentives_commission_funding_lots
- (entry_id,operator_id,original_operator_id,customer_id,amount_money,created_at) VALUES (?,?,?,?,0.125,?)`, commission, buyer, buyer, customer, next)
 	j, err := ledger.New(gdb).Post(ctx, nil, ledger.Posting{OperatorID: buyer, BusinessKey: "after-upgrade",
 		Kind: "usage_reversal", SourceID: request, ActorID: "test", Reason: "reverse", OriginalID: &journal,
 		Lines: []ledger.Line{{AccountID: asset, Amount: ledger.FromInt64(1)}, {AccountID: control, Amount: ledger.FromInt64(-1)}}})
@@ -195,16 +213,14 @@ func TestPostgresUpgradeMonthlyPartitions(t *testing.T) {
 	}
 	partitionSQLState(t, "23505", secondErr)
 
+	assertMonthlyLookupPlan(t, gdb, "ledger_journals", prior, "SELECT id FROM ledger_journals WHERE id=? AND created_at=(SELECT created_at FROM ledger_journal_identities WHERE id=?)", journal, journal)
+	assertMonthlyLookupPlan(t, gdb, "ledger_holds", prior, "SELECT id FROM ledger_holds WHERE id=? AND created_at=(SELECT created_at FROM ledger_hold_identities WHERE id=?)", hold, hold)
+	partitionSQLState(t, "23505", gdb.Exec(`INSERT INTO ledger_journals(id,operator_id,business_key,kind,source_id,fingerprint,actor_id,reason)
+ SELECT gen_random_uuid(),operator_id,business_key,kind,source_id,fingerprint,actor_id,reason FROM ledger_journals WHERE id=?`, journal).Error)
+	partitionSQLState(t, "23505", gdb.Exec(`INSERT INTO ledger_holds(id,operator_id,business_key,purpose,status,fingerprint,expires_at)
+ SELECT gen_random_uuid(),operator_id,business_key,purpose,status,fingerprint,expires_at FROM ledger_holds WHERE id=?`, hold).Error)
 	assertMonthlyLookupPlan(t, gdb, "usage_attempts", prior,
 		"SELECT id FROM usage_attempts WHERE request_id=? AND request_accepted_at=?", request, prior)
-	assertMonthlyLookupPlan(t, gdb, "cooperation_procurement_settlements", next,
-		`SELECT request_id FROM cooperation_procurement_settlements WHERE request_id=? AND buyer_id=? AND created_at=(
- SELECT created_at FROM cooperation_procurement_settlement_identities WHERE request_id=? AND buyer_id=?)`,
-		request, buyer, request, buyer)
-	assertMonthlyLookupPlan(t, gdb, "incentives_confirmation_events", prior,
-		`SELECT id FROM incentives_confirmation_events WHERE source_event_id=? AND occurred_at=(
- SELECT occurred_at FROM incentives_confirmation_identities WHERE source_event_id=?)`,
-		source, source)
 }
 
 type monthlyLookupPlanNode struct {
@@ -256,23 +272,17 @@ func TestPostgresPrepareMonthlyPartitions(t *testing.T) {
 		if err := tx.Exec("SET LOCAL TIME ZONE 'Asia/Shanghai'").Error; err != nil {
 			return err
 		}
-		if err := db.EnsureMonthlyPartitions(ctx, tx); err != nil {
-			return err
-		}
-		oldFact := time.Date(2020, 12, 31, 20, 0, 0, 0, time.UTC)
-		if err := db.EnsureHistoricalMonth(tx, oldFact, "incentives"); err != nil {
-			return err
-		}
-		return db.EnsureHistoricalMonth(tx, oldFact, "procurement")
+		return db.EnsureMonthlyPartitions(ctx, tx)
 	}); err != nil {
 		t.Fatal(err)
 	}
 	var count int64
 	err := gdb.Raw(`SELECT count(*) FROM pg_class WHERE relnamespace=current_schema()::regnamespace AND relispartition
- AND relname IN ('incentives_confirmation_events_2020_12','incentives_commission_entries_2020_12',
-                 'incentives_commission_bases_2020_12','cooperation_procurement_settlements_2020_12')`).Scan(&count).Error
-	if err != nil || count != 4 {
-		t.Fatalf("historical UTC month: %d partitions, %v", count, err)
+ AND relname IN (SELECT parent||to_char(date_trunc('month',clock_timestamp() AT TIME ZONE 'UTC')+interval '2 months','_YYYY_MM')
+ FROM unnest(ARRAY['usage_requests','usage_attempts','ledger_entries','ledger_hold_allocations',
+        'ledger_journals','ledger_holds','atg_orders','atg_commissions']) parent)`).Scan(&count).Error
+	if err != nil || count != 8 {
+		t.Fatalf("future UTC month: %d partitions, %v", count, err)
 	}
 }
 
@@ -370,6 +380,9 @@ func migrationsBefore(t *testing.T, first map[string]string) []db.ModuleMigratio
 	for i := range modules {
 		module := &modules[i]
 		boundary, needed := first[module.Module]
+		if !needed {
+			boundary, needed = map[string]string{"ledger": "0012", "usage": "0023", "operations": "0022", "incentives": "0024", "atg": "0004", "transition": "0001"}[module.Module]
+		}
 		if !needed {
 			continue
 		}

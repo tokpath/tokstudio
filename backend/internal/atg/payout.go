@@ -16,14 +16,17 @@ import (
 
 type CommissionBalance struct {
 	Balance   Amount `json:"balance"`
+	Settled   Amount `json:"settled"`
 	Held      Amount `json:"held"`
 	Available Amount `json:"available"`
 }
 
 func (s *Service) CommissionBalance(ctx context.Context, op, customer string) (CommissionBalance, error) {
-	var a ledger.Account
-	err := s.DB.WithContext(ctx).Where("operator_id=? AND owner_id=? AND purpose=? AND unit='ATG'", op, customer, ledger.CommissionATGAccountPurpose).Limit(1).Find(&a).Error
-	return CommissionBalance{a.Balance, a.Held, a.Available()}, err
+	var out CommissionBalance
+	err := s.DB.WithContext(ctx).Raw(`SELECT a.balance,a.held,a.balance-a.held AS available,
+ coalesce((SELECT sum(quantity) FROM atg_payouts p WHERE p.operator_id=a.operator_id AND p.customer_id=a.owner_id AND p.status IN ('paid','converted')),0) AS settled
+ FROM ledger_accounts a WHERE a.operator_id=? AND a.owner_id=? AND a.purpose=? AND a.unit='ATG'`, op, customer, ledger.CommissionATGAccountPurpose).Scan(&out).Error
+	return out, err
 }
 
 func (s *Service) commissionAccount(ctx context.Context, t *gorm.DB, op, customer string) (ledger.Account, error) {
@@ -61,6 +64,9 @@ type Payout struct {
 	Amount      Amount     `json:"amount"`
 	Rate        Amount     `json:"rate"`
 	RateDate    time.Time  `json:"rate_date"`
+	RateSource  string     `json:"rate_source,omitempty"`
+	FetchedAt   *time.Time `json:"fetched_at,omitempty"`
+	QuotedAt    *time.Time `json:"quoted_at,omitempty"`
 	Destination string     `json:"-"`
 	HoldID      *string    `json:"-"`
 	Status      string     `json:"status"`
@@ -184,7 +190,7 @@ func (s *Service) Redeem(ctx context.Context, tx *gorm.DB, op, customer string, 
 			if err = s.moveCommission(ctx, t, op, customer, customer, result.ID, "commission_transfer", "", in.Quantity.Neg()); err != nil {
 				return err
 			}
-			if _, err = s.Ledger.IssueGrant(ctx, t, ledger.GrantInput{OperatorID: op, CustomerID: customer, ActorID: customer, BusinessKey: "commission:" + result.ID, Reason: "commission conversion", EffectiveAt: at, Sources: []ledger.GrantSource{{Kind: "commission", Amount: in.Quantity}}}); err != nil {
+			if _, err = s.Ledger.IssueCredit(ctx, t, ledger.CreditInput{OperatorID: op, CustomerID: customer, ActorID: customer, BusinessKey: "commission:" + result.ID, Reason: "commission conversion", SourceID: result.ID, Kind: "commission", Amount: in.Quantity}); err != nil {
 				return err
 			}
 			result.Currency, result.Rate, result.RateDate, result.Amount, result.Status, result.CompletedAt = "ATG", ledger.FromInt64(1), at, in.Quantity, "converted", &at
@@ -215,6 +221,7 @@ func (s *Service) Redeem(ctx context.Context, tx *gorm.DB, op, customer string, 
 			}
 			result.HoldID, result.Status = &hold.ID, "pending"
 			result.Currency, result.Rate, result.RateDate, result.Amount = q.Currency, q.Rate, q.RateDate, q.Amount
+			result.RateSource, result.FetchedAt, result.QuotedAt = q.RateSource, &q.FetchedAt, &q.RateDate
 		}
 		return t.Create(&result).Error
 	})

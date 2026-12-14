@@ -36,7 +36,7 @@ export function PartnerKeysScreen({ operatorID }: { operatorID: string }) {
   const [action, setAction] = useState<Action>();
   const [name, setName] = useState("");
   const command = useCommand(endpoint, KeyResult, "POST", { invalidateQueries: false });
-  const blocked = useCustomerPendingGuard(command.busy || command.unresolved);
+  const blocked = useCustomerPendingGuard(command.busy);
   const canIssue = workspace?.operator.lifecycle !== "terminated" && workspace?.operator.lifecycle !== "exiting" && !workspace?.transition;
 
   function select(next?: Action) {
@@ -86,7 +86,7 @@ export function PartnerKeysScreen({ operatorID }: { operatorID: string }) {
           <Button type="submit" variant={action.type === "revoke" ? "destructive" : "default"} disabled={command.busy || (action.type === "create" && !name.trim())}>
             {t(command.busy ? "提交中…" : command.unresolved ? "重试本次操作" : titles[action.type])}
           </Button>
-          <Button type="button" variant="ghost" disabled={command.busy || command.unresolved} onClick={() => select()}>{t("取消")}</Button>
+          <Button type="button" variant="ghost" disabled={command.busy} onClick={() => select()}>{t("取消")}</Button>
         </div>
       </form>}
     </Card>}

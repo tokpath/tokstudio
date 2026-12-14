@@ -107,15 +107,27 @@ func TestPostgresPartnerBatchContactsAndCustomerReferences(t *testing.T) {
 	if err := f.a.DB.Table("organization_customer_identities").Where("customer_id=? OR email_normalized=?", customer["customer_id"], contact).Count(&identities).Error; err != nil || identities != 0 {
 		t.Fatalf("unverified contact became an identity: %d, %v", identities, err)
 	}
-	for _, search := range []string{contact, "Integration Customer", customer["customer_id"].(string)} {
-		rows, err := f.a.Organization.ListCustomersInScope(t.Context(), nil, f.a.Installation.OwnerStaffID, channel, 10, "", search)
-		if err != nil || len(rows) != 1 || rows[0].Customer.ID != customer["customer_id"] || rows[0].EmailVerified {
+	for _, search := range []string{contact, "ext-contacts", "Integration Customer", customer["customer_id"].(string)} {
+		rows, _, err := f.a.customerDirectory(t.Context(), f.a.Installation.OwnerStaffID, channel, search, "", "", 10, false)
+		if err != nil || len(rows) != 1 || rows[0].ID != customer["customer_id"] || rows[0].ExternalUserID != "ext-contacts" || rows[0].EmailVerified {
 			t.Fatalf("customer search failed for %s: %v", search, err)
 		}
-		choices, _, err := f.a.Organization.ReferenceCustomers(t.Context(), nil, f.a.Installation.OwnerStaffID, channel, search, "", 10)
+		choices, _, err := f.a.customerDirectory(t.Context(), f.a.Installation.OwnerStaffID, channel, search, "", "", 10, true)
 		if err != nil || len(choices) != 1 || choices[0].ID != customer["customer_id"] {
 			t.Fatalf("customer selector failed for %s: %v", search, err)
 		}
+	}
+	anon := partnerTestCall(t, f, admin, "customer.create", uuid.NewString(), map[string]any{"external_user_id": "no-mail-25", "display_name": "Two"}, 200)["customer"].(map[string]any)
+	status, page, _ := f.call(t, "GET", "/v1/operators/"+channel+"/customers?q=no-mail-25", nil, "")
+	mustOK(t, status, page)
+	matches := page["items"].([]any)
+	if len(matches) != 1 || matches[0].(map[string]any)["id"] != anon["customer_id"] {
+		t.Fatal("missing customer without email", page)
+	}
+	foreign := createPartnerChannel(t, f)
+	rows, _, err := f.a.customerDirectory(t.Context(), f.a.Installation.OwnerStaffID, foreign, "no-mail-25", "", "", 10, true)
+	if err != nil || len(rows) != 0 {
+		t.Fatal("matched a different operator's binding", err, rows)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 )
@@ -89,24 +90,26 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 			handleError(c, e)
 			return
 		}
-		rows, e := a.Ledger.PageCustomerGrants(ctx, nil, op, customer, at, beforeID, 50)
+		rows, e := a.Ledger.CreditMovements(ctx, nil, customer, at, beforeID, ledger.MovementFilter{Direction: c.Query("direction"), Wallet: c.Query("wallet"), EntryID: c.Query("record")}, 51)
 		if e != nil {
 			handleError(c, e)
 			return
 		}
 		items := []any{}
-		for _, g := range rows {
-			items = append(items, entity(g.ID, "issued", 1, g))
-		}
 		events := make([]organization.AuditEvent, len(rows))
 		for i, g := range rows {
+			if i < 50 {
+				items = append(items, entity(g.ID, "", 1, g))
+			}
 			events[i] = organization.AuditEvent{ID: g.ID, CreatedAt: g.CreatedAt}
 		}
-		p["title"] = "ATG 来源"
-		p["description"] = "按发放时间从新到旧查看每一笔额度来源。"
+		p["title"] = "ATG 余额明细"
+		p["description"] = "按时间查看普通余额和外部余额的每笔变动。"
 		p["items"] = items
-		p["next_cursor"] = organization.NextAuditCursor(events, 50)
-		p["columns"] = []gin.H{col("order_id", "来源订单", "text"), col("total", "总额", "atg"), col("consumed", "已消费", "atg"), col("expired", "已过期", "atg"), col("cancelled", "已取消", "atg"), col("created_at", "发放时间", "datetime"), col("expires_at", "到期", "datetime")}
+		if len(events) > 50 {
+			p["next_cursor"] = organization.NextAuditCursor(events[:50], 50)
+		}
+		p["columns"] = []gin.H{col("created_at", "时间", "datetime"), col("wallet", "账户", "text"), col("kind", "变动类型", "text"), col("amount_atg", "变动 ATG", "atg"), col("balance_after_atg", "变动后余额", "atg"), col("order_id", "来源订单", "text"), col("request_id", "请求编号", "text")}
 	case "account":
 		email, e := a.Organization.CustomerEmail(ctx, nil, customer)
 		if e != nil {
@@ -300,28 +303,6 @@ func (a *Application) staffScope(c *gin.Context, resource string) (organization.
 	}
 	return op, actor, true
 }
-func tagOperationPermissions(ops []operation, permission string, names ...string) []operation {
-	allowed := map[string]bool{}
-	for _, name := range names {
-		allowed[name] = true
-	}
-	for i := range ops {
-		if allowed[ops[i].Name] {
-			ops[i].Permission = permission
-		}
-	}
-	return ops
-}
-func (a *Application) permitAny(c *gin.Context, actor, operator string, permissions ...string) error {
-	var last error = organization.ErrForbidden
-	for _, permission := range permissions {
-		last = a.Organization.RequirePermission(c.Request.Context(), nil, actor, operator, permission)
-		if last == nil || !errors.Is(last, organization.ErrForbidden) {
-			return last
-		}
-	}
-	return last
-}
 func (a *Application) operatorResource(c *gin.Context) {
 	resource := c.Param("resource")
 	op, actor, ok := a.staffScope(c, resource)
@@ -365,19 +346,24 @@ func (a *Application) operatorResource(c *gin.Context) {
 		return
 	case "customers":
 		p["search_supported"], p["status_supported"] = true, true
-		rows, e := a.Organization.ListCustomersInScope(ctx, nil, actor, op.ID, 51, c.Query("cursor"), c.Query("q"), c.Query("status"))
+		rows, next, e := a.customerDirectory(ctx, actor, op.ID, c.Query("q"), c.Query("status"), c.Query("cursor"), 50, false)
 		if e != nil {
 			handleError(c, e)
 			return
 		}
-		if len(rows) > 50 {
-			rows = rows[:50]
-			p["next_cursor"] = rows[49].Customer.ID
+		if next != "" {
+			p["next_cursor"] = next
 		}
+		external := false
 		for _, row := range rows {
-			items = append(items, entity(row.Customer.ID, row.Customer.Status, row.Ownership.Version, gin.H{"email": row.Email, "email_verified": row.EmailVerified, "name": row.Customer.DisplayName, "registered_at": row.Customer.RegisteredAt, "ownership_version": row.Ownership.Version}))
+			external = external || row.ExternalUserID != ""
+			items = append(items, entity(row.ID, row.Status, row.Version, gin.H{"email": row.Email, "email_verified": row.EmailVerified, "name": row.DisplayName, "external_user_id": row.ExternalUserID, "registered_at": row.RegisteredAt, "ownership_version": row.Version}))
 		}
-		p["columns"] = []gin.H{col("email", "邮箱", "text"), col("name", "名称", "text"), col("registered_at", "注册", "datetime")}
+		cols := []gin.H{col("name", "名称", "text"), col("email", "邮箱", "text")}
+		if external {
+			cols = append(cols, col("external_user_id", "外部用户 ID", "text"))
+		}
+		p["columns"] = append(cols, col("registered_at", "注册", "datetime"))
 	case "ledger":
 		p["views"] = []gin.H{{"value": "accounts", "label": "资产账户"}, {"value": "journals", "label": "记账流水"}}
 		p["description"] = "查看 ATG 账户、预留和记账流水。"

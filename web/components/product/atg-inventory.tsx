@@ -1,32 +1,40 @@
 "use client";
-import Link from "next/link";
+import { HistoryButton } from "./atg-history";
+import { useListRecord } from "./list-location";
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { newActionKey, request } from "@/lib/api-client";
+import { useProduct } from "./context";
+import { resourceViewerKey } from "./resource-page-query";
+import { Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { z } from "zod";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { compareDecimal } from "@/lib/decimal";
-import { localDateTime, percent, ratio, SettingsSchema, SupplySchema, type Supply } from "@/lib/atg";
-import { ATGField, ATGPage, AmountInput, Done, Pair, fieldClass, useATG } from "./atg-ui";
-import { CashFields, FactPanel, Inventory, Party, PartyPicker, ReceiptFields, asText, atgScope, receipt } from "./atg-operator-shared";
+import { localDateTime, percent, ratio, TrialSchema,SettingsSchema, SupplySchema, type PaymentMethod, type Supply } from "@/lib/atg";
+import { ATGField, ATGPage, ATGRecord, AmountInput, Done, Pair,QuoteDetails, RecordID, fieldClass, useATG } from "./atg-ui";
+import { CashFields, FactPanel, Inventory, Party, PartyPicker, usePartyFilter, ReceiptFields, asText, atgScope, receipt } from "./atg-operator-shared";
 import { CustomerDrawer } from "./customer-drawer";
 import type { RecordChoice } from "./record-picker";
 import { ErrorPanel, Heading, Loading, Money, Notice, Table, When, useCommand } from "./shared";
 
-export function StockScreen({operatorID, inbound,record}:{operatorID:string; inbound:boolean;record?:string}) {
+export function StockScreen({operatorID, inbound}:{operatorID:string;inbound:boolean}) {
   const {t}=useI18n();
-  const [selected,setSelected]=useState<Supply|"new">();
-  const [buyer,setBuyer]=useState<RecordChoice>();
-  const path=atgScope(operatorID)+(inbound?"/incoming":"/supplies")+(record?"?supply_id="+encodeURIComponent(record):buyer?"?buyer_id="+encodeURIComponent(buyer.value):"");
+  const [selected,setSelected]=useListRecord();
+  const collection=inbound?"incoming":"supplies";
+  const [buyer,setBuyer]=usePartyFilter(collection,"buyer_id");
+  const base=atgScope(operatorID)+"/"+collection;
+  const path=base+(!inbound&&buyer?"?buyer_id="+encodeURIComponent(buyer.value):"");
   return <>
     <Heading title={inbound?t("库存与采购"):t("登记供货")}
       description={inbound?t("线下付款后，由上级登记到账并发放库存。"):t("确认收到线下付款后，按约定发放 ATG。")}
-      actions={!inbound && <Button onClick={()=>setSelected("new")}><Plus/>{t("登记收款并供货")}</Button>}/>
+      actions={<><HistoryButton base={atgScope(operatorID)} view={inbound?"incoming":"orders"}/>
+        {!inbound && <Button onClick={()=>setSelected("new")}><Plus/>{t("登记收款并供货")}</Button>}</>}/>
     {inbound && <Card className="mb-4"><Inventory operatorID={operatorID}/></Card>}
     <Card>
-      {record ? <Link className="mb-4 inline-flex text-sm text-brand-emphasis underline" href={`/manage/${operatorID}/${inbound?"procurement":"supplies"}`}>{t("查看全部记录")}</Link> : inbound ? <h2 className="mb-4 font-semibold">{t("采购记录")}</h2> :
+      {inbound ? <h2 className="mb-4 font-semibold">{t("采购记录")}</h2> :
         <div className="mb-4 max-w-sm"><PartyPicker buyers operatorID={operatorID} selected={buyer} change={setBuyer}/></div>}
       <ATGPage path={path} schema={SupplySchema}>{rows=>
         <Table rows={rows} getID={r=>r.id} columns={[
@@ -36,18 +44,23 @@ export function StockScreen({operatorID, inbound,record}:{operatorID:string; inb
           {label:"实收金额",cell:r=><Money value={r.amount} unit={r.currency} exact/>,align:"right"},
           {label:"供货数量",cell:r=><Money value={r.quantity} exact/>,align:"right"},
           {label:"状态",cell:r=>r.reversed_at?t("已冲正"):t("已到账")},
-          {label:"操作",cell:r=><Button variant="outline" size="sm" onClick={()=>setSelected(r)}>{t("详情")}</Button>}
+          {label:"操作",cell:r=><Button variant="outline" size="sm" onClick={()=>setSelected(r.id)}>{t("详情")}</Button>}
         ]}/>}</ATGPage>
     </Card>
-    {selected==="new" ? <SupplyEditor operatorID={operatorID} buyer={buyer} close={()=>setSelected(undefined)}/> :
-      selected && <SupplyDetail operatorID={operatorID} row={selected} inbound={inbound} close={()=>setSelected(undefined)}/>}
+    {!inbound&&selected==="new" ? <SupplyEditor operatorID={operatorID} buyer={buyer} close={()=>setSelected(undefined)}/> :
+      selected && <ATGRecord path={base} id={selected} schema={SupplySchema} param="supply_id" close={()=>setSelected()}>
+        {row=><SupplyDetail key={row.id} operatorID={operatorID} row={row} inbound={inbound} close={()=>setSelected()}/>}
+      </ATGRecord>}
   </>;
 }
 
 function SupplyEditor({operatorID,buyer,close}:{operatorID:string;buyer?:RecordChoice;close:()=>void}) {
   const {t}=useI18n();
   const [target,setTarget]=useState(buyer);
+  const {session}=useProduct();
+  const transfers=session?.kind==="staff"&&session.workspaces.some(w=>w.operator.id===operatorID&&w.operator.kind==="oem");
   const [draft,setDraft]=useState<(ReturnType<typeof receipt> & {quantity:string;buyer_id:string;received_at:string})>();
+  const [file,setFile]=useState<File>();
   const [now]=useState(()=>localDateTime(new Date()));
   const save=useCommand(atgScope(operatorID)+"/supplies",SupplySchema);
   return <CustomerDrawer title={t("登记收款并供货")} close={close} blocked={save.busy}>
@@ -63,21 +76,30 @@ function SupplyEditor({operatorID,buyer,close}:{operatorID:string;buyer?:RecordC
         <ATGField label="供货数量"><AmountInput unit="ATG" name="quantity"/></ATGField>
         <ATGField label="收款时间"><Input type="datetime-local" name="received_at" required defaultValue={now}/></ATGField>
         <ReceiptFields length={1000}/>
+        <ATGField label="收款凭证（可选）" hint={t("PDF、PNG 或 JPEG，最大 10 MB。仅本方收款人员可查看。")}><Input type="file" accept="application/pdf,image/png,image/jpeg" onChange={e=>{
+          const next=e.target.files?.[0];
+          e.target.setCustomValidity(next&&next.size>10*1024*1024?t("文件不能超过 10 MB。"):"");
+          setFile(next);
+        }}/></ATGField>
         <Button disabled={!target} type="submit">{t("核对供货信息")}</Button>
       </div>
     </form>
     {draft && <>
       <dl className="mb-5 divide-y divide-hairline">
         <Pair label="采购方">{target?.label}</Pair>
+        {transfers&&<Pair label="供货方库存变化">− <Money value={draft.quantity} exact/></Pair>}
         <Pair label="实收金额"><Money value={draft.amount} unit={draft.currency} exact/></Pair>
-        <Pair label="供货数量"><strong><Money value={draft.quantity} exact/></strong></Pair>
+        <Pair label="采购方库存变化"><strong>+ <Money value={draft.quantity} exact/></strong></Pair>
         <Pair label="收款时间"><When value={draft.received_at}/></Pair>
         <Pair label="收款流水号">{draft.reference}</Pair>
         <Pair label="备注">{draft.note||"—"}</Pair>
+        {file&&<Pair label="收款凭证">{file.name}</Pair>}
       </dl>
       {!!save.error && <ErrorPanel error={save.error}/>}
       <div className="mt-5 flex gap-2">
-        <Button disabled={save.busy} onClick={async()=>{if(await save.run(draft))close();}}>{save.unresolved?t("重试本次操作"):t("确认到账并发放")}</Button>
+        <Button disabled={save.busy} onClick={async()=>{const form=new FormData();
+          if(file){form.append("data",JSON.stringify(draft));form.append("file",file);}
+          if(await save.run(file?form:draft))close();}}>{save.unresolved?t("重试本次操作"):t("确认到账并发放")}</Button>
         <Button variant="outline" disabled={save.busy||save.unresolved} onClick={()=>{save.reset();setDraft(undefined);}}>{t("返回修改")}</Button>
       </div>
     </>}
@@ -94,6 +116,13 @@ function SupplyDetail({operatorID,inbound,row,close}:{operatorID:string;inbound:
       <Pair label="收款时间"><When value={row.received_at}/></Pair>
       <Pair label="实收金额"><Money value={row.amount} unit={row.currency} exact/></Pair>
       <Pair label="供货数量"><Money value={row.quantity} exact/></Pair>
+      {row.staff_id&&<Pair label="登记人"><RecordID value={row.staff_id}/></Pair>}
+      {!inbound&&row.supplier_before&&row.supplier_after&&<Pair label="供货方库存变化"><Money value={row.supplier_before} exact/> → <Money value={row.supplier_after} exact/></Pair>}
+      {row.stock_before&&row.stock_after&&<Pair label="采购方库存变化"><Money value={row.stock_before} exact/> → <Money value={row.stock_after} exact/></Pair>}
+      {!inbound&&row.proof_name&&<Pair label="收款凭证"><a className="text-brand-emphasis underline" download href={atgScope(operatorID)+"/supplies/"+row.id+"/proof"}>{row.proof_name}</a></Pair>}
+      {row.reversed_by&&<Pair label="冲正人"><RecordID value={row.reversed_by}/></Pair>}
+      {!inbound&&row.supplier_reversal_before&&row.supplier_reversal_after&&<Pair label="供货方冲正前后库存"><Money value={row.supplier_reversal_before} exact/> → <Money value={row.supplier_reversal_after} exact/></Pair>}
+      {row.reversal_before&&row.reversal_after&&<Pair label="采购方冲正前后库存"><Money value={row.reversal_before} exact/> → <Money value={row.reversal_after} exact/></Pair>}
       {row.note && <Pair label="备注">{row.note}</Pair>}
       {row.reversed_at && <><Pair label="冲正时间"><When value={row.reversed_at}/></Pair><Pair label="冲正原因">{row.reversal_reason}</Pair></>}
     </FactPanel>
@@ -103,6 +132,10 @@ function SupplyDetail({operatorID,inbound,row,close}:{operatorID:string;inbound:
         e.preventDefault();if(await reverse.run({id:row.id,reason:asText(new FormData(e.currentTarget),"reason")}))close();
       }}>
         <Notice>{t("仅限登记错误。采购方可售库存足够时，才可整笔收回。")}</Notice>
+        <dl>
+          <Pair label="采购方库存变化">− <Money value={row.quantity} exact/></Pair>
+          {row.supplier_after&&<Pair label="供货方库存变化">+ <Money value={row.quantity} exact/></Pair>}
+        </dl>
         <ATGField label="冲正原因"><Input required name="reason" maxLength={500}/></ATGField>
         {!!reverse.error && <ErrorPanel error={reverse.error}/>}
         <Button variant="destructive" disabled={reverse.busy}>{t("确认冲正")}</Button>
@@ -125,15 +158,26 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
   const {t}=useI18n();
   const save=useCommand(path,SettingsSchema);
   const [error,setError]=useState(false);
+  const [codes,setCodes]=useState(initial.currencies.join(", "));
+  const currencies=Array.from(new Set(codes.toUpperCase().split(/[\s,，]+/).filter(c=>/^[A-Z]{3}$/.test(c))));
+  const [methods,setMethods]=useState(initial.methods);
+  function edit(i:number, patch:Partial<PaymentMethod>){
+    setMethods(list=>list.map((m,j)=>i===j?{...m,...patch}:m));
+  }
+  function move(i:number,offset:number){
+    setMethods(list=>{const next=list.slice();const [row]=next.splice(i,1);next.splice(i+offset,0,row);return next;});
+  }
+  const invalid=methods.some(m=>!m.currencies.some(c=>currencies.includes(c)))||codes.toUpperCase().split(/[\s,，]+/).some(c=>c&&!currencies.includes(c));
   const [tiers,setTiers]=useState(()=>initial.tiers.map(v=>({after:v.after_atg,percent:percent(v.rate)})));
+  const rows=tiers.map(v=>({after_atg:v.after,rate:ratio(v.percent)}));
   function submit(form: FormData) {
-    const rows=tiers.map(v=>({after_atg:v.after,rate:ratio(v.percent)}));
     if(rows.some(({rate,after_atg},i)=>!rate || rate==="0" || compareDecimal(rate,rows[i-1]?.rate || "1")>=0 || compareDecimal(after_atg,rows[i-1]?.after_atg || "0")<=0)) {
       setError(true);return;
     }
     setError(false);
-    void save.run({version:initial.version,tiers:rows,currencies:asText(form,"currencies").toUpperCase().split(/[\s,，]+/).filter(Boolean),
-      instructions:asText(form,"instructions"),withdrawal_minimum:asText(form,"withdrawal_minimum")});
+    if(invalid)return;
+    void save.run({version:initial.version,tiers:rows,currencies,
+      methods:methods.map(m=>({...m,currencies:m.currencies.filter(c=>currencies.includes(c))})),withdrawal_minimum:asText(form,"withdrawal_minimum")});
   }
   return <form onSubmit={e=>{e.preventDefault();submit(new FormData(e.currentTarget));}} className="space-y-5">
     <fieldset className="grid min-w-0 items-start gap-4 lg:grid-cols-2" disabled={save.busy||save.unresolved}>
@@ -147,20 +191,75 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
         </div>)}
         <Button type="button" variant="outline" disabled={tiers.length>=32} onClick={()=>setTiers([...tiers,{after:"",percent:""}])}><Plus/>{t("添加档位")}</Button>
         {error && <p role="alert" className="text-sm text-danger">{t("门槛须逐档递增，计价比例须逐档降低且介于 0% 和 100% 之间。")}</p>}
+        <TrialPrice path={path.replace(/settings$/,"trial-price")} currencies={currencies} tiers={rows}/>
       </Card>
       <Card className="space-y-4">
         <h2 className="font-semibold">{t("收款与提现")}</h2>
         <ATGField label="支持币种" hint={t("使用三位币种代码，以逗号分隔。")}>
-          <Input name="currencies" required className="uppercase" placeholder="CNY, USD, JPY" defaultValue={initial.currencies.join(", ")}/>
-        </ATGField>
-        <ATGField label="付款说明" hint={t("客户下单后可见。留空将暂停新的购买。")}>
-          <textarea rows={5} name="instructions" maxLength={2000} className={fieldClass} defaultValue={initial.instructions}/>
+          <Input name="currencies" required className="uppercase" placeholder="CNY, USD, JPY" value={codes} onChange={e=>setCodes(e.target.value)}/>
         </ATGField>
         <ATGField label="最低提现额度"><AmountInput name="withdrawal_minimum" unit="ATG" defaultValue={initial.withdrawal_minimum}/></ATGField>
+      </Card>
+      <Card className="space-y-3 lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{t("收款方式")}</h2>
+          <Button type="button" size="sm" variant="outline" disabled={methods.length>=30} onClick={()=>setMethods([...methods,{id:"",name:"",enabled:true,instructions:"",currencies,provider:"offline"}])}><Plus/>{t("添加线下方式")}</Button>
+        </div>
+        {!methods.some(m=>m.enabled)&&<Notice>{t("没有启用的收款方式，客户无法新建购买订单。")}</Notice>}
+        {methods.map((m,i)=><div key={m.id||"draft-"+i} className="grid gap-3 border-t border-hairline py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <div className="grid gap-3">
+            <ATGField label="方式名称"><Input value={m.name} required maxLength={80} onChange={e=>edit(i,{name:e.target.value})}/></ATGField>
+            <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="mb-2">{t("可用币种")}</legend>
+              {currencies.map(c=><label key={c} className="inline-flex items-center gap-2"><input type="checkbox" checked={m.currencies.includes(c)} onChange={e=>edit(i,{currencies:e.target.checked?[...m.currencies,c]:m.currencies.filter(v=>v!==c)})}/>{c}</label>)}
+            </fieldset>
+          </div>
+          <ATGField label="付款说明"><textarea name="instructions" maxLength={2000} className={fieldClass} rows={4} required={m.enabled&&m.provider==="offline"} value={m.instructions} onChange={e=>edit(i,{instructions:e.target.value})}/></ATGField>
+          <div className="flex items-center gap-2 lg:col-span-2">
+            <label className="mr-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={m.enabled} onChange={e=>edit(i,{enabled:e.target.checked})}/>{t("启用")}</label>
+            <Button type="button" size="icon" variant="ghost" aria-label={t("上移")} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp/></Button>
+            <Button type="button" size="icon" variant="ghost" aria-label={t("下移")} disabled={i===methods.length-1} onClick={()=>move(i,1)}><ArrowDown/></Button>
+            {!m.id&&<Button type="button" size="icon" variant="ghost" aria-label={t("移除")} onClick={()=>setMethods(methods.filter((_,j)=>j!==i))}><Trash2/></Button>}
+          </div>
+        </div>)}
+        {invalid&&<p role="alert" className="text-sm text-danger">{t("请核对三位币种代码，并为每种收款方式至少选一个支持的币种。")}</p>}
       </Card>
     </fieldset>
     <div className="flex flex-wrap items-center gap-3"><Button disabled={save.busy}>{save.unresolved?t("重试本次操作"):t("保存销售设置")}</Button>
       {save.result && <Done/>}</div>
     {!!save.error && <ErrorPanel error={save.error}/>}
   </form>;
+}
+
+function TrialPrice({path,currencies,tiers}:{
+  path:string; currencies:string[]; tiers:{after_atg:string;rate?:string}[];
+}) {
+  const {t}=useI18n();
+  const {session}=useProduct();
+  const [quantity,setQuantity]=useState("1000");
+  const [selected,select]=useState("");
+  const currency=currencies.includes(selected)?selected:currencies[0]||"";
+  const payload={currency,quantity,tiers};
+  const workspace=session?.kind==="staff"?session.workspaces.find(w=>path===atgScope(w.operator.id)+"/trial-price"):undefined;
+  const trial=useQuery({
+    queryKey:["trial",path,resourceViewerKey(session,workspace),payload],
+    enabled:false,gcTime:0,retry:false,
+    queryFn:({signal})=>request(path,TrialSchema,{method:"POST",actionKey:newActionKey(),body:payload,signal}),
+  });
+  const ready=!!currency&&!!quantity&&tiers.every(v=>v.after_atg&&v.rate);
+  return <div className="space-y-2 border-t border-hairline pt-4">
+    <p className="text-sm font-medium">{t("按当前档位试算")}</p>
+    <div className="flex flex-wrap items-center gap-2">
+      <Input className="min-w-24 flex-1 basis-28 tabular-nums" aria-label={t("试算数量")} value={quantity}
+       maxLength={39} inputMode="decimal" onChange={e=>setQuantity(e.target.value)}
+       onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();if(ready&&!trial.isFetching)void trial.refetch()}}}/>
+      <span className="text-xs">ATG</span>
+      <select className="h-11 rounded-control border border-hairline bg-canvas-raised px-2 text-sm" value={currency}
+        aria-label={t("支付币种")} onChange={e=>select(e.target.value)}>
+        {currencies.map(c=><option key={c}>{c}</option>)}
+      </select>
+      <Button variant="secondary" type="button" disabled={!ready||trial.isFetching} onClick={()=>void trial.refetch()}>{t("试算")}</Button>
+    </div>
+    <p className="text-xs text-ink-secondary">{t("不含推广活动，不预留库存。")}</p>
+    {trial.isFetching?<Loading/>:trial.isError?<ErrorPanel error={trial.error}/>:trial.data&&<QuoteDetails quote={trial.data}/>}
+  </div>;
 }

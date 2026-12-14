@@ -50,7 +50,7 @@ test("issuer registers a private invoice for the correct paid ATG quantity and o
     await login(finance,{email:fixture.owner_email,password:fixture.owner_password},true);
     const store=`/operators/${fixture.oem_id}/atg/`;
     const settings=await get(finance,store+"settings");
-    await command(finance,store+"settings",{version:settings.version,currencies:["USD"],tiers:[],instructions:"测试收款账号"});
+    await command(finance,store+"settings",{version:settings.version,currencies:["USD"],tiers:[],methods:[{name:"测试银行",currencies:["USD"],enabled:true,instructions:"测试收款账号"}]});
     await customer.goto("/register");
     const registered=await command(customer,"/auth/registrations",{...buyer,display_name:"发票申请客户"});
     const code=await emailCode(buyer.email,"验证邮箱并完成注册");
@@ -58,7 +58,7 @@ test("issuer registers a private invoice for the correct paid ATG quantity and o
     await login(customer,buyer);
     const quote=await command(customer,"/me/atg/quote",{quantity:"357",currency:"USD"});
     const order=await command(customer,"/me/atg/orders",{token:quote.token});
-    await command(finance,store+"receive",{order_id:order.id,reference:randomUUID(),currency:"USD",amount:"3.57"});
+    await command(finance,store+"receive",{order_id:order.id,reference:randomUUID(),currency:"USD",amount:"3.57",paid_at:order.created_at});
     await finance.goto(`${manage}/invoices`);
     await finance.getByRole("button", { name: "编辑开票说明", exact: true }).click();
     await submit(finance, "编辑开票说明", `${base}/invoices`, { instructions: "Synthetic invoice handling instructions" });

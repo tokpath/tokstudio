@@ -11,7 +11,6 @@ import (
 	"errors"
 	"github.com/google/uuid"
 	appcrypto "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
-	"github.com/tokpath/tokstudio/backend/internal/platform/mail"
 	"github.com/tokpath/tokstudio/backend/internal/platform/objectstore"
 	"gorm.io/gorm"
 	"io/fs"
@@ -37,8 +36,7 @@ type Authorizer interface {
 	RequirePermission(context.Context, *gorm.DB, string, string, string) error
 }
 type Recipient struct {
-	ID, OperatorID, Email, BrandID, Brand string
-	EmailVerified                         bool
+	ID, OperatorID, BrandID, Brand string
 }
 
 // ResolveRecipient must verify the current account relationship to the exact
@@ -51,7 +49,6 @@ type Service struct {
 	EncryptionKey       string
 	Authorize           Authorizer
 	Recipients          RecipientDirectory
-	Mail                mail.Sender
 	Source              Source
 	Invoices            InvoiceSource
 	ProcurementInvoices ProcurementInvoiceSource

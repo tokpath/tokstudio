@@ -191,14 +191,6 @@
     "ms": "Kembali ke senarai dan penapis asal",
     "th": "กลับไปยังรายการและตัวกรองเดิม"
   },
-  "供货报价": {
-    "en": "Supply quotes",
-    "ja": "供給見積",
-    "ru": "Предложения поставки",
-    "hi": "आपूर्ति कोटेशन",
-    "ms": "Sebut harga bekalan",
-    "th": "ใบเสนอราคาขายส่ง"
-  },
   "补货授权": {
     "en": "Replenishment authorization",
     "ja": "補充の承認",
@@ -222,30 +214,6 @@
     "hi": "अनाम किया गया",
     "ms": "Dinyahnamakan",
     "th": "ลบข้อมูลระบุตัวตนแล้ว"
-  },
-  "{from}–{to} 结算币种 部分赠送 {percent}%": {
-    "en": "{from}–{to} settlement currency portion: {percent}% bonus",
-    "ja": "{from}–{to} 決済通貨 の部分に {percent}% ボーナス",
-    "ru": "На часть {from}–{to} валюта расчётов: бонус {percent}%",
-    "hi": "{from}–{to} निपटान मुद्रा भाग: {percent}% बोनस",
-    "ms": "Bahagian {from}–{to} mata wang penyelesaian: bonus {percent}%",
-    "th": "ส่วน {from}–{to} สกุลเงินที่ใช้ชำระบัญชี: โบนัส {percent}%"
-  },
-  "超过 {from} 结算币种 的部分赠送 {percent}%": {
-    "en": "Portion above {from} settlement currency: {percent}% bonus",
-    "ja": "{from} 決済通貨 を超える部分に {percent}% ボーナス",
-    "ru": "На часть свыше {from} валюта расчётов: бонус {percent}%",
-    "hi": "{from} निपटान मुद्रा से ऊपर का भाग: {percent}% बोनस",
-    "ms": "Bahagian melebihi {from} mata wang penyelesaian: bonus {percent}%",
-    "th": "ส่วนที่เกิน {from} สกุลเงินที่ใช้ชำระบัญชี: โบนัส {percent}%"
-  },
-  "购买 {paid} ATG + 赠送 {gift} ATG = 合计 {total} ATG": {
-    "en": "Purchased {paid} ATG + bonus {gift} ATG = {total} ATG total",
-    "ja": "購入 {paid} ATG + ボーナス {gift} ATG = 合計 {total} ATG",
-    "ru": "Покупка {paid} ATG + бонус {gift} ATG = всего {total} ATG",
-    "hi": "खरीदा {paid} ATG + बोनस {gift} ATG = कुल {total} ATG",
-    "ms": "Dibeli {paid} ATG + bonus {gift} ATG = jumlah {total} ATG",
-    "th": "ซื้อ {paid} ATG + โบนัส {gift} ATG = รวม {total} ATG"
   },
   "金额超出支持范围。": {
     "en": "Amount exceeds the supported range.",
@@ -1202,14 +1170,6 @@
     "ms": "Penerimaan dan pembayaran luar",
     "th": "การรับและจ่ายเงินภายนอก"
   },
-  "{available} / {total} 个账号可用": {
-    "en": "{available} of {total} accounts available",
-    "ja": "{total} 件中 {available} 件のアカウントが利用可能",
-    "ru": "Доступно аккаунтов: {available} из {total}",
-    "hi": "{total} में से {available} खाते उपलब्ध",
-    "ms": "{available} daripada {total} akaun tersedia",
-    "th": "มีบัญชีพร้อมใช้ {available} จาก {total} บัญชี"
-  },
   "编辑": {
     "en": "Edit",
     "ja": "編集",
@@ -1226,14 +1186,6 @@
     "ms": "Alih keluar",
     "th": "นำออก"
   },
-  "移除「{name}」后，账号将退出调度，已保存的授权凭据同时清除。": {
-    "en": "Removing “{name}” stops it from receiving requests and clears its saved credentials.",
-    "ja": "「{name}」を削除すると、リクエストの振り分けが停止され、保存済みの認証情報が消去されます。",
-    "ru": "После удаления «{name}» запросы на этот аккаунт прекратятся, а сохранённые данные авторизации будут удалены.",
-    "hi": "“{name}” को हटाने पर उसे अनुरोध मिलने बंद हो जाएँगे और सहेजे गए क्रेडेंशियल मिट जाएँगे।",
-    "ms": "Mengalih keluar “{name}” menghentikan permintaan kepadanya dan memadam bukti kelayakan yang disimpan.",
-    "th": "การนำ “{name}” ออกจะหยุดส่งคำขอไปยังบัญชีและล้างข้อมูลรับรองที่บันทึกไว้"
-  },
   "保存": {
     "en": "Save",
     "ja": "保存",
@@ -1249,22 +1201,6 @@
     "hi": "आपूर्तिकर्ता कनेक्शन",
     "ms": "Sambungan pembekal",
     "th": "การเชื่อมต่อผู้ให้บริการ"
-  },
-  "覆盖账号": {
-    "en": "Accounts covered",
-    "ja": "対象アカウント",
-    "ru": "Аккаунты в счёте",
-    "hi": "शामिल खाते",
-    "ms": "Akaun yang diliputi",
-    "th": "บัญชีที่ครอบคลุม"
-  },
-  "订阅账单编号": {
-    "en": "Subscription bill reference",
-    "ja": "サブスクリプション請求番号",
-    "ru": "Номер счёта за подписку",
-    "hi": "सदस्यता बिल का संदर्भ",
-    "ms": "Rujukan bil langganan",
-    "th": "เลขอ้างอิงบิลสมัครใช้บริการ"
   },
   "供应商引用（选择连接后自动带入）": {
     "en": "Supplier reference (filled from the connection)",

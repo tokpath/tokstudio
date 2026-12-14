@@ -80,29 +80,25 @@ function interpolate(text: string, values: TranslationValues): string {
   });
 }
 
-function systemText(key: string, locale: Locale, source: string, settlementCurrency?: string): string {
-  const text = dictionaries.get(locale)?.[key] || (locale === "zh" ? key : source);
-  if (!settlementCurrency || !key.includes("结算币种") || key === "结算币种（ISO 代码）") return text;
-  // Replace the catalog template before interpolation, preserving names and
-  // explicit original currencies supplied as values or authored text.
-  return text.replace(/结算币种|settlement currency|決済通貨|валют(?:а|ы|е|у|ой) расч[её]тов|निपटान मुद्रा|mata wang penyelesaian|สกุลเงินที่ใช้ชำระบัญชี/gi, settlementCurrency);
+function systemText(key: string, locale: Locale, source: string): string {
+  return dictionaries.get(locale)?.[key] || (locale === "zh" ? key : source);
 }
 
-export function translate(locale: Locale, source: string, values?: TranslationValues, settlementCurrency?: string): string {
+export function translate(locale: Locale, source: string, values?: TranslationValues): string {
   const entry = sources.has(source) ? source : reverseMessages.get(source);
-  if (entry) { const text = systemText(entry, locale, source, settlementCurrency); return values ? interpolate(text, values) : text; }
+  if (entry) { const text = systemText(entry, locale, source); return values ? interpolate(text, values) : text; }
   if (!values && source.length <= 20000) {
     const requirement = "仍有未满足事项：";
     const prefixes = [requirement, ...Array.from(dictionaries.values(), dictionary => dictionary[requirement]).filter(Boolean)];
     for (const prefix of prefixes) {
       if (source.startsWith(prefix)) {
         const items = source.slice(prefix.length).split(/；|\n/);
-        return systemText(requirement, locale, requirement, settlementCurrency) + items.map(item => translate(locale, item, undefined, settlementCurrency)).join("\n");
+        return systemText(requirement, locale, requirement) + items.map(item => translate(locale, item)).join("\n");
       }
     }
     for (const template of templates) {
       const match = source.match(template.expression);
-      if (match) return interpolate(systemText(template.source, locale, source, settlementCurrency), Object.fromEntries(template.keys.map((key, index) => [key, match[index + 1]])));
+      if (match) return interpolate(systemText(template.source, locale, source), Object.fromEntries(template.keys.map((key, index) => [key, match[index + 1]])));
     }
 
   }

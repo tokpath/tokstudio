@@ -10,10 +10,10 @@ import { useNavigationBlock } from "@/lib/navigation-guard";
 import type { Session } from "@/lib/contracts";
 
 const state = vi.hoisted(() => ({ path: "/workspace", session: undefined as Session | undefined, push: vi.fn(), prefetch: vi.fn() }));
-vi.mock("next/navigation", () => ({ usePathname: () => state.path, useRouter: () => ({ push: state.push, prefetch: state.prefetch }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => state.path, useSearchParams: () => new URLSearchParams(window.location.search), useRouter: () => ({ push: state.push, prefetch: state.prefetch }) }));
 vi.mock("./context", () => ({ useProduct: () => ({ session: state.session, reload: vi.fn() }) }));
 const customer: Session = { kind: "customer", customer: { id: "customer", email: "customer@example.test", display_name: "客户" }, brand: { id: "brand", name: "品牌", api_base_url: "https://brand.test/v1", theme: {} }, operator: { id: "operator", name: "经营方", kind: "platform", brand_id: "brand" } };
-const staff = (permissions: string[], kind: "platform" | "oem" | "channel" = "platform"): Extract<Session, { kind: "staff" }> => ({ kind: "staff", staff: { id: "staff", email: "staff@example.test", display_name: "负责人" }, workspaces: ["one", "two"].map(id => ({ operator: { id, name: `经营方 ${id}`, kind, brand_id: "brand" }, permissions, can_manage_monetary: false })) });
+const staff = (permissions: string[], kind: "platform" | "oem" | "channel" = "platform"): Extract<Session, { kind: "staff" }> => ({ kind: "staff", staff: { id: "staff", email: "staff@example.test", display_name: "负责人" }, workspaces: ["one", "two"].map(id => ({ operator: { id, name: `经营方 ${id}`, kind, brand_id: "brand" }, permissions })) });
 function Pending() { const blocked = useNavigationBlock(true); return blocked ? <p role="alert">业务操作尚待核实</p> : <p>正在核实</p>; }
 const clients: QueryClient[] = [];
 function mount(operatorID?: string, pending = false) {
@@ -33,20 +33,20 @@ function listResponse(label: string) {
 }
 afterEach(() => { cleanup(); clients.splice(0).forEach(cache => cache.clear()); vi.unstubAllGlobals(); state.push.mockReset(); state.prefetch.mockReset(); state.session = undefined; state.path = "/workspace"; window.history.replaceState(null, "", "/"); });
 
-it("places account and notifications in the sidebar tools and expands only the current task", () => {
+it("keeps only the current task tabs beside the content and account and alerts directly accessible", () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
   state.session = customer; state.path = "/workspace/buy"; mount();
   const business = screen.getByRole("navigation", { name: "工作台", exact: true });
   const tools = screen.getByRole("navigation", { name: "工作台工具", exact: true });
   expect(within(business).queryByRole("link", { name: "账号设置" })).toBeNull();
   expect(within(business).queryByRole("link", { name: "通知" })).toBeNull();
-  expect(within(tools).getByRole("link", { name: "账号与安全" }).getAttribute("href")).toBe("/workspace/account");
+  expect(within(business).getByRole("link", { name: "个人设置" }).getAttribute("href")).toBe("/workspace/account");
   expect(within(tools).getByRole("link", { name: "通知" }).getAttribute("href")).toBe("/workspace/notifications");
   expect(within(tools).getByRole("link", { name: "通知" }).textContent).toBe("通知");
-  const expanded = within(business).getByRole("navigation", { name: "ATG 余额内导航" });
-  expect(expanded.closest("aside")).not.toBeNull();
+  const expanded = screen.getByRole("navigation", { name: "资产内导航" });
+  expect(expanded.closest("aside")).toBeNull();
   expect(within(expanded).getAllByRole("link")).toHaveLength(4);
-  expect(within(business).queryByRole("navigation", { name: "模型与接入内导航" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "模型服务内导航" })).toBeNull();
 });
 
 it("shows the unread count on the customer notification bell", async () => {
@@ -66,7 +66,7 @@ it("warms the authenticated pool list used by the customer model directory", asy
   vi.stubGlobal("fetch", fetch);
   const { cache } = mount();
   const navigation = screen.getByRole("navigation", { name: "工作台", exact: true });
-  const directory = within(navigation).getByRole("link", { name: "模型与接入" });
+  const directory = within(navigation).getByRole("link", { name: "模型服务" });
   fireEvent.mouseEnter(directory);
   fireEvent.focus(directory);
   await waitFor(() => expect(cache.getQueryData(customerModelPools(customer).queryKey)).toEqual(pools));
@@ -76,36 +76,31 @@ it("warms the authenticated pool list used by the customer model directory", asy
 it("keeps operator notifications at the bottom of the sidebar, outside the settings group", () => {
   state.session = staff(["payments.read", "orders.read", "notifications.read", "providers.read"], "oem"); state.path = "/manage/one/payments"; mount("one");
   const business = screen.getByRole("navigation", { name: "工作台", exact: true });
-  const finance = within(business).getByRole("navigation", { name: "资金办理内导航" });
-  expect(within(finance).getAllByRole("link")).toHaveLength(2);
+  const finance = screen.getByRole("navigation", { name: "库存与收款内导航" });
+  expect(within(finance).getAllByRole("link").map(x=>x.textContent)).toEqual(["订单与收款","异常收款","登记供货","销售设置"]);
   expect(within(finance).getByRole("link", { name: "异常收款" }).getAttribute("aria-current")).toBe("page");
-  expect(within(business).queryByRole("link", { name: "订单与交付" })).toBeNull();
+  expect(within(business).queryByRole("link", { name: "订单与收款" })).toBeNull();
   expect(within(business).queryByRole("link", { name: "通知管理" })).toBeNull();
   const tools = screen.getByRole("navigation", { name: "工作台工具", exact: true });
   expect(within(tools).getByRole("link", { name: "通知管理" }).getAttribute("href")).toBe("/manage/one/notifications");
 });
 
-it("keeps settings collapsed on the notification page and pins the sidebar note", () => {
+it("presents notifications separately without unused settings tabs", () => {
   state.session = staff(["business-status.read", "staff.read", "notifications.read"]); state.path = "/manage/one/notifications"; mount("one");
   const business = screen.getByRole("navigation", { name: "工作台", exact: true });
-  const settings = within(business).getByRole("link", { name: "设置" });
-  expect(settings.getAttribute("aria-expanded")).toBe("false");
-  expect(within(business).queryByRole("navigation", { name: "设置内导航" })).toBeNull();
-  expect(screen.getByText("仅显示当前经营空间已授权的业务。").closest("div")?.className).toContain("mt-auto");
+  const settings=within(business).getByRole("link",{name:"组织与设置"});
+  expect(settings.getAttribute("aria-current")).toBe("location");
+  expect(screen.queryByRole("navigation",{name:"组织与设置内导航"})).toBeNull();
 });
 
-it("collapses an open operator group on a second click and expands it again", () => {
+it("keeps the selected task visible and gives every tab an address", () => {
   state.session = staff(["operators.read", "takeovers.read"]); state.path = "/manage/one/operators"; mount("one");
   const business = screen.getByRole("navigation", { name: "工作台", exact: true });
-  const group = within(business).getByRole("link", { name: "组织与合作" });
-  const items = within(business).getByRole("navigation", { name: "组织与合作内导航" });
+  const group = within(business).getByRole("link", { name: "组织与设置" });
+  const items = screen.getByRole("navigation", { name: "组织与设置内导航" });
   expect(within(items).getAllByRole("link").map(link => link.textContent)).toEqual(["下属经营方", "停业与接管"]);
-  fireEvent.click(group);
-  expect(within(business).queryByRole("navigation", { name: "组织与合作内导航" })).toBeNull();
-  expect(group.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(group);
-  expect(within(business).getByRole("navigation", { name: "组织与合作内导航" })).toBeTruthy();
-  expect(group.getAttribute("aria-expanded")).toBe("true");
+  expect(group.getAttribute("aria-current")).toBe("page");
+  expect(within(items).getByRole("link",{name:"停业与接管"}).getAttribute("href")).toBe("/manage/one/takeovers");
 });
 
 it("keeps platform-only resources and unauthorized notification tools out of a channel workspace", () => {
@@ -118,7 +113,7 @@ it("keeps platform-only resources and unauthorized notification tools out of a c
 
 it("retains the navigation guard for sidebar links and workspace switching", async () => {
   state.session = staff(["payments.read", "orders.read"],"oem"); state.path = "/manage/one/payments"; mount("one", true);
-  const navigation = screen.getByRole("navigation", { name: "工作台", exact: true });
+  const navigation = screen.getByRole("navigation", { name: "库存与收款内导航", exact: true });
   expect(fireEvent.click(within(navigation).getByRole("link", { name: "订单与收款" }))).toBe(false);
   await screen.findByRole("alert");
   fireEvent.change(screen.getByLabelText("经营空间", { exact: true }), { target: { value: "two" } });
@@ -151,7 +146,7 @@ it("warms the staff page once and reuses its data on navigation", async () => {
   state.session=staff(["branding.read","staff.read"]);
   operatorPath("branding");
   const view=mount("one");
-  const sidebar=within(screen.getByRole("navigation",{name:"工作台",exact:true}));
+  const sidebar=within(screen.getByRole("navigation",{name:"组织与设置内导航",exact:true}));
   const target=sidebar.getByRole("link",{name:"人员与权限"});
   fireEvent.focus(target);
   await waitFor(()=>expect(view.cache.isFetching({ queryKey:["resource"] })).toBe(0));
@@ -170,7 +165,7 @@ it("isolates warmed data by account, operator and effective permissions", async 
   state.session = first;
   operatorPath("branding");
   const view = mount("one");
-  const sidebar = within(screen.getByRole("navigation", { name: "工作台", exact: true }));
+  const sidebar = within(screen.getByRole("navigation", { name: "组织与设置内导航", exact: true }));
   fireEvent.mouseEnter(sidebar.getByRole("link", { name: "人员与权限" }));
   await waitFor(() => expect(view.cache.isFetching({ queryKey: ["resource"] })).toBe(0));
 

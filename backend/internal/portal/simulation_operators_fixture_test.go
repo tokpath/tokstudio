@@ -17,15 +17,11 @@ import (
 )
 
 // Synthetic roles and initial inventory. The browser registers real ATG transfers and exercises OEM and channel permissions.
-func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]any {
+func (f *testApp) seedOperatorSimulation(t *testing.T, model, direct string) map[string]any {
 	t.Helper()
 	ctx := context.Background()
 	platform, platformOwner := f.a.Installation.OperatorID, f.a.Installation.OwnerStaffID
-	models, err := f.a.Catalog.PublicCatalog(ctx, platform, time.Now())
-	if err != nil || len(models) == 0 {
-		t.Fatalf("operator simulation requires external model: %v", err)
-	}
-	model := models[0].ID
+	var err error
 	password := "simulation-operator-password"
 	d := ledger.MustDecimal
 	staff := func(actor, operator, email, name, role string) Staff {
@@ -55,6 +51,7 @@ func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]an
 		}
 		return out
 	}
+	directOwner := staff(platformOwner, direct, "sim-direct-owner@operator.test", "直属渠道负责人", "owner")
 	oem := create(platformOwner, platform, organization.OEM, "仿真山海 OEM")
 	oemOwner := staff(platformOwner, oem.Operator.ID, "sim-oem-owner@operator.test", "山海品牌负责人", "owner")
 	channel := create(oemOwner.ID, oem.Operator.ID, organization.Channel, "仿真星河渠道")
@@ -85,12 +82,14 @@ func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]an
 			t.Fatal(err)
 		}
 	}
-	state, err := f.a.Organization.GetBusinessStatus(ctx, nil, channel.Operator.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.a.Organization.SetBusinessStatus(ctx, nil, organization.SetBusinessStatusInput{ActorStaffID: channelOwner.ID, OperatorID: channel.Operator.ID, Feature: organization.Registration, Enabled: true, ExpectedVersion: state.Version, EvidenceReference: "synthetic existing customer registration"}, f.a); err != nil {
-		t.Fatal(err)
+	for _, target := range []struct{ owner, channel string }{{channelOwner.ID, channel.Operator.ID}, {spareOwner.ID, spare.Operator.ID}} {
+		state, err := f.a.Organization.GetBusinessStatus(ctx, nil, target.channel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.a.Organization.SetBusinessStatus(ctx, nil, organization.SetBusinessStatusInput{ActorStaffID: target.owner, OperatorID: target.channel, Feature: organization.Registration, Enabled: true, ExpectedVersion: state.Version, EvidenceReference: "synthetic existing customer registration"}, f.a); err != nil {
+			t.Fatal(err)
+		}
 	}
 	ch, err := f.a.Organization.BeginRegistration(ctx, nil, organization.RegistrationIntentRequest{BrandID: oem.Brand.ID, Email: "sim-channel-customer@operator.test", Password: "simulation-customer-password", InviteCode: channel.InviteCode})
 	if err != nil {
@@ -103,17 +102,13 @@ func (f *testApp) seedOperatorSimulation(t *testing.T, lab string) map[string]an
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.a.Ledger.IssueGrant(ctx, nil, ledger.GrantInput{
-		OperatorID: channel.Operator.ID, CustomerID: customer.Customer.ID, ActorID: channelOwner.ID,
-		BusinessKey: "operator-simulation-opening-credit", Reason: "synthetic opening credit for browser model usage",
-		Sources: []ledger.GrantSource{{Kind: "manual_gift", Amount: d("10")}}, EffectiveAt: now.Add(-time.Minute),
-	}); err != nil {
+	if _, err = f.a.Ledger.IssueCredit(ctx, nil, ledger.CreditInput{OperatorID: channel.Operator.ID, CustomerID: customer.Customer.ID, ActorID: channelOwner.ID, BusinessKey: "operator-simulation-opening-credit", Reason: "synthetic opening credit for browser model usage", Kind: "manual_gift", Amount: d("10")}); err != nil {
 		t.Fatal(err)
 	}
 	person := func(p Staff) map[string]any {
 		return map[string]any{"id": p.ID, "email": p.Email, "password": password}
 	}
-	return map[string]any{"origin": "http://operators.localhost:13003", "oem_id": oem.Operator.ID, "brand_id": oem.Brand.ID, "channel_id": channel.Operator.ID, "channel_code": channel.InviteCode, "other_channel_id": spare.Operator.ID, "model_id": model, "oem_owner": person(oemOwner), "channel_owner": person(channelOwner), "other_owner": person(spareOwner), "finance": person(finance), "support": person(support), "readonly": person(readonly), "customer": map[string]any{"id": customer.Customer.ID, "email": "sim-channel-customer@operator.test", "password": "simulation-customer-password"}}
+	return map[string]any{"origin": "http://operators.localhost:13003", "oem_id": oem.Operator.ID, "brand_id": oem.Brand.ID, "channel_id": channel.Operator.ID, "channel_code": channel.InviteCode, "other_channel_id": spare.Operator.ID, "other_invite": spare.InviteCode, "model_id": model, "direct_owner": person(directOwner), "oem_owner": person(oemOwner), "channel_owner": person(channelOwner), "other_owner": person(spareOwner), "finance": person(finance), "support": person(support), "readonly": person(readonly), "customer": map[string]any{"id": customer.Customer.ID, "email": "sim-channel-customer@operator.test", "password": "simulation-customer-password"}}
 }
 
 func TestPostgresIndependentChannelOwnerCannotCreateDescendantsOrExposeParentCustomerAuthority(t *testing.T) {

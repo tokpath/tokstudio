@@ -323,7 +323,11 @@ func TestCacheWriteResponsesStreamNeedsMeasuredOutput(t *testing.T) {
 	provider.OutputTokensExplicitZero = true
 	assertCacheUsage(t, stream.measure(t.Context(), nil, chunk, c, r), map[string]int64{"input": 9, "cache": 4, "cache_write": 7, "output": 0})
 	provider.Estimation = &schemas.TokenUsageEstimation{Completion: true}
-	assertCacheUsage(t, stream.measure(t.Context(), nil, chunk, c, r), nil)
+	partial := stream.measure(t.Context(), nil, chunk, c, r)
+	assertCacheUsage(t, partial, map[string]int64{"input": 9, "cache": 4, "cache_write": 7, "output": 0})
+	if len(partial.Omitted) != 1 || partial.Omitted[0] != "output" || partial.InputTokens != "20" {
+		t.Fatalf("estimated output must not erase verified input or appear as verified zero: %+v", partial)
+	}
 }
 
 func TestCacheWriteFallbackValidatesInputAndQuantity(t *testing.T) {

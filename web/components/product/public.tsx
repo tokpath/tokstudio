@@ -9,7 +9,7 @@ import { Empty, ErrorPanel, Heading, Loading } from "./shared";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "./customer-ui";
-import { PublicPoolModelCatalog } from "./customer-models";
+import { modelTerm,PublicPoolModelCatalog } from "./customer-models";
 import { PoolGroups } from "./customer-pool-picker";
 import { publicModelPools } from "./resource-page-query";
 
@@ -62,6 +62,12 @@ export function PublicHome() {
             </div>
             {pool.description && <p className="line-clamp-3 whitespace-pre-wrap text-sm leading-6 text-ink-secondary [overflow-wrap:anywhere]">{pool.description}</p>}
             {!!pool.models?.length && <p className="truncate font-mono text-xs text-ink-mute">{pool.models.slice(0,3).join(" · ")}</p>}
+            {pool.example&&!!pool.rates?.length&&<div className="mt-auto border-t border-hairline pt-2 text-xs leading-5 text-ink-secondary">
+              <span className="block truncate font-medium text-ink">{pool.example} · {t("基础单价")}</span>
+              {pool.rates.slice(0,2).map(rate=><p key={rate.component} className="flex flex-wrap justify-between gap-x-1">
+                <span>{modelTerm(rate.label||rate.component,t)}</span><span className="tabular-nums">{rate.amount_atg} ATG / {rate.per} {modelTerm(rate.unit,t)}</span>
+              </p>)}
+            </div>}
             <span className="mt-auto inline-flex items-center gap-2 pt-1 text-sm font-medium text-brand-emphasis">{t("查看池内模型")}{pool.models && <span className="tabular-nums">{pool.models.length}</span>}</span>
           </Link>
         }</PoolGroups>}

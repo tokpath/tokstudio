@@ -133,7 +133,7 @@ it("retries uncertain takeover preparation with the same channel and key",async(
  fireEvent.change(screen.getByLabelText("补充说明（可选）"),{target:{value:"商定接管客户"}});
  fireEvent.click(screen.getByRole("checkbox"));fireEvent.click(screen.getByRole("button",{name:"开始准备"}));
  await screen.findByRole("button",{name:"重试原操作"});
- expect((screen.getByRole("button",{name:"关闭办理面板"}) as HTMLButtonElement).disabled).toBe(true);
+ expect((screen.getByRole("button",{name:"关闭办理面板"}) as HTMLButtonElement).disabled).toBe(false);
  fireEvent.click(screen.getByRole("button",{name:"重试原操作"}));
  await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
  expect(submissions).toHaveLength(2);expect(submissions[0]).toEqual(submissions[1]);

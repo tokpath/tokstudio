@@ -41,18 +41,25 @@ func (b *Bifrost) direct(ctx context.Context, bc *schemas.BifrostContext, a Atte
 	if r.Stream {
 		stream, failure := client.PassthroughStream(bc, provider, req)
 		if failure != nil {
-			return executionFailure(out, failure)
+			return NormalizeBifrostFailure(a, r, out, failure)
 		}
 		return b.directStream(ctx, stream, a, r, emit, out)
 	}
 	res, failure := client.Passthrough(bc, provider, req)
 	if failure != nil {
-		return executionFailure(out, failure)
+		return NormalizeBifrostFailure(a, r, out, failure)
 	}
 	if res == nil {
 		return out, &UpstreamFailure{}
 	}
 	bad := res.StatusCode < 200 || res.StatusCode >= 300
+	if r.Operation == VideoDownload && !bad {
+		if len(res.Body) == 0 || json.Valid(res.Body) {
+			return out, &UpstreamFailure{}
+		}
+		out.Binary, out.ContentType, out.State = res.Body, "video/mp4", "completed"
+		return out, nil
+	}
 	if r.Operation == Speech && !bad && !json.Valid(res.Body) && len(res.Body) > 0 {
 		out.Binary = res.Body
 		out.ContentType = "audio/mpeg"
@@ -66,32 +73,52 @@ func (b *Bifrost) direct(ctx context.Context, bc *schemas.BifrostContext, a Atte
 		return out, nil
 	}
 	countImages := a.Capability.countsImages()
+	var meter directMeter
 	if !countImages {
-		meter := directMeter{}
 		meter.observe(res.Body)
-		out.Usage = meter.usage(a, r, res.PassthroughUsage)
 	}
 	if bad {
+		out.PartialUsage = usageInError(res.Body, res.PassthroughUsage)
+		out.Usage = meter.failedUsage(a, r, res.PassthroughUsage)
 		out.ProviderError, out.State = true, "failed"
 		return out, &UpstreamFailure{Status: res.StatusCode}
 	}
+	if r.Operation == Video || r.Operation == VideoRetrieve {
+		out.TaskID = gjson.GetBytes(res.Body, "id").String()
+		if out.TaskID == "" || a.TaskID != "" && a.TaskID != out.TaskID {
+			return out, &UpstreamFailure{}
+		}
+		switch gjson.GetBytes(res.Body, "status").String() {
+		case "failed", "cancelled", "canceled", "expired":
+			out.State, out.ProviderError, out.TaskFailed = "failed", true, true
+			out.Usage = failedVideoUsage(a, r, res.Body)
+			return out, &UpstreamFailure{}
+		}
+	}
 	output, err := directOutput(res.Body, a.PublicModel)
 	if err != nil {
+		out.Usage = meter.failedUsage(a, r, res.PassthroughUsage)
 		out.ProviderError = true
 		return out, err
+	}
+	if !countImages {
+		out.Usage = meter.usage(a, r, res.PassthroughUsage)
 	}
 	if countImages {
 		// A rejected envelope is not evidence of a delivered picture.
 		out.Usage = extractBilledUsage(output, a.Capability, r)
 	}
 	out.Output, out.State = output, "completed"
-	if r.Operation == Video {
-		out.TaskID = gjson.GetBytes(output, "id").String()
-		if out.TaskID == "" {
-			return out, &UpstreamFailure{}
-		}
+	if r.Operation == Video || r.Operation == VideoRetrieve {
 		if gjson.GetBytes(output, "status").String() != "completed" {
 			out.State = "submitted"
+			out.Usage = Usage{}
+		} else {
+			// Duration must come from the native completed response, never
+			// from the requested video length or a typed SDK default.
+			resolved := &schemas.BifrostVideoGenerationResponse{}
+			resolved.ExtraFields.RawResponse = json.RawMessage(res.Body)
+			out.Usage = extractBilledUsage(resolved, a.Capability, r)
 		}
 	}
 	if r.Operation.IsImage() && r.Async {
@@ -280,6 +307,12 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 			}
 			mapped = compact.Bytes()
 		}
+		if len(r.WebSocketInput) > 0 {
+			name := gjson.GetBytes(mapped, "type").String()
+			if name == "response.completed" || name == "response.incomplete" {
+				out.Output, out.ContentType = bytes.Clone(mapped), "application/json"
+			}
+		}
 		event := Event{Data: mapped, Type: kind}
 		if r.nativeProtocol == ProtocolGeminiGenerateContent {
 			event.NativeBody = mapped
@@ -299,19 +332,23 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 			continue
 		}
 		if chunk.BifrostError != nil {
-			out.Usage = meter.usage(a, r, sdk)
-			return executionFailure(out, chunk.BifrostError)
+			out.PartialUsage = usageInError(meter.raw, sdk)
+			out.Usage = meter.failedUsage(a, r, sdk)
+			return NormalizeBifrostFailure(a, r, out, chunk.BifrostError)
 		}
 		res := chunk.BifrostPassthroughResponse
 		if res == nil {
 			continue
 		}
-		if res.StatusCode >= 300 {
-			out.ProviderError, out.State = true, "failed"
-			return out, &UpstreamFailure{Status: res.StatusCode}
-		}
 		if res.PassthroughUsage != nil {
 			sdk = res.PassthroughUsage
+		}
+		if res.StatusCode >= 300 {
+			out.PartialUsage = usageInError(res.Body, sdk)
+			meter.observe(res.Body)
+			out.Usage = meter.failedUsage(a, r, sdk)
+			out.ProviderError, out.State = true, "failed"
+			return out, &UpstreamFailure{Status: res.StatusCode}
 		}
 		pending = append(pending, res.Body...)
 		if len(pending) > 32<<20 {
@@ -326,7 +363,7 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 				break
 			}
 			if err := send(pending[:i]); err != nil {
-				out.Usage = meter.usage(a, r, sdk)
+				out.Usage = meter.failedUsage(a, r, sdk)
 				out.ProviderError = errors.As(err, new(*UpstreamFailure))
 				return out, err
 			}
@@ -335,6 +372,8 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 	}
 	if len(pending) > 0 {
 		if err := send(pending); err != nil {
+			out.Usage = meter.failedUsage(a, r, sdk)
+			out.ProviderError = errors.As(err, new(*UpstreamFailure))
 			return out, err
 		}
 	}

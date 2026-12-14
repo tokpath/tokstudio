@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/tokpath/tokstudio/backend/internal/atg"
 	"maps"
 	"math/big"
 	"path"
@@ -70,11 +71,7 @@ func (a *Application) officialPoolPrices(ctx context.Context, store catalog.Comm
 	if err != nil || len(offers) == 0 {
 		return nil, err
 	}
-	settings, err := ledger.GetMonetary(ctx, store.DB)
-	if err != nil {
-		return nil, err
-	}
-	if settings.Status != "locked" || settings.AtgPerUnit.Sign() <= 0 || a.Payments == nil {
+	if a.Payments == nil {
 		return nil, nil
 	}
 	imageOffers, err := bifrostImagePricingOffers(ctx, store.DB, a.Installation.OperatorID, offers, models)
@@ -101,7 +98,7 @@ func (a *Application) officialPoolPrices(ctx context.Context, store catalog.Comm
 		}
 		rate, exists := fx[price.Currency]
 		if !exists {
-			rate, err = a.Payments.WithDB(store.DB).ReferenceExchangeRate(ctx, price.Currency, settings.Currency, cachedFX)
+			rate, err = a.Payments.WithDB(store.DB).ReferenceExchangeRate(ctx, price.Currency, "USD", cachedFX)
 			if err != nil && !errors.Is(err, payments.ErrQuoteUnavailable) {
 				return nil, err
 			}
@@ -110,7 +107,7 @@ func (a *Application) officialPoolPrices(ctx context.Context, store catalog.Comm
 		if rate.Sign() <= 0 {
 			continue
 		}
-		factor := new(big.Rat).Mul(rate.Rat(), settings.AtgPerUnit.Rat())
+		factor := new(big.Rat).Mul(rate.Rat(), big.NewRat(atg.PerUSD, 1))
 		price.FactorNumerator, price.FactorDenominator = factor.Num().String(), factor.Denom().String()
 		prices = append(prices, price)
 	}

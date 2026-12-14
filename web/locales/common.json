@@ -271,22 +271,6 @@
     "ms": "Ruang kerja mudah alih",
     "th": "พื้นที่ทำงานบนมือถือ"
   },
-  "仅显示当前经营空间已授权的业务。": {
-    "en": "Only authorized business functions in this workspace are shown.",
-    "ja": "この事業スペースで許可された業務のみ表示します。",
-    "ru": "Показаны только доступные функции текущего кабинета.",
-    "hi": "इस कार्यक्षेत्र में केवल अधिकृत व्यावसायिक कार्य दिखते हैं।",
-    "ms": "Hanya fungsi perniagaan yang dibenarkan dalam ruang kerja ini ditunjukkan.",
-    "th": "แสดงเฉพาะหน้าที่ธุรกิจที่ได้รับอนุญาตในพื้นที่ทำงานนี้"
-  },
-  "查看品牌网站": {
-    "en": "View brand website",
-    "ja": "ブランドサイトを見る",
-    "ru": "Открыть сайт бренда",
-    "hi": "ब्रांड वेबसाइट देखें",
-    "ms": "Lihat laman web jenama",
-    "th": "ดูเว็บไซต์แบรนด์"
-  },
   "查看接入指南": {
     "en": "View integration guide",
     "ja": "接続ガイドを見る",
@@ -294,22 +278,6 @@
     "hi": "एकीकरण मार्गदर्शिका देखें",
     "ms": "Lihat panduan integrasi",
     "th": "ดูคู่มือการเชื่อมต่อ"
-  },
-  "我的服务": {
-    "en": "My services",
-    "ja": "マイサービス",
-    "ru": "Мои услуги",
-    "hi": "मेरी सेवाएँ",
-    "ms": "Perkhidmatan saya",
-    "th": "บริการของฉัน"
-  },
-  "业务详情": {
-    "en": "Business details",
-    "ja": "業務詳細",
-    "ru": "Подробности операции",
-    "hi": "व्यावसायिक विवरण",
-    "ms": "Butiran perniagaan",
-    "th": "รายละเอียดธุรกิจ"
   },
   "通知": {
     "en": "Notifications",
@@ -983,14 +951,6 @@
     "ms": "Gambaran keseluruhan",
     "th": "ภาพรวม"
   },
-  "模型与接入": {
-    "en": "Models & integration",
-    "ja": "モデルと接続",
-    "ru": "Модели и подключение",
-    "hi": "मॉडल और एकीकरण",
-    "ms": "Model & integrasi",
-    "th": "โมเดลและการเชื่อมต่อ"
-  },
   "在线体验": {
     "en": "Playground",
     "ja": "オンライン体験",
@@ -998,14 +958,6 @@
     "hi": "प्लेग्राउंड",
     "ms": "Ruang ujian",
     "th": "พื้นที่ทดลอง"
-  },
-  "用量与账单": {
-    "en": "Usage & billing",
-    "ja": "使用量と請求",
-    "ru": "Расход и счета",
-    "hi": "उपयोग और बिलिंग",
-    "ms": "Penggunaan & pengebilan",
-    "th": "การใช้งานและการเรียกเก็บเงิน"
   },
   "调用账单": {
     "en": "Usage statements",
@@ -1103,14 +1055,6 @@
     "ms": "Akaun & keselamatan",
     "th": "บัญชีและความปลอดภัย"
   },
-  "通知与订阅，{count} 条未读": {
-    "en": "Notifications & subscriptions, {count} unread",
-    "ja": "通知と購読、未読 {count} 件",
-    "ru": "Уведомления и подписки, непрочитанных: {count}",
-    "hi": "सूचनाएँ और सदस्यताएँ, {count} अपठित",
-    "ms": "Pemberitahuan & langganan, {count} belum dibaca",
-    "th": "การแจ้งเตือนและการสมัครรับข้อมูล ยังไม่อ่าน {count} รายการ"
-  },
   "客户": {
     "en": "Customers",
     "ja": "顧客",
@@ -1134,14 +1078,6 @@
     "hi": "मॉडल मूल्य निर्धारण",
     "ms": "Harga model",
     "th": "ราคาโมเดล"
-  },
-  "营销与推广": {
-    "en": "Marketing & referrals",
-    "ja": "マーケティングと紹介",
-    "ru": "Маркетинг и продвижение",
-    "hi": "मार्केटिंग और रेफ़रल",
-    "ms": "Pemasaran & rujukan",
-    "th": "การตลาดและการแนะนำ"
   },
   "赠送与补偿": {
     "en": "Gifts & compensation",
@@ -1463,14 +1399,6 @@
     "ms": "Sumber kredit {id}",
     "th": "แหล่งเครดิต {id}"
   },
-  "通道材料 · {name}": {
-    "en": "Channel credentials · {name}",
-    "ja": "決済経路の設定資料 · {name}",
-    "ru": "Реквизиты платёжного канала · {name}",
-    "hi": "चैनल क्रेडेंशियल · {name}",
-    "ms": "Kelayakan saluran · {name}",
-    "th": "ข้อมูลรับรองช่องทาง · {name}"
-  },
   "本经营方 · {name}": {
     "en": "This operator · {name}",
     "ja": "現在の事業者 · {name}",
@@ -1478,22 +1406,6 @@
     "hi": "यह संचालक · {name}",
     "ms": "Pengendali ini · {name}",
     "th": "ผู้ดำเนินงานรายนี้ · {name}"
-  },
-  "{driver} · {asset} · 网络 {network} · 合约 {contract}": {
-    "en": "{driver} · {asset} · Network {network} · Contract {contract}",
-    "ja": "{driver} · {asset} · ネットワーク {network} · コントラクト {contract}",
-    "ru": "{driver} · {asset} · Сеть {network} · Контракт {contract}",
-    "hi": "{driver} · {asset} · नेटवर्क {network} · अनुबंध {contract}",
-    "ms": "{driver} · {asset} · Rangkaian {network} · Kontrak {contract}",
-    "th": "{driver} · {asset} · เครือข่าย {network} · สัญญา {contract}"
-  },
-  "{provider} · {amount} 结算币种 · 原开票方 {issuer}": {
-    "en": "{provider} · {amount} settlement currency · Original invoice issuer {issuer}",
-    "ja": "{provider} · {amount} 決済通貨 · 元の請求書発行者 {issuer}",
-    "ru": "{provider} · {amount} валюта расчётов · Первоначальный выставитель счёта {issuer}",
-    "hi": "{provider} · {amount} निपटान मुद्रा · मूल इनवॉइस जारीकर्ता {issuer}",
-    "ms": "{provider} · {amount} mata wang penyelesaian · Pengeluar invois asal {issuer}",
-    "th": "{provider} · {amount} สกุลเงินที่ใช้ชำระบัญชี · ผู้ออกใบกำกับเดิม {issuer}"
   },
   "供应商 {id} · {fingerprint}": {
     "en": "Provider {id} · {fingerprint}",
@@ -1503,22 +1415,6 @@
     "ms": "Penyedia {id} · {fingerprint}",
     "th": "ผู้ให้บริการ {id} · {fingerprint}"
   },
-  "请设置 TXT {name} = {value} 并确保有效 TLS": {
-    "en": "Set TXT {name} = {value} and ensure valid TLS",
-    "ja": "TXT {name} = {value} を設定し、有効な TLS を確認してください",
-    "ru": "Настройте TXT {name} = {value} и действующий TLS",
-    "hi": "TXT {name} = {value} सेट करें और वैध TLS सुनिश्चित करें",
-    "ms": "Tetapkan TXT {name} = {value} dan pastikan TLS sah",
-    "th": "ตั้งค่า TXT {name} = {value} และตรวจสอบให้แน่ใจว่า TLS ถูกต้อง"
-  },
-  "Logo已存入私有对象存储。请在主题Logo字段使用此地址并保存版本：{url}": {
-    "en": "The logo is stored privately. Enter this URL in the theme logo field and save the version: {url}",
-    "ja": "ロゴを非公開ストレージに保存しました。テーマのロゴ欄にこの URL を指定し、バージョンを保存してください：{url}",
-    "ru": "Логотип сохранён в закрытом хранилище. Укажите этот адрес в поле логотипа темы и сохраните версию: {url}",
-    "hi": "लोगो निजी रूप से संग्रहीत है। थीम के लोगो फ़ील्ड में यह URL दर्ज करें और संस्करण सहेजें: {url}",
-    "ms": "Logo disimpan secara peribadi. Masukkan URL ini dalam medan logo tema dan simpan versi: {url}",
-    "th": "เก็บโลโก้แบบส่วนตัวแล้ว ระบุ URL นี้ในช่องโลโก้ธีมและบันทึกเวอร์ชัน: {url}"
-  },
   "公开模型 {id} 已紧急停止受理新请求。已受理请求按原规则处理；可在模型目录查看状态。": {
     "en": "Public model {id} has stopped accepting new requests on an emergency basis. Accepted requests follow their original rules; check the model catalog for status.",
     "ja": "公開モデル {id} は緊急対応により新規リクエストの受付を停止しました。受理済みリクエストは元のルールで処理します。状態はモデル一覧で確認できます。",
@@ -1526,14 +1422,6 @@
     "hi": "सार्वजनिक मॉडल {id} ने आपात स्थिति में नए अनुरोध स्वीकार करना बंद किया है। स्वीकृत अनुरोध मूल नियमों का पालन करते हैं; स्थिति के लिए मॉडल कैटलॉग देखें।",
     "ms": "Model awam {id} telah berhenti menerima permintaan baharu atas dasar kecemasan. Permintaan yang diterima mengikut peraturan asal; semak status dalam katalog model.",
     "th": "โมเดลสาธารณะ {id} หยุดรับคำขอใหม่เป็นกรณีฉุกเฉินแล้ว คำขอที่รับแล้วเป็นไปตามกฎเดิม โปรดตรวจสอบสถานะในแค็ตตาล็อกโมเดล"
-  },
-  "当前值：{value}；状态：{status}。请核对经营资源与待办事项。": {
-    "en": "Current value: {value}; status: {status}. Review operating resources and pending tasks.",
-    "ja": "現在値：{value}、状態：{status}。経営資源と未処理の事項をご確認ください。",
-    "ru": "Текущее значение: {value}; статус: {status}. Проверьте ресурсы оператора и ожидающие задачи.",
-    "hi": "वर्तमान मान: {value}; स्थिति: {status}। परिचालन संसाधनों और लंबित कार्यों की समीक्षा करें।",
-    "ms": "Nilai semasa: {value}; status: {status}. Semak sumber operasi dan tugas tertunda.",
-    "th": "ค่าปัจจุบัน: {value}; สถานะ: {status} โปรดตรวจสอบทรัพยากรดำเนินงานและงานที่ค้าง"
   },
   "范围：{scope} / {id}；限制事项：{action}；复核期限：{date}。请在业务限制页面核查并记录处理决定。限制不会因超期自动解除；未处理时每小时提醒，逾期24小时升级给本经营方负责人。": {
     "en": "Scope: {scope} / {id}; restriction: {action}; review deadline: {date}. Review and record the decision on the business restrictions page. Restrictions do not expire automatically; unresolved cases trigger hourly reminders and escalate to this operator’s owner after 24 hours overdue.",

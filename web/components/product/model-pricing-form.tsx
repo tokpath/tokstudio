@@ -56,7 +56,7 @@ export function ModelPricingForm({ row, operatorID, operation, onBlockedChange }
   const { billingSchema, priceSchema } = pricingEditorSchemas(operation || { name: "model_pricing", path, label: "计费与价格", method: "POST", fields: [] }, operatorID);
   const locked = command.busy || command.unresolved;
   const timeError = command.error instanceof APIError && command.error.code === "effective_time_required";
-  useEffect(() => { onBlockedChange(locked); return () => onBlockedChange(false); }, [locked, onBlockedChange]);
+  useEffect(() => { onBlockedChange(command.busy); return () => onBlockedChange(false); }, [command.busy, onBlockedChange]);
 
   const profileKey = billingProfileIdentity(profile);
   const changedOperations = canEditBilling ? selected.filter(op => profileKey !== billingProfileIdentity(profiles[op])) : [];

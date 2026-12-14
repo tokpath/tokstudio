@@ -34,12 +34,7 @@ func TestPostgresMailTestUsesCurrentAccountBrandAndIdempotency(t *testing.T) {
 	u, _ := url.Parse(f.server.URL)
 	f.client.Jar.SetCookies(u, []*http.Cookie{{Name: "NEXT_LOCALE", Value: "ru", Path: "/"}})
 	op := f.a.Installation.OperatorID
-	status, out, _ := f.call(t, "POST", "/v1/auth/language", map[string]any{"operator_id": op, "language": "ru"}, "")
-	mustOK(t, status, out)
-	pref, err := f.a.Operations.Preferences(t.Context(), f.a.Installation.OwnerStaffID, op)
-	if err != nil || pref.Language != "ru" {
-		t.Fatal(pref, err)
-	}
+	var out map[string]any
 	path := "/v1/operators/" + op + "/mail/test"
 	status, page, _ := f.call(t, "GET", "/v1/operators/"+op+"/mail", nil, "")
 	mustOK(t, status, page)

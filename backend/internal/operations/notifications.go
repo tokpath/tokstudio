@@ -8,23 +8,21 @@ import (
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
-	"sort"
 	"strings"
 	"time"
 )
 
 type Notification struct {
-	ID          string     `json:"id"`
-	OperatorID  string     `json:"operator_id"`
-	RecipientID string     `json:"recipient_id"`
-	BusinessKey string     `json:"business_key"`
-	Category    string     `json:"category"`
-	Severity    string     `json:"severity"`
-	Title       string     `json:"title"`
-	Body        string     `json:"body"`
-	Reference   string     `json:"reference"`
-	EmailKey    string     `json:"-"`
+	ID          string `json:"id"`
+	OperatorID  string `json:"operator_id"`
+	RecipientID string `json:"recipient_id"`
+	BusinessKey string `json:"business_key"`
+	Category    string `json:"category"`
+	Severity    string `json:"severity"`
+	Title       string `json:"title"`
+	Body        string `json:"body"`
+	Reference   string `json:"reference"`
+
 	Fingerprint string     `json:"-"`
 	CreatedAt   time.Time  `json:"created_at"`
 	ReadAt      *time.Time `json:"read_at,omitempty"`
@@ -47,17 +45,6 @@ func systemNotificationNamespace(key string) string {
 	}
 	return ""
 }
-
-type Preference struct {
-	OperatorID  string    `gorm:"primaryKey" json:"operator_id"`
-	RecipientID string    `gorm:"primaryKey" json:"recipient_id"`
-	Marketing   bool      `json:"marketing"`
-	Language    string    `gorm:"default:zh" json:"language"`
-	UsageEmail  bool      `json:"usage_email"`
-	UpdatedAt   time.Time `json:"updated_at"`
-}
-
-func (Preference) TableName() string { return "operations_preferences" }
 
 // Emit is a trusted domain hook. User-facing announcements must use Announce.
 // Sensitive request content and credentials must never be passed into a notice.
@@ -88,7 +75,7 @@ func (s *Service) Emit(ctx context.Context, tx *gorm.DB, in Notification) (Notif
 		if e != nil {
 			return e
 		}
-		in.EmailKey = ""
+
 		in.ID = uuid.NewString()
 		in.Fingerprint = fp
 		in.CreatedAt = time.Now().UTC()
@@ -111,26 +98,6 @@ func (s *Service) Announce(ctx context.Context, actor string, in Notification) (
 		var e error
 		out, e = s.Emit(ctx, t, in)
 		return e
-	})
-	return out, e
-}
-func (s *Service) Preferences(ctx context.Context, actor, operator string) (Preference, error) {
-	out := Preference{OperatorID: operator, RecipientID: actor, UsageEmail: true}
-	e := s.within(ctx, nil, func(t *gorm.DB) error {
-		if _, e := s.self(ctx, t, actor, operator); e != nil {
-			return e
-		}
-		return t.Where("operator_id=? AND recipient_id=?", operator, actor).Limit(1).Find(&out).Error
-	})
-	return out, e
-}
-func (s *Service) SetPreferences(ctx context.Context, actor, operator string, marketing, usageEmail bool) (Preference, error) {
-	out := Preference{OperatorID: operator, RecipientID: actor, Marketing: marketing, UsageEmail: usageEmail, UpdatedAt: time.Now().UTC()}
-	e := s.within(ctx, nil, func(t *gorm.DB) error {
-		if _, e := s.self(ctx, t, actor, operator); e != nil {
-			return e
-		}
-		return t.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "operator_id"}, {Name: "recipient_id"}}, DoUpdates: clause.AssignmentColumns([]string{"marketing", "usage_email", "updated_at"})}).Create(&out).Error
 	})
 	return out, e
 }
@@ -202,17 +169,14 @@ type Delivery struct {
 	Attempts       int        `json:"attempts"`
 	ErrorCode      string     `json:"error_code,omitempty"`
 	AcceptedAt     *time.Time `json:"accepted_at,omitempty"`
-	NextAttemptAt  time.Time  `json:"next_attempt_at"`
-	LeaseUntil     *time.Time `json:"lease_until,omitempty"`
 }
 
 type ManagedNotification struct {
 	Notification
-	State         string     `json:"state"`
-	Attempts      int        `json:"attempts"`
-	ErrorCode     string     `json:"error_code,omitempty"`
-	AcceptedAt    *time.Time `json:"accepted_at,omitempty"`
-	NextAttemptAt time.Time  `json:"next_attempt_at"`
+	State      string     `json:"state"`
+	Attempts   int        `json:"attempts"`
+	ErrorCode  string     `json:"error_code,omitempty"`
+	AcceptedAt *time.Time `json:"accepted_at,omitempty"`
 }
 
 type NotificationNotice struct {
@@ -270,7 +234,7 @@ func (s *Service) ListNotificationGroups(ctx context.Context, actor, operator, c
 		}
 		filter, args := notificationListFilter(search, state)
 		var counts struct{ TotalCount, UnreadCount int }
-		if err := t.Raw("SELECT count(*) AS total_count,count(*) FILTER(WHERE n.read_at IS NULL) AS unread_count FROM operations_notifications n LEFT JOIN operations_deliveries d ON d.notification_id=n.id WHERE n.operator_id=? AND n.recipient_id=?"+filter, append([]any{operator, actor}, args...)...).Scan(&counts).Error; err != nil {
+		if err := t.Raw("SELECT count(*) AS total_count,count(*) FILTER(WHERE n.read_at IS NULL) AS unread_count FROM operations_notifications n  WHERE n.operator_id=? AND n.recipient_id=?"+filter, append([]any{operator, actor}, args...)...).Scan(&counts).Error; err != nil {
 			return err
 		}
 		personal = NotificationGroup{FilterSearch: search, FilterState: state, Kind: "personal", Key: "personal", Notices: []NotificationNotice{}, TotalCount: counts.TotalCount, UnreadCount: counts.UnreadCount}
@@ -289,7 +253,7 @@ func (s *Service) ListNotificationGroups(ctx context.Context, actor, operator, c
 		keys := []eventKey{}
 		eventSQL := `SELECT groups.*, first_notice.title, first_notice.body, first_notice.category FROM (
 SELECT n.business_key, MIN(n.created_at) AS created_at, COUNT(*) AS total_count, COUNT(*) FILTER (WHERE n.read_at IS NULL) AS unread_count
-FROM operations_notifications n LEFT JOIN operations_deliveries d ON d.notification_id=n.id
+FROM operations_notifications n
 WHERE n.operator_id=?` + filter + `
 GROUP BY n.business_key
 HAVING COUNT(*) FILTER (WHERE n.recipient_id<>?)>0
@@ -387,7 +351,7 @@ func notificationListFilter(search, state string) (string, []any) {
 	clause := " AND n.hidden_at IS NULL"
 	args := []any{}
 	if state != "" {
-		clause += " AND COALESCE(d.state,'suppressed')=?"
+		clause += " AND COALESCE(n.mail_state,'suppressed')=?"
 		args = append(args, state)
 	}
 	if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
@@ -402,9 +366,9 @@ func (s *Service) notificationNotices(t *gorm.DB, operator, where string, args [
 		CreatedAt                                                                                            time.Time
 		ReadAt                                                                                               *time.Time
 	}{}
-	query := `SELECT n.id, n.recipient_id, '' AS recipient_name, '' AS recipient_email, n.business_key, n.title, n.body, n.category, n.reference, n.created_at, n.read_at, COALESCE(d.state,'suppressed') AS state
+	query := `SELECT n.id, n.recipient_id, '' AS recipient_name, '' AS recipient_email, n.business_key, n.title, n.body, n.category, n.reference, n.created_at, n.read_at, COALESCE(n.mail_state,'suppressed') AS state
 FROM operations_notifications n
-LEFT JOIN operations_deliveries d ON d.notification_id=n.id
+
 WHERE n.operator_id=? AND ` + where
 	if err := t.Raw(query, append([]any{operator}, args...)...).Scan(&rows).Error; err != nil {
 		return nil, err
@@ -418,14 +382,6 @@ WHERE n.operator_id=? AND ` + where
 		out[i] = NotificationNotice{ID: row.ID, RecipientID: row.RecipientID, RecipientName: row.RecipientName, RecipientEmail: row.RecipientEmail, BusinessKey: row.BusinessKey, Title: row.Title, Body: row.Body, Category: row.Category, Reference: row.Reference, ReadStatus: status, State: row.State, CreatedAt: row.CreatedAt, SystemGenerated: systemNotificationNamespace(row.BusinessKey) != ""}
 	}
 	return out, nil
-}
-func sortNotificationNotices(notices []NotificationNotice) {
-	sort.SliceStable(notices, func(i, j int) bool {
-		if unread, other := notices[i].ReadStatus == "unread", notices[j].ReadStatus == "unread"; unread != other {
-			return unread
-		}
-		return notices[i].CreatedAt.After(notices[j].CreatedAt)
-	})
 }
 func (s *Service) ListOperatorNotifications(ctx context.Context, actor, operator, cursor, search, state string, limit int) ([]ManagedNotification, string, error) {
 	if limit < 1 || limit > 100 {
@@ -443,12 +399,12 @@ func (s *Service) ListOperatorNotifications(ctx context.Context, actor, operator
 		if e := s.require(ctx, t, actor, operator, "operations.manage"); e != nil {
 			return e
 		}
-		q := t.Table("operations_notifications n").Select("n.*,COALESCE(d.state,'suppressed') AS state,COALESCE(d.attempts,0) AS attempts,COALESCE(d.error_code,'in_app_only') AS error_code,d.accepted_at,COALESCE(d.next_attempt_at,n.created_at) AS next_attempt_at").Joins("LEFT JOIN operations_deliveries d ON d.notification_id=n.id").Where("n.operator_id=? AND n.hidden_at IS NULL", operator)
+		q := t.Table("operations_notifications n").Select("n.*,COALESCE(n.mail_state,'suppressed') AS state,COALESCE(n.mail_attempts,0) AS attempts,COALESCE(n.mail_error_code,'in_app_only') AS error_code,n.mail_accepted_at AS accepted_at").Where("n.operator_id=? AND n.hidden_at IS NULL", operator)
 		if cursor != "" {
 			q = q.Where("(n.created_at,n.id)<(?,?::uuid)", position.At, position.ID)
 		}
 		if state != "" {
-			q = q.Where("COALESCE(d.state,'suppressed')=?", state)
+			q = q.Where("COALESCE(n.mail_state,'suppressed')=?", state)
 		}
 		if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
 			q = q.Where("strpos(lower(n.title||' '||n.body||' '||n.reference),?)>0", term)
@@ -468,16 +424,12 @@ func (s *Service) ListOperatorNotifications(ctx context.Context, actor, operator
 	return out, next, nil
 }
 
-// RunNotifications uses at-least-once SMTP submission. A server can accept DATA
-// before the worker crashes; stable Message-ID helps clients deduplicate, but
-// accepted is deliberately never reported as delivered or read.
+// GetDelivery reads a historical mail outcome, or the in-app default.
 func (s *Service) GetDelivery(ctx context.Context, tx *gorm.DB, notificationID string) (Delivery, error) {
 	var out Delivery
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
 		return t.Table("operations_notifications n").
-			Select("n.id AS notification_id,COALESCE(d.state,'suppressed') AS state,COALESCE(d.attempts,0) AS attempts,COALESCE(d.error_code,'in_app_only') AS error_code,d.accepted_at,COALESCE(d.next_attempt_at,n.created_at) AS next_attempt_at,d.lease_until").
-			Joins("LEFT JOIN operations_deliveries d ON d.notification_id=n.id").
-			Where("n.id=? AND (d.notification_id IS NOT NULL OR n.email_key='')", notificationID).Take(&out).Error
+			Select("n.id AS notification_id,COALESCE(n.mail_state,'suppressed') AS state,COALESCE(n.mail_attempts,0) AS attempts,COALESCE(n.mail_error_code,'in_app_only') AS error_code,n.mail_accepted_at AS accepted_at").Where("n.id=?", notificationID).Take(&out).Error
 	})
 	return out, e
 }

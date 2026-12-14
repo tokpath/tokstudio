@@ -33,7 +33,7 @@ import { arrivingListState,isForeignResourceList,resourceListPage,updateResource
 import { FieldHelp } from "./field-help";
 import { businessFieldHelp } from "./business-field-help";
 import { readableResourceValue,resourceColumnVisible } from "@/lib/resource-presentation";
-import { OperatorNotificationGroups } from "./operator-notifications";
+import { notificationMailLabel, OperatorNotificationGroups } from "./operator-notifications";
 import { resourcePageQuery,resourceViewerKey } from "./resource-page-query";
 import { isAuditList,requestStatuses } from "./request-audit";
 
@@ -225,6 +225,7 @@ function recordStatusLabels(resource: string) {
   return undefined;
 }
 export function resourceFilterStatusLabel(resource: string, status: string): string {
+  if (resource === "notifications") return notificationMailLabel(status) || status;
   if (resource === "pricing" && status === "not_listed") return "尚未上架";
   if (["invoices","procurement-invoices"].includes(resource) && invoiceStatusLabels[status]) return invoiceStatusLabels[status];
   if (resource === "customers" && status === "suspended") return "已暂停账号";
@@ -400,7 +401,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
           {modelSection && supplierModelPagination}
         </section>;
       })}
-    </div> : resourceName === "notifications" && operatorID ? <OperatorNotificationGroups operatorID={operatorID} page={{ ...page, items: rows }} showEvents={recordKind !== "personal"} onRetry={noticeID => { const operation = page.row_operations.find(item => item.name === "retry"); if (operation) selectOperation(operation, { id: noticeID, values: {} }); }} /> : layout === "cards" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <Card key={row.id} className="min-w-0">
+    </div> : resourceName === "notifications" && operatorID ? <OperatorNotificationGroups operatorID={operatorID} page={{ ...page, items: rows }} showEvents={recordKind !== "personal"} /> : layout === "cards" ? <div className="grid gap-4 xl:grid-cols-2">{rows.map(row => <Card key={row.id} className="min-w-0">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold">{recordTitle(row, resourceName, locale)}

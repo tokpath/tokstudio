@@ -222,12 +222,11 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		p["columns"] = []gin.H{col("recipient_id", "收件人", "text"), col("category", "通知类别", "text"), col("state", "邮件状态", "status"), col("read_status", "阅读状态", "status"), col("created_at", "发送时间", "datetime")}
 		readAll := operation{Name: "read_all", Label: "全部标为已读", Method: "POST", Path: base + "/read-all", Fields: []field{}, Description: "只把发给你的未读通知标成已读。发给其他人的通知不会改变。", Confirmation: "确认把发给你的未读通知全部标为已读？"}
 		p["operations"] = []operation{{Name: "announce", Label: "发送站内通知", Method: "POST", Path: base, Fields: []field{jsonField("收件人、通知类别、标题和正文")}}, readAll}
-		p["row_operations"] = []operation{{Name: "read", Label: "标为已读", Method: "POST", Path: base + "/{id}/read", Fields: []field{}}, {Name: "retry", Label: "重试原通知", Method: "POST", Path: base + "/{id}/retry", Fields: []field{}}}
+		p["row_operations"] = []operation{{Name: "read", Label: "标为已读", Method: "POST", Path: base + "/{id}/read", Fields: []field{}}}
 		if a.Organization.RequirePermission(ctx, nil, actor, op.ID, "operations.manage") != nil {
 			p["title"] = "我的通知"
 			p["description"] = "查看发给本人的业务通知。可以一次全部标为已读，也可以逐条标为已读。"
 			p["operations"] = []operation{readAll}
-			p["row_operations"] = []operation{{Name: "read", Label: "标为已读", Method: "POST", Path: base + "/{id}/read", Fields: []field{}}}
 		}
 
 	case "exports":

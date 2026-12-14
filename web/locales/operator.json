@@ -15,37 +15,45 @@
     "ms": "Dalam aplikasi",
     "th": "ในแอป"
   },
-  "邮件尚未发送": {
-    "en": "Email not sent yet",
-    "ja": "メールは未送信",
-    "ru": "Письмо ещё не отправлено",
-    "hi": "ईमेल अभी नहीं भेजा गया",
-    "ms": "E-mel belum dihantar",
-    "th": "ยังไม่ส่งอีเมล"
+  "历史邮件曾待发送": {
+    "en": "Past email queued",
+    "ja": "過去のメールは送信待ちでした",
+    "ru": "Письмо было в очереди",
+    "hi": "पुराना ईमेल कतार में था",
+    "ms": "E-mel dahulu dalam giliran",
+    "th": "อีเมลเดิมอยู่ในคิว"
   },
-  "邮件正在发送": {
-    "en": "Email is being sent",
-    "ja": "メールを送信中",
-    "ru": "Письмо отправляется",
-    "hi": "ईमेल भेजा जा रहा है",
-    "ms": "E-mel sedang dihantar",
-    "th": "กำลังส่งอีเมล"
+  "历史邮件曾在发送中": {
+    "en": "Past email in progress at migration",
+    "ja": "移行時に送信中のメール",
+    "ru": "При переносе письмо отправлялось",
+    "hi": "डेटा स्थानांतरण के समय ईमेल भेजा जा रहा था",
+    "ms": "E-mel sedang dihantar semasa migrasi",
+    "th": "อีเมลกำลังส่งขณะย้ายข้อมูล"
   },
-  "邮件已交给发送服务": {
-    "en": "Email was handed to the mail service",
-    "ja": "メールは送信サービスに渡しました",
-    "ru": "Письмо передано почтовой службе",
-    "hi": "ईमेल मेल सेवा को सौंपा गया",
-    "ms": "E-mel diserahkan kepada perkhidmatan mel",
-    "th": "ส่งอีเมลให้บริการส่งแล้ว"
+  "历史邮件已提交": {
+    "en": "Past email submitted",
+    "ja": "過去のメールは送信サービスに提出済み",
+    "ru": "Письмо было передано для отправки",
+    "hi": "पुराना ईमेल सेवा को सौंपा गया",
+    "ms": "E-mel terdahulu telah diserahkan",
+    "th": "ส่งอีเมลเดิมให้ผู้ให้บริการแล้ว"
   },
-  "邮件发送需要处理": {
-    "en": "Email delivery needs attention",
-    "ja": "メール送信に対応が必要",
-    "ru": "Отправка письма требует внимания",
-    "hi": "ईमेल डिलीवरी पर ध्यान आवश्यक है",
-    "ms": "Penghantaran e-mel memerlukan perhatian",
-    "th": "การส่งอีเมลต้องได้รับการจัดการ"
+  "历史邮件发送异常": {
+    "en": "Past email delivery issue",
+    "ja": "過去のメール送信エラー",
+    "ru": "Ошибка отправки письма в прошлом",
+    "hi": "पुराने ईमेल को भेजने में समस्या",
+    "ms": "Masalah penghantaran e-mel terdahulu",
+    "th": "การส่งอีเมลเดิมมีปัญหา"
+  },
+  "仅发站内信": {
+    "en": "In-app only",
+    "ja": "サイト内通知のみ",
+    "ru": "Только в приложении",
+    "hi": "केवल ऐप में",
+    "ms": "Dalam aplikasi sahaja",
+    "th": "เฉพาะในระบบ"
   },
   "发给我的通知": {
     "en": "Notices to me",

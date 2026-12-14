@@ -436,6 +436,27 @@ test('automatic login and managed staff onboarding do not require an upfront ide
   assert.ok(document.paths['/v1/auth/staff-password'].post);
 });
 
+test('active operator actions match model controls, private receipts and in-app notices',()=>{
+  const availability = operation('catalog/{id}/availability');
+  assert.equal(availability['x-required-permission'], 'catalog.manage');
+  assert.equal(availability['x-platform-only'],true);
+  assert.deepEqual(body('catalog/{id}/availability').required, ['enabled','expected_version']);
+  assert.equal(body('model-pools').properties.rename_group.default, false);
+  const evidence = operation('evidence/{id}/content','get');
+  assert.equal(evidence['x-required-permission'],'payments.manage');
+  assert.deepEqual(evidence.security,[{BrowserSession:[]}]);
+  for (const type of ['application/pdf','image/png','image/jpeg']) {
+    assert.equal(evidence.responses['200'].content[type].schema.contentEncoding,'binary');
+  }
+  assert.ok(operation('evidence').requestBody.content['multipart/form-data']);
+  assert.equal(operation('evidence','get'),undefined);
+  for (const path of ['assets','notifications/{id}/retry']) {
+    assert.equal(document.paths['/v1/operators/{operatorId}/'+path],undefined);
+  }
+  assert.ok(operation('notifications/{id}/read'));
+  assert.ok(operation('notifications/read-all'));
+});
+
 test('contracts remain private multipart uploads',()=>{
   assert.ok(operation('contracts').requestBody.content['multipart/form-data']);
   assert.ok(operation('contracts/{id}/content', 'get').security.length);

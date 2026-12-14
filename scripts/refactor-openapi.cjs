@@ -277,7 +277,10 @@ brandingReferences.parameters.push(query('q','Search actual target name or ID; a
 schemas.OperatorContext=obj({subject:ref('Entity'),subject_operations:array(ref('Operation')),sections:array(obj({resource:str,title:str,page:ref('ResourcePage'),filters:obj({statuses:array(str),units:array(str)},[]),manual_kol_granted_at:{...timestamp,description:'Manual KOL qualification effective time in the scoped customer promotion section.'}},['resource','title','page'])),next_actions:array(str)},['subject','sections','next_actions']);
 for(const kind of ['customer']){const op=add('get',`/v1/operators/{operatorId}/${kind}-context/{id}`,'Exact permission-scoped '+kind+' workspace','OperatorContext');op.parameters.push(query('section','One returned section to paginate'+(kind==='customer'?' or filter. Required with cursor or filters.':'')),query('cursor','Previous next_cursor for this section with the same filters'));if(kind==='customer')op.parameters.push(query('q','Case-insensitive literal search of visible section fields, up to 200 characters'),query('status','Status value offered by the section'),query('unit','Asset unit offered by the assets section'),{...query('from','Inclusive lower bound on the section date'),schema:{type:'string',format:'date-time'}},{...query('to','Exclusive upper bound on the section date'),schema:{type:'string',format:'date-time'}});}
 const contractFile=add('get','/v1/operators/{operatorId}/contracts/{id}/content','Download a private cooperation contract visible to this supplier or associated buyer',{});contractFile.responses['200'].content={'application/octet-stream':{schema:{type:'string',contentEncoding:'binary'}}};
-const resources=['overview','customers','pricing','ledger','assets','operators','contracts','procurement-invoices','takeovers','exits','branding','domains','channel-themes','staff','restrictions','notifications','business-status','invoices','reports','exports','providers','catalog','routes','requests','jobs','mail','bifrost','supplier-costs','evidence'];
+const evidenceFile=add('get','/v1/operators/{operatorId}/evidence/{id}/content','Download an uploaded payment receipt belonging to this operator',{},null,'browser',{'x-required-permission':'payments.manage'});
+evidenceFile.parameters.find(param=>param.name==='id').schema=uuid;
+evidenceFile.responses['200'].content=Object.fromEntries(['application/pdf','image/png','image/jpeg'].map(type=>[type,{schema:{type:'string',contentEncoding:'binary'}}]));
+const resources=['overview','customers','pricing','ledger','operators','contracts','procurement-invoices','takeovers','exits','branding','domains','channel-themes','staff','restrictions','notifications','business-status','invoices','reports','exports','providers','catalog','routes','requests','jobs','mail','bifrost','supplier-costs'];
 for(const resource of resources){const op=add('get',`/v1/operators/{operatorId}/${resource}`,'Read exact operator '+resource+' workspace','ResourcePage');op.description='Requires authenticated staff membership and the domain permission for this exact operator. Allowed operations, explicit typed fields and row actions are returned by the workspace; no generic writable table API exists.';op.parameters.push(query('cursor','Opaque page cursor'),query('q','Server-side search only when the response declares search_supported; matching occurs within the authorized scope before pagination.'),query('status','Exact business status only when the response declares status_supported; applied in the authorized scope before pagination.'),query('view','Only workspace-provided view values are accepted.'))}
 const requestReview = paths['/v1/operators/{operatorId}/requests'].get;
 paths['/v1/operators/{operatorId}/overview'].get.description += ' A reports.summary grant permits only active customer and listed pool counts. Pending business counts in the full overview follow the permissions of their source resource.';
@@ -525,10 +528,15 @@ const buyerFilter={...query('buyer_id','Include the grant to this direct child o
 const poolPage=add('get',poolsPath,'List the model pools visible to this operator',collection('ModelPool'),null,'browser',poolRead);
 poolPage.parameters.push(poolFilter,buyerFilter,query('q','Search pool or model name.'),query('cursor','Next page cursor.'));
 add('get',poolPath,'Read a visible pool’s description and publication state','ModelPool',null,'browser',poolRead).parameters.push(buyerFilter);
+add('post',setupBase+'catalog/{id}/availability','Open a routed model for use or close it without archiving', 'CommandResult', obj({
+  enabled:bool,expected_version:{...integer,description:'Current version of the public model, not the archive version.'},
+},['enabled','expected_version']),'browser',setupAccess);
 const poolName={...str,minLength:1,maxLength:200};
 const poolDescription={...str,maxLength:1000,description:'Plain text displayed to customers when selecting a pool. An empty string clears it.'};
 add('post',poolsPath,'Create or edit a pool’s name and description','ModelPool',obj({
-  id:uuid,name:poolName,description:poolDescription,group_name:{...str,maxLength:80},forwarding:{enum:['direct','standard']},expected_version:integer,
+  id:uuid,name:poolName,description:poolDescription,group_name:{...str,maxLength:80},
+  rename_group:{type:'boolean',default:false,description:'Rename the existing group for every member pool. Requires an existing pool and an unused, nonempty group_name. By default only this pool moves.'},
+  forwarding:{enum:['direct','standard']},expected_version:integer,
 },['name']),'browser',setupAccess);
 const copyPool=add('post',poolPath+'/copy','Create a pool with the source pool’s current technical configuration','ModelPool',obj({
   name:poolName,description:poolDescription,

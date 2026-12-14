@@ -3255,14 +3255,6 @@
     "ms": "Percubaan seterusnya",
     "th": "การพยายามครั้งถัดไป"
   },
-  "重试原通知": {
-    "en": "Retry original notification",
-    "ja": "元の通知を再試行",
-    "ru": "Повторить исходное уведомление",
-    "hi": "मूल सूचना का फिर प्रयास करें",
-    "ms": "Cuba semula pemberitahuan asal",
-    "th": "ลองส่งการแจ้งเตือนเดิมอีกครั้ง"
-  },
   "已核实的外部收款。兑换码不在账本或办理页展示。": {
     "en": "Verified external receipt. Redeemable codes are not shown in the ledger or processing pages.",
     "ja": "確認済みの外部入金です。引換コードは台帳や処理画面に表示しません。",

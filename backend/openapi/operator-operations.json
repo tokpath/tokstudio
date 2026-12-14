@@ -1019,18 +1019,6 @@
   {
     "resource": "notifications",
     "confirmation": "",
-    "description": "",
-    "fields": [],
-    "include_version": false,
-    "label": "重试原通知",
-    "method": "POST",
-    "name": "retry",
-    "path": "/v1/operators/{operatorId}/notifications/{id}/retry",
-    "permission": "operations.manage"
-  },
-  {
-    "resource": "notifications",
-    "confirmation": "",
     "description": "只把当前操作员自己收到的这一条标成已读。",
     "fields": [],
     "include_version": false,

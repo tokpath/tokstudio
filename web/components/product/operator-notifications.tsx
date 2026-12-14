@@ -5,7 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { request } from "@/lib/api-client";
 import { X } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CommandResultSchema, ResourcePageSchema, type Entity, type JSONValue, type Operation } from "@/lib/contracts";
+import { CommandResultSchema, ResourcePageSchema, type Entity, type JSONValue } from "@/lib/contracts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, ErrorPanel, Loading, Status, When, useCommand } from "./shared";
@@ -24,8 +24,8 @@ function noticesOf(row: Entity): Notice[] {
   });
 }
 function copy(system: boolean, value: string, t: (source: string) => string) { return system ? t(value) : value; }
-function mailLabel(state: string) {
-  return ({ pending: "邮件尚未发送", processing: "邮件正在发送", accepted: "邮件已交给发送服务", needs_attention: "邮件发送需要处理" } as Record<string, string>)[state];
+export function notificationMailLabel(state: string) {
+  return ({ pending: "历史邮件曾待发送", processing: "历史邮件曾在发送中", accepted: "历史邮件已提交", needs_attention: "历史邮件发送异常", suppressed: "仅发站内信" } as Record<string, string>)[state];
 }
 
 function MarkRead({ operatorID, noticeID, onRead }: { operatorID: string; noticeID: string; onRead: () => void }) {
@@ -47,7 +47,7 @@ function MarkAllRead({ operatorID, onRead }: { operatorID: string; onRead: () =>
   </>;
 }
 
-export function OperatorNotificationGroups({ page, operatorID, showEvents = true, onRetry }: { page: { items: Entity[]; row_operations: Operation[] }; operatorID?: string; showEvents?: boolean; onRetry: (noticeID: string) => void }) {
+export function OperatorNotificationGroups({ page, operatorID, showEvents = true }: { page: { items: Entity[] }; operatorID?: string; showEvents?: boolean }) {
   const { t } = useI18n();
   const [openID, setOpenID] = useState<string>();
   const [marked, setMarked] = useState<Record<string, string>>({});
@@ -56,7 +56,6 @@ export function OperatorNotificationGroups({ page, operatorID, showEvents = true
   const open = page.items.find(item => item.id === openID);
   const personal = page.items.find(item => item.values.record_kind === "personal");
   const events = page.items.filter(item => item.values.record_kind === "event");
-  const retry = page.row_operations.some(operation => operation.name === "retry");
   const details = useInfiniteQuery({
     queryKey: ["notification-details", operatorID, openID, open?.values.filter_search, open?.values.filter_state], enabled: !!operatorID && !!openID,
     initialPageParam: "", queryFn: ({ pageParam }) => request(`/api/v1/operators/${encodeURIComponent(operatorID!)}/notifications/notices?${new URLSearchParams({ group: openID!, q: open ? text(open.values.filter_search) : "", status: open ? text(open.values.filter_state) : "", ...(pageParam ? { cursor: pageParam } : {}) })}`, ResourcePageSchema),
@@ -82,8 +81,8 @@ export function OperatorNotificationGroups({ page, operatorID, showEvents = true
           {event && <p className="mb-6 whitespace-pre-wrap text-sm leading-7 text-ink-secondary">{copy(open?.values.system_generated === true, text(open?.values.body), t)}</p>}
           {!event && personal && operatorID && unreadOf(personal) > 0 && <div className="mb-6"><MarkAllRead operatorID={operatorID} onRead={() => setAllRead(true)} /></div>}
           <div className="space-y-3">{details.isPending && <Loading />}{details.isError && <ErrorPanel error={details.error} retry={() => void details.refetch()} />}{selected.map(notice => {
-            const mailStatus = mailLabel(notice.state);
-            return <div key={notice.id} className="rounded-control border border-hairline p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-medium">{event ? (notice.recipient_name || notice.recipient_email || notice.recipient_id) : copy(notice.system_generated, notice.title, t)}</h3>{event && notice.recipient_email && <p className="mt-1 text-xs text-ink-mute">{notice.recipient_email}</p>}{!event && <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-ink-secondary">{copy(notice.system_generated, notice.body, t)}</p>}</div><div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-ink-mute">{t("站内")}</span><Status value={notice.read_status} />{mailStatus && <span className="text-ink-secondary">{t(mailStatus)}</span>}</div></div><div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-mute"><When value={notice.created_at} />{!event && operatorID && notice.read_status === "unread" && <MarkRead operatorID={operatorID} noticeID={notice.id} onRead={() => setMarked(current => ({ ...current, [notice.id]: openID! }))} />}{retry && notice.state === "needs_attention" && <Button size="sm" variant="outline" onClick={() => onRetry(notice.id)}>{t("重试原通知")}</Button>}</div></div>;
+            const mailStatus = notice.state === "suppressed" ? undefined : notificationMailLabel(notice.state);
+            return <div key={notice.id} className="rounded-control border border-hairline p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-medium">{event ? (notice.recipient_name || notice.recipient_email || notice.recipient_id) : copy(notice.system_generated, notice.title, t)}</h3>{event && notice.recipient_email && <p className="mt-1 text-xs text-ink-mute">{notice.recipient_email}</p>}{!event && <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-ink-secondary">{copy(notice.system_generated, notice.body, t)}</p>}</div><div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-ink-mute">{t("站内")}</span><Status value={notice.read_status} />{mailStatus && <span className="text-ink-secondary">{t(mailStatus)}</span>}</div></div><div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-mute"><When value={notice.created_at} />{!event && operatorID && notice.read_status === "unread" && <MarkRead operatorID={operatorID} noticeID={notice.id} onRead={() => setMarked(current => ({ ...current, [notice.id]: openID! }))} />}</div></div>;
           })}{details.isSuccess && !selected.length && <Empty title={event ? t("这次通知没有收件人") : t("还没有发给你的通知")} />}{details.hasNextPage && <Button variant="outline" disabled={details.isFetchingNextPage} onClick={() => void details.fetchNextPage()}>{t("加载更多")}</Button>}</div>
         </Dialog.Content>
       </Dialog.Portal>

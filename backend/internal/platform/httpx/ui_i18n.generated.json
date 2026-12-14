@@ -3338,6 +3338,15 @@
     "Notis ini tidak memerlukan kelulusan platform. OEM kekal bertanggungjawab terhadap pelanggan dan saluran bawahannya.",
     "ประกาศนี้ไม่ต้องได้รับอนุมัติจากแพลตฟอร์ม OEM ยังคงรับผิดชอบต่อลูกค้าและช่องทางย่อยของตน"
   ],
+  "仅发站内信": [
+    "仅发站内信",
+    "In-app only",
+    "サイト内通知のみ",
+    "Только в приложении",
+    "केवल ऐप में",
+    "Dalam aplikasi sahaja",
+    "เฉพาะในระบบ"
+  ],
   "仅告知平台，不申请退款或接管。营业设置和客户、下属渠道的存量责任由本 OEM 自行处理。": [
     "仅告知平台，不申请退款或接管。营业设置和客户、下属渠道的存量责任由本 OEM 自行处理。",
     "This only notifies the platform. The OEM handles its business settings, customers and channels; it does not request a refund or takeover.",
@@ -7063,6 +7072,42 @@
     "पिछले रिफ़ंड",
     "Bayaran balik terdahulu",
     "ประวัติการคืนเงิน"
+  ],
+  "历史邮件发送异常": [
+    "历史邮件发送异常",
+    "Past email delivery issue",
+    "過去のメール送信エラー",
+    "Ошибка отправки письма в прошлом",
+    "पुराने ईमेल को भेजने में समस्या",
+    "Masalah penghantaran e-mel terdahulu",
+    "การส่งอีเมลเดิมมีปัญหา"
+  ],
+  "历史邮件已提交": [
+    "历史邮件已提交",
+    "Past email submitted",
+    "過去のメールは送信サービスに提出済み",
+    "Письмо было передано для отправки",
+    "पुराना ईमेल सेवा को सौंपा गया",
+    "E-mel terdahulu telah diserahkan",
+    "ส่งอีเมลเดิมให้ผู้ให้บริการแล้ว"
+  ],
+  "历史邮件曾在发送中": [
+    "历史邮件曾在发送中",
+    "Past email in progress at migration",
+    "移行時に送信中のメール",
+    "При переносе письмо отправлялось",
+    "डेटा स्थानांतरण के समय ईमेल भेजा जा रहा था",
+    "E-mel sedang dihantar semasa migrasi",
+    "อีเมลกำลังส่งขณะย้ายข้อมูล"
+  ],
+  "历史邮件曾待发送": [
+    "历史邮件曾待发送",
+    "Past email queued",
+    "過去のメールは送信待ちでした",
+    "Письмо было в очереди",
+    "पुराना ईमेल कतार में था",
+    "E-mel dahulu dalam giliran",
+    "อีเมลเดิมอยู่ในคิว"
   ],
   "历史采购": [
     "历史采购",
@@ -28547,33 +28592,6 @@
     "Kaedah penghantaran mel",
     "วิธีส่งอีเมล"
   ],
-  "邮件发送需要处理": [
-    "邮件发送需要处理",
-    "Email delivery needs attention",
-    "メール送信に対応が必要",
-    "Отправка письма требует внимания",
-    "ईमेल डिलीवरी पर ध्यान आवश्यक है",
-    "Penghantaran e-mel memerlukan perhatian",
-    "การส่งอีเมลต้องได้รับการจัดการ"
-  ],
-  "邮件尚未发送": [
-    "邮件尚未发送",
-    "Email not sent yet",
-    "メールは未送信",
-    "Письмо ещё не отправлено",
-    "ईमेल अभी नहीं भेजा गया",
-    "E-mel belum dihantar",
-    "ยังไม่ส่งอีเมล"
-  ],
-  "邮件已交给发送服务": [
-    "邮件已交给发送服务",
-    "Email was handed to the mail service",
-    "メールは送信サービスに渡しました",
-    "Письмо передано почтовой службе",
-    "ईमेल मेल सेवा को सौंपा गया",
-    "E-mel diserahkan kepada perkhidmatan mel",
-    "ส่งอีเมลให้บริการส่งแล้ว"
-  ],
   "邮件服务": [
     "邮件服务",
     "Email service",
@@ -28636,15 +28654,6 @@
     "ईमेल सेवा परीक्षण",
     "Ujian perkhidmatan e-mel",
     "ทดสอบบริการอีเมล"
-  ],
-  "邮件正在发送": [
-    "邮件正在发送",
-    "Email is being sent",
-    "メールを送信中",
-    "Письмо отправляется",
-    "ईमेल भेजा जा रहा है",
-    "E-mel sedang dihantar",
-    "กำลังส่งอีเมล"
   ],
   "邮件状态": [
     "邮件状态",
@@ -29356,15 +29365,6 @@
     "मूल फ़ाइल अपलोड का फिर प्रयास करें",
     "Cuba semula muat naik fail asal",
     "ลองอัปโหลดไฟล์เดิมอีกครั้ง"
-  ],
-  "重试原通知": [
-    "重试原通知",
-    "Retry original notification",
-    "元の通知を再試行",
-    "Повторить исходное уведомление",
-    "मूल सूचना का फिर प्रयास करें",
-    "Cuba semula pemberitahuan asal",
-    "ลองส่งการแจ้งเตือนเดิมอีกครั้ง"
   ],
   "重试原邀请确认": [
     "重试原邀请确认",

@@ -31,6 +31,13 @@ func TestFinanceCanReadOwnNotificationsWithoutManagingOtherRecipients(t *testing
 	if !operationNamed(t, page, "announce") || !operationNamed(t, page, "read_all") {
 		t.Fatal(page["operations"])
 	}
+	// SMTP outcomes on older notices are historical. No mail job can be retried here.
+	if actions, ok := page["row_operations"].([]any); !ok || len(actions) != 1 || actions[0].(map[string]any)["name"] != "read" {
+		t.Fatal("a notice can only be marked read", page["row_operations"])
+	}
+	if status, _, _ = f.call(t, "POST", base+"/"+n.ID+"/retry", map[string]any{}, ""); status != 404 {
+		t.Fatal("retired notification retry", status)
+	}
 	if err = f.a.DB.Exec("UPDATE organization_staff_memberships SET role='finance' WHERE operator_id=? AND staff_id=?", op, owner).Error; err != nil {
 		t.Fatal(err)
 	}

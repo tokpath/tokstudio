@@ -100,30 +100,6 @@ a {
   text-underline-offset: 3px;
 }
 
-.th-display {
-  font-size: 36px;
-  font-weight: 600;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-}
-
-.th-display-sm {
-  font-size: 32px;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-@media (min-width: 640px) {
-  .th-display {
-    font-size: 56px;
-  }
-
-  .th-display-sm {
-    font-size: 40px;
-  }
-}
-
 ::selection {
   background: color-mix(in srgb, var(--brand) 28%, transparent);
 }
@@ -140,10 +116,6 @@ a {
   letter-spacing: 0.08em;
   line-height: 1.2;
   text-transform: uppercase;
-}
-
-.th-code {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .sidebar-scroll {
@@ -222,9 +194,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .th-nav-item { @apply relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm transition-colors; }
   .th-nav-item[aria-current=page], .th-nav-item[data-active=true] { background: var(--brand-soft); color: var(--brand-emphasis); font-weight: 600; }
   .th-nav-item[data-active=true]::before { content: ''; position: absolute; inset-inline-start: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--brand); }
-  .th-nav-item:hover, .th-nav-subitem:hover { background: var(--surface-hover); }
-  .th-nav-subitem { @apply block min-h-10 rounded-control px-3 py-2.5 text-[13px] leading-5 transition-colors; }
-  .th-nav-subitem[aria-current=page] { background: var(--surface-hover); color: var(--brand-emphasis); font-weight: 600; }
+  .th-nav-item:hover { background: var(--surface-hover); }
   .th-app-header { @apply sticky top-0 z-30 border-b border-hairline bg-canvas-raised; }
   .th-header-link { @apply rounded-control px-2 py-2 transition-colors hover:bg-canvas hover:text-brand-emphasis; }
   .th-rates { @apply max-w-full overflow-x-auto; }
@@ -266,29 +236,13 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .th-review { @apply rounded-card border border-hairline p-5; background: var(--surface-hover); }
   .th-stepper { @apply mb-7 grid grid-cols-3 gap-3 border-b border-hairline pb-5 text-xs; }
   .th-form-actions { @apply sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 border-t border-hairline bg-canvas-raised px-1 py-5; }
-  .th-auth-layout { @apply mx-auto grid min-h-[calc(100dvh-190px)] max-w-[1120px] items-center gap-12 px-5 py-10 lg:grid-cols-[1fr_1fr] lg:gap-20 lg:px-8 lg:py-16; }
+  .th-auth-layout { @apply mx-auto grid max-w-lg items-center gap-12 px-5 py-6 sm:min-h-[calc(100dvh-190px)] sm:py-10 lg:max-w-[1120px] lg:grid-cols-[1fr_1fr] lg:gap-20 lg:px-8 lg:py-16; }
   .th-auth-intro { @apply hidden min-w-0 flex-col justify-center lg:flex; }
   .th-auth-card { @apply w-full min-w-0; }
   .th-auth-card > section { @apply p-6 sm:p-8; }
   .th-auth-mark { @apply mb-8 grid size-12 place-items-center rounded-2xl bg-brand text-xl font-semibold text-on-brand; box-shadow: 0 8px 24px color-mix(in srgb, var(--brand) 20%, transparent); }
-  .th-hero { @apply relative grid items-center gap-12 py-4 lg:grid-cols-[1.12fr_1fr] lg:gap-16 lg:py-8; }
-  .th-hero h1 { @apply text-[38px] font-semibold leading-[1.16] tracking-[-0.045em] sm:text-[56px] xl:text-[62px]; text-wrap: balance; }
-  .th-hero-console { @apply relative min-w-0 overflow-hidden rounded-[24px] border p-6 sm:p-8; background: #14243d; border-color: #31435d; color: #e8eef8; box-shadow: 0 24px 60px rgb(15 28 48 / .13); }
-  .th-hero-console::before { content: ''; pointer-events: none; position: absolute; inset: 0; opacity: .16; background-image: linear-gradient(#6c86ab 1px, transparent 1px), linear-gradient(90deg, #6c86ab 1px, transparent 1px); background-size: 32px 32px; mask-image: linear-gradient(transparent 45%, black); }
-  .th-console-content { @apply relative; }
-  .th-console-endpoint { @apply my-6 rounded-xl border px-4 py-5; border-color: #3a4b65; background: #1a2e4c; }
-  .th-console-note { color: #a9bbd4; }
-  .th-console-copy button { border-color: #526785; color: #e8eef8; background: transparent; }
-  .th-console-copy button:hover { background: #273f61; }
-  .th-feature-row { @apply mt-12 grid gap-6 border-y border-hairline py-6 md:grid-cols-3; }
-  .th-feature-row > div { @apply flex items-start gap-3; }
-  .th-public-section { @apply mt-16 sm:mt-20; }
-  .th-plan-price { @apply my-6 text-4xl font-semibold tracking-tight; }
-  .th-plan-allowance { @apply rounded-xl px-4 py-4; background: var(--surface-hover); }
   .th-balance-card { @apply relative overflow-hidden; background: var(--canvas-raised); border-color: color-mix(in srgb, var(--brand) 22%, var(--hairline)); }
   .th-balance-card::before { content: ''; position: absolute; inset-inline: 0; top: 0; height: 3px; background: var(--brand); }
-  .th-payment-summary { @apply rounded-card border border-hairline bg-canvas-raised p-5 sm:p-6; }
-  .th-payment-action { @apply space-y-4 rounded-card border p-5 sm:p-6; border-color: color-mix(in srgb, var(--brand) 20%, var(--hairline)); background: var(--canvas-raised); }
 }
 input[type=checkbox], input[type=radio] { accent-color: var(--brand); }
 select:focus-visible, textarea:focus-visible { outline-color: var(--brand-emphasis); }

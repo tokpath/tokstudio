@@ -2760,8 +2760,24 @@
     "th": "วัตถุประสงค์บัญชี"
   },
   "购买 ATG": {
+    "en": "Buy ATG",
+    "ja": "ATG を購入",
+    "ru": "Купить ATG",
+    "hi": "ATG खरीदें",
+    "ms": "Beli ATG",
+    "th": "ซื้อ ATG"
+  },
+  "订购数量 ATG": {
+    "en": "ATG ordered",
+    "ja": "ATG 注文数量",
+    "ru": "Заказано ATG",
+    "hi": "ऑर्डर की गई ATG मात्रा",
+    "ms": "Kuantiti ATG dipesan",
+    "th": "จำนวน ATG ที่สั่งซื้อ"
+  },
+  "已购 ATG": {
     "en": "Purchased ATG",
-    "ja": "購入 ATG",
+    "ja": "購入済み ATG",
     "ru": "Куплено ATG",
     "hi": "खरीदा ATG",
     "ms": "ATG dibeli",

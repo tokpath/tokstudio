@@ -89,7 +89,7 @@ func (a *Application) ledgerSources(c *gin.Context, op string, ids []string) (ma
 		Amount                                                    ledger.Decimal
 		At                                                        time.Time
 	}
-	if err := db.Raw(`SELECT id, '购买 ATG' AS kind, customer_id, NULL::uuid AS buyer_id, '' AS name,
+	if err := db.Raw(`SELECT id, '购买订单' AS kind, customer_id, NULL::uuid AS buyer_id, '' AS name,
        currency AS unit, 'orders' AS target, id AS record,amount, created_at AS at
        FROM atg_orders WHERE operator_id=? AND id IN ?
      UNION ALL

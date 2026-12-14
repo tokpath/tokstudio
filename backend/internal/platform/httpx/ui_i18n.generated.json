@@ -12266,6 +12266,15 @@
     "Dibaca",
     "อ่านแล้ว"
   ],
+  "已购 ATG": [
+    "已购 ATG",
+    "Purchased ATG",
+    "購入済み ATG",
+    "Куплено ATG",
+    "खरीदा ATG",
+    "ATG dibeli",
+    "ATG ที่ซื้อ"
+  ],
   "已转入调用余额": [
     "已转入调用余额",
     "Converted to usage credit",
@@ -24830,6 +24839,15 @@
     "Rizab pesanan",
     "สำรองตามคำสั่งซื้อ"
   ],
+  "订购数量 ATG": [
+    "订购数量 ATG",
+    "ATG ordered",
+    "ATG 注文数量",
+    "Заказано ATG",
+    "ऑर्डर की गई ATG मात्रा",
+    "Kuantiti ATG dipesan",
+    "จำนวน ATG ที่สั่งซื้อ"
+  ],
   "让利比例": [
     "让利比例",
     "Discount rate",
@@ -26650,12 +26668,12 @@
   ],
   "购买 ATG": [
     "购买 ATG",
-    "Purchased ATG",
-    "購入 ATG",
-    "Куплено ATG",
-    "खरीदा ATG",
-    "ATG dibeli",
-    "ATG ที่ซื้อ"
+    "Buy ATG",
+    "ATG を購入",
+    "Купить ATG",
+    "ATG खरीदें",
+    "Beli ATG",
+    "ซื้อ ATG"
   ],
   "购买与交付": [
     "购买与交付",

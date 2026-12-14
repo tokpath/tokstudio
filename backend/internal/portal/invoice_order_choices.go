@@ -49,7 +49,7 @@ func (a *Application) invoiceOrderChoices(c *gin.Context, customer bool, actor, 
 	}
 	items := []referenceChoice{}
 	for _, r := range rows {
-		kind := map[string]string{"atg": "购买 ATG", "procurement": "采购 ATG"}[r.Kind]
+		kind := map[string]string{"atg": "购买订单", "procurement": "采购 ATG"}[r.Kind]
 		items = append(items, referenceChoice{Value: r.ID, Label: humanJoin(kind, r.Name, ledger.MustDecimal(r.Amount).String()+" "+r.Currency, r.CreatedAt.UTC().Format("2006-01-02 15:04:05 UTC")), Defaults: gin.H{"currency": r.Currency, "issuer_id": r.Issuer, "supplier_id": r.Issuer}})
 	}
 	c.JSON(200, gin.H{"items": items, "next_cursor": next})

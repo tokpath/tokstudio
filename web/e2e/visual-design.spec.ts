@@ -23,22 +23,43 @@ async function api(page: Page, session: unknown) {
 }
 async function noOverflow(page: Page) { await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1); }
 
+async function onePublicToolbar(page: Page) {
+  const bar = page.locator("header");
+  const centers = await bar.locator('a[href="/"], a[href="/login"], select').evaluateAll(controls => controls.map(control => {
+    const box=control.getBoundingClientRect();
+    return box.top+box.height/2;
+  }));
+  expect(centers.length).toBeGreaterThanOrEqual(3);
+  expect(Math.max(...centers)-Math.min(...centers)).toBeLessThan(2);
+}
+
 test("public brand, catalog and Google login retain clear hierarchy in seven languages", async ({ page }, info) => {
   await api(page, { kind: "anonymous" });
   await page.goto("/"); await expect(page.locator("#site-content code")).toHaveText(brand.api_base_url);
   await page.screenshot({ path: info.outputPath("public-home.png"), fullPage: true });
   await expect(page.getByRole("heading",{name:"Test Pool"})).toBeVisible();
   await expect(page.getByText("1 USD 对应 100 ATG")).toBeVisible();
-  await page.setViewportSize({ width: 768, height: 960 });
+  await page.getByTestId("language-selector").selectOption("en");
+  await expect(page.locator('#site-content a[href="/workspace/buy"]').first()).toHaveText("Buy ATG");
+  expect(translate("en", "已购 ATG")).toBe("Purchased ATG");
+  expect(translate("en", "订购数量 ATG")).toBe("ATG ordered");
+  await page.getByTestId("language-selector").selectOption("zh");
+  for (const width of [360,390,768]) {
+    await page.setViewportSize({ width, height:960 });
+    await noOverflow(page);
+    await onePublicToolbar(page);
+  }
   await noOverflow(page);
   await page.getByRole("link",{name:/查看池内模型/}).click();
   await expect(page.getByRole("heading",{name:"Chat Pro"})).toBeVisible();
   await page.screenshot({path:info.outputPath("catalog-tablet.png"),fullPage:true});
   await page.goto("/login"); await expect(page.getByRole("button", { name: "使用 Google 账号继续" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("login.png"), fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('header a[href="/login"]')).toHaveCount(0);
+  await page.setViewportSize({ width: 360, height: 844 });
   for (const locale of ["zh", "en", "ja", "ru", "hi", "ms", "th"] as const) {
     await page.getByTestId("language-selector").selectOption(locale); await noOverflow(page);
+    await onePublicToolbar(page);
     await expect(page.getByRole("button", { name: translate(locale, "使用 Google 账号继续"), exact: true })).toBeVisible();
   }
   await page.screenshot({ path: info.outputPath("thai-login-mobile.png"), fullPage: true });

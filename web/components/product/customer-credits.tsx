@@ -22,7 +22,7 @@ const endpoint="/api/v1/me/credit-sources/workspace?";
 type Row=z.infer<typeof movement>;
 
 const labels:Record<string,string>={
-  registration_gift:"注册赠送",invitation_gift:"邀请奖励",paid:"购买 ATG",purchased:"购买 ATG",purchase:"购买 ATG",
+  registration_gift:"注册赠送",invitation_gift:"邀请奖励",paid:"已购 ATG",purchased:"已购 ATG",purchase:"已购 ATG",
   manual_gift:"定向赠送",operator_gift:"经营方赠送",merchant_gift:"经营方赠送",compensation:"服务补偿",
   commission:"佣金转入余额",usage:"模型调用",usage_correction:"调用冲正",external_usage_reversal:"调用冲正",
   external_wallet_credit:"管理 API 发放",external_wallet_debit:"管理 API 回收",

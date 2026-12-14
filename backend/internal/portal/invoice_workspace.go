@@ -114,7 +114,7 @@ func (a *Application) invoiceApplicationOrders(c *gin.Context, application opera
 	for _, doc := range docs {
 		byID[doc.ID] = doc
 	}
-	labels := map[string]string{"atg": "购买 ATG", "procurement": "采购订单", "package": "套餐购买", "renewal": "套餐续费", "topup": "余额充值"}
+	labels := map[string]string{"atg": "购买订单", "procurement": "采购订单", "package": "套餐购买", "renewal": "套餐续费", "topup": "余额充值"}
 	for _, line := range application.Orders {
 		doc := byID[line.OrderID]
 		kind := labels[doc.Kind]

@@ -132,7 +132,7 @@ func (a *Application) customerContext(c *gin.Context) {
 			if err != nil {
 				return err
 			}
-			p := contextPage("购买与交付", rows, []gin.H{col("id", "订单", "text"), col("quantity", "购买 ATG", "atg"), col("amount", "金额", "decimal"), col("currency", "币种", "text"), col("created_at", "下单时间", "datetime")}, func(r atg.Order) gin.H { return entity(r.ID, r.Status, 1, r) })
+			p := contextPage("购买与交付", rows, []gin.H{col("id", "订单", "text"), col("quantity", "订购数量 ATG", "atg"), col("amount", "金额", "decimal"), col("currency", "币种", "text"), col("created_at", "下单时间", "datetime")}, func(r atg.Order) gin.H { return entity(r.ID, r.Status, 1, r) })
 			a.appendCustomerContextSection(c, &out, "orders", "购买与交付", p, next)
 		}
 		if a.contextSection(c, tx, actor, op.ID, "assets") {

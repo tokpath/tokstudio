@@ -173,7 +173,7 @@ for (const locale of ["zh", "en", "ja", "ru", "hi", "ms", "th"] as const) {
   test(`invoice workspace and original purchase details render in ${locale}`, async ({ page }) => {
     await api(page, staff);
     await page.route(`**/api/v1/operators/${operator.id}/invoices**`, route => route.fulfill({json:route.request().url().endsWith("/files") ? {
-      items:[],files_available:false,details:{title:"Buyer Inc",tax_id:"TEST-1",email:"buyer@example.test"},orders:[{order_id:"purchase-one",name:"ATG purchase A",kind:"购买 ATG",created_at:"2026-11-06T10:00:00Z",amount_money:"40",currency:"MYR"}]
+      items:[],files_available:false,details:{title:"Buyer Inc",tax_id:"TEST-1",email:"buyer@example.test"},orders:[{order_id:"purchase-one",name:"ATG purchase A",kind:"购买订单",created_at:"2026-11-06T10:00:00Z",amount_money:"40",currency:"MYR"}]
     } : {...resource("我方开票"),status_supported:true,search_supported:true,items:[{id:"invoice-one",status:"requested",values:{name:"Invoice application",applicant:"Buyer Inc",applicant_kind:"客户购买",amount_money:"40",currency:"MYR"}}],columns:[{key:"applicant",label:"申请人",kind:"text"},{key:"applicant_kind",label:"申请类型",kind:"text"},{key:"amount_money",label:"开票金额",kind:"money"}]} }));
     await page.route(`**/api/v1/operators/${operator.id}/procurement-invoices**`, route => route.fulfill({json:{...resource("我方收票"),status_supported:true,search_supported:true,items:[{id:"received-one",status:"requested",values:{name:"Supplier invoice"}}],summary:[{label:"Supplier",value:"Three working days"}]}}));
     await page.goto(`/manage/${operator.id}/invoices`);
@@ -186,7 +186,7 @@ for (const locale of ["zh", "en", "ja", "ru", "hi", "ms", "th"] as const) {
     await expect(dialog.getByRole("heading",{name:text(locale,"本次开票的购买订单")})).toBeVisible();
     await expect(dialog.getByText(text(locale,"订单实付金额"),{exact:true})).toBeVisible();
     await expect(dialog.getByText("buyer@example.test",{exact:true})).toBeVisible();
-    await expect(dialog.getByText(text(locale,"购买 ATG")+" · ATG purchase A",{exact:true})).toBeVisible();
+    await expect(dialog.getByText(text(locale,"购买订单")+" · ATG purchase A",{exact:true})).toBeVisible();
     await page.screenshot({path:test.info().outputPath(`invoice-details-${locale}.png`),fullPage:true});
     await dialog.getByRole("button",{name:text(locale,"关闭办理面板"),exact:true}).click();
     await page.setViewportSize({width:360,height:800});

@@ -19,7 +19,7 @@ import (
 type exportColumn struct{ Key, Label string }
 
 var exportColumns = map[string][]exportColumn{
-	"orders":      {{"created_at", "下单时间"}, {"customer_name", "客户"}, {"quantity", "购买 ATG"}, {"paid_atg", "有偿价值 ATG"}, {"commission_atg", "佣金 ATG"}, {"status", "状态"}, {"currency", "币种"}, {"amount", "应付金额"}, {"id", "订单编号"}},
+	"orders":      {{"created_at", "下单时间"}, {"customer_name", "客户"}, {"quantity", "订购数量 ATG"}, {"paid_atg", "有偿价值 ATG"}, {"commission_atg", "佣金 ATG"}, {"status", "状态"}, {"currency", "币种"}, {"amount", "应付金额"}, {"id", "订单编号"}},
 	"payments":    {{"paid_at", "收款时间"}, {"registered_at", "登记时间"}, {"reference", "流水号"}, {"kind", "收款类型"}, {"currency", "原币"}, {"amount", "实收金额"}, {"quantity", "交付 ATG"}, {"id", "关联编号"}},
 	"procurement": {{"created_at", "登记时间"}, {"supplier_name", "供货方"}, {"buyer_name", "采购方"}, {"currency", "币种"}, {"amount", "登记金额"}, {"quantity", "采购 ATG"}, {"reversed_at", "纠错时间"}, {"id", "登记编号"}},
 	"financial":   {{"group", "分类"}, {"section", "经营方"}, {"operator", "经营方编号"}, {"metric", "项目"}, {"value", "数值"}, {"unit", "单位"}, {"quantity", "关联 ATG"}, {"pool", "模型池"}, {"pool_id", "池编号"}, {"model", "模型"}, {"public_id", "公开模型编号"}, {"starts", "服务开始 UTC"}, {"occurred", "发生或账期结束 UTC"}, {"registered", "登记时间 UTC"}, {"related", "关联单据"}, {"identifier", "记录编号"}, {"reference", "流水号"}, {"supplier", "供应商"}},

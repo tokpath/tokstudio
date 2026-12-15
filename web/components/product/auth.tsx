@@ -14,6 +14,7 @@ import { recordBrowserSession } from "@/lib/browser-session";
 import { useProduct } from "./context";
 import { ErrorPanel, Heading, Loading, Notice, useCommand } from "./shared";
 import { SiteFooter, SiteIdentity } from "./site-identity";
+import { TokPathLogo } from "./tokpath-logo";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 }
 
 function AuthForm({ mode, context }: { mode: AuthMode; context: PublicContext }) {
+  const { tokPathLogo } = useProduct();
   const { t } = useI18n();
   const router = useRouter(), search = useSearchParams(), queryClient = useQueryClient();
   const retail = context.internal ? undefined : context;
@@ -266,7 +268,9 @@ function AuthForm({ mode, context }: { mode: AuthMode; context: PublicContext })
   return <>
     {canRegister && brandName && <SiteIdentity brandName={brandName} operator={displayedOperator} />}
     <main className={context.internal ? "mx-auto max-w-lg px-5 py-12 sm:py-20" : "th-auth-layout"}>
-      {!context.internal && <aside className="th-auth-intro"><span aria-hidden="true" className="th-auth-mark">{(brandName || "TokenHub").slice(0, 1)}</span><p className="th-eyebrow mb-5 text-brand-emphasis">{brandName || "TokenHub"}</p><h2 className="text-[38px] font-semibold leading-[1.2] tracking-tight">{t("一个品牌入口，")}<br />{t("连接你的模型与应用。")}</h2><div className="mt-8 space-y-5">{[{ icon: Layers3, title: "一个额度池，多种模型" }, { icon: KeyRound, title: "为每个应用单独建 Key" }, { icon: ReceiptText, title: "从请求追溯每笔费用" }].map(item => <p key={item.title} className="flex items-center gap-3 text-sm text-ink-secondary"><item.icon className="size-4 text-brand-emphasis" />{t(item.title)}</p>)}</div><Link href="/models" className="mt-10 inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-emphasis">{t("探索模型与价格")}<ArrowUpRight className="size-4" /></Link></aside>}
+      {!context.internal && <aside className="th-auth-intro">
+        {tokPathLogo ? <TokPathLogo markOnly className="mb-8 size-12" /> : <span aria-hidden="true" className="th-auth-mark">{(brandName || "TokenHub").slice(0, 1)}</span>}
+        <p className="th-eyebrow mb-5 text-brand-emphasis">{brandName || "TokenHub"}</p><h2 className="text-[38px] font-semibold leading-[1.2] tracking-tight">{t("一个品牌入口，")}<br />{t("连接你的模型与应用。")}</h2><div className="mt-8 space-y-5">{[{ icon: Layers3, title: "一个额度池，多种模型" }, { icon: KeyRound, title: "为每个应用单独建 Key" }, { icon: ReceiptText, title: "从请求追溯每笔费用" }].map(item => <p key={item.title} className="flex items-center gap-3 text-sm text-ink-secondary"><item.icon className="size-4 text-brand-emphasis" />{t(item.title)}</p>)}</div><Link href="/models" className="mt-10 inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-emphasis">{t("探索模型与价格")}<ArrowUpRight className="size-4" /></Link></aside>}
       <div className="th-auth-card"><Card><Heading eyebrow={brandName} title={title} description={description} />
     {!delivery && context?.google_sign_in && canRegister && <div className="mb-6 space-y-3"><Button type="button" variant="outline" className="w-full" disabled={inputsLocked || (mode === "register" && !targetOperator)} onClick={async () => { const result = await google.run({ ...(code ? { invite_code: code } : {}), ...(next ? { next } : {}) }); if (result?.url) window.location.assign(result.url); }}>{google.busy ? t("正在前往 Google…") : t("使用 Google 账号继续")}</Button>{!!google.error && <ErrorPanel error={google.error} />}<p className="text-xs leading-6 text-ink-mute">{t("Google 登录只进入当前品牌。新账号按本页归属注册；已经用密码注册的邮箱仍使用密码登录。")}</p><div className="flex items-center gap-3 pt-2 text-[11px] text-ink-mute"><span className="h-px flex-1 bg-hairline" /><span>{t("使用邮箱继续")}</span><span className="h-px flex-1 bg-hairline" /></div></div>}
     {!completed && <form className="space-y-5" onSubmit={submit}>

@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { translate } from "../lib/i18n-testing";
 
-const brand = { id: "brand-visual", name: "TokenHub", api_base_url: "https://models.example.test/v1", theme: { primary_color: "#2f62e8", background_color: "#ffffff", text_color: "#172334" } };
-const operator = { id: "operator-visual", name: "TokenHub 直营", kind: "oem", brand_id: brand.id, legal_name: "视觉验收合成主体" };
+const brand = { id: "brand-visual", name: "TokPath", api_base_url: "https://models.example.test/v1", theme: { primary_color: "#2f62e8", background_color: "#ffffff", text_color: "#172334" } };
+const operator = { id: "operator-visual", name: "TokPath", kind: "oem", brand_id: brand.id, legal_name: "视觉验收合成主体" };
 const models = [{ id: "chat-pro", name: "Chat Pro", capabilities: ["chat"], status: "published", prices: [{ component: "输入", amount_atg: "0.000002", unit: "token" }] }, { id: "reasoning", name: "Reasoning", capabilities: ["chat"], status: "published", prices: [] }, { id: "vision", name: "Vision", capabilities: ["image"], status: "published", prices: [] }];
 const customer = { kind: "customer", customer: { id: "customer-visual", email: "lin@example.test", display_name: "林同学" }, brand, operator, csrf_token: "visual-csrf" };
 const staff = { kind: "staff", staff: { id: "staff-visual", email: "admin@example.test", display_name: "平台负责人" }, workspaces: [{ operator, permissions: ["*"] }], active_operator_id: operator.id, csrf_token: "visual-csrf" };
@@ -23,6 +23,10 @@ async function api(page: Page, session: unknown) {
 }
 async function noOverflow(page: Page) { await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1); }
 
+function headerLogo(page: Page) {
+  return page.locator("header").getByRole("link", { name: "TokPath", exact: true }).locator("svg:visible");
+}
+
 async function onePublicToolbar(page: Page) {
   const bar = page.locator("header");
   const centers = await bar.locator('a[href="/"], a[href="/login"], select').evaluateAll(controls => controls.map(control => {
@@ -36,6 +40,8 @@ async function onePublicToolbar(page: Page) {
 test("public brand, catalog and Google login retain clear hierarchy in seven languages", async ({ page }, info) => {
   await api(page, { kind: "anonymous" });
   await page.goto("/"); await expect(page.locator("#site-content code")).toHaveText(brand.api_base_url);
+  await expect(headerLogo(page)).toHaveCSS("color", "rgb(16, 16, 16)");
+  await expect(page.locator('head link[rel="icon"][href="/tokpath-icon.svg"]')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("public-home.png"), fullPage: true });
   await expect(page.getByRole("heading",{name:"Test Pool"})).toBeVisible();
   await expect(page.getByText("1 USD 对应 100 ATG")).toBeVisible();
@@ -54,6 +60,7 @@ test("public brand, catalog and Google login retain clear hierarchy in seven lan
   await expect(page.getByRole("heading",{name:"Chat Pro"})).toBeVisible();
   await page.screenshot({path:info.outputPath("catalog-tablet.png"),fullPage:true});
   await page.goto("/login"); await expect(page.getByRole("button", { name: "使用 Google 账号继续" })).toBeVisible();
+  await expect(page.locator('.th-auth-intro svg path[fill="#FF5C00"]')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("login.png"), fullPage: true });
   await expect(page.locator('header a[href="/login"]')).toHaveCount(0);
   await page.setViewportSize({ width: 360, height: 844 });
@@ -74,16 +81,20 @@ test("customer surfaces and status colors stay distinct in light and dark modes"
   expect(await status.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   await page.screenshot({ path: info.outputPath("customer-overview.png"), fullPage: true });
   await page.getByLabel("显示主题").selectOption("dark"); await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(headerLogo(page)).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(headerLogo(page)).toHaveAttribute("viewBox", "-16 -16 928 224");
   await expect.poll(()=>card.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe("rgb(255, 255, 255)");
   await noOverflow(page); await page.screenshot({ path: info.outputPath("customer-dark.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("language-selector").selectOption("ru"); await noOverflow(page);
+  await expect(headerLogo(page)).toHaveAttribute("viewBox", "-24 -48 288 288");
   await page.screenshot({ path: info.outputPath("customer-russian-mobile.png"), fullPage: true });
 });
 
 test("operator list, form and help keep keyboard access and mobile containment", async ({ page }, info) => {
   await api(page, staff); await page.goto(`/manage/${operator.id}/customers`);
   await expect(page.getByRole("heading", { name: "客户服务", exact: true })).toBeVisible();
+  await expect(headerLogo(page)).toBeVisible();
   await page.screenshot({ path: info.outputPath("operator-customers.png"), fullPage: true });
   await page.getByRole("button", { name: "人工赠送与补偿", exact: true }).click();
   const dialog = page.getByRole("dialog").last(); await expect(dialog.getByLabel("名称", { exact: false }).and(dialog.locator("input"))).toBeVisible();
@@ -100,6 +111,7 @@ test("OEM workspace and portalled form use its own palette on the platform login
   await page.getByLabel("显示主题").selectOption("light");
   const surface = page.locator(".product-theme");
   await expect(page.locator("header").getByRole("link", { name: oemOperator.name })).toBeVisible();
+  await expect(page.locator('head link[href="/tokpath-icon.svg"]')).toHaveCount(0);
   await expect(surface).toHaveCSS("background-color", "rgb(128, 128, 128)");
   await expect.poll(() => page.getByRole("button", { name: "人工赠送与补偿", exact: true }).evaluate(element => {
     // color-mix() may serialize as color(srgb ...) instead of rgb(...).

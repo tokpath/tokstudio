@@ -20,8 +20,9 @@ import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { ErrorPanel,useCommand } from "./shared";
 import { SiteFooter,SiteIdentity } from "./site-identity";
+import { TokPathLogo } from "./tokpath-logo";
 
-const Context = createContext<{ context?: PublicContext; session?: Session; sessionError?: unknown; reload: () => void }>({ reload: () => {} });
+const Context = createContext<{ context?: PublicContext; session?: Session; sessionError?: unknown; tokPathLogo?: boolean; reload: () => void }>({ reload: () => {} });
 export function useProduct() { return useContext(Context); }
 export function ProductProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
@@ -105,13 +106,27 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   const internal=context.data?.internal;
   const authEntry = pathname === "/login" || pathname === "/register";
   const presentationName = activeStaffWorkspace?.operator.name || (current?.kind === "customer" ? current.brand.name : context.data?.brand.name) || "TokenHub";
+  const platform = activeStaffWorkspace ? activeStaffWorkspace.operator.kind === "platform" : internal;
+  const wordmark = !logo && presentationName === "TokPath";
+  const tokPathLogo = wordmark || (!logo && platform);
 
-  return <Context.Provider value={{ context: context.data, session: current, sessionError: session.error, reload: () => { void context.refetch(); void session.refetch(); } }}>
+  return <Context.Provider value={{ context: context.data, session: current, sessionError: session.error, tokPathLogo, reload: () => { void context.refetch(); void session.refetch(); } }}>
+    {tokPathLogo && <link rel="icon" type="image/svg+xml" href="/tokpath-icon.svg" />}
     <div key={insideWorkspace && current ? sessionScope(current) : "public"} style={style} className="product-theme min-h-screen bg-canvas text-ink">
       <a href={insideWorkspace ? "#workspace-content" : "#site-content"} className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-canvas-raised focus:px-4 focus:py-3">{t("跳到页面内容")}</a>
       <header className={insideWorkspace ? "th-app-header" : "border-b border-hairline bg-canvas-raised"}>
         <div className={`mx-auto flex max-w-[1680px] items-center gap-x-1 gap-y-1 px-3 py-2 md:gap-x-3 lg:px-6 ${insideWorkspace?"flex-nowrap":"flex-wrap max-md:[&>a:first-child]:flex-1"}`}>
-          <Link href="/" className="flex min-w-0 items-center gap-2 whitespace-nowrap font-semibold tracking-tight">{logo ? <img alt="" src={logo} className="h-8 w-8 object-contain" /> : <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-brand text-sm text-on-brand shadow-sm">T</span>}<span className={insideWorkspace?"sr-only max-w-40 truncate sm:not-sr-only sm:truncate":"max-w-40 truncate"}>{presentationName}</span></Link>
+          <Link href="/" aria-label={presentationName} className={`flex min-w-0 items-center gap-2 whitespace-nowrap font-semibold tracking-tight ${context.isPending ? "invisible" : ""}`}>
+            {wordmark ? <>
+              <TokPathLogo className={insideWorkspace ? "hidden h-8 w-auto sm:block" : "h-8 w-auto max-w-full"} />
+              {insideWorkspace && <TokPathLogo markOnly className="size-8 shrink-0 sm:hidden" />}
+            </> : <>
+              {logo ? <img alt="" src={logo} className="h-8 w-8 object-contain" />
+                : tokPathLogo ? <TokPathLogo markOnly className="size-8 shrink-0" />
+                : <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-brand text-sm text-on-brand shadow-sm">T</span>}
+              <span className={insideWorkspace?"sr-only max-w-40 truncate sm:not-sr-only sm:truncate":"max-w-40 truncate"}>{presentationName}</span>
+            </>}
+          </Link>
           {insideWorkspace && (activeStaffWorkspace || current?.kind==="customer") && <WorkspaceSearch key={activeStaffWorkspace?.operator.id||"personal"} workspace={activeStaffWorkspace}/>}
           {retail && !insideWorkspace && current?.kind!=="staff" && <nav aria-label={t("网站")} className={`order-3 flex w-full flex-wrap items-center gap-x-3 text-sm text-ink-secondary md:order-none md:w-auto md:flex-1 md:gap-x-5`}>
           <Link className="th-header-link" href="/models" aria-current={pathname === "/models" ? "page" : undefined}>{t("模型与价格")}</Link>

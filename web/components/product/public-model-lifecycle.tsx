@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "./date-time-input";
 import { APIError } from "@/lib/api-client";
 import { CommandResultSchema, type Entity, type JSONValue } from "@/lib/contracts";
 import { billingOperationNames, pricingObject } from "./model-pricing-config";
@@ -119,7 +119,7 @@ export function PublicModelCapabilityForm({ operatorID, model, onBlockedChange }
       </div>}
       <ForwardingControl value={forwarding} change={setForwarding} inherit/>
       {editing && <label className="block max-w-xs text-sm font-medium">{t("生效时间")}
-        <Input type="datetime-local" className="mt-2" required={needsTime} value={startsAt} onChange={event => setStartsAt(event.target.value)} />
+        <DateTimeInput className="mt-2" required={needsTime} value={startsAt} onValueChange={setStartsAt} />
       </label>}
     </fieldset>
     {!!command.error && <ErrorPanel error={command.error} />}

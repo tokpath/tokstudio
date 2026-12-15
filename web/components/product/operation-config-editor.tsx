@@ -1,5 +1,7 @@
 "use client";
 import { useI18n } from "@/components/i18n";
+import { DateTimeInput } from "./date-time-input";
+import { localDateTime } from "@/lib/date-time";
 import { FieldHelp } from "./field-help";
 import { businessFieldHelp } from "./business-field-help";
 import { YesNoChoice } from "./yes-no";
@@ -148,13 +150,15 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
   if (node.lookup && operatorID) return <div data-config-path={fieldPath}><ConfigReference node={{ ...node, help }} label={label} value={raw} operatorID={operatorID} disabled={disabled} referenceContext={referenceContext} change={(selected, defaults) => choose ? choose(selected, defaults) : change(selected)} /></div>;
   const idLocked = fieldPath === "model.id" && Number(referenceContext?.expected_version) > 0;
   let displayed = idLocked && raw === referenceContext?.selected_model_id ? String(referenceContext.selected_model_name || raw) : raw;
-  if (node.kind === "datetime" && raw) { const date = new Date(raw); if (!Number.isNaN(date.getTime())) displayed = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+  if (node.kind === "datetime" && raw) { const date = new Date(raw); if (!Number.isNaN(date.getTime())) displayed = localDateTime(date); }
   const error = fieldError?.path === fieldPath ? fieldError.message : undefined;
   const describedBy = [error && `${id}-error`, node.hint && `${id}-hint`].filter(Boolean).join(" ") || undefined;
   return <div data-config-path={fieldPath} className="min-w-0 text-sm"><div className="flex min-h-7 items-center max-sm:min-h-11"><label htmlFor={id} className="text-ink-secondary">{t(node.label)}</label>{node.required && <span className="ml-1 text-danger" aria-hidden="true">*</span>}{help && <FieldHelp title={t(node.label)}>{t(help)}</FieldHelp>}</div>
     {node.kind === "select" ? <select id={id} aria-label={label} className={`${control} mt-2`} value={raw} disabled={disabled} onChange={event => change(event.target.value)}><option value="">{t("请选择")}</option>{node.options?.map(([key, text]) => <option key={key} value={key}>{t(text)}</option>)}</select>
         : node.kind === "textarea" ? <textarea id={id} aria-label={label} className={`${control} mt-2 min-h-24`} value={raw} disabled={disabled} onChange={event => change(event.target.value)} />
-          : <Input id={id} aria-label={label} aria-invalid={error ? true : undefined} aria-describedby={describedBy} className="mt-2" type={node.kind === "datetime" ? "datetime-local" : "text"} inputMode={node.kind === "integer" ? "numeric" : node.kind === "decimal" ? "decimal" : undefined} value={displayed} required={node.kind === "datetime" && node.required} disabled={disabled || idLocked} onChange={event => { const next = event.target.value; change(node.kind === "integer" && (node.signed ? /^-?\d+$/ : /^\d+$/).test(next) && Number.isSafeInteger(Number(next)) ? Number(next) : next); }} />}
+        : node.kind === "datetime" ? <DateTimeInput id={id} aria-label={label} aria-invalid={error ? true : undefined} aria-describedby={describedBy} className="mt-2"
+            value={displayed} required={node.required} disabled={disabled} onValueChange={change} />
+          : <Input id={id} aria-label={label} aria-invalid={error ? true : undefined} aria-describedby={describedBy} className="mt-2" type="text" inputMode={node.kind === "integer" ? "numeric" : node.kind === "decimal" ? "decimal" : undefined} value={displayed} disabled={disabled || idLocked} onChange={event => { const next = event.target.value; change(node.kind === "integer" && (node.signed ? /^-?\d+$/ : /^\d+$/).test(next) && Number.isSafeInteger(Number(next)) ? Number(next) : next); }} />}
     {error && <p id={`${id}-error`} role="alert" className="mt-2 text-xs text-danger">{error}</p>}
     {node.hint && <p id={`${id}-hint`} className="mt-2 text-xs leading-5 text-ink-mute">{t(node.hint)}</p>}
   </div>;

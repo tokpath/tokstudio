@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { localDateTime } from "@/lib/date-time";
+import { DateTimeInput } from "./date-time-input";
 import { CommandResultSchema, type Entity, type JSONValue, type Operation } from "@/lib/contracts";
 import { APIError } from "@/lib/api-client";
 import { ConfigurationEditor } from "./operation-config-editor";
@@ -23,7 +24,7 @@ type RecordValue = Record<string, JSONValue>;
 function localTime(value: string) {
   if (!value) return "";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  return Number.isNaN(date.getTime()) ? "" : localDateTime(date);
 }
 
 export function ModelPricingForm({ row, operatorID, operation, onBlockedChange }: {
@@ -197,9 +198,9 @@ export function ModelPricingForm({ row, operatorID, operation, onBlockedChange }
       <div className="th-form-actions items-start justify-between gap-3 py-4 max-sm:static">
         <div className="min-w-0 flex-1 basis-full sm:basis-60" data-config-path="effective_at">
           <label htmlFor={timeID} className="block text-sm font-medium">{t("生效时间")}{timeRequired && <span className="ml-1 text-danger" aria-hidden="true">*</span>}</label>
-          <Input id={timeID} className="mt-1 max-w-60" type="datetime-local" value={localTime(effectiveAt)} required={timeRequired} disabled={locked}
+          <DateTimeInput id={timeID} className="mt-1 max-w-60" value={localTime(effectiveAt)} required={timeRequired} disabled={locked}
             aria-invalid={timeInputError || timeError || undefined} aria-describedby={timeInputError ? `${timeID}-hint ${timeID}-error` : `${timeID}-hint`}
-            onChange={event => { setEffectiveAt(event.target.value); setError(undefined); if (timeError) command.reset(); }} />
+            onValueChange={value => { setEffectiveAt(value); setError(undefined); if (timeError) command.reset(); }} />
           <p id={`${timeID}-hint`} className="mt-1.5 text-xs text-ink-mute">{t(timeRequired ? "建议预留五分钟发送通知。" : "留空时，保存后立即生效。")}</p>
           {timeInputError && <p id={`${timeID}-error`} role="alert" className="mt-1.5 text-sm text-danger">{error.localized(locale)}</p>}
         </div>

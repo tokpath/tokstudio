@@ -10,7 +10,7 @@ const pool = { id: "pool", name: "Public pool", version: 4, model_count: 12, tar
   { buyer_id: "buyer-b", name: "Buyer B", multiplier: "1", authorization_enabled: true, authorization_version: 5 },
 ] };
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 function captureConfiguration(status: string) {
   const posts: unknown[] = [];
@@ -47,7 +47,16 @@ it("offers a first listing immediately with the listing revision", async () => {
   const listing = await screen.findByRole<HTMLButtonElement>("button", { name: "上架模型池" });
   expect(screen.getByText("尚未上架")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "下架模型池" })).toBeNull();
-  expect(screen.getByLabelText<HTMLInputElement>(/^生效时间/).required).toBe(false);
+  const time = screen.getByLabelText<HTMLInputElement>(/^生效时间/);
+  expect(time.required).toBe(false);
+  fireEvent.focus(time);
+  fireEvent.keyDown(time, { key: "Tab" });
+  fireEvent.mouseUp(time, { button: 2 });
+  expect(time.value).toBe("");
+  fireEvent.keyDown(time, { key: "ArrowUp" });
+  expect(time.value).not.toBe("");
+  fireEvent.change(time, { target: { value: "" } });
+  fireEvent.blur(time);
   fireEvent.click(listing);
   await screen.findByText("模型池已上架");
   expect(posts).toEqual([{ enabled: true, expected_version: 0 }]);
@@ -128,8 +137,24 @@ it("shows buyer authorization state and submits one scheduled revocation with bo
   fireEvent.click(screen.getByRole("checkbox", { name: "Buyer B" }));
   const revoke = screen.getByRole<HTMLButtonElement>("button", { name: "撤销选中授权" });
   expect(revoke.disabled).toBe(true);
+  const time = screen.getByLabelText<HTMLInputElement>(/^生效时间/);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2030, 5, 4, 6, 17, 52));
+  fireEvent.pointerEnter(time);
+  fireEvent.mouseDown(time);
+  expect(time.value).toBe("");
+  expect(revoke.disabled).toBe(true);
+  fireEvent.mouseUp(time);
+  fireEvent.pointerLeave(time);
+  expect(time.value).toBe("2030-06-04T06:17");
+  expect(revoke.disabled).toBe(false);
   const effective = "2030-06-04T06:30";
-  fireEvent.change(screen.getByLabelText("生效时间", { exact: false }), { target: { value: effective } });
+  fireEvent.change(time, { target: { value: effective } });
+  fireEvent.blur(time);
+  vi.setSystemTime(new Date(2030, 5, 5, 7, 41));
+  fireEvent.mouseUp(time);
+  expect(time.value).toBe(effective);
+  vi.useRealTimers();
   fireEvent.click(revoke);
   await screen.findByText("生效计划已保存");
   expect(screen.getByText("已授权")).toBeTruthy();

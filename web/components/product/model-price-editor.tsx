@@ -11,6 +11,7 @@ import type { Translator } from "@/lib/i18n";
 import { billingLabel, cacheWriteFallbackHelp, contextPriceHelp, isCacheWritePriceComponent } from "@/lib/model-billing";
 import { businessFieldHelp } from "./business-field-help";
 import { FieldHelp } from "./field-help";
+import { DateTimeInput } from "./date-time-input";
 import { billingOperationNames, fillReferenceContextTiers, pricingObject } from "./model-pricing-config";
 import { isResolutionPriceComponent, resolutionPriceable, type ConfigNode } from "./operation-config";
 
@@ -63,8 +64,8 @@ export function ModelPriceEditor({ price, schema, promotionEnd, disabled, allowR
       </label>
       {price.layer === "promotion" && <label data-config-path="price.ends_at" className="grid w-full max-w-64 gap-1 text-xs text-ink-secondary sm:w-auto">
         {t(fields.ends_at.label)}
-        <Input type="datetime-local" className={`${compactInput} sm:h-9 sm:min-h-9`} value={promotionEnd} required disabled={disabled} {...fieldError("price.ends_at", error)}
-          onChange={event => change({ ...price, ends_at: event.target.value })} />
+        <DateTimeInput className={`${compactInput} sm:h-9 sm:min-h-9`} value={promotionEnd} required disabled={disabled} {...fieldError("price.ends_at", error)}
+          onValueChange={value => change({ ...price, ends_at: value })} />
       </label>}
     </div>
     {rule.mode === "manual" && <ManualPriceRates rule={rule} ruleSchema={fields.rule} disabled={disabled} allowResolutionChanges={allowResolutionChanges}

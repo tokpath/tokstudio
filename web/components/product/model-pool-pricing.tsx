@@ -11,6 +11,7 @@ import { compareDecimal, previewDecimal } from "@/lib/decimal";
 import { localizeNumberText } from "@/lib/i18n";
 import { ModelPoolSchema, PoolModelPriceSummarySchema, type ModelPool, type PoolPriceTarget, type PricingPool } from "@/lib/model-pool-contracts";
 import { ModelPricingForm } from "./model-pricing-form";
+import { DateTimeInput } from "./date-time-input";
 import { modelPriceBooks, pricingObject, records } from "./model-pricing-config";
 import { PriceRates, PriceRateUnit } from "./pricing-cards";
 import { pricingRefetchInterval } from "./pricing-refresh";
@@ -34,7 +35,7 @@ function EffectiveTimeControl({ value, change, required, immediateHint = "留空
 }) {
   const { t } = useI18n();
   return <label className="block max-w-xs text-sm font-medium">{t("生效时间")}
-    <Input className="mt-2" type="datetime-local" value={value} onChange={event => change(event.target.value)} required={required} />
+    <DateTimeInput className="mt-2" value={value} onValueChange={change} required={required} />
     <span className="mt-2 block text-xs font-normal text-ink-mute">{t(required ? "建议预留五分钟发送通知。" : immediateHint)}</span>
   </label>;
 }

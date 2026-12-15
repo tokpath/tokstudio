@@ -3,6 +3,8 @@ import { passwordPolicy, validNewPassword } from "@/lib/password";
 import { canRunOperatorAction } from "@/lib/operator-transition";
 import { useI18n } from "@/components/i18n";
 import { useProduct } from "./context";
+import { DateTimeInput } from "./date-time-input";
+import { localDateTime } from "@/lib/date-time";
 import { FieldHelp } from "./field-help";
 import { businessFieldHelp } from "./business-field-help";
 import { YesNoChoice } from "./yes-no";
@@ -32,7 +34,7 @@ function assign(target: Record<string, JSONValue>, path: string, value: JSONValu
 function fieldString(field: CommandField, value: unknown): string {
   if (value === undefined || value === null) return field.kind === "boolean" ? "false" : "";
   if (field.kind === "csv" && Array.isArray(value)) return value.join(",");
-  if (field.kind === "datetime" && typeof value === "string") { const date = new Date(value); if (!Number.isNaN(date.getTime())) return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+  if (field.kind === "datetime" && typeof value === "string") { const date = new Date(value); if (!Number.isNaN(date.getTime())) return localDateTime(date); }
   return typeof value === "object" ? JSON.stringify(value, null, 2) : String(value);
 }
 function secretField(field: CommandField): boolean { return field.kind === "password" || /secret|private_key|api_v3_key|credentials.*api_key/.test(field.name); }
@@ -349,7 +351,9 @@ function Field({ field, value, disabled, invalid, change, onFile, onChoice, onLa
   if (field.kind === "boolean") return <div className="text-sm"><span id={id}>{t(field.label)}</span>{field.required && <span className="ml-1 text-danger" aria-hidden="true">*</span>}{field.help && <FieldHelp title={t(field.label)}>{t(field.help)}</FieldHelp>}<YesNoChoice labelledBy={id} name={field.name} value={value === "true"} disabled={disabled} onChange={next => change(next ? "true" : "false")} /></div>;
   const base = `mt-2 min-h-11 w-full rounded-control border ${invalid ? "border-danger" : "border-hairline"} bg-canvas-raised px-3 py-2 text-sm`;
   return <div className="text-sm"><div className="flex min-h-7 items-center max-sm:min-h-11"><label htmlFor={id}>{t(field.label)}</label>{field.required && <span className="ml-1 text-danger" aria-hidden="true">*</span>}{field.help && <FieldHelp title={t(field.label)}>{t(field.help)}</FieldHelp>}</div>
-    {field.kind === "select" ? <select id={id} aria-invalid={invalid || undefined} className={base} value={value} required={field.required} disabled={disabled} onChange={event => change(event.target.value)}><option value="">{t("请选择")}</option>{field.options?.map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}</select> : ["textarea", "json"].includes(field.kind) ? <textarea id={id} aria-invalid={invalid || undefined} className={`${base} min-h-28 ${field.kind === "json" ? "font-mono" : ""}`} value={value} required={field.required} disabled={disabled} onChange={event => change(event.target.value)} spellCheck={field.kind !== "json"} /> : field.kind === "file" ? <Input id={id} aria-invalid={invalid || undefined} className="mt-2" type="file" required={field.required} disabled={disabled} onChange={event => { const file = event.target.files?.[0]; if (file) onFile(file); }} /> : <Input id={id} aria-invalid={invalid || undefined} className="mt-2" type={field.kind === "email" ? "email" : field.kind === "password" ? "password" : field.kind === "datetime" ? "datetime-local" : "text"} inputMode={field.kind === "decimal" ? "decimal" : field.kind === "integer" ? "numeric" : undefined} autoComplete={field.kind === "password" ? "new-password" : "off"} value={value} required={field.required} disabled={disabled} onChange={event => change(event.target.value)} />}
+    {field.kind === "datetime" ? <DateTimeInput id={id} aria-invalid={invalid || undefined} className="mt-2" autoComplete="off"
+      value={value} required={field.required} disabled={disabled} onValueChange={change} />
+    : field.kind === "select" ? <select id={id} aria-invalid={invalid || undefined} className={base} value={value} required={field.required} disabled={disabled} onChange={event => change(event.target.value)}><option value="">{t("请选择")}</option>{field.options?.map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}</select> : ["textarea", "json"].includes(field.kind) ? <textarea id={id} aria-invalid={invalid || undefined} className={`${base} min-h-28 ${field.kind === "json" ? "font-mono" : ""}`} value={value} required={field.required} disabled={disabled} onChange={event => change(event.target.value)} spellCheck={field.kind !== "json"} /> : field.kind === "file" ? <Input id={id} aria-invalid={invalid || undefined} className="mt-2" type="file" required={field.required} disabled={disabled} onChange={event => { const file = event.target.files?.[0]; if (file) onFile(file); }} /> : <Input id={id} aria-invalid={invalid || undefined} className="mt-2" type={field.kind === "email" ? "email" : field.kind === "password" ? "password" : "text"} inputMode={field.kind === "decimal" ? "decimal" : field.kind === "integer" ? "numeric" : undefined} autoComplete={field.kind === "password" ? "new-password" : "off"} value={value} required={field.required} disabled={disabled} onChange={event => change(event.target.value)} />}
 
   </div>;
 }

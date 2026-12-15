@@ -83,6 +83,3 @@ export function ratio(value: string) {
 export function saleStatus(order: Order, now: number) {
   return order.status === "pending" && now >= Date.parse(order.expires_at) ? "expired" : order.status;
 }
-export function localDateTime(date: Date) {
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}

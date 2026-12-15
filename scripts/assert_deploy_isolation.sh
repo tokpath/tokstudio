@@ -29,7 +29,7 @@ pass 'no ${{ vars.ALIYUN_HOST }} usage in workflows'
 [[ -f .github/workflows/deploy.yml ]] || fail "missing deploy.yml"
 grep -qF 'secrets.ALIYUN_HOST' .github/workflows/deploy.yml || fail "deploy.yml missing secrets.ALIYUN_HOST"
 grep -qF 'secrets.TOKEN_DEPLOY_SSH_KEY' .github/workflows/deploy.yml || fail "deploy.yml missing secrets.TOKEN_DEPLOY_SSH_KEY"
-grep -qF 'host: ${{ secrets.ALIYUN_HOST }}' .github/workflows/deploy.yml || fail "deploy.yml host is not secrets.ALIYUN_HOST"
+grep -qF 'ALIYUN_HOST: ${{ secrets.ALIYUN_HOST }}' .github/workflows/deploy.yml || fail "deploy.yml must use secrets.ALIYUN_HOST"
 pass "deploy-token pins host and key to secrets"
 
 if grep -E 'docker[[:space:]]+(system|volume|image|builder|buildx|container|network)[[:space:]]+prune' .github/workflows/deploy.yml scripts/deploy_token.sh; then
@@ -103,38 +103,13 @@ grep -qF 'compose_up_with_minio_recovery.sh' scripts/deploy_token.sh \
 [[ -x scripts/compose_up_with_minio_recovery.sh ]] || fail "compose_up_with_minio_recovery.sh must be executable"
 pass "minio credentials + init + deploy recovery wiring"
 
-# dry-run：追加 test 站点，第二次运行幂等；不得引入 grok。
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
-cat > "$TMP/Caddyfile" <<'EOF'
-www.tokpath.com {
-	respond "www"
-}
-EOF
-cp .env.example "$TMP/.env"
-printf '\nTOKENHUB_PUBLIC_BASE_URL=http://localhost:8080\nTOKENHUB_WEB_ORIGIN=http://localhost:3000\n' >> "$TMP/.env"
-
-CADDY_SNIPPET="$ROOT/deploy/caddy-test.tokpath.com.caddy"
-[[ -f "$CADDY_SNIPPET" ]] || fail "missing caddy-test.tokpath.com.caddy"
-if ! grep -qF "test.tokpath.com" "$TMP/Caddyfile"; then
-  printf "\n" >> "$TMP/Caddyfile"
-  cat "$CADDY_SNIPPET" >> "$TMP/Caddyfile"
+# 测试发布不能修改共享入口，也不能将 edge 暴露在宿主机。
+if grep -Eq 'NOVA_CADDY|/etc/caddy|exec caddy|/root/workspace/nova' scripts/deploy_token.sh; then
+  fail "test deployment must not manage public Caddy"
 fi
-grep -qF 'test.tokpath.com' "$TMP/Caddyfile" || fail "test.tokpath.com was not appended"
-grep -qF 'tokstudio-edge:80' "$TMP/Caddyfile" || fail "test reverse_proxy missing"
-if grep -qF 'grok.tokpath.com' "$TMP/Caddyfile"; then
-  fail "test caddy dry-run must not mention grok.tokpath.com"
-fi
-
-before_hash="$(cksum "$TMP/Caddyfile")"
-if ! grep -qF "test.tokpath.com" "$TMP/Caddyfile"; then
-  printf "\n" >> "$TMP/Caddyfile"
-  cat "$CADDY_SNIPPET" >> "$TMP/Caddyfile"
-fi
-after_hash="$(cksum "$TMP/Caddyfile")"
-[[ "$before_hash" == "$after_hash" ]] || fail "second test append was not idempotent"
-test_count="$(grep -cF 'test.tokpath.com {' "$TMP/Caddyfile" || true)"
-[[ "$test_count" -eq 1 ]] || fail "expected exactly one test site block, got ${test_count}"
-
-pass "test Caddy append-only + idempotent rerun"
+grep -qF 'ports: !reset []' docker-compose.token.yml || fail "test edge must clear inherited host ports"
+for path in /metrics /api/metrics /v1/metrics /api/v1/metrics; do
+  grep -F '@private_metrics path ' deploy/Caddyfile.preview | grep -Fqw "$path" || fail "missing private path: $path"
+done
+pass "shared ingress is independent and preview edge is private"
 echo "assert_deploy_isolation: all gates passed"

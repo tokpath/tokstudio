@@ -61,7 +61,7 @@ curl --fail http://localhost:9080/readyz
 - 历史订单、收款、分配、渠道结果、佣金与调整按原单号及单位迁入历史事实表。原已用、撤销和过期部分不会再次发放。外部余额、普通余额、库存与佣金分开对账。客户调用时先用外部额度，新调用不再逐笔计算采购和供应商成本。
 - 模型请求及尝试、账务流水及分录、预占及分配、外部流水、销售单、佣金按 UTC 自然月分区。全局幂等键保留在定位表。检查「后台任务异常」中的分区维护结果，月末前应能写入后续月份。
 - 普通模型请求诊断记录压缩保留七天，上传附件只留排查信息。临时结果有独立读取期限。应用密钥、商户密钥、客户请求和真实凭证不得进入 Git。
-- 备份组件为可选配置。测试与正式环境均不默认启用定时备份。
+- Compose 的备份组件默认关闭。token 主机另有 `tokstudio-pg-backup.timer`，按服务器时间每日 03:15 生成加密的生产 PostgreSQL 逻辑备份，存放在 `/data/workspace/tokstudio-data/production/backup`，保留约 30 天。通过 `journalctl -u tokstudio-pg-backup.service` 检查结果。恢复时仅在隔离库解密并使用 `pg_restore`。此备份不含对象存储，不提供异地或时间点恢复。
 
 ### 首次从旧版切换
 
@@ -102,4 +102,6 @@ node web/scripts/sync-i18n.mjs --check
 
 项目目录位于 `/data/workspace/tokstudio` 和 `/data/workspace/tokstudio-production`。各站将 PostgreSQL、Redis、MinIO、内部 Caddy、Prometheus 和 Grafana 分别挂载到 `/data/workspace/tokstudio-data/test` 和 `/data/workspace/tokstudio-data/production` 下。先确认 `/data` 已挂载并检查原数据目录，禁止用空目录替代缺失的业务数据。正式站沿用自己的发布配置和 `current` 链接。
 
-Docker 镜像与构建缓存仍在共享系统盘。测试发布分别检查两个文件系统。Docker 盘不足 6 GiB 时，先将同一提交的已验证镜像载入主机，标记为 `tokenhub-backend:test-<完整提交 SHA>` 与 `tokstudio-test-web:release-<完整提交 SHA>`，再由 CI 的测试发布流程复用。使用预编译镜像时两盘各需至少 3 GiB 可用。若服务源码不变，可核对 Git 子树和运行镜像 ID 后复用已验收的镜像。
+公共入口由 `/etc/caddy/public/compose.yaml` 单独管理，配置为 `/etc/caddy/public/Caddyfile`，证书和运行状态位于 `/var/lib/caddy-public`。测试发布只更新内网 edge，不写入或重载公共入口。公共配置变更后，先执行 `docker exec caddy caddy validate --config /etc/caddy/Caddyfile`，通过后再执行 `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`。测试 edge 通过 `gashub_gashub` 接收转发，不发布宿主端口。
+
+测试发布在 GitHub Actions 上构建已验证提交的前后端镜像，经校验主机公钥的 SSH 传入数据盘。载入前要求 Docker 盘至少剩 4 GiB，数据盘至少剩 3 GiB；载入后两盘各需至少 3 GiB。成功后在测试数据目录的 `ci-images/` 下保留约 30 天的压缩镜像，移除上次成功发布的测试镜像标签。正式镜像、其他项目和共享构建缓存不参与清理。手工构建仍需 Docker 盘至少剩 6 GiB。

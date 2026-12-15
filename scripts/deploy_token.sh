@@ -77,16 +77,6 @@ fi
 }
 TOKENHUB_COMPOSE_NO_BUILD=1 bash "$ROOT/scripts/compose_up_with_minio_recovery.sh" -f docker-compose.yml -f docker-compose.token.yml
 
-NOVA_CADDY="${NOVA_CADDY:-/root/workspace/nova/Caddyfile}"
-CADDY_SNIPPET="$ROOT/deploy/caddy-test.tokpath.com.caddy"
-if [[ -f "$CADDY_SNIPPET" && -f "$NOVA_CADDY" ]]; then
-  if ! grep -qF 'test.tokpath.com' "$NOVA_CADDY"; then
-    printf '\n' >> "$NOVA_CADDY"
-    cat "$CADDY_SNIPPET" >> "$NOVA_CADDY"
-    docker exec caddy caddy validate --config /etc/caddy/Caddyfile
-    docker exec caddy caddy reload --config /etc/caddy/Caddyfile
-  fi
-fi
 probe_dir="$(mktemp -d)"
 trap 'rm -rf "$probe_dir"' EXIT
 probe_200() {

@@ -71,18 +71,19 @@ printf '%s' "$status"`);
   const shared = join(root, 'shared-caddy');
   mkdirSync(join(root, 'deploy'));
   writeFileSync(join(root, 'deploy', 'caddy-test.tokpath.com.caddy'), 'test.tokpath.com {}\n');
-  writeFileSync(shared, 'test.tokpath.com {}\n');
+  writeFileSync(shared, 'www.tokpath.com {}\n');
   const result = spawnSync('bash', [join(scripts, 'deploy_token.sh')], {
     encoding: 'utf8',
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOVA_CADDY: shared, DEPLOY_BUILD_LOG: log, DEPLOY_BUILD_FAILURE: failure, DEPLOY_SHA: '1'.repeat(40), TOKENHUB_RESET_PREVIEW_MINIO_VOLUME: '0' },
   });
+  assert.equal(readFileSync(shared, 'utf8'), 'www.tokpath.com {}\n', 'preview must never edit the shared proxy');
   return { result, commands: readFileSync(log, 'utf8').trim().split('\n') };
 }
 
 test('deployment builds once, migrates, then starts the already-built images', t => {
   const { result, commands } = deployment(t);
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(!commands.some(line => line.includes('exec caddy')), 'an existing test route never reloads the shared proxy');
+  assert.ok(!commands.some(line => line.includes('exec caddy')), 'test deployment never reloads the shared proxy');
   const builds = commands.filter(line => line.includes(' build '));
   assert.equal(builds.length, 1);
   assert.ok(builds[0].endsWith(' build api web'));

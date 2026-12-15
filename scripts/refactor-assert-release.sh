@@ -32,9 +32,18 @@ required = [
     'git checkout --detach "$DEPLOY_SHA"',
     'test "$(git rev-parse HEAD)" = "$DEPLOY_SHA"',
     'bash scripts/deploy_token.sh',
+    'ref: ${{ needs.validate.outputs.sha }}',
+    'tokenhub-backend:test-$DEPLOY_SHA',
+    'tokstudio-test-web:release-$DEPLOY_SHA',
+    'docker image save',
+    'docker image load',
+    'StrictHostKeyChecking=yes',
 ]
 for expected in required:
     assert expected in workflow, f'release gate missing: {expected}'
+assert workflow.index('Newer release commit exists') < workflow.index('docker image load'), 'stale images must not enter Docker'
+assert workflow.index('bash scripts/deploy_token.sh') < workflow.index('docker image rm'), 'retain images until checks pass'
+assert 'docker image rm "tokenhub-backend:test-$previous" "tokstudio-test-web:release-$previous"' in workflow
 for expected in ["workflow_id: 'ci.yml'", 'head_sha: sha', "runs[0].conclusion !== 'success'", 'current.commit.sha !== sha']:
     assert expected in target, f'CI verification missing: {expected}'
 assert 'needs: [changes, backend-tests]' in ci and 'if: always()' in ci, 'backend aggregate gate missing'

@@ -1,11 +1,18 @@
-# 追加到 token 机器上 /root/workspace/nova/Caddyfile。
-# www.tokpath.com 保持原样；这个站点只处理 test.tokpath.com，反代到 TokenHub。
+# 公共入口 /etc/caddy/public/Caddyfile 的测试站示例。应用发布不改公共配置。
 test.tokpath.com {
+	@privateMetrics path /metrics /metrics/* /api/metrics /api/metrics/* /api/v1/metrics /api/v1/metrics/* /v1/metrics /v1/metrics/*
+	handle @privateMetrics {
+		respond 404
+	}
 	encode zstd gzip
-	reverse_proxy tokstudio-edge:80 {
-		header_up Host {host}
-		header_up X-Real-IP {remote_host}
-		# 浏览器侧是 HTTPS；edge 只听 80。显式标记 proto，避免会话 cookie 丢 Secure。
-		header_up X-Forwarded-Proto https
+	handle_path /__tokenhub_demo__/* {
+		reverse_proxy tokenhub-demo-model:8080
+	}
+	handle {
+		reverse_proxy tokstudio-edge:80 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
 	}
 }

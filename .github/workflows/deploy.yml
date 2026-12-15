@@ -68,45 +68,81 @@ jobs:
       name: tokenhub-test
       url: https://test.tokpath.com
     steps:
-      - name: Require ALIYUN_HOST secret
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          persist-credentials: false
+      - name: Build the verified revision on the runner
+        env:
+          DEPLOY_SHA: ${{ needs.validate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DEPLOY_SHA"
+          docker build -t "tokenhub-backend:test-$DEPLOY_SHA" ./backend
+          docker build -t "tokstudio-test-web:release-$DEPLOY_SHA" ./web
+      - name: Stream test images to token and deploy
+        timeout-minutes: 40
         env:
           ALIYUN_HOST: ${{ secrets.ALIYUN_HOST }}
+          SSH_KEY: ${{ secrets.TOKEN_DEPLOY_SSH_KEY }}
+          DEPLOY_SHA: ${{ needs.validate.outputs.sha }}
         run: |
-          if [ -z "$ALIYUN_HOST" ]; then
-            echo "Set repository Secret ALIYUN_HOST before deploying." >&2
-            exit 1
+          set -euo pipefail
+          : "${ALIYUN_HOST:?Missing ALIYUN_HOST}" "${SSH_KEY:?Missing deploy key}"
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$tmp/key"
+          unset SSH_KEY
+          echo 'token ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPzggertPFPf76aN9EoEHvnCc9WZPqc9wca4een45iKl' > "$tmp/known_hosts"
+          remote=(ssh -i "$tmp/key" -o BatchMode=yes -o StrictHostKeyChecking=yes
+            -o HostKeyAlias=token -o "UserKnownHostsFile=$tmp/known_hosts" "root@$ALIYUN_HOST")
+          archive=/data/workspace/tokstudio-data/test/ci-images
+          docker image save "tokenhub-backend:test-$DEPLOY_SHA" "tokstudio-test-web:release-$DEPLOY_SHA" |
+            gzip -1 | "${remote[@]}" "mountpoint -q /data && umask 077 && mkdir -p $archive && cat > $archive/incoming.gz"
+          "${remote[@]}" "bash -se -- $DEPLOY_SHA $archive" <<'DEPLOY'
+          set -euo pipefail
+          DEPLOY_SHA=$1
+          archive=$2
+          trap 'rm -f "$archive/incoming.gz"' EXIT
+          # Shared host. Never prune another stack's images or build cache.
+          ROOT=/data/workspace/tokstudio
+          BRANCH=release/v0.1.0
+          mountpoint -q /data
+          test -d "$ROOT/.git"
+          test -s "$ROOT/.env"
+          test -s /data/workspace/tokstudio-data/test/postgres/PG_VERSION
+          cd "$ROOT"
+          git fetch origin "$BRANCH"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git merge-base --is-ancestor "$DEPLOY_SHA" "origin/$BRANCH"
+          # A newer push may arrive while this workflow waits for the host.
+          if [ '${{ github.event_name }}' = workflow_run ] && [ "$DEPLOY_SHA" != "$(git rev-parse "origin/$BRANCH")" ]; then
+            echo 'Newer release commit exists; skipping superseded automatic deployment.'
+            exit 0
           fi
-      - name: SSH to token and deploy
-        uses: appleboy/ssh-action@v1.2.2
-        with:
-          host: ${{ secrets.ALIYUN_HOST }}
-          username: root
-          key: ${{ secrets.TOKEN_DEPLOY_SSH_KEY }}
-          command_timeout: 40m
-          script: |
-            set -euo pipefail
-            # Shared host. Never prune another stack's images or build cache.
-            ROOT=/data/workspace/tokstudio
-            BRANCH=release/v0.1.0
-            mountpoint -q /data
-            test -d "$ROOT/.git"
-            test -s "$ROOT/.env"
-            test -s /data/workspace/tokstudio-data/test/postgres/PG_VERSION
-            cd "$ROOT"
-            git fetch origin "$BRANCH"
-            test -z "$(git status --porcelain --untracked-files=no)"
-            DEPLOY_SHA='${{ needs.validate.outputs.sha }}'
-            git merge-base --is-ancestor "$DEPLOY_SHA" "origin/$BRANCH"
-            # A newer push may arrive while this workflow waits for the host.
-            if [ '${{ github.event_name }}' = workflow_run ] && [ "$DEPLOY_SHA" != "$(git rev-parse "origin/$BRANCH")" ]; then
-              echo 'Newer release commit exists; skipping superseded automatic deployment.'
-              exit 0
-            fi
-            git checkout --detach "$DEPLOY_SHA"
-            test "$(git rev-parse HEAD)" = "$DEPLOY_SHA"
-            # A manual rollback to an older checkout must not attach the retired volumes.
-            for service in postgres redis minio edge prometheus grafana; do
-              grep -Fxq "        source: /data/workspace/tokstudio-data/test/$service" docker-compose.token.yml
-            done
-            export DEPLOY_SHA
-            bash scripts/deploy_token.sh
+          docker_root=$(docker info --format '{{.DockerRootDir}}')
+          test "$(df -Pk "$docker_root" | awk 'NR==2 {print $4}')" -ge 4194304
+          test "$(df -Pk /data | awk 'NR==2 {print $4}')" -ge 3145728
+          gzip -t "$archive/incoming.gz"
+          docker image load -i "$archive/incoming.gz"
+          docker image inspect "tokenhub-backend:test-$DEPLOY_SHA" "tokstudio-test-web:release-$DEPLOY_SHA" >/dev/null
+          git checkout --detach "$DEPLOY_SHA"
+          test "$(git rev-parse HEAD)" = "$DEPLOY_SHA"
+          # A manual rollback to an older checkout must not attach the retired volumes.
+          for service in postgres redis minio edge prometheus grafana; do
+            grep -Fxq "        source: /data/workspace/tokstudio-data/test/$service" docker-compose.token.yml
+          done
+          export DEPLOY_SHA
+          bash scripts/deploy_token.sh </dev/null
+          # Archive successful test releases on the data disk. Only retire our previous pair.
+          mv "$archive/incoming.gz" "$archive/$DEPLOY_SHA.tar.gz"
+          previous=$(cat "$archive/current" 2>/dev/null || true)
+          printf '%s\n' "$DEPLOY_SHA" > "$archive/current"
+          if [[ "$previous" =~ ^[0-9a-f]{40}$ && "$previous" != "$DEPLOY_SHA" && -s "$archive/$previous.tar.gz" ]]; then
+            docker image rm "tokenhub-backend:test-$previous" "tokstudio-test-web:release-$previous" ||
+              echo 'Previous preview tags retained; check Docker disk space.'
+          fi
+          find "$archive" -maxdepth 1 -regextype posix-extended -type f -regex '.*/[0-9a-f]{40}\.tar\.gz' -mtime +30 -delete
+          DEPLOY

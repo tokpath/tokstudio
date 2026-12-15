@@ -1,12 +1,13 @@
 # token 机器 overlay：
-# - 宿主机 80/443 仍由 gashub Caddy（www.tokpath.com）占用
+# - 宿主机 80/443 仍由系统公共 Caddy（www.tokpath.com）占用
 # - TokenHub 自己的 edge 只在 compose 内网听 80，并加入 gashub 网络
-# - 公网入口是 https://test.tokpath.com，由 gashub Caddy 反代到 tokstudio-edge
+# - 公网入口是 https://test.tokpath.com，由系统公共 Caddy 反代到 tokstudio-edge
 # 共享主机的数据目录由迁移或初始化时预置，缺少挂载时不能自动建空目录。
 # 长期运行的服务在 Docker / 服务器重启后自动恢复；主动停止后保持停止。
 # minio-init、migrate 是一次性任务，Pebble 只用于本地 TLS 演练。
 services:
   edge:
+    ports: !reset []
     restart: unless-stopped
     container_name: tokstudio-edge
     networks:

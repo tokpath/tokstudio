@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math/big"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -83,6 +84,24 @@ func TestPostgresPoolPricesFollowAndKeepAcceptedTerms(t *testing.T) {
 		t.Fatalf("accepted an OEM override: changed=%v, error=%v", changed, err)
 	}
 	assertCharge(resolve(retail, effective), 1050)
+	prices, err := store.PoolModelPriceSummaries(ctx, retail, model.PoolID, []PublicModel{model}, effective)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := publicPriceComponents(model, resolve(retail, effective))
+	slices.SortStableFunc(want, comparePoolPriceComponents)
+	if err != nil || len(want) == 0 || !reflect.DeepEqual(prices[model.ID].Components, want) {
+		t.Fatalf("staff and public tier prices differ: %+v vs %+v, %v", prices, want, err)
+	}
+	for _, tc := range []struct {
+		at   time.Time
+		want string
+	}{{effective.Add(-time.Second), "1"}, {effective, "1.5"}} {
+		states, err := store.PoolPriceStates(ctx, "platform", []string{model.PoolID}, tc.at)
+		if err != nil || states[model.PoolID].Multiplier(retail) != tc.want {
+			t.Fatalf("incorrect active multiplier: %+v, %v", states, err)
+		}
+	}
 	var frozen ResolvedPrice
 	raw, _ := json.Marshal(accepted)
 	if err := json.Unmarshal(raw, &frozen); err != nil {

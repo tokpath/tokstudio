@@ -223,6 +223,9 @@ func playgroundOutput(operation modelruntime.Operation, data []byte, imageLimit 
 	addText(value["text"])
 	switch operation {
 	case modelruntime.Image, modelruntime.ImageEdit:
+		for _, encoded := range modelruntime.GeminiImages(value) {
+			addImage(nil, encoded)
+		}
 		for _, item := range previewList(value["data"]) {
 			row := previewObject(item)
 			addImage(row["url"], row["b64_json"])

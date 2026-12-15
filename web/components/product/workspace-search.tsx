@@ -74,7 +74,7 @@ export function WorkspaceSearch({ workspace }: { workspace?: Workspace }) {
   },[active,open]);
   return <>
     <button type="button" onClick={show} aria-label={t("搜索页面和操作")} aria-haspopup="dialog"
-      className="flex min-h-9 shrink-0 items-center gap-2 rounded-control p-2 text-sm text-ink-secondary hover:bg-canvas lg:w-52 lg:border lg:border-hairline lg:bg-canvas">
+      className="flex min-h-9 shrink-0 items-center gap-2 rounded-control p-2 text-sm text-ink-secondary hover:bg-canvas lg:w-64 lg:border lg:border-hairline lg:bg-canvas lg:px-3 lg:text-[13px]">
       <Search size={16}/><span className="hidden flex-1 truncate text-left lg:block">{t("搜索页面和操作")}</span><kbd className="hidden text-xs text-ink-mute lg:inline">⌘ K</kbd>
     </button>
     {open&&<dialog ref={dialog} aria-label={t("搜索页面和操作")} className="mx-auto mb-auto mt-[10vh] w-[min(94vw,34rem)] overflow-hidden rounded-xl border border-hairline bg-canvas-raised text-ink shadow-xl backdrop:bg-black/35"

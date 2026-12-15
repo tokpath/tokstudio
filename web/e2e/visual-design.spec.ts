@@ -56,7 +56,7 @@ test("public brand, catalog and Google login retain clear hierarchy in seven lan
     await onePublicToolbar(page);
   }
   await noOverflow(page);
-  await page.getByRole("link",{name:/查看池内模型/}).click();
+  await expect(page.getByRole("button",{name:"Test Pool"})).toHaveAttribute("aria-pressed","true");
   await expect(page.getByRole("heading",{name:"Chat Pro"})).toBeVisible();
   await page.screenshot({path:info.outputPath("catalog-tablet.png"),fullPage:true});
   await page.goto("/login"); await expect(page.getByRole("button", { name: "使用 Google 账号继续" })).toBeVisible();

@@ -91,8 +91,8 @@ it("explains cache write fallback rates only on models with a published cache wr
     prices: [{ component: "input", amount_atg: "1", per: "1000", unit: "token" }] };
   const cached: Model = { ...normal, id: "with-cache", prices: [...normal.prices, { component: "cache_write_5m", amount_atg: "0", per: "1000", unit: "token" }] };
   render(<ModelCatalog models={[normal, cached]} />);
-  expect(screen.queryByText(cacheWriteFallbackHelp)).toBeNull();
-  screen.getAllByRole("button", { name: "完整价格" }).forEach(button => fireEvent.click(button));
+  expect(screen.queryByRole("button", { name: "完整价格" })).toBeNull();
+  expect(screen.getByLabelText("0 ATG")).toBeTruthy();
   expect(screen.getAllByText(cacheWriteFallbackHelp)).toHaveLength(1);
 });
 
@@ -106,10 +106,9 @@ it("shows base, long-context, and scheduled rates from the public catalog contra
     }],
   });
   render(<ModelCatalog models={[model]} />);
-  expect(screen.queryByText("超过 100,000 输入 Token")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "完整价格" }));
-  const currentTier = screen.getByText("超过 100,000 输入 Token").closest("table")!;
-  expect(within(currentTier).getByRole("columnheader",{name:"基础单价"})).toBeTruthy();
+  const currentTier = screen.getByRole("table", {name:"模型目录与价格"});
+  expect(within(currentTier).getByText("≤ 100K")).toBeTruthy();
+  expect(within(currentTier).getByText("> 100K")).toBeTruthy();
   expect(within(currentTier).getByLabelText("0 ATG")).toBeTruthy();
   fireEvent.click(screen.getByText("计划变更 · 价格"));
   expect(within(screen.getByText("超过 200,000 输入 Token").closest("table")!).getByLabelText("3 ATG")).toBeTruthy();

@@ -31,7 +31,7 @@ func TestPostgresPublishedPoolDescriptionFollowsPlatformEdits(t *testing.T) {
 		for _, raw := range result["items"].([]any) {
 			item := raw.(map[string]any)
 			if item["id"] == id {
-				if item["group_name"] != "Premium" || item["models"] == nil || item["forwarding"] != nil || !published || item["name"] != name || item["description"] != description {
+				if item["group_name"] != "Premium" || item["multiplier"] != "1" || item["models"] == nil || item["forwarding"] != nil || !published || item["name"] != name || item["description"] != description {
 					t.Fatalf("unexpected storefront pool: %v", item)
 				}
 				return

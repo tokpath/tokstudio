@@ -287,7 +287,11 @@ func publicCallModes(model PublicModel, priced []UpstreamModel) []PublicCallMode
 			case "anthropic":
 				add(modelruntime.Messages, "anthropic", cap.Streaming)
 			case "gemini":
-				add(modelruntime.Chat, "gemini", cap.Streaming)
+				if cap.Operation.IsImage() {
+					add(cap.Operation, "gemini", false)
+				} else {
+					add(modelruntime.Chat, "gemini", cap.Streaming)
+				}
 			case "elevenlabs":
 				if !cap.Streaming {
 					add(modelruntime.Speech, "elevenlabs", false)
@@ -311,6 +315,13 @@ func nativeExampleProtocol(m PublicModel, u UpstreamModel, op, messagesOp modelr
 			return family
 		}
 	case "gemini":
+		if u.Direct && u.Provider == "gemini" && op.IsImage() && !upstreamOffers(m.Capabilities, modelruntime.Chat) && !upstreamOffers(m.Capabilities, modelruntime.Responses) {
+			for _, c := range u.Capabilities {
+				if c.Operation == op && c.GeminiImageCount() {
+					return family
+				}
+			}
+		}
 		if op == modelruntime.Chat || (op == modelruntime.Responses && !directChat) {
 			return family
 		}

@@ -82,7 +82,7 @@ test("platform creates a grouped direct pool and changes multimodal rates once f
     expect(body).not.toHaveProperty("configuration.billing");
     expect(body).not.toHaveProperty("configuration.operations");
   });
-  await page.getByRole("dialog", { name: poolName }).screenshot({path:info.outputPath("model-pricing.png")});
+  await page.getByRole("region", { name: poolName }).screenshot({path:info.outputPath("model-pricing.png")});
 
   expect(errors).toEqual([]);
   await info.attach("saved-prices",{body:JSON.stringify({first,revised}),contentType:"application/json"});

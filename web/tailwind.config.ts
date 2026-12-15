@@ -28,8 +28,8 @@ const config: Config = {
         "canvas", "canvas-raised", "ink", "ink-secondary", "ink-mute", "hairline", "brand", "brand-press", "brand-soft", "brand-emphasis", "on-brand", "success", "hold", "danger", "degraded", "code", "code-ink", "code-hairline", "scrim",
       ].map(name => [name, semanticColor(name)])),
       borderRadius: {
-        stamp: "10px",
-        card: "16px",
+        stamp: "8px",
+        card: "12px",
         control: "8px",
       },
     },

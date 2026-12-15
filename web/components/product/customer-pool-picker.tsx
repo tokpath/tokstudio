@@ -1,5 +1,6 @@
 "use client";
 
+import { Multiplier } from "./pool-navigator";
 import { ChevronDown, Check } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n";
@@ -7,11 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { ModelPoolOption } from "@/lib/model-pool-contracts";
 
-export function CustomerPoolSummary({ name, description, group_name }: Pick<ModelPoolOption, "name" | "description" | "group_name">) {
+export function CustomerPoolSummary({ name, description, group_name, multiplier }: Pick<ModelPoolOption, "name" | "description" | "group_name" | "multiplier">) {
   const { t } = useI18n();
   const longDescription = description && (description.length > 120 || description.split("\n").length > 2);
   return <div className="min-w-0">
-    <p className="text-sm font-medium [overflow-wrap:anywhere]">{group_name && <span className="mr-2 font-normal text-ink-mute">{group_name} /</span>}{name}</p>
+    <p className="text-sm font-medium [overflow-wrap:anywhere]">{group_name && <span className="mr-2 font-normal text-ink-mute">{group_name} /</span>}{name} <Multiplier value={multiplier}/></p>
     {description && (longDescription ? <details className="mt-1 text-xs">
       <summary className="w-fit cursor-pointer font-medium text-brand-emphasis">{t("模型池简介")}</summary>
       <p className="mt-1 whitespace-pre-wrap leading-5 text-ink-secondary [overflow-wrap:anywhere]">{description}</p>
@@ -42,7 +43,7 @@ export function CustomerPoolPicker({ pools, selected, onChoose, disabled }: {
 
   return <div className="min-w-0">
     {selected && <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-      <div className="min-w-0 flex-1 basis-40"><CustomerPoolSummary group_name={selected.group_name} name={selected.name} description={showChoices ? undefined : selected.description} /></div>
+      <div className="min-w-0 flex-1 basis-40"><CustomerPoolSummary group_name={selected.group_name} multiplier={selected.multiplier} name={selected.name} description={showChoices ? undefined : selected.description} /></div>
       {canSwitch && <Button ref={switchButton} type="button" variant="ghost" size="sm" className="-my-1.5 shrink-0" aria-expanded={showChoices} aria-controls={id} disabled={disabled} onClick={() => setComparing(open => !open)}>
         {t(showChoices ? "收起" : "切换模型池")}<ChevronDown aria-hidden="true" className={showChoices ? "rotate-180" : undefined} />
       </Button>}
@@ -56,7 +57,7 @@ export function CustomerPoolPicker({ pools, selected, onChoose, disabled }: {
             className={`flex min-w-0 items-start justify-between gap-2 rounded-control border px-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60 ${checked ? "border-brand/60 bg-brand-soft" : "border-hairline bg-canvas-raised hover:border-brand/50"}`}
             onClick={() => choose(pool.id)}>
             <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
-              {pool.name}
+              {pool.name} <Multiplier value={pool.multiplier}/>
               {pool.description && <span id={descriptionID} className="mt-1 block whitespace-pre-wrap text-xs font-normal leading-5 text-ink-secondary">{pool.description}</span>}
             </span>
             {checked && <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-emphasis" />}

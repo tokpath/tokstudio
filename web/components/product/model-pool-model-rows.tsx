@@ -5,7 +5,9 @@ import { ArrowRight, ChevronRight } from "lucide-react";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { CommandResultSchema, type Entity } from "@/lib/contracts";
-import { PoolModelPriceSummary, PoolPriceInheritanceNote } from "./model-pool-pricing";
+import { ModelRateTable } from "./model-rate-table";
+import { PoolModelPriceSummarySchema } from "@/lib/model-pool-contracts";
+import { PoolModelPriceSummary } from "./model-pool-pricing";
 import { billingOperationNames } from "./model-pricing-config";
 import { recordTitle } from "./operator-resources";
 import { publicModelOperations } from "./public-model-lifecycle";
@@ -116,23 +118,21 @@ export function PoolTechnologyRows({ items, operatorID, resource, blocked, onAva
 
 export function PoolPricingRows({ items, open }: { items: Entity[]; open: (row: Entity, button: HTMLButtonElement) => void }) {
   const { t, locale } = useI18n();
-  return <div className="space-y-2">
-    <PoolPriceInheritanceNote rows={items} />
-    <ul aria-label={t("模型")} className="divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-canvas-raised">
-      {items.map(row => {
-        const name = poolModelName(row, "pricing", locale);
-        const exception = row.status === "disabled" ? "已停用" : row.status === "not_listed" ? "尚未上架" : undefined;
-        return <li key={row.id} className="group relative grid min-h-14 min-w-0 grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-brand-soft/35 focus-within:bg-brand-soft/35 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_1rem] sm:px-4">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <p className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{name}</p>
-            {exception && <span className="text-xs text-ink-mute">{t(exception)}</span>}
-          </div>
-          <div className="col-start-1 row-start-2 min-w-0 sm:col-start-2 sm:row-start-1"><PoolModelPriceSummary row={row} /></div>
-          <ChevronRight aria-hidden className="col-start-2 row-start-1 size-4 text-ink-mute group-hover:text-brand-emphasis sm:col-start-3" />
-          <button type="button" aria-label={`${name} · ${t("计费与价格")}`} className="absolute inset-0 size-full cursor-pointer rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-            onClick={event => open(row, event.currentTarget)} />
-        </li>;
-      })}
-    </ul>
-  </div>;
+  const rows = items.map(row => {
+    const name = poolModelName(row, "pricing", locale);
+    const exception = row.status === "disabled" ? "已停用" : row.status === "not_listed" ? "本方未上架" : undefined;
+    const summary = PoolModelPriceSummarySchema.safeParse(row.values.price_summary).data;
+    return {
+      key: row.id, name, prices: summary?.components || [],
+      label: <>
+        <div className="th-model-id"><h3>{name}</h3></div>
+        <div className="th-model-meta"><PoolModelPriceSummary summary={summary}/>
+          {exception && <span>{t(exception)}</span>}
+        </div>
+      </>,
+      action: <Button type="button" variant="ghost" size="sm" aria-label={`${name} · ${t("计费与价格")}`}
+        onClick={event => open(row,event.currentTarget)}>{t("计费与价格")}<ChevronRight aria-hidden/></Button>
+    };
+  });
+  return <ModelRateTable title={t("模型")} rows={rows}/>;
 }

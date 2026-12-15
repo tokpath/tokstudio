@@ -14,8 +14,19 @@ export async function openFixtureModelPool(page: Page, resource: "models" | "rou
   return panel;
 }
 
+export async function selectPricingPool(page: Page, poolName = "Malaysia专属池") {
+  const search = page.getByRole("searchbox",{name:"搜索分组、模型池或模型"});
+  await search.fill(poolName);
+  await search.press("Enter");
+  const tile = page.getByRole("button",{name:poolName,exact:true});
+  await tile.click();
+  const pool = page.getByRole("region", { name: poolName, exact:true });
+  await expect(pool).toBeVisible();
+  return pool;
+}
+
 export async function openModelPricing(page: Page, callName: string, poolOpen = false, poolName = "Malaysia专属池") {
-  const pool = poolOpen ? page.getByRole("dialog", { name: poolName, exact: true }) : await openFixtureModelPool(page, "models", callName, poolName);
+  const pool = poolOpen ? page.getByRole("region", { name: poolName, exact: true }) : await selectPricingPool(page,poolName);
   await pool.getByRole("button", { name: `${callName} · 计费与价格`, exact: true }).click();
   const panel = page.getByRole("dialog", { name: callName, exact: true });
   await panel.getByRole("button", { name: "微调模型价格", exact: true }).click();

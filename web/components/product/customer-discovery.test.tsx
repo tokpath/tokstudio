@@ -39,7 +39,7 @@ it("combines capability and availability filters and links to the selected publi
   expect(screen.queryByRole("heading", { name: "Paused model" })).toBeNull();
   expect(screen.getByRole("link", { name: "接入此模型" }).getAttribute("href")).toBe("/workspace/models?model=second-model");
   fireEvent.click(screen.getByRole("button", { name: "清除筛选" }));
-  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  expect(within(screen.getByRole("table")).getAllByRole("rowheader")).toHaveLength(3);
   expect(screen.getByRole("heading", { name: "Paused model" })).toBeTruthy();
 });
 
@@ -55,44 +55,49 @@ it("distinguishes text and image cache reads on the public price card and planne
     upcoming_changes: [{ id: "revision", kind: "price", status: "scheduled", effective_at: "2030-01-01T00:00:00Z",
       prices: [{ component: "cache_image", amount_atg: "2", unit: "token", per: "1000000" }] }],
   }]} />);
-  const full = screen.getByRole("button", { name: "完整价格" });
-  expect(full.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.getByText("(基础单价)")).toBeTruthy();
-  expect(within(full.parentElement!).getByText("/ 1,000,000 token")).toBeTruthy();
-  expect(screen.queryByText(/^图片生成、图片编辑 · 输入文本 · 缓存读取/)).toBeNull();
-  fireEvent.click(full);
-  const detail = within(document.getElementById(full.getAttribute("aria-controls")!)!);
+  expect(screen.queryByRole("button", { name: "完整价格" })).toBeNull();
+  const detail = within(screen.getByRole("table", { name: "模型目录与价格" }));
+  expect(detail.getByRole("columnheader", { name: /ATG \/ 百万 Token/ })).toBeTruthy();
   expect(detail.getByLabelText("0.000000000000000001 ATG").textContent).toContain("0.000000000000000001");
-  expect(detail.getByText("超过 100,000 输入 Token")).toBeTruthy();
-  expect(screen.getByText(/^图片生成、图片编辑 · 输入文本 · 缓存读取/)).toBeTruthy();
-  expect(screen.getByText(/^图片生成、图片编辑 · 输入图片 · 缓存读取/)).toBeTruthy();
+  expect(detail.getByText("≤ 100K")).toBeTruthy();
+  expect(detail.getByText("> 100K")).toBeTruthy();
+  expect(detail.getByRole("columnheader", { name: /输入文本 · 缓存读取/ })).toBeTruthy();
+  expect(detail.getByRole("columnheader", { name: /输入图片 · 缓存读取/ })).toBeTruthy();
   fireEvent.click(screen.getByText("计划变更 · 价格"));
-  expect(screen.getByText(/^输入图片 · 缓存读取/)).toBeTruthy();
+  expect(within(document.querySelector("details")!).getByText(/^输入图片 · 缓存读取/)).toBeTruthy();
 });
 
-it("lets customers compare public pool descriptions before loading a scoped catalog", async () => {
-  const experiment = { id: "experiment-pool", name: "Experiment pool", description: "Early access with separate prices", models:["selected/model"], capabilities:{"selected/model":["chat","image"]} };
-  const fetch = vi.fn(async (path: string) => response({ items: path.endsWith("/model-pools") ? [fixturePool, experiment] : models }));
+it("shows current rates inline and keeps the other pools available while switching", async () => {
+  const experiment = { id: "experiment-pool", name: "Experiment pool", multiplier:"0.18", description: "Early access with separate prices", models:["selected/model","second-model"], capabilities:{"selected/model":["chat"],"second-model":["image_generation"]} };
+  const fetch = vi.fn(async (path: string) => response({ items: path.endsWith("/model-pools") ? [{...fixturePool, multiplier:"1.5"}, experiment] : models }));
   vi.stubGlobal("fetch", fetch);
   show(<PublicPoolModelCatalog />);
   const pick = await screen.findByRole("button", { name: experiment.name });
-  expect(screen.getByText(fixturePool.description)).toBeTruthy();
-  expect(screen.getByText(experiment.description)).toBeTruthy();
-  const capability = within(screen.getByLabelText("跨池筛选能力"));
-  expect(capability.getByRole<HTMLOptionElement>("option", { name: "文本对话" }).value).toBe("chat");
-  expect(capability.getByRole<HTMLOptionElement>("option", { name: "图像生成" }).value).toBe("image");
-  expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/v1/public/model-pools"]);
+  expect(within(pick).getByText(experiment.description)).toBeTruthy();
+  expect(within(pick).getByLabelText("价格倍率 0.18×")).toBeTruthy();
+  expect((await screen.findAllByRole("link", { name: "接入此模型" }))[0].getAttribute("href")).toContain("pool_id=fixture-pool");
+  expect(fetch.mock.calls).toHaveLength(2);
   fireEvent.click(pick);
-  const link = (await screen.findAllByRole("link", { name: "接入此模型" }))[0];
-  expect(link.getAttribute("href")).toBe(`/workspace/models?model=selected%2Fmodel&pool_id=${experiment.id}`);
+  await waitFor(()=>expect(screen.getAllByRole("link", { name: "接入此模型" })[0].getAttribute("href")).toBe(`/workspace/models?model=selected%2Fmodel&pool_id=${experiment.id}`));
   expect(new URLSearchParams(window.location.search).get("pool_id")).toBe(experiment.id);
-  expect(screen.queryByText(fixturePool.description)).toBeNull();
-  expect(screen.queryByLabelText("跨池搜索模型")).toBeNull();
-  expect(screen.getByLabelText("搜索模型")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "切换模型池" }));
+  expect(window.location.pathname).toBe("/");
+  expect(pick.getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByText(fixturePool.description)).toBeTruthy();
-  expect(screen.queryByLabelText("搜索模型")).toBeNull();
-  expect(screen.getByLabelText("跨池搜索模型")).toBeTruthy();
+  const capability = screen.getByLabelText("跨池筛选能力");
+  expect(within(capability).getByRole<HTMLOptionElement>("option", { name: "图像生成" }).value).toBe("image");
+  fireEvent.change(capability,{target:{value:"image"}});
+  expect(screen.getByRole("heading",{name:"Second model"})).toBeTruthy();
+  expect(screen.queryByRole("heading",{name:"Selected model"})).toBeNull();
+});
+
+it("does not silently switch to another pool on a stale deep link", async () => {
+  window.history.replaceState({}, "", "/models?pool_id=gone");
+  const fetch=vi.fn(async()=>response({items:[fixturePool]}));
+  vi.stubGlobal("fetch", fetch);
+  show(<PublicPoolModelCatalog />);
+  expect(await screen.findByText("模型池暂不可用")).toBeTruthy();
+  expect(screen.getByRole("button", {name: fixturePool.name}).getAttribute("aria-pressed")).toBe("false");
+  expect(fetch.mock.calls).toHaveLength(1);
 });
 
 it("keeps separate denominators when the main billing meters differ", () => {
@@ -100,8 +105,8 @@ it("keeps separate denominators when the main billing meters differ", () => {
     { component: "input", amount_atg: "1", unit: "token", per: "1000000" },
     { component: "output_image_images", label: "输出图片", amount_atg: "2", unit: "image", per: "1" },
   ] }]} />);
-  expect(screen.getByText("/ 1,000,000 token")).toBeTruthy();
-  expect(screen.getByText("/ 1 图像")).toBeTruthy();
+  expect(screen.getByRole("columnheader",{name:/ATG \/ 百万 Token/})).toBeTruthy();
+  expect(screen.getByRole("columnheader",{name:/ATG \/ 张/})).toBeTruthy();
   expect(screen.queryByText("ATG / 1,000,000 token")).toBeNull();
 });
 

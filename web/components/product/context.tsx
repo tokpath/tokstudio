@@ -78,11 +78,31 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   const presentationOperator = current?.kind === "customer" ? current.operator : activeStaffWorkspace?.operator || retail?.operator;
   // Staff may enter another brand's workspace through the shared login host.
   // Its session already carries that workspace's resolved brand/channel theme.
-  const theme = ThemeSchema.parse(activeStaffWorkspace
+  const resolved = ThemeSchema.parse(activeStaffWorkspace
     ? activeStaffWorkspace.operator.theme ?? (activeStaffWorkspace.operator.brand_id === context.data?.brand.id ? retail?.theme ?? context.data?.brand.theme ?? {} : {})
     : current?.kind === "customer" ? resolveTheme(current.brand.theme, current.operator.theme)
     : resolveTheme(context.data?.brand.theme, retail?.theme));
-  const style = useMemo(() => ({ ...(theme.primary_color ? { "--oem-brand": theme.primary_color, "--brand": theme.primary_color, "--brand-primary": theme.primary_color, "--on-brand": brandForeground(theme.primary_color), "--on-brand-press": brandForeground(theme.accent_color || "#2452ca"), "--brand-soft": `color-mix(in srgb, ${theme.primary_color} 12%, var(--canvas-raised))` } : {}), ...(theme.accent_color ? { "--oem-brand-press": theme.accent_color, "--brand-press": theme.accent_color, "--on-brand-press": brandForeground(theme.accent_color) } : {}), ...(theme.background_color ? { "--branding-background": theme.background_color } : {}), ...(theme.text_color ? { "--branding-text": theme.text_color } : {}) }) as CSSProperties, [theme.primary_color, theme.accent_color, theme.background_color, theme.text_color]);
+  // Only the built-in, unchanged starter palette follows the product theme.
+  // Configured OEM and channel colors also apply to dialogs portalled to body.
+  const branded = activeStaffWorkspace ? activeStaffWorkspace.operator.kind === "platform" || activeStaffWorkspace.operator.name === "TokPath" :
+    context.data?.internal || (current?.kind === "customer" ? current.brand.name : context.data?.brand.name) === "TokPath";
+  const theme = branded && !resolved.logo_url && !resolved.accent_color && resolved.primary_color === "#2563eb" &&
+    resolved.background_color === "#ffffff" && resolved.text_color === "#111827" ? {} : resolved;
+  const style = useMemo(() => ({
+    ...(theme.primary_color ? {
+      "--oem-brand": theme.primary_color, "--brand": theme.primary_color,
+      "--brand-primary": theme.primary_color, "--on-brand": brandForeground(theme.primary_color),
+      "--oem-ink-light": "color-mix(in srgb,var(--brand-primary) 82%,var(--ink))",
+      "--oem-ink-dark": "color-mix(in srgb,var(--brand-primary) 52%,white)",
+      "--brand-press": theme.accent_color || theme.primary_color,
+      "--on-brand-press": brandForeground(theme.accent_color || theme.primary_color),
+      "--brand-soft": "color-mix(in srgb,var(--brand-primary) 12%,var(--canvas-raised))",
+    } : theme.accent_color ? {
+      "--brand-press": theme.accent_color, "--on-brand-press": brandForeground(theme.accent_color),
+    } : {}),
+    ...(theme.background_color ? { "--branding-background": theme.background_color } : {}),
+    ...(theme.text_color ? { "--branding-text": theme.text_color } : {}),
+  }) as CSSProperties, [theme.primary_color, theme.accent_color, theme.background_color, theme.text_color]);
   useEffect(() => {
     // Dialogs render under body, outside the page wrapper. Give them the same
     // theme, and remove the previous workspace's values when switching/logout.
@@ -114,11 +134,11 @@ export function ProductProvider({ children }: { children: ReactNode }) {
     {tokPathLogo && <link rel="icon" type="image/svg+xml" href="/tokpath-icon.svg" />}
     <div key={insideWorkspace && current ? sessionScope(current) : "public"} style={style} className="product-theme min-h-screen bg-canvas text-ink">
       <a href={insideWorkspace ? "#workspace-content" : "#site-content"} className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-canvas-raised focus:px-4 focus:py-3">{t("跳到页面内容")}</a>
-      <header className={insideWorkspace ? "th-app-header" : "border-b border-hairline bg-canvas-raised"}>
-        <div className={`mx-auto flex max-w-[1680px] items-center gap-x-1 gap-y-1 px-3 py-2 md:gap-x-3 lg:px-6 ${insideWorkspace?"flex-nowrap":"flex-wrap max-md:[&>a:first-child]:flex-1"}`}>
-          <Link href="/" aria-label={presentationName} className={`flex min-w-0 items-center gap-2 whitespace-nowrap font-semibold tracking-tight ${context.isPending ? "invisible" : ""}`}>
+      <header className={insideWorkspace ? "th-app-header" : "th-public-header"}>
+        <div className={`th-topbar mx-auto flex items-center gap-x-1 gap-y-1 px-3 py-2 md:gap-x-3 lg:px-6 ${insideWorkspace?"flex-nowrap":"flex-wrap max-md:[&>a:first-child]:flex-1"}`}>
+          <Link href="/" aria-label={presentationName} className={`th-wordmark flex min-w-0 items-center gap-2 whitespace-nowrap font-semibold tracking-tight ${context.isPending ? "invisible" : ""}`}>
             {wordmark ? <>
-              <TokPathLogo className={insideWorkspace ? "hidden h-8 w-auto sm:block" : "h-8 w-auto max-w-full"} />
+              <TokPathLogo className={insideWorkspace ? "hidden h-[27px] w-auto sm:block" : "h-[27px] w-auto max-w-full"} />
               {insideWorkspace && <TokPathLogo markOnly className="size-8 shrink-0 sm:hidden" />}
             </> : <>
               {logo ? <img alt="" src={logo} className="h-8 w-8 object-contain" />
@@ -131,7 +151,7 @@ export function ProductProvider({ children }: { children: ReactNode }) {
           {retail && !insideWorkspace && current?.kind!=="staff" && <nav aria-label={t("网站")} className={`order-3 flex w-full flex-wrap items-center gap-x-3 text-sm text-ink-secondary md:order-none md:w-auto md:flex-1 md:gap-x-5`}>
           <Link className="th-header-link" href="/models" aria-current={pathname === "/models" ? "page" : undefined}>{t("模型与价格")}</Link>
           <Link className="th-header-link" href="/workspace/buy" aria-current={pathname === "/workspace/buy" ? "page" : undefined}>{t("购买 ATG")}</Link></nav>}
-          {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3"><HeaderBalance/><Link className="hidden xl:inline" href="/workspace">{t("客户工作台")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.customer.display_name}</span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3">{activeStaffWorkspace && canReadResource(activeStaffWorkspace,"procurement") && <HeaderStock session={current} workspace={activeStaffWorkspace}/>}<Link className="hidden xl:inline" href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="hidden max-w-36 truncate text-ink-secondary md:inline">{current.staff.display_name}</span><Logout /></div> : context.data && !authEntry && <Button asChild size="sm" className="ml-auto shrink-0 max-md:max-w-[43%] max-md:px-2"><Link href="/login">{t(internal?"经营人员登录":"登录或注册")}</Link></Button>}
+          {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3"><HeaderBalance/><Link className={insideWorkspace ? "hidden" : "hidden xl:inline"} href="/workspace">{t("客户工作台")}</Link><span className="th-account-user"><span aria-hidden>{Array.from(current.customer.display_name)[0]?.toUpperCase()}</span><span className="max-w-36 truncate">{current.customer.display_name}</span></span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3">{activeStaffWorkspace && canReadResource(activeStaffWorkspace,"procurement") && <HeaderStock session={current} workspace={activeStaffWorkspace}/>}<Link className={insideWorkspace ? "hidden" : "hidden xl:inline"} href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="th-account-user"><span aria-hidden>{Array.from(current.staff.display_name)[0]?.toUpperCase()}</span><span className="max-w-36 truncate">{current.staff.display_name}</span></span><Logout /></div> : context.data && !authEntry && <Button asChild size="sm" className="ml-auto shrink-0 max-md:max-w-[43%] max-md:px-2"><Link href="/login">{t(internal?"经营人员登录":"登录或注册")}</Link></Button>}
           <div className={`flex shrink-0 items-center gap-1 md:gap-3 ${authEntry && current?.kind !== "staff" && current?.kind !== "customer" ? "ml-auto" : ""}`}>
             <LanguageControl compact={insideWorkspace ? true : "narrow"} />
             <ThemeControl />
@@ -149,7 +169,7 @@ function Logout() {
   const { t } = useI18n();
   const command = useCommand("/api/v1/auth/logout", CommandResultSchema, "POST", { invalidateQueries: false });
  const queryClient = useQueryClient(), router = useRouter();
-  return <span className="relative shrink-0"><button className="grid size-10 place-items-center rounded-control text-xs md:block md:w-auto md:px-1 text-ink-mute transition-colors hover:text-ink" disabled={command.busy} onClick={async () => { if (!allowNavigation()) return; const result = await command.run({}); if (result) { recordBrowserSession(queryClient, { kind: "anonymous" }); router.replace("/login"); } }}><LogOut aria-hidden size={16} className="md:hidden"/><span className="sr-only md:not-sr-only">{command.unresolved ? t("重试退出") : t("退出")}</span></button>{!!command.error && <span role="alert" className="absolute right-0 top-full z-10 w-44 rounded-control border border-hairline bg-canvas-raised p-2 text-danger">{command.error instanceof Error ? t(command.error.message) : t("退出失败")}</span>}</span>;
+  return <span className="relative shrink-0"><button title={t("退出")} className="grid size-9 place-items-center rounded-control text-xs hover:bg-canvas text-ink-mute transition-colors hover:text-ink" disabled={command.busy} onClick={async () => { if (!allowNavigation()) return; const result = await command.run({}); if (result) { recordBrowserSession(queryClient, { kind: "anonymous" }); router.replace("/login"); } }}><LogOut aria-hidden size={16}/><span className="sr-only">{command.unresolved ? t("重试退出") : t("退出")}</span></button>{!!command.error && <span role="alert" className="absolute right-0 top-full z-10 w-44 rounded-control border border-hairline bg-canvas-raised p-2 text-danger">{command.error instanceof Error ? t(command.error.message) : t("退出失败")}</span>}</span>;
 }
 
 function ThemeControl() {
@@ -163,7 +183,7 @@ function HeaderBalance(){
  const {t}=useI18n();
  const query=useQuery(creditsQuery(session));
  if(!query.data) return null;
- return <Link className="inline-flex min-w-0 items-center gap-2 rounded-control bg-brand-soft px-2 py-1.5 font-medium tabular-nums text-brand-emphasis" title={t("可用 ATG")} href="/workspace/buy">
+ return <Link className="th-top-balance" title={t("可用 ATG")} href="/workspace/buy">
   <span className="max-w-36 truncate">{formatDecimal(query.data.customer_atg.available)} ATG</span><span className="hidden sm:inline" aria-hidden>＋</span>
  </Link>
 }

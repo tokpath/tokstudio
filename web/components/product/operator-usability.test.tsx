@@ -64,7 +64,7 @@ it("opens the exact priced model in a bookmarked link and returns to pool pricin
   expect(fetch.mock.calls.map(([input]) => String(input))).toContain(`${path}?model_id=model-two`);
   fireEvent.click(panel.getByRole("button", { name: "关闭办理面板" }));
   expect(window.location.search).toBe("");
-  expect(await screen.findByRole("button", { name: "第二模型池 查看池内模型" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "第二模型池" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "授权与上架" })).toBeNull();
   expect(screen.queryByRole("button", { name: "全模型默认跟随价" })).toBeNull();
 });

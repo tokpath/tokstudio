@@ -205,9 +205,9 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 
 func pricingPoolTarget(state catalog.PoolPriceState, scope catalog.PriceScope, name string) gin.H {
 	rule, pending := state.Current[scope.Key()], state.Next[scope.Key()]
-	target := gin.H{"name": name, "multiplier": "1"}
+	target := gin.H{"name": name, "multiplier": state.Multiplier(scope)}
 	if rule.ID != "" {
-		target["multiplier"], target["effective_at"] = rule.Rule.Multiplier, rule.EffectiveAt
+		target["effective_at"] = rule.EffectiveAt
 	}
 	if pending.ID != "" {
 		target["next_multiplier"], target["next_effective_at"] = pending.Rule.Multiplier, pending.EffectiveAt

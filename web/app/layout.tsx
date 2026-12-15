@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import "./globals.css";
+import "./model-market.css";
 import { AppProviders } from "./providers";
 import { localeCookie, localeTags, resolveLocale } from "@/lib/i18n";
 import { catalogText, localeDictionary } from "@/lib/i18n-catalogs";

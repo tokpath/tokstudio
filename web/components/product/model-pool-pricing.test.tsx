@@ -2,7 +2,8 @@
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { act,cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
 import { afterEach,expect,it,vi } from "vitest";
-import { ModelPoolFlagForm,PoolModelPriceSummary,PoolModelPricingDetail,PoolPriceInheritanceNote } from "./model-pool-pricing";
+import { PoolPricingRows } from "./model-pool-model-rows";
+import { ModelPoolFlagForm,PoolModelPricingDetail } from "./model-pool-pricing";
 
 const pool = { id: "pool", name: "Public pool", version: 4, model_count: 12, targets: [
   { name: "客户零售价", multiplier: "1" },
@@ -163,19 +164,17 @@ it("shows buyer authorization state and submits one scheduled revocation with bo
 });
 
 it("keeps one unit per rate group and preserves the source and explicit zero", () => {
-  const row = { id: "chat", values: { price_summary: { status: "inherited", context_tiered: true, components: [
+  const row = { id: "chat", version: 1, values: { call_name: "chat", price_summary: { status: "inherited", context_tiered: true, components: [
     { component: "input", label: "input", amount_atg: "200", per: "1000000", unit: "token" },
     { component: "output", label: "output", amount_atg: "700", per: "1000000", unit: "token" },
     { component: "cache", label: "cache", amount_atg: "0", per: "1000000", unit: "token" },
   ] } } };
-  render(<><PoolPriceInheritanceNote rows={[row]} /><PoolModelPriceSummary row={row} /></>);
-  expect(screen.getAllByText("默认跟随池价格")).toHaveLength(1);
-  expect(screen.getByText("继承池价格").className).toBe("sr-only");
-  expect(screen.getByText("基础单价")).toBeTruthy();
-  expect(screen.getAllByText("ATG / 百万 Token")).toHaveLength(1);
-  expect(screen.getByText("输入")).toBeTruthy();
-  expect(screen.getByText("输出")).toBeTruthy();
-  expect(screen.getByText("0")).toBeTruthy();
+  render(<PoolPricingRows items={[row]} open={vi.fn()}/>);
+  expect(screen.getByText("继承池价格")).toBeTruthy();
+  expect(screen.getByRole("columnheader",{name:/ATG \/ 百万 Token/})).toBeTruthy();
+  expect(screen.getByRole("columnheader",{name:"输入"})).toBeTruthy();
+  expect(screen.getByRole("columnheader",{name:"输出"})).toBeTruthy();
+  expect(screen.getByLabelText("0 ATG")).toBeTruthy();
 });
 
 const pendingPriceCases = [
@@ -184,10 +183,10 @@ const pendingPriceCases = [
 ] as const;
 
 it.each(pendingPriceCases)("shows the inherited multiplier while the price waits for $reason", ({ reason, label }) => {
-  const row = { id: "chat", values: { price_summary: {
+  const row = { id: "chat", version: 1, values: { call_name: "chat", price_summary: {
     status: "missing", components: [], pending_pool_price: { multiplier: "1.5", reason },
   } } };
-  render(<PoolModelPriceSummary row={row} />);
+  render(<PoolPricingRows items={[row]} open={vi.fn()}/>);
   expect(screen.getByText(`跟随池倍率 × 1.5 · ${label}`)).toBeTruthy();
   expect(screen.queryByText(/ATG/)).toBeNull();
 });

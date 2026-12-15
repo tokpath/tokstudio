@@ -236,14 +236,15 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 // PublicPool contains lightweight discovery data only. It never exposes
 // supplier credentials, route identifiers or internal model IDs.
 type PublicPool struct {
-	ID           string                      `json:"id"`
-	Name         string                      `json:"name"`
-	GroupName    string                      `json:"group_name"`
-	Description  string                      `json:"description"`
-	Models       []string                    `gorm:"-" json:"models"`
-	Capabilities map[string][]string         `gorm:"-" json:"capabilities"`
-	Example      string                      `gorm:"-" json:"example,omitempty"`
-	Rates        []PoolPriceSummaryComponent `gorm:"-" json:"rates,omitempty"`
+	Multiplier   string                 `gorm:"-" json:"multiplier"`
+	ID           string                 `json:"id"`
+	Name         string                 `json:"name"`
+	GroupName    string                 `json:"group_name"`
+	Description  string                 `json:"description"`
+	Models       []string               `gorm:"-" json:"models"`
+	Capabilities map[string][]string    `gorm:"-" json:"capabilities"`
+	Example      string                 `gorm:"-" json:"example,omitempty"`
+	Rates        []PublicPriceComponent `gorm:"-" json:"rates,omitempty"`
 }
 
 type PoolCoverage struct {
@@ -272,7 +273,7 @@ func (s CommerceCatalog) poolDirectory(ctx context.Context, ids []string, at tim
 		}
 		models = append(models, model)
 	}
-	prices, err := s.PoolModelPriceSummaries(ctx, s.ServiceScope(), "", models, at)
+	prices, err := s.poolModelPriceSummaries(ctx, s.ServiceScope(), "", models, at, openOnly)
 	return models, prices, err
 }
 
@@ -320,7 +321,16 @@ func (s CommerceCatalog) PublishedPools(ctx context.Context, operator string) ([
 		p.Models = []string{}
 		p.Capabilities = map[string][]string{}
 	}
-	models, prices, err := s.poolDirectory(ctx, ids, time.Now().UTC(), true)
+	at := time.Now().UTC()
+	states, err := s.PoolPriceStates(ctx, s.PlatformOperatorID, ids, at)
+	if err != nil {
+		return nil, err
+	}
+	for i := range pools {
+		p := &pools[i]
+		p.Multiplier = states[p.ID].Multiplier(s.ServiceScope())
+	}
+	models, prices, err := s.poolDirectory(ctx, ids, at, true)
 	if err != nil {
 		return nil, err
 	}
@@ -334,7 +344,7 @@ func (s CommerceCatalog) PublishedPools(ctx context.Context, operator string) ([
 		}
 		if p.Example == "" && len(prices[m.ID].Components) > 0 && len(m.RouteCapabilities) > 0 {
 			p.Example = m.CallName
-			p.Rates = prices[m.ID].Components
+			p.Rates = primaryPoolPriceComponents(prices[m.ID].Components)
 		}
 	}
 	return pools, nil

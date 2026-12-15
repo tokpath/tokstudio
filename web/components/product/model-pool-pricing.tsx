@@ -7,18 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { APIError, request } from "@/lib/api-client";
 import { CommandResultSchema, Decimal, ResourcePageSchema, type Entity, type JSONValue, type Operation } from "@/lib/contracts";
-import { compareDecimal, previewDecimal } from "@/lib/decimal";
-import { localizeNumberText } from "@/lib/i18n";
+import { compareDecimal } from "@/lib/decimal";
 import { ModelPoolSchema, PoolModelPriceSummarySchema, type ModelPool, type PoolPriceTarget, type PricingPool } from "@/lib/model-pool-contracts";
 import { ModelPricingForm } from "./model-pricing-form";
 import { DateTimeInput } from "./date-time-input";
 import { modelPriceBooks, pricingObject, records } from "./model-pricing-config";
-import { PriceRates, PriceRateUnit } from "./pricing-cards";
+import { PriceRates } from "./pricing-cards";
 import { pricingRefetchInterval } from "./pricing-refresh";
 import { ChecklistChoice } from "./reference-checklist";
 import type { resourceViewerKey } from "./resource-page-query";
 import { ErrorPanel, Loading, Notice, When, useCommand } from "./shared";
-import { billingLabel } from "@/lib/model-billing";
 
 function operatorPath(operatorID: string) {
   return `/api/v1/operators/${encodeURIComponent(operatorID)}`;
@@ -60,41 +58,15 @@ const pendingPoolPriceLabels = {
   official: "缺少可用的官方参考价",
 } as const;
 
-export function PoolModelPriceSummary({ row }: { row: Entity }) {
-  const { t, locale } = useI18n();
-  const result = PoolModelPriceSummarySchema.safeParse(row.values.price_summary);
-  if (!result.success) return null;
-  const { status, components, context_tiered: tiered, pending_pool_price: pending } = result.data;
-  if (status === "missing" && pending) return <p className="mt-1 text-xs text-hold">
-    {t("跟随池倍率 × {multiplier}", { multiplier: pending.multiplier })} · {t(pendingPoolPriceLabels[pending.reason])}
-  </p>;
-  const label = { inherited: "继承池价格", override: "模型独立价格", promotion: "限时促销价", missing: "尚未定价" }[status];
-  const groups = new Map<string, typeof components>();
-  for (const item of components) {
-    const key = `${item.per}:${item.unit}`;
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  return <div className="mt-1 space-y-1 text-xs">
-    <p className={status === "inherited" && !tiered ? "sr-only" : status === "missing" ? "text-hold" : "text-ink-secondary"}>
-      <span className={status === "inherited" ? "sr-only" : undefined}>{t(label)}</span>
-      {tiered && <>{status !== "inherited" && " · "}{t("基础单价")}</>}
-    </p>
-    {!!groups.size && <ul className="space-y-0.5">
-      {[...groups].map(([key, items]) => <li key={key} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-ink-secondary">
-        {items.map(({ component, label, amount_atg }) => <span key={component} className="inline-flex items-baseline gap-x-1">
-          <span>{component === "input" ? t("输入") : component === "output" ? t("输出") : component === "cache" ? t("缓存读取") : billingLabel(label, t, component)}</span>
-          <span title={amount_atg} className="font-medium tabular-nums text-ink">{localizeNumberText(previewDecimal(amount_atg), locale)}</span>
-        </span>)}
-        <span className="text-ink-mute">{items[0].unit === "token" && items[0].per === "1000000" ? t("{currency} / 百万 Token", { currency: "ATG" }) : <>ATG<PriceRateUnit per={items[0].per} unit={items[0].unit} /></>}</span>
-      </li>)}
-    </ul>}
-  </div>;
-}
-
-export function PoolPriceInheritanceNote({ rows }: { rows: Entity[] }) {
+export function PoolModelPriceSummary({ summary }: { summary?: ReturnType<typeof PoolModelPriceSummarySchema.parse> }) {
   const { t } = useI18n();
-  if (!rows.some(row => pricingObject(row.values.price_summary).status === "inherited")) return null;
-  return <p className="text-xs text-ink-secondary">{t("默认跟随池价格")}</p>;
+  if (!summary) return null;
+  const { status, pending_pool_price: pending } = summary;
+  if (status === "missing" && pending) return <span className="text-hold">
+    {t("跟随池倍率 × {multiplier}", { multiplier: pending.multiplier })} · {t(pendingPoolPriceLabels[pending.reason])}
+  </span>;
+  const label = { inherited: "继承池价格", override: "模型独立价格", promotion: "限时促销价", missing: "尚未定价" }[status];
+  return <span className={status === "missing" ? "text-hold" : status === "inherited" ? "text-ink-mute" : "text-brand-emphasis"}>{t(label)}</span>;
 }
 
 function PoolTargetList({ targets, selected, onSelect, onClear, children }: {
@@ -139,11 +111,11 @@ export function ModelPoolPricingForm({operatorID,pool,onBlockedChange}:{operator
     <span>{t("待补价")} <b className="text-hold">{pool.missing_count??"—"}</b></span>
    </div>
    <fieldset disabled={locked || !!command.result} className="space-y-4">
-    <label className="block text-sm font-medium">{t("官方价倍率")}
+    <label className="block text-sm font-medium">{t("基准价倍率")}
       <Input className="mt-2 max-w-44 tabular-nums" inputMode="decimal" value={multiplier} required onChange={e=>setMultiplier(e.target.value.trim())}/>
     </label>
     {invalid && <p role="alert" className="text-sm text-danger">{t("倍率必须是大于零的小数。")}</p>}
-    <p className="text-sm leading-6 text-ink-secondary">{t("全平台按官方价乘以此倍率计费。新增模型自动跟随，独立定价的模型保持原价。没有官方价时，请单独设置。")}</p>
+    <p className="text-sm leading-6 text-ink-secondary">{t("整池按模型基准价乘以倍率计费。新增模型自动跟随，单独定价的模型保持原价。没有基准价时，请单独设置。")}</p>
     <EffectiveTimeControl value={time} change={setTime} required={requiresTime}/>
    </fieldset>
    <CommandFeedback command={command}/>

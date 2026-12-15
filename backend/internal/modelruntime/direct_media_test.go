@@ -27,6 +27,7 @@ func TestDirectProtocolPathsAndUsage(t *testing.T) {
 		body, path, header, reply string
 		stream                    bool
 	}{
+		{"gemini-gen", Image, `{"model":"public-model","prompt":"test"}`, ProtocolGeminiGenerateContent, `{"contents":[{"parts":[{"text":"test"}]}],"generationConfig":{"responseModalities":["IMAGE"]}}`, "/proxy/v1beta/models/upstream-exact-model:generateContent", "x-goog-api-key", `{"modelVersion":"upstream-exact-model","candidates":[{"content":{"parts":[{"inlineData":{"data":"dGVzdA==","mimeType":"image/png"}}]}}]}`, false},
 		{"gemini", Chat, chat, ProtocolGeminiGenerateContent, geminiRequest, "/proxy/v1beta/models/upstream-exact-model:generateContent", "x-goog-api-key", geminiResult, false},
 		{"gemini-sse", Chat, chat, ProtocolGeminiGenerateContent, geminiRequest, "/proxy/v1beta/models/upstream-exact-model:streamGenerateContent?alt=sse", "x-goog-api-key", geminiResult, true},
 		{"speech", Speech, `{"model":"public-model","input":"hello","voice":"alloy","response_format":"mp3","speed":1.2}`, "", "", "/proxy/v1/audio/speech", "Authorization", "binaryvoice", false},

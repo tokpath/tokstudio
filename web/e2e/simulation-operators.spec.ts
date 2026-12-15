@@ -1,4 +1,4 @@
-import { fixturePoolID, openFixtureModelPool, openPoolAccess, selectPoolBuyer } from "./public-model-draft";
+import { fixturePoolID, selectPricingPool, openPoolAccess, selectPoolBuyer } from "./public-model-draft";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -123,13 +123,13 @@ test("a brand supplies its channel, authorizes a pool at the platform price and 
     expect(await inventory(channel,cb)).toBe(before+950);
     const stock=await inventory(oem,ob);
     await oem.goto(`/manage/${f.oem_id}/pricing`);
-    const pool=await openFixtureModelPool(oem);
-    await expect(pool.getByRole("button",{name:"设置价格倍率"})).toHaveCount(0);
+    const pool=await selectPricingPool(oem);
+    await expect(pool.getByRole("button",{name:"设置池倍率"})).toHaveCount(0);
     const permissions=await openPoolAccess(oem,pool,"authorization");
     await selectPoolBuyer(oem,permissions,ob,f.channel_id);
     await submit(oem,"授权选中下级",ob+"/pricing");
     await channel.goto(`/manage/${f.channel_id}/pricing`);
-    const managed=await openFixtureModelPool(channel);
+    const managed=await selectPricingPool(channel);
     await openPoolAccess(channel,managed,"listing");
     await submit(channel,"上架模型池",cb+"/model-pools/"+fixturePoolID+"/listing");
     await openSales(oem,f.oem_id);

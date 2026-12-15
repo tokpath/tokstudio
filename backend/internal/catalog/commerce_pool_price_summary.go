@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math/big"
 	"slices"
 	"strings"
 	"time"
@@ -13,23 +12,15 @@ import (
 )
 
 type PoolModelPriceSummary struct {
-	Status           string                      `json:"status"`
-	Components       []PoolPriceSummaryComponent `json:"components"`
-	ContextTiered    bool                        `json:"context_tiered,omitempty"`
-	PendingPoolPrice *PendingPoolPrice           `json:"pending_pool_price,omitempty"`
+	Status           string                 `json:"status"`
+	Components       []PublicPriceComponent `json:"components"`
+	ContextTiered    bool                   `json:"context_tiered,omitempty"`
+	PendingPoolPrice *PendingPoolPrice      `json:"pending_pool_price,omitempty"`
 }
 
 type PendingPoolPrice struct {
 	Multiplier string `json:"multiplier"`
 	Reason     string `json:"reason"`
-}
-
-type PoolPriceSummaryComponent struct {
-	Component string `json:"component"`
-	Label     string `json:"label"`
-	AmountATG string `json:"amount_atg"`
-	Per       string `json:"per"`
-	Unit      string `json:"unit"`
 }
 
 type poolSummaryModelKey struct{ scope, model string }
@@ -62,6 +53,10 @@ func (s poolSummaryPriceSource) EffectivePriceVersions(_ context.Context, scope 
 // Resolve the complete page with one price query. A model belongs to exactly
 // one pool and every pool uses the same platform service scope.
 func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope PriceScope, pool string, models []PublicModel, at time.Time) (map[string]PoolModelPriceSummary, error) {
+	return s.poolModelPriceSummaries(ctx, scope, pool, models, at, true)
+}
+
+func (s CommerceCatalog) poolModelPriceSummaries(ctx context.Context, scope PriceScope, pool string, models []PublicModel, at time.Time, includeRates bool) (map[string]PoolModelPriceSummary, error) {
 	out := make(map[string]PoolModelPriceSummary, len(models))
 	if len(models) == 0 {
 		return out, nil
@@ -96,7 +91,7 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 	resolver := PriceResolver{Source: source}
 	for _, model := range models {
 		poolRule := source.rules[source.pools[model.ID]].Rule
-		summary := PoolModelPriceSummary{Status: "missing", Components: []PoolPriceSummaryComponent{}}
+		summary := PoolModelPriceSummary{Status: "missing", Components: []PublicPriceComponent{}}
 		price, err := resolver.Resolve(ctx, scope, model.ID, at)
 		if err != nil && !errors.Is(err, ErrPriceUnavailable) {
 			return nil, err
@@ -111,9 +106,12 @@ func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope Pric
 				summary.Status = "override"
 			}
 			summary.ContextTiered = len(price.ContextTiers) > 0
-			summary.Components, err = primaryPoolPriceComponents(model, price)
-			if err != nil {
-				return nil, err
+			if includeRates {
+				summary.Components, err = publicPriceComponents(model, price)
+				if err != nil {
+					return nil, err
+				}
+				slices.SortStableFunc(summary.Components, comparePoolPriceComponents)
 			}
 		} else if !hasLegacyOverride && !slices.ContainsFunc(versions, func(v PriceVersion) bool { return v.Rule.Mode != "inherit" }) {
 			reason := "official"
@@ -176,43 +174,27 @@ UNION ALL SELECT public_model_id,'',definition,NULL,true FROM official`, scopes,
 	return nil
 }
 
-func primaryPoolPriceComponents(model PublicModel, price ResolvedPrice) ([]PoolPriceSummaryComponent, error) {
-	factor, err := price.Factor()
-	if err != nil {
-		return nil, err
-	}
-	byKey := make(map[string]ComponentRate, len(price.Components))
-	for _, component := range price.Components {
-		byKey[component.Key] = component
-	}
-	meters := model.BillingComponents()
-	// Keep primary input/output rates ahead of cache reads and resolution rows.
-	slices.SortStableFunc(meters, func(a, b modelruntime.BillingComponent) int {
-		return poolPriceComponentPriority(a.Key) - poolPriceComponentPriority(b.Key)
-	})
-	out := make([]PoolPriceSummaryComponent, 0, 3)
-	for _, meter := range meters {
-		component, ok := byKey[meter.Key]
-		if !ok || component.Unit != meter.Unit || modelruntime.IsCacheWriteComponent(meter.Key) {
-			continue
-		}
-		rate, err := PriceDecimal(component.Rate)
-		if err != nil {
-			return nil, err
-		}
-		amount, err := exactPublicDecimal(new(big.Rat).Mul(rate, factor))
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, PoolPriceSummaryComponent{meter.Key, meter.Label, amount, component.Per, component.Unit})
-		if len(out) == 3 {
-			break
+// The pool picker needs only a preview. Pricing tables receive the entire
+// effective schedule (including zero rates, cache durations and context tiers).
+func primaryPoolPriceComponents(rates []PublicPriceComponent) []PublicPriceComponent {
+	out := make([]PublicPriceComponent, 0, len(rates))
+	for _, rate := range rates {
+		if !modelruntime.IsCacheWriteComponent(rate.Component) {
+			rate.ContextTiers = nil
+			out = append(out, rate)
 		}
 	}
-	return out, nil
+	return out[:min(len(out), 3)]
+}
+
+func comparePoolPriceComponents(a, b PublicPriceComponent) int {
+	return poolPriceComponentPriority(a.Component) - poolPriceComponentPriority(b.Component)
 }
 
 func poolPriceComponentPriority(key string) int {
+	if modelruntime.IsCacheWriteComponent(key) {
+		return 3
+	}
 	if strings.Contains(key, ":") {
 		return 2
 	}

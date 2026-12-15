@@ -473,7 +473,7 @@ func (a *Application) playground(c *gin.Context) {
 		handleError(c, modelruntime.ErrInvalidRequest)
 		return
 	}
-	var in struct{ KeyID, Model, Capability, Input, Voice, ResponseFormat, Seconds, File, Filename string }
+	var in struct{ KeyID, Model, Capability, Protocol, Input, Voice, ResponseFormat, Seconds, File, Filename string }
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
 		handleError(c, modelruntime.ErrInvalidRequest)
@@ -487,6 +487,7 @@ func (a *Application) playground(c *gin.Context) {
 	}
 	decode("model", &in.Model)
 	decode("capability", &in.Capability)
+	decode("protocol", &in.Protocol)
 	decode("input", &in.Input)
 	decode("voice", &in.Voice)
 	decode("response_format", &in.ResponseFormat)
@@ -564,7 +565,16 @@ func (a *Application) playground(c *gin.Context) {
 		handleError(c, e)
 		return
 	}
-	if _, ok := c.Get("model_upload"); ok {
+	if in.Protocol == "gemini" {
+		if !op.IsImage() || fields["parameters"] != nil {
+			handleError(c, modelruntime.ErrInvalidRequest)
+			return
+		}
+		if err := playgroundGeminiImage(&input, in.Input, in.File); err != nil {
+			handleError(c, err)
+			return
+		}
+	} else if _, ok := c.Get("model_upload"); ok {
 		if err := playgroundUpload(&input, c.Request.MultipartForm.File["file"][0], in.File, obj); err != nil {
 			handleError(c, err)
 			return

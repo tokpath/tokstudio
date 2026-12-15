@@ -55523,6 +55523,9 @@
           "description": {
             "type": "string"
           },
+          "multiplier": {
+            "type": "string"
+          },
           "group_name": {
             "type": "string"
           },
@@ -55563,11 +55566,29 @@
                 },
                 "unit": {
                   "type": "string"
+                },
+                "context_tiers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "above_input_tokens": {
+                        "type": "integer"
+                      },
+                      "amount_atg": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "above_input_tokens",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
                 "component",
-                "label",
                 "amount_atg",
                 "per",
                 "unit"
@@ -55594,6 +55615,9 @@
           "description": {
             "type": "string"
           },
+          "multiplier": {
+            "type": "string"
+          },
           "group_name": {
             "type": "string"
           },
@@ -55634,11 +55658,29 @@
                 },
                 "unit": {
                   "type": "string"
+                },
+                "context_tiers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "above_input_tokens": {
+                        "type": "integer"
+                      },
+                      "amount_atg": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "above_input_tokens",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
                 "component",
-                "label",
                 "amount_atg",
                 "per",
                 "unit"
@@ -55811,11 +55853,29 @@
                 },
                 "unit": {
                   "type": "string"
+                },
+                "context_tiers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "above_input_tokens": {
+                        "type": "integer"
+                      },
+                      "amount_atg": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "above_input_tokens",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
                 "component",
-                "label",
                 "amount_atg",
                 "per",
                 "unit"
@@ -55867,6 +55927,9 @@
           "description": {
             "type": "string"
           },
+          "multiplier": {
+            "type": "string"
+          },
           "group_name": {
             "type": "string"
           },
@@ -55907,11 +55970,29 @@
                 },
                 "unit": {
                   "type": "string"
+                },
+                "context_tiers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "above_input_tokens": {
+                        "type": "integer"
+                      },
+                      "amount_atg": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "above_input_tokens",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
                 "component",
-                "label",
                 "amount_atg",
                 "per",
                 "unit"

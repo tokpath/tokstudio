@@ -86,6 +86,7 @@ test("shows every published pool on the homepage and opens the selected catalog 
   const pools = Array.from({ length: 4 }, (_, index) => ({
     id: `00000000-0000-0000-0000-00000000000${index + 2}`,
     name: `公开模型池 ${index + 1}`,
+    multiplier: "1.2",
     description: `由经营方维护的简介 ${index + 1}`,
   }));
   const selected = pools[3];
@@ -105,32 +106,32 @@ test("shows every published pool on the homepage and opens the selected catalog 
   await page.goto("/");
   await expect(page.getByText("实际经营方：星河渠道")).toBeVisible();
   await expect(page.getByRole("heading", { name: "选择模型，接入应用" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /查看池内模型/ })).toHaveCount(pools.length);
   for (const pool of pools) {
-    await expect(page.getByRole("heading", { name: pool.name, exact: true })).toBeVisible();
-    await expect(page.getByText(pool.description, { exact: true })).toBeVisible();
-    await expect(page.getByRole("link").filter({has:page.getByRole("heading",{name:pool.name,exact:true})})).toHaveAttribute("href", `/models?pool_id=${pool.id}`);
+    const tile = page.getByRole("button", { name: pool.name, exact: true });
+    await expect(tile.getByText(pool.description, {exact:true})).toBeVisible();
+    await expect(tile.getByLabel("价格倍率 1.2×")).toBeVisible();
   }
   expect(poolReads).toBe(1);
-  expect(modelReads).toEqual([]);
-  await page.getByRole("link").filter({has:page.getByRole("heading",{name:selected.name,exact:true})}).click();
-  await expect(page).toHaveURL(`/models?pool_id=${selected.id}`, { timeout: 25_000 });
+  await expect.poll(() => modelReads).toEqual([pools[0].id]);
+  await page.getByRole("button", {name:selected.name,exact:true}).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("pool_id")).toBe(selected.id);
+  expect(new URL(page.url()).pathname).toBe("/");
   await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
   await expect(page.getByLabel("0.00000001 ATG", { exact: true })).toContainText("0.00000001");
   await page.reload();
   await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
-  expect(modelReads).toEqual([selected.id, selected.id]);
+  expect(modelReads).toEqual([pools[0].id, selected.id, selected.id]);
 
   published = [];
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "当前经营方暂无已上架的模型池" })).toBeVisible();
-  expect(modelReads).toEqual([selected.id, selected.id]);
+  await expect(page.getByRole("heading", { name: "暂未上架模型" })).toBeVisible();
+  expect(modelReads).toEqual([pools[0].id, selected.id, selected.id]);
 });
 
 test("compares pool descriptions and creates a Key for the selected same-name model after login", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await api(page, { kind: "anonymous" });
-  const first = { id: "00000000-0000-0000-0000-000000000001", name: "常用模型池", description: "按标准价格提供的日常模型。" };
+  const first = { multiplier:"1.5", id: "00000000-0000-0000-0000-000000000001", name: "常用模型池", description: "按标准价格提供的日常模型。" };
   const second = { id: "00000000-0000-0000-0000-000000000002", name: "长文模型池", description: "用于长文档处理的独立模型。" };
   const created = { ...key, id: "00000000-0000-0000-0000-000000000003", pool_id: second.id, pool_name: second.name, model_ids: [model.id] };
   const requested: string[] = [];
@@ -162,16 +163,15 @@ test("compares pool descriptions and creates a Key for the selected same-name mo
   });
 
   await page.goto("/models");
-  await expect(page.getByText(first.description, { exact: true })).toBeVisible();
-  await expect(page.getByText(second.description, { exact: true })).toBeVisible();
-  expect(requested).toEqual([]);
+  await expect(page.getByRole("button",{name:first.name}).getByText(first.description)).toBeVisible();
+  await expect(page.getByRole("button",{name:second.name}).getByText(second.description)).toBeVisible();
+  await expect.poll(() => requested).toEqual([`pool_id=${first.id}`]);
   await page.getByRole("button", { name: second.name }).click();
   await expect(page.getByRole("heading", { name: "长文专用模型" })).toBeVisible();
-  await expect(page.getByText("ATG / 1,000,000 token", { exact: true })).toBeVisible();
-  await expect(page.getByText("缓存读取", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "完整价格" }).click();
-  await expect(page.getByText("缓存读取", { exact: true })).toBeVisible();
-  await expect(page.getByText("超过 100,000 输入 Token", { exact: true })).toBeVisible();
+  await expect(page.getByText("ATG / 百万 Token", {exact:true}).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "完整价格" })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "缓存读取" })).toBeVisible();
+  await expect(page.getByText("> 100K", {exact:true})).toBeVisible();
   await expect(page.getByLabel("0.000000000000000001 ATG", { exact: true }).last()).toContainText("0.000000000000000001");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 
@@ -217,7 +217,7 @@ test("compares pool descriptions and creates a Key for the selected same-name mo
   await editor.getByRole("link", { name: "已保存密钥，查看接入指南" }).click();
   await expect(page.getByRole("button", { name: "为此模型创建 Key" })).toBeVisible();
   await expect.poll(() => requested.includes(`key_id=${created.id}`)).toBe(true);
-  expect(requested.every(query => query === `pool_id=${second.id}` || query === `key_id=${created.id}`)).toBe(true);
+  expect(requested.slice(1).every(query => query === `pool_id=${second.id}` || query === `key_id=${created.id}`)).toBe(true);
 });
 
 test("explicit dark mode keeps a branded white website readable", async ({ page }) => {
@@ -229,8 +229,8 @@ test("explicit dark mode keeps a branded white website readable", async ({ page 
   const surface = page.locator(".product-theme");
   await expect(surface).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await page.getByLabel("显示主题").selectOption("dark");
-  await expect(surface).toHaveCSS("background-color", "rgb(14, 22, 37)");
-  await expect(surface).toHaveCSS("color", "rgb(232, 238, 248)");
+  await expect(surface).toHaveCSS("background-color", "rgb(19, 20, 18)");
+  await expect(surface).toHaveCSS("color", "rgb(243, 243, 239)");
   await page.getByLabel("显示主题").selectOption("light");
   await expect(surface).toHaveCSS("color", "rgb(17, 24, 39)");
 });

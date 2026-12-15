@@ -68,7 +68,7 @@ export function CustomerKeys() {
   }
   function closeEditor(){
     setEditor(undefined);
-    if(params?.get("create"))setListQuery({create:"",pool_id:"",record:""});
+    if(params?.get("create"))setListQuery({create:"",pool_id:"",record:"",model:""});
     else hideRecord();
   }
   return <><div ref={listHeading} tabIndex={-1}><Heading title="API Key" description={t("为应用创建访问凭据，按需设置预算和模型范围。")} actions={<Button disabled={editing !== undefined || !!acting} onClick={event => openEditor(null, event.currentTarget)}><KeyRound />{t("创建 Key")}</Button>} /></div>
@@ -76,6 +76,7 @@ export function CustomerKeys() {
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-secondary"><span className="inline-flex items-center gap-1.5">{t("所有 Key 使用同一个账号额度池")}<FieldHelp title={t("Key 预算如何生效")}><p>{t("例如：账号有 100 ATG，给某个 Key 设置每月 20 ATG 预算，该 Key 当月最多使用 20 ATG；创建时不会划走这 20 ATG，其他 Key 仍共享账号可用额度。")}</p><p>{t("调整预算、停用或重置密钥都不清零当前已用与预占。停用后不再受理新请求，已受理请求继续结算。")}</p></FieldHelp></span><Link href="/workspace/models" className="inline-flex items-center gap-2 text-brand-emphasis">{t("复制 Base URL 与接入代码")}<ArrowRight className="h-4 w-4" /></Link></div>
     {editor&&editing===undefined&&data.data&&<CustomerDrawer title={t("编辑 Key 配置")} close={closeEditor}><Notice>{t("未找到记录")}</Notice></CustomerDrawer>}
     {editing !== undefined && <KeyEditor key={editing?.id || "new"} existing={editing || undefined} initialPoolID={params?.get("pool_id")||undefined} close={closeEditor}
+      initialModelIDs={params?.get("create") && params.get("model") ? [params.get("model")!] : undefined}
       drawerReturnFocus={() => editorTrigger.current?.isConnected ? editorTrigger.current : listHeading.current} />}
     {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : !data.data.items.length ? <Empty title={t("为第一个应用创建 Key")}><p>{t("完整密钥可以随时从列表复制。你可以随时停用、重置或调整预算。")}</p><Button className="mt-5" disabled={editing !== undefined} onClick={event => openEditor(null, event.currentTarget)}>{t("创建第一个 Key")}</Button></Empty> : <Card className="th-key-list">
       <Table rows={keys} getID={k=>k.id} columns={[

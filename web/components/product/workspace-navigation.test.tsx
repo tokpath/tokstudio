@@ -33,7 +33,7 @@ function listResponse(label: string) {
 }
 afterEach(() => { cleanup(); clients.splice(0).forEach(cache => cache.clear()); vi.unstubAllGlobals(); state.push.mockReset(); state.prefetch.mockReset(); state.session = undefined; state.path = "/workspace"; window.history.replaceState(null, "", "/"); });
 
-it("keeps only the current task tabs beside the content and account and alerts directly accessible", () => {
+it("nests the current task links in the expanded sidebar and keeps account and alerts directly accessible", () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
   state.session = customer; state.path = "/workspace/buy"; mount();
   const business = screen.getByRole("navigation", { name: "工作台", exact: true });
@@ -44,7 +44,7 @@ it("keeps only the current task tabs beside the content and account and alerts d
   expect(within(tools).getByRole("link", { name: "通知" }).getAttribute("href")).toBe("/workspace/notifications");
   expect(within(tools).getByRole("link", { name: "通知" }).textContent).toBe("通知");
   const expanded = screen.getByRole("navigation", { name: "资产内导航" });
-  expect(expanded.closest("aside")).toBeNull();
+  expect(business.contains(expanded)).toBe(true);
   expect(within(expanded).getAllByRole("link")).toHaveLength(4);
   expect(screen.queryByRole("navigation", { name: "模型服务内导航" })).toBeNull();
 });
@@ -79,7 +79,7 @@ it("keeps operator notifications at the bottom of the sidebar, outside the setti
   const finance = screen.getByRole("navigation", { name: "库存与收款内导航" });
   expect(within(finance).getAllByRole("link").map(x=>x.textContent)).toEqual(["订单与收款","异常收款","登记供货","销售设置"]);
   expect(within(finance).getByRole("link", { name: "异常收款" }).getAttribute("aria-current")).toBe("page");
-  expect(within(business).queryByRole("link", { name: "订单与收款" })).toBeNull();
+  expect(business.contains(finance)).toBe(true);
   expect(within(business).queryByRole("link", { name: "通知管理" })).toBeNull();
   const tools = screen.getByRole("navigation", { name: "工作台工具", exact: true });
   expect(within(tools).getByRole("link", { name: "通知管理" }).getAttribute("href")).toBe("/manage/one/notifications");

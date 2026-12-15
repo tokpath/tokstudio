@@ -12,9 +12,9 @@ import { passwordPolicy, validNewPassword } from "@/lib/password";
 import { APIError, request } from "@/lib/api-client";
 import { recordBrowserSession } from "@/lib/browser-session";
 import { useProduct } from "./context";
+import { TokPathLogo } from "./tokpath-logo";
 import { ErrorPanel, Heading, Loading, Notice, useCommand } from "./shared";
 import { SiteFooter, SiteIdentity } from "./site-identity";
-import { TokPathLogo } from "./tokpath-logo";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -269,9 +269,18 @@ function AuthForm({ mode, context }: { mode: AuthMode; context: PublicContext })
     {canRegister && brandName && <SiteIdentity brandName={brandName} operator={displayedOperator} />}
     <main className={context.internal ? "mx-auto max-w-lg px-5 py-12 sm:py-20" : "th-auth-layout"}>
       {!context.internal && <aside className="th-auth-intro">
-        {tokPathLogo ? <TokPathLogo markOnly className="mb-8 size-12" /> : <span aria-hidden="true" className="th-auth-mark">{(brandName || "TokenHub").slice(0, 1)}</span>}
-        <p className="th-eyebrow mb-5 text-brand-emphasis">{brandName || "TokenHub"}</p><h2 className="text-[38px] font-semibold leading-[1.2] tracking-tight">{t("一个品牌入口，")}<br />{t("连接你的模型与应用。")}</h2><div className="mt-8 space-y-5">{[{ icon: Layers3, title: "一个额度池，多种模型" }, { icon: KeyRound, title: "为每个应用单独建 Key" }, { icon: ReceiptText, title: "从请求追溯每笔费用" }].map(item => <p key={item.title} className="flex items-center gap-3 text-sm text-ink-secondary"><item.icon className="size-4 text-brand-emphasis" />{t(item.title)}</p>)}</div><Link href="/models" className="mt-10 inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-emphasis">{t("探索模型与价格")}<ArrowUpRight className="size-4" /></Link></aside>}
-      <div className="th-auth-card"><Card><Heading eyebrow={brandName} title={title} description={description} />
+        {tokPathLogo && <TokPathLogo markOnly className="mb-6 size-12" />}
+        <h2 className="text-balance text-[38px] font-semibold leading-[1.25] tracking-tight">{t("选择模型，接入应用")}</h2>
+        <ul className="mt-7 space-y-4">
+          {[{ icon: Layers3, title: "一个额度池，多种模型" }, { icon: KeyRound, title: "为每个应用单独建 Key" }, { icon: ReceiptText, title: "从请求追溯每笔费用" }].map(item =>
+            <li key={item.title} className="flex items-center gap-3 text-sm text-ink-secondary">
+              <span className="inline-grid size-8 place-items-center rounded-lg border border-hairline bg-canvas-raised text-brand-emphasis"><item.icon className="size-4" /></span>
+              {t(item.title)}
+            </li>)}
+        </ul>
+        <Link href="/models" className="mt-8 inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-emphasis">{t("探索模型与价格")}<ArrowUpRight className="size-4" /></Link>
+      </aside>}
+      <div className="th-auth-card"><Card><Heading eyebrow={context.internal ? brandName : undefined} title={title} description={description} />
     {!delivery && context?.google_sign_in && canRegister && <div className="mb-6 space-y-3"><Button type="button" variant="outline" className="w-full" disabled={inputsLocked || (mode === "register" && !targetOperator)} onClick={async () => { const result = await google.run({ ...(code ? { invite_code: code } : {}), ...(next ? { next } : {}) }); if (result?.url) window.location.assign(result.url); }}>{google.busy ? t("正在前往 Google…") : t("使用 Google 账号继续")}</Button>{!!google.error && <ErrorPanel error={google.error} />}<p className="text-xs leading-6 text-ink-mute">{t("Google 登录只进入当前品牌。新账号按本页归属注册；已经用密码注册的邮箱仍使用密码登录。")}</p><div className="flex items-center gap-3 pt-2 text-[11px] text-ink-mute"><span className="h-px flex-1 bg-hairline" /><span>{t("使用邮箱继续")}</span><span className="h-px flex-1 bg-hairline" /></div></div>}
     {!completed && <form className="space-y-5" onSubmit={submit}>
       {passwordLogin && choices.length > 0 && <fieldset className="flex gap-4 rounded-control border border-hairline p-3 text-sm"><legend className="px-1 text-ink-mute">{t("此账号可进入两个空间，请选择本次要办理的业务")}</legend>{[["customer", t("客户服务")], ["staff", t("经营管理")]].filter(([value]) => choices.includes(value)).map(([value, label]) => <label key={value} className="flex items-center gap-2"><input type="radio" checked={kind === value} onChange={() => setKind(value as "customer" | "staff")} disabled={inputsLocked} />{t(label)}</label>)}</fieldset>}

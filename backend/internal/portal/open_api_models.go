@@ -97,8 +97,10 @@ func openAPIModelEntries(model catalog.PublicCatalogModel, imageTasks bool) []op
 	}
 	appendEntry(modelruntime.Messages, "anthropic", http.MethodPost, "/v1/messages", "x-api-key", "raw",
 		ordinaryTransports(modelruntime.Messages, "anthropic"), map[string]string{"anthropic-version": "2023-06-01"}, nil)
-	if supported(modelruntime.Chat, "gemini", false) {
-		appendEntry(modelruntime.Chat, "gemini", http.MethodPost, "/v1beta/models/{model}:generateContent", "x-goog-api-key", "raw", []string{"sync"}, nil, nil)
+	for _, op := range []modelruntime.Operation{modelruntime.Chat, modelruntime.Image, modelruntime.ImageEdit} {
+		if supported(op, "gemini", false) {
+			appendEntry(op, "gemini", http.MethodPost, "/v1beta/models/{model}:generateContent", "x-goog-api-key", "raw", []string{"sync"}, nil, nil)
+		}
 	}
 	if supported(modelruntime.Chat, "gemini", true) {
 		appendEntry(modelruntime.Chat, "gemini", http.MethodPost, "/v1beta/models/{model}:streamGenerateContent", "x-goog-api-key", "raw", []string{"sse"}, nil, map[string]string{"alt": "sse"})

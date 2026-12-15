@@ -100,6 +100,15 @@ type PoolPriceState struct {
 	Next    map[string]PriceVersion
 }
 
+// Multiplier returns the current pool rule, independent of any scheduled
+// change or of a price override on an individual model.
+func (s PoolPriceState) Multiplier(scope PriceScope) string {
+	if current := s.Current[scope.Key()]; current.ID != "" {
+		return current.Rule.Multiplier
+	}
+	return "1"
+}
+
 func (s CommerceCatalog) PoolPriceStates(ctx context.Context, seller string, pools []string, at time.Time) (map[string]PoolPriceState, error) {
 	out := make(map[string]PoolPriceState, len(pools))
 	if len(pools) == 0 {

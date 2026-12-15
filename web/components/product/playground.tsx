@@ -196,14 +196,16 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
     if ((needsFile && !file) || (capability !== "transcription" && !input)) return;
 
     const current = { keyID: selectedKeyID, actionKey: newActionKey(), modelID };
-    let body: FormData | { key_id: string; model: string; capability: string; input: string; parameters?:{tools:unknown[]} } = {
-      key_id:selectedKeyID,model:modelID,capability,input,...(tools&&{parameters:{tools}})
+    const geminiImage = (capability==="image" || capability==="image_edit") && model?.native_protocols?.[capability]?.includes("gemini");
+    let body: FormData | { key_id: string; model: string; capability: string; input: string; protocol?:string; parameters?:{tools:unknown[]} } = {
+      key_id:selectedKeyID,model:modelID,capability,input,...(geminiImage&&{protocol:"gemini"}),...(tools&&{parameters:{tools}})
     };
     if (needsFile && file) {
       const form = new FormData();
       form.append("key_id", selectedKeyID);
       form.append("model", modelID);
       form.append("capability", capability);
+      if (geminiImage) form.append("protocol","gemini");
       form.append("file", file);
       if (capability === "image_edit") form.append("input", input);
       body = form;

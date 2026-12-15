@@ -179,3 +179,26 @@ func playgroundUpload(input *modelruntime.Request, header *multipart.FileHeader,
 	input.SetMultipart(form.FormDataContentType(), raw.Bytes())
 	return nil
 }
+
+// The playground is the client. Compose a native generateContent request for
+// image-only Gemini models here, before the ordinary direct dispatch path.
+func playgroundGeminiImage(input *modelruntime.Request, prompt, encoded string) error {
+	parts := []gin.H{{"text": prompt}}
+	if input.Operation == modelruntime.ImageEdit {
+		header := encoded[:min(len(encoded), 684)]
+		sample, err := base64.StdEncoding.DecodeString(header)
+		mimeType := http.DetectContentType(sample)
+		if err != nil || (mimeType != "image/png" && mimeType != "image/jpeg" && mimeType != "image/webp") {
+			return modelruntime.ErrInvalidRequest
+		}
+		parts = append(parts, gin.H{"inlineData": gin.H{"data": encoded, "mimeType": mimeType}})
+	}
+	raw, err := json.Marshal(gin.H{
+		"contents":         []gin.H{{"role": "user", "parts": parts}},
+		"generationConfig": gin.H{"responseModalities": []string{"TEXT", "IMAGE"}},
+	})
+	if err != nil {
+		return err
+	}
+	return input.SetDirectBody(modelruntime.ProtocolGeminiGenerateContent, raw)
+}

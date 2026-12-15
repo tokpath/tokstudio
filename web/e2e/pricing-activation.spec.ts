@@ -21,7 +21,7 @@ test("pricing explains pending activation and updates when the listing takes eff
   await route.fulfill({ json: data });
  });
  await page.goto("/manage/platform/pricing");
- await expect(page.getByText(/上架待生效/)).toBeVisible();
+ await expect(page.getByRole("button",{name:"Studio pool"}).getByText("上架待生效")).toBeVisible();
  await expect(page.locator(`time[datetime="${next}"]`)).toBeVisible();
  await expect(page.getByText("尚未上架，可先准备计费与价格", { exact: true })).toHaveCount(0);
  active = true;

@@ -389,27 +389,27 @@ test("shows the shared service price, restores the model list and locks a multip
   });
   await page.goto("/manage/platform/pricing", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "模型与定价", exact: true, level: 1 })).toHaveCount(1);
-  await expect(page.getByText("官方价 ×0.75", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: second.name, exact:true }).getByLabel("价格倍率 0.75×")).toBeVisible();
   await expect(page.getByText(/供货 ×/)).toHaveCount(0);
   await expect(page.getByText(buyer.name, { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("pricing-pools-desktop.png") });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByText("官方价 ×0.75", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: second.name, exact:true }).getByLabel("价格倍率 0.75×")).toBeVisible();
   await expect(page.getByText(/供货 ×/)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("pricing-pools-phone.png") });
   await page.setViewportSize({ width: 1365, height: 960 });
 
-  await page.getByRole("button", { name: `${second.name} 查看池内模型` }).click();
-  const pool = page.getByRole("dialog", { name: second.name });
-  const target = pool.getByRole("listitem").filter({ has: page.getByText("shared-chat", { exact: true }) });
-  await expect(pool.getByText("默认跟随池价格", { exact: true })).toHaveCount(1);
-  await expect(target.getByText("继承池价格", { exact: true })).toHaveClass(/sr-only/);
+  await page.getByRole("button", { name: second.name }).click();
+  const pool = page.getByRole("region", { name: second.name });
+  const target = pool.getByRole("row").filter({ has: page.getByText("shared-chat", { exact: true }) });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(target.getByText("继承池价格", { exact: true })).toBeVisible();
   const retailReads = () => reads.filter(url => url.searchParams.get("pool_id") === second.id && !url.searchParams.has("buyer_id")).length;
   const beforeActivation = retailReads();
   activated = true;
   await expect.poll(retailReads, { timeout: 10_000 }).toBeGreaterThan(beforeActivation);
   await expect(target.getByText("3", { exact: true })).toBeVisible();
-  await expect(target.getByText("尚未上架", { exact: true })).toBeVisible();
+  await expect(target.getByText("本方未上架", { exact: true })).toBeVisible();
   await expect(pool.getByRole("combobox", { name: "售价对象" })).toHaveCount(0);
   await expect(pool.getByText("限时促销价", { exact: true })).toHaveCount(1);
   expect(reads.every(url => !url.searchParams.has("buyer_id"))).toBe(true);
@@ -423,7 +423,7 @@ test("shows the shared service price, restores the model list and locks a multip
 
   const open = target.getByRole("button", { name: "shared-chat · 计费与价格" });
   await open.scrollIntoViewIfNeeded();
-  const scrollBeforeOpen = await pool.evaluate(element => element.scrollTop);
+  const scrollBeforeOpen = await page.evaluate(() => window.scrollY);
   expect(scrollBeforeOpen).toBeGreaterThan(0);
   await open.press("Enter");
   const detail = page.getByRole("dialog", { name: "shared-chat" });
@@ -436,12 +436,12 @@ test("shows the shared service price, restores the model list and locks a multip
   await detail.getByRole("button", { name: "返回池内模型" }).click();
   await expect(open).toBeFocused();
   await expect(pool.getByRole("combobox", { name: "售价对象" })).toHaveCount(0);
-  expect(await pool.evaluate(element => element.scrollTop)).toBe(scrollBeforeOpen);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeOpen);
 
   await pool.getByRole("button", { name: "设置池倍率" }).click();
   const form = page.getByRole("dialog", { name: "设置池倍率" });
   await expect(form.getByRole("checkbox", { name: buyer.name })).toHaveCount(0);
-  await form.getByLabel("官方价倍率").fill("1.15");
+  await form.getByLabel("基准价倍率").fill("1.15");
   await form.getByRole("button", { name: "保存池倍率" }).click();
   try {
     await expect(form.getByRole("button", { name: "返回池内模型" })).toBeDisabled();
@@ -505,25 +505,24 @@ test("restores a pool and its price filter after a reload and closes to the orig
       items:url.searchParams.has("summary_only")?[]:[model]};
   });
   await page.goto("/manage/platform/pricing?q=shared");
-  await page.getByRole("button",{name:second.name+" 查看池内模型"}).click();
-  const drawer=page.getByRole("dialog",{name:second.name});
-  await expect(drawer.getByRole("searchbox")).toHaveValue("shared");
-  await drawer.getByRole("combobox",{name:"定价状态"}).selectOption("missing");
+  const region=page.getByRole("region",{name:second.name});
+  await expect(region.getByRole("searchbox")).toHaveValue("shared");
+  await page.getByRole("button",{name:second.name,exact:true}).click();
+  const filter=region.getByRole("button",{name:/缺价/});
+  await filter.click();
   await expect.poll(()=>new URL(page.url()).searchParams.get("price_status")).toBe("missing");
-  await expect(drawer.getByText("shared-chat",{exact:true})).toBeVisible();
+  await expect(region.getByText("shared-chat",{exact:true})).toBeVisible();
   lookups.length=0;
   await page.reload();
-  await expect(drawer.getByRole("combobox",{name:"定价状态"})).toHaveValue("missing");
-  await expect(drawer.getByText("shared-chat",{exact:true})).toBeVisible();
+  await expect(filter).toHaveAttribute("aria-pressed","true");
+  await expect(region.getByText("shared-chat",{exact:true})).toBeVisible();
   expect(lookups.some(url=>url.searchParams.get("pool_id")===second.id&&url.searchParams.get("price_status")==="missing"&&url.searchParams.get("q")==="shared")).toBe(true);
   await page.goBack();
-  await expect(drawer).toBeHidden();
-  await expect(page.getByRole("searchbox")).toHaveValue("shared");
+  await expect(filter).toHaveAttribute("aria-pressed","false");
+  await expect(region.getByRole("searchbox")).toHaveValue("shared");
   await page.goForward();
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole("button",{name:"关闭办理面板"}).click();
-  await expect(drawer).toBeHidden();
-  await expect(page).toHaveURL(/pricing\?q=shared$/);
+  await expect(filter).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("removes a live price editor on permission downgrade and rejects the old deep link",async({page})=>{
@@ -535,7 +534,7 @@ test("removes a live price editor on permission downgrade and rejects the old de
     return {...emptyPage,pricing_pools:[{...first,listed:true,targets:[{name:"统一服务价",multiplier:"0.75"}]}]};
   },permissions);
   await page.goto("/manage/platform/pricing");
-  await page.getByRole("button",{name:/编辑倍率/}).click();
+  await page.getByRole("button",{name:"设置池倍率"}).click();
   await expect(page.getByRole("dialog")).toContainText("设置池倍率");
   const deep=page.url();
   permissions.splice(0,1,"overview.read");
@@ -545,7 +544,7 @@ test("removes a live price editor on permission downgrade and rejects the old de
   const n=requests.length;
   await page.goto(deep);
   await expect(page.getByText("没有查看权限")).toBeVisible();
-  await expect(page.getByRole("button",{name:/编辑倍率/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"设置池倍率"})).toHaveCount(0);
   expect(requests).toHaveLength(n);
 });
 
@@ -558,10 +557,12 @@ test("tablet shows what the pool count means and searches only for authorized pr
   await page.setViewportSize({width:1024,height:768});
   await page.goto("/manage/platform/pricing");
   const pool=page.getByRole("region",{name:first.name,exact:true});
-  const openLabel=pool.getByText("已开放",{exact:true});
+  const tile=page.getByRole("button",{name:first.name,exact:true});
+  const openLabel=tile.getByText("已开放 4",{exact:true});
   await expect(openLabel).toBeVisible();
   expect((await openLabel.boundingBox())?.width).toBeGreaterThan(8);
-  await expect(pool).toContainText("4 / 6");
+  await expect(tile).toContainText("6 个模型");
+  await expect(pool.getByRole("button",{name:"设置池倍率"})).toBeVisible();
   const search = page.getByRole("button",{name:"搜索页面和操作",exact:true});
   const dialog = page.getByRole("dialog",{name:"搜索页面和操作"});
   await search.click();
@@ -574,10 +575,48 @@ test("tablet shows what the pool count means and searches only for authorized pr
   permissions.pop();
   await page.reload();
   await expect(pool).toBeVisible();
-  await expect(pool.getByRole("button",{name:/编辑倍率/})).toHaveCount(0);
+  await expect(pool.getByRole("button",{name:"设置池倍率"})).toHaveCount(0);
+  await expect(pool.getByRole("button",{name:"查看池倍率"})).toBeVisible();
   await search.click();
   await dialog.getByRole("textbox").fill("倍率");
   await expect(dialog.getByRole("status")).toHaveText("没有匹配的页面");
   await dialog.getByRole("textbox").fill("定价");
   await expect(link).toHaveCount(1);
+});
+
+test("includes groups from later pages without loading unselected price books", async ({ page }) => {
+  const summaries: string[] = [], books: string[] = [];
+  const gemini = { ...first, id: "gemini", name: "Gemini Image", group_name: "Gemini" };
+  const grok = { ...second, id: "grok", name: "Grok Direct", group_name: "Grok",
+    targets: [{ name: "统一服务价", multiplier: "0.18" }, { name: "Retail", buyer_id: "shop", authorization_enabled: true }] };
+  await mockWorkspace(page, url => {
+    if (url.pathname !== base + "/pricing") return;
+    if (url.searchParams.has("summary_only")) {
+      const after = url.searchParams.get("pool_cursor") || "";
+      summaries.push(after);
+      return { ...emptyPage, next_pool_cursor: after ? "" : second.id, pricing_pools: after ? [gemini,grok] :
+        [{ ...first, group_name: "Claude" }, { ...second, group_name: "OpenAI" }] };
+    }
+    const id = url.searchParams.get("pool_id") || "";
+    books.push(id);
+    return { ...emptyPage, items:[{ ...model, values: { pool_id: id, call_name: id+"-model" } }] };
+  });
+  await page.goto("/manage/platform/pricing");
+  const groups = page.getByRole("group", { name: "分组", exact:true });
+  await expect(groups.getByRole("button")).toHaveCount(4);
+  await expect(page.getByRole("heading",{name:first.id+"-model"})).toBeVisible();
+  expect(summaries).toEqual(["", second.id]);
+  expect(books).toEqual([first.id]);
+  await groups.getByRole("button",{name:/Gemini/}).click();
+  await expect(page.getByRole("heading",{name:"gemini-model"})).toBeVisible();
+  await groups.getByRole("button",{name:/Grok/}).click();
+  await expect(page.getByRole("button",{ name:grok.name }).getByLabel("价格倍率 0.18×")).toBeVisible();
+  const table = page.getByRole("region",{name:grok.name});
+  await expect(table.getByRole("heading",{name:"grok-model"})).toBeVisible();
+  await expect(table.getByText(/授权下级.*Retail/)).toBeVisible();
+  expect(books).toEqual([first.id,gemini.id,grok.id]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/manage/platform/pricing?pool=gone&pool_action=multipliers");
+  await expect(page.getByText("模型池暂不可用")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

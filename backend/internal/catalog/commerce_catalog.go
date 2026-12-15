@@ -826,6 +826,11 @@ func requestOperations(offered []modelruntime.Capability, r modelruntime.Request
 	if r.Operation == modelruntime.Messages && upstreamOffers(offered, modelruntime.Chat) {
 		operations = append(operations, modelruntime.Chat)
 	}
+	if len(operations) == 0 && r.Operation == modelruntime.Chat {
+		if op := r.GeminiImageOperation(); op != "" && upstreamOffers(offered, op) {
+			operations = append(operations, op)
+		}
+	}
 	return operations
 }
 
@@ -834,6 +839,9 @@ func requestOperations(offered []modelruntime.Capability, r modelruntime.Request
 func PrepareRouteRequest(r modelruntime.Request, op modelruntime.Operation, direct bool) (modelruntime.Request, error) {
 	if r.RequiresDirect() && !direct {
 		return r, modelruntime.ErrInvalidRequest
+	}
+	if r.Operation != op && op.IsImage() && (!direct || r.Operation != modelruntime.Chat || r.GeminiImageOperation() != op) {
+		return r, modelruntime.ErrUnsupported
 	}
 	if direct && r.Operation != op && len(r.WebSocketInput) == 0 {
 		r.ClientProtocol, r.Operation = r.Operation, op
@@ -919,6 +927,9 @@ func SelectCapability(u UpstreamModel, r modelruntime.Request) (modelruntime.Cap
 		return modelruntime.Capability{}, modelruntime.ErrUnsupported
 	}
 	for _, c := range u.Capabilities {
+		if r.IsGeminiImage() && (!u.Direct || u.Provider != "gemini" || !c.GeminiImageCount()) {
+			continue
+		}
 		if requestSupported([]modelruntime.Capability{c}, r, u.Direct) {
 			return c, nil
 		}

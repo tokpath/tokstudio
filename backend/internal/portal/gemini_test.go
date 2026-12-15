@@ -441,9 +441,18 @@ func assertGeminiError(t *testing.T, status, expected int, body, wantCode string
 
 func seedGeminiTextModel(t *testing.T, f *testApp, model, supplierModel, supplierKey, endpoint string) {
 	t.Helper()
+	seedGeminiModel(t, f, model, supplierModel, supplierKey, endpoint, false)
+}
+
+func seedGeminiModel(t *testing.T, f *testApp, model, supplierModel, supplierKey, endpoint string, images bool) {
+	t.Helper()
 	ctx, cat, platform := t.Context(), f.a.Catalog, f.a.Installation.OperatorID
 	provider, credential := uuid.NewString(), uuid.NewString()
 	public := catalog.PublicModel{ID: model, Identity: model, Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}}
+	if images {
+		public.Forwarding = catalog.ForwardDirect
+		public.Capabilities = []modelruntime.Capability{{Operation: modelruntime.Image}, {Operation: modelruntime.ImageEdit}}
+	}
 	if err := cat.SavePublicModel(ctx, platform, public, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -454,6 +463,9 @@ func seedGeminiTextModel(t *testing.T, f *testApp, model, supplierModel, supplie
 		ID: uuid.NewString(), PublicModelID: model, Identity: model, ProviderID: provider, Provider: "gemini",
 		Model: supplierModel, CredentialID: credential, ProviderBaseURL: endpoint, Enabled: true, Healthy: true,
 		Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}, {Operation: modelruntime.Chat, Streaming: true}},
+	}
+	if images {
+		upstream.Capabilities = public.Capabilities
 	}
 	if err := cat.SaveUpstream(ctx, platform, upstream, 0); err != nil {
 		t.Fatal(err)
@@ -474,7 +486,82 @@ func seedGeminiTextModel(t *testing.T, f *testApp, model, supplierModel, supplie
 			{Key: "cache", Unit: "token", Per: "1", Rate: "0.001"},
 		}},
 	}
+	if images {
+		price.Rule.Components = []catalog.ComponentRate{{Key: "output_image_images", Unit: "image", Per: "1", Rate: "10"}}
+	}
 	if err := cat.PublishPrice(ctx, platform, price); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPostgresGeminiImagesDirectBillingAndPlayground(t *testing.T) {
+	f := setupPortal(t)
+	const model = "gemini-picture"
+	const secret = "synthetic-upstream"
+	const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	const generate = `{"contents":[{"parts":[{"text":"sketch"}]}],"generationConfig":{"responseModalities":["TEXT","IMAGE"],"candidateCount":2,"imageConfig":{"imageSize":"1K"}}}`
+	const edit = `{"contents":[{"parts":[{"text":"redraw"},{"inline_data":{"mime_type":"image/png","data":"` + png + `"}}]}],"generationConfig":{"responseModalities":["IMAGE"]}}`
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1beta/models/gemini-wire:generateContent" || r.Header.Get("X-Goog-Api-Key") != secret {
+			t.Error("wrong model path or header", r.URL.Path)
+		}
+		raw, _ := io.ReadAll(r.Body)
+		switch calls.Add(1) {
+		case 1:
+			if string(raw) != generate {
+				t.Error("rewrote generation")
+			}
+		case 2:
+			if string(raw) != edit {
+				t.Error("rewrote edit")
+			}
+		default:
+			if !strings.Contains(string(raw), "responseModalities") || !strings.Contains(string(raw), "inlineData") || strings.Contains(string(raw), "key_id") {
+				t.Error("playground did not build a native edit")
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"modelVersion":"gemini-wire","candidates":[{"content":{"parts":[{"text":"ok"},{"thought":true,"inlineData":{"mimeType":"image/png","data":"thought"}},{"inlineData":{"mimeType":"audio/wav","data":"AA=="}},{"inlineData":{"mimeType":"image/png","data":""}},{"inlineData":{"mimeType":"image/png","data":%q}},{"inline_data":{"mime_type":"image/png","data":%q}}]}}]}`, png, png)
+	}))
+	defer srv.Close()
+	seedGeminiModel(t, f, model, "gemini-wire", secret, srv.URL+"/v1beta", true)
+	customer, keyText := f.modelTaskClient(t, "gemini-images@synthetic.test")
+	key, err := f.a.Usage.AuthenticateKey(t.Context(), f.a.Installation.BrandID, keyText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, body := range []string{generate, edit} {
+		req, err := http.NewRequestWithContext(t.Context(), "POST", f.server.URL+"/v1beta/models/"+model+":generateContent", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Goog-Api-Key", keyText)
+		req.Header.Set("Idempotency-Key", uuid.NewString())
+		res, err := f.client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wire, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != 200 || !strings.Contains(string(wire), png) {
+			t.Fatal(res.StatusCode, string(wire))
+		}
+		var row usage.Request
+		if err := f.a.DB.Where("id=?", res.Header.Get("X-TokenHub-Request-ID")).Take(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		if row.Operation != []modelruntime.Operation{modelruntime.Image, modelruntime.ImageEdit}[i] || row.Status != "completed" || row.ChargedATG.Cmp(ledger.FromInt64(20)) != 0 {
+			t.Fatal(row.Operation, row.Status, row.ChargedATG)
+		}
+	}
+	status, out, _ := f.call(t, "POST", "/v1/me/playground", map[string]any{"key_id": key.ID, "model": model, "capability": "image_edit", "input": "redraw", "file": png, "protocol": "gemini"}, uuid.NewString())
+	if status != 200 || out["charged_atg"] != "20" || out["images"] == nil || calls.Load() != 3 {
+		t.Fatalf("%d %v calls=%d", status, out, calls.Load())
+	}
+	assets, err := f.a.Ledger.CustomerAssetSummary(t.Context(), nil, f.a.Installation.OperatorID, customer, time.Now())
+	if err != nil || assets.HeldATG.Sign() != 0 || assets.AvailableATG.Cmp(ledger.FromInt64(40)) != 0 {
+		t.Fatal(err, assets.HeldATG, assets.AvailableATG)
 	}
 }

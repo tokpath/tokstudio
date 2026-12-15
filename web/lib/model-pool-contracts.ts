@@ -2,8 +2,11 @@ import { z } from "zod";
 
 export const defaultModelPoolID = "00000000-0000-0000-0000-000000000001";
 
-const PoolRate=z.object({component:z.string(),label:z.string(),amount_atg:z.string(),per:z.string(),unit:z.string()});
-export const ModelPoolOptionSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), group_name:z.string().optional(), models:z.array(z.string()).optional(), capabilities:z.record(z.string(),z.array(z.string())).optional(),example:z.string().optional(),rates:z.array(PoolRate).optional() });
+const PoolRate = z.object({
+  component: z.string(), label: z.string().optional(), amount_atg: z.string(), per: z.string(), unit: z.string(),
+  context_tiers: z.array(z.object({ above_input_tokens: z.number().int().positive(), amount_atg: z.string() })).optional(),
+});
+export const ModelPoolOptionSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), multiplier:z.string().optional(), group_name:z.string().optional(), models:z.array(z.string()).optional(), capabilities:z.record(z.string(),z.array(z.string())).optional(),example:z.string().optional(),rates:z.array(PoolRate).optional() });
 export const ModelPoolSchema = ModelPoolOptionSchema.extend({
   version: z.number().int().nonnegative(), forwarding:z.enum(["direct","standard"]).optional(),
   model_count: z.number().int().nonnegative(),
@@ -25,7 +28,7 @@ export const PoolPriceTargetSchema = z.object({
 });
 export const PoolModelPriceSummarySchema = z.object({
   status: z.enum(["inherited", "override", "promotion", "missing"]),
-  components: z.array(z.object({ component: z.string(), label: z.string(), amount_atg: z.string(), per: z.string(), unit: z.string() })),
+  components: z.array(PoolRate),
   context_tiered: z.boolean().optional(),
   pending_pool_price: z.object({
     multiplier: z.string(), reason: z.enum(["capabilities", "official"]),

@@ -44,7 +44,13 @@ function exampleRequest(base: string, model: string, operation: string, protocol
       return {
         endpoint: `${base}/models/${encodeURIComponent(model)}:generateContent`,
         apiKeyHeader: "x-goog-api-key",
-        body: { contents: [{ role: "user", parts: [{ text: greeting }] }] },
+        body: operation === "image" || operation === "image_edit" ? {
+          contents: [{ role: "user", parts: [
+            { text: t("<你的描述>") },
+            ...(operation === "image_edit" ? [{ inlineData: { mimeType:"image/png", data:"<BASE64_PNG>" } }] : []),
+          ] }],
+          generationConfig: { responseModalities: ["TEXT","IMAGE"] },
+        } : { contents: [{ role: "user", parts: [{ text: greeting }] }] },
       };
     case "elevenlabs":
       return {

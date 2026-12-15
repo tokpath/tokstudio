@@ -46,8 +46,9 @@ it("switches platform/OEM/channel themes without leaking workspace appearance in
   const view = mount(staff());
   for (const operator of [channel, platform, oem]) {
     state.path = `/manage/${operator.id}/customers`; view.refresh();
-    await waitFor(() => expect(surface().style.getPropertyValue("--brand")).toBe(operator.theme.primary_color));
-    expect(document.body.style.getPropertyValue("--brand")).toBe(operator.theme.primary_color);
+    const color = operator.kind === "platform" ? "" : operator.theme.primary_color;
+    await waitFor(() => expect(surface().style.getPropertyValue("--brand")).toBe(color));
+    expect(document.body.style.getPropertyValue("--brand")).toBe(color);
   }
   state.path = "/models"; view.refresh();
   await waitFor(() => expect(surface().style.getPropertyValue("--brand")).toBe(platform.theme.primary_color));

@@ -417,6 +417,12 @@ func outputImages(body map[string]any) ([]any, bool) {
 		return data, true
 	}
 	out := []any{}
+	if images := GeminiImages(body); len(images) > 0 {
+		for _, encoded := range images {
+			out = append(out, map[string]any{"b64_json": encoded})
+		}
+		return out, true
+	}
 	found := false
 	invalid := false
 	add := func(value string) {

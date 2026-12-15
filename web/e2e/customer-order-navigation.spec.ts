@@ -5,7 +5,8 @@ const base="/api/v1/me/atg";
 const method={id:"bank",name:"银行转账",provider:"offline",enabled:true,currencies:["USD","CNY"],instructions:"向测试账户转账"};
 const preview={
   provider:method.provider,method_id:method.id,method_name:method.name,
-  currency:"CNY",rate:"7.2",rate_date:"2026-12-01",quantity:"100",amount:"6.48",paid_atg:"90",
+  currency:"CNY",rate:"7.2",rate_source:"Frankfurter",rate_date:"2026-12-01T00:00:00Z",
+  fetched_at:"2026-12-02T13:22:05Z",quantity:"100",amount:"6.48",paid_atg:"90",
   tier_subtotal:"90",concession:"0",
   segments:[{quantity:"50",rate:"1",subtotal:"50"},{quantity:"50",rate:"0.8",subtotal:"40"}],
   token:"test-only-quote",instructions:"向测试账户转账",
@@ -49,6 +50,8 @@ test("ATG and currency inputs share one authoritative marginal quote. A failed r
   await expect(confirm).toBeVisible();
   await expect(page.getByText("下单后请在 15 分钟内完成付款。ATG 到账后永久有效，不支持退款。")).toBeVisible();
   await expect(page.getByText(/1 USD = 7.2 CNY/)).toBeVisible();
+  await expect(page.getByText("参考汇率",{exact:true})).toBeVisible();
+  await expect(page.getByText("Frankfurter 2026-12-01",{exact:true})).toBeVisible();
   await expect(page.getByLabel("6.48 CNY",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"按付款金额"}).click();
   await expect(confirm).toHaveCount(0);

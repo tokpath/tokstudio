@@ -9,8 +9,74 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 )
+
+func TestCheckoutPrefersItsChannelAndLocksTheChosenRate(t *testing.T) {
+	f := setup(t)
+	ctx := t.Context()
+	f.fund(t, "2000")
+	user := f.register(t, "fx@example.test", "").Customer.ID
+	cfg, err := f.Settings(ctx, nil, f.op)
+	check(t, err)
+	var id string
+	var count int
+	f.Gateways = map[string]Gateway{"test": {
+		Verify: func(context.Context, http.Header, []byte) (Confirmation, error) { return Confirmation{}, ErrInvalid },
+		ExchangeRate: func(_ context.Context, op, method, currency string) (payments.MarketRate, error) {
+			if op != f.op || method != id || currency != "CNY" {
+				t.Fatal("quote fetched for a different merchant or currency")
+			}
+			count++
+			now := time.Now().UTC()
+			r := payments.MarketRate{Source: "test channel", Currency: currency, Rate: amt("7.01"), QuotedAt: now, FetchedAt: now}
+			switch count {
+			case 1:
+				return r, nil
+			case 2:
+				r.Currency = "JPY"
+				return r, nil
+			default:
+				return payments.MarketRate{}, payments.ErrQuoteUnavailable
+			}
+		},
+	}}
+	cfg.Methods = append(cfg.Methods, PaymentMethod{Enabled: true, Name: "Online", Provider: "test", Currencies: []string{"USD", "CNY"}})
+	cfg, err = f.SaveSettings(ctx, nil, f.op, f.owner, cfg)
+	check(t, err)
+	id = cfg.Methods[1].ID
+	f.rates.value = ""
+	in := QuoteInput{Quantity: amt("1000"), Currency: "CNY", MethodID: id}
+	first, err := f.Preview(ctx, f.op, user, in)
+	check(t, err)
+	if first.Amount.String() != "70.1" || first.RateSource != "test channel" {
+		t.Fatal("channel rate lost", first.Price)
+	}
+	f.rates.value = "7.2"
+	for range 2 {
+		quote, err := f.Preview(ctx, f.op, user, in)
+		check(t, err)
+		if quote.Amount.String() != "72" || quote.RateSource != "test" {
+			t.Fatal("wrong currency or unavailable channel should use the reference", quote.Price)
+		}
+	}
+	f.rates.value = ""
+	in.Currency = "USD"
+	q, err := f.Preview(ctx, f.op, user, in)
+	check(t, err)
+	if q.Amount.String() != "10" {
+		t.Fatal("USD did not retain fixed conversion")
+	}
+	for range 2 {
+		o, err := f.Accept(ctx, nil, f.op, user, "fx-locked", first.Token)
+		check(t, err)
+		if o.Amount.String() != "70.1" || o.Snapshot.Quote.RateSource != "test channel" || count != 3 {
+			t.Fatal("accepted order was requoted")
+		}
+	}
+	f.stock(t, "2000", "1000")
+}
 
 func TestPaymentMethodsLockQuoteAndTerms(t *testing.T) {
 	f := setup(t)

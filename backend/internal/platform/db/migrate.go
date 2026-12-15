@@ -82,6 +82,12 @@ func plan(modules []ModuleMigrations) ([]migration, error) {
 // effect. The whole plan commits atomically under a transaction advisory lock.
 // Applied files are verified, including detection of removed versions.
 func Apply(gdb *gorm.DB, modules []ModuleMigrations) error {
+	return ApplyWithPreflight(gdb, modules, nil)
+}
+
+// ApplyWithPreflight reads the previous state under the same migration lock
+// and transaction as the SQL plan, after verifying installed checksums.
+func ApplyWithPreflight(gdb *gorm.DB, modules []ModuleMigrations, preflight func(*gorm.DB) error) error {
 	migrations, err := plan(modules)
 	if err != nil {
 		return err
@@ -106,6 +112,11 @@ func Apply(gdb *gorm.DB, modules []ModuleMigrations) error {
 		}
 		if err := verifyApplied(migrations, modules, applied, false); err != nil {
 			return err
+		}
+		if preflight != nil {
+			if err := preflight(tx); err != nil {
+				return err
+			}
 		}
 		for _, item := range migrations {
 			if _, exists := applied[item.module+"/"+item.version]; exists {

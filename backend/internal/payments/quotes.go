@@ -9,20 +9,75 @@ import (
 	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"golang.org/x/sync/singleflight"
 	"golang.org/x/text/currency"
 	"gorm.io/gorm"
 )
 
 var ErrQuoteUnavailable = errors.New("payment currency quote unavailable")
 
-// Service caches daily references solely for official catalog price imports.
+// Service shares the persistent Frankfurter cache between catalog imports,
+// offline sales, sale previews and commission payouts.
 type Service struct {
 	DB          *gorm.DB
 	FXTransport *Transport
 	FXBaseURL   string
+	quotes      singleflight.Group
 }
 
-func (s Service) WithDB(db *gorm.DB) *Service { s.DB = db; return &s }
+func (s *Service) WithDB(db *gorm.DB) *Service {
+	return &Service{DB: db, FXTransport: s.FXTransport, FXBaseURL: s.FXBaseURL}
+}
+
+const ReferenceSource = "Frankfurter"
+
+type MarketRate struct {
+	Source, Currency    string
+	Rate                ledger.Decimal
+	QuotedAt, FetchedAt time.Time
+}
+
+// A reference is dated by the publisher's UTC day. Re-reading the same
+// holiday close must never turn it into a new intraday price.
+func (r MarketRate) UsableAt(currency string, now time.Time) bool {
+	if r.Source == "" || r.Currency != currency || !r.Rate.Valid() || r.Rate.Sign() <= 0 ||
+		r.FetchedAt.After(now) || r.QuotedAt.After(r.FetchedAt.Add(5*time.Second)) {
+		return false
+	}
+	if r.Source == ReferenceSource {
+		return now.Sub(r.FetchedAt) < 24*time.Hour && now.Sub(r.QuotedAt) < 7*24*time.Hour
+	}
+	return now.Sub(r.FetchedAt) < time.Minute && now.Sub(r.QuotedAt) < time.Minute
+}
+
+// LatestRate returns quote currency units per USD. A burst of simultaneous
+// previews shares one lookup. Only the reference, never a customer's offer,
+// is shared. Catalog reads inside a transaction keep their own DB handle.
+func (s *Service) LatestRate(ctx context.Context, quote string) (MarketRate, error) {
+	if _, ok := fiatMinorDigits(quote); !ok || quote == "USD" || s == nil || s.DB == nil {
+		return MarketRate{}, ErrQuoteUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return MarketRate{}, err
+	}
+	// Editing the quantity cancels a browser preview. Its replacement and
+	// other customers can still use the same bounded reference lookup.
+	result := s.quotes.DoChan(quote, func() (any, error) {
+		lookup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 6*time.Second)
+		defer cancel()
+		row, err := s.referenceRate(lookup, "USD", quote)
+		return row.marketRate(), err
+	})
+	select {
+	case <-ctx.Done():
+		return MarketRate{}, ctx.Err()
+	case r := <-result:
+		if r.Err != nil {
+			return MarketRate{}, r.Err
+		}
+		return r.Val.(MarketRate), nil
+	}
+}
 
 type FXSettings struct {
 	Enabled              bool
@@ -43,7 +98,12 @@ type fxRateRow struct {
 }
 
 func (r fxRateRow) usableAt(now time.Time) bool {
-	return r.Rate.Sign() > 0 && now.Sub(r.FetchedAt) < 24*time.Hour && now.Sub(r.RateDate) < 7*24*time.Hour
+	return r.marketRate().UsableAt(r.QuoteCurrency, now)
+}
+
+func (r fxRateRow) marketRate() MarketRate {
+	return MarketRate{Source: ReferenceSource, Currency: r.QuoteCurrency, Rate: r.Rate,
+		QuotedAt: r.RateDate.UTC(), FetchedAt: r.FetchedAt.UTC()}
 }
 
 // ReferenceExchangeRate reads a market quote without creating a payment
@@ -123,20 +183,22 @@ func (s *Service) referenceRate(ctx context.Context, base, quote string) (fxRate
 	if err == nil {
 		date, err = time.Parse("2006-01-02", result.Date)
 	}
-	if err == nil && (!strings.EqualFold(result.Base, base) || !strings.EqualFold(result.Quote, quote) || rate.Sign() <= 0 || date.After(now.Truncate(24*time.Hour)) || now.Sub(date) >= 7*24*time.Hour) {
+	now = time.Now().UTC()
+	row := fxRateRow{BaseCurrency: base, QuoteCurrency: quote, Rate: rate, RateDate: date, FetchedAt: now, AttemptedAt: now}
+	if err == nil && (!strings.EqualFold(result.Base, base) || !strings.EqualFold(result.Quote, quote) ||
+		date.After(now.Truncate(24*time.Hour)) || !row.usableAt(now) || usable && date.Before(cached.RateDate)) {
 		err = ErrQuoteUnavailable
 	}
 	if err != nil {
-		_ = s.DB.WithContext(context.WithoutCancel(ctx)).Table("payments_fx_settings").Where("id=true").Updates(map[string]any{"last_attempt_at": now, "error_code": "source_unavailable"}).Error
+		_ = s.DB.WithContext(ctx).Table("payments_fx_settings").Where("id=true").Updates(map[string]any{"last_attempt_at": now, "error_code": "source_unavailable"}).Error
 		if cached.Rate.Sign() > 0 {
-			_ = s.DB.WithContext(context.WithoutCancel(ctx)).Table("payments_fx_rates").Where("base_currency=? AND quote_currency=?", base, quote).Updates(map[string]any{"attempted_at": now, "error_code": "source_unavailable"}).Error
+			_ = s.DB.WithContext(ctx).Table("payments_fx_rates").Where("base_currency=? AND quote_currency=?", base, quote).Updates(map[string]any{"attempted_at": now, "error_code": "source_unavailable"}).Error
 		}
-		if usable {
+		if cached.usableAt(now) {
 			return cached, nil
 		}
 		return cached, ErrQuoteUnavailable
 	}
-	row := fxRateRow{BaseCurrency: base, QuoteCurrency: quote, Rate: rate, RateDate: date, FetchedAt: now, AttemptedAt: now}
 	err = s.DB.WithContext(ctx).Exec("INSERT INTO payments_fx_rates(base_currency,quote_currency,rate,rate_date,fetched_at,attempted_at) VALUES(?,?,?,?,?,?) ON CONFLICT(base_currency,quote_currency) DO UPDATE SET rate=excluded.rate,rate_date=excluded.rate_date,fetched_at=excluded.fetched_at,attempted_at=excluded.attempted_at,error_code=''", base, quote, rate, date, now, now).Error
 	if err == nil {
 		err = s.DB.WithContext(ctx).Table("payments_fx_settings").Where("id=true").Updates(map[string]any{"last_attempt_at": now, "error_code": ""}).Error
@@ -144,8 +206,6 @@ func (s *Service) referenceRate(ctx context.Context, base, quote string) (fxRate
 	return row, err
 }
 
-// Refresh only currency pairs already used by the service. No background
-// Internet dependency is introduced for native-currency installations.
 func fiatMinorDigits(code string) (uint8, bool) {
 	unit, err := currency.ParseISO(code)
 	if err != nil || code == "XXX" || code == "XTS" {

@@ -24,6 +24,35 @@ func (a *Application) storefrontBrand() string {
 //go:embed retail_cutover.sql
 var retailCutover string
 
+func readLegacyPriceFingerprint(tx *gorm.DB, before *string) error {
+	var legacy bool
+	err := tx.Raw(`SELECT to_regclass('ledger_grants') IS NOT NULL
+		AND to_regclass('tokenhub_official_model_prices') IS NOT NULL
+		AND to_regclass('portal_installation') IS NOT NULL`).Row().Scan(&legacy)
+	if err != nil || !legacy {
+		return err
+	}
+	return tx.Raw(cutoverPriceFingerprint).Row().Scan(before)
+}
+
+// Compare the inputs to the platform resolver across the whole legacy
+// upgrade, including model migrations before the ledger checks. Hash complete
+// rules, not displayed rounded rates. Routing and storefront settings may
+// change independently. No customer-specific price or pool name is assumed.
+const cutoverPriceFingerprint = `
+WITH facts AS (
+ SELECT 'scope' AS kind,id::text,operator_id::text AS data FROM portal_installation WHERE id='platform'
+ UNION ALL
+ SELECT 'model',id,jsonb_build_array(pool_id,call_name,definition->'billing')::text FROM tokenhub_public_models
+ UNION ALL
+ SELECT 'version',id,to_jsonb(v)::text FROM tokenhub_model_price_versions v
+ UNION ALL
+ SELECT 'official',id,to_jsonb(o)::text FROM tokenhub_official_model_prices o
+)
+SELECT CASE WHEN count(*) FILTER (WHERE kind='scope')=0 THEN '' ELSE encode(sha256(string_agg(
+ sha256(convert_to(jsonb_build_array(kind,id,data)::text,'UTF8')), ''::bytea ORDER BY kind,id
+)),'hex') END FROM facts`
+
 // InstallRetail is an installation step. The marker, account transfers, job
 // boundaries and new storefront are committed together, even after a retry.
 // An unresolved legacy liability must not disappear in a unit conversion.

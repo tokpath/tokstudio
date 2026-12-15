@@ -7451,6 +7451,15 @@
     "Julat parameter yang dibenarkan",
     "ช่วงพารามิเตอร์ที่อนุญาต"
   ],
+  "参考汇率": [
+    "参考汇率",
+    "Reference exchange rate",
+    "参考為替レート",
+    "Справочный курс",
+    "संदर्भ विनिमय दर",
+    "Kadar pertukaran rujukan",
+    "อัตราแลกเปลี่ยนอ้างอิง"
+  ],
   "发信名称（留空使用品牌名称）": [
     "发信名称（留空使用品牌名称）",
     "Sender name (blank uses brand name)",

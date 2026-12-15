@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	pc "github.com/tokpath/tokstudio/backend/internal/platform/crypto"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -114,7 +115,7 @@ func (s *Service) QuotePayout(ctx context.Context, op, customer, code string, qt
 	if available.Available.Cmp(qty) < 0 {
 		return out, ErrCommission
 	}
-	conversion, err := s.conversion(ctx, code)
+	conversion, err := s.conversion(ctx, code, op, PaymentMethod{})
 	if err != nil {
 		return out, err
 	}
@@ -221,7 +222,10 @@ func (s *Service) Redeem(ctx context.Context, tx *gorm.DB, op, customer string, 
 			}
 			result.HoldID, result.Status = &hold.ID, "pending"
 			result.Currency, result.Rate, result.RateDate, result.Amount = q.Currency, q.Rate, q.RateDate, q.Amount
-			result.RateSource, result.FetchedAt, result.QuotedAt = q.RateSource, &q.FetchedAt, &q.RateDate
+			result.RateSource, result.FetchedAt = q.RateSource, &q.FetchedAt
+			if q.RateSource != payments.ReferenceSource {
+				result.QuotedAt = &q.RateDate
+			}
 		}
 		return t.Create(&result).Error
 	})

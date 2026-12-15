@@ -16,7 +16,6 @@ type Config struct {
 	*config.Config
 	OfficialHost, InternalHost                       string
 	LegacyPartnerHost                                bool
-	LiveFXKey                                        string
 	AppKey                                           string
 	BootstrapEmail                                   string
 	BootstrapPassword                                string
@@ -36,7 +35,7 @@ func LoadConfig() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	c := Config{Config: base, LiveFXKey: strings.TrimSpace(os.Getenv("TOKENHUB_TWELVE_DATA_KEY")), OfficialHost: os.Getenv("TOKENHUB_OFFICIAL_HOST"), AppKey: os.Getenv("TOKENHUB_APP_KEY"), BootstrapEmail: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_EMAIL"), BootstrapPassword: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_PASSWORD"), BootstrapName: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_NAME"), BrandName: os.Getenv("TOKENHUB_BRAND_NAME"), OperatorName: os.Getenv("TOKENHUB_OPERATOR_NAME"), LegalName: os.Getenv("TOKENHUB_LEGAL_NAME"), TestLoopback: os.Getenv("TOKENHUB_INTEGRATION_TEST_LOOPBACK") == "true"}
+	c := Config{Config: base, OfficialHost: os.Getenv("TOKENHUB_OFFICIAL_HOST"), AppKey: os.Getenv("TOKENHUB_APP_KEY"), BootstrapEmail: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_EMAIL"), BootstrapPassword: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_PASSWORD"), BootstrapName: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_NAME"), BrandName: os.Getenv("TOKENHUB_BRAND_NAME"), OperatorName: os.Getenv("TOKENHUB_OPERATOR_NAME"), LegalName: os.Getenv("TOKENHUB_LEGAL_NAME"), TestLoopback: os.Getenv("TOKENHUB_INTEGRATION_TEST_LOOPBACK") == "true"}
 	c.InternalHost = strings.ToLower(strings.TrimSpace(os.Getenv("TOKENHUB_INTERNAL_HOST")))
 	c.LegacyPartnerHost = !strings.EqualFold(os.Getenv("TOKENHUB_LEGACY_PARTNER_HOST"), "false")
 	c.CloudflareToken = os.Getenv("TOKENHUB_CLOUDFLARE_API_TOKEN")

@@ -79,9 +79,16 @@ export function Pair({label, children}: {label:string; children:ReactNode}) {
 }
 
 export function Conversion({value}:{value:{rate:string; currency:string; rate_date:string;rate_source?:string;fetched_at?:string|null;quoted_at?:string|null}}) {
-  return value.currency !== "USD" && value.currency !== "ATG" ? <Pair label="汇率">
-    1 USD = {value.rate} {value.currency}<span className="ml-2 text-xs text-ink-mute">{value.rate_source} <When value={value.quoted_at||value.rate_date} seconds/></span>
-  </Pair> : null;
+  if (value.currency === "USD" || value.currency === "ATG") return null;
+  const reference = value.rate_source === "Frankfurter" || (!value.rate_source && !value.quoted_at);
+  // A reference date is a calendar day, not midnight in the viewer's timezone.
+  const day = value.rate_date.slice(0, 10);
+  return <Pair label={reference ? "参考汇率" : "汇率"}>
+    1 USD = {value.rate} {value.currency}
+    <span className="ml-2 text-xs text-ink-mute">{value.rate_source} {reference
+      ? <time dateTime={day}>{day}</time>
+      : <When value={value.quoted_at||value.rate_date} seconds/>}</span>
+  </Pair>;
 }
 export function QuoteDetails({quote}:{quote:Quote|z.infer<typeof TrialSchema>}) {
   const { t } = useI18n();

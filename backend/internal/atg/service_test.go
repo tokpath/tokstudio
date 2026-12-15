@@ -3,7 +3,6 @@ package atg
 import (
 	"context"
 	"errors"
-	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"io/fs"
 	"testing"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/paymentmethods"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
 	"gorm.io/gorm"
 )
@@ -53,14 +53,20 @@ func TestMarginalPricingBothDirections(t *testing.T) {
 	}
 }
 
-type fixedRates struct{ value string }
+type fixedRates struct {
+	value        string
+	referenceDay time.Time
+}
 
-func (r *fixedRates) LatestRate(context.Context, string) (payments.MarketRate, error) {
+func (r *fixedRates) LatestRate(_ context.Context, currency string) (payments.MarketRate, error) {
 	if r.value == "" {
 		return payments.MarketRate{}, ErrRate
 	}
 	now := time.Now().UTC()
-	return payments.MarketRate{Source: "test", Rate: amt(r.value), QuotedAt: now, FetchedAt: now}, nil
+	if !r.referenceDay.IsZero() {
+		return payments.MarketRate{Source: payments.ReferenceSource, Currency: currency, Rate: amt(r.value), QuotedAt: r.referenceDay, FetchedAt: now}, nil
+	}
+	return payments.MarketRate{Source: "test", Currency: currency, Rate: amt(r.value), QuotedAt: now, FetchedAt: now}, nil
 }
 
 type fixture struct {
@@ -97,7 +103,7 @@ func setup(t *testing.T) fixture {
 	apply(operations.Migrations())
 	apply(Migrations())
 	ctx := t.Context()
-	f := fixture{Service: &Service{DB: db, Ledger: ledger.New(db), Organization: organization.New(db), Incentives: incentives.New(db), Secret: "test-secret-atg"}, owner: uuid.NewString(), rates: &fixedRates{"7.2"}}
+	f := fixture{Service: &Service{DB: db, Ledger: ledger.New(db), Organization: organization.New(db), Incentives: incentives.New(db), Secret: "test-secret-atg"}, owner: uuid.NewString(), rates: &fixedRates{value: "7.2"}}
 	f.Rates = f.rates
 	f.Incentives.SetRegistrationCoverage(f.Service)
 	p, err := f.Organization.BootstrapPlatform(ctx, nil, organization.BootstrapInput{OwnerStaffID: f.owner, BrandName: "Platform", OperatorName: "Platform"})
@@ -213,13 +219,18 @@ func TestPurchaseAllocatesStockAndCommissionExactlyOnce(t *testing.T) {
 	if !assets.ExternalRemainingATG.IsZero() || assets.OrdinaryRemainingATG.String() != "500" || assets.AvailableATG.String() != "500" {
 		t.Fatal(assets)
 	}
+	f.rates.referenceDay = time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, -2)
 	cash, err := f.QuotePayout(ctx, f.op, sponsor.Customer.ID, "CNY", amt("3000"))
 	check(t, err)
 	if cash.Amount.String() != "180" {
 		t.Fatal(cash)
 	}
+	f.rates.value = ""
 	payout, err := f.Redeem(ctx, nil, f.op, sponsor.Customer.ID, Redemption{BusinessKey: "withdraw", Quantity: amt("3000"), Token: cash.Token, Destination: "masked test payout"})
 	check(t, err)
+	if payout.QuotedAt != nil || payout.FetchedAt == nil || !payout.RateDate.Equal(f.rates.referenceDay) || payout.RateSource != payments.ReferenceSource || payout.Amount.Cmp(cash.Amount) != 0 {
+		t.Fatal("the reference day must survive without an invented quote time")
+	}
 	if _, err = f.Redeem(ctx, nil, f.op, sponsor.Customer.ID, Redemption{BusinessKey: "overspend", Quantity: amt("1")}); !errors.Is(err, ErrCommission) {
 		t.Fatal(err)
 	}

@@ -679,6 +679,14 @@
     "ms": "Belum ada rekod sehari penuh. Amaran dihantar apabila stok habis.",
     "th": "ยังไม่มีประวัติเบิกเต็มวัน จะแจ้งเตือนเมื่อสต็อกหมด"
   },
+  "参考汇率": {
+    "en": "Reference exchange rate",
+    "ja": "参考為替レート",
+    "ru": "Справочный курс",
+    "hi": "संदर्भ विनिमय दर",
+    "ms": "Kadar pertukaran rujukan",
+    "th": "อัตราแลกเปลี่ยนอ้างอิง"
+  },
   "汇率": {
     "en": "Exchange rate",
     "ja": "為替レート",

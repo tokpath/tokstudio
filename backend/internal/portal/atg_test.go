@@ -3,6 +3,7 @@ package portal
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -55,10 +56,24 @@ func TestATGStorefrontSaleOverHTTP(t *testing.T) {
 	if preview["amount"] != "9" || preview["quantity"] != "1000" || preview["paid_atg"] != "900" || preview["token"] != nil || len(preview["segments"].([]any)) != 2 {
 		t.Fatal(preview)
 	}
+	day := time.Now().UTC().AddDate(0, 0, -2).Format(time.DateOnly)
+	fx := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RequestURI() != "/v2/rate/usd/cny" || r.Header.Get("Authorization") != "" {
+			t.Error("reference request should not require a credential")
+		}
+		fmt.Fprintf(w, `{"base":"USD","quote":"CNY","rate":7.20,"date":"%s"}`, day)
+	}))
+	defer fx.Close()
+	a.Payments.FXBaseURL = fx.URL
+	trial := request("POST", store+"trial-price", map[string]any{"currency": "CNY", "quantity": "1000"}, "")
+	if trial["amount"] != "72" || trial["rate_source"] != "Frankfurter" || trial["rate_date"] != day+"T00:00:00Z" {
+		t.Fatal(trial)
+	}
+	fx.Close()
 	if settings := request("GET", store+"settings", nil, ""); settings["version"] != float64(0) {
 		t.Fatal("test price persisted settings", settings)
 	}
-	request("POST", store+"settings", map[string]any{"methods": []any{map[string]any{"name": "Wire", "provider": "offline", "enabled": true, "instructions": "Transfer 9 USD to test bank", "currencies": []string{"USD"}}}, "currencies": []string{"USD"}, "tiers": []any{map[string]string{"after_atg": "500", "rate": "0.8"}}}, "")
+	request("POST", store+"settings", map[string]any{"methods": []any{map[string]any{"name": "Wire", "provider": "offline", "enabled": true, "instructions": "Transfer to test bank", "currencies": []string{"USD", "CNY"}}}, "currencies": []string{"USD", "CNY"}, "tiers": []any{map[string]string{"after_atg": "500", "rate": "0.8"}}}, "")
 	request("POST", store+"policy", map[string]any{"threshold_atg": "900", "direct_rate": "0.05", "invitee_atg": "2"}, "")
 	if err := a.DB.Exec("UPDATE organization_operator_statuses SET registration=true,new_purchase=true,activity=true WHERE operator_id=?", a.Retail.OperatorID).Error; err != nil {
 		t.Fatal(err)
@@ -69,6 +84,10 @@ func TestATGStorefrontSaleOverHTTP(t *testing.T) {
 	prefix := "/v1/me/atg/"
 	if out := request("GET", prefix+"terms", nil, ""); out["open"] != true {
 		t.Fatal(out)
+	}
+	cny := request("POST", prefix+"quote", map[string]string{"currency": "CNY", "quantity": "1000"}, "")
+	if cny["amount"] != "64.8" || cny["paid_atg"] != "900" || cny["rate_date"] != trial["rate_date"] || cny["rate_source"] != trial["rate_source"] {
+		t.Fatal("store and customer should share the dated reference")
 	}
 	quote := request("POST", prefix+"quote", map[string]string{"currency": "USD", "quantity": "1000"}, "")
 	if quote["amount"] != "9" || quote["paid_atg"] != "900" {

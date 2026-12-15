@@ -181,7 +181,7 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 	a.Jobs = jobs.New(gdb)
 	a.Mail = mail.NewService(gdb, c.AppKey, mail.SMTPOptions{Host: c.SMTPHost, Port: c.SMTPPort, Username: c.SMTPUsername, Password: c.SMTPPassword, From: c.SMTPFrom, Security: c.SMTPSecurity, Production: c.IsProduction()}, a.Installation.BrandID)
 	a.Payments = &payments.Service{DB: gdb, FXTransport: payments.NewTransport(c.TestLoopback)}
-	a.ATG = &atg.Service{DB: gdb, Ledger: a.Ledger, Organization: a.Organization, Incentives: a.Incentives, Rates: payments.NewLiveRates(c.LiveFXKey, a.Payments.FXTransport), Secret: c.AppKey}
+	a.ATG = &atg.Service{DB: gdb, Ledger: a.Ledger, Organization: a.Organization, Incentives: a.Incentives, Rates: a.Payments, Secret: c.AppKey}
 	a.Incentives.SetRegistrationCoverage(a.ATG)
 	runtime, err := modelruntime.NewBifrost(ctx, modelruntime.BifrostConfig{AllowTestLoopback: c.TestLoopback, Providers: []string{"openai", "anthropic", "gemini", "openrouter", "elevenlabs"}, Credentials: a.Catalog, EndpointGuard: a.guardEndpoint, ResourceGuard: a.guardResource})
 	if err != nil {
@@ -219,7 +219,10 @@ func (a *Application) Close() {
 func Upgrade(ctx context.Context, c Config, gdb *gorm.DB) (Installation, error) {
 	var installed Installation
 	err := gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := db.Apply(tx, AllMigrations()); err != nil {
+		var before string
+		if err := db.ApplyWithPreflight(tx, AllMigrations(), func(locked *gorm.DB) error {
+			return readLegacyPriceFingerprint(locked, &before)
+		}); err != nil {
 			return err
 		}
 		var err error
@@ -227,7 +230,19 @@ func Upgrade(ctx context.Context, c Config, gdb *gorm.DB) (Installation, error) 
 		if err != nil {
 			return err
 		}
-		return InstallRetail(ctx, tx, installed)
+		if err := InstallRetail(ctx, tx, installed); err != nil {
+			return err
+		}
+		if before != "" {
+			var after string
+			if err := tx.Raw(cutoverPriceFingerprint).Row().Scan(&after); err != nil {
+				return err
+			}
+			if before != after {
+				return errors.New("ATG cutover changed the platform price scope, model billing, pool prices or official rates")
+			}
+		}
+		return nil
 	})
 	return installed, err
 }

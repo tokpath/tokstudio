@@ -1,11 +1,15 @@
 package portal
 
 import (
-	"github.com/google/uuid"
-	"github.com/tokpath/tokstudio/backend/internal/platform/db"
-	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
+	"encoding/json"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
+	"github.com/tokpath/tokstudio/backend/internal/platform/db"
+	"github.com/tokpath/tokstudio/backend/internal/platform/db/dbtest"
 )
 
 func upgradeTestConfig() Config {
@@ -109,4 +113,82 @@ func TestUpgradeRollsBackBeforeRetiringCredentialsAndReplaysExactlyOnce(t *testi
 	check("SELECT count(*)=2 FROM tokenhub_public_models m JOIN tokenhub_model_pools p ON m.pool_id=p.id WHERE p.forwarding='direct'")
 	check("SELECT count(*)=1 FROM organization_operators WHERE kind='oem'")
 	check("SELECT count(*)=1 FROM tokenhub_model_pool_listings l JOIN atg_cutover a ON a.operator_id::text=l.operator_id WHERE l.enabled")
+}
+
+func TestUpgradePreservesPlatformPoolPricingAndRejectsSilentRepricing(t *testing.T) {
+	ctx, tx := t.Context(), dbtest.New(t)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(db.Apply(tx, migrationsBefore(t, map[string]string{
+		"catalog_v2": "commerce_schema_18", "incentives": "0022", "operations": "0020", "portal": "0118", "atg": "0001",
+	})))
+	cfg := upgradeTestConfig()
+	old, err := Bootstrap(ctx, cfg, tx)
+	must(err)
+	scope := catalog.PriceScope{Kind: "retail", SellerID: old.OperatorID}
+	pool, at := catalog.DefaultModelPoolID, time.Now().UTC().Add(-time.Hour)
+	encode := func(v any) string {
+		raw, err := json.Marshal(v)
+		must(err)
+		return string(raw)
+	}
+	for _, id := range []string{"standard", "special", "image"} {
+		must(tx.Exec("INSERT INTO tokenhub_public_models(id,call_name,definition,version) VALUES(?,?,?,1)", id, id, encode(map[string]string{"id": id})).Error)
+		rule := catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{{Key: "input", Rate: "2", Per: "1000000", Unit: "token"}},
+			ContextTiers: []catalog.ContextPriceTier{{AboveInputTokens: 100000, Rates: map[string]string{"input": "4"}}}}
+		base := catalog.OfficialModelPrice{ID: "base-" + id, ModelID: id, EffectiveAt: at, Rule: rule, FactorNumerator: "100", FactorDenominator: "1"}
+		must(tx.Exec("INSERT INTO tokenhub_official_model_prices(id,public_model_id,effective_at,definition) VALUES(?,?,?,?)", base.ID, id, at, encode(base)).Error)
+	}
+	add := func(id, model string, buyer catalog.PriceScope, rule catalog.PriceRule) {
+		v := catalog.PriceVersion{ID: id, Scope: buyer, ModelID: model, Layer: "regular", EffectiveAt: at, Rule: rule, Published: true}
+		if model == "*" {
+			v.PoolID = pool
+		}
+		must(tx.Exec(`INSERT INTO tokenhub_model_price_versions
+ (id,scope_key,public_model_id,layer,effective_at,definition,pool_id,pool_revision)
+ VALUES(?,?,?,'regular',?,?,NULLIF(?,''),1)`, v.ID, buyer.Key(), model, at, encode(v), v.PoolID).Error)
+	}
+	add("platform", "*", scope, catalog.PriceRule{Mode: "official", Multiplier: "0.75", ModelMultipliers: map[string]string{"special": "1"}})
+	channel := catalog.PriceScope{Kind: "retail", SellerID: uuid.NewString()}
+	add("channel", "*", channel, catalog.PriceRule{Mode: "follow", Multiplier: "1", Follow: &catalog.PriceScope{Kind: "supply", SellerID: old.OperatorID, BuyerID: channel.SellerID}})
+	add("custom", "image", scope, catalog.PriceRule{Mode: "manual", Components: []catalog.ComponentRate{
+		{Key: "output_image_images", Unit: "image", Per: "1", Rate: "6"},
+	}})
+	// A migration changing a base before the ledger comparison must fail
+	// atomically, even if none of the pool or manual price versions changed.
+	must(tx.Exec(`CREATE FUNCTION change_price() RETURNS trigger AS $$ BEGIN
+ UPDATE tokenhub_official_model_prices SET definition=jsonb_set(definition,'{factor_numerator}','"200"');
+ RETURN NEW; END $$ LANGUAGE plpgsql;
+ CREATE TRIGGER corrupt_rate AFTER UPDATE ON tokenhub_model_pools FOR EACH ROW EXECUTE FUNCTION change_price()`).Error)
+	if _, err := Upgrade(ctx, cfg, tx); err == nil || !strings.Contains(err.Error(), "ATG cutover changed") {
+		t.Fatalf("corrupt cutover was not rejected: %v", err)
+	}
+	must(tx.Exec("DROP TRIGGER corrupt_rate ON tokenhub_model_pools").Error)
+	for range 2 {
+		installed, err := Upgrade(ctx, cfg, tx)
+		must(err)
+		store := catalog.CommerceCatalog{DB: tx, PlatformOperatorID: installed.OperatorID}
+		now := time.Now().UTC()
+		states, err := store.PoolPriceStates(ctx, installed.OperatorID, []string{pool}, now)
+		must(err)
+		if target := pricingPoolTarget(states[pool], store.ServiceScope(), "price"); target["multiplier"] != "0.75" {
+			t.Fatal("incorrect pricing page multiplier", target)
+		}
+		for model, expected := range map[string]string{"standard": "150", "special": "200", "image": "6"} {
+			price, err := (catalog.PriceResolver{Source: store}).Resolve(ctx, store.ServiceScope(), model, now)
+			must(err)
+			display, err := price.DisplayRule()
+			must(err)
+			if len(display.Components) != 1 || display.Components[0].Rate != expected {
+				t.Fatal(model, display)
+			}
+			if model == "standard" && (len(display.ContextTiers) != 1 || display.ContextTiers[0].Rates["input"] != "300") {
+				t.Fatal("context price", display)
+			}
+		}
+	}
 }

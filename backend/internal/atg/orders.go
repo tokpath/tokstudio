@@ -109,7 +109,7 @@ func (s *Service) Preview(ctx context.Context, op, customer string, in QuoteInpu
 	if err != nil {
 		return Preview{}, err
 	}
-	fx, err := s.conversion(ctx, in.Currency)
+	fx, err := s.conversion(ctx, in.Currency, op, method)
 	if err != nil {
 		return Preview{}, err
 	}

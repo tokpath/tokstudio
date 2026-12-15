@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -14,8 +15,11 @@ import (
 // Each installed adapter verifies channel signatures and maps the actual
 // merchant/payee to its operator. No online adapter is enabled by default.
 type Gateway struct {
-	Verify func(context.Context, http.Header, []byte) (Confirmation, error)
-	Lookup func(context.Context, string, string) (Confirmation, error)
+	// Optional server-side quote in currency units per USD, scoped to the
+	// merchant and payment method. It cannot change accepted order terms.
+	ExchangeRate func(ctx context.Context, operatorID, methodID, currency string) (payments.MarketRate, error)
+	Verify       func(context.Context, http.Header, []byte) (Confirmation, error)
+	Lookup       func(context.Context, string, string) (Confirmation, error)
 }
 type Confirmation struct {
 	Receipt

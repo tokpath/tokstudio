@@ -51,7 +51,7 @@ func minor(code string) int {
 	n, _ := currency.Standard.Rounding(c)
 	return n
 }
-func (s *Service) conversion(ctx context.Context, code string) (Conversion, error) {
+func (s *Service) conversion(ctx context.Context, code, operator string, method PaymentMethod) (Conversion, error) {
 	code = currencyCode(code)
 	if code == "" {
 		return Conversion{}, ErrInvalid
@@ -60,14 +60,31 @@ func (s *Service) conversion(ctx context.Context, code string) (Conversion, erro
 		now := time.Now().UTC()
 		return Conversion{Currency: code, Rate: ledger.FromInt64(1), RateDate: now, RateSource: "USD", FetchedAt: now}, nil
 	}
-	if code == "USDT" || code == "USDC" || s.Rates == nil {
+	if code == "USDT" || code == "USDC" {
+		return Conversion{}, ErrRate
+	}
+	if method.Provider != "" && method.Provider != Offline {
+		if quote := s.Gateways[method.Provider].ExchangeRate; quote != nil {
+			call, cancel := context.WithTimeout(ctx, 4*time.Second)
+			rate, err := quote(call, operator, method.ID, code)
+			cancel()
+			if err == nil && rate.UsableAt(code, time.Now().UTC()) {
+				return conversionFrom(rate), nil
+			}
+		}
+	}
+	if s.Rates == nil {
 		return Conversion{}, ErrRate
 	}
 	rate, err := s.Rates.LatestRate(ctx, code)
-	if err != nil || !rate.Fresh(time.Now().UTC()) {
+	if err != nil || !rate.UsableAt(code, time.Now().UTC()) {
 		return Conversion{}, ErrRate
 	}
-	return Conversion{Currency: code, Rate: rate.Rate, RateDate: rate.QuotedAt.UTC(), RateSource: rate.Source, FetchedAt: rate.FetchedAt.UTC()}, nil
+	return conversionFrom(rate), nil
+}
+
+func conversionFrom(rate payments.MarketRate) Conversion {
+	return Conversion{Currency: rate.Currency, Rate: rate.Rate, RateDate: rate.QuotedAt.UTC(), RateSource: rate.Source, FetchedAt: rate.FetchedAt.UTC()}
 }
 
 func quant(n *big.Rat) Amount    { v, _ := ledger.Quantize(n); return v }
@@ -195,7 +212,7 @@ func (s *Service) TrialPrice(ctx context.Context, tiers []Tier, currency string,
 	if !validateTiers(tiers) || !positive(quantity) {
 		return Price{}, ErrInvalid
 	}
-	fx, err := s.conversion(ctx, currency)
+	fx, err := s.conversion(ctx, currency, "", PaymentMethod{})
 	if err != nil {
 		return Price{}, err
 	}

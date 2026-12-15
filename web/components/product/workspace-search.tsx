@@ -22,7 +22,7 @@ export function WorkspaceSearch({ workspace }: { workspace?: Workspace }) {
     key, label:t(label), group:t(group.group),
     href:workspace ? operatorResourcePath(workspace.operator.id,key) : "/workspace"+(key?"/"+key:"")
   })));
-  if (!workspace) pages.unshift({key:"new-key",label:t("创建 API Key"),group:t("模型服务"),href:"/workspace/keys?create=1"});
+  if (!workspace) pages.unshift({key:"new-key",label:t("创建 API Key"),group:t("API Key"),href:"/workspace/keys?create=1"});
   const query = value.trim().toLocaleLowerCase();
   // Operations with a required target lead to the appropriate selector. Never
   // offer a command for a hidden page or run a mutation from the search box.
@@ -97,7 +97,7 @@ export function WorkspaceSearch({ workspace }: { workspace?: Workspace }) {
           {matches.map((item,i)=><Link key={item.key} href={item.href} prefetch={false} id={`destination-${i}`} data-selected={active===i}
             onNavigate={e=>{ if(!allowNavigation()){e.preventDefault();return} close() }}
             className="flex min-h-11 items-center gap-3 rounded-control px-3 py-2 text-sm hover:bg-canvas data-[selected=true]:bg-brand-soft data-[selected=true]:text-brand-emphasis">
-            <span className="flex-1 font-medium">{item.label}</span><span className="text-xs text-ink-secondary">{item.group}</span><ArrowUpRight size={15}/>
+            <span className="flex-1 font-medium">{item.label}</span>{item.group !== item.label && <span className="text-xs text-ink-secondary">{item.group}</span>}<ArrowUpRight size={15}/>
           </Link>)}
           {!matches.length&&<p role="status" className="p-5 text-sm text-ink-secondary">{t("没有匹配的页面")}</p>}
         </nav>

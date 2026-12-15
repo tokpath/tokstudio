@@ -42,7 +42,11 @@ fi
 pass "deploy-token concurrency is isolated"
 
 grep -qF 'release/v0.1.0' .github/workflows/deploy.yml || fail "token workflow must gate on release/v0.1.0"
-grep -qF '/root/workspace/tokstudio' .github/workflows/deploy.yml || fail "token workflow must use test checkout"
+grep -qF 'ROOT=/data/workspace/tokstudio' .github/workflows/deploy.yml || fail "token workflow must use test checkout"
+grep -qF 'mountpoint -q /data' .github/workflows/deploy.yml || fail "require the mounted data disk"
+for service in postgres redis minio edge prometheus grafana backup; do
+  grep -qF "source: /data/workspace/tokstudio-data/test/$service" docker-compose.token.yml || fail "missing test storage: $service"
+done
 if grep -qF 'feature/grokbot' .github/workflows/deploy.yml; then
   fail "token workflow must not mention feature/grokbot"
 fi

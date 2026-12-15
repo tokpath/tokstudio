@@ -97,3 +97,9 @@ node web/scripts/sync-i18n.mjs --check
 数据库集成测试只连接隔离的测试实例。将 `TOKENHUB_DATABASE_URL` 和 `TOKENHUB_TEST_DATABASE_URL` 指向该实例。按 `.github/workflows/ci.yml` 的示例提供专用 Redis 和私有测试桶后运行 `make test-integration`。另备模型模拟服务时，可设置 `TOKENHUB_MODEL_MOCK_URL` 后运行 `make test-external`。模拟调用验证协议及结算，真实线路需要独立验收。
 
 推送 `release/v0.1.0` 后，成功的 CI 自动将同一提交发布到 `test.tokpath.com`。新提交会取代尚未发布的旧提交。手动恢复入口同样校验完整提交及 CI。测试与正式部署使用不同的目录、Compose 项目、数据卷和环境文件。正式发布需另行确认。
+
+### 共享主机的存储和测试发布
+
+项目目录位于 `/data/workspace/tokstudio` 和 `/data/workspace/tokstudio-production`。各站将 PostgreSQL、Redis、MinIO、内部 Caddy、Prometheus 和 Grafana 分别挂载到 `/data/workspace/tokstudio-data/test` 和 `/data/workspace/tokstudio-data/production` 下。先确认 `/data` 已挂载并检查原数据目录，禁止用空目录替代缺失的业务数据。正式站沿用自己的发布配置和 `current` 链接。
+
+Docker 镜像与构建缓存仍在共享系统盘。测试发布分别检查两个文件系统。Docker 盘不足 6 GiB 时，先将同一提交的已验证镜像载入主机，标记为 `tokenhub-backend:test-<完整提交 SHA>` 与 `tokstudio-test-web:release-<完整提交 SHA>`，再由 CI 的测试发布流程复用。使用预编译镜像时两盘各需至少 3 GiB 可用。若服务源码不变，可核对 Git 子树和运行镜像 ID 后复用已验收的镜像。

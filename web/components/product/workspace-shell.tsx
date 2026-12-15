@@ -5,7 +5,7 @@ import Link from "next/link";
 import { allowNavigation } from "@/lib/navigation-guard";
 import { usePathname,useRouter } from "next/navigation";
 import { startTransition,useEffect,useOptimistic,useState,type ComponentProps,type ReactNode } from "react";
-import { Bell,BookOpen,ChartNoAxesCombined,CircleUserRound,CreditCard,Gift,LayoutDashboard,Menu,Package,Settings2,SlidersHorizontal,Users,X } from "lucide-react";
+import { Bell,BookOpen,ChartNoAxesCombined,CircleUserRound,CreditCard,Gift,KeyRound,LayoutDashboard,Menu,Package,Settings2,SlidersHorizontal,Users,X } from "lucide-react";
 import { useProduct } from "./context";
 import { useQueryClient } from "@tanstack/react-query";
 import { authContinuation,safeWorkspaceNext } from "@/lib/customer-next";
@@ -14,7 +14,7 @@ import { Empty,ErrorPanel,Loading,Notice } from "./shared";
 import { UnreadBadge,useUnreadNotifications } from "./notification-count";
 import { customerKeyList,customerModelPools,prefetchOperatorResource } from "./resource-page-query";
 
-const icons = { overview:LayoutDashboard, models:BookOpen, funds:CreditCard, promotion:Gift, account:CircleUserRound, customers:Users, marketing:Gift, reports:ChartNoAxesCombined, settings:Settings2, inventory:Package };
+const icons = { overview:LayoutDashboard, keys:KeyRound, models:BookOpen, funds:CreditCard, promotion:Gift, account:CircleUserRound, customers:Users, marketing:Gift, reports:ChartNoAxesCombined, settings:Settings2, inventory:Package };
 const kindNames: Record<string, string> = { platform: "平台经营空间", oem: "OEM 经营空间", channel: "渠道经营空间" };
 type LinkIntent = Pick<ComponentProps<typeof Link>, "prefetch" | "onMouseEnter" | "onFocus" | "onNavigate">;
 

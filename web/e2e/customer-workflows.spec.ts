@@ -133,8 +133,13 @@ test("playground permits navigation during submission and checks the original re
     await fillSpeechInput(page);
     await page.getByRole("button", { name: "确认计费并发送" }).click();
     await expect.poll(() => submits.length).toBe(1);
-    await page.getByRole("navigation", { name: "模型服务内导航", exact: true }).getByRole("link", { name: "API Key", exact: true }).click();
+    const sidebar = page.getByRole("navigation", { name: "工作台", exact: true });
+    const keys = sidebar.getByRole("link", { name: "API Key", exact: true });
+    await expect(page.getByRole("navigation", { name: "模型服务内导航", exact: true }).getByRole("link", { name: "API Key", exact: true })).toHaveCount(0);
+    await keys.click();
     await expect(page).toHaveURL(/\/workspace\/keys$/);
+    await expect(keys).toHaveAttribute("aria-current", "page");
+    await expect(sidebar.getByRole("link", { name: "模型服务" })).not.toHaveAttribute("aria-current");
     releasePost();
     await page.goBack({ waitUntil: "domcontentloaded" });
     await expect(page).toHaveURL(url => url.pathname === "/workspace/playground" &&

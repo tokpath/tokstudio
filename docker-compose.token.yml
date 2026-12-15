@@ -2,6 +2,7 @@
 # - 宿主机 80/443 仍由 gashub Caddy（www.tokpath.com）占用
 # - TokenHub 自己的 edge 只在 compose 内网听 80，并加入 gashub 网络
 # - 公网入口是 https://test.tokpath.com，由 gashub Caddy 反代到 tokstudio-edge
+# 共享主机的数据目录由迁移或初始化时预置，缺少挂载时不能自动建空目录。
 # 长期运行的服务在 Docker / 服务器重启后自动恢复；主动停止后保持停止。
 # minio-init、migrate 是一次性任务，Pebble 只用于本地 TLS 演练。
 services:
@@ -13,6 +14,10 @@ services:
       - gashub
     volumes:
       - ./deploy/Caddyfile.preview:/etc/caddy/Caddyfile:ro
+      - type: bind
+        source: /data/workspace/tokstudio-data/test/edge
+        target: /data
+        bind: {create_host_path: false}
 
   api:
     restart: unless-stopped
@@ -49,24 +54,54 @@ services:
       - max_wal_size=512MB
       - -c
       - min_wal_size=80MB
+    volumes:
+      - type: bind
+        source: /data/workspace/tokstudio-data/test/postgres
+        target: /var/lib/postgresql/data
+        bind: {create_host_path: false}
 
   redis:
     restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /data/workspace/tokstudio-data/test/redis
+        target: /data
+        bind: {create_host_path: false}
 
   minio:
     restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /data/workspace/tokstudio-data/test/minio
+        target: /data
+        bind: {create_host_path: false}
 
   backup:
     restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /data/workspace/tokstudio-data/test/backup
+        target: /backups
+        bind: {create_host_path: false}
 
   otel-collector:
     restart: unless-stopped
 
   prometheus:
     restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /data/workspace/tokstudio-data/test/prometheus
+        target: /prometheus
+        bind: {create_host_path: false}
 
   grafana:
     restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /data/workspace/tokstudio-data/test/grafana
+        target: /var/lib/grafana
+        bind: {create_host_path: false}
 
 networks:
   gashub:

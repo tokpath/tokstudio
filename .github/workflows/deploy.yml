@@ -86,16 +86,12 @@ jobs:
           script: |
             set -euo pipefail
             # Shared host. Never prune another stack's images or build cache.
-            df -h /root/workspace
-            if [ "$(df -Pk /root/workspace | awk 'NR == 2 { print $4 }')" -lt 3145728 ]; then
-              echo "Less than 3 GiB available. Inspect disk usage before building." >&2
-              exit 1
-            fi
-            ROOT=/root/workspace/tokstudio
+            ROOT=/data/workspace/tokstudio
             BRANCH=release/v0.1.0
-            if [ ! -d "$ROOT/.git" ]; then
-              git clone --branch "$BRANCH" git@github.com:tokpath/tokstudio.git "$ROOT"
-            fi
+            mountpoint -q /data
+            test -d "$ROOT/.git"
+            test -s "$ROOT/.env"
+            test -s /data/workspace/tokstudio-data/test/postgres/PG_VERSION
             cd "$ROOT"
             git fetch origin "$BRANCH"
             test -z "$(git status --porcelain --untracked-files=no)"
@@ -108,4 +104,9 @@ jobs:
             fi
             git checkout --detach "$DEPLOY_SHA"
             test "$(git rev-parse HEAD)" = "$DEPLOY_SHA"
+            # A manual rollback to an older checkout must not attach the retired volumes.
+            for service in postgres redis minio edge prometheus grafana; do
+              grep -Fxq "        source: /data/workspace/tokstudio-data/test/$service" docker-compose.token.yml
+            done
+            export DEPLOY_SHA
             bash scripts/deploy_token.sh

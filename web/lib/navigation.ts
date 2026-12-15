@@ -3,7 +3,8 @@ type NavigationSection = { id: string; group: string; items: readonly Navigation
 
 export const customerSections: readonly NavigationSection[] = [
   { id: "overview", group: "概览", items: [["", "概览"]] },
-  { id: "models", group: "模型服务", items: [["models", "模型广场"], ["keys", "API Key"], ["playground", "在线体验"], ["requests", "使用记录"]] },
+  { id: "keys", group: "API Key", items: [["keys", "API Key"]] },
+  { id: "models", group: "模型服务", items: [["models", "模型广场"], ["playground", "在线体验"], ["requests", "使用记录"]] },
   { id: "funds", group: "资产", items: [["buy", "购买 ATG"], ["orders", "购买记录"], ["credit-sources", "余额明细"], ["invoices", "开票与凭证"]] },
   { id: "promotion", group: "推广", items: [["referrals", "邀请与资格"], ["activities", "我的推广活动"], ["commissions", "佣金明细"], ["withdrawals", "佣金提现"]] },
   { id: "account", group: "个人设置", items: [["account", "账号与安全"], ["notifications", "通知"]] },

@@ -17,7 +17,8 @@ describe("task navigation and organization boundaries", () => {
     expect(visible("channel","partner-keys")).toBe(false);
     expect(canReadResource({operator:{kind:"channel",partner_api:true},permissions:["partner-keys.read"]},"partner-keys")).toBe(false);
     expect(operatorResourcePath("channel","exits")).toBe("/manage/channel/takeovers");
-    expect(customerSections).toHaveLength(5);
+    expect(customerSections.map(s => s.id)).toEqual(["overview","keys","models","funds","promotion","account"]);
+    expect(sectionForResource(customerSections,"keys")?.items).toEqual([["keys","API Key"]]);
     const paths=customerSections.flatMap(s=>s.items.map(i=>i[0]));
     expect(new Set(paths).size).toBe(15);
     for(const route of ["buy","credit-sources","invoices","activities","notifications","orders"]) expect(sectionForResource(customerSections, route)).toBeDefined();

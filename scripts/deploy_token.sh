@@ -12,13 +12,36 @@ export TOKENHUB_PUBLIC_BASE_URL=https://test.tokpath.com
 export TOKENHUB_WEB_ORIGIN=https://test.tokpath.com
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.token.yml)
 "${COMPOSE[@]}" config --quiet
-if [[ "$(df -Pk "$ROOT" | awk 'NR == 2 { print $4 }')" -lt 3145728 ]]; then
-  echo "Less than 3 GiB free; clean unused build artifacts explicitly before deploying." >&2
-  exit 1
+# Source/data and Docker layers now live on different filesystems. Never
+# mistake free space on the data disk for room to compile on the system disk.
+docker_root="$(docker info --format '{{.DockerRootDir}}')"
+for path in "$ROOT" "$docker_root"; do
+  if [[ -z "$path" || "$(df -Pk "$path" | awk 'NR == 2 {print $4}')" -lt 3145728 ]]; then
+    echo "Less than 3 GiB free or unknown space at $path." >&2
+    exit 1
+  fi
+done
+# A release can be preloaded before CI completes. Accept only the pair
+# tagged for the exact checked-out commit, never a floating 'latest' image.
+if [[ "${DEPLOY_SHA:-}" =~ ^[0-9a-f]{40}$ ]] &&
+    [[ "$(git rev-parse HEAD)" == "$DEPLOY_SHA" ]] &&
+    docker image inspect "tokenhub-backend:test-$DEPLOY_SHA" "tokstudio-test-web:release-$DEPLOY_SHA" >/dev/null 2>&1; then
+  targets="$("${COMPOSE[@]}" config --format json | python3 -c '
+import json,sys
+c=json.load(sys.stdin)
+print(c["services"]["api"]["image"], c["name"] + "-web")
+')"
+  read -r backend web <<< "$targets"
+  [[ "$backend" == tokenhub-backend:local && "$web" == tokstudio-*-web && "$web" != tokstudio-production-web ]]
+  docker image tag "tokenhub-backend:test-$DEPLOY_SHA" "$backend"
+  docker image tag "tokstudio-test-web:release-$DEPLOY_SHA" "$web"
+else
+  if [[ "$(df -Pk "$docker_root" | awk 'NR == 2 {print $4}')" -lt 6291456 ]]; then
+    echo "Less than 6 GiB on Docker disk. Preload the two release images before deploying." >&2
+    exit 1
+  fi
+  "${COMPOSE[@]}" build api web
 fi
-# Build once. worker/migrate share api's image; include the optional backup
-# image now so startup never initiates another build when that profile is on.
-"${COMPOSE[@]}" build api web backup
 "${COMPOSE[@]}" up -d postgres redis minio minio-init
 # Sites with atg_cutover already installed still write per-grant balances.
 # Wait for the same lock as db.Apply before inspecting committed state. If the

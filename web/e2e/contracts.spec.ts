@@ -366,11 +366,14 @@ test("mobile workspace exposes all customer flows without horizontal overflow", 
   await api(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/workspace");
   await page.getByRole("button", { name: "打开工作台导航", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "移动工作台", exact: true });
-  await expect(nav.getByRole("link")).toHaveCount(5);
-  for (const title of ["概览", "模型服务", "资产", "推广", "个人设置"]) await expect(nav.getByRole("link", { name: title, exact: true })).toBeVisible();
+  await expect(nav.getByRole("link")).toHaveText(["概览", "API Key", "模型服务", "资产", "推广", "个人设置"]);
   await expect(page.getByRole("navigation", { name: "移动工作台工具", exact: true }).getByRole("link", { name: "通知", exact: true })).toBeVisible();
+  await nav.getByRole("link", { name: "API Key", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\/keys$/);
+  await expect(nav).toBeHidden();
+  await expect(page.locator(".th-task-tabs")).toHaveCount(0);
   for (const [group,items] of [
-    ["模型服务",["模型广场","API Key","在线体验","使用记录"]],
+    ["模型服务",["模型广场","在线体验","使用记录"]],
     ["资产",["购买 ATG","购买记录","余额明细","开票与凭证"]],
     ["个人设置",["账号与安全","通知"]],
     ["推广",["邀请与资格","我的推广活动","佣金明细","佣金提现"]]
@@ -378,7 +381,7 @@ test("mobile workspace exposes all customer flows without horizontal overflow", 
     if(!await nav.isVisible())await page.getByRole("button",{name:"打开工作台导航",exact:true}).click();
     await nav.getByRole("link", { name: group, exact: true }).click();
     const tabs=page.getByRole("navigation",{name:group+"内导航",exact:true});
-    for(const name of items)await expect(tabs.getByRole("link",{name,exact:true})).toBeVisible();
+    await expect(tabs.getByRole("link")).toHaveText([...items]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

@@ -17,6 +17,9 @@ function deployment(t, failure = '') {
   const mock = (name, source) => writeFileSync(join(bin, name), `#!/usr/bin/env bash\nset -eu\n${source}\n`, { mode: 0o755 });
   mock('docker', `printf '%s\\n' "$*" >> "$DEPLOY_BUILD_LOG"
 case " $* " in
+  *" info --format "*) echo /var/lib/docker ;;
+  *" config --format json "*) echo '{"name":"tokstudio-test","services":{"api":{"image":"tokenhub-backend:local"}}}' ;;
+  *" image inspect "*) [[ "$DEPLOY_BUILD_FAILURE" == preloaded ]] ;;
   *" build "*) if [ "$DEPLOY_BUILD_FAILURE" = build ]; then exit 71; fi ;;
   *" ps --status running -q api worker "*) printf '%s\\n' old-api old-worker ;;
   *" exec -T postgres psql "*)
@@ -29,7 +32,10 @@ case " $* " in
     esac ;;
   *" run --rm migrate "*) case "$DEPLOY_BUILD_FAILURE" in migrate|rollback|committed|unconfirmed) exit 72 ;; esac ;;
 esac`);
-  mock('df', 'printf "Filesystem 1024-blocks Used Available Capacity Mounted\\nmock 20000000 1000000 19000000 5%% /\\n"');
+  mock('git', 'echo "$DEPLOY_SHA"');
+  mock('df', `space=19000000
+if [[ "$2" == /var/lib/docker && ("$DEPLOY_BUILD_FAILURE" == low-docker || "$DEPLOY_BUILD_FAILURE" == preloaded) ]]; then space=4100000; fi
+printf "Filesystem 1024-blocks Used Available Capacity Mounted\\nmock 20000000 1000000 %s 5%% /\\n" "$space"`);
   mock('curl', `output= format= address= url=
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -68,7 +74,7 @@ printf '%s' "$status"`);
   writeFileSync(shared, 'test.tokpath.com {}\n');
   const result = spawnSync('bash', [join(scripts, 'deploy_token.sh')], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOVA_CADDY: shared, DEPLOY_BUILD_LOG: log, DEPLOY_BUILD_FAILURE: failure, TOKENHUB_RESET_PREVIEW_MINIO_VOLUME: '0' },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOVA_CADDY: shared, DEPLOY_BUILD_LOG: log, DEPLOY_BUILD_FAILURE: failure, DEPLOY_SHA: '1'.repeat(40), TOKENHUB_RESET_PREVIEW_MINIO_VOLUME: '0' },
   });
   return { result, commands: readFileSync(log, 'utf8').trim().split('\n') };
 }
@@ -79,7 +85,7 @@ test('deployment builds once, migrates, then starts the already-built images', t
   assert.ok(!commands.some(line => line.includes('exec caddy')), 'an existing test route never reloads the shared proxy');
   const builds = commands.filter(line => line.includes(' build '));
   assert.equal(builds.length, 1);
-  assert.ok(builds[0].endsWith(' build api web backup'));
+  assert.ok(builds[0].endsWith(' build api web'));
   const migration = commands.findIndex(line => line.endsWith(' run --rm migrate'));
   const startup = commands.findIndex(line => line.endsWith(' up --no-build -d'));
   assert.ok(migration > commands.indexOf(builds[0]));
@@ -88,6 +94,23 @@ test('deployment builds once, migrates, then starts the already-built images', t
   assert.ok(commands.findIndex(line => line.endsWith(' worker /worker --healthcheck')) > startup);
   assert.ok(commands.at(-1).endsWith(' worker /worker --release-check'));
 });
+test('a preloaded pair for the checked-out commit needs no shared host build', t => {
+  const { result, commands } = deployment(t, 'preloaded');
+  const sha = '1'.repeat(40);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(commands.includes('image tag tokenhub-backend:test-' + sha + ' tokenhub-backend:local'));
+  assert.ok(commands.includes('image tag tokstudio-test-web:release-' + sha + ' tokstudio-test-web'));
+  assert.ok(!commands.some(line => line.includes(' build ')));
+  assert.ok(commands.at(-1).endsWith(' worker /worker --release-check'));
+});
+
+test('a large data disk cannot mask a low Docker disk', t => {
+  const { result, commands } = deployment(t, 'low-docker');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Docker disk/);
+  assert.ok(!commands.some(line => / build | up |run --rm migrate/.test(line)));
+});
+
 for (const failure of ['build', 'migrate']) test(`a failed ${failure} cannot replace running services`, t => {
   const { result, commands } = deployment(t, failure);
   assert.notEqual(result.status, 0);

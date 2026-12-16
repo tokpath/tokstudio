@@ -38,6 +38,7 @@ import (
 )
 
 type browserSession struct {
+	AuthSource                          string
 	TokenHash, Kind, BrandID, SubjectID string
 	CredentialVersion                   int64
 	ExpiresAt, CreatedAt                time.Time
@@ -330,6 +331,11 @@ func (a *Application) Router() *gin.Engine {
 	v.GET("/public/model-comparison", a.loadIdentity(false), a.modelComparison)
 
 	v.GET("/auth/me", a.loadIdentity(false), a.sessionResponse)
+	v.POST("/auth/casdoor/start", a.originGuard, a.casdoorStart)
+	v.GET("/auth/casdoor/callback", a.casdoorCallback)
+	v.GET("/auth/casdoor/finish", a.casdoorFinish)
+	v.POST("/auth/casdoor/email", a.originGuard, a.casdoorPending, a.emailContinue)
+	v.POST("/auth/casdoor/register", a.originGuard, a.casdoorPending, a.casdoorRegister)
 	v.POST("/auth/staff-invitations/accept", a.originGuard, a.acceptStaff)
 	v.POST("/auth/email/continue", a.originGuard, a.emailContinue)
 	v.POST("/auth/login", a.originGuard, a.login)
@@ -412,6 +418,10 @@ func (a *Application) resolveBrand(c *gin.Context) {
 	}
 	c.Set("brand", b)
 	c.Set("request_host", a.requestHost(c))
+	if !a.authRouteAllowed(c) {
+		fail(c, 403, "forbidden", "此操作不可用", false)
+		return
+	}
 	c.Next()
 }
 func brand(c *gin.Context) organization.Brand { v, _ := c.Get("brand"); return v.(organization.Brand) }
@@ -471,6 +481,12 @@ func (a *Application) loadIdentity(required bool) gin.HandlerFunc {
 			return
 		}
 		id := &identity{Session: session, Token: token}
+		if a.Config.Casdoor.enabled() && session.AuthSource != "casdoor" && !(session.AuthSource == "emergency" && session.Kind == "staff" && a.emergencyOwner(c, session.SubjectID)) {
+			if required {
+				fail(c, 401, "session_expired", "会话已失效，请重新登录", false)
+			}
+			return
+		}
 		if session.Kind == "customer" {
 			id.Customer, e = a.Organization.AuthenticateBrandToken(c.Request.Context(), nil, session.BrandID, token)
 		} else {

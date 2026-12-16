@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 export function StaffPassword() {
- const { t } = useI18n(), { session, sessionError, reload } = useProduct();
+ const { t } = useI18n(), { context, session, sessionError, reload } = useProduct();
  const router = useRouter(), client = useQueryClient();
  const [current, setCurrent] = useState(""), [password,setPassword] = useState(""), [confirm,setConfirm] = useState("");
  const [refreshError,setRefreshError] = useState<unknown>();
@@ -27,6 +27,7 @@ export function StaffPassword() {
   } catch (error) { setRefreshError(error); }
  }
  if (sessionError) return <ErrorPanel error={sessionError} retry={reload}/>;
+ if (context?.casdoor) return <main className="mx-auto max-w-lg px-5 py-14"><Notice>{t("请在 Casdoor 管理登录密码。")} <Link href="/login" className="underline">{t("前往登录")}</Link></Notice></main>;
  if (!session) return <Loading/>;
  if (session.kind !== "staff") return <main className="mx-auto max-w-lg px-5 py-14"><Notice>{t("请先登录经营人员账号。")}<Link href="/login" className="ml-2 underline">{t("前往登录")}</Link></Notice></main>;
  return <main className="mx-auto max-w-lg px-5 py-14"><Heading title={t(session.requires_password_change ? "修改初始密码" : "修改密码")} description={t("请设置只有你自己知道的密码。修改后，其他已登录设备需要重新登录。")}/><Card><form className="space-y-5" onSubmit={async e=>{e.preventDefault(); if (!command.unresolved && (!validNewPassword(password) || password!==confirm || password===current)) return; const result=await command.run({current_password:current,new_password:password}); if(result){setCurrent("");setPassword("");setConfirm("");await enter();}}}>

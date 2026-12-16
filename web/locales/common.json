@@ -1,4 +1,84 @@
 {
+  "退出本站后，Casdoor 可能仍保持登录。使用共用设备时，请同时退出 Casdoor。": {
+    "en": "Signing out of this site may leave you signed in to Casdoor. On shared devices, also sign out of Casdoor.",
+    "ja": "このサイトをログアウトしても Casdoor のログインは続く場合があります。共有端末では Casdoor からもログアウトしてください。",
+    "ru": "После выхода с сайта сеанс Casdoor может остаться активным. На общем устройстве выйдите также из Casdoor.",
+    "hi": "इस साइट से साइन आउट करने के बाद भी Casdoor सत्र जारी रह सकता है। साझा डिवाइस पर Casdoor से भी साइन आउट करें।",
+    "ms": "Sesi Casdoor mungkin masih aktif selepas anda log keluar dari laman ini. Jika berkongsi peranti, log keluar juga dari Casdoor.",
+    "th": "หลังออกจากเว็บไซต์นี้ คุณอาจยังเข้าสู่ระบบ Casdoor อยู่ หากใช้อุปกรณ์ร่วมกัน โปรดออกจาก Casdoor ด้วย"
+  },
+  "受邀人须通过邮件链接使用 Casdoor 接受邀请。": {
+    "en": "Invitees must accept the invitation through the email link using Casdoor.",
+    "ja": "招待された方はメールのリンクから Casdoor で招待を承認してください。",
+    "ru": "Приглашение нужно принять через Casdoor по ссылке из письма.",
+    "hi": "आमंत्रण ईमेल में दिए लिंक से Casdoor का उपयोग करके स्वीकार करें।",
+    "ms": "Terima jemputan melalui pautan e-mel menggunakan Casdoor.",
+    "th": "ผู้ได้รับเชิญต้องใช้ Casdoor เพื่อรับคำเชิญผ่านลิงก์ในอีเมล"
+  },
+  "请在 Casdoor 管理登录密码。": {
+    "en": "Manage your sign-in password in Casdoor.",
+    "ja": "ログインパスワードは Casdoor で管理してください。",
+    "ru": "Управляйте паролем для входа в Casdoor.",
+    "hi": "लॉगिन पासवर्ड Casdoor में प्रबंधित करें।",
+    "ms": "Urus kata laluan log masuk anda di Casdoor.",
+    "th": "จัดการรหัสผ่านสำหรับเข้าสู่ระบบใน Casdoor"
+  },
+  "登录未完成，请重试。经营人员须先接受邀请。": {
+    "en": "Sign-in failed. Please try again. Staff must accept an invitation first.",
+    "ja": "ログインできませんでした。もう一度お試しください。スタッフは先に招待を承認してください。",
+    "ru": "Войти не удалось. Повторите попытку. Сотрудники должны сначала принять приглашение.",
+    "hi": "लॉगिन नहीं हुआ। फिर से कोशिश करें। कर्मचारी पहले आमंत्रण स्वीकार करें।",
+    "ms": "Log masuk gagal. Cuba lagi. Kakitangan perlu menerima jemputan terlebih dahulu.",
+    "th": "เข้าสู่ระบบไม่สำเร็จ โปรดลองอีกครั้ง เจ้าหน้าที่ต้องรับคำเชิญก่อน"
+  },
+  "请核对邀请来源，并使用自己的 Casdoor 账号接受邀请。": {
+    "en": "Check who sent the invitation and accept it with your own Casdoor account.",
+    "ja": "招待元を確認し、ご自身の Casdoor アカウントで承認してください。",
+    "ru": "Проверьте отправителя приглашения и примите его через свою учётную запись Casdoor.",
+    "hi": "निमंत्रण भेजने वाले की पुष्टि करें और अपने Casdoor खाते से इसे स्वीकार करें।",
+    "ms": "Semak pengirim dan terima jemputan dengan akaun Casdoor anda sendiri.",
+    "th": "ตรวจสอบผู้ส่งแล้วรับคำเชิญด้วยบัญชี Casdoor ของคุณเอง"
+  },
+  "使用 Casdoor 登录或注册": {
+    "en": "Sign in or sign up with Casdoor",
+    "ja": "Casdoor でログインまたは登録",
+    "ru": "Войти или зарегистрироваться через Casdoor",
+    "hi": "Casdoor से लॉगिन या पंजीकरण करें",
+    "ms": "Log masuk atau daftar dengan Casdoor",
+    "th": "เข้าสู่ระบบหรือลงทะเบียนด้วย Casdoor"
+  },
+  "使用 Casdoor 接受邀请": {
+    "en": "Accept invitation with Casdoor",
+    "ja": "Casdoor で招待を承認",
+    "ru": "Принять приглашение через Casdoor",
+    "hi": "Casdoor से आमंत्रण स्वीकार करें",
+    "ms": "Terima jemputan melalui Casdoor",
+    "th": "รับคำเชิญด้วย Casdoor"
+  },
+  "经营人员使用 Casdoor 登录": {
+    "en": "Staff sign-in with Casdoor",
+    "ja": "スタッフ用 Casdoor ログイン",
+    "ru": "Вход для сотрудников через Casdoor",
+    "hi": "कर्मचारी Casdoor से लॉगिन करें",
+    "ms": "Log masuk kakitangan dengan Casdoor",
+    "th": "เจ้าหน้าที่เข้าสู่ระบบด้วย Casdoor"
+  },
+  "首次使用此品牌，请验证联系邮箱并确认服务归属。": {
+    "en": "Verify your contact email and confirm your service provider to start using this brand.",
+    "ja": "このブランドを初めて利用するには、連絡先メールアドレスを認証し、サービス提供元を確認してください。",
+    "ru": "Для первого входа подтвердите контактную почту и поставщика услуг.",
+    "hi": "इस ब्रांड का उपयोग शुरू करने के लिए ईमेल सत्यापित करें और सेवा प्रदाता की पुष्टि करें।",
+    "ms": "Sahkan e-mel dan penyedia perkhidmatan anda untuk mula menggunakan jenama ini.",
+    "th": "โปรดยืนยันอีเมลและผู้ให้บริการเพื่อเริ่มใช้งานแบรนด์นี้"
+  },
+  "更换邮箱或重新发送": {
+    "en": "Change email or resend",
+    "ja": "メールアドレスを変更または再送信",
+    "ru": "Сменить адрес или отправить повторно",
+    "hi": "ईमेल बदलें या फिर से भेजें",
+    "ms": "Tukar e-mel atau hantar semula",
+    "th": "เปลี่ยนอีเมลหรือส่งอีกครั้ง"
+  },
   "跳到页面内容": {
     "en": "Skip to page content",
     "ja": "ページ内容へ移動",

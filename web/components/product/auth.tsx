@@ -13,6 +13,7 @@ import { APIError, request } from "@/lib/api-client";
 import { recordBrowserSession } from "@/lib/browser-session";
 import { useProduct } from "./context";
 import { TokPathLogo } from "./tokpath-logo";
+import { CasdoorLogin } from "./casdoor-login";
 import { ErrorPanel, Heading, Loading, Notice, useCommand } from "./shared";
 import { SiteFooter, SiteIdentity } from "./site-identity";
 import { Card } from "@/components/ui/card";
@@ -37,6 +38,7 @@ type AuthMode = "login" | "register" | "verify" | "forgot" | "reset";
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const { context } = useProduct();
   if (!context) return <main className="mx-auto max-w-lg px-5 py-12"><Loading /></main>;
+  if (context.casdoor) return <CasdoorLogin context={context} />;
   const staffEntry = context.internal && (mode === "register" || mode === "verify");
   return <AuthForm mode={staffEntry ? "login" : mode} context={context} />;
 }

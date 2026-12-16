@@ -40,6 +40,74 @@ async function api(page: Page, session: unknown = customer) {
   });
 }
 
+test("Casdoor replaces local sign in across OEM, invitations and internal hosts", async ({ page }) => {
+  await api(page, { kind: "anonymous" });
+  let internal = false;
+  await page.route("**/api/v1/public/context*", route => route.fulfill({ json: internal
+    ? { internal, brand, casdoor: true, availability: [] }
+    : { ...context, casdoor: true } }));
+  for (const path of ["/login", "/register", "/forgot-password", "/reset-password", "/staff-invitation?token=fixture"]) {
+    await page.goto(path);
+    await expect(page.getByRole("button", { name: /Casdoor/ }).first()).toBeVisible();
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  }
+  internal = true;
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: /Casdoor/ })).toHaveCount(1);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  const start = page.waitForRequest("**/api/v1/auth/casdoor/start");
+  await page.route("**/api/v1/auth/casdoor/start", route => route.fulfill({ json: { url: "https://identity.example.test/login" } }));
+  await page.route("https://identity.example.test/**", route => route.fulfill({ body: "SSO" }));
+  await page.getByRole("button", { name: /Casdoor/ }).click();
+  expect((await start).postDataJSON().kind).toBe("staff");
+  await expect(page).toHaveURL("https://identity.example.test/login");
+});
+
+test("Casdoor registration verifies the brand contact and resumes the customer task without a password", async ({ page }) => {
+  await api(page, { kind: "anonymous" });
+  await page.route("**/api/v1/public/context*", route => route.fulfill({ json: { ...context, casdoor: true } }));
+  await page.route("**/api/v1/auth/casdoor/email", route => {
+    expect(route.request().postDataJSON()).toEqual({ email: customer.customer.email });
+    return route.fulfill({ json: {
+      kind: "registration", operator, registration_id: "registration-1", verification_required: true,
+      server_time: new Date().toISOString(), expires_at: new Date(Date.now() + 300000).toISOString(), message: "验证码已发送",
+    } });
+  });
+  await page.route("**/api/v1/auth/casdoor/register", async route => {
+    expect(route.request().postDataJSON()).toEqual({
+      display_name: customer.customer.display_name, code: "CODE1234", registration_id: "registration-1",
+      invite_code: "REF001", operator_id: operator.id,
+    });
+    await page.route("**/api/v1/auth/me", request => request.fulfill({ json: customer }));
+    return route.fulfill({ json: customer });
+  });
+  await page.goto("/login?casdoor=register&invite_code=REF001&next=%2Fworkspace%2Fmodels");
+  await page.getByLabel("邮箱", { exact: true }).fill(customer.customer.email);
+  await page.getByRole("button", { name: "发送验证码" }).click();
+  await expect(page.getByText(operator.name, { exact: false }).first()).toBeVisible();
+  await page.getByLabel("显示名称").fill(customer.customer.display_name);
+  await page.getByLabel("邮箱验证码").fill("code1234");
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "完成注册" }).click();
+  await expect(page).toHaveURL(/\/workspace\/models$/);
+});
+
+test("Casdoor emergency sign-in requires both server permission and the explicit URL", async ({ page }) => {
+  await api(page, { kind: "anonymous" });
+  let emergency = false;
+  await page.route("**/api/v1/public/context*", route => route.fulfill({
+    json: { internal: true, brand, casdoor: true, emergency_login: emergency, availability: [] },
+  }));
+  await page.goto("/login?emergency=1");
+  await expect(page.getByRole("button", { name: /Casdoor/ })).toBeVisible();
+  emergency = true;
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: /Casdoor/ })).toBeVisible();
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await page.goto("/login?emergency=1");
+  await expect(page.locator('input[type="password"]')).toBeVisible();
+});
+
 test("internal host accepts the platform context and signs in staff without retail discovery", async ({ page }) => {
   const platform = { id: "platform", name: "TokPath", api_base_url: "https://inner.example.test/v1", theme: { primary_color: "#2563eb" } };
   const employee = { id: "staff-1", email: "staff@example.test", display_name: "Staff" };

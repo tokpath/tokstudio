@@ -4274,6 +4274,24 @@
     "Bifrost menukar permintaan dan respons antara protokol.",
     "ใช้ Bifrost แปลงคำขอและคำตอบระหว่างโพรโทคอล"
   ],
+  "使用 Casdoor 接受邀请": [
+    "使用 Casdoor 接受邀请",
+    "Accept invitation with Casdoor",
+    "Casdoor で招待を承認",
+    "Принять приглашение через Casdoor",
+    "Casdoor से आमंत्रण स्वीकार करें",
+    "Terima jemputan melalui Casdoor",
+    "รับคำเชิญด้วย Casdoor"
+  ],
+  "使用 Casdoor 登录或注册": [
+    "使用 Casdoor 登录或注册",
+    "Sign in or sign up with Casdoor",
+    "Casdoor でログインまたは登録",
+    "Войти или зарегистрироваться через Casdoor",
+    "Casdoor से लॉगिन या पंजीकरण करें",
+    "Log masuk atau daftar dengan Casdoor",
+    "เข้าสู่ระบบหรือลงทะเบียนด้วย Casdoor"
+  ],
   "使用 Google 账号继续": [
     "使用 Google 账号继续",
     "Continue with Google",
@@ -7837,6 +7855,15 @@
     "आमंत्रित का पंजीकरण बोनस (ATG)",
     "Bonus pendaftaran orang yang dijemput (ATG)",
     "ATG ของแถมลงทะเบียนสำหรับผู้ได้รับเชิญ"
+  ],
+  "受邀人须通过邮件链接使用 Casdoor 接受邀请。": [
+    "受邀人须通过邮件链接使用 Casdoor 接受邀请。",
+    "Invitees must accept the invitation through the email link using Casdoor.",
+    "招待された方はメールのリンクから Casdoor で招待を承認してください。",
+    "Приглашение нужно принять через Casdoor по ссылке из письма.",
+    "आमंत्रण ईमेल में दिए लिंक से Casdoor का उपयोग करके स्वीकार करें।",
+    "Terima jemputan melalui pautan e-mel menggunakan Casdoor.",
+    "ผู้ได้รับเชิญต้องใช้ Casdoor เพื่อรับคำเชิญผ่านลิงก์ในอีเมล"
   ],
   "受邀客户": [
     "受邀客户",
@@ -17288,6 +17315,15 @@
     "Masukkan semula kata laluan SMTP apabila menukar hos, port, keselamatan sambungan atau nama pengguna.",
     "เมื่อเปลี่ยนโฮสต์ พอร์ต วิธีรักษาความปลอดภัยการเชื่อมต่อ หรือชื่อผู้ใช้ โปรดกรอกรหัสผ่าน SMTP ที่เกี่ยวข้องอีกครั้ง"
   ],
+  "更换邮箱或重新发送": [
+    "更换邮箱或重新发送",
+    "Change email or resend",
+    "メールアドレスを変更または再送信",
+    "Сменить адрес или отправить повторно",
+    "ईमेल बदलें या फिर से भेजें",
+    "Tukar e-mel atau hantar semula",
+    "เปลี่ยนอีเมลหรือส่งอีกครั้ง"
+  ],
   "更新人编号": [
     "更新人编号",
     "Updated by ID",
@@ -21806,6 +21842,15 @@
     "Log masuk atau daftar",
     "เข้าสู่ระบบหรือลงทะเบียน"
   ],
+  "登录未完成，请重试。经营人员须先接受邀请。": [
+    "登录未完成，请重试。经营人员须先接受邀请。",
+    "Sign-in failed. Please try again. Staff must accept an invitation first.",
+    "ログインできませんでした。もう一度お試しください。スタッフは先に招待を承認してください。",
+    "Войти не удалось. Повторите попытку. Сотрудники должны сначала принять приглашение.",
+    "लॉगिन नहीं हुआ। फिर से कोशिश करें। कर्मचारी पहले आमंत्रण स्वीकार करें।",
+    "Log masuk gagal. Cuba lagi. Kakitangan perlu menerima jemputan terlebih dahulu.",
+    "เข้าสู่ระบบไม่สำเร็จ โปรดลองอีกครั้ง เจ้าหน้าที่ต้องรับคำเชิญก่อน"
+  ],
   "登录身份": [
     "登录身份",
     "Sign in as",
@@ -23254,6 +23299,15 @@
     "संचालक कर्मचारी",
     "Kakitangan pengendali",
     "พนักงานผู้ดำเนินงาน"
+  ],
+  "经营人员使用 Casdoor 登录": [
+    "经营人员使用 Casdoor 登录",
+    "Staff sign-in with Casdoor",
+    "スタッフ用 Casdoor ログイン",
+    "Вход для сотрудников через Casdoor",
+    "कर्मचारी Casdoor से लॉगिन करें",
+    "Log masuk kakitangan dengan Casdoor",
+    "เจ้าหน้าที่เข้าสู่ระบบด้วย Casdoor"
   ],
   "经营人员密码": [
     "经营人员密码",
@@ -25523,6 +25577,15 @@
     "Semak domain lagi. DNS, HTTPS dan penghalaan jenama mesti lulus pengesahan sebelum pengaktifan.",
     "ตรวจสอบโดเมนอีกครั้ง ต้องผ่านการตรวจสอบ DNS, HTTPS และเส้นทางแบรนด์ก่อนเปิดใช้"
   ],
+  "请在 Casdoor 管理登录密码。": [
+    "请在 Casdoor 管理登录密码。",
+    "Manage your sign-in password in Casdoor.",
+    "ログインパスワードは Casdoor で管理してください。",
+    "Управляйте паролем для входа в Casdoor.",
+    "लॉगिन पासवर्ड Casdoor में प्रबंधित करें।",
+    "Urus kata laluan log masuk anda di Casdoor.",
+    "จัดการรหัสผ่านสำหรับเข้าสู่ระบบใน Casdoor"
+  ],
   "请在「使用记录」查看本次请求的状态及费用。": [
     "请在「使用记录」查看本次请求的状态及费用。",
     "Check this request's status and charge in Usage history.",
@@ -25729,6 +25792,15 @@
     "कुंजी और उसे हटाने के प्रभाव की जाँच करें।",
     "Semak kunci dan kesan pemadamannya.",
     "ตรวจสอบคีย์และผลกระทบจากการลบ"
+  ],
+  "请核对邀请来源，并使用自己的 Casdoor 账号接受邀请。": [
+    "请核对邀请来源，并使用自己的 Casdoor 账号接受邀请。",
+    "Check who sent the invitation and accept it with your own Casdoor account.",
+    "招待元を確認し、ご自身の Casdoor アカウントで承認してください。",
+    "Проверьте отправителя приглашения и примите его через свою учётную запись Casdoor.",
+    "निमंत्रण भेजने वाले की पुष्टि करें और अपने Casdoor खाते से इसे स्वीकार करें।",
+    "Semak pengirim dan terima jemputan dengan akaun Casdoor anda sendiri.",
+    "ตรวจสอบผู้ส่งแล้วรับคำเชิญด้วยบัญชี Casdoor ของคุณเอง"
   ],
   "请检查币种、金额、ATG 数量和必填信息。": [
     "请检查币种、金额、ATG 数量和必填信息。",
@@ -27971,6 +28043,15 @@
     "Log keluar gagal",
     "ออกจากระบบไม่สำเร็จ"
   ],
+  "退出本站后，Casdoor 可能仍保持登录。使用共用设备时，请同时退出 Casdoor。": [
+    "退出本站后，Casdoor 可能仍保持登录。使用共用设备时，请同时退出 Casdoor。",
+    "Signing out of this site may leave you signed in to Casdoor. On shared devices, also sign out of Casdoor.",
+    "このサイトをログアウトしても Casdoor のログインは続く場合があります。共有端末では Casdoor からもログアウトしてください。",
+    "После выхода с сайта сеанс Casdoor может остаться активным. На общем устройстве выйдите также из Casdoor.",
+    "इस साइट से साइन आउट करने के बाद भी Casdoor सत्र जारी रह सकता है। साझा डिवाइस पर Casdoor से भी साइन आउट करें।",
+    "Sesi Casdoor mungkin masih aktif selepas anda log keluar dari laman ini. Jika berkongsi peranti, log keluar juga dari Casdoor.",
+    "หลังออกจากเว็บไซต์นี้ คุณอาจยังเข้าสู่ระบบ Casdoor อยู่ หากใช้อุปกรณ์ร่วมกัน โปรดออกจาก Casdoor ด้วย"
+  ],
   "退出条款": [
     "退出条款",
     "Exit terms",
@@ -30193,6 +30274,15 @@
     "क्रेडिट स्रोत",
     "Sumber kredit",
     "แหล่งเครดิต"
+  ],
+  "首次使用此品牌，请验证联系邮箱并确认服务归属。": [
+    "首次使用此品牌，请验证联系邮箱并确认服务归属。",
+    "Verify your contact email and confirm your service provider to start using this brand.",
+    "このブランドを初めて利用するには、連絡先メールアドレスを認証し、サービス提供元を確認してください。",
+    "Для первого входа подтвердите контактную почту и поставщика услуг.",
+    "इस ब्रांड का उपयोग शुरू करने के लिए ईमेल सत्यापित करें और सेवा प्रदाता की पुष्टि करें।",
+    "Sahkan e-mel dan penyedia perkhidmatan anda untuk mula menggunakan jenama ini.",
+    "โปรดยืนยันอีเมลและผู้ให้บริการเพื่อเริ่มใช้งานแบรนด์นี้"
   ],
   "验证与通知邮件服务": [
     "验证与通知邮件服务",

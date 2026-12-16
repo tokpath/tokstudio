@@ -1,8 +1,8 @@
 # TokenHub 平台运营 API 接入手册
 
-> **v1 接口设计稿**。本手册约定接口行为，服务尚未开放。示例使用虚构的编号和数据。
+> **v1 接口设计稿，服务尚未开放。** 以下示例使用虚构的编号和数据。
 
-平台运营 API 供内部运营人员授权的 AI 工具和自动化程序使用。可在一次任务中依次进入多个经营空间，办理与管理后台相同的业务。人工和工具读取同一份数据，遵守相同的归属、价格、库存、生效时间和通知规则。
+平台运营 API 供获得授权的 AI 工具和自动化程序使用。**一把运营 Key 只代表一个经营空间，所有运营 Key 均由人工在后台管理。** 人工和工具读取同一份业务数据，遵守相同的归属、价格、库存、生效时间和通知规则。
 
 直属渠道管理本方产品的客户、模型 Key 和外部余额，请使用[经营方管理 API](TokenHub经营方管理API接入手册-v1.md)。客户查询模型、余额和用量，请使用[用户 API](TokenHub用户API接入手册-v1.md)。三类 Key 各自独立。
 
@@ -10,14 +10,29 @@
 
 ## 连接与权限
 
-在管理后台「组织与设置 → 平台运营 API」为每个工具单独签发 Key，逐个选择空间及允许的操作。Key 可停用、恢复、轮换或撤销。工具从受控的凭据存储加载 Key，避免把密钥写入对话、操作记录或版本库。
+### 在后台管理运营 Key
+
+1. 有权人员登录内部管理后台，进入要办理业务的经营空间，打开「组织与设置 → 平台运营 API」。
+2. 为工具填写名称，勾选允许的业务操作，创建运营 Key。当前空间自动绑定，之后不能改绑。同一个空间可为多个工具分别创建 Key。
+3. 创建或轮换成功时，后台只展示一次完整密钥。将它存入工具的凭据存储，避免写入对话、请求正文、日志或版本库。丢失时由有权人员在后台轮换。
+
+| 人工后台操作 | 结果 |
+| --- | --- |
+| 查看列表、查看详情 | 只显示本空间工具的脱敏标识、状态、权限等信息，不提供密钥原文。 |
+| 创建、编辑 | 创建后可改名称及允许的操作。需要另一个空间的权限时，在该空间单独创建 Key。 |
+| 停用、恢复 | 停用后拒绝新调用。恢复时复核人员资格和权限，其他 Key 保持原状态。 |
+| 轮换、撤销 | 轮换后旧密钥立即失效，归属和权限不变。撤销永久生效，操作历史保留。 |
+
+运营 API 不提供上表中的任何管理操作。工具只能核对自己当前代表的空间及可用方法。供应商密钥和直属渠道的经营方管理 Key 仍按各自的业务权限办理。
+
+### 使用运营 Key 连接
 
 | 环境 | 请求地址 |
 | --- | --- |
 | 测试 | `POST https://test.tokpath.com/api/admin/v1` |
 | 正式 | `POST https://inner.tokpath.com/api/admin/v1` |
 
-以测试环境为例，将预先配置的环境变量 `TOKENHUB_ADMIN_KEY` 放入请求头。首次连接先确认环境和空间。
+两个环境使用不同的凭据。以下示例从环境变量 `TOKENHUB_ADMIN_KEY` 读取测试站的**平台运营 Key**，首次连接先核实环境和所属空间。
 
 ```bash
 curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
@@ -33,63 +48,72 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
     "environment": "test",
     "key_name": "模型运营",
     "locales": ["zh", "en", "ja", "ru", "hi", "ms", "th"],
-    "operators": [
-      {"operator_id": "00000000-0000-4000-8000-000000000101", "name": "示例平台", "kind": "platform"},
-      {"operator_id": "00000000-0000-4000-8000-000000000102", "name": "示例品牌", "kind": "oem"}
-    ]
+    "operator": {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "name": "示例平台",
+      "kind": "platform"
+    }
   }
 }
 ```
 
-- 一把 Key 可以同时获得平台、指定 OEM 和指定渠道的权限。每次业务请求只选择一个执行空间，在 `params.operator_id` 明确传入。缺少该字段时拒绝请求。没有全局的「当前空间」可被另一个并发请求切换。
-- 服务逐次检查 Key 授权、授权人在该空间仍持有的权限及当前业务状态。撤销某个空间的权限后，其他空间的授权仍按原设置生效。
-- 平台可向直属下级授权模型池。以该下级身份上架、查看私有数据或办理收款，需要该空间相应的权限。新建下级不会自动加入 Key 的授权范围。
-- 查询、内容维护、调价、上下架、密钥管理、删除供应商密钥、发放资产、财务办理和人员授权等可分开授予。工具不能扩大自身权限，也不能通过创建其他 Key 或调整成员角色绕过限制。
-- 后台可按空间、时间、操作人、Key 名称和请求编号查询变更。记录变更对象、结果和必要的变更摘要。密钥明文、密码、私有附件及完整收款资料不进入操作摘要。
+- `result.operator` 是当前 Key 唯一绑定的经营空间。业务请求不传执行空间参数。传入 `params.operator_id` 会返回 `400 invalid_params`，即使值与本空间相同也会拒绝。
+- 每次调用都检查 Key 状态、允许的方法、签发人在该空间仍持有的权限及业务条件。员工在后台切换空间不会影响工具。需要办理另一空间的业务时，使用该空间单独签发的运营 Key，或交由该空间负责人在后台办理。
+- `buyer_id` 指接受授权或供货的直属下级，报表的 `subject_id` 指获准查看的统计对象。两者都不能切换身份。平台能给 OEM 授权模型池，OEM 用自己的权限决定是否上架。
+- 查询、内容维护、调价、上下架、供应商密钥管理、真实验证、发放资产、财务办理和人员授权等权限分别授予。人员、组织或其他业务操作不能代为签发运营 Key，也不能扩大工具自身的权限。
+- 有权人员可在当前空间按时间、操作人、工具和请求编号追溯变更。记录包含业务对象、结果和必要的摘要，不包含密钥明文、密码、私有附件或完整收款资料。
 
 ## 调用约定
 
 | 字段或请求头 | 用法 |
 | --- | --- |
-| `Authorization` | 每次传入 `Bearer <平台运营 Key>`。测试与正式环境的 Key 分开保管。 |
+| `Authorization` | `Bearer <运营 Key>`。每次请求只使用当前业务所属空间的一把 Key。 |
 | `Content-Type` | 通常为 `application/json`，使用 UTF-8。文件传输见方法索引。 |
 | `method` | 操作名，区分大小写。 |
-| `params` | 参数对象，未知字段会报错。无参数时传 `{}`。 |
-| `Idempotency-Key` | 实际写入和有外部副作用的操作使用新的 UUID。同一操作超时重试时沿用原值。查询和预览免填。 |
+| `params` | 参数对象。无参数时传 `{}`，未知字段会报错。执行空间由 Key 确定。 |
+| `Idempotency-Key` | 实际写入和有外部副作用的操作各用一个新 UUID。同一操作超时重试时沿用同一把运营 Key 和原 UUID。查询和预览免填。 |
 | `params.expected_version` | 按方法要求传入目标的当前版本。读取后若有人改过相同对象，重新查看差异。不同对象的版本不能互换。 |
 | `params.dry_run` | 支持预览的方法传 `true` 仅校验并返回影响，不写入业务数据、不发送通知、不发起付费调用。实际提交时省略或传 `false`。 |
 | `params.effective_at` | 需要预约生效时提供 UTC RFC 3339 时间。留空是否允许立即生效取决于当前业务状态。 |
-| `params.limit`、`params.cursor` | 列表默认每页 50 条，最多 100 条。下一页沿用原筛选条件和上次的 `next_cursor`，直到返回 `null`。 |
+| `params.limit`、`params.cursor` | 列表默认每页 50 条，最多 100 条。下一页沿用同一把 Key、原筛选条件和上次的 `next_cursor`，直到返回 `null`。 |
 | `params.from`、`params.to` | UTC RFC 3339 时间，包含起点、不含终点。按当地自然日查询时先转换时区。 |
 
 金额、ATG 数量、单价和倍率均用十进制字符串。写入目标用查询返回的稳定 ID。分组名、池名、邮箱、调用名可以辅助查找，同名时不可任取第一条。
 
-成功响应包含 `request_id` 和 `result`。任务已入队、已预约生效和已生效分别返回 `queued`、`scheduled`、`applied`。目标已符合要求时返回 `unchanged`。需要核实客户当前可用状态时，再查目标空间。
+成功响应包含 `request_id` 和 `result`。`queued` 表示任务已入队，`scheduled` 表示已预约，`applied` 表示本步已生效，`unchanged` 表示目标已符合要求。核查客户实际可用状态时，用客户所属经营方的运营 Key 查询。
 
 ### 让工具查找可用方法
 
-1. `system.info` 返回环境、支持的语言和可进入的空间。
-2. `system.methods` 按 `operator_id` 列出该 Key 可用的方法，支持按 `prefix` 筛选。结果标明读写性质、是否支持预览、是否可能产生外部费用。
-3. `system.describe` 按空间和方法名返回输入与输出结构、必填字段、枚举、数量限制、所需权限、可用示例和重试规则。工具可只读取本次任务涉及的方法。
+1. `system.info` 返回当前环境、工具名称、支持的语言和唯一绑定的经营空间。
+2. `system.methods` 只列当前 Key 可用的方法，支持按 `prefix` 筛选和游标分页。结果标明读写性质、是否支持预览、是否可能产生外部费用。
+3. `system.describe` 按方法名查看有权调用的方法，返回输入与输出结构、必填字段、枚举、数量限制、使用条件、示例和重试规则。
+
+例如，用平台运营 Key 查看整池授权所需的字段。
 
 ```json
 {
   "method": "system.describe",
-  "params": {"operator_id": "00000000-0000-4000-8000-000000000102", "method": "pool.setListing"}
+  "params": {"method": "pool.setAuthorization"}
 }
 ```
 
 ## 上架一个模型池
 
-以下示例让一个已有模型池在指定 OEM 首次上架。平台编号以 `101` 结尾，OEM 以 `102` 结尾，池以 `201` 结尾。实际使用时从查询结果取完整编号，每次正式写入分别发送 `Idempotency-Key`。
+示例中的池编号以 `201` 结尾，目标 OEM 编号以 `102` 结尾。请从查询结果取完整 ID。平台和 OEM 调用同一个 HTTPS 地址，分别使用各自的运营 Key。每次正式写入使用独立的幂等编号。
 
-### 1. 检查模型和影响范围
+| 业务步骤 | 请求头使用的凭据 | 目标 |
+| --- | --- | --- |
+| 平台检查、定价、授权 | `Authorization: Bearer <平台的运营 Key>` | 用 `pool_id` 选池，授权时用 `buyer_id` 指定直属下级。 |
+| OEM 核对、上架 | `Authorization: Bearer <目标 OEM 的运营 Key>` | 通过 `pool_id` 指定本方要上架的池。 |
+
+工具可以预先配置两份独立连接。只有平台凭据时，完成授权后交由 OEM 在后台上架。对尚未上架的池，此时应报告“平台已授权，待 OEM 上架”。
+
+### 1. 平台检查模型和影响范围
 
 ```json
 {
   "method": "pool.check",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000101",
     "pool_id": "00000000-0000-4000-8000-000000000201",
     "buyer_id": "00000000-0000-4000-8000-000000000102"
   }
@@ -130,7 +154,6 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 {
   "method": "price.setPoolMultiplier",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000101",
     "pool_id": "00000000-0000-4000-8000-000000000201",
     "multiplier": "0.75",
     "expected_version": 3,
@@ -148,7 +171,6 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 {
   "method": "pool.setAuthorization",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000101",
     "pool_id": "00000000-0000-4000-8000-000000000201",
     "buyer_id": "00000000-0000-4000-8000-000000000102",
     "enabled": true,
@@ -158,17 +180,16 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 }
 ```
 
-`buyer_id` 是收到授权的直属下级。`expected_version` 取该池对该下级的授权版本。预览只包含本次指定的目标。核对影响后去掉 `dry_run` 并正式提交。其他下级的授权保持原样。
+`buyer_id` 是收到授权的直属下级。`expected_version` 取该池对该下级的授权版本。核对预览后，使用同一把平台运营 Key，去掉 `dry_run`，带上本次授权的 `Idempotency-Key` 正式提交。其他下级的授权保持原样。
 
 ### 3. OEM 在本空间上架
 
-先用 OEM 的 `operator_id` 调用 `pool.get`。确认上级授权已生效，检查当前上架状态、`listing_version` 和待生效计划。示例中上架版本为 0，且没有预约。
+**这一步使用目标 OEM 的运营 Key。** 先调 `system.info`，确认 `result.operator.id` 与上一步的 `buyer_id` 一致。再调 `pool.get` 确认上级授权已生效，检查当前上架状态、`listing_version` 和待生效计划。已上架且无需调整时跳过。示例为首次上架，版本为 0，没有预约。
 
 ```json
 {
   "method": "pool.setListing",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000102",
     "pool_id": "00000000-0000-4000-8000-000000000201",
     "enabled": true,
     "expected_version": 0
@@ -183,13 +204,13 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 }
 ```
 
-首次授权、上架满足条件可立即生效。后续调整按后台规则填写 `effective_at`。撤销授权和下架分别对原方法传入 `enabled: false`。最后在 OEM 空间调用 `pool.check`，检查营业开关、有效授权、上架状态和实际可用模型数。
+首次授权、上架满足条件可立即生效。后续调整按后台规则填写 `effective_at`。平台撤销授权和 OEM 下架分别使用各自的 Key，对相应方法传 `enabled: false`。最后用 OEM 的 Key 调用 `pool.check`，检查营业开关、有效授权、上架状态和实际可用模型数。
 
-跨空间的两步各自生效。若授权成功、上架失败，汇报已完成的授权及失败原因，修复后只补办上架。不能自动撤销已经成功的授权。
+平台授权和 OEM 上架各自生效。若授权成功、上架失败，保留已完成的授权，说明失败原因，修复后只补办上架。
 
 ## 多语言内容
 
-维护两类内容。分组名称由同组所有池共享，模型池简介只属于指定池。模型池名称、公开模型调用名、供应商模型名、协议标识和价格数值保持原样。公开模型没有独立介绍字段。
+使用获授文案权限的平台运营 Key 维护两类内容。分组名称由同组所有池共享，模型池简介只属于指定池。模型池名称、公开模型调用名、供应商模型名、协议标识和价格数值保持原样。公开模型没有独立介绍字段。
 
 | 对象 | 读取 | 写入 | 字段 |
 | --- | --- | --- | --- |
@@ -202,7 +223,6 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 {
   "method": "group.updateNames",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000101",
     "group_id": "00000000-0000-4000-8000-000000000301",
     "expected_version": 2,
     "mode": "fill_missing",
@@ -215,7 +235,6 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 {
   "method": "pool.updateDescriptions",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000101",
     "pool_id": "00000000-0000-4000-8000-000000000201",
     "expected_version": 7,
     "mode": "fill_missing",
@@ -236,17 +255,16 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 
 默认 `fill_missing` 只补空缺，`replace` 只覆盖明确传入的语言。未提交的语言始终保留。切换显示语言时依次使用所选语言、英语、原文。回退得到的显示值不计作已翻译。人工编辑同样保留其他语言，改分组名不改变组内池的归属。
 
-批量维护使用 `group.batchUpdateNames` 或 `pool.batchUpdateDescriptions`。在 `params` 传入一次 `operator_id` 和 `mode`，在 `items` 数组中逐项传入对象 ID、`expected_version` 和语言映射。按稳定 ID 合并同一分组的任务，避免对组内每个池重复翻译组名。
+批量维护使用 `group.batchUpdateNames` 或 `pool.batchUpdateDescriptions`。在 `params` 传入 `mode` 和 `items`，数组中每项包含对象 ID、`expected_version` 和语言映射。提交前按稳定 ID 合并同一分组，避免对组内每个池重复翻译组名。
 
 ## 删除供应商密钥
 
-有删除权限的工具可以完成预览和删除两步。先按 `connection_id` 核对对象，尤其注意同一供应商可能存在多把密钥。
+使用已获供应商密钥删除权限的平台运营 Key。先按 `connection_id` 核对供应商连接，同一供应商可能存在多把密钥。以下两步只处理目标供应商连接，不会变更工具的运营 Key。
 
 ```json
 {
   "method": "supplier.previewDelete",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000101",
     "connection_id": "00000000-0000-4000-8000-000000000401"
   }
 }
@@ -276,7 +294,6 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 {
   "method": "supplier.delete",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000101",
     "connection_id": "00000000-0000-4000-8000-000000000401",
     "confirmation_token": "<本次预览返回的确认值>"
   }
@@ -289,13 +306,12 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 
 ### 登记供货
 
-平台向直属经营方供货，或 OEM 向自己的渠道供货。下面的请求仅预览。实际登记依据已核实的线下收款凭证，使用双方约定的交付量。
+使用供货方的运营 Key。平台可以向直属经营方供货，OEM 可以向自己的渠道供货。示例用平台的 Key 预览向指定 OEM 供货，`buyer_id` 表示收货方。实际登记依据已核实的线下收款凭证，使用双方约定的交付量。
 
 ```json
 {
   "method": "supply.register",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000101",
     "buyer_id": "00000000-0000-4000-8000-000000000102",
     "currency": "CNY",
     "amount": "700.00",
@@ -311,6 +327,8 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 
 ### 收款和客户资产
 
+使用该笔业务所属经营方的运营 Key。客户及单据 ID 必须在本方可操作范围内。
+
 | 任务 | 关键参数和结果 |
 | --- | --- |
 | 登记零售收款 | `receipt.register` 传 `order_id`、`reference`、`currency`、`amount`、`paid_at`，可附 `note`。以返回的订单、交付及异常状态判断结果。 |
@@ -323,11 +341,12 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 
 ### 导出前先查数量
 
+以下示例使用获授导出权限的 OEM 运营 Key。预览、生成、查进度和下载使用同一把 Key，每一步都检查当前权限。
+
 ```json
 {
   "method": "export.preview",
   "params": {
-    "operator_id": "00000000-0000-4000-8000-000000000102",
     "kind": "requests",
     "from": "2026-12-01T00:00:00Z",
     "to": "2026-12-02T00:00:00Z"
@@ -350,17 +369,16 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 
 ## 方法索引
 
-下面按管理后台的业务列出 v1 范围。空间类型、营业状态、合作关系与授权共同决定能办理的事项。可用 `system.methods` 获取实际可调用的子集。附属方法如文件下载也逐次校验原业务的访问权限。
+v1 共 **164 个方法**。当前 Key 能调用哪些方法由所属空间、业务状态、合作关系与权限共同决定。通过 `system.methods` 查询实际可用的子集。文件下载等操作会再次核验原业务的访问权限。业务审计仅提供必要的操作来源，无法通过审计查询运营 Key 清单或授权详情。
 
-### 工具与工作台
+### 工具、工作台和操作记录（7）
 
 | 任务 | 方法 |
 | --- | --- |
-| 环境、空间、方法及字段说明 | `system.info` · `system.methods` · `system.describe` |
+| 当前身份、空间、方法及字段说明 | `system.info` · `system.methods` · `system.describe` |
 | 工作台、查找业务对象、操作记录 | `overview.get` · `reference.list` · `audit.list` · `audit.get` |
-| 平台运营 Key 的范围与生命周期 | `adminKey.list` · `adminKey.get` · `adminKey.create` · `adminKey.update` · `adminKey.disable` · `adminKey.enable` · `adminKey.rotate` · `adminKey.revoke` |
 
-### 模型与技术运营
+### 模型与技术运营（58）
 
 | 任务 | 方法 |
 | --- | --- |
@@ -376,15 +394,15 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 | 按池授权、撤销、上架及下架 | `pool.setAuthorization` · `pool.batchSetAuthorization` · `pool.setListing` · `pool.batchSetListing` |
 | 调用、扣费冲正和异常任务 | `request.list` · `request.get` · `request.correctCharge` · `job.list` · `job.get` · `job.redrive` |
 
-批量授权的 `targets` 逐项指定 `pool_id`、`buyer_id` 和 `expected_version`。批量上架只处理当前经营空间，目标项省略 `buyer_id`。两者均明确传入 `enabled`。批量操作按目标返回新增、变更、跳过或错误及原因。预览结果列出影响范围，正式提交仍重新校验。复制模型池可复用池内模型和路由，价格、授权和上架需分别核对。
+批量授权的 `targets` 逐项指定 `pool_id`、`buyer_id` 和 `expected_version`。批量上架只处理当前 Key 所属空间，目标项只传 `pool_id` 和 `expected_version`。两者均明确传入 `enabled`。同一批次先全部校验，任一项无效则整批不写，并按目标标明错误或未执行原因。预览后正式提交仍会重新校验。复制模型池可复用池内模型和路由，价格、授权和上架需分别核对。
 
-### 客户、库存与收款
+### 客户、库存与收款（45）
 
 | 任务 | 方法 |
 | --- | --- |
 | 搜索客户、客户工作台、直属邀请入口 | `customer.list` · `customer.get` · `customer.invitation` |
 | 赠送与服务补偿 | `gift.list` · `gift.issue` |
-| 管理直属渠道的经营方管理 Key | `partnerKey.list` · `partnerKey.create` · `partnerKey.rotate` · `partnerKey.revoke` |
+| 平台直属渠道负责人管理本渠道的经营方管理 Key | `partnerKey.list` · `partnerKey.create` · `partnerKey.rotate` · `partnerKey.revoke` |
 | 订单、收款登记、异常补交付或结案 | `order.list` · `order.get` · `receipt.register` · `receipt.exceptions` · `receipt.supplement` · `receipt.resolve` |
 | 库存、采购入库、对下供货与冲正 | `inventory.get` · `supply.incoming` · `supply.list` · `supply.register` · `supply.proof` · `supply.reverse` |
 | 收款方式、币种、阶梯折扣、提现起点及试算 | `sales.get` · `sales.save` · `sales.quote` |
@@ -394,7 +412,9 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 | 票据附件、私有凭证 | `invoiceFile.list` · `invoiceFile.upload` · `invoiceFile.download` · `invoiceFile.delete` · `evidence.upload` · `evidence.download` |
 | 资产账户、记账流水、历史单据 | `ledger.accounts` · `ledger.journals` · `history.list` |
 
-### 推广与经营分析
+以上 `partnerKey` 系列方法只管理直属渠道调用[经营方管理 API](TokenHub经营方管理API接入手册-v1.md) 的凭据。这些凭据不能调用平台运营 API，也不能用来创建运营 Key。
+
+### 推广与经营分析（16）
 
 | 任务 | 方法 |
 | --- | --- |
@@ -404,7 +424,7 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 | 供应商实际成本登记和更正 | `supplierCost.list` · `supplierCost.register` · `supplierCost.update` |
 | 导出数量预览、生成、查进度和下载 | `export.preview` · `export.create` · `export.list` · `export.get` · `export.download` |
 
-### 组织与设置
+### 组织与设置（38）
 
 | 任务 | 方法 |
 | --- | --- |
@@ -436,9 +456,9 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 
 | HTTP | 错误码 | 建议处理 |
 | --- | --- | --- |
-| 400 | `invalid_params` | 按字段提示和 `system.describe` 修正。 |
-| 401 / 403 | `invalid_admin_key` / `forbidden` | 核对环境、Key、执行空间及具体操作权限。 |
-| 404 | `not_found` | 在已授权的空间内重新查找对象。 |
+| 400 | `invalid_params` | 按字段提示和 `system.describe` 修正，检查是否误传了执行空间参数。 |
+| 401 / 403 | `invalid_admin_key` / `forbidden` | 先核对环境和凭据。若凭据有效，检查其绑定空间和实际权限。需要调整运营 Key 时请有权人员在后台办理。 |
+| 404 | `not_found` | 在当前 Key 所属空间重新查找对象，核对目标 ID。 |
 | 409 | `version_conflict` | 重新读取并比较差异，保留人工修改。 |
 | 409 | `idempotency_conflict` | 同一个幂等编号已用于不同内容，先核实原操作。 |
 | 409 | `supplier_connection_delete_preview_changed` | 密钥或关联配置变化，重新预览后核对影响。 |
@@ -446,4 +466,4 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 | 409 | `insufficient_sales_capacity` | 本方可售库存不足，核对库存和预留。 |
 | 429 / 503 | `rate_limited` / `service_unavailable` | 仅对允许重试的结果退避重试，遵循返回的等待时间。 |
 
-发生超时或网络中断，沿用原空间、原方法、原参数和原幂等编号查询或重试。不得用新编号重复发放、登记、扣费或发起供应商验证。确认原操作未成功且决定改变内容时，为新操作生成新编号。创建或轮换密钥时，明文只在首次成功交付时返回，列表和操作记录不提供明文。
+发生超时或网络中断，保留原运营 Key、方法、参数和幂等编号，按错误提示查询或重试。不要改用另一把 Key 或新编号重复发放、登记、扣费或发起供应商验证。如果原 Key 已经轮换，使用轮换后的新密钥和原幂等编号，系统仍按同一把 Key 识别。若 Key 已停用或撤销，由有权人员在后台查明办理结果。确认原操作未成功且决定更改内容时，才为新操作生成新编号。

@@ -12077,6 +12077,15 @@
     "Gunakan kata laluan semasa jika anda sudah mempunyai akaun kakitangan. Tetapkan kata laluan untuk akaun baharu mengikut peraturan berikut.",
     "หากมีบัญชีเจ้าหน้าที่อยู่แล้ว ให้ใช้รหัสผ่านปัจจุบัน สำหรับบัญชีใหม่ให้ตั้งรหัสผ่านตามกฎต่อไปนี้"
   ],
+  "已有账户请填写原账户邮箱。新用户请填写联系邮箱。": [
+    "已有账户请填写原账户邮箱。新用户请填写联系邮箱。",
+    "Enter your existing account email. If you’re new, enter your contact email.",
+    "既存のアカウントのメールアドレスを入力してください。初めての方は連絡先メールアドレスを入力してください。",
+    "Введите адрес почты существующего аккаунта. Если вы здесь впервые, укажите контактную почту.",
+    "अपने मौजूदा खाते का ईमेल दर्ज करें। नए उपयोगकर्ता अपना संपर्क ईमेल दर्ज करें।",
+    "Masukkan e-mel akaun sedia ada. Pengguna baharu boleh memasukkan e-mel untuk dihubungi.",
+    "กรอกอีเมลของบัญชีเดิม หากเป็นผู้ใช้ใหม่ให้กรอกอีเมลสำหรับติดต่อ"
+  ],
   "已有配置再变更时请填写。为预留系统通知时间，生效时间最好比当前时间晚五分钟，系统不强制。第一次发布留空即可，保存后立即生效。": [
     "已有配置再变更时请填写。为预留系统通知时间，生效时间最好比当前时间晚五分钟，系统不强制。第一次发布留空即可，保存后立即生效。",
     "Fill this in when changing an existing setup. Five minutes after the current time is recommended so notices can be delivered, but it is not required. Leave it blank for a first publication; that takes effect on save.",
@@ -22328,6 +22337,15 @@
     "Sahkan pengaktifan domain jenama ini",
     "ยืนยันการเปิดใช้โดเมนแบรนด์นี้"
   ],
+  "确认将原账户绑定到 Casdoor": [
+    "确认将原账户绑定到 Casdoor",
+    "Confirm linking your existing account to Casdoor",
+    "既存アカウントと Casdoor の連携を確認",
+    "Подтвердите привязку существующего аккаунта к Casdoor",
+    "अपने मौजूदा खाते को Casdoor से जोड़ने की पुष्टि करें",
+    "Sahkan pemautan akaun sedia ada ke Casdoor",
+    "ยืนยันการเชื่อมโยงบัญชีเดิมกับ Casdoor"
+  ],
   "确认已付款": [
     "确认已付款",
     "Confirm paid",
@@ -22471,6 +22489,15 @@
     "विसंगति दर्ज करें",
     "Sahkan pengecualian",
     "ยืนยันบันทึกความผิดปกติ"
+  ],
+  "确认绑定并登录": [
+    "确认绑定并登录",
+    "Confirm and sign in",
+    "連携を確定してログイン",
+    "Подтвердить привязку и войти",
+    "पुष्टि करके साइन इन करें",
+    "Sahkan pautan dan log masuk",
+    "ยืนยันการเชื่อมโยงและเข้าสู่ระบบ"
   ],
   "确认计费并发送": [
     "确认计费并发送",
@@ -23623,6 +23650,15 @@
     "बाइंडिंग",
     "Ikatan",
     "การผูก"
+  ],
+  "绑定原账户": [
+    "绑定原账户",
+    "Link your existing account",
+    "既存アカウントを連携",
+    "Привязка существующего аккаунта",
+    "अपना मौजूदा खाता जोड़ें",
+    "Pautkan akaun sedia ada",
+    "เชื่อมโยงบัญชีเดิม"
   ],
   "绑定标识": [
     "绑定标识",
@@ -26062,6 +26098,15 @@
     "सबमिट करने से पहले इस मूल्य संस्करण के प्रकाशन की पुष्टि करें।",
     "Sahkan penerbitan versi harga ini sebelum menghantar.",
     "ยืนยันการเผยแพร่เวอร์ชันราคานี้ก่อนส่ง"
+  ],
+  "请确认当前 Casdoor 账号属于你。绑定后将使用原账户的余额、密钥和历史记录，服务归属不变。": [
+    "请确认当前 Casdoor 账号属于你。绑定后将使用原账户的余额、密钥和历史记录，服务归属不变。",
+    "Make sure you’re using your own Casdoor account. You’ll keep your balance, API keys, history and service provider.",
+    "ご自身の Casdoor アカウントであることを確認してください。連携後も残高、API キー、履歴、サービス提供者は変わりません。",
+    "Убедитесь, что используете свой аккаунт Casdoor. Баланс, ключи API, история и поставщик услуг сохранятся.",
+    "सुनिश्चित करें कि यह आपका अपना Casdoor खाता है। आपका बैलेंस, API कुंजियाँ, इतिहास और सेवा प्रदाता पहले जैसे रहेंगे।",
+    "Pastikan anda menggunakan akaun Casdoor anda sendiri. Baki, kunci API, sejarah dan penyedia perkhidmatan anda kekal sama.",
+    "โปรดตรวจสอบว่าคุณใช้บัญชี Casdoor ของตนเอง ยอดคงเหลือ คีย์ API ประวัติ และผู้ให้บริการจะยังคงเดิม"
   ],
   "请确认流水真实、按时付清且未另行处理。系统将按原订单重新检查库存、活动和交付记录。": [
     "请确认流水真实、按时付清且未另行处理。系统将按原订单重新检查库存、活动和交付记录。",

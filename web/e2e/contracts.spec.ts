@@ -92,6 +92,43 @@ test("Casdoor registration verifies the brand contact and resumes the customer t
   await expect(page).toHaveURL(/\/workspace\/models$/);
 });
 
+test("Casdoor links the existing storefront customer only after explicit code confirmation", async ({ page }) => {
+  await api(page, { kind: "anonymous" });
+  await page.route("**/api/v1/public/context*", route => route.fulfill({
+    json: { ...context, casdoor: true, casdoor_account_linking: true },
+  }));
+  await page.route("**/api/v1/auth/casdoor/email", route => {
+    expect(route.request().postDataJSON()).toEqual({ email: customer.customer.email });
+    return route.fulfill({ json: {
+      kind: "link", verification_id: "proof-1", server_time: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 300000).toISOString(), message: "已发送验证码，请在5分钟内使用",
+    } });
+  });
+  const calls: string[] = [];
+  await page.route("**/api/v1/auth/casdoor/register", route => {
+    calls.push("register");
+    return route.abort();
+  });
+  await page.route("**/api/v1/auth/casdoor/link", async route => {
+    calls.push("link");
+    expect(route.request().postDataJSON()).toEqual({ verification_id: "proof-1", code: "LINK1234" });
+    await page.route("**/api/v1/auth/me", request => request.fulfill({ json: customer }));
+    return route.fulfill({ json: customer });
+  });
+  await page.goto("/login?casdoor=register&invite_code=REF001&next=%2Fworkspace%2Fmodels");
+  await expect(page.getByText(/原账户邮箱/)).toBeVisible();
+  await page.getByLabel("邮箱", { exact: true }).fill(customer.customer.email);
+  await page.getByRole("button", { name: "发送验证码" }).click();
+  await expect(page.getByRole("heading", { name: "绑定原账户" })).toBeVisible();
+  await expect(page.getByLabel("显示名称")).toHaveCount(0);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await page.getByLabel("邮箱验证码").fill("link1234");
+  expect(calls).toEqual([]);
+  await page.getByRole("button", { name: "确认绑定并登录" }).click();
+  await expect(page).toHaveURL(/\/workspace\/models$/);
+  expect(calls).toEqual(["link"]);
+});
+
 test("Casdoor emergency sign-in requires both server permission and the explicit URL", async ({ page }) => {
   await api(page, { kind: "anonymous" });
   let emergency = false;

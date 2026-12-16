@@ -136,6 +136,7 @@ func (a *Application) publicContext(c *gin.Context) {
 	result["emergency_login"] = a.emergencyAllowed(c)
 	if a.Config.Casdoor.enabled() {
 		result["google_sign_in"] = false
+		result["casdoor_account_linking"] = a.casdoorLinkAllowed(c)
 	} else if !a.recoveryHost(b.ID) {
 		if endpoint := a.brandAPIEndpoint(ctx, a.Installation.BrandID); endpoint != "" {
 			result["staff_recovery_url"] = strings.TrimSuffix(endpoint, "/v1") + "/forgot-password"

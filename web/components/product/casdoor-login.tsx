@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { recordBrowserSession } from "@/lib/browser-session";
-import { CasdoorRegistrationSchema, SessionSchema, type PublicContext } from "@/lib/contracts";
+import { CasdoorEmailSchema, SessionSchema, type PublicContext } from "@/lib/contracts";
 import { safeCustomerNext, safeWorkspaceNext } from "@/lib/customer-next";
 import { operatorLanding } from "@/lib/navigation";
 import { useProduct } from "./context";
@@ -65,36 +65,52 @@ function CasdoorRegistration({ context, invite }: { context: PublicContext; invi
   const { t } = useI18n();
   const next = safeCustomerNext(useSearchParams().get("next"));
   const [email, setEmail] = useState(""), [name, setName] = useState(""), [code, setCode] = useState("");
-  const send = useCommand("/api/v1/auth/casdoor/email", CasdoorRegistrationSchema);
+  const send = useCommand("/api/v1/auth/casdoor/email", CasdoorEmailSchema);
   const complete = useCommand("/api/v1/auth/casdoor/register", SessionSchema);
+  const link = useCommand("/api/v1/auth/casdoor/link", SessionSchema);
   const cache = useQueryClient(), router = useRouter();
   const verification = send.result;
-  const busy = send.busy || complete.busy;
+  const linking = verification?.kind === "link";
+  const canLink = !context.internal && context.casdoor_account_linking;
+  const busy = send.busy || complete.busy || link.busy;
+  const error = send.error || complete.error || link.error;
+  const title = linking ? t("绑定原账户") : canLink && !verification ? t("验证邮箱") : t("创建客户账号");
+  const description = linking
+    ? t("请确认当前 Casdoor 账号属于你。绑定后将使用原账户的余额、密钥和历史记录，服务归属不变。")
+    : canLink && !verification
+      ? t("已有账户请填写原账户邮箱。新用户请填写联系邮箱。")
+      : t("首次使用此品牌，请验证联系邮箱并确认服务归属。");
   return <main className="mx-auto max-w-lg px-5 py-12">
     <Card>
-      <Heading eyebrow={context.brand.name} title={t("创建客户账号")} description={t("首次使用此品牌，请验证联系邮箱并确认服务归属。")} />
+      <Heading eyebrow={context.brand.name} title={title} description={description} />
       <form className="space-y-5" onSubmit={async event => {
         event.preventDefault();
         if (!verification) {
           await send.run({ email: email.trim() });
           return;
         }
-        const result = await complete.run({ registration_id: verification.registration_id, code: code.trim().toUpperCase(),
-          display_name: name.trim(), operator_id: verification.operator.id, invite_code: invite });
+        const otp = code.trim().toUpperCase();
+        const result = verification.kind === "link"
+          ? await link.run({ verification_id: verification.verification_id, code: otp })
+          : await complete.run({ registration_id: verification.registration_id, code: otp,
+            display_name: name.trim(), operator_id: verification.operator.id, invite_code: invite });
         if (result?.kind === "customer") {
           recordBrowserSession(cache, result);
           router.replace(next || "/workspace");
         }
       }}>
         <label className="block text-sm">{t("邮箱")}<Input type="email" autoComplete="email" value={email} required readOnly={!!verification || busy} onChange={e => setEmail(e.target.value)} /></label>
-        {verification && <>
+        {verification?.kind === "registration" && <>
           <SiteIdentity brandName={context.brand.name} operator={verification.operator} />
           <label className="block text-sm">{t("显示名称")}<Input required maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>
-          <label className="block text-sm">{t("邮箱验证码")}<Input autoComplete="one-time-code" required pattern="[a-zA-Z0-9]{8}" value={code} onChange={e => setCode(e.target.value)} /></label>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => { setCode(""); send.reset(); complete.reset(); }}>{t("更换邮箱或重新发送")}</Button>
         </>}
-        {!!(send.error || complete.error) && <ErrorPanel error={send.error || complete.error} />}
-        <Button type="submit" disabled={busy} className="w-full">{t(verification ? "完成注册" : "发送验证码")}</Button>
+        {verification && <>
+          <Notice>{verification.message}</Notice>
+          <label className="block text-sm">{t("邮箱验证码")}<Input autoComplete="one-time-code" required pattern="[a-zA-Z0-9]{8}" value={code} onChange={e => setCode(e.target.value)} /></label>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => { setCode(""); send.reset(); complete.reset(); link.reset(); }}>{t("更换邮箱或重新发送")}</Button>
+        </>}
+        {!!error && <ErrorPanel error={error} />}
+        <Button type="submit" disabled={busy} className="w-full">{linking ? t("确认绑定并登录") : verification ? t("完成注册") : t("发送验证码")}</Button>
         <Link href="/login" className="block text-sm underline">{t("前往登录")}</Link>
       </form>
     </Card>

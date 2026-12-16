@@ -51,6 +51,15 @@ func (a *Application) emailContinue(c *gin.Context) {
 	}
 	passwordStep := gin.H{"kind": "password"}
 	if a.Config.Casdoor.enabled() {
+		remaining, err := a.Redis.PTTL(ctx, c.GetString("casdoorSignupKey")).Result()
+		if err != nil {
+			handleError(c, errTemporaryUnavailable)
+			return
+		}
+		if remaining < verificationCodeLifetime {
+			fail(c, 401, "session_expired", "会话已失效，请重新登录", false)
+			return
+		}
 		in.InviteCode = c.MustGet("casdoorSignup").(casdoorFlow).InviteCode
 	}
 	if a.internalHostname(bareHost(a.requestHost(c))) {
@@ -63,6 +72,10 @@ func (a *Application) emailContinue(c *gin.Context) {
 		return
 	}
 	if exists {
+		if a.casdoorLinkAllowed(c) {
+			a.sendCasdoorLinkCode(c, email)
+			return
+		}
 		if a.Config.Casdoor.enabled() {
 			handleError(c, organization.ErrEmailAlreadyRegistered)
 			return
@@ -97,21 +110,9 @@ func (a *Application) emailContinue(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
-		if err = a.allowVerificationSend(c, "registration", email); err != nil {
+		v, err := a.newCustomerEmailVerification(c, tx, "registration", email)
+		if err != nil {
 			return nil, err
-		}
-		now := time.Now().UTC().Truncate(time.Microsecond)
-		v := emailVerification{ID: uuid.NewString(), BrandID: brandID, Kind: "registration", Email: email, CreatedAt: now}
-		if err = a.startVerificationGeneration(ctx, &v, now.Add(verificationCodeLifetime)); err != nil {
-			return nil, err
-		}
-		if err = tx.Create(&v).Error; err != nil {
-			return nil, err
-		}
-		if a.Config.Casdoor.enabled() {
-			if stored, err := a.writeTemporary(ctx, a.temporaryKey("casdoor-email", v.ID), c.GetString("casdoorSignupKey"), v.ExpiresAt); err != nil || !stored {
-				return nil, errTemporaryUnavailable
-			}
 		}
 		result, err := a.sendUnboundRegistrationCode(c, tx, v, attribution.Operator)
 		if err != nil {
@@ -121,6 +122,27 @@ func (a *Application) emailContinue(c *gin.Context) {
 		return result, nil
 	})
 	verificationCodeSent(c, raw, err)
+}
+
+func (a *Application) newCustomerEmailVerification(c *gin.Context, tx *gorm.DB, kind, email string) (emailVerification, error) {
+	if err := a.allowVerificationSend(c, kind, email); err != nil {
+		return emailVerification{}, err
+	}
+	ctx := c.Request.Context()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	v := emailVerification{ID: uuid.NewString(), BrandID: brand(c).ID, Kind: kind, Email: email, CreatedAt: now}
+	if err := a.startVerificationGeneration(ctx, &v, now.Add(verificationCodeLifetime)); err != nil {
+		return v, err
+	}
+	if err := tx.Create(&v).Error; err != nil {
+		return v, err
+	}
+	if a.Config.Casdoor.enabled() {
+		if stored, err := a.writeTemporary(ctx, a.temporaryKey("casdoor-email", v.ID), c.GetString("casdoorSignupKey"), v.ExpiresAt); err != nil || !stored {
+			return v, errTemporaryUnavailable
+		}
+	}
+	return v, nil
 }
 
 // The email code proves control of the address. The password and final

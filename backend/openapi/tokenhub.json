@@ -6545,7 +6545,7 @@
     "/v1/auth/casdoor/email": {
       "post": {
         "operationId": "post__v1_auth_casdoor_email",
-        "summary": "Verify contact email for a pending Casdoor customer",
+        "summary": "Send a registration code or an existing storefront account link code after Casdoor sign-in",
         "tags": [
           "Authentication"
         ],
@@ -6561,7 +6561,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CasdoorRegistration"
+                  "$ref": "#/components/schemas/CasdoorEmail"
                 }
               }
             }
@@ -6661,6 +6661,137 @@
                 },
                 "required": [
                   "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/casdoor/link": {
+      "post": {
+        "operationId": "post__v1_auth_casdoor_link",
+        "summary": "Confirm the original storefront email and link the existing customer to the pending Casdoor identity",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "verification_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "$ref": "#/components/schemas/EmailVerificationCode"
+                  }
+                },
+                "required": [
+                  "verification_id",
+                  "code"
                 ],
                 "additionalProperties": false
               }
@@ -39043,6 +39174,9 @@
                 "const": false,
                 "type": "boolean"
               },
+              "casdoor_account_linking": {
+                "type": "boolean"
+              },
               "operator": {
                 "type": "object",
                 "properties": {
@@ -40736,6 +40870,186 @@
           "kind"
         ],
         "additionalProperties": true
+      },
+      "CasdoorEmail": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "server_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "registration_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "verification_required": {
+                "const": true,
+                "type": "boolean"
+              },
+              "operator": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "platform",
+                      "oem",
+                      "channel"
+                    ]
+                  },
+                  "partner_api": {
+                    "type": "boolean"
+                  },
+                  "brand_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "lifecycle": {
+                    "type": "string"
+                  },
+                  "contact_email": {
+                    "type": "string"
+                  },
+                  "legal_name": {
+                    "type": "string"
+                  },
+                  "theme": {
+                    "type": "object",
+                    "properties": {
+                      "primary_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "accent_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "background_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "text_color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^#[\\da-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "logo_url": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "kind",
+                  "brand_id"
+                ],
+                "additionalProperties": true
+              },
+              "kind": {
+                "const": "registration",
+                "type": "string"
+              }
+            },
+            "required": [
+              "message",
+              "expires_at",
+              "server_time",
+              "registration_id",
+              "verification_required",
+              "operator",
+              "kind"
+            ],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "server_time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "kind": {
+                "const": "link",
+                "type": "string"
+              },
+              "verification_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "message",
+              "expires_at",
+              "server_time",
+              "kind",
+              "verification_id"
+            ],
+            "additionalProperties": true
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
       },
       "EmailContinueResult": {
         "oneOf": [

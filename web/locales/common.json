@@ -1,4 +1,44 @@
 {
+  "确认将原账户绑定到 Casdoor": {
+    "en": "Confirm linking your existing account to Casdoor",
+    "ja": "既存アカウントと Casdoor の連携を確認",
+    "ru": "Подтвердите привязку существующего аккаунта к Casdoor",
+    "hi": "अपने मौजूदा खाते को Casdoor से जोड़ने की पुष्टि करें",
+    "ms": "Sahkan pemautan akaun sedia ada ke Casdoor",
+    "th": "ยืนยันการเชื่อมโยงบัญชีเดิมกับ Casdoor"
+  },
+  "绑定原账户": {
+    "en": "Link your existing account",
+    "ja": "既存アカウントを連携",
+    "ru": "Привязка существующего аккаунта",
+    "hi": "अपना मौजूदा खाता जोड़ें",
+    "ms": "Pautkan akaun sedia ada",
+    "th": "เชื่อมโยงบัญชีเดิม"
+  },
+  "确认绑定并登录": {
+    "en": "Confirm and sign in",
+    "ja": "連携を確定してログイン",
+    "ru": "Подтвердить привязку и войти",
+    "hi": "पुष्टि करके साइन इन करें",
+    "ms": "Sahkan pautan dan log masuk",
+    "th": "ยืนยันการเชื่อมโยงและเข้าสู่ระบบ"
+  },
+  "已有账户请填写原账户邮箱。新用户请填写联系邮箱。": {
+    "en": "Enter your existing account email. If you’re new, enter your contact email.",
+    "ja": "既存のアカウントのメールアドレスを入力してください。初めての方は連絡先メールアドレスを入力してください。",
+    "ru": "Введите адрес почты существующего аккаунта. Если вы здесь впервые, укажите контактную почту.",
+    "hi": "अपने मौजूदा खाते का ईमेल दर्ज करें। नए उपयोगकर्ता अपना संपर्क ईमेल दर्ज करें।",
+    "ms": "Masukkan e-mel akaun sedia ada. Pengguna baharu boleh memasukkan e-mel untuk dihubungi.",
+    "th": "กรอกอีเมลของบัญชีเดิม หากเป็นผู้ใช้ใหม่ให้กรอกอีเมลสำหรับติดต่อ"
+  },
+  "请确认当前 Casdoor 账号属于你。绑定后将使用原账户的余额、密钥和历史记录，服务归属不变。": {
+    "en": "Make sure you’re using your own Casdoor account. You’ll keep your balance, API keys, history and service provider.",
+    "ja": "ご自身の Casdoor アカウントであることを確認してください。連携後も残高、API キー、履歴、サービス提供者は変わりません。",
+    "ru": "Убедитесь, что используете свой аккаунт Casdoor. Баланс, ключи API, история и поставщик услуг сохранятся.",
+    "hi": "सुनिश्चित करें कि यह आपका अपना Casdoor खाता है। आपका बैलेंस, API कुंजियाँ, इतिहास और सेवा प्रदाता पहले जैसे रहेंगे।",
+    "ms": "Pastikan anda menggunakan akaun Casdoor anda sendiri. Baki, kunci API, sejarah dan penyedia perkhidmatan anda kekal sama.",
+    "th": "โปรดตรวจสอบว่าคุณใช้บัญชี Casdoor ของตนเอง ยอดคงเหลือ คีย์ API ประวัติ และผู้ให้บริการจะยังคงเดิม"
+  },
   "退出本站后，Casdoor 可能仍保持登录。使用共用设备时，请同时退出 Casdoor。": {
     "en": "Signing out of this site may leave you signed in to Casdoor. On shared devices, also sign out of Casdoor.",
     "ja": "このサイトをログアウトしても Casdoor のログインは続く場合があります。共有端末では Casdoor からもログアウトしてください。",

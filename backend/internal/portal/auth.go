@@ -124,7 +124,7 @@ func (a *Application) login(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	if a.internalHostname(bareHost(a.requestHost(c))) {
+	if a.Config.Casdoor.enabled() || a.internalHostname(bareHost(a.requestHost(c))) {
 		in.Kind = "staff"
 	}
 	if in.Kind == "" {
@@ -167,9 +167,18 @@ func (a *Application) login(c *gin.Context) {
 		if e == nil && (!organization.CheckPassword(id.Staff.PasswordHash, in.Password) || !a.staffAtBrand(ctx, id.Staff.ID, brand(c).ID)) {
 			e = organization.ErrInvalidCredentials
 		}
+		if e == nil && a.Config.Casdoor.enabled() {
+			if id.Staff.MustChangePassword || !a.emergencyOwner(c, id.Staff.ID) {
+				e = organization.ErrForbidden
+			}
+		}
 		if e == nil {
 			id.Token, e = pc.RandomToken("ths_")
 			id.Session = browserSession{TokenHash: pc.HashToken(id.Token), Kind: "staff", BrandID: brand(c).ID, SubjectID: id.Staff.ID, CredentialVersion: id.Staff.Version, ExpiresAt: now.Add(12 * time.Hour), CreatedAt: now}
+			if a.Config.Casdoor.enabled() {
+				id.Session.AuthSource = "emergency"
+				id.Session.ExpiresAt = a.Config.Casdoor.EmergencyUntil
+			}
 		}
 	} else {
 		e = organization.ErrInvalidCredentials
@@ -196,6 +205,7 @@ func (a *Application) logout(c *gin.Context) {
 		if _, ok := key(c); !ok {
 			return
 		}
+		a.clearCasdoorCookies(c)
 		a.setCookie(c, "", time.Now().Add(-time.Hour))
 		c.JSON(200, commandResult("session", "logged_out"))
 		return
@@ -215,6 +225,7 @@ func (a *Application) logout(c *gin.Context) {
 		handleError(c, e)
 		return
 	}
+	a.clearCasdoorCookies(c)
 	a.setCookie(c, "", time.Now().Add(-time.Hour))
 	c.JSON(200, commandResult("session", "logged_out"))
 }
@@ -301,7 +312,11 @@ func (a *Application) verify(c *gin.Context) {
 	var used emailVerificationCode
 	raw, e := a.command(c, "verify:"+brand(c).ID, input, func(tx *gorm.DB) (any, error) {
 		if in.Token == "" {
-			return a.completeRegistrationCode(c, tx, in, &verified, &used)
+			customer, err := a.completeRegistrationCode(c, tx, in, &verified, &used)
+			if err != nil {
+				return nil, err
+			}
+			return commandResult(customer, "verified"), nil
 		}
 		if in.RegistrationID != "" || in.Code != "" || in.registrationConfirmation != (registrationConfirmation{}) {
 			return nil, organization.ErrInvalidInput

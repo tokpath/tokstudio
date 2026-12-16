@@ -20,6 +20,8 @@ export const OperatorTransitionSchema=z.object({state:z.string(),brand_name:z.st
 export type Operator = z.infer<typeof OperatorSchema>;
 export const AvailabilitySchema = z.object({ capability: z.string(), enabled: z.boolean(), reason: z.string().optional(), next_action: z.string().optional() });
 const SiteContextSchema = z.object({
+  casdoor: z.boolean().optional(),
+  emergency_login: z.boolean().optional(),
   brand: BrandSchema,
   availability: z.array(AvailabilitySchema),
 });
@@ -51,6 +53,7 @@ export const APIErrorSchema = z.object({ error: z.object({ code: z.string(), mes
 export const CommandResultSchema = z.object({ id: ID, status: z.string(), version: z.number().int().optional(), message: z.string().optional(),access_url:z.string().optional(),email:z.string().optional(),requires_password_change:z.boolean().optional() });
 const VerificationCodeDeliverySchema = z.object({ message: z.string(), expires_at: z.iso.datetime({ offset: true }), server_time: z.iso.datetime({ offset: true }) });
 export const RegistrationResultSchema = VerificationCodeDeliverySchema.extend({ registration_id: ID, verification_required: z.boolean(), operator: OperatorSchema.optional() });
+export const CasdoorRegistrationSchema = RegistrationResultSchema.extend({ kind: z.literal("registration"), operator: OperatorSchema, verification_required: z.literal(true) });
 export const EmailContinueResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("password") }),
   RegistrationResultSchema.extend({ kind: z.literal("registration"), verification_required: z.literal(true) }),

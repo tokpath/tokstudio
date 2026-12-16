@@ -37,6 +37,13 @@ func (a *Application) inviteStaff(c *gin.Context, op organization.Operator, acto
 		in.Role = "owner"
 		scope = "first-owner-invite:"
 	}
+	if a.Config.Casdoor.enabled() {
+		if in.InitialPassword != "" || (in.DeliveryMode != "" && in.DeliveryMode != "email") {
+			handleError(c, organization.ErrForbidden)
+			return
+		}
+		in.DeliveryMode = "email"
+	}
 	if in.DeliveryMode == "" {
 		in.DeliveryMode = "manual"
 	}
@@ -57,6 +64,17 @@ func (a *Application) inviteStaff(c *gin.Context, op organization.Operator, acto
 		// Serialize provisioning across all operators; an existing account is never reset.
 		if e = tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "staff-email:"+email).Error; e != nil {
 			return nil, e
+		}
+		if a.Config.Casdoor.enabled() {
+			var unavailable bool
+			if e = tx.Raw(`SELECT EXISTS(SELECT 1 FROM portal_staff s WHERE s.email=? AND
+				(s.status <> 'active' OR NOT EXISTS(SELECT 1 FROM portal_casdoor_staff m WHERE m.staff_id=s.id AND m.issuer=?)))`,
+				email, a.Config.Casdoor.Issuer).Scan(&unavailable).Error; e != nil {
+				return nil, e
+			}
+			if unavailable {
+				return nil, organization.ErrEmailAlreadyRegistered
+			}
 		}
 		var inv organization.StaffInvitation
 		if firstOwner {

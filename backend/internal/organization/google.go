@@ -365,6 +365,16 @@ func (s *Service) FinishGoogleSignIn(ctx context.Context, tx *gorm.DB, intent Go
 	return out, err
 }
 
+// LoginFederatedCustomer issues the normal local token only for an already verified mapping.
+func (s *Service) LoginFederatedCustomer(ctx context.Context, tx *gorm.DB, brandID, customerID string) (LoginResult, error) {
+	var out LoginResult
+	err := s.issueCustomerLogin(ctx, tx, customerID, &out)
+	if err == nil && out.Principal.Customer.BrandID != brandID {
+		return LoginResult{}, ErrForbidden
+	}
+	return out, err
+}
+
 func (s *Service) issueCustomerLogin(ctx context.Context, tx *gorm.DB, customerID string, out *LoginResult) error {
 	customer, err := s.GetCustomer(ctx, tx, customerID)
 	if err != nil {

@@ -124,6 +124,13 @@ func (a *Application) domainResource(c *gin.Context, op organization.Operator, a
 		p["operations"] = p["operations"].([]operation)[1:]
 		p["description"] = "官方入口由部署配置维护。OEM 自行登记域名和配置 DNS；平台检查验证结果后启用，也可以停用域名。"
 	}
+	if a.Config.Casdoor.enabled() {
+		if op.Kind == organization.Platform {
+			p["operations"] = []operation{}
+		} else {
+			p["operations"] = p["operations"].([]operation)[:1]
+		}
+	}
 	if !canRequest {
 		p["operations"] = []operation{}
 	}

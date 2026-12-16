@@ -120,6 +120,9 @@ func (a *Application) customerWorkspace(c *gin.Context) {
 		p["items"] = []any{entity(customer, id.Customer.Customer.Status, id.Customer.Customer.Version, gin.H{"email": email, "display_name": id.Customer.Customer.DisplayName, "brand_id": id.Customer.Customer.BrandID, "operator_id": op})}
 		p["columns"] = []gin.H{col("email", "已验证邮箱", "text"), col("display_name", "显示名称", "text"), col("brand_id", "品牌身份范围", "text"), col("operator_id", "当前服务经营方", "text")}
 		p["operations"] = []operation{{Name: "change_email", Label: "变更邮箱", Method: "POST", Path: "/api/v1/me/account/email-changes", Fields: []field{f("current_password", "当前密码", "password"), f("new_email", "新邮箱", "email")}, Description: "向新邮箱发送验证，完成后撤销旧凭据；邀请关系与资产保持连续。"}}
+		if a.Config.Casdoor.enabled() {
+			p["operations"] = []operation{}
+		}
 		customerState := id.Customer.Customer.Status
 		actions := []string{}
 		switch customerState {
@@ -426,7 +429,7 @@ func (a *Application) operatorResource(c *gin.Context) {
 		} else if op.Kind == organization.Channel {
 			p["operations"] = []operation{}
 		}
-		p["row_operations"] = []operation{{Name: "invite_owner", Label: "开通首位负责人", Method: "POST", Path: base + "/{id}/invite_owner", Fields: ownerAccessFields(true), Description: "为直属经营方开通首位负责人。可手动交付登录信息或发送邮件邀请；已有账号须本人接受邀请。重新邀请后，上一封未接受的邀请失效。"}}
+		p["row_operations"] = []operation{a.staffInviteOperation(true, base+"/{id}/invite_owner")}
 	case "business-status":
 		row, e := a.Organization.GetBusinessStatus(ctx, nil, op.ID)
 		if e != nil {
@@ -509,7 +512,7 @@ func (a *Application) operatorResource(c *gin.Context) {
 			return
 		}
 		p["row_operations"] = []operation{{Name: "membership", Label: "调整当前成员角色", Method: "POST", Path: base + "/{id}/membership", Fields: []field{selectField("role", "角色", "owner|负责人", "operations|运营", "finance|财务", "support|客服", "readonly|只读", "custom|明确自定义"), selectField("status", "成员状态", "active|启用", "suspended|停用"), grants}, Confirmation: "仅调整当前经营方成员；最后一位负责人不能被移除。"}}
-		p["operations"] = []operation{{Name: "invite", Label: "开通或邀请经营人员", Method: "POST", Path: base, Fields: ownerAccessFields(false), Description: "为新账号设置初始密码并手动交付，或选择邮件邀请。已有账号保留原密码，由本人接受邀请加入当前经营方。"}}
+		p["operations"] = []operation{a.staffInviteOperation(false, base)}
 	case "catalog", "providers", "routes", "pricing":
 		if a.catalogResource(c, op, actor, resource, p, base) {
 			return
@@ -525,7 +528,11 @@ func (a *Application) operatorResource(c *gin.Context) {
 	a.resourceResponse(c, p)
 }
 
-func ownerAccessFields(owner bool) []field {
+func (a *Application) staffInviteOperation(owner bool, path string) operation {
+	op := operation{Name: "invite", Label: "开通或邀请经营人员", Method: "POST", Path: path, Description: "为新账号设置初始密码并手动交付，或选择邮件邀请。已有账号保留原密码，由本人接受邀请加入当前经营方。"}
+	if owner {
+		op.Name, op.Label, op.Description = "invite_owner", "开通首位负责人", "为直属经营方开通首位负责人。可手动交付登录信息或发送邮件邀请；已有账号须本人接受邀请。重新邀请后，上一封未接受的邀请失效。"
+	}
 	mode := selectField("delivery_mode", "开通方式", "manual|手动开通并交付", "email|发送邮件邀请")
 	mode.Default = "manual"
 	password := optional("initial_password", "新账号初始密码", "password")
@@ -534,5 +541,11 @@ func ownerAccessFields(owner bool) []field {
 	if owner {
 		role = defaultField("role", "角色", "hidden", "owner")
 	}
-	return []field{mode, f("email", "登录邮箱", "email"), optional("display_name", "人员姓名", "text"), password, role}
+	if a.Config.Casdoor.enabled() {
+		op.Fields = []field{f("email", "登录邮箱", "email"), role}
+		op.Description = "受邀人须通过邮件链接使用 Casdoor 接受邀请。"
+	} else {
+		op.Fields = []field{mode, f("email", "登录邮箱", "email"), optional("display_name", "人员姓名", "text"), password, role}
+	}
+	return op
 }

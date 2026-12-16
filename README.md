@@ -26,7 +26,7 @@ docker compose ps
 curl --fail http://localhost:9080/readyz
 ```
 
-`migrate` 先核对迁移校验和，再安装平台、首个 TokPath OEM 和同一位负责人。未预置客户、库存、上架模型或供应商。首次登录后按[验收路径](docs/product-spec/TokenHub产品说明书.md#从零验收)完成经营配置。邮箱注册和找回密码需要可用的 SMTP，Google 登录可选。
+`migrate` 先核对迁移校验和，再安装平台、首个 TokPath OEM 和同一位负责人。未预置客户、库存、上架模型或供应商。首次登录后按[验收路径](docs/product-spec/TokenHub产品说明书.md#从零验收)完成经营配置。客户邮箱验证和员工邀请需要可用的 SMTP。
 
 | 入口 | 用途 |
 | --- | --- |
@@ -35,6 +35,18 @@ curl --fail http://localhost:9080/readyz
 | `/api/partner/v1` | 平台直属渠道的管理接口 |
 | `/v1/`、`/v1beta/models/` | 模型调用与客户查询 |
 | `/healthz`、`/readyz` | 进程存活和依赖就绪 |
+
+## 与 Edu 共用 Casdoor
+
+在 `auth.tokpath.com` 的 `tokpath` 组织下为测试和正式环境分别建立独立应用。使用普通应用（关闭 Shared），开启组织会话与自动登录，使用授权码、PKCE S256 和 RS256 签名的 ID token。不要复用 Edu 的客户端密钥。认证代理需放行对应应用的登录、注册和应用信息读取，以及授权、换码和 JWKS 端点。
+
+每个应用仅登记本环境的固定回调。测试使用 `https://test.tokpath.com/api/v1/auth/casdoor/callback`，正式使用 `https://www.tokpath.com/api/v1/auth/casdoor/callback`。回调基于 `TOKENHUB_WEB_ORIGIN`。内部和 OEM 登录通过一次性票据回到发起登录的已启用域名，无需通配符。代理应保留原始 Host，避免记录授权码、票据和邀请链接。
+
+在对应服务端的 `.env` 同时配置 `TOKENHUB_CASDOOR_ISSUER=https://auth.tokpath.com`、`TOKENHUB_CASDOOR_CLIENT_ID` 和 `TOKENHUB_CASDOOR_CLIENT_SECRET` 后重新创建服务。配置不完整会拒绝启动。全部留空时沿用本地认证。启用后所有品牌一起切换，原本地会话失效。验证 `/api/v1/public/context` 的 `casdoor` 为真，再分别验证首次开户、再次登录、员工邀请、无权访问及跨品牌隔离。
+
+切换前确认 SMTP 可用、平台初始负责人仍有生效的 owner 权限且没有待修改的初始密码。提前向未占用的邮箱发送负责人邀请，在切换后通过邮件链接使用 Casdoor 接受邀请。既有员工和客户都不会被自动绑定或删除。新客户按品牌独立开户。详见[日常入口](docs/product-spec/TokenHub产品说明书.md#日常入口)。
+
+应急时将 `TOKENHUB_CASDOOR_EMERGENCY_UNTIL` 临时设为一小时内的 RFC3339 截止时间并重新创建服务。仅限平台初始负责人在内部主机 `/login?emergency=1` 使用原密码，单域名测试环境使用官方主机。时间一到会话失效，恢复后清除变量并重新创建服务。不要在故障时移除整个 Casdoor 配置。
 
 ## 域名和经营空间
 

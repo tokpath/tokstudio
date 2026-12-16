@@ -78,7 +78,7 @@ func (a *Application) publicContext(c *gin.Context) {
 	ctx := c.Request.Context()
 	b := brand(c)
 	if a.internalHostname(bareHost(a.requestHost(c))) {
-		c.JSON(200, gin.H{"internal": true, "brand": a.brandDTO(ctx, b), "availability": []any{}, "google_sign_in": false})
+		c.JSON(200, gin.H{"internal": true, "brand": a.brandDTO(ctx, b), "availability": []any{}, "google_sign_in": false, "casdoor": a.Config.Casdoor.enabled(), "emergency_login": a.emergencyAllowed(c)})
 		return
 	}
 	op, e := a.Organization.GetOperator(ctx, nil, b.OwnerOperatorID)
@@ -132,7 +132,11 @@ func (a *Application) publicContext(c *gin.Context) {
 	}
 	_, googleErr := a.openGoogleCredential(ctx, b.ID, a.googleRedirectURI(c), false)
 	result := gin.H{"internal": a.internalHostname(bareHost(a.requestHost(c))), "brand": a.brandDTO(ctx, b), "operator": a.operatorDTO(ctx, op), "theme": theme.Theme, "availability": available, "google_sign_in": googleErr == nil}
-	if !a.recoveryHost(b.ID) {
+	result["casdoor"] = a.Config.Casdoor.enabled()
+	result["emergency_login"] = a.emergencyAllowed(c)
+	if a.Config.Casdoor.enabled() {
+		result["google_sign_in"] = false
+	} else if !a.recoveryHost(b.ID) {
 		if endpoint := a.brandAPIEndpoint(ctx, a.Installation.BrandID); endpoint != "" {
 			result["staff_recovery_url"] = strings.TrimSuffix(endpoint, "/v1") + "/forgot-password"
 		}

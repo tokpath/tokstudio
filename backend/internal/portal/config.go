@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/tokpath/tokstudio/backend/internal/platform/config"
 	"github.com/tokpath/tokstudio/backend/internal/platform/objectstore"
@@ -14,6 +15,7 @@ import (
 
 type Config struct {
 	*config.Config
+	Casdoor                                          CasdoorConfig
 	OfficialHost, InternalHost                       string
 	LegacyPartnerHost                                bool
 	AppKey                                           string
@@ -37,6 +39,17 @@ func LoadConfig() (Config, error) {
 	}
 	c := Config{Config: base, OfficialHost: os.Getenv("TOKENHUB_OFFICIAL_HOST"), AppKey: os.Getenv("TOKENHUB_APP_KEY"), BootstrapEmail: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_EMAIL"), BootstrapPassword: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_PASSWORD"), BootstrapName: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_NAME"), BrandName: os.Getenv("TOKENHUB_BRAND_NAME"), OperatorName: os.Getenv("TOKENHUB_OPERATOR_NAME"), LegalName: os.Getenv("TOKENHUB_LEGAL_NAME"), TestLoopback: os.Getenv("TOKENHUB_INTEGRATION_TEST_LOOPBACK") == "true"}
 	c.InternalHost = strings.ToLower(strings.TrimSpace(os.Getenv("TOKENHUB_INTERNAL_HOST")))
+	c.Casdoor = CasdoorConfig{
+		Issuer:   strings.TrimSuffix(os.Getenv("TOKENHUB_CASDOOR_ISSUER"), "/"),
+		ClientID: os.Getenv("TOKENHUB_CASDOOR_CLIENT_ID"),
+		Secret:   os.Getenv("TOKENHUB_CASDOOR_CLIENT_SECRET"),
+	}
+	if raw := os.Getenv("TOKENHUB_CASDOOR_EMERGENCY_UNTIL"); raw != "" {
+		c.Casdoor.EmergencyUntil, err = time.Parse(time.RFC3339, raw)
+		if err != nil || c.Casdoor.EmergencyUntil.After(time.Now().Add(time.Hour)) {
+			return Config{}, errors.New("Casdoor emergency access requires an RFC3339 deadline at most one hour away")
+		}
+	}
 	c.LegacyPartnerHost = !strings.EqualFold(os.Getenv("TOKENHUB_LEGACY_PARTNER_HOST"), "false")
 	c.CloudflareToken = os.Getenv("TOKENHUB_CLOUDFLARE_API_TOKEN")
 	c.CloudflareZone = os.Getenv("TOKENHUB_CLOUDFLARE_ZONE_ID")
@@ -68,6 +81,16 @@ func (c Config) Validate() error {
 	}
 	if c.TestLoopback && c.IsProduction() {
 		return errors.New("integration loopback cannot be enabled in production")
+	}
+	if c.Casdoor != (CasdoorConfig{}) {
+		u, err := url.Parse(c.Casdoor.Issuer)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || c.Casdoor.Issuer != "https://"+u.Host ||
+			strings.TrimSpace(c.Casdoor.ClientID) == "" || strings.TrimSpace(c.Casdoor.Secret) == "" {
+			return errors.New("Casdoor requires an HTTPS issuer origin, client ID and client secret")
+		}
+		if c.IsProduction() && strings.TrimSuffix(c.WebOrigin, "/") != "https://"+c.OfficialHost {
+			return errors.New("Casdoor callback requires the HTTPS origin of the official host")
+		}
 	}
 	if strings.ContainsAny(c.OfficialHost, "/:?#@\\ ") {
 		return errors.New("official host must be a bare hostname")

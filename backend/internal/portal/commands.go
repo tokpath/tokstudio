@@ -670,6 +670,10 @@ func (a *Application) domainRequest(c *gin.Context, op organization.Operator, ac
 		return
 	}
 	if in.Action == "google" || in.Action == "google_test" {
+		if a.Config.Casdoor.enabled() {
+			handleError(c, organization.ErrForbidden)
+			return
+		}
 		a.googleBrandCommand(c, op, actor, in.Action, in.TargetOperatorID, in.Hostname, in.ClientID, in.ClientSecret, in.Enabled, in.ExpectedVersion)
 		return
 	}

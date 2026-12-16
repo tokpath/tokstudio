@@ -15,6 +15,9 @@ import (
 )
 
 func (a *Application) emailAccountExists(ctx context.Context, tx *gorm.DB, brandID, email string) (bool, error) {
+	if a.Config.Casdoor.enabled() {
+		return a.Organization.RegistrationEmailInUse(ctx, tx, brandID, email)
+	}
 	var staffID string
 	if err := tx.Table("portal_staff").Where("email=? AND status='active'", email).Limit(1).Pluck("id", &staffID).Error; err != nil {
 		return false, err
@@ -47,6 +50,9 @@ func (a *Application) emailContinue(c *gin.Context) {
 		return
 	}
 	passwordStep := gin.H{"kind": "password"}
+	if a.Config.Casdoor.enabled() {
+		in.InviteCode = c.MustGet("casdoorSignup").(casdoorFlow).InviteCode
+	}
 	if a.internalHostname(bareHost(a.requestHost(c))) {
 		c.JSON(200, passwordStep)
 		return
@@ -57,6 +63,10 @@ func (a *Application) emailContinue(c *gin.Context) {
 		return
 	}
 	if exists {
+		if a.Config.Casdoor.enabled() {
+			handleError(c, organization.ErrEmailAlreadyRegistered)
+			return
+		}
 		c.JSON(200, passwordStep)
 		return
 	}
@@ -65,12 +75,19 @@ func (a *Application) emailContinue(c *gin.Context) {
 	}
 
 	in.Email, in.InviteCode = email, strings.ToUpper(strings.TrimSpace(in.InviteCode))
-	raw, err := a.command(c, "registration-code:"+brandID, in, func(tx *gorm.DB) (any, error) {
+	scope := "registration-code:" + brandID
+	if a.Config.Casdoor.enabled() {
+		scope = "casdoor-email:" + a.temporaryFingerprint("signup", c.GetString("casdoorSignupKey"))
+	}
+	raw, err := a.command(c, scope, in, func(tx *gorm.DB) (any, error) {
 		latest, err := lockVerificationRecipient(tx, brandID, "registration", email)
 		if err != nil {
 			return nil, err
 		}
 		if exists, err := a.emailAccountExists(ctx, tx, brandID, email); err != nil || exists {
+			if exists && a.Config.Casdoor.enabled() {
+				return nil, organization.ErrEmailAlreadyRegistered
+			}
 			return passwordStep, err
 		}
 		if remaining := time.Until(latest.ExpiresAt); remaining > 0 && latest.CompletedAt == nil {
@@ -90,6 +107,11 @@ func (a *Application) emailContinue(c *gin.Context) {
 		}
 		if err = tx.Create(&v).Error; err != nil {
 			return nil, err
+		}
+		if a.Config.Casdoor.enabled() {
+			if stored, err := a.writeTemporary(ctx, a.temporaryKey("casdoor-email", v.ID), c.GetString("casdoorSignupKey"), v.ExpiresAt); err != nil || !stored {
+				return nil, errTemporaryUnavailable
+			}
 		}
 		result, err := a.sendUnboundRegistrationCode(c, tx, v, attribution.Operator)
 		if err != nil {
@@ -253,10 +275,10 @@ type verificationInput struct {
 	registrationConfirmation
 }
 
-func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, in verificationInput, verification *emailVerification, consumed *emailVerificationCode) (any, error) {
+func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, in verificationInput, verification *emailVerification, consumed *emailVerificationCode) (string, error) {
 	v, code, err := a.matchVerificationCode(c, tx, "registration", in.RegistrationID, in.Code, in)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	ctx := c.Request.Context()
 	intentID, displayName := code.IntentID, v.DisplayName
@@ -264,35 +286,35 @@ func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, in v
 	if v.IntentID == nil {
 		displayName = strings.TrimSpace(in.DisplayName)
 		if displayName == "" || utf8.RuneCountInString(displayName) > 80 || in.OperatorID == "" {
-			return nil, organization.ErrInvalidInput
+			return "", organization.ErrInvalidInput
 		}
 		if exists, err := a.emailAccountExists(ctx, tx, v.BrandID, v.Email); err != nil {
-			return nil, err
+			return "", err
 		} else if exists {
-			return nil, organization.ErrEmailAlreadyRegistered
+			return "", organization.ErrEmailAlreadyRegistered
 		}
 		ch, err := a.Organization.BeginRegistration(ctx, tx, organization.RegistrationIntentRequest{
 			BrandID: v.BrandID, Email: v.Email, Password: in.Password, InviteCode: in.InviteCode, VerificationLifetime: verificationCodeLifetime,
 		})
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		if ch.Intent.OperatorID != in.OperatorID {
-			return nil, organization.ErrConflict
+			return "", organization.ErrConflict
 		}
 		intentID, proof = ch.Intent.ID, ch.VerificationToken
 	} else {
 		if in.registrationConfirmation != (registrationConfirmation{}) {
-			return nil, organization.ErrInvalidInput
+			return "", organization.ErrInvalidInput
 		}
 		proof, err = crypto.Open(a.Config.AppKey, code.ProofCipher)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 	}
 	intent, err := a.Organization.VerifyRegistration(ctx, tx, intentID, proof)
 	if err != nil {
-		return nil, verificationCodeError(err)
+		return "", verificationCodeError(err)
 	}
 	var rewards organization.RegistrationHook = a.Incentives
 	if v.IntentID == nil {
@@ -307,14 +329,14 @@ func (a *Application) completeRegistrationCode(c *gin.Context, tx *gorm.DB, in v
 	}
 	result, err := a.Organization.CompleteRegistration(ctx, tx, organization.CompleteRegistrationInput{IntentID: intentID, VerificationToken: proof, DisplayName: displayName}, rewards)
 	if err != nil {
-		return nil, verificationCodeError(err)
+		return "", verificationCodeError(err)
 	}
 	now := time.Now().UTC()
 	if err = tx.Model(&v).Updates(map[string]any{"completed_at": now, "intent_id": intentID}).Error; err != nil {
-		return nil, err
+		return "", err
 	}
 	*verification, *consumed = v, code
-	return commandResult(result.Customer.ID, "verified"), nil
+	return result.Customer.ID, nil
 }
 
 func (a *Application) passwordReset(c *gin.Context) {

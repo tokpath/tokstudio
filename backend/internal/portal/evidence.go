@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -55,26 +56,54 @@ func (a *Application) uploadEvidence(c *gin.Context, op organization.Operator, a
 		handleError(c, organization.ErrInvalidInput)
 		return
 	}
-	contentType := http.DetectContentType(data)
-	if contentType != "application/pdf" && contentType != "image/png" && contentType != "image/jpeg" {
-		handleError(c, organization.ErrInvalidInput)
+	key, _ := key(c)
+	row, e := a.saveEvidence(c.Request.Context(), op.ID, actor, key, header.Filename, data)
+	if e != nil {
+		handleError(c, e)
 		return
 	}
-	filename := filepath.Base(strings.ReplaceAll(header.Filename, "\\", "/"))
-	if filename == "" || len(filename) > 255 || strings.ContainsAny(filename, "\x00\r\n") {
-		handleError(c, organization.ErrInvalidInput)
+	c.JSON(200, gin.H{"id": row.ID, "status": "ready", "message": "凭据已加密保存，请使用此证据ID关联原业务核实记录。"})
+}
+func (a *Application) downloadEvidence(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "evidence")
+	if !ok {
 		return
+	}
+	row, data, e := a.readEvidence(c.Request.Context(), op.ID, c.Param("id"))
+	if e != nil {
+		handleError(c, e)
+		return
+	}
+	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": row.Filename}))
+	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	c.Data(200, row.ContentType, []byte(data))
+}
+
+func (a *Application) saveEvidence(ctx context.Context, operator, actor, businessKey, name string, data []byte) (financeEvidence, error) {
+	if a.ObjectStore == nil {
+		return financeEvidence{}, objectstore.ErrUnavailable
+	}
+	if len(data) == 0 || len(data) > 10<<20 {
+		return financeEvidence{}, organization.ErrInvalidInput
+	}
+	var e error
+	contentType := http.DetectContentType(data)
+	if contentType != "application/pdf" && contentType != "image/png" && contentType != "image/jpeg" {
+		return financeEvidence{}, organization.ErrInvalidInput
+	}
+	filename := filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	if filename == "" || len(filename) > 255 || strings.ContainsAny(filename, "\x00\r\n") {
+		return financeEvidence{}, organization.ErrInvalidInput
 	}
 	hash := sha256.Sum256(append([]byte(contentType+":"+filename+":"), data...))
 	digest := hex.EncodeToString(hash[:])
-	businessKey, _ := key(c)
-	ctx := c.Request.Context()
+
 	row := financeEvidence{}
 	e = a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if e := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "evidence:"+op.ID+businessKey).Error; e != nil {
+		if e := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "evidence:"+operator+businessKey).Error; e != nil {
 			return e
 		}
-		e := tx.First(&row, "operator_id=? AND business_key=?", op.ID, businessKey).Error
+		e := tx.First(&row, "operator_id=? AND business_key=?", operator, businessKey).Error
 		if e == nil {
 			if row.Fingerprint != digest {
 				return organization.ErrConflict
@@ -84,57 +113,47 @@ func (a *Application) uploadEvidence(c *gin.Context, op organization.Operator, a
 		if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e
 		}
-		row = financeEvidence{ID: uuid.NewString(), OperatorID: op.ID, BusinessKey: businessKey, Fingerprint: digest, Filename: filename, ContentType: contentType, SizeBytes: len(data), Status: "pending", CreatedBy: actor, CreatedAt: time.Now().UTC()}
-		row.ObjectKey = "finance-evidence/" + op.ID + "/" + row.ID
+		row = financeEvidence{ID: uuid.NewString(), OperatorID: operator, BusinessKey: businessKey, Fingerprint: digest, Filename: filename, ContentType: contentType, SizeBytes: len(data), Status: "pending", CreatedBy: actor, CreatedAt: time.Now().UTC()}
+		row.ObjectKey = "finance-evidence/" + operator + "/" + row.ID
 		return tx.Create(&row).Error
 	})
 	if e != nil {
-		handleError(c, e)
-		return
+		return financeEvidence{}, e
 	}
 	if row.Status != "ready" {
 		cipher, e := pc.Seal(a.Config.AppKey, string(data))
 		if e != nil {
-			handleError(c, e)
-			return
+			return financeEvidence{}, e
 		}
 		if e = a.ObjectStore.Put(ctx, row.ObjectKey, []byte(cipher), "application/octet-stream", time.Time{}); e != nil {
-			handleError(c, e)
-			return
+			return financeEvidence{}, e
 		}
 		if e = a.DB.WithContext(ctx).Model(&row).Update("status", "ready").Error; e != nil {
-			handleError(c, e)
-			return
+			return financeEvidence{}, e
 		}
 	}
-	c.JSON(200, gin.H{"id": row.ID, "status": "ready", "message": "凭据已加密保存，请使用此证据ID关联原业务核实记录。"})
+	row.Status = "ready"
+	return row, nil
 }
-func (a *Application) downloadEvidence(c *gin.Context) {
-	op, _, ok := a.staffScope(c, "evidence")
-	if !ok {
-		return
+func (a *Application) readEvidence(ctx context.Context, operator, id string) (financeEvidence, []byte, error) {
+	if a.ObjectStore == nil {
+		return financeEvidence{}, nil, objectstore.ErrUnavailable
 	}
 	var row financeEvidence
-	if e := a.DB.WithContext(c.Request.Context()).First(&row, "id=? AND operator_id=? AND status='ready'", c.Param("id"), op.ID).Error; e != nil {
-		handleError(c, e)
-		return
+	if e := a.DB.WithContext(ctx).First(&row, "id=? AND operator_id=? AND status='ready'", id, operator).Error; e != nil {
+		return row, nil, e
 	}
-	cipher, e := a.ObjectStore.Get(c.Request.Context(), row.ObjectKey)
+	cipher, e := a.ObjectStore.Get(ctx, row.ObjectKey)
 	if e != nil {
-		handleError(c, e)
-		return
+		return row, nil, e
 	}
 	data, e := pc.Open(a.Config.AppKey, string(cipher))
 	if e != nil {
-		handleError(c, objectstore.ErrUnavailable)
-		return
+		return row, nil, objectstore.ErrUnavailable
 	}
 	hash := sha256.Sum256(append([]byte(row.ContentType+":"+row.Filename+":"), []byte(data)...))
 	if hex.EncodeToString(hash[:]) != row.Fingerprint {
-		handleError(c, objectstore.ErrUnavailable)
-		return
+		return row, nil, objectstore.ErrUnavailable
 	}
-	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": row.Filename}))
-	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
-	c.Data(200, row.ContentType, []byte(data))
+	return row, []byte(data), nil
 }

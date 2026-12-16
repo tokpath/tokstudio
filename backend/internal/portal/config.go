@@ -17,7 +17,7 @@ type Config struct {
 	*config.Config
 	Casdoor                                          CasdoorConfig
 	OfficialHost, InternalHost                       string
-	LegacyPartnerHost                                bool
+	LegacyPartnerHost, DisableOperationAPI           bool
 	AppKey                                           string
 	BootstrapEmail                                   string
 	BootstrapPassword                                string
@@ -38,6 +38,7 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	c := Config{Config: base, OfficialHost: os.Getenv("TOKENHUB_OFFICIAL_HOST"), AppKey: os.Getenv("TOKENHUB_APP_KEY"), BootstrapEmail: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_EMAIL"), BootstrapPassword: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_PASSWORD"), BootstrapName: os.Getenv("TOKENHUB_BOOTSTRAP_STAFF_NAME"), BrandName: os.Getenv("TOKENHUB_BRAND_NAME"), OperatorName: os.Getenv("TOKENHUB_OPERATOR_NAME"), LegalName: os.Getenv("TOKENHUB_LEGAL_NAME"), TestLoopback: os.Getenv("TOKENHUB_INTEGRATION_TEST_LOOPBACK") == "true"}
+	c.DisableOperationAPI = strings.EqualFold(os.Getenv("TOKENHUB_DISABLE_OPERATION_API"), "true")
 	c.InternalHost = strings.ToLower(strings.TrimSpace(os.Getenv("TOKENHUB_INTERNAL_HOST")))
 	c.Casdoor = CasdoorConfig{
 		Issuer:   strings.TrimSuffix(os.Getenv("TOKENHUB_CASDOOR_ISSUER"), "/"),

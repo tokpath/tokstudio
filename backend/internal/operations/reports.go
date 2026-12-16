@@ -15,6 +15,7 @@ import (
 )
 
 type Export struct {
+	ToolID       *string      `json:"-"`
 	ReportFilter ReportFilter `json:"filter" gorm:"serializer:json;type:jsonb"`
 	ReportScope  string       `json:"-"`
 	ID           string       `json:"id"`
@@ -36,27 +37,29 @@ type Export struct {
 
 func (Export) TableName() string { return "operations_exports" }
 func (s *Service) RequestExport(ctx context.Context, actor, operator string, q ExportQuery) (Export, error) {
-	out := Export{}
-	if q.From.IsZero() || !q.To.After(q.From) || q.To.Sub(q.From) > 366*24*time.Hour || !exportKind(q.Kind) || !q.Filter.valid() || q.Kind != "financial" && q.Filter != (ReportFilter{}) {
-		return out, ErrInvalid
-	}
-	e := s.within(ctx, nil, func(t *gorm.DB) error {
-		if e := s.require(ctx, t, actor, operator, "reports.export"); e != nil {
-			return e
+	return s.RequestExportFor(ctx, nil, actor, operator, nil, q)
+}
+func (s *Service) RequestExportFor(ctx context.Context, tx *gorm.DB, actor, operator string, tool *string, q ExportQuery) (Export, error) {
+	var out Export
+	e := s.within(ctx, tx, func(t *gorm.DB) error {
+		scope, err := s.exportScope(ctx, t, actor, operator, q)
+		if err != nil {
+			return err
 		}
-		var scope string
-		if q.Kind == "financial" {
-			if e := s.require(ctx, t, actor, operator, "reports.view"); e != nil {
-				return e
-			}
-			var err error
-			scope, err = reportAccess(t, operator, q.Filter)
+		if c, ok := s.Source.(exportCounter); ok {
+			preview, err := c.CountExport(ctx, t, operator, q)
 			if err != nil {
 				return err
 			}
+			if preview.OverLimit {
+				return ErrTooLarge
+			}
+			if !preview.CanExport {
+				return ErrEmptyExport
+			}
 		}
 		now := time.Now().UTC()
-		out = Export{ReportScope: scope, ReportFilter: q.Filter, ID: uuid.NewString(), OperatorID: operator, RequestedBy: actor, Kind: q.Kind, FromAt: q.From.UTC(), ToAt: q.To.UTC(), State: "pending", CreatedAt: now, ExpiresAt: now.Add(24 * time.Hour)}
+		out = Export{ToolID: tool, ReportScope: scope, ReportFilter: q.Filter, ID: uuid.NewString(), OperatorID: operator, RequestedBy: actor, Kind: q.Kind, FromAt: q.From.UTC(), ToAt: q.To.UTC(), State: "pending", CreatedAt: now, ExpiresAt: now.Add(24 * time.Hour)}
 		return t.Create(&out).Error
 	})
 	return out, e
@@ -67,7 +70,10 @@ func (s *Service) ListExports(ctx context.Context, actor, operator string) ([]Ex
 		if e := s.require(ctx, t, actor, operator, "reports.export"); e != nil {
 			return e
 		}
-		return t.Where("operator_id=? AND requested_by=?", operator, actor).Order("created_at DESC").Limit(100).Find(&out).Error
+		if e := t.Where("operator_id=? AND requested_by=? AND tool_id IS NULL", operator, actor).Order("created_at DESC").Limit(100).Find(&out).Error; e != nil {
+			return e
+		}
+		return s.FilterExportHistory(ctx, t, actor, operator, nil, out)
 	})
 	return out, e
 }
@@ -107,39 +113,27 @@ func (s *Service) RunExports(ctx context.Context, limit int) ([]Export, error) {
 		j.ErrorCode = ""
 		var ciphertext string
 		e = s.DB.WithContext(ctx).Transaction(func(t *gorm.DB) error {
-			if e := s.require(ctx, t, j.RequestedBy, j.OperatorID, "reports.export"); e != nil {
+			if e := s.CheckExportAccess(ctx, t, *j); e != nil {
 				return e
-			}
-			if j.Kind == "financial" {
-				if e := s.require(ctx, t, j.RequestedBy, j.OperatorID, "reports.view"); e != nil {
-					return e
-				}
-				scope, err := reportAccess(t, j.OperatorID, j.ReportFilter)
-				if err != nil {
-					return err
-				}
-				if scope != j.ReportScope {
-					return ErrForbidden
-				}
 			}
 			rows, e := s.Source.Export(ctx, t, j.OperatorID, ExportQuery{Filter: j.ReportFilter, Kind: j.Kind, From: j.FromAt, To: j.ToAt})
 			if e != nil {
 				return e
 			}
-			if len(rows) > 100000 {
+			if len(rows) > MaxExportRows {
 				return ErrTooLarge
 			}
 			b, e := buildExportCSV(ctx, t, j.OperatorID, j.Kind, rows)
 			if e != nil {
 				return e
 			}
-			if len(b) > 64<<20 {
-				return ErrTooLarge
-			}
 			digest := sha256.Sum256(b)
 			j.SHA256 = hex.EncodeToString(digest[:])
 			j.RowCount = len(rows)
 			ciphertext, e = s.seal(b)
+			if len(ciphertext) > objectstore.MaxObjectBytes {
+				return ErrTooLarge
+			}
 			return e
 		}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
 		if e == nil {
@@ -152,6 +146,9 @@ func (s *Service) RunExports(ctx context.Context, limit int) ([]Export, error) {
 		if e != nil {
 			j.State = "failed"
 			j.ErrorCode = "source_unavailable"
+			if errors.Is(e, ErrForbidden) {
+				j.ErrorCode = "forbidden"
+			}
 			if errors.Is(e, ErrTooLarge) {
 				j.ErrorCode = "range_too_large"
 			}
@@ -174,29 +171,20 @@ func (s *Service) RunExports(ctx context.Context, limit int) ([]Export, error) {
 	return completed, nil
 }
 func (s *Service) DownloadExport(ctx context.Context, actor, operator, id string) ([]byte, error) {
+	return s.DownloadExportFor(ctx, actor, operator, id, nil)
+}
+func (s *Service) DownloadExportFor(ctx context.Context, actor, operator, id string, tool *string) ([]byte, error) {
 	var out []byte
 	e := s.within(ctx, nil, func(t *gorm.DB) error {
-		if e := s.require(ctx, t, actor, operator, "reports.export"); e != nil {
+		var row Export
+		if e := t.First(&row, "id=? AND operator_id=? AND requested_by=? AND tool_id IS NOT DISTINCT FROM ?", id, operator, actor, tool).Error; e != nil {
 			return e
 		}
-		var row Export
-		if e := t.First(&row, "id=? AND operator_id=? AND requested_by=?", id, operator, actor).Error; e != nil {
+		if e := s.CheckExportAccess(ctx, t, row); e != nil {
 			return e
 		}
 		if row.State != "ready" || !time.Now().UTC().Before(row.ExpiresAt) {
 			return ErrExpired
-		}
-		if row.Kind == "financial" {
-			if e := s.require(ctx, t, actor, operator, "reports.view"); e != nil {
-				return e
-			}
-			scope, err := reportAccess(t, operator, row.ReportFilter)
-			if err != nil {
-				return err
-			}
-			if scope != row.ReportScope {
-				return ErrForbidden
-			}
 		}
 		if s.ExportStore == nil {
 			return ErrNotReady

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "M064",
+    "method": "pool.setAuthorization",
+    "mode": "preview",
+    "scope": "parent",
+    "permission": "sales.manage",
+    "path": "pricing",
+    "summary": "给指定直属下级授权或撤销一个池。下级自行决定是否上架。",
+    "input": {"type":"object","required":["pool_id","buyer_id","enabled","expected_version"],"properties":{"pool_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"模型池的稳定 ID，来自 pool.list。"},"buyer_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"直属下级的经营方 ID。执行空间仍由运营 Key 确定。"},"enabled":{"type":"boolean"},"expected_version":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"pool.get 带 buyer_id 返回的 authorization.version，首次为 0。"},"effective_at":{"type":"string","format":"date-time","description":"预约生效时刻。已有价格或授权变更可能要求填写未来时刻。"},"dry_run":{"type":"boolean","description":"true 表示只预览。实际提交省略或传 false 并使用唯一的幂等编号。"},"task_ref":{"type":"string","maxLength":100,"minLength":1,"pattern":"^[a-zA-Z0-9._:/-]+$","description":"自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"pool_id":{"type":"string","maxLength":4096},"buyer_id":{"type":"string","maxLength":4096},"authorization_enabled":{"type":"boolean"},"authorization_version":{"type":"integer","minimum":0,"maximum":9007199254740991},"plan_id":{"type":"string","maxLength":4096,"description":"已提交的预约编号。预览不生成可用编号。"},"effective_at":{"type":"string","format":"date-time"},"operation_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"真实办理的操作编号，可用 audit.get 核对。"},"status":{"type":"string","maxLength":4096,"description":"本步骤的执行结果。预约或排队时需另查实际生效状态。"},"dry_run":{"type":"boolean"},"expected_version":{"type":"integer"},"index":{"type":"integer","description":"原数组中的位置，从 0 开始。"},"target_enabled":{"type":"boolean"}},"additionalProperties":true,"required":["status"]},
+    "example": {"method":"pool.setAuthorization","params":{"pool_id":"00000000-0000-4000-8000-000000000201","buyer_id":"00000000-0000-4000-8000-000000000101","enabled":true,"expected_version":0,"dry_run":true}},
+    "version_source": "pool.get 带 buyer_id 返回的 authorization.version，首次为 0。",
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable","idempotency_conflict","business_restricted","effective_time_required","advance_notice_required","public_model_archived","model_pricing_pending","pending_configuration","model_authorization_required","public_route_required","public_capability_required","version_conflict"]
+  },
+  {
+    "id": "M065",
+    "method": "pool.batchSetAuthorization",
+    "mode": "preview",
+    "scope": "parent",
+    "permission": "sales.manage",
+    "path": "pricing",
+    "summary": "按池与直属下级的明确配对批量授权或撤销。每对各自提供授权版本。",
+    "input": {"type":"object","required":["targets","enabled"],"properties":{"targets":{"type":"array","items":{"type":"object","required":["pool_id","buyer_id","expected_version"],"properties":{"pool_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"}},"buyer_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"}},"expected_version":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"每对 pool_id 和 buyer_id 分别取 pool.get 的 authorization.version，首次为 0。"}},"additionalProperties":false},"maxItems":100,"minItems":1},"enabled":{"type":"boolean"},"effective_at":{"type":"string","format":"date-time","description":"预约生效时刻。已有价格或授权变更可能要求填写未来时刻。"},"dry_run":{"type":"boolean","description":"true 表示只预览。实际提交省略或传 false 并使用唯一的幂等编号。"},"task_ref":{"type":"string","maxLength":100,"minLength":1,"pattern":"^[a-zA-Z0-9._:/-]+$","description":"自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"authorization_enabled":{"type":"boolean"},"authorization_version":{"type":"integer"},"buyer_id":{"type":"string"},"expected_version":{"type":"integer"},"index":{"type":"integer","description":"原数组中的位置，从 0 开始。"},"pool_id":{"type":"string"},"status":{"type":"string"},"target_enabled":{"type":"boolean"}}}},"operation_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"真实办理的操作编号，可用 audit.get 核对。"},"status":{"type":"string","maxLength":4096,"description":"本步骤的执行结果。预约或排队时需另查实际生效状态。"},"dry_run":{"type":"boolean"}},"additionalProperties":true,"required":["status"]},
+    "example": {"method":"pool.batchSetAuthorization","params":{"targets":[{"pool_id":"00000000-0000-4000-8000-000000000201","buyer_id":"00000000-0000-4000-8000-000000000101","expected_version":0}],"enabled":true,"dry_run":true}},
+    "version_source": "每对 pool_id 和 buyer_id 分别取 pool.get 的 authorization.version，首次为 0。",
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable","idempotency_conflict","business_restricted","effective_time_required","advance_notice_required","public_model_archived","model_pricing_pending","pending_configuration","model_authorization_required","public_route_required","public_capability_required","version_conflict"]
+  },
+  {
+    "id": "M066",
+    "method": "pool.setListing",
+    "mode": "preview",
+    "scope": "retail",
+    "permission": "sales.manage",
+    "path": "pricing",
+    "summary": "在本空间上架或下架一个已获授权的池，传入自己的上架版本。",
+    "input": {"type":"object","required":["pool_id","enabled","expected_version"],"properties":{"pool_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"模型池的稳定 ID，来自 pool.list。"},"enabled":{"type":"boolean"},"expected_version":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"本方 pool.get 的 listing.version，首次为 0。"},"effective_at":{"type":"string","format":"date-time","description":"预约生效时刻。已有价格或授权变更可能要求填写未来时刻。"},"dry_run":{"type":"boolean","description":"true 表示只预览。实际提交省略或传 false 并使用唯一的幂等编号。"},"task_ref":{"type":"string","maxLength":100,"minLength":1,"pattern":"^[a-zA-Z0-9._:/-]+$","description":"自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"pool_id":{"type":"string","maxLength":4096},"listing_enabled":{"type":"boolean","description":"本方当前上架状态。"},"listing_version":{"type":"integer","minimum":0,"maximum":9007199254740991},"plan_id":{"type":"string","maxLength":4096,"description":"已提交的预约编号。预览不生成可用编号。"},"effective_at":{"type":"string","format":"date-time"},"operation_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"真实办理的操作编号，可用 audit.get 核对。"},"status":{"type":"string","maxLength":4096,"description":"本步骤的执行结果。预约或排队时需另查实际生效状态。"},"dry_run":{"type":"boolean"},"expected_version":{"type":"integer"},"index":{"type":"integer","description":"原数组中的位置，从 0 开始。"},"target_enabled":{"type":"boolean"}},"additionalProperties":true,"required":["status"]},
+    "example": {"method":"pool.setListing","params":{"pool_id":"00000000-0000-4000-8000-000000000201","enabled":true,"expected_version":0,"dry_run":true}},
+    "version_source": "本方 pool.get 的 listing.version，首次为 0。",
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable","idempotency_conflict","business_restricted","effective_time_required","advance_notice_required","public_model_archived","model_pricing_pending","pending_configuration","model_authorization_required","public_route_required","public_capability_required","version_conflict"]
+  },
+  {
+    "id": "M067",
+    "method": "pool.batchSetListing",
+    "mode": "preview",
+    "scope": "retail",
+    "permission": "sales.manage",
+    "path": "pricing",
+    "summary": "按各池当前上架版本批量上架或下架。同批使用同一目标状态和生效时间。",
+    "input": {"type":"object","required":["targets","enabled"],"properties":{"targets":{"type":"array","items":{"type":"object","required":["pool_id","expected_version"],"properties":{"pool_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"}},"expected_version":{"type":"integer","minimum":0,"maximum":9007199254740991,"description":"每个池分别取本方 pool.get 的 listing.version，首次为 0。"}},"additionalProperties":false},"maxItems":100,"minItems":1},"enabled":{"type":"boolean"},"effective_at":{"type":"string","format":"date-time","description":"预约生效时刻。已有价格或授权变更可能要求填写未来时刻。"},"dry_run":{"type":"boolean","description":"true 表示只预览。实际提交省略或传 false 并使用唯一的幂等编号。"},"task_ref":{"type":"string","maxLength":100,"minLength":1,"pattern":"^[a-zA-Z0-9._:/-]+$","description":"自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"expected_version":{"type":"integer"},"index":{"type":"integer","description":"原数组中的位置，从 0 开始。"},"listing_enabled":{"type":"boolean","description":"本方当前上架状态。"},"listing_version":{"type":"integer"},"pool_id":{"type":"string"},"status":{"type":"string"},"target_enabled":{"type":"boolean"}}}},"operation_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"真实办理的操作编号，可用 audit.get 核对。"},"status":{"type":"string","maxLength":4096,"description":"本步骤的执行结果。预约或排队时需另查实际生效状态。"},"dry_run":{"type":"boolean"}},"additionalProperties":true,"required":["status"]},
+    "example": {"method":"pool.batchSetListing","params":{"targets":[{"pool_id":"00000000-0000-4000-8000-000000000201","expected_version":0}],"enabled":true,"dry_run":true}},
+    "version_source": "每个池分别取本方 pool.get 的 listing.version，首次为 0。",
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable","idempotency_conflict","business_restricted","effective_time_required","advance_notice_required","public_model_archived","model_pricing_pending","pending_configuration","model_authorization_required","public_route_required","public_capability_required","version_conflict"]
+  }
+]

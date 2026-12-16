@@ -32,6 +32,15 @@ func (s CommerceCatalog) CopyModelPool(ctx context.Context, actor, sourcePoolID,
 		if err := store.DB.WithContext(ctx).Create(&pool).Error; err != nil {
 			return err
 		}
+		if pool.Description == source.Description {
+			if e := store.DB.WithContext(ctx).Exec("UPDATE tokenhub_model_pools dst SET descriptions=src.descriptions,review_descriptions=src.review_descriptions FROM tokenhub_model_pools src WHERE src.id=? AND dst.id=?", source.ID, pool.ID).Error; e != nil {
+				return e
+			}
+		}
+		pool, err = store.ModelPool(ctx, pool.ID)
+		if err != nil {
+			return err
+		}
 		asOf := time.Now().UTC().Truncate(time.Microsecond)
 		for _, model := range models {
 			if err := store.copyPoolModel(ctx, actor, pool.ID, model, asOf); err != nil {

@@ -42,7 +42,7 @@ func (a *Application) mailResource(c *gin.Context, op organization.Operator, p g
 	if !settings.Inherited {
 		p["columns"] = append(p["columns"].([]gin.H), col("host", "SMTP服务器", "text"), col("port", "端口", "text"), col("from_name", "自定义发信名称", "text"), col("security", "传输安全", "text"), col("password_set", "密码已配置", "boolean"))
 	}
-	p["items"] = []any{entity(op.ID, state, 0, v)}
+	p["items"] = []any{entity(op.ID, state, settings.Version, v)}
 	security := selectField("security", "传输方式", "starttls|STARTTLS", "tls|TLS")
 	security.Default = settings.Security
 	if settings.Security == "" {
@@ -84,6 +84,7 @@ func (a *Application) mailResource(c *gin.Context, op organization.Operator, p g
 		}
 		fields = append([]field{mode}, fields...)
 	}
+	fields = append(fields, defaultField("expected_version", "当前版本", "hidden", settings.Version))
 	p["operations"] = []operation{{Name: "configure", Label: "保存邮件服务配置", Method: "POST", Path: base, Fields: fields, Description: "未接入邮件时，可用已有测试账号验收其他业务；注册验证、找回密码及真实邮件送达需在接入 SMTP 后验收。Google 登录为可选功能，不影响密码登录。"}}
 	p["operations"] = append(p["operations"].([]operation), operation{Name: "test", Label: "发送测试邮件", Method: "POST", Path: base + "/test", Fields: []field{}, Description: "使用已保存的配置，向当前登录账号的邮箱发送一封测试邮件。"})
 	a.resourceResponse(c, p)

@@ -110,12 +110,15 @@ test("route setup reopens the saved route in place while the list refresh is pen
 
   await page.goto(`/manage/${f.operator_id}/bifrost`);
   await expect(page.getByRole("button", {name:"调整价目同步",exact:true})).toHaveCount(0);
-  await page.getByRole("button", {name:"立即同步",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"外部数据同步",exact:true})).toBeVisible();
+  const bifrost = page.getByRole("region",{name:/Bifrost/i});
+  await bifrost.getByRole("button", {name:"立即同步",exact:true}).click();
   dialog = page.getByRole("dialog").last();
   await expect(dialog.locator('input:not([type="hidden"])')).toHaveCount(0);
   await submit(page, dialog, `${base}/bifrost`);
   await expect.poll(async () => {
     const settings = await (await page.request.get(`${base}/bifrost`)).json();
-    return !!settings.items[0].values.last_success_at && !settings.items[0].values.sync_requested;
+    const source = settings.items.find((r:{values:{name:string}})=>/bifrost/i.test(r.values.name));
+    return !!source?.values.last_success_at && !source.values.sync_requested;
   }, {timeout:30_000}).toBe(true);
 });

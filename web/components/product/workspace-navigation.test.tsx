@@ -89,7 +89,9 @@ it("presents notifications separately without unused settings tabs", () => {
   state.session = staff(["business-status.read", "staff.read", "notifications.read"]); state.path = "/manage/one/notifications"; mount("one");
   const business = screen.getByRole("navigation", { name: "工作台", exact: true });
   const settings=within(business).getByRole("link",{name:"组织与设置"});
-  expect(settings.getAttribute("aria-current")).toBe("location");
+  expect(settings.getAttribute("aria-current")).toBeNull();
+  expect(settings.dataset.active).toBe("false");
+  expect(within(screen.getByRole("navigation",{name:"工作台工具"})).getByRole("link",{name:"通知管理"}).getAttribute("aria-current")).toBe("page");
   expect(screen.queryByRole("navigation",{name:"组织与设置内导航"})).toBeNull();
 });
 
@@ -99,7 +101,9 @@ it("keeps the selected task visible and gives every tab an address", () => {
   const group = within(business).getByRole("link", { name: "组织与设置" });
   const items = screen.getByRole("navigation", { name: "组织与设置内导航" });
   expect(within(items).getAllByRole("link").map(link => link.textContent)).toEqual(["下属经营方", "停业与接管"]);
-  expect(group.getAttribute("aria-current")).toBe("page");
+  expect(group.getAttribute("aria-current")).toBe("location");
+  expect(group.dataset.active).toBe("false");
+  expect(within(items).getByRole("link",{name:"下属经营方"}).getAttribute("aria-current")).toBe("page");
   expect(within(items).getByRole("link",{name:"停业与接管"}).getAttribute("href")).toBe("/manage/one/takeovers");
 });
 

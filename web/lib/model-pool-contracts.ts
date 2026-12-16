@@ -6,8 +6,17 @@ const PoolRate = z.object({
   component: z.string(), label: z.string().optional(), amount_atg: z.string(), per: z.string(), unit: z.string(),
   context_tiers: z.array(z.object({ above_input_tokens: z.number().int().positive(), amount_atg: z.string() })).optional(),
 });
-export const ModelPoolOptionSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), multiplier:z.string().optional(), group_name:z.string().optional(), models:z.array(z.string()).optional(), capabilities:z.record(z.string(),z.array(z.string())).optional(),example:z.string().optional(),rates:z.array(PoolRate).optional() });
+const Localized = z.record(z.string(), z.string()).nullish();
+export const ModelPoolOptionSchema = z.object({
+  group_id: z.string().nullish(),
+  group_names: Localized,
+  group_aliases: z.array(z.string()).nullish(),
+  descriptions: Localized,
+  id: z.string(), name: z.string(), description: z.string().optional(), multiplier:z.string().optional(), group_name:z.string().optional(), models:z.array(z.string()).optional(), capabilities:z.record(z.string(),z.array(z.string())).optional(),example:z.string().optional(),rates:z.array(PoolRate).optional() });
 export const ModelPoolSchema = ModelPoolOptionSchema.extend({
+  group_version: z.number().int().nonnegative().optional(),
+  review_names: z.array(z.string()).nullish(),
+  review_descriptions: z.array(z.string()).nullish(),
   version: z.number().int().nonnegative(), forwarding:z.enum(["direct","standard"]).optional(),
   model_count: z.number().int().nonnegative(),
   listing_enabled: z.boolean().optional(),

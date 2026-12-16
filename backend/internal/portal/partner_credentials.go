@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -112,11 +113,7 @@ func (a *Application) partnerCredentialCommand(c *gin.Context) {
 	if !ok {
 		return
 	}
-	var in struct {
-		Action string `json:"action"`
-		Name   string `json:"name"`
-		KeyID  string `json:"key_id"`
-	}
+	var in partnerKeyCommand
 	if !body(c, &in) {
 		return
 	}
@@ -141,72 +138,86 @@ func (a *Application) partnerCredentialCommand(c *gin.Context) {
 	ctx := c.Request.Context()
 	var secret *string
 	raw, err := a.command(c, "partner-key-admin:"+op.ID, in, func(tx *gorm.DB) (any, error) {
-		if err := a.Organization.LockOperatorResponsibility(ctx, tx, op.ID); err != nil {
-			return nil, err
-		}
-		if err := a.Organization.RequireOperatorOwner(ctx, tx, actor, op.ID); err != nil {
-			return nil, err
-		}
-		if in.Action != "revoke" {
-			current, err := a.Organization.GetOperator(ctx, tx, op.ID)
-			if err != nil {
-				return nil, err
-			}
-			if current.Lifecycle != "active" {
-				return nil, organization.ErrBusinessClosed
-			}
-			if err := a.Organization.RequireNoTakeover(ctx, tx, op.ID); err != nil {
-				return nil, err
-			}
-			if err := a.Organization.RequireUnfrozen(ctx, tx, op.BrandID, op.ID, "", "all_new_business"); err != nil {
-				return nil, err
-			}
-		}
-		var key partnerCredential
-		now := time.Now().UTC()
-		if in.Action == "create" {
-			key = partnerCredential{ID: uuid.NewString(), BrandID: op.BrandID, OperatorID: op.ID, Name: in.Name, CreatedAt: now, UpdatedAt: now}
-		} else {
-			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Take(&key, "id=? AND operator_id=? AND brand_id=?", in.KeyID, op.ID, op.BrandID).Error; err != nil {
-				return nil, err
-			}
-			if key.RevokedAt != nil {
-				if in.Action == "rotate" {
-					return nil, organization.ErrConflict
-				}
-				key.present()
-				return key, nil
-			}
-			key.UpdatedAt = now
-		}
-		if in.Action == "revoke" {
-			key.RevokedAt = &now
-		} else {
-			token, err := pc.RandomToken(partnerCredentialPrefix)
-			if err != nil {
-				return nil, err
-			}
-			key.TokenHash = pc.HashToken(token)
-			secret = &token
-		}
-		var err error
-		if in.Action == "create" {
-			err = tx.Create(&key).Error
-		} else {
-			err = tx.Model(&key).Updates(map[string]any{"token_hash": key.TokenHash, "updated_at": key.UpdatedAt, "revoked_at": key.RevokedAt}).Error
-		}
-		if err != nil {
-			return nil, err
-		}
-		if err = a.Organization.RecordPartnerKeyAction(tx, op.ID, actor, key.ID, in.Action); err != nil {
-			return nil, err
-		}
-		key.present()
-		return key, nil
+		return a.managePartnerKey(ctx, tx, op, actor, in, &secret)
 	})
 	if err != nil {
 		handleError(c, err)
 		return
 	}
 	c.JSON(200, gin.H{"key": json.RawMessage(raw), "secret": secret})
+}
+
+type partnerKeyCommand struct {
+	Action string `json:"action"`
+	Name   string `json:"name"`
+	KeyID  string `json:"key_id"`
+}
+
+func (a *Application) managePartnerKey(ctx context.Context, tx *gorm.DB, op organization.Operator, actor string, in partnerKeyCommand, secret **string) (partnerCredential, error) {
+	if op.Kind != organization.Channel || op.ParentOperatorID == nil || *op.ParentOperatorID != a.Installation.OperatorID {
+		return partnerCredential{}, organization.ErrForbidden
+	}
+
+	if err := a.Organization.LockOperatorResponsibility(ctx, tx, op.ID); err != nil {
+		return partnerCredential{}, err
+	}
+	if err := a.Organization.RequireOperatorOwner(ctx, tx, actor, op.ID); err != nil {
+		return partnerCredential{}, err
+	}
+	if in.Action != "revoke" {
+		current, err := a.Organization.GetOperator(ctx, tx, op.ID)
+		if err != nil {
+			return partnerCredential{}, err
+		}
+		if current.Lifecycle != "active" {
+			return partnerCredential{}, organization.ErrBusinessClosed
+		}
+		if err := a.Organization.RequireNoTakeover(ctx, tx, op.ID); err != nil {
+			return partnerCredential{}, err
+		}
+		if err := a.Organization.RequireUnfrozen(ctx, tx, op.BrandID, op.ID, "", "all_new_business"); err != nil {
+			return partnerCredential{}, err
+		}
+	}
+	var key partnerCredential
+	now := time.Now().UTC()
+	if in.Action == "create" {
+		key = partnerCredential{ID: uuid.NewString(), BrandID: op.BrandID, OperatorID: op.ID, Name: in.Name, CreatedAt: now, UpdatedAt: now}
+	} else {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Take(&key, "id=? AND operator_id=? AND brand_id=?", in.KeyID, op.ID, op.BrandID).Error; err != nil {
+			return partnerCredential{}, err
+		}
+		if key.RevokedAt != nil {
+			if in.Action == "rotate" {
+				return partnerCredential{}, organization.ErrConflict
+			}
+			key.present()
+			return key, nil
+		}
+		key.UpdatedAt = now
+	}
+	if in.Action == "revoke" {
+		key.RevokedAt = &now
+	} else {
+		token, err := pc.RandomToken(partnerCredentialPrefix)
+		if err != nil {
+			return partnerCredential{}, err
+		}
+		key.TokenHash = pc.HashToken(token)
+		*secret = &token
+	}
+	var err error
+	if in.Action == "create" {
+		err = tx.Create(&key).Error
+	} else {
+		err = tx.Model(&key).Updates(map[string]any{"token_hash": key.TokenHash, "updated_at": key.UpdatedAt, "revoked_at": key.RevokedAt}).Error
+	}
+	if err != nil {
+		return partnerCredential{}, err
+	}
+	if err = a.Organization.RecordPartnerKeyAction(tx, op.ID, actor, key.ID, in.Action); err != nil {
+		return partnerCredential{}, err
+	}
+	key.present()
+	return key, nil
 }

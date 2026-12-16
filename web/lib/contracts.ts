@@ -15,7 +15,7 @@ export const ThemeSchema = z.object({
 });
 export type Theme = z.infer<typeof ThemeSchema>;
 export const BrandSchema = z.object({ id: ID, name: z.string(), api_base_url: z.string(), theme: ThemeSchema });
-export const OperatorSchema = z.object({ id: ID, name: z.string(), kind: z.enum(["platform", "oem", "channel"]), partner_api:z.boolean().optional(), brand_id: ID, lifecycle:z.string().optional(), contact_email: z.string().optional(), legal_name: z.string().optional(), theme: ThemeSchema.optional() });
+export const OperatorSchema = z.object({ id: ID, name: z.string(), kind: z.enum(["platform", "oem", "channel"]), partner_api:z.boolean().optional(), operation_api:z.boolean().optional(), brand_id: ID, lifecycle:z.string().optional(), contact_email: z.string().optional(), legal_name: z.string().optional(), theme: ThemeSchema.optional() });
 export const OperatorTransitionSchema=z.object({state:z.string(),brand_name:z.string(),takeover_id:ID,completed_at:z.string().optional()});
 export type Operator = z.infer<typeof OperatorSchema>;
 export const AvailabilitySchema = z.object({ capability: z.string(), enabled: z.boolean(), reason: z.string().optional(), next_action: z.string().optional() });

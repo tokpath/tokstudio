@@ -178,6 +178,7 @@ func (a *Application) operatorRoutes(r *gin.RouterGroup) {
 	r.POST("/public-model-batches", a.createPublicModelBatch)
 	r.GET("/model-pools", a.modelPools)
 	r.POST("/model-pools", a.saveModelPool)
+	r.POST("/model-group-content", a.editPoolContent)
 	r.GET("/model-pools/:poolId", a.modelPools)
 	r.DELETE("/model-pools/:poolId", a.deleteModelPool)
 	r.POST("/model-pools/:poolId/copy", a.copyModelPool)
@@ -213,6 +214,7 @@ func (a *Application) operatorRoutes(r *gin.RouterGroup) {
 	r.GET("/:resource", a.operatorResource)
 	r.POST("/:resource", a.operatorCommand)
 	r.POST("/:resource/:id/:action", a.operatorRowCommand)
+	r.POST("/exports/preview", a.previewExport)
 	r.GET("/exports/:id/download", a.downloadExport)
 }
 func permissionFor(resource string) string {

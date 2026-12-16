@@ -2,6 +2,7 @@
 
 [tokenhub.json](tokenhub.json) contains the OpenAPI 3.1 contract. All amounts are decimal strings. Model prices and customer balances use ATG. Orders and receipts also carry their original currency and amount.
 
+- [平台运营 API 接入手册](../../docs/product-spec/TokenHub平台运营API接入手册-v1.md)
 - [经营方管理 API 接入手册](../../docs/product-spec/TokenHub经营方管理API接入手册-v1.md)
 - [用户 API 接入手册](../../docs/product-spec/TokenHub用户API接入手册-v1.md)
 
@@ -9,12 +10,15 @@
 
 | Audience | Public endpoint | Credential |
 | --- | --- | --- |
+| Operations tool | `POST /api/admin/v1` | Per-workspace operations Key, issued by its owner in the staff console |
 | Direct platform channel | `POST /api/partner/v1` | Management Key in a Bearer header, method and params in the request body |
 | End user | `GET /v1/models`, `GET /v1/balance`, `GET /v1/usage` | Model Key for one pool |
 | Model client | `/v1/*` or `/v1beta/models/*` | Model Key in the header documented for that protocol |
 | Browser | `/api/v1/*` | Session cookie, same origin, CSRF token and UUID idempotency key on writes |
 
-The edge strips `/api` from browser and channel requests. The management server route is `/partner/v1`. Model traffic uses the public path unchanged. A channel can only manage its own customers. The partner wallet covers external issuance only. A model Key can use eligible customer ATG from all sources, subject to its own budget and scope.
+The edge strips `/api` from browser, channel and operations requests. Server routes are `/partner/v1` and `/admin/v1`. Model traffic uses the public path unchanged. A channel can only manage its own customers. The partner wallet covers external issuance only. A model Key can use eligible customer ATG from all sources, subject to its own budget and scope.
+
+Operations are limited to the management hostname or the standalone test host. The legacy channel alias does not apply. The RPC variants, permissions and examples use [one method registry](../internal/portal/adminspec/). Use `system.methods` and `system.describe` for the actual grants. Use a unique UUID per write, repeat the same key and body after a timeout, and reconcile an unconfirmed external action via its operation ID. The credential-management routes under `/v1/operators/{operatorId}/operation-keys` and owner-only invitation delivery require a staff session. They are unavailable to operations tools.
 
 The platform channel API uses the configured internal host. A legacy public hostname may also serve that channel while the migration setting is enabled. Replays on either host use the same identities and idempotency scope. Retail customers use their own brand. A contact email on a managed customer does not create login credentials.
 

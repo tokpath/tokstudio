@@ -1,6 +1,6 @@
 # TokenHub 平台运营 API 接入手册
 
-> **v1 接口设计稿，服务尚未开放。** 以下示例使用虚构的编号和数据。
+> **v1** · 本手册以测试站为例。示例编号、经营空间和金额均为虚构值。正式站须由负责人另行开通。
 
 平台运营 API 供获得授权的 AI 工具和自动化程序使用。**一把运营 Key 只代表一个经营空间，所有运营 Key 均由人工在后台管理。** 人工和工具读取同一份业务数据，遵守相同的归属、价格、库存、生效时间和通知规则。
 
@@ -12,8 +12,8 @@
 
 ### 在后台管理运营 Key
 
-1. 有权人员登录内部管理后台，进入要办理业务的经营空间，打开「组织与设置 → 平台运营 API」。
-2. 为工具填写名称，勾选允许的业务操作，创建运营 Key。当前空间自动绑定，之后不能改绑。同一个空间可为多个工具分别创建 Key。
+1. 经营空间负责人登录内部管理后台，进入要办理业务的经营空间，打开「组织与设置 → 平台运营 API」。
+2. 为工具填写名称，勾选允许的业务操作，创建运营 Key。建议保留默认的 `system.info`、`system.methods` 和 `system.describe` 三项，便于工具自行核对授权。当前空间自动绑定，之后不能改绑。同一个空间可为多个工具分别创建 Key。
 3. 创建或轮换成功时，后台只展示一次完整密钥。将它存入工具的凭据存储，避免写入对话、请求正文、日志或版本库。丢失时由有权人员在后台轮换。
 
 | 人工后台操作 | 结果 |
@@ -30,9 +30,9 @@
 | 环境 | 请求地址 |
 | --- | --- |
 | 测试 | `POST https://test.tokpath.com/api/admin/v1` |
-| 正式 | `POST https://inner.tokpath.com/api/admin/v1` |
+| 正式（单独启用后） | `POST https://inner.tokpath.com/api/admin/v1` |
 
-两个环境使用不同的凭据。以下示例从环境变量 `TOKENHUB_ADMIN_KEY` 读取测试站的**平台运营 Key**，首次连接先核实环境和所属空间。
+两个环境使用不同的凭据。请通过管理域名连接，`www.tokpath.com` 等零售站不接受运营 Key。以下示例从环境变量 `TOKENHUB_ADMIN_KEY` 读取测试站的**平台运营 Key**，首次连接先核实环境和所属空间。
 
 ```bash
 curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
@@ -72,6 +72,8 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 | `method` | 操作名，区分大小写。 |
 | `params` | 参数对象。无参数时传 `{}`，未知字段会报错。执行空间由 Key 确定。 |
 | `Idempotency-Key` | 实际写入和有外部副作用的操作各用一个新 UUID。同一操作超时重试时沿用同一把运营 Key 和原 UUID。查询和预览免填。 |
+| `params.task_ref` | 写入时可选。将多个步骤关联到同一个任务，例如 `release/2026-12-a`。只能用 1–100 位字母、数字或 `._:/-`。每步仍使用不同的幂等编号。 |
+| `params.allowed_affected_operator_ids` | 仅在方法的输入结构含此字段时使用。传入允许受影响的下游经营方 ID 数组，不能为空。它只会缩小操作范围。 |
 | `params.expected_version` | 按方法要求传入目标的当前版本。读取后若有人改过相同对象，重新查看差异。不同对象的版本不能互换。 |
 | `params.dry_run` | 支持预览的方法传 `true` 仅校验并返回影响，不写入业务数据、不发送通知、不发起付费调用。实际提交时省略或传 `false`。 |
 | `params.effective_at` | 需要预约生效时提供 UTC RFC 3339 时间。留空是否允许立即生效取决于当前业务状态。 |
@@ -80,13 +82,22 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 
 金额、ATG 数量、单价和倍率均用十进制字符串。写入目标用查询返回的稳定 ID。分组名、池名、邮箱、调用名可以辅助查找，同名时不可任取第一条。
 
-成功响应包含 `request_id` 和 `result`。`queued` 表示任务已入队，`scheduled` 表示已预约，`applied` 表示本步已生效，`unchanged` 表示目标已符合要求。核查客户实际可用状态时，用客户所属经营方的运营 Key 查询。
+JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写入会返回 `result.operation_id`，获授 `audit.get` 后可据此查办理记录和预约的生效结果。预览返回 `dry_run: true`，不产生可交付的业务编号。`queued` 表示任务已入队，`scheduled` 表示已预约，`applied` 表示本步已生效，`unchanged` 表示目标已符合要求。核查客户实际可用状态时，用客户所属经营方的运营 Key 查询。
 
 ### 让工具查找可用方法
 
 1. `system.info` 返回当前环境、工具名称、支持的语言和唯一绑定的经营空间。
 2. `system.methods` 只列当前 Key 可用的方法，支持按 `prefix` 筛选和游标分页。结果标明读写性质、是否支持预览、是否可能产生外部费用。
-3. `system.describe` 按方法名查看有权调用的方法，返回输入与输出结构、必填字段、枚举、数量限制、使用条件、示例和重试规则。
+3. `system.describe` 按方法名查询字段。用 `input.required`、`input.properties` 核对参数和限制，按 `version_source` 读取版本。查看 `example`、`output`、`errors` 和 `retry` 了解示例、响应、常见错误及重试规则。`paid: true` 表示该方法可能实际消耗供应商额度。
+4. 只授予方法清单中的写入项不一定能完成整项业务。例如，批量接入时同步新建供应商连接还需 `supplier.create`。使用 `price.setModel` 同时更改模板还需 `model.update`。请一并授予这些步骤需要的查询和核实权限。
+
+组合查询也会检查对应业务的授权。仅勾选 `overview.get` 时只提供工作台基础汇总。查询或导出经营报表，需要另授 `report.financial`。查询客户资料中的订单、用量、发票等分区需要分别授予相应列表方法。
+
+| `reference.list` 的 `purpose` | 需要同时授予 |
+| --- | --- |
+| `buyer`、`customer` | 分别为 `operator.list`、`customer.list` |
+| `supplier`、`model` | 分别为 `supplier.list`、`model.list` |
+| `recipient`、`invoice` | 分别为 `notice.announce`、`purchaseInvoice.list` |
 
 例如，用平台运营 Key 查看整池授权所需的字段。
 
@@ -146,7 +157,9 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 | 核对价格 | `price.get` 查看已含倍率的实际 ATG 单价、单位、上下文档位、计费模板、价格来源和生效计划。新模型缺少可靠报价时明确报告，禁止猜价。 |
 | 检查发布范围 | `model.check` 核实具体模型，`pool.check` 核实整池。对已授权、已上架的池新增可用模型，原有经营方也可能直接获得该模型。 |
 
-平台统一设价。调整池倍率时保留单独定价的模型。需要改回跟随时明确指定模型。若任务只允许影响一个 OEM，而共享池的价格或成员变更会波及其他经营方，先返回影响清单，保留共享池原配置。
+平台统一设价。调整池倍率时保留单独定价的模型。需要改回跟随时明确指定模型。若任务只允许影响指定 OEM，预览和正式提交都传 `allowed_affected_operator_ids`。省略时允许影响全部关联方。检查范围包括已生效与已预约的授权，以及下游经营方。共享价格、成员和线路的调整若超出范围，整笔拒绝，不会只调整共享池的一部分。
+
+核对 `impact.affected_operator_count` 和可见的 `impact.affected_operator_ids`。未获经营方查询权限时不会披露其他经营方的身份。预约变更生效前会复查影响范围。请通过 `audit.get` 核实最终结果。
 
 例如，预览某池的跟随倍率调至 0.75。这里的版本取自池的定价记录。预览应列出调价前后各计费项的实际单价、保留单独定价的模型、缺少报价的模型及受影响的经营范围。
 
@@ -156,6 +169,7 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
   "params": {
     "pool_id": "00000000-0000-4000-8000-000000000201",
     "multiplier": "0.75",
+    "allowed_affected_operator_ids": ["00000000-0000-4000-8000-000000000102"],
     "expected_version": 3,
     "effective_at": "2030-01-01T00:00:00Z",
     "dry_run": true
@@ -180,11 +194,11 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 }
 ```
 
-`buyer_id` 是收到授权的直属下级。`expected_version` 取该池对该下级的授权版本。核对预览后，使用同一把平台运营 Key，去掉 `dry_run`，带上本次授权的 `Idempotency-Key` 正式提交。其他下级的授权保持原样。
+`buyer_id` 是收到授权的直属下级。`expected_version` 取该池对该下级的授权版本，首次为 0，此后从 `pool.get` 指定 `buyer_id` 的返回值 `authorization.version` 读取。核对预览后，使用同一把平台运营 Key，去掉 `dry_run`，带上本次授权的 `Idempotency-Key` 正式提交。其他下级的授权保持原样。
 
 ### 3. OEM 在本空间上架
 
-**这一步使用目标 OEM 的运营 Key。** 先调 `system.info`，确认 `result.operator.id` 与上一步的 `buyer_id` 一致。再调 `pool.get` 确认上级授权已生效，检查当前上架状态、`listing_version` 和待生效计划。已上架且无需调整时跳过。示例为首次上架，版本为 0，没有预约。
+**这一步使用目标 OEM 的运营 Key。** 先调 `system.info`，确认 `result.operator.id` 与上一步的 `buyer_id` 一致。再调 `pool.get` 确认上级授权已生效，检查当前上架状态、`listing.version` 和待生效计划。已上架且无需调整时跳过。示例为首次上架，版本为 0，没有预约。
 
 ```json
 {
@@ -192,7 +206,8 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
   "params": {
     "pool_id": "00000000-0000-4000-8000-000000000201",
     "enabled": true,
-    "expected_version": 0
+    "expected_version": 0,
+    "task_ref": "release/2026-12-a"
   }
 }
 ```
@@ -200,7 +215,7 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 ```json
 {
   "request_id": "00000000-0000-4000-8000-000000000003",
-  "result": {"status": "applied", "listing_enabled": true, "listing_version": 1}
+  "result": {"status": "applied", "operation_id": "00000000-0000-4000-8000-000000000302", "listing_enabled": true, "listing_version": 1}
 }
 ```
 
@@ -357,15 +372,15 @@ curl -sS --fail-with-body -X POST 'https://test.tokpath.com/api/admin/v1' \
 ```json
 {
   "request_id": "00000000-0000-4000-8000-000000000006",
-  "result": {"kind": "requests", "record_count": 1286, "over_limit": false, "can_export": true}
+  "result": {"kind": "requests", "record_count": 1286, "row_count": 1286, "limit": 100000, "over_limit": false, "can_export": true}
 }
 ```
 
-明细类型包括 `orders`、`payments`、`requests`、`procurement`、`ledger`，由经营空间及权限决定可选项。明细为零时无需生成文件。超过 10 万条时 `over_limit` 为 `true`，请缩短期间。预览不创建导出任务。
+明细类型包括 `orders`、`payments`、`requests`、`procurement`、`ledger`，由经营空间及权限决定可选项。查询区间最长 366 天。明细为零时不能生成文件。CSV 预计超过 10 万行时 `over_limit` 为 `true`，请缩短期间。此时计数可能在确认超限后停止，不能用作精确总数。预览不创建导出任务。
 
-经营报表使用 `financial`，支持 `filter` 中的 `subject_id`、`pool_id`、`model_id`、`currency`、`provider`。预览分别列出调用次数、收支明细数量等。即使当期没有交易，仍可导出库存和客户等汇总。原币收支分币种统计。
+经营报表使用 `financial`，支持 `filter` 中的 `subject_id`、`pool_id`、`model_id`、`currency`、`provider`。`request_count` 是调用次数，`movement_count` 是收支明细数，`record_count` 是两项之和。`row_count` 是含汇总的预计 CSV 数据行数。即使当期没有交易，仍可导出库存和客户等汇总。原币收支分币种统计。
 
-用相同的期间和筛选条件提交 `export.create`，按返回的任务 ID 查询 `export.get`。文件就绪后用 `export.download` 下载，最终 CSV 数据行数以任务的 `row_count` 为准，不含表头。
+用相同的期间和筛选条件提交 `export.create`，按返回的任务 ID 查询 `export.get`。文件就绪后用 `export.download` 下载，预览不会锁定数据。若生成前发生补录，最终 CSV 数据行数以任务的 `row_count` 为准，不含表头。文件有效期为申请后 24 小时。下载时会再次核对申请者、原工具权限和经营范围。
 
 ## 方法索引
 
@@ -375,24 +390,24 @@ v1 共 **164 个方法**。当前 Key 能调用哪些方法由所属空间、业
 
 | 任务 | 方法 |
 | --- | --- |
-| 当前身份、空间、方法及字段说明 | `system.info` · `system.methods` · `system.describe` |
-| 工作台、查找业务对象、操作记录 | `overview.get` · `reference.list` · `audit.list` · `audit.get` |
+| 当前身份、空间、方法及字段说明 <!-- M001-M003 --> | `system.info` · `system.methods` · `system.describe` |
+| 工作台、查找业务对象、操作记录 <!-- M004-M007 --> | `overview.get` · `reference.list` · `audit.list` · `audit.get` |
 
 ### 模型与技术运营（58）
 
 | 任务 | 方法 |
 | --- | --- |
-| 外部数据同步，分别管理 Bifrost 和 models.dev | `source.list` · `source.sync` · `source.setInterval` · `directory.list` · `directory.get` |
-| 查询和配置供应商连接、更新密钥、发现模型、实际验证 | `supplier.list` · `supplier.get` · `supplier.create` · `supplier.update` · `supplier.discover` · `supplier.verify` |
-| 核对并删除连接和关联资源 | `supplier.previewDelete` · `supplier.delete` |
-| 供应商模型及能力 | `supplierModel.list` · `supplierModel.get` · `supplierModel.save` · `supplierModel.batchSave` |
-| 分组、原名和翻译 | `group.list` · `group.get` · `group.create` · `group.rename` · `group.updateNames` · `group.batchUpdateNames` |
-| 模型池、分组归属、转发方式及简介 | `pool.list` · `pool.get` · `pool.create` · `pool.update` · `pool.copy` · `pool.delete` · `pool.updateDescriptions` · `pool.batchUpdateDescriptions` |
-| 公开模型、能力、启停、归档和恢复 | `model.list` · `model.get` · `model.batchCreate` · `model.update` · `model.setEnabled` · `model.archive` · `model.restore` |
-| 路由、策略及可用性 | `route.list` · `route.get` · `route.save` · `model.check` · `pool.check` |
-| 调用价格、模板、上下文档位及倍率 | `price.list` · `price.get` · `price.setPoolMultiplier` · `price.setModel` · `price.followPool` |
-| 按池授权、撤销、上架及下架 | `pool.setAuthorization` · `pool.batchSetAuthorization` · `pool.setListing` · `pool.batchSetListing` |
-| 调用、扣费冲正和异常任务 | `request.list` · `request.get` · `request.correctCharge` · `job.list` · `job.get` · `job.redrive` |
+| 外部数据同步，分别管理 Bifrost 和 models.dev <!-- M016-M020 --> | `source.list` · `source.sync` · `source.setInterval` · `directory.list` · `directory.get` |
+| 查询和配置供应商连接、更新密钥、发现模型、实际验证 <!-- M021-M026 --> | `supplier.list` · `supplier.get` · `supplier.create` · `supplier.update` · `supplier.discover` · `supplier.verify` |
+| 核对并删除连接和关联资源 <!-- M027-M028 --> | `supplier.previewDelete` · `supplier.delete` |
+| 供应商模型及能力 <!-- M029-M032 --> | `supplierModel.list` · `supplierModel.get` · `supplierModel.save` · `supplierModel.batchSave` |
+| 分组、原名和翻译 <!-- M033-M038 --> | `group.list` · `group.get` · `group.create` · `group.rename` · `group.updateNames` · `group.batchUpdateNames` |
+| 模型池、分组归属、转发方式及简介 <!-- M039-M046 --> | `pool.list` · `pool.get` · `pool.create` · `pool.update` · `pool.copy` · `pool.delete` · `pool.updateDescriptions` · `pool.batchUpdateDescriptions` |
+| 公开模型、能力、启停、归档和恢复 <!-- M047-M053 --> | `model.list` · `model.get` · `model.batchCreate` · `model.update` · `model.setEnabled` · `model.archive` · `model.restore` |
+| 路由、策略及可用性 <!-- M054-M058 --> | `route.list` · `route.get` · `route.save` · `model.check` · `pool.check` |
+| 调用价格、模板、上下文档位及倍率 <!-- M059-M063 --> | `price.list` · `price.get` · `price.setPoolMultiplier` · `price.setModel` · `price.followPool` |
+| 按池授权、撤销、上架及下架 <!-- M064-M067 --> | `pool.setAuthorization` · `pool.batchSetAuthorization` · `pool.setListing` · `pool.batchSetListing` |
+| 调用、扣费冲正和异常任务 <!-- M068-M073 --> | `request.list` · `request.get` · `request.correctCharge` · `job.list` · `job.get` · `job.redrive` |
 
 批量授权的 `targets` 逐项指定 `pool_id`、`buyer_id` 和 `expected_version`。批量上架只处理当前 Key 所属空间，目标项只传 `pool_id` 和 `expected_version`。两者均明确传入 `enabled`。同一批次先全部校验，任一项无效则整批不写，并按目标标明错误或未执行原因。预览后正式提交仍会重新校验。复制模型池可复用池内模型和路由，价格、授权和上架需分别核对。
 
@@ -400,47 +415,51 @@ v1 共 **164 个方法**。当前 Key 能调用哪些方法由所属空间、业
 
 | 任务 | 方法 |
 | --- | --- |
-| 搜索客户、客户工作台、直属邀请入口 | `customer.list` · `customer.get` · `customer.invitation` |
-| 赠送与服务补偿 | `gift.list` · `gift.issue` |
-| 平台直属渠道负责人管理本渠道的经营方管理 Key | `partnerKey.list` · `partnerKey.create` · `partnerKey.rotate` · `partnerKey.revoke` |
-| 订单、收款登记、异常补交付或结案 | `order.list` · `order.get` · `receipt.register` · `receipt.exceptions` · `receipt.supplement` · `receipt.resolve` |
-| 库存、采购入库、对下供货与冲正 | `inventory.get` · `supply.incoming` · `supply.list` · `supply.register` · `supply.proof` · `supply.reverse` |
-| 收款方式、币种、阶梯折扣、提现起点及试算 | `sales.get` · `sales.save` · `sales.quote` |
-| 佣金提现申请、收款资料和办理 | `payout.list` · `payout.destination` · `payout.decide` |
-| 客户及下级发票、开票说明 | `invoice.list` · `invoice.get` · `invoice.setInstructions` · `invoice.issue` · `invoice.reject` · `invoice.void` |
-| 我方收票、申请、重开 | `purchaseInvoice.list` · `purchaseInvoice.request` · `purchaseInvoice.requestReplacement` |
-| 票据附件、私有凭证 | `invoiceFile.list` · `invoiceFile.upload` · `invoiceFile.download` · `invoiceFile.delete` · `evidence.upload` · `evidence.download` |
-| 资产账户、记账流水、历史单据 | `ledger.accounts` · `ledger.journals` · `history.list` |
+| 搜索客户、客户工作台、直属邀请入口 <!-- M074-M076 --> | `customer.list` · `customer.get` · `customer.invitation` |
+| 赠送与服务补偿 <!-- M077-M078 --> | `gift.list` · `gift.issue` |
+| 平台直属渠道负责人管理本渠道的经营方管理 Key <!-- M079-M082 --> | `partnerKey.list` · `partnerKey.create` · `partnerKey.rotate` · `partnerKey.revoke` |
+| 订单、收款登记、异常补交付或结案 <!-- M083-M088 --> | `order.list` · `order.get` · `receipt.register` · `receipt.exceptions` · `receipt.supplement` · `receipt.resolve` |
+| 库存、采购入库、对下供货与冲正 <!-- M089-M094 --> | `inventory.get` · `supply.incoming` · `supply.list` · `supply.register` · `supply.proof` · `supply.reverse` |
+| 收款方式、币种、阶梯折扣、提现起点及试算 <!-- M095-M097 --> | `sales.get` · `sales.save` · `sales.quote` |
+| 佣金提现申请、收款资料和办理 <!-- M098-M100 --> | `payout.list` · `payout.destination` · `payout.decide` |
+| 客户及下级发票、开票说明 <!-- M101-M106 --> | `invoice.list` · `invoice.get` · `invoice.setInstructions` · `invoice.issue` · `invoice.reject` · `invoice.void` |
+| 我方收票、申请、重开 <!-- M107-M109 --> | `purchaseInvoice.list` · `purchaseInvoice.request` · `purchaseInvoice.requestReplacement` |
+| 票据附件、私有凭证 <!-- M110-M115 --> | `invoiceFile.list` · `invoiceFile.upload` · `invoiceFile.download` · `invoiceFile.delete` · `evidence.upload` · `evidence.download` |
+| 资产账户、记账流水、历史单据 <!-- M116-M118 --> | `ledger.accounts` · `ledger.journals` · `history.list` |
 
-以上 `partnerKey` 系列方法只管理直属渠道调用[经营方管理 API](TokenHub经营方管理API接入手册-v1.md) 的凭据。这些凭据不能调用平台运营 API，也不能用来创建运营 Key。
+以上 `partnerKey` 系列方法只管理直属渠道调用[经营方管理 API](TokenHub经营方管理API接入手册-v1.md) 的凭据。这些凭据不能调用平台运营 API，也不能用来创建运营 Key。`partnerKey.create` 或 `partnerKey.rotate` 首次成功时返回一次 `secret`。丢失时重新轮换，不要通过重复提交找回明文。
 
 ### 推广与经营分析（16）
 
 | 任务 | 方法 |
 | --- | --- |
-| 邀请奖励、KOL 门槛、分佣规则及客户推广资格 | `promotion.getPolicy` · `promotion.setPolicy` · `promotion.grantKOL` · `promotion.setStatus` |
-| 活动与佣金查询 | `campaign.list` · `commission.list` |
-| 经营报表、原币收支和调用统计 | `report.summary` · `report.financial` |
-| 供应商实际成本登记和更正 | `supplierCost.list` · `supplierCost.register` · `supplierCost.update` |
-| 导出数量预览、生成、查进度和下载 | `export.preview` · `export.create` · `export.list` · `export.get` · `export.download` |
+| 邀请奖励、KOL 门槛、分佣规则及客户推广资格 <!-- M119-M122 --> | `promotion.getPolicy` · `promotion.setPolicy` · `promotion.grantKOL` · `promotion.setStatus` |
+| 活动与佣金查询 <!-- M123-M124 --> | `campaign.list` · `commission.list` |
+| 经营报表、原币收支和调用统计 <!-- M125-M126 --> | `report.summary` · `report.financial` |
+| 供应商实际成本登记和更正 <!-- M127-M129 --> | `supplierCost.list` · `supplierCost.register` · `supplierCost.update` |
+| 导出数量预览、生成、查进度和下载 <!-- M130-M134 --> | `export.preview` · `export.create` · `export.list` · `export.get` · `export.download` |
 
 ### 组织与设置（38）
 
 | 任务 | 方法 |
 | --- | --- |
-| 下级经营方、开通或邀请首位负责人 | `operator.list` · `operator.get` · `operator.create` · `operator.inviteOwner` |
-| 人员和权限、营业设置 | `staff.list` · `staff.invite` · `staff.setMembership` · `business.get` · `business.set` |
-| 品牌或渠道外观、Logo | `appearance.get` · `appearance.save` · `appearance.uploadLogo` · `appearance.downloadLogo` |
-| 品牌域名 | `domain.list` · `domain.register` · `domain.verify` · `domain.enable` · `domain.disable` |
-| 合作合同 | `contract.list` · `contract.upload` · `contract.download` |
-| 停业、退出和客户接管 | `exit.notify` · `takeover.list` · `takeover.begin` · `takeover.refresh` · `takeover.execute` · `takeover.cancel` |
-| 业务限制与调整 | `restriction.list` · `restriction.create` · `restriction.update` |
-| 站内通知、未读统计及发送 | `notice.list` · `notice.unreadCount` · `notice.read` · `notice.readAll` · `notice.announce` |
-| 邮件服务、发送测试邮件 | `mail.get` · `mail.configure` · `mail.test` |
+| 下级经营方、开通或邀请首位负责人 <!-- M135-M138 --> | `operator.list` · `operator.get` · `operator.create` · `operator.inviteOwner` |
+| 人员和权限、营业设置 <!-- M139-M143 --> | `staff.list` · `staff.invite` · `staff.setMembership` · `business.get` · `business.set` |
+| 品牌或渠道外观、Logo <!-- M144-M147 --> | `appearance.get` · `appearance.save` · `appearance.uploadLogo` · `appearance.downloadLogo` |
+| 品牌域名 <!-- M148-M152 --> | `domain.list` · `domain.register` · `domain.verify` · `domain.enable` · `domain.disable` |
+| 合作合同 <!-- M153-M155 --> | `contract.list` · `contract.upload` · `contract.download` |
+| 停业、退出和客户接管 <!-- M156-M161 --> | `exit.notify` · `takeover.list` · `takeover.begin` · `takeover.refresh` · `takeover.execute` · `takeover.cancel` |
+| 业务限制与调整 <!-- M162-M164 --> | `restriction.list` · `restriction.create` · `restriction.update` |
+| 站内通知、未读统计及发送 <!-- M165-M169 --> | `notice.list` · `notice.unreadCount` · `notice.read` · `notice.readAll` · `notice.announce` |
+| 邮件服务、发送测试邮件 <!-- M170-M172 --> | `mail.get` · `mail.configure` · `mail.test` |
 
-上传文件时沿用同一地址，使用 `multipart/form-data`，`request` 字段放完整 JSON 请求，`file` 字段放原始文件。下载成功返回文件流和 `X-Request-ID`，失败返回 JSON。私有内容只在有对应单据和附件权限时可读。
+首管与员工邀请传 `delivery_mode: "manual"` 时，人工交付资料仅由原签发人在后台领取一次。不要向工具索要员工密码、登录链接或任何运营 Key。
+
+上传文件时沿用同一地址，使用 `multipart/form-data`，`request` 字段放完整 JSON 请求，`file` 字段放原始文件。每次一份，文件最多 10 MiB，具体类型和大小还须符合业务限制。`supply.register` 不附凭证时也能用 JSON 提交。下载成功返回文件流和 `X-Request-ID`，失败返回 JSON。私有内容只在有对应单据和附件权限时可读。
 
 ## 异常与重试
+
+按返回的 `error.code` 和 `retryable` 判断，勿依赖显示语言或提示文案。`details` 可为空。遇到 `details.operation_id` 时先查询操作记录。普通 JSON 请求体不超过 2 MiB。同一把 Key 每分钟可查询 600 次、一般写入 240 次、外部请求或上传 60 次、付费探测 20 次、提交导出 15 次。各类独立计数，遇到 429 按 `Retry-After` 的秒数等待。
 
 ```json
 {
@@ -464,6 +483,10 @@ v1 共 **164 个方法**。当前 Key 能调用哪些方法由所属空间、业
 | 409 | `supplier_connection_delete_preview_changed` | 密钥或关联配置变化，重新预览后核对影响。 |
 | 409 | `supplier_connection_delete_in_use` | 请求或视频结果仍依赖该密钥，处理完毕后再预览。 |
 | 409 | `insufficient_sales_capacity` | 本方可售库存不足，核对库存和预留。 |
-| 429 / 503 | `rate_limited` / `service_unavailable` | 仅对允许重试的结果退避重试，遵循返回的等待时间。 |
+| 409 | `impact_out_of_scope` / `impact_unconfirmed` | 涉及未获本次许可的其他经营方，或无法核实影响。先查清关系，保留原配置。 |
+| 409 | `operation_unconfirmed` | 外部操作可能已执行。先用原操作编号和外部记录核实，禁止自动重新发起。 |
+| 409 / 400 | `empty_export` / `range_too_large` | 核对期间和筛选条件，必要时拆分导出。 |
+| 400 / 409 | `effective_time_required` / `advance_notice_required` | 前者需要预约生效时间，后者表示通知暂时无法安排。核实计划后再提交。 |
+| 429 / 503 | `rate_limited` / `temporary_storage_unavailable` | 仅对允许重试的结果退避重试，遵循返回的等待时间。 |
 
 发生超时或网络中断，保留原运营 Key、方法、参数和幂等编号，按错误提示查询或重试。不要改用另一把 Key 或新编号重复发放、登记、扣费或发起供应商验证。如果原 Key 已经轮换，使用轮换后的新密钥和原幂等编号，系统仍按同一把 Key 识别。若 Key 已停用或撤销，由有权人员在后台查明办理结果。确认原操作未成功且决定更改内容时，才为新操作生成新编号。

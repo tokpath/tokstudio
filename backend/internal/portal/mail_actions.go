@@ -64,9 +64,8 @@ func (a *Application) testMail(c *gin.Context) {
 	raw, err := a.command(c, "mail-test:"+op.ID+":"+actor, in, func(tx *gorm.DB) (any, error) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 8*time.Second)
 		defer cancel()
-		message := mail.Message{ID: uuid.NewString(), BrandID: op.BrandID, Brand: brand.Name, To: subject(c).Staff.Email, Subject: httpx.LocalizedText(locale, "邮件服务测试"), Text: httpx.LocalizedText(locale, "这是一封测试邮件。收到此邮件，说明当前品牌的邮件服务已能向你的邮箱发送邮件。")}
-		if err := a.Mail.Send(ctx, message); err != nil {
-			return nil, &testMailSendError{cause: err}
+		if err := a.sendMailCheck(ctx, op, brand.Name, subject(c).Staff.Email, locale, uuid.NewString()); err != nil {
+			return nil, err
 		}
 		return gin.H{"id": op.ID, "status": "accepted", "message": "邮件服务器已接受测试邮件，请到当前账号邮箱查收（也请检查垃圾邮件）。"}, nil
 	})
@@ -80,4 +79,12 @@ func (a *Application) testMail(c *gin.Context) {
 		return
 	}
 	jsonResponse(c, raw, nil)
+}
+
+func (a *Application) sendMailCheck(ctx context.Context, op organization.Operator, name, recipient, locale, id string) error {
+	message := mail.Message{ID: id, BrandID: op.BrandID, Brand: name, To: recipient, Subject: httpx.LocalizedText(locale, "邮件服务测试"), Text: httpx.LocalizedText(locale, "这是一封测试邮件。收到此邮件，说明当前品牌的邮件服务已能向你的邮箱发送邮件。")}
+	if err := a.Mail.Send(ctx, message); err != nil {
+		return &testMailSendError{cause: err}
+	}
+	return nil
 }

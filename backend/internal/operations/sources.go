@@ -87,19 +87,19 @@ func (d DomainSource) Export(ctx context.Context, tx *gorm.DB, operator string, 
 	}
 	switch q.Kind {
 	case "ledger":
-		rows, e := d.Ledger.OperationalEntries(ctx, tx, operator, "", q.From, q.To, 100001)
+		rows, e := d.Ledger.OperationalEntries(ctx, tx, operator, "", q.From, q.To, MaxExportRows+1)
 		if e != nil {
 			return nil, e
 		}
 		return jsonRows(rows)
 	case "requests":
-		rows, e := d.Usage.OperationalRequests(ctx, tx, operator, "", q.From, q.To, 100001)
+		rows, e := d.Usage.OperationalRequests(ctx, tx, operator, "", q.From, q.To, MaxExportRows+1)
 		if e != nil {
 			return nil, e
 		}
 		return jsonRows(rows)
 	case "financial":
-		report, e := d.FinancialReport(ctx, tx, operator, q.From, q.To, q.Filter, 0, 100000)
+		report, e := d.FinancialReport(ctx, tx, operator, q.From, q.To, q.Filter, 0, MaxExportRows)
 		if e != nil {
 			return nil, e
 		}

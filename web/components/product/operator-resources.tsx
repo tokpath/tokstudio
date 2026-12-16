@@ -1,4 +1,5 @@
 "use client";
+import { ExternalSources } from "./external-sources";
 import { recordPickerEvent } from "./record-picker";
 import { SettingHistory } from "./setting-history";
 import { MailTestButton } from "./mail-test";
@@ -131,7 +132,7 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
     ...resourcePageQuery(operatorID, resource, filters, viewer, record),
     enabled: canRead && appliedLocation !== "" && appliedLocation === loadedLocation,
     refetchInterval: query => {
-      if (resourceName === "bifrost") return query.state.data?.items.some(row => row.values.sync_requested === true) ? 3000 : false;
+      if (resourceName === "bifrost") return query.state.dataUpdateCount < 40 && query.state.data?.items.some(row => row.values.sync_requested === true) ? 3000 : false;
       return ["domains", "jobs"].includes(resourceName) ? 15_000 : false;
     },
   });
@@ -205,7 +206,7 @@ export function ResourceScreen({ operatorID, resource, customer = false, embedde
       </div>}
       {serverSearch && <p id={searchDescription} className="mt-2 text-xs leading-6 text-ink-mute">{t("在当前权限范围内检索记录，结果按当前列表规则分页。")}</p>}
     </form></div> : undefined} />
-    {!supplierModels && !["business-status","branding","channel-themes","domains"].includes(resourceName) && pagination}
+    {!supplierModels && !["business-status","branding","channel-themes","domains","bifrost"].includes(resourceName) && pagination}
   </>;
 }
 
@@ -366,7 +367,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
   if (resourceName === "business-status" && operatorID) return <>{!embedded && <Heading title={page.title} description={page.description} />}<BusinessSettings operatorID={operatorID} row={page.items[0]} /></>;
   return <>
     {!embedded && <Heading title={page.title === resourceName ? resourceLabel(resourceName) : page.title} description={page.description} />}
-    {page.summary && resourceName !== "invoices" && <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{page.summary.map((item, index) => <div key={index}>{resourceName === "procurement-invoices" ? <Card><p className="font-medium">{item.label}</p><p className="mt-2 text-sm leading-6 text-ink-secondary">{t(item.value)}</p>{item.detail && <p className="mt-2 text-sm leading-6">{t(item.detail)}</p>}</Card> : <Stat {...item} detail={undefined} help={item.detail} />}</div>)}
+    {page.summary && resourceName !== "bifrost" && resourceName !== "invoices" && <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{page.summary.map((item, index) => <div key={index}>{resourceName === "procurement-invoices" ? <Card><p className="font-medium">{item.label}</p><p className="mt-2 text-sm leading-6 text-ink-secondary">{t(item.value)}</p>{item.detail && <p className="mt-2 text-sm leading-6">{t(item.detail)}</p>}</Card> : <Stat {...item} detail={undefined} help={item.detail} />}</div>)}
     </div>}
     {page.availability?.filter(item => !item.enabled).map(item => <div key={item.capability} className="mb-4">
       <Notice>{t(item.reason || "相应业务暂未开放")}{item.next_action && <p>{t(item.next_action)}
@@ -387,7 +388,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     </div>}
     {actionsOnly ? <div className="flex flex-wrap gap-2">{rows.flatMap(row => rowOperations(row).map(operation => <Button key={`${row.id}:${operation.name}`} type="button" variant="outline" onClick={() => setSelection({ operation, row })}>{t(operation.label)}
     </Button>))}
-    </div> : ["branding","channel-themes","domains"].includes(resourceName) ? <div className="space-y-5">{rows.map(row => resourceName === "domains" ? <DomainCard key={row.id} row={row} verify={page.row_operations.find(operation=>operation.name==="verify"&&canOperate(operation))}>{actions(row)}</DomainCard> : <AppearanceCard key={row.id} row={row}>{actions(row)}</AppearanceCard>)}{!rows.length && <Empty>{t("尚未登记域名。")}</Empty>}</div> : resourceName === "providers" ? <div className="space-y-10">
+    </div> : resourceName==="bifrost" ? <ExternalSources page={page} actions={rowOperations} open={selectOperation}/> : ["branding","channel-themes","domains"].includes(resourceName) ? <div className="space-y-5">{rows.map(row => resourceName === "domains" ? <DomainCard key={row.id} row={row} verify={page.row_operations.find(operation=>operation.name==="verify"&&canOperate(operation))}>{actions(row)}</DomainCard> : <AppearanceCard key={row.id} row={row}>{actions(row)}</AppearanceCard>)}{!rows.length && <Empty>{t("尚未登记域名。")}</Empty>}</div> : resourceName === "providers" ? <div className="space-y-10">
       {([
         ["credential", "供应商密钥", "密钥加密保存，页面不再显示原文。更换时留空表示继续用原来的密钥。"],
         ["supplier_model", "供应商模型", "核对供应商地址、协议和实际调用名。"],

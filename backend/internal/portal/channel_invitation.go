@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"context"
 	"net/url"
 
 	"github.com/gin-gonic/gin"
@@ -16,23 +17,29 @@ func (a *Application) channelCustomerInvitation(c *gin.Context) {
 		fail(c, 404, "not_found", "此入口仅用于渠道客户邀请", false)
 		return
 	}
-	ctx := c.Request.Context()
-	code, enabled, err := a.Organization.ChannelInvite(ctx, nil, actor, op.ID)
+	out, err := a.channelInviteInfo(c.Request.Context(), op, actor)
 	if err != nil {
 		handleError(c, err)
 		return
 	}
+	c.Header("Cache-Control", "private, no-store")
+	c.JSON(200, out)
+}
+func (a *Application) channelInviteInfo(ctx context.Context, op organization.Operator, actor string) (gin.H, error) {
+
+	code, enabled, err := a.Organization.ChannelInvite(ctx, nil, actor, op.ID)
+	if err != nil {
+		return nil, err
+	}
 	brand, err := a.Organization.GetBrand(ctx, nil, op.BrandID)
 	if err != nil {
-		handleError(c, err)
-		return
+		return nil, err
 	}
 	link := ""
 	if endpoint := a.brandAPIEndpoint(ctx, op.BrandID); endpoint != "" {
 		u, err := url.Parse(endpoint)
 		if err != nil {
-			handleError(c, err)
-			return
+			return nil, err
 		}
 		u.Path, u.RawPath, u.RawQuery, u.Fragment = "/register", "", url.Values{"invite": {code}}.Encode(), ""
 		link = u.String()
@@ -41,11 +48,9 @@ func (a *Application) channelCustomerInvitation(c *gin.Context) {
 	if enabled && link != "" {
 		err := a.Organization.RequireBusiness(ctx, nil, op.ID, organization.Registration)
 		if err != nil && !businessUnavailable(err) {
-			handleError(c, err)
-			return
+			return nil, err
 		}
 		registrationOpen = err == nil
 	}
-	c.Header("Cache-Control", "private, no-store")
-	c.JSON(200, gin.H{"invite_code": code, "invite_url": link, "brand_name": brand.Name, "enabled": enabled, "registration_open": registrationOpen})
+	return gin.H{"invite_code": code, "invite_url": link, "brand_name": brand.Name, "enabled": enabled, "registration_open": registrationOpen}, nil
 }

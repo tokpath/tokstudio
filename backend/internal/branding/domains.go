@@ -101,9 +101,16 @@ func (s *Service) GetDomain(ctx context.Context, tx *gorm.DB, actorID, domainID 
 // Verification never grants business access. Ownership is persisted before TLS
 // provisioning so Caddy may obtain the first certificate for this hostname.
 func (s *Service) VerifyDomain(ctx context.Context, actorID, domainID string, verifier DomainVerifier) (Domain, error) {
+	return s.VerifyDomainRevision(ctx, actorID, domainID, 0, verifier)
+}
+
+func (s *Service) VerifyDomainRevision(ctx context.Context, actorID, domainID string, version int64, verifier DomainVerifier) (Domain, error) {
 	observed, err := s.GetDomain(ctx, nil, actorID, domainID)
 	if err != nil {
 		return Domain{}, err
+	}
+	if version > 0 && version != observed.Version {
+		return Domain{}, ErrConflict
 	}
 	return s.verifyDomain(ctx, actorID, observed, verifier)
 }

@@ -54,6 +54,7 @@ type Service struct {
 	ProcurementInvoices ProcurementInvoiceSource
 	InvoiceStore        objectstore.BlobStore
 	ExportStore         objectstore.BlobStore
+	VerifyExportTool    func(context.Context, *gorm.DB, Export) error
 	Results             ResultRetention
 	Restrictions        RestrictionReviewDirectory
 }

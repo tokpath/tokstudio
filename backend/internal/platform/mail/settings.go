@@ -20,6 +20,7 @@ var migrationFS embed.FS
 
 var ErrUnavailable = errors.New("SMTP is unavailable")
 var ErrSettings = errors.New("invalid mail settings")
+var ErrVersion = errors.New("mail settings changed")
 var ErrCredentialRequired = errors.New("SMTP endpoint or account changed; enter its password again")
 
 func Available(sender Sender) bool {
@@ -66,6 +67,7 @@ func (s *Service) SetSender(sender Sender) { s.override = sender }
 func Migrations() (string, fs.FS)          { sub, _ := fs.Sub(migrationFS, "migrate"); return "mail", sub }
 
 type SettingsView struct {
+	Version     int64      `json:"version"`
 	Mode        string     `json:"mode"`
 	Inherited   bool       `json:"inherited"`
 	Enabled     bool       `json:"enabled"`
@@ -81,15 +83,16 @@ type SettingsView struct {
 	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
 }
 type SettingsInput struct {
-	Mode     string  `json:"mode"`
-	Enabled  bool    `json:"enabled"`
-	Host     string  `json:"host"`
-	Port     int     `json:"port"`
-	Username string  `json:"username"`
-	Password *string `json:"password,omitempty"`
-	From     string  `json:"from"`
-	FromName string  `json:"from_name"`
-	Security string  `json:"security"`
+	ExpectedVersion *int64  `json:"expected_version,omitempty"`
+	Mode            string  `json:"mode"`
+	Enabled         bool    `json:"enabled"`
+	Host            string  `json:"host"`
+	Port            int     `json:"port"`
+	Username        string  `json:"username"`
+	Password        *string `json:"password,omitempty"`
+	From            string  `json:"from"`
+	FromName        string  `json:"from_name"`
+	Security        string  `json:"security"`
 }
 
 func (s *Service) settingsID(brandID string) string {
@@ -159,7 +162,18 @@ func (s *Service) SettingsForBrand(ctx context.Context, brandID string) (*Settin
 		view.Host, view.Username, view.Security = "", "", ""
 		view.Port, view.PasswordSet, view.UpdatedAt = 0, false, nil
 	}
+	if view.UpdatedAt != nil {
+		view.Version = view.UpdatedAt.UnixMicro()
+	}
 	return view, nil
+}
+
+// InTransaction binds changes and reads to a caller's unit of work. It
+// preserves fallback configuration without mutating the delivery service.
+func (s *Service) InTransaction(tx *gorm.DB) *Service {
+	copy := *s
+	copy.db = tx
+	return &copy
 }
 func (s *Service) Update(ctx context.Context, in SettingsInput) (*SettingsView, error) {
 	return s.UpdateForBrand(ctx, in, "")
@@ -175,6 +189,15 @@ func (s *Service) UpdateForBrand(ctx context.Context, in SettingsInput, brandID 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "mail.settings:"+id).Error; err != nil {
 			return err
+		}
+		if in.ExpectedVersion != nil {
+			current, e := s.InTransaction(tx).SettingsForBrand(ctx, brandID)
+			if e != nil {
+				return e
+			}
+			if *in.ExpectedVersion != current.Version {
+				return ErrVersion
+			}
 		}
 		if in.Mode == "platform" {
 			return tx.Delete(&settingsRow{}, "id=?", id).Error

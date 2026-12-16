@@ -7,6 +7,8 @@ import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { PoolHeadline, PoolNavigator, poolSections, poolGroup } from "./pool-navigator";
 import { ArrowLeft,ChevronRight,Plus,Settings2,Search } from "lucide-react";
 import { ForwardingControl } from "./public-model-lifecycle";
+import { poolMatches, poolText } from "@/lib/pool-text";
+import { PoolContentEditor } from "./pool-content";
 import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -113,7 +115,7 @@ function PricingPoolMeta({pool}: {pool:PricingPool}) {
 function TechnologyPools({items,resource,open}:{
   items:ModelPool[]; resource:"catalog"|"routes";open:(pool: ModelPool, button: HTMLButtonElement)=>void
 }) {
-  const {t}=useI18n();
+  const {t,locale}=useI18n();
   const label = t(resource==="routes"?"查看池内路由":"查看池内模型");
   return <div className="th-tech-index">
     <div className="th-pool-line th-pool-heading" aria-hidden>
@@ -124,9 +126,9 @@ function TechnologyPools({items,resource,open}:{
       <div className="min-w-0">
         <button type="button" className="min-h-8 max-w-full text-left text-sm font-semibold hover:text-brand-emphasis"
           aria-label={pool.name+" "+label} onClick={e=>open(pool,e.currentTarget)}>{pool.name}</button>
-        {pool.description&&<p className="line-clamp-1 text-xs leading-5 text-ink-secondary" title={pool.description}>{pool.description}</p>}
+        {poolText(pool, locale).description && <p className="line-clamp-1 text-xs leading-5 text-ink-secondary" title={poolText(pool, locale).description}>{poolText(pool, locale).description}</p>}
       </div>
-      <span className="min-w-0 text-ink-secondary">{pool.group_name||t("未分组")}</span>
+      <span className="min-w-0 text-ink-secondary">{poolText(pool, locale).group||t("未分组")}</span>
       <span className="tabular-nums"><span className="mr-1 text-ink-secondary xl:sr-only">{t("模型数")}</span>{pool.model_count}</span>
       <span className="text-ink-secondary">{t(pool.forwarding==="direct"?"直接转发":"协议转换")}</span>
       <button className="inline-flex min-h-9 items-center justify-end text-brand-emphasis hover:underline" onClick={e=>open(pool,e.currentTarget)}>
@@ -200,8 +202,8 @@ export function ModelPoolWorkspace({ operatorID, resource, pricingRecord }: { op
     page.search(query,{pool:"",group:"",...clearPool});
   }
   function choose(pool:PricingPool) {
-    const match = [pool.name,pool.group_name||""].some(s=>s.toLowerCase().includes(page.query.toLowerCase()));
-    setListQuery({...clearPool,pool:pool.id,group:poolGroup(pool.group_name),model_q:match?"":page.query},{push:true});
+    const match = poolMatches(pool, page.query);
+    setListQuery({...clearPool,pool:pool.id,group:poolGroup(pool),model_q:match?"":page.query},{push:true});
   }
   const searchForm = <PoolSearch key={page.query} initialQuery={page.query} label={t("搜索分组、模型池或模型")} onSearch={search}/>;
   return <div className="th-market">
@@ -220,7 +222,7 @@ export function ModelPoolWorkspace({ operatorID, resource, pricingRecord }: { op
     </> : <>
       {items.length ? <TechnologyPools items={items} resource={resource} open={(pool,button)=>{
         trigger.current=button;
-        const match = [pool.name,pool.group_name||""].some(s=>s.toLowerCase().includes(page.query.toLowerCase()));
+        const match = poolMatches(pool, page.query);
         showRecord(pool.id,"pool",{...clearPool,model_q:match?"":page.query});
       }}/> : <Empty title={t(page.query ? "没有匹配的模型池" : "暂无模型池")}/>}
       <PoolPages page={page} next={pools.data?.next_cursor} count={items.length}/>
@@ -312,13 +314,13 @@ function PoolRateSummary({ pool }: { pool: PricingPool }) {
 }
 
 type DrawerView =
-  | { kind: "add-models" | "edit-pool" | "copy-pool" | "multipliers" | "listing" | "authorization" }
+  | { kind: "add-models" | "content" | "edit-pool" | "copy-pool" | "multipliers" | "listing" | "authorization" }
   | { kind: "price" | "edit-model" | "archive-model" | "restore-model"; row: Entity }
   | { kind: "route"; operation: Operation; row?: Entity }
   | { kind: "catalog-route"; row: Entity };
 
 const viewLabels: Record<DrawerView["kind"], string> = {
-  "add-models": "批量添加公开模型",
+  "add-models": "批量添加公开模型", content: "多语言文案",
   "edit-pool": "编辑模型池", "copy-pool": "复制模型池", multipliers: "设置池倍率", listing: "整池上架 / 下架", authorization: "整池授权 / 撤销",
   price: "计费与价格", "edit-model": "编辑模型", "archive-model": "归档模型", "restore-model": "恢复模型", route: "配置路由", "catalog-route": "配置路由",
 };
@@ -337,7 +339,8 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
   const cache = useQueryClient();
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
   const viewer = resourceViewerKey(session, workspace);
-  const matchPool=[pool.name,pool.group_name].some(value=>value?.toLowerCase().includes(initialSearch.toLowerCase()));
+  const { description } = poolText(pool, locale);
+  const matchPool = poolMatches(pool, initialSearch);
   const page=usePoolPage(true,matchPool?"":initialSearch, pool.id);
   const params=useSearchParams();
   const [view,show]=useState<DrawerView>();
@@ -409,7 +412,7 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
     }else if(resource==="routes"&&action==="route"&&editOperation&&(!id||row)){
       show({kind:"route",operation:editOperation,row});
     }else if(resource==="catalog"){
-      if(allowManage&&(action==="edit-pool"||action==="copy-pool"||action==="add-models"&&!archived))show({kind:action});
+      if(allowManage&&(action==="content"||action==="edit-pool"||action==="copy-pool"||action==="add-models"&&!archived))show({kind:action});
       if(!row)return;
       if(action==="catalog-route"&&configureCatalogRoute)show({kind:action,row});
       if(action==="edit-model"&&editOperation&&!archived) show({kind:action,row});
@@ -473,6 +476,7 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
   const dialogDescription = view ? [pool.name, subject].filter(Boolean).join(" · ") : t("{count} 个公开模型", { count: pool.model_count });
 
   let content: ReactNode;
+  if (view?.kind === "content" && allowManage) content = <PoolContentEditor key={pool.id} pool={pool} operatorID={operatorID} onBlockedChange={setBlocked} />;
   if (view?.kind === "add-models") content = <PublicModelBatchForm operatorID={operatorID} poolID={pool.id} onBlockedChange={setBlocked}
     onArchivedModel={name => { switchArchive(true, name); back(); }} />;
   if (view?.kind === "edit-pool" || view?.kind === "copy-pool") content = <PoolMetadataForm mode={view.kind === "copy-pool" ? "copy" : "edit"}
@@ -497,7 +501,7 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
   if (view?.kind === "catalog-route") content = <CatalogPoolRoute operatorID={operatorID} poolID={pool.id} row={view.row} viewer={viewer}
     onBlockedChange={setBlocked} onClose={back} permissions={permissions} />;
 
-  const descriptionControl = pool.description && <Button type="button" size="sm" variant="ghost" className="px-2"
+  const descriptionControl = description && <Button type="button" size="sm" variant="ghost" className="px-2"
     aria-expanded={showDescription} aria-controls={descriptionID} onClick={() => setShowDescription(current => !current)}>
     {t("模型池简介")}
   </Button>;
@@ -507,6 +511,7 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
     </summary>
     <div className="absolute right-0 z-20 mt-1 grid min-w-48 gap-1 rounded-control border border-hairline bg-canvas-raised p-1.5 shadow-panel">
       {allowManage && <Button type="button" variant="ghost" size="sm" disabled={locked} className="justify-start text-left" onClick={event => drill({ kind: "edit-pool" }, event.currentTarget)}>{t("编辑模型池")}</Button>}
+      {allowManage && <Button type="button" variant="ghost" size="sm" disabled={locked} className="justify-start text-left" onClick={event => drill({ kind: "content" }, event.currentTarget)}>{t("多语言文案")}</Button>}
       {allowManage && <Button type="button" variant="ghost" size="sm" disabled={locked} className="justify-start text-left" onClick={event => drill({ kind: "copy-pool" }, event.currentTarget)}>{t("复制模型池")}</Button>}
     </div>
   </details>;
@@ -526,7 +531,7 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
         {currentTarget?.next_multiplier && <span className="text-xs text-hold">→ {currentTarget.next_multiplier}× · <When value={currentTarget.next_effective_at}/></span>}
         {pool.listing_effective_at && <span className="text-xs text-hold">{t(pool.listing_pending_enabled?"上架待生效":"下架待生效")} · <When value={pool.listing_effective_at}/></span>}
       </PoolHeadline>}
-      {!pricing && (allowManage || editOperation && resource === "routes" || pool.description) && <div className="flex flex-wrap items-center gap-2">
+      {!pricing && (allowManage || editOperation && resource === "routes" || description) && <div className="flex flex-wrap items-center gap-2">
         {allowManage && !archived && <Button type="button" disabled={locked} onClick={event => drill({ kind: "add-models" }, event.currentTarget)}>
           {t("批量添加公开模型")}
         </Button>}
@@ -550,8 +555,8 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
           <PoolSearch key={archived+"-"+page.query} initialQuery={page.query} label={t("搜索池内模型")} onSearch={page.search} disabled={locked} />
         </div>
       </div>
-      {!pricing && pool.description && <p id={descriptionID} hidden={!showDescription}
-        className="max-h-52 overflow-y-auto whitespace-pre-wrap border-l-2 border-hairline pl-3 text-sm text-ink-secondary [overflow-wrap:anywhere]">{pool.description}</p>}
+      {!pricing && description && <p id={descriptionID} hidden={!showDescription}
+        className="max-h-52 overflow-y-auto whitespace-pre-wrap border-l-2 border-hairline pl-3 text-sm text-ink-secondary [overflow-wrap:anywhere]">{description}</p>}
       {lifecycleFeedback && <p role="status" className="text-sm text-success">{t(lifecycleFeedback)}</p>}
       {data.isPending ? <Loading /> : data.isError ? <ErrorPanel error={data.error} retry={() => void data.refetch()} /> : <>
         {!data.data.items.length ? <Empty>{t(archived && !page.query ? "此池暂无已归档模型" : "当前筛选下没有记录。")}</Empty> : pricing

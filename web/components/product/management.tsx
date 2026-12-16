@@ -6,6 +6,7 @@ import { FinancialReportScreen } from "./financial-report";
 import { TakeoversScreen } from "./takeovers";
 import { OperatorOverview } from "./operator-overview";
 import { OperatorWorkflowScreen } from "./operator-workflows";
+import { OperationKeysScreen } from "./operation-keys";
 import { PartnerKeysScreen } from "./partner-keys";
 import { StockScreen, SalesSettings } from "./atg-inventory";
 import { OperatorOrders, ReceiptExceptions, StaffPayouts } from "./atg-finance";
@@ -32,6 +33,7 @@ function ScopedPage({operatorID,resource,record}:PageProps) {
     case "reports": return <FinancialReportScreen operatorID={operatorID}/>;
     case "exports": return <DataExportsScreen operatorID={operatorID}/>;
     case "takeovers": return <TakeoversScreen operatorID={operatorID}/>;
+    case "operation-keys": return <OperationKeysScreen operatorID={operatorID} />;
     case "partner-keys": return <PartnerKeysScreen operatorID={operatorID}/>;
     case "sales": return <SalesSettings operatorID={operatorID} readOnly={!!transition}/>;
     case "procurement": case "supplies": return <StockScreen operatorID={operatorID} inbound={resource==="procurement"}/>;

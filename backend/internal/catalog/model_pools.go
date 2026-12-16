@@ -23,17 +23,21 @@ const (
 )
 
 type ModelPool struct {
-	GroupName   string `json:"group_name"`
-	Forwarding  string `json:"forwarding"`
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Version     uint64 `json:"version"`
+	GroupID            string            `gorm:"->" json:"group_id"`
+	Descriptions       map[string]string `gorm:"serializer:json;->" json:"descriptions,omitempty"`
+	ReviewDescriptions []string          `gorm:"serializer:json;->" json:"review_descriptions,omitempty"`
+	GroupName          string            `json:"group_name"`
+	Forwarding         string            `json:"forwarding"`
+	ID                 string            `json:"id"`
+	Name               string            `json:"name"`
+	Description        string            `json:"description"`
+	Version            uint64            `json:"version"`
 }
 
 func (ModelPool) TableName() string { return "tokenhub_model_pools" }
 
 type ModelPoolSummary struct {
+	GroupText
 	ModelPool
 	ModelCount           int64  `json:"model_count"`
 	ListingEnabled       bool   `json:"listing_enabled"`
@@ -125,7 +129,12 @@ func (s CommerceCatalog) UpdatePool(ctx context.Context, actor string, pool Mode
 				return false, ErrCatalogVersion
 			}
 			pool.ID, pool.Version = uuid.NewString(), 1
-			return true, cat.DB.WithContext(ctx).Create(&pool).Error
+			if err := cat.DB.WithContext(ctx).Create(&pool).Error; err != nil {
+				return false, err
+			}
+			var e error
+			pool, e = cat.ModelPool(ctx, pool.ID)
+			return true, e
 		}
 		current, err := cat.ModelPool(ctx, pool.ID)
 		if err != nil {
@@ -142,22 +151,18 @@ func (s CommerceCatalog) UpdatePool(ctx context.Context, actor string, pool Mode
 			if current.GroupName == "" || pool.GroupName == "" || pool.GroupName == current.GroupName {
 				return false, ErrInvalidInput
 			}
-			tx := cat.DB.WithContext(ctx)
-			var conflicts int64
-			if err := tx.Model(&ModelPool{}).Where("group_name=?", pool.GroupName).Count(&conflicts).Error; err != nil {
-				return false, err
-			}
-			if conflicts != 0 {
-				return false, ErrCatalogVersion
-			}
-			if err := tx.Model(&ModelPool{}).Where("group_name=? AND id<>?", current.GroupName, pool.ID).Updates(map[string]any{"group_name": pool.GroupName, "version": gorm.Expr("version+1")}).Error; err != nil {
+			if err = cat.renameGroup(ctx, current.GroupID, pool.GroupName, pool.ID); err != nil {
 				return false, err
 			}
 		}
 		pool.Version = expected + 1
-		return true, cat.DB.WithContext(ctx).Model(&current).Updates(map[string]any{
+		if e := cat.DB.WithContext(ctx).Model(&current).Updates(map[string]any{
 			"name": pool.Name, "description": pool.Description, "group_name": pool.GroupName, "forwarding": pool.Forwarding, "version": pool.Version,
-		}).Error
+		}).Error; e != nil {
+			return false, e
+		}
+		pool, err = cat.ModelPool(ctx, pool.ID)
+		return true, err
 	})
 	return pool, err
 }
@@ -210,7 +215,7 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 	if err != nil {
 		return nil, err
 	}
-	query = query.Select(`p.*, (SELECT count(*) FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL) AS model_count,
+	query = query.Joins("LEFT JOIN tokenhub_model_groups mg ON mg.id=p.group_id").Select(`p.*, mg.names AS group_names,mg.version AS group_version,mg.review_names AS review_names,mg.aliases AS group_aliases, (SELECT count(*) FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL) AS model_count,
 		COALESCE(l.enabled,false) AS listing_enabled,COALESCE(l.version,0) AS listing_version,
 		COALESCE(g.enabled,false) AS authorization_enabled,COALESCE(g.version,0) AS authorization_version`).
 		Joins("LEFT JOIN tokenhub_model_pool_listings l ON l.pool_id=p.id AND l.operator_id=?", operator).
@@ -219,8 +224,8 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 		query = query.Where("p.id=?", poolID)
 	}
 	if search = strings.ToLower(strings.TrimSpace(search)); search != "" {
-		query = query.Where(`(strpos(lower(p.name),?)>0 OR strpos(lower(p.group_name),?)>0 OR p.id=? OR EXISTS
-			(SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL AND strpos(lower(m.call_name),?)>0))`, search, search, search, search)
+		query = query.Where(`(strpos(lower(p.name),?)>0 OR strpos(lower(p.group_name),?)>0 OR p.id=? OR EXISTS(SELECT 1 FROM jsonb_each_text(mg.names) tr WHERE strpos(lower(tr.value),?)>0) OR EXISTS(SELECT 1 FROM jsonb_each_text(p.descriptions) tr WHERE strpos(lower(tr.value),?)>0) OR EXISTS
+			(SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL AND strpos(lower(m.call_name),?)>0))`, search, search, search, search, search, search)
 	}
 	if after != "" {
 		query = query.Where("(lower(p.group_name),lower(p.name),p.id)>(SELECT lower(group_name),lower(name),id FROM tokenhub_model_pools WHERE id=?)", after)
@@ -236,6 +241,10 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 // PublicPool contains lightweight discovery data only. It never exposes
 // supplier credentials, route identifiers or internal model IDs.
 type PublicPool struct {
+	GroupID      string                 `json:"group_id"`
+	GroupNames   map[string]string      `gorm:"serializer:json" json:"group_names,omitempty"`
+	GroupAliases []string               `gorm:"serializer:json" json:"group_aliases,omitempty"`
+	Descriptions map[string]string      `gorm:"serializer:json" json:"descriptions,omitempty"`
 	Multiplier   string                 `gorm:"-" json:"multiplier"`
 	ID           string                 `json:"id"`
 	Name         string                 `json:"name"`
@@ -273,7 +282,7 @@ func (s CommerceCatalog) poolDirectory(ctx context.Context, ids []string, at tim
 		}
 		models = append(models, model)
 	}
-	prices, err := s.poolModelPriceSummaries(ctx, s.ServiceScope(), "", models, at, openOnly)
+	prices, err := s.poolModelPriceSummaries(ctx, s.ServiceScope(), "", models, at, openOnly, nil)
 	return models, prices, err
 }
 
@@ -307,7 +316,7 @@ func (s CommerceCatalog) PublishedPools(ctx context.Context, operator string) ([
 		return nil, err
 	}
 	pools := []PublicPool{}
-	err = query.Select("p.id,p.name,p.group_name,p.description").Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=p.id AND l.operator_id=? AND l.enabled", operator).
+	err = query.Select("p.id,p.name,p.group_id,p.group_name,p.description,p.descriptions,g.names AS group_names,g.aliases AS group_aliases").Joins("LEFT JOIN tokenhub_model_groups g ON g.id=p.group_id").Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=p.id AND l.operator_id=? AND l.enabled", operator).
 		Order("lower(p.group_name),lower(p.name),p.id").Scan(&pools).Error
 	if err != nil {
 		return nil, err

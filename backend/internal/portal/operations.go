@@ -238,7 +238,7 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 		for _, row := range rows {
 			v := values(row)
 			state := row.State
-			if !time.Now().UTC().Before(row.ExpiresAt) {
+			if state != "forbidden" && !time.Now().UTC().Before(row.ExpiresAt) {
 				state = "expired"
 			}
 			if state == "ready" {

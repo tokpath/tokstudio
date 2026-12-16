@@ -78,7 +78,9 @@ func (a *Application) sessionResponse(c *gin.Context) {
 			handleError(c, err)
 			return
 		}
-		items = append(items, gin.H{"operator": a.operatorDTO(ctx, ws.Operator), "transition": transition, "permissions": navigationPermissions(ws.Permissions, ws.Operator.Kind)})
+		operator := a.operatorDTO(ctx, ws.Operator)
+		operator["operation_api"] = a.operationHost(c) && ws.Membership.Role == "owner"
+		items = append(items, gin.H{"operator": operator, "transition": transition, "permissions": navigationPermissions(ws.Permissions, ws.Operator.Kind)})
 	}
 	c.JSON(200, gin.H{"kind": "staff", "staff": gin.H{"id": id.Staff.ID, "email": id.Staff.Email, "display_name": id.Staff.DisplayName}, "workspaces": items, "requires_password_change": id.Staff.MustChangePassword, "csrf_token": a.csrf(id.Token, id.Session.BrandID)})
 }

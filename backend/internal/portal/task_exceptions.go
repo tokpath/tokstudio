@@ -64,16 +64,27 @@ func (a *Application) taskExceptions(ctx context.Context, cursor string, limit i
 			return nil, organization.ErrInvalidInput
 		}
 	}
-	query := taskExceptionsSQL + ` SELECT id,queue,kind,payload,max_attempts,last_error,exhausted_at,current_job_id,current_status FROM exceptions WHERE true`
+	return taskExceptionRows(a.DB.WithContext(ctx), after, time.Time{}, "", limit)
+}
+func taskExceptionRows(db *gorm.DB, after taskCursor, asOf time.Time, id string, limit int) ([]taskException, error) {
+	query := taskExceptionsSQL + ` SELECT id,queue,kind,payload,attempts,max_attempts,last_error,exhausted_at,current_job_id,current_status FROM exceptions WHERE true`
 	args := []any{}
-	if cursor != "" {
+	if !asOf.IsZero() {
+		query += " AND exhausted_at<=?"
+		args = append(args, asOf)
+	}
+	if id != "" {
+		query += " AND id=?"
+		args = append(args, id)
+	}
+	if after.ID != "" {
 		query += ` AND (exhausted_at,id) < (?,?)`
 		args = append(args, after.At, after.ID)
 	}
 	query += ` ORDER BY exhausted_at DESC,id DESC LIMIT ?`
 	args = append(args, limit)
 	rows := []taskException{}
-	err := a.DB.WithContext(ctx).Raw(query, args...).Scan(&rows).Error
+	err := db.Raw(query, args...).Scan(&rows).Error
 	return rows, err
 }
 

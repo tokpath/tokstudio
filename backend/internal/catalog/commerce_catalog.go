@@ -41,6 +41,7 @@ var credentialNameSchema string
 //go:embed commerce_schema_16_model_pool_prices.sql
 //go:embed commerce_schema_17_model_archive.sql
 //go:embed commerce_schema_18_gateway.sql
+//go:embed commerce_schema_19_model_group_text.sql
 var commerceMigrationFS embed.FS
 
 //go:embed commerce_schema_03_supplier_models.sql
@@ -91,10 +92,13 @@ var publicModelArchiveSchema string
 //go:embed commerce_schema_18_gateway.sql
 var gatewaySchema string
 
+//go:embed commerce_schema_19_model_group_text.sql
+var groupTextSchema string
+
 func CommerceMigrations() (string, fs.FS) { return "catalog_v2", commerceMigrationFS }
 
 func CommerceSchema() string {
-	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema + "\n" + publicModelArchiveSchema + "\n" + gatewaySchema
+	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema + "\n" + publicModelArchiveSchema + "\n" + gatewaySchema + "\n" + groupTextSchema
 }
 
 var ErrCatalogForbidden = errors.New("catalog action outside operator authority")
@@ -899,23 +903,23 @@ func (s CommerceCatalog) eligibleUpstreams(ctx context.Context, m PublicModel, i
 		if e := json.Unmarshal(row.Definition, &u); e != nil {
 			return nil, e
 		}
-		u.Direct = m.Forwarding == ForwardDirect || (m.Forwarding == "" || m.Forwarding == ForwardInherit) && row.Forwarding == ForwardDirect
-		var capabilities []modelruntime.Capability
-		for _, c := range u.Capabilities {
-			p, ok := m.Billing[c.Operation]
-			if !ok {
-				p = modelruntime.DefaultBilling(c.Operation)
-			}
-			verified := p.Capability(c.Operation, c.Streaming)
-			capabilities = append(capabilities, verified)
+		prepareRouteCapabilities(&u, m, row.Forwarding)
+		if len(u.Capabilities) > 0 {
+			out = append(out, u)
 		}
-		if len(capabilities) == 0 {
-			continue
-		}
-		u.Capabilities = capabilities
-		out = append(out, u)
 	}
 	return out, nil
+}
+
+func prepareRouteCapabilities(u *UpstreamModel, m PublicModel, forwarding string) {
+	u.Direct = m.Forwarding == ForwardDirect || (m.Forwarding == "" || m.Forwarding == ForwardInherit) && forwarding == ForwardDirect
+	for i, c := range u.Capabilities {
+		p, ok := m.Billing[c.Operation]
+		if !ok {
+			p = modelruntime.DefaultBilling(c.Operation)
+		}
+		u.Capabilities[i] = p.Capability(c.Operation, c.Streaming)
+	}
 }
 
 // SelectCapability returns the exact verified capability admitted for a request.
@@ -1014,7 +1018,7 @@ func (s CommerceCatalog) HasPriceHistory(ctx context.Context, scope PriceScope, 
 func (s CommerceCatalog) hasPriceHistoryAt(ctx context.Context, scope PriceScope, model string, at time.Time) (bool, error) {
 	var exists bool
 	err := s.DB.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM tokenhub_model_price_versions
- WHERE scope_key=? AND (public_model_id=? OR ?='*'))`, scope.Key(), model, model).Scan(&exists).Error
+ WHERE definition->>'published'='true' AND scope_key=? AND (public_model_id=? OR ?='*'))`, scope.Key(), model, model).Scan(&exists).Error
 	if err != nil || exists || model == "*" {
 		return exists, err
 	}
@@ -1213,7 +1217,7 @@ func (s CommerceCatalog) validatePromotionWindow(ctx context.Context, v PriceVer
 		return nil
 	}
 	var count int64
-	err := s.DB.WithContext(ctx).Table("tokenhub_model_price_versions").Where("scope_key=? AND public_model_id=? AND layer='promotion' AND effective_at<? AND (ends_at IS NULL OR ends_at>?)", v.Scope.Key(), v.ModelID, *v.EndsAt, v.EffectiveAt).Count(&count).Error
+	err := s.DB.WithContext(ctx).Table("tokenhub_model_price_versions").Where("definition->>'published'='true' AND scope_key=? AND public_model_id=? AND layer='promotion' AND effective_at<? AND (ends_at IS NULL OR ends_at>?)", v.Scope.Key(), v.ModelID, *v.EndsAt, v.EffectiveAt).Count(&count).Error
 	if err != nil {
 		return err
 	}
@@ -1245,5 +1249,6 @@ func (s CommerceCatalog) insertPriceVersion(ctx context.Context, v PriceVersion)
 		}
 		row["pool_id"], row["pool_revision"] = DefaultModelPoolID, version+1
 	}
+	guardPrice(ctx, row)
 	return tx.Table("tokenhub_model_price_versions").Create(row).Error
 }

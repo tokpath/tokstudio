@@ -189,7 +189,7 @@ func (a *Application) publishModelPrice(ctx context.Context, operator string, co
 	if err != nil {
 		return nil, err
 	}
-	if !hasPrice && price.Layer == "regular" {
+	if !hasPrice && price.Layer == "regular" && !chosenTime {
 		price.EffectiveAt = time.Now().UTC()
 	} else if !chosenTime {
 		return nil, catalog.ErrEffectiveTimeRequired

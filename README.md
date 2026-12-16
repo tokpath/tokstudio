@@ -4,7 +4,7 @@ TokenHub 用 ATG 结算模型服务。平台管理模型、定价、供货和经
 
 - [业务规则和验收路径](docs/product-spec/TokenHub产品说明书.md)
 - [经营方管理 API 接入手册](docs/product-spec/TokenHub经营方管理API接入手册-v1.md) · [用户 API 接入手册](docs/product-spec/TokenHub用户API接入手册-v1.md)
-- [平台运营 API 接入手册（接口设计稿）](docs/product-spec/TokenHub平台运营API接入手册-v1.md)
+- [平台运营 API 接入手册](docs/product-spec/TokenHub平台运营API接入手册-v1.md)
 - [API 说明](backend/openapi/README.md) · [OpenAPI 3.1](backend/openapi/tokenhub.json)
 - [界面规范](DESIGN.md)
 - [KVoucher 与 GKash 接入经验及签名自测](docs/KVoucher.md)
@@ -33,6 +33,7 @@ curl --fail http://localhost:9080/readyz
 | --- | --- |
 | [本机主页](http://localhost:9080) | 零售站和经营工作台 |
 | `/api/v1/` | 浏览器同源业务接口 |
+| `/api/admin/v1` | 单一经营空间的运营工具，限管理域名或独立测试站 |
 | `/api/partner/v1` | 平台直属渠道的管理接口 |
 | `/v1/`、`/v1beta/models/` | 模型调用与客户查询 |
 | `/healthz`、`/readyz` | 进程存活和依赖就绪 |
@@ -60,6 +61,14 @@ curl --fail http://localhost:9080/readyz
 正式环境分开设置入口。先在外层 Caddy 准备 `inner.tokpath.com` 的 HTTPS 站点、证书和回源，再将 `TOKENHUB_INTERNAL_HOST` 设为该主机名。`TOKENHUB_OFFICIAL_HOST` 保持 `www.tokpath.com`，`TOKENHUB_PUBLIC_BASE_URL` 和 `TOKENHUB_WEB_ORIGIN` 使用其 HTTPS 地址。域名按原 Host 进入同一正式栈，参考 [Caddy 配置](deploy/caddy-inner.tokpath.com.caddy)。先核验两个主机的证书、登录、空间和模型 Key 边界。测试发布脚本不会装载正式站配置。
 
 直属渠道迁移期间使用 `TOKENHUB_LEGACY_PARTNER_HOST=true`。原 www 地址能识别直属渠道的管理 Key 和模型 Key，凭据留在同一服务内校验。渠道切换到内部域名后改为 `false`。OEM 客户继续使用本品牌域名。
+
+### 平台运营 API
+
+登录管理入口，切到目标空间。由本空间负责人在「组织与设置 → 平台运营 API」中为每个工具签发独立凭据。初始安装和升级都不预置运营 Key。生产部署需配置内部管理域名，`TOKENHUB_LEGACY_PARTNER_HOST` 不能开放运营入口。仅作测试时使用测试站凭据。
+
+方法定义在 [adminspec](backend/internal/portal/adminspec/) 中。Go 使用同一份定义检查请求、列出可授权的方法和返回字段说明。修改后运行 `node scripts/refactor-openapi.cjs` 同步 OpenAPI 和接入手册的索引，核对实际办理结果、权限及示例。手册中的隐藏编号引用方法定义的稳定 ID。
+
+需要暂停运营工具时，在目标环境把 `TOKENHUB_DISABLE_OPERATION_API=true` 同时应用到 API 和 worker，更新两者再验证运营入口返回 404。员工仍可以在后台停用和撤销凭据。暂停期间，排队的工具导出会因无法复核授权而失败，恢复后核实原任务再申请。原经营方 API、模型调用、人工导出和已经入账的交易不受此开关控制。迁移提交后使用兼容新结构的应用版本恢复，旧版会拒绝未知迁移。
 
 ## 收款和汇率
 

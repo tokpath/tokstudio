@@ -13,7 +13,7 @@ import { request,onBrowserSessionFailure,warmConnection } from "@/lib/api-client
 import { applySessionIdentity,browserSessionChangeKey,recordBrowserSession,sessionScope } from "@/lib/browser-session";
 import { operatorQueryScope } from "@/lib/command-refresh";
 import { formatDecimal,safeAssetURL } from "@/lib/decimal";
-import { brandForeground,resolveTheme } from "@/lib/theme";
+import { brandForeground,brandInk,resolveTheme } from "@/lib/theme";
 import { canReadResource, operatorLanding } from "@/lib/navigation";
 import { LogOut, Monitor } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -92,8 +92,8 @@ export function ProductProvider({ children }: { children: ReactNode }) {
     ...(theme.primary_color ? {
       "--oem-brand": theme.primary_color, "--brand": theme.primary_color,
       "--brand-primary": theme.primary_color, "--on-brand": brandForeground(theme.primary_color),
-      "--oem-ink-light": "color-mix(in srgb,var(--brand-primary) 82%,var(--ink))",
-      "--oem-ink-dark": "color-mix(in srgb,var(--brand-primary) 52%,white)",
+      "--oem-ink-light": brandInk(theme.primary_color,theme.background_color||"#f7f7f8")||"var(--ink)",
+      "--oem-ink-dark": brandInk(theme.primary_color,"#1b1c1f")||"var(--ink)",
       "--brand-press": theme.accent_color || theme.primary_color,
       "--on-brand-press": brandForeground(theme.accent_color || theme.primary_color),
       "--brand-soft": "color-mix(in srgb,var(--brand-primary) 12%,var(--canvas-raised))",

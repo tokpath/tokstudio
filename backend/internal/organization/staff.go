@@ -263,7 +263,7 @@ func (s *Service) SetMembership(ctx context.Context, tx *gorm.DB, in SetMembersh
 				return err
 			}
 		}
-		if err := tx.Model(&m).Updates(map[string]any{"role": in.Role, "status": in.Status}).Error; err != nil {
+		if err := tx.Model(&m).Updates(map[string]any{"role": in.Role, "status": in.Status, "version": gorm.Expr("version+1")}).Error; err != nil {
 			return err
 		}
 		if err := tx.Exec(`DELETE FROM organization_staff_grants WHERE membership_id=?`, m.ID).Error; err != nil {

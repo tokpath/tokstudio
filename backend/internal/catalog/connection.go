@@ -130,6 +130,10 @@ func NormalizeSupplierConnectionURL(raw, adapter string) (string, string, error)
 	return u.String(), adapter, nil
 }
 
+func (conn SupplierConnection) ModelBaseURL(adapter string) (string, error) {
+	return supplierConnectionModelBase(conn, adapter)
+}
+
 func supplierConnectionModelBase(conn SupplierConnection, adapter string) (string, error) {
 	if adapter == conn.Adapter {
 		return conn.BaseURL, nil

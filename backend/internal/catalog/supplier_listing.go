@@ -12,7 +12,8 @@ import (
 
 type SupplierCredentialListing struct {
 	CredentialView
-	KeyPreview string `json:"key_preview,omitempty"`
+	KeyPreview     string `json:"key_preview,omitempty"`
+	DisplayBaseURL string `json:"-"`
 }
 
 type SupplierModelListing struct {
@@ -50,6 +51,7 @@ func (s CommerceCatalog) AdminSupplierListing(ctx context.Context, actor string)
 		secret, err := platformcrypto.Open(s.EncryptionKey, row.Ciphertext)
 		if err == nil {
 			item.KeyPreview = supplierKeyPreview(secret)
+			item.DisplayBaseURL = supplierURLForDisplay(row.BoundBase, secret)
 		}
 		keys[row.ID] = keyDetails{row.ProviderID, secret, item.KeyPreview, row.BoundBase}
 		credentials = append(credentials, item)
@@ -71,6 +73,9 @@ func (s CommerceCatalog) AdminSupplierListing(ctx context.Context, actor string)
 	}
 	return credentials, listed, nil
 }
+
+// SupplierDisplayURL applies the same path and query filtering as the staff UI.
+func SupplierDisplayURL(url string) string { return supplierURLForDisplay(url) }
 
 func supplierKeyPreview(secret string) string {
 	const mask = "••••"

@@ -1,0 +1,93 @@
+[
+  {
+    "id": "M074",
+    "method": "customer.list",
+    "mode": "read",
+    "scope": "retail",
+    "permission": "customers.read",
+    "path": "customers",
+    "summary": "在当前客户范围内按客户 ID、外部 ID、邮箱或名称搜索，支持无邮箱客户。",
+    "input": {"type":"object","properties":{"query":{"type":"string","maxLength":200},"status":{"type":"string","enum":["active","stopped","closed"]},"customer_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"当前空间的客户 ID。"},"email":{"type":"string","format":"email","maxLength":254},"external_user_id":{"type":"string","maxLength":200},"limit":{"type":"integer","minimum":1,"maximum":100,"description":"每页默认 50 条。"},"cursor":{"type":"string","maxLength":2048,"description":"下一页传上次的 next_cursor，沿用原 Key 和筛选条件。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"customer_id":{"type":"string"},"status":{"type":"string"},"display_name":{"type":"string"},"created_at":{"type":"string"},"email":{"type":["string","null"]},"email_verified":{"type":"boolean"},"external_user_id":{"type":["string","null"]}}},"maxItems":100},"next_cursor":{"type":["string","null"],"description":"下一页游标，null 表示已读完。"},"as_of":{"type":"string","format":"date-time"}},"additionalProperties":true,"required":["items","next_cursor","as_of"]},
+    "example": {"method":"customer.list","params":{}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M075",
+    "method": "customer.get",
+    "mode": "read",
+    "scope": "retail",
+    "permission": "customers.read",
+    "path": "customers",
+    "summary": "读取客户资料或指定业务分区。各分区另按对应业务检查权限。",
+    "input": {"type":"object","required":["customer_id"],"properties":{"customer_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"当前空间的客户 ID。"},"section":{"type":"string","enum":["profile","orders","assets","requests","promotion","payouts","invoices"],"description":"profile 为基本资料。其他分区还需对应方法。orders 用 order.list，assets 用 ledger.accounts，promotion 用 commission.list，invoices 用 invoice.list，payouts 用 payout.list，requests 用 request.list。"},"limit":{"type":"integer","minimum":1,"maximum":100,"description":"每页默认 50 条。"},"cursor":{"type":"string","maxLength":2048,"description":"下一页传上次的 next_cursor，沿用原 Key 和筛选条件。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"customer":{"type":"object"},"ownership_version":{"type":"integer","minimum":0,"maximum":9007199254740991},"qualification":{"type":"object"},"items":{"type":"array","items":{"type":"object"},"maxItems":100},"next_cursor":{"type":["string","null"],"description":"下一页游标，null 表示已读完。"},"as_of":{"type":"string","format":"date-time"},"from":{"type":"string"},"to":{"type":"string"}},"additionalProperties":true,"required":["items","next_cursor","as_of"]},
+    "example": {"method":"customer.get","params":{"customer_id":"00000000-0000-4000-8000-000000000101"}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M076",
+    "method": "customer.invitation",
+    "mode": "read",
+    "scope": "channel",
+    "permission": "customers.read",
+    "path": "customers",
+    "summary": "获取本方邀请信息及当前注册开放状态。",
+    "input": {"type":"object","properties":{},"additionalProperties":false},
+    "output": {"type":"object","properties":{"invite_code":{"type":"string","maxLength":4096},"invite_url":{"type":"string","maxLength":4096},"brand_name":{"type":"string","maxLength":4096},"enabled":{"type":"boolean"},"registration_open":{"type":"boolean"}},"additionalProperties":true},
+    "example": {"method":"customer.invitation","params":{}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M079",
+    "method": "partnerKey.list",
+    "mode": "read",
+    "scope": "direct",
+    "permission": "owner",
+    "path": "partner-keys",
+    "summary": "查看本直属渠道的经营方管理 Key 和接入域名。",
+    "input": {"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100,"description":"每页默认 50 条。"},"cursor":{"type":"string","maxLength":2048,"description":"下一页传上次的 next_cursor，沿用原 Key 和筛选条件。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"api_origin":{"type":"string","maxLength":4096},"items":{"type":"array","items":{"type":"object"},"maxItems":100},"next_cursor":{"type":["string","null"],"description":"下一页游标，null 表示已读完。"},"as_of":{"type":"string","format":"date-time"}},"additionalProperties":true,"required":["items","next_cursor","as_of"]},
+    "example": {"method":"partnerKey.list","params":{}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M080",
+    "method": "partnerKey.create",
+    "mode": "write",
+    "scope": "direct",
+    "permission": "owner",
+    "path": "partner-keys",
+    "summary": "为本直属渠道创建经营方管理 Key。首次成功交付明文，重放无法再次取得。",
+    "input": {"type":"object","required":["name"],"properties":{"name":{"type":"string","maxLength":100,"minLength":1},"task_ref":{"type":"string","maxLength":100,"minLength":1,"pattern":"^[a-zA-Z0-9._:/-]+$","description":"自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"key":{"type":"object"},"secret":{"type":"string","maxLength":4096},"operation_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"真实办理的操作编号，可用 audit.get 核对。"},"status":{"type":"string","maxLength":4096,"description":"本步骤的执行结果。预约或排队时需另查实际生效状态。"}},"additionalProperties":true,"required":["status","operation_id"]},
+    "example": {"method":"partnerKey.create","params":{"name":"demo"}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable","idempotency_conflict","business_restricted"]
+  },
+  {
+    "id": "M081",
+    "method": "partnerKey.rotate",
+    "mode": "write",
+    "scope": "direct",
+    "permission": "owner",
+    "path": "partner-keys",
+    "summary": "轮换指定经营方管理 Key 并立即停用旧密钥。客户映射、幂等记录和外部余额保留。",
+    "input": {"type":"object","required":["key_id"],"properties":{"key_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"}},"task_ref":{"type":"string","maxLength":100,"minLength":1,"pattern":"^[a-zA-Z0-9._:/-]+$","description":"自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"key":{"type":"object"},"secret":{"type":"string","maxLength":4096},"operation_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"真实办理的操作编号，可用 audit.get 核对。"},"status":{"type":"string","maxLength":4096,"description":"本步骤的执行结果。预约或排队时需另查实际生效状态。"}},"additionalProperties":true,"required":["status","operation_id"]},
+    "example": {"method":"partnerKey.rotate","params":{"key_id":"00000000-0000-4000-8000-000000000101"}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable","idempotency_conflict","business_restricted"]
+  },
+  {
+    "id": "M082",
+    "method": "partnerKey.revoke",
+    "mode": "preview",
+    "scope": "direct",
+    "permission": "owner",
+    "path": "partner-keys",
+    "summary": "永久撤销指定经营方管理 Key，保留渠道客户和历史记录。",
+    "input": {"type":"object","required":["key_id"],"properties":{"key_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"}},"dry_run":{"type":"boolean","description":"true 表示只预览。实际提交省略或传 false 并使用唯一的幂等编号。"},"task_ref":{"type":"string","maxLength":100,"minLength":1,"pattern":"^[a-zA-Z0-9._:/-]+$","description":"自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"key":{"type":"object"},"operation_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"},"description":"真实办理的操作编号，可用 audit.get 核对。"},"status":{"type":"string","maxLength":4096,"description":"本步骤的执行结果。预约或排队时需另查实际生效状态。"},"dry_run":{"type":"boolean"}},"additionalProperties":true,"required":["status"]},
+    "example": {"method":"partnerKey.revoke","params":{"key_id":"00000000-0000-4000-8000-000000000101","dry_run":true}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable","idempotency_conflict","business_restricted"]
+  }
+]

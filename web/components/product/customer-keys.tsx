@@ -212,7 +212,7 @@ export function KeyEditor({ item, existing = item, close, initialModelIDs, initi
       <fieldset disabled={command.busy || command.unresolved} className="space-y-5">
         {existing ? <div>
           <p className="mb-1 text-xs text-ink-mute">{t("模型池")}</p>
-          <CustomerPoolSummary name={existing.pool_name || selectedPool?.name || t("模型池暂不可用")} description={selectedPool?.description} />
+          <CustomerPoolSummary name={existing.pool_name || selectedPool?.name || t("模型池暂不可用")} description={selectedPool?.description} descriptions={selectedPool?.descriptions} group_name={selectedPool?.group_name} group_names={selectedPool?.group_names} />
         </div> : pools.isPending ? <Loading /> : pools.isError ? <ErrorPanel error={pools.error} retry={() => void pools.refetch()} compact /> :
           !choices.length ? <Notice>{t("暂无可选择的模型池")}</Notice> : <>
             {chosenPoolID && !selectedPool && <Notice>{t("模型池暂不可用")}</Notice>}

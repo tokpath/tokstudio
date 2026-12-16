@@ -334,8 +334,8 @@ test("explicit dark mode keeps a branded white website readable", async ({ page 
   const surface = page.locator(".product-theme");
   await expect(surface).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await page.getByLabel("显示主题").selectOption("dark");
-  await expect(surface).toHaveCSS("background-color", "rgb(19, 20, 18)");
-  await expect(surface).toHaveCSS("color", "rgb(243, 243, 239)");
+  await expect(surface).toHaveCSS("background-color", "rgb(16, 17, 19)");
+  await expect(surface).toHaveCSS("color", "rgb(250, 250, 250)");
   await page.getByLabel("显示主题").selectOption("light");
   await expect(surface).toHaveCSS("color", "rgb(17, 24, 39)");
 });

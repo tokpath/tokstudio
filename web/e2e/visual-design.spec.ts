@@ -130,3 +130,59 @@ test("OEM workspace and portalled form use its own palette on the platform login
   await expect(surface).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("header").getByRole("link", { name: brand.name })).toBeVisible();
 });
+
+test("system theme, manual overrides and keyboard focus keep the default palette legible", async ({page},info) => {
+  await api(page,{kind:"anonymous"});
+  await page.route("**/api/v1/public/context",route=>route.fulfill({json:{brand:{...brand,theme:{}},operator,theme:{},availability:[]}}));
+  await page.emulateMedia({colorScheme:"light"});
+  await page.goto("/login");
+  const theme=page.getByLabel("显示主题");
+  await theme.selectOption("system");
+  const field=page.getByLabel("邮箱",{exact:true});
+  await field.fill("palette@example.test");
+  const primary=page.getByRole("button",{name:"继续",exact:true});
+  async function color(locator:typeof field,property:string,shade:number[]){
+    await expect.poll(()=>locator.evaluate((el,property)=>{
+      const ctx=document.createElement("canvas").getContext("2d")!;
+      ctx.fillStyle=getComputedStyle(el).getPropertyValue(property);
+      ctx.fillRect(0,0,1,1);
+      return Array.from(ctx.getImageData(0,0,1,1).data);
+    },property)).toEqual([...shade,255]);
+  }
+  for(const dark of [false,true]){
+    await page.emulateMedia({colorScheme:dark?"dark":"light"});
+    await page.mouse.move(0,0);
+    await color(primary,"background-color",dark?[255, 255, 255]:[16, 16, 16]);
+    await color(primary,"color",dark?[16, 16, 16]:[255, 255, 255]);
+    await primary.hover();
+    await color(primary,"background-color",dark?[229, 229, 232]:[48, 48, 51]);
+    await field.focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(":focus-visible").first()).toBeVisible();
+    await color(field,"border-top-color",dark?[116, 116, 125]:[137, 137, 144]);
+    const ratios=await primary.evaluate(el=>{
+      const parent=el.closest(".product-theme")!;
+      const sample=document.createElement("span");
+      parent.append(sample);
+      function lum(color:string){
+        sample.style.color="var(--"+color+")";
+        const [r,g,b]=getComputedStyle(sample).color.match(/\d+/g)!.map(v=>Number(v)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+        return .05+.2126*r+.7152*g+.0722*b;
+      }
+      const ratio=(fg:string,bg:string)=>Math.max(lum(fg),lum(bg))/Math.min(lum(fg),lum(bg));
+      const text=["ink","ink-secondary","ink-mute","brand-emphasis","success","hold","degraded","danger"];
+      const values={controls:Math.min(ratio("input-edge","canvas"),ratio("input-edge","canvas-raised")),
+        text:Math.min(...text.flatMap(v=>[ratio(v,"canvas"),ratio(v,"canvas-raised")]),ratio("on-brand","brand"),
+          ratio("on-brand-press","brand-press"),ratio("on-danger","danger"),ratio("code-ink","code"),ratio("brand-emphasis","brand-soft"))};
+      sample.remove();
+      return values;
+    });
+    expect(ratios.text).toBeGreaterThanOrEqual(4.5);
+    expect(ratios.controls).toBeGreaterThanOrEqual(3);
+    await page.screenshot({path:info.outputPath(dark?"theme-dark.png":"theme-light.png")});
+    await page.mouse.move(0,0);
+    await theme.selectOption(dark?"light":"dark");
+    await color(primary,"background-color",dark?[16, 16, 16]:[255, 255, 255]);
+    await theme.selectOption("system");
+  }
+});

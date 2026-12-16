@@ -16,13 +16,33 @@ test("operator reviews sales then exports the same period as a private CSV",asyn
   await page.getByRole("button",{name:"近7天",exact:true}).click();
   await page.screenshot({path:info.outputPath("reports-desktop.png"),fullPage:true});
   const reportExport=page.getByRole("link",{name:"导出本期数据",exact:true});const target=new URL(await reportExport.getAttribute("href")||"",page.url());
+  const preview=page.waitForResponse(r=>r.request().method()==="POST"&&r.url().endsWith("/exports/preview"));
   await reportExport.click();
+  const measured=await preview;
+  expect(measured.status()).toBe(200);
+  const counts=await measured.json();
+  expect(counts.can_export).toBe(true);
+  await expect(page.getByText("预计 CSV 数据行",{exact:false}).last()).toContainText(String(counts.row_count));
   await expect(page.getByRole("combobox",{name:"导出内容",exact:true})).toHaveValue("financial");
   await expect(page.getByText("限定主体编号",{exact:false})).toHaveCount(0);
   const submitted=page.waitForResponse(r=>r.request().method()==="POST"&&r.url().endsWith("/exports"));await page.getByRole("button",{name:"生成 CSV",exact:true}).click();
-  const result=await submitted;expect(result.status()).toBe(200);const exportResult=await result.json();const body=result.request().postDataJSON();expect(body).toEqual({kind:"financial",from:target.searchParams.get("from"),to:target.searchParams.get("to")});
+  const result=await submitted;expect(result.status()).toBe(200);const exportResult=await result.json();const body=result.request().postDataJSON();expect(measured.request().postDataJSON()).toEqual(body);expect(body).toEqual({kind:"financial",from:target.searchParams.get("from"),to:target.searchParams.get("to")});
   const download=page.getByRole("link",{name:"下载 CSV",exact:true}).and(page.locator(`[href="/api/v1/operators/${f.operator_id}/exports/${exportResult.id}/download"]`));await expect(download).toBeVisible({timeout:15_000});
-  const event=page.waitForEvent("download");await download.click();const file=await event;const path=info.outputPath("financial.csv");await file.saveAs(path);const csv=readFileSync(path,"utf8");expect(csv).toContain(`TokPath,${f.oem_id},售出,`);expect(csv).toContain(",供货收款,");expect(csv).toContain(",调用净扣费,");expect(csv).toContain("原币明细,");expect(csv).not.toContain("毛利");expect(file.suggestedFilename()).toMatch(/\.csv$/);
+  const event=page.waitForEvent("download");await download.click();const file=await event;const path=info.outputPath("financial.csv");await file.saveAs(path);const csv=readFileSync(path,"utf8");
+  // Only this fixture's values are single-line. Embedded CSV newlines are
+  // checked separately by the backend parser-based tests.
+  expect(csv.trimEnd().split(/\r?\n/).length-1).toBe(counts.row_count);
+  await expect(download.locator("xpath=ancestor::tr/td[3]")).toHaveText(String(counts.row_count),{useInnerText:true});
+  const desktop=page.viewportSize()!;
+  await page.setViewportSize({width:810,height:914});
+  const visibleRow=download.locator("xpath=ancestor::tr");
+  await expect(visibleRow.locator("td:nth-child(2) time").first()).toBeVisible();
+  // The range may wrap between dates. Neither a date nor a status pill should split.
+  for(const token of await visibleRow.locator("td:nth-child(2) time,td:nth-child(4) div > span").all()){
+    expect(await token.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length})).toBe(1);
+  }
+  await page.setViewportSize(desktop);
+  expect(csv).toContain(`TokPath,${f.oem_id},售出,`);expect(csv).toContain(",供货收款,");expect(csv).toContain(",调用净扣费,");expect(csv).toContain("原币明细,");expect(csv).not.toContain("毛利");expect(file.suggestedFilename()).toMatch(/\.csv$/);
   await page.screenshot({path:info.outputPath("exports-desktop.png"),fullPage:true});
   await page.setViewportSize({width:390,height:844});await expect(download).toBeVisible();await page.screenshot({path:info.outputPath("exports-mobile.png"),fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);

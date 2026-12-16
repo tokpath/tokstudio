@@ -24,7 +24,7 @@ func (c ChangeController) recordDerivedPriceChange(ctx context.Context, store Co
 	if err != nil {
 		return err
 	}
-	change := CatalogChange{
+	change := CatalogChange{OperationGuard: changeGuard(ctx),
 		ID: uuid.NewString(), OperatorID: operator, Kind: "price", ResourceID: version.ModelID,
 		Payload: raw, Fingerprint: changeFingerprint("price", version.ModelID, raw), EffectiveAt: version.EffectiveAt,
 		State: "applied", Evidence: "system:pool-pricing", CreatedAt: now, AnnouncedAt: &now, AppliedAt: &now,

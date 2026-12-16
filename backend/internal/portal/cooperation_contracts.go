@@ -105,19 +105,36 @@ func (a *Application) uploadContract(c *gin.Context, op organization.Operator, a
 		handleError(c, organization.ErrInvalidInput)
 		return
 	}
+	row, e := a.saveContract(c.Request.Context(), op, actor, businessKey, header.Filename, data)
+	if e != nil {
+		handleError(c, e)
+		return
+	}
+	c.JSON(200, gin.H{"id": row.ID, "status": "ready", "message": "合同已加密保存，建立合作时可选择此附件。"})
+}
+
+func (a *Application) saveContract(ctx context.Context, op organization.Operator, actor, businessKey, name string, data []byte) (cooperationContract, error) {
+	row := cooperationContract{}
+	if a.ObjectStore == nil {
+		return row, objectstore.ErrUnavailable
+	}
+	if len(data) == 0 || len(data) > 10<<20 {
+		return row, organization.ErrInvalidInput
+	}
+	if e := a.Organization.RequirePermission(ctx, nil, actor, op.ID, "cooperation.manage"); e != nil {
+		return row, e
+	}
 	contentType := http.DetectContentType(data)
 	if contentType != "application/pdf" && contentType != "image/png" && contentType != "image/jpeg" {
-		handleError(c, organization.ErrInvalidInput)
-		return
+		return row, organization.ErrInvalidInput
 	}
-	filename := filepath.Base(strings.ReplaceAll(header.Filename, "\\", "/"))
+	filename := filepath.Base(strings.ReplaceAll(name, "\\", "/"))
 	if filename == "" || filename == "." || filename == "/" || len(filename) > 255 || strings.ContainsAny(filename, "\x00\r\n") {
-		handleError(c, organization.ErrInvalidInput)
-		return
+		return row, organization.ErrInvalidInput
 	}
 	digest := cooperationContractDigest(contentType, filename, data)
-	ctx := c.Request.Context()
-	row := cooperationContract{}
+	var e error
+
 	e = a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if e := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "cooperation-contract:"+op.ID+":"+businessKey).Error; e != nil {
 			return e
@@ -137,25 +154,22 @@ func (a *Application) uploadContract(c *gin.Context, op organization.Operator, a
 		return tx.Create(&row).Error
 	})
 	if e != nil {
-		handleError(c, e)
-		return
+		return row, e
 	}
 	if row.Status != "ready" {
 		cipher, e := pc.Seal(a.Config.AppKey, string(data))
 		if e != nil {
-			handleError(c, e)
-			return
+			return row, e
 		}
 		if e = a.ObjectStore.Put(ctx, row.ObjectKey, []byte(cipher), "application/octet-stream", time.Time{}); e != nil {
-			handleError(c, e)
-			return
+			return row, e
 		}
 		if e = a.DB.WithContext(ctx).Model(&row).Update("status", "ready").Error; e != nil {
-			handleError(c, e)
-			return
+			return row, e
 		}
 	}
-	c.JSON(200, gin.H{"id": row.ID, "status": "ready", "message": "合同已加密保存，建立合作时可选择此附件。"})
+	row.Status = "ready"
+	return row, nil
 }
 func cooperationContractDigest(contentType, filename string, data []byte) string {
 	hash := sha256.Sum256(append([]byte(contentType+":"+filename+":"), data...))
@@ -174,24 +188,33 @@ func (a *Application) downloadContract(c *gin.Context) {
 		handleError(c, objectstore.ErrUnavailable)
 		return
 	}
-	row := cooperationContract{}
-	if e := cooperationContractScope(a.DB.WithContext(c.Request.Context()), op.ID).Where("id=? AND status='ready'", c.Param("id")).First(&row).Error; e != nil {
-		handleError(c, e)
-		return
-	}
-	cipher, e := a.ObjectStore.Get(c.Request.Context(), row.ObjectKey)
+	row, data, e := a.loadContract(c.Request.Context(), op.ID, c.Param("id"))
 	if e != nil {
 		handleError(c, e)
-		return
-	}
-	data, e := pc.Open(a.Config.AppKey, string(cipher))
-	if e != nil || len(data) != row.SizeBytes || cooperationContractDigest(row.ContentType, row.Filename, []byte(data)) != row.Fingerprint {
-		handleError(c, objectstore.ErrUnavailable)
 		return
 	}
 	c.Header("Cache-Control", "private, no-store")
 	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": row.Filename}))
 	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
 	c.Header("X-Content-Type-Options", "nosniff")
-	c.Data(200, row.ContentType, []byte(data))
+	c.Data(200, row.ContentType, data)
+}
+func (a *Application) loadContract(ctx context.Context, operator, id string) (cooperationContract, []byte, error) {
+	if a.ObjectStore == nil {
+		return cooperationContract{}, nil, objectstore.ErrUnavailable
+	}
+	row := cooperationContract{}
+	if e := cooperationContractScope(a.DB.WithContext(ctx), operator).Where("id=? AND status='ready'", id).First(&row).Error; e != nil {
+		return row, nil, e
+	}
+	cipher, e := a.ObjectStore.Get(ctx, row.ObjectKey)
+	if e != nil {
+		return row, nil, e
+	}
+	data, e := pc.Open(a.Config.AppKey, string(cipher))
+	if e != nil || len(data) != row.SizeBytes || cooperationContractDigest(row.ContentType, row.Filename, []byte(data)) != row.Fingerprint {
+		return row, nil, objectstore.ErrUnavailable
+	}
+
+	return row, []byte(data), nil
 }

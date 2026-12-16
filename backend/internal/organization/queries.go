@@ -34,26 +34,40 @@ func (s *Service) MembershipsForStaff(ctx context.Context, tx *gorm.DB, staffID 
 		if err != nil {
 			return nil, err
 		}
-		permissions := map[string]bool{}
-		for _, a := range rolePermissions[r.Role] {
-			permissions[a] = true
-		}
-		var grants []struct{ Action string }
-		if err = s.dbFor(ctx, tx).Table("organization_staff_grants").Select("action").Where("membership_id=?", r.ID).Find(&grants).Error; err != nil {
+		actions, err := s.MembershipActions(ctx, tx, Membership(r))
+		if err != nil {
 			return nil, err
 		}
-		for _, g := range grants {
-			permissions[g.Action] = true
-		}
-		actions := make([]string, 0, len(permissions))
-		for a := range permissions {
-			actions = append(actions, a)
-		}
-		sort.Strings(actions)
 		out = append(out, StaffWorkspace{Membership: Membership(r), Operator: operator, Brand: brand, Permissions: actions})
 	}
 	return out, nil
 }
+
+// MembershipActions expands a membership loaded by the caller, using the same
+// policy as RequirePermission. It never unions roles across workspaces.
+func (s *Service) MembershipActions(ctx context.Context, tx *gorm.DB, member Membership) ([]string, error) {
+	if member.Status != "active" {
+		return nil, ErrForbidden
+	}
+	permissions := map[string]bool{}
+	for _, a := range rolePermissions[member.Role] {
+		permissions[a] = true
+	}
+	var grants []string
+	if err := s.dbFor(ctx, tx).Table("organization_staff_grants").Where("membership_id=?", member.ID).Pluck("action", &grants).Error; err != nil {
+		return nil, err
+	}
+	for _, a := range grants {
+		permissions[a] = true
+	}
+	actions := make([]string, 0, len(permissions))
+	for a := range permissions {
+		actions = append(actions, a)
+	}
+	sort.Strings(actions)
+	return actions, nil
+}
+
 func (s *Service) CustomerEmail(ctx context.Context, tx *gorm.DB, customerID string) (string, error) {
 	if !validID(customerID) {
 		return "", ErrInvalidInput

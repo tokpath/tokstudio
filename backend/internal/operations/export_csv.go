@@ -29,24 +29,31 @@ var exportColumns = map[string][]exportColumn{
 
 func exportKind(kind string) bool { _, ok := exportColumns[kind]; return ok }
 
-func (d DomainSource) salesExport(ctx context.Context, tx *gorm.DB, operator string, q ExportQuery) ([]json.RawMessage, error) {
-	var rows []json.RawMessage
-	var query string
-	switch q.Kind {
+func salesExportSQL(kind string) (query, order string) {
+	order = " ORDER BY created_at,id"
+	switch kind {
 	case "orders":
-		query = `SELECT id,created_at,customer_id,quantity::text,paid_atg::text,commission_atg::text,status,currency,amount::text FROM atg_orders WHERE operator_id=@op AND created_at>=@start AND created_at<@end ORDER BY created_at,id`
+		query = `SELECT id,created_at,customer_id,quantity::text,paid_atg::text,commission_atg::text,status,currency,amount::text FROM atg_orders WHERE operator_id=@op AND created_at>=@start AND created_at<@end`
 	case "payments":
 		// Use the same source/time and signed reversals as the financial
 		// report. The receipts export is limited to this operator.
 		query = `WITH scope AS (SELECT id,kind FROM organization_operators WHERE id=@op)` + movements + `
 SELECT source_id AS id,occurred_at AS paid_at,registered_at,reference,kind,currency,amount::text,quantity::text
-FROM movements WHERE kind IN('sale','unmatched','supply','supply_reversal','historical_receipt') ORDER BY applied_at,kind,id`
+FROM movements WHERE kind IN('sale','unmatched','supply','supply_reversal','historical_receipt')`
+		order = " ORDER BY applied_at,kind,id"
 	case "procurement":
-		query = `SELECT id,created_at,supplier_id,buyer_id,currency,amount::text,quantity::text,reversed_at FROM atg_supplies WHERE (buyer_id=@op OR supplier_id=@op) AND created_at>=@start AND created_at<@end ORDER BY created_at,id`
-	default:
+		query = `SELECT id,created_at,supplier_id,buyer_id,currency,amount::text,quantity::text,reversed_at FROM atg_supplies WHERE (buyer_id=@op OR supplier_id=@op) AND created_at>=@start AND created_at<@end`
+	}
+	return query, order
+}
+
+func (d DomainSource) salesExport(ctx context.Context, tx *gorm.DB, operator string, q ExportQuery) ([]json.RawMessage, error) {
+	var rows []json.RawMessage
+	query, order := salesExportSQL(q.Kind)
+	if query == "" {
 		return nil, ErrInvalid
 	}
-	result, err := tx.WithContext(ctx).Raw("SELECT row_to_json(r) FROM ("+query+" LIMIT 100001) r", map[string]any{"op": operator, "start": q.From, "end": q.To, "currency": "", "provider": ""}).Rows()
+	result, err := tx.WithContext(ctx).Raw("SELECT row_to_json(r) FROM ("+query+order+" LIMIT @maxRows) r", map[string]any{"maxRows": MaxExportRows + 1, "op": operator, "start": q.From, "end": q.To, "currency": "", "provider": ""}).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -249,8 +256,14 @@ func buildExportCSV(ctx context.Context, tx *gorm.DB, operator, kind string, raw
 		if err := writer.Write(cells); err != nil {
 			return nil, err
 		}
+		if content.Len() > MaxExportBytes {
+			return nil, ErrTooLarge
+		}
 	}
 	writer.Flush()
+	if content.Len() > MaxExportBytes {
+		return nil, ErrTooLarge
+	}
 	return content.Bytes(), writer.Error()
 }
 

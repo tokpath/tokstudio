@@ -20,6 +20,7 @@ it("exports through one content/date form and retries uncertain submission witho
   staff(["reports.export"]);
   const attempts: {body:unknown; key:string|null}[]=[];
   const fetch=vi.fn(async (_input,init)=>{
+    if(String(_input).endsWith("/exports/preview"))return response({...JSON.parse(String(init.body)),record_count:12,row_count:12,limit:100000,can_export:true,over_limit:false});
     if(init?.method==="POST") {
       attempts.push({body:JSON.parse(String(init.body)),key:new Headers(init.headers).get("Idempotency-Key")});
       if(attempts.length===1) throw new TypeError("connection reset");
@@ -30,6 +31,7 @@ it("exports through one content/date form and retries uncertain submission witho
   vi.stubGlobal("fetch",fetch);
   show(<DataExportsScreen operatorID="operator-one"/>);
   await screen.findAllByText("已过期");
+  await screen.findByText("12");
   expect(screen.queryByRole("option",{name:"经营报表"})).toBeNull();
   expect(screen.queryByText(/限定主体/)).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"生成 CSV",exact:true}));

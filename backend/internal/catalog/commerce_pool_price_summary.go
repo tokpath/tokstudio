@@ -53,10 +53,10 @@ func (s poolSummaryPriceSource) EffectivePriceVersions(_ context.Context, scope 
 // Resolve the complete page with one price query. A model belongs to exactly
 // one pool and every pool uses the same platform service scope.
 func (s CommerceCatalog) PoolModelPriceSummaries(ctx context.Context, scope PriceScope, pool string, models []PublicModel, at time.Time) (map[string]PoolModelPriceSummary, error) {
-	return s.poolModelPriceSummaries(ctx, scope, pool, models, at, true)
+	return s.poolModelPriceSummaries(ctx, scope, pool, models, at, true, nil)
 }
 
-func (s CommerceCatalog) poolModelPriceSummaries(ctx context.Context, scope PriceScope, pool string, models []PublicModel, at time.Time, includeRates bool) (map[string]PoolModelPriceSummary, error) {
+func (s CommerceCatalog) poolModelPriceSummaries(ctx context.Context, scope PriceScope, pool string, models []PublicModel, at time.Time, includeRates bool, resolved map[string]ResolvedPrice) (map[string]PoolModelPriceSummary, error) {
 	out := make(map[string]PoolModelPriceSummary, len(models))
 	if len(models) == 0 {
 		return out, nil
@@ -99,6 +99,9 @@ func (s CommerceCatalog) poolModelPriceSummaries(ctx context.Context, scope Pric
 		versions := source.models[poolSummaryModelKey{scope.Key(), model.ID}]
 		_, hasLegacyOverride := poolRule.ModelMultipliers[model.ID]
 		if err == nil && (price.CoversModel(model) || price.CoversAnyRoutedOperation(model)) {
+			if resolved != nil {
+				resolved[model.ID] = price
+			}
 			summary.Status = "inherited"
 			if first := price.Lineage[0]; first.Layer == "promotion" {
 				summary.Status = "promotion"

@@ -109,7 +109,7 @@ const paths={};const commonError={'400':'Invalid input or missing idempotency ke
 const json=s=>({'application/json':{schema:typeof s==='string'?ref(s):s}}),query=(name,description)=>({name,in:'query',required:false,description,schema:str});
 function add(method,url,summary,response,body,security='browser',extra={}){
  const [pathname,search='']=url.split('?');
- if(!(pathname==='/partner/v1'||pathname.startsWith('/v1/')||pathname.startsWith('/v1beta/models/'))||url.includes('#')||url.split('?').length>2)throw new Error('Invalid API operation URL '+url);
+ if(!(pathname==='/partner/v1'||pathname==='/admin/v1'||pathname.startsWith('/v1/')||pathname.startsWith('/v1beta/models/'))||url.includes('#')||url.split('?').length>2)throw new Error('Invalid API operation URL '+url);
  const writes=!['get','head'].includes(method),parameters=[];
  for(const m of pathname.matchAll(/\{([^}]+)\}/g))parameters.push({name:m[1],in:'path',required:true,schema:str});
  for(const[name,value]of new URLSearchParams(search))parameters.push({name,in:'query',required:false,description:name==='target_operator_id'?'Exact selected operator target. Omission selects the current operator only where its domain authority permits; it never grants membership or access to the target workspace.':'Workflow query parameter.',schema:name.endsWith('_id')?uuid:/^\{[^}]+\}$/.test(value)?str:{type:'string',enum:[value]}});
@@ -604,6 +604,7 @@ document.components.securitySchemes.PartnerKey = {type:'http',scheme:'bearer',de
 document.components.securitySchemes.MessagesKey = {type:'apiKey',in:'header',name:'X-Api-Key',description:'Brand-bound TokenHub API key for Anthropic Messages clients.'};
 document.components.securitySchemes.GeminiKey = {type:'apiKey',in:'header',name:'x-goog-api-key',description:'Brand-bound TokenHub API key for Gemini clients.'};
 document.components.securitySchemes.ElevenLabsKey = {type:'apiKey',in:'header',name:'xi-api-key',description:'Brand-bound TokenHub API key for ElevenLabs clients.'};
+const adminMethods = require('../backend/openapi/operations-contract.cjs')({document,add,schemas,obj,ref,array,str,bool,uuid,integer,timestamp,query});
 validateRefs(document);
 for(const[url,methods]of Object.entries(paths)){
  if(/[?#]/.test(url))throw new Error('Query and fragment must not appear in OpenAPI path '+url);
@@ -613,6 +614,30 @@ for(const[url,methods]of Object.entries(paths)){
   for(const parameter of parameters){const key=parameter.in+':'+parameter.name;if(seen.has(key))throw new Error('Duplicate parameter '+key+' on '+method+' '+url);seen.add(key);if(parameter.in==='path'&&(!names.includes(parameter.name)||parameter.required!==true))throw new Error('Invalid path parameter '+parameter.name+' on '+method+' '+url)}
   for(const name of names)if(!parameters.some(parameter=>parameter.in==='path'&&parameter.name===name))throw new Error('Undocumented path parameter '+name+' on '+method+' '+url);
  }
+}
+// Keep the hand-written task labels, derive their method links from the
+// same stable ranges that drive permission selection and API discovery.
+const handbookPath = path.join(root,'docs/product-spec/TokenHub平台运营API接入手册-v1.md');
+const handbook = fs.readFileSync(handbookPath, 'utf8');
+const indexed = new Set();
+const publishedHandbook = handbook.replace(
+  /^(\| [^|\n]+ <!-- (M\d{3})-(M\d{3}) --> \|) [^|\n]* \|$/gm,
+  (_, label, first, last) => {
+    const rows = adminMethods.filter(m => m.id >= first && m.id <= last);
+    if (!rows.length || rows[0].id !== first || rows.at(-1).id !== last) throw Error('Unknown operation index range ' + first + '-' + last);
+    for (const row of rows) {
+      if (indexed.has(row.id)) throw Error('Duplicate operation in handbook ' + row.method);
+      indexed.add(row.id);
+    }
+    return label + ' ' + rows.map(m => '`' + m.method + '`').join(' · ') + ' |';
+  },
+);
+for (const row of adminMethods) {
+  if (!indexed.has(row.id)) throw Error('Missing operation in handbook ' + row.method);
+}
+if (handbook !== publishedHandbook) {
+  if (process.argv.includes('--check')) throw Error('Stale operations handbook. Run node scripts/refactor-openapi.cjs');
+  fs.writeFileSync(handbookPath, publishedHandbook);
 }
 const destination=path.join(root,'backend/openapi/tokenhub.json'),generated=JSON.stringify(document,null,2)+'\n';
 if(process.argv.includes('--check')){if(!fs.existsSync(destination)||fs.readFileSync(destination,'utf8')!==generated){console.error('OpenAPI contract is missing or stale. Run node scripts/refactor-openapi.cjs and review the diff.');process.exitCode=1;}else console.log(`Verified ${Object.keys(paths).length} paths, ${Object.keys(schemas).length} schemas and all references`);}else{fs.writeFileSync(destination,generated);console.log(`Wrote ${Object.keys(paths).length} paths and ${Object.keys(schemas).length} schemas`);}

@@ -1,0 +1,93 @@
+[
+  {
+    "id": "M001",
+    "method": "system.info",
+    "mode": "read",
+    "scope": "all",
+    "permission": "member",
+    "path": "system",
+    "summary": "核对环境、工具名称、语言和唯一绑定的经营空间。",
+    "input": {"type":"object","properties":{},"additionalProperties":false},
+    "output": {"type":"object","properties":{"environment":{"type":"string","maxLength":4096},"key_name":{"type":"string","maxLength":4096,"description":"本次鉴权的工具名称。"},"locales":{"type":"array","items":{"type":"string","maxLength":4096,"minLength":1}},"operator":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"kind":{"type":"string"}}}},"additionalProperties":true},
+    "example": {"method":"system.info","params":{}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M002",
+    "method": "system.methods",
+    "mode": "read",
+    "scope": "all",
+    "permission": "member",
+    "path": "system",
+    "summary": "列出当前工具可用的方法、授权条件、预览和外部调用标记。可按方法名前缀查找。",
+    "input": {"type":"object","properties":{"prefix":{"type":"string","maxLength":80},"limit":{"type":"integer","minimum":1,"maximum":100,"description":"每页默认 50 条。"},"cursor":{"type":"string","maxLength":2048,"description":"下一页传上次的 next_cursor，沿用原 Key 和筛选条件。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"dry_run":{"type":"boolean"},"external":{"type":"boolean"},"id":{"type":"string"},"idempotency":{"type":"boolean"},"method":{"type":"string"},"mode":{"type":"string"},"paid":{"type":"boolean"},"permission":{"type":"string"},"scope":{"type":"string"},"summary":{"type":"string"}}},"maxItems":100},"next_cursor":{"type":["string","null"],"description":"下一页游标，null 表示已读完。"},"as_of":{"type":"string","format":"date-time"}},"additionalProperties":true,"required":["items","next_cursor","as_of"]},
+    "example": {"method":"system.methods","params":{}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M003",
+    "method": "system.describe",
+    "mode": "read",
+    "scope": "all",
+    "permission": "member",
+    "path": "system",
+    "summary": "查看一个已获授权的方法的字段、限制、示例、计费与重试规则。",
+    "input": {"type":"object","required":["method"],"properties":{"method":{"type":"string","maxLength":90,"minLength":1}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"method":{"type":"string","maxLength":4096},"mode":{"type":"string","maxLength":4096},"scope":{"type":"string","maxLength":4096},"permission":{"type":"string","maxLength":4096},"input":{"type":"object"},"output":{"type":"object"},"example":{"type":"object"},"retry":{"type":"string","maxLength":4096},"errors":{"type":"array","items":{"type":"string"},"description":"常见错误码。附加信息见 error.details。"},"version_source":{"type":"string"},"id":{"type":"string"},"summary":{"type":"string"},"content_type":{"type":"string"},"response":{"type":"string"},"dry_run":{"type":"boolean"},"idempotency":{"type":"boolean"},"paid":{"type":"boolean"},"external":{"type":"boolean"}},"additionalProperties":true},
+    "example": {"method":"system.describe","params":{"method":"system.info"}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M004",
+    "method": "overview.get",
+    "mode": "read",
+    "scope": "all",
+    "permission": "reports.view|reports.summary",
+    "path": "overview",
+    "summary": "查看本空间工作台。未授 report.financial 时只返回基础汇总。任务、线路、客户单据等另按各自查询权限返回。",
+    "input": {"type":"object","properties":{},"additionalProperties":false},
+    "output": {"type":"object","properties":{"summary":{"type":"object"},"as_of":{"type":"string"},"items":{"type":"array","items":{"type":"object"}}},"additionalProperties":true},
+    "example": {"method":"overview.get","params":{}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M005",
+    "method": "reference.list",
+    "mode": "read",
+    "scope": "all",
+    "permission": "member",
+    "path": "references",
+    "summary": "按用途查找可引用的业务对象，使用查询结果的稳定 ID 办理业务。",
+    "input": {"type":"object","required":["purpose"],"properties":{"purpose":{"type":"string","enum":["buyer","customer","supplier","model","invoice","recipient"],"description":"每种用途同时需要相应授权。buyer 用 operator.list，customer 用 customer.list，recipient 用 notice.announce，supplier 用 supplier.list，model 用 model.list，invoice 用 purchaseInvoice.list。"},"query":{"type":"string","maxLength":120},"limit":{"type":"integer","minimum":1,"maximum":100,"description":"每页默认 50 条。"},"cursor":{"type":"string","maxLength":2048,"description":"下一页传上次的 next_cursor，沿用原 Key 和筛选条件。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"}}},"maxItems":100},"next_cursor":{"type":["string","null"],"description":"下一页游标，null 表示已读完。"},"as_of":{"type":"string","format":"date-time"}},"additionalProperties":true,"required":["items","next_cursor","as_of"]},
+    "example": {"method":"reference.list","params":{"purpose":"buyer"}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M006",
+    "method": "audit.list",
+    "mode": "read",
+    "scope": "all",
+    "permission": "owner",
+    "path": "activity",
+    "summary": "在本空间按时间、人员、请求编号或任务标识查找业务操作记录。",
+    "input": {"type":"object","properties":{"from":{"type":"string","format":"date-time","description":"包含起点。传带时区的时间，例如 2026-12-01T00:00:00Z。"},"to":{"type":"string","format":"date-time","description":"不含终点。时间按 UTC 比较。"},"staff_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"}},"source":{"type":"string","enum":["staff","tool"]},"target":{"type":"string","maxLength":120},"request_id":{"type":"string","maxLength":100,"description":"原运营操作响应中的 HTTP 追踪号。"},"task_ref":{"type":"string","maxLength":100,"minLength":1,"pattern":"^[a-zA-Z0-9._:/-]+$","description":"自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"},"result":{"type":"string","maxLength":64},"method":{"type":"string","maxLength":100},"tool_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"}},"limit":{"type":"integer","minimum":1,"maximum":100,"description":"每页默认 50 条。"},"cursor":{"type":"string","maxLength":2048,"description":"下一页传上次的 next_cursor，沿用原 Key 和筛选条件。"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object"},"maxItems":100},"next_cursor":{"type":["string","null"],"description":"下一页游标，null 表示已读完。"},"as_of":{"type":"string","format":"date-time"}},"additionalProperties":true,"required":["items","next_cursor","as_of"]},
+    "example": {"method":"audit.list","params":{}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  },
+  {
+    "id": "M007",
+    "method": "audit.get",
+    "mode": "read",
+    "scope": "all",
+    "permission": "owner",
+    "path": "activity",
+    "summary": "查看业务操作及已预约计划的办理结果。任务标识只供检索。",
+    "input": {"type":"object","required":["operation_id"],"properties":{"operation_id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"}}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"id":{"type":"string","format":"uuid","not":{"const":"00000000-0000-0000-0000-000000000000"}},"method":{"type":"string","maxLength":4096},"result":{"type":"string","maxLength":4096},"summary":{"type":"object"},"source":{"type":"string","maxLength":4096},"command_id":{"type":"string"},"created_at":{"type":"string"},"operator_id":{"type":"string"},"plans":{"type":"array","items":{"type":"object"}},"request_id":{"type":"string"},"staff_id":{"type":"string"},"target":{"type":"string"},"tool_id":{"type":"string"}},"additionalProperties":true},
+    "example": {"method":"audit.get","params":{"operation_id":"00000000-0000-4000-8000-000000000101"}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable"]
+  }
+]

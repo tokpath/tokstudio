@@ -83,24 +83,7 @@ func (a *Application) domainResource(c *gin.Context, op organization.Operator, a
 			if d.Status == "disabled" {
 				v["state_label"] = "已停用"
 			}
-			instructions := []branding.DNSInstruction{{Type: "TXT", Name: "_tokenhub." + d.Hostname, Value: "tokenhub-verification=" + d.VerificationToken}}
-			if a.Config.DomainCNAMETarget != "" {
-				instructions = append(instructions, branding.DNSInstruction{Type: "CNAME", Name: d.Hostname, Value: a.Config.DomainCNAMETarget})
-			}
-			var provider []branding.DNSInstruction
-			_ = json.Unmarshal(d.ProviderInstructions, &provider)
-			for _, extra := range provider {
-				duplicate := false
-				for _, existing := range instructions {
-					if existing.Type == extra.Type && existing.Name == extra.Name && existing.Value == extra.Value {
-						duplicate = true
-					}
-				}
-				if !duplicate {
-					instructions = append(instructions, extra)
-				}
-			}
-			v["dns_records"] = instructions
+			v["dns_records"] = a.domainInstructions(d)
 			if a.Config.DomainCNAMETarget == "" && !d.RouteReady {
 				v["routing_note"] = "等待平台提供域名接入地址。DNS 和 HTTPS 接入由平台统一维护。"
 			}
@@ -167,7 +150,7 @@ func (a *Application) domainAction(c *gin.Context, op organization.Operator, act
 	}
 	switch action {
 	case "verify":
-		domain, e = a.Branding.VerifyDomain(ctx, actor, domain.ID, a.DomainVerifier)
+		domain, e = a.Branding.VerifyDomainRevision(ctx, actor, domain.ID, in.Version, a.DomainVerifier)
 	case "enable", "disable":
 		domain, e = a.Branding.SetDomainEnabled(ctx, nil, actor, domain.ID, action == "enable", in.Version)
 	default:
@@ -179,4 +162,25 @@ func (a *Application) domainAction(c *gin.Context, op organization.Operator, act
 		return
 	}
 	c.JSON(200, gin.H{"id": domain.ID, "status": domain.Status, "version": domain.Version})
+}
+
+func (a *Application) domainInstructions(d branding.Domain) []branding.DNSInstruction {
+	instructions := []branding.DNSInstruction{{Type: "TXT", Name: "_tokenhub." + d.Hostname, Value: "tokenhub-verification=" + d.VerificationToken}}
+	if a.Config.DomainCNAMETarget != "" {
+		instructions = append(instructions, branding.DNSInstruction{Type: "CNAME", Name: d.Hostname, Value: a.Config.DomainCNAMETarget})
+	}
+	var provider []branding.DNSInstruction
+	_ = json.Unmarshal(d.ProviderInstructions, &provider)
+	for _, extra := range provider {
+		duplicate := false
+		for _, existing := range instructions {
+			if existing.Type == extra.Type && existing.Name == extra.Name && existing.Value == extra.Value {
+				duplicate = true
+			}
+		}
+		if !duplicate {
+			instructions = append(instructions, extra)
+		}
+	}
+	return instructions
 }

@@ -45,7 +45,11 @@ WITH facts AS (
  UNION ALL
  SELECT 'model',id,jsonb_build_array(pool_id,call_name,definition->'billing')::text FROM tokenhub_public_models
  UNION ALL
- SELECT 'version',id,to_jsonb(v)::text FROM tokenhub_model_price_versions v
+ -- Legacy versions have no publication guard. Ignore only a null placeholder
+ -- introduced by the upgrade. Real guards and every actual rate remain hashed.
+ SELECT 'version',id,CASE WHEN to_jsonb(v)->'operation_guard' = 'null'::jsonb
+    THEN (to_jsonb(v)-'operation_guard')::text ELSE to_jsonb(v)::text END
+ FROM tokenhub_model_price_versions v
  UNION ALL
  SELECT 'official',id,to_jsonb(o)::text FROM tokenhub_official_model_prices o
 )

@@ -108,12 +108,12 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
   </nav>;
   const navigation = (desktop:boolean) => primarySections.map(section => {
     const Icon = icons[section.id as keyof typeof icons] || SlidersHorizontal;
-    const active = section.id === activeSection?.id;
+    const active = resource !== "notifications" && section.id === activeSection?.id;
     const [first,label] = section.items[0];
     const title = t(section.items.length>1||!workspace?section.group:label);
     return <div key={section.id}>
       <Link href={hrefFor(first)} {...intentFor(first)} title={title} aria-label={title}
-        data-active={active} aria-current={active ? (first===resource?"page":"location") : undefined} className="th-nav-item">
+        data-active={active && (!subnav || collapsed && desktop)} aria-current={active ? (subnav ? "location" : "page") : undefined} className="th-nav-item">
         <Icon size={17} aria-hidden strokeWidth={1.8}/>
         <span className="th-side-label">{title}</span>
         {section.items.length>1 && (active ? <ChevronDown aria-hidden className="th-side-label ml-auto size-3.5"/> : <ChevronRight aria-hidden className="th-side-label ml-auto size-3.5"/>)}

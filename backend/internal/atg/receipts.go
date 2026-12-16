@@ -327,8 +327,17 @@ func (s *Service) SupplementPreview(ctx context.Context, p Payment) (*Supplement
 	if err != nil {
 		return nil, err
 	}
+	return p.PreviewFor(o, stock), nil
+}
+
+// PreviewFor shares the eligibility check with batch queries. Neither form
+// reserves inventory or bypasses the final checks in Supplement.
+func (p Payment) PreviewFor(o Order, stock Stock) *SupplementImpact {
+	if p.OperatorID != stock.OperatorID || p.OperatorID != o.OperatorID || p.OrderID != o.ID || !p.eligible(o) {
+		return nil
+	}
 	required := o.Quantity.Add(o.CommissionATG)
-	return &SupplementImpact{Quantity: o.Quantity, Commission: o.CommissionATG, Required: required, Available: stock.Available, After: stock.Available.Sub(required)}, nil
+	return &SupplementImpact{Quantity: o.Quantity, Commission: o.CommissionATG, Required: required, Available: stock.Available, After: stock.Available.Sub(required)}
 }
 
 func (s *Service) Supplement(ctx context.Context, tx *gorm.DB, op, actor, id, reason string) (Received, error) {

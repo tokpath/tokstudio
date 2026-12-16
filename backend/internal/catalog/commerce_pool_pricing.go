@@ -123,9 +123,9 @@ func (s CommerceCatalog) PoolPriceStates(ctx context.Context, seller string, poo
 	err := s.DB.WithContext(ctx).Raw(`
 WITH versions AS (
  SELECT pool_id,scope_key,definition,effective_at,id,MAX(pool_revision) OVER(PARTITION BY pool_id) AS revision,
- CASE WHEN effective_at>? THEN 1 WHEN ends_at IS NULL OR ends_at>? THEN 0 ELSE 2 END AS timing
+ CASE WHEN definition->>'published' IS DISTINCT FROM 'true' THEN 2 WHEN effective_at>? THEN 1 WHEN ends_at IS NULL OR ends_at>? THEN 0 ELSE 2 END AS timing
  FROM tokenhub_model_price_versions
- WHERE pool_id IN ? AND definition->'scope'->>'seller_id'=? AND definition->>'published'='true'
+ WHERE pool_id IN ? AND definition->'scope'->>'seller_id'=?
 )
 SELECT DISTINCT ON (pool_id,scope_key,timing) pool_id,scope_key,timing,revision,definition FROM versions
 ORDER BY pool_id,scope_key,timing,CASE WHEN timing=1 THEN effective_at END,effective_at DESC,id DESC`, at, at, pools, seller).Scan(&rows).Error
@@ -484,10 +484,12 @@ func (s CommerceCatalog) insertPoolPriceRule(ctx context.Context, version PriceV
 	if err != nil {
 		return err
 	}
-	return s.DB.WithContext(ctx).Table("tokenhub_model_price_versions").Create(map[string]any{
+	row := map[string]any{
 		"id": version.ID, "scope_key": version.Scope.Key(), "public_model_id": "pool:" + version.PoolID, "pool_id": version.PoolID,
 		"pool_revision": revision, "layer": version.Layer, "effective_at": version.EffectiveAt, "ends_at": version.EndsAt, "definition": string(raw),
-	}).Error
+	}
+	guardPrice(ctx, row)
+	return s.DB.WithContext(ctx).Table("tokenhub_model_price_versions").Create(row).Error
 }
 
 // RestorePoolPricing removes both kinds of per-model adjustment in one transaction.

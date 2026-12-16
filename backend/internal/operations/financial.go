@@ -133,6 +133,9 @@ func (s *Service) FinancialReport(ctx context.Context, actor, operator string, f
 }
 
 func (d DomainSource) FinancialReport(ctx context.Context, t *gorm.DB, op string, from, to time.Time, filter ReportFilter, offset, limit int) (FinancialReport, error) {
+	return d.FinancialPage(ctx, t, op, from, to, filter, offset, limit, nil)
+}
+func (d DomainSource) FinancialPage(ctx context.Context, t *gorm.DB, op string, from, to time.Time, filter ReportFilter, offset, limit int, before *CashMovement) (FinancialReport, error) {
 	r := FinancialReport{From: from, To: to, Operators: []Performance{}, Models: []ModelPerformance{}, Movements: []CashMovement{}}
 	if t == nil || !validID(op) || !to.After(from) || !filter.valid() || offset < 0 || limit < 1 || limit > 100000 {
 		return r, ErrInvalid
@@ -193,7 +196,12 @@ func (d DomainSource) FinancialReport(ctx context.Context, t *gorm.DB, op string
 		p := byID[v.OperatorID]
 		p.Money = append(p.Money, v)
 	}
-	if err := t.Raw(reportScope+movements+`SELECT * FROM movements ORDER BY applied_at DESC,operator_id,kind,id LIMIT @limit OFFSET @offset`, args).Scan(&r.Movements).Error; err != nil {
+	seek := ""
+	if before != nil {
+		args["at"], args["party"], args["kind"], args["id"] = before.AppliedAt, before.OperatorID, before.Kind, before.ID
+		seek = " WHERE applied_at<@at OR (applied_at=@at AND (operator_id,kind,id)>(@party,@kind,@id)) "
+	}
+	if err := t.Raw(reportScope+movements+"SELECT * FROM movements "+seek+` ORDER BY applied_at DESC,operator_id,kind,id LIMIT @limit OFFSET @offset`, args).Scan(&r.Movements).Error; err != nil {
 		return r, err
 	}
 	if len(r.Movements) > limit {
@@ -211,6 +219,23 @@ func (d DomainSource) FinancialReport(ctx context.Context, t *gorm.DB, op string
 		return r, ErrForbidden
 	}
 	return r, nil
+}
+
+// CallSummary returns no financial movements, customer identifiers or
+// subsidiary data even when the same person has additional responsibilities.
+func CallSummary(ctx context.Context, t *gorm.DB, op string, from, to time.Time, filter ReportFilter) (CallMetrics, error) {
+	if !filter.valid() || !validID(op) || from.IsZero() || !to.After(from) || to.Sub(from) > 366*24*time.Hour {
+		return CallMetrics{}, ErrInvalid
+	}
+	var rows []ModelPerformance
+	args := map[string]any{"operator": op, "start": from, "end": to, "pool": filter.PoolID, "model": filter.ModelID}
+	err := t.WithContext(ctx).Raw("WITH scope AS (SELECT id FROM organization_operators WHERE id=@operator) "+callReport, args).Scan(&rows).Error
+	for _, row := range rows {
+		if row.Total {
+			return row.CallMetrics, err
+		}
+	}
+	return CallMetrics{}, err
 }
 
 const netSupplies = ` SELECT supplier_id,buyer_id,quantity FROM atg_supplies WHERE received_at>=@start AND received_at<@end
@@ -270,12 +295,14 @@ const callReport = `, calls AS(
 
 // Provider narrows only money movements, not the customer, stock and usage
 // sections in the same export. Recheck the entire set of exported operators.
+const reportScopeHash = `coalesce(encode(sha256(convert_to(string_agg(id::text,',' ORDER BY id),'UTF8')),'hex'),'')`
+
 func reportAccess(tx *gorm.DB, op string, filter ReportFilter) (string, error) {
 	var scope string
 	if !filter.valid() {
 		return "", ErrInvalid
 	}
-	if err := tx.Raw(reportScope+` SELECT coalesce(encode(sha256(convert_to(string_agg(id::text,',' ORDER BY id),'UTF8')),'hex'),'')
+	if err := tx.Raw(reportScope+` SELECT `+reportScopeHash+`
  FROM scope WHERE @provider = '' OR EXISTS (SELECT 1 FROM scope WHERE kind='platform')`, map[string]any{"operator": op, "subject": filter.SubjectID, "provider": filter.Provider}).Row().Scan(&scope); err != nil {
 		return "", err
 	}

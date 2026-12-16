@@ -24,8 +24,8 @@ type directoryCustomer struct {
 // The workbench and party pickers search the same current ownership. Joining
 // the external mapping on both operator and customer prevents a new owner
 // from learning an external identifier held by a prior owner.
-func (a *Application) customerDirectory(ctx context.Context, actor, op, term, status, cursor string, limit int, picker bool) ([]directoryCustomer, string, error) {
-	if limit < 1 || limit > 50 || len(term) > 200 {
+func (a *Application) customerDirectory(ctx context.Context, actor, op, term, status, cursor string, limit int, picker bool, filter ...opParams) ([]directoryCustomer, string, error) {
+	if limit < 1 || limit > 100 || len(term) > 200 {
 		return nil, "", organization.ErrInvalidInput
 	}
 	if cursor != "" {
@@ -65,6 +65,18 @@ func (a *Application) customerDirectory(ctx context.Context, actor, op, term, st
 		columns += ",coalesce(b.external_user_id,'') AS external_user_id"
 		q = q.Joins("LEFT JOIN portal_partner_customer_bindings b ON b.operator_id=own.operator_id AND b.customer_id=c.id")
 		search += " OR b.external_user_id ILIKE @like"
+	}
+	if len(filter) > 0 && access == "customers.read" {
+		p := filter[0]
+		if p.has("email") {
+			q = q.Where("coalesce(i.email_normalized,c.contact_email,'')=lower(?)", p.str("email"))
+		}
+		if p.has("customer_id") {
+			q = q.Where("c.id=?", p.str("customer_id"))
+		}
+		if p.has("external_user_id") {
+			q = q.Where("b.external_user_id=?", p.str("external_user_id"))
+		}
 	}
 	if cursor != "" {
 		q = q.Where("c.id>?", cursor)

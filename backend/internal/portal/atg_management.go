@@ -97,15 +97,14 @@ type orderRow struct {
 	Payments []atg.Payment `gorm:"foreignKey:OrderID"`
 }
 
-func ordersPage(c *gin.Context, q *gorm.DB, staff, finance bool) {
-	if id := c.Query("order_id"); id != "" {
+func filteredOrders(q *gorm.DB, get func(string) string) (*gorm.DB, error) {
+	if id := get("order_id"); id != "" {
 		if _, err := uuid.Parse(id); err != nil {
-			handleError(c, atg.ErrInvalid)
-			return
+			return nil, atg.ErrInvalid
 		}
 		q = q.Where("id=?", id)
 	}
-	switch status := c.Query("status"); status {
+	switch status := get("status"); status {
 	case "":
 	case "expired":
 		q = q.Where("(status='expired' OR (status='pending' AND expires_at<=now()))")
@@ -114,11 +113,10 @@ func ordersPage(c *gin.Context, q *gorm.DB, staff, finance bool) {
 	case "completed", "closed":
 		q = q.Where("status=?", status)
 	default:
-		handleError(c, atg.ErrInvalid)
-		return
+		return nil, atg.ErrInvalid
 	}
 	const exception = "EXISTS (SELECT 1 FROM atg_receipts r WHERE r.order_id=atg_orders.id AND r.exception_code<>'' AND r.resolved_at IS NULL)"
-	switch c.Query("payment_status") {
+	switch get("payment_status") {
 	case "":
 	case "offline_pending":
 		q = q.Where(pendingOfflineSQL)
@@ -129,10 +127,9 @@ func ordersPage(c *gin.Context, q *gorm.DB, staff, finance bool) {
 	case "exception":
 		q = q.Where(exception)
 	default:
-		handleError(c, atg.ErrInvalid)
-		return
+		return nil, atg.ErrInvalid
 	}
-	switch c.Query("delivery_status") {
+	switch get("delivery_status") {
 	case "":
 	case "waiting":
 		q = q.Where("status='pending' AND expires_at>statement_timestamp() AND receipt_id IS NULL")
@@ -145,37 +142,46 @@ func ordersPage(c *gin.Context, q *gorm.DB, staff, finance bool) {
 	case "closed":
 		q = q.Where("completed_at IS NULL AND (closed_at IS NOT NULL OR expires_at<=statement_timestamp())")
 	default:
-		handleError(c, atg.ErrInvalid)
+		return nil, atg.ErrInvalid
+	}
+	return q.Preload("Payments", func(tx *gorm.DB) *gorm.DB { return tx.Order("created_at DESC,id DESC") }), nil
+}
+
+func ordersPage(c *gin.Context, q *gorm.DB, staff, finance bool) {
+	var err error
+	q, err = filteredOrders(q, c.Query)
+	if err != nil {
+		handleError(c, err)
 		return
 	}
 	if staff && c.Query("payment_status") == "" && c.Query("status") == "" {
 		q = q.Order("CASE WHEN status='pending' AND receipt_id IS NOT NULL THEN 0 WHEN status='pending' AND expires_at>statement_timestamp() AND snapshot->'quote'->>'provider'='offline' THEN 1 ELSE 2 END")
 	}
-	q = q.Preload("Payments", func(tx *gorm.DB) *gorm.DB { return tx.Order("created_at DESC,id DESC") })
-	atgPage(c, q, func(row orderRow) gin.H {
-		o := row.Order
-		view := purchaseView(o)
-		for _, p := range row.Payments {
-			if o.ReceiptID != nil && p.ID == *o.ReceiptID {
-				view["paid_at"] = p.PaidAt
-			}
-			if p.ExceptionCode != "" && p.ResolvedAt == nil {
-				view["has_exception"] = true
-				if o.ReceiptID == nil {
-					view["payment_status"] = "exception"
-					delete(view, "instructions")
-				}
+	atgPage(c, q, func(row orderRow) gin.H { return orderView(row, staff, finance) })
+}
+func orderView(row orderRow, staff, finance bool) gin.H {
+	o := row.Order
+	view := purchaseView(o)
+	for _, p := range row.Payments {
+		if o.ReceiptID != nil && p.ID == *o.ReceiptID {
+			view["paid_at"] = p.PaidAt
+		}
+		if p.ExceptionCode != "" && p.ResolvedAt == nil {
+			view["has_exception"] = true
+			if o.ReceiptID == nil {
+				view["payment_status"] = "exception"
+				delete(view, "instructions")
 			}
 		}
-		if staff {
-			view["commission_atg"] = o.CommissionATG
-			if finance {
-				view["receipts"] = row.Payments
-			}
-			view["delivery_error"] = o.DeliveryError
+	}
+	if staff {
+		view["commission_atg"] = o.CommissionATG
+		if finance {
+			view["receipts"] = row.Payments
 		}
-		return view
-	})
+		view["delivery_error"] = o.DeliveryError
+	}
+	return view
 }
 func atgStaffResource(section string) string {
 	switch section {
@@ -252,52 +258,8 @@ func (a *Application) operatorATG(c *gin.Context) {
 			}
 			q = q.Where("buyer_id=?", buyer)
 		}
-		type stockReceipt struct {
-			atg.Supply
-			StockAfter            *ledger.Decimal `json:"stock_after,omitempty"`
-			ReversalAfter         *ledger.Decimal `json:"reversal_after,omitempty" gorm:"column:stock_reversal_after"`
-			SupplierAfter         *ledger.Decimal `json:"supplier_after,omitempty"`
-			SupplierReversalAfter *ledger.Decimal `json:"supplier_reversal_after,omitempty"`
-		}
-		// Read exact before/after balances from the existing immutable journal.
-		// Only expose the buyer's balances to the buyer and its direct supplier.
-		balances := func(owner, prefix string) string {
-			// Lookup through the posting identity to avoid touching older journal partitions.
-			const head = `(SELECT e.balance_after FROM ledger_journal_identities j
-            JOIN ledger_entry_identities x ON x.journal_id=j.id
-            JOIN ledger_entries e ON e.id=x.id AND e.created_at=x.created_at
-            JOIN ledger_accounts a ON a.id=e.account_id AND a.purpose='procurement:atg'
-            WHERE j.operator_id=atg_supplies.`
-			lookup := head + owner + "_id AND j.business_key="
-			return "," + lookup + "'stock:'||atg_supplies.id::text) AS " + prefix + "_after, CASE WHEN reversed_at IS NOT NULL THEN " + lookup + "'stock:reverse:'||atg_supplies.id::text) END AS " + prefix + "_reversal_after"
-		}
-		projection := "atg_supplies.*" + balances("buyer", "stock")
-		if section == "supplies" && op.Kind == organization.OEM {
-			projection += balances("supplier", "supplier")
-		}
-		q = q.Select(projection)
-		atgPage(c, q, func(s stockReceipt) gin.H {
-			item := values(s)
-			if s.StockAfter != nil {
-				item["stock_before"] = s.StockAfter.Sub(s.Quantity)
-			}
-			if s.ReversalAfter != nil {
-				item["reversal_before"] = s.ReversalAfter.Add(s.Quantity)
-			}
-			if s.SupplierAfter != nil {
-				item["supplier_before"] = s.SupplierAfter.Add(s.Quantity)
-			}
-			if s.SupplierReversalAfter != nil {
-				item["supplier_reversal_before"] = s.SupplierReversalAfter.Sub(s.Quantity)
-			}
-			if section == "incoming" {
-				delete(item, "proof_name")
-				delete(item, "note")
-				delete(item, "staff_id")
-				delete(item, "reversed_by")
-			}
-			return item
-		})
+		q = q.Select(stockProjection(section == "supplies" && op.Kind == organization.OEM))
+		atgPage(c, q, func(s stockReceipt) gin.H { return stockView(s, section == "incoming") })
 	case "orders":
 		ordersPage(c, byOp, true, a.Organization.RequirePermission(ctx, nil, actor, op.ID, "payments.manage") == nil)
 	case "exceptions":
@@ -437,4 +399,54 @@ func (a *Application) atgMutation(c *gin.Context) {
 	default:
 		fail(c, http.StatusNotFound, "not_found", "操作不存在", false)
 	}
+}
+
+type stockReceipt struct {
+	atg.Supply
+	StockAfter            *ledger.Decimal `json:"stock_after,omitempty"`
+	ReversalAfter         *ledger.Decimal `json:"reversal_after,omitempty" gorm:"column:stock_reversal_after"`
+	SupplierAfter         *ledger.Decimal `json:"supplier_after,omitempty"`
+	SupplierReversalAfter *ledger.Decimal `json:"supplier_reversal_after,omitempty"`
+}
+
+func stockProjection(sellerOEM bool) string {
+	// Read exact before/after balances from the existing immutable journal.
+	// Only expose the buyer's balances to the buyer and its direct supplier.
+	balances := func(owner, prefix string) string {
+		// Lookup through the posting identity to avoid touching older journal partitions.
+		const head = `(SELECT e.balance_after FROM ledger_journal_identities j
+            JOIN ledger_entry_identities x ON x.journal_id=j.id
+            JOIN ledger_entries e ON e.id=x.id AND e.created_at=x.created_at
+            JOIN ledger_accounts a ON a.id=e.account_id AND a.purpose='procurement:atg'
+            WHERE j.operator_id=atg_supplies.`
+		lookup := head + owner + "_id AND j.business_key="
+		return "," + lookup + "'stock:'||atg_supplies.id::text) AS " + prefix + "_after, CASE WHEN reversed_at IS NOT NULL THEN " + lookup + "'stock:reverse:'||atg_supplies.id::text) END AS " + prefix + "_reversal_after"
+	}
+	projection := "atg_supplies.*" + balances("buyer", "stock")
+	if sellerOEM {
+		projection += balances("supplier", "supplier")
+	}
+	return projection
+}
+func stockView(s stockReceipt, incoming bool) gin.H {
+	item := values(s)
+	if s.StockAfter != nil {
+		item["stock_before"] = s.StockAfter.Sub(s.Quantity)
+	}
+	if s.ReversalAfter != nil {
+		item["reversal_before"] = s.ReversalAfter.Add(s.Quantity)
+	}
+	if s.SupplierAfter != nil {
+		item["supplier_before"] = s.SupplierAfter.Add(s.Quantity)
+	}
+	if s.SupplierReversalAfter != nil {
+		item["supplier_reversal_before"] = s.SupplierReversalAfter.Sub(s.Quantity)
+	}
+	if incoming {
+		delete(item, "proof_name")
+		delete(item, "note")
+		delete(item, "staff_id")
+		delete(item, "reversed_by")
+	}
+	return item
 }

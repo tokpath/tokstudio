@@ -48,6 +48,12 @@ func (s *Service) OperationalRequests(ctx context.Context, tx *gorm.DB, operator
 	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, false, "", "", "", nil)
 }
 
+// ReviewRequests provides the same projection for one customer and one
+// caller-controlled SQL snapshot. Scope remains enforced in operationalRequests.
+func (s *Service) ReviewRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int, id, status, model string, before *pagecursor.Position) ([]OperationalUsage, error) {
+	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, true, id, status, model, before)
+}
+
 // OperationalRequestPage is the staff audit view. Exports keep their original
 // chronological order and independently authorized reporting period.
 func (s *Service) OperationalRequestPage(ctx context.Context, operator string, from, to time.Time, limit int, id, status, model string, before *pagecursor.Position) ([]OperationalUsage, error) {

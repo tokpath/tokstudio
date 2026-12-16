@@ -353,7 +353,7 @@ func (a *Application) verifySupplierConnection(c *gin.Context) {
 	supplierConnectionResponse(c, nil, gorm.ErrRecordNotFound)
 }
 
-func (a *Application) runSupplierProbe(ctx context.Context, actor string, connection catalog.SupplierConnection, model catalog.SupplierConnectionModel, operation modelruntime.Operation, scope, key string, receipt supplierProbeReceipt) error {
+func (a *Application) performSupplierProbe(ctx context.Context, actor string, connection catalog.SupplierConnection, model catalog.SupplierConnectionModel, operation modelruntime.Operation) (catalog.SupplierConnectionVerification, error) {
 	client, probeErr := a.authorizedSupplierConnectionClient(ctx, a.Catalog, actor, connection, &model)
 	var verification catalog.SupplierConnectionVerification
 	if probeErr == nil {
@@ -364,6 +364,11 @@ func (a *Application) runSupplierProbe(ctx context.Context, actor string, connec
 			verification = client.verify(ctx, catalog.SupplierRuntimeModel(model.Adapter, model.Model), operation)
 		}
 	}
+	return verification, probeErr
+}
+
+func (a *Application) runSupplierProbe(ctx context.Context, actor string, connection catalog.SupplierConnection, model catalog.SupplierConnectionModel, operation modelruntime.Operation, scope, key string, receipt supplierProbeReceipt) error {
+	verification, probeErr := a.performSupplierProbe(ctx, actor, connection, model, operation)
 	err := a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if probeErr == nil {
 			_, probeErr = a.Catalog.WithDB(tx).RecordSupplierConnectionVerification(ctx, actor, connection, model, verification)
@@ -410,22 +415,29 @@ func (a *Application) authorizedSupplierConnectionClient(ctx context.Context, ca
 }
 
 func supplierConnectionResponse(c *gin.Context, raw json.RawMessage, err error) {
+	if exposed := supplierPublicError(err); exposed != nil {
+		fail(c, exposed.Status, exposed.Code, exposed.Message, exposed.Retryable)
+		return
+	}
+	jsonResponse(c, raw, err)
+}
+func supplierPublicError(err error) *partnerError {
 	switch {
 	case errors.Is(err, catalog.ErrSupplierAdapterRequired):
-		fail(c, http.StatusBadRequest, "supplier_adapter_required", "请选择供应商 API 协议。", false)
+		return &partnerError{Status: http.StatusBadRequest, Code: "supplier_adapter_required", Message: "请选择供应商 API 协议。", Retryable: false}
 	case errors.Is(err, catalog.ErrSupplierConnectionEndpoint):
-		fail(c, http.StatusConflict, "supplier_connection_endpoint_changed", "现有密钥已绑定供应商地址和协议。请为其他地址保存新的连接与密钥。", false)
+		return &partnerError{Status: http.StatusConflict, Code: "supplier_connection_endpoint_changed", Message: "现有密钥已绑定供应商地址和协议。请为其他地址保存新的连接与密钥。", Retryable: false}
 	case errors.Is(err, errSupplierDestination):
-		fail(c, http.StatusBadRequest, "supplier_destination_unavailable", "供应商地址不可用。请核对 HTTPS 地址、接入协议和网络访问权限。", false)
+		return &partnerError{Status: http.StatusBadRequest, Code: "supplier_destination_unavailable", Message: "供应商地址不可用。请核对 HTTPS 地址、接入协议和网络访问权限。", Retryable: false}
 	case errors.Is(err, errSupplierProbeUnsupported):
-		fail(c, http.StatusBadRequest, "supplier_verification_not_supported", "当前协议没有这个操作的验证请求。请选择可验证的操作。", false)
+		return &partnerError{Status: http.StatusBadRequest, Code: "supplier_verification_not_supported", Message: "当前协议没有这个操作的验证请求。请选择可验证的操作。", Retryable: false}
 	case errors.Is(err, errSupplierMediaConfirmation):
-		fail(c, http.StatusBadRequest, "supplier_media_confirmation_required", "请先确认媒体验证可能产生供应商费用。", false)
+		return &partnerError{Status: http.StatusBadRequest, Code: "supplier_media_confirmation_required", Message: "请先确认媒体验证可能产生供应商费用。", Retryable: false}
 	case errors.Is(err, errSupplierProbePending):
-		fail(c, http.StatusConflict, "supplier_verification_pending", "正在验证这条线路，请稍后刷新模型列表。", true)
+		return &partnerError{Status: http.StatusConflict, Code: "supplier_verification_pending", Message: "正在验证这条线路，请稍后刷新模型列表。", Retryable: true}
 	case errors.Is(err, errSupplierProbeUnconfirmed):
-		fail(c, http.StatusConflict, "supplier_verification_unconfirmed", "无法确认上次验证是否完成。请查看供应商记录后再发起验证。", false)
+		return &partnerError{Status: http.StatusConflict, Code: "supplier_verification_unconfirmed", Message: "无法确认上次验证是否完成。请查看供应商记录后再发起验证。", Retryable: false}
 	default:
-		jsonResponse(c, raw, err)
+		return nil
 	}
 }

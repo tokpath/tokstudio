@@ -20,6 +20,7 @@ var ErrChangeNotice = errors.New("catalog change requires an actual advance noti
 var ErrEffectiveTimeRequired = errors.New("catalog change requires an operator chosen effective time")
 
 type CatalogChange struct {
+	OperationGuard  json.RawMessage `json:"-" gorm:"type:jsonb"`
 	ID              string          `json:"id"`
 	OperatorID      string          `json:"operator_id"`
 	Kind            string          `json:"kind"`
@@ -96,6 +97,15 @@ func (c ChangeController) schedule(ctx context.Context, actor, kind, resource, e
 					return err
 				}
 			}
+			if flag.Enabled {
+				target := flag.BuyerID
+				if target == "" {
+					target = actor
+				}
+				if e := tx.stopOutOfScope(ctx, flag.PoolID, target, now); e != nil {
+					return e
+				}
+			}
 			if err := tx.validatePoolFlagTarget(ctx, actor, flag.BuyerID, flag.PoolID, flag.Enabled); err != nil {
 				return err
 			}
@@ -148,7 +158,7 @@ func (c ChangeController) schedule(ctx context.Context, actor, kind, resource, e
 				return e
 			}
 		}
-		out = CatalogChange{ID: uuid.NewString(), OperatorID: actor, Kind: kind, ResourceID: resource, Payload: raw, Fingerprint: changeFingerprint(kind, resource, raw), EffectiveAt: effective.UTC(), ExpectedVersion: expected, State: "announced", AnnouncedAt: &now, Evidence: evidence, CreatedAt: now}
+		out = CatalogChange{OperationGuard: changeGuard(ctx), ID: uuid.NewString(), OperatorID: actor, Kind: kind, ResourceID: resource, Payload: raw, Fingerprint: changeFingerprint(kind, resource, raw), EffectiveAt: effective.UTC(), ExpectedVersion: expected, State: "announced", AnnouncedAt: &now, Evidence: evidence, CreatedAt: now}
 		if kind != "price" {
 			previous := tx.DB.WithContext(ctx).Model(&CatalogChange{}).Where("operator_id=? AND kind=? AND resource_id=? AND state IN ('announcing','announced')", actor, kind, resource)
 			if kind == "authorization" {

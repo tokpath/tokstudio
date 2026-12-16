@@ -57,6 +57,14 @@ const messagesModelAPI = "messages_model_api"
 
 func fail(c *gin.Context, status int, code, message string, retry bool) {
 	message = httpx.LocalizedErrorMessage(httpx.RequestLocale(c.Request), code, message)
+	if c.GetBool(operationAPIContext) {
+		if code == "invalid_input" || code == "invalid_request" {
+			code = "invalid_params"
+		}
+		details, _ := c.Get("operation-error-details")
+		c.AbortWithStatusJSON(status, gin.H{"request_id": c.GetString("request_id"), "error": gin.H{"code": code, "message": message, "retryable": retry, "details": details}})
+		return
+	}
 	if c.GetBool(elevenLabsModelAPI) {
 		c.AbortWithStatusJSON(status, elevenLabsError(code, message))
 		return
@@ -169,7 +177,7 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 409, "invoice_order_used", operations.ErrInvoiceOrderUsed.Error(), false
 	case errors.Is(err, modelpricing.ErrInput), errors.Is(err, ledger.ErrAmount), errors.Is(err, branding.ErrInvalidInput), errors.Is(err, remediation.ErrInvalid), errors.Is(err, operations.ErrInvalid), errors.Is(err, incentives.ErrInvalidInput), errors.Is(err, catalog.ErrInvalidInput), errors.Is(err, organization.ErrInvalidInput), errors.Is(err, organization.ErrInvalidRelationship), errors.Is(err, modelruntime.ErrInvalidRequest), errors.Is(err, usage.ErrKey):
 		status, code, msg, retry = 400, "invalid_input", "输入不完整、不符合限制或身份凭据不可用", false
-	case errors.Is(err, modelpricing.ErrVersion), errors.Is(err, organization.ErrConflict), errors.Is(err, remediation.ErrConflict), errors.Is(err, ledger.ErrConflict), errors.Is(err, catalog.ErrCatalogVersion), errors.Is(err, incentives.ErrConflict), errors.Is(err, operations.ErrConflict), errors.Is(err, usage.ErrConflict), errors.Is(err, branding.ErrConflict):
+	case errors.Is(err, mail.ErrVersion), errors.Is(err, modelpricing.ErrVersion), errors.Is(err, organization.ErrConflict), errors.Is(err, remediation.ErrConflict), errors.Is(err, ledger.ErrConflict), errors.Is(err, catalog.ErrCatalogVersion), errors.Is(err, incentives.ErrConflict), errors.Is(err, operations.ErrConflict), errors.Is(err, usage.ErrConflict), errors.Is(err, branding.ErrConflict):
 		status, code, msg, retry = 409, "version_conflict", "内容已变化或操作编号已被其它内容使用，请刷新后重新确认", false
 	case errors.Is(err, usage.ErrBudget):
 		status, code, msg, retry = 429, "request_limit", "API Key 预算已用尽", false
@@ -211,6 +219,8 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 400, "invoice_document_required", "外部开具已完成前，请先上传票据文件。支持 PDF、PNG 或 JPEG。", false
 	case errors.Is(err, operations.ErrInvoiceFileKept):
 		status, code, msg, retry = 409, "invoice_file_kept", "已经登记开票结果的票据文件不能删除。", false
+	case errors.Is(err, operations.ErrEmptyExport):
+		status, code, msg, retry = 409, "empty_export", "所选期间没有可导出的记录。", false
 	case errors.Is(err, operations.ErrTooLarge):
 		status, code, msg, retry = 400, "range_too_large", "记录过多，请缩小日期范围。", false
 	case errors.Is(err, remediation.ErrNotReady), errors.Is(err, operations.ErrNotReady), errors.Is(err, incentives.ErrNotReady), errors.Is(err, modelruntime.ErrUnsupported):
@@ -239,7 +249,7 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 400, "google_config", "请填写以 .apps.googleusercontent.com 结尾的客户端编号；首次配置必须填写密钥", false
 	}
 	var flagError *modelFlagBatchError
-	if errors.As(err, &flagError) {
+	if errors.As(err, &flagError) && !c.GetBool(operationAPIContext) {
 		message := httpx.LocalizedErrorMessage(httpx.RequestLocale(c.Request), code, msg)
 		body := gin.H{"code": code, "message": message, "retryable": retry, "request_id": c.GetString("request_id")}
 		if flagError.poolID != "" {
@@ -321,6 +331,7 @@ func (a *Application) Router() *gin.Engine {
 	r.GET("/v1/public/tls-check", a.tlsAsk)
 	r.GET("/.well-known/tokenhub-domain", a.domainProof)
 	r.POST("/partner/v1", a.partnerAPI)
+	r.POST("/admin/v1", a.operationAPI)
 	r.POST("/v1/payments/:provider/notify", a.paymentCallback)
 	v := r.Group("/v1")
 	v.Use(a.resolveBrand)
@@ -353,9 +364,14 @@ func (a *Application) Router() *gin.Engine {
 	v.POST("/auth/logout", a.loadIdentity(false), a.logout)
 	me := v.Group("/me", a.loadIdentity(true), a.requireCustomer, a.requireCSRF)
 	a.customerRoutes(me)
-	staff := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.operatorTransitionGuard)
+	staff := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF, a.operatorTransitionGuard, a.recordStaffActivity)
 	a.operatorRoutes(staff)
 	partnerSettings := v.Group("/operators/:operatorId", a.loadIdentity(true), a.requireStaff, a.requireCSRF)
+	partnerSettings.GET("/operation-keys", a.operationKeys)
+	partnerSettings.GET("/operation-keys/:id", a.operationKeyDetails)
+	partnerSettings.POST("/operation-keys", a.operationKeyChange)
+	partnerSettings.GET("/operator-activity", a.operatorActivity)
+	partnerSettings.POST("/operator-activity/:id/delivery", a.operatorDelivery)
 	partnerSettings.GET("/partner-keys", a.partnerCredentials)
 	partnerSettings.POST("/partner-keys", a.partnerCredentialCommand)
 	a.modelRoutes(v)
@@ -574,6 +590,9 @@ func (a *Application) command(c *gin.Context, scope string, input any, fn func(*
 		}
 		return tx.Create(&commandRow{Scope: scope, BusinessKey: k, Fingerprint: fingerprint, Response: out, CreatedAt: time.Now().UTC()}).Error
 	})
+	if err == nil && c.Param("operatorId") != "" {
+		setActivityReceipt(c, raw, out)
+	}
 	return out, err
 }
 func jsonResponse(c *gin.Context, raw json.RawMessage, err error) {

@@ -161,6 +161,28 @@ func (a *Application) saveModelPool(c *gin.Context) {
 	jsonResponse(c, raw, err)
 }
 
+func (a *Application) editPoolContent(c *gin.Context) {
+	op, _, ok := a.staffScope(c, "catalog")
+	if !ok {
+		return
+	}
+	var input struct {
+		catalog.TranslationUpdate
+		Kind string `json:"kind"`
+	}
+	if !body(c, &input) {
+		return
+	}
+	if input.Kind != "group" && input.Kind != "pool" {
+		handleError(c, catalog.ErrInvalidInput)
+		return
+	}
+	raw, err := a.command(c, "pool-content:"+op.ID, input, func(tx *gorm.DB) (any, error) {
+		return a.Catalog.WithDB(tx).UpdateContent(c.Request.Context(), op.ID, input.Kind == "group", input.TranslationUpdate)
+	})
+	jsonResponse(c, raw, err)
+}
+
 func (a *Application) deleteModelPool(c *gin.Context) {
 	op, _, ok := a.staffScope(c, "catalog")
 	if !ok {

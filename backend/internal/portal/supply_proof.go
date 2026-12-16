@@ -47,7 +47,10 @@ func readSupply(c *gin.Context, in *atg.SupplyInput) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	upload := operations.InvoiceUpload{Filename: header.Filename, ContentType: header.Header.Get("Content-Type"), Data: raw}
+	return validateSupplyFile(in, raw, header.Filename, header.Header.Get("Content-Type"))
+}
+func validateSupplyFile(in *atg.SupplyInput, raw []byte, name, media string) ([]byte, error) {
+	upload := operations.InvoiceUpload{Filename: name, ContentType: media, Data: raw}
 	digest, err := operations.ValidateDocument(&upload)
 	if err != nil {
 		return nil, err
@@ -100,7 +103,13 @@ func (a *Application) supplyCommand(c *gin.Context, scope, operator, actor strin
 		uploaded = row
 		return row, a.Operations.StoreDocument(call, proofKey(row), data)
 	})
-	if err != nil && uploaded.ID != "" && a.Operations.InvoiceStore != nil {
+	if err != nil {
+		a.cleanupSupply(ctx, uploaded)
+	}
+	jsonResponse(c, result, err)
+}
+func (a *Application) cleanupSupply(ctx context.Context, uploaded atg.Supply) {
+	if uploaded.ID != "" && a.Operations.InvoiceStore != nil {
 		// Do not remove an existing receipt's object on replay or uncertain commit.
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
@@ -109,7 +118,6 @@ func (a *Application) supplyCommand(c *gin.Context, scope, operator, actor strin
 			_ = a.Operations.InvoiceStore.Delete(cleanup, proofKey(uploaded))
 		}
 	}
-	jsonResponse(c, result, err)
 }
 
 func (a *Application) supplyProof(c *gin.Context) {

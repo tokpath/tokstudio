@@ -783,13 +783,13 @@
     "ms": "Harga imej dan video boleh berbeza mengikut resolusi. Saiz yang disenaraikan menggunakan kadar pada barisnya. Saiz lain menggunakan kadar di atas.",
     "th": "ราคาภาพและวิดีโออาจแตกต่างตามความละเอียด ขนาดที่ระบุใช้อัตราในแถวนั้น ขนาดอื่นใช้อัตราข้างต้น"
   },
-  "模型目录与参考价格": {
-    "en": "Model directory and reference prices",
-    "ja": "モデルカタログと参考価格",
-    "ru": "Каталог моделей и справочные цены",
-    "hi": "मॉडल निर्देशिका और संदर्भ मूल्य",
-    "ms": "Direktori model dan harga rujukan",
-    "th": "ไดเรกทอรีโมเดลและราคาอ้างอิง"
+  "外部数据同步": {
+    "en": "External data sync",
+    "ja": "外部データ同期",
+    "ru": "Синхронизация внешних данных",
+    "hi": "बाहरी डेटा सिंक",
+    "ms": "Penyegerakan data luaran",
+    "th": "ซิงค์ข้อมูลภายนอก"
   },
   "OpenAI 兼容": {
     "en": "OpenAI compatible",

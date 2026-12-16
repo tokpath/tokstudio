@@ -587,3 +587,57 @@ test('integration guides exercise every management method and explain the same s
     assert.deepEqual(operatorItem.properties[field], document.components.schemas.OpenKeyUsage.properties[field]);
   }
 });
+
+test('every operations credential grant maps to one real method and its runtime schema', () => {
+  const post = document.paths['/admin/v1'].post;
+  const content = post.requestBody.content;
+  assert.deepEqual(post.security, [{ OperationKey: [] }]);
+  assert.deepEqual(post.servers, [{ url: '/api' }]);
+  assert.deepEqual(post.parameters.map(p => [p.name, p.required]), [['Idempotency-Key', false]]);
+  const json = content['application/json'].schema.oneOf.map(resolve);
+  const multi = content['multipart/form-data'].schema.properties.request.oneOf.map(resolve);
+  const operations = new Map([...json, ...multi].map(entry => [entry.title, entry]));
+  assert.equal(operations.size, 164);
+  assert.equal(json.length + multi.length, operations.size + 1);
+  assert.ok(multi.some(m => m.title === 'supply.register'));
+  const grantable = document.components.schemas.OperationCredential.properties.methods.items.enum;
+  const spec = path.join(root, 'backend/internal/portal/adminspec');
+  const methods = fs.readdirSync(spec).filter(f => f.endsWith('.json')).flatMap(f => JSON.parse(fs.readFileSync(path.join(spec, f), 'utf8')));
+  assert.deepEqual([...operations.keys()].sort(), [...grantable].sort());
+  assert.deepEqual([...operations.keys()].sort(), methods.map(m => m.method).sort());
+  for (const m of methods) {
+    const op = operations.get(m.method);
+    assert.equal(m.method.startsWith('adminKey.'), false);
+    assert.deepEqual(op.properties.params, m.input);
+    assert.equal(op.properties.params.additionalProperties, false);
+    assert.equal('operator_id' in m.input.properties, false);
+    assert.equal(op.properties.method.const, m.method);
+    assert.equal('dry_run' in m.input.properties, m.mode === 'preview');
+    assert.deepEqual(op.examples, [m.example]);
+    assert.equal(op['x-scope'], m.scope);
+    assert.equal(op['x-permission'], m.permission);
+    assert.ok(m.errors.includes('invalid_params') && m.errors.includes('forbidden'));
+    assert.deepEqual(op['x-errors'], m.errors);
+    if (JSON.stringify(m.input).includes('"expected_version"')) assert.ok(m.version_source);
+    assert.equal(op['x-version-source'], m.version_source);
+    if (m.mode !== 'download') assert.deepEqual(resolve(op['x-result']), {title: m.method, ...m.output});
+  }
+  assert.deepEqual(operations.get('supplier.verify')['x-paid'], true);
+  assert.ok(post.responses['200'].content['text/csv']);
+  assert.ok(post.responses['200'].content['application/pdf']);
+});
+
+test('manual credentials, sensitive handover, pool text and export preview stay on browser routes', () => {
+  for (const route of ['operation-keys', 'operator-activity/{id}/delivery', 'exports/preview', 'model-group-content']) {
+    const post = operation(route);
+    assert.deepEqual(post.security, [{ BrowserSession: [] }]);
+    assert.ok(post.parameters.some(p => p.$ref?.endsWith('/CSRF')));
+    assert.equal(post.parameters.some(p => p.$ref?.endsWith('/IdempotencyKey')), route !== 'exports/preview');
+  }
+  for (const route of ['operation-keys', 'operation-keys/{id}', 'operator-activity']) {
+    assert.deepEqual(operation(route, 'get').security, [{ BrowserSession: [] }]);
+  }
+  assert.deepEqual(body('operation-keys').oneOf.flatMap(t => t.properties.action.enum || [t.properties.action.const]),
+    ['create', 'edit', 'rotate', 'enable', 'disable', 'revoke']);
+  assert.equal('token_hash' in document.components.schemas.OperationCredential.properties, false);
+});

@@ -18,29 +18,43 @@ import (
 	"gorm.io/gorm"
 )
 
+type staffDelivery struct {
+	Email, Role     string
+	DeliveryMode    string `json:"delivery_mode"`
+	DisplayName     string `json:"display_name"`
+	InitialPassword string `json:"initial_password"`
+}
+
 func (a *Application) inviteStaff(c *gin.Context, op organization.Operator, actor string, firstOwner bool) {
-	var in struct {
-		Email, Role     string
-		DeliveryMode    string `json:"delivery_mode"`
-		DisplayName     string `json:"display_name"`
-		InitialPassword string `json:"initial_password"`
-	}
+	var in staffDelivery
 	if !body(c, &in) {
+		return
+	}
+	if e := a.validateDelivery(op, firstOwner, &in); e != nil {
+		handleError(c, e)
 		return
 	}
 	scope := "staff-invite:"
 	if firstOwner {
+		scope = "first-owner-invite:"
+	}
+	raw, e := a.command(c, scope+op.ID, in, func(tx *gorm.DB) (any, error) {
+		return a.deliverStaff(c, tx, op, actor, brand(c).ID, firstOwner, in)
+	})
+	a.staffInvitationResponse(c, raw, e)
+}
+
+func (a *Application) validateDelivery(op organization.Operator, firstOwner bool, in *staffDelivery) error {
+	if firstOwner {
 		if in.Role != "" && in.Role != "owner" {
-			handleError(c, organization.ErrInvalidInput)
-			return
+			return organization.ErrInvalidInput
 		}
 		in.Role = "owner"
-		scope = "first-owner-invite:"
+
 	}
 	if a.Config.Casdoor.enabled() {
 		if in.InitialPassword != "" || (in.DeliveryMode != "" && in.DeliveryMode != "email") {
-			handleError(c, organization.ErrForbidden)
-			return
+			return organization.ErrForbidden
 		}
 		in.DeliveryMode = "email"
 	}
@@ -48,108 +62,108 @@ func (a *Application) inviteStaff(c *gin.Context, op organization.Operator, acto
 		in.DeliveryMode = "manual"
 	}
 	if in.DeliveryMode != "manual" && in.DeliveryMode != "email" {
-		handleError(c, organization.ErrInvalidInput)
-		return
+		return organization.ErrInvalidInput
 	}
 	if in.DeliveryMode == "email" && !a.Mail.AvailableForBrand(op.BrandID) {
-		handleError(c, incentives.ErrNotReady)
-		return
+		return incentives.ErrNotReady
 	}
+
+	return nil
+}
+
+func (a *Application) deliverStaff(c *gin.Context, tx *gorm.DB, op organization.Operator, actor, siteID string, firstOwner bool, in staffDelivery) (gin.H, error) {
 	ctx := c.Request.Context()
-	raw, e := a.command(c, scope+op.ID, in, func(tx *gorm.DB) (any, error) {
-		email, e := organization.NormalizeEmail(in.Email)
-		if e != nil {
-			return nil, e
-		}
-		// Serialize provisioning across all operators; an existing account is never reset.
-		if e = tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "staff-email:"+email).Error; e != nil {
-			return nil, e
-		}
-		if a.Config.Casdoor.enabled() {
-			var unavailable bool
-			if e = tx.Raw(`SELECT EXISTS(SELECT 1 FROM portal_staff s WHERE s.email=? AND
+	email, e := organization.NormalizeEmail(in.Email)
+	if e != nil {
+		return nil, e
+	}
+	// Serialize provisioning across all operators; an existing account is never reset.
+	if e = tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "staff-email:"+email).Error; e != nil {
+		return nil, e
+	}
+	if a.Config.Casdoor.enabled() {
+		var unavailable bool
+		if e = tx.Raw(`SELECT EXISTS(SELECT 1 FROM portal_staff s WHERE s.email=? AND
 				(s.status <> 'active' OR NOT EXISTS(SELECT 1 FROM portal_casdoor_staff m WHERE m.staff_id=s.id AND m.issuer=?)))`,
-				email, a.Config.Casdoor.Issuer).Scan(&unavailable).Error; e != nil {
-				return nil, e
-			}
-			if unavailable {
-				return nil, organization.ErrEmailAlreadyRegistered
-			}
-		}
-		var inv organization.StaffInvitation
-		if firstOwner {
-			inv, e = a.Organization.InviteFirstOwner(ctx, tx, actor, op.ID, email)
-		} else {
-			inv, e = a.Organization.InviteStaff(ctx, tx, actor, op.ID, email, in.Role)
-		}
-		if e != nil {
+			email, a.Config.Casdoor.Issuer).Scan(&unavailable).Error; e != nil {
 			return nil, e
 		}
-		if in.Role == "owner" {
-			if e = expireReplacedOwnerInvitations(tx, op.ID); e != nil {
-				return nil, e
-			}
+		if unavailable {
+			return nil, organization.ErrEmailAlreadyRegistered
 		}
-		scheme := "https"
-		if !a.Config.IsProduction() {
-			scheme = "http"
-		}
-		origin := scheme + "://" + a.requestHost(c)
-		if in.DeliveryMode == "manual" {
-			var existing Staff
-			e = tx.Where("email=?", inv.Email).Take(&existing).Error
-			if errors.Is(e, gorm.ErrRecordNotFound) {
-				hash, err := organization.HashPassword(in.InitialPassword)
-				if err != nil {
-					return nil, err
-				}
-				staff := Staff{ID: uuid.NewString(), Email: inv.Email, DisplayName: strings.TrimSpace(in.DisplayName), PasswordHash: hash, Version: 1, Status: "active", MustChangePassword: true, CreatedAt: time.Now().UTC()}
-				if staff.DisplayName == "" {
-					staff.DisplayName = inv.Email
-				}
-				if e = tx.Create(&staff).Error; e != nil {
-					return nil, e
-				}
-				if _, e = a.Organization.AcceptAuthenticatedStaffInvitation(ctx, tx, inv.Token, staff.ID, staff.Email); e != nil {
-					return nil, e
-				}
-				return gin.H{"id": staff.ID, "status": "account_created", "email": staff.Email, "access_url": origin + "/login", "requires_password_change": true, "message": "账号已开通，请将登录入口、邮箱和初始密码交给负责人；首次登录需要修改密码"}, nil
-			}
-			if e != nil {
-				return nil, e
-			}
-			if existing.Status != "active" {
-				return nil, organization.ErrInvalidCredentials
-			}
-		}
-		proof, e := pc.RandomToken("staff_")
-		if e != nil {
+	}
+	var inv organization.StaffInvitation
+	if firstOwner {
+		inv, e = a.Organization.InviteFirstOwner(ctx, tx, actor, op.ID, email)
+	} else {
+		inv, e = a.Organization.InviteStaff(ctx, tx, actor, op.ID, email, in.Role)
+	}
+	if e != nil {
+		return nil, e
+	}
+	if in.Role == "owner" {
+		if e = expireReplacedOwnerInvitations(tx, op.ID); e != nil {
 			return nil, e
 		}
-		kind := "staff_invitation"
-		if in.DeliveryMode == "manual" {
-			kind = "staff_invitation_manual"
-		}
-		record := challenge{ID: uuid.NewString(), IntentID: inv.ID, BrandID: brand(c).ID, Kind: kind, DisplayName: inv.Email, ProofHash: pc.HashToken(proof), ExpiresAt: inv.ExpiresAt, CreatedAt: time.Now().UTC()}
-		if e = tx.Create(&record).Error; e != nil {
-			return nil, e
-		}
-		token := record.ID + "." + proof + "." + inv.Token
-		link := origin + "/staff-invitation?token=" + url.QueryEscape(token)
-		if in.DeliveryMode == "manual" {
-			if err := a.writeTemporarySecret(ctx, a.temporaryKey("staff-invite-link", record.ID), link, inv.ExpiresAt); err != nil {
+	}
+	scheme := "https"
+	if !a.Config.IsProduction() {
+		scheme = "http"
+	}
+	origin := scheme + "://" + a.requestHost(c)
+	if in.DeliveryMode == "manual" {
+		var existing Staff
+		e = tx.Where("email=?", inv.Email).Take(&existing).Error
+		if errors.Is(e, gorm.ErrRecordNotFound) {
+			hash, err := organization.HashPassword(in.InitialPassword)
+			if err != nil {
 				return nil, err
 			}
-			return gin.H{"id": inv.ID, "status": "invitation_created", "email": inv.Email, "link_ref": record.ID, "message": "此邮箱已有经营人员账号，原密码保持不变。请将邀请链接交给本人，72 小时内使用原密码接受邀请"}, nil
+			staff := Staff{ID: uuid.NewString(), Email: inv.Email, DisplayName: strings.TrimSpace(in.DisplayName), PasswordHash: hash, Version: 1, Status: "active", MustChangePassword: true, CreatedAt: time.Now().UTC()}
+			if staff.DisplayName == "" {
+				staff.DisplayName = inv.Email
+			}
+			if e = tx.Create(&staff).Error; e != nil {
+				return nil, e
+			}
+			if _, e = a.Organization.AcceptAuthenticatedStaffInvitation(ctx, tx, inv.Token, staff.ID, staff.Email); e != nil {
+				return nil, e
+			}
+			return gin.H{"id": staff.ID, "status": "account_created", "email": staff.Email, "access_url": origin + "/login", "requires_password_change": true, "message": "账号已开通，请将登录入口、邮箱和初始密码交给负责人；首次登录需要修改密码"}, nil
 		}
-		b, e := a.Organization.GetBrand(ctx, tx, op.BrandID)
 		if e != nil {
 			return nil, e
 		}
-		message := mail.Message{ID: uuid.NewString(), To: inv.Email, BrandID: op.BrandID, Brand: b.Name, Subject: httpx.LocalizedText(httpx.RequestLocale(c.Request), "经营人员邀请"), Text: strings.ReplaceAll(httpx.LocalizedText(httpx.RequestLocale(c.Request), "您受邀加入 {name}。请使用此邮箱接受邀请："), "{name}", op.Name) + "\n" + link}
-		return commandResult(inv.ID, "invitation_queued"), a.enqueueMail(tx, record.ID, "staff_invitation", inv.ExpiresAt, message)
-	})
-	a.staffInvitationResponse(c, raw, e)
+		if existing.Status != "active" {
+			return nil, organization.ErrInvalidCredentials
+		}
+	}
+	proof, e := pc.RandomToken("staff_")
+	if e != nil {
+		return nil, e
+	}
+	kind := "staff_invitation"
+	if in.DeliveryMode == "manual" {
+		kind = "staff_invitation_manual"
+	}
+	record := challenge{ID: uuid.NewString(), IntentID: inv.ID, BrandID: siteID, Kind: kind, DisplayName: inv.Email, ProofHash: pc.HashToken(proof), ExpiresAt: inv.ExpiresAt, CreatedAt: time.Now().UTC()}
+	if e = tx.Create(&record).Error; e != nil {
+		return nil, e
+	}
+	token := record.ID + "." + proof + "." + inv.Token
+	link := origin + "/staff-invitation?token=" + url.QueryEscape(token)
+	if in.DeliveryMode == "manual" {
+		if err := a.writeTemporarySecret(ctx, a.temporaryKey("staff-invite-link", record.ID), link, inv.ExpiresAt); err != nil {
+			return nil, err
+		}
+		return gin.H{"id": inv.ID, "status": "invitation_created", "email": inv.Email, "link_ref": record.ID, "message": "此邮箱已有经营人员账号，原密码保持不变。请将邀请链接交给本人，72 小时内使用原密码接受邀请"}, nil
+	}
+	b, e := a.Organization.GetBrand(ctx, tx, op.BrandID)
+	if e != nil {
+		return nil, e
+	}
+	message := mail.Message{ID: uuid.NewString(), To: inv.Email, BrandID: op.BrandID, Brand: b.Name, Subject: httpx.LocalizedText(httpx.RequestLocale(c.Request), "经营人员邀请"), Text: strings.ReplaceAll(httpx.LocalizedText(httpx.RequestLocale(c.Request), "您受邀加入 {name}。请使用此邮箱接受邀请："), "{name}", op.Name) + "\n" + link}
+	return commandResult(inv.ID, "invitation_queued"), a.enqueueMail(tx, record.ID, "staff_invitation", inv.ExpiresAt, message)
 }
 
 func (a *Application) staffInvitationResponse(c *gin.Context, raw json.RawMessage, err error) {

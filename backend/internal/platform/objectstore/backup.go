@@ -10,7 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
-var durablePrefixes = [...]string{"branding/", "finance-evidence/", "invoices/", "cooperation-contracts/"}
+var durablePrefixes = [...]string{"branding/", "finance-evidence/", "supply-proofs/", "invoices/", "cooperation-contracts/"}
 
 // DurableKey is shared by backup collection, archive inspection and restore.
 func DurableKey(key string) bool {

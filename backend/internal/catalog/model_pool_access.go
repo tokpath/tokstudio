@@ -139,6 +139,15 @@ func (s CommerceCatalog) writeModelPoolFlag(ctx context.Context, actor, buyer, p
 	if expected > 0 && !applying(ctx) {
 		return false, ErrChangeNotice
 	}
+	if enabled {
+		target := buyer
+		if target == "" {
+			target = actor
+		}
+		if e := s.stopOutOfScope(ctx, poolID, target, time.Now().UTC()); e != nil {
+			return false, e
+		}
+	}
 	table, keys := modelPoolFlagTarget(actor, buyer, poolID)
 	return true, s.setFlag(ctx, table, keys, enabled, expected)
 }

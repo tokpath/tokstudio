@@ -23,7 +23,7 @@ func (a *Application) modelSettingsResource(c *gin.Context, p gin.H, base string
 		handleError(c, e)
 		return
 	}
-	p["title"] = "模型目录与参考价格"
+	p["title"] = "外部数据同步"
 	p["description"] = "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 补充模型参考价与计费单位。可分别设置自动同步间隔，失败时保留上次成功的数据。"
 	p["summary"] = []gin.H{{"label": "Bifrost Core", "value": bifrostDependencyVersion("core")}, {"label": "Bifrost Framework", "value": bifrostDependencyVersion("framework")}}
 	bifrost := entity("platform", modelReferenceStatus(settings.SyncRequested, settings.LastSuccessAt, settings.LastError), int64(settings.Version), settings)

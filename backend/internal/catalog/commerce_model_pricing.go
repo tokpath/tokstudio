@@ -279,7 +279,7 @@ func (c ChangeController) PublishModelPricing(ctx context.Context, actor string,
 		if err != nil {
 			return err
 		}
-		out = CatalogChange{ID: uuid.NewString(), OperatorID: actor, Kind: ModelPricingChangeKind, ResourceID: model.ID,
+		out = CatalogChange{OperationGuard: changeGuard(ctx), ID: uuid.NewString(), OperatorID: actor, Kind: ModelPricingChangeKind, ResourceID: model.ID,
 			Payload: raw, Fingerprint: changeFingerprint(ModelPricingChangeKind, model.ID, raw), EffectiveAt: effective,
 			ExpectedVersion: current.Version, State: "announced", Evidence: in.Evidence, CreatedAt: now, AnnouncedAt: &now}
 		if out.Evidence == "" {

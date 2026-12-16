@@ -45,7 +45,7 @@ export function WorkspaceSearch({ workspace }: { workspace?: Workspace }) {
   }
   const contains = (text:string) => text.toLocaleLowerCase().includes(query);
   const matches = pages.flatMap(p => {
-    if ([p.label,p.group,p.key].some(contains)) return [p];
+    if ([p.label,p.group,p.key,...(p.key==="bifrost"?["models.dev","Bifrost"]:[])].some(contains)) return [p];
     const action = actions[p.key]?.map(key => t(key)).find(contains);
     return action ? [{...p,group:action}] : [];
   });

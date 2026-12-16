@@ -97,8 +97,7 @@ func (a *Application) historyPage(c *gin.Context, view, op, customer string, fin
 			handleError(c, atg.ErrInvalid)
 			return
 		}
-		q := scope(db.Table("history_orders")).Select(`id,kind,name,status,amount,currency,paid_atg+bonus_atg AS quantity,bonus_atg,created_at,completed_at,closed_at,expires_at,terms,terms_ref,contract_id,
-    (SELECT name FROM organization_operators WHERE id=history_orders.operator_id) AS seller`)
+		q := scope(db.Table("history_orders")).Select(historicalOrdersSQL)
 		if record == "" {
 			atgPage[historicalOrder](c, q, nil)
 			return
@@ -119,8 +118,7 @@ func (a *Application) historyPage(c *gin.Context, view, op, customer string, fin
 		}
 		c.JSON(200, gin.H{"order": order, "facts": facts})
 	case "commissions":
-		q := scope(db.Table("history_commissions")).Select(`coalesce(entry_id::text,event_id::text||'/'||hop) AS id,
-   'commission' AS kind,event_id AS parent_ref,order_id,amount,currency,basis,rate,reversed,status,confirmed_at AS occurred_at,created_at`)
+		q := scope(db.Table("history_commissions")).Select(historicalCommissionSQL)
 		if record != "" {
 			q = q.Where("order_id=? OR entry_id=? OR event_id=?", record, record, record)
 		}
@@ -131,7 +129,7 @@ func (a *Application) historyPage(c *gin.Context, view, op, customer string, fin
 			return
 		}
 		q := scope(db.Table("history_events")).Where("kind<>'notification_preference'")
-		fields := "source_key AS id,kind,created_at,status,currency,amount,quantity,occurred_at,order_id,receipt_id,parent_ref"
+		fields := historicalEventSQL
 		if view == "payouts" {
 			q = q.Where("kind='withdrawal'")
 		}
@@ -147,7 +145,7 @@ func (a *Application) historyPage(c *gin.Context, view, op, customer string, fin
 			handleError(c, atg.ErrInvalid)
 			return
 		}
-		q := scope(db.Table("history_receipts")).Select("id,'receipt' AS kind,registered_at AS created_at,paid_at AS occurred_at,amount,currency,reference,proof_ref AS evidence_ref,recipient_fee AS fee,fee_status AS status,verified_order_id AS order_id")
+		q := scope(db.Table("history_receipts")).Select(historicalReceiptSQL)
 		if record != "" {
 			q = q.Where("id=? OR verified_order_id=?", record, record)
 		}
@@ -181,3 +179,12 @@ func orderTimeline(db *gorm.DB, order historicalOrder, op, customer string, fina
 	err := db.Raw(query+" ORDER BY created_at,id", args...).Scan(&facts).Error
 	return facts, err
 }
+
+const (
+	historicalOrdersSQL = `id,kind,name,status,amount,currency,paid_atg+bonus_atg AS quantity,bonus_atg,created_at,completed_at,closed_at,expires_at,terms,terms_ref,contract_id,
+    (SELECT name FROM organization_operators WHERE id=history_orders.operator_id) AS seller`
+	historicalCommissionSQL = `coalesce(entry_id::text,event_id::text||'/'||hop) AS id,
+   'commission' AS kind,event_id AS parent_ref,order_id,amount,currency,basis,rate,reversed,status,confirmed_at AS occurred_at,created_at`
+	historicalEventSQL   = "source_key AS id,kind,created_at,status,currency,amount,quantity,occurred_at,order_id,receipt_id,parent_ref"
+	historicalReceiptSQL = "id,'receipt' AS kind,registered_at AS created_at,paid_at AS occurred_at,amount,currency,reference,proof_ref AS evidence_ref,recipient_fee AS fee,fee_status AS status,verified_order_id AS order_id"
+)

@@ -124,6 +124,14 @@ func TestPostgresSupplierConnectionDeletionRequiresCurrentAuthorizedPreview(t *t
 	if preview["pending_request_count"] != float64(1) {
 		t.Fatal("preview did not report the in-progress request", preview)
 	}
+	tool := f.issueOps(t, operator, "supplier.previewDelete", "supplier.delete")
+	toolPreview := tool.ok(t, "supplier.previewDelete", map[string]any{"connection_id": conn.ID})
+	if toolPreview["pending_request_count"] != float64(1) || toolPreview["confirmation_token"] != preview["confirmation_token"] {
+		t.Fatal("inconsistent active dependencies")
+	}
+	if blocked := tool.call(t, "supplier.delete", map[string]any{"connection_id": conn.ID, "confirmation_token": toolPreview["confirmation_token"]}, 409); blocked["code"] != "supplier_connection_delete_in_use" {
+		t.Fatal("tool bypassed dispatch guard")
+	}
 	status, out, _ = f.call(t, http.MethodPost, deletePath, map[string]any{"confirmation_token": preview["confirmation_token"]}, commandKey)
 	if status != http.StatusConflict || out["error"].(map[string]any)["code"] != "supplier_connection_delete_in_use" {
 		t.Fatal("deletion did not stop while the route was in use", status, out)

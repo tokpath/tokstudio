@@ -7,6 +7,15 @@ import { randomUUID } from "node:crypto";
 const fixturePath = process.env.TOKENHUB_FRONTEND_ACCEPTANCE_FILE;
 test.skip(!fixturePath, "Requires opt-in isolated PostgreSQL application and independent HTTP protocol service");
 
+async function selectFixturePool(page: Page) {
+  // Other acceptance cases can add a second visible pool. Select the pool
+  // attached to this fixture's model, independent of presentation order.
+  const pools = (await (await page.request.get("/api/v1/me/model-pools")).json()).items as {id:string;name:string}[];
+  const pool = pools.find(p => p.id === "00000000-0000-0000-0000-000000000001");
+  expect(pool).toBeDefined();
+  if (pools.length > 1) await page.getByRole("dialog").last().getByRole("button",{name:pool!.name,exact:true}).click();
+}
+
 async function login(page: Page, kind: string, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("邮箱", { exact: true }).fill(email);
@@ -75,7 +84,12 @@ test("real purchase, verified manual receipt, entitlement, API key and Bifrost r
     await expect(receiptPanel).toContainText(order.id);
     await expect(receiptPanel.locator('input[name="amount"]')).toHaveValue("0.9");
     const receiptID="test-"+randomUUID();
-    const paymentTime=await staff.evaluate(()=>{const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,19);});
+    // datetime-local normalizes zero seconds away. Use the same canonical
+    // value so filling on an exact minute also matches what the browser reads.
+    const paymentTime=await staff.evaluate(()=>{
+      const now=new Date();
+      return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,now.getSeconds()===0?16:19);
+    });
     await receiptPanel.locator('input[name="paid_at"]').fill(paymentTime);
     await receiptPanel.locator('input[name="reference"]').fill(receiptID);
     await receiptPanel.getByRole("button",{name:"核对收款信息"}).click();
@@ -101,6 +115,7 @@ test("real purchase, verified manual receipt, entitlement, API key and Bifrost r
     await customer.goto("/workspace/keys");
     await customer.getByRole("button", { name: "创建 Key", exact: true }).click();
     await customer.getByLabel("名称", { exact: true }).fill("真实联调-"+randomUUID().slice(0,6));
+    await selectFixturePool(customer);
     await customer.getByText("预算与访问限制（可选）", { exact: true }).click();
     await customer.getByLabel("ATG 预算上限", { exact: true }).fill("10");
     const keyResponse = customer.waitForResponse(response => response.url().endsWith("/api/v1/me/keys") && response.request().method() === "POST");
@@ -152,6 +167,7 @@ test("a customer inspects a tool call and downloaded image, then opens the bill 
   await page.getByRole("button", { name: "创建 Key", exact: true }).click();
   const name="试用-"+randomUUID().slice(0,6);
   await page.getByLabel("名称", {exact:true}).fill(name);
+  await selectFixturePool(page);
   const created = page.waitForResponse(r=>r.url().endsWith("/api/v1/me/keys") && r.request().method()==="POST");
   await page.getByRole("button",{name:"创建 Key",exact:true}).last().click();
   const {key} = await (await created).json();

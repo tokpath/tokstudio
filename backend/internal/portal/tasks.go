@@ -61,30 +61,34 @@ func (a *Application) redrive(c *gin.Context, op organization.Operator) {
 		return
 	}
 	raw, e := a.command(c, "redrive:"+op.ID+":"+c.Param("id"), in, func(tx *gorm.DB) (any, error) {
-		if !taskIDPattern.MatchString(c.Param("id")) {
-			return nil, organization.ErrInvalidInput
-		}
-		var job jobs.Job
-		if err := tx.First(&job, "id=?", c.Param("id")).Error; err != nil {
-			return nil, err
-		}
-		if job.Queue == "portal-maintenance" {
-			var schedule scheduledTask
-			err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=?", taskCycleSuffix.ReplaceAllString(job.BusinessKey, "")).Take(&schedule).Error
-			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-				return nil, err
-			}
-			if err == nil && (schedule.LastJobID == nil || *schedule.LastJobID != job.ID) {
-				return nil, organization.ErrConflict
-			}
-		}
-		if e := a.Jobs.RedriveTx(tx, job.ID, 3); e != nil {
-			if errors.Is(e, jobs.ErrLeaseLost) {
-				return nil, organization.ErrConflict
-			}
-			return nil, e
-		}
-		return commandResult(c.Param("id"), "pending"), nil
+		return commandResult(c.Param("id"), "pending"), a.redriveTask(tx, c.Param("id"))
 	})
 	jsonResponse(c, raw, e)
+}
+
+func (a *Application) redriveTask(tx *gorm.DB, id string) error {
+	if !taskIDPattern.MatchString(id) {
+		return organization.ErrInvalidInput
+	}
+	var job jobs.Job
+	if err := tx.First(&job, "id=?", id).Error; err != nil {
+		return err
+	}
+	if job.Queue == "portal-maintenance" {
+		var schedule scheduledTask
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=?", taskCycleSuffix.ReplaceAllString(job.BusinessKey, "")).Take(&schedule).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if err == nil && (schedule.LastJobID == nil || *schedule.LastJobID != job.ID) {
+			return organization.ErrConflict
+		}
+	}
+	if e := a.Jobs.RedriveTx(tx, job.ID, 3); e != nil {
+		if errors.Is(e, jobs.ErrLeaseLost) {
+			return organization.ErrConflict
+		}
+		return e
+	}
+	return nil
 }

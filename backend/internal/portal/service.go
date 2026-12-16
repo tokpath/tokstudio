@@ -191,6 +191,7 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 	a.Usage = usage.New(gdb, usage.Dependencies{Ledger: a.Ledger, Organization: a.Organization, Catalog: a.Catalog, Runtime: runtime, EncryptionKey: c.AppKey, ResultStore: a.ObjectStore, ResponseReplayCache: a.Redis, AdmissionLimiter: usage.RedisLimiter{Client: a.Redis}})
 	a.Catalog.SupplierDeletionPendingRequests = a.Usage.SupplierDeletionPendingRequests
 	a.Operations = &operations.Service{DB: gdb, EncryptionKey: c.AppKey, Authorize: a.Organization, Recipients: recipientDirectory{a}, Source: operations.DomainSource{Ledger: a.Ledger, Usage: a.Usage}, Results: a.Usage, InvoiceStore: a.ObjectStore, ExportStore: a.ObjectStore}
+	a.Operations.VerifyExportTool = a.verifyExportTool
 	a.Operations.Restrictions = a.Organization
 	a.Remediation = remediation.New(gdb, remediation.Dependencies{Organization: a.Organization, Ledger: a.Ledger, Incentives: a.Incentives})
 	a.Organization.SetOperatorExitChecker(a.Remediation)

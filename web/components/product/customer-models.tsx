@@ -2,6 +2,7 @@
 import { type Translator } from "@/lib/i18n";
 import { compareDecimal,subtractDecimal } from "@/lib/decimal";
 import { billingLabel, cacheWriteFallbackHelp, isCacheReadPriceComponent, isCacheWritePriceComponent } from "@/lib/model-billing";
+import { poolMatches, poolText } from "@/lib/pool-text";
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -199,7 +200,7 @@ function CustomerRates({ models, keys, poolID, compare, onSelect, selectedModel,
   models: Model[]; keys?: DirectoryKey[]; poolID?:string; compare?:ModelPoolOption[];
   onSelect?:(model:string,pool:string)=>void; selectedModel?:string; locked:boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const rows = models.map(model => {
     const id = poolID || model.pool_id || "";
     const pool = compare?.find(p=>p.id===id);
@@ -217,7 +218,7 @@ function CustomerRates({ models, keys, poolID, compare, onSelect, selectedModel,
     }
     const label = <>
       {pool && <div className="flex items-center gap-2 text-xs text-brand-emphasis">
-        {[pool.group_name,pool.name].filter(Boolean).join(" / ")} <Multiplier value={pool.multiplier}/>
+        {[poolText(pool, locale).group,pool.name].filter(Boolean).join(" / ")} <Multiplier value={pool.multiplier}/>
       </div>}
       <div className="th-model-id">
         <h3>{model.name || model.id}</h3>
@@ -275,7 +276,7 @@ function useDirectory(pools:ModelPoolOption[], requested:string) {
   const [name,setName]=useListFilter("compare"), [availability,setAvailability]=useListFilter("availability");
   const search=term.toLowerCase().trim();
   const names=new Map<string,number>();
-  const matchPool=(p:ModelPoolOption)=>[p.group_name,p.name,p.description].some(s=>s?.toLowerCase().includes(search));
+  const matchPool=(p:ModelPoolOption)=>poolMatches(p, search);
   // The public model response spells the generation operation "image".
   const operation = (value:string) => value === "image_generation" ? "image" : value === "video_generation" ? "video" : value;
   const capabilities=[...new Set(pools.flatMap(p=>Object.values(p.capabilities||{}).flat()).map(operation))].sort();
@@ -366,7 +367,7 @@ export function PublicPoolModelCatalog() {
 
   function choose(pool:ModelPoolOption) {
     setPoolID(pool.id);
-    setListQuery({pool_id:pool.id, group:poolGroup(pool.group_name),...resetFilters}, {push:true});
+    setListQuery({pool_id:pool.id, group:poolGroup(pool),...resetFilters}, {push:true});
   }
   if(pools.isPending || poolID===undefined) return <Loading/>;
   if(pools.isError) return <ErrorPanel error={pools.error} retry={pools.refetch}/>;
@@ -410,7 +411,7 @@ export function CustomerModels() {
     const pool = options.find(p=>p.id===next.poolID);
     index.setName("");
     setSelection(next);
-    setListQuery({key_id:next.keyID,pool_id:next.poolID,model:next.modelID,group:pool ? poolGroup(pool.group_name) : "",
+    setListQuery({key_id:next.keyID,pool_id:next.poolID,model:next.modelID,group:pool ? poolGroup(pool) : "",
       ...(changedScope?resetFilters:{})}, {push:changedScope||!selection?.modelID});
   }
 
@@ -441,7 +442,7 @@ export function CustomerModels() {
     <Heading title={t("模型广场")} actions={<Button asChild variant="outline"><Link href="/workspace/keys"><KeyRound/>{t("管理 API Key")}</Link></Button>} />
     {!selection ? <Loading /> : <div className="th-market">
       {selection.keyID ? <div className="th-price-scope">
-        {selectedKey && <CustomerPoolSummary name={selectedKey.pool_name || keyPool?.name || t("模型池暂不可用")} multiplier={keyPool?.multiplier} description={keyPool?.description} />}
+        {selectedKey && <CustomerPoolSummary name={selectedKey.pool_name || keyPool?.name || t("模型池暂不可用")} multiplier={keyPool?.multiplier} description={keyPool?.description} descriptions={keyPool?.descriptions} group_name={keyPool?.group_name} group_names={keyPool?.group_names} />}
         {keyControl}
       </div> : pools.isPending ? <Loading /> : pools.isError ? <ErrorPanel error={pools.error} retry={pools.refetch}/> : <>
         {selection.poolID && !options.some(p=>p.id===selection.poolID) && <Notice>{t("模型池暂不可用")}</Notice>}

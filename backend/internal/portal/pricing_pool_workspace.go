@@ -187,7 +187,7 @@ func (a *Application) pricingPoolSummaries(ctx context.Context, op organization.
 			}
 			targets = append(targets, target)
 		}
-		item := gin.H{"id": summary.ID, "name": summary.Name, "description": summary.Description, "group_name": summary.GroupName, "model_count": summary.ModelCount,
+		item := gin.H{"id": summary.ID, "name": summary.Name, "description": summary.Description, "group_name": summary.GroupName, "group_id": summary.GroupID, "group_names": summary.GroupNames, "group_aliases": summary.GroupAliases, "descriptions": summary.Descriptions, "model_count": summary.ModelCount,
 			"version": state.Version, "pool_version": summary.Version, "listed": summary.ListingEnabled, "authorized": true,
 			"listing_version": summary.ListingVersion, "targets": targets}
 		if countPrices {

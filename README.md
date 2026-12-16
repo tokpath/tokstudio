@@ -4,6 +4,7 @@ TokenHub 用 ATG 结算模型服务。平台管理模型、定价、供货和经
 
 - [业务规则和验收路径](docs/product-spec/TokenHub产品说明书.md)
 - [经营方管理 API 接入手册](docs/product-spec/TokenHub经营方管理API接入手册-v1.md) · [用户 API 接入手册](docs/product-spec/TokenHub用户API接入手册-v1.md)
+- [平台运营 API 接入手册（接口设计稿）](docs/product-spec/TokenHub平台运营API接入手册-v1.md)
 - [API 说明](backend/openapi/README.md) · [OpenAPI 3.1](backend/openapi/tokenhub.json)
 - [界面规范](DESIGN.md)
 - [KVoucher 与 GKash 接入经验及签名自测](docs/KVoucher.md)

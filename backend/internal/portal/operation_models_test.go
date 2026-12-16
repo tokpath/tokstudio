@@ -2,6 +2,8 @@ package portal
 
 import (
 	"math/big"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
@@ -49,7 +51,13 @@ func opsBinding(id string, supplier any, v int) gin.H {
 
 func opsModelSource(t *testing.T, p opsClient, name string) (string, string) {
 	t.Helper()
-	conn := gin.H{"name": "Routes", "adapter": "openai", "base_url": "https://mock.vendor.test", "api_key": "mock-test-key-123456789"}
+	// Static catalog and pricing checks must neither depend on public DNS nor probe the supplier.
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected supplier request during setup: %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	t.Cleanup(upstream.Close)
+	conn := gin.H{"name": "Routes", "adapter": "openai", "base_url": upstream.URL, "api_key": "mock-test-key-123456789"}
 	r := p.previewAndApply(t, "supplierModel.batchSave", gin.H{"new_connection": conn, "models": []gin.H{opsSupplierRow(name)}})
 	return r["connection_id"].(string), opsFind(t, r, "model", name)["id"].(string)
 }

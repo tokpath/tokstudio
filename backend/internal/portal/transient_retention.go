@@ -27,6 +27,7 @@ func (a *Application) purgeExpiredTransientPortalData(ctx context.Context, at ti
 		db.Exec(`DELETE FROM portal_commands WHERE (scope,business_key) IN (
 			SELECT scope,business_key FROM portal_commands WHERE created_at<=?
 			AND (scope LIKE 'registration-code:%' OR scope LIKE 'registration-resend:%'
+			OR scope LIKE 'casdoor-email:%'
 			OR scope LIKE 'password-reset-code:%' OR scope LIKE 'password-reset-resend:%'
 			OR scope LIKE 'mail-test:%')
 			ORDER BY created_at,scope,business_key LIMIT ? FOR UPDATE SKIP LOCKED)`, at.Add(-verificationResendWindow-verificationCodeLifetime), limit).Error,

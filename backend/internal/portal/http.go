@@ -335,6 +335,7 @@ func (a *Application) Router() *gin.Engine {
 	v.GET("/auth/casdoor/callback", a.casdoorCallback)
 	v.GET("/auth/casdoor/finish", a.casdoorFinish)
 	v.POST("/auth/casdoor/email", a.originGuard, a.casdoorPending, a.emailContinue)
+	v.POST("/auth/casdoor/link", a.originGuard, a.casdoorPending, a.casdoorLink)
 	v.POST("/auth/casdoor/register", a.originGuard, a.casdoorPending, a.casdoorRegister)
 	v.POST("/auth/staff-invitations/accept", a.originGuard, a.acceptStaff)
 	v.POST("/auth/email/continue", a.originGuard, a.emailContinue)

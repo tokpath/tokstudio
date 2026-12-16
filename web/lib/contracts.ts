@@ -32,6 +32,7 @@ export const PublicContextSchema = z.union([
   }),
   SiteContextSchema.extend({
     internal: z.literal(false).optional(),
+    casdoor_account_linking: z.boolean().optional(),
     operator: OperatorSchema,
     brand_operator: OperatorSchema.optional(),
     theme: ThemeSchema,
@@ -54,6 +55,10 @@ export const CommandResultSchema = z.object({ id: ID, status: z.string(), versio
 const VerificationCodeDeliverySchema = z.object({ message: z.string(), expires_at: z.iso.datetime({ offset: true }), server_time: z.iso.datetime({ offset: true }) });
 export const RegistrationResultSchema = VerificationCodeDeliverySchema.extend({ registration_id: ID, verification_required: z.boolean(), operator: OperatorSchema.optional() });
 export const CasdoorRegistrationSchema = RegistrationResultSchema.extend({ kind: z.literal("registration"), operator: OperatorSchema, verification_required: z.literal(true) });
+export const CasdoorEmailSchema = z.discriminatedUnion("kind", [
+  CasdoorRegistrationSchema,
+  VerificationCodeDeliverySchema.extend({ kind: z.literal("link"), verification_id: ID }),
+]);
 export const EmailContinueResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("password") }),
   RegistrationResultSchema.extend({ kind: z.literal("registration"), verification_required: z.literal(true) }),

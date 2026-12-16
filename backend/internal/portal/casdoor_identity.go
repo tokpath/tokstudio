@@ -32,7 +32,10 @@ func (a *Application) casdoorLogin(c *gin.Context, flow casdoorFlow) (string, er
 	}
 	if id.Token == "" {
 		cookie := a.casdoorCookie(c, "signup")
-		cookie.Value, err = a.saveCasdoor(ctx, "signup", flow, 10*time.Minute)
+		// Leave time to enter a code requested at the end of the email step.
+		const lifetime = 10*time.Minute + verificationCodeLifetime
+		cookie.MaxAge = int(lifetime.Seconds())
+		cookie.Value, err = a.saveCasdoor(ctx, "signup", flow, lifetime)
 		if err != nil {
 			return "", err
 		}
@@ -164,32 +167,51 @@ func (a *Application) casdoorRegister(c *gin.Context) {
 		return
 	}
 	flow := c.MustGet("casdoorSignup").(casdoorFlow)
-	ctx := c.Request.Context()
 	if in.Token != "" || in.Password != "" || in.RegistrationID == "" || !strings.EqualFold(strings.TrimSpace(in.InviteCode), strings.TrimSpace(flow.InviteCode)) {
 		handleError(c, organization.ErrInvalidInput)
 		return
 	}
-	var binding string
-	found, err := a.readTemporary(ctx, a.temporaryKey("casdoor-email", in.RegistrationID), &binding)
-	if err != nil || !found || binding != c.GetString("casdoorSignupKey") {
-		handleError(c, organization.ErrInvalidVerification)
+	a.confirmCasdoorCustomer(c, in.RegistrationID, func(tx *gorm.DB, verified *emailVerification, used *emailVerificationCode) (string, error) {
+		password, err := randomFederatedPassword()
+		if err != nil {
+			return "", err
+		}
+		in.Password = password
+		return a.completeRegistrationCode(c, tx, in, verified, used)
+	})
+}
+
+func (a *Application) confirmCasdoorCustomer(c *gin.Context, verificationID string, verify func(*gorm.DB, *emailVerification, *emailVerificationCode) (string, error)) {
+	if _, err := uuid.Parse(verificationID); err != nil {
+		handleError(c, errInvalidVerificationCode)
 		return
 	}
-	in.Password, err = randomFederatedPassword()
+	ctx := c.Request.Context()
+	flow := c.MustGet("casdoorSignup").(casdoorFlow)
+	var binding string
+	found, err := a.readTemporary(ctx, a.temporaryKey("casdoor-email", verificationID), &binding)
 	if err != nil {
 		handleError(c, err)
+		return
+	}
+	if !found || binding != c.GetString("casdoorSignupKey") {
+		handleError(c, organization.ErrInvalidVerification)
 		return
 	}
 	var id identity
 	var verified emailVerification
 	var used emailVerificationCode
 	err = a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		customer, err := a.completeRegistrationCode(c, tx, in, &verified, &used)
+		customer, err := verify(tx, &verified, &used)
 		if err != nil {
 			return err
 		}
-		if err = tx.Exec("INSERT INTO portal_casdoor_customers(issuer,subject,brand_id,customer_id) VALUES(?,?,?,?)", a.Config.Casdoor.Issuer, flow.Subject, flow.BrandID, customer).Error; err != nil {
-			return err
+		insert := tx.Exec("INSERT INTO portal_casdoor_customers(issuer,subject,brand_id,customer_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", a.Config.Casdoor.Issuer, flow.Subject, flow.BrandID, customer)
+		if insert.Error != nil {
+			return insert.Error
+		}
+		if insert.RowsAffected != 1 {
+			return organization.ErrConflict
 		}
 		return a.casdoorCustomer(c, tx, customer, &id)
 	})
@@ -198,6 +220,7 @@ func (a *Application) casdoorRegister(c *gin.Context) {
 		return
 	}
 	a.consumeVerificationCode(ctx, verified, used)
+	a.deleteTemporary(ctx, a.temporaryKey("casdoor-email", verificationID))
 	a.deleteTemporary(ctx, c.GetString("casdoorSignupKey"))
 	cookie := a.casdoorCookie(c, "signup")
 	cookie.MaxAge = -1

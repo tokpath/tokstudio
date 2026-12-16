@@ -61,6 +61,29 @@ type accessTokenRow struct {
 
 func (accessTokenRow) TableName() string { return "organization_access_tokens" }
 
+// LockVerifiedCustomerEmail pins the current mailbox and credential version
+// against concurrent email changes for the caller's linking transaction.
+func (s *Service) LockVerifiedCustomerEmail(ctx context.Context, tx *gorm.DB, brandID, email string) (string, int64, error) {
+	var row struct {
+		ID, Status string
+		Version    int64
+	}
+	result := tx.WithContext(ctx).Raw(`
+		SELECT c.id, c.status, cred.version
+		FROM organization_customers c
+		JOIN organization_customer_credentials cred ON cred.customer_id=c.id
+		JOIN organization_customer_identities i ON i.customer_id=c.id AND i.brand_id=c.brand_id
+		WHERE c.brand_id=? AND i.email_normalized=? AND i.is_current AND i.verified_at IS NOT NULL
+		FOR UPDATE OF c, cred, i`, brandID, email).Scan(&row)
+	if result.Error != nil {
+		return "", 0, result.Error
+	}
+	if result.RowsAffected != 1 || !customerCanAuthenticate(row.Status) {
+		return "", 0, ErrInvalidVerification
+	}
+	return row.ID, row.Version, nil
+}
+
 // AuthenticateCredentials validates the current brand and permissions without issuing a token.
 func (s *Service) AuthenticateCredentials(ctx context.Context, tx *gorm.DB, brandID, email, password string) (out Principal, err error) {
 	email, err = NormalizeEmail(email)

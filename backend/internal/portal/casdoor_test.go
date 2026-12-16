@@ -264,7 +264,11 @@ func TestPostgresCasdoorRoundTrip(t *testing.T) {
 	}
 	f.server.URL = "http://" + host
 	dest := redirect(f.client, back)
+	status, _, _ = f.call(t, "POST", "/v1/auth/casdoor/link", map[string]string{"verification_id": "unavailable", "code": "CODE1234"}, "")
 	f.server.URL = base
+	if status != http.StatusForbidden {
+		t.Fatal("storefront account linking exposed on another OEM", status)
+	}
 	if !strings.Contains(dest, "casdoor=register") {
 		t.Fatal("OEM inherited a different brand's customer", dest)
 	}

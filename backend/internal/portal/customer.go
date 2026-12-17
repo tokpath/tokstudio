@@ -78,7 +78,8 @@ func (a *Application) publicContext(c *gin.Context) {
 	ctx := c.Request.Context()
 	b := brand(c)
 	if a.internalHostname(bareHost(a.requestHost(c))) {
-		c.JSON(200, gin.H{"internal": true, "brand": a.brandDTO(ctx, b), "availability": []any{}, "google_sign_in": false, "casdoor": a.Config.Casdoor.enabled(), "emergency_login": a.emergencyAllowed(c)})
+		c.JSON(200, gin.H{"internal": true, "brand": a.brandDTO(ctx, b), "availability": []any{}, "google_sign_in": false, "casdoor": a.Config.Casdoor.enabled(), "emergency_login": a.emergencyAllowed(c),
+			"casdoor_staff_linking": a.Config.Casdoor.enabled() && a.staffCredentialHost(c)})
 		return
 	}
 	op, e := a.Organization.GetOperator(ctx, nil, b.OwnerOperatorID)
@@ -137,6 +138,7 @@ func (a *Application) publicContext(c *gin.Context) {
 	if a.Config.Casdoor.enabled() {
 		result["google_sign_in"] = false
 		result["casdoor_account_linking"] = a.casdoorLinkAllowed(c)
+		result["casdoor_staff_linking"] = a.staffCredentialHost(c)
 	} else if !a.recoveryHost(b.ID) {
 		if endpoint := a.brandAPIEndpoint(ctx, a.Installation.BrandID); endpoint != "" {
 			result["staff_recovery_url"] = strings.TrimSuffix(endpoint, "/v1") + "/forgot-password"

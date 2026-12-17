@@ -1,5 +1,20 @@
 import { describe,expect,it } from "vitest";
-import { authContinuation,safeCustomerNext,safeWorkspaceNext } from "./customer-next";
+import { authContinuation,safeCustomerNext,safeWorkspaceNext,staffSignInDestination } from "./customer-next";
+
+it("resumes only authorized staff pages after a local sign-in, Casdoor or account linking", () => {
+  const staff = {
+    kind: "staff" as const, staff: { id: "staff", email: "owner@legacy.test", display_name: "Original" },
+    workspaces: [
+      { operator: { id: "platform", name: "Platform", brand_id: "p", kind: "platform" as const }, permissions: ["*"] },
+      { operator: { id: "channel", name: "Channel", brand_id: "p", kind: "channel" as const }, permissions: ["customers.read"] },
+    ],
+  };
+  expect(staffSignInDestination(staff, "/manage/channel/customers")).toBe("/manage/channel/customers");
+  for (const path of ["/manage/unknown/customers", "/manage/channel/pricing", "/workspace/models", "https://other.example/"]) {
+    expect(staffSignInDestination(staff, path)).toBe("/manage/platform/overview");
+  }
+  expect(staffSignInDestination({ ...staff, requires_password_change: true })).toBe("/change-password");
+});
 
 describe("authentication continuation allowlist", () => {
   it.each([

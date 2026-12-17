@@ -20,13 +20,21 @@ import (
 // exercises the authorization code exchange that produces this ticket.
 func (f *testApp) finishCustomerSSO(t *testing.T, subject string) string {
 	t.Helper()
+	return f.finishSSO(t, casdoorFlow{Subject: subject, Kind: "customer", InviteCode: "BAD001"})
+}
+
+func (f *testApp) finishSSO(t *testing.T, flow casdoorFlow) string {
+	t.Helper()
 	origin, err := url.Parse(f.server.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	state := uuid.NewString()
 	f.client.Jar.SetCookies(origin, []*http.Cookie{{Name: "tokstudio_state", Value: state, Path: "/"}})
-	flow := casdoorFlow{Origin: f.server.URL, BrandID: f.a.storefrontBrand(), Subject: subject, Kind: "customer", Browser: pc.HashToken(state), InviteCode: "BAD001"}
+	flow.Origin, flow.Browser, flow.BrandID = f.server.URL, pc.HashToken(state), f.a.storefrontBrand()
+	if flow.Kind == "staff" && f.a.internalHostname(origin.Hostname()) {
+		flow.BrandID = f.a.Installation.BrandID
+	}
 	ticket, err := f.a.saveCasdoor(t.Context(), "return", flow, time.Minute)
 	if err != nil {
 		t.Fatal(err)

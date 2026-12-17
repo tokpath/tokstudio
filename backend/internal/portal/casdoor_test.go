@@ -113,7 +113,9 @@ func TestPostgresCasdoorRoundTrip(t *testing.T) {
 				return
 			}
 			claims := map[string]any{"iss": issuer, "sub": "edu-user", "aud": "studio", "nonce": nonce, "exp": time.Now().Add(time.Minute).Unix(), "iat": time.Now().Unix()}
-			if bad := r.FormValue("code"); bad == "exp" {
+			if bad := r.FormValue("code"); bad == "legacy" {
+				claims["sub"], claims["email"] = "old-owner", "identity@example.test"
+			} else if bad == "exp" {
 				claims["exp"] = time.Now().Add(-time.Hour).Unix()
 			} else if bad != "valid" {
 				claims[bad] = "wrong"
@@ -170,12 +172,21 @@ func TestPostgresCasdoorRoundTrip(t *testing.T) {
 	if strings.Contains(redirect(other, stolen), "register") {
 		t.Fatal("wrong browser")
 	}
-	if !strings.Contains(redirect(f.client, begin("staff", "valid")), "failed") {
-		t.Fatal("no staff invitation")
+	if !strings.Contains(redirect(f.client, begin("staff", "valid")), "casdoor=link-staff") {
+		t.Fatal("unlinked staff were not offered a credential check")
+	}
+	if status, out, _ := f.call(t, "GET", "/v1/auth/me", nil, ""); status != 200 || out["kind"] != "anonymous" {
+		t.Fatal("an unlinked identity was granted staff access", status)
+	}
+	if status, _, _ := f.call(t, "POST", "/v1/auth/casdoor/email", map[string]string{"email": "unrelated@example.test"}, ""); status != 401 {
+		t.Fatal("staff session accepted at customer signup", status)
 	}
 	ticket := begin("customer", "valid")
 	if !strings.Contains(redirect(f.client, ticket), "register") {
 		t.Fatal("no registration")
+	}
+	if status, _, _ := f.call(t, "GET", "/v1/auth/casdoor/staff-link", nil, ""); status != 401 {
+		t.Fatal("customer session accepted at staff link", status)
 	}
 	begin("customer", "valid")
 	if status, _, _ := f.call(t, "POST", "/v1/auth/casdoor/email", map[string]string{"email": "stale@example.org"}, ""); status != 401 {
@@ -272,6 +283,40 @@ func TestPostgresCasdoorRoundTrip(t *testing.T) {
 	if !strings.Contains(dest, "casdoor=register") {
 		t.Fatal("OEM inherited a different brand's customer", dest)
 	}
+
+	// A different verified Casdoor identity can migrate the original staff
+	// account, including the OEM role added above, without any email access.
+	if !strings.Contains(redirect(f.client, begin("staff", "legacy")), "casdoor=link-staff") {
+		t.Fatal("missing original staff sign-in")
+	}
+	status, out, _ = f.call(t, "GET", "/v1/auth/casdoor/staff-link", nil, "")
+	mustOK(t, status, out)
+	if out["account"] != "identity@example.test" || out["subject"] != nil {
+		t.Fatal("incorrect pending identity")
+	}
+	creds := map[string]any{"link_id": out["link_id"], "email": " OWNER@example.test ", "password": "owner-password-test"}
+	status, out, _ = f.call(t, "POST", "/v1/auth/casdoor/staff-link", creds, "")
+	mustOK(t, status, out)
+	checkOwner := func(session map[string]any) {
+		t.Helper()
+		if session["kind"] != "staff" || session["staff"].(map[string]any)["id"] != f.a.Installation.OwnerStaffID ||
+			len(session["workspaces"].([]any)) != 2 || session["csrf_token"] == "" {
+			t.Fatal("staff identity or memberships changed")
+		}
+	}
+	checkOwner(out)
+	if status, _, _ := f.call(t, "POST", "/v1/auth/casdoor/staff-link", creds, ""); status != 401 {
+		t.Fatal("used staff link survived confirmation", status)
+	}
+	f.csrf = out["csrf_token"].(string)
+	status, out, _ = f.call(t, "POST", "/v1/auth/logout", nil, "")
+	mustOK(t, status, out)
+	if !strings.Contains(redirect(f.client, begin("staff", "legacy")), "casdoor=staff&") {
+		t.Fatal("linked owner did not sign in directly")
+	}
+	status, out, _ = f.call(t, "GET", "/v1/auth/me", nil, "")
+	mustOK(t, status, out)
+	checkOwner(out)
 }
 
 func (f *testApp) casdoorOEM(t *testing.T, host string) {

@@ -7739,6 +7739,24 @@
     "Permintaan asal",
     "คำขอเดิม"
   ],
+  "原经营人员密码": [
+    "原经营人员密码",
+    "Existing staff password",
+    "既存のスタッフ用パスワード",
+    "Пароль прежней учётной записи сотрудника",
+    "मौजूदा कर्मचारी खाते का पासवर्ड",
+    "Kata laluan akaun kakitangan sedia ada",
+    "รหัสผ่านบัญชีพนักงานเดิม"
+  ],
+  "原经营人员邮箱": [
+    "原经营人员邮箱",
+    "Existing staff email",
+    "既存のスタッフ用メールアドレス",
+    "Электронная почта прежней учётной записи сотрудника",
+    "मौजूदा कर्मचारी खाते का ईमेल",
+    "E-mel akaun kakitangan sedia ada",
+    "อีเมลบัญชีพนักงานเดิม"
+  ],
   "原经营方": [
     "原经营方",
     "Original operator",
@@ -13724,6 +13742,15 @@
     "Nama API ini masih dikhaskan untuk model yang diarkibkan. Pulihkan model itu dahulu.",
     "ชื่อเรียก API นี้ยังสงวนไว้ให้โมเดลที่เก็บถาวร โปรดกู้คืนโมเดลนั้นก่อน"
   ],
+  "当前 Casdoor 账号": [
+    "当前 Casdoor 账号",
+    "Current Casdoor account",
+    "現在の Casdoor アカウント",
+    "Текущая учётная запись Casdoor",
+    "मौजूदा Casdoor खाता",
+    "Akaun Casdoor semasa",
+    "บัญชี Casdoor ที่ใช้อยู่"
+  ],
   "当前业务状态或资金条件不允许此操作，请查询原记录": [
     "当前业务状态或资金条件不允许此操作，请查询原记录",
     "The current business status or funding conditions do not allow this operation. Check the original record.",
@@ -17413,6 +17440,15 @@
     "नया अनुभव नया बिल योग्य अनुरोध बनाता है। यह परिणाम बातचीत इतिहास के रूप में नहीं रखा जाता।",
     "Pengalaman baharu mencipta permintaan baharu yang boleh dibilkan. Hasil ini tidak disimpan sebagai sejarah perbualan.",
     "การทดลองใหม่จะสร้างคำขอใหม่ที่มีค่าบริการ ผลลัพธ์นี้จะไม่เก็บเป็นประวัติการสนทนา"
+  ],
+  "新员工请从邀请邮件进入。": [
+    "新员工请从邀请邮件进入。",
+    "New staff should use the link in their invitation email.",
+    "新しいスタッフの方は招待メールからお進みください。",
+    "Новым сотрудникам следует перейти по ссылке в письме с приглашением.",
+    "नए कर्मचारी आमंत्रण ईमेल में दिए गए लिंक से आगे बढ़ें।",
+    "Kakitangan baharu perlu menggunakan pautan dalam e-mel jemputan.",
+    "พนักงานใหม่โปรดใช้ลิงก์ในอีเมลเชิญ"
   ],
   "新增业务限制": [
     "新增业务限制",
@@ -22985,14 +23021,14 @@
     "Log masuk atau daftar",
     "เข้าสู่ระบบหรือลงทะเบียน"
   ],
-  "登录未完成，请重试。经营人员须先接受邀请。": [
-    "登录未完成，请重试。经营人员须先接受邀请。",
-    "Sign-in failed. Please try again. Staff must accept an invitation first.",
-    "ログインできませんでした。もう一度お試しください。スタッフは先に招待を承認してください。",
-    "Войти не удалось. Повторите попытку. Сотрудники должны сначала принять приглашение.",
-    "लॉगिन नहीं हुआ। फिर से कोशिश करें। कर्मचारी पहले आमंत्रण स्वीकार करें।",
-    "Log masuk gagal. Cuba lagi. Kakitangan perlu menerima jemputan terlebih dahulu.",
-    "เข้าสู่ระบบไม่สำเร็จ โปรดลองอีกครั้ง เจ้าหน้าที่ต้องรับคำเชิญก่อน"
+  "登录未完成，请重试。新员工请从邀请邮件进入。": [
+    "登录未完成，请重试。新员工请从邀请邮件进入。",
+    "Sign-in did not finish. Try again. New staff should follow the link in their invitation email.",
+    "ログインできませんでした。もう一度お試しください。新しいスタッフの方は招待メールからお進みください。",
+    "Не удалось войти. Повторите попытку. Новым сотрудникам следует перейти по ссылке в письме с приглашением.",
+    "साइन इन पूरा नहीं हुआ। फिर कोशिश करें। नए कर्मचारी आमंत्रण ईमेल के लिंक से आगे बढ़ें।",
+    "Log masuk tidak selesai. Cuba lagi. Kakitangan baharu perlu menggunakan pautan dalam e-mel jemputan.",
+    "เข้าสู่ระบบไม่สำเร็จ โปรดลองอีกครั้ง พนักงานใหม่โปรดใช้ลิงก์ในอีเมลเชิญ"
   ],
   "登录身份": [
     "登录身份",
@@ -24838,6 +24874,15 @@
     "बाइंडिंग",
     "Ikatan",
     "การผูก"
+  ],
+  "绑定原经营人员账号": [
+    "绑定原经营人员账号",
+    "Link your existing staff account",
+    "既存のスタッフアカウントを連携",
+    "Привязка прежней учётной записи сотрудника",
+    "अपना मौजूदा कर्मचारी खाता जोड़ें",
+    "Pautkan akaun kakitangan sedia ada",
+    "เชื่อมโยงบัญชีพนักงานเดิม"
   ],
   "绑定原账户": [
     "绑定原账户",
@@ -26720,6 +26765,15 @@
     "Masukkan nama yang mudah dikenal pasti untuk Key.",
     "ระบุชื่อ Key ที่จดจำได้"
   ],
+  "请从管理端登录并绑定原经营人员账号。新员工请从邀请邮件进入。": [
+    "请从管理端登录并绑定原经营人员账号。新员工请从邀请邮件进入。",
+    "Sign in through the management console to link your existing staff account. New staff should use the link in their invitation email.",
+    "管理画面からログインし、既存のスタッフアカウントを連携してください。新しいスタッフの方は招待メールからお進みください。",
+    "Войдите в панель управления, чтобы привязать прежнюю учётную запись сотрудника. Новым сотрудникам следует перейти по ссылке в письме с приглашением.",
+    "अपना मौजूदा कर्मचारी खाता जोड़ने के लिए प्रबंधन पैनल में साइन इन करें। नए कर्मचारी आमंत्रण ईमेल का लिंक इस्तेमाल करें।",
+    "Log masuk melalui konsol pengurusan untuk memautkan akaun kakitangan sedia ada. Kakitangan baharu perlu menggunakan pautan dalam e-mel jemputan.",
+    "โปรดเข้าสู่ระบบผ่านหน้าจัดการเพื่อเชื่อมโยงบัญชีพนักงานเดิม พนักงานใหม่โปรดใช้ลิงก์ในอีเมลเชิญ"
+  ],
   "请使用 WebSocket 连接": [
     "请使用 WebSocket 连接",
     "Use a WebSocket connection.",
@@ -27107,6 +27161,15 @@
     "Semak kod mata wang tiga huruf dan pilih sekurang-kurangnya satu mata wang yang disokong bagi setiap kaedah bayaran.",
     "ตรวจสอบรหัสสกุลเงินสามตัวอักษร และเลือกอย่างน้อยหนึ่งสกุลเงินที่รองรับสำหรับแต่ละวิธีชำระ"
   ],
+  "请核对原经营人员邮箱和密码。已绑定、已停用或仍使用初始密码的账号无法绑定。": [
+    "请核对原经营人员邮箱和密码。已绑定、已停用或仍使用初始密码的账号无法绑定。",
+    "Check your staff email and password. You can’t link an account that’s already linked, disabled, or still using its initial password.",
+    "スタッフ用のメールアドレスとパスワードをご確認ください。連携済み、利用停止中、または初期パスワードのままのアカウントは連携できません。",
+    "Проверьте электронную почту и пароль сотрудника. Нельзя привязать уже связанную или отключённую учётную запись либо запись с начальным паролем.",
+    "कर्मचारी खाते का ईमेल और पासवर्ड जाँचें। जो खाता पहले से जुड़ा है, निष्क्रिय है या अभी भी शुरुआती पासवर्ड इस्तेमाल करता है, उसे जोड़ा नहीं जा सकता।",
+    "Semak e-mel dan kata laluan kakitangan anda. Akaun yang sudah dipautkan, dinyahaktifkan atau masih menggunakan kata laluan awal tidak boleh dipautkan.",
+    "ตรวจสอบอีเมลและรหัสผ่านของบัญชีพนักงานเดิม บัญชีที่เชื่อมโยงแล้ว ถูกปิดใช้งาน หรือยังใช้รหัสผ่านเริ่มต้นจะเชื่อมโยงไม่ได้"
+  ],
   "请核对当前记录及办理依据后确认提交。": [
     "请核对当前记录及办理依据后确认提交。",
     "Review the current record and supporting evidence before confirming submission.",
@@ -27394,6 +27457,15 @@
     "सबमिट करने से पहले इस मूल्य संस्करण के प्रकाशन की पुष्टि करें।",
     "Sahkan penerbitan versi harga ini sebelum menghantar.",
     "ยืนยันการเผยแพร่เวอร์ชันราคานี้ก่อนส่ง"
+  ],
+  "请确认当前 Casdoor 账号属于你。绑定后保留原经营空间和权限，原密码将失效。": [
+    "请确认当前 Casdoor 账号属于你。绑定后保留原经营空间和权限，原密码将失效。",
+    "Make sure this Casdoor account is yours. Linking keeps your workspaces and permissions and disables your old password.",
+    "現在の Casdoor アカウントがご自身のものかご確認ください。連携後も既存の管理スペースと権限は維持され、以前のパスワードは無効になります。",
+    "Убедитесь, что это ваша учётная запись Casdoor. После привязки сохранятся рабочие пространства и права доступа. Старый пароль перестанет действовать.",
+    "सुनिश्चित करें कि यह Casdoor खाता आपका है। खाता जोड़ने पर आपके कार्यक्षेत्र और अनुमतियाँ बनी रहेंगी। पुराना पासवर्ड काम नहीं करेगा।",
+    "Pastikan akaun Casdoor ini milik anda. Selepas dipautkan, ruang kerja dan kebenaran anda dikekalkan. Kata laluan lama tidak lagi sah.",
+    "โปรดตรวจสอบว่าบัญชี Casdoor นี้เป็นของคุณ หลังเชื่อมโยง พื้นที่ทำงานและสิทธิ์เดิมจะยังอยู่ แต่รหัสผ่านเดิมจะใช้ไม่ได้อีก"
   ],
   "请确认当前 Casdoor 账号属于你。绑定后将使用原账户的余额、密钥和历史记录，服务归属不变。": [
     "请确认当前 Casdoor 账号属于你。绑定后将使用原账户的余额、密钥和历史记录，服务归属不变。",
@@ -31822,6 +31894,15 @@
     "इस ब्रांड का उपयोग शुरू करने के लिए ईमेल सत्यापित करें और सेवा प्रदाता की पुष्टि करें।",
     "Sahkan e-mel dan penyedia perkhidmatan anda untuk mula menggunakan jenama ini.",
     "โปรดยืนยันอีเมลและผู้ให้บริการเพื่อเริ่มใช้งานแบรนด์นี้"
+  ],
+  "首次使用请先登录或注册 Casdoor，返回本站后再绑定原账号。": [
+    "首次使用请先登录或注册 Casdoor，返回本站后再绑定原账号。",
+    "First time here with Casdoor? Sign in or sign up with Casdoor, then return here to link your existing account.",
+    "初めての方は Casdoor にログインまたは登録し、このサイトに戻って既存のアカウントを連携してください。",
+    "При первом входе войдите в Casdoor или зарегистрируйтесь, затем вернитесь на этот сайт и привяжите прежнюю учётную запись.",
+    "पहली बार Casdoor में साइन इन करें या पंजीकरण करें। फिर यहाँ लौटकर अपना मौजूदा खाता जोड़ें।",
+    "Kali pertama menggunakan Casdoor? Log masuk atau daftar dengan Casdoor, kemudian kembali ke sini untuk memautkan akaun sedia ada.",
+    "หากใช้ Casdoor เป็นครั้งแรก ให้เข้าสู่ระบบหรือสมัคร Casdoor แล้วกลับมาที่นี่เพื่อเชื่อมโยงบัญชีเดิม"
   ],
   "验证": [
     "验证",

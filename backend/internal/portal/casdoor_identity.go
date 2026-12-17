@@ -33,14 +33,21 @@ func (a *Application) casdoorLogin(c *gin.Context, flow casdoorFlow) (string, er
 	if id.Token == "" {
 		cookie := a.casdoorCookie(c, "signup")
 		// Leave time to enter a code requested at the end of the email step.
-		const lifetime = 10*time.Minute + verificationCodeLifetime
+		lifetime := 10*time.Minute + verificationCodeLifetime
+		q := url.Values{"casdoor": {"register"}, "invite_code": {flow.InviteCode}, "next": {flow.Next}}
+		if flow.Kind == "staff" {
+			if !a.staffCredentialHost(c) {
+				return "/login?casdoor=staff-entry", nil
+			}
+			lifetime = 10 * time.Minute
+			q = url.Values{"casdoor": {"link-staff"}, "next": {flow.Next}}
+		}
 		cookie.MaxAge = int(lifetime.Seconds())
 		cookie.Value, err = a.saveCasdoor(ctx, "signup", flow, lifetime)
 		if err != nil {
 			return "", err
 		}
 		http.SetCookie(c.Writer, cookie)
-		q := url.Values{"casdoor": {"register"}, "invite_code": {flow.InviteCode}, "next": {flow.Next}}
 		return "/login?" + q.Encode(), nil
 	}
 	a.setCookie(c, id.Token, id.Session.ExpiresAt)
@@ -86,11 +93,7 @@ func (a *Application) casdoorStaff(c *gin.Context, tx *gorm.DB, flow casdoorFlow
 			if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "staff-email:"+email).Error; err != nil {
 				return err
 			}
-			password, err := randomFederatedPassword()
-			if err != nil {
-				return err
-			}
-			hash, err := organization.HashPassword(password)
+			hash, err := federatedStaffHash()
 			if err != nil {
 				return err
 			}
@@ -113,8 +116,15 @@ func (a *Application) casdoorStaff(c *gin.Context, tx *gorm.DB, flow casdoorFlow
 		}
 	}
 	if id.Staff.ID == "" {
-		return organization.ErrForbidden
+		// An unlinked staff sign-in is only a pending identity. Invitations
+		// above must succeed on their own and never fall back to a password.
+		return nil
 	}
+	return a.issueCasdoorStaffSession(c, tx, flow, id)
+}
+
+func (a *Application) issueCasdoorStaffSession(c *gin.Context, tx *gorm.DB, flow casdoorFlow, id *identity) error {
+	ctx := c.Request.Context()
 	memberships, err := a.Organization.MembershipsForStaff(ctx, tx, id.Staff.ID)
 	if err != nil {
 		return err
@@ -143,19 +153,40 @@ func randomFederatedPassword() (string, error) {
 	return raw[:24] + "Aa1!", nil
 }
 
-func (a *Application) casdoorPending(c *gin.Context) {
-	cookie := a.casdoorCookie(c, "signup")
-	raw, _ := c.Cookie(cookie.Name)
-	var flow casdoorFlow
-	key := a.casdoorKey("signup", raw)
-	value, ok, err := a.readTemporarySecret(c.Request.Context(), key)
-	if raw == "" || err != nil || !ok || json.Unmarshal([]byte(value), &flow) != nil || flow.Kind != "customer" || flow.Subject == "" || flow.Origin != a.casdoorOrigin(c) || flow.BrandID != brand(c).ID {
-		fail(c, 401, "session_expired", "会话已失效，请重新登录", false)
-		return
+func federatedStaffHash() (string, error) {
+	password, err := randomFederatedPassword()
+	if err != nil {
+		return "", err
 	}
-	c.Set("casdoorSignup", flow)
-	c.Set("casdoorSignupKey", key)
-	c.Next()
+	return organization.HashPassword(password)
+}
+
+func (a *Application) casdoorPending(kind string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if kind == "staff" && !a.staffCredentialHost(c) {
+			handleError(c, organization.ErrForbidden)
+			return
+		}
+		raw, _ := c.Cookie(a.casdoorCookie(c, "signup").Name)
+		if raw == "" || len(raw) > 256 {
+			fail(c, 401, "session_expired", "会话已失效，请重新登录", false)
+			return
+		}
+		var flow casdoorFlow
+		key := a.casdoorKey("signup", raw)
+		value, ok, err := a.readTemporarySecret(c.Request.Context(), key)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		if !ok || json.Unmarshal([]byte(value), &flow) != nil || flow.Kind != kind || flow.Invitation != "" || flow.Subject == "" || flow.Origin != a.casdoorOrigin(c) || flow.BrandID != brand(c).ID {
+			fail(c, 401, "session_expired", "会话已失效，请重新登录", false)
+			return
+		}
+		c.Set("casdoorSignup", flow)
+		c.Set("casdoorSignupKey", key)
+		c.Next()
+	}
 }
 
 func (a *Application) casdoorRegister(c *gin.Context) {

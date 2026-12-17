@@ -134,6 +134,8 @@ for (const [step,fields] of [['callback',['state','code','error']],['finish',['t
 }
 add('post','/v1/auth/casdoor/email','Send a registration code or an existing storefront account link code after Casdoor sign-in','CasdoorEmail',obj({email:{type:'string',format:'email'}}),'public');
 add('post','/v1/auth/casdoor/link','Confirm the original storefront email and link the existing customer to the pending Casdoor identity','Session',obj({verification_id:uuid,code:ref('EmailVerificationCode')}),'public');
+add('get','/v1/auth/casdoor/staff-link','Read the pending staff identity for this browser on the management host','CasdoorStaffLink',null,'public');
+add('post','/v1/auth/casdoor/staff-link','Link an active legacy staff account once using its existing password and the browser-bound Casdoor identity','Session',obj({link_id:{...str,pattern:'^[a-f0-9]{64}$'},email:{...str,format:'email'},password:{...str,writeOnly:true}}),'public');
 add('post','/v1/auth/casdoor/register','Confirm email and operator for the browser-bound Casdoor identity','Session',obj({registration_id:uuid,code:ref('EmailVerificationCode'),display_name:str,operator_id:uuid,invite_code:str},['registration_id','code','display_name','operator_id']),'public');
 for(const [action,body] of [['start',obj({invite_code:str,next:str},[])],['test',obj({ticket:str})],['finish',obj({code:str,state:str})]]){
   add('post','/v1/auth/google/'+action,'Google sign-in '+action,action==='finish'?{anyOf:[ref('LoginResult'),obj({kind:{const:'google_test'},message:str})]}:obj({url:str}),body,'public');

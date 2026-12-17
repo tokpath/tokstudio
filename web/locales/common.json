@@ -63,13 +63,85 @@
     "ms": "Urus kata laluan log masuk anda di Casdoor.",
     "th": "จัดการรหัสผ่านสำหรับเข้าสู่ระบบใน Casdoor"
   },
-  "登录未完成，请重试。经营人员须先接受邀请。": {
-    "en": "Sign-in failed. Please try again. Staff must accept an invitation first.",
-    "ja": "ログインできませんでした。もう一度お試しください。スタッフは先に招待を承認してください。",
-    "ru": "Войти не удалось. Повторите попытку. Сотрудники должны сначала принять приглашение.",
-    "hi": "लॉगिन नहीं हुआ। फिर से कोशिश करें। कर्मचारी पहले आमंत्रण स्वीकार करें।",
-    "ms": "Log masuk gagal. Cuba lagi. Kakitangan perlu menerima jemputan terlebih dahulu.",
-    "th": "เข้าสู่ระบบไม่สำเร็จ โปรดลองอีกครั้ง เจ้าหน้าที่ต้องรับคำเชิญก่อน"
+  "登录未完成，请重试。新员工请从邀请邮件进入。": {
+    "en": "Sign-in did not finish. Try again. New staff should follow the link in their invitation email.",
+    "ja": "ログインできませんでした。もう一度お試しください。新しいスタッフの方は招待メールからお進みください。",
+    "ru": "Не удалось войти. Повторите попытку. Новым сотрудникам следует перейти по ссылке в письме с приглашением.",
+    "hi": "साइन इन पूरा नहीं हुआ। फिर कोशिश करें। नए कर्मचारी आमंत्रण ईमेल के लिंक से आगे बढ़ें।",
+    "ms": "Log masuk tidak selesai. Cuba lagi. Kakitangan baharu perlu menggunakan pautan dalam e-mel jemputan.",
+    "th": "เข้าสู่ระบบไม่สำเร็จ โปรดลองอีกครั้ง พนักงานใหม่โปรดใช้ลิงก์ในอีเมลเชิญ"
+  },
+  "请从管理端登录并绑定原经营人员账号。新员工请从邀请邮件进入。": {
+    "en": "Sign in through the management console to link your existing staff account. New staff should use the link in their invitation email.",
+    "ja": "管理画面からログインし、既存のスタッフアカウントを連携してください。新しいスタッフの方は招待メールからお進みください。",
+    "ru": "Войдите в панель управления, чтобы привязать прежнюю учётную запись сотрудника. Новым сотрудникам следует перейти по ссылке в письме с приглашением.",
+    "hi": "अपना मौजूदा कर्मचारी खाता जोड़ने के लिए प्रबंधन पैनल में साइन इन करें। नए कर्मचारी आमंत्रण ईमेल का लिंक इस्तेमाल करें।",
+    "ms": "Log masuk melalui konsol pengurusan untuk memautkan akaun kakitangan sedia ada. Kakitangan baharu perlu menggunakan pautan dalam e-mel jemputan.",
+    "th": "โปรดเข้าสู่ระบบผ่านหน้าจัดการเพื่อเชื่อมโยงบัญชีพนักงานเดิม พนักงานใหม่โปรดใช้ลิงก์ในอีเมลเชิญ"
+  },
+  "首次使用请先登录或注册 Casdoor，返回本站后再绑定原账号。": {
+    "en": "First time here with Casdoor? Sign in or sign up with Casdoor, then return here to link your existing account.",
+    "ja": "初めての方は Casdoor にログインまたは登録し、このサイトに戻って既存のアカウントを連携してください。",
+    "ru": "При первом входе войдите в Casdoor или зарегистрируйтесь, затем вернитесь на этот сайт и привяжите прежнюю учётную запись.",
+    "hi": "पहली बार Casdoor में साइन इन करें या पंजीकरण करें। फिर यहाँ लौटकर अपना मौजूदा खाता जोड़ें।",
+    "ms": "Kali pertama menggunakan Casdoor? Log masuk atau daftar dengan Casdoor, kemudian kembali ke sini untuk memautkan akaun sedia ada.",
+    "th": "หากใช้ Casdoor เป็นครั้งแรก ให้เข้าสู่ระบบหรือสมัคร Casdoor แล้วกลับมาที่นี่เพื่อเชื่อมโยงบัญชีเดิม"
+  },
+  "绑定原经营人员账号": {
+    "en": "Link your existing staff account",
+    "ja": "既存のスタッフアカウントを連携",
+    "ru": "Привязка прежней учётной записи сотрудника",
+    "hi": "अपना मौजूदा कर्मचारी खाता जोड़ें",
+    "ms": "Pautkan akaun kakitangan sedia ada",
+    "th": "เชื่อมโยงบัญชีพนักงานเดิม"
+  },
+  "当前 Casdoor 账号": {
+    "en": "Current Casdoor account",
+    "ja": "現在の Casdoor アカウント",
+    "ru": "Текущая учётная запись Casdoor",
+    "hi": "मौजूदा Casdoor खाता",
+    "ms": "Akaun Casdoor semasa",
+    "th": "บัญชี Casdoor ที่ใช้อยู่"
+  },
+  "请确认当前 Casdoor 账号属于你。绑定后保留原经营空间和权限，原密码将失效。": {
+    "en": "Make sure this Casdoor account is yours. Linking keeps your workspaces and permissions and disables your old password.",
+    "ja": "現在の Casdoor アカウントがご自身のものかご確認ください。連携後も既存の管理スペースと権限は維持され、以前のパスワードは無効になります。",
+    "ru": "Убедитесь, что это ваша учётная запись Casdoor. После привязки сохранятся рабочие пространства и права доступа. Старый пароль перестанет действовать.",
+    "hi": "सुनिश्चित करें कि यह Casdoor खाता आपका है। खाता जोड़ने पर आपके कार्यक्षेत्र और अनुमतियाँ बनी रहेंगी। पुराना पासवर्ड काम नहीं करेगा।",
+    "ms": "Pastikan akaun Casdoor ini milik anda. Selepas dipautkan, ruang kerja dan kebenaran anda dikekalkan. Kata laluan lama tidak lagi sah.",
+    "th": "โปรดตรวจสอบว่าบัญชี Casdoor นี้เป็นของคุณ หลังเชื่อมโยง พื้นที่ทำงานและสิทธิ์เดิมจะยังอยู่ แต่รหัสผ่านเดิมจะใช้ไม่ได้อีก"
+  },
+  "原经营人员邮箱": {
+    "en": "Existing staff email",
+    "ja": "既存のスタッフ用メールアドレス",
+    "ru": "Электронная почта прежней учётной записи сотрудника",
+    "hi": "मौजूदा कर्मचारी खाते का ईमेल",
+    "ms": "E-mel akaun kakitangan sedia ada",
+    "th": "อีเมลบัญชีพนักงานเดิม"
+  },
+  "原经营人员密码": {
+    "en": "Existing staff password",
+    "ja": "既存のスタッフ用パスワード",
+    "ru": "Пароль прежней учётной записи сотрудника",
+    "hi": "मौजूदा कर्मचारी खाते का पासवर्ड",
+    "ms": "Kata laluan akaun kakitangan sedia ada",
+    "th": "รหัสผ่านบัญชีพนักงานเดิม"
+  },
+  "请核对原经营人员邮箱和密码。已绑定、已停用或仍使用初始密码的账号无法绑定。": {
+    "en": "Check your staff email and password. You can’t link an account that’s already linked, disabled, or still using its initial password.",
+    "ja": "スタッフ用のメールアドレスとパスワードをご確認ください。連携済み、利用停止中、または初期パスワードのままのアカウントは連携できません。",
+    "ru": "Проверьте электронную почту и пароль сотрудника. Нельзя привязать уже связанную или отключённую учётную запись либо запись с начальным паролем.",
+    "hi": "कर्मचारी खाते का ईमेल और पासवर्ड जाँचें। जो खाता पहले से जुड़ा है, निष्क्रिय है या अभी भी शुरुआती पासवर्ड इस्तेमाल करता है, उसे जोड़ा नहीं जा सकता।",
+    "ms": "Semak e-mel dan kata laluan kakitangan anda. Akaun yang sudah dipautkan, dinyahaktifkan atau masih menggunakan kata laluan awal tidak boleh dipautkan.",
+    "th": "ตรวจสอบอีเมลและรหัสผ่านของบัญชีพนักงานเดิม บัญชีที่เชื่อมโยงแล้ว ถูกปิดใช้งาน หรือยังใช้รหัสผ่านเริ่มต้นจะเชื่อมโยงไม่ได้"
+  },
+  "新员工请从邀请邮件进入。": {
+    "en": "New staff should use the link in their invitation email.",
+    "ja": "新しいスタッフの方は招待メールからお進みください。",
+    "ru": "Новым сотрудникам следует перейти по ссылке в письме с приглашением.",
+    "hi": "नए कर्मचारी आमंत्रण ईमेल में दिए गए लिंक से आगे बढ़ें।",
+    "ms": "Kakitangan baharu perlu menggunakan pautan dalam e-mel jemputan.",
+    "th": "พนักงานใหม่โปรดใช้ลิงก์ในอีเมลเชิญ"
   },
   "请核对邀请来源，并使用自己的 Casdoor 账号接受邀请。": {
     "en": "Check who sent the invitation and accept it with your own Casdoor account.",

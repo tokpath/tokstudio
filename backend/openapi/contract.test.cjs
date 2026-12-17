@@ -11,6 +11,18 @@ const resolve = value => value.$ref ? document.components.schemas[value.$ref.spl
 const operation = (resource, method = 'post') => document.paths[`/v1/operators/{operatorId}/${resource}`][method];
 const body = resource => resolve(operation(resource).requestBody.content['application/json'].schema);
 
+test('Casdoor staff linking keeps the legacy password write-only and resolves the identity on the server', () => {
+  const { get, post } = document.paths['/v1/auth/casdoor/staff-link'];
+  const pending = resolve(get.responses['200'].content['application/json'].schema);
+  const input = resolve(post.requestBody.content['application/json'].schema);
+  assert.deepEqual(Object.keys(pending.properties).sort(), ['account', 'link_id']);
+  assert.deepEqual(input.required.slice().sort(), ['email', 'link_id', 'password']);
+  assert.equal(input.additionalProperties, false);
+  assert.equal(input.properties.password.writeOnly, true);
+  assert.equal(input.properties.link_id.pattern, pending.properties.link_id.pattern);
+  assert.equal(post.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/Session');
+});
+
 test('playground submits with the selected API key and looks up the original admitted request', () => {
   const submit = document.paths['/v1/me/playground'].post;
   const lookup = document.paths['/v1/me/playground/request'].get;

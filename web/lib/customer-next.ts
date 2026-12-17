@@ -1,4 +1,5 @@
-import { customerSections, operatorSections } from "./navigation";
+import type { Session } from "./contracts";
+import { canReadResource, canUseInvoiceWorkspace, customerSections, operatorLanding, operatorSections } from "./navigation";
 
 const scopedID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
@@ -39,6 +40,20 @@ export function safeWorkspaceNext(value?: string | null): string | undefined {
   }
   return `${path}${result.size ? `?${result}` : ""}`;
 }
+export function staffSignInDestination(session: Extract<Session, { kind: "staff" }>, next?: string) {
+  if (session.requires_password_change) return "/change-password";
+  const path = safeWorkspaceNext(next);
+  if (path?.startsWith("/manage/")) {
+    const [, , id, resource] = path.split("?")[0].split("/");
+    const workspace = session.workspaces.find(item => item.operator.id === id);
+    if (workspace && (canReadResource(workspace, resource) ||
+      resource === "invoices" && canUseInvoiceWorkspace(workspace) ||
+      resource === "commissions" && canReadResource(workspace, "withdrawals"))) return path;
+  }
+  const first = session.workspaces.find(item => item.operator.id === session.active_operator_id) || session.workspaces[0];
+  return first ? operatorLanding(first) : "/login";
+}
+
 export function authContinuation(path: string, next?: string, invite?: string) {
   const query = new URLSearchParams();
   if (next) query.set("next", next);

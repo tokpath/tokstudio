@@ -2,12 +2,12 @@
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type ComponentProps, type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { type PublicContext, PublicContextSchema, RegistrationResultSchema, PasswordResetCodeResultSchema, EmailContinueResultSchema, LoginResultSchema, CommandResultSchema } from "@/lib/contracts";
-import { authContinuation, safeCustomerNext, safeWorkspaceNext } from "@/lib/customer-next";
-import { canReadResource, canUseInvoiceWorkspace, operatorLanding } from "@/lib/navigation";
+import { authContinuation, safeCustomerNext, safeWorkspaceNext, staffSignInDestination } from "@/lib/customer-next";
+import { AuthPasswordInput } from "./auth-password-input";
 import { passwordPolicy, validNewPassword } from "@/lib/password";
 import { APIError, request } from "@/lib/api-client";
 import { recordBrowserSession } from "@/lib/browser-session";
@@ -19,7 +19,7 @@ import { SiteFooter, SiteIdentity } from "./site-identity";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowUpRight, Eye, EyeOff, KeyRound, Layers3, ReceiptText } from "lucide-react";
+import { ArrowUpRight, KeyRound, Layers3, ReceiptText } from "lucide-react";
 
 const emailCodePattern = /^[0-9A-Z]{8}$/;
 const codeDeliverySchema = z.union([RegistrationResultSchema, PasswordResetCodeResultSchema]);
@@ -217,11 +217,7 @@ function AuthForm({ mode, context }: { mode: AuthMode; context: PublicContext })
         }
         if (result?.kind === "customer") router.push(workspaceNext?.startsWith("/workspace") ? workspaceNext : "/workspace");
         else if (result?.kind === "staff") {
-          const [, , operatorID, resource] = workspaceNext?.split("?")[0].split("/") || [];
-          const workspace = workspaceNext?.startsWith("/manage/") ? result.workspaces.find(item => item.operator.id === operatorID) : undefined;
-          const canResume = workspace && (canReadResource(workspace, resource) || resource === "invoices" && canUseInvoiceWorkspace(workspace) || resource === "commissions" && canReadResource(workspace, "withdrawals"));
-          const first = result.workspaces.find(item => item.operator.id === result.active_operator_id) || result.workspaces[0];
-          router.push(result.requires_password_change ? "/change-password" : canResume && workspaceNext ? workspaceNext : first ? operatorLanding(first) : "/login");
+          router.push(staffSignInDestination(result, workspaceNext));
         }
       } else if (mode === "verify" && token) {
         await verify.run({ token });
@@ -333,22 +329,4 @@ function AuthForm({ mode, context }: { mode: AuthMode; context: PublicContext })
   </Card></div></main>
   {canRegister && <SiteFooter operator={displayedOperator} brandName={brandName} />}
   </>;
-}
-
-function AuthPasswordInput(props: ComponentProps<typeof Input>) {
-  const { t } = useI18n();
-  const id = useId();
-  const [visible, setVisible] = useState(false);
-  const label = t(visible ? "隐藏密码" : "显示密码");
-  const Icon = visible ? EyeOff : Eye;
-  return <div>
-    <label htmlFor={id} className="block text-sm">{t("密码")}</label>
-    <div className="relative mt-2">
-      <Input {...props} id={id} type={visible ? "text" : "password"} className="pr-12" />
-      <Button type="button" size="icon" variant="ghost" className="absolute inset-y-0 right-0 h-11 w-11"
-        aria-controls={id} aria-label={label} title={label} disabled={props.disabled} onClick={() => setVisible(previous => !previous)}>
-        <Icon aria-hidden="true" className="h-4 w-4" />
-      </Button>
-    </div>
-  </div>;
 }

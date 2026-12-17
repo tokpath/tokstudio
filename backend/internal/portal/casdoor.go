@@ -25,9 +25,14 @@ type CasdoorConfig struct {
 func (cfg CasdoorConfig) enabled() bool { return cfg.Issuer != "" }
 
 func (a *Application) emergencyAllowed(c *gin.Context) bool {
-	return a.Config.Casdoor.enabled() && time.Now().Before(a.Config.Casdoor.EmergencyUntil) &&
-		a.recoveryHost(brand(c).ID) && (a.internalHostname(bareHost(a.requestHost(c))) ||
-		a.Config.InternalHost == "" && a.officialHostname(bareHost(a.requestHost(c))))
+	return a.Config.Casdoor.enabled() && time.Now().Before(a.Config.Casdoor.EmergencyUntil) && a.staffCredentialHost(c)
+}
+
+// Legacy staff credentials must never be requested on a tenant-controlled domain.
+func (a *Application) staffCredentialHost(c *gin.Context) bool {
+	host := bareHost(a.requestHost(c))
+	return a.recoveryHost(brand(c).ID) && (a.internalHostname(host) ||
+		a.Config.InternalHost == "" && a.officialHostname(host))
 }
 
 func (a *Application) emergencyOwner(c *gin.Context, staffID string) bool {
@@ -61,6 +66,7 @@ func (a *Application) authRouteAllowed(c *gin.Context) bool {
 
 type casdoorFlow struct {
 	Origin, BrandID, Kind, Browser, Verifier, Nonce, Invitation, InviteCode, Next, Subject string
+	Account                                                                                string // Display only. Only the verified issuer and subject establish an identity.
 }
 
 func (a *Application) casdoorClient() oauth2.Config {
@@ -189,7 +195,7 @@ func (a *Application) casdoorStart(c *gin.Context) {
 	c.JSON(200, gin.H{"url": client.AuthCodeURL(state, oidc.Nonce(flow.Nonce), oauth2.S256ChallengeOption(flow.Verifier))})
 }
 
-func (a *Application) casdoorExchange(ctx context.Context, flow casdoorFlow, code string) (string, error) {
+func (a *Application) casdoorExchange(ctx context.Context, flow *casdoorFlow, code string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 	ctx = oidc.ClientContext(ctx, &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }})
@@ -210,6 +216,21 @@ func (a *Application) casdoorExchange(ctx context.Context, flow casdoorFlow, cod
 	}
 	if id.Claims(&claims) != nil || ((len(id.Audience) > 1 || claims.AuthorizedParty != "") && claims.AuthorizedParty != client.ClientID) {
 		return "", organization.ErrInvalidCredentials
+	}
+	if flow.Kind == "staff" && flow.Invitation == "" {
+		var profile struct {
+			Email    string `json:"email"`
+			Username string `json:"preferred_username"`
+			Name     string `json:"name"`
+		}
+		if id.Claims(&profile) == nil {
+			for _, label := range []string{profile.Email, profile.Username, profile.Name} {
+				if label = strings.TrimSpace(label); label != "" && len(label) <= 254 {
+					flow.Account = label
+					break
+				}
+			}
+		}
 	}
 	return id.Subject, nil
 }
@@ -233,7 +254,7 @@ func (a *Application) casdoorCallback(c *gin.Context) {
 		c.Redirect(303, failed)
 		return
 	}
-	flow.Subject, err = a.casdoorExchange(ctx, flow, c.Query("code"))
+	flow.Subject, err = a.casdoorExchange(ctx, &flow, c.Query("code"))
 	if err != nil {
 		c.Redirect(303, failed)
 		return

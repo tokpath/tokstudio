@@ -11,8 +11,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { recordBrowserSession } from "@/lib/browser-session";
 import { CasdoorEmailSchema, SessionSchema, type PublicContext } from "@/lib/contracts";
-import { safeCustomerNext, safeWorkspaceNext } from "@/lib/customer-next";
-import { operatorLanding } from "@/lib/navigation";
+import { safeCustomerNext, safeWorkspaceNext, staffSignInDestination } from "@/lib/customer-next";
+import { AuthPasswordInput } from "./auth-password-input";
+import { CasdoorStaffLink } from "./casdoor-staff-link";
 import { useProduct } from "./context";
 import { ErrorPanel, Heading, Loading, Notice, useCommand } from "./shared";
 import { SiteIdentity } from "./site-identity";
@@ -30,8 +31,7 @@ export function CasdoorLogin({ context, invitation }: { context: PublicContext; 
   const emergency = !invitation && context.emergency_login && search.get("emergency") === "1";
   useEffect(() => {
     if (stage !== "staff" || session?.kind !== "staff" || !session.workspaces.length) return;
-    const canResume = next && session.workspaces.some(w => next.startsWith(`/manage/${w.operator.id}/`));
-    router.replace(canResume ? next : operatorLanding(session.workspaces[0]));
+    router.replace(staffSignInDestination(session, next));
   }, [stage, session, router, next]);
   async function enter(kind: "customer" | "staff") {
     const result = await start.run({ kind, invitation, invite_code: kind === "customer" ? inviteCode.trim() : undefined, next });
@@ -39,12 +39,20 @@ export function CasdoorLogin({ context, invitation }: { context: PublicContext; 
   }
   if (stage === "staff" && !session && !sessionError) return <Loading />;
   if (!staffOnly && stage === "register") return <CasdoorRegistration context={context} invite={invite} />;
+  if (stage === "link-staff" && invitation === undefined && context.casdoor_staff_linking) {
+    return <CasdoorStaffLink context={context} next={next} />;
+  }
+  const canLink = context.casdoor_staff_linking || (!context.internal && context.casdoor_account_linking);
   return <main className="mx-auto max-w-lg px-5 py-12 sm:py-20">
     <Card>
       <Heading eyebrow={context.brand.name} title={t(invitation !== undefined ? "接受经营人员邀请" : staffOnly ? "经营人员登录" : "登录或注册")} />
       {emergency ? <EmergencyLogin /> : <div className="space-y-4">
-        {stage === "failed" && <p role="alert" className="text-sm text-danger">{t("登录未完成，请重试。经营人员须先接受邀请。")}</p>}
+        {stage === "failed" && <p role="alert" className="text-sm text-danger">{t("登录未完成，请重试。新员工请从邀请邮件进入。")}</p>}
+        {stage === "staff-entry" && <Notice>{t("请从管理端登录并绑定原经营人员账号。新员工请从邀请邮件进入。")}</Notice>}
         {invitation !== undefined && <Notice>{t("请核对邀请来源，并使用自己的 Casdoor 账号接受邀请。")}</Notice>}
+        {invitation === undefined && canLink && !stage && <p className="text-sm leading-6 text-ink-secondary">
+          {t("首次使用请先登录或注册 Casdoor，返回本站后再绑定原账号。")}
+        </p>}
         {!staffOnly && <details open={!!invite}>
           <summary className="cursor-pointer text-sm">{t("邀请码（可选）")}</summary>
           <Input className="mt-2" aria-label={t("邀请码（可选）")} value={inviteCode} maxLength={6} onChange={e => setInviteCode(e.target.value.toUpperCase())} />
@@ -127,11 +135,11 @@ function EmergencyLogin() {
     const result = await login.run({ kind: "staff", email: data.get("email"), password: data.get("password") });
     if (result?.kind === "staff" && result.workspaces.length) {
       recordBrowserSession(cache, result);
-      router.replace(operatorLanding(result.workspaces[0]));
+      router.replace(staffSignInDestination(result));
     }
   }}>
     <label className="block text-sm">{t("邮箱")}<Input name="email" type="email" autoComplete="username" required /></label>
-    <label className="block text-sm">{t("密码")}<Input name="password" type="password" autoComplete="current-password" required /></label>
+    <AuthPasswordInput name="password" autoComplete="current-password" required />
     {!!login.error && <ErrorPanel error={login.error} />}
     <Button type="submit" disabled={login.busy}>{t("登录")}</Button>
   </form>;

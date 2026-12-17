@@ -21,6 +21,7 @@ export type Operator = z.infer<typeof OperatorSchema>;
 export const AvailabilitySchema = z.object({ capability: z.string(), enabled: z.boolean(), reason: z.string().optional(), next_action: z.string().optional() });
 const SiteContextSchema = z.object({
   casdoor: z.boolean().optional(),
+  casdoor_staff_linking: z.boolean().optional(),
   emergency_login: z.boolean().optional(),
   brand: BrandSchema,
   availability: z.array(AvailabilitySchema),
@@ -42,6 +43,7 @@ export const PublicContextSchema = z.union([
   }),
 ]);
 export type PublicContext = z.infer<typeof PublicContextSchema>;
+export const CasdoorStaffLinkSchema = z.object({ link_id: z.string().regex(/^[a-f0-9]{64}$/), account: z.string() });
 const PersonSchema = z.object({ id: ID, email: z.string(), display_name: z.string() });
 export const SessionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("anonymous") }),

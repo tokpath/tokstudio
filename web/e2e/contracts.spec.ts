@@ -129,6 +129,76 @@ test("Casdoor links the existing storefront customer only after explicit code co
   expect(calls).toEqual(["link"]);
 });
 
+test("Casdoor links the original staff account explicitly and resumes its permitted workspace", async ({ page }) => {
+  await api(page, customer);
+  const pending = { account: "owner@sso.test", link_id: "a".repeat(64) };
+  const employee = { id: "initial-owner", email: "owner@legacy.local", display_name: "Owner" };
+  const staff = { kind: "staff", staff: employee, csrf_token: "staff-csrf", workspaces: [
+    { operator: { ...brandOperator, kind: "platform", id: "platform" }, permissions: ["*"] },
+    { operator: brandOperator, permissions: ["*"] },
+  ] };
+  await page.route("**/api/v1/public/context*", route => route.fulfill({
+    json: { ...context, casdoor: true, casdoor_staff_linking: true, casdoor_account_linking: true },
+  }));
+  let submitted = 0;
+  await page.route("**/api/v1/auth/casdoor/staff-link", async route => {
+    const req = route.request();
+    if (req.method() === "GET") return route.fulfill({ json: pending });
+    expect(req.headers()["idempotency-key"]).toBeTruthy();
+    submitted++;
+    expect(req.postDataJSON()).toEqual({
+      email: employee.email, password: submitted === 1 ? "wrong" : "previous-password", link_id: pending.link_id,
+    });
+    if (submitted === 1) return route.fulfill({ status: 401,
+      json: { error: { code: "invalid_credentials", message: "invalid credentials", retryable: false, request_id: "test" } },
+    });
+    await page.route("**/api/v1/auth/me", request => request.fulfill({ json: staff }));
+    return route.fulfill({ json: staff });
+  });
+  await page.goto("/login?casdoor=link-staff&next=%2Fmanage%2Foem-1%2Fpricing");
+  await expect(page.getByRole("heading", { name: "绑定原经营人员账号" })).toBeVisible();
+  await expect(page.getByText(pending.account)).toBeVisible();
+  expect(submitted).toBe(0);
+  const password = page.getByLabel("原经营人员密码", { exact: true });
+  await page.getByLabel("原经营人员邮箱").fill(employee.email);
+  await password.fill("wrong");
+  await page.getByRole("button", { name: "显示密码" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "隐藏密码" }).click();
+  await page.getByRole("button", { name: "确认绑定并登录" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("请核对原经营人员邮箱和密码");
+  await password.fill("previous-password");
+  await page.getByRole("button", { name: "确认绑定并登录" }).click();
+  await expect(page).toHaveURL(/\/manage\/oem-1\/pricing$/);
+  expect(submitted).toBe(2);
+  expect(await page.evaluate(() => [localStorage,sessionStorage].map(s => JSON.stringify(s)).join(""))).not.toContain("previous-password");
+});
+
+test("Casdoor staff link never asks for an old password without a current, trusted sign-in", async ({ page }) => {
+  await api(page, { kind: "anonymous" });
+  let trusted = false, checks = 0;
+  await page.route("**/api/v1/public/context*", route => route.fulfill({
+    json: trusted ? { internal: true, brand, availability: [], casdoor: true, casdoor_staff_linking: true } : { ...context, casdoor: true },
+  }));
+  await page.route("**/api/v1/auth/casdoor/staff-link", route => {
+    checks++;
+    return route.fulfill({ status: 401,
+      json: { error: { code: "session_expired", message: "会话已失效，请重新登录", retryable: false, request_id: "expired" } },
+    });
+  });
+  await page.goto("/login?casdoor=link-staff");
+  await expect(page.getByRole("button", { name: "经营人员使用 Casdoor 登录" })).toBeVisible();
+  expect(checks).toBe(0);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  trusted = true;
+  await page.goto("/login?casdoor=link-staff");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("会话已失效");
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await page.getByRole("link", { name: "前往登录" }).click();
+  await expect(page.getByRole("button", { name: "经营人员使用 Casdoor 登录" })).toBeVisible();
+  expect(checks).toBe(1);
+});
+
 test("Casdoor emergency sign-in requires both server permission and the explicit URL", async ({ page }) => {
   await api(page, { kind: "anonymous" });
   let emergency = false;

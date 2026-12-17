@@ -43,7 +43,12 @@ type supplierDirectoryPage struct {
 	GeminiToken   string                   `json:"nextPageToken"`
 }
 
-func (s *supplierHTTP) discover(ctx context.Context) ([]catalog.SupplierConnectionModel, string) {
+type supplierDiscovery struct {
+	status, code string
+	httpStatus   int
+}
+
+func (s *supplierHTTP) discover(ctx context.Context) ([]catalog.SupplierConnectionModel, supplierDiscovery) {
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
 	path, query := "/models", url.Values{}
@@ -61,23 +66,30 @@ func (s *supplierHTTP) discover(ctx context.Context) ([]catalog.SupplierConnecti
 	seenTokens := map[string]bool{}
 	seenModels := map[string]bool{}
 	models := []catalog.SupplierConnectionModel{}
+	result := supplierDiscovery{status: "failed"}
 	for page := 0; page < 50; page++ {
 		response, err := s.request(ctx, http.MethodGet, path, query, nil, "", 4<<20)
+		result.httpStatus = response.status
+		result.code = supplierVerificationFailure(response.status, err)
 		if err != nil {
-			return nil, "failed"
+			return nil, result
 		}
 		switch response.status {
 		case http.StatusUnauthorized, http.StatusForbidden:
-			return nil, "unauthorized"
+			result.status = "unauthorized"
 		case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
-			return nil, "unsupported"
+			result.status, result.code = "unsupported", "unsupported"
 		}
 		if response.status != http.StatusOK {
-			return nil, "failed"
+			if result.code == "" {
+				result.code = "invalid_response"
+			}
+			return nil, result
 		}
 		entries, cursorKey, cursor, ok := decodeSupplierDirectoryPage(s.adapter, response.body)
 		if !ok || len(cursor) > 2048 || cursor != "" && (seenTokens[cursor] || s.containsSecret(cursor)) {
-			return nil, "failed"
+			result.code = "invalid_response"
+			return nil, result
 		}
 		for _, entry := range entries {
 			row := directorySupplierModel(s.adapter, entry)
@@ -87,23 +99,28 @@ func (s *supplierHTTP) discover(ctx context.Context) ([]catalog.SupplierConnecti
 			seenModels[row.Model] = true
 			models = append(models, row)
 			if len(models) > catalog.MaxSupplierDirectoryModels {
-				return nil, "failed"
+				result.code = "directory_limit"
+				return nil, result
 			}
 		}
 		if cursor == "" {
 			switch {
 			case len(models) > 0:
-				return models, "discovered"
+				result.status = "discovered"
+				return models, result
 			case len(entries) == 0 && len(seenTokens) == 0:
-				return nil, "empty"
+				result.status = "empty"
+				return nil, result
 			default:
-				return nil, "failed"
+				result.code = "invalid_response"
+				return nil, result
 			}
 		}
 		seenTokens[cursor] = true
 		query.Set(cursorKey, cursor)
 	}
-	return nil, "failed"
+	result.code = "directory_limit"
+	return nil, result
 }
 
 func decodeSupplierDirectoryPage(adapter string, body []byte) ([]supplierDirectoryEntry, string, string, bool) {

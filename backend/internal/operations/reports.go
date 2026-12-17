@@ -9,12 +9,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
 	"github.com/tokpath/tokstudio/backend/internal/platform/objectstore"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
 type Export struct {
+	Locale       string       `json:"locale,omitempty"`
+	RequestScope string       `json:"request_scope,omitempty"`
 	ToolID       *string      `json:"-"`
 	ReportFilter ReportFilter `json:"filter" gorm:"serializer:json;type:jsonb"`
 	ReportScope  string       `json:"-"`
@@ -36,11 +39,23 @@ type Export struct {
 }
 
 func (Export) TableName() string { return "operations_exports" }
+
+func (v Export) query() ExportQuery {
+	return ExportQuery{Kind: v.Kind, From: v.FromAt, To: v.ToAt, Filter: v.ReportFilter, RequestScope: v.RequestScope, Locale: v.Locale}
+}
+
+func (v Export) PlatformRequests() bool {
+	return v.Kind == "requests" && (v.RequestScope == "platform" || v.RequestScope == "subject")
+}
+
 func (s *Service) RequestExport(ctx context.Context, actor, operator string, q ExportQuery) (Export, error) {
 	return s.RequestExportFor(ctx, nil, actor, operator, nil, q)
 }
 func (s *Service) RequestExportFor(ctx context.Context, tx *gorm.DB, actor, operator string, tool *string, q ExportQuery) (Export, error) {
 	var out Export
+	if q.Locale == "" {
+		q.Locale = "zh"
+	}
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
 		scope, err := s.exportScope(ctx, t, actor, operator, q)
 		if err != nil {
@@ -59,7 +74,9 @@ func (s *Service) RequestExportFor(ctx context.Context, tx *gorm.DB, actor, oper
 			}
 		}
 		now := time.Now().UTC()
-		out = Export{ToolID: tool, ReportScope: scope, ReportFilter: q.Filter, ID: uuid.NewString(), OperatorID: operator, RequestedBy: actor, Kind: q.Kind, FromAt: q.From.UTC(), ToAt: q.To.UTC(), State: "pending", CreatedAt: now, ExpiresAt: now.Add(24 * time.Hour)}
+		out = Export{ToolID: tool, ReportScope: scope, ReportFilter: q.Filter, Locale: q.Locale, RequestScope: q.RequestScope,
+			ID: uuid.NewString(), OperatorID: operator, RequestedBy: actor, Kind: q.Kind, FromAt: q.From.UTC(), ToAt: q.To.UTC(),
+			State: "pending", CreatedAt: now, ExpiresAt: now.Add(24 * time.Hour)}
 		return t.Create(&out).Error
 	})
 	return out, e
@@ -116,14 +133,18 @@ func (s *Service) RunExports(ctx context.Context, limit int) ([]Export, error) {
 			if e := s.CheckExportAccess(ctx, t, *j); e != nil {
 				return e
 			}
-			rows, e := s.Source.Export(ctx, t, j.OperatorID, ExportQuery{Filter: j.ReportFilter, Kind: j.Kind, From: j.FromAt, To: j.ToAt})
+			rows, e := s.Source.Export(ctx, t, j.OperatorID, j.query())
 			if e != nil {
 				return e
 			}
 			if len(rows) > MaxExportRows {
 				return ErrTooLarge
 			}
-			b, e := buildExportCSV(ctx, t, j.OperatorID, j.Kind, rows)
+			// The object, task digest and both download paths refer to exactly
+			// the same final bytes, including the UTF-8 signature.
+			b, e := buildExportCSV(ctx, t, j.OperatorID, j.Kind, rows, func(src string) string {
+				return httpx.LocalizedText(j.Locale, src)
+			})
 			if e != nil {
 				return e
 			}
@@ -196,7 +217,14 @@ func (s *Service) DownloadExportFor(ctx context.Context, actor, operator, id str
 		if e := s.open(string(ciphertext), &out); e != nil {
 			return e
 		}
+		digest := sha256.Sum256(out)
+		if row.SHA256 != "" && hex.EncodeToString(digest[:]) != row.SHA256 {
+			return ErrNotReady
+		}
 		return t.Table("operations_export_access").Create(map[string]any{"id": uuid.NewString(), "export_id": id, "actor_id": actor, "at": time.Now().UTC()}).Error
 	})
-	return out, e
+	if e != nil {
+		return nil, e
+	}
+	return out, nil
 }

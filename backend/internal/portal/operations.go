@@ -13,7 +13,6 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
-	"github.com/tokpath/tokstudio/backend/internal/platform/httpx"
 	"gorm.io/gorm"
 )
 
@@ -235,6 +234,17 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 			handleError(c, e)
 			return true
 		}
+		if a.canExportAudit(c, op, actor) {
+			var subjects []struct {
+				ID   string `json:"operator_id"`
+				Name string `json:"name"`
+			}
+			if e := a.DB.WithContext(ctx).Table("organization_operators").Select("id,name").Order("name,id").Scan(&subjects).Error; e != nil {
+				handleError(c, e)
+				return true
+			}
+			p["request_subjects"] = subjects
+		}
 		for _, row := range rows {
 			v := values(row)
 			state := row.State
@@ -246,7 +256,7 @@ func (a *Application) operatorOperationsResource(c *gin.Context, op organization
 			}
 			items = append(items, entity(row.ID, state, 1, v))
 		}
-		p["title"], p["description"] = "数据导出", "按日期导出当前经营方的数据，生成后下载 CSV。"
+		p["title"], p["description"] = "数据导出", "选择内容和日期，生成可用表格软件打开的 CSV。仅包含当前经营方有权查看的数据。"
 		p["columns"] = []gin.H{col("kind", "类型", "text"), col("state", "状态", "status"), col("row_count", "记录数", "text"), col("expires_at", "失效", "datetime"), col("download_url", "私有下载地址", "link")}
 		p["operations"] = []operation{{Name: "export", Label: "生成 CSV", Method: "POST", Path: base, Fields: []field{jsonField("kind、from、to")}}}
 	case "invoices":
@@ -351,6 +361,7 @@ func (a *Application) operatorOperationsCommand(c *gin.Context, op organization.
 			handleError(c, operations.ErrInvalid)
 			return true
 		}
+		prepareExportQuery(c, op, &in, in.Kind == "requests" && a.canExportAudit(c, op, actor))
 		result, e := a.command(c, "export:"+op.ID, in, func(tx *gorm.DB) (any, error) {
 			svc := *a.Operations
 			svc.DB = tx
@@ -413,11 +424,6 @@ func (a *Application) downloadExport(c *gin.Context) {
 		return
 	}
 	raw, e := a.Operations.DownloadExport(c.Request.Context(), actor, op.ID, c.Param("id"))
-	if e != nil {
-		handleError(c, e)
-		return
-	}
-	raw, e = operations.LocalizeExportCSV(raw, func(source string) string { return httpx.LocalizedText(httpx.RequestLocale(c.Request), source) })
 	if e != nil {
 		handleError(c, e)
 		return

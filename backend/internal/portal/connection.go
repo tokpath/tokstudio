@@ -238,16 +238,14 @@ func (a *Application) discoverSupplierConnection(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
-		client, err := a.authorizedSupplierConnectionClient(ctx, cat, op.ID, conn, nil)
+		models, result, err := a.readSupplierDirectory(ctx, cat, op.ID, conn)
 		if err != nil {
 			return nil, err
 		}
-		defer client.client.CloseIdleConnections()
-		models, status := client.discover(ctx)
-		if err := cat.StoreSupplierConnectionDirectory(ctx, op.ID, conn, models, status); err != nil {
+		if err := cat.StoreSupplierConnectionDirectory(ctx, op.ID, conn, models, result.status); err != nil {
 			return nil, err
 		}
-		return commandResult(id, status), nil
+		return commandResult(id, result.status), nil
 	})
 	if err != nil {
 		supplierConnectionResponse(c, nil, err)
@@ -353,8 +351,26 @@ func (a *Application) verifySupplierConnection(c *gin.Context) {
 	supplierConnectionResponse(c, nil, gorm.ErrRecordNotFound)
 }
 
+// A failed DNS lookup is a known network outcome, even when no HTTP
+// connection could be opened. Policy and credential errors still fail closed.
+func (a *Application) readSupplierDirectory(ctx context.Context, cat catalog.CommerceCatalog, actor string, conn catalog.SupplierConnection) ([]catalog.SupplierConnectionModel, supplierDiscovery, error) {
+	client, err := a.authorizedSupplierConnectionClient(ctx, cat, actor, conn, nil)
+	if err == errSupplierNetwork || err == context.DeadlineExceeded {
+		return nil, supplierDiscovery{status: "failed", code: supplierVerificationFailure(0, err)}, nil
+	}
+	if err != nil {
+		return nil, supplierDiscovery{}, err
+	}
+	defer client.client.CloseIdleConnections()
+	models, result := client.discover(ctx)
+	return models, result, nil
+}
+
 func (a *Application) performSupplierProbe(ctx context.Context, actor string, connection catalog.SupplierConnection, model catalog.SupplierConnectionModel, operation modelruntime.Operation) (catalog.SupplierConnectionVerification, error) {
 	client, probeErr := a.authorizedSupplierConnectionClient(ctx, a.Catalog, actor, connection, &model)
+	if probeErr == errSupplierNetwork || probeErr == context.DeadlineExceeded {
+		return catalog.SupplierConnectionVerification{Operation: operation, Status: "failed", Code: supplierVerificationFailure(0, probeErr), CheckedAt: time.Now().UTC()}, nil
+	}
 	var verification catalog.SupplierConnectionVerification
 	if probeErr == nil {
 		defer client.client.CloseIdleConnections()

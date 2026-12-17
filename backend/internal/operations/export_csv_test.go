@@ -2,7 +2,9 @@ package operations
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -18,30 +20,32 @@ func TestExportCSVPreservesPrecisionAndAuthoredText(t *testing.T) {
 			t.Fatalf("changed ordinary value: %q", input)
 		}
 	}
-	var raw bytes.Buffer
-	w := csv.NewWriter(&raw)
-	_ = w.WriteAll([][]string{{"客户", "应付 USD", "状态"}, {"已完成,\nOEM", "0.000000000000000001", "已完成"}})
-	data, err := LocalizeExportCSV(raw.Bytes(), func(s string) string {
-		return map[string]string{"客户": "Customer", "应付 USD": "Due USD", "状态": "Status", "已完成": "Completed"}[s]
+	raw := []json.RawMessage{json.RawMessage(`{"customer_name":"已完成,\nOEM","amount":"0.000000000000000001","status":"completed"}`)}
+	data, err := buildExportCSV(context.Background(), nil, "", "orders", raw, func(s string) string {
+		if v := map[string]string{"客户": "Customer", "应付金额": "Due", "状态": "Status", "已完成": "Completed"}[s]; v != "" {
+			return v
+		}
+		return s
 	})
 	if err != nil || !bytes.HasPrefix(data, []byte("\xef\xbb\xbf")) {
 		t.Fatal("missing Excel UTF-8 signature", err)
 	}
 	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(data), "\ufeff"))).ReadAll()
-	if err != nil || rows[1][0] != "已完成,\nOEM" || rows[1][1] != "0.000000000000000001" || rows[1][2] != "Completed" || rows[0][0] != "Customer" {
+	if err != nil || len(rows) != 2 || rows[1][1] != "已完成,\nOEM" || rows[1][7] != "0.000000000000000001" || rows[1][5] != "Completed" || rows[0][1] != "Customer" {
 		t.Fatal("CSV localization changed authored text or amount", rows, err)
 	}
 }
 
 func TestReportExportLocalizesOnlySystemValues(t *testing.T) {
-	raw := []byte("项目,数值,供应商,单位,来源,收款类型\n供应商成本,未登记,未登记,USD,网页体验,供货冲正\n调用客户,1,网页体验,人,API,零售收款\n")
-	got, err := LocalizeExportCSV(raw, func(s string) string {
-		if v := map[string]string{"项目": "Metric", "供应商成本": "Cost", "未登记": "Unrecorded", "网页体验": "Playground", "供货冲正": "Reversed", "调用客户": "Users", "人": "Users", "零售收款": "Sale"}[s]; v != "" {
+	translate := func(s string) string {
+		if v := map[string]string{"供应商成本": "Cost", "未登记": "Unrecorded", "网页体验": "Playground", "供货冲正": "Reversed", "人": "Users"}[s]; v != "" {
 			return v
 		}
 		return s
-	})
-	if err != nil || !strings.Contains(string(got), "Cost,Unrecorded,未登记,USD,Playground,Reversed\nUsers,1,网页体验,Users,API,Sale") {
-		t.Fatal(err, string(got))
+	}
+	for _, tc := range [][3]string{{"metric", "供应商成本", "Cost"}, {"value", "未登记", "Unrecorded"}, {"supplier", "未登记", "未登记"}, {"source", "playground", "Playground"}, {"kind", "supply_reversal", "Reversed"}, {"unit", "人", "Users"}, {"operator_name", "网页体验", "网页体验"}, {"model_call_name", "=SUM(A1)", "'=SUM(A1)"}} {
+		if got := exportCell(tc[0], tc[1], translate); got != tc[2] {
+			t.Errorf("%v: got %q", tc, got)
+		}
 	}
 }

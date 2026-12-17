@@ -249,6 +249,15 @@ func TestRealLedgerIntegrityExportAuthorizationAndRetention(t *testing.T) {
 	if e != nil || !strings.Contains(string(data), "变动金额") || !strings.Contains(string(data), ",10,") {
 		t.Fatalf("export mismatch %s %v", data, e)
 	}
+	if e = s.DB.Model(&Export{}).Where("id=?", export.ID).Update("sha256", strings.Repeat("0", 64)).Error; e != nil {
+		t.Fatal(e)
+	}
+	if corrupt, err := s.DownloadExport(ctx, a.actor, operator, export.ID); !errors.Is(err, ErrNotReady) || len(corrupt) != 0 {
+		t.Fatal("served a file with a mismatched checksum", err)
+	}
+	if e = s.DB.Model(&Export{}).Where("id=?", export.ID).Update("sha256", jobs[0].SHA256).Error; e != nil {
+		t.Fatal(e)
+	}
 	a.deny.Store(true)
 	if _, e = s.DownloadExport(ctx, a.actor, operator, export.ID); !errors.Is(e, ErrForbidden) {
 		t.Fatal("revoked permission retained download")

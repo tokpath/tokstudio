@@ -30,7 +30,7 @@
 | 环境 | 请求地址 |
 | --- | --- |
 | 测试 | `POST https://test.tokpath.com/api/admin/v1` |
-| 正式（单独启用后） | `POST https://inner.tokpath.com/api/admin/v1` |
+| 正式 | `POST https://inner.tokpath.com/api/admin/v1` |
 
 两个环境使用不同的凭据。请通过管理域名连接，`www.tokpath.com` 等零售站不接受运营 Key。以下示例从环境变量 `TOKENHUB_ADMIN_KEY` 读取测试站的**平台运营 Key**，首次连接先核实环境和所属空间。
 
@@ -93,6 +93,8 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 
 组合查询也会检查对应业务的授权。仅勾选 `overview.get` 时只提供工作台基础汇总。查询或导出经营报表，需要另授 `report.financial`。查询客户资料中的订单、用量、发票等分区需要分别授予相应列表方法。
 
+`customer.invitation` 仅供渠道查询自己的邀请信息。`partnerKey.*` 仅供平台直属渠道的负责人管理本渠道的经营方管理 Key。平台和 OEM 的运营 Key 调用这些方法或查询其方法说明均会返回 `403 forbidden`。切换业务身份时，请使用相应渠道在后台签发的运营 Key。
+
 | `reference.list` 的 `purpose` | 需要同时授予 |
 | --- | --- |
 | `buyer`、`customer` | 分别为 `operator.list`、`customer.list` |
@@ -107,6 +109,69 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
   "params": {"method": "pool.setAuthorization"}
 }
 ```
+
+## 读取供应商目录和验证推理
+
+先用 `supplier.get` 读取 `connection.version` 和 `connection.credential_version`。下列两步都要发送 `Idempotency-Key`，每一步使用独立编号。
+
+```json
+{
+  "method": "supplier.discover",
+  "params": {"connection_id": "demo", "expected_version": 1, "expected_credential_version": 1}
+}
+```
+
+```json
+{
+  "request_id": "00000000-0000-4000-8000-000000000011",
+  "result": {
+    "operation_id": "00000000-0000-4000-8000-000000000012",
+    "connection_id": "demo", "status": "discovered", "discovery_status": "discovered",
+    "http_status": 200, "count": 10, "revision": 2
+  }
+}
+```
+
+`status` 与 `discovery_status` 相同。`discovered` 表示读到候选模型，`empty` 表示目录为空，`unauthorized` 表示访问被拒，`unsupported` 表示上游不支持目录接口，`failed` 表示读取失败。`count` 为本次读取数量。供应商可能按密钥权限过滤目录，找不到模型时先核实上游调用名和权限。确认后可以用 `supplierModel.save` 的 `view=candidates` 手工录入。
+
+用 `supplierModel.list` 传入 `connection_id` 和 `view=candidates`，从目标条目取 `candidate_id`。`expected_revision` 取最新目录修订号，可从 `supplier.get` 的 `connection.revision` 读取。**以下验证会实际调用上游，可能产生费用。** 验证图片、音频或视频能力还需传 `allow_media: true`。
+
+```json
+{
+  "method": "supplier.verify",
+  "params": {
+    "connection_id": "demo", "candidate_id": "candidate-chat", "operation": "chat",
+    "expected_version": 1, "expected_credential_version": 1, "expected_revision": 2
+  }
+}
+```
+
+收到 HTTP 200 后继续检查 `result.status`。下例展示上游返回 502 时的完整响应。
+
+```json
+{
+  "request_id": "00000000-0000-4000-8000-000000000013",
+  "result": {
+    "operation_id": "00000000-0000-4000-8000-000000000014",
+    "connection_id": "demo", "candidate_id": "candidate-chat",
+    "status": "failed", "error_code": "upstream_error", "http_status": 502,
+    "verification": {
+      "operation": "chat", "status": "failed", "code": "upstream_error",
+      "http_status": 502, "checked_at": "2026-12-17T12:00:00Z"
+    }
+  }
+}
+```
+
+| `result.status` | 下一步 |
+| --- | --- |
+| `verified` | 本次验证通过。按已验证的模型和能力配置路由。 |
+| `submitted` | 视频任务已受理，`verification.code` 为 `submission_accepted`。向供应商确认最终生成结果。 |
+| `failed` | 查看 `error_code` 和 `verification.code`，排查后再决定是否重新验证。 |
+
+`http_status` 只在收到上游 HTTP 响应时提供。`invalid_credential`、`permission_denied`、`insufficient_credit` 分别提示检查密钥、权限、供应商余额。`invalid_model` 需检查模型名和接口路径。`invalid_request` 需核对协议和参数。`rate_limited`、`timeout`、`network_error`、`upstream_error` 分别表示限流、超时、连接失败和上游服务异常。`invalid_response` 表示无法验证响应内容，即使上游返回 200 也可能出现。
+
+用 `audit.get` 传入 `operation_id` 查看这一次的 `result` 和脱敏 `summary`。用 `supplier.get` 的 `probes` 查看当前候选模型各能力最近的验证记录。系统不回传上游响应正文。**重复提交相同内容和幂等编号只回放原结果**，重新验证要用新编号。若收到 `operation_unconfirmed`，先核实原操作，避免重复产生费用。实际费用以供应商账单为准。
 
 ## 上架一个模型池
 
@@ -224,6 +289,8 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 平台授权和 OEM 上架各自生效。若授权成功、上架失败，保留已完成的授权，说明失败原因，修复后只补办上架。
 
 ## 多语言内容
+
+`group_id=ungrouped` 是「未分组」模型池的只读集合。需要设置分组名称和译文时，先创建实际分组，再使用它的 `group_id` 和 `version`。
 
 使用获授文案权限的平台运营 Key 维护两类内容。分组名称由同组所有池共享，模型池简介只属于指定池。模型池名称、公开模型调用名、供应商模型名、协议标识和价格数值保持原样。公开模型没有独立介绍字段。
 
@@ -372,7 +439,12 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 ```json
 {
   "request_id": "00000000-0000-4000-8000-000000000006",
-  "result": {"kind": "requests", "record_count": 1286, "row_count": 1286, "limit": 100000, "over_limit": false, "can_export": true}
+  "result": {
+    "kind": "requests", "request_scope": "self", "locale": "zh",
+    "from": "2026-12-01T00:00:00Z", "to": "2026-12-02T00:00:00Z",
+    "record_count": 1286, "row_count": 1286, "request_count": 1286, "movement_count": 0,
+    "limit": 100000, "over_limit": false, "can_export": true
+  }
 }
 ```
 
@@ -380,7 +452,50 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 
 经营报表使用 `financial`，支持 `filter` 中的 `subject_id`、`pool_id`、`model_id`、`currency`、`provider`。`request_count` 是调用次数，`movement_count` 是收支明细数，`record_count` 是两项之和。`row_count` 是含汇总的预计 CSV 数据行数。即使当期没有交易，仍可导出库存和客户等汇总。原币收支分币种统计。
 
-用相同的期间和筛选条件提交 `export.create`，按返回的任务 ID 查询 `export.get`。文件就绪后用 `export.download` 下载，预览不会锁定数据。若生成前发生补录，最终 CSV 数据行数以任务的 `row_count` 为准，不含表头。文件有效期为申请后 24 小时。下载时会再次核对申请者、原工具权限和经营范围。
+### 调用明细的经营范围
+
+平台技术人员可用 `request.list` 和 `request.get` 审计各经营空间的请求。OEM 和渠道只能查本空间。`request.correctCharge` 仅供获授权的零售经营方冲正本空间调用。审计权限不允许代其他经营方冲正。
+
+`kind=requests` 时，`record_count` 和 `request_count` 均为调用条数，`movement_count` 为零。核对预览和生成响应中的 `request_scope`，可确定下列范围。
+
+| 运营 Key 及筛选条件 | `request_scope` | 导出范围 |
+| --- | --- | --- |
+| 平台技术人员已授予导出方法及 `request.list`，未传 `filter.subject_id` | `platform` | 全部经营空间 |
+| 同上，指定其他经营方的 UUID | `subject` | 该经营方自身的调用 |
+| 指定本方 UUID，或运营 Key 仅具本空间导出权限 | `self` | 仅本经营空间 |
+
+按经营方导出时，`filter` 只传 `subject_id`。可从 `request.list` 记录的 `operator_id` 取值。权限不足时指定其他经营方会返回 403。跨空间的 CSV 提供经营方名称、经营方编号、客户编号与请求编号，其他空间的客户名称留空。调用明细范围不改变收款、账务和经营报表的权限。
+
+```json
+{
+  "method": "export.preview",
+  "params": {
+    "kind": "requests", "from": "2026-12-01T00:00:00Z", "to": "2026-12-02T00:00:00Z",
+    "filter": {"subject_id": "00000000-0000-4000-8000-000000000123"}
+  }
+}
+```
+
+### 生成、下载和校验文件
+
+1. 保持 `params` 不变，将方法换成 `export.create` 并提供新的 `Idempotency-Key`。在请求头中用 `Accept-Language: zh` 或 `Accept-Language: en` 等选择生成语言，默认中文。响应中的 `locale` 为文件语言。同一任务只生成一个版本。需要另一种语言时，使用新的幂等编号重新创建任务。
+2. 将返回的 `export_id` 用于 `export.get`。`pending` 或 `processing` 表示任务尚未完成，`failed` 时查看 `error_code`。预览不锁定数据，生成前可能新增记录，以 `ready` 时的 `row_count` 为准，不含表头。
+3. 用同一把 Key 调用 `export.download`。成功时响应体是 CSV 文件。保存响应体原始字节，计算 SHA-256，与 `export.get` 的 `sha256` 小写十六进制值比较。计算前保留文件开头的 UTF-8 BOM 和原换行符，不要用表格软件另存。macOS 可执行 `shasum -a 256 export.csv`。更换下载请求的语言不会改变文件内容。
+4. 文件有效期为申请后 24 小时。任务生成、查询和下载均会复核权限。申请后若移除 `request.list`，跨空间任务将无法继续获取。`export.list` 中失去权限的记录显示 `forbidden` 并隐藏明细。
+
+```json
+{
+  "method": "export.get",
+  "params": {"export_id": "00000000-0000-4000-8000-000000000124"}
+}
+```
+
+```json
+{
+  "method": "export.download",
+  "params": {"export_id": "00000000-0000-4000-8000-000000000124"}
+}
+```
 
 ## 方法索引
 

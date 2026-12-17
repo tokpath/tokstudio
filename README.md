@@ -70,6 +70,10 @@ curl --fail http://localhost:9080/readyz
 
 方法定义在 [adminspec](backend/internal/portal/adminspec/) 中。Go 使用同一份定义检查请求、列出可授权的方法和返回字段说明。修改后运行 `node scripts/refactor-openapi.cjs` 同步 OpenAPI 和接入手册的索引，核对实际办理结果、权限及示例。手册中的隐藏编号引用方法定义的稳定 ID。
 
+供应商目录和推理验证均以 `result.status` 判断业务结果。仅 `verified` 表示推理验证通过。排查时用 `operation_id` 查询脱敏审计，避免重复付费验证。
+
+平台的调用明细导出同时检查导出权限和技术审计权限。运营 Key 另需 `request.list` 才能跨空间导出，`filter.subject_id` 可限定单个经营方。其他导出沿用各自范围。任务按申请时的语言生成 CSV，`sha256` 对应实际下载的原始文件字节。
+
 需要暂停运营工具时，在目标环境把 `TOKENHUB_DISABLE_OPERATION_API=true` 同时应用到 API 和 worker，更新两者再验证运营入口返回 404。员工仍可以在后台停用和撤销凭据。暂停期间，排队的工具导出会因无法复核授权而失败，恢复后核实原任务再申请。原经营方 API、模型调用、人工导出和已经入账的交易不受此开关控制。迁移提交后使用兼容新结构的应用版本恢复，旧版会拒绝未知迁移。
 
 ## 收款和汇率

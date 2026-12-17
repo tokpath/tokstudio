@@ -22,6 +22,8 @@ const MaxExportBytes = (objectstore.MaxObjectBytes*3/4 - 2 - 12 - 16) / 4 * 3
 var ErrEmptyExport = errors.New("no detail records in export period")
 
 type ExportPreview struct {
+	RequestScope  string    `json:"request_scope,omitempty"`
+	Locale        string    `json:"locale,omitempty"`
 	Kind          string    `json:"kind"`
 	From          time.Time `json:"from"`
 	To            time.Time `json:"to"`
@@ -34,14 +36,60 @@ type ExportPreview struct {
 	Limit         int       `json:"limit"`
 }
 
+// Both the row count and the worker use this selector. A legacy job with
+// no recorded grant is always restricted to its own operator.
+func (q ExportQuery) requestOperator(operator string) string {
+	switch q.RequestScope {
+	case "platform":
+		return ""
+	case "subject":
+		return q.Filter.SubjectID
+	}
+	return operator
+}
+
 func (s *Service) exportScope(ctx context.Context, t *gorm.DB, actor, operator string, q ExportQuery) (string, error) {
-	if q.From.IsZero() || !q.To.After(q.From) || q.To.Sub(q.From) > 366*24*time.Hour || !exportKind(q.Kind) || !q.Filter.valid() || q.Kind != "financial" && q.Filter != (ReportFilter{}) {
+	if q.From.IsZero() || !q.To.After(q.From) || q.To.Sub(q.From) > 366*24*time.Hour || !exportKind(q.Kind) || !q.Filter.valid() || q.Kind != "requests" && q.RequestScope != "" {
 		return "", ErrInvalid
 	}
 	if e := s.require(ctx, t, actor, operator, "reports.export"); e != nil {
 		return "", e
 	}
+	if q.Kind == "requests" {
+		subject := q.Filter.SubjectID
+		if q.Filter != (ReportFilter{SubjectID: subject}) {
+			return "", ErrInvalid
+		}
+		switch q.RequestScope {
+		case "", "self":
+			if subject != "" && subject != operator {
+				return "", ErrForbidden
+			}
+			return "", nil
+		case "platform", "subject":
+			if (q.RequestScope == "platform") != (subject == "") {
+				return "", ErrInvalid
+			}
+		default:
+			return "", ErrInvalid
+		}
+		if e := s.require(ctx, t, actor, operator, "platform.manage"); e != nil {
+			return "", e
+		}
+		var granted bool
+		if e := t.Raw(`SELECT EXISTS(SELECT 1 FROM organization_operators WHERE id=? AND kind='platform')
+			AND (?='' OR EXISTS(SELECT 1 FROM organization_operators WHERE id=NULLIF(?,'')::uuid))`, operator, subject, subject).Scan(&granted).Error; e != nil {
+			return "", e
+		}
+		if !granted {
+			return "", ErrForbidden
+		}
+		return "", nil
+	}
 	if q.Kind != "financial" {
+		if q.Filter != (ReportFilter{}) {
+			return "", ErrInvalid
+		}
 		return "", nil
 	}
 	if e := s.require(ctx, t, actor, operator, "reports.view"); e != nil {
@@ -74,7 +122,7 @@ func (s *Service) PreviewExport(ctx context.Context, actor, operator string, q E
 // Counts stop at the first excess row. No payloads, files, jobs or customer
 // labels are materialized. Receipt reversals use the CSV's exact movement SQL.
 func (d DomainSource) CountExport(ctx context.Context, t *gorm.DB, op string, q ExportQuery) (ExportPreview, error) {
-	out := ExportPreview{Kind: q.Kind, From: q.From.UTC(), To: q.To.UTC(), Limit: MaxExportRows}
+	out := ExportPreview{Kind: q.Kind, From: q.From.UTC(), To: q.To.UTC(), Limit: MaxExportRows, Locale: q.Locale, RequestScope: q.RequestScope}
 	t = t.WithContext(ctx)
 	args := map[string]any{"op": op, "operator": op, "start": q.From, "end": q.To, "maxRows": MaxExportRows + 1, "subject": q.Filter.SubjectID, "provider": q.Filter.Provider, "currency": q.Filter.Currency}
 	var query string
@@ -84,7 +132,11 @@ func (d DomainSource) CountExport(ctx context.Context, t *gorm.DB, op string, q 
    JOIN ledger_journals j ON j.id=k.id AND j.created_at=k.created_at JOIN ledger_accounts a ON a.id=e.account_id
    WHERE j.operator_id=@op AND a.operator_id=@op AND e.created_at>=@start AND e.created_at<@end`
 	case "requests":
-		query = "SELECT 1 FROM usage_requests WHERE operator_id=@op AND accepted_at>=@start AND accepted_at<@end"
+		query = "SELECT 1 FROM usage_requests WHERE accepted_at>=@start AND accepted_at<@end"
+		if target := q.requestOperator(op); target != "" {
+			args["op"] = target
+			query += " AND operator_id=@op"
+		}
 	case "orders", "procurement", "payments":
 		query, _ = salesExportSQL(q.Kind)
 	case "financial":
@@ -116,6 +168,9 @@ func (d DomainSource) CountExport(ctx context.Context, t *gorm.DB, op string, q 
 			return out, err
 		}
 		out.RowCount = out.RecordCount
+		if q.Kind == "requests" {
+			out.RequestCount = out.RecordCount
+		}
 	}
 	out.OverLimit = out.RowCount > MaxExportRows
 	out.CanExport = out.RowCount > 0 && !out.OverLimit
@@ -123,7 +178,7 @@ func (d DomainSource) CountExport(ctx context.Context, t *gorm.DB, op string, q 
 }
 
 func (s *Service) CheckExportAccess(ctx context.Context, t *gorm.DB, row Export) error {
-	scope, e := s.exportScope(ctx, t, row.RequestedBy, row.OperatorID, ExportQuery{Kind: row.Kind, From: row.FromAt, To: row.ToAt, Filter: row.ReportFilter})
+	scope, e := s.exportScope(ctx, t, row.RequestedBy, row.OperatorID, row.query())
 	if e != nil {
 		return e
 	}
@@ -139,38 +194,56 @@ func (s *Service) CheckExportAccess(ctx context.Context, t *gorm.DB, row Export)
 	return nil
 }
 
+func (v Export) grant() string {
+	if v.PlatformRequests() {
+		return "platform_requests"
+	}
+	if v.Kind == "financial" {
+		return "financial"
+	}
+	return "local"
+}
+
 // FilterExportHistory only operates on one actor's already scoped page. Check
-// permissions once per independent grant (financial vs detail) and resolve all financial scopes in one snapshot.
+// permissions once per independent grant and resolve financial scopes in one snapshot.
 // Download and background generation always reauthorize the exact file.
 func (s *Service) FilterExportHistory(ctx context.Context, t *gorm.DB, actor, operator string, tool *string, rows []Export) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	examples := map[bool]Export{}
+	examples := map[string]Export{}
 	var subjects []string
 	for _, row := range rows {
 		if row.RequestedBy != actor || row.OperatorID != operator || (tool == nil) != (row.ToolID == nil) || tool != nil && *tool != *row.ToolID {
 			return ErrForbidden
 		}
-		examples[row.Kind == "financial"] = row
+		examples[row.grant()] = row
 		if row.Kind == "financial" {
 			if id := row.ReportFilter.SubjectID; id != "" && validID(id) {
 				subjects = append(subjects, id)
 			}
 		}
 	}
-	denied := map[bool]bool{}
+	denied := map[string]bool{}
 	if tool != nil {
 		if s.VerifyExportTool == nil {
 			return ErrForbidden
 		}
-		for financial, row := range examples {
+		for grant, row := range examples {
 			if err := s.VerifyExportTool(ctx, t, row); err != nil {
 				if !errors.Is(err, ErrForbidden) && !errors.Is(err, organization.ErrForbidden) {
 					return err
 				}
-				denied[financial] = true
+				denied[grant] = true
 			}
+		}
+	}
+	if _, audit := examples["platform_requests"]; audit && !denied["platform_requests"] {
+		if err := s.require(ctx, t, actor, operator, "platform.manage"); err != nil {
+			if !errors.Is(err, ErrForbidden) && !errors.Is(err, organization.ErrForbidden) {
+				return err
+			}
+			denied["platform_requests"] = true
 		}
 	}
 	type grant struct {
@@ -178,7 +251,7 @@ func (s *Service) FilterExportHistory(ctx context.Context, t *gorm.DB, actor, op
 		Platform             bool
 	}
 	scopes := map[string]grant{}
-	if _, financial := examples[true]; financial && !denied[true] {
+	if _, financial := examples["financial"]; financial && !denied["financial"] {
 		if err := s.require(ctx, t, actor, operator, "reports.view"); err != nil {
 			if !errors.Is(err, ErrForbidden) && !errors.Is(err, organization.ErrForbidden) {
 				return err
@@ -200,7 +273,7 @@ func (s *Service) FilterExportHistory(ctx context.Context, t *gorm.DB, actor, op
 	}
 	for i, row := range rows {
 		g, ok := scopes[row.ReportFilter.SubjectID]
-		if denied[row.Kind == "financial"] || row.Kind == "financial" && (!ok || g.Fingerprint == "" || !row.ReportFilter.valid() || row.ReportScope != g.Fingerprint || row.ReportFilter.Provider != "" && !g.Platform) {
+		if denied[row.grant()] || row.Kind == "financial" && (!ok || g.Fingerprint == "" || !row.ReportFilter.valid() || row.ReportScope != g.Fingerprint || row.ReportFilter.Provider != "" && !g.Platform) {
 			rows[i] = Export{ID: row.ID, Kind: row.Kind, State: "forbidden", CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt}
 		}
 	}

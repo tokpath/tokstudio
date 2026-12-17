@@ -1,5 +1,6 @@
 import {test,expect} from "@playwright/test";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import {translate} from "../lib/i18n-testing";
 const ready=process.env.TOKENHUB_FRONTEND_ACCEPTANCE_FILE;
 test.skip(!ready,"Requires the isolated reports fixture and PostgreSQL");
@@ -29,6 +30,12 @@ test("operator reviews sales then exports the same period as a private CSV",asyn
   const result=await submitted;expect(result.status()).toBe(200);const exportResult=await result.json();const body=result.request().postDataJSON();expect(measured.request().postDataJSON()).toEqual(body);expect(body).toEqual({kind:"financial",from:target.searchParams.get("from"),to:target.searchParams.get("to")});
   const download=page.getByRole("link",{name:"下载 CSV",exact:true}).and(page.locator(`[href="/api/v1/operators/${f.operator_id}/exports/${exportResult.id}/download"]`));await expect(download).toBeVisible({timeout:15_000});
   const event=page.waitForEvent("download");await download.click();const file=await event;const path=info.outputPath("financial.csv");await file.saveAs(path);const csv=readFileSync(path,"utf8");
+  const history = await page.request.get(`/api/v1/operators/${f.operator_id}/exports`);
+  expect(history.status()).toBe(200);
+  const task = (await history.json()).items.find((row:{id:string}) => row.id === exportResult.id);
+  const bytes = readFileSync(path);
+  expect(task.values.locale).toBe("zh");
+  expect(task.values.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
   // Only this fixture's values are single-line. Embedded CSV newlines are
   // checked separately by the backend parser-based tests.
   expect(csv.trimEnd().split(/\r?\n/).length-1).toBe(counts.row_count);
@@ -44,6 +51,13 @@ test("operator reviews sales then exports the same period as a private CSV",asyn
   await page.setViewportSize(desktop);
   expect(csv).toContain(`TokPath,${f.oem_id},售出,`);expect(csv).toContain(",供货收款,");expect(csv).toContain(",调用净扣费,");expect(csv).toContain("原币明细,");expect(csv).not.toContain("毛利");expect(file.suggestedFilename()).toMatch(/\.csv$/);
   await page.screenshot({path:info.outputPath("exports-desktop.png"),fullPage:true});
+  const byOperator = page.waitForResponse(r=>r.url().endsWith("/exports/preview") && r.request().postDataJSON().kind==="requests");
+  await page.getByRole("combobox",{name:"导出内容",exact:true}).selectOption("requests");
+  expect((await (await byOperator).json()).request_scope).toBe("platform");
+  const byOEM = page.waitForResponse(r=>r.url().endsWith("/exports/preview") && r.request().postDataJSON().filter?.subject_id===f.oem_id);
+  await page.getByRole("combobox",{name:"调用所属经营方"}).selectOption(f.oem_id);
+  expect((await (await byOEM).json()).request_scope).toBe("subject");
+  await page.screenshot({path:info.outputPath("exports-operator.png"),fullPage:true});
   await page.setViewportSize({width:390,height:844});await expect(download).toBeVisible();await page.screenshot({path:info.outputPath("exports-mobile.png"),fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.goto(`/manage/${f.operator_id}/reports`);await expect(page.getByRole("heading",{name:"下级经营情况",exact:true})).toBeVisible();await page.screenshot({path:info.outputPath("reports-mobile.png"),fullPage:true});
@@ -51,8 +65,9 @@ test("operator reviews sales then exports the same period as a private CSV",asyn
   for (const locale of ["en","ja","ru","ms","hi","th","zh"] as const) {
     await page.getByTestId("language-selector").selectOption(locale);
     await expect(page.getByRole("heading",{name:translate(locale,"经营报表"),exact:true})).toBeVisible();
-    const csv=await page.request.get(`/api/v1/operators/${f.operator_id}/exports/${exportResult.id}/download`);
-    expect(csv.status()).toBe(200);expect(await csv.text()).toContain(["分类","经营方","经营方编号","项目","数值","单位"].map(label=>translate(locale,label)).join(","));
+    const original=await page.request.get(`/api/v1/operators/${f.operator_id}/exports/${exportResult.id}/download`);
+    expect(original.status()).toBe(200);
+    expect((await original.body()).equals(bytes),locale).toBe(true);
     const layout=await page.evaluate(()=>({width:document.documentElement.scrollWidth, screen:window.innerWidth, elements:Array.from(document.querySelectorAll("main *")).filter(el=>el.getBoundingClientRect().right>window.innerWidth).slice(0,10).map(el=>el.tagName+"."+el.className+" "+el.textContent?.slice(0,22))}));
     expect(layout.width,locale+JSON.stringify(layout.elements)).toBeLessThanOrEqual(layout.screen);
   }

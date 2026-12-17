@@ -604,6 +604,9 @@ func jsonResponse(c *gin.Context, raw json.RawMessage, err error) {
 	}
 	c.Data(200, "application/json", raw)
 }
+
+var errExternalResolution = errors.New("external hostname cannot be resolved")
+
 func (a *Application) guardEndpoint(ctx context.Context, raw string) error {
 	return a.guardURL(ctx, raw, true)
 }
@@ -635,7 +638,7 @@ func (a *Application) guardURL(ctx context.Context, raw string, endpoint bool) e
 	}
 	ips, e := net.DefaultResolver.LookupIPAddr(ctx, host)
 	if e != nil || len(ips) == 0 {
-		return errors.New("external hostname cannot be resolved")
+		return errExternalResolution
 	}
 	for _, ip := range ips {
 		if ip.IP.IsPrivate() || ip.IP.IsLoopback() || ip.IP.IsUnspecified() || ip.IP.IsLinkLocalUnicast() || ip.IP.IsLinkLocalMulticast() || ip.IP.IsMulticast() {

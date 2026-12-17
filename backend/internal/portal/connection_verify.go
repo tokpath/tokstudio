@@ -54,6 +54,7 @@ type supplierProbe struct {
 	path, contentType string
 	body              []byte
 	response          string
+	preflightStatus   int
 }
 
 func jsonSupplierProbe(path, expected string, body any) supplierProbe {
@@ -96,9 +97,9 @@ func (s *supplierHTTP) verificationRequest(ctx context.Context, model string, op
 				"model_id": model, "text": "A soft click.", "duration_seconds": 0.5,
 			}), ""
 		}
-		voice, code := s.supplierVoice(ctx)
+		voice, code, status := s.supplierVoice(ctx)
 		if code != "" {
-			return supplierProbe{}, code
+			return supplierProbe{preflightStatus: status}, code
 		}
 		return jsonSupplierProbe("/text-to-speech/"+voice, "audio", map[string]string{"model_id": model, "text": "Hi."}), ""
 	default:
@@ -236,10 +237,10 @@ func supplierProbeAudio() []byte {
 	return out
 }
 
-func (s *supplierHTTP) supplierVoice(ctx context.Context) (string, string) {
+func (s *supplierHTTP) supplierVoice(ctx context.Context) (string, string, int) {
 	res, err := s.request(ctx, http.MethodGet, "/voices", nil, nil, "", 1<<20)
 	if code := supplierVerificationFailure(res.status, err); code != "" {
-		return "", code
+		return "", code, res.status
 	}
 	var payload struct {
 		Voices []struct {
@@ -250,11 +251,11 @@ func (s *supplierHTTP) supplierVoice(ctx context.Context) (string, string) {
 		for _, voice := range payload.Voices {
 			id := voice.VoiceID
 			if catalog.SupplierRuntimeModel("elevenlabs", id) == id && id != "" && !strings.ContainsAny(id, "/:") && !s.containsSecret(id) {
-				return id, ""
+				return id, "", res.status
 			}
 		}
 	}
-	return "", "voice_unavailable"
+	return "", "voice_unavailable", res.status
 }
 
 func (s *supplierHTTP) verify(ctx context.Context, model string, operation modelruntime.Operation) catalog.SupplierConnectionVerification {
@@ -262,11 +263,13 @@ func (s *supplierHTTP) verify(ctx context.Context, model string, operation model
 	defer cancel()
 	status := "failed"
 	probe, code := s.verificationRequest(ctx, model, operation)
+	httpStatus := probe.preflightStatus
 	if code == "" && probe.path == "" {
 		code = "unsupported"
 	}
 	if code == "" {
 		res, err := s.request(ctx, http.MethodPost, probe.path, nil, probe.body, probe.contentType, 6<<20)
+		httpStatus = res.status
 		code = supplierVerificationFailure(res.status, err)
 		if code == "" {
 			if supplierProbeSucceeded(probe.response, res) {
@@ -279,15 +282,18 @@ func (s *supplierHTTP) verify(ctx context.Context, model string, operation model
 			}
 		}
 	}
-	return catalog.SupplierConnectionVerification{Operation: operation, Status: status, Code: code, CheckedAt: time.Now().UTC()}
+	return catalog.SupplierConnectionVerification{Operation: operation, Status: status, Code: code, HTTPStatus: httpStatus, CheckedAt: time.Now().UTC()}
 }
 
 func supplierVerificationFailure(status int, err error) string {
 	if err == errSupplierResponse {
 		return "invalid_response"
 	}
+	if err == context.DeadlineExceeded {
+		return "timeout"
+	}
 	if err != nil {
-		return "unavailable"
+		return "network_error"
 	}
 	switch status {
 	case http.StatusUnauthorized:
@@ -302,11 +308,16 @@ func supplierVerificationFailure(status int, err error) string {
 		return "unsupported"
 	case http.StatusTooManyRequests:
 		return "rate_limited"
+	case http.StatusRequestTimeout, http.StatusGatewayTimeout, 524:
+		return "timeout"
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
 		return "invalid_request"
 	}
+	if status >= 500 {
+		return "upstream_error"
+	}
 	if status < 200 || status >= 300 {
-		return "unavailable"
+		return "http_error"
 	}
 	return ""
 }

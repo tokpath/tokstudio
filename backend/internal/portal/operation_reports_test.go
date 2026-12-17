@@ -2,7 +2,9 @@ package portal
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/csv"
+	"encoding/hex"
 	"testing"
 	"time"
 
@@ -91,9 +93,11 @@ func TestPostgresOperationsReportsAndPrivateExports(t *testing.T) {
 		t.Fatal(check)
 	}
 	cmd := uuid.NewString()
+	p.language = "en-US"
 	job := p.call(t, "export.create", q, 200, cmd)
-	if p.call(t, "export.create", q, 200, cmd)["export_id"] != job["export_id"] {
-		t.Fatal("duplicate task")
+	p.language = "zh"
+	if r := p.call(t, "export.create", q, 200, cmd); r["export_id"] != job["export_id"] || r["locale"] != "en" || job["locale"] != "en" {
+		t.Fatal("replay changed task or file language")
 	}
 	if n := len(p.ok(t, "export.list", nil)["items"].([]any)); n != 1 {
 		t.Fatal(n)
@@ -113,6 +117,17 @@ func TestPostgresOperationsReportsAndPrivateExports(t *testing.T) {
 	}
 	second.call(t, "export.download", arg, 404)
 	data := p.ok(t, "export.download", arg)["bytes"].([]byte)
+	meta := p.ok(t, "export.get", arg)
+	hash := sha256.Sum256(data)
+	if meta["locale"] != "en" || meta["sha256"] != hex.EncodeToString(hash[:]) || !bytes.HasPrefix(data, []byte("\ufeff")) || bytes.HasPrefix(data, []byte("\ufeff分类,")) {
+		t.Fatal("downloaded file must match task digest and creation language")
+	}
+	for _, language := range []string{"en", "zh", "ja"} {
+		p.language = language
+		if !bytes.Equal(data, p.ok(t, "export.download", arg)["bytes"].([]byte)) {
+			t.Error("content changed on download", language)
+		}
+	}
 	rows, e := csv.NewReader(bytes.NewReader(data)).ReadAll()
 	if e != nil || len(rows)-1 != jobs[0].RowCount || float64(len(rows)-1) != check["row_count"] {
 		t.Fatal(len(rows), e, jobs[0].RowCount, check)

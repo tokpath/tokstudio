@@ -23,7 +23,7 @@ var exportColumns = map[string][]exportColumn{
 	"payments":    {{"paid_at", "收款时间"}, {"registered_at", "登记时间"}, {"reference", "流水号"}, {"kind", "收款类型"}, {"currency", "原币"}, {"amount", "实收金额"}, {"quantity", "交付 ATG"}, {"id", "关联编号"}},
 	"procurement": {{"created_at", "登记时间"}, {"supplier_name", "供货方"}, {"buyer_name", "采购方"}, {"currency", "币种"}, {"amount", "登记金额"}, {"quantity", "采购 ATG"}, {"reversed_at", "纠错时间"}, {"id", "登记编号"}},
 	"financial":   {{"group", "分类"}, {"section", "经营方"}, {"operator", "经营方编号"}, {"metric", "项目"}, {"value", "数值"}, {"unit", "单位"}, {"quantity", "关联 ATG"}, {"pool", "模型池"}, {"pool_id", "池编号"}, {"model", "模型"}, {"public_id", "公开模型编号"}, {"starts", "服务开始 UTC"}, {"occurred", "发生或账期结束 UTC"}, {"registered", "登记时间 UTC"}, {"related", "关联单据"}, {"identifier", "记录编号"}, {"reference", "流水号"}, {"supplier", "供应商"}},
-	"requests":    {{"accepted_at", "受理时间"}, {"customer_name", "客户"}, {"model_id", "模型"}, {"operation", "调用类型"}, {"source", "来源"}, {"status", "状态"}, {"net_charged_atg", "净扣费 ATG"}, {"net_actual_atg", "实际消耗 ATG"}, {"corrected_charged_atg", "已冲正 ATG"}, {"merchant_shortfall", "经营方承担 ATG"}, {"reason", "核算说明"}, {"id", "记录编号"}},
+	"requests":    {{"accepted_at", "受理时间"}, {"operator_name", "经营方"}, {"operator_id", "经营方编号"}, {"customer_name", "客户"}, {"customer_id", "客户编号"}, {"model_call_name", "模型"}, {"model_id", "公开模型编号"}, {"operation", "调用类型"}, {"source", "来源"}, {"status", "状态"}, {"net_charged_atg", "净扣费 ATG"}, {"net_actual_atg", "实际消耗 ATG"}, {"corrected_charged_atg", "已冲正 ATG"}, {"merchant_shortfall", "经营方承担 ATG"}, {"reason", "核算说明"}, {"id", "记录编号"}},
 	"ledger":      {{"created_at", "入账时间"}, {"owner_id", "主体编号"}, {"kind", "账务事项"}, {"purpose", "账户用途"}, {"unit", "单位"}, {"amount", "变动金额"}, {"balance_after", "变动后余额"}, {"journal_id", "账务记录编号"}, {"source_id", "来源记录编号"}},
 }
 
@@ -173,7 +173,7 @@ var movementNames = map[string]string{
 	"historical_receipt": "历史收款", "historical_refund": "历史退款", "historical_payout": "历史提现", "historical_fee": "历史收款手续费",
 }
 
-func buildExportCSV(ctx context.Context, tx *gorm.DB, operator, kind string, raw []json.RawMessage) ([]byte, error) {
+func buildExportCSV(ctx context.Context, tx *gorm.DB, operator, kind string, raw []json.RawMessage, translate func(string) string) ([]byte, error) {
 	columns, ok := exportColumns[kind]
 	if !ok {
 		return nil, ErrInvalid
@@ -188,6 +188,11 @@ func buildExportCSV(ctx context.Context, tx *gorm.DB, operator, kind string, raw
 			return nil, err
 		}
 		rows = append(rows, r)
+		// A platform auditor sees a foreign request's customer ID only.
+		// Do not even fetch another operator's customer display name.
+		if kind == "requests" && r["operator_id"] != operator {
+			continue
+		}
 		for _, key := range []string{"customer_id", "buyer_id", "supplier_id"} {
 			if id, ok := r[key].(string); ok && validID(id) {
 				ids[id] = true
@@ -215,17 +220,18 @@ func buildExportCSV(ctx context.Context, tx *gorm.DB, operator, kind string, raw
 		}
 	}
 	var content bytes.Buffer
+	content.WriteString("\ufeff")
 	writer := csv.NewWriter(&content)
 	head := make([]string, len(columns))
 	for i, c := range columns {
-		head[i] = c.Label
+		head[i] = SafeCSVCell(translate(c.Label))
 	}
 	if err := writer.Write(head); err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
 		for key, target := range map[string]string{"customer_id": "customer_name", "buyer_id": "buyer_name", "supplier_id": "supplier_name"} {
-			if id, ok := r[key].(string); ok {
+			if id, ok := r[key].(string); ok && (kind != "requests" || r["operator_id"] == operator) {
 				r[target] = names[id]
 			}
 		}
@@ -251,7 +257,7 @@ func buildExportCSV(ctx context.Context, tx *gorm.DB, operator, kind string, raw
 			if strings.HasPrefix(value, "map[") {
 				return nil, ErrInvalid
 			}
-			cells[i] = SafeCSVCell(ExportLabel(c.Key, value))
+			cells[i] = exportCell(c.Key, value, translate)
 		}
 		if err := writer.Write(cells); err != nil {
 			return nil, err
@@ -337,32 +343,17 @@ func ExportLabel(key, value string) string {
 	return value
 }
 
-// Localize CSV system labels only. Authored customer/model names and money
-// strings retain their original values; formula-like text remains escaped.
-func LocalizeExportCSV(raw []byte, translate func(string) string) ([]byte, error) {
-	r := csv.NewReader(bytes.NewReader(raw))
-	records, err := r.ReadAll()
-	if err != nil {
-		return nil, err
-	}
-	if len(records) == 0 {
-		return nil, ErrInvalid
-	}
-	translateColumns := map[string]bool{"分类": true, "项目": true, "单位": true, "收款类型": true, "来源": true, "状态": true, "调用类型": true, "账务事项": true, "账户用途": true}
-	var content bytes.Buffer
-	content.WriteString("\ufeff")
-	writer := csv.NewWriter(&content)
-	headers := append([]string(nil), records[0]...)
-	for i, record := range records {
-		for j, value := range record {
-			if i == 0 || translateColumns[headers[j]] || (headers[j] == "数值" && value == "未登记") {
-				record[j] = SafeCSVCell(translate(value))
-			}
-		}
-		if err := writer.Write(record); err != nil {
-			return nil, err
+// Only localize system fields. Names, references and decimal strings are
+// authored data, even when they happen to match a translated system label.
+func exportCell(key, value string, translate func(string) string) string {
+	value = ExportLabel(key, value)
+	switch key {
+	case "group", "metric", "unit", "kind", "source", "status", "operation", "purpose":
+		value = translate(value)
+	case "value":
+		if value == "未登记" {
+			value = translate(value)
 		}
 	}
-	writer.Flush()
-	return content.Bytes(), writer.Error()
+	return SafeCSVCell(value)
 }

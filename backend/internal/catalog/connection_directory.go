@@ -17,10 +17,11 @@ import (
 const MaxSupplierDirectoryModels = 5000
 
 type SupplierConnectionVerification struct {
-	Operation modelruntime.Operation `json:"operation"`
-	Status    string                 `json:"status"`
-	Code      string                 `json:"code,omitempty"`
-	CheckedAt time.Time              `json:"checked_at"`
+	Operation  modelruntime.Operation `json:"operation"`
+	Status     string                 `json:"status"`
+	Code       string                 `json:"code,omitempty"`
+	HTTPStatus int                    `json:"http_status,omitempty"`
+	CheckedAt  time.Time              `json:"checked_at"`
 }
 
 type SupplierConnectionModel struct {

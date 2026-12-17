@@ -87,8 +87,10 @@ module.exports = function operationsContract({ document, add, schemas, obj, ref,
     obj({id:str,version:integer,updated_locales:array(str),skipped_locales:array(str),review_locales:nullable(array(str))}),
     obj({kind:{enum:['group','pool']},id:str,expected_version:integer,values:localized,replace:bool}));
   const preview=methods.find(m=>m.method==='export.preview');
+  schemas.ResourcePage.properties.request_subjects=array(obj({operator_id:uuid,name:str}));
   const count=add('post',base+'exports/preview','Count export records without creating an export job',
-    obj({kind:str,from:timestamp,to:timestamp,record_count:integer,request_count:integer,movement_count:integer,row_count:integer,over_limit:bool,can_export:bool,limit:integer}),preview.input);
+    obj({...preview.output.properties,kind:str,from:timestamp,to:timestamp,record_count:integer,request_count:integer,movement_count:integer,row_count:integer,over_limit:bool,can_export:bool,limit:integer},
+      ['kind','from','to','record_count','request_count','movement_count','row_count','over_limit','can_export','limit','locale']),preview.input);
   count.parameters=count.parameters.filter(p=>!p.$ref?.endsWith('IdempotencyKey'));
   return methods;
 };

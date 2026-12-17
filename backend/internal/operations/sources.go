@@ -10,10 +10,14 @@ import (
 )
 
 type ExportQuery struct {
-	Filter ReportFilter `json:"filter"`
-	Kind   string       `json:"kind"`
-	From   time.Time    `json:"from"`
-	To     time.Time    `json:"to"`
+	// Set by the authenticated entry point. Clients may narrow a request
+	// export with filter.subject_id, but cannot select a grant.
+	Locale       string       `json:"-"`
+	RequestScope string       `json:"-"`
+	Filter       ReportFilter `json:"filter"`
+	Kind         string       `json:"kind"`
+	From         time.Time    `json:"from"`
+	To           time.Time    `json:"to"`
 }
 type Source interface {
 	Metrics(context.Context, *gorm.DB, string, time.Time) (map[string]ledger.Decimal, error)
@@ -93,9 +97,12 @@ func (d DomainSource) Export(ctx context.Context, tx *gorm.DB, operator string, 
 		}
 		return jsonRows(rows)
 	case "requests":
-		rows, e := d.Usage.OperationalRequests(ctx, tx, operator, "", q.From, q.To, MaxExportRows+1)
+		rows, e := d.Usage.ExportRequests(ctx, tx, operator, q.requestOperator(operator), q.From, q.To, MaxExportRows+1)
 		if e != nil {
 			return nil, e
+		}
+		for i := range rows {
+			rows[i].MerchantShortfall = rows[i].NetActualATG.Sub(rows[i].NetChargedATG)
 		}
 		return jsonRows(rows)
 	case "financial":

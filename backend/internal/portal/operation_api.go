@@ -379,6 +379,9 @@ func (o *operationCall) mutate() (gin.H, error) {
 				if e := d.Decode(&result); e != nil {
 					return e
 				}
+				if o.spec.Method == "export.create" && (result["request_scope"] == "platform" || result["request_scope"] == "subject") && !o.may("request.list") {
+					return organization.ErrForbidden
+				}
 				o.filterImpact(result)
 				return nil
 			}

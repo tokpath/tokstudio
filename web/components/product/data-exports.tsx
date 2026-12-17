@@ -6,6 +6,7 @@ import { useI18n } from "@/components/i18n";
 import { z } from "zod";
 import { RefreshCw } from "lucide-react";
 import { request, newActionKey } from "@/lib/api-client";
+import { localeNames, type Locale } from "@/lib/i18n";
 import { CommandResultSchema, ResourcePageSchema, type Entity } from "@/lib/contracts";
 import { useProduct } from "./context";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,8 @@ const previewSchema = z.object({
   limit: z.number().int().positive(),
   over_limit: z.boolean(),
   can_export: z.boolean(),
+  request_scope: z.enum(["self", "platform", "subject"]).optional(),
+  locale: z.string().optional(),
 });
 const exportKinds: Record<string, string> = {
   financial: "经营报表",
@@ -54,6 +57,8 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
   const [valid, setValid] = useState(true);
   const [ready, setReady] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});
+  const [subject, setSubject] = useState("");
+  const platformAudit = platform && has("platform.manage");
   const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/exports`;
   const command = useCommand(path, CommandResultSchema);
   const [pollStarted, setPollStarted] = useState(0);
@@ -82,6 +87,7 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
       from = params.get("from"),
       to = params.get("to");
     if (k && Object.hasOwn(exportKinds, k)) setKind(k);
+    setSubject(k === "requests" ? params.get("subject_id") || "" : "");
     setFilters(
       Object.fromEntries(
         ["subject_id", "model_id", "pool_id", "currency", "provider"].flatMap((key) =>
@@ -104,13 +110,16 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
   );
   const selected = available.some(([key]) => key === kind) ? kind : available[0][0],
     blocked = command.busy || command.unresolved;
+  const subjects = data.data?.request_subjects || [];
+  const subjectName = (id: string) => subjects.find((s) => s.operator_id === id)?.name || id;
   const payload = {
     kind: selected,
     ...range,
     ...(selected === "financial" && Object.keys(filters).length ? { filter: filters } : {}),
+    ...(selected === "requests" && platformAudit && subject ? { filter: { subject_id: subject } } : {}),
   };
   const preview = useQuery({
-    queryKey: ["export-preview", operatorID, session?.kind === "staff" ? session.staff.id : "", payload],
+    queryKey: ["export-preview", operatorID, session?.kind === "staff" ? session.staff.id : "", locale, payload],
     enabled: ready && valid && has("reports.export"),
     retry: false,
     staleTime: 0,
@@ -138,13 +147,23 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
     command.reset();
     const next = { from: String(row.values.from_at), to: String(row.values.to_at) };
     const filter =
-      row.values.kind === "financial" && row.values.filter && typeof row.values.filter === "object"
+      row.values.filter && typeof row.values.filter === "object"
         ? (row.values.filter as Record<string, string>)
         : {};
-    setFilters(filter);
+    setFilters(row.values.kind === "financial" ? filter : {});
+    // Old jobs without request_scope predate the platform audit export.
+    setSubject(row.values.kind === "requests" && row.values.request_scope !== "platform" ? filter.subject_id || operatorID : "");
     setKind(String(row.values.kind));
     draft(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const details = (row: Entity) => {
+    if (row.status === "forbidden") return null;
+    const scope = row.values.request_scope;
+    const name = row.values.kind !== "requests" ? "" : scope === "platform" ? t("全部经营空间") :
+      scope === "subject" ? subjectName(String((row.values.filter as Record<string, unknown>)?.subject_id || "")) : t("本经营空间");
+    const language = localeNames[row.values.locale as Locale];
+    return <p className="mt-1 text-xs text-ink-mute">{[name, language].filter(Boolean).join(" · ")}</p>;
   };
   const period = (row: Entity) => {
     if (row.status === "forbidden") return "—";
@@ -216,7 +235,8 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
         description={t("选择内容和日期，生成可用表格软件打开的 CSV。仅包含当前经营方有权查看的数据。")}
       />
       <Card className="mb-6">
-        <label className="mb-4 block max-w-sm text-sm">
+        <div className="mb-4 grid max-w-3xl gap-4 sm:grid-cols-2">
+        <label className="block min-w-0 text-sm">
           {t("导出内容")}
           <select
             value={selected}
@@ -234,6 +254,22 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
             ))}
           </select>
         </label>
+        {selected === "requests" && platformAudit && (
+          <label className="block min-w-0 text-sm">
+            {t("调用所属经营方")}
+            <select
+              value={subject}
+              disabled={blocked}
+              onChange={(event) => { command.reset(); setSubject(event.target.value); }}
+              className="mt-2 min-h-11 w-full rounded-control border border-hairline bg-canvas-raised px-3"
+            >
+              <option value="">{t("全部经营空间")}</option>
+              {subject && !subjects.some((item) => item.operator_id === subject) && <option value={subject}>{subject}</option>}
+              {subjects.map((item) => <option key={item.operator_id} value={item.operator_id}>{item.name}</option>)}
+            </select>
+          </label>
+        )}
+        </div>
         {selected === "financial" && Object.keys(filters).length > 0 && (
           <div className="mb-4 flex flex-wrap items-center gap-2 break-all text-sm text-ink-secondary">
             <span>{t("沿用报表筛选")}</span>
@@ -311,6 +347,10 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
               <p className="text-xs text-ink-mute">
                 {t("统计截止")} <When value={range.to} /> · {t("生成前若有新记录，行数可能变化。")}
               </p>
+              <p className="text-xs text-ink-mute">
+                {selected === "requests" && count.request_scope === "self" && <>{t("本经营空间")} · </>}
+                {t("文件语言")} {localeNames[count.locale as Locale] || localeNames[locale]} · {t("生成后切换语言不影响此文件。")}
+              </p>
             </div>
           )}
           {valid && (
@@ -369,6 +409,7 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
                   <p className="font-medium">{t(exportKinds[String(row.values.kind)] || "数据导出")}</p>
                   {status(row)}
                 </div>
+                {details(row)}
                 <p className="mb-2 text-sm">{period(row)}</p>
                 <p className="mb-4 text-xs text-ink-mute">
                   <When value={String(row.values.created_at)} />
@@ -394,6 +435,7 @@ export function DataExportsScreen({ operatorID }: { operatorID: string }) {
                   cell: (row) => (
                     <div>
                       <p className="font-medium">{t(exportKinds[String(row.values.kind)] || "数据导出")}</p>
+                      {details(row)}
                       <p className="mt-1 text-xs text-ink-mute">
                         <When value={String(row.values.created_at)} />
                       </p>

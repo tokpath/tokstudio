@@ -15,6 +15,28 @@ import (
 	"gorm.io/gorm"
 )
 
+func prepareExportQuery(c *gin.Context, op organization.Operator, q *operations.ExportQuery, audit bool) {
+	q.Locale = httpx.RequestLocale(c.Request)
+	if q.Kind != "requests" {
+		return
+	}
+	q.RequestScope = "self"
+	if op.Kind == organization.Platform && audit {
+		switch q.Filter.SubjectID {
+		case "":
+			q.RequestScope = "platform"
+		case op.ID:
+			q.RequestScope = "self"
+		default:
+			q.RequestScope = "subject"
+		}
+	}
+}
+
+func (a *Application) canExportAudit(c *gin.Context, op organization.Operator, actor string) bool {
+	return op.Kind == organization.Platform && a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, "platform.manage") == nil
+}
+
 func (a *Application) previewExport(c *gin.Context) {
 	op, actor, ok := a.staffScope(c, "exports")
 	if !ok {
@@ -24,6 +46,7 @@ func (a *Application) previewExport(c *gin.Context) {
 	if !body(c, &q) {
 		return
 	}
+	prepareExportQuery(c, op, &q, q.Kind == "requests" && a.canExportAudit(c, op, actor))
 	out, e := a.Operations.PreviewExport(c.Request.Context(), actor, op.ID, q)
 	if e != nil {
 		handleError(c, e)
@@ -42,7 +65,9 @@ func (a *Application) verifyExportTool(ctx context.Context, t *gorm.DB, row oper
 		return operations.ErrForbidden
 	}
 	i, e := a.operationIdentity(ctx, t, key, false)
-	if e != nil || i.member.StaffID != row.RequestedBy || !i.allows(operationIndex["export.create"]) || row.Kind == "financial" && !i.allows(operationIndex["report.financial"]) {
+	if e != nil || i.member.StaffID != row.RequestedBy || !i.allows(operationIndex["export.create"]) ||
+		row.Kind == "financial" && !i.allows(operationIndex["report.financial"]) ||
+		row.PlatformRequests() && !i.allows(operationIndex["request.list"]) {
 		return operations.ErrForbidden
 	}
 	return nil
@@ -140,6 +165,7 @@ func (o *operationCall) reports() (gin.H, error) {
 		if e := p.decode(&q); e != nil {
 			return nil, e
 		}
+		prepareExportQuery(o.c, o.op, &q, o.may("request.list"))
 		if q.Kind == "financial" && !o.may("report.financial") {
 			return nil, organization.ErrForbidden
 		}
@@ -155,17 +181,18 @@ func (o *operationCall) reports() (gin.H, error) {
 			return nil, e
 		}
 		o.target = row.ID
-		return gin.H{"export_id": row.ID, "status": "queued", "expires_at": row.ExpiresAt}, nil
+		result := gin.H{"export_id": row.ID, "status": "queued", "expires_at": row.ExpiresAt, "locale": row.Locale}
+		if row.RequestScope != "" {
+			result["request_scope"] = row.RequestScope
+		}
+		return result, nil
 	case "export.download":
 		raw, e := svc.DownloadExportFor(ctx, o.actor, op, p.str("export_id"), &o.key.ID)
 		if e != nil {
 			return nil, e
 		}
-		raw, e = operations.LocalizeExportCSV(raw, func(v string) string { return httpx.LocalizedText(httpx.RequestLocale(o.c.Request), v) })
-		if e != nil {
-			return nil, e
-		}
 		o.download = func() {
+			o.c.Header("Cache-Control", "private, no-store")
 			o.c.Header("Content-Disposition", "attachment; filename=tokenhub-export.csv")
 			o.c.Data(200, "text/csv; charset=utf-8", raw)
 		}

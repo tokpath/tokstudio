@@ -112,6 +112,7 @@ export type CommandField = z.infer<typeof FieldSchema>;
 export const OperationSchema = z.object({ name: z.string(), label: z.string(), method: z.enum(["POST", "PATCH", "DELETE"]), path: z.string(), description: z.string().optional(), confirmation: z.string().optional(), fields: z.array(FieldSchema), permission: z.string().optional(), include_version: z.boolean().optional(), detail_only: z.boolean().optional() });
 export type Operation = z.infer<typeof OperationSchema>;
 export const ResourcePageSchema = z.object({can_edit_pricing:z.boolean().optional(), activity_restricted: z.boolean().optional(),  views:z.array(z.object({value:z.string(),label:z.string()})).optional(),
+  request_subjects:z.array(z.object({operator_id:z.string(),name:z.string()})).optional(),
   title: z.string(), description: z.string(), items: z.array(EntitySchema), search_supported: z.boolean().optional(), status_supported: z.boolean().optional(), status_options: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
   columns: z.array(z.object({ key: z.string(), label: z.string(), help: z.string().optional(), kind: z.enum(["text", "money", "atg", "decimal", "datetime", "status", "boolean", "link", "details"]) })),
   operations: z.array(OperationSchema), row_operations: z.array(OperationSchema),

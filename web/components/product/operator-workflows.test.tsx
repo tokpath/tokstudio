@@ -44,6 +44,34 @@ it("exports through one content/date form and retries uncertain submission witho
   expect(screen.queryByRole("link",{name:"下载 CSV"})).toBeNull();
 });
 
+it("keeps a platform request export on the operator selected during preview", async () => {
+  staff(["reports.export", "platform.manage"], "platform");
+  const requests: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input, init) => {
+    if (String(input).endsWith("/exports/preview")) {
+      const payload = JSON.parse(String(init.body));
+      return response({ ...payload, locale: "en", request_scope: payload.filter ? "subject" : "platform",
+        record_count: payload.filter ? 27 : 83, row_count: payload.filter ? 27 : 83, limit: 100000, can_export: true, over_limit: false });
+    }
+    if (init?.method === "POST") {
+      requests.push(JSON.parse(String(init.body)));
+      return response({ id: "export-file", status: "queued" });
+    }
+    return response(page([], {request_subjects:[{operator_id:"oem-test",name:"测试 OEM"}]}));
+  }));
+  show(<DataExportsScreen operatorID="operator-one"/>);
+  fireEvent.change(screen.getByLabelText("导出内容"), { target: { value: "requests" } });
+  await screen.findByText("83");
+  expect(screen.getByRole("option",{name:"全部经营空间"})).toBeTruthy();
+  await screen.findByRole("option",{name:"测试 OEM"});
+  fireEvent.change(screen.getByLabelText("调用所属经营方"), { target: { value: "oem-test" } });
+  await screen.findByText("27");
+  expect(screen.getByText(/English/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"生成 CSV",exact:true}));
+  await screen.findByText("导出已提交，生成后可在下方下载。");
+  expect(requests).toEqual([expect.objectContaining({kind:"requests", filter:{subject_id:"oem-test"}})]);
+});
+
 it("does not fetch a business resource outside the current explicit scope", () => {
   staff(["customers.read"]);
   const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);

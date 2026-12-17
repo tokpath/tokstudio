@@ -68,6 +68,9 @@ func (m *operationMethod) description() gin.H {
 	}
 	if m.Mode == "download" {
 		d["response"] = "binary"
+		if m.Method == "export.download" {
+			d["content_type"] = "text/csv; charset=utf-8"
+		}
 	}
 	if m.Mode == "upload" {
 		d["content_type"] = "multipart/form-data"

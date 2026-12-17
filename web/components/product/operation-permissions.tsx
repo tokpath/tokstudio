@@ -152,6 +152,13 @@ const exceptions: Record<string, string> = {
   "credential.rotate": "轮换",
   "credential.revoke": "撤销",
 };
+const methodNotes: Record<string, string> = {
+  "supplier.discover": "读取可见目录，推理能力需单独验证。",
+  "supplier.verify": "会发起真实请求。视频任务受理后仍需确认结果。",
+  "request.list": "平台技术人员同时获授导出权限时，可导出全部经营空间的调用明细。",
+  "request.correctCharge": "仅能冲正本经营空间的调用。",
+  "export.create": "文件语言在创建时确定。跨空间调用明细另需 request.list。",
+};
 export function methodTitle(t: Translator, name: string) {
   const [subject, verb] = name.split(".");
   const label = subject === "credential" ? "平台运营 API" : subjects[subject];
@@ -293,6 +300,9 @@ export function Permissions({
                   <span className="min-w-0 flex-1">
                     {methodTitle(t, m.method)}
                     <code className="mt-0.5 block break-all text-xs text-ink-mute">{m.method}</code>
+                    {methodNotes[m.method] && (
+                      <span className="mt-1 block text-xs text-ink-secondary">{t(methodNotes[m.method])}</span>
+                    )}
                   </span>
                   {m.paid ? (
                     <span className="text-xs text-hold">{t("可能扣费")}</span>

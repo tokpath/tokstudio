@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/catalog"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm/clause"
 )
@@ -57,7 +58,20 @@ func (o *operationCall) activity(status string) operationActivity {
 
 func opSummary(result gin.H, p opParams) json.RawMessage {
 	summary := gin.H{}
-	for _, k := range []string{"id", "version", "previous_price_version", "price_version", "status", "effective_at", "plan_id", "order_id", "job_id", "export_id", "invoice_id", "supply_id", "model_id", "connection_id", "pool_id", "group_id", "updated_locales", "skipped_locales", "listing_version", "authorization_version", "count", "impact", "error_code", "handover_expires_at", "delivery_mode", "member_status", "role", "feature"} {
+	if _, ok := result["export_id"]; ok {
+		summary["locale"] = result["locale"]
+		if scope, ok := result["request_scope"]; ok {
+			summary["request_scope"] = scope
+			if filter, ok := p["filter"].(map[string]any); ok && filter["subject_id"] != nil {
+				summary["subject_id"] = filter["subject_id"]
+			}
+		}
+	}
+	if proof, ok := result["verification"].(catalog.SupplierConnectionVerification); ok {
+		summary["operation"] = proof.Operation
+		summary["checked_at"] = proof.CheckedAt
+	}
+	for _, k := range []string{"id", "version", "previous_price_version", "price_version", "status", "effective_at", "plan_id", "order_id", "job_id", "export_id", "invoice_id", "supply_id", "model_id", "connection_id", "pool_id", "group_id", "updated_locales", "skipped_locales", "listing_version", "authorization_version", "count", "impact", "error_code", "http_status", "candidate_id", "discovery_status", "handover_expires_at", "delivery_mode", "member_status", "role", "feature"} {
 		if v, ok := result[k]; ok {
 			summary[k] = v
 		}
@@ -249,8 +263,8 @@ func (o *operationCall) filterActivity(row *operationActivity) {
 		return
 	}
 	summary := opObject(row.Summary)
-	if !o.may(row.Method) {
-		summary = gin.H(opParams(summary).selectFields("version", "plan_id", "plan_ids", "status", "error_code", "count", "effective_at"))
+	if !o.may(row.Method) || row.Method == "export.create" && summary["request_scope"] != nil && summary["request_scope"] != "self" && !o.may("request.list") {
+		summary = gin.H(opParams(summary).selectFields("version", "plan_id", "plan_ids", "status", "error_code", "http_status", "count", "effective_at"))
 	} else {
 		o.filterImpact(summary)
 	}

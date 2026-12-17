@@ -18,6 +18,15 @@ import (
 
 var errSupplierDestination = errors.New("invalid supplier destination")
 var errSupplierResponse = errors.New("invalid supplier response")
+var errSupplierNetwork = errors.New("supplier transport failed")
+
+func supplierTransportError(err error) error {
+	var networkErr net.Error
+	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &networkErr) && networkErr.Timeout() {
+		return context.DeadlineExceeded
+	}
+	return errSupplierNetwork
+}
 
 type supplierHTTP struct {
 	client  *http.Client
@@ -37,6 +46,12 @@ type supplierHTTPResponse struct {
 // redirect destination. No environment proxy participates in the request.
 func (a *Application) supplierConnectionClient(ctx context.Context, conn catalog.SupplierConnection, secret string) (*supplierHTTP, error) {
 	if err := a.guardEndpoint(ctx, conn.BaseURL); err != nil {
+		if errors.Is(err, errExternalResolution) {
+			if ctx.Err() == context.DeadlineExceeded {
+				return nil, context.DeadlineExceeded
+			}
+			return nil, errSupplierNetwork
+		}
 		return nil, errSupplierDestination
 	}
 	base, err := url.Parse(conn.BaseURL)
@@ -64,7 +79,10 @@ func (a *Application) supplierConnectionClient(ctx context.Context, conn catalog
 				return nil, errSupplierDestination
 			}
 			ips, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
-			if err != nil || len(ips) == 0 {
+			if err != nil {
+				return nil, supplierTransportError(err)
+			}
+			if len(ips) == 0 {
 				return nil, errSupplierDestination
 			}
 			loopback := a.Config.TestLoopback && (host == "localhost" || host == "127.0.0.1" || host == "::1")
@@ -73,13 +91,15 @@ func (a *Application) supplierConnectionClient(ctx context.Context, conn catalog
 					return nil, errSupplierDestination
 				}
 			}
+			var dialErr error
 			for _, ip := range ips {
 				connection, err := dialer.DialContext(ctx, transport, net.JoinHostPort(ip.String(), requestedPort))
 				if err == nil {
 					return connection, nil
 				}
+				dialErr = supplierTransportError(err)
 			}
-			return nil, errSupplierDestination
+			return nil, dialErr
 		},
 	}
 	client := &http.Client{Timeout: 35 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -115,7 +135,7 @@ func (s *supplierHTTP) request(ctx context.Context, method, suffix string, query
 	res, err := s.client.Do(req)
 	if err != nil {
 		// net/http and upstream errors may contain untrusted names or URLs.
-		return supplierHTTPResponse{}, errSupplierDestination
+		return supplierHTTPResponse{}, supplierTransportError(err)
 	}
 	defer res.Body.Close()
 	out := supplierHTTPResponse{status: res.StatusCode, contentType: res.Header.Get("Content-Type")}
@@ -123,7 +143,10 @@ func (s *supplierHTTP) request(ctx context.Context, method, suffix string, query
 		return out, nil
 	}
 	out.body, err = io.ReadAll(io.LimitReader(res.Body, maxBytes+1))
-	if err != nil || int64(len(out.body)) > maxBytes {
+	if err != nil {
+		return out, supplierTransportError(err)
+	}
+	if int64(len(out.body)) > maxBytes {
 		return out, errSupplierResponse
 	}
 	return out, nil

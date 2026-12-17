@@ -257,17 +257,17 @@ func (o *operationCall) supplierProbe() (gin.H, error) {
 	}
 	if o.spec.Method == "supplier.discover" {
 		o.remote = func() (gin.H, error) {
-			client, e := a.authorizedSupplierConnectionClient(ctx, a.Catalog, op, conn, nil)
+			models, outcome, e := a.readSupplierDirectory(ctx, a.Catalog, op, conn)
 			if e != nil {
 				return nil, e
 			}
-			defer client.client.CloseIdleConnections()
-			models, status := client.discover(ctx)
-			if e = a.Catalog.StoreSupplierConnectionDirectory(ctx, op, conn, models, status); e != nil {
+			if e = a.Catalog.StoreSupplierConnectionDirectory(ctx, op, conn, models, outcome.status); e != nil {
 				return nil, e
 			}
 			after, e := a.Catalog.SupplierConnection(ctx, op, conn.ID)
-			return gin.H{"discovery_status": status, "count": len(models), "revision": after.Revision}, e
+			result := gin.H{"status": outcome.status, "discovery_status": outcome.status, "count": len(models), "revision": after.Revision}
+			addProbeDiagnostics(result, outcome.httpStatus, outcome.code)
+			return result, e
 		}
 		return gin.H{"connection_id": conn.ID}, nil
 	}
@@ -304,7 +304,19 @@ func (o *operationCall) supplierProbe() (gin.H, error) {
 		if e != nil {
 			return nil, e
 		}
-		return gin.H{"verification": proof}, nil
+		result := gin.H{"status": proof.Status, "verification": proof}
+		addProbeDiagnostics(result, proof.HTTPStatus, proof.Code)
+		return result, nil
 	}
 	return gin.H{"candidate_id": model.ID, "connection_id": conn.ID}, nil
+}
+
+// Only publish the normalized outcome, never a provider body, URL or error string.
+func addProbeDiagnostics(result gin.H, status int, code string) {
+	if status != 0 {
+		result["http_status"] = status
+	}
+	if code != "" && code != "submission_accepted" {
+		result["error_code"] = code
+	}
 }

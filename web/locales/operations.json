@@ -1,4 +1,284 @@
 {
+  "全部经营空间": {
+    "en": "All workspaces",
+    "ja": "すべての運営スペース",
+    "ru": "Все рабочие пространства",
+    "hi": "सभी कार्यक्षेत्र",
+    "ms": "Semua ruang kerja",
+    "th": "ทุกพื้นที่ทำงาน"
+  },
+  "本经营空间": {
+    "en": "This workspace",
+    "ja": "この運営スペース",
+    "ru": "Текущее рабочее пространство",
+    "hi": "यह कार्यक्षेत्र",
+    "ms": "Ruang kerja ini",
+    "th": "พื้นที่ทำงานนี้"
+  },
+  "指定经营方": {
+    "en": "Selected operator",
+    "ja": "指定の運営者",
+    "ru": "Выбранный оператор",
+    "hi": "चयनित संचालक",
+    "ms": "Pengendali dipilih",
+    "th": "ผู้ให้บริการที่เลือก"
+  },
+  "调用所属经营方": {
+    "en": "Operator handling the requests",
+    "ja": "呼び出し先の運営者",
+    "ru": "Оператор запросов",
+    "hi": "अनुरोधों का संचालक",
+    "ms": "Pengendali permintaan",
+    "th": "ผู้ให้บริการที่ดูแลคำขอ"
+  },
+  "调用明细范围": {
+    "en": "Request export scope",
+    "ja": "呼び出し明細の範囲",
+    "ru": "Область выгрузки запросов",
+    "hi": "अनुरोध निर्यात का दायरा",
+    "ms": "Skop eksport permintaan",
+    "th": "ขอบเขตการส่งออกรายการคำขอ"
+  },
+  "文件语言": {
+    "en": "File language",
+    "ja": "ファイルの言語",
+    "ru": "Язык файла",
+    "hi": "फ़ाइल की भाषा",
+    "ms": "Bahasa fail",
+    "th": "ภาษาของไฟล์"
+  },
+  "生成后切换语言不影响此文件。": {
+    "en": "Changing languages later won’t change this file.",
+    "ja": "生成後に言語を切り替えてもファイルは変わりません。",
+    "ru": "Смена языка не изменит уже созданный файл.",
+    "hi": "बाद में भाषा बदलने से यह फ़ाइल नहीं बदलेगी।",
+    "ms": "Menukar bahasa kemudian tidak akan mengubah fail ini.",
+    "th": "การเปลี่ยนภาษาหลังสร้างไฟล์จะไม่ส่งผลต่อไฟล์นี้"
+  },
+  "验证通过": {
+    "en": "Verified",
+    "ja": "検証成功",
+    "ru": "Проверка пройдена",
+    "hi": "सत्यापन सफल",
+    "ms": "Disahkan",
+    "th": "ตรวจสอบผ่าน"
+  },
+  "任务已受理": {
+    "en": "Task accepted",
+    "ja": "タスク受付済み",
+    "ru": "Задание принято",
+    "hi": "कार्य स्वीकार हुआ",
+    "ms": "Tugas diterima",
+    "th": "รับงานแล้ว"
+  },
+  "已读取目录": {
+    "en": "Catalog retrieved",
+    "ja": "カタログ取得済み",
+    "ru": "Каталог получен",
+    "hi": "सूची प्राप्त हुई",
+    "ms": "Katalog diperoleh",
+    "th": "อ่านแค็ตตาล็อกแล้ว"
+  },
+  "目录为空": {
+    "en": "Empty catalog",
+    "ja": "カタログは空です",
+    "ru": "Каталог пуст",
+    "hi": "सूची खाली है",
+    "ms": "Katalog kosong",
+    "th": "แค็ตตาล็อกว่าง"
+  },
+  "供应商拒绝访问": {
+    "en": "Provider denied access",
+    "ja": "プロバイダーがアクセスを拒否しました",
+    "ru": "Поставщик отказал в доступе",
+    "hi": "प्रदाता ने पहुँच अस्वीकार की",
+    "ms": "Pembekal menolak akses",
+    "th": "ผู้ให้บริการปฏิเสธการเข้าถึง"
+  },
+  "不支持目录接口": {
+    "en": "Catalog endpoint unsupported",
+    "ja": "カタログ API 非対応",
+    "ru": "API каталога не поддерживается",
+    "hi": "सूची API समर्थित नहीं है",
+    "ms": "API katalog tidak disokong",
+    "th": "ไม่รองรับ API แค็ตตาล็อก"
+  },
+  "上游 HTTP 状态码": {
+    "en": "Upstream HTTP status",
+    "ja": "上流の HTTP ステータス",
+    "ru": "HTTP-статус поставщика",
+    "hi": "प्रदाता का HTTP स्थिति कोड",
+    "ms": "Status HTTP pembekal",
+    "th": "สถานะ HTTP จากต้นทาง"
+  },
+  "候选模型 ID": {
+    "en": "Candidate model ID",
+    "ja": "候補モデル ID",
+    "ru": "ID модели-кандидата",
+    "hi": "प्रस्तावित मॉडल का ID",
+    "ms": "ID model calon",
+    "th": "ID โมเดลที่เสนอ"
+  },
+  "验证时间": {
+    "en": "Verification time",
+    "ja": "検証日時",
+    "ru": "Время проверки",
+    "hi": "सत्यापन समय",
+    "ms": "Masa pengesahan",
+    "th": "เวลาตรวจสอบ"
+  },
+  "目录读取结果": {
+    "en": "Catalog result",
+    "ja": "カタログ取得結果",
+    "ru": "Результат загрузки каталога",
+    "hi": "सूची का परिणाम",
+    "ms": "Hasil bacaan katalog",
+    "th": "ผลการอ่านแค็ตตาล็อก"
+  },
+  "供应商密钥无效": {
+    "en": "Invalid provider key",
+    "ja": "プロバイダーキーが無効です",
+    "ru": "Недействительный ключ поставщика",
+    "hi": "प्रदाता की कुंजी अमान्य है",
+    "ms": "Kunci pembekal tidak sah",
+    "th": "คีย์ผู้ให้บริการไม่ถูกต้อง"
+  },
+  "供应商余额不足": {
+    "en": "Insufficient provider balance",
+    "ja": "プロバイダー残高不足",
+    "ru": "Недостаточно средств у поставщика",
+    "hi": "प्रदाता का बैलेंस अपर्याप्त है",
+    "ms": "Baki pembekal tidak mencukupi",
+    "th": "ยอดคงเหลือที่ผู้ให้บริการไม่เพียงพอ"
+  },
+  "模型或接口不存在": {
+    "en": "Model or endpoint not found",
+    "ja": "モデルまたはエンドポイントが見つかりません",
+    "ru": "Модель или адрес API не найден",
+    "hi": "मॉडल या एंडपॉइंट नहीं मिला",
+    "ms": "Model atau titik akhir tidak ditemui",
+    "th": "ไม่พบโมเดลหรือปลายทาง"
+  },
+  "上游拒绝了请求参数": {
+    "en": "Provider rejected request parameters",
+    "ja": "リクエストのパラメータが拒否されました",
+    "ru": "Поставщик отклонил параметры запроса",
+    "hi": "प्रदाता ने अनुरोध पैरामीटर अस्वीकार किए",
+    "ms": "Pembekal menolak parameter permintaan",
+    "th": "ผู้ให้บริการปฏิเสธพารามิเตอร์คำขอ"
+  },
+  "触发上游限流": {
+    "en": "Provider rate limit reached",
+    "ja": "プロバイダーのレート制限に達しました",
+    "ru": "Достигнут лимит запросов поставщика",
+    "hi": "प्रदाता की अनुरोध सीमा पूरी हुई",
+    "ms": "Had kadar pembekal dicapai",
+    "th": "ถึงขีดจำกัดอัตราคำขอของผู้ให้บริการ"
+  },
+  "上游不支持该接口": {
+    "en": "Provider does not support this endpoint",
+    "ja": "プロバイダーはこの API に対応していません",
+    "ru": "Поставщик не поддерживает этот API",
+    "hi": "प्रदाता इस एंडपॉइंट का समर्थन नहीं करता",
+    "ms": "Pembekal tidak menyokong titik akhir ini",
+    "th": "ผู้ให้บริการไม่รองรับปลายทางนี้"
+  },
+  "没有可用的音色": {
+    "en": "No voice available",
+    "ja": "利用できる音声がありません",
+    "ru": "Нет доступных голосов",
+    "hi": "कोई आवाज़ उपलब्ध नहीं है",
+    "ms": "Tiada suara tersedia",
+    "th": "ไม่มีเสียงให้ใช้"
+  },
+  "上游请求超时": {
+    "en": "Provider request timed out",
+    "ja": "上流リクエストがタイムアウトしました",
+    "ru": "Время ожидания ответа поставщика истекло",
+    "hi": "प्रदाता को भेजे अनुरोध का समय समाप्त हुआ",
+    "ms": "Permintaan pembekal tamat masa",
+    "th": "คำขอไปยังผู้ให้บริการหมดเวลา"
+  },
+  "无法连接供应商": {
+    "en": "Cannot reach provider",
+    "ja": "プロバイダーに接続できません",
+    "ru": "Не удалось подключиться к поставщику",
+    "hi": "प्रदाता से जुड़ नहीं सके",
+    "ms": "Tidak dapat menyambung kepada pembekal",
+    "th": "เชื่อมต่อผู้ให้บริการไม่ได้"
+  },
+  "上游服务异常": {
+    "en": "Provider service error",
+    "ja": "上流サービスのエラー",
+    "ru": "Ошибка сервиса поставщика",
+    "hi": "प्रदाता की सेवा में त्रुटि",
+    "ms": "Ralat perkhidmatan pembekal",
+    "th": "บริการต้นทางขัดข้อง"
+  },
+  "上游请求失败": {
+    "en": "Provider request failed",
+    "ja": "上流リクエスト失敗",
+    "ru": "Ошибка запроса к поставщику",
+    "hi": "प्रदाता से अनुरोध विफल रहा",
+    "ms": "Permintaan kepada pembekal gagal",
+    "th": "ส่งคำขอไปยังผู้ให้บริการไม่สำเร็จ"
+  },
+  "无法识别上游响应": {
+    "en": "Unrecognized provider response",
+    "ja": "上流の応答を解釈できません",
+    "ru": "Не удалось распознать ответ поставщика",
+    "hi": "प्रदाता का उत्तर समझ नहीं आया",
+    "ms": "Respons pembekal tidak dapat dikenal pasti",
+    "th": "ไม่สามารถตีความผลตอบกลับจากผู้ให้บริการ"
+  },
+  "模型目录超出读取上限": {
+    "en": "Model catalog exceeds the read limit",
+    "ja": "モデルカタログが取得上限を超えました",
+    "ru": "Каталог моделей превышает лимит чтения",
+    "hi": "मॉडल सूची पढ़ने की सीमा से बड़ी है",
+    "ms": "Katalog model melebihi had bacaan",
+    "th": "แค็ตตาล็อกโมเดลเกินขีดจำกัดการอ่าน"
+  },
+  "读取可见目录，推理能力需单独验证。": {
+    "en": "Reads the visible catalog. Verify inference separately.",
+    "ja": "参照可能なカタログを取得します。推論は別途検証してください。",
+    "ru": "Получает доступный каталог. Проверьте работу модели отдельно.",
+    "hi": "दिखने वाली सूची पढ़ता है। मॉडल अलग से जाँचें।",
+    "ms": "Membaca katalog yang boleh dilihat. Sahkan inferens secara berasingan.",
+    "th": "อ่านแค็ตตาล็อกที่มองเห็น โปรดทดสอบการประมวลผลแยกต่างหาก"
+  },
+  "会发起真实请求。视频任务受理后仍需确认结果。": {
+    "en": "Sends a live request. Check video results after acceptance.",
+    "ja": "実際のリクエストを送信します。動画は受付後に結果の確認が必要です。",
+    "ru": "Отправляет реальный запрос. Для видео проверьте результат после принятия задачи.",
+    "hi": "वास्तविक अनुरोध भेजता है। वीडियो कार्य स्वीकार होने के बाद परिणाम जाँचें।",
+    "ms": "Menghantar permintaan sebenar. Semak hasil video selepas tugas diterima.",
+    "th": "ส่งคำขอจริง เมื่องานวิดีโอได้รับการยอมรับแล้ว โปรดตรวจสอบผลอีกครั้ง"
+  },
+  "平台技术人员同时获授导出权限时，可导出全部经营空间的调用明细。": {
+    "en": "Platform technical staff with export access can export requests from every workspace.",
+    "ja": "エクスポート権限のあるプラットフォーム技術担当者は、全運営スペースの呼び出し明細を出力できます。",
+    "ru": "Технические сотрудники платформы с правом экспорта могут выгружать запросы всех рабочих пространств.",
+    "hi": "निर्यात की अनुमति वाले प्लेटफ़ॉर्म तकनीकी कर्मचारी सभी कार्यक्षेत्रों के अनुरोध निर्यात कर सकते हैं।",
+    "ms": "Kakitangan teknikal platform dengan izin eksport boleh mengeksport permintaan daripada semua ruang kerja.",
+    "th": "เจ้าหน้าที่เทคนิคของแพลตฟอร์มที่มีสิทธิ์ส่งออกสามารถส่งออกรายการคำขอจากทุกพื้นที่ทำงานได้"
+  },
+  "仅能冲正本经营空间的调用。": {
+    "en": "Only requests in this workspace can be corrected.",
+    "ja": "この運営スペースの呼び出しのみ訂正できます。",
+    "ru": "Корректировать можно только запросы этого рабочего пространства.",
+    "hi": "केवल इस कार्यक्षेत्र के अनुरोधों में सुधार संभव है।",
+    "ms": "Hanya permintaan ruang kerja ini boleh dibetulkan.",
+    "th": "แก้ไขยอดได้เฉพาะคำขอในพื้นที่ทำงานนี้"
+  },
+  "文件语言在创建时确定。跨空间调用明细另需 request.list。": {
+    "en": "The file language is fixed at creation. Exporting across workspaces also requires request.list.",
+    "ja": "言語は作成時に決まります。複数スペースの呼び出しを出力するには request.list も必要です。",
+    "ru": "Язык определяется при создании файла. Для выгрузки из других пространств также нужен request.list.",
+    "hi": "फ़ाइल की भाषा बनाते समय तय होती है। अन्य कार्यक्षेत्रों से निर्यात के लिए request.list भी चाहिए।",
+    "ms": "Bahasa fail ditetapkan semasa penciptaan. Eksport merentas ruang kerja juga memerlukan request.list.",
+    "th": "กำหนดภาษาไฟล์เมื่อสร้าง การส่งออกข้ามพื้นที่ทำงานต้องมี request.list ด้วย"
+  },
   "统计失败，请重新统计。": {
     "en": "Count unavailable. Try again.",
     "ja": "集計に失敗しました。再集計してください。",

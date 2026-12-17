@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"github.com/tokpath/tokstudio/backend/internal/platform/pagecursor"
 	"gorm.io/gorm"
 )
@@ -19,18 +20,19 @@ const (
 )
 
 type OperationalUsage struct {
-	OperatorID string         `json:"operator_id"`
-	ID         string         `json:"id"`
-	CustomerID string         `json:"customer_id"`
-	ModelID    string         `json:"model_id"`
-	CallName   string         `json:"model_call_name,omitempty"`
-	PoolName   string         `json:"pool_name,omitempty"`
-	Metering   string         `json:"metering,omitempty"`
-	Operation  string         `json:"operation"`
-	Source     RequestSource  `json:"source"`
-	Status     string         `json:"status"`
-	Reason     string         `json:"reason"`
-	ActualATG  ledger.Decimal `json:"actual_atg"`
+	OperatorID   string         `json:"operator_id"`
+	OperatorName string         `json:"operator_name,omitempty"`
+	ID           string         `json:"id"`
+	CustomerID   string         `json:"customer_id"`
+	ModelID      string         `json:"model_id"`
+	CallName     string         `json:"model_call_name,omitempty"`
+	PoolName     string         `json:"pool_name,omitempty"`
+	Metering     string         `json:"metering,omitempty"`
+	Operation    string         `json:"operation"`
+	Source       RequestSource  `json:"source"`
+	Status       string         `json:"status"`
+	Reason       string         `json:"reason"`
+	ActualATG    ledger.Decimal `json:"actual_atg"`
 	// EstimateATG is the pre-call customer reservation. Only the platform audit
 	// export receives it; downstream operators do not use it to judge metering.
 	EstimateATG         *ledger.Decimal `json:"estimate_atg,omitempty"`
@@ -44,23 +46,45 @@ type OperationalUsage struct {
 	UsageDeadline       *time.Time      `json:"usage_deadline,omitempty"`
 }
 
+type requestView int
+
+const (
+	localRequestView requestView = iota
+	reviewRequestView
+	singleExportView
+	platformExportView
+)
+
+// ExportRequests reads the pre-authorized technical audit scope in chronological
+// order. Only the installation operator can request all operators (subject="")
+// or a different operator. The other export kinds remain local.
+func (s *Service) ExportRequests(ctx context.Context, tx *gorm.DB, operator, subject string, from, to time.Time, limit int) ([]OperationalUsage, error) {
+	if subject != operator && operator != s.Catalog.PlatformOperatorID {
+		return nil, organization.ErrForbidden
+	}
+	if subject != "" {
+		return s.operationalRequests(ctx, tx, subject, "", from, to, limit, singleExportView, "", "", "", nil)
+	}
+	return s.operationalRequests(ctx, tx, operator, "", from, to, limit, platformExportView, "", "", "", nil)
+}
+
 func (s *Service) OperationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int) ([]OperationalUsage, error) {
-	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, false, "", "", "", nil)
+	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, localRequestView, "", "", "", nil)
 }
 
 // ReviewRequests provides the same projection for one customer and one
 // caller-controlled SQL snapshot. Scope remains enforced in operationalRequests.
 func (s *Service) ReviewRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int, id, status, model string, before *pagecursor.Position) ([]OperationalUsage, error) {
-	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, true, id, status, model, before)
+	return s.operationalRequests(ctx, tx, operator, customer, from, to, limit, reviewRequestView, id, status, model, before)
 }
 
 // OperationalRequestPage is the staff audit view. Exports keep their original
 // chronological order and independently authorized reporting period.
 func (s *Service) OperationalRequestPage(ctx context.Context, operator string, from, to time.Time, limit int, id, status, model string, before *pagecursor.Position) ([]OperationalUsage, error) {
-	return s.operationalRequests(ctx, nil, operator, "", from, to, limit, true, id, status, model, before)
+	return s.operationalRequests(ctx, nil, operator, "", from, to, limit, reviewRequestView, id, status, model, before)
 }
 
-func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int, newest bool, id, status, model string, before *pagecursor.Position) ([]OperationalUsage, error) {
+func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator, customer string, from, to time.Time, limit int, view requestView, id, status, model string, before *pagecursor.Position) ([]OperationalUsage, error) {
 	if _, e := uuid.Parse(operator); e != nil {
 		return nil, e
 	}
@@ -72,6 +96,7 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 	if !to.After(from) || to.Sub(from) > 366*24*time.Hour || limit < 1 || limit > 100001 {
 		return nil, ErrConflict
 	}
+	newest := view == reviewRequestView
 	out := []OperationalUsage{}
 	e := s.within(ctx, tx, func(t *gorm.DB) error {
 		if id != "" {
@@ -98,8 +123,11 @@ func (s *Service) operationalRequests(ctx context.Context, tx *gorm.DB, operator
 				q = q.Where("(r.model_id=? OR strpos(lower(coalesce(nullif(r.model_call_name,''),r.model_id)),lower(?))>0)", model, model)
 			}
 		}
-		// Only platform technical staff have a global request audit page. Customer and export queries always stay within the selected operator.
-		if !newest || operator != s.Catalog.PlatformOperatorID {
+		if view == platformExportView || view == singleExportView {
+			fields += ",o.name AS operator_name,coalesce(nullif(r.model_call_name,''),r.model_id) AS call_name"
+			q = q.Joins("LEFT JOIN organization_operators o ON o.id=r.operator_id")
+		}
+		if (view != reviewRequestView && view != platformExportView) || operator != s.Catalog.PlatformOperatorID {
 			q = q.Where("r.operator_id=?", operator)
 		}
 		fields += ",r.estimate_atg::text"

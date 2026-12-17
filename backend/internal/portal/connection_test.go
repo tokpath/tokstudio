@@ -219,14 +219,14 @@ func TestSupplierNativeDirectoriesAndRedirectPolicy(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(client.client.CloseIdleConnections)
-			items, status := client.discover(t.Context())
-			if status != "discovered" || len(items) != 1 || items[0].SourceModel != tc.id || items[0].Model != tc.runtime ||
+			items, result := client.discover(t.Context())
+			if result.status != "discovered" || result.httpStatus != 200 || len(items) != 1 || items[0].SourceModel != tc.id || items[0].Model != tc.runtime ||
 				!slices.ContainsFunc(items[0].Capabilities, func(c modelruntime.Capability) bool { return c.Operation == tc.operation }) {
-				t.Fatalf("unexpected %s directory: %q %+v", tc.adapter, status, items)
+				t.Fatalf("unexpected %s directory: %+v %+v", tc.adapter, result, items)
 			}
 			redirect.Store(true)
-			if _, status := client.discover(t.Context()); status != "failed" {
-				t.Fatal("redirect did not fail closed", status)
+			if _, result := client.discover(t.Context()); result.status != "failed" || result.code != "http_error" {
+				t.Fatal("redirect did not fail closed", result)
 			}
 		})
 	}

@@ -6,6 +6,7 @@ import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { newActionKey, request } from "@/lib/api-client";
+import { localeNames, type Locale } from "@/lib/i18n";
 import { CopyButton } from "./customer-ui";
 import { OperatorPanel } from "./operator-resources";
 import { Empty, ErrorPanel, Loading, Status, When, statusLabels } from "./shared";
@@ -79,6 +80,35 @@ const results = {
   unconfirmed: "结果待核实",
   queued: "排队中",
   scheduled: "已预约",
+  verified: "验证通过",
+  submitted: "任务已受理",
+  failed: "失败",
+  discovered: "已读取目录",
+  empty: "目录为空",
+  unauthorized: "供应商拒绝访问",
+  unsupported: "不支持目录接口",
+};
+
+const probeFailures: Record<string, string> = {
+  invalid_credential: "供应商密钥无效",
+  permission_denied: "供应商拒绝访问",
+  insufficient_credit: "供应商余额不足",
+  invalid_model: "模型或接口不存在",
+  invalid_request: "上游拒绝了请求参数",
+  rate_limited: "触发上游限流",
+  unsupported: "上游不支持该接口",
+  voice_unavailable: "没有可用的音色",
+  timeout: "上游请求超时",
+  network_error: "无法连接供应商",
+  upstream_error: "上游服务异常",
+  http_error: "上游请求失败",
+  invalid_response: "无法识别上游响应",
+  directory_limit: "模型目录超出读取上限",
+};
+const requestScopes: Record<string, string> = {
+  self: "本经营空间",
+  platform: "全部经营空间",
+  subject: "指定经营方",
 };
 
 const fields: Record<string, string> = {
@@ -89,6 +119,14 @@ const fields: Record<string, string> = {
   expected_version: "原版本",
   effective_at: "生效时间",
   error_code: "失败原因",
+  http_status: "上游 HTTP 状态码",
+  candidate_id: "候选模型 ID",
+  operation: "调用能力",
+  checked_at: "验证时间",
+  discovery_status: "目录读取结果",
+  request_scope: "调用明细范围",
+  subject_id: "经营方编号",
+  locale: "文件语言",
   count: "记录数",
   quantity: "发放数量",
   currency: "币种",
@@ -142,7 +180,11 @@ function Changes({ summary }: { summary: Activity["summary"] }) {
     if (typeof value === "boolean") return t(value ? "是" : "否");
     if (field.endsWith("_at") && typeof value === "string") return <When value={value} seconds />;
     if (Array.isArray(value)) return value.join(" · ");
-    if (typeof value === "string" && ["status", "member_status", "before"].includes(field))
+    if (field === "locale" && typeof value === "string") return localeNames[value as Locale] || value;
+    if (field === "request_scope" && typeof value === "string") return t(requestScopes[value] || value);
+    if (field === "error_code" && typeof value === "string" && probeFailures[value] && summary.connection_id)
+      return <>{t(probeFailures[value])} <code>{value}</code></>;
+    if (typeof value === "string" && ["status", "member_status", "before", "discovery_status"].includes(field))
       return t((results as Record<string, string>)[value] || statusLabels[value] || value);
     return String(value);
   }

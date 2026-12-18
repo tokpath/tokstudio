@@ -25,6 +25,13 @@ func (o Order) ReceiptDeadline() time.Time {
 	return o.ExpiresAt
 }
 
+func (o Order) receiptStart() time.Time {
+	if usdt.Supported(o.Snapshot.Quote.Provider) {
+		return o.CreatedAt
+	}
+	return o.CreatedAt.Truncate(time.Second)
+}
+
 // Only called with finalized token events from the chain reader. No payment
 // method, browser or management API can submit a chain transaction as proof.
 func (s *Service) recordDeposit(ctx context.Context, t *gorm.DB, w wallet, d usdt.Deposit) error {

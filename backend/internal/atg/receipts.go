@@ -139,7 +139,7 @@ func (s *Service) recordPaid(ctx context.Context, tx *gorm.DB, op, actor string,
 			p.ExceptionCode = "duplicate"
 		case o.Currency != p.Currency || o.Amount.Cmp(p.Amount) != 0:
 			p.ExceptionCode = "mismatch"
-		case p.PaidAt.Before(o.CreatedAt.Truncate(time.Second)):
+		case p.PaidAt.Before(o.receiptStart()):
 			p.ExceptionCode = "before_order"
 		case p.PaidAt.After(o.ReceiptDeadline()):
 			p.ExceptionCode = "late"
@@ -320,7 +320,7 @@ type SupplementImpact struct {
 func (p Payment) eligible(o Order) bool {
 	return p.ResolvedAt == nil && !p.Supplied && p.PaidAt != nil &&
 		(p.ExceptionCode == "closed" || p.ExceptionCode == "delivery_timeout") &&
-		!p.PaidAt.Before(o.CreatedAt.Truncate(time.Second)) && !p.PaidAt.After(o.ReceiptDeadline()) &&
+		!p.PaidAt.Before(o.receiptStart()) && !p.PaidAt.After(o.ReceiptDeadline()) &&
 		o.Currency == p.Currency && o.Amount.Cmp(p.Amount) == 0 && (o.ReceiptID == nil || *o.ReceiptID == p.ID) &&
 		o.CompletedAt == nil && o.CreditJournalID == nil && (o.Status == "closed" || o.Status == "expired")
 }

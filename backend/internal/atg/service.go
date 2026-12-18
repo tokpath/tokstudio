@@ -48,6 +48,7 @@ type Service struct {
 	Incentives   *incentives.Service
 	Rates        Rates
 	Gateways     map[string]Gateway
+	USDTAlert    func(ctx context.Context, operator, provider string) error
 	Secret       string
 }
 

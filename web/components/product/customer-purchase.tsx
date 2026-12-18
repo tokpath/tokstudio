@@ -97,7 +97,7 @@ function BuyForm({terms,opened}: {terms:Terms;opened:(order:Order)=>void}) {
           <ATGField label={unit==="quantity"?"购买数量":"付款金额"}><AmountInput unit={unit==="quantity"?"ATG":currency} value={amount} placeholder="0" onChange={e=>{change();setAmount(e.target.value);}}/></ATGField>
           <ATGField label="付款币种"><select className={fieldClass} value={currency} onChange={e=>{change();setCurrency(e.target.value);}}>{method.currencies.map(c=><option key={c}>{c}</option>)}</select></ATGField>
         </div>
-        {chain && <p className="text-sm leading-6 text-ink-secondary">{t("系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。请按订单显示的完整金额付款。")}</p>}
+        {chain && <p className="text-sm leading-6 text-ink-secondary">{t("请先确认钱包支持转账到小数点后 6 位。系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。")}</p>}
         {unit==="quantity"&&<div className="flex flex-wrap gap-2">{["100","1000","10000","50000"].map(v=>
           <Button key={v} type="button" size="sm" aria-pressed={amount===v} variant={amount===v?"default":"outline"} onClick={()=>{if(amount!==v){change();setAmount(v);}}}>{v} ATG</Button>)}</div>}
         {suggested && !terms.offers.some(item=>item.id===suggested) && <Notice>{t("链接中的活动当前不可参加。请核对折扣和应付金额后再下单。")}</Notice>}
@@ -192,7 +192,7 @@ function DepositInstructions({order}:{order:Order}) {
         <CopyButton label="复制地址" value={order.address}/>
       </div>
     </div>
-    <p className="leading-6">{t("仅使用 {network} 网络转入 USDT。二维码只含地址，请单笔足额转账，手续费另付，不要省略尾数。",{network:chain.network})}</p>
+    <p className="leading-6">{t("仅使用 {network} 网络转入 USDT。二维码只含地址，请保留全部 6 位小数，单笔足额到账，手续费另付。",{network:chain.network})}</p>
     <p className="leading-5 text-ink-secondary">{t("请在下单后 15 分钟内完成付款。")}{t("支付成功后自动到账，请勿重复付款。")}</p>
   </section>;
 }

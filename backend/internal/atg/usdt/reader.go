@@ -23,6 +23,10 @@ type Cursor struct {
 	Through  time.Time
 	Block    uint64
 	Recorded map[string]bool
+	// Until bounds a historical TRON review. Retry targets a single unresolved
+	// transaction or log, without advancing either wallet cursor.
+	Until time.Time
+	Retry *Proof
 }
 
 // Only recheck a recent window for index lag. A busy wallet reads the same
@@ -41,6 +45,20 @@ type Deposit struct {
 	Reference string
 	Amount    ledger.Decimal
 	PaidAt    time.Time // Block time, only after finality and successful execution.
+	Block     uint64
+}
+
+// A TRON receipt is read and committed as a unit; BSC logs are independent.
+func ProofKey(provider, reference string) string {
+	if provider == TRON && strings.Count(reference, ":") == 2 {
+		return reference[:strings.LastIndexByte(reference, ':')]
+	}
+	return reference
+}
+
+type Proof struct {
+	Reference string
+	Block     uint64
 }
 
 type Page struct {
@@ -48,7 +66,21 @@ type Page struct {
 	Block    uint64
 	More     bool
 	Partial  bool
+	Backoff  bool
 	Deposits []Deposit
+	Deferred []Proof
+}
+
+// A throttled or timed-out receipt must not discard the verified payments
+// before it. Resume the unfinished page after a pause, skipping the proof
+// that is now tracked independently.
+func (p *Page) deferProof(ctx context.Context, proof Proof, err error) bool {
+	p.Deferred = append(p.Deferred, proof)
+	if errors.Is(err, ErrThrottled) || ctx.Err() != nil {
+		p.Partial, p.Backoff = true, true
+		return true
+	}
+	return false
 }
 
 type Reader struct {
@@ -78,17 +110,26 @@ func (r *Reader) Read(ctx context.Context, provider, address string, c Cursor) (
 	if !ok || c.Started.IsZero() {
 		return Page{}, errors.New("USDT invalid scan scope")
 	}
+	var p Page
+	var err error
 	if provider == TRON {
-		return r.tron(ctx, a, c)
+		p, err = r.tron(ctx, a, c)
+	} else {
+		endpoint, e := url.Parse(r.bscURL)
+		if e != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil {
+			return Page{}, errors.New("USDT BSC requires an HTTPS RPC endpoint")
+		}
+		p, err = r.bsc(ctx, strings.ToLower(a[2:]), c)
 	}
-	endpoint, err := url.Parse(r.bscURL)
-	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil {
-		return Page{}, errors.New("USDT BSC requires an HTTPS RPC endpoint")
+	if err == nil && c.Retry != nil && (len(p.Deferred) != 0 || len(p.Deposits) == 0) {
+		return Page{}, errProof
 	}
-	return r.bsc(ctx, strings.ToLower(a[2:]), c)
+	return p, err
 }
 
 var errProof = errors.New("USDT invalid or incomplete chain data")
+var errRange = errors.New("USDT node query range or result too large")
+var ErrThrottled = errors.New("USDT node rate limit")
 
 // Never forward secrets on redirects, log the URL (which may contain a node
 // credential), accept truncated JSON, or follow remote pagination URLs.
@@ -122,12 +163,21 @@ func (r *Reader) request(ctx context.Context, endpoint string, tron bool, in, ou
 		return errors.New("USDT network request failed")
 	}
 	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusRequestEntityTooLarge:
+		return errRange
+	case http.StatusTooManyRequests:
+		return ErrThrottled
+	}
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("USDT node HTTP %d", resp.StatusCode)
 	}
 	const limit = 8 << 20
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil || len(raw) > limit || json.Unmarshal(raw, out) != nil {
+	if len(raw) > limit {
+		return errRange
+	}
+	if err != nil || json.Unmarshal(raw, out) != nil {
 		return errProof
 	}
 	return nil

@@ -94,4 +94,14 @@ func TestPostgresOperationsUSDTStorefront(t *testing.T) {
 		}
 		store.ok(t, "receipt.resolve", gin.H{"receipt_id": exception["id"], "reason": "verified externally"})
 	}
+	// A chain outage can affect many transfers, but a single operator should
+	// only receive one in-app warning per network per UTC day.
+	for _, provider := range []string{usdt.TRON, usdt.TRON, usdt.BSC, usdt.BSC} {
+		opsCheck(t, f.a.ATG.USDTAlert(t.Context(), store.space, provider))
+	}
+	var refs []string
+	opsCheck(t, f.a.DB.Table("operations_notifications").Where("operator_id=? AND business_key LIKE 'risk:usdt:%'", store.space).Order("reference").Pluck("reference", &refs).Error)
+	if len(refs) != 2 || refs[0] != "atg:usdt_bep20" || refs[1] != "atg:usdt_trc20" {
+		t.Fatal("missing or duplicate USDT alerts", refs)
+	}
 }

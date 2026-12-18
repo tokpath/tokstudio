@@ -83,15 +83,16 @@ test("USDT checkout preserves the exact network and amount, hides payment at exp
   const address="0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359";
   const chain={id:"bsc",name:"USDT-BEP20",currencies:["USDT"],instructions:"",enabled:true,provider:"usdt_bep20"};
   const {order,attempts,quotes}=await customerAPI(page,false,[method,chain]);
-  const price={amount:"1.00231",currency:"USDT",quantity:"100.231",paid_atg:"100.231",tier_subtotal:"100.231",segments:[{quantity:"100.231",rate:"1",subtotal:"100.231"}]};
+  const price={amount:"1.002317",currency:"USDT",quantity:"100.2317",paid_atg:"100.2317",tier_subtotal:"100.2317",segments:[{quantity:"100.2317",rate:"1",subtotal:"100.2317"}]};
   Object.assign(order,{...price,address,verification_until:new Date(Date.now()+30*60000).toISOString(),
     quote:{...order.quote,...price,method_id:chain.id,method_name:chain.name,provider:chain.provider,
-      instructions:"",rate_source:"USDT",rate:"1",match_increment:"0.00231"}});
+      instructions:"",rate_source:"USDT",rate:"1",match_increment:"0.002317"}});
   await page.goto("/workspace/buy");
   await page.getByLabel("付款方式").selectOption(chain.id);
   await expect(page.getByLabel("付款币种")).toHaveValue("USDT");
   await page.getByLabel(/^购买数量/).fill("100");
   await expect(page.getByText("已计入的识别尾数")).toBeVisible();
+  await expect(page.getByText(/钱包支持转账到小数点后 6 位/)).toBeVisible();
   await expect(page.getByText(address)).toHaveCount(0);
   await page.getByRole("button",{name:"确认下单"}).click();
   await page.getByRole("button",{name:"重试本次操作",exact:true}).click();
@@ -99,14 +100,15 @@ test("USDT checkout preserves the exact network and amount, hides payment at exp
   expect(attempts[0]).toEqual(attempts[1]);
   const panel=page.getByRole("dialog");
   await expect(panel.getByRole("heading",{name:"BNB Smart Chain (BEP20)"})).toBeVisible();
-  await expect(panel.getByText("1.002310 USDT",{exact:true})).toBeVisible();
+  await expect(panel.locator('strong[dir="ltr"]').filter({hasText:"1.002317 USDT"})).toBeVisible();
+  await expect(panel.getByText(/保留全部 6 位小数，单笔足额到账，手续费另付/)).toBeVisible();
   await expect(panel.locator("svg title").filter({hasText:"收款地址二维码"})).toHaveCount(1);
   await expect(panel.getByText(address)).toBeVisible();
   expect(await panel.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
   await expect.poll(()=>panel.evaluate(e=>e.getBoundingClientRect().right-window.innerWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({path:info.outputPath("mobile-usdt.png"),animations:"disabled"});
   await panel.getByRole("button",{name:"复制金额"}).click();
-  expect(await page.evaluate(()=>sessionStorage.getItem("copied"))).toBe("1.002310");
+  expect(await page.evaluate(()=>sessionStorage.getItem("copied"))).toBe("1.002317");
   await panel.getByRole("button",{name:"复制地址"}).click();
   expect(await page.evaluate(()=>sessionStorage.getItem("copied"))).toBe(address);
   Object.assign(order,{expires_at:new Date(Date.now()-1).toISOString(),status:"expired",delivery_status:"closed"});

@@ -430,7 +430,7 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 }
 ```
 
-每条网络最多一种收款方式。仅对应方式的 `currencies` 填 `["USDT"]`，顶层币种仍为线下收款与提现使用的三位代码。调整地址或停用只影响新单。`sales.quote` 传 `currency` 为 `USDT` 时按美元等值试算，不分配尾数。客户以确认订单时显示的六位小数金额单笔支付，尾数也计入购买价值。
+每条网络最多一种收款方式。仅对应方式的 `currencies` 填 `["USDT"]`，顶层币种仍为线下收款与提现使用的三位代码。调整地址或停用只影响新单。`sales.quote` 传 `currency` 为 `USDT` 时按美元等值试算，不分配尾数。客户需按订单显示的六位小数金额单笔足额支付，手续费另付，尾数也计入购买价值。同一网络和地址下，小数末四位在付款期限结束后再隔离 24 小时。
 
 USDT 由系统核实链上到账，无需调用 `receipt.register`。第 15 分钟关闭付款入口，第 30 分钟内的链上到账仍可自动补交付。`receipt.exceptions` 返回网络标识 `provider`、收款地址 `receiving_address` 和包含交易哈希及日志序号的 `reference`。当 `exception_code` 为 `unmatched`，`order_id` 为空字符串，核实后用 `receipt.resolve` 登记处理结果，不能直接补交付。
 

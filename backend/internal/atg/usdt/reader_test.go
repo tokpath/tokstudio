@@ -140,6 +140,8 @@ func TestBSCFinalizedOnlyWithExactTransfer(t *testing.T) {
 	when := time.Unix(1700000000, 0).UTC()
 	target := "0x" + strings.Repeat("0", 24) + addr
 	chain, status := "0x38", "0x1"
+	event := bscLog{Address: bscContract, BlockNumber: "0x2a", BlockHash: head, TransactionHash: hash, LogIndex: "0xa",
+		Topics: []string{"0x" + transferTopic, "0x" + strings.Repeat("2", 64), target}, Data: fmt.Sprintf("0x%064x", 1000312000000000001)}
 	r.http.Transport = mockNode(func(req *http.Request) any {
 		if req.Header.Get("TRON-PRO-API-KEY") != "" {
 			t.Fatal("cross-chain credential leak")
@@ -159,20 +161,18 @@ func TestBSCFinalizedOnlyWithExactTransfer(t *testing.T) {
 			if call.Params[0] != "finalized" {
 				t.Fatal(call.Params)
 			}
-			result = map[string]any{"number": "0x2a", "hash": head, "timestamp": hexNumber(uint64(when.Unix()))}
+			result = map[string]any{"number": "0x2a", "hash": head, "timestamp": hexNumber(uint64(when.Unix())), "milliTimestamp": hexNumber(uint64(when.UnixMilli()))}
 		case "eth_getLogs":
 			filter := call.Params[0].(map[string]any)
 			if filter["fromBlock"] != "0x29" || filter["toBlock"] != "0x2a" || filter["address"] != bscContract || filter["topics"].([]any)[2] != target {
 				t.Fatal(filter)
 			}
-			event := bscLog{Address: bscContract, BlockNumber: "0x2a", BlockHash: head, TransactionHash: hash, LogIndex: "0xa",
-				Topics: []string{"0x" + transferTopic, "0x" + strings.Repeat("2", 64), target}, Data: fmt.Sprintf("0x%064x", 1000312000000000001)}
 			removed, fake := event, event
 			removed.Removed = true
 			fake.Address = "0x" + strings.Repeat("4", 40)
 			result = []bscLog{removed, fake, event}
 		case "eth_getTransactionReceipt":
-			result = map[string]string{"blockHash": head, "status": status, "transactionHash": hash}
+			result = map[string]any{"blockHash": head, "status": status, "transactionHash": hash, "logs": []bscLog{event}}
 		default:
 			t.Fatal(call.Method)
 		}

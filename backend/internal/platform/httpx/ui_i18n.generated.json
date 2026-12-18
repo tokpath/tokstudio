@@ -1511,6 +1511,24 @@
     "Terlalu banyak permintaan. Cuba semula kemudian.",
     "มีคำขอมากเกินไป โปรดลองอีกครั้งภายหลัง"
   ],
+  "USDT-BEP20 到账核验延迟": [
+    "USDT-BEP20 到账核验延迟",
+    "USDT-BEP20 payment verification delayed",
+    "USDT-BEP20 の入金確認に遅れが生じています",
+    "Задержка проверки поступлений USDT-BEP20",
+    "USDT-BEP20 भुगतान के सत्यापन में देरी",
+    "Pengesahan bayaran USDT-BEP20 tertangguh",
+    "การตรวจสอบยอดรับ USDT-BEP20 ล่าช้า"
+  ],
+  "USDT-TRC20 到账核验延迟": [
+    "USDT-TRC20 到账核验延迟",
+    "USDT-TRC20 payment verification delayed",
+    "USDT-TRC20 の入金確認に遅れが生じています",
+    "Задержка проверки поступлений USDT-TRC20",
+    "USDT-TRC20 भुगतान के सत्यापन में देरी",
+    "Pengesahan bayaran USDT-TRC20 tertangguh",
+    "การตรวจสอบยอดรับ USDT-TRC20 ล่าช้า"
+  ],
   "Verify this Google configuration before enabling it.": [
     "请先验证 Google 配置后再启用。",
     "Verify this Google configuration before enabling it.",
@@ -3536,14 +3554,14 @@
     "Notis ini tidak memerlukan kelulusan platform. OEM kekal bertanggungjawab terhadap pelanggan dan saluran bawahannya.",
     "ประกาศนี้ไม่ต้องได้รับอนุมัติจากแพลตฟอร์ม OEM ยังคงรับผิดชอบต่อลูกค้าและช่องทางย่อยของตน"
   ],
-  "仅使用 {network} 网络转入 USDT。二维码只含地址，请单笔足额转账，手续费另付，不要省略尾数。": [
-    "仅使用 {network} 网络转入 USDT。二维码只含地址，请单笔足额转账，手续费另付，不要省略尾数。",
-    "Send USDT only over {network}. The QR code contains the address only. Send the exact amount in one transfer, including all decimals. Pay fees separately.",
-    "USDT は {network} だけで送金してください。QR コードにはアドレスのみが含まれます。端数を省かずに一度で全額を送り、手数料は別途お支払いください。",
-    "Отправьте USDT только через {network}. QR-код содержит только адрес. Переведите точную сумму одним платежом, сохранив все знаки после запятой. Комиссию оплатите отдельно.",
-    "USDT केवल {network} पर भेजें। QR कोड में केवल पता है। दशमलव के सभी अंकों सहित पूरी राशि एक बार में भेजें। शुल्क अलग से दें।",
-    "Hantar USDT melalui {network} sahaja. Kod QR hanya mengandungi alamat. Hantar amaun tepat dalam satu transaksi dengan semua tempat perpuluhan. Bayar fi secara berasingan.",
-    "ส่ง USDT ผ่าน {network} เท่านั้น คิวอาร์โค้ดมีเฉพาะที่อยู่ ให้ส่งยอดตรงทุกทศนิยมในครั้งเดียวและชำระค่าธรรมเนียมแยกต่างหาก"
+  "仅使用 {network} 网络转入 USDT。二维码只含地址，请保留全部 6 位小数，单笔足额到账，手续费另付。": [
+    "仅使用 {network} 网络转入 USDT。二维码只含地址，请保留全部 6 位小数，单笔足额到账，手续费另付。",
+    "Send USDT only on {network}. The QR code contains only the address. Send the exact amount with all 6 decimal places in one transfer. Pay fees separately.",
+    "USDT は {network} ネットワークでのみ送金してください。QRコードにはアドレスのみが含まれます。小数点以下6桁をすべて入力し、全額を一度に送金してください。手数料は別途お支払いください。",
+    "Отправляйте USDT только в сети {network}. QR-код содержит только адрес. Переведите точную сумму одним платежом, указав все 6 знаков после запятой. Комиссию оплатите отдельно.",
+    "USDT केवल {network} नेटवर्क पर भेजें। QR कोड में सिर्फ़ पता है। दशमलव के बाद सभी 6 अंकों सहित पूरी रकम एक बार में भेजें। शुल्क अलग से दें।",
+    "Hantar USDT melalui rangkaian {network} sahaja. Kod QR hanya mengandungi alamat. Hantar jumlah tepat dengan kesemua 6 tempat perpuluhan dalam satu pindahan. Bayar fi secara berasingan.",
+    "โอน USDT ผ่านเครือข่าย {network} เท่านั้น รหัส QR มีเพียงที่อยู่ โปรดโอนยอดเต็มตรงตามที่ระบุพร้อมทศนิยมทั้ง 6 ตำแหน่งในครั้งเดียว และชำระค่าธรรมเนียมแยกต่างหาก"
   ],
   "仅发站内信": [
     "仅发站内信",
@@ -24695,15 +24713,6 @@
     "Sistem",
     "ระบบ"
   ],
-  "系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。请按订单显示的完整金额付款。": [
-    "系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。请按订单显示的完整金额付款。",
-    "We add less than 0.01 USDT to match your payment and convert the full amount to ATG. Pay the exact amount shown in the order.",
-    "照合のため 0.01 USDT 未満の端数を加算し、全額を ATG に交換します。注文に表示された金額どおりにお支払いください。",
-    "Для сверки добавляется менее 0,01 USDT. Вся сумма пересчитывается в ATG. Переведите точную сумму из заказа.",
-    "भुगतान की पहचान के लिए 0.01 USDT से कम जोड़ा जाता है। पूरी राशि ATG में बदली जाएगी। ऑर्डर में दिखाई गई सटीक राशि भेजें।",
-    "Kami menambah kurang daripada 0.01 USDT untuk memadankan bayaran dan menukar jumlah penuh kepada ATG. Bayar amaun tepat yang tertera pada pesanan.",
-    "ระบบจะเพิ่มเศษน้อยกว่า 0.01 USDT เพื่อจับคู่ยอดชำระ และแปลงยอดทั้งหมดเป็น ATG กรุณาชำระตามยอดที่แสดงในคำสั่งซื้อให้ตรงทุกหลัก"
-  ],
   "系统暂时无法安排变更通知，请稍后重试；当前有效配置不变。": [
     "系统暂时无法安排变更通知，请稍后重试；当前有效配置不变。",
     "Change notices cannot be scheduled right now. Try again later; current settings remain effective.",
@@ -27331,6 +27340,15 @@
     "पुष्टि करें कि मीडिया सत्यापन पर आपूर्तिकर्ता शुल्क ले सकता है।",
     "Sahkan bahawa pembekal mungkin mengenakan caj untuk pengesahan media.",
     "ยืนยันว่าซัพพลายเออร์อาจเรียกเก็บค่าบริการสำหรับการตรวจสอบสื่อ"
+  ],
+  "请先确认钱包支持转账到小数点后 6 位。系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。": [
+    "请先确认钱包支持转账到小数点后 6 位。系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。",
+    "Check that your wallet supports 6 decimal places. We add less than 0.01 USDT to identify the payment and convert the full amount to ATG.",
+    "小数点以下6桁で送金できるウォレットをご利用ください。入金の照合用に0.01 USDT未満の端数を加え、全額をATGに交換します。",
+    "Убедитесь, что кошелёк поддерживает 6 знаков после запятой. Для сверки платежа мы добавляем менее 0,01 USDT и переводим всю сумму в ATG.",
+    "पक्का करें कि आपका वॉलेट दशमलव के बाद 6 अंकों तक ट्रांसफ़र कर सकता है। भुगतान पहचानने के लिए 0.01 USDT से कम राशि जोड़ी जाती है और पूरी रकम ATG में बदली जाती है।",
+    "Pastikan dompet anda menyokong pindahan dengan 6 tempat perpuluhan. Kami menambah kurang daripada 0.01 USDT untuk mengenal pasti bayaran dan menukar jumlah penuh kepada ATG.",
+    "โปรดตรวจสอบว่ากระเป๋าของคุณรองรับการโอนทศนิยม 6 ตำแหน่ง ระบบจะเพิ่มยอดไม่ถึง 0.01 USDT เพื่อระบุรายการและแปลงยอดทั้งหมดเป็น ATG"
   ],
   "请先补齐模型及各层有效价格，系统才能核实采购与履约责任。": [
     "请先补齐模型及各层有效价格，系统才能核实采购与履约责任。",
@@ -30985,6 +31003,15 @@
     "आंशिक / अनुमानित / अमापित",
     "Separa / anggaran / tidak diukur",
     "บางส่วน / ประมาณการ / วัดไม่ได้"
+  ],
+  "部分转账多次核验未成功，系统会继续重试。请对照钱包入账和订单记录，提醒已付款客户不要重复转账。": [
+    "部分转账多次核验未成功，系统会继续重试。请对照钱包入账和订单记录，提醒已付款客户不要重复转账。",
+    "Some transfers could not be verified after several attempts. We will keep retrying. Compare wallet deposits with orders and remind customers who have paid not to send another transfer.",
+    "複数回の確認でも一部の送金を確認できませんでした。自動で再試行します。ウォレットの入金と注文履歴を照合し、支払い済みのお客様には再送金しないようお伝えください。",
+    "Некоторые переводы не удалось подтвердить за несколько попыток. Проверка продолжится автоматически. Сверьте поступления в кошелёк с заказами и попросите уже оплативших клиентов не отправлять деньги повторно.",
+    "कई प्रयासों के बाद भी कुछ ट्रांसफ़र सत्यापित नहीं हो सके। सिस्टम फिर से कोशिश करेगा। वॉलेट में मिली रकम का मिलान ऑर्डर से करें और भुगतान कर चुके ग्राहकों से दोबारा पैसे न भेजने को कहें।",
+    "Sesetengah pindahan masih belum disahkan selepas beberapa percubaan. Sistem akan mencuba lagi. Semak penerimaan dalam dompet dengan pesanan dan ingatkan pelanggan yang telah membayar agar tidak membuat pindahan semula.",
+    "ยังตรวจสอบบางรายการไม่ได้หลังจากลองหลายครั้ง ระบบจะลองอีกครั้ง โปรดเทียบยอดเงินเข้าในกระเป๋ากับคำสั่งซื้อ และแจ้งลูกค้าที่ชำระแล้วว่าอย่าโอนซ้ำ"
   ],
   "配置": [
     "配置",

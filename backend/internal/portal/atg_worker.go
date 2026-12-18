@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tokpath/tokstudio/backend/internal/atg"
+	"github.com/tokpath/tokstudio/backend/internal/atg/usdt"
 	"github.com/tokpath/tokstudio/backend/internal/operations"
 	"gorm.io/gorm"
 )
@@ -43,23 +44,45 @@ func (a *Application) runATGOrders(ctx context.Context, wake <-chan struct{}, re
 
 func (a *Application) stockAlerts(ctx context.Context) error {
 	return a.ATG.CheckStock(ctx, func(tx *gorm.DB, stock atg.Stock) error {
-		var recipients []string
-		if err := tx.Table("organization_staff_memberships m").Joins("JOIN portal_staff p ON p.id=m.staff_id AND p.status='active'").
-			Where("m.operator_id=? AND m.status='active' AND m.role IN ('owner','finance','operations')", stock.OperatorID).Pluck("m.staff_id", &recipients).Error; err != nil {
-			return err
-		}
 		key := "risk:atg-stock:" + uuid.NewString()
 		text := "可售 ATG 已用完。请联系上级补货。已发放的 ATG 仍可调用模型。"
 		if stock.Available.Sign() > 0 {
 			text = "按近期实际出库量计算，当前可售 ATG 不足七天。请及时补货。"
 		}
-		for _, staff := range recipients {
-			if _, err := a.Operations.Emit(ctx, tx, operations.Notification{BusinessKey: key, OperatorID: stock.OperatorID, RecipientID: staff, Category: "mandatory", Severity: "warning", Title: "ATG 库存不足", Body: text, Reference: "atg:inventory"}); err != nil {
-				return err
-			}
-		}
-		return nil
+		return a.emitATGAlert(ctx, tx, operations.Notification{BusinessKey: key, OperatorID: stock.OperatorID, Title: "ATG 库存不足", Body: text, Reference: "atg:inventory"})
 	})
+}
+
+func (a *Application) usdtAlert(ctx context.Context, operator, provider string) error {
+	title := "USDT-TRC20 到账核验延迟"
+	if provider == usdt.BSC {
+		title = "USDT-BEP20 到账核验延迟"
+	}
+	// One in-app notice per network, operator and UTC day, even during
+	// an outage affecting multiple wallets or transactions.
+	return a.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return a.emitATGAlert(ctx, tx, operations.Notification{
+			BusinessKey: "risk:usdt:" + provider + ":" + time.Now().UTC().Format(time.DateOnly),
+			OperatorID:  operator, Title: title, Reference: "atg:" + provider,
+			Body: "部分转账多次核验未成功，系统会继续重试。请对照钱包入账和订单记录，提醒已付款客户不要重复转账。",
+		})
+	})
+}
+
+func (a *Application) emitATGAlert(ctx context.Context, tx *gorm.DB, notice operations.Notification) error {
+	var recipients []string
+	if err := tx.Table("organization_staff_memberships m").Joins("JOIN portal_staff p ON p.id=m.staff_id AND p.status='active'").
+		Where("m.operator_id=? AND m.status='active' AND m.role IN ('owner','finance','operations')", notice.OperatorID).Pluck("m.staff_id", &recipients).Error; err != nil {
+		return err
+	}
+	notice.Category, notice.Severity = "mandatory", "warning"
+	for _, staff := range recipients {
+		notice.RecipientID = staff
+		if _, err := a.Operations.Emit(ctx, tx, notice); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Coalesce bursts of grants and reservations. In steady state the threshold

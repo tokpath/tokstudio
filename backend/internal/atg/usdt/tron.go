@@ -43,18 +43,32 @@ func (r *Reader) tron(ctx context.Context, address string, c Cursor) (Page, erro
 		return Page{}, errProof
 	}
 	latest := time.UnixMilli(head.Header.Raw.Timestamp).UTC()
+	to, _ := tronHex(address)
+	if c.Retry != nil {
+		id := strings.TrimPrefix(c.Retry.Reference, "trc20:")
+		if !hexWord(id) {
+			return Page{}, errProof
+		}
+		deposits, err := r.tronReceipt(ctx, id, to)
+		return Page{Through: latest, Deposits: deposits}, err
+	}
 	// The account index can lag the solidified node. Re-read the overlap after a
 	// reconnect too. The event key uses the index in the full receipt, never the
 	// address API's page or position (a single transfer batch can pay many users).
 	from := c.Since()
 	until := from.Add(6 * time.Hour)
+	if !c.Until.IsZero() {
+		// A bounded review has its own fixed time window. Do not move or
+		// rewind the live scan to compensate for index lag.
+		until = c.Until
+	}
 	if latest.Before(until) {
 		until = latest
 	}
 	if until.Before(c.Through) {
 		return Page{}, errProof
 	}
-	page := Page{Through: until, More: until.Before(latest)}
+	page := Page{Through: until, More: c.Until.IsZero() && until.Before(latest)}
 	if until.Before(from) {
 		return page, nil
 	}
@@ -64,7 +78,6 @@ func (r *Reader) tron(ctx context.Context, address string, c Cursor) (Page, erro
 		"min_timestamp": {strconv.FormatInt(from.UnixMilli(), 10)},
 		"max_timestamp": {strconv.FormatInt(until.UnixMilli(), 10)},
 	}
-	to, _ := tronHex(address)
 	seen := map[string]bool{}
 	for {
 		var rows tronTransfers
@@ -87,13 +100,16 @@ func (r *Reader) tron(ctx context.Context, address string, c Cursor) (Page, erro
 				return Page{}, errProof
 			}
 			seen[id] = true
-			if len(page.Deposits) >= proofBatch {
+			if len(page.Deposits)+len(page.Deferred) >= proofBatch {
 				page.Partial = true
 				return page, nil
 			}
 			deposits, err := r.tronReceipt(ctx, id, to)
-			if err != nil {
-				return Page{}, err
+			if err != nil || len(deposits) == 0 {
+				if page.deferProof(ctx, Proof{Reference: "trc20:" + id}, err) {
+					return page, nil
+				}
+				continue
 			}
 			for _, d := range deposits {
 				if !d.PaidAt.Before(c.Started) && !d.PaidAt.After(until) {

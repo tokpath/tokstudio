@@ -60,6 +60,10 @@ func (a *Application) saleTerms(c *gin.Context) {
 		return
 	}
 	methods := a.ATG.EnabledMethods(settings)
+	// Only an accepted, still payable order exposes the receiving address.
+	for i := range methods {
+		methods[i].Address = ""
+	}
 	open := status.NewPurchase && len(methods) > 0
 	offers := []atg.Campaign{}
 	if open && status.Activity {
@@ -88,6 +92,9 @@ func (a *Application) quoteATG(c *gin.Context) {
 func purchaseView(o atg.Order) gin.H {
 	item := values(o)
 	item["quote"] = o.Snapshot.Quote
+	if o.Snapshot.Address != "" {
+		item["verification_until"] = o.ReceiptDeadline()
+	}
 	item["payment_status"] = "unpaid"
 	item["delivery_status"] = "waiting"
 	if o.ReceiptID != nil {
@@ -106,6 +113,9 @@ func purchaseView(o atg.Order) gin.H {
 		if time.Now().Before(o.ExpiresAt) {
 			if o.ReceiptID == nil {
 				item["instructions"] = o.Snapshot.Instructions
+				if o.Snapshot.Address != "" {
+					item["address"] = o.Snapshot.Address
+				}
 			}
 		} else {
 			item["status"] = "expired"

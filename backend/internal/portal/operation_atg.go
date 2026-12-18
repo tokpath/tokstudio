@@ -109,6 +109,7 @@ func (o *operationCall) atgBusiness() (gin.H, error) {
 		view := func(v orderRow) gin.H {
 			r := orderView(v, true, o.spec.Method == "order.get" && o.may("receipt.exceptions"))
 			delete(r, "instructions")
+			delete(r, "address")
 			return r
 		}
 		if o.spec.Method == "order.list" {

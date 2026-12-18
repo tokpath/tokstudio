@@ -80,6 +80,7 @@ export function Pair({label, children}: {label:string; children:ReactNode}) {
 
 export function Conversion({value}:{value:{rate:string; currency:string; rate_date:string;rate_source?:string;fetched_at?:string|null;quoted_at?:string|null}}) {
   if (value.currency === "USD" || value.currency === "ATG") return null;
+  if (value.currency === "USDT") return <Pair label="汇率">1 USDT = 1 USD</Pair>;
   const reference = value.rate_source === "Frankfurter" || (!value.rate_source && !value.quoted_at);
   // A reference date is a calendar day, not midnight in the viewer's timezone.
   const day = value.rate_date.slice(0, 10);
@@ -102,6 +103,7 @@ export function QuoteDetails({quote}:{quote:Quote|z.infer<typeof TrialSchema>}) 
     </div>}
     {"campaign_name" in quote&&quote.campaign_name && <Pair label="活动让利">{quote.campaign_name} · −{percent(quote.concession)}%</Pair>}
     <Conversion value={quote}/>
+    {"match_increment" in quote && quote.match_increment && <Pair label="已计入的识别尾数"><Money value={quote.match_increment} unit="USDT" exact/></Pair>}
     <Pair label="有偿购买价值"><Money value={quote.paid_atg} exact/></Pair>
     <Pair label="到账额度"><span className="text-lg font-semibold text-brand-emphasis"><Money value={quote.quantity} exact/></span></Pair>
     <Pair label={t("应付金额")}><span className="text-xl font-semibold"><Money value={quote.amount} unit={quote.currency} exact/></span></Pair>

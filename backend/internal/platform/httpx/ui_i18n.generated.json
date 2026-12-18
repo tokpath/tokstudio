@@ -1889,6 +1889,15 @@
     "Salinan {name}",
     "สำเนาของ {name}"
   ],
+  "{network} 收款地址": [
+    "{network} 收款地址",
+    "{network} receiving address",
+    "{network} の受取アドレス",
+    "Адрес для получения в сети {network}",
+    "{network} पर प्राप्ति का पता",
+    "Alamat penerimaan {network}",
+    "ที่อยู่รับเงิน {network}"
+  ],
   "{operation}已受理": [
     "{operation}已受理",
     "{operation} accepted",
@@ -3527,6 +3536,15 @@
     "Notis ini tidak memerlukan kelulusan platform. OEM kekal bertanggungjawab terhadap pelanggan dan saluran bawahannya.",
     "ประกาศนี้ไม่ต้องได้รับอนุมัติจากแพลตฟอร์ม OEM ยังคงรับผิดชอบต่อลูกค้าและช่องทางย่อยของตน"
   ],
+  "仅使用 {network} 网络转入 USDT。二维码只含地址，请单笔足额转账，手续费另付，不要省略尾数。": [
+    "仅使用 {network} 网络转入 USDT。二维码只含地址，请单笔足额转账，手续费另付，不要省略尾数。",
+    "Send USDT only over {network}. The QR code contains the address only. Send the exact amount in one transfer, including all decimals. Pay fees separately.",
+    "USDT は {network} だけで送金してください。QR コードにはアドレスのみが含まれます。端数を省かずに一度で全額を送り、手数料は別途お支払いください。",
+    "Отправьте USDT только через {network}. QR-код содержит только адрес. Переведите точную сумму одним платежом, сохранив все знаки после запятой. Комиссию оплатите отдельно.",
+    "USDT केवल {network} पर भेजें। QR कोड में केवल पता है। दशमलव के सभी अंकों सहित पूरी राशि एक बार में भेजें। शुल्क अलग से दें।",
+    "Hantar USDT melalui {network} sahaja. Kod QR hanya mengandungi alamat. Hantar amaun tepat dalam satu transaksi dengan semua tempat perpuluhan. Bayar fi secara berasingan.",
+    "ส่ง USDT ผ่าน {network} เท่านั้น คิวอาร์โค้ดมีเฉพาะที่อยู่ ให้ส่งยอดตรงทุกทศนิยมในครั้งเดียวและชำระค่าธรรมเนียมแยกต่างหาก"
+  ],
   "仅发站内信": [
     "仅发站内信",
     "In-app only",
@@ -3562,6 +3580,15 @@
     "केवल संबंधित कारण या अतिरिक्त टिप्पणियाँ दर्ज करें। प्रमाण पहचानकर्ता आवश्यक नहीं है।",
     "Masukkan hanya sebab atau catatan tambahan yang berkaitan. Tiada pengecam bukti diperlukan.",
     "กรอกเฉพาะเหตุผลหรือหมายเหตุเพิ่มเติมที่เกี่ยวข้อง ไม่ต้องระบุรหัสหลักฐาน"
+  ],
+  "仅填写主网公开地址，请勿输入私钥或助记词。修改或停用不影响已下单的付款。": [
+    "仅填写主网公开地址，请勿输入私钥或助记词。修改或停用不影响已下单的付款。",
+    "Enter the public mainnet address only. Never enter a private key or seed phrase. Changing or disabling it leaves existing orders unchanged.",
+    "メインネットの公開アドレスだけを入力してください。秘密鍵やシードフレーズの入力は不要です。変更や無効化は既存の注文に影響しません。",
+    "Укажите только публичный адрес основной сети. Не вводите закрытый ключ или сид-фразу. Изменение или отключение адреса не затронет созданные заказы.",
+    "केवल मेननेट का सार्वजनिक पता दर्ज करें। निजी कुंजी या सीड वाक्यांश कभी न डालें। पता बदलने या बंद करने से पुराने ऑर्डर प्रभावित नहीं होंगे।",
+    "Masukkan alamat awam rangkaian utama sahaja. Jangan masukkan kunci peribadi atau frasa pemulihan. Perubahan atau penyahaktifan tidak menjejaskan pesanan sedia ada.",
+    "กรอกเฉพาะที่อยู่สาธารณะบนเครือข่ายหลัก ห้ามกรอกคีย์ส่วนตัวหรือวลีกู้คืน การเปลี่ยนหรือปิดใช้งานไม่กระทบคำสั่งซื้อเดิม"
   ],
   "仅展示模型请求的工具和参数，未执行工具。": [
     "仅展示模型请求的工具和参数，未执行工具。",
@@ -3823,6 +3850,15 @@
     "भुगतान अवधि",
     "Tempoh pembayaran",
     "ระยะเวลาชำระเงิน"
+  ],
+  "付款期限已过，请勿再转账。系统仍在核对到账，已付款请勿重复支付。": [
+    "付款期限已过，请勿再转账。系统仍在核对到账，已付款请勿重复支付。",
+    "The payment window has closed. We’re still checking for your transfer. Do not send another payment.",
+    "支払期限を過ぎました。引き続き入金を確認しています。追加の送金や再度のお支払いはお控えください。",
+    "Срок оплаты истёк. Мы продолжаем проверять поступления. Больше не переводите средства.",
+    "भुगतान का समय समाप्त हो गया है। हम अब भी प्राप्ति की जाँच कर रहे हैं। दोबारा भुगतान न करें।",
+    "Tempoh bayaran telah tamat. Kami masih menyemak penerimaan. Jangan hantar bayaran lagi.",
+    "หมดเวลาชำระแล้ว ระบบยังตรวจสอบยอดเข้าอยู่ กรุณาอย่าโอนเงินเพิ่มหรือชำระซ้ำ"
   ],
   "付款结果待核实": [
     "付款结果待核实",
@@ -10169,6 +10205,15 @@
     "Salin kod",
     "คัดลอกโค้ด"
   ],
+  "复制地址": [
+    "复制地址",
+    "Copy address",
+    "アドレスをコピー",
+    "Копировать адрес",
+    "पता कॉपी करें",
+    "Salin alamat",
+    "คัดลอกที่อยู่"
+  ],
   "复制失败，请选中文本手动复制。": [
     "复制失败，请选中文本手动复制。",
     "Copy failed. Select the text and copy it manually.",
@@ -10294,6 +10339,15 @@
     "आमंत्रण लिंक कॉपी करें",
     "Salin pautan jemputan",
     "คัดลอกลิงก์เชิญ"
+  ],
+  "复制金额": [
+    "复制金额",
+    "Copy amount",
+    "金額をコピー",
+    "Копировать сумму",
+    "राशि कॉपी करें",
+    "Salin amaun",
+    "คัดลอกจำนวนเงิน"
   ],
   "复核": [
     "复核",
@@ -13066,6 +13120,15 @@
     "हल हुआ",
     "Diselesaikan",
     "แก้ไขแล้ว"
+  ],
+  "已计入的识别尾数": [
+    "已计入的识别尾数",
+    "Matching amount included",
+    "照合用の加算額（内訳）",
+    "Добавлено для сверки",
+    "पहचान के लिए जोड़ी गई राशि",
+    "Amaun padanan yang disertakan",
+    "ส่วนเพิ่มเพื่อจับคู่ที่รวมแล้ว"
   ],
   "已记入异常收款，未发放 ATG。": [
     "已记入异常收款，未发放 ATG。",
@@ -17198,6 +17261,24 @@
     "Penerimaan diperuntukkan kepada pesanan",
     "จัดสรรเงินรับให้คำสั่งซื้อแล้ว"
   ],
+  "收款地址": [
+    "收款地址",
+    "Receiving address",
+    "受取アドレス",
+    "Адрес получателя",
+    "प्राप्ति का पता",
+    "Alamat penerimaan",
+    "ที่อยู่รับเงิน"
+  ],
+  "收款地址二维码": [
+    "收款地址二维码",
+    "Receiving address QR code",
+    "受取アドレスの QR コード",
+    "QR-код адреса получателя",
+    "प्राप्ति के पते का QR कोड",
+    "Kod QR alamat penerimaan",
+    "คิวอาร์โค้ดที่อยู่รับเงิน"
+  ],
   "收款手续费": [
     "收款手续费",
     "Collection fees",
@@ -17224,6 +17305,15 @@
     "भुगतान विधियाँ",
     "Kaedah pembayaran",
     "วิธีชำระเงิน"
+  ],
+  "收款方需到账": [
+    "收款方需到账",
+    "Exact amount to receive",
+    "必要な着金額",
+    "К зачислению получателю",
+    "प्राप्तकर्ता को मिलने वाली सटीक राशि",
+    "Amaun bersih yang mesti diterima",
+    "ยอดสุทธิที่ผู้รับต้องได้รับ"
   ],
   "收款时间": [
     "收款时间",
@@ -17269,6 +17359,15 @@
     "प्राप्ति आईडी",
     "ID penerimaan",
     "รหัสการรับเงิน"
+  ],
+  "收款网络": [
+    "收款网络",
+    "Network",
+    "受取ネットワーク",
+    "Сеть перевода",
+    "प्राप्ति नेटवर्क",
+    "Rangkaian penerimaan",
+    "เครือข่ายรับเงิน"
   ],
   "收款计价": [
     "收款计价",
@@ -18944,6 +19043,15 @@
     "Belum ditentukan",
     "ยังไม่ทราบผล"
   ],
+  "未匹配到订单": [
+    "未匹配到订单",
+    "No matching order",
+    "該当する注文なし",
+    "Заказ не найден",
+    "कोई मेल खाता ऑर्डर नहीं",
+    "Tiada pesanan sepadan",
+    "ไม่พบคำสั่งซื้อที่ตรงกัน"
+  ],
   "未单独设置的项目使用默认值。上传图片后，保存外观才会在网站生效。": [
     "未单独设置的项目使用默认值。上传图片后，保存外观才会在网站生效。",
     "Unset fields use defaults. Uploaded images take effect after you save the appearance.",
@@ -20419,6 +20527,15 @@
     "आपूर्ति की जाँच करें",
     "Semak bekalan",
     "ตรวจสอบการจัดสรร"
+  ],
+  "核对到账中": [
+    "核对到账中",
+    "Checking deposit",
+    "入金確認中",
+    "Проверяем поступление",
+    "भुगतान की जाँच जारी है",
+    "Menyemak penerimaan",
+    "กำลังตรวจสอบยอดเข้า"
   ],
   "核对原因与扣费": [
     "核对原因与扣费",
@@ -24578,6 +24695,15 @@
     "Sistem",
     "ระบบ"
   ],
+  "系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。请按订单显示的完整金额付款。": [
+    "系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。请按订单显示的完整金额付款。",
+    "We add less than 0.01 USDT to match your payment and convert the full amount to ATG. Pay the exact amount shown in the order.",
+    "照合のため 0.01 USDT 未満の端数を加算し、全額を ATG に交換します。注文に表示された金額どおりにお支払いください。",
+    "Для сверки добавляется менее 0,01 USDT. Вся сумма пересчитывается в ATG. Переведите точную сумму из заказа.",
+    "भुगतान की पहचान के लिए 0.01 USDT से कम जोड़ा जाता है। पूरी राशि ATG में बदली जाएगी। ऑर्डर में दिखाई गई सटीक राशि भेजें।",
+    "Kami menambah kurang daripada 0.01 USDT untuk memadankan bayaran dan menukar jumlah penuh kepada ATG. Bayar amaun tepat yang tertera pada pesanan.",
+    "ระบบจะเพิ่มเศษน้อยกว่า 0.01 USDT เพื่อจับคู่ยอดชำระ และแปลงยอดทั้งหมดเป็น ATG กรุณาชำระตามยอดที่แสดงในคำสั่งซื้อให้ตรงทุกหลัก"
+  ],
   "系统暂时无法安排变更通知，请稍后重试；当前有效配置不变。": [
     "系统暂时无法安排变更通知，请稍后重试；当前有效配置不变。",
     "Change notices cannot be scheduled right now. Try again later; current settings remain effective.",
@@ -24730,6 +24856,15 @@
     "ऑफ़लाइन समाधान हो गया",
     "Selesai di luar sistem",
     "จัดการนอกระบบแล้ว"
+  ],
+  "线下收款与提现使用三位币种代码，以逗号分隔。USDT 在下方单独添加。": [
+    "线下收款与提现使用三位币种代码，以逗号分隔。USDT 在下方单独添加。",
+    "For offline payments and withdrawals, separate three-letter currency codes with commas. Add USDT below.",
+    "オフライン入金と出金の通貨は英字3文字のコードをカンマで区切って指定します。USDT は下で別途追加してください。",
+    "Для ручных платежей и вывода укажите трёхбуквенные коды валют через запятую. Добавьте USDT отдельно ниже.",
+    "ऑफ़लाइन भुगतान और निकासी के लिए तीन अक्षरों वाले मुद्रा कोड कॉमा से अलग करें। USDT नीचे अलग से जोड़ें।",
+    "Untuk bayaran luar talian dan pengeluaran, pisahkan kod mata wang tiga huruf dengan koma. Tambah USDT secara berasingan di bawah.",
+    "ระบุรหัสสกุลเงิน 3 ตัวอักษรสำหรับการรับเงินแบบออฟไลน์และการถอนเงิน คั่นด้วยจุลภาค เพิ่ม USDT แยกต่างหากด้านล่าง"
   ],
   "线下转账": [
     "线下转账",
@@ -27449,6 +27584,15 @@
     "Semak rekod semasa dan bukti sokongan sebelum mengesahkan penyerahan.",
     "ตรวจสอบระเบียนปัจจุบันและหลักฐานประกอบก่อนยืนยันการส่ง"
   ],
+  "请核对收款网络和地址，确认地址有效且未绑定其他经营方。": [
+    "请核对收款网络和地址，确认地址有效且未绑定其他经营方。",
+    "Check the network and receiving address. Use a valid address that is not linked to another operator.",
+    "受取ネットワークとアドレスをご確認ください。他の事業者に紐付いていない有効なアドレスを使用してください。",
+    "Проверьте сеть и адрес получателя. Адрес должен быть действительным и не связанным с другим оператором.",
+    "प्राप्ति नेटवर्क और पता जाँचें। पता मान्य होना चाहिए और किसी अन्य ऑपरेटर से जुड़ा नहीं होना चाहिए।",
+    "Semak rangkaian dan alamat penerimaan. Gunakan alamat yang sah dan tidak dipautkan kepada pengendali lain.",
+    "ตรวจสอบเครือข่ายและที่อยู่รับเงิน โปรดใช้ที่อยู่ที่ถูกต้องและยังไม่ได้ผูกกับผู้ให้บริการรายอื่น"
+  ],
   "请核对这把密钥和删除影响。": [
     "请核对这把密钥和删除影响。",
     "Review the key and the impact of deleting it.",
@@ -29734,6 +29878,15 @@
     "यह निकासी अस्वीकार हुई और आरक्षण मुक्त कर दिया गया है।",
     "Pengeluaran ini ditolak dan jumlah yang ditahan telah dilepaskan.",
     "ปฏิเสธคำขอถอนเงินนี้แล้วและปล่อยยอดที่กันไว้แล้ว"
+  ],
+  "这笔收款未匹配到订单，无法补交付。请核实后登记处理结果。": [
+    "这笔收款未匹配到订单，无法补交付。请核实后登记处理结果。",
+    "This payment has no matching order and cannot be credited. Verify it and record the resolution.",
+    "この入金に一致する注文がないため、追加付与できません。入金を確認し、対応結果を記録してください。",
+    "Платёж не сопоставлен с заказом. Доначисление невозможно. Проверьте платёж и укажите результат обработки.",
+    "इस भुगतान से मेल खाने वाला कोई ऑर्डर नहीं मिला। अतिरिक्त क्रेडिट नहीं दिया जा सकता। जाँच करके समाधान दर्ज करें।",
+    "Tiada pesanan sepadan untuk bayaran ini. Kredit tidak boleh diberikan. Sahkan bayaran dan rekodkan penyelesaian.",
+    "ไม่พบคำสั่งซื้อที่ตรงกับยอดรับนี้ จึงไม่สามารถส่งมอบย้อนหลังได้ โปรดตรวจสอบและบันทึกผลการดำเนินการ"
   ],
   "这笔订单已经申请或完成开票。请查看原申请。": [
     "这笔订单已经申请或完成开票。请查看原申请。",

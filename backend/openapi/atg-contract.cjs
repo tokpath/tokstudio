@@ -1,6 +1,7 @@
 // ATG browser operations. Response objects come from the same Zod decoders as the UI.
 module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid, integer, timestamp, decimal, query}) {
  const currency={...str,pattern:'^[A-Z]{3}$', description:'Currency of this particular payment.'};
+ const checkoutCurrency={...str,pattern:'^([A-Z]{3}|USDT)$', description:'ISO currency or USDT for a network-specific checkout.'};
  const rate={...decimal,description:'Decimal fraction. 0.85 means 85% of the base amount.'};
  const quantity={...decimal,description:'Positive quantity in ATG. 100 ATG have a service value of USD 1.'};
  const customer='/v1/me/atg/', staff='/v1/operators/{operatorId}/atg/';
@@ -45,7 +46,7 @@ module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid
    read(customer,id,'Own '+label,schema,true);
    read(staff,id,'Operator '+label,schema,true);
  }
- const quote=obj({method_id:{...str,description:'Enabled method returned by terms.'},currency,quantity,amount:decimal,campaign_id:str},['currency']);
+ const quote=obj({method_id:{...str,description:'Enabled method returned by terms. Select the exact network when paying USDT.'},currency:checkoutCurrency,quantity,amount:decimal,campaign_id:str},['currency']);
  quote.oneOf=[{required:['quantity']},{required:['amount']}];
  add('post',customer+'quote','Preview by ATG quantity or payment amount. Valid for up to 120 seconds without reserving stock','ATGPreview',quote);
  add('post',customer+'orders','Reserve inventory including promised commissions for 15 minutes','ATGOrder',obj({token:str}));
@@ -66,11 +67,13 @@ module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid
  read(staff,'gifts','Permanent grants and compensation','ATGGift',true);
  read(staff,'exceptions','Unmatched, late or duplicate payment reports','ATGException',true);
  write('trial-price','Preview a proposed marginal discount without saving it or reserving stock','ATGTrial',obj({
-   currency,quantity,tiers:array(obj({after_atg:decimal,rate}))
+   currency:checkoutCurrency,quantity,tiers:array(obj({after_atg:decimal,rate}))
  }));
  write('settings','Edit sales terms and withdrawal minimum','ATGSettings',obj({
    version:integer,currencies:array(currency),withdrawal_minimum:decimal,tiers:array(obj({after_atg:decimal,rate})),
-   methods:array(obj({id:str,name:str,currencies:array(currency),instructions:str,provider:str,enabled:bool},['name','currencies','provider','enabled']))
+   methods:array(obj({id:str,name:str,currencies:array(checkoutCurrency),instructions:str,provider:str,enabled:bool,
+     address:{...str,description:'Public receiving address required only for usdt_trc20 or usdt_bep20. Use ["USDT"] for the method currencies.'}
+   },['name','currencies','provider','enabled']))
  },['currencies','methods','version']));
  write('policy','Update referral and commission policy','ATGPolicy',obj({
    expected_version:integer,threshold_atg:{...decimal,description:'Cumulative paid ATG value. Zero disables automatic qualification.'},

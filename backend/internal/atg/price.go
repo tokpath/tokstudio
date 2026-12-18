@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tokpath/tokstudio/backend/internal/atg/usdt"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"golang.org/x/text/currency"
@@ -56,9 +57,9 @@ func (s *Service) conversion(ctx context.Context, code, operator string, method 
 	if code == "" {
 		return Conversion{}, ErrInvalid
 	}
-	if code == "USD" {
+	if code == "USD" || code == "USDT" && (usdt.Supported(method.Provider) || operator == "") {
 		now := time.Now().UTC()
-		return Conversion{Currency: code, Rate: ledger.FromInt64(1), RateDate: now, RateSource: "USD", FetchedAt: now}, nil
+		return Conversion{Currency: code, Rate: ledger.FromInt64(1), RateDate: now, RateSource: code, FetchedAt: now}, nil
 	}
 	if code == "USDT" || code == "USDC" {
 		return Conversion{}, ErrRate
@@ -179,6 +180,9 @@ func (s *Service) SaveSettings(ctx context.Context, tx *gorm.DB, id, actor strin
 			return ErrConflict
 		}
 		if err = s.prepareMethods(&in, current); err != nil {
+			return err
+		}
+		if err = syncWallets(t, id, current.Methods, in.Methods); err != nil {
 			return err
 		}
 		in.OperatorID, in.UpdatedBy, in.UpdatedAt = id, actor, time.Now().UTC()

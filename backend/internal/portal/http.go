@@ -117,6 +117,10 @@ func handleError(c *gin.Context, err error) {
 	status, code, msg, retry := 500, "internal_error", "处理失败，请沿用本次操作编号重试", true
 	var resendTooSoon *verificationResendTooSoon
 	switch {
+	case errors.Is(err, atg.ErrWallet):
+		status, code, msg, retry = 400, "invalid_receiving_address", "请核对收款网络和地址，确认地址有效且未绑定其他经营方。", false
+	case errors.Is(err, atg.ErrUnmatched):
+		status, code, msg, retry = 409, "unmatched_receipt", "这笔收款未匹配到订单，无法补交付。请核实后登记处理结果。", false
 	case errors.Is(err, atg.ErrInvalid):
 		status, code, msg, retry = 400, "invalid_atg_input", "请检查币种、金额、ATG 数量和必填信息。", false
 	case errors.Is(err, atg.ErrStock):

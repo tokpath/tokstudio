@@ -6,6 +6,7 @@ import { OperatorSubjectPanel,OperatorWorkflowScreen } from "./operator-workflow
 import { ResourceCollection,ResourceScreen } from "./operator-resources";
 import { DataExportsScreen } from "./data-exports";
 import { TakeoversScreen } from "./takeovers";
+import { SalesSettings } from "./atg-inventory";
 import type { Entity,ResourcePage,Session } from "@/lib/contracts";
 
 let currentSession: Session;
@@ -15,6 +16,33 @@ function staff(permissions: string[], kind: "platform" | "oem" | "channel" = "oe
 function page(items: Entity[] = [], extra: Partial<ResourcePage> = {}): ResourcePage { return { search_supported: true, status_supported: true, title: "业务记录", description: "精确归属的原业务记录", items: items.map(item => ({...item,presentation:item.presentation || {title:item.id,labels:{}}})), columns: [{ key: "id", label: "编号", kind: "text" }], operations: [], row_operations: [], ...extra }; }
 function show(content: React.ReactNode) { const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return render(<QueryClientProvider client={cache}>{content}</QueryClientProvider>); }
 function response(data: unknown) { return new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } }); }
+
+it("saves one public receive address per USDT network while preserving bank and payout currencies",async()=>{
+  staff(["payments.manage"]);
+  const bank={id:"bank",name:"wire",currencies:["USD"],provider:"offline",instructions:"wire only",enabled:true};
+  const settings={version:5,currencies:["USD"],withdrawal_minimum:"50",tiers:[],methods:[bank]};
+  const saves:unknown[]=[];
+  vi.stubGlobal("fetch",async(url:string,init?:RequestInit)=>{
+    if(init?.method==="POST"&&String(url).endsWith("/settings")){
+      const input=JSON.parse(String(init.body));
+      saves.push(input);
+      return response({...input,version:6});
+    }
+    return response(settings);
+  });
+  show(<SalesSettings operatorID="operator-one"/>);
+  fireEvent.click(await screen.findByRole("button",{name:"USDT-TRC20"}));
+  fireEvent.click(screen.getByRole("button",{name:"USDT-BEP20"}));
+  expect(screen.queryByRole("button",{name:"USDT-TRC20"})).toBeNull();
+  const tron="TDp4x8kCJ6aHz8wnqZgkaVQAm2ajH1og3L",bsc="0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359";
+  fireEvent.change(screen.getByLabelText(/^TRON .*收款地址/),{target:{value:" "+tron+" "}});
+  fireEvent.change(screen.getByLabelText(/^BNB Smart Chain .*收款地址/),{target:{value:bsc}});
+  fireEvent.click(screen.getByRole("button",{name:"保存销售设置"}));
+  await waitFor(()=>expect(saves).toEqual([{...settings,methods:[bank,
+    {id:"",name:"USDT-TRC20",currencies:["USDT"],provider:"usdt_trc20",instructions:"",address:tron,enabled:true},
+    {id:"",name:"USDT-BEP20",currencies:["USDT"],provider:"usdt_bep20",instructions:"",address:bsc,enabled:true},
+  ]}]));
+});
 
 it("exports through one content/date form and retries uncertain submission without changing the request", async () => {
   staff(["reports.export"]);

@@ -70,6 +70,9 @@ func (s *Service) supplyStock(ctx context.Context, tx *gorm.DB, supplier organiz
 func (s *Service) Supply(ctx context.Context, tx *gorm.DB, seller, actor string, in SupplyInput) (Supply, error) {
 	var result Supply
 	in.Reference = strings.TrimSpace(in.Reference)
+	if usdtReference(in.Reference) {
+		return result, ErrInvalid
+	}
 	in.Currency = currencyCode(in.Currency)
 	if !validID(in.BuyerID) || in.Currency == "" || !positive(in.Amount) || fiat(in.Amount.Rat(), in.Currency, false).Cmp(in.Amount) != 0 || !positive(in.Quantity) || !required(in.Reference, 160) || !textOK(in.Note, 1000) {
 		return result, ErrInvalid

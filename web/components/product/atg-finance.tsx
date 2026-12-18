@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { compareDecimal } from "@/lib/decimal";
-import { ExceptionSchema,OrderSchema,ReceiptSchema,PayoutSchema,saleStatus,type Order,type Payout } from "@/lib/atg";
+import { ExceptionSchema,OrderSchema,ReceiptSchema,PayoutSchema,saleStatus,usdtNetwork,type Order,type Payout } from "@/lib/atg";
 import { ATGField,ATGPage,ATGRecord,Conversion,Done,Pair,QuoteDetails,RecordID,Segments,fieldClass,payoutLabels,saleLabels,paymentLabels,deliveryLabels,useATG } from "./atg-ui";
 import { CashFields,FactPanel,Party,PartyPicker,usePartyFilter,ReceiptFields,asText,atgScope,receipt } from "./atg-operator-shared";
 import { CustomerDrawer } from "./customer-drawer";
@@ -124,10 +124,13 @@ function ReceiptDrawer({operatorID,order:o,close,finance}:{operatorID:string;ord
 }
 
 type Exception = z.infer<typeof ExceptionSchema>;
-const exceptionLabels:Record<string,string>={closed:"关单后确认",delivery_timeout:"交付超时",mismatch:"金额或币种不符",duplicate:"重复付款",before_order:"付款早于下单",late:"逾期付款",legacy:"历史异常收款"};
+const exceptionLabels:Record<string,string>={closed:"关单后确认",delivery_timeout:"交付超时",mismatch:"金额或币种不符",duplicate:"重复付款",before_order:"付款早于下单",late:"逾期付款",unmatched:"未匹配到订单",legacy:"历史异常收款"};
 function ReceiptFact({row}:{row:Exception}){
   const {t}=useI18n();
+  const chain=usdtNetwork(row.provider);
   return <dl className="mt-4 border-t border-hairline py-3">
+    {chain && <Pair label="收款网络">{chain.network}</Pair>}
+    {row.receiving_address && <Pair label="收款地址"><code className="select-all break-all">{row.receiving_address}</code></Pair>}
     <Pair label="收款流水号">{row.reference}</Pair>
     <Pair label="实收金额"><Money value={row.amount} unit={row.currency} exact/></Pair>
     <Pair label="实际到账时间">{row.paid_at?<When value={row.paid_at} seconds/>:"—"}</Pair>
@@ -153,8 +156,8 @@ export function ReceiptExceptions({operatorID}:{operatorID:string}) {
       <ATGPage path={path+"/exceptions?status="+filter} schema={ExceptionSchema}>{rows=>
         <Table rows={rows} getID={r=>r.id} columns={[
           {label:"登记时间",cell:r=><When value={r.created_at}/>},
-          {label:"订单编号",cell:r=><Link className="text-brand-emphasis" href={`/manage/${operatorID}/orders?record=${r.order_id}`}>{r.order_id.slice(0,8)}…</Link>},
-          {label:"收款流水号",cell:r=>r.reference},
+          {label:"订单编号",cell:r=>r.order_id?<Link className="text-brand-emphasis" href={`/manage/${operatorID}/orders?record=${r.order_id}`}>{r.order_id.slice(0,8)}…</Link>:t("未匹配到订单")},
+          {label:"收款流水号",cell:r=><span className="block max-w-56 truncate" title={r.reference}>{r.reference}</span>},
           {label:"实收金额",cell:r=><Money value={r.amount} unit={r.currency} exact/>},
           {label:"状态",cell:r=>t(r.resolved_at?"已处理":"待处理")},
           {label:"操作",cell:r=><Button size="sm" variant="outline" onClick={()=>select(r.id)}>{t("详情")}</Button>}
@@ -175,7 +178,7 @@ function ExceptionDrawer({path,selected,close}:{path:string;selected:Exception;c
   const impact=selected.impact;
   const short=!!impact&&compareDecimal(impact.after,"0")<0;
   return <CustomerDrawer title={t("异常收款")} close={close} blocked={busy}>
-      <Pair label="订单编号"><RecordID value={selected.order_id}/></Pair>
+      {selected.order_id && <Pair label="订单编号"><RecordID value={selected.order_id}/></Pair>}
       <ReceiptFact row={selected}/>
       {!selected.resolved_at &&
         <form className="space-y-4" onSubmit={async e=>{

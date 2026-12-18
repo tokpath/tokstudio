@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/atg/usdt"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -21,10 +22,11 @@ type QuoteInput struct {
 	CampaignID string `json:"campaign_id"`
 }
 type Quote struct {
-	MethodID   string `json:"method_id"`
-	MethodName string `json:"method_name"`
-	Provider   string `json:"provider"`
-	PolicyID   string `json:"policy_id"`
+	MethodID       string `json:"method_id"`
+	MethodName     string `json:"method_name"`
+	MatchIncrement string `json:"match_increment,omitempty"`
+	Provider       string `json:"provider"`
+	PolicyID       string `json:"policy_id"`
 	Price
 	OperatorID      string    `json:"operator_id"`
 	CustomerID      string    `json:"customer_id"`
@@ -40,6 +42,7 @@ type Preview struct {
 	Instructions string `json:"instructions"`
 }
 type OrderSnapshot struct {
+	Address      string       `json:"address,omitempty"`
 	Quote        Quote        `json:"quote"`
 	PolicyID     string       `json:"policy_id"`
 	Commissions  []Commission `json:"commissions"`
@@ -122,6 +125,11 @@ func (s *Service) Preview(ctx context.Context, op, customer string, in QuoteInpu
 		expiry = c.EndsAt
 	}
 	q := Quote{MethodID: method.ID, MethodName: method.Name, Provider: method.Provider, PolicyID: policy.ID, Price: price, ValidUntil: expiry, OperatorID: op, CustomerID: customer, SettingsVersion: settings.Version, CampaignID: c.ID, CampaignVersion: c.Version, CampaignName: c.Name}
+	if usdt.Supported(method.Provider) {
+		if err = usdtPrice(t, method, settings.Tiers, &q); err != nil {
+			return Preview{}, err
+		}
+	}
 	token, err := s.sign(q)
 	return Preview{q, token, method.Instructions}, err
 }
@@ -196,7 +204,12 @@ func (s *Service) Accept(ctx context.Context, tx *gorm.DB, op, customer, busines
 		for _, entry := range commissions {
 			out.CommissionATG = out.CommissionATG.Add(entry.Amount)
 		}
-		out.Snapshot = OrderSnapshot{Quote: q, PolicyID: policy.ID, Commissions: commissions, Instructions: method.Instructions}
+		out.Snapshot = OrderSnapshot{Quote: q, PolicyID: policy.ID, Commissions: commissions, Instructions: method.Instructions, Address: method.Address}
+		if usdt.Supported(method.Provider) {
+			if err = reserveUSDT(t, out); err != nil {
+				return err
+			}
+		}
 		hold, err := s.Ledger.ReserveStock(ctx, t, op, "order:"+out.ID, out.Quantity.Add(out.CommissionATG), out.ExpiresAt)
 		if err != nil {
 			return stockError(err)
@@ -227,6 +240,17 @@ func (s *Service) closeLocked(ctx context.Context, t *gorm.DB, o *Order, at time
 	if o.ReceiptID != nil {
 		if err := t.Model(&Payment{}).Where("id=? AND order_id=? AND exception_code=''", *o.ReceiptID, o.ID).Update("exception_code", "delivery_timeout").Error; err != nil {
 			return err
+		}
+		if usdt.Supported(o.Snapshot.Quote.Provider) {
+			var p Payment
+			if err := t.Take(&p, "id=? AND order_id=?", *o.ReceiptID, o.ID).Error; err != nil {
+				return err
+			}
+			if p.eligible(*o) {
+				if err := s.autoSupplement(ctx, t, o, &p, at); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return t.Save(o).Error

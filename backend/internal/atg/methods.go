@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/atg/usdt"
 )
 
 // Methods are ordered by their position. No credential, endpoint or
@@ -16,6 +17,7 @@ type PaymentMethod struct {
 	Currencies   []string `json:"currencies"`
 	Instructions string   `json:"instructions"`
 	Provider     string   `json:"provider"`
+	Address      string   `json:"address,omitempty"`
 	Enabled      bool     `json:"enabled"`
 }
 
@@ -47,13 +49,26 @@ func (s *Service) prepareMethods(in *Settings, current Settings) error {
 		} else if known[m.ID] != m.Provider {
 			return ErrInvalid
 		}
-		if m.Provider != Offline && s.Gateways[m.Provider].Verify == nil && (m.Enabled || known[m.ID] == "") {
+		chain := usdt.Supported(m.Provider)
+		if chain {
+			var ok bool
+			m.Address, ok = usdt.Address(m.Provider, m.Address)
+			if !ok {
+				return ErrWallet
+			}
+			if len(m.Currencies) != 1 || m.Currencies[0] != "USDT" {
+				return ErrInvalid
+			}
+		} else if m.Address != "" || (m.Provider != Offline && s.Gateways[m.Provider].Verify == nil && (m.Enabled || known[m.ID] == "")) {
 			return ErrInvalid
 		}
 		for _, prev := range in.Methods[:i] {
-			if m.ID == prev.ID || strings.EqualFold(prev.Name, m.Name) {
+			if m.ID == prev.ID || strings.EqualFold(prev.Name, m.Name) || (chain && m.Provider == prev.Provider) {
 				return ErrInvalid
 			}
+		}
+		if chain {
+			continue
 		}
 		for j, c := range m.Currencies {
 			if !slices.Contains(in.Currencies, c) || slices.Contains(m.Currencies[:j], c) {
@@ -67,7 +82,7 @@ func (s *Service) prepareMethods(in *Settings, current Settings) error {
 func (s *Service) EnabledMethods(cfg Settings) []PaymentMethod {
 	out := []PaymentMethod{}
 	for _, m := range cfg.Methods {
-		if m.Enabled && (m.Provider == Offline || s.Gateways[m.Provider].Verify != nil) {
+		if m.Enabled && (m.Provider == Offline || usdt.Supported(m.Provider) || s.Gateways[m.Provider].Verify != nil) {
 			out = append(out, m)
 		}
 	}

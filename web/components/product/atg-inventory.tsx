@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { compareDecimal } from "@/lib/decimal";
-import { percent, ratio, TrialSchema,SettingsSchema, SupplySchema, type PaymentMethod, type Supply } from "@/lib/atg";
+import { percent, ratio, TrialSchema,SettingsSchema, SupplySchema, usdtNetwork, usdtNetworks, type PaymentMethod, type Supply } from "@/lib/atg";
 import { localDateTime } from "@/lib/date-time";
 import { ATGField, ATGPage, ATGRecord, AmountInput, Done, Pair,QuoteDetails, RecordID, fieldClass, useATG } from "./atg-ui";
 import { CashFields, FactPanel, Inventory, Party, PartyPicker, usePartyFilter, ReceiptFields, asText, atgScope, receipt } from "./atg-operator-shared";
@@ -168,7 +168,8 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
   function move(i:number,offset:number){
     setMethods(list=>{const next=list.slice();const [row]=next.splice(i,1);next.splice(i+offset,0,row);return next;});
   }
-  const invalid=methods.some(m=>!m.currencies.some(c=>currencies.includes(c)))||codes.toUpperCase().split(/[\s,，]+/).some(c=>c&&!currencies.includes(c));
+  const invalid=methods.some(m=>!usdtNetwork(m.provider)&&!m.currencies.some(c=>currencies.includes(c)))||codes.toUpperCase().split(/[\s,，]+/).some(c=>c&&!currencies.includes(c));
+  const trialCurrencies=methods.some(m=>usdtNetwork(m.provider))?[...currencies,"USDT"]:currencies;
   const [tiers,setTiers]=useState(()=>initial.tiers.map(v=>({after:v.after_atg,percent:percent(v.rate)})));
   const rows=tiers.map(v=>({after_atg:v.after,rate:ratio(v.percent)}));
   function submit(form: FormData) {
@@ -178,7 +179,7 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
     setError(false);
     if(invalid)return;
     void save.run({version:initial.version,tiers:rows,currencies,
-      methods:methods.map(m=>({...m,currencies:m.currencies.filter(c=>currencies.includes(c))})),withdrawal_minimum:asText(form,"withdrawal_minimum")});
+      methods:methods.map(m=>({...m,currencies:usdtNetwork(m.provider)?["USDT"]:m.currencies.filter(c=>currencies.includes(c))})),withdrawal_minimum:asText(form,"withdrawal_minimum")});
   }
   return <form onSubmit={e=>{e.preventDefault();submit(new FormData(e.currentTarget));}} className="space-y-5">
     <fieldset className="grid min-w-0 items-start gap-4 lg:grid-cols-2" disabled={save.busy||save.unresolved}>
@@ -192,11 +193,11 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
         </div>)}
         <Button type="button" variant="outline" disabled={tiers.length>=32} onClick={()=>setTiers([...tiers,{after:"",percent:""}])}><Plus/>{t("添加档位")}</Button>
         {error && <p role="alert" className="text-sm text-danger">{t("门槛须逐档递增，计价比例须逐档降低且介于 0% 和 100% 之间。")}</p>}
-        <TrialPrice path={path.replace(/settings$/,"trial-price")} currencies={currencies} tiers={rows}/>
+        <TrialPrice path={path.replace(/settings$/,"trial-price")} currencies={trialCurrencies} tiers={rows}/>
       </Card>
       <Card className="space-y-4">
         <h2 className="font-semibold">{t("收款与提现")}</h2>
-        <ATGField label="支持币种" hint={t("使用三位币种代码，以逗号分隔。")}>
+        <ATGField label="支持币种" hint={t("线下收款与提现使用三位币种代码，以逗号分隔。USDT 在下方单独添加。")}>
           <Input name="currencies" required className="uppercase" placeholder="CNY, USD, JPY" value={codes} onChange={e=>setCodes(e.target.value)}/>
         </ATGField>
         <ATGField label="最低提现额度"><AmountInput name="withdrawal_minimum" unit="ATG" defaultValue={initial.withdrawal_minimum}/></ATGField>
@@ -204,24 +205,38 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
       <Card className="space-y-3 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t("收款方式")}</h2>
-          <Button type="button" size="sm" variant="outline" disabled={methods.length>=30} onClick={()=>setMethods([...methods,{id:"",name:"",enabled:true,instructions:"",currencies,provider:"offline"}])}><Plus/>{t("添加线下方式")}</Button>
+          <div className="flex flex-wrap gap-2">
+            {usdtNetworks.filter(chain=>!methods.some(m=>m.provider===chain.provider)).map(chain=>
+              <Button key={chain.provider} type="button" size="sm" variant="outline" disabled={methods.length>=30}
+                onClick={()=>setMethods([...methods,{id:"",name:chain.name,enabled:true,instructions:"",provider:chain.provider,currencies:["USDT"],address:""}])}>
+                <Plus/>{chain.name}
+              </Button>)}
+            <Button type="button" size="sm" variant="outline" disabled={methods.length>=30} onClick={()=>setMethods([...methods,{id:"",name:"",enabled:true,instructions:"",currencies,provider:"offline"}])}><Plus/>{t("添加线下方式")}</Button>
+          </div>
         </div>
         {!methods.some(m=>m.enabled)&&<Notice>{t("没有启用的收款方式，客户无法新建购买订单。")}</Notice>}
-        {methods.map((m,i)=><div key={m.id||"draft-"+i} className="grid gap-3 border-t border-hairline py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        {methods.map((m,i)=>{
+          const chain=usdtNetwork(m.provider);
+          return <div key={m.id||m.provider+"-"+i} className="grid min-w-0 gap-3 border-t border-hairline py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <div className="grid gap-3">
             <ATGField label="方式名称"><Input value={m.name} required maxLength={80} onChange={e=>edit(i,{name:e.target.value})}/></ATGField>
-            <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="mb-2">{t("可用币种")}</legend>
+            {chain ? <div className="text-sm text-ink-secondary">{chain.network} · USDT</div> : <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="mb-2">{t("可用币种")}</legend>
               {currencies.map(c=><label key={c} className="inline-flex items-center gap-2"><input type="checkbox" checked={m.currencies.includes(c)} onChange={e=>edit(i,{currencies:e.target.checked?[...m.currencies,c]:m.currencies.filter(v=>v!==c)})}/>{c}</label>)}
-            </fieldset>
+            </fieldset>}
           </div>
-          <ATGField label="付款说明"><textarea name="instructions" maxLength={2000} className={fieldClass} rows={4} required={m.enabled&&m.provider==="offline"} value={m.instructions} onChange={e=>edit(i,{instructions:e.target.value})}/></ATGField>
+          {chain ? <ATGField label={t("{network} 收款地址",{network:chain.network})} hint={t("仅填写主网公开地址，请勿输入私钥或助记词。修改或停用不影响已下单的付款。")}>
+              <Input value={m.address||""} className="font-mono text-sm" required autoComplete="off" spellCheck={false}
+                autoCapitalize="none" placeholder={chain.prefix} pattern={chain.pattern}
+                onChange={e=>edit(i,{address:e.target.value.trim()})}/>
+            </ATGField> :
+            <ATGField label="付款说明"><textarea name="instructions" maxLength={2000} className={fieldClass} rows={4} required={m.enabled&&m.provider==="offline"} value={m.instructions} onChange={e=>edit(i,{instructions:e.target.value})}/></ATGField>}
           <div className="flex items-center gap-2 lg:col-span-2">
             <label className="mr-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={m.enabled} onChange={e=>edit(i,{enabled:e.target.checked})}/>{t("启用")}</label>
             <Button type="button" size="icon" variant="ghost" aria-label={t("上移")} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp/></Button>
             <Button type="button" size="icon" variant="ghost" aria-label={t("下移")} disabled={i===methods.length-1} onClick={()=>move(i,1)}><ArrowDown/></Button>
             {!m.id&&<Button type="button" size="icon" variant="ghost" aria-label={t("移除")} onClick={()=>setMethods(methods.filter((_,j)=>j!==i))}><Trash2/></Button>}
           </div>
-        </div>)}
+        </div>})}
         {invalid&&<p role="alert" className="text-sm text-danger">{t("请核对三位币种代码，并为每种收款方式至少选一个支持的币种。")}</p>}
       </Card>
     </fieldset>

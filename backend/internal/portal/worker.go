@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tokpath/tokstudio/backend/internal/atg/usdt"
 	"github.com/tokpath/tokstudio/backend/internal/jobs"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
@@ -398,6 +399,8 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 	pricingWake, atgWake, stockWake := make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	directoryWake := make(chan struct{}, 1)
 	confirmationWake := make(chan struct{}, 1)
+	tronWake, bscWake := make(chan struct{}, 1), make(chan struct{}, 1)
+	reader := usdt.New(a.Config.TronGridKey, a.Config.BSCURL)
 	generalQueues := a.generalWorkerQueues()
 	imageQueues := []workerQueue{{imageTaskQueue, "image_task", func(ctx context.Context, owner string) error {
 		return a.runPortalJobs(ctx, imageTaskQueue, owner, 1)
@@ -407,6 +410,8 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 	workers.Go(func() { a.runWorkerDiscovery(ctx, discoveryWake, report) })
 	workers.Go(func() { a.runATGOrders(ctx, atgWake, report) })
 	workers.Go(func() { a.runPaymentConfirmations(ctx, confirmationWake, report) })
+	workers.Go(func() { a.runUSDT(ctx, usdt.TRON, reader, tronWake, report) })
+	workers.Go(func() { a.runUSDT(ctx, usdt.BSC, reader, bscWake, report) })
 	workers.Go(func() { a.runStockAlerts(ctx, stockWake, report) })
 	workers.Go(func() {
 		pollWorker(ctx, 5*time.Second, time.Minute, func() bool {
@@ -421,6 +426,11 @@ func (a *Application) RunWorker(ctx context.Context, concurrency int, onError fu
 					signalWorker(atgWake)
 					signalWorker(confirmationWake)
 					signalWorker(stockWake)
+					signalWorker(tronWake)
+					signalWorker(bscWake)
+				case "atg_usdt":
+					signalWorker(tronWake)
+					signalWorker(bscWake)
 				case imageTaskQueue:
 					imageWake.send(name)
 				case "usage", "incentive_events", "registration_rewards":

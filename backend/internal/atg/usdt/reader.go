@@ -1,0 +1,155 @@
+package usdt
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/tokpath/tokstudio/backend/internal/ledger"
+	"golang.org/x/time/rate"
+)
+
+type Cursor struct {
+	Started  time.Time
+	Through  time.Time
+	Block    uint64
+	Recorded map[string]bool
+}
+
+// Only recheck a recent window for index lag. A busy wallet reads the same
+// window in batches until every transaction in it has a durable receipt.
+const proofBatch = 8
+
+func (c Cursor) Since() time.Time {
+	from := c.Through.Add(-5 * time.Minute)
+	if from.Before(c.Started) {
+		return c.Started
+	}
+	return from
+}
+
+type Deposit struct {
+	Reference string
+	Amount    ledger.Decimal
+	PaidAt    time.Time // Block time, only after finality and successful execution.
+}
+
+type Page struct {
+	Through  time.Time
+	Block    uint64
+	More     bool
+	Partial  bool
+	Deposits []Deposit
+}
+
+type Reader struct {
+	tronLimit *rate.Limiter
+	tronKey   string
+	bscURL    string
+	http      *http.Client
+}
+
+func New(tronKey, bscURL string) *Reader {
+	if bscURL == "" {
+		bscURL = "https://bsc-rpc.publicnode.com"
+	}
+	// Anonymous TronGrid access allows 300 credits/second. An account
+	// transfer page alone uses 200, so space requests across all wallets.
+	var limit *rate.Limiter
+	if tronKey == "" {
+		limit = rate.NewLimiter(rate.Every(1100*time.Millisecond), 1)
+	}
+	return &Reader{tronLimit: limit, tronKey: tronKey, bscURL: bscURL, http: &http.Client{
+		Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+}
+
+func (r *Reader) Read(ctx context.Context, provider, address string, c Cursor) (Page, error) {
+	a, ok := Address(provider, address)
+	if !ok || c.Started.IsZero() {
+		return Page{}, errors.New("USDT invalid scan scope")
+	}
+	if provider == TRON {
+		return r.tron(ctx, a, c)
+	}
+	endpoint, err := url.Parse(r.bscURL)
+	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil {
+		return Page{}, errors.New("USDT BSC requires an HTTPS RPC endpoint")
+	}
+	return r.bsc(ctx, strings.ToLower(a[2:]), c)
+}
+
+var errProof = errors.New("USDT invalid or incomplete chain data")
+
+// Never forward secrets on redirects, log the URL (which may contain a node
+// credential), accept truncated JSON, or follow remote pagination URLs.
+func (r *Reader) request(ctx context.Context, endpoint string, tron bool, in, out any) error {
+	var body io.Reader
+	verb := http.MethodGet
+	if in != nil {
+		raw, err := json.Marshal(in)
+		if err != nil {
+			return errProof
+		}
+		body, verb = bytes.NewReader(raw), http.MethodPost
+	}
+	req, err := http.NewRequestWithContext(ctx, verb, endpoint, body)
+	if err != nil {
+		return errProof
+	}
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if tron && r.tronKey != "" {
+		req.Header.Set("TRON-PRO-API-KEY", r.tronKey)
+	}
+	if tron && r.tronLimit != nil {
+		if err := r.tronLimit.Wait(ctx); err != nil {
+			return errors.New("USDT TRON rate limit")
+		}
+	}
+	resp, err := r.http.Do(req)
+	if err != nil {
+		return errors.New("USDT network request failed")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("USDT node HTTP %d", resp.StatusCode)
+	}
+	const limit = 8 << 20
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil || len(raw) > limit || json.Unmarshal(raw, out) != nil {
+		return errProof
+	}
+	return nil
+}
+
+func hexWord(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
+}
+
+// Both token contracts use the same Transfer(address,address,uint256) event.
+// A BEP-20 wei is significant. Never round a 7th decimal to the quoted 6.
+func eventAmount(topics []string, data, to string, decimals int) (ledger.Decimal, bool) {
+	if len(topics) != 3 || topics[0] != transferTopic || !hexWord(topics[1]) ||
+		topics[2] != strings.Repeat("0", 24)+to || topics[1] == topics[2] || !hexWord(data) {
+		return ledger.Zero(), false
+	}
+	raw, _ := new(big.Int).SetString(data, 16)
+	scale := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)
+	amount, remainder := ledger.Quantize(new(big.Rat).SetFrac(raw, scale))
+	return amount, remainder.Sign() == 0 && amount.Valid() && amount.Sign() > 0
+}

@@ -44,9 +44,9 @@ type CashMovement struct {
 // the final instant of its service period [starts_at,ends_at).
 const movements = `,raw_movements(operator_id,id,kind,source_id,reference,currency,amount,quantity,provider,starts_at,occurred_at,registered_at) AS NOT MATERIALIZED (
  SELECT r.operator_id,r.id::text,CASE WHEN r.exception_code='' OR r.supplied THEN 'sale' ELSE 'unmatched' END,
- r.order_id::text,r.reference,r.currency,r.amount,CASE WHEN o.receipt_id=r.id AND o.completed_at IS NOT NULL THEN o.quantity END,
+ coalesce(r.order_id,r.id)::text,r.reference,r.currency,r.amount,CASE WHEN o.receipt_id=r.id AND o.completed_at IS NOT NULL THEN o.quantity END,
  r.provider,NULL::timestamptz,r.paid_at,r.created_at
- FROM atg_receipts r JOIN atg_order_identities k ON k.id=r.order_id JOIN atg_orders o ON o.id=k.id AND o.created_at=k.created_at
+ FROM atg_receipts r LEFT JOIN atg_order_identities k ON k.id=r.order_id LEFT JOIN atg_orders o ON o.id=k.id AND o.created_at=k.created_at
  UNION ALL SELECT side.party,s.id::text,side.event,s.id::text,s.reference,s.currency,s.amount,s.quantity,NULL,NULL,s.received_at,s.created_at
  FROM atg_supplies s CROSS JOIN LATERAL (VALUES(s.supplier_id,'supply'),(s.buyer_id,'purchase')) side(party,event)
  UNION ALL SELECT side.party,s.id::text,side.event,s.id::text,s.reference,s.currency,-s.amount,-s.quantity,NULL,NULL,s.reversed_at,s.reversed_at

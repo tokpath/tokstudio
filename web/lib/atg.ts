@@ -8,7 +8,18 @@ const conversion = z.object({ currency: text, rate: Decimal, rate_date: text, ra
 const sale = { quantity: Decimal, amount: Decimal, paid_atg: Decimal };
 const tier = z.object({ after_atg: Decimal, rate: Decimal });
 const rules = z.object({ tiers: z.array(tier), currencies: z.array(text).min(1), withdrawal_minimum: Decimal });
-const MethodSchema = z.object({id:text,name:text,provider:text,currencies:z.array(text),instructions:text,enabled:z.boolean()});
+const MethodSchema = z.object({id:text,name:text,provider:text,currencies:z.array(text),instructions:text,enabled:z.boolean(),address:text.optional()});
+export const usdtNetworks = [
+  {provider:"usdt_trc20", name:"USDT-TRC20", network:"TRON (TRC20)", pattern:"T[1-9A-HJ-NP-Za-km-z]{33}", prefix:"T…"},
+  {provider:"usdt_bep20", name:"USDT-BEP20", network:"BNB Smart Chain (BEP20)", pattern:"0x[0-9a-fA-F]{40}", prefix:"0x…"},
+] as const;
+export function usdtNetwork(provider?:string) {
+  return usdtNetworks.find(item=>item.provider===provider);
+}
+export function checkoutUSDT(value:string) {
+  const [units,fraction=""]=value.split(".");
+  return units+"."+fraction.padEnd(6,"0");
+}
 export const SettingsSchema = rules.extend({ version: count, methods:z.array(MethodSchema) });
 export type PaymentMethod = z.infer<typeof MethodSchema>;
 export const PolicySchema = z.object({
@@ -27,10 +38,10 @@ export const TrialSchema = conversion.extend({
   ...sale, tier_subtotal: Decimal, concession: Decimal,
   segments: z.array(z.object({ quantity: Decimal, rate: Decimal, subtotal: Decimal }))
 });
-export const QuoteSchema = TrialSchema.extend({method_name:text, method_id:text, provider:text, valid_until: text,campaign_name: text.optional()});
+export const QuoteSchema = TrialSchema.extend({method_name:text, method_id:text, provider:text, valid_until: text,campaign_name: text.optional(),match_increment:Decimal.optional()});
 export const PreviewSchema = QuoteSchema.extend({ token: text, instructions: text });
 export const ExceptionSchema = record.extend({
-  order_id:text, reference:text, currency:text, amount:Decimal, note:text, provider:text, exception_code:text.optional(),
+  order_id:text, reference:text, currency:text, amount:Decimal, note:text, provider:text, exception_code:text.optional(),receiving_address:text.optional(),
   notified_at:text.optional(), paid_at:text.optional(), staff_id:text.optional(), resolved_at:text.optional(),
   resolved_by:text.optional(), resolution:text.optional(), supplied:z.boolean(),
   impact:z.object({quantity:Decimal,commission:Decimal,required:Decimal,available:Decimal,after:SignedDecimal}).optional()
@@ -39,7 +50,7 @@ export const OrderSchema = record.extend({
   ...sale, currency: text, customer_id: text, status: text, expires_at: text, completed_at: text.optional(),
   payment_status:text.optional(), delivery_status:text.optional(), has_exception:z.boolean().optional(),
   receipts:z.array(ExceptionSchema).optional(), paid_at:text.optional(), closed_at:text.optional(), delivery_error:text.optional(),
-  instructions: text.optional(), commission_atg: Decimal.optional(),
+  instructions: text.optional(), address:text.optional(), verification_until:text.optional(), commission_atg: Decimal.optional(),
   quote: QuoteSchema.optional()
 });
 export const HistoricalOrderSchema=record.extend({

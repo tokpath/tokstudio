@@ -1,9 +1,10 @@
 "use client";
 import { z } from "zod";
+import { QRCodeSVG } from "qrcode.react";
 import Link from "next/link";
 import { useEffect,useState } from "react";
 import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
-import { request,newActionKey } from "@/lib/api-client";
+import { request,newActionKey,APIError } from "@/lib/api-client";
 import { useProduct } from "./context";
 import { resourceViewerKey } from "./resource-page-query";
 import { ArrowRight, Clock3, ListFilter, RotateCw } from "lucide-react";
@@ -13,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import { useSearchParams } from "next/navigation";
 import { setListQuery } from "./list-location";
 import { HistoricalOrders } from "./atg-history";
-import { OrderSchema, PreviewSchema, TermsSchema, percent, saleStatus, type Terms, type Order } from "@/lib/atg";
+import { OrderSchema, PreviewSchema, TermsSchema, checkoutUSDT, percent, saleStatus, usdtNetwork, type Terms, type Order } from "@/lib/atg";
 import { ATGField, ATGPage, AmountInput, Pair, QuoteDetails, Segments, fieldClass, me, saleLabels, useATG, useCredits } from "./atg-ui";
 import { CustomerDrawer } from "./customer-drawer";
 import { useCustomerRecord } from "./customer-records";
@@ -57,6 +58,7 @@ function BuyForm({terms,opened}: {terms:Terms;opened:(order:Order)=>void}) {
   const [amount, setAmount] = useState("");
   const [methodID,setMethodID]=useState(terms.methods[0].id);
   const method=terms.methods.find(m=>m.id===methodID) ?? terms.methods[0];
+  const chain=usdtNetwork(method.provider);
   const [currency, setCurrency] = useState(method.currencies[0]);
   const [suggested]=useState(()=>typeof window==="undefined"?null:new URLSearchParams(window.location.search).get("campaign_id"));
   const [campaign,setCampaign]=useState(()=>terms.offers.find(item=>item.id===suggested)?.id||"");
@@ -77,24 +79,25 @@ function BuyForm({terms,opened}: {terms:Terms;opened:(order:Order)=>void}) {
   const locked = accept.busy || accept.unresolved;
   const quote = valid && body===ready ? preview.data : undefined;
   const now = useOrderDeadlineClock([quote?.valid_until]);
-  const expired = quote && now >= Date.parse(quote.valid_until);
+  const expired = quote && (now >= Date.parse(quote.valid_until) || (accept.error instanceof APIError && accept.error.code==="quote_expired"));
   function change() { setReady(""); accept.reset(); }
   async function submit() {
     const next = await accept.run({token:quote?.token});
     if (next) { opened(next); change(); setAmount(""); setCampaign(""); }
   }
   return <Card className="min-w-0">
-    <form className="space-y-5" onSubmit={e=>{e.preventDefault(); if (!locked&&valid) { if(body!==ready)setReady(body);else if(!preview.isFetching)void preview.refetch(); }}}>
+    <form className="space-y-5" onSubmit={e=>{e.preventDefault(); if (!locked&&valid) { if(body!==ready)setReady(body);else if(!preview.isFetching){accept.reset();void preview.refetch();} }}}>
       <fieldset className="grid min-w-0 gap-5" disabled={locked}>
         <Segments choices={[["quantity","按 ATG 数量"],["amount","按付款金额"]]} value={unit} change={v=>{ if (unit !== v) { change(); setAmount(""); setUnit(v); } }}/>
         <ATGField label="付款方式"><select className={fieldClass} value={method.id} onChange={e=>{
           const next=terms.methods.find(m=>m.id===e.target.value);
           if(next){change();setMethodID(next.id);if(!next.currencies.includes(currency))setCurrency(next.currencies[0]);}
-        }}>{terms.methods.map(m=><option key={m.id} value={m.id}>{m.name} · {m.currencies.join(" / ")}</option>)}</select></ATGField>
+        }}>{terms.methods.map(m=><option key={m.id} value={m.id}>{m.name} · {usdtNetwork(m.provider)?.network || m.currencies.join(" / ")}</option>)}</select></ATGField>
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(100px,0.45fr)] gap-3">
           <ATGField label={unit==="quantity"?"购买数量":"付款金额"}><AmountInput unit={unit==="quantity"?"ATG":currency} value={amount} placeholder="0" onChange={e=>{change();setAmount(e.target.value);}}/></ATGField>
           <ATGField label="付款币种"><select className={fieldClass} value={currency} onChange={e=>{change();setCurrency(e.target.value);}}>{method.currencies.map(c=><option key={c}>{c}</option>)}</select></ATGField>
         </div>
+        {chain && <p className="text-sm leading-6 text-ink-secondary">{t("系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。请按订单显示的完整金额付款。")}</p>}
         {unit==="quantity"&&<div className="flex flex-wrap gap-2">{["100","1000","10000","50000"].map(v=>
           <Button key={v} type="button" size="sm" aria-pressed={amount===v} variant={amount===v?"default":"outline"} onClick={()=>{if(amount!==v){change();setAmount(v);}}}>{v} ATG</Button>)}</div>}
         {suggested && !terms.offers.some(item=>item.id===suggested) && <Notice>{t("链接中的活动当前不可参加。请核对折扣和应付金额后再下单。")}</Notice>}
@@ -111,7 +114,7 @@ function BuyForm({terms,opened}: {terms:Terms;opened:(order:Order)=>void}) {
       <p className="mb-3 mt-1 flex items-center gap-2 text-xs text-ink-mute"><Clock3 size={14}/>{expired?t("报价已过期，请重新报价。"):t("报价有效至")}{!expired && <When value={quote.valid_until} seconds/>}</p>
       <p className="mb-4 text-sm leading-6 text-ink-secondary">{t("下单后请在 15 分钟内完成付款。ATG 到账后永久有效，不支持退款。")}</p>
       {!!accept.error && <ErrorPanel compact error={accept.error}/>}
-      {(!expired || accept.unresolved) && <Button className="w-full" disabled={accept.busy} onClick={submit}>{accept.unresolved?t("重试本次操作"):t("确认下单")}</Button>}
+      {(!expired || accept.unresolved) && <Button className="w-full" disabled={accept.busy||preview.isFetching} onClick={submit}>{accept.unresolved?t("重试本次操作"):t("确认下单")}</Button>}
     </div>}
   </Card>;
 }
@@ -137,17 +140,22 @@ export function CustomerOrders() {
 
 function OrderList({orders,view}:{orders:Order[];view:(id:string)=>void}) {
   const {t}=useI18n();
-  const now = useOrderDeadlineClock(orders.map(o=>o.status==="pending"?o.expires_at:null));
+  const now = useOrderDeadlineClock(orders.flatMap(o=>[o.status==="pending"?o.expires_at:null,o.verification_until]));
   if (!orders.length) return <Empty/>;
   return <div className="divide-y divide-hairline">
     {orders.map(o=><button key={o.id} onClick={()=>view(o.id)} className="grid w-full grid-cols-2 items-center gap-3 py-4 text-left text-sm hover:text-brand-emphasis sm:grid-cols-[minmax(120px,1.7fr)_1fr_1fr_1fr_auto]">
       <span className="min-w-0"><When value={o.created_at}/><span className="mt-1 block truncate font-mono text-xs text-ink-mute">{o.id}</span></span>
       <span className="text-right font-semibold sm:text-left"><Money value={o.quantity}/></span>
-      <Money value={o.amount} unit={o.currency}/>
+      <Money value={o.amount} unit={o.currency} exact={o.currency==="USDT"}/>
       <span className="text-right sm:text-left"><OrderState o={o} now={now}/></span>
       <span className="hidden items-center gap-2 text-brand-emphasis sm:flex">{t("详情")}<ArrowRight size={14}/></span>
     </button>)}
   </div>;
+}
+
+function checkingDeposit(o:Order,now:number) {
+  return !!o.verification_until && !o.completed_at && !o.has_exception && o.payment_status==="unpaid" &&
+    saleStatus(o,now)==="expired" && now < Date.parse(o.verification_until);
 }
 
 function OrderState({o,now}:{o:Order;now:number}) {
@@ -155,7 +163,38 @@ function OrderState({o,now}:{o:Order;now:number}) {
   if(o.delivery_status==="supplemented")return <span className="text-success">{t("已补交付")}</span>;
   if(!o.completed_at&&o.has_exception)return <span>{t("异常收款")}</span>;
   if(!o.completed_at&&o.payment_status==="paid")return <span>{t("交付中")}</span>;
+  if(checkingDeposit(o,now))return <span>{t("核对到账中")}</span>;
   return <Status value={saleStatus(o,now)} labels={saleLabels}/>;
+}
+
+function DepositInstructions({order}:{order:Order}) {
+  const {t}=useI18n();
+  const chain=usdtNetwork(order.quote?.provider);
+  if(!chain || !order.address)return null;
+  const amount=checkoutUSDT(order.amount);
+  return <section className="my-4 space-y-4 rounded-control border border-hairline p-4 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="font-semibold">{chain.network}</h3>
+      <span className="text-xs text-ink-secondary">{t("付款期限")} <When value={order.expires_at} seconds/></span>
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-brand-soft p-3">
+      <div className="min-w-0">
+        <p className="mb-1 text-xs text-ink-secondary">{t("收款方需到账")}</p>
+        <strong dir="ltr" className="select-all break-all font-mono text-xl tabular-nums">{amount} USDT</strong>
+      </div>
+      <CopyButton label="复制金额" value={amount}/>
+    </div>
+    <div className="flex flex-wrap items-center gap-4">
+      <QRCodeSVG value={order.address} size={152} level="M" marginSize={4} title={t("收款地址二维码")} className="mx-auto shrink-0 rounded-control"/>
+      <div className="min-w-0 flex-1 basis-44 space-y-2">
+        <p className="text-xs text-ink-secondary">{t("收款地址")}</p>
+        <code dir="ltr" className="block select-all break-all leading-6">{order.address}</code>
+        <CopyButton label="复制地址" value={order.address}/>
+      </div>
+    </div>
+    <p className="leading-6">{t("仅使用 {network} 网络转入 USDT。二维码只含地址，请单笔足额转账，手续费另付，不要省略尾数。",{network:chain.network})}</p>
+    <p className="leading-5 text-ink-secondary">{t("请在下单后 15 分钟内完成付款。")}{t("支付成功后自动到账，请勿重复付款。")}</p>
+  </section>;
 }
 
 function CustomerOrderDrawer({id, original, close}:{id:string; original?:Order; close:()=>void}) {
@@ -171,15 +210,18 @@ function CustomerOrderDrawer({id, original, close}:{id:string; original?:Order; 
     refetchOnWindowFocus:query=>!query.state.data?.completed_at,
     refetchInterval:query=>{
       const current=query.state.data;
-      if(!current || current.has_exception || saleStatus(current,Date.now())!=="pending")return false;
+      if(!current || current.has_exception || current.completed_at)return false;
+      if(current.verification_until && saleStatus(current,Date.now())==="expired" &&
+        Date.now()<Date.parse(current.verification_until)+120000)return 30000;
+      if(saleStatus(current,Date.now())!=="pending")return false;
       if(current.payment_status!=="paid"&&(!current.quote||current.quote.provider==="offline"))return false;
       return 8000;
     },
   });
   const stop = useCommand(me+"/orders/"+encodeURIComponent(id)+"/close", OrderSchema);
   const [confirm,setConfirm]=useState(false);
-  const o = stop.result ?? data.data ?? original;
-  const now = useOrderDeadlineClock([o?.expires_at]);
+  const o = data.data && data.data.status!=="pending" ? data.data : stop.result ?? data.data ?? original;
+  const now = useOrderDeadlineClock([o?.expires_at,o?.verification_until]);
   const status = o && saleStatus(o,now);
   const unpaid=o?.payment_status==="unpaid" && !o.has_exception && status==="pending";
   useEffect(()=>{
@@ -204,7 +246,8 @@ function CustomerOrderDrawer({id, original, close}:{id:string; original?:Order; 
       </dl>
       {o.delivery_status==="supplemented"&&<Notice>{t("原订单已关闭，已按原条件补交付。")}</Notice>}
       {!o.completed_at&&(o.has_exception||o.payment_status==="paid")&&<Notice>{t(o.has_exception||status!=="pending"?"已收到款项，正在核实，请勿重复付款。":"已确认收款，正在交付 ATG，请勿重复付款。")}</Notice>}
-      {unpaid && <div className="my-4 rounded-control bg-brand-soft p-4 text-sm leading-6">
+      {unpaid && usdtNetwork(o.quote?.provider) && <DepositInstructions order={o}/>}
+      {unpaid && !usdtNetwork(o.quote?.provider) && <div className="my-4 rounded-control bg-brand-soft p-4 text-sm leading-6">
         <h3 className="font-semibold">{t("付款说明")}</h3><p className="my-2 whitespace-pre-wrap break-words">{o.instructions}</p>
         <p className="font-semibold">{t("请在下单后 15 分钟内完成付款。")}</p>
         <p>{t("付款期限")} <When value={o.expires_at} seconds/></p>
@@ -218,7 +261,8 @@ function CustomerOrderDrawer({id, original, close}:{id:string; original?:Order; 
             <Button variant="outline" onClick={()=>setConfirm(false)}>{t("返回")}</Button></div>
         </> : <Button variant="outline" onClick={()=>setConfirm(true)}>{t("关闭未付款订单")}</Button>)}
         {!!stop.error && <ErrorPanel error={stop.error}/>}
-        {!o.completed_at&&!o.has_exception&&o.payment_status==="unpaid"&&(status==="expired" || status==="closed") && <><Notice>{t("此订单已停止收款。如已转账，请联系经营方。")}</Notice><Button asChild><Link href="/workspace/buy">{t("重新购买")}</Link></Button></>}
+        {checkingDeposit(o,now) ? <Notice>{t("付款期限已过，请勿再转账。系统仍在核对到账，已付款请勿重复支付。")}</Notice> :
+          !o.completed_at&&!o.has_exception&&o.payment_status==="unpaid"&&(status==="expired" || status==="closed") && <><Notice>{t("此订单已停止收款。如已转账，请联系经营方。")}</Notice><Button asChild><Link href="/workspace/buy">{t("重新购买")}</Link></Button></>}
       </div>
     </> : data.isPending ? <Loading/> : !data.error && <Empty title={t("订单不存在")}/>}
   </CustomerDrawer>;

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tokpath/tokstudio/backend/internal/atg/usdt"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -24,23 +25,24 @@ type Receipt struct {
 }
 
 type Payment struct {
-	ID            string     `json:"id"`
-	OperatorID    string     `json:"operator_id"`
-	OrderID       string     `json:"order_id"`
-	Reference     string     `json:"reference"`
-	Currency      string     `json:"currency"`
-	Amount        Amount     `json:"amount"`
-	Provider      string     `json:"provider"`
-	StaffID       *string    `json:"staff_id,omitempty"`
-	Note          string     `json:"note"`
-	PaidAt        *time.Time `json:"paid_at,omitempty"`
-	NotifiedAt    *time.Time `json:"notified_at,omitempty"`
-	CreatedAt     time.Time  `json:"created_at"`
-	ExceptionCode string     `json:"exception_code,omitempty"`
-	ResolvedAt    *time.Time `json:"resolved_at,omitempty"`
-	ResolvedBy    *string    `json:"resolved_by,omitempty"`
-	Resolution    string     `json:"resolution,omitempty"`
-	Supplied      bool       `json:"supplied"`
+	ReceivingAddress string     `json:"receiving_address,omitempty"`
+	ID               string     `json:"id"`
+	OperatorID       string     `json:"operator_id"`
+	OrderID          string     `json:"order_id"`
+	Reference        string     `json:"reference"`
+	Currency         string     `json:"currency"`
+	Amount           Amount     `json:"amount"`
+	Provider         string     `json:"provider"`
+	StaffID          *string    `json:"staff_id,omitempty"`
+	Note             string     `json:"note"`
+	PaidAt           *time.Time `json:"paid_at,omitempty"`
+	NotifiedAt       *time.Time `json:"notified_at,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	ExceptionCode    string     `json:"exception_code,omitempty"`
+	ResolvedAt       *time.Time `json:"resolved_at,omitempty"`
+	ResolvedBy       *string    `json:"resolved_by,omitempty"`
+	Resolution       string     `json:"resolution,omitempty"`
+	Supplied         bool       `json:"supplied"`
 }
 
 func (Payment) TableName() string { return "atg_receipts" }
@@ -52,6 +54,9 @@ type Received struct {
 }
 
 func (s *Service) Receive(ctx context.Context, tx *gorm.DB, op, actor string, in Receipt) (Received, error) {
+	if usdtReference(in.Reference) {
+		return Received{}, ErrInvalid
+	}
 	return s.recordPaid(ctx, tx, op, actor, in, Offline, nil)
 }
 
@@ -124,7 +129,7 @@ func (s *Service) recordPaid(ctx context.Context, tx *gorm.DB, op, actor string,
 				return err
 			}
 		}
-		*p = Payment{ID: uuid.NewString(), OperatorID: op, OrderID: o.ID, Reference: in.Reference, Currency: in.Currency,
+		*p = Payment{ID: uuid.NewString(), OperatorID: op, OrderID: o.ID, Reference: in.Reference, Currency: in.Currency, ReceivingAddress: o.Snapshot.Address,
 			Amount: in.Amount, Provider: provider, PaidAt: &in.PaidAt, NotifiedAt: notified, CreatedAt: at, Note: in.Note}
 		if provider == Offline {
 			p.StaffID = &actor
@@ -136,7 +141,7 @@ func (s *Service) recordPaid(ctx context.Context, tx *gorm.DB, op, actor string,
 			p.ExceptionCode = "mismatch"
 		case p.PaidAt.Before(o.CreatedAt.Truncate(time.Second)):
 			p.ExceptionCode = "before_order"
-		case p.PaidAt.After(o.ExpiresAt):
+		case p.PaidAt.After(o.ReceiptDeadline()):
 			p.ExceptionCode = "late"
 		case o.Status != "pending":
 			p.ExceptionCode = "closed"
@@ -144,11 +149,19 @@ func (s *Service) recordPaid(ctx context.Context, tx *gorm.DB, op, actor string,
 		if err = t.Create(p).Error; err != nil {
 			return err
 		}
+		if p.ExceptionCode == "closed" && usdt.Supported(provider) && p.eligible(*o) {
+			if err = s.autoSupplement(ctx, t, o, p, at); err != nil {
+				return err
+			}
+		}
 		if p.ExceptionCode != "" {
 			result.Exception = p
 			if provider != Offline && o.NextCheckAt != nil {
 				return t.Model(o).Update("next_check_at", nil).Error
 			}
+			return nil
+		}
+		if o.CompletedAt != nil {
 			return nil
 		}
 		o.ReceiptID = &p.ID
@@ -307,7 +320,7 @@ type SupplementImpact struct {
 func (p Payment) eligible(o Order) bool {
 	return p.ResolvedAt == nil && !p.Supplied && p.PaidAt != nil &&
 		(p.ExceptionCode == "closed" || p.ExceptionCode == "delivery_timeout") &&
-		!p.PaidAt.Before(o.CreatedAt.Truncate(time.Second)) && !p.PaidAt.After(o.ExpiresAt) &&
+		!p.PaidAt.Before(o.CreatedAt.Truncate(time.Second)) && !p.PaidAt.After(o.ReceiptDeadline()) &&
 		o.Currency == p.Currency && o.Amount.Cmp(p.Amount) == 0 && (o.ReceiptID == nil || *o.ReceiptID == p.ID) &&
 		o.CompletedAt == nil && o.CreditJournalID == nil && (o.Status == "closed" || o.Status == "expired")
 }
@@ -352,6 +365,9 @@ func (s *Service) Supplement(ctx context.Context, tx *gorm.DB, op, actor, id, re
 		p, o := &out.Payment, &out.Order
 		if err := t.Take(p, "id=? AND operator_id=?", id, op).Error; err != nil {
 			return err
+		}
+		if p.OrderID == "" {
+			return ErrUnmatched
 		}
 		if err := t.Clauses(clause.Locking{Strength: "UPDATE"}).Take(o, "id=? AND operator_id=? AND created_at=(SELECT created_at FROM atg_order_identities WHERE id=?)", p.OrderID, op, p.OrderID).Error; err != nil {
 			return err

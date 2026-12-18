@@ -113,3 +113,19 @@ func (a *Application) runPaymentConfirmations(ctx context.Context, wake <-chan s
 		timer.Reset(wait)
 	}
 }
+
+func (a *Application) runUSDT(ctx context.Context, provider string, reader atg.USDTReader, wake <-chan struct{}, report func(string, error)) {
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		case <-wake:
+		}
+		wait, err := a.ATG.ScanUSDT(ctx, provider, reader)
+		report(provider, err)
+		timer.Reset(wait)
+	}
+}

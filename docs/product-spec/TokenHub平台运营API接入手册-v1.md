@@ -407,6 +407,33 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 
 `amount` 是原币实收金额，`quantity` 是交付 ATG 数量。平台登记成功后发行相应库存，OEM 供货时扣减自身等额库存。重复提交同一收款流水不能再次发放。登记错误时使用原供货记录 ID 和原因办理 `supply.reverse`，下级可售库存须足够返还。
 
+### 设置 USDT 直收
+
+用零售经营方的运营 Key 调用 `sales.get`，保留已有的 `currencies`、`tiers`、`withdrawal_minimum` 和全部 `methods`。将返回的 `version` 作为 `sales.save` 的 `expected_version`。先传 `dry_run: true` 核对变更，正式提交时去掉预览标志并提供幂等键。
+
+下面示例为尚未设置收款方式的新店预览两种网络。使用前将占位值换为经营方专用主网收款地址。修改已有方式时保留原 `id`。不要上传钱包密钥或助记词。
+
+```json
+{
+  "method": "sales.save",
+  "params": {
+    "expected_version": 0,
+    "currencies": ["USD"],
+    "tiers": [],
+    "withdrawal_minimum": "0",
+    "methods": [
+      {"name":"USDT-TRC20","provider":"usdt_trc20","address":"<TRON 主网地址>","currencies":["USDT"],"instructions":"","enabled":true},
+      {"name":"USDT-BEP20","provider":"usdt_bep20","address":"<BNB Smart Chain 主网地址>","currencies":["USDT"],"instructions":"","enabled":true}
+    ],
+    "dry_run": true
+  }
+}
+```
+
+每条网络最多一种收款方式。仅对应方式的 `currencies` 填 `["USDT"]`，顶层币种仍为线下收款与提现使用的三位代码。调整地址或停用只影响新单。`sales.quote` 传 `currency` 为 `USDT` 时按美元等值试算，不分配尾数。客户以确认订单时显示的六位小数金额单笔支付，尾数也计入购买价值。
+
+USDT 由系统核实链上到账，无需调用 `receipt.register`。第 15 分钟关闭付款入口，第 30 分钟内的链上到账仍可自动补交付。`receipt.exceptions` 返回网络标识 `provider`、收款地址 `receiving_address` 和包含交易哈希及日志序号的 `reference`。当 `exception_code` 为 `unmatched`，`order_id` 为空字符串，核实后用 `receipt.resolve` 登记处理结果，不能直接补交付。
+
 ### 收款和客户资产
 
 使用该笔业务所属经营方的运营 Key。客户及单据 ID 必须在本方可操作范围内。

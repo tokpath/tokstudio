@@ -2502,12 +2502,12 @@
                 "properties": {
                   "method_id": {
                     "type": "string",
-                    "description": "Enabled method returned by terms."
+                    "description": "Enabled method returned by terms. Select the exact network when paying USDT."
                   },
                   "currency": {
                     "type": "string",
-                    "pattern": "^[A-Z]{3}$",
-                    "description": "Currency of this particular payment."
+                    "pattern": "^([A-Z]{3}|USDT)$",
+                    "description": "ISO currency or USDT for a network-specific checkout."
                   },
                   "quantity": {
                     "$ref": "#/components/schemas/LedgerDecimal",
@@ -3769,8 +3769,8 @@
                           "type": "array",
                           "items": {
                             "type": "string",
-                            "pattern": "^[A-Z]{3}$",
-                            "description": "Currency of this particular payment."
+                            "pattern": "^([A-Z]{3}|USDT)$",
+                            "description": "ISO currency or USDT for a network-specific checkout."
                           }
                         },
                         "instructions": {
@@ -3781,6 +3781,10 @@
                         },
                         "enabled": {
                           "type": "boolean"
+                        },
+                        "address": {
+                          "type": "string",
+                          "description": "Public receiving address required only for usdt_trc20 or usdt_bep20. Use [\"USDT\"] for the method currencies."
                         }
                       },
                       "required": [
@@ -4691,8 +4695,8 @@
                 "properties": {
                   "currency": {
                     "type": "string",
-                    "pattern": "^[A-Z]{3}$",
-                    "description": "Currency of this particular payment."
+                    "pattern": "^([A-Z]{3}|USDT)$",
+                    "description": "ISO currency or USDT for a network-specific checkout."
                   },
                   "quantity": {
                     "$ref": "#/components/schemas/LedgerDecimal",
@@ -54314,6 +54318,9 @@
                 },
                 "enabled": {
                   "type": "boolean"
+                },
+                "address": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -54537,6 +54544,9 @@
                 },
                 "enabled": {
                   "type": "boolean"
+                },
+                "address": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -54783,6 +54793,10 @@
           },
           "campaign_name": {
             "type": "string"
+          },
+          "match_increment": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           }
         },
         "required": [
@@ -54882,6 +54896,10 @@
           "campaign_name": {
             "type": "string"
           },
+          "match_increment": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
           "token": {
             "type": "string"
           },
@@ -54940,6 +54958,9 @@
             "type": "string"
           },
           "exception_code": {
+            "type": "string"
+          },
+          "receiving_address": {
             "type": "string"
           },
           "notified_at": {
@@ -55094,6 +55115,9 @@
                 "exception_code": {
                   "type": "string"
                 },
+                "receiving_address": {
+                  "type": "string"
+                },
                 "notified_at": {
                   "type": "string"
                 },
@@ -55173,6 +55197,12 @@
             "type": "string"
           },
           "instructions": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "verification_until": {
             "type": "string"
           },
           "commission_atg": {
@@ -55258,6 +55288,10 @@
               },
               "campaign_name": {
                 "type": "string"
+              },
+              "match_increment": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               }
             },
             "required": [
@@ -55667,6 +55701,9 @@
                     "exception_code": {
                       "type": "string"
                     },
+                    "receiving_address": {
+                      "type": "string"
+                    },
                     "notified_at": {
                       "type": "string"
                     },
@@ -55746,6 +55783,12 @@
                 "type": "string"
               },
               "instructions": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "verification_until": {
                 "type": "string"
               },
               "commission_atg": {
@@ -55831,6 +55874,10 @@
                   },
                   "campaign_name": {
                     "type": "string"
+                  },
+                  "match_increment": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                   }
                 },
                 "required": [
@@ -55896,6 +55943,9 @@
                 "type": "string"
               },
               "exception_code": {
+                "type": "string"
+              },
+              "receiving_address": {
                 "type": "string"
               },
               "notified_at": {
@@ -55998,6 +56048,9 @@
                 "type": "string"
               },
               "exception_code": {
+                "type": "string"
+              },
+              "receiving_address": {
                 "type": "string"
               },
               "notified_at": {
@@ -75895,7 +75948,7 @@
       },
       "OperationM086": {
         "title": "receipt.exceptions",
-        "description": "查询待处理和已结案的异常收款。",
+        "description": "查询异常收款。未匹配的链上收款没有订单编号，核实后登记处理结果。",
         "examples": [
           {
             "method": "receipt.exceptions",
@@ -75977,7 +76030,8 @@
           "items": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "description": "稳定币到账含 provider 和 receiving_address。未能匹配订单时 exception_code 为 unmatched，order_id 为空字符串，仅支持登记处理结果。"
             },
             "maxItems": 100
           },
@@ -76024,7 +76078,8 @@
           "business_restricted",
           "state_conflict",
           "invalid_atg_input",
-          "insufficient_sales_capacity"
+          "insufficient_sales_capacity",
+          "unmatched_receipt"
         ],
         "x-mode": "preview",
         "x-scope": "retail",
@@ -76959,7 +77014,8 @@
               "type": "string",
               "pattern": "^[A-Z]{3}$",
               "example": "USD"
-            }
+            },
+            "description": "线下收款和提现支持的三位货币代码。USDT 在相应的收款方式中单独设置。"
           },
           "methods": {
             "type": "array",
@@ -76987,7 +77043,7 @@
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "pattern": "^[A-Z]{3}$",
+                    "pattern": "^([A-Z]{3}|USDT)$",
                     "example": "USD"
                   },
                   "maxItems": 100,
@@ -76999,10 +77055,16 @@
                 },
                 "provider": {
                   "type": "string",
-                  "maxLength": 50
+                  "maxLength": 50,
+                  "description": "线下使用 offline，USDT 主网收款使用 usdt_trc20 或 usdt_bep20。每条链保留一种方式。"
                 },
                 "enabled": {
                   "type": "boolean"
+                },
+                "address": {
+                  "type": "string",
+                  "maxLength": 42,
+                  "description": "USDT 必填对应网络公开收款地址，方式币种仅填 USDT。线下收款不传。"
                 }
               },
               "additionalProperties": false
@@ -77023,7 +77085,7 @@
       },
       "OperationM096": {
         "title": "sales.save",
-        "description": "按当前版本整体保存销售和提现参数，请保留仍要使用的收款方式和币种。",
+        "description": "按当前版本完整保存销售设置。保留原方式和币种，USDT 按网络填写主网收款地址。",
         "examples": [
           {
             "method": "sales.save",
@@ -77065,7 +77127,8 @@
           "business_restricted",
           "state_conflict",
           "invalid_atg_input",
-          "version_conflict"
+          "version_conflict",
+          "invalid_receiving_address"
         ],
         "x-version-source": "sales.get 的 version。",
         "x-mode": "preview",
@@ -77126,7 +77189,8 @@
                   "example": "USD"
                 },
                 "maxItems": 100,
-                "minItems": 1
+                "minItems": 1,
+                "description": "线下收款和提现支持的三位货币代码。USDT 在相应的收款方式中单独设置。"
               },
               "methods": {
                 "type": "array",
@@ -77147,7 +77211,7 @@
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "pattern": "^[A-Z]{3}$"
+                        "pattern": "^([A-Z]{3}|USDT)$"
                       },
                       "minItems": 1,
                       "maxItems": 100
@@ -77158,10 +77222,16 @@
                     },
                     "provider": {
                       "type": "string",
-                      "maxLength": 50
+                      "maxLength": 50,
+                      "description": "线下使用 offline，USDT 主网收款使用 usdt_trc20 或 usdt_bep20。每条链保留一种方式。"
                     },
                     "enabled": {
                       "type": "boolean"
+                    },
+                    "address": {
+                      "type": "string",
+                      "maxLength": 42,
+                      "description": "USDT 必填对应网络公开收款地址，方式币种仅填 USDT。线下收款不传。"
                     }
                   },
                   "required": [
@@ -77270,7 +77340,7 @@
       },
       "OperationM097": {
         "title": "sales.quote",
-        "description": "试算购买指定数量 ATG 的阶梯折扣和原币应付金额，不创建订单或预留库存。",
+        "description": "按数量试算折扣和应付金额，不预留库存。USDT 试算按美元等值，客户报价另加计入购买价值的识别尾数。",
         "examples": [
           {
             "method": "sales.quote",
@@ -77317,9 +77387,9 @@
               },
               "currency": {
                 "type": "string",
-                "pattern": "^[A-Z]{3}$",
+                "pattern": "^([A-Z]{3}|USDT)$",
                 "example": "USD",
-                "description": "三位 ISO 货币代码。"
+                "description": "三位货币代码或 USDT。试算不含下单时的识别尾数。"
               },
               "tiers": {
                 "type": "array",
@@ -77386,7 +77456,9 @@
             "type": "string"
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^([A-Z]{3}|USDT)$",
+            "description": "三位货币代码或 USDT。试算不含下单时的识别尾数。"
           },
           "fetched_at": {
             "type": "string"

@@ -171,6 +171,7 @@ func orderView(row orderRow, staff, finance bool) gin.H {
 			if o.ReceiptID == nil {
 				view["payment_status"] = "exception"
 				delete(view, "instructions")
+				delete(view, "address")
 			}
 		}
 	}

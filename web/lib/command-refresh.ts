@@ -6,12 +6,13 @@ const operatorGroups = [
   ["pricing", "marketing", "commissions", "gifts", "customers", "customer-context", "overview"],
   ["operators", "procurement", "procurement-invoices", "overview"],
   ["requests", "customer-context", "jobs", "supplier-costs", "reports", "overview"],
-  ["catalog", "model-pools", "model-group-content", "providers", "routes", "bifrost", "pricing", "public-model-batches", "supplier-model-batches", "supplier-connections"],
+  ["catalog", "model-pools", "model-group-content", "providers", "routes", "supplier-quality", "bifrost", "pricing", "public-model-batches", "supplier-model-batches", "supplier-connections"],
   ["takeovers", "exits", "business-status", "overview"],
   ["branding", "channel-themes", "domains"],
 ];
 
 const operatorAliases: Record<string, string> = {
+  "supplier-quality": "supplier-quality",
   "financial-report": "reports", "data-exports": "exports", "channel-invitation": "customers",
   "notification-details": "notifications", "notification-unread": "notifications",
 };

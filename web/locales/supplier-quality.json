@@ -1,0 +1,410 @@
+{
+  "近 24 小时": {
+    "en": "Last 24 hours",
+    "ja": "過去24時間",
+    "ru": "За 24 часа",
+    "hi": "पिछले 24 घंटे",
+    "ms": "24 jam lalu",
+    "th": "24 ชั่วโมงล่าสุด"
+  },
+  "近 7 天": {
+    "en": "Last 7 days",
+    "ja": "過去7日間",
+    "ru": "За 7 дней",
+    "hi": "पिछले 7 दिन",
+    "ms": "7 hari lalu",
+    "th": "7 วันล่าสุด"
+  },
+  "近 30 天": {
+    "en": "Last 30 days",
+    "ja": "過去30日間",
+    "ru": "За 30 дней",
+    "hi": "पिछले 30 दिन",
+    "ms": "30 hari lalu",
+    "th": "30 วันล่าสุด"
+  },
+  "历史连接 {id}": {
+    "en": "Past connection {id}",
+    "ja": "過去の接続 {id}",
+    "ru": "Прежнее подключение {id}",
+    "hi": "पुराना कनेक्शन {id}",
+    "ms": "Sambungan lama {id}",
+    "th": "การเชื่อมต่อเดิม {id}"
+  },
+  "流式": {
+    "en": "Streaming",
+    "ja": "ストリーミング",
+    "ru": "Потоковый",
+    "hi": "स्ट्रीमिंग",
+    "ms": "Penstriman",
+    "th": "สตรีม"
+  },
+  "非流式": {
+    "en": "Non-streaming",
+    "ja": "非ストリーミング",
+    "ru": "Без потока",
+    "hi": "बिना स्ट्रीमिंग",
+    "ms": "Tanpa penstriman",
+    "th": "ไม่สตรีม"
+  },
+  "供应商质量": {
+    "en": "Supplier quality",
+    "ja": "プロバイダー品質",
+    "ru": "Качество поставщиков",
+    "hi": "प्रदाता की गुणवत्ता",
+    "ms": "Kualiti pembekal",
+    "th": "คุณภาพผู้ให้บริการ"
+  },
+  "按真实调用比较同一模型的不同线路。每次上游尝试单独统计，重试也计入。": {
+    "en": "Compare routes for the same model using live traffic. Each upstream attempt counts, including retries.",
+    "ja": "実際の利用状況から同一モデルの経路を比較します。再試行を含め、上流への呼び出しを1回ずつ集計します。",
+    "ru": "Сравнивайте маршруты одной модели по реальному трафику. Каждая попытка обращения к поставщику учитывается отдельно, включая повторы.",
+    "hi": "वास्तविक कॉल के आधार पर एक ही मॉडल के रूट की तुलना करें। प्रदाता को भेजे गए हर प्रयास की अलग गिनती होती है, दोबारा किए गए प्रयासों की भी।",
+    "ms": "Bandingkan laluan model yang sama berdasarkan trafik sebenar. Setiap percubaan ke pembekal dikira secara berasingan, termasuk percubaan semula.",
+    "th": "เปรียบเทียบเส้นทางของโมเดลเดียวกันจากการใช้งานจริง นับทุกครั้งที่ส่งไปยังผู้ให้บริการ รวมการลองใหม่"
+  },
+  "{groups} 组对比数据 · {count} 次上游尝试": {
+    "en": "{groups} groups · {count} upstream attempts",
+    "ja": "比較対象 {groups} 組 · 上流への試行 {count} 回",
+    "ru": "Групп для сравнения — {groups} · Попыток — {count}",
+    "hi": "{groups} समूह · प्रदाता को {count} प्रयास",
+    "ms": "{groups} kumpulan · {count} percubaan ke pembekal",
+    "th": "{groups} กลุ่ม · ส่งไปยังผู้ให้บริการ {count} ครั้ง"
+  },
+  "这段时间没有已结束的上游调用": {
+    "en": "No upstream calls finished in this period",
+    "ja": "この期間に終了した上流呼び出しはありません",
+    "ru": "За этот период нет завершённых обращений к поставщикам",
+    "hi": "इस अवधि में प्रदाता की कोई कॉल पूरी नहीं हुई",
+    "ms": "Tiada panggilan ke pembekal yang selesai dalam tempoh ini",
+    "th": "ไม่มีการเรียกผู้ให้บริการที่สิ้นสุดในช่วงนี้"
+  },
+  "可延长时间范围，或在产生真实调用后刷新。": {
+    "en": "Try a longer period or refresh after a real call.",
+    "ja": "期間を延ばすか、実際の呼び出し後に更新してください。",
+    "ru": "Увеличьте период или обновите данные после реального вызова.",
+    "hi": "लंबी अवधि चुनें या वास्तविक कॉल के बाद रिफ़्रेश करें।",
+    "ms": "Pilih tempoh lebih panjang atau muat semula selepas panggilan sebenar.",
+    "th": "ลองขยายช่วงเวลาหรือรีเฟรชหลังมีการเรียกใช้งานจริง"
+  },
+  "搜索供应商、模型或池": {
+    "en": "Search supplier, model or pool",
+    "ja": "プロバイダー・モデル・プールを検索",
+    "ru": "Поставщик, модель или пул",
+    "hi": "प्रदाता, मॉडल या पूल खोजें",
+    "ms": "Cari pembekal, model atau kumpulan",
+    "th": "ค้นหาผู้ให้บริการ โมเดล หรือพูล"
+  },
+  "全部供应商连接": {
+    "en": "All connections",
+    "ja": "すべての接続",
+    "ru": "Все подключения",
+    "hi": "सभी कनेक्शन",
+    "ms": "Semua sambungan",
+    "th": "ทุกการเชื่อมต่อ"
+  },
+  "响应方式": {
+    "en": "Response mode",
+    "ja": "応答方式",
+    "ru": "Режим ответа",
+    "hi": "उत्तर का मोड",
+    "ms": "Mod respons",
+    "th": "รูปแบบการตอบกลับ"
+  },
+  "全部响应方式": {
+    "en": "All modes",
+    "ja": "すべての応答方式",
+    "ru": "Все режимы ответа",
+    "hi": "सभी मोड",
+    "ms": "Semua mod",
+    "th": "ทุกรูปแบบ"
+  },
+  "耗时与速率默认显示中位数。少于 10 次的样本仅供参考。": {
+    "en": "Times and rates show medians by default. Treat groups with fewer than 10 attempts as indicative only.",
+    "ja": "所要時間と速度の既定値は中央値です。試行回数が10回未満の場合は参考値です。",
+    "ru": "По умолчанию показаны медианы времени и скорости. При числе попыток меньше 10 данные ориентировочные.",
+    "hi": "डिफ़ॉल्ट रूप से समय और गति की माध्यिका दिखाई जाती है। 10 से कम प्रयासों के आँकड़े केवल संकेत हैं।",
+    "ms": "Masa dan kadar memaparkan median secara lalai. Data dengan kurang daripada 10 percubaan hanya sebagai rujukan.",
+    "th": "เวลาและอัตราแสดงค่ามัธยฐานเป็นค่าเริ่มต้น หากมีน้อยกว่า 10 ครั้งให้ใช้เป็นข้อมูลเบื้องต้นเท่านั้น"
+  },
+  "没有匹配的线路": {
+    "en": "No matching routes",
+    "ja": "一致する経路はありません",
+    "ru": "Нет подходящих маршрутов",
+    "hi": "कोई मेल खाता रूट नहीं मिला",
+    "ms": "Tiada laluan yang sepadan",
+    "th": "ไม่พบเส้นทางที่ตรงกัน"
+  },
+  "比较同名模型": {
+    "en": "Compare models with this name",
+    "ja": "同名のモデルを比較",
+    "ru": "Сравнить модели с этим именем",
+    "hi": "एक ही नाम के मॉडल की तुलना करें",
+    "ms": "Bandingkan model dengan nama ini",
+    "th": "เปรียบเทียบโมเดลชื่อเดียวกัน"
+  },
+  "样本量": {
+    "en": "Attempts",
+    "ja": "試行数",
+    "ru": "Попытки",
+    "hi": "प्रयास",
+    "ms": "Percubaan",
+    "th": "จำนวนครั้ง"
+  },
+  "样本少": {
+    "en": "Small sample",
+    "ja": "少数",
+    "ru": "Мало данных",
+    "hi": "कम नमूने",
+    "ms": "Sampel kecil",
+    "th": "ตัวอย่างน้อย"
+  },
+  "首个输出": {
+    "en": "First output",
+    "ja": "初回出力",
+    "ru": "До ответа",
+    "hi": "पहला आउटपुट",
+    "ms": "Output pertama",
+    "th": "ผลลัพธ์แรก"
+  },
+  "总耗时": {
+    "en": "Total time",
+    "ja": "総所要時間",
+    "ru": "Всё время",
+    "hi": "कुल समय",
+    "ms": "Jumlah masa",
+    "th": "เวลารวม"
+  },
+  "有效速率": {
+    "en": "Effective rate",
+    "ja": "実効速度",
+    "ru": "Эфф. скорость",
+    "hi": "प्रभावी गति",
+    "ms": "Kadar efektif",
+    "th": "อัตราสุทธิ"
+  },
+  "计量异常率": {
+    "en": "Metering issues",
+    "ja": "計測異常率",
+    "ru": "Ошибки учёта",
+    "hi": "मापन त्रुटि दर",
+    "ms": "Isu pengukuran",
+    "th": "อัตราวัดผิดปกติ"
+  },
+  "统计口径": {
+    "en": "How to read the data",
+    "ja": "集計方法",
+    "ru": "Методика расчёта",
+    "hi": "गणना की विधि",
+    "ms": "Kaedah pengiraan",
+    "th": "วิธีคำนวณ"
+  },
+  "按请求受理时间筛选。每条线路的成功率按成功次数除以已结束的尝试次数计算。请求拒绝也计入失败，请结合详情判断原因。": {
+    "en": "The period uses request acceptance time. Each route’s success rate is successful attempts divided by finished attempts. Rejections count as failures. See details for the reasons.",
+    "ja": "リクエスト受理時刻で絞り込みます。経路の成功率は成功回数を終了した試行数で割った値です。拒否も失敗に含むため、詳細で原因を確認してください。",
+    "ru": "Период определяется временем приёма запроса. Доля успеха равна числу успешных попыток, делённому на число завершённых. Отказы входят в число ошибок. Причины указаны в деталях.",
+    "hi": "अनुरोध स्वीकार होने के समय से अवधि तय होती है। हर रूट की सफलता दर सफल प्रयासों और समाप्त प्रयासों का अनुपात है। अस्वीकृत अनुरोध भी विफलता में आते हैं। कारण विवरण में देखें।",
+    "ms": "Tempoh mengikut masa permintaan diterima. Kadar kejayaan setiap laluan ialah bilangan percubaan berjaya dibahagi jumlah percubaan selesai. Penolakan dikira sebagai kegagalan. Semak sebab dalam butiran.",
+    "th": "กรองตามเวลารับคำขอ อัตราสำเร็จของแต่ละเส้นทางเท่ากับจำนวนครั้งที่สำเร็จหารด้วยจำนวนครั้งที่จบแล้ว การปฏิเสธนับเป็นความล้มเหลว ดูเหตุผลในรายละเอียด"
+  },
+  "耗时只统计成功调用。P95 表示 95% 的样本不超过这个耗时。首个输出从发起流式调用计至收到首段文本、推理或工具参数。": {
+    "en": "Timings cover successful calls only. P95 is the time within which 95% of samples finish. First output measures time from starting a stream to the first text, reasoning or tool argument.",
+    "ja": "時間は成功時のみ集計します。P95 は全体の95%が収まる時間です。初回出力はストリーム開始から最初のテキスト、推論、ツール引数の受信までを計測します。",
+    "ru": "Время учитывается только для успешных вызовов. В 95% случаев время не превышает P95. Время до ответа считается от начала потока до первой порции текста, рассуждения или аргументов инструмента.",
+    "hi": "केवल सफल कॉल का समय मापा जाता है। 95% नमूनों का समय P95 से अधिक नहीं होता। पहला आउटपुट स्ट्रीम शुरू होने से पहले टेक्स्ट, तर्क या टूल के आर्ग्युमेंट मिलने तक का समय है।",
+    "ms": "Masa hanya untuk panggilan berjaya. Masa bagi 95% sampel tidak melebihi P95. Output pertama diukur dari mula penstriman hingga teks, penaakulan atau argumen alat pertama diterima.",
+    "th": "วัดเวลาเฉพาะการเรียกที่สำเร็จ 95% ของตัวอย่างใช้เวลาไม่เกิน P95 เวลาแสดงผลครั้งแรกวัดตั้งแต่เริ่มสตรีมจนได้รับข้อความ การให้เหตุผล หรืออาร์กิวเมนต์ของเครื่องมือส่วนแรก"
+  },
+  "有效速率为确认的输出 Token 数除以总耗时，包含等待时间。计量异常率为成功调用中估算、部分计量或缺少用量的比例。": {
+    "en": "Effective rate divides confirmed output tokens by total time, including the wait. Metering issues are the share of successful calls with estimated, partial or missing usage.",
+    "ja": "実効速度は確認済みの出力トークン数を待ち時間を含む総所要時間で割った値です。計測異常率は成功した呼び出しのうち使用量が推定・一部計測・欠損だった割合です。",
+    "ru": "Эффективная скорость — подтверждённые токены ответа, делённые на полное время с ожиданием. Ошибки учёта показывают долю успешных вызовов с расчётным, неполным или отсутствующим расходом.",
+    "hi": "प्रभावी गति की गणना पुष्टि किए गए आउटपुट टोकन को प्रतीक्षा सहित कुल समय से भाग देकर होती है। मापन त्रुटि दर सफल कॉल में अनुमानित, अधूरे या अनुपलब्ध उपयोग का अनुपात है।",
+    "ms": "Kadar efektif ialah token output yang disahkan dibahagi jumlah masa termasuk menunggu. Kadar isu pengukuran ialah bahagian panggilan berjaya dengan penggunaan anggaran, separa atau tiada data.",
+    "th": "อัตราสุทธิเท่ากับจำนวนโทเคนผลลัพธ์ที่ยืนยันแล้วหารด้วยเวลารวมที่รวมเวลารอ อัตราการวัดผิดปกติคือสัดส่วนการเรียกที่สำเร็จแต่มีข้อมูลการใช้โดยประมาณ ไม่ครบ หรือขาดหาย"
+  },
+  "点击模型名可跨池比较。— 表示没有适用的样本。": {
+    "en": "Select a model name to compare across pools. A dash means no applicable samples.",
+    "ja": "モデル名を選ぶとプール間で比較できます。— は該当サンプルなしを示します。",
+    "ru": "Выберите модель для сравнения между пулами. Прочерк означает отсутствие подходящих данных.",
+    "hi": "पूलों में तुलना करने के लिए मॉडल का नाम चुनें। — का अर्थ है कोई उपयुक्त नमूना नहीं।",
+    "ms": "Pilih nama model untuk membandingkan antara kumpulan. Tanda — bermaksud tiada sampel berkenaan.",
+    "th": "เลือกชื่อโมเดลเพื่อเปรียบเทียบข้ามพูล เครื่องหมาย — หมายถึงไม่มีตัวอย่างที่ใช้ได้"
+  },
+  "超时": {
+    "en": "Timeouts",
+    "ja": "タイムアウト",
+    "ru": "Тайм-ауты",
+    "hi": "समय सीमा समाप्त",
+    "ms": "Tamat masa",
+    "th": "หมดเวลา"
+  },
+  "限流": {
+    "en": "Rate limited",
+    "ja": "レート制限",
+    "ru": "Лимит запросов",
+    "hi": "दर सीमा",
+    "ms": "Had kadar",
+    "th": "จำกัดอัตรา"
+  },
+  "鉴权、权限或余额": {
+    "en": "Authentication, access or balance",
+    "ja": "認証・権限・残高",
+    "ru": "Авторизация, права или баланс",
+    "hi": "प्रमाणीकरण, अनुमति या शेष राशि",
+    "ms": "Pengesahan, akses atau baki",
+    "th": "การยืนยันตัวตน สิทธิ์ หรือยอดคงเหลือ"
+  },
+  "其他请求拒绝（4xx）": {
+    "en": "Other rejected requests (4xx)",
+    "ja": "その他の拒否（4xx）",
+    "ru": "Другие отказы (4xx)",
+    "hi": "अन्य अस्वीकृत अनुरोध (4xx)",
+    "ms": "Penolakan lain (4xx)",
+    "th": "การปฏิเสธอื่น (4xx)"
+  },
+  "其他上游错误（5xx）": {
+    "en": "Other upstream errors (5xx)",
+    "ja": "その他の上流エラー（5xx）",
+    "ru": "Другие ошибки поставщика (5xx)",
+    "hi": "प्रदाता की अन्य त्रुटियाँ (5xx)",
+    "ms": "Ralat pembekal lain (5xx)",
+    "th": "ข้อผิดพลาดอื่นจากผู้ให้บริการ (5xx)"
+  },
+  "平台处理异常": {
+    "en": "Platform processing errors",
+    "ja": "プラットフォーム処理エラー",
+    "ru": "Ошибки обработки платформой",
+    "hi": "प्लैटफ़ॉर्म की प्रोसेसिंग त्रुटियाँ",
+    "ms": "Ralat pemprosesan platform",
+    "th": "การประมวลผลของแพลตฟอร์มผิดพลาด"
+  },
+  "请求取消": {
+    "en": "Cancelled requests",
+    "ja": "キャンセルされたリクエスト",
+    "ru": "Отменённые запросы",
+    "hi": "रद्द अनुरोध",
+    "ms": "Permintaan dibatalkan",
+    "th": "คำขอที่ยกเลิก"
+  },
+  "其他或结果未知": {
+    "en": "Other or unknown outcome",
+    "ja": "その他・結果不明",
+    "ru": "Другие или неизвестные результаты",
+    "hi": "अन्य या अज्ञात परिणाम",
+    "ms": "Lain-lain atau hasil tidak diketahui",
+    "th": "อื่น ๆ หรือไม่ทราบผล"
+  },
+  "{count} 次": {
+    "en": "{count} samples",
+    "ja": "{count} 回",
+    "ru": "Выборка — {count}",
+    "hi": "{count} नमूने",
+    "ms": "{count} sampel",
+    "th": "{count} ครั้ง"
+  },
+  "关闭详情": {
+    "en": "Close details",
+    "ja": "詳細を閉じる",
+    "ru": "Закрыть детали",
+    "hi": "विवरण बंद करें",
+    "ms": "Tutup butiran",
+    "th": "ปิดรายละเอียด"
+  },
+  "线路 ID": {
+    "en": "Route ID",
+    "ja": "経路 ID",
+    "ru": "ID маршрута",
+    "hi": "रूट ID",
+    "ms": "ID laluan",
+    "th": "รหัสเส้นทาง"
+  },
+  "样本少于 10 次，请谨慎比较。": {
+    "en": "Fewer than 10 attempts. Compare with caution.",
+    "ja": "試行回数が10回未満のため、比較にはご注意ください。",
+    "ru": "Менее 10 попыток. Сравнивайте с осторожностью.",
+    "hi": "10 से कम प्रयास हैं। सावधानी से तुलना करें।",
+    "ms": "Kurang daripada 10 percubaan. Bandingkan dengan berhati-hati.",
+    "th": "มีน้อยกว่า 10 ครั้ง โปรดเปรียบเทียบอย่างระมัดระวัง"
+  },
+  "耗时与速率": {
+    "en": "Timing and throughput",
+    "ja": "時間と速度",
+    "ru": "Время и скорость",
+    "hi": "समय और गति",
+    "ms": "Masa dan kadar",
+    "th": "เวลาและอัตรา"
+  },
+  "首个输出 · P50 / P95": {
+    "en": "First output · P50 / P95",
+    "ja": "初回出力 · P50 / P95",
+    "ru": "До ответа · P50 / P95",
+    "hi": "पहला आउटपुट · P50 / P95",
+    "ms": "Output pertama · P50 / P95",
+    "th": "ผลลัพธ์แรก · P50 / P95"
+  },
+  "总耗时 · P50 / P95": {
+    "en": "Total time · P50 / P95",
+    "ja": "総所要時間 · P50 / P95",
+    "ru": "Общее время · P50 / P95",
+    "hi": "कुल समय · P50 / P95",
+    "ms": "Jumlah masa · P50 / P95",
+    "th": "เวลารวม · P50 / P95"
+  },
+  "有效速率 · P50": {
+    "en": "Effective rate · P50",
+    "ja": "実効速度 · P50",
+    "ru": "Эффективная скорость · P50",
+    "hi": "प्रभावी गति · P50",
+    "ms": "Kadar efektif · P50",
+    "th": "อัตราสุทธิ · P50"
+  },
+  "流式生成速率 · P50": {
+    "en": "Streaming generation rate · P50",
+    "ja": "ストリーミング生成速度 · P50",
+    "ru": "Скорость потоковой генерации · P50",
+    "hi": "स्ट्रीमिंग में जनरेशन की गति · P50",
+    "ms": "Kadar penjanaan strim · P50",
+    "th": "อัตราการสร้างแบบสตรีม · P50"
+  },
+  "有效速率包含等待时间。只使用完整计量的文本输出 Token，可能包含推理用量。": {
+    "en": "Effective rate includes the wait. Only fully metered text output tokens count and may include reasoning tokens.",
+    "ja": "実効速度には待ち時間を含みます。完全に計測できたテキスト出力トークンのみを使用し、推論分を含む場合があります。",
+    "ru": "Эффективная скорость учитывает ожидание. Используются только полностью учтённые токены текстового ответа, включая возможные токены рассуждений.",
+    "hi": "प्रभावी गति में प्रतीक्षा शामिल है। केवल पूरी तरह मापे गए टेक्स्ट आउटपुट टोकन गिने जाते हैं। इनमें तर्क के टोकन शामिल हो सकते हैं।",
+    "ms": "Kadar efektif termasuk masa menunggu. Hanya token output teks yang diukur sepenuhnya dikira dan mungkin termasuk token penaakulan.",
+    "th": "อัตราสุทธิรวมเวลารอ นับเฉพาะโทเคนข้อความขาออกที่วัดครบถ้วน ซึ่งอาจรวมโทเคนการให้เหตุผล"
+  },
+  "流式生成速率按首末输出间隔和输出 Token 数减一估算，单段输出不计。": {
+    "en": "Streaming rate estimates output tokens minus one divided by the time between the first and last output segments. Single-segment responses are excluded.",
+    "ja": "ストリーミング速度は出力トークン数から1を引き、最初と最後の出力の時間差で割った推定値です。出力が1回の場合は除外します。",
+    "ru": "Скорость потока оценивается как число выходных токенов минус один, делённое на время между первым и последним фрагментом. Ответы из одного фрагмента исключены.",
+    "hi": "स्ट्रीमिंग गति के अनुमान में आउटपुट टोकन की संख्या से एक घटाकर पहले और आखिरी खंड के बीच के समय से भाग दिया जाता है। एक खंड वाले उत्तर शामिल नहीं हैं।",
+    "ms": "Anggaran kadar strim ialah bilangan token output ditolak satu, dibahagi masa antara segmen pertama dan terakhir. Respons satu segmen dikecualikan.",
+    "th": "อัตราสตรีมประมาณจากจำนวนโทเคนขาออกลบหนึ่งหารด้วยเวลาระหว่างผลลัพธ์ส่วนแรกและส่วนสุดท้าย ไม่นับคำตอบที่มีส่วนเดียว"
+  },
+  "未成功的尝试": {
+    "en": "Unsuccessful attempts",
+    "ja": "成功しなかった試行",
+    "ru": "Неудачные попытки",
+    "hi": "असफल प्रयास",
+    "ms": "Percubaan tidak berjaya",
+    "th": "การลองที่ไม่สำเร็จ"
+  },
+  "成功调用中的计量异常": {
+    "en": "Metering issues on successful calls",
+    "ja": "成功した呼び出しの計測異常",
+    "ru": "Ошибки учёта при успешных вызовах",
+    "hi": "सफल कॉल में मापन की समस्याएँ",
+    "ms": "Isu pengukuran panggilan berjaya",
+    "th": "การวัดผิดปกติในการเรียกที่สำเร็จ"
+  },
+  "缺少用量": {
+    "en": "Missing usage",
+    "ja": "使用量の欠損",
+    "ru": "Расход не указан",
+    "hi": "उपयोग की जानकारी नहीं",
+    "ms": "Data penggunaan tiada",
+    "th": "ไม่มีข้อมูลการใช้"
+  }
+}

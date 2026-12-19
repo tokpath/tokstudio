@@ -74,6 +74,11 @@ it.each([
     keys: [["credits"], ["credit-sources"]],
   },
   {
+    action: "/api/v1/operators/one/supplier-connections/credential-one",
+    otherAction: "/api/v1/operators/two/supplier-connections/credential-two",
+    keys: [["supplier-quality", "one", "staff", "7d"], ["supplier-quality", "one", "staff", "24h"]],
+  },
+  {
     action: "/api/v1/operators/one/requests/request-one/correct_charge",
     otherAction: "/api/v1/operators/two/requests/request-one/correct_charge",
     keys: [["resource", "/api/v1/operators/one/ledger"], ["resource", "/api/v1/operators/one/reports"]],

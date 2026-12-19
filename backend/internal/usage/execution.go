@@ -305,11 +305,15 @@ func (s *Service) invoke(ctx context.Context, attempt modelruntime.Attempt, inpu
 func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog.ModelQuote, attempt modelruntime.Attempt, input modelruntime.Request, emit modelruntime.Emit, providerID string) (modelruntime.Result, *Request, error, error) {
 	observed, delivered, detached, streamedOutput := false, false, false, false
 	var textBytes int64
+	var clock attemptClock
 	recoverStream := input.Stream && len(input.WebSocketInput) == 0
 	wrapped := func(c context.Context, event modelruntime.Event) error {
 		if emit == nil {
 			return modelruntime.ErrInvalidRequest
 		}
+		// Timestamp arrival before the downstream write. Reuse the delta scan
+		// below so role/usage frames and final message copies do not count.
+		arrived := time.Now()
 		event.RequestID = attempt.RequestID
 		if !detached {
 			if e := emit(c, event); e != nil {
@@ -324,7 +328,11 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 		}
 		observed = true
 		if input.Operation == modelruntime.Chat || input.Operation == modelruntime.Responses {
-			textBytes += modelruntime.TextBytes(event.Data, true)
+			size := modelruntime.TextBytes(event.Data, true)
+			textBytes += size
+			if input.Stream && size > 0 {
+				clock.observe(arrived)
+			}
 		}
 		if recoverStream && !detached && !streamedOutput {
 			streamedOutput = event.HasDeliverableOutput()
@@ -342,7 +350,11 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 	}
 	attemptCtx, span := otel.Tracer("tokenhub/usage").Start(ctx, "model.upstream_attempt")
 	span.SetAttributes(attribute.String("tokenhub.attempt_id", attempt.ID), attribute.String("tokenhub.upstream_id", attempt.UpstreamID), attribute.String("tokenhub.provider_id", providerID))
+	clock.start = time.Now()
 	result, err := s.invoke(attemptCtx, attempt, input, wrapped)
+	if result.State == "completed" {
+		clock.elapsed = time.Since(clock.start)
+	}
 	result.Usage.Reliable = result.Usage.Reliable && quote.HasVerifiedInputContext(result.Usage)
 	if result.State == "completed" && !result.Usage.Reliable && (err == nil || errors.Is(err, modelruntime.ErrUsageUnknown)) {
 		result.Usage = modelruntime.FallbackUsage(attempt.Capability, input, result, textBytes)
@@ -374,7 +386,7 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 	}
 	// Record the attempt before publishing a recoverable result.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-	end := attemptOutcome{delivered: delivered || !input.Stream && result.OutputDelivered, settlementEvidence: settlementEvidence}
+	end := attemptOutcome{delivered: delivered || !input.Stream && result.OutputDelivered, settlementEvidence: settlementEvidence, timing: clock}
 	canRetry := retryableAttempt(result)
 	if result.ProviderError && !result.Usage.Reliable && !canRetry && result.State != "submitted" {
 		end.releaseReason = providerFailureReason(result)
@@ -399,6 +411,7 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 }
 
 type attemptOutcome struct {
+	timing             attemptClock
 	delivered          bool
 	settlementEvidence bool
 	pollFailed         bool
@@ -471,7 +484,11 @@ func (s *Service) recordAttempt(ctx context.Context, requestID, attemptID string
 			updates["definition"] = encoded
 		}
 		if result.Usage.Reliable || len(result.Usage.Measurements) > 0 {
-			raw, _ := json.Marshal(result.Usage)
+			raw, _ := json.Marshal(outcome.timing.observation(result.Usage))
+			updates["usage"] = raw
+		} else if outcome.timing.elapsed > 0 {
+			// Preserve only timings when the usage could not be verified.
+			raw, _ := json.Marshal(outcome.timing.observation(modelruntime.Usage{}))
 			updates["usage"] = raw
 		}
 		if e := t.Model(&AttemptRecord{}).Where("id=? AND request_accepted_at=?", row.ID, request.AcceptedAt).Updates(updates).Error; e != nil {

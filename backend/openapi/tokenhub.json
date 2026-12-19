@@ -22188,6 +22188,139 @@
         "x-required-permission": "customers.read"
       }
     },
+    "/v1/operators/{operatorId}/reports/supplier-quality": {
+      "get": {
+        "operationId": "get__v1_operators_operatorId_reports_supplier_quality",
+        "summary": "Compare real upstream attempts by connection, route, model, operation and streaming mode",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "Rolling observation window.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "7d",
+                "30d"
+              ],
+              "default": "7d"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierQuality"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "catalog.manage",
+        "description": "Platform only. Rolling window by request acceptance, with individual attempted routes including retries. Duration percentiles are milliseconds. Missing measurements are null. No active supplier calls."
+      }
+    },
     "/v1/operators/{operatorId}/reports/financial": {
       "get": {
         "operationId": "get__v1_operators_operatorId_reports_financial",
@@ -53134,6 +53267,200 @@
         "required": [
           "items",
           "channels"
+        ],
+        "additionalProperties": true
+      },
+      "SupplierQuality": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "route_id": {
+                  "type": "string"
+                },
+                "connection_id": {
+                  "type": "string"
+                },
+                "connection_name": {
+                  "type": "string"
+                },
+                "upstream_model": {
+                  "type": "string"
+                },
+                "pool_name": {
+                  "type": "string"
+                },
+                "model_name": {
+                  "type": "string"
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "streaming": {
+                  "type": "boolean"
+                },
+                "attempts": {
+                  "type": "integer"
+                },
+                "succeeded": {
+                  "type": "integer"
+                },
+                "timeouts": {
+                  "type": "integer"
+                },
+                "limited": {
+                  "type": "integer"
+                },
+                "access_errors": {
+                  "type": "integer"
+                },
+                "rejections": {
+                  "type": "integer"
+                },
+                "server_errors": {
+                  "type": "integer"
+                },
+                "local_errors": {
+                  "type": "integer"
+                },
+                "cancelled": {
+                  "type": "integer"
+                },
+                "other_errors": {
+                  "type": "integer"
+                },
+                "estimated": {
+                  "type": "integer"
+                },
+                "partial": {
+                  "type": "integer"
+                },
+                "unmetered": {
+                  "type": "integer"
+                },
+                "duration_samples": {
+                  "type": "integer"
+                },
+                "duration_p50_ms": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "duration_p95_ms": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "first_samples": {
+                  "type": "integer"
+                },
+                "first_p50_ms": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "first_p95_ms": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rate_samples": {
+                  "type": "integer"
+                },
+                "effective_tps": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stream_samples": {
+                  "type": "integer"
+                },
+                "stream_tps": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "route_id",
+                "connection_id",
+                "connection_name",
+                "upstream_model",
+                "pool_name",
+                "model_name",
+                "operation",
+                "streaming",
+                "attempts",
+                "succeeded",
+                "timeouts",
+                "limited",
+                "access_errors",
+                "rejections",
+                "server_errors",
+                "local_errors",
+                "cancelled",
+                "other_errors",
+                "estimated",
+                "partial",
+                "unmetered",
+                "duration_samples",
+                "duration_p50_ms",
+                "duration_p95_ms",
+                "first_samples",
+                "first_p50_ms",
+                "first_p95_ms",
+                "rate_samples",
+                "effective_tps",
+                "stream_samples",
+                "stream_tps"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "rows"
         ],
         "additionalProperties": true
       },

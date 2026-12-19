@@ -322,6 +322,10 @@ supplierStatements.parameters=supplierStatements.parameters.filter(p=>p.in==='pa
  {...query('currency','Original currency.'),schema:auditCurrency});
 paths['/v1/operators/{operatorId}/mail'].get.description='Platform or OEM only. Channels automatically use their brand’s email service and have no mail workspace.';
 const invitation=add('get','/v1/operators/{operatorId}/customer-invitation','Read this channel\'s permanent customer invite code and its own verified brand registration URL','ChannelInvitation');invitation['x-required-permission']='customers.read';
+const supplierQuality=add('get','/v1/operators/{operatorId}/reports/supplier-quality','Compare real upstream attempts by connection, route, model, operation and streaming mode','SupplierQuality');
+supplierQuality['x-required-permission']='catalog.manage';
+supplierQuality.description='Platform only. Rolling window by request acceptance, with individual attempted routes including retries. Duration percentiles are milliseconds. Missing measurements are null. No active supplier calls.';
+supplierQuality.parameters.push({...query('period','Rolling observation window.'),schema:{type:'string',enum:['24h','7d','30d'],default:'7d'}});
 const financeReport=add('get','/v1/operators/{operatorId}/reports/financial','Activity and original-currency movements for 1–366 days','FinancialReport',null,'browser',{parameters:[{name:'operatorId',in:'path',required:true,schema:str},{name:'from',in:'query',required:true,schema:{type:'string',format:'date-time'}},{name:'to',in:'query',required:true,schema:{type:'string',format:'date-time'}}]});
 financeReport.parameters.push(
  {...query('subject_id','Limit to one authorized operator.'),schema:uuid},

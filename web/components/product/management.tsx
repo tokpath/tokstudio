@@ -2,6 +2,7 @@
 import { useI18n } from "@/components/i18n";
 import { canReadResource, canUseInvoiceWorkspace } from "@/lib/navigation";
 import { DataExportsScreen } from "./data-exports";
+import { SupplierQualityScreen } from "./supplier-quality";
 import { FinancialReportScreen } from "./financial-report";
 import { TakeoversScreen } from "./takeovers";
 import { OperatorOverview } from "./operator-overview";
@@ -30,6 +31,7 @@ function ScopedPage({operatorID,resource,record}:PageProps) {
   const transition=workspace?.transition?.state;
   switch(resource){
     case "overview": return <OperatorOverview operatorID={operatorID}/>;
+    case "supplier-quality": return <SupplierQualityScreen operatorID={operatorID}/>;
     case "reports": return <FinancialReportScreen operatorID={operatorID}/>;
     case "exports": return <DataExportsScreen operatorID={operatorID}/>;
     case "takeovers": return <TakeoversScreen operatorID={operatorID}/>;

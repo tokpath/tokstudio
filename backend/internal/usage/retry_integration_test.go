@@ -156,6 +156,25 @@ func TestPostgresRetryBoundaryCountsSupplierRequests(t *testing.T) {
 				t.Fatal(wallet, err)
 			}
 			t.Logf("%d HTTP calls including replay, %s ATG, both holds 0", hits.Load(), budget.SpentATG)
+			report, err := f.s.SupplierQuality(f.ctx, "24h")
+			if err != nil || len(report.Rows) != int(sc.wantCalls) {
+				t.Fatalf("actual supplier calls: %+v %v", report, err)
+			}
+			for _, row := range report.Rows {
+				switch row.UpstreamModel {
+				case "test-chat":
+					if row.Attempts != 1 || row.Succeeded != 0 || row.Limited+row.Timeouts != 1 ||
+						(row.Timeouts == 1) != (sc.status == 524) {
+						t.Fatalf("first upstream outcome lost after retry or billing: %+v", row)
+					}
+				case "alternate":
+					if row.Attempts != 1 || row.Succeeded != 1 || row.RateSamples != 1 || row.FirstSamples != 0 {
+						t.Fatalf("fallback or idempotent replay counted incorrectly: %+v", row)
+					}
+				default:
+					t.Fatalf("unexpected upstream: %+v", row)
+				}
+			}
 		})
 	}
 }

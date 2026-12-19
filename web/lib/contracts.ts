@@ -172,6 +172,24 @@ const CashMovementSchema=z.object({
   currency:z.string(),amount:SignedDecimal,quantity:SignedDecimal.optional(),provider:z.string().optional(),
   starts_at:z.string().optional(),occurred_at:z.string().optional(),registered_at:z.string(),applied_at:z.string()
 });
+export const SupplierQualitySchema = z.object({
+  from: z.string(), to: z.string(),
+  rows: z.array(z.object({
+    route_id: z.string(), connection_id: z.string(), connection_name: z.string(),
+    upstream_model: z.string(), pool_name: z.string(), model_name: z.string(),
+    operation: z.string(), streaming: z.boolean(),
+    attempts: z.number().int(), succeeded: z.number().int(), timeouts: z.number().int(),
+    limited: z.number().int(), access_errors: z.number().int(), rejections: z.number().int(),
+    server_errors: z.number().int(), local_errors: z.number().int(), cancelled: z.number().int(),
+    other_errors: z.number().int(), estimated: z.number().int(), partial: z.number().int(), unmetered: z.number().int(),
+    duration_samples: z.number().int(), duration_p50_ms: z.number().nullable(), duration_p95_ms: z.number().nullable(),
+    first_samples: z.number().int(), first_p50_ms: z.number().nullable(), first_p95_ms: z.number().nullable(),
+    rate_samples: z.number().int(), effective_tps: z.number().nullable(),
+    stream_samples: z.number().int(), stream_tps: z.number().nullable(),
+  })),
+});
+export type SupplierQualityRow = z.infer<typeof SupplierQualitySchema>["rows"][number];
+
 export const FinancialReportSchema=z.object({
   from:z.string(),to:z.string(),as_of:z.string(),self:PerformanceSchema,operators:z.array(PerformanceSchema),
   subjects:z.array(ReportSubjectSchema),models:z.array(CallMetricsSchema.extend({

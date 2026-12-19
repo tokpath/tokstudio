@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { canReadResource, customerSections, operatorNav, operatorLanding, operatorResourcePath, sectionForResource, staffNotificationPath, visibleOperatorSections } from "./navigation";
 
 describe("task navigation and organization boundaries", () => {
+  it("limits supplier quality to platform supplier managers", () => {
+    const quality = (kind:string,permissions:string[]) => canReadResource({operator:{kind},permissions},"supplier-quality");
+    expect(quality("platform",["providers.read"])).toBe(true);
+    expect(quality("platform",["reports.read"])).toBe(false);
+    for (const kind of ["channel","oem"]) expect(quality(kind,["*"])).toBe(false);
+  });
   it("splits stock, retail and platform work without duplicate entries",()=>{
     const resources = operatorNav.flatMap(section => section.items.map(([resource]) => resource));
     expect(new Set(resources).size).toBe(resources.length);

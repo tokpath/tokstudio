@@ -197,6 +197,7 @@ func (a *Application) operatorRoutes(r *gin.RouterGroup) {
 	r.GET("/customer-context/:id", a.customerContext)
 	r.POST("/marketing/customers/:id/kol-qualification", a.grantCustomerKOLQualification)
 	r.GET("/reports/financial", a.financialReport)
+	r.GET("/reports/supplier-quality", a.supplierQuality)
 	r.GET("/notifications/unread-count", a.staffUnreadNotifications)
 	r.GET("/notifications/notices", a.staffNotificationNotices)
 	r.POST("/notifications/read-all", a.readAllStaffNotifications)

@@ -278,7 +278,7 @@ func (a *Application) googleFinish(c *gin.Context) {
 		c.JSON(200, gin.H{"kind": "google_test", "message": "这个域名的 Google 回调测试已通过。回到品牌配置并启用后，客户即可使用。"})
 		return
 	}
-	result, err := a.Organization.FinishGoogleSignIn(ctx, nil, intent, profile, a.Incentives)
+	result, err := a.Organization.FinishGoogleSignIn(ctx, nil, intent, profile, organization.RegistrationHookFunc(a.rewardImmediateRegistration))
 	if err != nil {
 		handleError(c, err)
 		return

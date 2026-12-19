@@ -301,6 +301,21 @@ func (a *Application) verifiedChallenge(c *gin.Context, tx *gorm.DB, token, kind
 	}
 	return ch, parts[2], nil
 }
+
+// Google and partner registrations have no earlier email challenge. Reserve
+// rewards for the final owner and inviter inside the new customer's transaction.
+func (a *Application) rewardImmediateRegistration(ctx context.Context, tx *gorm.DB, created organization.RegistrationResult) error {
+	intent := organization.RegistrationIntent{
+		ID: created.Ownership.EvidenceReference, BrandID: created.Customer.BrandID,
+		OperatorID: created.Ownership.OperatorID, InviterID: created.InviterID,
+		Purpose: "registration", Status: "verified", ExpiresAt: created.Customer.RegisteredAt.Add(30 * time.Minute),
+	}
+	if _, err := a.Incentives.PrepareRegistrationPromise(ctx, tx, intent); err != nil {
+		return err
+	}
+	return a.Incentives.OnRegistered(ctx, tx, created)
+}
+
 func (a *Application) verify(c *gin.Context) {
 	var in verificationInput
 	if !body(c, &in) {

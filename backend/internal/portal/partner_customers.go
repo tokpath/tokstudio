@@ -193,7 +193,7 @@ func (a *Application) partnerCreateCustomer(ctx context.Context, tx *gorm.DB, ca
 		return result, err
 	}
 	reference := uuid.NewString()
-	created, err := a.Organization.CreatePartnerCustomer(ctx, tx, caller.OperatorID, caller.ID, reference, name, input.Email, organization.RegistrationHookFunc(a.partnerRegistrationReward))
+	created, err := a.Organization.CreatePartnerCustomer(ctx, tx, caller.OperatorID, caller.ID, reference, name, input.Email, organization.RegistrationHookFunc(a.rewardImmediateRegistration))
 	if errors.Is(err, organization.ErrEmailAlreadyRegistered) {
 		return result, &partnerError{Status: 409, Code: "conflict", Message: "联系邮箱与已有登录身份冲突，请核对客户编号后绑定"}
 	}
@@ -207,20 +207,6 @@ func (a *Application) partnerCreateCustomer(ctx context.Context, tx *gorm.DB, ca
 	result.Created = true
 	result.Customer, err = a.partnerCustomerDTO(ctx, tx, caller.OperatorID, created.Customer)
 	return result, err
-}
-
-func (a *Application) partnerRegistrationReward(ctx context.Context, tx *gorm.DB, created organization.RegistrationResult) error {
-	// The registration promise uses the authenticated API registration event as
-	// evidence. It needs no email verification intent or stored credentials.
-	intent := organization.RegistrationIntent{
-		ID: created.Ownership.EvidenceReference, BrandID: created.Customer.BrandID,
-		OperatorID: created.Ownership.OperatorID, Purpose: "registration", Status: "verified",
-		ExpiresAt: created.Customer.RegisteredAt.Add(30 * time.Minute),
-	}
-	if _, err := a.Incentives.PrepareRegistrationPromise(ctx, tx, intent); err != nil {
-		return err
-	}
-	return a.Incentives.OnRegistered(ctx, tx, created)
 }
 
 func (a *Application) partnerCustomerMutation(ctx context.Context, tx *gorm.DB, caller partnerCaller, method string, raw json.RawMessage) (partnerMutation, error) {

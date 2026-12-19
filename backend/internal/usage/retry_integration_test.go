@@ -163,12 +163,13 @@ func TestPostgresRetryBoundaryCountsSupplierRequests(t *testing.T) {
 			for _, row := range report.Rows {
 				switch row.UpstreamModel {
 				case "test-chat":
-					if row.Attempts != 1 || row.Succeeded != 0 || row.Limited+row.Timeouts != 1 ||
+					if row.Attempts != 1 || row.Succeeded != 0 || row.Retries != 0 || row.Limited+row.Timeouts != 1 ||
 						(row.Timeouts == 1) != (sc.status == 524) {
 						t.Fatalf("first upstream outcome lost after retry or billing: %+v", row)
 					}
 				case "alternate":
-					if row.Attempts != 1 || row.Succeeded != 1 || row.RateSamples != 1 || row.FirstSamples != 0 {
+					if row.Attempts != 1 || row.Succeeded != 1 || row.Retries != 1 || row.RetrySucceeded != 1 ||
+						row.RateSamples != 1 || row.FirstSamples != 0 {
 						t.Fatalf("fallback or idempotent replay counted incorrectly: %+v", row)
 					}
 				default:

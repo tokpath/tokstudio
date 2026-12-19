@@ -56,16 +56,18 @@ type SupplierQualityRow struct {
 	Operation      string `json:"operation"`
 	Streaming      bool   `json:"streaming"`
 
-	Attempts     int64 `json:"attempts"`
-	Succeeded    int64 `json:"succeeded"`
-	Timeouts     int64 `json:"timeouts"`
-	Limited      int64 `json:"limited"`
-	AccessErrors int64 `json:"access_errors"`
-	Rejections   int64 `json:"rejections"`
-	ServerErrors int64 `json:"server_errors"`
-	LocalErrors  int64 `json:"local_errors"`
-	Cancelled    int64 `json:"cancelled"`
-	OtherErrors  int64 `json:"other_errors"`
+	Attempts       int64 `json:"attempts"`
+	Succeeded      int64 `json:"succeeded"`
+	Retries        int64 `json:"retries"`
+	RetrySucceeded int64 `json:"retry_succeeded"`
+	Timeouts       int64 `json:"timeouts"`
+	Limited        int64 `json:"limited"`
+	AccessErrors   int64 `json:"access_errors"`
+	Rejections     int64 `json:"rejections"`
+	ServerErrors   int64 `json:"server_errors"`
+	LocalErrors    int64 `json:"local_errors"`
+	Cancelled      int64 `json:"cancelled"`
+	OtherErrors    int64 `json:"other_errors"`
 
 	Estimated       int64    `json:"estimated"`
 	Partial         int64    `json:"partial"`
@@ -122,6 +124,7 @@ WITH attempts AS (
   coalesce(a.definition->>'upstream_model','') upstream_model,
   r.model_id,coalesce(nullif(a.definition->>'public_model',''),nullif(r.model_call_name,''),r.model_id) model_name,
   r.operation,r.streaming,
+  a.request_accepted_at,a.request_id,a.started_at,a.id,
   CASE
    WHEN a.state='completed' THEN 'ok'
    WHEN a.provider_status IN (408,504,524) OR a.error_code='upstream_timeout' THEN 'timeout'
@@ -158,12 +161,19 @@ WITH attempts AS (
  WHERE a.request_accepted_at>=? AND a.request_accepted_at<? AND r.accepted_at>=? AND r.accepted_at<?
  AND (a.state IN ('completed','failed','outcome_unknown') OR
       (a.state IN ('submitted','dispatching') AND r.status='free' AND r.reason='usage_unverified_before_deadline'))
+ -- Keep this projection below the window sort. Inlining it would sort full
+ -- attempt definitions and usage JSON instead of the few extracted fields.
+ OFFSET 0
 ), measured AS (
- SELECT *,CASE WHEN metering IS NULL AND output ~ '^[0-9]{1,15}([.]0+){0,1}$' THEN output::float8 END tokens
+ -- Count only dispatched attempts, so a local refusal before dispatch does
+ -- not turn the first supplier actually reached into a fallback sample.
+ SELECT *,row_number() OVER (PARTITION BY request_accepted_at,request_id ORDER BY started_at,id)>1 AS retry,
+  CASE WHEN metering IS NULL AND output ~ '^[0-9]{1,15}([.]0+){0,1}$' THEN output::float8 END tokens
  FROM attempts
 ), grouped AS (
  SELECT route_id,connection_id,upstream_model,model_id,model_name,operation,streaming,
   count(*) attempts,count(*) FILTER (WHERE outcome='ok') succeeded,
+  count(*) FILTER (WHERE retry) retries,count(*) FILTER (WHERE retry AND outcome='ok') retry_succeeded,
   count(*) FILTER (WHERE outcome='timeout') timeouts,count(*) FILTER (WHERE outcome='limited') limited,
   count(*) FILTER (WHERE outcome='access') access_errors,count(*) FILTER (WHERE outcome='rejection') rejections,
   count(*) FILTER (WHERE outcome='server') server_errors,count(*) FILTER (WHERE outcome='local') local_errors,

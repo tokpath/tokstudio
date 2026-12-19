@@ -72,7 +72,7 @@ func TestPostgresSupplierQualityStreamAndReplay(t *testing.T) {
 		t.Fatalf("quality: %v %v", report, err)
 	}
 	row := report.Rows[0]
-	if !row.Streaming || row.Attempts != 1 || row.Succeeded != 1 || row.FirstSamples != 1 || row.FirstP50MS == nil || *row.FirstP50MS <= 0 ||
+	if !row.Streaming || row.Attempts != 1 || row.Succeeded != 1 || row.Retries != 0 || row.FirstSamples != 1 || row.FirstP50MS == nil || *row.FirstP50MS <= 0 ||
 		row.StreamTPS != nil || row.RateSamples != 1 || row.EffectiveTPS == nil || row.ConnectionName != "integration test key" || row.UpstreamModel != "test-chat" {
 		t.Fatalf("role or usage-only frame counted, or missing metrics: %+v", row)
 	}
@@ -123,6 +123,9 @@ func TestPostgresSupplierQualityWindowsAndAttribution(t *testing.T) {
 			t.Fatalf("%s: %+v %v", period, report, err)
 		}
 		bad, fast := report.Rows[0], report.Rows[1]
+		if bad.Retries+fast.Retries != 8*mul {
+			t.Fatal("each request must have exactly one initial supplier attempt")
+		}
 		if bad.Attempts != 5*mul || bad.Succeeded != 0 || bad.ServerErrors != mul || bad.Timeouts != mul ||
 			bad.AccessErrors != mul || bad.Rejections != mul || bad.Limited != mul ||
 			bad.ConnectionName != "" || bad.DurationP50MS != nil || bad.Unmetered != 0 {

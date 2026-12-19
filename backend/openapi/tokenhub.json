@@ -53314,6 +53314,12 @@
                 "succeeded": {
                   "type": "integer"
                 },
+                "retries": {
+                  "type": "integer"
+                },
+                "retry_succeeded": {
+                  "type": "integer"
+                },
                 "timeouts": {
                   "type": "integer"
                 },
@@ -53431,6 +53437,8 @@
                 "streaming",
                 "attempts",
                 "succeeded",
+                "retries",
+                "retry_succeeded",
                 "timeouts",
                 "limited",
                 "access_errors",

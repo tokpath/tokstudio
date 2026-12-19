@@ -406,5 +406,45 @@
     "hi": "उपयोग की जानकारी नहीं",
     "ms": "Data penggunaan tiada",
     "th": "ไม่มีข้อมูลการใช้"
+  },
+  "仅重试": {
+    "en": "Retries only",
+    "ja": "再試行のみ",
+    "ru": "Только повторы",
+    "hi": "केवल पुनः प्रयास",
+    "ms": "Cubaan semula sahaja",
+    "th": "เฉพาะการลองซ้ำ"
+  },
+  "重试 {count} 次": {
+    "en": "Retries: {count}",
+    "ja": "再試行 {count} 回",
+    "ru": "Повторов: {count}",
+    "hi": "पुनः प्रयास {count}",
+    "ms": "{count} cubaan semula",
+    "th": "ลองซ้ำ {count} ครั้ง"
+  },
+  "首次尝试成功率": {
+    "en": "First-attempt success rate",
+    "ja": "初回の成功率",
+    "ru": "Успех с первой попытки",
+    "hi": "पहले प्रयास की सफलता दर",
+    "ms": "Kadar kejayaan cubaan pertama",
+    "th": "อัตราสำเร็จครั้งแรก"
+  },
+  "重试成功率": {
+    "en": "Retry success rate",
+    "ja": "再試行の成功率",
+    "ru": "Успех при повторах",
+    "hi": "पुनः प्रयास की सफलता दर",
+    "ms": "Kadar kejayaan cubaan semula",
+    "th": "อัตราสำเร็จเมื่อลองซ้ำ"
+  },
+  "重试样本来自此前已在其他线路失败的请求。相同参数可能被多条线路拒绝，请结合失败原因比较。": {
+    "en": "Retries come from requests that failed on another route. Multiple routes may reject the same parameters. Check the failure reasons before comparing.",
+    "ja": "再試行は別の経路で失敗したリクエストです。同じパラメータが複数の経路で拒否される場合があるため、失敗理由も確認してください。",
+    "ru": "Повторные попытки относятся к запросам, которые уже не прошли по другому маршруту. Несколько маршрутов могут отклонять одни и те же параметры. При сравнении учитывайте причины отказа.",
+    "hi": "ये अनुरोध पहले किसी अन्य रूट पर विफल हो चुके हैं। एक जैसे पैरामीटर कई रूट पर अस्वीकार हो सकते हैं। तुलना करते समय विफलता के कारण भी देखें।",
+    "ms": "Cubaan semula melibatkan permintaan yang gagal pada laluan lain. Beberapa laluan mungkin menolak parameter yang sama. Semak sebab kegagalan semasa membuat perbandingan.",
+    "th": "การลองซ้ำมาจากคำขอที่เคยล้มเหลวในเส้นทางอื่น หลายเส้นทางอาจปฏิเสธพารามิเตอร์เดียวกัน ควรดูสาเหตุของความล้มเหลวประกอบการเปรียบเทียบ"
   }
 }

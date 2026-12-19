@@ -3716,6 +3716,15 @@
     "Hanya ahli pengendali semasa boleh diubah. Pemilik terakhir tidak boleh dikeluarkan.",
     "เปลี่ยนได้เฉพาะสมาชิกของผู้ดำเนินงานปัจจุบัน ห้ามนำผู้รับผิดชอบคนสุดท้ายออก"
   ],
+  "仅重试": [
+    "仅重试",
+    "Retries only",
+    "再試行のみ",
+    "Только повторы",
+    "केवल पुनः प्रयास",
+    "Cubaan semula sahaja",
+    "เฉพาะการลองซ้ำ"
+  ],
   "仅限登记错误。采购方可售库存足够时，才可整笔收回。": [
     "仅限登记错误。采购方可售库存足够时，才可整笔收回。",
     "For recording errors only. The buyer must have enough available stock to return the full amount.",
@@ -32003,6 +32012,15 @@
     "Cuba lagi",
     "ลองอีกครั้ง"
   ],
+  "重试 {count} 次": [
+    "重试 {count} 次",
+    "Retries: {count}",
+    "再試行 {count} 回",
+    "Повторов: {count}",
+    "पुनः प्रयास {count}",
+    "{count} cubaan semula",
+    "ลองซ้ำ {count} ครั้ง"
+  ],
   "重试上限": [
     "重试上限",
     "Retry limit",
@@ -32066,6 +32084,15 @@
     "Cubaan semula menggunakan ID dan data operasi yang sama. Anda juga boleh menutup panel untuk menyemak rekod. Sahkan hasil sebelum memulakan operasi lain.",
     "การลองซ้ำใช้รหัสและข้อมูลเดิม คุณปิดแผงเพื่อตรวจสอบประวัติได้ โปรดตรวจสอบผลก่อนเริ่มรายการใหม่"
   ],
+  "重试成功率": [
+    "重试成功率",
+    "Retry success rate",
+    "再試行の成功率",
+    "Успех при повторах",
+    "पुनः प्रयास की सफलता दर",
+    "Kadar kejayaan cubaan semula",
+    "อัตราสำเร็จเมื่อลองซ้ำ"
+  ],
   "重试本次操作": [
     "重试本次操作",
     "Retry this action",
@@ -32083,6 +32110,15 @@
     "इस परीक्षण का फिर प्रयास करें",
     "Cuba semula ujian ini",
     "ลองทดสอบนี้อีกครั้ง"
+  ],
+  "重试样本来自此前已在其他线路失败的请求。相同参数可能被多条线路拒绝，请结合失败原因比较。": [
+    "重试样本来自此前已在其他线路失败的请求。相同参数可能被多条线路拒绝，请结合失败原因比较。",
+    "Retries come from requests that failed on another route. Multiple routes may reject the same parameters. Check the failure reasons before comparing.",
+    "再試行は別の経路で失敗したリクエストです。同じパラメータが複数の経路で拒否される場合があるため、失敗理由も確認してください。",
+    "Повторные попытки относятся к запросам, которые уже не прошли по другому маршруту. Несколько маршрутов могут отклонять одни и те же параметры. При сравнении учитывайте причины отказа.",
+    "ये अनुरोध पहले किसी अन्य रूट पर विफल हो चुके हैं। एक जैसे पैरामीटर कई रूट पर अस्वीकार हो सकते हैं। तुलना करते समय विफलता के कारण भी देखें।",
+    "Cubaan semula melibatkan permintaan yang gagal pada laluan lain. Beberapa laluan mungkin menolak parameter yang sama. Semak sebab kegagalan semasa membuat perbandingan.",
+    "การลองซ้ำมาจากคำขอที่เคยล้มเหลวในเส้นทางอื่น หลายเส้นทางอาจปฏิเสธพารามิเตอร์เดียวกัน ควรดูสาเหตุของความล้มเหลวประกอบการเปรียบเทียบ"
   ],
   "重试耗尽": [
     "重试耗尽",
@@ -32839,6 +32875,15 @@
     "पहली बार Casdoor में साइन इन करें या पंजीकरण करें। फिर यहाँ लौटकर अपना मौजूदा खाता जोड़ें।",
     "Kali pertama menggunakan Casdoor? Log masuk atau daftar dengan Casdoor, kemudian kembali ke sini untuk memautkan akaun sedia ada.",
     "หากใช้ Casdoor เป็นครั้งแรก ให้เข้าสู่ระบบหรือสมัคร Casdoor แล้วกลับมาที่นี่เพื่อเชื่อมโยงบัญชีเดิม"
+  ],
+  "首次尝试成功率": [
+    "首次尝试成功率",
+    "First-attempt success rate",
+    "初回の成功率",
+    "Успех с первой попытки",
+    "पहले प्रयास की सफलता दर",
+    "Kadar kejayaan cubaan pertama",
+    "อัตราสำเร็จครั้งแรก"
   ],
   "验证": [
     "验证",

@@ -164,7 +164,12 @@ function QualityTable({report,fallback}:{report?:{rows:Row[];from:string;to:stri
             </button>
             <p className="mt-1 text-xs text-ink-secondary">{[r.pool_name,operation(r,t)].filter(Boolean).join(" · ")}</p>
           </div>},
-          {label:"样本量",align:"right",sort:order("attempts"),cell:r=>breakdown(n(r.attempts),r.attempts<10?t("样本少"):"")},
+          {label:"样本量",align:"right",sort:order("attempts"),cell:r=><>
+            {breakdown(n(r.attempts),r.attempts<10?t("样本少"):"")}
+            {r.retries>0 && <div className="text-xs text-ink-secondary">
+              {r.retries===r.attempts?t("仅重试"):t("重试 {count} 次",{count:n(r.retries)})}
+            </div>}
+          </>},
           {label:"成功率",align:"right",sort:order("success"),cell:r=>breakdown(rate(metrics.success(r)),n(r.succeeded)+" / "+n(r.attempts))},
           {label:"首个输出",align:"right",sort:order("first"),cell:r=>latency(r.first_p50_ms,r.first_p95_ms)},
           {label:"总耗时",align:"right",sort:order("duration"),cell:r=>latency(r.duration_p50_ms,r.duration_p95_ms)},
@@ -202,13 +207,21 @@ function QualityDetail({row:r,close,returnFocus}:{row:Row;close:()=>void;returnF
     ["平台处理异常",r.local_errors], ["请求取消",r.cancelled], ["其他或结果未知",r.other_errors],
   ];
   const sample = (value:string,count:number) => count ? <>{value}<span className="ml-2 text-xs text-ink-secondary">{t("{count} 次",{count:n(count)})}</span></> : "—";
+  const success = (ok:number,all:number) => all ? rate(ok/all)+" · "+n(ok)+" / "+n(all) : "—";
   return <CustomerDrawer title={connection(r,t)} description={[r.pool_name,r.model_name,operation(r,t)].filter(Boolean).join(" · ")}
     close={close} closeLabel={t("关闭详情")} returnFocus={returnFocus}>
     <dl className="divide-y divide-hairline">
       <Pair label="供应商模型">{r.upstream_model||"—"}</Pair>
       <Pair label="线路 ID">{r.route_id}</Pair>
-      <Pair label="成功率">{rate(metrics.success(r))} · {n(r.succeeded)} / {n(r.attempts)}</Pair>
+      <Pair label="成功率">{success(r.succeeded,r.attempts)}</Pair>
+      {r.retries>0 && <>
+        <Pair label="首次尝试成功率">{success(r.succeeded-r.retry_succeeded,r.attempts-r.retries)}</Pair>
+        <Pair label="重试成功率">{success(r.retry_succeeded,r.retries)}</Pair>
+      </>}
     </dl>
+    {r.retries>0 && <p className="mt-2 text-xs leading-5 text-ink-secondary">
+      {t("重试样本来自此前已在其他线路失败的请求。相同参数可能被多条线路拒绝，请结合失败原因比较。")}
+    </p>}
     {r.attempts<10 && <p className="mt-2 text-xs text-ink-secondary">{t("样本少于 10 次，请谨慎比较。")}</p>}
     <h3 className="mb-2 mt-6 font-semibold">{t("耗时与速率")}</h3>
     <dl className="divide-y divide-hairline">

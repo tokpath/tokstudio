@@ -5,7 +5,7 @@ import { translate } from "../lib/i18n-testing";
 const common:SupplierQualityRow = {
   route_id:"a",connection_id:"primary",connection_name:"Orion",upstream_model:"orion-plus",
   model_name:"chat-pro",pool_name:"Asia",operation:"chat",streaming:true,
-  attempts:120,succeeded:116,timeouts:2,limited:1,access_errors:0,rejections:1,
+  attempts:120,succeeded:116,retries:10,retry_succeeded:8,timeouts:2,limited:1,access_errors:0,rejections:1,
   server_errors:0,local_errors:0,cancelled:0,other_errors:0,
   estimated:2,partial:1,unmetered:0,duration_samples:116,duration_p50_ms:2500,duration_p95_ms:6700,
   first_samples:114,first_p50_ms:375,first_p95_ms:910,rate_samples:113,effective_tps:46.8,
@@ -14,10 +14,10 @@ const common:SupplierQualityRow = {
 const rows:SupplierQualityRow[]=[
   common,
   {...common,route_id:"b",connection_id:"secondary",connection_name:"Lyra",pool_name:"EU",upstream_model:"lyra-standard",
-    attempts:8,succeeded:8,timeouts:0,limited:0,rejections:0,estimated:0,partial:0,duration_samples:8,
+    attempts:8,succeeded:8,retries:8,retry_succeeded:8,timeouts:0,limited:0,rejections:0,estimated:0,partial:0,duration_samples:8,
     first_samples:6,first_p50_ms:105,first_p95_ms:480,rate_samples:8,effective_tps:32,stream_samples:6,stream_tps:49},
   {...common,route_id:"c",connection_id:"media",connection_name:"Nova · Studio Enterprise",model_name:"image-pro-2.6-sunburst",upstream_model:"vendor/image-pro-2.6-sunburst",
-    operation:"image_generation",streaming:false,attempts:22,succeeded:18,duration_samples:18,first_samples:0,
+    operation:"image_generation",streaming:false,attempts:22,succeeded:18,retries:0,retry_succeeded:0,duration_samples:18,first_samples:0,
     first_p50_ms:null,first_p95_ms:null,rate_samples:0,effective_tps:null,stream_samples:0,stream_tps:null},
 ];
 test("compare actual attempts across pools, see sample sizes and keep missing rates out of rankings",async({page},info)=>{
@@ -43,6 +43,8 @@ test("compare actual attempts across pools, see sample sizes and keep missing ra
   await expect(body.first()).toContainText("Orion");
   await expect(body.first()).toContainText("375 ms");
   await expect(body.first()).toContainText("96.67%");
+  await expect(body.first()).toContainText("重试 10 次");
+  await expect(body.last()).toContainText("仅重试");
   const fits = async()=>{
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
     await expect.poll(()=>page.locator(".th-table").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
@@ -64,6 +66,8 @@ test("compare actual attempts across pools, see sample sizes and keep missing ra
   await expect(panel).toContainText("65.2 t/s");
   await expect(panel).toContainText("104 次");
   await expect(panel).toContainText("超时");
+  await expect(panel).toContainText("108 / 110");
+  await expect(panel).toContainText("80% · 8 / 10");
   await expect.poll(()=>panel.evaluate(el=>el.getBoundingClientRect().right<=window.innerWidth+1)).toBeTruthy();
   await page.screenshot({path:info.outputPath("detail.png")});
   await page.keyboard.press("Escape");

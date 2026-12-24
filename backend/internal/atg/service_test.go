@@ -178,7 +178,13 @@ func TestPurchaseAllocatesStockAndCommissionExactlyOnce(t *testing.T) {
 	if _, err = f.ReverseSupply(ctx, nil, f.platform, f.owner, supply.ID, "wrong"); !errors.Is(err, ErrStock) {
 		t.Fatal(err)
 	}
-	if _, err = f.Accept(ctx, nil, f.op, customer, "another", preview.Token); !errors.Is(err, ErrStock) {
+	if _, err = f.Accept(ctx, nil, f.op, customer, "another", preview.Token); !errors.Is(err, ErrPendingOrder) {
+		t.Fatal(err)
+	}
+	// A different buyer still hits the actual stock boundary.
+	extra, err := f.Preview(ctx, f.op, sponsor.Customer.ID, QuoteInput{Quantity: amt("80000"), Currency: "CNY"})
+	check(t, err)
+	if _, err = f.Accept(ctx, nil, f.op, sponsor.Customer.ID, "overstock", extra.Token); !errors.Is(err, ErrStock) {
 		t.Fatal(err)
 	}
 	if _, err = f.Accept(ctx, nil, f.op, customer, "tamper", preview.Token+"a"); !errors.Is(err, ErrQuote) {

@@ -30,14 +30,15 @@ func Migrations() (string, fs.FS) { f, _ := fs.Sub(migrations, "migrate"); retur
 type Amount = ledger.Decimal
 
 var (
-	ErrInvalid    = errors.New("invalid ATG operation")
-	ErrStock      = errors.New("insufficient ATG stock")
-	ErrQuote      = errors.New("price or exchange rate changed")
-	ErrRate       = errors.New("current exchange rate unavailable")
-	ErrCampaign   = errors.New("campaign unavailable")
-	ErrConflict   = errors.New("operation already settled, expired or changed")
-	ErrCommission = errors.New("commission balance unavailable")
-	ErrReceipt    = errors.New("receipt already used")
+	ErrInvalid      = errors.New("invalid ATG operation")
+	ErrStock        = errors.New("insufficient ATG stock")
+	ErrQuote        = errors.New("price or exchange rate changed")
+	ErrRate         = errors.New("current exchange rate unavailable")
+	ErrCampaign     = errors.New("campaign unavailable")
+	ErrPendingOrder = errors.New("a pending purchase already exists")
+	ErrConflict     = errors.New("operation already settled, expired or changed")
+	ErrCommission   = errors.New("commission balance unavailable")
+	ErrReceipt      = errors.New("receipt already used")
 )
 
 const PerUSD = 100

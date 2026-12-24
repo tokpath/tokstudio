@@ -15,7 +15,7 @@
     "/v1/me/atg/terms": {
       "get": {
         "operationId": "get__v1_me_atg_terms",
-        "summary": "Sale currencies, marginal tiers and available promotions",
+        "summary": "Sale currencies, marginal tiers, available promotions and any open unpaid order",
         "tags": [
           "Customer browser API"
         ],
@@ -553,6 +553,7 @@
               "enum": [
                 "paid",
                 "unpaid",
+                "confirming",
                 "exception",
                 "offline_pending"
               ]
@@ -685,7 +686,7 @@
       },
       "post": {
         "operationId": "post__v1_me_atg_orders",
-        "summary": "Reserve inventory including promised commissions for 15 minutes",
+        "summary": "Reserve inventory including promised commissions for 15 minutes. A second unpaid checkout for this customer and operator returns 409 pending_order",
         "tags": [
           "Customer browser API"
         ],
@@ -880,6 +881,7 @@
               "enum": [
                 "paid",
                 "unpaid",
+                "confirming",
                 "exception",
                 "offline_pending"
               ]
@@ -2861,7 +2863,7 @@
     "/v1/me/atg/orders/{id}/close": {
       "post": {
         "operationId": "post__v1_me_atg_orders_id_close",
-        "summary": "Close an unpaid order and release inventory and activity capacity",
+        "summary": "Close an unpaid order and release inventory and activity capacity. A detected USDT transfer prevents cancellation",
         "tags": [
           "Customer browser API"
         ],
@@ -56235,6 +56237,26 @@
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
+          "pending_order": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string"
+              },
+              "confirming": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "expires_at",
+              "confirming"
+            ],
+            "additionalProperties": true
+          },
           "open": {
             "type": "boolean"
           },
@@ -56513,6 +56535,14 @@
           "campaign_name": {
             "type": "string"
           },
+          "base_amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "requested_quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
           "match_increment": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -56614,6 +56644,14 @@
           },
           "campaign_name": {
             "type": "string"
+          },
+          "base_amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+          },
+          "requested_quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
           },
           "match_increment": {
             "type": "string",
@@ -56924,6 +56962,9 @@
           "verification_until": {
             "type": "string"
           },
+          "transaction_id": {
+            "type": "string"
+          },
           "commission_atg": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -57007,6 +57048,14 @@
               },
               "campaign_name": {
                 "type": "string"
+              },
+              "base_amount": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+              },
+              "requested_quantity": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
               },
               "match_increment": {
                 "type": "string",
@@ -57538,6 +57587,9 @@
               "verification_until": {
                 "type": "string"
               },
+              "transaction_id": {
+                "type": "string"
+              },
               "commission_atg": {
                 "type": "string",
                 "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
@@ -57621,6 +57673,14 @@
                   },
                   "campaign_name": {
                     "type": "string"
+                  },
+                  "base_amount": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                  },
+                  "requested_quantity": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
                   },
                   "match_increment": {
                     "type": "string",
@@ -77798,6 +77858,7 @@
                   "offline_pending",
                   "paid",
                   "unpaid",
+                  "confirming",
                   "exception"
                 ]
               },
@@ -77910,6 +77971,10 @@
                   "type": "string",
                   "format": "date-time"
                 },
+                "transaction_id": {
+                  "type": "string",
+                  "description": "具备收款核实权限时可见的链上交易编号。"
+                },
                 "payment_status": {
                   "type": "string"
                 },
@@ -77994,6 +78059,14 @@
                     },
                     "policy_id": {
                       "type": "string"
+                    },
+                    "base_amount": {
+                      "type": "string",
+                      "description": "加上识别金额之前的 USDT 报价。"
+                    },
+                    "requested_quantity": {
+                      "type": "string",
+                      "description": "按购买数量报价时原选的 ATG 数量。"
                     },
                     "match_increment": {
                       "type": "string"
@@ -78204,6 +78277,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "transaction_id": {
+                "type": "string",
+                "description": "具备收款核实权限时可见的链上交易编号。"
+              },
               "payment_status": {
                 "type": "string"
               },
@@ -78288,6 +78365,14 @@
                   },
                   "policy_id": {
                     "type": "string"
+                  },
+                  "base_amount": {
+                    "type": "string",
+                    "description": "加上识别金额之前的 USDT 报价。"
+                  },
+                  "requested_quantity": {
+                    "type": "string",
+                    "description": "按购买数量报价时原选的 ATG 数量。"
                   },
                   "match_increment": {
                     "type": "string"

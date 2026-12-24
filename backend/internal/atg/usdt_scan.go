@@ -91,10 +91,19 @@ func (s *Service) ScanUSDT(ctx context.Context, provider string, reader USDTRead
 		if scanErr == nil {
 			// Only advance after every outstanding proof has a durable retry.
 			for _, proof := range page.Deferred {
-				if e = tx.Exec(`INSERT INTO atg_usdt_retries(provider,address,reference,block_number,next_at)
-				VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING`, provider, w.Address, proof.Reference, proof.Block, at.Add(time.Minute)).Error; e != nil {
+				from, until := cursor.Since(), page.Through
+				if !proof.At.Before(from) && !proof.At.After(until) {
+					from, until = proof.At, proof.At
+				}
+				if e = tx.Exec(`INSERT INTO atg_usdt_retries(provider,address,reference,block_number,next_at,protect_from,protect_until,amount)
+                VALUES (?,?,?,?,?,?,?,NULLIF(CAST(? AS numeric),0)) ON CONFLICT DO NOTHING`, provider, w.Address, proof.Reference, proof.Block, at.Add(time.Minute), from, until, proof.Amount).Error; e != nil {
 					return e
 				}
+			}
+		}
+		if scanErr == nil && cursor.Retry == nil && cursor.Until.IsZero() {
+			if e = current.observe(tx, at, page); e != nil {
+				return e
 			}
 		}
 		changes := map[string]any{"lease_until": nil}
@@ -154,6 +163,18 @@ func (w wallet) cursor(t *gorm.DB) (usdt.Cursor, error) {
 	if retry.Reference != "" && (w.NextAt.IsZero() || retry.NextAt.Before(w.NextAt)) {
 		return usdt.Cursor{Started: w.StartedAt, Retry: &usdt.Proof{Reference: retry.Reference, Block: retry.BlockNumber}}, nil
 	}
+	if c.Until.IsZero() {
+		if err := t.Raw(`SELECT EXISTS (SELECT 1 FROM atg_orders WHERE `+usdtWalletSQL+`
+            AND receipt_id IS NULL AND created_at>=statement_timestamp()-interval '30 minutes')`, w.Provider, w.Address).Row().Scan(&c.Watch); err != nil {
+			return c, err
+		}
+		if w.Provider == usdt.TRON {
+			if err := t.Raw(`SELECT chain_reference AS reference,chain_seen_at AS at FROM atg_orders WHERE `+usdtWalletSQL+`
+                AND chain_seen_at IS NOT NULL AND receipt_id IS NULL ORDER BY chain_seen_at`, w.Provider, w.Address).Scan(&c.Expected).Error; err != nil {
+				return c, err
+			}
+		}
+	}
 	var refs []string
 	if e := t.Raw(`SELECT reference FROM atg_receipts WHERE receiving_address<>'' AND operator_id=? AND provider=? AND receiving_address=? AND paid_at>=?
 	UNION ALL SELECT reference FROM atg_usdt_retries WHERE provider=? AND address=?`, w.OperatorID, w.Provider, w.Address, c.Since(), w.Provider, w.Address).Scan(&refs).Error; e != nil {
@@ -206,7 +227,11 @@ func (s *Service) saveProofs(ctx context.Context, t *gorm.DB, w wallet, c usdt.C
 			if ctx.Err() != nil || c.Retry != nil {
 				return err
 			}
-			page.Deferred = append(page.Deferred, usdt.Proof{Reference: key, Block: deposits[0].Block})
+			proof := usdt.Proof{Reference: key, Block: deposits[0].Block, At: deposits[0].PaidAt}
+			if len(deposits) == 1 {
+				proof.Amount = deposits[0].Amount
+			}
+			page.Deferred = append(page.Deferred, proof)
 		}
 	}
 	return nil
@@ -232,13 +257,13 @@ func (w wallet) finishLive(t *gorm.DB, changes map[string]any, at time.Time, pag
 		return 0, nil
 	}
 	changes["block_number"], changes["through_at"] = page.Block, page.Through
-	if w.RetiredAt != nil && !page.Through.Before(w.RetiredAt.Add(paymentWindow+amountIsolation)) {
+	if w.RetiredAt != nil && !page.Through.Before(w.RetiredAt.Add(lateLookup)) {
 		changes["next_at"] = nil
 		return 0, nil
 	}
 	var last sql.NullTime
 	if e := t.Model(&Order{}).Where(usdtWalletSQL, w.Provider, w.Address).
-		Where("created_at>=? AND status IN ('pending','expired') AND receipt_id IS NULL", page.Through.Add(-paymentWindow-usdtGrace)).
+		Where("created_at>=? AND status IN ('pending','expired','closed') AND receipt_id IS NULL", page.Through.Add(-paymentWindow-usdtGrace)).
 		Select("max(expires_at)").Row().Scan(&last); e != nil {
 		return 0, e
 	}

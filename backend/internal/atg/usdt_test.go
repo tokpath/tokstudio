@@ -105,7 +105,8 @@ func TestUSDTSharedScanCursorAndRestart(t *testing.T) {
 	if calls != 0 || wait != deadlineFallback {
 		t.Fatal("no purchase should not call node")
 	}
-	a, b := f.stableOrder(t, user, cfg.Methods[1]), f.stableOrder(t, user, cfg.Methods[1])
+	otherBuyer := f.register(t, "other-chain-buyer@example.test", "").Customer.ID
+	a, b := f.stableOrder(t, user, cfg.Methods[1]), f.stableOrder(t, otherBuyer, cfg.Methods[1])
 	if a.Amount.Cmp(b.Amount) == 0 {
 		t.Fatal("duplicate payable amount")
 	}

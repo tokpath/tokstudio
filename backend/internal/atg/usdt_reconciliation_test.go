@@ -24,7 +24,7 @@ func TestUSDTIsolateFractionAcrossPricesAndExpiredOrders(t *testing.T) {
 	signed := func(customer string, method PaymentMethod, due string) string {
 		p, err := f.Preview(ctx, f.op, customer, QuoteInput{MethodID: method.ID, Currency: "USDT", Amount: amt("9.000009")})
 		check(t, err)
-		if paymentTail(p.Amount)%10 == 0 || p.Amount.Sub(amt("9.000009")).Cmp(amt("0.01")) >= 0 {
+		if paymentTail(p.Amount)%100 != 0 || paymentTail(p.Amount)%1000 == 0 || p.Amount.Sub(amt("9.000009")).Cmp(amt("0.01")) >= 0 {
 			t.Fatal("unusable final amount", p.Amount)
 		}
 		p.Price, err = calculate(cfg.Tiers, p.Conversion, ledger.Zero(), amt(due), p.Concession)
@@ -34,7 +34,7 @@ func TestUSDTIsolateFractionAcrossPricesAndExpiredOrders(t *testing.T) {
 		return token
 	}
 	tokA, tokB := signed(a, trc, "10.003217"), signed(b, trc, "9.003217")
-	if _, err := f.Accept(ctx, nil, f.op, b, "truncated", signed(b, trc, "10.003200")); !errors.Is(err, ErrQuote) {
+	if _, err := f.Accept(ctx, nil, f.op, b, "truncated", signed(b, trc, "10.003000")); !errors.Is(err, ErrQuote) {
 		t.Fatal("accepted truncated quote", err)
 	}
 	age := f.orderClock(t)
@@ -44,6 +44,8 @@ func TestUSDTIsolateFractionAcrossPricesAndExpiredOrders(t *testing.T) {
 	_, err = f.Expire(ctx, 20)
 	check(t, err)
 	age(0)
+	// Simulate lost node access from the original (backdated) creation.
+	check(t, f.DB.Exec("UPDATE atg_usdt_wallets SET started_at=? WHERE provider=?", original.CreatedAt, usdt.TRON).Error)
 	for _, token := range []string{tokB, signed(b, trc, "10.003217")} {
 		if _, err = f.Accept(ctx, nil, f.op, b, uuid.NewString(), token); !errors.Is(err, ErrQuote) {
 			t.Fatal("reused protected tail", err)
@@ -129,7 +131,8 @@ func TestUSDTFailedProofRetriesWithoutHoldingLaterPayments(t *testing.T) {
 	f.fund(t, "10000")
 	cfg := f.enableWallets(t)
 	u := f.register(t, "pending-proof@example.test", "").Customer.ID
-	a, b := f.stableOrder(t, u, cfg.Methods[2]), f.stableOrder(t, u, cfg.Methods[2])
+	otherBuyer := f.register(t, "other-chain-buyer@example.test", "").Customer.ID
+	a, b := f.stableOrder(t, u, cfg.Methods[2]), f.stableOrder(t, otherBuyer, cfg.Methods[2])
 	w, d1 := proof(a, a.CreatedAt, 1)
 	_, d2 := proof(b, b.CreatedAt, 2)
 	d1.Block, d2.Block = 88, 89
@@ -190,7 +193,8 @@ func TestUSDTPostingFailureDoesNotBlockAnotherTRONReceipt(t *testing.T) {
 	f.fund(t, "9000")
 	cfg := f.enableWallets(t)
 	u := f.register(t, "isolated@example.test", "").Customer.ID
-	a, b := f.stableOrder(t, u, cfg.Methods[1]), f.stableOrder(t, u, cfg.Methods[1])
+	otherBuyer := f.register(t, "other-chain-buyer@example.test", "").Customer.ID
+	a, b := f.stableOrder(t, u, cfg.Methods[1]), f.stableOrder(t, otherBuyer, cfg.Methods[1])
 	w, first := proof(a, a.CreatedAt, 1)
 	_, invalid := proof(a, a.CreatedAt, 2)
 	invalid.Amount = ledger.Zero()

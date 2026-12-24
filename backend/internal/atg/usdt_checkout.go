@@ -1,7 +1,6 @@
 package atg
 
 import (
-	"crypto/rand"
 	"errors"
 	"math/big"
 	"strconv"
@@ -15,10 +14,12 @@ import (
 var ErrWallet = errors.New("invalid or unavailable USDT receiving address")
 
 const (
-	usdtGrace       = 15 * time.Minute
-	amountIsolation = 24 * time.Hour
-	tailSQL         = "mod(trunc(amount * 1000000), 10000)::int"
-	usdtWalletSQL   = "snapshot->>'address' IS NOT NULL AND snapshot->'quote'->>'provider'=? AND snapshot->>'address'=?"
+	usdtGrace     = 15 * time.Minute
+	tailIsolation = time.Hour
+	// Preserve the previous horizon for reconciliation and wallet retirement.
+	lateLookup    = 24*time.Hour + paymentWindow
+	tailSQL       = "mod(trunc(amount * 1000000), 10000)::int"
+	usdtWalletSQL = "snapshot->>'address' IS NOT NULL AND snapshot->'quote'->>'provider'=? AND snapshot->>'address'=?"
 )
 
 func syncWallets(t *gorm.DB, op string, before, after []PaymentMethod) error {
@@ -78,70 +79,126 @@ func paymentTail(amount Amount) int {
 	return int(new(big.Int).Mod(micros.Num(), big.NewInt(10_000)).Int64())
 }
 
-// Quotes have no persistent allocation. Pick a random amount strictly less
-// than one cent above the base, and credit the whole amount at the same tiers.
-// At acceptance we either honor the exact signed price or request a new quote.
+// All amounts use integer micro-USDT for comparison, regardless of display
+// precision. A full amount cannot be reused while its four-digit tail is held.
+type tailUse struct {
+	Tail int
+	Held bool
+	Last time.Time
+}
+type allocation map[int]tailUse
+
+// Live progress and outstanding proof ranges have independent lifetimes. A
+// healthy address releases normal orders one hour after creation. An outage
+// extends only the affected interval. Yesterday's history is a preference,
+// never an extra lock.
+func tailUsage(t *gorm.DB, provider, address string, at time.Time) (allocation, error) {
+	var rows []tailUse
+	err := t.Raw(`WITH w AS (
+      SELECT provider,address,operator_id, coalesce(through_at,started_at,?) AS scanned
+      FROM atg_usdt_wallets WHERE provider=? AND address=? AND retired_at IS NULL
+    ), uses AS (
+      SELECT o.amount,o.created_at, o.created_at>? OR
+        (o.receipt_id IS NULL AND o.expires_at+interval '15 minutes'>w.scanned) AS held
+      FROM w JOIN atg_orders o ON o.snapshot->>'address'=w.address AND o.snapshot->'quote'->>'provider'=w.provider
+      WHERE o.snapshot->>'address' IS NOT NULL AND o.created_at>=least(?,w.scanned-interval '30 minutes')
+      UNION ALL
+      SELECT o.amount,o.created_at,true FROM w JOIN atg_orders o ON o.snapshot->>'address'=w.address AND o.snapshot->'quote'->>'provider'=w.provider
+      WHERE o.chain_seen_at IS NOT NULL AND o.receipt_id IS NULL
+      UNION ALL
+      SELECT o.amount,o.created_at,true FROM w
+      JOIN atg_usdt_retries r ON r.provider=w.provider AND r.address=w.address
+      JOIN atg_orders o ON o.snapshot->>'address'=w.address AND o.snapshot->'quote'->>'provider'=w.provider
+        AND o.created_at>=r.protect_from-interval '30 minutes' AND o.created_at<=r.protect_until
+        AND (r.amount IS NULL OR r.amount=o.amount)
+      WHERE o.snapshot->>'address' IS NOT NULL AND o.receipt_id IS NULL
+      UNION ALL
+      SELECT p.amount,p.created_at,true FROM w JOIN atg_receipts p
+        ON p.operator_id=w.operator_id AND p.provider=w.provider AND p.receiving_address=w.address
+      WHERE p.exception_code<>'' AND p.resolved_at IS NULL AND p.order_id IS NOT NULL
+    )
+    SELECT `+tailSQL+` AS tail,bool_or(held) AS held,max(created_at) AS last FROM uses GROUP BY 1`,
+		at, provider, address, at.Add(-tailIsolation), at.Add(-24*time.Hour)).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	uses := make(allocation, len(rows))
+	for _, r := range rows {
+		uses[r.Tail] = r
+	}
+	return uses, nil
+}
+
+// Within each precision prefer the smallest positive addition that has not
+// been used recently. Recycle the oldest free tail before adding a digit.
+// Never adjust downwards, even if the base already has six fractional digits.
+func (a allocation) increment(base int) int {
+	if base < 0 {
+		return 0
+	}
+	for _, step := range []int{100, 10, 1} {
+		var oldest time.Time
+		best := 0
+		for add := step - base%step; add < 10000; add += step {
+			tail := (base + add) % 10000
+			if tail%(10*step) == 0 {
+				continue
+			}
+			usage := a[tail]
+			if usage.Held {
+				continue
+			}
+			if usage.Last.IsZero() {
+				return add
+			}
+			if best == 0 || usage.Last.Before(oldest) {
+				oldest, best = usage.Last, add
+			}
+		}
+		if best > 0 {
+			return best
+		}
+	}
+	return 0
+}
+
 func usdtPrice(t *gorm.DB, m PaymentMethod, tiers []Tier, q *Quote) error {
-	const choices = 9999
-	start, err := rand.Int(rand.Reader, big.NewInt(choices))
+	at, err := now(t)
 	if err != nil {
 		return err
 	}
-	base := q.Amount
-	var recent []int
-	if err = t.Model(&Order{}).Select(tailSQL).
-		Where(usdtWalletSQL, m.Provider, m.Address).
-		Where("created_at >= statement_timestamp()-? * interval '1 second' AND expires_at >= statement_timestamp()-? * interval '1 second'",
-			(paymentWindow + amountIsolation).Seconds(), amountIsolation.Seconds()).Scan(&recent).Error; err != nil {
+	usage, err := tailUsage(t, m.Provider, m.Address, at)
+	if err != nil {
 		return err
 	}
-	var seen [10000]bool
-	for _, tail := range recent {
-		seen[tail] = true
-	}
-	baseTail := paymentTail(base)
-	if baseTail < 0 {
+	micros := usage.increment(paymentTail(q.Amount))
+	if micros == 0 {
 		return ErrQuote
 	}
-	var due Amount
-	for i := 0; i < choices; i++ {
-		micros := 1 + (int(start.Int64())+i)%choices
-		tail := (baseTail + micros) % 10000
-		if tail%10 == 0 || seen[tail] {
-			continue
-		}
-		due = base.Add(quant(big.NewRat(int64(micros), 1_000_000)))
-		break
-	}
-	if due.IsZero() {
-		return ErrQuote
-	}
-	price, err := calculate(tiers, q.Conversion, ledger.Zero(), due, q.Concession)
+	extra := quant(big.NewRat(int64(micros), 1_000_000))
+	price, err := calculate(tiers, q.Conversion, ledger.Zero(), q.Amount.Add(extra), q.Concession)
 	if err != nil {
 		return err
 	}
 	q.Price = price
-	q.MatchIncrement = due.Sub(base).String()
+	q.MatchIncrement = extra.String()
 	return nil
 }
 
 func reserveUSDT(t *gorm.DB, o Order) error {
 	provider, address := o.Snapshot.Quote.Provider, o.Snapshot.Address
 	tail := paymentTail(o.Amount)
-	if tail < 0 || tail%10 == 0 {
+	if tail <= 0 || tail%1000 == 0 {
 		return ErrQuote
 	}
-	// Two previews, even for different amounts, can race for the same tail.
 	if err := lock(t, "usdt:"+provider+":"+address+":"+strconv.Itoa(tail)); err != nil {
 		return err
 	}
-	var count int64
-	if err := t.Model(&Order{}).Where(usdtWalletSQL, provider, address).
-		Where(tailSQL+"=? AND created_at>=? AND expires_at>=?", tail, o.CreatedAt.Add(-paymentWindow-amountIsolation), o.CreatedAt.Add(-amountIsolation)).
-		Count(&count).Error; err != nil {
+	usage, err := tailUsage(t, provider, address, o.CreatedAt)
+	if err != nil {
 		return err
 	}
-	if count != 0 {
+	if usage[tail].Held {
 		return ErrQuote
 	}
 	q := t.Exec(`UPDATE atg_usdt_wallets SET

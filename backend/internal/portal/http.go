@@ -139,6 +139,8 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 503, "exchange_rate_unavailable", "暂时无法获取当前汇率，请稍后重新试算。", false
 	case errors.Is(err, atg.ErrCampaign):
 		status, code, msg, retry = 409, "campaign_unavailable", "活动已结束、达到参与上限或让利比例不适用。", false
+	case errors.Is(err, atg.ErrPendingOrder):
+		status, code, msg, retry = 409, "pending_order", "您已有一笔待付款订单，请查看原订单。", false
 	case errors.Is(err, atg.ErrQuote):
 		status, code, msg, retry = 409, "quote_expired", "报价已失效，请重新试算。", false
 	case errors.Is(err, atg.ErrConflict):

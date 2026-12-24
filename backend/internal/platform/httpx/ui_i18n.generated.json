@@ -3338,6 +3338,15 @@
     "Cipta Key untuk aplikasi pertama anda",
     "สร้าง Key สำหรับแอปพลิเคชันแรกของคุณ"
   ],
+  "为识别订单，应付金额会增加不到 0.01 USDT，增加的部分也兑换为 ATG。请确认钱包支持报价中的全部小数位。": [
+    "为识别订单，应付金额会增加不到 0.01 USDT，增加的部分也兑换为 ATG。请确认钱包支持报价中的全部小数位。",
+    "We add less than 0.01 USDT to identify your order. This amount also converts to ATG. Check that your wallet supports every decimal place in the quote.",
+    "注文の識別用に 0.01 USDT 未満の金額が加算されます。加算分も ATG に換算されます。ウォレットが見積もりの小数桁数に対応していることをご確認ください。",
+    "Для идентификации заказа к сумме добавляется менее 0,01 USDT. Эта добавка тоже конвертируется в ATG. Убедитесь, что кошелёк поддерживает все знаки после запятой.",
+    "ऑर्डर की पहचान के लिए 0.01 USDT से कम राशि जोड़ी जाती है। इसके बदले भी ATG मिलते हैं। जाँचें कि आपका वॉलेट बताई गई राशि के सभी दशमलव अंक स्वीकार करता है।",
+    "Kurang daripada 0.01 USDT ditambah untuk mengenal pasti pesanan anda. Tambahan ini juga ditukar kepada ATG. Pastikan dompet anda menyokong semua tempat perpuluhan dalam sebut harga.",
+    "ระบบจะเพิ่มยอดน้อยกว่า 0.01 USDT เพื่อระบุคำสั่งซื้อ ยอดที่เพิ่มจะแปลงเป็น ATG ด้วย โปรดตรวจสอบว่ากระเป๋าเงินรองรับทศนิยมทุกตำแหน่งตามใบเสนอราคา"
+  ],
   "主体": [
     "主体",
     "Entity",
@@ -3635,14 +3644,14 @@
     "Notis ini tidak memerlukan kelulusan platform. OEM kekal bertanggungjawab terhadap pelanggan dan saluran bawahannya.",
     "ประกาศนี้ไม่ต้องได้รับอนุมัติจากแพลตฟอร์ม OEM ยังคงรับผิดชอบต่อลูกค้าและช่องทางย่อยของตน"
   ],
-  "仅使用 {network} 网络转入 USDT。二维码只含地址，请保留全部 6 位小数，单笔足额到账，手续费另付。": [
-    "仅使用 {network} 网络转入 USDT。二维码只含地址，请保留全部 6 位小数，单笔足额到账，手续费另付。",
-    "Send USDT only on {network}. The QR code contains only the address. Send the exact amount with all 6 decimal places in one transfer. Pay fees separately.",
-    "USDT は {network} ネットワークでのみ送金してください。QRコードにはアドレスのみが含まれます。小数点以下6桁をすべて入力し、全額を一度に送金してください。手数料は別途お支払いください。",
-    "Отправляйте USDT только в сети {network}. QR-код содержит только адрес. Переведите точную сумму одним платежом, указав все 6 знаков после запятой. Комиссию оплатите отдельно.",
-    "USDT केवल {network} नेटवर्क पर भेजें। QR कोड में सिर्फ़ पता है। दशमलव के बाद सभी 6 अंकों सहित पूरी रकम एक बार में भेजें। शुल्क अलग से दें।",
-    "Hantar USDT melalui rangkaian {network} sahaja. Kod QR hanya mengandungi alamat. Hantar jumlah tepat dengan kesemua 6 tempat perpuluhan dalam satu pindahan. Bayar fi secara berasingan.",
-    "โอน USDT ผ่านเครือข่าย {network} เท่านั้น รหัส QR มีเพียงที่อยู่ โปรดโอนยอดเต็มตรงตามที่ระบุพร้อมทศนิยมทั้ง 6 ตำแหน่งในครั้งเดียว และชำระค่าธรรมเนียมแยกต่างหาก"
+  "仅使用 {network} 网络。二维码只包含地址，扫码后请核对金额。": [
+    "仅使用 {network} 网络。二维码只包含地址，扫码后请核对金额。",
+    "Use only the {network} network. The QR code contains only the address. Check the amount after scanning.",
+    "必ず {network} ネットワークをご利用ください。QR コードにはアドレスのみが含まれます。読み取り後に金額をご確認ください。",
+    "Используйте только сеть {network}. QR-код содержит только адрес. После сканирования проверьте сумму.",
+    "केवल {network} नेटवर्क इस्तेमाल करें। QR कोड में सिर्फ़ पता है। स्कैन करने के बाद राशि जाँचें।",
+    "Gunakan rangkaian {network} sahaja. Kod QR hanya mengandungi alamat. Semak amaun selepas mengimbas.",
+    "ใช้เครือข่าย {network} เท่านั้น รหัส QR มีเฉพาะที่อยู่ โปรดตรวจสอบจำนวนเงินหลังสแกน"
   ],
   "仅发站内信": [
     "仅发站内信",
@@ -7208,6 +7217,15 @@
     "Pergi ke log masuk",
     "ไปยังหน้าลงชื่อเข้าใช้"
   ],
+  "剩余付款时间": [
+    "剩余付款时间",
+    "Time left to pay",
+    "お支払いの残り時間",
+    "До конца оплаты",
+    "भुगतान का शेष समय",
+    "Baki masa untuk membayar",
+    "เวลาที่เหลือในการชำระเงิน"
+  ],
   "剩余外部 ATG 须由经营方处理，或由本人明确放弃。": [
     "剩余外部 ATG 须由经营方处理，或由本人明确放弃。",
     "Ask your operator to handle remaining external ATG or explicitly waive it yourself.",
@@ -10250,6 +10268,15 @@
     "Pengganda harga asas",
     "ตัวคูณราคาฐาน"
   ],
+  "基础付款金额": [
+    "基础付款金额",
+    "Base payment amount",
+    "基本支払額",
+    "Базовая сумма платежа",
+    "मूल भुगतान राशि",
+    "Amaun bayaran asas",
+    "ยอดชำระพื้นฐาน"
+  ],
   "基础单价": [
     "基础单价",
     "Base unit price",
@@ -10465,6 +10492,15 @@
     "ID कॉपी करें",
     "Salin ID",
     "คัดลอก ID"
+  ],
+  "复制交易编号": [
+    "复制交易编号",
+    "Copy transaction hash",
+    "トランザクションハッシュをコピー",
+    "Скопировать хеш транзакции",
+    "लेनदेन का हैश कॉपी करें",
+    "Salin hash transaksi",
+    "คัดลอกแฮชธุรกรรม"
   ],
   "复制代码": [
     "复制代码",
@@ -11302,6 +11338,15 @@
     "राशि मिलने का समय",
     "Masa wang diterima",
     "เวลาที่ได้รับเงินจริง"
+  ],
+  "实际到账额度": [
+    "实际到账额度",
+    "ATG credited",
+    "付与された ATG",
+    "Зачислено ATG",
+    "जमा किए गए ATG",
+    "ATG dikreditkan",
+    "ATG ที่ได้รับ"
   ],
   "实际办理状态": [
     "实际办理状态",
@@ -13202,6 +13247,15 @@
     "Dikira",
     "คำนวณแล้ว"
   ],
+  "已检测到转账，请勿重复付款。您可以关闭此页面，确认后将自动处理到账。": [
+    "已检测到转账，请勿重复付款。您可以关闭此页面，确认后将自动处理到账。",
+    "Transfer detected. Do not pay again. You can close this page. We’ll process the credit automatically after confirmation.",
+    "送金を検出しました。再度お支払いにならないでください。このページは閉じても構いません。確認後、自動で入金処理が行われます。",
+    "Перевод обнаружен. Не платите повторно. Страницу можно закрыть. После подтверждения система автоматически обработает зачисление.",
+    "ट्रांसफ़र मिल गया है। दोबारा भुगतान न करें। आप यह पेज बंद कर सकते हैं। पुष्टि के बाद राशि अपने आप जमा की जाएगी।",
+    "Pindahan dikesan. Jangan bayar semula. Anda boleh menutup halaman ini. Pengkreditan akan diproses secara automatik selepas pengesahan.",
+    "ตรวจพบการโอนแล้ว โปรดอย่าชำระซ้ำ คุณปิดหน้านี้ได้ ระบบจะดำเนินการเพิ่มเครดิตให้อัตโนมัติหลังยืนยัน"
+  ],
   "已正式取得": [
     "已正式取得",
     "Formally qualified",
@@ -13399,15 +13453,6 @@
     "हल हुआ",
     "Diselesaikan",
     "แก้ไขแล้ว"
-  ],
-  "已计入的识别尾数": [
-    "已计入的识别尾数",
-    "Matching amount included",
-    "照合用の加算額（内訳）",
-    "Добавлено для сверки",
-    "पहचान के लिए जोड़ी गई राशि",
-    "Amaun padanan yang disertakan",
-    "ส่วนเพิ่มเพื่อจับคู่ที่รวมแล้ว"
   ],
   "已记入异常收款，未发放 ATG。": [
     "已记入异常收款，未发放 ATG。",
@@ -14308,6 +14353,15 @@
     "अभी उपलब्ध",
     "Tersedia sekarang",
     "ใช้ได้ตอนนี้"
+  ],
+  "当前可用余额": [
+    "当前可用余额",
+    "Available balance",
+    "現在の利用可能残高",
+    "Доступный баланс",
+    "उपलब्ध शेष राशि",
+    "Baki tersedia",
+    "ยอดคงเหลือที่ใช้ได้"
   ],
   "当前可用服务额度": [
     "当前可用服务额度",
@@ -15254,6 +15308,24 @@
     "Anda telah dijemput menyertai {name}. Gunakan alamat e-mel ini untuk menerima jemputan:",
     "คุณได้รับเชิญให้เข้าร่วม {name} โปรดใช้อีเมลนี้รับคำเชิญ:"
   ],
+  "您已有一笔待付款订单": [
+    "您已有一笔待付款订单",
+    "You have an unpaid order",
+    "お支払い待ちの注文があります",
+    "У вас есть неоплаченный заказ",
+    "आपका एक ऑर्डर भुगतान की प्रतीक्षा में है",
+    "Anda mempunyai pesanan yang belum dibayar",
+    "คุณมีคำสั่งซื้อที่รอชำระเงิน"
+  ],
+  "您已有一笔待付款订单，请查看原订单。": [
+    "您已有一笔待付款订单，请查看原订单。",
+    "You have an unpaid order. Open it to continue.",
+    "お支払い待ちの注文があります。元の注文をご確認ください。",
+    "У вас есть неоплаченный заказ. Откройте его для продолжения.",
+    "आपका एक ऑर्डर भुगतान की प्रतीक्षा में है। जारी रखने के लिए उसे खोलें।",
+    "Anda mempunyai pesanan yang belum dibayar. Buka pesanan tersebut untuk meneruskan.",
+    "คุณมีคำสั่งซื้อที่รอชำระเงิน โปรดเปิดคำสั่งซื้อเดิมเพื่อดำเนินการต่อ"
+  ],
   "成交条款": [
     "成交条款",
     "Agreed terms",
@@ -15478,6 +15550,15 @@
     "चयनित API Key में यह मॉडल शामिल नहीं है।",
     "Model ini di luar skop API Key yang dipilih.",
     "โมเดลนี้อยู่นอกขอบเขตของ API Key ที่เลือก"
+  ],
+  "所选 ATG 数量": [
+    "所选 ATG 数量",
+    "ATG selected",
+    "選択した ATG 数量",
+    "Выбрано ATG",
+    "चुने गए ATG",
+    "Jumlah ATG dipilih",
+    "จำนวน ATG ที่เลือก"
   ],
   "所选期间没有可导出的记录。": [
     "所选期间没有可导出的记录。",
@@ -17449,6 +17530,15 @@
     "भुगतान शेष राशि",
     "Baki pembayaran",
     "ยอดคงเหลือสำหรับชำระเงิน"
+  ],
+  "支付完成": [
+    "支付完成",
+    "Payment complete",
+    "お支払い完了",
+    "Оплата завершена",
+    "भुगतान पूरा हुआ",
+    "Pembayaran selesai",
+    "ชำระเงินสำเร็จ"
   ],
   "支付宝": [
     "支付宝",
@@ -23714,6 +23804,15 @@
     "Perubahan dijadualkan",
     "บันทึกกำหนดเวลาการเปลี่ยนแปลงแล้ว"
   ],
+  "用于识别订单的金额": [
+    "用于识别订单的金额",
+    "Amount added to identify the order",
+    "注文識別用の加算額",
+    "Добавка для идентификации заказа",
+    "ऑर्डर की पहचान के लिए जोड़ी गई राशि",
+    "Tambahan untuk mengenal pasti pesanan",
+    "ยอดที่เพิ่มเพื่อระบุคำสั่งซื้อ"
+  ],
   "用户不存在": [
     "用户不存在",
     "This user does not exist.",
@@ -26243,6 +26342,15 @@
     "Teruskan",
     "ดำเนินการต่อ"
   ],
+  "继续付款": [
+    "继续付款",
+    "Continue payment",
+    "支払いを続ける",
+    "Продолжить оплату",
+    "भुगतान जारी रखें",
+    "Teruskan pembayaran",
+    "ชำระเงินต่อ"
+  ],
   "继续前请阅读": [
     "继续前请阅读",
     "Before continuing, read",
@@ -28142,15 +28250,6 @@
     "Sahkan bahawa pembekal mungkin mengenakan caj untuk pengesahan media.",
     "ยืนยันว่าซัพพลายเออร์อาจเรียกเก็บค่าบริการสำหรับการตรวจสอบสื่อ"
   ],
-  "请先确认钱包支持转账到小数点后 6 位。系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。": [
-    "请先确认钱包支持转账到小数点后 6 位。系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。",
-    "Check that your wallet supports 6 decimal places. We add less than 0.01 USDT to identify the payment and convert the full amount to ATG.",
-    "小数点以下6桁で送金できるウォレットをご利用ください。入金の照合用に0.01 USDT未満の端数を加え、全額をATGに交換します。",
-    "Убедитесь, что кошелёк поддерживает 6 знаков после запятой. Для сверки платежа мы добавляем менее 0,01 USDT и переводим всю сумму в ATG.",
-    "पक्का करें कि आपका वॉलेट दशमलव के बाद 6 अंकों तक ट्रांसफ़र कर सकता है। भुगतान पहचानने के लिए 0.01 USDT से कम राशि जोड़ी जाती है और पूरी रकम ATG में बदली जाती है।",
-    "Pastikan dompet anda menyokong pindahan dengan 6 tempat perpuluhan. Kami menambah kurang daripada 0.01 USDT untuk mengenal pasti bayaran dan menukar jumlah penuh kepada ATG.",
-    "โปรดตรวจสอบว่ากระเป๋าของคุณรองรับการโอนทศนิยม 6 ตำแหน่ง ระบบจะเพิ่มยอดไม่ถึง 0.01 USDT เพื่อระบุรายการและแปลงยอดทั้งหมดเป็น ATG"
-  ],
   "请先补齐模型及各层有效价格，系统才能核实采购与履约责任。": [
     "请先补齐模型及各层有效价格，系统才能核实采购与履约责任。",
     "Complete the model prices at every supply level so procurement and service obligations can be verified.",
@@ -28178,6 +28277,15 @@
     "Semak domain lagi. DNS, HTTPS dan penghalaan jenama mesti lulus pengesahan sebelum pengaktifan.",
     "ตรวจสอบโดเมนอีกครั้ง ต้องผ่านการตรวจสอบ DNS, HTTPS และเส้นทางแบรนด์ก่อนเปิดใช้"
   ],
+  "请准确转入上方金额，保留全部 {digits} 位小数。金额不符将无法自动到账。": [
+    "请准确转入上方金额，保留全部 {digits} 位小数。金额不符将无法自动到账。",
+    "Send the exact amount above, including all {digits} decimal places. A different amount cannot be credited automatically.",
+    "上記の金額を小数点以下 {digits} 桁まですべて正確に入力してください。金額が異なると自動で反映されません。",
+    "Переведите ровно указанную сумму со всеми знаками после запятой ({digits}). При несовпадении суммы автоматическое зачисление невозможно.",
+    "ऊपर दी गई सटीक राशि भेजें। दशमलव के बाद सभी {digits} अंक रखें। अलग राशि अपने आप जमा नहीं होगी।",
+    "Pindahkan amaun tepat di atas dengan kesemua {digits} tempat perpuluhan. Amaun yang berbeza tidak boleh dikreditkan secara automatik.",
+    "โอนตามจำนวนข้างต้นให้ตรงทุกหลัก รวมทศนิยมทั้ง {digits} ตำแหน่ง หากยอดไม่ตรง ระบบจะไม่สามารถเพิ่มเครดิตให้อัตโนมัติ"
+  ],
   "请刷新原订单核实付款状态。已付款请勿重复支付。": [
     "请刷新原订单核实付款状态。已付款请勿重复支付。",
     "Refresh the original order to check payment. Do not pay twice.",
@@ -28186,6 +28294,15 @@
     "मूल ऑर्डर रीफ़्रेश करके भुगतान जाँचें। दोबारा भुगतान न करें।",
     "Muat semula pesanan asal untuk menyemak bayaran. Jangan bayar dua kali.",
     "รีเฟรชคำสั่งซื้อเดิมเพื่อตรวจสอบสถานะ หากจ่ายแล้วอย่าจ่ายซ้ำ"
+  ],
+  "请单笔足额转账，手续费另付。请勿四舍五入或拆分付款。": [
+    "请单笔足额转账，手续费另付。请勿四舍五入或拆分付款。",
+    "Send the full amount in one transfer and pay fees separately. Do not round or split the payment.",
+    "手数料は別途負担し、全額を一度に送金してください。端数処理や分割払いはしないでください。",
+    "Отправьте всю сумму одним переводом. Комиссию оплатите отдельно. Не округляйте сумму и не разбивайте платёж.",
+    "पूरी राशि एक ही बार में भेजें और शुल्क अलग से दें। राशि को राउंड न करें और न ही भुगतान को कई हिस्सों में बाँटें।",
+    "Pindahkan amaun penuh sekali gus dan bayar fi secara berasingan. Jangan bundarkan amaun atau pecahkan bayaran.",
+    "โอนเต็มจำนวนในครั้งเดียวและชำระค่าธรรมเนียมแยกต่างหาก ห้ามปัดเศษหรือแบ่งโอน"
   ],
   "请在 Casdoor 管理登录密码。": [
     "请在 Casdoor 管理登录密码。",
@@ -28789,6 +28906,15 @@
     "मौजूदा काम पूरा करें। ब्रांड के अधिग्रहण के दौरान नई खरीद, स्टॉक भरना, प्रचार और फिर से खोलना रुका है।",
     "Selesaikan kerja sedia ada. Pembelian baharu, penambahan stok, promosi dan pembukaan semula dijeda semasa jenama mengurus pengambilalihan.",
     "โปรดจัดการงานเดิมให้เสร็จ ระหว่างแบรนด์รับช่วงจะหยุดซื้อใหม่ เติมสต็อก โปรโมชัน และเปิดบริการอีกครั้ง"
+  ],
+  "请继续支付原订单。如需更换金额或付款方式，请先确认尚未付款，再关闭原订单。": [
+    "请继续支付原订单。如需更换金额或付款方式，请先确认尚未付款，再关闭原订单。",
+    "Continue with this order. To change the amount or payment method, first make sure you haven’t paid, then close the order.",
+    "元の注文のお支払いを続けてください。金額やお支払い方法を変更する場合は、未払いであることを確認してから元の注文を閉じてください。",
+    "Продолжите оплату этого заказа. Чтобы изменить сумму или способ оплаты, убедитесь, что ещё не платили, затем закройте заказ.",
+    "इसी ऑर्डर का भुगतान जारी रखें। राशि या भुगतान का तरीका बदलने के लिए पहले सुनिश्चित करें कि भुगतान नहीं हुआ है, फिर ऑर्डर बंद करें।",
+    "Teruskan pembayaran pesanan ini. Untuk menukar amaun atau kaedah pembayaran, pastikan anda belum membayar sebelum menutup pesanan ini.",
+    "โปรดชำระคำสั่งซื้อเดิมต่อ หากต้องการเปลี่ยนยอดหรือวิธีชำระเงิน ให้ตรวจสอบว่ายังไม่ได้จ่ายแล้วจึงปิดคำสั่งซื้อเดิม"
   ],
   "请联系本经营方负责人授权或办理。": [
     "请联系本经营方负责人授权或办理。",
@@ -32776,6 +32902,24 @@
     "बैंक हस्तांतरण",
     "Pindahan bank",
     "โอนผ่านธนาคาร"
+  ],
+  "链上交易编号": [
+    "链上交易编号",
+    "Transaction hash",
+    "トランザクションハッシュ",
+    "Хеш транзакции",
+    "लेनदेन का हैश",
+    "Hash transaksi",
+    "แฮชธุรกรรม"
+  ],
+  "链上确认中": [
+    "链上确认中",
+    "Awaiting blockchain confirmation",
+    "ブロックチェーンで確認中",
+    "Ожидается подтверждение в блокчейне",
+    "ब्लॉकचेन पर पुष्टि की प्रतीक्षा है",
+    "Menunggu pengesahan rantaian blok",
+    "กำลังรอการยืนยันบนบล็อกเชน"
   ],
   "链接中的活动当前不可参加。请核对折扣和应付金额后再下单。": [
     "链接中的活动当前不可参加。请核对折扣和应付金额后再下单。",

@@ -18,7 +18,7 @@ module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid
    if(paginated) op.parameters.push({...query('offset','Zero-based start of the next page of up to 30 rows.'),schema:{...integer,maximum:1000000}});
    if(name==='orders')op.parameters.push({...query('order_id','Exact order ID.'),schema:uuid},{...query('status','Current order state.'),schema:{enum:['pending','completed','closed','expired']}});
    if(name==='orders') op.parameters.push(
-     {...query('payment_status','Payment state.'),schema:{enum:['paid','unpaid','exception','offline_pending']}},
+     {...query('payment_status','Payment state.'),schema:{enum:['paid','unpaid','confirming','exception','offline_pending']}},
      {...query('delivery_status','Delivery state.'),schema:{enum:['waiting','processing','delivered','supplemented','closed']}});
    if(base===staff&&['exceptions','payouts'].includes(name))op.parameters.push({...query('id','Exact record within this workspace.'),schema:uuid});
    if(base===staff&&['orders','campaigns','commissions','gifts','payouts'].includes(name))op.parameters.push(query('customer','Exact customer ID or email within the current operation.'));
@@ -30,7 +30,7 @@ module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid
  function write(section,summary,response,request){
    return add('post',staff+section,summary,response,request,'browser',{'x-required-permission':permissions[section]});
  }
- read(customer,'terms','Sale currencies, marginal tiers and available promotions','ATGTerms');
+ read(customer,'terms','Sale currencies, marginal tiers, available promotions and any open unpaid order','ATGTerms');
  for (const base of [customer,staff]){
    const views=['orders','commissions','payouts'];
    if(base===staff)views.push('incoming','receipts','events');
@@ -49,7 +49,7 @@ module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid
  const quote=obj({method_id:{...str,description:'Enabled method returned by terms. Select the exact network when paying USDT.'},currency:checkoutCurrency,quantity,amount:decimal,campaign_id:str},['currency']);
  quote.oneOf=[{required:['quantity']},{required:['amount']}];
  add('post',customer+'quote','Preview by ATG quantity or payment amount. Valid for up to 120 seconds without reserving stock','ATGPreview',quote);
- add('post',customer+'orders','Reserve inventory including promised commissions for 15 minutes','ATGOrder',obj({token:str}));
+ add('post',customer+'orders','Reserve inventory including promised commissions for 15 minutes. A second unpaid checkout for this customer and operator returns 409 pending_order','ATGOrder',obj({token:str}));
  add('post',customer+'orders/{id}/gkash','Issue one GKash form for your unexpired KVoucher order. Send the last seen generation or zero. Never resubmit a signed form.',obj({
    order_id:uuid,generation:integer,expires_at:timestamp,gross:decimal,action:{type:'string',format:'uri'},fields:{type:'object',additionalProperties:str}
  }),obj({generation:{...integer,minimum:0}}));
@@ -59,7 +59,7 @@ module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid
    });
  delete hook.responses['200'];
  hook.responses['204']={description:'Event processed or safely ignored.'};
- add('post',customer+'orders/{id}/close','Close an unpaid order and release inventory and activity capacity','ATGOrder',obj({}));
+ add('post',customer+'orders/{id}/close','Close an unpaid order and release inventory and activity capacity. A detected USDT transfer prevents cancellation','ATGOrder',obj({}));
  add('post',customer+'campaigns','Create or update one KOL concession','ATGCampaign',obj({
    id:uuid,version:integer,name:str,concession:rate,starts_at:timestamp,ends_at:timestamp,enabled:bool,
    per_customer:integer,max_uses:integer

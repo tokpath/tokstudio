@@ -453,7 +453,7 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 }
 ```
 
-每条网络最多一种收款方式。仅对应方式的 `currencies` 填 `["USDT"]`，顶层币种仍为线下收款与提现使用的三位代码。调整地址或停用只影响新单。`sales.quote` 传 `currency` 为 `USDT` 时按美元等值试算，不分配尾数。客户需按订单显示的六位小数金额单笔足额支付，手续费另付，尾数也计入购买价值。同一网络和地址下，小数末四位在付款期限结束后再隔离 24 小时。
+每条网络最多一种收款方式。仅对应方式的 `currencies` 填 `["USDT"]`，顶层币种仍为线下收款与提现使用的三位代码。调整地址或停用只影响新单。`sales.quote` 传 `currency` 为 `USDT` 时按美元等值试算，不分配尾数。客户应按订单精确金额单笔足额支付，手续费另付。应付金额优先四位小数，尾数用尽时扩展到五位、六位，增加的金额也计入购买价值。同一网络和地址下，尾数与完整金额自下单起隔离一小时。核验异常时相关金额继续隔离。
 
 USDT 由系统核实链上到账，无需调用 `receipt.register`。第 15 分钟关闭付款入口，第 30 分钟内的链上到账仍可自动补交付。`receipt.exceptions` 返回网络标识 `provider`、收款地址 `receiving_address` 和包含交易哈希及日志序号的 `reference`。当 `exception_code` 为 `unmatched`，`order_id` 为空字符串，核实后用 `receipt.resolve` 登记处理结果，不能直接补交付。
 
@@ -473,7 +473,8 @@ USDT 由系统核实链上到账，无需调用 `receipt.register`。第 15 分�
 | `quote.provider`、`kvoucher.order_no` | 收款渠道及可选的渠道订单号 |
 | `kvoucher.gross`、`payer_fee` | 收银台含费应付总额、付款人承担的附加费。若商品 4 MYR、应付 4.10 MYR，附加费为 0.10 MYR。附加费不增加 ATG。尚未取得总额时不要把缺失的附加费当作零 |
 | `kvoucher.generation`、`kvoucher.state` | 表单签发版本、渠道处理状态。重复签发不等于重复收款 |
-| `payment_status`、`delivery_status` | 到账看 `paid`，已交付看 `delivered` 或 `supplemented`。异常通过 `receipt.exceptions` 核对 |
+| `payment_status`、`delivery_status` | `order.list` 可按 `payment_status` 筛选。`confirming` 表示 USDT 已检测到转账，仍待链上最终确认，请勿要求客户重复付款。已确认收款看 `paid`，已交付看 `delivered` 或 `supplemented`。异常通过 `receipt.exceptions` 核对 |
+| `transaction_id` | USDT 链上交易哈希，有查询权限且已取得交易信息时返回。仅凭交易哈希无法认定到账 |
 
 KVoucher 和 USDT 在线收款由系统核实。`receipt.register` 仅用于线下收款。`order.get` 的 `receipts` 还需 `receipt.exceptions` 权限。
 

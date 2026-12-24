@@ -1,7 +1,10 @@
 package usdt
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -14,12 +17,13 @@ const tronAPI = "https://api.trongrid.io"
 type tronTransfers struct {
 	Success bool `json:"success"`
 	Data    []struct {
-		ID    string `json:"transaction_id"`
-		Type  string `json:"type"`
-		To    string `json:"to"`
-		From  string `json:"from"`
-		Value string `json:"value"`
-		Token struct {
+		ID        string `json:"transaction_id"`
+		Timestamp int64  `json:"block_timestamp"`
+		Type      string `json:"type"`
+		To        string `json:"to"`
+		From      string `json:"from"`
+		Value     string `json:"value"`
+		Token     struct {
 			Address string `json:"address"`
 		} `json:"token_info"`
 	} `json:"data"`
@@ -106,7 +110,11 @@ func (r *Reader) tron(ctx context.Context, address string, c Cursor) (Page, erro
 			}
 			deposits, err := r.tronReceipt(ctx, id, to)
 			if err != nil || len(deposits) == 0 {
-				if page.deferProof(ctx, Proof{Reference: "trc20:" + id}, err) {
+				proof := Proof{Reference: "trc20:" + id}
+				if row.Timestamp > 0 {
+					proof.At = time.UnixMilli(row.Timestamp).UTC()
+				}
+				if page.deferProof(ctx, proof, err) {
 					return page, nil
 				}
 				continue
@@ -125,10 +133,40 @@ func (r *Reader) tron(ctx context.Context, address string, c Cursor) (Page, erro
 		}
 		query.Set("fingerprint", rows.Meta.Fingerprint)
 	}
+	// The index can lag the solidified chain. Resolve any observed transfer
+	// by transaction ID as well. Only an explicitly absent/failed receipt
+	// can clear the observation; timeouts and malformed proofs cannot.
+	for _, candidate := range c.Expected {
+		if candidate.At.After(until) {
+			continue
+		}
+		ref := ProofKey(TRON, candidate.Reference)
+		id := strings.TrimPrefix(ref, "trc20:")
+		if !hexWord(id) || seen[id] || c.Recorded[ref] {
+			continue
+		}
+		if len(page.Deposits)+len(page.Deferred) >= proofBatch {
+			break
+		}
+		seen[id] = true
+		logs, err := r.tronReceipt(ctx, id, to)
+		if err == nil && len(logs) > 0 {
+			page.Deposits = append(page.Deposits, logs...)
+		}
+		if (err == nil && len(logs) == 0 || errors.Is(err, errAbsent)) && !until.Before(candidate.At.Add(5*time.Minute)) {
+			page.Dropped = append(page.Dropped, ref)
+		}
+	}
 	return page, nil
 }
 
+var errAbsent = errors.New("USDT receipt not found")
+
 func (r *Reader) tronReceipt(ctx context.Context, id, to string) ([]Deposit, error) {
+	return r.tronLogs(ctx, "walletsolidity", id, to)
+}
+
+func (r *Reader) tronLogs(ctx context.Context, node, id, to string) ([]Deposit, error) {
 	var tx struct {
 		ID        string `json:"id"`
 		Timestamp int64  `json:"blockTimeStamp"`
@@ -141,10 +179,16 @@ func (r *Reader) tronReceipt(ctx context.Context, id, to string) ([]Deposit, err
 			Data    string   `json:"data"`
 		} `json:"log"`
 	}
-	if err := r.request(ctx, tronAPI+"/walletsolidity/gettransactioninfobyid", true, map[string]string{"value": id}, &tx); err != nil {
+	var raw json.RawMessage
+	if err := r.request(ctx, tronAPI+"/"+node+"/gettransactioninfobyid", true, map[string]string{"value": id}, &raw); err != nil {
 		return nil, err
 	}
-	if !strings.EqualFold(tx.ID, id) || tx.Timestamp <= 0 || tx.Receipt.Result == "" {
+	// A missing receipt is returned as {}. A proxy can return a different
+	// HTTP 200 error payload. Never re-open payment on that evidence.
+	if bytes.Equal(raw, []byte("{}")) {
+		return nil, errAbsent
+	}
+	if json.Unmarshal(raw, &tx) != nil || !strings.EqualFold(tx.ID, id) || tx.Timestamp <= 0 || tx.Receipt.Result == "" {
 		return nil, errProof
 	}
 	if tx.Receipt.Result != "SUCCESS" {

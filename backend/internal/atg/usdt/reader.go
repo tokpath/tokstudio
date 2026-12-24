@@ -19,6 +19,8 @@ import (
 )
 
 type Cursor struct {
+	Expected []Observation // Check an observed TRON receipt even if its address index lags.
+	Watch    bool          // Live, unpaid checkouts only. Never on review or proof retries.
 	Started  time.Time
 	Through  time.Time
 	Block    uint64
@@ -59,6 +61,16 @@ func ProofKey(provider, reference string) string {
 type Proof struct {
 	Reference string
 	Block     uint64
+	// Optional evidence to narrow the exposure of an incomplete proof.
+	At     time.Time
+	Amount ledger.Decimal
+}
+
+// An observation can suppress a second payment, but cannot enter the ledger.
+type Observation struct {
+	Reference string
+	Amount    ledger.Decimal
+	At        time.Time
 }
 
 type Page struct {
@@ -67,6 +79,8 @@ type Page struct {
 	More     bool
 	Partial  bool
 	Backoff  bool
+	Dropped  []string // Explicitly absent from the finalized chain after the observation window.
+	Observed []Observation
 	Deposits []Deposit
 	Deferred []Proof
 }
@@ -123,6 +137,17 @@ func (r *Reader) Read(ctx context.Context, provider, address string, c Cursor) (
 	}
 	if err == nil && c.Retry != nil && (len(p.Deferred) != 0 || len(p.Deposits) == 0) {
 		return Page{}, errProof
+	}
+	// The provisional view is best-effort and must never stall the final
+	// cursor, mark a log recorded, or replace a verified receipt.
+	if err == nil && c.Watch && c.Retry == nil && c.Until.IsZero() && !p.Partial && !p.More && !p.Backoff {
+		live, cancel := context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+		if provider == TRON {
+			p.Observed = r.pendingTRON(live, a, p.Through)
+		} else {
+			p.Observed = r.pendingBSC(live, strings.ToLower(a[2:]), p)
+		}
 	}
 	return p, err
 }

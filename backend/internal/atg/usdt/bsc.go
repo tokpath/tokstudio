@@ -71,7 +71,7 @@ func (r *Reader) block(ctx context.Context, n string) (bscBlock, error) {
 	}
 	number, ok := parseHex(b.Number)
 	sec, valid := parseHex(b.Timestamp)
-	if !valid || !ok || number == 0 || sec == 0 || sec > 1<<35 || !hexWord(strings.TrimPrefix(b.Hash, "0x")) || n != "finalized" && n != hexNumber(number) {
+	if !valid || !ok || number == 0 || sec == 0 || sec > 1<<35 || !hexWord(strings.TrimPrefix(b.Hash, "0x")) || n != "finalized" && n != "latest" && n != hexNumber(number) {
 		return bscBlock{}, errProof
 	}
 	// BSC returns the full epoch in milliseconds. RPCs omitting this
@@ -225,7 +225,7 @@ func (r *Reader) bsc(ctx context.Context, to string, c Cursor) (Page, error) {
 		if !seen {
 			block, err = r.block(ctx, hexNumber(number))
 			if err != nil {
-				if page.deferProof(ctx, Proof{Reference: ref, Block: number}, err) {
+				if page.deferProof(ctx, Proof{Reference: ref, Block: number, Amount: amount, At: block.at}, err) {
 					return page, nil
 				}
 				continue
@@ -240,7 +240,7 @@ func (r *Reader) bsc(ctx context.Context, to string, c Cursor) (Page, error) {
 			err = r.verifyBSCLog(ctx, event, index)
 		}
 		if err != nil {
-			if page.deferProof(ctx, Proof{Reference: ref, Block: number}, err) {
+			if page.deferProof(ctx, Proof{Reference: ref, Block: number, Amount: amount, At: block.at}, err) {
 				return page, nil
 			}
 			continue

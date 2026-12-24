@@ -74,8 +74,17 @@ func (a *Application) saleTerms(c *gin.Context) {
 			return
 		}
 	}
-	c.JSON(200, gin.H{"open": open, "methods": methods, "tiers": settings.Tiers, "currencies": settings.Currencies, "offers": offers,
-		"withdrawal_minimum": settings.WithdrawalMinimum, "atg_per_usd": atg.PerUSD})
+	terms := gin.H{"open": open, "methods": methods, "tiers": settings.Tiers, "currencies": settings.Currencies, "offers": offers,
+		"withdrawal_minimum": settings.WithdrawalMinimum, "atg_per_usd": atg.PerUSD}
+	pending, err := atg.PayableOrder(a.DB.WithContext(ctx), op, id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	if pending.ID != "" {
+		terms["pending_order"] = gin.H{"id": pending.ID, "expires_at": pending.ExpiresAt, "confirming": pending.ChainSeenAt != nil}
+	}
+	atgReply(c, terms, nil)
 }
 
 func (a *Application) quoteATG(c *gin.Context) {
@@ -98,6 +107,10 @@ func purchaseView(o atg.Order) gin.H {
 	}
 	item["payment_status"] = "unpaid"
 	item["delivery_status"] = "waiting"
+	if o.ChainSeenAt != nil && o.ReceiptID == nil {
+		item["payment_status"] = "confirming"
+		item["transaction_id"] = atg.TransactionID(o.ChainReference)
+	}
 	if o.ReceiptID != nil {
 		item["payment_status"] = "paid"
 		item["delivery_status"] = "processing"
@@ -112,7 +125,7 @@ func purchaseView(o atg.Order) gin.H {
 	}
 	if o.Status == "pending" {
 		if time.Now().Before(o.ExpiresAt) {
-			if o.ReceiptID == nil {
+			if o.ReceiptID == nil && o.ChainSeenAt == nil {
 				item["instructions"] = o.Snapshot.Instructions
 				if o.Snapshot.Address != "" {
 					item["address"] = o.Snapshot.Address

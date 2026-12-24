@@ -10,6 +10,7 @@ import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { request } from "@/lib/api-client";
+import { subtractDecimal } from "@/lib/decimal";
 import { percent,type Quote,type TrialSchema } from "@/lib/atg";
 import { ReferralSchema } from "@/lib/contracts";
 import { creditsQuery,resourceViewerKey } from "./resource-page-query";
@@ -103,7 +104,11 @@ export function QuoteDetails({quote}:{quote:Quote|z.infer<typeof TrialSchema>}) 
     </div>}
     {"campaign_name" in quote&&quote.campaign_name && <Pair label="活动让利">{quote.campaign_name} · −{percent(quote.concession)}%</Pair>}
     <Conversion value={quote}/>
-    {"match_increment" in quote && quote.match_increment && <Pair label="已计入的识别尾数"><Money value={quote.match_increment} unit="USDT" exact/></Pair>}
+    {"match_increment" in quote && quote.match_increment && <>
+      {quote.requested_quantity && <Pair label="所选 ATG 数量"><Money value={quote.requested_quantity} exact/></Pair>}
+      <Pair label="基础付款金额"><Money value={quote.base_amount ?? subtractDecimal(quote.amount,quote.match_increment)} unit="USDT" exact/></Pair>
+      <Pair label="用于识别订单的金额"><Money value={quote.match_increment} unit="USDT" exact/></Pair>
+    </>}
     <Pair label="有偿购买价值"><Money value={quote.paid_atg} exact/></Pair>
     <Pair label="到账额度"><span className="text-lg font-semibold text-brand-emphasis"><Money value={quote.quantity} exact/></span></Pair>
     <Pair label={t("provider" in quote&&quote.provider==="kvoucher"?"购买金额（不含手续费）":"应付金额")}><span className="text-xl font-semibold"><Money value={quote.amount} unit={quote.currency} exact/></span></Pair>
@@ -118,7 +123,7 @@ export function Segments<K extends string>({choices, value, change}: {choices: r
   </div>;
 }
 
-export const paymentLabels = {unpaid:"未确认收款", paid:"已确认收款", exception:"异常收款"};
+export const paymentLabels = {unpaid:"未确认收款", confirming:"链上确认中", paid:"已确认收款", exception:"异常收款"};
 export const deliveryLabels = {waiting:"待收款", processing:"交付中", delivered:"已到账", supplemented:"已补交付", closed:"已关闭"};
 export const saleLabels = {pending:"待付款", completed:"已到账", closed:"已关闭", expired:"已过期"};
 export const payoutLabels = {pending:"待办理", converted:"已转入调用余额", paid:"已付款", declined:"已拒绝"};

@@ -59,21 +59,30 @@ func (s *Service) recordDeposit(ctx context.Context, t *gorm.DB, w wallet, d usd
 	if d.PaidAt.After(at.Add(5 * time.Second)) {
 		return ErrReceipt
 	}
-	var ids []string
+	// Resolve by block time, not discovery time. The same amount may
+	// legitimately occur in several different one-hour windows.
+	var matches []struct {
+		ID        string
+		CreatedAt time.Time
+	}
 	if err = t.Model(&Order{}).Where(usdtWalletSQL, w.Provider, w.Address).
-		Where("operator_id=? AND currency='USDT' AND amount=? AND created_at<=? AND created_at>=?", w.OperatorID, d.Amount, d.PaidAt, d.PaidAt.Add(-paymentWindow-amountIsolation)).
-		Limit(2).Pluck("id", &ids).Error; err != nil {
+		Where("operator_id=? AND currency='USDT' AND amount=? AND created_at<=? AND created_at>=?", w.OperatorID, d.Amount, d.PaidAt, d.PaidAt.Add(-lateLookup)).
+		Select("id,created_at").Order("created_at DESC").Limit(2).Find(&matches).Error; err != nil {
 		return err
 	}
-	if len(ids) != 1 {
+	if len(matches) == 0 || len(matches) > 1 && !d.PaidAt.After(matches[1].CreatedAt.Add(paymentWindow+usdtGrace)) {
 		// Keep the full on-chain precision, including unexpected 18-place BSC
 		// transfers. Never split, add up, round or assign by approximate time.
 		p := Payment{ID: uuid.NewString(), OperatorID: w.OperatorID, Reference: d.Reference, ReceivingAddress: w.Address, Currency: "USDT",
 			Amount: d.Amount, Provider: w.Provider, PaidAt: &d.PaidAt, CreatedAt: at, ExceptionCode: "unmatched"}
 		return t.Omit("OrderID").Create(&p).Error
 	}
-	_, err = s.recordPaid(ctx, t, w.OperatorID, "", Receipt{OrderID: ids[0], Reference: d.Reference, Currency: "USDT", Amount: d.Amount, PaidAt: d.PaidAt}, w.Provider, nil)
-	return err
+	_, err = s.recordPaid(ctx, t, w.OperatorID, "", Receipt{OrderID: matches[0].ID, Reference: d.Reference, Currency: "USDT", Amount: d.Amount, PaidAt: d.PaidAt}, w.Provider, nil)
+	if err != nil {
+		return err
+	}
+	return t.Exec(`UPDATE atg_orders SET chain_seen_at=NULL, chain_reference=''
+        WHERE id=? AND created_at=? AND chain_seen_at IS NOT NULL`, matches[0].ID, matches[0].CreatedAt).Error
 }
 
 // The old hold has already been released. Post the entire sale, commissions

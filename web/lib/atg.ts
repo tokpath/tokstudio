@@ -18,7 +18,7 @@ export function usdtNetwork(provider?:string) {
 }
 export function checkoutUSDT(value:string) {
   const [units,fraction=""]=value.split(".");
-  return units+"."+fraction.padEnd(6,"0");
+  return units+"."+fraction.replace(/0+$/, "").padEnd(4,"0");
 }
 export const SettingsSchema = rules.extend({ version: count, methods:z.array(MethodSchema) });
 export type PaymentMethod = z.infer<typeof MethodSchema>;
@@ -33,12 +33,12 @@ export const CampaignSchema = record.extend({
   promoter_id: text, name: text, starts_at: text, ends_at: text, concession: Decimal,
   per_customer: count, max_uses: count, enabled: z.boolean(), version: count
 });
-export const TermsSchema = rules.extend({ open: z.boolean(), methods:z.array(MethodSchema), offers: z.array(CampaignSchema), atg_per_usd: z.literal(100) });
+export const TermsSchema = rules.extend({ pending_order: z.object({id:text,expires_at:text,confirming:z.boolean()}).optional(), open: z.boolean(), methods:z.array(MethodSchema), offers: z.array(CampaignSchema), atg_per_usd: z.literal(100) });
 export const TrialSchema = conversion.extend({
   ...sale, tier_subtotal: Decimal, concession: Decimal,
   segments: z.array(z.object({ quantity: Decimal, rate: Decimal, subtotal: Decimal }))
 });
-export const QuoteSchema = TrialSchema.extend({method_name:text, method_id:text, provider:text, valid_until: text,campaign_name: text.optional(),match_increment:Decimal.optional()});
+export const QuoteSchema = TrialSchema.extend({method_name:text, method_id:text, provider:text, valid_until: text,campaign_name: text.optional(),base_amount:Decimal.optional(),requested_quantity:Decimal.optional(),match_increment:Decimal.optional()});
 export const PreviewSchema = QuoteSchema.extend({ token: text, instructions: text });
 export const ExceptionSchema = record.extend({
   order_id:text, reference:text, currency:text, amount:Decimal, note:text, provider:text, exception_code:text.optional(),receiving_address:text.optional(),
@@ -50,7 +50,7 @@ export const OrderSchema = record.extend({
   ...sale, currency: text, customer_id: text, status: text, expires_at: text, completed_at: text.optional(),
   payment_status:text.optional(), delivery_status:text.optional(), has_exception:z.boolean().optional(),
   receipts:z.array(ExceptionSchema).optional(), paid_at:text.optional(), closed_at:text.optional(), delivery_error:text.optional(),
-  instructions: text.optional(), address:text.optional(), verification_until:text.optional(), commission_atg: Decimal.optional(),
+  instructions: text.optional(), address:text.optional(), verification_until:text.optional(), transaction_id:text.optional(), commission_atg: Decimal.optional(),
   quote: QuoteSchema.optional(),
   kvoucher:z.object({order_no:text.optional(),gross:Decimal,generation:count,state:text}).optional(),
   payer_fee:Decimal.optional()

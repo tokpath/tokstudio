@@ -3063,14 +3063,6 @@
     "ms": "Salin amaun",
     "th": "คัดลอกจำนวนเงิน"
   },
-  "已计入的识别尾数": {
-    "en": "Matching amount included",
-    "ja": "照合用の加算額（内訳）",
-    "ru": "Добавлено для сверки",
-    "hi": "पहचान के लिए जोड़ी गई राशि",
-    "ms": "Amaun padanan yang disertakan",
-    "th": "ส่วนเพิ่มเพื่อจับคู่ที่รวมแล้ว"
-  },
   "未匹配到订单": {
     "en": "No matching order",
     "ja": "該当する注文なし",
@@ -3143,22 +3135,6 @@
     "ms": "Sesetengah pindahan masih belum disahkan selepas beberapa percubaan. Sistem akan mencuba lagi. Semak penerimaan dalam dompet dengan pesanan dan ingatkan pelanggan yang telah membayar agar tidak membuat pindahan semula.",
     "th": "ยังตรวจสอบบางรายการไม่ได้หลังจากลองหลายครั้ง ระบบจะลองอีกครั้ง โปรดเทียบยอดเงินเข้าในกระเป๋ากับคำสั่งซื้อ และแจ้งลูกค้าที่ชำระแล้วว่าอย่าโอนซ้ำ"
   },
-  "请先确认钱包支持转账到小数点后 6 位。系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。": {
-    "en": "Check that your wallet supports 6 decimal places. We add less than 0.01 USDT to identify the payment and convert the full amount to ATG.",
-    "ja": "小数点以下6桁で送金できるウォレットをご利用ください。入金の照合用に0.01 USDT未満の端数を加え、全額をATGに交換します。",
-    "ru": "Убедитесь, что кошелёк поддерживает 6 знаков после запятой. Для сверки платежа мы добавляем менее 0,01 USDT и переводим всю сумму в ATG.",
-    "hi": "पक्का करें कि आपका वॉलेट दशमलव के बाद 6 अंकों तक ट्रांसफ़र कर सकता है। भुगतान पहचानने के लिए 0.01 USDT से कम राशि जोड़ी जाती है और पूरी रकम ATG में बदली जाती है।",
-    "ms": "Pastikan dompet anda menyokong pindahan dengan 6 tempat perpuluhan. Kami menambah kurang daripada 0.01 USDT untuk mengenal pasti bayaran dan menukar jumlah penuh kepada ATG.",
-    "th": "โปรดตรวจสอบว่ากระเป๋าของคุณรองรับการโอนทศนิยม 6 ตำแหน่ง ระบบจะเพิ่มยอดไม่ถึง 0.01 USDT เพื่อระบุรายการและแปลงยอดทั้งหมดเป็น ATG"
-  },
-  "仅使用 {network} 网络转入 USDT。二维码只含地址，请保留全部 6 位小数，单笔足额到账，手续费另付。": {
-    "en": "Send USDT only on {network}. The QR code contains only the address. Send the exact amount with all 6 decimal places in one transfer. Pay fees separately.",
-    "ja": "USDT は {network} ネットワークでのみ送金してください。QRコードにはアドレスのみが含まれます。小数点以下6桁をすべて入力し、全額を一度に送金してください。手数料は別途お支払いください。",
-    "ru": "Отправляйте USDT только в сети {network}. QR-код содержит только адрес. Переведите точную сумму одним платежом, указав все 6 знаков после запятой. Комиссию оплатите отдельно.",
-    "hi": "USDT केवल {network} नेटवर्क पर भेजें। QR कोड में सिर्फ़ पता है। दशमलव के बाद सभी 6 अंकों सहित पूरी रकम एक बार में भेजें। शुल्क अलग से दें।",
-    "ms": "Hantar USDT melalui rangkaian {network} sahaja. Kod QR hanya mengandungi alamat. Hantar jumlah tepat dengan kesemua 6 tempat perpuluhan dalam satu pindahan. Bayar fi secara berasingan.",
-    "th": "โอน USDT ผ่านเครือข่าย {network} เท่านั้น รหัส QR มีเพียงที่อยู่ โปรดโอนยอดเต็มตรงตามที่ระบุพร้อมทศนิยมทั้ง 6 ตำแหน่งในครั้งเดียว และชำระค่าธรรมเนียมแยกต่างหาก"
-  },
   "付款期限已过，请勿再转账。系统仍在核对到账，已付款请勿重复支付。": {
     "en": "The payment window has closed. We’re still checking for your transfer. Do not send another payment.",
     "ja": "支払期限を過ぎました。引き続き入金を確認しています。追加の送金や再度のお支払いはお控えください。",
@@ -3182,5 +3158,157 @@
     "hi": "प्राप्ति नेटवर्क और पता जाँचें। पता मान्य होना चाहिए और किसी अन्य ऑपरेटर से जुड़ा नहीं होना चाहिए।",
     "ms": "Semak rangkaian dan alamat penerimaan. Gunakan alamat yang sah dan tidak dipautkan kepada pengendali lain.",
     "th": "ตรวจสอบเครือข่ายและที่อยู่รับเงิน โปรดใช้ที่อยู่ที่ถูกต้องและยังไม่ได้ผูกกับผู้ให้บริการรายอื่น"
+  },
+  "剩余付款时间": {
+    "en": "Time left to pay",
+    "ja": "お支払いの残り時間",
+    "ru": "До конца оплаты",
+    "hi": "भुगतान का शेष समय",
+    "ms": "Baki masa untuk membayar",
+    "th": "เวลาที่เหลือในการชำระเงิน"
+  },
+  "链上确认中": {
+    "en": "Awaiting blockchain confirmation",
+    "ja": "ブロックチェーンで確認中",
+    "ru": "Ожидается подтверждение в блокчейне",
+    "hi": "ब्लॉकचेन पर पुष्टि की प्रतीक्षा है",
+    "ms": "Menunggu pengesahan rantaian blok",
+    "th": "กำลังรอการยืนยันบนบล็อกเชน"
+  },
+  "链上交易编号": {
+    "en": "Transaction hash",
+    "ja": "トランザクションハッシュ",
+    "ru": "Хеш транзакции",
+    "hi": "लेनदेन का हैश",
+    "ms": "Hash transaksi",
+    "th": "แฮชธุรกรรม"
+  },
+  "复制交易编号": {
+    "en": "Copy transaction hash",
+    "ja": "トランザクションハッシュをコピー",
+    "ru": "Скопировать хеш транзакции",
+    "hi": "लेनदेन का हैश कॉपी करें",
+    "ms": "Salin hash transaksi",
+    "th": "คัดลอกแฮชธุรกรรม"
+  },
+  "支付完成": {
+    "en": "Payment complete",
+    "ja": "お支払い完了",
+    "ru": "Оплата завершена",
+    "hi": "भुगतान पूरा हुआ",
+    "ms": "Pembayaran selesai",
+    "th": "ชำระเงินสำเร็จ"
+  },
+  "实际到账额度": {
+    "en": "ATG credited",
+    "ja": "付与された ATG",
+    "ru": "Зачислено ATG",
+    "hi": "जमा किए गए ATG",
+    "ms": "ATG dikreditkan",
+    "th": "ATG ที่ได้รับ"
+  },
+  "当前可用余额": {
+    "en": "Available balance",
+    "ja": "現在の利用可能残高",
+    "ru": "Доступный баланс",
+    "hi": "उपलब्ध शेष राशि",
+    "ms": "Baki tersedia",
+    "th": "ยอดคงเหลือที่ใช้ได้"
+  },
+  "请准确转入上方金额，保留全部 {digits} 位小数。金额不符将无法自动到账。": {
+    "en": "Send the exact amount above, including all {digits} decimal places. A different amount cannot be credited automatically.",
+    "ja": "上記の金額を小数点以下 {digits} 桁まですべて正確に入力してください。金額が異なると自動で反映されません。",
+    "ru": "Переведите ровно указанную сумму со всеми знаками после запятой ({digits}). При несовпадении суммы автоматическое зачисление невозможно.",
+    "hi": "ऊपर दी गई सटीक राशि भेजें। दशमलव के बाद सभी {digits} अंक रखें। अलग राशि अपने आप जमा नहीं होगी।",
+    "ms": "Pindahkan amaun tepat di atas dengan kesemua {digits} tempat perpuluhan. Amaun yang berbeza tidak boleh dikreditkan secara automatik.",
+    "th": "โอนตามจำนวนข้างต้นให้ตรงทุกหลัก รวมทศนิยมทั้ง {digits} ตำแหน่ง หากยอดไม่ตรง ระบบจะไม่สามารถเพิ่มเครดิตให้อัตโนมัติ"
+  },
+  "请单笔足额转账，手续费另付。请勿四舍五入或拆分付款。": {
+    "en": "Send the full amount in one transfer and pay fees separately. Do not round or split the payment.",
+    "ja": "手数料は別途負担し、全額を一度に送金してください。端数処理や分割払いはしないでください。",
+    "ru": "Отправьте всю сумму одним переводом. Комиссию оплатите отдельно. Не округляйте сумму и не разбивайте платёж.",
+    "hi": "पूरी राशि एक ही बार में भेजें और शुल्क अलग से दें। राशि को राउंड न करें और न ही भुगतान को कई हिस्सों में बाँटें।",
+    "ms": "Pindahkan amaun penuh sekali gus dan bayar fi secara berasingan. Jangan bundarkan amaun atau pecahkan bayaran.",
+    "th": "โอนเต็มจำนวนในครั้งเดียวและชำระค่าธรรมเนียมแยกต่างหาก ห้ามปัดเศษหรือแบ่งโอน"
+  },
+  "仅使用 {network} 网络。二维码只包含地址，扫码后请核对金额。": {
+    "en": "Use only the {network} network. The QR code contains only the address. Check the amount after scanning.",
+    "ja": "必ず {network} ネットワークをご利用ください。QR コードにはアドレスのみが含まれます。読み取り後に金額をご確認ください。",
+    "ru": "Используйте только сеть {network}. QR-код содержит только адрес. После сканирования проверьте сумму.",
+    "hi": "केवल {network} नेटवर्क इस्तेमाल करें। QR कोड में सिर्फ़ पता है। स्कैन करने के बाद राशि जाँचें।",
+    "ms": "Gunakan rangkaian {network} sahaja. Kod QR hanya mengandungi alamat. Semak amaun selepas mengimbas.",
+    "th": "ใช้เครือข่าย {network} เท่านั้น รหัส QR มีเฉพาะที่อยู่ โปรดตรวจสอบจำนวนเงินหลังสแกน"
+  },
+  "已检测到转账，请勿重复付款。您可以关闭此页面，确认后将自动处理到账。": {
+    "en": "Transfer detected. Do not pay again. You can close this page. We’ll process the credit automatically after confirmation.",
+    "ja": "送金を検出しました。再度お支払いにならないでください。このページは閉じても構いません。確認後、自動で入金処理が行われます。",
+    "ru": "Перевод обнаружен. Не платите повторно. Страницу можно закрыть. После подтверждения система автоматически обработает зачисление.",
+    "hi": "ट्रांसफ़र मिल गया है। दोबारा भुगतान न करें। आप यह पेज बंद कर सकते हैं। पुष्टि के बाद राशि अपने आप जमा की जाएगी।",
+    "ms": "Pindahan dikesan. Jangan bayar semula. Anda boleh menutup halaman ini. Pengkreditan akan diproses secara automatik selepas pengesahan.",
+    "th": "ตรวจพบการโอนแล้ว โปรดอย่าชำระซ้ำ คุณปิดหน้านี้ได้ ระบบจะดำเนินการเพิ่มเครดิตให้อัตโนมัติหลังยืนยัน"
+  },
+  "您已有一笔待付款订单": {
+    "en": "You have an unpaid order",
+    "ja": "お支払い待ちの注文があります",
+    "ru": "У вас есть неоплаченный заказ",
+    "hi": "आपका एक ऑर्डर भुगतान की प्रतीक्षा में है",
+    "ms": "Anda mempunyai pesanan yang belum dibayar",
+    "th": "คุณมีคำสั่งซื้อที่รอชำระเงิน"
+  },
+  "您已有一笔待付款订单，请查看原订单。": {
+    "en": "You have an unpaid order. Open it to continue.",
+    "ja": "お支払い待ちの注文があります。元の注文をご確認ください。",
+    "ru": "У вас есть неоплаченный заказ. Откройте его для продолжения.",
+    "hi": "आपका एक ऑर्डर भुगतान की प्रतीक्षा में है। जारी रखने के लिए उसे खोलें।",
+    "ms": "Anda mempunyai pesanan yang belum dibayar. Buka pesanan tersebut untuk meneruskan.",
+    "th": "คุณมีคำสั่งซื้อที่รอชำระเงิน โปรดเปิดคำสั่งซื้อเดิมเพื่อดำเนินการต่อ"
+  },
+  "继续付款": {
+    "en": "Continue payment",
+    "ja": "支払いを続ける",
+    "ru": "Продолжить оплату",
+    "hi": "भुगतान जारी रखें",
+    "ms": "Teruskan pembayaran",
+    "th": "ชำระเงินต่อ"
+  },
+  "请继续支付原订单。如需更换金额或付款方式，请先确认尚未付款，再关闭原订单。": {
+    "en": "Continue with this order. To change the amount or payment method, first make sure you haven’t paid, then close the order.",
+    "ja": "元の注文のお支払いを続けてください。金額やお支払い方法を変更する場合は、未払いであることを確認してから元の注文を閉じてください。",
+    "ru": "Продолжите оплату этого заказа. Чтобы изменить сумму или способ оплаты, убедитесь, что ещё не платили, затем закройте заказ.",
+    "hi": "इसी ऑर्डर का भुगतान जारी रखें। राशि या भुगतान का तरीका बदलने के लिए पहले सुनिश्चित करें कि भुगतान नहीं हुआ है, फिर ऑर्डर बंद करें।",
+    "ms": "Teruskan pembayaran pesanan ini. Untuk menukar amaun atau kaedah pembayaran, pastikan anda belum membayar sebelum menutup pesanan ini.",
+    "th": "โปรดชำระคำสั่งซื้อเดิมต่อ หากต้องการเปลี่ยนยอดหรือวิธีชำระเงิน ให้ตรวจสอบว่ายังไม่ได้จ่ายแล้วจึงปิดคำสั่งซื้อเดิม"
+  },
+  "为识别订单，应付金额会增加不到 0.01 USDT，增加的部分也兑换为 ATG。请确认钱包支持报价中的全部小数位。": {
+    "en": "We add less than 0.01 USDT to identify your order. This amount also converts to ATG. Check that your wallet supports every decimal place in the quote.",
+    "ja": "注文の識別用に 0.01 USDT 未満の金額が加算されます。加算分も ATG に換算されます。ウォレットが見積もりの小数桁数に対応していることをご確認ください。",
+    "ru": "Для идентификации заказа к сумме добавляется менее 0,01 USDT. Эта добавка тоже конвертируется в ATG. Убедитесь, что кошелёк поддерживает все знаки после запятой.",
+    "hi": "ऑर्डर की पहचान के लिए 0.01 USDT से कम राशि जोड़ी जाती है। इसके बदले भी ATG मिलते हैं। जाँचें कि आपका वॉलेट बताई गई राशि के सभी दशमलव अंक स्वीकार करता है।",
+    "ms": "Kurang daripada 0.01 USDT ditambah untuk mengenal pasti pesanan anda. Tambahan ini juga ditukar kepada ATG. Pastikan dompet anda menyokong semua tempat perpuluhan dalam sebut harga.",
+    "th": "ระบบจะเพิ่มยอดน้อยกว่า 0.01 USDT เพื่อระบุคำสั่งซื้อ ยอดที่เพิ่มจะแปลงเป็น ATG ด้วย โปรดตรวจสอบว่ากระเป๋าเงินรองรับทศนิยมทุกตำแหน่งตามใบเสนอราคา"
+  },
+  "所选 ATG 数量": {
+    "en": "ATG selected",
+    "ja": "選択した ATG 数量",
+    "ru": "Выбрано ATG",
+    "hi": "चुने गए ATG",
+    "ms": "Jumlah ATG dipilih",
+    "th": "จำนวน ATG ที่เลือก"
+  },
+  "基础付款金额": {
+    "en": "Base payment amount",
+    "ja": "基本支払額",
+    "ru": "Базовая сумма платежа",
+    "hi": "मूल भुगतान राशि",
+    "ms": "Amaun bayaran asas",
+    "th": "ยอดชำระพื้นฐาน"
+  },
+  "用于识别订单的金额": {
+    "en": "Amount added to identify the order",
+    "ja": "注文識別用の加算額",
+    "ru": "Добавка для идентификации заказа",
+    "hi": "ऑर्डर की पहचान के लिए जोड़ी गई राशि",
+    "ms": "Tambahan untuk mengenal pasti pesanan",
+    "th": "ยอดที่เพิ่มเพื่อระบุคำสั่งซื้อ"
   }
 }

@@ -123,8 +123,10 @@ func filteredOrders(q *gorm.DB, get func(string) string) (*gorm.DB, error) {
 		q = q.Where(pendingOfflineSQL)
 	case "paid":
 		q = q.Where("receipt_id IS NOT NULL")
+	case "confirming":
+		q = q.Where("receipt_id IS NULL AND chain_seen_at IS NOT NULL AND NOT " + exception)
 	case "unpaid":
-		q = q.Where("receipt_id IS NULL AND NOT " + exception)
+		q = q.Where("receipt_id IS NULL AND chain_seen_at IS NULL AND NOT " + exception)
 	case "exception":
 		q = q.Where(exception)
 	default:
@@ -172,6 +174,11 @@ func orderView(row orderRow, staff, finance bool) gin.H {
 	for _, p := range row.Payments {
 		if o.ReceiptID != nil && p.ID == *o.ReceiptID {
 			view["paid_at"] = p.PaidAt
+			if o.Snapshot.Address != "" {
+				if hash := atg.TransactionID(p.Reference); hash != "" {
+					view["transaction_id"] = hash
+				}
+			}
 		}
 		if p.ExceptionCode != "" && p.ResolvedAt == nil {
 			view["has_exception"] = true
@@ -183,6 +190,9 @@ func orderView(row orderRow, staff, finance bool) gin.H {
 		}
 	}
 	if staff {
+		if !finance {
+			delete(view, "transaction_id")
+		}
 		view["commission_atg"] = o.CommissionATG
 		if finance {
 			view["receipts"] = row.Payments

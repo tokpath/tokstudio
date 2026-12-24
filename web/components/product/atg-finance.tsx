@@ -90,6 +90,7 @@ function ReceiptDrawer({operatorID,order:o,close,finance}:{operatorID:string;ord
       <Pair label="客户"><Party name={o.party_name} id={o.customer_id}/></Pair>
       <Pair label="状态"><Status value={latest?.status||status} labels={saleLabels}/></Pair>
       {paymentStatus&&<Pair label="收款状态"><Status labels={paymentLabels} value={paymentStatus}/></Pair>}
+      {finance&&o.transaction_id&&<Pair label="链上交易编号"><RecordID value={o.transaction_id}/></Pair>}
       <Pair label="付款期限"><When value={o.expires_at} seconds/></Pair>
       {completed&&<Pair label="到账时间"><When value={completed} seconds/></Pair>}
       {deliveryStatus&&<Pair label="交付进度"><Status labels={deliveryLabels} value={deliveryStatus}/></Pair>}

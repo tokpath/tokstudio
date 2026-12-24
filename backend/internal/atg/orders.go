@@ -22,11 +22,13 @@ type QuoteInput struct {
 	CampaignID string `json:"campaign_id"`
 }
 type Quote struct {
-	MethodID       string `json:"method_id"`
-	MethodName     string `json:"method_name"`
-	MatchIncrement string `json:"match_increment,omitempty"`
-	Provider       string `json:"provider"`
-	PolicyID       string `json:"policy_id"`
+	MethodID          string `json:"method_id"`
+	MethodName        string `json:"method_name"`
+	BaseAmount        string `json:"base_amount,omitempty"`
+	RequestedQuantity string `json:"requested_quantity,omitempty"`
+	MatchIncrement    string `json:"match_increment,omitempty"`
+	Provider          string `json:"provider"`
+	PolicyID          string `json:"policy_id"`
 	Price
 	OperatorID      string    `json:"operator_id"`
 	CustomerID      string    `json:"customer_id"`
@@ -75,9 +77,20 @@ type Order struct {
 	RetryAt         *time.Time    `json:"-"`
 	RetryCount      int           `json:"-"`
 	DeliveryError   string        `json:"-"`
+	ChainSeenAt     *time.Time    `json:"-"`
+	ChainReference  string        `json:"-"`
 }
 
 func (Order) TableName() string { return "atg_orders" }
+
+// PayableOrder runs under the buyer lock when accepting a new quote. Older
+// orders and retries remain accessible by their original identifiers.
+func PayableOrder(t *gorm.DB, op, customer string) (Order, error) {
+	var o Order
+	err := t.Model(&Order{}).Select("id,expires_at,chain_seen_at").Where("customer_id=? AND operator_id=? AND status='pending' AND receipt_id IS NULL AND expires_at>statement_timestamp()", customer, op).
+		Order("created_at DESC,id DESC").Limit(1).Find(&o).Error
+	return o, err
+}
 
 func (s *Service) saleAllowed(ctx context.Context, t *gorm.DB, op, customer string, write bool) error {
 	if err := s.retail(ctx, t, op); err != nil {
@@ -129,6 +142,10 @@ func (s *Service) Preview(ctx context.Context, op, customer string, in QuoteInpu
 	}
 	q := Quote{MethodID: method.ID, MethodName: method.Name, Provider: method.Provider, PolicyID: policy.ID, Price: price, ValidUntil: expiry, OperatorID: op, CustomerID: customer, SettingsVersion: settings.Version, CampaignID: c.ID, CampaignVersion: c.Version, CampaignName: c.Name}
 	if usdt.Supported(method.Provider) {
+		q.BaseAmount = price.Amount.String()
+		if positive(in.Quantity) {
+			q.RequestedQuantity = in.Quantity.String()
+		}
 		if err = usdtPrice(t, method, settings.Tiers, &q); err != nil {
 			return Preview{}, err
 		}
@@ -194,6 +211,13 @@ func (s *Service) Accept(ctx context.Context, tx *gorm.DB, op, customer, busines
 		}
 		if campaign.Version != q.CampaignVersion || campaign.Concession.Cmp(q.Concession) != 0 {
 			return ErrQuote
+		}
+		existing, err := PayableOrder(t, op, customer)
+		if err != nil {
+			return err
+		}
+		if existing.ID != "" {
+			return ErrPendingOrder
 		}
 		out = Order{ID: uuid.NewString(), OperatorID: op, CustomerID: customer, BusinessKey: businessKey, Fingerprint: fp, Amount: q.Amount, Currency: q.Currency, Quantity: q.Quantity, PaidATG: q.PaidATG, Status: "pending", CreatedAt: at, ExpiresAt: at.Add(paymentWindow)}
 		if campaign.ID != "" {
@@ -274,7 +298,7 @@ func (s *Service) Close(ctx context.Context, tx *gorm.DB, op, customer, id strin
 		if err != nil {
 			return err
 		}
-		if out.ReceiptID != nil || out.CompletedAt != nil {
+		if out.ReceiptID != nil || out.CompletedAt != nil || out.ChainSeenAt != nil {
 			return ErrConflict
 		}
 		return s.closeLocked(ctx, t, &out, at)

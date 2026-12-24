@@ -11,6 +11,15 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 )
 
+type observedTransfer usdt.Observation
+
+func (event observedTransfer) Read(_ context.Context, _ string, _ string, c usdt.Cursor) (usdt.Page, error) {
+	if !c.Watch {
+		return usdt.Page{}, fmt.Errorf("missing live watch")
+	}
+	return usdt.Page{Through: event.At.Add(-time.Microsecond), Observed: []usdt.Observation{usdt.Observation(event)}}, nil
+}
+
 type finalizedDeposits []usdt.Deposit
 
 func (events finalizedDeposits) Read(_ context.Context, _ string, _ string, _ usdt.Cursor) (usdt.Page, error) {
@@ -82,11 +91,32 @@ func TestPostgresOperationsUSDTStorefront(t *testing.T) {
 		}
 		events := finalizedDeposits{{Reference: fmt.Sprintf("%s%064x:0", prefix, 12), Amount: amount, PaidAt: paidAt},
 			{Reference: fmt.Sprintf("%s%064x:1", prefix, 14), Amount: ledger.MustDecimal("0.04"), PaidAt: paidAt}}
+		if q["amount"] != "1.0001" || q["base_amount"] != "1" {
+			t.Fatal(q["amount"], q["base_amount"])
+		}
+		if pending := req("GET", "terms", nil)["pending_order"].(map[string]any); pending["id"] != o["id"] || pending["confirming"] != false {
+			t.Fatal(pending)
+		}
+		if code, _, _ := f.call(t, "POST", "/v1/me/atg/orders", gin.H{"token": q["token"]}, ""); code != 409 {
+			t.Fatal("concurrent order accepted", code)
+		}
 		f.opsSQL(t, "UPDATE atg_usdt_wallets SET next_at=now() WHERE provider=?", v["provider"])
-		_, err := f.a.ATG.ScanUSDT(t.Context(), v["provider"].(string), events)
+		_, err := f.a.ATG.ScanUSDT(t.Context(), v["provider"].(string), observedTransfer{Reference: events[0].Reference, Amount: amount, At: paidAt})
+		opsCheck(t, err)
+		confirming := req("GET", "orders?order_id="+o["id"].(string), nil)["items"].([]any)[0].(map[string]any)
+		if confirming["address"] != nil || confirming["instructions"] != nil || confirming["payment_status"] != "confirming" ||
+			confirming["transaction_id"] == nil || confirming["completed_at"] != nil || confirming["credit_journal_id"] != nil {
+			t.Fatal(confirming)
+		}
+		if code, _, _ := f.call(t, "POST", "/v1/me/atg/orders/"+o["id"].(string)+"/close", gin.H{}, ""); code != 409 {
+			t.Fatalf("accepted cancel while observed %d", code)
+		}
+		opsFind(t, store.ok(t, "order.list", gin.H{"payment_status": "confirming"}), "id", o["id"])
+		f.opsSQL(t, "UPDATE atg_usdt_wallets SET next_at=now() WHERE provider=?", v["provider"])
+		_, err = f.a.ATG.ScanUSDT(t.Context(), v["provider"].(string), events)
 		opsCheck(t, err)
 		order := req("GET", "orders?order_id="+o["id"].(string), nil)["items"].([]any)[0].(map[string]any)
-		if order["delivery_status"] != "delivered" || order["address"] != nil || order["payment_status"] != "paid" {
+		if order["delivery_status"] != "delivered" || order["address"] != nil || order["payment_status"] != "paid" || order["transaction_id"] != confirming["transaction_id"] || req("GET", "terms", nil)["pending_order"] != nil {
 			t.Fatal(order)
 		}
 		exception := store.ok(t, "receipt.exceptions", gin.H{"status": "pending"})["items"].([]any)[0].(map[string]any)

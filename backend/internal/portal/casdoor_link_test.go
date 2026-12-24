@@ -70,7 +70,11 @@ func TestPostgresCasdoorLinkStorefront(t *testing.T) {
 	secret := get(secretPath)["secret"].(string)
 	_, err := a.Ledger.IssueCredit(ctx, nil, ledger.CreditInput{OperatorID: a.Installation.OperatorID, CustomerID: id, ActorID: a.Installation.OwnerStaffID, BusinessKey: "pre-sso", Reason: "gift", SourceID: uuid.NewString(), Kind: "manual_gift", Amount: ledger.MustDecimal("14")})
 	must(err)
-	now, request := time.Now().UTC(), uuid.NewString()
+	// Admission and the ownership cutover both use PostgreSQL time. A host
+	// clock ahead of the database can put this request after the cutover.
+	var now time.Time
+	must(a.DB.Raw("SELECT clock_timestamp()").Row().Scan(&now))
+	request := uuid.NewString()
 	must(a.DB.Create(&usage.Request{ID: request, CustomerID: id, OperatorID: a.Installation.OperatorID, BrandID: a.Installation.BrandID, OwnershipVersion: 1, KeyID: keyID, Source: usage.SourceAPI, BusinessKey: request, Fingerprint: "before-login", ModelID: "archived", Operation: modelruntime.Chat, Status: "completed", AcceptedAt: now, CompletedAt: &now, UsageDeadline: now.Add(time.Minute), WindowStart: now, PriceSnapshot: json.RawMessage("{}"), Candidates: json.RawMessage("[]")}).Error)
 	// Reproduce the platform-to-first-OEM transition of the live storefront.
 	f.installTestStorefront(t)

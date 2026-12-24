@@ -172,6 +172,7 @@ func TestKVoucherPayment(t *testing.T) {
 	if out.Generation != 1 || out.Gross.String() != "4.25" {
 		t.Fatal("gross amount")
 	}
+	f.ref = "checkout-before-payment"
 	f.cart = " CART-1 "
 	if _, e = f.open(1); e != ErrKVOpen {
 		t.Fatal("cart id reuse", e)
@@ -312,12 +313,17 @@ func TestKVoucherRejectedReopenAndOfflineAttribution(t *testing.T) {
 	if _, err = f.Receive(ctx, nil, f.op, f.owner, Receipt{OrderID: f.orderID, Reference: "KVoucher:KV-191", Currency: "MYR", Amount: amt("4"), PaidAt: time.Now()}); err != ErrInvalid {
 		t.Fatal("reserved receipt prefix accepted", err)
 	}
-	f.status = "rejected"
+	f.status, f.ref = "rejected", "checkout-before-payment"
 	if _, err = f.open(1); err != ErrKVOpen {
 		t.Fatal("rejected order reopened", err)
 	}
 	if f.forms != 1 || f.creates != 1 {
 		t.Fatal("reissued checkout after rejection")
+	}
+	var v KVSummary
+	check(t, f.DB.Take(&v, "order_id=?", f.orderID).Error)
+	if v.State != "rejected" {
+		t.Fatal("an unpaid checkout reference was mistaken for payment evidence", v.State)
 	}
 	f.assertStock("0", "0", "1000")
 }

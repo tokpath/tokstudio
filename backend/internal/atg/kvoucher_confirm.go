@@ -170,7 +170,10 @@ func (s *Service) applyKVStatus(ctx context.Context, original Order, d payments.
 					state = "review"
 				}
 			}
-			if v.ObservedAt != nil || d.PaymentRef != "" {
+			// GKash allocates payment_ref when a form is signed, even if the
+			// buyer never pays. Only verified payment events and the status
+			// history contradict a clean rejection or expiry.
+			if v.ObservedAt != nil {
 				state = "review"
 			}
 			if err = change(state); err != nil {

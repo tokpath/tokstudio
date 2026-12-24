@@ -1,8 +1,9 @@
 "use client";
-import { createContext, useContext, useId } from "react";
+import { createContext, useContext } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { CopyButton } from "@/components/product/customer-ui";
 import Link from "next/link";
-import { Send } from "lucide-react";
+import { Send, X } from "lucide-react";
 import { useI18n } from "@/components/i18n";
 import { notices, tokPath } from "@/lib/tokpath-site";
 
@@ -10,7 +11,6 @@ export const TokPathSite=createContext(false);
 
 export function TelegramSupport({sidebar=false}:{sidebar?:boolean}) {
   const {t}=useI18n();
-  const id=useId();
   if(!useContext(TokPathSite))return null;
   const account=<span className="inline-flex items-center gap-1.5">
     <span className="select-all font-medium text-ink">{tokPath.telegram}</span>
@@ -19,16 +19,24 @@ export function TelegramSupport({sidebar=false}:{sidebar?:boolean}) {
   if(!sidebar)return <span className="inline-flex flex-wrap items-center gap-1.5">
     <Send size={15} aria-hidden/>{t("Telegram 客服")} {account}
   </span>;
-  return <>
-    <button type="button" popoverTarget={id} className="th-nav-item w-full text-left"
+  return <Dialog.Root modal={false}>
+    <Dialog.Trigger className="th-nav-item w-full text-left"
       aria-label={t("Telegram 客服")} title={t("Telegram 客服")}>
       <Send size={17} aria-hidden/><span className="th-side-label">{t("客服")}</span>
-    </button>
-    <div popover="auto" id={id} className="fixed inset-x-3 bottom-4 top-auto mx-auto max-w-[calc(100vw-1.5rem)] rounded-xl border border-hairline bg-canvas-raised px-5 py-3 text-sm text-ink shadow-lg lg:bottom-16 lg:left-3 lg:right-auto lg:m-0">
-      <div className="mb-1 text-xs text-ink-secondary">{t("Telegram 客服")}</div>
-      {account}
-    </div>
-  </>;
+    </Dialog.Trigger>
+    <Dialog.Portal>
+      <Dialog.Content aria-describedby={undefined}
+        className="fixed bottom-4 left-1/2 z-50 w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 rounded-xl border border-hairline bg-canvas-raised px-4 py-3 text-sm text-ink shadow-lg lg:bottom-16 lg:left-3 lg:translate-x-0">
+        <div className="mb-1 flex items-center justify-between gap-4">
+          <Dialog.Title className="text-xs text-ink-secondary">{t("Telegram 客服")}</Dialog.Title>
+          <Dialog.Close aria-label={t("关闭")} className="-mr-1 grid size-8 place-items-center rounded-control hover:bg-canvas">
+            <X size={16} aria-hidden/>
+          </Dialog.Close>
+        </div>
+        {account}
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
 }
 
 export function KVoucherCollector() {

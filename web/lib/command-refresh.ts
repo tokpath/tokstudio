@@ -5,14 +5,14 @@ const operatorGroups = [
   ["atg", "orders","commissions","gifts","marketing","customers", "customer-context", "payments", "withdrawals", "ledger", "reports", "procurement", "overview"],
   ["pricing", "marketing", "commissions", "gifts", "customers", "customer-context", "overview"],
   ["operators", "procurement", "procurement-invoices", "overview"],
-  ["requests", "customer-context", "jobs", "supplier-costs", "reports", "overview"],
+  ["requests", "calls", "customer-context", "jobs", "supplier-costs", "reports", "overview"],
   ["catalog", "model-pools", "model-group-content", "providers", "routes", "supplier-quality", "bifrost", "pricing", "public-model-batches", "supplier-model-batches", "supplier-connections"],
   ["takeovers", "exits", "business-status", "overview"],
   ["branding", "channel-themes", "domains"],
 ];
 
 const operatorAliases: Record<string, string> = {
-  "supplier-quality": "supplier-quality",
+  "supplier-quality": "supplier-quality", "calls": "calls", "operator-call": "calls",
   "financial-report": "reports", "data-exports": "exports", "channel-invitation": "customers",
   "notification-details": "notifications", "notification-unread": "notifications",
 };
@@ -56,7 +56,7 @@ export function refreshCommandQueries(cache: QueryClient, path: string, currentP
     if (resource==="requests" && action==="correct_charge") affected.add("ledger");
     const takeoverExecuted = resource === "takeovers" && action === "execute";
     if (takeoverExecuted) {
-      for (const item of ["customers", "customer-context", "orders", "ledger", "commissions", "reports"]) affected.add(item);
+      for (const item of ["customers", "customer-context", "orders", "ledger", "commissions", "reports", "calls"]) affected.add(item);
     }
     const refreshSession = ["staff", "branding", "channel-themes", "domains", "takeovers", "operators"].includes(resource);
     const refreshPublic = [...affected].some(item => ["branding", "channel-themes", "domains", "business-status", "mail", "pricing", "catalog", "providers", "routes"].includes(item));

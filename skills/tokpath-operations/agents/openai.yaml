@@ -1,0 +1,4 @@
+interface:
+  display_name: "TokPath 运营助手"
+  short_description: "通过单空间运营 API 管理模型池、补齐多语言内容并核对上架结果"
+  default_prompt: "请用 $tokpath-operations 核对当前空间的模型池，补齐缺失的名称和简介译文，先展示预览及影响范围。"

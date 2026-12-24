@@ -94,14 +94,14 @@ export function PoolNavigator<T extends Pool>({ directory, disabled, onChoose, m
     {children}
     <div ref={strip} id={id} className="th-pool-grid" role="group" aria-label={t("模型池")}>
       {group?.items.map(pool => {
-        const { description } = poolText(pool, locale);
+        const { name, description } = poolText(pool, locale);
         const active = pool.id === selected?.id;
         const count = pool.model_count ?? pool.models?.length;
         return <button type="button" key={pool.id} className="th-pool-tile" disabled={disabled}
-          aria-pressed={active} aria-label={pool.name} aria-describedby={id+pool.id} title={description || pool.name}
+          aria-pressed={active} aria-label={name} aria-describedby={id+pool.id} title={description || name}
           onClick={() => onChoose(pool)}>
           <span className="th-pool-line-one">
-            <span className="th-pool-name">{pool.name}</span>
+            <span className="th-pool-name">{name}</span>
             <Multiplier value={pool.multiplier}/>
           </span>
           <span id={id+pool.id} className="th-pool-meta">
@@ -120,11 +120,11 @@ export function PoolHeadline({ pool, children, actions }: {
   pool: Pool; children?: ReactNode; actions?: ReactNode;
 }) {
   const { locale } = useI18n();
-  const { description } = poolText(pool, locale);
+  const { name, description } = poolText(pool, locale);
   return <div className="th-pool-headline">
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <h2 className="text-[17px] font-semibold tracking-tight [overflow-wrap:anywhere]">{pool.name}</h2>
+        <h2 className="text-[17px] font-semibold tracking-tight [overflow-wrap:anywhere]">{name}</h2>
         <Multiplier value={pool.multiplier}/>{children}
       </div>
       {description && <p className="mt-1.5 whitespace-pre-wrap text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">{description}</p>}

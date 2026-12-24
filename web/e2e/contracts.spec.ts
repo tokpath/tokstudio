@@ -261,6 +261,8 @@ test("shows every published pool on the homepage and opens the selected catalog 
   const pools = Array.from({ length: 4 }, (_, index) => ({
     id: `00000000-0000-0000-0000-00000000000${index + 2}`,
     name: `公开模型池 ${index + 1}`,
+    names: { zh: `公开模型池 ${index + 1}`, en: `Public pool ${index + 1}` },
+    descriptions: { zh: `由经营方维护的简介 ${index + 1}`, en: `Provider description ${index + 1}` },
     multiplier: "1.2",
     description: `由经营方维护的简介 ${index + 1}`,
   }));
@@ -293,6 +295,13 @@ test("shows every published pool on the homepage and opens the selected catalog 
   expect(new URL(page.url()).pathname).toBe("/");
   await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
   await expect(page.getByLabel("0.00000001 ATG", { exact: true })).toContainText("0.00000001");
+  await page.getByTestId("language-selector").selectOption("en");
+  const localized = page.getByRole("button",{name:selected.names.en,exact:true});
+  await expect(localized.getByText(selected.descriptions.en,{exact:true})).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("pool_id")).toBe(selected.id);
+  await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
+  await page.getByTestId("language-selector").selectOption("zh");
+  await expect(page.getByRole("button",{name:selected.name,exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: model.name })).toBeVisible();
   expect(modelReads).toEqual([pools[0].id, selected.id, selected.id]);
@@ -541,7 +550,7 @@ test("mobile workspace exposes all customer flows without horizontal overflow", 
   await api(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/workspace");
   await page.getByRole("button", { name: "打开工作台导航", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "移动工作台", exact: true });
-  await expect(nav.getByRole("link")).toHaveText(["概览", "API Key", "模型服务", "资产", "推广", "个人设置"]);
+  await expect(nav.locator(".th-nav-item")).toHaveText(["概览", "API Key", "模型服务", "资产", "推广", "个人设置"]);
   await expect(page.getByRole("navigation", { name: "移动工作台工具", exact: true }).getByRole("link", { name: "通知", exact: true })).toBeVisible();
   await nav.getByRole("link", { name: "API Key", exact: true }).click();
   await expect(page).toHaveURL(/\/workspace\/keys$/);
@@ -550,11 +559,16 @@ test("mobile workspace exposes all customer flows without horizontal overflow", 
   for (const [group,items] of [
     ["模型服务",["模型广场","在线体验","使用记录"]],
     ["资产",["购买 ATG","购买记录","余额明细","开票与凭证"]],
-    ["个人设置",["账号与安全","通知"]],
     ["推广",["邀请与资格","我的推广活动","佣金明细","佣金提现"]]
   ] as const) {
     if(!await nav.isVisible())await page.getByRole("button",{name:"打开工作台导航",exact:true}).click();
-    await nav.getByRole("link", { name: group, exact: true }).click();
+    const trigger = nav.getByRole("button", { name: group, exact: true });
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(page).toHaveURL(/\/workspace\/keys$/);
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await trigger.click();
     const tabs=page.getByRole("navigation",{name:group+"内导航",exact:true});
     await expect(tabs.getByRole("link")).toHaveText([...items]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);

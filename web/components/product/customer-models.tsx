@@ -2,7 +2,7 @@
 import { type Translator } from "@/lib/i18n";
 import { compareDecimal,subtractDecimal } from "@/lib/decimal";
 import { billingLabel, cacheWriteFallbackHelp, isCacheReadPriceComponent, isCacheWritePriceComponent } from "@/lib/model-billing";
-import { poolMatches, poolText } from "@/lib/pool-text";
+import { recordedPoolName, poolMatches, poolText } from "@/lib/pool-text";
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -218,7 +218,7 @@ function CustomerRates({ models, keys, poolID, compare, onSelect, selectedModel,
     }
     const label = <>
       {pool && <div className="flex items-center gap-2 text-xs text-brand-emphasis">
-        {[poolText(pool, locale).group,pool.name].filter(Boolean).join(" / ")} <Multiplier value={pool.multiplier}/>
+        {[poolText(pool, locale).group,poolText(pool, locale).name].filter(Boolean).join(" / ")} <Multiplier value={pool.multiplier}/>
       </div>}
       <div className="th-model-id">
         <h3>{model.name || model.id}</h3>
@@ -381,7 +381,7 @@ export function PublicPoolModelCatalog() {
 }
 
 export function CustomerModels() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { session } = useProduct();
   const searchParams = useSearchParams()?.toString();
   const pools = useQuery(customerModelPools(session));
@@ -435,14 +435,14 @@ export function CustomerModels() {
     disabled={disabled || keys.isPending || keys.isError}>
     <option value="">{t(selection.keyID ? "按模型池查看" : "按 API Key 查看")}</option>
     {selection.keyID && !selectedKey && <option value={selection.keyID} disabled>{t("原先选择的 Key")}</option>}
-    {activeKeys.map(key => <option key={key.id} value={key.id}>{[key.name,key.pool_name].filter(Boolean).join(" · ")}</option>)}
+    {activeKeys.map(key => <option key={key.id} value={key.id}>{[key.name,recordedPoolName(key,locale)].filter(Boolean).join(" · ")}</option>)}
   </select> : null;
 
   return <>
     <Heading title={t("模型广场")} actions={<Button asChild variant="outline"><Link href="/workspace/keys"><KeyRound/>{t("管理 API Key")}</Link></Button>} />
     {!selection ? <Loading /> : <div className="th-market">
       {selection.keyID ? <div className="th-price-scope">
-        {selectedKey && <CustomerPoolSummary name={selectedKey.pool_name || keyPool?.name || t("模型池暂不可用")} multiplier={keyPool?.multiplier} description={keyPool?.description} descriptions={keyPool?.descriptions} group_name={keyPool?.group_name} group_names={keyPool?.group_names} />}
+        {selectedKey && <CustomerPoolSummary names={keyPool?.names??selectedKey.pool_names} name={selectedKey.pool_name || keyPool?.name || t("模型池暂不可用")} multiplier={keyPool?.multiplier} description={keyPool?.description} descriptions={keyPool?.descriptions} group_name={keyPool?.group_name} group_names={keyPool?.group_names} />}
         {keyControl}
       </div> : pools.isPending ? <Loading /> : pools.isError ? <ErrorPanel error={pools.error} retry={pools.refetch}/> : <>
         {selection.poolID && !options.some(p=>p.id===selection.poolID) && <Notice>{t("模型池暂不可用")}</Notice>}

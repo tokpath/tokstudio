@@ -84,4 +84,47 @@ func TestPostgresOperationsLocalizedGroups(t *testing.T) {
 	if v["group_id"] != g2 || v["forwarding"] != "direct" || len(v["review_locales"].([]any)) != 2 {
 		t.Fatal(v)
 	}
+	patch := gin.H{"pool_id": p1, "expected_version": 5, "names": gin.H{"en": "Fast track"}, "descriptions": gin.H{"en": "must not overwrite", "ms": "Pantas"}}
+	edit.call(t, "pool.updateContent", patch, 403)
+	a.call(t, "pool.updateContent", patch, 403)
+	p.call(t, "pool.updateContent", gin.H{"pool_id": p1, "expected_version": 5}, 400)
+	p.call(t, "pool.updateContent", gin.H{"pool_id": p1, "expected_version": 5, "names": gin.H{"en": strings.Repeat("a", 201)}}, 400)
+	res := p.previewAndApply(t, "pool.updateContent", patch)
+	if res["version"] != float64(6) || res["name_changes"] == nil || res["skipped_locales"].([]any)[0] != "en" {
+		t.Fatal(res)
+	}
+	v = p.ok(t, "pool.get", gin.H{"pool_id": p1, "locale": "zh"})
+	if v["display_name"] != "Fast track" || v["display_description"] != "保留" {
+		t.Fatal(v)
+	}
+	v = opsFind(t, p.ok(t, "pool.list", gin.H{"query": "Fast track", "locale": "en"}), "pool_id", p1)
+	if v["display_name"] != "Fast track" || v["display_description"] != "Pool A" || v["name"] != "Alpha" {
+		t.Fatal(v)
+	}
+	batch := []gin.H{{"pool_id": p1, "expected_version": 6, "names": gin.H{"ja": "高速"}}, {"pool_id": p2, "expected_version": 1, "names": gin.H{"ms": "Ujian"}}}
+	p.call(t, "pool.batchUpdateContent", gin.H{"items": batch}, 409)
+	batch[1]["expected_version"] = 2
+	p.previewAndApply(t, "pool.batchUpdateContent", gin.H{"items": batch})
+	p.previewAndApply(t, "pool.update", gin.H{"pool_id": p1, "expected_version": 7, "name": "New name"})
+	v = p.ok(t, "pool.get", gin.H{"pool_id": p1, "locale": "ja"})
+	if len(v["review_pool_names"].([]any)) != 2 || v["display_name"] != "高速" {
+		t.Fatal(v)
+	}
+	st, body, _ = f.call(t, "POST", path, gin.H{"kind": "pool_name", "id": p1, "values": gin.H{"ja": "高速"}, "expected_version": 8, "replace": true}, uuid.NewString())
+	mustOK(t, st, body)
+	if len(body["review_locales"].([]any)) != 1 {
+		t.Fatal(body)
+	}
+}
+
+func TestPostgresOperationsSupplierQuality(t *testing.T) {
+	_, p, a := opsRetail(t)
+	a.call(t, "report.supplierQuality", gin.H{}, 403)
+	p.call(t, "report.supplierQuality", gin.H{"period": "1y"}, 400)
+	for _, args := range []gin.H{{}, {"period": "24h"}, {"period": "30d"}} {
+		v := p.ok(t, "report.supplierQuality", args)
+		if v["rows"] == nil || v["from"] == nil || v["to"] == nil {
+			t.Fatal(v)
+		}
+	}
 }

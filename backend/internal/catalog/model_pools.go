@@ -23,6 +23,8 @@ const (
 )
 
 type ModelPool struct {
+	Names              map[string]string `gorm:"serializer:json;->" json:"names,omitempty"`
+	ReviewPoolNames    []string          `gorm:"serializer:json;->" json:"review_pool_names,omitempty"`
 	GroupID            string            `gorm:"->" json:"group_id"`
 	Descriptions       map[string]string `gorm:"serializer:json;->" json:"descriptions,omitempty"`
 	ReviewDescriptions []string          `gorm:"serializer:json;->" json:"review_descriptions,omitempty"`
@@ -224,8 +226,8 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 		query = query.Where("p.id=?", poolID)
 	}
 	if search = strings.ToLower(strings.TrimSpace(search)); search != "" {
-		query = query.Where(`(strpos(lower(p.name),?)>0 OR strpos(lower(p.group_name),?)>0 OR p.id=? OR EXISTS(SELECT 1 FROM jsonb_each_text(mg.names) tr WHERE strpos(lower(tr.value),?)>0) OR EXISTS(SELECT 1 FROM jsonb_each_text(p.descriptions) tr WHERE strpos(lower(tr.value),?)>0) OR EXISTS
-			(SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL AND strpos(lower(m.call_name),?)>0))`, search, search, search, search, search, search)
+		query = query.Where(`(strpos(lower(p.name),?)>0 OR strpos(lower(p.group_name),?)>0 OR p.id=? OR EXISTS(SELECT 1 FROM jsonb_each_text(p.names) tr WHERE strpos(lower(tr.value),?)>0) OR EXISTS(SELECT 1 FROM jsonb_each_text(mg.names) tr WHERE strpos(lower(tr.value),?)>0) OR EXISTS(SELECT 1 FROM jsonb_each_text(p.descriptions) tr WHERE strpos(lower(tr.value),?)>0) OR EXISTS
+			(SELECT 1 FROM tokenhub_public_models m WHERE m.pool_id=p.id AND m.archived_at IS NULL AND strpos(lower(m.call_name),?)>0))`, search, search, search, search, search, search, search)
 	}
 	if after != "" {
 		query = query.Where("(lower(p.group_name),lower(p.name),p.id)>(SELECT lower(group_name),lower(name),id FROM tokenhub_model_pools WHERE id=?)", after)
@@ -242,6 +244,7 @@ func (s CommerceCatalog) ModelPoolSummaries(ctx context.Context, operator, buyer
 // supplier credentials, route identifiers or internal model IDs.
 type PublicPool struct {
 	GroupID      string                 `json:"group_id"`
+	Names        map[string]string      `gorm:"serializer:json" json:"names,omitempty"`
 	GroupNames   map[string]string      `gorm:"serializer:json" json:"group_names,omitempty"`
 	GroupAliases []string               `gorm:"serializer:json" json:"group_aliases,omitempty"`
 	Descriptions map[string]string      `gorm:"serializer:json" json:"descriptions,omitempty"`
@@ -316,7 +319,7 @@ func (s CommerceCatalog) PublishedPools(ctx context.Context, operator string) ([
 		return nil, err
 	}
 	pools := []PublicPool{}
-	err = query.Select("p.id,p.name,p.group_id,p.group_name,p.description,p.descriptions,g.names AS group_names,g.aliases AS group_aliases").Joins("LEFT JOIN tokenhub_model_groups g ON g.id=p.group_id").Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=p.id AND l.operator_id=? AND l.enabled", operator).
+	err = query.Select("p.id,p.name,p.names,p.group_id,p.group_name,p.description,p.descriptions,g.names AS group_names,g.aliases AS group_aliases").Joins("LEFT JOIN tokenhub_model_groups g ON g.id=p.group_id").Joins("JOIN tokenhub_model_pool_listings l ON l.pool_id=p.id AND l.operator_id=? AND l.enabled", operator).
 		Order("lower(p.group_name),lower(p.name),p.id").Scan(&pools).Error
 	if err != nil {
 		return nil, err

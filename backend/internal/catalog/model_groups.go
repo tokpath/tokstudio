@@ -102,93 +102,113 @@ type TranslationUpdate struct {
 	ID              string            `json:"id"`
 	ExpectedVersion uint64            `json:"expected_version"`
 	Values          map[string]string `json:"values"`
+	PoolNames       map[string]string `json:"pool_names,omitempty"`
 	Replace         bool              `json:"replace"`
 }
-type TranslationResult struct {
-	ID      string   `json:"id"`
-	Version uint64   `json:"version"`
+type TranslationChanges struct {
 	Updated []string `json:"updated_locales"`
 	Skipped []string `json:"skipped_locales"`
 	Review  []string `json:"review_locales"`
 }
+type TranslationResult struct {
+	ID      string `json:"id"`
+	Version uint64 `json:"version"`
+	TranslationChanges
+	Names *TranslationChanges `json:"name_changes,omitempty"`
+}
 
 var contentLocales = []string{"zh", "en", "ja", "ru", "hi", "ms", "th"}
 
-func validLabel(language, value string, group bool) bool {
-	if !slices.Contains(contentLocales, language) || strings.TrimSpace(value) == "" {
-		return false
+// Both pool fields share a revision. Only acknowledge review flags for the
+// submitted field and locales, including explicit re-approval of identical text.
+func mergeTranslations(changes map[string]any, column, reviewColumn string, current, patch map[string]string, review []string, replace bool, limit int) (TranslationChanges, error) {
+	result := TranslationChanges{Updated: []string{}, Skipped: []string{}, Review: append([]string{}, review...)}
+	for locale, value := range patch {
+		if !slices.Contains(contentLocales, locale) || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > limit ||
+			strings.IndexFunc(value, func(r rune) bool {
+				return unicode.IsControl(r) && (column != "descriptions" || r != '\n' && r != '\r' && r != '\t')
+			}) >= 0 {
+			return result, ErrInvalidInput
+		}
 	}
-	if group {
-		return utf8.RuneCountInString(value) <= 80 && strings.IndexFunc(value, unicode.IsControl) < 0
+	if current == nil {
+		current = map[string]string{}
 	}
-	return utf8.RuneCountInString(value) <= 1000 && strings.IndexFunc(value, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' }) < 0
+	for _, k := range contentLocales {
+		v, ok := patch[k]
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		if current[k] != "" && (!replace || current[k] == v && !slices.Contains(result.Review, k)) {
+			result.Skipped = append(result.Skipped, k)
+			continue
+		}
+		current[k] = v
+		result.Review = slices.DeleteFunc(result.Review, func(lang string) bool { return lang == k })
+		result.Updated = append(result.Updated, k)
+	}
+	if len(result.Updated) > 0 {
+		values, _ := json.Marshal(current)
+		flags, _ := json.Marshal(result.Review)
+		changes[column], changes[reviewColumn] = string(values), string(flags)
+	}
+	return result, nil
 }
 
-// The source revision is shared with the staff editor. Replacing an unchanged
-// translation explicitly acknowledges a source change for just that language.
 func (s CommerceCatalog) UpdateContent(ctx context.Context, actor string, group bool, in TranslationUpdate) (TranslationResult, error) {
-	out := TranslationResult{ID: in.ID, Updated: []string{}, Skipped: []string{}, Review: []string{}}
+	out := TranslationResult{ID: in.ID}
 	if !s.platform(actor) {
 		return out, ErrCatalogForbidden
 	}
-	if len(in.Values) == 0 || in.ID == "" || in.ExpectedVersion == 0 {
+	if len(in.Values)+len(in.PoolNames) == 0 || group && len(in.PoolNames) > 0 || in.ID == "" || in.ExpectedVersion == 0 {
 		return out, ErrInvalidInput
 	}
-	for k, v := range in.Values {
-		if !validLabel(k, v, group) {
-			return out, ErrInvalidInput
-		}
-	}
 	err := s.mutateIfChanged(ctx, func(cat CommerceCatalog) (bool, error) {
-		table, column, review := "tokenhub_model_pools", "descriptions", "review_descriptions"
-		var values map[string]string
+		changes := map[string]any{}
+		table := "tokenhub_model_pools"
+		var err error
 		if group {
+			table = "tokenhub_model_groups"
 			v, e := cat.ModelGroup(ctx, in.ID)
 			if e != nil {
 				return false, e
 			}
-			values, out.Version, out.Review = v.Names, v.Version, v.ReviewNames
-			table, column, review = "tokenhub_model_groups", "names", "review_names"
+			out.Version = v.Version
+			out.TranslationChanges, err = mergeTranslations(changes, "names", "review_names", v.Names, in.Values, v.ReviewNames, in.Replace, 80)
 		} else {
 			v, e := cat.ModelPool(ctx, in.ID)
 			if e != nil {
 				return false, e
 			}
-			values, out.Version, out.Review = v.Descriptions, v.Version, v.ReviewDescriptions
+			out.Version = v.Version
+			out.TranslationChanges, err = mergeTranslations(changes, "descriptions", "review_descriptions", v.Descriptions, in.Values, v.ReviewDescriptions, in.Replace, 1000)
+			if err == nil && len(in.PoolNames) > 0 {
+				names, e := mergeTranslations(changes, "names", "review_pool_names", v.Names, in.PoolNames, v.ReviewPoolNames, in.Replace, 200)
+				if e != nil {
+					return false, e
+				}
+				out.Names = &names
+			}
+		}
+		if err != nil {
+			return false, err
 		}
 		if out.Version != in.ExpectedVersion {
 			return false, ErrCatalogVersion
 		}
-		if values == nil {
-			values = map[string]string{}
-		}
-		for _, k := range contentLocales {
-			v, ok := in.Values[k]
-			if !ok {
-				continue
-			}
-			v = strings.TrimSpace(v)
-			if values[k] != "" && (!in.Replace || values[k] == v && !slices.Contains(out.Review, k)) {
-				out.Skipped = append(out.Skipped, k)
-				continue
-			}
-			values[k] = v
-			out.Review = slices.DeleteFunc(out.Review, func(l string) bool { return l == k })
-			out.Updated = append(out.Updated, k)
-		}
-		if len(out.Updated) == 0 {
+		if len(changes) == 0 {
 			return false, nil
 		}
-		out.Version++
-		raw, _ := json.Marshal(values)
-		flags, _ := json.Marshal(out.Review)
-		q := cat.DB.Table(table).Where("id=? AND version=?", in.ID, in.ExpectedVersion).Updates(map[string]any{column: string(raw), review: string(flags), "version": out.Version})
+		changes["version"] = out.Version + 1
+		q := cat.DB.Table(table).Where("id=? AND version=?", in.ID, in.ExpectedVersion).Updates(changes)
 		if q.Error != nil {
 			return false, q.Error
 		}
 		if q.RowsAffected != 1 {
 			return false, ErrCatalogVersion
 		}
+		out.Version++
 		return true, nil
 	})
 	return out, err

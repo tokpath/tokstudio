@@ -2774,5 +2774,141 @@
     "hi": "मान्य डेटा नहीं मिला। पिछली सेटिंग रखी गई है।",
     "ms": "Data yang sah tidak dapat dibaca. Tetapan sebelumnya dikekalkan.",
     "th": "แยกข้อมูลที่ใช้งานได้ไม่สำเร็จ ระบบจึงเก็บการตั้งค่าเดิมไว้"
+  },
+  "语言偏好仅保存在此浏览器。": {
+    "en": "Language preference saved in this browser only.",
+    "ja": "言語設定はこのブラウザにのみ保存されました。",
+    "ru": "Язык сохранён только в этом браузере.",
+    "hi": "भाषा केवल इस ब्राउज़र में सहेजी गई है।",
+    "ms": "Pilihan bahasa hanya disimpan dalam pelayar ini.",
+    "th": "บันทึกภาษาไว้ในเบราว์เซอร์นี้เท่านั้น"
+  },
+  "仅显示本方客户的调用，默认查询最近一个日历月。输入完整模型请求编号可查更早记录。": {
+    "en": "See your customers’ calls for the past calendar month. Enter a full model request ID to find an older call.",
+    "ja": "自社顧客の過去1暦月分の呼び出しを表示します。それ以前の履歴はモデルリクエスト ID 全体で検索できます。",
+    "ru": "Вызовы ваших клиентов за последний календарный месяц. Для поиска более ранней записи введите полный ID запроса модели.",
+    "hi": "पिछले एक महीने में आपके ग्राहकों की कॉल। पुरानी कॉल खोजने के लिए पूरा मॉडल अनुरोध आईडी लिखें।",
+    "ms": "Panggilan pelanggan anda untuk sebulan lalu. Masukkan ID permintaan model penuh untuk rekod lama.",
+    "th": "แสดงการเรียกใช้ของลูกค้าคุณย้อนหลังหนึ่งเดือนปฏิทิน ป้อนรหัสคำขอโมเดลเต็มเพื่อดูรายการเก่า"
+  },
+  "Key 名称或编号": {
+    "en": "Key name or ID",
+    "ja": "キー名または ID",
+    "ru": "Имя или ID ключа",
+    "hi": "कुंजी का नाम या आईडी",
+    "ms": "Nama atau ID Key",
+    "th": "ชื่อหรือรหัสคีย์"
+  },
+  "模型请求编号": {
+    "en": "Model request ID",
+    "ja": "モデルリクエスト ID",
+    "ru": "ID запроса модели",
+    "hi": "मॉडल अनुरोध आईडी",
+    "ms": "ID permintaan model",
+    "th": "รหัสคำขอโมเดล"
+  },
+  "结束时间应晚于开始时间。": {
+    "en": "End time must be later than start time.",
+    "ja": "終了時刻は開始時刻より後にしてください。",
+    "ru": "Время окончания должно быть позже начала.",
+    "hi": "समाप्ति समय आरंभ के बाद होना चाहिए।",
+    "ms": "Masa tamat mesti selepas masa mula.",
+    "th": "เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม"
+  },
+  "请核对模型请求编号。HTTP 追踪编号和受理前被拒绝的请求不会出现在这里。": {
+    "en": "Check the model request ID. HTTP trace IDs and requests rejected before acceptance are not listed.",
+    "ja": "モデルリクエスト ID をご確認ください。HTTP トレース ID と受付前に拒否されたリクエストは表示されません。",
+    "ru": "Проверьте ID запроса модели. ID трассировки HTTP и отклонённые до приёма запросы здесь не отображаются.",
+    "hi": "मॉडल अनुरोध आईडी जाँचें। HTTP ट्रेस आईडी और स्वीकृति से पहले अस्वीकृत अनुरोध यहाँ नहीं दिखते।",
+    "ms": "Semak ID permintaan model. ID jejak HTTP dan permintaan yang ditolak sebelum diterima tidak dipaparkan.",
+    "th": "ตรวจสอบรหัสคำขอโมเดล รหัสติดตาม HTTP และคำขอที่ถูกปฏิเสธก่อนรับจะไม่แสดงที่นี่"
+  },
+  "调用方式": {
+    "en": "Call type",
+    "ja": "呼び出し方法",
+    "ru": "Тип вызова",
+    "hi": "कॉल का प्रकार",
+    "ms": "Jenis panggilan",
+    "th": "ประเภทการเรียกใช้"
+  },
+  "用量": {
+    "en": "Usage",
+    "ja": "使用量",
+    "ru": "Объём",
+    "hi": "उपयोग",
+    "ms": "Penggunaan",
+    "th": "ปริมาณการใช้"
+  },
+  "耗时": {
+    "en": "Duration",
+    "ja": "所要時間",
+    "ru": "Длительность",
+    "hi": "अवधि",
+    "ms": "Tempoh",
+    "th": "ระยะเวลา"
+  },
+  "调用详情": {
+    "en": "Call details",
+    "ja": "呼び出しの詳細",
+    "ru": "Данные вызова",
+    "hi": "कॉल विवरण",
+    "ms": "Butiran panggilan",
+    "th": "รายละเอียดการเรียกใช้"
+  },
+  "已返还 ATG": {
+    "en": "ATG returned",
+    "ja": "返還済み ATG",
+    "ru": "Возвращено ATG",
+    "hi": "लौटाए गए ATG",
+    "ms": "ATG dipulangkan",
+    "th": "ATG ที่คืนแล้ว"
+  },
+  "模型池原名": {
+    "en": "Original pool name",
+    "ja": "モデルプールの元の名前",
+    "ru": "Исходное название пула",
+    "hi": "मॉडल पूल का मूल नाम",
+    "ms": "Nama asal kumpulan model",
+    "th": "ชื่อพูลโมเดลต้นฉบับ"
+  },
+  "多语言名称与简介": {
+    "en": "Localized names and descriptions",
+    "ja": "多言語の名前と説明",
+    "ru": "Названия и описания на разных языках",
+    "hi": "बहुभाषी नाम और विवरण",
+    "ms": "Nama dan penerangan berbilang bahasa",
+    "th": "ชื่อและคำอธิบายหลายภาษา"
+  },
+  "批量更新名称与简介": {
+    "en": "Update names and descriptions in bulk",
+    "ja": "名前と説明を一括更新",
+    "ru": "Обновить названия и описания пакетом",
+    "hi": "नाम और विवरण एक साथ अपडेट करें",
+    "ms": "Kemas kini nama dan penerangan secara pukal",
+    "th": "อัปเดตชื่อและคำอธิบายพร้อมกันหลายรายการ"
+  },
+  "重置筛选": {
+    "en": "Reset",
+    "ja": "リセット",
+    "ru": "Сбросить",
+    "hi": "रीसेट करें",
+    "ms": "Tetap semula",
+    "th": "รีเซ็ต"
+  },
+  "更多筛选": {
+    "en": "More filters",
+    "ja": "その他の条件",
+    "ru": "Ещё фильтры",
+    "hi": "अन्य फ़िल्टर",
+    "ms": "Lagi penapis",
+    "th": "ตัวกรองเพิ่มเติม"
+  },
+  "收起筛选": {
+    "en": "Hide filters",
+    "ja": "条件を閉じる",
+    "ru": "Скрыть фильтры",
+    "hi": "फ़िल्टर छिपाएँ",
+    "ms": "Sembunyikan penapis",
+    "th": "ซ่อนตัวกรอง"
   }
 }

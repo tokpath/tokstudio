@@ -83,9 +83,9 @@ module.exports = function operationsContract({ document, add, schemas, obj, ref,
   add('post',base+'operator-activity/{id}/delivery','Collect one invitation as its issuing owner',
     obj({email:str,access_url:str,initial_password:str},['email','access_url']),obj({}));
   const localized={type:'object',propertyNames:{enum:['zh','en','ja','ru','hi','ms','th']},additionalProperties:str,minProperties:1};
-  add('post',base+'model-group-content','Edit explicit group names or pool descriptions',
+  add('post',base+'model-group-content','Edit localized group or pool names and pool descriptions',
     obj({id:str,version:integer,updated_locales:array(str),skipped_locales:array(str),review_locales:nullable(array(str))}),
-    obj({kind:{enum:['group','pool']},id:str,expected_version:integer,values:localized,replace:bool}));
+    obj({kind:{enum:['group','pool','pool_name']},id:str,expected_version:integer,values:localized,replace:bool}));
   const preview=methods.find(m=>m.method==='export.preview');
   schemas.ResourcePage.properties.request_subjects=array(obj({operator_id:uuid,name:str}));
   const count=add('post',base+'exports/preview','Count export records without creating an export job',

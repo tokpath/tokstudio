@@ -17,6 +17,7 @@ async function api(page: Page, session: unknown = customer) {
     let data: unknown = { items: [] };
     if (path === "/api/v1/public/context") data = publicContext;
     else if (path === "/api/v1/auth/me") data = session;
+    else if (path === "/api/v1/auth/locale") data = {locale: route.request().postDataJSON().locale};
     else if (path === "/api/v1/me/credits") data = credits;
     else if (["/api/v1/public/model-pools", "/api/v1/me/model-pools"].includes(path)) data = { items: [{ id: "00000000-0000-0000-0000-000000000001", name: "Test Pool", description: "Pool for standard API access." }] };
     else if (["/api/v1/public/models", "/api/v1/me/models"].includes(path)) data = { items: [model] };
@@ -98,7 +99,9 @@ test("customer Key edits retain authored input, precise money, and the existing 
 
 for (const locale of ["ru", "hi", "ms", "th"] as const) {
 test(`an unresolved financial modal switches to ${locale} and retries the exact JSON and idempotency key`, async ({ page }) => {
-  await api(page,staff); const attempts: { key: string; body: string | null }[] = [];
+  await api(page,staff);
+  if (locale==="ru") await page.route("**/api/v1/auth/locale", route=>route.abort("failed"));
+  const attempts: { key: string; body: string | null }[] = [];
   const base=`/api/v1/operators/${operator.id}`;
   const gift={customer_id:"customer-a",kind:"gift",quantity:"0.000000000000000001",reason:"查看详情"};
   await page.route(`**${base}/references/customers**`,route=>route.fulfill({json:{items:[{value:gift.customer_id,label:"小乔 · Test Member"}]}}));
@@ -119,6 +122,7 @@ test(`an unresolved financial modal switches to ${locale} and retries the exact 
   await dialog.getByRole("button",{name:"确认发放"}).click();
   await expect(dialog.getByRole("button",{name:"重试本次操作",exact:true})).toBeVisible();
   await dialog.getByTestId("language-selector").selectOption(locale);
+  if (locale==="ru") await expect(dialog.getByText(text(locale,"语言偏好仅保存在此浏览器。"))).toBeVisible();
   await page.setViewportSize({width:390,height:844});
   expect(await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   const quantity=dialog.getByLabel(text(locale,"发放数量"));
@@ -305,4 +309,119 @@ test.describe("touch and keyboard navigation",()=>{
     await expect(dialog).not.toBeVisible();
     await expect(page).toHaveURL(base+"/notifications");
   });
+});
+
+test("account language wins across browsers and only an explicit selection is saved", async ({ page, context }) => {
+  const member = { ...customer, customer: { ...customer.customer, locale: "ja" } };
+  await api(page, member);
+  const writes: string[] = [];
+  await page.route("**/api/v1/auth/locale", async route => {
+    const request = route.request();
+    expect(request.method()).toBe("POST");
+    expect(request.headers()["x-csrf-token"]).toBe(customer.csrf_token);
+    member.customer.locale = request.postDataJSON().locale;
+    writes.push(member.customer.locale);
+    await route.fulfill({ json: { locale: member.customer.locale } });
+  });
+  await page.goto("/workspace/keys");
+  const selector = page.getByTestId("language-selector");
+  await expect(selector).toHaveValue("ja");
+  await expect(selector.locator("option")).toHaveCount(7);
+  expect(writes).toEqual([]);
+  await selector.selectOption("ms");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ms");
+  await expect.poll(() => writes).toEqual(["ms"]);
+  await context.clearCookies();
+  await page.reload();
+  await expect(selector).toHaveValue("ms");
+  expect(writes).toEqual(["ms"]);
+});
+
+test("first visit uses a supported browser language then the country indication, without account writes", async ({ request }) => {
+  const country = { "cf-ray": "fixture", "cf-connecting-ip": "192.0.2.13", "cf-ipcountry": "TH" };
+  for (const [accept, expected] of [["fr-FR", "th"], ["en;q=0.4,ja;q=0.9", "ja"]] as const) {
+    const response = await request.get("/", { headers: { ...country, "accept-language": accept } });
+    expect(await response.text()).toMatch(new RegExp(`<html[^>]*lang="${expected}"`));
+  }
+});
+
+test("operator call history keeps the current query when collapsing the group and inspecting a charge", async ({ page }, info) => {
+  await api(page, staff);
+  const row = {
+    id: "5fad9ccb-1eed-4fa6-a093-169102fc1793", customer_id: "cust-01", customer_name: "Wave",
+    model_id: "model-01", model_call_name: "chat-a", key_id: "key-01", key_name: "Mobile client",
+    pool_id: "pool-01", pool_name: "通用池", pool_names: { en: "General pool", ja: "標準プール" },
+    operation: "chat", source: "api", streaming: true, status: "completed", reason: "",
+    accepted_at: "2026-12-23T19:00:08Z", completed_at: "2026-12-23T19:00:09Z",
+    actual_atg: "1.3", charged_atg: "1.3", corrected_atg: "0.2", corrected_charged_atg: "0.2",
+    net_actual_atg: "1.1", net_charged_atg: "1.1",
+    measurements: [{component:"output", quantity:"13", unit:"token"}],
+    components: [{component:"output", quantity:"13", unit:"token", price_atg:"0.1", amount_atg:"1.3"}],
+  };
+  const queries: URLSearchParams[] = [];
+  await page.route("**/api/v1/operators/*/reports/calls*", async route => {
+    const query = new URL(route.request().url()).searchParams;
+    queries.push(query);
+    await route.fulfill({json:{from:row.accepted_at,to:row.completed_at,items:[row]}});
+  });
+  await page.goto(`/manage/${operator.id}/calls`);
+  await expect(page.getByRole("heading", {name:"调用记录",exact:true})).toBeVisible();
+  const group = page.getByRole("button",{name:"经营分析", exact:true});
+  const search = page.getByRole("search");
+  const modelFilter = search.locator('input[name="model"]');
+  await modelFilter.fill(row.model_call_name);
+  const originalURL = page.url();
+  await group.click();
+  await expect(group).toHaveAttribute("aria-expanded","false");
+  await expect(page.getByRole("link",{name:"调用记录",exact:true})).toBeHidden();
+  await group.click();
+  await expect(group).toHaveAttribute("aria-expanded","true");
+  await expect(modelFilter).toHaveValue(row.model_call_name);
+  expect(page.url()).toBe(originalURL);
+  await search.locator('select[name="source"]').selectOption("api");
+  await search.getByRole("button",{name:"查询", exact:true}).click();
+  await expect.poll(() => queries.some(q => q.get("model")===row.model_call_name && q.get("source")==="api")).toBe(true);
+  await page.getByTestId("language-selector").selectOption("en");
+  await expect(page.locator("main")).toContainText("General pool");
+  await expect(page.locator("main")).toContainText("1.1");
+  await page.screenshot({path: info.outputPath("operator-history.png")});
+  await page.getByRole("button",{name:text("en","查看详情"),exact:true}).first().click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toContainText(row.id);
+  await expect(drawer).toContainText("Mobile client");
+  await expect(drawer).toContainText("0.2");
+  expect(queries.some(q => q.get("record")===row.id)).toBe(true);
+  await drawer.getByTestId("language-selector").selectOption("ja");
+  await expect(drawer).toContainText("標準プール");
+  await page.setViewportSize({width:390,height:844});
+  expect(await drawer.evaluate(d => d.scrollWidth-d.clientWidth)).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(modelFilter).toHaveValue(row.model_call_name);
+  expect(new URL(page.url()).searchParams.get("source")).toBe("api");
+  const advanced = search.locator('select[name="source"]');
+  await expect(advanced).toBeHidden();
+  await page.screenshot({path: info.outputPath("operator-history-mobile.png"),fullPage:true});
+  await search.getByRole("button",{name:text("ja","更多筛选") + " (1)"}).click();
+  await expect(advanced).toBeVisible();
+  await expect(advanced).toHaveValue("api");
+  await search.getByRole("button",{name:text("ja","重置筛选")}).click();
+  await expect(modelFilter).toHaveValue("");
+  await expect(advanced).toHaveValue("");
+  await expect.poll(() => new URL(page.url()).searchParams.size).toBe(0);
+  await expect.poll(() => queries.at(-1)?.size).toBe(0);
+  await expect(page.locator("main")).toContainText(row.key_name);
+});
+
+test("business settings never expose the resource slug as a page title", async ({ page }) => {
+  await api(page, staff);
+  await page.route("**/api/v1/operators/*/business-status*", route =>
+    route.fulfill({json:resource("business-status")}));
+  await page.goto(`/manage/${operator.id}/business-status`);
+  const heading = page.locator("main h1");
+  await expect(heading).toHaveText("营业设置");
+  for (const language of locales) {
+    await page.getByTestId("language-selector").selectOption(language);
+    await expect(heading).toHaveText(text(language, "营业设置"));
+  }
 });

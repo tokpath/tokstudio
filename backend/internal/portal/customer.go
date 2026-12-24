@@ -337,7 +337,7 @@ func (a *Application) keyDTOIn(ctx context.Context, tx *gorm.DB, k usage.Key) (g
 	if err != nil {
 		return nil, err
 	}
-	return customerKeyDTO(k, budget, pool.Name), nil
+	return customerKeyDTO(k, budget, pool), nil
 }
 
 func keyDTO(k usage.Key, budget usage.Budget) gin.H {
@@ -346,9 +346,12 @@ func keyDTO(k usage.Key, budget usage.Budget) gin.H {
 	return gin.H{"id": k.ID, "name": k.Name, "prefix": k.Prefix, "status": k.Status, "model_ids": models, "budget": budget, "rate_limit_rpm": k.RateLimitRPM, "concurrency_limit": k.ConcurrencyLimit, "version": k.Version, "created_at": k.CreatedAt}
 }
 
-func customerKeyDTO(k usage.Key, budget usage.Budget, poolName string) gin.H {
+func customerKeyDTO(k usage.Key, budget usage.Budget, pool catalog.ModelPool) gin.H {
 	view := keyDTO(k, budget)
-	view["pool_id"], view["pool_name"] = k.ModelPoolID(), poolName
+	view["pool_id"], view["pool_name"] = k.ModelPoolID(), pool.Name
+	if len(pool.Names) > 0 {
+		view["pool_names"] = pool.Names
+	}
 	return view
 }
 func (a *Application) keySecret(c *gin.Context) {
@@ -396,12 +399,12 @@ func (a *Application) listKeys(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	poolNames := make(map[string]string, len(pools))
+	byID := make(map[string]catalog.ModelPool, len(pools))
 	for _, pool := range pools {
-		poolNames[pool.ID] = pool.Name
+		byID[pool.ID] = pool
 	}
 	for _, k := range rows {
-		items = append(items, customerKeyDTO(k, budgets[k.ID], poolNames[k.ModelPoolID()]))
+		items = append(items, customerKeyDTO(k, budgets[k.ID], byID[k.ModelPoolID()]))
 	}
 	c.JSON(200, gin.H{"items": items})
 }

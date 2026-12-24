@@ -77,6 +77,18 @@ func (o *operationCall) reports() (gin.H, error) {
 	p, ctx, op := o.p, o.ctx, o.op.ID
 	svc := o.a.Operations
 	switch o.spec.Method {
+	case "report.supplierQuality":
+		period := p.str("period")
+		if period == "" {
+			period = "7d"
+		}
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		report, e := o.a.Usage.SupplierQuality(ctx, period)
+		if e != nil {
+			return nil, e
+		}
+		return opObject(report), nil
 	case "supplierCost.list":
 		f := modelpricing.ActualCostFilter{ID: p.str("id"), Currency: p.str("currency"), Supplier: p.str("provider_id"), From: p.when("from"), To: p.when("to"), ServicePeriod: p.str("basis") == "service", RegisteredBefore: o.asOf, Limit: o.limit + 1, Before: o.position.At, BeforeID: o.position.ID}
 		if f.ServicePeriod && (f.From.IsZero() || f.To.IsZero()) {

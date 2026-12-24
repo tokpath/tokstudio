@@ -14,7 +14,7 @@ import (
 type finalizedDeposits []usdt.Deposit
 
 func (events finalizedDeposits) Read(_ context.Context, _ string, _ string, _ usdt.Cursor) (usdt.Page, error) {
-	return usdt.Page{Through: time.Now().UTC(), Deposits: events}, nil
+	return usdt.Page{Through: events[len(events)-1].PaidAt, Deposits: events}, nil
 }
 
 func TestPostgresOperationsUSDTStorefront(t *testing.T) {
@@ -70,7 +70,11 @@ func TestPostgresOperationsUSDTStorefront(t *testing.T) {
 		if o["address"] != networks[i]["address"] || o["amount"] != q["amount"] || o["verification_until"] == nil {
 			t.Fatal(o)
 		}
-		paidAt := time.Now().UTC().Truncate(time.Microsecond)
+		// The order uses PostgreSQL time. A local app clock behind a VM
+		// would otherwise simulate a transfer made before order creation.
+		var paidAt time.Time
+		opsCheck(t, f.a.DB.Raw("SELECT clock_timestamp()").Scan(&paidAt).Error)
+		paidAt = paidAt.UTC()
 		amount := ledger.MustDecimal(o["amount"].(string))
 		prefix := "trc20:"
 		if i > 0 {

@@ -123,6 +123,7 @@ type VerifiedStaff struct {
 }
 
 type Customer struct {
+	DisplayLocale         string    `json:"-" gorm:"->"`
 	Version               int64     `json:"version" gorm:"default:(-)"`
 	ID                    string    `json:"id"`
 	BrandID               string    `json:"brand_id"`
@@ -163,6 +164,7 @@ type RegistrationIntent struct {
 // VerificationToken is delivered to the verified email channel, never a public
 // registration-preview response. Only its SHA-256 digest is persisted.
 type VerificationChallenge struct {
+	DisplayLocale     string             `json:"-"`
 	Intent            RegistrationIntent `json:"intent"`
 	VerificationToken string             `json:"-"`
 }

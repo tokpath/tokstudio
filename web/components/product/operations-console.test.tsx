@@ -247,15 +247,18 @@ it("uses language, English and original in order, with all translations and alia
   for (const locale of ["zh", "en", "ja", "ru", "hi", "ms", "th"] as const) {
     const p = {
       ...pool,
+      names: { [locale]: locale + "-name" },
       group_names: { ...pool.group_names, [locale]: locale + "-group" },
       descriptions: { ...pool.descriptions, [locale]: locale + "-description" },
     };
-    expect(poolText(p, locale)).toEqual({ group: locale + "-group", description: locale + "-description" });
+    expect(poolText(p, locale)).toEqual({ name: locale+"-name", group: locale + "-group", description: locale + "-description" });
+    expect(poolMatches(p, locale + "-NAME")).toBe(true);
     expect(poolMatches(p, locale + "-GROUP")).toBe(true);
     expect(poolMatches(p, "百川")).toBe(true);
     expect(poolMatches(p, "旧名称")).toBe(true);
-    expect(poolText(pool, locale)).toEqual({ group: "River", description: "For chat" });
+    expect(poolText(pool, locale)).toEqual({ name:"Pool A", group: "River", description: "For chat" });
     expect(poolText({ ...pool, group_names: undefined, descriptions: undefined }, locale)).toEqual({
+      name:"Pool A",
       group: "百川",
       description: "原文",
     });

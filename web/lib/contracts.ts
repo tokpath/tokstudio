@@ -44,7 +44,7 @@ export const PublicContextSchema = z.union([
 ]);
 export type PublicContext = z.infer<typeof PublicContextSchema>;
 export const CasdoorStaffLinkSchema = z.object({ link_id: z.string().regex(/^[a-f0-9]{64}$/), account: z.string() });
-const PersonSchema = z.object({ id: ID, email: z.string(), display_name: z.string() });
+const PersonSchema = z.object({ id: ID, email: z.string(), display_name: z.string(), locale: z.enum(["", "zh", "en", "ja", "ru", "hi", "ms", "th"]).optional() });
 export const SessionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("anonymous") }),
   z.object({ kind: z.literal("customer"), customer: PersonSchema, brand: BrandSchema, operator: OperatorSchema, csrf_token: z.string().optional() }),
@@ -82,7 +82,7 @@ export const ModelSchema = z.object({
   unavailable_reason: z.string().optional(),
 });
 export type Model = z.infer<typeof ModelSchema>;
-export const KeySchema = z.object({ id: ID, name: z.string(), prefix: z.string(), status: z.string(), pool_id: ID.optional(), pool_name: z.string().optional(), model_ids: z.array(z.string()).nullable(), budget: z.object({ limit_atg: Decimal.nullable(), period: z.enum(["lifetime", "month", "quarter", "year"]), timezone: z.string(), spent_atg: Decimal, held_atg: Decimal, overage_atg: Decimal, window_start: z.string().nullable(), window_end: z.string().nullable() }), rate_limit_rpm: z.number().int().nullable(), concurrency_limit: z.number().int().nullable(), version: z.number().int(), created_at: z.string() });
+export const KeySchema = z.object({ id: ID, name: z.string(), prefix: z.string(), status: z.string(), pool_id: ID.optional(), pool_names: z.record(z.string(),z.string()).nullish(), pool_name: z.string().optional(), model_ids: z.array(z.string()).nullable(), budget: z.object({ limit_atg: Decimal.nullable(), period: z.enum(["lifetime", "month", "quarter", "year"]), timezone: z.string(), spent_atg: Decimal, held_atg: Decimal, overage_atg: Decimal, window_start: z.string().nullable(), window_end: z.string().nullable() }), rate_limit_rpm: z.number().int().nullable(), concurrency_limit: z.number().int().nullable(), version: z.number().int(), created_at: z.string() });
 export const KeyRevealSchema = z.object({ secret: z.string().min(1) });
 export type APIKey = z.infer<typeof KeySchema>;
 export const KeySecretSchema = z.object({ key: KeySchema, secret: z.string().min(1) });
@@ -92,7 +92,21 @@ const RequestChargeComponent = z.object({
   price_component: z.string().optional(), price_label: z.string().optional(),
   price_basis: z.enum(["cache_write_unified", "cache_write_highest_tier", "cache_write_input"]).optional(),
 });
-export const RequestSchema = z.object({ id: ID, model_id: ID, reserved_atg:Decimal.optional(),released_atg:Decimal.optional(),meter_source:z.string().optional(),meter_origin:z.string().optional(),unmeasured:z.array(z.string()).nullish(), pool_name: z.string().optional(), key_name: z.string(), source: z.enum(["api", "playground"]).optional(), status: z.string(), charged_atg: Decimal, corrected_atg:Decimal.optional(),corrected_charged_atg:Decimal.optional(),net_actual_atg:Decimal.optional(),net_charged_atg:Decimal.optional(), held_atg: Decimal, created_at: z.string(), delivered_at: z.string().optional(), result_expires_at: z.string().nullable().optional(), result_url: z.string().nullable().optional(), reason: z.string().optional(), actual_atg: Decimal.optional(), merchant_shortfall_atg: Decimal.optional(), components: z.array(RequestChargeComponent).optional(), allocations: z.array(z.object({ source_name: z.string(), kind: z.string(), amount_atg: Decimal, sources: z.array(z.object({kind:z.string(),amount_atg:Decimal})).optional() })).optional() });
+export const OperatorCallsSchema = z.object({
+  from: z.string(), to: z.string(), next_cursor: z.string().optional(),
+  items: z.array(z.object({
+    id: ID, customer_id: ID, customer_name: z.string(), model_id: ID, model_call_name: z.string().optional(),
+    key_id: z.string().optional(), key_name: z.string().optional(), pool_id: z.string().optional(), pool_names: z.record(z.string(),z.string()).nullish(), pool_name: z.string().optional(),
+    operation: z.string(), source: z.string(), streaming: z.boolean().optional(), status: z.string(), reason: z.string(),
+    accepted_at: z.string(), completed_at: z.string().optional(), metering: z.string().optional(),
+    actual_atg: Decimal, charged_atg: Decimal, corrected_atg: Decimal, corrected_charged_atg: Decimal,
+    net_actual_atg: Decimal, net_charged_atg: Decimal,
+    measurements: z.array(z.object({component:z.string(), quantity:z.string(), unit:z.string()})).optional(),
+    components: z.array(RequestChargeComponent).optional(), unmeasured: z.array(z.string()).nullish(),
+  })),
+});
+export type OperatorCall = z.infer<typeof OperatorCallsSchema>["items"][number];
+export const RequestSchema = z.object({ id: ID, model_id: ID, reserved_atg:Decimal.optional(),released_atg:Decimal.optional(),meter_source:z.string().optional(),meter_origin:z.string().optional(),unmeasured:z.array(z.string()).nullish(), pool_names: z.record(z.string(),z.string()).nullish(), pool_name: z.string().optional(), key_name: z.string(), source: z.enum(["api", "playground"]).optional(), status: z.string(), charged_atg: Decimal, corrected_atg:Decimal.optional(),corrected_charged_atg:Decimal.optional(),net_actual_atg:Decimal.optional(),net_charged_atg:Decimal.optional(), held_atg: Decimal, created_at: z.string(), delivered_at: z.string().optional(), result_expires_at: z.string().nullable().optional(), result_url: z.string().nullable().optional(), reason: z.string().optional(), actual_atg: Decimal.optional(), merchant_shortfall_atg: Decimal.optional(), components: z.array(RequestChargeComponent).optional(), allocations: z.array(z.object({ source_name: z.string(), kind: z.string(), amount_atg: Decimal, sources: z.array(z.object({kind:z.string(),amount_atg:Decimal})).optional() })).optional() });
 export const InviteCodeSchema = z.string().regex(/^[0-9A-Z]{6}$/);
 export const ReferralSchema = z.object({
  invite_code:InviteCodeSchema,invite_url:z.string(),direct_count:z.number().int(),indirect_count:z.number().int(),qualified:z.boolean(),function_status:z.string(),
@@ -176,7 +190,7 @@ export const SupplierQualitySchema = z.object({
   from: z.string(), to: z.string(),
   rows: z.array(z.object({
     route_id: z.string(), connection_id: z.string(), connection_name: z.string(),
-    upstream_model: z.string(), pool_name: z.string(), model_name: z.string(),
+    upstream_model: z.string(), pool_names: z.record(z.string(),z.string()).nullish(), pool_name: z.string(), model_name: z.string(),
     operation: z.string(), streaming: z.boolean(),
     attempts: z.number().int(), succeeded: z.number().int(), retries: z.number().int(), retry_succeeded: z.number().int(),
     timeouts: z.number().int(),
@@ -194,7 +208,7 @@ export type SupplierQualityRow = z.infer<typeof SupplierQualitySchema>["rows"][n
 export const FinancialReportSchema=z.object({
   from:z.string(),to:z.string(),as_of:z.string(),self:PerformanceSchema,operators:z.array(PerformanceSchema),
   subjects:z.array(ReportSubjectSchema),models:z.array(CallMetricsSchema.extend({
-    operator_id:ID,pool_id:z.string(),pool_name:z.string(),model_id:z.string(),model_name:z.string()
+    operator_id:ID,pool_id:z.string(), pool_names: z.record(z.string(),z.string()).nullish(),pool_name:z.string(),model_id:z.string(),model_name:z.string()
   })),
   movements:z.array(CashMovementSchema),has_more:z.boolean()
 });

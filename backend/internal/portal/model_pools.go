@@ -173,12 +173,21 @@ func (a *Application) editPoolContent(c *gin.Context) {
 	if !body(c, &input) {
 		return
 	}
-	if input.Kind != "group" && input.Kind != "pool" {
+	if input.PoolNames != nil || input.Kind != "group" && input.Kind != "pool" && input.Kind != "pool_name" {
 		handleError(c, catalog.ErrInvalidInput)
 		return
 	}
 	raw, err := a.command(c, "pool-content:"+op.ID, input, func(tx *gorm.DB) (any, error) {
-		return a.Catalog.WithDB(tx).UpdateContent(c.Request.Context(), op.ID, input.Kind == "group", input.TranslationUpdate)
+		update := input.TranslationUpdate
+		if input.Kind == "pool_name" {
+			update.PoolNames, update.Values = update.Values, nil
+		}
+		result, err := a.Catalog.WithDB(tx).UpdateContent(c.Request.Context(), op.ID, input.Kind == "group", update)
+		if result.Names != nil {
+			result.TranslationChanges = *result.Names
+			result.Names = nil
+		}
+		return result, err
 	})
 	jsonResponse(c, raw, err)
 }

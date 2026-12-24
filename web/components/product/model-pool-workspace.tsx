@@ -122,10 +122,10 @@ function TechnologyPools({items,resource,open}:{
       <span>{t("模型池")}</span><span>{t("分组")}</span><span>{t("模型数")}</span>
       <span>{t("转发方式")}</span><span className="text-right">{t("操作")}</span>
     </div>
-    {items.map(pool=><section key={pool.id} aria-label={pool.name} className="th-pool-line">
+    {items.map(pool=><section key={pool.id} aria-label={poolText(pool, locale).name} className="th-pool-line">
       <div className="min-w-0">
         <button type="button" className="min-h-8 max-w-full text-left text-sm font-semibold hover:text-brand-emphasis"
-          aria-label={pool.name+" "+label} onClick={e=>open(pool,e.currentTarget)}>{pool.name}</button>
+          aria-label={poolText(pool, locale).name+" "+label} onClick={e=>open(pool,e.currentTarget)}>{poolText(pool, locale).name}</button>
         {poolText(pool, locale).description && <p className="line-clamp-1 text-xs leading-5 text-ink-secondary" title={poolText(pool, locale).description}>{poolText(pool, locale).description}</p>}
       </div>
       <span className="min-w-0 text-ink-secondary">{poolText(pool, locale).group||t("未分组")}</span>
@@ -339,7 +339,7 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
   const cache = useQueryClient();
   const workspace = session?.kind === "staff" ? session.workspaces.find(item => item.operator.id === operatorID) : undefined;
   const viewer = resourceViewerKey(session, workspace);
-  const { description } = poolText(pool, locale);
+  const { name: displayName, description } = poolText(pool, locale);
   const matchPool = poolMatches(pool, initialSearch);
   const page=usePoolPage(true,matchPool?"":initialSearch, pool.id);
   const params=useSearchParams();
@@ -471,9 +471,9 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
 
   const viewLabel = view && t(view.kind === "route" && view.row ? "编辑路由"
     : view.kind === "multipliers" && !canUpdatePricing ? "查看池倍率" : viewLabels[view.kind]);
-  const title = view?.kind === "price" ? poolModelName(view.row, "pricing", locale) : viewLabel ?? pool.name;
+  const title = view?.kind === "price" ? poolModelName(view.row, "pricing", locale) : viewLabel ?? displayName;
   const subject = view && "row" in view && view.row && view.kind !== "price" ? poolModelName(view.row, resource, locale) : undefined;
-  const dialogDescription = view ? [pool.name, subject].filter(Boolean).join(" · ") : t("{count} 个公开模型", { count: pool.model_count });
+  const dialogDescription = view ? [displayName, subject].filter(Boolean).join(" · ") : t("{count} 个公开模型", { count: pool.model_count });
 
   let content: ReactNode;
   if (view?.kind === "content" && allowManage) content = <PoolContentEditor key={pool.id} pool={pool} operatorID={operatorID} onBlockedChange={setBlocked} />;
@@ -575,7 +575,7 @@ function PoolModels({ operatorID, resource, pool, allowManage, onPoolSaved, clos
       </Button>
       {content}
     </div>;
-  if (pricing) return <section aria-label={pool.name}>
+  if (pricing) return <section aria-label={poolText(pool, locale).name}>
     {list}
     {view && <OperatorPanel open compactHeader title={title} description={dialogDescription} blocked={locked} close={back}>{editor}</OperatorPanel>}
   </section>;

@@ -112,6 +112,9 @@ func TestPostgresOperationsChargeCorrectionAndLedger(t *testing.T) {
 		foreign.call(t, "request.get", selector, 404)
 		foreign.call(t, "request.correctCharge", args, 404)
 		view := c.ok(t, "request.get", selector)["request"].(map[string]any)
+		if _, ok := view["unmeasured"].([]any); !ok {
+			t.Fatal("expected an array for omitted components")
+		}
 		if view["charged_atg"] != "8" || view["merchant_shortfall"] != "2" || view["estimate_atg"] != nil {
 			t.Fatal(view)
 		}

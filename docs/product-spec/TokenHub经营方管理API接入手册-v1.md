@@ -175,6 +175,12 @@ curl -sS -X POST "$TOKENHUB_ORIGIN/api/partner/v1" \
 | `auth_header`、`auth_scheme` | 模型 Key 的鉴权头名称和传值格式。`bearer` 表示使用 `Bearer <模型 Key>`，`raw` 表示直接传模型 Key 原值。 |
 | `headers`、`query` | 固定协议头、查询参数，均为对象，无固定值时为 `{}`。例如 Gemini 文本 SSE 入口要求 `alt=sse`。 |
 
+请用 `capability`、`protocol`、`method`、`path` 和 `transports` 一起匹配入口。同一条路径可对应多项能力，按路径去重会丢失入口。例如 Gemini 同步文本、图片生成和图片编辑都可以使用 `POST /v1beta/models/{model}:generateContent`。只向用户展示该模型实际列出的能力。
+
+- `gemini` 的 `image_generation` 和 `image_edit` 使用 `x-goog-api-key` 传模型 Key 原值，JSON 传 `contents[].parts` 和 `generationConfig.responseModalities`。编辑还需要图片部分和 MIME 类型。同步响应从 `candidates[].content.parts[]` 读取图像。
+- `openai` 的 `image_generation` 和 `image_edit` 按目录使用各自的生成或编辑路径。请按所选协议构造请求，避免把同一个请求体发送到所有入口。
+- 经营方目录用于获知本方供应范围。替客户展示特定 Key 的可用模型、计价分项或余额时，请使用该客户的模型 Key 和[用户 API](TokenHub用户API接入手册-v1.md)。其中的价格和余额以 ATG 计，经营方外部钱包与整户可用额度含义不同。
+
 实际推理仍需通过客户模型 Key 的白名单、预算和余额检查。使用 SDK 时注意避免重复拼接版本路径。WebSocket 入口用 `wss` 并发送 `response.create`，ElevenLabs 原生语音合成返回 MP3。
 
 目录不按客户余额或经营方库存筛选。客户可用 ATG 不足会在推理受理时返回 `insufficient_asset`。经营方库存不足会影响新增发放，客户已取得的 ATG 仍可使用。

@@ -63,7 +63,7 @@ export function customerKeyList(session?: Session) {
   return queryOptions({ queryKey: ["keys", resourceViewerKey(session)], queryFn: ({ signal }) => request("/api/v1/me/keys", collection(KeySchema), { signal }) });
 }
 
-const keyChoices = collection(KeySchema.pick({ id: true, name: true, prefix: true, status: true, pool_id: true, pool_name: true }).extend({
+const keyChoices = collection(KeySchema.pick({ id: true, name: true, prefix: true, status: true, pool_id: true, pool_name: true, pool_names: true }).extend({
   model_ids: KeySchema.shape.model_ids.optional(),
   budget: KeySchema.shape.budget.pick({ limit_atg: true, spent_atg:true, held_atg:true }).partial().optional(),
 }));

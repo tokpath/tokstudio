@@ -155,7 +155,7 @@ curl -sS -i -G "$TOKENHUB_MODEL_ORIGIN/v1/models" \
 | `chat`、`responses` | OpenAI 兼容请求在 JSON 的 `model` 填公开 ID，Chat 用 `messages`，Responses 用 `input`。Gemini 原生文本入口如 `/v1beta/models/{model}:generateContent`，在路径填公开 ID，JSON 传 `contents`，使用 `x-goog-api-key`。 |
 | `messages` | Anthropic Messages 的 JSON 使用 `model`、`messages` 和 `max_tokens`，按目录发送 `x-api-key` 和 `anthropic-version`。 |
 | `embedding` | 在 JSON 中传 `model` 和要生成向量的 `input`。 |
-| `image_generation`、`image_edit` | 生成时传 `model` 和 `prompt`。编辑时还需按所选入口传原图，例如以 `multipart/form-data` 上传 `image`。 |
+| `image_generation`、`image_edit` | OpenAI 兼容入口生成时传 `model` 和 `prompt`，编辑时按所选入口提交原图，例如表单中的 `image`。Gemini 原生入口使用 `contents`，示例见下文。 |
 | `speech`、`transcription` | OpenAI 兼容合成传 `model`、`input`、`voice`。ElevenLabs 合成使用 `/v1/text-to-speech/{voice_id}`，在 `xi-api-key` 传模型 Key 原值，JSON 传公开 `model_id` 和 `text`，响应为 MP3。语音转写用表单上传 `file` 并填 `model`。 |
 | `video_generation` | 提交 `model` 和 `prompt`，按入口要求补充参数。收到任务 ID 时可按对应视频入口查询。 |
 
@@ -199,6 +199,23 @@ JSON
 
 成功时，普通文本回复在 `choices[0].message.content`。
 
+若模型支持工具调用，可在上面的 JSON 中增加 `tools`。没有必填参数的函数可以使用空数组。
+
+```json
+{
+  "tools": [{
+    "type": "function",
+    "function": {
+      "name": "current_time",
+      "description": "查询当前 UTC 时间",
+      "parameters": {"type":"object","properties":{},"required":[]}
+    }
+  }]
+}
+```
+
+收到 `choices[0].message.tool_calls` 后，应用核对函数名称和参数，执行允许的操作。将原助手消息连同 `tool_calls` 加入 `messages`，随后为每次调用追加一条 `role` 为 `tool` 的消息，`tool_call_id` 填对应的 `id`，`content` 填字符串结果。携带完整历史发起下一轮推理，使用新幂等编号。每轮推理分别记录用量。
+
 ### Anthropic 原生 Messages
 
 ```bash
@@ -220,7 +237,27 @@ JSON
 
 成功时，从 `content[]` 中读取 `type` 为 `text` 的块的 `text` 字段。推理错误按对应协议解析。
 
-推理返回的 `X-TokenHub-Request-ID` 是模型调用记录号，对应[用量查询](#user-api-usage)的 `model_request_id`。`X-Request-ID` 用于追踪单次 HTTP 请求。
+### Gemini 原生图片生成和编辑
+
+从详版目录选取 `protocol=gemini`、`capability=image_generation` 并支持 `sync` 的模型，将公开 ID 设为 `TOKENHUB_GEMINI_IMAGE_ID`。同一 `generateContent` 地址也用于文本和图片编辑，不能仅看路径判断模型是否能出图。
+
+```bash
+GEMINI_REQUEST_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+GEMINI_MODEL_PATH="$(python3 -c 'from urllib.parse import quote; import sys; print(quote(sys.argv[1],safe=""))' "$TOKENHUB_GEMINI_IMAGE_ID")"
+curl -sS "$TOKENHUB_MODEL_ORIGIN/v1beta/models/${GEMINI_MODEL_PATH}:generateContent" \
+  -H "x-goog-api-key: $TOKENHUB_MODEL_KEY" \
+  -H "Idempotency-Key: $GEMINI_REQUEST_ID" \
+  -H 'Content-Type: application/json' \
+  --data-binary '{"contents":[{"role":"user","parts":[{"text":"画一只窗边的小猫"}]}],"generationConfig":{"responseModalities":["TEXT","IMAGE"]}}'
+```
+
+读取 `candidates[].content.parts[]`，忽略 `thought=true` 的部分。图片在 `inlineData.data`，按 Base64 解码并根据 `inlineData.mimeType` 保存。可能同时返回文字，不能假设首段是图片。
+
+编辑时选择目录列明 `image_edit` 的同步 Gemini 入口，在 `parts` 中同时传修改说明和 `{"inlineData":{"mimeType":"image/png","data":"<原图的 Base64>"}}`。替换为真实图片类型和原始 Base64，不加 `data:` 前缀。按所选模型的计价项核对费用。
+
+### 核对调用编号
+
+推理返回的 `X-TokenHub-Request-ID` 是模型调用记录号，对应[用量查询](#user-api-usage)的 `model_request_id`。`X-Request-ID` 用于追踪单次 HTTP 请求。在模型受理前被拒绝的请求可能只有 HTTP 追踪编号。查用量时请使用原来调用模型的同一把 Key。
 
 ## GET `/v1/balance` 查询可用 ATG
 

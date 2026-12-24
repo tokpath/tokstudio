@@ -76,6 +76,9 @@ const verbs: Record<string, string> = {
   batchUpdateNames: "批量更新名称",
   copy: "复制",
   updateDescriptions: "多语言简介",
+  updateContent: "多语言名称与简介",
+  batchUpdateContent: "批量更新名称与简介",
+  supplierQuality: "供应商质量",
   batchUpdateDescriptions: "批量更新简介",
   batchCreate: "批量创建",
   setEnabled: "启用或停用",
@@ -183,7 +186,7 @@ function category(item: Method) {
   if (item.external || mode === "upload") return 6;
   if (/^staff[.]|^operator[.]|^takeover[.]/.test(method)) return 4;
   if (/^supplier[.]|^mail[.]/.test(method)) return 5;
-  if (/Names$|Descriptions$/.test(method)) return 1;
+  if (/Names$|Descriptions$|Content$/.test(method)) return 1;
   if (/^(group|pool|model|supplierModel|price|source|route)[.]/.test(method)) return 2;
   if (/^(request|gift|receipt|supply|sales|payout|invoice|purchaseInvoice|promotion|supplierCost)[.]/.test(method))
     return 3;

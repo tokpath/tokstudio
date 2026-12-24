@@ -62,9 +62,9 @@ func (a *Application) pricingWorkspaceModels(ctx context.Context, op organizatio
 	if e != nil {
 		return nil, e
 	}
-	poolNames := make(map[string]string, len(pools))
+	byPool := make(map[string]catalog.ModelPool, len(pools))
 	for _, pool := range pools {
-		poolNames[pool.ID] = pool.Name
+		byPool[pool.ID] = pool
 	}
 	references, e := a.pricingContextReferences(ctx, modelIDs)
 	if e != nil {
@@ -97,7 +97,10 @@ func (a *Application) pricingWorkspaceModels(ctx context.Context, op organizatio
 			}
 		}
 		v := values(view)
-		v["pool_id"], v["pool_name"], v["call_name"] = model.PoolID, poolNames[model.PoolID], model.CallName
+		v["pool_id"], v["pool_name"], v["call_name"] = model.PoolID, byPool[model.PoolID].Name, model.CallName
+		if names := byPool[model.PoolID].Names; len(names) > 0 {
+			v["pool_names"] = names
+		}
 		// Expose the pending measuring contract for price preparation. The
 		// runtime still uses its accepted/current model snapshot until activation.
 		prepared, e := a.preparedPricingModel(ctx, model)

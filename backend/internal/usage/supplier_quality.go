@@ -47,14 +47,15 @@ type SupplierQualityReport struct {
 // Each row compares the same supplier connection, route, model, capability and
 // streaming mode. Preserve the attempted model names even if a route is edited.
 type SupplierQualityRow struct {
-	RouteID        string `json:"route_id"`
-	ConnectionID   string `json:"connection_id"`
-	ConnectionName string `json:"connection_name"`
-	UpstreamModel  string `json:"upstream_model"`
-	PoolName       string `json:"pool_name"`
-	ModelName      string `json:"model_name"`
-	Operation      string `json:"operation"`
-	Streaming      bool   `json:"streaming"`
+	RouteID        string            `json:"route_id"`
+	ConnectionID   string            `json:"connection_id"`
+	ConnectionName string            `json:"connection_name"`
+	UpstreamModel  string            `json:"upstream_model"`
+	PoolName       string            `json:"pool_name"`
+	PoolNames      map[string]string `gorm:"serializer:json" json:"pool_names,omitempty"`
+	ModelName      string            `json:"model_name"`
+	Operation      string            `json:"operation"`
+	Streaming      bool              `json:"streaming"`
 
 	Attempts       int64 `json:"attempts"`
 	Succeeded      int64 `json:"succeeded"`
@@ -193,7 +194,7 @@ WITH attempts AS (
  FROM measured
  GROUP BY route_id,connection_id,upstream_model,model_id,model_name,operation,streaming
 )
-SELECT g.*,coalesce(c.name,'') connection_name,coalesce(p.name,'') pool_name
+SELECT g.*,coalesce(c.name,'') connection_name,coalesce(p.name,'') pool_name,p.names AS pool_names
 FROM grouped g LEFT JOIN tokenhub_provider_credentials c ON c.id=g.connection_id
  LEFT JOIN tokenhub_public_models m ON m.id=g.model_id LEFT JOIN tokenhub_model_pools p ON p.id=m.pool_id
 ORDER BY g.attempts DESC,g.model_name,g.route_id,g.connection_id,g.upstream_model,g.operation,g.streaming`

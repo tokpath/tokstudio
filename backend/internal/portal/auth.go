@@ -60,7 +60,7 @@ func (a *Application) sessionResponse(c *gin.Context) {
 			handleError(c, e)
 			return
 		}
-		c.JSON(200, gin.H{"kind": "customer", "customer": gin.H{"id": id.Customer.Customer.ID, "email": email, "display_name": id.Customer.Customer.DisplayName}, "brand": a.brandDTO(ctx, b), "operator": a.operatorDTO(ctx, op), "csrf_token": a.csrf(id.Token, id.Session.BrandID)})
+		c.JSON(200, gin.H{"kind": "customer", "customer": gin.H{"id": id.Customer.Customer.ID, "email": email, "display_name": id.Customer.Customer.DisplayName, "locale": id.Customer.Customer.DisplayLocale}, "brand": a.brandDTO(ctx, b), "operator": a.operatorDTO(ctx, op), "csrf_token": a.csrf(id.Token, id.Session.BrandID)})
 		return
 	}
 	workspaces, e := a.Organization.MembershipsForStaff(ctx, nil, id.Staff.ID)
@@ -82,8 +82,36 @@ func (a *Application) sessionResponse(c *gin.Context) {
 		operator["operation_api"] = a.operationHost(c) && ws.Membership.Role == "owner"
 		items = append(items, gin.H{"operator": operator, "transition": transition, "permissions": navigationPermissions(ws.Permissions, ws.Operator.Kind)})
 	}
-	c.JSON(200, gin.H{"kind": "staff", "staff": gin.H{"id": id.Staff.ID, "email": id.Staff.Email, "display_name": id.Staff.DisplayName}, "workspaces": items, "requires_password_change": id.Staff.MustChangePassword, "csrf_token": a.csrf(id.Token, id.Session.BrandID)})
+	c.JSON(200, gin.H{"kind": "staff", "staff": gin.H{"id": id.Staff.ID, "email": id.Staff.Email, "display_name": id.Staff.DisplayName, "locale": id.Staff.DisplayLocale}, "workspaces": items, "requires_password_change": id.Staff.MustChangePassword, "csrf_token": a.csrf(id.Token, id.Session.BrandID)})
 }
+
+// setDisplayLocale uses the authenticated principal only. An assignment is
+// idempotent and does not invalidate sessions or write a business ledger entry.
+func (a *Application) setDisplayLocale(c *gin.Context) {
+	var in struct {
+		Locale string `json:"locale"`
+	}
+	if !body(c, &in) {
+		return
+	}
+	switch in.Locale {
+	case "zh", "en", "ja", "ru", "hi", "ms", "th":
+	default:
+		fail(c, 400, "invalid_input", "请求内容格式错误", false)
+		return
+	}
+	id := subject(c)
+	table, account := "portal_staff", id.Staff.ID
+	if id.Session.Kind == "customer" {
+		table, account = "organization_customers", id.Customer.Customer.ID
+	}
+	if err := a.DB.WithContext(c.Request.Context()).Table(table).Where("id=? AND display_locale<>?", account, in.Locale).UpdateColumn("display_locale", in.Locale).Error; err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(200, in)
+}
+
 func navigationPermissions(domain []string, kind organization.OperatorKind) []string {
 	out := append([]string{}, domain...)
 	allowed := map[string]bool{}
@@ -93,7 +121,7 @@ func navigationPermissions(domain []string, kind organization.OperatorKind) []st
 			return []string{"*"}
 		}
 	}
-	resources := []string{"overview", "customers", "orders", "payments", "pricing", "gifts", "marketing", "commissions", "ledger", "withdrawals", "invoices", "reports", "exports", "operators", "contracts", "procurement", "procurement-invoices", "takeovers", "exits", "branding", "domains", "channel-themes", "staff", "restrictions", "notifications", "business-status", "providers", "catalog", "routes", "requests", "jobs", "mail", "bifrost", "supplier-costs"}
+	resources := []string{"overview", "customers", "orders", "payments", "pricing", "gifts", "marketing", "commissions", "ledger", "withdrawals", "invoices", "reports", "exports", "operators", "contracts", "procurement", "procurement-invoices", "takeovers", "exits", "branding", "domains", "channel-themes", "staff", "restrictions", "notifications", "business-status", "providers", "catalog", "routes", "requests", "jobs", "mail", "bifrost", "supplier-costs", "calls"}
 	for _, resource := range resources {
 		if resource == "mail" && kind == organization.Channel || resource == "procurement-invoices" && kind == organization.Platform {
 			continue
@@ -103,7 +131,7 @@ func navigationPermissions(domain []string, kind organization.OperatorKind) []st
 			continue
 		}
 
-		if allowed[permissionFor(resource)] || resource == "overview" && allowed["reports.summary"] || (resource == "orders" || resource == "procurement") && allowed["payments.manage"] || resource == "takeovers" && allowed["ledger.read"] {
+		if allowed[permissionFor(resource)] || resource == "overview" && allowed["reports.summary"] || (resource == "orders" || resource == "procurement" || resource == "calls") && allowed["payments.manage"] || resource == "takeovers" && allowed["ledger.read"] {
 			out = append(out, resource+".read")
 		}
 	}

@@ -6,6 +6,7 @@ import { allowNavigation } from "@/lib/navigation-guard";
 import { usePathname,useRouter } from "next/navigation";
 import { startTransition,useEffect,useOptimistic,useState,type ComponentProps,type ReactNode } from "react";
 import { Bell,Boxes,ChartNoAxesCombined,ChevronDown,ChevronRight,PanelLeftClose,PanelLeftOpen,Building2,CircleUserRound,CreditCard,Gift,KeyRound,LayoutDashboard,Menu,Package,Settings2,SlidersHorizontal,Users,X } from "lucide-react";
+import { TelegramSupport } from "@/components/legal/links";
 import { useProduct } from "./context";
 import { useQueryClient } from "@tanstack/react-query";
 import { authContinuation,safeWorkspaceNext } from "@/lib/customer-next";
@@ -26,6 +27,8 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
   const path = usePathname(), router = useRouter();
   const cache = useQueryClient();
   const [destination, setDestination] = useOptimistic(path);
+  // undefined follows the route, null deliberately closes every group.
+  const [expanded, setExpanded] = useState<string | null>();
   const [collapsed, setCollapsed] = useState(false);
   const [smallScreen, setSmallScreen] = useState(false);
   useEffect(() => {
@@ -42,7 +45,7 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
     try { localStorage.setItem("tokpath.sidebar", collapsed ? "full" : "compact"); } catch { /* session-only */ }
   }
   const [mobileOpen, setMobileOpen] = useState(false), [continuation, setContinuation] = useState<string>();
-  useEffect(() => { setMobileOpen(false); setContinuation(safeWorkspaceNext(path + window.location.search)); }, [path, session?.kind]);
+  useEffect(() => { setExpanded(undefined); setMobileOpen(false); setContinuation(safeWorkspaceNext(path + window.location.search)); }, [path, session?.kind]);
   if (sessionError) return <main className="mx-auto max-w-3xl p-8"><ErrorPanel error={sessionError} retry={reload} /></main>;
   if (!session) return <main className="mx-auto max-w-3xl px-5 py-16"><Loading /></main>;
   if (session.kind === "anonymous") return <main className="mx-auto max-w-xl px-5 py-20"><Empty title={t("登录后查看你的工作空间")}><Link href={authContinuation("/login", continuation)} className="text-brand-emphasis underline">{t("前往登录")}</Link></Empty></main>;
@@ -88,7 +91,8 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
       onFocus: prepare ? prefetch : undefined,
       onNavigate: event => {
         event.preventDefault();
-        if (!allowNavigation() || href === window.location.pathname + window.location.search) return;
+        if (href === window.location.pathname + window.location.search) { setMobileOpen(false); return; }
+        if (!allowNavigation()) return;
         prefetch();
         navigate(href);
       },
@@ -102,23 +106,30 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
     const unreadLabel = item === "notifications" && unread > 0 ? t(label === "通知管理" ? "通知管理，{count} 条未读" : "通知，{count} 条未读", { count: unread }) : undefined;
     return <Link key={item} href={hrefFor(item)} {...intentFor(item)} aria-label={unreadLabel || t(label)} title={t(label)} aria-current={resource === item ? "page" : undefined} className={`th-nav-item ${resource === item ? "bg-brand-soft font-semibold text-brand-emphasis" : "text-ink-secondary hover:bg-canvas"}`}><span className="relative inline-flex"><Icon size={17} aria-hidden="true" />{item === "notifications" && <UnreadBadge count={unread} />}</span><span className="th-side-label">{t(label)}</span></Link>;
   });
-  const tabs = activeSection?.items.filter(([item])=>!workspace||item!=="notifications") || [];
-  const subnav = resource!=="notifications" && tabs.length>1 && <nav aria-label={t("{value0}内导航",{value0:t(activeSection!.group)})} className="th-task-tabs">
-    {tabs.map(([item,label])=><Link key={item} href={hrefFor(item)} {...intentFor(item)} aria-current={resource===item?"page":undefined}>{t(label)}</Link>)}
+  if (session.kind === "customer") utilityLinks.push(<TelegramSupport key="support" sidebar/>);
+  const openID = expanded === undefined || navigating ? (resource === "notifications" ? null : activeSection?.id) : expanded;
+  const openSection = primarySections.find(section => section.id === openID && section.items.length > 1);
+  const subnav = openSection && <nav aria-label={t("{value0}内导航",{value0:t(openSection.group)})} className="th-task-tabs">
+    {openSection.items.map(([item,label])=><Link key={item} href={hrefFor(item)} {...intentFor(item)} aria-current={resource===item?"page":undefined}>{t(label)}</Link>)}
   </nav>;
   const navigation = (desktop:boolean) => primarySections.map(section => {
     const Icon = icons[section.id as keyof typeof icons] || SlidersHorizontal;
     const active = resource !== "notifications" && section.id === activeSection?.id;
     const [first,label] = section.items[0];
-    const title = t(section.items.length>1||!workspace?section.group:label);
+    const multiple = section.items.length > 1;
+    const title = t(multiple || !workspace ? section.group : label);
+    const open = section.id === openSection?.id;
+    const content = <><Icon size={17} aria-hidden strokeWidth={1.8}/><span className="th-side-label">{title}</span></>;
+    if (!multiple) return <Link key={section.id} href={hrefFor(first)} {...intentFor(first)} title={title}
+      aria-label={title} aria-current={active ? "page" : undefined} className="th-nav-item">{content}</Link>;
+    const Chevron = open ? ChevronDown : ChevronRight;
     return <div key={section.id}>
-      <Link href={hrefFor(first)} {...intentFor(first)} title={title} aria-label={title}
-        data-active={active && (!subnav || collapsed && desktop)} aria-current={active ? (subnav ? "location" : "page") : undefined} className="th-nav-item">
-        <Icon size={17} aria-hidden strokeWidth={1.8}/>
-        <span className="th-side-label">{title}</span>
-        {section.items.length>1 && (active ? <ChevronDown aria-hidden className="th-side-label ml-auto size-3.5"/> : <ChevronRight aria-hidden className="th-side-label ml-auto size-3.5"/>)}
-      </Link>
-      {desktop && active && !collapsed && !smallScreen && subnav}
+      <button type="button" title={title} aria-label={title} aria-expanded={open}
+        data-active={active && (!open || collapsed && desktop)} aria-current={active ? "location" : undefined}
+        className="th-nav-item w-full text-left" onClick={() => setExpanded(open ? null : section.id)}>
+        {content}<Chevron aria-hidden className="th-side-label ml-auto size-3.5"/>
+      </button>
+      {open && (desktop ? !collapsed && !smallScreen : mobileOpen) && subnav}
     </div>;
   });
   return <div className="th-workspace" data-compact={collapsed||undefined}>
@@ -146,7 +157,7 @@ export function WorkspaceShell({ children, operatorID }: { children: ReactNode; 
       {utilityLinks.length > 0 && <nav aria-label={t("工作台工具")} className="hidden shrink-0 space-y-1 border-t border-hairline pt-3 lg:block">{utilityLinks}</nav>}
     </aside>
     <div className="min-w-0">
-      {(smallScreen || collapsed) && subnav && <div className="th-content-tabs">{subnav}</div>}
+      {(smallScreen ? !mobileOpen : collapsed) && subnav && <div className="th-content-tabs">{subnav}</div>}
       <main id="workspace-content" className="th-main" aria-busy={navigating || undefined}>
         {operatorID && <OperatorTransitionNotice operatorID={operatorID} />}
         {navigating && <div role="status" aria-label={t("正在加载")} className="h-1 w-full animate-pulse rounded-full bg-brand"/>}

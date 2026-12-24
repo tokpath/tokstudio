@@ -15,7 +15,7 @@ const Result = z.object({
   version: z.number(),
   review_locales: z.array(z.string()).nullish(),
 });
-type Target = "group" | "pool";
+type Target = "group" | "pool_name" | "pool";
 
 export function PoolContentEditor({
   operatorID,
@@ -40,14 +40,15 @@ export function PoolContentEditor({
     return () => onBlockedChange(false);
   }, [command.busy, onBlockedChange]);
   const group = kind === "group";
-  const original = group ? source.group_name : source.description;
-  const values = group ? source.group_names : source.descriptions;
-  const review = group ? source.review_names : source.review_descriptions;
+  const name = kind === "pool_name";
+  const original = group ? source.group_name : name ? source.name : source.description;
+  const values = group ? source.group_names : name ? source.names : source.descriptions;
+  const review = group ? source.review_names : name ? source.review_pool_names : source.review_descriptions;
   const id = group ? source.group_id : source.id;
   const version = group ? source.group_version : source.version;
   const key = kind + "/" + language;
   const text = drafts[key] ?? values?.[language] ?? "";
-  const limit = group ? 80 : 1000;
+  const limit = group ? 80 : name ? 200 : 1000;
   const dirty = !!text.trim() && (text.trim() !== values?.[language] || review?.includes(language));
   const stateLabel = (lang: Locale) => {
     if (review?.includes(lang)) return t("原文有变，请复核");
@@ -73,6 +74,7 @@ export function PoolContentEditor({
     setSource((current) =>
       group
         ? { ...current, group_names: translated, review_names: result.review_locales, group_version: result.version }
+        : name ? { ...current, names: translated, review_pool_names: result.review_locales, version: result.version }
         : { ...current, descriptions: translated, review_descriptions: result.review_locales, version: result.version },
     );
     setSaved(key);
@@ -82,11 +84,13 @@ export function PoolContentEditor({
     setDrafts((current) => ({ ...current, [key]: value }));
   };
   const shown = poolText(source, language);
+  const fallback = group ? shown.group : name ? shown.name : shown.description;
+  const labels = {group:t("分组名称"),pool_name:t("模型池名称"),pool:t("模型池简介")};
   return (
     <form className="max-w-2xl space-y-5" onSubmit={submit}>
       <fieldset disabled={locked} className="space-y-5">
         <div className="flex flex-wrap gap-2">
-          {(["pool", "group"] as const).map((tab) => (
+          {(["pool_name", "pool", "group"] as const).map((tab) => (
             <Button
               type="button"
               key={tab}
@@ -96,12 +100,12 @@ export function PoolContentEditor({
               disabled={tab === "group" && !source.group_id}
               onClick={() => setKind(tab)}
             >
-              {t(tab === "group" ? "分组名称" : "模型池简介")}
+              {labels[tab]}
             </Button>
           ))}
         </div>
         <div className="space-y-1 border-l-2 border-hairline pl-3 text-sm">
-          <p className="text-xs text-ink-mute">{t(group ? "分组原名 · 组内所有池共用" : "模型池原简介")}</p>
+          <p className="text-xs text-ink-mute">{t(group ? "分组原名 · 组内所有池共用" : name ? "模型池原名" : "模型池原简介")}</p>
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{original || "—"}</p>
         </div>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={t("译文语言")}>
@@ -122,12 +126,12 @@ export function PoolContentEditor({
         </div>
         <label className="block space-y-2 text-sm">
           <span className="flex justify-between gap-2">
-            {localeNames[language]} · {t(group ? "分组名称" : "模型池简介")}
+            {localeNames[language]} · {labels[kind]}
             <span className="text-xs text-ink-mute">
               {Array.from(text).length} / {limit}
             </span>
           </span>
-          {group ? (
+          {group || name ? (
             <Input lang={language} value={text} maxLength={limit} onChange={(e) => change(e.target.value)} />
           ) : (
             <textarea
@@ -139,9 +143,9 @@ export function PoolContentEditor({
             />
           )}
         </label>
-        {!values?.[language] && !!(group ? shown.group : shown.description) && (
+        {!values?.[language] && !!fallback && (
           <p className="text-xs text-ink-secondary [overflow-wrap:anywhere]">
-            {t("当前回退内容")} · {group ? shown.group : shown.description}
+            {t("当前回退内容")} · {fallback}
           </p>
         )}
       </fieldset>

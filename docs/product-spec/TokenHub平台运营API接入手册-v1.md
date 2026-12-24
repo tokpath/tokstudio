@@ -8,6 +8,16 @@
 
 [连接与权限](#连接与权限) · [调用约定](#调用约定) · [上架一个模型池](#上架一个模型池) · [多语言内容](#多语言内容) · [删除供应商密钥](#删除供应商密钥) · [经营与财务](#经营与财务) · [方法索引](#方法索引) · [异常与重试](#异常与重试)
 
+## 使用 AI 运营助手
+
+将项目中的 [tokpath-operations](../../skills/tokpath-operations/SKILL.md) **整个目录**安装到支持 Skill 的工具。由负责人在后台给当前经营空间签发操作所需的最小权限。通过工具的凭据管理注入 `TOKENHUB_ADMIN_KEY`，按目标设置 `TOKPATH_ENV=test` 或 `production`。先核对 `system.info`，再设置 `TOKPATH_OPERATOR_ID`。切换空间时重新核对。
+
+可以直接交给助手这样的任务。
+
+> 在测试站的平台空间，核对指定池现有模型。补齐所在分组名、池展示名和简介中缺失的语言，保留已有译文。先给出影响范围和逐项预览，暂不上架。
+
+脚本默认只读或预览。实施前核对预览摘要和业务授权，保留每一步的幂等编号。支持写入的方法和权限以 `system.methods` 和 `system.describe` 的实时结果为准。无法安装 Skill 的工具也可以按本手册直接调用。
+
 ## 连接与权限
 
 ### 在后台管理运营 Key
@@ -292,12 +302,13 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 
 `group_id=ungrouped` 是「未分组」模型池的只读集合。需要设置分组名称和译文时，先创建实际分组，再使用它的 `group_id` 和 `version`。
 
-使用获授文案权限的平台运营 Key 维护两类内容。分组名称由同组所有池共享，模型池简介只属于指定池。模型池名称、公开模型调用名、供应商模型名、协议标识和价格数值保持原样。公开模型没有独立介绍字段。
+使用获授相应方法的平台运营 Key 维护文案。分组名称由同组所有池共享。各池分别维护自己的展示名和简介，已获授权的经营方共用这些译文。池原名、公开模型调用名、供应商模型名、协议和价格保持原样。公开模型没有独立介绍字段。
 
 | 对象 | 读取 | 写入 | 字段 |
 | --- | --- | --- | --- |
 | 分组 | `group.get` | `group.updateNames` | `group_id`、`names`，各语言名称最多 80 个字符 |
-| 模型池 | `pool.get` | `pool.updateDescriptions` | `pool_id`、`descriptions`，各语言简介最多 1,000 个字符 |
+| 模型池 | `pool.get` | `pool.updateContent` | `pool_id`，以及 `names` 和 `descriptions` 中至少一项。各语言名称最多 200 个字符，简介最多 1,000 个字符 |
+| 只改简介 | `pool.get` | `pool.updateDescriptions` | `pool_id` 和 `descriptions`。该授权仅限简介 |
 
 读取时分别返回原文、已保存的各语言文本和版本。工具根据缺失的语言自行生成译文。支持 `zh` 中文、`en` 英语、`ja` 日语、`ru` 俄语、`hi` 印地语、`ms` 马来语、`th` 泰语。品牌名按需保持原文。
 
@@ -315,11 +326,12 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 
 ```json
 {
-  "method": "pool.updateDescriptions",
+  "method": "pool.updateContent",
   "params": {
     "pool_id": "00000000-0000-4000-8000-000000000201",
     "expected_version": 7,
     "mode": "fill_missing",
+    "names": {"zh": "图片创作", "en": "Image creation"},
     "descriptions": {
       "zh": "支持图片生成和编辑，输入、输出图片分别按张计费。",
       "en": "Generate and edit images. Input and output images are billed separately per image."
@@ -331,13 +343,24 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 ```json
 {
   "request_id": "00000000-0000-4000-8000-000000000004",
-  "result": {"status": "applied", "version": 8, "updated_locales": ["en"], "skipped_locales": ["zh"]}
+  "result": {
+    "status": "applied",
+    "operation_id": "00000000-0000-4000-8000-000000000104",
+    "pool_id": "00000000-0000-4000-8000-000000000201",
+    "version": 8,
+    "updated_locales": ["en"], "skipped_locales": ["zh"], "review_locales": [],
+    "name_changes": {"updated_locales": ["zh", "en"], "skipped_locales": [], "review_locales": []}
+  }
 }
 ```
 
 默认 `fill_missing` 只补空缺，`replace` 只覆盖明确传入的语言。未提交的语言始终保留。切换显示语言时依次使用所选语言、英语、原文。回退得到的显示值不计作已翻译。人工编辑同样保留其他语言，改分组名不改变组内池的归属。
 
-批量维护使用 `group.batchUpdateNames` 或 `pool.batchUpdateDescriptions`。在 `params` 传入 `mode` 和 `items`，数组中每项包含对象 ID、`expected_version` 和语言映射。提交前按稳定 ID 合并同一分组，避免对组内每个池重复翻译组名。
+`pool.get` 和 `pool.list` 的 `name`、`description` 为原文，`names`、`descriptions` 为已保存的译文。指定 `locale` 后用 `display_name`、`display_description` 核对显示效果。名称缺失和待复核语言分别读 `missing_name_locales`、`review_pool_names`，简介读 `missing_locales`、`review_locales`。`review_names` 专指分组名。
+
+一个池在同一次提交中修改名称和简介，共用一个 `expected_version`。响应的 `name_changes` 汇报名称的处理结果，外层的 `updated_locales`、`skipped_locales` 和 `review_locales` 对应简介。只有实际变更才递增池版本。原文有变时，人工核对后可用 `replace` 重交确认的译文。遇到 `version_conflict` 先重读原文和译文。
+
+批量维护使用 `group.batchUpdateNames`、`pool.batchUpdateContent` 或只改简介的 `pool.batchUpdateDescriptions`。同一个批次中的对象不得重复，任何一项失败则整批不生效。在 `params` 传入 `mode` 和 `items`，数组中每项包含对象 ID、`expected_version` 和语言映射。提交前按稳定 ID 合并同一分组，避免对组内每个池重复翻译组名。
 
 ## 删除供应商密钥
 
@@ -434,6 +457,26 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 
 USDT 由系统核实链上到账，无需调用 `receipt.register`。第 15 分钟关闭付款入口，第 30 分钟内的链上到账仍可自动补交付。`receipt.exceptions` 返回网络标识 `provider`、收款地址 `receiving_address` 和包含交易哈希及日志序号的 `reference`。当 `exception_code` 为 `unmatched`，`order_id` 为空字符串，核实后用 `receipt.resolve` 登记处理结果，不能直接补交付。
 
+### KVoucher 在线收款
+
+在管理台的「销售设置」连接当前空间的 KVoucher 商户。商户凭据、回调签名和付款表单由系统处理。运营 API 不接受这些值。通过 `sales.get` 取得版本和全部设置。`sales.save` 是完整替换，提交时保留仍在使用的方式、原 ID、币种、折扣和最低提现额。每个空间最多一个 `provider="kvoucher"`，该方式的 `currencies` 只能填 `["MYR"]`，不传收款地址。`kvoucher_account` 表示需在后台检查商户配置。
+
+`sales.quote` 试算商品金额，不生成付款单。客户在收银台操作后，使用 `order.list` 或 `order.get` 查询实际订单。
+
+```json
+{"method":"order.get","params":{"order_id":"00000000-0000-4000-8000-000000000601"}}
+```
+
+| `result.order` 字段 | 含义 |
+| --- | --- |
+| `amount`、`currency`、`quantity` | 商品金额、币种和交付 ATG 数量 |
+| `quote.provider`、`kvoucher.order_no` | 收款渠道及可选的渠道订单号 |
+| `kvoucher.gross`、`payer_fee` | 收银台含费应付总额、付款人承担的附加费。若商品 4 MYR、应付 4.10 MYR，附加费为 0.10 MYR。附加费不增加 ATG。尚未取得总额时不要把缺失的附加费当作零 |
+| `kvoucher.generation`、`kvoucher.state` | 表单签发版本、渠道处理状态。重复签发不等于重复收款 |
+| `payment_status`、`delivery_status` | 到账看 `paid`，已交付看 `delivered` 或 `supplemented`。异常通过 `receipt.exceptions` 核对 |
+
+KVoucher 和 USDT 在线收款由系统核实。`receipt.register` 仅用于线下收款。`order.get` 的 `receipts` 还需 `receipt.exceptions` 权限。
+
 ### 收款和客户资产
 
 使用该笔业务所属经营方的运营 Key。客户及单据 ID 必须在本方可操作范围内。
@@ -479,9 +522,33 @@ USDT 由系统核实链上到账，无需调用 `receipt.register`。第 15 分�
 
 经营报表使用 `financial`，支持 `filter` 中的 `subject_id`、`pool_id`、`model_id`、`currency`、`provider`。`request_count` 是调用次数，`movement_count` 是收支明细数，`record_count` 是两项之和。`row_count` 是含汇总的预计 CSV 数据行数。即使当期没有交易，仍可导出库存和客户等汇总。原币收支分币种统计。
 
+### 供应商质量
+
+平台使用获授 `report.supplierQuality` 的运营 Key 查询真实业务。`period` 可选 `24h`、`7d`（默认）或 `30d`。查询不发起模型请求。
+
+```json
+{"method":"report.supplierQuality","params":{"period":"7d"}}
+```
+
+`rows` 按连接、线路、模型、能力和流式模式分组。`attempts` 统计上游尝试，同一客户请求可能产生多次尝试。对比 `succeeded`、`timeouts`、`limited`、`retries` 和 `retry_succeeded` 时请同时核对样本数。`duration_p95_ms` 为上游耗时的第 95 百分位，`first_p50_ms` 为首段输出耗时中位数，单位均为毫秒。`effective_tps` 与 `stream_tps` 分别衡量整体和流式输出速率。无对应样本的指标为 `null`。这些指标不能证明模型真伪或 Token 计量是否准确。
+
 ### 调用明细的经营范围
 
 平台技术人员可用 `request.list` 和 `request.get` 审计各经营空间的请求。OEM 和渠道只能查本空间。`request.correctCharge` 仅供获授权的零售经营方冲正本空间调用。审计权限不允许代其他经营方冲正。
+
+`request.list` 支持 `from`、`to`、`customer_id`、`model_id`、`pool_id`、`key_id`、`source`（`api` 或 `playground`）、`status`、`limit` 和 `cursor`。默认按受理时间倒序查近一个日历月。`key_id` 是应用 Key 编号，不传密钥。按 `model_id` 可检索模型内部 ID 或调用名片段。同名模型可用 `pool_id` 区分。
+
+```json
+{"method":"request.list","params":{"pool_id":"00000000-0000-4000-8000-000000000201","source":"api","limit":10}}
+```
+
+`result.items[].id` 为模型请求编号。查单笔可以跨越列表时间范围。使用推理响应的 `X-TokenHub-Request-ID`，勿填单次 HTTP 追踪编号 `X-Request-ID`。
+
+```json
+{"method":"request.get","params":{"request_id":"00000000-0000-4000-8000-000000000701"}}
+```
+
+`result.request` 的 `measurements` 表示计量结果，`components` 为可还原的计价明细，`unmeasured` 为缺失项。`charged_atg` 为原扣，`corrected_charged_atg` 为已返还，`net_charged_atg` 为实际净扣费。未完成的调用应待终态后再核账。`streaming` 表示流式方式，`completed_at` 为可取得的结束时间。用量与上游线路尝试次数分开统计。
 
 `kind=requests` 时，`record_count` 和 `request_count` 均为调用条数，`movement_count` 为零。核对预览和生成响应中的 `request_scope`，可确定下列范围。
 
@@ -526,7 +593,7 @@ USDT 由系统核实链上到账，无需调用 `receipt.register`。第 15 分�
 
 ## 方法索引
 
-v1 共 **164 个方法**。当前 Key 能调用哪些方法由所属空间、业务状态、合作关系与权限共同决定。通过 `system.methods` 查询实际可用的子集。文件下载等操作会再次核验原业务的访问权限。业务审计仅提供必要的操作来源，无法通过审计查询运营 Key 清单或授权详情。
+v1 共 **167 个方法**。当前 Key 能调用哪些方法由所属空间、业务状态、合作关系与权限共同决定。通过 `system.methods` 查询实际可用的子集。文件下载等操作会再次核验原业务的访问权限。业务审计仅提供必要的操作来源，无法通过审计查询运营 Key 清单或授权详情。
 
 ### 工具、工作台和操作记录（7）
 
@@ -535,16 +602,18 @@ v1 共 **164 个方法**。当前 Key 能调用哪些方法由所属空间、业
 | 当前身份、空间、方法及字段说明 <!-- M001-M003 --> | `system.info` · `system.methods` · `system.describe` |
 | 工作台、查找业务对象、操作记录 <!-- M004-M007 --> | `overview.get` · `reference.list` · `audit.list` · `audit.get` |
 
-### 模型与技术运营（58）
+### 模型与技术运营（61）
 
 | 任务 | 方法 |
 | --- | --- |
 | 外部数据同步，分别管理 Bifrost 和 models.dev <!-- M016-M020 --> | `source.list` · `source.sync` · `source.setInterval` · `directory.list` · `directory.get` |
 | 查询和配置供应商连接、更新密钥、发现模型、实际验证 <!-- M021-M026 --> | `supplier.list` · `supplier.get` · `supplier.create` · `supplier.update` · `supplier.discover` · `supplier.verify` |
+| 按真实请求查看供应商质量 <!-- M175-M175 --> | `report.supplierQuality` |
 | 核对并删除连接和关联资源 <!-- M027-M028 --> | `supplier.previewDelete` · `supplier.delete` |
 | 供应商模型及能力 <!-- M029-M032 --> | `supplierModel.list` · `supplierModel.get` · `supplierModel.save` · `supplierModel.batchSave` |
 | 分组、原名和翻译 <!-- M033-M038 --> | `group.list` · `group.get` · `group.create` · `group.rename` · `group.updateNames` · `group.batchUpdateNames` |
 | 模型池、分组归属、转发方式及简介 <!-- M039-M046 --> | `pool.list` · `pool.get` · `pool.create` · `pool.update` · `pool.copy` · `pool.delete` · `pool.updateDescriptions` · `pool.batchUpdateDescriptions` |
+| 模型池名称和简介译文 <!-- M173-M174 --> | `pool.updateContent` · `pool.batchUpdateContent` |
 | 公开模型、能力、启停、归档和恢复 <!-- M047-M053 --> | `model.list` · `model.get` · `model.batchCreate` · `model.update` · `model.setEnabled` · `model.archive` · `model.restore` |
 | 路由、策略及可用性 <!-- M054-M058 --> | `route.list` · `route.get` · `route.save` · `model.check` · `pool.check` |
 | 调用价格、模板、上下文档位及倍率 <!-- M059-M063 --> | `price.list` · `price.get` · `price.setPoolMultiplier` · `price.setModel` · `price.followPool` |

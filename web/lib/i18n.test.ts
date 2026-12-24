@@ -28,13 +28,21 @@ describe("seven-language presentation contract", () => {
   it.each([
     ["ru-RU", "en-US,en;q=0.9", "ru"], ["ja", "ru;q=1", "ja"],
     ["invalid", "fr;q=1,ru-RU;q=0.8,en;q=0.3", "ru"], [undefined, "ja-JP;q=0.9,zh;q=0.2", "ja"],
-    ["", "en;q=0,ru;q=NaN,ja;q=3", "zh"], ["", "ru;q=0.8,en;q=0.8", "ru"],
-    ["zh-Hant", "en", "zh"], ["fr", "de,*", "zh"],
+    ["", "en;q=0,ru;q=NaN,ja;q=3", "en"], ["", "ru;q=0.8,en;q=0.8", "ru"],
+    ["zh-Hant", "en", "zh"], ["fr", "de,*", "en"],
     ["hi-IN", "en", "hi"], ["MS_my", "th", "ms"], ["th-TH", "hi", "th"],
     [undefined, "hi-IN;q=0.9,ms-MY;q=0.8,th-TH;q=0.7", "hi"],
     ["invalid", "ms;q=0.6,th;q=0.9,en;q=0.3", "th"],
   ])("negotiates cookie %s and header %s as %s", (cookie, header, want) => {
     expect(resolveLocale(cookie, header)).toBe(want);
+  });
+  it("uses location only after explicit and browser preferences, then English", () => {
+    expect(resolveLocale("en", "zh", "JP")).toBe("en");
+    expect(resolveLocale("", "fr-FR,ru;q=0.4", "JP")).toBe("ru");
+    expect(resolveLocale("", "fr-FR", "JP")).toBe("ja");
+    expect(resolveLocale("", "", "MY")).toBe("ms");
+    expect(resolveLocale("", "", "XX")).toBe("en");
+    expect(resolveLocale()).toBe("en");
   });
   it("rejects unsupported or malformed cookie language names", () => {
     expect(normalizeLocale("ru; Path=/")).toBeUndefined();

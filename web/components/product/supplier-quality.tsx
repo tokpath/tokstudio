@@ -1,5 +1,6 @@
 "use client";
 
+import { recordedPoolName } from "@/lib/pool-text";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, RefreshCw, Search } from "lucide-react";
@@ -99,7 +100,7 @@ function QualityTable({report,fallback}:{report?:{rows:Row[];from:string;to:stri
   const visible = rows.filter(r=>
     (!model || r.model_name===model) && (!supplier.id || r.connection_id===supplier.id) &&
     (!capability || r.operation===capability) && (!mode || r.streaming===(mode==="stream")) &&
-    (!query || [connection(r,t),r.model_name,r.pool_name,r.upstream_model].some(s=>s.toLowerCase().includes(query)))
+    (!query || [connection(r,t),r.model_name,r.pool_name,recordedPoolName(r,locale),r.upstream_model].some(s=>s.toLowerCase().includes(query)))
   ).sort((a,b)=>compare(a,b,sort.metric,sort.asc));
   const last = Math.max(0,Math.ceil(visible.length/pageSize)-1);
   const current = Math.min(last,page);
@@ -162,7 +163,7 @@ function QualityTable({report,fallback}:{report?:{rows:Row[];from:string;to:stri
               title={t("比较同名模型")} onClick={()=>{setSearch("");setSupplier({id:"",name:""});filter(setModel,r.model_name);}}>
               {r.model_name}
             </button>
-            <p className="mt-1 text-xs text-ink-secondary">{[r.pool_name,operation(r,t)].filter(Boolean).join(" · ")}</p>
+            <p className="mt-1 text-xs text-ink-secondary">{[recordedPoolName(r,locale),operation(r,t)].filter(Boolean).join(" · ")}</p>
           </div>},
           {label:"样本量",align:"right",sort:order("attempts"),cell:r=><>
             {breakdown(n(r.attempts),r.attempts<10?t("样本少"):"")}
@@ -208,7 +209,7 @@ function QualityDetail({row:r,close,returnFocus}:{row:Row;close:()=>void;returnF
   ];
   const sample = (value:string,count:number) => count ? <>{value}<span className="ml-2 text-xs text-ink-secondary">{t("{count} 次",{count:n(count)})}</span></> : "—";
   const success = (ok:number,all:number) => all ? rate(ok/all)+" · "+n(ok)+" / "+n(all) : "—";
-  return <CustomerDrawer title={connection(r,t)} description={[r.pool_name,r.model_name,operation(r,t)].filter(Boolean).join(" · ")}
+  return <CustomerDrawer title={connection(r,t)} description={[recordedPoolName(r,locale),r.model_name,operation(r,t)].filter(Boolean).join(" · ")}
     close={close} closeLabel={t("关闭详情")} returnFocus={returnFocus}>
     <dl className="divide-y divide-hairline">
       <Pair label="供应商模型">{r.upstream_model||"—"}</Pair>

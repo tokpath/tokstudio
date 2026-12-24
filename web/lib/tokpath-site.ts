@@ -11,7 +11,6 @@ export const tokPath = {
   uen:"201937541Z",
   address:"160 ROBINSON ROAD, #19-10, SINGAPORE BUSINESS FEDERATION CENTER, SINGAPORE 068914",
   telegram:"@Niubill99",
-  telegramURL:"https://t.me/Niubill99",
   effective:"2026-12-24",
 } as const;
 

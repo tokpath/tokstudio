@@ -58,7 +58,7 @@ func (a *Application) authRouteAllowed(c *gin.Context) bool {
 		return false
 	case "/v1/auth/login":
 		return a.emergencyAllowed(c)
-	case "/v1/auth/me", "/v1/auth/logout":
+	case "/v1/auth/me", "/v1/auth/logout", "/v1/auth/locale":
 		return true
 	}
 	return !strings.HasPrefix(path, "/v1/auth/")

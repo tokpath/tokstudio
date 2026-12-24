@@ -129,5 +129,18 @@
     "output": {"type":"object","properties":{},"additionalProperties":true},
     "example": {"method":"export.download","params":{"export_id":"00000000-0000-4000-8000-000000000101"}},
     "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable","object_store_unavailable"]
+  },
+  {
+    "id": "M175",
+    "method": "report.supplierQuality",
+    "mode": "read",
+    "scope": "platform",
+    "permission": "catalog.manage",
+    "path": "providers",
+    "summary": "按供应商连接、路由、模型、能力和流式模式汇总真实上游尝试的结果、延迟、速率和计量质量，无额外模型调用。",
+    "input": {"type":"object","properties":{"period":{"type":"string","enum":["24h","7d","30d"],"default":"7d"}},"additionalProperties":false},
+    "output": {"type":"object","properties":{"from":{"type":"string","format":"date-time"},"to":{"type":"string","format":"date-time"},"rows":{"type":"array","items":{"type":"object","properties":{"route_id":{"type":"string"},"connection_id":{"type":"string"},"connection_name":{"type":"string"},"upstream_model":{"type":"string"},"pool_name":{"type":"string"},"model_name":{"type":"string"},"operation":{"type":"string"},"streaming":{"type":"boolean"},"attempts":{"type":"integer"},"succeeded":{"type":"integer"},"retries":{"type":"integer"},"retry_succeeded":{"type":"integer"},"timeouts":{"type":"integer"},"limited":{"type":"integer"},"access_errors":{"type":"integer"},"rejections":{"type":"integer"},"server_errors":{"type":"integer"},"local_errors":{"type":"integer"},"cancelled":{"type":"integer"},"other_errors":{"type":"integer"},"estimated":{"type":"integer"},"partial":{"type":"integer"},"unmetered":{"type":"integer"},"duration_samples":{"type":"integer"},"duration_p50_ms":{"type":["number","null"],"description":"毫秒，无样本时为 null。"},"duration_p95_ms":{"type":["number","null"],"description":"毫秒，无样本时为 null。"},"first_samples":{"type":"integer"},"first_p50_ms":{"type":["number","null"],"description":"毫秒，无样本时为 null。"},"first_p95_ms":{"type":["number","null"],"description":"毫秒，无样本时为 null。"},"rate_samples":{"type":"integer"},"effective_tps":{"type":["number","null"],"description":"每秒输出 Token 数，无样本时为 null。"},"stream_samples":{"type":"integer"},"stream_tps":{"type":["number","null"],"description":"每秒输出 Token 数，无样本时为 null。"},"pool_names":{"type":"object","additionalProperties":{"type":"string"},"description":"按语言保存的模型池展示名。池的身份以 pool_id 为准。"}},"additionalProperties":true}}},"additionalProperties":true},
+    "example": {"method":"report.supplierQuality","params":{"period":"7d"}},
+    "errors": ["invalid_params","invalid_admin_key","forbidden","not_found","rate_limited","temporary_storage_unavailable","range_too_large"]
   }
 ]

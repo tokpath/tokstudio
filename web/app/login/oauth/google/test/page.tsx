@@ -1,4 +1,5 @@
 "use client";
+import { AuthLoading } from "@/components/i18n";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -27,5 +28,5 @@ function TestStart() {
 }
 
 export default function Page() {
-  return <Suspense fallback={<p className="p-8">正在加载…</p>}><TestStart /></Suspense>;
+  return <Suspense fallback={<AuthLoading/>}><TestStart /></Suspense>;
 }

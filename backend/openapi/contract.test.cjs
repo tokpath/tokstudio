@@ -600,6 +600,14 @@ test('integration guides exercise every management method and explain the same s
   }
 });
 
+test('Gemini native image inputs match the synchronous catalog and remain distinct from text SSE', () => {
+  const body = method => document.paths['/v1beta/models/{model}:'+method].post.requestBody.content['application/json'].schema.properties;
+  const sync = body('generateContent');
+  assert.ok(sync.contents.items.properties.parts.items.properties.inlineData.properties.data);
+  assert.ok(sync.generationConfig.properties.responseModalities.items.enum.includes('IMAGE'));
+  assert.deepEqual(body('streamGenerateContent').generationConfig.properties.responseModalities.items.enum, ['TEXT']);
+});
+
 test('every operations credential grant maps to one real method and its runtime schema', () => {
   const post = document.paths['/admin/v1'].post;
   const content = post.requestBody.content;
@@ -609,7 +617,7 @@ test('every operations credential grant maps to one real method and its runtime 
   const json = content['application/json'].schema.oneOf.map(resolve);
   const multi = content['multipart/form-data'].schema.properties.request.oneOf.map(resolve);
   const operations = new Map([...json, ...multi].map(entry => [entry.title, entry]));
-  assert.equal(operations.size, 164);
+  assert.equal(operations.size, 167);
   assert.equal(json.length + multi.length, operations.size + 1);
   assert.ok(multi.some(m => m.title === 'supply.register'));
   const grantable = document.components.schemas.OperationCredential.properties.methods.items.enum;
@@ -634,6 +642,28 @@ test('every operations credential grant maps to one real method and its runtime 
     assert.equal(op['x-version-source'], m.version_source);
     if (m.mode !== 'download') assert.deepEqual(resolve(op['x-result']), {title: m.method, ...m.output});
   }
+  // The distributable operator Skill must refer to actual grantable methods.
+  const skill = path.join(root, 'skills/tokpath-operations');
+  const instructions = ['SKILL.md','references/operations.md','references/translations.md']
+    .map(file => fs.readFileSync(path.join(skill, file), 'utf8')).join('\n');
+  for (const [,name] of instructions.matchAll(/`([A-Za-z]+\.[A-Za-z]+)`/g)) {
+    if (!['operator.id','error.code','plan.digest'].includes(name)) assert.ok(operations.has(name), name);
+  }
+  const sample = JSON.parse(instructions.match(/```json\n([\s\S]*?)\n```/)[1]);
+  assert.equal(sample.method, 'pool.batchUpdateContent');
+  const params = operations.get(sample.method).properties.params.properties;
+  for (const field of Object.keys(sample.params)) assert.ok(Object.hasOwn(params, field), field);
+  for (const field of Object.keys(sample.params.items[0])) assert.ok(Object.hasOwn(params.items.items.properties, field), field);
+  for(const method of ['pool.updateContent','pool.batchUpdateContent','report.supplierQuality']) {
+    assert.equal(operations.get(method)['x-scope'], 'platform');
+    assert.equal(operations.get(method)['x-permission'], 'catalog.manage');
+  }
+  const inputs = method => operations.get(method).properties.params.properties;
+  assert.ok(inputs('pool.updateContent').names);
+  assert.ok(!inputs('pool.updateDescriptions').names);
+  assert.ok(!inputs('sales.save').methods.items.properties.api_secret);
+  const order = resolve(operations.get('order.get')['x-result']).properties.order.properties;
+  assert.ok(order.payer_fee && order.kvoucher.properties.gross);
   assert.deepEqual(operations.get('supplier.verify')['x-paid'], true);
   assert.ok(post.responses['200'].content['text/csv']);
   assert.ok(post.responses['200'].content['application/pdf']);

@@ -216,6 +216,11 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .th-content-tabs .th-task-tabs { @apply flex flex-wrap items-center gap-1 border-b border-hairline bg-canvas-raised px-3 py-2; }
   .th-content-tabs .th-task-tabs a { @apply rounded-md px-2 py-1.5 text-[13px] text-ink-secondary hover:bg-canvas; }
   .th-content-tabs .th-task-tabs a[aria-current=page] { @apply bg-brand-soft font-semibold text-brand-emphasis; }
+  @media (max-width:1023px) {
+    .th-sidebar .th-task-tabs { @apply ml-5 grid border-l border-hairline pl-2; }
+    .th-sidebar .th-task-tabs a { @apply flex min-h-11 items-center rounded-md px-3 text-sm text-ink-secondary; }
+    .th-sidebar .th-task-tabs a[aria-current=page] { @apply bg-brand-soft font-semibold text-brand-emphasis; }
+  }
   @media (min-width:1024px) {
     .th-app-header .th-topbar { max-width:none; min-height:63px; gap:8px; padding:0 22px 0 0; }
     .th-app-header .th-wordmark { @apply mr-4 h-[63px] shrink-0 border-r border-hairline px-6; width:var(--rail-width); }

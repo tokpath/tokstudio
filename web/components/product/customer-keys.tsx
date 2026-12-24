@@ -1,4 +1,5 @@
 "use client";
+import { recordedPoolName, poolText } from "@/lib/pool-text";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
@@ -38,7 +39,7 @@ export function keyAvailable(key:APIKey,account?:string){
 }
 
 export function CustomerKeys() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { session, context } = useProduct();
   const baseURL = session?.kind === "customer" ? session.brand.api_base_url : context?.brand.api_base_url;
   const params=useSearchParams();
@@ -60,7 +61,7 @@ export function CustomerKeys() {
   const keys=data.data?.items??[];
   useDrawerScroll(!!data.data);
   const editing=editor==="new"?null:keys.find(k=>k.id===editor&&canChange(k));
-  const poolNames = new Map(pools.data?.items.map(pool => [pool.id, pool.name]));
+  const poolNames = new Map(pools.data?.items.map(pool => [pool.id, poolText(pool, locale).name]));
   function openEditor(key: APIKey | null, trigger: HTMLButtonElement) {
     editorTrigger.current = trigger;
     setEditor(key?.id||"new");
@@ -85,7 +86,7 @@ export function CustomerKeys() {
           <div className="mt-1 flex items-center gap-1 font-mono text-xs text-ink-mute"><span>{k.prefix}…</span>{canChange(k)&&<KeyCopy key={k.version} keyID={k.id}/>}</div>
         </div>},
         {label:"模型池与范围",cell:k=><div className="min-w-28 max-w-64 break-words">
-          <div className="font-medium">{k.pool_name||poolNames.get(k.pool_id||defaultModelPoolID)||"—"}</div>
+          <div className="font-medium">{poolNames.get(k.pool_id||defaultModelPoolID)||recordedPoolName(k,locale)||"—"}</div>
           <details className="mt-1 text-xs text-ink-secondary">
             <summary className="cursor-pointer py-1">{k.model_ids===null?t("池内全部可用模型"):k.model_ids.length?t("已限定 {count} 个模型",{count:k.model_ids.length}):t("未允许任何模型")}</summary>
             {!!k.model_ids?.length&&<div className="break-all leading-6">{k.model_ids.join(", ")}</div>}
@@ -212,7 +213,7 @@ export function KeyEditor({ item, existing = item, close, initialModelIDs, initi
       <fieldset disabled={command.busy || command.unresolved} className="space-y-5">
         {existing ? <div>
           <p className="mb-1 text-xs text-ink-mute">{t("模型池")}</p>
-          <CustomerPoolSummary name={existing.pool_name || selectedPool?.name || t("模型池暂不可用")} description={selectedPool?.description} descriptions={selectedPool?.descriptions} group_name={selectedPool?.group_name} group_names={selectedPool?.group_names} />
+          <CustomerPoolSummary names={selectedPool?.names??existing.pool_names} name={existing.pool_name || selectedPool?.name || t("模型池暂不可用")} description={selectedPool?.description} descriptions={selectedPool?.descriptions} group_name={selectedPool?.group_name} group_names={selectedPool?.group_names} />
         </div> : pools.isPending ? <Loading /> : pools.isError ? <ErrorPanel error={pools.error} retry={() => void pools.refetch()} compact /> :
           !choices.length ? <Notice>{t("暂无可选择的模型池")}</Notice> : <>
             {chosenPoolID && !selectedPool && <Notice>{t("模型池暂不可用")}</Notice>}

@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { I18nProvider, LanguageControl } from "./i18n";
+import { useEffect, StrictMode } from "react";
+import { I18nProvider, LanguageControl, useI18n } from "./i18n";
 import { Heading, Money, When } from "./product/shared";
 import { request } from "@/lib/api-client";
 import { CommandResultSchema } from "@/lib/contracts";
 import { localeTags, translate } from "@/lib/i18n";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); document.cookie = "NEXT_LOCALE=; Max-Age=0; Path=/"; document.documentElement.lang = "zh-CN"; });
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); document.cookie = "NEXT_LOCALE=; Max-Age=0; Path=/"; document.documentElement.lang = "zh-CN"; });
 it("preserves a brand name that happens to match system copy", () => {
   render(<I18nProvider initialLocale="en"><Heading eyebrow="客户" title="模型与价格" /></I18nProvider>);
   expect(screen.getByText("客户")).toBeTruthy();
@@ -30,4 +31,29 @@ it("persists language, preserves field identity, and sends it without changing a
     expect((options.headers as Headers).get("Accept-Language")).toBe(locale);
     expect((options.headers as Headers).get("Idempotency-Key")).toBe("same-key"); expect(options.body).toBe(JSON.stringify(original));
   }
+});
+
+it("prefers an account on another device but never saves inferred locale or resets a form", async () => {
+  const save = vi.fn(async () => {});
+  function Account({id}:{id:string}) {
+    const { bindAccount } = useI18n();
+    useEffect(() => bindAccount?.(id, id === "staff" ? "ja" : undefined, save), [bindAccount,id]);
+    return <><LanguageControl/><input defaultValue="draft" /></>;
+  }
+  const app = (id:string) => <StrictMode><I18nProvider initialLocale="th"><Account id={id}/></I18nProvider></StrictMode>;
+  const view = render(app("staff"));
+  const field = screen.getByRole("textbox");
+  const selector = screen.getByTestId("language-selector") as HTMLSelectElement;
+  expect(selector.value).toBe("ja");
+  expect(selector.options).toHaveLength(7);
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.change(selector, {target:{value:"ms"}});
+  await waitFor(() => expect(save).toHaveBeenCalledWith("ms"));
+  view.rerender(app(""));
+  fireEvent.change(selector, {target:{value:"ru"}});
+  expect(save).toHaveBeenCalledTimes(1);
+  view.rerender(app("staff"));
+  await waitFor(() => expect(save).toHaveBeenLastCalledWith("ru"));
+  expect(screen.getByRole("textbox")).toBe(field);
+  expect(selector.value).toBe("ru");
 });

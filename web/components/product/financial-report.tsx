@@ -1,4 +1,5 @@
 "use client";
+import { recordedPoolName } from "@/lib/pool-text";
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -34,7 +35,7 @@ function validRange(from?:string|null,to?:string|null):ReportRange|undefined{
 }
 
 export function FinancialReportScreen({operatorID}:{operatorID:string}) {
-  const {t}=useI18n();
+  const {t,locale}=useI18n();
   const {session}=useProduct();
   const workspace=session?.kind==="staff"?session.workspaces.find(w=>w.operator.id===operatorID):undefined;
   const params=useSearchParams();
@@ -103,7 +104,7 @@ export function FinancialReportScreen({operatorID}:{operatorID:string}) {
         </div>}
       {selected&&<CustomerDrawer title={detail?.name||model?.model_name||(movement&&t(cashLabels[movement.kind]))||t("详情")} close={()=>select()}>
         {detail?<PerformanceSummary row={detail} change={change}/>:movement?<MovementDetail row={movement} name={names.get(movement.operator_id)||""} base={base} own={operatorID===movement.operator_id} can={key=>canReadResource(workspace,key)}/>:model?
-          <><p className="mb-4 text-sm text-ink-secondary">{names.get(model.operator_id)} · {model.pool_name} · {model.model_name}</p><CallDetails row={model}/></>:<Empty title={t("未找到记录")}/>}
+          <><p className="mb-4 text-sm text-ink-secondary">{names.get(model.operator_id)} · {recordedPoolName(model,locale)} · {model.model_name}</p>{model.operator_id===operatorID&&canReadResource(workspace,"calls")&&<Link className="mb-4 inline-block text-sm text-brand-emphasis hover:underline" href={base+"/calls?"+new URLSearchParams({...range,model:model.model_id,pool:model.pool_id})}>{t("调用记录")}</Link>}<CallDetails row={model}/></>:<Empty title={t("未找到记录")}/>}
       </CustomerDrawer>}
     </>}
   </>;
@@ -194,11 +195,11 @@ function CallDetails({row:r}:{row:PerformanceRow|ModelRow}){
 }
 
 function ModelTable({report,names,filter,change,select}:DetailTable){
-  const {t}=useI18n();
+  const {t,locale}=useI18n();
   const [q,setQ]=useState("");
-  const pools=new Map(report.models.map(m=>[m.pool_id,m.pool_name]));
-  const models=new Map(report.models.map(m=>[m.model_id,[m.pool_name,m.model_name].filter(Boolean).join(" · ")]));
-  const rows=report.models.filter(m=>[m.pool_name,m.model_name,names.get(m.operator_id)].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
+  const pools=new Map(report.models.map(m=>[m.pool_id,recordedPoolName(m,locale)]));
+  const models=new Map(report.models.map(m=>[m.model_id,[recordedPoolName(m,locale),m.model_name].filter(Boolean).join(" · ")]));
+  const rows=report.models.filter(m=>[m.pool_name,recordedPoolName(m,locale),m.model_name,names.get(m.operator_id)].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
   return <Card>
     <div className="mb-4 grid gap-3 md:grid-cols-3">
       <select className={fieldClass} aria-label={t("模型池")} value={filter.pool_id||""} onChange={e=>change({pool_id:e.target.value,model_id:""})}><option value="">{t("全部模型池")}</option>{Array.from(pools).map(([id,name])=>id&&<option key={id} value={id}>{name||id}</option>)}</select>
@@ -206,7 +207,7 @@ function ModelTable({report,names,filter,change,select}:DetailTable){
       <Input type="search" placeholder={t("搜索经营方、模型或池")} aria-label={t("搜索经营方、模型或池")} value={q} onChange={e=>setQ(e.target.value)}/>
     </div>
     <Table rows={rows} getID={modelKey} emptyTitle={t("暂无调用记录")} columns={[
-      {label:"模型 / 模型池",cell:v=><button onClick={()=>select(modelKey(v))} className="text-left text-brand-emphasis hover:underline">{v.model_name}<span className="block text-xs text-ink-secondary">{v.pool_name||t("历史未记录")}</span></button>},
+      {label:"模型 / 模型池",cell:v=><button onClick={()=>select(modelKey(v))} className="text-left text-brand-emphasis hover:underline">{v.model_name}<span className="block text-xs text-ink-secondary">{recordedPoolName(v,locale)||t("历史未记录")}</span></button>},
       {label:"经营方",cell:v=>names.get(v.operator_id)},
       {label:"受理请求",align:"right",cell:v=>v.requests},
       {label:"成功率",align:"right",cell:v=>v.success_rate===null?t("暂无数据"):rate(v.success_rate)},

@@ -1,5 +1,6 @@
 "use client";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useId } from "react";
+import { CopyButton } from "@/components/product/customer-ui";
 import Link from "next/link";
 import { Send } from "lucide-react";
 import { useI18n } from "@/components/i18n";
@@ -7,14 +8,27 @@ import { notices, tokPath } from "@/lib/tokpath-site";
 
 export const TokPathSite=createContext(false);
 
-export function TelegramSupport({compact=false}:{compact?:boolean}) {
+export function TelegramSupport({sidebar=false}:{sidebar?:boolean}) {
   const {t}=useI18n();
+  const id=useId();
   if(!useContext(TokPathSite))return null;
-  return <a href={tokPath.telegramURL} target="_blank" rel="noopener noreferrer"
-    className="inline-flex shrink-0 items-center gap-1.5 font-medium text-brand-emphasis hover:underline"
-    title={"Telegram "+tokPath.telegram} aria-label={t("Telegram 客服")+" "+tokPath.telegram}>
-    <Send size={15} aria-hidden/>{compact?<span className="hidden lg:inline">{t("客服")}</span>:<>{"Telegram "+tokPath.telegram}</>}
-  </a>;
+  const account=<span className="inline-flex items-center gap-1.5">
+    <span className="select-all font-medium text-ink">{tokPath.telegram}</span>
+    <CopyButton value={tokPath.telegram} iconOnly/>
+  </span>;
+  if(!sidebar)return <span className="inline-flex flex-wrap items-center gap-1.5">
+    <Send size={15} aria-hidden/>{t("Telegram 客服")} {account}
+  </span>;
+  return <>
+    <button type="button" popoverTarget={id} className="th-nav-item w-full text-left"
+      aria-label={t("Telegram 客服")} title={t("Telegram 客服")}>
+      <Send size={17} aria-hidden/><span className="th-side-label">{t("客服")}</span>
+    </button>
+    <div popover="auto" id={id} className="fixed inset-x-3 bottom-4 top-auto mx-auto max-w-[calc(100vw-1.5rem)] rounded-xl border border-hairline bg-canvas-raised px-5 py-3 text-sm text-ink shadow-lg lg:bottom-16 lg:left-3 lg:right-auto lg:m-0">
+      <div className="mb-1 text-xs text-ink-secondary">{t("Telegram 客服")}</div>
+      {account}
+    </div>
+  </>;
 }
 
 export function KVoucherCollector() {

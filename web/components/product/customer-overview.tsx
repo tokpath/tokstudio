@@ -1,4 +1,5 @@
 "use client";
+import { recordedPoolName } from "@/lib/pool-text";
 import { useI18n } from "@/components/i18n";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -15,7 +16,7 @@ import { CopyButton } from "./customer-ui";
 import { dayRange, dayValue, statementPage } from "./customer-statement";
 
 export function CustomerOverview() {
-  const {t}=useI18n();
+  const {t,locale}=useI18n();
   const {session,context}=useProduct();
   const credits=useCredits();
   const keys=useQuery(customerKeyList(session));
@@ -71,7 +72,7 @@ export function CustomerOverview() {
           </Empty>:
           calls.data.items.map(row=><Link key={row.id} href={`/workspace/requests?record=${encodeURIComponent(row.id)}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-hairline px-5 py-3 text-sm last:border-0 hover:bg-canvas sm:grid-cols-[minmax(0,1.25fr)_auto_minmax(0,1fr)]">
             <div className="min-w-0"><p className="truncate font-medium" title={row.model_id}>{row.model_id}</p>
-            <p className="mt-1 truncate text-xs text-ink-secondary">{[row.pool_name,row.key_name].filter(Boolean).join(" · ")}</p></div>
+            <p className="mt-1 truncate text-xs text-ink-secondary">{[recordedPoolName(row,locale),row.key_name].filter(Boolean).join(" · ")}</p></div>
             <Status value={row.status}/>
             <div className="col-span-2 flex flex-wrap items-center justify-between gap-1 text-right sm:col-span-1 sm:block">
               <Money value={row.net_charged_atg??row.charged_atg}/><p className="text-xs text-ink-secondary sm:mt-1"><When value={row.created_at}/></p>

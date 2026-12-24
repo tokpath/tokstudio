@@ -42,6 +42,7 @@ var credentialNameSchema string
 //go:embed commerce_schema_17_model_archive.sql
 //go:embed commerce_schema_18_gateway.sql
 //go:embed commerce_schema_19_model_group_text.sql
+//go:embed commerce_schema_20_pool_names.sql
 var commerceMigrationFS embed.FS
 
 //go:embed commerce_schema_03_supplier_models.sql
@@ -95,10 +96,13 @@ var gatewaySchema string
 //go:embed commerce_schema_19_model_group_text.sql
 var groupTextSchema string
 
+//go:embed commerce_schema_20_pool_names.sql
+var poolNamesSchema string
+
 func CommerceMigrations() (string, fs.FS) { return "catalog_v2", commerceMigrationFS }
 
 func CommerceSchema() string {
-	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema + "\n" + publicModelArchiveSchema + "\n" + gatewaySchema + "\n" + groupTextSchema
+	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema + "\n" + publicModelArchiveSchema + "\n" + gatewaySchema + "\n" + groupTextSchema + "\n" + poolNamesSchema
 }
 
 var ErrCatalogForbidden = errors.New("catalog action outside operator authority")

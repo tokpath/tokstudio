@@ -1,7 +1,7 @@
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { PolicyDocument } from "@/components/legal/document";
-import { localeCookie, resolveLocale } from "@/lib/i18n";
+import { requestLocale } from "@/lib/request-locale";
 import { catalogText } from "@/lib/i18n-catalogs";
 import { isTokPathStore, notices, type NoticeName } from "@/lib/tokpath-site";
 
@@ -15,7 +15,7 @@ async function pageName({params}:Props) {
 
 export async function generateMetadata(props:Props) {
   const name=await pageName(props);
-  const locale=resolveLocale((await cookies()).get(localeCookie)?.value,(await headers()).get("accept-language")||"");
+  const locale=await requestLocale();
   return {title:catalogText(locale,notices[name])+" · TokPath"};
 }
 

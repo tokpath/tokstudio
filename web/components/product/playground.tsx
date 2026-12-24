@@ -1,5 +1,6 @@
 "use client";
 
+import { recordedPoolName } from "@/lib/pool-text";
 import { useI18n } from "@/components/i18n";
 import { APIError, newActionKey, request } from "@/lib/api-client";
 import { PlaygroundResultSchema, RequestSchema, type Model, type PlaygroundResult, type Session } from "@/lib/contracts";
@@ -104,7 +105,7 @@ export function Playground() {
 }
 
 function PlaygroundExperience({ storageKey, session }: { storageKey: string; session: Extract<Session, { kind: "customer" }> }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const cache = useQueryClient();
   const [modelID, setModelID] = useState("");
   const [keyID, setKeyID] = useState("");
@@ -285,7 +286,7 @@ function PlaygroundExperience({ storageKey, session }: { storageKey: string; ses
               <select className={selectClass} required aria-describedby="playground-key-help" value={selectedKeyID || keyID} onChange={event => selectKey(event.target.value)} disabled={keys.isFetching || keys.isError || !activeKeys.length}>
                 <option value="">{t("选择 API Key")}</option>
                 {keyID && !selectedKey && <option value={keyID} disabled>{keys.data?.find(key => key.id === keyID)?.name || t("原先选择的 Key")}</option>}
-                {activeKeys.map(key => <option key={key.id} value={key.id}>{[key.name, key.pool_name, key.prefix ? `${key.prefix}…` : ""].filter(Boolean).join(" · ")}</option>)}
+                {activeKeys.map(key => <option key={key.id} value={key.id}>{[key.name, recordedPoolName(key,locale), key.prefix ? `${key.prefix}…` : ""].filter(Boolean).join(" · ")}</option>)}
               </select>
             </label>
             <p id="playground-key-help" className="text-xs leading-6 text-ink-mute">{t("体验使用所选 Key 的模型权限、预算、频率和并发限制。费用计入该 Key。")}</p>

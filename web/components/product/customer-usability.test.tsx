@@ -138,7 +138,7 @@ it("queries all request records by status and resets the cursor when the search 
   expect(queries().at(-1)?.has("cursor")).toBe(false);
   expect(queries().filter(q=>q.has("status"))).toHaveLength(1);
   expect(screen.queryByRole("button",{name:"上一页"})).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"重置",exact:true}));
+  fireEvent.click(screen.getByRole("button",{name:"重置筛选",exact:true}));
   fireEvent.popState(window);
   expect((screen.getByLabelText("调用状态") as HTMLSelectElement).value).toBe("");
 });

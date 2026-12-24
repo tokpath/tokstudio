@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/tokpath/tokstudio/backend/internal/payments"
 )
 
@@ -150,5 +151,26 @@ func TestKVoucherStorefrontHTTP(t *testing.T) {
 	f.login(t, "staff", "owner@example.test", "owner-password-test")
 	if view(store)["payment_status"] != "paid" || request("GET", store+"inventory", nil)["available"] != "900" {
 		t.Fatal("merchant balance")
+	}
+	// An operations key may keep an existing method enabled without receiving
+	// credentials, form data or access to merchant configuration.
+	ops := f.issueOps(t, op, "sales.get", "sales.save", "order.get", "order.list")
+	sales := ops.ok(t, "sales.get", nil)
+	edit := gin.H{"expected_version": sales["version"], "tiers": sales["tiers"], "currencies": sales["currencies"], "methods": sales["methods"], "withdrawal_minimum": sales["withdrawal_minimum"], "dry_run": true}
+	ops.ok(t, "sales.save", edit)
+	edit["api_secret"] = "disallowed"
+	ops.call(t, "sales.save", edit, 400)
+	list := ops.ok(t, "order.list", gin.H{"order_id": id})
+	detail := ops.ok(t, "order.get", gin.H{"order_id": id})["order"].(map[string]any)
+	for _, row := range []map[string]any{opsFind(t, list, "id", id), detail} {
+		if row["payer_fee"] != "0.1" || row["amount"] != "4" || row["kvoucher"].(map[string]any)["gross"] != "4.1" || row["receipts"] != nil {
+			t.Fatal("invalid public checkout summary")
+		}
+	}
+	raw, _ := json.Marshal([]any{sales, detail, list})
+	for _, value := range []string{"fixture-merchant", "cart-private", "ref-private", "signature", "api_key", "api_secret", "hook_secret"} {
+		if strings.Contains(string(raw), value) {
+			t.Fatal("private checkout field returned to operations client")
+		}
 	}
 }

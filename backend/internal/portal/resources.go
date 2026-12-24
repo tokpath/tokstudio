@@ -197,6 +197,7 @@ func (a *Application) operatorRoutes(r *gin.RouterGroup) {
 	r.GET("/customer-context/:id", a.customerContext)
 	r.POST("/marketing/customers/:id/kol-qualification", a.grantCustomerKOLQualification)
 	r.GET("/reports/financial", a.financialReport)
+	r.GET("/reports/calls", a.operatorCalls)
 	r.GET("/reports/supplier-quality", a.supplierQuality)
 	r.GET("/notifications/unread-count", a.staffUnreadNotifications)
 	r.GET("/notifications/notices", a.staffNotificationNotices)
@@ -222,7 +223,7 @@ func permissionFor(resource string) string {
 	switch resource {
 	case "overview", "reports":
 		return "reports.view"
-	case "customers":
+	case "customers", "calls":
 		return "customers.read"
 	case "orders", "pricing":
 		return "sales.manage"
@@ -297,7 +298,7 @@ func (a *Application) staffScope(c *gin.Context, resource string) (organization.
 
 	// Finance may inspect exact orders to allocate receipts, without receiving
 	// permission to publish products or force delivery. Writes still use sales.manage.
-	if e != nil && (resource == "orders" || resource == "procurement") && c.Request.Method == "GET" {
+	if e != nil && (resource == "orders" || resource == "procurement" || resource == "calls") && c.Request.Method == "GET" {
 		e = a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, "payments.manage")
 	}
 	if resource == "takeovers" && c.Request.Method == "GET" {

@@ -11,7 +11,7 @@ export function normalizeLocale(value?: string | null): Locale | undefined {
   return locales.find(locale => locale === language);
 }
 
-export function resolveLocale(cookie?: string | null, acceptLanguage = ""): Locale {
+export function resolveLocale(cookie?: string | null, acceptLanguage = "", country = ""): Locale {
   const explicit = normalizeLocale(cookie);
   if (explicit) return explicit;
   const preferences = acceptLanguage.split(",").map((item, index) => {
@@ -21,7 +21,16 @@ export function resolveLocale(cookie?: string | null, acceptLanguage = ""): Loca
     return { locale: normalizeLocale(tag), q, index };
   }).filter(item => item.locale && Number.isFinite(item.q) && item.q > 0 && item.q <= 1);
   preferences.sort((a, b) => b.q - a.q || a.index - b.index);
-  return preferences[0]?.locale || "zh";
+  if (preferences[0]?.locale) return preferences[0].locale;
+  switch (country.toUpperCase()) {
+    case "CN": case "HK": case "MO": case "TW": return "zh";
+    case "JP": return "ja";
+    case "RU": return "ru";
+    case "MY": case "BN": return "ms";
+    case "IN": return "hi";
+    case "TH": return "th";
+    default: return "en";
+  }
 }
 
 // Only explicitly marked system copy is translated. Entity names, prompts,

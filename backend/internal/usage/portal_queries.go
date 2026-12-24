@@ -59,9 +59,10 @@ func RequestCursor(r Request) string {
 }
 
 type RequestSummary struct {
-	Request  `gorm:"embedded"`
-	KeyName  *string
-	PoolName string
+	Request   `gorm:"embedded"`
+	KeyName   *string
+	PoolName  string
+	PoolNames map[string]string `gorm:"serializer:json" json:"pool_names,omitempty"`
 }
 
 type StatementFilter struct {
@@ -134,7 +135,7 @@ func (s *Service) CustomerStatement(ctx context.Context, f StatementFilter) ([]R
 		}
 	}
 	q = q.Select(`r.id,r.model_id,r.model_call_name,r.source,r.status,r.actual_atg,r.charged_atg,
- r.corrected_atg,r.corrected_charged_atg,r.estimate_atg,r.accepted_at,r.delivered_at,r.reason,k.name AS key_name,p.name AS pool_name`).
+ r.corrected_atg,r.corrected_charged_atg,r.estimate_atg,r.accepted_at,r.delivered_at,r.reason,k.name AS key_name,p.name AS pool_name,p.names AS pool_names`).
 		Joins("LEFT JOIN usage_keys k ON k.id=r.key_id AND k.customer_id=r.customer_id AND k.kind='api'").
 		Joins("LEFT JOIN tokenhub_model_pools p ON p.id=k.pool_id")
 	if f.Cursor != "" {

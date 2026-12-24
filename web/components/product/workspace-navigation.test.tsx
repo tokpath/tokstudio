@@ -49,6 +49,30 @@ it("nests the current task links in the expanded sidebar and keeps account and a
   expect(screen.queryByRole("navigation", { name: "模型服务内导航" })).toBeNull();
 });
 
+it.each(["customer", "platform", "oem", "channel"] as const)("toggles %s groups without leaving the current form", kind => {
+  const personal = kind === "customer";
+  state.session = personal ? customer : staff(["*"],kind);
+  state.path = personal ? "/workspace/orders" : "/manage/one/staff";
+  mount(personal ? undefined : "one", true);
+  const sidebar = within(screen.getByRole("navigation", { name: "工作台", exact:true }));
+  const group = sidebar.getByRole("button", { name: personal ? "资产" : "组织与设置" });
+  const other = sidebar.getByRole("button", { name: personal ? "模型服务" : "库存与收款", exact:true });
+  expect(group.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(group);
+  expect(group.getAttribute("aria-expanded")).toBe("false");
+  expect(group.dataset.active).toBe("true");
+  expect(sidebar.queryByRole("navigation")).toBeNull();
+  fireEvent.click(group);
+  fireEvent.click(other);
+  expect(group.getAttribute("aria-expanded")).toBe("false");
+  expect(other.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(other);
+  expect(sidebar.queryByRole("navigation")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(state.push).not.toHaveBeenCalled();
+  expect(state.prefetch).not.toHaveBeenCalled();
+});
+
 it("shows the unread count on the customer notification bell", async () => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith("/unread-count") ? { count: 12 } : {}), { status: String(input).endsWith("/unread-count") ? 200 : 500 })));
   state.session = customer; state.path = "/workspace/buy"; mount();
@@ -66,7 +90,11 @@ it("warms the authenticated pool list used by the customer model directory", asy
   vi.stubGlobal("fetch", fetch);
   const { cache } = mount();
   const navigation = screen.getByRole("navigation", { name: "工作台", exact: true });
-  const directory = within(navigation).getByRole("link", { name: "模型服务" });
+  const group = within(navigation).getByRole("button", { name: "模型服务" });
+  fireEvent.click(group);
+  expect(state.push).not.toHaveBeenCalled();
+  expect(state.prefetch).not.toHaveBeenCalled();
+  const directory = within(navigation).getByRole("link", { name: "模型广场" });
   fireEvent.mouseEnter(directory);
   fireEvent.focus(directory);
   await waitFor(() => expect(cache.getQueryData(customerModelPools(customer).queryKey)).toEqual(pools));
@@ -88,7 +116,7 @@ it("keeps operator notifications at the bottom of the sidebar, outside the setti
 it("presents notifications separately without unused settings tabs", () => {
   state.session = staff(["business-status.read", "staff.read", "notifications.read"]); state.path = "/manage/one/notifications"; mount("one");
   const business = screen.getByRole("navigation", { name: "工作台", exact: true });
-  const settings=within(business).getByRole("link",{name:"组织与设置"});
+  const settings=within(business).getByRole("button",{name:"组织与设置"});
   expect(settings.getAttribute("aria-current")).toBeNull();
   expect(settings.dataset.active).toBe("false");
   expect(within(screen.getByRole("navigation",{name:"工作台工具"})).getByRole("link",{name:"通知管理"}).getAttribute("aria-current")).toBe("page");
@@ -98,7 +126,7 @@ it("presents notifications separately without unused settings tabs", () => {
 it("keeps the selected task visible and gives every tab an address", () => {
   state.session = staff(["operators.read", "takeovers.read"]); state.path = "/manage/one/operators"; mount("one");
   const business = screen.getByRole("navigation", { name: "工作台", exact: true });
-  const group = within(business).getByRole("link", { name: "组织与设置" });
+  const group = within(business).getByRole("button", { name: "组织与设置" });
   const items = screen.getByRole("navigation", { name: "组织与设置内导航" });
   expect(within(items).getAllByRole("link").map(link => link.textContent)).toEqual(["下属经营方", "停业与接管"]);
   expect(group.getAttribute("aria-current")).toBe("location");

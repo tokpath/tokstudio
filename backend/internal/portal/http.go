@@ -355,6 +355,7 @@ func (a *Application) Router() *gin.Engine {
 	v.GET("/public/model-comparison", a.loadIdentity(false), a.modelComparison)
 
 	v.GET("/auth/me", a.loadIdentity(false), a.sessionResponse)
+	v.POST("/auth/locale", a.loadIdentity(true), a.requireCSRF, a.setDisplayLocale)
 	v.POST("/auth/casdoor/start", a.originGuard, a.casdoorStart)
 	v.GET("/auth/casdoor/callback", a.casdoorCallback)
 	v.GET("/auth/casdoor/finish", a.casdoorFinish)

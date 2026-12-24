@@ -1,5 +1,6 @@
 "use client";
 
+import { recordedPoolName } from "@/lib/pool-text";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n";
@@ -259,7 +260,7 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, o
   mayEdit: boolean; showModelName?: boolean;
   onBlockedChange: (blocked: boolean) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const path = `${operatorPath(operatorID)}/pricing?${new URLSearchParams({ model_id: modelID })}`;
   const queryKey = ["resource", path, viewer] as const;
   const cache = useQueryClient();
@@ -275,7 +276,7 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, o
   const row = data.data?.items.find(item => item.id === modelID);
   const modelName = showModelName && row && <div>
     <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{String(row.values.call_name || row.values.name || modelID)}</h3>
-    {typeof row.values.pool_name === "string" && row.values.pool_name && <p className="text-sm text-ink-secondary [overflow-wrap:anywhere]">{row.values.pool_name}</p>}
+    {typeof row.values.pool_name === "string" && row.values.pool_name && <p className="text-sm text-ink-secondary [overflow-wrap:anywhere]">{recordedPoolName({pool_name:row.values.pool_name, pool_names: row.values.pool_names as Record<string,string> | undefined}, locale)}</p>}
   </div>;
   const operation = mayEdit ? data.data?.operations.find(operation => operation.name === "model_pricing") : undefined;
   const books = row ? modelPriceBooks(row) : [];

@@ -66,12 +66,13 @@ type CallMetrics struct {
 	SuccessRate         *float64       `json:"success_rate" gorm:"-"`
 }
 type ModelPerformance struct {
-	OperatorID  string `json:"operator_id"`
-	PoolID      string `json:"pool_id"`
-	PoolName    string `json:"pool_name"`
-	ModelID     string `json:"model_id"`
-	ModelName   string `json:"model_name"`
-	Total       bool   `json:"-"`
+	OperatorID  string            `json:"operator_id"`
+	PoolID      string            `json:"pool_id"`
+	PoolName    string            `json:"pool_name"`
+	PoolNames   map[string]string `gorm:"serializer:json" json:"pool_names,omitempty"`
+	ModelID     string            `json:"model_id"`
+	ModelName   string            `json:"model_name"`
+	Total       bool              `json:"-"`
 	CallMetrics `gorm:"embedded"`
 }
 type Performance struct {
@@ -278,8 +279,8 @@ const callReport = `, calls AS(
  LEFT JOIN tokenhub_public_models m ON m.id=r.model_id
  WHERE r.operator_id IN(SELECT id FROM scope) AND r.accepted_at>=@start AND r.accepted_at<@end
  AND (@model = '' OR r.model_id=@model) AND (@pool = '' OR coalesce(nullif(k.pool_id,''),m.pool_id)=@pool)
-)
- SELECT c.operator_id,c.pool_id,c.model_id,min(c.model_name) model_name,min(p.name) pool_name,
+), metrics AS (
+ SELECT c.operator_id,c.pool_id,c.model_id,min(c.model_name) model_name,
  GROUPING(c.model_id)=1 total,count(*) requests,
  count(*) FILTER(WHERE status='completed') successful,count(*) FILTER(WHERE status='failed') errors,
  count(*) FILTER(WHERE status='failed' AND charged>0) billed_failures,
@@ -290,8 +291,10 @@ const callReport = `, calls AS(
  count(*) FILTER(WHERE partial) partial,count(DISTINCT c.customer_id) active_customers,
  count(DISTINCT c.customer_id) FILTER(WHERE status='completed') successful_customers,
  coalesce(sum(charged),0) charged_atg,coalesce(sum(merchant_shortfall),0) shortfall_atg
- FROM calls c LEFT JOIN tokenhub_model_pools p ON p.id=c.pool_id
- GROUP BY GROUPING SETS ((c.operator_id),(c.operator_id,c.pool_id,c.model_id)) ORDER BY requests DESC,1,2,3`
+ FROM calls c GROUP BY GROUPING SETS ((c.operator_id),(c.operator_id,c.pool_id,c.model_id))
+)
+ SELECT m.*,p.name AS pool_name,p.names AS pool_names FROM metrics m
+ LEFT JOIN tokenhub_model_pools p ON p.id=m.pool_id ORDER BY m.requests DESC,1,2,3`
 
 // Provider narrows only money movements, not the customer, stock and usage
 // sections in the same export. Recheck the entire set of exported operators.

@@ -2,6 +2,7 @@
 import { useI18n } from "@/components/i18n";
 import { canReadResource, canUseInvoiceWorkspace } from "@/lib/navigation";
 import { DataExportsScreen } from "./data-exports";
+import { OperatorCalls } from "./operator-calls";
 import { SupplierQualityScreen } from "./supplier-quality";
 import { FinancialReportScreen } from "./financial-report";
 import { TakeoversScreen } from "./takeovers";
@@ -18,7 +19,7 @@ export { ResourceScreen } from "./operator-resources";
 
 type PageProps = {operatorID:string;resource:string;record?:string};
 export function ManagementPage(props:PageProps) {
-  return <ScopedPage key={[props.operatorID,props.resource,["orders","withdrawals","payments","procurement","supplies"].includes(props.resource)?"":props.record].join("/")} {...props}/>;
+  return <ScopedPage key={[props.operatorID,props.resource,["orders","withdrawals","payments","procurement","supplies","calls"].includes(props.resource)?"":props.record].join("/")} {...props}/>;
 }
 
 function ScopedPage({operatorID,resource,record}:PageProps) {
@@ -31,6 +32,7 @@ function ScopedPage({operatorID,resource,record}:PageProps) {
   const transition=workspace?.transition?.state;
   switch(resource){
     case "overview": return <OperatorOverview operatorID={operatorID}/>;
+    case "calls": return <OperatorCalls operatorID={operatorID}/>;
     case "supplier-quality": return <SupplierQualityScreen operatorID={operatorID}/>;
     case "reports": return <FinancialReportScreen operatorID={operatorID}/>;
     case "exports": return <DataExportsScreen operatorID={operatorID}/>;

@@ -81,13 +81,15 @@ it.each([
   {
     action: "/api/v1/operators/one/requests/request-one/correct_charge",
     otherAction: "/api/v1/operators/two/requests/request-one/correct_charge",
-    keys: [["resource", "/api/v1/operators/one/ledger"], ["resource", "/api/v1/operators/one/reports"]],
+    keys: [["resource", "/api/v1/operators/one/ledger"], ["resource", "/api/v1/operators/one/reports"],
+      ["calls","one","",""], ["operator-call","one","staff","request-one"]],
   },
   {
     action: "/api/v1/operators/one/takeovers/takeover-one/execute",
     otherAction: "/api/v1/operators/two/takeovers/takeover-one/execute",
     keys: [
       ["resource", "/api/v1/operators/one/customers"], ["resource", "/api/v1/operators/one/orders"],
+      ["calls","one","",""], ["operator-call","one","staff","request-one"],
       ["resource", "/api/v1/operators/one/atg/settings"], ["resource", "/api/v1/operators/one/ledger"],
       ["resource", "/api/v1/operators/one/commissions"], ["resource", "/api/v1/operators/one/gifts"],
     ],

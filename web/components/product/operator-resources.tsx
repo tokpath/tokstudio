@@ -364,9 +364,12 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
     </Button>}{rowOperations(row).map(operation => <Button key={operation.name} type="button" variant="ghost" size="sm" className={operation.name === "delete_credential" ? "text-danger hover:text-danger" : undefined} onClick={() => selectOperation(operation, row)}>{t(operation.label)}
     </Button>)}{(customer || resourceName === "procurement-invoices") && ["invoices", "procurement-invoices"].includes(resourceName) && ["issued", "review_required", "voided"].includes(row.status || "") && <Button type="button" variant="ghost" size="sm" onClick={() => setInvoiceID(row.id)}>{t("文件与下载")}</Button>}
   </div>;
-  if (resourceName === "business-status" && operatorID) return <>{!embedded && <Heading title={page.title} description={page.description} />}<BusinessSettings operatorID={operatorID} row={page.items[0]} /></>;
+  const heading = !embedded && <Heading
+    title={page.title === resourceName ? resourceLabel(resourceName) : page.title}
+    description={resourceName === "business-status" ? undefined : page.description} />;
+  if (resourceName === "business-status" && operatorID) return <>{heading}<BusinessSettings operatorID={operatorID} row={page.items[0]} /></>;
   return <>
-    {!embedded && <Heading title={page.title === resourceName ? resourceLabel(resourceName) : page.title} description={page.description} />}
+    {heading}
     {page.summary && resourceName !== "bifrost" && resourceName !== "invoices" && <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{page.summary.map((item, index) => <div key={index}>{resourceName === "procurement-invoices" ? <Card><p className="font-medium">{item.label}</p><p className="mt-2 text-sm leading-6 text-ink-secondary">{t(item.value)}</p>{item.detail && <p className="mt-2 text-sm leading-6">{t(item.detail)}</p>}</Card> : <Stat {...item} detail={undefined} help={item.detail} />}</div>)}
     </div>}
     {page.availability?.filter(item => !item.enabled).map(item => <div key={item.capability} className="mb-4">

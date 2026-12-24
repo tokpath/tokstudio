@@ -1,4 +1,6 @@
 "use client";
+import { z } from "zod";
+import { normalizeLocale } from "@/lib/i18n";
 import { useI18n,LanguageControl } from "@/components/i18n";
 import Link from "next/link";
 import { allowNavigation } from "@/lib/navigation-guard";
@@ -19,7 +21,7 @@ import { LogOut, Monitor } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { ErrorPanel,useCommand } from "./shared";
-import { TelegramSupport, TokPathSite } from "@/components/legal/links";
+import { TokPathSite } from "@/components/legal/links";
 import { SiteFooter,SiteIdentity } from "./site-identity";
 import { TokPathLogo } from "./tokpath-logo";
 
@@ -74,6 +76,15 @@ export function ProductProvider({ children }: { children: ReactNode }) {
     if (changed.size) void cache.invalidateQueries({ predicate: ({ queryKey }) => changed.has(operatorQueryScope(queryKey) || "") });
   }, [cache, transitions]);
   const current = session.data;
+  const { bindAccount } = useI18n();
+  const person = current?.kind === "customer" ? current.customer : current?.kind === "staff" ? current.staff : undefined;
+  const account = person ? current?.kind + ":" + person.id : "";
+  const savedLocale = normalizeLocale(person?.locale);
+  useEffect(() => bindAccount?.(account, savedLocale, async locale => {
+    await request("/api/v1/auth/locale", z.object({locale:z.literal(locale)}), {
+      method: "POST", actionKey: crypto.randomUUID(), body: {locale},
+    });
+  }), [bindAccount, account, savedLocale]);
   const activeStaffWorkspace = current?.kind === "staff" ? current.workspaces.find(item => encodeURIComponent(item.operator.id) === routeOperator) : undefined;
   const retail = context.data?.internal ? undefined : context.data;
   const storeHost = useContext(TokPathSite);
@@ -159,7 +170,6 @@ export function ProductProvider({ children }: { children: ReactNode }) {
           <Link className="th-header-link" href="/workspace/buy" aria-current={pathname === "/workspace/buy" ? "page" : undefined}>{t("购买 ATG")}</Link></nav>}
           {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3"><HeaderBalance/><Link className={insideWorkspace ? "hidden" : "hidden xl:inline"} href="/workspace">{t("客户工作台")}</Link><span className="th-account-user"><span aria-hidden>{Array.from(current.customer.display_name)[0]?.toUpperCase()}</span><span className="max-w-36 truncate">{current.customer.display_name}</span></span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3">{activeStaffWorkspace && canReadResource(activeStaffWorkspace,"procurement") && <HeaderStock session={current} workspace={activeStaffWorkspace}/>}<Link className={insideWorkspace ? "hidden" : "hidden xl:inline"} href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="th-account-user"><span aria-hidden>{Array.from(current.staff.display_name)[0]?.toUpperCase()}</span><span className="max-w-36 truncate">{current.staff.display_name}</span></span><Logout /></div> : context.data && !authEntry && <Button asChild size="sm" className="ml-auto shrink-0 max-md:max-w-[43%] max-md:px-2"><Link href="/login">{t(internal?"经营人员登录":"登录或注册")}</Link></Button>}
           <div className={`flex shrink-0 items-center gap-1 md:gap-3 ${authEntry && current?.kind !== "staff" && current?.kind !== "customer" ? "ml-auto" : ""}`}>
-            {retail&&current?.kind!=="staff"&&presentationOperator?.kind==="oem"&&<TelegramSupport compact/>}
             <LanguageControl compact={insideWorkspace ? true : "narrow"} />
             <ThemeControl />
           </div>

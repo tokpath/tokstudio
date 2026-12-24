@@ -1,5 +1,6 @@
 "use client";
 
+import { recordedPoolName } from "@/lib/pool-text";
 import { useEffect, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n";
@@ -75,7 +76,7 @@ export function SupplierCredentialDeleteForm({ operation, row, onBlockedChange, 
           {impact.public_models.map(model => <li key={model.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
             <div className="min-w-0 break-words">
               <p className="font-medium">{model.call_name}</p>
-              <p className="text-xs text-ink-mute">{model.pool_name || model.id}</p>
+              <p className="text-xs text-ink-mute">{recordedPoolName(model,locale) || model.id}</p>
             </div>
             <div>
               <p className={model.remaining_enabled_routes === 0 ? "text-danger" : "text-ink-secondary"}>{model.remaining_enabled_routes === 0

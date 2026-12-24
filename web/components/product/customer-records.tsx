@@ -1,4 +1,5 @@
 "use client";
+import { recordedPoolName } from "@/lib/pool-text";
 import { billingLabel } from "@/lib/model-billing";
 import { useI18n } from "@/components/i18n";
 import { localizeNumberText } from "@/lib/i18n";
@@ -26,11 +27,12 @@ import { resourceViewerKey,customerKeyList } from "./resource-page-query";
 
 import { setListQuery, useListRecord, useDrawerScroll } from "./list-location";
 
-export function useCursor(namespace: string) {
+export function useCursor(namespace: string, operatorID?: string) {
   const params=useSearchParams();
   const cursor=params?.get("cursor")||"", search=params?.get("q")||"";
   const [history,setHistory]=useState<string[]>(()=>cursor&&typeof window!=="undefined"&&Array.isArray(window.history.state?.trail)?window.history.state.trail:[]);
-  const refreshing=useIsFetching({queryKey:[namespace,cursor,search]})>0;
+  const scope=operatorID?[namespace,operatorID]:[namespace];
+  const refreshing=useIsFetching({queryKey:[...scope,cursor,search]})>0;
   return {cursor,history,search,refreshing,setSearch:(q:string,extra:Record<string,string>={})=>{
     setHistory([]);setListQuery({...extra,q,cursor:"",record:""},{trail:[]});
   },path:(base:string)=>{
@@ -81,7 +83,7 @@ function CustomerStatement() {
   </details>;
 }
 export function CustomerRequests() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { session } = useProduct();
   const viewer = resourceViewerKey(session);
   const paging = useCursor("requests"), [selected, setSelected] = useCustomerRecord();
@@ -141,7 +143,7 @@ export function CustomerRequests() {
         <option value="">{t("全部")}</option><option value="charged">{t("已扣费")}</option><option value="uncharged">{t("未扣费")}</option><option value="corrected">{t("已冲正")}</option>
       </select></label>
       <label>{t("请求编号")}<Input className="mt-1" name="q" maxLength={200} defaultValue={paging.search}/></label>
-      <div className="flex gap-2"><Button type="submit">{t("查询")}</Button><Button type="button" variant="outline" onClick={()=>{paging.setSearch("",{status:"",charge:"",model:"",key_id:"",from:"",through:""})}}>{t("重置")}</Button></div>
+      <div className="flex gap-2"><Button type="submit">{t("查询")}</Button><Button type="button" variant="outline" onClick={event=>{event.currentTarget.form?.reset();paging.setSearch("",{status:"",charge:"",model:"",key_id:"",from:"",through:""})}}>{t("重置筛选")}</Button></div>
     </form>
     {!range&&<Notice>{t("请选择不超过 31 天的有效日期范围。")}</Notice>}
     <CustomerStatement />
@@ -158,7 +160,7 @@ export function CustomerRequests() {
           <div className="min-w-0">
             <h2 className="break-all font-medium">{item.model_id}</h2>
             <p className="mt-1 break-words text-xs text-ink-secondary">
-             {item.pool_name&&<>{item.pool_name} · </>}{item.key_name} · {item.source && <>{t(item.source === "playground" ? "网页体验" : "API 调用")} · </>}<When value={item.created_at}/>
+             {item.pool_name&&<>{recordedPoolName(item,locale)} · </>}{item.key_name} · {item.source && <>{t(item.source === "playground" ? "网页体验" : "API 调用")} · </>}<When value={item.created_at}/>
             </p>
             <p className="mt-1 break-all font-mono text-[11px] text-ink-mute">{item.id}</p>
           </div>
@@ -193,7 +195,15 @@ function RequestDetail({ item }: { item: ReturnType<typeof RequestSchema.parse> 
     {!!item.unmeasured?.length&&<Notice>{t("部分用量无法确认，仅收取可核实部分的费用。")}</Notice>}
     {item.merchant_shortfall_atg !== undefined && compareDecimal(item.merchant_shortfall_atg, "0") > 0 && <Notice>{t("实际用量超出可扣服务额度的部分，由经营方承担")} <Money value={item.merchant_shortfall_atg} />{t("，此部分未从你的其他资产扣除。")}</Notice>}
     {corrected && <ContextHelp title={t("此请求有费用纠正，查看原始与净额")}><DetailPairs items={[{ label: t("原始用量计价"), value: <Money value={item.actual_atg || "0"} /> }, { label: t("原始实扣"), value: <Money value={item.charged_atg} /> }, { label: t("已纠正计价"), value: <Money value={item.corrected_atg!} /> }, { label: t("已返还实扣"), value: <Money value={item.corrected_charged_atg || "0"} /> }]} /><p>{t("以下明细保留原始受理和扣减事实，纠正不会覆盖原记录。")}</p></ContextHelp>}
-    <section>
+    <CallCharges item={item}/>
+    <section><h3 className="mb-3 text-sm font-semibold">{t("扣减了哪些额度")}</h3>{item.allocations?.length ? <div className="space-y-3">{item.allocations.map((allocation, index) => { const orderID = allocation.source_name.startsWith("订单 ") ? allocation.source_name.slice(3) : undefined; return <div key={`${allocation.source_name}:${index}`} className="rounded-control border border-hairline p-4"><div className="flex flex-wrap justify-between gap-3"><p className="break-all text-sm">{orderID || allocation.source_name==="外部 ATG" || allocation.source_name.startsWith("权益来源 ") ? t(allocation.source_name) : allocation.source_name}</p><Money value={allocation.amount_atg} /></div><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-secondary">{allocation.sources?.length ? allocation.sources.map((source, i) => <span key={i}>{t(creditSourceLabels[source.kind] || source.kind)} <Money value={source.amount_atg} /></span>) : <span>{allocation.kind.split(" + ").map(kind => t(creditSourceLabels[kind] || kind)).join(" + ")}</span>}</div>{orderID && <Link href={`/workspace/orders?record=${encodeURIComponent(orderID)}`} className="mt-3 inline-block text-xs text-brand-emphasis underline">{t("查看来源订单与交付")}</Link>}</div>; })}</div> : <p className="text-sm text-ink-mute">{t("尚无额度扣减来源记录。")}</p>}</section>
+    {(item.result_url || item.result_expires_at || ["completed", "succeeded"].includes(item.status)) && <CustomerRequestResult requestID={item.id} resultURL={item.result_url} expiresAt={item.result_expires_at} />}
+  </div>;
+}
+
+export function CallCharges({item}:{item:Pick<ReturnType<typeof RequestSchema.parse>, "status"|"meter_source"|"reason"|"unmeasured"|"components">}) {
+  const { t, locale } = useI18n();
+  return <section>
       <h3 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold">{t("价格快照与计量")}
         {(item.meter_source==="estimated_output"||item.reason==="estimated_usage")&&<Status value="estimated_usage"/>}
         {!!item.unmeasured?.length&&<Status value="partial_usage"/>}
@@ -210,8 +220,5 @@ function RequestDetail({ item }: { item: ReturnType<typeof RequestSchema.parse> 
         } },
         { label: t("金额"), cell: component => <Money value={component.amount_atg} /> },
       ]} /> : <p className="text-sm text-ink-mute">{inFlight.includes(item.status) ? t("请求仍在处理，结算后展示计量及价格依据。") : t("该请求尚无计量明细。")}</p>}
-    </section>
-    <section><h3 className="mb-3 text-sm font-semibold">{t("扣减了哪些额度")}</h3>{item.allocations?.length ? <div className="space-y-3">{item.allocations.map((allocation, index) => { const orderID = allocation.source_name.startsWith("订单 ") ? allocation.source_name.slice(3) : undefined; return <div key={`${allocation.source_name}:${index}`} className="rounded-control border border-hairline p-4"><div className="flex flex-wrap justify-between gap-3"><p className="break-all text-sm">{orderID || allocation.source_name==="外部 ATG" || allocation.source_name.startsWith("权益来源 ") ? t(allocation.source_name) : allocation.source_name}</p><Money value={allocation.amount_atg} /></div><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-secondary">{allocation.sources?.length ? allocation.sources.map((source, i) => <span key={i}>{t(creditSourceLabels[source.kind] || source.kind)} <Money value={source.amount_atg} /></span>) : <span>{allocation.kind.split(" + ").map(kind => t(creditSourceLabels[kind] || kind)).join(" + ")}</span>}</div>{orderID && <Link href={`/workspace/orders?record=${encodeURIComponent(orderID)}`} className="mt-3 inline-block text-xs text-brand-emphasis underline">{t("查看来源订单与交付")}</Link>}</div>; })}</div> : <p className="text-sm text-ink-mute">{t("尚无额度扣减来源记录。")}</p>}</section>
-    {(item.result_url || item.result_expires_at || ["completed", "succeeded"].includes(item.status)) && <CustomerRequestResult requestID={item.id} resultURL={item.result_url} expiresAt={item.result_expires_at} />}
-  </div>;
+    </section>;
 }

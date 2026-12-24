@@ -437,7 +437,7 @@ func (a *Application) sendPasswordResetCodes(c *gin.Context, tx *gorm.DB, v emai
 		err := tx.Take(&staff, "email=? AND status='active'", v.Email).Error
 		if err == nil {
 			code := emailVerificationCode{Kind: "staff_password_reset", IntentID: staff.ID, CredentialVersion: staff.Version}
-			if err = a.issueVerificationCode(c, tx, v, code, "", "重置经营人员密码"); err != nil {
+			if err = a.issueVerificationCode(c, tx, v, code, "", "重置经营人员密码", staff.DisplayLocale); err != nil {
 				return err
 			}
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -455,7 +455,7 @@ func (a *Application) sendPasswordResetCodes(c *gin.Context, tx *gorm.DB, v emai
 		return err
 	}
 	code := emailVerificationCode{Kind: "password_reset", IntentID: ch.Intent.ID}
-	return a.issueVerificationCode(c, tx, v, code, ch.VerificationToken, "重置客户登录密码")
+	return a.issueVerificationCode(c, tx, v, code, ch.VerificationToken, "重置客户登录密码", ch.DisplayLocale)
 }
 
 func (a *Application) completePasswordResetCode(c *gin.Context, tx *gorm.DB, id, raw, password string, input any, verification *emailVerification, consumed *emailVerificationCode) (any, error) {

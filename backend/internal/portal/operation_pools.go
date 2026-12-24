@@ -118,11 +118,22 @@ func (o *operationCall) translatePools() (gin.H, error) {
 			return nil, opInvalid(key)
 		}
 		seen[id] = true
-		values := map[string]string{}
-		for l, v := range p[field].(map[string]any) {
-			values[l] = v.(string)
+		patch := func(k string) map[string]string {
+			m, _ := p[k].(map[string]any)
+			out := make(map[string]string, len(m))
+			for l, v := range m {
+				out[l] = v.(string)
+			}
+			return out
 		}
-		updates[j] = catalog.TranslationUpdate{ID: id, Values: values, ExpectedVersion: uint64(p.num("expected_version")), Replace: o.p.str("mode") == "replace"}
+		v := catalog.TranslationUpdate{ID: id, Values: patch(field), ExpectedVersion: uint64(p.num("expected_version")), Replace: o.p.str("mode") == "replace"}
+		if !group && strings.HasSuffix(o.spec.Method, "Content") {
+			v.PoolNames = patch("names")
+		}
+		if len(v.Values)+len(v.PoolNames) == 0 {
+			return nil, opInvalid(field)
+		}
+		updates[j] = v
 	}
 	out := []gin.H{}
 	changed := false
@@ -135,14 +146,18 @@ func (o *operationCall) translatePools() (gin.H, error) {
 			return nil, e
 		}
 		state := "unchanged"
-		if len(r.Updated) > 0 {
+		if len(r.Updated) > 0 || r.Names != nil && len(r.Names.Updated) > 0 {
 			changed = true
 			state = "applied"
 			if o.preview() {
 				state = "preview"
 			}
 		}
-		out = append(out, gin.H{key: r.ID, "index": j, "status": state, "version": r.Version, "updated_locales": r.Updated, "skipped_locales": r.Skipped, "review_locales": r.Review})
+		row := gin.H{key: r.ID, "index": j, "status": state, "version": r.Version, "updated_locales": r.Updated, "skipped_locales": r.Skipped, "review_locales": r.Review}
+		if r.Names != nil {
+			row["name_changes"] = r.Names
+		}
+		out = append(out, row)
 	}
 	if o.p.has("items") {
 		result := gin.H{"items": out}
@@ -159,7 +174,7 @@ func (o *operationCall) pools() (gin.H, error) {
 	switch o.spec.Method {
 	case "group.list", "group.get":
 		return o.groups()
-	case "group.updateNames", "group.batchUpdateNames", "pool.updateDescriptions", "pool.batchUpdateDescriptions":
+	case "group.updateNames", "group.batchUpdateNames", "pool.updateDescriptions", "pool.batchUpdateDescriptions", "pool.updateContent", "pool.batchUpdateContent":
 		return o.translatePools()
 	case "group.create", "group.rename":
 		v, e := cat.SaveGroup(ctx, o.op.ID, p.str("group_id"), p.str("name"), uint64(p.num("expected_version")))
@@ -311,6 +326,13 @@ func (o *operationCall) poolViews() (gin.H, error) {
 		r := opObject(v)
 		r["pool_id"] = v.ID
 		r["group_id"] = groupKey(v.GroupID)
+		r["display_name"], r["missing_name_locales"] = contentView(v.Name, v.Names, p.str("locale"))
+		if v.Names == nil {
+			r["names"] = gin.H{}
+		}
+		if v.ReviewPoolNames == nil {
+			r["review_pool_names"] = []string{}
+		}
 		r["display_description"], r["missing_locales"] = contentView(v.Description, v.Descriptions, p.str("locale"))
 		r["display_group_name"], _ = contentView(v.GroupName, v.GroupNames, p.str("locale"))
 		r["review_locales"] = v.ReviewDescriptions

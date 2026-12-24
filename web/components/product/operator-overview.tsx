@@ -55,8 +55,12 @@ export function OperatorOverview({ operatorID }: { operatorID: string }) {
   const links=shortcuts.filter(r=>canReadResource(workspace,r));
   function target([key,,resource,query]:Tile,subject?:string) {
     const row=fields.get(key);
+    if (key==="month_requests" && !platform && !subject && canReadResource(workspace,"calls")) {
+      resource="calls";
+      query="";
+    }
     const params=new URLSearchParams(query);
-    if((resource==="reports"||resource==="requests")&&row?.review_from&&row.review_to) {
+    if((resource==="reports"||resource==="requests"||resource==="calls")&&row?.review_from&&row.review_to) {
       params.set("from",String(row.review_from));
       params.set("to",String(row.review_to));
       if(subject)params.set("subject_id",subject);

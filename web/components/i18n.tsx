@@ -4,7 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Globe } from "lucide-react";
 import { hasLocaleDictionary, installLocaleDictionary, localeCookie, localeNames, localeTags, locales, normalizeLocale, translate, type Locale, type LocaleDictionary, type Translator } from "@/lib/i18n";
 
-type I18nContext = { locale: Locale; setLocale: (locale: Locale) => void; localeLoadFailed?: boolean };
+type LocaleBinding = (account: string, saved: Locale | undefined, save: (locale: Locale) => Promise<void>) => () => void;
+const pendingKey = "tokpath.prelogin-locale";
+
+type I18nContext = { bindAccount?: LocaleBinding; localeSaveFailed?: boolean; locale: Locale; setLocale: (locale: Locale) => void; localeLoadFailed?: boolean };
 const Context = createContext<I18nContext>({ locale: "zh", setLocale: () => {} });
 
 export function I18nProvider({ initialLocale = "zh", dictionary, chineseDictionary, children }: {
@@ -16,9 +19,11 @@ export function I18nProvider({ initialLocale = "zh", dictionary, chineseDictiona
   const [locale, updateLocale] = useState<Locale>(initialLocale);
   const [localeLoadFailed, setLocaleLoadFailed] = useState(false);
   const selection = useRef(0);
+  const saveSelection = useRef<((next: Locale) => void) | null>(null);
+  const [localeSaveFailed, setLocaleSaveFailed] = useState(false);
   if (chineseDictionary) installLocaleDictionary("zh", chineseDictionary);
   if (dictionary) installLocaleDictionary(initialLocale, dictionary);
-  const setLocale = useCallback((next: Locale) => {
+  const showLocale = useCallback((next: Locale) => {
     if (!locales.includes(next)) return;
     const attempt = ++selection.current;
     setLocaleLoadFailed(false);
@@ -39,7 +44,48 @@ export function I18nProvider({ initialLocale = "zh", dictionary, chineseDictiona
     });
   }, []);
   useEffect(() => { document.documentElement.lang = localeTags[locale]; }, [locale]);
-  const value = useMemo(() => ({ locale, setLocale, localeLoadFailed }), [locale, setLocale, localeLoadFailed]);
+  // A deliberate selection in this tab can precede login (also through OAuth).
+  // Do not promote a guessed language or a previous visitor's cookie to an account.
+  const setLocale = useCallback((next: Locale) => {
+    showLocale(next);
+    if (saveSelection.current) saveSelection.current(next);
+    else {
+      try { sessionStorage.setItem(pendingKey, next); } catch { /* cookie still works */ }
+    }
+  }, [showLocale]);
+  const bindAccount = useCallback<LocaleBinding>((account, saved, save) => {
+    setLocaleSaveFailed(false);
+    if (!account) return () => {};
+    let active = true;
+    let serial = Promise.resolve();
+    let latest = 0;
+    const persist = (next: Locale) => {
+      const revision = ++latest;
+      setLocaleSaveFailed(false);
+      serial = serial.then(async () => {
+        if (!active || revision !== latest) return;
+        try { await save(next); }
+        catch { if (active && revision === latest) setLocaleSaveFailed(true); }
+      });
+    };
+    saveSelection.current = persist;
+    let pending: Locale | undefined;
+    try {
+      pending = normalizeLocale(sessionStorage.getItem(pendingKey));
+    } catch { /* session storage may be disabled */ }
+    const preferred = pending ?? saved;
+    if (preferred) showLocale(preferred);
+    if (pending) {
+      // React may set up the binding twice on the first render.
+      queueMicrotask(() => {
+        if (!active) return;
+        try { sessionStorage.removeItem(pendingKey); } catch { /* disabled */ }
+        if (pending !== saved && latest === 0) persist(pending);
+      });
+    }
+    return () => { active = false; saveSelection.current = null; };
+  }, [showLocale]);
+  const value = useMemo(() => ({ locale, setLocale, bindAccount, localeLoadFailed, localeSaveFailed }), [locale, setLocale, bindAccount, localeLoadFailed, localeSaveFailed]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -49,9 +95,14 @@ export function useI18n() {
   return { ...context, t };
 }
 
+export function AuthLoading({ invitation=false }: { invitation?: boolean }) {
+  const { t } = useI18n();
+  return <p role="status" className="p-8">{invitation ? t("正在核实邀请…") : t("正在加载…")}</p>;
+}
+
 export function LanguageControl({ compact = false }: { compact?: boolean | "narrow" } = {}) {
-  const { locale, t, setLocale, localeLoadFailed } = useI18n();
-  return <div className="flex items-center gap-1">
+  const { locale, t, setLocale, localeLoadFailed, localeSaveFailed } = useI18n();
+  return <div className="relative flex items-center gap-1">
     <label title={compact ? t("显示语言") : undefined} className={compact === true
       ? "relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-control text-ink-mute hover:bg-canvas focus-within:ring-2 focus-within:ring-brand"
       : `flex min-h-10 shrink-0 items-center gap-1 text-ink-secondary ${compact === "narrow" ? "max-lg:relative max-lg:size-10 max-lg:justify-center max-lg:rounded-control max-lg:focus-within:ring-2 max-lg:focus-within:ring-brand" : ""}`}>
@@ -63,6 +114,8 @@ export function LanguageControl({ compact = false }: { compact?: boolean | "narr
         {locales.map(item => <option key={item} value={item} lang={localeTags[item]}>{localeNames[item]}</option>)}
       </select>
     </label>
-    {localeLoadFailed && <span role="alert" className="text-xs text-danger">{t("语言加载失败，请重试。")}</span>}
+    {(localeLoadFailed || localeSaveFailed) && <span role="alert" className="absolute right-0 top-full z-50 mt-1 w-52 max-w-[60vw] whitespace-normal rounded-control border border-hairline bg-canvas-raised p-2 text-left text-xs font-normal leading-5 text-danger shadow-sm [overflow-wrap:anywhere]">
+      {t(localeLoadFailed ? "语言加载失败，请重试。" : "语言偏好仅保存在此浏览器。")}
+    </span>}
   </div>;
 }

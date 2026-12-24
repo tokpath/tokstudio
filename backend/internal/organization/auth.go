@@ -241,7 +241,7 @@ func (s *Service) BeginPasswordReset(ctx context.Context, tx *gorm.DB, brandID, 
 		if err = tx.Create(&r).Error; err != nil {
 			return err
 		}
-		out = VerificationChallenge{Intent: r.DTO(), VerificationToken: raw}
+		out = VerificationChallenge{Intent: r.DTO(), VerificationToken: raw, DisplayLocale: customer.DisplayLocale}
 		return nil
 	})
 	return

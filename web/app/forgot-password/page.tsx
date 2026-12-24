@@ -1,3 +1,4 @@
+import { AuthLoading } from "@/components/i18n";
 import { Suspense } from "react";
 import { AuthPage } from "@/components/product/auth";
-export default function Page() { return <Suspense fallback={<p className="p-8">正在加载…</p>}><AuthPage mode="forgot" /></Suspense>; }
+export default function Page() { return <Suspense fallback={<AuthLoading/>}><AuthPage mode="forgot" /></Suspense>; }

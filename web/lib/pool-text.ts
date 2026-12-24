@@ -2,11 +2,17 @@ import type { Locale } from "./i18n";
 import type { ModelPoolOption } from "./model-pool-contracts";
 
 type Text = Partial<
-  Pick<ModelPoolOption, "group_name" | "group_names" | "description" | "descriptions" | "group_aliases">
+  Pick<ModelPoolOption, "name" | "names" | "group_name" | "group_names" | "description" | "descriptions" | "group_aliases">
 >;
+
+// Financial and activity records keep the source name and the stable ID.
+export function recordedPoolName(row: { pool_name?: string | null; pool_names?: ModelPoolOption["names"] }, language: Locale) {
+  return row.pool_names?.[language] || row.pool_names?.en || row.pool_name || "";
+}
 
 export function poolText(pool: Text, language: Locale) {
   return {
+    name: pool.names?.[language] || pool.names?.en || pool.name || "",
     group: pool.group_names?.[language] || pool.group_names?.en || pool.group_name || "",
     description: pool.descriptions?.[language] || pool.descriptions?.en || pool.description || "",
   };
@@ -33,6 +39,7 @@ export function poolMatches(pool: Text & { name: string }, query: string) {
     pool.name,
     pool.group_name,
     pool.description,
+    ...Object.values(pool.names || {}),
     ...Object.values(pool.group_names || {}),
     ...Object.values(pool.descriptions || {}),
     ...(pool.group_aliases || []),

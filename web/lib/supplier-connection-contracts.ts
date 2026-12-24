@@ -58,7 +58,7 @@ export const SupplierConnectionDeletePreviewSchema = z.object({
   public_models: z.array(z.object({
     id: z.string().min(1),
     call_name: z.string(),
-    pool_name: z.string(),
+    pool_names: z.record(z.string(),z.string()).nullish(), pool_name: z.string(),
     remaining_routes: z.number().int().nonnegative(),
     remaining_enabled_routes: z.number().int().nonnegative(),
   })),

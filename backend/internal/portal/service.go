@@ -78,6 +78,7 @@ type Installation struct {
 func (Installation) TableName() string { return "portal_installation" }
 
 type Staff struct {
+	DisplayLocale                                string `json:"-" gorm:"->"`
 	ID, Email, DisplayName, PasswordHash, Status string
 	Version                                      int64
 	EmailVerified                                bool

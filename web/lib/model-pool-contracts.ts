@@ -9,12 +9,14 @@ const PoolRate = z.object({
 const Localized = z.record(z.string(), z.string()).nullish();
 export const ModelPoolOptionSchema = z.object({
   group_id: z.string().nullish(),
+  names: Localized,
   group_names: Localized,
   group_aliases: z.array(z.string()).nullish(),
   descriptions: Localized,
   id: z.string(), name: z.string(), description: z.string().optional(), multiplier:z.string().optional(), group_name:z.string().optional(), models:z.array(z.string()).optional(), capabilities:z.record(z.string(),z.array(z.string())).optional(),example:z.string().optional(),rates:z.array(PoolRate).optional() });
 export const ModelPoolSchema = ModelPoolOptionSchema.extend({
   group_version: z.number().int().nonnegative().optional(),
+  review_pool_names: z.array(z.string()).nullish(),
   review_names: z.array(z.string()).nullish(),
   review_descriptions: z.array(z.string()).nullish(),
   version: z.number().int().nonnegative(), forwarding:z.enum(["direct","standard"]).optional(),

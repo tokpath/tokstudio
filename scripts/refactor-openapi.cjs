@@ -144,6 +144,7 @@ const publicLogo=add('get','/v1/branding/assets/{id}/content','Read the current 
 publicLogo.parameters.push({name:'operator_id',in:'query',required:false,schema:uuid,description:'The actual channel operator within the resolved brand; omission selects the brand owner.'});
 publicLogo.responses['200'].content=Object.fromEntries(['image/png','image/jpeg','image/webp'].map(type=>[type,{schema:{type:'string',contentEncoding:'binary'}}]));
 const ownLogo=add('get','/v1/operators/{operatorId}/branding/assets/{id}/content','Read the published logo for an authenticated member of this workspace',{},null,'browser',{description:'Requires an active staff membership in the exact workspace, including read-only staff. Does not grant appearance editing or access to another operator. Supports OEM and channel headers on a shared login hostname.'});ownLogo.responses['200'].content=publicLogo.responses['200'].content;
+add('post','/v1/auth/locale','Remember the signed-in customer or staff member’s display language',obj({locale:{enum:['zh','en','ja','ru','hi','ms','th']}}),obj({locale:{enum:['zh','en','ja','ru','hi','ms','th']}}));
 add('post','/v1/auth/login','Detect the authenticated account; choose a workspace only if both credentials match','LoginResult','LoginInput','public');add('get','/v1/auth/me','Current independent customer or staff permission context','Session',null,'public');add('post','/v1/auth/staff-password','Change staff password and revoke other sessions','CommandResult',obj({current_password:str,new_password:ref('NewPassword')}));add('post','/v1/auth/logout','Revoke current browser session','CommandResult',obj({}));
 schemas.EmailVerificationCode = {type:'string',pattern:'^[0-9A-Z]{8}$',writeOnly:true,description:'Single-use email verification code. Expires 5 minutes after issuance.'};
 for (const name of ['RegistrationResult','PasswordResetCodeResult']) {
@@ -322,6 +323,10 @@ supplierStatements.parameters=supplierStatements.parameters.filter(p=>p.in==='pa
  {...query('currency','Original currency.'),schema:auditCurrency});
 paths['/v1/operators/{operatorId}/mail'].get.description='Platform or OEM only. Channels automatically use their brand’s email service and have no mail workspace.';
 const invitation=add('get','/v1/operators/{operatorId}/customer-invitation','Read this channel\'s permanent customer invite code and its own verified brand registration URL','ChannelInvitation');invitation['x-required-permission']='customers.read';
+const calls=add('get','/v1/operators/{operatorId}/reports/calls','Own customer calls, newest first. A record lookup includes retail billing details.','OperatorCalls');
+calls['x-required-permission']='customers.read|payments.manage';
+calls.description='OEM and channel only. Queries are scoped to the operator ID recorded on the request. The time window covers the last calendar month. An exact model request ID can look up older records.';
+for(const [key,help] of Object.entries({customer:"Customer ID",key:"Key name, prefix or ID",key_id:"Exact key ID",pool:"Pool name or ID",pool_id:"Exact pool ID",model:"Model ID or call name",source:"api or playground",status:"Request status or metering category",q:"Model request ID",record:"Single record with pricing components",from:"Inclusive RFC3339 timestamp",to:"Exclusive RFC3339 timestamp",cursor:"Signed pagination cursor"}))calls.parameters.push(query(key,help));
 const supplierQuality=add('get','/v1/operators/{operatorId}/reports/supplier-quality','Compare real upstream attempts by connection, route, model, operation and streaming mode','SupplierQuality');
 supplierQuality['x-required-permission']='catalog.manage';
 supplierQuality.description='Platform only. Rolling window by request acceptance, with individual attempted routes including retries. Duration percentiles are milliseconds. Missing measurements are null. No active supplier calls.';
@@ -363,16 +368,22 @@ for (const [status,response] of Object.entries(messages.responses)) {
  if (status !== '200') response.content = json(messagesError);
 }
 const geminiText = obj({text:str});
-const geminiContent = obj({role:{enum:['user','model']},parts:array(geminiText)},['parts']);
-const geminiBody = obj({contents:array(geminiContent),systemInstruction:obj({parts:array(geminiText)},['parts']),
- generationConfig:obj({maxOutputTokens:integer,temperature:{type:'number'},topP:{type:'number'},stopSequences:array(str),
-  candidateCount:{const:1},responseMimeType:{const:'text/plain'},responseModalities:array({const:'TEXT'})},[])},['contents']);
-const geminiResponse = obj({candidates:array(obj({content:geminiContent,finishReason:str,index:integer},[])),usageMetadata:{type:'object'}},[]);
+const inlineData = obj({mimeType:str,data:{...str,contentEncoding:'base64'}});
+const geminiPart = {type:'object',properties:{text:str,inlineData,fileData:obj({mimeType:str,fileUri:str}),thought:bool,
+  functionCall:{type:'object'},functionResponse:{type:'object'}},additionalProperties:true};
+const geminiContent = obj({role:{enum:['user','model']},parts:array(geminiPart)},['parts']);
+const geminiResponse = {...obj({candidates:array({...obj({content:geminiContent,finishReason:str,index:integer},[]),additionalProperties:true}),usageMetadata:{type:'object'}},[]),additionalProperties:true};
 for (const method of ['generateContent','streamGenerateContent']) {
  const stream = method === 'streamGenerateContent';
- const op = add('post','/v1beta/models/{model}:'+method,'Generate text using the Gemini API'+(stream?' (SSE)':''),geminiResponse,geminiBody,'model');
+ const modalities = stream ? ['TEXT'] : ['TEXT','IMAGE'];
+ const generationConfig = {...obj({maxOutputTokens:integer,temperature:{type:'number'},topP:{type:'number'},stopSequences:array(str),
+  candidateCount:integer,responseMimeType:str,responseModalities:array({type:'string',enum:modalities})},[]),additionalProperties:true};
+ const geminiBody = {...obj({contents:array(geminiContent),systemInstruction:obj({parts:array(geminiText)},['parts']),
+  generationConfig,tools:array({type:'object'}),toolConfig:{type:'object'}},['contents']),additionalProperties:true};
+ const op = add('post','/v1beta/models/{model}:'+method,stream?'Generate text using the Gemini API (SSE)':'Generate text or generate and edit images using the Gemini API',geminiResponse,geminiBody,'model');
  op.security = [{GeminiKey:[]}];
- op.description = 'Supply the public model ID in the URL and the brand API key in x-goog-api-key. Text turns, system instructions and supported generation parameters use the same account authorization, limits and billing as text chat.';
+ op.description = 'Supply the public model ID in the URL and the model key in x-goog-api-key. Match a published capability, protocol and transport together.'+
+   (stream?' Use alt=sse for chat.':' For image-only models, request IMAGE output and include an image part with its MIME type for editing. Only use capabilities present in the directory.');
  op.parameters = op.parameters.filter(p => !p.$ref).concat(modelIdempotency);
  if (stream) {
   op.parameters.push({...query('alt','SSE response format'),required:true,schema:{const:'sse'}});

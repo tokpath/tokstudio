@@ -152,7 +152,7 @@ func (client opsClient) previewAndApply(t *testing.T, method string, p gin.H, cm
 }
 
 func TestOperationsAllExamplesPassRuntimeSchema(t *testing.T) {
-	if len(operationMethods) != 164 {
+	if len(operationMethods) != 167 {
 		t.Fatalf("approved operations changed: %d", len(operationMethods))
 	}
 	seen := map[string]bool{}

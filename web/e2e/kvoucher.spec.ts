@@ -81,7 +81,8 @@ test("GKash only submits fresh forms and reuses a still-open tab",async({page,co
   await expect(dialog).toContainText("KV-05");
   await expect(dialog.getByText("付款方手续费")).toBeVisible();
   await expect(dialog.getByText("含费支付总额")).toBeVisible();
-  await expect(dialog.getByRole("link",{name:/Niubill99/})).toHaveAttribute("href",tokPath.telegramURL);
+  await expect(dialog.getByText(tokPath.telegram, {exact:true})).toBeVisible();
+  await expect(dialog.locator('a[href*="t.me/"]')).toHaveCount(0);
   await page.screenshot({path:info.outputPath("checkout.png")});
   await open.click();
   expect(state.generation).toBe(1);
@@ -119,7 +120,7 @@ test("all notices have public translated HTML and consistent company and contact
       const html=(await res.text()).split("</article>")[0];
       expect(html).toContain("<article");
       expect(html).toContain(translate(locale,name));
-      for (const value of [tokPath.company,tokPath.operations,tokPath.uen,tokPath.address,tokPath.telegramURL])expect(html).toContain(value);
+      for (const value of [tokPath.company,tokPath.operations,tokPath.uen,tokPath.address,tokPath.telegram])expect(html).toContain(value);
       expect(html).not.toContain("mailto:");
     }
   }
@@ -135,6 +136,28 @@ test("all notices have public translated HTML and consistent company and contact
   await page.setViewportSize({width:1365,height:960});
   await page.emulateMedia({colorScheme:"light"});
   await page.goto("/legal/contact");
-  await expect(page.locator("article a")).toHaveAttribute("href","https://t.me/Niubill99");
+  await expect(page.locator("article")).toContainText(tokPath.telegram);
+  await expect(page.locator('a[href*="t.me/"]')).toHaveCount(0);
   await page.screenshot({path:info.outputPath("contact.png"),fullPage:true});
+});
+
+test("sidebar customer service shows and copies the Telegram account without leaving the current task", async ({page,context})=>{
+  await mock(page);
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.goto("/workspace/buy");
+  const quantity=page.getByLabel(/^购买数量/);
+  await quantity.fill("150");
+  const before=page.url();
+  const service=page.getByRole("button",{name:"Telegram 客服",exact:true});
+  await service.click();
+  const panel=page.locator("[popover]:popover-open");
+  await expect(panel).toContainText(tokPath.telegram);
+  await panel.getByRole("button").click();
+  await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(tokPath.telegram);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(quantity).toHaveValue("150");
+  expect(page.url()).toBe(before);
+  expect(context.pages()).toHaveLength(1);
+  await expect(page.locator('a[href*="t.me/"]')).toHaveCount(0);
 });

@@ -93,7 +93,7 @@ type auditCursor struct {
 
 func (a *Application) readAuditCursor(c *gin.Context, operator, actor, resource string) (auditCursor, error) {
 	filters := url.Values{"operator": {operator}, "actor": {actor}, "resource": {resource}}
-	for _, key := range []string{"from", "to", "q", "record", "status", "view", "supplier", "currency", "basis", "accepted_month", "model"} {
+	for _, key := range []string{"from", "to", "q", "record", "status", "view", "supplier", "currency", "basis", "accepted_month", "model", "key", "pool", "key_id", "pool_id", "customer", "source"} {
 		filters.Set(key, c.Query(key))
 	}
 	// The upper bound belongs to the same clock as the newly committed row.
@@ -156,6 +156,14 @@ func auditRange(c *gin.Context, asOf time.Time, historical bool) (time.Time, tim
 	return from, to, nil
 }
 
+func validCallStatus(status string) bool {
+	switch status {
+	case "metering_exception", "estimated_usage", "usage_unavailable", "partial_usage", "billed_failure", "", "accepted", "executing", "submitted", "awaiting_usage", "completed", "failed", "free", "cancelled":
+		return true
+	}
+	return false
+}
+
 func (a *Application) platformRequestsResource(c *gin.Context, op organization.Operator, actor string, p gin.H) {
 	view, status := c.Query("view"), c.Query("status")
 	model := strings.TrimSpace(c.Query("model"))
@@ -181,9 +189,7 @@ func (a *Application) platformRequestsResource(c *gin.Context, op organization.O
 		from, to = usage.ReviewWindowStart(cursor.AsOf), cursor.AsOf
 	}
 	p["search_supported"], p["status_supported"] = true, true
-	switch status {
-	case "metering_exception", "estimated_usage", "usage_unavailable", "partial_usage", "billed_failure", "", "accepted", "executing", "submitted", "awaiting_usage", "completed", "failed", "free", "cancelled":
-	default:
+	if !validCallStatus(status) {
 		handleError(c, organization.ErrInvalidInput)
 		return
 	}

@@ -96,7 +96,7 @@ func (a *Application) verificationCodeHash(id, code string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-func (a *Application) issueVerificationCode(c *gin.Context, tx *gorm.DB, v emailVerification, code emailVerificationCode, proof, title string) error {
+func (a *Application) issueVerificationCode(c *gin.Context, tx *gorm.DB, v emailVerification, code emailVerificationCode, proof, title string, accountLocale ...string) error {
 	code.MessageID = uuid.NewString()
 	if proof != "" {
 		var err error
@@ -134,6 +134,10 @@ func (a *Application) issueVerificationCode(c *gin.Context, tx *gorm.DB, v email
 		return errTemporaryUnavailable
 	}
 	locale := httpx.RequestLocale(c.Request)
+	// Reset mail goes to the owner, even if a different device requested it.
+	if len(accountLocale) > 0 && accountLocale[0] != "" {
+		locale = accountLocale[0]
+	}
 	message := mail.Message{
 		ID: code.MessageID, To: v.Email, BrandID: v.BrandID, Brand: brand(c).Name,
 		Subject: httpx.LocalizedText(locale, title),

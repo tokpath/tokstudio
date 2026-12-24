@@ -400,6 +400,9 @@ func (a *Application) requests(c *gin.Context) {
 		entry := requestSummaryDTO(r.Request, r.KeyName)
 		if r.PoolName != "" {
 			entry["pool_name"] = r.PoolName
+			if len(r.PoolNames) > 0 {
+				entry["pool_names"] = r.PoolNames
+			}
 		}
 		items = append(items, entry)
 	}

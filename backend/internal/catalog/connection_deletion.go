@@ -28,11 +28,12 @@ type SupplierConnectionDeletion struct {
 }
 
 type SupplierConnectionDeletionModel struct {
-	ID                     string `json:"id"`
-	CallName               string `json:"call_name"`
-	PoolName               string `json:"pool_name"`
-	RemainingRoutes        int    `json:"remaining_routes"`
-	RemainingEnabledRoutes int    `json:"remaining_enabled_routes"`
+	ID                     string            `json:"id"`
+	CallName               string            `json:"call_name"`
+	PoolName               string            `json:"pool_name"`
+	PoolNames              map[string]string `gorm:"serializer:json" json:"pool_names,omitempty"`
+	RemainingRoutes        int               `json:"remaining_routes"`
+	RemainingEnabledRoutes int               `json:"remaining_enabled_routes"`
 }
 
 type supplierDeletionResource struct {
@@ -147,7 +148,7 @@ func (s CommerceCatalog) planSupplierConnectionDeletion(ctx context.Context, act
 	}
 	if len(publicModelIDs) > 0 {
 		if err := db.Table("tokenhub_public_models m").
-			Select(`m.id,m.call_name,p.name AS pool_name,COUNT(u.id) AS remaining_routes,
+			Select(`m.id,m.call_name,p.name AS pool_name,p.names AS pool_names,COUNT(u.id) AS remaining_routes,
 				COUNT(c.id) FILTER (WHERE u.definition->>'enabled'='true' AND u.definition->>'healthy'='true'
 					AND u.definition->>'identity'=m.definition->>'identity') AS remaining_enabled_routes`).
 			Joins("JOIN tokenhub_model_pools p ON p.id=m.pool_id").

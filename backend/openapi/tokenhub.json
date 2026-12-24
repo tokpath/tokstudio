@@ -8350,6 +8350,164 @@
         "description": "Requires an active staff membership in the exact workspace, including read-only staff. Does not grant appearance editing or access to another operator. Supports OEM and channel headers on a shared login hostname."
       }
     },
+    "/v1/auth/locale": {
+      "post": {
+        "operationId": "post__v1_auth_locale",
+        "summary": "Remember the signed-in customer or staff member’s display language",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "locale": {
+                      "enum": [
+                        "zh",
+                        "en",
+                        "ja",
+                        "ru",
+                        "hi",
+                        "ms",
+                        "th"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "locale"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "enum": [
+                      "zh",
+                      "en",
+                      "ja",
+                      "ru",
+                      "hi",
+                      "ms",
+                      "th"
+                    ]
+                  }
+                },
+                "required": [
+                  "locale"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/login": {
       "post": {
         "operationId": "post__v1_auth_login",
@@ -22659,6 +22817,241 @@
         "x-required-permission": "customers.read"
       }
     },
+    "/v1/operators/{operatorId}/reports/calls": {
+      "get": {
+        "operationId": "get__v1_operators_operatorId_reports_calls",
+        "summary": "Own customer calls, newest first. A record lookup includes retail billing details.",
+        "tags": [
+          "Operator browser API"
+        ],
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "description": "Customer ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "description": "Key name, prefix or ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "query",
+            "required": false,
+            "description": "Exact key ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pool",
+            "in": "query",
+            "required": false,
+            "description": "Pool name or ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pool_id",
+            "in": "query",
+            "required": false,
+            "description": "Exact pool ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "description": "Model ID or call name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "description": "api or playground",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Request status or metering category",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Model request ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record",
+            "in": "query",
+            "required": false,
+            "description": "Single record with pricing components",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive RFC3339 timestamp",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Exclusive RFC3339 timestamp",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Signed pagination cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCalls"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or missing idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong tenant, permission, origin, CSRF or frozen action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in authenticated scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Business state, configuration, version, or unknown outcome requires review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Temporary result expired or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request budget, rate, or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency or verified route unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "customers.read|payments.manage",
+        "description": "OEM and channel only. Queries are scoped to the operator ID recorded on the request. The time window covers the last calendar month. An exact model request ID can look up older records."
+      }
+    },
     "/v1/operators/{operatorId}/reports/supplier-quality": {
       "get": {
         "operationId": "get__v1_operators_operatorId_reports_supplier_quality",
@@ -25106,7 +25499,7 @@
     "/v1beta/models/{model}:generateContent": {
       "post": {
         "operationId": "post__v1beta_models_model_generateContent",
-        "summary": "Generate text using the Gemini API",
+        "summary": "Generate text or generate and edit images using the Gemini API",
         "tags": [
           "Model API"
         ],
@@ -25163,12 +25556,51 @@
                                   "properties": {
                                     "text": {
                                       "type": "string"
+                                    },
+                                    "inlineData": {
+                                      "type": "object",
+                                      "properties": {
+                                        "mimeType": {
+                                          "type": "string"
+                                        },
+                                        "data": {
+                                          "type": "string",
+                                          "contentEncoding": "base64"
+                                        }
+                                      },
+                                      "required": [
+                                        "mimeType",
+                                        "data"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "fileData": {
+                                      "type": "object",
+                                      "properties": {
+                                        "mimeType": {
+                                          "type": "string"
+                                        },
+                                        "fileUri": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "mimeType",
+                                        "fileUri"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "thought": {
+                                      "type": "boolean"
+                                    },
+                                    "functionCall": {
+                                      "type": "object"
+                                    },
+                                    "functionResponse": {
+                                      "type": "object"
                                     }
                                   },
-                                  "required": [
-                                    "text"
-                                  ],
-                                  "additionalProperties": false
+                                  "additionalProperties": true
                                 }
                               }
                             },
@@ -25186,7 +25618,7 @@
                           }
                         },
                         "required": [],
-                        "additionalProperties": false
+                        "additionalProperties": true
                       }
                     },
                     "usageMetadata": {
@@ -25194,7 +25626,7 @@
                     }
                   },
                   "required": [],
-                  "additionalProperties": false
+                  "additionalProperties": true
                 }
               }
             },
@@ -25530,12 +25962,51 @@
                             "properties": {
                               "text": {
                                 "type": "string"
+                              },
+                              "inlineData": {
+                                "type": "object",
+                                "properties": {
+                                  "mimeType": {
+                                    "type": "string"
+                                  },
+                                  "data": {
+                                    "type": "string",
+                                    "contentEncoding": "base64"
+                                  }
+                                },
+                                "required": [
+                                  "mimeType",
+                                  "data"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "fileData": {
+                                "type": "object",
+                                "properties": {
+                                  "mimeType": {
+                                    "type": "string"
+                                  },
+                                  "fileUri": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "mimeType",
+                                  "fileUri"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "thought": {
+                                "type": "boolean"
+                              },
+                              "functionCall": {
+                                "type": "object"
+                              },
+                              "functionResponse": {
+                                "type": "object"
                               }
                             },
-                            "required": [
-                              "text"
-                            ],
-                            "additionalProperties": false
+                            "additionalProperties": true
                           }
                         }
                       },
@@ -25589,31 +26060,45 @@
                         }
                       },
                       "candidateCount": {
-                        "const": 1
+                        "type": "integer",
+                        "minimum": 0
                       },
                       "responseMimeType": {
-                        "const": "text/plain"
+                        "type": "string"
                       },
                       "responseModalities": {
                         "type": "array",
                         "items": {
-                          "const": "TEXT"
+                          "type": "string",
+                          "enum": [
+                            "TEXT",
+                            "IMAGE"
+                          ]
                         }
                       }
                     },
                     "required": [],
-                    "additionalProperties": false
+                    "additionalProperties": true
+                  },
+                  "tools": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "toolConfig": {
+                    "type": "object"
                   }
                 },
                 "required": [
                   "contents"
                 ],
-                "additionalProperties": false
+                "additionalProperties": true
               }
             }
           }
         },
-        "description": "Supply the public model ID in the URL and the brand API key in x-goog-api-key. Text turns, system instructions and supported generation parameters use the same account authorization, limits and billing as text chat."
+        "description": "Supply the public model ID in the URL and the model key in x-goog-api-key. Match a published capability, protocol and transport together. For image-only models, request IMAGE output and include an image part with its MIME type for editing. Only use capabilities present in the directory."
       }
     },
     "/v1beta/models/{model}:streamGenerateContent": {
@@ -25998,12 +26483,51 @@
                             "properties": {
                               "text": {
                                 "type": "string"
+                              },
+                              "inlineData": {
+                                "type": "object",
+                                "properties": {
+                                  "mimeType": {
+                                    "type": "string"
+                                  },
+                                  "data": {
+                                    "type": "string",
+                                    "contentEncoding": "base64"
+                                  }
+                                },
+                                "required": [
+                                  "mimeType",
+                                  "data"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "fileData": {
+                                "type": "object",
+                                "properties": {
+                                  "mimeType": {
+                                    "type": "string"
+                                  },
+                                  "fileUri": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "mimeType",
+                                  "fileUri"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "thought": {
+                                "type": "boolean"
+                              },
+                              "functionCall": {
+                                "type": "object"
+                              },
+                              "functionResponse": {
+                                "type": "object"
                               }
                             },
-                            "required": [
-                              "text"
-                            ],
-                            "additionalProperties": false
+                            "additionalProperties": true
                           }
                         }
                       },
@@ -26057,31 +26581,44 @@
                         }
                       },
                       "candidateCount": {
-                        "const": 1
+                        "type": "integer",
+                        "minimum": 0
                       },
                       "responseMimeType": {
-                        "const": "text/plain"
+                        "type": "string"
                       },
                       "responseModalities": {
                         "type": "array",
                         "items": {
-                          "const": "TEXT"
+                          "type": "string",
+                          "enum": [
+                            "TEXT"
+                          ]
                         }
                       }
                     },
                     "required": [],
-                    "additionalProperties": false
+                    "additionalProperties": true
+                  },
+                  "tools": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "toolConfig": {
+                    "type": "object"
                   }
                 },
                 "required": [
                   "contents"
                 ],
-                "additionalProperties": false
+                "additionalProperties": true
               }
             }
           }
         },
-        "description": "Supply the public model ID in the URL and the brand API key in x-goog-api-key. Text turns, system instructions and supported generation parameters use the same account authorization, limits and billing as text chat."
+        "description": "Supply the public model ID in the URL and the model key in x-goog-api-key. Match a published capability, protocol and transport together. Use alt=sse for chat."
       }
     },
     "/v1/text-to-speech/{voice_id}": {
@@ -39918,6 +40455,15 @@
                         },
                         {
                           "$ref": "#/components/schemas/OperationM172Result"
+                        },
+                        {
+                          "$ref": "#/components/schemas/OperationM173Result"
+                        },
+                        {
+                          "$ref": "#/components/schemas/OperationM174Result"
+                        },
+                        {
+                          "$ref": "#/components/schemas/OperationM175Result"
                         }
                       ]
                     }
@@ -40927,6 +41473,15 @@
                   },
                   {
                     "$ref": "#/components/schemas/OperationM172"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OperationM173"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OperationM174"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OperationM175"
                   }
                 ]
               }
@@ -41471,7 +42026,10 @@
                             "notice.announce",
                             "mail.get",
                             "mail.configure",
-                            "mail.test"
+                            "mail.test",
+                            "pool.updateContent",
+                            "pool.batchUpdateContent",
+                            "report.supplierQuality"
                           ]
                         },
                         "minItems": 1,
@@ -41672,7 +42230,10 @@
                             "notice.announce",
                             "mail.get",
                             "mail.configure",
-                            "mail.test"
+                            "mail.test",
+                            "pool.updateContent",
+                            "pool.batchUpdateContent",
+                            "report.supplierQuality"
                           ]
                         },
                         "minItems": 1,
@@ -41948,7 +42509,10 @@
                           "notice.announce",
                           "mail.get",
                           "mail.configure",
-                          "mail.test"
+                          "mail.test",
+                          "pool.updateContent",
+                          "pool.batchUpdateContent",
+                          "report.supplierQuality"
                         ]
                       }
                     },
@@ -42459,7 +43023,7 @@
     "/v1/operators/{operatorId}/model-group-content": {
       "post": {
         "operationId": "post__v1_operators_operatorId_model_group_content",
-        "summary": "Edit explicit group names or pool descriptions",
+        "summary": "Edit localized group or pool names and pool descriptions",
         "tags": [
           "Operator browser API"
         ],
@@ -42628,7 +43192,8 @@
                   "kind": {
                     "enum": [
                       "group",
-                      "pool"
+                      "pool",
+                      "pool_name"
                     ]
                   },
                   "id": {
@@ -44059,6 +44624,19 @@
                   },
                   "display_name": {
                     "type": "string"
+                  },
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "zh",
+                      "en",
+                      "ja",
+                      "ru",
+                      "hi",
+                      "ms",
+                      "th"
+                    ]
                   }
                 },
                 "required": [
@@ -44290,6 +44868,19 @@
                   },
                   "display_name": {
                     "type": "string"
+                  },
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "zh",
+                      "en",
+                      "ja",
+                      "ru",
+                      "hi",
+                      "ms",
+                      "th"
+                    ]
                   }
                 },
                 "required": [
@@ -44510,6 +45101,19 @@
                       },
                       "display_name": {
                         "type": "string"
+                      },
+                      "locale": {
+                        "type": "string",
+                        "enum": [
+                          "",
+                          "zh",
+                          "en",
+                          "ja",
+                          "ru",
+                          "hi",
+                          "ms",
+                          "th"
+                        ]
                       }
                     },
                     "required": [
@@ -44741,6 +45345,19 @@
                       },
                       "display_name": {
                         "type": "string"
+                      },
+                      "locale": {
+                        "type": "string",
+                        "enum": [
+                          "",
+                          "zh",
+                          "en",
+                          "ja",
+                          "ru",
+                          "hi",
+                          "ms",
+                          "th"
+                        ]
                       }
                     },
                     "required": [
@@ -45979,6 +46596,19 @@
             "type": "string",
             "minLength": 1
           },
+          "pool_names": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pool_name": {
             "type": "string"
           },
@@ -46143,6 +46773,19 @@
                 "type": "string",
                 "minLength": 1
               },
+              "pool_names": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "pool_name": {
                 "type": "string"
               },
@@ -46282,6 +46925,231 @@
         ],
         "additionalProperties": true
       },
+      "OperatorCalls": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "customer_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "customer_name": {
+                  "type": "string"
+                },
+                "model_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model_call_name": {
+                  "type": "string"
+                },
+                "key_id": {
+                  "type": "string"
+                },
+                "key_name": {
+                  "type": "string"
+                },
+                "pool_id": {
+                  "type": "string"
+                },
+                "pool_names": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pool_name": {
+                  "type": "string"
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "streaming": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "accepted_at": {
+                  "type": "string"
+                },
+                "completed_at": {
+                  "type": "string"
+                },
+                "metering": {
+                  "type": "string"
+                },
+                "actual_atg": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "charged_atg": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "corrected_atg": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "corrected_charged_atg": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "net_actual_atg": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "net_charged_atg": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                },
+                "measurements": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "component": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "component",
+                      "quantity",
+                      "unit"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
+                "components": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "component": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "price_atg": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "price_description": {
+                        "type": "string"
+                      },
+                      "amount_atg": {
+                        "type": "string",
+                        "pattern": "^-?(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "price_component": {
+                        "type": "string"
+                      },
+                      "price_label": {
+                        "type": "string"
+                      },
+                      "price_basis": {
+                        "type": "string",
+                        "enum": [
+                          "cache_write_unified",
+                          "cache_write_highest_tier",
+                          "cache_write_input"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "component",
+                      "quantity",
+                      "unit",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
+                "unmeasured": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "customer_id",
+                "customer_name",
+                "model_id",
+                "operation",
+                "source",
+                "status",
+                "reason",
+                "accepted_at",
+                "actual_atg",
+                "charged_atg",
+                "corrected_atg",
+                "corrected_charged_atg",
+                "net_actual_atg",
+                "net_charged_atg"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "items"
+        ],
+        "additionalProperties": true
+      },
       "Request": {
         "type": "object",
         "properties": {
@@ -46312,6 +47180,19 @@
               {
                 "type": "array",
                 "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pool_names": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
                   "type": "string"
                 }
               },
@@ -53773,6 +54654,19 @@
                 "upstream_model": {
                   "type": "string"
                 },
+                "pool_names": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "pool_name": {
                   "type": "string"
                 },
@@ -54497,6 +55391,19 @@
                 },
                 "pool_id": {
                   "type": "string"
+                },
+                "pool_names": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "pool_name": {
                   "type": "string"
@@ -61364,6 +62271,19 @@
                 "call_name": {
                   "type": "string"
                 },
+                "pool_names": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "pool_name": {
                   "type": "string"
                 },
@@ -61424,6 +62344,19 @@
             "anyOf": [
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "names": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
               },
               {
                 "type": "null"
@@ -61571,6 +62504,19 @@
               }
             ]
           },
+          "names": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "group_names": {
             "anyOf": [
               {
@@ -61694,6 +62640,19 @@
           },
           "group_version": {
             "type": "integer"
+          },
+          "review_pool_names": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "review_names": {
             "anyOf": [
@@ -61961,6 +62920,19 @@
               }
             ]
           },
+          "names": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "group_names": {
             "anyOf": [
               {
@@ -62084,6 +63056,19 @@
           },
           "group_version": {
             "type": "integer"
+          },
+          "review_pool_names": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "review_names": {
             "anyOf": [
@@ -68731,6 +69716,29 @@
                 },
                 "buyer_id": {
                   "type": "string"
+                },
+                "names": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "模型池展示名称，按语言保存。name 保留原名。"
+                },
+                "display_name": {
+                  "type": "string",
+                  "description": "按 locale 解析的池名称。"
+                },
+                "missing_name_locales": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "review_pool_names": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               }
             },
@@ -68757,7 +69765,7 @@
       },
       "OperationM040": {
         "title": "pool.get",
-        "description": "查看池简介、授权、上架、倍率及其各自的版本。",
+        "description": "查看池名称与简介原文、译文、缺失和待复核语种，以及授权、上架、倍率和版本。",
         "examples": [
           {
             "method": "pool.get",
@@ -68957,6 +69965,29 @@
           },
           "buyer_id": {
             "type": "string"
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "模型池展示名称，按语言保存。name 保留原名。"
+          },
+          "display_name": {
+            "type": "string",
+            "description": "按 locale 解析的池名称。"
+          },
+          "missing_name_locales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "review_pool_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": true
@@ -74830,7 +75861,7 @@
       },
       "OperationM068": {
         "title": "request.list",
-        "description": "按时间、模型、客户、状态或计量异常查询调用。具有技术权限的平台可审计全部空间，OEM 与渠道限本空间。调用明细导出使用 export.preview 的 requests 类型。",
+        "description": "按时间、客户、模型、模型池、Key、来源、状态或计量异常查询调用。平台技术可审计全平台，OEM 和渠道限本空间。",
         "examples": [
           {
             "method": "request.list",
@@ -74910,6 +75941,23 @@
                 "type": "string",
                 "maxLength": 2048,
                 "description": "下一页传上次的 next_cursor，沿用原 Key 和筛选条件。"
+              },
+              "key_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "客户模型 Key 的内部 ID，不传密钥。"
+              },
+              "pool_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "精确限定模型池，同名模型可据此区分。"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "api",
+                  "playground"
+                ]
               }
             },
             "additionalProperties": false
@@ -74960,7 +76008,9 @@
                   "type": "string"
                 },
                 "id": {
-                  "type": "string"
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "模型请求编号，对应 X-TokenHub-Request-ID。"
                 },
                 "merchant_shortfall": {
                   "type": "string"
@@ -74999,6 +76049,68 @@
                 },
                 "status": {
                   "type": "string"
+                },
+                "key_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "pool_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "key_name": {
+                  "type": "string",
+                  "description": "只显示名称，不返回密钥。"
+                },
+                "completed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "streaming": {
+                  "type": "boolean",
+                  "description": "流式请求为 true。未返回表示非流式。"
+                },
+                "usage_deadline": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "处理中的用量核实截止时间。"
+                },
+                "estimate_atg": {
+                  "type": "string",
+                  "description": "受理时的预占，仅平台可见。"
+                },
+                "metering": {
+                  "type": "string",
+                  "enum": [
+                    "estimated_usage",
+                    "partial_usage",
+                    "usage_unavailable"
+                  ]
+                },
+                "measurements": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "component": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "pool_names": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "按语言保存的模型池展示名。池的身份以 pool_id 为准。"
                 }
               }
             },
@@ -75086,7 +76198,175 @@
         "type": "object",
         "properties": {
           "request": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "accepted_at": {
+                "type": "string"
+              },
+              "actual_atg": {
+                "type": "string"
+              },
+              "charged_atg": {
+                "type": "string"
+              },
+              "corrected_atg": {
+                "type": "string"
+              },
+              "corrected_charged_atg": {
+                "type": "string"
+              },
+              "customer_id": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "模型请求编号，对应 X-TokenHub-Request-ID。"
+              },
+              "merchant_shortfall": {
+                "type": "string"
+              },
+              "model_call_name": {
+                "type": "string"
+              },
+              "model_id": {
+                "type": "string"
+              },
+              "net_actual_atg": {
+                "type": "string",
+                "description": "扣除历次冲正后的应计 ATG。"
+              },
+              "net_charged_atg": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "operator_id": {
+                "type": "string",
+                "description": "调用归属的经营方。平台技术人员可将此值传给调用明细导出的 filter.subject_id。"
+              },
+              "original_shortfall": {
+                "type": "string"
+              },
+              "pool_name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "key_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "pool_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "key_name": {
+                "type": "string",
+                "description": "只显示名称，不返回密钥。"
+              },
+              "completed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "streaming": {
+                "type": "boolean",
+                "description": "流式请求为 true。未返回表示非流式。"
+              },
+              "usage_deadline": {
+                "type": "string",
+                "format": "date-time",
+                "description": "处理中的用量核实截止时间。"
+              },
+              "estimate_atg": {
+                "type": "string",
+                "description": "受理时的预占，仅平台可见。"
+              },
+              "metering": {
+                "type": "string",
+                "enum": [
+                  "estimated_usage",
+                  "partial_usage",
+                  "usage_unavailable"
+                ]
+              },
+              "measurements": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "component": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              },
+              "components": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "component": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "amount_atg": {
+                      "type": "string"
+                    },
+                    "price_description": {
+                      "type": "string"
+                    },
+                    "price_component": {
+                      "type": "string"
+                    },
+                    "price_label": {
+                      "type": "string"
+                    },
+                    "price_basis": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              },
+              "unmeasured": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pool_names": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "按语言保存的模型池展示名。池的身份以 pool_id 为准。"
+              }
+            },
+            "additionalProperties": true
           }
         },
         "additionalProperties": true
@@ -76562,9 +77842,218 @@
           "items": {
             "type": "array",
             "items": {
-              "type": "object"
-            },
-            "maxItems": 100
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "operator_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "customer_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string",
+                  "description": "商品金额，不含收银台另收的付款人手续费。"
+                },
+                "quantity": {
+                  "type": "string",
+                  "description": "十进制字符串。"
+                },
+                "paid_atg": {
+                  "type": "string",
+                  "description": "十进制字符串。"
+                },
+                "commission_atg": {
+                  "type": "string",
+                  "description": "十进制字符串。"
+                },
+                "campaign_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "completed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "closed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "credit_journal_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "paid_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "verification_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "payment_status": {
+                  "type": "string"
+                },
+                "delivery_status": {
+                  "type": "string"
+                },
+                "delivery_error": {
+                  "type": "string"
+                },
+                "has_exception": {
+                  "type": "boolean"
+                },
+                "quote": {
+                  "type": "object",
+                  "properties": {
+                    "quantity": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                    },
+                    "paid_atg": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                    },
+                    "tier_subtotal": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                    },
+                    "segments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": {
+                            "type": "string",
+                            "description": "十进制字符串。"
+                          },
+                          "rate": {
+                            "type": "string",
+                            "description": "十进制字符串。"
+                          },
+                          "subtotal": {
+                            "type": "string",
+                            "description": "十进制字符串。"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    },
+                    "concession": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^([A-Z]{3}|USDT)$",
+                      "description": "三位货币代码或 USDT。试算不含下单时的识别尾数。"
+                    },
+                    "fetched_at": {
+                      "type": "string"
+                    },
+                    "rate": {
+                      "type": "string"
+                    },
+                    "rate_date": {
+                      "type": "string"
+                    },
+                    "rate_source": {
+                      "type": "string",
+                      "description": "汇率来源。"
+                    },
+                    "method_id": {
+                      "type": "string"
+                    },
+                    "method_name": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "policy_id": {
+                      "type": "string"
+                    },
+                    "match_increment": {
+                      "type": "string"
+                    },
+                    "operator_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "customer_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "settings_version": {
+                      "type": "integer"
+                    },
+                    "campaign_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "campaign_version": {
+                      "type": "integer"
+                    },
+                    "campaign_name": {
+                      "type": "string"
+                    },
+                    "valid_until": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "kvoucher": {
+                  "type": "object",
+                  "properties": {
+                    "order_no": {
+                      "type": "string"
+                    },
+                    "gross": {
+                      "type": "string",
+                      "description": "收银台含付款人手续费应付总额，MYR。尚未取得金额时可为 0。"
+                    },
+                    "generation": {
+                      "type": "integer",
+                      "description": "付款表单的签发版本。"
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "渠道处理状态。到账和交付分别以 payment_status 和 delivery_status 为准。"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "payer_fee": {
+                  "type": "string",
+                  "description": "KVoucher 付款人承担的附加费，等于 gross 减去 amount，不增加到账 ATG。"
+                }
+              },
+              "additionalProperties": true
+            }
           },
           "next_cursor": {
             "type": [
@@ -76647,7 +78136,290 @@
         "type": "object",
         "properties": {
           "order": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operator_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "customer_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string",
+                "description": "商品金额，不含收银台另收的付款人手续费。"
+              },
+              "quantity": {
+                "type": "string",
+                "description": "十进制字符串。"
+              },
+              "paid_atg": {
+                "type": "string",
+                "description": "十进制字符串。"
+              },
+              "commission_atg": {
+                "type": "string",
+                "description": "十进制字符串。"
+              },
+              "campaign_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "completed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "closed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "credit_journal_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "paid_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "verification_until": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payment_status": {
+                "type": "string"
+              },
+              "delivery_status": {
+                "type": "string"
+              },
+              "delivery_error": {
+                "type": "string"
+              },
+              "has_exception": {
+                "type": "boolean"
+              },
+              "quote": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                  },
+                  "paid_atg": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                  },
+                  "tier_subtotal": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                  },
+                  "segments": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": {
+                          "type": "string",
+                          "description": "十进制字符串。"
+                        },
+                        "rate": {
+                          "type": "string",
+                          "description": "十进制字符串。"
+                        },
+                        "subtotal": {
+                          "type": "string",
+                          "description": "十进制字符串。"
+                        }
+                      },
+                      "additionalProperties": true
+                    }
+                  },
+                  "concession": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^([A-Z]{3}|USDT)$",
+                    "description": "三位货币代码或 USDT。试算不含下单时的识别尾数。"
+                  },
+                  "fetched_at": {
+                    "type": "string"
+                  },
+                  "rate": {
+                    "type": "string"
+                  },
+                  "rate_date": {
+                    "type": "string"
+                  },
+                  "rate_source": {
+                    "type": "string",
+                    "description": "汇率来源。"
+                  },
+                  "method_id": {
+                    "type": "string"
+                  },
+                  "method_name": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "policy_id": {
+                    "type": "string"
+                  },
+                  "match_increment": {
+                    "type": "string"
+                  },
+                  "operator_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customer_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "settings_version": {
+                    "type": "integer"
+                  },
+                  "campaign_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "campaign_version": {
+                    "type": "integer"
+                  },
+                  "campaign_name": {
+                    "type": "string"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "additionalProperties": true
+              },
+              "kvoucher": {
+                "type": "object",
+                "properties": {
+                  "order_no": {
+                    "type": "string"
+                  },
+                  "gross": {
+                    "type": "string",
+                    "description": "收银台含付款人手续费应付总额，MYR。尚未取得金额时可为 0。"
+                  },
+                  "generation": {
+                    "type": "integer",
+                    "description": "付款表单的签发版本。"
+                  },
+                  "state": {
+                    "type": "string",
+                    "description": "渠道处理状态。到账和交付分别以 payment_status 和 delivery_status 为准。"
+                  }
+                },
+                "additionalProperties": true
+              },
+              "payer_fee": {
+                "type": "string",
+                "description": "KVoucher 付款人承担的附加费，等于 gross 减去 amount，不增加到账 ATG。"
+              },
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "receiving_address": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "operator_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "order_id": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "description": "十进制字符串。"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "staff_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "paid_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "notified_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "exception_code": {
+                      "type": "string"
+                    },
+                    "resolved_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "resolved_by": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "resolution": {
+                      "type": "string"
+                    },
+                    "supplied": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "description": "额外持有 receipt.exceptions 权限时提供。"
+              }
+            },
+            "additionalProperties": true
           }
         },
         "additionalProperties": true
@@ -76899,9 +78671,79 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "稳定币到账含 provider 和 receiving_address。未能匹配订单时 exception_code 为 unmatched，order_id 为空字符串，仅支持登记处理结果。"
-            },
-            "maxItems": 100
+              "properties": {
+                "receiving_address": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "operator_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "order_id": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string",
+                  "description": "十进制字符串。"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "staff_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "paid_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "notified_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "exception_code": {
+                  "type": "string"
+                },
+                "resolved_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "resolved_by": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "resolution": {
+                  "type": "string"
+                },
+                "supplied": {
+                  "type": "boolean"
+                },
+                "can_supplement": {
+                  "type": "boolean"
+                },
+                "impact": {
+                  "type": "object"
+                }
+              },
+              "additionalProperties": true
+            }
           },
           "next_cursor": {
             "type": [
@@ -77883,7 +79725,8 @@
               "pattern": "^[A-Z]{3}$",
               "example": "USD"
             },
-            "description": "线下收款和提现支持的三位货币代码。USDT 在相应的收款方式中单独设置。"
+            "description": "线下付款和提现选择的三位币种代码，最多 50 种。USDT 收款和 KVoucher 的 MYR 单独在 methods 中配置。",
+            "maxItems": 50
           },
           "methods": {
             "type": "array",
@@ -77915,7 +79758,8 @@
                     "example": "USD"
                   },
                   "maxItems": 100,
-                  "minItems": 1
+                  "minItems": 1,
+                  "description": "KVoucher 只传 [\"MYR\"]，USDT 只传 [\"USDT\"]。线下方式选择顶层 currencies 的子集。"
                 },
                 "instructions": {
                   "type": "string",
@@ -77924,7 +79768,7 @@
                 "provider": {
                   "type": "string",
                   "maxLength": 50,
-                  "description": "线下使用 offline，USDT 主网收款使用 usdt_trc20 或 usdt_bep20。每条链保留一种方式。"
+                  "description": "offline 为线下登记，usdt_trc20 和 usdt_bep20 为 USDT 链上收款，kvoucher 为 MYR 在线支付。每条链及 KVoucher 各限一种，启用 KVoucher 前由人工在后台连接商户。"
                 },
                 "enabled": {
                   "type": "boolean"
@@ -77932,7 +79776,7 @@
                 "address": {
                   "type": "string",
                   "maxLength": 42,
-                  "description": "USDT 必填对应网络公开收款地址，方式币种仅填 USDT。线下收款不传。"
+                  "description": "仅两种 USDT 方式填写对应网络的公开收款地址。"
                 }
               },
               "additionalProperties": false
@@ -77953,7 +79797,7 @@
       },
       "OperationM096": {
         "title": "sales.save",
-        "description": "按当前版本完整保存销售设置。保留原方式和币种，USDT 按网络填写主网收款地址。",
+        "description": "按版本完整保存销售设置，保留仍在使用的 methods 及其原 ID。启停已连接的 KVoucher 请使用 kvoucher 和 MYR。",
         "examples": [
           {
             "method": "sales.save",
@@ -77996,7 +79840,8 @@
           "state_conflict",
           "invalid_atg_input",
           "version_conflict",
-          "invalid_receiving_address"
+          "invalid_receiving_address",
+          "kvoucher_account"
         ],
         "x-version-source": "sales.get 的 version。",
         "x-mode": "preview",
@@ -78056,9 +79901,9 @@
                   "pattern": "^[A-Z]{3}$",
                   "example": "USD"
                 },
-                "maxItems": 100,
+                "maxItems": 50,
                 "minItems": 1,
-                "description": "线下收款和提现支持的三位货币代码。USDT 在相应的收款方式中单独设置。"
+                "description": "线下付款和提现选择的三位币种代码，最多 50 种。USDT 收款和 KVoucher 的 MYR 单独在 methods 中配置。"
               },
               "methods": {
                 "type": "array",
@@ -78082,7 +79927,8 @@
                         "pattern": "^([A-Z]{3}|USDT)$"
                       },
                       "minItems": 1,
-                      "maxItems": 100
+                      "maxItems": 100,
+                      "description": "KVoucher 只传 [\"MYR\"]，USDT 只传 [\"USDT\"]。线下方式选择顶层 currencies 的子集。"
                     },
                     "instructions": {
                       "type": "string",
@@ -78091,7 +79937,7 @@
                     "provider": {
                       "type": "string",
                       "maxLength": 50,
-                      "description": "线下使用 offline，USDT 主网收款使用 usdt_trc20 或 usdt_bep20。每条链保留一种方式。"
+                      "description": "offline 为线下登记，usdt_trc20 和 usdt_bep20 为 USDT 链上收款，kvoucher 为 MYR 在线支付。每条链及 KVoucher 各限一种，启用 KVoucher 前由人工在后台连接商户。"
                     },
                     "enabled": {
                       "type": "boolean"
@@ -78099,7 +79945,7 @@
                     "address": {
                       "type": "string",
                       "maxLength": 42,
-                      "description": "USDT 必填对应网络公开收款地址，方式币种仅填 USDT。线下收款不传。"
+                      "description": "仅两种 USDT 方式填写对应网络的公开收款地址。"
                     }
                   },
                   "required": [
@@ -78208,7 +80054,7 @@
       },
       "OperationM097": {
         "title": "sales.quote",
-        "description": "按数量试算折扣和应付金额，不预留库存。USDT 试算按美元等值，客户报价另加计入购买价值的识别尾数。",
+        "description": "按数量、币种和折扣试算商品价格，不生成付款单，不含收银台附加费。",
         "examples": [
           {
             "method": "sales.quote",
@@ -78317,7 +80163,22 @@
           "segments": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "quantity": {
+                  "type": "string",
+                  "description": "十进制字符串。"
+                },
+                "rate": {
+                  "type": "string",
+                  "description": "十进制字符串。"
+                },
+                "subtotal": {
+                  "type": "string",
+                  "description": "十进制字符串。"
+                }
+              },
+              "additionalProperties": true
             }
           },
           "concession": {
@@ -87149,6 +89010,852 @@
           "operation_id"
         ]
       },
+      "OperationM173": {
+        "title": "pool.updateContent",
+        "description": "按版本补齐模型池名称和简介译文。名称与简介至少传一项，共用同一版本。默认保留已有文本。",
+        "examples": [
+          {
+            "method": "pool.updateContent",
+            "params": {
+              "pool_id": "demo",
+              "expected_version": 1,
+              "descriptions": {
+                "zh": "示例简介",
+                "en": "Example pool"
+              },
+              "dry_run": true,
+              "names": {
+                "en": "Fast responses",
+                "ja": "高速応答"
+              }
+            }
+          }
+        ],
+        "x-errors": [
+          "invalid_params",
+          "invalid_admin_key",
+          "forbidden",
+          "not_found",
+          "rate_limited",
+          "temporary_storage_unavailable",
+          "idempotency_conflict",
+          "business_restricted",
+          "impact_out_of_scope",
+          "impact_unconfirmed",
+          "version_conflict"
+        ],
+        "x-version-source": "pool.get 的 version。",
+        "x-mode": "preview",
+        "x-scope": "platform",
+        "x-permission": "catalog.manage",
+        "x-requires-idempotency": true,
+        "x-external": false,
+        "x-paid": false,
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "const": "pool.updateContent"
+          },
+          "params": {
+            "type": "object",
+            "required": [
+              "pool_id",
+              "expected_version"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "fill_missing",
+                  "replace"
+                ],
+                "description": "fill_missing 只补缺失的语种。replace 只覆盖提交的语种。"
+              },
+              "pool_id": {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "description": "模型池的稳定 ID，来自 pool.list。"
+              },
+              "expected_version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "pool.get 的 version。"
+              },
+              "descriptions": {
+                "type": "object",
+                "properties": {
+                  "zh": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "en": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "ja": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "ru": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "hi": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "ms": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "th": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1
+              },
+              "dry_run": {
+                "type": "boolean",
+                "description": "true 表示只预览。实际提交省略或传 false 并使用唯一的幂等编号。"
+              },
+              "task_ref": {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9._:/-]+$",
+                "description": "自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"
+              },
+              "allowed_affected_operator_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                },
+                "maxItems": 100,
+                "uniqueItems": true,
+                "minItems": 1,
+                "description": "本次允许影响的全部下游经营方 ID。省略表示按现有权限办理，空数组无效。含当前和已预约授权。"
+              },
+              "names": {
+                "type": "object",
+                "properties": {
+                  "zh": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  },
+                  "en": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  },
+                  "ja": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  },
+                  "ru": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  },
+                  "hi": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  },
+                  "ms": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  },
+                  "th": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1,
+                "description": "仅更新各语言的池展示名，原名、调用名和路由保持不变。"
+              }
+            },
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "required": [
+                  "descriptions"
+                ]
+              },
+              {
+                "required": [
+                  "names"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "params"
+        ],
+        "additionalProperties": false,
+        "x-result": {
+          "$ref": "#/components/schemas/OperationM173Result"
+        }
+      },
+      "OperationM173Result": {
+        "title": "pool.updateContent",
+        "type": "object",
+        "properties": {
+          "updated_locales": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4096,
+              "minLength": 1
+            }
+          },
+          "skipped_locales": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4096,
+              "minLength": 1
+            }
+          },
+          "review_locales": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4096,
+              "minLength": 1
+            },
+            "description": "建议人工复核的语种。"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "当前对象版本。变更前按目标方法的版本来源重新核对。"
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "not": {
+              "const": "00000000-0000-0000-0000-000000000000"
+            },
+            "description": "真实办理的操作编号，可用 audit.get 核对。"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "本步骤的执行结果。预约或排队时需另查实际生效状态。"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "impact": {
+            "type": "object",
+            "properties": {
+              "pool_count": {
+                "type": "integer"
+              },
+              "affected_operator_count": {
+                "type": "integer"
+              },
+              "affected_operator_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "index": {
+            "type": "integer",
+            "description": "原数组中的位置，从 0 开始。"
+          },
+          "pool_id": {
+            "type": "string"
+          },
+          "name_changes": {
+            "type": "object",
+            "properties": {
+              "updated_locales": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "skipped_locales": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "review_locales": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": true,
+            "description": "名称译文的办理结果。外层对应字段指简介。"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status"
+        ]
+      },
+      "OperationM174": {
+        "title": "pool.batchUpdateContent",
+        "description": "批量按版本补齐模型池名称和简介译文。名称与简介至少传一项，共用同一版本。默认保留已有文本。整批提交或整批回滚。",
+        "examples": [
+          {
+            "method": "pool.batchUpdateContent",
+            "params": {
+              "items": [
+                {
+                  "pool_id": "00000000-0000-4000-8000-000000000201",
+                  "expected_version": 1,
+                  "descriptions": {
+                    "en": "Example pool"
+                  },
+                  "names": {
+                    "en": "Fast responses",
+                    "ja": "高速応答"
+                  }
+                }
+              ],
+              "dry_run": true
+            }
+          }
+        ],
+        "x-errors": [
+          "invalid_params",
+          "invalid_admin_key",
+          "forbidden",
+          "not_found",
+          "rate_limited",
+          "temporary_storage_unavailable",
+          "idempotency_conflict",
+          "business_restricted",
+          "impact_out_of_scope",
+          "impact_unconfirmed",
+          "version_conflict"
+        ],
+        "x-version-source": "每池分别取 pool.get 的 version。",
+        "x-mode": "preview",
+        "x-scope": "platform",
+        "x-permission": "catalog.manage",
+        "x-requires-idempotency": true,
+        "x-external": false,
+        "x-paid": false,
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "const": "pool.batchUpdateContent"
+          },
+          "params": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "fill_missing",
+                  "replace"
+                ],
+                "description": "fill_missing 只补缺失的语种。replace 只覆盖提交的语种。"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "pool_id",
+                    "expected_version"
+                  ],
+                  "properties": {
+                    "pool_id": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "minLength": 1
+                    },
+                    "expected_version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "每池分别取 pool.get 的 version。"
+                    },
+                    "descriptions": {
+                      "type": "object",
+                      "properties": {
+                        "zh": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "en": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "ja": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "ru": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "hi": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "ms": {
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "th": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
+                      },
+                      "additionalProperties": false,
+                      "minProperties": 1
+                    },
+                    "names": {
+                      "type": "object",
+                      "properties": {
+                        "zh": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "minLength": 1
+                        },
+                        "en": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "minLength": 1
+                        },
+                        "ja": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "minLength": 1
+                        },
+                        "ru": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "minLength": 1
+                        },
+                        "hi": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "minLength": 1
+                        },
+                        "ms": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "minLength": 1
+                        },
+                        "th": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "minLength": 1
+                        }
+                      },
+                      "additionalProperties": false,
+                      "minProperties": 1,
+                      "description": "仅更新各语言的池展示名，原名、调用名和路由保持不变。"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "anyOf": [
+                    {
+                      "required": [
+                        "descriptions"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "names"
+                      ]
+                    }
+                  ]
+                },
+                "maxItems": 100,
+                "minItems": 1
+              },
+              "dry_run": {
+                "type": "boolean",
+                "description": "true 表示只预览。实际提交省略或传 false 并使用唯一的幂等编号。"
+              },
+              "task_ref": {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9._:/-]+$",
+                "description": "自定义的任务标识，用于跨步骤检索。每一步写入仍需独立的 Idempotency-Key。"
+              },
+              "allowed_affected_operator_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                },
+                "maxItems": 100,
+                "uniqueItems": true,
+                "minItems": 1,
+                "description": "本次允许影响的全部下游经营方 ID。省略表示按现有权限办理，空数组无效。含当前和已预约授权。"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "method",
+          "params"
+        ],
+        "additionalProperties": false,
+        "x-result": {
+          "$ref": "#/components/schemas/OperationM174Result"
+        }
+      },
+      "OperationM174Result": {
+        "title": "pool.batchUpdateContent",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "description": "原数组中的位置，从 0 开始。"
+                },
+                "review_locales": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "建议人工复核的语种。"
+                },
+                "skipped_locales": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "status": {
+                  "type": "string"
+                },
+                "updated_locales": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "version": {
+                  "type": "integer",
+                  "description": "当前对象版本。变更前按目标方法的版本来源重新核对。"
+                },
+                "pool_id": {
+                  "type": "string"
+                },
+                "name_changes": {
+                  "type": "object",
+                  "properties": {
+                    "updated_locales": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "skipped_locales": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "review_locales": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "名称译文的办理结果。外层对应字段指简介。"
+                }
+              }
+            }
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "not": {
+              "const": "00000000-0000-0000-0000-000000000000"
+            },
+            "description": "真实办理的操作编号，可用 audit.get 核对。"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "本步骤的执行结果。预约或排队时需另查实际生效状态。"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "impact": {
+            "type": "object",
+            "properties": {
+              "pool_count": {
+                "type": "integer"
+              },
+              "affected_operator_count": {
+                "type": "integer"
+              },
+              "affected_operator_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status"
+        ]
+      },
+      "OperationM175": {
+        "title": "report.supplierQuality",
+        "description": "按供应商连接、路由、模型、能力和流式模式汇总真实上游尝试的结果、延迟、速率和计量质量，无额外模型调用。",
+        "examples": [
+          {
+            "method": "report.supplierQuality",
+            "params": {
+              "period": "7d"
+            }
+          }
+        ],
+        "x-errors": [
+          "invalid_params",
+          "invalid_admin_key",
+          "forbidden",
+          "not_found",
+          "rate_limited",
+          "temporary_storage_unavailable",
+          "range_too_large"
+        ],
+        "x-mode": "read",
+        "x-scope": "platform",
+        "x-permission": "catalog.manage",
+        "x-requires-idempotency": false,
+        "x-external": false,
+        "x-paid": false,
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "const": "report.supplierQuality"
+          },
+          "params": {
+            "type": "object",
+            "properties": {
+              "period": {
+                "type": "string",
+                "enum": [
+                  "24h",
+                  "7d",
+                  "30d"
+                ],
+                "default": "7d"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "method",
+          "params"
+        ],
+        "additionalProperties": false,
+        "x-result": {
+          "$ref": "#/components/schemas/OperationM175Result"
+        }
+      },
+      "OperationM175Result": {
+        "title": "report.supplierQuality",
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "route_id": {
+                  "type": "string"
+                },
+                "connection_id": {
+                  "type": "string"
+                },
+                "connection_name": {
+                  "type": "string"
+                },
+                "upstream_model": {
+                  "type": "string"
+                },
+                "pool_name": {
+                  "type": "string"
+                },
+                "model_name": {
+                  "type": "string"
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "streaming": {
+                  "type": "boolean"
+                },
+                "attempts": {
+                  "type": "integer"
+                },
+                "succeeded": {
+                  "type": "integer"
+                },
+                "retries": {
+                  "type": "integer"
+                },
+                "retry_succeeded": {
+                  "type": "integer"
+                },
+                "timeouts": {
+                  "type": "integer"
+                },
+                "limited": {
+                  "type": "integer"
+                },
+                "access_errors": {
+                  "type": "integer"
+                },
+                "rejections": {
+                  "type": "integer"
+                },
+                "server_errors": {
+                  "type": "integer"
+                },
+                "local_errors": {
+                  "type": "integer"
+                },
+                "cancelled": {
+                  "type": "integer"
+                },
+                "other_errors": {
+                  "type": "integer"
+                },
+                "estimated": {
+                  "type": "integer"
+                },
+                "partial": {
+                  "type": "integer"
+                },
+                "unmetered": {
+                  "type": "integer"
+                },
+                "duration_samples": {
+                  "type": "integer"
+                },
+                "duration_p50_ms": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "毫秒，无样本时为 null。"
+                },
+                "duration_p95_ms": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "毫秒，无样本时为 null。"
+                },
+                "first_samples": {
+                  "type": "integer"
+                },
+                "first_p50_ms": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "毫秒，无样本时为 null。"
+                },
+                "first_p95_ms": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "毫秒，无样本时为 null。"
+                },
+                "rate_samples": {
+                  "type": "integer"
+                },
+                "effective_tps": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "每秒输出 Token 数，无样本时为 null。"
+                },
+                "stream_samples": {
+                  "type": "integer"
+                },
+                "stream_tps": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "每秒输出 Token 数，无样本时为 null。"
+                },
+                "pool_names": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "按语言保存的模型池展示名。池的身份以 pool_id 为准。"
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        },
+        "additionalProperties": true
+      },
       "OperationCredential": {
         "type": "object",
         "properties": {
@@ -87349,7 +90056,10 @@
                 "notice.announce",
                 "mail.get",
                 "mail.configure",
-                "mail.test"
+                "mail.test",
+                "pool.updateContent",
+                "pool.batchUpdateContent",
+                "report.supplierQuality"
               ]
             }
           },

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useI18n } from "@/components/i18n";
 
 import { useEffect,useState,type ComponentType,type ReactNode } from "react";
@@ -94,6 +95,7 @@ function OperatorSubjectContent({ operatorID, row, close, fullPage = false }: { 
           </div>{subject.status && <Status value={subject.status} />}
         </div>
           {!workspace?.transition && canReadResource(workspace,"gifts") && <Button size="sm" className="mt-3" disabled={blocked} onClick={()=>setGift(true)}>{t("发放 ATG")}</Button>}
+          {canReadResource(workspace,"calls") && <Link className="ml-3 inline-block text-sm text-brand-emphasis hover:underline" href={"/manage/"+encodeURIComponent(operatorID)+"/calls?customer="+encodeURIComponent(row.id)}>{t("调用记录")}</Link>}
           {gift && <GiftDrawer operatorID={operatorID} customer={{value:row.id,label:title}} close={()=>setGift(false)}/>}
         <details className="mt-5 border-t border-hairline pt-4">
           <summary className="cursor-pointer text-sm text-brand-emphasis">{t("客户归属与保存资料")}

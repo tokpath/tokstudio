@@ -66,7 +66,10 @@ func (o *operationCall) requestPage(db *gorm.DB) (gin.H, error) {
 	if o.position.ID != "" {
 		pos = &pagecursor.Position{At: o.position.At, ID: o.position.ID}
 	}
-	rows, e := o.a.Usage.ReviewRequests(o.ctx, db, o.op.ID, p.str("customer_id"), from, to, o.limit+1, p.str("request_id"), p.str("status"), p.str("model_id"), pos)
+	rows, e := o.a.Usage.ReviewCalls(o.ctx, db, o.op.ID, from, to, o.limit+1, usage.CallFilter{
+		CustomerID: p.str("customer_id"), RequestID: p.str("request_id"), Status: p.str("status"), Model: p.str("model_id"),
+		KeyID: p.str("key_id"), PoolID: p.str("pool_id"), Source: p.str("source"),
+	}, pos)
 	if e != nil {
 		return nil, e
 	}
@@ -85,7 +88,11 @@ func (o *operationCall) requestPage(db *gorm.DB) (gin.H, error) {
 		if len(rows) == 0 {
 			return nil, organization.ErrNotFound
 		}
-		return gin.H{"request": view(rows[0])}, nil
+		item := view(rows[0])
+		if err := o.a.callCharges(o.ctx, db, rows[0], item); err != nil {
+			return nil, err
+		}
+		return gin.H{"request": item}, nil
 	}
 	items := make([]gin.H, 0, len(rows))
 	for _, r := range rows {

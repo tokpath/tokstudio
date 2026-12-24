@@ -1,4 +1,5 @@
 "use client";
+import { AuthLoading } from "@/components/i18n";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,5 +43,5 @@ function Callback() {
 }
 
 export default function Page() {
-  return <Suspense fallback={<p className="p-8">正在加载…</p>}><Callback /></Suspense>;
+  return <Suspense fallback={<AuthLoading/>}><Callback /></Suspense>;
 }

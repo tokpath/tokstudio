@@ -94,7 +94,8 @@ func atgPage[T any](c *gin.Context, q *gorm.DB, present func(T) gin.H) {
 
 type orderRow struct {
 	atg.Order
-	Payments []atg.Payment `gorm:"foreignKey:OrderID"`
+	KVoucher *atg.KVSummary `gorm:"foreignKey:OrderID;references:ID"`
+	Payments []atg.Payment  `gorm:"foreignKey:OrderID"`
 }
 
 func filteredOrders(q *gorm.DB, get func(string) string) (*gorm.DB, error) {
@@ -144,7 +145,7 @@ func filteredOrders(q *gorm.DB, get func(string) string) (*gorm.DB, error) {
 	default:
 		return nil, atg.ErrInvalid
 	}
-	return q.Preload("Payments", func(tx *gorm.DB) *gorm.DB { return tx.Order("created_at DESC,id DESC") }), nil
+	return q.Preload("KVoucher").Preload("Payments", func(tx *gorm.DB) *gorm.DB { return tx.Order("created_at DESC,id DESC") }), nil
 }
 
 func ordersPage(c *gin.Context, q *gorm.DB, staff, finance bool) {
@@ -162,6 +163,12 @@ func ordersPage(c *gin.Context, q *gorm.DB, staff, finance bool) {
 func orderView(row orderRow, staff, finance bool) gin.H {
 	o := row.Order
 	view := purchaseView(o)
+	if row.KVoucher != nil {
+		view["kvoucher"] = row.KVoucher
+		if row.KVoucher.Gross.Sign() > 0 {
+			view["payer_fee"] = row.KVoucher.Gross.Sub(o.Amount)
+		}
+	}
 	for _, p := range row.Payments {
 		if o.ReceiptID != nil && p.ID == *o.ReceiptID {
 			view["paid_at"] = p.PaidAt
@@ -190,7 +197,7 @@ func atgStaffResource(section string) string {
 		return "procurement"
 	case "orders":
 		return "orders"
-	case "trial-price", "settings", "receive", "supplies", "reverse", "exceptions", "resolve", "supplement":
+	case "trial-price", "kvoucher", "settings", "receive", "supplies", "reverse", "exceptions", "resolve", "supplement":
 		return "payments"
 	case "policy", "campaigns", "commissions", "gifts", "function":
 		return "marketing"
@@ -352,6 +359,17 @@ func (a *Application) atgMutation(c *gin.Context) {
 	ctx := c.Request.Context()
 	scope := "manage-atg:" + op.ID + ":" + actor + ":" + section
 	switch section {
+	case "kvoucher":
+		var in atg.KVSetup
+		if !body(c, &in) {
+			return
+		}
+		if _, ok := key(c); !ok {
+			return
+		}
+		base := strings.TrimSuffix(a.brandAPIEndpoint(ctx, op.BrandID), "/v1")
+		result, err := a.ATG.ConnectKVoucher(ctx, op.ID, actor, base, in)
+		atgReply(c, result, err)
 	case "trial-price":
 		var in struct {
 			Quantity ledger.Decimal `json:"quantity"`

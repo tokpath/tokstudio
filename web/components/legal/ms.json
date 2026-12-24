@@ -1,0 +1,126 @@
+{
+  "terms": [
+    [
+      "Perkhidmatan dan terma",
+      "TokPath menyediakan API bersepadu, ruang percubaan dan papan pemuka penggunaan untuk model AI pihak ketiga. Baca terma ini, Dasar Privasi dan Dasar Penggunaan yang Dibenarkan sebelum membuka akaun, membeli kredit atau menghantar permintaan. Anda perlu diberi kuasa untuk bertindak bagi pihak organisasi."
+    ],
+    [
+      "Akaun dan kunci",
+      "Pastikan maklumat akaun tepat. Lindungi kata laluan dan kunci API. Sesiapa yang memiliki kunci boleh menggunakan kredit anda. Jika kunci terdedah, nyahaktifkan atau gantikannya segera, semak rekod penggunaan dan hubungi sokongan."
+    ],
+    [
+      "Harga dan kredit",
+      "ATG ialah kredit perkhidmatan prabayar. Kadar asas ialah 100 ATG bagi setiap USD. ATG tidak boleh diedarkan sebagai wang atau ditebus dengan tunai. Sebut harga menunjukkan diskaun dan syarat promosi dipaparkan semasa penyertaan. Harga model yang sama mungkin berbeza mengikut kumpulan. Semak kumpulan yang dipautkan kepada kunci, unit caj dan peringkat konteks."
+    ],
+    [
+      "Permintaan dan hasil",
+      "Kami boleh menahan kredit sementara sebelum mengenakan caj mengikut kadar berkenaan dan penggunaan yang disahkan atau boleh dikira secara munasabah. Pemprosesan dan caj mungkin berterusan selepas sambungan diputuskan. Hasil boleh tersilap atau serupa dengan hasil pengguna lain. Semak maklumat penting secara berasingan."
+    ],
+    [
+      "Kandungan anda",
+      "Anda mengekalkan hak sedia ada atas input anda. Anda membenarkan kami dan penyedia berkaitan menggunakannya setakat perlu untuk memproses permintaan, menyampaikan hasil, melindungi perkhidmatan dan menyiasat masalah. Pastikan anda berhak menghantar data dan menggunakan hasil. Patuhi lesen model dan hormati hak pihak ketiga."
+    ],
+    [
+      "Perubahan dan pertikaian",
+      "Ketersediaan, model dan harga boleh berubah. Harga baharu dikenakan pada panggilan selepas tarikh kuat kuasa. Pesanan yang diterima kekal mengikut terma asal. Pelanggaran, kegagalan membayar atau risiko keselamatan boleh menyebabkan sekatan akses. Perubahan penting akan disiarkan di sini. Untuk pertikaian, berikan nombor rujukan kepada kami. Hak wajib di sisi undang-undang kekal terpelihara."
+    ]
+  ],
+  "privacy": [
+    [
+      "Skop",
+      "Dasar ini menerangkan cara laman web, papan pemuka dan API model TokPath mengendalikan data peribadi. Jika aplikasi anda menggunakan API kami, pengendalinya juga mungkin memproses data di bawah dasar privasinya sendiri. Sila semak dengan pengendali tersebut."
+    ],
+    [
+      "Akaun dan akses",
+      "Pendaftaran, log masuk dan sokongan boleh melibatkan e-mel, nama paparan, pengecam log masuk pihak ketiga, hubungan rujukan dan butiran yang diberikan. Kami menggunakan alamat IP, maklumat peranti dan pelayar, ID sesi dan log keselamatan untuk pengesahan, perlindungan akaun dan penyelesaian masalah."
+    ],
+    [
+      "Permintaan model",
+      "Kami menghantar nama model, arahan, parameter alat, fail yang dimuat naik dan input lain yang diperlukan kepada penyedia model yang memproses permintaan. ID permintaan, masa, penggunaan, caj dan ralat direkodkan untuk penyampaian, bil dan siasatan. Jangan hantar kata laluan, kunci peribadi atau data peribadi yang anda tidak dibenarkan kongsikan."
+    ],
+    [
+      "Bayaran dan penyedia",
+      "Amaun, mata wang, rujukan transaksi, alamat penerima dan status bayaran digunakan untuk pengesahan bayaran, pemberian kredit, pengiraan ganjaran dan penyelesaian pertikaian. Penyedia identiti, bayaran, e-mel, infrastruktur dan model mengendalikan data yang diperlukan untuk tugas mereka. Maklumat yang dihantar kepada Telegram juga tertakluk pada dasarnya. Data didedahkan kepada pihak berkuasa apabila dikehendaki undang-undang. Untuk pembayaran melalui KVoucher, ATG Artificial Intelligence Co., Ltd. menerima bayaran bagi pihak GME TECHNICAL SERVICES PTE. LTD."
+    ],
+    [
+      "Penyimpanan dan pemprosesan antarabangsa",
+      "Penyedia boleh memproses data di luar Singapura. Kami menggunakan perlindungan yang dikehendaki undang-undang. Salinan permintaan untuk diagnosis boleh mengandungi teks dan disimpan selama tujuh hari. Lampiran yang dikenal pasti biasanya digantikan dengan maklumat jenis dan saiz. Hasil sementara lazimnya tersedia sehingga 24 jam, bergantung pada jenis. Penyedia mungkin mempunyai tempoh simpanan tersendiri."
+    ],
+    [
+      "Tempoh simpanan dan keselamatan",
+      "Rekod akaun, transaksi dan keselamatan disimpan selama diperlukan untuk menyediakan perkhidmatan, menyelesaikan pertikaian dan mematuhi kewajipan undang-undang, kemudian dipadam atau dinyahnamakan. Kami mengehadkan akses dan menyulitkan data dalam penghantaran. Transaksi rantaian blok awam tidak dapat kami padamkan. Jangan berikan kunci API atau kod pengesahan kepada sokongan."
+    ],
+    [
+      "Akses dan pembetulan",
+      "Untuk mengakses, membetulkan atau memadam data, menarik balik persetujuan atau membuat aduan, hubungi pegawai perlindungan data melalui Telegram di bawah. Kami mungkin mengesahkan identiti anda. Penarikan persetujuan boleh menjejaskan perkhidmatan. Rekod yang diperlukan untuk pertikaian atau oleh undang-undang mungkin perlu disimpan. Tarikh kuat kuasa akan disertakan pada kemas kini."
+    ]
+  ],
+  "refunds": [
+    [
+      "Sebelum membeli",
+      "ATG ialah kredit digital untuk panggilan model. Tiada penghantaran fizikal. Semak kuantiti, mata wang, kadar pertukaran, diskaun bertingkat dan amaun sebelum mengesahkan pesanan. Bayar dalam mata wang di halaman pembayaran. Fi tambahan penyedia bayaran atau dompet tidak ditukar kepada ATG."
+    ],
+    [
+      "Bayaran dan penghantaran",
+      "Bayar dalam masa 15 minit selepas membuat pesanan. Semak jumlah termasuk fi di GKash. Untuk USDT, gunakan rangkaian dan alamat yang dinyatakan, pindahkan amaun tepat dalam satu transaksi dan bayar fi rangkaian secara berasingan. Kredit diberi automatik selepas bayaran dalam talian disahkan. Pindahan luar talian memerlukan pengesahan peniaga. Semak sejarah pembelian untuk status. Untuk pembayaran melalui KVoucher, ATG Artificial Intelligence Co., Ltd. menerima bayaran bagi pihak GME TECHNICAL SERVICES PTE. LTD."
+    ],
+    [
+      "Pembatalan dan tamat tempoh",
+      "Anda boleh menutup pesanan yang belum dibayar. Selepas tempoh pembayaran, stok dilepaskan dan pembayaran ditutup. Semakan USDT boleh berterusan sehingga 30 minit dari masa pesanan dibuat. Jika sudah membayar, jangan bayar lagi. Hubungi sokongan sekiranya pesanan yang ditutup atau tamat tempoh belum dikreditkan."
+    ],
+    [
+      "Pemulangan dan bayaran balik",
+      "ATG yang dibeli tidak luput. Kecuali apabila diwajibkan oleh undang-undang, kredit yang telah diberikan tidak boleh dipulangkan, dibayar balik, ditukar atau dikeluarkan sebagai tunai. Tiada pembaharuan automatik. Penutupan akaun tidak menyebabkan bayaran balik automatik."
+    ],
+    [
+      "Masalah bayaran",
+      "Untuk caj berganda, amaun salah atau kredit belum diterima, berikan ID pesanan, masa, mata wang, amaun dan resit dengan maklumat sensitif disembunyikan atau hash transaksi. Kami akan menyemak rekod penyedia dan mengurus penghantaran atau pertikaian mengikut hasil siasatan dan undang-undang. Jangan berikan nombor kad penuh, kata laluan atau frasa pemulihan."
+    ]
+  ],
+  "acceptable-use": [
+    [
+      "Penggunaan sah dan dibenarkan",
+      "Gunakan model, data dan kandungan yang anda berhak gunakan. Patuhi undang-undang, sekatan penyedia dan hak harta intelek. Jika anda menyepadukan perkhidmatan dalam produk, terangkan pemprosesan data kepada pengguna dan laksanakan kawalan penggunaan yang sesuai."
+    ],
+    [
+      "Kelakuan berbahaya",
+      "Jangan gunakan perkhidmatan bagi penipuan, penyamaran, gangguan, pelanggaran privasi, bahan eksploitasi seksual kanak-kanak atau membantu keganasan. Jangan muat naik data sensitif orang lain tanpa asas yang sah dan kebenaran yang diperlukan."
+    ],
+    [
+      "Keselamatan sistem",
+      "Dilarang mencuri bukti kelayakan, mengakses sistem tanpa kebenaran, menyebar perisian hasad, mengganggu perkhidmatan atau memintas bil, kuota, had wilayah atau kawalan keselamatan. Tetapkan had yang sesuai dan pantau permintaan aplikasi anda."
+    ],
+    [
+      "Tindakan dan rayuan",
+      "Kami boleh mengehadkan trafik, menggantung kunci atau menyekat akaun untuk mencegah penyalahgunaan. Untuk melaporkan isu atau meminta semakan, berikan masa, ID permintaan dan penerangan ringkas kepada sokongan. Jangan sertakan rahsia atau data peribadi yang tidak diperlukan."
+    ]
+  ],
+  "cookies": [
+    [
+      "Storan perlu",
+      "Kami menggunakan kuki dan storan pelayar untuk mengekalkan sesi, melindungi permintaan, melengkapkan log masuk pihak ketiga dan menyimpan status operasi. Ini memastikan anda kekal log masuk antara halaman dan boleh membuat pembelian dengan selamat."
+    ],
+    [
+      "Bahasa dan paparan",
+      "Kuki bahasa sah sehingga setahun. Pilihan tema mungkin kekal dalam storan setempat sehingga diubah atau dipadamkan. Halaman log masuk dan pembayaran pihak ketiga menggunakan kuki mengikut dasar masing-masing."
+    ],
+    [
+      "Kawalan anda",
+      "Pelayar membolehkan anda menyemak, menyekat dan memadam data laman. Menyekat kuki perlu boleh menghalang log masuk atau pembayaran. Pada peranti dikongsi, log keluar daripada TokPath dan penyedia identiti pihak ketiga."
+    ]
+  ],
+  "contact": [
+    [
+      "Khidmat pelanggan",
+      "Hubungi sokongan melalui Telegram di bawah. Untuk panggilan model, berikan ID permintaan. Untuk pembayaran, berikan ID pesanan, amaun dan masa. Jangan kongsi kata laluan, kod pengesahan, kunci penuh atau frasa pemulihan dompet."
+    ],
+    [
+      "Privasi dan aduan",
+      "Hantar soalan privasi, permintaan data peribadi dan aduan melalui Telegram. Tandakan hal data peribadi untuk perhatian pegawai perlindungan data GME. Kami mungkin mengesahkan identiti anda. Alamat berdaftar hanya dipaparkan sebagai maklumat syarikat."
+    ],
+    [
+      "Perkhidmatan kami",
+      "TokPath menyediakan akses dalam talian kepada model AI pihak ketiga, penyepaduan API dan bil berdasarkan penggunaan. Semak model di halaman model dan harga serta status pesanan di sejarah pembelian."
+    ]
+  ]
+}

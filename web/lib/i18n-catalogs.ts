@@ -1,3 +1,4 @@
+import checkout from "@/locales/checkout.json";
 import operations from "@/locales/operations.json";
 import service from "@/locales/service.json";
 import atg from "@/locales/atg.json";
@@ -26,7 +27,7 @@ import supplierCostAudit from "@/locales/supplier-cost-audit.json";
 
 import type { Locale, LocaleDictionary, Message } from "./i18n";
 
-export const catalogs = { common, customer, operator, forms, backend, errors, help, customerUx, operatorUx, discoveryUx, usabilityUx, monetary, supplierQuality, supplierCostAudit, modelCatalogBatch, supplierSetup, modelPools, modelReferenceSync, poolWorkspaceUx, poolPricingUx, poolCustomerUx, publicModelLifecycle, atg, service, operations };
+export const catalogs = { common, customer, operator, forms, backend, errors, help, customerUx, operatorUx, discoveryUx, usabilityUx, monetary, supplierQuality, supplierCostAudit, modelCatalogBatch, supplierSetup, modelPools, modelReferenceSync, poolWorkspaceUx, poolPricingUx, poolCustomerUx, publicModelLifecycle, atg, service, operations, checkout };
 export const messages: Record<string, Message> = Object.assign({}, ...Object.values(catalogs));
 
 const dictionaries = new Map<Locale, LocaleDictionary>();

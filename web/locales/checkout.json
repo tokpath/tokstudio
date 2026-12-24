@@ -1,0 +1,338 @@
+{
+  "服务条款": {
+    "en": "Terms of Service",
+    "ja": "サービス利用規約",
+    "ru": "Условия оказания услуг",
+    "hi": "सेवा की शर्तें",
+    "ms": "Terma Perkhidmatan",
+    "th": "ข้อกำหนดการให้บริการ"
+  },
+  "隐私政策": {
+    "en": "Privacy Policy",
+    "ja": "プライバシーポリシー",
+    "ru": "Политика конфиденциальности",
+    "hi": "गोपनीयता नीति",
+    "ms": "Dasar Privasi",
+    "th": "นโยบายความเป็นส่วนตัว"
+  },
+  "交付与退款政策": {
+    "en": "Delivery and Refund Policy",
+    "ja": "提供と返金に関する方針",
+    "ru": "Зачисление и возврат",
+    "hi": "डिलीवरी और रिफ़ंड नीति",
+    "ms": "Dasar Penghantaran dan Bayaran Balik",
+    "th": "นโยบายการส่งมอบและคืนเงิน"
+  },
+  "可接受使用政策": {
+    "en": "Acceptable Use Policy",
+    "ja": "利用上のルール",
+    "ru": "Правила использования",
+    "hi": "स्वीकार्य उपयोग नीति",
+    "ms": "Dasar Penggunaan yang Dibenarkan",
+    "th": "นโยบายการใช้งานที่ยอมรับได้"
+  },
+  "Cookie 政策": {
+    "en": "Cookie Policy",
+    "ja": "Cookie ポリシー",
+    "ru": "Политика cookie",
+    "hi": "कुकी नीति",
+    "ms": "Dasar Kuki",
+    "th": "นโยบายคุกกี้"
+  },
+  "联系我们": {
+    "en": "Contact us",
+    "ja": "お問い合わせ",
+    "ru": "Связаться с нами",
+    "hi": "संपर्क करें",
+    "ms": "Hubungi kami",
+    "th": "ติดต่อเรา"
+  },
+  "Telegram 客服": {
+    "en": "Telegram support",
+    "ja": "Telegram サポート",
+    "ru": "Поддержка в Telegram",
+    "hi": "Telegram सहायता",
+    "ms": "Sokongan Telegram",
+    "th": "ฝ่ายบริการผ่าน Telegram"
+  },
+  "继续前请阅读": {
+    "en": "Before continuing, read",
+    "ja": "続行前にご確認ください",
+    "ru": "Прежде чем продолжить, прочитайте",
+    "hi": "आगे बढ़ने से पहले पढ़ें",
+    "ms": "Sila baca sebelum meneruskan",
+    "th": "โปรดอ่านก่อนดำเนินการต่อ"
+  },
+  "签约与收款方": {
+    "en": "Contracting party and payee",
+    "ja": "契約・代金受領主体",
+    "ru": "Сторона договора и получатель платежей",
+    "hi": "अनुबंध और भुगतान प्राप्त करने वाली कंपनी",
+    "ms": "Pihak kontrak dan penerima bayaran",
+    "th": "คู่สัญญาและผู้รับชำระเงิน"
+  },
+  "签约、收款和个人资料责任方": {
+    "en": "Contracting party, payee and organisation responsible for personal data",
+    "ja": "契約主体・代金受領者・個人データ管理責任者",
+    "ru": "Сторона договора, получатель платежей и ответственная за персональные данные организация",
+    "hi": "अनुबंध, भुगतान प्राप्ति और व्यक्तिगत डेटा के लिए ज़िम्मेदार कंपनी",
+    "ms": "Pihak kontrak, penerima bayaran dan organisasi yang bertanggungjawab atas data peribadi",
+    "th": "คู่สัญญา ผู้รับชำระเงิน และผู้รับผิดชอบข้อมูลส่วนบุคคล"
+  },
+  "日常运营方": {
+    "en": "Day-to-day operator",
+    "ja": "日常の運営者",
+    "ru": "Оператор сервиса",
+    "hi": "दैनिक संचालनकर्ता",
+    "ms": "Pengendali harian",
+    "th": "ผู้ดำเนินงานประจำวัน"
+  },
+  "公司资料与客服": {
+    "en": "Company information and support",
+    "ja": "会社情報とサポート",
+    "ru": "Реквизиты и поддержка",
+    "hi": "कंपनी और सहायता",
+    "ms": "Maklumat syarikat dan sokongan",
+    "th": "ข้อมูลบริษัทและฝ่ายบริการ"
+  },
+  "服务与政策": {
+    "en": "Service and policies",
+    "ja": "サービスとポリシー",
+    "ru": "Услуги и правила",
+    "hi": "सेवा और नीतियाँ",
+    "ms": "Perkhidmatan dan dasar",
+    "th": "บริการและนโยบาย"
+  },
+  "生效日期": {
+    "en": "Effective date",
+    "ja": "発効日",
+    "ru": "Дата вступления в силу",
+    "hi": "प्रभावी तारीख",
+    "ms": "Tarikh kuat kuasa",
+    "th": "วันที่มีผล"
+  },
+  "注册地址": {
+    "en": "Registered office",
+    "ja": "登記上の住所",
+    "ru": "Юридический адрес",
+    "hi": "पंजीकृत पता",
+    "ms": "Alamat berdaftar",
+    "th": "ที่อยู่จดทะเบียน"
+  },
+  "地址仅作公司资料披露。咨询、账单和隐私请求请通过 Telegram 提交。": {
+    "en": "The address is for company identification only. Please use Telegram for enquiries, billing and privacy requests.",
+    "ja": "住所は会社情報の開示用です。お問い合わせ、請求、個人情報に関するご連絡は Telegram をご利用ください。",
+    "ru": "Адрес указан только для идентификации компании. Вопросы по услугам, платежам и персональным данным направляйте через Telegram.",
+    "hi": "पता केवल कंपनी की पहचान के लिए है। सवाल, बिल और गोपनीयता के अनुरोध Telegram पर भेजें।",
+    "ms": "Alamat hanya untuk maklumat syarikat. Gunakan Telegram bagi pertanyaan, bil dan permintaan privasi.",
+    "th": "ที่อยู่ใช้เพื่อแสดงข้อมูลบริษัทเท่านั้น โปรดส่งคำถาม เรื่องบิล และคำขอด้านความเป็นส่วนตัวผ่าน Telegram"
+  },
+  "KVoucher 暂时无法完成核验，请稍后重试。已付款请勿重复支付。": {
+    "en": "KVoucher verification is unavailable. Try later. Do not pay twice.",
+    "ja": "KVoucher の確認が一時的にできません。後で再試行し、支払い済みなら再度支払わないでください。",
+    "ru": "Проверка KVoucher временно недоступна. Повторите позже. Не платите повторно.",
+    "hi": "KVoucher सत्यापन अभी उपलब्ध नहीं है। बाद में कोशिश करें। दोबारा भुगतान न करें।",
+    "ms": "Pengesahan KVoucher tidak tersedia. Cuba kemudian. Jangan bayar dua kali.",
+    "th": "KVoucher ตรวจสอบไม่ได้ชั่วคราว โปรดลองภายหลัง หากจ่ายแล้วอย่าจ่ายซ้ำ"
+  },
+  "KVoucher 每笔最低支付 1 MYR，请增加购买数量或金额。": {
+    "en": "KVoucher requires at least 1 MYR. Increase the quantity or amount.",
+    "ja": "KVoucher の最低支払額は 1 MYR です。数量または金額を増やしてください。",
+    "ru": "Минимум для KVoucher — 1 MYR. Увеличьте количество или сумму.",
+    "hi": "KVoucher में न्यूनतम 1 MYR है। मात्रा या राशि बढ़ाएँ।",
+    "ms": "Bayaran minimum KVoucher ialah 1 MYR. Tingkatkan kuantiti atau amaun.",
+    "th": "KVoucher ต้องชำระอย่างน้อย 1 MYR โปรดเพิ่มจำนวนหรือยอดซื้อ"
+  },
+  "KVoucher 订单号": {
+    "en": "KVoucher order ID",
+    "ja": "KVoucher 注文番号",
+    "ru": "Номер заказа KVoucher",
+    "hi": "KVoucher ऑर्डर ID",
+    "ms": "ID pesanan KVoucher",
+    "th": "เลขคำสั่งซื้อ KVoucher"
+  },
+  "付款方手续费": {
+    "en": "Payer fee",
+    "ja": "支払者手数料",
+    "ru": "Комиссия плательщика",
+    "hi": "भुगतानकर्ता शुल्क",
+    "ms": "Fi pembayar",
+    "th": "ค่าธรรมเนียมผู้จ่าย"
+  },
+  "使用同一商户的完整权限密钥。核验成功后自动登记签名回调并启用 MYR 收款，不改变提现币种。": {
+    "en": "Use full-access keys for the same merchant. Verification registers a signed webhook and enables MYR payments. Payout currencies stay unchanged.",
+    "ja": "同一加盟店の全権限キーを使用してください。確認後に署名付き通知を登録し MYR 決済を有効にします。出金通貨は変更しません。",
+    "ru": "Укажите ключи того же продавца с полным доступом. После проверки мы подключим подписанные уведомления и приём MYR. Валюты вывода сохранятся.",
+    "hi": "उसी विक्रेता की पूर्ण अनुमति वाली कुंजियाँ दें। सत्यापन के बाद हस्ताक्षरित वेबहुक और MYR भुगतान चालू होंगे। निकासी की मुद्रा नहीं बदलेगी।",
+    "ms": "Gunakan kunci akses penuh peniaga yang sama. Pengesahan mendaftarkan webhook bertandatangan dan mengaktifkan bayaran MYR. Mata wang pengeluaran kekal.",
+    "th": "ใช้คีย์สิทธิ์เต็มของผู้ค้ารายเดิม หลังตรวจสอบจะลงทะเบียนเว็บฮุกที่ลงนามและเปิดรับ MYR โดยไม่เปลี่ยนสกุลเงินถอน"
+  },
+  "前往 GKash 付款": {
+    "en": "Pay with GKash",
+    "ja": "GKash で支払う",
+    "ru": "Оплатить через GKash",
+    "hi": "GKash से भुगतान करें",
+    "ms": "Bayar melalui GKash",
+    "th": "ชำระด้วย GKash"
+  },
+  "含费支付总额": {
+    "en": "Total including fees",
+    "ja": "手数料込みの合計",
+    "ru": "Итого с комиссией",
+    "hi": "शुल्क सहित कुल",
+    "ms": "Jumlah termasuk fi",
+    "th": "ยอดรวมค่าธรรมเนียม"
+  },
+  "接入 KVoucher 在线收款": {
+    "en": "Connect KVoucher payments",
+    "ja": "KVoucher 決済を接続",
+    "ru": "Подключить оплату KVoucher",
+    "hi": "KVoucher भुगतान जोड़ें",
+    "ms": "Sambungkan bayaran KVoucher",
+    "th": "เชื่อมต่อการชำระผ่าน KVoucher"
+  },
+  "更新 KVoucher 商户密钥": {
+    "en": "Update KVoucher merchant keys",
+    "ja": "KVoucher 加盟店キーを更新",
+    "ru": "Обновить ключи KVoucher",
+    "hi": "KVoucher व्यापारी कुंजियाँ बदलें",
+    "ms": "Kemas kini kunci peniaga KVoucher",
+    "th": "อัปเดตคีย์ร้านค้า KVoucher"
+  },
+  "最低 1 MYR。GKash 可能另收手续费，手续费不兑换为 ATG。": {
+    "en": "Minimum 1 MYR. Additional GKash fees do not count towards ATG.",
+    "ja": "最低 1 MYR です。GKash の追加手数料は ATG に換算されません。",
+    "ru": "Минимум 1 MYR. Комиссия GKash не учитывается при начислении ATG.",
+    "hi": "न्यूनतम 1 MYR। GKash का अतिरिक्त शुल्क ATG में नहीं बदलता।",
+    "ms": "Minimum 1 MYR. Fi tambahan GKash tidak ditukar kepada ATG.",
+    "th": "ขั้นต่ำ 1 MYR ค่าธรรมเนียมเพิ่มเติมของ GKash ไม่แปลงเป็น ATG"
+  },
+  "核实付款中": {
+    "en": "Checking payment",
+    "ja": "支払い確認中",
+    "ru": "Проверка оплаты",
+    "hi": "भुगतान की जाँच जारी है",
+    "ms": "Menyemak bayaran",
+    "th": "กำลังตรวจสอบการชำระ"
+  },
+  "核验并启用收款": {
+    "en": "Verify and enable payments",
+    "ja": "確認して決済を有効化",
+    "ru": "Проверить и включить оплату",
+    "hi": "सत्यापित कर भुगतान चालू करें",
+    "ms": "Sahkan dan aktifkan bayaran",
+    "th": "ตรวจสอบและเปิดรับชำระ"
+  },
+  "正在打开 GKash 付款页…": {
+    "en": "Opening GKash checkout…",
+    "ja": "GKash 決済画面を開いています…",
+    "ru": "Открывается оплата GKash…",
+    "hi": "GKash भुगतान पृष्ठ खुल रहा है…",
+    "ms": "Membuka halaman bayaran GKash…",
+    "th": "กำลังเปิดหน้าชำระ GKash…"
+  },
+  "正在核验商户…": {
+    "en": "Verifying merchant…",
+    "ja": "加盟店を確認中…",
+    "ru": "Проверяем продавца…",
+    "hi": "व्यापारी का सत्यापन जारी है…",
+    "ms": "Mengesahkan peniaga…",
+    "th": "กำลังตรวจสอบร้านค้า…"
+  },
+  "渠道付款信息尚未核实，请根据 KVoucher 订单号核对。": {
+    "en": "Payment is unconfirmed. Check the KVoucher order ID.",
+    "ja": "入金は未確認です。KVoucher 注文番号で照合してください。",
+    "ru": "Оплата не подтверждена. Проверьте номер заказа KVoucher.",
+    "hi": "भुगतान की पुष्टि नहीं हुई। KVoucher ऑर्डर ID से जाँचें।",
+    "ms": "Bayaran belum disahkan. Semak ID pesanan KVoucher.",
+    "th": "ยังไม่ยืนยันการชำระ โปรดตรวจสอบเลขคำสั่งซื้อ KVoucher"
+  },
+  "渠道已退款": {
+    "en": "Refunded by provider",
+    "ja": "決済業者が返金済み",
+    "ru": "Возврат провайдером",
+    "hi": "प्रदाता ने रिफ़ंड किया",
+    "ms": "Penyedia telah membuat bayaran balik",
+    "th": "ผู้ให้บริการคืนเงินแล้ว"
+  },
+  "渠道核实时间": {
+    "en": "Payment verification time",
+    "ja": "決済確認日時",
+    "ru": "Время подтверждения платежа",
+    "hi": "भुगतान सत्यापन का समय",
+    "ms": "Masa pengesahan bayaran",
+    "th": "เวลายืนยันการชำระเงิน"
+  },
+  "渠道正在核实付款，请勿重复支付。": {
+    "en": "The provider is verifying payment. Do not pay again.",
+    "ja": "決済を確認中です。再度支払わないでください。",
+    "ru": "Идёт проверка платежа. Не платите повторно.",
+    "hi": "प्रदाता भुगतान जाँच रहा है। दोबारा भुगतान न करें।",
+    "ms": "Penyedia sedang mengesahkan bayaran. Jangan bayar lagi.",
+    "th": "กำลังตรวจสอบการชำระ กรุณาอย่าจ่ายซ้ำ"
+  },
+  "请允许此网站打开弹出窗口，再从原订单继续付款。": {
+    "en": "Allow pop-ups for this site, then continue from the original order.",
+    "ja": "ポップアップを許可し、元の注文から支払いを続けてください。",
+    "ru": "Разрешите всплывающие окна и продолжите оплату из исходного заказа.",
+    "hi": "पॉप-अप की अनुमति दें और मूल ऑर्डर से भुगतान जारी रखें।",
+    "ms": "Benarkan tetingkap timbul dan teruskan dari pesanan asal.",
+    "th": "อนุญาตป๊อปอัปของไซต์นี้ แล้วชำระจากคำสั่งซื้อเดิม"
+  },
+  "请先保存上方的销售设置。": {
+    "en": "Save the sales settings above first.",
+    "ja": "先に上の販売設定を保存してください。",
+    "ru": "Сначала сохраните настройки продаж выше.",
+    "hi": "ऊपर दी बिक्री सेटिंग पहले सहेजें।",
+    "ms": "Simpan tetapan jualan di atas dahulu.",
+    "th": "บันทึกการตั้งค่าการขายด้านบนก่อน"
+  },
+  "请刷新原订单核实付款状态。已付款请勿重复支付。": {
+    "en": "Refresh the original order to check payment. Do not pay twice.",
+    "ja": "元の注文を更新し、支払い状況をご確認ください。二重払いにご注意ください。",
+    "ru": "Обновите исходный заказ для проверки. Не платите повторно.",
+    "hi": "मूल ऑर्डर रीफ़्रेश करके भुगतान जाँचें। दोबारा भुगतान न करें।",
+    "ms": "Muat semula pesanan asal untuk menyemak bayaran. Jangan bayar dua kali.",
+    "th": "รีเฟรชคำสั่งซื้อเดิมเพื่อตรวจสอบสถานะ หากจ่ายแล้วอย่าจ่ายซ้ำ"
+  },
+  "请在 GKash 确认含手续费的总额。付款后返回本页，系统将自动核实并发放 ATG。": {
+    "en": "Check the total including fees in GKash. Return here after paying. Credits are issued automatically after verification.",
+    "ja": "GKash で手数料込みの金額を確認し、支払い後にこのページに戻ってください。確認後に ATG が自動付与されます。",
+    "ru": "Проверьте сумму с комиссией в GKash. После оплаты вернитесь сюда. ATG начислятся автоматически после проверки.",
+    "hi": "GKash में शुल्क सहित राशि जाँचें। भुगतान के बाद यहाँ लौटें। सत्यापन पर ATG अपने आप मिलेंगे।",
+    "ms": "Semak jumlah termasuk fi di GKash. Kembali selepas membayar. ATG dikreditkan automatik selepas pengesahan.",
+    "th": "ตรวจสอบยอดรวมค่าธรรมเนียมใน GKash หลังจ่ายโปรดกลับมาหน้านี้ ระบบจะตรวจสอบและเพิ่ม ATG อัตโนมัติ"
+  },
+  "请核对 KVoucher 商户、密钥权限、环境和 MYR 收款能力。": {
+    "en": "Check the KVoucher merchant, key permissions, environment and MYR payment support.",
+    "ja": "KVoucher 加盟店、キー権限、環境、MYR 決済の可否を確認してください。",
+    "ru": "Проверьте продавца KVoucher, права ключей, среду и возможность принимать MYR.",
+    "hi": "KVoucher व्यापारी, कुंजी अनुमतियाँ, वातावरण और MYR भुगतान की सुविधा जाँचें।",
+    "ms": "Semak peniaga KVoucher, kebenaran kunci, persekitaran dan sokongan bayaran MYR.",
+    "th": "ตรวจสอบร้านค้า KVoucher สิทธิ์คีย์ สภาพแวดล้อม และการรองรับ MYR"
+  },
+  "购买金额（不含手续费）": {
+    "en": "Purchase amount before fees",
+    "ja": "購入額（手数料別）",
+    "ru": "Сумма без комиссии",
+    "hi": "खरीद राशि बिना शुल्क",
+    "ms": "Amaun pembelian tanpa fi",
+    "th": "ยอดซื้อไม่รวมค่าธรรมเนียม"
+  },
+  "重新打开 GKash 付款": {
+    "en": "Reopen GKash checkout",
+    "ja": "GKash 決済を再度開く",
+    "ru": "Снова открыть GKash",
+    "hi": "GKash भुगतान फिर खोलें",
+    "ms": "Buka semula bayaran GKash",
+    "th": "เปิดหน้าชำระ GKash อีกครั้ง"
+  },
+  "选择 KVoucher 付款时，{agent} 受 {company} 委托代收款项。": {
+    "en": "For KVoucher payments, {agent} collects payment on behalf of {company}",
+    "ja": "KVoucher でのお支払いは、{company} の委託を受けた {agent} が代行して受け取ります。",
+    "ru": "При оплате через KVoucher компания {agent} принимает платежи по поручению {company}",
+    "hi": "KVoucher से भुगतान करने पर {agent}, {company} की ओर से भुगतान प्राप्त करती है।",
+    "ms": "Untuk pembayaran melalui KVoucher, {agent} menerima bayaran bagi pihak {company}",
+    "th": "เมื่อชำระเงินผ่าน KVoucher ทาง {agent} เป็นผู้รับชำระเงินในนามของ {company}"
+  }
+}

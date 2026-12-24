@@ -1,0 +1,126 @@
+{
+  "terms": [
+    [
+      "The service and these terms",
+      "TokPath provides a shared API, playground and usage dashboard for third-party AI models. Read these terms, the Privacy Policy and the Acceptable Use Policy before opening an account, buying credits or sending requests. If you act for an organisation, you must have its authority."
+    ],
+    [
+      "Accounts and keys",
+      "Keep account information accurate and protect your password and API keys. Anyone with a key may spend your credits. If a key is exposed, disable or rotate it immediately, review your usage and contact support."
+    ],
+    [
+      "Prices and credits",
+      "ATG is prepaid service credit. The base rate is 100 ATG per USD. ATG cannot circulate as money or be redeemed for cash. Your quote shows any purchase discount. Promotion conditions are shown when you participate. Prices for the same model can vary by pool. Check the pool tied to your key, billing units and context tiers."
+    ],
+    [
+      "Requests and outputs",
+      "We may reserve credits before a request and settle at the applicable prices using confirmed or reasonably measurable usage. Processing and charges may continue after your client disconnects. Outputs can be inaccurate or similar to other users’ results. Check important information independently."
+    ],
+    [
+      "Your content",
+      "You retain your existing rights in your inputs. You authorise us and the necessary providers to use them to process requests, deliver results, protect the service and diagnose issues. Ensure that you may submit the data and use the results. Respect applicable model licences and third-party rights."
+    ],
+    [
+      "Changes and disputes",
+      "Availability, models and prices may change. New prices apply to calls after they take effect. Accepted orders keep their original terms. Violations, non-payment or security risks may lead to access restrictions. We will publish material changes here. Contact us with the relevant reference to dispute a charge or service issue. Mandatory legal rights remain unaffected."
+    ]
+  ],
+  "privacy": [
+    [
+      "Scope",
+      "This policy covers personal data processed by the TokPath website, dashboard and model API. If you use an app built on our API, its operator may also process data under its own privacy policy. Please consult that operator as well."
+    ],
+    [
+      "Account and access",
+      "Registration, login and support may involve your email address, display name, third-party sign-in identifier, referral relationships and information you provide. We use IP addresses, browser and device information, session identifiers and security logs for authentication, account protection and troubleshooting."
+    ],
+    [
+      "Model requests",
+      "We send the model name, prompts, tool arguments, uploaded files and other necessary inputs to the model providers processing your requests. We record request IDs, times, usage, charges and errors for delivery, billing and troubleshooting. Do not submit passwords, private keys or personal data you have no authority to share."
+    ],
+    [
+      "Payments and providers",
+      "We use amounts, currencies, transaction references, receiving addresses and payment status to verify payments, deliver credits, calculate rewards and resolve disputes. Identity, payment, email, infrastructure and model providers process the data needed for their roles. Telegram’s own policy covers information you send there. We disclose data to competent authorities when required by law. For KVoucher payments, ATG Artificial Intelligence Co., Ltd. collects payment on behalf of GME TECHNICAL SERVICES PTE. LTD."
+    ],
+    [
+      "Storage and international processing",
+      "Providers may process data outside Singapore. We apply safeguards as required by applicable law. Diagnostic copies of requests can include text and are kept for seven days. Recognised attachments are generally replaced with metadata such as type and size. Temporary results are typically available for up to 24 hours, depending on type. Providers may have separate retention practices."
+    ],
+    [
+      "Retention and security",
+      "We retain account, transaction and security records as necessary to provide services, resolve disputes and meet legal obligations, then delete or anonymise them. We restrict access and encrypt data in transit. We cannot erase public blockchain transactions. Never send support API keys or verification codes."
+    ],
+    [
+      "Access and correction",
+      "To access, correct or delete your data, withdraw consent or make a complaint, contact the data protection officer via the Telegram account below. We may verify your identity. Withdrawal may affect the service. Records needed by law or for disputes may have to be retained. We date policy updates."
+    ]
+  ],
+  "refunds": [
+    [
+      "Before buying",
+      "ATG is a digital credit for model calls. Nothing is shipped. Check the quantity, currency, exchange rate, tiered discounts and amount before confirming. Pay in the currency shown at checkout. Extra payment provider or wallet fees do not buy ATG."
+    ],
+    [
+      "Payment and delivery",
+      "Please pay within 15 minutes of ordering. Check the total including fees on GKash. For USDT, use the specified network and address, send the full exact amount in one transfer and pay network fees separately. Verified online payments deliver credits automatically. Offline transfers require merchant confirmation. Track progress in your purchase history. For KVoucher payments, ATG Artificial Intelligence Co., Ltd. collects payment on behalf of GME TECHNICAL SERVICES PTE. LTD."
+    ],
+    [
+      "Cancellation and expiry",
+      "You can close an unpaid order. When the payment deadline passes, reserved inventory is released and payment closes. USDT checks can continue for 30 minutes from order creation. If you already paid, do not pay again. Contact support if a closed or expired order remains undelivered."
+    ],
+    [
+      "Returns and refunds",
+      "Purchased ATG does not expire. Except as required by applicable law, delivered credits cannot be returned, refunded, exchanged or withdrawn as cash. There is no automatic renewal. Closing an account does not automatically refund credits."
+    ],
+    [
+      "Payment problems",
+      "For a duplicate charge, incorrect amount or missing credits, send your order ID, payment time, currency, amount and a redacted receipt or transaction hash. We will check provider records and address delivery or payment disputes based on our findings and applicable law. Never send full card numbers, passwords or recovery phrases."
+    ]
+  ],
+  "acceptable-use": [
+    [
+      "Lawful and authorised use",
+      "Use the service only with models, data and content you are authorised to use. Follow applicable law, provider restrictions and intellectual property rules. If you integrate the service into a product, explain data processing to your users and apply appropriate usage controls."
+    ],
+    [
+      "Harmful conduct",
+      "Do not use the service for fraud, impersonation, harassment, privacy violations, child sexual exploitation material or assistance with violent harm. Do not submit sensitive data about others without a lawful basis and any necessary permission."
+    ],
+    [
+      "System security",
+      "Do not steal credentials, access systems without authority, distribute malware, disrupt services or circumvent billing, quotas, regional limits or safety measures. Set suitable limits and monitor requests made by your application."
+    ],
+    [
+      "Enforcement and appeals",
+      "We may throttle traffic, suspend keys or restrict accounts to prevent abuse. To report a problem or request a review, send support the time, request ID and a short description. Omit secrets and unnecessary personal information."
+    ]
+  ],
+  "cookies": [
+    [
+      "Essential storage",
+      "We use cookies and browser storage to maintain sessions, protect requests, complete third-party sign-in and preserve workflow state. They help you stay signed in across pages and complete purchases securely."
+    ],
+    [
+      "Language and appearance",
+      "The language cookie lasts up to one year. Theme preferences may remain in local storage until you change or clear them. Third-party sign-in and payment pages use their own cookies under their respective policies."
+    ],
+    [
+      "Your controls",
+      "Your browser lets you inspect, restrict and delete site data. Blocking essential cookies may prevent sign-in or payment. On shared devices, sign out of TokPath and any third-party identity provider."
+    ]
+  ],
+  "contact": [
+    [
+      "Customer service",
+      "Contact support on Telegram below. For model calls, include the request ID. For payments, include the order ID, amount and time. Never share passwords, verification codes, full keys or wallet recovery phrases."
+    ],
+    [
+      "Privacy and complaints",
+      "Send privacy enquiries, personal data requests and complaints via Telegram. Mark personal data matters for the attention of GME’s data protection officer. We may need to verify your identity. The registered office address is shown for corporate identification only."
+    ],
+    [
+      "What we provide",
+      "TokPath provides access to third-party AI models, APIs and usage-based billing. Delivery is online. See Models and pricing for available models and your purchase history for order status."
+    ]
+  ]
+}

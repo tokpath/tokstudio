@@ -54,7 +54,7 @@ type Received struct {
 }
 
 func (s *Service) Receive(ctx context.Context, tx *gorm.DB, op, actor string, in Receipt) (Received, error) {
-	if usdtReference(in.Reference) {
+	if usdtReference(in.Reference) || strings.HasPrefix(strings.ToLower(strings.TrimSpace(in.Reference)), "kvoucher:") {
 		return Received{}, ErrInvalid
 	}
 	return s.recordPaid(ctx, tx, op, actor, in, Offline, nil)

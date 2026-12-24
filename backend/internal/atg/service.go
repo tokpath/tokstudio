@@ -18,6 +18,7 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/incentives"
 	"github.com/tokpath/tokstudio/backend/internal/ledger"
 	"github.com/tokpath/tokstudio/backend/internal/organization"
+	"github.com/tokpath/tokstudio/backend/internal/payments"
 	"gorm.io/gorm"
 )
 
@@ -48,6 +49,7 @@ type Service struct {
 	Incentives   *incentives.Service
 	Rates        Rates
 	Gateways     map[string]Gateway
+	kv           *payments.KVoucher
 	USDTAlert    func(ctx context.Context, operator, provider string) error
 	Secret       string
 }

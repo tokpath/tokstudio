@@ -70,7 +70,7 @@ func (s *Service) supplyStock(ctx context.Context, tx *gorm.DB, supplier organiz
 func (s *Service) Supply(ctx context.Context, tx *gorm.DB, seller, actor string, in SupplyInput) (Supply, error) {
 	var result Supply
 	in.Reference = strings.TrimSpace(in.Reference)
-	if usdtReference(in.Reference) {
+	if usdtReference(in.Reference) || strings.HasPrefix(strings.ToLower(strings.TrimSpace(in.Reference)), "kvoucher:") {
 		return result, ErrInvalid
 	}
 	in.Currency = currencyCode(in.Currency)

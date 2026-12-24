@@ -19,6 +19,7 @@ import { LogOut, Monitor } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { ErrorPanel,useCommand } from "./shared";
+import { TelegramSupport, TokPathSite } from "@/components/legal/links";
 import { SiteFooter,SiteIdentity } from "./site-identity";
 import { TokPathLogo } from "./tokpath-logo";
 
@@ -75,7 +76,12 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   const current = session.data;
   const activeStaffWorkspace = current?.kind === "staff" ? current.workspaces.find(item => encodeURIComponent(item.operator.id) === routeOperator) : undefined;
   const retail = context.data?.internal ? undefined : context.data;
+  const storeHost = useContext(TokPathSite);
   const presentationOperator = current?.kind === "customer" ? current.operator : activeStaffWorkspace?.operator || retail?.operator;
+  // A customer of a separate channel can sign in on the shared domain.
+  // Keep that seller's identity on checkout, even on the main storefront.
+  const officialStore = storeHost && (pathname.startsWith("/legal/") || !presentationOperator ||
+    (presentationOperator.kind === "oem" && (!retail?.operator || retail.operator.id === presentationOperator.id)));
   // Staff may enter another brand's workspace through the shared login host.
   // Its session already carries that workspace's resolved brand/channel theme.
   const resolved = ThemeSchema.parse(activeStaffWorkspace
@@ -130,7 +136,7 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   const wordmark = !logo && presentationName === "TokPath";
   const tokPathLogo = wordmark || (!logo && platform);
 
-  return <Context.Provider value={{ context: context.data, session: current, sessionError: session.error, tokPathLogo, reload: () => { void context.refetch(); void session.refetch(); } }}>
+  return <TokPathSite.Provider value={officialStore}><Context.Provider value={{ context: context.data, session: current, sessionError: session.error, tokPathLogo, reload: () => { void context.refetch(); void session.refetch(); } }}>
     {tokPathLogo && <link rel="icon" type="image/svg+xml" href="/tokpath-icon.svg" />}
     <div key={insideWorkspace && current ? sessionScope(current) : "public"} style={style} className="product-theme min-h-screen bg-canvas text-ink">
       <a href={insideWorkspace ? "#workspace-content" : "#site-content"} className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-canvas-raised focus:px-4 focus:py-3">{t("跳到页面内容")}</a>
@@ -153,6 +159,7 @@ export function ProductProvider({ children }: { children: ReactNode }) {
           <Link className="th-header-link" href="/workspace/buy" aria-current={pathname === "/workspace/buy" ? "page" : undefined}>{t("购买 ATG")}</Link></nav>}
           {current?.kind === "customer" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3"><HeaderBalance/><Link className={insideWorkspace ? "hidden" : "hidden xl:inline"} href="/workspace">{t("客户工作台")}</Link><span className="th-account-user"><span aria-hidden>{Array.from(current.customer.display_name)[0]?.toUpperCase()}</span><span className="max-w-36 truncate">{current.customer.display_name}</span></span><Logout /></div> : current?.kind === "staff" ? <div className="ml-auto flex min-w-0 items-center gap-1 text-[13px] sm:gap-3">{activeStaffWorkspace && canReadResource(activeStaffWorkspace,"procurement") && <HeaderStock session={current} workspace={activeStaffWorkspace}/>}<Link className={insideWorkspace ? "hidden" : "hidden xl:inline"} href={current.workspaces.length ? operatorLanding(current.workspaces.find(item => item.operator.id === current.active_operator_id) || current.workspaces[0]) : "/login"}>{t("经营管理")}</Link><span className="th-account-user"><span aria-hidden>{Array.from(current.staff.display_name)[0]?.toUpperCase()}</span><span className="max-w-36 truncate">{current.staff.display_name}</span></span><Logout /></div> : context.data && !authEntry && <Button asChild size="sm" className="ml-auto shrink-0 max-md:max-w-[43%] max-md:px-2"><Link href="/login">{t(internal?"经营人员登录":"登录或注册")}</Link></Button>}
           <div className={`flex shrink-0 items-center gap-1 md:gap-3 ${authEntry && current?.kind !== "staff" && current?.kind !== "customer" ? "ml-auto" : ""}`}>
+            {retail&&current?.kind!=="staff"&&presentationOperator?.kind==="oem"&&<TelegramSupport compact/>}
             <LanguageControl compact={insideWorkspace ? true : "narrow"} />
             <ThemeControl />
           </div>
@@ -163,7 +170,7 @@ export function ProductProvider({ children }: { children: ReactNode }) {
       <div id="site-content">{children}</div>
       {retail && !authEntry && <SiteFooter operator={presentationOperator} insideWorkspace={insideWorkspace} />}
     </div>
-  </Context.Provider>;
+  </Context.Provider></TokPathSite.Provider>;
 }
 function Logout() {
   const { t } = useI18n();

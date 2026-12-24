@@ -7,7 +7,7 @@ module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid
  const customer='/v1/me/atg/', staff='/v1/operators/{operatorId}/atg/';
  const permissions={
    inventory:'cooperation.manage',incoming:'cooperation.manage',
-   settings:'payments.manage','trial-price':'payments.manage',supplies:'payments.manage',reverse:'payments.manage',receive:'payments.manage',
+   settings:'payments.manage',kvoucher:'payments.manage','trial-price':'payments.manage',supplies:'payments.manage',reverse:'payments.manage',receive:'payments.manage',
    orders:'sales.manage',exceptions:'payments.manage',resolve:'payments.manage',supplement:'payments.manage',
    gifts:'marketing.manage',campaigns:'marketing.manage',commissions:'marketing.manage',policy:'marketing.manage',function:'marketing.manage',
    payouts:'withdrawals.manage',
@@ -50,6 +50,15 @@ module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid
  quote.oneOf=[{required:['quantity']},{required:['amount']}];
  add('post',customer+'quote','Preview by ATG quantity or payment amount. Valid for up to 120 seconds without reserving stock','ATGPreview',quote);
  add('post',customer+'orders','Reserve inventory including promised commissions for 15 minutes','ATGOrder',obj({token:str}));
+ add('post',customer+'orders/{id}/gkash','Issue one GKash form for your unexpired KVoucher order. Send the last seen generation or zero. Never resubmit a signed form.',obj({
+   order_id:uuid,generation:integer,expires_at:timestamp,gross:decimal,action:{type:'string',format:'uri'},fields:{type:'object',additionalProperties:str}
+ }),obj({generation:{...integer,minimum:0}}));
+ const hook=add('post','/v1/payments/kvoucher/notify/{operatorId}','Receive a signed KVoucher event. Payment is confirmed separately with the merchant API.',null,
+   {type:'object',required:['event'],properties:{event_id:str,event:str,data:{type:'object'}}},'webhook',{
+     security:[{KVoucherSignature:[]}],tags:['Merchant webhooks'],servers:[{url:'/api'}]
+   });
+ delete hook.responses['200'];
+ hook.responses['204']={description:'Event processed or safely ignored.'};
  add('post',customer+'orders/{id}/close','Close an unpaid order and release inventory and activity capacity','ATGOrder',obj({}));
  add('post',customer+'campaigns','Create or update one KOL concession','ATGCampaign',obj({
    id:uuid,version:integer,name:str,concession:rate,starts_at:timestamp,ends_at:timestamp,enabled:bool,
@@ -68,6 +77,9 @@ module.exports = function addATG({add, schemas, obj, ref, array, str, bool, uuid
  read(staff,'exceptions','Unmatched, late or duplicate payment reports','ATGException',true);
  write('trial-price','Preview a proposed marginal discount without saving it or reserving stock','ATGTrial',obj({
    currency:checkoutCurrency,quantity,tiers:array(obj({after_atg:decimal,rate}))
+ }));
+ write('kvoucher','Verify the merchant and register a signed callback. Enables MYR checkout without changing payout currencies. Keys are never returned.','ATGSettings',obj({
+   version:integer,api_key:{...str,writeOnly:true,maxLength:512},api_secret:{...str,writeOnly:true,maxLength:1024}
  }));
  write('settings','Edit sales terms and withdrawal minimum','ATGSettings',obj({
    version:integer,currencies:array(currency),withdrawal_minimum:decimal,tiers:array(obj({after_atg:decimal,rate})),

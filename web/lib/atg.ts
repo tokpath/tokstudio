@@ -51,7 +51,9 @@ export const OrderSchema = record.extend({
   payment_status:text.optional(), delivery_status:text.optional(), has_exception:z.boolean().optional(),
   receipts:z.array(ExceptionSchema).optional(), paid_at:text.optional(), closed_at:text.optional(), delivery_error:text.optional(),
   instructions: text.optional(), address:text.optional(), verification_until:text.optional(), commission_atg: Decimal.optional(),
-  quote: QuoteSchema.optional()
+  quote: QuoteSchema.optional(),
+  kvoucher:z.object({order_no:text.optional(),gross:Decimal,generation:count,state:text}).optional(),
+  payer_fee:Decimal.optional()
 });
 export const HistoricalOrderSchema=record.extend({
   quantity:Decimal,bonus_atg:Decimal,amount:Decimal,status:text,kind:text,name:text.optional(),

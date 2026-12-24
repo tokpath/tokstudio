@@ -7,7 +7,7 @@ TokenHub 用 ATG 结算模型服务。平台管理模型、定价、供货和经
 - [平台运营 API 接入手册](docs/product-spec/TokenHub平台运营API接入手册-v1.md)
 - [API 说明](backend/openapi/README.md) · [OpenAPI 3.1](backend/openapi/tokenhub.json)
 - [界面规范](DESIGN.md)
-- [KVoucher 与 GKash 接入经验及签名自测](docs/KVoucher.md)
+- [KVoucher 与 GKash 收款配置及签名自测](docs/KVoucher.md)
 
 ## 运行方式
 
@@ -78,13 +78,19 @@ curl --fail http://localhost:9080/readyz
 
 ## 收款和汇率
 
-1 USD 对应 100 ATG。平台按实际收到的币种、金额和商定的 ATG 登记供货。OEM 和经营零售的渠道在「销售设置」配置线下收款或 USDT 直收。启用营业前核对库存、可用方式和模型上架状态。
+1 USD 对应 100 ATG。平台按实际收到的币种、金额和商定的 ATG 登记供货。OEM 和经营零售的渠道在「销售设置」配置线下收款、USDT 直收或 KVoucher 在线收款。启用营业前核对库存、可用方式和模型上架状态。
 
 USDT 按 1 USDT = 1 USD 计价。其他非美元购买优先采用所选支付渠道在下单前提供的有效汇率。渠道未提供或报价不可用时，使用 [Frankfurter 的免费参考汇率](https://frankfurter.dev/)。线下收款、法币销售试算和佣金提现也用该参考价，无需汇率密钥。
 
 服务端须能通过 HTTPS 访问 `api.frankfurter.dev`。按需获取每美元对应的目标货币金额，按币对缓存，默认一小时后有新请求才刷新。刷新失败时须同时满足获取未满 24 小时、参考日距今未满 7 天，才能沿用原报价。没有有效汇率时仅暂停相关币种的新报价。已锁定的交易、美元业务、ATG 扣费、供货登记和原币报表不受影响。
 
 通用通知入口为 `POST /api/v1/payments/{provider}/notify`，内部路径为 `/v1/payments/{provider}/notify`。没有已注册的验签适配器时返回 404。接入具体渠道须在服务端核实商户归属、付款流水和终态，按需提供查单接口。网页跳转和浏览器声明都不能代替支付凭据。对沙箱重复通知、漏通知、断线、重启、过期与实际迟付均需验收。
+
+### KVoucher 与 GKash
+
+在「销售设置」连接 MYR 商户。每个经营空间单独保存加密凭据。公网回调为 `POST /api/v1/payments/kvoucher/notify/{operatorId}`，独立验签并向 KVoucher 核对订单后交付。未配置时客户看不到该方式。测试站使用沙箱，正式站使用正式商户。配置时不创建渠道订单。详见[配置与排障手册](docs/KVoucher.md)。
+
+TokPath 站点的[公司资料](web/lib/tokpath-site.ts)和[多语言声明](web/components/legal/)用于本品牌客户站。公开入口为 `/legal/terms`、`/legal/privacy`、`/legal/refunds`、`/legal/acceptable-use`、`/legal/cookies` 和 `/legal/contact`。其他 OEM 域名和内部管理域名不展示这套声明。
 
 ### USDT 主网直收
 

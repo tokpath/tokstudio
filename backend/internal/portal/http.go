@@ -117,6 +117,14 @@ func handleError(c *gin.Context, err error) {
 	status, code, msg, retry := 500, "internal_error", "处理失败，请沿用本次操作编号重试", true
 	var resendTooSoon *verificationResendTooSoon
 	switch {
+	case errors.Is(err, atg.ErrKVMinimum):
+		status, code, msg, retry = 400, "kvoucher_minimum", "KVoucher 每笔最低支付 1 MYR，请增加购买数量或金额。", false
+	case errors.Is(err, atg.ErrKVOpen):
+		status, code, msg, retry = 409, "kvoucher_refresh", "请刷新原订单核实付款状态。已付款请勿重复支付。", false
+	case errors.Is(err, payments.ErrKVAccount):
+		status, code, msg, retry = 409, "kvoucher_account", "请核对 KVoucher 商户、密钥权限、环境和 MYR 收款能力。", false
+	case errors.Is(err, payments.ErrKVResponse), errors.Is(err, payments.ErrKVPayment):
+		status, code, msg, retry = 502, "kvoucher_unavailable", "KVoucher 暂时无法完成核验，请稍后重试。已付款请勿重复支付。", false
 	case errors.Is(err, atg.ErrWallet):
 		status, code, msg, retry = 400, "invalid_receiving_address", "请核对收款网络和地址，确认地址有效且未绑定其他经营方。", false
 	case errors.Is(err, atg.ErrUnmatched):
@@ -337,6 +345,7 @@ func (a *Application) Router() *gin.Engine {
 	r.POST("/partner/v1", a.partnerAPI)
 	r.POST("/admin/v1", a.operationAPI)
 	r.POST("/v1/payments/:provider/notify", a.paymentCallback)
+	r.POST("/v1/payments/kvoucher/notify/:operatorId", a.kvCallback)
 	v := r.Group("/v1")
 	v.Use(a.resolveBrand)
 	v.GET("/branding/assets/:id/content", a.publicLogo)

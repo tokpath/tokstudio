@@ -106,7 +106,7 @@ export function QuoteDetails({quote}:{quote:Quote|z.infer<typeof TrialSchema>}) 
     {"match_increment" in quote && quote.match_increment && <Pair label="已计入的识别尾数"><Money value={quote.match_increment} unit="USDT" exact/></Pair>}
     <Pair label="有偿购买价值"><Money value={quote.paid_atg} exact/></Pair>
     <Pair label="到账额度"><span className="text-lg font-semibold text-brand-emphasis"><Money value={quote.quantity} exact/></span></Pair>
-    <Pair label={t("应付金额")}><span className="text-xl font-semibold"><Money value={quote.amount} unit={quote.currency} exact/></span></Pair>
+    <Pair label={t("provider" in quote&&quote.provider==="kvoucher"?"购买金额（不含手续费）":"应付金额")}><span className="text-xl font-semibold"><Money value={quote.amount} unit={quote.currency} exact/></span></Pair>
   </dl>;
 }
 

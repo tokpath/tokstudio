@@ -476,6 +476,15 @@
     "Sahkan operasi ini sebelum menghantarnya.",
     "ยืนยันการดำเนินการนี้ก่อนส่ง"
   ],
+  "Cookie 政策": [
+    "Cookie 政策",
+    "Cookie Policy",
+    "Cookie ポリシー",
+    "Политика cookie",
+    "कुकी नीति",
+    "Dasar Kuki",
+    "นโยบายคุกกี้"
+  ],
   "Could not load the record. Please retry.": [
     "读取记录失败，请重试。",
     "Could not load the record. Please retry.",
@@ -764,6 +773,33 @@
     "Had penggunaan KOL merentas kempen",
     "ขีดจำกัดจำนวนครั้ง KOL ข้ามแคมเปญ"
   ],
+  "KVoucher 暂时无法完成核验，请稍后重试。已付款请勿重复支付。": [
+    "KVoucher 暂时无法完成核验，请稍后重试。已付款请勿重复支付。",
+    "KVoucher verification is unavailable. Try later. Do not pay twice.",
+    "KVoucher の確認が一時的にできません。後で再試行し、支払い済みなら再度支払わないでください。",
+    "Проверка KVoucher временно недоступна. Повторите позже. Не платите повторно.",
+    "KVoucher सत्यापन अभी उपलब्ध नहीं है। बाद में कोशिश करें। दोबारा भुगतान न करें।",
+    "Pengesahan KVoucher tidak tersedia. Cuba kemudian. Jangan bayar dua kali.",
+    "KVoucher ตรวจสอบไม่ได้ชั่วคราว โปรดลองภายหลัง หากจ่ายแล้วอย่าจ่ายซ้ำ"
+  ],
+  "KVoucher 每笔最低支付 1 MYR，请增加购买数量或金额。": [
+    "KVoucher 每笔最低支付 1 MYR，请增加购买数量或金额。",
+    "KVoucher requires at least 1 MYR. Increase the quantity or amount.",
+    "KVoucher の最低支払額は 1 MYR です。数量または金額を増やしてください。",
+    "Минимум для KVoucher — 1 MYR. Увеличьте количество или сумму.",
+    "KVoucher में न्यूनतम 1 MYR है। मात्रा या राशि बढ़ाएँ।",
+    "Bayaran minimum KVoucher ialah 1 MYR. Tingkatkan kuantiti atau amaun.",
+    "KVoucher ต้องชำระอย่างน้อย 1 MYR โปรดเพิ่มจำนวนหรือยอดซื้อ"
+  ],
+  "KVoucher 订单号": [
+    "KVoucher 订单号",
+    "KVoucher order ID",
+    "KVoucher 注文番号",
+    "Номер заказа KVoucher",
+    "KVoucher ऑर्डर ID",
+    "ID pesanan KVoucher",
+    "เลขคำสั่งซื้อ KVoucher"
+  ],
   "Key 与其他 Key 共享账号额度。": [
     "Key 与其他 Key 共享账号额度。",
     "This Key shares account credits with other Keys.",
@@ -979,6 +1015,15 @@
     "HTTPS प्रमाणपत्र तैयार नहीं है या मेल नहीं खाता। जारी होने की प्रतीक्षा करें या प्लेटफ़ॉर्म से प्रवेश जाँचने को कहें।",
     "Sijil HTTPS belum sedia atau tidak sepadan. Tunggu pengeluaran atau minta platform menyemak kemasukan.",
     "ใบรับรอง HTTPS ยังไม่พร้อมหรือไม่ตรงกัน โปรดรอการออกใบรับรองหรือขอให้แพลตฟอร์มตรวจสอบทางเข้า"
+  ],
+  "Telegram 客服": [
+    "Telegram 客服",
+    "Telegram support",
+    "Telegram サポート",
+    "Поддержка в Telegram",
+    "Telegram सहायता",
+    "Sokongan Telegram",
+    "ฝ่ายบริการผ่าน Telegram"
   ],
   "The API key limits are invalid.": [
     "API Key 限制设置无效。",
@@ -3419,6 +3464,15 @@
     "ATG diserahkan",
     "ATG ที่ส่งมอบ"
   ],
+  "交付与退款政策": [
+    "交付与退款政策",
+    "Delivery and Refund Policy",
+    "提供と返金に関する方針",
+    "Зачисление и возврат",
+    "डिलीवरी और रिफ़ंड नीति",
+    "Dasar Penghantaran dan Bayaran Balik",
+    "นโยบายการส่งมอบและคืนเงิน"
+  ],
   "交付中": [
     "交付中",
     "Crediting",
@@ -3868,6 +3922,15 @@
     "भुगतान विधि",
     "Kaedah pembayaran",
     "วิธีชำระเงิน"
+  ],
+  "付款方手续费": [
+    "付款方手续费",
+    "Payer fee",
+    "支払者手数料",
+    "Комиссия плательщика",
+    "भुगतानकर्ता शुल्क",
+    "Fi pembayar",
+    "ค่าธรรมเนียมผู้จ่าย"
   ],
   "付款早于下单": [
     "付款早于下单",
@@ -4669,6 +4732,15 @@
     "दूसरी आवाज़ इस्तेमाल करने के लिए अनुरोध के URL में ElevenLabs की आवाज़ की ID बदलें।",
     "Untuk menggunakan suara lain, gantikan ID suara ElevenLabs dalam URL permintaan.",
     "หากต้องการใช้เสียงอื่น ให้เปลี่ยน ID เสียงของ ElevenLabs ใน URL คำขอ"
+  ],
+  "使用同一商户的完整权限密钥。核验成功后自动登记签名回调并启用 MYR 收款，不改变提现币种。": [
+    "使用同一商户的完整权限密钥。核验成功后自动登记签名回调并启用 MYR 收款，不改变提现币种。",
+    "Use full-access keys for the same merchant. Verification registers a signed webhook and enables MYR payments. Payout currencies stay unchanged.",
+    "同一加盟店の全権限キーを使用してください。確認後に署名付き通知を登録し MYR 決済を有効にします。出金通貨は変更しません。",
+    "Укажите ключи того же продавца с полным доступом. После проверки мы подключим подписанные уведомления и приём MYR. Валюты вывода сохранятся.",
+    "उसी विक्रेता की पूर्ण अनुमति वाली कुंजियाँ दें। सत्यापन के बाद हस्ताक्षरित वेबहुक और MYR भुगतान चालू होंगे। निकासी की मुद्रा नहीं बदलेगी।",
+    "Gunakan kunci akses penuh peniaga yang sama. Pengesahan mendaftarkan webhook bertandatangan dan mengaktifkan bayaran MYR. Mata wang pengeluaran kekal.",
+    "ใช้คีย์สิทธิ์เต็มของผู้ค้ารายเดิม หลังตรวจสอบจะลงทะเบียนเว็บฮุกที่ลงนามและเปิดรับ MYR โดยไม่เปลี่ยนสกุลเงินถอน"
   ],
   "使用回退": [
     "使用回退",
@@ -5993,6 +6065,15 @@
     "Syarikat",
     "บริษัท"
   ],
+  "公司资料与客服": [
+    "公司资料与客服",
+    "Company information and support",
+    "会社情報とサポート",
+    "Реквизиты и поддержка",
+    "कंपनी और सहायता",
+    "Maklumat syarikat dan sokongan",
+    "ข้อมูลบริษัทและฝ่ายบริการ"
+  ],
   "公开模型": [
     "公开模型",
     "Public model",
@@ -7090,6 +7171,15 @@
     "रिकॉर्ड रीफ़्रेश करें",
     "Muat semula rekod",
     "รีเฟรชระเบียน"
+  ],
+  "前往 GKash 付款": [
+    "前往 GKash 付款",
+    "Pay with GKash",
+    "GKash で支払う",
+    "Оплатить через GKash",
+    "GKash से भुगतान करें",
+    "Bayar melalui GKash",
+    "ชำระด้วย GKash"
   ],
   "前往登录": [
     "前往登录",
@@ -8981,6 +9071,15 @@
     "Menerima",
     "รับคำขอได้"
   ],
+  "可接受使用政策": [
+    "可接受使用政策",
+    "Acceptable Use Policy",
+    "利用上のルール",
+    "Правила использования",
+    "स्वीकार्य उपयोग नीति",
+    "Dasar Penggunaan yang Dibenarkan",
+    "นโยบายการใช้งานที่ยอมรับได้"
+  ],
   "可提现": [
     "可提现",
     "Can process withdrawals",
@@ -9512,6 +9611,15 @@
     "Tidak",
     "ไม่"
   ],
+  "含费支付总额": [
+    "含费支付总额",
+    "Total including fees",
+    "手数料込みの合計",
+    "Итого с комиссией",
+    "शुल्क सहित कुल",
+    "Jumlah termasuk fi",
+    "ยอดรวมค่าธรรมเนียม"
+  ],
   "启用": [
     "启用",
     "Enable",
@@ -10033,6 +10141,15 @@
     "पता",
     "Alamat",
     "ที่อยู่"
+  ],
+  "地址仅作公司资料披露。咨询、账单和隐私请求请通过 Telegram 提交。": [
+    "地址仅作公司资料披露。咨询、账单和隐私请求请通过 Telegram 提交。",
+    "The address is for company identification only. Please use Telegram for enquiries, billing and privacy requests.",
+    "住所は会社情報の開示用です。お問い合わせ、請求、個人情報に関するご連絡は Telegram をご利用ください。",
+    "Адрес указан только для идентификации компании. Вопросы по услугам, платежам и персональным данным направляйте через Telegram.",
+    "पता केवल कंपनी की पहचान के लिए है। सवाल, बिल और गोपनीयता के अनुरोध Telegram पर भेजें।",
+    "Alamat hanya untuk maklumat syarikat. Gunakan Telegram bagi pertanyaan, bil dan permintaan privasi.",
+    "ที่อยู่ใช้เพื่อแสดงข้อมูลบริษัทเท่านั้น โปรดส่งคำถาม เรื่องบิล และคำขอด้านความเป็นส่วนตัวผ่าน Telegram"
   ],
   "域名": [
     "域名",
@@ -16406,6 +16523,15 @@
     "Terokai model dan harga",
     "สำรวจโมเดลและราคา"
   ],
+  "接入 KVoucher 在线收款": [
+    "接入 KVoucher 在线收款",
+    "Connect KVoucher payments",
+    "KVoucher 決済を接続",
+    "Подключить оплату KVoucher",
+    "KVoucher भुगतान जोड़ें",
+    "Sambungkan bayaran KVoucher",
+    "เชื่อมต่อการชำระผ่าน KVoucher"
+  ],
   "接入你的第一个应用": [
     "接入你的第一个应用",
     "Connect your first application",
@@ -18215,6 +18341,15 @@
     "Tiada perubahan diperlukan",
     "ไม่ต้องแก้ไข"
   ],
+  "日常运营方": [
+    "日常运营方",
+    "Day-to-day operator",
+    "日常の運営者",
+    "Оператор сервиса",
+    "दैनिक संचालनकर्ता",
+    "Pengendali harian",
+    "ผู้ดำเนินงานประจำวัน"
+  ],
   "日期按当前设备时区统计，包含结束当天；今天截至查询时刻。": [
     "日期按当前设备时区统计，包含结束当天；今天截至查询时刻。",
     "Dates use your device time zone and include the end date. Today ends at the time of the query.",
@@ -18764,6 +18899,15 @@
     "Tukar e-mel atau hantar semula",
     "เปลี่ยนอีเมลหรือส่งอีกครั้ง"
   ],
+  "更新 KVoucher 商户密钥": [
+    "更新 KVoucher 商户密钥",
+    "Update KVoucher merchant keys",
+    "KVoucher 加盟店キーを更新",
+    "Обновить ключи KVoucher",
+    "KVoucher व्यापारी कुंजियाँ बदलें",
+    "Kemas kini kunci peniaga KVoucher",
+    "อัปเดตคีย์ร้านค้า KVoucher"
+  ],
   "更新人编号": [
     "更新人编号",
     "Updated by ID",
@@ -18790,6 +18934,15 @@
     "अपडेट समय",
     "Dikemas kini pada",
     "เวลาอัปเดต"
+  ],
+  "最低 1 MYR。GKash 可能另收手续费，手续费不兑换为 ATG。": [
+    "最低 1 MYR。GKash 可能另收手续费，手续费不兑换为 ATG。",
+    "Minimum 1 MYR. Additional GKash fees do not count towards ATG.",
+    "最低 1 MYR です。GKash の追加手数料は ATG に換算されません。",
+    "Минимум 1 MYR. Комиссия GKash не учитывается при начислении ATG.",
+    "न्यूनतम 1 MYR। GKash का अतिरिक्त शुल्क ATG में नहीं बदलता।",
+    "Minimum 1 MYR. Fi tambahan GKash tidak ditukar kepada ATG.",
+    "ขั้นต่ำ 1 MYR ค่าธรรมเนียมเพิ่มเติมของ GKash ไม่แปลงเป็น ATG"
   ],
   "最低延迟": [
     "最低延迟",
@@ -19097,6 +19250,15 @@
     "Diterjemah",
     "มีคำแปล"
   ],
+  "服务与政策": [
+    "服务与政策",
+    "Service and policies",
+    "サービスとポリシー",
+    "Услуги и правила",
+    "सेवा और नीतियाँ",
+    "Perkhidmatan dan dasar",
+    "บริการและนโยบาย"
+  ],
   "服务商未提供完整用量，按可核实的输入和输出估算扣费。": [
     "服务商未提供完整用量，按可核实的输入和输出估算扣费。",
     "The provider returned incomplete usage. Charges were estimated from verifiable input and output.",
@@ -19159,6 +19321,15 @@
     "सेवा अभी कार्रवाई पूरी नहीं कर सकती। बाद में फिर प्रयास करें।",
     "Perkhidmatan tidak dapat menyelesaikan operasi sekarang. Cuba semula kemudian.",
     "บริการไม่สามารถดำเนินการได้ในขณะนี้ โปรดลองอีกครั้งภายหลัง"
+  ],
+  "服务条款": [
+    "服务条款",
+    "Terms of Service",
+    "サービス利用規約",
+    "Условия оказания услуг",
+    "सेवा की शर्तें",
+    "Terma Perkhidmatan",
+    "ข้อกำหนดการให้บริการ"
   ],
   "服务概览": [
     "服务概览",
@@ -20726,6 +20897,15 @@
     "Pengesah",
     "ผู้ตรวจสอบ"
   ],
+  "核实付款中": [
+    "核实付款中",
+    "Checking payment",
+    "支払い確認中",
+    "Проверка оплаты",
+    "भुगतान की जाँच जारी है",
+    "Menyemak bayaran",
+    "กำลังตรวจสอบการชำระ"
+  ],
   "核实依据": [
     "核实依据",
     "Verification evidence",
@@ -20914,6 +21094,15 @@
     "लेखा विवरण",
     "Nota pengiraan",
     "คำอธิบายยอด"
+  ],
+  "核验并启用收款": [
+    "核验并启用收款",
+    "Verify and enable payments",
+    "確認して決済を有効化",
+    "Проверить и включить оплату",
+    "सत्यापित कर भुगतान चालू करें",
+    "Sahkan dan aktifkan bayaran",
+    "ตรวจสอบและเปิดรับชำระ"
   ],
   "格式": [
     "格式",
@@ -21707,6 +21896,15 @@
     "Menyelesaikan log masuk…",
     "กำลังลงชื่อเข้าใช้ให้เสร็จ…"
   ],
+  "正在打开 GKash 付款页…": [
+    "正在打开 GKash 付款页…",
+    "Opening GKash checkout…",
+    "GKash 決済画面を開いています…",
+    "Открывается оплата GKash…",
+    "GKash भुगतान पृष्ठ खुल रहा है…",
+    "Membuka halaman bayaran GKash…",
+    "กำลังเปิดหน้าชำระ GKash…"
+  ],
   "正在提交": [
     "正在提交",
     "Submitting",
@@ -21778,6 +21976,15 @@
     "इस ब्रांड के लिए Google खाता जाँचा जा रहा है।",
     "Menyemak akaun Google untuk jenama ini.",
     "กำลังตรวจสอบบัญชี Google สำหรับแบรนด์นี้"
+  ],
+  "正在核验商户…": [
+    "正在核验商户…",
+    "Verifying merchant…",
+    "加盟店を確認中…",
+    "Проверяем продавца…",
+    "व्यापारी का सत्यापन जारी है…",
+    "Mengesahkan peniaga…",
+    "กำลังตรวจสอบร้านค้า…"
   ],
   "正在检查…": [
     "正在检查…",
@@ -22508,6 +22715,15 @@
     "Didaftarkan pada",
     "ลงทะเบียนเมื่อ"
   ],
+  "注册地址": [
+    "注册地址",
+    "Registered office",
+    "登記上の住所",
+    "Юридический адрес",
+    "पंजीकृत पता",
+    "Alamat berdaftar",
+    "ที่อยู่จดทะเบียน"
+  ],
   "注册奖励": [
     "注册奖励",
     "Sign-up reward",
@@ -22940,6 +23156,15 @@
     "Saluran ini tidak wujud.",
     "ไม่มีช่องทางนี้"
   ],
+  "渠道付款信息尚未核实，请根据 KVoucher 订单号核对。": [
+    "渠道付款信息尚未核实，请根据 KVoucher 订单号核对。",
+    "Payment is unconfirmed. Check the KVoucher order ID.",
+    "入金は未確認です。KVoucher 注文番号で照合してください。",
+    "Оплата не подтверждена. Проверьте номер заказа KVoucher.",
+    "भुगतान की पुष्टि नहीं हुई। KVoucher ऑर्डर ID से जाँचें।",
+    "Bayaran belum disahkan. Semak ID pesanan KVoucher.",
+    "ยังไม่ยืนยันการชำระ โปรดตรวจสอบเลขคำสั่งซื้อ KVoucher"
+  ],
   "渠道复核": [
     "渠道复核",
     "Payment provider review",
@@ -22966,6 +23191,15 @@
     "चैनल का कार्यभार ग्रहण हो गया है और संचालन समाप्त है। नया व्यवसाय और निकास अनुरोध अनुपलब्ध हैं। प्राप्तकर्ता ब्रांड ग्राहक सेवा संभालता है; ऐतिहासिक रिकॉर्ड उपलब्ध हैं।",
     "Saluran telah diambil alih dan berhenti beroperasi. Perniagaan baharu dan permintaan keluar tidak tersedia. Jenama penerima mengurus khidmat pelanggan; rekod sejarah kekal tersedia.",
     "ช่องทางได้รับการรับช่วงและยุติการดำเนินงานแล้ว ไม่สามารถเริ่มธุรกิจใหม่หรือขอออกได้ แบรนด์ผู้รับช่วงดูแลบริการลูกค้า และบันทึกในอดีตยังใช้งานได้"
+  ],
+  "渠道已退款": [
+    "渠道已退款",
+    "Refunded by provider",
+    "決済業者が返金済み",
+    "Возврат провайдером",
+    "प्रदाता ने रिफ़ंड किया",
+    "Penyedia telah membuat bayaran balik",
+    "ผู้ให้บริการคืนเงินแล้ว"
   ],
   "渠道归属不可自行切换": [
     "渠道归属不可自行切换",
@@ -22994,6 +23228,15 @@
     "Bayaran melalui penyedia",
     "ชำระผ่านผู้ให้บริการ"
   ],
+  "渠道核实时间": [
+    "渠道核实时间",
+    "Payment verification time",
+    "決済確認日時",
+    "Время подтверждения платежа",
+    "भुगतान सत्यापन का समय",
+    "Masa pengesahan bayaran",
+    "เวลายืนยันการชำระเงิน"
+  ],
   "渠道核实记录": [
     "渠道核实记录",
     "Payment provider checks",
@@ -23011,6 +23254,15 @@
     "चैनल कार्यभार ग्रहण जारी है और नया व्यवसाय रुका है। बंद करना और कार्यभार ग्रहण पृष्ठ जाँचें; बकाया मामले उनके मूल पृष्ठों पर संभालें।",
     "Pengambilalihan saluran sedang berlangsung dan perniagaan baharu dijeda. Semak halaman Penutupan dan pengambilalihan; urus perkara tertunggak pada halaman asalnya.",
     "กำลังรับช่วงช่องทางและหยุดธุรกิจใหม่ ตรวจสอบหน้าการปิดกิจการและการรับช่วง และจัดการเรื่องคงค้างในหน้าเดิม"
+  ],
+  "渠道正在核实付款，请勿重复支付。": [
+    "渠道正在核实付款，请勿重复支付。",
+    "The provider is verifying payment. Do not pay again.",
+    "決済を確認中です。再度支払わないでください。",
+    "Идёт проверка платежа. Не платите повторно.",
+    "प्रदाता भुगतान जाँच रहा है। दोबारा भुगतान न करें।",
+    "Penyedia sedang mengesahkan bayaran. Jangan bayar lagi.",
+    "กำลังตรวจสอบการชำระ กรุณาอย่าจ่ายซ้ำ"
   ],
   "渠道申请退出": [
     "渠道申请退出",
@@ -23353,6 +23605,15 @@
     "प्रभावी",
     "Berkuat kuasa",
     "มีผลแล้ว"
+  ],
+  "生效日期": [
+    "生效日期",
+    "Effective date",
+    "発効日",
+    "Дата вступления в силу",
+    "प्रभावी तारीख",
+    "Tarikh kuat kuasa",
+    "วันที่มีผล"
   ],
   "生效时间": [
     "生效时间",
@@ -24776,6 +25037,24 @@
     "Keluarkan kunci operasi",
     "ออกคีย์ปฏิบัติการ"
   ],
+  "签约、收款和个人资料责任方": [
+    "签约、收款和个人资料责任方",
+    "Contracting party, payee and organisation responsible for personal data",
+    "契約主体・代金受領者・個人データ管理責任者",
+    "Сторона договора, получатель платежей и ответственная за персональные данные организация",
+    "अनुबंध, भुगतान प्राप्ति और व्यक्तिगत डेटा के लिए ज़िम्मेदार कंपनी",
+    "Pihak kontrak, penerima bayaran dan organisasi yang bertanggungjawab atas data peribadi",
+    "คู่สัญญา ผู้รับชำระเงิน และผู้รับผิดชอบข้อมูลส่วนบุคคล"
+  ],
+  "签约与收款方": [
+    "签约与收款方",
+    "Contracting party and payee",
+    "契約・代金受領主体",
+    "Сторона договора и получатель платежей",
+    "अनुबंध और भुगतान प्राप्त करने वाली कंपनी",
+    "Pihak kontrak dan penerima bayaran",
+    "คู่สัญญาและผู้รับชำระเงิน"
+  ],
   "管理 API Key": [
     "管理 API Key",
     "Manage API Keys",
@@ -25865,6 +26144,15 @@
     "Teruskan",
     "ดำเนินการต่อ"
   ],
+  "继续前请阅读": [
+    "继续前请阅读",
+    "Before continuing, read",
+    "続行前にご確認ください",
+    "Прежде чем продолжить, прочитайте",
+    "आगे बढ़ने से पहले पढ़ें",
+    "Sila baca sebelum meneruskan",
+    "โปรดอ่านก่อนดำเนินการต่อ"
+  ],
   "继续限制": [
     "继续限制",
     "Keep restriction active",
@@ -26233,6 +26521,15 @@
     "केवल सफल कॉल का समय मापा जाता है। 95% नमूनों का समय P95 से अधिक नहीं होता। पहला आउटपुट स्ट्रीम शुरू होने से पहले टेक्स्ट, तर्क या टूल के आर्ग्युमेंट मिलने तक का समय है।",
     "Masa hanya untuk panggilan berjaya. Masa bagi 95% sampel tidak melebihi P95. Output pertama diukur dari mula penstriman hingga teks, penaakulan atau argumen alat pertama diterima.",
     "วัดเวลาเฉพาะการเรียกที่สำเร็จ 95% ของตัวอย่างใช้เวลาไม่เกิน P95 เวลาแสดงผลครั้งแรกวัดตั้งแต่เริ่มสตรีมจนได้รับข้อความ การให้เหตุผล หรืออาร์กิวเมนต์ของเครื่องมือส่วนแรก"
+  ],
+  "联系我们": [
+    "联系我们",
+    "Contact us",
+    "お問い合わせ",
+    "Связаться с нами",
+    "संपर्क करें",
+    "Hubungi kami",
+    "ติดต่อเรา"
   ],
   "联系邮箱与已有登录身份冲突，请核对客户编号后绑定": [
     "联系邮箱与已有登录身份冲突，请核对客户编号后绑定",
@@ -27593,6 +27890,24 @@
     "Kekalkan panel ini terbuka, semak rekod perniagaan atau cuba semula tindakan ini. Percubaan semula menggunakan kandungan dan ID tindakan asal untuk mengelakkan pemprosesan berganda.",
     "เปิดแผงนี้ไว้ ตรวจสอบระเบียนธุรกิจ หรือลองการดำเนินการนี้อีกครั้ง การลองอีกครั้งใช้เนื้อหาและ ID การดำเนินการเดิมเพื่อหลีกเลี่ยงการดำเนินการซ้ำ"
   ],
+  "请允许此网站打开弹出窗口，再从原订单继续付款。": [
+    "请允许此网站打开弹出窗口，再从原订单继续付款。",
+    "Allow pop-ups for this site, then continue from the original order.",
+    "ポップアップを許可し、元の注文から支払いを続けてください。",
+    "Разрешите всплывающие окна и продолжите оплату из исходного заказа.",
+    "पॉप-अप की अनुमति दें और मूल ऑर्डर से भुगतान जारी रखें।",
+    "Benarkan tetingkap timbul dan teruskan dari pesanan asal.",
+    "อนุญาตป๊อปอัปของไซต์นี้ แล้วชำระจากคำสั่งซื้อเดิม"
+  ],
+  "请先保存上方的销售设置。": [
+    "请先保存上方的销售设置。",
+    "Save the sales settings above first.",
+    "先に上の販売設定を保存してください。",
+    "Сначала сохраните настройки продаж выше.",
+    "ऊपर दी बिक्री सेटिंग पहले सहेजें।",
+    "Simpan tetapan jualan di atas dahulu.",
+    "บันทึกการตั้งค่าการขายด้านบนก่อน"
+  ],
   "请先修改初始密码，再进入经营空间": [
     "请先修改初始密码，再进入经营空间",
     "Change your initial password before entering the operator workspace",
@@ -27746,6 +28061,15 @@
     "Semak domain lagi. DNS, HTTPS dan penghalaan jenama mesti lulus pengesahan sebelum pengaktifan.",
     "ตรวจสอบโดเมนอีกครั้ง ต้องผ่านการตรวจสอบ DNS, HTTPS และเส้นทางแบรนด์ก่อนเปิดใช้"
   ],
+  "请刷新原订单核实付款状态。已付款请勿重复支付。": [
+    "请刷新原订单核实付款状态。已付款请勿重复支付。",
+    "Refresh the original order to check payment. Do not pay twice.",
+    "元の注文を更新し、支払い状況をご確認ください。二重払いにご注意ください。",
+    "Обновите исходный заказ для проверки. Не платите повторно.",
+    "मूल ऑर्डर रीफ़्रेश करके भुगतान जाँचें। दोबारा भुगतान न करें।",
+    "Muat semula pesanan asal untuk menyemak bayaran. Jangan bayar dua kali.",
+    "รีเฟรชคำสั่งซื้อเดิมเพื่อตรวจสอบสถานะ หากจ่ายแล้วอย่าจ่ายซ้ำ"
+  ],
   "请在 Casdoor 管理登录密码。": [
     "请在 Casdoor 管理登录密码。",
     "Manage your sign-in password in Casdoor.",
@@ -27754,6 +28078,15 @@
     "लॉगिन पासवर्ड Casdoor में प्रबंधित करें।",
     "Urus kata laluan log masuk anda di Casdoor.",
     "จัดการรหัสผ่านสำหรับเข้าสู่ระบบใน Casdoor"
+  ],
+  "请在 GKash 确认含手续费的总额。付款后返回本页，系统将自动核实并发放 ATG。": [
+    "请在 GKash 确认含手续费的总额。付款后返回本页，系统将自动核实并发放 ATG。",
+    "Check the total including fees in GKash. Return here after paying. Credits are issued automatically after verification.",
+    "GKash で手数料込みの金額を確認し、支払い後にこのページに戻ってください。確認後に ATG が自動付与されます。",
+    "Проверьте сумму с комиссией в GKash. После оплаты вернитесь сюда. ATG начислятся автоматически после проверки.",
+    "GKash में शुल्क सहित राशि जाँचें। भुगतान के बाद यहाँ लौटें। सत्यापन पर ATG अपने आप मिलेंगे।",
+    "Semak jumlah termasuk fi di GKash. Kembali selepas membayar. ATG dikreditkan automatik selepas pengesahan.",
+    "ตรวจสอบยอดรวมค่าธรรมเนียมใน GKash หลังจ่ายโปรดกลับมาหน้านี้ ระบบจะตรวจสอบและเพิ่ม ATG อัตโนมัติ"
   ],
   "请在「使用记录」查看本次请求的状态及费用。": [
     "请在「使用记录」查看本次请求的状态及费用。",
@@ -27943,6 +28276,15 @@
     "परिणाम की पुष्टि के लिए मूल कार्रवाई देखें।",
     "Semak rekod operasi asal untuk mengesahkan hasil.",
     "ตรวจสอบผลจากประวัติการดำเนินการเดิม"
+  ],
+  "请核对 KVoucher 商户、密钥权限、环境和 MYR 收款能力。": [
+    "请核对 KVoucher 商户、密钥权限、环境和 MYR 收款能力。",
+    "Check the KVoucher merchant, key permissions, environment and MYR payment support.",
+    "KVoucher 加盟店、キー権限、環境、MYR 決済の可否を確認してください。",
+    "Проверьте продавца KVoucher, права ключей, среду и возможность принимать MYR.",
+    "KVoucher व्यापारी, कुंजी अनुमतियाँ, वातावरण और MYR भुगतान की सुविधा जाँचें।",
+    "Semak peniaga KVoucher, kebenaran kunci, persekitaran dan sokongan bayaran MYR.",
+    "ตรวจสอบร้านค้า KVoucher สิทธิ์คีย์ สภาพแวดล้อม และการรองรับ MYR"
   ],
   "请核对三位币种代码，并为每种收款方式至少选一个支持的币种。": [
     "请核对三位币种代码，并为每种收款方式至少选一个支持的币种。",
@@ -29221,6 +29563,15 @@
     "खरीद इतिहास",
     "Sejarah pembelian",
     "ประวัติการซื้อ"
+  ],
+  "购买金额（不含手续费）": [
+    "购买金额（不含手续费）",
+    "Purchase amount before fees",
+    "購入額（手数料別）",
+    "Сумма без комиссии",
+    "खरीद राशि बिना शुल्क",
+    "Amaun pembelian tanpa fi",
+    "ยอดซื้อไม่รวมค่าธรรมเนียม"
   ],
   "购买额度": [
     "购买额度",
@@ -30644,6 +30995,15 @@
     "Pilih kunci API untuk model pembekal, kemudian pautkan model awam dalam tetapan laluan.",
     "เลือกคีย์ API ของโมเดลผู้ให้บริการ แล้วผูกโมเดลสาธารณะในหน้าตั้งค่าเส้นทาง"
   ],
+  "选择 KVoucher 付款时，{agent} 受 {company} 委托代收款项。": [
+    "选择 KVoucher 付款时，{agent} 受 {company} 委托代收款项。",
+    "For KVoucher payments, {agent} collects payment on behalf of {company}",
+    "KVoucher でのお支払いは、{company} の委託を受けた {agent} が代行して受け取ります。",
+    "При оплате через KVoucher компания {agent} принимает платежи по поручению {company}",
+    "KVoucher से भुगतान करने पर {agent}, {company} की ओर से भुगतान प्राप्त करती है।",
+    "Untuk pembayaran melalui KVoucher, {agent} menerima bayaran bagi pihak {company}",
+    "เมื่อชำระเงินผ่าน KVoucher ทาง {agent} เป็นผู้รับชำระเงินในนามของ {company}"
+  ],
   "选择付款凭据": [
     "选择付款凭据",
     "Choose payment evidence",
@@ -31895,6 +32255,15 @@
     "Proses semula",
     "ดำเนินการใหม่"
   ],
+  "重新打开 GKash 付款": [
+    "重新打开 GKash 付款",
+    "Reopen GKash checkout",
+    "GKash 決済を再度開く",
+    "Снова открыть GKash",
+    "GKash भुगतान फिर खोलें",
+    "Buka semula bayaran GKash",
+    "เปิดหน้าชำระ GKash อีกครั้ง"
+  ],
   "重新报价": [
     "重新报价",
     "Refresh quote",
@@ -32443,6 +32812,15 @@
     "दर सीमा",
     "Had kadar",
     "จำกัดอัตรา"
+  ],
+  "隐私政策": [
+    "隐私政策",
+    "Privacy Policy",
+    "プライバシーポリシー",
+    "Политика конфиденциальности",
+    "गोपनीयता नीति",
+    "Dasar Privasi",
+    "นโยบายความเป็นส่วนตัว"
   ],
   "隐藏密码": [
     "隐藏密码",

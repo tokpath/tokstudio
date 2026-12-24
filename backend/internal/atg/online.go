@@ -103,12 +103,29 @@ func (s *Service) ConfirmDue(ctx context.Context) error {
 			at := lookup.ExpiresAt.Add(time.Minute)
 			next = &at
 		}
+		if lookup.Snapshot.Quote.Provider == KVoucher && !now.Before(lookup.ExpiresAt) {
+			// A late signed payment wakes the order again. Cover a worker crash or a
+			// transient lookup outage after expiry without renewing the original hold.
+			var kv kvOrder
+			if e := t.Select("state", "observed_at").Take(&kv, "order_id=?", lookup.ID).Error; e != nil {
+				return e
+			}
+			if kv.State == "confirming" && kv.ObservedAt != nil && now.Before(lookup.ExpiresAt.Add(24*time.Hour)) {
+				at := now.Add(5 * time.Minute)
+				next = &at
+			}
+		}
 		return t.Model(&lookup).Update("next_check_at", next).Error
 	})
 	if err != nil || lookup.ID == "" || lookup.ReceiptID != nil {
 		return err
 	}
 	provider := lookup.Snapshot.Quote.Provider
+	if provider == KVoucher {
+		call, cancel := context.WithTimeout(ctx, 12*time.Second)
+		defer cancel()
+		return s.checkKVoucher(call, lookup)
+	}
 	adapter := s.Gateways[provider]
 	if adapter.Lookup == nil || provider == Offline {
 		return ErrInvalid

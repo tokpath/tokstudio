@@ -1,4 +1,5 @@
 "use client";
+import { KVAmounts } from "./kvoucher";
 import Link from "next/link";
 import { useState } from "react";
 import { z } from "zod";
@@ -95,6 +96,8 @@ function ReceiptDrawer({operatorID,order:o,close,finance}:{operatorID:string;ord
       {o.commission_atg && <Pair label="佣金"><Money value={o.commission_atg}/></Pair>}
     </FactPanel>
     {o.quote && <QuoteDetails quote={o.quote}/>}
+    <KVAmounts order={o}/>
+    {o.kvoucher&&["review","confirming"].includes(o.kvoucher.state)&&<Notice>{t("渠道付款信息尚未核实，请根据 KVoucher 订单号核对。")}</Notice>}
     {finance && pendingRefresh && <ReceiptFact row={payment}/>}
     {finance && receipts.map(row=><ReceiptFact key={row.id} row={row}/>)}
     {cmd.result ? <div className="mt-4">{cmd.result.exception ?
@@ -124,7 +127,7 @@ function ReceiptDrawer({operatorID,order:o,close,finance}:{operatorID:string;ord
 }
 
 type Exception = z.infer<typeof ExceptionSchema>;
-const exceptionLabels:Record<string,string>={closed:"关单后确认",delivery_timeout:"交付超时",mismatch:"金额或币种不符",duplicate:"重复付款",before_order:"付款早于下单",late:"逾期付款",unmatched:"未匹配到订单",legacy:"历史异常收款"};
+const exceptionLabels:Record<string,string>={channel_refunded:"渠道已退款",closed:"关单后确认",delivery_timeout:"交付超时",mismatch:"金额或币种不符",duplicate:"重复付款",before_order:"付款早于下单",late:"逾期付款",unmatched:"未匹配到订单",legacy:"历史异常收款"};
 function ReceiptFact({row}:{row:Exception}){
   const {t}=useI18n();
   const chain=usdtNetwork(row.provider);

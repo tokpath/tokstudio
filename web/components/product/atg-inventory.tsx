@@ -1,4 +1,5 @@
 "use client";
+import { KVoucherSetup } from "./kvoucher";
 import { HistoryButton } from "./atg-history";
 import { useListRecord } from "./list-location";
 import { useState } from "react";
@@ -151,11 +152,11 @@ export function SalesSettings({operatorID,readOnly}:{operatorID:string;readOnly?
   const data=useATG(path,SettingsSchema);
   return <>
     <Heading title={t("销售设置")} description={t("所有模型按平台统一服务价扣费。这里调整客户购买 ATG 的价格。")}/>
-    {data.isPending?<Loading/>:data.isError?<ErrorPanel error={data.error} retry={data.refetch}/>:<fieldset disabled={readOnly} className="min-w-0"><SettingsEditor key={data.data.version} path={path} initial={data.data}/></fieldset>}
+    {data.isPending?<Loading/>:data.isError?<ErrorPanel error={data.error} retry={data.refetch}/>:<fieldset disabled={readOnly} className="min-w-0"><SettingsEditor key={data.data.version} path={path} initial={data.data} refresh={data.refetch}/></fieldset>}
   </>;
 }
 
-function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof SettingsSchema>}) {
+function SettingsEditor({path,initial,refresh}:{path:string;initial:z.infer<typeof SettingsSchema>;refresh:()=>Promise<unknown>}) {
   const {t}=useI18n();
   const save=useCommand(path,SettingsSchema);
   const [error,setError]=useState(false);
@@ -168,10 +169,12 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
   function move(i:number,offset:number){
     setMethods(list=>{const next=list.slice();const [row]=next.splice(i,1);next.splice(i+offset,0,row);return next;});
   }
-  const invalid=methods.some(m=>!usdtNetwork(m.provider)&&!m.currencies.some(c=>currencies.includes(c)))||codes.toUpperCase().split(/[\s,，]+/).some(c=>c&&!currencies.includes(c));
-  const trialCurrencies=methods.some(m=>usdtNetwork(m.provider))?[...currencies,"USDT"]:currencies;
+  const invalid=methods.some(m=>!usdtNetwork(m.provider)&&m.provider!=="kvoucher"&&!m.currencies.some(c=>currencies.includes(c)))||codes.toUpperCase().split(/[\s,，]+/).some(c=>c&&!currencies.includes(c));
+  const trialCurrencies=Array.from(new Set([...currencies,...methods.filter(m=>m.provider!=="offline").flatMap(m=>m.currencies)]));
+  const [withdrawal,setWithdrawal]=useState(initial.withdrawal_minimum);
   const [tiers,setTiers]=useState(()=>initial.tiers.map(v=>({after:v.after_atg,percent:percent(v.rate)})));
   const rows=tiers.map(v=>({after_atg:v.after,rate:ratio(v.percent)}));
+  const dirty=withdrawal!==initial.withdrawal_minimum||codes!==initial.currencies.join(", ")||methods!==initial.methods||JSON.stringify(tiers)!==JSON.stringify(initial.tiers.map(v=>({after:v.after_atg,percent:percent(v.rate)})));
   function submit(form: FormData) {
     if(rows.some(({rate,after_atg},i)=>!rate || rate==="0" || compareDecimal(rate,rows[i-1]?.rate || "1")>=0 || compareDecimal(after_atg,rows[i-1]?.after_atg || "0")<=0)) {
       setError(true);return;
@@ -179,9 +182,9 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
     setError(false);
     if(invalid)return;
     void save.run({version:initial.version,tiers:rows,currencies,
-      methods:methods.map(m=>({...m,currencies:usdtNetwork(m.provider)?["USDT"]:m.currencies.filter(c=>currencies.includes(c))})),withdrawal_minimum:asText(form,"withdrawal_minimum")});
+      methods:methods.map(m=>({...m,currencies:usdtNetwork(m.provider)?["USDT"]:m.provider==="kvoucher"?["MYR"]:m.currencies.filter(c=>currencies.includes(c))})),withdrawal_minimum:asText(form,"withdrawal_minimum")});
   }
-  return <form onSubmit={e=>{e.preventDefault();submit(new FormData(e.currentTarget));}} className="space-y-5">
+  return <><form onSubmit={e=>{e.preventDefault();submit(new FormData(e.currentTarget));}} className="space-y-5">
     <fieldset className="grid min-w-0 items-start gap-4 lg:grid-cols-2" disabled={save.busy||save.unresolved}>
       <Card className="space-y-4">
         <h2 className="font-semibold">{t("阶梯折扣")}</h2>
@@ -200,7 +203,7 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
         <ATGField label="支持币种" hint={t("线下收款与提现使用三位币种代码，以逗号分隔。USDT 在下方单独添加。")}>
           <Input name="currencies" required className="uppercase" placeholder="CNY, USD, JPY" value={codes} onChange={e=>setCodes(e.target.value)}/>
         </ATGField>
-        <ATGField label="最低提现额度"><AmountInput name="withdrawal_minimum" unit="ATG" defaultValue={initial.withdrawal_minimum}/></ATGField>
+        <ATGField label="最低提现额度"><AmountInput name="withdrawal_minimum" unit="ATG" value={withdrawal} onChange={e=>setWithdrawal(e.target.value)}/></ATGField>
       </Card>
       <Card className="space-y-3 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -220,7 +223,7 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
           return <div key={m.id||m.provider+"-"+i} className="grid min-w-0 gap-3 border-t border-hairline py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <div className="grid gap-3">
             <ATGField label="方式名称"><Input value={m.name} required maxLength={80} onChange={e=>edit(i,{name:e.target.value})}/></ATGField>
-            {chain ? <div className="text-sm text-ink-secondary">{chain.network} · USDT</div> : <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="mb-2">{t("可用币种")}</legend>
+            {m.provider==="kvoucher"?<div className="text-sm text-ink-secondary">KVoucher · GKash · MYR</div>:chain ? <div className="text-sm text-ink-secondary">{chain.network} · USDT</div> : <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="mb-2">{t("可用币种")}</legend>
               {currencies.map(c=><label key={c} className="inline-flex items-center gap-2"><input type="checkbox" checked={m.currencies.includes(c)} onChange={e=>edit(i,{currencies:e.target.checked?[...m.currencies,c]:m.currencies.filter(v=>v!==c)})}/>{c}</label>)}
             </fieldset>}
           </div>
@@ -243,7 +246,10 @@ function SettingsEditor({path,initial}:{path:string;initial:z.infer<typeof Setti
     <div className="flex flex-wrap items-center gap-3"><Button disabled={save.busy}>{save.unresolved?t("重试本次操作"):t("保存销售设置")}</Button>
       {save.result && <Done/>}</div>
     {!!save.error && <ErrorPanel error={save.error}/>}
-  </form>;
+  </form>
+    <KVoucherSetup path={path.replace(/settings$/,"kvoucher")} version={initial.version}
+      connected={initial.methods.some(m=>m.provider==="kvoucher")} dirty={dirty||save.busy||save.unresolved} refresh={refresh}/>
+  </>;
 }
 
 function TrialPrice({path,currencies,tiers}:{

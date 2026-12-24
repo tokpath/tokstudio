@@ -182,6 +182,9 @@ func (s *Service) SaveSettings(ctx context.Context, tx *gorm.DB, id, actor strin
 		if err = s.prepareMethods(&in, current); err != nil {
 			return err
 		}
+		if err = s.validateKVMethod(t, id, in.Methods); err != nil {
+			return err
+		}
 		if err = syncWallets(t, id, current.Methods, in.Methods); err != nil {
 			return err
 		}

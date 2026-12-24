@@ -16,6 +16,7 @@ import { AuthPasswordInput } from "./auth-password-input";
 import { CasdoorStaffLink } from "./casdoor-staff-link";
 import { useProduct } from "./context";
 import { ErrorPanel, Heading, Loading, Notice, useCommand } from "./shared";
+import { PolicyLinks } from "@/components/legal/links";
 import { SiteIdentity } from "./site-identity";
 
 export function CasdoorLogin({ context, invitation }: { context: PublicContext; invitation?: string }) {
@@ -46,6 +47,7 @@ export function CasdoorLogin({ context, invitation }: { context: PublicContext; 
   return <main className="mx-auto max-w-lg px-5 py-12 sm:py-20">
     <Card>
       <Heading eyebrow={context.brand.name} title={t(invitation !== undefined ? "接受经营人员邀请" : staffOnly ? "经营人员登录" : "登录或注册")} />
+      {!staffOnly&&<PolicyLinks/>}
       {emergency ? <EmergencyLogin /> : <div className="space-y-4">
         {stage === "failed" && <p role="alert" className="text-sm text-danger">{t("登录未完成，请重试。新员工请从邀请邮件进入。")}</p>}
         {stage === "staff-entry" && <Notice>{t("请从管理端登录并绑定原经营人员账号。新员工请从邀请邮件进入。")}</Notice>}
@@ -89,6 +91,7 @@ function CasdoorRegistration({ context, invite }: { context: PublicContext; invi
       ? t("已有账户请填写原账户邮箱。新用户请填写联系邮箱。")
       : t("首次使用此品牌，请验证联系邮箱并确认服务归属。");
   return <main className="mx-auto max-w-lg px-5 py-12">
+    <PolicyLinks/>
     <Card>
       <Heading eyebrow={context.brand.name} title={title} description={description} />
       <form className="space-y-5" onSubmit={async event => {

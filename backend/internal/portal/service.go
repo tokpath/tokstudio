@@ -182,6 +182,7 @@ func newApplication(ctx context.Context, c Config, gdb *gorm.DB) (*Application, 
 	a.Mail = mail.NewService(gdb, c.AppKey, mail.SMTPOptions{Host: c.SMTPHost, Port: c.SMTPPort, Username: c.SMTPUsername, Password: c.SMTPPassword, From: c.SMTPFrom, Security: c.SMTPSecurity, Production: c.IsProduction()}, a.Installation.BrandID)
 	a.Payments = &payments.Service{DB: gdb, FXTransport: payments.NewTransport(c.TestLoopback)}
 	a.ATG = &atg.Service{DB: gdb, Ledger: a.Ledger, Organization: a.Organization, Incentives: a.Incentives, Rates: a.Payments, Secret: c.AppKey}
+	a.ATG.InstallKVoucher(&payments.KVoucher{HTTP: payments.NewTransport(false), Sandbox: !c.IsProduction() || c.OfficialHost == "test.tokpath.com"})
 	a.Incentives.SetRegistrationCoverage(a.ATG)
 	runtime, err := modelruntime.NewBifrost(ctx, modelruntime.BifrostConfig{AllowTestLoopback: c.TestLoopback, Providers: []string{"openai", "anthropic", "gemini", "openrouter", "elevenlabs"}, Credentials: a.Catalog, EndpointGuard: a.guardEndpoint, ResourceGuard: a.guardResource})
 	if err != nil {

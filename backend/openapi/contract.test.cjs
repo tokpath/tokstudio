@@ -653,3 +653,22 @@ test('manual credentials, sensitive handover, pool text and export preview stay 
     ['create', 'edit', 'rotate', 'enable', 'disable', 'revoke']);
   assert.equal('token_hash' in document.components.schemas.OperationCredential.properties, false);
 });
+
+test('KVoucher secrets are write-only, checkout is session-bound and the signed webhook is independent',()=>{
+  const setup=operation('atg/kvoucher');
+  assert.equal(setup['x-required-permission'],'payments.manage');
+  assert.deepEqual(setup.security,[{BrowserSession:[]}]);
+  for(const key of ['api_key','api_secret']){
+    assert.equal(body('atg/kvoucher').properties[key].writeOnly,true);
+    assert.equal(document.components.schemas.ATGSettings.properties[key],undefined);
+  }
+  const checkout=document.paths['/v1/me/atg/orders/{id}/gkash'].post;
+  assert.deepEqual(checkout.security,[{BrowserSession:[]}]);
+  assert.deepEqual(checkout.requestBody.content['application/json'].schema.required,['generation']);
+  const hook=document.paths['/v1/payments/kvoucher/notify/{operatorId}'].post;
+  assert.deepEqual(hook.security,[{KVoucherSignature:[]}]);
+  assert.equal(document.components.securitySchemes.KVoucherSignature.name,'X-KVoucher-Signature');
+  assert.deepEqual(hook.parameters.map(p=>p.name),['operatorId']);
+  assert.ok(hook.responses['204']);
+  assert.equal(hook.responses['200'],undefined);
+});

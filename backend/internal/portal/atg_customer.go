@@ -22,6 +22,7 @@ func (a *Application) customerATGRoutes(r *gin.RouterGroup) {
 	r.POST("/atg/quote", a.quoteATG)
 	r.POST("/atg/orders", a.openATGOrder)
 	r.POST("/atg/orders/:id/close", a.closeATGOrder)
+	r.POST("/atg/orders/:id/gkash", a.openGKash)
 	r.POST("/atg/campaigns", a.publishATGCampaign)
 	r.POST("/atg/payout-quote", a.payoutATGQuote)
 	r.POST("/atg/payouts", a.payoutATG)
@@ -269,6 +270,39 @@ func (a *Application) paymentCallback(c *gin.Context) {
 		return
 	}
 	if err = a.ATG.Notify(c.Request.Context(), provider, c.Request.Header, raw); err != nil {
+		handleError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (a *Application) openGKash(c *gin.Context) {
+	var in struct {
+		Generation *int `json:"generation"`
+	}
+	if !body(c, &in) {
+		return
+	}
+	if in.Generation == nil {
+		handleError(c, atg.ErrInvalid)
+		return
+	}
+	action, ok := key(c)
+	if !ok {
+		return
+	}
+	op, id := atgParties(c)
+	form, err := a.ATG.OpenKVoucher(c.Request.Context(), op, id, c.Param("id"), action, *in.Generation)
+	atgReply(c, form, err)
+}
+
+func (a *Application) kvCallback(c *gin.Context) {
+	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10))
+	if err != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	if err = a.ATG.NotifyKVoucher(c.Request.Context(), c.Param("operatorId"), c.Request.Header, raw); err != nil {
 		handleError(c, err)
 		return
 	}

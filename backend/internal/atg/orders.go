@@ -120,6 +120,9 @@ func (s *Service) Preview(ctx context.Context, op, customer string, in QuoteInpu
 	if err != nil {
 		return Preview{}, err
 	}
+	if method.Provider == KVoucher && !kvMinimum(price.Amount) {
+		return Preview{}, ErrKVMinimum
+	}
 	expiry := time.Now().UTC().Add(2 * time.Minute)
 	if c.ID != "" && c.EndsAt.Before(expiry) {
 		expiry = c.EndsAt
@@ -215,7 +218,7 @@ func (s *Service) Accept(ctx context.Context, tx *gorm.DB, op, customer, busines
 			return stockError(err)
 		}
 		out.HoldID = hold.ID
-		if method.Provider != Offline && s.Gateways[method.Provider].Lookup != nil {
+		if method.Provider != KVoucher && method.Provider != Offline && s.Gateways[method.Provider].Lookup != nil {
 			check := at.Add(time.Minute)
 			out.NextCheckAt = &check
 		}

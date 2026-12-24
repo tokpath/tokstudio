@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useSearchParams } from "next/navigation";
 import { setListQuery } from "./list-location";
+import { KVoucherCollector, PolicyLinks, TelegramSupport } from "@/components/legal/links";
+import { GKashButton, KVAmounts } from "./kvoucher";
 import { HistoricalOrders } from "./atg-history";
 import { OrderSchema, PreviewSchema, TermsSchema, checkoutUSDT, percent, saleStatus, usdtNetwork, type Terms, type Order } from "@/lib/atg";
 import { ATGField, ATGPage, AmountInput, Pair, QuoteDetails, Segments, fieldClass, me, saleLabels, useATG, useCredits } from "./atg-ui";
@@ -97,6 +99,7 @@ function BuyForm({terms,opened}: {terms:Terms;opened:(order:Order)=>void}) {
           <ATGField label={unit==="quantity"?"购买数量":"付款金额"}><AmountInput unit={unit==="quantity"?"ATG":currency} value={amount} placeholder="0" onChange={e=>{change();setAmount(e.target.value);}}/></ATGField>
           <ATGField label="付款币种"><select className={fieldClass} value={currency} onChange={e=>{change();setCurrency(e.target.value);}}>{method.currencies.map(c=><option key={c}>{c}</option>)}</select></ATGField>
         </div>
+        {method.provider==="kvoucher"&&<div><KVoucherCollector/><p className="text-sm leading-6 text-ink-secondary">{t("最低 1 MYR。GKash 可能另收手续费，手续费不兑换为 ATG。")}</p></div>}
         {chain && <p className="text-sm leading-6 text-ink-secondary">{t("请先确认钱包支持转账到小数点后 6 位。系统会加上不足 0.01 USDT 的识别尾数，一并兑换为 ATG。")}</p>}
         {unit==="quantity"&&<div className="flex flex-wrap gap-2">{["100","1000","10000","50000"].map(v=>
           <Button key={v} type="button" size="sm" aria-pressed={amount===v} variant={amount===v?"default":"outline"} onClick={()=>{if(amount!==v){change();setAmount(v);}}}>{v} ATG</Button>)}</div>}
@@ -113,6 +116,7 @@ function BuyForm({terms,opened}: {terms:Terms;opened:(order:Order)=>void}) {
       <QuoteDetails quote={quote}/>
       <p className="mb-3 mt-1 flex items-center gap-2 text-xs text-ink-mute"><Clock3 size={14}/>{expired?t("报价已过期，请重新报价。"):t("报价有效至")}{!expired && <When value={quote.valid_until} seconds/>}</p>
       <p className="mb-4 text-sm leading-6 text-ink-secondary">{t("下单后请在 15 分钟内完成付款。ATG 到账后永久有效，不支持退款。")}</p>
+      <PolicyLinks checkout/>
       {!!accept.error && <ErrorPanel compact error={accept.error}/>}
       {(!expired || accept.unresolved) && <Button className="w-full" disabled={accept.busy||preview.isFetching} onClick={submit}>{accept.unresolved?t("重试本次操作"):t("确认下单")}</Button>}
     </div>}
@@ -162,6 +166,7 @@ function OrderState({o,now}:{o:Order;now:number}) {
   const {t}=useI18n();
   if(o.delivery_status==="supplemented")return <span className="text-success">{t("已补交付")}</span>;
   if(!o.completed_at&&o.has_exception)return <span>{t("异常收款")}</span>;
+  if(!o.completed_at&&o.payment_status!=="paid"&&saleStatus(o,now)==="pending"&&o.kvoucher&&o.kvoucher.state!=="pending")return <span>{t("核实付款中")}</span>;
   if(!o.completed_at&&o.payment_status==="paid")return <span>{t("交付中")}</span>;
   if(checkingDeposit(o,now))return <span>{t("核对到账中")}</span>;
   return <Status value={saleStatus(o,now)} labels={saleLabels}/>;
@@ -214,12 +219,14 @@ function CustomerOrderDrawer({id, original, close}:{id:string; original?:Order; 
       if(current.verification_until && saleStatus(current,Date.now())==="expired" &&
         Date.now()<Date.parse(current.verification_until)+120000)return 30000;
       if(saleStatus(current,Date.now())!=="pending")return false;
+      if(current.quote?.provider==="kvoucher"&&!current.kvoucher?.generation)return false;
       if(current.payment_status!=="paid"&&(!current.quote||current.quote.provider==="offline"))return false;
       return 8000;
     },
   });
   const stop = useCommand(me+"/orders/"+encodeURIComponent(id)+"/close", OrderSchema);
   const [confirm,setConfirm]=useState(false);
+  const [paying,setPaying]=useState(false);
   const o = data.data && data.data.status!=="pending" ? data.data : stop.result ?? data.data ?? original;
   const now = useOrderDeadlineClock([o?.expires_at,o?.verification_until]);
   const status = o && saleStatus(o,now);
@@ -233,7 +240,7 @@ function CustomerOrderDrawer({id, original, close}:{id:string; original?:Order; 
       k[0]==="atg" && Array.isArray(k[2]) && hashKey(k[2])===owner && String(k[1]).startsWith(me+"/orders?status=")
     },{cancelRefetch:false});
   },[cache,owner,o?.completed_at]);
-  return <CustomerDrawer title={t("订单详情")} close={close} blocked={stop.busy}>
+  return <CustomerDrawer title={t("订单详情")} close={close} blocked={stop.busy||paying}>
     {!!data.error && <ErrorPanel error={data.error} retry={data.refetch}/>}
     {o && status ? <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -241,21 +248,25 @@ function CustomerOrderDrawer({id, original, close}:{id:string; original?:Order; 
         <Button variant="outline" size="sm" disabled={data.isFetching || stop.busy} onClick={()=>void data.refetch()}><RotateCw/>{t("刷新状态")}</Button>
       </div>
       <dl><Pair label="订单编号"><span className="font-mono text-xs">{id}</span><CopyButton iconOnly value={id}/></Pair><Pair label="创建时间"><When value={o.created_at}/></Pair>
-        {o.paid_at && <Pair label="实际付款时间"><When value={o.paid_at} seconds/></Pair>}
+        {o.paid_at && <Pair label={o.kvoucher?"渠道核实时间":"实际付款时间"}><When value={o.paid_at} seconds/></Pair>}
         {o.completed_at && <Pair label="到账时间"><When value={o.completed_at}/></Pair>}
       </dl>
       {o.delivery_status==="supplemented"&&<Notice>{t("原订单已关闭，已按原条件补交付。")}</Notice>}
       {!o.completed_at&&(o.has_exception||o.payment_status==="paid")&&<Notice>{t(o.has_exception||status!=="pending"?"已收到款项，正在核实，请勿重复付款。":"已确认收款，正在交付 ATG，请勿重复付款。")}</Notice>}
       {unpaid && usdtNetwork(o.quote?.provider) && <DepositInstructions order={o}/>}
-      {unpaid && !usdtNetwork(o.quote?.provider) && <div className="my-4 rounded-control bg-brand-soft p-4 text-sm leading-6">
+      {o.quote?.provider==="kvoucher"&&<KVoucherCollector/>}
+      {unpaid && o.quote?.provider==="kvoucher"&&<GKashButton order={o} refresh={data.refetch} disabled={stop.busy||confirm} onBusy={setPaying}/>}
+      {unpaid && o.quote?.provider!=="kvoucher" && !usdtNetwork(o.quote?.provider) && <div className="my-4 rounded-control bg-brand-soft p-4 text-sm leading-6">
         <h3 className="font-semibold">{t("付款说明")}</h3><p className="my-2 whitespace-pre-wrap break-words">{o.instructions}</p>
         <p className="font-semibold">{t("请在下单后 15 分钟内完成付款。")}</p>
         <p>{t("付款期限")} <When value={o.expires_at} seconds/></p>
         <p>{t(o.quote?.provider==="offline"?"已转账请勿重复付款，等待经营方确认到账。":"支付成功后自动到账，请勿重复付款。")}</p>
       </div>}
       {o.quote && <QuoteDetails quote={o.quote}/>}
+      <KVAmounts order={o}/>
+      <div className="mt-4 text-sm"><TelegramSupport/></div>
       <div className="mt-6 space-y-3">
-        {unpaid && (confirm ? <>
+        {unpaid && !paying && (!o.kvoucher||o.kvoucher.state==="pending") && (confirm ? <>
           <Notice>{t("仅在尚未付款时关闭订单。已付款请联系经营方。")}</Notice>
           <div className="flex gap-2"><Button variant="destructive" disabled={stop.busy} onClick={()=>void stop.run({})}>{t("确认未付款，关闭订单")}</Button>
             <Button variant="outline" onClick={()=>setConfirm(false)}>{t("返回")}</Button></div>

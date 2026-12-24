@@ -59,15 +59,19 @@ func (s *Service) prepareMethods(in *Settings, current Settings) error {
 			if len(m.Currencies) != 1 || m.Currencies[0] != "USDT" {
 				return ErrInvalid
 			}
+		} else if m.Provider == KVoucher {
+			if m.Address != "" || len(m.Currencies) != 1 || m.Currencies[0] != "MYR" || s.kv == nil {
+				return ErrInvalid
+			}
 		} else if m.Address != "" || (m.Provider != Offline && s.Gateways[m.Provider].Verify == nil && (m.Enabled || known[m.ID] == "")) {
 			return ErrInvalid
 		}
 		for _, prev := range in.Methods[:i] {
-			if m.ID == prev.ID || strings.EqualFold(prev.Name, m.Name) || (chain && m.Provider == prev.Provider) {
+			if m.ID == prev.ID || strings.EqualFold(prev.Name, m.Name) || ((chain || m.Provider == KVoucher) && m.Provider == prev.Provider) {
 				return ErrInvalid
 			}
 		}
-		if chain {
+		if chain || m.Provider == KVoucher {
 			continue
 		}
 		for j, c := range m.Currencies {
@@ -82,7 +86,7 @@ func (s *Service) prepareMethods(in *Settings, current Settings) error {
 func (s *Service) EnabledMethods(cfg Settings) []PaymentMethod {
 	out := []PaymentMethod{}
 	for _, m := range cfg.Methods {
-		if m.Enabled && (m.Provider == Offline || usdt.Supported(m.Provider) || s.Gateways[m.Provider].Verify != nil) {
+		if m.Enabled && (m.Provider == Offline || usdt.Supported(m.Provider) || (m.Provider == KVoucher && s.kv != nil) || s.Gateways[m.Provider].Verify != nil) {
 			out = append(out, m)
 		}
 	}

@@ -210,6 +210,11 @@ class Mirror:
 
     def prepare(self, name):
         pool, source = self.cfg["pools"][name], self.prices[name]
+        hold = pool.get("hold_mirror", False)
+        require(isinstance(hold, bool), "hold_mirror must be a boolean: " + name)
+        if hold:
+            self.held[name] = dict.fromkeys(source["models"], "mirror_on_hold")
+            return
         key, ids = self.keys[name], self.directories[name]
         require(ids and len(key) >= 16 and len(set(ids)) == len(ids), "incomplete discovery for " + name)
         family = source["family"]
@@ -660,6 +665,15 @@ class Mirror:
                 raise ValueError("unknown operation")
 
 
+def discovery_names(cfg, names, protected):
+    # An unavailable mirror must not block other pools. A protected route still
+    # needs a fresh directory check, even when its retail mirror is on hold.
+    return [
+        name for name in names
+        if protected or cfg["pools"][name].get("hold_mirror") is not True
+    ]
+
+
 def cli():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("mapping", "snapshot", "keys", "platform-key", "oem-key", "state"):
@@ -681,10 +695,9 @@ def cli():
     )
     if args.protected:
         from aileader_routes import protected_apply, protected_preview
-    require(
-        set(names) <= set(prices) and len({keys[n] for n in names}) == len(names),
-        "invalid pools or reused key",
-    )
+    require(set(names) <= set(prices), "invalid pools")
+    discover = discovery_names(cfg, names, args.protected)
+    require(len({keys[n] for n in discover}) == len(discover), "reused key")
     import uuid
 
     for value in (
@@ -704,7 +717,7 @@ def cli():
 
     platform = operator(args.platform_key, "platform")
     oem = operator(args.oem_key, "oem")
-    directories = {name: directory(keys[name]) for name in names}
+    directories = {name: directory(keys[name]) for name in discover}
     mirror = Mirror(env, cfg, prices, keys, directories, platform, oem, journal)
     plan = protected_preview(mirror, names) if args.protected else mirror.preview(names)
     path = state / ("preview-" + plan["digest"] + ".json")

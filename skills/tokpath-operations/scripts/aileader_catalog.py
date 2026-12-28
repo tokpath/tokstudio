@@ -219,6 +219,7 @@ def scaffold(pools, environment):
                 "connection_name": "",
                 "adapter": "",
                 "quality_approved": False,
+                "hold_mirror": False,
                 "paused": [],
                 "overrides": {},
             }

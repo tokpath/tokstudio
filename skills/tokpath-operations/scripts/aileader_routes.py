@@ -77,6 +77,20 @@ def check_coverage(call, operations, candidates):
     )
 
 
+def oem_scope(mirror):
+    """A retained listing counts toward server-side impact even if the grant was withdrawn."""
+    from aileader_sync import unique
+
+    row = unique(mirror.pools, "pool_id")[mirror.protected["pool_id"]]
+    require(row["buyer_id"] == mirror.o.id, "wrong OEM scope")
+    sides = {key: row[key] for key in ("authorization", "listing")}
+    require(
+        all(isinstance(side["enabled"], bool) and not side.get("pending") for side in sides.values()),
+        "pending OEM authorization or listing for protected pool",
+    )
+    return dict(operator_id=mirror.o.id, **sides)
+
+
 def protected_preview(mirror, names):
     # No catalogue creation, pricing, enable, listing, authorization or
     # credential changes are permitted on this path.
@@ -108,6 +122,7 @@ def protected_preview(mirror, names):
     target = unique(available, "pool_id")[pid]
     require(
         not target.get("next_multiplier")
+        and not target["listing"].get("pending")
         and not target["authorization"].get("pending")
         and Decimal(target["multiplier"]) == Decimal(cfg["multiplier"]),
         "protected pool has a different multiplier or pending change",
@@ -207,6 +222,8 @@ def protected_preview(mirror, names):
         pool_id=pid,
         active_keys=target["active_key_count"],
         authorization=target["authorization"],
+        listing=target["listing"],
+        oem_scope=oem_scope(mirror),
         price_digest=fingerprint,
         mapping=digest(cfg),
         source=digest(mirror.prices),
@@ -220,10 +237,9 @@ def protected_preview(mirror, names):
 def protected_apply(mirror, plan, expected):
     require(plan["digest"] == expected and plan["changes"], "protected preview changed or empty")
     allowed = [mirror.protected["operator_id"]]
-    from aileader_sync import unique
-
-    auth = unique(mirror.pools, "pool_id")[mirror.protected["pool_id"]]["authorization"]
-    if auth.get("enabled"):
+    scope = oem_scope(mirror)
+    require(scope == plan["oem_scope"], "protected OEM impact changed")
+    if scope["authorization"]["enabled"] or scope["listing"]["enabled"]:
         allowed.append(mirror.o.id)
     for action in plan["changes"]:
         mirror.p.write("route.save", action["params"], allowed)

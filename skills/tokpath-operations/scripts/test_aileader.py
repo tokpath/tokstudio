@@ -8,10 +8,17 @@ from unittest.mock import Mock
 
 from aileader_api import Operator, digest
 from aileader_catalog import COLUMNS, parse
-from aileader_routes import check_binding, check_coverage, price_fingerprint
+from aileader_routes import (
+    check_binding,
+    check_coverage,
+    oem_scope,
+    price_fingerprint,
+    protected_apply,
+)
 from aileader_sync import (
     Mirror,
     checked_connection,
+    discovery_names,
     matches_public_capabilities,
     resolve,
     same_price,
@@ -164,6 +171,62 @@ class TestSnapshot(unittest.TestCase):
 
 
 class TestReplay(unittest.TestCase):
+    def test_protected_scope_tracks_listing_independently_of_grant(self):
+        p = Mock()
+        p.pages.return_value = []
+        row = dict(
+            pool_id="pid",
+            buyer_id="www",
+            authorization=dict(enabled=False, version=2),
+            listing=dict(enabled=True, version=1),
+        )
+        mirror = Mock(
+            p=p,
+            o=Mock(id="www"),
+            pools=[row],
+            protected=dict(pool_id="pid", operator_id="channel"),
+        )
+        for grant, listed in [(False, True), (True, False), (True, True), (False, False)]:
+            row["authorization"]["enabled"] = grant
+            row["listing"]["enabled"] = listed
+            scope = copy.deepcopy(oem_scope(mirror))
+            plan = dict(
+                oem_scope=scope,
+                price_digest=price_fingerprint({}),
+                digest="reviewed",
+                changes=[{"params": {"model_id": "m"}}],
+            )
+            protected_apply(mirror, plan, "reviewed")
+            allowed = ["channel", "www"] if grant or listed else ["channel"]
+            p.write.assert_called_once_with("route.save", {"model_id": "m"}, allowed)
+            p.reset_mock()
+            row["listing"]["version"] += 1
+            with self.assertRaises(ValueError):
+                protected_apply(mirror, plan, "reviewed")
+            p.write.assert_not_called()
+        for kind in ["listing", "authorization"]:
+            row[kind]["pending"] = {"enabled": True}
+            with self.assertRaises(ValueError):
+                oem_scope(mirror)
+            del row[kind]["pending"]
+        row["buyer_id"] = "unrelated"
+        with self.assertRaises(ValueError):
+            oem_scope(mirror)
+
+    def test_held_mirror_does_not_relist_or_change_models(self):
+        pool = {"hold_mirror": True}
+        stub = Mock(
+            cfg={"pools": {"Demo": pool}}, prices={"Demo": parse(snapshot())["Demo"]}, held={}
+        )
+        Mirror.prepare(stub, "Demo")
+        self.assertEqual(stub.held, {"Demo": {"test-model": "mirror_on_hold"}})
+        self.assertEqual(discovery_names(stub.cfg, ["Demo"], False), [])
+        self.assertEqual(discovery_names(stub.cfg, ["Demo"], True), ["Demo"])
+        stub.action.assert_not_called()
+        pool["hold_mirror"] = "false"
+        with self.assertRaises(ValueError):
+            Mirror.prepare(stub, "Demo")
+
     def test_disable_then_add_in_same_pool(self):
         old = dict(call_name="old", model_id="previous", version=1)
         new = dict(call_name="new", model_id="created", version=0)

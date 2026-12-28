@@ -190,7 +190,7 @@ func TestBridgeAcceptsEmptyToolRequiredWithoutIgnoringUnknownFields(t *testing.T
 		`{"tools":[{"type":"function","function":{"name":"lookup","parameters":{"type":"object","properties":{},"$schema":"unhandled"}}}]}`,
 		`{"tools":[{"type":"function","required":[],"function":{"name":"lookup"}}]}`,
 	} {
-		if err := DecodePreserved(json.RawMessage(body), &schemas.ChatParameters{}); !errors.Is(err, ErrUnsupported) {
+		if err := DecodePreserved(json.RawMessage(body), &schemas.ChatParameters{}); !errors.Is(err, ErrUnsupported) || UnsupportedParameterName(err) != "tools" {
 			t.Errorf("unhandled field was accepted: %s, %v", body, err)
 		}
 	}

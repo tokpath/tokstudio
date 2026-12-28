@@ -24,7 +24,7 @@ func (s CommerceCatalog) CopyModelPool(ctx context.Context, actor, sourcePoolID,
 		if err != nil {
 			return err
 		}
-		pool.Forwarding, pool.GroupName = source.Forwarding, source.GroupName
+		pool.Forwarding, pool.GroupName = ForwardAuto, source.GroupName
 		models, err := store.AdminModelsInPoolPage(ctx, actor, sourcePoolID, "", "", 0, false)
 		if err != nil {
 			return err

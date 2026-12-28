@@ -65,10 +65,11 @@ func (o *operationCall) pricing() (gin.H, error) {
 			Operations []modelruntime.Operation     `json:"operations"`
 			Billing    *modelruntime.BillingProfile `json:"billing"`
 			Price      *struct {
-				Layer        string                     `json:"layer"`
-				EndsAt       *time.Time                 `json:"ends_at"`
-				Components   []catalog.ComponentRate    `json:"components"`
-				ContextTiers []catalog.ContextPriceTier `json:"context_tiers"`
+				Layer          string                     `json:"layer"`
+				EndsAt         *time.Time                 `json:"ends_at"`
+				Components     []catalog.ComponentRate    `json:"components"`
+				ContextTiers   []catalog.ContextPriceTier `json:"context_tiers"`
+				WorkdayWindows []catalog.WorkdayWindow    `json:"workday_windows"`
 			} `json:"price"`
 		}
 		if json.Unmarshal(opJSON(p), &input) != nil {
@@ -86,7 +87,7 @@ func (o *operationCall) pricing() (gin.H, error) {
 			if v.Layer == "" {
 				v.Layer = "regular"
 			}
-			book = &catalog.PriceVersion{Layer: v.Layer, Scope: cat.ServiceScope(), EndsAt: v.EndsAt, Rule: catalog.PriceRule{Mode: "manual", Components: v.Components, ContextTiers: v.ContextTiers}}
+			book = &catalog.PriceVersion{Layer: v.Layer, Scope: cat.ServiceScope(), EndsAt: v.EndsAt, Rule: catalog.PriceRule{Mode: "manual", Components: v.Components, ContextTiers: v.ContextTiers, WorkdayWindows: v.WorkdayWindows}}
 		}
 		change := catalog.ModelPricingPublication{ModelID: id, ExpectedVersion: rev, Operations: input.Operations, EffectiveAt: at, Evidence: "operation:" + o.id}
 		value, e := o.a.publishModelPricing(ctx, o.tx, o.op, o.actor, controller, change, input.Billing, book, nil)

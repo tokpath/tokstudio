@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"bytes"
 	"strings"
 	"time"
 
@@ -56,7 +57,30 @@ func (o *operationCall) handleModels() (gin.H, error) {
 		for _, b := range p.items("bindings") {
 			route.Bindings = append(route.Bindings, catalog.RouteBinding{SupplierModelID: b.str("supplier_model_id"), Enabled: b.flag("enabled")})
 		}
-		if _, e = o.a.catalogCommand(ctx, o.tx, o.op, o.actor, "routes", opJSON(gin.H{"route": route, "expected_version": version})); e != nil {
+		if p.has("keep_price_version") {
+			// Route-only maintenance must not refresh the price book, change
+			// the pricing template or silently add/drop a priced operation.
+			if _, e = cat.LockRevisionForWrite(ctx); e != nil {
+				return nil, e
+			}
+			before, err := o.priceRows()
+			if err != nil {
+				return nil, err
+			}
+			if len(before) != 1 || before[0]["price_version"] != uint64(p.num("keep_price_version")) {
+				return nil, catalog.ErrCatalogVersion
+			}
+			if err = cat.SaveRouteConfiguration(ctx, actor, route, version); err != nil {
+				return nil, err
+			}
+			after, err := o.priceRows()
+			if err != nil {
+				return nil, err
+			}
+			if !bytes.Equal(opJSON(before), opJSON(after)) {
+				return nil, opInvalid("keep_price_version")
+			}
+		} else if _, e = o.a.catalogCommand(ctx, o.tx, o.op, o.actor, "routes", opJSON(gin.H{"route": route, "expected_version": version})); e != nil {
 			return nil, e
 		}
 		return o.reviewList()
@@ -86,8 +110,12 @@ func (o *operationCall) handleModels() (gin.H, error) {
 		if p.has("reference_model") {
 			model.OfficialProvider, model.OfficialModel = p.str("reference_provider"), p.str("reference_model")
 		}
-		if p.has("forwarding") {
-			model.Forwarding = p.str("forwarding")
+		if !p.has("reference_model") && !p.has("capability_mode") {
+			item, e := o.reviewList()
+			if e == nil {
+				item["status"] = "unchanged"
+			}
+			return item, e
 		}
 		if p.has("capability_mode") {
 			model.CapabilityMode = p.str("capability_mode")
@@ -218,15 +246,7 @@ func (o *operationCall) modelCard(v catalog.ModelReview, pool catalog.ModelPoolS
 		"checks": checks, "issues": issues, "price_status": v.Price.Status, "configured": len(v.Ready) > 0, "business_open": open,
 		"listing_enabled": pool.ListingEnabled, "sale": sale, "callable": sale && open, "verification": "not_probed"}
 	if o.op.Kind == organization.Platform && o.has("catalog.manage") {
-		forwarding := m.Forwarding
-		if forwarding == "" {
-			forwarding = catalog.ForwardInherit
-		}
-		effective := forwarding
-		if effective == catalog.ForwardInherit {
-			effective = pool.Forwarding
-		}
-		r["forwarding"], r["effective_forwarding"], r["route_version"] = forwarding, effective, v.Policy.Version
+		r["forwarding"], r["effective_forwarding"], r["route_version"] = catalog.ForwardAuto, catalog.ForwardAuto, v.Policy.Version
 		r["reference_model"], r["reference_provider"] = m.OfficialModel, m.OfficialProvider
 		r["route_operations"] = modelOperations(m.RouteCapabilities)
 		if strings.HasPrefix(o.spec.Method, "route.") {

@@ -6,7 +6,6 @@ import { showRecord,hideRecord,setListQuery,useDrawerScroll } from "./list-locat
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { PoolHeadline, PoolNavigator, poolSections, poolGroup } from "./pool-navigator";
 import { ArrowLeft,ChevronRight,Plus,Settings2,Search } from "lucide-react";
-import { ForwardingControl } from "./public-model-lifecycle";
 import { poolMatches, poolText } from "@/lib/pool-text";
 import { PoolContentEditor } from "./pool-content";
 import { useI18n } from "@/components/i18n";
@@ -120,7 +119,7 @@ function TechnologyPools({items,resource,open}:{
   return <div className="th-tech-index">
     <div className="th-pool-line th-pool-heading" aria-hidden>
       <span>{t("模型池")}</span><span>{t("分组")}</span><span>{t("模型数")}</span>
-      <span>{t("转发方式")}</span><span className="text-right">{t("操作")}</span>
+      <span className="text-right">{t("操作")}</span>
     </div>
     {items.map(pool=><section key={pool.id} aria-label={poolText(pool, locale).name} className="th-pool-line">
       <div className="min-w-0">
@@ -130,7 +129,6 @@ function TechnologyPools({items,resource,open}:{
       </div>
       <span className="min-w-0 text-ink-secondary">{poolText(pool, locale).group||t("未分组")}</span>
       <span className="tabular-nums"><span className="mr-1 text-ink-secondary xl:sr-only">{t("模型数")}</span>{pool.model_count}</span>
-      <span className="text-ink-secondary">{t(pool.forwarding==="direct"?"直接转发":"协议转换")}</span>
       <button className="inline-flex min-h-9 items-center justify-end text-brand-emphasis hover:underline" onClick={e=>open(pool,e.currentTarget)}>
         {t(resource==="routes"?"路由明细":"模型明细")}<ChevronRight className="size-4" aria-hidden/>
       </button>
@@ -266,7 +264,6 @@ function PoolMetadataForm({ operatorID, onBlockedChange, onSaved, ...source }: {
   const [group,setGroup]=useState(pool?.group_name||"");
   const [rename,setRename]=useState(false);
   const changingGroup=source.mode==="edit"&&!!pool?.group_name&&!!group.trim()&&pool.group_name!==group.trim();
-  const [forwarding,setForwarding]=useState<string>(pool?.forwarding||"standard");
   const [description, setDescription] = useState(pool?.description || "");
   const path = `/api/v1/operators/${encodeURIComponent(operatorID)}/model-pools${copying ? `/${encodeURIComponent(source.pool.id)}/copy` : ""}`;
   const command = useCommand(path, ModelPoolSchema);
@@ -276,7 +273,7 @@ function PoolMetadataForm({ operatorID, onBlockedChange, onSaved, ...source }: {
     event.preventDefault();
     if (!name.trim() || command.busy) return;
     const result = await command.run(command.unresolved ? undefined : {
-      name: name.trim(), description, ...(!copying && {group_name:group.trim(),forwarding,...(changingGroup&&rename&&{rename_group:true})}),
+      name: name.trim(), description, ...(!copying && {group_name:group.trim(),...(changingGroup&&rename&&{rename_group:true})}),
       ...(source.mode === "edit" && { id: source.pool.id, expected_version: source.pool.version }),
     });
     if (result) onSaved(result);
@@ -290,7 +287,6 @@ function PoolMetadataForm({ operatorID, onBlockedChange, onSaved, ...source }: {
           <Input maxLength={80} value={group} onChange={e=>setGroup(e.target.value)} className="mt-2" placeholder={t("同名分组会一起展示")}/>
         </label>
         {changingGroup&&<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={rename} onChange={e=>setRename(e.target.checked)} className="mt-1"/>{t("同时重命名整个分组「{group}」，更新组内所有池",{group:pool!.group_name!})}</label>}
-        <ForwardingControl value={forwarding} change={setForwarding} />
       </>}
       <label className="block text-sm font-medium">{t("模型池简介（可选）")}
         <textarea value={description} maxLength={1000} onChange={event => setDescription(event.target.value)} className="mt-2 min-h-28 w-full rounded-control border border-hairline bg-canvas-raised p-3 text-sm" />

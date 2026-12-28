@@ -2,6 +2,7 @@ package portal
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
 	"github.com/tokpath/tokstudio/backend/internal/catalog"
@@ -19,6 +21,28 @@ import (
 	"github.com/tokpath/tokstudio/backend/internal/modelruntime"
 	"github.com/tokpath/tokstudio/backend/internal/usage"
 )
+
+func TestUnsupportedConversionReportsParameterOnly(t *testing.T) {
+	input, err := modelruntime.DecodeProtocol("input", modelruntime.Messages, []byte(`{"model":"public","messages":[{"role":"user","content":"hello"}],"max_tokens":20,"unsupported_beta":"do_not_echo"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	projected, err := modelruntime.MessagesForOperation(input, modelruntime.Chat)
+	if err != nil || projected.SupportsProtocolFor("openai") || !projected.SupportsProtocolFor("anthropic") {
+		t.Fatal("unsafe projection", err)
+	}
+	for _, messages := range []bool{true, false} {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest("POST", "/v1/messages", nil)
+		c.Set(messagesModelAPI, messages)
+		handleError(c, projected.ConversionError())
+		got := rec.Body.String()
+		if rec.Code != 400 || !strings.Contains(got, "[unsupported_beta]") || strings.Contains(got, "do_not_echo") || (!messages && gjson.Get(got, "error.param").String() != "unsupported_beta") {
+			t.Fatal(got)
+		}
+	}
+}
 
 // Use the call names from the incidents only in these fixtures. All traffic
 // stays on loopback. The prices are intentionally simple, independent of
@@ -79,6 +103,21 @@ func TestPostgresIncidentWireAndBilling(t *testing.T) {
 	var received atomic.Int32
 	const function = `{"id":"local-1","type":"function","function":{"name":"clock","arguments":"{}"}}`
 	const picture = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	// A supplier URL must resolve to an actual picture. A broken link is
+	// never passed through to a customer or counted as a delivered image.
+	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Api-Key") != "" {
+			t.Error("credential forwarded to media host")
+		}
+		if r.URL.Path != "/one.png" {
+			http.NotFound(w, r)
+			return
+		}
+		raw, _ := base64.StdEncoding.DecodeString(picture)
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(raw)
+	}))
+	t.Cleanup(cdn.Close)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		received.Add(1)
 		raw, err := io.ReadAll(r.Body)
@@ -104,7 +143,9 @@ func TestPostgresIncidentWireAndBilling(t *testing.T) {
 		case "/v1/images/generations", "/v1/images/edits":
 			switch gjson.GetBytes(raw, "prompt").Str {
 			case "link":
-				fmt.Fprint(w, `{"data":[{"url":"https://example.test/one.png"}]}`)
+				fmt.Fprintf(w, `{"data":[{"url":%q}]}`, cdn.URL+"/one.png")
+			case "missing":
+				fmt.Fprintf(w, `{"data":[{"url":%q}]}`, cdn.URL+"/missing.png")
 			case "base64":
 				fmt.Fprintf(w, `{"data":[{"b64_json":%q}]}`, picture)
 			case "edit":
@@ -210,7 +251,17 @@ func TestPostgresIncidentWireAndBilling(t *testing.T) {
 	for _, alias := range images {
 		t.Run(alias, func(t *testing.T) {
 			body := map[string]any{"model": alias, "prompt": "link", "n": 2}
-			call(t, "/v1/images/generations", body, "6", 200)
+			linked := call(t, "/v1/images/generations", body, "6", 200)
+			if gjson.GetBytes(linked, "data.0.b64_json").Str != picture || bytes.Contains(linked, []byte(cdn.URL)) {
+				t.Fatal("upstream link was not replaced by a usable picture")
+			}
+			if alias == images[0] {
+				body["prompt"] = "missing"
+				missing := call(t, "/v1/images/generations", body, "0", 502)
+				if bytes.Contains(missing, []byte(cdn.URL)) {
+					t.Fatal("upstream link leaked on failure")
+				}
+			}
 			body["prompt"] = "base64"
 			call(t, "/v1/images/generations", body, "6", 200)
 			body["prompt"] = "edit"
@@ -221,7 +272,7 @@ func TestPostgresIncidentWireAndBilling(t *testing.T) {
 			call(t, "/v1/images/generations", body, "0", 502)
 		})
 	}
-	if received.Load() != 36 || spent.Cmp(ledger.MustDecimal("168.237")) != 0 {
+	if received.Load() != 37 || spent.Cmp(ledger.MustDecimal("168.237")) != 0 {
 		t.Fatalf("calls=%d charged=%s", received.Load(), spent)
 	}
 }

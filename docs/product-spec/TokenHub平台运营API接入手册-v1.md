@@ -228,9 +228,15 @@ JSON 成功响应包含 HTTP 追踪编号 `request_id` 和 `result`。正式写�
 | 找到供应商 | 用 `supplier.list` 核对连接 ID、地址和脱敏密钥，使用 `directory.list` 查询参考数据。 |
 | 配置供应商模型 | `supplierModel.batchSave` 指定 `connection_id` 和 `models`。每项说明真实调用名、适配协议、能力及可流式调用的能力。供应商不提供模型列表时可直接配置。 |
 | 建立公开模型 | `model.batchCreate` 传入 `pool_id` 和 `call_names`。同池调用名唯一，不同池中的同名模型具有不同的 `model_id`。 |
-| 设置路由 | `route.save` 按 `model_id` 绑定供应商模型、选择策略。池转发方式为 `direct` 或 `standard`，单个模型还可用 `inherit` 跟随池。 |
+| 设置路由 | `route.save` 按 `model_id` 绑定供应商模型、选择策略。同协议优先直转，跨协议自动转换。 |
 | 核对价格 | `price.get` 查看已含倍率的实际 ATG 单价、单位、上下文档位、计费模板、价格来源和生效计划。新模型缺少可靠报价时明确报告，禁止猜价。 |
 | 检查发布范围 | `model.check` 核实具体模型，`pool.check` 核实整池。对已授权、已上架的池新增可用模型，原有经营方也可能直接获得该模型。 |
+
+**供应商接口。** `supplierModel.save` 或 `supplierModel.batchSave.models[]` 的 `adapter` 指主协议。只有同一地址和密钥已确认能直接处理其他接口时，才填写 `native_protocols`。可用值为 `openai_chat`、`openai_responses`、`anthropic_messages`、`gemini_generate_content`。此项不单独授予调用能力。原连接、协议和模型不变时省略可保留设置，传 `[]` 清除。平台按每条候选线路选择转发方式，兼容旧客户端传入的 `forwarding` 值，实际使用 `auto`。
+
+**换线保价。** 平台查询 `pool.list`、`pool.get`、`pool.check` 可读 `active_key_count`（已启用且绑定本池的 Key 数，未细分模型白名单）。`next_multiplier` 和 `next_effective_at` 提示已预约的整池调价。替换线路时先读 `route.get` 和 `price.get`，在 `route.save` 传入路由的 `expected_version` 与价格的 `keep_price_version`。后者填 `price.get.price_version`。系统跳过参考价刷新并核对路由变更前后的计价能力、模板、版本及单价，发生变化时整笔拒绝。新接入或有意改变计价能力时省略该字段。
+
+**工作日价格。** `price.setModel` 在 `price.components` 外可传 `price.workday_windows` 数组。按 UTC+8 周一至周五计算，不随节假日和调休改变。最多八段，按时间顺序排列，各段不能重叠。每段含 `start`、`end`（HH:mm，含开始、不含结束，结束可为 24:00）及 `rates`。例如 `{"start":"09:00","end":"12:00","multiplier":"0.7","rates":{"input":"300","output":"900"}}`。分项键必须对应基础 Token 价格，单位及计价基数不变，未列项沿用原价。`multiplier` 只作展示，`rates` 是最终 ATG 价格。不能同时设置 `context_tiers`。读回的 `components[].workday_windows[].amount_atg` 也是最终价。以请求受理时间锁定，跨段完成按原时段扣费。
 
 平台统一设价。调整池倍率时保留单独定价的模型。需要改回跟随时明确指定模型。若任务只允许影响指定 OEM，预览和正式提交都传 `allowed_affected_operator_ids`。省略时允许影响全部关联方。检查范围包括已生效与已预约的授权，以及下游经营方。共享价格、成员和线路的调整若超出范围，整笔拒绝，不会只调整共享池的一部分。
 
@@ -613,7 +619,7 @@ v1 共 **167 个方法**。当前 Key 能调用哪些方法由所属空间、业
 | 核对并删除连接和关联资源 <!-- M027-M028 --> | `supplier.previewDelete` · `supplier.delete` |
 | 供应商模型及能力 <!-- M029-M032 --> | `supplierModel.list` · `supplierModel.get` · `supplierModel.save` · `supplierModel.batchSave` |
 | 分组、原名和翻译 <!-- M033-M038 --> | `group.list` · `group.get` · `group.create` · `group.rename` · `group.updateNames` · `group.batchUpdateNames` |
-| 模型池、分组归属、转发方式及简介 <!-- M039-M046 --> | `pool.list` · `pool.get` · `pool.create` · `pool.update` · `pool.copy` · `pool.delete` · `pool.updateDescriptions` · `pool.batchUpdateDescriptions` |
+| 模型池、分组归属及简介 <!-- M039-M046 --> | `pool.list` · `pool.get` · `pool.create` · `pool.update` · `pool.copy` · `pool.delete` · `pool.updateDescriptions` · `pool.batchUpdateDescriptions` |
 | 模型池名称和简介译文 <!-- M173-M174 --> | `pool.updateContent` · `pool.batchUpdateContent` |
 | 公开模型、能力、启停、归档和恢复 <!-- M047-M053 --> | `model.list` · `model.get` · `model.batchCreate` · `model.update` · `model.setEnabled` · `model.archive` · `model.restore` |
 | 路由、策略及可用性 <!-- M054-M058 --> | `route.list` · `route.get` · `route.save` · `model.check` · `pool.check` |

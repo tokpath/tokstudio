@@ -261,6 +261,9 @@ func writeCustomerModels(c *gin.Context, models []catalog.PublicCatalogModel) {
 			if len(p.ContextTiers) > 0 {
 				price["context_tiers"] = p.ContextTiers
 			}
+			if len(p.WorkdayWindows) > 0 {
+				price["workday_windows"] = p.WorkdayWindows
+			}
 			prices = append(prices, price)
 		}
 		status := "active"

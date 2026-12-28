@@ -263,11 +263,11 @@ test("scopes same-name drafts and in-place route choices to the selected pool", 
   await expect(description).toHaveValue(second.description);
   await description.fill("");
   await edit.getByLabel("分组名称（可选）").fill("亚太");
-  await edit.getByLabel("转发方式").selectOption("direct");
+  await expect(edit.getByLabel("转发方式")).toHaveCount(0);
   await edit.getByRole("button", { name: "保存", exact: true }).click();
   await expect(pool).toBeVisible();
   await expect(pool.getByRole("button", { name: "模型池简介" })).toHaveCount(0);
-  expect(writes[0]).toEqual({ id: second.id, name: second.name, description: "", group_name:"亚太", forwarding:"direct", expected_version: second.version });
+  expect(writes[0]).toEqual({ id: second.id, name: second.name, description: "", group_name:"亚太", expected_version: second.version });
 
   const row = pool.getByRole("row").filter({ hasText: "shared-chat" });
   await expect(row.getByText("shared-chat", { exact: true })).toHaveCount(1);

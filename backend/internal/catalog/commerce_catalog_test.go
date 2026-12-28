@@ -147,6 +147,28 @@ func TestNativeExamplesFollowPublicFamilyAndBillableOperation(t *testing.T) {
 	}
 }
 
+func TestBridgePrefersNativeAndAdvertisesMultipleVerifiedProtocols(t *testing.T) {
+	routes := []UpstreamModel{
+		{Provider: "openai", Capabilities: []modelruntime.Capability{{Operation: modelruntime.Responses}}},
+		{Provider: "openai", Capabilities: []modelruntime.Capability{{Operation: modelruntime.Chat}}, NativeProtocols: []modelruntime.NativeProtocol{modelruntime.ProtocolAnthropicMessages, modelruntime.ProtocolGeminiGenerateContent}},
+	}
+	m := PublicModel{CallName: "alias"}
+	if messagesOperation(m, routes, false) != modelruntime.Chat || !geminiUsesChat(routes, false) {
+		t.Fatal("native bridge ignored")
+	}
+	if messagesOperation(m, routes, true) != "" || geminiUsesChat(routes, true) {
+		t.Fatal("invented streaming bridge")
+	}
+	modes := publicCallModes(m, routes)
+	if len(modes) != 4 {
+		t.Fatal(modes)
+	}
+	got := nativeExampleProtocols(m, routes[1], modelruntime.Chat, modelruntime.Chat, true)
+	if len(got) != 2 || got[0] != "anthropic" || got[1] != "gemini" {
+		t.Fatal(got)
+	}
+}
+
 func TestCommerceAuthorizationListingIdentityAndCredentials(t *testing.T) {
 	s := newCommerceTestStore(t)
 	seedCommerceModel(t, s)
@@ -280,8 +302,8 @@ func TestCommerceQuoteUsesOnlyThePlatformPriceAndMaximum(t *testing.T) {
 		t.Fatal(e)
 	}
 	projected := modelruntime.Request{ID: r.ID, PublicModel: r.PublicModel, Operation: r.Operation, Input: r.Input, InputTypes: r.InputTypes, Params: r.Params}
-	if _, err := s.Quote(ctx, "oem-brand", "channel", projected, at); !errors.Is(err, modelruntime.ErrUnsupported) {
-		t.Fatalf("projected direct request should fail before reservation, got %v", err)
+	if q, err := s.Quote(ctx, "oem-brand", "channel", projected, at); err != nil || len(q.Candidates) != 1 || q.Candidates[0].Direct {
+		t.Fatalf("portable request without a wire body requires SDK conversion, got %v", err)
 	}
 	direct, e := s.Quote(ctx, "oem-brand", "channel", r, at)
 	if e != nil || len(direct.Candidates) != 1 || !direct.Candidates[0].Direct {

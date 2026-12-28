@@ -90,12 +90,10 @@ func (s CommerceCatalog) ReviewModels(ctx context.Context, operator string, f Re
 	var routes []struct {
 		Definition    json.RawMessage
 		PublicModelID string
-		Forwarding    string
 		Online        bool
 		Version       uint64
 	}
-	if e = s.DB.WithContext(ctx).Table("tokenhub_upstreams u").Select("u.definition,u.public_model_id,u.version,p.forwarding, COALESCE(c.enabled AND (h.open_until IS NULL OR h.open_until<=clock_timestamp()),false) AS online").
-		Joins("JOIN tokenhub_public_models m ON m.id=u.public_model_id JOIN tokenhub_model_pools p ON p.id=m.pool_id").
+	if e = s.DB.WithContext(ctx).Table("tokenhub_upstreams u").Select("u.definition,u.public_model_id,u.version, COALESCE(c.enabled AND (h.open_until IS NULL OR h.open_until<=clock_timestamp()),false) AS online").
 		Joins("LEFT JOIN tokenhub_provider_credentials c ON c.id=u.definition->>'credential_id' AND c.provider_id=u.provider_id").
 		Joins("LEFT JOIN tokenhub_route_health h ON h.upstream_id=u.id").
 		Where("u.public_model_id IN ? AND COALESCE(u.definition->>'route_detached','false')='false'", ids).
@@ -115,7 +113,7 @@ func (s CommerceCatalog) ReviewModels(ctx context.Context, operator string, f Re
 		if !available {
 			continue
 		}
-		prepareRouteCapabilities(&u, r.Model, row.Forwarding)
+		prepareRouteCapabilities(&u, r.Model)
 		for _, cap := range u.Capabilities {
 			r.Routed[cap.Operation] = true
 		}

@@ -104,7 +104,7 @@ func TestPostgresOperationsCatalogFromRoutingToSale(t *testing.T) {
 		t.Fatal(v)
 	}
 	v = p.previewAndApply(t, "model.update", gin.H{"model_id": first, "expected_version": v["version"], "capability_mode": "manual", "operations": []string{"chat"}, "forwarding": "standard"})
-	if v["effective_forwarding"] != "standard" || v["capability_mode"] != "manual" {
+	if v["effective_forwarding"] != "auto" || v["capability_mode"] != "manual" {
 		t.Fatal(v)
 	}
 	opsAssertRate(t, p, first, "225")

@@ -127,7 +127,7 @@ func (p ResolvedPrice) withContextRates(rates map[string]string) ResolvedPrice {
 // classification. The verified aggregate is already inclusive of cached input.
 func (p ResolvedPrice) ForUsage(billing *modelruntime.BillingProfile, quantities map[string]string, usage modelruntime.Usage) (ResolvedPrice, error) {
 	if len(p.ContextTiers) == 0 {
-		return p, nil
+		return p.pinWindow(), nil
 	}
 	input, err := verifiedContextInput(billing, quantities, usage)
 	if err != nil {

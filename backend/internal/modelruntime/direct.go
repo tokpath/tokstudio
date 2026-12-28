@@ -10,7 +10,6 @@ import (
 
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 )
 
 // Direct mode keeps the client's protocol, irrespective of the standard
@@ -77,6 +76,7 @@ func (b *Bifrost) direct(ctx context.Context, bc *schemas.BifrostContext, a Atte
 	if !countImages {
 		meter.observe(res.Body)
 	}
+	out.ProviderRequestID = responseReference(res.Body)
 	if bad {
 		out.PartialUsage = usageInError(res.Body, res.PassthroughUsage)
 		out.Usage = meter.failedUsage(a, r, res.PassthroughUsage)
@@ -102,7 +102,7 @@ func (b *Bifrost) direct(ctx context.Context, bc *schemas.BifrostContext, a Atte
 		return out, err
 	}
 	if !countImages {
-		out.Usage = meter.usage(a, r, res.PassthroughUsage)
+		out.Usage = meter.completedUsage(a, r, res.PassthroughUsage)
 	}
 	if countImages {
 		// A rejected envelope is not evidence of a delivered picture.
@@ -110,6 +110,7 @@ func (b *Bifrost) direct(ctx context.Context, bc *schemas.BifrostContext, a Atte
 	}
 	out.Output, out.State = output, "completed"
 	if r.Operation == Video || r.Operation == VideoRetrieve {
+		out.Output = publicVideo(output, a.RequestID)
 		if gjson.GetBytes(output, "status").String() != "completed" {
 			out.State = "submitted"
 			out.Usage = Usage{}
@@ -121,52 +122,19 @@ func (b *Bifrost) direct(ctx context.Context, bc *schemas.BifrostContext, a Atte
 			out.Usage = extractBilledUsage(resolved, a.Capability, r)
 		}
 	}
-	if r.Operation.IsImage() && r.Async {
+	if r.Operation.IsImage() && r.nativeProtocol != ProtocolGeminiGenerateContent && (r.Async || containsImageLink(output)) {
 		var image schemas.BifrostImageGenerationResponse
 		out.Output = nil
 		if json.Unmarshal(res.Body, &image) != nil {
-			return out, ErrUsageUnknown
+			return undeliverableImage(out)
 		}
 		retained, e := b.retainImageResponse(ctx, &image)
 		if e != nil {
-			return out, e
+			return undeliverableImage(out)
 		}
 		out.Output, err = publicOutput(retained, a.PublicModel)
 	}
 	return out, err
-}
-
-// Do not marshal customer responses through a narrower compatibility DTO.
-// Replace provider-only model names and never surface supplier error bodies.
-func directOutput(raw []byte, model string) (json.RawMessage, error) {
-	if !json.Valid(raw) || !gjson.ParseBytes(raw).IsObject() {
-		return nil, &UpstreamFailure{}
-	}
-	for _, prefix := range []string{"", "response.", "message."} {
-		// SDK diagnostic envelopes may contain upstream headers or request metadata.
-		if gjson.GetBytes(raw, prefix+"extra_fields").Exists() {
-			sanitized, err := sjson.DeleteBytes(raw, prefix+"extra_fields")
-			if err != nil {
-				return nil, ErrInvalidRequest
-			}
-			raw = sanitized
-		}
-		value := gjson.GetBytes(raw, prefix+"error")
-		kind := gjson.GetBytes(raw, prefix+"type").String()
-		if value.Exists() && value.Type != gjson.Null || kind == "error" || kind == "response.failed" || gjson.GetBytes(raw, prefix+"status").String() == "failed" {
-			return nil, &UpstreamFailure{}
-		}
-		for _, field := range []string{"model", "modelVersion"} {
-			if gjson.GetBytes(raw, prefix+field).Type == gjson.String {
-				mapped, err := sjson.SetBytes(raw, prefix+field, model)
-				if err != nil {
-					return nil, ErrInvalidRequest
-				}
-				raw = mapped
-			}
-		}
-	}
-	return raw, nil
 }
 
 // Keep only the last metering frame, not a second copy of a long answer.
@@ -218,6 +186,21 @@ func (m *directMeter) observeImage(raw []byte, kind string, profile BillingProfi
 		size.w, size.h = imageDimensions(map[string]any{"b64_json": fields[1].String()})
 	}
 	m.images[index] = size
+}
+
+// A successful stream may contain only one direction. Recover that final
+// meter here, before the last frame is discarded. Estimation happens later,
+// once delivery is known. Keep this separate from errorUsage's normalizer.
+func (m *directMeter) completedUsage(a Attempt, r Request, sdk *schemas.BifrostPassthroughUsage) Usage {
+	u := m.usage(a, r, sdk)
+	if u.Reliable || len(m.images) > 0 || (a.Capability.Operation != Chat && a.Capability.Operation != Responses) {
+		return u
+	}
+	if partial := m.failedUsage(a, r, sdk); partial.Reliable {
+		partial.Origin = "provider_partial_usage"
+		return partial
+	}
+	return u
 }
 
 func (m *directMeter) usage(a Attempt, r Request, sdk *schemas.BifrostPassthroughUsage) Usage {
@@ -293,12 +276,21 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 		if len(data) == 0 || bytes.Equal(data, []byte("[DONE]")) {
 			return nil
 		}
+		if out.ProviderRequestID == "" {
+			out.ProviderRequestID = responseReference(data)
+		}
 		if !countImages {
 			meter.observe(data)
 		}
 		mapped, err := directOutput(data, r.PublicModel)
 		if err != nil {
 			return err
+		}
+		if r.Operation.IsImage() && r.nativeProtocol != ProtocolGeminiGenerateContent {
+			mapped, err = b.inlineImageFrame(ctx, mapped)
+			if err != nil {
+				return &UpstreamFailure{}
+			}
 		}
 		if bytes.ContainsAny(mapped, "\r\n") {
 			var compact bytes.Buffer
@@ -321,7 +313,7 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 			return err
 		}
 		if countImages {
-			meter.observeImage(data, kind, *a.Capability.Billing)
+			meter.observeImage(mapped, kind, *a.Capability.Billing)
 		}
 		sawEvent = true
 		out.OutputDelivered = out.OutputDelivered || event.HasDeliverableOutput()
@@ -377,7 +369,7 @@ func (b *Bifrost) directStream(ctx context.Context, ch <-chan *schemas.BifrostSt
 			return out, err
 		}
 	}
-	out.Usage = meter.usage(a, r, sdk)
+	out.Usage = meter.completedUsage(a, r, sdk)
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}

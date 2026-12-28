@@ -48,3 +48,5 @@ export function billingLabel(value: string, t: Translator, component: string) {
   const text = labels.join(" · ");
   return authored ? `${text} · ${authored}` : text;
 }
+
+export const workdayPriceHelp = "周一至周五按上海时间（UTC+8）和请求受理时刻计价。其余时段和周末使用基础单价。";

@@ -169,6 +169,12 @@ func directRequest(a Attempt, r Request, base *url.URL, body []byte) (schemas.Mo
 	switch r.nativeProtocol {
 	case ProtocolAnthropicMessages:
 		provider = schemas.Anthropic
+		if r.AnthropicVersion != "" {
+			req.SafeHeaders["anthropic-version"] = r.AnthropicVersion
+		}
+		if r.AnthropicBeta != "" {
+			req.SafeHeaders["anthropic-beta"] = r.AnthropicBeta
+		}
 	case ProtocolGeminiGenerateContent:
 		provider = schemas.Gemini
 		if a.Provider != "gemini" || ProviderAPIVersion(base.Path) == "" {
@@ -192,6 +198,9 @@ func directRequest(a Attempt, r Request, base *url.URL, body []byte) (schemas.Mo
 			return "", nil, ErrInvalidRequest
 		}
 		path = "/text-to-speech/" + url.PathEscape(voice)
+		if r.ElevenLabsExplicitFormat {
+			req.RawQuery = "output_format=mp3_44100_128"
+		}
 	default:
 		if path == "" {
 			return "", nil, ErrUnsupported

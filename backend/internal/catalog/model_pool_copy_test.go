@@ -186,68 +186,43 @@ func TestForwardingOnResolvedPoolRoutes(t *testing.T) {
 	}
 	fresh, e := store.SaveModelPool(ctx, actor, ModelPool{Name: "New"}, 0)
 	must(e)
-	if fresh.Forwarding != ForwardStandard {
+	if fresh.Forwarding != ForwardAuto {
 		t.Fatalf("new pool defaults to %q", fresh.Forwarding)
 	}
-	update := func(id, mode string) {
-		t.Helper()
-		p, e := store.ModelPool(ctx, id)
-		must(e)
-		p.Forwarding = mode
-		_, e = store.SaveModelPool(ctx, actor, p, p.Version)
-		must(e)
-	}
-	controller, now, _ := testController(t, store, actor)
-	override := func(id, mode string) {
-		t.Helper()
-		model, e := store.ResolvePoolModel(ctx, id, "model")
-		must(e)
-		prior := model.Forwarding
-		model.Forwarding = mode
-		effective := now.Add(2 * time.Minute).Truncate(time.Microsecond)
-		_, e = controller.SchedulePublicModel(ctx, actor, model, model.Version, effective, "test model forwarding")
-		must(e)
-		pending, e := store.ResolvePoolModel(ctx, id, "model")
-		must(e)
-		if pending.Forwarding != prior {
-			t.Fatal("model override applied early")
-		}
-		*now = effective
-		_, e = controller.Run(ctx, 20)
-		must(e)
-	}
-	check := func(id string, direct bool) string {
+	check := func(id string) string {
 		t.Helper()
 		model, e := store.ResolvePoolModel(ctx, id, "model")
 		must(e)
 		routes, e := store.eligibleUpstreams(ctx, model, false)
 		must(e)
-		if len(routes) != 1 || routes[0].Direct != direct || routes[0].PublicModelID != model.ID {
-			t.Fatalf("wrong effective mode for %s, model override %q, want direct=%v; got %d routes", id, model.Forwarding, direct, len(routes))
+		if len(routes) != 1 || routes[0].Direct || routes[0].PublicModelID != model.ID {
+			t.Fatal("administrative data must not freeze runtime decisions")
+		}
+		req, e := modelruntime.DecodeProtocol("request", modelruntime.Chat, []byte(`{"model":"model","messages":[{"role":"user","content":"ok"}]}`))
+		must(e)
+		wire, e := selectUpstreams(routes, req, req.Operation)
+		must(e)
+		if len(wire.upstreams) != 1 || !wire.upstreams[0].Direct {
+			t.Fatal("wire-compatible request should pass through")
 		}
 		return routes[0].ID
 	}
-	update(DefaultModelPoolID, ForwardDirect)
-	original := check(DefaultModelPoolID, true)
-	override(DefaultModelPoolID, ForwardStandard)
-	check(DefaultModelPoolID, false)
+	original := check(DefaultModelPoolID)
+	for _, mode := range []string{ForwardDirect, ForwardStandard, ForwardInherit} {
+		p, e := store.ModelPool(ctx, DefaultModelPoolID)
+		must(e)
+		p.Forwarding = mode
+		saved, e := store.SaveModelPool(ctx, actor, p, p.Version)
+		must(e)
+		if saved.Forwarding != ForwardAuto || check(p.ID) != original {
+			t.Fatal("legacy field changed route selection")
+		}
+	}
 	clone, e := store.CopyModelPool(ctx, actor, DefaultModelPoolID, "Clone", "")
 	must(e)
-	if clone.Forwarding != ForwardDirect || check(clone.ID, false) == original {
-		t.Fatal("technical copy lost the pool default or shared a route")
+	if clone.Forwarding != ForwardAuto || check(clone.ID) == original {
+		t.Fatal("copy did not isolate routes")
 	}
-	override(clone.ID, ForwardInherit)
-	check(clone.ID, true)
-	check(DefaultModelPoolID, false)
-	update(clone.ID, ForwardStandard)
-	check(clone.ID, false)
-	override(clone.ID, ForwardDirect)
-	check(clone.ID, true)
-	override(DefaultModelPoolID, ForwardInherit)
-	if check(DefaultModelPoolID, true) != original {
-		t.Fatal("changed route identity")
-	}
-	t.Log("new=standard; direct pool overridden to standard; clone inherited independently; direct model over standard; original ID preserved")
 }
 
 func TestPoolGroupsFilterAndRenameWithoutChangingAccess(t *testing.T) {

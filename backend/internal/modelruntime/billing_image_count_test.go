@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -108,13 +111,20 @@ func TestCountedImageDirectResult(t *testing.T) {
 	for _, mode := range []string{"stream", "failed", "empty", "missing"} {
 		t.Run(mode, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+				if q.URL.Path == "/out.png" {
+					if q.Header.Get("Authorization") != "" {
+						t.Error("media request carried API credential")
+					}
+					_ = png.Encode(w, image.NewRGBA(image.Rect(0, 0, 2, 2)))
+					return
+				}
 				if mode == "stream" {
 					w.Header().Set("Content-Type", "text/event-stream")
 					for _, frame := range []string{
 						`{"type":"image_generation.partial_image","b64_json":"YWJj"}`,
 						`{"type":"image_generation.completed","index":0,"b64_json":"aW1hZ2U="}`,
 						`{"type":"image_generation.completed","index":0,"b64_json":"aW1hZ2U="}`,
-						`{"type":"image_generation.completed","index":1,"url":"https://example.com/out.png"}`,
+						`{"type":"image_generation.completed","index":1,"url":"http://` + q.Host + `/out.png"}`,
 						`{"usage":` + usage + `}`,
 						`[DONE]`,
 					} {
@@ -141,7 +151,19 @@ func TestCountedImageDirectResult(t *testing.T) {
 			}
 			a := testAttempt(srv.URL, countedImageProfile().Capability(Image, stream))
 			a.Direct = true
-			out, err := newTestRuntime(t).Execute(t.Context(), a, r, func(context.Context, Event) error { return nil })
+			runtime := newTestRuntime(t)
+			runtime.config.ResourceGuard = func(_ context.Context, target string) error {
+				if target != srv.URL+"/out.png" {
+					return ErrInvalidRequest
+				}
+				return nil
+			}
+			out, err := runtime.Execute(t.Context(), a, r, func(_ context.Context, e Event) error {
+				if strings.Contains(string(e.Data), "out.png") {
+					t.Error("leaked media link")
+				}
+				return nil
+			})
 			if (err != nil) != (mode == "failed") {
 				t.Fatal(mode, err)
 			}

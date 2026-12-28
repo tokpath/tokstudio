@@ -144,10 +144,6 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 	if e = json.Unmarshal(req.Candidates, &candidates); e != nil {
 		return out, e
 	}
-	input, e = catalog.PrepareRouteRequest(input, req.Operation, len(candidates) > 0 && candidates[0].Direct)
-	if e != nil {
-		return out, e
-	}
 	// Persist dispatch intent before external work. A process loss after this
 	// point never causes an automatic second generation of the same request.
 	executionCtx, cancel := context.WithDeadline(ctx, req.UsageDeadline)
@@ -172,7 +168,11 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 	var lastErr error
 	requiresSettlement := false
 	for _, upstream := range candidates {
-		selected, e := catalog.SelectRoute(upstream, input)
+		prepared, e := catalog.PrepareRouteRequest(input, req.Operation, upstream.Direct)
+		if e != nil {
+			continue
+		}
+		selected, e := catalog.SelectRoute(upstream, prepared)
 		if e != nil {
 			continue
 		}
@@ -183,7 +183,7 @@ func (s *Service) executeAdmitted(ctx context.Context, req Request, input modelr
 		attempt := modelruntime.Attempt{
 			ID: uuid.NewString(), RequestID: req.ID, UpstreamID: upstream.ID, Provider: upstream.Provider,
 			UpstreamModel: upstream.Model, PublicModel: req.CallName(), CredentialID: upstream.CredentialID,
-			BaseURL: upstream.Endpoints[input.Operation], Deadline: req.UsageDeadline, Capability: selected.Capability,
+			ClientWire: input.WireProtocol(), BaseURL: upstream.Endpoints[req.Operation], Deadline: req.UsageDeadline, Capability: selected.Capability,
 			ProviderBaseURL: upstream.ProviderBaseURL, Direct: upstream.Direct,
 			BillingParams: billingParams,
 		}
@@ -355,9 +355,14 @@ func (s *Service) executeAttempt(ctx context.Context, req Request, quote catalog
 	if result.State == "completed" {
 		clock.elapsed = time.Since(clock.start)
 	}
+	modelruntime.CheckReportedUsage(input, &result, textBytes)
+	if err == nil || errors.Is(err, modelruntime.ErrUsageUnknown) {
+		result.Usage = modelruntime.RepairPartialUsage(attempt.Capability, input, result, textBytes)
+	}
 	result.Usage.Reliable = result.Usage.Reliable && quote.HasVerifiedInputContext(result.Usage)
 	if result.State == "completed" && !result.Usage.Reliable && (err == nil || errors.Is(err, modelruntime.ErrUsageUnknown)) {
 		result.Usage = modelruntime.FallbackUsage(attempt.Capability, input, result, textBytes)
+		modelruntime.CheckReportedUsage(input, &result, textBytes)
 		if len(result.Output) > 0 || len(result.Binary) > 0 || streamedOutput {
 			err = nil
 		}

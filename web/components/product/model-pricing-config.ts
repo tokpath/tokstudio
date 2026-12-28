@@ -163,12 +163,13 @@ export function priceDraftIdentity(price: RecordValue) {
     tier.above_input_tokens,
     Object.entries(pricingObject(tier.rates)).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => [key, decimalIdentity(value)]),
   ]);
-  return JSON.stringify([price.layer, price.ends_at || "", rule.mode, rates, tiers]);
+  const windows=records(rule.workday_windows).map(w=>[w.start,w.end,w.multiplier,Object.entries(pricingObject(w.rates)).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,decimalIdentity(v)])]);
+  return JSON.stringify([price.layer, price.ends_at || "", rule.mode, rates, tiers, windows]);
 }
 
 export function priceEditorDraft(book: PriceBook|undefined,layer:string,meters: RecordValue[]) {
  const rule=pricingObject(book?.price.rule);
- return projectPriceDraft({layer,rule:{mode:"manual",components:records(rule.components),context_tiers:records(rule.context_tiers)},
+ return projectPriceDraft({layer,rule:{mode:"manual",components:records(rule.components),context_tiers:records(rule.context_tiers),workday_windows:records(rule.workday_windows)},
   ...(layer==="promotion" && book?.price.ends_at && {ends_at:book.price.ends_at})
  },meters);
 }
@@ -193,6 +194,13 @@ export function projectPriceDraft(draft: RecordValue, meters: RecordValue[]): Re
   else if (Array.isArray(rule.context_tiers)) nextRule.context_tiers = records(rule.context_tiers).map(tier => ({
     ...tier, rates: Object.fromEntries(Object.entries(pricingObject(tier.rates)).filter(([key]) => tokenKeys.has(key))),
   }));
+  if (Array.isArray(rule.workday_windows)) {
+    const windows=records(rule.workday_windows).map(win=>({
+      ...win, rates:Object.fromEntries(Object.entries(pricingObject(win.rates)).filter(([key])=>tokenKeys.has(key))),
+    })).filter(win=>Object.keys(win.rates).length>0);
+    if (windows.length) nextRule.workday_windows=windows;
+    else delete nextRule.workday_windows;
+  }
   return { ...draft, rule: nextRule };
 }
 

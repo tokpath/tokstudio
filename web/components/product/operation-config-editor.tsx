@@ -107,6 +107,7 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
         onBillingModelChange?.(typeof requiresEffectiveAt === "boolean" ? requiresEffectiveAt : undefined);
       }
       if (key === "operation" && data.action === "billing") next.billing=modelMetadata[String(selected)] || {input:[],output:[]};
+      if (node.fields?.native_protocols && ["provider","credential_id","model","base_url"].includes(key) && data[key] !== selected) next.native_protocols = [];
       if (key === "credential_id") {
         next.provider_id = String(defaults?.provider_id || "");
         if (selected!==data.credential_id) {
@@ -123,6 +124,31 @@ function NodeEditor({ node, value, change, disabled, context = "", root = false,
       change={next => update(key, next)} choose={(selected, defaults) => update(key, selected, defaults)}
     /></div>)}</div>;
     return root ? children : <fieldset className="min-w-0 rounded-control border border-hairline bg-canvas/40 p-4"><legend className="px-2 text-sm font-semibold">{t(node.label)}{help && <FieldHelp title={t(node.label)}>{t(help)}</FieldHelp>}</legend>{children}</fieldset>;
+  }
+  if (node.kind === "array" && node.presentation === "native-protocols") {
+    const provider = referenceContext?.provider;
+    const modes = referenceContext?.capabilities;
+    const ops = Array.isArray(modes) ? modes.map(m => asObject(m).operation) : [];
+    const isOpenAI = provider === "openai" || provider === "openrouter";
+    if (!ops.some(op => op === "chat" || op === "responses")) return null;
+    const options = node.options?.filter(([key]) => {
+      if (key === "openai_chat") return !isOpenAI && ops.includes("chat");
+      if (key === "openai_responses") return !isOpenAI && ops.includes("responses");
+      if (key === "anthropic_messages") return provider !== "anthropic";
+      return provider !== "gemini";
+    });
+    const current = Array.isArray(value) ? value : [];
+    return <details className="text-sm">
+      <summary className="cursor-pointer font-medium">{t(node.label)} · {current.length}</summary>
+      {help && <p className="mt-2 text-ink-secondary">{t(help)}</p>}
+      <div className="mt-2 grid gap-x-4 sm:grid-cols-2">
+        {options?.map(([key, title]) => <label key={key} className="flex min-h-10 items-center gap-2">
+          <input type="checkbox" disabled={disabled} checked={current.includes(key)}
+            onChange={event => change(event.target.checked ? [...current, key] : current.filter(v => v !== key))} />
+          {title}
+        </label>)}
+      </div>
+    </details>;
   }
   if (node.kind === "array" && node.presentation === "supplier-operations") {
     return <SupplierCapabilityEditor node={node} value={value} label={label} fieldPath={fieldPath} help={help} disabled={disabled} change={change} />;

@@ -86,7 +86,7 @@ func TestDirectMessagesRetainsNativeFields(t *testing.T) {
 	const payload = `{"model":"public-model","messages":[{"role":"user","content":"test"}],"max_tokens":12,"custom":"ok"}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		raw, _ := io.ReadAll(q.Body)
-		if q.RequestURI != "/api/v1/messages" || string(raw) != strings.Replace(payload, "public-model", "upstream-exact-model", 1) || q.Header.Get("X-Api-Key") != "platform-secret-do-not-log" || q.Header.Get("Anthropic-Version") == "" {
+		if q.RequestURI != "/api/v1/messages" || string(raw) != strings.Replace(payload, "public-model", "upstream-exact-model", 1) || q.Header.Get("X-Api-Key") != "platform-secret-do-not-log" || q.Header.Get("Anthropic-Version") != "2023-06-01" || q.Header.Get("Anthropic-Beta") != "tool-use-demo" {
 			t.Error("incorrect Messages request", q.RequestURI, string(raw))
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -96,6 +96,9 @@ func TestDirectMessagesRetainsNativeFields(t *testing.T) {
 	b := newTestRuntime(t)
 	input, err := DecodeProtocol("request", Messages, []byte(payload))
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := input.SetAnthropicHeaders("2023-06-01", "tool-use-demo"); err != nil {
 		t.Fatal(err)
 	}
 	input.ClientProtocol, input.Operation = Messages, Chat

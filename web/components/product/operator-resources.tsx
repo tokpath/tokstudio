@@ -1,5 +1,6 @@
 "use client";
 import { ExternalSources } from "./external-sources";
+import { RequestAttempts } from "./request-attempts";
 import { recordPickerEvent } from "./record-picker";
 import { SettingHistory } from "./setting-history";
 import { MailTestButton } from "./mail-test";
@@ -448,6 +449,7 @@ export function ResourceCollection({ page, operatorID, resource, customer = fals
         </dd>
       </div>)}
       </dl>
+      {resourceName==="requests" && operatorID && session?.kind==="staff" && workspace?.permissions.includes("catalog.manage") && <RequestAttempts operatorID={operatorID} id={facts.id} />}
       <SettingHistory value={facts.values.change_history}/>
       {["invoices", "procurement-invoices"].includes(resourceName) && <InvoiceFiles embedded scope={`${scope}/${resourceName}`} invoiceID={facts.id} upload={false} />}
       <details className="mt-7 border-t border-hairline pt-5">

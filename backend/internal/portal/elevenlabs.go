@@ -128,6 +128,7 @@ func elevenLabsSpeechInput(voiceID, rawQuery string, body []byte) (modelruntime.
 	if err != nil {
 		return modelruntime.Request{}, err
 	}
+	input.ElevenLabsExplicitFormat = len(format) > 0
 	if direct {
 		err = input.SetDirectBody(modelruntime.ProtocolElevenLabsSpeech, body)
 		return input, err

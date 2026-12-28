@@ -17,6 +17,7 @@ import (
 const DefaultModelPoolID = "00000000-0000-0000-0000-000000000001"
 
 const (
+	ForwardAuto     = "auto"
 	ForwardStandard = "standard"
 	ForwardDirect   = "direct"
 	ForwardInherit  = "inherit"
@@ -169,12 +170,20 @@ func (s CommerceCatalog) UpdatePool(ctx context.Context, actor string, pool Mode
 	return pool, err
 }
 
+func compatibleForwarding(value string) bool {
+	switch value {
+	case "", ForwardAuto, ForwardInherit, ForwardDirect, ForwardStandard:
+		return true
+	}
+	return false
+}
 func (pool *ModelPool) normalize() error {
 	pool.GroupName = strings.TrimSpace(pool.GroupName)
-	if pool.Forwarding == "" {
-		pool.Forwarding = ForwardStandard
+	if !compatibleForwarding(pool.Forwarding) {
+		return ErrInvalidInput
 	}
-	if utf8.RuneCountInString(pool.GroupName) > 80 || strings.IndexFunc(pool.GroupName, unicode.IsControl) >= 0 || pool.Forwarding != ForwardStandard && pool.Forwarding != ForwardDirect {
+	pool.Forwarding = ForwardAuto
+	if utf8.RuneCountInString(pool.GroupName) > 80 || strings.IndexFunc(pool.GroupName, unicode.IsControl) >= 0 {
 		return ErrInvalidInput
 	}
 	pool.Name, pool.Description = strings.TrimSpace(pool.Name), strings.TrimSpace(pool.Description)

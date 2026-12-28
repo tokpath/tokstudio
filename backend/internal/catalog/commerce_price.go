@@ -62,6 +62,7 @@ type PriceRule struct {
 	Mode             string             `json:"mode"` // manual | inherit
 	Components       []ComponentRate    `json:"components,omitempty"`
 	ContextTiers     []ContextPriceTier `json:"context_tiers,omitempty"`
+	WorkdayWindows   []WorkdayWindow    `json:"workday_windows,omitempty"`
 	Follow           *PriceScope        `json:"follow,omitempty"`
 	Multiplier       string             `json:"multiplier,omitempty"`
 	ModelMultipliers map[string]string  `json:"model_multipliers,omitempty"`
@@ -100,6 +101,8 @@ type ResolvedPrice struct {
 	AcceptedAt        time.Time          `json:"accepted_at"`
 	Components        []ComponentRate    `json:"components"`
 	ContextTiers      []ContextPriceTier `json:"context_tiers,omitempty"`
+	WorkdayWindows    []WorkdayWindow    `json:"workday_windows,omitempty"`
+	AppliedWindow     string             `json:"applied_window,omitempty"`
 	FactorNumerator   string             `json:"factor_numerator"`
 	FactorDenominator string             `json:"factor_denominator"`
 	Lineage           []PriceLineage     `json:"lineage"`
@@ -161,7 +164,7 @@ func (r PriceResolver) Resolve(ctx context.Context, scope PriceScope, model stri
 		// Copy the component list so a later price edit cannot change a request
 		// that already accepted this snapshot.
 		components := append([]ComponentRate(nil), v.Rule.Components...)
-		price := ResolvedPrice{AssetUnit: scope.AssetUnit(), Scope: scope, ModelID: model, AcceptedAt: at, Components: components, ContextTiers: cloneContextPriceTiers(v.Rule.ContextTiers), FactorNumerator: "1", FactorDenominator: "1", Lineage: []PriceLineage{line}}
+		price := ResolvedPrice{AssetUnit: scope.AssetUnit(), Scope: scope, ModelID: model, AcceptedAt: at, Components: components, ContextTiers: cloneContextPriceTiers(v.Rule.ContextTiers), WorkdayWindows: cloneWorkdayWindows(v.Rule.WorkdayWindows), FactorNumerator: "1", FactorDenominator: "1", Lineage: []PriceLineage{line}}
 		if v.officialBase != nil {
 			factor, err := v.officialBase.factor()
 			if err != nil {
@@ -186,7 +189,7 @@ func ValidatePriceVersion(v PriceVersion) error {
 	}
 	switch v.Rule.Mode {
 	case "inherit":
-		if v.ModelID == "*" || v.Layer != "regular" || v.EndsAt != nil || v.Rule.Follow != nil || v.Rule.Multiplier != "" || len(v.Rule.Components) != 0 || len(v.Rule.ContextTiers) != 0 || len(v.Rule.ModelMultipliers) != 0 {
+		if v.ModelID == "*" || v.Layer != "regular" || v.EndsAt != nil || v.Rule.Follow != nil || v.Rule.Multiplier != "" || len(v.Rule.Components) != 0 || len(v.Rule.ContextTiers) != 0 || len(v.Rule.WorkdayWindows) != 0 || len(v.Rule.ModelMultipliers) != 0 {
 			return ErrInvalidInput
 		}
 	case "manual":
@@ -206,6 +209,9 @@ func ValidatePriceVersion(v PriceVersion) error {
 			if _, e = PriceDecimal(c.Rate); e != nil {
 				return e
 			}
+		}
+		if err := validateWorkdayWindows(v.Rule, units); err != nil {
+			return err
 		}
 		if err := validateContextPriceTiers(v.Rule.ContextTiers, units); err != nil {
 			return err

@@ -320,7 +320,7 @@ export function PoolModelPricingDetail({ operatorID, modelID, viewer, mayEdit, o
     const rule = pricingObject(price.rule);
     if (!Array.isArray(rule.components) || !rule.components.length) return <p className="text-sm text-hold">{t("尚未定价")}</p>;
     const components = records(rule.components).map(item => ({ ...item, label: meters.get(item.key) || item.label || item.key }));
-    return <PriceRates components={components} contextTiers={rule.context_tiers} />;
+    return <PriceRates components={components} contextTiers={rule.context_tiers} workdayWindows={rule.workday_windows} />;
   }
   if (editing) return <div className="space-y-5">
     {modelName}

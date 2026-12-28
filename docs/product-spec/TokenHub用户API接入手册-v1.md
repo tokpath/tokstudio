@@ -166,6 +166,9 @@ curl -sS -i -G "$TOKENHUB_MODEL_ORIGIN/v1/models" \
 | `component`、`label` | 计费分项标识和可省略的展示名称，例如 `input` 和「输入 Token」。 |
 | `amount_atg`、`per`、`unit` | 每 `per` 个 `unit` 的价格为 `amount_atg` ATG。金额和计量数量均为十进制字符串，`unit` 为计量单位。 |
 | `context_tiers[]` | 可选。输入总 Token 数严格大于 `above_input_tokens` 时，整笔请求的该分项使用档内的 `amount_atg`。同时超过多个门槛时取最高档，单位和计量数量与基础价相同。 |
+| `workday_windows[]` | 可选。UTC+8 周一至周五按受理时刻匹配 `start` 至 `end`（含开始、不含结束），不随节假日调休调整。匹配时该分项使用对应 `amount_atg`，其余时间使用基础价。若提供 `multiplier`，无需再乘。 |
+
+同一分项不会同时按时段和上下文分档。单次请求从受理到完成使用同一价格，跨时段返回的流式结果也一样。
 
 例如，上例输入恰好 200,000 Token 时，全部输入按每百万 500 ATG 计费。输入达到 200,001 Token 时，全部输入按每百万 800 ATG 计费。输出单价保持每百万 3,000 ATG。
 
@@ -254,6 +257,10 @@ curl -sS "$TOKENHUB_MODEL_ORIGIN/v1beta/models/${GEMINI_MODEL_PATH}:generateCont
 读取 `candidates[].content.parts[]`，忽略 `thought=true` 的部分。图片在 `inlineData.data`，按 Base64 解码并根据 `inlineData.mimeType` 保存。可能同时返回文字，不能假设首段是图片。
 
 编辑时选择目录列明 `image_edit` 的同步 Gemini 入口，在 `parts` 中同时传修改说明和 `{"inlineData":{"mimeType":"image/png","data":"<原图的 Base64>"}}`。替换为真实图片类型和原始 Base64，不加 `data:` 前缀。按所选模型的计价项核对费用。
+
+### 排查不兼容的调用
+
+推理接口返回 HTTP 400 `unsupported_request` 时，先对照模型详情确认接口和流式能力。能够定位到参数时，OpenAI 格式错误体会带 `error.param`，例如 `tools`。其他协议在错误消息末尾标明字段名，例如 `[tool_choice]`。请核对该参数的格式或改用支持它的接口。修改请求内容后使用新的幂等编号。
 
 ### 核对调用编号
 

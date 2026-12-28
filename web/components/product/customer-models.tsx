@@ -176,7 +176,7 @@ export function PublicPriceRates({ prices, compact = false }: { prices: Model["p
   return <div className="min-w-0 space-y-2">
     <RateTable compact={compact} rows={prices.map(price=>({
       component:price.component,label:price.label?billingLabel(price.label,t,price.component):modelTerm(price.component,t),
-      per:price.per||"1",unit:price.unit,amount:price.amount_atg,tiers:price.context_tiers
+      per:price.per||"1",unit:price.unit,amount:price.amount_atg,tiers:price.context_tiers,windows:price.workday_windows
     }))}/>
     <CacheWritePriceNote prices={prices} />
   </div>;

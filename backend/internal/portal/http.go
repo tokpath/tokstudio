@@ -57,6 +57,10 @@ const messagesModelAPI = "messages_model_api"
 
 func fail(c *gin.Context, status int, code, message string, retry bool) {
 	message = httpx.LocalizedErrorMessage(httpx.RequestLocale(c.Request), code, message)
+	param := c.GetString("unsupported_model_parameter")
+	if param != "" {
+		message += " [" + param + "]"
+	}
 	if c.GetBool(operationAPIContext) {
 		if code == "invalid_input" || code == "invalid_request" {
 			code = "invalid_params"
@@ -77,7 +81,11 @@ func fail(c *gin.Context, status int, code, message string, retry bool) {
 		c.AbortWithStatusJSON(status, messagesError(status, message, c.GetString("request_id")))
 		return
 	}
-	c.AbortWithStatusJSON(status, gin.H{"error": gin.H{"code": code, "message": message, "retryable": retry, "request_id": c.GetString("request_id")}})
+	body := gin.H{"code": code, "message": message, "retryable": retry, "request_id": c.GetString("request_id")}
+	if param != "" {
+		body["param"] = param
+	}
+	c.AbortWithStatusJSON(status, gin.H{"error": body})
 }
 
 func messagesError(status int, message, requestID string) gin.H {
@@ -237,7 +245,10 @@ func handleError(c *gin.Context, err error) {
 		status, code, msg, retry = 409, "empty_export", "所选期间没有可导出的记录。", false
 	case errors.Is(err, operations.ErrTooLarge):
 		status, code, msg, retry = 400, "range_too_large", "记录过多，请缩小日期范围。", false
-	case errors.Is(err, remediation.ErrNotReady), errors.Is(err, operations.ErrNotReady), errors.Is(err, incentives.ErrNotReady), errors.Is(err, modelruntime.ErrUnsupported):
+	case errors.Is(err, modelruntime.ErrUnsupported):
+		c.Set("unsupported_model_parameter", modelruntime.UnsupportedParameterName(err))
+		status, code, msg, retry = 400, "unsupported_request", "该模型未开放此接口或无法保留请求中的部分参数。请核对模型支持的接口、流式选项和扩展参数。", false
+	case errors.Is(err, remediation.ErrNotReady), errors.Is(err, operations.ErrNotReady), errors.Is(err, incentives.ErrNotReady):
 		status, code, msg, retry = 409, "pending_configuration", "相关能力尚未完成配置或验证，请联系当前经营方", false
 	case errors.Is(err, remediation.ErrState):
 		status, code, msg, retry = 409, "state_restricted", "当前业务状态或资金条件不允许此操作，请查询原记录", false

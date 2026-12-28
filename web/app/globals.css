@@ -348,7 +348,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--brand); }
   .th-pool-line:not(.th-pool-heading):hover { background: var(--surface-hover); }
   .th-pool-heading { @apply hidden border-b border-hairline bg-canvas py-3 text-xs text-ink-secondary; }
   @media(min-width: 1280px){
-    .th-pool-line { display:grid; grid-template-columns: minmax(10rem,2fr) 1fr .6fr 1fr minmax(6rem,1fr); }
+    .th-pool-line { display:grid; grid-template-columns: minmax(10rem,2fr) 1fr .6fr minmax(6rem,1fr); }
   }
   @media(max-width:1279px) {
     .th-pool-line > :first-child { grid-column:span 2; }

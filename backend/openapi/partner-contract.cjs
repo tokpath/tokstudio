@@ -21,7 +21,7 @@ module.exports = function addPartnerContract({add, schemas, obj, ref, array, str
   const capabilities = array(ref('OpenModelCapability'));
   const model = {id: str, object: {const: 'model'}, owned_by: str};
   const simple = obj({object: {const: 'list'}, data: array(obj(model))});
-  const price = obj({component: str, label: str, amount_atg: priceDecimal, per: priceDecimal, unit: str, context_tiers: array(obj({above_input_tokens:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER},amount_atg:priceDecimal},['above_input_tokens','amount_atg']))},
+  const price = obj({component: str, label: str, amount_atg: priceDecimal, per: priceDecimal, unit: str, workday_windows: array(obj({start:str,end:str,multiplier:priceDecimal,amount_atg:priceDecimal},['start','end','amount_atg'])), context_tiers: array(obj({above_input_tokens:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER},amount_atg:priceDecimal},['above_input_tokens','amount_atg']))},
     ['component','amount_atg','per','unit']);
   const rich = obj({object: {const: 'list'}, data: array(obj({...model, name: str, capabilities, prices: array(price)})),
     as_of: timestamp, next_cursor: nullable(str)});

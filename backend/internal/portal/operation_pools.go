@@ -237,17 +237,8 @@ func (o *operationCall) changePool() (gin.H, error) {
 			v.GroupName = group.Name
 		}
 	}
-	inherited := []string{}
-	if p.has("forwarding") {
-		if v.ID != "" && v.Forwarding != p.str("forwarding") {
-			if e := o.tx.Table("tokenhub_public_models").Where("pool_id=? AND archived_at IS NULL AND COALESCE(definition->>'forwarding','') IN ('','inherit')", v.ID).Order("id").Pluck("id", &inherited).Error; e != nil {
-				return nil, e
-			}
-		}
-		v.Forwarding = p.str("forwarding")
-	}
 	r, e := cat.SaveModelPool(ctx, o.op.ID, v, v.Version)
-	result := gin.H{"pool_id": r.ID, "version": r.Version, "group_id": groupKey(r.GroupID), "inherited_model_count": len(inherited), "inherited_model_ids": inherited}
+	result := gin.H{"pool_id": r.ID, "version": r.Version, "group_id": groupKey(r.GroupID), "forwarding": catalog.ForwardAuto}
 	if v.ID != "" && r.Version == v.Version {
 		result["status"] = "unchanged"
 	}
@@ -321,9 +312,27 @@ func (o *operationCall) poolViews() (gin.H, error) {
 			return nil, e
 		}
 	}
+	// One grouped lookup for the current page only. An impact preview never
+	// returns identities, budgets, names or credential material.
+	activeKeys := map[string]int64{}
+	if o.op.Kind == organization.Platform && len(ids) > 0 {
+		var counts []struct {
+			PoolID string
+			Total  int64
+		}
+		if err := o.tx.WithContext(ctx).Table("usage_keys").Select("pool_id, count(*) AS total").Where("pool_id IN ? AND status='active'", ids).Group("pool_id").Scan(&counts).Error; err != nil {
+			return nil, err
+		}
+		for _, count := range counts {
+			activeKeys[count.PoolID] = count.Total
+		}
+	}
 	out := []gin.H{}
 	for _, v := range rows {
 		r := opObject(v)
+		if o.op.Kind == organization.Platform {
+			r["active_key_count"] = activeKeys[v.ID]
+		}
 		r["pool_id"] = v.ID
 		r["group_id"] = groupKey(v.GroupID)
 		r["display_name"], r["missing_name_locales"] = contentView(v.Name, v.Names, p.str("locale"))

@@ -85,10 +85,12 @@ func nativeObject(body []byte) (map[string]json.RawMessage, error) {
 	return fields, nil
 }
 
+func (r Request) ConversionError() error { return r.conversionErr }
+
 // SupportsProtocolFor reports whether the admitted projection can be sent on
 // a particular upstream. Some native fields have no equivalent in the bridge.
 func (r Request) SupportsProtocolFor(provider string) bool {
-	if !r.nativeOnly {
+	if r.conversionErr == nil {
 		return true
 	}
 	return nativeTextRoute(Attempt{Provider: provider}, r)
@@ -134,8 +136,8 @@ func prepareNativeBody(a Attempt, r Request) ([]byte, error) {
 		return nil, err
 	}
 	if nativeNeedsTypedConversion(r.nativeProtocol, fields) {
-		if r.nativeOnly {
-			return nil, ErrUnsupported
+		if r.conversionErr != nil {
+			return nil, r.conversionErr
 		}
 		return nil, nil
 	}
@@ -198,11 +200,11 @@ func validateNativeControls(protocol NativeProtocol, fields map[string]json.RawM
 			}
 		case "store", "background":
 			if string(value) != "false" {
-				return ErrUnsupported
+				return unsupportedField(key)
 			}
 		case "fallbacks", "fallbackmodels", "models", "route", "provider", "apikey", "authorization",
 			"headers", "baseurl", "extraparams", "previousresponseid", "fallbackcredittoken":
-			return fmt.Errorf("%w: managed native parameter %s", ErrUnsupported, key)
+			return unsupportedField(key)
 		case "maxtokens", "maxcompletiontokens", "maxoutputtokens", "n":
 			if key != "max_tokens" && key != "max_completion_tokens" && key != "max_output_tokens" && key != "n" {
 				return ErrInvalidRequest

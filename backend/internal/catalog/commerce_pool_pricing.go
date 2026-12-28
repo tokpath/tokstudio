@@ -257,11 +257,19 @@ func (p ResolvedPrice) DisplayRule() (PriceRule, error) {
 		}
 		return exactPublicDecimal(rate.Mul(rate, factor))
 	}
-	rule := PriceRule{Mode: "manual", Components: slices.Clone(p.Components), ContextTiers: cloneContextPriceTiers(p.ContextTiers)}
+	rule := PriceRule{Mode: "manual", Components: slices.Clone(p.Components), ContextTiers: cloneContextPriceTiers(p.ContextTiers), WorkdayWindows: cloneWorkdayWindows(p.WorkdayWindows)}
 	for i, component := range rule.Components {
 		rule.Components[i].Rate, err = convert(component.Rate)
 		if err != nil {
 			return PriceRule{}, err
+		}
+	}
+	for _, window := range rule.WorkdayWindows {
+		for key, value := range window.Rates {
+			window.Rates[key], err = convert(value)
+			if err != nil {
+				return PriceRule{}, err
+			}
 		}
 	}
 	for _, tier := range rule.ContextTiers {

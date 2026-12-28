@@ -19,12 +19,13 @@ type PublicCapability struct {
 	NativeProtocols []string               `json:"native_protocols,omitempty"`
 }
 type PublicPriceComponent struct {
-	Component    string                   `json:"component"`
-	Label        string                   `json:"label,omitempty"`
-	AmountATG    string                   `json:"amount_atg"`
-	Per          string                   `json:"per"`
-	Unit         string                   `json:"unit"`
-	ContextTiers []PublicContextPriceTier `json:"context_tiers,omitempty"`
+	Component      string                   `json:"component"`
+	Label          string                   `json:"label,omitempty"`
+	AmountATG      string                   `json:"amount_atg"`
+	Per            string                   `json:"per"`
+	Unit           string                   `json:"unit"`
+	ContextTiers   []PublicContextPriceTier `json:"context_tiers,omitempty"`
+	WorkdayWindows []PublicWorkdayWindow    `json:"workday_windows,omitempty"`
 }
 type PublicContextPriceTier struct {
 	AboveInputTokens int64  `json:"above_input_tokens"`
@@ -211,7 +212,7 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 	}
 	var callable []PublicCapability
 	messagesOp := messagesOperation(m, priced, false)
-	directChat := hasPublicCall(priced, modelruntime.Chat, false)
+	directChat := geminiUsesChat(priced, false)
 	for _, operation := range offered {
 		available := false
 		for _, u := range priced {
@@ -223,9 +224,10 @@ func (s CommerceCatalog) callableOperations(ctx context.Context, m PublicModel, 
 				if cap.Streaming {
 					continue
 				}
-				protocol := nativeExampleProtocol(m, u, cap.Operation, messagesOp, directChat)
-				if protocol != "" && !slices.Contains(operation.NativeProtocols, protocol) {
-					operation.NativeProtocols = append(operation.NativeProtocols, protocol)
+				for _, protocol := range nativeExampleProtocols(m, u, cap.Operation, messagesOp, directChat) {
+					if !slices.Contains(operation.NativeProtocols, protocol) {
+						operation.NativeProtocols = append(operation.NativeProtocols, protocol)
+					}
 				}
 			}
 		}
@@ -265,8 +267,8 @@ func publicCallModes(model PublicModel, priced []UpstreamModel) []PublicCallMode
 		true:  messagesOperation(model, priced, true),
 	}
 	directChat := map[bool]bool{
-		false: hasPublicCall(priced, modelruntime.Chat, false),
-		true:  hasPublicCall(priced, modelruntime.Chat, true),
+		false: geminiUsesChat(priced, false),
+		true:  geminiUsesChat(priced, true),
 	}
 	seen := map[PublicCallMode]bool{}
 	var out []PublicCallMode
@@ -283,23 +285,40 @@ func publicCallModes(model PublicModel, priced []UpstreamModel) []PublicCallMode
 				continue
 			}
 			add(cap.Operation, "openai", cap.Streaming)
-			switch nativeExampleProtocol(model, upstream, cap.Operation, messagesFor[cap.Streaming], directChat[cap.Streaming]) {
-			case "anthropic":
-				add(modelruntime.Messages, "anthropic", cap.Streaming)
-			case "gemini":
-				if cap.Operation.IsImage() {
-					add(cap.Operation, "gemini", false)
-				} else {
-					add(modelruntime.Chat, "gemini", cap.Streaming)
-				}
-			case "elevenlabs":
-				if !cap.Streaming {
-					add(modelruntime.Speech, "elevenlabs", false)
+			for _, protocol := range nativeExampleProtocols(model, upstream, cap.Operation, messagesFor[cap.Streaming], directChat[cap.Streaming]) {
+				switch protocol {
+				case "anthropic":
+					add(modelruntime.Messages, "anthropic", cap.Streaming)
+				case "gemini":
+					if cap.Operation.IsImage() {
+						add(cap.Operation, "gemini", false)
+					} else {
+						add(modelruntime.Chat, "gemini", cap.Streaming)
+					}
+				case "elevenlabs":
+					if !cap.Streaming {
+						add(modelruntime.Speech, "elevenlabs", false)
+					}
 				}
 			}
 		}
 	}
 	return out
+}
+
+// A compatible gateway can support several endpoints behind one credential.
+func nativeExampleProtocols(m PublicModel, u UpstreamModel, op, messagesOp modelruntime.Operation, chat bool) []string {
+	var result []string
+	if base := nativeExampleProtocol(m, u, op, messagesOp, chat); base != "" {
+		result = append(result, base)
+	}
+	if op == messagesOp && acceptsTextWire(u, modelruntime.ProtocolAnthropicMessages) && !slices.Contains(result, "anthropic") {
+		result = append(result, "anthropic")
+	}
+	if (op == modelruntime.Chat && chat || op == modelruntime.Responses && !chat) && acceptsTextWire(u, modelruntime.ProtocolGeminiGenerateContent) && !slices.Contains(result, "gemini") {
+		result = append(result, "gemini")
+	}
+	return result
 }
 
 // A branded alias may hide the model family; conversely, a Claude or Gemini
@@ -315,14 +334,14 @@ func nativeExampleProtocol(m PublicModel, u UpstreamModel, op, messagesOp modelr
 			return family
 		}
 	case "gemini":
-		if u.Direct && u.Provider == "gemini" && op.IsImage() && !upstreamOffers(m.Capabilities, modelruntime.Chat) && !upstreamOffers(m.Capabilities, modelruntime.Responses) {
+		if u.Provider == "gemini" && op.IsImage() && !upstreamOffers(m.Capabilities, modelruntime.Chat) && !upstreamOffers(m.Capabilities, modelruntime.Responses) {
 			for _, c := range u.Capabilities {
 				if c.Operation == op && c.GeminiImageCount() {
 					return family
 				}
 			}
 		}
-		if op == modelruntime.Chat || (op == modelruntime.Responses && !directChat) {
+		if op == modelruntime.Chat && directChat || (op == modelruntime.Responses && !directChat) {
 			return family
 		}
 	case "elevenlabs":
@@ -348,8 +367,52 @@ func modelProtocolFamily(publicID string, u UpstreamModel) string {
 	return u.Provider
 }
 
-// Messages prefers Responses when a priced supplier accepts the bridge.
+func acceptsTextWire(route UpstreamModel, protocol modelruntime.NativeProtocol) bool {
+	return protocol == modelruntime.ProtocolAnthropicMessages && route.Provider == "anthropic" ||
+		protocol == modelruntime.ProtocolGeminiGenerateContent && route.Provider == "gemini" ||
+		slices.Contains(route.NativeProtocols, protocol)
+}
+
+func nativeTextOperation(routes []UpstreamModel, protocol modelruntime.NativeProtocol, stream bool) modelruntime.Operation {
+	if protocol != modelruntime.ProtocolAnthropicMessages && protocol != modelruntime.ProtocolGeminiGenerateContent {
+		return ""
+	}
+	first, second := modelruntime.Responses, modelruntime.Chat
+	if protocol == modelruntime.ProtocolGeminiGenerateContent {
+		first, second = second, first
+	}
+	var fallback modelruntime.Operation
+	for _, route := range routes {
+		if !acceptsTextWire(route, protocol) {
+			continue
+		}
+		for _, cap := range route.Capabilities {
+			if cap.Streaming != stream {
+				continue
+			}
+			if cap.Operation == first {
+				return first
+			}
+			if cap.Operation == second {
+				fallback = second
+			}
+		}
+	}
+	return fallback
+}
+
+func geminiUsesChat(priced []UpstreamModel, stream bool) bool {
+	if op := nativeTextOperation(priced, modelruntime.ProtocolGeminiGenerateContent, stream); op != "" {
+		return op == modelruntime.Chat
+	}
+	return hasPublicCall(priced, modelruntime.Chat, stream)
+}
+
+// Prefer a native endpoint. Among equivalent choices, Messages uses Responses.
 func messagesOperation(model PublicModel, priced []UpstreamModel, stream bool) modelruntime.Operation {
+	if op := nativeTextOperation(priced, modelruntime.ProtocolAnthropicMessages, stream); op != "" {
+		return op
+	}
 	for _, route := range priced {
 		for _, cap := range route.Capabilities {
 			if cap.Operation == modelruntime.Responses && cap.Streaming == stream && supportsResponsesBridge(model.CallName, route, modelruntime.Messages) {
@@ -622,6 +685,20 @@ func publicPriceComponents(model PublicModel, price ResolvedPrice) ([]PublicPric
 				}
 				public.ContextTiers = append(public.ContextTiers, PublicContextPriceTier{AboveInputTokens: threshold, AmountATG: tierAmount})
 			}
+		}
+		for _, win := range price.WorkdayWindows {
+			value := amount
+			if raw, ok := win.Rates[c.Key]; ok {
+				rate, err := PriceDecimal(raw)
+				if err != nil {
+					return nil, err
+				}
+				value, err = exactPublicDecimal(rate.Mul(rate, factor))
+				if err != nil {
+					return nil, err
+				}
+			}
+			public.WorkdayWindows = append(public.WorkdayWindows, PublicWorkdayWindow{Start: win.Start, End: win.End, AmountATG: value, Multiplier: win.Multiplier})
 		}
 		out = append(out, public)
 	}

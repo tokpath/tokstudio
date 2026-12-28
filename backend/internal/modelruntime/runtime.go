@@ -82,12 +82,15 @@ func (c Capability) Verified() bool {
 }
 
 type Request struct {
-	nativeProtocol NativeProtocol
-	nativeBody     json.RawMessage
-	multipartBody  []byte
-	multipartType  string
-	nativeOnly     bool
-	directOnly     bool
+	AnthropicVersion         string `json:"anthropic_version,omitempty"`
+	AnthropicBeta            string `json:"anthropic_beta,omitempty"`
+	ElevenLabsExplicitFormat bool   `json:"-"`
+	nativeProtocol           NativeProtocol
+	nativeBody               json.RawMessage
+	multipartBody            []byte
+	multipartType            string
+	conversionErr            error
+	directOnly               bool
 
 	InputFacts     map[string]string `json:"-"`
 	WebSocketInput json.RawMessage   `json:"-"`
@@ -149,6 +152,7 @@ func (r *Request) ResponsesContext(previous []json.RawMessage) error {
 // Attempt contains references only. Secret resolution is platform owned and is
 // performed immediately before execution, never exposed through request JSON.
 type Attempt struct {
+	ClientWire      NativeProtocol    `json:"client_wire,omitempty"`
 	Direct          bool              `json:"direct,omitempty"`
 	InputFacts      map[string]string `json:"input_facts,omitempty"`
 	BillingParams   json.RawMessage   `json:"billing_params,omitempty"`
@@ -300,10 +304,10 @@ func ValidateRequest(a Attempt, r Request) error {
 		switch k {
 		case "store", "background":
 			if string(v) != "false" {
-				return fmt.Errorf("%w: managed parameter %s", ErrUnsupported, k)
+				return unsupportedField(k)
 			}
 		case "fallbacks", "provider", "model", "api_key", "headers", "base_url", "extra_params", "previous_response_id":
-			return fmt.Errorf("%w: managed parameter %s", ErrUnsupported, k)
+			return unsupportedField(k)
 		}
 	}
 	return nil

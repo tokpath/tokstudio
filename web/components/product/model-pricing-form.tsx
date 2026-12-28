@@ -211,7 +211,7 @@ export function ModelPricingForm({ row, operatorID, operation, onBlockedChange }
       </div>
     </> : <div className="space-y-4">{books.map(({ price }, index) => {
       const rule = pricingObject(price.rule);
-      return <PriceRates key={index} components={rule.components} contextTiers={rule.context_tiers} />;
+      return <PriceRates key={index} components={rule.components} contextTiers={rule.context_tiers} workdayWindows={rule.workday_windows} />;
     })}</div>}
   </form>;
 }

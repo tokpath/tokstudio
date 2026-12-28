@@ -158,23 +158,31 @@ func (s CommerceCatalog) rankRoutes(ctx context.Context, q *ModelQuote) error {
 		return e
 	}
 	sort.SliceStable(q.Candidates, func(i, j int) bool {
-		a, b := q.Candidates[i], q.Candidates[j]
-		if p.Strategy == "lowest_latency" {
-			x, y := health[a.ID].LatencyMicros, health[b.ID].LatencyMicros
-			// Unmeasured routes keep configured priority instead of pretending 0 ms.
-			if x > 0 && y > 0 && x != y {
-				return x < y
-			}
-			if (x > 0) != (y > 0) {
-				return x > 0
-			}
-		}
-		if a.Priority != b.Priority {
-			return a.Priority < b.Priority
-		}
-		return a.ID < b.ID
+		return routeLess(q.Candidates[i], q.Candidates[j], health)
 	})
 	return nil
+}
+func routeLess(a, b UpstreamModel, health map[string]RouteHealth) bool {
+	if a.MeteringDegraded != b.MeteringDegraded {
+		return !a.MeteringDegraded
+	}
+	if a.Direct != b.Direct {
+		return a.Direct
+	}
+	if health != nil {
+		x, y := health[a.ID].LatencyMicros, health[b.ID].LatencyMicros
+		// Unmeasured routes keep configured priority instead of pretending 0 ms.
+		if x > 0 && y > 0 && x != y {
+			return x < y
+		}
+		if (x > 0) != (y > 0) {
+			return x > 0
+		}
+	}
+	if a.Priority != b.Priority {
+		return a.Priority < b.Priority
+	}
+	return a.ID < b.ID
 }
 
 // ClaimRoute is called in the same transaction that writes dispatch intent.
@@ -286,8 +294,8 @@ func (s CommerceCatalog) ObserveRoute(ctx context.Context, attempt string, resul
 		if result.State == "not_dispatched" {
 			return t.Model(&routeLease{}).Where("attempt_id=?", attempt).Update("finished_at", now).Error
 		}
-		good := result.State == "completed" && result.Usage.Reliable
-		unknown := (result.State == "completed" || result.State == "outcome_unknown" || result.ErrorCode == "usage_unverified_before_deadline") && !result.Usage.Reliable
+		good := result.State == "completed"
+		unknown := (result.State == "completed" || result.State == "outcome_unknown" || result.ErrorCode == "usage_unverified_before_deadline") && (!result.Usage.Reliable || result.Usage.Source == modelruntime.EstimatedUsage || result.PartialUsage)
 		var limits circuitLimits
 		if e = json.Unmarshal(lease.Limits, &limits); e != nil {
 			return e
@@ -300,7 +308,11 @@ func (s CommerceCatalog) ObserveRoute(ctx context.Context, attempt string, resul
 		if lease.Epoch == h.Epoch {
 			if good {
 				h.Failures = 0
-				h.UnknownUsage = 0
+				if unknown {
+					h.UnknownUsage++
+				} else {
+					h.UnknownUsage = 0
+				}
 				if h.LatencyMicros == 0 {
 					h.LatencyMicros = latency
 				} else {
@@ -320,7 +332,7 @@ func (s CommerceCatalog) ObserveRoute(ctx context.Context, attempt string, resul
 					h.UnknownUsage++
 				}
 				h.RecoverySuccesses = 0
-				if lease.Probe || h.Failures >= limits.FailureThreshold || h.UnknownUsage >= limits.UnknownUsageThreshold {
+				if lease.Probe || h.Failures >= limits.FailureThreshold {
 					h.Circuit = "open"
 					until := now.Add(time.Duration(limits.CooldownSeconds) * time.Second)
 					h.OpenUntil = &until
@@ -335,7 +347,7 @@ func (s CommerceCatalog) ObserveRoute(ctx context.Context, attempt string, resul
 		if e = t.Model(&routeLease{}).Where("attempt_id=?", attempt).Update("finished_at", now).Error; e != nil {
 			return e
 		}
-		if good && !lease.Probe && previous == h.Circuit {
+		if good && !lease.Probe && previous == h.Circuit && !(unknown && h.UnknownUsage == limits.UnknownUsageThreshold) {
 			return nil
 		}
 		data, _ := json.Marshal(map[string]any{"reliable": result.Usage.Reliable, "successful": good, "unknown_usage": unknown, "previous_circuit": previous, "circuit": h.Circuit, "epoch": h.Epoch, "latency_micros": latency})

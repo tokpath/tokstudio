@@ -25,7 +25,7 @@ export type ConfigNode = {
   nullable?: boolean;
   readOnly?: boolean;
   /** Capability cards explain call, billing, and verification before the rare limits. */
-  presentation?: "supplier-operations" | "routes" | "price" | "resolution-price" | "billing";
+  presentation?: "native-protocols" | "supplier-operations" | "routes" | "price" | "resolution-price" | "billing";
   /** Drawn by a custom editor. The value is still kept and submitted. */
   hidden?: boolean;
   /** Hide a field when a sibling has one of these values. Hidden fields are omitted on submit. */
@@ -62,6 +62,10 @@ const component: ConfigNode = { ...object("计费项目", {
   rate: decimal("ATG 单价"),
   resolutions: { ...array("分辨率价格（可选）", resolutionPrice, "图片和视频可以按分辨率单独标价。写在这里的尺寸按这一行的单价计费；没有单独标价的尺寸，按上面的单价计费。"), required: false },
 }), presentation: "price" };
+const workdayWindow = object("分时单价", {
+  start:text("开始时间"), end:text("结束时间"), multiplier:decimal("价格倍率",false),
+  rates:record("分时单价",decimal("ATG 单价",false)),
+});
 const contextTier = object("上下文档位", {
   above_input_tokens: { ...integer("输入 Token 门槛"), min: 1 },
   rates: record("档位单价", decimal("ATG 单价", false)),
@@ -135,6 +139,11 @@ export function configurationSchema(operation: Operation, operatorID?: string, b
       base_url: { ...text("API Base URL", false, "留空使用所选协议的官方地址。使用代理或兼容服务时，填写其 API Base URL，系统会生成具体调用路径。") },
       keep_base_url: { kind: "boolean", label: "API Base URL", hidden: true },
       capabilities: { ...array("供应商支持的能力", capability, "勾选供应商实际支持的能力；支持流式的能力可以单独开启。"), presentation: "supplier-operations", options: operations.filter(([key]) => key !== "video_retrieve" && key !== "video_download") },
+      native_protocols: {
+        ...array("额外直转接口", text("接口协议"), "仅勾选同一地址和密钥已验证可用的其他接口。未勾选的跨协议请求由系统转换。"),
+        presentation: "native-protocols",
+        options: [["openai_chat","Chat Completions"], ["openai_responses","Responses"], ["anthropic_messages","Anthropic Messages"], ["gemini_generate_content","Gemini generateContent"]],
+      },
     }, "选择供应商连接与模型，确认协议与调用能力。"),
     expected_version: { ...integer("当前记录版本（自动带入）", 0), readOnly: true },
   });
@@ -175,6 +184,7 @@ export function configurationSchema(operation: Operation, operatorID?: string, b
       rule: object("计价方式", {
         mode: {...text("计价方式"), default:"manual", readOnly:true},
         components: { ...array("组件价格", component), when: { field: "mode", values: ["manual"] } },
+        workday_windows:{ ...array("分时单价",workdayWindow), when: { field:"mode", values:["manual"] } },
         context_tiers: { ...array("上下文价格档位", contextTier, contextPriceHelp), when: { field: "mode", values: ["manual"] } },
       }, "模型调用按平台统一定价，所有经营方使用相同的 ATG 单价。"),
     }),
@@ -360,6 +370,7 @@ export function validatePriceConfiguration(value: JSONValue, pricedScopes?: JSON
     if (compareDecimal(String(component.per), "0") <= 0) throw new ConfigurationError("每多少单位必须大于 0。", `${path}.per`);
   });
   const tiers = Array.isArray(rule.context_tiers) ? rule.context_tiers as Record<string, JSONValue>[] : [];
+  if (!Array.isArray(rule.workday_windows) || !rule.workday_windows.length) delete rule.workday_windows;
   if (!tiers.length) {
     delete rule.context_tiers;
     return;

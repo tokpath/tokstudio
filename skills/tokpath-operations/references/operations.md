@@ -18,7 +18,7 @@
 | 选中对象 | `group.list`、`pool.list`、`model.list`、`model.get` | 按稳定 ID 确认正确池。重名时列出候选，不用译名猜 ID |
 | 供应商 | `supplier.list`、`supplier.get`、`supplierModel.list` | 核对连接 ID、Base URL、脱敏首尾、协议、上游调用名。仅在有明确授权时读取外部目录或付费测试 |
 | 补齐资源 | `supplierModel.save` 或 `supplierModel.batchSave`，按需 `group.create`、`pool.create` 和 `model.batchCreate` | 先排除重复，确认是否存在可恢复的归档记录。按分组和模型池落实译文 |
-| 路由 | `route.list`、`route.get`、`route.save`，`model.check` | 保留仍在用的绑定。检查实际可用协议和能力、直接转发设置、上游型号和路由版本 |
+| 路由 | `route.list`、`route.get`、`route.save`，`model.check` | 保留仍在用的绑定。检查实际可用协议和能力、主协议和已验证的额外直转接口、上游型号和路由版本 |
 | 价格 | `price.get`、`price.setPoolMultiplier`、`price.setModel`、`price.followPool` | 验证各能力和计费单位、上下文档位、缓存、跟随或单独调价、生效时间和未定价项。未获调价授权时只报告差异 |
 | 授权 | 平台用 `pool.get` 和 `pool.setAuthorization` | 按 `buyer_id` 和授权版本核对指定下级。复查现在生效和预约状态 |
 | 上架 | 指定零售空间用 `pool.get` 和 `pool.setListing` | 更换对应空间 Key 并重新核对 `system.info`。复查 `pool.check` 的可用数、异常和经营开关 |

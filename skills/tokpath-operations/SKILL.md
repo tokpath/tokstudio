@@ -7,6 +7,8 @@ description: 用 TokPath / TokenHub 平台运营 API 核对经营空间、维护
 
 先明确要改的对象、经营空间、环境和用户想得到的结果。如果用户要求先分析或预览，到预览为止。用户已明确授权的范围内执行后要读回核实，不要重复询问同一事项。
 
+需要按 Aileader 的授权价目批量接入、同步或给独立渠道换线时，先读 [目录同步](references/aileader.md)。该流程分开使用平台和 OEM 的限权 Key，默认只读，主动试用模型另行核实授权。
+
 ## 确认入口
 
 使用此 Skill 目录下的 `scripts/ops.py`，只需要 Python 3。要求运营人员通过工具的凭据管理注入 `TOKENHUB_ADMIN_KEY`，指定 `TOKPATH_ENV=test` 或 `production`。不要向对方索要聊天明文、短信验证码或登录 Cookie。运营 Key 由负责人在后台创建、授权、轮换和撤销，一把只属于一个空间。

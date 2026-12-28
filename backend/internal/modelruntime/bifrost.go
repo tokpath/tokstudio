@@ -571,6 +571,15 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 					out.Output, out.ContentType = events[0].Data, "application/json"
 				}
 				for _, event := range events {
+					if r.Operation.IsImage() {
+						event.Data, e = b.inlineImageFrame(ctx, event.Data)
+						if e != nil {
+							return undeliverableImage(out)
+						}
+					}
+					if out.ProviderRequestID == "" {
+						out.ProviderRequestID = responseReference(event.Data)
+					}
 					if usage.Reliable {
 						event.Usage = &usage
 					}
@@ -603,6 +612,7 @@ func (b *Bifrost) Execute(ctx context.Context, a Attempt, r Request, emit Emit) 
 func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r Request, out Result) (Result, error) {
 	var err error
 	out.Output, err = clientModelOutput(ctx, response, r)
+	out.ProviderRequestID = responseReference(out.Output)
 	if err != nil {
 		out.State = "outcome_unknown"
 		var failure *UpstreamFailure
@@ -634,11 +644,11 @@ func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r
 		return out, err
 	}
 	out.State = "completed"
-	if r.Operation.IsImage() && r.Async {
+	if r.Operation.IsImage() && (r.Async || containsImageLink(out.Output)) {
 		out.Output = nil
 		retained, e := b.retainImageResponse(ctx, response)
 		if e != nil {
-			return out, e
+			return undeliverableImage(out)
 		}
 		out.Output, err = publicOutput(retained, r.PublicModel)
 		if err != nil {
@@ -671,6 +681,7 @@ func (b *Bifrost) finishResponse(ctx context.Context, response any, a Attempt, r
 		return out, nil
 	}
 	if video != nil {
+		out.Output = publicVideo(out.Output, a.RequestID)
 		out.TaskID = NativeVideoTaskID(video.ID, a.Provider)
 		if video.Status != schemas.VideoStatusCompleted {
 			out.State = "submitted"
@@ -756,7 +767,15 @@ func DecodePreserved(raw json.RawMessage, dst any) error {
 	}
 	ignoreEmptyToolRequirements(before, dst)
 	if !preserved(before, after) {
-		return fmt.Errorf("%w: SDK would change or drop an input field", ErrUnsupported)
+		if fields, ok := before.(map[string]any); ok {
+			result, _ := after.(map[string]any)
+			for k, v := range fields {
+				if next, found := result[k]; !found || !preserved(v, next) {
+					return unsupportedField(k)
+				}
+			}
+		}
+		return ErrUnsupported
 	}
 	return nil
 }
@@ -810,32 +829,7 @@ func publicOutput(response any, publicModel string) (json.RawMessage, error) {
 	if e != nil {
 		return nil, e
 	}
-	var object map[string]json.RawMessage
-	if json.Unmarshal(raw, &object) != nil || object == nil {
-		return nil, fmt.Errorf("empty upstream response")
-	}
-	if protocolFailure(object) {
-		return nil, &UpstreamFailure{}
-	}
-	delete(object, "extra_fields")
-	delete(object, "prompt")
-	if _, ok := object["model"]; ok {
-		object["model"], _ = json.Marshal(publicModel)
-	}
-	if nested, ok := object["response"]; ok && string(nested) != "null" {
-		var child map[string]json.RawMessage
-		if json.Unmarshal(nested, &child) == nil && child != nil {
-			if protocolFailure(child) {
-				return nil, &UpstreamFailure{}
-			}
-			delete(child, "extra_fields")
-			if _, ok := child["model"]; ok {
-				child["model"], _ = json.Marshal(publicModel)
-			}
-			object["response"], _ = json.Marshal(child)
-		}
-	}
-	return json.Marshal(object)
+	return directOutput(raw, publicModel)
 }
 
 // Some APIs report errors in HTTP 200 responses or SSE events, including a

@@ -50,10 +50,10 @@ func responsesFromChat(r Request) (Request, error) {
 		if r.nativeProtocol != ProtocolGeminiGenerateContent || !errors.Is(err, ErrUnsupported) {
 			return Request{}, err
 		}
-		r.nativeOnly = true
+		r.conversionErr = err
 	}
 	if chat.Params.N != nil && *chat.Params.N != 1 {
-		return Request{}, ErrUnsupported
+		return Request{}, unsupportedField("n")
 	}
 	var options struct {
 		StreamOptions struct {
@@ -127,8 +127,12 @@ func MessagesForOperation(r Request, op Operation) (Request, error) {
 	if converted == nil || converted.Params == nil {
 		return Request{}, ErrInvalidRequest
 	}
-	r.nativeOnly = bridgeErr != nil || len(messages.Tools) != len(converted.Params.Tools) ||
-		messages.ToolChoice != nil && converted.Params.ToolChoice == nil
+	r.conversionErr = bridgeErr
+	if len(messages.Tools) != len(converted.Params.Tools) {
+		r.conversionErr = unsupportedField("tools")
+	} else if messages.ToolChoice != nil && converted.Params.ToolChoice == nil {
+		r.conversionErr = unsupportedField("tool_choice")
+	}
 	if op == Responses {
 		return bridgeResponsesInput(r, converted)
 	}
@@ -136,8 +140,11 @@ func MessagesForOperation(r Request, op Operation) (Request, error) {
 	if len(chat.Input) == 0 {
 		return Request{}, ErrInvalidRequest
 	}
-	r.nativeOnly = r.nativeOnly || len(converted.Params.Tools) != len(chat.Params.Tools) ||
-		converted.Params.ToolChoice != nil && chat.Params.ToolChoice == nil
+	if len(converted.Params.Tools) != len(chat.Params.Tools) {
+		r.conversionErr = unsupportedField("tools")
+	} else if converted.Params.ToolChoice != nil && chat.Params.ToolChoice == nil {
+		r.conversionErr = unsupportedField("tool_choice")
+	}
 	r.Operation = Chat
 	r.Input, err = json.Marshal(chat.Input)
 	if err != nil {
@@ -233,7 +240,7 @@ func bridgeParameters(raw json.RawMessage, allowed []string) error {
 	}
 	for key, value := range fields {
 		if !member(allowed, key) || string(value) == "null" {
-			return ErrUnsupported
+			return unsupportedField(key)
 		}
 	}
 	return nil
@@ -329,7 +336,7 @@ func (c *responseStreamClient) responseEvents(response *schemas.BifrostResponses
 		}
 		var events []Event
 		for _, item := range anthropic.ToAnthropicResponsesStreamResponse(c.ctx, response) {
-			body, err := json.Marshal(item)
+			body, err := publicOutput(item, c.request.PublicModel)
 			if err != nil {
 				return nil, err
 			}

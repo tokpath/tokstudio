@@ -1718,14 +1718,14 @@
     "limit mestilah integer antara 1 hingga 100.",
     "limit ต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 100"
   ],
-  "model 包含 id、forwarding、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。": [
-    "model 包含 id、forwarding、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。",
-    "Include id, forwarding, capability_mode and manual capabilities in model. Pass expected_version separately.",
-    "model に id、forwarding、capability_mode と手動の capabilities を含めます。expected_version は別に渡します。",
-    "В model передайте id, forwarding, capability_mode и выбранные capabilities. expected_version передаётся отдельно.",
-    "model में id, forwarding, capability_mode और चुनी capabilities दें। expected_version अलग से दें।",
-    "Sertakan id, forwarding, capability_mode dan capabilities manual dalam model. Hantar expected_version berasingan.",
-    "ใส่ id, forwarding, capability_mode และ capabilities ที่เลือกใน model ส่ง expected_version แยก"
+  "model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。": [
+    "model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。",
+    "Include id, capability_mode and manual capabilities in model. Pass expected_version separately.",
+    "model に id、capability_mode と手動の capabilities を含めます。expected_version は別に渡します。",
+    "В model передайте id, capability_mode и выбранные capabilities. expected_version передаётся отдельно.",
+    "model में id, capability_mode और चुनी capabilities दें। expected_version अलग से दें।",
+    "Sertakan id, capability_mode dan capabilities manual dalam model. Hantar expected_version berasingan.",
+    "ใส่ id, capability_mode และ capabilities ที่เลือกใน model ส่ง expected_version แยก"
   ],
   "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 补充模型参考价与计费单位。可分别设置自动同步间隔，失败时保留上次成功的数据。": [
     "models.dev 提供原厂模型、输入输出类型和公开价格。Bifrost 补充模型参考价与计费单位。可分别设置自动同步间隔，失败时保留上次成功的数据。",
@@ -2600,6 +2600,15 @@
     "Permintaan pembekal tamat masa",
     "คำขอไปยังผู้ให้บริการหมดเวลา"
   ],
+  "上游调用明细": [
+    "上游调用明细",
+    "Upstream attempts",
+    "上流への呼び出し",
+    "Попытки обращения к поставщику",
+    "अपस्ट्रीम कॉल का विवरण",
+    "Percubaan panggilan huluan",
+    "รายละเอียดคำขอไปยังผู้ให้บริการ"
+  ],
   "上游路由": [
     "上游路由",
     "Upstream route",
@@ -2608,6 +2617,15 @@
     "अपस्ट्रीम मार्ग",
     "Laluan huluan",
     "เส้นทางต้นทาง"
+  ],
+  "上游追踪编号": [
+    "上游追踪编号",
+    "Upstream trace ID",
+    "上流トレース ID",
+    "ID отслеживания поставщика",
+    "अपस्ट्रीम ट्रेस आईडी",
+    "ID jejak huluan",
+    "รหัสติดตามจากผู้ให้บริการ"
   ],
   "上移": [
     "上移",
@@ -3653,6 +3671,15 @@
     "Gunakan rangkaian {network} sahaja. Kod QR hanya mengandungi alamat. Semak amaun selepas mengimbas.",
     "ใช้เครือข่าย {network} เท่านั้น รหัส QR มีเฉพาะที่อยู่ โปรดตรวจสอบจำนวนเงินหลังสแกน"
   ],
+  "仅勾选同一地址和密钥已验证可用的其他接口。未勾选的跨协议请求由系统转换。": [
+    "仅勾选同一地址和密钥已验证可用的其他接口。未勾选的跨协议请求由系统转换。",
+    "Select only additional endpoints verified with this URL and key. Other cross-protocol requests use conversion.",
+    "この URL とキーで動作を確認済みの追加エンドポイントのみを選択してください。他のプロトコル間のリクエストは変換されます。",
+    "Выберите только дополнительные интерфейсы, проверенные с этим адресом и ключом. В остальных случаях система преобразует протокол.",
+    "केवल इसी यूआरएल और कुंजी से सत्यापित अतिरिक्त एंडपॉइंट चुनें। अन्य प्रोटोकॉल के अनुरोधों को सिस्टम बदलेगा।",
+    "Pilih hanya titik akhir tambahan yang telah disahkan dengan URL dan kunci ini. Permintaan lain yang berlainan protokol akan ditukar.",
+    "เลือกเฉพาะปลายทางเพิ่มเติมที่ทดสอบด้วย URL และคีย์นี้แล้ว ระบบจะแปลงคำขอข้ามโปรโตคอลอื่น ๆ"
+  ],
   "仅发站内信": [
     "仅发站内信",
     "In-app only",
@@ -4697,15 +4724,6 @@
     "Pindahkan komisen ke baki penggunaan atau selesaikan pengeluaran dahulu.",
     "โอนคอมมิชชันไปยังยอดเรียกใช้หรือถอนให้เสร็จก่อน"
   ],
-  "使用 Bifrost 在不同协议之间转换请求和响应。": [
-    "使用 Bifrost 在不同协议之间转换请求和响应。",
-    "Bifrost converts requests and responses between protocols.",
-    "Bifrost でプロトコル間のリクエストと応答を変換します。",
-    "Bifrost преобразует запросы и ответы между протоколами.",
-    "Bifrost अलग प्रोटोकॉल के बीच अनुरोध और जवाब बदलता है।",
-    "Bifrost menukar permintaan dan respons antara protokol.",
-    "ใช้ Bifrost แปลงคำขอและคำตอบระหว่างโพรโทคอล"
-  ],
   "使用 Casdoor 接受邀请": [
     "使用 Casdoor 接受邀请",
     "Accept invitation with Casdoor",
@@ -4759,6 +4777,15 @@
     "दूसरी आवाज़ इस्तेमाल करने के लिए अनुरोध के URL में ElevenLabs की आवाज़ की ID बदलें।",
     "Untuk menggunakan suara lain, gantikan ID suara ElevenLabs dalam URL permintaan.",
     "หากต้องการใช้เสียงอื่น ให้เปลี่ยน ID เสียงของ ElevenLabs ใน URL คำขอ"
+  ],
+  "使用协议适配器处理请求": [
+    "使用协议适配器处理请求",
+    "The request uses a protocol adapter.",
+    "プロトコルアダプターを使用します。",
+    "Запрос обрабатывается адаптером протокола.",
+    "अनुरोध को प्रोटोकॉल अडैप्टर से संसाधित किया गया।",
+    "Permintaan diproses melalui penyesuai protokol.",
+    "คำขอนี้ใช้ตัวแปลงโปรโตคอล"
   ],
   "使用同一商户的完整权限密钥。核验成功后自动登记签名回调并启用 MYR 收款，不改变提现币种。": [
     "使用同一商户的完整权限密钥。核验成功后自动登记签名回调并启用 MYR 收款，不改变提现币种。",
@@ -5560,15 +5587,6 @@
     "इस समय तक उपलब्ध ",
     "Tersedia sehingga ",
     "ใช้ได้ถึง "
-  ],
-  "保留请求协议与参数，只替换服务地址、模型名和认证信息。请确认供应商支持客户使用的接口。": [
-    "保留请求协议与参数，只替换服务地址、模型名和认证信息。请确认供应商支持客户使用的接口。",
-    "Preserves the request protocol and parameters. Only the endpoint, model name and credentials change. Check that the provider supports the client API.",
-    "リクエストのプロトコルとパラメーターを保ち、接続先、モデル名、認証情報だけを置換します。クライアントの API に供給元が対応していることを確認してください。",
-    "Протокол и параметры сохраняются. Меняются только адрес, имя модели и данные авторизации. Проверьте поддержку клиентского API у поставщика.",
-    "अनुरोध का प्रोटोकॉल और पैरामीटर बनाए रखता है। केवल पता, मॉडल नाम और प्रमाणीकरण बदलते हैं। प्रदाता का क्लाइंट API समर्थन जाँचें।",
-    "Protokol dan parameter permintaan dikekalkan. Hanya alamat, nama model dan pengesahan diganti. Pastikan pembekal menyokong API pelanggan.",
-    "คงโพรโทคอลและพารามิเตอร์ของคำขอ เปลี่ยนเฉพาะที่อยู่ ชื่อโมเดล และข้อมูลยืนยันตัวตน ตรวจว่าผู้ให้บริการรองรับ API ของลูกค้า"
   ],
   "修改初始密码": [
     "修改初始密码",
@@ -6784,6 +6802,15 @@
     "इनपुट और आउटपुट अलग सेट करें। दोहरा शुल्क लिए बिना प्रत्येक दिशा के लिए कुल टोकन या संयुक्त माध्यम उपयोग करें। मॉडल मूल्य निर्धारण में दरें सेट करें।",
     "Tetapkan input dan output secara berasingan. Gunakan token agregat atau gabungkan modaliti untuk setiap arah, tanpa caj berganda. Tetapkan kadar dalam harga model.",
     "ตั้งค่าการวัดอินพุตและเอาต์พุตแยกกัน ใช้โทเคนรวมหรือรวมประเภทสื่อสำหรับแต่ละทิศทางโดยไม่เรียกเก็บซ้ำ กำหนดอัตราที่หน้าราคาโมเดล"
+  ],
+  "分时单价": [
+    "分时单价",
+    "Time-based prices",
+    "時間帯別単価",
+    "Цены по времени",
+    "समय के अनुसार दरें",
+    "Harga mengikut waktu",
+    "ราคาตามช่วงเวลา"
   ],
   "分模型": [
     "分模型",
@@ -9745,6 +9772,15 @@
     "बंद करने की सूचना प्लेटफ़ॉर्म को दें",
     "Beritahu platform tentang penutupan",
     "แจ้งแพลตฟอร์มเรื่องการปิดกิจการ"
+  ],
+  "周一至周五按上海时间（UTC+8）和请求受理时刻计价。其余时段和周末使用基础单价。": [
+    "周一至周五按上海时间（UTC+8）和请求受理时刻计价。其余时段和周末使用基础单价。",
+    "Monday–Friday rates use the time the request is accepted in Shanghai (UTC+8). Base prices apply outside these hours and on weekends.",
+    "月～金はリクエスト受付時の上海時間（UTC+8）で計算します。時間外と土日は基本単価が適用されます。",
+    "С понедельника по пятницу тариф определяется по времени приёма запроса в Шанхае (UTC+8). В остальные часы и выходные действует базовая цена.",
+    "सोमवार से शुक्रवार को दर अनुरोध स्वीकार होने के शंघाई समय (UTC+8) पर तय होती है। बाकी समय और सप्ताहांत में मूल दर लागू होती है।",
+    "Isnin hingga Jumaat, harga ditentukan pada waktu permintaan diterima di Shanghai (UTC+8). Harga asas terpakai di luar waktu ini dan pada hujung minggu.",
+    "วันจันทร์ถึงศุกร์ใช้เวลาที่ระบบรับคำขอตามเวลาเซี่ยงไฮ้ (UTC+8) นอกช่วงเวลาดังกล่าวและวันหยุดสุดสัปดาห์ใช้ราคาพื้นฐาน"
   ],
   "周期": [
     "周期",
@@ -16450,6 +16486,15 @@
     "कैश की अवधि के अनुसार",
     "Mengikut tempoh cache",
     "ตามอายุแคช"
+  ],
+  "按计费分项统计": [
+    "按计费分项统计",
+    "By billing component",
+    "課金項目別",
+    "По статьям тарификации",
+    "बिलिंग घटक के अनुसार",
+    "Mengikut komponen bil",
+    "ตามรายการเรียกเก็บเงิน"
   ],
   "按请求受理时间查询": [
     "按请求受理时间查询",
@@ -25010,6 +25055,15 @@
     "Alih keluar peringkat konteks {index}",
     "นำขั้นราคาตามบริบท {index} ออก"
   ],
+  "移除分时单价": [
+    "移除分时单价",
+    "Remove time-based prices",
+    "時間帯別単価を削除",
+    "Убрать цены по времени",
+    "समय के अनुसार दरें हटाएँ",
+    "Buang harga mengikut waktu",
+    "ลบราคาตามช่วงเวลา"
+  ],
   "移除分辨率 {index}": [
     "移除分辨率 {index}",
     "Remove resolution {index}",
@@ -25666,6 +25720,15 @@
     "रूट ID",
     "ID laluan",
     "รหัสเส้นทาง"
+  ],
+  "线路可直接接收此请求": [
+    "线路可直接接收此请求",
+    "This endpoint accepts the original request.",
+    "この経路は元のリクエストを受け付けます。",
+    "Маршрут поддерживает исходный запрос.",
+    "यह मार्ग मूल अनुरोध स्वीकार करता है।",
+    "Laluan ini menerima permintaan asal.",
+    "เส้นทางนี้รองรับคำขอต้นฉบับ"
   ],
   "线路暂停，等待恢复": [
     "线路暂停，等待恢复",
@@ -27269,6 +27332,15 @@
     "Kaedah penetapan harga",
     "วิธีกำหนดราคา"
   ],
+  "计价条件": [
+    "计价条件",
+    "Price applies",
+    "適用条件",
+    "Условия тарифа",
+    "दर की शर्तें",
+    "Syarat harga",
+    "เงื่อนไขราคา"
+  ],
   "计价比例": [
     "计价比例",
     "Price as % of full rate",
@@ -27952,6 +28024,15 @@
     "इस मॉडल के लिए बिलिंग और कीमत में बदलाव पहले से निर्धारित है। पहले मौजूदा योजना को संपादित करें।",
     "Perubahan pengebilan dan harga sudah dijadualkan untuk model ini. Kemas kini jadual sedia ada dahulu.",
     "รุ่นนี้มีแผนเปลี่ยนแปลงการคิดค่าบริการและราคาอยู่แล้ว โปรดแก้ไขแผนเดิมก่อน"
+  ],
+  "该模型未开放此接口或无法保留请求中的部分参数。请核对模型支持的接口、流式选项和扩展参数。": [
+    "该模型未开放此接口或无法保留请求中的部分参数。请核对模型支持的接口、流式选项和扩展参数。",
+    "This model does not support this endpoint or cannot preserve some parameters. Check its supported endpoints, streaming options and extensions.",
+    "このモデルはこの API に対応していないか、一部のパラメータを保持できません。対応する API、ストリーミング設定と拡張パラメータを確認してください。",
+    "Модель не поддерживает этот интерфейс или не может сохранить часть параметров. Проверьте поддерживаемые интерфейсы, потоковый режим и расширения.",
+    "इस मॉडल में यह इंटरफ़ेस उपलब्ध नहीं है या कुछ पैरामीटर सुरक्षित नहीं रखे जा सकते। समर्थित इंटरफ़ेस, स्ट्रीमिंग विकल्प और अतिरिक्त पैरामीटर जाँचें।",
+    "Model ini tidak menyokong titik akhir ini atau sesetengah parameter tidak dapat dikekalkan. Semak titik akhir, pilihan penstriman dan parameter tambahan yang disokong.",
+    "โมเดลนี้ไม่รองรับปลายทางดังกล่าวหรือรักษาพารามิเตอร์บางตัวไว้ไม่ได้ โปรดตรวจสอบปลายทาง ตัวเลือกสตรีมและพารามิเตอร์เสริมที่รองรับ"
   ],
   "该请求尚无计量明细。": [
     "该请求尚无计量明细。",
@@ -30104,15 +30185,6 @@
     "Mengikut laluan aktif",
     "ตามเส้นทางที่เปิดใช้งาน"
   ],
-  "跟随模型池": [
-    "跟随模型池",
-    "Use pool setting",
-    "プール設定に従う",
-    "Как у пула",
-    "पूल सेटिंग अपनाएँ",
-    "Ikut tetapan kumpulan",
-    "ตามการตั้งค่าพูล"
-  ],
   "跟随池倍率": [
     "跟随池倍率",
     "Follow pool multiplier",
@@ -30194,6 +30266,15 @@
     "Butiran laluan",
     "รายละเอียดเส้นทาง"
   ],
+  "路由编号": [
+    "路由编号",
+    "Route ID",
+    "ルート ID",
+    "ID маршрута",
+    "मार्ग आईडी",
+    "ID laluan",
+    "รหัสเส้นทาง"
+  ],
   "路由配置": [
     "路由配置",
     "Route setup",
@@ -30256,15 +30337,6 @@
     "फ़ॉरवर्ड मोड",
     "Mod penerusan",
     "วิธีส่งต่อ"
-  ],
-  "转发方式随模型池设置更新。": [
-    "转发方式随模型池设置更新。",
-    "Changes to the pool’s forwarding setting apply to this model.",
-    "プールの転送設定の変更をこのモデルに適用します。",
-    "Модель наследует изменения режима пула.",
-    "पूल की फ़ॉरवर्ड सेटिंग बदलने पर यह मॉडल भी बदलेगा।",
-    "Model ini mengikut perubahan tetapan penerusan kumpulan.",
-    "วิธีส่งต่อจะเปลี่ยนตามการตั้งค่าพูล"
   ],
   "轮换": [
     "轮换",
@@ -33505,6 +33577,15 @@
     "अतिरिक्त अनुमतियाँ (वैकल्पिक)",
     "Kebenaran tambahan (pilihan)",
     "สิทธิ์เพิ่มเติม (ไม่บังคับ)"
+  ],
+  "额外直转接口": [
+    "额外直转接口",
+    "Additional native endpoints",
+    "追加のネイティブエンドポイント",
+    "Дополнительные прямые интерфейсы",
+    "अतिरिक्त सीधे एंडपॉइंट",
+    "Titik akhir langsung tambahan",
+    "ปลายทางที่ส่งผ่านโดยตรงเพิ่มเติม"
   ],
   "额度来源": [
     "额度来源",

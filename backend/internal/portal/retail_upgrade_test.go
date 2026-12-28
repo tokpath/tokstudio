@@ -110,7 +110,7 @@ func TestUpgradeRollsBackBeforeRetiringCredentialsAndReplaysExactlyOnce(t *testi
 	check("SELECT count(*)=1 AND min(id)='keep' FROM tokenhub_upstreams")
 	check("SELECT count(*)=1 AND min(id)='keep' FROM tokenhub_supplier_models")
 	check("SELECT count(*)=1 FROM tokenhub_route_policies WHERE strategy='priority' AND version=3")
-	check("SELECT count(*)=2 FROM tokenhub_public_models m JOIN tokenhub_model_pools p ON m.pool_id=p.id WHERE p.forwarding='direct'")
+	check("SELECT count(*)=2 FROM tokenhub_public_models m JOIN tokenhub_model_pools p ON m.pool_id=p.id WHERE p.forwarding='auto'")
 	check("SELECT count(*)=1 FROM organization_operators WHERE kind='oem'")
 	check("SELECT count(*)=1 FROM tokenhub_model_pool_listings l JOIN atg_cutover a ON a.operator_id::text=l.operator_id WHERE l.enabled")
 }

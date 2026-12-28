@@ -78,8 +78,13 @@ func TestPostgresRoutingCapacityCircuitRecoveryAndLateObservation(t *testing.T) 
 	if e != nil {
 		t.Fatal(e)
 	}
-	if view.Health[0].Circuit != "open" || view.Health[0].UnknownUsage != 2 {
-		t.Fatalf("duplicate counted: %+v", view.Health)
+	if view.Health[0].Circuit != "closed" || view.Health[0].UnknownUsage != 2 || view.Health[0].Failures != 0 {
+		t.Fatalf("missing usage disabled service: %+v", view.Health)
+	}
+	for _, id := range ids[3:6] {
+		if e = c.ObserveRoute(ctx, id, modelruntime.Result{State: "failed", ProviderError: true}); e != nil {
+			t.Fatal(e)
+		}
 	}
 	if e = c.ClaimRoute(ctx, u.ID, "too-early", "request", time.Now().Add(time.Minute)); !errors.Is(e, ErrRouteUnavailable) {
 		t.Fatalf("cooldown bypass: %v", e)
@@ -92,7 +97,7 @@ func TestPostgresRoutingCapacityCircuitRecoveryAndLateObservation(t *testing.T) 
 	if view.Health[0].Circuit != "open" {
 		t.Fatal("late success reset circuit")
 	}
-	for _, id := range ids[3:] {
+	for _, id := range ids[6:] {
 		if e = c.ObserveRoute(ctx, id, modelruntime.Result{State: "not_dispatched"}); e != nil {
 			t.Fatal(e)
 		}
@@ -124,7 +129,7 @@ func TestPostgresRoutingCapacityCircuitRecoveryAndLateObservation(t *testing.T) 
 		t.Fatal("verified recovery failed")
 	}
 	var evidence int64
-	if e = c.DB.Table("tokenhub_route_events").Where("kind='attempt_observed'").Count(&evidence).Error; e != nil || evidence != 4 {
+	if e = c.DB.Table("tokenhub_route_events").Where("kind='attempt_observed'").Count(&evidence).Error; e != nil || evidence != 6 {
 		t.Fatal("failure and recovery probe evidence was lost", evidence, e)
 	}
 	if e = c.DB.Exec("DELETE FROM tokenhub_route_events").Error; e == nil {

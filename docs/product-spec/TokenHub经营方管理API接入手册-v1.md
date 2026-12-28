@@ -165,6 +165,8 @@ curl -sS -X POST "$TOKENHUB_ORIGIN/api/partner/v1" \
 | `items[]` | object | 每项含公开调用标识 `model_id`、展示名 `name`，以及该模型实际可用的入口数组 `capabilities`。 |
 | `next_cursor` | string 或 null | 下一页游标。 |
 
+**选择调用接口。** 按返回的操作、路径及流式标记选择客户端入口，平台自动适配可用线路。管理 API 只查目录，不会产生推理费用。客户用绑定目标池的模型 Key 查询 `GET /v1/models?view=detail` 可核对该 Key 的实际范围和服务价。单价已含倍率。`prices[].workday_windows` 如有值，按 UTC+8 周一至周五受理时刻使用对应分项价，含开始、不含结束，不随节假日调休调整。其余时间使用基础价。上下文分档按 `context_tiers` 的严格大于条件选择。
+
 **如何使用 `capabilities[]`。** 请求体的 `method: "model.list"` 用来查询目录。返回值中的 `method` 和 `path` 则告诉客户，此后使用模型 Key 发起推理时应访问哪个地址。推理地址由 `api_origin` 和 `path` 拼成，再附上 `query` 中的查询参数。
 
 | 入口字段 | 含义 |

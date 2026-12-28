@@ -30,6 +30,7 @@ func (s CommerceCatalog) canAddResolution(ctx context.Context, actor string) boo
 // EstimateCharge conservatively reserves the most expensive price available
 // within the estimated input context. Input estimates can overstate usage.
 func (p ResolvedPrice) EstimateCharge(billing *modelruntime.BillingProfile, quantities map[string]string) (*big.Rat, error) {
+	p = p.pinWindow()
 	tiered := len(p.ContextTiers) > 0
 	maximum, err := p.withContextRates(nil).estimateCharge(billing, quantities, tiered)
 	if err != nil || len(p.ContextTiers) == 0 {
@@ -398,6 +399,13 @@ func (s CommerceCatalog) preparePendingBillingPrice(ctx context.Context, actor s
 		price.Rule.Components = append(price.Rule.Components, component)
 		provided[component.Key] = true
 		carried[component.Key] = true
+	}
+	for _, win := range previous.WorkdayWindows {
+		for key := range win.Rates {
+			if carried[key] {
+				return ErrInvalidInput
+			}
+		}
 	}
 	return carryContextPrices(&price.Rule, previous.ContextTiers, carried, factor)
 }

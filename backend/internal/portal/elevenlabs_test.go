@@ -64,7 +64,7 @@ func TestPostgresElevenLabsSpeechSharesAuthorizationAndUsage(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		dispatch := dispatches.Add(1)
 		target := path
-		if dispatch == 1 {
+		if dispatch == 2 {
 			target += "?output_format=mp3_44100_128"
 		}
 		if r.Method != http.MethodPost || r.URL.RequestURI() != target ||
@@ -166,14 +166,7 @@ func TestPostgresElevenLabsSpeechSharesAuthorizationAndUsage(t *testing.T) {
 		t.Fatalf("speech did not settle through the public model: %+v", row)
 	}
 	extension := strings.TrimSuffix(payload, "}") + `,"voice_settings":{"stability":0.5}}`
-	status, _, body = call(path, "", extension, "unsupported-standard", "xi-api-key")
-	if status != 400 || dispatches.Load() != 1 {
-		t.Fatalf("should not drop voice settings %d %s", status, body)
-	}
-	if err := f.a.DB.Exec("UPDATE tokenhub_model_pools SET forwarding='direct'").Error; err != nil {
-		t.Fatal(err)
-	}
-	status, _, body = call(path, "", extension, "voice-options", "xi-api-key")
+	status, _, body = call(path+"?output_format=mp3_44100_128", "", extension, "voice-options", "xi-api-key")
 	if status != 200 || body != audio {
 		t.Fatalf("direct speech: %d %s", status, body)
 	}

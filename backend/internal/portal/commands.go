@@ -274,7 +274,7 @@ func (a *Application) catalogResource(c *gin.Context, op organization.Operator, 
 		openColumn := col("enabled", "开放模型", "boolean")
 		openColumn["help"] = "在列表里打开后，客户才能调用。没有配置路由时不能打开。"
 		p["columns"] = []gin.H{col("call_name", "公开模型标识", "text"), col("capabilities", "能力", "text"), openColumn}
-		p["operations"] = []operation{{Name: "save", Label: "添加公开模型", Method: "POST", Path: base, Description: "对客户开放的能力默认跟随启用的路由。需要时可手动选择能力，或切回跟随路由。计费模板和 ATG 价格在「模型与定价」设置。", Fields: []field{jsonField("model 包含 id、forwarding、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。")}}}
+		p["operations"] = []operation{{Name: "save", Label: "添加公开模型", Method: "POST", Path: base, Description: "对客户开放的能力默认跟随启用的路由。需要时可手动选择能力，或切回跟随路由。计费模板和 ATG 价格在「模型与定价」设置。", Fields: []field{jsonField("model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。")}}}
 	case "providers":
 		rows, models, e := a.Catalog.AdminSupplierListing(ctx, op.ID)
 		if e != nil {
@@ -495,13 +495,18 @@ func (a *Application) catalogCommand(ctx context.Context, tx *gorm.DB, op organi
 		}
 		if json.Unmarshal(raw, &supplier) == nil && supplier.Model.CredentialID != "" {
 			model := supplier.Model.SupplierModel
-			if supplier.Model.KeepBaseURL && model.BaseURL == "" && supplier.Expected > 0 {
+			if supplier.Expected > 0 && (supplier.Model.KeepBaseURL && model.BaseURL == "" || model.NativeProtocols == nil) {
 				current, err := cat.SupplierModel(ctx, model.ID)
 				if err != nil {
 					return nil, err
 				}
 				if model.CredentialID == current.CredentialID && model.Provider == current.Provider {
-					model.BaseURL = current.BaseURL
+					if supplier.Model.KeepBaseURL && model.BaseURL == "" {
+						model.BaseURL = current.BaseURL
+					}
+					if model.NativeProtocols == nil && current.Model == model.Model && current.BaseURL == model.BaseURL {
+						model.NativeProtocols = current.NativeProtocols
+					}
 				}
 			}
 			e := cat.SaveSupplierModel(ctx, op.ID, model, supplier.Expected)

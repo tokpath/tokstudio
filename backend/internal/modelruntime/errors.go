@@ -5,6 +5,33 @@ import (
 	"errors"
 )
 
+// Keep the diagnostic separate from Error(): request values and arbitrary
+// nested schema property names must never reach logs or public errors.
+type unsupportedParameter string
+
+func (unsupportedParameter) Error() string { return ErrUnsupported.Error() }
+func (unsupportedParameter) Unwrap() error { return ErrUnsupported }
+
+func UnsupportedParameterName(err error) string {
+	var parameter unsupportedParameter
+	if errors.As(err, &parameter) {
+		return string(parameter)
+	}
+	return ""
+}
+
+func unsupportedField(name string) error {
+	if name == "" || len(name) > 48 {
+		return ErrUnsupported
+	}
+	for _, c := range name {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_') {
+			return ErrUnsupported
+		}
+	}
+	return unsupportedParameter(name)
+}
+
 // UpstreamFailure deliberately cannot hold supplier-controlled text. Keeping
 // only a status makes Error(), logs and wrapped errors safe by construction.
 type UpstreamFailure struct {

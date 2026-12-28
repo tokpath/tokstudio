@@ -15,12 +15,13 @@ import (
 )
 
 type supplierModelBatchRow struct {
-	Model             string   `json:"model"`
-	Adapter           string   `json:"adapter"`
-	Operations        []string `json:"operations"`
-	Streaming         []string `json:"streaming_operations"`
-	ReferenceProvider string   `json:"reference_provider"`
-	ReferenceModel    string   `json:"reference_model"`
+	NativeProtocols   []modelruntime.NativeProtocol `json:"native_protocols"`
+	Model             string                        `json:"model"`
+	Adapter           string                        `json:"adapter"`
+	Operations        []string                      `json:"operations"`
+	Streaming         []string                      `json:"streaming_operations"`
+	ReferenceProvider string                        `json:"reference_provider"`
+	ReferenceModel    string                        `json:"reference_model"`
 }
 
 type supplierModelBatchInput struct {
@@ -83,6 +84,10 @@ func (a *Application) saveSupplierModelBatch(c *gin.Context) {
 func prepareSupplierBatchModel(ctx context.Context, pricing *modelpricing.Service, row supplierModelBatchRow) (catalog.SupplierModel, error) {
 	var model catalog.SupplierModel
 	model.Provider = strings.TrimSpace(row.Adapter)
+	model.NativeProtocols = row.NativeProtocols
+	if !modelruntime.ValidNativeProtocols(row.NativeProtocols) {
+		return model, catalog.ErrInvalidInput
+	}
 	row.ReferenceProvider, row.ReferenceModel = strings.TrimSpace(row.ReferenceProvider), strings.TrimSpace(row.ReferenceModel)
 	if (row.ReferenceProvider == "") != (row.ReferenceModel == "") {
 		return model, catalog.ErrInvalidInput

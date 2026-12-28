@@ -17,7 +17,7 @@ async function submit(page:Page, panel:Locator, label:string, path:string, inspe
   return data;
 }
 
-test("platform creates a grouped direct pool and changes multimodal rates once for all operators",async({page},info)=>{
+test("platform creates a grouped pool with automatic forwarding and changes multimodal rates once for all operators",async({page},info)=>{
   test.setTimeout(100_000);page.setDefaultTimeout(10000);
   const f=JSON.parse(readFileSync(fixturePath!,"utf8")), base=`/api/v1/operators/${f.operator_id}`;
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
@@ -33,7 +33,7 @@ test("platform creates a grouped direct pool and changes multimodal rates once f
   // An unlisted pool can receive its initial billing template immediately.
   const poolName = `定价验收 ${model}`;
   const session = await (await page.request.get("/api/v1/auth/me")).json();
-  const createdPool = await page.request.post(`${base}/model-pools`, { headers: { "X-CSRF-Token": session.csrf_token, "Idempotency-Key": randomUUID() }, data: { name: poolName,group_name:"图文验收",forwarding:"direct" } });
+  const createdPool = await page.request.post(`${base}/model-pools`, { headers: { "X-CSRF-Token": session.csrf_token, "Idempotency-Key": randomUUID() }, data: { name: poolName,group_name:"图文验收" } });
   expect(createdPool.ok()).toBe(true);
   await page.reload();
   const modelID = await addPublicDraft(page, base, model, poolName, (await createdPool.json()).id);

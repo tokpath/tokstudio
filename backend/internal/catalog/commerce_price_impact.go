@@ -69,6 +69,23 @@ func priceTerms(model PublicModel, price ResolvedPrice, components []PublicPrice
 	if err != nil {
 		return nil, err
 	}
+	for _, win := range price.WorkdayWindows {
+		variant := price.withContextRates(win.Rates)
+		variant.WorkdayWindows = nil
+		items, e := publicPriceComponents(model, variant)
+		if e != nil {
+			return nil, e
+		}
+		values, e := flatPriceTerms(model, variant, items)
+		if e != nil {
+			return nil, e
+		}
+		for k, v := range values {
+			if terms[k] != v {
+				terms["weekday:"+win.Start+"-"+win.End+"|"+k] = v
+			}
+		}
+	}
 	previous := terms
 	for _, threshold := range contextPriceThresholds(price.ContextTiers) {
 		contextPrice := price.aboveContextThreshold(threshold)

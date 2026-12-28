@@ -308,7 +308,7 @@ func TestPostgresGeminiNativeTextSharesAuthorizationAndUsage(t *testing.T) {
 		{"/v1beta/models/some-other-model:generateContent", "", geminiTextFixture, "PERMISSION_DENIED", true, 403},
 		{base + ":embedContent", "", geminiTextFixture, "NOT_FOUND", true, 404},
 		{base + ":streamGenerateContent", "", geminiTextFixture, "INVALID_ARGUMENT", true, 400},
-		{generate, "", `{"contents":[{"parts":[{"text":"Question"}]}],"generationConfig":{"topK":5}}`, "INVALID_ARGUMENT", true, 400},
+		{generate, "", `{"contents":[{"parts":[{"text":"Question"}]}],"cachedContent":"cachedContents/other"}`, "INVALID_ARGUMENT", true, 400},
 	} {
 		status, _, body := call(tc.path, tc.payload, uuid.NewString(), tc.host, tc.key)
 		assertGeminiError(t, status, tc.status, body, tc.wantStatus)
@@ -408,9 +408,6 @@ func TestPostgresGeminiNativeTextSharesAuthorizationAndUsage(t *testing.T) {
 		if row.Source != usage.SourceAPI || row.ModelID != model || row.Status != "completed" || row.ChargedATG.String() != "0.011" {
 			t.Fatalf("native request bypassed shared settlement: %+v", row)
 		}
-	}
-	if err := f.a.DB.Exec("UPDATE tokenhub_model_pools SET forwarding='direct'").Error; err != nil {
-		t.Fatal(err)
 	}
 	for _, path := range []string{generate, stream} {
 		status, headers, body := call(path, extension, uuid.NewString(), "", true)

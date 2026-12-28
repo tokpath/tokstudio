@@ -222,3 +222,15 @@ it("finds native protocols from the public catalog and switches to their support
   expect(Array.from(protocol.options, option => option.value)).toEqual(["openai"]);
   expect(screen.getByText(/from urllib.request import/).textContent).toContain('"model": "claude-named-legacy"');
 });
+
+it("shows standard and both Shanghai weekday rates without a click", () => {
+  show(<ModelCatalog models={[{ ...models[0], prices: [
+    {component:"input",amount_atg:"302",unit:"token",per:"1000000",workday_windows:[
+      {start:"09:00",end:"12:00",amount_atg:"604"}, {start:"14:00",end:"18:00",amount_atg:"604"}
+    ]},
+  ] }]} />);
+  expect(screen.getByText("09:00–12:00")).toBeTruthy();
+  expect(screen.getByText("14:00–18:00")).toBeTruthy();
+  expect(screen.getByText(/周一至周五按上海时间/)).toBeTruthy();
+  expect(screen.getAllByText("604").length).toBe(2);
+});

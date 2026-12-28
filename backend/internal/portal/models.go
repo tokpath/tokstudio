@@ -117,6 +117,9 @@ func (a *Application) executeModel(op modelruntime.Operation, async bool) gin.Ha
 			return
 		}
 		input, e := modelruntime.DecodeProtocol(uuid.NewString(), op, raw)
+		if e == nil && op == modelruntime.Messages {
+			e = input.SetAnthropicHeaders(c.GetHeader("Anthropic-Version"), strings.Join(c.Request.Header.Values("Anthropic-Beta"), ","))
+		}
 		if value, ok := c.Get("model_upload"); e == nil && ok {
 			input.SetMultipart(c.GetHeader("Content-Type"), value.([]byte))
 		}

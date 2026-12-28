@@ -210,6 +210,14 @@ func (a *Application) platformRequestsResource(c *gin.Context, op organization.O
 	canCorrect := a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, "payments.manage") == nil
 	for _, r := range rows {
 		row := entity(r.ID, r.Status, 0, r)
+		if c.Query("record") == r.ID && op.ID == a.Installation.OperatorID && a.Organization.RequirePermission(c.Request.Context(), nil, actor, op.ID, "catalog.manage") == nil {
+			attempts, err := a.Usage.TechnicalAttempts(c.Request.Context(), r.ID, r.AcceptedAt)
+			if err != nil {
+				handleError(c, err)
+				return
+			}
+			row["values"].(gin.H)["attempts"] = attempts
+		}
 		row["allowed_actions"] = []string{}
 		if canCorrect && r.OperatorID == op.ID && (r.Status == "completed" || r.Status == "failed") && r.ActualATG.Cmp(r.CorrectedATG) > 0 {
 			row["allowed_actions"] = []string{"correct_charge"}

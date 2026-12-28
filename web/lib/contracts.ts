@@ -73,7 +73,9 @@ export const CreditsSchema = z.object({
 });
 const ContextPriceAmount = z.object({ above_input_tokens: z.number().int().positive(), amount_atg: Decimal });
 export type ContextPriceAmount = z.infer<typeof ContextPriceAmount>;
-const PublicModelPrice=z.object({component:z.string(),label:z.string().optional(),per:z.string().optional(),amount_atg:Decimal,unit:z.string(),context_tiers:z.array(ContextPriceAmount).optional()});
+const WorkdayPriceAmount=z.object({start:z.string(),end:z.string(),amount_atg:Decimal,multiplier:z.string().optional()});
+export type WorkdayPriceAmount=z.infer<typeof WorkdayPriceAmount>;
+const PublicModelPrice=z.object({component:z.string(),label:z.string().optional(),per:z.string().optional(),amount_atg:Decimal,unit:z.string(),context_tiers:z.array(ContextPriceAmount).optional(),workday_windows:z.array(WorkdayPriceAmount).optional()});
 export const ModelSchema = z.object({
   id: ID, name: z.string(), pool_id:ID.optional(), capabilities: z.array(z.string()),
   native_protocols: z.record(z.string(), z.array(z.string())).optional(),

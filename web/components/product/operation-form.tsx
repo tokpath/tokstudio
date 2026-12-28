@@ -338,7 +338,7 @@ function ConfigurationReview({ value }: { value: string }) {
   if (price) {
     const rule = (price.rule || {}) as Record<string, JSONValue>;
     const components = (Array.isArray(rule.components) ? rule.components : []) as Record<string, JSONValue>[];
-    return <div className="space-y-3 text-sm text-ink-secondary"><p className="font-medium text-ink">{t("统一调用价")} · {price.layer === "promotion" ? t("限时促销") : t("常规价格")}</p><PriceRates components={components} contextTiers={rule.context_tiers} /><p className="text-xs leading-6">{t("价格按请求受理时固定。已受理请求保留原价格。")}</p></div>;
+    return <div className="space-y-3 text-sm text-ink-secondary"><p className="font-medium text-ink">{t("统一调用价")} · {price.layer === "promotion" ? t("限时促销") : t("常规价格")}</p><PriceRates components={components} contextTiers={rule.context_tiers} workdayWindows={rule.workday_windows} /><p className="text-xs leading-6">{t("价格按请求受理时固定。已受理请求保留原价格。")}</p></div>;
   }
   return <p className="text-sm text-ink-secondary">{t("已填写业务配置，请核对上方条款与实际依据。")}</p>;
 }

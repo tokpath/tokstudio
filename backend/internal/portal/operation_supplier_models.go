@@ -174,7 +174,7 @@ func (o *operationCall) saveSupplierModel() (gin.H, error) {
 		return nil, opInvalid("model")
 	}
 	if p.str("view") == "candidates" {
-		if p.has("supplier_model_id") || p.has("enabled") || p.has("reference_model") || v.Provider != conn.Adapter {
+		if p.has("supplier_model_id") || p.has("native_protocols") || p.has("enabled") || p.has("reference_model") || v.Provider != conn.Adapter {
 			return nil, opInvalid("view")
 		}
 		if e = checkOpVersion(p, int64(conn.Revision)); e != nil {
@@ -212,6 +212,9 @@ func (o *operationCall) saveSupplierModel() (gin.H, error) {
 		}
 		v.ID = old.ID
 		v.Enabled = old.Enabled
+		if !p.has("native_protocols") && v.Provider == old.Provider && v.CredentialID == old.CredentialID && v.Model == old.Model {
+			v.NativeProtocols = old.NativeProtocols
+		}
 	} else {
 		if p.has("supplier_model_id") {
 			return nil, opInvalid("supplier_model_id")

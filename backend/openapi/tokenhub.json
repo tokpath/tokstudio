@@ -23798,7 +23798,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Direct forwarding preserves the request payload except model and connection settings. Standard forwarding uses Bifrost for supported protocol translation. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Matching protocols preserve the payload apart from model and connection settings. Bifrost translates compatible requests automatically. Unsupported conversions fail before dispatch. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing uses reported counters, confirmed deliveries or a partial estimate for successful responses. Failure without usage releases the hold. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/responses": {
@@ -23957,7 +23957,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Direct forwarding preserves the request payload except model and connection settings. Standard forwarding uses Bifrost for supported protocol translation. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Matching protocols preserve the payload apart from model and connection settings. Bifrost translates compatible requests automatically. Unsupported conversions fail before dispatch. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing uses reported counters, confirmed deliveries or a partial estimate for successful responses. Failure without usage releases the hold. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       },
       "get": {
         "operationId": "get__v1_responses",
@@ -24274,7 +24274,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Direct forwarding preserves the request payload except model and connection settings. Standard forwarding uses Bifrost for supported protocol translation. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Matching protocols preserve the payload apart from model and connection settings. Bifrost translates compatible requests automatically. Unsupported conversions fail before dispatch. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing uses reported counters, confirmed deliveries or a partial estimate for successful responses. Failure without usage releases the hold. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/images/generations": {
@@ -24449,7 +24449,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Direct forwarding preserves the request payload except model and connection settings. Standard forwarding uses Bifrost for supported protocol translation. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Matching protocols preserve the payload apart from model and connection settings. Bifrost translates compatible requests automatically. Unsupported conversions fail before dispatch. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing uses reported counters, confirmed deliveries or a partial estimate for successful responses. Failure without usage releases the hold. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/audio/speech": {
@@ -24619,7 +24619,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Direct forwarding preserves the request payload except model and connection settings. Standard forwarding uses Bifrost for supported protocol translation. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Matching protocols preserve the payload apart from model and connection settings. Bifrost translates compatible requests automatically. Unsupported conversions fail before dispatch. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing uses reported counters, confirmed deliveries or a partial estimate for successful responses. Failure without usage releases the hold. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/audio/transcriptions": {
@@ -24805,7 +24805,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Direct forwarding preserves the request payload except model and connection settings. Standard forwarding uses Bifrost for supported protocol translation. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Matching protocols preserve the payload apart from model and connection settings. Bifrost translates compatible requests automatically. Unsupported conversions fail before dispatch. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing uses reported counters, confirmed deliveries or a partial estimate for successful responses. Failure without usage releases the hold. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/videos": {
@@ -25043,7 +25043,7 @@
             }
           }
         },
-        "description": "OpenAI-shaped call for a capability this public model offers. Direct forwarding preserves the request payload except model and connection settings. Standard forwarding uses Bifrost for supported protocol translation. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing requires verified usage. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
+        "description": "OpenAI-shaped call for a capability this public model offers. Matching protocols preserve the payload apart from model and connection settings. Bifrost translates compatible requests automatically. Unsupported conversions fail before dispatch. Brand-bound Bearer API Key. Optional stable Idempotency-Key up to 150 characters: retrying identical content reuses one admitted request and charge; different content conflicts. No key means a new request. Billing uses reported counters, confirmed deliveries or a partial estimate for successful responses. Failure without usage releases the hold. Disconnecting stops response delivery. An admitted call continues until its usage is verified or the processing deadline is reached. Stream errors after headers are emitted as SSE error events. Temporary result retention is bounded."
       }
     },
     "/v1/messages": {
@@ -29419,6 +29419,32 @@
                                     },
                                     "unit": {
                                       "type": "string"
+                                    },
+                                    "workday_windows": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "start": {
+                                            "type": "string"
+                                          },
+                                          "end": {
+                                            "type": "string"
+                                          },
+                                          "multiplier": {
+                                            "$ref": "#/components/schemas/Decimal"
+                                          },
+                                          "amount_atg": {
+                                            "$ref": "#/components/schemas/Decimal"
+                                          }
+                                        },
+                                        "required": [
+                                          "start",
+                                          "end",
+                                          "amount_atg"
+                                        ],
+                                        "additionalProperties": false
+                                      }
                                     },
                                     "context_tiers": {
                                       "type": "array",
@@ -36892,9 +36918,12 @@
                   },
                   "forwarding": {
                     "enum": [
+                      "auto",
                       "direct",
                       "standard"
-                    ]
+                    ],
+                    "deprecated": true,
+                    "description": "Compatibility only. The effective policy is auto."
                   },
                   "expected_version": {
                     "type": "integer",
@@ -46470,6 +46499,33 @@
                     ],
                     "additionalProperties": true
                   }
+                },
+                "workday_windows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string"
+                      },
+                      "end": {
+                        "type": "string"
+                      },
+                      "amount_atg": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                      },
+                      "multiplier": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
@@ -46535,6 +46591,33 @@
                               },
                               "required": [
                                 "above_input_tokens",
+                                "amount_atg"
+                              ],
+                              "additionalProperties": true
+                            }
+                          },
+                          "workday_windows": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "start": {
+                                  "type": "string"
+                                },
+                                "end": {
+                                  "type": "string"
+                                },
+                                "amount_atg": {
+                                  "type": "string",
+                                  "pattern": "^(0|[1-9]\\d*)(\\.\\d{1,24})?$"
+                                },
+                                "multiplier": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "start",
+                                "end",
                                 "amount_atg"
                               ],
                               "additionalProperties": true
@@ -59198,10 +59281,13 @@
           },
           "forwarding": {
             "enum": [
+              "auto",
               "inherit",
               "direct",
               "standard"
-            ]
+            ],
+            "deprecated": true,
+            "description": "Compatibility only. Each eligible route uses automatic wire selection."
           },
           "capability_mode": {
             "enum": [
@@ -59321,6 +59407,19 @@
                   }
                 ]
               },
+              "native_protocols": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "openai_chat",
+                    "openai_responses",
+                    "anthropic_messages",
+                    "gemini_generate_content"
+                  ]
+                }
+              },
               "capabilities": {
                 "type": "array",
                 "items": {
@@ -59400,6 +59499,37 @@
               "additionalProperties": false
             },
             "description": "Omit a cache-write price component to leave it unpriced. A rate of 0 is an explicit price. Confirmed writes use the matching lifetime price when present. Unmatched writes use the unified price, the highest configured lifetime price for this meter, or its regular input price, in that order. When the write quantity cannot be confirmed, regular input pricing applies."
+          },
+          "workday_windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string"
+                },
+                "end": {
+                  "type": "string"
+                },
+                "multiplier": {
+                  "$ref": "#/components/schemas/Decimal"
+                },
+                "rates": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/Decimal"
+                  }
+                }
+              },
+              "required": [
+                "start",
+                "end",
+                "rates"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 8,
+            "description": "Monday to Friday UTC+8, ordered non-overlapping intervals [start,end). Absolute token rates. Mutually exclusive with context tiers."
           },
           "context_tiers": {
             "type": "array",
@@ -62515,6 +62645,32 @@
                 "unit": {
                   "type": "string"
                 },
+                "workday_windows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string"
+                      },
+                      "end": {
+                        "type": "string"
+                      },
+                      "amount_atg": {
+                        "type": "string"
+                      },
+                      "multiplier": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
                 "context_tiers": {
                   "type": "array",
                   "items": {
@@ -62669,6 +62825,32 @@
                 "unit": {
                   "type": "string"
                 },
+                "workday_windows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string"
+                      },
+                      "end": {
+                        "type": "string"
+                      },
+                      "amount_atg": {
+                        "type": "string"
+                      },
+                      "multiplier": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
                 "context_tiers": {
                   "type": "array",
                   "items": {
@@ -62746,6 +62928,7 @@
           "forwarding": {
             "type": "string",
             "enum": [
+              "auto",
               "direct",
               "standard"
             ]
@@ -62905,6 +63088,32 @@
                 },
                 "unit": {
                   "type": "string"
+                },
+                "workday_windows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string"
+                      },
+                      "end": {
+                        "type": "string"
+                      },
+                      "amount_atg": {
+                        "type": "string"
+                      },
+                      "multiplier": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
                 },
                 "context_tiers": {
                   "type": "array",
@@ -63085,6 +63294,32 @@
                 "unit": {
                   "type": "string"
                 },
+                "workday_windows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string"
+                      },
+                      "end": {
+                        "type": "string"
+                      },
+                      "amount_atg": {
+                        "type": "string"
+                      },
+                      "multiplier": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end",
+                      "amount_atg"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
                 "context_tiers": {
                   "type": "array",
                   "items": {
@@ -63162,6 +63397,7 @@
           "forwarding": {
             "type": "string",
             "enum": [
+              "auto",
               "direct",
               "standard"
             ]
@@ -67919,6 +68155,20 @@
                     ],
                     "description": "本次实际推理验证的结果。上游费用以供应商账单为准。"
                   }
+                },
+                "native_protocols": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "openai_chat",
+                      "openai_responses",
+                      "anthropic_messages",
+                      "gemini_generate_content"
+                    ]
+                  },
+                  "description": "已验证可原样接收的额外协议。仅配置明确支持的网关入口。空数组清除额外声明。"
                 }
               }
             },
@@ -68191,6 +68441,20 @@
                 "uniqueItems": true,
                 "minItems": 1,
                 "description": "本次允许影响的全部下游经营方 ID。省略表示按现有权限办理，空数组无效。含当前和已预约授权。"
+              },
+              "native_protocols": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "openai_chat",
+                    "openai_responses",
+                    "anthropic_messages",
+                    "gemini_generate_content"
+                  ]
+                },
+                "description": "已验证可原样接收的额外协议。仅配置明确支持的网关入口。空数组清除额外声明。"
               }
             },
             "additionalProperties": false
@@ -68441,6 +68705,20 @@
                     "reference_model": {
                       "type": "string",
                       "maxLength": 200
+                    },
+                    "native_protocols": {
+                      "type": "array",
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "openai_chat",
+                          "openai_responses",
+                          "anthropic_messages",
+                          "gemini_generate_content"
+                        ]
+                      },
+                      "description": "已验证可原样接收的额外协议。仅配置明确支持的网关入口。空数组清除额外声明。"
                     }
                   },
                   "additionalProperties": false
@@ -69703,7 +69981,11 @@
                   "type": "string"
                 },
                 "forwarding": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "auto"
+                  ],
+                  "description": "由实际请求和线路自动选择。"
                 },
                 "group_id": {
                   "type": "string",
@@ -69799,6 +70081,20 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "active_key_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "仅平台可见，当前绑定此池的启用 Key 数量，不代表每个 Key 都能访问全部模型。"
+                },
+                "next_multiplier": {
+                  "type": "string",
+                  "description": "预约生效的整池倍率。"
+                },
+                "next_effective_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "预约倍率生效时间。"
                 }
               }
             },
@@ -69997,7 +70293,11 @@
             "type": "string"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "group_aliases": {
             "type": "array",
@@ -70048,19 +70348,32 @@
             "items": {
               "type": "string"
             }
+          },
+          "active_key_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "仅平台可见，当前绑定此池的启用 Key 数量，不代表每个 Key 都能访问全部模型。"
+          },
+          "next_multiplier": {
+            "type": "string",
+            "description": "预约生效的整池倍率。"
+          },
+          "next_effective_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "预约倍率生效时间。"
           }
         },
         "additionalProperties": true
       },
       "OperationM041": {
         "title": "pool.create",
-        "description": "建立模型池并指定转发方式，可同时选择分组和填写简介。",
+        "description": "建立模型池，可选择分组和填写简介。转发方式按请求自动决定。",
         "examples": [
           {
             "method": "pool.create",
             "params": {
               "name": "demo",
-              "forwarding": "standard",
               "dry_run": true
             }
           }
@@ -70090,8 +70403,7 @@
           "params": {
             "type": "object",
             "required": [
-              "name",
-              "forwarding"
+              "name"
             ],
             "properties": {
               "name": {
@@ -70113,9 +70425,12 @@
               "forwarding": {
                 "type": "string",
                 "enum": [
+                  "auto",
+                  "direct",
                   "standard",
-                  "direct"
-                ]
+                  "inherit"
+                ],
+                "description": "兼容旧客户端，传入任意允许值均自动选路。新接入请省略。"
               },
               "dry_run": {
                 "type": "boolean",
@@ -70175,14 +70490,11 @@
             "type": "string",
             "description": "稳定的分组标识。"
           },
-          "inherited_model_count": {
-            "type": "integer"
-          },
-          "inherited_model_ids": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "forwarding": {
+            "type": "string",
+            "enum": [
+              "auto"
+            ]
           }
         },
         "additionalProperties": true,
@@ -70192,15 +70504,15 @@
       },
       "OperationM042": {
         "title": "pool.update",
-        "description": "修改池名、分组、简介或默认转发方式。模型独立设置优先。",
+        "description": "修改池名、分组和简介。",
         "examples": [
           {
             "method": "pool.update",
             "params": {
               "pool_id": "demo",
               "expected_version": 1,
-              "forwarding": "direct",
-              "dry_run": true
+              "dry_run": true,
+              "description": "Updated"
             }
           }
         ],
@@ -70264,9 +70576,12 @@
               "forwarding": {
                 "type": "string",
                 "enum": [
+                  "auto",
+                  "direct",
                   "standard",
-                  "direct"
-                ]
+                  "inherit"
+                ],
+                "description": "兼容旧客户端，传入任意允许值均自动选路。新接入请省略。"
               },
               "dry_run": {
                 "type": "boolean",
@@ -70320,11 +70635,6 @@
             "maximum": 9007199254740991,
             "description": "当前对象版本。变更前按目标方法的版本来源重新核对。"
           },
-          "inherited_model_count": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
           "operation_id": {
             "type": "string",
             "format": "uuid",
@@ -70362,11 +70672,11 @@
             "type": "string",
             "description": "稳定的分组标识。"
           },
-          "inherited_model_ids": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "forwarding": {
+            "type": "string",
+            "enum": [
+              "auto"
+            ]
           }
         },
         "additionalProperties": true,
@@ -71269,10 +71579,17 @@
                 },
                 "effective_forwarding": {
                   "type": "string",
-                  "description": "应用模型和池设置后的实际转发方式。"
+                  "enum": [
+                    "auto"
+                  ],
+                  "description": "由实际请求和线路自动选择。"
                 },
                 "forwarding": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "auto"
+                  ],
+                  "description": "由实际请求和线路自动选择。"
                 },
                 "issues": {
                   "type": "array",
@@ -71478,10 +71795,17 @@
           },
           "effective_forwarding": {
             "type": "string",
-            "description": "应用模型和池设置后的实际转发方式。"
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "issues": {
             "type": "array",
@@ -71687,15 +72011,15 @@
       },
       "OperationM050": {
         "title": "model.update",
-        "description": "调整转发方式、参考模型或对客户开放的能力。能力可跟随路由或手工设置。",
+        "description": "修改参考模型或对客户开放的能力。能力可跟随路由或手工设置。",
         "examples": [
           {
             "method": "model.update",
             "params": {
               "model_id": "demo",
               "expected_version": 1,
-              "forwarding": "inherit",
-              "dry_run": true
+              "dry_run": true,
+              "capability_mode": "route"
             }
           }
         ],
@@ -71749,10 +72073,12 @@
               "forwarding": {
                 "type": "string",
                 "enum": [
-                  "inherit",
+                  "auto",
                   "direct",
-                  "standard"
-                ]
+                  "standard",
+                  "inherit"
+                ],
+                "description": "兼容旧客户端，传入任意允许值均自动选路。新接入请省略。"
               },
               "capability_mode": {
                 "type": "string",
@@ -71954,10 +72280,17 @@
           },
           "effective_forwarding": {
             "type": "string",
-            "description": "应用模型和池设置后的实际转发方式。"
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "issues": {
             "type": "array",
@@ -72223,10 +72556,17 @@
           },
           "effective_forwarding": {
             "type": "string",
-            "description": "应用模型和池设置后的实际转发方式。"
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "issues": {
             "type": "array",
@@ -72484,10 +72824,17 @@
           },
           "effective_forwarding": {
             "type": "string",
-            "description": "应用模型和池设置后的实际转发方式。"
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "issues": {
             "type": "array",
@@ -72748,10 +73095,17 @@
           },
           "effective_forwarding": {
             "type": "string",
-            "description": "应用模型和池设置后的实际转发方式。"
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "issues": {
             "type": "array",
@@ -72792,7 +73146,7 @@
       },
       "OperationM054": {
         "title": "route.list",
-        "description": "按模型或池列出路由及生效的转发方式。",
+        "description": "按模型或池列出可用路由。转发方式由请求入口和线路协议自动决定。",
         "examples": [
           {
             "method": "route.list",
@@ -72927,10 +73281,17 @@
                 },
                 "effective_forwarding": {
                   "type": "string",
-                  "description": "应用模型和池设置后的实际转发方式。"
+                  "enum": [
+                    "auto"
+                  ],
+                  "description": "由实际请求和线路自动选择。"
                 },
                 "forwarding": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "auto"
+                  ],
+                  "description": "由实际请求和线路自动选择。"
                 },
                 "issues": {
                   "type": "array",
@@ -73088,8 +73449,10 @@
           },
           "effective_forwarding": {
             "type": "string",
-            "maxLength": 4096,
-            "description": "应用模型和池设置后的实际转发方式。"
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "group_id": {
             "type": "string",
@@ -73149,7 +73512,11 @@
             "description": "按能力给出 operation、ready 和未就绪原因 issue。"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "issues": {
             "type": "array",
@@ -73315,6 +73682,12 @@
                 "uniqueItems": true,
                 "minItems": 1,
                 "description": "本次允许影响的全部下游经营方 ID。省略表示按现有权限办理，空数组无效。含当前和已预约授权。"
+              },
+              "keep_price_version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "可选，取自 price.get.price_version。只调整路由并跳过自动重算，价格、模板、已计价能力或版本变化时整笔拒绝。初次配置不填。"
               }
             },
             "additionalProperties": false
@@ -73359,8 +73732,10 @@
           },
           "effective_forwarding": {
             "type": "string",
-            "maxLength": 4096,
-            "description": "应用模型和池设置后的实际转发方式。"
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "price_status": {
             "type": "string",
@@ -73458,7 +73833,11 @@
             "description": "按能力给出 operation、ready 和未就绪原因 issue。"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "issues": {
             "type": "array",
@@ -73655,10 +74034,17 @@
           },
           "effective_forwarding": {
             "type": "string",
-            "description": "应用模型和池设置后的实际转发方式。"
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "listing_enabled": {
             "type": "boolean",
@@ -73835,7 +74221,11 @@
             "type": "string"
           },
           "forwarding": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "auto"
+            ],
+            "description": "由实际请求和线路自动选择。"
           },
           "group_id": {
             "type": "string",
@@ -73898,6 +74288,20 @@
           "verification": {
             "type": "string",
             "description": "not_probed 表示仅做配置检查，未调用上游。"
+          },
+          "active_key_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "仅平台可见，池当前启用 Key 总数。"
+          },
+          "next_multiplier": {
+            "type": "string",
+            "description": "预约倍率。"
+          },
+          "next_effective_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "预约倍率生效时间。"
           }
         },
         "additionalProperties": true
@@ -74805,6 +75209,47 @@
                   "ends_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "workday_windows": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+                        },
+                        "rates": {
+                          "type": "object",
+                          "minProperties": 1,
+                          "maxProperties": 256,
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                          }
+                        },
+                        "multiplier": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9][0-9]{0,19})([.][0-9]{1,18})?$"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end",
+                        "rates"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "additionalProperties": false,

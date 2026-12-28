@@ -169,6 +169,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 		if e != nil {
 			return e
 		}
+		original := r
 		if quote.PreparedRequest != nil {
 			r = *quote.PreparedRequest
 		}
@@ -194,7 +195,7 @@ func (s *Service) admit(ctx context.Context, tx *gorm.DB, authenticated Key, sou
 			if !r.Operation.IsImage() || r.Stream {
 				return modelruntime.ErrUnsupported
 			}
-			raw, err := r.MarshalQueued()
+			raw, err := original.MarshalQueued()
 			if err != nil {
 				return err
 			}

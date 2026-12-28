@@ -127,6 +127,8 @@
 .th-rate-value { display:block; line-height:23px; }
 .th-rate-value + .th-rate-value { color:var(--brand-emphasis); }
 .th-rate-value .th-money { letter-spacing:0; font-weight:500; }
+.th-rate-value[aria-current=true], .th-rate-value[aria-current=true] .th-money { color:var(--brand-emphasis); font-weight:700; }
+.th-rate-tiers .th-rate-value[aria-current=true]::before { content:"●"; font-size:9px; margin-inline-end:4px; }
 .th-rate-action > :is(a,button) {
   @apply min-h-[30px] gap-1 whitespace-nowrap text-xs text-brand-emphasis;
   padding:7px 0 7px 4px;

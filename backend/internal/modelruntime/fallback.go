@@ -2,6 +2,7 @@ package modelruntime
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 
 	"github.com/tidwall/gjson"
@@ -35,6 +36,10 @@ func TextBytes(raw []byte, stream bool) int64 {
 		if content.IsArray() {
 			for _, part := range content.Array() {
 				add(part.Get("text"))
+				if part.Get("type").String() == "tool_use" {
+					size += int64(len(part.Get("input").Raw))
+				}
+				size += int64(len(part.Get("functionCall.args").Raw))
 			}
 		}
 		for _, call := range v.Get("tool_calls").Array() {
@@ -52,6 +57,10 @@ func TextBytes(raw []byte, stream bool) int64 {
 	for _, item := range body.Get("candidates").Array() {
 		for _, part := range item.Get("content.parts").Array() {
 			add(part.Get("text"))
+			if part.Get("type").String() == "tool_use" {
+				size += int64(len(part.Get("input").Raw))
+			}
+			size += int64(len(part.Get("functionCall.args").Raw))
 		}
 	}
 	if stream {
@@ -70,7 +79,7 @@ func TextBytes(raw []byte, stream bool) int64 {
 	return size
 }
 
-// Recover aggregate counters from successful image replies when the upstream
+// Recover aggregate counters from successful replies when the upstream
 // did not split them by modality. Never infer an image's tokens from its file
 // size. Known text alone can be estimated conservatively using UTF-8 bytes.
 func FallbackUsage(c Capability, r Request, out Result, streamedBytes int64) Usage {
@@ -87,13 +96,8 @@ func FallbackUsage(c Capability, r Request, out Result, streamedBytes int64) Usa
 	for _, s := range layout.text {
 		inputBytes += int64(len(s))
 	}
-	tokenCount := func(v gjson.Result) (int64, bool) {
-		if v.Type != gjson.Number {
-			return 0, false
-		}
-		n, err := strconv.ParseInt(v.Raw, 10, 64)
-		return n, err == nil && n >= 0 && n <= 1<<40
-	}
+	maxIn, maxOut := tokenCeilings(r, text)
+	tokenCount := func(v gjson.Result) (int64, bool) { return validCount(v, 1<<30) }
 	wire := gjson.GetBytes(out.Output, "usage")
 	input, hasInput := tokenCount(wire.Get("input_tokens"))
 	output, hasOutput := tokenCount(wire.Get("output_tokens"))
@@ -105,14 +109,14 @@ func FallbackUsage(c Capability, r Request, out Result, streamedBytes int64) Usa
 	}
 	// A partially populated success can carry SDK-generated counters. Never
 	// relabel them as upstream observations when recovering the other side.
-	if wire.Get("estimation.prompt").Bool() {
+	if wire.Get("estimation.prompt").Bool() || slices.Contains(out.Usage.Omitted, "input") || input > maxIn {
 		hasInput = false
 	}
-	if wire.Get("estimation.completion").Bool() {
+	if wire.Get("estimation.completion").Bool() || slices.Contains(out.Usage.Omitted, "output") || output > maxOut {
 		hasOutput = false
 	}
 	if text <= 0 && !hasOutput {
-		if hasInput && input > 0 && (r.Operation == Chat || r.Operation == Responses) {
+		if hasInput && input > 0 && (r.Operation == Chat || r.Operation == Responses) && out.Usage.Origin != "invalid_provider_count" && !slices.Contains(out.Usage.Omitted, "output") && output <= maxOut {
 			m := directMeter{raw: out.Output}
 			if u := m.failedUsage(Attempt{Capability: c}, r, nil); u.Reliable {
 				u.Origin = "provider_partial_usage"
@@ -122,6 +126,10 @@ func FallbackUsage(c Capability, r Request, out Result, streamedBytes int64) Usa
 		return unknown
 	}
 	if !hasInput {
+		inputBytes += layout.toolHistoryRunes
+		for _, key := range []string{"tools", "instructions", "system"} {
+			inputBytes += int64(len(gjson.GetBytes(r.Params, key).Raw))
+		}
 		input = (inputBytes + 3) / 4
 	}
 	if !hasOutput {

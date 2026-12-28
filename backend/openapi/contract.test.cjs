@@ -408,12 +408,16 @@ test('KOL eligibility, campaigns and commissions refer to a paid purchase',()=>{
  assert.ok(commission.required.includes('order_id')&&commission.required.includes('basis'));
 });
 
-test('display groups do not change key identity and forwarding can be overridden for one model',()=>{
+test('display groups do not change key identity and wire selection is automatic',()=>{
  const schemas=document.components.schemas;
  const pool=body('model-pools').properties;
  assert.equal(pool.group_name.maxLength,80);
- assert.deepEqual(pool.forwarding.enum,['direct','standard']);
- assert.deepEqual(schemas.PublicModelInput.properties.forwarding.enum,['inherit','direct','standard']);
+ assert.deepEqual(pool.forwarding.enum,['auto','direct','standard']);
+ assert.equal(pool.forwarding.deprecated,true);
+ assert.deepEqual(schemas.PublicModelInput.properties.forwarding.enum,['auto','inherit','direct','standard']);
+ assert.equal(schemas.PublicModelInput.properties.forwarding.deprecated,true);
+ assert.equal(schemas.PriceRule.properties.workday_windows.maxItems,8);
+ assert.ok(schemas.SupplierModelWrite.properties.supplier_model.properties.native_protocols.uniqueItems);
  assert.deepEqual(schemas.RouteConfiguration.properties.route.properties.strategy.enum,['priority','lowest_latency']);
  assert.equal(schemas.SupplierModelWrite.properties.supplier_model.properties.pricing_reference,undefined);
  assert.ok(document.paths['/v1/public/model-comparison'].get.parameters.some(p=>p.name==='model'&&p.required));

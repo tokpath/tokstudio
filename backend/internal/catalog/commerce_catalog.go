@@ -43,6 +43,7 @@ var credentialNameSchema string
 //go:embed commerce_schema_18_gateway.sql
 //go:embed commerce_schema_19_model_group_text.sql
 //go:embed commerce_schema_20_pool_names.sql
+//go:embed commerce_schema_21_auto_forward.sql
 var commerceMigrationFS embed.FS
 
 //go:embed commerce_schema_03_supplier_models.sql
@@ -99,10 +100,13 @@ var groupTextSchema string
 //go:embed commerce_schema_20_pool_names.sql
 var poolNamesSchema string
 
+//go:embed commerce_schema_21_auto_forward.sql
+var autoForwardSchema string
+
 func CommerceMigrations() (string, fs.FS) { return "catalog_v2", commerceMigrationFS }
 
 func CommerceSchema() string {
-	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema + "\n" + publicModelArchiveSchema + "\n" + gatewaySchema + "\n" + groupTextSchema + "\n" + poolNamesSchema
+	return commerceSchema + "\n" + credentialNameSchema + "\n" + supplierModelSchema + "\n" + capabilityFieldSchema + "\n" + dropNoticePolicySchema + "\n" + automaticCircuitSchema + "\n" + effectivePricesSchema + "\n" + subscriptionPoolsSchema + "\n" + subscriptionVendorsSchema + "\n" + subscriptionConnectionsSchema + "\n" + subscriptionTextOnlySchema + "\n" + priceNotificationAudiencesSchema + "\n" + supplierConnectionsSchema + "\n" + supplierConnectionBaseRootSchema + "\n" + modelPoolsSchema + "\n" + modelPoolPricesSchema + "\n" + publicModelArchiveSchema + "\n" + gatewaySchema + "\n" + groupTextSchema + "\n" + poolNamesSchema + "\n" + autoForwardSchema
 }
 
 var ErrCatalogForbidden = errors.New("catalog action outside operator authority")
@@ -148,14 +152,16 @@ type PublicModel struct {
 	Version           uint64                                                 `json:"version"`
 }
 type UpstreamModel struct {
-	Direct        bool   `json:"direct,omitempty"`
-	ID            string `json:"id"`
-	PublicModelID string `json:"public_model_id"`
-	Identity      string `json:"identity"`
-	ProviderID    string `json:"provider_id"`
-	Provider      string `json:"provider"`
-	Model         string `json:"model"`
-	CredentialID  string `json:"credential_id"`
+	NativeProtocols  []modelruntime.NativeProtocol `json:"native_protocols,omitempty"`
+	MeteringDegraded bool                          `json:"-"`
+	Direct           bool                          `json:"direct,omitempty"`
+	ID               string                        `json:"id"`
+	PublicModelID    string                        `json:"public_model_id"`
+	Identity         string                        `json:"identity"`
+	ProviderID       string                        `json:"provider_id"`
+	Provider         string                        `json:"provider"`
+	Model            string                        `json:"model"`
+	CredentialID     string                        `json:"credential_id"`
 	// Endpoints are exact verified URLs, not customer-controlled base URLs.
 	Endpoints map[modelruntime.Operation]string `json:"endpoints,omitempty"`
 	// ProviderBaseURL lets a native adapter derive operation-specific paths.
@@ -321,9 +327,10 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 	if in.ID == "" {
 		return ErrInvalidInput
 	}
-	if in.Forwarding != "" && in.Forwarding != ForwardInherit && in.Forwarding != ForwardDirect && in.Forwarding != ForwardStandard {
+	if !compatibleForwarding(in.Forwarding) {
 		return ErrInvalidInput
 	}
+	in.Forwarding = ""
 	scopedIdentity := in.PoolID != "" || in.CallName != ""
 	var previous *PublicModel
 	if expected > 0 {
@@ -341,9 +348,6 @@ func (s CommerceCatalog) savePublicModel(ctx context.Context, actor string, in P
 			in.Enabled = false
 		}
 		previous = &old
-		if in.Forwarding == "" {
-			in.Forwarding = old.Forwarding
-		}
 		if in.PoolID == "" {
 			in.PoolID = old.PoolID
 		}
@@ -753,7 +757,6 @@ func (s CommerceCatalog) routableModel(ctx context.Context, brand, operator, mod
 }
 
 type routedOperation struct {
-	request    modelruntime.Request
 	upstreams  []UpstreamModel
 	selections map[string]RouteSelection
 }
@@ -773,52 +776,52 @@ func (s CommerceCatalog) chooseRouteOperation(ctx context.Context, brand, operat
 	if e != nil {
 		return routedOperation{}, e
 	}
-	var prepared []modelruntime.Request
+	// Messages and Gemini can use either of the two text operations. Pick a
+	// compatible native endpoint before committing to one operation's price.
+	if len(operations) > 1 {
+		if preferred := nativeTextOperation(upstreams, r.WireProtocol(), r.Stream); preferred != "" {
+			for i, op := range operations {
+				if op == preferred {
+					operations[0], operations[i] = op, operations[0]
+					break
+				}
+			}
+		}
+	}
 	var conversionErr, priceErr error
 	for _, op := range operations {
-		request, err := PrepareRouteRequest(r, op, len(upstreams) > 0 && upstreams[0].Direct)
-		if err != nil {
-			if conversionErr == nil {
-				conversionErr = err
-			}
-			continue
+		routed, err := selectUpstreams(upstreams, r, op)
+		if err != nil && conversionErr == nil {
+			conversionErr = err
 		}
-		prepared = append(prepared, request)
-		routed := selectUpstreams(upstreams, request)
 		if len(routed.upstreams) == 0 {
 			continue
 		}
 		if qualify == nil {
 			return routed, nil
 		}
-		err = qualify(routed)
-		if err == nil {
+		if err = qualify(routed); err == nil {
 			return routed, nil
 		}
 		if !errors.Is(err, ErrPriceUnavailable) {
 			return routedOperation{}, err
 		}
-		if priceErr == nil {
-			priceErr = err
-		}
+		priceErr = err
 	}
 	if priceErr != nil {
 		return routedOperation{}, priceErr
 	}
-	if len(prepared) == 0 && conversionErr != nil {
-		return routedOperation{}, conversionErr
-	}
-	// Report temporary capacity when a compatible route is cooling.
 	cooling, err := s.eligibleUpstreams(ctx, m, true)
 	if err != nil {
 		return routedOperation{}, err
 	}
-	for _, request := range prepared {
-		for _, u := range cooling {
-			if _, err := SelectRoute(u, request); err == nil {
-				return routedOperation{}, ErrRouteUnavailable
-			}
+	for _, op := range operations {
+		if routed, _ := selectUpstreams(cooling, r, op); len(routed.upstreams) > 0 {
+			return routedOperation{}, ErrRouteUnavailable
 		}
+	}
+	if conversionErr != nil {
+		return routedOperation{}, conversionErr
 	}
 	return routedOperation{}, modelruntime.ErrUnsupported
 }
@@ -846,7 +849,7 @@ func requestOperations(offered []modelruntime.Capability, r modelruntime.Request
 // Direct calls always retain the caller's native request alongside it.
 func PrepareRouteRequest(r modelruntime.Request, op modelruntime.Operation, direct bool) (modelruntime.Request, error) {
 	if r.RequiresDirect() && !direct {
-		return r, modelruntime.ErrInvalidRequest
+		return r, modelruntime.ErrUnsupported
 	}
 	if r.Operation != op && op.IsImage() && (!direct || r.Operation != modelruntime.Chat || r.GeminiImageOperation() != op) {
 		return r, modelruntime.ErrUnsupported
@@ -864,36 +867,52 @@ func PrepareRouteRequest(r modelruntime.Request, op modelruntime.Operation, dire
 	return modelruntime.ResponsesFromClient(r)
 }
 
-func selectUpstreams(upstreams []UpstreamModel, r modelruntime.Request) routedOperation {
-	out := routedOperation{request: r, selections: map[string]RouteSelection{}}
+// One operation, one price snapshot. A converted fallback must never inherit
+// either the wire mode or the transformed payload of a preceding attempt.
+func selectUpstreams(upstreams []UpstreamModel, r modelruntime.Request, op modelruntime.Operation) (routedOperation, error) {
+	out := routedOperation{selections: map[string]RouteSelection{}}
+	type projection struct {
+		request modelruntime.Request
+		err     error
+	}
+	prepared := map[bool]projection{}
+	var conversionErr error
 	for _, u := range upstreams {
-		if selected, err := SelectRoute(u, r); err == nil {
+		if !upstreamOffers(u.Capabilities, op) {
+			continue
+		}
+		u.Direct = r.CanPassThrough(u.Provider, op, u.NativeProtocols)
+		p, ok := prepared[u.Direct]
+		if !ok {
+			p.request, p.err = PrepareRouteRequest(r, op, u.Direct)
+			prepared[u.Direct] = p
+		}
+		if p.err != nil {
+			conversionErr = p.err
+			continue
+		}
+		if selected, err := SelectRoute(u, p.request); err == nil {
 			out.upstreams = append(out.upstreams, u)
 			out.selections[u.ID] = selected
+		} else if modelruntime.UnsupportedParameterName(err) != "" {
+			conversionErr = err
 		}
 	}
-	sort.SliceStable(out.upstreams, func(i, j int) bool {
-		a, b := out.upstreams[i], out.upstreams[j]
-		if a.Priority != b.Priority {
-			return a.Priority < b.Priority
-		}
-		return a.ID < b.ID
-	})
-	return out
+	sort.SliceStable(out.upstreams, func(i, j int) bool { return routeLess(out.upstreams[i], out.upstreams[j], nil) })
+	return out, conversionErr
 }
 
 // eligibleUpstreams shares the operational route checks with the public catalog.
 func (s CommerceCatalog) eligibleUpstreams(ctx context.Context, m PublicModel, includeCooling bool) ([]UpstreamModel, error) {
 	var rows []struct {
-		Definition json.RawMessage
-		Forwarding string
+		Definition   json.RawMessage
+		UnknownUsage int
 	}
 	routeReady := "(h.open_until IS NULL OR h.open_until<=clock_timestamp())"
 	if includeCooling {
 		routeReady = "true"
 	}
-	if e := s.DB.WithContext(ctx).Table("tokenhub_upstreams u").Select("u.definition, p.forwarding").
-		Joins("JOIN tokenhub_model_pools p ON p.id=?", m.PoolID).
+	if e := s.DB.WithContext(ctx).Table("tokenhub_upstreams u").Select("u.definition, COALESCE(h.unknown_usage,0) AS unknown_usage").
 		Joins("JOIN tokenhub_provider_credentials c ON c.id=u.definition->>'credential_id' AND c.provider_id=u.provider_id AND c.enabled").
 		Joins("LEFT JOIN tokenhub_route_health h ON h.upstream_id=u.id").
 		Where("u.public_model_id=? AND u.definition->>'enabled'='true' AND u.definition->>'healthy'='true' AND u.definition->>'identity'=?", m.ID, m.Identity).
@@ -907,7 +926,8 @@ func (s CommerceCatalog) eligibleUpstreams(ctx context.Context, m PublicModel, i
 		if e := json.Unmarshal(row.Definition, &u); e != nil {
 			return nil, e
 		}
-		prepareRouteCapabilities(&u, m, row.Forwarding)
+		u.MeteringDegraded = row.UnknownUsage >= standardCircuitLimits().UnknownUsageThreshold
+		prepareRouteCapabilities(&u, m)
 		if len(u.Capabilities) > 0 {
 			out = append(out, u)
 		}
@@ -915,8 +935,8 @@ func (s CommerceCatalog) eligibleUpstreams(ctx context.Context, m PublicModel, i
 	return out, nil
 }
 
-func prepareRouteCapabilities(u *UpstreamModel, m PublicModel, forwarding string) {
-	u.Direct = m.Forwarding == ForwardDirect || (m.Forwarding == "" || m.Forwarding == ForwardInherit) && forwarding == ForwardDirect
+func prepareRouteCapabilities(u *UpstreamModel, m PublicModel) {
+	u.Direct = false // set only for this specific request on an admitted candidate
 	for i, c := range u.Capabilities {
 		p, ok := m.Billing[c.Operation]
 		if !ok {
@@ -929,20 +949,24 @@ func prepareRouteCapabilities(u *UpstreamModel, m PublicModel, forwarding string
 // SelectCapability returns the exact verified capability admitted for a request.
 func SelectCapability(u UpstreamModel, r modelruntime.Request) (modelruntime.Capability, error) {
 	if !u.Direct && !r.SupportsProtocolFor(u.Provider) {
-		return modelruntime.Capability{}, modelruntime.ErrUnsupported
+		return modelruntime.Capability{}, r.ConversionError()
 	}
 	if !u.Direct && r.Operation == modelruntime.Responses && r.ClientProtocol != "" && !supportsResponsesBridge(r.PublicModel, u, r.ClientProtocol) {
 		return modelruntime.Capability{}, modelruntime.ErrUnsupported
 	}
+	var mismatch error = modelruntime.ErrUnsupported
 	for _, c := range u.Capabilities {
 		if r.IsGeminiImage() && (!u.Direct || u.Provider != "gemini" || !c.GeminiImageCount()) {
 			continue
 		}
-		if requestSupported([]modelruntime.Capability{c}, r, u.Direct) {
+		a := modelruntime.Attempt{Direct: u.Direct, ID: "validate", RequestID: r.ID, UpstreamID: "validate", CredentialID: "validate", PublicModel: r.PublicModel, UpstreamModel: "validate", Deadline: time.Now().Add(time.Minute), Capability: c}
+		if err := modelruntime.ValidateRequest(a, r); err == nil {
 			return c, nil
+		} else if modelruntime.UnsupportedParameterName(err) != "" {
+			mismatch = err
 		}
 	}
-	return modelruntime.Capability{}, modelruntime.ErrUnsupported
+	return modelruntime.Capability{}, mismatch
 }
 
 func supportsResponsesBridge(publicModel string, route UpstreamModel, client modelruntime.Operation) bool {
@@ -963,15 +987,6 @@ func SelectRoute(u UpstreamModel, r modelruntime.Request) (RouteSelection, error
 	return selection, err
 }
 
-func requestSupported(capabilities []modelruntime.Capability, r modelruntime.Request, direct bool) bool {
-	for _, c := range capabilities {
-		a := modelruntime.Attempt{Direct: direct, ID: "validate", RequestID: r.ID, UpstreamID: "validate", CredentialID: "validate", PublicModel: r.PublicModel, UpstreamModel: "validate", Deadline: time.Now().Add(time.Minute), Capability: c}
-		if modelruntime.ValidateRequest(a, r) == nil {
-			return true
-		}
-	}
-	return false
-}
 func (s CommerceCatalog) EffectivePriceVersions(ctx context.Context, scope PriceScope, model string, at time.Time) ([]PriceVersion, error) {
 	return s.effectivePriceVersions(ctx, scope, model, at, "")
 }
@@ -1086,14 +1101,14 @@ func (s CommerceCatalog) QuoteModel(ctx context.Context, brand, operator, modelI
 	if e != nil {
 		return ModelQuote{}, e
 	}
-	if routed.request.Operation != r.Operation {
-		q.PreparedRequest = &routed.request
-	}
 	if e = s.rankRoutes(ctx, &q); e != nil {
 		return ModelQuote{}, e
 	}
 	first := routed.selections[q.Candidates[0].ID]
 	q.Billing = first.Capability
+	if first.Request.Operation != r.Operation {
+		q.PreparedRequest = &first.Request
+	}
 	return q, nil
 }
 
@@ -1111,7 +1126,7 @@ func applyQuotePrices(q *ModelQuote, routed routedOperation, retail ResolvedPric
 			}
 		}
 	}
-	retail = activePrice(retail, q.Bounds)
+	retail = activePrice(retail.pinWindow(), q.Bounds)
 	for _, u := range routed.upstreams {
 		if e := checkMeterPrices(retail, routed.selections[u.ID].Capability); e != nil {
 			return e

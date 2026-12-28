@@ -16,18 +16,19 @@ import (
 // SupplierModel is a provider connection and supported operations, with an
 // optional Bifrost cost identity. Public ATG prices are managed independently.
 type SupplierModel struct {
-	BaseURL           string                    `json:"base_url,omitempty"`
-	ReferenceProvider string                    `json:"reference_provider,omitempty"`
-	ReferenceModel    string                    `json:"reference_model,omitempty"`
-	ID                string                    `json:"id"`
-	ProviderID        string                    `json:"provider_id"`
-	CredentialID      string                    `json:"credential_id"`
-	Provider          string                    `json:"provider"`
-	Model             string                    `json:"model"`
-	SourceModel       string                    `json:"source_model,omitempty"`
-	Capabilities      []modelruntime.Capability `json:"capabilities"`
-	Enabled           bool                      `json:"enabled"`
-	Version           uint64                    `json:"version"`
+	NativeProtocols   []modelruntime.NativeProtocol `json:"native_protocols,omitempty"`
+	BaseURL           string                        `json:"base_url,omitempty"`
+	ReferenceProvider string                        `json:"reference_provider,omitempty"`
+	ReferenceModel    string                        `json:"reference_model,omitempty"`
+	ID                string                        `json:"id"`
+	ProviderID        string                        `json:"provider_id"`
+	CredentialID      string                        `json:"credential_id"`
+	Provider          string                        `json:"provider"`
+	Model             string                        `json:"model"`
+	SourceModel       string                        `json:"source_model,omitempty"`
+	Capabilities      []modelruntime.Capability     `json:"capabilities"`
+	Enabled           bool                          `json:"enabled"`
+	Version           uint64                        `json:"version"`
 }
 
 // RouteBinding attaches one supplier model to a public model.
@@ -193,7 +194,7 @@ func (s CommerceCatalog) saveSupplierModel(ctx context.Context, actor string, in
 		}
 	}
 	in.Capabilities = modes
-	if !supplierModelReady(in) {
+	if !modelruntime.ValidNativeProtocols(in.NativeProtocols) || !supplierModelReady(in) {
 		return ErrInvalidInput
 	}
 	in.Version = expected + 1
@@ -243,6 +244,7 @@ func (s CommerceCatalog) refreshSupplierBindings(ctx context.Context, actor stri
 }
 func applySupplierModel(upstream *UpstreamModel, model SupplierModel, identity string) {
 	upstream.Identity = identity
+	upstream.NativeProtocols = model.NativeProtocols
 	upstream.ProviderID = model.ProviderID
 	upstream.Provider = model.Provider
 	upstream.Model = model.Model

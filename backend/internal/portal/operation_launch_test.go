@@ -84,6 +84,15 @@ func TestPostgresOperationsLaunchAndRequestExports(t *testing.T) {
 	state := p.ok(t, "model.get", ref)
 	p.previewAndApply(t, "model.setEnabled", gin.H{"model_id": model, "expected_version": state["version"], "enabled": true})
 	opsAssertRate(t, p, model, "225")
+	guard := opsBinding(model, upstream, 1)
+	price := p.ok(t, "price.get", ref)
+	guard["keep_price_version"] = 0
+	p.call(t, "route.save", guard, 409)
+	guard["keep_price_version"] = price["price_version"]
+	p.previewAndApply(t, "route.save", guard)
+	if after := p.ok(t, "price.get", ref); after["price_version"] != price["price_version"] {
+		t.Fatal("route-only write changed the price")
+	}
 	sale := gin.H{"pool_id": pool, "locale": "zh"}
 	oem.call(t, "pool.get", sale, 404)
 	p.previewAndApply(t, "pool.setAuthorization", gin.H{"pool_id": pool, "buyer_id": oem.space, "expected_version": 0, "enabled": true})
@@ -104,6 +113,9 @@ func TestPostgresOperationsLaunchAndRequestExports(t *testing.T) {
 	oem.stock(t, "90", "0")
 	key, err := f.a.Usage.CreateKey(t.Context(), buyer, uuid.NewString(), usage.KeyInput{Name: "Launch", PoolID: pool, Period: ledger.Month, Timezone: "UTC"})
 	opsCheck(t, err)
+	if p.ok(t, "pool.get", sale)["active_key_count"] != float64(1) || oem.ok(t, "pool.get", sale)["active_key_count"] != nil {
+		t.Fatal("pool key impact missing or exposed outside platform")
+	}
 	call := openCall(t, f, "")
 	if list := call("GET", "/v1/models", key.Secret, "", nil, 200)["data"].([]any); len(list) != 1 || list[0].(map[string]any)["id"] != name {
 		t.Fatal("customer catalog mismatch")
@@ -128,6 +140,23 @@ func TestPostgresOperationsLaunchAndRequestExports(t *testing.T) {
 	}
 	oem.stock(t, "90", "0")
 	checkLaunchedRequestExport(t, f, p, oem, other, restricted, buyer, charged)
+	requestID := records[0].(map[string]any)["model_request_id"].(string)
+	if data, _ := json.Marshal(records); bytes.Contains(data, []byte("attempts")) || bytes.Contains(data, []byte("upstream_id")) {
+		t.Fatal("technical fields in customer usage")
+	}
+	f.login(t, "staff", "owner@example.test", "owner-password-test")
+	for _, suffix := range []string{"?q=" + requestID, "?record=" + requestID} {
+		status, page, _ := f.call(t, "GET", "/v1/operators/"+p.space+"/requests"+suffix, nil, "")
+		mustOK(t, status, page)
+		data, _ := json.Marshal(page)
+		if bytes.Contains(data, []byte(providerKey)) || bytes.Contains(data, []byte(server.URL)) {
+			t.Fatal("attempt leaked credentials or endpoint")
+		}
+		detail := suffix == "?record="+requestID
+		if bytes.Contains(data, []byte(`"attempts":`)) != detail || detail && (!bytes.Contains(data, []byte(`"wire":"openai_chat"`)) || !bytes.Contains(data, []byte(`"direct":true`))) {
+			t.Fatalf("unexpected technical projection %s", data)
+		}
+	}
 
 	// Removing an active listing requires notice. Advance only the fixture's
 	// catalog clock, then apply the real scheduled change.

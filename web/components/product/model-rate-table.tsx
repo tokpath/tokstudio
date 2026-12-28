@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useI18n } from "@/components/i18n";
 import type { Model } from "@/lib/contracts";
 import { compareDecimal, formatDecimal } from "@/lib/decimal";
 import { localizeNumberText, type Translator } from "@/lib/i18n";
-import { billingLabel, cacheWriteFallbackHelp, contextPriceHelp, isCacheWritePriceComponent } from "@/lib/model-billing";
+import { billingLabel, cacheWriteFallbackHelp, contextPriceHelp, workdayPriceHelp, isCacheWritePriceComponent } from "@/lib/model-billing";
 import { Money } from "./shared";
 
 type Rate = Model["prices"][number];
@@ -47,6 +47,22 @@ function rateAt(rate: Rate, threshold?: number) {
   return rate.context_tiers?.find(tier => tier.above_input_tokens === threshold)?.amount_atg ?? rate.amount_atg;
 }
 
+function useShanghaiClock(enabled:boolean) {
+  const [clock,setClock]=useState<string>();
+  useEffect(()=>{
+    if (!enabled) return;
+    let timer:ReturnType<typeof setTimeout>;
+    const refresh=()=>{
+      const now=Date.now(), local=new Date(now+8*3600*1000);
+      setClock([0,6].includes(local.getUTCDay()) ? "" : local.toISOString().slice(11,16));
+      timer=setTimeout(refresh,60000-now%60000);
+    };
+    refresh();
+    return ()=>clearTimeout(timer);
+  },[enabled]);
+  return clock;
+}
+
 function meterIndex({component}: Rate) {
   const index = primary.indexOf(component);
   return index < 0 ? primary.length : index;
@@ -63,6 +79,11 @@ export function ModelRateTable({ rows, title }: { rows: ModelRateRow[]; title: s
   const columns = ordered.slice(0, 6);
   const keys = new Set(columns.map(rateKey));
   const tiered = rows.some(row=>thresholds(row.prices).length > 0);
+  const timed=rows.some(row=>row.prices.some(p=>p.workday_windows?.length));
+  const clock=useShanghaiClock(timed);
+  const slotNow=(w:{start:string;end:string})=>!!clock && clock>=w.start && clock<w.end;
+  const currentAmount=(rate:Rate)=>rate.workday_windows?.find(slotNow)?.amount_atg??rate.amount_atg;
+  const layered=tiered || timed;
   const shared = columns[0] && columns.every(p => p.per === columns[0].per && p.unit === columns[0].unit);
   const format = (amount: string) => localizeNumberText(formatDecimal(amount), locale);
   function unit(rate: Rate) {
@@ -83,7 +104,7 @@ export function ModelRateTable({ rows, title }: { rows: ModelRateRow[]; title: s
     if (active.key === "name") return direction * a.name.localeCompare(b.name,locale,{numeric:true});
     const first = a.meters.get(active.key), next = b.meters.get(active.key);
     if (!first || !next) return Number(!!next) - Number(!!first);
-    return direction * compareDecimal(first.amount_atg, next.amount_atg);
+    return direction * compareDecimal(currentAmount(first), currentAmount(next));
   });
   function header(key:string, label:string, detail?:string) {
     const current = active?.key === key;
@@ -99,32 +120,38 @@ export function ModelRateTable({ rows, title }: { rows: ModelRateRow[]; title: s
     <table aria-label={title}>
       <thead><tr>
         {header("name",t("模型 ID"),shared ? unit(columns[0]) : undefined)}
-        {tiered && <th scope="col">{t("输入长度")}</th>}
+        {layered && <th scope="col">{t(timed ? "计价条件" : "输入长度")}</th>}
         {columns.map(rate=>header(rateKey(rate),columnName(rate,t),shared ? undefined : unit(rate)))}
         <th scope="col">{t("操作")}</th>
       </tr></thead>
       {body.map(row => {
         const cuts=thresholds(row.prices);
         const overflow=row.prices.filter(p=>!keys.has(rateKey(p)));
-        const span=columns.length + (tiered ? 3 : 2);
+        const span=columns.length + (layered ? 3 : 2);
+        const slots = row.prices.find(p=>p.workday_windows?.length)?.workday_windows ?? [];
+        const current=slots.length && clock!==undefined ? 1+slots.findIndex(slotNow) : -1;
+        const steps = [
+          ...[0,...cuts].map((n,i)=>({label:slots.length?t("基础单价"):range(cuts,i), amount:(p:Rate)=>rateAt(p,n)})),
+          ...slots.map((w,i)=>({label:w.start+"–"+w.end, amount:(p:Rate)=>p.workday_windows?.[i]?.amount_atg??p.amount_atg}))
+        ];
         return <tbody key={row.key} data-active={row.active||undefined}>
-          <tr className="th-rate-main" data-many-tiers={cuts.length>2||undefined} style={{"--tiers":cuts.length+1} as CSSProperties}>
+          <tr className="th-rate-main" data-many-tiers={steps.length>3||slots.length>0||undefined} style={{"--tiers":steps.length} as CSSProperties}>
             <th scope="row" className="th-model-name">
               {row.label}
               {!row.prices.length && <span className="text-xs text-ink-mute">{t("价格待公布")}</span>}
               {shared && <span className="th-mobile-unit">{unit(columns[0])}</span>}
             </th>
-            {tiered && <td className="th-rate-tiers">
-              <span className="th-mobile-caption">{t("输入长度")}</span>
-              {[0,...cuts].map((n,i) => <span className="th-rate-value" key={n} title={n ? t("超过 {tokens} 输入 Token",{tokens:format(String(n))}) : t("基础单价")}>{range(cuts,i)}</span>)}
+            {layered && <td className="th-rate-tiers">
+              <span className="th-mobile-caption">{t(timed ? "计价条件" : "输入长度")}</span>
+              {steps.map((step,i) => <span className="th-rate-value" key={step.label} aria-current={current===i||undefined} title={slots.length ? t(workdayPriceHelp) : i ? t("超过 {tokens} 输入 Token",{tokens:format(String(cuts[i-1]))}) : t("基础单价")}>{step.label}</span>)}
             </td>}
             {columns.map(column=>{
               const key=rateKey(column);
               const rate=row.meters.get(key);
               return <td key={key} className="th-rate-cell" data-empty={!rate || undefined}>
                 <span className="th-mobile-caption">{columnName(column,t)}{!shared && <span>{unit(column)}</span>}</span>
-                {[0,...cuts].map((n,i)=><span className="th-rate-value" key={n} data-bracket={range(cuts,i)}>
-                  {rate ? <Money value={rateAt(rate,n)} exact showUnit={false}/> : "—"}
+                {steps.map((step,i)=><span className="th-rate-value" key={step.label} aria-current={current===i||undefined} data-bracket={step.label}>
+                  {rate ? <Money value={step.amount(rate)} exact showUnit={false}/> : "—"}
                 </span>)}
               </td>;
             })}
@@ -133,8 +160,8 @@ export function ModelRateTable({ rows, title }: { rows: ModelRateRow[]; title: s
           {!!overflow.length && <tr><td className="th-rate-others" colSpan={span}>
             <dl>{overflow.map(rate => <div key={rateKey(rate)}>
               <dt>{columnName(rate, t)} · {unit(rate)}</dt>
-              {[0,...cuts].map((n,i)=><dd key={n}>
-                {!!cuts.length && <span>{range(cuts,i)}</span>}<Money value={rateAt(rate,n)} exact showUnit={false}/>
+              {steps.map(step=><dd key={step.label}>
+                {steps.length>1 && <span>{step.label}</span>}<Money value={step.amount(rate)} exact showUnit={false}/>
               </dd>)}
             </div>)}</dl>
           </td></tr>}
@@ -142,7 +169,8 @@ export function ModelRateTable({ rows, title }: { rows: ModelRateRow[]; title: s
         </tbody>;
       })}
     </table>
-    {(tiered || ordered.some(p => isCacheWritePriceComponent(p.component))) && <div className="th-price-notes">
+    {(timed || tiered || ordered.some(p => isCacheWritePriceComponent(p.component))) && <div className="th-price-notes">
+      {timed && <p>{t(workdayPriceHelp)}</p>}
       {tiered && <p>{t(contextPriceHelp)}</p>}
       {ordered.some(p => isCacheWritePriceComponent(p.component)) && <p>{t(cacheWriteFallbackHelp)}</p>}
     </div>}

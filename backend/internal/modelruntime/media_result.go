@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/maximhq/bifrost/core/schemas"
@@ -90,6 +91,31 @@ func (b *Bifrost) retainImageResponse(ctx context.Context, response any) (any, e
 		result.B64JSON, result.URL = base64.StdEncoding.EncodeToString(raw), ""
 	}
 	return &retained, nil
+}
+
+// A provider may return an expired or unsafe URL in a successful envelope.
+// Keep independently metered tokens, but do not bill for the undelivered
+// picture, retry the generation or expose the provider's media host.
+func undeliverableImage(out Result) (Result, error) {
+	out.State, out.ProviderError, out.Output = "failed", true, nil
+	if !out.OutputDelivered {
+		measured := false
+		for i, m := range out.Usage.Measurements {
+			if m.Unit != "token" {
+				out.Usage.Measurements[i].Quantity = "0"
+				continue
+			}
+			if strings.Trim(m.Quantity, "0.") != "" {
+				measured = true
+			}
+		}
+		if !measured {
+			out.Usage = Usage{Source: "unknown"}
+		} else {
+			out.Usage.Origin = "image_transfer_failure"
+		}
+	}
+	return out, &UpstreamFailure{}
 }
 
 func (b *Bifrost) fetchRetainedImage(ctx context.Context, target string, limit int64) ([]byte, error) {

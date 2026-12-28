@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import type { JSONValue } from "@/lib/contracts";
 import { formatDecimal } from "@/lib/decimal";
 import type { Translator } from "@/lib/i18n";
-import { billingLabel, cacheWriteFallbackHelp, contextPriceHelp, isCacheWritePriceComponent } from "@/lib/model-billing";
+import { billingLabel, cacheWriteFallbackHelp, contextPriceHelp, workdayPriceHelp, isCacheWritePriceComponent } from "@/lib/model-billing";
 import { businessFieldHelp } from "./business-field-help";
 import { FieldHelp } from "./field-help";
 import { DateTimeInput } from "./date-time-input";
@@ -89,6 +89,7 @@ function ManualPriceRates({ rule, ruleSchema, disabled, allowResolutionChanges, 
   const addTier = useRef<HTMLButtonElement>(null);
   const focusTier = useRef<number | undefined>(undefined);
   const meters = Array.isArray(rule.components) ? rule.components.map(pricingObject) : [];
+  const windows = Array.isArray(rule.workday_windows) ? rule.workday_windows.map(pricingObject) : [];
   const tiers = Array.isArray(rule.context_tiers) ? rule.context_tiers.map(pricingObject) : [];
   const abilityPrefix = String(meters[0]?.label || "").split(" · ")[0];
   const abilities = abilityPrefix.split("、");
@@ -127,7 +128,8 @@ function ManualPriceRates({ rule, ruleSchema, disabled, allowResolutionChanges, 
         </div>
         {sharedBasis && <p id={basisID} className="text-xs text-ink-mute">{sharedBasis}</p>}
       </div>
-      {(tokenMeters.length > 0 || tiers.length > 0) && <div className="flex flex-wrap items-center gap-x-1">
+      {!!windows.length && <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={()=>change({...rule,workday_windows:[]})}>{t("移除分时单价")}</Button>}
+      {!windows.length && (tokenMeters.length > 0 || tiers.length > 0) && <div className="flex flex-wrap items-center gap-x-1">
         {canFill && <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {
           const filled = fillReferenceContextTiers(tiers, tokenMeters, reference!);
           if (filled.length > tiers.length) focusTier.current = tiers.length;
@@ -142,6 +144,7 @@ function ManualPriceRates({ rule, ruleSchema, disabled, allowResolutionChanges, 
         </FieldHelp>
       </div>}
     </div>
+    {!!windows.length && <p className="text-xs leading-5 text-ink-mute">{t(workdayPriceHelp)}</p>}
     <div ref={scroll} role="region" aria-labelledby={titleID} tabIndex={tiers.length ? 0 : undefined}
       className="relative w-full max-w-full overflow-x-auto rounded-control border border-hairline [scroll-padding-inline-start:10.5rem] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand sm:[scroll-padding-inline-start:11rem]">
       <table aria-labelledby={titleID} aria-describedby={sharedBasis ? basisID : undefined} className="w-full border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0">
@@ -149,6 +152,7 @@ function ManualPriceRates({ rule, ruleSchema, disabled, allowResolutionChanges, 
           <tr>
             <th scope="col" className={`${rowHeading} bg-canvas font-medium`}>{t("计费项目")}</th>
             <th scope="col" className={`${cell} w-24 min-w-24 bg-canvas text-right font-medium sm:w-36 sm:min-w-36`}>{t("基础单价")}</th>
+            {windows.map(w=><th key={String(w.start)} className={cell+" min-w-36 bg-canvas text-right font-medium"} scope="col">{String(w.start)}–{String(w.end)}</th>)}
             {tiers.map((tier, index) => {
               const path = `${tiersPath}.${index}.above_input_tokens`;
               const label = t("上下文档位 {index}", { index: index + 1 });
@@ -199,6 +203,17 @@ function ManualPriceRates({ rule, ruleSchema, disabled, allowResolutionChanges, 
               </th>
               <td className={cell}><RateInput path={`${path}.rate`} label={t("{label}（{context}）", { label: t("ATG 单价"), context: label })}
                 value={meter.rate} fallback={fallback} disabled={disabled} error={error} change={rate => updateMeter(index, { ...meter, rate })} /></td>
+              {windows.map((w,i)=>{
+                const rates=pricingObject(w.rates);
+                const slot=String(w.start)+"–"+String(w.end);
+                if (unit!=="token") return <td key={slot} className={cell}>—</td>;
+                return <td key={slot} className={cell}><RateInput path={`price.rule.workday_windows.${i}.rates.${key}`}
+                  label={label+" · "+slot} value={rates[key]} fallback={t("留空时使用该计量项目的基础单价。")} disabled={disabled} error={error} change={rate=>{
+                    const next={...rates};
+                    if(rate==="") delete next[key]; else next[key]=rate;
+                    change({...rule,workday_windows:windows.map((item,j)=>j===i?{...item,rates:next}:item)});
+                  }}/></td>;
+              })}
               {tiers.map((tier, tierIndex) => {
                 if (unit !== "token") return <td key={tierIndex} className={`${cell} text-center text-ink-mute`}><span aria-hidden="true">—</span></td>;
                 const rates = pricingObject(tier.rates);
@@ -231,7 +246,7 @@ function ManualPriceRates({ rule, ruleSchema, disabled, allowResolutionChanges, 
                 <td className={cell}><RateInput path={`${path}.resolutions.${resolutionIndex}.rate`} label={t("该分辨率的 ATG 单价 {index}", { index: resolutionIndex + 1 })}
                   value={item.rate} fallback={t("留空时使用该计量项目的基础单价。")}
                   disabled={disabled} error={error} change={rate => update({ ...item, rate })} /></td>
-                {tiers.length > 0 && <td colSpan={tiers.length} className={cell} />}
+                {tiers.length + windows.length > 0 && <td colSpan={tiers.length+windows.length} className={cell} />}
               </tr>;
             })}
           </Fragment>;

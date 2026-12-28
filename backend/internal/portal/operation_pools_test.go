@@ -81,7 +81,7 @@ func TestPostgresOperationsLocalizedGroups(t *testing.T) {
 	}
 	p.previewAndApply(t, "pool.update", gin.H{"pool_id": p1, "expected_version": 4, "group_id": g2, "description": "review me"})
 	v = p.ok(t, "pool.get", gin.H{"pool_id": p1})
-	if v["group_id"] != g2 || v["forwarding"] != "direct" || len(v["review_locales"].([]any)) != 2 {
+	if v["group_id"] != g2 || v["forwarding"] != "auto" || len(v["review_locales"].([]any)) != 2 {
 		t.Fatal(v)
 	}
 	patch := gin.H{"pool_id": p1, "expected_version": 5, "names": gin.H{"en": "Fast track"}, "descriptions": gin.H{"en": "must not overwrite", "ms": "Pantas"}}

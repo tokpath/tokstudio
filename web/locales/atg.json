@@ -1775,38 +1775,6 @@
     "ms": "Mod penerusan",
     "th": "วิธีส่งต่อ"
   },
-  "跟随模型池": {
-    "en": "Use pool setting",
-    "ja": "プール設定に従う",
-    "ru": "Как у пула",
-    "hi": "पूल सेटिंग अपनाएँ",
-    "ms": "Ikut tetapan kumpulan",
-    "th": "ตามการตั้งค่าพูล"
-  },
-  "保留请求协议与参数，只替换服务地址、模型名和认证信息。请确认供应商支持客户使用的接口。": {
-    "en": "Preserves the request protocol and parameters. Only the endpoint, model name and credentials change. Check that the provider supports the client API.",
-    "ja": "リクエストのプロトコルとパラメーターを保ち、接続先、モデル名、認証情報だけを置換します。クライアントの API に供給元が対応していることを確認してください。",
-    "ru": "Протокол и параметры сохраняются. Меняются только адрес, имя модели и данные авторизации. Проверьте поддержку клиентского API у поставщика.",
-    "hi": "अनुरोध का प्रोटोकॉल और पैरामीटर बनाए रखता है। केवल पता, मॉडल नाम और प्रमाणीकरण बदलते हैं। प्रदाता का क्लाइंट API समर्थन जाँचें।",
-    "ms": "Protokol dan parameter permintaan dikekalkan. Hanya alamat, nama model dan pengesahan diganti. Pastikan pembekal menyokong API pelanggan.",
-    "th": "คงโพรโทคอลและพารามิเตอร์ของคำขอ เปลี่ยนเฉพาะที่อยู่ ชื่อโมเดล และข้อมูลยืนยันตัวตน ตรวจว่าผู้ให้บริการรองรับ API ของลูกค้า"
-  },
-  "使用 Bifrost 在不同协议之间转换请求和响应。": {
-    "en": "Bifrost converts requests and responses between protocols.",
-    "ja": "Bifrost でプロトコル間のリクエストと応答を変換します。",
-    "ru": "Bifrost преобразует запросы и ответы между протоколами.",
-    "hi": "Bifrost अलग प्रोटोकॉल के बीच अनुरोध और जवाब बदलता है।",
-    "ms": "Bifrost menukar permintaan dan respons antara protokol.",
-    "th": "ใช้ Bifrost แปลงคำขอและคำตอบระหว่างโพรโทคอล"
-  },
-  "转发方式随模型池设置更新。": {
-    "en": "Changes to the pool’s forwarding setting apply to this model.",
-    "ja": "プールの転送設定の変更をこのモデルに適用します。",
-    "ru": "Модель наследует изменения режима пула.",
-    "hi": "पूल की फ़ॉरवर्ड सेटिंग बदलने पर यह मॉडल भी बदलेगा।",
-    "ms": "Model ini mengikut perubahan tetapan penerusan kumpulan.",
-    "th": "วิธีส่งต่อจะเปลี่ยนตามการตั้งค่าพูล"
-  },
   "缺少用量，未扣费": {
     "en": "Usage unavailable, no charge",
     "ja": "使用量不明、課金なし",
@@ -1919,13 +1887,13 @@
     "ms": "ATG tersedia untuk dijual",
     "th": "มี ATG พร้อมขาย"
   },
-  "model 包含 id、forwarding、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。": {
-    "en": "Include id, forwarding, capability_mode and manual capabilities in model. Pass expected_version separately.",
-    "ja": "model に id、forwarding、capability_mode と手動の capabilities を含めます。expected_version は別に渡します。",
-    "ru": "В model передайте id, forwarding, capability_mode и выбранные capabilities. expected_version передаётся отдельно.",
-    "hi": "model में id, forwarding, capability_mode और चुनी capabilities दें। expected_version अलग से दें।",
-    "ms": "Sertakan id, forwarding, capability_mode dan capabilities manual dalam model. Hantar expected_version berasingan.",
-    "th": "ใส่ id, forwarding, capability_mode และ capabilities ที่เลือกใน model ส่ง expected_version แยก"
+  "model 包含 id、capability_mode 和手动选择的 capabilities；expected_version 在 model 外传入。": {
+    "en": "Include id, capability_mode and manual capabilities in model. Pass expected_version separately.",
+    "ja": "model に id、capability_mode と手動の capabilities を含めます。expected_version は別に渡します。",
+    "ru": "В model передайте id, capability_mode и выбранные capabilities. expected_version передаётся отдельно.",
+    "hi": "model में id, capability_mode और चुनी capabilities दें। expected_version अलग से दें।",
+    "ms": "Sertakan id, capability_mode dan capabilities manual dalam model. Hantar expected_version berasingan.",
+    "th": "ใส่ id, capability_mode และ capabilities ที่เลือกใน model ส่ง expected_version แยก"
   },
   "选择 API 密钥连接供应商模型，随后在路由配置中绑定公开模型。": {
     "en": "Choose an API key for the supplier model. Link the public model in routing settings.",
@@ -3310,5 +3278,109 @@
     "hi": "ऑर्डर की पहचान के लिए जोड़ी गई राशि",
     "ms": "Tambahan untuk mengenal pasti pesanan",
     "th": "ยอดที่เพิ่มเพื่อระบุคำสั่งซื้อ"
+  },
+  "上游调用明细": {
+    "en": "Upstream attempts",
+    "ja": "上流への呼び出し",
+    "ru": "Попытки обращения к поставщику",
+    "hi": "अपस्ट्रीम कॉल का विवरण",
+    "ms": "Percubaan panggilan huluan",
+    "th": "รายละเอียดคำขอไปยังผู้ให้บริการ"
+  },
+  "线路可直接接收此请求": {
+    "en": "This endpoint accepts the original request.",
+    "ja": "この経路は元のリクエストを受け付けます。",
+    "ru": "Маршрут поддерживает исходный запрос.",
+    "hi": "यह मार्ग मूल अनुरोध स्वीकार करता है।",
+    "ms": "Laluan ini menerima permintaan asal.",
+    "th": "เส้นทางนี้รองรับคำขอต้นฉบับ"
+  },
+  "使用协议适配器处理请求": {
+    "en": "The request uses a protocol adapter.",
+    "ja": "プロトコルアダプターを使用します。",
+    "ru": "Запрос обрабатывается адаптером протокола.",
+    "hi": "अनुरोध को प्रोटोकॉल अडैप्टर से संसाधित किया गया।",
+    "ms": "Permintaan diproses melalui penyesuai protokol.",
+    "th": "คำขอนี้ใช้ตัวแปลงโปรโตคอล"
+  },
+  "路由编号": {
+    "en": "Route ID",
+    "ja": "ルート ID",
+    "ru": "ID маршрута",
+    "hi": "मार्ग आईडी",
+    "ms": "ID laluan",
+    "th": "รหัสเส้นทาง"
+  },
+  "上游追踪编号": {
+    "en": "Upstream trace ID",
+    "ja": "上流トレース ID",
+    "ru": "ID отслеживания поставщика",
+    "hi": "अपस्ट्रीम ट्रेस आईडी",
+    "ms": "ID jejak huluan",
+    "th": "รหัสติดตามจากผู้ให้บริการ"
+  },
+  "分时单价": {
+    "en": "Time-based prices",
+    "ja": "時間帯別単価",
+    "ru": "Цены по времени",
+    "hi": "समय के अनुसार दरें",
+    "ms": "Harga mengikut waktu",
+    "th": "ราคาตามช่วงเวลา"
+  },
+  "移除分时单价": {
+    "en": "Remove time-based prices",
+    "ja": "時間帯別単価を削除",
+    "ru": "Убрать цены по времени",
+    "hi": "समय के अनुसार दरें हटाएँ",
+    "ms": "Buang harga mengikut waktu",
+    "th": "ลบราคาตามช่วงเวลา"
+  },
+  "计价条件": {
+    "en": "Price applies",
+    "ja": "適用条件",
+    "ru": "Условия тарифа",
+    "hi": "दर की शर्तें",
+    "ms": "Syarat harga",
+    "th": "เงื่อนไขราคา"
+  },
+  "周一至周五按上海时间（UTC+8）和请求受理时刻计价。其余时段和周末使用基础单价。": {
+    "en": "Monday–Friday rates use the time the request is accepted in Shanghai (UTC+8). Base prices apply outside these hours and on weekends.",
+    "ja": "月～金はリクエスト受付時の上海時間（UTC+8）で計算します。時間外と土日は基本単価が適用されます。",
+    "ru": "С понедельника по пятницу тариф определяется по времени приёма запроса в Шанхае (UTC+8). В остальные часы и выходные действует базовая цена.",
+    "hi": "सोमवार से शुक्रवार को दर अनुरोध स्वीकार होने के शंघाई समय (UTC+8) पर तय होती है। बाकी समय और सप्ताहांत में मूल दर लागू होती है।",
+    "ms": "Isnin hingga Jumaat, harga ditentukan pada waktu permintaan diterima di Shanghai (UTC+8). Harga asas terpakai di luar waktu ini dan pada hujung minggu.",
+    "th": "วันจันทร์ถึงศุกร์ใช้เวลาที่ระบบรับคำขอตามเวลาเซี่ยงไฮ้ (UTC+8) นอกช่วงเวลาดังกล่าวและวันหยุดสุดสัปดาห์ใช้ราคาพื้นฐาน"
+  },
+  "该模型未开放此接口或无法保留请求中的部分参数。请核对模型支持的接口、流式选项和扩展参数。": {
+    "en": "This model does not support this endpoint or cannot preserve some parameters. Check its supported endpoints, streaming options and extensions.",
+    "ja": "このモデルはこの API に対応していないか、一部のパラメータを保持できません。対応する API、ストリーミング設定と拡張パラメータを確認してください。",
+    "ru": "Модель не поддерживает этот интерфейс или не может сохранить часть параметров. Проверьте поддерживаемые интерфейсы, потоковый режим и расширения.",
+    "hi": "इस मॉडल में यह इंटरफ़ेस उपलब्ध नहीं है या कुछ पैरामीटर सुरक्षित नहीं रखे जा सकते। समर्थित इंटरफ़ेस, स्ट्रीमिंग विकल्प और अतिरिक्त पैरामीटर जाँचें।",
+    "ms": "Model ini tidak menyokong titik akhir ini atau sesetengah parameter tidak dapat dikekalkan. Semak titik akhir, pilihan penstriman dan parameter tambahan yang disokong.",
+    "th": "โมเดลนี้ไม่รองรับปลายทางดังกล่าวหรือรักษาพารามิเตอร์บางตัวไว้ไม่ได้ โปรดตรวจสอบปลายทาง ตัวเลือกสตรีมและพารามิเตอร์เสริมที่รองรับ"
+  },
+  "额外直转接口": {
+    "en": "Additional native endpoints",
+    "ja": "追加のネイティブエンドポイント",
+    "ru": "Дополнительные прямые интерфейсы",
+    "hi": "अतिरिक्त सीधे एंडपॉइंट",
+    "ms": "Titik akhir langsung tambahan",
+    "th": "ปลายทางที่ส่งผ่านโดยตรงเพิ่มเติม"
+  },
+  "仅勾选同一地址和密钥已验证可用的其他接口。未勾选的跨协议请求由系统转换。": {
+    "en": "Select only additional endpoints verified with this URL and key. Other cross-protocol requests use conversion.",
+    "ja": "この URL とキーで動作を確認済みの追加エンドポイントのみを選択してください。他のプロトコル間のリクエストは変換されます。",
+    "ru": "Выберите только дополнительные интерфейсы, проверенные с этим адресом и ключом. В остальных случаях система преобразует протокол.",
+    "hi": "केवल इसी यूआरएल और कुंजी से सत्यापित अतिरिक्त एंडपॉइंट चुनें। अन्य प्रोटोकॉल के अनुरोधों को सिस्टम बदलेगा।",
+    "ms": "Pilih hanya titik akhir tambahan yang telah disahkan dengan URL dan kunci ini. Permintaan lain yang berlainan protokol akan ditukar.",
+    "th": "เลือกเฉพาะปลายทางเพิ่มเติมที่ทดสอบด้วย URL และคีย์นี้แล้ว ระบบจะแปลงคำขอข้ามโปรโตคอลอื่น ๆ"
+  },
+  "按计费分项统计": {
+    "en": "By billing component",
+    "ja": "課金項目別",
+    "ru": "По статьям тарификации",
+    "hi": "बिलिंग घटक के अनुसार",
+    "ms": "Mengikut komponen bil",
+    "th": "ตามรายการเรียกเก็บเงิน"
   }
 }

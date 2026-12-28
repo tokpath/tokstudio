@@ -10,6 +10,10 @@ import (
 	"github.com/tidwall/sjson"
 )
 
+// Protocols use snake_case, camelCase and hyphenated variants of the same keys.
+// Normalize for comparison only. Do not rename fields in the response.
+var envelopeSeparators = strings.NewReplacer("_", "", "-", "")
+
 // Only walk protocol envelopes. User text, tool arguments, item IDs,
 // continuation signatures and extension values must survive unchanged.
 func directOutput(raw []byte, model string) (json.RawMessage, error) {
@@ -22,19 +26,19 @@ func publicEnvelope(raw []byte, model string, depth int, protocol bool) (json.Ra
 		return nil, &UpstreamFailure{}
 	}
 	for k, v := range object {
-		field := strings.ToLower(k)
+		field := envelopeSeparators.Replace(strings.ToLower(k))
 		switch field {
-		case "model", "modelversion", "model_version":
+		case "model", "modelversion":
 			if len(v) > 0 && v[0] == '"' {
 				object[k], _ = json.Marshal(model)
 			}
-		case "extra_fields", "extrafields", "provider", "provider_name", "provider_id", "provider_metadata", "providermetadata",
-			"provider_model", "provider_request_id", "upstream", "upstream_model", "upstream_provider", "upstream_url",
-			"request_url", "base_url", "endpoint", "route", "routing", "server", "headers", "response_headers", "internal_metadata",
-			"raw_response", "raw_request", "debug", "system_fingerprint", "x_request_id", "request_id", "proxy", "trace_id",
-			"cost", "cost_in_usd_ticks", "cost_details", "pricing", "billing", "api_key", "providername", "providerid",
-			"providermodel", "providerrequestid", "upstreammodel", "upstreamprovider", "upstreamurl", "baseurl", "responseheaders",
-			"internalmetadata", "rawresponse", "rawrequest", "apikey", "vendor", "supplier", "backend_fingerprint", "x-request-id", "routing_metadata":
+		case "extrafields", "provider", "providername", "providerid", "providermetadata", "providermodel", "providerrequestid",
+			"upstream", "upstreammodel", "upstreamprovider", "upstreamurl", "upstreamid", "upstreamrequestid",
+			"requesturl", "baseurl", "endpoint", "route", "routing", "server", "headers", "responseheaders", "internalmetadata",
+			"rawresponse", "rawrequest", "debug", "systemfingerprint", "xrequestid", "requestid", "proxy", "traceid",
+			"cost", "costinusdticks", "costdetails", "pricing", "billing", "apikey", "vendor", "supplier", "backendfingerprint",
+			"routingmetadata", "backend", "usagesource", "meteringsource", "billingsource", "diagnostics", "timingmetrics",
+			"internalchatmessagemetadatapassthrough", "openaichatgptmoderationmetadata", "accessprograms":
 			delete(object, k)
 		case "prompt":
 			// Responses prompt templates are public API objects. Never echo
@@ -42,7 +46,8 @@ func publicEnvelope(raw []byte, model string, depth int, protocol bool) (json.Ra
 			if len(v) > 0 && v[0] != '{' && string(v) != "null" {
 				delete(object, k)
 			}
-		case "response", "message", "usage", "usagemetadata", "metadata", "delta", "item", "prompt_tokens_details", "completion_tokens_details", "input_tokens_details", "output_tokens_details":
+		case "response", "message", "usage", "usagemetadata", "billingusage", "metadata", "delta", "item", "contentblock",
+			"prompttokensdetails", "completiontokensdetails", "inputtokensdetails", "outputtokensdetails":
 			if len(v) > 0 && v[0] == '{' {
 				child, err := publicEnvelope(v, model, depth+1, protocol && (field == "response" || field == "message"))
 				if err != nil {

@@ -569,6 +569,8 @@ class Mirror:
                 ),
                 "concurrent or incomplete creation",
             )
+            # A removal in this same pool may already have populated the route index.
+            b.pop("models", None)
             for item in result["items"]:
                 call = item["call_name"]
                 private_json(
@@ -595,6 +597,7 @@ class Mirror:
             call = a["call"]
             if "models" not in b:
                 b["models"] = unique(self.p.pages("route.list", pool_id=pid), "call_name")
+            require(call in b["models"], "refresh required, route missing: " + call)
             current = b["models"][call]
             mid = current["model_id"]
             if method == "route.save":

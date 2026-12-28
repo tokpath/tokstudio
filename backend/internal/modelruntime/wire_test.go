@@ -69,6 +69,42 @@ func TestSanitizeNativeAndSDKEnvelopes(t *testing.T) {
 	}
 }
 
+func TestPublicEnvelopeKeepsUsageWithoutUpstreamDiagnostics(t *testing.T) {
+	body := json.RawMessage(`{
+		"usage":{"usage_source":"private","usage_semantic":"estimated","output_tokens":2720,
+			"completion_tokens_details":{"image_tokens":2720,"usageSource":"private"}},
+		"billing_usage":{"cache_read_tokens":10,"backend":"private"},
+		"data":[{"b64_json":"aW1n","upstreamProvider":"private"}],
+		"response":{"id":"resp_1","output":[{"internal_chat_message_metadata_passthrough":{"deployment":"private"}}],
+			"metadata":{"openai_chatgpt_moderation_metadata":{"channel":"private"},"customer":"foo"}},
+		"message":{"diagnostics":{"service":"private"},"content":[{"type":"text","text":"usage_source"},
+			{"type":"tool_use","id":"call_1","input":{"usage_source":"client"}}]},
+		"timing_metrics":{"engine":"private"},"access_programs":{"route":"private"},
+		"usageMetadata":{"promptTokenCount":9,"usage-source":"private"},
+		"candidates":[{"content":{"parts":[{"thoughtSignature":"keep"}]}}]
+	}`)
+	for _, render := range []func() (json.RawMessage, error){
+		func() (json.RawMessage, error) { return directOutput(body, "public") },
+		func() (json.RawMessage, error) { return publicOutput(body, "public") },
+	} {
+		raw, err := render()
+		if err != nil || strings.Contains(string(raw), "private") {
+			t.Fatalf("technical fields escaped: %s %v", raw, err)
+		}
+		for path, want := range map[string]string{
+			"usage.usage_semantic": "estimated", "usage.output_tokens": "2720",
+			"usage.completion_tokens_details.image_tokens": "2720", "billing_usage.cache_read_tokens": "10",
+			"usageMetadata.promptTokenCount": "9", "data.0.b64_json": "aW1n", "response.id": "resp_1",
+			"response.metadata.customer": "foo", "message.content.0.text": "usage_source",
+			"message.content.1.input.usage_source": "client", "candidates.0.content.parts.0.thoughtSignature": "keep",
+		} {
+			if got := gjson.GetBytes(raw, path).String(); got != want {
+				t.Fatalf("%s = %q, want %q", path, got, want)
+			}
+		}
+	}
+}
+
 func TestResponseMetadataBoundaries(t *testing.T) {
 	body := []byte(`{"model":"upstream","metadata":{"providerName":"private","customer":"kept","status":"failed"},"choices":[{"provider":"private","message":{"model":"private","provider_metadata":{"endpoint":"private"},"tool_calls":[{"id":"tool-1","function":{"arguments":"keep"}}]},"delta":{"providerRequestId":"private"}}],"data":[{"upstreamUrl":"private","b64_json":"keep"}],"candidates":[{"content":{"parts":[{"thoughtSignature":"keep","functionCall":{"args":{"provider":"customer value"}}}]}}]}`)
 	raw, e := directOutput(body, "public")

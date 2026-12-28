@@ -4,11 +4,18 @@ import copy
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 from aileader_api import Operator, digest
 from aileader_catalog import COLUMNS, parse
 from aileader_routes import check_binding, check_coverage, price_fingerprint
-from aileader_sync import checked_connection, matches_public_capabilities, resolve, same_price
+from aileader_sync import (
+    Mirror,
+    checked_connection,
+    matches_public_capabilities,
+    resolve,
+    same_price,
+)
 
 
 def snapshot():
@@ -157,6 +164,46 @@ class TestSnapshot(unittest.TestCase):
 
 
 class TestReplay(unittest.TestCase):
+    def test_disable_then_add_in_same_pool(self):
+        old = dict(call_name="old", model_id="previous", version=1)
+        new = dict(call_name="new", model_id="created", version=0)
+        p = Mock(id="platform")
+        p.pages.return_value = []
+        cfg = dict(
+            environment="test",
+            platform_id=p.id,
+            oem_id="oem",
+            protected=dict(pool_id="other", operator_id="channel"),
+            groups={},
+            pools={},
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            mirror = Mirror("test", cfg, {}, {}, {}, p, Mock(id="oem", pages=lambda *_: []), folder)
+            mirror.bindings["pool"] = dict(pool_id="pid", connection={"id": "cid"})
+            mirror.suppliers = [
+                dict(connection_id="cid", adapter="openai", model="new", id="sid", enabled=True)
+            ]
+            p.pages.side_effect = [[old], [old, new]]
+            p.post.return_value = dict(version=1, enabled=True)
+            p.write.side_effect = [{}, dict(items=[dict(new, status="created")]), {}]
+            mirror.dispatch(
+                dict(method="model.setEnabled", pool="pool", call="old", enabled=False, version=1)
+            )
+            mirror.dispatch(dict(method="model.batchCreate", pool="pool", call_names=["new"]))
+            mirror.dispatch(
+                dict(
+                    method="route.save",
+                    pool="pool",
+                    call="new",
+                    adapter="openai",
+                    model_id=None,
+                    version=0,
+                )
+            )
+            method, params, _ = p.write.call_args.args
+            self.assertEqual((method, params["model_id"]), ("route.save", "created"))
+            self.assertEqual(params["bindings"], [dict(supplier_model_id="sid", enabled=True)])
+
     def test_scope_truncation_and_timeout_after_commit(self):
         commands = []
 
